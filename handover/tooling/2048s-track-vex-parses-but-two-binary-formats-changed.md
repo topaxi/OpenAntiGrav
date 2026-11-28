@@ -388,12 +388,10 @@ the tail.
 **`PVRTII4BPP` decodes** - `oag_texture::pvrtc`, confidence 92, 85% of every
 `.gxt` on the disc. Three things are worth carrying:
 
-- **The reference had to be the right one.** The public PowerVR SDK
-  decompressor is PVRTC-**I** only, and PVRTC-II is a near-lookalike: decoding
-  a `PVRTII4BPP` payload with it renders something that reads as a picture
-  while being wrong. Vita3K's `renderer/src/texture/pvrt-dec.cpp` carries a
-  PVRTC-II path its own team added, and that is what this ports. The
-  difference is not academic - 7.1% of this corpus's words set the
+- **PVRTC-II is not PVRTC-I.** The two are near-lookalikes: decoding a
+  `PVRTII4BPP` payload as PVRTC-I renders something that reads as a picture
+  while being wrong. The decoder is written from the Khronos specification
+  ([pvrtc.md](../../docs/formats/pvrtc.md)). 7.1% of this corpus's words set the
   hard-transition bit that only PVRTC-II has.
 - **Wipeout HD is the oracle again, and it is the strongest one yet.** 2048's
   DLC re-ships HD's circuits and roster, so 2,284 textures exist as both a
@@ -597,9 +595,9 @@ TITLE entry rather than showing them under 2048 - see
   `docs/formats/gxt.md`), and the second uncompressed byte, `U8U8U8`
   (`0x98`, 13 files, confidence 70 - its channel order is unconfirmable,
   every shipped file being pure grayscale). Every format byte the corpus
-  carries decodes now, 9,910/9,910. Still open in that module: PVRTC-II's
-  local-palette path, implemented from the reference but reached by 0 of
-  1,082,941,440 texels measured, so it carries no evidence either way.
+  carries decodes now, 9,910/9,910. PVRTC-II's
+  local-palette and punch-through modes are reached by no shipped texel
+  ([gxt.md](../../docs/formats/gxt.md), "Two modes no shipped texel reaches").
 - `normal`'s own type nibble is closed: two failed passes (HD's packed word,
   both byte orders; a reordered-fields-plus-derived-z scheme that looked
   confirmed on two hand-picked examples until checked at scale) were followed

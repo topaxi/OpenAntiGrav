@@ -7,13 +7,13 @@
 `UBC1`/`UBC3` at 88, `U8U8U8` at 70 for its tiling and packing - its channel
 order is **chosen, not measured** (no score; see its own section below for
 why the corpus cannot settle it). `oag_texture::gxt` for the container,
-`oag_texture::pvrtc` for the PowerVR codec, `oag_texture::bcn` for the
-shared BC1-3 block math. Measured on `data/extracted/vita/PCSF00007`
-(Wipeout 2048, EU, patch v1.04), 2026-08-26, 2026-08-27, 2026-08-28 and
+`oag_texture::pvrtc` for the PowerVR codec ([pvrtc.md](pvrtc.md)),
+`oag_texture::bcn` for the shared BC1-3 block math. Measured on
+`data/extracted/vita/PCSF00007` (Wipeout 2048, EU, patch v1.04), 2026-08-26, 2026-08-27, 2026-08-28 and
 2026-09-16.
 
 ```sh
-OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-formats --run-ignored all \
+OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-texture --run-ignored all \
     -E 'test(/^gxt_ground_truth::/)'
 ```
 
@@ -73,7 +73,8 @@ files the base package ships:
 [`.gtf`](gtf.md) uses, moved into a shared `oag_texture::bcn` module on
 2026-08-26 since the block layout is a hardware standard rather than something
 either console's container defines. `PVRTII4BPP` decodes through
-`oag_texture::pvrtc`, added 2026-08-27; the section below is its evidence.
+`oag_texture::pvrtc` ([pvrtc.md](pvrtc.md)), first added 2026-08-27; the section
+below is the evidence from the disc.
 `UBC1`/`UBC3` decode through `bcn::dxt1`/`dxt45`, added 2026-09-16 - see
 "`UBC1`/`UBC3` decode too" below. **The last two rows' raw `format` carries
 non-zero low bits** (`0x001000`) where every `UBC2`/`PVRTC` row's is clean -
@@ -138,46 +139,33 @@ check it the same way.
 
 ## `PVRTII4BPP`: PowerVR texture compression, and not the PVRTC-I lookalike
 
-**Confidence 92.** This is 85% of every `.gxt` on the disc and effectively
-every texture a `.rcsmodel` material names, so until 2026-08-27
-[2048-status.md](2048-status.md)'s "the circuit and the craft draw,
-untextured" had two independent causes and this was one of them. See
-`crates/texture/src/pvrtc.rs`, whose module doc carries the bit layout.
+**Confidence 92**, from the comparison against Wipeout HD below. This is 85% of
+every `.gxt` on the disc and effectively every texture a `.rcsmodel` material
+names, so until 2026-08-27 [2048-status.md](2048-status.md)'s "the circuit and
+the craft draw, untextured" had two independent causes and this was one of them.
 
-**It is not a block codec, and treating it as one produces a picture that is
-wrong rather than obviously broken.** A word is 8 bytes over 4x4 texels but
-stores only *two* colours plus sixteen 2-bit modulation values: those colours
-are a low-frequency image sampled once per word, and every output texel
-bilinearly interpolates the four words around it before blending by its own
-modulation. Words are stored in the same Morton order the `UBC2` block grid
-uses, applied **once**, inside the codec.
+**The decoder, the word layout and the per-mode scores are on
+[pvrtc.md](pvrtc.md).** `crates/texture/src/pvrtc.rs` is written from the Khronos
+Data Format Specification 1.4, chapter 24. What belongs to this container:
 
-**PVRTC-II differs from PVRTC-I in three ways that all matter here**, and the
-public PowerVR SDK decompressor implements PVRTC-I only:
-
-1. **One opacity flag, not two.** PVRTC-I gives colour A its own opaque bit at
-   bit 15; PVRTC-II spends bit 15 on a hard-transition flag and lets bit 31
-   answer for both colours.
-2. **A hard-transition mode**, where the central 4x4 texels of a word quad
-   stop interpolating and take one word's colours flat. **Not a corner case
-   here: 4,802,259 of 67,683,840 words (7.1%) set that bit**, so a PVRTC-I
-   decoder would be wrong on 7% of this corpus's words, not merely imprecise.
-3. **Colour B's low alpha bit is forced to 1** in transparent mode.
-
-The bit layout and arithmetic are ported from **Vita3K**'s
-`vita3k/renderer/src/texture/pvrt-dec.cpp`, whose PVRTC-II path that project
-credits to its own team as an addition to Imagination's PVRTC-I decompressor -
-an emulator that runs real Vita titles through it, which is the same class of
-external corroboration the twiddle finding below rests on. The 92 is not the
-reference's, though; it is what was measured here against it.
+- **It is not a block codec.** A word is 8 bytes over 4x4 texels but stores only
+  two colours plus sixteen 2-bit modulation values, and a texel reads the words
+  around it. Treating it as a block codec gives a wrong picture rather than an
+  obviously broken one.
+- **The words are in the same Morton order as the `UBC2` block grid**, not the
+  linear order the specification gives PVRTC2.
+- **It is PVRTC-II, not the PVRTC-I lookalike.** The hard transition flag only
+  PVRTC-II has is not a corner case here: 4,802,259 of 67,683,840 words (7.1%) of
+  the base package set it (bit 47 of the word).
 
 ### A level under eight texels stores its own words
 
-**Confidence 90.** A word quad needs 2x2 words, so the decode runs over at least 8x8 texels,
-but a level narrower or shorter than that **stores only its own words**: a 4x128 level is 32
-words (256 bytes), one wide, in Morton order over `1 x 32`, and the decode wraps them to the
-missing columns. Reading it as if padded to two words wide takes every second word and zeros
-for the rest. 35 `.gxt` of the EU packages have such a base level (4x128, 128x1, 4x4, ...).
+**Confidence 90.** A level narrower or shorter than 8 texels **stores only its
+own words**: a 4x128 level is 32 words (256 bytes), one wide, in Morton order over
+`1 x 32`, and a texel that needs a neighbour across the short axis takes the same
+word again (the specification's wrap, [pvrtc.md](pvrtc.md), "Decoding a texel").
+Reading it as if padded to two words wide takes every second word and zeros for the
+rest. 35 `.gxt` of the EU packages have such a base level (4x128, 128x1, 4x4, ...).
 20 of the 35 share a name with an HD `.gtf`, 17 distinct names. **17 names measured, one copy
 each; all 17 move toward HD's art** with the wrapped reading (mean absolute difference over RGBA
 of 255): `hd_detonator_cannonbolt_glow` 103.6 to 1.5, `animgradient_pingpong` 125.6 to 1.4,
@@ -246,20 +234,23 @@ a single-word (4x4) level; every level with two words or more is stored at the
 plain figure. Free for `UBC2`, whose one block is already 16 bytes.
 `oag_texture::gxt::MIN_LEVEL_LEN` carries it.
 
-### What is implemented but unexercised
+### Two modes no shipped texel reaches
 
-The local-palette path (`+30`), which needs the hard-transition bit *and*
-modulation mode 1 on the same quad. **No texel in the base package reaches it -
-0 of 1,082,941,440 measured.** It is ported from the reference anyway, but it
-has no evidence either way, and the reference's own index into its palette
-table is transposed relative to how that table reads. That is what holds this
-at 92 rather than higher.
+Counted 2026-11-28 by decoding every level of every `PVRTII4BPP` texture in the
+base package, both DLC packages and both v1.04 patch archives (10,442 textures,
+63,615 levels, 1,732,656,396 texels) and classifying each texel by the two flags
+that pick its mode (Table 195):
 
-Also unread: 35 of the 10,204 textures have a base level below 8 texels in one
-dimension, which is below the smallest surface this codec can address at all.
-They decode at the 8x8 minimum, with absent words read as zero, and are
-cropped back - matching what the reference does modulo its own out-of-bounds
-read.
+| Mode | Texels |
+| --- | ---: |
+| Standard bilinear | 1,613,061,104 |
+| Non-interpolated | 119,595,292 |
+| Punch-through alpha | 0 |
+| Local palette | 0 |
+
+No word that governs a texel sets the modulation flag. So punch-through and local
+palette rest on the specification alone: neither the picture nor the cross-title
+comparison can say anything about them.
 
 ## The block grid is twiddled, not raster - measured, not assumed
 
