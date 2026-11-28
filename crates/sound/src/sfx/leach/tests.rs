@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use oag_audio::{Sound, VoiceId};
+use oag_audio::{Bus, Play, Sound, VoiceId};
 use oag_core::math::Vec3;
 use oag_weapons::projectile::leach_beam::{Beam, Kind, POOL_SIZE};
 
@@ -275,4 +275,34 @@ fn leaving_the_race_releases_every_loop() {
     let held = [race.held(0).expect("first"), race.held(1).expect("second")];
     race.audio.stop_race_sfx();
     assert!(!held.iter().any(|&id| race.alive(id)));
+}
+
+#[test]
+fn a_full_pool_gives_the_loop_the_first_free_slot_and_the_one_shot_fires_once() {
+    let mut race = Race::new(true);
+    // Leave one slot free, with sounds that outlast the test.
+    let fill = sound(2);
+    let held: Vec<VoiceId> = race.audio.output().with_mixer(|mixer| {
+        std::iter::from_fn(|| mixer.play(Play::looping(Arc::clone(&fill), Bus::Sfx))).collect()
+    });
+    race.audio.output().with_mixer(|mixer| mixer.stop(held[0]));
+    race.run(2);
+
+    race.beams[0] = Some(beam(0, 1, 0.0));
+    race.tick();
+    assert_eq!(
+        race.audio.leach_attach_voices(),
+        1,
+        "the loop is held at once"
+    );
+
+    // Free one more slot: nothing else is left to fire.
+    let sounding = race.sounding();
+    race.audio.output().with_mixer(|mixer| mixer.stop(held[1]));
+    race.run(5);
+    assert_eq!(
+        race.sounding(),
+        sounding - 1,
+        "the one-shot was fired again"
+    );
 }
