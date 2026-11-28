@@ -403,6 +403,18 @@ fn level_sizes_are_any_and_short_data_is_refused() {
     assert_eq!(decode_ii_4bpp(&padded, 8, 8), None);
 }
 
+/// A zero side is not a level the specification describes: no texels, and no
+/// panic on the empty word grid.
+#[test]
+fn a_zero_side_decodes_to_no_texels() {
+    let word = [0u8; WORD_LEN];
+    for (width, height) in [(0, 0), (0, 8), (8, 0)] {
+        assert_eq!(decode_ii_4bpp(&word, width, height), Some(Vec::new()));
+        assert_eq!(decode_ii_4bpp(&[], width, height), Some(Vec::new()));
+        assert_eq!(decode_linear(&[], width, height), Some(Vec::new()));
+    }
+}
+
 /// `SplitMix64`, for words the specification's modes all appear in.
 fn next_word(state: &mut u64) -> u64 {
     *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);

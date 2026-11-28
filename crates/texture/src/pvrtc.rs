@@ -76,11 +76,17 @@ pub(crate) fn decode_ii_4bpp(data: &[u8], width: u32, height: u32) -> Option<Vec
 
 /// Decodes a level whose words are already in row-major order, `ceil(width /
 /// 4)` per row: the layout 24.4 specifies.
+///
+/// A level with a zero side is outside the specification (24.4: "any size
+/// greater than zero") and has no texels: it decodes to an empty vector.
 pub(crate) fn decode_linear(words: &[u64], width: u32, height: u32) -> Option<Vec<[u8; 4]>> {
     let across = width.div_ceil(4) as usize;
     let down = height.div_ceil(4) as usize;
     if words.len() < across * down {
         return None;
+    }
+    if across == 0 || down == 0 {
+        return Some(Vec::new());
     }
     let words: Vec<Word> = words[..across * down]
         .iter()
