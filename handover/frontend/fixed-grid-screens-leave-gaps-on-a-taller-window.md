@@ -21,6 +21,13 @@ top and bottom should be properly aligned with the top and bottom of the actual 
 - Some screens already lay out against the viewport rather than the fixed grid (the menus with
   safe-area handling, the HUD), so the behaviour differs screen by screen. Which screens do
   which has not been listed.
+- **The fly-by panel already does this** (maintainer, 2026-11-28; `docs/gameplay/race-intro.md`,
+  "The panel on a window that is not 480:272"): on a taller window the top bar is flush to the
+  top edge and the bottom bar to the bottom edge, each drawn against a 480:272 viewport at that
+  edge; on a wider window the bars extend sideways in whole `hex_bg.mip` tiles; at 480:272 it is
+  byte-identical. Code: `DrawLists::extend_width`, `frame_bottom` and `Overlay::draw`. It only
+  shows under `aspect = "free"`: the default `psp` aspect keeps the viewport at the authored
+  shape. **That is the mechanism to reuse**, not a second one.
 - Reported example: Pulse PSP's end-of-race results screen (`docs/ui/endrace-screens.md`) on a
   4:3 window shows a gap at the top and the bottom.
 
@@ -37,8 +44,7 @@ top and bottom should be properly aligned with the top and bottom of the actual 
    top- or bottom-anchored comes from the screen's own layout: the original's XML positions (a
    widget in the grid's top or bottom band) or our TOML layouts' anchors where we author them
    (`docs/architecture/menus.md`). Decide per family whether to extend the grid vertically
-   (more rows of space between the bands) or anchor bands; prefer the mechanism the menus that
-   already fill the viewport use, so there is one.
+   (more rows of space between the bands) or anchor bands; reuse the fly-by panel's (above), so there is one.
 3. **Do not regress the original's own look at its own aspect.** At 16:9 (the PSP's 480/272)
    every screen must stay byte-identical to today's; the compare pairs are taken there.
 
