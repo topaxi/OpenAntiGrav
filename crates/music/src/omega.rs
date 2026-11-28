@@ -370,19 +370,7 @@ pub fn mix_with(
             )
         });
     }
-    let decoded: Vec<Result<Pcm>> = std::thread::scope(|scope| {
-        let handles: Vec<_> = blobs
-            .iter()
-            .map(|blob| scope.spawn(|| crate::wem::decode(blob.as_ref())))
-            .collect();
-        handles
-            .into_iter()
-            .map(|h| {
-                h.join()
-                    .unwrap_or_else(|_| Err(anyhow!("a decode thread panicked")))
-            })
-            .collect()
-    });
+    let decoded = decode_stems(&blobs);
     let decoded = decoded
         .into_iter()
         .map(|pcm| pcm.map(fold_to_stereo))
@@ -430,6 +418,31 @@ pub fn mix_with(
         channels,
         sample_rate: rate,
     })
+}
+
+/// Every stem decoded, each on a thread of its own natively. The web has no
+/// scoped threads (the song is already fetched on a worker there), so they
+/// decode one after another; each is a pure function of its blob.
+fn decode_stems<B: AsRef<[u8]> + Sync>(blobs: &[B]) -> Vec<Result<Pcm>> {
+    let decode = |blob: &B| crate::wem::decode(blob.as_ref());
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = blobs
+                .iter()
+                .map(|blob| scope.spawn(move || decode(blob)))
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| {
+                    h.join()
+                        .unwrap_or_else(|_| Err(anyhow!("a decode thread panicked")))
+                })
+                .collect()
+        })
+    }
+    #[cfg(target_arch = "wasm32")]
+    blobs.iter().map(decode).collect()
 }
 
 #[cfg(test)]
