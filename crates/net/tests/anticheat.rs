@@ -26,6 +26,7 @@ use crate::loopback::headless;
 use crate::online::{Lab, Racer, fly_once, thread_runner};
 use crate::online::{config, edition};
 use crate::player_host::{alive, hosted_room_starts_keyed, offer_room, player_host};
+use oag_net::race_mods::{RaceMod, overall_hash};
 use oag_net::wire::online::Refusal;
 
 const ANN: usize = 0;
@@ -57,16 +58,18 @@ fn hosted_by(
     ban_file: Option<std::path::PathBuf>,
     keys: [Arc<PlayerKey>; 2],
 ) -> Hosted {
-    hosted_built(cheat, max_ticks, ban_file, keys, &edition().build)
+    hosted_built(cheat, max_ticks, ban_file, keys, &edition().build, &[])
 }
 
-/// [`hosted_by`] with the build Ann and Bob run given; the lobby's own is [`edition`]'s.
+/// [`hosted_by`] with the build Ann and Bob run given (the lobby's own is [`edition`]'s), and
+/// the race mods both have on.
 fn hosted_built(
     cheat: Cheat,
     max_ticks: u32,
     ban_file: Option<std::path::PathBuf>,
     keys: [Arc<PlayerKey>; 2],
     build: &str,
+    mods: &[RaceMod],
 ) -> Hosted {
     let mut lab = Lab::with_config(
         oag_net::online::server::Config {
@@ -76,6 +79,9 @@ fn hosted_built(
         thread_runner(60),
     );
     lab.edition.build = build.to_string();
+    lab.edition.content = overall_hash(mods);
+    lab.edition.mods = mods.to_vec();
+    lab.edition.installed = mods.iter().map(|m| m.hash).collect();
     if build != edition().build {
         // The hello refuses another build of a pressing the lobby races (`Rooms::connect`), so
         // the host's other build is of a pressing the lobby does not.
@@ -496,6 +502,7 @@ fn a_host_of_another_build_than_the_lobby_is_not_judged_by_a_re_simulation_and_n
         Some(file.to_path_buf()),
         keys,
         OTHER_BUILD,
+        &[],
     );
     match bobs_verdict(&mut race) {
         Verdict::NotCheckable(why) => assert!(
@@ -520,6 +527,43 @@ fn a_host_of_another_build_than_the_lobby_is_not_judged_by_a_re_simulation_and_n
     );
 }
 
+/// The lobby holds no player's mods, so a re-simulation of a modded race would be another race
+/// (`docs/architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md`,
+/// decision 8). The referee here loads without them, as the server's does.
+#[test]
+fn a_host_racing_mods_the_lobby_does_not_hold_is_not_judged_by_a_re_simulation() {
+    let file = ban_file("modded");
+    let keys = [
+        Arc::new(PlayerKey::generate().expect("a key")),
+        Arc::new(PlayerKey::generate().expect("a key")),
+    ];
+    let listed = RaceMod {
+        hash: [7; 32],
+        id: "test.mod".into(),
+        ..RaceMod::default()
+    };
+    let mut race = hosted_built(
+        Cheat::Speed,
+        100_000,
+        Some(file.to_path_buf()),
+        keys,
+        &edition().build,
+        &[listed],
+    );
+    match bobs_verdict(&mut race) {
+        Verdict::NotCheckable(why) => {
+            assert!(why.contains("does not hold the host's mods"), "{why}");
+        }
+        other => panic!("a modded race is not proof: {other:?}"),
+    }
+    assert_eq!(race.lab.server.judgements(), 0, "no re-simulation spent");
+    for _ in 0..60 {
+        race.step();
+    }
+    assert!(race.lab.people[BOB].left.is_none(), "the room stays open");
+    assert!(lines_on(&file, "strike", &race.keys[ANN]).is_empty());
+}
+
 #[test]
 fn a_host_of_another_build_that_hides_a_signed_input_is_still_struck() {
     let mut race = hosted_built(
@@ -531,6 +575,7 @@ fn a_host_of_another_build_that_hides_a_signed_input_is_still_struck() {
             Arc::new(PlayerKey::generate().expect("a key")),
         ],
         OTHER_BUILD,
+        &[],
     );
     let reason = race.until_closed();
     assert!(reason.contains("its host was caught cheating"), "{reason}");

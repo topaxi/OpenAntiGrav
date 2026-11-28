@@ -355,6 +355,19 @@ impl Effects {
         }
     }
 
+    /// A click on `row`'s body: the row takes the cursor, and an on/off row
+    /// toggles or a choice row steps to its next value. The cursor moves
+    /// first, so a row the click removes never keeps it.
+    pub fn activate(&mut self, row: Row) {
+        self.select(row);
+        match row {
+            Row::DepthOfField => self.depth_of_field = !self.depth_of_field,
+            Row::Play => self.playing = !self.playing,
+            Row::MotionBlur => self.motion_blur = (self.motion_blur + 1) % 3,
+            _ => {}
+        }
+    }
+
     /// Whether the picture is as the camera drew it.
     #[must_use]
     pub fn is_neutral(&self) -> bool {

@@ -16,6 +16,7 @@ use oag_ui::menu::{Added, Definition, Error, For, ModMenu, RowItem};
 use oag_ui::strings;
 
 pub mod build_limits;
+pub mod race_mods;
 use build_limits::BuildLimits;
 
 /// The title a texture pack's `[games]` serial belongs to, as a mod's `titles` spells it.
@@ -700,6 +701,18 @@ fn fallbacks_of(m: &oag_mod::Mod) -> Vec<oag_source::layers::ModFallback> {
         .collect()
 }
 
+/// `m` as a load's list of enabled mods holds it.
+fn enabled_of(m: &oag_mod::Mod) -> oag_source::layers::EnabledMod {
+    oag_source::layers::EnabledMod {
+        id: m.manifest.id.clone(),
+        version: m.manifest.version.to_string(),
+        titles: m.manifest.titles.clone(),
+        psp_only: m.manifest.texture_pack.is_some(),
+        network: m.manifest.network_races,
+        weapon_stats: m.manifest.weapon_stats.clone(),
+    }
+}
+
 impl Mods {
     /// The fallback entries of every mod that is on (ADR-0100), each title's in the mods'
     /// search order: what [`Self::for_loads`] hands the archive opens.
@@ -715,17 +728,7 @@ impl Mods {
     pub fn for_loads(&self) -> ForLoads {
         ForLoads {
             fallbacks: self.fallbacks(),
-            enabled: self
-                .player()
-                .map(|m| oag_source::layers::EnabledMod {
-                    id: m.manifest.id.clone(),
-                    version: m.manifest.version.to_string(),
-                    titles: m.manifest.titles.clone(),
-                    psp_only: m.manifest.texture_pack.is_some(),
-                    network: m.manifest.network_races,
-                    weapon_stats: m.manifest.weapon_stats.clone(),
-                })
-                .collect(),
+            enabled: self.player().map(enabled_of).collect(),
         }
     }
 
@@ -816,39 +819,6 @@ impl Mods {
             .map(|m| m.manifest.id.as_str())
             .filter(|id| self.disabled.contains(*id))
             .collect()
-    }
-
-    /// A fingerprint of the player mods that are on and change a race (id and release of each,
-    /// in id order; the built-in extras are the build's own): a simulation module, a track or a
-    /// campaign. A mod of pages, rows, strings or pilots is left out, so a machine with one and
-    /// a machine without can race (`docs/architecture/adr/0083-official-mods-are-a-public-folder-and-the-fingerprint-counts-race-changers.md`).
-    /// FNV-1a, **chosen**. The repository's own examples ([`oag_mod::EXAMPLES`], found when the
-    /// game runs from a checkout) are left out: they change no race a LAN session plays, and an
-    /// installed joiner has none.
-    #[must_use]
-    ///
-    /// A simulation module's `sim` picks (`picks`) are part of what it fingerprints, as
-    /// `id@version#row=pick` for each off index 0; a `view` pick never is. So are the
-    /// `[weapon-stats]` patches a network race applies, as `#<table>.<weapon>.<attribute>=value`:
-    /// two copies of a mod with one version and different values do not match.
-    pub fn content_fingerprint(&self, picks: &crate::settings::mod_settings::ModSettings) -> u64 {
-        let named: Vec<String> = self
-            .player()
-            .filter(|m| !std::path::Path::new(&m.label()).starts_with(oag_mod::EXAMPLES))
-            .filter(|m| changes_a_race(m))
-            .map(|m| {
-                let picked: String = crate::mod_extensions::options_of(m, picks)
-                    .identity()
-                    .map(|(row, pick)| format!("#{row}={pick}"))
-                    .collect();
-                let patched: String = (m.manifest.weapon_stats.iter())
-                    .filter(|_| m.manifest.network_races)
-                    .map(|patch| format!("#{}={}", patch.path(), patch.value()))
-                    .collect();
-                format!("{}@{}{picked}{patched}", m.manifest.id, m.manifest.version)
-            })
-            .collect();
-        oag_net::discovery::content_fingerprint(&named)
     }
 
     /// The mods the search loaded and the player has on, without the built-in extras.

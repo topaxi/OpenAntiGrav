@@ -691,7 +691,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             options.apply_replay(&record.replay.header)?;
         }
         let options = match &net {
-            Some(net) => net.race_options(options)?,
+            Some(net) => net.race_options(options, &crate::mods::Mods::load(&settings.mods)?)?,
             None => options,
         };
         return race_launch(

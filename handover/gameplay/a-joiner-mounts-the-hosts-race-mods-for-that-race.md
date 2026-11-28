@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-11-28
-summary: "Joiners with the host race mods installed but off may join, mounted for that race; later the host shares missing mods"
+summary: "LAN and player-hosted joiners mount the host's race mods (ADR-0103); open: sharing a missing mod, server rooms, replays of a joined race"
 categories: [tooling]
 ---
 
@@ -12,60 +12,23 @@ categories: [tooling]
 player with the same mods may join, even if not enabled, but the race will load and enable (the
 sim related mods) them. Main use case, balance mods."
 
-The first such mod is `oag.rebalance` (Pulse Eliminator's leech beam and Shield, lane
-`mod-rebalance`, off by default). With today's rule a player who has it installed but off
-cannot join a room whose owner has it on.
-
-## What exists
-
-- **The join check is one hash.** `Mods::content_fingerprint` (`crates/game/src/mods.rs`)
-  hashes `id@version` plus each simulation option pick of every **on** mod that changes a race
-  (ADR-0083 decision 4; `changes_a_race`), skipping `oag_mod::EXAMPLES`.
-  `oag_net::discovery::content_fingerprint` hashes that list, and a different hash is
-  `Compat::OtherContent` ("DIFFERENT MODS OR CONTENT" in the LAN list,
-  `crates/game/src/lan_list.rs`). An installed but disabled mod counts as absent.
-- **`[mod] network-races = false`** keeps a mod's fallback entries out of every network race
-  and out of the fingerprint (`docs/tools/mods.md`, "Fallback entries").
-- **A player-hosted room races the owner's edition** (title, pressing, mods, build), ADR-0092
-  decision 1. The online server's own rooms race the server's content.
-- **A hash says only "different".** Nothing tells the joiner which mods, so nothing can switch
-  them on.
+**Landed** (ADR-0103, `docs/tools/mods.md`, "Network races"): the room lists one entry per race
+mod (content hash, picks, descriptive fields) plus an overall hash; a joiner needs each one
+installed, on or off; the race mounts exactly that set; a missing mod is named. LAN and
+player-hosted rooms. Tests: `race_mod_join_ground_truth`,
+`net_hosted_ground_truth::a_guest_with_the_hosts_mod_off_races_it_in_a_player_hosted_eliminator`,
+`mods_weapon_stats`, `race_layering_ground_truth`, `oag_net::race_mods`.
 
 ## Open
 
-1. **Send a list of hashes plus an overall hash** (maintainer, 2026-11-28). The room (lobby
-   listing, LAN advert and race setup) carries:
-   - **one entry per race-changing mod:** a content hash of the mod's files (the simulation
-     module, the weapon-stats patch, fallback entries) and its option picks, plus the manifest's
-     descriptive fields beside them: `id`, `name`, `version`, `authors`, `repository`. Those let
-     the lobby show what a room races and a refusal name what is missing. The licence is left
-     out: it says nothing a player needs to join (maintainer, 2026-11-28). The hash is the identity: the
-     descriptive fields are never compared, since `id@version` alone lets two different builds
-     of one version race;
-   - **an overall hash** over the sorted entries (and the picks), which replaces today's single
-     fingerprint for the quick compare. Equal overall hash: join with nothing more to check.
-     Different: the joiner walks the list to see whether it has every entry installed.
-2. **The joiner's check.** For each listed entry the joiner needs a mod with that content hash
-   **installed**, on or off. Missing one, or a different hash: refuse and name the
-   mods (not just "OTHER MODS"). The joiner's own race-changing mods the host does not list are
-   **not mounted** for that race, so its sim matches the host's.
-3. **For that race only.** The race mounts exactly the host's set. The player's MODS settings
-   (`[mods] disabled`) are not written, and the front end afterwards is as the player left it.
-   Presentation-only mods stay the player's own choice (ADR-0083 decision 4 already leaves them
-   out).
-4. **Which mods.** The race-changing ones: simulation module, track, campaign, and from
-   `mod-rebalance` the weapon-stats patch. `network-races = false` mods stay out entirely.
-5. **Online server rooms.** The server is authoritative there, so it must hold and run the
-   same mods. Decide whether a server room may offer mods at all in version one; if not, the
-   rule applies to player-hosted rooms (where the owner's machine runs the race) and LAN.
-6. **LAN.** Same rule, same code: the LAN host's advert carries the list.
-7. **Not in this step: sharing the mod itself.** A joiner missing a listed mod is refused, with
-   the mod named. The later, probably final, form (maintainer, 2026-11-28) is that **the host
-   (and the server, for its rooms) sends the mod to joiners who lack it**, which matters most
-   for custom tracks, where "install the same track first" is the whole barrier today. What
-   that step has to settle:
-   - **Identity is the content hash from item 1**, so a received mod is cached under its hash,
-     reused for the next room, and never confused with a different build of one `id@version`.
+1. **Sharing the mod itself.** A joiner missing a listed mod is refused, with the mod named. The
+   later, probably final, form (maintainer, 2026-11-28) is that **the host (and the server, for
+   its rooms) sends the mod to joiners who lack it**, which matters most for custom tracks,
+   where "install the same track first" is the whole barrier today. What that step has to
+   settle:
+   - **Identity is the content hash** (`oag_game::mods::race_mods::content_hash`), so a received
+     mod is cached under its hash, reused for the next room, and never confused with a
+     different build of one `id@version`.
    - **Consent and trust.** The joiner is asked before anything is fetched (name, size,
      author). A wasm simulation module runs sandboxed (`oag-modhost`), but a received
      mod is still code from a stranger: say so on the prompt, and keep received mods apart from
@@ -82,17 +45,30 @@ cannot join a room whose owner has it on.
      track with textures can be tens of MB.
    - **The server** serves the mods of its own rooms; a player-hosted room's owner serves its
      own.
+2. **Server rooms hold no mods** (ADR-0103 decision 7). Giving `oag-server` mods also lets the
+   referee judge a modded player-hosted race (decision 8).
+3. **A replay of a joined race** rebuilds with the watching machine's switches
+   (`Options::for_replay` sets no `race_layering`; a network race's end menu loads its WATCH
+   REPLAY the same way, `Session::watch_last_race`). Both directions: a joiner with
+   `oag.rebalance` off who joined a host with it on rebuilds without it, and one with it on
+   (it ships on) who joined a host with it off rebuilds with it. The load's difference notice
+   names the mod. Fix: for a room's recording, mount `Header::active_mods` from the installed
+   mods where the game builds replay options. `ActiveMod` holds id and version only, so another
+   build of one version would still be picked; exact identity needs the content hash in the
+   replay header (an in-place v1 edit).
+4. **The LAN page's HOST GAME is a Single Race** (`lan_params`), so `oag.rebalance`, an
+   Eliminator patch, only matters in player-hosted Eliminator rooms.
+5. **Hashing runs on the frame thread** when a LAN or online screen opens and at a network
+   race's launch (`Session::launch_race`, `race_mods::content_hash` reads the mod's race
+   files). Measured 2026-11-28 with the official mods installed and `oag.slipstream` on:
+   `Mods::load` 3 ms, `race_facts` 0.5 ms, `race_layering` 1.4 ms. A mod with large track art
+   would hitch; the fix is resolving on the load worker, as `mod_extensions::attach` does.
+6. **The online room list hides a room the player cannot join** (`Rooms::list` filters by
+   `can_race`, as it did before), so a player-hosted room whose mod is not installed is never
+   shown and only a join by id names the mod. The LAN list names it on the row. Showing such a
+   room dimmed needs a `RoomInfo` field (an in-place v1 edit) and a line on `online_screen`.
 
 ## Next Steps
 
-1. A short ADR superseding ADR-0083 decision 4's join consequence ("installed is enough, the
-   race mounts the host's set"), written by the lane that builds it.
-2. Wire it: the list in the advert and race setup (`crates/net/src/discovery.rs`,
-   `crates/net/src/wire/online.rs`, `crates/game/src/online.rs`), the per-race mount in
-   `oag-game`'s race options, the LAN list and lobby naming the missing mods.
-3. Acceptance: a LAN test with two clients, the host with `oag.rebalance` on and the joiner
-   with it installed and off; the joiner joins, both sims hash equal each tick, the joiner's
-   Eliminator reads the patched leech beam, and after the race the joiner's MODS page shows it
-   still off. A second case: the joiner lacks the mod and the refusal names `oag.rebalance`.
-
-Size: one sonnet lane, about a day (confidence 40), after `mod-rebalance` merges.
+1. Replay of a joined race (item 3): one sonnet lane, a few hours (confidence 50).
+2. Mod sharing (item 1): plan first; several lanes.

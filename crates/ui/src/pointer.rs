@@ -63,6 +63,12 @@ pub struct Pointer {
     /// Wheel detents this tick, positive toward the player - the direction a
     /// list moves *down* by, matching every desktop's own convention.
     pub scroll: i32,
+    /// Ctrl + wheel detents this tick, positive toward the player: photo
+    /// mode's zoom. Kept out of `scroll`, which a list would follow.
+    pub zoom: i32,
+    /// Shift + wheel detents this tick, positive toward the player: photo
+    /// mode's roll.
+    pub roll: i32,
     /// How far a finger has dragged this tick, in the screen's own grid:
     /// positive `y` is the finger moving *down* the screen, which a list
     /// follows by revealing the rows above.
@@ -70,8 +76,17 @@ pub struct Pointer {
     /// **Chosen, not measured**: a touch only drags once it has travelled
     /// past a threshold, and from then on it is a drag for good - it
     /// reports no `at`, no hover and no click, so a scroll never selects.
-    /// See `oag_game::pointer::Window`.
+    /// See `oag_game::pointer::Window`. A mouse drag reports here too while
+    /// photo mode or the replay viewer asks for it (`Window::set_free_look`).
     pub drag: (f32, f32),
+    /// How far the middle button has dragged this tick, in the screen's own
+    /// grid, `y` down: photo mode's pan. Like `drag`, it is the mouse's own
+    /// vocabulary and reports nothing to a list.
+    pub pan: (f32, f32),
+    /// Where the drag under way began, in the screen's own grid: the press
+    /// point of the button whose drag is active. `Some` only while a drag is
+    /// in progress, so a screen can tell "this drag started on that row".
+    pub drag_at: Option<(f32, f32)>,
     /// A finger touched down this tick. Carries no position, no move and no
     /// click - a touch is decided on lift - and is only what a moving
     /// scroll needs to be caught by (see [`crate::kinetic`]).
@@ -99,7 +114,10 @@ impl Pointer {
             && !self.back
             && !self.reset
             && self.scroll == 0
+            && self.zoom == 0
+            && self.roll == 0
             && self.drag == (0.0, 0.0)
+            && self.pan == (0.0, 0.0)
             && !self.pressed
             && !self.released
     }

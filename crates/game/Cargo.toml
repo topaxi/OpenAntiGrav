@@ -87,6 +87,8 @@ oag-gpu.workspace = true
 oag-mod.workspace = true
 oag-net = { workspace = true, features = ["client"] }
 semver = "1"
+# A race mod's identity (`mods::race_mods`).
+sha2 = "0.11"
 oag-ui.workspace = true
 oag-ui-screens.workspace = true
 # The composition root is allowed to read a captured trace: `--pose-from`

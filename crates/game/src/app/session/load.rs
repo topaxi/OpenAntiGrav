@@ -625,7 +625,7 @@ impl Session {
         // A LAN race is the host's: its circuit, ship, mode and head count replace the
         // pages', one local view (`NetPlay::race_options`).
         if let Some(net) = &self.net {
-            options = net.race_options(options)?;
+            options = net.race_options(options, &crate::mods::Mods::load(&self.settings.mods)?)?;
             // Only the circuit goes back (the build request reads it): the server's seed and
             // grid must not leak into the next local race's options.
             let run_options = self.run.as_mut().and_then(|run| run.options.as_mut());

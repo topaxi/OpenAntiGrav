@@ -91,7 +91,7 @@ out to be wrong.
 | [0080](0080-a-wasm-mod-may-own-a-screen-and-save-a-small-blob.md) | A WebAssembly mod may own a screen in a third, frontend world and save one small blob; supersedes ADR-0066 decision 4 for wasm screens only | **Proposed** |
 | [0081](0081-screen-layouts-are-files-and-a-track-may-carry-its-loading-screen.md) | Screen layouts are files (`screen-layout.tosd`, a split HUD or a loading screen), and a track may carry its own loading screen in its manifest | **Accepted** |
 | [0082](0082-a-mod-owns-pages-settings-queries-and-one-launch-action.md) | A mod owns pages, settings, queries and one launch action | **Accepted** (2026-11-02); supersedes ADR-0066 decision 4 for declarative content, ADR-0080 stays for wasm screens |
-| [0083](0083-official-mods-are-a-public-folder-and-the-fingerprint-counts-race-changers.md) | Official mods are a public folder, and the fingerprint counts only mods that change a race | **Accepted** (2026-11-02); amends ADR-0078's LAN-fingerprint consequence |
+| [0083](0083-official-mods-are-a-public-folder-and-the-fingerprint-counts-race-changers.md) | Official mods are a public folder, and the fingerprint counts only mods that change a race | **Accepted** (2026-11-02); amends ADR-0078's LAN-fingerprint consequence; decision 4's join consequence superseded by [ADR-0103](0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md) |
 | [0084](0084-the-target-is-held-to-what-the-display-shows.md) | The resolution target is held to what the display shows | **Accepted** (2026-11-04); replaces ADR-0044's "cannot ask a surface" premise |
 | [0085](0085-comparison-originals-live-in-a-private-repository.md) | Comparison originals live in a private repository | **Accepted** (2026-11-05); extends ADR-0074 |
 | [0086](0086-a-lead-session-may-push-to-the-private-repository.md) | A lead session may push to the private repository | **Accepted** (2026-11-05); replaces point 5 of ADR-0085 |
@@ -111,6 +111,7 @@ out to be wrong.
 | [0100](0100-a-mod-carries-fallback-entries.md) | A mod carries fallback entries, and a backported mode ships as an official mod | **Accepted** (2026-11-27); extends ADR-0061 |
 | [0101](0101-libavcodec-decodes-every-disc-codec-in-process.md) | libavcodec decodes every disc codec in process on desktop and Android | **Accepted** (2026-11-28); linked unmodified under the LGPL, on by default on Linux, Android, iOS and Windows (MinGW); MSVC, macOS and web keep the `ffmpeg` child or none; supersedes [ADR-0019](0019-atrac3plus-out-of-process.md) and ADR-0024's `ffmpeg` category for ATRAC3+ and Bink audio |
 | [0102](0102-a-mod-sets-weapon-table-attributes-by-name.md) | A mod sets weapon-table attributes by name | **Accepted** (2026-11-28); adds to ADR-0100 and ADR-0083 |
+| [0103](0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md) | An installed mod is enough to join, and the race mounts the host's set | **Accepted** (2026-11-28); supersedes ADR-0083 decision 4's join consequence for LAN and player-hosted rooms |
 | [0104](0104-menu-screens-are-entries-on-the-activity-stack.md) | Menu screens are entries on the activity stack | **Accepted** (2026-11-29); supersedes ADR-0099 decision 6 |
 
 ## Format

@@ -216,6 +216,8 @@ pub(crate) struct Active {
     idle: u32,
     /// A finger is scrubbing the bar: where it is in the grid, and the ticks it has held.
     bar_drag: Option<(f32, u32)>,
+    /// A mouse drag is scrubbing the bar: where it is in the grid, and the ticks it has held.
+    mouse_bar: Option<(f32, u32)>,
     own: StringTable,
     english: StringTable,
 }
@@ -335,6 +337,7 @@ pub(crate) fn open_viewer(
         chrome_hidden: false,
         idle: 0,
         bar_drag: None,
+        mouse_bar: None,
         own: oag_ui::strings::project_table(language),
         english: oag_ui::strings::project_table(None),
     })
@@ -822,6 +825,27 @@ impl Session {
                         touch::Zone::Forward => asked.forward = true,
                     }
                 }
+            }
+        } else if let Some(active) = self.viewer.as_mut() {
+            // A mouse drag is the fingers' gestures: off every control it
+            // opens photo mode's free lens; on the bar it scrubs the
+            // playhead. One that began on a button is neither.
+            if let Some(at) = grid.drag_at {
+                match replay_view::control_at(space.size, at) {
+                    Some(Control::Bar) => {
+                        let (x, held) = active.mouse_bar.get_or_insert((at.0, 0));
+                        *x += grid.drag.0;
+                        *held += 1;
+                        if *held % BAR_SEEK_EVERY == 0 {
+                            asked.bar = Some(*x);
+                        }
+                    }
+                    None if !active.pose_view => asked.free_camera = true,
+                    _ => {}
+                }
+            } else if let Some((x, _)) = active.mouse_bar.take() {
+                // The travel of the tick the button came up with.
+                asked.bar = Some(x + grid.drag.0);
             }
         }
         if clicked
