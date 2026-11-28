@@ -94,8 +94,8 @@ pub(super) enum ContainerCodec {
 ///
 /// # Errors
 ///
-/// An `ffmpeg` that is absent or fails, or a cache file that will not write or
-/// read back. **Never re-parses the container**: if `track.source` is
+/// A decode that fails (in process and then through `ffmpeg`), or a cache file
+/// that will not write or read back. **Never re-parses the container header**: if `track.source` is
 /// missing, that is a bug in whichever `open` built this [`ContainerTrack`],
 /// not a malformed movie, and is reported as the plain I/O error it is rather
 /// than folded into ADR-0019's "no ffmpeg" degradation path.

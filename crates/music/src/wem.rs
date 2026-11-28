@@ -10,8 +10,7 @@
 //! is *Wipeout's*, `ffmpeg` last. ATRAC9 is Sony's, so it is not ours to write,
 //! and `atrac9dec` (pure Rust, MIT, a port of LibAtrac9) is a library, so
 //! `ffmpeg` is not needed and there is **no cache**: a decode is faster than
-//! real time. That is the opposite of ATRAC3+ ([`crate::at3`], [ADR-0019]),
-//! for which no Rust decoder exists.
+//! real time. ATRAC3+ ([`crate::at3`]) differs: it keeps a cache.
 //!
 //! # What was checked, and what was not
 //!
@@ -25,7 +24,6 @@
 //! `crates/music/tests/omega_wem_ground_truth.rs` decodes every `.wem` on the
 //! archives.
 //!
-//! [ADR-0019]: ../../../docs/architecture/adr/0019-atrac3plus-out-of-process.md
 //! [ADR-0024]: ../../../docs/architecture/adr/0024-in-process-codecs-and-ffmpeg-as-a-last-resort.md
 
 use anyhow::{Context, Result, anyhow};

@@ -198,7 +198,8 @@ in-process decode with `at3::decode_with_ffmpeg` over every stream, and runs
   --disable-network --disable-autodetect --disable-avformat --disable-avfilter
   --disable-avdevice --disable-swscale --disable-swresample --disable-debug
   --enable-static --disable-shared --enable-pic
-  --enable-decoder=atrac3p,binkaudio_dct,binkaudio_rdft`.
+  --enable-decoder=atrac3p,binkaudio_dct,binkaudio_rdft`, plus
+  `--disable-arm-crc --disable-pmull` (below).
   `--enable-gpl`, `--enable-nonfree` and `--enable-version3` are never passed,
   and configure reports "LGPL version 2.1 or later".
 - **FFI**: a C shim (`crates/avcodec/shim/oag_av.c`) owns every FFmpeg struct,
@@ -275,6 +276,18 @@ The `build.rs` MSVC arm is that route and refuses a native build. Covering the
 shipped zip means moving the release's Windows job to a Linux cross-build, or
 giving a Windows runner a POSIX shell, `make` and the MSVC environment; neither
 was tried.
+
+### A GPL header in an LGPL build
+
+`libavutil/aarch64/crc.S` of FFmpeg 9.1 says GPL v2 or later in its header, with
+no "Lesser", and a `--disable-everything` LGPL configuration compiles it on every
+aarch64 target (Android, iOS, arm64 Linux). Its code is all under
+`HAVE_ARM_CRC` and `HAVE_PMULL && HAVE_EOR3`, so `--disable-arm-crc
+--disable-pmull` leave `crc.o` with no symbol (`llvm-nm`, 2026-11-28); both only
+speed up a checksum no decoder here computes. `build.rs` fails on any other
+compiled source whose header says GPL. The x86-64 build has none. FFmpeg's
+`LICENSE.md` does not list the file, so it may be a header mistake upstream;
+filing it is the maintainer's call.
 
 ### Web
 
