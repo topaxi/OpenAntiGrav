@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (maintainer, 2026-11-28; iOS added the same day). Supersedes
+Accepted (maintainer, 2026-11-28; iOS added the same day; decision 3 changed the same day, before publication, at the maintainer's choice: static on iOS until an App Store submission). Supersedes
 [ADR-0019](0019-atrac3plus-out-of-process.md) and the `ffmpeg` category of
 [ADR-0024](0024-in-process-codecs-and-ffmpeg-as-a-last-resort.md) for the codecs it
 covers. ADR-0024's rules for Rust libraries and for our own decoders stand, and so does
@@ -46,10 +46,12 @@ identical too ([bik.md](../../formats/bik.md), "Audio packets").
      cross-build from Linux with `cargo-xwin` works and is not wired into the release.
      Open.
    - **macOS** keeps the child: the build script does not cover it. Open.
-3. **On iOS it ships as a dynamic framework**, the way libVLC does, so a player can replace
-   the library. **Not packaged yet and not verified**: no iOS toolchain here, nothing was
-   built or run, and the current build links statically. The `.ipa` is not published; it
-   must not be distributed until the framework exists.
+3. **On iOS it links statically, like every other target, while the app is not on the App
+   Store.** The relinking route is the same as everywhere else (decision 7's obligations:
+   this program's public source and `Cargo.lock`), so the nightly `.ipa` may be published.
+   **Before any App Store submission it must ship as a dynamic framework**, the way libVLC
+   does, because the store's terms add restrictions the LGPL forbids on the copy it
+   distributes. Not verified: no iOS toolchain here, nothing was built or run.
 4. **The `ffmpeg` child stays as the fallback** (a build without `libavcodec`, or a decode
    that fails), until a later change removes it.
 5. **`symphonia`, `opus-rs` and `atrac9dec` stay.** They are pure Rust, they are web's
