@@ -49,6 +49,8 @@
 //!   correspond to `B(XLow + 1, YLow)`") contradicts both readings' cells and
 //!   is taken as an erratum.
 
+use std::num::Wrapping;
+
 use crate::gxt::Twiddle;
 
 /// Bytes in one PVRTC word: 64 bits, little-endian (24.1).
@@ -76,11 +78,17 @@ pub(crate) fn decode_ii_4bpp(data: &[u8], width: u32, height: u32) -> Option<Vec
 
 /// Decodes a level whose words are already in row-major order, `ceil(width /
 /// 4)` per row: the layout 24.4 specifies.
+///
+/// A level with a zero side is outside the specification (24.4: "any size
+/// greater than zero") and has no texels: it decodes to an empty vector.
 pub(crate) fn decode_linear(words: &[u64], width: u32, height: u32) -> Option<Vec<[u8; 4]>> {
     let across = width.div_ceil(4) as usize;
     let down = height.div_ceil(4) as usize;
     if words.len() < across * down {
         return None;
+    }
+    if across == 0 || down == 0 {
+        return Some(Vec::new());
     }
     let words: Vec<Word> = words[..across * down]
         .iter()
@@ -142,6 +150,23 @@ fn to_8888(c: Color4555) -> [u8; 4] {
     ]
 }
 
+/// The four channels of one colour in the four 16-bit lanes of a `u64`, red
+/// lowest, so one multiply or add works on all four. Every lane stays below
+/// `2^16` wherever it is read, so no lane carries into another; the arithmetic
+/// wraps because a difference of two colours may borrow, which the sum it joins
+/// repays.
+type Lanes = Wrapping<u64>;
+
+fn lanes<T: Into<u64> + Copy>(c: [T; 4]) -> Lanes {
+    Wrapping(c[0].into() | c[1].into() << 16 | c[2].into() << 32 | c[3].into() << 48)
+}
+
+/// The low byte of each lane, as `[r, g, b, a]`.
+fn narrow(c: Lanes) -> [u8; 4] {
+    let pairs = (c.0 | c.0 >> 8) & 0x0000_FFFF_0000_FFFF;
+    ((pairs | pairs >> 16) as u32).to_le_bytes()
+}
+
 /// One decoded word (Tables 193, 194).
 #[derive(Clone, Copy)]
 struct Word {
@@ -152,12 +177,13 @@ struct Word {
     m: bool,
     /// Bit 47.
     h: bool,
-    a: Color4555,
-    b: Color4555,
+    /// Colour A and B in ARGB:4555.
+    a: Lanes,
+    b: Lanes,
     /// `a` and `b` in ARGB8888, as the non-interpolated and local palette modes
     /// take them (24.4.2, 24.4.3).
-    a8: [u8; 4],
-    b8: [u8; 4],
+    a8: Lanes,
+    b8: Lanes,
 }
 
 impl Word {
@@ -192,10 +218,10 @@ impl Word {
             modulation: word as u32,
             m: word >> 32 & 1 == 1,
             h: word >> 47 & 1 == 1,
-            a,
-            b,
-            a8: to_8888(a),
-            b8: to_8888(b),
+            a: lanes(a),
+            b: lanes(b),
+            a8: lanes(to_8888(a)),
+            b8: lanes(to_8888(b)),
         }
     }
 }
@@ -260,9 +286,10 @@ const BILINEAR: [u32; 4] = [0, 3, 5, 8];
 /// texel and never reads its weight.
 const PUNCH_THROUGH: [u32; 4] = [0, 4, 0, 8];
 
-/// Equation 11 on every channel, alpha included.
-fn blend(a: [u8; 4], b: [u8; 4], weight: u32) -> [u8; 4] {
-    std::array::from_fn(|c| ((u32::from(a[c]) * (8 - weight) + u32::from(b[c]) * weight) / 8) as u8)
+/// Equation 11 on every channel, alpha included, of two 8-bit colours.
+fn blend(a: Lanes, b: Lanes, weight: u32) -> Lanes {
+    let weight = u64::from(weight);
+    ((a * Wrapping(8 - weight) + b * Wrapping(weight)) >> 3) & Wrapping(0x00FF_00FF_00FF_00FF)
 }
 
 struct Grid<'a> {
@@ -272,11 +299,19 @@ struct Grid<'a> {
 }
 
 impl Grid<'_> {
-    /// The word at `(x, y)` in words, wrapped toroidally (24.2.3).
+    /// The word at `(x, y)` in words, wrapped toroidally (24.2.3). A sample
+    /// region is at most one word outside the grid, so no division is needed.
     fn word(&self, x: isize, y: isize) -> &Word {
-        let x = x.rem_euclid(self.across as isize) as usize;
-        let y = y.rem_euclid(self.down as isize) as usize;
-        &self.words[y * self.across + x]
+        let wrap = |v: isize, len: usize| {
+            if v < 0 {
+                len - 1
+            } else if v as usize >= len {
+                0
+            } else {
+                v as usize
+            }
+        };
+        &self.words[wrap(y, self.down) * self.across + wrap(x, self.across)]
     }
 
     /// Decodes the texels of one sample region (24.2.3) that lie in `columns` x
@@ -298,73 +333,93 @@ impl Grid<'_> {
         ];
         // 24.4.1: the region's `H` is its up-left word's.
         let hard = corners[0].h;
+        let [top_left, top_right, bottom_left, bottom_right] = corners;
+        // A width one or two over a multiple of four leaves the last region
+        // wholly off the right edge.
+        if columns.is_empty() {
+            return;
+        }
+        // Of the row's four texels, the first inside the level: `XLow = -1`
+        // starts two columns left of it.
+        let first = columns.start;
+        let kept = (first as isize - 4 * x_low - 2) as usize;
         for y in rows {
             let yr = (y as isize - 2 - 4 * y_low) as usize;
             // Equation 10 is separable: blend the two columns of samples down to
-            // this row once, then across per texel.
-            let (left, right) = column_blends(&corners, yr as u32);
-            for x in columns.clone() {
-                let xr = (x as isize - 2 - 4 * x_low) as usize;
-                let own = &self.words[(y / 4) * self.across + x / 4];
-                let modulation = ((own.modulation >> (2 * ((y % 4) * 4 + x % 4))) & 3) as usize;
-                out[y * width + x] = match (own.m, hard) {
+            // this row once, then step across it.
+            let (below, above) = (Wrapping(yr as u64), Wrapping(4 - yr as u64));
+            let left_a = top_left.a * above + bottom_left.a * below;
+            let left_b = top_left.b * above + bottom_left.b * below;
+            let step_a = top_right.a * above + bottom_right.a * below - left_a;
+            let step_b = top_right.b * above + bottom_right.b * below - left_b;
+            let (left_a, left_b) = (left_a << 2, left_b << 2);
+            // The horizontal half, and the blend of the two images by `weight`.
+            let upscaled = |xr: usize, weight: u32| {
+                let across = Wrapping(xr as u64);
+                let a = to_8bit(left_a + step_a * across);
+                let b = to_8bit(left_b + step_b * across);
+                narrow(blend(a, b, weight))
+            };
+            // All four texels of the row are decoded and the ones inside the
+            // level copied out. Each pair lies in one modulation block, whose
+            // word holds their `M` and modulation bits, so the mode is chosen
+            // per pair.
+            let (quad_y, local_y) = (usize::from(yr >= 2), (yr + 2) % 4);
+            let mut row = [[0u8; 4]; 4];
+            for (quad_x, pair) in row.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+                let own = corners[2 * quad_y + quad_x];
+                // The two modulation bits of each texel of the pair, `xr` first.
+                let bits = own.modulation >> (8 * local_y + 4 * (1 - quad_x));
+                let modulation = [bits as usize & 3, (bits >> 2) as usize & 3];
+                let texels = pair.iter_mut().zip(modulation).enumerate();
+                let texels = texels.map(|(i, (out, m))| (2 * quad_x + i, out, m));
+                match (own.m, hard) {
                     (false, false) => {
-                        let (a, b) = upscaled(&left, &right, xr as u32);
-                        blend(a, b, BILINEAR[modulation])
-                    }
-                    // 24.4: transparent black, unlike PVRTC1's 50:50 blend.
-                    (true, false) if modulation == 0b10 => [0; 4],
-                    (true, false) => {
-                        let (a, b) = upscaled(&left, &right, xr as u32);
-                        blend(a, b, PUNCH_THROUGH[modulation])
-                    }
-                    (false, true) => blend(own.a8, own.b8, BILINEAR[modulation]),
-                    (true, true) => {
-                        let word = |dx: u8, dy: u8| corners[usize::from(dy) * 2 + usize::from(dx)];
-                        match PALETTE[yr][xr][modulation] {
-                            Pick::A(dx, dy) => word(dx, dy).a8,
-                            Pick::B(dx, dy) => word(dx, dy).b8,
-                            Pick::MostlyA => blend(corners[0].a8, corners[0].b8, 3),
-                            Pick::MostlyB => blend(corners[0].a8, corners[0].b8, 5),
+                        for (xr, texel, m) in texels {
+                            *texel = upscaled(xr, BILINEAR[m]);
                         }
                     }
-                };
+                    (true, false) => {
+                        for (xr, texel, m) in texels {
+                            // 24.4: transparent black, unlike PVRTC1's 50:50 blend.
+                            *texel = if m == 0b10 {
+                                [0; 4]
+                            } else {
+                                upscaled(xr, PUNCH_THROUGH[m])
+                            };
+                        }
+                    }
+                    (false, true) => {
+                        for (_, texel, m) in texels {
+                            *texel = narrow(blend(own.a8, own.b8, BILINEAR[m]));
+                        }
+                    }
+                    (true, true) => {
+                        let word = |dx: u8, dy: u8| corners[usize::from(dy) * 2 + usize::from(dx)];
+                        for (xr, texel, m) in texels {
+                            *texel = narrow(match PALETTE[yr][xr][m] {
+                                Pick::A(dx, dy) => word(dx, dy).a8,
+                                Pick::B(dx, dy) => word(dx, dy).b8,
+                                Pick::MostlyA => blend(corners[0].a8, corners[0].b8, 3),
+                                Pick::MostlyB => blend(corners[0].a8, corners[0].b8, 5),
+                            });
+                        }
+                    }
+                }
             }
+            let length = columns.len();
+            out[y * width + first..][..length].copy_from_slice(&row[kept..][..length]);
         }
     }
 }
 
-/// The left and right columns of a region's samples blended to row `yr`, the
-/// vertical half of Equation 10: `[A r, g, b, a, B r, g, b, a]` each.
-fn column_blends(corners: &[&Word; 4], yr: u32) -> ([u32; 8], [u32; 8]) {
-    let mut left = [0; 8];
-    let mut right = [0; 8];
-    for c in 0..4 {
-        left[c] = corners[0].a[c] * (4 - yr) + corners[2].a[c] * yr;
-        left[c + 4] = corners[0].b[c] * (4 - yr) + corners[2].b[c] * yr;
-        right[c] = corners[1].a[c] * (4 - yr) + corners[3].a[c] * yr;
-        right[c + 4] = corners[1].b[c] * (4 - yr) + corners[3].b[c] * yr;
-    }
-    (left, right)
-}
-
-/// Image A and Image B at column `xr` of a row: the horizontal half of
-/// Equation 10, then the 5.4 (colour) and 4.4 (alpha) fixed-point values to 8
-/// bits (24.2.4).
-fn upscaled(left: &[u32; 8], right: &[u32; 8], xr: u32) -> ([u8; 4], [u8; 4]) {
-    let mut out = [0u8; 8];
-    for c in 0..8 {
-        let sum = left[c] * (4 - xr) + right[c] * xr;
-        out[c] = if c % 4 < 3 {
-            (sum / 2 + sum / 64) as u8
-        } else {
-            (sum + sum / 16) as u8
-        };
-    }
-    (
-        [out[0], out[1], out[2], out[3]],
-        [out[4], out[5], out[6], out[7]],
-    )
+/// Equation 10's 5.4 fixed-point colour `C` to 8 bits as `floor(C / 2) +
+/// floor(C / 64)`, and its 4.4 alpha as `C + floor(C / 16)` (24.2.4).
+fn to_8bit(sum: Lanes) -> Lanes {
+    (sum >> 1 & Wrapping(0x0000_00FF_00FF_00FF))
+        + (sum >> 6 & Wrapping(0x0000_0007_0007_0007))
+        + (sum & Wrapping(0xFFFF_0000_0000_0000))
+        + (sum >> 4 & Wrapping(0x000F_0000_0000_0000))
 }
 
 #[cfg(test)]

@@ -143,7 +143,10 @@ The tests assert all of these counts.
 
 No shipped texel uses the punch-through or local-palette mode
 ([gxt.md](gxt.md), "Two modes no shipped texel reaches"), so the scores for
-those two rest on the specification alone.
+those two rest on the specification alone. The unit test
+`random_surfaces_in_every_mode_decode_to_the_pinned_texels` pins every texel of
+random words in all four modes: it catches a change, it does not show a mode is
+right.
 
 **Cross-title check.** 2048's DLC re-ships HD/Fury's art, so the same texture
 exists as a BC `.gtf` on the PS3 disc. This compares each mean absolute
