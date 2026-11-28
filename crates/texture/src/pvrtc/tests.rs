@@ -402,3 +402,48 @@ fn level_sizes_are_any_and_short_data_is_refused() {
     assert_eq!(decode_ii_4bpp(&padded, 8, 4).map(|t| t.len()), Some(32));
     assert_eq!(decode_ii_4bpp(&padded, 8, 8), None);
 }
+
+/// `SplitMix64`, for words the specification's modes all appear in.
+fn next_word(state: &mut u64) -> u64 {
+    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut z = *state;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+/// Pins every texel of random words in all four modes, over sizes that are not
+/// multiples of four, one word wide, and wider than their grid's wrap. The
+/// shipped textures reach only two modes (`docs/formats/pvrtc.md`, "Census and
+/// ground truth"), so the disc cannot catch a change to the other two. The
+/// constant is this decoder's own output: it says a change moved a texel, not
+/// that the texel was right.
+#[test]
+fn random_surfaces_in_every_mode_decode_to_the_pinned_texels() {
+    const H: u64 = 1 << 47;
+    const M: u64 = 1 << 32;
+    // Flags as the random word has them, then every word forced to each mode.
+    let forced = [None, Some(0), Some(M), Some(H), Some(H | M)];
+    let sides: [u32; 13] = [1, 2, 3, 4, 5, 6, 8, 9, 12, 13, 16, 20, 32];
+    let mut state = 0;
+    let mut hash = 0xCBF2_9CE4_8422_2325u64;
+    for flags in forced {
+        for width in sides {
+            for height in sides {
+                let count = width.div_ceil(4) * height.div_ceil(4);
+                let words: Vec<u64> = (0..count)
+                    .map(|_| {
+                        let word = next_word(&mut state);
+                        flags.map_or(word, |f| word & !(H | M) | f)
+                    })
+                    .collect();
+                let texels = decode_linear(&words, width, height).unwrap();
+                assert_eq!(texels.len(), (width * height) as usize);
+                for byte in texels.into_flattened() {
+                    hash = (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01B3);
+                }
+            }
+        }
+    }
+    assert_eq!(hash, 0xB0A9_2670_483E_6878, "{hash:#018x}");
+}
