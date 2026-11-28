@@ -91,6 +91,9 @@ lines in 11 ms. `just check-licences` takes 5 s, most of it `cargo tree`.
   `LGPL-2.1-or-later` protocol files (winit's window blur). The list shows the notices, the
   licence and the source addresses; OpenAntiGrav's own source is public, which is how a
   recipient relinks. Whether that is enough is not a question this page answers.
+- **zrip's gear table on the web.** `zrip-encode` ships no BSD notice for the table it says
+  is from C zstd. Native builds show Meta's notice through `zstd-sys`; the web build links
+  no `zstd-sys`, so it does not.
 - **The AppImage runtime** that `appimagetool` puts in front of the Linux AppImage is not in
   the list: it is not linked into `oag-game`.
 
