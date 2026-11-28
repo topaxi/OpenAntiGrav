@@ -9,15 +9,26 @@ use wasm_bindgen::prelude::wasm_bindgen;
 #[global_allocator]
 static ALLOCATOR: oag_gpu::perfprobe::Counting = oag_gpu::perfprobe::Counting;
 
+/// Registers one picked file. See `oag_game::app::web::mount`.
+#[wasm_bindgen]
+pub fn mount(name: String, image: wasm_bindgen::JsValue) -> Result<(), wasm_bindgen::JsValue> {
+    oag_game::app::web::mount(&name, &image)
+}
+
+/// Which of the picked files to open. See `oag_game::app::web::pick`.
+#[wasm_bindgen]
+pub fn pick(names: Vec<String>) -> Result<String, wasm_bindgen::JsValue> {
+    oag_game::app::web::pick(&names)
+}
+
 /// What an encrypted PS3 image is waiting for: resolves to `{ state, serial,
 /// keyHex }`. See `oag_game::app::web::inspect`.
 #[wasm_bindgen]
 pub fn inspect(
     name: String,
-    image: wasm_bindgen::JsValue,
     key: Option<Vec<u8>>,
 ) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue> {
-    oag_game::app::web::inspect(name, image, key)
+    oag_game::app::web::inspect(name, key)
 }
 
 /// Hands the game one official mod as a `.zip`, before `start`. See
@@ -29,13 +40,8 @@ pub fn add_mod(name: String, bytes: Vec<u8>) {
 
 /// Boots the game on the image the page picked. See `oag_game::app::web::start`.
 #[wasm_bindgen]
-pub fn start(
-    name: String,
-    image: wasm_bindgen::JsValue,
-    log: Option<String>,
-    key: Option<Vec<u8>>,
-) -> js_sys::Promise {
-    oag_game::app::web::start(name, image, log, key)
+pub fn start(name: String, log: Option<String>, key: Option<Vec<u8>>) -> js_sys::Promise {
+    oag_game::app::web::start(name, log, key)
 }
 
 /// Raises one failure the page reports, on demand. See

@@ -18,19 +18,24 @@ fn rejection(why: &anyhow::Error, kind: crate::web_fault::Kind) -> wasm_bindgen:
     error.into()
 }
 
-/// Registers the page's image under `/web/<name>` and returns that path.
-/// `image` is as [`start`] describes it.
+/// The path a picked file is registered at.
+fn mount_path(name: &str) -> String {
+    format!("{MOUNT_DIR}/{}", name.replace('/', "_"))
+}
+
+/// Registers one of the page's picked files under `/web/<name>`. `image` is
+/// either its bytes (a `Uint8Array`, copied into the module's memory once) or a
+/// reader object `{ size, read(offset, length) }` that returns a slice of the
+/// file synchronously (`web_image`). Every file picked is registered, so a
+/// package reader finds its patch among them, and the page registers a file
+/// once: an in-memory copy is in the module's memory for good, which never
+/// shrinks, and a second one would double what that fallback holds.
 ///
-/// `image` undefined or null means the page already mounted this file (its
-/// first `inspect`): nothing is registered again. An in-memory image
-/// (`?read=memory`) is a copy in the module's memory, which never shrinks, so a
-/// second registration would double what that fallback holds.
-fn mount_image(name: &str, image: &wasm_bindgen::JsValue) -> Result<String, wasm_bindgen::JsValue> {
+/// # Errors
+/// `image` is neither.
+pub fn mount(name: &str, image: &wasm_bindgen::JsValue) -> Result<(), wasm_bindgen::JsValue> {
     use wasm_bindgen::JsCast;
-    let path = format!("{MOUNT_DIR}/{}", name.replace('/', "_"));
-    if image.is_undefined() || image.is_null() {
-        return Ok(path);
-    }
+    let path = mount_path(name);
     let blob: std::sync::Arc<dyn oag_disc::mount::Blob> =
         match image.dyn_ref::<js_sys::Uint8Array>() {
             Some(bytes) => {
@@ -38,7 +43,7 @@ fn mount_image(name: &str, image: &wasm_bindgen::JsValue) -> Result<String, wasm
                 std::sync::Arc::new(bytes.to_vec())
             }
             None => {
-                let sliced = image::Sliced::new(image.clone())?;
+                let sliced = image::Sliced::new(name, image.clone())?;
                 log::debug!(
                     "web: {path} read in slices ({} bytes)",
                     oag_disc::mount::Blob::size(&sliced)
@@ -46,12 +51,43 @@ fn mount_image(name: &str, image: &wasm_bindgen::JsValue) -> Result<String, wasm
                 std::sync::Arc::new(sliced)
             }
         };
-    oag_disc::mount::register(path.clone(), blob);
-    Ok(path)
+    oag_disc::mount::register(path, blob);
+    Ok(())
+}
+
+/// Which of the files just picked (`names`, each already registered with
+/// [`mount`]) to open, by name. The answer may name a file picked earlier: a
+/// PS4 patch picked after its base opens the base
+/// (`oag_source::source::primary_of`).
+///
+/// # Errors
+/// A PS4 package without its partner, or no file at all.
+pub fn pick(names: &[String]) -> Result<String, wasm_bindgen::JsValue> {
+    use oag_source::source::{Picked, primary_of};
+    let paths: Vec<std::path::PathBuf> = names.iter().map(|name| mount_path(name).into()).collect();
+    let refuse = |kind, why: String| rejection(&anyhow::anyhow!(why), kind);
+    match primary_of(&paths) {
+        Some(Picked::Boot(path)) => Ok(path
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned())),
+        Some(Picked::NeedsPair(path)) => Err(refuse(
+            crate::web_fault::Kind::PackagePair,
+            format!(
+                "{} is a PS4 package without its partner: the base and the patch are opened \
+                 together",
+                path.display()
+            ),
+        )),
+        None => Err(refuse(
+            crate::web_fault::Kind::DiscUnsupported,
+            "no file was picked".to_string(),
+        )),
+    }
 }
 
 /// What an encrypted PS3 image is waiting for, asked before anything boots so
-/// the page can show a key field and look up a remembered key.
+/// the page can show a key field and look up a remembered key. `name` is a file
+/// [`mount`] registered.
 ///
 /// `key` is what the player supplied, if anything: a `.dkey`'s bytes or the
 /// key's hex text. Resolves to `{ state, serial, keyHex }`: `state` is
@@ -61,11 +97,10 @@ fn mount_image(name: &str, image: &wasm_bindgen::JsValue) -> Result<String, wasm
 /// else. The key is never logged.
 pub fn inspect(
     name: String,
-    image: wasm_bindgen::JsValue,
     key: Option<Vec<u8>>,
 ) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue> {
     use oag_disc::ps3_probe::{KeyCheck, probe};
-    let path = mount_image(&name, &image)?;
+    let path = mount_path(&name);
     let probed = probe(std::path::Path::new(&path), key.as_deref()).map_err(|why| {
         let why = anyhow::Error::from(why);
         rejection(&why, crate::web_fault::classify(&why))
@@ -102,10 +137,7 @@ pub fn add_mod(name: &str, bytes: Vec<u8>) {
 }
 
 /// Boots the game on the image the page picked: `name` is the file's own name,
-/// `image` either its bytes (a `Uint8Array`, copied into the module's memory
-/// once) or a reader object `{ size, read(offset, length) }` that returns a
-/// slice of the file synchronously (`web_image`), `log` the page's `?log=`
-/// parameter (`debug`, `trace`; absent is `info` for this project's own lines
+/// as [`mount`] registered it, `log` the page's `?log=` parameter (`debug`, `trace`; absent is `info` for this project's own lines
 /// and `warn` for the rest) and `key` the disc key of an encrypted PS3 image,
 /// as `inspect` takes it.
 ///
@@ -116,17 +148,9 @@ pub fn add_mod(name: &str, bytes: Vec<u8>) {
 /// The promise resolves once the event loop has been handed to the browser,
 /// which then drives every frame, and rejects with the reason when there is no
 /// WebGPU or the image does not open (a file that is not a disc image, say).
-pub fn start(
-    name: String,
-    image: wasm_bindgen::JsValue,
-    log: Option<String>,
-    key: Option<Vec<u8>>,
-) -> js_sys::Promise {
+pub fn start(name: String, log: Option<String>, key: Option<Vec<u8>>) -> js_sys::Promise {
     web_log::install(log.as_deref().and_then(|level| level.parse().ok()));
-    let path = match mount_image(&name, &image) {
-        Ok(path) => path,
-        Err(why) => return js_sys::Promise::reject(&why),
-    };
+    let path = mount_path(&name);
     if let Some(key) = key {
         use oag_disc::ps3_probe::{KeyCheck, probe};
         let sibling = std::path::Path::new(&path).with_extension("dkey");
