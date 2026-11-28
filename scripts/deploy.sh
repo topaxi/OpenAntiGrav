@@ -87,6 +87,8 @@ if [[ -d $wt ]]; then cleanup; fi
 mkdir -p "$project_root/data/deploy-wt" "$project_root/data/deploy-builds"
 git -C "$project_root" worktree add --detach "$wt" "$hash"
 echo "building $rev ($hash) in $wt (removed afterwards)"
+# A detached worktree has no submodules; both builds refuse to ship without the official mods.
+git -C "$wt" submodule update --init assets/mods/official
 
 if [[ $target == android ]]; then
     built="$("$wt/scripts/build-apk.sh" --arm64-only | tail -n1)"
@@ -97,8 +99,6 @@ if [[ $target == android ]]; then
     "$script" "${pass[@]}" --apk "$apk"
 else
     out="$project_root/data/deploy-builds/OpenAntiGrav-x86_64-portable-$hash.AppImage"
-    # A detached worktree has no submodules; the build refuses to ship without the official mods.
-    git -C "$wt" submodule update --init assets/mods/official
     fast_arg=()
     for a in "${pass[@]}"; do [[ $a == --fast ]] && fast_arg=(--fast); done
     (( ${#fast_arg[@]} )) && out="${out%.AppImage}-fast.AppImage"
