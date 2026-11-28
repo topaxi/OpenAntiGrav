@@ -103,14 +103,43 @@ reg_offset` in a throwaway copy, entry 886 goes from 53 blocks off to 32, none
 newly off, so on those 21 blocks the corrected crate and `ffmpeg` agree.
 
 **The rest is not located.** The other four rows do not move with that fix.
-There is at least one more fault, in blocks that carry no tones. Which decoder
-is right on those blocks is **not shown**: the crate is a port of FFmpeg's, so a
-difference points at the port first, but nothing here proves it. FFmpeg's
-descendants cannot referee; only Sony's decoder, or carta5 if its independence
-held, could.
+There is at least one more fault, in blocks that carry no tones.
 
 Nothing in the output marks a wrong block, so a caller cannot detect the fault
 and fall back to `ffmpeg`.
+
+### Which decoder is right: the PS2 recordings referee
+
+**`ffmpeg` is right and the port is wrong (confidence 95).** The crate is a port
+of FFmpeg's, so the two cannot referee each other. The PS2 disc can: it holds
+the same sixteen soundtrack tracks ([ps2-audio.md](ps2-audio.md)) and the same
+32 pre-race voice lines ([ps2-voice.md](ps2-voice.md)) as PCM that no ATRAC3+
+decoder produced.
+
+Method, over all 48 pairs of Pulse PSP EU and Pulse PS2 EU: decode each PSP
+stream with `ffmpeg` and with `atrac3p-decoder2` as published; bring the PS2 PCM
+to 44,100 Hz (music: polyphase 147/160, `scipy.signal.resample_poly`; voice:
+already 44,100, left channel); align by the cross-correlation peak and fit one
+gain per stream. Music pairs by duration, voice by best correlation, each a
+bijection. All sixteen music tracks align at the same lag, -2,162 samples, at
+correlation 0.965 to 0.996; voice correlates 0.493 to 0.985, the PSP and PS2
+voice edits differing. A block counts where at least one decoder's error energy
+is under a quarter of the recording's, which favours neither. A decoder is
+"closer" where its error energy is under the other's by more than 10%.
+
+| Blocks the decoders dispute | Counted | `ffmpeg` closer | Port closer | Within 10% | `ffmpeg` SNR to PS2 | Port SNR to PS2 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Music, any difference | 27,736 | 7,927 | 4 | 19,805 | 15.3 dB | 5.2 dB |
+| Music, difference over 0.05 | 10,469 | 4,299 | 1 | 6,169 | 14.4 dB | 2.0 dB |
+| Voice, any difference | 2,185 | 1,569 | 30 | 586 | 20.3 dB | -34.3 dB |
+| Voice, difference over 0.05 | 428 | 405 | 11 | 12 | 19.8 dB | -40.4 dB |
+
+On the blocks where the two decoders agree, the error to the PS2 recording is
+16.1 dB below the signal (music) and 20.0 dB (voice). `ffmpeg` holds that level
+on the disputed blocks; the port does not. "Within 10%" is where the two differ
+by less than the lossy encode already differs from the recording.
+
+The same comparison judges any later candidate decoder.
 
 ## What is decided and what is open
 
