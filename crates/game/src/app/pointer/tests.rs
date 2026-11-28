@@ -292,3 +292,141 @@ fn the_layout_holds_while_a_finger_is_down_and_for_its_tap() {
     let after = window.take();
     assert!(window.layout_may_change(&after));
 }
+
+#[test]
+fn a_free_look_drag_reports_its_travel_and_no_click_and_hides_the_cursor() {
+    let mut window = Window::default();
+    window.set_free_look(true);
+    window.cursor_moved(100.0, 100.0);
+    window.take();
+    window.button(MouseButton::Left, ElementState::Pressed);
+    assert!(window.take().is_idle(), "a press alone reports nothing");
+    // Under the threshold it is still a click waiting to happen.
+    window.cursor_moved(102.0, 101.0);
+    assert_eq!(window.take().drag, (0.0, 0.0));
+    // Past it the drag is on: the travel is the drag's, and the cursor is
+    // nowhere - the OS has it locked.
+    window.cursor_moved(140.0, 130.0);
+    window.cursor_moved(160.0, 150.0);
+    let tick = window.take();
+    // The crossing move counts from where the cursor last was, not the press.
+    assert_eq!(tick.drag, (58.0, 49.0), "{tick:?}");
+    assert!(tick.drag_at.is_some());
+    assert!(window.drag_lock());
+    assert_eq!(window.cursor_at(), None, "hidden while the drag holds");
+    window.button(MouseButton::Left, ElementState::Released);
+    let lift = window.take();
+    assert!(!lift.clicked && !lift.back && !lift.reset, "{lift:?}");
+    assert!(!window.drag_lock());
+    assert_eq!(
+        window.cursor_at(),
+        Some((100.0, 100.0)),
+        "back where it was pressed"
+    );
+}
+
+#[test]
+fn a_free_look_press_and_release_without_travel_is_a_click_on_release() {
+    let mut window = Window::default();
+    window.set_free_look(true);
+    window.cursor_moved(50.0, 60.0);
+    window.take();
+    // Nothing on the press tick.
+    window.button(MouseButton::Left, ElementState::Pressed);
+    assert!(window.take().is_idle());
+    // A wobble under the threshold still clicks, where it went down.
+    window.cursor_moved(53.0, 62.0);
+    window.take();
+    window.button(MouseButton::Left, ElementState::Released);
+    let tick = window.take();
+    assert!(tick.clicked);
+    assert_eq!(tick.at, Some((50.0, 60.0)));
+    assert!(!window.drag_lock());
+
+    // The right button is back on release, the middle reset, as clicks.
+    window.button(MouseButton::Right, ElementState::Pressed);
+    window.button(MouseButton::Right, ElementState::Released);
+    assert!(window.take().back);
+    window.button(MouseButton::Middle, ElementState::Pressed);
+    window.button(MouseButton::Middle, ElementState::Released);
+    let tick = window.take();
+    assert!(tick.reset && !tick.clicked);
+}
+
+#[test]
+fn a_free_look_middle_drag_is_pan_and_never_a_drag_or_a_reset() {
+    let mut window = Window::default();
+    window.set_free_look(true);
+    window.cursor_moved(100.0, 100.0);
+    window.take();
+    window.button(MouseButton::Middle, ElementState::Pressed);
+    window.cursor_moved(130.0, 140.0);
+    let tick = window.take();
+    assert_eq!(tick.pan, (30.0, 40.0), "{tick:?}");
+    assert_eq!(tick.drag, (0.0, 0.0));
+    window.button(MouseButton::Middle, ElementState::Released);
+    let lift = window.take();
+    assert!(
+        !lift.reset && !lift.clicked,
+        "a drag's release is no click: {lift:?}"
+    );
+    // Pressed and lifted without travel it is the reset click again.
+    window.button(MouseButton::Middle, ElementState::Pressed);
+    window.button(MouseButton::Middle, ElementState::Released);
+    assert!(window.take().reset);
+}
+
+#[test]
+fn the_wheel_picks_zoom_and_roll_only_while_free_look_holds() {
+    let mut window = Window::default();
+    window.set_free_look(true);
+    window.modifiers(ModifiersState::CONTROL);
+    window.wheel(MouseScrollDelta::LineDelta(0.0, 1.0));
+    let tick = window.take();
+    assert_eq!(tick.zoom, -1);
+    assert_eq!(tick.scroll, 0);
+    window.modifiers(ModifiersState::SHIFT);
+    window.wheel(MouseScrollDelta::LineDelta(0.0, 1.0));
+    let tick = window.take();
+    assert_eq!(tick.roll, -1);
+    assert_eq!(tick.scroll, 0);
+    window.modifiers(ModifiersState::empty());
+    window.wheel(MouseScrollDelta::LineDelta(0.0, 1.0));
+    let tick = window.take();
+    assert_eq!(tick.scroll, -1);
+    assert_eq!(tick.zoom, 0);
+    // Outside photo mode and the viewer a modified wheel is a scroll again.
+    window.set_free_look(false);
+    window.modifiers(ModifiersState::CONTROL);
+    window.wheel(MouseScrollDelta::LineDelta(0.0, 1.0));
+    let tick = window.take();
+    assert_eq!(tick.scroll, -1);
+    assert_eq!(tick.zoom, 0);
+}
+
+#[test]
+fn a_locked_pointer_takes_its_drag_from_raw_motion_alone() {
+    let mut window = Window::default();
+    window.set_free_look(true);
+    window.cursor_moved(100.0, 100.0);
+    window.take();
+    window.button(MouseButton::Left, ElementState::Pressed);
+    window.cursor_moved(140.0, 100.0);
+    assert!(window.drag_lock());
+    window.take();
+    window.set_locked(true);
+    // Position events are dead under the lock; raw motion feeds the drag.
+    window.cursor_moved(500.0, 500.0);
+    window.raw_motion(20.0, -5.0);
+    let tick = window.take();
+    assert_eq!(tick.drag, (20.0, -5.0), "{tick:?}");
+    // And without the OS lock raw motion is not a second channel. The first
+    // position event after the unlock has no previous position, so it adds
+    // nothing; the next one's travel does.
+    window.set_locked(false);
+    window.raw_motion(20.0, -5.0);
+    window.cursor_moved(160.0, 95.0);
+    window.cursor_moved(180.0, 90.0);
+    let tick = window.take();
+    assert_eq!(tick.drag, (20.0, -5.0), "{tick:?}");
+}

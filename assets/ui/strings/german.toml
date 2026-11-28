@@ -385,6 +385,7 @@ OAG_PHOTO_DEPTH = { text = "TIEFENSCHÄRFE", human = false }
 OAG_PHOTO_APERTURE = { text = "BLENDE", human = false }
 OAG_PHOTO_FOCUS = { text = "FOKUS", human = false }
 OAG_PHOTO_PANEL_KEYS = { text = "STICK HOCH RUNTER ZEILE    LINKS RECHTS ÄNDERN", human = false }
+OAG_PHOTO_PANEL_MOUSE_KEYS = { text = "ZEILE ZIEHEN ÄNDERN    KLICK ZEILE SCHALTEN", human = false }
 OAG_REPLAY_CRAFT = { text = "SCHIFF", human = false }
 OAG_REPLAY_HUD = { text = "HUD", human = false }
 OAG_REPLAY_SCRUB = { text = "SPULEN", human = false }
@@ -402,6 +403,7 @@ OAG_PHOTO_WALK = { text = "GEHEN", human = false }
 OAG_PHOTO_SLIDE_LIFT = { text = "SEITWÄRTS, HEBEN", human = false }
 OAG_PHOTO_ZOOM_ROLL = { text = "ZOOM, ROLLEN", human = false }
 OAG_PHOTO_FREE_KEYS = { text = "RECHTER STICK ODER ZIEHEN BLICK    RAD VOR ZURÜCK", human = false }
+OAG_PHOTO_MOUSE_KEYS = { text = "ZIEHEN BLICK    MITTEL ZIEHEN VERSCHIEBEN    RAD VOR ZURÜCK    STRG RAD ZOOM    UMSCHALT RAD NEIGEN", human = false }
 OAG_PHOTO_DRAG = { text = "ZIEHEN", human = false }
 OAG_PHOTO_LOOK = { text = "BLICK", human = false }
 OAG_PHOTO_MOVE = { text = "BEWEGEN", human = false }

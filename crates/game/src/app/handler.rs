@@ -509,6 +509,7 @@ impl App {
             controls,
             pad_dir: None,
             pointer: crate::app::pointer::Window::default(),
+            pointer_grab: None,
             touch_overlay: crate::app::touch::Overlay::default(),
             gestures: oag_input::gesture::Gestures::new((1.0, 1.0)),
             audio: Box::new(audio),
@@ -974,6 +975,7 @@ impl ApplicationHandler for App {
 
             WindowEvent::ModifiersChanged(modifiers) => {
                 crate::app::clipboard::set_ctrl_held(modifiers.state().control_key());
+                session.pointer.modifiers(modifiers.state());
             }
 
             WindowEvent::KeyboardInput {
@@ -1131,12 +1133,18 @@ impl ApplicationHandler for App {
         if self.suspended {
             return;
         }
-        if let (Some(session), winit::event::DeviceEvent::Key(raw)) = (self.state.as_mut(), event) {
-            session.device_key(
+        match (self.state.as_mut(), event) {
+            (Some(session), winit::event::DeviceEvent::Key(raw)) => session.device_key(
                 device_id,
                 raw.physical_key,
                 raw.state == ElementState::Pressed,
-            );
+            ),
+            // A pointer locked for a photo-mode or viewer drag reports no
+            // position: its motion arrives here instead.
+            (Some(session), winit::event::DeviceEvent::MouseMotion { delta }) => {
+                session.pointer.raw_motion(delta.0, delta.1);
+            }
+            _ => {}
         }
     }
 

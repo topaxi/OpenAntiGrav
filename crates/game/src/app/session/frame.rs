@@ -36,6 +36,38 @@ use super::Session;
 use super::pointer;
 
 impl Session {
+    /// Grabs the cursor while a photo-mode or viewer drag has it
+    /// ([`crate::app::pointer::Window::drag_lock`]), so a look does not run
+    /// off the screen's edge: `Locked` where the platform has it, `Confined`
+    /// where it does not, and nothing where neither is offered - the drag
+    /// still works through plain position events there. Released the tick
+    /// the drag ends. A headless session has no window and skips it.
+    pub(crate) fn sync_pointer_lock(&mut self) {
+        let want = self.pointer.drag_lock();
+        if want && self.pointer_grab.is_none() {
+            if let Some(window) = self.gpu.output.window.get() {
+                for mode in [
+                    winit::window::CursorGrabMode::Locked,
+                    winit::window::CursorGrabMode::Confined,
+                ] {
+                    if window.set_cursor_grab(mode).is_ok() {
+                        self.pointer_grab = Some(mode);
+                        break;
+                    }
+                }
+            }
+        } else if !want
+            && self.pointer_grab.take().is_some()
+            && let Some(window) = self.gpu.output.window.get()
+        {
+            let _ = window.set_cursor_grab(winit::window::CursorGrabMode::None);
+        }
+        self.pointer.set_locked(matches!(
+            self.pointer_grab,
+            Some(winit::window::CursorGrabMode::Locked)
+        ));
+    }
+
     pub(crate) fn frame(&mut self) -> Result<()> {
         // Before the acquire: a dead device answers `Lost` to it forever, and the loop that
         // reconfigures on that never draws again.
@@ -360,7 +392,15 @@ impl Session {
             );
             // And the pointer's, on the same latch terms: one take per tick,
             // in window pixels until a stage says which grid it draws in.
+            // Photo mode and the replay viewer's free lens get the mouse's
+            // own vocabulary - drags, a panning middle button, clicks on
+            // release and modified wheels - from here on.
+            self.pointer.set_free_look(
+                self.photo.is_some()
+                    || (self.viewer.is_some() && matches!(self.stack.top(), Stage::Race(_))),
+            );
             let mut pointer = self.pointer.take();
+            self.sync_pointer_lock();
             // A notice over the screen takes the press that dismisses it, so the screen under it
             // does not also act on it.
             self.tick_notice(&mut pointer);

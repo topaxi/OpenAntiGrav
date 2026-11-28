@@ -120,6 +120,7 @@ pub mod strings {
     pub const SLIDE_LIFT: &str = "OAG_PHOTO_SLIDE_LIFT";
     pub const ZOOM_ROLL: &str = "OAG_PHOTO_ZOOM_ROLL";
     pub const FREE_KEYS: &str = "OAG_PHOTO_FREE_KEYS";
+    pub const MOUSE_KEYS: &str = "OAG_PHOTO_MOUSE_KEYS";
     pub const DRAG: &str = "OAG_PHOTO_DRAG";
     pub const LOOK: &str = "OAG_PHOTO_LOOK";
     pub const MOVE: &str = "OAG_PHOTO_MOVE";
@@ -142,6 +143,7 @@ pub mod strings {
     pub const APERTURE: &str = "OAG_PHOTO_APERTURE";
     pub const FOCUS: &str = "OAG_PHOTO_FOCUS";
     pub const PANEL_KEYS: &str = "OAG_PHOTO_PANEL_KEYS";
+    pub const PANEL_MOUSE_KEYS: &str = "OAG_PHOTO_PANEL_MOUSE_KEYS";
     pub const PAD_KEYS: &str = "OAG_PHOTO_PAD_KEYS";
     pub const SCRUB_KEYS: &str = "OAG_PHOTO_SCRUB_KEYS";
     pub const REWIND: &str = "OAG_PHOTO_REWIND";
@@ -366,6 +368,22 @@ pub fn row_at_with(photo: &Photo, grid: (f32, f32), at: (f32, f32), touch: bool)
         })
 }
 
+/// Whether a drag on `row`'s body turns its value: the sliders and the
+/// rewind scrub. The on/off and choice rows answer a click instead.
+#[must_use]
+pub fn row_draggable(row: Effect) -> bool {
+    matches!(
+        row,
+        Effect::Exposure
+            | Effect::Saturation
+            | Effect::SpeedBlur
+            | Effect::Aperture
+            | Effect::Focus
+            | Effect::Rewind
+            | Effect::Shutter
+    )
+}
+
 fn label_of(row: Effect) -> &'static str {
     match row {
         Effect::Exposure => strings::EXPOSURE,
@@ -477,6 +495,9 @@ pub struct Words<'a> {
     pub roles: oag_ui::roles::Roles,
     /// Whether a finger spoke last: the thumb-sized layout is drawn and tapped.
     pub touch: bool,
+    /// Whether the mouse spoke last: the key legend words the mouse's own
+    /// controls beside the pad's.
+    pub mouse: bool,
 }
 
 /// The screen over the picture: the chips along the top, a message from the last shot, and the
@@ -671,12 +692,20 @@ fn legend_lines(photo: &Photo, words: &Words) -> Vec<Vec<Entry>> {
     ];
     let plain = |line: String| vec![Entry::new(None, line)];
     if photo.panel() {
-        lines.push(plain(say(strings::PANEL_KEYS)));
+        lines.push(plain(say(if words.mouse {
+            strings::PANEL_MOUSE_KEYS
+        } else {
+            strings::PANEL_KEYS
+        })));
     } else {
         lines.extend(lens_lines(photo, say, button).into_iter().map(plain));
         match photo.lens() {
             Lens::Internal => {}
-            Lens::Free => lines.push(plain(say(strings::FREE_KEYS))),
+            Lens::Free => lines.push(plain(say(if words.mouse {
+                strings::MOUSE_KEYS
+            } else {
+                strings::FREE_KEYS
+            }))),
             Lens::Close | Lens::Track => lines.push(plain(say(strings::PAD_KEYS))),
         }
     }

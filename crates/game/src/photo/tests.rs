@@ -9,6 +9,7 @@ fn words<'a>(say: &'a dyn Fn(&str) -> String, button: &'a dyn Fn(Button) -> Stri
         button,
         roles: oag_ui::roles::Roles::DEFAULT,
         touch: false,
+        mouse: false,
     }
 }
 
@@ -226,6 +227,42 @@ fn a_shot_under_way_shows_its_progress_and_the_way_out_and_nothing_else() {
     );
 }
 
+/// The legend words the mouse's own controls only while the mouse spoke
+/// last; the pad's wording stays otherwise.
+#[test]
+fn the_legend_words_the_mouse_only_while_it_spoke_last() {
+    let say = |id: &str| id.to_string();
+    let button = |b: Button| b.to_string().to_uppercase();
+    let mut photo = Photo::new(0, true, None);
+    let grid = (483.0, 272.0);
+    for _ in 0..3 {
+        photo.cycle_lens();
+    }
+    assert_eq!(photo.lens(), Lens::Free);
+    let mut mouse_words = words(&say, &button);
+    mouse_words.mouse = true;
+    let shown = texts(&draw_list(&photo, grid, &mouse_words, None, None));
+    assert!(
+        shown.iter().any(|t| t.contains(strings::MOUSE_KEYS)),
+        "{shown:?}"
+    );
+    assert!(
+        !shown.iter().any(|t| t.contains(strings::FREE_KEYS)),
+        "{shown:?}"
+    );
+    let shown = texts(&draw_list(&photo, grid, &words(&say, &button), None, None));
+    assert!(
+        shown.iter().any(|t| t.contains(strings::FREE_KEYS)),
+        "{shown:?}"
+    );
+    photo.toggle_panel();
+    let shown = texts(&draw_list(&photo, grid, &mouse_words, None, None));
+    assert!(
+        shown.iter().any(|t| t.contains(strings::PANEL_MOUSE_KEYS)),
+        "{shown:?}"
+    );
+}
+
 /// The legend names the buttons Back and the camera reset are on, handed in as the roles: the
 /// PS2's `original` has the triangle leave and the circle reset.
 #[test]
@@ -239,6 +276,7 @@ fn the_legend_names_the_buttons_the_roles_hand_it() {
             button: &button,
             roles,
             touch: false,
+            mouse: false,
         };
         texts(&draw_list(&photo, (483.0, 272.0), &words, None, None))
     };
@@ -261,6 +299,7 @@ fn legend(photo: &Photo, roles: oag_ui::roles::Roles) -> Vec<oag_ui::hints::Hint
         button: &button,
         roles,
         touch: false,
+        mouse: false,
     };
     legend_hints(photo, (483.0, 272.0), &words, false)
 }

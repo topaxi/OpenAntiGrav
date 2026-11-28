@@ -1350,7 +1350,7 @@ impl Session {
     /// or the replay viewer is up (their footer hints take a click). A
     /// running race reads no pointer, and a cursor over it would say
     /// otherwise. Only a mouse in use draws it (`crate::app::pointer`).
-    fn shows_cursor(&self) -> bool {
+    pub(crate) fn shows_cursor(&self) -> bool {
         match self.stack.top() {
             Stage::Launcher(_) | Stage::Frontend(_) | Stage::Menu(_) => true,
             Stage::Loading(_) => false,
@@ -1360,6 +1360,19 @@ impl Session {
                     || self.photo.is_some()
                     || self.viewer.is_some()
             }
+        }
+    }
+
+    /// The drive's reading of the painted cursor: `hidden` while a drag
+    /// holds the pointer lock, `shown` where the stage would paint it, and
+    /// `none` where no cursor means anything.
+    pub(crate) fn cursor_report(&self) -> &'static str {
+        if self.pointer.drag_lock() {
+            "hidden"
+        } else if self.shows_cursor() && self.pointer.cursor_at().is_some() {
+            "shown"
+        } else {
+            "none"
         }
     }
 
