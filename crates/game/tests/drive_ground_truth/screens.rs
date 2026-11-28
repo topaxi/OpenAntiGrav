@@ -157,6 +157,10 @@ fn the_window_layout_pops_back_to_the_join_screen() {
         "BACK off the layout landed off the join screen: {returned:?}"
     );
     assert_eq!(returned[0], returned[1], "the join screen's cursor moved");
+    assert_eq!(
+        returned[1], opened[1],
+        "BACK off the layout came back to another row of the join screen"
+    );
 }
 
 /// LOCAL MULTIPLAYER's join screen: BACK with nobody seated pops it to the MULTIPLAYER page with

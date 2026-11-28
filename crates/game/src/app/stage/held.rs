@@ -107,6 +107,7 @@ impl ActivityStack<Stage> {
 
     /// The LAN or online screen, wherever it is among the screens over the menus: JOIN GAME's
     /// Ship Select is pushed over it.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) fn lan_screen(&self) -> Option<&oag_ui_screens::join::Join> {
         self.screens().find_map(|screen| match screen {
             Screen::Lan(open) => Some(open),
@@ -114,6 +115,7 @@ impl ActivityStack<Stage> {
         })
     }
 
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) fn lan_screen_mut(&mut self) -> Option<&mut oag_ui_screens::join::Join> {
         let over = self.menus_depth()?;
         let depth = (0..over).find(|&depth| {

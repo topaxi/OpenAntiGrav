@@ -19,6 +19,7 @@ impl Session {
     }
 
     /// The LAN or online screen shows `screen`: in place where one is open, else pushed.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) fn show_lan(&mut self, screen: oag_ui_screens::join::Join) {
         match self.stack.lan_screen_mut() {
             Some(open) => *open = screen,
@@ -28,6 +29,7 @@ impl Session {
 
     /// The LAN or online screen goes, wherever it is among the screens: those over it are
     /// popped, it is popped, and they are pushed back.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) fn close_lan_screen(&mut self) {
         if self.stack.lan_screen().is_none() {
             return;

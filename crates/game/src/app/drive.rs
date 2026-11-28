@@ -851,9 +851,18 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
                 screen
             }
             crate::app::screen_stage::Screen::PureChain(chain) => pure_chain_screen(chain),
-            crate::app::screen_stage::Screen::Join(open) => join_screen(open.screen()),
-            crate::app::screen_stage::Screen::Lan(open) => join_screen(open),
-            crate::app::screen_stage::Screen::WindowLayout(open) => window_layout_screen(open),
+            crate::app::screen_stage::Screen::Join(open) => Screen {
+                busy: stage.change.is_some(),
+                ..join_screen(open.screen())
+            },
+            crate::app::screen_stage::Screen::Lan(open) => Screen {
+                busy: stage.change.is_some(),
+                ..join_screen(open)
+            },
+            crate::app::screen_stage::Screen::WindowLayout(open) => Screen {
+                busy: stage.change.is_some(),
+                ..window_layout_screen(open)
+            },
             crate::app::screen_stage::Screen::SeatAssign(_) => overlay("seat-assign"),
         };
     }
@@ -865,6 +874,7 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
 fn join_screen(join: &oag_ui_screens::join::Join) -> Screen {
     Screen {
         kind: "join".to_string(),
+        id: "join".to_string(),
         focus: join.hover().map(|row| {
             let row = format!("{row:?}").to_lowercase();
             Focus {
@@ -883,6 +893,7 @@ fn window_layout_screen(picker: &oag_ui_screens::window_layout::Picker) -> Scree
     let row = format!("{:?}", picker.selected()).to_lowercase();
     Screen {
         kind: "window-layout".to_string(),
+        id: "window-layout".to_string(),
         focus: Some(Focus {
             index: 0,
             id: Some(row.clone()),
