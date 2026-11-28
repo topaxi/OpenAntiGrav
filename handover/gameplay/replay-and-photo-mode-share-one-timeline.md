@@ -112,8 +112,11 @@ with `OAG_SWEEP=1 OAG_SWEEP_TITLE=<title>`.
     **Step 5 landed with its fallback**: WATCH REPLAY sheds the finished race's scene and EXIT hands the viewer's
     back (no load), so HD/Fury on the S21 reaches the viewer and returns to the end menu (3 of 3; it was killed 3 of
     3 with the race held whole). Held cost now about 650 MiB on HD (was 1.6 GiB), 40 on Pulse;
-    [memory](../../docs/architecture/memory.md), "After: the scene shed", and its Open bullets (the race's banks and
-    particle library are loaded twice; a paused race keeps its scene under a watch from REPLAYS).
+    [memory](../../docs/architecture/memory.md), "After: the scene shed", and its Open bullets (a paused race keeps
+    its scene under a watch from REPLAYS). **WATCH REPLAY now loads nothing**: the watch borrows the finished race's
+    scene and overlays and starts a race again from the photo keeper's setup, sharing its banks and particle library
+    ([replays](../../docs/ui/replays.md), "WATCH REPLAY without a load"; Pulse 1.0 to 2.2 s to 0.05 to 0.23 s, HD
+    2.8 to 6.2 s to 0.06 to 0.12 s, frames byte-identical). The loading fallback stays for network races and the web.
 - **Stage 4 landed** ([the replay file](../../docs/formats/replay-file.md), "The pose track"): `POSE`, every
   craft refined to 0.05 unit and 0.5 degree, captured a segment at a time. 156 to 176 B a craft a second at Venom on all
   five titles (Phantom, first 6,000 ticks: 197 to 263; 4.5 percent over the ADR's Venom row: the sweep stored no key index), a respawn bounded to the same error on all five,

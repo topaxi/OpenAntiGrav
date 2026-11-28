@@ -95,12 +95,13 @@ is the mismatch banner.
 
 ## The viewer
 
-WATCH (or WATCH REPLAY at the end of a race) reads the file, builds `oag_raceplay::Options::for_replay` over the
+WATCH reads the file, builds `oag_raceplay::Options::for_replay` over the
 disc the session booted from, and loads the race through the **ordinary loader and scene build**
 (`Session::start_race_loading`, the half of a launch a race box and a recording share). At the
 hand-over `Viewer::open` starts the `Timeline` over a copy of the loaded `Setup` and `Viewer::begin`
 puts the header's launch settings and seats on the race on screen, stops its recording and ghost. A
 tick-zero mismatch with no pose track ends the load there; with one, the viewer opens in POSE VIEW (table above).
+WATCH REPLAY at the end of a race loads nothing ("WATCH REPLAY without a load").
 
 `oag_raceplay::viewer::Viewer` moves the race on screen with `Race::tick` (drawn), and the timeline's
 probe only restores keyframes: a seek restores the keyframe at or before `target - 60` into the race
@@ -253,12 +254,72 @@ Pulse PSP EU, 2026-11-28: a two-leg, one-lap mod Tournament under `--autopilot`;
 points across the field, leg 2 started on 29 and ended above it; on the last leg the watch came back
 to its end menu and leaving that ended the tournament). HD checked the same way
 (`replay_viewer_ground_truth::hd_end_of_race_menu_watches_the_race_just_finished`, a time trial:
-EXIT is back on the end menu, never on REPLAYS). While the watch plays, two race scenes are
-resident. HD/Fury does not fit that way on an S21, which kills the app while it loads the replay
-([memory](../architecture/memory.md), "After: the race held"). A watch from REPLAYS over a paused
+EXIT is back on the end menu, never on REPLAYS). A watch from REPLAYS over a paused
 split race leaves it as it was
 (`replay_viewer_ground_truth::a_race_paused_under_the_menus_survives_a_watch_from_replays`,
 Pulse PSP EU).
+
+### WATCH REPLAY without a load
+
+The recording is the race just finished: the same circuit, craft, liveries and options. So the row
+loads nothing (`Session::watch_last_race` -> `rewatch_path`, `crates/game/src/app/session/replays.rs`).
+The watch is a race stage of its own built from the finished one (`RaceStage::rewatch`,
+`crates/game/src/app/race_stage/rewatch.rs`):
+
+- **Lent, and given back on EXIT** (`RaceStage::take_back`): the scene, the HUD, the results table, the
+  countdown model and Detonator's medals. The finished race under the watch draws nothing, so it needs
+  none of them meanwhile.
+- **Started again**: a race from clones of the setup, view and modules the photo keeper holds
+  (`Keeper::setup`), the ones the finished race was started from. The view's sound banks and particle
+  library are `Arc`s, so the clones share them with the finished race rather than decoding them again.
+  It is armed by the same function a load arms its race with (`race_stage::rewatch::arm`: the view
+  settings, the launch, the autopilot, the ghost). The lap lines read what they need of the HUD assets
+  from a `LapArt` the stage kept, and the `RECORD` readout is read against the records as they stand
+  now, as a load for the watch would.
+- **Reset on the scene** (`Scene::start_over`): every camera's motion and jitter history and the
+  upscaler's record, the split seats, and HD's, Omega's and 2048's adapted exposure. Then the watch
+  draws the one frame a load draws behind its loading screen (`RaceStage::warm_up`): HD's exposure
+  jumps on a fresh scene's first frame, and without that frame the viewer's pictures stayed up to 15
+  of 255 off all race long. Particles, trails, wrecks and the race-time clocks live on the race, which
+  is new.
+
+**Evidence** (2026-11-28, `target/debug`, headless at 1440x816, RX 7800 XT, `--seed 7 --autopilot`,
+a Time Trial from RACEBOX, Pulse PSP EU and HD/Fury EU decrypted):
+
+| | Pulse before | Pulse after | HD before | HD after |
+| --- | --- | --- | --- | --- |
+| WATCH press to the first `replay=playing` line, wall | 1.0 to 2.2 s | 0.05 to 0.23 s | 2.8 to 6.2 s | 0.06 to 0.12 s |
+| frames drawn meanwhile (a player sees them at 60 Hz) | 465 to 940 | 1 to 4 | 1,333 to 2,821 | 1 to 4 |
+| `stage=loading` lines between | 2 | 0 | 2 | 0 |
+
+Headless frames run unthrottled, so the before rows are the loading screen's frames drawn as fast as
+the machine goes; on screen they are its minimum time. The viewer's pictures at sim ticks 60, 1,500
+and 4,500, and the end menu right after EXIT and 700 ticks later, are **byte-identical** to `main`'s
+(`2a64f15fd`) on both titles, and `main` against itself is byte-identical too. A watch that cannot be
+built this way loads as before, with the finished race's scene shed
+([memory](../architecture/memory.md), "After: the scene shed"): a network race, a build with no photo
+keeper (the web, `photo::WRITES`), or a recording the viewer refuses over the finished race's setup
+(logged as a warning). A setting a load reads into the view (trail hits, wingtip contrails, the own
+shield or rockets, the HUD style) changed in the pause menu during the race plays as the race had it,
+where a loaded watch would take the new value.
+
+`replay_viewer_ground_truth::hd_end_of_race_menu_watches_the_race_just_finished` (HD) and
+`drive_ground_truth::tournament::a_tournament_leg_watched_again_comes_back_to_its_next_race` (Pulse) fail
+on a `stage=loading` line between the press and the viewer.
+
+```sh
+# the walk: drive a Time Trial to its end menu, WATCH REPLAY, screenshots at sim ticks 60, 1500, 4500
+oag-game <image> --no-audio --no-soundtrack --no-effects --no-intro --seed 7 --autopilot --state-log <log> \
+  --drive "boot; select racebox; press cross; until page=race; set race.mode=time_trial; \
+  select launch_race; press cross; until screen=picker; press cross; until screen.id=ship-select; \
+  press cross; until stage=race within 4000; ticks 300; <to the end menu, WATCH REPLAY>; \
+  until replay=playing within 4000; until sim_tick=60 within 2000; screenshot early.png; ..."
+```
+
+`<to the end menu, WATCH REPLAY>` is, on Pulse, `until endrace=photo within 20000; ticks 100; press
+cross; ticks 100; press cross; until endrace_option=ER_RETURN_MENU within 600; press down` three times,
+`press cross`; on HD, `until endrace=other within 20000; ticks 100; press cross; ticks 100; mouse 476
+307; ticks 2; click`. The wall time is read off the state log's lines as they land.
 
 ## A screenshot opens the viewer
 
