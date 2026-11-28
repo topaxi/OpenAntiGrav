@@ -117,17 +117,10 @@ with `OAG_SWEEP=1 OAG_SWEEP_TITLE=<title>`.
     scene and overlays and starts a race again from the photo keeper's setup, sharing its banks and particle library
     ([replays](../../docs/ui/replays.md), "WATCH REPLAY without a load"; Pulse 1.0 to 2.2 s to 0.05 to 0.23 s, HD
     2.8 to 6.2 s to 0.06 to 0.12 s, frames byte-identical). The loading fallback stays for network races and the web.
-    **Open (HD Single Race frames):** the watch built from a finished HD Single Race differs from a loaded watch
-    for its first ~25 s: 165 px (max 10/255) at sim tick 60 and 718 px (max 14/255) at 1,500, a faint speckle
-    near a distant craft and on the track far ahead; identical from 4,500 and on the end menu after EXIT.
-    Deterministic (6 runs); Pulse Single Race and both titles' Time Trial are byte-identical. It needs the
-    finished race's end-menu frame drawn (without it, identical), so it is scene state that frame leaves.
-    Ruled out by frames: `LodGroup` reset, the projected-hull shadow cache, the gantry board trackers, a full
-    camera `History` reset, the watch race built from a fresh load's setup and view, HUD hidden, shadows off,
-    multiplayer tags off. Leads not yet tried: per-craft exhaust/trail/plume history, between-ticks
-    interpolation state, post temporal history, particle pools. Reproduce with the walk in
-    [replays](../../docs/ui/replays.md), "WATCH REPLAY without a load", `set race.mode=single_race`, against
-    a `main` build.
+    ~~HD Single Race frames differed~~ fixed (`Scene::start_over` forgets HD's weapon pads' colour-cycle place;
+    [replays](../../docs/ui/replays.md), "WATCH REPLAY without a load"). **Not measured:** `start_over` also keeps
+    Detonator's laid-mine envelopes and the HD Zone equaliser; neither mode is in
+    [replay file](../../docs/formats/replay-file.md)'s claimed table, and no frame comparison covers them.
 - **Stage 4 landed** ([the replay file](../../docs/formats/replay-file.md), "The pose track"): `POSE`, every
   craft refined to 0.05 unit and 0.5 degree, captured a segment at a time. 156 to 176 B a craft a second at Venom on all
   five titles (Phantom, first 6,000 ticks: 197 to 263; 4.5 percent over the ADR's Venom row: the sweep stored no key index), a respawn bounded to the same error on all five,
