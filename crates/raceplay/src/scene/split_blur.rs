@@ -74,21 +74,11 @@ impl Scene {
         ran
     }
 
-    /// Forgets the split seats' camera histories, once, on the first single-view frame after a
-    /// split: a seat that comes back later would otherwise measure its first frame against a
-    /// pose from before the gap and smear it (capped at the blur's reach, but a visible streak).
-    ///
-    /// **Only a frame that draws no window and no split** (`Layer::Whole`).
-    /// A multi-window frame whose one-seat window draws beside a split window keeps the split's
-    /// seats: their state is forgotten per seat instead, by [`Self::keep_split_seat`], when a
-    /// seat missed a frame. Retired here on every one-seat window's frame, the split window's
-    /// seats lost their camera histories (no motion, so no blur) and HD's and Omega's
-    /// adaptation every frame.
     /// Forgets what this scene carried over from the race it last drew, for a race started over
     /// on it (a finished race watched again from its end menu, `docs/ui/replays.md`): every
-    /// camera's history (motion, jitter, the upscaler's record), the split seats, and HD's,
-    /// Omega's and 2048's adapted exposure, which settles on the next frame as a new scene's
-    /// first frame does.
+    /// camera's history (motion, jitter, the upscaler's record), the split seats, HD's weapon
+    /// pads' places in their colour cycle, and HD's, Omega's and 2048's adapted exposure, which
+    /// settles on the next frame as a new scene's first frame does.
     pub fn start_over(&mut self, queue: &wgpu::Queue) {
         if let Some(hd) = &self.hd {
             hd.settle_again();
@@ -106,8 +96,29 @@ impl Scene {
             drawn.set(None);
         }
         self.split_live.set(false);
+        // HD's weapon pads each hold a place in their colour cycle, advanced by the frames
+        // drawn: left from the other race, the new one's pads sit at another phase.
+        if let Some(weapon_pads) = &self.weapon_pads {
+            weapon_pads.forget_pad_glow();
+        }
     }
 
+    /// The weapon pads' drawable.
+    #[cfg(test)]
+    pub(crate) fn weapon_pad_drawable(&self) -> Option<&super::Drawable> {
+        self.weapon_pads.as_ref()
+    }
+
+    /// Forgets the split seats' camera histories, once, on the first single-view frame after a
+    /// split: a seat that comes back later would otherwise measure its first frame against a
+    /// pose from before the gap and smear it (capped at the blur's reach, but a visible streak).
+    ///
+    /// **Only a frame that draws no window and no split** (`Layer::Whole`).
+    /// A multi-window frame whose one-seat window draws beside a split window keeps the split's
+    /// seats: their state is forgotten per seat instead, by [`Self::keep_split_seat`], when a
+    /// seat missed a frame. Retired here on every one-seat window's frame, the split window's
+    /// seats lost their camera histories (no motion, so no blur) and HD's and Omega's
+    /// adaptation every frame.
     pub(super) fn retire_split_histories(&self) {
         if self.split_live.replace(false) {
             // HD's, Omega's and 2048's per-seat adaptation goes with them (`split_exposure`).

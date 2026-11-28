@@ -188,10 +188,13 @@ pub(super) fn scene_over_post(
         msaa,
         post,
         Default::default(),
+        None,
     )
 }
 
-/// [`scene_over_post`] with the circuit's billboards: what the track's placeholder quads show.
+/// [`scene_over_post`] with the circuit's billboards (what the track's placeholder quads
+/// show) and, when given, its weapon pads' model.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn scene_with_billboards(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -204,6 +207,7 @@ pub(super) fn scene_with_billboards(
         Option<oag_post::wo_composite::Params>,
     ),
     billboards: crate::adverts::Billboards,
+    weapon_pads: Option<Model>,
 ) -> Scene {
     Scene::new(
         device,
@@ -213,7 +217,7 @@ pub(super) fn scene_with_billboards(
         None,
         None,
         None,
-        None,
+        weapon_pads,
         billboards,
         true,
         Some(triangle()),
@@ -251,6 +255,42 @@ pub(super) fn scene_with_billboards(
         0.0,
     )
     .expect("the scene builds")
+}
+
+/// A finished race's scene is lent to the watch of it (`Scene::start_over`), and HD's weapon
+/// pads must then be as a new scene's: each keeps a place in the colour cycle that only the
+/// frames drawn advance, so a kept one shows the watch's pads at another phase than a load
+/// does (`docs/ui/replays.md`, "WATCH REPLAY without a load").
+#[test]
+fn starting_over_forgets_each_weapon_pads_place_in_the_colour_cycle() {
+    let Some((device, queue)) = test_gpu() else {
+        return;
+    };
+    let mut pads = triangle();
+    pads.node_vertex_ranges = std::iter::once(0..3).collect();
+    let mut scene = scene_with_billboards(
+        &device,
+        &queue,
+        triangle(),
+        &[livery()],
+        oag_display::display::Msaa::Off,
+        (None, None, None),
+        Default::default(),
+        Some(pads),
+    );
+    let cycle = oag_title::weapon_pad::Cycle {
+        keyframes: &[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+        keys_per_second: 3.0,
+        scale: 1.0,
+        cooling: [0.0; 3],
+    };
+    let drawable = scene.weapon_pad_drawable().expect("weapon pads");
+    assert_eq!(drawable.pad_glow_held(), (None, 0), "a new scene");
+    drawable.glow_weapon_pads(&queue, 114.0, &cycle, &[true]);
+    assert_eq!(drawable.pad_glow_held(), (Some(114.0), 1));
+    scene.start_over(&queue);
+    let drawable = scene.weapon_pad_drawable().expect("weapon pads");
+    assert_eq!(drawable.pad_glow_held(), (None, 0), "started over");
 }
 
 /// **Every drawable in a weapon pool shares one pipeline set.**
