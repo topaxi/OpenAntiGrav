@@ -16,7 +16,11 @@ mod medal_message;
 
 /// A race, and everything only it needs.
 pub(crate) struct RaceStage {
-    pub(crate) scene: Box<race::Scene>,
+    /// The race on the GPU. `None` only while the race is finished and held under a replay
+    /// watch of itself: the watch sheds it on the way in and hands its own back on the way out
+    /// (`docs/architecture/memory.md`, "A finished race held under its replay (ADR-0099 step
+    /// 5)"). A stage without one draws no scene.
+    pub(crate) scene: Option<Box<race::Scene>>,
     pub(crate) race: Box<race::Race>,
     /// The race's keyframes since its first tick, for photo mode's rewind; `None` where photo
     /// mode is not offered (`crate::photo::WRITES`).
@@ -258,8 +262,11 @@ impl RaceStage {
         // `race::Scene::rebind_zone_art`. Gated on the edge `sync_zone_grade`
         // reports, not run every frame, the same "log the edge, not the
         // state" rule its own info! call follows.
-        if self.scene.sync_zone_grade(&self.race) {
-            self.scene.rebind_zone_art(gpu.device(), gpu.queue());
+        let Some(scene) = self.scene.as_mut() else {
+            return oag_present::perf::SceneStats::default();
+        };
+        if scene.sync_zone_grade(&self.race) {
+            scene.rebind_zone_art(gpu.device(), gpu.queue());
         }
         self.race.set_draw_alpha(alpha);
         // A multi-window race deals its views across the windows: this is window 1's. See
@@ -292,7 +299,7 @@ impl RaceStage {
         // timestamp pair bracketing every chain; no scene timer. Each view jitters on its
         // seat's own sequence, and the upscaler resolves each view with a chain of its own.
         if self.race.view_state().viewport_count() > 1 {
-            return self.scene.render_viewports(
+            return scene.render_viewports(
                 gpu.device(),
                 gpu.queue(),
                 view,
@@ -316,7 +323,7 @@ impl RaceStage {
         // The scene and nothing else. The HUD used to follow it here, into the
         // same target; it composites at presentation resolution now - see
         // [`RaceStage::draw_hud`].
-        self.scene.render(
+        scene.render(
             gpu.device(),
             gpu.queue(),
             encoder,
@@ -362,11 +369,14 @@ impl RaceStage {
     ) -> oag_present::perf::SceneStats {
         // Pointed at the zone the race has reached, as `Self::render` does; a second window
         // of the same frame finds it already there and the rebuild is not repeated.
-        if self.scene.sync_zone_grade(&self.race) {
-            self.scene.rebind_zone_art(gpu.device(), gpu.queue());
+        let Some(scene) = self.scene.as_mut() else {
+            return oag_present::perf::SceneStats::default();
+        };
+        if scene.sync_zone_grade(&self.race) {
+            scene.rebind_zone_art(gpu.device(), gpu.queue());
         }
         let drawn = !self.race.window_drawn(window).is_empty();
-        let stats = self.scene.render_window(
+        let stats = scene.render_window(
             gpu.device(),
             gpu.queue(),
             encoder,
@@ -404,7 +414,7 @@ impl RaceStage {
     ///
     /// `window` is whose frame: 0 for a race that is not dealt across windows, and for window 1.
     pub(crate) fn temporal(&self, window: usize) -> Option<upscale::Temporal<'_>> {
-        self.scene.temporal(window)
+        self.scene.as_ref()?.temporal(window)
     }
 
     /// Hands the end screens the race's board when it was retaken since they were built:
@@ -863,6 +873,7 @@ impl RaceStage {
         window: usize,
     ) {
         if let Some(hud) = &mut self.hud
+            && let Some(scene) = self.scene.as_deref()
             && self.race.hud_shown()
         {
             // A title with no countdown art says the count in its own HUD face
@@ -883,7 +894,7 @@ impl RaceStage {
                 encoder,
                 view,
                 &self.race,
-                &self.scene,
+                scene,
                 window,
                 self.run.campaign_cell.as_ref(),
                 self.record_target.as_ref(),
@@ -907,7 +918,7 @@ impl RaceStage {
             //
             // **A resume countdown draws the same art on its own clock,
             // wherever on the track the race was paused.**
-            let start_line = (!self.scene.draws_gantry()
+            let start_line = (!scene.draws_gantry()
                 && oag_race::RaceState::thrust_gated(self.race.core.sim.world.tick))
             .then_some(self.race.core.sim.world.tick as f32 / 60.0);
             // The start's is one picture over the whole screen; a resume's is
