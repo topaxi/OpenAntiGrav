@@ -756,19 +756,6 @@ impl Session {
                         }
                         continue;
                     }
-                    // LAN's lobby and host list take the tick whole too, except while the typed
-                    // address keyboard is over them: that goes through the prompt below.
-                    if stage.lan.is_some() && stage.prompt.is_none() {
-                        if self.online.is_some() {
-                            self.tick_online(&grid);
-                        } else {
-                            self.tick_lan(&grid);
-                        }
-                        if !self.stack.menus().is_some() {
-                            break;
-                        }
-                        continue;
-                    }
                     // Snapshotted *before* the input is consumed, because the
                     // page being left stops existing the moment the model
                     // moves. Compared by page id rather than by stack depth:

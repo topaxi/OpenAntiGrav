@@ -18,6 +18,32 @@ impl Session {
         }
     }
 
+    /// The LAN or online screen shows `screen`: in place where one is open, else pushed.
+    pub(crate) fn show_lan(&mut self, screen: oag_ui_screens::join::Join) {
+        match self.stack.lan_screen_mut() {
+            Some(open) => *open = screen,
+            None => self.push_screen(Screen::Lan(screen)),
+        }
+    }
+
+    /// The LAN or online screen goes, wherever it is among the screens: those over it are
+    /// popped, it is popped, and they are pushed back.
+    pub(crate) fn close_lan_screen(&mut self) {
+        if self.stack.lan_screen().is_none() {
+            return;
+        }
+        let mut over = Vec::new();
+        while let Some(screen) = self.pop_screen() {
+            if matches!(screen, Screen::Lan(_)) {
+                break;
+            }
+            over.push(screen);
+        }
+        while let Some(screen) = over.pop() {
+            self.push_screen(screen);
+        }
+    }
+
     /// `screen` over the menus on screen, in the menus' run. Nothing happens when the menus are
     /// not on screen: a screen is only ever drawn with them.
     pub(crate) fn push_screen(&mut self, screen: Screen) {
@@ -63,6 +89,8 @@ impl Session {
                 self.handle_pure_chain(oag_ui_screens::pure_chain::Event::Back);
             }
             Screen::Join(_) => self.escape_join(),
+            Screen::Lan(_) if self.online.is_some() => self.escape_online(),
+            Screen::Lan(_) => self.escape_lan(),
             Screen::WindowLayout(_) => {
                 self.handle_window_layout(oag_ui_screens::window_layout::Event::Back);
             }
@@ -90,6 +118,8 @@ impl Session {
             Screen::Picker(_) => self.tick_picker(grid),
             Screen::PureChain(_) => self.tick_pure_chain(grid),
             Screen::Join(_) => self.tick_join(grid),
+            Screen::Lan(_) if self.online.is_some() => self.tick_online(grid),
+            Screen::Lan(_) => self.tick_lan(grid),
             Screen::WindowLayout(_) => self.tick_window_layout(grid),
             Screen::SeatAssign(_) => self.tick_seat_assign(grid),
         }

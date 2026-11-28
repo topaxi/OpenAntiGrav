@@ -250,3 +250,44 @@ fn the_race_campaign_pops_back_to_the_campaign_row() {
     );
     assert_in_and_out(&run, "campaign");
 }
+
+/// LAN's host list, after JOIN GAME's Ship Select: BACK pops it to the LAN page with the cursor
+/// on JOIN GAME, by the circle and by the right button.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn the_lan_host_list_pops_back_to_join_game() {
+    let Some(image) = super::pulse() else {
+        return;
+    };
+    let to_the_list = "select lan_join; press cross; until screen=picker; ticks 30; \
+                       press cross; until screen=join; ticks 30";
+    let run = without_mods(
+        &image,
+        "screens-lan",
+        &format!(
+            "boot; until stage=menu within 3000; select multiplayer; press cross; \
+             until page=multiplayer; select multiplayer_lan; press cross; until page=lan; \
+             {to_the_list}; press circle; until screen=page; expect focus=lan_join; ticks 30; \
+             {to_the_list}; click right; until screen=page; ticks 30"
+        ),
+    );
+    let (opened, returned) = transitions(&run, "join");
+    assert_eq!(opened.len(), 2, "{opened:?}");
+    assert!(
+        opened.iter().all(|(kind, _)| kind == "picker"),
+        "the host list opens off Ship Select: {opened:?}"
+    );
+    let pages: Vec<At> = (run.states.windows(2))
+        .filter(|pair| {
+            text(&pair[0], &["screen", "kind"]) == Some("join")
+                && text(&pair[1], &["screen", "kind"]) != Some("join")
+        })
+        .map(|pair| at(&pair[1]))
+        .collect();
+    assert_eq!(returned.len(), 2, "{returned:?}");
+    assert_eq!(
+        pages,
+        vec![("lan".to_string(), "lan_join".to_string()); 2],
+        "BACK off the host list came back somewhere else"
+    );
+}

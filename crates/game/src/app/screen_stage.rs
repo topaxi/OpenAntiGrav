@@ -32,6 +32,10 @@ pub(crate) enum Screen {
     Picker(Pickers),
     /// Wipeout Pure's SINGLE PLAYER chain (`crate::app::session::pure_chain`).
     PureChain(PureChainStage),
+    /// LAN's lobby or host list, or an online room or room list (`session::lan`,
+    /// `session::online`): the join screen in its other shapes. A prompt over it (the typed
+    /// address keyboard) takes the input first.
+    Lan(oag_ui_screens::join::Join),
     /// LOCAL MULTIPLAYER's join screen (`session::join`).
     Join(JoinStage),
     /// LOCAL MULTIPLAYER's window layout, after the join screen (`session::window_layout`).
@@ -55,7 +59,7 @@ impl Screen {
             Self::Campaign(_) => "campaign",
             Self::Picker(_) => "picker",
             Self::PureChain(_) => "pure-chain",
-            Self::Join(_) => "join",
+            Self::Join(_) | Self::Lan(_) => "join",
             Self::WindowLayout(_) => "window-layout",
             Self::SeatAssign(_) => "seat-assign",
         }
@@ -64,7 +68,7 @@ impl Screen {
     /// The menus' modal prompt, when one is open over this screen, takes its input and its BACK
     /// first: the campaign editor's keyboards.
     pub(crate) fn yields_to_prompt(&self) -> bool {
-        matches!(self, Self::Campaign(_))
+        matches!(self, Self::Campaign(_) | Self::Lan(_))
     }
 
     /// One of LOCAL MULTIPLAYER's own steps before the RACE page: join, window layout, seats.
