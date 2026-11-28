@@ -48,14 +48,21 @@ player-hosted rooms. Tests: `race_mod_join_ground_truth`,
 2. **Server rooms hold no mods** (ADR-0103 decision 7). Giving `oag-server` mods also lets the
    referee judge a modded player-hosted race (decision 8).
 3. **A replay of a joined race** rebuilds with the watching machine's switches
-   (`Options::for_replay` sets no `race_layering`), so a joiner who has the mod off watches
-   their own race with the mod missing, and the difference notice names it. Fix: resolve
-   `Header::active_mods` over installed mods where the game launches a replay.
+   (`Options::for_replay` sets no `race_layering`; a network race's end menu loads its WATCH
+   REPLAY the same way, `Session::watch_last_race`). Both directions: a joiner with
+   `oag.rebalance` off who joined a host with it on rebuilds without it, and one with it on
+   (it ships on) who joined a host with it off rebuilds with it. The load's difference notice
+   names the mod. Fix: for a room's recording, mount `Header::active_mods` from the installed
+   mods where the game builds replay options. `ActiveMod` holds id and version only, so another
+   build of one version would still be picked; exact identity needs the content hash in the
+   replay header (an in-place v1 edit).
 4. **The LAN page's HOST GAME is a Single Race** (`lan_params`), so `oag.rebalance`, an
    Eliminator patch, only matters in player-hosted Eliminator rooms.
-5. **Hashing runs on the frame thread** when a LAN or online screen opens and at race start
-   (`race_mods::content_hash` reads the mod's race files); a mod with large track art would
-   hitch.
+5. **Hashing runs on the frame thread** when a LAN or online screen opens and at a network
+   race's launch (`Session::launch_race`, `race_mods::content_hash` reads the mod's race
+   files). Measured 2026-11-28 with the official mods installed and `oag.slipstream` on:
+   `Mods::load` 3 ms, `race_facts` 0.5 ms, `race_layering` 1.4 ms. A mod with large track art
+   would hitch; the fix is resolving on the load worker, as `mod_extensions::attach` does.
 
 ## Next Steps
 
