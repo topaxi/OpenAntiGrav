@@ -339,13 +339,8 @@ fn sniff_container(path: &Path) -> Result<Container> {
     // place, and a raw-ISO assumption would only fail later as "no ISO 9660
     // primary volume descriptor".
     if magic[..4] == *b"\x7fPKG" {
-        return Err(Error::Package {
+        return Err(Error::EncryptedVitaPkg {
             path: path.to_path_buf(),
-            reason: "this is a Vita .pkg. Its game files are PFS-encrypted with a key the console \
-                     derives in hardware from the licence (not a public constant), so it is not \
-                     read in place. Use a NoNpDrm .vpk or folder of the same game, which carry \
-                     plain files (docs/formats/vita-package.md)"
-                .to_string(),
         });
     }
     if magic[..4] == *crate::ps4_pkg::MAGIC {
