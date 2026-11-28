@@ -117,6 +117,7 @@ fn every_shipped_gxt_parses_and_every_known_format_decodes() {
     let mut checked = 0usize;
     let (mut covered, mut total, mut claimed) = (0usize, 0u64, 0u64);
     let mut levels = EffectLevels::default();
+    let mut pvrtc_levels = 0usize;
     let found = survey(&mut |name, parsed, blob| {
         levels.check(name, parsed, blob);
         let seen = gxt::coverage(blob);
@@ -138,6 +139,9 @@ fn every_shipped_gxt_parses_and_every_known_format_decodes() {
                 "{name}: decoded pixel count"
             );
             checked += 1;
+            if texture.format() == Some(Format::Pvrtii4bpp) {
+                pvrtc_levels += check_pvrtc_lower_levels(name, texture, blob);
+            }
         }
     });
 
@@ -171,6 +175,12 @@ fn every_shipped_gxt_parses_and_every_known_format_decodes() {
         found.decoded + found.ubc1 + found.ubc3 + found.pvrtc + found.argb8888 + found.rgb888
     );
 
+    println!("PVRTII4BPP lower levels decoded: {pvrtc_levels}");
+    assert_eq!(
+        pvrtc_levels, PVRTC_LOWER_LEVELS,
+        "PVRTII4BPP levels below the base"
+    );
+
     // **Byte coverage closes exactly.** `Gxt::parse` already checks
     // `header_offset == descriptors_end` and `header_offset + header_size ==
     // data.len()` before it accepts a file, so a `.gxt` it parses has no room for
@@ -184,6 +194,119 @@ fn every_shipped_gxt_parses_and_every_known_format_decodes() {
     println!("gxt coverage: {covered} file(s), {claimed} of {total} byte(s) ({pct:.2}%)");
     assert_eq!(covered, 9910, "every shipped .gxt has bytes to cover");
     assert_eq!(claimed, total, "expected to close exactly");
+}
+
+/// The base package's `PVRTII4BPP` levels below level 0 (`docs/formats/pvrtc.md`, "Census and
+/// ground truth").
+const PVRTC_LOWER_LEVELS: usize = 43_189;
+
+/// Decodes every level below a `PVRTII4BPP` texture's base and checks its word
+/// grid is a power of two each way, which the `.gxt` Morton walk assumes.
+/// Returns the levels decoded.
+fn check_pvrtc_lower_levels(name: &str, texture: &gxt::Texture, blob: &[u8]) -> usize {
+    for level in 0..texture.mip_levels {
+        let (width, height) = texture.level_size(level);
+        assert!(
+            width.div_ceil(4).is_power_of_two() && height.div_ceil(4).is_power_of_two(),
+            "{name} level {level}: {width}x{height}"
+        );
+        if level == 0 {
+            continue;
+        }
+        let rgba = texture
+            .level_rgba(blob, level)
+            .unwrap_or_else(|e| panic!("{name} level {level}: {e}"));
+        assert_eq!(
+            rgba.len(),
+            (width * height) as usize,
+            "{name} level {level}"
+        );
+    }
+    usize::from(texture.mip_levels) - 1
+}
+
+/// Every `PVRTII4BPP` texture in the two DLC packages and the v1.04 patch
+/// decodes at every level, and none has a word grid of a size that is not a
+/// power of two (which [`oag_texture::gxt`]'s Morton walk would alias). The base
+/// package is [`every_shipped_gxt_parses_and_every_known_format_decodes`]'s. The
+/// counts are `docs/formats/pvrtc.md`'s census.
+#[test]
+#[ignore = "needs the decrypted Vita DLC and patch packages in data/extracted/vita/"]
+fn every_pvrtc_texture_in_the_dlc_and_patch_packages_decodes_at_every_level() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join("data/extracted/vita/PCSF00007");
+    let mut found = BTreeMap::new();
+    for tail in [
+        "dlc1/PSP2/dlc1.psarc",
+        "dlc2/PSP2/dlc2.psarc",
+        "patch-v104/PSP2/data1.psarc",
+        "patch-v104/PSP2/data2.psarc",
+    ] {
+        let path = root.join(tail);
+        if !path.exists() {
+            assert!(
+                std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
+                "OAG_REQUIRE_GAME_DATA is set but {} is missing",
+                path.display()
+            );
+            println!("skipping: {} not present", path.display());
+            return;
+        }
+        let mut archive = oag_assets::psarc::Archive::open(&path.display().to_string())
+            .unwrap_or_else(|e| panic!("opening {}: {e}", path.display()));
+        let entries: Vec<String> = archive
+            .paths()
+            .iter()
+            .filter(|p| p.to_ascii_lowercase().ends_with(".gxt"))
+            .cloned()
+            .collect();
+        let (mut files, mut textures, mut levels, mut not_pow2) = (0, 0, 0, 0);
+        for entry in &entries {
+            let blob = archive
+                .read_path(entry)
+                .unwrap_or_else(|e| panic!("reading {entry}: {e}"));
+            let parsed = Gxt::parse(&blob).unwrap_or_else(|e| panic!("{entry}: {e}"));
+            files += 1;
+            for texture in &parsed.textures {
+                if texture.format() != Some(Format::Pvrtii4bpp) {
+                    continue;
+                }
+                textures += 1;
+                for level in 0..texture.mip_levels {
+                    let (width, height) = texture.level_size(level);
+                    if !width.div_ceil(4).is_power_of_two() || !height.div_ceil(4).is_power_of_two()
+                    {
+                        not_pow2 += 1;
+                    }
+                    let rgba = texture
+                        .level_rgba(&blob, level)
+                        .unwrap_or_else(|e| panic!("{entry} level {level}: {e}"));
+                    assert_eq!(
+                        rgba.len(),
+                        (width * height) as usize,
+                        "{entry} level {level}"
+                    );
+                    levels += 1;
+                }
+            }
+        }
+        println!(
+            "{tail}: {files} .gxt, {textures} PVRTII4BPP textures, {levels} levels, \
+             {not_pow2} with a word grid not a power of two"
+        );
+        found.insert(tail, (files, textures, levels, not_pow2));
+    }
+    let expected = BTreeMap::from([
+        ("dlc1/PSP2/dlc1.psarc", (1344, 906, 5316, 0)),
+        ("dlc2/PSP2/dlc2.psarc", (1236, 868, 5084, 0)),
+        ("patch-v104/PSP2/data1.psarc", (86, 29, 193, 0)),
+        ("patch-v104/PSP2/data2.psarc", (334, 209, 1403, 0)),
+    ]);
+    assert_eq!(
+        found, expected,
+        "(.gxt files, PVRTC textures, levels, grids not a power of two)"
+    );
 }
 
 /// **The effect textures' lower levels are pictures of their base.** A race samples the
@@ -727,6 +850,13 @@ fn the_pvrtc_decode_agrees_with_wipeout_hd_s_own_copy_of_the_same_art() {
         v[v.len() / 2]
     };
     check_narrow_levels(&narrow);
+    let mut sorted = matched.clone();
+    sorted.sort_by(f64::total_cmp);
+    println!(
+        "against HD: p95 {:.2}, worst {:.2}",
+        sorted[sorted.len() * 95 / 100],
+        sorted[sorted.len() - 1]
+    );
     let same = median(matched.clone());
     let upside_down = median(flipped_scores);
     println!(

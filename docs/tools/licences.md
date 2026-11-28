@@ -60,7 +60,7 @@ whose manifest says MIT and whose `src/ldm.rs` says its gear table is from C zst
   game never links. The screen shows the list of the platform it runs on.
 - **Our own crates** once, as the project's `MIT OR Apache-2.0`.
 - **What cargo does not know about**, the `BUNDLED` table of the script: PromptFont, the
-  SADIE II HRTF data, the ported FSR 1, FSR 3.1, SMAA and PVRTC decoders, LibAtrac9 (in the
+  SADIE II HRTF data, the ported FSR 1, FSR 3.1 and SMAA, LibAtrac9 (in the
   vendored `atrac9dec`), SDL_GameControllerDB (embedded by `gilrs`), the Rust standard
   library and, on Android, `libc++_shared.so`. A file in `licences/` that none of these and
   no SPDX id names fails the script.
@@ -82,15 +82,10 @@ lines in 11 ms. `just check-licences` takes 5 s, most of it `cargo tree`.
 
 ## For the maintainer
 
-- **PVRTC-II.** `crates/texture/src/pvrtc.rs` ports Vita3K's `pvrt-dec.cpp`. That file's
-  header carries Imagination Technologies' MIT notice, which the list reproduces
-  (`licences/PowerVR-MIT.txt`), and says the PVRTC-II path was written by the Vita3K team
-  inside a project whose `COPYING.txt` is the GNU GPL version 2 (both read at
-  `github.com/Vita3K/Vita3K`, `master`, 2026-11-28). No separate licence is stated for
-  those additions. Vita3K is not a dependency; the ported code is compiled in. The Khronos
-  Data Format Specification 1.4, "Format PVRTC2 4bpp", describes the whole format, local
-  palette included, so the decoder can be rewritten from it by someone who has not read the
-  port. `texture2ddecoder` 0.1.2 and `imgio` 0.2.0 do not cover it.
+- **PVRTC-II.** `crates/texture/src/pvrtc.rs` is written from the Khronos Data Format
+  Specification 1.4, chapter 24 ("PVRTC Compressed Texture Image Formats", sections 24.2
+  and 24.4), by an author who had not read any other PVRTC decoder. It carries no
+  third-party code, so the list has no entry for it.
 - **LGPL in a static binary.** The Linux build compiles bindings generated from KDE's
   `LGPL-2.1-or-later` protocol files (winit's window blur). The list shows the notices, the
   licence and the source addresses; OpenAntiGrav's own source is public, which is how a
