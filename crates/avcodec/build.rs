@@ -113,9 +113,13 @@ mod ffmpeg {
             "configure",
         );
         let jobs = env::var("NUM_JOBS").unwrap_or_else(|_| "4".into());
+        let mut make = Command::new("make");
+        if var("CARGO_CFG_TARGET_ENV") == "msvc" {
+            // configure only knows Microsoft's own `lib.exe` by its banner.
+            make.args(["ARFLAGS=-nologo", "AR_O=-out:$@"]);
+        }
         run(
-            Command::new("make")
-                .current_dir(&work)
+            make.current_dir(&work)
                 .env("TMPDIR", tmp)
                 .arg(format!("-j{jobs}"))
                 .arg("install"),
@@ -214,6 +218,7 @@ mod ffmpeg {
             for word in rest.split_whitespace() {
                 let name = match word.strip_prefix("-l") {
                     Some(name) => name,
+                    None if word.ends_with(".lib") => word.trim_end_matches(".lib"),
                     // Bionic has pthreads inside libc.
                     None if word == "-pthread" && !android => "pthread",
                     None => continue,
@@ -235,12 +240,19 @@ mod ffmpeg {
         let cross = var("TARGET") != var("HOST");
 
         match (os.as_str(), env_abi.as_str()) {
-            ("linux" | "android", _) | ("windows", "gnu") => {}
+            ("linux" | "android", _) | ("windows", "gnu" | "msvc") => {}
             _ => panic!(
-                "oag-avcodec's trial build covers Linux, Android and Windows (MinGW); not {}",
+                "oag-avcodec builds for Linux, Android and Windows; not {}",
                 var("TARGET")
             ),
         }
+        // FFmpeg's configure is a shell script: MSVC is built from another host
+        // only (`docs/formats/atrac3plus.md`, "Windows with MSVC"). The game
+        // does not ask for it there.
+        assert!(
+            env_abi != "msvc" || cross,
+            "oag-avcodec cannot run FFmpeg's configure on Windows: cross-compile with cargo-xwin"
+        );
 
         let mut assembly = true;
         if arch == "x86_64" {
@@ -258,6 +270,27 @@ mod ffmpeg {
             }
         }
 
+        // `clang-cl`, `lld-link` and `llvm-lib`, as `cargo xwin` sets them up.
+        if env_abi == "msvc" {
+            let compiler = cc::Build::new().get_compiler();
+            let flags: Vec<String> = compiler
+                .args()
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect();
+            arguments.extend([
+                "--toolchain=msvc".to_string(),
+                "--enable-cross-compile".to_string(),
+                format!("--arch={arch}"),
+                "--target-os=win64".to_string(),
+                format!("--cc={}", compiler.path().display()),
+                "--ld=lld-link".to_string(),
+                "--ar=llvm-lib".to_string(),
+                "--nm=llvm-nm".to_string(),
+                format!("--extra-cflags={}", flags.join(" ")),
+            ]);
+            return assembly;
+        }
         if !cross {
             return assembly;
         }
