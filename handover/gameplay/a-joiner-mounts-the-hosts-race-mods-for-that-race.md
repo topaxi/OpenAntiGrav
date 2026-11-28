@@ -63,6 +63,10 @@ player-hosted rooms. Tests: `race_mod_join_ground_truth`,
    files). Measured 2026-11-28 with the official mods installed and `oag.slipstream` on:
    `Mods::load` 3 ms, `race_facts` 0.5 ms, `race_layering` 1.4 ms. A mod with large track art
    would hitch; the fix is resolving on the load worker, as `mod_extensions::attach` does.
+6. **The online room list hides a room the player cannot join** (`Rooms::list` filters by
+   `can_race`, as it did before), so a player-hosted room whose mod is not installed is never
+   shown and only a join by id names the mod. The LAN list names it on the row. Showing such a
+   room dimmed needs a `RoomInfo` field (an in-place v1 edit) and a line on `online_screen`.
 
 ## Next Steps
 
