@@ -45,6 +45,9 @@ oag-wad -- cat --expand <image>:PSP_GAME/USRDIR/Data.wad
 | `Data\XML\WeaponStats_Race.xml` | the ordinary race modes |
 | `Data\XML\WeaponStats_Elimination.xml` | Eliminator |
 
+A mod may set single attributes of these two tables without shipping them
+([mods.md](../tools/mods.md#weapon-tuning-weapon-stats)).
+
 Both are read by the same parser - `WeaponStats_Parse` (`0x0880db7c`) - so a mode
 swaps the whole weapon table rather than patching it. The two path strings sit at `0x08a78cf8` and `0x08a78d18`.
 
