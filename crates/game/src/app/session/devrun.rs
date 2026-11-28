@@ -118,8 +118,6 @@ impl Session {
                         .map(|w| if w.vertical { 'v' } else { 'h' })
                         .collect();
                     format!("window-layout(windows={},cut={cuts})", windows.len())
-                } else if stage.assign.is_some() {
-                    "seat-assign".into()
                 } else if stage.join.is_some() {
                     "join".into()
                 } else if stage.picker.is_some() {

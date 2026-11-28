@@ -841,6 +841,7 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
     if let Some(over) = over {
         return match over {
             crate::app::screen_stage::Screen::PureChain(chain) => pure_chain_screen(chain),
+            crate::app::screen_stage::Screen::SeatAssign(_) => overlay("seat-assign"),
         };
     }
     if let Some(picker) = &stage.picker {
@@ -857,13 +858,25 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
     if stage.join.is_some() || stage.lan.is_some() {
         return overlay("join");
     }
-    if stage.layout.is_some() {
-        return overlay("window-layout");
-    }
-    if stage.assign.is_some() {
-        return overlay("seat-assign");
+    if let Some(open) = &stage.layout {
+        return window_layout_screen(open.screen());
     }
     page_screen(stage)
+}
+
+/// The window layout screen and the row its cursor is on, by the row's name.
+fn window_layout_screen(picker: &oag_ui_screens::window_layout::Picker) -> Screen {
+    let row = format!("{:?}", picker.selected()).to_lowercase();
+    Screen {
+        kind: "window-layout".to_string(),
+        focus: Some(Focus {
+            index: 0,
+            id: Some(row.clone()),
+            label: row,
+            setting: None,
+        }),
+        ..Screen::default()
+    }
 }
 
 /// Wipeout Pure's SINGLE PLAYER chain: the screen it is on (`id`, the disc's step name) and the

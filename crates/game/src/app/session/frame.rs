@@ -767,14 +767,6 @@ impl Session {
                         self.tick_campaign(&grid);
                         continue;
                     }
-                    // The seat assignment screen, after the layout screen: same shape.
-                    if stage.assign.is_some() {
-                        self.tick_seat_assign(&grid);
-                        if !self.stack.menus().is_some() {
-                            break;
-                        }
-                        continue;
-                    }
                     // The window layout screen, after the join screen: same shape.
                     if stage.layout.is_some() {
                         self.tick_window_layout(&grid);

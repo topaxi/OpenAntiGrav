@@ -503,11 +503,15 @@ impl Session {
         // The keyboards are told apart for as long as the LOCAL MULTIPLAYER flow is on the menus:
         // the join screen, the layout, the RACE page and the seats' Ship Select all read a seat's
         // device (`Controls::lobby_key`). Never in a race, which routes them by seat.
-        let joining = matches!(self.stack.top(), Stage::Menu(stage)
-            if stage.join.is_some()
+        let joining = self.stack.menus().is_some_and(|stage| {
+            stage.join.is_some()
                 || stage.layout.is_some()
-                || stage.assign.is_some()
-                || self.multiplayer);
+                || self
+                    .stack
+                    .screen()
+                    .is_some_and(crate::app::screen_stage::Screen::is_multiplayer_step)
+                || self.multiplayer
+        });
         if !joining && !self.keys_by_window() && !self.controls.per_device_keys() {
             return;
         }

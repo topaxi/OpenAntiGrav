@@ -37,6 +37,9 @@ impl Session {
             Screen::PureChain(_) => {
                 self.handle_pure_chain(oag_ui_screens::pure_chain::Event::Back);
             }
+            Screen::SeatAssign(_) => {
+                self.handle_seat_assign(oag_ui_screens::seat_assign::Event::Back);
+            }
         }
     }
 
@@ -47,6 +50,7 @@ impl Session {
         };
         match screen {
             Screen::PureChain(_) => self.tick_pure_chain(grid),
+            Screen::SeatAssign(_) => self.tick_seat_assign(grid),
         }
     }
 }

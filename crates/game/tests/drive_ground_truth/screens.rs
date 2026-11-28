@@ -64,3 +64,35 @@ fn pure_single_player_pops_back_to_the_row_that_opened_it() {
     );
     assert_in_and_out(&run, "pure-chain");
 }
+
+/// The LOCAL MULTIPLAYER boot `--players 2 --preseat` makes: the window layout screen with two
+/// people seated, its cursor taken to START, and START opening the seat assignment.
+const TO_THE_SEATS: &str = "boot; until screen=window-layout within 300; ticks 30; \
+     press down; ticks 10; press down; ticks 10; press down; ticks 10; \
+     expect focus=start; press cross; until screen=seat-assign within 300; ticks 60";
+
+/// LOCAL MULTIPLAYER's seat assignment: BACK pops it to the window layout screen with the
+/// cursor on START, by the circle and by the right button.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn the_seat_assignment_pops_back_to_the_layout_on_its_start_row() {
+    let Some(image) = super::pulse() else {
+        return;
+    };
+    let none = oag_testdata::scratch::dir("drive-screens-seats-mods");
+    let mods = none.to_string_lossy().into_owned();
+    let run = super::drive_args(
+        &image,
+        "screens-seats",
+        &format!(
+            "{TO_THE_SEATS}; press circle; until screen=window-layout; ticks 30; \
+             press cross; until screen=seat-assign; ticks 60; click right; \
+             until screen=window-layout; ticks 30"
+        ),
+        None,
+        &[("OAG_MODS", &mods)],
+        &["--players", "2", "--preseat"],
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    assert_in_and_out(&run, "seat-assign");
+}
