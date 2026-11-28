@@ -19,6 +19,7 @@ const IMAGE: &str = "pulse-psp-eu.chd";
 
 fn params() -> RaceParams {
     RaceParams {
+        mods: Vec::new(),
         title: String::new(),
         track: "Data\\Environments\\01_Track\\track.vex".into(),
         team: String::new(),
@@ -259,6 +260,7 @@ fn a_lan_host_is_found_joined_started_and_raced_by_two_over_real_sockets() {
         probe.local_addr().expect("bound").port()
     };
     let (hosted, own_link) = Hosted::spawn(Config {
+        layering: None,
         source: source.clone(),
         params,
         name: "Ada".into(),
@@ -407,6 +409,8 @@ fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
         let opened = oag_source::title::open_source(&source, Vec::new(), Vec::new())
             .expect("the image opens");
         let titles = [oag_net::wire::online::Edition {
+            mods: Vec::new(),
+            installed: Vec::new(),
             title: opened.title.name.to_string(),
             platform: opened.archives.layout.platform.to_string(),
             content: oag_net::discovery::NO_MODS,

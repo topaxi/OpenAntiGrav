@@ -42,6 +42,16 @@ pub(super) struct Announced {
     pub(super) shown: bool,
 }
 
+/// A mouse drag on a numeric row of the effects panel: the row, the value
+/// (or rewind tick) it had when the drag began, and the travel since, in
+/// grid units.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct RowDrag {
+    pub(super) row: oag_raceplay::photo::effects::Row,
+    pub(super) start: i64,
+    pub(super) travel: f32,
+}
+
 /// Photo mode while it is open.
 #[derive(Debug)]
 pub(crate) struct Open {
@@ -78,6 +88,8 @@ pub(crate) struct Open {
     pub(super) resume_viewer: bool,
     /// R2 is held at its full pull, so one pull is one press of PLAY.
     pub(super) play_latched: bool,
+    /// A mouse drag on a numeric effects row, while it is under way.
+    pub(super) row_drag: Option<RowDrag>,
 }
 
 impl Open {
@@ -249,6 +261,7 @@ impl super::Session {
             asked,
             resume_viewer: false,
             play_latched: false,
+            row_drag: None,
         }));
     }
 
@@ -300,14 +313,22 @@ impl super::Session {
             leave: controls.view_take(roles.back),
             drag: if finger { (0.0, 0.0) } else { pointer.drag },
             scroll: pointer.scroll as f32,
+            zoom: pointer.zoom as f32,
+            roll: pointer.roll as f32,
             touch: oag_raceplay::photo::touch::Touch {
                 drag: frame.drag,
-                pan: frame.pan,
+                // The middle button's drag is the fingers' two-finger pan,
+                // in the same fraction of the window's height.
+                pan: (
+                    frame.pan.0 + pointer.pan.0 / size.1.max(1.0),
+                    frame.pan.1 + pointer.pan.1 / size.1.max(1.0),
+                ),
                 pinch: frame.pinch,
                 twist: frame.twist,
             },
         };
-        if frame.double_tap.is_some() {
+        // A double tap and a middle click are the pad's reset.
+        if frame.double_tap.is_some() || pointer.reset {
             pad.reset = true;
         }
         let clicked = pointer.clicked && (!finger || frame.tap.is_some());
@@ -354,12 +375,9 @@ impl super::Session {
                     .and_then(|p| photo::row_at_with(p, grid_size, at, finger))
             });
             if let Some(row) = row {
-                stage.race.photo_effects(|effects| {
-                    effects.select(row.row);
-                    if row.step != 0 {
-                        effects.adjust_row(row.row, row.step);
-                    }
-                });
+                stage
+                    .race
+                    .photo_effects(|effects| photo::row_click(effects, row, finger));
             }
             match hit {
                 Some(Chip::Effects) => stage.race.photo_toggle_panel(),
@@ -378,13 +396,72 @@ impl super::Session {
                 None => {}
             }
         }
-        // A held mouse button reports its travel as a drag, as a finger does, while the free
-        // lens is up; on the others a click is a click.
-        let free = stage
-            .race
-            .photo()
-            .is_some_and(|p| p.lens() == oag_raceplay::photo::Lens::Free);
-        self.pointer.set_mouse_pans(free);
+        // A drag that began on a numeric row of the EFFECTS panel turns the
+        // row: about half the screen's width covers its whole range. The
+        // rewind row is a scrub, so its range is the race's length. The
+        // camera needs no guard: it takes no drag while the panel is up.
+        let grid_size = space.size;
+        let drag_row = grid.drag_at.and_then(|at| {
+            stage
+                .race
+                .photo()
+                .and_then(|p| photo::row_at_with(p, grid_size, at, finger))
+                .filter(|hit| photo::row_draggable(hit.row))
+                .map(|hit| hit.row)
+        });
+        let half_width = (grid_size.0 * 0.5).max(1.0);
+        let mut row_drag = match (grid.drag_at, drag_row) {
+            (Some(_), Some(row)) => {
+                let held = self
+                    .photo
+                    .as_ref()
+                    .and_then(|open| open.row_drag)
+                    .filter(|drag| drag.row == row);
+                match held {
+                    Some(mut drag) => {
+                        drag.travel += grid.drag.0;
+                        Some(drag)
+                    }
+                    None => {
+                        let mut start = 0;
+                        stage.race.photo_effects(|effects| {
+                            start = if row == oag_raceplay::photo::effects::Row::Rewind {
+                                effects.target_tick() as i64
+                            } else {
+                                i64::from(effects.value(row))
+                            };
+                        });
+                        Some(RowDrag {
+                            row,
+                            start,
+                            travel: grid.drag.0,
+                        })
+                    }
+                }
+            }
+            _ => None,
+        };
+        if let Some(drag) = &mut row_drag {
+            let start = drag.start as f32;
+            let travel = drag.travel;
+            stage.race.photo_effects(|effects| {
+                if drag.row == oag_raceplay::photo::effects::Row::Rewind {
+                    let live = effects.live() as f32;
+                    let to = (start + travel * live / half_width)
+                        .round()
+                        .clamp(0.0, live);
+                    effects.set_target_tick(to as u64);
+                } else {
+                    effects.set(
+                        drag.row,
+                        (start + travel * 100.0 / half_width).round() as i32,
+                    );
+                }
+            });
+        }
+        if let Some(open) = self.photo.as_mut() {
+            open.row_drag = row_drag;
+        }
         let Stage::Race(stage) = self.stack.top_mut() else {
             return;
         };
@@ -588,6 +665,9 @@ impl super::Session {
     /// read spent so none reaches the race or the end screens as a press.
     pub(crate) fn leave_photo(&mut self) {
         self.pointer.set_mouse_pans(false);
+        // A drag held across the way out would be read by the screen under it:
+        // the viewer would open the mode again.
+        self.pointer.cancel_drag();
         self.gestures.release_all();
         self.photo_job_cancel();
         let Some(mut open) = self.photo.take() else {
@@ -662,6 +742,7 @@ impl super::Session {
             button: &button,
             roles: self.roles(),
             touch: self.pointer.touch_spoke_last(),
+            mouse: self.pointer.mouse_spoke_last(),
         };
         Some(f(photo, &words, open))
     }
@@ -687,6 +768,41 @@ impl super::Session {
             photo::legend_hints(photo, grid, words, self.photo_bar().is_some())
         })
         .unwrap_or_default()
+    }
+
+    /// The window pixel at the centre of a named EFFECTS panel row, for a
+    /// drive's `fxrow` step: `None` unless photo mode's panel is up.
+    pub(crate) fn photo_fx_row_point(&self, name: &str) -> Option<(f32, f32)> {
+        use oag_raceplay::photo::effects::Row;
+        let row = match name {
+            "exposure" => Row::Exposure,
+            "saturation" => Row::Saturation,
+            "speed_blur" => Row::SpeedBlur,
+            "depth" => Row::DepthOfField,
+            "aperture" => Row::Aperture,
+            "focus" => Row::Focus,
+            "rewind" => Row::Rewind,
+            "play" => Row::Play,
+            "motion_blur" => Row::MotionBlur,
+            "shutter" => Row::Shutter,
+            _ => return None,
+        };
+        let (Some(_), Stage::Race(stage)) = (self.photo.as_ref(), self.stack.top()) else {
+            return None;
+        };
+        let photo = stage.race.photo()?;
+        if !photo.panel() || !photo.help() {
+            return None;
+        }
+        let index = photo.effects().rows().iter().position(|&r| r == row)?;
+        let surface = self.gpu.output.size();
+        let space = oag_present::perf::grid(surface);
+        let [x, y, w, h] = photo::row_rect(index, space.size);
+        Some(crate::render::from_grid(
+            space,
+            (0.0, 0.0, surface.0 as f32, surface.1 as f32),
+            (x + w * 0.5, y + h * 0.5),
+        ))
     }
 
     /// The drive's reading of the picture controls while the mode is open.

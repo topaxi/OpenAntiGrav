@@ -18,7 +18,6 @@
 //! key                              a key no button is bound to went down
 //! mouse 640 360                    the mouse moved to this window pixel
 //! click                            the primary mouse button went down and up
-//! click right                      the secondary mouse button went down and up (the pointer's Back)
 //! wheel -5                         the mouse wheel turned this many detents (positive toward the player)
 //! drag 120 -40                     the primary button held down, moved this far in window pixels from where the mouse is, and let go
 //! click hint <button>              click the key or button hint on screen that presses this button, or `escape` (the footer's `(O) Help`)
@@ -137,6 +136,41 @@ pub enum Touch {
     },
 }
 
+/// A mouse button a drive step names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MouseBtn {
+    Left,
+    Right,
+    Middle,
+}
+
+impl MouseBtn {
+    fn parse(word: &str) -> Option<Self> {
+        Some(match word {
+            "left" => Self::Left,
+            "right" => Self::Right,
+            "middle" => Self::Middle,
+            _ => return None,
+        })
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Right => "right",
+            Self::Middle => "middle",
+        }
+    }
+}
+
+/// The modifier a `wheel` step holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WheelMod {
+    Plain,
+    Ctrl,
+    Shift,
+}
+
 /// What a run is told to do, one entry of a [`Script`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
@@ -178,14 +212,19 @@ pub enum Step {
     Key,
     /// The mouse moved to this window pixel.
     Mouse { x: f32, y: f32 },
-    /// The primary mouse button went down and up.
-    Click,
-    /// The secondary mouse button went down and up: the pointer's Back.
-    RightClick,
-    /// The wheel turned this many detents, positive toward the player.
-    Wheel(i32),
-    /// The primary button held, moved this far in window pixels from the pointer, and released.
-    Drag { dx: f32, dy: f32 },
+    /// The mouse moved this far from where it last was, in window pixels.
+    MouseRel { dx: f32, dy: f32 },
+    /// A mouse button went down and up; left unless named.
+    Click { button: MouseBtn },
+    /// A mouse button went down, or up.
+    MButton { button: MouseBtn, down: bool },
+    /// The wheel turned this many detents, positive toward the player, with
+    /// Ctrl (zoom) or Shift (roll) held where named.
+    Wheel { m: WheelMod, detents: i32 },
+    /// A button held, moved this far in window pixels from the pointer, and released.
+    Drag { button: MouseBtn, dx: f32, dy: f32 },
+    /// The pointer moved to the centre of a named EFFECTS panel row.
+    FxRow(String),
     /// The same click, on the middle of the hint on screen that depicts this button.
     ClickHint(oag_ui::hints::Press),
     /// Fingers on the screen: a tap, a drag, a pinch or a twist (`touch ...`).
@@ -232,10 +271,35 @@ impl std::fmt::Display for Step {
             Self::Away => f.write_str("away"),
             Self::Key => f.write_str("key"),
             Self::Mouse { x, y } => write!(f, "mouse {x} {y}"),
-            Self::Click => f.write_str("click"),
-            Self::RightClick => f.write_str("click right"),
-            Self::Wheel(detents) => write!(f, "wheel {detents}"),
-            Self::Drag { dx, dy } => write!(f, "drag {dx} {dy}"),
+            Self::MouseRel { dx, dy } => write!(f, "mouse-rel {dx} {dy}"),
+            Self::Click { button } => {
+                if *button == MouseBtn::Left {
+                    f.write_str("click")
+                } else {
+                    write!(f, "click {}", button.name())
+                }
+            }
+            Self::MButton { button, down } => {
+                write!(
+                    f,
+                    "mbutton {} {}",
+                    button.name(),
+                    if *down { "down" } else { "up" }
+                )
+            }
+            Self::Wheel { m, detents } => match m {
+                WheelMod::Plain => write!(f, "wheel {detents}"),
+                WheelMod::Ctrl => write!(f, "wheel ctrl {detents}"),
+                WheelMod::Shift => write!(f, "wheel shift {detents}"),
+            },
+            Self::Drag { button, dx, dy } => {
+                if *button == MouseBtn::Left {
+                    write!(f, "drag {dx} {dy}")
+                } else {
+                    write!(f, "drag {} {dx} {dy}", button.name())
+                }
+            }
+            Self::FxRow(name) => write!(f, "fxrow {name}"),
             Self::Touch(t) => match t {
                 Touch::Tap { x, y } => write!(f, "touch tap {x} {y}"),
                 Touch::Drag { from, to, ticks } => write!(
@@ -522,9 +586,13 @@ impl Script {
             "away" if words.is_empty() => Step::Away,
             "key" if words.is_empty() => Step::Key,
             "draw" if words.is_empty() => Step::Draw,
-            "click" if words.is_empty() => Step::Click,
             "click" => match words.as_slice() {
-                [right] if right == "right" => Step::RightClick,
+                [] => Step::Click {
+                    button: MouseBtn::Left,
+                },
+                [button] if MouseBtn::parse(button).is_some() => Step::Click {
+                    button: MouseBtn::parse(button).unwrap(),
+                },
                 [hint, name] if hint == "hint" => Step::ClickHint(if name == "escape" {
                     oag_ui::hints::Press::Escape
                 } else {
@@ -533,7 +601,20 @@ impl Script {
                             .ok_or_else(|| format!("{name:?} is not a button or escape"))?,
                     )
                 }),
-                _ => return Err("click takes nothing, `right`, or `hint <button>`".into()),
+                _ => return Err("click takes nothing, a button, or `hint <button>`".into()),
+            },
+            "mbutton" => match words.as_slice() {
+                [button, state] => {
+                    let button = MouseBtn::parse(button)
+                        .ok_or_else(|| format!("{button:?} is not left, right or middle"))?;
+                    let down = match state.as_str() {
+                        "down" => true,
+                        "up" => false,
+                        _ => return Err(format!("{state:?} is not down or up")),
+                    };
+                    Step::MButton { button, down }
+                }
+                _ => return Err("mbutton takes a button and down or up".into()),
             },
             "mouse" => match words.as_slice() {
                 [x, y] => Step::Mouse {
@@ -542,19 +623,56 @@ impl Script {
                 },
                 _ => return Err("mouse takes an x and a y".into()),
             },
-            "wheel" => match words.as_slice() {
-                [n] => Step::Wheel(
-                    n.parse()
-                        .map_err(|_| format!("{n:?} is not a number of detents"))?,
-                ),
-                _ => return Err("wheel takes a number of detents".into()),
-            },
-            "drag" => match words.as_slice() {
-                [dx, dy] => Step::Drag {
+            "mouse-rel" => match words.as_slice() {
+                [dx, dy] => Step::MouseRel {
                     dx: dx.parse().map_err(|_| format!("{dx:?} is not a pixel"))?,
                     dy: dy.parse().map_err(|_| format!("{dy:?} is not a pixel"))?,
                 },
-                _ => return Err("drag takes an x and a y distance".into()),
+                _ => return Err("mouse-rel takes an x and a y distance".into()),
+            },
+            "wheel" => match words.as_slice() {
+                [n] => Step::Wheel {
+                    m: WheelMod::Plain,
+                    detents: n
+                        .parse()
+                        .map_err(|_| format!("{n:?} is not a number of detents"))?,
+                },
+                [m, n] => {
+                    let m = match m.as_str() {
+                        "ctrl" => WheelMod::Ctrl,
+                        "shift" => WheelMod::Shift,
+                        _ => return Err(format!("{m:?} is not ctrl or shift")),
+                    };
+                    Step::Wheel {
+                        m,
+                        detents: n
+                            .parse()
+                            .map_err(|_| format!("{n:?} is not a number of detents"))?,
+                    }
+                }
+                _ => return Err("wheel takes a number of detents, with ctrl or shift".into()),
+            },
+            "drag" => match words.as_slice() {
+                [dx, dy] => Step::Drag {
+                    button: MouseBtn::Left,
+                    dx: dx.parse().map_err(|_| format!("{dx:?} is not a pixel"))?,
+                    dy: dy.parse().map_err(|_| format!("{dy:?} is not a pixel"))?,
+                },
+                [button, dx, dy] => Step::Drag {
+                    button: MouseBtn::parse(button)
+                        .ok_or_else(|| format!("{button:?} is not left, right or middle"))?,
+                    dx: dx.parse().map_err(|_| format!("{dx:?} is not a pixel"))?,
+                    dy: dy.parse().map_err(|_| format!("{dy:?} is not a pixel"))?,
+                },
+                _ => {
+                    return Err(
+                        "drag takes an x and a y distance, with a button before them".into(),
+                    );
+                }
+            },
+            "fxrow" => match words.as_slice() {
+                [name] => Step::FxRow(name.clone()),
+                _ => return Err("fxrow takes a row name".into()),
             },
             "touch" => Step::Touch(parse_touch(&words)?),
             "lose-device" if words.is_empty() => Step::LoseDevice,

@@ -30,8 +30,13 @@ pub struct Edition {
     /// The platform of the image (`oag_disc::Platform`'s display): a PSP and a PS2 pressing of
     /// one title are told apart, as in discovery.
     pub platform: String,
-    /// The mods this machine runs, fingerprinted (0: none). Mods may change the sim.
+    /// The overall hash of `mods` ([`crate::race_mods::overall_hash`]).
     pub content: u64,
+    /// The race-changing mods this machine has on: what a room it hosts races.
+    pub mods: Vec<crate::race_mods::RaceMod>,
+    /// The content hash of every race-changing mod installed, on or off: what a room it joins
+    /// may mount.
+    pub installed: Vec<crate::race_mods::ContentHash>,
     /// The build ([`crate::BUILD_VERSION`]): a different build may simulate differently, and
     /// the lobby refuses it by name at the hello rather than at the race's tick-0 hash.
     pub build: String,
@@ -533,6 +538,8 @@ fn put_editions(out: &mut Vec<u8>, list: &[Edition]) {
         put_string(out, &e.platform);
         out.extend_from_slice(&e.content.to_le_bytes());
         put_string(out, &e.build);
+        crate::race_mods::put(out, &e.mods);
+        put_hashes(out, &e.installed);
     }
 }
 
@@ -545,9 +552,23 @@ fn take_editions(r: &mut Reader<'_, Le>) -> Result<Vec<Edition>, Malformed> {
                 platform: r.string()?,
                 content: r.u64()?,
                 build: r.string()?,
+                mods: crate::race_mods::take(r)?,
+                installed: take_hashes(r)?,
             })
         })
         .collect()
+}
+
+fn put_hashes(out: &mut Vec<u8>, list: &[crate::race_mods::ContentHash]) {
+    let list = &list[..list.len().min(usize::from(u8::MAX))];
+    out.push(u8::try_from(list.len()).unwrap_or(u8::MAX));
+    for hash in list {
+        out.extend_from_slice(hash);
+    }
+}
+
+fn take_hashes(r: &mut Reader<'_, Le>) -> Result<Vec<crate::race_mods::ContentHash>, Malformed> {
+    (0..r.u8()?).map(|_| take_key(r)).collect()
 }
 
 fn put_settings(out: &mut Vec<u8>, s: &RoomSettings) {
@@ -970,6 +991,8 @@ mod tests {
                 "ann",
                 &[
                     Edition {
+                        mods: Vec::new(),
+                        installed: Vec::new(),
                         title: "Wipeout Pulse".into(),
                         platform: "PSP".into(),
                         content: 0xABCD,
@@ -1109,6 +1132,7 @@ mod tests {
     fn a_race_job_round_trips_through_its_stdin_line() {
         let job = RaceJob {
             params: RaceParams {
+                mods: Vec::new(),
                 title: "Wipeout Pulse".into(),
                 track: "01_Track".into(),
                 team: "Feisar".into(),

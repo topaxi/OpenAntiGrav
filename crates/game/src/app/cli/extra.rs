@@ -906,17 +906,12 @@ impl NetArgs {
         let opened = oag_source::title::open_source(source, Vec::new(), Vec::new())
             .map_err(|e| anyhow::anyhow!("{source} is not a disc this build knows: {e:#}"))?;
         let title = opened.title.name;
-        let edition = oag_net::wire::online::Edition {
-            title: title.to_string(),
-            platform: opened.archives.layout.platform.to_string(),
-            content: crate::mods::Mods::load_for_profile()
-                .ok()
-                .map_or(0, |mods| {
-                    let picks = crate::settings::load().unwrap_or_default().mod_settings;
-                    mods.content_fingerprint(&picks)
-                }),
-            build: oag_net::BUILD_VERSION.to_string(),
-        };
+        let picks = crate::settings::load().unwrap_or_default().mod_settings;
+        let edition = crate::mods::Mods::load_for_profile()?.edition(
+            title,
+            opened.archives.layout.platform.to_string(),
+            &picks,
+        );
         let action = if self.online_create {
             Action::Create(oag_net::wire::online::RoomSettings {
                 title: title.to_string(),

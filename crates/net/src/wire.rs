@@ -143,6 +143,9 @@ pub struct RaceParams {
     /// The Zone race's ending, in zones, or `0` for none (the original's Zone never ends but
     /// on destruction). Only a Zone race reads it.
     pub zone_target: u8,
+    /// The race-changing mods this race mounts, and nothing else that changes a race
+    /// (`crate::race_mods`). Empty on a server's race.
+    pub mods: Vec<crate::race_mods::RaceMod>,
 }
 
 /// The reliable, ordered stream's messages.
@@ -401,6 +404,7 @@ impl RaceParams {
         out.push(u8::try_from(self.assists.len()).unwrap_or(u8::MAX));
         out.extend(self.assists.iter().take(usize::from(u8::MAX)));
         out.push(self.zone_target);
+        crate::race_mods::put(out, &self.mods);
     }
 
     fn take(reader: &mut Reader<'_, Le>) -> Result<Self, Malformed> {
@@ -442,6 +446,7 @@ impl RaceParams {
             no_barrel_rolls,
             assists,
             zone_target: reader.u8()?,
+            mods: crate::race_mods::take(reader)?,
         })
     }
 }

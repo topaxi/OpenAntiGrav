@@ -45,8 +45,14 @@ pub const OVERRIDES_ENV: &str = "OAG_OVERRIDES";
 /// digit a hyphen, runs collapsed.
 #[must_use]
 pub fn slug(title: &Title) -> String {
+    slug_of(title.name)
+}
+
+/// [`slug`] of a title's name, for a caller that holds only the name.
+#[must_use]
+pub fn slug_of(name: &str) -> String {
     let mut out = String::new();
-    for c in title.name.chars() {
+    for c in name.chars() {
         if c.is_ascii_alphanumeric() {
             out.push(c.to_ascii_lowercase());
         } else if !out.ends_with('-') && !out.is_empty() {

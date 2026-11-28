@@ -130,13 +130,36 @@ fn a_mod_with_fallback_entries_changes_the_lan_fingerprint() {
     folder(&dir.join("loose"), "test.loose");
     let none = oag_net::discovery::NO_MODS;
     assert_ne!(
-        load(&dir, &[]).content_fingerprint(&Default::default()),
+        load(&dir, &[])
+            .race_facts("Wipeout Pulse", &Default::default())
+            .content(),
         none
     );
     assert_eq!(
-        load(&dir, &["test.loose"]).content_fingerprint(&Default::default()),
+        load(&dir, &["test.loose"])
+            .race_facts("Wipeout Pulse", &Default::default())
+            .content(),
         none
     );
+}
+
+/// A changed fallback entry is another mod, whatever its version says.
+#[test]
+fn a_fallback_entrys_bytes_are_part_of_the_mods_identity() {
+    let dir = base("identity");
+    folder(&dir.join("loose"), "test.loose");
+    let content = || {
+        load(&dir, &[])
+            .race_facts("Wipeout Pulse", &Default::default())
+            .content()
+    };
+    let before = content();
+    std::fs::write(
+        dir.join("loose/fallback/wipeout-pulse/Data/XML/ours.xml"),
+        b"other",
+    )
+    .unwrap();
+    assert_ne!(content(), before);
 }
 
 /// `[mod] network-races = false`: the entries serve only single-player races, so a network race
@@ -152,7 +175,8 @@ fn a_mod_off_network_races_leaves_the_fingerprint_and_is_not_mounted_there() {
     .unwrap();
     let mods = load(&dir, &[]);
     assert_eq!(
-        mods.content_fingerprint(&Default::default()),
+        mods.race_facts("Wipeout Pulse", &Default::default())
+            .content(),
         oag_net::discovery::NO_MODS
     );
     let fallbacks = mods.fallbacks();
@@ -201,7 +225,9 @@ fn players_with_and_without_pulse_detonator_share_a_fingerprint() {
     assert!(!on.fallbacks().is_empty(), "the mod carries Pulse entries");
     let off = load(&official, &["oag.detonator-pulse"]);
     assert_eq!(
-        on.content_fingerprint(&Default::default()),
-        off.content_fingerprint(&Default::default())
+        on.race_facts("Wipeout Pulse", &Default::default())
+            .content(),
+        off.race_facts("Wipeout Pulse", &Default::default())
+            .content()
     );
 }

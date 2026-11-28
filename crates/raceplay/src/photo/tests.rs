@@ -965,3 +965,53 @@ fn a_follow_rule_reads_back_by_its_word() {
     }
     assert_eq!(Follow::from_name("orbit"), None);
 }
+
+/// Ctrl + wheel turned away (negative detents) zooms in, as stick up does.
+#[test]
+fn the_wheel_turned_away_zooms_in_on_close_track_and_free() {
+    let away = Pad {
+        zoom: -1.0,
+        ..Pad::default()
+    };
+    let mut close = on_close();
+    let mut track = Photo::new(0, true, None);
+    track.cycle_lens();
+    track.cycle_lens();
+    let mut free = Photo::new(0, true, None);
+    for _ in 0..3 {
+        free.cycle_lens();
+    }
+    let pose = free.pose(&craft(0), None);
+    free.seed_free(pose, craft(0).position);
+    for photo in [&mut close, &mut track, &mut free] {
+        let before = photo.fov();
+        photo.step(away, &[0]);
+        assert!(
+            photo.fov() < before,
+            "{:?}: {before} -> {}",
+            photo.lens(),
+            photo.fov()
+        );
+    }
+}
+
+#[test]
+fn a_click_on_a_row_takes_the_cursor_and_toggles_or_steps_it() {
+    use effects::{Effects, Row};
+    let mut effects = Effects::new().offering(true, true);
+    effects.activate(Row::Play);
+    assert_eq!(
+        (effects.selected(), effects.value(Row::Play)),
+        (Row::Play, 1)
+    );
+    effects.activate(Row::MotionBlur);
+    assert_eq!(effects.selected(), Row::MotionBlur);
+    // With the cursor on the shutter, clicking motion blur back to off takes
+    // that row away: the cursor must not stay on it.
+    effects.select(Row::Shutter);
+    assert_eq!(effects.selected(), Row::Shutter);
+    effects.activate(Row::MotionBlur);
+    effects.activate(Row::MotionBlur);
+    assert_eq!(effects.value(Row::MotionBlur), 0);
+    assert!(effects.rows().contains(&effects.selected()));
+}

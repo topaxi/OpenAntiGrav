@@ -175,19 +175,20 @@ impl Session {
     }
 
     fn online_edition(&self) -> Edition {
-        Edition {
-            title: self.shell.as_ref().map_or("", |s| s.title.name).to_string(),
-            platform: self
-                .shell
-                .as_ref()
-                .map_or_else(String::new, |s| s.platform.to_string()),
-            content: crate::mods::Mods::load(&self.settings.mods)
-                .ok()
-                .map_or(0, |mods| {
-                    mods.content_fingerprint(&self.settings.mod_settings)
-                }),
-            build: oag_net::BUILD_VERSION.to_string(),
-        }
+        let title = self.shell.as_ref().map_or("", |s| s.title.name);
+        let platform = self
+            .shell
+            .as_ref()
+            .map_or_else(String::new, |s| s.platform.to_string());
+        crate::mods::Mods::load(&self.settings.mods).map_or_else(
+            |_| Edition {
+                title: title.to_string(),
+                platform: platform.clone(),
+                build: oag_net::BUILD_VERSION.to_string(),
+                ..Edition::default()
+            },
+            |mods| mods.edition(title, platform.clone(), &self.settings.mod_settings),
+        )
     }
 
     fn open_online_prompt(&mut self, field: Field) {
@@ -362,6 +363,7 @@ impl Session {
         settings: RoomSettings,
         source: &str,
         port: u16,
+        mods: crate::settings::Mods,
     ) -> Result<()> {
         let lobby_hash = oag_net::wt::parse_hash(&online.hash)?;
         let peer = online
@@ -375,7 +377,7 @@ impl Session {
             Some(key) => key.clone(),
             None => std::sync::Arc::new(crate::identity::load_or_create()?),
         };
-        let mut hosting = crate::online::Hosting::open(source, port, peer)?;
+        let mut hosting = crate::online::Hosting::open(source, port, peer, mods)?;
         hosting.sign_with(key.clone());
         info!("online: hosting on UDP port {}", hosting.port());
         hosting.offer(lobby, &lobby_hash, &key, settings)?;
@@ -552,6 +554,7 @@ impl Session {
         }
         let team = self.online_team(&options);
         let host_port = crate::online::hosting_port(self.settings.online.host_port);
+        let mods = self.settings.mods.clone();
         let Some(online) = &mut self.online else {
             return;
         };
@@ -562,7 +565,9 @@ impl Session {
         online.pick_sent = false;
         let mut failed = None;
         if !editing && online.host_wanted {
-            if let Err(e) = Self::online_offer_host(online, settings, &options.source, host_port) {
+            if let Err(e) =
+                Self::online_offer_host(online, settings, &options.source, host_port, mods)
+            {
                 failed = Some(format!("{e:#}"));
             }
         } else if let Some(lobby) = &mut online.lobby {

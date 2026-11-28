@@ -14,7 +14,8 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use crate::discovery::{Compat, Local, differs};
+use crate::discovery::{Compat, Local, differs, mountable};
+use crate::race_mods::missing;
 use crate::wire::board::Board;
 use crate::wire::online::{
     Edition, MAX_PLAYERS, MIN_PLAYERS, Member, Message, Phase, Refusal, RoomInfo, RoomSettings,
@@ -294,15 +295,26 @@ impl Rooms {
             title: &theirs.title,
             platform: &theirs.platform,
             content: theirs.content,
+            installed: &theirs.installed,
         };
-        let host = Local {
+        let facts = Local {
             protocol: PROTOCOL,
             build: &server.build,
             title: &server.title,
             platform: &server.platform,
             content: server.content,
+            installed: &[],
         };
-        differs(&local, &host)
+        match differs(&local, &facts) {
+            // A player host's race mounts its set, so installed is enough; the server's own
+            // rooms still need the same content (ADR-0103).
+            Some(Compat::OtherContent)
+                if host.is_some() && mountable(server.content, &server.mods, &theirs.installed) =>
+            {
+                None
+            }
+            other => other,
+        }
     }
 
     fn can_race(&self, id: ClientId, title: &str, host: Option<ClientId>) -> bool {
@@ -343,13 +355,28 @@ impl Rooms {
             ),
             Some(Compat::OtherContent) => refuse(
                 Refusal::Content,
-                &format!("your mods differ from the {whose}'s, so the race would not match"),
+                &self.missing_mods(id, title, host).map_or_else(
+                    || format!("your mods differ from the {whose}'s, so the race would not match"),
+                    |names| format!("you do not have the host's mods: {names}"),
+                ),
             ),
             _ => refuse(
                 Refusal::Content,
                 &format!("you do not have this {whose}'s pressing of that title"),
             ),
         }
+    }
+
+    /// The mods a player host lists that `id` has not installed, by name; `None` when the
+    /// refusal is not about those.
+    fn missing_mods(&self, id: ClientId, title: &str, host: Option<ClientId>) -> Option<String> {
+        let hosted = self.edition_of(host?, title)?;
+        let theirs = self.edition_of(id, title)?;
+        let names: Vec<String> = missing(&hosted.mods, &theirs.installed)
+            .iter()
+            .map(|m| m.label())
+            .collect();
+        (!names.is_empty()).then(|| names.join(", "))
     }
 
     fn is_banned(&self, room: &Room, id: ClientId) -> bool {
@@ -1168,6 +1195,11 @@ impl Rooms {
                 })
                 .collect(),
             zone_target: room.settings.zone_target,
+            // A player host's race mounts the mods it has on; a server's room has none.
+            mods: Self::host_of(room)
+                .and_then(|host| self.edition_of(host, &room.settings.title))
+                .map(|edition| edition.mods.clone())
+                .unwrap_or_default(),
         };
         Launch {
             room: room.id,

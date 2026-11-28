@@ -70,11 +70,12 @@ enum Step {
     },
 }
 
-/// What discovery compares a host against: the title, its platform and the mods.
+/// What discovery compares a host against: the title, its platform and the race mods.
 pub(crate) struct LanFacts {
     title: String,
     platform: String,
     content: u64,
+    race: crate::mods::race_mods::RaceFacts,
 }
 
 impl LanFacts {
@@ -85,6 +86,7 @@ impl LanFacts {
             title: &self.title,
             platform: &self.platform,
             content: self.content,
+            installed: &self.race.installed,
         }
     }
 }
@@ -167,16 +169,18 @@ impl Session {
 
     /// This machine as discovery's compatibility check sees it.
     fn lan_facts(&self) -> LanFacts {
-        let mods = crate::mods::Mods::load(&self.settings.mods).ok();
+        let title = self.shell.as_ref().map_or("", |s| s.title.name).to_string();
+        let race = crate::mods::Mods::load(&self.settings.mods)
+            .map(|mods| mods.race_facts(&title, &self.settings.mod_settings))
+            .unwrap_or_default();
         LanFacts {
-            title: self.shell.as_ref().map_or("", |s| s.title.name).to_string(),
+            content: race.content(),
+            title,
             platform: self
                 .shell
                 .as_ref()
                 .map_or_else(String::new, |s| s.platform.to_string()),
-            content: mods.as_ref().map_or(0, |mods| {
-                mods.content_fingerprint(&self.settings.mod_settings)
-            }),
+            race,
         }
     }
 
@@ -207,9 +211,18 @@ impl Session {
                 options.mode.name()
             );
         }
-        let params = lan_params(&title, &options, self.scheme, seed());
+        let mut params = lan_params(&title, &options, self.scheme, seed());
         let name = player_name();
         let facts = self.lan_facts();
+        params.mods = facts.race.mods.clone();
+        let layering = match crate::mods::race_mods::layering_for(&self.settings.mods, &params) {
+            Ok(layering) => layering,
+            Err(e) => {
+                error!("lan: cannot host: {e:#}");
+                self.lan = None;
+                return;
+            }
+        };
         self.lan_facts = Some(facts);
         let facts = self.lan_facts.as_ref().expect("set just above");
         self.lan_team = options.team.clone().unwrap_or_default();
@@ -221,6 +234,7 @@ impl Session {
             platform: facts.platform.clone(),
             build: oag_net::BUILD_VERSION.to_string(),
             content: facts.content,
+            layering: Some(layering),
             port: oag_net::lan::DEFAULT_PORT,
             discovery_port: oag_net::discovery::PORT,
         };
@@ -477,6 +491,20 @@ impl Session {
         }
     }
 
+    /// The line naming the mods a race lists that this machine does not have installed, `None`
+    /// when it has them all.
+    fn lan_missing_mods(&self, params: &oag_net::wire::RaceParams) -> Option<String> {
+        let shell = self.shell.as_ref()?;
+        let installed = crate::mods::Mods::load(&self.settings.mods)
+            .map(|mods| {
+                mods.race_facts(&params.title, &self.settings.mod_settings)
+                    .installed
+            })
+            .unwrap_or_default();
+        let absent = oag_net::race_mods::missing(&params.mods, &installed);
+        (!absent.is_empty()).then(|| crate::lan_list::missing_line(&absent, &shell.strings))
+    }
+
     /// A host row was chosen: refused by name when it plays another title, else connected to.
     fn choose_lan_host(&mut self, chosen: usize) {
         let Some(Lan {
@@ -496,10 +524,13 @@ impl Session {
             });
         if state != oag_net::discovery::Compat::Joinable {
             // The row is unselectable already; this is the same answer for a stale list.
+            let absent = self.lan_facts.as_ref().map_or_else(Vec::new, |facts| {
+                oag_net::race_mods::missing(&host.advert.mods, &facts.race.installed)
+            });
             let hint = self
                 .shell
                 .as_ref()
-                .and_then(|shell| crate::lan_list::reason(state, &shell.strings))
+                .and_then(|shell| crate::lan_list::reason(state, &absent, &shell.strings))
                 .unwrap_or_default();
             if let Some(screen) = self.stack.lan_screen_mut() {
                 screen.set_hint(hint);
@@ -650,6 +681,11 @@ impl Session {
                         self.back_to_browse(browser, &format!("{e:#}"));
                         return;
                     }
+                    // The host's race lists its mods; the advert may be older than the list.
+                    if let Some(why) = self.lan_missing_mods(net.params()) {
+                        self.back_to_browse(browser, &why);
+                        return;
+                    }
                     self.net = Some(Box::new(net));
                     self.lan = Some(Lan {
                         step: Step::Waiting {
@@ -770,6 +806,8 @@ fn lan_params(
         no_barrel_rolls: false,
         assists: Vec::new(),
         zone_target: 0,
+        // Filled with the host's race mods when the lobby opens.
+        mods: Vec::new(),
     }
 }
 

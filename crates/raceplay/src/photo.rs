@@ -52,6 +52,11 @@ pub const ORBIT_RATE: f32 = 0.05;
 pub const TILT_RATE: f32 = 0.05;
 /// Degrees of field per tick at full deflection.
 pub const ZOOM_RATE: f32 = 0.6;
+/// Degrees of field of view per Ctrl + wheel detent: about a thirtieth of the
+/// close lens's range per click.
+pub const WHEEL_ZOOM: f32 = 3.0;
+/// Radians of view roll per Shift + wheel detent.
+pub const WHEEL_ROLL: f32 = 0.1;
 /// Units per tick the pan moves at full deflection.
 pub const PAN_RATE: f32 = 0.1;
 /// How far the pan may go either way, in units.
@@ -159,6 +164,14 @@ pub struct Pad {
     pub drag: (f32, f32),
     /// Wheel detents this tick, positive toward the player: dollies the free lens.
     pub scroll: f32,
+    /// Ctrl + wheel detents this tick, positive toward the player: widens
+    /// the field of view on `close`, `track` and `free`, so the wheel turned
+    /// away zooms in, as stick up does. Nothing on `internal`, as the
+    /// sticks' zoom is nothing there.
+    pub zoom: f32,
+    /// Shift + wheel detents this tick, positive toward the player: rolls
+    /// the view on every lens but `internal`, as the sticks' tilt does.
+    pub roll: f32,
     /// What the fingers did this tick (`touch`).
     pub touch: touch::Touch,
 }
@@ -724,16 +737,16 @@ impl Photo {
             Lens::Close => {
                 self.pan.0 = (self.pan.0 + pan.0 * PAN_RATE).clamp(-PAN_LIMIT, PAN_LIMIT);
                 self.pan.1 = (self.pan.1 + pan.1 * PAN_RATE).clamp(-PAN_LIMIT, PAN_LIMIT);
-                self.close_fov =
-                    (self.close_fov - zoom * ZOOM_RATE).clamp(CLOSE_FOV.0, CLOSE_FOV.1);
-                self.tilt = wrap(self.tilt + tilt * TILT_RATE);
+                self.close_fov = (self.close_fov - zoom * ZOOM_RATE + pad.zoom * WHEEL_ZOOM)
+                    .clamp(CLOSE_FOV.0, CLOSE_FOV.1);
+                self.tilt = wrap(self.tilt + tilt * TILT_RATE + pad.roll * WHEEL_ROLL);
                 self.yaw = wrap(self.yaw - orbit.0 * ORBIT_RATE);
                 self.pitch = wrap(self.pitch + orbit.1 * ORBIT_RATE);
             }
             Lens::Track => {
-                self.track_fov =
-                    (self.track_fov - zoom * ZOOM_RATE).clamp(TRACK_FOV.0, TRACK_FOV.1);
-                self.tilt = wrap(self.tilt + tilt * TILT_RATE);
+                self.track_fov = (self.track_fov - zoom * ZOOM_RATE + pad.zoom * WHEEL_ZOOM)
+                    .clamp(TRACK_FOV.0, TRACK_FOV.1);
+                self.tilt = wrap(self.tilt + tilt * TILT_RATE + pad.roll * WHEEL_ROLL);
             }
             Lens::Free => self.fly(pad, walk, lift, look, zoom, tilt),
         }
@@ -784,12 +797,13 @@ impl Photo {
                 pitch,
                 // A positive tilt rolls as the close lens's does, which turns the horizon
                 // clockwise.
-                roll: -tilt * TILT_RATE,
+                roll: -tilt * TILT_RATE - pad.roll * WHEEL_ROLL,
             },
             1.0,
         );
         rig.cam.position = rig.cam.position.clamp_length_max(rig.reach);
-        rig.fov = (rig.fov - zoom * ZOOM_RATE).clamp(rig.least_fov, CLOSE_FOV.1);
+        rig.fov =
+            (rig.fov - zoom * ZOOM_RATE + pad.zoom * WHEEL_ZOOM).clamp(rig.least_fov, CLOSE_FOV.1);
         self.free = Some(rig);
     }
 

@@ -10,6 +10,7 @@ const IMAGE: &str = "pulse-psp-eu.chd";
 
 fn params() -> RaceParams {
     RaceParams {
+        mods: Vec::new(),
         title: String::new(),
         track: "Data\\Environments\\01_Track\\track.vex".into(),
         team: String::new(),

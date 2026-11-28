@@ -178,7 +178,6 @@ impl Lab {
         let out = File::create(self.dir.join(format!("{log}.log"))).expect("a log");
         let child = spawn(
             Command::new(env!("CARGO_BIN_EXE_oag-game"))
-                .envs(env.iter().copied())
                 .arg(&self.image)
                 .args([
                     "--no-audio",
@@ -193,6 +192,8 @@ impl Lab {
                 .env("XDG_STATE_HOME", profile.join("state"))
                 .env("OAG_MODS", self.dir.join("no-mods"))
                 .env("OAG_TRACKS", self.dir.join("no-tracks"))
+                // The caller's last, so a test may name its own mods folder.
+                .envs(env.iter().copied())
                 .env_remove("WAYLAND_DISPLAY")
                 .env_remove("DISPLAY")
                 .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))

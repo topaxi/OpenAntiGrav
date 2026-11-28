@@ -55,10 +55,16 @@ pub(super) fn in_grid(
     // rather than a point: the letterbox offset cancels.
     let origin = to_grid(space, rect, (0.0, 0.0));
     let tip = to_grid(space, rect, pointer.drag);
+    let pan_tip = to_grid(space, rect, pointer.pan);
     Pointer {
         at: pointer.at.map(out),
         press_at: pointer.press_at.map(out),
         drag: ((tip.0 - origin.0) / inset, (tip.1 - origin.1) / inset),
+        pan: (
+            (pan_tip.0 - origin.0) / inset,
+            (pan_tip.1 - origin.1) / inset,
+        ),
+        drag_at: pointer.drag_at.map(out),
         ..pointer
     }
 }

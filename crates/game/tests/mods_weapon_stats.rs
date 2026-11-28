@@ -53,13 +53,14 @@ fn carried(mods: &Mods) -> Vec<String> {
 }
 
 fn fingerprint(mods: &Mods) -> u64 {
-    mods.content_fingerprint(&Default::default())
+    mods.race_facts("Wipeout Pulse", &Default::default())
+        .content()
 }
 
 #[test]
 fn it_ships_on_and_carries_its_four_values_to_a_load_only_when_on() {
     let Some(dir) = official() else { return };
-    let default = Mods::load_from(&[dir.clone()], &settings::Mods::default()).unwrap();
+    let default = Mods::load_from(std::slice::from_ref(&dir), &settings::Mods::default()).unwrap();
     assert!(!default.is_disabled("oag.rebalance"), "it ships on");
     let off = load(&dir, false);
     assert!(off.is_disabled("oag.rebalance"));
@@ -68,7 +69,7 @@ fn it_ships_on_and_carries_its_four_values_to_a_load_only_when_on() {
         carried(&load(&dir, true)),
         [
             "elimination.leachbeam.active_time=5",
-            "elimination.leachbeam.damage=0.25",
+            "elimination.leachbeam.damage=0.2",
             "elimination.leachbeam.slowShipFactor=0.6",
             "elimination.shield.time=2.5",
         ]
@@ -85,12 +86,7 @@ fn the_lan_fingerprint_counts_it_and_its_values() {
     let other = edited("value", "time = 2.5", "time = 3.0").unwrap();
     assert_ne!(fingerprint(&load(&other, true)), on);
     // A single-player mod counts for nothing and is dropped from a network race.
-    let alone = edited(
-        "single",
-        "titles = [\"wipeout-pulse\"]",
-        "titles = [\"wipeout-pulse\"]\nnetwork-races = false",
-    )
-    .unwrap();
+    let alone = edited("single", "network-races = true", "network-races = false").unwrap();
     let mods = load(&alone, true);
     assert_eq!(fingerprint(&mods), NO_MODS);
     let layering = oag_source::layers::Layering {
@@ -99,6 +95,45 @@ fn the_lan_fingerprint_counts_it_and_its_values() {
     };
     assert_eq!(layering.enabled.len(), 1);
     assert!(layering.for_network().enabled.is_empty());
+}
+
+/// The identity is the files that change a race: what the mod calls itself does not move it,
+/// a patched value does.
+#[test]
+fn its_content_hash_ignores_what_it_calls_itself() {
+    let Some(dir) = official() else { return };
+    let on = fingerprint(&load(&dir, true));
+    let renamed = edited("renamed", "name = \"Rebalance\"", "name = \"Other\"").unwrap();
+    assert_eq!(fingerprint(&load(&renamed, true)), on);
+    let released = edited("released", "\nversion = \"1.0.0\"", "\nversion = \"1.0.1\"").unwrap();
+    assert_eq!(fingerprint(&load(&released, true)), on);
+}
+
+/// A network race mounts what its list names, from the installed mods on or off, and nothing
+/// else that changes a race.
+#[test]
+fn a_races_list_mounts_an_off_mod_and_leaves_an_unlisted_on_one_out() {
+    let Some(dir) = official() else { return };
+    let listed = load(&dir, true)
+        .race_facts("Wipeout Pulse", &Default::default())
+        .mods;
+    let listed: Vec<_> = listed
+        .into_iter()
+        .filter(|m| m.id == "oag.rebalance")
+        .collect();
+    assert_eq!(listed.len(), 1);
+    let mounts = |mods: &Mods, listed: &[oag_net::race_mods::RaceMod]| {
+        let layering = mods.race_layering("Wipeout Pulse", listed).unwrap();
+        layering.enabled.iter().any(|m| m.id == "oag.rebalance")
+    };
+    assert!(mounts(&load(&dir, false), &listed), "listed and off");
+    assert!(!mounts(&load(&dir, true), &[]), "on and unlisted");
+    let none = oag_testdata::scratch::dir("mods-weapon-stats-none");
+    let why = load(&none, false)
+        .race_layering("Wipeout Pulse", &listed)
+        .unwrap_err()
+        .to_string();
+    assert!(why.contains("Rebalance (oag.rebalance) 1.0.0"), "{why}");
 }
 
 #[test]

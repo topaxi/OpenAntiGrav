@@ -96,6 +96,65 @@ fn a_player_hosts_a_listed_room_and_a_guest_races_them_to_the_finish() {
     });
 }
 
+/// The official `oag.rebalance` on the host (it ships on) and turned off by the guest, in real
+/// processes with their own profiles: the guest finds the room, the race mounts the host's mod
+/// on both, and the guest's switches stay as they were
+/// (`docs/architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md`).
+#[test]
+#[ignore = "needs a disc image"]
+fn a_guest_with_the_hosts_mod_off_races_it_in_a_player_hosted_eliminator() {
+    let Some(image) = image() else {
+        return;
+    };
+    let Some(manifest) = oag_testdata::exact("assets/mods/official/rebalance/oag-mod.toml") else {
+        return;
+    };
+    let lab = Lab::new("hosted-mod", image, 20_000);
+    let mods = lab.dir.join("mods");
+    std::fs::create_dir_all(mods.join("rebalance")).expect("a folder");
+    std::fs::copy(manifest, mods.join("rebalance/oag-mod.toml")).expect("copied");
+    let profile = |who: &str| lab.dir.join(who).join("config/oag/settings.toml");
+    std::fs::create_dir_all(profile("b").parent().expect("a folder")).expect("a profile");
+    std::fs::write(profile("b"), "[mods]\ndisabled = [\"oag.rebalance\"]\n").expect("written");
+
+    let mods = mods.display().to_string();
+    let env = [("OAG_MODS", mods.as_str()), ("RUST_LOG", "warn,oag=debug")];
+    let eliminator = ["--online-mode", "eliminator"];
+    let host_args: Vec<&str> = HOST_ARGS.into_iter().chain(eliminator).collect();
+    let mut a = lab.client_env("a", true, &host_args, &env);
+    lab.wait("the lobby to list the hosted room", 90, |lab| {
+        lab.read("a")
+            .contains("online: room 1 (player-hosted): 1 in it")
+    });
+    let mut b = lab.client_env("b", false, &[], &env);
+    lab.wait("both to be racing", 180, |lab| {
+        ["a", "b"]
+            .iter()
+            .all(|who| lab.progress(who).is_some_and(|(tick, _, _)| tick >= 900))
+    });
+    a.kill();
+    b.kill();
+    for who in ["a", "b"] {
+        let (_, ok, bad) = lab.progress(who).expect("its hashes are logged");
+        assert_eq!((bad, ok > 600), (0, true), "{who}: ok {ok} bad {bad}");
+        assert!(
+            lab.read(who)
+                .contains("mod oag.rebalance sets LeachBeam damage to 0.2 (disc 0.5)"),
+            "{who} mounted the host's mod"
+        );
+    }
+    // The game rewrote the file: its switch is still off.
+    let kept = std::fs::read_to_string(profile("b")).expect("the guest's settings");
+    let kept: toml::Table = kept.parse().expect("toml");
+    let switches = kept.get("mods").expect("a [mods] table");
+    assert_eq!(
+        switches.get("disabled").and_then(toml::Value::as_array),
+        Some(&vec![toml::Value::String("oag.rebalance".to_string())]),
+        "{switches}"
+    );
+    assert!(switches.get("enabled").is_none(), "{switches}");
+}
+
 /// A wreck leaves the finisher's own predicted race finished before the server has ended it,
 /// which is not where a client may stop stepping.
 #[test]

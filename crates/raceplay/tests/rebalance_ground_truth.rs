@@ -109,11 +109,11 @@ fn the_rebalance_mod_changes_an_eliminator_table_and_a_campaigns_and_no_other() 
     assert_eq!(four(disc), [0.5, 10.0, 0.5, 1.0], "the disc's own");
     for (what, loaded) in [("a race", &on), ("a campaign race", &campaign)] {
         let modded = table(loaded);
-        assert_eq!(four(modded), [0.25, 5.0, 0.6, 2.5], "{what}");
+        assert_eq!(four(modded), [0.2, 5.0, 0.6, 2.5], "{what}");
         assert_only_the_four_moved(disc, modded);
         let report = loaded.report.join("\n");
         assert!(
-            report.contains("mod oag.rebalance sets LeachBeam damage to 0.25 (disc 0.5)"),
+            report.contains("mod oag.rebalance sets LeachBeam damage to 0.2 (disc 0.5)"),
             "{what} does not say so:\n{report}"
         );
     }
@@ -129,7 +129,7 @@ fn the_rebalance_mod_changes_an_eliminator_table_and_a_campaigns_and_no_other() 
 /// both craft held where they stand so the link never breaks.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
-fn a_full_rebalanced_beam_takes_about_87_energy_and_leaves_the_craft_alive() {
+fn a_full_rebalanced_beam_takes_about_70_energy_and_leaves_the_craft_alive() {
     if switch(true).is_none() {
         return;
     }
@@ -150,7 +150,7 @@ fn a_full_rebalanced_beam_takes_about_87_energy_and_leaves_the_craft_alive() {
         .expect("the beam");
     assert_eq!(
         (beam.damage, beam.active_time, beam.slow_ship_factor),
-        (0.25, 5.0, 0.6),
+        (0.2, 5.0, 0.6),
         "the beam is built off the patched table"
     );
 
@@ -176,7 +176,7 @@ fn a_full_rebalanced_beam_takes_about_87_energy_and_leaves_the_craft_alive() {
     let after = race.core.sim.world.ships[1].physics.shield;
     let ticks = drains.len();
     println!(
-        "full shield {full}, first drain {}, {} more of 0.25, took {}, left {after}, let go at \
+        "full shield {full}, first drain {}, {} more of 0.2, took {}, left {after}, let go at \
          {age} s",
         drains[0],
         ticks - 1,
@@ -186,9 +186,9 @@ fn a_full_rebalanced_beam_takes_about_87_energy_and_leaves_the_craft_alive() {
         age >= 5.0,
         "it let go at {age} s, not on its own active_time"
     );
-    assert!((drains[0] - 12.5).abs() < 1e-3, "first tick {}", drains[0]);
-    assert!(drains[1..].iter().all(|d| (d - 0.25).abs() < 1e-3));
+    assert!((drains[0] - 10.0).abs() < 1e-3, "first tick {}", drains[0]);
+    assert!(drains[1..].iter().all(|d| (d - 0.2).abs() < 1e-3));
     assert!((298..=299).contains(&(ticks - 1)), "{ticks}");
-    assert!((full - after - 87.0).abs() < 0.3, "took {}", full - after);
+    assert!((full - after - 69.8).abs() < 0.3, "took {}", full - after);
     assert!(after > 0.0, "one beam killed it");
 }
