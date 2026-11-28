@@ -67,9 +67,9 @@ impl Entry {
     /// Starts the cue at `at`: the loop is held, a one-shot beside it fires once
     /// per beam. An event with no loop is held as a whole and latched.
     ///
-    /// The loop is keyed first, and the one-shot only once the loop is up: the
-    /// other way round, a pool with one slot free gave it to the one-shot and the
-    /// retries on the next ticks fired it again, starving their own loop.
+    /// The loop is keyed first, and the one-shot only once the loop is up: a
+    /// one-shot keyed first takes a pool's last free voice, and each retry for
+    /// the loop fires it again.
     fn start(&mut self, mixer: &mut Mixer, started: Vec<CueVoice>, at: layers::Where) {
         let bus = Cue::LeachAttach.bus();
         let (looping, once): (Vec<_>, Vec<_>) = started.into_iter().partition(|v| v.looping);

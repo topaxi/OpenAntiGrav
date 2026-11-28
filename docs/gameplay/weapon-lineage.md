@@ -164,8 +164,11 @@ Notes on the cells the code does not explain by itself:
   measured 1 stays recorded here and on the evidence pages. Pure ships no LeachBeam, so its 8 is inert.
   A press at the limit spends the pickup on every title. The pool keeps an entry's index until its beam
   retires (no swap-remove compaction, chosen, so each beam's ribbon, effect and ball clock stay put).
-  The HUD strip's wobble phases and the held `~LEACHATTACH` voice are one per race, on the first locked
-  beam (chosen). Opponents still fire only with a lock and hold the pickup while the limit is reached
+  The HUD strip's wobble phases are one per race, on the first locked beam (chosen). The
+  `~LEACHATTACH` loop is one per pool entry on every title (M for Pulse's instance:
+  `LeachBeam_InitLocked` allocates the cue's emitter in the instance,
+  [cannon-quake-leachbeam.md](../ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md); I:Pulse
+  elsewhere), so each starts with its beam and stops when it retires. Opponents still fire only with a lock and hold the pickup while the limit is reached
   (chosen, revisited 2026-10-31).
 - **`weapons.leach_drain` on Pure is `absent`**: Pure ships no LeachBeam
   (`psp-pure-usa/weapons.md`, confidence 90), so `PerTick` is an inert value

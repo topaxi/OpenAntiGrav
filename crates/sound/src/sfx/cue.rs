@@ -60,8 +60,8 @@ pub trait CueTables: Copy {
     ///
     /// [`Cue::PlasmaTravel`], [`Cue::RocketTravel`], [`Cue::MissileTravel`]
     /// and [`Cue::ShurikenTravel`] are held per projectile slot
-    /// ([`super::travel::TravelVoices`]); [`Cue::LeachAttach`] once per race on
-    /// [`super::SfxVoices::leach_attach`] (a world-wide single instance);
+    /// ([`super::travel::TravelVoices`]); [`Cue::LeachAttach`] per LeachBeam pool
+    /// entry ([`super::leach::LeachVoices`]);
     /// [`Cue::Autopilot`] as `Blowup` is, a level-driven handle
     /// (`ships[0].autopilot_timer > 0.0`). None of the six is pushed through the
     /// cue queue; this guards against a stray push being mis-played.
@@ -115,7 +115,7 @@ pub trait CueTables: Copy {
     ///
     /// Read only by [`super::place`]'s [`Placement::Point`] arm and the bespoke
     /// held-voice trackers ([`super::travel::TravelVoices`],
-    /// [`super::SfxVoices::leach_attach`]); every [`Placement::Craft`] cue keeps
+    /// [`super::leach::LeachVoices`]); every [`Placement::Craft`] cue keeps
     /// [`oag_audio::Emitter::CRAFT_RADIUS`], `SoundEmitter_Init`'s default, unless
     /// its call site is read overriding it. Measured `600.0` for the Rocket
     /// (`Rocket_Init` writes `+0x38`) and the LeachBeam's body
@@ -504,7 +504,7 @@ impl CueTables for Cue {
             // `LeachBeam_InitLocked` plays `LEACH` on the shooter's emitter.
             Self::Leach | Self::LeachFail => Placement::Craft,
             // A per-tick tracker on the beam's `600.0`-radius emitter, as
-            // [`Self::PlasmaTravel`] ([`super::SfxVoices::leach_attach`],
+            // [`Self::PlasmaTravel`] ([`super::leach::LeachVoices`],
             // [`Self::radius`]).
             Self::LeachAttach => Placement::Point,
             // Pushed with the ribbon's `energy_point` as a

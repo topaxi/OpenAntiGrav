@@ -164,8 +164,8 @@ fn every_cue_names_a_bank_and_a_string() {
     // also fire as a one-shot from the drain loop. The original keeps `~ENGINE`
     // at `flare+0x7c`, `~SHIELD` at `entity+0x54`, `~BLOWUP` at `craft+0xcac`.
     // `PlasmaTravel`, `RocketTravel`, `MissileTravel` and `ShurikenTravel` are
-    // per projectile slot (`TravelVoices`); `LeachAttach` once per race on
-    // `SfxVoices::leach_attach`; `Autopilot` level-driven at
+    // per projectile slot (`TravelVoices`); `LeachAttach` per beam pool entry
+    // (`LeachVoices`); `Autopilot` level-driven at
     // `SfxVoices::autopilot`; `Magstrip` per grid slot, started and ended by the
     // `Magstrip` and `MagstripStop` events (`sfx::slot_held`).
     let held: Vec<Cue> = Cue::ALL.into_iter().filter(|c| c.held()).collect();

@@ -99,7 +99,7 @@ fn repulsortravel_binds_no_sound_on_pulse_psp() {
 /// `race::tests::cues::every_cue_has_something_that_raises_it`, exactly
 /// because none of them is a `CueEvent` - each is read directly off
 /// `race.core.sim.world` every tick by its own bespoke tracker (`TravelVoices`,
-/// `SfxVoices::leach_attach`), the same shape `~PLASMATVL` already has. So
+/// `LeachVoices`), the same shape `~PLASMATVL` already has. So
 /// unlike every one-shot cue, "does this fire" cannot be answered by
 /// draining the queue; it has to be answered the same way `~SHIELD`'s own
 /// held voice is in `sfx_ground_truth.rs` - by watching the pool.
