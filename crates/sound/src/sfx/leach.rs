@@ -43,6 +43,8 @@ struct Entry {
     /// Whether the beam was answered with a loopless start, so it is not started
     /// again when the one-shot ends.
     latched: bool,
+    /// Whether the beam's one-shot has been fired beside its loop.
+    struck: bool,
 }
 
 impl Entry {
@@ -58,23 +60,31 @@ impl Entry {
             mixer.stop(id);
         }
         self.latched = false;
+        self.struck = false;
         self.beam = None;
     }
 
-    /// Starts the cue at `at`: the loop is held, a one-shot beside it fires once.
-    /// An event with no loop is held as a whole and latched.
+    /// Starts the cue at `at`: the loop is held, a one-shot beside it fires once
+    /// per beam. An event with no loop is held as a whole and latched.
+    ///
+    /// The loop is keyed first, and the one-shot only once the loop is up: the
+    /// other way round, a pool with one slot free gave it to the one-shot and the
+    /// retries on the next ticks fired it again, starving their own loop.
     fn start(&mut self, mixer: &mut Mixer, started: Vec<CueVoice>, at: layers::Where) {
         let bus = Cue::LeachAttach.bus();
         let (looping, once): (Vec<_>, Vec<_>) = started.into_iter().partition(|v| v.looping);
         if looping.is_empty() {
             self.once = layers::start(mixer, &once, bus, at);
             self.latched = true;
-        } else {
-            let _ = layers::start(mixer, &once, bus, at);
+            return;
         }
-        self.held = layers::start(mixer, &looping[..looping.len().min(1)], bus, at)
+        self.held = layers::start(mixer, &looping[..1], bus, at)
             .first()
             .copied();
+        if self.held.is_some() && !self.struck {
+            let _ = layers::start(mixer, &once, bus, at);
+            self.struck = true;
+        }
     }
 }
 
