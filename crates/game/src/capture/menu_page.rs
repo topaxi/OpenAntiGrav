@@ -233,6 +233,7 @@ pub(super) fn menu_page(
     }
     crate::music_pool::expand(&mut definition, music_discs.pool(), strings);
     crate::mods::expand(&mut definition, &mods, strings);
+    oag_ui_screens::licences::expand(&mut definition);
     let mut model = oag_ui::menu::Menu::new(definition);
     race_sources::supply(
         &mut model,

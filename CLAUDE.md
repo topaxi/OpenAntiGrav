@@ -31,6 +31,7 @@ just gate-affected / test-data-affected   # same checks in full, only the tests 
 scripts/gate-run.sh RECIPE   # a gate recipe under the shared gate lock, prebuilt while it waits (docs/architecture/gate-wall-time.md); never inside `flock`
 just check-docs   # internal links in docs/ (not CLAUDE.md, .claude/ or HANDOVER.md)
 just check-deps | check-unused-deps (cargo shear) | check-determinism | check-size | check-comment-history   # the rules below
+just check-licences | gen-licences   # the LICENCES screen's list; regenerate after a dependency or bundled asset changes (docs/tools/licences.md)
 just check-names | check-handover | check-schemas | check-weapon-lineage | check-guests   # `check-guests --strict` (the gate) fails a stale ext/*.wasm; `just rebuild-guests` regenerates
 just check-temp-use # no test, script or recipe writes under /tmp (a tmpfs with a quota)
 just check-status # status.md's RE-coverage table matches names.tsv; `just gen-status` regenerates it

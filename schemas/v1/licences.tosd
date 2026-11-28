@@ -1,0 +1,94 @@
+# What the shipped game links or carries and under which licence: assets/ui/licences.toml,
+# written by scripts/gen-licences.py and read by the LICENCES screen
+# (crates/ui-screens/src/licences.rs). `version` is empty for what is not a crate and
+# `targets` is absent for this project itself, which every build is.
+
+[toml-schema]
+version = "1.0.0"
+
+[types.toml-schema-reference]
+type = "table"
+
+[types.toml-schema-reference.location]
+type = "string"
+pattern = "/v1/licences[.]tosd$"
+
+[types.toml-schema-reference.version]
+type = "string"
+allowedvalues = ["1.0.0"]
+
+[types.strings]
+type = "array"
+itemtype = "string"
+
+[types.project]
+type = "table"
+
+[types.project.name]
+type = "string"
+
+[types.project.license]
+type = "string"
+
+[types.project.copyright]
+type = "types.strings"
+
+[types.project.source]
+type = "string"
+
+[types.project.texts]
+type = "types.strings"
+
+[types.component]
+type = "table"
+
+[types.component.name]
+type = "string"
+
+[types.component.version]
+type = "string"
+
+[types.component.license]
+type = "string"
+
+[types.component.copyright]
+type = "types.strings"
+
+[types.component.source]
+type = "string"
+
+[types.component.texts]
+type = "types.strings"
+
+[types.component.targets]
+type = "types.strings"
+
+[types.component.notice]
+type = "string"
+optional = true
+
+[types.components]
+type = "array"
+itemtype = "types.component"
+
+[types.text]
+type = "collection"
+itemtype = "string"
+
+[elements]
+
+[elements.toml-schema]
+type = "types.toml-schema-reference"
+optional = true
+
+[elements.targets]
+type = "types.strings"
+
+[elements.project]
+type = "types.project"
+
+[elements.component]
+type = "types.components"
+
+[elements.text]
+type = "types.text"

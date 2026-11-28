@@ -59,8 +59,8 @@ fn every_title_shows_its_own_top_level_and_the_extras_attach_where_they_say() {
     // Pulse and Pure draw an attached row inline: the order is the list. Each shows MULTIPLAYER
     // where its own disc has its multiplayer entry (Pulse's `FE_MP` after the race box, Pure's
     // `Multiplayer` after `Single Player`, with RACEBOX from the extras in between: the same list).
-    // Pulse's disc has an EXTRAS row, whose page holds BENCHMARK; Pure has none, so BENCHMARK
-    // hangs off OPTIONS there.
+    // Pulse's disc has an EXTRAS row, whose page holds BENCHMARK and LICENCES; Pure has none, so
+    // they hang off OPTIONS there.
     let pure = [
         "campaign",
         "racebox",
@@ -70,13 +70,14 @@ fn every_title_shows_its_own_top_level_and_the_extras_attach_where_they_say() {
         "options>records",
         "options>mods",
         "options>benchmark",
+        "options>licences",
         "options>quit",
         "photo_mode",
     ];
     let pulse: Vec<&str> = pure
         .iter()
         .copied()
-        .filter(|row| *row != "options>benchmark")
+        .filter(|row| !["options>benchmark", "options>licences"].contains(row))
         .chain(["extras"])
         .collect();
     assert_eq!(main_rows(Some(oag_pulse::TITLE), HEADER).unwrap(), pulse);
@@ -90,6 +91,7 @@ fn every_title_shows_its_own_top_level_and_the_extras_attach_where_they_say() {
         "options",
         "options>mods",
         "options>benchmark",
+        "options>licences",
         "options>quit",
         "photo_mode",
         "records",
@@ -108,6 +110,7 @@ fn every_title_shows_its_own_top_level_and_the_extras_attach_where_they_say() {
             "options>records",
             "options>mods",
             "options>benchmark",
+            "options>licences",
             "options>quit",
             "photo_mode"
         ]

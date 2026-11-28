@@ -210,7 +210,7 @@ fn draw_list_rows(
             // so a step is always possible both ways and both arrows are
             // lit; the original dims the one at a list's end, and dims
             // both on a disabled row, which is the case kept here.
-            if entry.is_adjustable()
+            if menu.offers_arrows(row, entry)
                 && let Some(arrow) = art.arrow
             {
                 let color = if inert {
@@ -418,7 +418,7 @@ fn draw_text_rows(
                     value: skin.selected_stamp().unwrap_or(glow.row),
                 });
             }
-            if entry.is_adjustable() && !inert {
+            if menu.offers_arrows(row, entry) && !inert {
                 step_arrows(layout, y, selected, skin.normal(), &mut out);
             }
         } else if let Some(text) = value {
@@ -684,7 +684,8 @@ pub(super) fn regions(
             // The arrows step the way they point, over the whole band's
             // height and a little past the arrow itself - 9 by 10 is a poor
             // target for a finger. Only on a row that steps.
-            if entry.is_adjustable() && !menu.is_disabled(entry) && layout.arrows.is_some() {
+            if menu.offers_arrows(row, entry) && !menu.is_disabled(entry) && layout.arrows.is_some()
+            {
                 let [left, forward] = layout.arrow_rects(y);
                 for (part, arrow) in [(Part::StepBack, left), (Part::StepForward, forward)] {
                     out.push(Region {
@@ -723,7 +724,7 @@ pub(super) fn regions(
                         rect: geometry.value,
                     });
                 }
-                if has_value && entry.is_adjustable() && art.arrow.is_some() {
+                if has_value && menu.offers_arrows(row, entry) && art.arrow.is_some() {
                     let [left, right] = arrow_rects(
                         &numbers,
                         list.x,

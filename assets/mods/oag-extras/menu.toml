@@ -127,6 +127,20 @@ action = "benchmark"
 subtitle = "Fly one fixed race and read the frame rate, the lows and the frame times"
 subtitle_string_id = "OAG_MENU_BENCHMARK_SUBTITLE"
 
+# LICENCES is what the build links or carries and under which terms
+# (`docs/tools/licences.md`). Placed as BENCHMARK is: the vanilla EXTRAS page holds a row of
+# this id, so a title whose main menu has EXTRAS skips this one.
+[[entry]]
+id = "licences"
+only_if_missing = true
+parent = "options"
+kind = "submenu"
+label = "LICENCES"
+string_id = "OAG_MENU_LICENCES"
+target = "licences"
+subtitle = "The software and art this build carries, and their terms"
+subtitle_string_id = "OAG_MENU_LICENCES_SUBTITLE"
+
 [[entry]]
 id = "quit"
 parent = "options"

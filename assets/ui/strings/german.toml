@@ -407,6 +407,12 @@ OAG_PHOTO_LOOK = { text = "BLICK", human = false }
 OAG_PHOTO_MOVE = { text = "BEWEGEN", human = false }
 
 OAG_MENU_RESET_TO_DEFAULT = { text = "AUF STANDARD ZURÜCKSETZEN", human = false }
+OAG_MENU_LICENCES = { text = "LIZENZEN", human = false }
+OAG_MENU_LICENCES_SUBTITLE = { text = "Die Software und Grafiken dieses Programms und ihre Bedingungen", human = false }
+OAG_LICENCES_PAGE_TITLE = { text = "LIZENZEN", human = false }
+OAG_LICENCES_ROW = { text = "KOMPONENTE", human = false }
+OAG_LICENCES_LICENCE = { text = "LIZENZ:", human = false }
+OAG_LICENCES_SOURCE = { text = "QUELLE:", human = false }
 
 # The player name and tag: the OPTIONS rows and the entry screens' titles.
 OAG_OPTIONS_PLAYER_NAME = { text = "SPIELERNAME", human = false }

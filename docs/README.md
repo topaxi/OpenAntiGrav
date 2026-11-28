@@ -55,6 +55,7 @@ Then, depending on what you are here to do:
 | Make a working image from a game you own | [Your own images](tools/your-own-images.md) |
 | Mod the game: tracks, AI pilots, menu rows | [Modding guide](tools/modding.md) |
 | Package it for a Steam Deck | [Packaging](tools/packaging.md) |
+| Update the licence list the game shows | [Licences](tools/licences.md) |
 | Build or sideload the Android APK | [Android](tools/android.md) |
 | Build the macOS app | [macOS](tools/macos.md) |
 | Build the browser version, or deploy it to Cloudflare Pages | [Web build](tools/web.md) |

@@ -343,6 +343,12 @@ OAG_LAUNCHER_START = { text = "ENTRÉE OU X LANCER", human = false }
 OAG_LAUNCHER_PICTURE = { text = "C OU CARRÉ IMAGE SUIVANTE", human = false }
 OAG_LAUNCHER_QUIT = { text = "ÉCHAP QUITTER", human = false }
 OAG_LAUNCHER_ENCRYPTED = { text = "CHIFFRÉ - SAISISSEZ SA CLÉ DE DISQUE", human = false }
+OAG_MENU_LICENCES = { text = "LICENCES", human = false }
+OAG_MENU_LICENCES_SUBTITLE = { text = "Les logiciels et les ressources de cette version, et leurs conditions", human = false }
+OAG_LICENCES_PAGE_TITLE = { text = "LICENCES", human = false }
+OAG_LICENCES_ROW = { text = "COMPOSANT", human = false }
+OAG_LICENCES_LICENCE = { text = "LICENCE :", human = false }
+OAG_LICENCES_SOURCE = { text = "SOURCE :", human = false }
 
 [untranslated]
 ids = [
