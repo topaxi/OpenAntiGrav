@@ -37,7 +37,7 @@ identical too ([bik.md](../../formats/bik.md), "Audio packets").
    carries a GPL header: `--disable-arm-crc --disable-pmull` leave it empty, and the build
    fails on any other such file (`atrac3plus.md`, "A GPL header in an LGPL build"). A C shim owns every FFmpeg
    struct; the one crate with `unsafe` is `oag-avcodec`.
-2. **It is on by default on Linux, Windows, Android and iOS**, as a target-gated
+2. **It is on by default on Linux, Android, iOS and Windows (MinGW)**, as a target-gated
    dependency of `oag-music`, not as a Cargo feature a packaging build could drop with
    `--no-default-features`. The web is left out by decision, for a later change. Two
    platforms are not built yet:
