@@ -396,8 +396,11 @@ mod ffmpeg {
         let into = out.join("ffmpeg-source");
         let _ = std::fs::remove_dir_all(&into);
         std::fs::create_dir_all(&into).expect("creating the source directory");
+        // Not the tarball's owner: unpacked as root in a rootless container,
+        // that leaves files its host user cannot delete.
         run(
             Command::new("tar")
+                .arg("--no-same-owner")
                 .arg("-xJf")
                 .arg(&tarball)
                 .arg("-C")
