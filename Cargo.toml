@@ -309,6 +309,9 @@ atrac9dec = { path = "vendor/atrac9dec" }
 
 [profile.release]
 debug = 1
+# The local `cargo run --release` recipes (`just play`, `just launch`) rebuild
+# only what an edit touched. Shipped builds use `dist`, which turns it off.
+incremental = true
 
 # What a shipped build uses (release.yml, the AppImage and the APK); local
 # `cargo run --release` recipes keep the quick `release` build above. Whole
@@ -319,6 +322,7 @@ debug = 1
 inherits = "release"
 lto = "fat"
 codegen-units = 1
+incremental = false
 
 # Link time, not compile time, is what the test gate spends on `oag-game`: it
 # has 84 integration-test binaries, each statically linking wgpu, cpal and the
