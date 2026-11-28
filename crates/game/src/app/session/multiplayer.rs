@@ -21,6 +21,7 @@
 //! to the MULTIPLAYER page, or any other page, ends the flow ([`Session::sync_multiplayer`]).
 //! A fresh entry from the main menu pre-fills every step, so it is OK, OK, OK.
 
+use crate::app::screen_stage::Screen;
 use oag_input::lobby::{Device, Lobby};
 
 use super::Session;
@@ -153,7 +154,9 @@ impl Session {
         if has_left_the_flow(
             &stage.menu.page().id,
             stage.picker.is_some(),
-            stage.join.is_some() || stage.layout.is_some() || stage.assign.is_some(),
+            stage.join.is_some()
+                || stage.layout.is_some()
+                || self.stack.screen().is_some_and(Screen::is_multiplayer_step),
         ) {
             self.multiplayer = false;
             self.pane_people.clear();

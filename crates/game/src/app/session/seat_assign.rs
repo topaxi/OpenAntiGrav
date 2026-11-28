@@ -23,8 +23,8 @@ use oag_input::lobby::{Device, Lobby};
 use oag_ui::menu::nav::Nav;
 use oag_ui_screens::seat_assign::{Event, Labels, Pane, SeatAssign};
 
+use crate::app::screen_stage::Screen;
 use crate::app::seat_assign_stage::SeatAssignStage;
-use crate::app::stage::Stage;
 use crate::app::window_layout_stage::WindowLayoutStage;
 
 use super::Session;
@@ -62,9 +62,7 @@ impl Session {
         self.pane_people = screen.pane_people();
         #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
         self.refresh_window_titles();
-        if let Some(stage) = self.stack.menus_mut() {
-            stage.assign = Some(SeatAssignStage::new(layout, screen));
-        }
+        self.push_screen(Screen::SeatAssign(SeatAssignStage::new(layout, screen)));
         None
     }
 
@@ -89,10 +87,7 @@ impl Session {
     pub(crate) fn tick_seat_assign(&mut self, pointer: &oag_ui::pointer::Pointer) {
         let presses = self.controls.device_presses().to_vec();
         let roles = self.roles();
-        let Some(stage) = self.stack.menus_mut() else {
-            return;
-        };
-        let Some(open) = stage.assign.as_mut() else {
+        let Some((Screen::SeatAssign(open), stage)) = self.stack.screen_and_menus_mut() else {
             return;
         };
         open.screen_mut().set_roles(roles);
@@ -114,7 +109,7 @@ impl Session {
             &crate::split_screen::seat_cells,
         ));
         for event in events {
-            if !matches!(self.stack.top(), Stage::Menu(stage) if stage.assign.is_some()) {
+            if !matches!(self.stack.screen(), Some(Screen::SeatAssign(_))) {
                 break;
             }
             self.handle_seat_assign(event);
@@ -128,8 +123,8 @@ impl Session {
             Event::Moved | Event::Changed => self.play_navs(Some(Nav::Moved(None))),
             Event::Refused => self.play_navs(Some(Nav::Decline)),
             Event::Back => {
-                if let Some(stage) = self.stack.menus_mut()
-                    && let Some(open) = stage.assign.take()
+                if let Some(Screen::SeatAssign(open)) = self.pop_screen()
+                    && let Some(stage) = self.stack.menus_mut()
                 {
                     stage.layout = Some(open.into_layout());
                 }
@@ -142,10 +137,10 @@ impl Session {
     /// START: the assignment is kept for the race and remembered, and the flow goes on
     /// ([`Session::continue_multiplayer`]) with the lobby the join screen made.
     fn finish_seat_assign(&mut self) {
-        let Some(stage) = self.stack.menus_mut() else {
+        if !matches!(self.stack.screen(), Some(Screen::SeatAssign(_))) {
             return;
-        };
-        let Some(open) = stage.assign.take() else {
+        }
+        let Some(Screen::SeatAssign(open)) = self.pop_screen() else {
             return;
         };
         let lobby = open.layout().join().lobby().clone();

@@ -7,11 +7,18 @@
 //! window layout screen is pushed over the join screen it follows.
 
 use crate::app::pure_chain_stage::PureChainStage;
+use crate::app::seat_assign_stage::SeatAssignStage;
 
 /// One screen over the menus.
 pub(crate) enum Screen {
     /// Wipeout Pure's SINGLE PLAYER chain (`crate::app::session::pure_chain`).
     PureChain(PureChainStage),
+    /// LOCAL MULTIPLAYER's seat assignment, after the window layout (`session::seat_assign`).
+    #[cfg_attr(
+        any(target_arch = "wasm32", target_os = "android", target_os = "ios"),
+        allow(dead_code)
+    )]
+    SeatAssign(SeatAssignStage),
 }
 
 impl Screen {
@@ -19,6 +26,12 @@ impl Screen {
     pub(crate) fn name(&self) -> &'static str {
         match self {
             Self::PureChain(_) => "pure-chain",
+            Self::SeatAssign(_) => "seat-assign",
         }
+    }
+
+    /// One of LOCAL MULTIPLAYER's own steps before the RACE page: join, window layout, seats.
+    pub(crate) fn is_multiplayer_step(&self) -> bool {
+        matches!(self, Self::SeatAssign(_))
     }
 }

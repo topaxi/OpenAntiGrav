@@ -157,10 +157,6 @@ pub(crate) struct MenuStage {
     /// while it is open. Takes the tick whole like the join screen. See
     /// `crate::app::window_layout_stage`.
     pub(crate) layout: Option<crate::app::window_layout_stage::WindowLayoutStage>,
-    /// The seat assignment screen, when open: it comes after the layout screen, which it holds
-    /// while it is open. Takes the tick whole like the join screen. See
-    /// `crate::app::seat_assign_stage`.
-    pub(crate) assign: Option<crate::app::seat_assign_stage::SeatAssignStage>,
 }
 
 /// A page change part-way through.
@@ -753,8 +749,9 @@ impl MenuStage {
                 ticker_tips,
             );
         }
-        if self.assign.is_some() {
+        if let Some(Screen::SeatAssign(open)) = screen {
             return self.render_seat_assign(
+                open,
                 gpu,
                 encoder,
                 view,

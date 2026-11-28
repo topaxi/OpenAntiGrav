@@ -92,7 +92,6 @@ impl Session {
             && stage.join.is_none()
             && stage.lan.is_none()
             && stage.layout.is_none()
-            && stage.assign.is_none()
             && self.stack.paused_race().is_none()
             && self.awaiting_binding.is_none()
             && self.net.is_none()

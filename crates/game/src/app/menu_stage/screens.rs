@@ -186,6 +186,7 @@ impl MenuStage {
     )]
     pub(super) fn render_seat_assign(
         &mut self,
+        open: &crate::app::seat_assign_stage::SeatAssignStage,
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
@@ -194,9 +195,6 @@ impl MenuStage {
         frozen_race: bool,
         ticker_tips: &[String],
     ) -> Result<()> {
-        let Some(open) = self.assign.as_ref() else {
-            return Ok(());
-        };
         let layers = oag_ui_screens::seat_assign::draw_list(
             open.screen(),
             &self.skin,
