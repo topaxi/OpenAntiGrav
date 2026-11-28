@@ -1,7 +1,8 @@
 //! What a build cannot do for a mod, and what the menus do about it.
 //!
 //! A build that holds one disc (the browser's: the page picks one image) does not offer a
-//! mod whose `needs-titles` name another title's disc: nothing could ever supply it. A build
+//! mod whose `needs-titles` name another title's disc, or whose `needs-title-count` is more
+//! than one: nothing could ever supply them. A build
 //! with no `extensions` feature lists a mod that is only a simulation module (no track,
 //! campaign or fallback entries of its own), dimmed, with the reason
 //! (`docs/tools/web.md`, "Official mods").
@@ -38,15 +39,16 @@ impl Mods {
         self
     }
 
-    /// Whether `module` needs the disc of a title other than `slug` in a build that can
-    /// only ever read one.
+    /// Whether `module` needs a disc other than `slug`'s, named (`needs-titles`) or counted
+    /// (`needs-title-count`), in a build that can only ever read one.
     pub(super) fn needs_another_disc(&self, module: &oag_mod::Mod, slug: &str) -> bool {
+        let manifest = &module.manifest;
         self.limits.one_disc
-            && module
-                .manifest
-                .needs_titles
-                .iter()
-                .any(|needed| !needed.eq_ignore_ascii_case(slug))
+            && (manifest.needs_title_count.is_some_and(|count| count > 1)
+                || manifest
+                    .needs_titles
+                    .iter()
+                    .any(|needed| !needed.eq_ignore_ascii_case(slug)))
     }
 
     /// Leaves out every mod that is only a simulation module this build cannot run, listing

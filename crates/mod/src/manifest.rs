@@ -78,6 +78,9 @@ pub struct Manifest {
     /// `needs-titles`: titles (lowercased hyphenated names) whose disc the mod needs for what
     /// it draws; the mod loads without one, and the mods page says what is missing.
     pub needs_titles: Vec<String>,
+    /// `needs-title-count`: how many titles' discs the mod needs to be of any use, 2 or
+    /// more. A build that can only ever read fewer does not offer it.
+    pub needs_title_count: Option<u32>,
     /// The game versions it works with.
     pub oag: Option<semver::VersionReq>,
     /// `[campaign-medals]`: the art the campaign screens draw a medal with, in place of the
@@ -541,6 +544,8 @@ struct Table {
     titles: Vec<String>,
     #[serde(default, rename = "needs-titles")]
     needs_titles: Vec<String>,
+    #[serde(rename = "needs-title-count")]
+    needs_title_count: Option<u32>,
     oag: Option<String>,
     #[serde(rename = "default-enabled")]
     default_enabled: Option<bool>,
@@ -735,6 +740,12 @@ impl Manifest {
                     .map_err(|e| bad("oag", format!("{req:?} is not a version requirement: {e}")))
             })
             .transpose()?;
+        if let Some(count) = t.needs_title_count.filter(|count| *count < 2) {
+            return Err(bad(
+                "needs-title-count",
+                format!("{count} asks for nothing; leave the key out, or name 2 or more"),
+            ));
+        }
         let channels = channels(file.channels, &t.id)?;
         let texture_pack = file
             .texture_pack
@@ -753,6 +764,7 @@ impl Manifest {
             keywords: t.keywords,
             titles: t.titles,
             needs_titles: t.needs_titles,
+            needs_title_count: t.needs_title_count,
             oag,
             campaign_medals,
             extension,

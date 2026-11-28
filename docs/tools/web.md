@@ -1414,16 +1414,15 @@ page has no folder to search, so the mods travel as zips:
 MODS lists them as a desktop does, with two differences
 (`oag_game::mods::build_limits`):
 
-- **A mod that needs another title's disc is not offered**, because the page
-  reads one image. HD Medals (`needs-titles = ["wipeout-hd"]`, for Pulse) is
+- **A mod that needs a disc the page cannot have is not offered**, because the
+  page reads one image. HD Medals (`needs-titles = ["wipeout-hd"]`, for Pulse) is
   therefore absent from a Pulse image, where a desktop lists it with a NEEDS line.
+  RACE REMIX (`needs-title-count = 2`) is absent from every image: no MODS entry,
+  no REMIX row. A desktop offers it with any number of discs.
 - **A mod that is only a WebAssembly module is listed dimmed**, with THIS BUILD
   CANNOT RUN MOD CODE: the web build has no `extensions` feature. That is
   Slipstream. A mod with tracks, campaigns or fallback entries beside a module
   stays on. The same applies to any build without the feature (iOS).
-
-RACE REMIX is offered with one disc: both title rows then offer that title and
-the page is an ordinary custom race (its README).
 
 Checked in headless Chromium on the `dist` build (2026-11-28,
 `web-screenshot.py`). **Pulse PSP EU**: MODS listed the built-in extras, Pulse

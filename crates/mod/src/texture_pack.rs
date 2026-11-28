@@ -89,6 +89,7 @@ pub fn recognise(container: &Container) -> Option<Manifest> {
         keywords: vec!["texture-pack".to_string()],
         titles: Vec::new(),
         needs_titles: Vec::new(),
+        needs_title_count: None,
         oag: None,
         campaign_medals: None,
         extension: None,

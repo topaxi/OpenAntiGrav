@@ -103,7 +103,10 @@ fn a_browser_build_lists_what_it_can_run_and_hides_what_one_disc_cannot_feed() {
     let pulse = listing(&web, oag_pulse::TITLE);
     let detonator = entry(&pulse, DETONATOR).expect("Detonator is offered on Pulse");
     assert_eq!((detonator.enabled, &detonator.error), (Some(true), &None));
-    assert!(entry(&pulse, REMIX).is_some());
+    assert!(
+        entry(&pulse, REMIX).is_none(),
+        "Remix needs two titles' discs"
+    );
     assert!(
         entry(&pulse, HD_MEDALS).is_none(),
         "no HD disc can ever be picked"
@@ -115,6 +118,7 @@ fn a_browser_build_lists_what_it_can_run_and_hides_what_one_disc_cannot_feed() {
     );
 
     let hd = listing(&web, oag_hd::TITLE);
+    assert!(entry(&hd, REMIX).is_none());
     assert!(entry(&hd, HD_MEDALS).is_none());
     assert!(entry(&hd, DETONATOR).is_none(), "Detonator is Pulse's");
 
@@ -125,5 +129,6 @@ fn a_browser_build_lists_what_it_can_run_and_hides_what_one_disc_cannot_feed() {
     });
     let pulse = listing(&desktop, oag_pulse::TITLE);
     assert!(entry(&pulse, HD_MEDALS).is_some());
+    assert!(entry(&pulse, REMIX).is_some());
     assert_eq!(entry(&pulse, SLIPSTREAM).unwrap().error, None);
 }
