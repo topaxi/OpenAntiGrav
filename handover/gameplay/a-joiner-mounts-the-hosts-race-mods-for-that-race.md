@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-11-28
-summary: "A joiner who has the host's race mods installed but off may join; the race mounts them for that race only (balance mods first)"
+summary: "Joiners with the host race mods installed but off may join, mounted for that race; later the host shares missing mods"
 categories: [tooling]
 ---
 
@@ -52,7 +52,25 @@ cannot join a room whose owner has it on.
    same mods. Decide whether a server room may offer mods at all in version one; if not, the
    rule applies to player-hosted rooms (where the owner's machine runs the race) and LAN.
 6. **LAN.** Same rule, same code: the LAN host's advert carries the list.
-7. **Not now:** downloading a missing mod from the host. Out of scope; refuse and name it.
+7. **Not in this step: sharing the mod itself.** A joiner missing a listed mod is refused, with
+   the mod named. The later, probably final, form (maintainer, 2026-11-28) is that **the host
+   (and the server, for its rooms) sends the mod to joiners who lack it**, which matters most
+   for custom tracks, where "install the same track first" is the whole barrier today. What
+   that step has to settle:
+   - **Identity is the content hash from item 1**, so a received mod is cached under its hash,
+     reused for the next room, and never confused with a different build of one `id@version`.
+   - **Consent and trust.** The joiner is asked before anything is fetched (name, size,
+     author, licence). A wasm simulation module runs sandboxed (`oag-modhost`), but a received
+     mod is still code from a stranger: say so on the prompt, and keep received mods apart from
+     the player's own folder (mounted for the race, not installed, unless the player keeps it).
+   - **No game content travels.** A mod's fallback entries could hold files extracted from a
+     disc; sharing those is distributing game content. Decide whether a shared mod may carry
+     fallback entries at all, or only our own formats (trackfile glTF + TOML, tables patches,
+     wasm), and refuse the rest.
+   - **Transport and size.** Over the race link or the lobby, with a size cap and resume; a
+     track with textures can be tens of MB.
+   - **The server** serves the mods of its own rooms; a player-hosted room's owner serves its
+     own.
 
 ## Next Steps
 
