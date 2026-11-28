@@ -123,9 +123,9 @@ pub(crate) struct Window {
     drag_at: Option<(f32, f32)>,
     /// Where the cursor was at the last position event, for drag deltas.
     last: Option<(f32, f32)>,
-    /// The OS has the pointer grabbed for a drag: raw motion feeds it, and
-    /// position events are ignored ([`Self::set_grabbed`]).
-    grabbed: bool,
+    /// The OS has the pointer locked for a drag: raw motion feeds it, and
+    /// position events carry nothing usable ([`Self::set_locked`]).
+    locked: bool,
     /// A tap was just reported: the position is dropped after this tick.
     lifted: bool,
     /// The followed finger touched down since the last take.
@@ -180,11 +180,10 @@ impl Window {
         self.touch_spoke_last = false;
         self.mouse_spoke_last = true;
         let pos = (x as f32, y as f32);
-        if self.grabbed {
-            // A locked cursor reports no usable position, and a confined one
-            // stops at the window's edge: raw motion owns the drag, and
-            // `last` must not move or the release's first position event
-            // would read as one huge delta.
+        if self.locked {
+            // A locked cursor reports no usable position: raw motion owns
+            // the drag, and `last` must not move or the unlock's first
+            // position event would read as one huge delta.
             return;
         }
         let prev = self.last;
@@ -333,7 +332,7 @@ impl Window {
         match state {
             ElementState::Pressed => {
                 // A button pressed while a drag is under way is part of it:
-                // its release is no click, and a grabbed pointer reports no
+                // its release is no click, and a locked pointer reports no
                 // position that could tell it moved.
                 let dragging = self.drag_lock();
                 self.mouse_btn[index] = MouseHeld {
@@ -397,21 +396,23 @@ impl Window {
         self.mods = state;
     }
 
-    /// The OS grabbed the pointer for a drag: position events are ignored
-    /// and `DeviceEvent::MouseMotion` feeds the drag instead. See
+    /// The OS locked the pointer for a drag: position events stop meaning
+    /// anything and `DeviceEvent::MouseMotion` feeds the drag instead. See
     /// `Session::sync_pointer_lock`.
-    pub(crate) fn set_grabbed(&mut self, grabbed: bool) {
-        if self.grabbed != grabbed {
-            self.grabbed = grabbed;
+    pub(crate) fn set_locked(&mut self, locked: bool) {
+        if self.locked != locked {
+            self.locked = locked;
             self.last = None;
         }
     }
 
-    /// Raw mouse motion in physical pixels, for a grabbed pointer. Ignored
-    /// unless the OS grab is on and a drag is under way: with no grab the
-    /// position events feed the drag, and counting both would double it.
+    /// Raw mouse motion in physical pixels, for a locked pointer whose
+    /// position events report nothing. Ignored unless the OS lock is on and
+    /// a drag is under way: under `Confined` or no grab the position events
+    /// still feed the drag, and X11 reports each raw motion twice while the
+    /// window holds a grab.
     pub(crate) fn raw_motion(&mut self, dx: f64, dy: f64) {
-        if self.grabbed && self.drag_lock() {
+        if self.locked && self.drag_lock() {
             self.mouse_spoke_last = true;
             self.accumulate((dx as f32, dy as f32));
         }
@@ -555,7 +556,7 @@ impl Window {
         // to come up.
         self.mods = ModifiersState::empty();
         self.cancel_drag();
-        self.grabbed = false;
+        self.locked = false;
         // A finger down when focus went is lifted, so nothing stays held.
         if self.finger.take().is_some() {
             self.released = true;
