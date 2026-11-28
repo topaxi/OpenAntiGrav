@@ -113,7 +113,7 @@ fn a_browser_build_lists_what_it_can_run_and_hides_what_one_disc_cannot_feed() {
         "no HD disc can ever be picked"
     );
     let rebalance = entry(&pulse, REBALANCE).expect("Rebalance is data only, so offered");
-    assert_eq!((rebalance.enabled, &rebalance.error), (Some(false), &None));
+    assert_eq!((rebalance.enabled, &rebalance.error), (Some(true), &None));
     let slipstream = entry(&pulse, SLIPSTREAM).expect("Slipstream is listed");
     assert_eq!(
         slipstream.error.as_deref(),

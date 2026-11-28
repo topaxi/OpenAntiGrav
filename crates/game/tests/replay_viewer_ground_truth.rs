@@ -83,6 +83,7 @@ impl Profile {
         if !output.status.success() {
             eprintln!("{}", String::from_utf8_lossy(&output.stderr));
         }
+        std::fs::write(self.dir.join("stderr.log"), &output.stderr).expect("the log");
         (output.status, states)
     }
 
@@ -97,6 +98,11 @@ impl Profile {
         // (`docs/architecture/race-music-resume.md`); it is not a record.
         out.retain(|path, _| path.file_name().is_none_or(|name| name != "music.toml"));
         out
+    }
+
+    /// What the last [`Self::drive`] logged.
+    fn log(&self) -> String {
+        std::fs::read_to_string(self.dir.join("stderr.log")).unwrap_or_default()
     }
 
     fn replays(&self) -> Vec<PathBuf> {
@@ -622,7 +628,8 @@ fn a_recording_this_build_cannot_rebuild_is_refused_by_name() {
 /// HD's `EndRace Menu` offers WATCH REPLAY under VIEW RESULTS AGAIN (`docs/ui/replays.md`,
 /// "The end-of-race row"): a time trial flown to its end, the pointer on the row and a click, the
 /// race just finished plays in the viewer, and leaving it is back on that race's end menu (the
-/// watch was pushed over the finished race, ADR-0099).
+/// watch was pushed over the finished race, ADR-0099). The row then reads CONTINUE REPLAY, and a
+/// click on it plays on from the tick the viewer was left on, with no load.
 #[test]
 #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU"]
 fn hd_end_of_race_menu_watches_the_race_just_finished() {
@@ -641,10 +648,12 @@ fn hd_end_of_race_menu_watches_the_race_just_finished() {
              select launch_race; press cross; until screen=picker; press cross; \
              until screen.id=ship-select; press cross; until stage=race within 4000; ticks 300; \
              until endrace=other within 20000; ticks 100; press cross; ticks 100; \
-             screenshot DIR/shots/menu.png; {row}until replay=playing within 4000; ticks 60; \
+             screenshot DIR/shots/menu.png; {row}until replay=playing within 4000; ticks 300; \
              screenshot DIR/shots/playing.png; escape; \
-             until endrace_option=OAG_ENDRACE_WATCH_REPLAY within 400; ticks 10; \
-             screenshot DIR/shots/back.png; quit"
+             until endrace_option=OAG_ENDRACE_CONTINUE_REPLAY within 400; ticks 10; \
+             screenshot DIR/shots/back.png; {row}until replay=playing within 4000; \
+             screenshot DIR/shots/resumed.png; ticks 20; escape; \
+             until endrace_option=OAG_ENDRACE_CONTINUE_REPLAY within 400; ticks 10; quit"
         ),
         &["--autopilot"],
     );
@@ -652,21 +661,46 @@ fn hd_end_of_race_menu_watches_the_race_just_finished() {
     assert_eq!(profile.replays().len(), 1, "the race just flown, in auto/");
     let last = states.last().expect("state lines");
     assert_eq!(text(last, "stage"), Some("race"), "{last}");
-    // The recording is the race just finished: the watch is built from it, with no load
+    assert!(
+        !profile.log().contains("left no recording"),
+        "{}",
+        profile.log()
+    );
+    // CONTINUE REPLAY plays on from the tick the first watch was left on.
+    let watches: Vec<usize> = states
+        .iter()
+        .enumerate()
+        .filter(|(at, state)| {
+            text(state, "replay") == Some("playing")
+                && *at > 0
+                && text(&states[at - 1], "replay") != Some("playing")
+        })
+        .map(|(at, _)| at)
+        .collect();
+    assert_eq!(watches.len(), 2, "WATCH REPLAY, then CONTINUE REPLAY");
+    let left = states[watches[0]..]
+        .iter()
+        .map_while(viewer_at)
+        .last()
+        .expect("the tick the first watch was left on")
+        .1;
+    assert!(left > 100, "the first watch ran: {left}");
+    let (_, resumed) = viewer_at(&states[watches[1]]).expect("where the second watch stands");
+    assert!(
+        resumed.abs_diff(left) <= 2,
+        "left at {left}, played on from {resumed}"
+    );
+    // The recording is the race just finished: the watches are built from it, with no load
     // (`docs/ui/replays.md`, "WATCH REPLAY without a load").
     let raced = states
         .iter()
         .position(|state| text(state, "stage") == Some("race"))
         .expect("the race");
-    let watched = states
-        .iter()
-        .position(|state| text(state, "replay") == Some("playing"))
-        .expect("the watch");
     assert!(
-        states[raced..watched]
+        states[raced..]
             .iter()
             .all(|state| text(state, "stage") != Some("loading")),
-        "WATCH REPLAY loaded the race again"
+        "a watch loaded the race again"
     );
     assert!(
         states

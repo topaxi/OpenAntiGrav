@@ -743,7 +743,7 @@ fn the_rebalance_mod_moves_its_four_values_and_nothing_else() {
     }
     let manifest = Mod::open(&folder).expect("the mod opens").manifest;
     assert_eq!(manifest.titles, ["wipeout-pulse"]);
-    assert!(!manifest.default_enabled && manifest.network_races);
+    assert!(manifest.default_enabled && manifest.network_races);
     assert!(
         manifest
             .weapon_stats

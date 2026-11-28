@@ -16,6 +16,8 @@ use oag_ui::language::StringTable;
 use oag_ui::menu;
 use oag_ui::pointer::Pointer;
 
+use crate::app::race_stage::auto_replay::Recorded;
+use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::run_context::{Origin, RunContext};
 use crate::app::stage::Stage;
 
@@ -178,6 +180,8 @@ pub(crate) struct Watching {
     /// Whether the file was dropped on the window or named on the command line rather than
     /// picked from the REPLAYS list: leaving the viewer returns to the main menu.
     pub(crate) dropped: bool,
+    /// The tick the viewer plays on from, where an earlier watch was left.
+    pub(crate) resume: Option<u64>,
 }
 
 /// The viewer while a recording is being watched.
@@ -241,6 +245,19 @@ impl Active {
         }
     }
 
+    /// Where a watch left now would be played on from: `None` at its first or last tick, where
+    /// there is nothing to continue. A watch left while it is still opening has not moved from
+    /// the tick it was asked to play on from.
+    fn left_at(&mut self) -> Option<u64> {
+        let viewer = &mut self.viewer;
+        let at = if viewer.opening() {
+            viewer.start().unwrap_or(0)
+        } else {
+            viewer.at()
+        };
+        (at > 0 && at < viewer.ticks()).then_some(at)
+    }
+
     /// Whether the touch controls are showing.
     fn chrome_shown(&self) -> bool {
         replay_view::touch_layout::chrome_shown(
@@ -275,6 +292,7 @@ pub(crate) fn open_viewer(
         setup,
         shot,
         dropped,
+        resume,
     } = watching;
     let (setup, view, modules) = setup.context("the race's setup was not kept")?;
     // Mods switched since the recording: whatever the rebuild then says, the mod is named.
@@ -295,9 +313,10 @@ pub(crate) fn open_viewer(
             mods_differ.as_deref(),
         )
     })?;
-    let viewer = match shot {
-        Some((tick, _)) => viewer.starting_at(tick),
-        None => viewer,
+    let viewer = match (shot, resume) {
+        (Some((tick, _)), _) => viewer.starting_at(tick),
+        (None, Some(tick)) => viewer.resuming_at(tick),
+        (None, None) => viewer,
     };
     viewer.begin(&mut stage.race)?;
     // Nothing the race does while it is watched is a result: the finish and the exit are not
@@ -332,7 +351,7 @@ impl Session {
             return;
         };
         info!("replays: WATCH {}", entry.path.display());
-        if let Err(why) = self.watch_path(&entry.path, Origin::Replays) {
+        if let Err(why) = self.watch_path(&entry.path, Origin::Replays, None) {
             error!("replays: {}: {why}", entry.path.display());
             self.replay_refused.insert(entry.path.clone(), why);
             self.resupply_replays(Some(&entry.key()));
@@ -340,7 +359,9 @@ impl Session {
     }
 
     /// The end-of-race menu's WATCH REPLAY row: the race just driven is written to `auto/` now
-    /// (it would be on leaving) and opened in the viewer.
+    /// (it would be on leaving) and opened in the viewer. A race writes one recording, so once
+    /// it is watched the row opens the same file, and reads CONTINUE REPLAY while the viewer was
+    /// left part way: it plays on from that tick.
     ///
     /// The recording is this race's own, so no load runs: the watch is a stage built from the
     /// finished race's scene and overlays over a race started again from its setup
@@ -356,12 +377,16 @@ impl Session {
         let Stage::Race(stage) = self.stack.top_mut() else {
             return;
         };
-        let Some(path) = stage.write_auto_replay() else {
+        stage.write_auto_replay();
+        let Some(Recorded { path, left_at }) = stage.recorded.clone() else {
             error!("replays: this race left no recording to watch");
             return;
         };
-        info!("replays: WATCH REPLAY {}", path.display());
-        match self.rewatch_path(&path) {
+        match left_at {
+            Some(tick) => info!("replays: CONTINUE REPLAY at tick {tick} {}", path.display()),
+            None => info!("replays: WATCH REPLAY {}", path.display()),
+        }
+        match self.rewatch_path(&path, left_at) {
             Ok(true) => return,
             Ok(false) => {}
             Err(why) => {
@@ -374,7 +399,7 @@ impl Session {
             return;
         };
         let shed = stage.scene.take();
-        match self.watch_path(&path, Origin::Pop) {
+        match self.watch_path(&path, Origin::Pop, left_at) {
             Ok(()) => {
                 if let Some(scene) = shed {
                     crate::app::race_build::drop_off_thread(scene);
@@ -399,7 +424,11 @@ impl Session {
     /// The file does not read.
     ///
     /// [`RaceStage::rewatch`]: crate::app::race_stage::RaceStage::rewatch
-    fn rewatch_path(&mut self, path: &std::path::Path) -> Result<bool, String> {
+    fn rewatch_path(
+        &mut self,
+        path: &std::path::Path,
+        resume: Option<u64>,
+    ) -> Result<bool, String> {
         let replay = std::fs::read(path)
             .map_err(|e| e.to_string())
             .and_then(|bytes| Replay::from_bytes(&bytes).map_err(|e| e.to_string()))?;
@@ -448,6 +477,7 @@ impl Session {
             setup,
             shot: None,
             dropped: false,
+            resume,
         };
         match open_viewer(
             &mut self.replay_refused,
@@ -486,7 +516,12 @@ impl Session {
     ///
     /// Why it cannot be opened: the file does not read, no disc is open, or the header cannot be
     /// rebuilt here.
-    fn watch_path(&mut self, path: &std::path::Path, origin: Origin) -> Result<(), String> {
+    fn watch_path(
+        &mut self,
+        path: &std::path::Path,
+        origin: Origin,
+        resume: Option<u64>,
+    ) -> Result<(), String> {
         let replay = std::fs::read(path)
             .map_err(|e| e.to_string())
             .and_then(|bytes| Replay::from_bytes(&bytes).map_err(|e| e.to_string()))?;
@@ -505,6 +540,7 @@ impl Session {
                 setup: None,
                 shot: None,
                 dropped: false,
+                resume,
             },
         )
     }
@@ -943,9 +979,10 @@ impl Session {
     /// a watch from an end menu is back on that finished race's end menu; one from REPLAYS lands
     /// on the REPLAYS page, and a screenshot's on the menus.
     pub(crate) fn leave_viewer(&mut self) {
-        let Some(closed) = self.viewer.take() else {
+        let Some(mut closed) = self.viewer.take() else {
             return;
         };
+        let left_at = closed.left_at();
         info!("replays: the viewer closed");
         let origin = match self.stack.top() {
             Stage::Race(stage) if !closed.from_shot => stage.run.origin,
@@ -955,6 +992,7 @@ impl Session {
         self.save_race_music();
         self.audio.stop_race_sfx();
         if self.pop_watch(origin) {
+            self.note_watch_left(left_at);
             return;
         }
         if let Err(error) = self.open_menus_from(origin) {
@@ -965,6 +1003,21 @@ impl Session {
 }
 
 impl Session {
+    /// Keeps where a watch of the finished race on top was left, and has its end menu's row say
+    /// whether there is something to continue.
+    fn note_watch_left(&mut self, left_at: Option<u64>) {
+        let Stage::Race(held) = self.stack.top_mut() else {
+            return;
+        };
+        let Some(recorded) = held.recorded.as_mut() else {
+            return;
+        };
+        recorded.left_at = left_at;
+        if let Some(EndRace::Disc(endrace)) = held.endrace.as_mut() {
+            endrace.menu_mut().offer_continue(left_at.is_some());
+        }
+    }
+
     /// The watch on top is popped, and a race it was pushed over (an end menu's WATCH REPLAY,
     /// `Origin::Pop`) is resumed. `false` leaves the session to open the menus: the watch was
     /// over them, or is the only entry.
