@@ -33,13 +33,17 @@ cannot join a room whose owner has it on.
 
 ## Open
 
-1. **Send the list, not only the hash.** The room (lobby listing and race setup) carries the
-   host's race-changing mods as `id@version` plus a content hash of each mod's files (the
-   simulation module, the weapon-stats patch, fallback entries), and the option picks the
-   fingerprint already names. `id@version` alone lets two different builds of one version race;
-   the content hash closes that.
-2. **The joiner's check.** For each listed mod the joiner needs the same `id@version` and
-   content hash **installed**, on or off. Missing one, or a different hash: refuse and name the
+1. **Send a list of hashes plus an overall hash** (maintainer, 2026-11-28). The room (lobby
+   listing, LAN advert and race setup) carries:
+   - **one entry per race-changing mod:** a content hash of the mod's files (the simulation
+     module, the weapon-stats patch, fallback entries), with its `id@version` and option picks
+     beside it for display and for naming a missing mod. The hash is the identity: `id@version`
+     alone lets two different builds of one version race;
+   - **an overall hash** over the sorted entries (and the picks), which replaces today's single
+     fingerprint for the quick compare. Equal overall hash: join with nothing more to check.
+     Different: the joiner walks the list to see whether it has every entry installed.
+2. **The joiner's check.** For each listed entry the joiner needs a mod with that content hash
+   **installed**, on or off. Missing one, or a different hash: refuse and name the
    mods (not just "OTHER MODS"). The joiner's own race-changing mods the host does not list are
    **not mounted** for that race, so its sim matches the host's.
 3. **For that race only.** The race mounts exactly the host's set. The player's MODS settings
