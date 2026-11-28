@@ -1,10 +1,10 @@
 //! The race box's selection screens, over the menu stage: the picker model,
 //! the disc's layout for it, and the preview mesh for whatever is selected.
 //!
-//! Held on [`crate::app::menu_stage::MenuStage::picker`] rather than as a stage of
-//! its own, the same way a modal prompt is: while one is open the menu behind
-//! it is a picture, and closing it lands back on the page it opened from with
-//! nothing rebuilt. See `oag_ui_screens::picker` for the model and
+//! Held by a screen entry on the activity stack
+//! ([`crate::app::screen_stage::Screen::Picker`], ADR-0104), pushed over the menus:
+//! while one is open the menu behind it is a picture, and popping it lands back on the
+//! page it opened from with nothing rebuilt. See `oag_ui_screens::picker` for the model and
 //! `crate::app::session::picker` for the flow that opens and closes one.
 
 use std::collections::HashMap;
