@@ -10,6 +10,8 @@
 //!   back, so the first stored hash after it disagrees. The viewer plays the part that agrees,
 //!   goes on in POSE VIEW on the recorded poses (`replay=pose_view`, then `pose_ended`), and the
 //!   banner is on screen.
+//! - **A watch is pushed over the menus** (ADR-0099, decision 5): a race paused under them is
+//!   still there when the viewer is left, and resumes at its tick with its state hash.
 //!
 //! **`#[ignore]`d and never run in CI.** It needs a disc image.
 //!
@@ -437,6 +439,87 @@ fn leaving_a_recording_never_lands_on_the_pause_screen() {
     assert_eq!(
         landed, 4,
         "the front end, then each of three ways out: {pages:?}"
+    );
+}
+
+/// Two people seated and a split Single Race on the grid, from a `--players 2 --preseat` boot.
+/// Only a split screen (or a windowed race) is parked behind the main menu rather than a pause
+/// screen, so it is the one way to reach REPLAYS with a race held. The clicks are the seat
+/// assignment's START and the second seat's half of Ship Select, at the window the drive opens
+/// (1440x816): neither takes the keyboard of the first seat.
+const TO_THE_SPLIT_RACE: &str = "boot; until screen=window-layout within 300; ticks 30; \
+     press down; ticks 10; press down; ticks 10; press down; ticks 10; press cross; \
+     until screen=seat-assign within 300; ticks 60; mouse 220 305; ticks 3; click; \
+     until page=race within 300; ticks 30; select launch_race; press cross; \
+     until screen=picker; ticks 10; press cross; until screen.id=ship-select; ticks 100; \
+     press cross; ticks 100; mouse 1100 420; ticks 3; click; until stage=race within 4000; ";
+
+/// A split race left for the menus is parked under them. WATCH from the REPLAYS page there is
+/// pushed over the menus (ADR-0099, decision 5), so leaving the viewer and backing out to the
+/// root resumes the race at the tick and state hash it was paused on. A build whose watch
+/// replaces the stack has no race to back out to: the root's Back quits the game.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd and a GPU"]
+fn a_race_paused_under_the_menus_survives_a_watch_from_replays() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let profile = Profile::new("paused-watch");
+    // A one-person race, so REPLAYS has a recording to watch.
+    let (status, _) = profile.drive(
+        &image,
+        &format!("{TO_THE_RACE} ticks 280; hold cross 600; quit"),
+        &[],
+    );
+    assert!(status.success());
+    assert_eq!(profile.replays().len(), 1);
+    let (status, states) = profile.drive(
+        &image,
+        &format!(
+            "{TO_THE_SPLIT_RACE} ticks 300; hold cross 120; escape; until page=main within 50; \
+             ticks 20; select replays; press cross; until page=replays; ticks 30; \
+             select watch_replay; press cross; until replay=playing within 4000; ticks 40; \
+             escape; until page=replays within 600; ticks 20; press circle; \
+             until page=main within 50; ticks 20; press circle; until stage=race within 100; \
+             ticks 60; quit"
+        ),
+        &["--players", "2", "--preseat"],
+    );
+    assert!(status.success(), "the paused race was gone");
+    let racing = |state: &Value| {
+        text(state, "stage") == Some("race")
+            && text(state, "replay").is_none()
+            && state["humans"].as_u64() == Some(2)
+    };
+    let tick = |state: &Value| state["sim_tick"].as_u64().expect("a sim tick");
+    let started = states.iter().position(racing).expect("a split race");
+    let left = started
+        + states[started..]
+            .iter()
+            .position(|state| text(state, "stage") == Some("menu"))
+            .expect("escape went to the menus");
+    let paused = &states[left - 1];
+    assert!(racing(paused) && tick(paused) > 0, "{paused}");
+    let watched = left
+        + states[left..]
+            .iter()
+            .position(|state| text(state, "replay") == Some("playing"))
+            .expect("the recording played over the menus");
+    let resumed = watched
+        + states[watched..]
+            .iter()
+            .position(racing)
+            .expect("the paused race came back");
+    assert_eq!(
+        (tick(&states[resumed]), text(&states[resumed], "hash")),
+        (tick(paused), text(paused, "hash")),
+        "resumed as it was paused"
+    );
+    assert!(
+        states[resumed..]
+            .iter()
+            .any(|state| racing(state) && tick(state) > tick(paused)),
+        "and races on"
     );
 }
 
