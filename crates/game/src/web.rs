@@ -20,6 +20,13 @@ pub fn inspect(
     oag_game::app::web::inspect(name, image, key)
 }
 
+/// Hands the game one official mod as a `.zip`, before `start`. See
+/// `oag_game::app::web::add_mod`.
+#[wasm_bindgen]
+pub fn add_mod(name: String, bytes: Vec<u8>) {
+    oag_game::app::web::add_mod(&name, bytes);
+}
+
 /// Boots the game on the image the page picked. See `oag_game::app::web::start`.
 #[wasm_bindgen]
 pub fn start(
