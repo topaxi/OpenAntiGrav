@@ -334,6 +334,14 @@ impl Grid<'_> {
         // 24.4.1: the region's `H` is its up-left word's.
         let hard = corners[0].h;
         let [top_left, top_right, bottom_left, bottom_right] = corners;
+        // A level a texel or two wide has regions wholly off its right edge.
+        if columns.is_empty() {
+            return;
+        }
+        // Of the row's four texels, the first inside the level: `XLow = -1`
+        // starts two columns left of it.
+        let first = columns.start;
+        let kept = (first as isize - 4 * x_low - 2) as usize;
         for y in rows {
             let yr = (y as isize - 2 - 4 * y_low) as usize;
             // Equation 10 is separable: blend the two columns of samples down to
@@ -345,32 +353,61 @@ impl Grid<'_> {
             let step_b = top_right.b * above + bottom_right.b * below - left_b;
             let (left_a, left_b) = (left_a << 2, left_b << 2);
             // The horizontal half, and the blend of the two images by `weight`.
-            let upscaled = |xr: u64, weight: u32| {
-                let a = to_8bit(left_a + step_a * Wrapping(xr));
-                let b = to_8bit(left_b + step_b * Wrapping(xr));
+            let upscaled = |xr: usize, weight: u32| {
+                let across = Wrapping(xr as u64);
+                let a = to_8bit(left_a + step_a * across);
+                let b = to_8bit(left_b + step_b * across);
                 narrow(blend(a, b, weight))
             };
-            for x in columns.clone() {
-                let xr = (x as isize - 2 - 4 * x_low) as usize;
-                let own = &self.words[(y / 4) * self.across + x / 4];
-                let modulation = ((own.modulation >> (2 * ((y % 4) * 4 + x % 4))) & 3) as usize;
-                out[y * width + x] = match (own.m, hard) {
-                    (false, false) => upscaled(xr as u64, BILINEAR[modulation]),
-                    // 24.4: transparent black, unlike PVRTC1's 50:50 blend.
-                    (true, false) if modulation == 0b10 => [0; 4],
-                    (true, false) => upscaled(xr as u64, PUNCH_THROUGH[modulation]),
-                    (false, true) => narrow(blend(own.a8, own.b8, BILINEAR[modulation])),
+            // All four texels of the row are decoded and the ones inside the
+            // level copied out. Each pair of them lies in one modulation block,
+            // the word whose `M` and modulation bits they read, so the mode is
+            // chosen per pair; `xr` is `(x - 2) mod 4` of the block.
+            let (quad_y, local_y) = (usize::from(yr >= 2), (yr + 2) % 4);
+            let mut row = [[0u8; 4]; 4];
+            for (quad_x, pair) in row.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+                let own = corners[2 * quad_y + quad_x];
+                // The two modulation bits of each texel of the pair, `xr` first.
+                let bits = own.modulation >> (8 * local_y + 4 * (1 - quad_x));
+                let modulation = [bits as usize & 3, (bits >> 2) as usize & 3];
+                let texels = pair.iter_mut().zip(modulation).enumerate();
+                let texels = texels.map(|(i, (out, m))| (2 * quad_x + i, out, m));
+                match (own.m, hard) {
+                    (false, false) => {
+                        for (xr, texel, m) in texels {
+                            *texel = upscaled(xr, BILINEAR[m]);
+                        }
+                    }
+                    (true, false) => {
+                        for (xr, texel, m) in texels {
+                            // 24.4: transparent black, unlike PVRTC1's 50:50 blend.
+                            *texel = if m == 0b10 {
+                                [0; 4]
+                            } else {
+                                upscaled(xr, PUNCH_THROUGH[m])
+                            };
+                        }
+                    }
+                    (false, true) => {
+                        for (_, texel, m) in texels {
+                            *texel = narrow(blend(own.a8, own.b8, BILINEAR[m]));
+                        }
+                    }
                     (true, true) => {
                         let word = |dx: u8, dy: u8| corners[usize::from(dy) * 2 + usize::from(dx)];
-                        narrow(match PALETTE[yr][xr][modulation] {
-                            Pick::A(dx, dy) => word(dx, dy).a8,
-                            Pick::B(dx, dy) => word(dx, dy).b8,
-                            Pick::MostlyA => blend(corners[0].a8, corners[0].b8, 3),
-                            Pick::MostlyB => blend(corners[0].a8, corners[0].b8, 5),
-                        })
+                        for (xr, texel, m) in texels {
+                            *texel = narrow(match PALETTE[yr][xr][m] {
+                                Pick::A(dx, dy) => word(dx, dy).a8,
+                                Pick::B(dx, dy) => word(dx, dy).b8,
+                                Pick::MostlyA => blend(corners[0].a8, corners[0].b8, 3),
+                                Pick::MostlyB => blend(corners[0].a8, corners[0].b8, 5),
+                            });
+                        }
                     }
-                };
+                }
             }
+            let length = columns.len();
+            out[y * width + first..][..length].copy_from_slice(&row[kept..][..length]);
         }
     }
 }
