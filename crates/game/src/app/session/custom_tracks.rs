@@ -53,8 +53,8 @@ impl Session {
     /// suspended behind its pause menu (a survey under way waits until the menus are back);
     /// when the read has just finished, re-lists the rows that read that row's setting.
     pub(crate) fn poll_custom_tracks(&mut self) {
-        let (on_screen, anywhere) = match self.stack.top() {
-            crate::app::stage::Stage::Menu(stage) => (
+        let (on_screen, anywhere) = match self.stack.menus() {
+            Some(stage) => (
                 custom_title_row(stage.menu.page().entries.iter()),
                 custom_title_row(
                     stage
@@ -65,7 +65,7 @@ impl Session {
                         .flat_map(|page| &page.entries),
                 ),
             ),
-            _ => (None, None),
+            None => (None, None),
         };
         let in_menus = self.stack.menus().is_some();
         let racing = !in_menus || self.stack.paused_race().is_some();

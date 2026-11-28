@@ -351,7 +351,7 @@ impl Session {
             "graphics.hud_safe_area" => match text.parse::<u8>() {
                 Ok(percent) => {
                     self.settings.graphics.hud_safe_area = Some(percent);
-                    if let (Some(shell), Stage::Menu(stage)) = (&self.shell, self.stack.top_mut()) {
+                    if let (Some(shell), Some(stage)) = (&self.shell, self.stack.menus_mut()) {
                         stage
                             .renderer
                             .set_inset(shell.title.hud_art.safe_area_scale(Some(percent)));
