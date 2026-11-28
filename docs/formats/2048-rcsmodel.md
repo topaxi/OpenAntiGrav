@@ -555,7 +555,7 @@ almost everything is compressed in.
 
 **Both are closed.** `oag_texture::pvrtc` decodes `PVRTII4BPP` at confidence
 92, validated against Wipeout HD's own `.gtf` copies of 2,284 shared textures -
-see [gxt.md](gxt.md).
+see [gxt.md](gxt.md), and [pvrtc.md](pvrtc.md) for the decoder.
 
 ## The PS4 Omega Collection reads through this module
 
