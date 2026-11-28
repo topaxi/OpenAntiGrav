@@ -13,6 +13,19 @@ pub(super) struct PadGlow {
 }
 
 impl Drawable {
+    /// Forgets each pad's place in the colour cycle and the clock it was advanced at, so the
+    /// next call seeds and advances as a drawable just built does.
+    pub(crate) fn forget_pad_glow(&self) {
+        *super::lock(&self.pad_glow) = PadGlow::default();
+    }
+
+    /// The clock of the last advance and how many pads hold a place.
+    #[cfg(test)]
+    pub(crate) fn pad_glow_held(&self) -> (Option<f32>, usize) {
+        let state = super::lock(&self.pad_glow);
+        (state.last, state.position.len())
+    }
+
     /// Retints each HD weapon pad's light bars from that pad's own cycle - the
     /// colour `WeaponPad_UpdateRefreshTimer` hands the fragment program's
     /// inline constant, see [`oag_title::weapon_pad`].
