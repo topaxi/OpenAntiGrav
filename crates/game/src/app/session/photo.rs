@@ -375,16 +375,9 @@ impl super::Session {
                     .and_then(|p| photo::row_at_with(p, grid_size, at, finger))
             });
             if let Some(row) = row {
-                stage.race.photo_effects(|effects| {
-                    if row.step != 0 {
-                        effects.select(row.row);
-                        effects.adjust_row(row.row, row.step);
-                    } else {
-                        // A click on the body: an on/off or choice row
-                        // answers it, a slider only takes the cursor.
-                        effects.activate(row.row);
-                    }
-                });
+                stage
+                    .race
+                    .photo_effects(|effects| photo::row_click(effects, row, finger));
             }
             match hit {
                 Some(Chip::Effects) => stage.race.photo_toggle_panel(),
