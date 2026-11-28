@@ -449,8 +449,9 @@ fn check_the_mouse_over_the_viewer(profile: &Profile, image: &Path) {
         .rev()
         .find_map(|state| text(state, "replay_at")?.split('/').nth(1)?.parse().ok())
         .expect("a length");
-    // Neither the drag from the EXIT button nor the one on the bar opened the mode (it is the
-    // third drag that did) or left the viewer, and the bar's put the playhead where it ended.
+    // Neither the drag from the EXIT button nor the one on the bar opened the mode (the third
+    // drag did, on its first tick) or left the viewer, and the bar's put the playhead where it
+    // ended.
     let (_, scrubbed) = before.iter().rev().find_map(viewer_at).expect("a playhead");
     let wanted = length * 0.1;
     assert!(

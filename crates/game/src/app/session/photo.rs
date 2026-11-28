@@ -398,7 +398,8 @@ impl super::Session {
         }
         // A drag that began on a numeric row of the EFFECTS panel turns the
         // row: about half the screen's width covers its whole range. The
-        // rewind row is a scrub, so its range is the race's length.
+        // rewind row is a scrub, so its range is the race's length. The
+        // camera needs no guard: it takes no drag while the panel is up.
         let grid_size = space.size;
         let drag_row = grid.drag_at.and_then(|at| {
             stage
@@ -457,11 +458,6 @@ impl super::Session {
                     );
                 }
             });
-        }
-        if row_drag.is_some() {
-            // The drag is the row's, not the camera's: the same travel
-            // would otherwise look around while the value turns.
-            pad.drag = (0.0, 0.0);
         }
         if let Some(open) = self.photo.as_mut() {
             open.row_drag = row_drag;
