@@ -3,5 +3,8 @@
 A title's soundtrack: finding which archive entries hold music and decoding
 ATRAC3+, ATRAC9, MP3 and Wwise media to PCM.
 
+ATRAC3+ and Bink audio go through `oag-avcodec` where it is linked, else the
+`ffmpeg` executable.
+
 The half of the sound stack that has to know which title booted. `oag-sound` calls
 it and holds the selection policy.

@@ -62,8 +62,11 @@ whose manifest says MIT and whose `src/ldm.rs` says its gear table is from C zst
 - **What cargo does not know about**, the `BUNDLED` table of the script: PromptFont, the
   SADIE II HRTF data, the ported FSR 1, FSR 3.1 and SMAA, LibAtrac9 (in the
   vendored `atrac9dec`), SDL_GameControllerDB (embedded by `gilrs`), the Rust standard
-  library and, on Android, `libc++_shared.so`. A file in `licences/` that none of these and
-  no SPDX id names fails the script.
+  library, on Android `libc++_shared.so`, and FFmpeg's `libavcodec` and `libavutil`
+  (the targets that depend on `oag-avcodec`: Linux, Android, iOS; the notice names the
+  source, hash and relinking, and carries the notices of the compiled files with their
+  own terms, read from the release's headers on 2026-11-28; refresh them with a new
+  pin). A file in `licences/` that none of these and no SPDX id names fails the script.
 - Counts when this page was written: Linux 398 third-party crates, Windows 354, macOS 360,
   Android 346, iOS 311, web 187.
 
@@ -86,6 +89,9 @@ lines in 11 ms. `just check-licences` takes 5 s, most of it `cargo tree`.
   Specification 1.4, chapter 24 ("PVRTC Compressed Texture Image Formats", sections 24.2
   and 24.4), by an author who had not read any other PVRTC decoder. It carries no
   third-party code, so the list has no entry for it.
+- **FFmpeg, statically linked** (ADR-0101): relinking is offered through the public
+  source and `OAG_FFMPEG_SOURCE_DIR`. On iOS it is meant to be a dynamic framework,
+  not packaged yet.
 - **LGPL in a static binary.** The Linux build compiles bindings generated from KDE's
   `LGPL-2.1-or-later` protocol files (winit's window blur). The list shows the notices, the
   licence and the source addresses; OpenAntiGrav's own source is public, which is how a
