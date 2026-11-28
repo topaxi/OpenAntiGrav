@@ -394,3 +394,22 @@ fn a_shot_the_gallery_took_leaves_no_copy_and_one_it_refused_stays() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A tap keeps its old meaning on an on/off row's body, taking the cursor; a
+/// mouse click toggles it.
+#[test]
+fn a_tap_on_a_row_takes_the_cursor_and_a_mouse_click_toggles_it() {
+    use oag_raceplay::photo::effects::{Effects, Row};
+    let hit = RowHit {
+        row: Row::DepthOfField,
+        step: 0,
+    };
+    let mut effects = Effects::new();
+    row_click(&mut effects, hit, true);
+    assert_eq!(effects.selected(), Row::DepthOfField);
+    assert_eq!(effects.value(Row::DepthOfField), 0, "a tap only selects");
+    row_click(&mut effects, hit, false);
+    assert_eq!(effects.value(Row::DepthOfField), 1);
+    row_click(&mut effects, RowHit { step: -1, ..hit }, true);
+    assert_eq!(effects.value(Row::DepthOfField), 0, "an arrow still steps");
+}
