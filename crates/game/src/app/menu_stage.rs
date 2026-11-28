@@ -130,16 +130,6 @@ pub(crate) struct MenuStage {
     /// [`Self::renderer`]. `None` on every other source, and then the rows sit
     /// on the movie or on the page's clear.
     pub(crate) styled: Option<crate::boot::backdrop::Live>,
-    /// The race box's selection screen over this page, when one is open -
-    /// see [`crate::app::picker_stage`]. Like [`Self::prompt`], it takes the
-    /// tick's input whole while it is `Some`, and it is drawn instead of
-    /// the rows rather than over them.
-    pub(crate) picker: Option<crate::app::picker_stage::PickerStage>,
-    /// The second seat's Ship Select, drawn and ticked beside [`Self::picker`]
-    /// on a source whose split-screen Team Selection is one page for both
-    /// players (`Team SelectionSplit`, Pulse's PS2 pressing). `None` is every
-    /// other screen, where the seats take Ship Select in turn.
-    pub(crate) partner: Option<Box<crate::app::picker_stage::PickerStage>>,
     /// The Race Campaign's `Grid Selection`/`Cell Selection`, when one is
     /// open - the same "takes the tick whole, draws instead of the rows"
     /// shape [`Self::picker`] is. See `crate::app::campaign_stage` and
@@ -330,6 +320,8 @@ impl MenuStage {
         dt: f64,
         bands: &[f32; oag_ui::backdrop::BANDS],
         backdrop_runs: bool,
+        // The screen over the menus, whose own clocks run off the same tick.
+        screen: Option<&mut Screen>,
     ) {
         if let Some(backdrop) = self.backdrop.as_mut().filter(|_| backdrop_runs) {
             backdrop.player.update(dt);
@@ -414,7 +406,10 @@ impl MenuStage {
         )]
         let dt = dt as f32;
         let aspect = self.skin.space().display_aspect;
-        for picker in [self.picker.as_mut(), self.partner.as_deref_mut()]
+        let Some(Screen::Picker(open)) = screen else {
+            return;
+        };
+        for picker in [Some(&mut open.picker), open.partner.as_deref_mut()]
             .into_iter()
             .flatten()
         {
@@ -588,19 +583,26 @@ impl MenuStage {
         // preview goes on last, a 3D pass over the finished picture. No marquee,
         // page tween or prompt applies. A circuit's stills live on a sheet of
         // the screen's own, handed to the renderer once per selection.
-        let picker_footer = self.picker_footer(ticker_tips);
+        let mut screen = screen;
+        let pickers = match screen.as_deref_mut() {
+            Some(Screen::Picker(open)) => Some(open),
+            _ => None,
+        };
+        let picker_footer =
+            self.picker_footer(pickers.as_deref().map(|open| &open.picker), ticker_tips);
         // The selected entry's description, typed from when the selection last moved, as the
         // chain screens type theirs (`description_overlay`).
-        let description = self
-            .picker
-            .as_ref()
+        let description = pickers
+            .as_deref()
+            .map(|open| &open.picker)
             .and_then(|picker| {
                 let text = picker.model.description()?;
                 Some(self.description_overlay(text, picker.model.since_selection()))
             })
             .filter(|_| !frozen_race)
             .unwrap_or_default();
-        if let Some(picker) = self.picker.as_mut() {
+        if let Some(open) = pickers {
+            let picker = &mut open.picker;
             if let Some(sheet) = picker.take_sheet() {
                 self.renderer.set_sprites(&gpu.device, &gpu.queue, sheet);
             }
@@ -617,7 +619,7 @@ impl MenuStage {
             layers.body.extend(picker.slideshow_draws());
             picker.pump_fly_by(&mut self.renderer, gpu);
             // The other seat's half of a shared Ship Select.
-            if let Some(partner) = self.partner.as_mut() {
+            if let Some(partner) = open.partner.as_mut() {
                 let other = oag_ui_screens::picker::draw_list(
                     &partner.model,
                     &partner.layout,
@@ -682,7 +684,7 @@ impl MenuStage {
                 target_size,
                 (self.skin.space(), self.renderer.inset()),
             );
-            if let Some(partner) = self.partner.as_mut() {
+            if let Some(partner) = open.partner.as_mut() {
                 partner.draw_preview(
                     gpu,
                     encoder,
@@ -708,7 +710,7 @@ impl MenuStage {
             }
             return Ok(());
         }
-        if let Some(Screen::PureChain(open)) = screen {
+        if let Some(Screen::PureChain(open)) = screen.as_deref_mut() {
             return self.render_pure_chain(
                 open,
                 gpu,
@@ -720,7 +722,7 @@ impl MenuStage {
                 ticker_tips,
             );
         }
-        if let Some(Screen::Join(open)) = screen {
+        if let Some(Screen::Join(open)) = screen.as_deref_mut() {
             return self.render_join(
                 open.screen(),
                 gpu,
@@ -746,7 +748,7 @@ impl MenuStage {
             self.lan = Some(lan);
             return drawn;
         }
-        if let Some(Screen::WindowLayout(open)) = screen {
+        if let Some(Screen::WindowLayout(open)) = screen.as_deref_mut() {
             return self.render_window_layout(
                 open,
                 gpu,

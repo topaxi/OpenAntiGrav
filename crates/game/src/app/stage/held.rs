@@ -88,6 +88,21 @@ impl ActivityStack<Stage> {
         }
     }
 
+    /// The selection screen on top, if one is.
+    pub(crate) fn pickers(&self) -> Option<&crate::app::screen_stage::Pickers> {
+        match self.screen()? {
+            Screen::Picker(open) => Some(open),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn pickers_mut(&mut self) -> Option<&mut crate::app::screen_stage::Pickers> {
+        match self.screen_mut()? {
+            Screen::Picker(open) => Some(open),
+            _ => None,
+        }
+    }
+
     /// Every screen over the menus, bottom first.
     pub(crate) fn screens(&self) -> impl Iterator<Item = &Screen> {
         let over = self.menus_depth().unwrap_or(0);

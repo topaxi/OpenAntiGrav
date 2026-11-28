@@ -156,7 +156,7 @@ impl Session {
             return;
         };
         if (picking || stage.menu.page().id != "race")
-            && stage.picker.is_none()
+            && self.stack.pickers().is_none()
             && stage.lan.is_none()
         {
             self.lan = None;

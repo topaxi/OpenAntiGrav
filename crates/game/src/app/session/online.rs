@@ -432,7 +432,8 @@ impl Session {
             return;
         };
         let page = stage.menu.page().id.as_str();
-        let screens = stage.picker.is_some() || stage.lan.is_some() || stage.prompt.is_some();
+        let screens =
+            self.stack.pickers().is_some() || stage.lan.is_some() || stage.prompt.is_some();
         let gone = match &online.step {
             Step::Typing => stage.prompt.is_none(),
             Step::Hub => page != "online" && !screens,

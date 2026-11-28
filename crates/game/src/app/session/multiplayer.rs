@@ -155,7 +155,7 @@ impl Session {
         };
         if has_left_the_flow(
             &stage.menu.page().id,
-            stage.picker.is_some(),
+            self.stack.pickers().is_some(),
             self.stack.screen().is_some_and(Screen::is_multiplayer_step),
         ) {
             self.multiplayer = false;

@@ -81,9 +81,7 @@ impl Session {
         let Some(people) = self.dev.preseat else {
             return false;
         };
-        let ready = matches!(self.stack.top(), Stage::Menu(stage)
-            if stage.picker.is_none())
-            && self.shell.is_some();
+        let ready = self.stack.menu_tree_on_top() && self.shell.is_some();
         if !ready {
             return false;
         }
@@ -119,8 +117,6 @@ impl Session {
                     format!("window-layout(windows={},cut={cuts})", windows.len())
                 } else if let Some(over) = self.stack.screen() {
                     over.name().to_string()
-                } else if stage.picker.is_some() {
-                    "picker".into()
                 } else {
                     stage.menu.page().id.to_string()
                 };
