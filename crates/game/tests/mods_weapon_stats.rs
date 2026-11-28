@@ -68,7 +68,7 @@ fn it_ships_on_and_carries_its_four_values_to_a_load_only_when_on() {
         carried(&load(&dir, true)),
         [
             "elimination.leachbeam.active_time=5",
-            "elimination.leachbeam.damage=0.25",
+            "elimination.leachbeam.damage=0.2",
             "elimination.leachbeam.slowShipFactor=0.6",
             "elimination.shield.time=2.5",
         ]

@@ -306,7 +306,7 @@ A mod may set attributes of a title's weapon tables
 
 ```toml
 [weapon-stats.elimination.leachbeam]
-damage = 0.25
+damage = 0.2
 active_time = 5.0
 
 [weapon-stats.elimination.shield]
@@ -364,10 +364,10 @@ the engine names none of them.
   swatches stay and the MODS page names the missing disc. Art only: it changes no rule, so the LAN
   fingerprint leaves it out.
 - **`rebalance/` (`oag.rebalance`): Rebalance.** On by default; off on the MODS page plays the disc's numbers. Wipeout Pulse's Eliminator
-  only, through `[weapon-stats]`: LeachBeam `damage` 0.25 (disc 0.5), `active_time` 5 s (10),
+  only, through `[weapon-stats]`: LeachBeam `damage` 0.2 (disc 0.5), `active_time` 5 s (10),
   `slowShipFactor` 0.6 (0.5, so the tether is a little easier to break) and Shield `time` 2.5 s
   (1); campaign events included. The disc's leech beam empties a full shield in under 3 s on
-  half thrust, a long-standing complaint; a full rebalanced beam takes 87 energy of a full
+  half thrust, a long-standing complaint; a full rebalanced beam takes 70 energy of a full
   110 (`crates/raceplay/tests/rebalance_ground_truth.rs`). It changes a race, so it counts in the
   LAN fingerprint.
 - **`detonator-pulse/` (`oag.detonator-pulse`): Pulse Detonator.** On by default. Detonator
