@@ -1216,6 +1216,15 @@ impl Session {
         }
         let run = Some(race_stage.run.id);
         drop(self.stack.replace(Stage::Race(race_stage), run));
+        self.race_on_screen(music);
+        Ok(())
+    }
+
+    /// What a race stage just put on top of the stack takes over from what was there: the pause
+    /// and photo state, the race's sound and music, the rumble and the window title. The same for
+    /// a race whose load ended and a finished race's watch built without one
+    /// ([`Self::watch_last_race`]). `music` is the fetch its load started, if any.
+    pub(crate) fn race_on_screen(&mut self, music: Option<oag_sound::MusicFetchWorker>) {
         // Never inherited from whatever race was on screen before this one -
         // see `Session::paused`.
         self.pause = crate::pause::State::Running;
@@ -1266,7 +1275,6 @@ impl Session {
             .set_title(&hints::race_title(&strings::project_table(
                 self.settings.language.as_deref(),
             )));
-        Ok(())
     }
 }
 

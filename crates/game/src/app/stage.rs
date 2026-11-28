@@ -9,7 +9,6 @@
 //! shadows the import the body right here needs.
 
 use anyhow::{Context, Result};
-use log::info;
 
 use crate::render::{Renderer, VideoFormat};
 use crate::{boot, loading, movie, settings};
@@ -700,55 +699,30 @@ impl Stage {
             Some(race) => race,
             None => Box::new(race::Race::start(setup, view, modules)),
         };
-        race.set_boost_fov_kick(settings.graphics.boost_fov_kick);
-        // The reticle projects through the same field the picture is drawn at.
-        race.set_sight_fov(settings.graphics.fov);
         race.watch_laps(&hud, standing.and_then(|record| record.best_lap_ticks));
-        // Applied before the first tick, but unlike the kick this one is also
-        // set again whenever the cycle button or the menu row moves it - see
-        // `Session::cycle_camera_view`.
-        race.set_camera_view(settings.graphics.camera_view);
-        let launch = race::Launch {
-            scheme,
-            difficulty,
-            autopilot,
-            pilot_assist: settings.controls.pilot_assist,
-            original_ai: None,
-            campaign_skill: None,
-            skill_level: None,
-        };
-        race.core.sim.apply_launch(&launch);
-        if let Some(progress) = campaign_2048_event.as_ref() {
-            race.core.sim.arm_event_xp(progress);
-        }
-        if autopilot {
-            info!("--autopilot: the player's craft is being flown for them");
-            let skill = autopilot_skill.unwrap_or(difficulty);
-            if let Some(pilot) = autopilot_pilot {
-                race.core.sim.set_autopilot_pilot(pilot, skill);
-            }
-            if let Some(skill) = autopilot_skill {
-                info!("--autopilot-skill: flying at {}", skill.name());
-                race.core
-                    .sim
-                    .set_autopilot_tuning(skill.tune(&oag_ai::Tuning::default()));
-            }
-        }
-        race.set_ghost_visible(settings.display.ghost_ship_shown(title));
-        race.set_player_tags(settings.display.multiplayer_tags_shown(title));
-        crate::split_screen::name_first_seat(&mut race, &settings.player, &title.profile);
         let team = liveries.first().map_or("", |l| l.team.as_str());
-        let replay_header =
-            crate::app::race_stage::ghost::header_for(&result_key, team, seed, launch.to_table());
-        crate::app::race_stage::ghost::arm(
+        let replay_header = crate::app::race_stage::rewatch::arm(
             &mut race,
-            &result_key,
-            mode,
-            settings.display.ghost_auto_loads(title),
-            team,
-            seed,
-            launch.to_table(),
+            &crate::app::race_stage::rewatch::Arm {
+                settings,
+                title,
+                scheme,
+                difficulty,
+                autopilot,
+                autopilot_pilot,
+                autopilot_skill,
+                campaign_2048_event: campaign_2048_event.as_ref(),
+                result_key: &result_key,
+                mode,
+                seed,
+                team,
+            },
         );
+        let rewatch = Box::new(crate::app::race_stage::rewatch::Rewatch {
+            laps: race::LapArt::of(&hud),
+            track_stats,
+            team: team.to_string(),
+        });
         let keeper = keeper_setup.map(|(setup, view, modules)| {
             Box::new(race::timeline::Keeper::new(setup, view, modules, &race))
         });
@@ -758,7 +732,7 @@ impl Stage {
             race,
             keeper,
             hud: overlay,
-            scoreboard,
+            scoreboard: Some(scoreboard),
             countdown,
             medals,
             resume_art: None,
@@ -802,6 +776,8 @@ impl Stage {
             watching: false,
             demo: None,
             benchmark: None,
+            rewatch: Some(rewatch),
+            rewatched: false,
         }))
     }
 }

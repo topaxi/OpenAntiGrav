@@ -302,33 +302,30 @@ impl Race {
     /// table lacks their ids, so no line queues and no `MESSAGE` cue plays for
     /// words nothing draws.
     pub fn watch_laps(&mut self, hud: &oag_hud::Assets, stored_best_ticks: Option<u32>) {
-        let fade_rate = hud
-            .art
+        self.watch_laps_by(LapArt::of(hud), stored_best_ticks);
+    }
+
+    /// [`Self::watch_laps`] from what it reads of the HUD assets, kept by a race stage to arm a
+    /// second race of the same load (a replay watched from the end menu).
+    pub fn watch_laps_by(&mut self, laps: LapArt, stored_best_ticks: Option<u32>) {
+        let LapArt { art, lines } = laps;
+        let fade_rate = art
             .pickup_fade
             .map_or(0.0, |fade| f32::from(fade.rate_percent) * 0.01);
         for slot_hud in &mut self.view.huds {
             slot_hud.pickup_fade_rate = fade_rate;
-            slot_hud.incoming_enabled = hud.art.incoming_warnings;
+            slot_hud.incoming_enabled = art.incoming_warnings;
         }
         for hud in &mut self.view.huds {
             hud.lap_watch = None;
         }
         self.view.split_gap = None;
-        let Some(lap_hud) = hud.art.lap_hud.filter(|_| hud.art.message_slots) else {
+        let Some(lap_hud) = art.lap_hud.filter(|_| art.message_slots) else {
             return;
         };
         for hud in &mut self.view.huds {
             hud.messages.set_tint(lap_hud.tint);
         }
-        let lines = hud.context().is_some_and(|cx| {
-            [
-                lap_hud.perfect_lap,
-                lap_hud.new_lap_record,
-                lap_hud.final_lap,
-            ]
-            .iter()
-            .all(|id| cx.strings.get(id).is_some())
-        });
         for hud in &mut self.view.huds {
             hud.lap_watch =
                 lines.then(|| super::lap_messages::LapWatch::new(lap_hud, stored_best_ticks));
@@ -1019,5 +1016,37 @@ mod tests {
         assert_eq!(hull_draw_factor(oag_2048::TITLE, Mode::Detonator), 1.0);
         assert_eq!(hull_draw_factor(oag_omega::TITLE, Mode::Detonator), 1.0);
         assert_eq!(hull_draw_factor(oag_pulse::TITLE, Mode::Detonator), 1.0);
+    }
+}
+
+/// What [`Race::watch_laps`] reads of a race's HUD assets: the title's art, and whether the
+/// language's table has the three lap lines' ids.
+#[cfg(feature = "view")]
+#[derive(Debug, Clone, Copy)]
+pub struct LapArt {
+    art: &'static oag_title::HudArt,
+    lines: bool,
+}
+
+#[cfg(feature = "view")]
+impl LapArt {
+    /// Read off `hud`.
+    #[must_use]
+    pub fn of(hud: &oag_hud::Assets) -> Self {
+        let lines = hud.art.lap_hud.is_some_and(|lap_hud| {
+            hud.context().is_some_and(|cx| {
+                [
+                    lap_hud.perfect_lap,
+                    lap_hud.new_lap_record,
+                    lap_hud.final_lap,
+                ]
+                .iter()
+                .all(|id| cx.strings.get(id).is_some())
+            })
+        });
+        Self {
+            art: hud.art,
+            lines,
+        }
     }
 }
