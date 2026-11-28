@@ -158,8 +158,11 @@ question.
   `libaaudio`, which is why the minimum API level is 26, Android 8). No Oboe, no
   `libc++_shared.so`: the library's only dependencies are `libandroid`, `libaaudio`,
   `liblog`, `libdl`, `libm` and `libc`.
-- **Missing tools degrade.** The movie and ATRAC3+ paths shell out to `ffmpeg`, which a
-  phone does not have. Every other codec decodes in process with no tool: ATRAC9 (2048
+- **Missing tools degrade.** The movie picture transcode shells out to `ffmpeg`, which a
+  phone does not have. Every audio codec decodes in process with no tool: ATRAC3+ and
+  Bink audio through FFmpeg's `libavcodec`, built into the app
+  ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md);
+  checked on the S21, 2026-11-28, `docs/formats/atrac3plus.md`), ATRAC9 (2048
   and Omega, all music and effects), MP3 (HD), Wwise media (Omega), and AAC (2048's
   intro sound track); see `docs/formats/atrac9.md`. A desktop run with `PATH` emptied (`--no-audio --screenshot
   --until "Language Selection"`) still reaches the Language Selection screen, which is
@@ -316,9 +319,9 @@ What a first launch does, as opposed to a desktop run (2026-10-07):
   the same handler a real press uses; a tap skips it too, as a real intro's does
   (the composition root turns an unhandled click into Start and Cross). The
   `INTRO FRAME n / m` counter is now `--overlay` only, everywhere.
-- **No ffmpeg also means no ATRAC3+ sound** (Pulse and Pure), so their front end is
-  silent as well as pictureless; 2048, HD and Omega music needs no `ffmpeg`. The fix is not to need ffmpeg on the device: convert on the
-  computer and push the result. See "Pre-converted caches".
+- **No `ffmpeg` means no picture, not no sound**: every title's music decodes on the
+  phone. Converting on the computer and pushing the result still buys the intro
+  movies. See "Pre-converted caches".
 - **No disc image: the chooser's own screen says so.** With nothing under the
   search path a phone cannot print `resolve`'s message anywhere, so
   `launcher::Launcher::not_found` draws it: "NO DISC IMAGE FOUND" and the

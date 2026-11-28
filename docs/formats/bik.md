@@ -205,9 +205,9 @@ channels, codec, all asserted on the disc - and `crate::movie::track`'s third
 `MovieAudioKind`, `Container`, is what plays it: rather than holding codec
 blocks the way ATRAC3+ does, it holds a path to the same `{key}.bik` file
 `bink::transcode` already writes for `ffmpeg` to read the picture out of, and
-`crate::movie::container_audio::decode` shells out a second time with
-`-map 0:a:<n>` to pull the audio stream out of the same container instead of a
-bespoke wrapper. The boot report on `just play hd` now reads:
+`crate::movie::container_audio::decode` decodes the track's packets out of that
+file ([below](#audio-packets)), or shells out with `-map 0:a:<n>` where the build
+has no `libavcodec`. The boot report on `just play hd` now reads:
 
 ```text
 audio: 2 channel(s) at 48000 Hz, binkaudio_dct, track 0 of 4 (chosen, not measured), decoded to 8.88s
@@ -233,7 +233,7 @@ The reason it took this shape is structural rather than an omission. In a
 was originally shaped for only that: undecoded codec blocks plus an
 `at3::Format`, decoded through `crate::at3`. Bink's audio sits *inside* the
 same container the picture does, so playing it needed a third shape for
-`MovieAudioKind` and a second `ffmpeg` route (`crate::movie::container_audio`)
+`MovieAudioKind` and its own route (`crate::movie::container_audio`)
 rather than a new codec case down `crate::at3`'s existing one.
 
 The [ADR-0019](../architecture/adr/0019-atrac3plus-out-of-process.md)
@@ -244,18 +244,35 @@ that consumer.
 
 [`ContainerTrack::seconds`]: https://github.com/topaxi/OpenAntiGrav/blob/main/crates/game/src/movie/container_audio.rs
 
-### Why Bink audio is still decoded by `ffmpeg`
+### Audio packets
 
-Checked 2026-11-19 for the in-process audio lane: no permissively licensed
-Bink audio decoder exists to take or learn from. FFmpeg's `binkaudio.c` is
-LGPL; crates.io has none; the
-[MultimediaWiki page](https://wiki.multimedia.cx/index.php/Bink_Audio) gives
-the frame sizes, the 25 critical frequencies, the 29-bit float and the
-quantiser law, but not how the coefficients are packed or how its 16-entry RLE
-length table is used, and a decoder cannot be written past those gaps without
-guessing. RAD's own decoder is linked into HD's executable, so reading it there
-is the route if this is wanted; it is open. Without `ffmpeg` the six of HD's
-37 `.bik` files that carry sound play silent, as their pictures are absent.
+Bink audio decodes in process through FFmpeg's `libavcodec`
+([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md);
+Linux, Android, iOS, Windows MinGW), else through the `ffmpeg` child. No
+permissively licensed decoder exists to take or learn from (checked 2026-11-19),
+and the [MultimediaWiki page](https://wiki.multimedia.cx/index.php/Bink_Audio)
+leaves out how the coefficients are packed.
+
+We cut the packets ourselves (`oag_video::bik::audio_packets`), as FFmpeg's
+`bink` demuxer does: the offset table at `44 + 12 * tracks` has one entry per
+frame plus the end, bit 0 a keyframe flag; each frame starts with one chunk per
+audio track in header order, a `u32le` length then that many bytes, whose first
+`u32` is the decoded length the decoder skips; a chunk shorter than 4 bytes is no
+packet. The decoder's extradata is the file's first four bytes (`BIKi`), and the
+codec is `binkaudio_dct` or `_rdft` by the track's flag.
+
+`crates/music/tests/bink_audio_ground_truth.rs` decodes every audio track of every
+`.bik` on the HD disc both ways: 6 files, 12 tracks, all DCT, stereo, 48 kHz,
+identical sample for sample (x86-64 with NASM, 2026-11-28; confidence 98). Run
+with `ffmpeg` off `PATH` and empty caches, HD's boot decodes the Studio Logo's
+track 0 (894,720 samples of `StudioLiverpool_fury.bik`) in process; without
+`ffmpeg` there is no picture and the intro is skipped, so it is heard only where
+`ffmpeg` still draws the picture, until in-process video lands.
+
+2048 and Omega: checked, differs. Neither ships a `.bik`: no path in any PSARC
+of the Omega base and patch (`data00`..`data09`) or of the EU Vita base, patch and
+DLC ends `.bik`, and neither extraction holds one loose (2026-11-28). 2048's
+movies are `.mp4` ([mp4.md](mp4.md)).
 
 ## Playing one
 
