@@ -5,6 +5,7 @@ members = [
   "crates/ai",
   "crates/assets",
   "crates/audio",
+  "crates/avcodec",
   "crates/ballisticng",
   "crates/bng-import",
   "crates/bytes",

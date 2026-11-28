@@ -1,0 +1,30 @@
+[package]
+name = "oag-avcodec"
+description = "Trial: FFmpeg's libavcodec built from source (LGPL, selected decoders only) and called in process"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+# The build runs FFmpeg's configure and links native libraries.
+links = "oag_avcodec_ffmpeg"
+
+[features]
+default = []
+# Builds FFmpeg from source (needs a C toolchain, `make`, `tar` and network access
+# or `OAG_FFMPEG_TARBALL`) and compiles the crate's API in.
+libavcodec = ["dep:cc", "dep:sha2"]
+
+[build-dependencies]
+cc = { version = "1", optional = true }
+sha2 = { version = "0.11", optional = true }
+
+[dev-dependencies]
+oag-assets.workspace = true
+oag-disc.workspace = true
+oag-music.workspace = true
+oag-testdata.workspace = true
+oag-video.workspace = true
+
+[lints]
+workspace = true
