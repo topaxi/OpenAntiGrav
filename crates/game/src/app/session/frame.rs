@@ -32,8 +32,8 @@ const END_SCREEN_BUTTONS: [Button; 6] = [
 
 use crate::app::stage::Stage;
 
-use super::{PointerGrab, Session};
 use super::pointer;
+use super::{PointerGrab, Session};
 
 impl Session {
     /// Grabs the cursor while a photo-mode or viewer drag has it

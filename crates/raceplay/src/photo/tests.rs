@@ -1000,7 +1000,10 @@ fn a_click_on_a_row_takes_the_cursor_and_toggles_or_steps_it() {
     use effects::{Effects, Row};
     let mut effects = Effects::new().offering(true, true);
     effects.activate(Row::Play);
-    assert_eq!((effects.selected(), effects.value(Row::Play)), (Row::Play, 1));
+    assert_eq!(
+        (effects.selected(), effects.value(Row::Play)),
+        (Row::Play, 1)
+    );
     effects.activate(Row::MotionBlur);
     assert_eq!(effects.selected(), Row::MotionBlur);
     // With the cursor on the shutter, clicking motion blur back to off takes
