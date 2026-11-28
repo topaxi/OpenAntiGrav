@@ -334,7 +334,8 @@ impl Grid<'_> {
         // 24.4.1: the region's `H` is its up-left word's.
         let hard = corners[0].h;
         let [top_left, top_right, bottom_left, bottom_right] = corners;
-        // A level a texel or two wide has regions wholly off its right edge.
+        // A width one or two over a multiple of four leaves the last region
+        // wholly off the right edge.
         if columns.is_empty() {
             return;
         }
@@ -360,9 +361,9 @@ impl Grid<'_> {
                 narrow(blend(a, b, weight))
             };
             // All four texels of the row are decoded and the ones inside the
-            // level copied out. Each pair of them lies in one modulation block,
-            // the word whose `M` and modulation bits they read, so the mode is
-            // chosen per pair; `xr` is `(x - 2) mod 4` of the block.
+            // level copied out. Each pair lies in one modulation block, whose
+            // word holds their `M` and modulation bits, so the mode is chosen
+            // per pair.
             let (quad_y, local_y) = (usize::from(yr >= 2), (yr + 2) % 4);
             let mut row = [[0u8; 4]; 4];
             for (quad_x, pair) in row.as_chunks_mut::<2>().0.iter_mut().enumerate() {
