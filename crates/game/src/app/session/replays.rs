@@ -829,21 +829,25 @@ impl Session {
                 }
             }
         } else if let Some(active) = self.viewer.as_mut() {
-            // A mouse drag is the fingers' gestures: off the bar it opens
-            // photo mode's free lens; on the bar it scrubs the playhead.
+            // A mouse drag is the fingers' gestures: off every control it
+            // opens photo mode's free lens; on the bar it scrubs the
+            // playhead. One that began on a button is neither.
             if let Some(at) = grid.drag_at {
-                if replay_view::control_at(space.size, at) == Some(Control::Bar) {
-                    let (x, held) = active.mouse_bar.get_or_insert((at.0, 0));
-                    *x += grid.drag.0;
-                    *held += 1;
-                    if *held % BAR_SEEK_EVERY == 0 {
-                        asked.bar = Some(*x);
+                match replay_view::control_at(space.size, at) {
+                    Some(Control::Bar) => {
+                        let (x, held) = active.mouse_bar.get_or_insert((at.0, 0));
+                        *x += grid.drag.0;
+                        *held += 1;
+                        if *held % BAR_SEEK_EVERY == 0 {
+                            asked.bar = Some(*x);
+                        }
                     }
-                } else if !active.pose_view {
-                    asked.free_camera = true;
+                    None if !active.pose_view => asked.free_camera = true,
+                    _ => {}
                 }
             } else if let Some((x, _)) = active.mouse_bar.take() {
-                asked.bar = Some(x);
+                // The travel of the tick the button came up with.
+                asked.bar = Some(x + grid.drag.0);
             }
         }
         if clicked

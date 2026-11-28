@@ -11,7 +11,7 @@
 use std::path::{Path, PathBuf};
 
 use oag_gameplay::input::Button;
-use oag_raceplay::photo::effects::Row as Effect;
+use oag_raceplay::photo::effects::{Effects, Row as Effect};
 use oag_raceplay::photo::{Lens, Photo};
 use oag_ui::frontend::{Align, Draw};
 use oag_ui::hints::Entry;
@@ -366,6 +366,20 @@ pub fn row_at_with(photo: &Photo, grid: (f32, f32), at: (f32, f32), touch: bool)
             };
             Some(RowHit { row, step })
         })
+}
+
+/// What a click or a tap on the panel does: an arrow steps the row; on the
+/// body a mouse click toggles or steps an on/off or choice row
+/// ([`Effects::activate`]) and a tap only takes the cursor.
+pub fn row_click(effects: &mut Effects, hit: RowHit, finger: bool) {
+    if hit.step != 0 {
+        effects.select(hit.row);
+        effects.adjust_row(hit.row, hit.step);
+    } else if finger {
+        effects.select(hit.row);
+    } else {
+        effects.activate(hit.row);
+    }
 }
 
 /// Whether a drag on `row`'s body turns its value: the sliders and the
