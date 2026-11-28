@@ -727,12 +727,17 @@ impl Session {
                     let grid =
                         pointer::in_grid(pointer, stage.skin.space(), rect, stage.renderer.inset());
                     // A held mouse button's travel is the craft's on a screen that lets the
-                    // player turn it (`PickerStage::take_craft_pointer`).
+                    // player turn it (`PickerStage::take_craft_pointer`), and the text's on a
+                    // licence being read.
                     self.pointer.set_mouse_pans(
                         stage
                             .picker
                             .as_ref()
-                            .is_some_and(|picker| picker.has_craft_control()),
+                            .is_some_and(|picker| picker.has_craft_control())
+                            || stage
+                                .prompt
+                                .as_ref()
+                                .is_some_and(crate::app::overlay::Prompt::covers_screen),
                     );
                     if stage.picker.is_some() {
                         self.tick_picker(&grid);

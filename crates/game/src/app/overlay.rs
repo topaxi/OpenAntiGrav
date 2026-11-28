@@ -127,6 +127,14 @@ impl Prompt {
         matches!(self.model, Model::Reader(_))
     }
 
+    /// The heading of the text being read and the first line of it on screen.
+    pub(crate) fn reading_at(&self) -> Option<(&str, usize)> {
+        match &self.model {
+            Model::Reader(reader) => Some((reader.title(), reader.top())),
+            _ => None,
+        }
+    }
+
     /// Lets a flicked text coast on for `dt` seconds.
     pub(crate) fn tick(&mut self, dt: f32) {
         if let Model::Reader(reader) = &mut self.model {
