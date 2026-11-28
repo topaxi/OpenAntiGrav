@@ -5,11 +5,7 @@
 //!
 //! **`#[ignore]`d and never run in CI.** Needs a disc image and an `ffmpeg`.
 //! Empty on a build without `libavcodec` (`oag_music::inprocess::AVAILABLE`).
-#![cfg(any(
-    target_os = "linux",
-    target_os = "android",
-    all(target_os = "windows", target_env = "gnu")
-))]
+#![cfg(oag_libavcodec)]
 
 use std::process::Command;
 

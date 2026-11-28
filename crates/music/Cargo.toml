@@ -33,10 +33,10 @@ atrac9dec.workspace = true
 # The atomic write of a decode into the cache.
 oag-io.workspace = true
 
-# ATRAC3+ and Bink audio in process (ADR-0101). Off for wasm32, iOS, macOS and
-# Windows built with MSVC, which `build.rs` cannot build FFmpeg for: they keep
-# the `ffmpeg` executable. `src/inprocess.rs` repeats this `cfg`.
-[target.'cfg(any(target_os = "linux", target_os = "android", all(target_os = "windows", target_env = "gnu")))'.dependencies]
+# ATRAC3+ and Bink audio in process (ADR-0101). Off for wasm32, macOS and
+# Windows built with MSVC (whose release job cannot run FFmpeg's configure):
+# they keep the `ffmpeg` executable. `build.rs` repeats this list.
+[target.'cfg(any(target_os = "linux", target_os = "android", target_os = "ios", all(target_os = "windows", target_env = "gnu")))'.dependencies]
 oag-avcodec = { workspace = true, features = ["libavcodec"] }
 
 [dev-dependencies]

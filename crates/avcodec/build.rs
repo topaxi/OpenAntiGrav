@@ -240,9 +240,9 @@ mod ffmpeg {
         let cross = var("TARGET") != var("HOST");
 
         match (os.as_str(), env_abi.as_str()) {
-            ("linux" | "android", _) | ("windows", "gnu" | "msvc") => {}
+            ("linux" | "android" | "ios", _) | ("windows", "gnu" | "msvc") => {}
             _ => panic!(
-                "oag-avcodec builds for Linux, Android and Windows; not {}",
+                "oag-avcodec builds for Linux, Android, iOS and Windows; not {}",
                 var("TARGET")
             ),
         }
@@ -270,6 +270,25 @@ mod ffmpeg {
             }
         }
 
+        if os == "ios" {
+            // The SDK and the deployment target are in the compiler flags `cc`
+            // works out, so all of them go to FFmpeg.
+            let compiler = cc::Build::new().get_compiler();
+            let flags: Vec<String> = compiler
+                .args()
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect();
+            arguments.extend([
+                "--enable-cross-compile".to_string(),
+                format!("--arch={arch}"),
+                "--target-os=darwin".to_string(),
+                format!("--cc={}", compiler.path().display()),
+                format!("--extra-cflags={}", flags.join(" ")),
+                format!("--extra-ldflags={}", flags.join(" ")),
+            ]);
+            return assembly;
+        }
         // `clang-cl`, `lld-link` and `llvm-lib`, as `cargo xwin` sets them up.
         if env_abi == "msvc" {
             let compiler = cc::Build::new().get_compiler();

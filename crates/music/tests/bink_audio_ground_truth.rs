@@ -4,11 +4,7 @@
 //!
 //! **`#[ignore]`d and never run in CI.** Needs the decrypted HD image and an
 //! `ffmpeg`.
-#![cfg(any(
-    target_os = "linux",
-    target_os = "android",
-    all(target_os = "windows", target_env = "gnu")
-))]
+#![cfg(oag_libavcodec)]
 
 use std::path::Path;
 

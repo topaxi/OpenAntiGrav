@@ -1,27 +1,19 @@
 //! The disc codecs FFmpeg's `libavcodec` decodes in process: ATRAC3+ and Bink
 //! audio ([ADR-0101](../../../docs/architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)).
 //!
-//! Linux, Android and Windows (MinGW) builds link it. Web, iOS, macOS and
+//! Linux, Android, iOS and Windows (MinGW) builds link it. Web, macOS and
 //! Windows built with MSVC do not, and there [`AVAILABLE`] is `false`, both
-//! functions are an error, and callers go on to the `ffmpeg` executable. The
-//! `cfg` below is the one `Cargo.toml` gates the dependency on.
+//! functions are an error, and callers go on to the `ffmpeg` executable.
+//! `build.rs` sets `cfg(oag_libavcodec)` where `Cargo.toml` adds the dependency.
 
 use anyhow::Result;
 
 use crate::at3::{Format, Pcm};
 
 /// Whether this build decodes ATRAC3+ and Bink audio itself.
-pub const AVAILABLE: bool = cfg!(any(
-    target_os = "linux",
-    target_os = "android",
-    all(target_os = "windows", target_env = "gnu")
-));
+pub const AVAILABLE: bool = cfg!(oag_libavcodec);
 
-#[cfg(any(
-    target_os = "linux",
-    target_os = "android",
-    all(target_os = "windows", target_env = "gnu")
-))]
+#[cfg(oag_libavcodec)]
 mod libav {
     use anyhow::{Context, Result, ensure};
     use oag_avcodec::{decode_atrac3p, decode_bink_audio, to_s16};
@@ -73,11 +65,7 @@ mod libav {
 
 /// Whether the linked FFmpeg has its assembly: `false` only for an x86-64
 /// build made without NASM, whose PCM differs from the executable's by 1 LSB.
-#[cfg(any(
-    target_os = "linux",
-    target_os = "android",
-    all(target_os = "windows", target_env = "gnu")
-))]
+#[cfg(oag_libavcodec)]
 pub const HAS_ASSEMBLY: bool = oag_avcodec::HAS_ASSEMBLY;
 
 /// Decodes bare ATRAC3+ blocks (no RIFF, no `.PMF` frame headers).
@@ -86,19 +74,11 @@ pub const HAS_ASSEMBLY: bool = oag_avcodec::HAS_ASSEMBLY;
 ///
 /// A stream the decoder refuses, or a build without it ([`AVAILABLE`]).
 pub fn atrac3p(blocks: &[u8], format: Format) -> Result<Pcm> {
-    #[cfg(any(
-        target_os = "linux",
-        target_os = "android",
-        all(target_os = "windows", target_env = "gnu")
-    ))]
+    #[cfg(oag_libavcodec)]
     {
         libav::atrac3p(blocks, format)
     }
-    #[cfg(not(any(
-        target_os = "linux",
-        target_os = "android",
-        all(target_os = "windows", target_env = "gnu")
-    )))]
+    #[cfg(not(oag_libavcodec))]
     {
         let _ = (blocks, format);
         anyhow::bail!("this build has no libavcodec")
@@ -119,19 +99,11 @@ pub fn bink_packets(
     extradata: &[u8],
     packets: &[&[u8]],
 ) -> Result<Pcm> {
-    #[cfg(any(
-        target_os = "linux",
-        target_os = "android",
-        all(target_os = "windows", target_env = "gnu")
-    ))]
+    #[cfg(oag_libavcodec)]
     {
         libav::bink(dct, channels, sample_rate, extradata, packets)
     }
-    #[cfg(not(any(
-        target_os = "linux",
-        target_os = "android",
-        all(target_os = "windows", target_env = "gnu")
-    )))]
+    #[cfg(not(oag_libavcodec))]
     {
         let _ = (dct, channels, sample_rate, extradata, packets);
         anyhow::bail!("this build has no libavcodec")
