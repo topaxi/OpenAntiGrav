@@ -1346,13 +1346,20 @@ impl Session {
 
     /// Whether the stage on screen answers a pointer, which is when one is
     /// drawn: the chooser, the boot sequence, the menus with everything on
-    /// them, and a race only once it is paused or over. A running race
-    /// reads no pointer, and a cursor over it would say otherwise.
+    /// them, and a race only once it is paused or over, or while photo mode
+    /// or the replay viewer is up (their footer hints take a click). A
+    /// running race reads no pointer, and a cursor over it would say
+    /// otherwise. Only a mouse in use draws it (`crate::app::pointer`).
     fn shows_cursor(&self) -> bool {
         match self.stack.top() {
             Stage::Launcher(_) | Stage::Frontend(_) | Stage::Menu(_) => true,
             Stage::Loading(_) => false,
-            Stage::Race(stage) => self.paused() || stage.race.core.sim.finished(),
+            Stage::Race(stage) => {
+                self.paused()
+                    || stage.race.core.sim.finished()
+                    || self.photo.is_some()
+                    || self.viewer.is_some()
+            }
         }
     }
 
