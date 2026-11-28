@@ -6907,7 +6907,7 @@ ratio of the yaw ceilings. **Ours, chosen, not measured.**
    verified as it stands, then up to four whole-window learning passes that lower only
    where this hull fails. Each route plan is adapted the same way. A hull's ring copy
    is built on a thread each natively beside the route plans, and its route copies on
-   a thread each once those are in (`par_map`, `par_join`; one after another on the
+   a thread each once those are in (`oag_thread::par_map`, `par_join`; one after another on the
    web, whose race already starts on a worker), written back in slot order, so the race
    is the same either way.
 3. **Followed where it verifies**: no wall on either verification lap and a flying lap
