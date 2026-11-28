@@ -297,6 +297,12 @@ fn launch(mut cli: Cli) -> Result<Launch> {
         Ok(mods) => mods.for_loads().register(),
         Err(why) => log::warn!("mods: their fallback entries are not mounted: {why:#}"),
     }
+    // The LICENCES list's first parse takes about 10 ms: off the thread that draws the menus.
+    // The browser's page thread must not wait on another, so there the first menu parses it.
+    #[cfg(not(target_arch = "wasm32"))]
+    drop(oag_thread::Task::spawn("licences", || {
+        let _ = oag_ui_screens::licences::Document::embedded();
+    }));
     if cli.diagnostics.fetch_ffmpeg {
         return crate::ffmpeg_cli::run(
             &oag_source::cache::default_ffmpeg_dir(),

@@ -41,10 +41,18 @@ What the system supplies and no package carries (glibc, ALSA, PipeWire, Vulkan l
 Wayland and X11 libraries, `ffmpeg` as a downloaded or system program) is not listed. The
 mods shipped beside the game state their own licences on the MODS page.
 
+## Parsing it
+
+The first parse of the embedded file takes 8 to 14 ms (2026-11-28, Ryzen workstation, dev,
+quick and release profiles alike: the multi-line licence texts are most of it). Native builds
+parse it on a thread of its own at startup; the browser parses it when the menus first open,
+since its page thread must not wait for another.
+
 ## One thing the maintainer should settle
 
 `crates/texture/src/pvrtc.rs` ports Vita3K's `pvrt-dec.cpp`. That file's header carries
 Imagination Technologies' MIT notice, which the list reproduces
 (`licences/PowerVR-MIT.txt`), and says the PVRTC-II path was written by the Vita3K team
-inside a project that is otherwise GPL-2.0. No separate licence is stated for those
+inside a project whose `COPYING.txt` is the GNU GPL version 2 (both read at
+`github.com/Vita3K/Vita3K`, `master`, 2026-11-28). No separate licence is stated for those
 additions. Not resolved here.

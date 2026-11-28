@@ -51,9 +51,8 @@ TEXT_FILES = {
     "LGPL-2.1-only": "LGPL-2.1",
     "LGPL-2.1-or-later": "LGPL-2.1",
     "LGPL-2.1+": "LGPL-2.1",
-    "LLVM-exception": "LLVM-exception",
 }
-# Texts kept though nothing linked today needs them, so that a dependency under one adds no
+# A text kept though nothing linked today needs it, so that a dependency under it adds no
 # file: the ATRAC3+ decoder is LGPL.
 KEPT_TEXTS = {"LGPL-2.1"}
 
@@ -73,7 +72,7 @@ BUNDLED = [
         "with": "oag-ui",
     },
     {
-        "name": "SADIE II head-related impulse responses",
+        "name": "SADIE II HRTF",
         "license": "Apache-2.0",
         "copyright": ["Kearney and Doyle, University of York (Zenodo record 12092466)"],
         "notice": "assets/audio/hrtf/README.md",
@@ -81,7 +80,7 @@ BUNDLED = [
         "with": "oag-audio",
     },
     {
-        "name": "AMD FidelityFX Super Resolution 1 shaders (ported)",
+        "name": "FSR 1 (AMD, ported)",
         "license": "MIT",
         "copyright": ["Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved."],
         "notice": "licences/AMD-FidelityFX-MIT.txt",
@@ -89,7 +88,7 @@ BUNDLED = [
         "with": "oag-post",
     },
     {
-        "name": "AMD FidelityFX Super Resolution 3.1 shaders (ported)",
+        "name": "FSR 3.1 (AMD)",
         "license": "MIT",
         "copyright": ["Copyright (C) 2024 Advanced Micro Devices, Inc."],
         "notice": "licences/AMD-FidelityFX-SDK-MIT.txt",
@@ -97,7 +96,7 @@ BUNDLED = [
         "with": "oag-post",
     },
     {
-        "name": "SMAA shaders and lookup textures (ported)",
+        "name": "SMAA (ported)",
         "license": "MIT",
         "copyright": [
             "Copyright (C) 2013 Jorge Jimenez, Jose I. Echevarria, Belen Masia, "
@@ -108,7 +107,7 @@ BUNDLED = [
         "with": "oag-post",
     },
     {
-        "name": "PowerVR texture decompressor (ported, PVRTC-II by the Vita3K team)",
+        "name": "PowerVR PVRTC",
         "license": "MIT",
         "copyright": ["Copyright (c) Imagination Technologies Ltd."],
         "notice": "licences/PowerVR-MIT.txt",
@@ -116,7 +115,7 @@ BUNDLED = [
         "with": "oag-texture",
     },
     {
-        "name": "LibAtrac9 (ported into atrac9dec)",
+        "name": "LibAtrac9",
         "license": "MIT",
         "copyright": ["Copyright (c) 2018 Alex Barney"],
         "notice": "licences/LibAtrac9-MIT.txt",
@@ -124,21 +123,21 @@ BUNDLED = [
         "with": "atrac9dec",
     },
     {
-        "name": "SDL_GameControllerDB (carried by gilrs)",
+        "name": "SDL controller DB",
         "license": "Zlib",
         "copyright": ["Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>"],
         "texts": ["Zlib"],
         "with": "gilrs",
     },
     {
-        "name": "Rust standard library",
+        "name": "Rust std library",
         "license": "MIT OR Apache-2.0",
         "copyright": ["The Rust Project contributors"],
         "texts": ["MIT", "Apache-2.0"],
         "with": "oag-game",
     },
     {
-        "name": "libc++ (shared C++ runtime in the APK)",
+        "name": "libc++",
         "license": "Apache-2.0 WITH LLVM-exception",
         "copyright": ["The LLVM Project contributors"],
         "texts": ["Apache-2.0", "LLVM-exception"],
@@ -327,37 +326,18 @@ def bundled_component(entry, targets_of):
     return component
 
 
-def check_listed():
-    """Every file in `licences/` is a text `BUNDLED` shows or one named by an SPDX id."""
+def check_listed(needed):
+    """Every file in `licences/` is a `BUNDLED` notice, the text of an id something listed
+    names, or one of `KEPT_TEXTS`."""
     shown = {e["notice"] for e in BUNDLED if "notice" in e}
-    ids = set()
-    for entry in BUNDLED:
-        ids.update(entry["texts"])
+    texts = {text_file(spdx).name for spdx in needed}
+    texts |= {f"{kept}.txt" for kept in KEPT_TEXTS}
     for path in sorted(TEXTS.iterdir()):
-        relative = path.relative_to(ROOT).as_posix()
-        if relative in shown or path.stem in KEPT_TEXTS or path.stem in KNOWN_IDS or path.stem in ids:
-            continue
-        sys.exit(f"{relative} is neither a BUNDLED notice nor an SPDX text: list it in {__file__}")
-
-
-# The ids a `licences/<id>.txt` may be named by.
-KNOWN_IDS = {
-    "0BSD",
-    "Apache-2.0",
-    "BSD-2-Clause",
-    "BSD-3-Clause",
-    "BSL-1.0",
-    "CC0-1.0",
-    "CDLA-Permissive-2.0",
-    "ISC",
-    "LLVM-exception",
-    "MIT",
-    "MIT-0",
-    "MPL-2.0",
-    "Unicode-3.0",
-    "Unlicense",
-    "Zlib",
-}
+        if path.relative_to(ROOT).as_posix() not in shown and path.name not in texts:
+            sys.exit(
+                f"licences/{path.name} is neither a BUNDLED notice nor the text of a listed "
+                "licence: remove it or list it"
+            )
 
 
 def toml_string(value):
@@ -384,7 +364,6 @@ def project_copyright():
 
 
 def render():
-    check_listed()
     sets = per_target()
     packages = metadata()
     everything = set().union(*sets.values())
@@ -409,6 +388,7 @@ def render():
     missing = sorted({f"licences/{text_file(i).name}" for i in needed if not text_file(i).is_file()})
     if missing:
         sys.exit("add the licence text(s): " + ", ".join(missing))
+    check_listed(needed)
 
     out = [
         "# Written by scripts/gen-licences.py (just gen-licences); do not edit.",

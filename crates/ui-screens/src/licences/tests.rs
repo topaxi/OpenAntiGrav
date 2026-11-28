@@ -66,7 +66,7 @@ fn each_build_lists_what_it_carries() {
     for target in &document.targets {
         let names = names(target);
         assert_eq!(names[0], "OpenAntiGrav", "{target}");
-        for always in ["wgpu", "atrac9dec", "PromptFont", "Rust standard library"] {
+        for always in ["wgpu", "atrac9dec", "PromptFont", "Rust std library"] {
             assert!(names.contains(&always), "{target}: no {always}");
         }
     }
@@ -74,8 +74,8 @@ fn each_build_lists_what_it_carries() {
     assert!(!names("web").contains(&"wasmtime"));
     assert!(!names("ios").contains(&"wasmtime"));
     assert!(names("web").contains(&"wasm-bindgen"));
-    assert!(names("android").iter().any(|n| n.starts_with("libc++")));
-    assert!(!names("linux").iter().any(|n| n.starts_with("libc++")));
+    assert!(names("android").contains(&"libc++"));
+    assert!(!names("linux").contains(&"libc++"));
 }
 
 #[test]
@@ -85,8 +85,23 @@ fn a_rows_id_reads_back_to_its_component() {
     assert_eq!(rows[0].label, "OpenAntiGrav");
     for row in &rows {
         let component = component_of(&row.id).unwrap();
-        assert_eq!(row.label, cut(&component.name, NAME_CHARS));
+        let named = component.name.chars().take(3).collect::<String>();
+        assert!(
+            row.label.starts_with(&named),
+            "{} {}",
+            row.label,
+            component.name
+        );
     }
+    // No two rows read alike: a crate linked at two versions says which.
+    let labels: std::collections::BTreeSet<&str> = rows.iter().map(|r| r.label.as_str()).collect();
+    let mut seen = std::collections::BTreeMap::new();
+    for row in &rows {
+        if let Some(first) = seen.insert(row.label.as_str(), component_of(&row.id).unwrap()) {
+            panic!("{:?} reads for {} and {}", row.label, first.name, row.id);
+        }
+    }
+    assert_eq!(labels.len(), rows.len());
     assert!(component_of(&rows.len().to_string()).is_none());
 }
 

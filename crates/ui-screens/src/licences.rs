@@ -30,6 +30,8 @@ const DATA: &str = include_str!("../../../assets/ui/licences.toml");
 
 /// The id of the list page in `assets/ui/menu.toml`.
 pub const PAGE: &str = "licences";
+/// The setting of its template row, which each row's own extends: nothing stores it.
+pub const ITEM: &str = "licences.row";
 
 /// Longest label and value a list row draws before it is cut with `...`: the reader shows
 /// them whole. What fits beside each other in Pulse's menu face on a 480-wide page.
@@ -169,18 +171,46 @@ pub fn heading(component: &Component) -> String {
 /// [`Document::shipped`], which is what [`component_of`] reads back.
 #[must_use]
 pub fn rows() -> Vec<RowItem> {
-    Document::embedded()
-        .shipped(this_build())
+    let shipped = Document::embedded().shipped(this_build());
+    let mut named: BTreeMap<&str, usize> = BTreeMap::new();
+    for component in &shipped {
+        *named.entry(component.name.as_str()).or_default() += 1;
+    }
+    shipped
         .iter()
         .enumerate()
         .map(|(place, component)| RowItem {
             id: place.to_string(),
-            label: cut(&component.name, NAME_CHARS),
+            label: label_of(component, named[component.name.as_str()] > 1),
             detail: Some(cut(&detail(component), DETAIL_CHARS)),
             values: vec![Choice::labelled("read", short_license(&component.license))],
             current: "read".to_string(),
         })
         .collect()
+}
+
+/// A row's name, cut to the column. Two versions of one crate are two rows, so those carry
+/// the version, the name giving way to it.
+fn label_of(component: &Component, twice: bool) -> String {
+    if !twice {
+        return cut_middle(&component.name, NAME_CHARS);
+    }
+    let version = &component.version;
+    let room = NAME_CHARS.saturating_sub(version.chars().count() + 1);
+    format!("{} {version}", cut_middle(&component.name, room.max(8)))
+}
+
+/// [`cut`] keeping the end of the name too: families of crates share their start.
+fn cut_middle(name: &str, chars: usize) -> String {
+    let count = name.chars().count();
+    if count <= chars {
+        return name.to_string();
+    }
+    let head = (chars - 3) / 2;
+    let tail = chars - 3 - head;
+    let start: String = name.chars().take(head).collect();
+    let end: String = name.chars().skip(count - tail).collect();
+    format!("{start}...{end}")
 }
 
 /// The line under the selected row: the version, then the first holder.

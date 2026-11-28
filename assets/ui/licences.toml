@@ -4750,7 +4750,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 '''
 
 [[component]]
-name = "SADIE II head-related impulse responses"
+name = "SADIE II HRTF"
 version = ""
 license = "Apache-2.0"
 copyright = ["Kearney and Doyle, University of York (Zenodo record 12092466)"]
@@ -4773,7 +4773,7 @@ The impulse responses are unmodified. Read by `oag_audio::binaural`.
 '''
 
 [[component]]
-name = "AMD FidelityFX Super Resolution 1 shaders (ported)"
+name = "FSR 1 (AMD, ported)"
 version = ""
 license = "MIT"
 copyright = ["Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved."]
@@ -4813,7 +4813,7 @@ THE SOFTWARE.
 '''
 
 [[component]]
-name = "AMD FidelityFX Super Resolution 3.1 shaders (ported)"
+name = "FSR 3.1 (AMD)"
 version = ""
 license = "MIT"
 copyright = ["Copyright (C) 2024 Advanced Micro Devices, Inc."]
@@ -4850,7 +4850,7 @@ THE SOFTWARE.
 '''
 
 [[component]]
-name = "SMAA shaders and lookup textures (ported)"
+name = "SMAA (ported)"
 version = ""
 license = "MIT"
 copyright = ["Copyright (C) 2013 Jorge Jimenez, Jose I. Echevarria, Belen Masia, Fernando Navarro, Diego Gutierrez"]
@@ -4885,7 +4885,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 '''
 
 [[component]]
-name = "PowerVR texture decompressor (ported, PVRTC-II by the Vita3K team)"
+name = "PowerVR PVRTC"
 version = ""
 license = "MIT"
 copyright = ["Copyright (c) Imagination Technologies Ltd."]
@@ -4920,7 +4920,7 @@ SOFTWARE.
 '''
 
 [[component]]
-name = "LibAtrac9 (ported into atrac9dec)"
+name = "LibAtrac9"
 version = ""
 license = "MIT"
 copyright = ["Copyright (c) 2018 Alex Barney"]
@@ -4952,7 +4952,7 @@ SOFTWARE.
 '''
 
 [[component]]
-name = "SDL_GameControllerDB (carried by gilrs)"
+name = "SDL controller DB"
 version = ""
 license = "Zlib"
 copyright = ["Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>"]
@@ -4961,7 +4961,7 @@ texts = ["Zlib"]
 targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
-name = "Rust standard library"
+name = "Rust std library"
 version = ""
 license = "MIT OR Apache-2.0"
 copyright = ["The Rust Project contributors"]
@@ -4970,7 +4970,7 @@ texts = ["MIT", "Apache-2.0"]
 targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
-name = "libc++ (shared C++ runtime in the APK)"
+name = "libc++"
 version = ""
 license = "Apache-2.0 WITH LLVM-exception"
 copyright = ["The LLVM Project contributors"]
