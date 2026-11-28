@@ -96,7 +96,9 @@ files carry this same word** in the third and fourth bytes of their `fmt `
 chunk's codec extra data, which is what turns a fitted formula into a
 corroborated one. That is also what the wrapper written for `ffmpeg` fills the
 field with, rather than the one constant it used to copy off `SND0.AT3` - see
-[ADR-0019](../architecture/adr/0019-atrac3plus-out-of-process.md).
+[ADR-0019](../architecture/adr/0019-atrac3plus-out-of-process.md). Where `libavcodec` is
+linked the blocks go to it directly
+([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)).
 
 | `block_align` | channels | Where | Config word |
 | --- | --- | --- | --- |

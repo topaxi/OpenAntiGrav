@@ -27,7 +27,7 @@
 //!
 //! # What the cache is keyed by
 //!
-//! The **content** of the bytes handed to `ffmpeg`, not a name or an archive
+//! The **content** of the RIFF to be decoded, not a name or an archive
 //! offset. `oag_game::movie` keys on `{name hash}-{size}` because a movie is
 //! always addressed by a WAD name; a sound may arrive wrapped, from a demux, or
 //! straight off the disc, and only the bytes themselves distinguish those. It
@@ -144,13 +144,14 @@ const HEADER_LEN: usize = 12 + 8 + FMT_LEN as usize + 8;
 
 /// Decodes a RIFF-wrapped ATRAC3+ file, through the cache.
 ///
-/// This is a `Data.wad` entry exactly as it is stored - the disc's own
-/// container, handed to `ffmpeg` unaltered.
+/// This is a `Data.wad` entry exactly as it is stored, the disc's own
+/// container.
 ///
 /// # Errors
 ///
-/// A blob that is not a RIFF/WAVE with a readable `fmt ` chunk, an `ffmpeg`
-/// that is absent or fails, or a cache file that will not write or read back.
+/// A blob that is not a RIFF/WAVE with a readable `fmt ` chunk, a decode that
+/// fails (in process and then, as the fallback, an `ffmpeg` that is absent or
+/// fails), or a cache file that will not write or read back.
 pub fn decode(at3: &[u8], cache_dir: &Path) -> Result<Pcm> {
     let format = read_format(at3)?;
     decode_riff(at3, format, cache_dir)
@@ -169,8 +170,8 @@ pub fn decode(at3: &[u8], cache_dir: &Path) -> Result<Pcm> {
 ///
 /// # Errors
 ///
-/// As [`decode`]: a blob that is not a readable RIFF/WAVE, an `ffmpeg` that is
-/// absent or fails, or a cache file that will not write.
+/// As [`decode`]: a blob that is not a readable RIFF/WAVE, a decode that
+/// fails, or a cache file that will not write.
 pub fn ensure_cached(at3: &[u8], cache_dir: &Path) -> Result<PathBuf> {
     let format = read_format(at3)?;
     let out = cache_path(at3, format, cache_dir);
@@ -531,9 +532,9 @@ fn chunk<'a>(blob: &'a [u8], wanted: &[u8; 4]) -> Option<&'a [u8]> {
     None
 }
 
-/// The music this module decodes cannot be decoded where the game runs: in a
-/// browser there is no `ffmpeg` to run, and no Rust ATRAC3+ decoder exists
-/// (the decision on one is deferred). The music stays absent, never faked; a
+/// The music this module decodes cannot be decoded where the game runs: a
+/// browser has no `ffmpeg` to run, and the web build links no `libavcodec`
+/// (ADR-0101 leaves the web for later). The music stays absent, never faked; a
 /// caller tells this apart with `downcast_ref` to say so once rather than per
 /// track. See docs/tools/web.md, "Sound".
 #[derive(Debug, Clone, Copy)]

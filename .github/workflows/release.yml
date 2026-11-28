@@ -217,7 +217,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: /home/runner/.cache/oag-ffmpeg
-          key: ffmpeg-${{ runner.os }}-${{ hashFiles('crates/avcodec/build.rs') }}
+          key: ffmpeg-android-${{ runner.os }}-${{ hashFiles('crates/avcodec/build.rs') }}
       - name: NDK and cargo-ndk
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.3.13750724"

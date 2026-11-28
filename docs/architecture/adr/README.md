@@ -29,7 +29,7 @@ out to be wrong.
 | [0016](0016-platform-native-h264-decode.md) | Platform-native H.264 decode as an accelerated path, on Linux first | Superseded by [ADR-0017](0017-gstreamer-native-video.md) |
 | [0017](0017-gstreamer-native-video.md) | GStreamer for platform-native H.264 decode, not a hand-rolled `libva` decoder | Accepted; [ADR-0101](0101-libavcodec-decodes-every-disc-codec-in-process.md) supersedes it once in-process video lands |
 | [0018](0018-audio-mixer-architecture.md) | Own the mixer, and treat cues as a per-tick output | Accepted |
-| [0019](0019-atrac3plus-out-of-process.md) | Decode ATRAC3+ out of process, into the movie cache | Superseded by [ADR-0101](0101-libavcodec-decodes-every-disc-codec-in-process.md) where `libavcodec` is linked; still the fallback |
+| [0019](0019-atrac3plus-out-of-process.md) | Decode ATRAC3+ out of process, into the movie cache | Superseded by [ADR-0101](0101-libavcodec-decodes-every-disc-codec-in-process.md) where `libavcodec` is linked (its movie clock rule stands); still the fallback |
 | [0020](0020-gamma-authoritative-colour-space.md) | Gamma is the authoritative colour space; nothing linearises | Accepted |
 | [0021](0021-region-independent-dlc.md) | Mount downloadable content independently of region | Accepted |
 | [0022](0022-title-packages.md) | Title packages, and title as a data axis rather than a code axis | Accepted; supersedes [ADR-0009](0009-multi-game-fanout.md) item 3; item 4 partly superseded by [ADR-0023](0023-boot-sequence-as-title-data.md) |

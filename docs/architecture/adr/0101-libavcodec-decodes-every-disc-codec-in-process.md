@@ -5,7 +5,8 @@
 Accepted (maintainer, 2026-11-28; iOS added the same day). Supersedes
 [ADR-0019](0019-atrac3plus-out-of-process.md) and the `ffmpeg` category of
 [ADR-0024](0024-in-process-codecs-and-ffmpeg-as-a-last-resort.md) for the codecs it
-covers. ADR-0024's rules for Rust libraries and for our own decoders stand.
+covers. ADR-0024's rules for Rust libraries and for our own decoders stand, and so does
+ADR-0019's movie clock rule (a movie with sound is paced by its audio).
 
 Built so far: ATRAC3+ and Bink audio. Video lands in a later change, and until it does
 [ADR-0008](0008-av1-movie-cache.md) (the AV1 movie cache) and
@@ -32,12 +33,14 @@ identical too ([bik.md](../../formats/bik.md), "Audio packets").
    the pinned release tarball (SHA-256 in `crates/avcodec/build.rs`, its signature checked
    when the pin was taken), configured with `--disable-everything` and only the decoders
    the game calls (`atrac3p`, `binkaudio_dct`, `binkaudio_rdft`). `--enable-gpl`,
-   `--enable-nonfree` and `--enable-version3` are never passed. A C shim owns every FFmpeg
+   `--enable-nonfree` and `--enable-version3` are never passed. One aarch64 assembly file
+   carries a GPL header: `--disable-arm-crc --disable-pmull` leave it empty, and the build
+   fails on any other such file (`atrac3plus.md`, "A GPL header in an LGPL build"). A C shim owns every FFmpeg
    struct; the one crate with `unsafe` is `oag-avcodec`.
 2. **It is on by default on Linux, Windows, Android and iOS**, as a target-gated
    dependency of `oag-music`, not as a Cargo feature a packaging build could drop with
-   `--no-default-features`. Web is the one platform off for now, a later change.
-   Two gaps:
+   `--no-default-features`. The web is left out by decision, for a later change. Two
+   platforms are not built yet:
    - **Windows built with MSVC** (what `release.yml` ships) keeps the `ffmpeg` child:
      FFmpeg's configure is a shell script a `windows-latest` job does not run. A
      cross-build from Linux with `cargo-xwin` works and is not wired into the release.
@@ -60,6 +63,13 @@ identical too ([bik.md](../../formats/bik.md), "Audio packets").
    (`licences/FFmpeg-NOTICE.txt`). A player relinks by building this program's public
    source with `OAG_FFMPEG_SOURCE_DIR` pointing at a changed FFmpeg tree, which skips the
    hash check.
+
+8. **In-process video replaces the AV1 cache and GStreamer. Lands in a later change.**
+   `libavcodec` will decode H.264 (`.PMF`), MPEG-2 (`.PSS`) and Bink pictures, so the
+   transcode into lossless AV1 ([ADR-0008](0008-av1-movie-cache.md)) and the GStreamer
+   path ([ADR-0017](0017-gstreamer-native-video.md)) go. Real-time decode on the Deck and
+   the S21 has to be measured first, and the decoders cost size (`atrac3plus.md`,
+   "Sizes"). Nothing of it is built.
 
 ## Consequences
 

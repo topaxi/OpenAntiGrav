@@ -66,7 +66,7 @@
 //! **The PS2's audio is deliberately absent**, and that is not an omission:
 //! `PS2MUSIC.WAD` is raw interleaved `s16le` at 48 kHz (see
 //! `docs/formats/ps2-audio.md`) and `PRERACE.WAD` is unparsed but is not a
-//! codec this workspace shells out for. Neither goes near `ffmpeg`, so there is
+//! codec this workspace converts. Neither goes near a decoder, so there is
 //! nothing to convert and nothing to cache. The worker says so rather than
 //! silently listing four items on a disc that has 585 MiB of sound on it.
 

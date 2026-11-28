@@ -1294,7 +1294,7 @@ a 0.223 peak in the tap, exactly 0.75.
 
 | Title | Effects | Music |
 | --- | --- | --- |
-| Pulse PSP | menus, race | **absent**: ATRAC3+, decoded by `ffmpeg` into a file cache natively |
+| Pulse PSP | menus, race | **absent**: ATRAC3+, which native builds decode through `libavcodec` or `ffmpeg` into a file cache |
 | Pure | not booted in a browser | absent, the same codec |
 | Pulse PS2 | front end (race not tried) | front end: soundtrack track 0, in process as natively (45 s tap, -18.5 dBFS, 0 under-runs) |
 | HD / Fury | menus, race | front end and race, MP3 through `symphonia` in process |

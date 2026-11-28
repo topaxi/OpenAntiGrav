@@ -42,7 +42,12 @@ ATRAC3+ and Bink audio decode in process on Linux, Android, iOS and Windows
   `wasm32-unknown-unknown` with `wasi-libc` and a separate module both worked in
   the trial (`atrac3plus.md`, "Web"); `wasm-bindgen` packaging was not tried.
 - **NASM on gate hosts**: om has it; nobby needs it, else the ground truth holds
-  1 LSB only there.
+  1 LSB only there. `build.rs` does not rerun when `nasm` appears on `PATH`: a host
+  that built without it keeps the C paths until `cargo clean -p oag-avcodec`.
+- **FFmpeg's GPL header on `libavutil/aarch64/crc.S`** (maintainer's call to file
+  upstream): "libavutil/aarch64/crc.S in 9.1 carries a GPL v2+ header, unlike the
+  rest of libavutil; it is built into LGPL configurations on aarch64. Is it meant
+  to be LGPL?" We disable what it holds (`atrac3plus.md`).
 - **Report the Rust port's fault upstream** (maintainer's call):
   "`waves_synth` in `src/decoder.rs` computes `start_pos << 2 - reg_offset as
   i32`, which is `start_pos << (2 - reg_offset)`: it panics in debug and gives
