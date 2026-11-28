@@ -127,10 +127,13 @@ doing the same can deadlock inside a `malloc`). Send `SIGUSR1` from the poller.
 
 ## A finished race held under its replay (ADR-0099 step 5)
 
-**Verdict: HD/Fury does not fit on the S21.** With the finished race held, the
-app was killed for low memory while loading the replay, in three of three runs
-("After: the race held" below). Pulse fits everywhere measured, and HD fits on
-the desktop.
+**Verdict: HD/Fury fits on the S21 since the held race sheds its scene.** With
+the whole finished race held (step 4), the app was killed for low memory while
+loading the replay, in three of three runs ("After: the race held" below). With
+the fallback built (the held race drops its GPU scene and takes the viewer's back
+on EXIT, "After: the scene shed"), three of three HD walks reached the viewer,
+popped back to the end menu and left for the menus. Pulse fits everywhere
+measured.
 
 **The "before" numbers.** [ADR-0099](adr/0099-a-run-context-and-an-activity-stack-own-navigation.md)
 step 4 keeps a finished race resident under its replay viewer. These are the
@@ -297,6 +300,98 @@ Measured held-race cost ((c) after minus (c) before) against the estimate below:
 - **Leaving the end menu for the main menu releases both** (VRAM at (d): 119 and
   255).
 
+### After: the scene shed
+
+The fallback ADR-0099 migration step 5 names, as built: WATCH REPLAY takes the
+finished race's `race::Scene` off its `RaceStage` (`RaceStage::scene` is an
+`Option`) and drops it on the `race-drop` thread, which trims the heap, before the
+recording's race starts loading (`Session::watch_last_race`). EXIT moves the
+viewer's scene into the held race (`Session::pop_watch`): the recording is this
+race's own, so its scene is of the same circuit and grid, and no load runs. Only
+a finished race under its own watch sheds; a race paused under the menus keeps its
+scene, because the menus draw it and a watch from REPLAYS is another race. A
+watch whose load fails has no scene to give back: the end screens then draw over
+no race, with a warning in the log.
+
+Same walk and points as above, three runs per cell, medians, on `07a07dd0c`.
+
+Desktop, RX 7800 XT, `target/debug` (load 5 to 29 across runs).
+
+| Pulse PSP | pre | a | b | c | e | d | d trim |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RSS | 177 | 279 | 281 | 361 | 328 | 341 | 230 |
+| live heap | 81 | 180 | 183 | 233 | 185 | 98 | 98 |
+| VRAM | 78 | 352 | 353 | 387 | 387 | 192 | 192 |
+
+| HD/Fury | pre | a | b | c | e | d | d trim |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RSS | 347 | 1115 | 1119 | 1656 | 1401 | 1310 | 350 |
+| live heap | 200 | 958 | 962 | 1484 | 969 | 218 | 218 |
+| VRAM | 230 | 979 | 982 | 1127 | 1066 (989 to 1069) | 275 | 275 |
+
+HD's `VmHWM` by (c) is **1753** (step 4: 2006; before step 4: 1850).
+
+Galaxy S21, `dist` APK of the same commit, media volume 0, every run ended by the
+walk's own stop (`exit-info`: `reason=10 (USER REQUESTED)`).
+
+| Pulse PSP | pre | a | b | c | e | d |
+| --- | --- | --- | --- | --- | --- | --- |
+| resident + swap | 314 | 752 | 754 | 803 | 761 | 491 |
+| native heap alloc | 61 | 175 | 179 | 237 | 185 | 88 |
+| GPU | 39 | 339 | 339 | 339 | 339 | 104 |
+| TOTAL PSS | 171 | 298 | 299 | 354 | 306 | 271 |
+| TOTAL RSS (meminfo) | 255 | 381 | 382 | 432 | 390 | 352 |
+
+| HD/Fury | pre | a | b | c | e | d |
+| --- | --- | --- | --- | --- | --- | --- |
+| resident + swap | 689 | 3025 | 3028 | 3907 | 3503 | 965 |
+| native heap alloc | 188 | 987 | 991 | 1540 | 996 | 214 |
+| GPU | 209 | 1869 | 1869 | 2277 | 2221 | 303 |
+| TOTAL PSS | 378 | 1052 | 1055 | 1561 | 1227 | 594 |
+| TOTAL RSS (meminfo) | 459 | 1124 | 1127 | 525 (402 to 1109) | 300 | 347 |
+
+HD's `VmHWM` reaches 3721 to 3731; the step-4 kills came at 4773 to 4914 of
+resident plus swap.
+
+Held-race cost, (c) minus (c) before step 4:
+
+| | heap | GPU memory | together | step 4 |
+| --- | --- | --- | --- | --- |
+| Pulse, RX 7800 XT | 38 | 4 | 42 | 316 |
+| Pulse, S21 | 40 | 0 | 40 (resident + swap: 25) | 371 |
+| HD, RX 7800 XT | 507 | 145 | 652 | 1643 |
+| HD, S21 | 533 | 153 | 686 (resident + swap: 658) | killed |
+
+**What the held 1.6 GiB was.** The GPU half was the scene: shedding it takes
+VRAM at (c) from +859 to +145 on HD. About 280 MiB of the heap went with it (the
+scene's CPU side). The heap that stays is the race itself, which runs on behind
+the end screens after the pop (`RaceSim::runs_on_after_the_line`) and so keeps
+what it plays and draws with. A `heaptrack` of one HD walk stopped at (b)
+(`target/debug`, the live heap at the kill 911 MiB, attributed by the
+innermost frame in our crates, so approximate) puts the race's largest parts at:
+the sound banks about 230 MiB (`oag_sound::sfx::banks`, decoded PCM), the particle
+library about 170 (`oag_fx::psys`, the sprite sheet and its chains), the track's
+decoded RCS scene about 150 (`oag_mesh::mesh::rcs::scene`) and the pads 38. The
+viewer's race loads its own copy of the banks and the particle library.
+
+**The pop costs no load.** The end menu is on screen in the first state-log sample
+after the viewer's last (20 ms apart), on both titles, in every run.
+
+**The end screens look the same.** Each run's (b) and (e) were compared with a
+build of `125f40476` (step 4, the scene held) under the same walk and seed: (b)
+is identical on both titles, and Pulse's (e) is identical pixel for pixel in three
+of three runs. HD's (e), 100 ticks after the pop, differs by at most 25 of 255 in
+the bright parts of the picture: HD's adaptive exposure eases in from the
+replay's last frame rather than the race's. A shot 700 ticks later differs by at
+most 1.
+
+```sh
+# the comparison: a build of the step-4 commit as <main-binary>
+python3 scripts/memwalk/desktop.py hd <out>/main --gpu 1002:747e --binary <main-binary>
+python3 scripts/memwalk/desktop.py hd <out>/ours --gpu 1002:747e
+# then compare <out>/{main,ours}/profile/shots/{b,e}.png
+```
+
 ### What holding the race would cost
 
 **The estimate made from the before numbers**: (b) minus the floor (d), the race itself being
@@ -393,13 +488,19 @@ python3 scripts/memwalk/tables.py <out>/1 <out>/2 <out>/3
   covers its memory. Measured on the way out of its end menu after a watch: HD
   sits at about 1030 MiB resident in the menus there, against 349 after
   `malloc_trim(0)`.
-- **HD/Fury is killed for low memory on the S21 when WATCH REPLAY is picked from
-  a finished race** ("After: the race held"). ADR-0099 step 5's fallback (the held
-  entry drops its GPU scene) is not built. It would leave HD's roughly 750 MiB of
-  heap; `graphics.texture_compression=astc` on the phone is the other lever for
-  the GPU half. Neither is measured (ASTC needs two races on a circuit, since the
-  first fills the cache). Reproduce:
-  `python3 scripts/memwalk/adb.py hd <out> --serial <serial>`, then read
-  `<out>/exit-info.txt`.
+- **A finished HD race held under its replay still costs about 650 MiB**, nearly
+  all heap: the race's sound banks and particle library, which the viewer's race
+  loads again ("After: the scene shed"). Sharing them between the two races is
+  the next lever if a smaller phone needs it; `graphics.texture_compression=astc`
+  is the other, for the GPU half. Neither is measured.
+- **The S21's GPU figure stays about 350 MiB above (b) on the end menu after the
+  pop** (2221 against 1869) until the menus (303); the desktop's settles 31 above
+  (b) once the viewer's race is dropped. Where it is held (the driver's pools, or
+  a larger handed-back scene) is not known.
+- **A race paused under the menus keeps its scene under a watch from REPLAYS**,
+  since the menus draw it. HD paused plus a watch from REPLAYS on the S21 is not
+  measured.
+- HD's exposure under the end menu eases in from the replay's last frame for
+  about a second after the pop ("The end screens look the same").
 - The held race is not measured on the Steam Deck, the iGPU, 2048, a desktop
   release build or with a full field (a mid-Tournament leg).
