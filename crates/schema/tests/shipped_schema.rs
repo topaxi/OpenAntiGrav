@@ -45,6 +45,7 @@ fn shipped() -> Vec<(&'static str, &'static str)> {
         ("assets/mods/examples/tether/oag-mod.toml", "mod"),
         ("assets/mods/examples/tether/fx/lock.toml", "effect"),
         ("crates/trackfile/tests/fixtures/oval.track.toml", "track"),
+        ("assets/ui/licences.toml", "licences"),
         ("crates/mod/tests/fixtures/example.rumble.toml", "rumble"),
         // The official mods' submodule (github.com/OpenAntiGrav/official-mods), on the same
         // terms as the examples.

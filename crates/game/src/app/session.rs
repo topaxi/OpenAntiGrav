@@ -51,6 +51,7 @@ mod lan;
 mod language;
 mod launch2048;
 mod launch_keys;
+mod licences;
 pub(crate) mod lifecycle;
 mod load;
 mod load_probe;
