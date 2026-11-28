@@ -87,8 +87,16 @@ fn standard_bilinear_weights_are_0_3_5_8_of_eight() {
     assert!(one_word(all(0b00), false).iter().all(|t| *t == RED));
     assert!(one_word(all(0b11), false).iter().all(|t| *t == BLUE));
     // (255 * 5 + 0 * 3) / 8 = 159; (0 * 5 + 255 * 3) / 8 = 95.
-    assert!(one_word(all(0b01), false).iter().all(|t| *t == [159, 0, 95, 255]));
-    assert!(one_word(all(0b10), false).iter().all(|t| *t == [95, 0, 159, 255]));
+    assert!(
+        one_word(all(0b01), false)
+            .iter()
+            .all(|t| *t == [159, 0, 95, 255])
+    );
+    assert!(
+        one_word(all(0b10), false)
+            .iter()
+            .all(|t| *t == [95, 0, 159, 255])
+    );
 }
 
 /// Table 190's punch-through weights 0, 4, -, 8, and 24.4: a `0b10` texel in
@@ -96,7 +104,11 @@ fn standard_bilinear_weights_are_0_3_5_8_of_eight() {
 #[test]
 fn punch_through_texels_are_transparent_black_in_pvrtc2() {
     assert!(one_word(all(0b10), true).iter().all(|t| *t == [0, 0, 0, 0]));
-    assert!(one_word(all(0b01), true).iter().all(|t| *t == [127, 0, 127, 255]));
+    assert!(
+        one_word(all(0b01), true)
+            .iter()
+            .all(|t| *t == [127, 0, 127, 255])
+    );
     assert!(one_word(all(0b00), true).iter().all(|t| *t == RED));
     assert!(one_word(all(0b11), true).iter().all(|t| *t == BLUE));
 }
