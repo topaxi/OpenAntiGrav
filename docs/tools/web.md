@@ -429,8 +429,9 @@ panic either way (0.3 s and 0.6 s after the pick, Firefox).
 A Vita `.vpk` and the PS4 base and patch `.pkg` open in the page. The player
 picks (or drops) every file at once: the base `.vpk` with any patch and DLC
 `.vpk` of the same game, or both `.pkg` files. `pick` answers which to open by
-the rules the desktop's chooser lists rows by (`oag_source::source::primary_of`:
-a `.vpk` patch or DLC is never a row, a PS4 pair opens as its base), and the
+the rules the desktop's chooser lists rows by (`oag_game::web_pick::primary_of`
+over `oag_source`'s `is_listed` and `is_listed_ps4_package`: a `.vpk` patch or
+DLC is never a row, a PS4 pair opens as its base), and the
 package readers then pair the rest by `TITLE_ID` exactly as on the desktop
 ([Vita packages](../formats/vita-package.md#vpk),
 [PS4 packages](../formats/ps4-package.md)). A patch picked after its base was
