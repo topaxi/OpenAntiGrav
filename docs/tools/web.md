@@ -1426,13 +1426,16 @@ MODS lists them as a desktop does, with two differences
 
 Checked in headless Chromium on the `dist` build (2026-11-28,
 `web-screenshot.py`). **Pulse PSP EU**: MODS listed the built-in extras, Pulse
-Detonator ON, Race Remix ON and Slipstream dimmed, and no HD Medals. A
+Detonator ON and Slipstream dimmed, with neither HD Medals nor Race Remix, and
+the main menu had no REMIX row. Turning Detonator off there took DETONATOR out
+of the MODE row. A
 Detonator race on Talon's Junction White flew the mod's own hull, the loader
 logging each layout, weapon table, HUD and hull entry as `answered by the mod
 oag.detonator-pulse (detonator-pulse.zip)`. Red pads filled an EMP pip, the
 cannon took the clip from 15 to 3 before a stage refilled it, and the score
-reached 200. **Wipeout HD**: MODS listed the extras, Race Remix and Slipstream
-dimmed, with neither HD Medals nor Detonator (both for Pulse only).
+reached 200. **Wipeout HD**: MODS listed the extras and Slipstream dimmed, with
+no HD Medals, Detonator (both for Pulse only) or Race Remix, and RACEBOX held
+REPLAYS alone.
 `crates/game/tests/web_official_mods.rs` holds the loader and the two rules; the
 mode itself is `oag-raceplay`'s `detonator_ground_truth`.
 
