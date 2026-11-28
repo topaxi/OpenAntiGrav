@@ -112,6 +112,8 @@ pub(crate) use mods_page::Rebuilt;
 /// The cursor grab a mouse drag has on the window.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct PointerGrab {
+    /// The platform locked the cursor, so only raw motion reports it.
+    pub(crate) locked: bool,
     /// Where the drag was pressed, in window pixels.
     pub(crate) pressed_at: Option<(f32, f32)>,
 }

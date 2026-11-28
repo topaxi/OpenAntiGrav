@@ -224,8 +224,8 @@ number it is not: single frames spread 3.7 to 12.6 ms).
 | right stick (`free`) | look: yaw and pitch, 0.05 rad a tick |
 | SELECT held + stick (`free`) | up and down zoom (field 10 to 100, or down to the seed's own field when the lens opened from a zoomed `track`), left and right roll |
 | SQUARE held + stick (`free`) | slide (left and right) and lift (up and down) along the camera's own axes |
-| drag (left or right button, or a finger), wheel (`free`) | a mouse drag looks, or moves with the DRAG chip set to MOVE; the middle button's drag pans; the wheel dollies, Ctrl + wheel zooms, Shift + wheel rolls |
-| mouse click, no drag | presses the chip, row or hint under it; right click leaves, middle click resets |
+| drag (left or right button, or a finger), wheel (`free`) | a mouse drag looks, or moves with the DRAG chip set to MOVE; the middle button's drag pans; the wheel dollies, Ctrl + wheel zooms (turned away zooms in, as stick up does), Shift + wheel rolls |
+| mouse click, no drag | presses the chip, row or hint under it (an on/off or choice row toggles or steps); right click leaves, middle click resets |
 | right stick (a pad) | `close` and `track`: up and down zoom, left and right tilt (HD's right stick is zoom; the tilt on its X axis is chosen) |
 | SELECT held + stick | `close`: zoom (up and down, field 10 to 100 from 65) and tilt (left and right) |
 | SQUARE held + stick | `close`: pan, +-5 |
@@ -307,20 +307,18 @@ forward, right and up). **Chosen, not measured**, all of it:
 - **Pointer and touch.** While the mode is up (`free_look` in `app::pointer`) a mouse press
   only remembers where it landed: under four pixels of travel the release is the click it
   always was (left presses, right leaves, middle resets), and past it the drag is the look's
-  for good. Left and right drags look, the middle drag pans (`Pointer::pan`), the wheel
-  dollies and Ctrl or Shift + wheel zooms or rolls (`Pointer::zoom`, `roll`). While any drag
-  is held the painted cursor is hidden and the OS pointer is grabbed - `Locked` where the
-  platform has it, `Confined` where it does not (X11 and Wayland through winit's
-  pointer-constraints, the web through `requestPointerLock`, which the press gesture
-  allows) - and raw `DeviceEvent::MouseMotion` feeds the drag, since a locked cursor
-  reports no position. On release the grab lifts and the cursor is back where it was
-  pressed. On the EFFECTS panel a drag that began on a numeric row turns it (about half the
-  grid's width covers the row's range; the REWIND row scrubs), and a click on an on/off or
-  choice row toggles it. The same mapping serves the replay viewer: a mouse drag off its
-  bar opens the free lens, on the bar it scrubs the playhead.
-  A finger goes through the gestures above instead (its own drag is not counted twice).
-  The DRAG chip switches a one-finger drag to moving.
-  A drag or the wheel abandons a shot of several frames, as any input does.
+  for good. A button pressed during a drag is part of the drag and clicks nothing. Left and
+  right drags look, the middle drag pans (`Pointer::pan`), the wheel dollies and Ctrl or
+  Shift + wheel zooms or rolls (`Pointer::zoom`, `roll`). While any drag is held the painted
+  cursor is hidden and the OS pointer is grabbed ("The mouse's grab" below). On the EFFECTS
+  panel a drag that began on a numeric row turns it (about half the grid's width covers the
+  row's range; the REWIND row scrubs), and a mouse click on an on/off or choice row toggles
+  it, while a tap only puts the cursor on it. The camera takes no drag or wheel while the
+  panel is up. The same mapping serves the replay viewer: a mouse drag off every control
+  opens the free lens, on the bar it scrubs the playhead, and one that began on a button
+  does nothing. A finger goes through the gestures above instead (its own drag is not
+  counted twice). The DRAG chip switches a one-finger drag to moving.
+  A drag or the wheel, modified or not, abandons a shot of several frames, as any input does.
 - **Words.** `OAG_PHOTO_FREE` and its help lines are ours; no title's disc words a free camera, so
   `oag_title::photo::Strings` is unchanged. German and Brazilian Portuguese are machine translations
   (`human = false`), French is in `[untranslated]`.
@@ -427,6 +425,37 @@ keeps a chroma above 2: before, 9.25 percent of a Pulse start-gate shot kept col
 exposure scales it and the depth of field blurs it, as on HD. With every control at its opening the order is
 the original's and the picture is the one the mode saved before. GL is not built or run here (the WebGPU and Vulkan backends are). `cargo check -p oag-raceplay --target
 wasm32-unknown-unknown` builds with the pass.
+
+### The mouse's grab
+
+`Session::sync_pointer_lock` asks the window for `Locked`, then `Confined`, when a drag
+begins, and lets go when it ends, when the mode is left, and at once when the window loses
+the focus, is minimised or is occluded. On release the cursor is moved back to where the
+drag was pressed, where the platform can move it. What winit 0.30.13 offers:
+
+| platform | grab | what feeds the drag |
+| --- | --- | --- |
+| Wayland | `Locked` (pointer-constraints), none where the compositor lacks it | raw motion; positions with no grab |
+| Windows | `Locked` (a one-pixel clip) | raw motion |
+| macOS | `Locked` | raw motion |
+| web | `Locked` (`requestPointerLock`, which the press gesture allows) | raw motion |
+| X11, and Xwayland (gamescope) | `Confined` only: `Locked` is not supported | position events, so **a look stops at the window's edge** |
+| Android, iOS | none | positions |
+
+Raw motion (`DeviceEvent::MouseMotion`) is read under `Locked` only. On X11 under the
+confining grab it arrives **twice per motion** (measured 2026-11-29, Xvfb with XTEST
+relative moves: two events of `(25, 0)` per 25 px step, both from the same device id 2, one
+per step before the grab), so a drag fed by it ran about 1.9 times too far (EXPOSURE read
+85% after a 200 px drag from 33%, against 61% expected). With one id there is nothing to
+tell the copies apart by, so X11 keeps position events. A relative-pointer assumption also
+sits under winit's X11 raw motion: an absolute XTEST move reported its absolute coordinates
+as the delta.
+
+Checked on X11 only (2026-11-29, own Xvfb 1920x1080, a 1440x816 window, `xdotool`): a held
+drag was confined at x=1439; the release put the cursor back on the press point (720, 450);
+losing the focus mid-drag and leaving the mode by key mid-drag both left the cursor free to
+move to (1800, 950). Wayland, Windows, macOS and the web are read from winit's source and
+were not run.
 
 ## What a saved shot carries
 

@@ -37,13 +37,13 @@ use super::{PointerGrab, Session};
 
 impl Session {
     /// Grabs the cursor while a photo-mode or viewer drag has it
-    /// ([`crate::app::pointer::Window::drag_lock`]), so a look does not run
-    /// off the screen's edge: `Locked` where the platform has it, `Confined`
-    /// where it does not, and nothing where neither is offered - the drag
-    /// still works through plain position events there. Released the tick
-    /// the drag ends, with the cursor put back where it was pressed
-    /// (`docs/ui/photo-mode.md`, "The mouse's grab"). A headless session has
-    /// no window and skips it.
+    /// ([`crate::app::pointer::Window::drag_lock`]): `Locked` where the
+    /// platform has it, so a look never runs off an edge and raw motion
+    /// feeds it; `Confined` where it does not, where position events feed
+    /// the drag and it stops at the window's edge; nothing where neither is
+    /// offered. Released the tick the drag ends, with the cursor put back
+    /// where it was pressed (`docs/ui/photo-mode.md`, "The mouse's grab").
+    /// A headless session has no window and skips it.
     pub(crate) fn sync_pointer_lock(&mut self) {
         let want = self.pointer.drag_lock();
         if want && self.pointer_grab.is_none() {
@@ -54,6 +54,7 @@ impl Session {
                 ] {
                     if window.set_cursor_grab(mode).is_ok() {
                         self.pointer_grab = Some(PointerGrab {
+                            locked: mode == winit::window::CursorGrabMode::Locked,
                             pressed_at: self.pointer.drag_origin(),
                         });
                         break;
@@ -63,7 +64,8 @@ impl Session {
         } else if !want {
             self.end_pointer_grab(true);
         }
-        self.pointer.set_grabbed(self.pointer_grab.is_some());
+        self.pointer
+            .set_locked(self.pointer_grab.is_some_and(|grab| grab.locked));
     }
 
     /// Lets the cursor go at once, without moving it: the window is going
@@ -73,7 +75,7 @@ impl Session {
     pub(crate) fn drop_pointer_grab(&mut self) {
         self.pointer.cancel_drag();
         self.end_pointer_grab(false);
-        self.pointer.set_grabbed(false);
+        self.pointer.set_locked(false);
     }
 
     /// Ungrabs the cursor if a drag grabbed it; with `put_back` also moves

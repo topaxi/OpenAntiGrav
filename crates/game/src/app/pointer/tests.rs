@@ -405,7 +405,7 @@ fn the_wheel_picks_zoom_and_roll_only_while_free_look_holds() {
 }
 
 #[test]
-fn a_grabbed_pointer_takes_its_drag_from_raw_motion_alone() {
+fn a_locked_pointer_takes_its_drag_from_raw_motion_alone() {
     let mut window = Window::default();
     window.set_free_look(true);
     window.cursor_moved(100.0, 100.0);
@@ -414,16 +414,16 @@ fn a_grabbed_pointer_takes_its_drag_from_raw_motion_alone() {
     window.cursor_moved(140.0, 100.0);
     assert!(window.drag_lock());
     window.take();
-    window.set_grabbed(true);
+    window.set_locked(true);
     // Position events are dead under the lock; raw motion feeds the drag.
     window.cursor_moved(500.0, 500.0);
     window.raw_motion(20.0, -5.0);
     let tick = window.take();
     assert_eq!(tick.drag, (20.0, -5.0), "{tick:?}");
-    // And without the OS grab raw motion is not a second channel. The first
+    // And without the OS lock raw motion is not a second channel. The first
     // position event after the unlock has no previous position, so it adds
     // nothing; the next one's travel does.
-    window.set_grabbed(false);
+    window.set_locked(false);
     window.raw_motion(20.0, -5.0);
     window.cursor_moved(160.0, 95.0);
     window.cursor_moved(180.0, 90.0);
@@ -478,7 +478,7 @@ fn losing_focus_ends_a_drag_and_forgets_the_modifiers() {
     window.cursor_moved(100.0, 100.0);
     window.button(MouseButton::Left, ElementState::Pressed);
     window.cursor_moved(150.0, 100.0);
-    window.set_grabbed(true);
+    window.set_locked(true);
     window.modifiers(ModifiersState::CONTROL);
     assert!(window.drag_lock());
     window.release();
@@ -493,13 +493,13 @@ fn losing_focus_ends_a_drag_and_forgets_the_modifiers() {
 }
 
 #[test]
-fn a_button_pressed_during_a_grabbed_drag_does_not_click_on_release() {
+fn a_button_pressed_during_a_locked_drag_does_not_click_on_release() {
     let mut window = Window::default();
     window.set_free_look(true);
     window.cursor_moved(100.0, 100.0);
     window.button(MouseButton::Left, ElementState::Pressed);
     window.cursor_moved(150.0, 100.0);
-    window.set_grabbed(true);
+    window.set_locked(true);
     window.take();
     window.button(MouseButton::Right, ElementState::Pressed);
     window.raw_motion(40.0, 0.0);
