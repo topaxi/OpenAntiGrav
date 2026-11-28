@@ -8,12 +8,29 @@
 //! can join says its circuit there. **Chosen, not measured.**
 
 use oag_net::discovery::{Advert, Compat, Local, compat};
+use oag_net::race_mods::{RaceMod, missing};
 use oag_ui::language::StringTable;
 use oag_ui_screens::join::Join;
 
-/// The reason line for a state that cannot be joined, `None` for [`Compat::Joinable`].
+/// The reason line for mods a host lists that this machine does not have, each by name and id.
 #[must_use]
-pub fn reason(state: Compat, strings: &StringTable) -> Option<String> {
+pub fn missing_line(absent: &[&RaceMod], strings: &StringTable) -> String {
+    let names: Vec<String> = absent
+        .iter()
+        .map(|m| format!("{} ({})", m.name, m.id).to_uppercase())
+        .collect();
+    format!(
+        "{} {}",
+        strings.get_or_fallback("OAG_LAN_ROW_MISSING_MODS", "YOU LACK THE MOD:"),
+        names.join(", ")
+    )
+}
+
+/// The reason line for a state that cannot be joined, `None` for [`Compat::Joinable`].
+/// `absent` are the mods the host lists that this machine does not have: they name a
+/// content difference.
+#[must_use]
+pub fn reason(state: Compat, absent: &[&RaceMod], strings: &StringTable) -> Option<String> {
     let say = |id: &str, english: &str| strings.get_or_fallback(id, english).to_string();
     match state {
         Compat::Joinable => None,
@@ -22,6 +39,7 @@ pub fn reason(state: Compat, strings: &StringTable) -> Option<String> {
             "A DIFFERENT TITLE OR PRESSING, OR YOU LACK THIS TITLE'S IMAGE",
         )),
         Compat::OtherVersion => Some(say("OAG_LAN_ROW_VERSION", "A DIFFERENT VERSION")),
+        Compat::OtherContent if !absent.is_empty() => Some(missing_line(absent, strings)),
         Compat::OtherContent => Some(say("OAG_LAN_ROW_CONTENT", "DIFFERENT MODS OR CONTENT")),
         Compat::Full => Some(say("OAG_LAN_ROW_FULL", "FULL")),
     }
@@ -79,7 +97,8 @@ pub fn fill(
             .zip(&states)
             .map(|(host, state)| {
                 // A joinable host says its circuit; the others, why they cannot be joined.
-                reason(*state, strings)
+                let absent = missing(&host.mods, local.installed);
+                reason(*state, &absent, strings)
                     .or_else(|| Some(host.track.to_uppercase()).filter(|t| !t.is_empty()))
             })
             .collect(),

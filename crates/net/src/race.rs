@@ -69,6 +69,9 @@ pub fn options(params: &RaceParams, source: &str) -> Result<Options> {
         laps_override: lap_count(mode, params.laps),
         no_driver_for_class: !oag_ai::coverage::project_driver_covers(&params.class),
         server_source: true,
+        // A network race: it mounts the room's mods and nothing else that changes a race
+        // (`load_with`).
+        network: true,
         ..Options::default()
     })
 }
@@ -249,10 +252,33 @@ pub fn fingerprint(race: &Race) -> u64 {
 ///
 /// # Errors
 ///
-/// Whatever `oag_raceplay::load_sim` refuses, and a title other than `params.title`
-/// when that is not empty.
+/// Whatever `oag_raceplay::load_sim` refuses, a title other than `params.title` when that is
+/// not empty, and a race that lists mods: this path holds none (a server, the referee), so
+/// loading it would run another race.
 pub fn load(params: &RaceParams, source: &str) -> Result<(Box<Race>, &'static str)> {
-    let options = options(params, source)?;
+    if !params.mods.is_empty() {
+        let names: Vec<String> = params.mods.iter().map(|m| m.label()).collect();
+        anyhow::bail!(
+            "this machine holds no mods for a race that has {}",
+            names.join(", ")
+        );
+    }
+    load_with(params, source, None)
+}
+
+/// [`load`] for a player's machine, which mounts `layering`: the layers of the race's listed
+/// mods, built by the composition root from the mods it has installed.
+///
+/// # Errors
+///
+/// As [`load`], without the refusal of listed mods.
+pub fn load_with(
+    params: &RaceParams,
+    source: &str,
+    layering: Option<oag_source::layers::Layering>,
+) -> Result<(Box<Race>, &'static str)> {
+    let mut options = options(params, source)?;
+    options.race_layering = layering;
     let loaded = oag_raceplay::load_sim(&options).with_context(|| format!("loading {source}"))?;
     check_title(params, loaded.title.name)?;
     let title = loaded.title.name;

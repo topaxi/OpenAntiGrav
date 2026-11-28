@@ -197,6 +197,7 @@ impl Pending {
             find_texture_packs: None,
             no_overrides: false,
             network: false,
+            race_layering: None,
             // Passed straight through like `track` above, `None` included:
             // `race::load` resolves an unnamed team from the title it opened,
             // which is the only place the title is known. See

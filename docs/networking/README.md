@@ -1167,10 +1167,10 @@ to the menus; a LAN rematch is a new lobby; an online race has one, `online-lobb
 ### The join list says whether you can join (maintainer's requirement)
 
 Every host the browser finds stays in the list. The advert carries the title, the platform of its image, the build
-(`BUILD_VERSION`), the wire protocol, a content fingerprint (the player mods loaded that change a race - a simulation module, a track or a campaign - FNV-1a of their ids and releases;
-mods may change the sim), the circuit, the mode, and the people in out of the seats. `oag_net::discovery::compat` decides,
+(`BUILD_VERSION`), the wire protocol, the race mods the host has on (one entry each, and an overall hash over their content hashes and picks;
+[ADR-0103](../architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md)), the circuit, the mode, and the people in out of the seats. `oag_net::discovery::compat` decides,
 on the joiner, before connecting, in this order: **OtherTitle** (another title, another platform's pressing, or this
-client lacks that image), **OtherVersion** (another protocol or build), **OtherContent** (other mods), **Full**, else
+client lacks that image), **OtherVersion** (another protocol or build), **OtherContent** (a listed mod that is not installed here, named on the row), **Full**, else
 **Joinable**. A row reads `NAME   TITLE (people/max)`; a row that cannot be joined is dimmed, cannot be selected by a
 confirm or a click, and says why as the help line while the cursor is on it (`oag_game::lan_list`, strings
 `OAG_LAN_ROW_*`); a joinable row says its circuit there. A different pressing of one platform's title (EU against USA)

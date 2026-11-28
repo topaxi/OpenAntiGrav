@@ -388,7 +388,7 @@ license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2018-2025 The RustCrypto Project Developers"]
 source = "https://github.com/RustCrypto/utils"
 texts = ["Apache-2.0", "LICENSE-MIT#b2de415d71"]
-targets = ["linux", "windows", "macos", "android", "ios"]
+targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "block2"
@@ -622,7 +622,7 @@ license = "Apache-2.0 OR MIT"
 copyright = ["Copyright (c) 2020-2026 The RustCrypto Project Developers"]
 source = "https://github.com/RustCrypto/formats"
 texts = ["Apache-2.0", "LICENSE-MIT#cd4f1d1a34"]
-targets = ["linux", "windows", "macos", "android", "ios"]
+targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "constant_time_eq"
@@ -928,7 +928,7 @@ license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2017-2025 RustCrypto Developers", "Copyright (c) 2017 Artyom Pavlov"]
 source = "https://github.com/RustCrypto/traits"
 texts = ["Apache-2.0", "LICENSE-MIT#5249e2274b"]
-targets = ["linux", "windows", "macos", "android", "ios"]
+targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "dirs"
@@ -2926,7 +2926,7 @@ license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2016-2026 The RustCrypto Project Developers", "Copyright (c) 2016 Artyom Pavlov", "Copyright (c) 2009-2013 Mozilla Foundation", "Copyright (c) 2006-2009 Graydon Hoare"]
 source = "https://github.com/RustCrypto/hashes"
 texts = ["Apache-2.0", "LICENSE-MIT#9469d53034"]
-targets = ["linux", "windows", "macos", "android", "ios"]
+targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "simd-adler32"

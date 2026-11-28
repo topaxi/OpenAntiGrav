@@ -78,14 +78,19 @@ impl SourcePair {
         }
     }
 
-    /// [`Self::open`] for the headless server: one source, which may be a server extraction
-    /// ([`crate::title::open_server_source`]).
+    /// [`Self::open_in`] for the headless server and a network race: one source, which may be a
+    /// server extraction ([`crate::title::open_server_source_in`]).
     ///
     /// # Errors
     ///
-    /// As [`crate::title::open_server_source`].
-    pub fn open_server(source: &str, packs: Vec<Pack>, pure_packs: Vec<Pack>) -> Result<Self> {
-        crate::title::open_server_source(source, packs, pure_packs).map(Self::Single)
+    /// As [`crate::title::open_server_source_in`].
+    pub fn open_server(
+        source: &str,
+        packs: Vec<Pack>,
+        pure_packs: Vec<Pack>,
+        layering: &crate::layers::Layering,
+    ) -> Result<Self> {
+        crate::title::open_server_source_in(source, packs, pure_packs, layering).map(Self::Single)
     }
 
     /// Splits into the track's opened source, the craft's own when this is a

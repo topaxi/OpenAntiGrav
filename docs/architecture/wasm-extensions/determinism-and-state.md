@@ -237,14 +237,12 @@ through a lobby is never auto-run").
 - **The server runs the mods.** It is authoritative, so it simulates with the same
   modules; `oag-server` links the host (wasmtime is not a renderer; rule 6 is
   unaffected).
-- **The lobby already refuses differing mods**: `Edition::content`
-  (`crates/net/src/wire/online.rs:34`) is a fingerprint of the mods a machine runs,
-  and `content_refusal` (`crates/net/src/online/rooms.rs:288`) refuses "your mods
-  differ from the server's". **But the fingerprint is FNV-1a over `id@version`**
-  (`oag_net::discovery::content_fingerprint`, `crates/net/src/discovery.rs:168`, fed
-  by `crates/game/src/mods.rs:446`), not over the module's bytes: two different
-  builds of one mod version would be admitted together and desync. Phase 3 folds
-  each simulation module's SHA-256 into that fingerprint.
+- **The lobby compares mods by content.** `Edition::mods` lists the race mods a machine
+  has on, each with a content hash that covers its simulation modules, so two builds of one mod
+  version are two mods
+  ([ADR-0103](../adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md);
+  `oag_net::race_mods`, `oag_game::mods::race_mods::content_hash`). A server's own rooms take no
+  mods yet.
 - **A tune and the fingerprint.** A tune the whole session shares folds into the
   fingerprint with the module hash. A **per-seat** tune cannot (it would refuse every
   join where two players differ); it travels as race-start input with the seat, which
