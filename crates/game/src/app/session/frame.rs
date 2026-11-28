@@ -720,7 +720,7 @@ impl Session {
                     self.sync_online();
                     self.sync_ffmpeg(&pointer);
                     let paused = self.stack.paused_race().is_some();
-                    let on_screen = self.stack.screen().is_some();
+                    let on_screen = self.screen_takes_input();
                     let craft_control = self
                         .stack
                         .pickers()
@@ -754,12 +754,6 @@ impl Session {
                             self.pointer.set_mouse_pans(false);
                             break;
                         }
-                        continue;
-                    }
-                    // The Race Campaign's own screens, same shape: they take
-                    // the tick whole rather than sitting behind the rows.
-                    if stage.campaign.is_some() && stage.prompt.is_none() {
-                        self.tick_campaign(&grid);
                         continue;
                     }
                     // LAN's lobby and host list take the tick whole too, except while the typed

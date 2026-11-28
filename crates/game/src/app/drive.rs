@@ -840,6 +840,7 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
     }
     if let Some(over) = over {
         return match over {
+            crate::app::screen_stage::Screen::Campaign(campaign) => campaign_screen(campaign),
             crate::app::screen_stage::Screen::Picker(open) => {
                 let picker = &open.picker;
                 let mut screen = picker_screen(&picker.model);
@@ -854,9 +855,6 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
             crate::app::screen_stage::Screen::WindowLayout(open) => window_layout_screen(open),
             crate::app::screen_stage::Screen::SeatAssign(_) => overlay("seat-assign"),
         };
-    }
-    if let Some(campaign) = &stage.campaign {
-        return campaign_screen(campaign);
     }
     if let Some(lan) = stage.lan.as_ref() {
         return join_screen(lan);

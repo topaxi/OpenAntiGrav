@@ -196,12 +196,9 @@ fn drive_picker(
 /// model's own selection does - so the mutable borrow `Model::pointer`
 /// needs can start only after that borrow ends.
 pub(super) fn campaign_pointer(
-    stage: &mut MenuStage,
+    campaign: &mut crate::app::campaign_stage::CampaignStage,
     pointer: &Pointer,
 ) -> Vec<oag_ui_screens::campaign::Event> {
-    let Some(campaign) = stage.campaign.as_mut() else {
-        return Vec::new();
-    };
     if pointer.is_idle() {
         return Vec::new();
     }

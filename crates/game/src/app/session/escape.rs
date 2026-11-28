@@ -301,16 +301,11 @@ impl Session {
         {
             return;
         }
-        // A screen over the menus takes escape as its own Back: a step back inside it, or a pop.
-        if self.stack.screen().is_some() {
+        // A screen over the menus takes escape as its own Back: a step back inside it (`Cell
+        // Selection` to `Grid Selection`), or a pop. A prompt over a screen that yields to it
+        // takes it first, below.
+        if self.screen_takes_input() {
             self.screen_back();
-            return;
-        }
-        // The Race Campaign's own screens, same rule: `Cell Selection` steps
-        // back to `Grid Selection`, which steps back to the menus.
-        if matches!(self.stack.top(), Stage::Menu(stage) if stage.campaign.is_some() && stage.prompt.is_none())
-        {
-            self.handle_campaign(oag_ui_screens::campaign::Event::Back);
             return;
         }
         // LAN's lobby or host list (the typed address keyboard, when open, took the key

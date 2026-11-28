@@ -229,3 +229,24 @@ fn the_selection_screens_pop_back_to_where_they_were_opened() {
         "Ship Select's BACK came back to another track"
     );
 }
+
+/// The Race Campaign: BACK on `Grid Selection` pops it to the main menu with the cursor on the
+/// campaign row, by the circle and by the right button; BACK on `Cell Selection` steps back to
+/// `Grid Selection` on the tier it opened.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn the_race_campaign_pops_back_to_the_campaign_row() {
+    let Some(image) = super::pulse() else {
+        return;
+    };
+    let run = without_mods(
+        &image,
+        "screens-campaign",
+        "boot; until stage=menu within 3000; select campaign; press cross; \
+         until screen=campaign; ticks 30; expect focus=grid0; \
+         press cross; until screen.id=cell; ticks 30; press down; ticks 10; press circle; \
+         until screen.id=grid; expect focus=grid0; ticks 10; press circle; until screen=page; ticks 30; \
+         press cross; until screen=campaign; ticks 30; click right; until screen=page; ticks 30",
+    );
+    assert_in_and_out(&run, "campaign");
+}

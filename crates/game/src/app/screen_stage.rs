@@ -6,6 +6,7 @@
 //! (`ActivityStack::screen_and_menus_mut`). Screens stack on one another the same way: the
 //! window layout screen is pushed over the join screen it follows.
 
+use crate::app::campaign_stage::CampaignStage;
 use crate::app::join_stage::JoinStage;
 use crate::app::picker_stage::PickerStage;
 use crate::app::pure_chain_stage::PureChainStage;
@@ -24,6 +25,9 @@ pub(crate) struct Pickers {
     reason = "held boxed on the stack (`Stage::Screen`), one at a time per entry"
 )]
 pub(crate) enum Screen {
+    /// The Race Campaign's own screens (`session::campaign`): Campaign, Grid and Cell
+    /// Selection, and the campaign editor over them. A prompt over it takes the input first.
+    Campaign(CampaignStage),
     /// The race box's Track and Ship Select (`session::picker`).
     Picker(Pickers),
     /// Wipeout Pure's SINGLE PLAYER chain (`crate::app::session::pure_chain`).
@@ -48,12 +52,19 @@ impl Screen {
     /// The name `--drive` and the dev log give the screen.
     pub(crate) fn name(&self) -> &'static str {
         match self {
+            Self::Campaign(_) => "campaign",
             Self::Picker(_) => "picker",
             Self::PureChain(_) => "pure-chain",
             Self::Join(_) => "join",
             Self::WindowLayout(_) => "window-layout",
             Self::SeatAssign(_) => "seat-assign",
         }
+    }
+
+    /// The menus' modal prompt, when one is open over this screen, takes its input and its BACK
+    /// first: the campaign editor's keyboards.
+    pub(crate) fn yields_to_prompt(&self) -> bool {
+        matches!(self, Self::Campaign(_))
     }
 
     /// One of LOCAL MULTIPLAYER's own steps before the RACE page: join, window layout, seats.

@@ -130,11 +130,6 @@ pub(crate) struct MenuStage {
     /// [`Self::renderer`]. `None` on every other source, and then the rows sit
     /// on the movie or on the page's clear.
     pub(crate) styled: Option<crate::boot::backdrop::Live>,
-    /// The Race Campaign's `Grid Selection`/`Cell Selection`, when one is
-    /// open - the same "takes the tick whole, draws instead of the rows"
-    /// shape [`Self::picker`] is. See `crate::app::campaign_stage` and
-    /// `crate::app::session::campaign`.
-    pub(crate) campaign: Option<crate::app::campaign_stage::CampaignStage>,
     /// Whether this title's front end blooms over the glow mask its widgets stamp
     /// ([`oag_title::Campaign::frontend_glow`]); the picker's stamps are dropped otherwise.
     pub(crate) frontend_glow: bool,
@@ -357,11 +352,12 @@ impl MenuStage {
         // "no reset on a screen change" choice the marquee's own pulse
         // above is documented making, since nothing measured says the
         // original restarts it either. See `CampaignStage::tick_ticker`.
+        let mut screen = screen;
         #[expect(
             clippy::cast_possible_truncation,
             reason = "a tick is milliseconds; f32 holds it exactly"
         )]
-        if let Some(campaign) = &mut self.campaign {
+        if let Some(Screen::Campaign(campaign)) = screen.as_deref_mut() {
             campaign.tick_ticker(dt as f32);
             campaign.tick_cards(dt as f32);
             if let Some(editor) = campaign.editor.as_mut() {
@@ -760,7 +756,7 @@ impl MenuStage {
                 ticker_tips,
             );
         }
-        if let Some(Screen::SeatAssign(open)) = screen {
+        if let Some(Screen::SeatAssign(open)) = screen.as_deref_mut() {
             return self.render_seat_assign(
                 open,
                 gpu,
@@ -775,7 +771,7 @@ impl MenuStage {
         // The Race Campaign's own screens - no preview mesh, no slideshow:
         // both are plain 2D widget draws off `CellMode_Definition.xml`, the
         // same pass a picker's own body uses without the 3D tail.
-        if let Some(campaign) = self.campaign.as_ref() {
+        if let Some(Screen::Campaign(campaign)) = screen {
             // Set by the non-HD arm below, when this frame draws one at
             // all - what the clip lookup after `flatten` searches for.
             // HD/Fury draws no ticker of its own yet, so this stays `None`
