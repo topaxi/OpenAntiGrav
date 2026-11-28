@@ -164,6 +164,40 @@ subtitle = "Fly one fixed race and read the frame rate, the lows and the frame t
 subtitle_string_id = "OAG_MENU_BENCHMARK_SUBTITLE"
 
 [[page.entry]]
+id = "licences"
+kind = "submenu"
+label = "LICENCES"
+string_id = "OAG_MENU_LICENCES"
+target = "licences"
+subtitle = "The software and art this build carries, and their terms"
+subtitle_string_id = "OAG_MENU_LICENCES_SUBTITLE"
+
+[[page.entry]]
+kind = "back"
+label = "BACK"
+string_id = "OAG_MENU_BACK"
+
+# **The LICENCES page** is a list page of what this build links or carries, one row per
+# component of `assets/ui/licences.toml` for the platform it runs on, written by
+# `scripts/gen-licences.py` (`docs/tools/licences.md`). The one template row is expanded into
+# one per component (`values_from = "licence_list"`, `oag_ui_screens::licences`). Accept on a
+# row opens its licence text over the page, so `item_page` names this page itself: it only
+# marks the rows as items. Reached from EXTRAS, or from OPTIONS through the built-in mod
+# `oag-extras` on a title whose main menu has no EXTRAS, as BENCHMARK is.
+[[page]]
+id = "licences"
+title = "LICENCES"
+title_string_id = "OAG_LICENCES_PAGE_TITLE"
+item_page = "licences"
+
+[[page.entry]]
+kind = "choice"
+label = "COMPONENT"
+string_id = "OAG_LICENCES_ROW"
+setting = "licences.row"
+values_from = "licence_list"
+
+[[page.entry]]
 kind = "back"
 label = "BACK"
 string_id = "OAG_MENU_BACK"

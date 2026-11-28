@@ -411,6 +411,14 @@ impl MenuStage {
             reason = "a tick is milliseconds; f32 holds it exactly"
         )]
         self.menu.tick_scroll(dt as f32);
+        // And a flicked licence text, over the page.
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a tick is milliseconds; f32 holds it exactly"
+        )]
+        if let Some(prompt) = self.prompt.as_mut() {
+            prompt.tick(dt as f32);
+        }
         // The picker's own clock - the turntable - off the same fixed tick, and the
         // craft's depth fit, which the original steps once a frame.
         #[expect(
@@ -1151,9 +1159,15 @@ impl MenuStage {
         // marquee or a page tween running underneath it is still correct -
         // neither is being driven while a prompt is open, so what shows
         // through is a still picture of where the player will land back.
-        let list: Vec<Draw> = match &self.prompt {
-            Some(prompt) => list.into_iter().chain(prompt.draw(&self.skin)).collect(),
-            None => list,
+        // A prompt that covers the screen replaces the list, and no clip of it survives.
+        let (list, clip, ticker_clip) = match &self.prompt {
+            Some(prompt) if prompt.covers_screen() => (prompt.draw(&self.skin), None, None),
+            Some(prompt) => (
+                list.into_iter().chain(prompt.draw(&self.skin)).collect(),
+                clip,
+                ticker_clip,
+            ),
+            None => (list, clip, ticker_clip),
         };
         // The key-capture prompt, last of all - even over a page mid-tween or
         // a pilot-editor prompt, neither of which can be open at the same

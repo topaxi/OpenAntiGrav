@@ -670,6 +670,12 @@ OAG_MENU_EXTRAS = { text = "EXTRAS", human = false }
 OAG_MENU_EXTRAS_SUBTITLE = { text = "Extra tools and features", human = false }
 OAG_MENU_BENCHMARK = { text = "BENCHMARK", human = false }
 OAG_MENU_BENCHMARK_SUBTITLE = { text = "Fly one fixed race and read the frame rate, the lows and the frame times", human = false }
+OAG_MENU_LICENCES = { text = "LICENCES", human = false }
+OAG_MENU_LICENCES_SUBTITLE = { text = "The software and art this build carries, and their terms", human = false }
+OAG_LICENCES_PAGE_TITLE = { text = "LICENCES", human = false }
+OAG_LICENCES_ROW = { text = "COMPONENT", human = false }
+OAG_LICENCES_LICENCE = { text = "LICENCE:", human = false }
+OAG_LICENCES_SOURCE = { text = "SOURCE:", human = false }
 OAG_GRAPHICS_RUN_BENCHMARK = { text = "RUN BENCHMARK", human = false }
 OAG_GRAPHICS_RUN_BENCHMARK_SUBTITLE = { text = "Fly one fixed race with these settings and read the frame rate", human = false }
 OAG_BENCH_OPTIONS_TITLE = { text = "BENCHMARK OPTIONS", human = false }

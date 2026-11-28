@@ -1,7 +1,7 @@
 //! The front end's individual screens, built on [`oag_ui`]'s vocabulary:
 //! the campaign map and its flyer, the end-of-race screens, the garage and
-//! track pickers, the name-entry and confirm prompts, the ticker marquee and
-//! the track panel.
+//! track pickers, the name-entry and confirm prompts, the ticker marquee, the
+//! track panel and the LICENCES screen.
 //!
 //! `oag-ui` holds the lower core a screen is made of (the `Frontend` draw
 //! list, `menu`, `screen`, `language`, `pointer`, `font`); nothing in it
@@ -12,6 +12,7 @@
 pub mod campaign;
 pub mod endrace;
 pub mod join;
+pub mod licences;
 pub mod marquee;
 pub mod news;
 pub mod pause;

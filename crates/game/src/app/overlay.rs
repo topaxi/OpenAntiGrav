@@ -15,6 +15,7 @@
 use crate::input::Input;
 use oag_ui::frontend::Draw;
 use oag_ui::menu::Skin;
+use oag_ui_screens::licences::Reader;
 use oag_ui_screens::prompt::{Confirm, Edit, Keyboard, Outcome};
 use oag_ui_screens::tag_entry::TagEntry;
 
@@ -49,6 +50,8 @@ pub(crate) enum Purpose {
     RejoinRace,
     /// Download the pinned `ffmpeg` (`session::ffmpeg`).
     FetchFfmpeg,
+    /// Reading a licence text (`session::licences`): nothing to act on when it closes.
+    LicenceText,
 }
 
 /// Which text the online connect step is asking for.
@@ -80,6 +83,8 @@ pub(crate) enum Model {
     TagEntry(Box<TagEntry>),
     /// Answering something.
     Confirm(Confirm),
+    /// Reading a scrolling text. Boxed for the same reason [`Self::TagEntry`] is.
+    Reader(Box<Reader>),
 }
 
 /// A prompt on screen, and what accepting it means.
@@ -105,6 +110,27 @@ impl Prompt {
         Self {
             purpose,
             model: Model::TagEntry(Box::new(tag_entry)),
+        }
+    }
+
+    /// A scrolling text that only closes.
+    pub(crate) fn reading(purpose: Purpose, reader: Reader) -> Self {
+        Self {
+            purpose,
+            model: Model::Reader(Box::new(reader)),
+        }
+    }
+
+    /// Whether this is drawn instead of the page rather than over it: the page's glow would
+    /// show through a backing drawn after it.
+    pub(crate) fn covers_screen(&self) -> bool {
+        matches!(self.model, Model::Reader(_))
+    }
+
+    /// Lets a flicked text coast on for `dt` seconds.
+    pub(crate) fn tick(&mut self, dt: f32) {
+        if let Model::Reader(reader) = &mut self.model {
+            reader.tick(dt);
         }
     }
 
@@ -135,7 +161,7 @@ impl Prompt {
                 entry.hint_place(skin),
                 crate::app::hints::tag_entry_hint_presses(back),
             ),
-            Model::Confirm(_) => return Vec::new(),
+            Model::Confirm(_) | Model::Reader(_) => return Vec::new(),
         };
         let entries = crate::app::hints::legend_entries(line, &presses);
         oag_ui::hints::legend_wrapped(atlas, at, &entries, skin.pens())
@@ -151,7 +177,7 @@ impl Prompt {
                 Purpose::PlayerTag => crate::settings::player::allowed_in_tag(c),
                 _ => oag_ui_screens::prompt::accepts(c),
             },
-            Model::Confirm(_) => oag_ui_screens::prompt::accepts(c),
+            Model::Confirm(_) | Model::Reader(_) => oag_ui_screens::prompt::accepts(c),
         }
     }
 
@@ -159,7 +185,7 @@ impl Prompt {
     /// [`Confirm`] - which has no buffer for a desk key or a live note to
     /// reach.
     pub(crate) fn is_typing(&self) -> bool {
-        !matches!(self.model, Model::Confirm(_))
+        matches!(self.model, Model::Keyboard(_) | Model::TagEntry(_))
     }
 
     /// Sets, or clears, the live remark drawn under whichever typing model
@@ -168,7 +194,7 @@ impl Prompt {
         match &mut self.model {
             Model::Keyboard(keyboard) => keyboard.set_note(note),
             Model::TagEntry(tag_entry) => tag_entry.set_note(note),
-            Model::Confirm(_) => {}
+            Model::Confirm(_) | Model::Reader(_) => {}
         }
     }
 
@@ -184,7 +210,7 @@ impl Prompt {
                 tag_entry.edit(edit);
                 true
             }
-            Model::Confirm(_) => false,
+            Model::Confirm(_) | Model::Reader(_) => false,
         }
     }
 
@@ -194,7 +220,7 @@ impl Prompt {
         match &self.model {
             Model::Keyboard(keyboard) => Some(keyboard.text().to_string()),
             Model::TagEntry(tag_entry) => Some(tag_entry.text()),
-            Model::Confirm(_) => None,
+            Model::Confirm(_) | Model::Reader(_) => None,
         }
     }
 
@@ -204,6 +230,7 @@ impl Prompt {
             Model::Keyboard(keyboard) => keyboard.set_roles(roles),
             Model::TagEntry(tag_entry) => tag_entry.set_roles(roles),
             Model::Confirm(confirm) => confirm.set_roles(roles),
+            Model::Reader(reader) => reader.set_roles(roles),
         }
     }
 
@@ -214,6 +241,7 @@ impl Prompt {
             Model::Keyboard(keyboard) => keyboard.update(input),
             Model::TagEntry(tag_entry) => tag_entry.update(input),
             Model::Confirm(confirm) => confirm.update(input),
+            Model::Reader(reader) => reader.update(input),
         }
     }
 
@@ -226,6 +254,7 @@ impl Prompt {
             Model::Keyboard(keyboard) => keyboard.pointer(pointer, skin),
             Model::TagEntry(tag_entry) => tag_entry.pointer(pointer),
             Model::Confirm(confirm) => confirm.pointer(pointer, skin),
+            Model::Reader(reader) => reader.pointer(pointer),
         }
     }
 
@@ -238,6 +267,7 @@ impl Prompt {
             Model::Keyboard(keyboard) => keyboard.take_nav(),
             Model::TagEntry(tag_entry) => tag_entry.take_nav(),
             Model::Confirm(confirm) => confirm.take_nav(),
+            Model::Reader(reader) => reader.take_nav(),
         }
     }
 
@@ -247,6 +277,7 @@ impl Prompt {
             Model::Keyboard(keyboard) => keyboard.draw(skin),
             Model::TagEntry(tag_entry) => tag_entry.draw(skin),
             Model::Confirm(confirm) => confirm.draw(skin),
+            Model::Reader(reader) => reader.draw(),
         }
     }
 }

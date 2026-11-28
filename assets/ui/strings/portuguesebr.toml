@@ -425,6 +425,12 @@ OAG_MENU_EXTRAS = { text = "EXTRAS", human = false }
 OAG_MENU_EXTRAS_SUBTITLE = { text = "Ferramentas e recursos extras", human = false }
 OAG_MENU_BENCHMARK = { text = "BENCHMARK", human = false }
 OAG_MENU_BENCHMARK_SUBTITLE = { text = "Corra uma prova fixa e veja a taxa de quadros, as mínimas e os tempos de quadro", human = false }
+OAG_MENU_LICENCES = { text = "LICENÇAS", human = false }
+OAG_MENU_LICENCES_SUBTITLE = { text = "O software e a arte incluídos nesta versão, e os termos", human = false }
+OAG_LICENCES_PAGE_TITLE = { text = "LICENÇAS", human = false }
+OAG_LICENCES_ROW = { text = "COMPONENTE", human = false }
+OAG_LICENCES_LICENCE = { text = "LICENÇA:", human = false }
+OAG_LICENCES_SOURCE = { text = "FONTE:", human = false }
 OAG_GRAPHICS_RUN_BENCHMARK = { text = "EXECUTAR BENCHMARK", human = false }
 OAG_GRAPHICS_RUN_BENCHMARK_SUBTITLE = { text = "Corra uma prova fixa com estas configurações e veja a taxa de quadros", human = false }
 OAG_BENCH_OPTIONS_TITLE = { text = "OPÇÕES DO BENCHMARK", human = false }

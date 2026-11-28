@@ -4248,10 +4248,13 @@ dependencies = [
  "oag-pulse",
  "oag-pure",
  "oag-race",
+ "oag-schema",
  "oag-tables",
  "oag-testdata",
  "oag-title",
  "oag-ui",
+ "serde",
+ "toml",
 ]
 
 [[package]]
