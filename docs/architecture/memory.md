@@ -353,6 +353,20 @@ walk's own stop (`exit-info`: `reason=10 (USER REQUESTED)`).
 HD's `VmHWM` reaches 3721 to 3731; the step-4 kills came at 4773 to 4914 of
 resident plus swap.
 
+**A full field on the S21**, the case a mid-Tournament leg is: the same walk with
+`set race.mode=single_race` (eight craft) passed as `adb.py --walk`, three runs,
+all three through the viewer and back to the end menu.
+
+| HD/Fury, Single Race | pre | a | b | c | e | d |
+| --- | --- | --- | --- | --- | --- | --- |
+| resident + swap | 657 | 3393 | 3389 | 4014 | 3556 | 930 |
+| native heap alloc | 188 | 1032 | 1037 | 1591 | 1042 | 212 |
+| GPU | 209 | 2202 | 2202 | 2335 | 2202 | 239 |
+
+`VmHWM` 3604 to 3739. NEXT RACE after a watch is proven on the desktop by
+`drive_ground_truth::tournament::a_tournament_leg_watched_again_comes_back_to_its_next_race`,
+not walked on the phone.
+
 Held-race cost, (c) minus (c) before step 4:
 
 | | heap | GPU memory | together | step 4 |
@@ -383,7 +397,10 @@ is identical on both titles, and Pulse's (e) is identical pixel for pixel in thr
 of three runs. HD's (e), 100 ticks after the pop, differs by at most 25 of 255 in
 the bright parts of the picture: HD's adaptive exposure eases in from the
 replay's last frame rather than the race's. A shot 700 ticks later differs by at
-most 1.
+most 1. The adapted luminance lives on the GPU (`oag_post::hd_bloom::Chain` can
+pin it, not read it), so carrying it across would need a readback when the scene
+is shed. Omega's tone map and 2048's composite adapt the same way and were not
+measured.
 
 ```sh
 # the comparison: a build of the step-4 commit as <main-binary>
@@ -494,13 +511,16 @@ python3 scripts/memwalk/tables.py <out>/1 <out>/2 <out>/3
   the next lever if a smaller phone needs it; `graphics.texture_compression=astc`
   is the other, for the GPU half. Neither is measured.
 - **The S21's GPU figure stays about 350 MiB above (b) on the end menu after the
-  pop** (2221 against 1869) until the menus (303); the desktop's settles 31 above
-  (b) once the viewer's race is dropped. Where it is held (the driver's pools, or
+  pop of a Time Trial** (2221 against 1869) until the menus (303); after a Single
+  Race it is back at (b) (2202), and the desktop's settles 31 above (b) once the
+  viewer's race is dropped. Where it is held (the driver's pools, or
   a larger handed-back scene) is not known.
 - **A race paused under the menus keeps its scene under a watch from REPLAYS**,
   since the menus draw it. HD paused plus a watch from REPLAYS on the S21 is not
   measured.
-- HD's exposure under the end menu eases in from the replay's last frame for
-  about a second after the pop ("The end screens look the same").
+- HD's exposure under the end menu eases in from the replay's last frame after the
+  pop: visible at 100 ticks (1.7 s, up to 25 of 255 in the bright parts), gone by
+  700 ticks (11.7 s); in between not measured ("The end screens look the same").
+  Omega and 2048 adapt too and were not measured.
 - The held race is not measured on the Steam Deck, the iGPU, 2048, a desktop
   release build or with a full field (a mid-Tournament leg).
