@@ -234,3 +234,42 @@ fn a_menu_built_again_keeps_the_mod_the_row_was_on() {
     let switch = mods::table_for(&again, &built.listing, &strings).unwrap();
     assert!(switch.iter().any(|(_, v)| v == "NO LICENSE STATED"));
 }
+
+/// LICENCES sits on EXTRAS where the title's own main menu has it (Pulse), under OPTIONS with
+/// BENCHMARK everywhere else, and its page is a list.
+#[test]
+fn every_title_reaches_the_licences_page() {
+    let none = scratch("none-licences");
+    for (title, platform) in [
+        (oag_pulse::TITLE, oag_assets::Platform::Psp),
+        (oag_pulse::TITLE, oag_assets::Platform::Ps2),
+        (oag_pure::TITLE, oag_assets::Platform::Psp),
+        (oag_hd::TITLE, oag_assets::Platform::Psp),
+        (oag_omega::TITLE, oag_assets::Platform::Psp),
+        (oag_2048::TITLE, oag_assets::Platform::Psp),
+    ] {
+        let built = Mods::load_from(&[none.to_path_buf()], &Default::default())
+            .unwrap()
+            .build(
+                BUILT_IN,
+                None,
+                Some(oag_ui::menu::For {
+                    title,
+                    platform,
+                    updated: false,
+                }),
+            )
+            .unwrap();
+        let main = &built.definition.pages[built.definition.root];
+        let name = format!("{} {platform:?}", title.name);
+        if main.row_with_id("extras").is_some() {
+            let extras = built.definition.page("extras").unwrap();
+            assert!(extras.row_with_id("licences").is_some(), "{name}: EXTRAS");
+        } else {
+            let at = (main.row_with_id("licences")).unwrap_or_else(|| panic!("{name}: no row"));
+            assert_eq!(main.meta[at].parent.as_deref(), Some("options"), "{name}");
+        }
+        let list = built.definition.page("licences").unwrap();
+        assert_eq!(list.item_page.as_deref(), Some("licences"), "{name}");
+    }
+}

@@ -92,6 +92,12 @@ impl Menu {
         }
         let page = self.current();
         let row = self.cursor[page];
+        // An item with a single value has nothing to step to, so reports no change.
+        if self.is_item(row)
+            && !self.offers_arrows(row, self.definition.pages[page].entries.get(row)?)
+        {
+            return None;
+        }
         let entry = self.definition.pages[page].entries.get_mut(row)?;
 
         match entry {

@@ -630,7 +630,8 @@ impl Session {
             | Purpose::CampaignName
             | Purpose::CampaignSeed
             | Purpose::PlayerName
-            | Purpose::PlayerTag => {}
+            | Purpose::PlayerTag
+            | Purpose::LicenceText => {}
         }
     }
 

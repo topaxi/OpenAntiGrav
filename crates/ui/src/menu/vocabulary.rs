@@ -447,6 +447,9 @@ pub enum ValueSource {
     ModSwitch,
     /// One row per installed mod, on the MODS list (`Definition::expand_rows`).
     ModList,
+    /// One row per component the build links or carries, on the LICENCES list
+    /// (`Definition::expand_rows`; `oag_ui_screens::licences`).
+    LicenceList,
     /// A template row that expands to one row per music source
     /// ([`super::Definition::expand_rows`]; `oag_sound::pool`). Never supplied as a list.
     MusicPool,
@@ -498,6 +501,7 @@ impl ValueSource {
             Self::Mods => "mods",
             Self::ModSwitch => "mod_switch",
             Self::ModList => "mod_list",
+            Self::LicenceList => "licence_list",
             Self::MusicPool => "music_pool",
             Self::Replays => "replays",
         }
@@ -536,6 +540,7 @@ impl ValueSource {
             "mods" => Some(Self::Mods),
             "mod_switch" => Some(Self::ModSwitch),
             "mod_list" => Some(Self::ModList),
+            "licence_list" => Some(Self::LicenceList),
             "music_pool" => Some(Self::MusicPool),
             "replays" => Some(Self::Replays),
             _ => None,
