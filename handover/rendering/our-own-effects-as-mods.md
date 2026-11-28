@@ -38,23 +38,27 @@ effect a module plays and that replaces nothing:
 lock = "fx/lock.toml"                                                  # shorthand, unchanged
 rocket-flight = { file = "fx/OAGRocketFlight.toml", as = "rocket-flare" }
 rocket-hit-track = { file = "fx/OAGRocketImpactTrack.toml", as = "track-blast" }
-rocket-flight-psp = { file = "fx/OAGRocketFlightPSP.toml", as = "wipeout-pulse:psp:rocket-flare" }
-trail = { file = "fx/trail.toml", as = ["wipeout-pulse:trail-hitship", "wipeout-pure:trail-hitship"] }
+rocket-flight-psp = { file = "fx/OAGRocketFlightPSP.toml", as = { trigger = "rocket-flare", title = "wipeout-pulse", platform = "psp" } }
+trail = { file = "fx/trail.toml", as = [
+  { trigger = "trail-hitship", title = "wipeout-pulse" },
+  { trigger = "trail-hitship", title = "wipeout-pure" },
+] }
 ```
 
-`as` is `[<title>[:<platform>]:]<trigger>`, a string or a list of them (maintainer, 2026-11-28):
+`as` is an object, a list of objects, or a bare string (maintainer, 2026-11-28):
 
-- A bare trigger applies on every title in the manifest's `titles`.
-- `<title>` limits it to one title. Open: the manifest's slug (`wipeout-pulse`, the spelling
-  `titles` and `fallback/<title>/` use) or a short name (`pulse`); the slug keeps one spelling
-  across the manifest.
-- `<platform>` (`psp`, `ps2`) limits it to one pressing. Omitted, every pressing. It matters only
-  for Pulse today.
+- The object is `{ trigger, title?, platform? }`. `trigger` is required; `title` (the manifest's
+  slug, the spelling `titles` and `fallback/<title>/` use) and `platform` (`psp`, `ps2`) are
+  optional.
+- A bare string is the shorthand for `{ trigger = "<string>" }`.
+- No `title` means every title in the manifest's `titles`. No `platform` means every pressing;
+  only Pulse has two today.
 - A list lets one file take over several triggers or titles.
-- The reader refuses a title outside `titles`, an unknown platform for that title, and an unknown
-  trigger, naming the entry in the load report.
+- The fields are enums in `mod.tosd` (ADR-0064), so a schema-aware editor completes and checks
+  them. The reader also refuses a title outside the manifest's `titles` and a platform the title
+  has no pressing for, naming the entry in the load report: a schema cannot express either rule.
 - Two entries claiming the same title, platform and trigger: the more specific one wins
-  (`title:platform` over `title` over bare). Two equally specific ones is a manifest error.
+  (title and platform over title over neither). Two equally specific ones is a manifest error.
 
 The alternative is slipstream's per-title tables (`[pickup.titles.wipeout-pulse]`). Rejected for
 `as`: it would split one effect's file from its triggers.
