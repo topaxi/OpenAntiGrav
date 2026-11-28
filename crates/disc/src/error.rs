@@ -127,6 +127,19 @@ pub enum Error {
         reason: String,
     },
 
+    /// A Vita `.pkg`, whose files are PFS-encrypted: refused by name, and its
+    /// own variant so a caller can say where to get a readable copy.
+    #[error(
+        "{path}: this is a Vita .pkg. Its game files are PFS-encrypted with a key the console \
+         derives in hardware from the licence (not a public constant), so it is not read in \
+         place. Use a NoNpDrm .vpk or folder of the same game, which carry plain files \
+         (docs/formats/vita-package.md)"
+    )]
+    EncryptedVitaPkg {
+        /// The file that was opened.
+        path: PathBuf,
+    },
+
     /// Directory nesting exceeded the recursion limit.
     ///
     /// A malformed or hostile image can point a directory record at its own

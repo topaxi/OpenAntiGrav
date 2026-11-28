@@ -28,11 +28,11 @@
 //! base, patch and DLC - resolve by suffix the way they do in an extracted
 //! folder.
 
-use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
+use crate::mount::{self, ImageFile};
 use crate::package::{PackageFile, PackageSource};
 
 /// The ZIP local-file magic every `.vpk` begins with.
@@ -64,7 +64,7 @@ struct ZipEntry {
 #[derive(Debug)]
 struct Member {
     path: PathBuf,
-    file: File,
+    file: ImageFile,
     entries: Vec<ZipEntry>,
 }
 
@@ -105,8 +105,8 @@ fn le64(b: &[u8], at: usize) -> Option<u64> {
 
 impl Member {
     fn open(path: &Path) -> Result<Self> {
-        let mut file = File::open(path).map_err(|e| Error::io(path, e))?;
-        let len = file.metadata().map_err(|e| Error::io(path, e))?.len();
+        let mut file = mount::open(path).map_err(|e| Error::io(path, e))?;
+        let len = mount::len(&file).map_err(|e| Error::io(path, e))?;
         let entries = read_central_directory(&mut file, len, path)?;
         Ok(Self {
             path: path.to_path_buf(),
@@ -139,7 +139,7 @@ impl Member {
     }
 }
 
-fn read_central_directory(file: &mut File, len: u64, path: &Path) -> Result<Vec<ZipEntry>> {
+fn read_central_directory(file: &mut ImageFile, len: u64, path: &Path) -> Result<Vec<ZipEntry>> {
     let tail_len = len.min(65_557);
     file.seek(SeekFrom::Start(len - tail_len))
         .map_err(|e| Error::io(path, e))?;
@@ -269,15 +269,10 @@ impl VpkSet {
         let title = title_of(&mut first);
         let mut members = vec![first];
         if let (Some(title), Some(dir)) = (title.as_deref(), path.parent()) {
-            let mut siblings: Vec<PathBuf> = std::fs::read_dir(dir)
+            let mut siblings: Vec<PathBuf> = mount::files_in(dir)
                 .into_iter()
-                .flatten()
-                .filter_map(std::result::Result::ok)
-                .map(|e| e.path())
                 .filter(|p| {
-                    p != path
-                        && p.is_file()
-                        && p.extension().is_some_and(|x| x.eq_ignore_ascii_case("vpk"))
+                    p != path && p.extension().is_some_and(|x| x.eq_ignore_ascii_case("vpk"))
                 })
                 .collect();
             siblings.sort();
@@ -397,7 +392,7 @@ impl PackageSource for VpkSet {
             }
             let key = (self.members[m].path.clone(), entry.local);
             let cached = {
-                let mut cache = INFLATED.lock().expect("the inflate cache lock");
+                let mut cache = oag_thread::lock(&INFLATED).expect("the inflate cache lock");
                 cache.iter().position(|(k, _)| *k == key).map(|at| {
                     let hit = cache.remove(at);
                     cache.push(hit);
@@ -410,7 +405,7 @@ impl PackageSource for VpkSet {
                     // Inflated outside the lock: another reader of a different
                     // entry is not made to wait for this one.
                     let all = std::sync::Arc::new(inflate(&mut self.members[m], &entry)?);
-                    let mut cache = INFLATED.lock().expect("the inflate cache lock");
+                    let mut cache = oag_thread::lock(&INFLATED).expect("the inflate cache lock");
                     cache.push((key, std::sync::Arc::clone(&all)));
                     while cache.len() > 1
                         && cache.iter().map(|(_, d)| d.len()).sum::<usize>() > CACHE_BUDGET
