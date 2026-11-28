@@ -507,7 +507,7 @@ if (canRemember) {
     }
   });
   remembered().then((stored) => {
-    // A visit before packages kept one handle, not a list.
+    // What is stored is a list of handles, or a single one.
     const handles = Array.isArray(stored) ? stored : stored ? [stored] : [];
     if (!handles.length) return;
     resume.textContent = `Play ${handles.map((handle) => handle.name).join(" + ")} again`;

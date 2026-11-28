@@ -316,10 +316,10 @@ target file reads as its magic), not a format check alone.
   the encrypted image (five runs) and 0.8 to 3.0 s on the decrypted one (two
   runs) in dev builds on a loaded machine, so the difference is not separated
   from the noise. Not measured on the `dist` build.
-- **One mount per file.** `inspect` registers the picked image once; `start`
-  and a retry after a wrong key pass nothing and reuse it, because an in-memory
-  image (`?read=memory`) is a copy in the module's memory, which never shrinks,
-  and a second registration would hold the image twice.
+- **One mount per file.** The page calls `mount` once for each picked file;
+  `inspect`, `start` and a retry after a wrong key name it and reuse it, because
+  an in-memory image (`?read=memory`) is a copy in the module's memory, which
+  never shrinks, and a second registration would hold the image twice.
 - **Also dropped alone, in either order.** The decrypted ISO dropped alone boots
   to the front end; the encrypted one dropped alone shows the key box; a key
   dropped first is held and the image dropped 1.5 s later boots (all headless
@@ -445,19 +445,20 @@ Two refusals have messages of their own ("Troubleshooting"):
   links).
 
 Nothing is extracted or held whole: each read is a slice of a file. Measured in
-headless Chromium (2026-11-28), bytes the page's thread sliced out of each file
-from the pick to the shot (a `File.prototype.slice` counter, which a worker's
-reads do not pass through):
+headless Chromium (2026-11-28) from the pick to the shot, in two parts that do
+not overlap: the page's thread (a `File.prototype.slice` counter, which sees the
+reads made before the game starts too) and the Web Workers (the sum of the
+`?log=debug` lines `web: image fetch at ..., on a worker`).
 
-| Files picked | Reached | Read |
+| Files picked | Reached | Read, page + workers |
 | --- | --- | --- |
-| 2048 base `.vpk` (1.68 GB, from `scripts/make-test-vpk.sh`) | title screen, 91 s | 55 MiB in 59 slices |
-| the same with its patch and DLC 1 `.vpk` | campaign event card, 76 s | 54 MiB base, 133 MiB patch, 1 MiB DLC |
-| Omega base (23.9 GB) and patch (3.4 GB) `.pkg` | the 2048 campaign grid, 91 s | 31 MiB of the base, 20 MiB of the patch |
-| Omega base alone | refused, 7 s | 384 KiB |
+| 2048 base `.vpk` (1.68 GB, from `scripts/make-test-vpk.sh`) | title screen, 91 s | 54.6 + 9.5 MiB |
+| the same with its patch (144 MB) and DLC 1 (311 MB) `.vpk` | campaign event card, 76 s | base 53.9 + 9.5, patch 132.8 + 1.8, DLC 1.1 + 2.9 MiB |
+| Omega base (23.9 GB) and patch (3.4 GB) `.pkg` | the 2048 campaign grid, 91 s | base 31.1 + 2.0, patch 20.4 + 25.0 MiB |
+| Omega base alone | refused, 7 s | 384 KiB (page only; nothing else ran) |
 
 The test `.vpk` patch is deflated, so its large entries are inflated whole into
-the module's memory (the reader's rule, not the web's): 133 MiB of a 144 MB file.
+the module's memory (the reader's rule, not the web's): 135 MiB of a 144 MB file.
 A real console dump has not been tried, here or on the desktop. A race from a
 package has not been tried in a browser.
 
