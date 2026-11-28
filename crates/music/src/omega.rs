@@ -420,29 +420,14 @@ pub fn mix_with(
     })
 }
 
-/// Every stem decoded, each on a thread of its own natively. The web has no
-/// scoped threads (the song is already fetched on a worker there), so they
-/// decode one after another; each is a pure function of its blob.
+/// Every stem decoded, at once where the target can ([`oag_thread::par_map`]);
+/// each is a pure function of its blob. A decode that panics is that stem's
+/// error.
 fn decode_stems<B: AsRef<[u8]> + Sync>(blobs: &[B]) -> Vec<Result<Pcm>> {
-    let decode = |blob: &B| crate::wem::decode(blob.as_ref());
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        std::thread::scope(|scope| {
-            let handles: Vec<_> = blobs
-                .iter()
-                .map(|blob| scope.spawn(move || decode(blob)))
-                .collect();
-            handles
-                .into_iter()
-                .map(|h| {
-                    h.join()
-                        .unwrap_or_else(|_| Err(anyhow!("a decode thread panicked")))
-                })
-                .collect()
-        })
-    }
-    #[cfg(target_arch = "wasm32")]
-    blobs.iter().map(decode).collect()
+    oag_thread::par_map(blobs, |blob| crate::wem::decode(blob.as_ref()))
+        .into_iter()
+        .map(|pcm| pcm.unwrap_or_else(|_| Err(anyhow!("a decode thread panicked"))))
+        .collect()
 }
 
 #[cfg(test)]

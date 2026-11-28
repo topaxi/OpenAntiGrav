@@ -3779,6 +3779,7 @@ dependencies = [
  "oag-omega",
  "oag-tables",
  "oag-testdata",
+ "oag-thread",
  "oag-title",
  "oag-video",
  "opus-rs",

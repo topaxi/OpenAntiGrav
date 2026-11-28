@@ -12,7 +12,8 @@
 //!
 //! Below every crate that moves work off the frame loop (the race load, the
 //! music fetch, the audio render-ahead loop) and above nothing of this
-//! project's, so each of them reaches the same worker mechanism.
+//! project's, so each of them reaches the same worker mechanism. [`par_map`] is
+//! the short-lived case: a few independent items at once, waited for.
 
 use std::sync::{LockResult, Mutex, MutexGuard};
 
@@ -88,9 +89,38 @@ pub fn on_big_stack<R: Send>(
     }
 }
 
-/// The closure behind a [`Task`] panicked.
+/// The closure behind a [`Task`], or behind one item of a [`par_map`],
+/// panicked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Panicked;
+
+/// `f` over every item, each on a thread of its own natively, waited for, with
+/// the results in item order whatever order the threads finish in.
+///
+/// A panic in `f` is that item's [`Panicked`] and leaves the others' results
+/// alone. In the browser a scoped thread is not available, and both callers'
+/// work is already off the page's thread there, so the items run one after
+/// another; a panic there traps, so every item that returns is `Ok`.
+pub fn par_map<T: Sync, R: Send>(
+    items: &[T],
+    f: impl Fn(&T) -> R + Sync,
+) -> Vec<Result<R, Panicked>> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let f = &f;
+        std::thread::scope(|scope| {
+            let jobs: Vec<_> = items
+                .iter()
+                .map(|item| scope.spawn(move || f(item)))
+                .collect();
+            jobs.into_iter()
+                .map(|job| job.join().map_err(|_| Panicked))
+                .collect()
+        })
+    }
+    #[cfg(target_arch = "wasm32")]
+    items.iter().map(|item| Ok(f(item))).collect()
+}
 
 /// One closure running on its own thread, polled for its result.
 ///
@@ -190,6 +220,28 @@ mod tests {
     fn a_panicking_task_is_reported_rather_than_resumed() {
         let mut task = Task::spawn("test-panic", || -> u32 { panic!("on purpose") });
         assert_eq!(task.join(), Some(Err(Panicked)));
+    }
+
+    #[test]
+    fn a_map_keeps_item_order_and_runs_off_the_calling_thread() {
+        let caller = std::thread::current().id();
+        // The first item finishes last, so completion order is not item order.
+        let results = par_map(&[30u64, 15, 0], |&millis| {
+            std::thread::sleep(std::time::Duration::from_millis(millis));
+            (millis, std::thread::current().id())
+        });
+        let (values, threads): (Vec<_>, Vec<_>) = results.into_iter().map(Result::unwrap).unzip();
+        assert_eq!(values, vec![30, 15, 0]);
+        assert!(threads.iter().all(|&id| id != caller));
+    }
+
+    #[test]
+    fn a_panicking_item_is_reported_and_the_others_still_come_back() {
+        let results = par_map(&[1u32, 2, 3], |&n| {
+            assert!(n != 2, "on purpose");
+            n * 10
+        });
+        assert_eq!(results, vec![Ok(10), Err(Panicked), Ok(30)]);
     }
 
     /// A call chain of `depth` frames of 64 KiB each.
