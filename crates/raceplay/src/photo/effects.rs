@@ -355,6 +355,23 @@ impl Effects {
         }
     }
 
+    /// A click on `row`'s body: an on/off row toggles, a choice row steps to
+    /// its next value, and a slider or the race's moment only takes the
+    /// cursor, as a click on its name always has.
+    pub fn activate(&mut self, row: Row) {
+        match row {
+            Row::DepthOfField => {
+                self.depth_of_field = !self.depth_of_field;
+                if !self.depth_of_field {
+                    self.selected = Row::DepthOfField;
+                }
+            }
+            Row::Play => self.playing = !self.playing,
+            Row::MotionBlur => self.motion_blur = (self.motion_blur + 1) % 3,
+            _ => self.select(row),
+        }
+    }
+
     /// Whether the picture is as the camera drew it.
     #[must_use]
     pub fn is_neutral(&self) -> bool {

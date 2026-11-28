@@ -128,6 +128,10 @@ pub(crate) struct Session {
     /// The mouse and the touchscreen, latched between ticks the way
     /// `controls` latches a key. See `crate::app::pointer`.
     pub(crate) pointer: crate::app::pointer::Window,
+    /// The cursor grab a photo-mode or viewer drag has on the window, if
+    /// any: `Locked`, else `Confined`, synced every tick by
+    /// [`Session::sync_pointer_lock`].
+    pub(crate) pointer_grab: Option<winit::window::CursorGrabMode>,
     /// The on-screen racing controls and the Android pad's stick. See
     /// `crate::app::touch`.
     pub(crate) touch_overlay: crate::app::touch::Overlay,
