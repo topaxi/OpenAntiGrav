@@ -2,8 +2,9 @@
 //!
 //! A build that holds one disc (the browser's: the page picks one image) does not offer a
 //! mod whose `needs-titles` name another title's disc: nothing could ever supply it. A build
-//! with no `extensions` feature lists a mod whose simulation module it cannot run, dimmed,
-//! with the reason (`docs/tools/web.md`, "Official mods").
+//! with no `extensions` feature lists a mod that is only a simulation module (no track,
+//! campaign or fallback entries of its own), dimmed, with the reason
+//! (`docs/tools/web.md`, "Official mods").
 
 use oag_ui::language::StringTable;
 
@@ -48,8 +49,9 @@ impl Mods {
                 .any(|needed| !needed.eq_ignore_ascii_case(slug))
     }
 
-    /// Leaves out every mod whose simulation module this build cannot run, listing each with
-    /// the reason and naming it in the load report.
+    /// Leaves out every mod that is only a simulation module this build cannot run, listing
+    /// each with the reason and naming the enabled ones in the load report. A mod with tracks,
+    /// campaigns or fallback entries stays in: those work without the module.
     pub(super) fn leave_out_unrunnable(
         &self,
         strings: &StringTable,
@@ -62,20 +64,12 @@ impl Mods {
         }
         let (id, english) = words::NO_EXTENSIONS;
         for module in &self.player {
-            let runs_code = module
-                .manifest
-                .extension
-                .as_ref()
-                .is_some_and(|e| e.rules.is_some() || e.track.is_some());
-            if !runs_code || left_out.contains(&module.manifest.id) {
+            if !is_only_a_module(module) || left_out.contains(&module.manifest.id) {
                 continue;
             }
-            report.push(format!(
-                "mod {}: left out: its simulation module does not run, this build has no \
-                 `extensions` feature (on by default; off on the web and iOS, or with \
-                 `OAG_NO_EXTENSIONS`/`--no-default-features`)",
-                module.manifest.id
-            ));
+            if !self.disabled.contains(&module.manifest.id) {
+                report.push(unrunnable_line(&module.manifest.id));
+            }
             listed.push(Listing::loaded(
                 module,
                 Vec::new(),
@@ -86,4 +80,25 @@ impl Mods {
             left_out.push(module.manifest.id.clone());
         }
     }
+}
+
+/// Whether `module` carries a rules module and nothing that works without it.
+fn is_only_a_module(module: &oag_mod::Mod) -> bool {
+    module
+        .manifest
+        .extension
+        .as_ref()
+        .is_some_and(|e| e.rules.is_some())
+        && module.files_under("tracks", "toml").is_empty()
+        && module.files_under("campaigns", "toml").is_empty()
+        && !super::has_fallback_entries(module)
+}
+
+/// The load report's line for a simulation module this build does not run.
+pub(super) fn unrunnable_line(id: &str) -> String {
+    format!(
+        "mod {id}: its simulation module does not run, this build has no `extensions` feature \
+         (on by default; off on the web and iOS, or with `OAG_NO_EXTENSIONS`/\
+         `--no-default-features`)"
+    )
 }

@@ -36,11 +36,6 @@ impl Origin {
     }
 }
 
-/// What a zip is read through: a file, or the bytes of one.
-trait ZipSource: Read + Seek + Send + std::fmt::Debug {}
-
-impl<T: Read + Seek + Send + std::fmt::Debug> ZipSource for T {}
-
 /// The files of one mod. A clone reads the same files.
 #[derive(Debug, Clone)]
 pub struct Container {
@@ -53,7 +48,7 @@ pub struct Container {
 enum Kind {
     Folder(PathBuf),
     Zip {
-        archive: Arc<Mutex<ZipArchive<Box<dyn ZipSource>>>>,
+        source: ZipSource,
         /// Entry names as the zip spells them, files only.
         entries: Vec<String>,
         /// A single wrapping directory (`mymod/`) the zip's author zipped the
@@ -61,6 +56,15 @@ enum Kind {
         prefix: String,
     },
     Memory(&'static [(&'static str, &'static [u8])]),
+}
+
+#[derive(Debug, Clone)]
+enum ZipSource {
+    File(Arc<Mutex<ZipArchive<BufReader<File>>>>),
+    /// A zip held in memory, opened afresh for each read so no lock is held:
+    /// the web build reads from the page's thread and a worker, and the page's
+    /// thread may not wait.
+    Bytes(Arc<[u8]>),
 }
 
 fn clean(origin: &str, name: &str) -> Result<String, Error> {
@@ -106,7 +110,14 @@ impl Container {
         } else {
             Origin::Zip
         };
-        Self::zip(label, origin, Box::new(BufReader::new(file)))
+        let mut archive = open_zip(&label, BufReader::new(file))?;
+        let entries = entry_names(&label, &mut archive)?;
+        Ok(Self::zip(
+            label,
+            origin,
+            ZipSource::File(Arc::new(Mutex::new(archive))),
+            entries,
+        ))
     }
 
     /// A `.zip` held in memory, for a build with no file system to read one from.
@@ -114,37 +125,28 @@ impl Container {
     /// # Errors
     ///
     /// The zip's directory will not read.
-    pub fn zip_bytes(label: &str, bytes: Vec<u8>) -> Result<Self, Error> {
-        Self::zip(label.to_string(), Origin::Zip, Box::new(Cursor::new(bytes)))
+    pub fn zip_bytes(label: &str, bytes: Arc<[u8]>) -> Result<Self, Error> {
+        let mut archive = open_zip(label, Cursor::new(bytes.clone()))?;
+        let entries = entry_names(label, &mut archive)?;
+        Ok(Self::zip(
+            label.to_string(),
+            Origin::Zip,
+            ZipSource::Bytes(bytes),
+            entries,
+        ))
     }
 
-    fn zip(label: String, origin: Origin, source: Box<dyn ZipSource>) -> Result<Self, Error> {
-        let archive = ZipArchive::new(source).map_err(|source| Error::Zip {
-            origin: label.clone(),
-            source,
-        })?;
-        let entries: Vec<String> = archive
-            .file_names()
-            .filter_map(|name| match name {
-                Ok(name) if name.ends_with('/') => None,
-                Ok(name) => Some(Ok(name.into_owned())),
-                Err(source) => Some(Err(source)),
-            })
-            .collect::<Result<_, _>>()
-            .map_err(|source| Error::Zip {
-                origin: label.clone(),
-                source,
-            })?;
+    fn zip(label: String, origin: Origin, source: ZipSource, entries: Vec<String>) -> Self {
         let prefix = wrapper(&entries);
-        Ok(Self {
+        Self {
             label,
             origin,
             kind: Kind::Zip {
-                archive: Arc::new(Mutex::new(archive)),
+                source,
                 entries,
                 prefix,
             },
-        })
+        }
     }
 
     /// Files compiled into the binary, as `(path, bytes)`.
@@ -226,27 +228,18 @@ impl Container {
                     source,
                 }),
             },
-            Kind::Zip {
-                archive, prefix, ..
-            } => {
+            Kind::Zip { source, prefix, .. } => {
                 let full = format!("{prefix}{name}");
-                let mut archive = archive.lock().unwrap_or_else(|p| p.into_inner());
-                let mut entry = match archive.by_name(&full) {
-                    Ok(entry) => entry,
-                    Err(zip::result::ZipError::FileNotFound) => return Ok(None),
-                    Err(source) => {
-                        return Err(Error::Zip {
-                            origin: self.label.clone(),
-                            source,
-                        });
+                match source {
+                    ZipSource::File(archive) => {
+                        let mut archive = archive.lock().unwrap_or_else(|p| p.into_inner());
+                        read_entry(&self.label, &mut archive, &full)
                     }
-                };
-                let mut bytes = Vec::new();
-                entry.read_to_end(&mut bytes).map_err(|source| Error::Io {
-                    origin: format!("{}: {full}", self.label),
-                    source,
-                })?;
-                Ok(Some(bytes))
+                    ZipSource::Bytes(bytes) => {
+                        let mut archive = open_zip(&self.label, Cursor::new(bytes.clone()))?;
+                        read_entry(&self.label, &mut archive, &full)
+                    }
+                }
             }
             Kind::Memory(files) => Ok(files
                 .iter()
@@ -254,6 +247,56 @@ impl Container {
                 .map(|(_, bytes)| bytes.to_vec())),
         }
     }
+}
+
+fn open_zip<R: Read + Seek>(label: &str, source: R) -> Result<ZipArchive<R>, Error> {
+    ZipArchive::new(source).map_err(|source| Error::Zip {
+        origin: label.to_string(),
+        source,
+    })
+}
+
+/// The zip's file entries, as it spells them.
+fn entry_names<R: Read + Seek>(
+    label: &str,
+    archive: &mut ZipArchive<R>,
+) -> Result<Vec<String>, Error> {
+    archive
+        .file_names()
+        .filter_map(|name| match name {
+            Ok(name) if name.ends_with('/') => None,
+            Ok(name) => Some(Ok(name.into_owned())),
+            Err(source) => Some(Err(source)),
+        })
+        .collect::<Result<_, _>>()
+        .map_err(|source| Error::Zip {
+            origin: label.to_string(),
+            source,
+        })
+}
+
+/// One entry's bytes, or `None` when the zip has none by that name.
+fn read_entry<R: Read + Seek>(
+    label: &str,
+    archive: &mut ZipArchive<R>,
+    full: &str,
+) -> Result<Option<Vec<u8>>, Error> {
+    let mut entry = match archive.by_name(full) {
+        Ok(entry) => entry,
+        Err(zip::result::ZipError::FileNotFound) => return Ok(None),
+        Err(source) => {
+            return Err(Error::Zip {
+                origin: label.to_string(),
+                source,
+            });
+        }
+    };
+    let mut bytes = Vec::new();
+    entry.read_to_end(&mut bytes).map_err(|source| Error::Io {
+        origin: format!("{label}: {full}"),
+        source,
+    })?;
+    Ok(Some(bytes))
 }
 
 /// The one directory every entry sits under, when the manifest is under it and

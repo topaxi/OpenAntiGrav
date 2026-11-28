@@ -1,7 +1,7 @@
 //! Finding mods on disk, and loading what is found.
 
 use std::path::{Path, PathBuf};
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 
 use crate::{Error, MANIFEST, Mod, texture_pack};
 
@@ -196,7 +196,7 @@ pub struct Loaded {
 /// A `.zip` a build was handed in memory, named as its file would be.
 struct Packaged {
     name: String,
-    bytes: Vec<u8>,
+    bytes: Arc<[u8]>,
 }
 
 /// What [`register_packaged`] was handed. Written before boot and only read after.
@@ -211,7 +211,7 @@ pub fn register_packaged(name: &str, bytes: Vec<u8>) {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .push(Packaged {
             name: name.to_string(),
-            bytes,
+            bytes: bytes.into(),
         });
 }
 
