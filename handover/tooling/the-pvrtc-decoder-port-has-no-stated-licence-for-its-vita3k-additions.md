@@ -11,8 +11,8 @@ size: S (30)
 
 `crates/texture/src/pvrtc.rs` ports Vita3K's `vita3k/renderer/src/texture/pvrt-dec.cpp`.
 The file's header is Imagination Technologies' MIT notice and says the PVRT2 path is by the
-Vita3K team; the repository as a whole is GPL-2.0, and no licence is stated for those
-additions. The LICENCES screen reproduces the MIT notice
+Vita3K team; the repository's `COPYING.txt` is the GNU GPL version 2 (read at `master`,
+2026-11-28), and no licence is stated for those additions. The LICENCES screen reproduces the MIT notice
 ([licences](../../docs/tools/licences.md)); whether that is enough is not for a lane to decide.
 
 ## Next Steps

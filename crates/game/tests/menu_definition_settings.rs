@@ -1169,13 +1169,13 @@ fn every_settings_row_is_one_the_game_seeds() {
             // (`oag_game::mods::resupply_switch`), not from a key of its own. The MODS list's
             // template row is replaced by one row per mod, each holding that mod's switch
             // (`oag_game::mods::expand`).
-            // The BENCHMARK OPTIONS rows are one run's own and never a setting: the session holds
-            // and seeds them each time the page opens (`Session::open_benchmark_options`).
+            // BENCHMARK OPTIONS rows are seeded when that page opens, and store nothing; a
+            // LICENCES row only opens a text (`oag_ui_screens::licences`).
             if PILOT_EDITOR_ROWS.contains(&setting)
                 || setting.starts_with("benchmark.")
                 || setting == oag_game::mods::SELECTED
                 || setting == oag_game::mods::ENABLED
-                || setting == oag_game::mods::ITEM
+                || [oag_game::mods::ITEM, oag_ui_screens::licences::ITEM].contains(&setting)
                 || setting == oag_game::replays::page::SELECTED
                 || setting == oag_game::music_pool::TEMPLATE
                 || oag_game::settings::web::WEB_ONLY_ROWS.contains(&setting)

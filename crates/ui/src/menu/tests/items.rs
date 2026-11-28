@@ -172,6 +172,16 @@ fn only_an_item_with_two_values_offers_step_arrows() {
     assert!(!offers("c"), "a single value does not");
 }
 
+/// Left and right on an item with one value change nothing and report nothing, which would
+/// otherwise reach the settings.
+#[test]
+fn stepping_an_item_with_one_value_reports_no_change() {
+    let mut menu = entered(&FOUR, "c");
+    for button in [Button::Left, Button::Right] {
+        assert_eq!(press(&mut menu, &[button]), []);
+    }
+}
+
 #[test]
 fn the_footer_names_square_only_on_a_row_it_toggles() {
     let mut menu = entered(&FOUR, "a");

@@ -29,7 +29,6 @@ workspace = true
 
 [dev-dependencies]
 oag-assets.workspace = true
-oag-schema = { workspace = true, features = ["validate"] }
 oag-testdata.workspace = true
 
 [[test]]
