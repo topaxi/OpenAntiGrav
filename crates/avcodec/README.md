@@ -1,11 +1,11 @@
 # oag-avcodec
 
-A **trial**, off by default: FFmpeg's `libavcodec`, built from an unmodified,
-hash-pinned release tarball (LGPL configuration, only the decoders asked for)
-and linked in process. Nothing in the game uses it yet; the numbers are in
-`docs/formats/atrac3plus.md`.
+FFmpeg's `libavcodec`, built from an unmodified, hash-pinned release tarball
+(LGPL configuration, only the decoders asked for) and linked in process
+(`docs/formats/atrac3plus.md`, "libavcodec in process").
 
-Enable with `--features libavcodec`; without it the crate is empty and needs no
-C toolchain. It is the one crate here with `unsafe` for an FFI: a small C shim
+The code is behind the `libavcodec` feature; without it the crate is empty and
+needs no C toolchain. It is a leaf: it depends on no workspace crate (its tests
+do), and it is the one place with `unsafe` for an FFI. A small C shim
 (`shim/oag_av.c`) owns every FFmpeg struct, and Rust sees only opaque pointers
-and plain buffers. It depends on no workspace crate.
+and plain buffers.

@@ -131,7 +131,7 @@ fn check_riff(label: &str, riff: &[u8], census: &mut Census) {
     let format = at3::describe(riff).expect("a RIFF").format;
     let cache = scratch::dir("avcodec-census");
     let theirs = at3::decode(riff, cache.path()).expect("the ffmpeg child decodes");
-    compare(label, riff_data(riff), format, &theirs);
+    compare(&format!("{label} [riff]"), riff_data(riff), format, &theirs);
     census.riff += 1;
     census.frames += theirs.samples.len() / usize::from(theirs.channels);
 }
@@ -148,7 +148,8 @@ fn check_pmf(label: &str, movie: &[u8], census: &mut Census) {
     let cache = scratch::dir("avcodec-census");
     let theirs =
         at3::decode_frames(&blocks, format, cache.path()).expect("the ffmpeg child decodes");
-    compare(label, &blocks, format, &theirs);
+    let label = format!("{label} [movie {block_align}]");
+    compare(&label, &blocks, format, &theirs);
     census.movies_with_audio += 1;
     census.frames += theirs.samples.len() / usize::from(theirs.channels);
 }

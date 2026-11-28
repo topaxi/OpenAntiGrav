@@ -105,6 +105,11 @@ field with, rather than the one constant it used to copy off `SND0.AT3` - see
 | 560 | 2 | 28 `Data.wad` entries, and 7 movies | `0x2845` |
 | 744 | 2 | `Intro.PMF` and `Tutorial.PMF` | `0x285c` |
 
+A census on 2026-11-28 ([atrac3plus.md](atrac3plus.md#libavcodec-in-process))
+found **ten** Pulse `Data.wad` movies that declare audio, on both pressings
+(entries 440 to 449): eight at 560 and two at 744. The "7 movies" in the table
+and "nine movies" below are one short.
+
 ### What pins it down
 
 - **`Intro.PMF`'s 323 payload pointers all land on a sync word**, 323 out of

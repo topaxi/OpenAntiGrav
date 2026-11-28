@@ -8,6 +8,7 @@ repository.workspace = true
 rust-version.workspace = true
 # The build runs FFmpeg's configure and links native libraries.
 links = "oag_avcodec_ffmpeg"
+autotests = false
 
 [features]
 default = []
@@ -31,3 +32,7 @@ oag-video.workspace = true
 
 [lints]
 workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
