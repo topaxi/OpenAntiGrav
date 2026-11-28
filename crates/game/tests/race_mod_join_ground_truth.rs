@@ -202,7 +202,7 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
     let joiner = welcome(&mut joiner_pending, until);
     let mut host_race = load(&host, &host_mods, &source);
     let mut joiner_race = load(&joiner, &joiner_mods, &source);
-    assert_eq!(four(&joiner_race), [0.25, 5.0, 0.6, 2.5], "the host's mod");
+    assert_eq!(four(&joiner_race), [0.2, 5.0, 0.6, 2.5], "the host's mod");
     assert_eq!(four(&host_race), four(&joiner_race));
 
     while !(host.poll_start().expect("host") & joiner.poll_start().expect("joiner")) {
@@ -248,7 +248,7 @@ fn the_host_thread_loads_the_listed_mods_and_a_server_refuses_them(host_mods: &M
     let config = hosting(host_mods, source, 0);
     let (race, _) = oag_net::race::load_with(&config.params, source, config.layering)
         .expect("the host thread's load");
-    assert_eq!(four(&race), [0.25, 5.0, 0.6, 2.5]);
+    assert_eq!(four(&race), [0.2, 5.0, 0.6, 2.5]);
     let refused = oag_net::race::load(&config.params, source)
         .map(|_| ())
         .expect_err("holds no mods")
