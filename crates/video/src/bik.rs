@@ -106,6 +106,18 @@ pub enum Error {
         /// Bytes supplied.
         got: usize,
     },
+    /// A track number past the header's own count.
+    NoSuchTrack {
+        /// The track asked for, counted from zero.
+        track: usize,
+        /// Tracks the header declares.
+        tracks: usize,
+    },
+    /// A frame whose offsets or chunk lengths run outside the blob.
+    FrameTruncated {
+        /// The frame, counted from zero.
+        frame: usize,
+    },
 }
 
 impl std::fmt::Display for Error {
@@ -122,6 +134,10 @@ impl std::fmt::Display for Error {
             Self::HeaderTruncated { want, got } => {
                 write!(f, "declares a {want}-byte header in {got} byte(s)")
             }
+            Self::NoSuchTrack { track, tracks } => {
+                write!(f, "has no audio track {track}: it declares {tracks}")
+            }
+            Self::FrameTruncated { frame } => write!(f, "frame {frame} runs outside the file"),
         }
     }
 }
@@ -341,6 +357,56 @@ pub fn first_frame_offset(blob: &[u8], header: &Header) -> Option<usize> {
         return None;
     }
     Some(le::u32_at(blob, at)? as usize & !1)
+}
+
+/// One audio track's packets in frame order, the way FFmpeg's `bink` demuxer
+/// cuts them for its decoder (`docs/formats/bik.md`, "Audio packets").
+///
+/// Each frame begins with one chunk per audio track, in the header's order: a
+/// `u32` length, then that many bytes, the first four of which are the
+/// decoded length the decoder reads past. A chunk shorter than that word is no
+/// packet. The picture follows and is not read.
+///
+/// # Errors
+///
+/// A track the header does not declare, or offsets and lengths that leave the
+/// blob.
+pub fn audio_packets<'a>(
+    blob: &'a [u8],
+    header: &Header,
+    track: usize,
+) -> Result<Vec<&'a [u8]>, Error> {
+    if track >= header.audio.len() {
+        return Err(Error::NoSuchTrack {
+            track,
+            tracks: header.audio.len(),
+        });
+    }
+    let table = FIXED_HEADER_LEN + 12 * header.audio.len();
+    let mut packets = Vec::with_capacity(header.frame_count);
+    for frame in 0..header.frame_count {
+        let truncated = Error::FrameTruncated { frame };
+        let offset = |index: usize| le::u32_at(blob, table + 4 * index).map(|v| v as usize & !1);
+        let (Some(start), Some(end)) = (offset(frame), offset(frame + 1)) else {
+            return Err(truncated);
+        };
+        let Some(mut rest) = blob.get(start..end) else {
+            return Err(truncated);
+        };
+        for index in 0..=track {
+            let Some(len) = le::u32_at(rest, 0).map(|v| v as usize) else {
+                return Err(truncated);
+            };
+            let Some(chunk) = rest.get(4..4 + len) else {
+                return Err(truncated);
+            };
+            if index == track && len >= 4 {
+                packets.push(chunk);
+            }
+            rest = &rest[4 + len..];
+        }
+    }
+    Ok(packets)
 }
 
 #[cfg(test)]

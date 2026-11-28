@@ -1,12 +1,12 @@
-//! ATRAC3+, decoded out of process and cached.
+//! ATRAC3+, decoded once and cached.
 //!
-//! Almost every sound on the PSP disc is ATRAC3+ and nothing in this workspace
-//! can decode one. [ADR-0019](../../../docs/architecture/adr/0019-atrac3plus-out-of-process.md)
-//! settled how that is answered, and it is the answer H.264 already has in
-//! `oag_game::movie`: shell out to `ffmpeg` once, keep the result under
-//! `data/cache/`, read the cache every time after. GStreamer was measured first
-//! and cannot do it at all - not one of 1,401 installed elements advertises
-//! `atrac3plus` caps, because gst-libav's codec map has no entry for it.
+//! Almost every sound on the PSP disc is ATRAC3+. It is decoded by FFmpeg's
+//! `libavcodec` in process where the build links it ([`crate::inprocess`],
+//! [ADR-0101](../../../docs/architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)),
+//! else, and when that fails, by the `ffmpeg` executable
+//! ([ADR-0019](../../../docs/architecture/adr/0019-atrac3plus-out-of-process.md)).
+//! The result is kept under `data/cache/` and read from there every time
+//! after, whichever decoder wrote it.
 //!
 //! **A missing `ffmpeg` is never fatal.** It comes back as an error naming the
 //! tool, and the caller turns that into silence plus a line on stdout, exactly
@@ -27,7 +27,7 @@
 //!
 //! # What the cache is keyed by
 //!
-//! The **content** of the bytes handed to `ffmpeg`, not a name or an archive
+//! The **content** of the RIFF to be decoded, not a name or an archive
 //! offset. `oag_game::movie` keys on `{name hash}-{size}` because a movie is
 //! always addressed by a WAD name; a sound may arrive wrapped, from a demux, or
 //! straight off the disc, and only the bytes themselves distinguish those. It
@@ -38,7 +38,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 #[cfg(not(target_arch = "wasm32"))]
-use log::debug;
+use log::{debug, warn};
 use oag_core::hash::StateHasher;
 
 /// Decoded interleaved samples and what they are.
@@ -144,13 +144,14 @@ const HEADER_LEN: usize = 12 + 8 + FMT_LEN as usize + 8;
 
 /// Decodes a RIFF-wrapped ATRAC3+ file, through the cache.
 ///
-/// This is a `Data.wad` entry exactly as it is stored - the disc's own
-/// container, handed to `ffmpeg` unaltered.
+/// This is a `Data.wad` entry exactly as it is stored, the disc's own
+/// container.
 ///
 /// # Errors
 ///
-/// A blob that is not a RIFF/WAVE with a readable `fmt ` chunk, an `ffmpeg`
-/// that is absent or fails, or a cache file that will not write or read back.
+/// A blob that is not a RIFF/WAVE with a readable `fmt ` chunk, a decode that
+/// fails (in process and then, as the fallback, an `ffmpeg` that is absent or
+/// fails), or a cache file that will not write or read back.
 pub fn decode(at3: &[u8], cache_dir: &Path) -> Result<Pcm> {
     let format = read_format(at3)?;
     decode_riff(at3, format, cache_dir)
@@ -169,8 +170,8 @@ pub fn decode(at3: &[u8], cache_dir: &Path) -> Result<Pcm> {
 ///
 /// # Errors
 ///
-/// As [`decode`]: a blob that is not a readable RIFF/WAVE, an `ffmpeg` that is
-/// absent or fails, or a cache file that will not write.
+/// As [`decode`]: a blob that is not a readable RIFF/WAVE, a decode that
+/// fails, or a cache file that will not write.
 pub fn ensure_cached(at3: &[u8], cache_dir: &Path) -> Result<PathBuf> {
     let format = read_format(at3)?;
     let out = cache_path(at3, format, cache_dir);
@@ -443,12 +444,97 @@ fn transcode(riff: &[u8], out: &Path, format: Format) -> Result<()> {
         return Err(NoDecoderHere.into());
     }
     #[cfg(not(target_arch = "wasm32"))]
-    transcode_with_ffmpeg(riff, out, format)
+    {
+        if crate::inprocess::AVAILABLE && is_atrac3plus(riff) {
+            match transcode_in_process(riff, out, format) {
+                Ok(()) => return Ok(()),
+                Err(e) => warn!(
+                    "libavcodec could not decode {}, so ffmpeg is tried: {e:#}",
+                    out.display()
+                ),
+            }
+        }
+        transcode_with_ffmpeg(riff, out, format)
+    }
 }
 
-/// The music this module decodes cannot be decoded where the game runs: in a
-/// browser there is no `ffmpeg` to run, and no Rust ATRAC3+ decoder exists
-/// (the decision on one is deferred). The music stays absent, never faked; a
+#[cfg(not(target_arch = "wasm32"))]
+fn transcode_in_process(riff: &[u8], out: &Path, format: Format) -> Result<()> {
+    let blocks = data_chunk(riff).context("no data chunk")?;
+    let pcm = crate::inprocess::atrac3p(blocks, format)?;
+    write_cache(out, &pcm)?;
+    debug!(
+        "decoded {} samples with libavcodec in process into {}",
+        pcm.samples.len(),
+        out.display()
+    );
+    Ok(())
+}
+
+/// Writes decoded samples to their cache file, atomically: a half-written file
+/// can be a whole number of frames, which [`read_cached`] would play short.
+///
+/// # Errors
+///
+/// A directory or a file that will not write.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn write_cache(out: &Path, pcm: &Pcm) -> Result<()> {
+    if let Some(dir) = out.parent() {
+        std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+    }
+    let bytes: Vec<u8> = pcm.samples.iter().flat_map(|s| s.to_le_bytes()).collect();
+    oag_io::write_bytes(out, bytes).with_context(|| format!("writing {}", out.display()))
+}
+
+/// [`decode`] through the `ffmpeg` executable only, whatever this build links:
+/// what the in-process decode is compared against.
+///
+/// # Errors
+///
+/// As [`decode`].
+#[cfg(not(target_arch = "wasm32"))]
+pub fn decode_with_ffmpeg(riff: &[u8], cache_dir: &Path) -> Result<Pcm> {
+    let format = read_format(riff)?;
+    let out = cache_path(riff, format, cache_dir);
+    if read_cached(&out, format).is_none() {
+        transcode_with_ffmpeg(riff, &out, format)?;
+    }
+    read_cached(&out, format)
+        .with_context(|| format!("{} decoded to nothing usable", out.display()))
+}
+
+/// Whether the `fmt ` chunk's subformat says ATRAC3+: [`describe`] takes any
+/// RIFF/WAVE, and only this one is the in-process decoder's.
+#[must_use]
+pub fn is_atrac3plus(blob: &[u8]) -> bool {
+    chunk(blob, b"fmt ").is_some_and(|fmt| fmt.get(24..40) == Some(&ATRAC3PLUS_GUID[..]))
+}
+
+/// The `data` chunk's body, as much of it as the blob holds.
+#[must_use]
+pub fn data_chunk(blob: &[u8]) -> Option<&[u8]> {
+    chunk(blob, b"data")
+}
+
+/// A top-level RIFF chunk's body, cut at the end of the blob.
+fn chunk<'a>(blob: &'a [u8], wanted: &[u8; 4]) -> Option<&'a [u8]> {
+    if blob.len() < 12 || !blob.starts_with(b"RIFF") || &blob[8..12] != b"WAVE" {
+        return None;
+    }
+    let mut at = 12usize;
+    while at + 8 <= blob.len() {
+        let len = u32::from_le_bytes(blob[at + 4..at + 8].try_into().ok()?) as usize;
+        if &blob[at..at + 4] == wanted {
+            return Some(&blob[at + 8..(at + 8).saturating_add(len).min(blob.len())]);
+        }
+        at = at.checked_add(8 + len + (len & 1))?;
+    }
+    None
+}
+
+/// The music this module decodes cannot be decoded where the game runs: a
+/// browser has no `ffmpeg` to run, and the web build links no `libavcodec`
+/// (ADR-0101 leaves the web for later). The music stays absent, never faked; a
 /// caller tells this apart with `downcast_ref` to say so once rather than per
 /// track. See docs/tools/web.md, "Sound".
 #[derive(Debug, Clone, Copy)]
@@ -604,9 +690,8 @@ fn run_ffmpeg(input: &Path, output: &Path, format: Format) -> Result<()> {
             String::from_utf8_lossy(&done.stderr).trim()
         ),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => bail!(
-            "ffmpeg is not on PATH. Pulse's and Pure's music is decoded by ffmpeg: \
-             install it to hear that soundtrack; without it the game still runs, in \
-             silence"
+            "ffmpeg is not on PATH. Install it to hear Pulse's and Pure's soundtrack; \
+             without it the game still runs, in silence"
         ),
         Err(e) => Err(e).context("running ffmpeg"),
     }

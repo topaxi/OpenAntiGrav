@@ -1,5 +1,5 @@
-//! Trial: FFmpeg's `libavcodec`, linked in process
-//! (`docs/formats/atrac3plus.md`, "libavcodec in process").
+//! FFmpeg's `libavcodec`, linked in process: ATRAC3+ and Bink audio
+//! (`docs/formats/atrac3plus.md`, "libavcodec in process"; ADR-0101).
 //!
 //! Empty unless the `libavcodec` feature is on.
 #![cfg(feature = "libavcodec")]
@@ -42,6 +42,11 @@ unsafe extern "C" {
     ) -> c_int;
     fn oag_av_close(decoder: *mut RawDecoder);
 }
+
+/// Whether the linked build has FFmpeg's assembly, which bit-identity with the
+/// `ffmpeg` executable on x86-64 depends on. `false` only for an x86-64 build
+/// made without NASM.
+pub const HAS_ASSEMBLY: bool = matches!(env!("OAG_AVCODEC_X86ASM").as_bytes(), b"1");
 
 /// Floats one `receive` may write: four times ATRAC3+'s 2,048 samples of 8 channels.
 const FRAME_CAP: usize = 4 * 2048 * 8;
@@ -224,6 +229,40 @@ pub fn decode_atrac3p(
     let mut out = Vec::new();
     for block in blocks.chunks_exact(size) {
         decoder.decode_packet(block, &mut out)?;
+    }
+    decoder.finish(&mut out)?;
+    Ok(out)
+}
+
+/// Decodes one Bink audio track to interleaved floats.
+///
+/// `extradata` is the file's first four bytes (the `BIK` magic and revision),
+/// which is what FFmpeg's `bink` demuxer hands its audio decoder, and
+/// `packets` are the track's chunks in frame order, each starting with its
+/// 32-bit decoded-length word.
+///
+/// # Errors
+///
+/// A geometry or a packet the decoder refuses.
+pub fn decode_bink_audio<'a>(
+    dct: bool,
+    channels: u16,
+    sample_rate: u32,
+    extradata: &[u8],
+    packets: impl IntoIterator<Item = &'a [u8]>,
+) -> Result<Vec<f32>, Error> {
+    let name = if dct {
+        c"binkaudio_dct"
+    } else {
+        c"binkaudio_rdft"
+    };
+    let mut decoder = AudioDecoder::open(name, channels, sample_rate, 0, extradata)?;
+    let mut out = Vec::new();
+    for packet in packets {
+        // An empty packet is the flush request, never data.
+        if !packet.is_empty() {
+            decoder.decode_packet(packet, &mut out)?;
+        }
     }
     decoder.finish(&mut out)?;
     Ok(out)

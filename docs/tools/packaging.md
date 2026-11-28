@@ -257,7 +257,11 @@ $ ldd target/release/oag-game
   at runtime, so they come from the host - which is required, not merely
   convenient: the Vulkan loader has to find the host's ICD (RADV on the Deck)
   and a bundled loader would not.
-- **`ffmpeg` is a process, not a library.** The first run transcodes the intro
+- **FFmpeg's `libavcodec` is linked** into the Linux binary for ATRAC3+ and Bink
+  audio ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md),
+  LICENCES screen). The container builds it from its pinned tarball with `make`
+  and NASM.
+- **The `ffmpeg` executable is still a process, not bundled.** The first run transcodes the intro
   through it (see [ADR-0008](../architecture/adr/0008-av1-movie-cache.md)); a
   machine without `ffmpeg` still boots, plays and races, just without a picture
   during the intro. `--no-video` skips the transcode outright.

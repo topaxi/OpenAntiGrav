@@ -917,8 +917,8 @@ that case a frame counter is drawn over the movie, because forty seconds of blac
 screen is otherwise indistinguishable from a hang; `--overlay` turns it on when
 there *is* a picture, which is how the pacing above was checked frame by frame.
 
-Audio is **not** played. ATRAC3+ needs a decoder we do not have, and the demuxer
-hands the frames over intact for whenever we do.
+Audio is played: the demuxer hands the ATRAC3+ frames over intact and
+`oag_music::at3` decodes them.
 
 ## The Language Selection screen
 

@@ -7,23 +7,19 @@
 //! # Why this one does not go through `ffmpeg`
 //!
 //! `ffmpeg` is what we reach for when there is nothing to implement against and
-//! no light dependency to take: ATRAC3+, which [ADR-0019] puts out of process
-//! for exactly that reason, and the video path. MP3 is neither. Decoding it
-//! here means **Wipeout HD's music plays on a machine with no `ffmpeg`
-//! installed**, which is a real difference to a player rather than a tidiness
-//! argument - the PSP titles degrade to silence there and say so, and HD does
-//! not have to.
+//! no light dependency to take: the video path, and ATRAC3+ where the build has
+//! no `libavcodec`. MP3 is neither. Decoding it here means **Wipeout HD's music
+//! plays on a machine with no `ffmpeg` installed**, on every target including
+//! web, which is a real difference to a player rather than a tidiness argument.
 //!
 //! # And no cache, for the same reason
 //!
-//! [`crate::at3`] writes decoded PCM to `data/cache/audio/` because an
-//! out-of-process `ffmpeg` run costs seconds. This decodes far faster than real
+//! [`crate::at3`] writes decoded PCM to `data/cache/audio/` because decoding
+//! its streams costs seconds. This decodes far faster than real
 //! time in process, so a cache would be a second copy of every track on disk to
 //! save a fraction of a second. [`describe`] is the part that had to stay
 //! cheap, because `crate::music` lists fifteen tracks at boot, and it reads the
 //! header alone and decodes nothing.
-//!
-//! [ADR-0019]: ../../../docs/architecture/adr/0019-atrac3plus-out-of-process.md
 
 use anyhow::Result;
 use symphonia::core::formats::{FormatReader, Track};

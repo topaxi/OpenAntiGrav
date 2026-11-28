@@ -44,9 +44,9 @@ yourself" below).
 Recommended, any desktop: install **`ffmpeg`** (Linux: `sudo apt install ffmpeg`,
 `sudo dnf install ffmpeg`, `sudo pacman -S ffmpeg`; macOS: `brew install ffmpeg`;
 Windows: `winget install ffmpeg`, then open a new terminal so it is on `PATH`).
-Without it the game skips each title's intro movie and **plays no music in
-Pulse or Pure** (2048, HD and Omega decode their music themselves). The
-game logs a `warn` line naming `ffmpeg` and otherwise works.
+Without it the game skips each title's intro movie, and on macOS and Windows
+**plays no music in Pulse or Pure** (Linux and Android decode every title's music
+themselves). The game logs a `warn` line naming `ffmpeg` and otherwise works.
 
 **Or let the game fetch it.** On Linux and Windows (x86-64 and AArch64), when
 there is no `ffmpeg` on `PATH` the front end asks once, naming the size and the
@@ -343,7 +343,7 @@ their own data, but only Pulse is close to finished: see [status](status.md).
 | The game list has your file dim, `NEEDS DISC KEY` | An encrypted PS3 disc. Give it the key (section 3). |
 | Your Omega `.pkg` is not listed | You need **both** the base and the update in the same folder. |
 | `NO DISC IMAGE FOUND`, but a `.pkg` is in the folder | Either a Vita `.pkg` (not supported yet: use a `.vpk` or unpacked folder) or an Omega base `.pkg` without its update `.pkg`. Neither is ever listed. |
-| No music / no intro | No `ffmpeg` on `PATH` (Pulse and Pure music and every intro movie need it): install it, see section 1. The game still plays. |
+| No music / no intro | No `ffmpeg` on `PATH` (every intro movie needs it, and on macOS and Windows so does Pulse and Pure music): install it, see section 1. The game still plays. |
 | Anything else | The log file has the detail: see "Where things are kept" below. Include it when you report a problem. |
 
 ## For the curious
@@ -367,10 +367,16 @@ System libraries the build and the program need:
 | What | Debian / Ubuntu | Arch |
 | --- | --- | --- |
 | C toolchain, `pkg-config` | `build-essential pkg-config` | `base-devel` |
+| FFmpeg's audio decoders, built in | `make curl xz-utils nasm` | `curl xz nasm` |
 | Gamepads | `libudev-dev` | `systemd-libs` |
 | Sound | `libasound2-dev` | `alsa-lib` |
 | Sound server client | `libpipewire-0.3-dev`, `libclang-dev` | `pipewire`, `clang` |
 | Graphics | a Vulkan driver, for example `mesa-vulkan-drivers` | `vulkan-radeon`, `vulkan-intel` or `nvidia-utils` |
+
+The build downloads FFmpeg's release tarball with `curl` and compiles it
+(about 20 s on a fast machine); `OAG_FFMPEG_TARBALL` names a copy you already
+have. Without `nasm` on x86-64 it warns and builds slower paths; without the
+others it fails. macOS and Windows with MSVC build without any of this.
 
 `libpipewire-0.3.so` is a hard link-time dependency: the program does not
 start at all without it ([packaging](../tools/packaging.md#what-is-bundled)).
@@ -382,8 +388,9 @@ Optional:
 - **`ffmpeg`** converts each game's intro movie the first time you boot a
   title. Without it the program logs one line, `ffmpeg is not installed, so
   the intro is skipped and movies show no picture`, skips the conversion, and
-  the intro is skipped straight to the menu, and Pulse's and Pure's music is
-  silent with a `warn` saying so; everything else works. With it the
+  the intro is skipped straight to the menu (on macOS and MSVC builds Pulse's
+  and Pure's music is silent too, with a `warn` saying so); everything else
+  works. With it the
   first Pulse boot spends about 80 seconds converting, once, and caches the
   result.
 - `just` runs the repository's recipes (`just play ...`). Not needed to play.

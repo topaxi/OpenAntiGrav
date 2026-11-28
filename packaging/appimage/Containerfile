@@ -27,7 +27,8 @@ FROM docker.io/library/debian:bookworm-slim
 # parse SPA's headers. Bookworm's PipeWire is 0.3.65, and both sys crates ask
 # for `0.3`/`0.2`, so the frozen version is new enough. g++ builds the one C++
 # dependency, `ctt-astcenc` (the texture compression encoder in oag-game); the
-# CHD reader, the AV1 decoder and wgpu are all Rust.
+# CHD reader, the AV1 decoder and wgpu are all Rust. make, nasm and xz-utils
+# build FFmpeg's libavcodec from its tarball (`oag-avcodec`, which curl fetches).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates \
@@ -39,7 +40,10 @@ RUN apt-get update \
         libclang-dev \
         libpipewire-0.3-dev \
         libudev-dev \
+        make \
+        nasm \
         pkg-config \
+        xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
 # CARGO_HOME has to be an ENV rather than a prefix on the RUN below: prefixing

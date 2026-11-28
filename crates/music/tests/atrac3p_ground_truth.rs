@@ -1,28 +1,50 @@
-//! The in-process `atrac3p` against today's `ffmpeg` child process, sample for
-//! sample, on every ATRAC3+ stream the four PSP discs ship
-//! (`docs/formats/atrac3plus.md`, "libavcodec in process").
+//! The in-process `atrac3p` the game decodes with against the `ffmpeg` child
+//! process, sample for sample, on every ATRAC3+ stream the four PSP discs ship
+//! (`docs/formats/atrac3plus.md`, "libavcodec in process"), and the game's own
+//! decode with no `ffmpeg` to be found.
 //!
 //! **`#[ignore]`d and never run in CI.** Needs a disc image and an `ffmpeg`.
-#![cfg(feature = "libavcodec")]
+//! Empty on a build without `libavcodec` (`oag_music::inprocess::AVAILABLE`).
+#![cfg(oag_libavcodec)]
+
+use std::process::Command;
 
 use oag_assets::Archive;
-use oag_avcodec::{decode_atrac3p, force_c_paths, to_s16};
 use oag_disc::DiscImage;
-use oag_music::at3;
+use oag_music::{at3, inprocess};
 use oag_testdata::scratch;
 use oag_video::pmf;
 
-/// The `data` chunk's body of a RIFF file.
-fn riff_data(riff: &[u8]) -> &[u8] {
-    let mut at = 12;
-    while at + 8 <= riff.len() {
-        let len = u32::from_le_bytes(riff[at + 4..at + 8].try_into().unwrap()) as usize;
-        if &riff[at..at + 4] == b"data" {
-            return &riff[at + 8..(at + 8 + len).min(riff.len())];
-        }
-        at += 8 + len + (len & 1);
+/// Sample counts, geometry and then every sample equal. Bit-identity on x86-64
+/// needs the assembly an `ffmpeg` is built with: a build without NASM is held
+/// to 1 LSB and says so.
+pub(crate) fn assert_matches_child(label: &str, ours: &at3::Pcm, theirs: &at3::Pcm) {
+    assert_eq!(
+        (ours.channels, ours.sample_rate),
+        (theirs.channels, theirs.sample_rate),
+        "{label}: geometry"
+    );
+    assert_eq!(
+        ours.samples.len(),
+        theirs.samples.len(),
+        "{label}: sample count"
+    );
+    let pairs = ours.samples.iter().zip(&theirs.samples);
+    let differing = pairs.clone().filter(|(a, b)| a != b).count();
+    let max = pairs
+        .map(|(a, b)| (i32::from(*a) - i32::from(*b)).abs())
+        .max()
+        .unwrap_or(0);
+    println!(
+        "{label}: {} samples, {differing} differ, max {max}",
+        ours.samples.len()
+    );
+    if inprocess::HAS_ASSEMBLY || !cfg!(target_arch = "x86_64") {
+        assert_eq!(differing, 0, "{label}: not bit-identical (max {max})");
+    } else {
+        println!("{label}: built without NASM, so held to 1 LSB only");
+        assert!(max <= 1, "{label}: max {max}");
     }
-    panic!("no data chunk");
 }
 
 /// A `.PMF`'s ATRAC3+ blocks with both container layers off, as
@@ -49,43 +71,14 @@ fn pmf_blocks(demuxed: &pmf::Demuxed) -> (Vec<u8>, u16) {
     (blocks, u16::try_from(stride - 8).unwrap())
 }
 
-/// Sample counts equal, then every sample equal; the message says how far off.
-fn assert_identical(label: &str, ours: &[i16], theirs: &[i16]) {
-    assert_eq!(ours.len(), theirs.len(), "{label}: sample count");
-    let differing = ours.iter().zip(theirs).filter(|(a, b)| a != b).count();
-    let max = ours
-        .iter()
-        .zip(theirs)
-        .map(|(a, b)| (i32::from(*a) - i32::from(*b)).abs())
-        .max()
-        .unwrap_or(0);
-    println!(
-        "{label}: {} samples, {differing} differ, max {max}",
-        ours.len()
-    );
-    assert_eq!(differing, 0, "{label}: not bit-identical (max {max})");
-}
-
 fn compare(label: &str, blocks: &[u8], format: at3::Format, theirs: &at3::Pcm) {
     // For measuring how much of a difference is SIMD: `ffmpeg -cpuflags 0`'s paths.
     if std::env::var_os("OAG_AVCODEC_C_PATHS").is_some() {
-        force_c_paths();
+        oag_avcodec::force_c_paths();
     }
-    let ours = decode_atrac3p(
-        blocks,
-        format.channels,
-        format.sample_rate,
-        format.block_align,
-    )
-    .unwrap_or_else(|e| panic!("{label}: {e}"));
-    let ours: Vec<i16> = ours.into_iter().map(to_s16).collect();
-    assert_eq!(
-        (theirs.channels, theirs.sample_rate),
-        (format.channels, format.sample_rate),
-        "{label}"
-    );
+    let ours = inprocess::atrac3p(blocks, format).unwrap_or_else(|e| panic!("{label}: {e:#}"));
     dump(label, blocks, format, theirs);
-    assert_identical(label, &ours, &theirs.samples);
+    assert_matches_child(label, &ours, theirs);
 }
 
 /// With `OAG_AVCODEC_DUMP=<dir>`, writes each stream's bare blocks and the
@@ -130,8 +123,13 @@ struct Census {
 fn check_riff(label: &str, riff: &[u8], census: &mut Census) {
     let format = at3::describe(riff).expect("a RIFF").format;
     let cache = scratch::dir("avcodec-census");
-    let theirs = at3::decode(riff, cache.path()).expect("the ffmpeg child decodes");
-    compare(&format!("{label} [riff]"), riff_data(riff), format, &theirs);
+    let theirs = at3::decode_with_ffmpeg(riff, cache.path()).expect("the ffmpeg child decodes");
+    let data = at3::data_chunk(riff).expect("a data chunk");
+    assert!(
+        at3::is_atrac3plus(riff),
+        "{label}: not told apart as ATRAC3+"
+    );
+    compare(&format!("{label} [riff]"), data, format, &theirs);
     census.riff += 1;
     census.frames += theirs.samples.len() / usize::from(theirs.channels);
 }
@@ -146,8 +144,8 @@ fn check_pmf(label: &str, movie: &[u8], census: &mut Census) {
         block_align,
     };
     let cache = scratch::dir("avcodec-census");
-    let theirs =
-        at3::decode_frames(&blocks, format, cache.path()).expect("the ffmpeg child decodes");
+    let theirs = at3::decode_with_ffmpeg(&at3::riff(&blocks, format), cache.path())
+        .expect("the ffmpeg child decodes");
     let label = format!("{label} [movie {block_align}]");
     compare(&label, &blocks, format, &theirs);
     census.movies_with_audio += 1;
@@ -251,5 +249,66 @@ fn every_pure_usa_stream_matches() {
             movies_with_audio: 8,
             frames: 209_078_272,
         }
+    );
+}
+
+/// Set in the copy of this binary that runs with no `ffmpeg` to be found.
+const NO_FFMPEG: &str = "OAG_TEST_NO_FFMPEG";
+
+/// `SND0.AT3` and `Intro.PMF`'s track through `at3`'s own entry points, in a
+/// process whose `PATH` holds nothing: the cache is fresh, so only the
+/// in-process decoder can answer, and unwiring it turns this red.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn the_game_path_decodes_atrac3plus_with_no_ffmpeg() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    if std::env::var_os(NO_FFMPEG).is_none() {
+        let empty = scratch::dir("avcodec-no-ffmpeg-path");
+        let name = std::thread::current()
+            .name()
+            .expect("a test thread has a name")
+            .to_string();
+        let status = Command::new(std::env::current_exe().expect("this binary"))
+            .args(["--exact", &name, "--include-ignored", "--nocapture"])
+            .env("PATH", empty.path())
+            .env(NO_FFMPEG, "1")
+            .status()
+            .expect("running this test again");
+        assert!(status.success(), "the decode without ffmpeg failed");
+        return;
+    }
+
+    assert!(oag_ffmpeg::is_missing(), "an ffmpeg is still reachable");
+    let mut disc = DiscImage::open(&image).expect("the disc opens");
+    let snd = disc
+        .entries()
+        .expect("the file list")
+        .iter()
+        .find(|e| e.path.to_ascii_uppercase().ends_with("SND0.AT3"))
+        .expect("SND0.AT3")
+        .clone();
+    let riff = disc.read_entry(&snd).expect("reads");
+    let cache = scratch::dir("avcodec-no-ffmpeg");
+    let pcm = at3::decode(&riff, cache.path()).expect("decodes with no ffmpeg");
+    assert!(pcm.samples.iter().any(|&s| s != 0), "not silence");
+
+    let spec = format!("{}:PSP_GAME/USRDIR/Data.wad", image.display());
+    let mut data = Archive::open(&spec).expect("opening Data.wad");
+    let movie = data.read_name(r"Data\Movies\Intro.PMF").expect("Intro.PMF");
+    let header = pmf::Header::parse(&movie).expect("a PSMF header");
+    let stream = header.audio.expect("an audio track");
+    let (blocks, block_align) = pmf_blocks(&pmf::demux(&movie).expect("demuxes"));
+    let format = at3::Format {
+        channels: u16::from(stream.channels),
+        sample_rate: stream.frequency_hz().expect("a known rate"),
+        block_align,
+    };
+    let pcm = at3::decode_frames(&blocks, format, cache.path()).expect("the movie track decodes");
+    assert_eq!(
+        pcm.samples.len(),
+        3_543_040,
+        "interleaved samples of Intro.PMF's audio"
     );
 }

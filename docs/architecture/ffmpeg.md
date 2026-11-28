@@ -1,8 +1,9 @@
 # ffmpeg: the resolver and the pinned download
 
-Pulse's and Pure's music (ATRAC3+), Bink movie audio and every movie transcode go through
-`ffmpeg` and `ffprobe` as child processes. `oag-ffmpeg` is the one place that
-finds them.
+Every movie transcode goes through `ffmpeg` and `ffprobe` as child processes, and
+so do ATRAC3+ (Pulse's and Pure's music) and Bink movie audio where the build has
+no `libavcodec` (macOS, Windows built with MSVC) or its decode fails. `oag-ffmpeg`
+is the one place that finds them.
 
 ## The resolver
 
@@ -10,7 +11,7 @@ finds them.
 downloaded copy, then none** (a bare name, so a missing tool fails with the
 `NotFound` each call site already reports). Nothing is latched, so a copy that
 arrives mid-session is used by the next decode. Call sites: `oag-music`'s
-`at3` (ATRAC9 and the MP4 AAC audio are decoded in process and never reach it), `oag-game`'s `movie::transcode`,
+`at3` (only as that fallback; ATRAC9 and the MP4 AAC audio never reach it), `oag-game`'s `movie::transcode`,
 `movie::container_audio`, `movie::mpeg2_ps` and `prefetch`. A system tool is
 never replaced; only `[ffmpeg] use_pinned = true` (config file, no menu row)
 makes the resolver prefer the pinned copy.
@@ -55,10 +56,15 @@ place only when all three are there. A mismatch, a cancel or an error leaves
 nothing behind. The simulation knows nothing of any of this.
 
 A movie transcode at boot happens before the offer, so the intro appears from the
-next launch; music is decoded when asked for, so it follows the download.
+next launch; music is decoded when asked for, so where it needs the executable it
+follows the download.
 
-## In-process codecs (`inprocess-audio`)
+## In-process codecs
 
-A stream a Rust decoder handles never calls the resolver. Adding a codec in
-process therefore needs no change here: it takes precedence per stream by not
-reaching `command`. The resolver stays for what is left (ATRAC3+, movies).
+A stream decoded in process never calls the resolver: the Rust decoders, and
+FFmpeg's own `libavcodec` for ATRAC3+ and Bink audio
+([ADR-0101](adr/0101-libavcodec-decodes-every-disc-codec-in-process.md),
+`docs/formats/atrac3plus.md`, "libavcodec in process"). A new codec therefore
+needs no change here: it takes precedence per stream by not reaching `command`.
+The resolver stays for movies, and for the audio fallback until a later change
+removes it.
