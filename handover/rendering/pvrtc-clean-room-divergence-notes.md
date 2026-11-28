@@ -1,9 +1,9 @@
 ---
-status: ready-to-wire
+status: measure
 titles: [2048]
 updated: 2026-11-28
-summary: "PVRTC decoder: slower than the one it replaced and panics on a zero size; Table 196 orientation is unmeasured"
-size: M (40)
+summary: "PVRTC decoder: Table 196 orientation (local palette mode, no shipped texel) is unmeasured"
+size: S (40)
 difficulty: medium (40)
 ---
 
@@ -78,14 +78,12 @@ of this reaches it.
 - Reach: 0. The 16 shipped levels with a side that is not a multiple of 4 all
   have that side under 8, and new and previous agree on such sizes.
 
-### D3. Zero width or height: new panics (fix)
+### D3. Zero width or height: fixed
 
-- Input: the crate-private decode of a 0x0, 0x8 or 8x0 level, any data.
-- Previous: `Some` of an empty vector. New: panics (division by zero).
-  Reference: not run, input outside the specification.
-- Out of specification (24.4: "greater than zero") and unreachable today: the only
-  caller takes its size from `Texture::level_size`, which floors each side at 1.
-- Wanted: no panic. An empty result or `None`, with a test.
+A zero side now decodes to `Some` of an empty vector, the previous decoder's
+answer (`a_zero_side_decodes_to_no_texels`; without the guard it panics on the
+division). Unreachable through `.gxt`: `Texture::level_size` floors each side
+at 1.
 
 ### D4. Fewer bytes than the word grid needs: new is right, nothing to fix
 
@@ -139,29 +137,35 @@ New and previous agree with each other on all of these.
 - A word grid with a side that is not a power of two (12x8): the reference
   differs from both. No shipped level has one.
 
-### D7. Speed: new is slower (fix)
+### D7. Speed: fixed
 
-Both decode all 8,430 base-package textures (51,619 levels) from memory, one
-thread, decode only, best of 5 each, turn about per level. Output is identical.
-24 cores, loaded.
+Every level of all five archives (10,442 textures, 63,615 levels) hashes the
+same as the decoder at `ad0e8d05d`. `random_surfaces_in_every_mode_decode_to_the_pinned_texels`
+pins the two modes the disc never reaches.
 
-| Build | Previous | New | New / previous | Per texture p5, median, p95 | Load average |
-| --- | ---: | ---: | ---: | --- | --- |
-| `test` profile (what `test-data` builds) | 12.3 s | 34.7 s | **2.8** | 1.9, 2.8, 3.4 | 31 to 48 |
-| `release` | 11.6 s | 21.0 s | **1.8** | 1.5, 1.8, 2.0 | 70 to 64 |
+Same method as before (base package, 8,430 textures, 51,619 levels from
+memory, one thread, `Texture::level_rgba`, best of 5, turn about), 2026-11-28,
+24 cores, load average 12 to 33:
 
-Split by level: mip 0 alone 9.3 against 26.0 s (`test`) and 8.9 against 15.9 s
-(`release`). Trust the ratios more than the seconds.
+| Build | `ad0e8d05d` | Now | Speedup | Needed to match previous |
+| --- | ---: | ---: | ---: | ---: |
+| `test` profile | 26.39 s | 6.47 s | 4.1 | 2.8 |
+| `release` | 11.51 s | 5.43 s | 2.1 | 1.8 |
+
+"Needed" is the new / previous ratio measured at load 31 to 70. The previous
+decoder was not run again, so "at least as fast as previous" rests on those
+ratios, not on a side by side run. Per-texture ratios were not re-measured.
+
+`every_shipped_gxt_parses_and_every_known_format_decodes`: 33.4 s to 12.6 s
+(five runs each, turn about, spread under 1 s, load average 7 to 10).
+
+What moved it, in order: the four channels of a colour in the 16-bit lanes of
+one `u64`; word wrap without a division; the mode chosen once per modulation
+pair, with a row copied at a time.
 
 ## Next Steps
 
-1. **Fixer lane, speed (D7).** Make the decode faster with byte-identical output:
-   hash every level of the corpus before and after. Target: `test` profile 34.7 s
-   to 17 s or less, `release` 21.0 s to 14 s or less on the same machine. Half a
-   day. Confidence the target is reachable: 40.
-2. **Same lane, one small item.** D3: no panic on a zero side, with a test.
-   Under an hour. Confidence 90.
-3. **Measure D5.** Write a PVR file holding D5's words and decompress it with
+1. **Measure D5.** Write a PVR file holding D5's words and decompress it with
    Imagination's `PVRTexToolCLI -d`. Its manual lists `-d` and the `PVRTC2_4`
    format; that its decompressor handles local palette mode is **not checked**,
    and the tool is not installed here. First decode the same four words with
