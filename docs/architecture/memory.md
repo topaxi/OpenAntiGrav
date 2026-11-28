@@ -409,6 +409,31 @@ python3 scripts/memwalk/desktop.py hd <out>/ours --gpu 1002:747e
 # then compare <out>/{main,ours}/profile/shots/{b,e}.png
 ```
 
+### After: the watch built from the race
+
+WATCH REPLAY now loads nothing: the watch borrows the finished race's scene and
+overlays and starts a race again from the same setup, whose view clones share the
+sound banks and particle library (`Arc`s) with the finished race
+([replays](../ui/replays.md), "WATCH REPLAY without a load"). The fallback above
+still runs for a network race and the web.
+
+Galaxy S21, `dist` APK of `watch-reuse-scene` (on `2a64f15fd`), media volume 0,
+the full-field walk (`set race.mode=single_race`, passed as `adb.py --walk`), three
+runs, all three through the viewer and back to the end menu with one race load each
+(the race's own) and ended by the walk's stop (`reason=10 (USER REQUESTED)`). The
+before column is "A full field on the S21" above.
+
+| HD/Fury, Single Race | pre | a | b | c | e | d | c before |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| resident + swap | 688 | 3411 | 3410 | 3493 (3452 to 3542) | 3416 | 950 | 4014 |
+| native heap alloc | 190 | 1044 | 1049 | 1131 | 1053 | 223 | 1591 |
+| GPU | 209 | 2221 | 2221 | 2258 | 2221 | 368 | 2335 |
+
+`VmHWM` 3340 to 3615 (before: 3604 to 3739). The watch costs **83 MiB** of
+resident plus swap over the end menu (b), against 625 before: 82 of native heap
+(the second race's simulation and view state) and 37 of GPU memory. The peak is
+now the race itself, not the watch.
+
 ### What holding the race would cost
 
 **The estimate made from the before numbers**: (b) minus the floor (d), the race itself being
@@ -505,11 +530,12 @@ python3 scripts/memwalk/tables.py <out>/1 <out>/2 <out>/3
   covers its memory. Measured on the way out of its end menu after a watch: HD
   sits at about 1030 MiB resident in the menus there, against 349 after
   `malloc_trim(0)`.
-- **A finished HD race held under its replay still costs about 650 MiB**, nearly
-  all heap: the race's sound banks and particle library, which the viewer's race
-  loads again ("After: the scene shed"). Sharing them between the two races is
-  the next lever if a smaller phone needs it; `graphics.texture_compression=astc`
-  is the other, for the GPU half. Neither is measured.
+- **A finished race under its replay shares its banks and particle library with
+  the watch** since WATCH REPLAY loads nothing ("After: the watch built from the
+  race"): the watch costs 83 MiB over the end menu on the S21 (HD, full field),
+  not about 650. The loading fallback (a network race, the web) still loads them
+  twice; `graphics.texture_compression=astc` is the lever left for the GPU half,
+  not measured.
 - **The S21's GPU figure stays about 350 MiB above (b) on the end menu after the
   pop of a Time Trial** (2221 against 1869) until the menus (303); after a Single
   Race it is back at (b) (2202), and the desktop's settles 31 above (b) once the
