@@ -1,7 +1,10 @@
 //! `oag-mod.toml`: who a mod is, and under what licence it travels.
 
 use oag_tables::pickup_look::{Colour, Icon, OddsRow, PickupLook};
+use oag_tables::weapons::patch::Patch as WeaponPatch;
 use serde::Deserialize;
+
+mod weapon_stats;
 
 /// The manifest's name at a mod's root.
 pub const MANIFEST: &str = "oag-mod.toml";
@@ -121,10 +124,14 @@ pub struct Manifest {
     /// Whether the mod is on until the player turns it off. `true` for every mod but a
     /// texture pack, which changes what a race looks like and starts off.
     pub default_enabled: bool,
-    /// `[mod] network-races`: whether the mod's fallback entries (`fallback/<title>/`) are
-    /// mounted in a LAN or online race and count in the network fingerprint. `true` when
-    /// absent; `false` for a mod whose entries serve only single-player races (ADR-0100).
+    /// `[mod] network-races`: whether the mod's fallback entries (`fallback/<title>/`) and
+    /// weapon-table patches apply in a LAN or online race and count in the network
+    /// fingerprint. `true` when absent; `false` for a mod that serves only single-player
+    /// races (ADR-0100).
     pub network_races: bool,
+    /// `[weapon-stats]`: attributes the mod sets on the weapon tables of its `titles`, in
+    /// table, weapon and attribute order.
+    pub weapon_stats: Vec<WeaponPatch>,
 }
 
 /// Where `[campaign-medals]` takes its atlas from.
@@ -244,6 +251,8 @@ struct File {
     pickup: Option<PickupTable>,
     #[serde(rename = "campaign-medals")]
     campaign_medals: Option<CampaignMedalsTable>,
+    #[serde(default, rename = "weapon-stats")]
+    weapon_stats: weapon_stats::Raw,
 }
 
 #[derive(Deserialize)]
@@ -779,6 +788,7 @@ impl Manifest {
             texture_pack,
             default_enabled,
             network_races: t.network_races.unwrap_or(true),
+            weapon_stats: weapon_stats::read(file.weapon_stats)?,
         })
     }
 

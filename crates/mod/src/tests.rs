@@ -707,3 +707,66 @@ fn a_pickup_title_row_overrides_the_icon_and_colour_it_names_and_inherits_the_re
     let missing = text.replace("icon = { mod = \"hd\" }", "icon = { mod = \"nope\" }");
     assert!(Manifest::parse(&missing, &|path| path == "icon.png").is_err());
 }
+
+#[test]
+fn a_weapon_stats_table_naming_nothing_known_is_refused_by_name() {
+    let with = |table: &str| Manifest::parse(&format!("{MANIFEST_TEXT}\n{table}\n"), &|_| true);
+    let good = with("[weapon-stats.elimination.shield]\ntime = 2\n").unwrap();
+    assert_eq!(good.weapon_stats[0].path(), "elimination.shield.time");
+    assert_eq!(good.weapon_stats[0].value(), 2.0);
+    for (table, word) in [
+        ("[weapon-stats.zone.shield]\ntime = 2", "\"zone\""),
+        ("[weapon-stats.race.lazer]\ntime = 2", "\"lazer\""),
+        ("[weapon-stats.race.shield]\ntiem = 2", "\"tiem\""),
+        ("[weapon-stats.race.shield]\ntime = inf", "finite"),
+    ] {
+        let error = with(table).unwrap_err().to_string();
+        assert!(
+            error.contains("weapon-stats") && error.contains(word),
+            "{table}: {error}"
+        );
+    }
+    assert!(with("[weapon-stats.race.shield]\ntime = \"2\"").is_err());
+}
+
+/// The official `oag.rebalance` patches, set on an Eliminator table, move its four values
+/// and nothing else. Every number below is **invented**; the disc's own are checked in
+/// `oag-raceplay`'s `rebalance_ground_truth`.
+#[test]
+fn the_rebalance_mod_moves_its_four_values_and_nothing_else() {
+    use oag_tables::weapons::patch::{Table, from_blob_patched};
+
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/mods/official/rebalance");
+    if !folder.join(MANIFEST).is_file() {
+        eprintln!("skipped: the official-mods submodule is not checked out");
+        return;
+    }
+    let manifest = Mod::open(&folder).expect("the mod opens").manifest;
+    assert_eq!(manifest.titles, ["wipeout-pulse"]);
+    assert!(!manifest.default_enabled && manifest.network_races);
+    assert!(
+        manifest
+            .weapon_stats
+            .iter()
+            .all(|patch| patch.table() == Table::Elimination),
+        "the ordinary race modes are untouched"
+    );
+
+    let disc = r#"<WeaponStats>
+<Weapon type="Global"><Stats slowdown_limit="1"/></Weapon>
+<Weapon type="LeachBeam"><Stats repair="11" absorb="12" damage="13" slowShipFactor="14" range="15" active_time="16" energy_multiplier="17" lock_min_dist="18" lock_max_dist="19"/></Weapon>
+<Weapon type="Shield"><Stats absorb="20" time="21"/></Weapon>
+<Weapon type="Turbo"><Stats absorb="22" time="23"/></Weapon>
+<Pickupodds class="Venom"><Weapon type="Turbo"><Stats ai="1" back="2" front="3" human="4"/></Weapon></Pickupodds>
+</WeaponStats>"#;
+    let expected = disc
+        .replace("damage=\"13\"", "damage=\"0.25\"")
+        .replace("active_time=\"16\"", "active_time=\"5\"")
+        .replace("slowShipFactor=\"14\"", "slowShipFactor=\"0.6\"")
+        .replace("time=\"21\"", "time=\"2.5\"");
+    let patched = from_blob_patched(disc.as_bytes(), &manifest.weapon_stats).expect("parses");
+    assert_eq!(
+        patched.stats,
+        oag_tables::weapons::parse(&expected).expect("parses")
+    );
+}

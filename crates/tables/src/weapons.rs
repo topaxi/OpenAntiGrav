@@ -246,6 +246,7 @@ pub mod ai;
 mod detonator;
 mod disruptor;
 mod error;
+pub mod patch;
 mod stats;
 
 pub use detonator::{DetonatorBomb, DetonatorCannon, DetonatorMine, DetonatorStats, EmpStats};
@@ -493,10 +494,17 @@ type Result<T> = std::result::Result<T, Error>;
 ///
 /// [`Error`] for a blob that is not this document.
 pub fn from_blob(data: &[u8]) -> Result<WeaponStats> {
+    parse(&text_of(data)?)
+}
+
+/// The document of an archive entry, shortened XML expanded.
+fn text_of(data: &[u8]) -> Result<std::borrow::Cow<'_, str>> {
     if fexml::is_fexml(data) {
-        parse(&fexml::expand(data)?)
+        Ok(fexml::expand(data)?.into())
     } else {
-        parse(std::str::from_utf8(data).map_err(|_| fexml::Error::NotText)?)
+        Ok(std::str::from_utf8(data)
+            .map_err(|_| fexml::Error::NotText)?
+            .into())
     }
 }
 
@@ -506,8 +514,12 @@ pub fn from_blob(data: &[u8]) -> Result<WeaponStats> {
 ///
 /// [`Error`] for a document that is not this one.
 pub fn parse(xml: &str) -> Result<WeaponStats> {
-    let root = fexml::parse(xml);
-    let stats = find(&root, "WeaponStats").ok_or(Error::MissingRoot)?;
+    decode(&fexml::parse(xml))
+}
+
+/// [`parse`] from the document's node tree.
+fn decode(root: &Node) -> Result<WeaponStats> {
+    let stats = find(root, "WeaponStats").ok_or(Error::MissingRoot)?;
 
     let mut slowdown_limit = None;
     let mut simple: [Option<Simple>; 3] = [None; 3];

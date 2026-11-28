@@ -1417,6 +1417,7 @@ fn a_pulse_detonator_replay_names_the_mod_it_is_missing() {
         titles: vec!["wipeout-pulse".to_string()],
         psp_only: false,
         network: false,
+        weapon_stats: Vec::new(),
     }]);
     let source = path.display().to_string();
     let loaded = race::load(&race::Options {
