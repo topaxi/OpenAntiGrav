@@ -171,6 +171,7 @@ fn an_enabled_mod_is_listed_for_its_titles_platform_and_network() {
         titles: Vec::new(),
         psp_only: false,
         network: true,
+        weapon_stats: Vec::new(),
     };
     let pack = EnabledMod {
         id: "b.pack".to_string(),
@@ -193,4 +194,51 @@ fn an_enabled_mod_is_listed_for_its_titles_platform_and_network() {
     };
     assert_eq!(layering.for_network().enabled, [any]);
     assert!(Layering::none().enabled.is_empty());
+}
+
+/// A mod's patches reach its titles' table of that name alone, in load order, and a network
+/// race drops a single-player mod's.
+#[test]
+fn weapon_patches_follow_the_title_the_table_and_the_network() {
+    use oag_tables::weapons::Weapon;
+    use oag_tables::weapons::patch::{Patch, Table};
+    let patch = |table, value| Patch::new(table, Weapon::Shield, "time", value).expect("patch");
+    let one = EnabledMod {
+        id: "a.one".to_string(),
+        version: "1.0.0".to_string(),
+        titles: vec![slug(TITLE)],
+        psp_only: false,
+        network: false,
+        weapon_stats: vec![patch(Table::Elimination, 1.0)],
+    };
+    let two = EnabledMod {
+        id: "b.two".to_string(),
+        network: true,
+        weapon_stats: vec![patch(Table::Elimination, 2.0), patch(Table::Race, 3.0)],
+        ..one.clone()
+    };
+    let layering = Layering {
+        enabled: vec![one, two],
+        ..Layering::none()
+    };
+    let of = |layering: &Layering, title, table| {
+        layering
+            .weapon_patches(title, Platform::Psp, table)
+            .into_iter()
+            .map(|(id, patch)| (id.to_string(), patch.value()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        of(&layering, TITLE, Table::Elimination),
+        [("a.one".to_string(), 1.0), ("b.two".to_string(), 2.0)]
+    );
+    assert_eq!(
+        of(&layering, TITLE, Table::Race),
+        [("b.two".to_string(), 3.0)]
+    );
+    assert!(of(&layering, oag_hd::TITLE, Table::Elimination).is_empty());
+    assert_eq!(
+        of(&layering.for_network(), TITLE, Table::Elimination),
+        [("b.two".to_string(), 2.0)]
+    );
 }

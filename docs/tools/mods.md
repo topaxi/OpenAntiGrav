@@ -49,6 +49,8 @@ repository = "https://example.org/example"   # optional
 # homepage, keywords = [...], titles = ["wipeout-pulse"], needs-titles = ["wipeout-hd"], needs-title-count = 2, oag = ">=0.1", default-enabled = false, network-races = false (optional)
 ```
 
+The tables beside `[mod]` are the sections below (`[weapon-stats]`, "Weapon tuning").
+
 A mod **with no licence loads**, and the mods list and the load report print `no license
 stated`. `oag` is a semver requirement against this build; a mod asking for another
 version is left out and named. `titles` names the titles the mod is for, by
@@ -297,6 +299,43 @@ QUIT (and RACEBOX, OPTIONS and MULTIPLAYER where a title's menu has none), built
 program, in the same format, carrying the project's own licence. A page with title-scoped
 pickers and a launch is the official mod `oag.remix` below.
 
+## Weapon tuning: `[weapon-stats]`
+
+A mod may set attributes of a title's weapon tables
+([ADR-0102](../architecture/adr/0102-a-mod-sets-weapon-table-attributes-by-name.md)):
+
+```toml
+[weapon-stats.elimination.leachbeam]
+damage = 0.25
+active_time = 5.0
+
+[weapon-stats.elimination.shield]
+time = 2.5
+```
+
+- **Which table.** `race` is the file the ordinary modes read (`WeaponStats_Race.xml`),
+  `elimination` the one Eliminator reads (`WeaponStats_Elimination.xml`). The key names the file
+  that was opened: an Eliminator on a title with no Eliminator table reads, and is patched as,
+  `race`. Detonator's own table cannot be patched.
+- **Which weapon and attribute.** The lowercase weapon names `[pickup]` uses (`rocket`,
+  `missile`, `quake`, `cannon`, `turbo`, `shield`, `autopilot`, `plasma`, `bomb`, `mine`,
+  `leachbeam`, `repulser`, `shuriken`, `disruptor`), then an attribute of that weapon's
+  `<Stats>` in the file's own spelling (`active_time`, `slowShipFactor`). Only attributes the
+  engine decodes are accepted (`oag_tables::weapons::patch::attributes`; the error lists them).
+  An unknown table, weapon or attribute, a value that is not a finite number or a Cannon `rate`
+  not above zero refuses the mod at load, by name. `rate` is rounds per second, as the file has it.
+- **What happens.** The value replaces the attribute on the disc's own document before the one
+  decoder reads it, so every other value is the disc's and the mod ships none of it. A patch
+  never adds an attribute: one the block does not author (or a weapon the table does not hold) is
+  not applied. Of two mods setting one attribute, the first in search order wins. The load report
+  (`debug`) names every value set, with the disc's, and every one that was not applied.
+- **Where.** The titles the mod's `titles` admit (empty: every title), in every race of that
+  table: single races and **the original campaign** alike (a weapon patch is not a rules module,
+  which no original campaign runs), the attract demo and replays. A campaign's medal targets are
+  unchanged. `[mod] network-races = false` keeps the patches out of LAN and online races; the
+  default applies them there and counts them, values included, in the fingerprint.
+- **Replays** list the mods that were on (id and release), not their values.
+
 ## Official mods: `assets/mods/official`
 
 The project's own features that the game runs without
@@ -324,6 +363,13 @@ the engine names none of them.
   (`[campaign-medals]` above) from a Wipeout HD disc on the search path; without one the
   swatches stay and the MODS page names the missing disc. Art only: it changes no rule, so the LAN
   fingerprint leaves it out.
+- **`rebalance/` (`oag.rebalance`): Rebalance.** Off until turned on. Wipeout Pulse's Eliminator
+  only, through `[weapon-stats]`: LeachBeam `damage` 0.25 (disc 0.5), `active_time` 5 s (10),
+  `slowShipFactor` 0.6 (0.5, so the tether is a little easier to break) and Shield `time` 2.5 s
+  (1); campaign events included. The disc's leech beam empties a full shield in under 3 s on
+  half thrust, a long-standing complaint; a full rebalanced beam takes 87 energy of a full
+  110 (`crates/raceplay/tests/rebalance_ground_truth.rs`). It changes a race, so it counts in the
+  LAN fingerprint.
 - **`detonator-pulse/` (`oag.detonator-pulse`): Pulse Detonator.** On by default. Detonator
   on Wipeout Pulse, which ships none ([detonator-pulse.md](../gameplay/detonator-pulse.md)):
   its layouts, scoring, weapon table, HUD layouts and two craft hulls of this project's own, as
@@ -363,7 +409,8 @@ players must agree on it. With it `false`, the entries serve single-player races
 network race mounts them (`oag_raceplay::Options::network`, set by every LAN host, LAN joiner
 and online race) and they do not count, so a player with the mod on races one without it.
 
-The key governs **only the fallback entries**. It does not touch a mod's menu rows, pages,
+The key governs **the fallback entries and the `[weapon-stats]` patches** ("Weapon tuning"
+below). It does not touch a mod's menu rows, pages,
 strings, effects, sounds, icons or texture pack (none of which is in the fingerprint), nor its
 tracks, campaigns or simulation module, which count in the fingerprint as before whatever the
 key says. A simulation module never runs in a network race in any case.
@@ -420,11 +467,12 @@ a **SETTINGS** row that opens that mod's settings page, there only while the mod
 (marked BUILT IN for `oag-extras`), authors, licence (**NO LICENSE STATED** when the manifest has
 neither `license` nor `license-file`; `see <file>` for a `license-file`) and what it added. Values
 over 22 characters are cut with `...`. Where the page has no room for every line (Pulse: four
-under the three rows), AUTHORS goes first, then VERSION, then LICENSE (`Listing::table_within`).
+under the three rows), AUTHORS goes first, then VERSION, then LICENSE (`Listing::table_within`). A mod's ADDS line also reads **WEAPON TUNING** for a mod that is on with `[weapon-stats]` for the running title.
 
 **The LAN content fingerprint** ([ADR-0083](../architecture/adr/0083-official-mods-are-a-public-folder-and-the-fingerprint-counts-race-changers.md))
 counts only the mods that are on and change a race: a simulation module (`[extension] simulation = true`),
-a `tracks/*.track.toml` or a `campaigns/*.toml`. A mod of only pages, rows, strings or pilots is left
+a `tracks/*.track.toml`, a `campaigns/*.toml`, or fallback entries or `[weapon-stats]` patches that a
+network race applies (`[mod] network-races`; the patches' values are part of the fingerprint). A mod of only pages, rows, strings or pilots is left
 out, so two machines that differ in one still match and can race. The filter is
 `oag_game::mods::Mods::content_fingerprint`; `oag_net::discovery::content_fingerprint` takes strings and knows no mods.
 

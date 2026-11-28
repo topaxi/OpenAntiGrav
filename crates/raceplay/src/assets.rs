@@ -868,28 +868,31 @@ pub(super) fn load_weapons(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,
     mode: Mode,
+    layering: &oag_source::layers::Layering,
     report: &mut Vec<String>,
 ) -> Option<oag_tables::weapons::WeaponStats> {
-    let entry = if mode == Mode::Detonator
+    use oag_tables::weapons::patch::Table;
+    // The file read, and the name a mod's patches give it (none for Detonator's own).
+    let (entry, table) = if mode == Mode::Detonator
         && let Some(entry) = title.weapons.detonator
     {
         // Detonator reads its own table: the Mine and Bomb there carry its trigger radii and
         // damage, and the Cannon block its recharge.
-        entry
+        (entry, None)
     } else if mode == Mode::Eliminator {
         match title.weapons.elimination {
-            Some(entry) => entry,
+            Some(entry) => (entry, Some(Table::Elimination)),
             None => {
                 report.push(format!(
                     "{}: this title ships no Eliminator weapon table; racing on \
                      its ordinary one instead",
                     title.weapons.race
                 ));
-                title.weapons.race
+                (title.weapons.race, Some(Table::Race))
             }
         }
     } else {
-        title.weapons.race
+        (title.weapons.race, Some(Table::Race))
     };
     let blob = match archives
         .read_name(entry)
@@ -901,7 +904,10 @@ pub(super) fn load_weapons(
             return None;
         }
     };
-    let stats = match oag_tables::weapons::from_blob(&blob) {
+    let patches = table.map_or_else(Vec::new, |table| {
+        layering.weapon_patches(title, archives.layout.platform, table)
+    });
+    let stats = match patched_weapons(&blob, entry, &patches, report) {
         Ok(stats) => stats,
         Err(e) => {
             report.push(format!("{entry}: {e}"));
@@ -924,6 +930,36 @@ pub(super) fn load_weapons(
         ));
     }
     Some(stats)
+}
+
+/// The table in `blob` with the enabled mods' patches set on it (`docs/tools/mods.md`,
+/// "Weapon tuning"), one report line each.
+fn patched_weapons(
+    blob: &[u8],
+    entry: &str,
+    patches: &[(&str, oag_tables::weapons::patch::Patch)],
+    report: &mut Vec<String>,
+) -> Result<oag_tables::weapons::WeaponStats, oag_tables::weapons::Error> {
+    use oag_tables::weapons::patch::{Outcome, from_blob_patched};
+    let wanted: Vec<_> = patches.iter().map(|(_, patch)| *patch).collect();
+    let patched = from_blob_patched(blob, &wanted)?;
+    for ((id, patch), outcome) in patches.iter().zip(&patched.outcomes) {
+        let (weapon, attribute, value) = (patch.weapon(), patch.attribute(), patch.value());
+        report.push(match outcome {
+            Outcome::Replaced(disc) => {
+                format!("{entry}: mod {id} sets {weapon:?} {attribute} to {value} (disc {disc})")
+            }
+            Outcome::Absent => format!(
+                "{entry}: mod {id} sets {weapon:?} {attribute}, which this file does not \
+                 author; not applied"
+            ),
+            Outcome::Shadowed => format!(
+                "{entry}: mod {id} sets {weapon:?} {attribute}, already set by an earlier \
+                 mod; not applied"
+            ),
+        });
+    }
+    Ok(patched.stats)
 }
 
 /// Detonator's two layout files, or `None` off Detonator, on a title that names none, or when

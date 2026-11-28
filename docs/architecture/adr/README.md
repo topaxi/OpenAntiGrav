@@ -110,6 +110,7 @@ out to be wrong.
 | [0099](0099-a-run-context-and-an-activity-stack-own-navigation.md) | A run context and an activity stack own navigation | **Accepted** (2026-11-28); WATCH REPLAY mid-Tournament returns to the leg's end menu; map in `navigation-map.md`; migration steps 1 to 4 built (`RunContext`, the tournament on it, the activity stack, WATCH REPLAY pushed); step 5 measured and its fallback built (a finished race under its replay sheds its scene and takes the viewer's back; HD fits on the S21, `memory.md`) |
 | [0100](0100-a-mod-carries-fallback-entries.md) | A mod carries fallback entries, and a backported mode ships as an official mod | **Accepted** (2026-11-27); extends ADR-0061 |
 | [0101](0101-libavcodec-decodes-every-disc-codec-in-process.md) | libavcodec decodes every disc codec in process on desktop and Android | **Accepted** (2026-11-28); linked unmodified under the LGPL, on by default on Linux, Android, iOS and Windows (MinGW); MSVC, macOS and web keep the `ffmpeg` child or none; supersedes [ADR-0019](0019-atrac3plus-out-of-process.md) and ADR-0024's `ffmpeg` category for ATRAC3+ and Bink audio |
+| [0102](0102-a-mod-sets-weapon-table-attributes-by-name.md) | A mod sets weapon-table attributes by name | **Accepted** (2026-11-28); adds to ADR-0100 and ADR-0083 |
 
 ## Format
 

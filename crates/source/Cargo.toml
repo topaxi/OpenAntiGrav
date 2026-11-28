@@ -19,6 +19,7 @@ oag-io.workspace = true
 oag-omega.workspace = true
 oag-pulse.workspace = true
 oag-pure.workspace = true
+oag-tables.workspace = true
 oag-texture.workspace = true
 oag-title.workspace = true
 oag-display.workspace = true
@@ -34,7 +35,6 @@ dirs = "7"
 zip = { version = "9.5.0", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
-oag-tables.workspace = true
 oag-testdata.workspace = true
 oag-weapons.workspace = true
 
