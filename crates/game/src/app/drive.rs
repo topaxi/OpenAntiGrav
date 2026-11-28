@@ -791,8 +791,17 @@ fn screen(stage: &MenuStage) -> Screen {
             .split(|c: char| !c.is_alphanumeric())
             .next()
             .unwrap_or_default();
+        let reading = prompt.reading_at();
         return Screen {
             id: name.to_string(),
+            title: reading.map_or_else(String::new, |(title, _)| title.to_string()),
+            // A scrolled text's focus is its first line on screen.
+            focus: reading.map(|(title, top)| Focus {
+                index: top,
+                id: Some(top.to_string()),
+                label: title.to_string(),
+                setting: None,
+            }),
             ..overlay("prompt")
         };
     }

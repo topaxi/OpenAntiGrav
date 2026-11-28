@@ -486,6 +486,12 @@ impl Reader {
         self.kinetic.offset().round().max(0.0) as usize
     }
 
+    /// The component's name and version, over the text.
+    #[must_use]
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
     /// How many lines the whole text wraps to.
     #[must_use]
     pub fn len(&self) -> usize {
