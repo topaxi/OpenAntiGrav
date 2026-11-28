@@ -58,7 +58,8 @@ menu rows, strings, MODS page entry, campaigns and (for a texture pack) the pack
 considers are all left out, and a `debug` line names the skip (empty `titles`: any title).
 `just mods-check <path>` opens a mod and checks its manifest. `needs-titles` names titles whose
 disc the mod draws from: the mod loads without one, and its MODS entry says `NEEDS  WIPEOUT HD DISC`
-while none is on the search path.
+while none is on the search path. A build that can read only one disc (the web page,
+[web.md](web.md#official-mods)) does not offer a mod needing another title's disc at all.
 
 ## Campaign medals: `[campaign-medals]`
 

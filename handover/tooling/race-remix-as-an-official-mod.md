@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-02
-summary: "ADR-0082/0083 accepted; lanes 1-5, 6a, 9 (desktop packaging) done; open: 6b resolve of, launch_race, the move, AUR/mobile/web delivery"
+updated: 2026-11-28
+summary: "ADR-0082/0083 accepted; lanes 1-5, 6a, 9 (desktop packaging) done; open: 6b resolve of, launch_race, the move, AUR delivery"
 size: XL (40)
 difficulty: hard (45)
 ---
@@ -44,7 +44,7 @@ no CUSTOM title; campaign events and `--ballisticng-track` still race custom tra
 
 ## Open
 
-**Items 1-5 below landed (lanes 2a to 8); they stay as the record of the pre-landing state. The engine's Remix names were removed afterwards: `oag_game::remix` is `title_lists`, the session's `remix_menu` is `queries`, `oag_source::remix::Remix` is `pair::SourcePair`, `remix_only` is `union_only` (`docs/architecture/workspace-layout.md`, "Naming"). What is still open is in Next Steps: AUR PKGBUILDs, web delivery, a drive test of a mod campaign's Hillside event.**
+**Items 1-5 below landed (lanes 2a to 8); they stay as the record of the pre-landing state. The engine's Remix names were removed afterwards: `oag_game::remix` is `title_lists`, the session's `remix_menu` is `queries`, `oag_source::remix::Remix` is `pair::SourcePair`, `remix_only` is `union_only` (`docs/architecture/workspace-layout.md`, "Naming"). What is still open is in Next Steps: AUR PKGBUILDs, a drive test of a mod campaign's Hillside event.**
 
 **The blockers are the mod vocabulary and one LAN rule, not the Remix code.**
 Today a mod cannot own a page, a setting, a launch or a parameterised choice row,
@@ -437,13 +437,13 @@ Android and iOS done: iOS stages into `OpenAntiGrav.app/mods`; Android ships the
 assets with an index and unpacks them on first launch to the files directory's
 `assets/mods/official` (`docs/tools/packaging.md`, "Official mods"). Built and inspected with an
 APK built locally; on a device (maintainer, 2026-11-13, nightly f3c3d21): the mods ship and load. The same nightly's macOS app passed codesign in CI (`Contents/Resources/mods`); not run on a Mac.
-Still open: the AUR PKGBUILDs (`mods` beside `/usr/bin/oag-game`), web.
+Web done: the page carries the mods as zips (`docs/tools/web.md`, "Official mods").
+Still open: the AUR PKGBUILDs (`mods` beside `/usr/bin/oag-game`).
 
 Lane 8 confirmed before it started: the repo exists (public), launch option 2, folder delivery.
 
 ## Next Steps
 
-1. Done: ADR-0082 and ADR-0083 accepted. Open: read whether the web and mobile builds can
-   search for mods at all, and pick their delivery (ADR-0083 decision 7).
-2. Lane 9 left: AUR PKGBUILDs install the mods to `mods` beside `/usr/bin/oag-game`; web
-   delivery (see item 9). Android (device-checked 2026-11-13) and iOS are done.
+1. Done: ADR-0082 and ADR-0083 accepted.
+2. Lane 9 left: AUR PKGBUILDs install the mods to `mods` beside `/usr/bin/oag-game`.
+   Web, Android (device-checked 2026-11-13) and iOS are done.
