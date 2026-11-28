@@ -363,7 +363,7 @@ the engine names none of them.
   (`[campaign-medals]` above) from a Wipeout HD disc on the search path; without one the
   swatches stay and the MODS page names the missing disc. Art only: it changes no rule, so the LAN
   fingerprint leaves it out.
-- **`rebalance/` (`oag.rebalance`): Rebalance.** Off until turned on. Wipeout Pulse's Eliminator
+- **`rebalance/` (`oag.rebalance`): Rebalance.** On by default; off on the MODS page plays the disc's numbers. Wipeout Pulse's Eliminator
   only, through `[weapon-stats]`: LeachBeam `damage` 0.25 (disc 0.5), `active_time` 5 s (10),
   `slowShipFactor` 0.6 (0.5, so the tether is a little easier to break) and Shield `time` 2.5 s
   (1); campaign events included. The disc's leech beam empties a full shield in under 3 s on
