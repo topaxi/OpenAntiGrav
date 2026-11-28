@@ -46,7 +46,7 @@ license = "CC-BY-4.0"        # an SPDX expression ("MIT OR Apache-2.0"), or:
 # license-file = "LICENSE"   # a file in the mod (not both)
 description = "What it adds."
 repository = "https://example.org/example"   # optional
-# homepage, keywords = [...], titles = ["wipeout-pulse"], needs-titles = ["wipeout-hd"], oag = ">=0.1", default-enabled = false, network-races = false (optional)
+# homepage, keywords = [...], titles = ["wipeout-pulse"], needs-titles = ["wipeout-hd"], needs-title-count = 2, oag = ">=0.1", default-enabled = false, network-races = false (optional)
 ```
 
 A mod **with no licence loads**, and the mods list and the load report print `no license
@@ -58,8 +58,11 @@ menu rows, strings, MODS page entry, campaigns and (for a texture pack) the pack
 considers are all left out, and a `debug` line names the skip (empty `titles`: any title).
 `just mods-check <path>` opens a mod and checks its manifest. `needs-titles` names titles whose
 disc the mod draws from: the mod loads without one, and its MODS entry says `NEEDS  WIPEOUT HD DISC`
-while none is on the search path. A build that can read only one disc (the web page,
-[web.md](web.md#official-mods)) does not offer a mod needing another title's disc at all.
+while none is on the search path. `needs-title-count` (2 or more) says how many titles' discs
+the mod needs to be of any use, without naming them (RACE REMIX: 2, a track from one and a
+craft from another). A build that can only ever read one disc (the web page,
+[web.md](web.md#official-mods)) does not offer a mod that needs another title's disc or more
+than one title; on a desktop `needs-title-count` changes nothing, since discs can be added.
 
 ## Campaign medals: `[campaign-medals]`
 

@@ -887,9 +887,10 @@ impl Mods {
                 }
                 if self.needs_another_disc(m, &slug) {
                     log::debug!(
-                        "mod {}: needs {:?}, and this build reads one disc",
+                        "mod {}: needs {:?} and {:?} titles, and this build reads one disc",
                         m.label(),
-                        m.manifest.needs_titles
+                        m.manifest.needs_titles,
+                        m.manifest.needs_title_count
                     );
                     return true;
                 }
