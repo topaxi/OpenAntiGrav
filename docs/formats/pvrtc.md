@@ -89,9 +89,26 @@ the invariant. The unit test
 `table_196_honours_the_stated_column_and_row_invariant` asserts both.
 
 The worked example after the table says modulation 3 at "pixel position 0,1"
-selects `B(XLow + 1, YLow)`. Neither reading of the table gives that, so the
-example is taken as an erratum. The `(0, 0)` cell keeps standard bilinear's
-blends, `floor((5A + 3B) / 8)` and `floor((3A + 5B) / 8)` of `W(XLow, YLow)`.
+(offset 2,3 from the top left of block `P`) selects `B(XLow + 1, YLow)`. It does
+not fit the table cleanly (counted 2026-11-28 by parsing the table out of the
+specification's text):
+
+- Read in the column headers' own notation, it contradicts the column it names:
+  the column headed `0,1` gives `B(XLow, YLow + 1)` for modulation 3, whichever
+  order the headers are in.
+- Read by its offset (`xr = 0`, `yr = 1`), it matches that cell only if the
+  headers are `(yr, xr)`, so that the example and the headers use opposite
+  orders. Headers read that way break the invariant in 12 cells; read as
+  `(xr, yr)`, in none.
+
+The decoder follows the headers as `(xr, yr)` and the invariant, and takes the
+example as an erratum. The 80 stands: nothing measured moves it. **Unsettled**:
+no shipped texel uses this mode ([gxt.md](gxt.md), "Two modes no shipped texel
+reaches"). A decode of a crafted word set by Imagination's own tools could
+settle it; whether those tools handle this mode is not checked.
+
+The `(0, 0)` cell keeps standard bilinear's blends, `floor((5A + 3B) / 8)` and
+`floor((3A + 5B) / 8)` of `W(XLow, YLow)`.
 
 ## Word order in a `.gxt`
 
@@ -124,6 +141,10 @@ Every level decodes to `width x height` texels. None is refused. No level's
 word grid has a side that is not a power of two, which `Twiddle` would alias.
 The tests assert all of these counts.
 
+No shipped texel uses the punch-through or local-palette mode
+([gxt.md](gxt.md), "Two modes no shipped texel reaches"), so the scores for
+those two rest on the specification alone.
+
 **Cross-title check.** 2048's DLC re-ships HD/Fury's art, so the same texture
 exists as a BC `.gtf` on the PS3 disc. This compares each mean absolute
 per-channel difference (0 to 255) against HD's own decode, over 2,298 pairs
@@ -138,8 +159,9 @@ The decoder that preceded this one scored the same on every one of the 2,298
 pairs, to three decimals. It was removed because of where its code came from,
 not because of its output. The checkerboard renders of
 `data/fe/fonts/russianhud.gxt` and `data/fe/images/detonator.gxt` match it byte
-for byte. The pair metric is RGB only. Alpha is checked by the two metrics that
-weigh it, and both are identical to the earlier decoder's: the RGBA difference of
+for byte. A later comparison of the two, 2026-11-28, found them equal in all
+four channels at every level of every texture in the census above. The pair
+metric is RGB only. Alpha is also checked by the two metrics that weigh it, and both are identical to the earlier decoder's: the RGBA difference of
 the narrow levels against HD, and the mip chains of the 338 effect textures
 (mean 3.49, worst 22.23, alpha-weighted). The worst pairs are different art that shares a basename (several
 circuits ship their own `billboard3`), so the median is the measure.

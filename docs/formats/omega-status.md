@@ -1909,7 +1909,7 @@ path read parsed, none refused. Circuit and hull names are matched by directory
 name, with a leading `NN_` stripped on the HD-numbered circuits.
 
 **Summary.** Textures are **re-encoded**, not just re-sized: 2048's `.gxt` is
-PVRTC 4bpp, Omega's `.gnf` is BC7 (5,256 of 5,291 paired track textures), and
+[PVRTC 4bpp](pvrtc.md), Omega's `.gnf` is BC7 (5,256 of 5,291 paired track textures), and
 HD's are DXT. Track models are **re-cooked to a different triangle count**:
 Omega's track has 3.0-8.7x the triangles of Vita's on the ten base circuits,
 3.5-14.2x on the DLC circuits, and 1.3-2.9x HD's. Zone
