@@ -34,7 +34,9 @@ pub(crate) enum Screen {
     PureChain(PureChainStage),
     /// LAN's lobby or host list, or an online room or room list (`session::lan`,
     /// `session::online`): the join screen in its other shapes. A prompt over it (the typed
-    /// address keyboard) takes the input first.
+    /// address keyboard) takes the input first. The browser's LAN and online have screens of
+    /// their own (`session::lan_web`, `session::online_web`).
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Lan(oag_ui_screens::join::Join),
     /// LOCAL MULTIPLAYER's join screen (`session::join`).
     Join(JoinStage),
