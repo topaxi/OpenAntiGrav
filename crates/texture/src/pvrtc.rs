@@ -299,11 +299,19 @@ struct Grid<'a> {
 }
 
 impl Grid<'_> {
-    /// The word at `(x, y)` in words, wrapped toroidally (24.2.3).
+    /// The word at `(x, y)` in words, wrapped toroidally (24.2.3). A sample
+    /// region is at most one word outside the grid, so no division is needed.
     fn word(&self, x: isize, y: isize) -> &Word {
-        let x = x.rem_euclid(self.across as isize) as usize;
-        let y = y.rem_euclid(self.down as isize) as usize;
-        &self.words[y * self.across + x]
+        let wrap = |v: isize, len: usize| {
+            if v < 0 {
+                len - 1
+            } else if v as usize >= len {
+                0
+            } else {
+                v as usize
+            }
+        };
+        &self.words[wrap(y, self.down) * self.across + wrap(x, self.across)]
     }
 
     /// Decodes the texels of one sample region (24.2.3) that lie in `columns` x
