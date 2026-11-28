@@ -327,7 +327,8 @@ impl super::Session {
                 twist: frame.twist,
             },
         };
-        if frame.double_tap.is_some() {
+        // A double tap and a middle click are the pad's reset.
+        if frame.double_tap.is_some() || pointer.reset {
             pad.reset = true;
         }
         let clicked = pointer.clicked && (!finger || frame.tap.is_some());
@@ -675,6 +676,9 @@ impl super::Session {
     /// read spent so none reaches the race or the end screens as a press.
     pub(crate) fn leave_photo(&mut self) {
         self.pointer.set_mouse_pans(false);
+        // A drag held across the way out would be read by the screen under it:
+        // the viewer would open the mode again.
+        self.pointer.cancel_drag();
         self.gestures.release_all();
         self.photo_job_cancel();
         let Some(mut open) = self.photo.take() else {

@@ -32,7 +32,7 @@ const END_SCREEN_BUTTONS: [Button; 6] = [
 
 use crate::app::stage::Stage;
 
-use super::Session;
+use super::{PointerGrab, Session};
 use super::pointer;
 
 impl Session {
@@ -41,7 +41,9 @@ impl Session {
     /// off the screen's edge: `Locked` where the platform has it, `Confined`
     /// where it does not, and nothing where neither is offered - the drag
     /// still works through plain position events there. Released the tick
-    /// the drag ends. A headless session has no window and skips it.
+    /// the drag ends, with the cursor put back where it was pressed
+    /// (`docs/ui/photo-mode.md`, "The mouse's grab"). A headless session has
+    /// no window and skips it.
     pub(crate) fn sync_pointer_lock(&mut self) {
         let want = self.pointer.drag_lock();
         if want && self.pointer_grab.is_none() {
@@ -51,21 +53,53 @@ impl Session {
                     winit::window::CursorGrabMode::Confined,
                 ] {
                     if window.set_cursor_grab(mode).is_ok() {
-                        self.pointer_grab = Some(mode);
+                        self.pointer_grab = Some(PointerGrab {
+                            pressed_at: self.pointer.drag_origin(),
+                        });
                         break;
                     }
                 }
             }
-        } else if !want
-            && self.pointer_grab.take().is_some()
-            && let Some(window) = self.gpu.output.window.get()
-        {
-            let _ = window.set_cursor_grab(winit::window::CursorGrabMode::None);
+        } else if !want {
+            self.end_pointer_grab(true);
         }
-        self.pointer.set_locked(matches!(
-            self.pointer_grab,
-            Some(winit::window::CursorGrabMode::Locked)
-        ));
+        self.pointer.set_grabbed(self.pointer_grab.is_some());
+    }
+
+    /// Lets the cursor go at once, without moving it: the window is going
+    /// away under a drag, and a grab left for the next tick can outlive the
+    /// last tick the window gets (a locked cursor on macOS is the whole
+    /// system's).
+    pub(crate) fn drop_pointer_grab(&mut self) {
+        self.pointer.cancel_drag();
+        self.end_pointer_grab(false);
+        self.pointer.set_grabbed(false);
+    }
+
+    /// Ungrabs the cursor if a drag grabbed it; with `put_back` also moves
+    /// it to where the drag began. Asked on both sides of the ungrab:
+    /// Wayland moves a cursor only while it is locked, Windows and X11 hold
+    /// a grabbed one inside its clip.
+    fn end_pointer_grab(&mut self, put_back: bool) {
+        let Some(grab) = self.pointer_grab.take() else {
+            return;
+        };
+        let Some(window) = self.gpu.output.window.get() else {
+            return;
+        };
+        let to = grab
+            .pressed_at
+            .filter(|_| put_back)
+            .map(|(x, y)| winit::dpi::PhysicalPosition::new(f64::from(x), f64::from(y)));
+        // A platform that cannot move the cursor (the web) refuses, and
+        // the cursor stays where the grab left it.
+        if let Some(to) = to {
+            let _ = window.set_cursor_position(to);
+        }
+        let _ = window.set_cursor_grab(winit::window::CursorGrabMode::None);
+        if let Some(to) = to {
+            let _ = window.set_cursor_position(to);
+        }
     }
 
     pub(crate) fn frame(&mut self) -> Result<()> {
