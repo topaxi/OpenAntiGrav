@@ -21,7 +21,7 @@ use super::menus::combine_variant;
 impl Session {
     /// Shows the campaign map over the menus.
     pub(crate) fn open_hosted_map(&mut self) {
-        if !matches!(self.stack.top(), Stage::Menu(_)) {
+        if !self.stack.menus().is_some() {
             return;
         }
         let Some(shell) = self.shell.clone() else {

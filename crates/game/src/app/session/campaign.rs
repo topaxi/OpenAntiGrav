@@ -181,7 +181,7 @@ impl Session {
                 );
                 self.renderer_set_sprites(&campaign.sprites);
                 let phases = self.selector_phases;
-                if let Stage::Menu(menu_stage) = self.stack.top_mut() {
+                if let Some(menu_stage) = self.stack.menus_mut() {
                     let mut stage = CampaignStage::new(
                         campaign.grids,
                         campaign.grid_layout,
@@ -218,7 +218,7 @@ impl Session {
     /// Keeps where an open campaign screen stands, for a process that is ending
     /// with it open (a window closed on `Cell Selection`).
     pub(crate) fn keep_campaign_position(&mut self) {
-        if let Stage::Menu(stage) = self.stack.top_mut()
+        if let Some(stage) = self.stack.menus_mut()
             && let Some(campaign) = stage.campaign.as_mut()
         {
             keep_cursor(&mut self.records, &mut self.selector_phases, campaign);
@@ -274,7 +274,7 @@ impl Session {
     /// the next frame's draw and a campaign screen carries no `take_sheet`
     /// dance of its own the way a picker's slideshow does.
     fn renderer_set_sprites(&mut self, sheet: &oag_hud::sprite::Sheet) {
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             stage
                 .renderer
                 .set_sprites(&self.gpu.device, &self.gpu.queue, sheet);
@@ -284,14 +284,14 @@ impl Session {
     /// One tick of an open campaign screen: its pad input, its pointer, and
     /// what came of either.
     pub(crate) fn tick_campaign(&mut self, pointer: &oag_ui::pointer::Pointer) {
-        let Stage::Menu(stage) = self.stack.top() else {
+        let Some(stage) = self.stack.menus() else {
             return;
         };
         let Some(campaign) = stage.campaign.as_ref() else {
             return;
         };
         let roles = self.roles_with_help(campaign.cell_help_button());
-        let Stage::Menu(stage) = self.stack.top_mut() else {
+        let Some(stage) = self.stack.menus_mut() else {
             return;
         };
         let Some(campaign) = stage.campaign.as_mut() else {
@@ -347,7 +347,7 @@ impl Session {
         let mut open_map = false;
         let has_map = self.shell.as_ref().is_some_and(|shell| shell.map.is_some());
         {
-            let Stage::Menu(stage) = self.stack.top_mut() else {
+            let Some(stage) = self.stack.menus_mut() else {
                 return;
             };
             let Some(campaign) = stage.campaign.as_mut() else {
@@ -721,11 +721,16 @@ impl Session {
         run.campaign_ai_skill_scale = ai_skill_scale;
         run.tournament =
             is_tournament.then(|| oag_raceplay::tournament::Progress::new(leg_entries));
-        if let Stage::Menu(stage) = self.stack.top_mut() {
-            stage.pure_chain = None;
-            if let Some(mut campaign) = stage.campaign.take() {
-                keep_cursor(&mut self.records, &mut self.selector_phases, &mut campaign);
-            }
+        if matches!(
+            self.stack.screen(),
+            Some(crate::app::screen_stage::Screen::PureChain(_))
+        ) {
+            self.pop_screen();
+        }
+        if let Some(stage) = self.stack.menus_mut()
+            && let Some(mut campaign) = stage.campaign.take()
+        {
+            keep_cursor(&mut self.records, &mut self.selector_phases, &mut campaign);
         }
         // A title whose own chain has no team step in Zone launches without the screen, as the
         // RACE page's own launch does (`Session::handle_picker`). So does a campaign that flies
@@ -857,7 +862,7 @@ impl Session {
     /// Shows `literal` (or the string `id` names) a row above the campaign
     /// screen's footer until the player does anything else.
     fn campaign_notice(&mut self, id: &str, literal: &str) {
-        if let Stage::Menu(stage) = self.stack.top_mut()
+        if let Some(stage) = self.stack.menus_mut()
             && let Some(campaign) = stage.campaign.as_mut()
         {
             campaign.notice = Some(campaign.strings.get_or_fallback(id, literal).to_string());

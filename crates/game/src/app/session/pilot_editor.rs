@@ -235,7 +235,7 @@ impl Session {
     /// siblings use throughout this crate.
     pub(crate) fn resupply_pilot_bounds(&mut self) {
         let roster = &self.pilot_roster;
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             resupply_bounds(&mut stage.menu, roster);
         }
     }
@@ -256,7 +256,7 @@ impl Session {
     /// a write that did not happen is not worth losing the player's place in
     /// the menus over.
     pub(crate) fn save_pilot(&mut self) {
-        let Stage::Menu(stage) = self.stack.top_mut() else {
+        let Some(stage) = self.stack.menus_mut() else {
             return;
         };
         let model = &stage.menu;
@@ -310,7 +310,7 @@ impl Session {
     /// auto-named `pilot-1`, `pilot-2`, ... - the create-from-template flow
     /// that keeps this cut free of text entry.
     pub(crate) fn new_pilot(&mut self) {
-        let Stage::Menu(stage) = self.stack.top_mut() else {
+        let Some(stage) = self.stack.menus_mut() else {
             return;
         };
         let Some(source_name) = held_text(&stage.menu, "pilot.selected") else {
@@ -401,7 +401,7 @@ impl Session {
                 RenameModel::Keyboard(prompt::Keyboard::new(labels, &name, pilots::MAX_NAME))
             }
         };
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             let purpose = Purpose::RenamePilot { from: name };
             stage.prompt = Some(match model {
                 RenameModel::Keyboard(keyboard) => Prompt::typing(purpose, keyboard),
@@ -517,7 +517,7 @@ impl Session {
             yes: say(self.table(), "OAG_PILOT_DELETE_YES", "DELETE"),
             no: say(self.table(), "OAG_PILOT_DELETE_NO", "KEEP"),
         });
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             stage.prompt = Some(Prompt::asking(Purpose::DeletePilot { name }, confirm));
         }
     }
@@ -530,9 +530,7 @@ impl Session {
 
     /// Whatever PILOT currently holds, or `None` off the AI PILOTS page.
     fn selected_pilot(&self) -> Option<String> {
-        let Stage::Menu(stage) = self.stack.top() else {
-            return None;
-        };
+        let stage = self.stack.menus()?;
         held_text(&stage.menu, "pilot.selected")
     }
 
@@ -657,7 +655,7 @@ impl Session {
         if let Stage::Launcher(stage) = self.stack.top() {
             return stage.launcher.typing_is_open();
         }
-        let Stage::Menu(stage) = self.stack.top() else {
+        let Some(stage) = self.stack.menus() else {
             return false;
         };
         stage
@@ -718,7 +716,7 @@ impl Session {
                 crate::app::typing::Typed::Ignore => false,
             };
         }
-        let Stage::Menu(stage) = self.stack.top_mut() else {
+        let Some(stage) = self.stack.menus_mut() else {
             return false;
         };
         let Some(prompt) = stage.prompt.as_mut() else {
@@ -841,7 +839,7 @@ impl Session {
         // Projecting the field directly keeps the borrow checker's view of
         // the two as disjoint, which they are.
         let strings = self.shell.as_ref().map(|shell| &shell.strings);
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             supply_pilot_choices(&mut stage.menu, &roster, select, strings);
         }
     }

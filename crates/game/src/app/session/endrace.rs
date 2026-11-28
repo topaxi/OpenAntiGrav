@@ -621,7 +621,7 @@ impl Session {
             return;
         }
         self.open_campaign();
-        let Stage::Menu(menu_stage) = self.stack.top_mut() else {
+        let Some(menu_stage) = self.stack.menus_mut() else {
             return;
         };
         let Some(campaign) = menu_stage.campaign.as_mut() else {

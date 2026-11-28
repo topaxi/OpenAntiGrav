@@ -78,9 +78,7 @@ impl Session {
 
     /// The file the REPLAY row is on.
     fn selected_replay(&self) -> Option<replays::Entry> {
-        let Stage::Menu(stage) = self.stack.top() else {
-            return None;
-        };
+        let stage = self.stack.menus()?;
         page::selected(&stage.menu, &self.replay_list).cloned()
     }
 
@@ -150,7 +148,7 @@ impl Session {
             return;
         };
         let choices = self.replay_choices(&shell);
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             stage.menu.supply(menu::ValueSource::Replays, &choices);
             if let Some(key) = select {
                 stage

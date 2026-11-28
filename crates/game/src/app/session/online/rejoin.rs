@@ -14,7 +14,6 @@ use oag_thread::Task;
 use oag_ui_screens::prompt;
 
 use crate::app::overlay::{Prompt, Purpose};
-use crate::app::stage::Stage;
 
 use super::{Online, Session, Step};
 
@@ -50,7 +49,7 @@ impl Session {
             self.rejoin_gone();
             return;
         }
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             stage.lan = None;
         }
         let confirm = prompt::Confirm::opened_on_yes(prompt::ConfirmLabels {
@@ -65,7 +64,7 @@ impl Session {
         if let Some(online) = &mut self.online {
             online.step = Step::Offered;
         }
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             stage.prompt = Some(Prompt::asking(Purpose::RejoinRace, confirm));
         }
     }
@@ -133,7 +132,7 @@ impl Session {
         }
         let why = self.online_say("OAG_ONLINE_REJOIN_GONE", "YOUR RACE IS OVER");
         self.open_online_prompt(super::Field::Address);
-        if let Stage::Menu(stage) = self.stack.top_mut()
+        if let Some(stage) = self.stack.menus_mut()
             && let Some(prompt) = stage.prompt.as_mut()
         {
             prompt.set_note(Some(why));

@@ -23,8 +23,6 @@
 
 use oag_input::lobby::{Device, Lobby};
 
-use crate::app::stage::Stage;
-
 use super::Session;
 
 impl Session {
@@ -40,7 +38,7 @@ impl Session {
         if lobby.count() < 2 {
             return;
         }
-        if !matches!(self.stack.top(), Stage::Menu(_)) {
+        if !self.stack.menus().is_some() {
             return;
         }
         self.remember_devices(&lobby);
@@ -57,7 +55,7 @@ impl Session {
     /// The RACE page as the flow's settings step: pushed over the MULTIPLAYER page, so BACK
     /// from it lands there, with the mode row marked for the people seated.
     fn open_multiplayer_settings(&mut self) {
-        let Stage::Menu(stage) = self.stack.top_mut() else {
+        let Some(stage) = self.stack.menus_mut() else {
             return;
         };
         if !stage.menu.push("race") {
@@ -135,7 +133,7 @@ impl Session {
                 reason.replace("%d", &most.to_string())
             })
         };
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             stage
                 .menu
                 .supply(oag_ui::menu::ValueSource::RaceModes, &modes);
@@ -149,7 +147,7 @@ impl Session {
         if !self.multiplayer {
             return;
         }
-        let Stage::Menu(stage) = self.stack.top() else {
+        let Some(stage) = self.stack.menus() else {
             return;
         };
         if has_left_the_flow(
@@ -171,7 +169,7 @@ impl Session {
     /// last seated, if they are still there; fewer than two ends it as a plain menu.
     pub(crate) fn reenter_multiplayer(&mut self) {
         let connected = self.controls.connected_pads();
-        let Stage::Menu(stage) = self.stack.top_mut() else {
+        let Some(stage) = self.stack.menus_mut() else {
             return;
         };
         let Some(lobby) = reenter(&mut stage.menu, &self.mp_devices, &connected) else {

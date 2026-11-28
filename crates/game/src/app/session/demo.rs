@@ -80,15 +80,15 @@ impl Session {
     /// Whether the main menu is untouched territory: the title's main page with nothing over it
     /// and nothing parked behind it.
     pub(super) fn attract_eligible(&self) -> bool {
-        let Stage::Menu(stage) = self.stack.top() else {
+        let Some(stage) = self.stack.menus() else {
             return false;
         };
-        stage.menu.depth() == 1
+        self.stack.menu_tree_on_top()
+            && stage.menu.depth() == 1
             && !stage.on_pause_page()
             && stage.prompt.is_none()
             && stage.picker.is_none()
             && stage.campaign.is_none()
-            && stage.pure_chain.is_none()
             && stage.join.is_none()
             && stage.lan.is_none()
             && stage.layout.is_none()

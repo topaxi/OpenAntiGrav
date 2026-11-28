@@ -240,7 +240,7 @@ by 0.04 of the width against a 0.01 tolerance.
 | `back` | The Android system Back (`Session::back`): escape that never quits, except that it abandons an in-game benchmark, which ends a run started on the command line. |
 | `away` | The window lost focus (alt-tab): pauses a running race where `pause_on_focus_loss` says to, and never an in-game benchmark. |
 | `key` | A key no button is bound to went down (what the attract demo counts as somebody being there). |
-| `mouse <x> <y>`, `click` | The mouse moved to a window pixel; the primary button went down and up. |
+| `mouse <x> <y>`, `click`, `click right` | The mouse moved to a window pixel; the primary button went down and up; the secondary button went down and up (the pointer's Back). |
 | `ticks N` | Let N ticks pass. |
 | `drop <path>` | A file dropped on the window: what the window's own drop event calls. A screenshot of ours on the main menu or in an attract demo opens in the replay viewer; anywhere else it is ignored. |
 | `draw` | Draw the next frame (nothing is written). Hints on screen are collected from drawn frames only, so a script `draw`s before it reads `hints`. |

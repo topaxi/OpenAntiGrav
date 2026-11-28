@@ -132,7 +132,7 @@ impl Session {
         };
         let device = &self.gpu.device;
         let queue = &self.gpu.queue;
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             if let Some(mut model) = reopened {
                 model.settle();
                 stage.menu = model;

@@ -67,7 +67,7 @@ impl Session {
             ),
             _ => (None, None),
         };
-        let in_menus = matches!(self.stack.top(), crate::app::stage::Stage::Menu(_));
+        let in_menus = self.stack.menus().is_some();
         let racing = !in_menus || self.stack.paused_race().is_some();
         self.custom_tracks.hold(racing);
         if on_screen.is_some() && !racing {

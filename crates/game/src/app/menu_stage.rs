@@ -1,5 +1,6 @@
 //! The menu stage, and the looping picture drawn behind it.
 
+use crate::app::screen_stage::Screen;
 use anyhow::{Result, bail};
 
 use crate::input::Button;
@@ -147,9 +148,6 @@ pub(crate) struct MenuStage {
     /// Whether this title's front end blooms over the glow mask its widgets stamp
     /// ([`oag_title::Campaign::frontend_glow`]); the picker's stamps are dropped otherwise.
     pub(crate) frontend_glow: bool,
-    /// Wipeout Pure's SINGLE PLAYER chain, when open: it takes the tick whole and is
-    /// drawn on the frame the page behind it carries. See `crate::app::pure_chain_stage`.
-    pub(crate) pure_chain: Option<crate::app::pure_chain_stage::PureChainStage>,
     /// The split-screen join screen, when open: it takes the tick whole and is
     /// drawn on the frame the page behind it carries. See `crate::app::join_stage`.
     pub(crate) join: Option<crate::app::join_stage::JoinStage>,
@@ -557,6 +555,8 @@ impl MenuStage {
         // from `viewport` - the picker's preview pass needs it for its depth
         // attachment, the same reason `RaceStage::draw_hud` takes it.
         target_size: (u32, u32),
+        // The screen over the menus, drawn instead of the rows (ADR-0104).
+        screen: Option<&mut Screen>,
     ) -> Result<()> {
         // A page over a parked race ends its frame in the front end's bloom like any other.
         self.renderer.set_glow_over_scene(frozen_race);
@@ -719,8 +719,9 @@ impl MenuStage {
             }
             return Ok(());
         }
-        if self.pure_chain.is_some() {
+        if let Some(Screen::PureChain(open)) = screen {
             return self.render_pure_chain(
+                open,
                 gpu,
                 encoder,
                 view,

@@ -22,6 +22,7 @@ use serde_json::Value;
 mod licences;
 mod mod_fallback_switch;
 mod mod_list;
+mod screens;
 mod tournament;
 
 struct Run {
