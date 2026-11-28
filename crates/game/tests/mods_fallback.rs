@@ -143,6 +143,25 @@ fn a_mod_with_fallback_entries_changes_the_lan_fingerprint() {
     );
 }
 
+/// A changed fallback entry is another mod, whatever its version says.
+#[test]
+fn a_fallback_entrys_bytes_are_part_of_the_mods_identity() {
+    let dir = base("identity");
+    folder(&dir.join("loose"), "test.loose");
+    let content = || {
+        load(&dir, &[])
+            .race_facts("Wipeout Pulse", &Default::default())
+            .content()
+    };
+    let before = content();
+    std::fs::write(
+        dir.join("loose/fallback/wipeout-pulse/Data/XML/ours.xml"),
+        b"other",
+    )
+    .unwrap();
+    assert_ne!(content(), before);
+}
+
 /// `[mod] network-races = false`: the entries serve only single-player races, so a network race
 /// does not mount them and the mod leaves the fingerprint alone.
 #[test]

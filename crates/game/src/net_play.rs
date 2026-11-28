@@ -351,9 +351,10 @@ impl NetPlay {
     ///
     /// A mode, difficulty or scheme this build does not know, or a listed mod that is not
     /// installed, by name.
-    pub fn race_options(&self, options: Options, mods: &crate::settings::Mods) -> Result<Options> {
+    pub fn race_options(&self, options: Options, mods: &crate::mods::Mods) -> Result<Options> {
         let server = oag_net::race::options(&self.welcome.params, &options.source)?;
-        let layering = crate::mods::race_mods::layering_for(mods, &self.welcome.params)?;
+        let params = &self.welcome.params;
+        let layering = mods.race_layering(&params.title, &params.mods)?;
         Ok(Options {
             track: server.track,
             team: server.team,
