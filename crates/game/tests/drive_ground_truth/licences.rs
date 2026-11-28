@@ -69,3 +69,28 @@ fn hd_reaches_the_licences_from_options() {
     );
     assert_the_list(&run);
 }
+
+/// The open text scrolls by the wheel, by a mouse drag and by a finger, and a tap on BACK closes
+/// it. `focus` is the first line on screen.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pulse_scrolls_a_licence_by_wheel_drag_and_touch() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    // Enough detents to be back at the top from wherever a flick coasted to.
+    let rewind = "ticks 60; wheel -400; ticks 30; expect focus=0";
+    without_mods(
+        &image,
+        "licences-scroll",
+        &format!(
+            "boot; select extras; press cross; until page=extras; \
+             select licences; press cross; until page=licences; \
+             press cross; until screen.id=licencetext; ticks 30; expect focus=0; \
+             mouse 720 400; wheel 1; ticks 30; expect focus=3; {rewind}; \
+             mouse 720 600; drag 0 -300; ticks 5; expect focus!=0; {rewind}; \
+             touch drag 720 600 720 200 20; ticks 5; expect focus!=0; {rewind}; \
+             touch tap 180 767; until screen.id=licences"
+        ),
+    );
+}
