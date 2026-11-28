@@ -40,6 +40,10 @@ mod ffmpeg {
         "--disable-swscale",
         "--disable-swresample",
         "--disable-debug",
+        // `libavutil/aarch64/crc.S` carries a GPL header; all of its code is
+        // under these two extensions, which only speed up a checksum.
+        "--disable-arm-crc",
+        "--disable-pmull",
         "--enable-static",
         "--disable-shared",
         "--enable-pic",
@@ -125,6 +129,7 @@ mod ffmpeg {
                 .arg("install"),
             "make install",
         );
+        refuse_gpl(&source, &work);
         std::fs::copy(work.join("ffbuild/config.mak"), dist.join("config.mak"))
             .expect("copying config.mak");
     }
@@ -168,6 +173,44 @@ mod ffmpeg {
         let _ = std::fs::remove_dir_all(&entry);
         std::fs::rename(&building, &entry).expect("moving the build into the cache");
         entry
+    }
+
+    /// Fails the build if a source that was compiled says GPL in its header:
+    /// the link is LGPL, and `--disable-everything` is not a licence check. The
+    /// one known such file is empty under `--disable-arm-crc --disable-pmull`.
+    fn refuse_gpl(source: &Path, work: &Path) {
+        let config = std::fs::read_to_string(work.join("config.h")).expect("config.h");
+        let crc_empty = ["HAVE_ARM_CRC", "HAVE_PMULL"]
+            .iter()
+            .all(|name| config.contains(&format!("#define {name} 0\n")));
+        let mut pending = vec![work.to_path_buf()];
+        while let Some(dir) = pending.pop() {
+            for entry in std::fs::read_dir(&dir).expect("reading the build directory") {
+                let path = entry.expect("a build directory entry").path();
+                // `src` links to the source tree itself.
+                if path.is_dir() && !path.is_symlink() {
+                    pending.push(path);
+                    continue;
+                }
+                if path.extension().is_none_or(|e| e != "o") {
+                    continue;
+                }
+                let object = path.strip_prefix(work).expect("under the build directory");
+                for extension in ["c", "S", "asm"] {
+                    let file = source.join(object.with_extension(extension));
+                    let Ok(text) = std::fs::read(&file) else {
+                        continue;
+                    };
+                    let head = String::from_utf8_lossy(&text[..text.len().min(4000)]);
+                    let known = crc_empty && object == Path::new("libavutil/aarch64/crc.o");
+                    assert!(
+                        known || !head.contains("GNU General Public"),
+                        "{} is compiled into FFmpeg and its header says GPL",
+                        file.display()
+                    );
+                }
+            }
+        }
     }
 
     /// Every configure argument but `--prefix`, and whether x86 assembly is in
