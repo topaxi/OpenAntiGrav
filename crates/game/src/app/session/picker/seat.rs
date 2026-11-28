@@ -30,8 +30,8 @@ use oag_gameplay::input::Input;
 use oag_input::lobby::{Lobby, Press};
 use oag_ui_screens::picker::{Entry, Kind, Layout};
 
+use crate::app::screen_stage::{Pickers, Screen};
 use crate::app::session::Session;
-use crate::app::stage::Stage;
 
 /// One seat's finished pick: what the screen was on, to reopen it there, and
 /// what the race is told.
@@ -155,10 +155,10 @@ impl Session {
     /// Seat `index` confirmed: keep its pick, and open the next seat's screen or
     /// launch the race.
     pub(super) fn confirm_seat(&mut self, index: usize, count: usize) {
-        let Some(stage) = self.stack.menus_mut() else {
+        if self.stack.pickers().is_none() {
             return;
-        };
-        let Some(picker) = stage.picker.take() else {
+        }
+        let Some(Screen::Picker(Pickers { picker, .. })) = self.pop_screen() else {
             return;
         };
         let chosen = picker.model.selected().map(|entry| entry.id.clone());
@@ -197,13 +197,13 @@ impl Session {
     /// A seat on the shared page confirmed (`partner` is the second seat): hold
     /// its pick, and launch once both are held.
     pub(super) fn confirm_shared(&mut self, partner: bool) {
-        let Some(stage) = self.stack.menus_mut() else {
+        let Some(open) = self.stack.pickers_mut() else {
             return;
         };
         let held = if partner {
-            stage.partner.as_deref_mut()
+            open.partner.as_deref_mut()
         } else {
-            stage.picker.as_mut()
+            Some(&mut open.picker)
         };
         let Some(held) = held else {
             return;
@@ -220,11 +220,8 @@ impl Session {
             .unwrap_or_default();
         let axis = held.livery_axis;
         let fixed = held.model.fixed_livery();
-        let both = stage.picker.as_ref().is_some_and(|p| p.model.is_locked())
-            && stage
-                .partner
-                .as_deref()
-                .is_some_and(|p| p.model.is_locked());
+        let both = open.picker.model.is_locked()
+            && open.partner.as_deref().is_some_and(|p| p.model.is_locked());
         if let Some(id) = &chosen {
             self.speak_name(Kind::Ship, id);
         }
@@ -244,10 +241,7 @@ impl Session {
             super::livery::confirmed(&mut self.settings.race, fixed);
         }
         if both {
-            if let Some(stage) = self.stack.menus_mut() {
-                stage.picker = None;
-                stage.partner = None;
-            }
+            self.pop_screen();
             self.launch_from_settings();
         }
     }
@@ -257,9 +251,8 @@ impl Session {
     /// second seat directly, because the first seat's back handler would read the
     /// *first* seat's hold.
     pub(super) fn leave_shared(&mut self) {
-        if let Some(stage) = self.stack.menus_mut() {
-            stage.picker = None;
-            stage.partner = None;
+        if self.stack.pickers().is_some() {
+            self.pop_screen();
         }
         self.split_picks.clear();
         if let Some(run) = self.run.as_mut() {
@@ -272,13 +265,13 @@ impl Session {
 
     /// Back on a seat that had confirmed on the shared page: take the confirm back.
     pub(super) fn unlock_shared(&mut self, partner: bool) {
-        let Some(stage) = self.stack.menus_mut() else {
+        let Some(open) = self.stack.pickers_mut() else {
             return;
         };
         let held = if partner {
-            stage.partner.as_deref_mut()
+            open.partner.as_deref_mut()
         } else {
-            stage.picker.as_mut()
+            Some(&mut open.picker)
         };
         if let Some(held) = held {
             held.model.unlock();
@@ -294,8 +287,8 @@ impl Session {
         self.play_navs(event.nav());
         match event {
             Event::Moved | Event::VariantChanged => {
-                if let Some(stage) = self.stack.menus_mut()
-                    && let Some(partner) = stage.partner.as_deref_mut()
+                if let Some(open) = self.stack.pickers_mut()
+                    && let Some(partner) = open.partner.as_deref_mut()
                 {
                     partner.refresh_preview(&self.gpu);
                 }
@@ -304,8 +297,9 @@ impl Session {
             Event::Help => {}
             Event::Confirmed => self.confirm_shared(true),
             Event::Back => {
-                let locked = matches!(self.stack.top(), Stage::Menu(stage)
-                    if stage.partner.as_deref().is_some_and(|p| p.model.is_locked()));
+                let locked = self.stack.pickers().is_some_and(|open| {
+                    open.partner.as_deref().is_some_and(|p| p.model.is_locked())
+                });
                 if locked {
                     self.unlock_shared(true);
                 } else {
@@ -317,8 +311,8 @@ impl Session {
 
     /// Back from a later seat: forget its pick and return to the seat before.
     pub(super) fn back_seat(&mut self, index: usize) {
-        if let Some(stage) = self.stack.menus_mut() {
-            stage.picker = None;
+        if self.stack.pickers().is_some() {
+            self.pop_screen();
         }
         self.split_picks.truncate(index.saturating_sub(1));
         self.open_ship_picker_for(index - 1);

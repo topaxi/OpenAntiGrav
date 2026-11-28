@@ -705,13 +705,14 @@ impl Session {
                     if let Some(shell) = &self.shell {
                         self.records.count_menu_seconds(shell.title.name, dt);
                     }
-                    let Some(stage) = self.stack.menus_mut() else {
+                    let Some((stage, screen)) = self.stack.menus_and_screen_mut() else {
                         continue;
                     };
                     stage.tick(
                         dt,
                         &self.audio.output().spectrum().levels(),
                         !self.dev.waiting,
+                        screen,
                     );
                     self.unseat_after_split_race();
                     self.sync_multiplayer();
@@ -720,6 +721,10 @@ impl Session {
                     self.sync_ffmpeg(&pointer);
                     let paused = self.stack.paused_race().is_some();
                     let on_screen = self.stack.screen().is_some();
+                    let craft_control = self
+                        .stack
+                        .pickers()
+                        .is_some_and(|open| open.picker.has_craft_control());
                     let Some(stage) = self.stack.menus_mut() else {
                         continue;
                     };
@@ -734,10 +739,7 @@ impl Session {
                     // player turn it (`PickerStage::take_craft_pointer`), and the text's on a
                     // licence being read.
                     self.pointer.set_mouse_pans(
-                        stage
-                            .picker
-                            .as_ref()
-                            .is_some_and(|picker| picker.has_craft_control())
+                        craft_control
                             || stage
                                 .prompt
                                 .as_ref()
@@ -747,13 +749,6 @@ impl Session {
                     if on_screen {
                         self.tick_screen(&grid);
                         if self.stack.menus().is_none() {
-                            break;
-                        }
-                        continue;
-                    }
-                    if stage.picker.is_some() {
-                        self.tick_picker(&grid);
-                        if !self.stack.menus().is_some() {
                             // The craft's drag is Ship Select's alone: the race a confirm
                             // starts clicks on the press again.
                             self.pointer.set_mouse_pans(false);

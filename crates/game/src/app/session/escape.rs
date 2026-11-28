@@ -306,12 +306,6 @@ impl Session {
             self.screen_back();
             return;
         }
-        // A selection screen takes escape first, as Back - the same rule the
-        // modal prompt below follows, one layer up.
-        if matches!(self.stack.top(), Stage::Menu(stage) if stage.picker.is_some()) {
-            self.handle_picker(oag_ui_screens::picker::Event::Back);
-            return;
-        }
         // The Race Campaign's own screens, same rule: `Cell Selection` steps
         // back to `Grid Selection`, which steps back to the menus.
         if matches!(self.stack.top(), Stage::Menu(stage) if stage.campaign.is_some() && stage.prompt.is_none())

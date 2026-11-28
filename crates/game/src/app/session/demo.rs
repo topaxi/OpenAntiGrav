@@ -87,7 +87,6 @@ impl Session {
             && stage.menu.depth() == 1
             && !stage.on_pause_page()
             && stage.prompt.is_none()
-            && stage.picker.is_none()
             && stage.campaign.is_none()
             && stage.lan.is_none()
             && self.stack.paused_race().is_none()

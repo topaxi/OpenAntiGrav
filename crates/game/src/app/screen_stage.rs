@@ -7,7 +7,16 @@
 //! window layout screen is pushed over the join screen it follows.
 
 use crate::app::join_stage::JoinStage;
+use crate::app::picker_stage::PickerStage;
 use crate::app::pure_chain_stage::PureChainStage;
+
+/// A selection screen and, on a source whose split-screen Ship Select is one page for both
+/// players (`Team SelectionSplit`, Pulse's PS2 pressing), the second seat's half drawn and ticked
+/// beside it. `partner` is `None` on every other screen, where the seats take Ship Select in turn.
+pub(crate) struct Pickers {
+    pub(crate) picker: PickerStage,
+    pub(crate) partner: Option<Box<PickerStage>>,
+}
 
 /// One screen over the menus.
 #[expect(
@@ -15,6 +24,8 @@ use crate::app::pure_chain_stage::PureChainStage;
     reason = "held boxed on the stack (`Stage::Screen`), one at a time per entry"
 )]
 pub(crate) enum Screen {
+    /// The race box's Track and Ship Select (`session::picker`).
+    Picker(Pickers),
     /// Wipeout Pure's SINGLE PLAYER chain (`crate::app::session::pure_chain`).
     PureChain(PureChainStage),
     /// LOCAL MULTIPLAYER's join screen (`session::join`).
@@ -37,6 +48,7 @@ impl Screen {
     /// The name `--drive` and the dev log give the screen.
     pub(crate) fn name(&self) -> &'static str {
         match self {
+            Self::Picker(_) => "picker",
             Self::PureChain(_) => "pure-chain",
             Self::Join(_) => "join",
             Self::WindowLayout(_) => "window-layout",

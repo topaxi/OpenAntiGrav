@@ -47,6 +47,15 @@ fn transitions(run: &Run, kind: &str) -> (Vec<At>, Vec<At>) {
     (opened, returned)
 }
 
+/// Asserts each BACK off `kind` came back to the page and row it was opened from.
+fn assert_in_and_out_of(opened: &[At], returned: &[At], kind: &str) {
+    assert_eq!(opened, returned, "BACK off {kind} came back somewhere else");
+    assert!(
+        returned.iter().all(|(page, _)| page == "page"),
+        "BACK off {kind} landed on another screen: {returned:?}"
+    );
+}
+
 /// Asserts the screen `kind` was opened twice and each BACK off it came back to the page and row
 /// it was opened from: the last state before each opening against the first after each leaving.
 fn assert_in_and_out(run: &Run, kind: &str) {
@@ -167,4 +176,56 @@ fn the_join_screen_pops_back_to_local_multiplayer() {
          press cross; until screen=join; ticks 30; click right; until screen=page; ticks 30",
     );
     assert_in_and_out(&run, "join");
+}
+
+/// The race box's Track Select: BACK pops it to the RACE page with the cursor on START, by
+/// the circle and by the footer's BACK hint. Ship Select's BACK comes back to Track Select with
+/// the cursor on the track that was confirmed.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn the_selection_screens_pop_back_to_where_they_were_opened() {
+    let Some(image) = super::pulse() else {
+        return;
+    };
+    let run = without_mods(
+        &image,
+        "screens-picker",
+        "boot; until stage=menu within 3000; select racebox; press cross; until page=race; \
+         select launch_race; press cross; until screen=picker; ticks 30; press circle; \
+         until screen=page; expect focus=START; ticks 30; \
+         press cross; until screen=picker; ticks 30; draw; click hint circle; \
+         until screen=page; ticks 30; \
+         press cross; until screen.id=track-select; ticks 30; press down; ticks 20; \
+         press cross; until screen.id=ship-select; ticks 30; press circle; \
+         until screen.id=track-select; ticks 10",
+    );
+    let (opened, returned) = transitions(&run, "picker");
+    assert_eq!(opened.len(), 3, "{opened:?}");
+    assert_eq!(returned.len(), 2, "{returned:?}");
+    assert_in_and_out_of(&opened[..2], &returned, "picker");
+    // The track confirmed is the track Track Select reopens on.
+    let focus_on = |id: &str| {
+        (run.states.iter())
+            .filter(|s| text(s, &["screen", "id"]) == Some(id))
+            .map(|s| {
+                text(s, &["screen", "focus", "id"])
+                    .unwrap_or_default()
+                    .to_string()
+            })
+            .collect::<Vec<_>>()
+    };
+    let tracks = focus_on("track-select");
+    let confirmed = tracks[..tracks.len() - 1]
+        .last()
+        .expect("Track Select reported a focus")
+        .clone();
+    assert_ne!(
+        confirmed, tracks[0],
+        "the cursor never left the first track"
+    );
+    assert_eq!(
+        tracks.last(),
+        Some(&confirmed),
+        "Ship Select's BACK came back to another track"
+    );
 }
