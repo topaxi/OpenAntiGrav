@@ -232,6 +232,8 @@ impl super::Session {
             || pointer.back
             || pointer.drag != (0.0, 0.0)
             || pointer.scroll != 0
+            || pointer.zoom != 0
+            || pointer.roll != 0
             || input.stick_x.abs() > ABANDON_STICK
             || input.stick_y.abs() > ABANDON_STICK
             || view.right.0.abs() > ABANDON_STICK
@@ -441,5 +443,33 @@ impl super::Session {
                 self.photo_message(crate::photo::strings::FAILED);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Any input abandons a shot of several frames, the modified wheel and
+    /// the middle button's included.
+    #[test]
+    fn a_modified_wheel_and_a_pan_abandon_a_shot_and_nothing_does_not() {
+        let abandons = |pointer: Pointer| {
+            super::super::Session::photo_input_abandons(
+                &oag_raceplay::photo::Pad::default(),
+                &pointer,
+                &InputSnapshot::default(),
+                &oag_input::view::ViewReading::default(),
+            )
+        };
+        assert!(!abandons(Pointer::default()));
+        assert!(abandons(Pointer {
+            zoom: 1,
+            ..Pointer::default()
+        }));
+        assert!(abandons(Pointer {
+            roll: -1,
+            ..Pointer::default()
+        }));
     }
 }

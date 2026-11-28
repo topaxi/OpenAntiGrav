@@ -1,7 +1,7 @@
 //! The mouse in photo mode against a real race: drags look and pan with the cursor
 //! hidden, the wheel dollies and its modifiers zoom and roll, a click answers the
-//! footer hints and the EFFECTS rows. Split out of `photo_mode_ground_truth`,
-//! whose helpers and test group it shares.
+//! footer hints and the EFFECTS rows. A part of `photo_mode_ground_truth`, whose
+//! helpers and test group it shares.
 
 use super::*;
 
@@ -15,12 +15,40 @@ fn free_parts(free: &str) -> Option<(&str, &str)> {
     free.split_once('/')
 }
 
+/// The free lens as one state line reads it.
+#[derive(Debug, PartialEq)]
+struct Lens {
+    eye: String,
+    yaw: f32,
+    pitch: f32,
+    roll: f32,
+    fov: f32,
+}
+
+/// The free lens at `index` of the log; `None` before the mode has seeded it.
+fn lens(states: &[serde_json::Value], index: usize) -> Option<Lens> {
+    let free = fx_at(states, index, "free")?;
+    let (eye, ypr) = free_parts(&free)?;
+    let mut angles = ypr.split(',').map(str::parse::<f32>);
+    Some(Lens {
+        eye: eye.to_string(),
+        yaw: angles.next()?.ok()?,
+        pitch: angles.next()?.ok()?,
+        roll: angles.next()?.ok()?,
+        fov: fx_at(states, index, "fov")?.parse().ok()?,
+    })
+}
+
+fn cursor(state: &serde_json::Value) -> Option<&str> {
+    state.get("cursor").and_then(|c| c.as_str())
+}
+
 /// The states whose `cursor` reads `hidden`, as runs of consecutive indexes.
 fn hidden_runs(states: &[serde_json::Value]) -> Vec<(usize, usize)> {
     let mut runs = Vec::new();
     let mut start = None;
     for (index, state) in states.iter().enumerate() {
-        if state.get("cursor").and_then(|c| c.as_str()) == Some("hidden") {
+        if cursor(state) == Some("hidden") {
             start.get_or_insert(index);
         } else if let Some(from) = start.take() {
             runs.push((from, index - 1));
@@ -57,114 +85,91 @@ fn the_mouse_looks_pans_dollies_zooms_rolls_and_answers_the_panel() {
              until cursor=shown within 50; screenshot SHOTS/look-after.png; ticks 5; \
              mouse 640 360; mbutton middle down; mouse-rel 60 -20; mouse-rel 60 -20; \
              mbutton middle up; until cursor=shown within 50; ticks 5; \
-             click hint square; ticks 5; click right; until photo=none within 50"
+             click middle; ticks 5; click hint square; ticks 5; click right; until photo=none within 50"
         ),
         &shots,
     );
     assert!(camera.status.success(), "{}", camera.stderr);
     let states = &camera.states;
 
-    // The wheel ran first, before any drag: among the photo_fx states ahead
-    // of the first hidden cursor, a dolly moved the eye without the field of
-    // view, the Ctrl detents moved the field of view, and the Shift detents
-    // the tilt.
+    // The wheel ran first, before any drag: the plain wheel moved the eye and
+    // nothing else, the Ctrl detents the field of view and nothing else, the
+    // Shift detents the roll and nothing else. Turned toward the player, the
+    // field of view widens.
     let first_hidden = states
         .iter()
-        .position(|s| s.get("cursor").and_then(|c| c.as_str()) == Some("hidden"))
+        .position(|s| cursor(s) == Some("hidden"))
         .expect("a drag hid the cursor");
-    let mut eye_only = false;
-    let mut fov_moved = false;
-    let mut tilt_moved = false;
-    let mut last: Option<(String, String, String, String)> = None;
-    for index in 0..first_hidden {
-        let read = |key: &str| fx_at(states, index, key).unwrap_or_default();
-        let now = (
-            free_parts(&read("free"))
-                .map(|(eye, _)| eye.to_string())
-                .unwrap_or_default(),
-            read("fov"),
-            read("tilt"),
-            free_parts(&read("free"))
-                .map(|(_, ypr)| ypr.to_string())
-                .unwrap_or_default(),
-        );
-        // Before the mode opens `photo_fx` is absent: not a change.
-        if now.1.is_empty() {
-            continue;
-        }
-        if let Some(before) = &last {
-            if now.0 != before.0 && now.1 == before.1 && now.3 == before.3 {
-                eye_only = true;
-            }
-            if now.1 != before.1 {
-                fov_moved = true;
-            }
-            if now.2 != before.2 || {
-                // The roll rides the free pose's third number as well.
-                let roll = |ypr: &str| ypr.rsplit(',').next().unwrap_or("").to_string();
-                roll(&now.3) != roll(&before.3)
-            } {
-                tilt_moved = true;
-            }
-        }
-        last = Some(now);
-    }
-    assert!(
-        eye_only,
-        "the plain wheel never dollied: {:?}",
-        &states[..first_hidden]
+    let readings: Vec<Lens> = (0..first_hidden).filter_map(|i| lens(states, i)).collect();
+    let changes: Vec<(&str, &Lens, &Lens)> = readings
+        .windows(2)
+        .flat_map(|pair| {
+            let (a, b) = (&pair[0], &pair[1]);
+            [
+                ("eye", a.eye != b.eye),
+                ("yaw/pitch", a.yaw != b.yaw || a.pitch != b.pitch),
+                ("roll", a.roll != b.roll),
+                ("fov", a.fov != b.fov),
+            ]
+            .into_iter()
+            .filter(|(_, changed)| *changed)
+            .map(move |(what, _)| (what, a, b))
+        })
+        .collect();
+    let what: Vec<&str> = changes.iter().map(|(what, _, _)| *what).collect();
+    assert_eq!(
+        what,
+        ["eye", "fov", "roll"],
+        "wheel, Ctrl + wheel, Shift + wheel: {readings:?}"
     );
-    assert!(fov_moved, "Ctrl + wheel never zoomed");
-    assert!(tilt_moved, "Shift + wheel never rolled");
+    assert!(
+        changes[1].2.fov > changes[1].1.fov,
+        "Ctrl + wheel toward the player widens: {readings:?}"
+    );
 
-    // Two drags hid the cursor and a release showed it again, each time
-    // where the press was.
+    // Two drags hid the cursor and each release showed it again.
     let runs = hidden_runs(states);
-    assert!(
-        runs.len() >= 2,
-        "expected a look drag and a pan drag: {runs:?}"
-    );
-    for (from, to) in &runs[..2] {
-        assert!(
-            states[*to + 1..]
-                .iter()
-                .any(|s| s.get("cursor").and_then(|c| c.as_str()) == Some("shown")),
+    assert_eq!(runs.len(), 2, "a look drag and a pan drag: {runs:?}");
+    for (from, to) in &runs {
+        assert_eq!(
+            cursor(&states[to + 1]),
+            Some("shown"),
             "the cursor never came back after the drag at {from}..{to}"
         );
     }
 
-    // The look drag turned the lens; the pan drag slid the eye and left the
-    // lens alone.
-    let look_yaw = |index: usize| {
-        free_parts(&fx_at(states, index, "free").unwrap_or_default())
-            .map(|(_, ypr)| ypr.split(',').next().unwrap_or("").to_string())
+    // The look drag turned the lens right and down, as the pointer went, and
+    // moved nothing else; the pan drag slid the eye and left the lens alone.
+    let around = |(from, to): (usize, usize)| {
+        (
+            lens(states, from - 1).expect("a pose before the drag"),
+            lens(states, to + 1).expect("a pose after the drag"),
+        )
     };
-    let (look_from, _) = runs[0];
-    let before_look = look_yaw(look_from.saturating_sub(1));
-    let during_look = look_yaw(look_from);
+    let (before, after) = around(runs[0]);
     assert!(
-        during_look.is_some() && during_look != before_look,
-        "the left drag never turned the lens: {before_look:?} -> {during_look:?}"
+        after.yaw > before.yaw && after.pitch < before.pitch,
+        "the left drag never turned the lens: {before:?} -> {after:?}"
     );
-    let (pan_from, pan_to) = runs[1];
-    let ypr = |index: usize| {
-        free_parts(&fx_at(states, index, "free").unwrap_or_default())
-            .map(|(_, ypr)| ypr.to_string())
-    };
-    let eye = |index: usize| {
-        free_parts(&fx_at(states, index, "free").unwrap_or_default())
-            .map(|(eye, _)| eye.to_string())
-    };
     assert_eq!(
-        ypr(pan_from.saturating_sub(1)),
-        ypr(pan_to + 1),
+        (&after.eye, after.roll, after.fov),
+        (&before.eye, before.roll, before.fov),
+        "the left drag moved more than the look"
+    );
+    let (before, after) = around(runs[1]);
+    assert_eq!(
+        (after.yaw, after.pitch, after.roll, after.fov),
+        (before.yaw, before.pitch, before.roll, before.fov),
         "the middle drag turned the lens"
     );
-    assert_ne!(
-        eye(pan_from.saturating_sub(1)),
-        eye(pan_to + 1),
-        "the middle drag never moved the eye"
-    );
+    assert_ne!(after.eye, before.eye, "the middle drag never moved the eye");
+
+    // The middle click put the lens back where the mode opened it.
+    let opened = readings.first().expect("the opening pose");
+    let end = lens(states, states.len() - 1)
+        .or_else(|| (0..states.len()).rev().find_map(|i| lens(states, i)))
+        .expect("a last pose");
+    assert_eq!(&end, opened, "a middle click resets the camera");
 
     // The click on the HUD hint toggled it, and the right click left.
     let hud: Vec<String> = states
@@ -219,8 +224,14 @@ fn the_mouse_looks_pans_dollies_zooms_rolls_and_answers_the_panel() {
         dof.contains(&"on") && dof.contains(&"off"),
         "the row click never toggled depth of field: {dof:?}"
     );
+    let drags = hidden_runs(&panel.states);
+    assert_eq!(drags.len(), 1, "the row drag hid the cursor: {drags:?}");
+    let (from, to) = drags[0];
+    let poses: Vec<Lens> = (from - 1..=to + 1)
+        .filter_map(|i| lens(&panel.states, i))
+        .collect();
     assert!(
-        !hidden_runs(&panel.states).is_empty(),
-        "the row drag never hid the cursor"
+        !poses.is_empty() && poses.windows(2).all(|pair| pair[0] == pair[1]),
+        "the row drag turned the camera too: {poses:?}"
     );
 }

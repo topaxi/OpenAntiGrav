@@ -109,6 +109,15 @@ pub(crate) use demo::State as DemoState;
 pub(crate) use load_probe::LoadProbe;
 pub(crate) use mods_page::Rebuilt;
 
+/// The cursor grab a mouse drag has on the window.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PointerGrab {
+    /// The platform locked the cursor, so only raw motion reports it.
+    pub(crate) locked: bool,
+    /// Where the drag was pressed, in window pixels.
+    pub(crate) pressed_at: Option<(f32, f32)>,
+}
+
 /// Everything that only exists once there is a window.
 pub(crate) struct Session {
     /// Keeps the desktop awake while someone plays. Before `gpu` so it lets go of the window's
@@ -129,9 +138,8 @@ pub(crate) struct Session {
     /// `controls` latches a key. See `crate::app::pointer`.
     pub(crate) pointer: crate::app::pointer::Window,
     /// The cursor grab a photo-mode or viewer drag has on the window, if
-    /// any: `Locked`, else `Confined`, synced every tick by
-    /// [`Session::sync_pointer_lock`].
-    pub(crate) pointer_grab: Option<winit::window::CursorGrabMode>,
+    /// any, synced every tick by [`Session::sync_pointer_lock`].
+    pub(crate) pointer_grab: Option<PointerGrab>,
     /// The on-screen racing controls and the Android pad's stick. See
     /// `crate::app::touch`.
     pub(crate) touch_overlay: crate::app::touch::Overlay,

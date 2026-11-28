@@ -327,7 +327,8 @@ impl super::Session {
                 twist: frame.twist,
             },
         };
-        if frame.double_tap.is_some() {
+        // A double tap and a middle click are the pad's reset.
+        if frame.double_tap.is_some() || pointer.reset {
             pad.reset = true;
         }
         let clicked = pointer.clicked && (!finger || frame.tap.is_some());
@@ -374,16 +375,9 @@ impl super::Session {
                     .and_then(|p| photo::row_at_with(p, grid_size, at, finger))
             });
             if let Some(row) = row {
-                stage.race.photo_effects(|effects| {
-                    if row.step != 0 {
-                        effects.select(row.row);
-                        effects.adjust_row(row.row, row.step);
-                    } else {
-                        // A click on the body: an on/off or choice row
-                        // answers it, a slider only takes the cursor.
-                        effects.activate(row.row);
-                    }
-                });
+                stage
+                    .race
+                    .photo_effects(|effects| photo::row_click(effects, row, finger));
             }
             match hit {
                 Some(Chip::Effects) => stage.race.photo_toggle_panel(),
@@ -404,7 +398,8 @@ impl super::Session {
         }
         // A drag that began on a numeric row of the EFFECTS panel turns the
         // row: about half the screen's width covers its whole range. The
-        // rewind row is a scrub, so its range is the race's length.
+        // rewind row is a scrub, so its range is the race's length. The
+        // camera needs no guard: it takes no drag while the panel is up.
         let grid_size = space.size;
         let drag_row = grid.drag_at.and_then(|at| {
             stage
@@ -463,11 +458,6 @@ impl super::Session {
                     );
                 }
             });
-        }
-        if row_drag.is_some() {
-            // The drag is the row's, not the camera's: the same travel
-            // would otherwise look around while the value turns.
-            pad.drag = (0.0, 0.0);
         }
         if let Some(open) = self.photo.as_mut() {
             open.row_drag = row_drag;
@@ -675,6 +665,9 @@ impl super::Session {
     /// read spent so none reaches the race or the end screens as a press.
     pub(crate) fn leave_photo(&mut self) {
         self.pointer.set_mouse_pans(false);
+        // A drag held across the way out would be read by the screen under it:
+        // the viewer would open the mode again.
+        self.pointer.cancel_drag();
         self.gestures.release_all();
         self.photo_job_cancel();
         let Some(mut open) = self.photo.take() else {

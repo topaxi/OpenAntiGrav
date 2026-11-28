@@ -810,6 +810,7 @@ impl ApplicationHandler for App {
         if let Some(session) = self.state.as_mut() {
             session.controls.release_all();
             session.pointer.release();
+            session.drop_pointer_grab();
             session.gestures.release_all();
             // Home, app switch or screen off: the race parks in its pause
             // menu and does not come back by itself, and the device stops.
@@ -862,6 +863,7 @@ impl ApplicationHandler for App {
                         }
                         if !is_seat {
                             session.pointer.release();
+                            session.drop_pointer_grab();
                             session.gestures.release_all();
                         }
                     }
@@ -916,6 +918,7 @@ impl ApplicationHandler for App {
                 if hidden != self.occluded {
                     self.occluded = hidden;
                     if hidden {
+                        session.drop_pointer_grab();
                         session.window_away(Away::Minimized);
                     } else {
                         session.window_back();
@@ -936,6 +939,7 @@ impl ApplicationHandler for App {
             WindowEvent::Focused(false) => {
                 session.controls.release_all();
                 session.pointer.release();
+                session.drop_pointer_grab();
                 session.gestures.release_all();
                 session.window_away(Away::FocusLost);
             }
@@ -947,6 +951,7 @@ impl ApplicationHandler for App {
             WindowEvent::Occluded(hidden) => {
                 self.occluded = hidden;
                 if hidden {
+                    session.drop_pointer_grab();
                     session.window_away(Away::Minimized);
                 } else {
                     session.window_back();
