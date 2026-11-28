@@ -33,6 +33,7 @@ use std::sync::RwLock;
 
 use oag_assets::layers::{Kind, Layer};
 use oag_assets::{Archives, Platform};
+use oag_tables::weapons::patch::{Patch as WeaponPatch, Table as WeaponTable};
 use oag_title::Title;
 
 /// The environment variable that names the override directories outright: a
@@ -95,9 +96,9 @@ impl ModFallback {
     }
 }
 
-/// One enabled mod, for the list a recorded race carries (`oag_replay::ActiveMod`): every mod
-/// that is on, whether or not it holds any entry.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// One enabled mod, for the list a recorded race carries (`oag_replay::ActiveMod`) and the
+/// weapon-table patches a load applies: every mod that is on, whether or not it holds any entry.
+#[derive(Debug, Clone, PartialEq)]
 pub struct EnabledMod {
     /// The mod's id.
     pub id: String,
@@ -109,6 +110,8 @@ pub struct EnabledMod {
     pub psp_only: bool,
     /// Whether a LAN or online race mounts it: the mod's `[mod] network-races`.
     pub network: bool,
+    /// The mod's `[weapon-stats]`.
+    pub weapon_stats: Vec<WeaponPatch>,
 }
 
 impl EnabledMod {
@@ -166,6 +169,28 @@ impl Layering {
     #[must_use]
     pub fn none() -> Self {
         Self::default()
+    }
+
+    /// The patches the enabled mods set on `title`'s `table` for a source of `platform`, each
+    /// with its mod's id, in the mods' load order (of two setting one attribute, the first
+    /// wins).
+    #[must_use]
+    pub fn weapon_patches(
+        &self,
+        title: &Title,
+        platform: Platform,
+        table: WeaponTable,
+    ) -> Vec<(&str, WeaponPatch)> {
+        self.enabled
+            .iter()
+            .filter(|m| m.is_for(&[title], platform))
+            .flat_map(|m| {
+                m.weapon_stats
+                    .iter()
+                    .filter(|patch| patch.table() == table)
+                    .map(|patch| (m.id.as_str(), *patch))
+            })
+            .collect()
     }
 
     /// The mod layers for `title`, in registration order.

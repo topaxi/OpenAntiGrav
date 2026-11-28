@@ -127,6 +127,8 @@ pub mod words {
     pub const TEXTURE_PACK: (&str, &str) = ("OAG_MODS_TEXTURE_PACK", "TEXTURES");
     /// What a mod with fallback entries for the title adds beside its rows.
     pub const GAME_FILES: (&str, &str) = ("OAG_MODS_GAME_FILES", "GAME FILES");
+    /// What a mod with `[weapon-stats]` for the title adds beside its rows.
+    pub const WEAPON_TUNING: (&str, &str) = ("OAG_MODS_WEAPON_TUNING", "WEAPON TUNING");
     /// The ADDS line of a mod the player turned off: it adds nothing while off.
     pub const TURNED_OFF: (&str, &str) = ("OAG_MODS_TURNED_OFF", "NOTHING, TURNED OFF");
     /// The footer's Square prompt on a row of the list.
@@ -618,10 +620,11 @@ impl ForLoads {
 pub const FALLBACK_DIR: &str = "fallback";
 
 /// Whether a network race with `m` on differs from one without: it carries a simulation module,
-/// a `tracks/*.track.toml`, a `campaigns/*.toml` or fallback entries (`fallback/<title>/`, which
-/// can hold a race's own tables) that a network race mounts (`[mod] network-races`, ADR-0100).
+/// a `tracks/*.track.toml`, a `campaigns/*.toml`, or fallback entries (`fallback/<title>/`, which
+/// can hold a race's own tables) or `[weapon-stats]` patches that a network race applies
+/// (`[mod] network-races`, ADR-0100, ADR-0102).
 fn changes_a_race(m: &oag_mod::Mod) -> bool {
-    (m.manifest.network_races && has_fallback_entries(m))
+    (m.manifest.network_races && (has_fallback_entries(m) || !m.manifest.weapon_stats.is_empty()))
         || m.manifest.extension.as_ref().is_some_and(|e| e.simulation)
         || m.files_under("tracks", "toml")
             .iter()
@@ -720,6 +723,7 @@ impl Mods {
                     titles: m.manifest.titles.clone(),
                     psp_only: m.manifest.texture_pack.is_some(),
                     network: m.manifest.network_races,
+                    weapon_stats: m.manifest.weapon_stats.clone(),
                 })
                 .collect(),
         }
@@ -824,7 +828,9 @@ impl Mods {
     #[must_use]
     ///
     /// A simulation module's `sim` picks (`picks`) are part of what it fingerprints, as
-    /// `id@version#row=pick` for each off index 0; a `view` pick never is.
+    /// `id@version#row=pick` for each off index 0; a `view` pick never is. So are the
+    /// `[weapon-stats]` patches a network race applies, as `#<table>.<weapon>.<attribute>=value`:
+    /// two copies of a mod with one version and different values do not match.
     pub fn content_fingerprint(&self, picks: &crate::settings::mod_settings::ModSettings) -> u64 {
         let named: Vec<String> = self
             .player()
@@ -835,7 +841,11 @@ impl Mods {
                     .identity()
                     .map(|(row, pick)| format!("#{row}={pick}"))
                     .collect();
-                format!("{}@{}{picked}", m.manifest.id, m.manifest.version)
+                let patched: String = (m.manifest.weapon_stats.iter())
+                    .filter(|_| m.manifest.network_races)
+                    .map(|patch| format!("#{}={}", patch.path(), patch.value()))
+                    .collect();
+                format!("{}@{}{picked}{patched}", m.manifest.id, m.manifest.version)
             })
             .collect();
         oag_net::discovery::content_fingerprint(&named)
@@ -1146,6 +1156,16 @@ impl Mods {
                     })
                 {
                     let (id, english) = words::GAME_FILES;
+                    rows.push(table.get_or_fallback(id, english).to_string());
+                }
+                // So are the weapon values it sets on this title's tables.
+                if enabled
+                    && !module.manifest.weapon_stats.is_empty()
+                    && target.is_some_and(|target| {
+                        module.is_for(&oag_source::layers::slug(target.title))
+                    })
+                {
+                    let (id, english) = words::WEAPON_TUNING;
                     rows.push(table.get_or_fallback(id, english).to_string());
                 }
                 Listing::loaded(

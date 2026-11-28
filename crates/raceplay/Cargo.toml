@@ -125,6 +125,8 @@ workspace = true
 
 [dev-dependencies]
 oag-audio.workspace = true
+# `rebalance_ground_truth` reads an official mod's manifest.
+oag-mod.workspace = true
 oag-omega.workspace = true
 oag-schema = { workspace = true, features = ["validate"] }
 oag-testdata.workspace = true
