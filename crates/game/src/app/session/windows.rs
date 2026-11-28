@@ -805,14 +805,12 @@ impl Session {
         // (`Scene::render_window`): a window of one seat draws them, one of several is a split
         // and does not. The jitter's length is a property of the upscaler resolving this
         // window's frames, as for window 1.
-        stage.scene.set_blur_resolution(blur_resolution);
-        stage.scene.set_squeeze(squeeze);
-        stage
-            .scene
-            .set_band_levels(self.audio.output().spectrum().levels());
-        stage
-            .scene
-            .set_music_level(self.audio.output().spectrum().total());
+        if let Some(scene) = stage.scene.as_mut() {
+            scene.set_blur_resolution(blur_resolution);
+            scene.set_squeeze(squeeze);
+            scene.set_band_levels(self.audio.output().spectrum().levels());
+            scene.set_music_level(self.audio.output().spectrum().total());
+        }
         let effects = oag_raceplay::WindowEffects {
             motion_blur: profile.motion_blur,
             camera_jitter: upscale::jitter_phases(
@@ -878,9 +876,9 @@ impl Session {
         if upscaling && !encoded {
             screen.rings.abandon_upscale();
         }
-        stage
-            .scene
-            .composite_bloom_under_hud(encoder, screen.framebuffer.output(), rect);
+        if let Some(scene) = &stage.scene {
+            scene.composite_bloom_under_hud(encoder, screen.framebuffer.output(), rect);
+        }
         // The results and the end screens are the one flow every window draws at its own size
         // (`RaceStage::draw_end_screens`); a race still running gets this window's panel and HUD.
         if !stage.draw_end_screens(
@@ -908,9 +906,9 @@ impl Session {
                 );
             }
         }
-        stage
-            .scene
-            .composite_bloom(encoder, screen.framebuffer.output(), rect);
+        if let Some(scene) = &stage.scene {
+            scene.composite_bloom(encoder, screen.framebuffer.output(), rect);
+        }
         screen.rings.resolve(encoder);
         stage.race.set_draw_alpha(1.0);
         screen

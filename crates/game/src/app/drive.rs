@@ -613,6 +613,23 @@ fn state_of(session: &mut Session) -> State {
             .join(","),
     )
     .filter(|names| !names.is_empty());
+    state.held_races = session
+        .stack
+        .races_under_top()
+        .map(|stage| {
+            let ended = if stage.race.core.sim.finished() {
+                "finished"
+            } else {
+                "paused"
+            };
+            let scene = if stage.scene.is_some() {
+                "scene"
+            } else {
+                "none"
+            };
+            format!("{ended}:{scene}")
+        })
+        .collect();
     (state.replay, state.replay_at) = session.replay_names();
     (state.replay_follow, state.replay_hud) = session.replay_view_names();
     state.notice = session
@@ -623,9 +640,11 @@ fn state_of(session: &mut Session) -> State {
         state.photo = Some(session.photo_lens_name().to_string());
         state.photo_fx = session.photo_fx_name();
         state.photo_job = session.photo_fx_name().map(|_| session.photo_job_name());
+        state.race_scene = Some(stage.scene.is_some());
         state.glass_target = stage
             .scene
-            .reflection_target_size()
+            .as_ref()
+            .and_then(|scene| scene.reflection_target_size())
             .map(|(width, height)| format!("{width}x{height}"));
         state.endrace = stage
             .endrace

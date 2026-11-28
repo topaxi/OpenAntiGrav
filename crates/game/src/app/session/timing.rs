@@ -535,8 +535,7 @@ impl Session {
         // no `hd_bloom` field at all, because whether the chain exists is a
         // per-*circuit* decision baked into `race::Scene::new`, not a player
         // setting. See `race::Scene::has_hd_bloom`.
-        let has_hd_bloom =
-            matches!(self.stack.top(), Stage::Race(stage) if stage.scene.has_hd_bloom());
+        let has_hd_bloom = matches!(self.stack.top(), Stage::Race(stage) if stage.scene.as_ref().is_some_and(|scene| scene.has_hd_bloom()));
         // Every further window's own rings, by the frame they name: [`Self::feed_windows`] pairs
         // them with window 1's below.
         for screen in &mut self.screens {
@@ -658,7 +657,10 @@ impl Session {
         let Stage::Race(stage) = self.stack.top() else {
             return;
         };
-        if stage.scene.reflection_target_size().is_none()
+        if stage
+            .scene
+            .as_ref()
+            .is_none_or(|scene| scene.reflection_target_size().is_none())
             || !self.render_profile().reflection_resolution.is_auto()
         {
             return;
@@ -927,8 +929,7 @@ impl Session {
             _ => self.stack.paused_race().map(|stage| &stage.race),
         };
         let windowed = race.is_some_and(|race| race.windowed());
-        let has_hd_bloom =
-            matches!(self.stack.top(), Stage::Race(stage) if stage.scene.has_hd_bloom());
+        let has_hd_bloom = matches!(self.stack.top(), Stage::Race(stage) if stage.scene.as_ref().is_some_and(|scene| scene.has_hd_bloom()));
         let temporal = render_profile.reconstruction.is_temporal() && self.gpu.temporal;
         let screens = &self.screens;
         let fed = complete_frames(&mut self.window_ahead, |frame| {

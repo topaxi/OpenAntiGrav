@@ -62,6 +62,16 @@ impl ActivityStack<Stage> {
         gone
     }
 
+    /// Every race under the top, bottom first: paused under the menus, or finished under a
+    /// replay watch.
+    pub(crate) fn races_under_top(&self) -> impl Iterator<Item = &RaceStage> {
+        let under = self.depth_under_top();
+        self.iter().take(under).filter_map(|stage| match stage {
+            Stage::Race(stage) => Some(&**stage),
+            _ => None,
+        })
+    }
+
     /// Every race under the top: paused under the menus, or finished under a replay watch.
     pub(crate) fn races_under_top_mut(&mut self) -> impl Iterator<Item = &mut RaceStage> {
         let under = self.depth_under_top();

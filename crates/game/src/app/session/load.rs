@@ -826,12 +826,10 @@ impl Session {
                 // `Session::draw`'s own resize only reaches a scene that was
                 // already in `built_race` when it happened.
                 let allocation = self.framebuffer.allocation();
-                if built.allocation != allocation {
-                    race_stage.scene.resize(
-                        &self.gpu.device,
-                        self.gpu.output.config.format,
-                        allocation,
-                    );
+                if built.allocation != allocation
+                    && let Some(scene) = race_stage.scene.as_mut()
+                {
+                    scene.resize(&self.gpu.device, self.gpu.output.config.format, allocation);
                 }
                 // Moved here, not copied: this is the one place a launch's run and a stage that
                 // is about to become live meet (`RaceStage::run`). It leaves `self.run` empty
