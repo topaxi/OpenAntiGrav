@@ -21,8 +21,8 @@ read-only.
 ## Running it
 
 ```sh
-just play           # intro, menu, then a race
-just play --race    # the race on its own
+just play           # the launcher (a card per title), then intro, menu, a race
+just play --race    # EU Pulse, the race on its own
 just play --interpreter --race   # simulation mods on wasmtime's Pulley interpreter, not Cranelift
 ```
 

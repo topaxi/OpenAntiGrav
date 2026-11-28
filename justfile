@@ -459,7 +459,10 @@ hash-images:
 # picture. See docs/architecture/frontend-boot.md.
 
 # Run the game: intro video, the Language Selection menu, then a race.
-# Boots the EU PSP disc (pulse-psp-eu.chd) by default - a British game, EU
+# With no argument at all, opens the player's launcher (a card per title, the
+# same screen a packaged build shows; `just launch` is the list that names every
+# image). Any flag or keyword boots an image directly: a flag alone (`just play
+# --race`) boots the EU PSP disc (pulse-psp-eu.chd) - a British game, EU
 # build. `psp-usa`/`pulse-psp-usa`/`usa` swaps in the USA disc (the
 # reverse-engineering target of record - see source-images.md); `ps2`/
 # `pulse-ps2` swaps in the PS2 disc (EU). `pure`/`pure-eu`/`pure-psp-eu`
@@ -594,7 +597,10 @@ play *ARGS: rebuild-guests
     done
     first="${args[0]:-}"
     case "$first" in
-        ""|--*)
+        "")
+            args=(--launcher)
+            ;;
+        --*)
             args=("data/images/pulse-psp-eu.chd" "${args[@]}")
             ;;
         pulse|pulse-psp-eu|psp-eu|eu)

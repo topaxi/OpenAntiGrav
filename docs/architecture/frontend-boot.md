@@ -4,10 +4,10 @@ What `oag-game` does between being launched and showing a menu, and how much of
 it is the original's behaviour rather than ours.
 
 ```sh
-just play
+just play pulse
 ```
 
-That reads `data/images/pulse-psp-usa.chd`, plays `Data\Movies\Intro.PMF` - the
+That reads `data/images/pulse-psp-eu.chd`, plays `Data\Movies\Intro.PMF` - the
 40-second Pulse intro, and the only movie the disc's own boot ever opens - and
 lands on a Language Selection screen built from the disc's own XML. START, or
 space, skips it. Picking a language goes on to `Show Logo` - the Pulse logo and
