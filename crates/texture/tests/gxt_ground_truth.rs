@@ -196,12 +196,13 @@ fn every_shipped_gxt_parses_and_every_known_format_decodes() {
     assert_eq!(claimed, total, "expected to close exactly");
 }
 
-/// The base package's `PVRTII4BPP` levels below level 0 (counted 2026-11-28).
+/// The base package's `PVRTII4BPP` levels below level 0 (`docs/formats/pvrtc.md`, "Census and
+/// ground truth").
 const PVRTC_LOWER_LEVELS: usize = 43_189;
 
 /// Decodes every level below a `PVRTII4BPP` texture's base and checks its word
-/// grid is a power of two each way, which the `.gxt` Morton walk assumes (no
-/// shipped level breaks it, measured 2026-11-28). Returns the levels decoded.
+/// grid is a power of two each way, which the `.gxt` Morton walk assumes.
+/// Returns the levels decoded.
 fn check_pvrtc_lower_levels(name: &str, texture: &gxt::Texture, blob: &[u8]) -> usize {
     for level in 0..texture.mip_levels {
         let (width, height) = texture.level_size(level);
@@ -227,10 +228,8 @@ fn check_pvrtc_lower_levels(name: &str, texture: &gxt::Texture, blob: &[u8]) -> 
 /// Every `PVRTII4BPP` texture in the two DLC packages and the v1.04 patch
 /// decodes at every level, and none has a word grid of a size that is not a
 /// power of two (which [`oag_texture::gxt`]'s Morton walk would alias). The base
-/// package is [`every_shipped_gxt_parses_and_every_known_format_decodes`]'s.
-///
-/// Counted 2026-11-28 with `oag_texture`'s PVRTC-II decoder written from the
-/// Khronos Data Format Specification 1.4, chapter 24.
+/// package is [`every_shipped_gxt_parses_and_every_known_format_decodes`]'s. The
+/// counts are `docs/formats/pvrtc.md`'s census.
 #[test]
 #[ignore = "needs the decrypted Vita DLC and patch packages in data/extracted/vita/"]
 fn every_pvrtc_texture_in_the_dlc_and_patch_packages_decodes_at_every_level() {
