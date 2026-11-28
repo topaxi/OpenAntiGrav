@@ -23,7 +23,7 @@ use oag_ui::menu::nav::Nav;
 use oag_ui_screens::window_layout::Event;
 
 use crate::app::join_stage::JoinStage;
-use crate::app::stage::Stage;
+use crate::app::screen_stage::Screen;
 
 use super::Session;
 
@@ -62,9 +62,7 @@ impl Session {
                 self.starting_fullscreen(),
             )
             .one_window_only(one_window);
-            if let Some(stage) = self.stack.menus_mut() {
-                stage.layout = Some(WindowLayoutStage::new(join, picker));
-            }
+            self.push_screen(Screen::WindowLayout(WindowLayoutStage::new(join, picker)));
             None
         }
     }
@@ -72,26 +70,18 @@ impl Session {
     /// One tick of the open screen: pad and keyboard, then the pointer.
     pub(crate) fn tick_window_layout(&mut self, pointer: &oag_ui::pointer::Pointer) {
         let roles = self.roles();
-        let Some(stage) = self.stack.menus_mut() else {
-            return;
-        };
-        let Some(open) = stage.layout.as_mut() else {
+        let Some((Screen::WindowLayout(open), stage)) = self.stack.screen_and_menus_mut() else {
             return;
         };
         open.screen_mut().set_roles(roles);
         let mut events = open.screen_mut().update(self.controls.buttons_mut());
         events.extend(open.screen_mut().pointer(pointer, &stage.skin));
         for event in events {
-            if !matches!(self.stack.top(), Stage::Menu(stage) if stage.layout.is_some()) {
+            if !matches!(self.stack.screen(), Some(Screen::WindowLayout(_))) {
                 break;
             }
             self.handle_window_layout(event);
         }
-    }
-
-    /// Escape on the open screen: back, as circle is.
-    pub(crate) fn escape_window_layout(&mut self) {
-        self.handle_window_layout(Event::Back);
     }
 
     /// What one event of the open screen does: a sound, and for START and BACK a change of
@@ -100,8 +90,8 @@ impl Session {
         match event {
             Event::Moved | Event::Changed => self.play_navs(Some(Nav::Moved(None))),
             Event::Back => {
-                if let Some(stage) = self.stack.menus_mut()
-                    && let Some(open) = stage.layout.take()
+                if let Some(Screen::WindowLayout(open)) = self.pop_screen()
+                    && let Some(stage) = self.stack.menus_mut()
                 {
                     stage.join = Some(open.into_join());
                 }
@@ -114,20 +104,18 @@ impl Session {
     /// START: the layout is applied and remembered, and the flow goes on
     /// ([`Session::continue_multiplayer`]) with the lobby the join screen made.
     fn finish_window_layout(&mut self) {
-        let Some(stage) = self.stack.menus_mut() else {
+        let Some(Screen::WindowLayout(open)) = self.stack.screen() else {
             return;
         };
-        let Some(open) = stage.layout.take() else {
-            return;
-        };
+        let (picker, lobby) = (open.screen().clone(), open.join().lobby().clone());
         #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
-        self.apply_window_layout(open.screen());
+        self.apply_window_layout(&picker);
         self.play_navs(Some(Nav::Accept));
-        // The seat assignment screen comes next when the layout has windows to choose between
-        // (`session::seat_assign`); with one window the flow goes straight on.
-        if let Some(open) = self.open_seat_assign(open) {
+        // The seat assignment screen comes next, over this one, when the layout has windows to
+        // choose between (`session::seat_assign`); with one window the flow goes straight on.
+        if !self.open_seat_assign(picker.windows(), &lobby) {
             self.pane_people.clear();
-            self.continue_multiplayer(open.join().lobby().clone());
+            self.continue_multiplayer(lobby);
         }
     }
 }

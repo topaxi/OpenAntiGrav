@@ -380,7 +380,6 @@ impl Session {
             frontend_glow: shell.title.campaign.frontend_glow.is_some(),
             join: None,
             lan: None,
-            layout: None,
             styled,
             backdrop: shape.map(|shape| Backdrop {
                 player: menu_playhead(carried, frames, shape.frame_rate),

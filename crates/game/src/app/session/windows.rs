@@ -505,7 +505,6 @@ impl Session {
         // device (`Controls::lobby_key`). Never in a race, which routes them by seat.
         let joining = self.stack.menus().is_some_and(|stage| {
             stage.join.is_some()
-                || stage.layout.is_some()
                 || self
                     .stack
                     .screen()

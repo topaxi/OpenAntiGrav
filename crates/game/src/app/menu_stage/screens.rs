@@ -141,6 +141,7 @@ impl MenuStage {
     )]
     pub(super) fn render_window_layout(
         &mut self,
+        open: &crate::app::window_layout_stage::WindowLayoutStage,
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
@@ -149,9 +150,6 @@ impl MenuStage {
         frozen_race: bool,
         ticker_tips: &[String],
     ) -> Result<()> {
-        let Some(open) = self.layout.as_ref() else {
-            return Ok(());
-        };
         let layers = oag_ui_screens::window_layout::draw_list(
             open.screen(),
             &self.skin,
@@ -186,7 +184,7 @@ impl MenuStage {
     )]
     pub(super) fn render_seat_assign(
         &mut self,
-        open: &crate::app::seat_assign_stage::SeatAssignStage,
+        open: &oag_ui_screens::seat_assign::SeatAssign,
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
@@ -196,7 +194,7 @@ impl MenuStage {
         ticker_tips: &[String],
     ) -> Result<()> {
         let layers = oag_ui_screens::seat_assign::draw_list(
-            open.screen(),
+            open,
             &self.skin,
             &self.frame,
             if frozen_race { None } else { shown },

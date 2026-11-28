@@ -39,7 +39,6 @@ mod rebind;
 mod records_page;
 mod run_context;
 mod screen_stage;
-mod seat_assign_stage;
 mod session;
 mod soft_keyboard;
 mod stage;

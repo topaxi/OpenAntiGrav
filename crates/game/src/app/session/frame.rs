@@ -767,14 +767,6 @@ impl Session {
                         self.tick_campaign(&grid);
                         continue;
                     }
-                    // The window layout screen, after the join screen: same shape.
-                    if stage.layout.is_some() {
-                        self.tick_window_layout(&grid);
-                        if !self.stack.menus().is_some() {
-                            break;
-                        }
-                        continue;
-                    }
                     // LAN's lobby and host list take the tick whole too, except while the typed
                     // address keyboard is over them: that goes through the prompt below.
                     if stage.lan.is_some() && stage.prompt.is_none() {

@@ -153,10 +153,6 @@ pub(crate) struct MenuStage {
     pub(crate) join: Option<crate::app::join_stage::JoinStage>,
     /// The LAN lobby or host list (`session::lan`): the join screen in its two other shapes.
     pub(crate) lan: Option<oag_ui_screens::join::Join>,
-    /// The window layout screen, when open: it comes after the join screen, which it holds
-    /// while it is open. Takes the tick whole like the join screen. See
-    /// `crate::app::window_layout_stage`.
-    pub(crate) layout: Option<crate::app::window_layout_stage::WindowLayoutStage>,
 }
 
 /// A page change part-way through.
@@ -738,8 +734,9 @@ impl MenuStage {
                 ticker_tips,
             );
         }
-        if self.layout.is_some() {
+        if let Some(Screen::WindowLayout(open)) = screen {
             return self.render_window_layout(
+                open,
                 gpu,
                 encoder,
                 view,

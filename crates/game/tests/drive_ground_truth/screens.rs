@@ -26,6 +26,27 @@ fn at(state: &serde_json::Value) -> At {
     )
 }
 
+/// The screen kind and focused row of the state before each opening of `kind`, and of the
+/// state after each leaving of it.
+fn transitions(run: &Run, kind: &str) -> (Vec<At>, Vec<At>) {
+    let kind_of =
+        |s: &serde_json::Value| text(s, &["screen", "kind"]).unwrap_or_default().to_string();
+    let focus = |s: &serde_json::Value| {
+        text(s, &["screen", "focus", "id"])
+            .unwrap_or_default()
+            .to_string()
+    };
+    let (mut opened, mut returned) = (Vec::new(), Vec::new());
+    for pair in run.states.windows(2) {
+        match (kind_of(&pair[0]) == kind, kind_of(&pair[1]) == kind) {
+            (false, true) => opened.push((kind_of(&pair[0]), focus(&pair[0]))),
+            (true, false) => returned.push((kind_of(&pair[1]), focus(&pair[1]))),
+            _ => {}
+        }
+    }
+    (opened, returned)
+}
+
 /// Asserts the screen `kind` was opened twice and each BACK off it came back to the page and row
 /// it was opened from: the last state before each opening against the first after each leaving.
 fn assert_in_and_out(run: &Run, kind: &str) {
@@ -95,4 +116,36 @@ fn the_seat_assignment_pops_back_to_the_layout_on_its_start_row() {
     );
     assert!(run.output.status.success(), "{}", run.why_not_success());
     assert_in_and_out(&run, "seat-assign");
+}
+
+/// LOCAL MULTIPLAYER's window layout: BACK pops it to the join screen it was pushed over, with
+/// the cursor where it was, by the circle and by the right button; the join screen's START
+/// pushes it again.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn the_window_layout_pops_back_to_the_join_screen() {
+    let Some(image) = super::pulse() else {
+        return;
+    };
+    let none = oag_testdata::scratch::dir("drive-screens-layout-mods");
+    let mods = none.to_string_lossy().into_owned();
+    let run = super::drive_args(
+        &image,
+        "screens-layout",
+        "boot; until screen=window-layout within 300; ticks 30; press circle; \
+         until screen=join; ticks 30; press start; until screen=window-layout; ticks 30; \
+         click right; until screen=join; ticks 30",
+        None,
+        &[("OAG_MODS", &mods)],
+        &["--players", "2", "--preseat"],
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let (opened, returned) = transitions(&run, "window-layout");
+    assert_eq!(opened.len(), 2, "{opened:?}");
+    assert_eq!(returned.len(), 2, "{returned:?}");
+    assert!(
+        returned.iter().all(|(kind, _)| kind == "join"),
+        "BACK off the layout landed off the join screen: {returned:?}"
+    );
+    assert_eq!(returned[0], returned[1], "the join screen's cursor moved");
 }

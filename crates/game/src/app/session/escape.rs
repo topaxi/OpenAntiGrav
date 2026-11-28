@@ -319,11 +319,6 @@ impl Session {
             self.handle_campaign(oag_ui_screens::campaign::Event::Back);
             return;
         }
-        // The window layout screen, which sits after the join screen: escape is back.
-        if matches!(self.stack.top(), Stage::Menu(stage) if stage.layout.is_some()) {
-            self.escape_window_layout();
-            return;
-        }
         // LAN's lobby or host list (the typed address keyboard, when open, took the key
         // above): escape is back.
         if matches!(self.stack.top(), Stage::Menu(stage) if stage.lan.is_some()) {
