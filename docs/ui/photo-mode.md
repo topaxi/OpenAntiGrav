@@ -224,7 +224,8 @@ number it is not: single frames spread 3.7 to 12.6 ms).
 | right stick (`free`) | look: yaw and pitch, 0.05 rad a tick |
 | SELECT held + stick (`free`) | up and down zoom (field 10 to 100, or down to the seed's own field when the lens opened from a zoomed `track`), left and right roll |
 | SQUARE held + stick (`free`) | slide (left and right) and lift (up and down) along the camera's own axes |
-| drag (mouse button held, or a finger), wheel (`free`) | drag looks, or moves with the DRAG chip set to MOVE; the wheel dollies forward and back |
+| drag (left or right button, or a finger), wheel (`free`) | a mouse drag looks, or moves with the DRAG chip set to MOVE; the middle button's drag pans; the wheel dollies, Ctrl + wheel zooms, Shift + wheel rolls |
+| mouse click, no drag | presses the chip, row or hint under it; right click leaves, middle click resets |
 | right stick (a pad) | `close` and `track`: up and down zoom, left and right tilt (HD's right stick is zoom; the tilt on its X axis is chosen) |
 | SELECT held + stick | `close`: zoom (up and down, field 10 to 100 from 65) and tilt (left and right) |
 | SQUARE held + stick | `close`: pan, +-5 |
@@ -303,9 +304,21 @@ forward, right and up). **Chosen, not measured**, all of it:
   of a direction held and back to the base the tick it is let go. Look: 0.05 rad a tick at full right stick,
   0.005 rad a grid unit dragged. Dolly: 2 units a wheel detent. Drag-to-move: 0.1 units a grid unit. Zoom and
   roll as the `close` lens (0.6 degrees, 0.05 rad a tick).
-- **Pointer and touch.** While `free` is up a held mouse button reports its travel as a drag, the way a
-  finger does (`Pointer::drag`, `set_mouse_pans`), so a mouse looks around by dragging and a click is
-  still a click. A finger goes through the gestures above instead (its own drag is not counted twice).
+- **Pointer and touch.** While the mode is up (`free_look` in `app::pointer`) a mouse press
+  only remembers where it landed: under four pixels of travel the release is the click it
+  always was (left presses, right leaves, middle resets), and past it the drag is the look's
+  for good. Left and right drags look, the middle drag pans (`Pointer::pan`), the wheel
+  dollies and Ctrl or Shift + wheel zooms or rolls (`Pointer::zoom`, `roll`). While any drag
+  is held the painted cursor is hidden and the OS pointer is grabbed - `Locked` where the
+  platform has it, `Confined` where it does not (X11 and Wayland through winit's
+  pointer-constraints, the web through `requestPointerLock`, which the press gesture
+  allows) - and raw `DeviceEvent::MouseMotion` feeds the drag, since a locked cursor
+  reports no position. On release the grab lifts and the cursor is back where it was
+  pressed. On the EFFECTS panel a drag that began on a numeric row turns it (about half the
+  grid's width covers the row's range; the REWIND row scrubs), and a click on an on/off or
+  choice row toggles it. The same mapping serves the replay viewer: a mouse drag off its
+  bar opens the free lens, on the bar it scrubs the playhead.
+  A finger goes through the gestures above instead (its own drag is not counted twice).
   The DRAG chip switches a one-finger drag to moving.
   A drag or the wheel abandons a shot of several frames, as any input does.
 - **Words.** `OAG_PHOTO_FREE` and its help lines are ours; no title's disc words a free camera, so
