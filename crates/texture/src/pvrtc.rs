@@ -1,607 +1,370 @@
-//! PowerVR texture compression, PVRTC-**II** at 4 bits per texel - the codec
-//! `SceGxmTextureBaseFormat`'s `PVRTII4BPP` (format byte `0x83`) names, and
-//! what almost every texture Wipeout 2048 ships is stored in.
+//! PVRTC-II 4 bpp, decoded to RGBA8888.
 //!
-//! Lives beside [`crate::bcn`]: the block layout is Imagination Technologies'
-//! hardware standard, not [`crate::gxt`]'s container's, so the container's
-//! header rules stay there and the codec lives here.
+//! Written from the public specification alone: the Khronos Data Format
+//! Specification 1.4, chapter 24 "PVRTC Compressed Texture Image Formats",
+//! which states it is derived from Imagination's PVRTC Texture Compression
+//! User Guide. Section numbers below are that document's.
 //!
-//! # Nothing about this codec is per-block
+//! - 24.2 (PVRTC1 4bpp) gives everything PVRTC2 inherits: the 64-bit
+//!   little-endian word, the modulation bits (Table 187), the colour sample
+//!   centred on texel `(4X + 2, 4Y + 2)`, the toroidal wrap (24.2.3), the
+//!   bilinear upscale (Equation 10) and its conversion to 8 bits, the
+//!   modulation weights (Table 190) and the blend (Equation 11).
+//! - 24.4 lists what PVRTC2 changes: one opacity flag `Op` for both colours
+//!   (Tables 193, 194), Colour B's translucent alpha padded with a 1, and the
+//!   hard transition flag `H` (24.4.1), which with the modulation flag `M`
+//!   picks one of four modes (Table 195): standard bilinear, punch-through
+//!   alpha (a punched texel is transparent black), non-interpolated (24.4.2)
+//!   and local palette (24.4.3, Table 196).
 //!
-//! BC expands one 4x4 block into sixteen texels. PVRTC does not, and a port that
-//! treats it as a block codec produces a plausible-looking wrong picture:
+//! **The word order is the container's, not PVRTC2's.** 24.4 stores PVRTC2
+//! words in linear order; a `.gxt` stores them in the same Morton order as its
+//! S3TC blocks ([`crate::gxt::Twiddle`], `y` in the low bit, the order 24.2.2
+//! calls reflected Morton). [`decode_ii_4bpp`] untwiddles into the linear grid
+//! the specification decodes.
 //!
-//! - A **word** is 8 bytes covering 4x4 texels but stores only *two* colours (A
-//!   and B) plus sixteen 2-bit modulation values.
-//! - Every output texel bilinearly interpolates the A colours of the **four**
-//!   words around it, likewise B, then blends the two by its own modulation.
-//! - Words are stored in **Morton order** ([`crate::gxt::twiddle`]), applied
-//!   **once**, inside this codec.
+//! **The word grid is not padded.** A level is `ceil(width / 4)` by
+//! `ceil(height / 4)` words; PVRTC2 has no two-word minimum (24.4: "any size
+//! greater than zero"). A grid one word wide takes both wrapped samples from
+//! that word, which 24.2.3 states is PVRTC2's behaviour.
 //!
-//! # PVRTC-II is not PVRTC-I
+//! Two readings the text leaves to judgement (confidence per the project
+//! rubric, `docs/reverse-engineering/confidence-rubric.md`):
 //!
-//! The public PowerVR SDK decompressor (`PVRTDecompress.cpp`) implements PVRTC-**I**
-//! only. Its bit layout is a near-lookalike, so it renders a `PVRTII4BPP`
-//! payload as a wrong picture. Three differences, all implemented here:
-//!
-//! 1. **One opacity flag, not two.** PVRTC-I gives colour A its own opaque bit
-//!    at bit 15 and colour B one at bit 31. PVRTC-II spends bit 15 on the
-//!    hard-transition flag instead and lets **bit 31 answer for both**
-//!    colours - see [`colour_a`].
-//! 2. **A hard-transition mode.** With bit 15 set on the word to the
-//!    north-west, the central 4x4 texels of a word quad stop interpolating and
-//!    take one word's own colours flat (`+20` below), or take them through a
-//!    local palette (`+30`) - see [`unpack_modulations`] and [`palette`].
-//! 3. **Colour B's low alpha bit is forced to 1** in transparent mode, where
-//!    PVRTC-I leaves it 0 - see [`colour_b`].
-//!
-//! # Where this reading comes from, and its confidence
-//!
-//! **Confidence 92.** The bit layout and decode arithmetic are a port of
-//! **Vita3K**'s `vita3k/renderer/src/texture/pvrt-dec.cpp` (its PVRTC-II path
-//! is credited there to the Vita3K team, as an addition to the Imagination SDK's
-//! PVRTC-I decompressor): an emulator decoder real Vita titles run through, the
-//! strongest external corroboration for a codec Sony never documented (the same
-//! class as the `ClassiCube` finding behind `docs/formats/gxt.md`'s twiddle).
-//!
-//! **The 92 is the cross-title oracle's, not the reference's.** Checked here:
-//!
-//! - **Wipeout HD decodes the same art, and this agrees with it.** 2048's DLC
-//!   re-ships HD/Fury's circuits and roster, so 2,284 textures exist as both a BC
-//!   `.gtf` ([`crate::gtf`]) and a `PVRTII4BPP` `.gxt`. Median mean-absolute
-//!   difference is **3.83** of 255, against 10.01 flipped, 34.60 in raster word
-//!   order and 59.74 for a different texture (`docs/formats/gxt.md`,
-//!   `crates/texture/tests/gxt_ground_truth.rs`).
-//! - **The word size closes on the corpus**: all 10,204 `PVRTII4BPP` textures in
-//!   the three EU packages match their mip chain at 8 bytes per word, floored at
-//!   [`crate::gxt::MIN_LEVEL_LEN`].
-//! - **A font atlas comes out legible**: `RussianHud.gxt` renders the full Latin
-//!   and Cyrillic alphabets crisp and upright.
-//! - **Synthetic words decode to the colours they name** (this module's tests).
-//!
-//! **What holds the 92 back**: the local-palette path (`+30`) needs the
-//! hard-transition bit *and* modulation mode 1 on one quad, and **no texel in the
-//! base package reaches it** (0 of 1,082,941,440). It is implemented from the
-//! reference but unexercised, and the reference's palette index is transposed
-//! relative to how the table reads - see [`palette`]. The hard-transition path
-//! *is* exercised (7.1% of words set bit 15), so a PVRTC-I decoder would be wrong
-//! on 7% of this corpus's words.
+//! - **Which word's flag governs a texel** (85). `H` comes from the word whose
+//!   colour sample is up and left of the texel, `W(XLow, YLow)`: 24.4.1 stores
+//!   it in `W(XMod, YMod)` bit 47 for a region straddling four modulation
+//!   blocks, and Figure 64 draws that region as the 4x4 square centred on the
+//!   corner the four blocks share, which is exactly the set of texels with one
+//!   `(XLow, YLow)`. `M` comes from the texel's own modulation word: 24.4.1
+//!   pairs `H` with "the relevant modulation flag M for the texel subregion",
+//!   the 2x2 piece of the region inside one modulation block. Non-interpolated
+//!   mode takes its colours from that same word ("the word encapsulating each
+//!   particular pixel").
+//! - **Table 196's orientation** (80). The table's column headers are read as
+//!   `(xr, yr)`. That reading satisfies the invariant the section states in
+//!   prose (column `xr = 0` reads no word at `XLow + 1`, row `yr = 0` none at
+//!   `YLow + 1`); the transposed reading breaks it. The worked example after
+//!   the table ("a modulation value of 3 for pixel position 0,1 ... would
+//!   correspond to `B(XLow + 1, YLow)`") contradicts both readings' cells and
+//!   is taken as an erratum.
 
 use crate::gxt::Twiddle;
 
-/// Bytes one word occupies: [`WORD_SIDE`] x [`WORD_SIDE`] texels at 4 bits each.
-pub const WORD_LEN: usize = 8;
+/// Bytes in one PVRTC word: 64 bits, little-endian (24.1).
+pub(crate) const WORD_LEN: usize = 8;
 
-/// Texels a word spans, in each direction.
-pub const WORD_SIDE: usize = 4;
-
-/// Smallest surface this codec decodes, in texels, in each direction.
+/// Decodes one level of `width` x `height` texels from `data`, whose words are
+/// in the `.gxt` Morton order.
 ///
-/// A word quad needs a 2x2 neighbourhood of words. A level narrower or shorter
-/// than this **stores only its own words** (a 4x128 level is 32 words, one wide,
-/// in Morton order over `1 x 32`); the decode runs at this size with the words
-/// it lacks wrapped from the stored ones, then crops. 35 `.gxt` of the 2048 EU
-/// packages have such a base level (`docs/formats/gxt.md`, "A level under eight
-/// texels stores its own words").
-pub const MIN_SIDE: u32 = 8;
-
-/// One 8-byte word: sixteen 2-bit modulation values, then the colour pair.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct Word {
-    modulation: u32,
-    colour: u32,
-}
-
-/// A colour as the word stores it: five bits per channel, four of alpha.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct Colour {
-    r: i32,
-    g: i32,
-    b: i32,
-    a: i32,
-}
-
-impl Colour {
-    fn map(self, f: impl Fn(i32) -> i32, alpha: impl Fn(i32) -> i32) -> Self {
-        Self {
-            r: f(self.r),
-            g: f(self.g),
-            b: f(self.b),
-            a: alpha(self.a),
+/// `None` when `data` holds fewer words than the level's grid. Trailing bytes
+/// (a level floored at `crate::gxt::MIN_LEVEL_LEN`) are ignored.
+pub(crate) fn decode_ii_4bpp(data: &[u8], width: u32, height: u32) -> Option<Vec<[u8; 4]>> {
+    let across = width.div_ceil(4);
+    let down = height.div_ceil(4);
+    let order = Twiddle::new(across, down);
+    let mut words = Vec::with_capacity(across as usize * down as usize);
+    for y in 0..down as usize {
+        for x in 0..across as usize {
+            let at = order.index(x, y).checked_mul(WORD_LEN)?;
+            let bytes = data.get(at..at + WORD_LEN)?;
+            words.push(u64::from_le_bytes(bytes.try_into().ok()?));
         }
     }
+    decode_linear(&words, width, height)
+}
 
-    fn zip(self, other: Self, f: impl Fn(i32, i32) -> i32) -> Self {
-        Self {
-            r: f(self.r, other.r),
-            g: f(self.g, other.g),
-            b: f(self.b, other.b),
-            a: f(self.a, other.a),
+/// Decodes a level whose words are already in row-major order, `ceil(width /
+/// 4)` per row: the layout 24.4 specifies.
+pub(crate) fn decode_linear(words: &[u64], width: u32, height: u32) -> Option<Vec<[u8; 4]>> {
+    let across = width.div_ceil(4) as usize;
+    let down = height.div_ceil(4) as usize;
+    if words.len() < across * down {
+        return None;
+    }
+    let words: Vec<Word> = words[..across * down]
+        .iter()
+        .map(|&w| Word::new(w))
+        .collect();
+    let grid = Grid {
+        words: &words,
+        across,
+        down,
+    };
+    let (width, height) = (width as usize, height as usize);
+    let mut out = vec![[0u8; 4]; width * height];
+    // Region `(XLow, YLow)` is the texels `4 XLow + 2 ..= 4 XLow + 5` in each
+    // axis (24.2.3), so `XLow = -1` holds columns 0 and 1.
+    let span = |low: isize, len: usize| {
+        let start = (4 * low + 2).max(0) as usize;
+        start.min(len)..((4 * low + 6) as usize).min(len)
+    };
+    for y_low in -1..down as isize {
+        let rows = span(y_low, height);
+        for x_low in -1..across as isize {
+            let columns = span(x_low, width);
+            grid.region(x_low, y_low, columns, rows.clone(), width, &mut out);
         }
     }
+    Some(out)
 }
 
-/// Colour A, out of the word's colour half.
-///
-/// **The opacity flag is bit 31, not bit 15.** PVRTC-I reads colour A's opacity
-/// at bit 15; PVRTC-II spends bit 15 on the hard-transition flag and lets bit
-/// 31 answer for both colours. Reading it at 15 decodes half the words in the
-/// wrong colour mode.
-fn colour_a(data: u32) -> Colour {
-    let d = data as i32;
-    if data & 0x8000_0000 != 0 {
-        // Opaque: RGB 5:5:4, blue's low bit replicated from its high one.
-        Colour {
-            r: (d & 0x7c00) >> 10,
-            g: (d & 0x03e0) >> 5,
-            b: (d & 0x001e) | ((d & 0x001e) >> 4),
-            a: 0xf,
-        }
-    } else {
-        // Transparent: ARGB 3:4:4:3, each channel widened to five bits and
-        // alpha left with a zero in its low bit.
-        Colour {
-            r: ((d & 0x0f00) >> 7) | ((d & 0x0f00) >> 11),
-            g: ((d & 0x00f0) >> 3) | ((d & 0x00f0) >> 7),
-            b: ((d & 0x000e) << 1) | ((d & 0x000e) >> 2),
-            a: (d & 0x7000) >> 11,
-        }
-    }
+/// Bit replication of a 4-bit channel to 5 bits: `C3C2C1C0 -> C3C2C1C0C3` (24.2.4).
+const fn four_to_five(c: u32) -> u32 {
+    (c << 1) | (c >> 3)
 }
 
-/// Colour B, out of the same word.
-///
-/// **Alpha's low bit is forced to 1** in transparent mode (PVRTC-I leaves it 0):
-/// the third departure from PVRTC-I.
-fn colour_b(data: u32) -> Colour {
-    if data & 0x8000_0000 != 0 {
-        // Opaque: RGB 5:5:5, no channel widening needed.
-        Colour {
-            r: ((data & 0x7c00_0000) >> 26) as i32,
-            g: ((data & 0x03e0_0000) >> 21) as i32,
-            b: ((data & 0x001f_0000) >> 16) as i32,
-            a: 0xf,
-        }
-    } else {
-        Colour {
-            r: (((data & 0x0f00_0000) >> 23) | ((data & 0x0f00_0000) >> 27)) as i32,
-            g: (((data & 0x00f0_0000) >> 19) | ((data & 0x00f0_0000) >> 23)) as i32,
-            b: (((data & 0x000f_0000) >> 15) | ((data & 0x000f_0000) >> 19)) as i32,
-            a: (((data & 0x7000_0000) >> 27) | 1) as i32,
-        }
-    }
+/// Bit replication of a 3-bit channel to 5 bits: `C2C1C0 -> C2C1C0C2C1` (24.2.4).
+const fn three_to_five(c: u32) -> u32 {
+    (c << 2) | (c >> 1)
 }
 
-/// Widens a stored colour to eight bits per channel without interpolating it -
-/// what the hard-transition path uses in place of the bilinear result.
-///
-/// The reference's scaling, exact at both ends: a five-bit channel times 16 then
-/// `(v >> 6) + (v >> 1)` maps 31 to 255; a four-bit alpha times 16 then
-/// `(v >> 4) + v` maps 15 to 255.
-fn expand(colour: Colour) -> Colour {
-    colour
-        .map(|v| v * 16, |v| v * 16)
-        .map(|v| (v >> 6) + (v >> 1), |v| (v >> 4) + v)
+/// A 5-bit channel to 8 bits by replication (24.4.3's second step).
+const fn five_to_eight(c: u32) -> u8 {
+    ((c << 3) | (c >> 2)) as u8
 }
 
-/// Bilinearly interpolates one colour across the 4x4 texels a word quad
-/// covers, from the four words' own colours.
-///
-/// `p` is the quad's top-left word, `q` its horizontal neighbour, `r` its
-/// vertical one, `s` the diagonal. Indexed `[row][column]`, widened to eight
-/// bits per channel as [`expand`] does.
-fn interpolate(p: Colour, q: Colour, r: Colour, s: Colour) -> [[Colour; WORD_SIDE]; WORD_SIDE] {
-    let q_minus_p = q.zip(p, |a, b| a - b);
-    let s_minus_r = s.zip(r, |a, b| a - b);
-    let mut hp = p.map(|v| v * WORD_SIDE as i32, |v| v * WORD_SIDE as i32);
-    let mut hr = r.map(|v| v * WORD_SIDE as i32, |v| v * WORD_SIDE as i32);
-
-    let mut out = [[Colour::default(); WORD_SIDE]; WORD_SIDE];
-    for column in 0..WORD_SIDE {
-        let mut result = hp.map(|v| v * 4, |v| v * 4);
-        let step = hr.zip(hp, |a, b| a - b);
-        for row in &mut out {
-            row[column] = result.map(|v| (v >> 6) + (v >> 1), |v| (v >> 4) + v);
-            result = result.zip(step, |a, b| a + b);
-        }
-        hp = hp.zip(q_minus_p, |a, b| a + b);
-        hr = hr.zip(s_minus_r, |a, b| a + b);
-    }
-    out
+/// A 4-bit alpha to 8 bits by replication (24.4.3's second step).
+const fn four_to_eight(a: u32) -> u8 {
+    ((a << 4) | a) as u8
 }
 
-/// The eight colours a word quad's local palette draws on, in the order
-/// [`PALETTE`] names them: A and B of each of P, Q, R and S.
-const PALETTE_SOURCES: usize = 8;
+/// One colour in ARGB:4555, the precision Equation 10 interpolates at, held as
+/// `[r5, g5, b5, a4]`.
+type Color4555 = [u32; 4];
 
-/// The local palette a hard-transition word in modulation mode 1 selects
-/// from: for each of the sixteen texels, which of the quad's eight colours
-/// each of the four modulation values picks.
-///
-/// Texel 0 is special-cased in [`palette`] (a four-step ramp between P's own two
-/// colours), so its row here is a placeholder never read.
-///
-/// **The texel index is column-major** (`column * 4 + row`), as the reference
-/// indexes it, though the table reads as if authored row-major: entry 1 names Q,
-/// the *horizontal* neighbour, at what column-major indexing places one texel
-/// *below* P. Ported as the reference computes it, the half with evidence behind
-/// it; see the module doc's confidence note and `docs/formats/gxt.md` for how
-/// often this path is reached.
-const PALETTE: [[u8; 4]; 16] = [
-    [0, 0, 0, 0], // texel 0: a P-only ramp, see `palette`
-    [0, 1, 2, 3],
-    [0, 1, 2, 3],
-    [0, 1, 2, 3],
-    [0, 1, 4, 5],
-    [0, 1, 2, 5],
-    [0, 1, 2, 3],
-    [6, 1, 2, 3],
-    [0, 1, 4, 5],
-    [0, 1, 4, 5],
-    [0, 7, 4, 3],
-    [6, 7, 2, 3],
-    [0, 1, 4, 5],
-    [0, 7, 4, 5],
-    [6, 7, 4, 5],
-    [6, 7, 4, 3],
-];
-
-/// One entry of [`PALETTE`], resolved against a quad's eight expanded
-/// colours.
-fn palette(sources: &[Colour; PALETTE_SOURCES], texel: usize, modulation: usize) -> Colour {
-    if texel == 0 {
-        let (a, b) = (sources[0], sources[1]);
-        return match modulation {
-            0 => a,
-            1 => a.zip(b, |x, y| (x * 5 + y * 3) / 8),
-            2 => a.zip(b, |x, y| (x * 3 + y * 5) / 8),
-            _ => b,
-        };
-    }
-    sources[usize::from(PALETTE[texel][modulation])]
-}
-
-/// Writes one word's sixteen modulation values into the quad's 8x8 grid at
-/// `(row_offset, column_offset)`.
-///
-/// `north_west` is the quad's own top-left word, whose bit 15 carries the
-/// hard-transition flag for the whole quad.
-///
-/// The value written is a small tagged integer the blend step decodes, as in the
-/// reference, not the raw 2-bit code:
-///
-/// | Written | Means |
-/// | --- | --- |
-/// | `0`, `3`, `5`, `8` | blend weight in eighths (mode 0's four steps) |
-/// | `0`, `4`, `8` | blend weight in eighths (mode 1's opaque steps) |
-/// | `14` | weight 4, and punch alpha through to zero |
-/// | `+20` | do not interpolate: take one word's own colours flat |
-/// | `+30` | take the quad's local palette instead |
-fn unpack_modulations(
-    word: Word,
-    north_west: Word,
-    row_offset: usize,
-    column_offset: usize,
-    out: &mut [[i32; 8]; 8],
-) {
-    let interpolated = word.colour & 1 != 0;
-    let hard = north_west.colour & (1 << 15) != 0;
-    let mut bits = word.modulation;
-
-    for row in 0..WORD_SIDE {
-        for column in 0..WORD_SIDE {
-            let (r, c) = (row + row_offset, column + column_offset);
-            // Only the centre 4x4 of the quad's 8x8 grid takes a hard transition,
-            // and it is the part the blend step reads back.
-            let central = (2..=5).contains(&r) && (2..=5).contains(&c);
-            let code = (bits & 3) as i32;
-            out[r][c] = if interpolated {
-                if hard && central {
-                    code + 30
-                } else {
-                    match code {
-                        1 => 4,
-                        // Weight 4 with alpha punched through to zero.
-                        2 => 14,
-                        3 => 8,
-                        _ => 0,
-                    }
-                }
-            } else {
-                // 0, 3, 5, 8 - the four blend steps in eighths.
-                let value = if code * 3 > 3 { code * 3 - 1 } else { code * 3 };
-                if hard && central { value + 20 } else { value }
-            };
-            bits >>= 2;
-        }
-    }
-}
-
-/// Decodes the 4x4 texels one quad of words covers, indexed `[row][column]`.
-///
-/// The texels produced are **not** `p`'s own 4x4 but straddle all four words;
-/// [`decode_ii_4bpp`]'s mapping step places them.
-fn quad(p: Word, q: Word, r: Word, s: Word) -> [[[u8; 4]; WORD_SIDE]; WORD_SIDE] {
-    let mut modulations = [[0i32; 8]; 8];
-    unpack_modulations(p, p, 0, 0, &mut modulations);
-    unpack_modulations(q, p, 0, WORD_SIDE, &mut modulations);
-    unpack_modulations(r, p, WORD_SIDE, 0, &mut modulations);
-    unpack_modulations(s, p, WORD_SIDE, WORD_SIDE, &mut modulations);
-
-    let upscaled_a = interpolate(
-        colour_a(p.colour),
-        colour_a(q.colour),
-        colour_a(r.colour),
-        colour_a(s.colour),
-    );
-    let upscaled_b = interpolate(
-        colour_b(p.colour),
-        colour_b(q.colour),
-        colour_b(r.colour),
-        colour_b(s.colour),
-    );
-    let flat = [
-        expand(colour_a(p.colour)),
-        expand(colour_b(p.colour)),
-        expand(colour_a(q.colour)),
-        expand(colour_b(q.colour)),
-        expand(colour_a(r.colour)),
-        expand(colour_b(r.colour)),
-        expand(colour_a(s.colour)),
-        expand(colour_b(s.colour)),
-    ];
-
-    let mut out = [[[0u8; 4]; WORD_SIDE]; WORD_SIDE];
-    for row in 0..WORD_SIDE {
-        for column in 0..WORD_SIDE {
-            let mut weight = modulations[row + 2][column + 2];
-            let mut colours = (upscaled_a[row][column], upscaled_b[row][column]);
-            let mut punch_through = false;
-            let mut local = false;
-
-            if weight >= 30 {
-                local = true;
-                weight -= 30;
-            } else if weight >= 20 {
-                // Which of the four words this texel's quadrant belongs to.
-                let which =
-                    usize::from(row >= WORD_SIDE / 2) * 2 + usize::from(column >= WORD_SIDE / 2);
-                colours = (flat[which * 2], flat[which * 2 + 1]);
-                weight -= 20;
-            } else if weight > 10 {
-                punch_through = true;
-                weight -= 10;
-            }
-
-            let result = if local {
-                palette(&flat, column * WORD_SIDE + row, weight as usize)
-            } else {
-                let (a, b) = colours;
-                let mut blended = a.zip(b, |x, y| (x * (8 - weight) + y * weight) / 8);
-                if punch_through {
-                    blended.a = 0;
-                }
-                blended
-            };
-            out[row][column] = [
-                result.r as u8,
-                result.g as u8,
-                result.b as u8,
-                result.a as u8,
-            ];
-        }
-    }
-    out
-}
-
-/// A word with its two colours already unpacked, so the four quads that read it
-/// do not each unpack it again.
-#[derive(Clone, Copy, Default)]
-struct Unpacked {
-    word: Word,
-    a: [i32; 4],
-    b: [i32; 4],
-}
-
-impl Unpacked {
-    fn new(word: Word) -> Self {
-        let a = colour_a(word.colour);
-        let b = colour_b(word.colour);
-        Self {
-            word,
-            a: [a.r, a.g, a.b, a.a],
-            b: [b.r, b.g, b.b, b.a],
-        }
-    }
-}
-
-/// One colour's four channels as lanes, so each step below is one vector
-/// operation. Every value stays far inside `i32`, so the wrapping forms never
-/// wrap; they keep the loops free of overflow checks.
-type Lanes = [i32; 4];
-
-fn lanes(f: impl Fn(usize) -> i32) -> Lanes {
-    [f(0), f(1), f(2), f(3)]
-}
-
-/// Widens interpolated five-bit channels (and the four-bit alpha in lane 3) to
-/// eight bits, as [`interpolate`] does.
-fn widen(v: Lanes) -> Lanes {
+fn to_8888(c: Color4555) -> [u8; 4] {
     [
-        (v[0] >> 6).wrapping_add(v[0] >> 1),
-        (v[1] >> 6).wrapping_add(v[1] >> 1),
-        (v[2] >> 6).wrapping_add(v[2] >> 1),
-        (v[3] >> 4).wrapping_add(v[3]),
+        five_to_eight(c[0]),
+        five_to_eight(c[1]),
+        five_to_eight(c[2]),
+        four_to_eight(c[3]),
     ]
 }
 
-/// [`interpolate`] with a colour's channels as lanes, writing
-/// `[row][column]`: the same integer steps.
-fn interpolate_lanes(p: Lanes, q: Lanes, r: Lanes, s: Lanes) -> [[Lanes; WORD_SIDE]; WORD_SIDE] {
-    let q_minus_p = lanes(|k| q[k].wrapping_sub(p[k]));
-    let s_minus_r = lanes(|k| s[k].wrapping_sub(r[k]));
-    let mut hp = lanes(|k| p[k].wrapping_mul(WORD_SIDE as i32));
-    let mut hr = lanes(|k| r[k].wrapping_mul(WORD_SIDE as i32));
-
-    let mut out = [[[0i32; 4]; WORD_SIDE]; WORD_SIDE];
-    for column in 0..WORD_SIDE {
-        let step = lanes(|k| hr[k].wrapping_sub(hp[k]));
-        let mut result = lanes(|k| hp[k].wrapping_mul(4));
-        for row in &mut out {
-            row[column] = widen(result);
-            result = lanes(|k| result[k].wrapping_add(step[k]));
-        }
-        hp = lanes(|k| hp[k].wrapping_add(q_minus_p[k]));
-        hr = lanes(|k| hr[k].wrapping_add(s_minus_r[k]));
-    }
-    out
+/// One decoded word (Tables 193, 194).
+#[derive(Clone, Copy)]
+struct Word {
+    /// Bits 31..0: two modulation bits per texel, texel `(x, y)` of the block at
+    /// bit `2 * (4y + x)` (Table 187).
+    modulation: u32,
+    /// Bit 32.
+    m: bool,
+    /// Bit 47.
+    h: bool,
+    a: Color4555,
+    b: Color4555,
+    /// `a` and `b` in ARGB8888, as the non-interpolated and local palette modes
+    /// take them (24.4.2, 24.4.3).
+    a8: [u8; 4],
+    b8: [u8; 4],
 }
 
-/// The modulation weight, in eighths, and whether alpha is punched through, for
-/// each 2-bit code, in a word whose modulation is interpolated (`[0]`) or not
-/// (`[1]`).
-///
-/// Only a quad with no hard transition reaches this table; see [`quad`] for the
-/// tagged values the transition adds.
-const WEIGHTS: [[(i32, bool); 4]; 2] = [
-    [(0, false), (4, false), (4, true), (8, false)],
-    [(0, false), (3, false), (5, false), (8, false)],
-];
-
-/// [`quad`] for the quad with no hard transition, which is nearly all of them:
-/// every texel is the blend of the two interpolated colours by its own
-/// modulation, and the 8x8 modulation grid [`quad`] fills reduces to the 2x2 of
-/// each word's bits that fall in its central 4x4.
-fn smooth_quad(
-    p: &Unpacked,
-    q: &Unpacked,
-    r: &Unpacked,
-    s: &Unpacked,
-) -> [[[u8; 4]; WORD_SIDE]; WORD_SIDE] {
-    let upscaled_a = interpolate_lanes(p.a, q.a, r.a, s.a);
-    let upscaled_b = interpolate_lanes(p.b, q.b, r.b, s.b);
-    let words = [p, q, r, s];
-
-    let mut out = [[[0u8; 4]; WORD_SIDE]; WORD_SIDE];
-    for row in 0..WORD_SIDE {
-        for column in 0..WORD_SIDE {
-            let owner =
-                words[usize::from(row >= WORD_SIDE / 2) * 2 + usize::from(column >= WORD_SIDE / 2)];
-            let (local_row, local_column) = ((row + 2) % WORD_SIDE, (column + 2) % WORD_SIDE);
-            let code = (owner.word.modulation >> (2 * (local_row * WORD_SIDE + local_column))) & 3;
-            let (weight, punch_through) =
-                WEIGHTS[usize::from(owner.word.colour & 1 == 0)][code as usize];
-            let (a, b) = (&upscaled_a[row][column], &upscaled_b[row][column]);
-            // Both operands are non-negative, so the shift is the division.
-            let blend = |k: usize| {
-                (a[k]
-                    .wrapping_mul(8 - weight)
-                    .wrapping_add(b[k].wrapping_mul(weight))
-                    >> 3) as u8
-            };
-            out[row][column] = [
-                blend(0),
-                blend(1),
-                blend(2),
-                if punch_through { 0 } else { blend(3) },
-            ];
-        }
-    }
-    out
-}
-
-/// Decodes one `PVRTII4BPP` surface to straight RGBA8, row-major.
-///
-/// `data` is the level's texels alone, [`WORD_LEN`] bytes per 4x4 word in
-/// twiddled order over the level's own words. `None` only when the arithmetic
-/// overflows; short `data` reads as zero words.
-///
-/// # Panics
-///
-/// Never: every index derives from `width`/`height`, clamped to [`MIN_SIDE`].
-#[must_use]
-pub fn decode_ii_4bpp(data: &[u8], width: u32, height: u32) -> Option<Vec<[u8; 4]>> {
-    let surface_w = width.max(MIN_SIDE) as usize;
-    let surface_h = height.max(MIN_SIDE) as usize;
-    let words_x = surface_w / WORD_SIDE;
-    let words_y = surface_h / WORD_SIDE;
-    let mut surface = vec![[0u8; 4]; surface_w.checked_mul(surface_h)?];
-
-    // Every word, untwiddled and unpacked once, in raster order. A level under
-    // `MIN_SIDE` stores fewer words than the decode runs over, and they wrap.
-    let stored = |side: u32, words: usize| {
-        if side < MIN_SIDE {
-            (side as usize).div_ceil(WORD_SIDE).max(1)
+impl Word {
+    fn new(word: u64) -> Self {
+        let bits = |hi: u32, len: u32| ((word >> (hi + 1 - len)) as u32) & ((1 << len) - 1);
+        let opaque = word >> 63 & 1 == 1;
+        let (a, b) = if opaque {
+            // Table 194, Op = 1: B is R5 G5 B5 in 62..48, A is R5 G5 B4 in 46..33.
+            (
+                [bits(46, 5), bits(41, 5), four_to_five(bits(36, 4)), 0xF],
+                [bits(62, 5), bits(57, 5), bits(52, 5), 0xF],
+            )
         } else {
-            words
-        }
-    };
-    let (stored_x, stored_y) = (stored(width, words_x), stored(height, words_y));
-    let order = Twiddle::new(stored_x as u32, stored_y as u32);
-    let mut words = Vec::with_capacity(words_x * words_y);
-    for y in 0..words_y {
-        for x in 0..words_x {
-            let at = order.index(x % stored_x, y % stored_y) * WORD_LEN;
-            words.push(Unpacked::new(match data.get(at..at + WORD_LEN) {
-                Some(bytes) => Word {
-                    modulation: u32::from_le_bytes(bytes[0..4].try_into().expect("four bytes")),
-                    colour: u32::from_le_bytes(bytes[4..8].try_into().expect("four bytes")),
-                },
-                None => Word::default(),
-            }));
+            // Table 194, Op = 0: B is A3 R4 G4 B4 in 62..48, A is A3 R4 G4 B3 in
+            // 46..33. A's alpha pads with 0 (24.2.4), B's with 1 (24.4).
+            (
+                [
+                    four_to_five(bits(43, 4)),
+                    four_to_five(bits(39, 4)),
+                    three_to_five(bits(35, 3)),
+                    bits(46, 3) << 1,
+                ],
+                [
+                    four_to_five(bits(59, 4)),
+                    four_to_five(bits(55, 4)),
+                    four_to_five(bits(51, 4)),
+                    (bits(62, 3) << 1) | 1,
+                ],
+            )
+        };
+        Self {
+            modulation: word as u32,
+            m: word >> 32 & 1 == 1,
+            h: word >> 47 & 1 == 1,
+            a,
+            b,
+            a8: to_8888(a),
+            b8: to_8888(b),
         }
     }
-    let word_at = |x: usize, y: usize| &words[y * words_x + x];
+}
 
-    // Each iteration decodes the 4x4 texels *between* four words, so the quad
-    // grid is offset half a word from the word grid and wraps at both edges.
-    for quad_y in 0..words_y {
-        for quad_x in 0..words_x {
-            let px = (quad_x + words_x - 1) % words_x;
-            let py = (quad_y + words_y - 1) % words_y;
-            let (qx, qy) = (quad_x, py);
-            let (rx, ry) = (px, quad_y);
-            let (sx, sy) = (quad_x, quad_y);
-            let (p, q, r, s) = (
-                word_at(px, py),
-                word_at(qx, qy),
-                word_at(rx, ry),
-                word_at(sx, sy),
-            );
-            // Bit 15 of the quad's top-left word: the hard transition.
-            let texels = if p.word.colour & (1 << 15) == 0 {
-                smooth_quad(p, q, r, s)
-            } else {
-                quad(p.word, q.word, r.word, s.word)
-            };
+/// Which colour of Table 196 a texel takes: `A` or `B` of the word at
+/// `(XLow + dx, YLow + dy)`, or one of the two blends of `W(XLow, YLow)`'s
+/// colours the `(0, 0)` cell keeps from standard bilinear.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pick {
+    A(u8, u8),
+    B(u8, u8),
+    /// `floor((5A + 3B) / 8)`.
+    MostlyA,
+    /// `floor((3A + 5B) / 8)`.
+    MostlyB,
+}
 
-            // Each word receives the 2x2 corner of the quad nearest it: the
-            // quad's top-left to P's bottom-right, and so on round.
-            let half = WORD_SIDE / 2;
-            let corners = [
-                (px, py, half, half, 0, 0),
-                (qx, qy, half, 0, 0, half),
-                (rx, ry, 0, half, half, 0),
-                (sx, sy, 0, 0, half, half),
-            ];
-            for (wx, wy, dr, dc, from_row, from_column) in corners {
-                for row in 0..half {
-                    let at = (wy * WORD_SIDE + row + dr) * surface_w + wx * WORD_SIDE + dc;
-                    surface[at..at + half]
-                        .copy_from_slice(&texels[from_row + row][from_column..from_column + half]);
-                }
+/// Table 196, as `PALETTE[yr][xr][modulation]`, `(xr, yr)` relative to the
+/// texel at `(4 XLow + 2, 4 YLow + 2)`.
+const PALETTE: [[[Pick; 4]; 4]; 4] = {
+    use Pick::{A, B, MostlyA as MA, MostlyB as MB};
+    let a00 = A(0, 0);
+    let b00 = B(0, 0);
+    let a10 = A(1, 0);
+    let b10 = B(1, 0);
+    let a01 = A(0, 1);
+    let b01 = B(0, 1);
+    let a11 = A(1, 1);
+    let b11 = B(1, 1);
+    [
+        [
+            [a00, MA, MB, b00],
+            [a00, b00, a10, b10],
+            [a00, b00, a10, b10],
+            [a00, b00, a10, b10],
+        ],
+        [
+            [a00, b00, a01, b01],
+            [a00, b00, a10, b01],
+            [a00, b00, a10, b10],
+            [a11, b00, a10, b10],
+        ],
+        [
+            [a00, b00, a01, b01],
+            [a00, b00, a01, b01],
+            [a00, b11, a01, b10],
+            [a11, b11, a10, b10],
+        ],
+        [
+            [a00, b00, a01, b01],
+            [a00, b11, a01, b01],
+            [a11, b11, a01, b01],
+            [a11, b11, a01, b10],
+        ],
+    ]
+};
+
+/// The standard bilinear weights of Table 190, `M = 0`.
+const BILINEAR: [u32; 4] = [0, 3, 5, 8];
+
+/// The punch-through weights of Table 190, `M = 1`; `0b10` is the punched
+/// texel and never reads its weight.
+const PUNCH_THROUGH: [u32; 4] = [0, 4, 0, 8];
+
+/// Equation 11 on every channel, alpha included.
+fn blend(a: [u8; 4], b: [u8; 4], weight: u32) -> [u8; 4] {
+    std::array::from_fn(|c| ((u32::from(a[c]) * (8 - weight) + u32::from(b[c]) * weight) / 8) as u8)
+}
+
+struct Grid<'a> {
+    words: &'a [Word],
+    across: usize,
+    down: usize,
+}
+
+impl Grid<'_> {
+    /// The word at `(x, y)` in words, wrapped toroidally (24.2.3).
+    fn word(&self, x: isize, y: isize) -> &Word {
+        let x = x.rem_euclid(self.across as isize) as usize;
+        let y = y.rem_euclid(self.down as isize) as usize;
+        &self.words[y * self.across + x]
+    }
+
+    /// Decodes the texels of one sample region (24.2.3) that lie in `columns` x
+    /// `rows`, into `out`, `width` texels a row.
+    fn region(
+        &self,
+        x_low: isize,
+        y_low: isize,
+        columns: std::ops::Range<usize>,
+        rows: std::ops::Range<usize>,
+        width: usize,
+        out: &mut [[u8; 4]],
+    ) {
+        let corners = [
+            self.word(x_low, y_low),
+            self.word(x_low + 1, y_low),
+            self.word(x_low, y_low + 1),
+            self.word(x_low + 1, y_low + 1),
+        ];
+        // 24.4.1: the region's `H` is its up-left word's.
+        let hard = corners[0].h;
+        for y in rows {
+            let yr = (y as isize - 2 - 4 * y_low) as usize;
+            // Equation 10 is separable: blend the two columns of samples down to
+            // this row once, then across per texel.
+            let (left, right) = column_blends(&corners, yr as u32);
+            for x in columns.clone() {
+                let xr = (x as isize - 2 - 4 * x_low) as usize;
+                let own = &self.words[(y / 4) * self.across + x / 4];
+                let modulation = ((own.modulation >> (2 * ((y % 4) * 4 + x % 4))) & 3) as usize;
+                out[y * width + x] = match (own.m, hard) {
+                    (false, false) => {
+                        let (a, b) = upscaled(&left, &right, xr as u32);
+                        blend(a, b, BILINEAR[modulation])
+                    }
+                    // 24.4: transparent black, unlike PVRTC1's 50:50 blend.
+                    (true, false) if modulation == 0b10 => [0; 4],
+                    (true, false) => {
+                        let (a, b) = upscaled(&left, &right, xr as u32);
+                        blend(a, b, PUNCH_THROUGH[modulation])
+                    }
+                    (false, true) => blend(own.a8, own.b8, BILINEAR[modulation]),
+                    (true, true) => {
+                        let word = |dx: u8, dy: u8| corners[usize::from(dy) * 2 + usize::from(dx)];
+                        match PALETTE[yr][xr][modulation] {
+                            Pick::A(dx, dy) => word(dx, dy).a8,
+                            Pick::B(dx, dy) => word(dx, dy).b8,
+                            Pick::MostlyA => blend(corners[0].a8, corners[0].b8, 3),
+                            Pick::MostlyB => blend(corners[0].a8, corners[0].b8, 5),
+                        }
+                    }
+                };
             }
         }
     }
+}
 
-    if surface_w == width as usize && surface_h == height as usize {
-        return Some(surface);
+/// The left and right columns of a region's samples blended to row `yr`, the
+/// vertical half of Equation 10: `[A r, g, b, a, B r, g, b, a]` each.
+fn column_blends(corners: &[&Word; 4], yr: u32) -> ([u32; 8], [u32; 8]) {
+    let mut left = [0; 8];
+    let mut right = [0; 8];
+    for c in 0..4 {
+        left[c] = corners[0].a[c] * (4 - yr) + corners[2].a[c] * yr;
+        left[c + 4] = corners[0].b[c] * (4 - yr) + corners[2].b[c] * yr;
+        right[c] = corners[1].a[c] * (4 - yr) + corners[3].a[c] * yr;
+        right[c + 4] = corners[1].b[c] * (4 - yr) + corners[3].b[c] * yr;
     }
-    let mut out = Vec::with_capacity((width as usize).checked_mul(height as usize)?);
-    for y in 0..height as usize {
-        out.extend_from_slice(&surface[y * surface_w..y * surface_w + width as usize]);
+    (left, right)
+}
+
+/// Image A and Image B at column `xr` of a row: the horizontal half of
+/// Equation 10, then the 5.4 (colour) and 4.4 (alpha) fixed-point values to 8
+/// bits (24.2.4).
+fn upscaled(left: &[u32; 8], right: &[u32; 8], xr: u32) -> ([u8; 4], [u8; 4]) {
+    let mut out = [0u8; 8];
+    for c in 0..8 {
+        let sum = left[c] * (4 - xr) + right[c] * xr;
+        out[c] = if c % 4 < 3 {
+            (sum / 2 + sum / 64) as u8
+        } else {
+            (sum + sum / 16) as u8
+        };
     }
-    Some(out)
+    (
+        [out[0], out[1], out[2], out[3]],
+        [out[4], out[5], out[6], out[7]],
+    )
 }
 
 #[cfg(test)]
