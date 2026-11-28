@@ -374,7 +374,6 @@ impl Session {
             // open, and a prompt carried across a rebuild would be one
             // asking about a page that is no longer on screen.
             prompt: None,
-            campaign: None,
             frontend_glow: shell.title.campaign.frontend_glow.is_some(),
             lan: None,
             styled,

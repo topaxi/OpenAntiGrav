@@ -143,13 +143,13 @@ impl Session {
         if let Err(e) = self.save_settings() {
             warn!("cannot remember the player name: {e:#}");
         }
-        if let Some(stage) = self.stack.menus_mut() {
-            if let Some(legend) = &mut stage.nav_legend {
-                legend.set_tag(&self.settings.player.tag);
-            }
-            if let Some(campaign) = &mut stage.campaign {
-                campaign.set_tag(&self.settings.player.tag);
-            }
+        if let Some(stage) = self.stack.menus_mut()
+            && let Some(legend) = &mut stage.nav_legend
+        {
+            legend.set_tag(&self.settings.player.tag);
+        }
+        if let Some(campaign) = self.stack.campaign_mut() {
+            campaign.set_tag(&self.settings.player.tag);
         }
         if *purpose == Purpose::PlayerName
             && self.shell.as_ref().is_some_and(|shell| {

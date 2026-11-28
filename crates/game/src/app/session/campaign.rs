@@ -11,6 +11,8 @@ use crate::app::campaign_stage::{CampaignStage, Screen};
 use crate::app::run_context::CampaignHome;
 use crate::app::stage::Stage;
 
+use crate::app::screen_stage::Screen as StackScreen;
+
 use super::Session;
 
 impl Session {
@@ -181,7 +183,7 @@ impl Session {
                 );
                 self.renderer_set_sprites(&campaign.sprites);
                 let phases = self.selector_phases;
-                if let Some(menu_stage) = self.stack.menus_mut() {
+                if self.stack.menus().is_some() {
                     let mut stage = CampaignStage::new(
                         campaign.grids,
                         campaign.grid_layout,
@@ -208,7 +210,7 @@ impl Session {
                     stage.resume_selector(phases);
                     stage.set_medal_art(medal_art);
                     stage.editor = editor;
-                    menu_stage.campaign = Some(stage);
+                    self.open_screen(StackScreen::Campaign(stage));
                 }
             }
             Err(error) => warn!("{error:#} - RACE CAMPAIGN has nothing to show"),
@@ -218,9 +220,7 @@ impl Session {
     /// Keeps where an open campaign screen stands, for a process that is ending
     /// with it open (a window closed on `Cell Selection`).
     pub(crate) fn keep_campaign_position(&mut self) {
-        if let Some(stage) = self.stack.menus_mut()
-            && let Some(campaign) = stage.campaign.as_mut()
-        {
+        if let Some(campaign) = self.stack.campaign_mut() {
             keep_cursor(&mut self.records, &mut self.selector_phases, campaign);
         }
     }
@@ -284,17 +284,11 @@ impl Session {
     /// One tick of an open campaign screen: its pad input, its pointer, and
     /// what came of either.
     pub(crate) fn tick_campaign(&mut self, pointer: &oag_ui::pointer::Pointer) {
-        let Some(stage) = self.stack.menus() else {
-            return;
-        };
-        let Some(campaign) = stage.campaign.as_ref() else {
+        let Some(campaign) = self.stack.campaign() else {
             return;
         };
         let roles = self.roles_with_help(campaign.cell_help_button());
-        let Some(stage) = self.stack.menus_mut() else {
-            return;
-        };
-        let Some(campaign) = stage.campaign.as_mut() else {
+        let Some(campaign) = self.stack.campaign_mut() else {
             return;
         };
         if campaign.editor.is_some() {
@@ -315,7 +309,7 @@ impl Session {
                 model.update(self.controls.buttons_mut())
             }
         };
-        events.extend(super::pointer::campaign_pointer(stage, pointer));
+        events.extend(super::pointer::campaign_pointer(campaign, pointer));
         for event in events {
             self.handle_campaign(event);
         }
@@ -328,8 +322,10 @@ impl Session {
     /// leave a mouse two-tap launching a cell the pad cannot.
     pub(crate) fn handle_campaign(&mut self, event: Event) {
         if event == Event::Back
-            && matches!(self.stack.top(), Stage::Menu(stage)
-                if stage.campaign.as_ref().is_some_and(|campaign| campaign.editor.is_some()))
+            && self
+                .stack
+                .campaign()
+                .is_some_and(|campaign| campaign.editor.is_some())
         {
             self.editor_back();
             return;
@@ -345,12 +341,11 @@ impl Session {
         // A campaign the chooser offers whose grids this source does not carry.
         let mut campaign_unplayable = false;
         let mut open_map = false;
+        // Back off the campaign's first screen pops it.
+        let mut close = false;
         let has_map = self.shell.as_ref().is_some_and(|shell| shell.map.is_some());
         {
-            let Some(stage) = self.stack.menus_mut() else {
-                return;
-            };
-            let Some(campaign) = stage.campaign.as_mut() else {
+            let Some(campaign) = self.stack.campaign_mut() else {
                 return;
             };
             // A refusal line lasts until the player does anything else.
@@ -366,7 +361,7 @@ impl Session {
                 }
                 (Screen::Selection(_), Event::Back) => {
                     keep_cursor(&mut self.records, &mut self.selector_phases, campaign);
-                    stage.campaign = None;
+                    close = true;
                 }
                 (Screen::Grid(model), Event::Confirmed) => {
                     // The gate itself is the recovered `Unlock_GridPointsMet`
@@ -399,7 +394,7 @@ impl Session {
                 }
                 (Screen::Grid(_), Event::Back) => {
                     keep_cursor(&mut self.records, &mut self.selector_phases, campaign);
-                    stage.campaign = None;
+                    close = true;
                 }
                 (Screen::Cell { model, .. }, Event::Confirmed) => {
                     // The identical reasoning as the tier arm above, on
@@ -428,7 +423,7 @@ impl Session {
                 }
                 (Screen::Cell { .. }, Event::Back) if campaign.skips_grid_selection() => {
                     keep_cursor(&mut self.records, &mut self.selector_phases, campaign);
-                    stage.campaign = None;
+                    close = true;
                 }
                 (Screen::Cell { .. }, Event::Back) => campaign.back_to_grid_selection(),
                 // `DifficultyChanged` is HD-only, ours, and needs nothing
@@ -446,6 +441,9 @@ impl Session {
                 }
                 (_, Event::DifficultyChanged) => {}
             }
+        }
+        if close {
+            self.pop_screen();
         }
         if open_map {
             self.open_hosted_map();
@@ -727,10 +725,9 @@ impl Session {
         ) {
             self.pop_screen();
         }
-        if let Some(stage) = self.stack.menus_mut()
-            && let Some(mut campaign) = stage.campaign.take()
-        {
-            keep_cursor(&mut self.records, &mut self.selector_phases, &mut campaign);
+        if let Some(campaign) = self.stack.campaign_mut() {
+            keep_cursor(&mut self.records, &mut self.selector_phases, campaign);
+            self.pop_screen();
         }
         // A title whose own chain has no team step in Zone launches without the screen, as the
         // RACE page's own launch does (`Session::handle_picker`). So does a campaign that flies
@@ -862,9 +859,7 @@ impl Session {
     /// Shows `literal` (or the string `id` names) a row above the campaign
     /// screen's footer until the player does anything else.
     fn campaign_notice(&mut self, id: &str, literal: &str) {
-        if let Some(stage) = self.stack.menus_mut()
-            && let Some(campaign) = stage.campaign.as_mut()
-        {
+        if let Some(campaign) = self.stack.campaign_mut() {
             campaign.notice = Some(campaign.strings.get_or_fallback(id, literal).to_string());
         }
     }

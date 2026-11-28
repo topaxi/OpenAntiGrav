@@ -88,6 +88,23 @@ impl ActivityStack<Stage> {
         }
     }
 
+    /// The Race Campaign's screens on top, if they are.
+    pub(crate) fn campaign(&self) -> Option<&crate::app::campaign_stage::CampaignStage> {
+        match self.screen()? {
+            Screen::Campaign(open) => Some(open),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn campaign_mut(
+        &mut self,
+    ) -> Option<&mut crate::app::campaign_stage::CampaignStage> {
+        match self.screen_mut()? {
+            Screen::Campaign(open) => Some(open),
+            _ => None,
+        }
+    }
+
     /// The selection screen on top, if one is.
     pub(crate) fn pickers(&self) -> Option<&crate::app::screen_stage::Pickers> {
         match self.screen()? {

@@ -23,6 +23,8 @@ use oag_ui_screens::prompt;
 use crate::app::campaign_editor_stage::EditorScreen;
 use crate::app::overlay::{Prompt, Purpose};
 
+use crate::app::screen_stage::Screen as StackScreen;
+
 use super::Session;
 
 /// The longest campaign name the keyboard takes.
@@ -127,10 +129,7 @@ impl Session {
             start: buttons.take(Button::Start),
             select: buttons.take(Button::Select),
         };
-        let Some(stage) = self.stack.menus_mut() else {
-            return;
-        };
-        let Some(campaign) = stage.campaign.as_mut() else {
+        let Some(campaign) = self.stack.campaign_mut() else {
             return;
         };
         if let Some(screen) = campaign.editor.as_mut() {
@@ -303,10 +302,7 @@ impl Session {
     /// Back: closes the field panel, else leaves the editor for the picker. What is
     /// placed and not saved is dropped.
     pub(crate) fn editor_back(&mut self) {
-        let Some(stage) = self.stack.menus_mut() else {
-            return;
-        };
-        let Some(campaign) = stage.campaign.as_mut() else {
+        let Some(campaign) = self.stack.campaign_mut() else {
             return;
         };
         if campaign
@@ -325,7 +321,7 @@ impl Session {
             return;
         }
         debug!("campaign editor closed without saving");
-        stage.campaign = None;
+        self.pop_screen();
         self.play_navs(Some(Nav::Decline));
     }
 
@@ -334,10 +330,10 @@ impl Session {
         let job = self.rebuild_job();
         let empty = self.word("OAG_EDITOR_NEEDS_EVENT", "PLACE AN EVENT FIRST");
         let failed = self.word("OAG_EDITOR_SAVE_FAILED", "COULD NOT SAVE THE CAMPAIGN");
-        let Some(stage) = self.stack.menus_mut() else {
+        let Some(campaign) = self.stack.campaign_mut() else {
             return;
         };
-        let Some(screen) = stage.campaign.as_mut().and_then(|c| c.editor.as_mut()) else {
+        let Some(screen) = campaign.editor.as_mut() else {
             return;
         };
         if screen.saving.is_some() {
@@ -367,10 +363,10 @@ impl Session {
     /// A save that finished: the editor closes on the picker, which lists the campaign.
     fn poll_editor_save(&mut self) {
         let failed = self.word("OAG_EDITOR_SAVE_FAILED", "COULD NOT SAVE THE CAMPAIGN");
-        let Some(stage) = self.stack.menus_mut() else {
+        let Some(campaign) = self.stack.campaign_mut() else {
             return;
         };
-        let Some(screen) = stage.campaign.as_mut().and_then(|c| c.editor.as_mut()) else {
+        let Some(screen) = campaign.editor.as_mut() else {
             return;
         };
         let Some(task) = screen.saving.as_mut().filter(|task| task.is_finished()) else {
@@ -381,7 +377,7 @@ impl Session {
         match result {
             Some(Ok(Ok((folder, built)))) => {
                 info!("campaign saved to {}", folder.display());
-                stage.campaign = None;
+                self.pop_screen();
                 self.apply_rebuilt(built, None);
                 // Opened from the campaign row's Square there was no picker to return to;
                 // the first saved campaign has made one.
@@ -410,10 +406,11 @@ impl Session {
             accept: self.word("OAG_KEYBOARD_ACCEPT", "OK"),
             hint: self.keyboard_hint(),
         };
-        let Some(stage) = self.stack.menus_mut() else {
+        let Some((StackScreen::Campaign(campaign), stage)) = self.stack.screen_and_menus_mut()
+        else {
             return;
         };
-        let Some(screen) = stage.campaign.as_ref().and_then(|c| c.editor.as_ref()) else {
+        let Some(screen) = campaign.editor.as_ref() else {
             return;
         };
         let keyboard = prompt::Keyboard::new(labels, screen.model.name(), NAME_LENGTH);
@@ -422,10 +419,10 @@ impl Session {
 
     /// The name keyboard was accepted: an empty answer keeps the name.
     pub(crate) fn campaign_named(&mut self, text: &str) {
-        let Some(stage) = self.stack.menus_mut() else {
+        let Some(campaign) = self.stack.campaign_mut() else {
             return;
         };
-        if let Some(screen) = stage.campaign.as_mut().and_then(|c| c.editor.as_mut())
+        if let Some(screen) = campaign.editor.as_mut()
             && !text.trim().is_empty()
         {
             screen.model.set_name(text);
@@ -442,10 +439,11 @@ impl Session {
             accept: self.word("OAG_KEYBOARD_ACCEPT", "OK"),
             hint: self.keyboard_hint(),
         };
-        let Some(stage) = self.stack.menus_mut() else {
+        let Some((StackScreen::Campaign(campaign), stage)) = self.stack.screen_and_menus_mut()
+        else {
             return;
         };
-        let Some(screen) = stage.campaign.as_ref().and_then(|c| c.editor.as_ref()) else {
+        let Some(screen) = campaign.editor.as_ref() else {
             return;
         };
         let keyboard = prompt::Keyboard::with_keys(
@@ -459,10 +457,10 @@ impl Session {
 
     /// The seed keyboard was accepted: an empty answer keeps the seed.
     pub(crate) fn campaign_seeded(&mut self, text: &str) {
-        let Some(stage) = self.stack.menus_mut() else {
+        let Some(campaign) = self.stack.campaign_mut() else {
             return;
         };
-        if let Some(screen) = stage.campaign.as_mut().and_then(|c| c.editor.as_mut())
+        if let Some(screen) = campaign.editor.as_mut()
             && let Ok(seed) = text.trim().parse::<u32>()
         {
             screen.model.set_seed(seed);

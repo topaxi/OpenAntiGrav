@@ -621,10 +621,7 @@ impl Session {
             return;
         }
         self.open_campaign();
-        let Some(menu_stage) = self.stack.menus_mut() else {
-            return;
-        };
-        let Some(campaign) = menu_stage.campaign.as_mut() else {
+        let Some(campaign) = self.stack.campaign_mut() else {
             return;
         };
         let Some(which) = campaign
