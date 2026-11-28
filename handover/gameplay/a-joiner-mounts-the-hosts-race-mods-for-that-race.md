@@ -37,9 +37,9 @@ cannot join a room whose owner has it on.
    listing, LAN advert and race setup) carries:
    - **one entry per race-changing mod:** a content hash of the mod's files (the simulation
      module, the weapon-stats patch, fallback entries) and its option picks, plus the manifest's
-     descriptive fields beside them: `id`, `name`, `version`, `authors`, `license`, `repository`.
-     Those let the lobby show what a room races and a refusal name what is missing (and, later,
-     let a joiner decide whether to accept a shared copy). The hash is the identity: the
+     descriptive fields beside them: `id`, `name`, `version`, `authors`, `repository`. Those let
+     the lobby show what a room races and a refusal name what is missing. The licence is left
+     out: it says nothing a player needs to join (maintainer, 2026-11-28). The hash is the identity: the
      descriptive fields are never compared, since `id@version` alone lets two different builds
      of one version race;
    - **an overall hash** over the sorted entries (and the picks), which replaces today's single
@@ -67,13 +67,17 @@ cannot join a room whose owner has it on.
    - **Identity is the content hash from item 1**, so a received mod is cached under its hash,
      reused for the next room, and never confused with a different build of one `id@version`.
    - **Consent and trust.** The joiner is asked before anything is fetched (name, size,
-     author, licence). A wasm simulation module runs sandboxed (`oag-modhost`), but a received
+     author). A wasm simulation module runs sandboxed (`oag-modhost`), but a received
      mod is still code from a stranger: say so on the prompt, and keep received mods apart from
      the player's own folder (mounted for the race, not installed, unless the player keeps it).
    - **No game content travels.** A mod's fallback entries could hold files extracted from a
      disc; sharing those is distributing game content. Decide whether a shared mod may carry
      fallback entries at all, or only our own formats (trackfile glTF + TOML, tables patches,
      wasm), and refuse the rest.
+   - **Redistribution is the host's check, not the player's.** Sending a mod is the host
+     redistributing someone else's work, so the sender reads the mod's `license` itself and
+     offers only mods whose licence allows it (or that opt in with a manifest flag); the joiner
+     is not shown the licence.
    - **Transport and size.** Over the race link or the lobby, with a size cap and resume; a
      track with textures can be tens of MB.
    - **The server** serves the mods of its own rooms; a player-hosted room's owner serves its
