@@ -398,6 +398,86 @@ fn photo_mode_and_the_viewer_switch_both_ways_at_the_tick_the_player_chose() {
         played.windows(2).all(|pair| pair[1] >= pair[0]),
         "and only forward: {played:?}"
     );
+
+    check_the_mouse_over_the_viewer(&profile, &image);
+}
+
+/// The mouse over the viewer: a drag that began on a button does nothing, one on the bar scrubs
+/// to where it ends, one off every control opens photo mode's free lens, and a mode left with
+/// that button still held stays left.
+fn check_the_mouse_over_the_viewer(profile: &Profile, image: &Path) {
+    use oag_game::replay_view::{Control, bar_rect, chip_rect};
+    // The overlay grid of the window the drive opens (1440x816) is a third of it.
+    let grid = (480.0_f32, 272.0_f32);
+    let at = |[x, y, w, h]: [f32; 4], along: f32| {
+        (
+            ((x + w * along) * 3.0).round(),
+            ((y + h * 0.5) * 3.0).round(),
+        )
+    };
+    let exit = at(chip_rect(Control::Exit, grid), 0.5);
+    let from = at(bar_rect(grid), 0.6);
+    let to = at(bar_rect(grid), 0.1);
+    let (status, states) = profile.drive(
+        image,
+        &format!(
+            "{TO_THE_LIST} ticks 30; select watch_replay; press cross; \
+             until replay=playing within 4000; ticks 400; press cross; \
+             until replay=paused within 50; ticks 5; \
+             mouse {} {}; mbutton left down; mouse-rel 0 90; ticks 5; mbutton left up; ticks 5; \
+             mouse {} {}; mbutton left down; mouse-rel {} 0; ticks 10; mbutton left up; ticks 20; \
+             mouse 720 500; mbutton left down; mouse-rel 60 30; until photo=free within 50; \
+             ticks 5; press circle; until photo=none within 50; ticks 30; mbutton left up; \
+             ticks 10; quit",
+            exit.0,
+            exit.1,
+            from.0,
+            from.1,
+            to.0 - from.0,
+        ),
+        &[],
+    );
+    assert!(status.success(), "{}", profile.log());
+
+    let opened = states
+        .iter()
+        .position(|state| text(state, "photo").is_some_and(|lens| lens != "none"))
+        .expect("the drag off every control opened photo mode");
+    let before = &states[..opened];
+    let length: f32 = before
+        .iter()
+        .rev()
+        .find_map(|state| text(state, "replay_at")?.split('/').nth(1)?.parse().ok())
+        .expect("a length");
+    // Neither the drag from the EXIT button nor the one on the bar opened the mode (it is the
+    // third drag that did) or left the viewer, and the bar's put the playhead where it ended.
+    let (_, scrubbed) = before.iter().rev().find_map(viewer_at).expect("a playhead");
+    let wanted = length * 0.1;
+    assert!(
+        (scrubbed as f32 - wanted).abs() < length * 0.03,
+        "the bar drag ended at tick {scrubbed} of {length}, not near {wanted}"
+    );
+    let hidden_runs = before
+        .windows(2)
+        .filter(|pair| {
+            text(&pair[0], "cursor") != Some("hidden") && text(&pair[1], "cursor") == Some("hidden")
+        })
+        .count();
+    assert_eq!(
+        hidden_runs, 2,
+        "the button drag and the bar drag came before the mode"
+    );
+    // Left with the button still down, the mode stays left.
+    let closed = states[opened..]
+        .iter()
+        .position(|state| text(state, "photo") == Some("none"))
+        .expect("the mode was left");
+    assert!(
+        states[opened + closed..]
+            .iter()
+            .all(|state| text(state, "photo") == Some("none")),
+        "the held button opened photo mode again"
+    );
 }
 
 /// Leaving a recording lands on REPLAYS, and backing out of that is the front end's main page: the
