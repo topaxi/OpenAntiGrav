@@ -82,7 +82,7 @@ impl Session {
             return false;
         };
         let ready = matches!(self.stack.top(), Stage::Menu(stage)
-            if stage.join.is_none() && stage.picker.is_none())
+            if stage.picker.is_none())
             && self.shell.is_some();
         if !ready {
             return false;
@@ -111,7 +111,7 @@ impl Session {
                     return "menu".into();
                 };
                 let screen = if let Some(Screen::WindowLayout(open)) = self.stack.screen() {
-                    let windows = open.screen().windows();
+                    let windows = open.windows();
                     let cuts: String = windows
                         .iter()
                         .map(|w| if w.vertical { 'v' } else { 'h' })
@@ -119,8 +119,6 @@ impl Session {
                     format!("window-layout(windows={},cut={cuts})", windows.len())
                 } else if let Some(over) = self.stack.screen() {
                     over.name().to_string()
-                } else if stage.join.is_some() {
-                    "join".into()
                 } else if stage.picker.is_some() {
                     "picker".into()
                 } else {

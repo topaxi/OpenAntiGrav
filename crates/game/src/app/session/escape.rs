@@ -329,11 +329,6 @@ impl Session {
             }
             return;
         }
-        // The split-screen join screen: escape is the keyboard pressing back.
-        if matches!(self.stack.top(), Stage::Menu(stage) if stage.join.is_some()) {
-            self.escape_join();
-            return;
-        }
         // Collected before anything else touches `self`: `handle_menu` takes
         // `&mut self` and the events borrow the stage.
         if let Some(stage) = self.stack.menus_mut() {

@@ -88,6 +88,7 @@ impl MenuStage {
     )]
     pub(super) fn render_join(
         &mut self,
+        screen: &oag_ui_screens::join::Join,
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
@@ -96,14 +97,6 @@ impl MenuStage {
         frozen_race: bool,
         ticker_tips: &[String],
     ) -> Result<()> {
-        let Some(screen) = self
-            .join
-            .as_ref()
-            .map(crate::app::join_stage::JoinStage::screen)
-            .or(self.lan.as_ref())
-        else {
-            return Ok(());
-        };
         let layers = oag_ui_screens::join::draw_list(
             screen,
             &self.skin,
@@ -141,7 +134,7 @@ impl MenuStage {
     )]
     pub(super) fn render_window_layout(
         &mut self,
-        open: &crate::app::window_layout_stage::WindowLayoutStage,
+        open: &oag_ui_screens::window_layout::Picker,
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
@@ -151,7 +144,7 @@ impl MenuStage {
         ticker_tips: &[String],
     ) -> Result<()> {
         let layers = oag_ui_screens::window_layout::draw_list(
-            open.screen(),
+            open,
             &self.skin,
             &self.frame,
             if frozen_race { None } else { shown },

@@ -49,7 +49,6 @@ mod wallpaper;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
 pub mod web;
 mod window;
-mod window_layout_stage;
 mod windows;
 #[cfg(target_os = "linux")]
 mod x11_refresh;

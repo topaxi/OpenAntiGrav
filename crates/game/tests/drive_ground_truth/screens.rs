@@ -149,3 +149,22 @@ fn the_window_layout_pops_back_to_the_join_screen() {
     );
     assert_eq!(returned[0], returned[1], "the join screen's cursor moved");
 }
+
+/// LOCAL MULTIPLAYER's join screen: BACK with nobody seated pops it to the MULTIPLAYER page with
+/// the cursor on LOCAL MULTIPLAYER, by the circle and by the right button.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn the_join_screen_pops_back_to_local_multiplayer() {
+    let Some(image) = super::pulse() else {
+        return;
+    };
+    let run = without_mods(
+        &image,
+        "screens-join",
+        "boot; until stage=menu within 3000; select multiplayer; press cross; \
+         until page=multiplayer; select multiplayer_local; press cross; until screen=join; \
+         ticks 30; press circle; until screen=page; expect focus=multiplayer_local; ticks 30; \
+         press cross; until screen=join; ticks 30; click right; until screen=page; ticks 30",
+    );
+    assert_in_and_out(&run, "join");
+}
