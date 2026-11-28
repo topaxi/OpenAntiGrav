@@ -36,9 +36,12 @@ cannot join a room whose owner has it on.
 1. **Send a list of hashes plus an overall hash** (maintainer, 2026-11-28). The room (lobby
    listing, LAN advert and race setup) carries:
    - **one entry per race-changing mod:** a content hash of the mod's files (the simulation
-     module, the weapon-stats patch, fallback entries), with its `id@version` and option picks
-     beside it for display and for naming a missing mod. The hash is the identity: `id@version`
-     alone lets two different builds of one version race;
+     module, the weapon-stats patch, fallback entries) and its option picks, plus the manifest's
+     descriptive fields beside them: `id`, `name`, `version`, `authors`, `license`, `repository`.
+     Those let the lobby show what a room races and a refusal name what is missing (and, later,
+     let a joiner decide whether to accept a shared copy). The hash is the identity: the
+     descriptive fields are never compared, since `id@version` alone lets two different builds
+     of one version race;
    - **an overall hash** over the sorted entries (and the picks), which replaces today's single
      fingerprint for the quick compare. Equal overall hash: join with nothing more to check.
      Different: the joiner walks the list to see whether it has every entry installed.
