@@ -239,6 +239,18 @@ fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
             .unwrap_or_default()
     };
     for &watch in &watches {
+        // Built from the finished leg, with no load (`docs/ui/replays.md`, "WATCH REPLAY
+        // without a load").
+        let pressed = run.states[..watch]
+            .iter()
+            .rposition(|state| text(state, &["endrace_option"]) == Some("OAG_ENDRACE_WATCH_REPLAY"))
+            .expect("WATCH REPLAY was pressed");
+        assert!(
+            run.states[pressed..watch]
+                .iter()
+                .all(|state| stage(state).as_deref() != Some("loading")),
+            "WATCH REPLAY loaded the leg again"
+        );
         assert_eq!(
             held(&run.states[watch]),
             ["finished:none"],

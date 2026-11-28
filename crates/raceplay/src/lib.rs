@@ -387,6 +387,8 @@ pub mod zone_grade;
 pub use absorb::absorb_burst_for;
 #[cfg(feature = "view")]
 pub use blast_models::PlasmaBlastModels;
+#[cfg(feature = "view")]
+pub use camera::LapArt;
 pub use camera::chase_params;
 #[cfg(feature = "view")]
 pub use detonator_look::MinePin;

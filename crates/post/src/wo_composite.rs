@@ -669,6 +669,13 @@ impl Chain {
         self.seats.clear();
     }
 
+    /// Forgets every exposure, the window's included: the next frame sets its own, as a chain's
+    /// first frame does. For a scene that starts another race over.
+    pub fn settle_again(&self) {
+        self.window.primed.set(false);
+        self.retire_seats();
+    }
+
     /// Forgets one seat's exposure, for a seat that was not drawn as a split view last frame.
     pub fn retire_seat(&self, seat: usize) {
         self.seats.retire(seat.min(MAX_SEATS - 1));
