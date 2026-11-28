@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [pulse, pure, hd, 2048, omega]
 updated: 2026-11-28
-summary: "Own rockets as a mod through an `as = <trigger>` field on [effects]; trail hits and contrails become our own close matches, never borrowed; shield, weather, zoom ring stay settings"
+summary: "Own rockets as a mod via an `as` trigger field on [effects]; trail hits become our own close match, never borrowed; shield and weather stay settings"
 size: M (40)
 difficulty: medium (40)
 ---
@@ -38,7 +38,26 @@ effect a module plays and that replaces nothing:
 lock = "fx/lock.toml"                                                  # shorthand, unchanged
 rocket-flight = { file = "fx/OAGRocketFlight.toml", as = "rocket-flare" }
 rocket-hit-track = { file = "fx/OAGRocketImpactTrack.toml", as = "track-blast" }
+rocket-flight-psp = { file = "fx/OAGRocketFlightPSP.toml", as = "wipeout-pulse:psp:rocket-flare" }
+trail = { file = "fx/trail.toml", as = ["wipeout-pulse:trail-hitship", "wipeout-pure:trail-hitship"] }
 ```
+
+`as` is `[<title>[:<platform>]:]<trigger>`, a string or a list of them (maintainer, 2026-11-28):
+
+- A bare trigger applies on every title in the manifest's `titles`.
+- `<title>` limits it to one title. Open: the manifest's slug (`wipeout-pulse`, the spelling
+  `titles` and `fallback/<title>/` use) or a short name (`pulse`); the slug keeps one spelling
+  across the manifest.
+- `<platform>` (`psp`, `ps2`) limits it to one pressing. Omitted, every pressing. It matters only
+  for Pulse today.
+- A list lets one file take over several triggers or titles.
+- The reader refuses a title outside `titles`, an unknown platform for that title, and an unknown
+  trigger, naming the entry in the load report.
+- Two entries claiming the same title, platform and trigger: the more specific one wins
+  (`title:platform` over `title` over bare). Two equally specific ones is a manifest error.
+
+The alternative is slipstream's per-title tables (`[pickup.titles.wipeout-pulse]`). Rejected for
+`as`: it would split one effect's file from its triggers.
 
 **No borrowing from another disc** (maintainer, 2026-11-28): where an extra is another title's
 effect today (trail hits, contrails), the mod ships our own close match instead. So these mods
