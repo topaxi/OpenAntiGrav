@@ -216,13 +216,8 @@ impl Quad {
 
     /// Colour A or B of word `(x, y)` in ARGB8888 (24.4.3's two replications).
     fn colour(&self, x: usize, y: usize, a: bool) -> [u8; 4] {
-        to_8888(Word::new(self.fields[y * 2 + x].pack()).pick(a))
-    }
-}
-
-impl Word {
-    fn pick(&self, a: bool) -> Color4555 {
-        if a { self.a } else { self.b }
+        let word = Word::new(self.fields[y * 2 + x].pack());
+        narrow(if a { word.a8 } else { word.b8 })
     }
 }
 
