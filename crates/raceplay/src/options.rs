@@ -107,6 +107,10 @@ pub struct Options {
     /// A LAN or online race: the mods whose fallback entries serve only single-player races
     /// (`[mod] network-races = false`) are not mounted ([`Self::layering`], ADR-0100).
     pub network: bool,
+    /// The layers a network race mounts in place of the player's ([`Self::layering`]): the
+    /// room's race mods, whether or not this machine has them on (ADR-0103). `None` is the
+    /// player's own.
+    pub race_layering: Option<oag_source::layers::Layering>,
     /// The ring the player's `graphics.boost_zoom` borrows, handed in by the composition
     /// root (the one place that may name HD's); `None` is off. Used only where
     /// `oag_title::RaceDefaults::borrows_zoom_ring`.

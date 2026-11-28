@@ -11,6 +11,7 @@
 //!   in-process pair and a latency and loss shim.
 //! - `wt`: [`link::Link`] over WebTransport, native only.
 //! - [`race`]: the one way the server and a client build the same race.
+//! - [`race_mods`]: the race-changing mods a room lists, and their overall hash.
 //! - [`discovery`]: finding a LAN host (a UDP query and its answer).
 //! - [`lobby`]: the connections waiting for a LAN host's START.
 //! - [`serve`]: the race phase of a server, shared by `oag-server` and a hosting game.
@@ -38,6 +39,7 @@ pub mod link;
 pub mod lobby;
 pub mod online;
 pub mod race;
+pub mod race_mods;
 #[cfg(feature = "client")]
 pub mod redial;
 pub mod serve;

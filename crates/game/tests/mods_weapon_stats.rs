@@ -53,7 +53,8 @@ fn carried(mods: &Mods) -> Vec<String> {
 }
 
 fn fingerprint(mods: &Mods) -> u64 {
-    mods.content_fingerprint(&Default::default())
+    mods.race_facts("Wipeout Pulse", &Default::default())
+        .content()
 }
 
 #[test]

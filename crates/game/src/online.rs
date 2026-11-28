@@ -44,6 +44,8 @@ pub struct Hosting {
     host: PlayerHost,
     /// The title's disc image or folder, as this game opened it: what a hosted race loads.
     source: String,
+    /// The mod switches: a hosted race mounts the mods its job lists, out of those they see.
+    mods: crate::settings::Mods,
     /// The loopback address of the listener's family, where this machine's own seat dials.
     own: IpAddr,
     /// The room whose race is up, and when the lobby was last told so.
@@ -58,7 +60,12 @@ impl Hosting {
     /// # Errors
     ///
     /// The port could not be bound.
-    pub fn open(source: &str, port: u16, lobby_peer: IpAddr) -> Result<Self> {
+    pub fn open(
+        source: &str,
+        port: u16,
+        lobby_peer: IpAddr,
+        mods: crate::settings::Mods,
+    ) -> Result<Self> {
         let v4 = match lobby_peer {
             IpAddr::V4(_) => true,
             IpAddr::V6(v6) => v6.to_ipv4_mapped().is_some(),
@@ -75,6 +82,7 @@ impl Hosting {
         Ok(Self {
             host,
             source: source.to_string(),
+            mods,
             own,
             up: None,
         })
@@ -122,10 +130,14 @@ impl Hosting {
         if let Some((room, job)) = lobby.take_launch() {
             log::debug!("online: hosting room {room}'s race: {:?}", job.params);
             let source = self.source.clone();
+            let mods = self.mods.clone();
             self.host.launch(
                 room,
                 job,
-                Arc::new(move |params| oag_net::race::load(params, &source).map(|(race, _)| race)),
+                Arc::new(move |params| {
+                    let layering = crate::mods::race_mods::layering_for(&mods, params)?;
+                    oag_net::race::load_with(params, &source, Some(layering)).map(|(race, _)| race)
+                }),
             );
         }
         // The lobby's challenges: the signed datagram behind an input a seat says it never sent.
@@ -301,7 +313,8 @@ pub fn run(plan: &Plan) -> Result<Connect> {
             stage = 1;
             match (&plan.action, &plan.host) {
                 (Action::Create(settings), Some((source, port))) => {
-                    let mut opened = Hosting::open(source, *port, lobby_peer)?;
+                    let switches = crate::settings::load().unwrap_or_default().mods;
+                    let mut opened = Hosting::open(source, *port, lobby_peer, switches)?;
                     opened.sign_with(key.clone());
                     println!(
                         "online: hosting on UDP port {}, asking the lobby to check it",
@@ -468,7 +481,8 @@ mod tests {
     #[test]
     fn a_host_dials_its_own_listener_on_the_loopback_of_the_lobby_links_family() {
         for (peer, own) in [("192.0.2.1", "127.0.0.1"), ("2001:db8::1", "[::1]")] {
-            let Ok(hosting) = Hosting::open("unused", 0, peer.parse().expect("an address")) else {
+            let peer = peer.parse().expect("an address");
+            let Ok(hosting) = Hosting::open("unused", 0, peer, Default::default()) else {
                 // A machine with no IPv6 cannot bind that family; the IPv4 half still stands.
                 assert_ne!(own, "127.0.0.1", "IPv4 binds everywhere");
                 continue;

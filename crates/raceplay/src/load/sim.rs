@@ -154,7 +154,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     // `oag_source::pair::SourcePair`. `archives`/`title` stay the track's; a
     // craft-governed load reads `craft_title` and `craft_of(&mut craft, &mut archives)` instead.
     let pair = if options.server_source {
-        oag_source::pair::SourcePair::open_server(&options.source, packs, pure_packs)?
+        oag_source::pair::SourcePair::open_server(&options.source, packs, pure_packs, &layering)?
     } else {
         oag_source::pair::SourcePair::open_in(
             &options.source,

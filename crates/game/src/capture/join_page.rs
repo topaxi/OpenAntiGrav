@@ -226,6 +226,7 @@ pub(super) fn capture_lan(
             title,
             platform: "PSP",
             content: 7,
+            installed: &[],
         };
         let hosts: Vec<oag_net::discovery::Advert> = (0..people)
             .map(|n| {
@@ -238,6 +239,7 @@ pub(super) fn capture_lan(
                     platform: "PSP".into(),
                     build: "build".into(),
                     content: 7,
+                    mods: Vec::new(),
                     mode: "single_race".into(),
                     max: 8,
                     track: format!("Track {}", n + 1),
@@ -246,7 +248,16 @@ pub(super) fn capture_lan(
                 match n % 5 {
                     1 => host.title = elsewhere.into(),
                     2 => host.protocol = 2,
-                    3 => host.content = 8,
+                    // Races a mod this machine does not have: the line names it.
+                    3 => {
+                        host.mods = vec![oag_net::race_mods::RaceMod {
+                            id: "oag.rebalance".into(),
+                            name: "Rebalance".into(),
+                            version: "1.0.0".into(),
+                            ..Default::default()
+                        }];
+                        host.content = oag_net::race_mods::overall_hash(&host.mods);
+                    }
                     4 => host.people = host.max,
                     _ => {}
                 }

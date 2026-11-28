@@ -14,6 +14,7 @@ fn held(buttons: u32, x: f32) -> Held {
 
 fn params() -> RaceParams {
     RaceParams {
+        mods: Vec::new(),
         title: "Wipeout Pulse".into(),
         track: "01_Track".into(),
         team: "Feisar".into(),

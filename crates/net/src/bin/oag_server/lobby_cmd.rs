@@ -83,6 +83,8 @@ pub fn run(args: &Args) -> Result<()> {
         let platform = opened.archives.layout.platform.to_string();
         println!("hosting {} ({platform}) from {source}", opened.title.name);
         editions.push(Edition {
+            mods: Vec::new(),
+            installed: Vec::new(),
             title: opened.title.name.to_string(),
             platform,
             content: oag_net::discovery::NO_MODS,

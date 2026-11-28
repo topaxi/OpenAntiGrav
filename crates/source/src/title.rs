@@ -95,6 +95,25 @@ pub fn open_source_in(
 ///
 /// As [`open_source`].
 pub fn open_server_source(source: &str, packs: Vec<Pack>, pure_packs: Vec<Pack>) -> Result<Opened> {
+    open_server_source_in(
+        source,
+        packs,
+        pure_packs,
+        &crate::layers::Layering::player(),
+    )
+}
+
+/// [`open_server_source`] with the layers `layering` names.
+///
+/// # Errors
+///
+/// As [`open_source`].
+pub fn open_server_source_in(
+    source: &str,
+    packs: Vec<Pack>,
+    pure_packs: Vec<Pack>,
+    layering: &crate::layers::Layering,
+) -> Result<Opened> {
     if let Some(named) = crate::extract::title_named(source)
         && let Some(opener) = PULSE_DENY_LIST_OPENERS
             .iter()
@@ -104,10 +123,10 @@ pub fn open_server_source(source: &str, packs: Vec<Pack>, pure_packs: Vec<Pack>)
             archives,
             title: opener.target,
         })?;
-        opened.archives = crate::layers::mount(opened.archives, opened.title);
+        opened.archives = crate::layers::mount_in(opened.archives, opened.title, layering);
         return Ok(opened);
     }
-    open_source(source, packs, pure_packs)
+    open_source_in(source, packs, pure_packs, layering)
 }
 
 /// [`open_source`] before the asset layers are mounted around the archives.
