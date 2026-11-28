@@ -908,7 +908,7 @@ pub fn hd_screen_order(model: &EndRaceMenu, layout: &Layout) -> EndRaceMenu {
 /// that one, so it is `view_again`'s own box and label, one step further down: the screen's step
 /// from `return_to_menu` to `view_again`. `None` draws nothing and takes no pointer.
 fn option_block(screen: &Screen, option: MenuOption) -> Option<(BlockWidget, Option<Text>)> {
-    if option != MenuOption::WatchReplay {
+    if !option.is_replay() {
         let name = option.hd_block_name();
         let block = find_block(screen, name)?.clone();
         return Some((block, find_text(screen, name).cloned()));

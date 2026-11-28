@@ -177,6 +177,7 @@ impl Session {
                 setup: None,
                 shot,
                 dropped: true,
+                resume: None,
             },
             options,
         })
