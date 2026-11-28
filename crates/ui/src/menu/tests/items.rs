@@ -159,6 +159,19 @@ fn a_row_with_one_value_opens_and_has_nothing_to_toggle() {
     );
 }
 
+/// An item with one value has nothing to step to, so it draws no arrows and has no arrow to
+/// click: the LICENCES list's rows are all like this.
+#[test]
+fn only_an_item_with_two_values_offers_step_arrows() {
+    let menu = entered(&FOUR, "a");
+    let offers = |id: &str| {
+        let row = menu.page().row_with_id(id).expect("the row");
+        menu.offers_arrows(row, &menu.page().entries[row])
+    };
+    assert!(offers("a"), "ON/OFF steps");
+    assert!(!offers("c"), "a single value does not");
+}
+
 #[test]
 fn the_footer_names_square_only_on_a_row_it_toggles() {
     let mut menu = entered(&FOUR, "a");
