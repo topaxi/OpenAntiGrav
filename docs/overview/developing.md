@@ -117,12 +117,12 @@ just view data/images/pulse-psp-eu.chd:PSP_GAME/USRDIR/Data.wad \
 just view data/images/pulse-psp-eu.chd:PSP_GAME/USRDIR/FEData.wad
 ```
 
-Play it. `just play` alone boots the EU Pulse disc, so the image copied above is
-the one it finds:
+Play it. `just play` alone opens the launcher, a card per title found under
+`data/images/`; any flag boots the EU Pulse disc directly:
 
 ```sh
-just play                  # intro, menus, then a race
-just play --race           # skip straight to a race
+just play                  # the launcher: pick a title, then intro, menus, a race
+just play --race           # EU Pulse, straight to a race
 ```
 
 A keyword (`usa`, `ps2`, `pure`) or a path (`just play data/images/<file>`) picks
