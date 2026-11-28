@@ -58,7 +58,8 @@ under it) are built from those exits in `crates/game/src/app/stage/held.rs`.
 | `finish_launcher` (`session/load.rs`) | replace | `Launcher` -> `Loading` (boot) | dropped |
 | `finish_loading` (`session/load.rs`) | replace | `Loading` (boot) -> `Frontend` | dropped; the boot shell moves into `Session::shell` |
 | `open_menus` (`session/menus.rs`) | push over an unfinished race (pause), else unwind to menus and replace them, or with no menus on the stack `replace_all` | any -> `Menu` | an unfinished, unnetworked, unwatched race that is not a demo or benchmark stays under the menus; anything else is dropped |
-| `pop_watch` (`session/replays.rs`) | pop | a watch (`Loading` or the viewer's `Race`) -> what it was pushed over | the watched race is dropped off the frame thread; a finished race under it takes the viewer's scene and is `resumed()`, menus under it are replaced by `open_menus_from` |
+| `rewatch_path` (`session/replays.rs`) | push | finished `Race` -> the viewer's `Race`, no `Loading` | WATCH REPLAY's watch is built from the finished race (`RaceStage::rewatch`): its scene and overlays move to the watch, and a race started again from its keeper's setup plays the recording; the finished race stays under it with its end screens and run |
+| `pop_watch` (`session/replays.rs`) | pop | a watch (`Loading` or the viewer's `Race`) -> what it was pushed over | the watched race is dropped off the frame thread; a finished race under it takes back its scene and overlays (`RaceStage::take_back`), or a loaded watch's scene, and is `resumed()`; menus under it are replaced by `open_menus_from` |
 | `start_race_loading` (`session/load.rs`) | `replace_all`, or push for a replay watch (`over`) | any -> `Loading` (race) | a launch drops every entry (`launch_race` first drops a paused race off the frame thread, `drop_paused_race`); a watch keeps everything under it |
 | `finish_race_loading` (`session/load.rs`) | replace | `Loading` (race) -> `Race` | dropped once the built race is taken |
 | `resume_race` (`session/escape.rs`) | pop | `Menu` -> the paused `Race` | the menu is dropped; `resumed()` gives the race its music, rumble and title back |
@@ -118,7 +119,8 @@ directly.
 | benchmark | `launch_benchmark` (`benchmark.rs:244`) | moves the player's `run` and autopilot fields into `benchmark.saved`, launches a run of its own; `race_options` untouched |
 | LAN / online | `launch_lan_race` (`lan.rs:735`), `advance_online` | `net` |
 | launch keys | `launch_keyed` | ends the pending run, `race_options` |
-| WATCH, WATCH REPLAY, a shot | `watch_path` or `begin_shot` (`shot_open.rs`) -> `start_watching` (`replays.rs`) | `watching`; `watch_path` ends the pending run and starts the watch's own, whose `origin` is the REPLAYS page (WATCH) or `Pop` (WATCH REPLAY); clears the run's `pending_event` and `pending_card` |
+| WATCH, a shot | `watch_path` or `begin_shot` (`shot_open.rs`) -> `start_watching` (`replays.rs`) | `watching`; `watch_path` ends the pending run and starts the watch's own, whose `origin` is the REPLAYS page; clears the run's `pending_event` and `pending_card` |
+| WATCH REPLAY | `watch_last_race` -> `rewatch_path` (`replays.rs`), no load; else `watch_path` | ends the pending run; the watch stage's own run has `origin` `Pop`. Falls back to `watch_path` (a load, the finished race's scene shed) for a network race, a build with no photo keeper (the web) or a recording the viewer refuses over the finished race's setup |
 
 `launch_race` **drops a paused race** before it loads (`drop_paused_race`): a
 race paused behind the menus does not survive a new launch. A replay watch is
@@ -155,7 +157,7 @@ exist only while that race is on the stack. `handle_endrace_menu_option`
 | NEXT RACE | `advance_tournament_leg`: the same clone, `Progress::advance`, the run's `options.track`, `finish_launch` | the run, its `tournament` standings advanced | the finished leg |
 | RETURN TO GRID | `return_to_campaign` -> `leave_finished_race` -> `reopen_cell_selection` | the cell name | the race, `tournament` |
 | RETURN TO MENU | `leave_finished_race` (`endrace.rs:681`) -> `open_menus` (-> `reenter_multiplayer` for two people) | the split lobby | the race, `tournament` |
-| WATCH REPLAY | `watch_last_race` -> `watch_path` -> `start_watching` -> `start_race_loading`, pushed over the finished race | the finished race, its end screens and its run, under the watch | the finished race's scene (`RaceStage::scene`), on the `race-drop` thread; EXIT pops back to the end menu and hands the viewer's scene to it ([memory](memory.md), "After: the scene shed") |
+| WATCH REPLAY | `watch_last_race` -> `rewatch_path`: the watch stage (`RaceStage::rewatch`) pushed over the finished race, no `Loading` | the finished race, its end screens and its run, under the watch; its scene, HUD, results table, countdown and medals lent to the watch, and a race started again from its keeper's setup | nothing loaded or dropped; EXIT pops back to the end menu and `take_back` returns what was lent. The fallback (`watch_path` -> `start_watching` -> `start_race_loading`) sheds the finished race's scene on the `race-drop` thread and hands the viewer's back on EXIT ([memory](memory.md), "After: the scene shed") |
 
 A title with no end menu (Pure) confirms the results board in `frame`
 (`frame.rs:559`): NEXT leg if the tournament has one, else `escape`.

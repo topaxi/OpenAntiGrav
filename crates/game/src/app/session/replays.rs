@@ -423,6 +423,19 @@ impl Session {
         let Some(mut watch) = held.rewatch(&self.gpu.queue, &self.settings, &flags) else {
             return Ok(false);
         };
+        // The frame a load draws behind its loading screen (`race_build::warm`): its HD
+        // exposure jump and its jitter phase are the viewer's first frame's starting point.
+        let extent = self.framebuffer.extent();
+        watch.warm_up(
+            &self.gpu,
+            self.framebuffer.view(),
+            self.framebuffer.allocation(),
+            (0.0, 0.0, extent.0 as f32, extent.1 as f32),
+            self.settings.graphics.fov,
+            self.settings.graphics.frustum_culling,
+            self.pvs_culling(),
+            self.anim_seconds,
+        );
         // A watch is a run of its own, which pops back to this race when it ends.
         self.end_run();
         watch.run = crate::app::run_context::RunContext {
