@@ -18,6 +18,7 @@
 //! key                              a key no button is bound to went down
 //! mouse 640 360                    the mouse moved to this window pixel
 //! click                            the primary mouse button went down and up
+//! click right                      the secondary mouse button went down and up (the pointer's Back)
 //! wheel -5                         the mouse wheel turned this many detents (positive toward the player)
 //! drag 120 -40                     the primary button held down, moved this far in window pixels from where the mouse is, and let go
 //! click hint <button>              click the key or button hint on screen that presses this button, or `escape` (the footer's `(O) Help`)
@@ -179,6 +180,8 @@ pub enum Step {
     Mouse { x: f32, y: f32 },
     /// The primary mouse button went down and up.
     Click,
+    /// The secondary mouse button went down and up: the pointer's Back.
+    RightClick,
     /// The wheel turned this many detents, positive toward the player.
     Wheel(i32),
     /// The primary button held, moved this far in window pixels from the pointer, and released.
@@ -230,6 +233,7 @@ impl std::fmt::Display for Step {
             Self::Key => f.write_str("key"),
             Self::Mouse { x, y } => write!(f, "mouse {x} {y}"),
             Self::Click => f.write_str("click"),
+            Self::RightClick => f.write_str("click right"),
             Self::Wheel(detents) => write!(f, "wheel {detents}"),
             Self::Drag { dx, dy } => write!(f, "drag {dx} {dy}"),
             Self::Touch(t) => match t {
@@ -520,6 +524,7 @@ impl Script {
             "draw" if words.is_empty() => Step::Draw,
             "click" if words.is_empty() => Step::Click,
             "click" => match words.as_slice() {
+                [right] if right == "right" => Step::RightClick,
                 [hint, name] if hint == "hint" => Step::ClickHint(if name == "escape" {
                     oag_ui::hints::Press::Escape
                 } else {
@@ -528,7 +533,7 @@ impl Script {
                             .ok_or_else(|| format!("{name:?} is not a button or escape"))?,
                     )
                 }),
-                _ => return Err("click takes nothing, or `hint <button>`".into()),
+                _ => return Err("click takes nothing, `right`, or `hint <button>`".into()),
             },
             "mouse" => match words.as_slice() {
                 [x, y] => Step::Mouse {

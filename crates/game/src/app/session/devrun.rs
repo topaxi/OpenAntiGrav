@@ -88,7 +88,7 @@ impl Session {
         }
         self.dev.preseat = None;
         self.mp_devices = devrun::placeholder_devices(people);
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             stage.menu.push("multiplayer");
         }
         info!("preseat: {people} people on placeholder devices");
@@ -105,8 +105,13 @@ impl Session {
             Stage::Frontend(_) => "frontend".into(),
             Stage::Race(_) if self.paused() => "race-paused".into(),
             Stage::Race(_) => "race".into(),
-            Stage::Menu(stage) => {
-                let screen = if let Some(open) = &stage.layout {
+            Stage::Menu(_) | Stage::Screen(_) => {
+                let Some(stage) = self.stack.menus() else {
+                    return "menu".into();
+                };
+                let screen = if let Some(over) = self.stack.screen() {
+                    over.name().to_string()
+                } else if let Some(open) = &stage.layout {
                     let windows = open.screen().windows();
                     let cuts: String = windows
                         .iter()

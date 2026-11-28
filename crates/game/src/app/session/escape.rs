@@ -301,6 +301,11 @@ impl Session {
         {
             return;
         }
+        // A screen over the menus takes escape as its own Back: a step back inside it, or a pop.
+        if self.stack.screen().is_some() {
+            self.screen_back();
+            return;
+        }
         // A selection screen takes escape first, as Back - the same rule the
         // modal prompt below follows, one layer up.
         if matches!(self.stack.top(), Stage::Menu(stage) if stage.picker.is_some()) {
@@ -339,14 +344,9 @@ impl Session {
             self.escape_join();
             return;
         }
-        // Wipeout Pure's campaign list, same rule.
-        if matches!(self.stack.top(), Stage::Menu(stage) if stage.pure_chain.is_some()) {
-            self.handle_pure_chain(oag_ui_screens::pure_chain::Event::Back);
-            return;
-        }
         // Collected before anything else touches `self`: `handle_menu` takes
         // `&mut self` and the events borrow the stage.
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             // **A modal prompt takes escape first, and takes it whole.**
             // `Menu::back` is called here out of band with the tick loop -
             // see its own doc - so without this, escape over an open keyboard

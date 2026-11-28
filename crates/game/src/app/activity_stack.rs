@@ -102,6 +102,20 @@ impl<T: Activity> ActivityStack<T> {
         Some(&mut self.entries[index].activity)
     }
 
+    /// The top entry and the one `depth` below it, both mutable: an activity drawn with the
+    /// entry it sits over. `None` for depth 0 or past the bottom.
+    pub(crate) fn top_and_below_mut(&mut self, depth: usize) -> Option<(&mut T, &mut T)> {
+        let index = self.entries.len().checked_sub(depth + 1)?;
+        if depth == 0 {
+            return None;
+        }
+        let (under, over) = self.entries.split_at_mut(index + 1);
+        Some((
+            &mut over.last_mut()?.activity,
+            &mut under.last_mut()?.activity,
+        ))
+    }
+
     /// Every activity, bottom first.
     pub(crate) fn iter(&self) -> impl Iterator<Item = &T> {
         self.entries.iter().map(|entry| &entry.activity)
@@ -267,6 +281,26 @@ mod tests {
         let mut finished = ActivityStack::new(Fake(Kind::Race, 1), None);
         finished.push(Fake(Kind::Loading, 2), None);
         assert_eq!(finished.find_under(Kind::Race, Kind::Menu), None);
+    }
+
+    #[test]
+    fn the_top_and_an_entry_under_it_are_borrowed_together() {
+        let mut stack = ActivityStack::new(Fake(Kind::Menu, 1), None);
+        assert!(
+            stack.top_and_below_mut(1).is_none(),
+            "nothing under the top"
+        );
+        stack.push(Fake(Kind::Race, 2), None);
+        stack.push(Fake(Kind::Loading, 3), None);
+        assert!(
+            stack.top_and_below_mut(0).is_none(),
+            "the top is not under itself"
+        );
+        assert!(stack.top_and_below_mut(3).is_none(), "past the bottom");
+        let (top, under) = stack.top_and_below_mut(2).expect("two entries apart");
+        assert_eq!((top.1, under.1), (3, 1));
+        under.1 = 9;
+        assert_eq!(tops(&stack), [9, 2, 3]);
     }
 
     #[test]

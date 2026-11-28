@@ -33,6 +33,7 @@ impl MenuStage {
     )]
     pub(super) fn render_pure_chain(
         &mut self,
+        open: &mut crate::app::pure_chain_stage::PureChainStage,
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
@@ -41,9 +42,6 @@ impl MenuStage {
         frozen_race: bool,
         ticker_tips: &[String],
     ) -> Result<()> {
-        let Some(open) = self.pure_chain.as_mut() else {
-            return Ok(());
-        };
         // The picture beside the rows lives on a sheet of its own, the front
         // end's plus the textures shown so far.
         if let Some(sheet) = open.art_mut().take_sheet() {
@@ -63,8 +61,7 @@ impl MenuStage {
             .is_some()
             .then(|| self.footer_overlay(Vec::new(), ticker_tips));
         let (mut list, ticker_clip) = footer::append(layers.flatten(), footer);
-        if let Some(open) = self.pure_chain.as_ref()
-            && let Some(row) = open.choice().selected_row()
+        if let Some(row) = open.choice().selected_row()
             && !frozen_race
         {
             list.extend(self.description_overlay(&row.description, open.description_seconds()));

@@ -274,7 +274,7 @@ impl Driver {
                 let value = Value::Text(value.clone());
                 self.session.apply_setting(setting, &value);
                 // A page that is open shows the row's old value until it is told.
-                if let Stage::Menu(stage) = self.session.stack.top_mut() {
+                if let Some(stage) = self.session.stack.menus_mut() {
                     stage.menu.seed(setting, &value);
                 }
                 self.frame(None)?;
@@ -338,6 +338,17 @@ impl Driver {
                 self.session
                     .pointer
                     .button(left, winit::event::ElementState::Released);
+                self.frame(None)?;
+            }
+            Step::RightClick => {
+                let right = winit::event::MouseButton::Right;
+                self.session
+                    .pointer
+                    .button(right, winit::event::ElementState::Pressed);
+                self.frame(None)?;
+                self.session
+                    .pointer
+                    .button(right, winit::event::ElementState::Released);
                 self.frame(None)?;
             }
             Step::Wheel(detents) => {
@@ -553,7 +564,7 @@ fn stage_name(stage: &Stage) -> &'static str {
         Stage::Launcher(_) => "launcher",
         Stage::Loading(_) => "loading",
         Stage::Frontend(_) => "frontend",
-        Stage::Menu(_) => "menu",
+        Stage::Menu(_) | Stage::Screen(_) => "menu",
         Stage::Race(_) => "race",
     }
 }
@@ -584,11 +595,14 @@ fn state_of(session: &mut Session) -> State {
             );
             state.screen = Some(chooser_screen(stage));
         }
-        Stage::Menu(stage) => {
+        Stage::Menu(_) | Stage::Screen(_) => {
+            let Some(stage) = session.stack.menus() else {
+                return state;
+            };
             state.page = Some(stage.menu.page().id.clone());
             let tree = stage.menu.definition();
             state.root = Some(tree.pages[tree.root].id.clone());
-            state.screen = Some(screen(stage));
+            state.screen = Some(screen(stage, session.stack.screen()));
             let landed = session.opening_reads_landed();
             state.opening_reads = Some(if landed { "landed" } else { "reading" }.to_string());
         }
@@ -795,7 +809,7 @@ fn chooser_screen(stage: &LauncherStage) -> Screen {
     }
 }
 
-fn screen(stage: &MenuStage) -> Screen {
+fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) -> Screen {
     let overlay = |kind: &str| Screen {
         kind: kind.to_string(),
         id: kind.to_string(),
@@ -824,6 +838,11 @@ fn screen(stage: &MenuStage) -> Screen {
             ..overlay("prompt")
         };
     }
+    if let Some(over) = over {
+        return match over {
+            crate::app::screen_stage::Screen::PureChain(chain) => pure_chain_screen(chain),
+        };
+    }
     if let Some(picker) = &stage.picker {
         let mut screen = picker_screen(&picker.model);
         if let Some((zoom, turn)) = picker.craft_report() {
@@ -834,9 +853,6 @@ fn screen(stage: &MenuStage) -> Screen {
     }
     if let Some(campaign) = &stage.campaign {
         return campaign_screen(campaign);
-    }
-    if let Some(chain) = &stage.pure_chain {
-        return pure_chain_screen(chain);
     }
     if stage.join.is_some() || stage.lan.is_some() {
         return overlay("join");

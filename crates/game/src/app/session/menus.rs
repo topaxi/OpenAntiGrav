@@ -323,11 +323,11 @@ impl Session {
         if !pauses {
             drop(self.stack.unwind_to(StageKind::Menu));
         }
-        let whole = !pauses && !matches!(self.stack.top(), Stage::Menu(_));
+        let whole = !pauses && !self.stack.menus().is_some();
         let run = self
             .stack
             .top_run()
-            .filter(|_| pauses || matches!(self.stack.top(), Stage::Menu(_)));
+            .filter(|_| pauses || self.stack.menus().is_some());
         let menus = Stage::Menu(Box::new(MenuStage {
             renderer,
             menu: model,
@@ -378,7 +378,6 @@ impl Session {
             partner: None,
             campaign: None,
             frontend_glow: shell.title.campaign.frontend_glow.is_some(),
-            pure_chain: None,
             join: None,
             lan: None,
             layout: None,
@@ -408,7 +407,7 @@ impl Session {
             )));
         // A recording left, or one the rebuild refused, lands on the list it came from.
         if origin == Some(Origin::Replays)
-            && let Stage::Menu(stage) = self.stack.top_mut()
+            && let Some(stage) = self.stack.menus_mut()
         {
             stage.menu.push(crate::replays::page::PAGE);
         }
@@ -519,7 +518,7 @@ impl Session {
             .iter()
             .map(|(track, name)| menu::Choice::labelled(&track.id, name))
             .collect();
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             stage.menu.supply(menu::ValueSource::Tracks, &tracks);
         }
     }
@@ -538,7 +537,7 @@ impl Session {
             &shell.model_gate,
         );
         queries::settle(&mut self.settings.race.variant, &choices);
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             stage.menu.supply(menu::ValueSource::RaceVariant, &choices);
         }
     }

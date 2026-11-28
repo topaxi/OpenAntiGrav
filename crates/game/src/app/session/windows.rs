@@ -937,7 +937,7 @@ impl Session {
         // showing the frozen race under the menus' own pause tint (`PAUSE_OVERLAY`, the alpha
         // window 1's menu is drawn over the parked race with), a stopgap for the menu itself,
         // which only window 1 has. **Chosen, not measured.**
-        if matches!(self.stack.top(), Stage::Menu(_)) && self.stack.paused_race().is_some() {
+        if self.stack.menus().is_some() && self.stack.paused_race().is_some() {
             line.push(Draw::Fill {
                 rect: [0.0, 0.0, space.size.0, space.size.1],
                 color: crate::app::menu_stage::PAUSE_OVERLAY,

@@ -182,7 +182,7 @@ impl Session {
                 );
             }
             let labels = self.rate_labels();
-            if let Stage::Menu(stage) = self.stack.top_mut() {
+            if let Some(stage) = self.stack.menus_mut() {
                 for (setting, value, label) in &labels {
                     stage.menu.relabel_choice(setting, value, label);
                 }

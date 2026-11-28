@@ -347,7 +347,7 @@ impl Session {
         // ADR-0038 ("a stage with no scene draws at presentation resolution")
         // does not apply: the menus over a parked race are a stage *with* one.
         let has_scene = matches!(self.stack.top(), Stage::Race(_))
-            || (matches!(self.stack.top(), Stage::Menu(_)) && self.stack.paused_race().is_some());
+            || (self.stack.menus().is_some() && self.stack.paused_race().is_some());
         // Claim a timestamp pair for the scene pass, on the frames that have
         // one. Here rather than inside the match for the same reason
         // `pvs_culling` is read here: the match borrows `self.stack`. Paired
@@ -441,7 +441,7 @@ impl Session {
             // parked race's scene, when there is one, into `scene_target`:
             // the same call `Stage::Race` makes below, so the picture behind
             // the menus is the real thing rather than a stand-in for it.
-            Stage::Menu(_) => {
+            Stage::Menu(_) | Stage::Screen(_) => {
                 let stats = self.stack.paused_race_mut().map(|parked| {
                     let spectrum = self.audio.output().spectrum().levels();
                     let zone_spectrum = self.zone_hold.advance(&spectrum).to_vec();
@@ -900,10 +900,10 @@ impl Session {
         // A race parked behind the menus has no HUD, except under a pause screen whose title
         // keeps it (dimmed by the tint the menus draw over it); its glow still lands, before
         // the menu rows go on.
-        let pause_table = match self.stack.top() {
+        let pause_table = match self.stack.menus() {
             // A title whose pause page is the front end's own list (Pulse) has no view, and its table
             // still says what stays under the tint.
-            Stage::Menu(menu) if menu.pause_scrim.is_some() => menu
+            Some(menu) if menu.pause_scrim.is_some() => menu
                 .pause_view
                 .as_ref()
                 .map(|view| view.table)
@@ -912,7 +912,7 @@ impl Session {
         };
         let hud_under_tint = pause_table.is_some_and(|table| table.hud_under_scrim);
         let song_line_held = pause_table.is_some_and(|table| !table.song_line_under_scrim);
-        let in_menus = matches!(self.stack.top(), Stage::Menu(_));
+        let in_menus = self.stack.menus().is_some();
         if let Some(parked) = self.stack.paused_race_mut().filter(|_| in_menus) {
             if let Some(scene) = &parked.scene {
                 scene.composite_bloom_under_hud(&mut encoder, self.framebuffer.output(), rect);
@@ -969,7 +969,7 @@ impl Session {
             // The ffmpeg download's status line takes the same slot: a modal line over frozen rows.
             .or_else(|| self.ffmpeg_status());
         let paused = self.stack.paused_race().is_some();
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some((stage, screen)) = self.stack.menus_and_screen_mut() {
             // What the `AXIS` row currently means, read live off the page's
             // own rows - `None` off any page but AI PILOTS. Computed here
             // rather than inside `MenuStage::render`, which holds no
@@ -1042,6 +1042,7 @@ impl Session {
                 &records_table,
                 ticker_tips,
                 self.framebuffer.output_size(),
+                screen,
             )?;
         }
 
@@ -1196,7 +1197,7 @@ impl Session {
         // Why a dropped screenshot did not open, over whichever screen it was dropped on.
         list.extend(self.notice_screen(overlay_space.size));
         // The TOUCH CONTROLS page's picture of the overlay, over its rows.
-        if let Stage::Menu(stage) = self.stack.top()
+        if let Some(stage) = self.stack.menus()
             && let Some(art) = crate::touch_controls::art::Art::from_sheet(&self.cursor_sheet)
         {
             list.extend(crate::touch_controls::preview::for_page(
@@ -1352,7 +1353,7 @@ impl Session {
     /// otherwise. Only a mouse in use draws it (`crate::app::pointer`).
     fn shows_cursor(&self) -> bool {
         match self.stack.top() {
-            Stage::Launcher(_) | Stage::Frontend(_) | Stage::Menu(_) => true,
+            Stage::Launcher(_) | Stage::Frontend(_) | Stage::Menu(_) | Stage::Screen(_) => true,
             Stage::Loading(_) => false,
             Stage::Race(stage) => {
                 self.paused()

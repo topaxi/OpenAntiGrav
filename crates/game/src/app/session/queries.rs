@@ -13,8 +13,6 @@ use log::warn;
 use crate::title_lists;
 use oag_ui::{menu, strings};
 
-use crate::app::stage::Stage;
-
 use super::Session;
 
 /// Brings a stored setting into step with the list its row is about to be
@@ -198,7 +196,7 @@ impl Session {
         let strings = strings::project_table(self.settings.language.as_deref());
         let (titles, custom) = (&self.titles, &self.custom_tracks);
         let mod_settings = &mut self.settings.mod_settings;
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             title_lists::settle_queries(&mut stage.menu, mod_settings, changed, |query, args| {
                 query_lists(titles, custom, &strings, query, args)
             });

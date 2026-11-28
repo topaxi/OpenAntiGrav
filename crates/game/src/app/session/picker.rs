@@ -586,7 +586,7 @@ impl Session {
             .is_none_or(|(index, _)| index == 0)
             .then(|| self.opening_reads.take(model.kind()))
             .flatten();
-        let Stage::Menu(stage) = self.stack.top_mut() else {
+        let Some(stage) = self.stack.menus_mut() else {
             return false;
         };
         let mut picker = PickerStage::new(
@@ -636,7 +636,7 @@ impl Session {
             _ => Button::Triangle,
         };
         let roles = self.roles_with_help(authored_help);
-        let Stage::Menu(stage) = self.stack.top_mut() else {
+        let Some(stage) = self.stack.menus_mut() else {
             return;
         };
         let Some(picker) = stage.picker.as_mut() else {
@@ -688,7 +688,7 @@ impl Session {
         // JOIN GAME's Ship Select (LAN or online) comes from the join row, not from a Track
         // Select, so BACK has no Track Select to return to either.
         let joining = self.lan_picking_ship() || self.online_picking_ship();
-        let Stage::Menu(stage) = self.stack.top_mut() else {
+        let Some(stage) = self.stack.menus_mut() else {
             return;
         };
         let Some(picker) = stage.picker.as_mut() else {
