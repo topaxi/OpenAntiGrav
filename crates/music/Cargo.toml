@@ -15,6 +15,7 @@ oag-core.workspace = true
 oag-ffmpeg.workspace = true
 oag-formats.workspace = true
 oag-tables.workspace = true
+oag-thread.workspace = true
 oag-title.workspace = true
 anyhow.workspace = true
 log.workspace = true
