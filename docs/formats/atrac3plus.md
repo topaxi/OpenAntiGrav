@@ -313,6 +313,10 @@ release binary (`decode_blocks` with the feature against without it):
 
 FFmpeg's configure and make take 19 s on 24 threads.
 
+The game itself, `oag-game` built with the `dist` profile for x86-64 Linux and
+stripped, grows from 59,176,312 to 60,386,464 bytes (+1,210,152) with the three
+audio decoders linked (2026-11-28).
+
 What each further decoder adds on top (bytes; `libavutil.a` does not move):
 
 | Decoder | x86-64 `libavcodec.a` | x86-64 linked | arm64 `libavcodec.a` | arm64 linked |
