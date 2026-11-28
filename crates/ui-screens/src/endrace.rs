@@ -466,6 +466,9 @@ pub enum MenuOption {
     /// Ours (ADR-0087, decision 1): the race just driven, watched again from its recording.
     /// After `ViewResultsAgain`, on Pulse's list and HD's blocks.
     WatchReplay,
+    /// [`Self::WatchReplay`]'s row once the viewer was left part way: it plays on from there
+    /// ([`EndRaceMenu::offer_continue`]).
+    ContinueReplay,
 }
 
 impl MenuOption {
@@ -479,6 +482,7 @@ impl MenuOption {
             Self::RaceAgain => "ER_RACE_AGAIN",
             Self::ViewResultsAgain => "ER_VIEW_AGAIN",
             Self::WatchReplay => "OAG_ENDRACE_WATCH_REPLAY",
+            Self::ContinueReplay => "OAG_ENDRACE_CONTINUE_REPLAY",
         }
     }
 
@@ -500,7 +504,14 @@ impl MenuOption {
             Self::ViewResultsAgain => "view_again",
             // No copy of HD's file authors it: [`hd`] draws a copy of `view_again` below.
             Self::WatchReplay => "watch_replay",
+            Self::ContinueReplay => "continue_replay",
         }
+    }
+
+    /// Whether this is the replay row, in either of its words.
+    #[must_use]
+    pub fn is_replay(self) -> bool {
+        matches!(self, Self::WatchReplay | Self::ContinueReplay)
     }
 }
 
@@ -536,6 +547,19 @@ impl EndRaceMenu {
             index: 0,
             focus,
             new_best_lap_ticks,
+        }
+    }
+
+    /// Words the replay row CONTINUE REPLAY (`true`) or WATCH REPLAY, in place: the cursor
+    /// and the row's focus stay. A menu without the row is left alone.
+    pub fn offer_continue(&mut self, resumes: bool) {
+        let word = if resumes {
+            MenuOption::ContinueReplay
+        } else {
+            MenuOption::WatchReplay
+        };
+        for option in self.options.iter_mut().filter(|option| option.is_replay()) {
+            *option = word;
         }
     }
 

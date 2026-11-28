@@ -156,14 +156,20 @@ const TO_THE_END_MENU: &str = "until endrace=photo within 20000; ticks 100; pres
 
 /// Down from the first row to WATCH REPLAY, the last, and confirmed.
 const WATCH: &str = "press down; ticks 10; press down; ticks 10; press down; ticks 10; \
-     expect endrace_option=OAG_ENDRACE_WATCH_REPLAY; press cross; until replay=playing within 4000; \
-     ticks 30; escape";
+     expect endrace_option=OAG_ENDRACE_WATCH_REPLAY; press cross; until replay=playing within 4000";
+
+/// The watch left part way, the row it is back on pressed again, and that watch left too.
+const CONTINUE: &str = "ticks 300; escape; \
+     until endrace_option=OAG_ENDRACE_CONTINUE_REPLAY within 600; ticks 10; press cross; \
+     until replay=playing within 4000; ticks 20; escape";
 
 /// A Tournament leg watched again from its end menu (WATCH REPLAY) comes back to that end menu
 /// with NEXT RACE, which races the next leg on the same standings (ADR-0099, migration step 4).
 /// The watch is pushed over the finished leg and popped back to it; a build whose watch replaces
-/// the leg fails here, at the menus or at the REPLAYS page the watch would land on. On the last
-/// leg the same watch comes back to its end menu, and leaving that ends the tournament.
+/// the leg fails here, at the menus or at the REPLAYS page the watch would land on. The row then
+/// reads CONTINUE REPLAY and plays on from the tick the viewer was left on, from the recording
+/// already written and the leg's held scene. On the last leg a new row reads WATCH REPLAY, the
+/// same watch comes back to its end menu, and leaving that ends the tournament.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
@@ -185,11 +191,12 @@ fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
             "boot; select campaign; press cross; until page=campaigns; \
              select campaign-custom:test.watched-leg/watched; press cross; until screen=campaign; \
              ticks 60; press cross; until screen.id=ship-select; press cross; \
-             until stage=race within 4000; {TO_THE_END_MENU}; {WATCH}; \
+             until stage=race within 4000; {TO_THE_END_MENU}; {WATCH}; {CONTINUE}; \
              until endrace_options=ER_NEXT_RACE within 600; ticks 10; press down; ticks 10; \
              expect endrace_option=ER_NEXT_RACE; press cross; \
              until stage=loading within 600; until stage=race within 4000; {TO_THE_END_MENU}; \
-             {WATCH}; until endrace_options=ER_RETURN_GRID within 600; ticks 10; press down; \
+             {WATCH}; ticks 30; escape; until endrace_options=ER_RETURN_GRID within 600; ticks 10; \
+             press down; \
              ticks 10; expect endrace_option=ER_RETURN_GRID; press cross; \
              until stage=menu within 600; ticks 10"
         ),
@@ -217,13 +224,33 @@ fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
         })
         .map(|(at, _)| at)
         .collect();
-    assert_eq!(watches.len(), 2, "one watch after each leg");
+    assert_eq!(watches.len(), 3, "two watches after leg 1, one after leg 2");
     let leg_two = run
         .states
         .iter()
         .position(|state| tournament(state).as_deref() == Some("2/2"))
         .expect("the tournament reached its second leg");
-    assert!(watches[0] < leg_two && leg_two < watches[1]);
+    assert!(watches[1] < leg_two && leg_two < watches[2]);
+    assert!(
+        !run.stderr().contains("left no recording"),
+        "{}",
+        run.stderr()
+    );
+    // CONTINUE REPLAY plays on from the tick the first watch was left on.
+    let tick = |state: &Value| -> Option<u64> {
+        text(state, &["replay_at"])?.split('/').next()?.parse().ok()
+    };
+    let left = run.states[watches[0]..]
+        .iter()
+        .map_while(|state| text(state, &["replay"]).and_then(|_| tick(state)))
+        .last()
+        .expect("the tick the first watch was left on");
+    assert!(left > 100, "the first watch ran: {left}");
+    let resumed = tick(&run.states[watches[1]]).expect("where the second watch stands");
+    assert!(
+        resumed.abs_diff(left) <= 2,
+        "left at {left}, played on from {resumed}"
+    );
     // Under each watch the finished leg is held without its scene, and back on its end menu it
     // draws one again: the watch's (`docs/architecture/memory.md`, "A finished race held under
     // its replay (ADR-0099 step 5)").
@@ -243,13 +270,18 @@ fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
         // without a load").
         let pressed = run.states[..watch]
             .iter()
-            .rposition(|state| text(state, &["endrace_option"]) == Some("OAG_ENDRACE_WATCH_REPLAY"))
-            .expect("WATCH REPLAY was pressed");
+            .rposition(|state| {
+                matches!(
+                    text(state, &["endrace_option"]),
+                    Some("OAG_ENDRACE_WATCH_REPLAY" | "OAG_ENDRACE_CONTINUE_REPLAY")
+                )
+            })
+            .expect("the replay row was pressed");
         assert!(
             run.states[pressed..watch]
                 .iter()
                 .all(|state| stage(state).as_deref() != Some("loading")),
-            "WATCH REPLAY loaded the leg again"
+            "the replay row loaded the leg again"
         );
         assert_eq!(
             held(&run.states[watch]),
@@ -285,7 +317,7 @@ fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
         "{}",
         run.states[leg_two]
     );
-    let end_two = run.states[leg_two..watches[1]]
+    let end_two = run.states[leg_two..watches[2]]
         .iter()
         .rev()
         .find(|state| offers(state, "ER_RETURN_GRID"))
@@ -298,7 +330,7 @@ fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
     assert!(!offers(end_two, "ER_NEXT_RACE"), "the last leg: {end_two}");
     // Back from the last leg's watch to its end menu, still the tournament's, and leaving that
     // ends it.
-    let back = run.states[watches[1]..]
+    let back = run.states[watches[2]..]
         .iter()
         .find(|state| offers(state, "ER_RETURN_GRID"))
         .expect("the last watch came back to the last leg's end menu");

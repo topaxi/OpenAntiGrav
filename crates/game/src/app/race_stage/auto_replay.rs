@@ -11,6 +11,8 @@
 //! its results table writes the same file as one left a second after the line. A stage dropped
 //! off the frame thread writes there.
 
+use std::path::PathBuf;
+
 use log::{debug, warn};
 use oag_replay::header::Finish;
 
@@ -19,6 +21,15 @@ use super::RaceStage;
 /// A race shorter than this many ticks (five seconds) is not worth a file: a restart pressed on
 /// the grid. Chosen, not measured.
 pub(crate) const MIN_TICKS: u64 = 300;
+
+/// The file a race's recording was written to, and where its player left watching it.
+#[derive(Debug, Clone)]
+pub(crate) struct Recorded {
+    pub(crate) path: PathBuf,
+    /// The tick the end menu's row plays on from: `None` before a watch, and after one left at
+    /// its first or last tick.
+    pub(crate) left_at: Option<u64>,
+}
 
 impl RaceStage {
     /// Records this race for the REPLAYS page, from its first tick. Called once the session has
@@ -77,8 +88,9 @@ impl RaceStage {
         Some(replay)
     }
 
-    /// Writes this race's recording into the ring, once. Returns where it went.
-    pub(crate) fn write_auto_replay(&mut self) -> Option<std::path::PathBuf> {
+    /// Writes this race's recording into the ring, once. Returns where it went, which the stage
+    /// also keeps ([`Self::recorded`]).
+    pub(crate) fn write_auto_replay(&mut self) -> Option<PathBuf> {
         let replay = self.finished_recording()?;
         self.auto_replay = false;
         let root = crate::replays::dir()?;
@@ -92,6 +104,10 @@ impl RaceStage {
                     path.display(),
                     replay.ticks()
                 );
+                self.recorded = Some(Recorded {
+                    path: path.clone(),
+                    left_at: None,
+                });
                 Some(path)
             }
             Err(e) => {

@@ -19,11 +19,11 @@ fn official() -> Option<PathBuf> {
     }
 }
 
-/// The mods under `base`, `oag.rebalance` turned on when `on`.
+/// The mods under `base`, `oag.rebalance` turned off unless `on`.
 fn load(base: &Path, on: bool) -> Mods {
     let mut switches = settings::Mods::default();
-    if on {
-        switches.enabled.insert("oag.rebalance".to_string());
+    if !on {
+        switches.disabled.insert("oag.rebalance".to_string());
     }
     Mods::load_from(&[base.to_path_buf()], &switches).unwrap()
 }
@@ -58,10 +58,12 @@ fn fingerprint(mods: &Mods) -> u64 {
 }
 
 #[test]
-fn it_ships_off_and_carries_its_four_values_to_a_load_only_when_on() {
+fn it_ships_on_and_carries_its_four_values_to_a_load_only_when_on() {
     let Some(dir) = official() else { return };
+    let default = Mods::load_from(&[dir.clone()], &settings::Mods::default()).unwrap();
+    assert!(!default.is_disabled("oag.rebalance"), "it ships on");
     let off = load(&dir, false);
-    assert!(off.is_disabled("oag.rebalance"), "it ships off");
+    assert!(off.is_disabled("oag.rebalance"));
     assert!(carried(&off).is_empty());
     assert_eq!(
         carried(&load(&dir, true)),
@@ -86,8 +88,8 @@ fn the_lan_fingerprint_counts_it_and_its_values() {
     // A single-player mod counts for nothing and is dropped from a network race.
     let alone = edited(
         "single",
-        "default-enabled = false",
-        "default-enabled = false\nnetwork-races = false",
+        "titles = [\"wipeout-pulse\"]",
+        "titles = [\"wipeout-pulse\"]\nnetwork-races = false",
     )
     .unwrap();
     let mods = load(&alone, true);

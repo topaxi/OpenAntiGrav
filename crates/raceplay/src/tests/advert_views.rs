@@ -76,6 +76,7 @@ fn scene(device: &wgpu::Device, queue: &wgpu::Queue, race: &Race) -> Scene {
             adverts: vec![card(1), card(2)],
             ..Billboards::default()
         },
+        None,
     );
     assert_eq!(scene.adverts_rebound(), 2, "both quads show a card");
     scene
