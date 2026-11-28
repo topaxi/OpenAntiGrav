@@ -250,25 +250,29 @@ fn non_interpolated_mode_uses_the_texel_s_own_word() {
     assert_eq!(quad.decode()[2 * 8 + 2], quad.colour(0, 0, false));
 }
 
+/// A local palette pick: the word's offset from `(XLow, YLow)`, and Colour A
+/// when true.
+type Expected = (usize, usize, bool);
+
 /// 24.4.3, Table 196, cells the test names. Every texel of the region
 /// `(2..6, 2..6)` takes `XLow = YLow = 0`, so word `(0, 0)`'s `H` governs it and
 /// each texel's own word's `M` picks local palette.
 #[test]
 fn local_palette_picks_follow_table_196() {
-    // (xr, yr, modulation, expected word offset and colour, A when true).
-    let cases: [(usize, usize, u32, (usize, usize, bool)); 10] = [
-        (0, 0, 0, (0, 0, true)),
-        (0, 0, 3, (0, 0, false)),
-        (1, 0, 2, (1, 0, true)),
-        (3, 0, 3, (1, 0, false)),
-        (3, 1, 0, (1, 1, true)),
-        (1, 1, 3, (0, 1, false)),
-        (2, 2, 1, (1, 1, false)),
-        (3, 2, 2, (1, 0, true)),
-        (2, 3, 0, (1, 1, true)),
-        (3, 3, 3, (1, 0, false)),
+    // ((xr, yr), modulation, the colour Table 196 names).
+    let cases: [((usize, usize), u32, Expected); 10] = [
+        ((0, 0), 0, (0, 0, true)),
+        ((0, 0), 3, (0, 0, false)),
+        ((1, 0), 2, (1, 0, true)),
+        ((3, 0), 3, (1, 0, false)),
+        ((3, 1), 0, (1, 1, true)),
+        ((1, 1), 3, (0, 1, false)),
+        ((2, 2), 1, (1, 1, false)),
+        ((3, 2), 2, (1, 0, true)),
+        ((2, 3), 0, (1, 1, true)),
+        ((3, 3), 3, (1, 0, false)),
     ];
-    for (xr, yr, value, (wx, wy, a)) in cases {
+    for ((xr, yr), value, (wx, wy, a)) in cases {
         let mut quad = Quad::new();
         for f in &mut quad.fields {
             f.m = true;
