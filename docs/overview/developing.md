@@ -123,6 +123,7 @@ Play it. `just play` alone opens the launcher, a card per title found under
 ```sh
 just play                  # the launcher: pick a title, then intro, menus, a race
 just play --race           # EU Pulse, straight to a race
+just play --dev --race     # dev profile: quicker rebuild, slower game
 ```
 
 A keyword (`usa`, `ps2`, `pure`) or a path (`just play data/images/<file>`) picks

@@ -590,10 +590,17 @@ play *ARGS: rebuild-guests
     set -euo pipefail
     # `--interpreter` is ours, not the game's: it builds with `wasm-interpreter` (the
     # simulation mods on wasmtime's Pulley interpreter instead of Cranelift).
+    # `--dev` is ours too: the dev profile instead of release, so a rebuild after an
+    # edit is quicker and the game runs slower (our crates are not optimised).
     interpreter=""
+    profile="--release"
     args=()
     for arg in "$@"; do
-        if [ "$arg" = "--interpreter" ]; then interpreter=1; else args+=("$arg"); fi
+        case "$arg" in
+            --interpreter) interpreter=1 ;;
+            --dev) profile="" ;;
+            *) args+=("$arg") ;;
+        esac
     done
     first="${args[0]:-}"
     case "$first" in
@@ -693,7 +700,7 @@ play *ARGS: rebuild-guests
     [ -z "$interpreter" ] || features="${features:+$features,}wasm-interpreter"
     no_default=""
     [ -z "${OAG_NO_EXTENSIONS:-}" ] || no_default="--no-default-features"
-    ${OAG_PLAY_WRAPPER:-} cargo run --release -p oag-game $no_default {{native_video_flags}} ${features:+--features "$features"} -- "${args[@]}"
+    ${OAG_PLAY_WRAPPER:-} cargo run $profile -p oag-game $no_default {{native_video_flags}} ${features:+--features "$features"} -- "${args[@]}"
 
 # `just bench-render [title ...] [--tag NAME] [--repeat] [--profile debug] [--views 1,2h,2v] [--size WxH]`, titles from
 # pulse pure hd 2048 omega (default all). Builds a release `oag-game` OUTSIDE the lock, then

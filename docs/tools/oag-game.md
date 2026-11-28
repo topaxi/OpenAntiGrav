@@ -23,6 +23,7 @@ read-only.
 ```sh
 just play           # the launcher (a card per title), then intro, menu, a race
 just play --race    # EU Pulse, the race on its own
+just play --dev --race   # the dev profile: quicker rebuild after an edit, slower game
 just play --interpreter --race   # simulation mods on wasmtime's Pulley interpreter, not Cranelift
 ```
 
