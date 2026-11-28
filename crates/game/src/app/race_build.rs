@@ -311,11 +311,14 @@ fn warm(staged: Staged) -> Built {
 ///
 /// A thread that will not spawn drops its closure, and the stage with it,
 /// right here: a hitch rather than a leak.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn drop_off_thread<T: Send + 'static>(stage: T) {
-    #[cfg(not(target_arch = "wasm32"))]
     drop_then_release(stage);
-    // The web build has no thread to drop it on.
-    #[cfg(target_arch = "wasm32")]
+}
+
+/// The web build has no thread to drop it on, and its GPU types are not `Send`.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn drop_off_thread<T>(stage: T) {
     drop(stage);
 }
 
