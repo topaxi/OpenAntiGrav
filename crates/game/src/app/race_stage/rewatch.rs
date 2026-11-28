@@ -201,6 +201,7 @@ impl RaceStage {
             earned_medal: None,
             replay_header,
             auto_replay: false,
+            recorded: None,
             watching: false,
             demo: None,
             benchmark: None,
