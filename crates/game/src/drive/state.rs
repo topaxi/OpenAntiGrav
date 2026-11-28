@@ -176,6 +176,16 @@ pub struct State {
     /// back.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub glass_target: Option<String>,
+    /// Every race held under the stage on screen, bottom first, as `finished` or `paused` and
+    /// whether it holds its scene: `finished:scene`, `finished:none`, `paused:scene`. A finished
+    /// race under its replay watch has none (`docs/architecture/memory.md`, "A finished race
+    /// held under its replay (ADR-0099 step 5)").
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub held_races: Vec<String>,
+    /// Whether the race on screen holds its scene, on `stage=race`: `false` only for a finished
+    /// race whose replay watch could not hand one back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub race_scene: Option<bool>,
     /// The replay viewer while a recording is being watched on `stage=race`: `opening`,
     /// `playing`, `paused`, `ended` or `stopped` (the build stops matching the recording).
     #[serde(skip_serializing_if = "Option::is_none")]

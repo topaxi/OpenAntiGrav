@@ -69,7 +69,12 @@ impl Session {
     /// the frame log; `None` otherwise.
     pub(super) fn reflection_drawn_name(&self) -> Option<&'static str> {
         match self.stack.top() {
-            Stage::Race(race) if race.scene.reflection_target_size().is_some() => {
+            Stage::Race(race)
+                if race
+                    .scene
+                    .as_ref()
+                    .is_some_and(|scene| scene.reflection_target_size().is_some()) =>
+            {
                 Some(self.reflection_step(&self.render_profile()).name())
             }
             _ => None,
@@ -230,15 +235,19 @@ impl Session {
             // hands over a scene sized for a framebuffer that no longer exists.
             match self.stack.top_mut() {
                 Stage::Race(stage) => {
-                    stage.scene.resize(
-                        &self.gpu.device,
-                        self.gpu.output.config.format,
-                        self.framebuffer.allocation(),
-                    );
+                    if let Some(scene) = stage.scene.as_mut() {
+                        scene.resize(
+                            &self.gpu.device,
+                            self.gpu.output.config.format,
+                            self.framebuffer.allocation(),
+                        );
+                    }
                 }
                 Stage::Loading(stage) => {
-                    if let Some(Ok(built)) = stage.built_race.as_mut() {
-                        built.scene.resize(
+                    if let Some(Ok(built)) = stage.built_race.as_mut()
+                        && let Some(scene) = built.scene.as_mut()
+                    {
+                        scene.resize(
                             &self.gpu.device,
                             self.gpu.output.config.format,
                             self.framebuffer.allocation(),
@@ -254,8 +263,12 @@ impl Session {
             // depth attachment has to track the framebuffer too, or the resize
             // that greeted the menus leaves `resume_race`'s scene sized for a
             // framebuffer that no longer exists.
-            for stage in self.stack.races_under_top_mut() {
-                stage.scene.resize(
+            for scene in self
+                .stack
+                .races_under_top_mut()
+                .filter_map(|stage| stage.scene.as_mut())
+            {
+                scene.resize(
                     &self.gpu.device,
                     self.gpu.output.config.format,
                     self.framebuffer.allocation(),
@@ -446,13 +459,13 @@ impl Session {
                             .race
                             .set_ghost_visible(self.settings.display.ghost_ship_shown(shell.title));
                     }
-                    parked.scene.set_reflection_resolution(reflection_step);
-                    parked.scene.set_blur_resolution(blur_resolution);
-                    parked.scene.set_squeeze(squeeze);
-                    parked.scene.set_band_levels(spectrum);
-                    parked
-                        .scene
-                        .set_music_level(self.audio.output().spectrum().total());
+                    if let Some(scene) = parked.scene.as_mut() {
+                        scene.set_reflection_resolution(reflection_step);
+                        scene.set_blur_resolution(blur_resolution);
+                        scene.set_squeeze(squeeze);
+                        scene.set_band_levels(spectrum);
+                        scene.set_music_level(self.audio.output().spectrum().total());
+                    }
                     parked.render(
                         &self.gpu,
                         &mut encoder,
@@ -547,19 +560,19 @@ impl Session {
                 }
                 // The glass and sea target at the profile's fraction, which a photo's frame
                 // draws at the original's size (`RenderProfile::for_a_photo`).
-                stage.scene.set_reflection_resolution(reflection_step);
+                let reflection_drawn = stage.scene.as_mut().is_some_and(|scene| {
+                    scene.set_reflection_resolution(reflection_step);
+                    scene.set_blur_resolution(blur_resolution);
+                    scene.set_squeeze(squeeze);
+                    scene.set_band_levels(spectrum);
+                    scene.set_music_level(self.audio.output().spectrum().total());
+                    scene.reflection_target_size().is_some()
+                });
                 self.reflection_drawn.mark(
                     self.frame_index,
-                    (render_profile.reflection_resolution.is_auto()
-                        && stage.scene.reflection_target_size().is_some())
-                    .then_some(reflection_step),
+                    (render_profile.reflection_resolution.is_auto() && reflection_drawn)
+                        .then_some(reflection_step),
                 );
-                stage.scene.set_blur_resolution(blur_resolution);
-                stage.scene.set_squeeze(squeeze);
-                stage.scene.set_band_levels(spectrum);
-                stage
-                    .scene
-                    .set_music_level(self.audio.output().spectrum().total());
                 let stats = stage.render(
                     &self.gpu,
                     &mut encoder,
@@ -835,9 +848,9 @@ impl Session {
         self.photo_encode_average(&mut encoder);
         if let Stage::Race(stage) = self.stack.top_mut() {
             // Pure's glow lands before its HUD (`Looks::bloom_under_hud`); a no-op elsewhere.
-            stage
-                .scene
-                .composite_bloom_under_hud(&mut encoder, self.framebuffer.output(), rect);
+            if let Some(scene) = &stage.scene {
+                scene.composite_bloom_under_hud(&mut encoder, self.framebuffer.output(), rect);
+            }
             // `Framebuffer::output_size`, not `self.gpu.output.size()`: the two
             // usually agree, since `resize_output` above just asked for
             // exactly that, but not always - a failed reallocation there
@@ -876,9 +889,9 @@ impl Session {
             // Pulse's bloom over the HUD (PSP measured, PS2 inherited), as
             // the queue order draws it: see
             // `oag_raceplay::Scene::composite_bloom`.
-            stage
-                .scene
-                .composite_bloom(&mut encoder, self.framebuffer.output(), rect);
+            if let Some(scene) = &stage.scene {
+                scene.composite_bloom(&mut encoder, self.framebuffer.output(), rect);
+            }
             // The scene and the HUD were drawn between ticks; whatever reads
             // the race before the next draw - the next tick, the listener -
             // reads the tick itself. See `RaceStage::render`.
@@ -901,9 +914,9 @@ impl Session {
         let song_line_held = pause_table.is_some_and(|table| !table.song_line_under_scrim);
         let in_menus = matches!(self.stack.top(), Stage::Menu(_));
         if let Some(parked) = self.stack.paused_race_mut().filter(|_| in_menus) {
-            parked
-                .scene
-                .composite_bloom_under_hud(&mut encoder, self.framebuffer.output(), rect);
+            if let Some(scene) = &parked.scene {
+                scene.composite_bloom_under_hud(&mut encoder, self.framebuffer.output(), rect);
+            }
             if hud_under_tint {
                 if let Some(hud) = &mut parked.hud {
                     hud.hold_song_line(song_line_held);
@@ -919,9 +932,9 @@ impl Session {
                     hud.hold_song_line(false);
                 }
             }
-            parked
-                .scene
-                .composite_bloom(&mut encoder, self.framebuffer.output(), rect);
+            if let Some(scene) = &parked.scene {
+                scene.composite_bloom(&mut encoder, self.framebuffer.output(), rect);
+            }
         }
 
         // **The menus draw here, after the resolve, rather than in the match

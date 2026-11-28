@@ -1279,8 +1279,10 @@ impl Session {
         // only thing in effect is the level the running scene was built with.
         //
         // [ADR-0041]: ../../../../../docs/architecture/adr/0041-one-row-for-what-resolves-the-frame.md
-        if let Stage::Race(stage) = self.stack.top() {
-            let in_use = [menu::Value::Text(stage.scene.msaa().to_string())];
+        if let Stage::Race(stage) = self.stack.top()
+            && let Some(scene) = &stage.scene
+        {
+            let in_use = [menu::Value::Text(scene.msaa().to_string())];
             if !model.in_effect("graphics.msaa", &in_use) {
                 warn!("nothing in the menus defers graphics.msaa");
             }

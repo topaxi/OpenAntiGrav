@@ -306,12 +306,12 @@ fn warm(staged: Staged) -> Built {
     }
 }
 
-/// Drops a race stage on a thread of its own, so releasing its GPU resources
-/// does not cost the frame that let go of it.
+/// Drops a race stage, or a race's scene, on a thread of its own, so releasing its GPU
+/// resources does not cost the frame that let go of it.
 ///
 /// A thread that will not spawn drops its closure, and the stage with it,
 /// right here: a hitch rather than a leak.
-pub(crate) fn drop_off_thread(stage: Box<RaceStage>) {
+pub(crate) fn drop_off_thread<T: Send + 'static>(stage: T) {
     #[cfg(not(target_arch = "wasm32"))]
     drop_then_release(stage);
     // The web build has no thread to drop it on.

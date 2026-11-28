@@ -224,6 +224,34 @@ fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
         .position(|state| tournament(state).as_deref() == Some("2/2"))
         .expect("the tournament reached its second leg");
     assert!(watches[0] < leg_two && leg_two < watches[1]);
+    // Under each watch the finished leg is held without its scene, and back on its end menu it
+    // draws one again: the watch's (`docs/architecture/memory.md`, "A finished race held under
+    // its replay (ADR-0099 step 5)").
+    let held = |state: &Value| -> Vec<String> {
+        state["held_races"]
+            .as_array()
+            .map(|races| {
+                races
+                    .iter()
+                    .filter_map(|race| race.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    for &watch in &watches {
+        assert_eq!(
+            held(&run.states[watch]),
+            ["finished:none"],
+            "{}",
+            run.states[watch]
+        );
+        let back = run.states[watch..]
+            .iter()
+            .find(|state| text(state, &["replay"]).is_none() && state["endrace_options"].is_array())
+            .expect("the watch came back to an end menu");
+        assert!(held(back).is_empty(), "{back}");
+        assert_eq!(back["race_scene"].as_bool(), Some(true), "{back}");
+    }
     // Back from the first watch: the leg's own end menu, NEXT RACE first, its standings kept.
     let back = run.states[watches[0]..leg_two]
         .iter()

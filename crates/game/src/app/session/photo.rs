@@ -480,7 +480,12 @@ impl super::Session {
         );
         let profile = self.player_render_profile();
         let glass_step = match self.stack.top() {
-            Stage::Race(stage) if stage.scene.reflection_target_size().is_some() => {
+            Stage::Race(stage)
+                if stage
+                    .scene
+                    .as_ref()
+                    .is_some_and(|scene| scene.reflection_target_size().is_some()) =>
+            {
                 Some(self.reflection_step(&profile))
             }
             _ => None,
