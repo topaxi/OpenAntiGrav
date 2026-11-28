@@ -90,8 +90,8 @@ lines in 11 ms. `just check-licences` takes 5 s, most of it `cargo tree`.
   and 24.4), by an author who had not read any other PVRTC decoder. It carries no
   third-party code, so the list has no entry for it.
 - **FFmpeg, statically linked** (ADR-0101): relinking is offered through the public
-  source and `OAG_FFMPEG_SOURCE_DIR`. On iOS it is meant to be a dynamic framework,
-  not packaged yet.
+  source and `OAG_FFMPEG_SOURCE_DIR`. iOS links it statically too while the app is not on the
+  App Store; a dynamic framework is required before any submission (ADR-0101, decision 3).
 - **LGPL in a static binary.** The Linux build compiles bindings generated from KDE's
   `LGPL-2.1-or-later` protocol files (winit's window blur). The list shows the notices, the
   licence and the source addresses; OpenAntiGrav's own source is public, which is how a

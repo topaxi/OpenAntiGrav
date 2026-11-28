@@ -26,11 +26,11 @@ ATRAC3+ and Bink audio decode in process on Linux, Android, iOS and Windows
   go, `at3::decode_with_ffmpeg` stays for the ground truth or goes with it. After
   that the download offer's text (`OAG_FFMPEG_ASK`, "MUSIC AND MOVIES NEED FFMPEG")
   is only about movies, which it already overstates on Linux and Android.
-- **iOS** (maintainer, 2026-11-28): a **dynamic framework**, as libVLC ships, so
-  the library can be replaced. Not packaged: the build links statically and has
-  never been built or run (no toolchain here). `build.rs`'s `ios` arm is
-  untested. The `.ipa` must not be distributed until the framework exists; the
-  release's `ios` job publishes nothing today.
+- **iOS** (maintainer, 2026-11-28, ADR-0101 decision 3): linked statically like
+  every other target while the app is not on the App Store, so the nightly `.ipa`
+  may be published. A **dynamic framework**, as libVLC ships, is required before
+  any App Store submission. Never built or run (no toolchain here); `build.rs`'s
+  `ios` arm is untested.
 - **macOS**: not built for. Its `ffmpeg` fallback stays, and macOS has no pinned
   download.
 - **Windows with MSVC** (what `release.yml` ships): keeps the child. A Linux
