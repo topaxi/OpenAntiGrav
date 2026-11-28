@@ -14,6 +14,8 @@ default = []
 # Builds FFmpeg from source (needs a C toolchain, `make`, `tar` and network access
 # or `OAG_FFMPEG_TARBALL`) and compiles the crate's API in.
 libavcodec = ["dep:cc", "dep:sha2"]
+# The trial's stretch decoders: H.264 and Bink audio.
+stretch = ["libavcodec"]
 
 [build-dependencies]
 cc = { version = "1", optional = true }
@@ -22,6 +24,7 @@ sha2 = { version = "0.11", optional = true }
 [dev-dependencies]
 oag-assets.workspace = true
 oag-disc.workspace = true
+oag-ffmpeg.workspace = true
 oag-music.workspace = true
 oag-testdata.workspace = true
 oag-video.workspace = true

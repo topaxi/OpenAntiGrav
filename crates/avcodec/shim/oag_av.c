@@ -36,8 +36,10 @@ void oag_av_close(struct oag_av *d)
     av_free(d);
 }
 
+/* `channels` is 0 for a video decoder. */
 struct oag_av *oag_av_open(const char *name, int channels, int sample_rate,
-                           int block_align, int *err)
+                           int block_align, const uint8_t *extradata,
+                           int extradata_size, int *err)
 {
     const AVCodec *codec = avcodec_find_decoder_by_name(name);
     struct oag_av *d;
@@ -60,9 +62,20 @@ struct oag_av *oag_av_open(const char *name, int channels, int sample_rate,
         oag_av_close(d);
         return NULL;
     }
-    av_channel_layout_default(&d->ctx->ch_layout, channels);
+    if (channels > 0)
+        av_channel_layout_default(&d->ctx->ch_layout, channels);
     d->ctx->sample_rate = sample_rate;
     d->ctx->block_align = block_align;
+    if (extradata_size > 0) {
+        d->ctx->extradata = av_mallocz(extradata_size + AV_INPUT_BUFFER_PADDING_SIZE);
+        if (!d->ctx->extradata) {
+            *err = AVERROR(ENOMEM);
+            oag_av_close(d);
+            return NULL;
+        }
+        memcpy(d->ctx->extradata, extradata, extradata_size);
+        d->ctx->extradata_size = extradata_size;
+    }
     *err = avcodec_open2(d->ctx, codec, NULL);
     if (*err < 0) {
         oag_av_close(d);
@@ -123,4 +136,41 @@ int oag_av_receive_audio(struct oag_av *d, float *out, size_t cap)
     }
     av_frame_unref(d->frame);
     return ret;
+}
+
+/*
+ * Writes one frame's 4:2:0 planes, tightly packed. Returns the bytes written, 0
+ * when the decoder needs more input or is drained, or a negative AVERROR.
+ */
+int oag_av_receive_video(struct oag_av *d, uint8_t *out, size_t cap, int *width,
+                         int *height)
+{
+    int ret = avcodec_receive_frame(d->ctx, d->frame);
+    size_t at = 0;
+    int p, y;
+
+    if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF)
+        return 0;
+    if (ret < 0)
+        return ret;
+
+    *width = d->frame->width;
+    *height = d->frame->height;
+    if (d->frame->format != AV_PIX_FMT_YUV420P &&
+        d->frame->format != AV_PIX_FMT_YUVJ420P) {
+        ret = AVERROR_PATCHWELCOME;
+    } else {
+        for (p = 0; p < 3 && ret >= 0; p++) {
+            int w = p ? (d->frame->width + 1) / 2 : d->frame->width;
+            int h = p ? (d->frame->height + 1) / 2 : d->frame->height;
+            if (at + (size_t)w * h > cap) {
+                ret = AVERROR(ENOSPC);
+                break;
+            }
+            for (y = 0; y < h; y++, at += w)
+                memcpy(out + at, d->frame->data[p] + y * d->frame->linesize[p], w);
+        }
+    }
+    av_frame_unref(d->frame);
+    return ret < 0 ? ret : (int)at;
 }

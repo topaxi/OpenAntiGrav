@@ -26,10 +26,20 @@ unsafe extern "C" {
         channels: c_int,
         sample_rate: c_int,
         block_align: c_int,
+        extradata: *const u8,
+        extradata_size: c_int,
         err: *mut c_int,
     ) -> *mut RawDecoder;
     fn oag_av_send(decoder: *mut RawDecoder, data: *const u8, len: c_int) -> c_int;
     fn oag_av_receive_audio(decoder: *mut RawDecoder, out: *mut f32, cap: usize) -> c_int;
+    #[cfg(feature = "stretch")]
+    fn oag_av_receive_video(
+        decoder: *mut RawDecoder,
+        out: *mut u8,
+        cap: usize,
+        width: *mut c_int,
+        height: *mut c_int,
+    ) -> c_int;
     fn oag_av_close(decoder: *mut RawDecoder);
 }
 
@@ -112,16 +122,21 @@ impl AudioDecoder {
         channels: u16,
         sample_rate: u32,
         block_align: u16,
+        extradata: &[u8],
     ) -> Result<Self, Error> {
         let mut err: c_int = 0;
-        // SAFETY: `name` is nul-terminated and outlives the call; `err` is a
-        // valid out-pointer.
+        let extradata_len =
+            c_int::try_from(extradata.len()).map_err(|_| ffmpeg_error("extradata", -22))?;
+        // SAFETY: `name` is nul-terminated and outlives the call, `extradata`
+        // is readable for its length and copied, `err` is a valid out-pointer.
         let raw = unsafe {
             oag_av_open(
                 name.as_ptr(),
                 c_int::from(channels),
                 c_int::try_from(sample_rate).map_err(|_| ffmpeg_error("sample rate", -22))?,
                 c_int::from(block_align),
+                extradata.as_ptr(),
+                extradata_len,
                 &raw mut err,
             )
         };
@@ -205,13 +220,80 @@ pub fn decode_atrac3p(
             block_align,
         });
     }
-    let mut decoder = AudioDecoder::open(c"atrac3plus", channels, sample_rate, block_align)?;
+    let mut decoder = AudioDecoder::open(c"atrac3plus", channels, sample_rate, block_align, &[])?;
     let mut out = Vec::new();
     for block in blocks.chunks_exact(size) {
         decoder.decode_packet(block, &mut out)?;
     }
     decoder.finish(&mut out)?;
     Ok(out)
+}
+
+/// One decoded 4:2:0 picture: the luma plane, then both chroma planes.
+#[cfg(feature = "stretch")]
+#[derive(Debug, Clone)]
+pub struct Picture {
+    /// Pixels across.
+    pub width: u32,
+    /// Pixels down.
+    pub height: u32,
+    /// The planes, tightly packed.
+    pub planes: Vec<u8>,
+}
+
+/// The first picture an H.264 Annex B stream yields, fed one access unit at a
+/// time.
+///
+/// # Errors
+///
+/// A stream the decoder refuses, or one that yields no picture.
+#[cfg(feature = "stretch")]
+pub fn first_h264_picture<'a>(
+    access_units: impl IntoIterator<Item = &'a [u8]>,
+) -> Result<Picture, Error> {
+    let mut err: c_int = 0;
+    // SAFETY: as `AudioDecoder::open`, with no audio geometry or extradata.
+    let raw = unsafe { oag_av_open(c"h264".as_ptr(), 0, 0, 0, std::ptr::null(), 0, &raw mut err) };
+    let raw = NonNull::new(raw).ok_or_else(|| ffmpeg_error("open", err))?;
+    let decoder = AudioDecoder {
+        raw,
+        scratch: Vec::new(),
+        channels: 0,
+    };
+    let mut planes = vec![0u8; 1920 * 1088 * 3 / 2];
+    let units = access_units.into_iter().map(Some).chain([None]);
+    for unit in units {
+        let unit = unit.unwrap_or_default();
+        let len = c_int::try_from(unit.len()).map_err(|_| ffmpeg_error("packet size", -22))?;
+        // SAFETY: as `decode_packet`.
+        let ret = unsafe { oag_av_send(decoder.raw.as_ptr(), unit.as_ptr(), len) };
+        if ret < 0 {
+            return Err(ffmpeg_error("send packet", ret));
+        }
+        let (mut width, mut height) = (0, 0);
+        // SAFETY: `raw` is live; `planes` is writable for its length and the
+        // shim refuses a picture that does not fit; the sizes are out-pointers.
+        let written = unsafe {
+            oag_av_receive_video(
+                decoder.raw.as_ptr(),
+                planes.as_mut_ptr(),
+                planes.len(),
+                &raw mut width,
+                &raw mut height,
+            )
+        };
+        let written =
+            usize::try_from(written).map_err(|_| ffmpeg_error("receive frame", written))?;
+        if written > 0 {
+            planes.truncate(written);
+            return Ok(Picture {
+                width: width as u32,
+                height: height as u32,
+                planes,
+            });
+        }
+    }
+    Err(ffmpeg_error("no picture", -22))
 }
 
 /// Float to signed 16-bit as `libswresample` converts it, which is what the

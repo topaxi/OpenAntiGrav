@@ -50,7 +50,12 @@ mod ffmpeg {
     }
 
     pub fn build() {
-        for name in ["OAG_FFMPEG_TARBALL", "OAG_NASM", "OAG_AVCODEC_DECODERS"] {
+        for name in [
+            "OAG_FFMPEG_TARBALL",
+            "OAG_NASM",
+            "OAG_AVCODEC_DECODERS",
+            "OAG_AVCODEC_CFLAGS",
+        ] {
             println!("cargo:rerun-if-env-changed={name}");
         }
         println!("cargo:rerun-if-changed=shim/oag_av.c");
@@ -67,6 +72,9 @@ mod ffmpeg {
         // `atrac3p` is the trial's decoder; `OAG_AVCODEC_DECODERS` adds more to
         // measure their size cost.
         let mut decoders = vec!["atrac3p".to_string()];
+        if env::var_os("CARGO_FEATURE_STRETCH").is_some() {
+            decoders.extend(["h264", "binkaudio_dct", "binkaudio_rdft"].map(String::from));
+        }
         if let Ok(more) = env::var("OAG_AVCODEC_DECODERS") {
             decoders.extend(more.split(',').filter(|d| !d.is_empty()).map(String::from));
         }
@@ -80,6 +88,10 @@ mod ffmpeg {
             .args(CONFIGURE)
             .arg(format!("--enable-decoder={}", decoders.join(",")));
         target_args(&mut configure);
+        // For measuring what a compiler flag changes in the PCM.
+        if let Ok(flags) = env::var("OAG_AVCODEC_CFLAGS") {
+            configure.arg(format!("--extra-cflags={flags}"));
+        }
         run(&mut configure, "configure");
 
         let jobs = env::var("NUM_JOBS").unwrap_or_else(|_| "4".into());
@@ -107,11 +119,6 @@ mod ffmpeg {
         for lib in system_libs(&work) {
             println!("cargo:rustc-link-lib={lib}");
         }
-        println!(
-            "cargo:warning=FFmpeg {VERSION} built with {} in {}",
-            decoders.join(","),
-            work.display()
-        );
     }
 
     /// The `-l` libraries FFmpeg's own configure says its two archives need.
