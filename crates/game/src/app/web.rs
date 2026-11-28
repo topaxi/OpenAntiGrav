@@ -58,12 +58,12 @@ pub fn mount(name: &str, image: &wasm_bindgen::JsValue) -> Result<(), wasm_bindg
 /// Which of the files just picked (`names`, each already registered with
 /// [`mount`]) to open, by name. The answer may name a file picked earlier: a
 /// PS4 patch picked after its base opens the base
-/// (`oag_source::source::primary_of`).
+/// (`crate::web_pick::primary_of`).
 ///
 /// # Errors
 /// A PS4 package without its partner, or no file at all.
 pub fn pick(names: &[String]) -> Result<String, wasm_bindgen::JsValue> {
-    use oag_source::source::{Picked, primary_of};
+    use crate::web_pick::{Picked, primary_of};
     let paths: Vec<std::path::PathBuf> = names.iter().map(|name| mount_path(name).into()).collect();
     let refuse = |kind, why: String| rejection(&anyhow::anyhow!(why), kind);
     match primary_of(&paths) {

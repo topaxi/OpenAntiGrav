@@ -19,6 +19,7 @@ mod pad_join_end_to_end;
 mod pause_menu_ground_truth;
 mod pause_resume_ground_truth;
 mod photo_mode_ground_truth;
+mod picked_files_ground_truth;
 mod picker_flaps_ground_truth;
 mod picker_glyphs_ground_truth;
 mod picker_pitch_ground_truth;

@@ -162,7 +162,7 @@ pub(super) fn learn_speed_plans(sim: &mut RaceSim) {
         par_join(
             || RaceSim::route_speed_plans(shared),
             || match (shared.speed_plan.as_ref(), shared.plan_reference) {
-                (Some(reference_plan), Some(_)) => par_map(&hulls.0, |&handling| {
+                (Some(reference_plan), Some(_)) => plan_each(&hulls.0, |&handling| {
                     RaceSim::hull_ring_for(shared, reference_plan, handling)
                 }),
                 _ => Vec::new(),
@@ -178,7 +178,7 @@ pub(super) fn learn_speed_plans(sim: &mut RaceSim) {
     }
     if sim.speed_plan.is_some() && sim.plan_reference.is_some() {
         let shared = &*sim;
-        let routes = par_map(&hulls.0, |&handling| {
+        let routes = plan_each(&hulls.0, |&handling| {
             RaceSim::hull_routes_for(shared, handling)
         });
         sim.hull_plans = rings
@@ -221,7 +221,7 @@ pub(super) fn learn_speed_plans_serially(sim: &mut RaceSim) {
     };
     let (hulls, owner) = RaceSim::other_hulls(sim);
     let shared = &*sim;
-    let hull_plans = par_map(&hulls, |&handling| {
+    let hull_plans = plan_each(&hulls, |&handling| {
         let ring = RaceSim::hull_ring_for(shared, &reference_plan, handling);
         let (routes, route_steps) = RaceSim::hull_routes_for(shared, handling);
         HullPlans {
@@ -345,31 +345,18 @@ impl SpeedPlanJob {
     }
 }
 
-/// `f` over every item, each on a thread of its own natively, in order. On the
-/// web the race starts on a worker already (`worker.rs`), so there they run one
-/// after another. Each result is a pure function of its item, so the order
-/// they finish in changes nothing.
-fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let f = &f;
-        std::thread::scope(|scope| {
-            let jobs: Vec<_> = items
-                .iter()
-                .map(|item| scope.spawn(move || f(item)))
-                .collect();
-            jobs.into_iter()
-                .map(|job| job.join().expect("a speed plan build panicked"))
-                .collect()
-        })
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    items.iter().map(f).collect()
+/// [`oag_thread::par_map`] over plan builds, where a panic in one is a panic
+/// here. Each result is a pure function of its item, so the order the builds
+/// finish in changes nothing.
+fn plan_each<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    oag_thread::par_map(items, f)
+        .into_iter()
+        .map(|built| built.expect("a speed plan build panicked"))
+        .collect()
 }
 
-/// `a` and `b` at once, natively; one after the other on the web, for
-/// [`par_map`]'s reason.
+/// `a` and `b` at once, natively; on the web, where the race starts on a worker
+/// already (`worker.rs`), one after the other.
 fn par_join<A: Send, B: Send>(
     a: impl FnOnce() -> A + Send,
     b: impl FnOnce() -> B + Send,
@@ -877,7 +864,7 @@ impl RaceSim {
     /// adapted) but costs a whole search per hull: 12 to 24 times the CPU of a
     /// race start (release, `06_Track` RAPIER 30 s against 1.3 s), so it waits
     /// on plans computed ahead of the race. Each hull on a thread natively
-    /// ([`par_map`]), written back in slot order ([`learn_speed_plans`]).
+    /// ([`plan_each`]), written back in slot order ([`learn_speed_plans`]).
     /// **Chosen, not measured.**
     ///
     /// This is the hull list: every distinct hull on the grid other than the
@@ -1085,10 +1072,10 @@ impl RaceSim {
     /// rescue, not a lap. Line index 0 is the route's merge, so the craft runs
     /// the whole shared stretch before it reaches the fork. Ours.
     ///
-    /// Each route on a thread of its own natively ([`par_map`]), in route order.
+    /// Each route on a thread of its own natively ([`plan_each`]), in route order.
     fn route_speed_plans(sim: &RaceSim) -> Vec<(Option<oag_ai::SpeedPlan>, u64)> {
         let routes: Vec<usize> = (0..sim.routes.len()).collect();
-        par_map(&routes, |&k| Self::route_speed_plan(sim, k))
+        plan_each(&routes, |&k| Self::route_speed_plan(sim, k))
     }
 
     /// Route `k`'s plan: see [`Self::route_speed_plans`].
