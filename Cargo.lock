@@ -3364,6 +3364,7 @@ dependencies = [
  "cc",
  "oag-assets",
  "oag-disc",
+ "oag-ffmpeg",
  "oag-music",
  "oag-testdata",
  "oag-video",

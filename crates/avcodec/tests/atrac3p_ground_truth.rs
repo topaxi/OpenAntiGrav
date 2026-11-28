@@ -84,7 +84,33 @@ fn compare(label: &str, blocks: &[u8], format: at3::Format, theirs: &at3::Pcm) {
         (format.channels, format.sample_rate),
         "{label}"
     );
+    dump(label, blocks, format, theirs);
     assert_identical(label, &ours, &theirs.samples);
+}
+
+/// With `OAG_AVCODEC_DUMP=<dir>`, writes each stream's bare blocks and the
+/// child's PCM, named with the geometry the `decode_blocks` example takes.
+fn dump(label: &str, blocks: &[u8], format: at3::Format, theirs: &at3::Pcm) {
+    let Some(dir) = std::env::var_os("OAG_AVCODEC_DUMP") else {
+        return;
+    };
+    let stem: String = label
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let stem = format!(
+        "{stem}.{}.{}.{}",
+        format.channels, format.sample_rate, format.block_align
+    );
+    let dir = std::path::PathBuf::from(dir);
+    std::fs::create_dir_all(&dir).expect("the dump directory");
+    std::fs::write(dir.join(format!("{stem}.blocks")), blocks).expect("writes the blocks");
+    let pcm: Vec<u8> = theirs
+        .samples
+        .iter()
+        .flat_map(|s| s.to_le_bytes())
+        .collect();
+    std::fs::write(dir.join(format!("{stem}.s16")), pcm).expect("writes the PCM");
 }
 
 /// The `WAVE_FORMAT_EXTENSIBLE` subformat that means ATRAC3+.
