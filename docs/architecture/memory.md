@@ -51,8 +51,10 @@ several threads (`race-load`, `race-build`, `race-music`). glibc returns only th
 top of a heap to the kernel by itself, so what is freed in the middle of an
 arena stays resident, and the next load's allocations land past it. A
 `malloc_trim(0)` after four races returned 1.2 GB (2271 to 1031 MiB). The
-parked race is held (`Session::suspended_race`) and dropped on `LAUNCH RACE`
-(`race_build::drop_off_thread`), so the Rust side was already releasing it.
+parked race is held on the activity stack under the menus
+(`ActivityStack::paused_race`, `crates/game/src/app/stage/held.rs`) and dropped on
+`LAUNCH RACE` (`race_build::drop_off_thread`), so the Rust side was already
+releasing it.
 
 **The fix.** `crate::heap::release_freed` calls `malloc_trim(0)` on glibc Linux
 (a no-op elsewhere, one `#[allow(unsafe_code)]` with its SAFETY comment). It runs
@@ -125,6 +127,11 @@ doing the same can deadlock inside a `malloc`). Send `SIGUSR1` from the poller.
 
 ## A finished race held under its replay (ADR-0099 step 5)
 
+**Verdict: HD/Fury does not fit on the S21.** With the finished race held, the
+app was killed for low memory while loading the replay, in three of three runs
+("After: the race held" below). Pulse fits everywhere measured, and HD fits on
+the desktop.
+
 **The "before" numbers.** [ADR-0099](adr/0099-a-run-context-and-an-activity-stack-own-navigation.md)
 step 4 keeps a finished race resident under its replay viewer. These are the
 figures on `main` at `03002a408`, where WATCH REPLAY still drops the finished race
@@ -137,7 +144,8 @@ Points, all from one process walking one Time Trial flown by `--autopilot`:
 - **a**: in the race, sim ticks 3000 to 3600.
 - **b**: the finished race's end menu, the 700 sim ticks the walk holds it.
 - **c**: the replay viewer after WATCH REPLAY from that menu, ticks 3000 to 3600.
-- **d**: the main menu after leaving the viewer. **d trim**: the same after `malloc_trim(0)`.
+- **d**: the main menu after leaving the viewer (after the held race: after RETURN TO
+  MENUS from **e**). **d trim**: the same after `malloc_trim(0)`.
 
 Three runs per cell, each value the median over the window's samples, then over the
 runs. Live heap agrees within 10 MiB between runs; (a) and (b) agree within 30 unless
@@ -219,9 +227,79 @@ captured. HD's GPU figure is about twice the desktop's because Mali has no BC an
 the disc's blocks are uploaded as RGBA8
 ([texture compression](../rendering/texture-compression.md)).
 
+### After: the race held
+
+`f7ed103f3` (step 4 landed: WATCH REPLAY pushes over the finished race), the
+same walk up to (c), three runs per cell, medians as above. (c) is now the viewer
+over a held race. **e** is the finished race's end menu again, after EXIT popped
+the viewer, held for 700 more sim ticks.
+
+Desktop, RX 7800 XT, `target/debug` (load 11 to 31 across runs). The iGPU and the
+Steam Deck were not re-run.
+
+| Pulse PSP | pre | a | b | c | e | d | d trim |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RSS | 179 | 275 | 279 | 381 | 320 | 317 | 231 |
+| live heap | 81 | 178 | 180 | 288 | 183 | 96 | 96 |
+| VRAM | 78 | 344 | 344 | 606 | 346 | 119 | 119 |
+
+| HD/Fury | pre | a | b | c | e | d | d trim |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RSS | 346 | 1114 | 1121 | 1891 | 1108 | 1030 | 349 |
+| live heap | 200 | 956 | 959 | 1761 | 965 | 214 | 214 |
+| VRAM | 230 | 972 | 974 | 1841 | 985 | 255 (to 323) | same |
+
+Live heap and VRAM agree within 6 MiB between runs outside HD's (d). One Pulse run
+read `VmRSS` 90 to 150 lower from (b) on with the same live heap and VRAM; the
+sampler does not record `VmSwap`, so why is not known. HD's `VmHWM` is 1257 up to
+(b) and **2006 by (c)** (before: 1850).
+
+Galaxy S21, `dist` APK, battery 25 to 34 C, 3.1 to 3.4 GiB available before each
+run.
+
+| Pulse PSP | pre | a | b | c | e | d |
+| --- | --- | --- | --- | --- | --- | --- |
+| resident + swap | 321 | 762 | 764 | 1130 | 823 | 427 |
+| native heap alloc | 61 | 181 | 184 | 305 | 190 | 93 |
+| GPU | 39 | 339 | 339 | 602 | 340 | 72 |
+| TOTAL PSS | 166 | 296 | 297 | 400 | 358 | 230 |
+| TOTAL RSS (meminfo) | 263 | 392 | 394 | 497 | 455 | 327 |
+
+| HD/Fury | pre | a | b | at the kill, per run |
+| --- | --- | --- | --- | --- |
+| resident + swap | 663 | 2988 | 2991 | 4773, 4914, 4822 |
+| native heap alloc | 188 | 994 | 998 | 1377 to 1388 |
+| GPU | 209 | 1868 | 1868 | 3395 to 3443 |
+| TOTAL PSS | 337 | 1033 | 1036 | - |
+| TOTAL RSS (meminfo) | 432 | 1084 | 1069 | - |
+
+- **All three HD runs ended during the replay's load.** `dumpsys activity
+  exit-info` gives `reason=3 (LOW_MEMORY)` for each, and the viewer never opened
+  (no (c), **e** or (d)). Other apps' services and the launcher were killed in the
+  same seconds. The kill came at 4.8 to 4.9 GiB of resident plus swap, about 67 %
+  of the 7200 MiB, with the load unfinished, so the peak a finished load would
+  need is not known.
+- **Android then starts the activity again without the launch file**, so without
+  `--no-audio`: the relaunched instance opened the audio output (media volume was
+  0 on these runs). `adb.py` stops the app as soon as the walk's process is gone.
+
+Measured held-race cost ((c) after minus (c) before) against the estimate below:
+
+| | heap | GPU memory | together | estimated |
+| --- | --- | --- | --- | --- |
+| Pulse, RX 7800 XT | 93 | 223 | 316 | 250 to 350 |
+| Pulse, S21 | 108 | 263 | 371 (resident + swap: 352) | about 330 |
+| HD, RX 7800 XT | 784 | 859 | 1643, about 1.6 GiB | 1.3 to 1.5 GiB |
+| HD, S21 | not reached | not reached | at least 1782 over (b) when killed | about 2.3 GiB |
+
+- **The pop leaves the held race intact and releases the watch**: VRAM at **e**
+  is 346 (Pulse) and 985 (HD), against 344 and 974 at (b).
+- **Leaving the end menu for the main menu releases both** (VRAM at (d): 119 and
+  255).
+
 ### What holding the race would cost
 
-**An estimate, not a measurement**: (b) minus the floor (d), the race itself being
+**The estimate made from the before numbers**: (b) minus the floor (d), the race itself being
 what (b) has and (d) does not. It assumes the two race scenes share nothing (the
 texture upload cache is per `Scene::new`).
 
@@ -269,9 +347,16 @@ python3 scripts/memwalk/tables.py <out>/1 <out>/2 <out>/3
 ```
 
 - **The walk** is `scripts/memwalk/walk.sh pulse|hd`; both samplers run it. SHA-256
-  of its output for the numbers above:
-  `pulse` `c0b69394eb8ac1032f98cf657bafdecc227cc43f24442a4227d064d321be3e05`,
-  `hd` `69ddcd222099875b836e63ecd4acea02052c0254ab26a80b47676d72e2e2c030`.
+  of its output for the after numbers:
+  `pulse` `9382ae9c6d6650796d8dd101bf8fd52bb93802291089fd09b635cec656bded80`,
+  `hd` `1896bdad4809fafb949c6ccd71962f106ec9e3bae38f0856d652df6d9c09a06f`.
+  The before numbers used the same lines up to (c) and ended
+  `escape; until page=replays within 400; ticks 30; press circle; until page=main within 100`
+  (`pulse` `c0b69394eb8ac1032f98cf657bafdecc227cc43f24442a4227d064d321be3e05`,
+  `hd` `69ddcd222099875b836e63ecd4acea02052c0254ab26a80b47676d72e2e2c030`); that tail
+  only fits a build whose viewer exits to REPLAYS. Now EXIT pops back to the end
+  menu, the walk holds it for **e**, and `up` (three presses on Pulse, two on HD)
+  puts the cursor on RETURN TO MENUS.
   `ticks` runs unthrottled and `until` runs one tick per 16.7 ms, so each point is
   held by an `until` on `sim_tick`. A menu has no tick to wait on, and a long
   `ticks` there starts the attract demo, hence `key; ticks 1000`.
@@ -293,25 +378,6 @@ python3 scripts/memwalk/tables.py <out>/1 <out>/2 <out>/3
   (a) line (the one ending `until sim_tick=3600 within 700`) with `quit` appended,
   passed as `--walk <file>`.
 
-**After step 4 the walk's tail changes, and this tail has not been run.** EXIT pops
-back to the end menu. Write `walk.sh`'s output to a file, replace the
-`escape; until page=replays ...` line with the lines below, and pass it as
-`--walk <file>`:
-
-```text
-escape; until endrace=other within 400
-ticks 100; screenshot SHOTS/e.png; until sim_tick=<end + 700> within 1500
-press up up up; press cross; until page=main within 400
-```
-
-(`<end>` is the walk's own end-menu tick, 8000 or 7700; `up up` on HD.)
-`points.window` already labels the popped end menu **e**; it should read like (b).
-Where focus lands after the pop is unknown, so read `e.png` and adjust the `up`
-presses until the cursor is on RETURN TO MENUS. That row lands on `page=main`
-today (checked on both titles, one run each, RX 7800 XT), so the (d) rule holds as
-written. The rest of the walk, from `ticks 60; screenshot SHOTS/d.png` on, is
-unchanged.
-
 ## Open
 
 - A race holds about 1.1 GB in play on this build (debug, opt-level 2 for
@@ -324,12 +390,16 @@ unchanged.
   walk used Race Box) and the second race's lag on a presented frame.
 - A race that ends by finishing is dropped in place on the frame thread
   (`Session::open_menus`), not through `drop_off_thread`; the next build's trim
-  covers its memory. Measured on the way out of the replay viewer: HD sits at
-  about 1005 MiB resident in the menus there, against 359 after `malloc_trim(0)`.
-- After numbers owed by ADR-0099 step 4: re-run `scripts/memwalk/` with the race
-  held (the tail under "A finished race held under its replay"), desktop and S21,
-  HD first.
-- Step 5's fallback (drop the held GPU scene) leaves HD's roughly 750 MiB of
+  covers its memory. Measured on the way out of its end menu after a watch: HD
+  sits at about 1030 MiB resident in the menus there, against 349 after
+  `malloc_trim(0)`.
+- **HD/Fury is killed for low memory on the S21 when WATCH REPLAY is picked from
+  a finished race** ("After: the race held"). ADR-0099 step 5's fallback (the held
+  entry drops its GPU scene) is not built. It would leave HD's roughly 750 MiB of
   heap; `graphics.texture_compression=astc` on the phone is the other lever for
   the GPU half. Neither is measured (ASTC needs two races on a circuit, since the
-  first fills the cache).
+  first fills the cache). Reproduce:
+  `python3 scripts/memwalk/adb.py hd <out> --serial <serial>`, then read
+  `<out>/exit-info.txt`.
+- The held race is not measured on the Steam Deck, the iGPU, 2048, a desktop
+  release build or with a full field (a mid-Tournament leg).

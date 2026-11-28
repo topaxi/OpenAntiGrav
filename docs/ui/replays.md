@@ -254,7 +254,11 @@ points across the field, leg 2 started on 29 and ended above it; on the last leg
 to its end menu and leaving that ended the tournament). HD checked the same way
 (`replay_viewer_ground_truth::hd_end_of_race_menu_watches_the_race_just_finished`, a time trial:
 EXIT is back on the end menu, never on REPLAYS). While the watch plays, two race scenes are
-resident; ADR-0099 migration step 5 measures that.
+resident. HD/Fury does not fit that way on an S21, which kills the app while it loads the replay
+([memory](../architecture/memory.md), "After: the race held"). A watch from REPLAYS over a paused
+split race leaves it as it was
+(`replay_viewer_ground_truth::a_race_paused_under_the_menus_survives_a_watch_from_replays`,
+Pulse PSP EU).
 
 ## A screenshot opens the viewer
 

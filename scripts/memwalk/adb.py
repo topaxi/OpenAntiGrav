@@ -7,8 +7,8 @@
 The walk writes settings, records and a replay, so the app's `files/config` and
 `files/data/oag/replays` are renamed to `*.keep` for the run and renamed back
 after it. The app must not be running. OUT_DIR gets `samples.jsonl`,
-`state.jsonl`, `walk.drive`, `logcat.txt`, `battery.txt`, the screenshots and one
-`meminfo-<point>.txt` each. Read runs with `tables.py`.
+`state.jsonl`, `walk.drive`, `logcat.txt`, `battery.txt`, `exit-info.txt`, the
+screenshots and one `meminfo-<point>.txt` each. Read runs with `tables.py`.
 """
 
 import argparse
@@ -120,7 +120,9 @@ def sample(pid, end):
         while time.monotonic() - t0 < 900:
             parts = probe(pid).split("@@\n")
             if len(parts) < 4 or "VmRSS" not in parts[1]:
-                if not running():
+                # Not `running()` alone: after a low-memory kill Android starts the activity
+                # again, without the launch file and so without `--no-audio`.
+                if pid not in running().split():
                     break
                 time.sleep(0.2)
                 continue
@@ -192,6 +194,10 @@ try:
         raise SystemExit("the app did not start")
     print("pid", pid, flush=True)
     seen = sample(pid, end)
+    # Before the pulls, so a relaunched instance does not stay up.
+    shell(f"am force-stop {PKG}", check=False)
+    # Why each process ended: `LOW_MEMORY` is the kill a walk that stops short is for.
+    (out / "exit-info.txt").write_text(shell(f"dumpsys activity exit-info {PKG}", check=False))
     adb("pull", f"{FILES}/walk-state.jsonl", str(out / "state.jsonl"), check=False)
     adb("pull", f"{FILES}/walk-shots", str(out / "shots"), check=False)
     (out / "logcat.txt").write_text(
