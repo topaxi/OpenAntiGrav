@@ -312,13 +312,22 @@ fn run(options: &Options, progress: &Mutex<Progress>, stop: &AtomicBool) {
         state.finished = true;
     };
 
-    if let Some(missing) = missing_tool() {
-        warn!(
-            "prefetch: {missing} is not on PATH, so nothing can be converted ahead of time; \
-             the game still runs, converting what it can when it needs it"
-        );
-        finish(progress);
-        return;
+    // A build with `libavcodec` still converts the sounds without the tools.
+    let missing = missing_tool();
+    if let Some(missing) = missing {
+        if oag_music::inprocess::AVAILABLE {
+            warn!(
+                "prefetch: {missing} is not on PATH, so only the sounds are converted ahead of \
+                 time; the game still runs, converting what it can when it needs it"
+            );
+        } else {
+            warn!(
+                "prefetch: {missing} is not on PATH, so nothing can be converted ahead of time; \
+                 the game still runs, converting what it can when it needs it"
+            );
+            finish(progress);
+            return;
+        }
     }
 
     info!("prefetch: reading the archives to see what needs converting");
@@ -331,6 +340,11 @@ fn run(options: &Options, progress: &Mutex<Progress>, stop: &AtomicBool) {
             return;
         }
     };
+    if missing.is_some() {
+        planned
+            .tasks
+            .retain(|task| matches!(task, Task::Sound { .. }));
+    }
     for note in &planned.notes {
         info!("prefetch: {note}");
     }
@@ -790,7 +804,7 @@ impl KnownNames {
 /// Which of the two tools is missing, if either.
 ///
 /// Probed once rather than discovered 115 times: without `ffmpeg` every single
-/// asset fails with the same message, and 115 copies of it bury the one line
+/// picture fails with the same message, and 115 copies of it bury the one line
 /// that matters. `ffprobe` ships beside `ffmpeg` but is a separate binary and a
 /// separate failure - a PS2 source needs it to read a `.PSS`'s own width,
 /// height and frame rate, which that container carries no header for.

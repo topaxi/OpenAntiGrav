@@ -14,6 +14,8 @@ oag-audio.workspace = true
 oag-core.workspace = true
 oag-ffmpeg.workspace = true
 oag-formats.workspace = true
+# Bink's container: its audio packets, decoded in `inprocess`.
+oag-video.workspace = true
 oag-tables.workspace = true
 oag-thread.workspace = true
 oag-title.workspace = true
@@ -27,12 +29,24 @@ opus-rs.workspace = true
 # process (the workspace patches it to `vendor/atrac9dec`).
 atrac9dec.workspace = true
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# The atomic write of a decode into the cache.
+oag-io.workspace = true
+
+# ATRAC3+ and Bink audio in process (ADR-0101). Off for wasm32, iOS, macOS and
+# Windows built with MSVC, which `build.rs` cannot build FFmpeg for: they keep
+# the `ffmpeg` executable. `src/inprocess.rs` repeats this `cfg`.
+[target.'cfg(any(target_os = "linux", target_os = "android", all(target_os = "windows", target_env = "gnu")))'.dependencies]
+oag-avcodec = { workspace = true, features = ["libavcodec"] }
+
 [dev-dependencies]
 oag-testdata.workspace = true
+# `tests/libavcodec_ground_truth.rs` reads the discs and compares against the
+# executable.
+oag-disc.workspace = true
+oag-ffmpeg.workspace = true
 # The Omega soundtrack ground truth names its `MUSIC` declaration.
 oag-omega.workspace = true
-# The MP4 census in `tests/aac_ground_truth.rs` reads each movie's header.
-oag-video.workspace = true
 
 [lints]
 workspace = true

@@ -2,6 +2,10 @@
 //! `binkaudio_dct`/`_rdft` and MP4's AAC - rather than beside the picture the
 //! way a `.PMF`'s ATRAC3+ frames or a `.PSS`'s PCM samples do.
 //!
+//! Bink audio decodes in process where the build links FFmpeg's `libavcodec`
+//! (`oag_music::inprocess`, ADR-0101), else through the `ffmpeg` executable;
+//! either way into the same cache.
+//!
 //! Mirrors `oag_music::at3`'s shell-out-and-cache idiom, and the difference from
 //! it is the whole reason this is a separate module rather than a third case
 //! folded into that one: `at3::decode`/`decode_frames` are handed a codec
@@ -15,6 +19,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use log::info;
+#[cfg(not(target_arch = "wasm32"))]
+use log::{debug, warn};
 
 use oag_music::at3::Pcm;
 
@@ -72,8 +78,8 @@ pub(super) struct ContainerTrack {
 pub(super) enum ContainerCodec {
     /// MP4's `mp4a`: decoded in process ([`oag_music::aac`]), no cache.
     Aac,
-    /// Bink audio, DCT or RDFT: `ffmpeg`, through the cache. No permissively
-    /// licensed decoder exists to take or learn from (`docs/formats/bik.md`).
+    /// Bink audio, DCT or RDFT: in process ([`oag_music::inprocess`]), else
+    /// `ffmpeg`, through the cache.
     Bink,
 }
 
@@ -119,12 +125,52 @@ pub(super) fn decode(
         return Ok(pcm);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    if oag_music::inprocess::AVAILABLE {
+        match decode_in_process(track, channels, sample_rate, &out) {
+            Ok(pcm) => return Ok(pcm),
+            Err(e) => warn!(
+                "libavcodec could not decode {}'s audio, so ffmpeg is tried: {e:#}",
+                track.source.display()
+            ),
+        }
+    }
+
     std::fs::create_dir_all(cache_dir)
         .with_context(|| format!("creating {}", cache_dir.display()))?;
     run_ffmpeg(track, channels, sample_rate, &out)?;
 
     read_cached(&out, channels, sample_rate)
         .with_context(|| format!("{} decoded to nothing usable", out.display()))
+}
+
+/// Decodes a Bink track in process and leaves it in the cache.
+#[cfg(not(target_arch = "wasm32"))]
+fn decode_in_process(
+    track: &ContainerTrack,
+    channels: u16,
+    sample_rate: u32,
+    out: &Path,
+) -> Result<Pcm> {
+    let blob = std::fs::read(&track.source)
+        .with_context(|| format!("reading {}", track.source.display()))?;
+    let pcm = oag_music::inprocess::bink_file(&blob, track.stream_index)?;
+    if (pcm.channels, pcm.sample_rate) != (channels, sample_rate) {
+        bail!(
+            "decoded to {} channel(s) at {} Hz; the header says {channels} at {sample_rate}",
+            pcm.channels,
+            pcm.sample_rate
+        );
+    }
+    oag_music::at3::write_cache(out, &pcm)?;
+    debug!(
+        "decoded {}'s audio stream {} ({} samples) with libavcodec in process into {}",
+        track.source.display(),
+        track.stream_index,
+        pcm.samples.len(),
+        out.display()
+    );
+    Ok(pcm)
 }
 
 /// Where this stream's decoded samples land - keyed by the movie's own

@@ -214,3 +214,41 @@ fn a_picture_or_a_rate_nothing_can_use_is_refused() {
     blob[0x20..0x24].copy_from_slice(&0u32.to_le_bytes());
     assert_eq!(parse(&blob), Err(Error::ZeroFrameRate));
 }
+
+/// Two audio tracks ahead of the picture in each frame: a chunk is cut per
+/// track, one too short for its decoded-length word is no packet, and a length
+/// past the frame is refused.
+#[test]
+fn audio_packets_are_cut_per_track_from_every_frame() {
+    let tracks = [(48_000, AUD_16BITS | AUD_USEDCT); 2];
+    let mut blob = build(352, 256, (30, 1), &tracks, &[32, 32]);
+    let header = parse(&blob).expect("parsing");
+    let frame = |blob: &mut Vec<u8>, at: usize, first: &[u8], second: &[u8]| {
+        let mut bytes = Vec::new();
+        for chunk in [first, second] {
+            bytes.extend_from_slice(&(chunk.len() as u32).to_le_bytes());
+            bytes.extend_from_slice(chunk);
+        }
+        blob[at..at + bytes.len()].copy_from_slice(&bytes);
+    };
+    frame(&mut blob, header.header_len, b"aaaaA", b"bbbbB");
+    frame(&mut blob, header.header_len + 32, b"cc", b"ddddD");
+
+    let first = audio_packets(&blob, &header, 0).expect("track 0");
+    assert_eq!(first, [b"aaaaA".as_slice()]);
+    let second = audio_packets(&blob, &header, 1).expect("track 1");
+    assert_eq!(second, [b"bbbbB".as_slice(), b"ddddD".as_slice()]);
+    assert_eq!(
+        audio_packets(&blob, &header, 2),
+        Err(Error::NoSuchTrack {
+            track: 2,
+            tracks: 2
+        })
+    );
+
+    blob[header.header_len..header.header_len + 4].copy_from_slice(&400u32.to_le_bytes());
+    assert_eq!(
+        audio_packets(&blob, &header, 0),
+        Err(Error::FrameTruncated { frame: 0 })
+    );
+}
