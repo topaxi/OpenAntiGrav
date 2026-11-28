@@ -87,7 +87,6 @@ impl Session {
             && stage.menu.depth() == 1
             && !stage.on_pause_page()
             && stage.prompt.is_none()
-            && stage.lan.is_none()
             && self.stack.paused_race().is_none()
             && self.awaiting_binding.is_none()
             && self.net.is_none()

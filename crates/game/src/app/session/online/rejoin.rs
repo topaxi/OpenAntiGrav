@@ -49,9 +49,7 @@ impl Session {
             self.rejoin_gone();
             return;
         }
-        if let Some(stage) = self.stack.menus_mut() {
-            stage.lan = None;
-        }
+        self.close_lan_screen();
         let confirm = prompt::Confirm::opened_on_yes(prompt::ConfirmLabels {
             title: self.online_say("OAG_ONLINE_REJOIN_TITLE", "REJOIN RACE"),
             message: self.online_say(

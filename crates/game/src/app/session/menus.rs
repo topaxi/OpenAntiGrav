@@ -375,7 +375,6 @@ impl Session {
             // asking about a page that is no longer on screen.
             prompt: None,
             frontend_glow: shell.title.campaign.frontend_glow.is_some(),
-            lan: None,
             styled,
             backdrop: shape.map(|shape| Backdrop {
                 player: menu_playhead(carried, frames, shape.frame_rate),

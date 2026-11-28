@@ -308,16 +308,6 @@ impl Session {
             self.screen_back();
             return;
         }
-        // LAN's lobby or host list (the typed address keyboard, when open, took the key
-        // above): escape is back.
-        if matches!(self.stack.top(), Stage::Menu(stage) if stage.lan.is_some()) {
-            if self.online.is_some() {
-                self.escape_online();
-            } else {
-                self.escape_lan();
-            }
-            return;
-        }
         // Collected before anything else touches `self`: `handle_menu` takes
         // `&mut self` and the events borrow the stage.
         if let Some(stage) = self.stack.menus_mut() {

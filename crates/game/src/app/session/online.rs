@@ -18,7 +18,7 @@
 //! `Pending` and launch LAN uses) with the seat token; the lobby connection stays open and is
 //! polled in every stage, and when the menus reopen after the race the room is shown again.
 //!
-//! Everything runs on [`oag_ui_screens::join`], in the slot `stage.lan` also uses: only one of
+//! Everything runs on [`oag_ui_screens::join`], in the LAN screen's place on the activity stack (`Screen::Lan`): only one of
 //! the two is ever live.
 
 use crate::net_play::Pending;
@@ -35,7 +35,8 @@ use oag_ui_screens::prompt;
 use web_time::{Duration, Instant};
 
 use crate::app::overlay::{OnlineField as Field, Prompt, Purpose};
-use crate::app::stage::Stage;
+
+use crate::app::screen_stage::Screen as StackScreen;
 
 use super::Session;
 
@@ -308,9 +309,7 @@ impl Session {
         if let Some(online) = &mut self.online {
             online.lobby = None;
         }
-        if let Some(stage) = self.stack.menus_mut() {
-            stage.lan = None;
-        }
+        self.close_lan_screen();
         self.open_online_prompt(Field::Address);
         if let Some(stage) = self.stack.menus_mut()
             && let Some(prompt) = stage.prompt.as_mut()
@@ -320,17 +319,13 @@ impl Session {
     }
 
     fn show_online_screen(&mut self, screen: Join) {
-        if let Some(stage) = self.stack.menus_mut() {
-            stage.lan = Some(screen);
-        }
+        self.show_lan(screen);
     }
 
     /// Leaves online play altogether: the connection closes and the screen goes.
     pub(crate) fn end_online(&mut self) {
         self.online = None;
-        if let Some(stage) = self.stack.menus_mut() {
-            stage.lan = None;
-        }
+        self.close_lan_screen();
         self.resupply_race_modes();
     }
 
@@ -432,8 +427,9 @@ impl Session {
             return;
         };
         let page = stage.menu.page().id.as_str();
-        let screens =
-            self.stack.pickers().is_some() || stage.lan.is_some() || stage.prompt.is_some();
+        let screens = self.stack.pickers().is_some()
+            || self.stack.lan_screen().is_some()
+            || stage.prompt.is_some();
         let gone = match &online.step {
             Step::Typing => stage.prompt.is_none(),
             Step::Hub => page != "online" && !screens,
@@ -620,8 +616,8 @@ impl Session {
         if let Some(id) = &track_id {
             self.settings.race.track = id.clone();
         }
+        self.close_lan_screen();
         if let Some(stage) = self.stack.menus_mut() {
-            stage.lan = None;
             if !stage.menu.push("race") {
                 return;
             }
@@ -728,13 +724,10 @@ impl Session {
             .iter()
             .fold(0, |all, press| all | press.buttons);
         let back = self.roles().back;
-        let Some(stage) = self.stack.menus_mut() else {
+        let Some((StackScreen::Lan(screen), stage)) = self.stack.screen_and_menus_mut() else {
             return;
         };
         let skin = &stage.skin;
-        let Some(screen) = stage.lan.as_mut() else {
-            return;
-        };
         let mut events: Vec<Event> = Vec::new();
         if presses & Button::Down.bit() != 0 {
             screen.step(1);
@@ -763,7 +756,7 @@ impl Session {
         }
         events.extend(screen.pointer(pointer, skin));
         for event in events {
-            if !matches!(self.stack.top(), Stage::Menu(stage) if stage.lan.is_some()) {
+            if !self.stack.lan_screen().is_some() {
                 break;
             }
             self.handle_online(event);
@@ -907,15 +900,11 @@ impl Session {
                 // The hosting port closes with the room.
                 online.hosting = None;
                 online.step = Step::Hub;
-                if let Some(stage) = self.stack.menus_mut() {
-                    stage.lan = None;
-                }
+                self.close_lan_screen();
             }
             Step::List => {
                 online.step = Step::Hub;
-                if let Some(stage) = self.stack.menus_mut() {
-                    stage.lan = None;
-                }
+                self.close_lan_screen();
             }
             Step::Notice => {
                 if online
@@ -924,9 +913,7 @@ impl Session {
                     .is_some_and(|lobby| lobby.poll().is_ok())
                 {
                     online.step = Step::Hub;
-                    if let Some(stage) = self.stack.menus_mut() {
-                        stage.lan = None;
-                    }
+                    self.close_lan_screen();
                 } else {
                     self.end_online();
                 }
@@ -944,9 +931,7 @@ impl Session {
     }
 
     fn online_list_to_create(&mut self) {
-        if let Some(stage) = self.stack.menus_mut() {
-            stage.lan = None;
-        }
+        self.close_lan_screen();
         self.open_online_create();
     }
 
@@ -1309,9 +1294,7 @@ impl Session {
         }
         if let Some(net) = launch {
             self.net = Some(Box::new(net));
-            if let Some(stage) = self.stack.menus_mut() {
-                stage.lan = None;
-            }
+            self.close_lan_screen();
             if let Err(e) = self.launch_race() {
                 error!("cannot start the online race: {e:#}");
                 self.online_back_to_room();
@@ -1347,17 +1330,19 @@ impl Session {
                     })
                     .collect()
             });
-        let (Some(shell), Stage::Menu(stage)) = (self.shell.as_ref(), self.stack.top_mut()) else {
+        let (Some(shell), Some(StackScreen::Lan(screen))) =
+            (self.shell.as_ref(), self.stack.screen_mut())
+        else {
             return;
         };
         // A refused join leaves the room form on screen over the list: the form follows the step.
-        let wrong_form = stage.lan.as_ref().is_some_and(|screen| match &screen_rows {
+        let wrong_form = match &screen_rows {
             Some(Rows::Rooms(_)) => !screen.is_list(),
             Some(Rows::Room(..)) => screen.is_list(),
             None => false,
-        });
+        };
         if wrong_form {
-            stage.lan = Some(match &screen_rows {
+            *screen = match &screen_rows {
                 Some(Rows::Rooms(_)) => {
                     Join::new(Labels::read_online_list(&shell.strings), 16).as_list()
                 }
@@ -1365,9 +1350,9 @@ impl Session {
                     Labels::read_online_room(&shell.strings),
                     usize::from(oag_net::wire::online::MAX_PLAYERS),
                 ),
-            });
+            };
         }
-        if let Some(screen) = stage.lan.as_mut() {
+        {
             match screen_rows {
                 Some(Rows::Rooms(rooms)) => {
                     crate::online_screen::fill_list(screen, &rooms, &shell.strings, &|entry| {
@@ -1421,19 +1406,15 @@ impl Session {
         if let Err(e) = self.save_settings() {
             warn!("online: cannot remember the lobby: {e:#}");
         }
+        self.close_lan_screen();
         if let Some(stage) = self.stack.menus_mut() {
-            stage.lan = None;
             stage.menu.push("online");
         }
     }
 
     /// Out of a room or list back to the ONLINE page, with the notice on its subtitle line.
     fn online_leave_screens_for_hub(&mut self) {
-        if let Some(stage) = self.stack.menus_mut()
-            && stage.lan.is_some()
-        {
-            stage.lan = None;
-        }
+        self.close_lan_screen();
     }
 
     /// Called as the menus reopen: a race that ended (or was left) lands back in the room.

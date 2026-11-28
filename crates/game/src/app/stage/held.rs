@@ -105,6 +105,29 @@ impl ActivityStack<Stage> {
         }
     }
 
+    /// The LAN or online screen, wherever it is among the screens over the menus: JOIN GAME's
+    /// Ship Select is pushed over it.
+    pub(crate) fn lan_screen(&self) -> Option<&oag_ui_screens::join::Join> {
+        self.screens().find_map(|screen| match screen {
+            Screen::Lan(open) => Some(open),
+            _ => None,
+        })
+    }
+
+    pub(crate) fn lan_screen_mut(&mut self) -> Option<&mut oag_ui_screens::join::Join> {
+        let over = self.menus_depth()?;
+        let depth = (0..over).find(|&depth| {
+            matches!(self.below(depth), Some(Stage::Screen(screen)) if matches!(**screen, Screen::Lan(_)))
+        })?;
+        match self.below_mut(depth)? {
+            Stage::Screen(screen) => match &mut **screen {
+                Screen::Lan(open) => Some(open),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     /// The selection screen on top, if one is.
     pub(crate) fn pickers(&self) -> Option<&crate::app::screen_stage::Pickers> {
         match self.screen()? {

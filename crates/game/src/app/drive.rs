@@ -852,12 +852,10 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
             }
             crate::app::screen_stage::Screen::PureChain(chain) => pure_chain_screen(chain),
             crate::app::screen_stage::Screen::Join(open) => join_screen(open.screen()),
+            crate::app::screen_stage::Screen::Lan(open) => join_screen(open),
             crate::app::screen_stage::Screen::WindowLayout(open) => window_layout_screen(open),
             crate::app::screen_stage::Screen::SeatAssign(_) => overlay("seat-assign"),
         };
-    }
-    if let Some(lan) = stage.lan.as_ref() {
-        return join_screen(lan);
     }
     page_screen(stage)
 }
