@@ -183,6 +183,7 @@ ADRs are `docs/architecture/adr/NNNN-*.md`.
 | `oag-livery` | A race's hulls, skins, shields, plumes, wrecks from archive entries. |
 | `oag-thread` | A closure on another thread on every target. Depends on nothing of ours. |
 | `oag-ffmpeg` | The one `ffmpeg`/`ffprobe` resolver and verified download (`docs/architecture/ffmpeg.md`). Leaf. |
+| `oag-avcodec` | Trial, feature off by default: FFmpeg's `libavcodec` built from source and linked (`docs/formats/atrac3plus.md`). Nothing links it. Leaf. |
 | `oag-io` | File I/O helpers: the atomic write (ADR-0095). Std only; leaf. |
 | `oag-log` | Binaries' log sink: terminal plus a pruned timestamped file. |
 | `oag-mobile` | Android/iOS app glue under `oag-game` (ADR-0065). |

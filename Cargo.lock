@@ -3358,6 +3358,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "oag-avcodec"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "oag-assets",
+ "oag-disc",
+ "oag-ffmpeg",
+ "oag-music",
+ "oag-testdata",
+ "oag-video",
+ "sha2 0.11.1",
+]
+
+[[package]]
 name = "oag-ballisticng"
 version = "0.1.0"
 dependencies = [
