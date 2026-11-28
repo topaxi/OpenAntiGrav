@@ -341,6 +341,12 @@ impl Session {
 
     /// The end-of-race menu's WATCH REPLAY row: the race just driven is written to `auto/` now
     /// (it would be on leaving) and opened in the viewer.
+    ///
+    /// The finished race stays under the watch with its end screens and its run, but not its
+    /// scene: that is dropped before the recording's race loads, and the watch hands its own
+    /// back when it pops ([`Self::pop_watch`]). Two race scenes at once did not fit a phone
+    /// (`docs/architecture/memory.md`, "A finished race held under its replay (ADR-0099 step
+    /// 5)").
     pub(crate) fn watch_last_race(&mut self) {
         let Stage::Race(stage) = self.stack.top_mut() else {
             return;
@@ -349,10 +355,21 @@ impl Session {
             error!("replays: this race left no recording to watch");
             return;
         };
+        let shed = stage.scene.take();
         info!("replays: WATCH REPLAY {}", path.display());
-        if let Err(why) = self.watch_path(&path, Origin::Pop) {
-            error!("replays: {}: {why}", path.display());
-            self.replay_refused.insert(path, why);
+        match self.watch_path(&path, Origin::Pop) {
+            Ok(()) => {
+                if let Some(scene) = shed {
+                    crate::app::race_build::drop_off_thread(scene);
+                }
+            }
+            Err(why) => {
+                if let Stage::Race(stage) = self.stack.top_mut() {
+                    stage.scene = shed;
+                }
+                error!("replays: {}: {why}", path.display());
+                self.replay_refused.insert(path, why);
+            }
         }
     }
 
@@ -845,16 +862,36 @@ impl Session {
     /// The watch on top is popped, and a race it was pushed over (an end menu's WATCH REPLAY,
     /// `Origin::Pop`) is resumed. `false` leaves the session to open the menus: the watch was
     /// over them, or is the only entry.
+    ///
+    /// A finished race popped back to has no scene ([`Self::watch_last_race`]): it takes the
+    /// watch's, built from its own recording, so the same circuit and grid. A watch that never
+    /// loaded has none to give, and the end screens then draw over no race.
     pub(crate) fn pop_watch(&mut self, origin: Option<Origin>) -> bool {
         let Some(watch) = self.pop_activity() else {
             return false;
         };
-        if let Stage::Race(watched) = watch {
+        let mut scene = None;
+        if let Stage::Race(mut watched) = watch {
+            scene = watched.scene.take();
             crate::app::race_build::drop_off_thread(watched);
         }
-        if origin == Some(Origin::Pop) && matches!(self.stack.top(), Stage::Race(_)) {
+        if origin == Some(Origin::Pop)
+            && let Stage::Race(held) = self.stack.top_mut()
+        {
+            if held.scene.is_none() {
+                held.scene = scene.take();
+                if held.scene.is_none() {
+                    warn!("replays: the watch left no scene; the end screens draw over no race");
+                }
+            }
+            if let Some(scene) = scene {
+                crate::app::race_build::drop_off_thread(scene);
+            }
             self.resumed();
             return true;
+        }
+        if let Some(scene) = scene {
+            crate::app::race_build::drop_off_thread(scene);
         }
         false
     }

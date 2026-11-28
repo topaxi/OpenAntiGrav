@@ -103,7 +103,6 @@ impl<T: Activity> ActivityStack<T> {
     }
 
     /// Every activity, bottom first.
-    #[cfg(test)]
     pub(crate) fn iter(&self) -> impl Iterator<Item = &T> {
         self.entries.iter().map(|entry| &entry.activity)
     }
