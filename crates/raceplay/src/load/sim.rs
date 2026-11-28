@@ -327,7 +327,13 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     // the one mode that needs it.
     //
     // Two failures, two lines, for the reason `<Global>` above gives at length.
-    let weapons = assets::load_weapons(&mut archives, title, options.mode, &mut report);
+    let weapons = assets::load_weapons(
+        &mut archives,
+        title,
+        options.mode,
+        &options.layering(),
+        &mut report,
+    );
     let weapon_ai = assets::load_weapon_ai(&mut archives, title, &mut report);
     let detonator = assets::load_detonator_layout(&mut archives, title, options.mode, &mut report);
     let rule = crate::score_law::of(options, title, &weapon_ai, &mut archives, &mut report);

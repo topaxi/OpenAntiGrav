@@ -318,6 +318,16 @@ optional = true
 type = "types.campaign-medals"
 optional = true
 
+# `[weapon-stats.<table>.<weapon>]`: attributes set on the weapon tables of the mod's titles,
+# `<table>` being `race` or `elimination` and `<weapon>` the lowercase weapon names (rocket,
+# leachbeam, shield, ...); each key is an attribute of that weapon's <Stats> in the file's
+# spelling and each value a number (docs/tools/mods.md, "Weapon tuning"). The keys are open,
+# so the schema says "any"; the loader refuses an unknown table, weapon or attribute by name.
+
+[elements.weapon-stats]
+type = "any"
+optional = true
+
 # `[texture-pack]`: the mod is a PPSSPP texture pack (docs/tools/mods.md, "Texture packs").
 # A folder or zip with a `textures.ini` and no manifest is recognised without one.
 [types.texture-pack]

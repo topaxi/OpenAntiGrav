@@ -12,6 +12,7 @@ use oag_ui::menu::{BUILT_IN, For};
 
 const DETONATOR: &str = "oag.detonator-pulse";
 const HD_MEDALS: &str = "oag.hd-medals";
+const REBALANCE: &str = "oag.rebalance";
 const REMIX: &str = "oag.remix";
 const SLIPSTREAM: &str = "oag.slipstream";
 
@@ -38,7 +39,7 @@ fn hand_over_packed_mods() -> bool {
         .split('"')
         .filter(|part| part.ends_with(".zip"))
         .collect();
-    assert_eq!(names.len(), 4, "{index}");
+    assert_eq!(names.len(), 5, "{index}");
     for name in names {
         oag_mod::register_packaged(name, std::fs::read(dir.path().join(name)).unwrap());
     }
@@ -111,6 +112,8 @@ fn a_browser_build_lists_what_it_can_run_and_hides_what_one_disc_cannot_feed() {
         entry(&pulse, HD_MEDALS).is_none(),
         "no HD disc can ever be picked"
     );
+    let rebalance = entry(&pulse, REBALANCE).expect("Rebalance is data only, so offered");
+    assert_eq!((rebalance.enabled, &rebalance.error), (Some(false), &None));
     let slipstream = entry(&pulse, SLIPSTREAM).expect("Slipstream is listed");
     assert_eq!(
         slipstream.error.as_deref(),
@@ -121,6 +124,7 @@ fn a_browser_build_lists_what_it_can_run_and_hides_what_one_disc_cannot_feed() {
     assert!(entry(&hd, REMIX).is_none());
     assert!(entry(&hd, HD_MEDALS).is_none());
     assert!(entry(&hd, DETONATOR).is_none(), "Detonator is Pulse's");
+    assert!(entry(&hd, REBALANCE).is_none(), "Rebalance is Pulse's");
 
     // A desktop build holds as many discs as the player has, and runs modules.
     let desktop = mods(BuildLimits {
