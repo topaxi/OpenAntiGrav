@@ -49,6 +49,8 @@
 //!   correspond to `B(XLow + 1, YLow)`") contradicts both readings' cells and
 //!   is taken as an erratum.
 
+use std::num::Wrapping;
+
 use crate::gxt::Twiddle;
 
 /// Bytes in one PVRTC word: 64 bits, little-endian (24.1).
@@ -148,6 +150,23 @@ fn to_8888(c: Color4555) -> [u8; 4] {
     ]
 }
 
+/// The four channels of one colour in the four 16-bit lanes of a `u64`, red
+/// lowest, so one multiply or add works on all four. Every lane stays below
+/// `2^16` wherever it is read, so no lane carries into another; the arithmetic
+/// wraps because a difference of two colours may borrow, which the sum it joins
+/// repays.
+type Lanes = Wrapping<u64>;
+
+fn lanes<T: Into<u64> + Copy>(c: [T; 4]) -> Lanes {
+    Wrapping(c[0].into() | c[1].into() << 16 | c[2].into() << 32 | c[3].into() << 48)
+}
+
+/// The low byte of each lane, as `[r, g, b, a]`.
+fn narrow(c: Lanes) -> [u8; 4] {
+    let pairs = (c.0 | c.0 >> 8) & 0x0000_FFFF_0000_FFFF;
+    ((pairs | pairs >> 16) as u32).to_le_bytes()
+}
+
 /// One decoded word (Tables 193, 194).
 #[derive(Clone, Copy)]
 struct Word {
@@ -158,12 +177,13 @@ struct Word {
     m: bool,
     /// Bit 47.
     h: bool,
-    a: Color4555,
-    b: Color4555,
+    /// Colour A and B in ARGB:4555.
+    a: Lanes,
+    b: Lanes,
     /// `a` and `b` in ARGB8888, as the non-interpolated and local palette modes
     /// take them (24.4.2, 24.4.3).
-    a8: [u8; 4],
-    b8: [u8; 4],
+    a8: Lanes,
+    b8: Lanes,
 }
 
 impl Word {
@@ -198,10 +218,10 @@ impl Word {
             modulation: word as u32,
             m: word >> 32 & 1 == 1,
             h: word >> 47 & 1 == 1,
-            a,
-            b,
-            a8: to_8888(a),
-            b8: to_8888(b),
+            a: lanes(a),
+            b: lanes(b),
+            a8: lanes(to_8888(a)),
+            b8: lanes(to_8888(b)),
         }
     }
 }
@@ -266,9 +286,10 @@ const BILINEAR: [u32; 4] = [0, 3, 5, 8];
 /// texel and never reads its weight.
 const PUNCH_THROUGH: [u32; 4] = [0, 4, 0, 8];
 
-/// Equation 11 on every channel, alpha included.
-fn blend(a: [u8; 4], b: [u8; 4], weight: u32) -> [u8; 4] {
-    std::array::from_fn(|c| ((u32::from(a[c]) * (8 - weight) + u32::from(b[c]) * weight) / 8) as u8)
+/// Equation 11 on every channel, alpha included, of two 8-bit colours.
+fn blend(a: Lanes, b: Lanes, weight: u32) -> Lanes {
+    let weight = u64::from(weight);
+    ((a * Wrapping(8 - weight) + b * Wrapping(weight)) >> 3) & Wrapping(0x00FF_00FF_00FF_00FF)
 }
 
 struct Grid<'a> {
@@ -304,35 +325,41 @@ impl Grid<'_> {
         ];
         // 24.4.1: the region's `H` is its up-left word's.
         let hard = corners[0].h;
+        let [top_left, top_right, bottom_left, bottom_right] = corners;
         for y in rows {
             let yr = (y as isize - 2 - 4 * y_low) as usize;
             // Equation 10 is separable: blend the two columns of samples down to
-            // this row once, then across per texel.
-            let (left, right) = column_blends(&corners, yr as u32);
+            // this row once, then step across it.
+            let (below, above) = (Wrapping(yr as u64), Wrapping(4 - yr as u64));
+            let left_a = top_left.a * above + bottom_left.a * below;
+            let left_b = top_left.b * above + bottom_left.b * below;
+            let step_a = top_right.a * above + bottom_right.a * below - left_a;
+            let step_b = top_right.b * above + bottom_right.b * below - left_b;
+            let (left_a, left_b) = (left_a << 2, left_b << 2);
+            // The horizontal half, and the blend of the two images by `weight`.
+            let upscaled = |xr: u64, weight: u32| {
+                let a = to_8bit(left_a + step_a * Wrapping(xr));
+                let b = to_8bit(left_b + step_b * Wrapping(xr));
+                narrow(blend(a, b, weight))
+            };
             for x in columns.clone() {
                 let xr = (x as isize - 2 - 4 * x_low) as usize;
                 let own = &self.words[(y / 4) * self.across + x / 4];
                 let modulation = ((own.modulation >> (2 * ((y % 4) * 4 + x % 4))) & 3) as usize;
                 out[y * width + x] = match (own.m, hard) {
-                    (false, false) => {
-                        let (a, b) = upscaled(&left, &right, xr as u32);
-                        blend(a, b, BILINEAR[modulation])
-                    }
+                    (false, false) => upscaled(xr as u64, BILINEAR[modulation]),
                     // 24.4: transparent black, unlike PVRTC1's 50:50 blend.
                     (true, false) if modulation == 0b10 => [0; 4],
-                    (true, false) => {
-                        let (a, b) = upscaled(&left, &right, xr as u32);
-                        blend(a, b, PUNCH_THROUGH[modulation])
-                    }
-                    (false, true) => blend(own.a8, own.b8, BILINEAR[modulation]),
+                    (true, false) => upscaled(xr as u64, PUNCH_THROUGH[modulation]),
+                    (false, true) => narrow(blend(own.a8, own.b8, BILINEAR[modulation])),
                     (true, true) => {
                         let word = |dx: u8, dy: u8| corners[usize::from(dy) * 2 + usize::from(dx)];
-                        match PALETTE[yr][xr][modulation] {
+                        narrow(match PALETTE[yr][xr][modulation] {
                             Pick::A(dx, dy) => word(dx, dy).a8,
                             Pick::B(dx, dy) => word(dx, dy).b8,
                             Pick::MostlyA => blend(corners[0].a8, corners[0].b8, 3),
                             Pick::MostlyB => blend(corners[0].a8, corners[0].b8, 5),
-                        }
+                        })
                     }
                 };
             }
@@ -340,37 +367,13 @@ impl Grid<'_> {
     }
 }
 
-/// The left and right columns of a region's samples blended to row `yr`, the
-/// vertical half of Equation 10: `[A r, g, b, a, B r, g, b, a]` each.
-fn column_blends(corners: &[&Word; 4], yr: u32) -> ([u32; 8], [u32; 8]) {
-    let mut left = [0; 8];
-    let mut right = [0; 8];
-    for c in 0..4 {
-        left[c] = corners[0].a[c] * (4 - yr) + corners[2].a[c] * yr;
-        left[c + 4] = corners[0].b[c] * (4 - yr) + corners[2].b[c] * yr;
-        right[c] = corners[1].a[c] * (4 - yr) + corners[3].a[c] * yr;
-        right[c + 4] = corners[1].b[c] * (4 - yr) + corners[3].b[c] * yr;
-    }
-    (left, right)
-}
-
-/// Image A and Image B at column `xr` of a row: the horizontal half of
-/// Equation 10, then the 5.4 (colour) and 4.4 (alpha) fixed-point values to 8
-/// bits (24.2.4).
-fn upscaled(left: &[u32; 8], right: &[u32; 8], xr: u32) -> ([u8; 4], [u8; 4]) {
-    let mut out = [0u8; 8];
-    for c in 0..8 {
-        let sum = left[c] * (4 - xr) + right[c] * xr;
-        out[c] = if c % 4 < 3 {
-            (sum / 2 + sum / 64) as u8
-        } else {
-            (sum + sum / 16) as u8
-        };
-    }
-    (
-        [out[0], out[1], out[2], out[3]],
-        [out[4], out[5], out[6], out[7]],
-    )
+/// Equation 10's 5.4 fixed-point colour `C` to 8 bits as `floor(C / 2) +
+/// floor(C / 64)`, and its 4.4 alpha as `C + floor(C / 16)` (24.2.4).
+fn to_8bit(sum: Lanes) -> Lanes {
+    (sum >> 1 & Wrapping(0x0000_00FF_00FF_00FF))
+        + (sum >> 6 & Wrapping(0x0000_0007_0007_0007))
+        + (sum & Wrapping(0xFFFF_0000_0000_0000))
+        + (sum >> 4 & Wrapping(0x000F_0000_0000_0000))
 }
 
 #[cfg(test)]
