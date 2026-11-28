@@ -9,7 +9,7 @@
 //! there keeps the join order. Each person moves their own marker with
 //! their own device (`Controls::device_presses`, told apart by `Lobby::seat_of`), the mouse
 //! picks a person up and puts them down on a pane, and START goes on once everybody has
-//! confirmed. BACK returns to the layout screen with its choice as it was.
+//! confirmed. BACK pops back to the layout screen under it, its choice as it was.
 //!
 //! **What START writes.** [`Session::pane_people`], who sits in each pane, which
 //! `crate::split_screen::deal_windows` reads when a race is built (and again for a race
@@ -24,22 +24,19 @@ use oag_ui::menu::nav::Nav;
 use oag_ui_screens::seat_assign::{Event, Labels, Pane, SeatAssign};
 
 use crate::app::screen_stage::Screen;
-use crate::app::seat_assign_stage::SeatAssignStage;
-use crate::app::window_layout_stage::WindowLayoutStage;
 
 use super::Session;
 
 impl Session {
-    /// The layout screen's START with `layout` holding the windows and the people: opens the
-    /// assignment screen over the menus when there is more than one pane to choose between,
-    /// else hands `layout` back for the flow to go on with the people in join order.
+    /// The layout screen's START with `windows` chosen for the people `lobby` seated: pushes the
+    /// assignment screen over the layout when there is more than one pane to choose between.
+    /// `false` when it does not open, for the flow to go on with the people in join order.
     pub(crate) fn open_seat_assign(
         &mut self,
-        layout: WindowLayoutStage,
-    ) -> Option<WindowLayoutStage> {
-        let windows: Vec<Pane> = layout
-            .screen()
-            .windows()
+        windows: &[oag_ui_screens::window_layout::Window],
+        lobby: &Lobby,
+    ) -> bool {
+        let windows: Vec<Pane> = windows
             .iter()
             .map(|window| Pane {
                 seats: window.seats,
@@ -47,23 +44,23 @@ impl Session {
             })
             .collect();
         if !crate::split_screen::has_panes_to_choose(windows.iter().map(|window| window.seats))
-            || !self.stack.menus().is_some()
+            || self.stack.menus().is_none()
         {
-            return Some(layout);
+            return false;
         }
         let Some(shell) = self.shell.as_ref() else {
-            return Some(layout);
+            return false;
         };
         let labels = Labels::read(&shell.strings);
-        let keys = self.device_keys(layout.join().lobby());
+        let keys = self.device_keys(lobby);
         let order = remembered_panes(&keys, &self.settings.race.window_panes);
         let screen = SeatAssign::new(labels, windows, Some(&order));
         // The windows already open are named for the assignment the screen starts on.
         self.pane_people = screen.pane_people();
         #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
         self.refresh_window_titles();
-        self.push_screen(Screen::SeatAssign(SeatAssignStage::new(layout, screen)));
-        None
+        self.push_screen(Screen::SeatAssign(screen));
+        true
     }
 
     /// One key per seated person, in join order: what the profile remembers a device by.
@@ -87,11 +84,13 @@ impl Session {
     pub(crate) fn tick_seat_assign(&mut self, pointer: &oag_ui::pointer::Pointer) {
         let presses = self.controls.device_presses().to_vec();
         let roles = self.roles();
+        let Some(lobby) = self.seated_lobby().cloned() else {
+            return;
+        };
         let Some((Screen::SeatAssign(open), stage)) = self.stack.screen_and_menus_mut() else {
             return;
         };
-        open.screen_mut().set_roles(roles);
-        let lobby = open.layout().join().lobby().clone();
+        open.set_roles(roles);
         let mut events = Vec::new();
         for press in presses {
             // A raw keyboard that is not seated by name is the anonymous keyboard a click seated.
@@ -100,14 +99,10 @@ impl Session {
                 _ => None,
             });
             if let Some(person) = seat {
-                events.extend(open.screen_mut().press(person, press.buttons));
+                events.extend(open.press(person, press.buttons));
             }
         }
-        events.extend(open.screen_mut().pointer(
-            pointer,
-            &stage.skin,
-            &crate::split_screen::seat_cells,
-        ));
+        events.extend(open.pointer(pointer, &stage.skin, &crate::split_screen::seat_cells));
         for event in events {
             if !matches!(self.stack.screen(), Some(Screen::SeatAssign(_))) {
                 break;
@@ -123,11 +118,7 @@ impl Session {
             Event::Moved | Event::Changed => self.play_navs(Some(Nav::Moved(None))),
             Event::Refused => self.play_navs(Some(Nav::Decline)),
             Event::Back => {
-                if let Some(Screen::SeatAssign(open)) = self.pop_screen()
-                    && let Some(stage) = self.stack.menus_mut()
-                {
-                    stage.layout = Some(open.into_layout());
-                }
+                self.pop_screen();
                 self.play_navs(Some(Nav::Decline));
             }
             Event::Start => self.finish_seat_assign(),
@@ -140,11 +131,13 @@ impl Session {
         if !matches!(self.stack.screen(), Some(Screen::SeatAssign(_))) {
             return;
         }
+        let Some(lobby) = self.seated_lobby().cloned() else {
+            return;
+        };
         let Some(Screen::SeatAssign(open)) = self.pop_screen() else {
             return;
         };
-        let lobby = open.layout().join().lobby().clone();
-        let pane_people = open.screen().pane_people();
+        let pane_people = open.pane_people();
         let keys = self.device_keys(&lobby);
         self.settings.race.window_panes = pane_people
             .iter()

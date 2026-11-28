@@ -39,9 +39,11 @@ impl Session {
         if lobby.count() < 2 {
             return;
         }
-        if !self.stack.menus().is_some() {
+        if self.stack.menus().is_none() {
             return;
         }
+        // The flow's own screens are done with: the RACE page is the menus' own.
+        while self.pop_screen().is_some() {}
         self.remember_devices(&lobby);
         self.split_lobby = Some(lobby);
         self.open_multiplayer_settings();
@@ -154,9 +156,7 @@ impl Session {
         if has_left_the_flow(
             &stage.menu.page().id,
             stage.picker.is_some(),
-            stage.join.is_some()
-                || stage.layout.is_some()
-                || self.stack.screen().is_some_and(Screen::is_multiplayer_step),
+            stage.join.is_some() || self.stack.screen().is_some_and(Screen::is_multiplayer_step),
         ) {
             self.multiplayer = false;
             self.pane_people.clear();

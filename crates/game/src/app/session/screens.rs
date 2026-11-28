@@ -37,10 +37,21 @@ impl Session {
             Screen::PureChain(_) => {
                 self.handle_pure_chain(oag_ui_screens::pure_chain::Event::Back);
             }
+            Screen::WindowLayout(_) => {
+                self.handle_window_layout(oag_ui_screens::window_layout::Event::Back);
+            }
             Screen::SeatAssign(_) => {
                 self.handle_seat_assign(oag_ui_screens::seat_assign::Event::Back);
             }
         }
+    }
+
+    /// The people LOCAL MULTIPLAYER's join screen seated, while a step of the flow holds them.
+    pub(crate) fn seated_lobby(&self) -> Option<&oag_input::lobby::Lobby> {
+        self.stack.screens().find_map(|screen| match screen {
+            Screen::WindowLayout(open) => Some(open.join().lobby()),
+            _ => None,
+        })
     }
 
     /// One tick of the screen on top: its pad and pointer input, whole.
@@ -50,6 +61,7 @@ impl Session {
         };
         match screen {
             Screen::PureChain(_) => self.tick_pure_chain(grid),
+            Screen::WindowLayout(_) => self.tick_window_layout(grid),
             Screen::SeatAssign(_) => self.tick_seat_assign(grid),
         }
     }

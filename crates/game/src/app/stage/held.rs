@@ -88,6 +88,16 @@ impl ActivityStack<Stage> {
         }
     }
 
+    /// Every screen over the menus, bottom first.
+    pub(crate) fn screens(&self) -> impl Iterator<Item = &Screen> {
+        let over = self.menus_depth().unwrap_or(0);
+        let skip = self.depth_under_top() + 1 - over;
+        self.iter().skip(skip).filter_map(|stage| match stage {
+            Stage::Screen(screen) => Some(&**screen),
+            _ => None,
+        })
+    }
+
     /// How far below the top the race paused under the menus is: a race entry directly under a
     /// menu entry. A finished race held under a replay watch is not one.
     pub(crate) fn paused_race_depth(&self) -> Option<usize> {

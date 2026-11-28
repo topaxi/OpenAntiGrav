@@ -841,6 +841,9 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
     if let Some(over) = over {
         return match over {
             crate::app::screen_stage::Screen::PureChain(chain) => pure_chain_screen(chain),
+            crate::app::screen_stage::Screen::WindowLayout(open) => {
+                window_layout_screen(open.screen())
+            }
             crate::app::screen_stage::Screen::SeatAssign(_) => overlay("seat-assign"),
         };
     }
@@ -855,13 +858,33 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
     if let Some(campaign) = &stage.campaign {
         return campaign_screen(campaign);
     }
-    if stage.join.is_some() || stage.lan.is_some() {
-        return overlay("join");
-    }
-    if let Some(open) = &stage.layout {
-        return window_layout_screen(open.screen());
+    if let Some(join) = stage
+        .join
+        .as_ref()
+        .map(crate::app::join_stage::JoinStage::screen)
+        .or(stage.lan.as_ref())
+    {
+        return join_screen(join);
     }
     page_screen(stage)
+}
+
+/// The join screen (and LAN's lobby and host list, its other shapes) and the row its cursor is
+/// on, by the row's name.
+fn join_screen(join: &oag_ui_screens::join::Join) -> Screen {
+    Screen {
+        kind: "join".to_string(),
+        focus: join.hover().map(|row| {
+            let row = format!("{row:?}").to_lowercase();
+            Focus {
+                index: 0,
+                id: Some(row.clone()),
+                label: row,
+                setting: None,
+            }
+        }),
+        ..Screen::default()
+    }
 }
 
 /// The window layout screen and the row its cursor is on, by the row's name.
