@@ -100,7 +100,7 @@ impl Mod {
     /// # Errors
     ///
     /// As [`Self::open`].
-    pub fn from_zip_bytes(label: &str, bytes: Vec<u8>) -> Result<Self, Error> {
+    pub fn from_zip_bytes(label: &str, bytes: std::sync::Arc<[u8]>) -> Result<Self, Error> {
         Self::from_container(Container::zip_bytes(label, bytes)?)
     }
 

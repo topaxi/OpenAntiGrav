@@ -1193,6 +1193,17 @@ impl Mods {
                 text
             });
             lines.push(format!("mod {} - {rows}", module.describe()));
+            // A mod that stays in while its module does not run: said at boot, or the
+            // race looks vanilla with the mod listed as loaded.
+            if !self.limits.extensions
+                && module
+                    .manifest
+                    .extension
+                    .as_ref()
+                    .is_some_and(|e| e.rules.is_some() || e.track.is_some())
+            {
+                lines.push(build_limits::unrunnable_line(&module.manifest.id));
+            }
         }
         for module in self
             .player
