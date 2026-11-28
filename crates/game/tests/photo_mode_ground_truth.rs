@@ -20,6 +20,7 @@ use serde_json::Value;
 
 mod first_speed_blur_shot;
 mod from_png_blur;
+mod mouse;
 mod native_shot;
 mod picture_controls;
 mod reflection_shot;

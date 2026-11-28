@@ -54,6 +54,7 @@
 
 use oag_ui::pointer::Pointer;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, Touch, TouchPhase};
+use winit::keyboard::ModifiersState;
 
 /// How many pixels of a smooth scroll count as one detent.
 ///
@@ -66,6 +67,12 @@ const PIXELS_PER_DETENT: f64 = 40.0;
 /// and still be a tap. **Chosen, not measured**: about a fingertip's
 /// width on a phone screen; a mouse is never subject to it.
 const DRAG_THRESHOLD: f32 = 12.0;
+
+/// How far a mouse button may travel from where it went down, in physical
+/// pixels, and still be a click. **Chosen, not measured**: four pixels is
+/// about the jitter of a real hand on a button, and small enough that a
+/// deliberate drag is never mistaken for a click.
+const MOUSE_DRAG_THRESHOLD: f32 = 4.0;
 
 /// The window's pointer state, accumulated between ticks.
 #[derive(Debug, Default)]
@@ -82,6 +89,12 @@ pub(crate) struct Window {
     /// Wheel detents since the last take, with the fractional remainder of
     /// a smooth scroll carried forward so it is not thrown away.
     scroll: f64,
+    /// Ctrl + wheel detents since the last take, same carry as `scroll`.
+    zoom: f64,
+    /// Shift + wheel detents since the last take, same carry as `scroll`.
+    roll: f64,
+    /// The modifiers winit last reported, for `wheel`'s Ctrl and Shift.
+    mods: ModifiersState,
     /// A held left button pans the screen rather than clicking at once: the
     /// screen on show asked for it ([`Self::set_mouse_pans`]).
     mouse_pans: bool,
@@ -97,6 +110,22 @@ pub(crate) struct Window {
     dragging: bool,
     /// Drag travel since the last take, in physical pixels.
     drag: (f32, f32),
+    /// Middle-button drag travel since the last take, in physical pixels.
+    pan: (f32, f32),
+    /// The mouse buttons' drag state while `free_look` is on: left, right,
+    /// middle.
+    mouse_btn: [MouseHeld; 3],
+    /// The screen on show asked for free look: left and right drags are
+    /// `drag`, the middle is `pan`, clicks land on release, and Ctrl and
+    /// Shift + wheel are `zoom` and `roll` ([`Self::set_free_look`]).
+    free_look: bool,
+    /// Where the mouse drag under way began, in physical pixels.
+    drag_at: Option<(f32, f32)>,
+    /// Where the cursor was at the last position event, for drag deltas.
+    last: Option<(f32, f32)>,
+    /// The OS has the pointer locked for a drag: raw motion feeds it, and
+    /// position events carry nothing usable ([`Self::set_locked`]).
+    locked: bool,
     /// A tap was just reported: the position is dropped after this tick.
     lifted: bool,
     /// The followed finger touched down since the last take.
@@ -122,6 +151,16 @@ pub(crate) struct Window {
 /// The id the held left mouse button is followed under, beside real fingers.
 const MOUSE_FINGER: u64 = u64::MAX;
 
+/// One mouse button's state while `free_look` is on: down, where it went
+/// down, and whether its travel has become a drag.
+#[derive(Debug, Default, Clone, Copy)]
+struct MouseHeld {
+    down: bool,
+    /// Where it went down, `None` when the press landed outside the window.
+    origin: Option<(f32, f32)>,
+    dragging: bool,
+}
+
 impl Window {
     /// Whether the screen on show pans with a held left button (the 2048
     /// campaign map, the craft on HD's Ship Select). A press then waits for the release to be a click, as a
@@ -140,14 +179,90 @@ impl Window {
     pub(crate) fn cursor_moved(&mut self, x: f64, y: f64) {
         self.touch_spoke_last = false;
         self.mouse_spoke_last = true;
+        let pos = (x as f32, y as f32);
+        if self.locked {
+            // A locked cursor reports no usable position: raw motion owns
+            // the drag, and `last` must not move or the unlock's first
+            // position event would read as one huge delta.
+            return;
+        }
+        let prev = self.last;
+        self.last = Some(pos);
         if self.finger == Some(MOUSE_FINGER) {
             // Held: the travel is a pan, and the position stays where it
             // went down so nothing under the drag is hovered.
-            self.touch_last_mouse = (x as f32, y as f32);
-            self.finger_event(MOUSE_FINGER, TouchPhase::Moved, (x as f32, y as f32));
+            self.touch_last_mouse = pos;
+            self.finger_event(MOUSE_FINGER, TouchPhase::Moved, pos);
             return;
         }
-        self.place((x as f32, y as f32));
+        if self.free_look {
+            self.free_look_moved(pos, prev);
+            return;
+        }
+        self.place(pos);
+    }
+
+    /// A cursor position while `free_look` is on: held buttons cross
+    /// [`MOUSE_DRAG_THRESHOLD`] into drags, an active drag's travel goes to
+    /// `drag` or `pan`, and the position stays where the drag began. `prev`
+    /// is where the cursor was at the last position event.
+    fn free_look_moved(&mut self, pos: (f32, f32), prev: Option<(f32, f32)>) {
+        for held in &mut self.mouse_btn {
+            if held.down
+                && !held.dragging
+                && held.origin.is_some_and(|origin| {
+                    (pos.0 - origin.0).hypot(pos.1 - origin.1) >= MOUSE_DRAG_THRESHOLD
+                })
+            {
+                held.dragging = true;
+            }
+        }
+        if self.drag_lock() {
+            if self.drag_at.is_none() {
+                self.drag_at = self
+                    .mouse_btn
+                    .iter()
+                    .find_map(|held| held.dragging.then_some(held.origin).flatten());
+            }
+            // The position reports where the drag began, so a release
+            // without further travel still clicks there.
+            self.at = self.drag_at;
+            if let Some(prev) = prev {
+                self.accumulate((pos.0 - prev.0, pos.1 - prev.1));
+            }
+            return;
+        }
+        self.place(pos);
+    }
+
+    /// Whether a mouse drag is under way and the screen asked for it.
+    pub(crate) fn drag_lock(&self) -> bool {
+        self.free_look && self.mouse_btn.iter().any(|held| held.dragging)
+    }
+
+    /// Adds `delta` of drag travel to `drag` (left or right button) or `pan`
+    /// (middle). A look button wins when several are held: one motion stream
+    /// cannot feed two channels honestly.
+    fn accumulate(&mut self, delta: (f32, f32)) {
+        let look = self.mouse_btn[0].dragging || self.mouse_btn[1].dragging;
+        let pan = self.mouse_btn[2].dragging && !look;
+        if look {
+            self.drag.0 += delta.0;
+            self.drag.1 += delta.1;
+        }
+        if pan {
+            self.pan.0 += delta.0;
+            self.pan.1 += delta.1;
+        }
+    }
+
+    /// The cursor moved by a delta from where it last was, for a drive's
+    /// `mouse-rel` step: a drag in progress is observed mid-way, which an
+    /// absolute `mouse` step cannot do without knowing the press point.
+    pub(crate) fn cursor_moved_by(&mut self, dx: f64, dy: f64) {
+        if let Some((x, y)) = self.last.or(self.at) {
+            self.cursor_moved(f64::from(x) + dx, f64::from(y) + dy);
+        }
     }
 
     pub(crate) fn cursor_left(&mut self) {
@@ -160,6 +275,10 @@ impl Window {
     pub(crate) fn button(&mut self, button: MouseButton, state: ElementState) {
         self.touch_spoke_last = false;
         self.mouse_spoke_last = true;
+        if self.free_look {
+            self.free_look_button(button, state);
+            return;
+        }
         if button == MouseButton::Left && self.mouse_pans {
             match (state, self.at) {
                 (ElementState::Pressed, Some(at)) if self.finger.is_none() => {
@@ -195,9 +314,97 @@ impl Window {
         }
     }
 
+    /// A mouse button while `free_look` is on: the press only remembers
+    /// where it landed, and the release reports the click there - unless
+    /// the travel between them became a drag, which reports nothing.
+    fn free_look_button(&mut self, button: MouseButton, state: ElementState) {
+        let index = match button {
+            MouseButton::Left => 0,
+            MouseButton::Right => 1,
+            MouseButton::Middle => 2,
+            _ => return,
+        };
+        match state {
+            ElementState::Pressed => {
+                self.mouse_btn[index] = MouseHeld {
+                    down: true,
+                    origin: self.at,
+                    dragging: false,
+                };
+            }
+            ElementState::Released => {
+                let held = &mut self.mouse_btn[index];
+                if !held.down {
+                    return;
+                }
+                held.down = false;
+                let (origin, dragging) = (held.origin, held.dragging);
+                held.dragging = false;
+                if !dragging {
+                    match index {
+                        0 => {
+                            self.clicked = true;
+                            self.click_at = origin;
+                        }
+                        1 => self.back = true,
+                        _ => {
+                            self.reset = true;
+                            self.click_at = origin;
+                        }
+                    }
+                }
+            }
+        }
+        if !self.mouse_btn.iter().any(|held| held.dragging) {
+            self.drag_at = None;
+        }
+    }
+
+    /// The screen on show asks for free look (photo mode, the replay
+    /// viewer's free lens): mouse drags become `drag` and `pan`, clicks
+    /// land on release, and the wheel's modifiers pick `zoom` and `roll`.
+    /// Turning it off lets go of every held button, as `set_mouse_pans`
+    /// does for its own.
+    pub(crate) fn set_free_look(&mut self, on: bool) {
+        self.free_look = on;
+        if !on {
+            self.mouse_btn = Default::default();
+            self.drag_at = None;
+            self.pan = (0.0, 0.0);
+        }
+    }
+
+    /// The modifiers winit last reported, so `wheel` can tell Ctrl and
+    /// Shift + wheel from a plain scroll.
+    pub(crate) fn modifiers(&mut self, state: ModifiersState) {
+        self.mods = state;
+    }
+
+    /// The OS grabbed the pointer for a drag: position events stop meaning
+    /// anything and `DeviceEvent::MouseMotion` feeds the drag instead. See
+    /// `Session::sync_pointer_lock`.
+    pub(crate) fn set_locked(&mut self, locked: bool) {
+        if self.locked != locked {
+            self.locked = locked;
+            self.last = None;
+        }
+    }
+
+    /// Raw mouse motion in physical pixels, for a locked pointer whose
+    /// position events report nothing. Ignored unless the OS lock is on and
+    /// a drag is under way: under `Confined` or no grab the position events
+    /// still feed the drag, and counting both would double it.
+    pub(crate) fn raw_motion(&mut self, dx: f64, dy: f64) {
+        if self.locked && self.drag_lock() {
+            self.mouse_spoke_last = true;
+            self.accumulate((dx as f32, dy as f32));
+        }
+    }
+
     /// A wheel or trackpad scroll. Positive winit `y` is *away* from the
     /// player, which every desktop reads as scrolling *up*; the models want
-    /// "rows the cursor moves down by", so the sign flips here.
+    /// "rows the cursor moves down by", so the sign flips here. While
+    /// `free_look` is on, Ctrl picks `zoom` and Shift picks `roll` instead.
     pub(crate) fn wheel(&mut self, delta: MouseScrollDelta) {
         self.touch_spoke_last = false;
         self.mouse_spoke_last = true;
@@ -205,7 +412,13 @@ impl Window {
             MouseScrollDelta::LineDelta(_, lines) => f64::from(lines),
             MouseScrollDelta::PixelDelta(position) => position.y / PIXELS_PER_DETENT,
         };
-        self.scroll -= detents;
+        if self.free_look && self.mods.control_key() {
+            self.zoom -= detents;
+        } else if self.free_look && self.mods.shift_key() {
+            self.roll -= detents;
+        } else {
+            self.scroll -= detents;
+        }
     }
 
     pub(crate) fn touch(&mut self, touch: Touch) {
@@ -298,6 +511,12 @@ impl Window {
         self.touch_spoke_last
     }
 
+    /// Whether the mouse was the last device to speak: the photo screen
+    /// words its mouse controls only then, beside the pad's.
+    pub(crate) fn mouse_spoke_last(&self) -> bool {
+        self.mouse_spoke_last
+    }
+
     /// Whether the screen may change what it lays out for the device in use.
     /// Not while a finger is down or on the tick its tap is delivered: the
     /// taller touch rows would move the row under the finger before it acts.
@@ -314,6 +533,12 @@ impl Window {
         self.back = false;
         self.reset = false;
         self.scroll = 0.0;
+        self.zoom = 0.0;
+        self.roll = 0.0;
+        self.pan = (0.0, 0.0);
+        self.mouse_btn = Default::default();
+        self.drag_at = None;
+        self.locked = false;
         // A finger down when focus went is lifted, so nothing stays held.
         if self.finger.take().is_some() {
             self.released = true;
@@ -326,9 +551,14 @@ impl Window {
     /// Where to draw the cursor right now, in window pixels: the latest
     /// position rather than the last tick's, so the arrow keeps up with the
     /// mouse between ticks - and `None` whenever the mouse was not the last
-    /// device to speak. See the module doc.
+    /// device to speak, or a drag has the pointer locked and hidden. See
+    /// the module doc.
     pub(crate) fn cursor_at(&self) -> Option<(f32, f32)> {
-        if self.mouse_spoke_last { self.at } else { None }
+        if self.mouse_spoke_last && !self.drag_lock() {
+            self.at
+        } else {
+            None
+        }
     }
 
     fn place(&mut self, at: (f32, f32)) {
@@ -343,6 +573,10 @@ impl Window {
     pub(crate) fn take(&mut self) -> Pointer {
         let whole = self.scroll.trunc();
         self.scroll -= whole;
+        let zoom = self.zoom.trunc();
+        self.zoom -= zoom;
+        let roll = self.roll.trunc();
+        self.roll -= roll;
         let pressed_at = self.click_at.take();
         let pointer = Pointer {
             at: pressed_at.or(self.at),
@@ -351,7 +585,11 @@ impl Window {
             back: self.back,
             reset: self.reset,
             scroll: whole as i32,
+            zoom: zoom as i32,
+            roll: roll as i32,
             drag: std::mem::take(&mut self.drag),
+            pan: std::mem::take(&mut self.pan),
+            drag_at: self.drag_at,
             press_at: self.pressed.then_some(self.touch_origin),
             pressed: std::mem::take(&mut self.pressed),
             released: std::mem::take(&mut self.released),

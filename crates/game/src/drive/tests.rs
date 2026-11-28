@@ -1,3 +1,4 @@
+use super::script::{MouseBtn, WheelMod};
 use super::*;
 use oag_gameplay::input::Button;
 
@@ -273,10 +274,17 @@ fn config_takes_every_value_of_the_settings_it_applies_and_no_other() {
 #[test]
 fn a_wheel_and_a_drag_parse_and_print_back() {
     let script = Script::parse("wheel -5; drag 120 -40").unwrap();
-    assert_eq!(script.steps[0].1, Step::Wheel(-5));
+    assert_eq!(
+        script.steps[0].1,
+        Step::Wheel {
+            m: WheelMod::Plain,
+            detents: -5
+        }
+    );
     assert_eq!(
         script.steps[1].1,
         Step::Drag {
+            button: MouseBtn::Left,
             dx: 120.0,
             dy: -40.0
         }
@@ -285,4 +293,67 @@ fn a_wheel_and_a_drag_parse_and_print_back() {
     for (_, step) in &script.steps {
         assert_eq!(&Script::parse(&step.to_string()).unwrap().steps[0].1, step);
     }
+}
+
+/// The photo-mode pointer steps: named buttons, modified wheels, held
+/// buttons and a named EFFECTS row all parse and print back.
+#[test]
+fn the_photo_pointer_steps_parse_and_print_back() {
+    let script = Script::parse(
+        "click right; mbutton middle down; mbutton middle up; \
+         wheel ctrl 3; wheel shift -2; drag middle 10 20; \
+         mouse-rel 5 -5; fxrow exposure",
+    )
+    .unwrap();
+    let steps: Vec<&Step> = script.steps.iter().map(|(_, step)| step).collect();
+    assert_eq!(
+        steps[0],
+        &Step::Click {
+            button: MouseBtn::Right
+        }
+    );
+    assert_eq!(
+        steps[1],
+        &Step::MButton {
+            button: MouseBtn::Middle,
+            down: true
+        }
+    );
+    assert_eq!(
+        steps[2],
+        &Step::MButton {
+            button: MouseBtn::Middle,
+            down: false
+        }
+    );
+    assert_eq!(
+        steps[3],
+        &Step::Wheel {
+            m: WheelMod::Ctrl,
+            detents: 3
+        }
+    );
+    assert_eq!(
+        steps[4],
+        &Step::Wheel {
+            m: WheelMod::Shift,
+            detents: -2
+        }
+    );
+    assert_eq!(
+        steps[5],
+        &Step::Drag {
+            button: MouseBtn::Middle,
+            dx: 10.0,
+            dy: 20.0
+        }
+    );
+    assert_eq!(steps[6], &Step::MouseRel { dx: 5.0, dy: -5.0 });
+    assert_eq!(steps[7], &Step::FxRow("exposure".to_string()));
+    for (_, step) in &script.steps {
+        assert_eq!(&Script::parse(&step.to_string()).unwrap().steps[0].1, step);
+    }
+    assert!(Script::parse("mbutton sideways down").is_err());
+    assert!(Script::parse("wheel alt 2").is_err());
+    assert!(Script::parse("fxrow").is_err());
 }

@@ -261,6 +261,10 @@ pub struct State {
     /// this is as of the last one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hints: Option<String>,
+    /// `hidden` while a drag holds the pointer lock, `shown` where the stage
+    /// would paint a cursor, `none` where no cursor means anything.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
 }
 
 impl State {
@@ -330,6 +334,7 @@ impl State {
                 .flat_map(|names| names.split(','))
                 .map(str::to_string)
                 .collect(),
+            "cursor" => one(self.cursor.clone()),
             "rows" => screen
                 .into_iter()
                 .flat_map(|s| &s.rows)
@@ -410,6 +415,7 @@ impl State {
                 | "hud"
                 | "humans"
                 | "hints"
+                | "cursor"
                 | "opening_reads"
         ) || key.strip_prefix("race.").is_some_and(|rest| {
             matches!(

@@ -27,6 +27,15 @@ use oag_ui::menu::{Entry, Value};
 /// How many moves a `drag` step makes of its distance.
 const DRAG_STEPS: u32 = 8;
 
+/// A drive script's mouse button as winit's.
+fn mouse_button(button: crate::drive::script::MouseBtn) -> winit::event::MouseButton {
+    match button {
+        crate::drive::script::MouseBtn::Left => winit::event::MouseButton::Left,
+        crate::drive::script::MouseBtn::Right => winit::event::MouseButton::Right,
+        crate::drive::script::MouseBtn::Middle => winit::event::MouseButton::Middle,
+    }
+}
+
 use crate::app::gpu::Gpu;
 use crate::app::handler::App;
 use crate::app::launcher_stage::LauncherStage;
@@ -329,18 +338,45 @@ impl Driver {
                     .cursor_moved(f64::from(*x), f64::from(*y));
                 self.frame(None)?;
             }
-            Step::Click => {
-                let left = winit::event::MouseButton::Left;
+            Step::MouseRel { dx, dy } => {
                 self.session
                     .pointer
-                    .button(left, winit::event::ElementState::Pressed);
-                self.frame(None)?;
-                self.session
-                    .pointer
-                    .button(left, winit::event::ElementState::Released);
+                    .cursor_moved_by(f64::from(*dx), f64::from(*dy));
                 self.frame(None)?;
             }
-            Step::Wheel(detents) => {
+            Step::Click { button } => {
+                let button = mouse_button(*button);
+                self.session
+                    .pointer
+                    .button(button, winit::event::ElementState::Pressed);
+                self.frame(None)?;
+                self.session
+                    .pointer
+                    .button(button, winit::event::ElementState::Released);
+                self.frame(None)?;
+            }
+            Step::MButton { button, down } => {
+                self.session.pointer.button(
+                    mouse_button(*button),
+                    if *down {
+                        winit::event::ElementState::Pressed
+                    } else {
+                        winit::event::ElementState::Released
+                    },
+                );
+                self.frame(None)?;
+            }
+            Step::Wheel { m, detents } => {
+                let state = match m {
+                    crate::drive::script::WheelMod::Plain => {
+                        winit::keyboard::ModifiersState::empty()
+                    }
+                    crate::drive::script::WheelMod::Ctrl => {
+                        winit::keyboard::ModifiersState::CONTROL
+                    }
+                    crate::drive::script::WheelMod::Shift => winit::keyboard::ModifiersState::SHIFT,
+                };
+                self.session.pointer.modifiers(state);
                 self.session
                     .pointer
                     .wheel(winit::event::MouseScrollDelta::LineDelta(
@@ -348,26 +384,44 @@ impl Driver {
                         -(*detents as f32),
                     ));
                 self.frame(None)?;
+                self.session
+                    .pointer
+                    .modifiers(winit::keyboard::ModifiersState::empty());
             }
-            Step::Drag { dx, dy } => {
-                let left = winit::event::MouseButton::Left;
+            Step::Drag { button, dx, dy } => {
+                let button = mouse_button(*button);
                 let (x, y) = self.session.pointer.cursor_at().unwrap_or((0.0, 0.0));
                 self.session
                     .pointer
-                    .button(left, winit::event::ElementState::Pressed);
+                    .button(button, winit::event::ElementState::Pressed);
                 self.frame(None)?;
                 // In steps, as a hand moves, so every tick of the drag has some travel.
+                // `raw_motion` beside it: a locked cursor reports no position,
+                // and only the raw deltas reach the drag then.
+                let mut from = (x, y);
                 for step in 1..=DRAG_STEPS {
                     let along = step as f32 / DRAG_STEPS as f32;
+                    let to = (x + dx * along, y + dy * along);
                     self.session
                         .pointer
-                        .cursor_moved(f64::from(x + dx * along), f64::from(y + dy * along));
+                        .cursor_moved(f64::from(to.0), f64::from(to.1));
+                    self.session
+                        .pointer
+                        .raw_motion(f64::from(to.0 - from.0), f64::from(to.1 - from.1));
+                    from = to;
                     self.frame(None)?;
                 }
                 self.session
                     .pointer
-                    .button(left, winit::event::ElementState::Released);
+                    .button(button, winit::event::ElementState::Released);
                 self.frame(None)?;
+            }
+            Step::FxRow(name) => {
+                let (x, y) = self
+                    .session
+                    .photo_fx_row_point(name)
+                    .ok_or_else(|| anyhow!("no effects row named {name:?} on screen"))?;
+                self.exec(&Step::Mouse { x, y })?;
             }
             Step::Touch(gesture) => self.touch_gesture(*gesture)?,
             Step::Draw => {
@@ -385,7 +439,9 @@ impl Driver {
                     )
                 })?;
                 self.exec(&Step::Mouse { x, y })?;
-                self.exec(&Step::Click)?;
+                self.exec(&Step::Click {
+                    button: crate::drive::script::MouseBtn::Left,
+                })?;
             }
             Step::Ticks(n) => {
                 for _ in 0..*n {
@@ -613,6 +669,7 @@ fn state_of(session: &mut Session) -> State {
             .join(","),
     )
     .filter(|names| !names.is_empty());
+    state.cursor = Some(session.cursor_report().to_string());
     state.held_races = session
         .stack
         .races_under_top()
