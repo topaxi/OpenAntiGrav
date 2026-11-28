@@ -1,0 +1,314 @@
+//! A LAN joiner with the host's race mod installed and off joins, and the race mounts it for
+//! that race only (`docs/architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md`).
+//!
+//! The host is the real `oag_net::lan::Hosted` on this machine, found by the real discovery
+//! browser; its own seat and the joiner's are the game's `NetPlay`, each loading with the
+//! options `NetPlay::race_options` gives, which is where the mods are mounted. The host has
+//! the official `oag.rebalance` on (it ships on) and the joiner has it installed and off. The race is a
+//! Pulse Eliminator (the patched table is the Eliminator's; the LAN page's own HOST GAME is a
+//! Single Race, so the room is built here).
+
+use std::net::UdpSocket;
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use oag_game::mods::Mods;
+use oag_game::net_play::{NetPlay, Pending};
+use oag_game::settings;
+use oag_gameplay::InputSnapshot;
+use oag_net::discovery::{Browser, Compat, Local, compat};
+use oag_net::lan::{Config, Hosted, Phase};
+use oag_net::wire::RaceParams;
+use oag_raceplay::Race;
+use oag_tables::weapons::Weapon;
+use oag_ui::language::StringTable;
+
+const IMAGE: &str = "pulse-psp-eu.chd";
+const TITLE: &str = "Wipeout Pulse";
+const TRACK: &str = "Data\\Environments\\01_Track\\track.vex";
+const ID: &str = "oag.rebalance";
+const TICKS: u64 = 900;
+
+/// A mods folder that holds `oag.rebalance` and nothing else, `None` when the official-mods
+/// submodule is not checked out.
+fn rebalance_base(tag: &str) -> Option<oag_testdata::scratch::TempDir> {
+    let manifest = oag_testdata::exact("assets/mods/official/rebalance/oag-mod.toml")?;
+    let dir = oag_testdata::scratch::dir(&format!("race-mod-join-{tag}"));
+    std::fs::create_dir_all(dir.join("rebalance")).unwrap();
+    std::fs::copy(manifest, dir.join("rebalance/oag-mod.toml")).unwrap();
+    Some(dir)
+}
+
+/// The mods under `base`, `oag.rebalance` (which ships on) turned off unless `on`.
+fn mods(base: &Path, on: bool) -> Mods {
+    let mut switches = settings::Mods::default();
+    if !on {
+        switches.disabled.insert(ID.to_string());
+    }
+    Mods::load_from(&[base.to_path_buf()], &switches).unwrap()
+}
+
+fn free_udp_port() -> u16 {
+    UdpSocket::bind(("127.0.0.1", 0))
+        .expect("a free port")
+        .local_addr()
+        .expect("bound")
+        .port()
+}
+
+/// What `lan.rs` hands `Hosted`, for an Eliminator.
+fn hosting(host_mods: &Mods, source: &str, discovery_port: u16) -> Config {
+    let facts = host_mods.race_facts(TITLE, &Default::default());
+    let params = RaceParams {
+        title: TITLE.to_string(),
+        track: TRACK.to_string(),
+        class: "VENOM".to_string(),
+        mode: "eliminator".to_string(),
+        difficulty: "elite".to_string(),
+        scheme: "veteran".to_string(),
+        seed: 0xEA7,
+        people: 1,
+        opponents: true,
+        weapons: true,
+        mods: facts.mods.clone(),
+        ..RaceParams::default()
+    };
+    let layering = host_mods
+        .race_layering(TITLE, &params.mods)
+        .expect("the host has its own mods");
+    Config {
+        source: source.to_string(),
+        params,
+        name: "ada".to_string(),
+        track_label: "Talon's Junction".to_string(),
+        port: 0,
+        platform: "PSP".to_string(),
+        build: oag_net::BUILD_VERSION.to_string(),
+        content: facts.content(),
+        layering: Some(layering),
+        discovery_port,
+    }
+}
+
+fn found(browser: &mut Browser) -> oag_net::discovery::Found {
+    let until = Instant::now() + Duration::from_secs(20);
+    loop {
+        if let Some(host) = browser.poll().into_iter().next() {
+            return host;
+        }
+        assert!(Instant::now() < until, "the host answers discovery");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn welcome(pending: &mut Pending, until: Instant) -> NetPlay {
+    loop {
+        if let Some(net) = pending.poll().expect("welcomed") {
+            return net;
+        }
+        assert!(Instant::now() < until, "no welcome");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Loads as the game's launch does (`NetPlay::race_options`) and says it is ready.
+fn load(net: &NetPlay, mods: &Mods, source: &str) -> Box<Race> {
+    let options = oag_raceplay::Options {
+        source: source.to_string(),
+        no_effects: true,
+        ..oag_raceplay::Options::default()
+    };
+    let options = net.race_options(options, mods).expect("the race's options");
+    let loaded = oag_raceplay::load_sim(&options).expect("loads");
+    let view = oag_raceplay::ViewSetup::headless_on(&options, &loaded.circuit);
+    let title = loaded.title.name;
+    let mut race = Box::new(Race::start(loaded.setup, view, loaded.modules));
+    net.begin_join(&mut race, title).expect("the same race");
+    race
+}
+
+/// LeachBeam `damage`, `active_time`, `slowShipFactor` and Shield `time`.
+fn four(race: &Race) -> [f32; 4] {
+    let stats = race.core.sim.weapon_stats().expect("a weapon table");
+    let beam = stats.leach_beam().expect("a LeachBeam");
+    let shield = stats.simple(Weapon::Shield).expect("a Shield");
+    [
+        beam.damage,
+        beam.active_time,
+        beam.slow_ship_factor,
+        shield.time,
+    ]
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_off() {
+    let Some(image) = oag_testdata::image(IMAGE) else {
+        return;
+    };
+    let Some(base) = rebalance_base("on-off") else {
+        return;
+    };
+    let source = image.display().to_string();
+    let host_mods = mods(&base, true);
+    let joiner_mods = mods(&base, false);
+    assert!(joiner_mods.is_disabled(ID), "the joiner has it off");
+    // What the joiner's game registers at start: nothing of the mod, being off.
+    joiner_mods.for_loads().register();
+    the_host_thread_loads_the_listed_mods_and_a_server_refuses_them(&host_mods, &source);
+
+    let discovery = free_udp_port();
+    let (hosted, own) =
+        Hosted::spawn(hosting(&host_mods, &source, discovery)).expect("hosts the race");
+    let mut host_pending = Pending::new(Box::new(own), "ada", "", "", true, "host", None);
+
+    // The LAN list's check, from the real advert.
+    let mut browser = Browser::on(discovery).expect("browser");
+    let advert = found(&mut browser).advert;
+    assert_eq!(
+        advert
+            .mods
+            .iter()
+            .map(|m| m.id.as_str())
+            .collect::<Vec<_>>(),
+        [ID]
+    );
+    let facts = joiner_mods.race_facts(TITLE, &Default::default());
+    assert!(facts.mods.is_empty() && facts.installed.len() == 1);
+    let local = Local {
+        protocol: oag_net::wire::PROTOCOL,
+        build: oag_net::BUILD_VERSION,
+        title: TITLE,
+        platform: "PSP",
+        content: facts.content(),
+        installed: &facts.installed,
+    };
+    assert_ne!(advert.content, facts.content());
+    assert_eq!(compat(&local, &advert), Compat::Joinable);
+
+    let link = oag_net::wt::connect(&format!("127.0.0.1:{}", hosted.port()), advert.hash)
+        .expect("connects");
+    let mut joiner_pending = Pending::new(Box::new(link), "bob", "", "", true, "joiner", None);
+    let until = Instant::now() + Duration::from_secs(20);
+    while hosted.status().names.len() < 2 {
+        let _ = host_pending.poll();
+        let _ = joiner_pending.poll();
+        assert!(Instant::now() < until, "both in the lobby");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    hosted.start();
+    let until = Instant::now() + Duration::from_secs(180);
+    let host = welcome(&mut host_pending, until);
+    let joiner = welcome(&mut joiner_pending, until);
+    let mut host_race = load(&host, &host_mods, &source);
+    let mut joiner_race = load(&joiner, &joiner_mods, &source);
+    assert_eq!(four(&joiner_race), [0.2, 5.0, 0.6, 2.5], "the host's mod");
+    assert_eq!(four(&host_race), four(&joiner_race));
+
+    while !(host.poll_start().expect("host") & joiner.poll_start().expect("joiner")) {
+        assert!(Instant::now() < until, "both start");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let dt = Duration::from_secs_f64(1.0 / 60.0);
+    let end = Instant::now() + Duration::from_secs(120);
+    let mut due = Instant::now();
+    while host_race.core.sim.world.tick < TICKS || joiner_race.core.sim.world.tick < TICKS {
+        assert!(
+            host.over().is_none() && joiner.over().is_none(),
+            "ended early"
+        );
+        assert!(Instant::now() < end, "the race runs");
+        due += dt;
+        std::thread::sleep(due.saturating_duration_since(Instant::now()));
+        host.step(&mut host_race, InputSnapshot::default());
+        joiner.step(&mut joiner_race, InputSnapshot::default());
+    }
+    // Every confirmed tick's state hash was the host's, on both.
+    for (who, net) in [("host", &host), ("joiner", &joiner)] {
+        let (ok, bad) = net.hashes();
+        assert_eq!(bad, 0, "{who}");
+        assert!(u64::from(ok) > TICKS * 3 / 4, "{who}: only {ok} compared");
+    }
+
+    // For that race only: neither the switches nor what every other load mounts moved.
+    assert!(joiner_mods.is_disabled(ID));
+    assert!(
+        oag_source::layers::Layering::player()
+            .enabled
+            .iter()
+            .all(|m| m.id != ID),
+        "the joiner's own loads still leave it out"
+    );
+    assert_eq!(hosted.status().phase, Phase::Racing);
+}
+
+/// The load the LAN host's thread makes (`oag_net::race::load_with`) mounts what the params
+/// list, and the path with no mods of its own (`oag-server`, the lobby's referee) refuses them.
+fn the_host_thread_loads_the_listed_mods_and_a_server_refuses_them(host_mods: &Mods, source: &str) {
+    let config = hosting(host_mods, source, 0);
+    let (race, _) = oag_net::race::load_with(&config.params, source, config.layering)
+        .expect("the host thread's load");
+    assert_eq!(four(&race), [0.2, 5.0, 0.6, 2.5]);
+    let refused = oag_net::race::load(&config.params, source)
+        .map(|_| ())
+        .expect_err("holds no mods")
+        .to_string();
+    assert!(refused.contains("(oag.rebalance)"), "{refused}");
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn a_joiner_without_the_hosts_mod_is_told_its_name() {
+    let Some(image) = oag_testdata::image(IMAGE) else {
+        return;
+    };
+    let Some(base) = rebalance_base("lacks") else {
+        return;
+    };
+    let none = oag_testdata::scratch::dir("race-mod-join-none");
+    let source = image.display().to_string();
+    let host_mods = mods(&base, true);
+    let joiner_mods = mods(&none, false);
+
+    let discovery = free_udp_port();
+    let (hosted, own) =
+        Hosted::spawn(hosting(&host_mods, &source, discovery)).expect("hosts the race");
+    let mut host_pending = Pending::new(Box::new(own), "ada", "", "", true, "host", None);
+    let mut browser = Browser::on(discovery).expect("browser");
+    let advert = found(&mut browser).advert;
+
+    // The LAN list: the row cannot be joined, and its line names the mod.
+    let facts = joiner_mods.race_facts(TITLE, &Default::default());
+    let local = Local {
+        protocol: oag_net::wire::PROTOCOL,
+        build: oag_net::BUILD_VERSION,
+        title: TITLE,
+        platform: "PSP",
+        content: facts.content(),
+        installed: &facts.installed,
+    };
+    assert_eq!(compat(&local, &advert), Compat::OtherContent);
+    let absent = oag_net::race_mods::missing(&advert.mods, &facts.installed);
+    let strings = StringTable::from_xml("<Strings/>");
+    let line = oag_game::lan_list::reason(Compat::OtherContent, &absent, &strings).unwrap();
+    assert_eq!(line, "YOU LACK THE MOD: REBALANCE (OAG.REBALANCE)");
+
+    // A joiner that connects anyway (`--connect`) is refused by name at the welcome.
+    let link = oag_net::wt::connect(&format!("127.0.0.1:{}", hosted.port()), advert.hash)
+        .expect("connects");
+    let mut pending = Pending::new(Box::new(link), "bob", "", "", true, "joiner", None);
+    let until = Instant::now() + Duration::from_secs(20);
+    while hosted.status().names.len() < 2 {
+        let _ = host_pending.poll();
+        let _ = pending.poll();
+        assert!(Instant::now() < until, "both in the lobby");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    hosted.start();
+    let joiner = welcome(&mut pending, Instant::now() + Duration::from_secs(180));
+    let why = joiner
+        .race_options(oag_raceplay::Options::default(), &joiner_mods)
+        .expect_err("refused")
+        .to_string();
+    assert!(why.contains("(oag.rebalance)"), "{why}");
+}

@@ -16,7 +16,10 @@
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 
+use oag_bytes::Reader;
 use web_time::{Duration, Instant};
+
+use crate::race_mods::{ContentHash, RaceMod, missing, overall_hash};
 
 /// The UDP port a host answers queries on. Chosen: unassigned, next to the game's.
 pub const PORT: u16 = 4434;
@@ -48,9 +51,11 @@ pub struct Advert {
     pub platform: String,
     /// The host's build (`BUILD_VERSION`): a different build may simulate differently.
     pub build: String,
-    /// A fingerprint of the host's content beyond the title: the mods it runs. Mods may change the
-    /// sim, so a joiner's must match.
+    /// The overall hash of `mods`: equal to the joiner's own means join with nothing more to
+    /// check.
     pub content: u64,
+    /// The race-changing mods the host races, which a joiner must have installed.
+    pub mods: Vec<RaceMod>,
     /// The race mode ([`oag_race::Mode::name`]).
     pub mode: String,
     /// Seats the host's race has, the most people it can take.
@@ -85,6 +90,7 @@ impl Advert {
         put_str(&mut out, &self.build);
         put_str(&mut out, &self.mode);
         put_str(&mut out, &self.track);
+        crate::race_mods::put(&mut out, &self.mods);
         out
     }
 
@@ -114,6 +120,7 @@ impl Advert {
         let build = take()?;
         let mode = take()?;
         let track = take()?;
+        let mods = crate::race_mods::take(&mut Reader::new(rest)).ok()?;
         Some(Self {
             protocol,
             port,
@@ -123,6 +130,7 @@ impl Advert {
             platform,
             build,
             content,
+            mods,
             mode,
             max,
             track,
@@ -142,8 +150,10 @@ pub struct Local<'a> {
     pub title: &'a str,
     /// Its platform.
     pub platform: &'a str,
-    /// This machine's content fingerprint.
+    /// The overall hash of the race mods this machine has on.
     pub content: u64,
+    /// The content hash of every race mod installed, on or off.
+    pub installed: &'a [ContentHash],
 }
 
 /// Whether this machine can join a host, worked out before connecting.
@@ -161,23 +171,17 @@ pub enum Compat {
     Full,
 }
 
-/// A fingerprint of the player mods a machine runs, each as `id@version`: mods may change the
-/// simulation, so two machines must agree on it. FNV-1a over the sorted names, **chosen**. No
-/// mods is a value of its own, not 0 ([`NO_MODS`]), which is what a server that loads none says.
-#[must_use]
-pub fn content_fingerprint(mods: &[String]) -> u64 {
-    let mut named = mods.to_vec();
-    named.sort();
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in named.join("\n").bytes() {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x0100_0000_01b3);
-    }
-    hash
-}
-
-/// What a machine with no player mods fingerprints as: [`content_fingerprint`] of nothing.
+/// What a machine with no race mods hashes as: [`overall_hash`] of nothing, not 0, which is
+/// what a server that loads none says.
 pub const NO_MODS: u64 = 0xcbf2_9ce4_8422_2325;
+
+/// Whether a machine with `installed` can race a host whose list is `mods` and overall hash
+/// `content`, mounting the host's set for the race: every entry installed. A list that does not
+/// hash to `content` (cut short) says nothing.
+#[must_use]
+pub fn mountable(content: u64, mods: &[RaceMod], installed: &[ContentHash]) -> bool {
+    overall_hash(mods) == content && missing(mods, installed).is_empty()
+}
 
 /// What differs between this machine and a host, most fundamental first: title (or the
 /// platform's pressing of it), then wire protocol and build, then content. `None` when nothing
@@ -197,7 +201,8 @@ pub fn differs(local: &Local<'_>, host: &Local<'_>) -> Option<Compat> {
 }
 
 /// The decision, most fundamental difference first: title, then version, then content, then
-/// seats. **Chosen**; a different pressing of one platform's title (EU and USA) is not told
+/// seats. Content that differs is joinable when every mod the host lists is installed here
+/// ([`mountable`]): the race mounts the host's set (ADR-0103). **Chosen**; a different pressing of one platform's title (EU and USA) is not told
 /// apart here and is refused at the tick-0 hash.
 #[must_use]
 pub fn compat(local: &Local<'_>, host: &Advert) -> Compat {
@@ -207,12 +212,18 @@ pub fn compat(local: &Local<'_>, host: &Advert) -> Compat {
         title: &host.title,
         platform: &host.platform,
         content: host.content,
+        installed: &[],
     };
-    differs(local, &facts).unwrap_or(if host.people >= host.max {
+    let seats = if host.people >= host.max {
         Compat::Full
     } else {
         Compat::Joinable
-    })
+    };
+    match differs(local, &facts) {
+        Some(Compat::OtherContent) if mountable(host.content, &host.mods, local.installed) => seats,
+        Some(other) => other,
+        None => seats,
+    }
 }
 
 /// A host's side: answers queries with the advert it is given.
@@ -359,7 +370,8 @@ impl Browser {
                 let _ = self.socket.send_to(&QUERY, target);
             }
         }
-        let mut buf = [0u8; 256];
+        // The mod list makes a reply larger than a datagram's usual payload.
+        let mut buf = vec![0u8; 65_536];
         while let Ok((len, from)) = self.socket.recv_from(&mut buf) {
             let Some(advert) = Advert::decode(&buf[..len]) else {
                 continue;
@@ -386,6 +398,7 @@ mod tests {
             platform: "PSP".into(),
             build: "0.1 (abc)".into(),
             content: 77,
+            mods: Vec::new(),
             mode: "single_race".into(),
             max: 8,
             track: "Vineta K".into(),
@@ -400,21 +413,11 @@ mod tests {
             title: "pulse",
             platform: "PSP",
             content: 77,
+            installed: &[],
         }
     }
 
     /// One case per state, and the order they win in.
-    #[test]
-    fn no_mods_is_the_fingerprint_of_nothing_and_order_does_not_matter() {
-        assert_eq!(content_fingerprint(&[]), NO_MODS);
-        let (a, b) = ("a@1".to_string(), "b@2".to_string());
-        assert_eq!(
-            content_fingerprint(&[a.clone(), b.clone()]),
-            content_fingerprint(&[b, a.clone()])
-        );
-        assert_ne!(content_fingerprint(&[a]), NO_MODS);
-    }
-
     #[test]
     fn the_compatibility_decision_has_one_answer_per_state() {
         let host = advert();
@@ -454,6 +457,35 @@ mod tests {
         assert_eq!(compat(&local(), &other), Compat::OtherContent);
         other.content = 77;
         assert_eq!(compat(&local(), &other), Compat::Full);
+    }
+
+    /// Content that differs joins when every listed mod is installed, on or off, and a list
+    /// that does not hash to the host's content says nothing.
+    #[test]
+    fn a_host_whose_mods_are_all_installed_here_can_be_joined() {
+        let entry = RaceMod {
+            hash: [3; 32],
+            id: "oag.rebalance".into(),
+            name: "Rebalance".into(),
+            version: "1.0.0".into(),
+            ..RaceMod::default()
+        };
+        let mut host = advert();
+        host.content = overall_hash(std::slice::from_ref(&entry));
+        host.mods = vec![entry];
+        let have = [[3; 32]];
+        let installed = Local {
+            installed: &have,
+            ..local()
+        };
+        assert_eq!(compat(&installed, &host), Compat::Joinable);
+        assert_eq!(compat(&local(), &host), Compat::OtherContent);
+        // A host with none: this machine's own mods are not mounted for that race.
+        let mut bare = advert();
+        bare.content = NO_MODS;
+        assert_eq!(compat(&local(), &bare), Compat::Joinable);
+        host.content += 1;
+        assert_eq!(compat(&installed, &host), Compat::OtherContent);
     }
 
     #[test]

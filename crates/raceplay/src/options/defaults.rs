@@ -24,6 +24,7 @@ impl Default for Options {
             find_texture_packs: None,
             no_overrides: false,
             network: false,
+            race_layering: None,
             boost_zoom: None,
             trail_hits: TrailHits::Off,
             wingtip_contrails: WingtipContrails::Off,
@@ -97,6 +98,8 @@ impl Options {
     pub fn layering(&self) -> oag_source::layers::Layering {
         if self.no_overrides {
             oag_source::layers::Layering::none()
+        } else if let Some(race) = &self.race_layering {
+            race.clone()
         } else if self.network {
             oag_source::layers::Layering::player().for_network()
         } else {
