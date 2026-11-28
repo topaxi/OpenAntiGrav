@@ -333,7 +333,8 @@ time = 2.5
   table: single races and **the original campaign** alike (a weapon patch is not a rules module,
   which no original campaign runs), the attract demo and replays. A campaign's medal targets are
   unchanged. `[mod] network-races = false` keeps the patches out of LAN and online races; the
-  default applies them there and counts them, values included, in the fingerprint.
+  default applies them to a network race that lists the mod ("Network races" below), and their
+  values are part of its content hash.
 - **Replays** list the mods that were on (id and release), not their values.
 
 ## Official mods: `assets/mods/official`
@@ -401,19 +402,10 @@ title.
 A mode that loads data of its own (Detonator) is offered on a title only where every entry it
 names resolves, so a mod that carries a title's Detonator data turns the mode on there.
 
-**`[mod] network-races`** (absent: `true`) says whether a LAN or online race mounts the mod's
-fallback entries. With it `true`, a race over the network mounts them, and since they can hold
-a race's own tables the mod counts in the LAN and online fingerprint
-([ADR-0083](../architecture/adr/0083-official-mods-are-a-public-folder-and-the-fingerprint-counts-race-changers.md)):
-players must agree on it. With it `false`, the entries serve single-player races only: no
-network race mounts them (`oag_raceplay::Options::network`, set by every LAN host, LAN joiner
-and online race) and they do not count, so a player with the mod on races one without it.
-
-The key governs **the fallback entries and the `[weapon-stats]` patches** ("Weapon tuning"
-below). It does not touch a mod's menu rows, pages,
-strings, effects, sounds, icons or texture pack (none of which is in the fingerprint), nor its
-tracks, campaigns or simulation module, which count in the fingerprint as before whatever the
-key says. A simulation module never runs in a network race in any case.
+**`[mod] network-races`** (absent: `true`) says whether a LAN or online race may list the mod
+("Network races" below). With it `false`, the mod serves single-player races only: it is never
+listed or mounted in a network race (`oag_raceplay::Options::network`), so a player with it on
+races one without it. A simulation module never runs in a network race in any case.
 
 ## Saved picks: `mod_settings`
 
@@ -469,12 +461,25 @@ neither `license` nor `license-file`; `see <file>` for a `license-file`) and wha
 over 22 characters are cut with `...`. Where the page has no room for every line (Pulse: four
 under the three rows), AUTHORS goes first, then VERSION, then LICENSE (`Listing::table_within`). A mod's ADDS line also reads **WEAPON TUNING** for a mod that is on with `[weapon-stats]` for the running title.
 
-**The LAN content fingerprint** ([ADR-0083](../architecture/adr/0083-official-mods-are-a-public-folder-and-the-fingerprint-counts-race-changers.md))
-counts only the mods that are on and change a race: a simulation module (`[extension] simulation = true`),
-a `tracks/*.track.toml`, a `campaigns/*.toml`, or fallback entries or `[weapon-stats]` patches that a
-network race applies (`[mod] network-races`; the patches' values are part of the fingerprint). A mod of only pages, rows, strings or pilots is left
-out, so two machines that differ in one still match and can race. The filter is
-`oag_game::mods::Mods::content_fingerprint`; `oag_net::discovery::content_fingerprint` takes strings and knows no mods.
+**Network races** ([ADR-0103](../architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md)).
+A mod changes a race (a **race mod**) when it has `network-races` (absent: `true`) and one of: a
+simulation module (`[extension] simulation = true`), a `tracks/*.track.toml`, a
+`campaigns/*.toml`, `fallback/` entries or `[weapon-stats]` patches. A mod of only pages, rows,
+strings or pilots is not one.
+
+- **The room lists them.** A LAN host and a player-hosted room list every race mod the host has
+  on for the title: its **content hash**, sim option picks, `id`, `name`, `version`, `authors` and
+  `repository`. The content hash is SHA-256 over the simulation modules, the files under
+  `fallback/`, `tracks/` and `campaigns/`, and the `[weapon-stats]` patches
+  (`oag_game::mods::race_mods::content_hash`). It is the identity: the id and version are only
+  shown, so rebuild a track or change a fallback file and it is another mod.
+- **A joiner needs each listed mod installed, on or off.** The join check compares an overall
+  hash (`oag_net::race_mods::overall_hash`) first; where that differs, every listed content hash
+  must be installed. A missing one is refused and named.
+- **The race mounts the host's set** and the mods that are on and change no race, for that race
+  only; the player's switches are not written.
+- A server's own rooms (`oag-server`) list none, and a player-hosted race that lists mods is not
+  re-simulated by the lobby's referee.
 
 **Turning a mod off** ([ADR-0078](../architecture/adr/0078-a-mod-is-turned-off-by-id-live-and-the-built-in-never.md)):
 

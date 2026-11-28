@@ -363,12 +363,15 @@ screens and for the rules, the bytes and the numbers are ours.
    and name takes that session over (a reconnect after a dropped link).
 4. **All titles in one process**: `--image` is repeatable, each opened with
    `oag_source::title::open_source`. A room is in one title. A client's hello carries, per title
-   it can race, an `Edition` (title, the image's platform, a fingerprint of its mods), and the
+   it can race, an `Edition` (title, the image's platform, the race mods it has on with their
+   overall hash, and the content hashes of every race mod it has installed), and the
    **room list shows only rooms it can join**: its edition against the server's by
    `oag_net::discovery::differs`, the one decision LAN discovery's `compat` also makes. A join or
    a room into a title or platform it lacks, or with other mods, is refused `Content` and says
-   which. The server's own mods fingerprint is `discovery::NO_MODS` (it loads none);
-   `Mods::content_fingerprint` moved onto `discovery::content_fingerprint` so both ends hash alike.
+   which. The server's own overall hash is `discovery::NO_MODS` (it loads none), so its rooms
+   need a client with no race mod on. A **player-hosted** room instead needs every mod its host
+   lists installed, on or off, and its race mounts them
+   ([ADR-0103](../architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md)).
    **The build is compared too** (6 below): a hello from another build is refused by name.
 5. **Exactly one game slot.** A room whose owner presses START queues FIFO and is told its
    place (`Queued { position }`, 1 is next). When the slot frees, the front room is
@@ -635,7 +638,7 @@ From here the round trip is about 10 ms.
   honest, not complete:** this part's races ended at their `--max-ticks` limit, not at a
   finish line (part 7 races one to the line), and the second queued room races only through `ThreadRunner`; the real child is
   covered by the one-room test.
-- `discovery` unit tests: `differs` and `content_fingerprint`; `online::rooms`: a PS2 pressing or
+- `discovery` and `race_mods` unit tests: `compat` and the overall hash; `online::rooms`: a PS2 pressing or
   other mods is hidden from the list and refused.
 
 ### Open

@@ -142,6 +142,7 @@ OAG_LAN_STARTING = { text = "DÉMARRAGE...", human = false }
 OAG_LAN_ROW_TITLE = { text = "AUTRE TITRE OU AUTRE PRESSAGE, OU VOUS N'AVEZ PAS CETTE IMAGE", human = false }
 OAG_LAN_ROW_VERSION = { text = "AUTRE VERSION", human = false }
 OAG_LAN_ROW_CONTENT = { text = "AUTRES MODS OU CONTENU", human = false }
+OAG_LAN_ROW_MISSING_MODS = { text = "IL VOUS MANQUE LE MOD :", human = false }
 OAG_LAN_ROW_FULL = { text = "COMPLET", human = false }
 OAG_LAN_STATE_JOINABLE = { text = "REJOIGNABLE", human = false }
 OAG_LAN_STATE_TITLE = { text = "AUTRE TITRE", human = false }
