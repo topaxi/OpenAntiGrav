@@ -195,6 +195,7 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       KEYSTORE_B64: ${{ secrets.OAG_APK_KEYSTORE_B64 }}
       OAG_APK_KEYSTORE_PASS: ${{ secrets.OAG_APK_KEYSTORE_PASS }}
+      OAG_FFMPEG_CACHE_DIR: /home/runner/.cache/oag-ffmpeg
     steps:
       - uses: actions/checkout@v7
         with:
@@ -209,7 +210,14 @@ jobs:
       # build-apk.sh builds and runs the host oag-game to rasterise the
       # launcher icon, so the host needs what ci.yml's jobs install.
       - name: Install libpipewire and ALSA
-        run: sudo apt-get update && sudo apt-get install -y libpipewire-0.3-dev libasound2-dev libudev-dev libclang-dev pkg-config
+        run: sudo apt-get update && sudo apt-get install -y libpipewire-0.3-dev libasound2-dev libudev-dev libclang-dev pkg-config nasm
+      # `oag-avcodec` builds FFmpeg's libavcodec from a pinned tarball. rust-cache
+      # drops a workspace member's build output, so the build is cached here,
+      # keyed on the build script that pins the tarball and its configuration.
+      - uses: actions/cache@v6
+        with:
+          path: /home/runner/.cache/oag-ffmpeg
+          key: ffmpeg-android-${{ runner.os }}-${{ hashFiles('crates/avcodec/build.rs') }}
       - name: NDK and cargo-ndk
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.3.13750724"

@@ -6,7 +6,8 @@
 //! [ADR-0008](../../../../docs/architecture/adr/0008-av1-movie-cache.md) already
 //! built. Like [`super::mpeg2_ps`] and unlike the `.PMF` and `.IPF` paths,
 //! nothing here demuxes: `ffmpeg` reads the container itself, so the transcode
-//! input is the disc's own bytes unaltered.
+//! input is the disc's own bytes unaltered. This is the picture; the audio
+//! track is decoded by [`super::container_audio`].
 //!
 //! # Why `ffmpeg` and not a decoder in the workspace
 //!

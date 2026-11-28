@@ -74,6 +74,7 @@ rust-version = "1.100"
 oag-2048 = { path = "crates/2048" }
 oag-ai = { path = "crates/ai" }
 oag-assets = { path = "crates/assets" }
+oag-avcodec = { path = "crates/avcodec" }
 oag-audio = { path = "crates/audio" }
 oag-ballisticng = { path = "crates/ballisticng" }
 oag-bng-import = { path = "crates/bng-import" }

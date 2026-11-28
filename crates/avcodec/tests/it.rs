@@ -1,7 +1,6 @@
 //! Every integration test of this crate, linked into one binary. Each module is
 //! empty without its feature.
 
-mod atrac3p_ground_truth;
 mod stretch_ground_truth;
 
 /// A `tests/*.rs` file missing from every `tests/it*.rs` listing compiles into

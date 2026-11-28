@@ -10,7 +10,9 @@
 //! `every_test_file_is_listed` below fails until it is.
 
 mod aac_ground_truth;
+mod atrac3p_ground_truth;
 mod atrac9_ground_truth;
+mod bink_audio_ground_truth;
 mod omega_music_ground_truth;
 mod omega_wem_ground_truth;
 

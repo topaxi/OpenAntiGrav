@@ -4,8 +4,10 @@
 //!
 //! **`#[ignore]`d and never run in CI.** It needs this project's own game
 //! content - the decrypted Vita package for the first, a disc image for the
-//! second - and `ffmpeg` for the second: AAC decodes in process
-//! (`oag_music::aac`), Bink audio does not. See `docs/architecture/adr/0006-no-copyrighted-content.md`.
+//! second. Both decode in process: AAC through `oag_music::aac`, Bink audio
+//! through `oag_music::inprocess`, so the Bink test runs again with no
+//! `ffmpeg` to be found (a build without `libavcodec` needs one instead). See
+//! `docs/architecture/adr/0006-no-copyrighted-content.md`.
 //!
 //! ```sh
 //! OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-game --run-ignored all \
@@ -137,15 +139,42 @@ fn read_logo_reel(image: &Path) -> Vec<u8> {
     archive.read_path(LOGO_PATH).expect("reading the logo reel")
 }
 
+/// Set in the copy of this binary that runs with no `ffmpeg` to be found.
+const NO_FFMPEG: &str = "OAG_TEST_NO_FFMPEG";
+
+/// Runs this test again in a process whose `PATH` holds nothing, and says
+/// whether this process is that copy. A build without `libavcodec` has only the
+/// executable, so it carries on as it is.
+fn without_ffmpeg() -> bool {
+    if !oag_music::inprocess::AVAILABLE || std::env::var_os(NO_FFMPEG).is_some() {
+        return true;
+    }
+    let empty = oag_testdata::scratch::dir("container-audio-no-ffmpeg-path");
+    let name = std::thread::current()
+        .name()
+        .expect("a test thread has a name")
+        .to_string();
+    let status = std::process::Command::new(std::env::current_exe().expect("this binary"))
+        .args(["--exact", &name, "--include-ignored", "--nocapture"])
+        .env("PATH", empty.path())
+        .env(NO_FFMPEG, "1")
+        .status()
+        .expect("running this test again");
+    assert!(status.success(), "the decode without ffmpeg failed");
+    false
+}
+
 /// The logo reel's four Bink Audio tracks have no per-track sample count in
 /// the container header at all - `ContainerTrack::seconds`'s own doc explains
 /// why `MovieAudio::seconds` falls back to the *video's* own duration for
-/// Bink. What `ffmpeg` actually decodes off track 0 must still land close to
-/// it: the four tracks are a synced dub of the same reel, not four different
+/// Bink. What actually decodes off track 0 must still land close to it: the four tracks are a synced dub of the same reel, not four different
 /// lengths.
 #[test]
-#[ignore = "needs data/images/ and ffmpeg"]
+#[ignore = "needs data/images/"]
 fn the_logo_reels_track_zero_decodes_close_to_the_reels_own_duration() {
+    if !without_ffmpeg() {
+        return;
+    }
     let Some(image) = hd_image() else {
         println!("skipping: data/images/hdfury-ps3-eu-dec.iso not present");
         assert!(
@@ -183,8 +212,10 @@ fn the_logo_reels_track_zero_decodes_close_to_the_reels_own_duration() {
         "a four-track file should say its pick is a choice: {debug}"
     );
 
+    // A fresh PCM cache, so a decode really happens.
+    let fresh = oag_testdata::scratch::dir("container-audio-pcm");
     let pcm = audio
-        .decode(&cache_dir())
+        .decode(fresh.path())
         .unwrap_or_else(|e| panic!("decoding the reel's audio track: {e:#}"));
     assert_eq!(pcm.channels, 2);
     assert_eq!(pcm.sample_rate, 48_000);

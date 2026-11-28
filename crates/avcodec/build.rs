@@ -40,6 +40,10 @@ mod ffmpeg {
         "--disable-swscale",
         "--disable-swresample",
         "--disable-debug",
+        // `libavutil/aarch64/crc.S` carries a GPL header; all of its code is
+        // under these two extensions, which only speed up a checksum.
+        "--disable-arm-crc",
+        "--disable-pmull",
         "--enable-static",
         "--disable-shared",
         "--enable-pic",
@@ -52,6 +56,8 @@ mod ffmpeg {
     pub fn build() {
         for name in [
             "OAG_FFMPEG_TARBALL",
+            "OAG_FFMPEG_SOURCE_DIR",
+            "OAG_FFMPEG_CACHE_DIR",
             "OAG_NASM",
             "OAG_AVCODEC_DECODERS",
             "OAG_AVCODEC_CFLAGS",
@@ -61,48 +67,19 @@ mod ffmpeg {
         println!("cargo:rerun-if-changed=shim/oag_av.c");
 
         let out = PathBuf::from(var("OUT_DIR"));
-        let source = unpack(&out);
-        let work = out.join("ffmpeg-build");
-        let dist = work.join("dist");
         let tmp = out.join("tmp");
-        let _ = std::fs::remove_dir_all(&work);
-        std::fs::create_dir_all(&work).expect("creating the build directory");
         std::fs::create_dir_all(&tmp).expect("creating the temporary directory");
+        let (arguments, assembly) = configure_arguments();
+        println!("cargo:rustc-env=OAG_AVCODEC_X86ASM={}", u8::from(assembly));
 
-        // `atrac3p` is the trial's decoder; `OAG_AVCODEC_DECODERS` adds more to
-        // measure their size cost.
-        let mut decoders = vec!["atrac3p".to_string()];
-        if env::var_os("CARGO_FEATURE_STRETCH").is_some() {
-            decoders.extend(["h264", "binkaudio_dct", "binkaudio_rdft"].map(String::from));
-        }
-        if let Ok(more) = env::var("OAG_AVCODEC_DECODERS") {
-            decoders.extend(more.split(',').filter(|d| !d.is_empty()).map(String::from));
-        }
-
-        let mut configure = Command::new(source.join("configure"));
-        configure
-            .current_dir(&work)
-            // configure's probe files; `/tmp` may be a small tmpfs.
-            .env("TMPDIR", &tmp)
-            .arg(format!("--prefix={}", dist.display()))
-            .args(CONFIGURE)
-            .arg(format!("--enable-decoder={}", decoders.join(",")));
-        target_args(&mut configure);
-        // For measuring what a compiler flag changes in the PCM.
-        if let Ok(flags) = env::var("OAG_AVCODEC_CFLAGS") {
-            configure.arg(format!("--extra-cflags={flags}"));
-        }
-        run(&mut configure, "configure");
-
-        let jobs = env::var("NUM_JOBS").unwrap_or_else(|_| "4".into());
-        run(
-            Command::new("make")
-                .current_dir(&work)
-                .env("TMPDIR", &tmp)
-                .arg(format!("-j{jobs}"))
-                .arg("install"),
-            "make install",
-        );
+        let dist = match env::var_os("OAG_FFMPEG_CACHE_DIR") {
+            Some(cache) => cached(Path::new(&cache), &out, &tmp, &arguments),
+            None => {
+                let dist = out.join("ffmpeg-build").join("dist");
+                compile(&out, &tmp, &dist, &arguments);
+                dist
+            }
+        };
 
         // The shim is compiled first: static libraries resolve left to right.
         cc::Build::new()
@@ -116,14 +93,162 @@ mod ffmpeg {
         );
         println!("cargo:rustc-link-lib=static=avcodec");
         println!("cargo:rustc-link-lib=static=avutil");
-        for lib in system_libs(&work) {
+        for lib in system_libs(&dist) {
             println!("cargo:rustc-link-lib={lib}");
         }
     }
 
+    /// Configures and builds FFmpeg into `dist`, which also receives the
+    /// `config.mak` that [`system_libs`] reads.
+    fn compile(out: &Path, tmp: &Path, dist: &Path, arguments: &[String]) {
+        let source = source_tree(out);
+        let work = out.join("ffmpeg-build").join("work");
+        let _ = std::fs::remove_dir_all(&work);
+        let _ = std::fs::remove_dir_all(dist);
+        std::fs::create_dir_all(&work).expect("creating the build directory");
+
+        run(
+            Command::new(source.join("configure"))
+                .current_dir(&work)
+                // configure's probe files; `/tmp` may be a small tmpfs.
+                .env("TMPDIR", tmp)
+                .arg(format!("--prefix={}", dist.display()))
+                .args(arguments),
+            "configure",
+        );
+        let jobs = env::var("NUM_JOBS").unwrap_or_else(|_| "4".into());
+        let mut make = Command::new("make");
+        if var("CARGO_CFG_TARGET_ENV") == "msvc" {
+            // configure only knows Microsoft's own `lib.exe` by its banner.
+            make.args(["ARFLAGS=-nologo", "AR_O=-out:$@"]);
+        }
+        run(
+            make.current_dir(&work)
+                .env("TMPDIR", tmp)
+                .arg(format!("-j{jobs}"))
+                .arg("install"),
+            "make install",
+        );
+        refuse_gpl(&source, &work);
+        std::fs::copy(work.join("ffbuild/config.mak"), dist.join("config.mak"))
+            .expect("copying config.mak");
+    }
+
+    /// [`compile`] behind a directory that outlives the target directory
+    /// (CI caches it). The key covers the pinned tarball, the target, the
+    /// compiler and every configure argument, so a different build never
+    /// answers for this one.
+    fn cached(cache: &Path, out: &Path, tmp: &Path, arguments: &[String]) -> PathBuf {
+        let compiler = cc::Build::new().get_compiler();
+        let mut described = format!(
+            "{SHA256}\n{}\n{}\n",
+            var("TARGET"),
+            compiler.path().display()
+        );
+        for argument in arguments {
+            described.push_str(argument);
+            described.push('\n');
+        }
+        let key = hex(&Sha256::digest(described.as_bytes()));
+        let entry = cache.join(format!("ffmpeg-{VERSION}-{}", &key[..16]));
+        // Never cached for a user-supplied source tree, whose content the key
+        // cannot see.
+        if env::var_os("OAG_FFMPEG_SOURCE_DIR").is_some() {
+            let dist = out.join("ffmpeg-build").join("dist");
+            compile(out, tmp, &dist, arguments);
+            return dist;
+        }
+        if entry.join("config.mak").is_file() {
+            return entry;
+        }
+        // Built beside the entry and renamed, so an interrupted build is not
+        // taken for a finished one.
+        let building = cache.join(format!(
+            "ffmpeg-{VERSION}-{}.tmp{}",
+            &key[..16],
+            std::process::id()
+        ));
+        std::fs::create_dir_all(cache).expect("creating the cache directory");
+        compile(out, tmp, &building, arguments);
+        let _ = std::fs::remove_dir_all(&entry);
+        std::fs::rename(&building, &entry).expect("moving the build into the cache");
+        entry
+    }
+
+    /// Fails the build if a source that was compiled says GPL in its header:
+    /// the link is LGPL, and `--disable-everything` is not a licence check. The
+    /// one known such file is empty under `--disable-arm-crc --disable-pmull`.
+    fn refuse_gpl(source: &Path, work: &Path) {
+        let config = std::fs::read_to_string(work.join("config.h")).expect("config.h");
+        let crc_empty = ["HAVE_ARM_CRC", "HAVE_PMULL"]
+            .iter()
+            .all(|name| config.contains(&format!("#define {name} 0\n")));
+        let mut pending = vec![work.to_path_buf()];
+        while let Some(dir) = pending.pop() {
+            for entry in std::fs::read_dir(&dir).expect("reading the build directory") {
+                let path = entry.expect("a build directory entry").path();
+                // `src` links to the source tree itself.
+                if path.is_dir() && !path.is_symlink() {
+                    pending.push(path);
+                    continue;
+                }
+                if path.extension().is_none_or(|e| e != "o") {
+                    continue;
+                }
+                let object = path.strip_prefix(work).expect("under the build directory");
+                for extension in ["c", "S", "asm"] {
+                    let file = source.join(object.with_extension(extension));
+                    let Ok(text) = std::fs::read(&file) else {
+                        continue;
+                    };
+                    let head = String::from_utf8_lossy(&text[..text.len().min(4000)]);
+                    let known = crc_empty && object == Path::new("libavutil/aarch64/crc.o");
+                    assert!(
+                        known || !head.contains("GNU General Public"),
+                        "{} is compiled into FFmpeg and its header says GPL",
+                        file.display()
+                    );
+                }
+            }
+        }
+    }
+
+    /// Every configure argument but `--prefix`, and whether x86 assembly is in
+    /// (always `true` off x86-64, where the assembler is the compiler's).
+    fn configure_arguments() -> (Vec<String>, bool) {
+        let mut decoders = vec![
+            "atrac3p".to_string(),
+            "binkaudio_dct".to_string(),
+            "binkaudio_rdft".to_string(),
+        ];
+        // The trial's picture decoder, for its ground truth only.
+        if env::var_os("CARGO_FEATURE_STRETCH").is_some() {
+            decoders.push("h264".to_string());
+        }
+        if let Ok(more) = env::var("OAG_AVCODEC_DECODERS") {
+            decoders.extend(more.split(',').filter(|d| !d.is_empty()).map(String::from));
+        }
+
+        let mut arguments: Vec<String> = CONFIGURE.iter().map(|a| (*a).to_string()).collect();
+        arguments.push(format!("--enable-decoder={}", decoders.join(",")));
+        let assembly = target_args(&mut arguments);
+        // For measuring what a compiler flag changes in the PCM.
+        if let Ok(flags) = env::var("OAG_AVCODEC_CFLAGS") {
+            arguments.push(format!("--extra-cflags={flags}"));
+        }
+        (arguments, assembly)
+    }
+
+    fn hex(bytes: &[u8]) -> String {
+        bytes.iter().fold(String::new(), |mut hex, byte| {
+            let _ = write!(hex, "{byte:02x}");
+            hex
+        })
+    }
+
     /// The `-l` libraries FFmpeg's own configure says its two archives need.
-    fn system_libs(work: &Path) -> Vec<String> {
-        let mak = std::fs::read_to_string(work.join("ffbuild/config.mak")).expect("config.mak");
+    fn system_libs(dist: &Path) -> Vec<String> {
+        let mak = std::fs::read_to_string(dist.join("config.mak")).expect("config.mak");
         let android = var("CARGO_CFG_TARGET_OS") == "android";
         let mut libs = Vec::new();
         for line in mak.lines() {
@@ -136,6 +261,7 @@ mod ffmpeg {
             for word in rest.split_whitespace() {
                 let name = match word.strip_prefix("-l") {
                     Some(name) => name,
+                    None if word.ends_with(".lib") => word.trim_end_matches(".lib"),
                     // Bionic has pthreads inside libc.
                     None if word == "-pthread" && !android => "pthread",
                     None => continue,
@@ -148,37 +274,87 @@ mod ffmpeg {
         libs
     }
 
-    fn target_args(configure: &mut Command) {
+    /// Adds the target-specific arguments; `false` when an x86-64 build has no
+    /// assembly.
+    fn target_args(arguments: &mut Vec<String>) -> bool {
         let arch = var("CARGO_CFG_TARGET_ARCH");
         let os = var("CARGO_CFG_TARGET_OS");
         let env_abi = var("CARGO_CFG_TARGET_ENV");
         let cross = var("TARGET") != var("HOST");
 
         match (os.as_str(), env_abi.as_str()) {
-            ("linux" | "android", _) | ("windows", "gnu") => {}
+            ("linux" | "android" | "ios", _) | ("windows", "gnu" | "msvc") => {}
             _ => panic!(
-                "oag-avcodec's trial build covers Linux, Android and Windows (MinGW); not {}",
+                "oag-avcodec builds for Linux, Android, iOS and Windows; not {}",
                 var("TARGET")
             ),
         }
+        // FFmpeg's configure is a shell script: MSVC is built from another host
+        // only (`docs/formats/atrac3plus.md`, "Windows with MSVC"). The game
+        // does not ask for it there.
+        assert!(
+            env_abi != "msvc" || cross,
+            "oag-avcodec cannot run FFmpeg's configure on Windows: cross-compile with cargo-xwin"
+        );
 
+        let mut assembly = true;
         if arch == "x86_64" {
             match nasm() {
-                Some(nasm) => {
-                    configure.arg(format!("--x86asmexe={nasm}"));
-                }
+                Some(nasm) => arguments.push(format!("--x86asmexe={nasm}")),
                 None => {
                     println!(
-                        "cargo:warning=no nasm found (set OAG_NASM): building FFmpeg without \
-                         x86 assembly, whose PCM can differ from an assembled ffmpeg's"
+                        "cargo:warning=no nasm found (install it, or set OAG_NASM): building \
+                         FFmpeg without x86 assembly, whose PCM differs from an assembled \
+                         ffmpeg's by 1 LSB"
                     );
-                    configure.arg("--disable-x86asm");
+                    arguments.push("--disable-x86asm".to_string());
+                    assembly = false;
                 }
             }
         }
 
+        if os == "ios" {
+            // The SDK and the deployment target are in the compiler flags `cc`
+            // works out, so all of them go to FFmpeg.
+            let compiler = cc::Build::new().get_compiler();
+            let flags: Vec<String> = compiler
+                .args()
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect();
+            arguments.extend([
+                "--enable-cross-compile".to_string(),
+                format!("--arch={arch}"),
+                "--target-os=darwin".to_string(),
+                format!("--cc={}", compiler.path().display()),
+                format!("--extra-cflags={}", flags.join(" ")),
+                format!("--extra-ldflags={}", flags.join(" ")),
+            ]);
+            return assembly;
+        }
+        // `clang-cl`, `lld-link` and `llvm-lib`, as `cargo xwin` sets them up.
+        if env_abi == "msvc" {
+            let compiler = cc::Build::new().get_compiler();
+            let flags: Vec<String> = compiler
+                .args()
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect();
+            arguments.extend([
+                "--toolchain=msvc".to_string(),
+                "--enable-cross-compile".to_string(),
+                format!("--arch={arch}"),
+                "--target-os=win64".to_string(),
+                format!("--cc={}", compiler.path().display()),
+                "--ld=lld-link".to_string(),
+                "--ar=llvm-lib".to_string(),
+                "--nm=llvm-nm".to_string(),
+                format!("--extra-cflags={}", flags.join(" ")),
+            ]);
+            return assembly;
+        }
         if !cross {
-            return;
+            return assembly;
         }
         let compiler = cc::Build::new().get_compiler();
         let archiver = cc::Build::new().get_archiver();
@@ -190,15 +366,16 @@ mod ffmpeg {
                 let _ = write!(target_flags, "{arg} ");
             }
         }
-        configure
-            .arg("--enable-cross-compile")
-            .arg(format!("--arch={arch}"))
-            .arg(format!(
+        arguments.extend([
+            "--enable-cross-compile".to_string(),
+            format!("--arch={arch}"),
+            format!(
                 "--target-os={}",
                 if os == "windows" { "mingw32" } else { &os }
-            ))
-            .arg(format!("--cc={}", compiler.path().display()))
-            .arg(format!("--ar={}", archiver.display()));
+            ),
+            format!("--cc={}", compiler.path().display()),
+            format!("--ar={}", archiver.display()),
+        ]);
         // The NDK's binutils sit beside its archiver as `llvm-*`.
         for (flag, tool) in [
             ("--nm", "llvm-nm"),
@@ -207,14 +384,14 @@ mod ffmpeg {
         ] {
             let path = archiver.with_file_name(tool);
             if path.exists() {
-                configure.arg(format!("{flag}={}", path.display()));
+                arguments.push(format!("{flag}={}", path.display()));
             }
         }
         if !target_flags.is_empty() {
-            configure
-                .arg(format!("--extra-cflags={}", target_flags.trim()))
-                .arg(format!("--extra-ldflags={}", target_flags.trim()));
+            arguments.push(format!("--extra-cflags={}", target_flags.trim()));
+            arguments.push(format!("--extra-ldflags={}", target_flags.trim()));
         }
+        assembly
     }
 
     fn nasm() -> Option<String> {
@@ -226,42 +403,34 @@ mod ffmpeg {
             .then_some(name)
     }
 
-    /// The unpacked source tree, from `OAG_FFMPEG_TARBALL` or downloaded with
+    /// The source tree to build: `OAG_FFMPEG_SOURCE_DIR` unchecked (how a
+    /// player relinks the game against a modified FFmpeg, which the LGPL
+    /// gives them), else the pinned release.
+    fn source_tree(out: &Path) -> PathBuf {
+        match env::var_os("OAG_FFMPEG_SOURCE_DIR") {
+            Some(dir) => {
+                let dir = PathBuf::from(dir);
+                println!("cargo:rerun-if-changed={}", dir.display());
+                println!(
+                    "cargo:warning=building the FFmpeg source in {}, which is not the pinned \
+                     release",
+                    dir.display()
+                );
+                dir
+            }
+            None => unpack(out),
+        }
+    }
+
+    /// The unpacked release, from `OAG_FFMPEG_TARBALL` or downloaded with
     /// `curl`, and in both cases only after its hash matches.
     fn unpack(out: &Path) -> PathBuf {
         let tarball = match env::var_os("OAG_FFMPEG_TARBALL") {
             Some(path) => PathBuf::from(path),
-            None => {
-                let path = out.join(format!("ffmpeg-{VERSION}.tar.xz"));
-                if !path.exists() {
-                    run(
-                        Command::new("curl")
-                            .args([
-                                "--fail",
-                                "--silent",
-                                "--show-error",
-                                "--location",
-                                "--output",
-                            ])
-                            .arg(&path)
-                            .arg(URL),
-                        "curl",
-                    );
-                }
-                path
-            }
+            None => download(out),
         };
-        let bytes = std::fs::read(&tarball)
-            .unwrap_or_else(|e| panic!("reading {}: {e}", tarball.display()));
-        let digest = Sha256::digest(&bytes)
-            .iter()
-            .fold(String::new(), |mut hex, byte| {
-                let _ = write!(hex, "{byte:02x}");
-                hex
-            });
-        assert_eq!(
-            digest,
-            SHA256,
+        assert!(
+            is_pinned(&tarball),
             "{} is not the pinned FFmpeg {VERSION} tarball",
             tarball.display()
         );
@@ -270,8 +439,11 @@ mod ffmpeg {
         let into = out.join("ffmpeg-source");
         let _ = std::fs::remove_dir_all(&into);
         std::fs::create_dir_all(&into).expect("creating the source directory");
+        // Not the tarball's owner: unpacked as root in a rootless container,
+        // that leaves files its host user cannot delete.
         run(
             Command::new("tar")
+                .arg("--no-same-owner")
                 .arg("-xJf")
                 .arg(&tarball)
                 .arg("-C")
@@ -279,6 +451,45 @@ mod ffmpeg {
             "tar",
         );
         into.join(format!("ffmpeg-{VERSION}"))
+    }
+
+    fn is_pinned(tarball: &Path) -> bool {
+        let bytes =
+            std::fs::read(tarball).unwrap_or_else(|e| panic!("reading {}: {e}", tarball.display()));
+        hex(&Sha256::digest(&bytes)) == SHA256
+    }
+
+    /// The release, fetched with `curl` unless a whole copy is already there.
+    /// Fetched beside its name and renamed once its hash matches: a build
+    /// killed mid-download (an editor's `cargo check`, say) leaves no half
+    /// file to be refused on every later run.
+    fn download(out: &Path) -> PathBuf {
+        let path = out.join(format!("ffmpeg-{VERSION}.tar.xz"));
+        if path.exists() && is_pinned(&path) {
+            return path;
+        }
+        let part = out.join(format!("ffmpeg-{VERSION}.tar.xz.part"));
+        run(
+            Command::new("curl")
+                .args([
+                    "--fail",
+                    "--silent",
+                    "--show-error",
+                    "--location",
+                    "--retry",
+                    "3",
+                    "--output",
+                ])
+                .arg(&part)
+                .arg(URL),
+            "curl",
+        );
+        assert!(
+            is_pinned(&part),
+            "{URL} did not give the pinned FFmpeg {VERSION} tarball"
+        );
+        std::fs::rename(&part, &path).expect("naming the downloaded tarball");
+        path
     }
 
     fn run(command: &mut Command, what: &str) {

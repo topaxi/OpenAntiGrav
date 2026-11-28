@@ -7,11 +7,13 @@ stereo and 280 mono), and the audio stream of every `.PMF` movie (560 or 744
 bytes a block, [pmf.md](pmf.md#audio-framing)). Pulse PS2 does not use it: its
 music and voice are PCM ([ps2-audio.md](ps2-audio.md)).
 
-It is the one game-audio codec still decoded out of process, by `ffmpeg`
-([ADR-0019](../architecture/adr/0019-atrac3plus-out-of-process.md),
-`oag_music::at3`). Without `ffmpeg` (Android, the browser, a desktop without
-it) Pulse and Pure play no music. This page is the census of what could
-replace it.
+Linux, Android, iOS and Windows (MinGW) builds decode it in process with
+FFmpeg's `libavcodec` ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md),
+`oag_music::at3`, [below](#libavcodec-in-process)). macOS and Windows built with
+MSVC still run the `ffmpeg` executable
+([ADR-0019](../architecture/adr/0019-atrac3plus-out-of-process.md)), and without
+it, or in the browser, Pulse and Pure play no music. The census below is how the
+choice was made.
 
 ## Census of decoders, 2026-11-19, revised 2026-11-28
 
@@ -149,11 +151,33 @@ The same comparison judges any later candidate decoder.
 
 ## libavcodec in process
 
-Trialled 2026-11-28: FFmpeg's `libavcodec` can replace the child process for ATRAC3+. On x86-64
-Linux it is bit-identical to `ffmpeg` on every stream the four PSP discs ship
-(confidence 98); on Android, Windows and wasm it is within 1 LSB. It is
-**trialled, not wired**: `crates/avcodec` (`oag-avcodec`) is behind the
-`libavcodec` feature, off by default, and nothing in the game links it.
+FFmpeg's `libavcodec` decodes ATRAC3+ in the game's process. On x86-64 Linux it is
+bit-identical to `ffmpeg` on every stream the four PSP discs ship (confidence 98);
+on Android, Windows and wasm it is within 1 LSB. Trialled and wired 2026-11-28
+([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)).
+
+### Wiring
+
+`oag-music` depends on `oag-avcodec` (its `libavcodec` feature) on Linux, Android,
+iOS and Windows (MinGW); its `build.rs` sets `cfg(oag_libavcodec)` for the same
+list. `oag_music::at3` decodes an ATRAC3+ RIFF (told apart by its subformat GUID)
+through `oag_music::inprocess` into the same cache the child writes, and tries the
+child when that fails. A movie's track goes the same way (`at3::decode_frames`).
+`prefetch` converts the sounds even with no `ffmpeg` installed.
+
+Checked 2026-11-28 with `ffmpeg` off `PATH` and empty caches:
+
+| Run | Decoded in process |
+| --- | --- |
+| Pulse PSP EU, Linux, `--screenshot --menu-page main` | `Intro.PMF`'s track (3,543,040 interleaved samples) and `frontend1.at3` (2,613,248) |
+| Pulse PSP EU, Galaxy S21 (APK, `--no-audio`) | the same two, then the front-end music loops; read plus decode of `frontend1.at3` 85.8 ms |
+
+Each is a `debug` line from `oag_music::at3` (the app's log file on Android):
+`decoded N samples with libavcodec in process into ...`.
+
+The ground truth, `crates/music/tests/atrac3p_ground_truth.rs`, compares the
+in-process decode with `at3::decode_with_ffmpeg` over every stream, and runs
+`at3::decode` again with an empty `PATH`.
 
 ### Build route
 
@@ -161,12 +185,21 @@ Linux it is bit-identical to `ffmpeg` on every stream the four PSP discs ship
   `1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433`; its
   detached signature verifies against the FFmpeg release key
   `FCF986EA15E6E293A5644F10B4322F04D67658D8`. Unmodified. `build.rs` takes it
-  from `OAG_FFMPEG_TARBALL` or downloads it with `curl`, and checks the hash
-  either way.
+  from `OAG_FFMPEG_TARBALL` or downloads it with `curl` (to a part file, renamed
+  once whole), and checks the hash either way.
+- **Environment**: `OAG_FFMPEG_CACHE_DIR` keeps the finished build, keyed by the
+  hash, target, compiler and every configure argument, so another target
+  directory or a CI run reuses it. `OAG_FFMPEG_SOURCE_DIR` builds a source tree
+  of the player's own, unchecked (the LGPL's relinking). `OAG_NASM` names the
+  assembler.
+- **Needs**: a C compiler, `make`, `tar` with xz, `curl`, and NASM on x86-64.
+  Without NASM it warns; without the rest it fails.
 - **Configure**: `--disable-everything --disable-programs --disable-doc
   --disable-network --disable-autodetect --disable-avformat --disable-avfilter
   --disable-avdevice --disable-swscale --disable-swresample --disable-debug
-  --enable-static --disable-shared --enable-pic --enable-decoder=atrac3p`.
+  --enable-static --disable-shared --enable-pic
+  --enable-decoder=atrac3p,binkaudio_dct,binkaudio_rdft`, plus
+  `--disable-arm-crc --disable-pmull` (below).
   `--enable-gpl`, `--enable-nonfree` and `--enable-version3` are never passed,
   and configure reports "LGPL version 2.1 or later".
 - **FFI**: a C shim (`crates/avcodec/shim/oag_av.c`) owns every FFmpeg struct,
@@ -204,7 +237,8 @@ interleaved samples and `Intro.PMF`'s audio 3,543,040.
 **Bit-identity on x86 needs the x86 assembly, so it needs NASM at build
 time.** Built with `--disable-x86asm`, or with `av_force_cpu_flags(0)`, 1,656
 samples of `frontend1.at3` and 2,024 of `Intro.PMF` differ, each by 1. Without
-NASM `build.rs` warns and builds the C paths. The trial used NASM 3.02.
+NASM `build.rs` warns and builds the C paths, and the ground truth then asks for
+1 LSB only (`oag_avcodec::HAS_ASSEMBLY`). Measured with NASM 3.02.
 
 Other targets, each against the same Linux child's PCM (Pulse PSP EU, 104
 streams, 364,765,184 samples):
@@ -229,6 +263,31 @@ would use the same NEON, which was not measured. To repeat it elsewhere, run
 the ground truth with `OAG_AVCODEC_DUMP=<dir>` (writes each stream's bare
 blocks and the child's PCM) and decode them on the target with the
 `decode_blocks` example.
+
+### Windows with MSVC
+
+Not wired: `release.yml` builds Windows natively with MSVC, and FFmpeg's
+configure is a shell script that job cannot run. Cross-built from Linux with
+`cargo xwin build -p oag-avcodec --features libavcodec --target
+x86_64-pc-windows-msvc` (`clang-cl`, `lld-link`, `llvm-lib`; 2026-11-28) it
+links, and the first 20 Pulse PSP EU streams decode under Wine with the same
+differences from the Linux child as MinGW's (14 streams, 1,598 samples, 1 LSB).
+The `build.rs` MSVC arm is that route and refuses a native build. Covering the
+shipped zip means moving the release's Windows job to a Linux cross-build, or
+giving a Windows runner a POSIX shell, `make` and the MSVC environment; neither
+was tried.
+
+### A GPL header in an LGPL build
+
+`libavutil/aarch64/crc.S` of FFmpeg 9.1 says GPL v2 or later in its header, with
+no "Lesser", and a `--disable-everything` LGPL configuration compiles it on every
+aarch64 target (Android, iOS, arm64 Linux). Its code is all under
+`HAVE_ARM_CRC` and `HAVE_PMULL && HAVE_EOR3`, so `--disable-arm-crc
+--disable-pmull` leave `crc.o` with no symbol (`llvm-nm`, 2026-11-28); both only
+speed up a checksum no decoder here computes. `build.rs` fails on any other
+compiled source whose header says GPL. The x86-64 build has none. FFmpeg's
+`LICENSE.md` does not list the file, so it may be a header mistake upstream;
+filing it is the maintainer's call.
 
 ### Web
 
@@ -257,7 +316,7 @@ the target); they were run by hand.
 
 ### Sizes
 
-Static libraries (`atrac3p` only), and what linking adds to a stripped
+Static libraries (the trial's, `atrac3p` only), and what linking adds to a stripped
 release binary (`decode_blocks` with the feature against without it):
 
 | Target | `libavcodec.a` | `libavutil.a` | Linked, added |
@@ -266,6 +325,10 @@ release binary (`decode_blocks` with the feature against without it):
 | Android arm64 | 691,592 | 1,150,520 | 901,720 |
 
 FFmpeg's configure and make take 19 s on 24 threads.
+
+The game itself, `oag-game` built with the `dist` profile for x86-64 Linux and
+stripped, grows from 59,176,312 to 60,386,464 bytes (+1,210,152) with the three
+audio decoders linked (2026-11-28).
 
 What each further decoder adds on top (bytes; `libavutil.a` does not move):
 
@@ -276,30 +339,28 @@ What each further decoder adds on top (bytes; `libavutil.a` does not move):
 | `bink` (video) | 107,434 | 78,120 | 75,954 | 51,560 |
 | `binkaudio_rdft` and `binkaudio_dct` | 11,308 | 5,656 | 10,062 | 5,216 |
 
-The `stretch` feature adds `h264` and the Bink audio pair, and
-`crates/avcodec/tests/stretch_ground_truth.rs` compares them on x86-64:
-`Intro.PMF`'s first H.264 picture (480x272) and the whole first audio track of
-HD's `studioliverpool.bik` (`binkaudio_dct`, 852,480 samples) are identical to
-the child's. MPEG-2 and Bink video were sized, not decoded.
+The Bink audio pair is in every build; every audio track HD ships is identical
+to the child's ([bik.md](bik.md#audio-packets)). The `stretch` feature adds
+`h264`, and `crates/avcodec/tests/stretch_ground_truth.rs` finds `Intro.PMF`'s
+first picture (480x272) identical. MPEG-2 and Bink video were sized, not
+decoded.
 
 ### Not measured
 
-Windows with MSVC (what `release.yml` builds), macOS, iOS (not built: the
-feature stays off there, as an optional per-target dependency allows), an
+macOS (not built for), iOS (wired, never built or run: no toolchain), an
 `aarch64` Linux desktop, and PCM against Sony's own decoder beyond what
 [the PS2 referee](#which-decoder-is-right-the-ps2-recordings-referee) says of
 FFmpeg.
 
 ## What is decided and what is open
 
-- ATRAC3+ stays on `ffmpeg`, and a missing `ffmpeg` is a `warn` naming Pulse's
-  and Pure's music (`oag_music::at3`).
-- **Open, a maintainer decision**: wait for a fixed Rust port, allow a published
-  patched fork (which "linked unmodified" does not cover), link FFmpeg's
-  `libavcodec` or a standalone C++ decoder, or port carta5 under its ISC licence
-  given its unstated provenance, after measuring it against FFmpeg.
-- `libavcodec` in process is measured
-  ([above](#libavcodec-in-process)).
-  [ADR-0019](../architecture/adr/0019-atrac3plus-out-of-process.md) rejected it
-  "for now": FFI in a workspace that denies `unsafe_code`, and a build-time
-  dependency on every platform.
+- ATRAC3+ is decoded by `libavcodec` in process on Linux, Android, iOS and
+  Windows (MinGW), and by the `ffmpeg` child elsewhere
+  ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)).
+  A missing `ffmpeg` where the child is needed is a `warn` naming Pulse's and
+  Pure's music (`oag_music::at3`).
+- Open: macOS, Windows with MSVC, the iOS dynamic framework (the build links
+  statically and has never run), and the web
+  ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)).
+- The Rust ports above stay rejected, and a port of our own is ruled out by
+  [ADR-0024](../architecture/adr/0024-in-process-codecs-and-ffmpeg-as-a-last-resort.md).

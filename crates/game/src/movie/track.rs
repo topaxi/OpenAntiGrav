@@ -65,9 +65,8 @@ const ATRAC3PLUS_FRAME_HEADER_LEN: usize = 8;
 /// so far, and the "how to get to PCM" that differs between them.
 enum MovieAudioKind {
     /// ATRAC3+ blocks, headers off, back to back - exactly what
-    /// [`oag_music::at3::riff`] wants for its `data` chunk. Decoded through
-    /// `ffmpeg` and cached, because nothing in this workspace decodes
-    /// ATRAC3+ itself.
+    /// [`oag_music::at3::riff`] wants for its `data` chunk. Decoded and cached
+    /// by [`oag_music::at3`].
     Atrac3Plus { blocks: Vec<u8>, block_align: u16 },
     /// Already-decoded interleaved 16-bit PCM: the PS2's `.PSS` track, which
     /// carries no compression at all (see `oag_video::pss`'s "format 1 is
@@ -83,8 +82,8 @@ enum MovieAudioKind {
 
 /// A movie's audio track, held until playback wants it decoded.
 ///
-/// Held rather than decoded on the spot because the ATRAC3+ path shells out to
-/// `ffmpeg` and lands in a **different** cache from the one the pictures use -
+/// Held rather than decoded on the spot because the ATRAC3+ decode costs time
+/// and lands in a **different** cache from the one the pictures use -
 /// see [`oag_source::cache::default_audio_cache_dir`] - and [`super::open`] is given
 /// only the movie cache. Keeping the two apart is also what lets `--prefetch`
 /// and the viewer open a movie without ever paying for its sound. The PS2 path
@@ -204,17 +203,16 @@ impl MovieAudio {
 
     /// Decodes the track to interleaved PCM.
     ///
-    /// The ATRAC3+ case shells out to `ffmpeg` and the cache; the PCM case is
-    /// already decoded (there is no codec) and this just clones it; the
-    /// container case shells out to `ffmpeg` the same way ATRAC3+ does, but
-    /// pointed at the container's own cached file instead of a wrapper this
-    /// project builds - see [`container_audio::decode`].
+    /// The ATRAC3+ case goes through [`oag_music::at3`] and its cache; the PCM
+    /// case is already decoded (there is no codec) and this just clones it; the
+    /// container case decodes the container's own cached file - see
+    /// [`container_audio::decode`].
     ///
     /// # Errors
     ///
-    /// As [`oag_music::at3::decode_frames`]: an `ffmpeg` that is absent or fails,
-    /// or a cache file that will not write or read back. Never fails for a
-    /// PCM track.
+    /// As [`oag_music::at3::decode_frames`]: a decode that fails (in process and
+    /// then through `ffmpeg`), or a cache file that will not write or read back.
+    /// Never fails for a PCM track.
     pub fn decode(&self, cache_dir: &Path) -> Result<at3::Pcm> {
         match &self.kind {
             MovieAudioKind::Atrac3Plus {

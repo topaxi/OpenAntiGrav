@@ -7,6 +7,7 @@
 #include <libavutil/channel_layout.h>
 #include <libavutil/cpu.h>
 #include <libavutil/error.h>
+#include <libavutil/log.h>
 #include <libavutil/mem.h>
 
 struct oag_av {
@@ -41,9 +42,13 @@ struct oag_av *oag_av_open(const char *name, int channels, int sample_rate,
                            int block_align, const uint8_t *extradata,
                            int extradata_size, int *err)
 {
-    const AVCodec *codec = avcodec_find_decoder_by_name(name);
+    const AVCodec *codec;
     struct oag_av *d;
 
+    /* Every failure comes back as a return code, which Rust reports; the
+       library's own lines would go to a stderr nobody reads. */
+    av_log_set_level(AV_LOG_QUIET);
+    codec = avcodec_find_decoder_by_name(name);
     if (!codec) {
         *err = AVERROR_DECODER_NOT_FOUND;
         return NULL;

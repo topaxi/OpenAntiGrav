@@ -56,7 +56,7 @@ TEXT_FILES = {
     "LGPL-2.1+": "LGPL-2.1",
 }
 # A text kept though nothing linked today needs it, so that a dependency under it adds no
-# file: the ATRAC3+ decoder is LGPL.
+# file.
 KEPT_TEXTS = {"LGPL-2.1"}
 
 # Licences that ask the recipient be told where the exact source is: their source address is
@@ -67,6 +67,16 @@ SOURCE_OFFERED = ("MPL", "LGPL", "EPL", "CDDL")
 # file under the repository root shown whole; `texts` are ids with a file in `licences/`;
 # `with` is a crate whose targets it ships on, `only` narrows those.
 BUNDLED = [
+    {
+        "name": "FFmpeg 9.1 (libavcodec, libavutil)",
+        "license": "LGPL-2.1-or-later",
+        "copyright": ["Copyright (c) the FFmpeg developers, https://ffmpeg.org"],
+        "notice": "licences/FFmpeg-NOTICE.txt",
+        "texts": ["LGPL-2.1-or-later"],
+        # Linked from the tarball `oag-avcodec`'s build script pins; the targets
+        # that depend on it are the ones that link it.
+        "with": "oag-avcodec",
+    },
     {
         "name": "PromptFont",
         "license": "OFL-1.1",

@@ -1294,7 +1294,7 @@ a 0.223 peak in the tap, exactly 0.75.
 
 | Title | Effects | Music |
 | --- | --- | --- |
-| Pulse PSP | menus, race | **absent**: ATRAC3+, decoded by `ffmpeg` into a file cache natively |
+| Pulse PSP | menus, race | **absent**: ATRAC3+, which native builds decode through `libavcodec` or `ffmpeg` into a file cache |
 | Pure | not booted in a browser | absent, the same codec |
 | Pulse PS2 | front end (race not tried) | front end: soundtrack track 0, in process as natively (45 s tap, -18.5 dBFS, 0 under-runs) |
 | HD / Fury | menus, race | front end and race, MP3 through `symphonia` in process |
@@ -1519,9 +1519,10 @@ them (2026-11-28); no mod was exercised there.
   packages ("Packages"); no race has been run from one in a browser. The
   split-screen recording path (`scene/split_record.rs`) still spawns a scoped
   thread, which a browser refuses.
-- **Pulse's and Pure's music.** ATRAC3+ (and RIFF-wrapped ATRAC9) decodes
-  through `ffmpeg` into a file cache, and a page can run neither; no Rust
-  ATRAC3+ decoder exists and that decision is deferred. Logged once, never
+- **Pulse's and Pure's music.** ATRAC3+ decodes through FFmpeg's `libavcodec`
+  or `ffmpeg` into a file cache, and the web build has neither: it is the one
+  target `libavcodec` is not linked on
+  ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)). Logged once, never
   faked ("Sound").
 - **Sound in Firefox and WebKit, and on a real output device.** The worklet ran
   in headless Chromium on its fake sink only.
