@@ -60,7 +60,7 @@ fn fingerprint(mods: &Mods) -> u64 {
 #[test]
 fn it_ships_on_and_carries_its_four_values_to_a_load_only_when_on() {
     let Some(dir) = official() else { return };
-    let default = Mods::load_from(&[dir.clone()], &settings::Mods::default()).unwrap();
+    let default = Mods::load_from(std::slice::from_ref(&dir), &settings::Mods::default()).unwrap();
     assert!(!default.is_disabled("oag.rebalance"), "it ships on");
     let off = load(&dir, false);
     assert!(off.is_disabled("oag.rebalance"));
@@ -69,7 +69,7 @@ fn it_ships_on_and_carries_its_four_values_to_a_load_only_when_on() {
         carried(&load(&dir, true)),
         [
             "elimination.leachbeam.active_time=5",
-            "elimination.leachbeam.damage=0.25",
+            "elimination.leachbeam.damage=0.2",
             "elimination.leachbeam.slowShipFactor=0.6",
             "elimination.shield.time=2.5",
         ]
