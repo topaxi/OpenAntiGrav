@@ -2,7 +2,7 @@
 status: blocked-maintainer
 titles: [pulse, pure, hd]
 updated: 2026-11-28
-summary: "ATRAC3+ and Bink audio still decode through ffmpeg; the Rust port decodes wrongly; the maintainer is weighing libavcodec for audio, video and the other codecs"
+summary: "ATRAC3+ and Bink audio still need ffmpeg; the Rust port decodes wrongly; the maintainer is weighing libavcodec instead"
 difficulty: hard (70)
 ---
 
