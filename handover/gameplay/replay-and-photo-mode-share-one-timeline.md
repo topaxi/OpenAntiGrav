@@ -107,8 +107,12 @@ with `OAG_SWEEP=1 OAG_SWEEP_TITLE=<title>`.
     [ADR-0099](../../docs/architecture/adr/0099-a-run-context-and-an-activity-stack-own-navigation.md). The run
     context owns the launch slots and the tournament (`crates/game/src/app/run_context.rs`); one activity stack
     (`crates/game/src/app/activity_stack.rs`) replaced `Session::stage`, `suspended_race`, `parked_menu` and
-    `return_to_replays`. **Step 5 is open**: measure resident memory with two race scenes held (the finished leg
-    under its replay) on the Steam Deck and a phone; if it does not fit, the held race drops its GPU scene.
+    `return_to_replays`. WATCH from REPLAYS over a paused split race resumes it to the bit
+    (`replay_viewer_ground_truth::a_race_paused_under_the_menus_survives_a_watch_from_replays`).
+    **Step 5 is measured and HD fails on the phone**: the S21 kills the app for low memory while it loads the
+    replay over a held HD/Fury race (3 of 3); Pulse fits, HD fits on the desktop (+1.6 GiB). **Open: ADR-0099's
+    fallback** (the held entry drops its GPU scene) or another lever; numbers and the command in
+    [memory](../../docs/architecture/memory.md), "After: the race held".
 - **Stage 4 landed** ([the replay file](../../docs/formats/replay-file.md), "The pose track"): `POSE`, every
   craft refined to 0.05 unit and 0.5 degree, captured a segment at a time. 156 to 176 B a craft a second at Venom on all
   five titles (Phantom, first 6,000 ticks: 197 to 263; 4.5 percent over the ADR's Venom row: the sweep stored no key index), a respawn bounded to the same error on all five,
