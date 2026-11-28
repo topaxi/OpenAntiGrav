@@ -120,7 +120,8 @@ Method, over all 48 pairs of Pulse PSP EU and Pulse PS2 EU: decode each PSP
 stream with `ffmpeg` and with `atrac3p-decoder2` as published; bring the PS2 PCM
 to 44,100 Hz (music: polyphase 147/160, `scipy.signal.resample_poly`; voice:
 already 44,100, left channel); align by the cross-correlation peak and fit one
-gain per stream. Music pairs by duration, voice by best correlation, each a
+gain per stream (both fitted on `ffmpeg`'s output; a gain a few percent off
+could not make gaps of this size). Music pairs by duration, voice by best correlation, each a
 bijection. All sixteen music tracks align at the same lag, -2,162 samples, at
 correlation 0.965 to 0.996; voice correlates 0.493 to 0.985, the PSP and PS2
 voice edits differing. A block counts where at least one decoder's error energy
