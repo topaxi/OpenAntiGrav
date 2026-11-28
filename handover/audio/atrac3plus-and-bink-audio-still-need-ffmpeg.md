@@ -2,7 +2,7 @@
 status: blocked-maintainer
 titles: [pulse, pure, hd]
 updated: 2026-11-28
-summary: "ATRAC3+ (Pulse, Pure) and Bink audio (HD movies) still decode through ffmpeg; the Rust port decodes wrongly, so the next step is a maintainer decision"
+summary: "ATRAC3+ and Bink audio still decode through ffmpeg; the Rust port decodes wrongly; the maintainer is weighing libavcodec for audio, video and the other codecs"
 difficulty: hard (70)
 ---
 
@@ -21,7 +21,26 @@ GitHub #26 (no music in Pulse without `ffmpeg`) and Android are what is left.
   its fork `atrac3p-decoder2` 0.2.1 links but gives wrong PCM. One fault is
   located (a shift precedence bug in `waves_synth`), at least one more is not.
   Numbers: `docs/formats/atrac3plus.md`, "The Rust port, measured 2026-11-28".
-  Neither crate's authors have been told (the fork has issues disabled).
+  The PS2 disc's PCM of the same recordings sides with `ffmpeg` (same page,
+  "Which decoder is right"); use that comparison on any later candidate.
+  Neither crate's authors have been told (the fork has issues disabled), and
+  filing it is the maintainer's call. The report to send: "`waves_synth` in
+  `src/decoder.rs` computes `start_pos << 2 - reg_offset as i32`, which is
+  `start_pos << (2 - reg_offset)`: it panics in debug and gives wrong PCM in
+  release; it should be `(start_pos << 2) - reg_offset`. At least one more
+  fault gives wrong PCM in blocks without tones."
+- **`libavcodec` linked in process, the maintainer's points (2026-11-28)**, not
+  yet a decision and nothing built:
+  - the case is stronger for video than for ATRAC3+: one dependency would cover
+    H.264 (`.PMF`), MPEG-2 (`.PSS`), Bink video and audio, and ATRAC3+;
+  - patents are not a blocker: it is a third-party library thousands of projects
+    ship, react if a problem appears;
+  - it might also replace codecs already linked or vendored. Those are
+    `symphonia` (MP3, FLAC, Vorbis, Ogg, AAC, MP4), `opus-rs`, `atrac9dec`
+    (vendored, patched) and `re_rav1d` (the AV1 cache). Not checked against a
+    build: what that costs where those work today, since they are pure Rust and
+    reach web and iOS, and the iOS build would leave an LGPL `libavcodec` out.
+  Adopting it would supersede or revise ADR-0008, 0017, 0019 and 0024.
 - **Decision for the maintainer**, any of:
   - keep ATRAC3+ on `ffmpeg` and report the fault upstream;
   - allow a published, patched fork of the Rust port (needs every fault found
@@ -45,6 +64,9 @@ GitHub #26 (no music in Pulse without `ffmpeg`) and Android are what is left.
 
 ## Next Steps
 
+0. If `libavcodec`: first a trial, before any ADR. Build it with only the
+   decoders needed and decode one stream of each kind on Linux, Android and web
+   (web is the unknown). Then compare size and PCM with today's.
 1. Get the maintainer's answer. If it is carta5, also get **explicit approval
    before executing its code**: the sandbox refused running the downloaded
    JavaScript once already. With that approval, decode Pulse's `frontend1.at3`
