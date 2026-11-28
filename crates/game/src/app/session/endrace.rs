@@ -563,7 +563,7 @@ impl Session {
                     endrace.view_results_again();
                 }
             }
-            MenuOption::WatchReplay => self.watch_last_race(),
+            MenuOption::WatchReplay | MenuOption::ContinueReplay => self.watch_last_race(),
             MenuOption::RaceAgain => {
                 // A LAN race ended on its server; a rematch is the lobby's, so the menus come back.
                 if self.net.is_some() {

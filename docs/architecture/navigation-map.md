@@ -120,7 +120,7 @@ directly.
 | LAN / online | `launch_lan_race` (`lan.rs:735`), `advance_online` | `net` |
 | launch keys | `launch_keyed` | ends the pending run, `race_options` |
 | WATCH, a shot | `watch_path` or `begin_shot` (`shot_open.rs`) -> `start_watching` (`replays.rs`) | `watching`; `watch_path` ends the pending run and starts the watch's own, whose `origin` is the REPLAYS page; clears the run's `pending_event` and `pending_card` |
-| WATCH REPLAY | `watch_last_race` -> `rewatch_path` (`replays.rs`), no load; else `watch_path` | ends the pending run; the watch stage's own run has `origin` `Pop`. Falls back to `watch_path` (a load, the finished race's scene shed) for a network race, a build with no photo keeper (the web) or a recording the viewer refuses over the finished race's setup |
+| WATCH REPLAY, CONTINUE REPLAY | `watch_last_race` -> `rewatch_path` (`replays.rs`), no load; else `watch_path` | the second word is the same row once the viewer was left part way, and plays on from that tick ([replays](../ui/replays.md#continue-replay)); ends the pending run; the watch stage's own run has `origin` `Pop`. Falls back to `watch_path` (a load, the finished race's scene shed) for a network race, a build with no photo keeper (the web) or a recording the viewer refuses over the finished race's setup |
 
 `launch_race` **drops a paused race** before it loads (`drop_paused_race`): a
 race paused behind the menus does not survive a new launch. A replay watch is

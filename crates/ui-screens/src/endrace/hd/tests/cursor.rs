@@ -371,3 +371,49 @@ fn watch_replay_is_a_copy_of_view_again_one_step_down() {
     let ordered = crate::endrace::hd::hd_screen_order(&menu, &layout);
     assert_eq!(ordered.options().last(), Some(&MenuOption::WatchReplay));
 }
+
+/// A watch left part way words the same row CONTINUE REPLAY: the same box and label place, the
+/// cursor kept on it, and back to WATCH REPLAY when there is nothing to continue.
+#[test]
+fn the_replay_row_reworded_keeps_its_box_and_its_cursor() {
+    let mut menu = EndRaceMenu::new(
+        vec![
+            MenuOption::ReturnToMenu,
+            MenuOption::ViewResultsAgain,
+            MenuOption::WatchReplay,
+        ],
+        None,
+    );
+    menu.select(2);
+    let layout = super::menu_layout();
+    let rect = |menu: &EndRaceMenu| {
+        hd_menu_targets(menu, &layout)
+            .iter()
+            .find(|t| t.index == 2)
+            .map(|t| t.rect)
+    };
+    let before = rect(&menu);
+
+    menu.offer_continue(true);
+    assert_eq!(menu.selected(), Some(MenuOption::ContinueReplay));
+    assert!(before.is_some() && rect(&menu) == before, "{before:?}");
+    let layers = hd_menu_draw_list(
+        &menu,
+        &layout,
+        &skin(),
+        &Frame::default(),
+        &strings(),
+        None,
+        false,
+        &|_| None,
+    );
+    assert!(
+        layers
+            .body
+            .iter()
+            .any(|draw| matches!(draw, Draw::Text { text, .. } if text == "CONTINUE REPLAY"))
+    );
+
+    menu.offer_continue(false);
+    assert_eq!(menu.selected(), Some(MenuOption::WatchReplay));
+}
