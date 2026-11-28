@@ -84,6 +84,30 @@ impl Scene {
     /// seat missed a frame. Retired here on every one-seat window's frame, the split window's
     /// seats lost their camera histories (no motion, so no blur) and HD's and Omega's
     /// adaptation every frame.
+    /// Forgets what this scene carried over from the race it last drew, for a race started over
+    /// on it (a finished race watched again from its end menu, `docs/ui/replays.md`): every
+    /// camera's history (motion, jitter, the upscaler's record), the split seats, and HD's,
+    /// Omega's and 2048's adapted exposure, which settles on the next frame as a new scene's
+    /// first frame does.
+    pub fn start_over(&mut self, queue: &wgpu::Queue) {
+        if let Some(hd) = &self.hd {
+            hd.settle_again();
+        }
+        if let Some(omega) = &self.omega {
+            omega.settle_again(queue);
+        }
+        if let Some(wo) = &self.wo {
+            wo.settle_again();
+        }
+        for history in &self.histories {
+            history.forget();
+        }
+        for drawn in &self.seat_drawn {
+            drawn.set(None);
+        }
+        self.split_live.set(false);
+    }
+
     pub(super) fn retire_split_histories(&self) {
         if self.split_live.replace(false) {
             // HD's, Omega's and 2048's per-seat adaptation goes with them (`split_exposure`).

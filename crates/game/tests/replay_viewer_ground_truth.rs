@@ -652,6 +652,22 @@ fn hd_end_of_race_menu_watches_the_race_just_finished() {
     assert_eq!(profile.replays().len(), 1, "the race just flown, in auto/");
     let last = states.last().expect("state lines");
     assert_eq!(text(last, "stage"), Some("race"), "{last}");
+    // The recording is the race just finished: the watch is built from it, with no load
+    // (`docs/ui/replays.md`, "WATCH REPLAY without a load").
+    let raced = states
+        .iter()
+        .position(|state| text(state, "stage") == Some("race"))
+        .expect("the race");
+    let watched = states
+        .iter()
+        .position(|state| text(state, "replay") == Some("playing"))
+        .expect("the watch");
+    assert!(
+        states[raced..watched]
+            .iter()
+            .all(|state| text(state, "stage") != Some("loading")),
+        "WATCH REPLAY loaded the race again"
+    );
     assert!(
         states
             .iter()

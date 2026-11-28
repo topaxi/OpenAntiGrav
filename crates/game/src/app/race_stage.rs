@@ -13,6 +13,7 @@ pub(crate) mod endrace_touch;
 pub(crate) mod ghost;
 pub(crate) mod hd_loyalty;
 mod medal_message;
+pub(crate) mod rewatch;
 
 /// A race, and everything only it needs.
 pub(crate) struct RaceStage {
@@ -29,10 +30,10 @@ pub(crate) struct RaceStage {
     pub(crate) hud: Option<Box<crate::hud_overlay::Overlay>>,
     /// The results table, drawn once the race has one.
     ///
-    /// Not an `Option`, unlike the HUD: that one needs a layout off the disc and
-    /// there may be none, where this needs only a font and
-    /// `oag_ui::font::Atlas::build` always answers with the built-in 5x7 set.
-    pub(crate) scoreboard: Box<crate::scoreboard::Overlay>,
+    /// Always built (it needs only a font, and `oag_ui::font::Atlas::build` always answers
+    /// with the built-in 5x7 set); `None` only while a watch of this finished race has it
+    /// ([`Self::rewatch`]).
+    pub(crate) scoreboard: Option<Box<crate::scoreboard::Overlay>>,
     /// The start-line countdown's own `<Mode3D>` model, or `None` when this
     /// mode's layout carries no `Cockpit321Go` widget to place it by - see
     /// `crate::hud_countdown`.
@@ -199,6 +200,12 @@ pub(crate) struct RaceStage {
     /// result, a ghost or a recording, and its end raises the stats screen
     /// (`session::benchmark`).
     pub(crate) benchmark: Option<Box<crate::benchmark::Live>>,
+    /// What this race keeps of its load to be watched again from its end menu without one
+    /// ([`Self::rewatch`]); `None` on a stage that is itself such a watch.
+    pub(crate) rewatch: Option<Box<rewatch::Rewatch>>,
+    /// Whether this stage is a watch built by [`Self::rewatch`], whose scene and overlays go back
+    /// to the race under it when it is popped ([`Self::take_back`]).
+    pub(crate) rewatched: bool,
 }
 
 impl Drop for RaceStage {
@@ -772,19 +779,21 @@ impl RaceStage {
         viewport: (f32, f32, f32, f32),
         target_size: (u32, u32),
     ) -> bool {
+        let Some(scoreboard) = self.scoreboard.as_mut() else {
+            return false;
+        };
         if let Some(done) = self.benchmark.as_ref().and_then(|live| live.done.as_ref()) {
             let say =
                 |id: &str, english: &str| done.strings.get_or_fallback(id, english).to_string();
             let list = crate::benchmark::screen::draw_list(
                 &done.report,
-                self.scoreboard.face(),
+                scoreboard.face(),
                 done.focus,
                 done.saved.as_deref(),
                 &say,
                 done.view,
             );
-            self.scoreboard
-                .draw_list(gpu.device(), gpu.queue(), encoder, view, &list, viewport);
+            scoreboard.draw_list(gpu.device(), gpu.queue(), encoder, view, &list, viewport);
             return true;
         }
         if let Some(endrace) = &mut self.endrace {
@@ -801,7 +810,7 @@ impl RaceStage {
         let Some(board) = self.race.core.results() else {
             return false;
         };
-        self.scoreboard.draw(
+        scoreboard.draw(
             gpu.device(),
             gpu.queue(),
             encoder,

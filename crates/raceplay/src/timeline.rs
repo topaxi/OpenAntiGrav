@@ -469,6 +469,13 @@ impl Keeper {
         }
     }
 
+    /// The setup, view and modules the race was started from: another race of the same load
+    /// starts from clones of them (a replay of this race watched from its end menu).
+    #[must_use]
+    pub fn setup(&self) -> (&SimSetup, &ViewSetup, &Prepared) {
+        (&self.setup, &self.view, &self.modules)
+    }
+
     /// As [`Timeline::keep`]: after every tick of the live race.
     pub fn keep(&mut self, race: &Race) {
         keep_in(&self.shared, race);

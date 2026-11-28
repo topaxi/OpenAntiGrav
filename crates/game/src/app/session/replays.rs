@@ -342,11 +342,16 @@ impl Session {
     /// The end-of-race menu's WATCH REPLAY row: the race just driven is written to `auto/` now
     /// (it would be on leaving) and opened in the viewer.
     ///
-    /// The finished race stays under the watch with its end screens and its run, but not its
-    /// scene: that is dropped before the recording's race loads, and the watch hands its own
-    /// back when it pops ([`Self::pop_watch`]). Two race scenes at once did not fit a phone
-    /// (`docs/architecture/memory.md`, "A finished race held under its replay (ADR-0099 step
-    /// 5)").
+    /// The recording is this race's own, so no load runs: the watch is a stage built from the
+    /// finished race's scene and overlays over a race started again from its setup
+    /// ([`RaceStage::rewatch`]), and the watch hands them back when it pops
+    /// ([`Self::pop_watch`]). Where that cannot be built (a network race, a build without the
+    /// photo keeper, a stage with no scene) or the viewer refuses it, the race is loaded from
+    /// the disc as a watch from REPLAYS is; the finished race then sheds its scene first, since
+    /// two race scenes at once did not fit a phone (`docs/architecture/memory.md`, "A finished
+    /// race held under its replay (ADR-0099 step 5)").
+    ///
+    /// [`RaceStage::rewatch`]: crate::app::race_stage::RaceStage::rewatch
     pub(crate) fn watch_last_race(&mut self) {
         let Stage::Race(stage) = self.stack.top_mut() else {
             return;
@@ -355,8 +360,20 @@ impl Session {
             error!("replays: this race left no recording to watch");
             return;
         };
-        let shed = stage.scene.take();
         info!("replays: WATCH REPLAY {}", path.display());
+        match self.rewatch_path(&path) {
+            Ok(true) => return,
+            Ok(false) => {}
+            Err(why) => {
+                error!("replays: {}: {why}", path.display());
+                self.replay_refused.insert(path, why);
+                return;
+            }
+        }
+        let Stage::Race(stage) = self.stack.top_mut() else {
+            return;
+        };
+        let shed = stage.scene.take();
         match self.watch_path(&path, Origin::Pop) {
             Ok(()) => {
                 if let Some(scene) = shed {
@@ -371,6 +388,95 @@ impl Session {
                 self.replay_refused.insert(path, why);
             }
         }
+    }
+
+    /// Opens the recording at `path`, made of the finished race on top, in the viewer over a
+    /// stage built from that race's drawn half ([`RaceStage::rewatch`]), with no load. `false`
+    /// leaves everything as it was, for the caller to load the race instead.
+    ///
+    /// # Errors
+    ///
+    /// The file does not read.
+    ///
+    /// [`RaceStage::rewatch`]: crate::app::race_stage::RaceStage::rewatch
+    fn rewatch_path(&mut self, path: &std::path::Path) -> Result<bool, String> {
+        let replay = std::fs::read(path)
+            .map_err(|e| e.to_string())
+            .and_then(|bytes| Replay::from_bytes(&bytes).map_err(|e| e.to_string()))?;
+        if self.net.is_some() {
+            return Ok(false);
+        }
+        let flags = crate::app::race_stage::rewatch::Flags {
+            scheme: self.scheme,
+            autopilot: self.autopilot,
+            autopilot_pilot: self.autopilot_pilot,
+            autopilot_skill: self.autopilot_skill,
+        };
+        let Stage::Race(held) = self.stack.top_mut() else {
+            return Ok(false);
+        };
+        let Some(keeper) = held.keeper.as_ref() else {
+            return Ok(false);
+        };
+        let (setup, view, modules) = keeper.setup();
+        let setup = Some((setup.clone(), view.clone(), modules.clone()));
+        let Some(mut watch) = held.rewatch(&self.gpu.queue, &self.settings, &flags) else {
+            return Ok(false);
+        };
+        // The frame a load draws behind its loading screen (`race_build::warm`): its HD
+        // exposure jump and its jitter phase are the viewer's first frame's starting point.
+        let extent = self.framebuffer.extent();
+        watch.warm_up(
+            &self.gpu,
+            self.framebuffer.view(),
+            self.framebuffer.allocation(),
+            (0.0, 0.0, extent.0 as f32, extent.1 as f32),
+            self.settings.graphics.fov,
+            self.settings.graphics.frustum_culling,
+            self.pvs_culling(),
+            self.anim_seconds,
+        );
+        // A watch is a run of its own, which pops back to this race when it ends.
+        self.end_run();
+        watch.run = crate::app::run_context::RunContext {
+            origin: Some(Origin::Pop),
+            ..crate::app::run_context::RunContext::default()
+        };
+        let watching = Watching {
+            replay: Box::new(replay),
+            path: path.to_path_buf(),
+            setup,
+            shot: None,
+            dropped: false,
+        };
+        match open_viewer(
+            &mut self.replay_refused,
+            self.settings.language.as_deref(),
+            &mut watch,
+            watching,
+        ) {
+            Ok(active) => {
+                if let Some(differ) = &active.mods_differ {
+                    self.notice = Some(super::shot_open::Notice::mods(differ));
+                }
+                self.viewer = Some(active);
+                self.shot_pending = false;
+            }
+            Err(e) => {
+                // Not the recorded race here: the drawn half goes back, and the load decides.
+                warn!("replays: the finished race cannot be watched without a load: {e:#}");
+                self.replay_refused.remove(path);
+                if let Stage::Race(held) = self.stack.top_mut() {
+                    held.take_back(&mut watch);
+                }
+                return Ok(false);
+            }
+        }
+        self.resume_race_music();
+        let run = Some(watch.run.id);
+        self.stack.push(Stage::Race(watch), run);
+        self.race_on_screen(None);
+        Ok(true)
     }
 
     /// Reads the recording at `path` and starts loading the race it was made in, as a run that
@@ -863,35 +969,39 @@ impl Session {
     /// `Origin::Pop`) is resumed. `false` leaves the session to open the menus: the watch was
     /// over them, or is the only entry.
     ///
-    /// A finished race popped back to has no scene ([`Self::watch_last_race`]): it takes the
-    /// watch's, built from its own recording, so the same circuit and grid. A watch that never
-    /// loaded has none to give, and the end screens then draw over no race.
+    /// A finished race popped back to takes back what its watch had of it
+    /// ([`Self::watch_last_race`]): its own scene and overlays from a watch built without a load,
+    /// or the loaded watch's scene, built from the race's own recording, so the same circuit and
+    /// grid. A watch that never loaded has none to give, and the end screens then draw over no
+    /// race.
     pub(crate) fn pop_watch(&mut self, origin: Option<Origin>) -> bool {
         let Some(watch) = self.pop_activity() else {
             return false;
         };
-        let mut scene = None;
-        if let Stage::Race(mut watched) = watch {
-            scene = watched.scene.take();
-            crate::app::race_build::drop_off_thread(watched);
-        }
+        let mut watched = match watch {
+            Stage::Race(watched) => Some(watched),
+            other => {
+                drop(other);
+                None
+            }
+        };
         if origin == Some(Origin::Pop)
             && let Stage::Race(held) = self.stack.top_mut()
         {
-            if held.scene.is_none() {
-                held.scene = scene.take();
-                if held.scene.is_none() {
-                    warn!("replays: the watch left no scene; the end screens draw over no race");
-                }
+            if let Some(watched) = watched.as_mut() {
+                held.take_back(watched);
             }
-            if let Some(scene) = scene {
-                crate::app::race_build::drop_off_thread(scene);
+            if held.scene.is_none() {
+                warn!("replays: the watch left no scene; the end screens draw over no race");
+            }
+            if let Some(watched) = watched {
+                crate::app::race_build::drop_off_thread(watched);
             }
             self.resumed();
             return true;
         }
-        if let Some(scene) = scene {
-            crate::app::race_build::drop_off_thread(scene);
+        if let Some(watched) = watched {
+            crate::app::race_build::drop_off_thread(watched);
         }
         false
     }
