@@ -221,7 +221,8 @@ recorded pose at the end and after a seek) and `..._stops_at_the_last_agreeing_s
 
 WATCH REPLAY follows VIEW RESULTS AGAIN on Pulse's `EndRace Menu` list and on HD/Fury's blocks, for a
 race that was recorded: it writes the file now and opens it. No original has the row
-(`offers_watch_replay`, `crates/game/src/app/race_stage/endrace.rs`).
+(`offers_watch_replay`, `crates/game/src/app/race_stage/endrace.rs`). Once the viewer is left part way the
+same row reads CONTINUE REPLAY ("CONTINUE REPLAY", below).
 
 **HD/Fury** authors one `<Block>` per option, so the row is a block of ours: `view_again`'s own box,
 look and label widget, one step further down, the step being the screen's own from `return_to_menu`
@@ -243,7 +244,7 @@ It is **not offered**:
 - on 2048, whose `EndRace` pages end in a strip of two icon tiles, not wired; Pure and Omega draw no
   end-of-race menu. There the REPLAYS page is the way in.
 
-**Leaving the viewer is back on the end menu it came from**, with the cursor on WATCH REPLAY: the
+**Leaving the viewer is back on the end menu it came from**, with the cursor on the replay row: the
 watch is pushed over the finished race on the activity stack and popped when it ends, a load that
 fails included ([ADR-0099](../architecture/adr/0099-a-run-context-and-an-activity-stack-own-navigation.md),
 decision 5). The finished race keeps its end screens and its run, and is not re-armed: its medal,
@@ -258,6 +259,39 @@ EXIT is back on the end menu, never on REPLAYS). A watch from REPLAYS over a pau
 split race leaves it as it was
 (`replay_viewer_ground_truth::a_race_paused_under_the_menus_survives_a_watch_from_replays`,
 Pulse PSP EU).
+
+### CONTINUE REPLAY
+
+A race writes one recording. The finished race keeps the file's path and, when the viewer is left, the
+tick it stood on (`RaceStage::recorded`, `race_stage::auto_replay::Recorded`), so a later press of the
+row opens the same file again: nothing new is written and nothing is loaded, as below. The row's word
+changes in place (`EndRaceMenu::offer_continue`, `MenuOption::ContinueReplay`), the cursor and its
+focus staying on it; the pointer and touch pick it as any row, HD's block being the same copy of
+`view_again`.
+
+- **It reads CONTINUE REPLAY** while the viewer was left past its first tick and before its last. Left
+  on the last tick (the end) or before it moved, it reads WATCH REPLAY and plays from tick 0.
+- **It plays on from that tick** (`Viewer::resuming_at`), whether the viewer was playing or paused when
+  left. The followed craft, the HUD switch and the speed are not carried: they are the viewer's own and
+  start as a new watch does.
+- **The opening pass builds up to that tick first**, so a late tick shows OPENING REPLAY for longer
+  than a watch from tick 0 does: up to the whole pass, 0.9 to 2.8 s for an 18,000 tick race in a
+  release build ([the replay timeline](../architecture/replay-timeline.md#cost)).
+- **A watch left while still opening** keeps the tick it was asked to play on from.
+- **Left from the end screens** (RACE AGAIN, NEXT RACE, RETURN TO MENU) the tick goes with the finished
+  race; a new race's row reads WATCH REPLAY.
+- **The web never has the row** (a race there is not recorded, `replays::WRITES`) and **a network race
+  has none** while its link is up. Where a watch is loaded from disc instead (no photo keeper, a
+  recording the finished race's setup refuses), the tick is passed to the load too: not run.
+
+Before this, the second press logged `this race left no recording to watch` and did nothing, the first
+having written the recording and disarmed it. Evidence: `drive_ground_truth::tournament::a_tournament_leg_watched_again_comes_back_to_its_next_race`
+(Pulse PSP EU) and `replay_viewer_ground_truth::hd_end_of_race_menu_watches_the_race_just_finished` (HD,
+the row clicked) leave the viewer about 300 ticks in, find CONTINUE REPLAY, press it and read the viewer
+within two ticks of where it was left, with no `stage=loading` line and no such log line. On HD
+(`target/debug`, headless, 2026-11-28, `--seed 7 --autopilot`) the picture at sim tick 302 after a
+resume from tick 241 reads the same HUD (212 km/h, 0.00.5) as an unbroken watch's, 0.5% of pixels
+differing; the seek's pre-roll settles the camera and effects, as any seek does.
 
 ### WATCH REPLAY without a load
 
