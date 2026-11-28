@@ -142,6 +142,144 @@ by less than the lossy encode already differs from the recording.
 
 The same comparison judges any later candidate decoder.
 
+## libavcodec in process, trial 2026-11-28
+
+FFmpeg's `libavcodec` can replace the child process for ATRAC3+. On x86-64
+Linux it is bit-identical to `ffmpeg` on every stream the four PSP discs ship
+(confidence 98); on Android, Windows and wasm it is within 1 LSB. It is
+**trialled, not wired**: `crates/avcodec` (`oag-avcodec`) is behind the
+`libavcodec` feature, off by default, and nothing in the game links it.
+
+### Build route
+
+- **Source**: the release tarball `ffmpeg-9.1.tar.xz`, SHA-256
+  `1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433`; its
+  detached signature verifies against the FFmpeg release key
+  `FCF986EA15E6E293A5644F10B4322F04D67658D8`. Unmodified. `build.rs` takes it
+  from `OAG_FFMPEG_TARBALL` or downloads it with `curl`, and checks the hash
+  either way.
+- **Configure**: `--disable-everything --disable-programs --disable-doc
+  --disable-network --disable-autodetect --disable-avformat --disable-avfilter
+  --disable-avdevice --disable-swscale --disable-swresample --disable-debug
+  --enable-static --disable-shared --enable-pic --enable-decoder=atrac3p`.
+  `--enable-gpl`, `--enable-nonfree` and `--enable-version3` are never passed,
+  and configure reports "LGPL version 2.1 or later".
+- **FFI**: a C shim (`crates/avcodec/shim/oag_av.c`) owns every FFmpeg struct,
+  so there is no `bindgen` and no libclang. Rust declares a handful of
+  functions over an opaque pointer. We feed packets from our own demuxers, so
+  `libavformat` is not built.
+- **Rejected: `ffmpeg-sys-next` 9.1.1** (and its fork family). Its `build`
+  feature `git clone`s a branch with no hash, exposes no `--disable-everything`
+  or per-decoder switch, panics on Android without `cargo-ndk`'s variables and
+  needs `bindgen`. `quercus-ffmpeg-bootstrap` is GPL-3.0 and `ramp-ffmpeg-sys`
+  states no licence.
+- **Names**: configure calls the decoder `atrac3p`, `avcodec_find_decoder_by_name`
+  calls it `atrac3plus`; Bink video is `bink`. Configure ignores an unknown
+  `--enable-decoder` name without a word.
+
+### PCM against the child process
+
+The reference is the existing path, `oag_music::at3` (`ffmpeg -f s16le`). The
+trial converts its floats as `libswresample` does (`oag_avcodec::to_s16`:
+scale by 32,768, `lrintf`, saturate).
+`crates/avcodec/tests/atrac3p_ground_truth.rs` walks every `.wad` entry,
+`SND0.AT3` and `.PMF` audio track of each disc:
+
+| Disc | `.at3` streams | Movies with audio | Samples per channel | Differing |
+| --- | --- | --- | --- | --- |
+| Pulse PSP EU | 94 | 10 | 195,694,592 | 0 |
+| Pulse PSP USA | 94 | 10 | 195,694,592 | 0 |
+| Pure PSP EU | 26 | 10 | 213,741,568 | 0 |
+| Pure PSP USA | 26 | 8 | 209,078,272 | 0 |
+
+That is against both the system `ffmpeg` n9.1 and the pinned build players
+download (BtbN n8.1.3-27, `linux64-lgpl`). `frontend1.at3` is 2,613,248
+interleaved samples and `Intro.PMF`'s audio 3,543,040.
+
+**Bit-identity on x86 needs the x86 assembly, so it needs NASM at build
+time.** Built with `--disable-x86asm`, or with `av_force_cpu_flags(0)`, 1,656
+samples of `frontend1.at3` and 2,024 of `Intro.PMF` differ, each by 1. Without
+NASM `build.rs` warns and builds the C paths. The trial used NASM 3.02.
+
+Other targets, each against the same Linux child's PCM (Pulse PSP EU, 104
+streams, 364,765,184 samples):
+
+| Target | Samples differing | Largest | Notes |
+| --- | --- | --- | --- |
+| Android arm64, Galaxy S21 | 228,471 (0.063%) | 1 | NEON; about 480 times real time on one core |
+| `wasm32-wasip1` under wasmtime | 215,730 (0.059%) | 1 | no SIMD |
+| Windows, MinGW, under Wine | 74 of 104 streams not identical | 1 (first 20 streams) | MinGW only, not the release's MSVC |
+
+The differences come from the build, not the decoder. On `Data.wad` entry 399,
+an Android build with `-ffp-contract=off` and the C paths forced is
+bit-identical to the x86-64 C paths: `clang` fuses multiply-adds on AArch64 by
+default, and the NEON assembly is other code than x86's. Android has no child
+process today, so there is no on-device reference; an `aarch64` desktop child
+would use the same NEON, which was not measured. To repeat it elsewhere, run
+the ground truth with `OAG_AVCODEC_DUMP=<dir>` (writes each stream's bare
+blocks and the child's PCM) and decode them on the target with the
+`decode_blocks` example.
+
+### Web
+
+Both ways work, with FFmpeg unmodified. Neither is in `build.rs` (it refuses
+the target); they were run by hand.
+
+- **Toolchain**: `clang` 23 and `wasm-ld`, plus the `wasi-libc` and
+  `wasi-compiler-rt` packages (2 MiB). `wasm32-unknown-unknown` has no libc, so
+  this is the one thing a web build would have to add. No Emscripten.
+- **Configure**: the flags above with `--enable-cross-compile --target-os=none
+  --arch=wasm32 --disable-asm --disable-pthreads` and `--cc="clang
+  --target=wasm32-wasip1 --sysroot=<wasi-sysroot>"`. No source change, 70 s.
+  Link with `-lwasi-emulated-process-clocks` (`libavutil` calls `clock`).
+- **Separate module** the page calls: a WASI reactor of 541,707 bytes (231,368
+  gzipped). A JavaScript host that stubs all 13 `wasi_snapshot_preview1`
+  imports decodes the same PCM as wasmtime, under Node's V8.
+- **Linked into `wasm32-unknown-unknown`** (the web build's target): a Rust
+  `cdylib` linking the same two archives, the shim, `wasi-libc`'s `libc.a` and
+  `libclang_rt.builtins.a` decodes the same PCM. It imports the same 13
+  functions; a clean decode calls only `clock_time_get`. The error-log path
+  calls `environ_sizes_get`, and `wasi-libc` exits the program if that stub
+  fails.
+- **Not tried**: `wasm-bindgen` packaging with those imports (they need a stub
+  module the page supplies), `wasi-libc`'s allocator sharing memory with
+  Rust's under load, `-msimd128`, and a real browser.
+
+### Sizes
+
+Static libraries (`atrac3p` only), and what linking adds to a stripped
+release binary (`decode_blocks` with the feature against without it):
+
+| Target | `libavcodec.a` | `libavutil.a` | Linked, added |
+| --- | --- | --- | --- |
+| x86-64 Linux | 843,212 | 1,501,882 | 1,243,912 |
+| Android arm64 | 691,592 | 1,150,520 | 901,720 |
+
+FFmpeg's configure and make take 19 s on 24 threads.
+
+What each further decoder adds on top (bytes; `libavutil.a` does not move):
+
+| Decoder | x86-64 `libavcodec.a` | x86-64 linked | arm64 `libavcodec.a` | arm64 linked |
+| --- | --- | --- | --- | --- |
+| `h264` | 1,924,818 | 1,593,904 | 1,630,334 | 1,329,592 |
+| `mpeg2video` | 359,502 | 342,800 | 251,308 | 198,264 |
+| `bink` (video) | 107,434 | 78,120 | 75,954 | 51,560 |
+| `binkaudio_rdft` and `binkaudio_dct` | 11,308 | 5,656 | 10,062 | 5,216 |
+
+The `stretch` feature adds `h264` and the Bink audio pair, and
+`crates/avcodec/tests/stretch_ground_truth.rs` compares them on x86-64:
+`Intro.PMF`'s first H.264 picture (480x272) and the whole first audio track of
+HD's `studioliverpool.bik` (`binkaudio_dct`, 852,480 samples) are identical to
+the child's. MPEG-2 and Bink video were sized, not decoded.
+
+### Not measured
+
+Windows with MSVC (what `release.yml` builds), macOS, iOS (not built: the
+feature stays off there, as an optional per-target dependency allows), an
+`aarch64` Linux desktop, and PCM against Sony's own decoder beyond what
+[the PS2 referee](#which-decoder-is-right-the-ps2-recordings-referee) says of
+FFmpeg.
+
 ## What is decided and what is open
 
 - ATRAC3+ stays on `ffmpeg`, and a missing `ffmpeg` is a `warn` naming Pulse's
@@ -150,8 +288,8 @@ The same comparison judges any later candidate decoder.
   patched fork (which "linked unmodified" does not cover), link FFmpeg's
   `libavcodec` or a standalone C++ decoder, or port carta5 under its ISC licence
   given its unstated provenance, after measuring it against FFmpeg.
-- `libavcodec` in process is the decoder `ffmpeg` already runs, so its PCM is
-  expected to be today's (not built or measured).
+- `libavcodec` in process is measured
+  ([above](#libavcodec-in-process-trial-2026-11-28)).
   [ADR-0019](../architecture/adr/0019-atrac3plus-out-of-process.md) rejected it
   "for now": FFI in a workspace that denies `unsafe_code`, and a build-time
-  dependency on every platform. The browser build is untried.
+  dependency on every platform.
