@@ -78,8 +78,10 @@ pub struct Viewer {
     /// Sixteenths of a tick owed at the current speed.
     owed: u32,
     started: bool,
-    /// The tick playback opens on, paused, instead of playing from tick 0 (a screenshot's).
+    /// The tick playback opens on instead of playing from tick 0.
     start: Option<u64>,
+    /// Whether playback stays paused on [`Self::start`] (a screenshot's tick).
+    hold: bool,
 }
 
 impl Viewer {
@@ -106,6 +108,7 @@ impl Viewer {
             owed: 0,
             started: false,
             start: None,
+            hold: false,
         })
     }
 
@@ -117,6 +120,15 @@ impl Viewer {
     pub fn starting_at(mut self, tick: u64) -> Self {
         self.start = Some(tick);
         self.playing = false;
+        self.hold = true;
+        self
+    }
+
+    /// Opens the viewer on `tick` (held inside the recording) and plays on from it: it reports
+    /// [`State::Opening`] until the opening pass has built that far, then seeks there.
+    #[must_use]
+    pub fn resuming_at(mut self, tick: u64) -> Self {
+        self.start = Some(tick);
         self
     }
 
@@ -287,7 +299,7 @@ impl Viewer {
             }
             self.started = true;
             // A press of play while the pass was still building must not leave it playing.
-            if self.start.is_some() {
+            if self.hold {
                 self.playing = false;
             }
             return self.seek(race, wanted);
