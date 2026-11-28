@@ -295,7 +295,10 @@ a Time Trial from RACEBOX, Pulse PSP EU and HD/Fury EU decrypted):
 Headless frames run unthrottled, so the before rows are the loading screen's frames drawn as fast as
 the machine goes; on screen they are its minimum time. The viewer's pictures at sim ticks 60, 1,500
 and 4,500, and the end menu right after EXIT and 700 ticks later, are **byte-identical** to `main`'s
-(`2a64f15fd`) on both titles, and `main` against itself is byte-identical too. A watch that cannot be
+(`2a64f15fd`) on both titles, and `main` against itself is byte-identical too. A Single Race is
+byte-identical on Pulse; on HD its first ~25 s differ by at most 718 pixels at 14 of 255 (open, see the
+open: a speckle near a distant craft and on the track far ahead, left by the finished race's
+end-menu frame on the scene; identical from sim tick 4,500 and on the end menu after EXIT). A watch that cannot be
 built this way loads as before, with the finished race's scene shed
 ([memory](../architecture/memory.md), "After: the scene shed"): a network race, a build with no photo
 keeper (the web, `photo::WRITES`), or a recording the viewer refuses over the finished race's setup
