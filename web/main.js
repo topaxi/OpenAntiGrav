@@ -16,7 +16,7 @@ setBuild(GLUE);
 // The module's glue, imported here and not statically so that a fetch that
 // fails (offline, a deploy half way) is a message and not a picker that does
 // nothing.
-let init, inspect, start, addMod;
+let init, mount, pick, inspect, start, addMod;
 // `?profile=1` or `?debug=1`: the same build with its function names kept
 // (oag_web_bg.named.wasm, scripts/build-web.sh), so a profiler's wasm frames and
 // a report's stack read as Rust names. Every worker gets this same module
@@ -25,7 +25,7 @@ const query = new URLSearchParams(location.search);
 const NAMED = ["profile", "debug"].some((key) => query.has(key) && query.get(key) !== "0");
 try {
   const glue = await import(GLUE);
-  ({ inspect, start, add_mod: addMod } = glue);
+  ({ mount, pick, inspect, start, add_mod: addMod } = glue);
   init = () => glue.default(NAMED ? { module_or_path: new URL("oag_web_bg.named.wasm", GLUE) } : undefined);
   if (NAMED) console.log("module: oag_web_bg.named.wasm (function names kept)");
   // Only a module built with OAG_WEB_FAULT_TEST=1 has the hook that raises each
@@ -115,8 +115,9 @@ window.oagCanvasSize = (size) => {
     canvas.style.cssText = "";
   }
 };
-// The picked image, which every worker reads for itself (worker.js).
-let imageFile = null;
+// The files the module has mounted, by name, which every worker reads for
+// itself (worker.js). A PS4 base and its patch are two.
+const mounted = new Map();
 
 // Threads (docs/tools/web.md, "Threads"): the module asks for a worker running
 // `oag_worker_entry(id)` on its own shared memory. Called from Rust
@@ -124,7 +125,7 @@ let imageFile = null;
 window.oagSpawnWorker = (module, memory, id) => {
   const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
   watchWorker(worker);
-  worker.postMessage({ glue: GLUE, module, memory, id, file: imageFile });
+  worker.postMessage({ glue: GLUE, module, memory, id, files: [...mounted.values()] });
 };
 
 // Reads `file` a slice at a time, synchronously, for the game's disc readers
@@ -266,11 +267,12 @@ async function readKeyFile(file) {
   return new Uint8Array(await file.arrayBuffer());
 }
 
-// A dropped or picked set of files: a small one is a key, a larger one the
-// disc image. Both may arrive together, in either order.
+// A dropped or picked set of files: a small one is a key, the larger ones are
+// the game: a disc image, or a package with its patch or DLC. Both may arrive
+// together, in any order.
 async function receive(files) {
   if (booted || blocked) return;
-  let image = null;
+  const images = [];
   for (const file of files) {
     if (file.size <= KEY_MAX_BYTES || /\.(dkey|key)$/i.test(file.name)) {
       try {
@@ -280,12 +282,11 @@ async function receive(files) {
         return;
       }
     } else {
-      image = file;
-      window.oagImageName(file.name);
+      images.push(file);
     }
   }
-  if (image) await stage(image, heldKey);
-  else if (staged) await stage(staged.file, heldKey, staged);
+  if (images.length) await stage(images, heldKey);
+  else if (staged) await stage(staged.images, heldKey, staged);
   else if (heldKey) say("Key received. Now choose the disc image it belongs to.");
 }
 
@@ -295,6 +296,10 @@ async function makeImage(file) {
   const params = new URLSearchParams(location.search);
   // `?read=memory` takes the fallback on purpose, to test it.
   if (params.get("read") !== "memory" && await slicesWork(file)) return slicedReader(file);
+  // A package (a PS4 base is over 20 GB) does not fit in memory at all.
+  if (/\.(pkg|vpk)$/i.test(file.name)) {
+    throw new Error(`${file.name} is read a piece at a time, which this browser refused. Try another browser.`);
+  }
   // Today's fallback: the whole file in memory, which wasm32 caps.
   console.warn("reading the whole image into memory instead of in slices");
   say(`Reading ${file.name} (${(file.size / 1e6).toFixed(0)} MB)...`);
@@ -324,25 +329,32 @@ const KEY_WORDS = {
   missing: "This disc image is encrypted. Add its key (a .dkey file, or its 32 hex digits) to go on.",
 };
 
-// Looks at the image, asks the module whether it needs a key and whether
-// `key` is it, and boots or shows what is missing.
-async function stage(file, key, already) {
+// Hands the module the files it does not have yet, asks it which one to open
+// (`pick`), whether that one needs a key and whether `key` is it, and boots or
+// shows what is missing.
+async function stage(images, key, already) {
   if (booted || blocked) return;
   try {
-    const image = already?.image ?? await makeImage(file);
     await init();
-    staged = { file, image };
-    // The module mounts the image once, on the first `inspect` of this file;
-    // an in-memory copy is never made twice (docs/tools/web.md).
-    const mount = already ? undefined : image;
+    for (const file of images) {
+      // The module mounts a file once; an in-memory copy is never made twice
+      // (docs/tools/web.md).
+      if (mounted.get(file.name) === file) continue;
+      mount(file.name, await makeImage(file));
+      mounted.set(file.name, file);
+    }
+    const name = already?.name ?? pick(images.map((file) => file.name));
+    const file = mounted.get(name);
+    window.oagImageName(name);
+    staged = { images, name };
     let supplied = key;
     let stored = false;
-    let result = inspect(file.name, mount, supplied ?? undefined);
+    let result = inspect(name, supplied ?? undefined);
     // A remembered key, found by the disc's serial and not its file name.
     if (result.state === "missing" && result.serial) {
       const remembered = storedKey(result.serial);
       if (remembered) {
-        const again = inspect(file.name, undefined, remembered);
+        const again = inspect(name, remembered);
         if (again.state === "ready") {
           result = again;
           supplied = remembered;
@@ -369,6 +381,7 @@ async function stage(file, key, already) {
     }
     await boot(file, supplied);
   } catch (error) {
+    say("");
     fail(error);
   }
 }
@@ -404,7 +417,6 @@ let booted = false;
 async function boot(file, key) {
   if (booted) return;
   booted = true;
-  imageFile = file;
   try {
     say("Starting...");
     await init();
@@ -413,7 +425,7 @@ async function boot(file, key) {
     canvas.focus();
     // `?log=debug` (or `trace`) widens what reaches the console.
     const log = new URLSearchParams(location.search).get("log") ?? undefined;
-    await start(file.name, undefined, log, key ?? undefined);
+    await start(file.name, log, key ?? undefined);
   } catch (error) {
     booted = false;
     picker.hidden = false;
@@ -424,9 +436,9 @@ async function boot(file, key) {
 }
 
 fileInput.addEventListener("change", () => {
-  const file = fileInput.files?.[0];
+  const files = [...(fileInput.files ?? [])];
   fileInput.value = "";
-  if (file) receive([file]);
+  if (files.length) receive(files);
 });
 
 keyFileInput.addEventListener("change", async () => {
@@ -443,7 +455,7 @@ async function useTypedKey() {
     return;
   }
   heldKey = hexBytes(text);
-  if (staged) await stage(staged.file, heldKey, staged);
+  if (staged) await stage(staged.images, heldKey, staged);
   else say("Key received. Now choose the disc image it belongs to.");
 }
 keyGo.addEventListener("click", useTypedKey);
@@ -483,27 +495,33 @@ if (canRemember) {
   openHandle.hidden = false;
   openHandle.addEventListener("click", async () => {
     try {
-      const [handle] = await window.showOpenFilePicker({
-        types: [{ description: "Disc image", accept: { "application/octet-stream": [".chd", ".iso"] } }],
+      const handles = await window.showOpenFilePicker({
+        multiple: true,
+        types: [{ description: "Disc image or package",
+          accept: { "application/octet-stream": [".chd", ".iso", ".vpk", ".pkg"] } }],
       });
-      await remembered(handle).catch(() => {});
-      receive([await handle.getFile()]);
+      await remembered(handles).catch(() => {});
+      receive(await Promise.all(handles.map((handle) => handle.getFile())));
     } catch (error) {
       if (error.name !== "AbortError") say(`${error}`);
     }
   });
-  remembered().then((handle) => {
-    if (!handle) return;
-    resume.textContent = `Play ${handle.name} again`;
+  remembered().then((stored) => {
+    // A visit before packages kept one handle, not a list.
+    const handles = Array.isArray(stored) ? stored : stored ? [stored] : [];
+    if (!handles.length) return;
+    resume.textContent = `Play ${handles.map((handle) => handle.name).join(" + ")} again`;
     resume.hidden = false;
     resume.addEventListener("click", async () => {
       // A remembered handle needs the player's say-so again after a reload.
-      if ((await handle.queryPermission()) !== "granted"
-        && (await handle.requestPermission()) !== "granted") {
-        say("Permission to read the remembered image was not given.");
-        return;
+      for (const handle of handles) {
+        if ((await handle.queryPermission()) !== "granted"
+          && (await handle.requestPermission()) !== "granted") {
+          say("Permission to read the remembered image was not given.");
+          return;
+        }
       }
-      receive([await handle.getFile()]);
+      receive(await Promise.all(handles.map((handle) => handle.getFile())));
     });
   }).catch(() => {});
 }
