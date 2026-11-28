@@ -139,7 +139,7 @@ fn a_guest_with_the_hosts_mod_off_races_it_in_a_player_hosted_eliminator() {
         assert_eq!((bad, ok > 600), (0, true), "{who}: ok {ok} bad {bad}");
         assert!(
             lab.read(who)
-                .contains("mod oag.rebalance sets LeachBeam damage to 0.25 (disc 0.5)"),
+                .contains("mod oag.rebalance sets LeachBeam damage to 0.2 (disc 0.5)"),
             "{who} mounted the host's mod"
         );
     }
