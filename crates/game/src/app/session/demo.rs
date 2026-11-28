@@ -106,7 +106,7 @@ impl Session {
         // stick off centre: 2 s of full stick left the original's demo running (measured).
         let input = key || self.controls.buttons().pressed_mask() != 0 || !pointer.is_idle();
         match self.stack.top() {
-            Stage::Menu(_) => {
+            Stage::Menu(_) | Stage::Screen(_) => {
                 let eligible = self.attract_eligible();
                 let idle = self.demo_timing(title).idle;
                 let launch = self.demo.attract.tick(idle, eligible, input);

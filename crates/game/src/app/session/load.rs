@@ -677,13 +677,11 @@ impl Session {
         // way back, but the picture it was last drawing, so `escape` does not
         // flash black waiting for the restarted feed's first frame. See
         // `Session::held_menu_backdrop`.
-        self.held_menu_backdrop = match self.stack.top_mut() {
-            Stage::Menu(stage) => stage
-                .backdrop
-                .as_mut()
-                .and_then(|backdrop| backdrop.held.take()),
-            _ => None,
-        };
+        self.held_menu_backdrop = self
+            .stack
+            .menus_mut()
+            .and_then(|stage| stage.backdrop.as_mut())
+            .and_then(|backdrop| backdrop.held.take());
         // Bumped before the screen is built, so the first race of a run draws
         // with 1 rather than with the same seed a capture uses.
         self.races_launched = self.races_launched.saturating_add(1);

@@ -231,8 +231,11 @@ impl Session {
 
     /// What escape does, which is **back one level** and not quit.
     ///
-    /// One rule, four places it lands:
+    /// One rule, five places it lands:
     ///
+    /// - on a screen over the menus (ADR-0104), it is that screen's own BACK: a step back
+    ///   inside it, or at its first step a pop off the activity stack to what it was pushed
+    ///   over. A modal prompt over a screen that yields to it takes the key first;
     /// - in the menus, it pops a page, exactly as circle does. On the root page
     ///   `Menu::back` raises `Closed`, which means "there is nothing behind the
     ///   menus" - which quits, unless a race is parked underneath, in which

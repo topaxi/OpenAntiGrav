@@ -440,7 +440,7 @@ impl Session {
     fn window_seats(&self) -> Vec<Vec<usize>> {
         let race = match self.stack.top() {
             Stage::Race(stage) => Some(&stage.race),
-            Stage::Menu(_) => self.stack.paused_race().map(|stage| &stage.race),
+            Stage::Menu(_) | Stage::Screen(_) => self.stack.paused_race().map(|stage| &stage.race),
             _ => None,
         };
         match race {
@@ -630,7 +630,7 @@ impl Session {
     pub(crate) fn windowed_race(&self) -> bool {
         match self.stack.top() {
             Stage::Race(stage) => stage.race.windowed(),
-            Stage::Menu(_) => self
+            Stage::Menu(_) | Stage::Screen(_) => self
                 .stack
                 .paused_race()
                 .is_some_and(|stage| stage.race.windowed()),
@@ -731,7 +731,7 @@ impl Session {
     fn window_has_seats(&self, window: usize) -> bool {
         let race = match self.stack.top() {
             Stage::Race(stage) => Some(&stage.race),
-            Stage::Menu(_) => self.stack.paused_race().map(|stage| &stage.race),
+            Stage::Menu(_) | Stage::Screen(_) => self.stack.paused_race().map(|stage| &stage.race),
             _ => None,
         };
         race.is_some_and(|race| race.windowed() && !race.window_drawn(window).is_empty())

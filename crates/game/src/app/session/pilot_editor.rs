@@ -636,12 +636,12 @@ impl Session {
     /// Whether a desk key may type `c` into the open prompt: its own grid's alphabet, so
     /// the desk and the grid cannot build different text.
     pub(crate) fn typing_accepts(&self, c: char) -> bool {
-        match self.stack.top() {
-            Stage::Menu(stage) => stage.prompt.as_ref().map_or_else(
+        match self.stack.menus() {
+            Some(stage) => stage.prompt.as_ref().map_or_else(
                 || oag_ui_screens::prompt::accepts(c),
                 |prompt| prompt.accepts(c),
             ),
-            _ => oag_ui_screens::prompt::accepts(c),
+            None => oag_ui_screens::prompt::accepts(c),
         }
     }
 
