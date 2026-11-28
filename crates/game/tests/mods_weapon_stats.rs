@@ -86,12 +86,7 @@ fn the_lan_fingerprint_counts_it_and_its_values() {
     let other = edited("value", "time = 2.5", "time = 3.0").unwrap();
     assert_ne!(fingerprint(&load(&other, true)), on);
     // A single-player mod counts for nothing and is dropped from a network race.
-    let alone = edited(
-        "single",
-        "titles = [\"wipeout-pulse\"]",
-        "titles = [\"wipeout-pulse\"]\nnetwork-races = false",
-    )
-    .unwrap();
+    let alone = edited("single", "network-races = true", "network-races = false").unwrap();
     let mods = load(&alone, true);
     assert_eq!(fingerprint(&mods), NO_MODS);
     let layering = oag_source::layers::Layering {

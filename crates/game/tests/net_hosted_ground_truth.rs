@@ -96,7 +96,7 @@ fn a_player_hosts_a_listed_room_and_a_guest_races_them_to_the_finish() {
     });
 }
 
-/// The official `oag.rebalance` on the host and installed but off on the guest, in real
+/// The official `oag.rebalance` on the host (it ships on) and turned off by the guest, in real
 /// processes with their own profiles: the guest finds the room, the race mounts the host's mod
 /// on both, and the guest's switches stay as they were
 /// (`docs/architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md`).
@@ -114,8 +114,8 @@ fn a_guest_with_the_hosts_mod_off_races_it_in_a_player_hosted_eliminator() {
     std::fs::create_dir_all(mods.join("rebalance")).expect("a folder");
     std::fs::copy(manifest, mods.join("rebalance/oag-mod.toml")).expect("copied");
     let profile = |who: &str| lab.dir.join(who).join("config/oag/settings.toml");
-    std::fs::create_dir_all(profile("a").parent().expect("a folder")).expect("a profile");
-    std::fs::write(profile("a"), "[mods]\nenabled = [\"oag.rebalance\"]\n").expect("written");
+    std::fs::create_dir_all(profile("b").parent().expect("a folder")).expect("a profile");
+    std::fs::write(profile("b"), "[mods]\ndisabled = [\"oag.rebalance\"]\n").expect("written");
 
     let mods = mods.display().to_string();
     let env = [("OAG_MODS", mods.as_str()), ("RUST_LOG", "warn,oag=debug")];
@@ -143,11 +143,16 @@ fn a_guest_with_the_hosts_mod_off_races_it_in_a_player_hosted_eliminator() {
             "{who} mounted the host's mod"
         );
     }
-    let kept = std::fs::read_to_string(profile("b")).unwrap_or_default();
-    assert!(
-        !kept.contains("oag.rebalance"),
-        "the guest's switches: {kept}"
+    // The game rewrote the file: its switch is still off.
+    let kept = std::fs::read_to_string(profile("b")).expect("the guest's settings");
+    let kept: toml::Table = kept.parse().expect("toml");
+    let switches = kept.get("mods").expect("a [mods] table");
+    assert_eq!(
+        switches.get("disabled").and_then(toml::Value::as_array),
+        Some(&vec![toml::Value::String("oag.rebalance".to_string())]),
+        "{switches}"
     );
+    assert!(switches.get("enabled").is_none(), "{switches}");
 }
 
 /// A wreck leaves the finisher's own predicted race finished before the server has ended it,

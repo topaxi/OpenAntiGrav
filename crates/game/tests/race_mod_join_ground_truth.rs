@@ -4,7 +4,7 @@
 //! The host is the real `oag_net::lan::Hosted` on this machine, found by the real discovery
 //! browser; its own seat and the joiner's are the game's `NetPlay`, each loading with the
 //! options `NetPlay::race_options` gives, which is where the mods are mounted. The host has
-//! the official `oag.rebalance` on and the joiner has it installed and off. The race is a
+//! the official `oag.rebalance` on (it ships on) and the joiner has it installed and off. The race is a
 //! Pulse Eliminator (the patched table is the Eliminator's; the LAN page's own HOST GAME is a
 //! Single Race, so the room is built here).
 
@@ -39,10 +39,11 @@ fn rebalance_base(tag: &str) -> Option<oag_testdata::scratch::TempDir> {
     Some(dir)
 }
 
+/// The mods under `base`, `oag.rebalance` (which ships on) turned off unless `on`.
 fn mods(base: &Path, on: bool) -> Mods {
     let mut switches = settings::Mods::default();
-    if on {
-        switches.enabled.insert(ID.to_string());
+    if !on {
+        switches.disabled.insert(ID.to_string());
     }
     Mods::load_from(&[base.to_path_buf()], &switches).unwrap()
 }
