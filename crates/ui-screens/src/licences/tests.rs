@@ -112,12 +112,17 @@ fn the_reader_carries_the_whole_text() {
     let all: Vec<String> = reader.lines.iter().map(|l| l.text.clone()).collect();
     let all = all.join(" ");
     let words: Vec<&str> = all.split_whitespace().collect();
-    let text = &Document::embedded().text["MIT"];
-    for word in text.split_whitespace() {
+    let document = Document::embedded();
+    // The crate ships its own licence file, so that file is what is read, under its name.
+    let [key] = component("atrac9dec").texts.as_slice() else {
+        panic!("one file");
+    };
+    assert!(key.starts_with("LICENSE-LibAtrac9#"), "{key}");
+    for word in document.text[key].split_whitespace() {
         assert!(words.contains(&word), "{word} is nowhere");
     }
     assert!(all.contains("LICENCE: MIT"));
-    assert!(reader.lines.iter().any(|l| l.heading && l.text == "MIT"));
+    assert!((reader.lines.iter()).any(|l| l.heading && l.text == "LICENSE-LibAtrac9"));
 }
 
 #[test]
@@ -198,4 +203,26 @@ fn a_word_wider_than_the_screen_is_cut_to_fit() {
     for word in fitted.split(' ') {
         assert!(font::run_width(atlas, word, 1.0, Pens::Advance) <= 120.0);
     }
+}
+
+/// KDE's protocol files are LGPL though the crate that compiles them says MIT.
+#[test]
+fn a_copyleft_protocol_file_marks_the_crate_that_compiles_it() {
+    let plasma = component("wayland-protocols-plasma");
+    assert_eq!(plasma.license, "MIT AND LGPL-2.1-or-later");
+    // The list column says the whole of it, not a cut name.
+    assert!(
+        rows()
+            .iter()
+            .any(|row| row.values[0].label == "MIT + LGPL-2.1+")
+    );
+    let document = Document::embedded();
+    assert!(
+        (plasma.texts.iter())
+            .any(|key| document.text[key].contains("GNU LESSER GENERAL PUBLIC LICENSE"))
+    );
+    // The sibling crate ships no LGPL file, so the standard text stands in.
+    let misc = component("wayland-protocols-misc");
+    assert!(misc.texts.iter().any(|key| key == "LGPL-2.1-or-later"));
+    assert_eq!(plasma.targets, ["linux"]);
 }

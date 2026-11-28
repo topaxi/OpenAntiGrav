@@ -7,6 +7,8 @@ categories: [rendering]
 size: S (30)
 ---
 
+# The PVRTC decoder port has no stated licence for its Vita3K additions
+
 ## Open
 
 `crates/texture/src/pvrtc.rs` ports Vita3K's `vita3k/renderer/src/texture/pvrt-dec.cpp`.
@@ -17,5 +19,9 @@ Vita3K team; the repository's `COPYING.txt` is the GNU GPL version 2 (read at `m
 
 ## Next Steps
 
-1. Maintainer: ask the Vita3K team what covers the additions, or have the PVRTC-II path
-   rewritten from the behaviour alone (`docs/formats/gxt.md` holds the evidence).
+1. Maintainer picks: ask the Vita3K team what covers the additions; or rewrite the
+   PVRTC-II path from the Khronos Data Format Specification 1.4, "Format PVRTC2 4bpp"
+   (local palette included). The rewrite goes to someone who is not given `pvrtc.rs`, with
+   the spec and the existing checks (`crates/texture/tests/gxt_ground_truth.rs`, the
+   corpus census). The spec lists words in linear order; the Vita container's twiddle is
+   this repository's own finding (`docs/formats/gxt.md`).
