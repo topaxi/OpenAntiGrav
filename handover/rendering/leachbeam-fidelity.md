@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [hd, pulse]
-updated: 2026-11-28
-summary: "LeachBeam: HD ball and trip clock wired; shield steps and states 2/3 unread; one attach loop spans the whole pool"
+updated: 2026-11-29
+summary: "LeachBeam: HD ball and trip clock wired; shield steps and states 2/3 unread; attach loop now per beam, Pulse voice pool fills"
 ---
 
 # The LeachBeam against the original: what still differs after the 2026-09-23 rebuild
@@ -30,18 +30,16 @@ the original's jagged lightning, and the shooter's hull lights and pulses.
   period reads~~: closed 2026-11-15, it is the craft's gap along the course
   (`weapons.md`, "The ball rides the strip"), wired.
 
-- **One `~LEACHATTACH` loop spans the whole pool, so it outlasts any one beam**
-  (2026-11-28, two Steam Deck Pulse Eliminator races with `oag.rebalance`,
-  re-simulated bit for bit; a report that a beam "lasted longer than 5 s if the
-  opponent survived"). No link passed `active_time` 5.0 s (36 locked beams). A
-  beam that runs its full time draws 5.48 s (the 0.5 s linger). The loop ran
-  unbroken for 8.42 s: it started on the player's own beam (3.80 s drawn) and,
-  without restarting, moved to opponent pairs 145 to 252 units away
-  (`crates/sound/src/sfx.rs`, `leach_locked`: the first locked beam in pool
-  order; chosen). Not heard or rendered, and which of the two the report meant
-  is not known. If the sound is it: hold one voice per pool entry, as
-  `TravelVoices` does, or restart the voice when the first locked entry changes.
-
+- ~~**One `~LEACHATTACH` loop spans the whole pool, so it outlasts any one beam.**~~
+  **Closed 2026-11-29 (`leech-attach-voices`)**: one loop per pool entry
+  (`crates/sound/src/sfx/leach.rs`), `cannon-quake-leachbeam.md`, "2026-11-29: one voice per
+  beam instance". Not heard: which of the picture and the sound the report meant is still
+  unknown; a full beam still draws 5.48 s (the 0.5 s linger).
+- **Pulse's 32-voice pool is full in an Eliminator** (2026-11-29, the same replay): all 32
+  voices sounding around two overlapping beams, so a new beam's loop waited 8 and 2 ticks for a
+  free one. The mixer has no priority or stealing (`oag_audio::Mixer::play` refuses), so any
+  held voice can be late; what the PSP does with a 33rd voice is unread. Open: whether this
+  is audible, and which cues fill the pool.
 - **HD's state 2 and 3 points along the strip are unread** (2026-11-15).
   State 2 calls `BeamPath_PointAt` with `1 - 2.5 * clock` (shooter to target
   over the 0.4 s ball flight) and compares it with `beam + 0xc920`; state 3
