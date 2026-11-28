@@ -41,7 +41,7 @@ struct Slot {
 }
 
 /// Where a voice at `at` is heard from, `radius` its emitter's.
-fn heard(at: Vec3, radius: f32, listener: &Listener) -> Where {
+pub(super) fn heard(at: Vec3, radius: f32, listener: &Listener) -> Where {
     let placed = Emitter {
         position: at.to_array(),
         radius,
