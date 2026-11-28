@@ -87,6 +87,14 @@ fn a_file_that_is_no_disc_image_is_unsupported() {
 }
 
 #[test]
+fn an_encrypted_vita_pkg_has_its_own_message() {
+    let error = disc(oag_disc::Error::EncryptedVitaPkg {
+        path: "x.pkg".into(),
+    });
+    assert_eq!(classify(&error), Kind::EncryptedVitaPkg);
+}
+
+#[test]
 fn an_image_cut_short_or_damaged_is_unreadable() {
     for error in [
         oag_disc::Error::SectorOutOfRange {

@@ -6,11 +6,13 @@
 // corrupts memory without trapping. See docs/tools/web.md, "The page's stack".
 const STACK_BYTES = 8 * 1024 * 1024;
 
-self.onmessage = async ({ data: { glue, module, memory, id, file } }) => {
-  // The disc reader for this thread: FileReaderSync, which a worker may use
-  // and which hands back the bytes as they are (web_image.rs reads it).
-  if (file) {
-    self.oagImageReader = {
+self.onmessage = async ({ data: { glue, module, memory, id, files } }) => {
+  // The disc readers for this thread, by file name: FileReaderSync, which a
+  // worker may use and which hands back the bytes as they are (web/image.rs
+  // reads them). `Object.create(null)`: a file may be called `__proto__`.
+  self.oagImageReaders = Object.create(null);
+  for (const file of files ?? []) {
+    self.oagImageReaders[file.name] = {
       size: file.size,
       read(offset, length) {
         try {

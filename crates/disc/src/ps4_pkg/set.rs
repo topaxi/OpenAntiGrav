@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use super::Ps4Pkg;
 use crate::error::Result;
+use crate::mount;
 use crate::package::{PackageFile, PackageSource};
 
 /// One or more packages of a title, read in place.
@@ -31,10 +32,9 @@ pub fn siblings(path: &Path) -> Vec<PathBuf> {
         path.to_path_buf(),
     )];
     if let Some(dir) = path.parent() {
-        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-            let p = entry.path();
+        for p in mount::files_in(dir) {
             let is_pkg = p.extension().is_some_and(|x| x.eq_ignore_ascii_case("pkg"));
-            if p == path || !p.is_file() || !is_pkg || !has_magic(&p) {
+            if p == path || !is_pkg || !has_magic(&p) {
                 continue;
             }
             if super::title_id(&p).as_deref() == Some(title.as_str()) {
@@ -49,7 +49,7 @@ pub fn siblings(path: &Path) -> Vec<PathBuf> {
 fn has_magic(path: &Path) -> bool {
     use std::io::Read;
     let mut magic = [0u8; 4];
-    std::fs::File::open(path)
+    mount::open(path)
         .and_then(|mut f| f.read_exact(&mut magic))
         .is_ok()
         && magic == *super::MAGIC

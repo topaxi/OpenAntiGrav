@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use crate::error::Result;
+use crate::mount;
 use crate::package::{PackageFile, PackageSource};
 
 pub mod crypto;
@@ -87,12 +88,10 @@ impl Ps4Pkg {
     pub fn open(path: &Path) -> Result<Self> {
         let key = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         {
-            let opened = OPENED
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let opened =
+                oag_thread::lock(&OPENED).unwrap_or_else(std::sync::PoisonError::into_inner);
             if let Some((_, state, id)) = opened.iter().find(|(p, ..)| *p == key) {
-                let files = state
-                    .lock()
+                let files = oag_thread::lock(state)
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .files
                     .clone();
@@ -106,8 +105,7 @@ impl Ps4Pkg {
         let (state, content_id) = build(path)?;
         let files = state.files.clone();
         let state = Arc::new(Mutex::new(state));
-        OPENED
-            .lock()
+        oag_thread::lock(&OPENED)
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push((key, state.clone(), content_id.clone()));
         Ok(Self {
@@ -119,11 +117,8 @@ impl Ps4Pkg {
 }
 
 fn build(path: &Path) -> Result<(State, String)> {
-    let file = std::fs::File::open(path).map_err(|e| crate::Error::io(path, e))?;
-    let len = file
-        .metadata()
-        .map_err(|e| crate::Error::io(path, e))?
-        .len();
+    let file = mount::open(path).map_err(|e| crate::Error::io(path, e))?;
+    let len = mount::len(&file).map_err(|e| crate::Error::io(path, e))?;
     let mut src = FileSource {
         path: path.to_path_buf(),
         file,
@@ -248,10 +243,8 @@ impl PackageSource for Ps4Pkg {
     }
 
     fn read(&mut self, index: usize, offset: u64, len: u64) -> Result<Vec<u8>> {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut state =
+            oag_thread::lock(&self.state).unwrap_or_else(std::sync::PoisonError::into_inner);
         let size = state.files[index].size;
         let end = size.min(offset.saturating_add(len));
         if offset >= end {

@@ -25,18 +25,20 @@ window.addEventListener("error", function (event) {
   <h1>OpenAntiGrav</h1>
   <noscript><p>This page needs JavaScript, and a browser that runs ES modules and WebAssembly threads.</p></noscript>
   <p>A clean-room reimplementation of the Studio Liverpool anti-gravity racing
-  engine. It plays <strong>your own</strong> disc image: pick one below. The
+  engine. It plays <strong>your own</strong> disc image: pick it below. The
   image is read here, in this browser tab, and is never uploaded anywhere.</p>
   <p class="formats">The image is read a piece at a time, as the game asks for
-  it. <code>.chd</code> and <code>.iso</code> are what a browser can open
-  (an encrypted PS3 <code>.iso</code> also needs its key);
-  the table below says which discs get how far.</p>
+  it. A browser opens <code>.chd</code> and <code>.iso</code>
+  (an encrypted PS3 <code>.iso</code> also needs its key), a Vita
+  <code>.vpk</code>, and the PS4 base and patch <code>.pkg</code>. Pick a
+  package and its patch or DLC together; the table below says which discs get
+  how far.</p>
   <label class="button" for="file">Choose a disc image
-    <input id="file" type="file" accept=".chd,.iso">
+    <input id="file" type="file" accept=".chd,.iso,.vpk,.pkg" multiple>
   </label>
   <button id="open-handle" class="button" hidden>Choose, and remember it</button>
   <button id="resume" class="button" hidden></button>
-  <p class="small">You can also drop the image, and a PS3 disc's key file, anywhere on this page.</p>
+  <p class="small">You can also drop the files, and a PS3 disc's key file, anywhere on this page.</p>
   <p id="status" role="status"></p>
   <section id="keybox" aria-labelledby="keybox-title" hidden>
     <h2 id="keybox-title">This disc needs its key</h2>
@@ -67,8 +69,8 @@ window.addEventListener("error", function (event) {
     <tr><td data-label="Game">Wipeout Pulse</td><td data-label="Console">PS2</td><td data-label="Region">Europe</td><td data-label="Accepts">.chd, .iso</td><td data-label="Today" class="races">Races</td><td data-label="Note">Plays through the front end and races; movies and music are not in the browser yet.</td></tr>
     <tr><td data-label="Game">Wipeout Pure</td><td data-label="Console">PSP</td><td data-label="Region">Europe, USA</td><td data-label="Accepts">.chd, .iso</td><td data-label="Today" class="races">Races</td><td data-label="Note">Plays through the front end and races; music is not in the browser yet.</td></tr>
     <tr><td data-label="Game">WipEout HD / Fury</td><td data-label="Console">PS3</td><td data-label="Region">Europe</td><td data-label="Accepts">.iso, with its key if encrypted</td><td data-label="Today" class="races">Races</td><td data-label="Note">An encrypted .iso opens with its .dkey (or the key typed in); a decrypted one needs none.</td></tr>
-    <tr><td data-label="Game">WipEout 2048</td><td data-label="Console">Vita</td><td data-label="Region">Europe, USA</td><td data-label="Accepts">none</td><td data-label="Today" class="no">Not yet</td><td data-label="Note">A .pkg or .vpk is not read in a browser.</td></tr>
-    <tr><td data-label="Game">WipEout: Omega Collection</td><td data-label="Console">PS4</td><td data-label="Region">Europe</td><td data-label="Accepts">none</td><td data-label="Today" class="no">Not yet</td><td data-label="Note">A .pkg pair is not read in a browser.</td></tr>
+    <tr><td data-label="Game">WipEout 2048</td><td data-label="Console">Vita</td><td data-label="Region">Europe, USA</td><td data-label="Accepts">.vpk</td><td data-label="Today" class="front">Front end only</td><td data-label="Note">Boots to the menus from a .vpk (a .pkg from the store stays encrypted). Movies are not in the browser; a race has not been tried.</td></tr>
+    <tr><td data-label="Game">WipEout: Omega Collection</td><td data-label="Console">PS4</td><td data-label="Region">Europe</td><td data-label="Accepts">base and patch .pkg</td><td data-label="Today" class="front">Front end only</td><td data-label="Note">Pick both .pkg files; the base alone is refused. Movies are not in the browser; a race has not been tried.</td></tr>
     </tbody>
   </table>
   <p class="small">Needs WebGPU: Chrome or Edge 113+, Safari 26+, Firefox 141+ on
@@ -76,7 +78,7 @@ window.addEventListener("error", function (event) {
   <code>gfx.webgpu.ignore-blocklist</code> set in <code>about:config</code> (and, if the game
   runs but stays black, <code>dom.webgpu.allow-present-without-readback</code> set to false), Chromium on Linux
   with <code>--enable-unsafe-webgpu --enable-features=Vulkan</code>.
-  Keyboard, gamepad and touch. PSP movies play silent; PS2 and HD movies, and Pulse/Pure music, are not in the browser yet.
+  Keyboard, gamepad and touch. PSP movies play silent; PS2, HD, 2048 and Omega movies, and Pulse/Pure music, are not in the browser yet.
   <a href="https://github.com/topaxi/OpenAntiGrav">Source</a> ·
   <a href="https://github.com/topaxi/OpenAntiGrav/releases/tag/nightly">Nightly downloads</a></p>
 </main>

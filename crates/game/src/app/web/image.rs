@@ -3,15 +3,15 @@
 //! The page hands over a reader object, `{ size, read(offset, length) }`,
 //! whose `read` returns that many bytes of the picked `File` synchronously
 //! (a synchronous `XMLHttpRequest` on a blob URL of `file.slice(..)`, in
-//! `web/main.js`). [`Sliced`] puts a block cache in front of it and registers
+//! `web/main.js`). One per picked file. [`Sliced`] puts a block cache in front of it and registers
 //! as an [`oag_disc::mount::Blob`], so the disc readers above never learn the
 //! image is not in memory. Images of any size open this way; the cache is the
 //! only part held.
 //!
 //! A race load reads on a Web Worker (`oag_thread::web`), where the
-//! page's reader object does not exist: `web/worker.js` puts its own there as
-//! `oagImageReader`, a `FileReaderSync` over the same `File`, and each thread
-//! picks up its realm's reader on first use. The page's thread and a worker
+//! page's reader objects do not exist: `web/worker.js` puts its own there as
+//! `oagImageReaders[name]`, a `FileReaderSync` over each picked `File`, and
+//! each thread picks up its realm's reader for a file on first use. The page's thread and a worker
 //! each have a cache of their own ([`Shape`]), and the page's thread never
 //! waits on a lock (see [`Sliced::read_at`]). See docs/tools/web.md.
 
@@ -56,20 +56,25 @@ const WORKER: Shape = Shape {
 
 /// The page's reader behind a block cache.
 pub(crate) struct Sliced {
+    /// The picked file's own name, which keys its reader in every realm.
+    name: String,
     size: u64,
     /// The page's thread's blocks, and a worker's: see [`Shape`].
     page: Mutex<Cache>,
     worker: Mutex<Cache>,
 }
 
+/// A reader object and its `read`.
+type Reader = (JsValue, js_sys::Function);
+
 thread_local! {
-    /// This thread's reader object and its `read`. JS handles may not cross
-    /// threads, and a [`Blob`](oag_disc::mount::Blob) must be `Send + Sync`,
-    /// so they live here and [`Sliced`] holds only plain data: the page's,
-    /// given to [`Sliced::new`], or a worker's `oagImageReader`, found on its
-    /// first read.
-    static READER: std::cell::RefCell<Option<(JsValue, js_sys::Function)>> =
-        const { std::cell::RefCell::new(None) };
+    /// This thread's reader object and its `read` for each file, by name. JS
+    /// handles may not cross threads, and a [`Blob`](oag_disc::mount::Blob)
+    /// must be `Send + Sync`, so they live here and [`Sliced`] holds only plain
+    /// data: the page's, given to [`Sliced::new`], or a worker's
+    /// `oagImageReaders`, found on a file's first read.
+    static READERS: std::cell::RefCell<std::collections::BTreeMap<String, Reader>> =
+        const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
 }
 
 #[derive(Default)]
@@ -86,7 +91,7 @@ impl Sliced {
     ///
     /// # Errors
     /// The object has no numeric `size` or no `read` function.
-    pub(crate) fn new(reader: JsValue) -> Result<Self, JsValue> {
+    pub(crate) fn new(name: &str, reader: JsValue) -> Result<Self, JsValue> {
         let size = js_sys::Reflect::get(&reader, &JsValue::from_str("size"))?
             .as_f64()
             .ok_or_else(|| JsValue::from_str("image reader has no size"))?;
@@ -95,17 +100,21 @@ impl Sliced {
             .map_err(|_| JsValue::from_str("image reader has no read function"))?;
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let size = size as u64;
-        READER.with_borrow_mut(|slot| *slot = Some((reader, read)));
+        READERS.with_borrow_mut(|readers| readers.insert(name.to_string(), (reader, read)));
         Ok(Self {
+            name: name.to_string(),
             size,
             page: Mutex::new(Cache::default()),
             worker: Mutex::new(Cache::default()),
         })
     }
 
-    /// This realm's reader, from `globalThis.oagImageReader` (a worker's).
-    fn realm_reader() -> Result<(JsValue, js_sys::Function), JsValue> {
-        let reader = js_sys::Reflect::get(&js_sys::global(), &JsValue::from_str("oagImageReader"))?;
+    /// This realm's reader for `name`, from `globalThis.oagImageReaders` (a
+    /// worker's).
+    fn realm_reader(name: &str) -> Result<Reader, JsValue> {
+        let readers =
+            js_sys::Reflect::get(&js_sys::global(), &JsValue::from_str("oagImageReaders"))?;
+        let reader = js_sys::Reflect::get(&readers, &JsValue::from_str(name))?;
         let read = js_sys::Reflect::get(&reader, &JsValue::from_str("read"))?
             .dyn_into::<js_sys::Function>()
             .map_err(|_| JsValue::from_str("no image reader on this thread"))?;
@@ -113,13 +122,14 @@ impl Sliced {
     }
 
     /// Fetches `[offset, offset + into.len())` from the page into `into`.
-    fn fetch(cache: &mut Cache, offset: u64, into: &mut [u8]) -> io::Result<()> {
-        Self::fetch_uncounted(offset, into)?;
+    fn fetch(&self, cache: &mut Cache, offset: u64, into: &mut [u8]) -> io::Result<()> {
+        self.fetch_uncounted(offset, into)?;
         cache.fetches += 1;
         cache.fetched += into.len() as u64;
         if cache.fetches.is_power_of_two() || cache.fetches.is_multiple_of(1024) {
             log::debug!(
-                "web: image read {} times, {} MiB fetched",
+                "web: {} read {} times, {} MiB fetched",
+                self.name,
                 cache.fetches,
                 cache.fetched >> 20
             );
@@ -128,17 +138,19 @@ impl Sliced {
     }
 
     /// [`Self::fetch`] without the cache's counters.
-    fn fetch_uncounted(offset: u64, into: &mut [u8]) -> io::Result<()> {
-        READER.with_borrow_mut(|reader| {
-            if reader.is_none() {
-                *reader = Self::realm_reader().ok();
+    fn fetch_uncounted(&self, offset: u64, into: &mut [u8]) -> io::Result<()> {
+        READERS.with_borrow_mut(|readers| {
+            if !readers.contains_key(&self.name)
+                && let Ok(reader) = Self::realm_reader(&self.name)
+            {
+                readers.insert(self.name.clone(), reader);
             }
         });
         #[allow(clippy::cast_precision_loss)]
-        let bytes = READER
-            .with_borrow(|reader| {
-                let (this, read) = reader
-                    .as_ref()
+        let bytes = READERS
+            .with_borrow(|readers| {
+                let (this, read) = readers
+                    .get(&self.name)
                     .ok_or_else(|| JsValue::from_str("no image reader on this thread"))?;
                 read.call2(
                     this,
@@ -161,8 +173,9 @@ impl Sliced {
         }
         bytes.copy_to(into);
         log::debug!(
-            "web: image fetch at {offset}, {} bytes, on {}",
+            "web: image fetch at {offset}, {} bytes of {}, on {}",
             into.len(),
+            self.name,
             if oag_thread::web::on_worker() {
                 "a worker"
             } else {
@@ -183,7 +196,7 @@ impl Sliced {
         let start = index * shape.block;
         let len = usize::try_from(shape.block.min(self.size - start)).unwrap_or(usize::MAX);
         let mut bytes = vec![0; len].into_boxed_slice();
-        Self::fetch(cache, start, &mut bytes)?;
+        self.fetch(cache, start, &mut bytes)?;
         if cache.blocks.len() >= shape.blocks
             && let Some(oldest) = (0..cache.blocks.len()).min_by_key(|&i| cache.blocks[i].2)
         {
@@ -224,13 +237,13 @@ impl oag_disc::mount::Blob for Sliced {
                 Ok(cache) => cache,
                 Err(std::sync::TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
                 Err(std::sync::TryLockError::WouldBlock) => {
-                    Self::fetch_uncounted(offset, buf)?;
+                    self.fetch_uncounted(offset, buf)?;
                     return Ok(n);
                 }
             }
         };
         if n >= shape.direct {
-            Self::fetch(&mut cache, offset, buf)?;
+            self.fetch(&mut cache, offset, buf)?;
             return Ok(n);
         }
         let mut done = 0;

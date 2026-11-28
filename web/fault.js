@@ -19,6 +19,7 @@ export function setBuild(glueUrl) {
 const REPO = "https://github.com/topaxi/OpenAntiGrav";
 const RELOAD = "Reload the page and pick the disc image again.";
 const REPORT = `If it keeps happening, press "Copy details" and report it at ${REPO}/issues.`;
+const IMAGE_GUIDE = `${REPO}/blob/main/docs/tools/your-own-images.md`;
 
 // The browser, as far as advice differs by it.
 function browser() {
@@ -147,7 +148,21 @@ const KINDS = {
   "disc-unsupported": {
     title: "That file is not a disc image the game can play",
     what: "The game opened the file but found no game it supports on it.",
-    next: () => ["Pick a .chd or .iso of Wipeout Pulse, Pure or HD / Fury: the table on this page says which discs get how far."],
+    next: () => ["Pick a .chd or .iso, a Vita .vpk, or a PS4 base and patch .pkg: the table on this page says which games get how far."],
+    fatal: false,
+  },
+  "vita-pkg-encrypted": {
+    title: "That Vita .pkg is still encrypted",
+    what: "A Vita .pkg from the store is encrypted with a key only your console can derive, so no game outside the console can read it.",
+    next: () => ["Pick a NoNpDrm .vpk of the same game instead.",
+      { text: "How to get one from your own copy", href: `${IMAGE_GUIDE}#wipeout-2048-vita` }],
+    fatal: false,
+  },
+  "package-pair": {
+    title: "That package needs its partner",
+    what: "The PlayStation 4 game is two packages, the base and the day-one patch, and the page was given only one.",
+    next: () => ["Pick both .pkg files together (or the other one now).",
+      { text: "The two files", href: `${IMAGE_GUIDE}#wipeout-omega-collection-ps4` }],
     fatal: false,
   },
   "disc-unreadable": {
@@ -275,6 +290,18 @@ const el = (tag, text, className) => {
   return node;
 };
 
+// A `next` step: a sentence, or `{ text, href }` for a link out of the page.
+const step = (tag, content) => {
+  if (typeof content === "string") return el(tag, content);
+  const link = el("a", content.text);
+  link.href = content.href;
+  link.target = "_blank";
+  link.rel = "noopener";
+  const node = el(tag);
+  node.append(link);
+  return node;
+};
+
 const STYLE = `
 #oag-fault{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
   background:#000c;padding:1rem;box-sizing:border-box;font:16px/1.5 system-ui,sans-serif;color:#eee}
@@ -293,6 +320,7 @@ const STYLE = `
 #oag-fault textarea{width:100%;box-sizing:border-box;height:12rem;margin-top:.4rem;background:#000;color:#cde;
   border:1px solid #345;border-radius:4px;font:12px/1.4 ui-monospace,monospace}
 #oag-fault .flags{color:#fc6}
+#oag-fault a{color:#8cf}
 `;
 
 function installStyle() {
@@ -378,10 +406,10 @@ function report(kind, detail, fatal, options = {}) {
   card.setAttribute("aria-describedby", what.id);
   card.append(heading, what);
   const steps = row.next();
-  if (steps.length === 1) card.append(el("p", steps[0]));
+  if (steps.length === 1) card.append(step("p", steps[0]));
   else {
     const list = el("ul");
-    for (const step of steps) list.append(el("li", step));
+    for (const next of steps) list.append(step("li", next));
     card.append(list);
   }
   if (state.software && row.fatal) {

@@ -7,7 +7,8 @@ menus with the keyboard and the mouse, and races, in headless Chromium at 60 fps
 (2026-10-09). Wipeout HD (a 2.2 GB PS3 ISO, decrypted or encrypted with its key) races too, its circuit
 loaded on a Web Worker while the loading screen draws (see "Threads"), in
 headless Chromium and Firefox; Pulse PS2 (a 3.7 GB CHD) boots to Language
-Selection, the image read a slice at a time. It plays sound: the effects on
+Selection, the image read a slice at a time. A Wipeout 2048 `.vpk` and the Omega
+Collection's two `.pkg` files boot to their front ends ("Packages"). It plays sound: the effects on
 every title, and Wipeout HD's MP3 music, through an `AudioWorklet` fed from a
 Web Worker (see "Sound"); Pulse's and Pure's ATRAC3+ music is absent. The PSP
 movies play, the boot intro and the menu backdrop, decoded by the browser's
@@ -59,17 +60,21 @@ makes no request after loading itself.
 - **Entry.** `crates/game/src/web.rs` is the `oag_web` example
   (`crate-type = ["cdylib"]`, `required-features = ["web"]`): the same arrangement as
   the Android library ([android.md](android.md)). It holds the `#[wasm_bindgen]`
-  exports `inspect`, `start` and (with `fault-test`) `fault_test`, each one call into
-  `oag_game::app::web` (`crates/game/src/app/web.rs`, built for wasm32 with the `web`
-  feature), where the windowed `App` and the rest of `oag_game::app` are. `start(name, image,
-  log, key)` is what the page calls with the picked file.
+  exports `mount`, `pick`, `inspect`, `start`, `add_mod` and (with `fault-test`)
+  `fault_test`, each one call into `oag_game::app::web`
+  (`crates/game/src/app/web.rs`, built for wasm32 with the `web` feature), where the
+  windowed `App` and the rest of `oag_game::app` are. For the files a player picked the
+  page calls `mount(name, image)` for each, `pick(names)` for the one to open
+  ("Packages"), `inspect(name, key)` for a disc key, then `start(name, log, key)`.
 - **The image.** `oag-disc` opens an image through `oag_disc::mount`: on
   native that is `std::fs::File` and nothing changed; on wasm it is a cursor
   over a `Blob` the entry point registered under `/web/<file name>`, which is
-  the path the run is then told. The CHD and raw-ISO readers, and the container
-  sniff, go through it; the rest of the engine keeps its path-based shape. A
-  `Blob` is any synchronous random-access reader. The page hands `start` one of
-  two: a reader that fetches slices of the picked `File` on demand
+  the path the run is then told. The CHD, raw-ISO, `.vpk` and PS4 package
+  readers, and the container sniff, go through it, and a package finds the patch
+  beside it through `oag_disc::mount::files_in` (natively the folder, on wasm
+  every other registered file); the rest of the engine keeps its path-based
+  shape. A `Blob` is any synchronous random-access reader. The page hands `mount`
+  one of two: a reader that fetches slices of the picked `File` on demand
   (`web_image::Sliced`, below), or, as a fallback, the whole file as a
   `Uint8Array` copied into the module's memory.
 - **Reading in slices.** The disc readers are synchronous, and on the
@@ -81,30 +86,33 @@ makes no request after loading itself.
   synchronous request on a page may have. No `Range` header is involved
   (support for it on blob URLs varies), no cross-origin isolation is needed,
   and no byte leaves the tab: a blob URL names memory the tab already holds.
-  `web_image::Sliced` in `crates/game` puts a cache in front of it, 64 blocks
-  of 1 MiB, least recently used dropped first (chosen, not measured), and a
-  read of 4 MiB or more is fetched whole and bypasses it. The page probes it
+  `web_image::Sliced` in `crates/game`, one per picked file, puts a block cache
+  in front of it (the page's thread and a worker each their own, `Shape` in that
+  file; least recently used dropped first), and a long read is fetched whole and
+  bypasses it. The page probes it
   once before boot: a 64 KiB slice from the middle of the file, compared byte
   for byte with the same slice read the asynchronous way; on a mismatch or an
   exception it falls back to the whole file in memory, logs that at warn, and
   boots anyway. `?read=memory` on the page's URL takes the fallback on
   purpose. A synchronous request on a page's main thread is a deprecated API
   (browsers warn, none has removed it); if one does, the probe's exception
-  drops that browser back to the in-memory path rather than breaking it.
+  drops that browser back to the in-memory path rather than breaking it. A
+  `.pkg` or `.vpk` does not fall back: the page refuses it by message instead.
 
   **A worker reads differently.** A race load runs on a Web Worker ("Threads"),
   where the page's reader object does not exist: `web/worker.js` gets the
-  picked `File` with its start message and puts its own reader at
-  `oagImageReader`, `FileReaderSync.readAsArrayBuffer` on a slice, which a
-  worker may call and which hands the bytes over as they are. Each thread finds
-  its realm's reader on its first read; the block cache is shared. The page's
+  picked `File`s with its start message and puts its own reader for each at
+  `oagImageReaders[name]`, `FileReaderSync.readAsArrayBuffer` on a slice, which
+  a worker may call and which hands the bytes over as they are. Each thread
+  finds its realm's reader on its first read of a file. The page's
   thread only ever `try_lock`s it and reads past it while a worker holds it
   (a contended lock would trap there, below).
 
   Measured in headless browsers on the HD ISO, 64 reads of 1 MiB spread over
   the file (2026-10-09): Chromium 153 57 MB/s warm (34 cold), Firefox 155
   350 MB/s, WebKit 26.6 287 MB/s, all byte-identical with the asynchronous
-  read. `?log=debug` logs every fetch (`web: image fetch at ...`). Pulse PSP,
+  read. `?log=debug` logs every fetch once the game has started
+  (`web: image fetch at ...`, with the file's name). Pulse PSP,
   from the pick to a race on Moa Therma White, made 84 fetches, 8 of them in
   the race load and none once it finished; the race ran at the 60 fps cap, and
   its load reached its last stage after 1,328 ms against 989 ms held in memory
@@ -308,10 +316,10 @@ target file reads as its magic), not a format check alone.
   the encrypted image (five runs) and 0.8 to 3.0 s on the decrypted one (two
   runs) in dev builds on a loaded machine, so the difference is not separated
   from the noise. Not measured on the `dist` build.
-- **One mount per file.** `inspect` registers the picked image once; `start`
-  and a retry after a wrong key pass nothing and reuse it, because an in-memory
-  image (`?read=memory`) is a copy in the module's memory, which never shrinks,
-  and a second registration would hold the image twice.
+- **One mount per file.** The page calls `mount` once for each picked file;
+  `inspect`, `start` and a retry after a wrong key name it and reuse it, because
+  an in-memory image (`?read=memory`) is a copy in the module's memory, which
+  never shrinks, and a second registration would hold the image twice.
 - **Also dropped alone, in either order.** The decrypted ISO dropped alone boots
   to the front end; the encrypted one dropped alone shows the key box; a key
   dropped first is held and the image dropped 1.5 s later boots (all headless
@@ -415,6 +423,54 @@ that one `pagehide`: the page is going away, and settings and records are
 already in `localStorage`. A worker still running when the page goes is
 terminated with it. Reloading during the boot's reads did not reproduce the
 panic either way (0.3 s and 0.6 s after the pick, Firefox).
+
+## Packages
+
+A Vita `.vpk` and the PS4 base and patch `.pkg` open in the page. The player
+picks (or drops) every file at once: the base `.vpk` with any patch and DLC
+`.vpk` of the same game, or both `.pkg` files. `pick` answers which to open by
+the rules the desktop's chooser lists rows by (`oag_source::source::primary_of`:
+a `.vpk` patch or DLC is never a row, a PS4 pair opens as its base), and the
+package readers then pair the rest by `TITLE_ID` exactly as on the desktop
+([Vita packages](../formats/vita-package.md#vpk),
+[PS4 packages](../formats/ps4-package.md)). A patch picked after its base was
+refused opens the base: the base is still mounted.
+
+Two refusals have messages of their own ("Troubleshooting"):
+
+- `package-pair`: a PS4 base or patch alone. A base with no patch has no front
+  end to boot.
+- `vita-pkg-encrypted`: a Vita `.pkg`, PFS-encrypted
+  ([your own images](your-own-images.md#wipeout-2048-vita), which the message
+  links).
+
+Nothing is extracted or held whole: each read is a slice of a file. Measured in
+headless Chromium (2026-11-28) from the pick to the shot, in two parts that do
+not overlap: the page's thread (a `File.prototype.slice` counter, which sees the
+reads made before the game starts too) and the Web Workers (the sum of the
+`?log=debug` lines `web: image fetch at ..., on a worker`).
+
+| Files picked | Reached | Read, page + workers |
+| --- | --- | --- |
+| 2048 base `.vpk` (1.68 GB, from `scripts/make-test-vpk.sh`) | title screen, 91 s | 54.6 + 9.5 MiB |
+| the same with its patch (144 MB) and DLC 1 (311 MB) `.vpk` | campaign event card, 76 s | base 53.9 + 9.5, patch 132.8 + 1.8, DLC 1.1 + 2.9 MiB |
+| Omega base (23.9 GB) and patch (3.4 GB) `.pkg` | the 2048 campaign grid, 91 s | base 31.1 + 2.0, patch 20.4 + 25.0 MiB |
+| Omega base alone | refused, 7 s | 384 KiB (page only; nothing else ran) |
+
+The test `.vpk` patch is deflated, so its large entries are inflated whole into
+the module's memory (the reader's rule, not the web's): 135 MiB of a 144 MB file.
+A real console dump has not been tried, here or on the desktop. A race from a
+package has not been tried in a browser.
+
+To repeat a run:
+
+```sh
+just web
+uv run --with playwright python3 scripts/web-screenshot.py \
+    --image data/images/omega-ps4-eu.pkg --also data/images/omega-ps4-eu-patch.pkg \
+    --out data/web-shots --at 30,60,90 --press Enter@32 --press Enter@45 \
+    --press Enter@62 --expect-clean
+```
 
 ## Browser support
 
@@ -738,6 +794,8 @@ What makes it one report:
 | This browser cannot run the game | `wasm-unsupported` | a `CompileError` or `LinkError` | update the browser |
 | The browser would not give the game memory | `wasm-memory` | the shared memory could not be allocated at start | close tabs; use a computer |
 | That file is not a disc image the game can play | `disc-unsupported` | a file that read and holds no game (not a disc, an empty ISO, another title) | pick a supported image |
+| That Vita .pkg is still encrypted | `vita-pkg-encrypted` | a Vita `.pkg` as the store ships it | pick a `.vpk` (the dialog links how) |
+| That package needs its partner | `package-pair` | a PS4 base or patch `.pkg` alone | pick both |
 | The disc image could not be read | `disc-unreadable` | cut short or damaged, or the browser lost access mid-run (on a read in the game the page stops, so the dialog reloads) | check the file, pick it again |
 | The game could not start | `startup` | anything else before the first frame | reload; report |
 
@@ -1021,7 +1079,7 @@ module has atomics (wgpu's `send_sync` cfg drops them whatever
    876 to 908 MiB after the HD loads above (`web: module memory ... after the race
    load`, logged once per load), of a 4 GiB ceiling that never shrinks.
    Omega's Tech De Ra, whose BC7 textures were 2.3 GiB at their peak, would not
-   fit, but no Vita or PS4 package opens in the browser.
+   fit; no race from a package has been run in a browser ("Packages").
 5. **CPU work of the scene build moves too where it can.** `race::Race` is
    `Send`, so the worker also runs `Race::start` on a copy of the setup and
    hands the started race over in `Loaded::started`; `build_race_stage` uses
@@ -1172,9 +1230,9 @@ GC, in our code and not the browser compiling the module. The page's cache now
 cuts the image into 128 KiB blocks (reads of 512 KiB and over fetched exactly)
 and the worker's keeps 1 MiB blocks for the race load's long reads: the boot
 makes 307 requests for 38 MiB. Pulse PSP EU raced in the same build (60.2 fps; its scene uploads landed over 7
-frames). **Omega and 2048: checked, applies, not wired** - the deferral and the
-caches are title-agnostic, but no Vita or PS4 package opens in the browser, so
-neither was run there.
+frames). **Omega and 2048: checked, applies, not run** - the deferral and the
+caches are title-agnostic, but no race from a package has been run in a browser
+("Packages").
 
 Moving the boot onto a worker is not done: the
 front end's loads touch the GPU (sprite sheets, textures), which wgpu's web
@@ -1239,7 +1297,7 @@ a 0.223 peak in the tap, exactly 0.75.
 | Pure | not booted in a browser | absent, the same codec |
 | Pulse PS2 | front end (race not tried) | front end: soundtrack track 0, in process as natively (45 s tap, -18.5 dBFS, 0 under-runs) |
 | HD / Fury | menus, race | front end and race, MP3 through `symphonia` in process |
-| 2048, Omega | no package opens in a browser | ATRAC9 (both titles, `vendor/atrac9dec`) builds into the web module; unreachable |
+| 2048, Omega | not recorded (a race not tried) | front-end music: both logged a looping track read and decoded on a worker (2048 ATRAC9 `frontend_stereo.at9`, Omega's Wwise container, 2026-11-28); the output itself was not recorded |
 
 The absent music logs once, at warn, and every later track goes to debug:
 `audio: no music (decoding Data\Music\FEMusic\frontend1.at3: ATRAC3+ is
@@ -1374,7 +1432,7 @@ report). Nothing stands in for it.
 | Pure PSP EU | **plays**: the dev/pub reel `IntroMovieP1_EU.PMF` after Language Selection, frame 30 `a6112c4ced558bc4` in Chromium, the native hash; its other reels are `.PMF` too and were not reached |
 | Pulse PS2 | **absent**: `INTRO*.PSS` is MPEG-2, `BG*.IPF` MPEG-2 IPU |
 | HD / Fury | **absent**: Bink |
-| 2048, Omega | no package opens in a browser. 2048's `.mp4`s are H.264 (`avc1`, `docs/formats/mp4.md`), which WebCodecs decodes: checked, applies, not wired (they would need their samples fed instead of a `.PMF`'s access units); Omega's front end is HD's, whose boot reel is Bink (and `StudioLiverpool.bik` is not in its archives, `omega-status.md`): absent as HD's |
+| 2048, Omega | not decoded. 2048's `.mp4`s are H.264 (`avc1`, `docs/formats/mp4.md`), which WebCodecs decodes: checked, applies, not wired (they would need their samples fed instead of a `.PMF`'s access units); 2048's intro logs "no picture" (2026-11-28). Omega's front end is HD's, whose boot reel is Bink (and `StudioLiverpool.bik` is not in its archives, `omega-status.md`): absent as HD's |
 
 **Why the PS2 and HD stay absent.** The WebCodecs codec registry
 (https://www.w3.org/TR/webcodecs-codec-registry/) names AV1, AVC (H.264), HEVC,
@@ -1440,8 +1498,8 @@ REPLAYS alone.
 mode itself is `oag-raceplay`'s `detonator_ground_truth`.
 
 A player's own mods cannot be added to the page. **Omega and 2048: checked,
-applies, not wired**: the zips and rules are title-agnostic, but no Vita or PS4
-package opens in a browser.
+applies**: the zips and rules are title-agnostic, and a boot from a package logs
+them (2026-11-28); no mod was exercised there.
 
 ## What is missing
 
@@ -1456,17 +1514,18 @@ package opens in a browser.
   caps at 4 GiB. Every browser tried reads slices (Chromium, Firefox, WebKit).
 - **The key path beyond Chromium.** Firefox and WebKit were not tried with an
   encrypted image, and the decrypt cost is measured on a dev build only.
-- **Vita and PS4 packages.** A package's sibling files cannot be found beside
-  a picked file; only CHD and ISO (an encrypted PS3 one with its key, "Disc
-  keys") go through `oag_disc::mount`.
+- **Racing from a package.** 2048 and Omega boot to their front ends from
+  packages ("Packages"); no race has been run from one in a browser. The
+  split-screen recording path (`scene/split_record.rs`) still spawns a scoped
+  thread, which a browser refuses.
 - **Pulse's and Pure's music.** ATRAC3+ (and RIFF-wrapped ATRAC9) decodes
   through `ffmpeg` into a file cache, and a page can run neither; no Rust
   ATRAC3+ decoder exists and that decision is deferred. Logged once, never
   faked ("Sound").
 - **Sound in Firefox and WebKit, and on a real output device.** The worklet ran
   in headless Chromium on its fake sink only.
-- **The PS2's and HD's movies**, and every movie's sound ("Movies"). The
-  PSP's play.
+- **The PS2's, HD's, 2048's and Omega's movies**, and every movie's sound
+  ("Movies"). The PSP's play.
 - **Ghosts and pilot files** last one tab; settings and records persist.
 - **Untested inputs.** gilrs's Gamepad API backend is compiled in and not tried
   with a pad; touch is not tried. The keyboard and the mouse work.
