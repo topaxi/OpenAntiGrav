@@ -208,7 +208,12 @@ streams, 364,765,184 samples):
 | --- | --- | --- | --- |
 | Android arm64, Galaxy S21 | 228,471 (0.063%) | 1 | NEON; about 480 times real time on one core |
 | `wasm32-wasip1` under wasmtime | 215,730 (0.059%) | 1 | no SIMD |
-| Windows, MinGW, under Wine | 74 of 104 streams not identical | 1 (first 20 streams) | MinGW only, not the release's MSVC |
+| Windows, MinGW, under Wine | 74 of 104 streams not identical | 1 (first 20 streams) | identical to the Windows child, below |
+
+**On Windows the in-process decode is bit-identical to the Windows child** (the
+pinned `win64-lgpl` `ffmpeg.exe`, the same Wine, all 104 streams), so Windows'
+own child already differs from Linux's. The reference is per platform. This was
+a MinGW build (what BtbN's binaries are), not MSVC (what `release.yml` builds).
 
 The differences come from the build, not the decoder. On `Data.wad` entry 399,
 an Android build with `-ffp-contract=off` and the C paths forced is

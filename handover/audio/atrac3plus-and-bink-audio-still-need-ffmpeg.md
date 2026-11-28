@@ -35,7 +35,8 @@ GitHub #26 (no music in Pulse without `ffmpeg`) and Android are what is left.
   In short: unmodified FFmpeg 9.1 from a hash-pinned tarball, LGPL 2.1
   configuration; x86-64 Linux bit-identical to the `ffmpeg` child on all 278
   ATRAC3+ streams of the four PSP discs (needs NASM, else 1 LSB off); Android
-  and wasm within 1 LSB, Windows MinGW within 1 LSB on the streams measured;
+  and wasm within 1 LSB of that; Windows MinGW identical to the Windows
+  `ffmpeg.exe`, which itself differs from Linux's;
   web works both as a separate module and linked into `wasm32-unknown-unknown`
   with `wasi-libc`; +1.2 MB x86-64, +0.9 MB Android.
 - **The maintainer's points (2026-11-28)**:
@@ -85,8 +86,9 @@ GitHub #26 (no music in Pulse without `ffmpeg`) and Android are what is left.
    - settle the LGPL obligations of a **static** link before shipping (relinking
      and source offer, the notice on the LICENCES screen through
      `scripts/gen-licences.py`); not checked by this trial;
-   - accept that PCM is bit-identical to the child only on x86-64 with NASM and
-     within 1 LSB elsewhere.
+   - accept that PCM equals the platform's own child where one was measured
+     (x86-64 Linux with NASM, Windows MinGW) and is within 1 LSB of the Linux
+     child elsewhere.
 2. **Video stays out of that ADR.** `libavcodec` could replace the video
    `ffmpeg` child too (`h264` +1.6 MB, `mpeg2video` +0.34 MB, `bink` +78 KB,
    x86-64), but today's path transcodes to an AV1 cache that `re_rav1d` plays
@@ -95,8 +97,8 @@ GitHub #26 (no music in Pulse without `ffmpeg`) and Android are what is left.
    `.PSS` and `.bik` movie in real time on the Deck and the S21, from
    `oag-video`'s demuxers. MPEG-2's IDCT is not bit-exact by specification and
    was not decoded here.
-3. Before wiring: build it for Windows with MSVC (what `release.yml` uses) and
-   macOS; neither was tried.
+3. Before wiring: build it for Windows with MSVC (what `release.yml` uses;
+   only MinGW was tried, and `build.rs` refuses MSVC) and macOS.
 4. Do not replace `symphonia`, `atrac9dec`, `opus-rs` or `re_rav1d`: they are
    pure Rust and reach web and iOS, and `libavcodec` would add nothing there.
 5. Wiring, once decided: `oag_music::at3` decodes through `oag-avcodec` ahead of
