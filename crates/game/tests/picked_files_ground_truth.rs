@@ -1,5 +1,5 @@
 //! Which of the files handed over together is opened
-//! ([`oag_source::source::primary_of`]): the web page's picker, over a folder
+//! ([`oag_game::web_pick::primary_of`]): the web page's picker, over a folder
 //! holding only what the player picked.
 //!
 //! **`#[ignore]`d and never run in CI**: needs `data/images/omega-ps4-eu*.pkg`.
@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use oag_source::source::{Picked, primary_of};
+use oag_game::web_pick::{Picked, primary_of};
 
 fn linked(into: &Path, image: &Path) -> PathBuf {
     let at = into.join(image.file_name().expect("a file name"));
