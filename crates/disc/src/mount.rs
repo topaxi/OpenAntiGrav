@@ -2,8 +2,9 @@
 //! the web.
 //!
 //! Every reader that opens the image itself (the CHD and raw-ISO sources, the
-//! container sniff) opens it through [`open`], so the rest of this crate keeps
-//! one path-based shape on every target. On native [`ImageFile`] *is*
+//! `.vpk` and PS4 package readers, the container sniff) opens it through
+//! [`open`], and finds the files beside it through [`files_in`], so the rest of
+//! this crate keeps one path-based shape on every target. On native [`ImageFile`] *is*
 //! [`std::fs::File`] and [`open`] is [`std::fs::File::open`]: nothing changes
 //! there.
 //!
@@ -41,6 +42,21 @@ pub fn len(file: &ImageFile) -> io::Result<u64> {
     file.metadata().map(|metadata| metadata.len())
 }
 
+/// The files directly in the folder `dir`, in no particular order: how a
+/// package reader finds the patch or DLC beside the file it was given. Nothing
+/// for a folder that does not read.
+#[cfg(not(target_arch = "wasm32"))]
+#[must_use]
+pub fn files_in(dir: &Path) -> Vec<std::path::PathBuf> {
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file())
+        .collect()
+}
+
 /// Everything at `path`, through [`open`]: a file natively, a registered blob
 /// on the web. How a key file beside an image is read on both.
 ///
@@ -54,7 +70,7 @@ pub fn read_all(path: &std::path::Path) -> std::io::Result<Vec<u8>> {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub use web::{Blob, ImageFile, len, open, register};
+pub use web::{Blob, ImageFile, files_in, len, open, register};
 
 #[cfg(target_arch = "wasm32")]
 mod web {
@@ -101,6 +117,18 @@ mod web {
             oag_thread::lock(&MOUNTS).unwrap_or_else(std::sync::PoisonError::into_inner);
         mounts.retain(|(at, _)| *at != path);
         mounts.push((path, blob));
+    }
+
+    /// The paths registered directly under `dir`: every file the page picked
+    /// shares one folder.
+    #[must_use]
+    pub fn files_in(dir: &Path) -> Vec<PathBuf> {
+        oag_thread::lock(&MOUNTS)
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .filter(|(at, _)| at.parent() == Some(dir))
+            .map(|(at, _)| at.clone())
+            .collect()
     }
 
     /// A cursor over a registered blob.

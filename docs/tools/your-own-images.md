@@ -22,8 +22,8 @@ None was re-run for it. This project's linked pages say what was tried.
 | Pulse (PS2) | `.iso` or `.chd` | yes | yes | [PS2](#wipeout-pulse-ps2) |
 | HD and Fury (PS3 disc) | `.iso`, plus your disc key if encrypted | yes | yes | [PS3 disc](#from-the-ps3-disc) |
 | HD, no Fury (PlayStation Store) | an installed folder | yes | no | [PS3 Store](#from-the-playstation-store) |
-| 2048 (Vita) | a `.vpk` or an unpacked folder | yes | not yet | [Vita](#wipeout-2048-vita) |
-| Omega Collection (PS4) | the base `.pkg` and the patch `.pkg` | yes | not yet | [PS4](#wipeout-omega-collection-ps4) |
+| 2048 (Vita) | a `.vpk` or an unpacked folder | yes | `.vpk`, to the menus | [Vita](#wipeout-2048-vita) |
+| Omega Collection (PS4) | the base `.pkg` and the patch `.pkg` | yes | both `.pkg`, to the menus | [PS4](#wipeout-omega-collection-ps4) |
 
 "Desktop" means the installed program. "Web" means the
 [browser build](web.md), where you pick the file in the page and it is read in
@@ -235,7 +235,9 @@ In a source checkout, `scripts/make-test-vpk.sh PCSF00007` does this from
 **What the game accepts**
 
 - Desktop: a `.vpk`, or the unpacked folder. Not a `.pkg`.
-- Web: not yet. A later change is due to add `.vpk`. It does not work today.
+- Web: a `.vpk`. Pick the patch and DLC `.vpk` files in the same go. Not a
+  folder and not a `.pkg`. It reaches the menus; a race has not been tried: see
+  [the web build](web.md#packages).
 
 ## Wipeout Omega Collection (PS4)
 
@@ -273,8 +275,9 @@ and the reader in [PS4 packages](../formats/ps4-package.md).
 **What the game accepts**
 
 - Desktop: the base and patch `.pkg` side by side, or the unpacked folders.
-- Web: not yet. A later change is due to add the `.pkg` pair. It does not work
-  today.
+- Web: the base and patch `.pkg`, picked together. The base alone is refused.
+  It reaches the menus; a race has not been tried: see
+  [the web build](web.md#packages).
 
 ## Check that it worked
 

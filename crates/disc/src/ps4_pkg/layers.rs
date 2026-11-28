@@ -7,13 +7,13 @@
 //! Nothing is decrypted or inflated ahead of a read: a layer reads the sectors a
 //! request touches and keeps a few of the last ones.
 
-use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use super::crypto::Xts;
 use crate::error::{Error, Result};
+use crate::mount::ImageFile;
 
 /// Anything a range can be read out of.
 pub trait Source: Send + std::fmt::Debug {
@@ -32,7 +32,7 @@ pub fn bad(path: &std::path::Path, reason: impl Into<String>) -> Error {
 #[derive(Debug)]
 pub struct FileSource {
     pub path: PathBuf,
-    pub file: File,
+    pub file: ImageFile,
 }
 
 impl Source for FileSource {
@@ -56,8 +56,7 @@ impl Shared {
 
 impl Source for Shared {
     fn read_at(&mut self, offset: u64, buf: &mut [u8]) -> Result<()> {
-        self.0
-            .lock()
+        oag_thread::lock(&self.0)
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .read_at(offset, buf)
     }

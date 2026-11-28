@@ -30,13 +30,17 @@ pub enum Kind {
     DiscUnsupported,
     /// The file is cut short, damaged or no longer readable.
     DiscUnreadable,
+    /// A Vita `.pkg` as the store ships it, PFS-encrypted.
+    EncryptedVitaPkg,
+    /// A PS4 package without its base or patch.
+    PackagePair,
     /// Anything else that stopped the start-up.
     Startup,
 }
 
 impl Kind {
     /// Every kind, for the test that reads the page's table.
-    pub const ALL: [Kind; 10] = [
+    pub const ALL: [Kind; 12] = [
         Kind::Panic,
         Kind::GpuValidation,
         Kind::GpuOutOfMemory,
@@ -46,6 +50,8 @@ impl Kind {
         Kind::DeviceRequest,
         Kind::DiscUnsupported,
         Kind::DiscUnreadable,
+        Kind::EncryptedVitaPkg,
+        Kind::PackagePair,
         Kind::Startup,
     ];
 
@@ -62,6 +68,8 @@ impl Kind {
             Kind::DeviceRequest => "device-request",
             Kind::DiscUnsupported => "disc-unsupported",
             Kind::DiscUnreadable => "disc-unreadable",
+            Kind::EncryptedVitaPkg => "vita-pkg-encrypted",
+            Kind::PackagePair => "package-pair",
             Kind::Startup => "startup",
         }
     }
@@ -131,6 +139,7 @@ pub fn disc_kind(error: &anyhow::Error) -> Option<Kind> {
             | Disc::MalformedFilesystem { .. }
             | Disc::SectorOutOfRange { .. }
             | Disc::TooDeep { .. } => Kind::DiscUnreadable,
+            Disc::EncryptedVitaPkg { .. } => Kind::EncryptedVitaPkg,
             _ => Kind::DiscUnsupported,
         }
     }

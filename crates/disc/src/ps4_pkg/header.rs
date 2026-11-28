@@ -168,8 +168,8 @@ impl Header {
 
 /// `path`'s header, without opening the file system under it.
 fn open_header(path: &Path) -> Option<(FileSource, Header)> {
-    let file = std::fs::File::open(path).ok()?;
-    let len = file.metadata().ok()?.len();
+    let file = crate::mount::open(path).ok()?;
+    let len = crate::mount::len(&file).ok()?;
     let mut src = FileSource {
         path: path.to_path_buf(),
         file,

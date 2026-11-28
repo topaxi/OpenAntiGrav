@@ -7,8 +7,9 @@
 
 Serves `--dist` on 127.0.0.1, opens it in Chromium with WebGPU enabled
 (`--chromium` names the binary, `/usr/bin/chromium` by default; Playwright's
-own build has no WebGPU on Linux), hands the image to the page's file input,
-and writes `<out>/<seconds>s.png` at each `--at` time after the pick.
+own build has no WebGPU on Linux), hands the image to the page's file input
+(`--also FILE` picks more files with it, a package's patch;
+`--pick-file FILE@SECONDS` picks one on its own later), and writes `<out>/<seconds>s.png` at each `--at` time after the pick.
 `--press KEY@SECONDS` presses a key into the canvas; `--down`/`--up KEY@SECONDS`
 hold one and let it go (Playwright key names: `x`, `Enter`, `Space`, `ArrowLeft`).
 `--click X,Y@SECONDS` clicks the mouse at a viewport position.
@@ -173,7 +174,7 @@ def deliver(page, args) -> None:
             print(f"dropped {[f.name for f in batch]}", flush=True)
             page.wait_for_timeout(1500)
         return
-    page.set_input_files("#file", str(args.image))
+    page.set_input_files("#file", [str(args.image), *map(str, args.also)])
     if mode == "pick":
         page.wait_for_selector("#keybox", state="visible", timeout=60000)
         page.screenshot(path=str(args.out / "keybox.png"))
@@ -242,6 +243,14 @@ def main() -> None:
     parser.add_argument("--dist", type=Path, default=Path("target/web/dist"))
     parser.add_argument("--image", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument(
+        "--also", type=Path, action="append", default=[],
+        help="a file picked together with --image (a package's patch or DLC), repeatable",
+    )
+    parser.add_argument(
+        "--pick-file", action="append", default=[], metavar="FILE@SECONDS",
+        help="hand the page's file input this one file then, on its own; repeatable",
+    )
     parser.add_argument("--at", default="5,10,15")
     parser.add_argument("--press", action="append", default=[])
     parser.add_argument("--down", action="append", default=[])
@@ -417,6 +426,7 @@ def main() -> None:
         + keyed(args.resize, "resize")
         + [(float(at), "reload", "") for at in args.reload]
         + [(float(at), "pick", "") for at in args.pick]
+        + keyed(args.pick_file, "pickfile")
         + ([(args.crash_gpu, "crashgpu", "")] if args.crash_gpu is not None else [])
         + ([(args.lose_image, "lose", "")] if args.lose_image is not None else [])
         + [(float(at), "grant", p) for p, at in (g.split("@") for g in args.grant if "@" in g)]
@@ -516,6 +526,9 @@ def main() -> None:
                     page.wait_for_selector("#file", state="attached")
                     page.set_input_files("#file", str(args.image))
                     print(f"picked again at {at:g}s", flush=True)
+                elif kind == "pickfile":
+                    page.set_input_files("#file", key)
+                    print(f"picked {Path(key).name} at {at:g}s", flush=True)
                 elif kind == "lose":
                     if "data/images" in str(args.image.resolve()):
                         sys.exit("--lose-image deletes the file: give it a copy, not data/images")
