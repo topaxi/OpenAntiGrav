@@ -1,0 +1,89 @@
+//! What a build cannot do for a mod, and what the menus do about it.
+//!
+//! A build that holds one disc (the browser's: the page picks one image) does not offer a
+//! mod whose `needs-titles` name another title's disc: nothing could ever supply it. A build
+//! with no `extensions` feature lists a mod whose simulation module it cannot run, dimmed,
+//! with the reason (`docs/tools/web.md`, "Official mods").
+
+use oag_ui::language::StringTable;
+
+use super::{Listing, Mods, words};
+
+/// What this build can do with a mod.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BuildLimits {
+    /// Only the picked disc can be read.
+    pub one_disc: bool,
+    /// Mod WebAssembly modules run.
+    pub extensions: bool,
+}
+
+impl BuildLimits {
+    /// The limits of the build this code is compiled into.
+    #[must_use]
+    pub const fn of_this_build() -> Self {
+        Self {
+            one_disc: cfg!(target_arch = "wasm32"),
+            extensions: cfg!(feature = "extensions"),
+        }
+    }
+}
+
+impl Mods {
+    /// Judges the mods by `limits` rather than this build's own.
+    #[must_use]
+    pub fn with_limits(mut self, limits: BuildLimits) -> Self {
+        self.limits = limits;
+        self
+    }
+
+    /// Whether `module` needs the disc of a title other than `slug` in a build that can
+    /// only ever read one.
+    pub(super) fn needs_another_disc(&self, module: &oag_mod::Mod, slug: &str) -> bool {
+        self.limits.one_disc
+            && module
+                .manifest
+                .needs_titles
+                .iter()
+                .any(|needed| !needed.eq_ignore_ascii_case(slug))
+    }
+
+    /// Leaves out every mod whose simulation module this build cannot run, listing each with
+    /// the reason and naming it in the load report.
+    pub(super) fn leave_out_unrunnable(
+        &self,
+        strings: &StringTable,
+        left_out: &mut Vec<String>,
+        report: &mut Vec<String>,
+        listed: &mut Vec<Listing>,
+    ) {
+        if self.limits.extensions {
+            return;
+        }
+        let (id, english) = words::NO_EXTENSIONS;
+        for module in &self.player {
+            let runs_code = module
+                .manifest
+                .extension
+                .as_ref()
+                .is_some_and(|e| e.rules.is_some() || e.track.is_some());
+            if !runs_code || left_out.contains(&module.manifest.id) {
+                continue;
+            }
+            report.push(format!(
+                "mod {}: left out: its simulation module does not run, this build has no \
+                 `extensions` feature (on by default; off on the web and iOS, or with \
+                 `OAG_NO_EXTENSIONS`/`--no-default-features`)",
+                module.manifest.id
+            ));
+            listed.push(Listing::loaded(
+                module,
+                Vec::new(),
+                false,
+                false,
+                Some(strings.get_or_fallback(id, english).to_string()),
+            ));
+            left_out.push(module.manifest.id.clone());
+        }
+    }
+}

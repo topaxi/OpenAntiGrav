@@ -342,6 +342,7 @@ OAG_MODS_OFF = { text = "AUS", human = false }
 OAG_MODS_TURNED_OFF = { text = "NICHTS, AUSGESCHALTET", human = false }
 OAG_MODS_ALWAYS_ON = { text = "IMMER AN", human = false }
 OAG_MODS_NOT_LOADED = { text = "NICHT GELADEN: NICHTS ZU SCHALTEN", human = false }
+OAG_MODS_NO_EXTENSIONS = { text = "KEIN MOD-CODE IN DIESEM BUILD", human = false }
 OAG_MODS_LEFT_OUT = { text = "AUSGELASSEN", human = false }
 OAG_MODS_NEEDS = { text = "BRAUCHT", human = false }
 OAG_MODS_NEEDS_OFF = { text = "%s, AUS", human = false }

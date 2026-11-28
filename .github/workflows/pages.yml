@@ -45,6 +45,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      # The web build carries the official mods (docs/tools/web.md, "Official mods").
+      - run: git submodule update --init --depth 1 assets/mods/official
       # The threaded module needs nightly's -Z build-std; the date is the one
       # build-web.sh names (OAG_WEB_TOOLCHAIN). Everything else stays on the
       # pinned stable of ci.yml and release.yml.

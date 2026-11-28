@@ -16,7 +16,7 @@ setBuild(GLUE);
 // The module's glue, imported here and not statically so that a fetch that
 // fails (offline, a deploy half way) is a message and not a picker that does
 // nothing.
-let init, inspect, start;
+let init, inspect, start, addMod;
 // `?profile=1` or `?debug=1`: the same build with its function names kept
 // (oag_web_bg.named.wasm, scripts/build-web.sh), so a profiler's wasm frames and
 // a report's stack read as Rust names. Every worker gets this same module
@@ -25,7 +25,7 @@ const query = new URLSearchParams(location.search);
 const NAMED = ["profile", "debug"].some((key) => query.has(key) && query.get(key) !== "0");
 try {
   const glue = await import(GLUE);
-  ({ inspect, start } = glue);
+  ({ inspect, start, add_mod: addMod } = glue);
   init = () => glue.default(NAMED ? { module_or_path: new URL("oag_web_bg.named.wasm", GLUE) } : undefined);
   if (NAMED) console.log("module: oag_web_bg.named.wasm (function names kept)");
   // Only a module built with OAG_WEB_FAULT_TEST=1 has the hook that raises each
@@ -373,6 +373,33 @@ async function stage(file, key, already) {
   }
 }
 
+// The official mods (docs/tools/web.md, "Official mods"): one zip each beside the
+// module, named by mods/index.json. The module keeps them for the page's life, so
+// they are handed over once. One that will not fetch is left out, and says so.
+async function fetchMods() {
+  const base = new URL("mods/", GLUE);
+  const get = async (name) => {
+    const response = await fetch(new URL(name, base));
+    if (!response.ok) throw new Error(`${name}: status ${response.status}`);
+    return response;
+  };
+  let names;
+  try {
+    names = await (await get("index.json")).json();
+  } catch (error) {
+    console.warn("official mods unavailable:", error);
+    return;
+  }
+  const fetched = await Promise.allSettled(
+    names.map(async (name) => new Uint8Array(await (await get(name)).arrayBuffer())),
+  );
+  fetched.forEach((result, i) => {
+    if (result.status === "fulfilled") addMod(names[i], result.value);
+    else console.warn(`official mod ${names[i]} unavailable:`, result.reason);
+  });
+}
+let modsAdded = null;
+
 let booted = false;
 async function boot(file, key) {
   if (booted) return;
@@ -381,6 +408,7 @@ async function boot(file, key) {
   try {
     say("Starting...");
     await init();
+    await (modsAdded ??= fetchMods());
     picker.hidden = true;
     canvas.focus();
     // `?log=debug` (or `trace`) widens what reaches the console.

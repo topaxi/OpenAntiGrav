@@ -1,9 +1,10 @@
-//! A mod's files, read in place from a folder, a zip or the binary.
+//! A mod's files, read in place from a folder, a zip (on disk or in memory) or
+//! the binary.
 
 use std::fs::File;
-use std::io::{BufReader, Read};
+use std::io::{BufReader, Cursor, Read, Seek};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use zip::ZipArchive;
 
@@ -35,19 +36,24 @@ impl Origin {
     }
 }
 
-/// The files of one mod.
-#[derive(Debug)]
+/// What a zip is read through: a file, or the bytes of one.
+trait ZipSource: Read + Seek + Send + std::fmt::Debug {}
+
+impl<T: Read + Seek + Send + std::fmt::Debug> ZipSource for T {}
+
+/// The files of one mod. A clone reads the same files.
+#[derive(Debug, Clone)]
 pub struct Container {
     label: String,
     origin: Origin,
     kind: Kind,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 enum Kind {
     Folder(PathBuf),
     Zip {
-        archive: Mutex<ZipArchive<BufReader<File>>>,
+        archive: Arc<Mutex<ZipArchive<Box<dyn ZipSource>>>>,
         /// Entry names as the zip spells them, files only.
         entries: Vec<String>,
         /// A single wrapping directory (`mymod/`) the zip's author zipped the
@@ -88,12 +94,32 @@ impl Container {
                 kind: Kind::Folder(path.to_path_buf()),
             });
         }
-        let io = |source| Error::Io {
+        let file = File::open(path).map_err(|source| Error::Io {
             origin: label.clone(),
             source,
+        })?;
+        let origin = if path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("oagmod"))
+        {
+            Origin::OagMod
+        } else {
+            Origin::Zip
         };
-        let file = File::open(path).map_err(io)?;
-        let archive = ZipArchive::new(BufReader::new(file)).map_err(|source| Error::Zip {
+        Self::zip(label, origin, Box::new(BufReader::new(file)))
+    }
+
+    /// A `.zip` held in memory, for a build with no file system to read one from.
+    ///
+    /// # Errors
+    ///
+    /// The zip's directory will not read.
+    pub fn zip_bytes(label: &str, bytes: Vec<u8>) -> Result<Self, Error> {
+        Self::zip(label.to_string(), Origin::Zip, Box::new(Cursor::new(bytes)))
+    }
+
+    fn zip(label: String, origin: Origin, source: Box<dyn ZipSource>) -> Result<Self, Error> {
+        let archive = ZipArchive::new(source).map_err(|source| Error::Zip {
             origin: label.clone(),
             source,
         })?;
@@ -110,19 +136,11 @@ impl Container {
                 source,
             })?;
         let prefix = wrapper(&entries);
-        let origin = if path
-            .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("oagmod"))
-        {
-            Origin::OagMod
-        } else {
-            Origin::Zip
-        };
         Ok(Self {
             label,
             origin,
             kind: Kind::Zip {
-                archive: Mutex::new(archive),
+                archive: Arc::new(Mutex::new(archive)),
                 entries,
                 prefix,
             },

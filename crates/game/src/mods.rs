@@ -15,6 +15,9 @@ use oag_ui::language::StringTable;
 use oag_ui::menu::{Added, Definition, Error, For, ModMenu, RowItem};
 use oag_ui::strings;
 
+pub mod build_limits;
+use build_limits::BuildLimits;
+
 /// The title a texture pack's `[games]` serial belongs to, as a mod's `titles` spells it.
 fn pack_title(serial: &str) -> Option<String> {
     oag_source::title::by_serial(serial).map(|title| title.slug())
@@ -42,6 +45,8 @@ pub struct Mods {
     player: Vec<oag_mod::Mod>,
     /// The ids the player turned off.
     disabled: BTreeSet<String>,
+    /// What this build can do with a mod.
+    limits: BuildLimits,
     /// Each candidate the search left out, with the reason.
     pub failed: Vec<oag_mod::Failed>,
 }
@@ -136,6 +141,9 @@ pub mod words {
     pub const ALWAYS_ON: (&str, &str) = ("OAG_MODS_ALWAYS_ON", "ALWAYS ON");
     /// Why a candidate that never opened has no switch.
     pub const NOT_LOADED: (&str, &str) = ("OAG_MODS_NOT_LOADED", "DID NOT LOAD: NOTHING TO SWITCH");
+    /// Why a mod whose simulation module this build cannot run has no switch.
+    pub const NO_EXTENSIONS: (&str, &str) =
+        ("OAG_MODS_NO_EXTENSIONS", "THIS BUILD CANNOT RUN MOD CODE");
     /// The detail line of a campaign file that did not compile; the value is the file.
     pub const LEFT_OUT: (&str, &str) = ("OAG_MODS_LEFT_OUT", "LEFT OUT");
     /// The detail line naming a mod a campaign races a track of, which is off or missing.
@@ -633,7 +641,7 @@ fn has_fallback_for(m: &oag_mod::Mod, slug: &str) -> bool {
 
 /// `m`'s fallback entries for each title its `titles` admit, one [`oag_source::layers::ModFallback`]
 /// per `fallback/<slug>/` folder that holds a file. A folder mod's entries are its files; a `.zip`
-/// or `.oagmod` is opened again and read in place, entry by entry, when a load asks for one.
+/// or `.oagmod` is read in place, entry by entry, when a load asks for one.
 fn fallbacks_of(m: &oag_mod::Mod) -> Vec<oag_source::layers::ModFallback> {
     use oag_assets::layers::{Kind, Layer};
     let folder = format!("{FALLBACK_DIR}/");
@@ -653,7 +661,7 @@ fn fallbacks_of(m: &oag_mod::Mod) -> Vec<oag_source::layers::ModFallback> {
         }
     }
     let label = format!("{} ({})", m.manifest.id, m.label());
-    let reopened = std::sync::OnceLock::<Option<std::sync::Arc<oag_mod::Mod>>>::new();
+    let shared = std::sync::Arc::new(m.clone());
     by_slug
         .into_iter()
         .filter_map(|(slug, names)| {
@@ -661,24 +669,10 @@ fn fallbacks_of(m: &oag_mod::Mod) -> Vec<oag_source::layers::ModFallback> {
             let layer = match m.local_path(&root) {
                 Some(dir) => Layer::from_dir(Kind::Mod, &dir)?,
                 None => {
-                    let opened = reopened
-                        .get_or_init(|| {
-                            match oag_mod::Mod::open(std::path::Path::new(&m.label())) {
-                                Ok(opened) => Some(std::sync::Arc::new(opened)),
-                                Err(why) => {
-                                    log::warn!(
-                                        "mod {}: its fallback entries will not open: {why}",
-                                        m.label()
-                                    );
-                                    None
-                                }
-                            }
-                        })
-                        .clone()?;
                     let mut layer = Layer::new(Kind::Mod, label.clone());
                     for name in names {
                         let inner = name[root.len() + 1..].to_string();
-                        let opened = std::sync::Arc::clone(&opened);
+                        let opened = std::sync::Arc::clone(&shared);
                         layer.insert_reader(
                             &inner,
                             std::sync::Arc::new(move || {
@@ -789,6 +783,7 @@ impl Mods {
             extras,
             player: found.mods,
             disabled,
+            limits: BuildLimits::of_this_build(),
             failed: found.failed,
         })
     }
@@ -890,6 +885,14 @@ impl Mods {
                     log::debug!("mod {}: for {:?}, not {slug}", m.label(), m.manifest.titles);
                     return true;
                 }
+                if self.needs_another_disc(m, &slug) {
+                    log::debug!(
+                        "mod {}: needs {:?}, and this build reads one disc",
+                        m.label(),
+                        m.manifest.needs_titles
+                    );
+                    return true;
+                }
                 if !is_for_platform(m, target.platform) {
                     log::debug!(
                         "mod {}: a PPSSPP texture pack is the PSP's, not {:?}'s",
@@ -959,6 +962,12 @@ impl Mods {
         let mut left_out = self.left_out_for(target);
         let mut problems = Vec::new();
         let mut listed = Vec::new();
+        self.leave_out_unrunnable(
+            &strings::project_table(language),
+            &mut left_out,
+            &mut problems,
+            &mut listed,
+        );
         loop {
             match self.try_build(vanilla, language, target, &left_out) {
                 Ok(mut built) => {
@@ -1022,6 +1031,7 @@ impl Mods {
         let mut left_out = self.left_out_for(target);
         let mut problems = Vec::new();
         let mut listed = Vec::new();
+        self.leave_out_unrunnable(strings, &mut left_out, &mut problems, &mut listed);
         loop {
             let mut table = strings.clone();
             let mut english = strings::project_table(None);
@@ -1183,20 +1193,6 @@ impl Mods {
                 text
             });
             lines.push(format!("mod {} - {rows}", module.describe()));
-            // A simulation mod in a build that cannot run it: said at boot, or the race
-            // looks vanilla with the mod listed as loaded.
-            if !cfg!(feature = "extensions")
-                && module
-                    .manifest
-                    .extension
-                    .as_ref()
-                    .is_some_and(|e| e.rules.is_some() || e.track.is_some())
-            {
-                lines.push(format!(
-                    "mod {}: its simulation module does not run, this build has no `extensions` feature (on by default; off on the web and iOS, or with `OAG_NO_EXTENSIONS`/`--no-default-features`)",
-                    module.manifest.id
-                ));
-            }
         }
         for module in self
             .player

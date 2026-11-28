@@ -7,7 +7,11 @@
 #   scripts/build-web.sh --serve    # ... then serve dist on 127.0.0.1:8000
 #                                   # with the COOP/COEP headers threads need
 #   scripts/build-web.sh --check    # `cargo check` of the module with the same
-#                                   # flags, nothing written to dist (`just check-web`)
+#                                   # flags and a trial packing of the official
+#                                   # mods, nothing written to dist (`just check-web`)
+#
+# The official mods (the assets/mods/official submodule, which a build needs
+# checked out) go beside the module, in pkg/<hash>/mods/.
 #
 # The module is threaded (docs/tools/web.md, "Threads"): built with a pinned
 # nightly, `-Z build-std` and the atomics target feature, which the prebuilt
@@ -79,6 +83,7 @@ if [[ -n $check ]]; then
       --target wasm32-unknown-unknown -p oag-game --no-default-features \
       --example oag_web --features "$features"
   done
+  python3 scripts/pack-web-mods.py --check
   exit 0
 fi
 CARGO_TARGET_DIR=$target_dir \
@@ -123,10 +128,12 @@ if [[ $profile != dev && -z ${OAG_WEB_NO_OPT:-} ]]; then
 else
   cp "$out/pkg/oag_web_bg.wasm" "$named"
 fi
-# The module and its glue go under a directory named for their content, so a
-# host may cache them forever (`_headers`) and a deploy never pairs new glue
-# with an old module: the page's one import is rewritten to name it.
-hash=$(cat "$out/pkg/oag_web.js" "$out/pkg/oag_web_bg.wasm" "$named" | sha256sum | cut -c1-16)
+# The official mods, one zip each, which the page hands the module before it boots.
+python3 scripts/pack-web-mods.py "$out/pkg/mods"
+# The module, its glue and the mods go under a directory named for their content,
+# so a host may cache them forever (`_headers`) and a deploy never pairs new glue
+# with an old module or old mods: the page's one import is rewritten to name it.
+hash=$(cat "$out/pkg/oag_web.js" "$out/pkg/oag_web_bg.wasm" "$named" "$out/pkg/mods/"* | sha256sum | cut -c1-16)
 mv "$out/pkg" "$out/$hash" && mkdir "$out/pkg" && mv "$out/$hash" "$out/pkg/$hash"
 cp web/index.html web/style.css web/worker.js web/fault.js web/audio.js web/audio-worklet.js web/movie.js web/_headers "$out/"
 sed "s#\"./pkg/oag_web.js\"#\"./pkg/$hash/oag_web.js\"#" web/main.js > "$out/main.js"
@@ -138,7 +145,7 @@ scripts/stage-schemas.sh "$out"
 cp LICENSE-MIT LICENSE-APACHE "$out/"
 cp -r licences "$out/licences"
 python3 scripts/check-leakage.py --dir "$out"
-ls -la "$out" "$out/pkg/$hash"
+ls -la "$out" "$out/pkg/$hash" "$out/pkg/$hash/mods"
 
 if [[ -n $serve ]]; then
   exec python3 scripts/serve-web.py --dir "$out" --port "$port"
