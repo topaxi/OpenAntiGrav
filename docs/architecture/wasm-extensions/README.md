@@ -1300,8 +1300,8 @@ reproduce the run. The proposal is that the replay header's `mods` entry
 [replays](determinism-and-state.md#replays)) carries the **tune bytes themselves**,
 at most 4 KiB per mod, beside the module hash and blob layout version; playback
 feeds those bytes to `race-start` in place of the local save. For the lobby: a tune
-the whole session shares (a host-chosen setting) is folded into
-`content_fingerprint` with the module hash
+the whole session shares (a host-chosen setting) joins the mod's
+listed entry with the module hash
 ([network play](determinism-and-state.md#network-play)); a **per-seat** tune (each
 player's own craft) cannot be, since folding it would refuse every join where two
 players differ. Per-seat tunes are the server receiving each seat's bytes with the
@@ -1480,16 +1480,11 @@ with wasmtime's own switches left on as a second line
   cannot cheat the result.
 - **A LAN host is trusted** (decision 3); the joiner sees the content fingerprint
   and joins or not.
-- **The lobby already refuses differing mods**: `Edition::content`
-  (`crates/net/src/wire/online.rs:34`) and `content_refusal`
-  (`crates/net/src/online/rooms.rs:288`, "your mods differ from the server's"), over
-  `oag_net::discovery::content_fingerprint` (`crates/net/src/discovery.rs:168`),
-  FNV-1a of `id@version` of the mods loaded (`crates/game/src/mods.rs:446`). **The
-  gap**: two builds of one mod version would be admitted together and desync. Phase
-  3 folds each sim module's SHA-256 into that fingerprint
-  ([determinism-and-state.md](determinism-and-state.md#network-play)). Mod code
-  arriving through a lobby is never auto-run (decision 6): the joiner must have the
-  mod installed.
+- **The lobby compares mods by content.** Each race mod a machine has on is listed with a
+  content hash that covers its simulation modules, so two builds of one mod version are two mods
+  ([ADR-0103](../adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md),
+  [determinism-and-state.md](determinism-and-state.md#network-play)). Mod code arriving through
+  a lobby is never auto-run (decision 6): the joiner must have the mod installed.
 - **Replays** (built, [ADR-0091](../adr/0091-a-modded-race-records-its-inputs-and-its-header-names-the-modules.md)): `oag_replay::Header::mods`
   (`crates/replay/src/header.rs`), a dedicated list, not the opaque `options` map, editing
   format v1 in place: per module the id, version, module path, SHA-256, ABI major and

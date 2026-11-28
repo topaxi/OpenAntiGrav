@@ -103,6 +103,7 @@ OAG_LAN_STARTING = { text = "STARTE...", human = false }
 OAG_LAN_ROW_TITLE = { text = "ANDERER TITEL ODER ANDERE VERSION DER DISC, ODER DIESES IMAGE FEHLT", human = false }
 OAG_LAN_ROW_VERSION = { text = "ANDERE VERSION", human = false }
 OAG_LAN_ROW_CONTENT = { text = "ANDERE MODS ODER INHALTE", human = false }
+OAG_LAN_ROW_MISSING_MODS = { text = "DIR FEHLT DER MOD:", human = false }
 OAG_LAN_ROW_FULL = { text = "VOLL", human = false }
 OAG_LAN_STATE_JOINABLE = { text = "BEITRETBAR", human = false }
 OAG_LAN_STATE_TITLE = { text = "ANDERER TITEL", human = false }
