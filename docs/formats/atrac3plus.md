@@ -68,8 +68,13 @@ and not wired.
 **0.1.2 does not link.** It depends on `rodio` 0.11, so `cpal` 0.11 and
 `alsa-sys` 0.1. Beside the workspace's `cpal` 0.18 (`alsa-sys` 0.4) cargo
 refuses to build: "multiple packages link to native library `alsa`". Upstream's
-last commit is 2020-04-10. The fork `atrac3p-decoder2` 0.2.1 removes `rodio`,
-and type-checks for `wasm32-unknown-unknown`, `aarch64-linux-android` and
+last commit is 2020-04-10 (last push 2020-11-28; its one pull request, #1 of
+2025-04-15, has no response). The fork `atrac3p-decoder2` 0.2.1
+(`chyyran/atrac3p-decoder`) changes more than `rodio`: its five commits update
+its dependencies, move to `bitstream`'s static Huffman tables, keep the tables in
+generated form, remove the `rodio` and `riff-wave-reader` integration and
+allocate the large arrays on the heap (2026-08-20 and 2026-09-13). It has sent
+no change upstream. It type-checks for `wasm32-unknown-unknown`, `aarch64-linux-android` and
 `x86_64-pc-windows-gnu`.
 
 **Both give byte-identical PCM, and it is not `ffmpeg`'s.** Five streams of
