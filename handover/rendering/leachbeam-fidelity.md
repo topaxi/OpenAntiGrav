@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [hd, pulse]
-updated: 2026-11-15
-summary: "LeachBeam: HD ball rides the strip, trip clock from state 4 (wired); shield steps and states 2/3 unread"
+updated: 2026-11-28
+summary: "LeachBeam: HD ball and trip clock wired; shield steps and states 2/3 unread; one attach loop spans the whole pool"
 ---
 
 # The LeachBeam against the original: what still differs after the 2026-09-23 rebuild
@@ -29,6 +29,18 @@ the original's jagged lightning, and the shooter's hull lights and pulses.
   applies `slowShipFactor` on arrival ticks only). ~~The length the trip
   period reads~~: closed 2026-11-15, it is the craft's gap along the course
   (`weapons.md`, "The ball rides the strip"), wired.
+
+- **One `~LEACHATTACH` loop spans the whole pool, so it outlasts any one beam**
+  (2026-11-28, two Steam Deck Pulse Eliminator races with `oag.rebalance`,
+  re-simulated bit for bit; a report that a beam "lasted longer than 5 s if the
+  opponent survived"). No link passed `active_time` 5.0 s (36 locked beams). A
+  beam that runs its full time draws 5.48 s (the 0.5 s linger). The loop ran
+  unbroken for 8.42 s: it started on the player's own beam (3.80 s drawn) and,
+  without restarting, moved to opponent pairs 145 to 252 units away
+  (`crates/sound/src/sfx.rs`, `leach_locked`: the first locked beam in pool
+  order; chosen). Not heard or rendered, and which of the two the report meant
+  is not known. If the sound is it: hold one voice per pool entry, as
+  `TravelVoices` does, or restart the voice when the first locked entry changes.
 
 - **HD's state 2 and 3 points along the strip are unread** (2026-11-15).
   State 2 calls `BeamPath_PointAt` with `1 - 2.5 * clock` (shooter to target

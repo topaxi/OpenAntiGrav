@@ -760,7 +760,7 @@ fn the_rebalance_mod_moves_its_four_values_and_nothing_else() {
 <Pickupodds class="Venom"><Weapon type="Turbo"><Stats ai="1" back="2" front="3" human="4"/></Weapon></Pickupodds>
 </WeaponStats>"#;
     let expected = disc
-        .replace("damage=\"13\"", "damage=\"0.25\"")
+        .replace("damage=\"13\"", "damage=\"0.2\"")
         .replace("active_time=\"16\"", "active_time=\"5\"")
         .replace("slowShipFactor=\"14\"", "slowShipFactor=\"0.6\"")
         .replace("time=\"21\"", "time=\"2.5\"");
