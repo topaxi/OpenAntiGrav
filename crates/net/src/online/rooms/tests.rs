@@ -5,6 +5,8 @@ const HD: &str = "Wipeout HD";
 
 fn edition(title: &str) -> Edition {
     Edition {
+        mods: Vec::new(),
+        installed: Vec::new(),
         title: title.into(),
         platform: "PSP".into(),
         content: 0,

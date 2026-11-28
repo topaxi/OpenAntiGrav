@@ -60,8 +60,10 @@ pub struct Config {
     pub platform: String,
     /// The host's build.
     pub build: String,
-    /// The host's content fingerprint.
+    /// The overall hash of `params.mods`.
     pub content: u64,
+    /// The layers the race mounts: what `params.mods` names, of the host's installed mods.
+    pub layering: Option<oag_source::layers::Layering>,
     /// The UDP port discovery queries are answered on; [`crate::discovery::PORT`] for a game.
     pub discovery_port: u16,
 }
@@ -262,6 +264,7 @@ fn run(
                 platform: config.platform.clone(),
                 build: config.build.clone(),
                 content: config.content,
+                mods: config.params.mods.clone(),
                 mode: config.params.mode.clone(),
                 max: u8::try_from(oag_gameplay::MAX_PLAYERS).unwrap_or(8),
                 track: config.track_label.clone(),
@@ -280,7 +283,7 @@ fn run(
     // Each person flies the ship they asked for, in the order they are seated; the host's own
     // choice (`params.team`) stands for anyone who asked for none.
     params.teams = lobby.teams();
-    let loaded = crate::race::load(&params, &config.source);
+    let loaded = crate::race::load_with(&params, &config.source, config.layering.clone());
     let (race, _title) = match loaded {
         Ok(loaded) => loaded,
         Err(e) => {

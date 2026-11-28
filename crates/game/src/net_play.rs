@@ -344,13 +344,16 @@ impl NetPlay {
 
     /// `options` with everything the simulation reads replaced by the server's:
     /// the presentation (`source`, the DLC, the render switches) stays this
-    /// machine's own.
+    /// machine's own. The race mounts the mods the server's race lists, found among those
+    /// `mods` sees installed, on or off, for this race only.
     ///
     /// # Errors
     ///
-    /// A mode, difficulty or scheme this build does not know.
-    pub fn race_options(&self, options: Options) -> Result<Options> {
+    /// A mode, difficulty or scheme this build does not know, or a listed mod that is not
+    /// installed, by name.
+    pub fn race_options(&self, options: Options, mods: &crate::settings::Mods) -> Result<Options> {
         let server = oag_net::race::options(&self.welcome.params, &options.source)?;
+        let layering = crate::mods::race_mods::layering_for(mods, &self.welcome.params)?;
         Ok(Options {
             track: server.track,
             team: server.team,
@@ -375,6 +378,7 @@ impl NetPlay {
             eliminator_score_target: None,
             zone_stage: None,
             network: true,
+            race_layering: Some(layering),
             ..options
         })
     }

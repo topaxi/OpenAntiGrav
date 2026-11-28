@@ -359,6 +359,12 @@ impl Server {
                     );
                     return self.decide(&case, Verdict::NotCheckable(why));
                 }
+                if !race.params.mods.is_empty() {
+                    // The lobby holds no player's mods, so a re-simulation would run another
+                    // race and could strike an honest host (ADR-0103).
+                    let why = "the lobby does not hold the host's mods".into();
+                    return self.decide(&case, Verdict::NotCheckable(why));
+                }
                 if self.referee.queue.len() >= MAX_QUEUED {
                     let why = "the lobby is judging other reports: try later".into();
                     return self.refuse_report(id, room, &case.reporter, why);
