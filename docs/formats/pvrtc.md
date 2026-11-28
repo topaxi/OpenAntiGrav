@@ -138,7 +138,10 @@ The decoder that preceded this one scored the same on every one of the 2,298
 pairs, to three decimals. It was removed because of where its code came from,
 not because of its output. The checkerboard renders of
 `data/fe/fonts/russianhud.gxt` and `data/fe/images/detonator.gxt` match it byte
-for byte. The worst pairs are different art that shares a basename (several
+for byte. The pair metric is RGB only. Alpha is checked by the two metrics that
+weigh it, and both are identical to the earlier decoder's: the RGBA difference of
+the narrow levels against HD, and the mip chains of the 338 effect textures
+(mean 3.49, worst 22.23, alpha-weighted). The worst pairs are different art that shares a basename (several
 circuits ship their own `billboard3`), so the median is the measure.
 
 ## Omega
