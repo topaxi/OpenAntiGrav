@@ -9,15 +9,18 @@ which licence. The LICENCES screen reads that file. `docs/tools/licences.md` is 
 The crates come from `cargo tree` per target with the features that target's package build
 turns on, normal edges only and no proc-macro crates: `cargo metadata`'s own resolve is the
 whole workspace's, dev features included, so it names crates the game never links. Licence,
-authors and repository come from `cargo metadata`; copyright lines from each crate's own
-`LICENSE*`, `COPYING*`, `COPYRIGHT*` and `NOTICE*` files.
+authors and repository come from `cargo metadata`. Every licence, copyright, notice and
+third-party file a crate ships, those beside the code it vendors included, is reproduced as
+it is (`own_files`): a BSD, ISC or MIT licence asks for its own words and holders, not a
+standard text's.
 
-The licence texts are `licences/<SPDX id>.txt`. What is linked or carried but is no cargo
+`licences/<SPDX id>.txt` stands in where a crate ships no file with that licence. What is linked or carried but is no cargo
 dependency (a font, a data set, a ported shader) is `BUNDLED` below, and every other file in
 `licences/` has to be named there.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import pathlib
@@ -56,8 +59,9 @@ TEXT_FILES = {
 # file: the ATRAC3+ decoder is LGPL.
 KEPT_TEXTS = {"LGPL-2.1"}
 
-# Crates whose own licence files say more than the SPDX id: their files are shown whole.
-VERBATIM = {"ring"}
+# Licences that ask the recipient be told where the exact source is: their source address is
+# the version's own page.
+SOURCE_OFFERED = ("MPL", "LGPL", "EPL", "CDDL")
 
 # What is linked into or carried by the binary that `cargo` does not know about. `notice` is a
 # file under the repository root shown whole; `texts` are ids with a file in `licences/`;
@@ -146,7 +150,16 @@ BUNDLED = [
     },
 ]
 
-LICENSE_FILE = re.compile(r"(?i)^(licen[cs]e|copying|copyright|notice|unlicense)")
+LICENSE_FILE = re.compile(r"(?i)^(licen[cs]e|copying|copyright|notice|unlicense|third.?party|patents)")
+# Directories of a package whose files are not compiled into anything.
+NOT_SHIPPED = {"assets", "autotests", "benches", "examples", "target", "tests"}
+# `(package, file)`: the other side of an either-or licence, not the one taken.
+NOT_TAKEN = {
+    ("zstd-sys", "zstd/COPYING"),  # zstd is offered under BSD or GPL-2.0: taken under BSD.
+}
+# Copyleft terms a package's own metadata does not name but a file compiled into it does:
+# `wayland-protocols-plasma` says MIT and generates its bindings from KDE's protocol files.
+COPYLEFT = re.compile(r"SPDX-License-Identifier:\s*((?:LGPL|GPL|AGPL|MPL)[-.0-9A-Za-z+]*)")
 # A line that names who holds the copyright: `Copyright` followed by a mark, a year or a name,
 # or `©`/`(c)` with a year. The licence texts' own `(c) You must retain` and `COPYRIGHT AND
 # PERMISSION NOTICE` are none of these.
@@ -225,17 +238,79 @@ def is_ours(package):
     return not pathlib.Path(package["manifest_path"]).resolve().is_relative_to(ROOT / "vendor")
 
 
-def licence_files(package):
+def protocol_notices(package):
+    """The `<copyright>` blocks of the protocol XML a package generates code from, joined, and
+    the copyleft ids they name."""
     directory = pathlib.Path(package["manifest_path"]).parent
-    names = {n for n in os.listdir(directory) if LICENSE_FILE.match(n)}
+    blocks, copyleft = [], []
+    for path in sorted(directory.rglob("*.xml")):
+        if NOT_SHIPPED.intersection(path.relative_to(directory).parts[:-1]):
+            continue
+        for block in re.findall(r"(?s)<copyright>(.*?)</copyright>", read(path)):
+            block = block.replace("<![CDATA[", "").replace("]]>", "")
+            block = "\n".join(line.strip() for line in block.strip().splitlines())
+            if block not in blocks:
+                blocks.append(block)
+            copyleft += [i for i in COPYLEFT.findall(block) if i not in copyleft]
+    return "\n\n".join(blocks), copyleft
+
+
+def own_files(package):
+    """Every licence file of a package as `(path inside it, path)`: its own, and those beside
+    code it vendors."""
+    directory = pathlib.Path(package["manifest_path"]).parent
+    found = {}
+    for path in directory.rglob("*"):
+        relative = path.relative_to(directory)
+        if (
+            path.is_file()
+            and (LICENSE_FILE.match(path.name) or path.parent.name == "LICENSES")
+            and (package["name"], relative.as_posix()) not in NOT_TAKEN
+            and path.suffix not in (".rs", ".py", ".json", ".toml", ".sh")
+            and not NOT_SHIPPED.intersection(relative.parts[:-1])
+        ):
+            found[relative.as_posix()] = path
     if package.get("license_file"):
-        names.add(package["license_file"])
-    return sorted((directory / n for n in names if (directory / n).is_file()), key=lambda p: p.name)
+        named = directory / package["license_file"]
+        if named.is_file():
+            found[package["license_file"]] = named
+    return sorted(found.items())
 
 
 def read(path):
     text = path.read_text(encoding="utf-8", errors="replace")
     return text.replace("\r\n", "\n").replace("\r", "\n").lstrip("\ufeff")
+
+
+def letters(text):
+    """A text's letters and digits without its copyright lines, to compare two licences by."""
+    kept = [
+        line
+        for line in text.splitlines()
+        if not re.match(r"(?i)\s*(copyright\b|\(c\)\s|©|all rights reserved)", line)
+    ]
+    return re.sub(r"[^a-z0-9]+", "", "".join(kept).lower())
+
+
+def says(text, spdx):
+    """Whether `text` holds the licence `spdx` names, by a stretch from its middle."""
+    path = text_file(spdx)
+    if not path.is_file():
+        return False
+    standard = letters(read(path))
+    start = len(standard) // 5
+    return standard[start : start + 200] in letters(text)
+
+
+def is_plain_apache(text):
+    """The Apache 2.0 licence and nothing more, whatever its appendix names: shown once as the
+    standard text, with the holder in the component's copyright lines."""
+
+    def body(value):
+        terms = re.split(r"(?i)appendix:\s*how to apply", value)[0]
+        return re.sub(r"[^a-z0-9]+", "", terms.lower()).removesuffix("endoftermsandconditions")
+
+    return body(text) == body(read(text_file("Apache-2.0")))
 
 
 def copyright_lines(files):
@@ -265,20 +340,44 @@ def text_file(spdx):
     return TEXTS / f"{TEXT_FILES.get(spdx, spdx)}.txt"
 
 
-def crate_component(key, package, targets):
+def crate_component(key, package, targets, files_shown):
     name, version = key
     expression = package.get("license")
-    files = licence_files(package)
-    notice = [f for f in files if f.name.upper().startswith("NOTICE") or name in VERBATIM]
+    files = own_files(package)
     if not expression:
         if not files:
             sys.exit(f"{name} {version} declares no licence and carries no licence file")
         expression = "See the licence file"
-        notice = files
-        texts = []
-    else:
-        texts = ids_of(expression)
-    holders = copyright_lines(files)
+    protocols, copyleft = protocol_notices(package)
+    if copyleft:
+        # Parentheses only where the manifest's own expression offers a choice.
+        offered = f"({expression})" if " OR " in expression or "/" in expression else expression
+        expression = " AND ".join([offered, *copyleft])
+    ids = [] if expression == "See the licence file" else ids_of(expression)
+
+    texts = []
+    contents = []
+    for relative, path in files:
+        content = read(path).strip()
+        contents.append(content)
+        if is_plain_apache(content):
+            shown = "Apache-2.0"
+        else:
+            digest = hashlib.sha1(" ".join(content.split()).encode()).hexdigest()[:10]
+            shown = files_shown.setdefault(digest, (f"{relative}#{digest}", content))[0]
+        if shown not in texts:
+            texts.append(shown)
+    if protocols:
+        digest = hashlib.sha1(" ".join(protocols.split()).encode()).hexdigest()[:10]
+        notices = (f"protocol copyright notices#{digest}", protocols)
+        texts.append(files_shown.setdefault(digest, notices)[0])
+    # A licence the crate ships no file of: every one of an `AND` expression, and one of the
+    # alternatives otherwise.
+    covered = [i for i in ids if i in texts or any(says(c, i) for c in contents)]
+    if " AND " in expression or not covered:
+        texts += [i for i in ids if i not in covered and i not in texts]
+
+    holders = copyright_lines([path for _, path in files])
     if not holders:
         authors = package.get("authors") or []
         if authors:
@@ -288,9 +387,11 @@ def crate_component(key, package, targets):
         or package.get("homepage")
         or f"https://crates.io/crates/{name}/{version}"
     )
+    if any(family in expression for family in SOURCE_OFFERED):
+        source = f"https://crates.io/crates/{name}/{version}"
     if not holders:
         holders = ["Repository: " + source]
-    component = {
+    return {
         "name": name,
         "version": version,
         "license": expression,
@@ -299,9 +400,6 @@ def crate_component(key, package, targets):
         "texts": texts,
         "targets": targets,
     }
-    if notice:
-        component["notice"] = "\n\n".join(f"{f.name}\n\n{read(f).strip()}" for f in notice)
-    return component
 
 
 def bundled_component(entry, targets_of):
@@ -326,11 +424,11 @@ def bundled_component(entry, targets_of):
     return component
 
 
-def check_listed(needed):
-    """Every file in `licences/` is a `BUNDLED` notice, the text of an id something listed
-    names, or one of `KEPT_TEXTS`."""
+def check_listed(named):
+    """Every file in `licences/` is a `BUNDLED` notice, the text of an id some component's
+    licence names, or one of `KEPT_TEXTS`."""
     shown = {e["notice"] for e in BUNDLED if "notice" in e}
-    texts = {text_file(spdx).name for spdx in needed}
+    texts = {text_file(spdx).name for spdx in named}
     texts |= {f"{kept}.txt" for kept in KEPT_TEXTS}
     for path in sorted(TEXTS.iterdir()):
         if path.relative_to(ROOT).as_posix() not in shown and path.name not in texts:
@@ -373,22 +471,28 @@ def render():
     }
 
     components = []
+    # The digest of a crate's own licence file -> its key in `[text]` and its content.
+    files_shown = {}
     for key in sorted(everything, key=lambda k: (k[0].lower(), k[1])):
         package = packages.get(key)
         if package is None:
             sys.exit(f"cargo metadata has no package {key}")
         if is_ours(package):
             continue
-        components.append(crate_component(key, package, [t for t in TARGETS if key in sets[t]]))
+        targets = [t for t in TARGETS if key in sets[t]]
+        components.append(crate_component(key, package, targets, files_shown))
     components += [bundled_component(entry, targets_of) for entry in BUNDLED]
 
     needed = ids_of(PROJECT_LICENSE)
     for component in components:
-        needed += [i for i in component["texts"] if i not in needed]
+        needed += [i for i in component["texts"] if "#" not in i and i not in needed]
     missing = sorted({f"licences/{text_file(i).name}" for i in needed if not text_file(i).is_file()})
     if missing:
         sys.exit("add the licence text(s): " + ", ".join(missing))
-    check_listed(needed)
+    named = list(needed)
+    for component in components:
+        named += ids_of(component["license"])
+    check_listed(named)
 
     out = [
         "# Written by scripts/gen-licences.py (just gen-licences); do not edit.",
@@ -419,6 +523,8 @@ def render():
     out += ["", "[text]"]
     for spdx in sorted(set(needed)):
         out.append(f"{toml_string(spdx)} = {toml_block(read(text_file(spdx)))}")
+    for key, content in sorted(files_shown.values()):
+        out.append(f"{toml_string(key)} = {toml_block(content)}")
     return "\n".join(out) + "\n", sets, packages, components
 
 

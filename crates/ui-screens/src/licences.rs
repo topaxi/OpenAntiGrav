@@ -55,7 +55,8 @@ pub struct Component {
     /// Where its source is.
     #[serde(default)]
     pub source: String,
-    /// Ids of the texts in [`Document::text`] to show.
+    /// Keys of the texts in [`Document::text`] to show: an SPDX id, or `<file>#<digest>` for
+    /// a file of the component's own.
     #[serde(default)]
     pub texts: Vec<String>,
     /// The builds that carry it; empty for the project itself, which every build is.
@@ -78,7 +79,7 @@ pub struct Document {
     /// Everything else.
     #[serde(rename = "component")]
     pub components: Vec<Component>,
-    /// Each licence text, by SPDX id.
+    /// Each licence text, by SPDX id or `<file>#<digest>`.
     pub text: BTreeMap<String, String>,
 }
 
@@ -152,6 +153,7 @@ fn short_license(expression: &str) -> String {
     cut(
         &expression
             .replace(" WITH LLVM-exception", "+LLVM")
+            .replace("-or-later", "+")
             .replace(" OR ", ", ")
             .replace(" AND ", " + ")
             .replace('/', ", "),
@@ -451,7 +453,7 @@ impl Reader {
                 continue;
             };
             push("", false);
-            push(id, true);
+            push(id.split('#').next().unwrap_or(id), true);
             for line in reflow(text) {
                 push(&line, false);
             }

@@ -17,9 +17,35 @@ scripts/gen-licences.py --counts
 ```
 
 A new crate needs no hand edit: the script reads it from `cargo tree` and `cargo
-metadata`, takes its copyright lines from its own `LICENSE*`, `COPYING*`, `COPYRIGHT*` and
-`NOTICE*` files and its licence text from `licences/<SPDX id>.txt`. An id with no text
-there fails the script naming the file to add. `licences/LGPL-2.1.txt` is already there.
+metadata` and reproduces its own files.
+
+## Which text is shown
+
+A BSD, ISC or MIT licence asks for its own words and holders, so a standard text is not
+enough.
+
+- Every `LICENSE*`, `COPYING*`, `COPYRIGHT*`, `NOTICE*`, `THIRD_PARTY*`, `PATENTS*` file and
+  `LICENSES/` directory a crate ships is shown as it is, those beside vendored code included
+  (`ring`, `zstd-sys`, `ctt-astcenc`). Directories that are not compiled (`tests`,
+  `examples`, `benches`, `assets`) are skipped.
+- Identical files are stored once. A file that is the Apache 2.0 terms and nothing else
+  becomes the one standard text, its holder kept in the crate's copyright lines.
+- `licences/<SPDX id>.txt` stands in for a licence the crate ships no file of. An id with no
+  text there fails the script naming the file to add. `licences/LGPL-2.1.txt` is already
+  there. A file in `licences/` that no listed licence and no `BUNDLED` entry names fails too.
+- **Protocol notices.** The `<copyright>` blocks of protocol XML a crate generates code from
+  are collected into one text per crate.
+- **Copyleft the manifest does not name.** A protocol block naming LGPL, GPL or MPL is added
+  to the crate's expression: `wayland-protocols-plasma` and `wayland-protocols-misc` say MIT
+  and are listed as `MIT AND LGPL-2.1-or-later`.
+- **Either-or files.** `NOT_TAKEN` drops the side not taken: `zstd/COPYING` (GPL-2.0), zstd
+  being used under BSD.
+- MPL, LGPL, EPL and CDDL crates give their crates.io version page as the source address.
+
+A sweep of every linked crate's source files for GPL-family headers (2026-11-28) found
+only those two protocol crates, `zstd-sys` (BSD or GPL-2.0 headers) and `zrip-encode`,
+whose manifest says MIT and whose `src/ldm.rs` says its gear table is from C zstd
+("BSD/GPLv2 licensed"). The sweep is not part of `check-licences`.
 
 ## What is listed
 
@@ -41,18 +67,31 @@ What the system supplies and no package carries (glibc, ALSA, PipeWire, Vulkan l
 Wayland and X11 libraries, `ffmpeg` as a downloaded or system program) is not listed. The
 mods shipped beside the game state their own licences on the MODS page.
 
-## Parsing it
+## Cost
 
-The first parse of the embedded file takes 8 to 14 ms (2026-11-28, Ryzen workstation, dev,
-quick and release profiles alike: the multi-line licence texts are most of it). Native builds
-parse it on a thread of its own at startup; the browser parses it when the menus first open,
-since its page thread must not wait for another.
+The data file is 759 KB, 104 KB under `gzip -9`, and is embedded in every build (not
+measured on a wasm build). Its first parse took 4 to 14 ms across runs on 2026-11-28 (Ryzen
+workstation, dev and release alike). Native builds parse it on a thread of its own at
+startup; the browser parses it when the menus first open, since its page thread must not
+wait for another. Opening the longest component (`wayland-protocols-plasma`) lays out its
+lines in 11 ms. `just check-licences` takes 5 s, most of it `cargo tree`.
 
-## One thing the maintainer should settle
+## For the maintainer
 
-`crates/texture/src/pvrtc.rs` ports Vita3K's `pvrt-dec.cpp`. That file's header carries
-Imagination Technologies' MIT notice, which the list reproduces
-(`licences/PowerVR-MIT.txt`), and says the PVRTC-II path was written by the Vita3K team
-inside a project whose `COPYING.txt` is the GNU GPL version 2 (both read at
-`github.com/Vita3K/Vita3K`, `master`, 2026-11-28). No separate licence is stated for those
-additions. Not resolved here.
+- **PVRTC-II.** `crates/texture/src/pvrtc.rs` ports Vita3K's `pvrt-dec.cpp`. That file's
+  header carries Imagination Technologies' MIT notice, which the list reproduces
+  (`licences/PowerVR-MIT.txt`), and says the PVRTC-II path was written by the Vita3K team
+  inside a project whose `COPYING.txt` is the GNU GPL version 2 (both read at
+  `github.com/Vita3K/Vita3K`, `master`, 2026-11-28). No separate licence is stated for
+  those additions. Vita3K is not a dependency; the ported code is compiled in. The Khronos
+  Data Format Specification 1.4, "Format PVRTC2 4bpp", describes the whole format, local
+  palette included, so the decoder can be rewritten from it by someone who has not read the
+  port. `texture2ddecoder` 0.1.2 and `imgio` 0.2.0 do not cover it.
+- **LGPL in a static binary.** The Linux build compiles bindings generated from KDE's
+  `LGPL-2.1-or-later` protocol files (winit's window blur). The list shows the notices, the
+  licence and the source addresses; OpenAntiGrav's own source is public, which is how a
+  recipient relinks. Whether that is enough is not a question this page answers.
+- **The AppImage runtime** that `appimagetool` puts in front of the Linux AppImage is not in
+  the list: it is not linked into `oag-game`.
+
+None of this is legal advice.
