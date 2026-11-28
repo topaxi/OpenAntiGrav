@@ -117,6 +117,11 @@ and fall back to `ffmpeg`.
 - ATRAC3+ stays on `ffmpeg`, and a missing `ffmpeg` is a `warn` naming Pulse's
   and Pure's music (`oag_music::at3`).
 - **Open, a maintainer decision**: wait for a fixed Rust port, allow a published
-  patched fork (which "linked unmodified" does not cover), link a C or C++
-  decoder, or port carta5 under its ISC licence given its unstated provenance,
-  after measuring it against FFmpeg.
+  patched fork (which "linked unmodified" does not cover), link FFmpeg's
+  `libavcodec` or a standalone C++ decoder, or port carta5 under its ISC licence
+  given its unstated provenance, after measuring it against FFmpeg.
+- `libavcodec` in process is the decoder `ffmpeg` already runs, so its PCM is
+  expected to be today's (not built or measured).
+  [ADR-0019](../architecture/adr/0019-atrac3plus-out-of-process.md) rejected it
+  "for now": FFI in a workspace that denies `unsafe_code`, and a build-time
+  dependency on every platform. The browser build is untried.

@@ -26,6 +26,11 @@ GitHub #26 (no music in Pulse without `ffmpeg`) and Android are what is left.
   - keep ATRAC3+ on `ffmpeg` and report the fault upstream;
   - allow a published, patched fork of the Rust port (needs every fault found
     first, and a new decision: "linked unmodified" does not cover it);
+  - link FFmpeg's `libavcodec`, built with only the ATRAC3+ decoder (LGPL,
+    unmodified). The same decoder as today's, so the strongest of these for
+    correctness; ADR-0019 rejected it "for now" for the `unsafe` FFI and the
+    build-time dependency. Android needs a cross-build; web is untried and
+    probably a separate wasm module the page calls;
   - link PPSSPP's standalone C++ decoder or `codec-atrac` unmodified (LGPL;
     C++ toolchain and FFI on every target, web included; not evaluated);
   - port carta5's decoder half to Rust under ISC (keep its notice, roughly
