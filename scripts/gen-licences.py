@@ -111,14 +111,6 @@ BUNDLED = [
         "with": "oag-post",
     },
     {
-        "name": "PowerVR PVRTC",
-        "license": "MIT",
-        "copyright": ["Copyright (c) Imagination Technologies Ltd."],
-        "notice": "licences/PowerVR-MIT.txt",
-        "texts": [],
-        "with": "oag-texture",
-    },
-    {
         "name": "LibAtrac9",
         "license": "MIT",
         "copyright": ["Copyright (c) 2018 Alex Barney"],
