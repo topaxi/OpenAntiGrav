@@ -214,7 +214,7 @@ const STATE_SIZE: u64 = 16 + 16 + 16 + 256 * 4;
 /// from them, and the two groups that read and write it.
 #[derive(Debug)]
 struct Seat {
-    #[expect(dead_code, reason = "held so the bindings stay valid")]
+    /// Held so the bindings stay valid, and zeroed by [`Chain::settle_again`].
     state: wgpu::Buffer,
     /// The coefficient pass's read-write binding.
     coefficients: wgpu::BindGroup,
@@ -827,6 +827,15 @@ impl Chain {
     /// Forgets every seat's adaptation, for the first whole-picture frame after a split.
     pub fn retire_seats(&self) {
         self.seats.clear();
+    }
+
+    /// Forgets every adaptation, the window's included: its state goes back to zero, so the
+    /// next dispatch seeds the history as a chain's first does. For a scene that starts another
+    /// race over.
+    pub fn settle_again(&self, queue: &wgpu::Queue) {
+        #[allow(clippy::cast_possible_truncation)]
+        queue.write_buffer(&self.window.state, 0, &[0; STATE_SIZE as usize]);
+        self.retire_seats();
     }
 
     /// Forgets one seat's adaptation, for a seat that was not drawn as a split view last frame.

@@ -272,6 +272,13 @@ impl Chain {
         self.seats.clear();
     }
 
+    /// Forgets every adaptation, the window's included: the next frame settles on its own
+    /// luminance, as a chain's first frame does. For a scene that starts another race over.
+    pub fn settle_again(&self) {
+        self.sized.window.fresh.set(true);
+        self.retire_seats();
+    }
+
     /// Forgets one seat's adaptation: a seat that was not drawn as a split view last frame
     /// settles from its own first frame again, whatever the other seats do.
     pub fn retire_seat(&self, seat: usize) {
