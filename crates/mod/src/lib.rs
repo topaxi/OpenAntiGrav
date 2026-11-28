@@ -28,7 +28,7 @@ pub mod texture_pack;
 pub use container::{Container, Origin};
 pub use discover::{
     EXAMPLES, Failed, Found, Loaded, OFFICIAL, SEARCH_ENV, TEXTURE_PACKS, load, mods_search_path,
-    search, user_mods_dir,
+    register_packaged, search, user_mods_dir,
 };
 pub use manifest::{
     CampaignMedals, Channels, Error as ManifestError, Extension, License, MANIFEST, MAX_CHANNELS,
@@ -76,8 +76,9 @@ pub enum Error {
     },
 }
 
-/// A mod, opened: its manifest and a reader for its files.
-#[derive(Debug)]
+/// A mod, opened: its manifest and a reader for its files. A clone reads the
+/// same files.
+#[derive(Debug, Clone)]
 pub struct Mod {
     /// The checked manifest.
     pub manifest: Manifest,
@@ -92,6 +93,15 @@ impl Mod {
     /// The container will not open, has no manifest, or the manifest is wrong.
     pub fn open(path: &std::path::Path) -> Result<Self, Error> {
         Self::from_container(Container::open(path)?)
+    }
+
+    /// A `.zip` held in memory.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::open`].
+    pub fn from_zip_bytes(label: &str, bytes: std::sync::Arc<[u8]>) -> Result<Self, Error> {
+        Self::from_container(Container::zip_bytes(label, bytes)?)
     }
 
     /// A mod over an already opened container.

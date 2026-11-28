@@ -348,6 +348,7 @@ OAG_MODS_OFF = { text = "DESLIGADO", human = false }
 OAG_MODS_TURNED_OFF = { text = "NADA, DESLIGADO", human = false }
 OAG_MODS_ALWAYS_ON = { text = "SEMPRE LIGADO", human = false }
 OAG_MODS_NOT_LOADED = { text = "NÃO CARREGOU: NADA A ALTERNAR", human = false }
+OAG_MODS_NO_EXTENSIONS = { text = "ESTA VERSÃO NÃO RODA CÓDIGO", human = false }
 OAG_MODS_LEFT_OUT = { text = "DEIXADO DE FORA", human = false }
 OAG_MODS_NEEDS = { text = "PRECISA DE", human = false }
 OAG_MODS_NEEDS_OFF = { text = "%s, DESLIGADO", human = false }

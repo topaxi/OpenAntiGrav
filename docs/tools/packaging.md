@@ -787,8 +787,10 @@ detached worktree first.
 macOS jobs (the checkout action cannot pick one submodule, so `assets/mods/examples`
 comes with it and is not packaged). `nightly.yml` calls `release.yml`, so it needs
 no change; the `android:` and `ios:` jobs check out with `submodules: true` too
-(the stage script fails without them). Not covered, named open in the Remix handover
-thread: the AUR PKGBUILDs and the web build.
+(the stage script fails without them). The web build carries them as zips beside the
+module ([web.md](web.md#official-mods)); `pages.yml` checks out with
+`submodules: true` too. Not covered, named open in the Remix handover thread: the AUR
+PKGBUILDs.
 
 **macOS: `Contents/Resources`, not `Contents/MacOS`.** `codesign` treats everything under
 `Contents/MacOS` as code to seal; data belongs in `Contents/Resources`. The first

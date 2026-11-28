@@ -41,11 +41,12 @@ target/web/dist` is the closer copy of the real host (it reads `_headers`).
 
 The published folder is `index.html`, `main.js`, `fault.js`, `worker.js`, `style.css`,
 `pkg/<hash>/oag_web.js` (the wasm-bindgen glue, 105 KB),
-`pkg/<hash>/oag_web_bg.wasm` (about 10 MB), the licence files and `_headers`
+`pkg/<hash>/oag_web_bg.wasm` (21.8 MB, 2026-11-28), `pkg/<hash>/mods/` (the
+official mods, "Official mods"), the licence files and `_headers`
 (Cloudflare's, see "Hosting"). `<hash>` is the first
-16 hex digits of the SHA-256 of the glue and the module together, and
-`build-web.sh` rewrites `main.js`'s glue path to name it, so the two files can
-be cached forever and a deploy never pairs new glue with an old module. A `--dev`
+16 hex digits of the SHA-256 of the glue, the module and the mods together, and
+`build-web.sh` rewrites `main.js`'s glue path to name it, so those files can
+be cached forever and a deploy never pairs new glue with an old module or old mods. A `--dev`
 module is 20 MB; Cloudflare Pages refuses any file over 25 MiB, so only the
 `dist` build is meant for publishing. `scripts/build-web.sh` ends by running
 `scripts/check-leakage.py --dir` over it, the same audit every other release
@@ -801,7 +802,8 @@ deploy's module for four hours. `/` itself is served `max-age=0`. The page loads
 `require-corp` blocks nothing it uses; `worker.js` and the module are
 same-origin. No `coi-serviceworker` and no second, single-threaded module.
 
-The workflow: `build` runs `scripts/build-web.sh` on `ubuntu-latest` with the
+The workflow: `build` checks out with the submodules (the official mods) and
+runs `scripts/build-web.sh` on `ubuntu-latest` with the
 pinned nightly (`nightly-2026-10-08`, `rust-src`, the wasm32 target),
 `wasm-bindgen` at the `Cargo.lock` version and binaryen 130 from their release
 tarballs, then uploads `target/web/dist` as the `web-dist` artifact;
@@ -1387,10 +1389,64 @@ warn. A Rust MPEG-2 decoder would be the way to the PS2's; Bink has no other.
 **An AV1 path would not help**: AV1 is only what the native cache holds, and
 the cache is made by `ffmpeg`, which a page cannot run.
 
+## Official mods
+
+The page carries every official mod (`assets/mods/official`, the
+`OpenAntiGrav/official-mods` submodule, which a web build needs checked out). A
+page has no folder to search, so the mods travel as zips:
+
+1. `scripts/pack-web-mods.py` (run by `build-web.sh`) stages the tree as the
+   desktop packages do (`stage-official-mods.sh`), audits it with
+   `check-leakage.py --dir`, and writes one zip per mod plus `index.json` into
+   `pkg/<hash>/mods/`. A zip leaves out the mod's `README.md`, the screenshots
+   it shows and the `guest/` and `src/` build sources, so the four are about
+   164 KB (2026-11-28): detonator-pulse 46 KB, slipstream 115 KB, remix 3 KB,
+   hd-medals 0.6 KB. The audit runs on the unpacked tree because it cannot see
+   into a zip. `just check-web` packs them once into a temporary folder.
+2. `web/main.js` fetches them after the module loads and before it boots
+   (`add_mod`, `oag_mod::register_packaged`). One that will not fetch is left
+   out with a console warning.
+3. `oag_mod::load` opens them after the search path, with the same checks as a
+   mod on disk. An entry is read by opening the zip afresh over the shared bytes,
+   so no lock is shared between the page's thread and a load worker ("The page's
+   thread may not wait").
+
+MODS lists them as a desktop does, with two differences
+(`oag_game::mods::build_limits`):
+
+- **A mod that needs a disc the page cannot have is not offered**, because the
+  page reads one image. HD Medals (`needs-titles = ["wipeout-hd"]`, for Pulse) is
+  therefore absent from a Pulse image, where a desktop lists it with a NEEDS line.
+  RACE REMIX (`needs-title-count = 2`) is absent from every image: no MODS entry,
+  no REMIX row. A desktop offers it with any number of discs.
+- **A mod that is only a WebAssembly module is listed dimmed**, with THIS BUILD
+  CANNOT RUN MOD CODE: the web build has no `extensions` feature. That is
+  Slipstream. A mod with tracks, campaigns or fallback entries beside a module
+  stays on. The same applies to any build without the feature (iOS).
+
+Checked in headless Chromium on the `dist` build (2026-11-28,
+`web-screenshot.py`). **Pulse PSP EU**: MODS listed the built-in extras, Pulse
+Detonator ON and Slipstream dimmed, with neither HD Medals nor Race Remix, and
+the main menu had no REMIX row. Turning Detonator off there took DETONATOR out
+of the MODE row. A
+Detonator race on Talon's Junction White flew the mod's own hull, the loader
+logging each layout, weapon table, HUD and hull entry as `answered by the mod
+oag.detonator-pulse (detonator-pulse.zip)`. Red pads filled an EMP pip, the
+cannon took the clip from 15 to 3 before a stage refilled it, and the score
+reached 200. **Wipeout HD**: MODS listed the extras and Slipstream dimmed, with
+no HD Medals, Detonator (both for Pulse only) or Race Remix, and RACEBOX held
+REPLAYS alone.
+`crates/game/tests/web_official_mods.rs` holds the loader and the two rules; the
+mode itself is `oag-raceplay`'s `detonator_ground_truth`.
+
+A player's own mods cannot be added to the page. **Omega and 2048: checked,
+applies, not wired**: the zips and rules are title-agnostic, but no Vita or PS4
+package opens in a browser.
+
 ## What is missing
 
 - **Mod shaders, with every mod module.** The web build has no `extensions` feature, so no
-  race there runs a module or lists a shader; `oag_fx::mod_shader` compiles in it unchanged
+  race there runs a module or lists a shader (MODS says so, "Official mods"); `oag_fx::mod_shader` compiles in it unchanged
   (`cargo check --target wasm32-unknown-unknown -p oag-game --no-default-features --features web
   --lib`, 2026-11-04). WGSL is WebGPU's own language; run in a browser it is
   untried, and there the device's refusals reach the browser's log and not the load report

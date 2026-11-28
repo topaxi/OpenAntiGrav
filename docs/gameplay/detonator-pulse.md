@@ -202,8 +202,9 @@ refuses with a `warn` naming the missing entries. Switching the mod on the MODS 
 the mode at once.
 
 The AppImage, tarball, Windows, macOS, iOS and Android builds ship the official mods
-([packaging.md](../tools/packaging.md#official-mods)), so the mode is there. The AUR packages and
-the web build ship none, so they have no Pulse Detonator.
+([packaging.md](../tools/packaging.md#official-mods)), so the mode is there, and in the
+web build ([web.md](../tools/web.md#official-mods)). The AUR packages ship none, so they
+have no Pulse Detonator.
 
 Detonator is single player, so the mod sets `[mod] network-races = false`: no LAN or online
 race mounts its entries and it leaves the network fingerprint alone, so a player with it on

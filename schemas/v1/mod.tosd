@@ -72,6 +72,13 @@ type = "array"
 itemtype = "string"
 optional = true
 
+# How many titles' discs the mod needs to be of any use. A build that can only ever read
+# fewer (the web page reads one) does not offer the mod.
+[types.mod.needs-title-count]
+type = "integer"
+min = 2
+optional = true
+
 [types.mod.oag]
 type = "string"
 optional = true

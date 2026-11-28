@@ -481,6 +481,31 @@ fn campaign_medals_name_an_atlas_and_a_bad_table_is_refused_by_name() {
 }
 
 #[test]
+fn needs_title_count_is_two_or_more() {
+    let with = |value: &str| {
+        let text = MANIFEST_TEXT.replace(
+            "description = ",
+            &format!("needs-title-count = {value}\ndescription = "),
+        );
+        (Manifest::parse(&text, &|_| true), text)
+    };
+    let (parsed, text) = with("2");
+    assert_eq!(parsed.unwrap().needs_title_count, Some(2));
+    oag_schema::validate::accepts(SCHEMA_KIND, SCHEMA_MAJOR, &text)
+        .unwrap_or_else(|e| panic!("{e:?}\n{text}"));
+    for value in ["0", "1"] {
+        let error = with(value).0.unwrap_err().to_string();
+        assert!(error.contains("needs-title-count"), "{error}");
+    }
+    assert_eq!(
+        Manifest::parse(MANIFEST_TEXT, &|_| true)
+            .unwrap()
+            .needs_title_count,
+        None
+    );
+}
+
+#[test]
 fn a_channels_table_declares_what_the_mod_publishes_and_listens_to() {
     let text = format!(
         "{MANIFEST_TEXT}\n[channels]\npublishes = [\"test.example/gate\"]\nlistens = [\"other.mod/open\", \"test.example/gate\"]\n"
