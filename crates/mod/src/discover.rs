@@ -1,6 +1,7 @@
 //! Finding mods on disk, and loading what is found.
 
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, RwLock};
 
 use crate::{Error, MANIFEST, Mod, texture_pack};
 
@@ -192,20 +193,60 @@ pub struct Loaded {
     pub failed: Vec<Failed>,
 }
 
-/// Opens every candidate under `bases`. A broken one, a second copy of an id
-/// already loaded, and one for another game version are left out and named in
-/// [`Loaded::failed`]: a bad mod never stops the game from starting.
+/// A `.zip` a build was handed in memory, named as its file would be.
+struct Packaged {
+    name: String,
+    bytes: Arc<[u8]>,
+}
+
+/// What [`register_packaged`] was handed. Written before boot and only read after.
+static PACKAGED: RwLock<Vec<Packaged>> = RwLock::new(Vec::new());
+
+/// Hands [`load`] a mod zip held in memory: what a build with no file system to search
+/// carries (the web build, `docs/tools/web.md`, "Official mods"). `name` is its file name,
+/// which a load report shows.
+pub fn register_packaged(name: &str, bytes: Vec<u8>) {
+    PACKAGED
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(Packaged {
+            name: name.to_string(),
+            bytes: bytes.into(),
+        });
+}
+
+fn packaged() -> Vec<(PathBuf, Result<Mod, Error>)> {
+    PACKAGED
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .iter()
+        .map(|mod_| {
+            (
+                PathBuf::from(&mod_.name),
+                Mod::from_zip_bytes(&mod_.name, mod_.bytes.clone()),
+            )
+        })
+        .collect()
+}
+
+/// Opens every candidate under `bases`, then every zip [`register_packaged`] was handed. A
+/// broken one, a second copy of an id already loaded, and one for another game version are
+/// left out and named in [`Loaded::failed`]: a bad mod never stops the game from starting.
 #[must_use]
 pub fn load(bases: &[PathBuf], game: &semver::Version) -> Loaded {
     let mut loaded = Loaded::default();
-    for found in search(bases) {
-        match Mod::open(&found.path) {
+    let on_disk = search(bases).into_iter().map(|found| {
+        let opened = Mod::open(&found.path);
+        (found.path, opened)
+    });
+    for (path, opened) in on_disk.chain(packaged()) {
+        match opened {
             Ok(module) => {
                 if !module.manifest.works_with(game) {
                     loaded.failed.push(Failed {
                         reason: format!(
                             "{}: {} asks for oag {}, this is {game}",
-                            found.path.display(),
+                            path.display(),
                             module.manifest.id,
                             module
                                 .manifest
@@ -214,7 +255,7 @@ pub fn load(bases: &[PathBuf], game: &semver::Version) -> Loaded {
                                 .map_or_else(String::new, ToString::to_string),
                         ),
                         id: Some(module.manifest.id.clone()),
-                        path: found.path,
+                        path,
                     });
                 } else if let Some(first) = loaded
                     .mods
@@ -224,12 +265,12 @@ pub fn load(bases: &[PathBuf], game: &semver::Version) -> Loaded {
                     loaded.failed.push(Failed {
                         reason: format!(
                             "{}: id {:?} is already loaded from {}",
-                            found.path.display(),
+                            path.display(),
                             module.manifest.id,
                             first.label()
                         ),
                         id: Some(module.manifest.id.clone()),
-                        path: found.path,
+                        path,
                     });
                 } else {
                     loaded.mods.push(module);
@@ -238,7 +279,7 @@ pub fn load(bases: &[PathBuf], game: &semver::Version) -> Loaded {
             Err(error) => loaded.failed.push(Failed {
                 reason: error_line(&error),
                 id: None,
-                path: found.path,
+                path,
             }),
         }
     }

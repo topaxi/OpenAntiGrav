@@ -95,6 +95,12 @@ pub fn inspect(
     Ok(out.into())
 }
 
+/// Hands the game one mod as a `.zip` the page fetched (`scripts/pack-web-mods.py`): the web
+/// build has no folder to search for the official mods. Called for each before [`start`].
+pub fn add_mod(name: &str, bytes: Vec<u8>) {
+    oag_mod::register_packaged(name, bytes);
+}
+
 /// Boots the game on the image the page picked: `name` is the file's own name,
 /// `image` either its bytes (a `Uint8Array`, copied into the module's memory
 /// once) or a reader object `{ size, read(offset, length) }` that returns a
