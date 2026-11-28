@@ -20,7 +20,7 @@ neither a follow-on to the other - the submesh-to-material index
 244,889 shipped submeshes rather than read out of the executable) and the
 `PVRTII4BPP` pixel format almost every 2048 texture is stored in
 ([gxt.md](gxt.md), confidence 92, validated against Wipeout HD's own `.gtf`
-copies of 2,284 shared textures).
+copies of 2,284 shared textures; the decoder is [pvrtc.md](pvrtc.md)'s).
 
 ## What reads unchanged
 
