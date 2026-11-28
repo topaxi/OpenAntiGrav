@@ -148,9 +148,6 @@ pub(crate) struct MenuStage {
     /// Whether this title's front end blooms over the glow mask its widgets stamp
     /// ([`oag_title::Campaign::frontend_glow`]); the picker's stamps are dropped otherwise.
     pub(crate) frontend_glow: bool,
-    /// The split-screen join screen, when open: it takes the tick whole and is
-    /// drawn on the frame the page behind it carries. See `crate::app::join_stage`.
-    pub(crate) join: Option<crate::app::join_stage::JoinStage>,
     /// The LAN lobby or host list (`session::lan`): the join screen in its two other shapes.
     pub(crate) lan: Option<oag_ui_screens::join::Join>,
 }
@@ -723,8 +720,9 @@ impl MenuStage {
                 ticker_tips,
             );
         }
-        if self.join.is_some() || self.lan.is_some() {
+        if let Some(Screen::Join(open)) = screen {
             return self.render_join(
+                open.screen(),
                 gpu,
                 encoder,
                 view,
@@ -733,6 +731,20 @@ impl MenuStage {
                 frozen_race,
                 ticker_tips,
             );
+        }
+        if let Some(lan) = self.lan.take() {
+            let drawn = self.render_join(
+                &lan,
+                gpu,
+                encoder,
+                view,
+                viewport,
+                shown,
+                frozen_race,
+                ticker_tips,
+            );
+            self.lan = Some(lan);
+            return drawn;
         }
         if let Some(Screen::WindowLayout(open)) = screen {
             return self.render_window_layout(

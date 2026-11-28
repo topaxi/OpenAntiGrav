@@ -89,7 +89,6 @@ impl Session {
             && stage.prompt.is_none()
             && stage.picker.is_none()
             && stage.campaign.is_none()
-            && stage.join.is_none()
             && stage.lan.is_none()
             && self.stack.paused_race().is_none()
             && self.awaiting_binding.is_none()

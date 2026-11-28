@@ -26,7 +26,7 @@ use oag_ui::menu::nav::Nav;
 use oag_ui_screens::join::{Event, Labels};
 
 use crate::app::join_stage::JoinStage;
-use crate::app::stage::Stage;
+use crate::app::screen_stage::Screen;
 
 use super::Session;
 
@@ -49,9 +49,7 @@ impl Session {
             }
         }
         self.controls.forget_lobby_keys();
-        if let Some(stage) = self.stack.menus_mut() {
-            stage.join = Some(join);
-        }
+        self.push_screen(Screen::Join(join));
         self.sync_join_names();
     }
 
@@ -61,10 +59,7 @@ impl Session {
         let connected = self.controls.connected_pads();
         let told_apart = self.controls.keyboards_told_apart();
         let roles = self.roles();
-        let Some(stage) = self.stack.menus_mut() else {
-            return;
-        };
-        let Some(open) = stage.join.as_mut() else {
+        let Some((Screen::Join(open), stage)) = self.stack.screen_and_menus_mut() else {
             return;
         };
         open.lobby_mut().set_back(roles.back);
@@ -104,7 +99,7 @@ impl Session {
         }
         self.sync_join_names();
         for outcome in outcomes {
-            if !matches!(self.stack.top(), Stage::Menu(stage) if stage.join.is_some()) {
+            if !matches!(self.stack.screen(), Some(Screen::Join(_))) {
                 break;
             }
             self.handle_join(outcome);
@@ -113,10 +108,7 @@ impl Session {
 
     /// Tells the screen who sits where, by the names their devices go by.
     fn sync_join_names(&mut self) {
-        let Some(stage) = self.stack.menus() else {
-            return;
-        };
-        let Some(open) = stage.join.as_ref() else {
+        let Some(Screen::Join(open)) = self.stack.screen() else {
             return;
         };
         let names: Vec<String> = open
@@ -125,19 +117,14 @@ impl Session {
             .iter()
             .map(|seat| self.seat_name(*seat))
             .collect();
-        if let Some(stage) = self.stack.menus_mut()
-            && let Some(open) = stage.join.as_mut()
-        {
+        if let Some(Screen::Join(open)) = self.stack.screen_mut() {
             open.screen_mut().set_seats(names);
         }
     }
 
     /// What the screen calls a seat's device.
     fn seat_name(&self, seat: Device) -> String {
-        let Some(stage) = self.stack.menus() else {
-            return String::new();
-        };
-        let Some(open) = stage.join.as_ref() else {
+        let Some(Screen::Join(open)) = self.stack.screen() else {
             return String::new();
         };
         let labels = open.screen().labels();
@@ -178,40 +165,32 @@ impl Session {
             }
             Outcome::Full => self.play_navs(Some(Nav::Decline)),
             Outcome::Back => {
-                if let Some(stage) = self.stack.menus_mut() {
-                    stage.join = None;
-                }
+                self.pop_screen();
                 self.pane_people.clear();
                 self.controls.forget_lobby_keys();
                 self.play_navs(Some(Nav::Decline));
             }
             Outcome::Start => {
-                let Some(stage) = self.stack.menus_mut() else {
+                let Some(Screen::Join(open)) = self.stack.screen() else {
                     return;
                 };
                 // A race of one is not multiplayer: START waits for a second person.
-                if stage
-                    .join
-                    .as_ref()
-                    .is_some_and(|open| open.lobby().count() < 2)
-                {
+                if open.lobby().count() < 2 {
                     self.play_navs(Some(Nav::Decline));
                     return;
                 }
-                let Some(open) = stage.join.take() else {
-                    return;
-                };
+                let lobby = open.lobby().clone();
                 // The keyboards stay told apart (`Controls::lobby_key`) through the layout, the
                 // RACE page and the seats' own Ship Select, which read a seat's device: until the
                 // flow ends ([`Session::sync_multiplayer`]).
-                self.mp_devices = open.lobby().seats().to_vec();
+                self.mp_devices = lobby.seats().to_vec();
                 self.play_navs(Some(Nav::Accept));
-                // On a desktop the window layout screen comes next, and its START carries on
-                // (`session::window_layout`); elsewhere the flow goes straight on.
-                if let Some(open) = self.open_window_layout(open) {
+                // On a desktop the window layout screen comes next, over this one, and its START
+                // carries on (`session::window_layout`); elsewhere the flow goes straight on.
+                if !self.open_window_layout(lobby.count()) {
                     self.split_cut = self.remembered_cut();
                     self.pane_people.clear();
-                    self.continue_multiplayer(open.lobby().clone());
+                    self.continue_multiplayer(lobby);
                 }
             }
             Outcome::Nothing => {}
@@ -222,10 +201,7 @@ impl Session {
     /// its seat if it has one and leaves the screen if it has none.
     pub(crate) fn escape_join(&mut self) {
         let roles = self.roles();
-        let Some(stage) = self.stack.menus_mut() else {
-            return;
-        };
-        let Some(open) = stage.join.as_mut() else {
+        let Some(Screen::Join(open)) = self.stack.screen_mut() else {
             return;
         };
         open.lobby_mut().set_back(roles.back);

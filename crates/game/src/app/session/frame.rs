@@ -780,15 +780,6 @@ impl Session {
                         }
                         continue;
                     }
-                    // The split-screen join screen, same shape. Starting it hands
-                    // the window to the race box's screens, and possibly a load.
-                    if stage.join.is_some() {
-                        self.tick_join(&grid);
-                        if !self.stack.menus().is_some() {
-                            break;
-                        }
-                        continue;
-                    }
                     // Snapshotted *before* the input is consumed, because the
                     // page being left stops existing the moment the model
                     // moves. Compared by page id rather than by stack depth:

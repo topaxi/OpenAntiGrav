@@ -156,7 +156,7 @@ impl Session {
         if has_left_the_flow(
             &stage.menu.page().id,
             stage.picker.is_some(),
-            stage.join.is_some() || self.stack.screen().is_some_and(Screen::is_multiplayer_step),
+            self.stack.screen().is_some_and(Screen::is_multiplayer_step),
         ) {
             self.multiplayer = false;
             self.pane_people.clear();

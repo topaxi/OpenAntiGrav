@@ -841,9 +841,8 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
     if let Some(over) = over {
         return match over {
             crate::app::screen_stage::Screen::PureChain(chain) => pure_chain_screen(chain),
-            crate::app::screen_stage::Screen::WindowLayout(open) => {
-                window_layout_screen(open.screen())
-            }
+            crate::app::screen_stage::Screen::Join(open) => join_screen(open.screen()),
+            crate::app::screen_stage::Screen::WindowLayout(open) => window_layout_screen(open),
             crate::app::screen_stage::Screen::SeatAssign(_) => overlay("seat-assign"),
         };
     }
@@ -858,13 +857,8 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
     if let Some(campaign) = &stage.campaign {
         return campaign_screen(campaign);
     }
-    if let Some(join) = stage
-        .join
-        .as_ref()
-        .map(crate::app::join_stage::JoinStage::screen)
-        .or(stage.lan.as_ref())
-    {
-        return join_screen(join);
+    if let Some(lan) = stage.lan.as_ref() {
+        return join_screen(lan);
     }
     page_screen(stage)
 }

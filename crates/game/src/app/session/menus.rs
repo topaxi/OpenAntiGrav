@@ -378,7 +378,6 @@ impl Session {
             partner: None,
             campaign: None,
             frontend_glow: shell.title.campaign.frontend_glow.is_some(),
-            join: None,
             lan: None,
             styled,
             backdrop: shape.map(|shape| Backdrop {
