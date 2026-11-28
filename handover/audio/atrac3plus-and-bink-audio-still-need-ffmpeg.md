@@ -99,6 +99,9 @@ GitHub #26 (no music in Pulse without `ffmpeg`) and Android are what is left.
    was not decoded here.
 3. Before wiring: build it for Windows with MSVC (what `release.yml` uses;
    only MinGW was tried, and `build.rs` refuses MSVC) and macOS.
+   An `aarch64` Linux desktop child is unmeasured too (the pinned one needs
+   glibc, so it does not run on the phone); comparing it would say whether
+   Android's 1 LSB is the platform's own, as on Windows.
 4. Do not replace `symphonia`, `atrac9dec`, `opus-rs` or `re_rav1d`: they are
    pure Rust and reach web and iOS, and `libavcodec` would add nothing there.
 5. Wiring, once decided: `oag_music::at3` decodes through `oag-avcodec` ahead of
