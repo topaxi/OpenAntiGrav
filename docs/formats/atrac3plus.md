@@ -142,9 +142,9 @@ by less than the lossy encode already differs from the recording.
 
 The same comparison judges any later candidate decoder.
 
-## libavcodec in process, trial 2026-11-28
+## libavcodec in process
 
-FFmpeg's `libavcodec` can replace the child process for ATRAC3+. On x86-64
+Trialled 2026-11-28: FFmpeg's `libavcodec` can replace the child process for ATRAC3+. On x86-64
 Linux it is bit-identical to `ffmpeg` on every stream the four PSP discs ship
 (confidence 98); on Android, Windows and wasm it is within 1 LSB. It is
 **trialled, not wired**: `crates/avcodec` (`oag-avcodec`) is behind the
@@ -185,12 +185,12 @@ scale by 32,768, `lrintf`, saturate).
 `crates/avcodec/tests/atrac3p_ground_truth.rs` walks every `.wad` entry,
 `SND0.AT3` and `.PMF` audio track of each disc:
 
-| Disc | `.at3` streams | Movies with audio | Samples per channel | Differing |
-| --- | --- | --- | --- | --- |
-| Pulse PSP EU | 94 | 10 | 195,694,592 | 0 |
-| Pulse PSP USA | 94 | 10 | 195,694,592 | 0 |
-| Pure PSP EU | 26 | 10 | 213,741,568 | 0 |
-| Pure PSP USA | 26 | 8 | 209,078,272 | 0 |
+| Disc | `.at3` in `Data.wad` | in `FEData.wad` | `SND0.AT3` | Movies with audio (all in `Data.wad`) | Samples per channel | Differing |
+| --- | --- | --- | --- | --- | --- | --- |
+| Pulse PSP EU | 92 | 1 | 1 | 8 at 560, 2 at 744 | 195,694,592 | 0 |
+| Pulse PSP USA | 92 | 1 | 1 | 8 at 560, 2 at 744 | 195,694,592 | 0 |
+| Pure PSP EU | 23 | 2 | 1 | 10 at 560 | 213,741,568 | 0 |
+| Pure PSP USA | 23 | 2 | 1 | 8 at 560 | 209,078,272 | 0 |
 
 That is against both the system `ffmpeg` n9.1 and the pinned build players
 download (BtbN n8.1.3-27, `linux64-lgpl`). `frontend1.at3` is 2,613,248
@@ -294,7 +294,7 @@ FFmpeg.
   `libavcodec` or a standalone C++ decoder, or port carta5 under its ISC licence
   given its unstated provenance, after measuring it against FFmpeg.
 - `libavcodec` in process is measured
-  ([above](#libavcodec-in-process-trial-2026-11-28)).
+  ([above](#libavcodec-in-process)).
   [ADR-0019](../architecture/adr/0019-atrac3plus-out-of-process.md) rejected it
   "for now": FFI in a workspace that denies `unsafe_code`, and a build-time
   dependency on every platform.
