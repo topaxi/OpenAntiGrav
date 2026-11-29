@@ -386,7 +386,9 @@ fn seat_press(words: &[String]) -> Result<Step, String> {
                 .parse()
                 .map_err(|_| format!("{word:?}: {seat:?} is not a seat number"))?;
             if seat == 0 {
-                return Err(format!("{word:?}: seat 0 is the keyboard, press without `@`"));
+                return Err(format!(
+                    "{word:?}: seat 0 is the keyboard, press without `@`"
+                ));
             }
             let button = oag_core::buttons::button_from_name(name)
                 .ok_or_else(|| format!("{name:?} is not a button"))?;
