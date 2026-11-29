@@ -70,7 +70,7 @@ under it) are built from those exits in `crates/game/src/app/stage/held.rs`.
 | `finish_race_loading` (`session/load.rs`) | replace | `Loading` (race) -> `Race` | dropped once the built race is taken |
 | `resume_race` (`session/escape.rs`) | pop | `Menu` -> the paused `Race` | the menu is dropped; `resumed()` gives the race its music, rumble and title back |
 | `push_screen`, `open_screen`, `show_lan` (`session/screens.rs`) | push | `Menu` or `Screen` -> `Screen` | stays under the screen |
-| `pop_screen`, `close_lan_screen` (`session/screens.rs`) | pop | `Screen` -> what it was pushed over | the screen is dropped; `close_lan_screen` pops the screens over the LAN one, pops it and pushes them back (`ActivityStack::pop_from_under`, which only uses `push` and `pop`) |
+| `pop_screen`, `close_lan_screen` (`session/screens.rs`) | pop | `Screen` -> what it was pushed over | the screen is dropped; `close_lan_screen` pops the screens over the LAN one, pops it and pushes them back (`ActivityStack::pop_from_under`, which only uses `push` and `pop`). No flow pushes one over the LAN screen today: input reaches only the top entry, and JOIN GAME's Ship Select ([ADR-0104](adr/0104-menu-screens-are-entries-on-the-activity-stack.md), decision 6) is popped before the host list is pushed |
 | `open_hosted_map` (`session/hosted_map.rs`) | push | `Menu` or `Screen` (campaign) -> `Frontend` (hosted map) | stays under the map |
 | `poll_hosted_map` (`session/hosted_map.rs`) | pop | `Frontend` (hosted map) -> `Menu` or the campaign `Screen` | the map is dropped |
 | `quit_parked_race`, `quit_campaign_race` | `take_paused_race` | `Menu` (and any screens) over `Race` -> `Menu` | the paused race is dropped; screens over the menus are popped and pushed back |
