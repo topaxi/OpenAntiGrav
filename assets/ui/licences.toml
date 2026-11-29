@@ -4249,7 +4249,7 @@ license = "LGPL-2.1-or-later"
 copyright = ["Copyright (c) the FFmpeg developers, https://ffmpeg.org"]
 source = ""
 texts = ["LGPL-2.1-or-later"]
-targets = ["linux", "android", "ios"]
+targets = ["linux", "windows", "macos", "android", "ios"]
 notice = '''
 FFmpeg 9.1: libavcodec and libavutil
 Copyright (c) the FFmpeg developers
