@@ -1432,7 +1432,9 @@ module ("Codecs") when the movie opens: Pulse PSP EU's `Intro.PMF` to 3,543,040
 samples, the native count, and the intro clocks its picture by it as natively
 (`audio: LogoFMV's own track, 40.17 s, clocking the picture`). HD's Bink tracks
 decode as natively, from the packets cut out of the movie (`bik.md`, "The audio
-is inside the video file"): `StudioLiverpool_fury.bik`'s track 0 to 9.32 s. A module that does not load
+is inside the video file"). `StudioLiverpool_fury.bik`'s track 0 decoded to
+9.32 s in a browser when the whole file was handed to the decoder; the packet
+route makes the same decoder call and has not been re-run in a browser. A module that does not load
 leaves the movie silent and the loader report says why.
 
 | Title | Movies in a browser |
