@@ -8,8 +8,6 @@
 //! **A clip that will not open draws nothing**, never a stand-in, and the log
 //! says why.
 
-use std::path::Path;
-
 use anyhow::{Result, anyhow};
 
 use crate::movie::{self, Decode, Extent, Feed, Movie, VideoFrame};
@@ -31,13 +29,6 @@ pub fn format(blob: &[u8]) -> Option<VideoFormat> {
     })
 }
 
-/// The key of the clip `entry` (its archive path) whose bytes are `len` long,
-/// which names it in logs and in the files [`movie::open`] writes for it.
-#[must_use]
-pub fn cache_key(entry: &str, len: usize) -> String {
-    format!("{}-{len}", entry.replace(['\\', '/'], "_").to_lowercase())
-}
-
 /// Opens the clip `entry` (its archive path, whose `blob` it is) and its
 /// decoder.
 ///
@@ -46,9 +37,8 @@ pub fn cache_key(entry: &str, len: usize) -> String {
 /// # Errors
 ///
 /// A clip with no decoder for its pictures.
-pub fn open(entry: &str, blob: &[u8], cache: &Path) -> Result<Movie> {
-    let key = cache_key(entry, blob.len());
-    let movie = movie::open(blob, &key, cache, Extent::Whole, Decode::default(), None)?;
+pub fn open(entry: &str, blob: &[u8]) -> Result<Movie> {
+    let movie = movie::open(blob, entry, Extent::Whole, Decode::default(), None)?;
     if movie.frames.is_none() {
         return Err(anyhow!(
             "{entry}: no picture: {}",

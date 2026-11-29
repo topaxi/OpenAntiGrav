@@ -20,7 +20,6 @@ fn no_video_reaches_the_movie_loaders() {
         language: None,
         leg: oag_ui::frontend::Leg::LogoFmv,
         movie: None,
-        cache: std::path::PathBuf::new(),
         audio_cache: std::path::PathBuf::new(),
         extent: crate::movie::Extent::Whole,
         no_video: false,

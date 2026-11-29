@@ -523,9 +523,8 @@ fn hd_single_race_mode_icon_clip_is_on_the_disc_in_both_stylings() {
         // square, the base one 250.
         let side = if style == "FURY" { 400 } else { 250 };
         assert_eq!((format.width, format.height), (side, side), "{style}");
-        let cache = oag_testdata::scratch::cache("loading-icon-gt");
-        let movie = oag_game::loading::icon::open(clip, &cache)
-            .unwrap_or_else(|e| panic!("{style}: {e:#}"));
+        let movie =
+            oag_game::loading::icon::open(clip).unwrap_or_else(|e| panic!("{style}: {e:#}"));
         assert!(movie.frame_count > 1, "{style}");
         assert!(
             oag_game::loading::icon::clip(&assets, Some(5)).is_none(),

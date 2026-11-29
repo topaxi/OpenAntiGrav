@@ -52,10 +52,6 @@ fn have_ffmpeg() -> bool {
 /// enough to span more than one keyframe interval.
 const FRAMES: usize = 48;
 
-fn cache_dir() -> PathBuf {
-    oag_testdata::scratch::cache("movie-ground-truth")
-}
-
 fn load() -> Option<boot::Boot> {
     let image = image()?;
     if !have_ffmpeg() {
@@ -69,7 +65,6 @@ fn load() -> Option<boot::Boot> {
         dlc: Vec::new(),
         leg: oag_ui::frontend::Leg::LogoFmv,
         movie: Some(pulse::names::INTRO_MOVIE.to_string()),
-        cache: cache_dir(),
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: movie::Extent::Frames(FRAMES),
         no_video: false,
@@ -134,7 +129,6 @@ fn check_movie(label: &str, blob: &[u8], census: &mut Census) {
     let mut opened = movie::open(
         blob,
         &key,
-        scratch.path(),
         movie::Extent::Whole,
         movie::Decode::default(),
         None,

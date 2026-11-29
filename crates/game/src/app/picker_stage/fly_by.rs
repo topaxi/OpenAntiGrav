@@ -64,7 +64,6 @@ impl PickerStage {
         if self.fly_by.as_ref().map(|playing| playing.entry.as_str()) != Some(entry.as_str()) {
             renderer.clear_fly_by();
             let archives = Arc::clone(&self.archives);
-            let cache = oag_source::cache::default_cache_dir();
             let name = entry.clone();
             self.fly_by = Some(FlyBy {
                 entry,
@@ -73,7 +72,7 @@ impl PickerStage {
                         .lock()
                         .map_err(|_| anyhow!("the archives' lock is poisoned"))?
                         .read_name(&name)?;
-                    clip::open(&name, &blob, &cache)
+                    clip::open(&name, &blob)
                 }),
                 elapsed: 0.0,
                 opened: false,

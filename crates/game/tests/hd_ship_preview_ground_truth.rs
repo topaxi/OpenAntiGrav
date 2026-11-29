@@ -19,7 +19,6 @@ fn the_race_hull_frames_to_a_hull_sized_sphere() {
         dlc: Vec::new(),
         leg: oag_ui::frontend::Leg::LogoFmv,
         movie: None,
-        cache: oag_testdata::scratch::cache("hd-ship-preview-ground-truth"),
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
@@ -63,7 +62,6 @@ fn each_variant_directory_has_a_hull_of_its_own() {
         dlc: Vec::new(),
         leg: oag_ui::frontend::Leg::LogoFmv,
         movie: None,
-        cache: oag_testdata::scratch::cache("hd-ship-preview-ground-truth"),
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
@@ -110,7 +108,6 @@ fn omega_draws_every_teams_ps4_hull_at_the_updates_rest_pose() {
         dlc: Vec::new(),
         leg: oag_ui::frontend::Leg::LogoFmv,
         movie: None,
-        cache: oag_testdata::scratch::cache("omega-ship-preview-ground-truth"),
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
@@ -229,7 +226,6 @@ fn the_screens_own_fit_lands_feisar_where_the_original_draws_it() {
         dlc: Vec::new(),
         leg: oag_ui::frontend::Leg::LogoFmv,
         movie: None,
-        cache: oag_testdata::scratch::cache("hd-ship-preview-ground-truth"),
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
@@ -620,7 +616,7 @@ fn omega_poses_feisars_concept_hull_where_the_original_draws_it() {
     let Some(source) = oag_testdata::exact("data/extracted/ps4") else {
         return;
     };
-    let (mut archives, title) = boot_archives(&source, "omega-rest-pose");
+    let (mut archives, title) = boot_archives(&source);
     let front_end = title.front_end.expect("a front end");
     let pose = front_end.ship_preview_pose.expect("the update's rest pose");
     let widget = oag_ui_screens::picker::hd::ShipModel {
@@ -675,17 +671,13 @@ fn omega_poses_feisars_concept_hull_where_the_original_draws_it() {
 }
 
 /// A title's archives and record, booted from `source` the way the previews' tests need them.
-fn boot_archives(
-    source: &std::path::Path,
-    tag: &str,
-) -> (oag_assets::Archives, &'static oag_title::Title) {
+fn boot_archives(source: &std::path::Path) -> (oag_assets::Archives, &'static oag_title::Title) {
     let options = oag_game::boot::Options {
         language: None,
         source: source.display().to_string(),
         dlc: Vec::new(),
         leg: oag_ui::frontend::Leg::LogoFmv,
         movie: None,
-        cache: oag_testdata::scratch::cache(&format!("{tag}-ship-light-ground-truth")),
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
@@ -710,7 +702,7 @@ fn the_craft_is_lit_by_the_front_ends_envsettings_and_its_tone_stage() {
     let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
         return;
     };
-    let (mut archives, title) = boot_archives(&image, "hd");
+    let (mut archives, title) = boot_archives(&image);
     let lighting = title
         .front_end
         .and_then(|front_end| front_end.model_lighting)
@@ -890,7 +882,7 @@ fn omega_lights_its_craft_from_its_own_front_end_file() {
     let Some(source) = oag_testdata::exact("data/extracted/ps4") else {
         return;
     };
-    let (mut archives, title) = boot_archives(&source, "omega");
+    let (mut archives, title) = boot_archives(&source);
     let lighting = title
         .front_end
         .and_then(|front_end| front_end.model_lighting)

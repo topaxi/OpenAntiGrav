@@ -45,8 +45,6 @@ pub struct LoadingOptions {
     /// narrows the feature deck and picks the mode icon's clip. `None` draws
     /// as before: every feature, no icon.
     pub mode: Option<u32>,
-    /// The movie directory the mode icon's clip is opened with.
-    pub movies: std::path::PathBuf,
     /// The seed the feature is drawn with, `--loading-draw`: which of the deck's features a
     /// capture shows, so a pair can match the original's own random draw. `0` by default.
     pub draw: u64,
@@ -201,7 +199,7 @@ pub fn loading(
         sprites,
     )?;
     if let Some(clip) = clip.filter(|clip| crate::loading::icon::format(clip).is_some()) {
-        match crate::loading::icon::open(clip, &options.movies) {
+        match crate::loading::icon::open(clip) {
             Ok(movie) => {
                 let mut frames = movie.frames.context("the mode icon has no frames")?;
                 let mut picture = crate::movie::VideoFrame::default();
