@@ -70,10 +70,38 @@ under it) are built from those exits in `crates/game/src/app/stage/held.rs`.
 | `finish_race_loading` (`session/load.rs`) | replace | `Loading` (race) -> `Race` | dropped once the built race is taken |
 | `resume_race` (`session/escape.rs`) | pop | `Menu` -> the paused `Race` | the menu is dropped; `resumed()` gives the race its music, rumble and title back |
 | `push_screen`, `open_screen`, `show_lan` (`session/screens.rs`) | push | `Menu` or `Screen` -> `Screen` | stays under the screen |
-| `pop_screen`, `close_lan_screen` (`session/screens.rs`) | pop | `Screen` -> what it was pushed over | the screen is dropped; `close_lan_screen` pops the screens over the LAN one, pops it and pushes them back (`ActivityStack::pop_from_under`, which only uses `push` and `pop`). No flow pushes one over the LAN screen today: input reaches only the top entry, and JOIN GAME's Ship Select ([ADR-0104](adr/0104-menu-screens-are-entries-on-the-activity-stack.md), decision 6) is popped before the host list is pushed |
+| `pop_screen`, `close_lan_screen` (`session/screens.rs`) | pop | `Screen` -> what it was pushed over | the screen is dropped; `close_lan_screen` pops the screens over the LAN one, pops it and pushes them back (`ActivityStack::pop_from_under`, which only uses `push` and `pop`). No flow pushes one over it; see [below](#nothing-pushes-a-screen-over-the-lan-screen) |
 | `open_hosted_map` (`session/hosted_map.rs`) | push | `Menu` or `Screen` (campaign) -> `Frontend` (hosted map) | stays under the map |
 | `poll_hosted_map` (`session/hosted_map.rs`) | pop | `Frontend` (hosted map) -> `Menu` or the campaign `Screen` | the map is dropped |
 | `quit_parked_race`, `quit_campaign_race` | `take_paused_race` | `Menu` (and any screens) over `Race` -> `Menu` | the paused race is dropped; screens over the menus are popped and pushed back |
+
+### Nothing pushes a screen over the LAN screen
+
+Read on 2026-11-29 off every caller of `push_screen`, `open_screen` and
+`show_lan` (not an instrumented run). `Screen::Lan` holds LAN's and online's
+screens alike.
+
+- **Input** reaches only the top entry, so while the LAN screen is up no menu
+  row or screen can open another. The one overlay over it is the menus' prompt,
+  which is not a screen.
+- **The lobby poll** (`Session::poll_online`, every tick: disconnects, refusals,
+  notices) shows or closes the LAN screen and pushes nothing else. A notice can
+  land *over* a selection screen, the opposite order. LAN's own network step
+  runs only while its screen is on top.
+- **Without input otherwise:** demo idle needs the bare menu tree, losing focus
+  or being suspended acts only on a running race, a lost device ends the run
+  ([device loss](device-loss.md)) without editing the stack, and a pad coming or
+  going opens no screen (the join screen deals and frees its own seats).
+- **A race ending back to an online room** shows the room last
+  (`online_menus_opened`). Only an end-screen choice then reopens campaign
+  screens, and an online race has no campaign cell.
+
+[ADR-0104](adr/0104-menu-screens-are-entries-on-the-activity-stack.md), decision
+6, says the LAN screen is removed "from under JOIN GAME's Ship Select". It is
+not: that Ship Select is popped before the host list or room list is pushed
+(`Session::handle_picker`, `Kind::Ship` confirmed). The removal from under
+another screen is kept and unit-tested on the stack
+(`an_entry_is_popped_from_under_the_ones_over_it_which_stay_in_order`).
 
 A pop drops the popped entry's run when no entry left names it: a race's run
 goes with its race (`RaceStage::run`), and the pending `Session::run` is ended
