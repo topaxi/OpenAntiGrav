@@ -29,7 +29,9 @@ pub struct Loaded {
 /// from a worker.
 #[must_use]
 pub fn load(sources: &[String]) -> Loaded {
-    load_with(sources, oag_source::art::read)
+    load_with(sources, |source| {
+        oag_source::art::read(source, super::backdrop::decode)
+    })
 }
 
 /// [`load`] with the reader handed in.
@@ -97,28 +99,8 @@ fn downscale(picture: Picture, limit: u32) -> Picture {
     let width = limit;
     let height = (u64::from(picture.height) * u64::from(width) / u64::from(picture.width)) as u32;
     let height = height.max(1);
-    let span = |at: u32, from: u32, to: u32| {
-        let start = (u64::from(at) * u64::from(from) / u64::from(to)) as u32;
-        let end = (u64::from(at + 1) * u64::from(from) / u64::from(to)) as u32;
-        start..end.max(start + 1).min(from)
-    };
-    let mut rgba = Vec::with_capacity((width * height * 4) as usize);
-    for y in 0..height {
-        for x in 0..width {
-            let mut sum = [0u32; 4];
-            let mut count = 0u32;
-            for sy in span(y, picture.height, height) {
-                for sx in span(x, picture.width, width) {
-                    let at = ((sy * picture.width + sx) * 4) as usize;
-                    for (total, value) in sum.iter_mut().zip(&picture.rgba[at..at + 4]) {
-                        *total += u32::from(*value);
-                    }
-                    count += 1;
-                }
-            }
-            rgba.extend(sum.map(|total| ((total + count / 2) / count) as u8));
-        }
-    }
+    let rgba =
+        super::backdrop::box_average(&picture.rgba, picture.width, picture.height, width, height);
     Picture {
         width,
         height,

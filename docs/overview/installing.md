@@ -45,10 +45,8 @@ Optional, any desktop: install **`ffmpeg`** (Linux: `sudo apt install ffmpeg`,
 `sudo dnf install ffmpeg`, `sudo pacman -S ffmpeg`; macOS: `brew install ffmpeg`;
 Windows: `winget install ffmpeg`, then open a new terminal so it is on `PATH`).
 Every desktop build decodes music and movies in process, so the game is
-complete without it: `ffmpeg` is the fallback when that decode fails, and it
-still supplies one frame of the PS2 titles' menu-backdrop movie for the
-launcher card. The game logs a `warn` line naming `ffmpeg` when a decode needs
-it and otherwise works.
+complete without it: `ffmpeg` is the fallback when that decode fails. The game
+logs a `warn` line naming `ffmpeg` when a decode needs it and otherwise works.
 
 **Or let the game fetch it.** On Linux and Windows (x86-64 and AArch64), when
 there is no `ffmpeg` on `PATH` the front end asks once, naming the size and the
@@ -389,8 +387,8 @@ shows up when the window opens, not at build time.
 Optional:
 
 - **`ffmpeg`**, on every desktop build: `libavcodec` decodes in process, so the
-  executable is only the fallback for a decode it refuses, and the PS2
-  launcher card's backdrop frame. Without it the program logs one line
+  executable is only the fallback for a decode it refuses. Without it the
+  program logs one line
   (`ffmpeg is not installed and this build has no movie decoder of its own, ...`)
   when a decode needs it, the intro is skipped straight to the menu and the
   music is silent; everything else works.

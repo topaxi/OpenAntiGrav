@@ -85,7 +85,8 @@ parts: `Data\FE\Images\pulse_logo.mip` centred at its texels' size on a 480x272
 frame, over frame 30 of the menu backdrop movie (`BG640.IPF`, else `BG512.IPF`;
 [IPF](../formats/ipf.md)) resampled to the same size. The frame, one with the
 backdrop's rays in view, and the centring are this screen's own choice. The frame
-is decoded by `ffmpeg`; without one the logo sits on black.
+is decoded in process by [`libavcodec`](../formats/atrac3plus.md#libavcodec-in-process);
+a build that links none leaves the logo on black.
 
 - The HD logo is drawn as the opaque rectangle it is (`ICON0.PNG` is RGB with no
   alpha): no colour is keyed out. It sits over the left of the picture, at half

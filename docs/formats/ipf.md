@@ -95,7 +95,7 @@ decoder, and the payloads go straight through them once the slot framing is
 removed and its 16-byte `ipum` header is put on.
 
 That wrapper is `ffmpeg`'s, not Wipeout's, which is why it is built in
-[`crate::movie::ipum`](../../crates/game/src/movie.rs) rather than in
+[`oag_video::ipf::ipum`](../../crates/video/src/ipf.rs) rather than in
 `oag-formats`:
 
 ```text
