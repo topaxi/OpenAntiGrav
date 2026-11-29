@@ -92,7 +92,7 @@ pub(super) fn open(
     let audio = if header.audio.is_empty() {
         None
     } else {
-        match super::child::ensure_source(cache_dir, key, "bik", blob) {
+        match super::source_file::ensure_source(cache_dir, key, "bik", blob) {
             Ok(source) => track::bink_audio(&header.audio, source, key, header.seconds()),
             Err(e) => {
                 warn!("{key}'s audio track could not be cached for decoding: {e:#}");

@@ -496,7 +496,7 @@ fn concurrent_writes_of_one_key_leave_one_complete_file() {
     std::thread::scope(|scope| {
         for _ in 0..4 {
             scope.spawn(|| {
-                child::write_atomically(&out, |part| {
+                source_file::write_atomically(&out, |part| {
                     use std::io::Write;
                     let mut file = std::fs::File::create(part)?;
                     for chunk in payload.chunks(4096) {
@@ -515,7 +515,7 @@ fn concurrent_writes_of_one_key_leave_one_complete_file() {
     assert_eq!(std::fs::read(&out).unwrap(), payload);
     let failed = dir.join("failed.bik");
     assert!(
-        child::write_atomically(&failed, |part| {
+        source_file::write_atomically(&failed, |part| {
             std::fs::write(part, b"half")?;
             anyhow::bail!("ffmpeg died")
         })
@@ -555,7 +555,7 @@ fn concurrent_source_writes_never_expose_a_partial_mp4() {
             .map(|_| {
                 scope.spawn(|| {
                     for _ in 0..3 {
-                        let got = child::ensure_source(&dir, "clip", "mp4", &blob).unwrap();
+                        let got = source_file::ensure_source(&dir, "clip", "mp4", &blob).unwrap();
                         assert_eq!(got, path);
                     }
                 })

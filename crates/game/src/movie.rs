@@ -42,6 +42,7 @@ mod mp4;
 mod mpeg2_ps;
 #[cfg(any(target_arch = "wasm32", test))]
 mod planes;
+mod source_file;
 mod track;
 #[cfg(target_arch = "wasm32")]
 mod webcodecs;

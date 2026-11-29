@@ -282,16 +282,16 @@ fn run(options: &Options, progress: &Mutex<Progress>, stop: &AtomicBool) {
     );
 
     let mut failed = 0usize;
-    for at in 0..total {
+    for (at, task) in planned.tasks.iter().enumerate() {
         if stop.load(Ordering::Relaxed) {
             info!("prefetch: stopping after {at} of {total}; what finished stays cached");
             break;
         }
-        let label = planned.tasks[at].label.clone();
+        let label = task.label.clone();
         lock(progress).current = Some(label.clone());
         info!("prefetch: [{}/{total}] {label}", at + 1);
 
-        if let Err(e) = oag_music::at3::ensure_cached(&planned.tasks[at].riff, &options.audio) {
+        if let Err(e) = oag_music::at3::ensure_cached(&task.riff, &options.audio) {
             failed += 1;
             warn!("prefetch: {label} failed: {e:#}");
         }

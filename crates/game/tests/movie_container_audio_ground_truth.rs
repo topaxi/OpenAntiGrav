@@ -82,10 +82,7 @@ fn intro_mp4_audio_decodes_to_exactly_its_header_length() {
         "container-audio-intro",
         &cache_dir(),
         movie::Extent::Whole,
-        movie::Decode {
-            no_video: true,
-            ..movie::Decode::default()
-        },
+        movie::Decode { no_video: true },
         None,
     )
     .expect("opening intro.mp4 without decoding video");
@@ -191,10 +188,7 @@ fn the_logo_reels_track_zero_decodes_close_to_the_reels_own_duration() {
         "container-audio-hd-logo",
         &cache_dir(),
         movie::Extent::Whole,
-        movie::Decode {
-            no_video: true,
-            ..movie::Decode::default()
-        },
+        movie::Decode { no_video: true },
         None,
     )
     .expect("opening the reel without decoding video");
