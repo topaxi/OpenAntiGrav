@@ -8,6 +8,12 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     #[cfg(feature = "libavcodec")]
     ffmpeg::build();
+    // The browser's decoder module is built apart (`scripts/build-web-avcodec.sh`).
+    #[cfg(feature = "web")]
+    if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("wasm32") {
+        println!("cargo:linked=1");
+        println!("cargo:rustc-env=OAG_AVCODEC_X86ASM=0");
+    }
 }
 
 #[cfg(feature = "libavcodec")]

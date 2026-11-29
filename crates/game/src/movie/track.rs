@@ -186,6 +186,16 @@ impl MovieAudio {
         }
     }
 
+    /// A container track decoded from `blob` rather than from a file: a
+    /// browser has no movie directory to write one to.
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn with_container_bytes(mut self, blob: std::sync::Arc<[u8]>) -> Self {
+        if let MovieAudioKind::Container(track) = &mut self.kind {
+            track.blob = Some(blob);
+        }
+        self
+    }
+
     /// The clause [`crate::boot::load_movie_sound`]'s boot report inserts to
     /// say what codec or framing this track decoded from.
     pub(crate) fn codec_clause(&self) -> String {
@@ -441,6 +451,7 @@ pub(super) fn bink_audio(
             // duration stands in for the audio's until it is decoded.
             seconds: video_seconds,
             codec: ContainerCodec::Bink,
+            blob: None,
         }),
     })
 }
@@ -476,6 +487,7 @@ pub(super) fn mp4_audio(
             descriptor: format!("{codec}, track 0 of 1"),
             seconds,
             codec: ContainerCodec::Aac,
+            blob: None,
         }),
     }
 }

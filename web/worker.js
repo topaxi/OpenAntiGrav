@@ -29,6 +29,9 @@ self.onmessage = async ({ data: { glue, module, memory, id, files } }) => {
   self.oagFatal = (kind, detail) => postMessage({ fatal: { kind, detail } });
   let exports, glueModule;
   try {
+    // This thread's own libavcodec bridge: music decodes on a worker, and a
+    // realm's decoder module serves that realm alone (avcodec.js).
+    await import("./avcodec.js");
     glueModule = await import(glue);
     exports = await glueModule.default({
       module_or_path: module, memory, thread_stack_size: STACK_BYTES });

@@ -31,8 +31,9 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
+use log::debug;
 #[cfg(not(target_arch = "wasm32"))]
-use log::{debug, error};
+use log::error;
 use oag_core::hash::StateHasher;
 
 /// Decoded interleaved samples and what they are.
@@ -397,6 +398,60 @@ fn read_format(blob: &[u8]) -> Result<Format> {
 /// exactly this - nothing downstream of that check is
 /// ATRAC3+-specific at all. See `at9`'s own module doc.
 pub(crate) fn decode_riff(riff: &[u8], format: Format, cache_dir: &Path) -> Result<Pcm> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = cache_dir;
+        decode_in_memory(riff, format)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    decode_through_cache(riff, format, cache_dir)
+}
+
+/// A browser has no file cache to keep a decode in, and the decode is fast
+/// enough not to need one (`docs/tools/web.md`, "Codecs"): the page's
+/// `libavcodec` module decodes it straight into memory.
+#[cfg(target_arch = "wasm32")]
+fn decode_in_memory(riff: &[u8], format: Format) -> Result<Pcm> {
+    if !is_atrac3plus(riff) {
+        bail!("not ATRAC3+ (its subformat GUID says otherwise)");
+    }
+    let blocks = data_chunk(riff).context("no data chunk")?;
+    match crate::inprocess::atrac3p(blocks, format) {
+        Ok(pcm) => {
+            debug!(
+                "decoded {} samples with libavcodec in process, s16le fnv1a {:016x}",
+                pcm.samples.len(),
+                fnv1a(&pcm.samples)
+            );
+            Ok(pcm)
+        }
+        Err(e)
+            if e.chain().any(|cause| {
+                matches!(
+                    cause.downcast_ref::<oag_avcodec::Error>(),
+                    Some(oag_avcodec::Error::Unavailable(_))
+                )
+            }) =>
+        {
+            Err(NoDecoderHere(format!("{e:#}")).into())
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// FNV-1a over the samples as `s16le` bytes: what the decode logs, natively and
+/// in a browser, so the two can be compared from their logs alone.
+fn fnv1a(samples: &[i16]) -> u64 {
+    samples
+        .iter()
+        .flat_map(|s| s.to_le_bytes())
+        .fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+        })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn decode_through_cache(riff: &[u8], format: Format, cache_dir: &Path) -> Result<Pcm> {
     let out = cache_path(riff, format, cache_dir);
 
     if let Some(pcm) = read_cached(&out, format) {
@@ -432,7 +487,7 @@ fn transcode(riff: &[u8], out: &Path, format: Format) -> Result<()> {
     #[cfg(target_arch = "wasm32")]
     {
         let _ = (riff, out, format);
-        return Err(NoDecoderHere.into());
+        Err(NoDecoderHere("a browser keeps no decode cache".to_string()).into())
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -451,9 +506,10 @@ fn transcode_in_process(riff: &[u8], out: &Path, format: Format) -> Result<()> {
     let pcm = crate::inprocess::atrac3p(blocks, format)?;
     write_cache(out, &pcm)?;
     debug!(
-        "decoded {} samples with libavcodec in process into {}",
+        "decoded {} samples with libavcodec in process into {}, s16le fnv1a {:016x}",
         pcm.samples.len(),
-        out.display()
+        out.display(),
+        fnv1a(&pcm.samples)
     );
     Ok(())
 }
@@ -502,21 +558,23 @@ fn chunk<'a>(blob: &'a [u8], wanted: &[u8; 4]) -> Option<&'a [u8]> {
     None
 }
 
-/// The music this module decodes cannot be decoded where the game runs: the web
-/// build links no `libavcodec` (ADR-0101 leaves the web for later). The music stays absent, never faked; a
-/// caller tells this apart with `downcast_ref` to say so once rather than per
-/// track. See docs/tools/web.md, "Sound".
-#[derive(Debug, Clone, Copy)]
-pub struct NoDecoderHere;
+/// The music this module decodes cannot be decoded where the game runs: in a
+/// browser, the page's `libavcodec` module would not load (ADR-0107), and the
+/// field says why. The music stays absent, never faked; a caller tells this
+/// apart with `downcast_ref` to say so once rather than per track. See
+/// docs/tools/web.md, "Sound".
+#[derive(Debug, Clone)]
+pub struct NoDecoderHere(pub String);
 
 impl std::fmt::Display for NoDecoderHere {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("this build links no ATRAC3+ decoder")
+        write!(f, "ATRAC3+ cannot be decoded here: {}", self.0)
     }
 }
 
 impl std::error::Error for NoDecoderHere {}
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Reads a cache file back, or `None` if it is missing or the wrong shape.
 ///
 /// The shape check is a whole number of frames and not empty. It is cheap and
@@ -533,6 +591,7 @@ fn read_cached(path: &Path, format: Format) -> Option<Pcm> {
     read_s16le(file, len, format)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Turns `len` bytes of raw little-endian `s16le` read from `source` into a
 /// [`Pcm`], or `None` if `len` is not a whole number of frames, empty, or the
 /// source ends or fails before `len` bytes.
@@ -562,10 +621,12 @@ fn read_s16le(mut source: impl std::io::Read, len: usize, format: Format) -> Opt
     })
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// How many bytes [`read_s16le`] takes from its source at a time. Even, so a
 /// chunk never splits a sample.
 const READ_CHUNK: usize = 64 * 1024;
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Whether `len` bytes are a non-empty whole number of `format`'s frames.
 fn is_whole_frames(len: usize, format: Format) -> bool {
     let per_frame = usize::from(format.channels) * 2;
