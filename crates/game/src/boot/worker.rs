@@ -42,12 +42,10 @@ impl MediaPlan {
 
 /// [`load_media`] running on a thread of its own, so a window can open first.
 ///
-/// **This is the whole reason the boot is in halves.** On a `native-video`
-/// build the movies are 4.9 of a 5.0-second boot of the EU disc - `GstDecoder`
-/// decodes every frame of both reels into memory before it returns - and all
-/// of that used to happen before winit had been told to make a window. There
-/// was nothing on screen to say the game had started because there was no
-/// screen.
+/// **This is the whole reason the boot is in halves.** The media half reads
+/// the movies and decodes their sound, which is most of a boot, and none of it
+/// may happen before winit has been told to make a window: there would be
+/// nothing on screen to say the game had started.
 #[derive(Debug)]
 pub struct MediaWorker {
     /// `None` once joined, which is what makes [`Self::join`] idempotent.

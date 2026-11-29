@@ -20,8 +20,8 @@
 //!
 //! **No progress counting** (stages are reported, see [`super::stages`]). `crate::loading::Phase::Race`'s own
 //! documentation carries the reasoning: the other two waits this screen covers
-//! are a transcode and a prefetch, neither of which any release has, and the
-//! figures are what make them bearable. A race load is the wait the original
+//! are the boot's movies and a prefetch, neither of which any release counts,
+//! and the figures are what make them bearable. A race load is the wait the original
 //! *also* has, and what the original puts up for it is a still and a word or a
 //! wave and a tip - so a bar here would be this build decorating a screen the
 //! disc authors. The circuit's name goes up, and nothing else this build made

@@ -299,7 +299,7 @@ pub(super) fn load_movie(
 /// header out of a blob rather than off a container, and a PSARC entry is
 /// compressed in blocks, so there is no cheap prefix to peek at anyway. The
 /// whole entry is read and `movie::open` is asked for a picture-less movie,
-/// which costs one read and no transcode.
+/// which costs one read and no decode.
 ///
 /// **A movie the caller named and this source does not have is still an
 /// error**, exactly as in [`load_movie`]: `--movie` is a request.
@@ -319,7 +319,7 @@ fn load_movie_by_path(
     // and their length is the same thing measured one step later. The name is
     // folded into the key as well, because unlike a hash it is not already
     // unique across archives - and it is sanitised because this key becomes a
-    // filename in the movie cache.
+    // filename in the movie directory.
     let key = format!("{}-{}", cache_key_for(movie_name), blob.len());
     let movie = movie::open(
         &blob,
@@ -351,7 +351,7 @@ fn load_movie_by_path(
 
 /// Turns an archive path into something that can be part of a filename.
 ///
-/// The movie cache writes `{key}-{w}x{h}-...` files, and HD's movie names are
+/// The movie directory holds `{key}.{ext}` files, and HD's movie names are
 /// paths - `Data/FE/Images/StudioLiverpool.bik` - so an unsanitised key would
 /// ask for a file three directories deep that nothing created. Every character
 /// that is not alphanumeric becomes `_`, which is lossy and does not matter: the
@@ -447,8 +447,8 @@ pub(super) fn load_loose_movie(
 /// the PS2 and is handled by the pillarbox rect, not by the plane size.
 ///
 /// **Unknown geometry is not disagreeing geometry.** `VideoFormat::of` answers
-/// `None` for a movie with no decoded frames - `--no-video`, no `ffmpeg`, a
-/// failed transcode - and there are then no planes to conflict over, because
+/// `None` for a movie with no decoded frames - `--no-video`, no decoder, a
+/// container it refused - and there are then no planes to conflict over, because
 /// nothing will be uploaded. Reading that as a mismatch dropped the second movie
 /// on every `--no-video` load, which is the configuration the ground-truth tests
 /// use.
@@ -609,15 +609,12 @@ pub(super) fn load_movie_sound(
 ///   the movie it was asked for has failed. Nothing asked for this one, so
 ///   every way of not getting it - no such entry, no `ffmpeg`, `--no-video` -
 ///   ends as `None` and a note, and the menus draw on black.
-/// - **Always the whole movie**, whatever `--movie-frames` says. That flag
-///   exists so a first run need not transcode 1200 intro frames; capping a
+/// - **Always the whole movie**, whatever `--movie-frames` says: capping a
 ///   *loop* at four would make the backdrop stutter round every seventh of a
 ///   second, which is not a shorter version of the same thing.
-/// - **It is loaded here, at boot, rather than when the menus first open.** The
-///   270 frames cost about thirteen seconds to transcode once and nothing on
-///   every run after, and boot is already paying that for the intro's 1200 -
-///   whereas the menus open on a keypress out of a race, where a
-///   thirteen-second freeze would read as a hang.
+/// - **It is loaded here, at boot, rather than when the menus first open**,
+///   under the loading screen boot already draws, rather than on a keypress
+///   out of a race.
 pub(super) fn load_backdrop(
     archives: &mut oag_assets::Archives,
     name: &str,

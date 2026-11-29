@@ -188,7 +188,7 @@ impl Stage {
     /// movies.
     ///
     /// **The screen the original also has**, which the two waits above are not:
-    /// a transcode and a prefetch are this build's own, and a race load is the
+    /// the boot's movies and a prefetch are this build's own, and a race load is the
     /// one every release covers with something. So this is where a title's own
     /// loading presentation is drawn - Wipeout HD's full-screen still and its
     /// `FE_LOADINGDOT` caption, Pulse's wave and one of its 26 tips.

@@ -45,7 +45,7 @@ pub struct LoadingOptions {
     /// narrows the feature deck and picks the mode icon's clip. `None` draws
     /// as before: every feature, no icon.
     pub mode: Option<u32>,
-    /// The movie cache the mode icon's clip is opened through.
+    /// The movie directory the mode icon's clip is opened with.
     pub movies: std::path::PathBuf,
     /// The seed the feature is drawn with, `--loading-draw`: which of the deck's features a
     /// capture shows, so a pair can match the original's own random draw. `0` by default.

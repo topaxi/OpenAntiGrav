@@ -4,12 +4,12 @@
 //! intro state machine and [`super::Frontend`] talk to, and it is deliberately
 //! free of any decoding or rendering - the original's player never reads the
 //! pad either, skipping is the *state's* job. `crate::movie` keeps the demux,
-//! the transcode and the decode ring on the other side of that same line.
+//! the decoder and the decode ring on the other side of that same line.
 
 /// The rate the PSP presents `.PMF` frames at, as a rational.
 ///
-/// PS2 movies are not this rate: a raw MPEG-2 program stream carries its own,
-/// read with `ffprobe` in `oag_game::movie::open_mpeg2_ps` rather than assumed.
+/// PS2 movies are not this rate: a raw MPEG-2 program stream carries its own
+/// in its sequence header, read by `oag_video::mpeg2` rather than assumed.
 /// `oag_game::movie::Movie` carries whichever rate is correct for the file it
 /// came from, and [`Player`] paces against that rather than a single constant.
 pub const FRAME_RATE: (u64, u64) = (30_000, 1001);

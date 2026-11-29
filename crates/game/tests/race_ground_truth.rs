@@ -151,7 +151,7 @@ const HANDOFF_TICKS: u32 = oag_race::state::COUNTDOWN_TICKS as u32 + 60;
 fn the_front_end_hands_off_into_a_driveable_race() {
     let Some(image) = image() else { return };
 
-    // The same load the binary does, without the transcode: what is under test is
+    // The same load the binary does, without the picture: what is under test is
     // the sequencing and the handoff, not the picture.
     let boot = boot::load(&boot::Options {
         language: None,

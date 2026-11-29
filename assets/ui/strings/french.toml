@@ -312,13 +312,9 @@ OAG_HINTS_RACE_TITLE = { text = "OpenAntiGrav - course", human = false }
 OAG_LOADING_READING_ARCHIVES = { text = "LECTURE DES ARCHIVES", human = false }
 OAG_LOADING_GENERIC = { text = "CHARGEMENT", human = false }
 OAG_LOADING_READY = { text = "PRÊT", human = false }
-OAG_LOADING_TRANSCODING_MOVIES = { text = "CONVERSION DES VIDÉOS", human = false }
 OAG_LOADING_LOADING_MOVIES = { text = "CHARGEMENT DES VIDÉOS", human = false }
 OAG_LOADING_CONVERTING_ASSETS = { text = "CONVERSION DES RESSOURCES", human = false }
-OAG_LOADING_STEP_CACHED = { text = "déjà converti, lecture du cache", human = false }
 OAG_LOADING_STEP_DECODING = { text = "décodage", human = false }
-OAG_LOADING_STEP_TRANSCODING_TOTAL = { text = "conversion - image {done} sur {total}", human = false }
-OAG_LOADING_STEP_TRANSCODING = { text = "conversion - image {done}", human = false }
 OAG_LOADING_COUNTING = { text = "calcul de ce qui doit être converti", human = false }
 OAG_LOADING_COUNTS_LOADED = { text = "{done} / {total} chargés", human = false }
 OAG_LOADING_COUNTS_CONVERTED = { text = "{done} / {total} convertis", human = false }
