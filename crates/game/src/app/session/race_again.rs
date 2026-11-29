@@ -111,6 +111,8 @@ impl Session {
         let Some(stage) = rerun_source(&mut self.stack) else {
             return;
         };
+        // The start of the wait a player sees; `first race frame` is its end.
+        debug!("race again: asked for");
         let run = stage.run.clone();
         let event = stage
             .campaign_2048_event
@@ -247,6 +249,8 @@ impl Session {
             }
         }
         self.race_on_screen(music);
+        // As a load's hand-off stamps it, for the first race frame's lines.
+        self.race_ready_at = Some(web_time::Instant::now());
         debug!(
             "race again: started over the drawn half, seed {seed:#x}, in {:?} on the frame \
              thread (race started {built:?}, frame warmed {warmed:?})",
