@@ -953,7 +953,7 @@ impl MenuStage {
             // `ticker_draw` is `None` there, so `position` never runs.
             if let Some(draw) = ticker_draw.as_mut() {
                 // Where `flatten` put it, if the window is taller than the grid.
-                self.skin.reach().content(draw);
+                self.skin.reach().chrome(draw);
             }
             let clip = ticker_draw.as_ref().and_then(|draw| {
                 let index = flat.iter().position(|d| d == draw)?;

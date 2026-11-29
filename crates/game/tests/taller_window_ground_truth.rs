@@ -223,11 +223,11 @@ fn the_live_screens_chrome_reaches_the_edges_of_a_four_by_three_window() {
         .expect("the screenshot decodes");
     assert_eq!((image.width, image.height), (960, 720));
     // The tab is 13 units high, 236 to 249 of 272: 46 to 72 rows above the bottom at two pixels a
-    // unit. Centred in the grid instead, it sat 88 rows higher.
+    // unit. A grid centred in the window puts it 88 rows higher.
     let at = |back: u32| teal(&image, 90, image.height - back);
     assert!(at(60), "no footer tab 60 rows above the bottom edge");
     assert!(
         !at(60 + 88),
-        "the footer tab is where the centred grid put it"
+        "the footer tab is where a centred grid puts it"
     );
 }

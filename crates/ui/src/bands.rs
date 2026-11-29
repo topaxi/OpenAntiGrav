@@ -1,8 +1,9 @@
 //! A fixed grid on a window taller than its shape.
 //!
 //! The front end places its widgets in the title's own grid and the renderer centres that grid
-//! in the window, so a window taller than the grid's display shape left bands above and below
-//! the picture. Here the grid is extended instead by the rows the window shows beyond it: what
+//! in the window, which alone leaves a window taller than the grid's display shape with bands
+//! above and below the picture. Here the grid is extended by the rows the window shows beyond
+//! it: what
 //! sits at the top of the grid moves up to the window's edge, what sits at the bottom moves
 //! down to it, a picture covering the whole grid grows to cover the window, and everything
 //! between stays where the grid put it. The race load's fly-by panel does the same with the
@@ -25,6 +26,12 @@ const SAME_SHAPE: f32 = 0.01;
 /// How far from an edge, as a fraction of the grid's height, content counts as chrome on a
 /// screen whose frame draws no mark there. **Chosen, not measured.**
 const FALLBACK_BAND: f32 = 0.12;
+
+/// How far above [`Reach::footer`], as a fraction of the grid's height, a draw of the chrome
+/// still belongs to the footer: Pulse's tip ticker starts one unit above the bar it scrolls on
+/// (235 against 236 of 272, `docs/ui/campaign-screens.md`). Content gets no such slack: the
+/// eighth row of a full results table starts on the same line as the ticker.
+const LINE_SLACK: f32 = 0.01;
 
 /// Grid rows the `viewport` shows above the grid, and again below it, once `space`'s grid is
 /// fitted into it at `space.display_aspect`: zero on a viewport no taller than that shape.
@@ -64,7 +71,8 @@ pub struct Reach {
     pub size: (f32, f32),
     /// Draws that start above this line move up by [`Self::extra`].
     pub header: f32,
-    /// Draws that start on or below this line move down by it.
+    /// Draws that start on or below this line move down by it, and chrome starting
+    /// [`LINE_SLACK`] above it.
     pub footer: f32,
 }
 
@@ -215,7 +223,7 @@ impl Reach {
     }
 
     fn shift_of(&self, top: f32) -> f32 {
-        if top >= self.footer {
+        if top >= self.footer - self.size.1 * LINE_SLACK {
             self.extra
         } else if top < self.header {
             -self.extra

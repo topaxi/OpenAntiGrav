@@ -98,6 +98,32 @@ fn chrome_moves_to_its_edge_and_content_stays() {
 }
 
 #[test]
+fn the_footers_ticker_moves_with_the_bar_it_starts_a_unit_above() {
+    // Pulse's footer marks start at 236 of 272 and its tip ticker at 235.
+    let frame = crate::menu::Frame {
+        marks: vec![Draw::Sprite {
+            rect: [8.0, 236.0, 30.0, 16.0],
+            uv: [0.0, 0.0, 1.0, 1.0],
+            color: [1.0; 4],
+        }],
+        ..Default::default()
+    };
+    let reach = Reach::new(Space::PSP, PSP_4X3, &frame);
+    let mut ticker = text(235.0);
+    reach.chrome(&mut ticker);
+    assert!((rect_of(&ticker)[1] - (235.0 + reach.extra)).abs() < 1.0e-3);
+    // Something a text line higher stays.
+    let mut higher = text(226.0);
+    reach.chrome(&mut higher);
+    assert_eq!(rect_of(&higher)[1], 226.0);
+    // A table row starting on the ticker's own line is content and stays with its table, on a
+    // screen with a footer among its widgets too.
+    let mut row = text(235.0);
+    reach.content_with_footer(&mut row);
+    assert_eq!(rect_of(&row)[1], 235.0);
+}
+
+#[test]
 fn content_stays_unless_the_screen_says_its_footer_is_in_it() {
     let reach = reach(44.0);
     // A full table's last rule, 252 of 272: it stays with its table either way.
