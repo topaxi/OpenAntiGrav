@@ -268,7 +268,7 @@ fn dev_adds_a_line_for_whichever_of_scene_memory_and_video_it_is_given() {
         Overlay::Dev,
         60,
         None,
-        Some("gstreamer"),
+        Some("libavcodec"),
         None,
         None,
         GpuCost::default(),
@@ -280,7 +280,7 @@ fn dev_adds_a_line_for_whichever_of_scene_memory_and_video_it_is_given() {
     assert!(
         with_video
             .iter()
-            .any(|d| matches!(d, Draw::Text { text, .. } if text == "VIDEO gstreamer"))
+            .any(|d| matches!(d, Draw::Text { text, .. } if text == "VIDEO libavcodec"))
     );
 
     let with_all = draw_list(
@@ -288,7 +288,7 @@ fn dev_adds_a_line_for_whichever_of_scene_memory_and_video_it_is_given() {
         Overlay::Dev,
         60,
         Some(scene),
-        Some("av1 cache"),
+        Some("ffmpeg"),
         Some(64 * 1024 * 1024),
         Some(RenderSize {
             extent: (1440, 816),
@@ -303,7 +303,7 @@ fn dev_adds_a_line_for_whichever_of_scene_memory_and_video_it_is_given() {
     assert!(
         with_all
             .iter()
-            .any(|d| matches!(d, Draw::Text { text, .. } if text == "VIDEO av1 cache"))
+            .any(|d| matches!(d, Draw::Text { text, .. } if text == "VIDEO ffmpeg"))
     );
     assert!(
         with_all
@@ -463,7 +463,7 @@ fn nothing_is_drawn_outside_the_panel() {
             Overlay::Dev,
             60,
             Some(scene),
-            Some("av1 cache"),
+            Some("ffmpeg"),
             Some(64 * 1024 * 1024),
             // The longest form of the row, which is the one that has to fit:
             // a sub-extent names both sizes and the percentage between them.

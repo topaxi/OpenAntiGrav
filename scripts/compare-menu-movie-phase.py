@@ -11,7 +11,7 @@ the winner goes into `pair.json`'s `ours.flags` as `--menu-movie-frame`. Re-rend
 levels over that mask is left as it is: a dark stretch of the loop names no frame.
 
 Only pairs drawn through `--menu-page` take the flag; a pair driven by `--until` is reported and skipped. The movie is
-read from the cache `oag-game` writes on its first run, so one must have run for the title.
+read off the EU disc image and decoded by `oag-avcodec`'s `decode_movie` example, as the game decodes it.
 
 **An HD/Fury Track Select pair** (`--fly-by-clip`, the circuit's `fe/preview.bik` read off the disc with
 `scripts/psarc.py cat`) has no backdrop movie: the movie is the `FlyByMovie` panel's clip, 602 frames of Vineta K's,
@@ -21,35 +21,57 @@ of the emulator's frame counter: record it as such on the pair.
 """
 
 import argparse
-import glob
 import json
-import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-#: The transcoded backdrop per pair profile, under `~/.cache/oag/movies/`.
-MOVIES = {
-    "pulse-psp": "*-1071104-480x272-av1ll-270.ivf",
-    "pulse-ps2": "54748_DATA_MOVIES_BG640.IPF-*-640x448-av1ll-270.ivf",
+from oag_tmp import temp_root
+
+REPO = Path(__file__).resolve().parent.parent
+
+#: The backdrop per pair profile: its disc image under `data/images/`, how to read it off, and its picture size.
+BACKDROPS = {
+    "pulse-psp": ("pulse-psp-eu.chd", "wad", "PSP_GAME/USRDIR/Data.wad", r"Data\Movies\Backdrop.PMF", (480, 272)),
+    "pulse-ps2": ("pulse-ps2-eu.chd", "loose", None, "DATA/MOVIES/BG640.IPF", (640, 448)),
 }
 #: A pixel of `ours.png` within this of the movie frame it was drawn over counts as bare movie.
 BARE = 6.0
-#: The cache holds studio-range luma flagged full range: what the renderer's conversion does to it, on grey-ish teal.
+#: The decoder's studio-range luma, read as full range: what the renderer's conversion does to it, on grey-ish teal.
 GAIN, OFFSET = 255.0 / 219.0, -16.0 * 255.0 / 219.0
 
 
+def cargo(*args):
+    return subprocess.run(["cargo", "run", "-q", "--release", *args], cwd=REPO, capture_output=True, check=True).stdout
+
+
 def movie_frames(profile, size):
-    found = sorted(glob.glob(os.path.expanduser("~/.cache/oag/movies/" + MOVIES[profile])))
-    if not found:
-        sys.exit("no cached backdrop movie for %s: run oag-game on that title once" % profile)
-    width, height = size
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", found[0], "-vf", "scale=%d:%d:flags=lanczos" % size,
-                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
-    frames = np.frombuffer(raw, np.uint8).reshape(-1, height, width, 3).astype(np.float32)
+    """Every frame of the profile's backdrop, read off its disc and decoded as the game decodes it."""
+    image, kind, archive, entry, (width, height) = BACKDROPS[profile]
+    image = REPO / "data" / "images" / image
+    if not image.exists():
+        sys.exit("no %s for the %s backdrop" % (image, profile))
+    with tempfile.TemporaryDirectory(dir=temp_root()) as tmp:
+        tmp = Path(tmp)
+        movie = tmp / "movie"
+        if kind == "wad":
+            movie.write_bytes(cargo("-p", "oag-tools", "--bin", "oag-wad", "--", "cat", "%s:%s" % (image, archive), entry))
+        else:
+            cargo("-p", "oag-tools", "--bin", "oag-unpack", "--", "extract", "--out", str(tmp / "disc"), str(image),
+                  "*" + entry)
+            movie = next((tmp / "disc").rglob(Path(entry).name))
+        raw = tmp / "frames.yuv"
+        cargo("-p", "oag-avcodec", "--features", "libavcodec", "--example", "decode_movie", "--", str(movie), "1",
+              "--raw", str(raw))
+        rgb = subprocess.run(["ffmpeg", "-v", "error", "-color_range", "pc", "-f", "rawvideo", "-pix_fmt", "yuv420p",
+                              "-s", "%dx%d" % (width, height), "-i", str(raw),
+                              "-vf", "scale=%d:%d:flags=lanczos" % size, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True, check=True).stdout
+    frames = np.frombuffer(rgb, np.uint8).reshape(-1, size[1], size[0], 3).astype(np.float32)
     return np.clip(frames * GAIN + OFFSET, 0, 255)
 
 

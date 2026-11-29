@@ -68,57 +68,27 @@ pub(super) fn open(
         });
     }
 
-    if let Some(frames) = in_process(blob, key, extent.limit(probed.frame_count), watch) {
-        return Ok(Movie {
-            header: None,
-            frame_count: frames.len,
-            width: probed.width,
-            height: probed.height,
-            frame_rate: probed.frame_rate,
-            display_aspect: PS2_DISPLAY_ASPECT,
-            frames: Some(frames),
-            no_picture_reason: None,
-            audio,
-        });
-    }
-
-    let wanted = Frames::plan(extent, probed.frame_count);
-
-    match transcode(
+    let (frames, no_picture_reason) = match pictures(
         blob,
-        Conversion {
-            key,
-            cache_dir,
-            width: probed.width,
-            height: probed.height,
-            refresh: how.refresh,
-            watch,
-        },
-        wanted,
+        key,
+        cache_dir,
+        extent.limit(probed.frame_count),
+        watch,
     ) {
-        Ok(frames) => Ok(Movie {
-            header: None,
-            frame_count: frames.len,
-            width: probed.width,
-            height: probed.height,
-            frame_rate: probed.frame_rate,
-            display_aspect: PS2_DISPLAY_ASPECT,
-            frames: Some(frames),
-            no_picture_reason: None,
-            audio,
-        }),
-        Err(reason) => Ok(Movie {
-            header: None,
-            frame_count: probed.frame_count,
-            width: probed.width,
-            height: probed.height,
-            frame_rate: probed.frame_rate,
-            display_aspect: PS2_DISPLAY_ASPECT,
-            frames: None,
-            no_picture_reason: Some(format!("{reason:#}")),
-            audio,
-        }),
-    }
+        Ok(frames) => (Some(frames), None),
+        Err(reason) => (None, Some(format!("{reason:#}"))),
+    };
+    Ok(Movie {
+        header: None,
+        frame_count: probed.frame_count,
+        width: probed.width,
+        height: probed.height,
+        frame_rate: probed.frame_rate,
+        display_aspect: PS2_DISPLAY_ASPECT,
+        frames,
+        no_picture_reason,
+        audio,
+    })
 }
 
 /// Demuxes and reads this movie's own audio track, if it has one this build
@@ -139,48 +109,6 @@ fn pss_track_audio(blob: &[u8], key: &str) -> Option<MovieAudio> {
             None
         }
     }
-}
-
-/// Converts a raw MPEG-2 program stream into lossless AV1 under `cache_dir`.
-///
-/// Unlike [`super::transcode`], `video` is the *whole* container - `ffmpeg` demuxes
-/// it itself, so there is no elementary stream to extract first, and no input
-/// format to name: a program stream carries its own.
-fn transcode(video: &[u8], to: Conversion<'_>, frames: Frames) -> Result<FrameStore> {
-    let Conversion {
-        key,
-        cache_dir,
-        width,
-        height,
-        // Read by `cached` alone now: whether a conversion is skipped is that
-        // function's whole question, and asking it twice is how the two answers
-        // would drift.
-        refresh: _,
-        watch,
-    } = to;
-    if let Some(store) = cached(to, frames) {
-        watched(watch, Step::Cached);
-        return Ok(store);
-    }
-    // `cap` rather than `total`: the cache file is named for what was asked for,
-    // and an uncapped conversion is spelled `-all` whatever the container turned
-    // out to measure. Naming it for the count would orphan every file already in
-    // the cache and make the name depend on `ffprobe`.
-    let out = cache_dir.join(cache_name(key, width, height, frames.cap));
-
-    std::fs::create_dir_all(cache_dir)
-        .with_context(|| format!("creating {}", cache_dir.display()))?;
-
-    let source = cache_dir.join(format!("{key}.pss"));
-    std::fs::write(&source, video).with_context(|| format!("writing {}", source.display()))?;
-
-    run_ffmpeg(&source, &out, None, frames, watch)?;
-
-    let store = FrameStore::open(out, width, height)?;
-    if store.len == 0 {
-        bail!("{} holds no frames", store.path().display());
-    }
-    Ok(store)
 }
 
 /// What [`probe`] reads off a raw MPEG-2 program stream's video.

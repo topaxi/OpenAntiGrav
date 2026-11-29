@@ -27,11 +27,11 @@ use std::path::PathBuf;
 
 use anyhow::{Result, anyhow, bail};
 use log::{debug, info, warn};
-use oag_video::{av1, pmf};
+use oag_video::pmf;
 use wasm_bindgen::{JsCast, JsValue};
 
 use super::planes;
-use super::{FrameStore, Pending, PixelFormat, VideoDecoder, VideoFrame};
+use super::{FrameStore, Geometry, Pending, PixelFormat, VideoDecoder, VideoFrame};
 
 /// Why a movie that is not a `.PMF` has no picture in a browser.
 pub(super) const NO_DECODER: &str = "the web build has no decoder for this movie: WebCodecs \
@@ -49,7 +49,7 @@ struct WebCodecs {
     codec: String,
     video: Vec<u8>,
     units: Vec<std::ops::Range<usize>>,
-    geometry: av1::Geometry,
+    geometry: Geometry,
     /// Frames this movie plays, which may be fewer than `units`.
     len: usize,
     /// The page's handle, opened on first use (on the page's thread).
@@ -78,7 +78,7 @@ pub(super) fn frame_store(
     if len == 0 {
         bail!("{key} holds no pictures");
     }
-    let geometry = av1::Geometry::new(width, height);
+    let geometry = Geometry::new(width, height);
     info!("movie: {key} ({codec}) decodes through the browser's WebCodecs");
     Ok(FrameStore {
         path: PathBuf::from(format!("{key}-webcodecs")),
@@ -280,7 +280,7 @@ impl VideoDecoder for WebCodecs {
         "webcodecs"
     }
 
-    fn geometry(&self) -> av1::Geometry {
+    fn geometry(&self) -> Geometry {
         self.geometry
     }
 

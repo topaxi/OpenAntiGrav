@@ -1,19 +1,16 @@
-//! Movie playback: demux here, transcode out of process, decode in process.
+//! Movie playback: demux here, decode in process as it plays.
 //!
-//! A `.PMF` holds H.264 video and ATRAC3+ audio. Demuxing it is ours to do and
-//! lives in [`oag_video::pmf`]. Decoding **H.264** is not: per
-//! `docs/architecture/adr/0004-asset-pipeline.md`, the original is converted
-//! once and cached, and the conversion runs out of process through `ffmpeg`, so
-//! no H.264 decoder ships in the workspace.
+//! A `.PMF` holds H.264 video and ATRAC3+ audio, a PS2 `.PSS` MPEG-2 and PCM,
+//! an `.IPF` IPU pictures, HD's `.bik` Bink and 2048's `.mp4` H.264. The
+//! containers are ours to read ([`oag_video`]); the codecs are FFmpeg's
+//! `libavcodec`, linked and fed one packet per picture by [`libav`] as the
+//! movie plays, with no transcode and no cache
+//! ([ADR-0105](../../../docs/architecture/adr/0105-movies-decode-in-process-as-they-play.md)).
+//! A build without it (Windows with MSVC, macOS), or a movie it refuses, has the
+//! `ffmpeg` executable decode into a pipe instead ([`child`]); the web has the
+//! browser's own H.264 decoder (`webcodecs`).
 //!
-//! What the cache holds is **lossless AV1 in an IVF container**, not raw
-//! frames: see `docs/architecture/adr/0008-av1-movie-cache.md`. Lossless, so
-//! the picture is bit-for-bit what the raw cache used to hold and ADR-0004's
-//! fidelity rule is untouched; AV1, because [`oag_video::av1`] decodes it in
-//! process with no C toolchain. The intro's cache goes from 48.8 MiB to
-//! 1.17 MiB that way.
-//!
-//! When `ffmpeg` is absent, playback still happens: the player advances its
+//! With no decoder at all, playback still happens: the player advances its
 //! frame counter over the movie's real duration and the renderer draws the black
 //! backdrop the `LogoFMV` screen puts behind the movie anyway. That keeps the
 //! **sequencing** faithful, which is what the intro state machine actually
@@ -36,9 +33,9 @@
 //! See `docs/architecture/frontend-boot.md`.
 
 mod bink;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod child;
 mod container_audio;
-#[cfg(all(target_os = "linux", feature = "native-video"))]
-mod gst;
 #[cfg(oag_libavcodec)]
 pub mod libav;
 mod mp4;
@@ -46,10 +43,6 @@ mod mpeg2_ps;
 #[cfg(any(target_arch = "wasm32", test))]
 mod planes;
 mod track;
-mod transcode;
-#[cfg(not(target_arch = "wasm32"))]
-use transcode::transcode;
-use transcode::{Conversion, Frames, cached, run_ffmpeg, transcode_ipu};
 #[cfg(target_arch = "wasm32")]
 mod webcodecs;
 
@@ -58,8 +51,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 
 use anyhow::{Context, Result, anyhow, bail};
-use log::{info, warn};
-use oag_video::{av1, bik, ipf, pmf};
+use log::warn;
+use oag_video::{bik, ipf, pmf};
 
 pub use track::MovieAudio;
 use track::movie_audio;
@@ -69,59 +62,68 @@ use track::movie_audio;
 // to. See that module's own doc for why the split falls there.
 use oag_ui::frontend::{FRAME_RATE, PS2_DISPLAY_ASPECT};
 
-/// Colour format the cache decodes to: planar 8-bit YUV, chroma at half
-/// resolution in both axes.
-///
-/// Chosen because it is what the H.264 decoder produces natively, so neither
-/// the transcode nor the AV1 decode does any colour conversion, and it is
-/// 1.5 bytes per pixel rather than 4. The conversion to RGB happens in the
-/// fragment shader.
-pub const PIXEL_FORMAT: &str = "yuv420p";
-
-/// Identifies the cache encoding in a cache file's name.
-///
-/// It is in the **filename**, not just the contents, so that changing the
-/// encoder or its settings invalidates by name and cannot silently reuse an
-/// older file. That matters more than it looks: `ffmpeg`'s `-lossless 1` on its
-/// own is silently ignored and produces a lossy encode, so a cache written
-/// before the flags were right must never be mistaken for a good one.
-const CACHE_CODEC: &str = "av1ll";
-
-/// The name a converted movie takes under the cache directory.
-///
-/// One function rather than a `format!` at each of the three transcode paths,
-/// because [`crate::prefetch`] has to be able to ask "is this one already
-/// done?" without transcoding it, and a fourth copy of the pattern would be a
-/// fourth chance to disagree with the three that write it.
-///
-/// `frames` is how many pictures the file holds; `None` is the whole input,
-/// which only [`transcode_mpeg2_ps`] ever writes - the other two resolve
-/// [`Extent::Whole`] against a frame count they already know.
-#[must_use]
-pub fn cache_name(key: &str, width: u32, height: u32, frames: Option<usize>) -> String {
-    format!(
-        "{key}-{width}x{height}-{CACHE_CODEC}-{}.ivf",
-        frames.map_or_else(|| "all".to_string(), |n| n.to_string())
-    )
+/// The shape of one decoded picture: planar 8-bit 4:2:0, chroma at half
+/// resolution in both axes, rounded up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Geometry {
+    /// Luma width in samples, and the frame width in pixels.
+    pub width: u32,
+    /// Luma height in samples, and the frame height in pixels.
+    pub height: u32,
+    /// Chroma plane width in samples.
+    pub chroma_width: u32,
+    /// Chroma plane height in samples.
+    pub chroma_height: u32,
 }
 
-/// A movie that has been demuxed, and possibly transcoded.
+impl Geometry {
+    /// The geometry of a `width` by `height` 4:2:0 picture.
+    #[must_use]
+    pub fn new(width: u32, height: u32) -> Self {
+        Self {
+            width,
+            height,
+            chroma_width: width.div_ceil(2),
+            chroma_height: height.div_ceil(2),
+        }
+    }
+
+    /// Bytes in the luma plane.
+    #[must_use]
+    pub fn luma_len(&self) -> usize {
+        (self.width * self.height) as usize
+    }
+
+    /// Bytes in each chroma plane.
+    #[must_use]
+    pub fn chroma_len(&self) -> usize {
+        (self.chroma_width * self.chroma_height) as usize
+    }
+
+    /// Bytes in a whole picture: luma followed by both chroma planes.
+    #[must_use]
+    pub fn frame_len(&self) -> usize {
+        self.luma_len() + 2 * self.chroma_len()
+    }
+}
+
+/// A movie that has been demuxed, with its decoder.
 #[derive(Debug)]
 pub struct Movie {
     /// The PSMF header, for a `.PMF`. `None` for the PS2's loose files: a raw
     /// MPEG-2 program stream (`.PSS`, see [`open_mpeg2_ps`]) carries no such
     /// header, and an `.IPF` has one of its own shape (see [`open_ipuf`]).
     pub header: Option<pmf::Header>,
-    /// Frames measured by counting H.264 access units for a `.PMF`, decoded
-    /// by `ffmpeg` for a raw MPEG-2 program stream, or read straight off the
-    /// container for an `.IPF`.
+    /// Frames measured by counting H.264 access units for a `.PMF` or coded
+    /// pictures for a raw MPEG-2 program stream, or read straight off the
+    /// container's own header for the rest.
     pub frame_count: usize,
     /// Video width in pixels.
     pub width: u32,
     /// Video height in pixels.
     pub height: u32,
     /// The rate this movie presents frames at. A `.PMF` is always
-    /// [`FRAME_RATE`]; a PS2 `.PSS` carries its own, read by `ffprobe`.
+    /// [`FRAME_RATE`]; a PS2 `.PSS` carries its own in its sequence header.
     pub frame_rate: (u64, u64),
     /// The picture's intended display aspect ratio, as `(width, height)`.
     ///
@@ -131,7 +133,7 @@ pub struct Movie {
     /// drawn at [`PS2_DISPLAY_ASPECT`], the frame they were cut to fill, which
     /// is measured off the picture rather than read off the stream.
     pub display_aspect: (u32, u32),
-    /// Where the decoded frames are, if a transcode happened.
+    /// The movie's pictures, when a decoder took it.
     pub frames: Option<FrameStore>,
     /// Why there is no picture, when there is none.
     pub no_picture_reason: Option<String>,
@@ -146,8 +148,8 @@ pub struct Movie {
 
 /// Pixel format a decoded [`VideoFrame`]'s planes are laid out in.
 ///
-/// `I420` is the only variant produced by anything in this file today - see
-/// [`PIXEL_FORMAT`] - but a hardware decoder's native output is commonly
+/// `I420` is the only variant produced by anything in this file today, but a
+/// hardware decoder's native output is commonly
 /// `Nv12` (interleaved chroma), and this exists so a future [`VideoDecoder`]
 /// can report what it actually decoded instead of being forced to
 /// deinterleave before it can report anything. Nothing here converts one into
@@ -166,8 +168,7 @@ pub enum PixelFormat {
 /// One decoded frame: its pixel format, its shape, and its bytes.
 ///
 /// Tightly packed in format order (`I420`: Y, U, V; `Nv12`: Y, UV) - no
-/// stride padding, matching what [`av1::FrameSource::frame`] has always
-/// produced. `Renderer::upload_frame` is the only reader.
+/// stride padding. `Renderer::upload_frame` is the only reader.
 #[derive(Debug, Clone, Default)]
 pub struct VideoFrame {
     /// How `bytes` is laid out.
@@ -186,10 +187,9 @@ pub struct VideoFrame {
 
 /// Something that can decode a movie's frames, in order, by index.
 ///
-/// One implementation exists today, [`Av1CacheDecoder`] - a thin wrapper over
-/// [`av1::FrameSource`], so the AV1 cache pipeline's behaviour is unchanged.
-/// The trait exists so [`FrameStore`] can hold a decoder without knowing
-/// which one, the same way `oag-disc`'s `SectorSource` trait lets a
+/// `libavcodec` in process ([`libav`]), the `ffmpeg` executable ([`child`]) and
+/// the browser's WebCodecs implement it. The trait exists so [`FrameStore`] can
+/// hold a decoder without knowing which one, the same way `oag-disc`'s `SectorSource` trait lets a
 /// `DiscImage` hold a sector source without knowing whether it is a CHD or a
 /// raw ISO.
 ///
@@ -199,14 +199,14 @@ pub struct VideoFrame {
 /// its own instead. `Send` is a supertrait because [`Feed::spawn`] moves the
 /// decoder onto a worker thread.
 pub trait VideoDecoder: std::fmt::Debug + Send {
-    /// A short, human-readable name for what is actually decoding - `"av1
-    /// cache"`, `"gstreamer"`. Exists for the `dev` performance overlay (see
+    /// A short, human-readable name for what is actually decoding -
+    /// `"libavcodec"`, `"ffmpeg"`. Exists for the `dev` performance overlay (see
     /// [`oag_present::perf`]), so a player or a screenshot can tell which tier
     /// served a given movie without reading a log.
     fn label(&self) -> &'static str;
 
     /// The frame shape this decoder produces.
-    fn geometry(&self) -> av1::Geometry;
+    fn geometry(&self) -> Geometry;
 
     /// How many frames the movie holds.
     fn len(&self) -> usize;
@@ -249,49 +249,7 @@ impl std::fmt::Display for Pending {
 
 impl std::error::Error for Pending {}
 
-/// Decodes the AV1 movie cache through [`VideoDecoder`].
-///
-/// A wrapper rather than an inherent impl so [`av1::FrameSource`] stays free
-/// of anything `oag-game` specific - `oag-formats` builds without `oag-game`
-/// in the tree.
-#[derive(Debug)]
-#[cfg(not(target_arch = "wasm32"))]
-struct Av1CacheDecoder(av1::FrameSource);
-
-#[cfg(not(target_arch = "wasm32"))]
-impl VideoDecoder for Av1CacheDecoder {
-    fn label(&self) -> &'static str {
-        "av1 cache"
-    }
-
-    fn geometry(&self) -> av1::Geometry {
-        self.0.geometry()
-    }
-
-    fn len(&self) -> usize {
-        self.0.len()
-    }
-
-    fn frame(&mut self, index: usize, out: &mut VideoFrame) -> Result<()> {
-        // Set before the decode, which is what keeps this call's own error
-        // from leaving a caller that reuses `out` holding a previous frame's
-        // metadata beside whatever `bytes` was left in.
-        let geometry = self.0.geometry();
-        out.format = PixelFormat::I420;
-        out.width = geometry.width;
-        out.height = geometry.height;
-        out.chroma_width = geometry.chroma_width;
-        out.chroma_height = geometry.chroma_height;
-        self.0.frame(index, &mut out.bytes)?;
-        Ok(())
-    }
-
-    fn rewind(&mut self) {
-        self.0.rewind();
-    }
-}
-
-/// The cached movie, decoded a frame at a time.
+/// A movie, decoded a frame at a time.
 ///
 /// Playback is sequential, so this decodes forward and only rewinds when asked
 /// for a frame it has already passed - which is what a looping movie like the
@@ -303,9 +261,11 @@ impl VideoDecoder for Av1CacheDecoder {
 /// [`Feed`] - and is why anything drawing in a loop uses a [`Feed`] instead.
 #[derive(Debug)]
 pub struct FrameStore {
+    /// What errors name the movie by: the file the `ffmpeg` executable
+    /// reads, else the movie's key and its decoder.
     path: PathBuf,
     source: Box<dyn VideoDecoder>,
-    /// How many frames the cache holds.
+    /// How many frames the movie plays.
     pub len: usize,
     /// Bytes in the luma plane.
     pub luma_len: usize,
@@ -318,44 +278,6 @@ pub struct FrameStore {
 }
 
 impl FrameStore {
-    /// Opens a cached AV1 movie and checks it is the size the caller expects.
-    #[cfg(not(target_arch = "wasm32"))]
-    fn open(path: PathBuf, width: u32, height: u32) -> Result<Self> {
-        let blob = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
-        let source = av1::FrameSource::new(blob)
-            .map_err(|e| anyhow!("{} is not usable: {e}", path.display()))?;
-
-        let geometry = source.geometry();
-        if (geometry.width, geometry.height) != (width, height) {
-            bail!(
-                "{} holds {}x{} frames, but the movie declares {width}x{height}",
-                path.display(),
-                geometry.width,
-                geometry.height
-            );
-        }
-
-        Ok(Self {
-            len: source.len(),
-            luma_len: geometry.luma_len(),
-            chroma_len: geometry.chroma_len(),
-            chroma_width: geometry.chroma_width,
-            chroma_height: geometry.chroma_height,
-            source: Box::new(Av1CacheDecoder(source)),
-            path,
-        })
-    }
-
-    /// The web build has no AV1 decoder (`re_rav1d` does not build for
-    /// `wasm32`), so a cached movie is absent there rather than played.
-    #[cfg(target_arch = "wasm32")]
-    fn open(path: PathBuf, _width: u32, _height: u32) -> Result<Self> {
-        bail!(
-            "{}: the web build has no AV1 decoder for the movie cache",
-            path.display()
-        )
-    }
-
     /// Decodes frame `index` into `out`.
     pub fn read_frame(&mut self, index: usize, out: &mut VideoFrame) -> Result<()> {
         self.source
@@ -363,13 +285,13 @@ impl FrameStore {
             .with_context(|| format!("decoding frame {index} of {}", self.path.display()))
     }
 
-    /// Where the cache file lives.
+    /// What errors name the movie by.
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.path
     }
 
-    /// What is actually decoding this movie - `"av1 cache"` or `"gstreamer"`.
+    /// What is actually decoding this movie - `"libavcodec"` or `"ffmpeg"`.
     /// See [`VideoDecoder::label`].
     #[must_use]
     pub fn decoder_label(&self) -> &'static str {
@@ -395,8 +317,8 @@ pub struct Frame {
 /// Which frame of a `len`-frame movie is the picture at `position`.
 ///
 /// A loop wraps: position 270 of a 270-frame movie is frame 0 again, which is
-/// exactly what makes the wrap cheap. [`av1::FrameSource`] rewinding to frame 0
-/// costs a decoder flush plus **one** frame's decode, because frame 0 is the
+/// exactly what makes the wrap cheap. A decoder rewinding to frame 0
+/// costs a flush plus **one** frame's decode, because frame 0 is the
 /// very next frame wanted - unlike a seek backwards into the middle of a movie,
 /// which has to re-decode everything before it.
 ///
@@ -557,7 +479,7 @@ pub struct Feed {
     shared: Arc<Shared>,
     /// `None` only between [`Feed::drop`] taking it and the join finishing.
     worker: Option<std::thread::JoinHandle<()>>,
-    /// How many frames the cache holds. Copied out of the [`FrameStore`] before
+    /// How many frames the movie plays. Copied out of the [`FrameStore`] before
     /// it moved onto the worker, because the player needs it and the store is no
     /// longer reachable from here.
     len: usize,
@@ -598,8 +520,7 @@ impl Feed {
     /// it. A feed that repeats never finishes; one that does not parks on the
     /// last frame with it still in the ring.
     ///
-    /// `width` and `height` are the movie's, for the renderer's plane geometry -
-    /// [`FrameStore::open`] has already checked they are the cache's too.
+    /// `width` and `height` are the movie's, for the renderer's plane geometry.
     #[must_use]
     pub fn spawn(store: FrameStore, repeat: bool, width: u32, height: u32) -> Self {
         let len = store.len;
@@ -648,20 +569,20 @@ impl Feed {
         }
     }
 
-    /// How many frames the cache holds.
+    /// How many frames the movie plays.
     #[must_use]
     pub fn len(&self) -> usize {
         self.len
     }
 
-    /// What is actually decoding this movie - `"av1 cache"` or `"gstreamer"`.
+    /// What is actually decoding this movie - `"libavcodec"` or `"ffmpeg"`.
     /// See [`VideoDecoder::label`].
     #[must_use]
     pub fn decoder_label(&self) -> &'static str {
         self.decoder_label
     }
 
-    /// Whether the cache holds no frames at all.
+    /// Whether the movie plays no frames at all.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.len == 0
@@ -703,7 +624,7 @@ impl Feed {
             state.done = false;
             // `failed` is deliberately not cleared. A decoder that failed is not
             // retried: the failure is in the file, not in the moment, so a
-            // restarted feed on a broken cache stays parked and the menus keep
+            // restarted feed on a broken movie stays parked and the menus keep
             // whatever picture they had, rather than failing once per open.
         }
         self.shared.wake.notify_all();
@@ -862,16 +783,14 @@ fn decode_step(
     true
 }
 
-/// How much of a movie to convert.
+/// How much of a movie to play.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Extent {
     /// Every frame.
     Whole,
     /// Only the first `n` frames.
     ///
-    /// The intro state stops at frame 260 whatever the movie's length, so
-    /// converting the whole 40-second intro would be 235 MiB of cache for eight
-    /// seconds of screen time.
+    /// The intro state stops at frame 260 whatever the movie's length.
     Frames(usize),
 }
 
@@ -885,82 +804,20 @@ impl Extent {
 }
 
 /// How a caller wants a movie opened, beyond which frames of it.
-///
-/// A struct rather than two trailing `bool`s because that is exactly what it
-/// was becoming: `open(.., extent, false, false)` at a call site says nothing
-/// about which flag is which, and the two mean opposite kinds of thing.
-/// [`Default`] is the ordinary case - decode the picture, reuse whatever the
-/// cache already holds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Decode {
     /// Skip the picture entirely and report a picture-less movie instead -
     /// still with a correct frame count, width, height and frame rate, since
     /// those come from parsing the container rather than decoding it.
     pub no_video: bool,
-    /// Treat every cache file as a miss, so a transcode runs and overwrites it.
-    ///
-    /// **Only reaches the paths that transcode.** A `native-video` build
-    /// decoding H.264 through GStreamer writes no cache file, so there is
-    /// nothing there to ignore and this changes nothing for it; what it forces
-    /// is a re-run of the `ffmpeg` conversions in [`transcode`],
-    /// [`transcode_ipu`] and [`transcode_mpeg2_ps`]. This is the flag for a
-    /// cache written by a build whose conversion has since been fixed - the
-    /// cache is keyed by *content*, so a changed encoder produces the same key
-    /// and the stale file would otherwise be reused forever.
-    pub refresh: bool,
-    /// **Build** the AV1 cache rather than using a platform decoder, when there
-    /// is no cache file yet.
-    ///
-    /// **This is not what decides whether a cache file is used.** A cache file
-    /// that already exists is preferred over the platform decoder always, with
-    /// no flag - see the [`cached`] call in `open_psmf`, which is the ordinary
-    /// path on every run after the one that built it. What this decides is the
-    /// *other* case: with nothing cached, whether to transcode now or let the
-    /// platform decode and leave the cache empty.
-    ///
-    /// **Only the `.PMF` path has a choice to make.** A PS2 `.PSS` or `.IPF`
-    /// goes through the cache whatever this says, because there is no platform
-    /// decoder for either; this is about H.264 on a `native-video` Linux build,
-    /// where [ADR-0017] made GStreamer the default for a first, uncached run.
-    /// That default stands - see its own reasoning - and this is the way past it.
-    ///
-    /// Two callers want it, for different reasons:
-    ///
-    /// - [`crate::prefetch`] sets it **always**, and must. Its whole job is to
-    ///   fill the cache, and the GStreamer path writes no cache file at all - it
-    ///   decodes into memory and hands back frames. A prefetch that took that
-    ///   path would report every movie converted, leave the cache empty, and
-    ///   plan the same 22 movies again on the next run.
-    /// - `--prefer-av1-cache` sets it for the boot's own reels, so that one run
-    ///   pays the transcode and every run afterwards picks the file up by
-    ///   itself. [`Self::refresh`] implies it, because a re-conversion is what
-    ///   that flag asks for and the platform decoder writes nothing to
-    ///   re-convert.
-    ///
-    /// [ADR-0017]: ../../../docs/architecture/adr/0017-gstreamer-native-video.md
-    pub prefer_cache: bool,
 }
 
 /// What a movie load is doing, for a caller that is drawing a wait.
-///
-/// **The three differ by three orders of magnitude**, which is the whole reason
-/// this is reported rather than left as one word: a cache hit is milliseconds, a
-/// GStreamer decode is seconds, and an `ffmpeg` transcode of the 1200-frame
-/// intro is about eighty of them. A screen that called all three "loading" would
-/// be asking a player to sit through eighty seconds in the same voice it uses
-/// for a wait they will never see.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
-    /// Reading a cache file that already holds the frames asked for.
-    Cached,
-    /// Decoding through the platform's own decoder - see `gst_frame_store`.
-    /// No frame count: that decode is one call which returns when it is done.
+    /// Opening the movie's decoder, which takes milliseconds: in process, or
+    /// the `ffmpeg` executable reading into a pipe.
     Decoding,
-    /// `ffmpeg` is converting, and has encoded `done` of `total` frames.
-    ///
-    /// `total` is `None` when the conversion was not capped and the input's own
-    /// length is not known here, which is the raw program stream's case.
-    Transcoding { done: usize, total: Option<usize> },
 }
 
 /// Where a movie load reports its [`Step`], for a caller that is drawing a wait.
@@ -978,24 +835,40 @@ fn watched(watch: Watch<'_>, step: Step) {
     }
 }
 
-/// The movie's pictures decoded in process ([`libav`]), where this build links
-/// `libavcodec`; `None` sends the caller on to the `ffmpeg` routes, the reason
-/// logged.
-fn in_process(blob: &[u8], key: &str, wanted: usize, watch: Watch<'_>) -> Option<FrameStore> {
+/// The movie's first `wanted` pictures: decoded in process ([`libav`]) where
+/// this build links `libavcodec`, else (or when that refuses the movie) by the
+/// `ffmpeg` executable ([`child`]), whose input is written under `cache_dir`.
+#[cfg(not(target_arch = "wasm32"))]
+fn pictures(
+    blob: &[u8],
+    key: &str,
+    cache_dir: &Path,
+    wanted: usize,
+    watch: Watch<'_>,
+) -> Result<FrameStore> {
+    watched(watch, Step::Decoding);
     #[cfg(oag_libavcodec)]
-    {
-        watched(watch, Step::Decoding);
-        match libav::frame_store(blob, key, wanted) {
-            Ok(frames) => return Some(frames),
-            Err(e) => warn!("{key} does not decode in process, so ffmpeg is tried: {e:#}"),
-        }
+    match libav::frame_store(blob, key, wanted) {
+        Ok(frames) => return Ok(frames),
+        Err(e) => warn!("{key} does not decode in process, so ffmpeg is tried: {e:#}"),
     }
-    #[cfg(not(oag_libavcodec))]
-    let _ = (blob, key, wanted, watch);
-    None
+    child::frame_store(blob, key, cache_dir, wanted)
 }
 
-/// Makes a movie's frames available, transcoding if it must.
+/// The web's [`pictures`]: only a `.PMF` has a decoder there, and
+/// [`open_psmf`] asks the browser's itself.
+#[cfg(target_arch = "wasm32")]
+fn pictures(
+    _blob: &[u8],
+    _key: &str,
+    _cache_dir: &Path,
+    _wanted: usize,
+    _watch: Watch<'_>,
+) -> Result<FrameStore> {
+    bail!(webcodecs::NO_DECODER)
+}
+
+/// Opens a movie: its shape off the container, and a decoder for its pictures.
 ///
 /// Dispatches on the blob's own magic rather than on which platform it came
 /// from - a `.PMF`'s `PSMF` header, a raw MPEG-2 program stream's pack start
@@ -1006,9 +879,11 @@ fn in_process(blob: &[u8], key: &str, wanted: usize, watch: Watch<'_>) -> Option
 /// reads off a console that is not the one the container was written on, and
 /// 2048's 26 `.mp4` files are the second.
 ///
-/// `key` identifies the source for caching. It must change when the bytes do:
-/// the callers pass the WAD name hash and the entry size (or, for a loose PS2
-/// file, its own path and length), so a different disc image cannot collide.
+/// `key` names the movie in logs and in the files written under `cache_dir`:
+/// a container-hosted audio track's source, and the `ffmpeg` executable's input
+/// where it decodes. It must change when the bytes do: the callers pass the WAD
+/// name hash and the entry size (or, for a loose PS2 file, its own path and
+/// length), so a different disc image cannot collide.
 pub fn open(
     blob: &[u8],
     key: &str,
@@ -1046,7 +921,7 @@ pub fn open(
     }
 }
 
-/// Demuxes a `.PMF` and makes its frames available, transcoding if it must.
+/// Demuxes a `.PMF` and opens a decoder for its pictures.
 fn open_psmf(
     blob: &[u8],
     key: &str,
@@ -1106,161 +981,29 @@ fn open_psmf(
 
     let wanted = extent.limit(frame_count);
 
-    if let Some(frames) = in_process(blob, key, wanted, watch) {
-        return Ok(Movie {
-            header: Some(header),
-            frame_count,
-            width,
-            height,
-            frame_rate: FRAME_RATE,
-            display_aspect: (width, height),
-            frames: Some(frames),
-            no_picture_reason: None,
-            audio,
-        });
-    }
-
-    let conversion = Conversion {
-        key,
-        cache_dir,
+    // The web has no `libavcodec` and cannot run `ffmpeg`, but its browser
+    // decodes H.264 itself: see `webcodecs.rs`.
+    #[cfg(target_arch = "wasm32")]
+    let made = {
+        let _ = (cache_dir, watch);
+        webcodecs::frame_store(&demuxed.video, key, width, height, wanted)
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    let made = pictures(blob, key, cache_dir, wanted, watch);
+    let (frames, no_picture_reason) = match made {
+        Ok(frames) => (Some(frames), None),
+        Err(reason) => (None, Some(format!("{reason:#}"))),
+    };
+    Ok(Movie {
+        header: Some(header),
+        frame_count,
         width,
         height,
-        refresh: how.refresh,
-        watch,
-    };
-
-    // **A cache file that is already there beats the platform decoder**, and
-    // this is the ordinary path on any run after the first that built one.
-    // `GstDecoder::open` decodes every wanted frame into memory before it
-    // returns - 4.80 s for the EU disc's two reels, every boot - where the cache
-    // is opened lazily and decoded a frame at a time, which is 0.05 s. The
-    // pictures are the same either way: the cache is lossless (ADR-0008), which
-    // `movie_ground_truth.rs` checks byte for byte.
-    //
-    // Asking costs a parse of the frame headers, so a miss is not worth
-    // avoiding. `refresh` makes `cached` answer `None`, which is what sends
-    // `--refresh-video` past both this and GStreamer to the transcode it asked
-    // for.
-    if let Some(frames) = cached(conversion, Frames::capped(wanted)) {
-        watched(watch, Step::Cached);
-        return Ok(Movie {
-            header: Some(header),
-            frame_count,
-            width,
-            height,
-            frame_rate: FRAME_RATE,
-            display_aspect: (width, height),
-            frames: Some(frames),
-            no_picture_reason: None,
-            audio,
-        });
-    }
-
-    // Nothing cached, so the choice is the platform decoder or building one.
-    // [ADR-0017] makes the decoder the default; `prefer_cache` is the opt-in
-    // past it, and `refresh` implies it because a re-conversion is exactly what
-    // that flag asks for and the decoder writes no file to re-convert.
-    //
-    // Said before the attempt, not after: the decode is one call that returns
-    // when it is done, so the word has to be on screen while it happens.
-    //
-    // [ADR-0017]: ../../../docs/architecture/adr/0017-gstreamer-native-video.md
-    #[cfg(all(target_os = "linux", feature = "native-video"))]
-    if !how.prefer_cache && !how.refresh {
-        watched(watch, Step::Decoding);
-        if let Some(frames) = gst_frame_store(&demuxed.video, key, width, height, wanted) {
-            return Ok(Movie {
-                header: Some(header),
-                frame_count,
-                width,
-                height,
-                frame_rate: FRAME_RATE,
-                display_aspect: (width, height),
-                frames: Some(frames),
-                no_picture_reason: None,
-                audio,
-            });
-        }
-    }
-
-    // The web has no cache and cannot run `ffmpeg`, but its browser decodes
-    // H.264 itself: see `webcodecs.rs`.
-    #[cfg(target_arch = "wasm32")]
-    let made = webcodecs::frame_store(&demuxed.video, key, width, height, wanted);
-    #[cfg(not(target_arch = "wasm32"))]
-    let made = transcode(&demuxed.video, conversion, wanted);
-    match made {
-        Ok(frames) => Ok(Movie {
-            header: Some(header),
-            frame_count,
-            width,
-            height,
-            frame_rate: FRAME_RATE,
-            display_aspect: (width, height),
-            frames: Some(frames),
-            no_picture_reason: None,
-            audio,
-        }),
-        Err(reason) => Ok(Movie {
-            header: Some(header),
-            frame_count,
-            width,
-            height,
-            frame_rate: FRAME_RATE,
-            display_aspect: (width, height),
-            frames: None,
-            no_picture_reason: Some(format!("{reason:#}")),
-            audio,
-        }),
-    }
-}
-
-/// Tries the platform-native H.264 path for a demuxed `.PMF` elementary
-/// stream, on Linux with the `native-video` feature. `None` means "use the
-/// AV1 cache instead" - for any reason: no usable GStreamer H.264 decoder
-/// element, or an outright error partway through, which is printed as a
-/// warning rather than surfaced, matching how a missing `ffmpeg` is handled
-/// a few lines down. See
-/// [ADR-0017](../../../docs/architecture/adr/0017-gstreamer-native-video.md).
-#[cfg(all(target_os = "linux", feature = "native-video"))]
-fn gst_frame_store(
-    video: &[u8],
-    key: &str,
-    width: u32,
-    height: u32,
-    wanted: usize,
-) -> Option<FrameStore> {
-    let decoder = match gst::GstDecoder::open(video.to_vec(), wanted) {
-        Ok(Some(decoder)) => decoder,
-        Ok(None) => return None,
-        Err(e) => {
-            warn!("platform-native H.264 decode unavailable for {key}: {e:#}");
-            return None;
-        }
-    };
-
-    let geometry = decoder.geometry();
-    if (geometry.width, geometry.height) != (width, height) {
-        warn!(
-            "{key}'s GStreamer decode is {}x{}, but the movie declares {width}x{height}",
-            geometry.width, geometry.height
-        );
-        return None;
-    }
-
-    Some(FrameStore {
-        // Keeps the `{hash}-{size}` prefix the AV1 cache's own filenames use
-        // (see `transcode`), so a caller that parses `path()` for the entry
-        // key - `movie_ground_truth.rs`'s `the_cache_is_lossless` does - gets
-        // the same answer regardless of which decoder actually served the
-        // movie.
-        path: PathBuf::from(format!("{key}-gst")),
-        len: decoder.len(),
-        luma_len: geometry.luma_len(),
-        chroma_len: geometry.chroma_len(),
-        chroma_width: geometry.chroma_width,
-        chroma_height: geometry.chroma_height,
-        source: Box::new(decoder),
+        frame_rate: FRAME_RATE,
+        display_aspect: (width, height),
+        frames,
+        no_picture_reason,
+        audio,
     })
 }
 
@@ -1288,12 +1031,10 @@ fn backdrop_frame_rate(width: u32) -> (u64, u64) {
     }
 }
 
-/// Makes a PS2 `.IPF` backdrop's frames available, transcoding if it must.
+/// Opens a PS2 `.IPF` backdrop and a decoder for its pictures.
 ///
 /// The container is [`oag_video::ipf`]: fixed-size slots around one IPU
-/// frame each. `ffmpeg` has an IPU decoder and a demuxer for Sony's own `ipum`
-/// wrapper, so the transcode input is the slots stripped off and that wrapper
-/// put on - see [`ipum`].
+/// frame each, and each slot is one packet for the decoder.
 ///
 /// Width, height and frame count come from the container and are exact. The
 /// frame rate does not, because there is none to read: see
@@ -1326,57 +1067,22 @@ fn open_ipuf(
         });
     }
 
-    let wanted = extent.limit(frame_count);
-
-    if let Some(frames) = in_process(blob, key, wanted, watch) {
-        return Ok(Movie {
-            header: None,
-            frame_count,
-            width,
-            height,
-            frame_rate,
-            display_aspect: PS2_DISPLAY_ASPECT,
-            frames: Some(frames),
-            no_picture_reason: None,
-            audio: None,
-        });
-    }
-
-    match transcode_ipu(
-        &parsed,
-        Conversion {
-            key,
-            cache_dir,
-            width,
-            height,
-            refresh: how.refresh,
-            watch,
-        },
-        wanted,
-    ) {
-        Ok(frames) => Ok(Movie {
-            header: None,
-            frame_count,
-            width,
-            height,
-            frame_rate,
-            display_aspect: PS2_DISPLAY_ASPECT,
-            frames: Some(frames),
-            no_picture_reason: None,
-            audio: None,
-        }),
-        Err(reason) => Ok(Movie {
-            header: None,
-            frame_count,
-            width,
-            height,
-            frame_rate,
-            display_aspect: PS2_DISPLAY_ASPECT,
-            frames: None,
-            no_picture_reason: Some(format!("{reason:#}")),
-            audio: None,
-        }),
-    }
+    let (frames, no_picture_reason) =
+        match pictures(blob, key, cache_dir, extent.limit(frame_count), watch) {
+            Ok(frames) => (Some(frames), None),
+            Err(reason) => (None, Some(format!("{reason:#}"))),
+        };
+    Ok(Movie {
+        header: None,
+        frame_count,
+        width,
+        height,
+        frame_rate,
+        display_aspect: PS2_DISPLAY_ASPECT,
+        frames,
+        no_picture_reason,
+        audio: None,
+    })
 }
 
 #[cfg(test)]

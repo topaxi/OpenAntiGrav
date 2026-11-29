@@ -2,7 +2,7 @@
 //! `video.wesl` reads. Used by `webcodecs.rs`; plain functions so they are
 //! tested natively.
 
-use oag_video::av1::Geometry;
+use super::Geometry;
 
 /// Splits an `NV12` frame's interleaved chroma (`U V U V ...`) into the two
 /// planes I420 has, appended to `out` after the luma.

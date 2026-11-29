@@ -119,25 +119,12 @@ pub(crate) fn run_windowless(
         return Ok(());
     }
 
-    // **After `boot::load`, and that is the whole of why it is here.** The boot
-    // sequence transcodes the intro and the backdrop itself, lazily, and the
-    // prefetch worker would convert those same two movies - two `ffmpeg`
-    // processes writing one cache file, which is a corrupt file rather than a
-    // race that resolves. Started once boot has finished, they are already
-    // cached and the worker's planning pass skips them by name.
-    //
-    // `--refresh-video` turns that skip off, so with both flags the worker
-    // converts the boot's own two reels a second time. Wasteful - a couple of
-    // the ten minutes - but still ordered, which is the property this comment is
-    // actually about: the boot has finished with the cache before the worker
-    // touches it either way.
+    // After `boot::load`, so the boot's own sounds are cached and the worker's
+    // planning pass skips them.
     let mut prefetch = cli.boot.prefetch.then(|| {
         prefetch::Prefetch::spawn(prefetch::Options {
             source: options.source.clone(),
-            movies: options.cache.clone(),
             audio: oag_source::cache::default_audio_cache_dir(),
-            dlc: options.dlc.clone(),
-            refresh_video: cli.boot.refresh_video,
         })
     });
 

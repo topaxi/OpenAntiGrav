@@ -58,8 +58,6 @@ fn shell(image: &Path) -> (boot::Shell, oag_assets::Archives) {
         // is about the chain rather than the picture - so nothing below pays for
         // a 1080p transcode.
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     };
     let (shell, archives, _title) =

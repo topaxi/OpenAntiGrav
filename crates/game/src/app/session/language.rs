@@ -85,8 +85,6 @@ impl Session {
             audio_cache: oag_source::cache::default_audio_cache_dir(),
             extent: movie::Extent::Whole,
             no_video: true,
-            refresh_video: false,
-            prefer_av1_cache: false,
             find_texture_packs: Some(crate::texture_pack::finder(&self.settings.mods)),
         };
         let (boot_shell, _archives, title) = match boot::load_shell(&options) {
