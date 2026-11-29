@@ -27,7 +27,11 @@ truths found no disc file it refuses.
 3. **The shipped Windows build is cross-built on Linux** with `cargo-xwin` (`clang-cl`,
    `lld-link`, `llvm-lib`), not built on `windows-latest`. FFmpeg's `configure` is a shell
    script, and this route is the one that can be run and checked here. `cargo-xwin`
-   downloads Microsoft's C runtime and Windows SDK; using it accepts Microsoft's license.
+   downloads Microsoft's C runtime and Windows SDK under
+   [Microsoft's license](https://go.microsoft.com/fwlink/?LinkId=2086102): its README says
+   using it accepts that license. The workflow sets nothing for it: version 0.24.2 calls the
+   `xwin` library (`src/compiler/clang_cl.rs`), not the `xwin` command that has an
+   `--accept-license` switch. The workflow pins that version.
    A native Windows build runs `configure` through `sh` (`OAG_SH`) with `make`, and stops
    at once, naming what to install, when either is missing.
 4. **The game runs and downloads no `ffmpeg`.** `oag-ffmpeg`, the download offer, its
