@@ -27,22 +27,18 @@ impl Session {
         }
     }
 
-    /// The LAN or online screen goes, wherever it is among the screens: those over it are
-    /// popped, it is popped, and they are pushed back.
+    /// The LAN or online screen goes, wherever it is among the screens: those over it stay
+    /// ([`crate::app::activity_stack::ActivityStack::pop_from_under`]). Input reaches only the
+    /// top entry, so nothing a player does pushes a screen over it.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) fn close_lan_screen(&mut self) {
         if self.stack.lan_screen().is_none() {
             return;
         }
-        let mut over = Vec::new();
-        while let Some(screen) = self.pop_screen() {
-            if matches!(screen, Screen::Lan(_)) {
-                break;
-            }
-            over.push(screen);
-        }
-        while let Some(screen) = over.pop() {
-            self.push_screen(screen);
+        if let Some(popped) = self.stack.pop_from_under(
+            |stage| matches!(stage, Stage::Screen(screen) if matches!(**screen, Screen::Lan(_))),
+        ) {
+            self.ended_with(popped);
         }
     }
 
