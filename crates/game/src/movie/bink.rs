@@ -89,6 +89,11 @@ pub(super) fn open(
     // in a `.PMF` and the PS2's PCM sits beside it in a `.PSS`. `ensure_source`
     // writes the `{key}.bik` file the audio route reads, the same one the
     // `ffmpeg` executable reads for the picture where it decodes.
+    // A browser has no movie directory: the track keeps the bytes instead.
+    #[cfg(target_arch = "wasm32")]
+    let audio = track::bink_audio(&header.audio, PathBuf::new(), key, header.seconds())
+        .map(|audio| audio.with_container_bytes(blob.into()));
+    #[cfg(not(target_arch = "wasm32"))]
     let audio = if header.audio.is_empty() {
         None
     } else {

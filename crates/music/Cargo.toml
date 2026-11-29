@@ -39,6 +39,10 @@ oag-io.workspace = true
 [target.'cfg(any(target_os = "linux", target_os = "android", target_os = "ios", target_os = "macos", target_os = "windows"))'.dependencies]
 oag-avcodec = { workspace = true, features = ["libavcodec"] }
 
+# In a browser, the same decoders through the page's separate module (ADR-0107).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+oag-avcodec = { workspace = true, features = ["web"] }
+
 [dev-dependencies]
 oag-testdata.workspace = true
 # `tests/libavcodec_ground_truth.rs` reads the discs and compares against the

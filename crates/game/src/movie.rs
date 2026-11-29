@@ -856,17 +856,19 @@ fn pictures(
     child::frame_store(blob, key, cache_dir, wanted)
 }
 
-/// The web's [`pictures`]: only a `.PMF` has a decoder there, and
-/// [`open_psmf`] asks the browser's itself.
+/// The web's [`pictures`]: the page's `libavcodec` module (ADR-0107), which
+/// carries every picture codec but H.264; [`open_psmf`] hands a `.PMF`'s to the
+/// browser's own WebCodecs instead. No `ffmpeg` to fall back on.
 #[cfg(target_arch = "wasm32")]
 fn pictures(
-    _blob: &[u8],
-    _key: &str,
+    blob: &[u8],
+    key: &str,
     _cache_dir: &Path,
-    _wanted: usize,
-    _watch: Watch<'_>,
+    wanted: usize,
+    watch: Watch<'_>,
 ) -> Result<FrameStore> {
-    bail!(webcodecs::NO_DECODER)
+    watched(watch, Step::Decoding);
+    libav::frame_store(blob, key, wanted)
 }
 
 /// Opens a movie: its shape off the container, and a decoder for its pictures.
@@ -893,19 +895,6 @@ pub fn open(
     how: Decode,
     watch: Watch<'_>,
 ) -> Result<Movie> {
-    // Only a `.PMF`'s H.264 has a decoder in a browser (WebCodecs); the rest
-    // are opened for their shape and sound alone, and say why.
-    #[cfg(target_arch = "wasm32")]
-    if !blob.starts_with(pmf::MAGIC) && !how.no_video {
-        let only_shape = Decode {
-            no_video: true,
-            ..how
-        };
-        let mut movie =
-            open(blob, key, cache_dir, extent, only_shape, watch).context(webcodecs::NO_DECODER)?;
-        movie.no_picture_reason = Some(webcodecs::NO_DECODER.to_string());
-        return Ok(movie);
-    }
     if blob.starts_with(pmf::MAGIC) {
         open_psmf(blob, key, cache_dir, extent, how, watch)
     } else if blob.starts_with(&mpeg2_ps::START_CODE) {

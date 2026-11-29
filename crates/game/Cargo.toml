@@ -151,6 +151,8 @@ oag-avcodec = { workspace = true, features = ["libavcodec"] }
 ctt-astcenc = "0.6.1"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+# The movies' MPEG-2, IPU and Bink pictures through the page's decoder module (ADR-0107).
+oag-avcodec = { workspace = true, features = ["web"] }
 wasm-bindgen = "0.2.130"
 wasm-bindgen-futures = "0.4.80"
 js-sys = "0.3.107"

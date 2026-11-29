@@ -69,6 +69,10 @@ pub(super) struct ContainerTrack {
     pub seconds: f64,
     /// Which codec the track carries, which decides where it decodes.
     pub codec: ContainerCodec,
+    /// The container's own bytes, where there is no file to write them to: a
+    /// browser, which decodes from these and keeps no cache
+    /// ([`decode_in_memory`]). `None` natively, where [`Self::source`] is read.
+    pub blob: Option<std::sync::Arc<[u8]>>,
 }
 
 /// A container track's codec, as its container header names it.
@@ -103,6 +107,9 @@ pub(super) fn decode(
     sample_rate: u32,
     cache_dir: &Path,
 ) -> Result<Pcm> {
+    if let Some(blob) = &track.blob {
+        return decode_in_memory(track, blob, channels, sample_rate);
+    }
     if track.codec == ContainerCodec::Aac {
         let blob = std::fs::read(&track.source)
             .with_context(|| format!("reading {}", track.source.display()))?;
@@ -140,6 +147,29 @@ pub(super) fn decode(
 
     read_cached(&out, channels, sample_rate)
         .with_context(|| format!("{} decoded to nothing usable", out.display()))
+}
+
+/// Decodes a track from the container's bytes in hand, with no cache: the
+/// browser's route (`docs/tools/web.md`, "Codecs").
+fn decode_in_memory(
+    track: &ContainerTrack,
+    blob: &[u8],
+    channels: u16,
+    sample_rate: u32,
+) -> Result<Pcm> {
+    let pcm = match track.codec {
+        ContainerCodec::Aac => oag_music::aac::decode_mp4(blob)?,
+        ContainerCodec::Bink => oag_music::inprocess::bink_file(blob, track.stream_index)?,
+    };
+    if (pcm.channels, pcm.sample_rate) != (channels, sample_rate) {
+        bail!(
+            "{}'s audio decodes to {} channel(s) at {} Hz; its header says {channels} at {sample_rate}",
+            track.key,
+            pcm.channels,
+            pcm.sample_rate
+        );
+    }
+    Ok(pcm)
 }
 
 /// Decodes a Bink track in process and leaves it in the cache.
@@ -278,6 +308,7 @@ mod tests {
             descriptor: "binkaudio_dct, track 0 of 1".to_string(),
             seconds: 1.0,
             codec: ContainerCodec::Bink,
+            blob: None,
         }
     }
 

@@ -1,7 +1,7 @@
 //! A `.PMF`'s H.264, decoded by the browser's WebCodecs `VideoDecoder`.
 //!
-//! The web build links no `libavcodec` and cannot run `ffmpeg`, but every
-//! browser it runs in decodes H.264 itself. This hands the demuxed access units
+//! Every browser the web build runs in decodes H.264 itself, so the page's
+//! `libavcodec` module (`super::libav`, ADR-0107) leaves it out. This hands the demuxed access units
 //! ([`pmf::access_units`]) to `web/movie.js`, one chunk per picture in Annex B
 //! form with no `description` (the first unit carries the parameter sets in
 //! band), and reads the decoded frames back as planes, which go up through the
@@ -32,10 +32,6 @@ use wasm_bindgen::{JsCast, JsValue};
 
 use super::planes;
 use super::{FrameStore, Geometry, Pending, PixelFormat, VideoDecoder, VideoFrame};
-
-/// Why a movie that is not a `.PMF` has no picture in a browser.
-pub(super) const NO_DECODER: &str = "the web build has no decoder for this movie: WebCodecs \
-     decodes no MPEG-2 (PS2) or Bink (HD), and the web build links no libavcodec";
 
 /// How many pictures may be inside the browser's decoder or on their way out of
 /// it at once. Enough to cover a reordering decoder's delay; chosen, not
