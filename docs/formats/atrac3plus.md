@@ -394,7 +394,19 @@ rule), an `.IPF` its slots, a Bink file each frame past its audio chunks, an
 
 ### The game with the picture decoders
 
-Pending the size measurement.
+`oag-game`, `dist` profile, `--no-default-features --features extensions` (the
+packaging build), x86-64 Linux, stripped (2026-11-29):
+
+| Build | Bytes |
+| --- | --- |
+| main at `f46e5081f` (audio decoders, AV1 cache with `re_rav1d`) | 60,584,672 |
+| this change (all seven decoders, no `re_rav1d`) | 60,959,904 |
+| **net** | **+375,232** |
+
+`libavcodec.a` grows from 854,488 to 3,033,998 bytes. The four picture decoders
+link about 2.0 MB by the table above; `re_rav1d` and its dependencies leaving
+take back about 1.6 MB of it. GStreamer was never in a packaged build. arm64 was
+not rebuilt whole; the per-decoder rows above give its gross cost.
 
 ### Not measured
 
