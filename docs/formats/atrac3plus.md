@@ -340,10 +340,61 @@ What each further decoder adds on top (bytes; `libavutil.a` does not move):
 | `binkaudio_rdft` and `binkaudio_dct` | 11,308 | 5,656 | 10,062 | 5,216 |
 
 The Bink audio pair is in every build; every audio track HD ships is identical
-to the child's ([bik.md](bik.md#audio-packets)). The `stretch` feature adds
-`h264`, and `crates/avcodec/tests/stretch_ground_truth.rs` finds `Intro.PMF`'s
-first picture (480x272) identical. MPEG-2 and Bink video were sized, not
-decoded.
+to the child's ([bik.md](bik.md#audio-packets)). Since 2026-11-29 the picture
+decoders (`h264`, `mpeg2video`, `ipu`, `bink`) are in every build too
+([ADR-0105](../architecture/adr/0105-movies-decode-in-process-as-they-play.md));
+what the game gains and loses with them is [below](#the-game-with-the-picture-decoders).
+
+### Video decode speed
+
+`crates/avcodec/examples/decode_movie.rs` cuts a whole movie file into packets
+(`oag_video::packets`) and decodes it the way the game does, one thread,
+release build (2026-11-29). The S21 ran it from `/data/local/tmp` over `adb
+shell`, cross-built with `cargo ndk -t arm64-v8a -P 26`.
+
+| Movie | Codec, size, pictures | x86-64 (om) fps, worst picture | Galaxy S21 fps, worst picture | Plays at |
+| --- | --- | --- | --- | --- |
+| Pulse PSP EU `Intro.PMF` | H.264 480x272, 1200 | 1790.6, 4.13 ms | 1481.6, 2.27 ms | 29.97 |
+| HD `studioliverpool.bik` | Bink 1920x1080, 531 | 785.9, 5.90 ms | 587.3, 3.53 ms | 59.94 |
+| HD `03_track/fe/preview.bik` | Bink 352x256, 602 | 3137.2, 3.52 ms | 3021.0, 0.70 ms | 60 |
+| 2048 `intro.mp4` | H.264 960x544, 2984 | 557.0, 5.54 ms | 386.2, 6.93 ms | 29.97 |
+| PS2 `INTRO640.PSS` | MPEG-2 640x448, 1141 | 4642.3, 0.82 ms | 2063.1, 1.60 ms | 29.97 |
+| PS2 `INTRO512.PSS` | MPEG-2 512x512, 950 | 5130.0, 0.73 ms | not run | 25 |
+| PS2 `BG640.IPF` | IPU 640x448, 270 | 4020.4, 0.46 ms | 1727.2, 0.88 ms | 29.97 |
+
+The slowest, 2048's intro on the phone, is 12.9 times real time, and no
+picture took longer than 6.93 ms against the 67 ms a four-frame ring holds at
+60 Hz. Frame threading (which the shim supports) is not used. The Steam Deck
+was not measured.
+
+### Video against the executable
+
+`crates/game/tests/movie_ground_truth.rs` opens every movie of every source
+through `oag_game::movie::open`, asserts `libavcodec` decodes it, and compares
+each picture with `ffmpeg -fps_mode passthrough -pix_fmt yuv420p -f rawvideo`
+(system `ffmpeg` n9.1, x86-64, NASM). All identical, the count included
+(2026-11-29):
+
+| Source | Movies | Pictures |
+| --- | --- | --- |
+| Pulse PSP EU, USA | 23 each | 13,840 each |
+| Pure PSP EU | 17 | 14,070 |
+| Pure PSP USA | 15 | 10,909 |
+| Pulse PS2 EU (`.PSS`, `.IPF`) | 4 | 2,586 |
+| HD/Fury PS3 EU | 37 | 12,094 |
+| 2048 EU (`PCSF00007`: base, patch, both DLC) | 26 | 20,820 |
+| 2048 USA (`PCSA00015`: base, patch, DLC) | 27 | 23,802 |
+
+MPEG-2's IDCT is not bit-exact by specification; this is FFmpeg against
+FFmpeg on one machine. A `.PMF` is fed its access units (`pmf::access_units`),
+the executable its elementary stream through its `h264` parser; a `.PSS` its
+pictures as `oag_video::mpeg2::pictures` cuts them (the `mpegvideo` parser's
+rule), an `.IPF` its slots, a Bink file each frame past its audio chunks, an
+`.mp4` its samples with `avcC` as extradata. Omega ships no movie.
+
+### The game with the picture decoders
+
+Pending the size measurement.
 
 ### Not measured
 
@@ -359,6 +410,9 @@ FFmpeg.
   ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)).
   A missing `ffmpeg` where the child is needed is a `warn` naming Pulse's and
   Pure's music (`oag_music::at3`).
+- Every movie's picture is decoded by `libavcodec` in process on the same
+  targets, and by the `ffmpeg` executable into a pipe elsewhere
+  ([ADR-0105](../architecture/adr/0105-movies-decode-in-process-as-they-play.md)).
 - Open: macOS, Windows with MSVC, the iOS dynamic framework (the build links
   statically and has never run), and the web
   ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)).
