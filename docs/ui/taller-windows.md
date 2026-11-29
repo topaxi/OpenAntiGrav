@@ -80,6 +80,7 @@ chrome is on them. "Boxed": a band the screen does not draw in.
 | 2048's disc front end (`TitleScreen`, `GameModeChoice`) | boxed | **still boxed** |
 | HD and Omega laid-out loading screens' own chrome | centred | background fills; the chrome stays centred |
 | Pulse boot screens and Language Selection | black on black | unchanged |
+| Boot intro movies | letterboxed video | unchanged: filling would crop the picture |
 
 Two things the census found that this change did not cause: Pure's Team and Track Selection lists
 run past their footer, and a Pulse split rewards panel clips a five-digit loyalty total on the right.

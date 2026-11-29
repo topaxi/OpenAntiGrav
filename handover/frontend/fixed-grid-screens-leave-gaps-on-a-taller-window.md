@@ -26,8 +26,10 @@ Pure, HD and Omega menus and campaign, and the disc chooser. The rule, the per-s
 2. **HD's and Omega's laid-out loading screens** grow their backdrop and keep their title and bar
    centred (`loading/layout.rs`): the layout file would need to say which of its elements are
    chrome.
-3. HD's end-race and 2048's end pages are centred cards, and HD's and Pure's pause screens centred
-   panels: nothing at the edges to move. Not a gap unless the maintainer says so.
+3. HD's end-race and 2048's end pages are centred cards, HD's, Omega's and Pure's pause screens
+   centred panels, and the results board Pure and Omega end a race on a centred panel: nothing at
+   the edges to move. The boot intro movies are letterboxed video. Not a gap unless the maintainer
+   says so.
 4. **Judgement to confirm:** 2048's own menu pages (our black list) now put the title on the top
    edge, away from the rows.
 
