@@ -194,12 +194,12 @@ Galaxy S21, one thread ([atrac3plus.md](atrac3plus.md#video-decode-speed)).
 
 **Played, since 2026-09-21.** Six of the 37 files carry audio - count, rate,
 channels, codec, all asserted on the disc - and `crate::movie::track`'s third
-`MovieAudioKind`, `Container`, is what plays it: rather than holding codec
-blocks the way ATRAC3+ does, it holds a path to a copy of the file,
-`{key}.bik`, written under the movie directory, and
-`crate::movie::container_audio::decode` decodes the track's packets out of that
-file ([below](#audio-packets)), or shells out with `-map 0:a:<n>` where the build
-has no `libavcodec`. The boot report on `just play hd` now reads:
+`MovieAudioKind`, `Container`, is what plays it. When the movie opens,
+`oag_video::packets::bink_audio` copies the chosen track's packets
+([below](#audio-packets)) out of the file, and
+`crate::movie::container_audio::decode` decodes them from memory. Nothing is
+written to disk and the file is not kept. The boot report on `just play hd`
+reads:
 
 ```text
 audio: 2 channel(s) at 48000 Hz, binkaudio_dct, track 0 of 4 (chosen, not measured), decoded to 8.88s
@@ -227,6 +227,34 @@ was originally shaped for only that: undecoded codec blocks plus an
 same container the picture does, so playing it needed a third shape for
 `MovieAudioKind` and its own route (`crate::movie::container_audio`)
 rather than a new codec case down `crate::at3`'s existing one.
+
+### What a movie holds for its sound
+
+Measured 2026-11-29, release build, x86-64, load average 16 to 22, one process
+per movie, MiB of resident memory above the process's start (`VmRSS` after the
+open with the caller's blob dropped, `VmHWM` through the audio decode). Before
+is the route that wrote `{key}.bik`/`{key}.mp4` beside a PCM cache and read it
+back; after is the one above.
+
+| Movie | File | Audio held | Held after open, before / after | Peak, before / after |
+| --- | ---: | ---: | ---: | ---: |
+| `studioliverpool_fury.bik`, HD's largest | 20.2 MiB | 197 KB | 41.3 / 42.4 | 67.7 / 62.3 |
+| a Zone `preview.bik` | 4.3 MiB | 79 KB | 6.2 / 6.9 | 17.3 / 16.3 |
+| 2048 `intro.mp4` (EU) | 45.1 MiB | 3.2 MB | 45.0 / 48.6 | 174.9 / 105.4 |
+| 2048 `bb2048.mp4`, its largest, silent | 153.6 MiB | none | 155.8 / 157.0 | 309.0 / 310.3 |
+
+A movie holds its picture packets either way; the audio adds its own bytes, not
+the file's. `intro.mp4`'s peak falls because the decode no longer reads the file
+back and `symphonia`'s MP4 reader no longer copies it.
+
+**No PCM cache.** The Bink cache saved little: with it the first decode took 13
+to 25 ms (read the copy, decode, write 3.5 MB of PCM) and a warm one 0.1 to
+0.2 ms; without it every decode takes 5 to 7 ms, for HD's longest reel too. AAC
+never had one (58 to 76 ms for `intro.mp4`, before and after).
+
+The PCM is unchanged: all nine audio tracks measured (HD's two logo reels and
+four Zone previews, EU `intro.mp4`, USA `intro.mp4` and `introAS.mp4`) hash the
+same through both routes.
 
 The [ADR-0019](../architecture/adr/0019-atrac3plus-out-of-process.md)
 consequence applies now that this is wired - a movie clocked by its own sound

@@ -27,11 +27,8 @@ launcher card in process, and the game runs no `ffmpeg`:
   `OAG_FFMPEG_CACHE_DIR` answers a `clang-cl` upgrade with the old build. CI keys
   its cache on `build.rs` alone.
 - **Video leftovers**: real-time decode on the Steam Deck is not measured (the S21
-  and om are). A container-hosted audio track (HD's Bink, 2048's AAC) is still
-  decoded from a copy of the movie written under the movie directory
-  (`movie::source_file::ensure_source`); feeding it from the blob would drop the
-  last file a movie writes. MPEG-2's IDCT is not bit-exact by specification; the
-  ground truth is FFmpeg against FFmpeg on x86-64.
+  and om are). MPEG-2's IDCT is not bit-exact by specification; the ground truth
+  is FFmpeg against FFmpeg on x86-64.
 - **iOS** (maintainer, 2026-11-28, ADR-0101 decision 3): linked statically like
   every other target while the app is not on the App Store, so the nightly `.ipa`
   may be published. A **dynamic framework**, as libVLC ships, is required before
