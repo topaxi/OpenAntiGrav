@@ -1134,12 +1134,26 @@ Pulse, Pure and 2048 draw an attached row inline after its parent, and need none
 - **Anything a HUD needs.** When `oag-ui` exists (M5, see
   [workspace layout](workspace-layout.md)), this module moves into it.
 
+## Screens over the menus
+
+Every full-screen flow drawn over a menu page is an entry of its own on the activity stack
+(`Session::stack`), pushed over the menus and popped by its BACK
+([ADR-0104](adr/0104-menu-screens-are-entries-on-the-activity-stack.md)): Track and Ship
+Select, the Race Campaign's screens, Pure's SINGLE PLAYER chain, LOCAL MULTIPLAYER's join,
+window layout and seat assignment, and LAN's and online's lobby and lists. A screen draws
+with the menus' renderer, frame, footer and backdrop (`MenuStage::render` and
+`MenuStage::tick` take the screen on top), so the page behind keeps its picture and the
+backdrop keeps running. `MenuStage` holds the menu tree and its overlays (the modal prompt,
+the page tween, the pause view), no screen. The full map, with every push and pop, is
+[the navigation map](navigation-map.md).
+
 ## What escape does
 
-**Back one level, everywhere**, which is one rule and four places it lands:
+**Back one level, everywhere**, which is one rule and five places it lands:
 
 | Where | What happens |
 | --- | --- |
+| A screen over the menus (Track or Ship Select, the Race Campaign, Pure's chain, the join, layout and seat screens, LAN and online) | The screen's own BACK: a step back inside it, or at its first step a pop off the activity stack to exactly what it was pushed over, page and cursor as they were ([ADR-0104](adr/0104-menu-screens-are-entries-on-the-activity-stack.md)). A modal prompt over the campaign editor or LAN takes it first |
 | The menus, race parked underneath | Pops a page, exactly as circle does. On the root page it resumes the parked race instead of quitting - see below |
 | The menus, nothing parked | Pops a page. On the root page there is nothing behind the menus, so it quits |
 | A race | Hands the window back to the menus |

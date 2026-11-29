@@ -8,8 +8,6 @@ use log::{error, info};
 
 use crate::music_pool;
 
-use crate::app::stage::Stage;
-
 use super::Session;
 
 impl Session {
@@ -21,7 +19,7 @@ impl Session {
     /// Builds the menus again where the player stood when what the rows say has changed
     /// (a scan landed, a source appeared): the page's rows are made when the model is.
     pub(crate) fn poll_music_pool(&mut self) {
-        let Stage::Menu(stage) = self.stack.top() else {
+        let Some(stage) = self.stack.menus() else {
             return;
         };
         let pool = self.music_discs.pool();
@@ -37,7 +35,7 @@ impl Session {
             return;
         };
         model.settle();
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             stage.menu = model;
         }
     }

@@ -463,7 +463,7 @@ impl Session {
             let seat_pointers = self.seat_pointers();
             // HD's list rows are taller to the finger, and back to the
             // authored size once a pad, key or mouse speaks.
-            if let Stage::Menu(stage) = self.stack.top_mut()
+            if let Some(stage) = self.stack.menus_mut()
                 && self.pointer.layout_may_change(&pointer)
             {
                 stage.skin.set_touch_rows(self.pointer.touch_spoke_last());
@@ -777,14 +777,18 @@ impl Session {
                     }
                     self.play_navs(boot_navs);
                 }
-                Stage::Menu(stage) => {
+                Stage::Menu(_) | Stage::Screen(_) => {
                     if let Some(shell) = &self.shell {
                         self.records.count_menu_seconds(shell.title.name, dt);
                     }
+                    let Some((stage, screen)) = self.stack.menus_and_screen_mut() else {
+                        continue;
+                    };
                     stage.tick(
                         dt,
                         &self.audio.output().spectrum().levels(),
                         !self.dev.waiting,
+                        screen,
                     );
                     self.unseat_after_split_race();
                     self.sync_multiplayer();
@@ -792,7 +796,12 @@ impl Session {
                     self.sync_online();
                     self.sync_ffmpeg(&pointer);
                     let paused = self.stack.paused_race().is_some();
-                    let Stage::Menu(stage) = self.stack.top_mut() else {
+                    let on_screen = self.screen_takes_input();
+                    let craft_control = self
+                        .stack
+                        .pickers()
+                        .is_some_and(|open| open.picker.has_craft_control());
+                    let Some(stage) = self.stack.menus_mut() else {
                         continue;
                     };
                     // A selection screen takes the tick whole, the way a
@@ -806,70 +815,19 @@ impl Session {
                     // player turn it (`PickerStage::take_craft_pointer`), and the text's on a
                     // licence being read.
                     self.pointer.set_mouse_pans(
-                        stage
-                            .picker
-                            .as_ref()
-                            .is_some_and(|picker| picker.has_craft_control())
+                        craft_control
                             || stage
                                 .prompt
                                 .as_ref()
                                 .is_some_and(crate::app::overlay::Prompt::covers_screen),
                     );
-                    if stage.picker.is_some() {
-                        self.tick_picker(&grid);
-                        if !matches!(self.stack.top(), Stage::Menu(_)) {
+                    // A screen over the menus takes the tick whole.
+                    if on_screen {
+                        self.tick_screen(&grid);
+                        if self.stack.menus().is_none() {
                             // The craft's drag is Ship Select's alone: the race a confirm
                             // starts clicks on the press again.
                             self.pointer.set_mouse_pans(false);
-                            break;
-                        }
-                        continue;
-                    }
-                    // The Race Campaign's own screens, same shape: they take
-                    // the tick whole rather than sitting behind the rows.
-                    if stage.campaign.is_some() && stage.prompt.is_none() {
-                        self.tick_campaign(&grid);
-                        continue;
-                    }
-                    // Wipeout Pure's campaign list, same shape.
-                    if stage.pure_chain.is_some() {
-                        self.tick_pure_chain(&grid);
-                        continue;
-                    }
-                    // The seat assignment screen, after the layout screen: same shape.
-                    if stage.assign.is_some() {
-                        self.tick_seat_assign(&grid);
-                        if !matches!(self.stack.top(), Stage::Menu(_)) {
-                            break;
-                        }
-                        continue;
-                    }
-                    // The window layout screen, after the join screen: same shape.
-                    if stage.layout.is_some() {
-                        self.tick_window_layout(&grid);
-                        if !matches!(self.stack.top(), Stage::Menu(_)) {
-                            break;
-                        }
-                        continue;
-                    }
-                    // LAN's lobby and host list take the tick whole too, except while the typed
-                    // address keyboard is over them: that goes through the prompt below.
-                    if stage.lan.is_some() && stage.prompt.is_none() {
-                        if self.online.is_some() {
-                            self.tick_online(&grid);
-                        } else {
-                            self.tick_lan(&grid);
-                        }
-                        if !matches!(self.stack.top(), Stage::Menu(_)) {
-                            break;
-                        }
-                        continue;
-                    }
-                    // The split-screen join screen, same shape. Starting it hands
-                    // the window to the race box's screens, and possibly a load.
-                    if stage.join.is_some() {
-                        self.tick_join(&grid);
-                        if !matches!(self.stack.top(), Stage::Menu(_)) {
                             break;
                         }
                         continue;

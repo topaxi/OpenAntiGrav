@@ -137,8 +137,12 @@ impl MenuStage {
     /// the rest under them. `None` elsewhere. The clip's index is into the
     /// returned draws; [`append`] moves it.
     #[must_use]
-    pub(super) fn picker_footer(&self, tips: &[String]) -> Option<(Vec<Draw>, TickerClip)> {
-        let own = self.picker.as_ref().is_some_and(|p| !p.layout.is_hd());
+    pub(super) fn picker_footer(
+        &self,
+        picker: Option<&crate::app::picker_stage::PickerStage>,
+        tips: &[String],
+    ) -> Option<(Vec<Draw>, TickerClip)> {
+        let own = picker.is_some_and(|p| !p.layout.is_hd());
         (own && self.ticker.is_some()).then(|| self.footer_overlay(Vec::new(), tips))
     }
 

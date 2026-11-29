@@ -1,5 +1,6 @@
 //! The menu stage, and the looping picture drawn behind it.
 
+use crate::app::screen_stage::Screen;
 use anyhow::{Result, bail};
 
 use crate::input::Button;
@@ -129,40 +130,9 @@ pub(crate) struct MenuStage {
     /// [`Self::renderer`]. `None` on every other source, and then the rows sit
     /// on the movie or on the page's clear.
     pub(crate) styled: Option<crate::boot::backdrop::Live>,
-    /// The race box's selection screen over this page, when one is open -
-    /// see [`crate::app::picker_stage`]. Like [`Self::prompt`], it takes the
-    /// tick's input whole while it is `Some`, and it is drawn instead of
-    /// the rows rather than over them.
-    pub(crate) picker: Option<crate::app::picker_stage::PickerStage>,
-    /// The second seat's Ship Select, drawn and ticked beside [`Self::picker`]
-    /// on a source whose split-screen Team Selection is one page for both
-    /// players (`Team SelectionSplit`, Pulse's PS2 pressing). `None` is every
-    /// other screen, where the seats take Ship Select in turn.
-    pub(crate) partner: Option<Box<crate::app::picker_stage::PickerStage>>,
-    /// The Race Campaign's `Grid Selection`/`Cell Selection`, when one is
-    /// open - the same "takes the tick whole, draws instead of the rows"
-    /// shape [`Self::picker`] is. See `crate::app::campaign_stage` and
-    /// `crate::app::session::campaign`.
-    pub(crate) campaign: Option<crate::app::campaign_stage::CampaignStage>,
     /// Whether this title's front end blooms over the glow mask its widgets stamp
     /// ([`oag_title::Campaign::frontend_glow`]); the picker's stamps are dropped otherwise.
     pub(crate) frontend_glow: bool,
-    /// Wipeout Pure's SINGLE PLAYER chain, when open: it takes the tick whole and is
-    /// drawn on the frame the page behind it carries. See `crate::app::pure_chain_stage`.
-    pub(crate) pure_chain: Option<crate::app::pure_chain_stage::PureChainStage>,
-    /// The split-screen join screen, when open: it takes the tick whole and is
-    /// drawn on the frame the page behind it carries. See `crate::app::join_stage`.
-    pub(crate) join: Option<crate::app::join_stage::JoinStage>,
-    /// The LAN lobby or host list (`session::lan`): the join screen in its two other shapes.
-    pub(crate) lan: Option<oag_ui_screens::join::Join>,
-    /// The window layout screen, when open: it comes after the join screen, which it holds
-    /// while it is open. Takes the tick whole like the join screen. See
-    /// `crate::app::window_layout_stage`.
-    pub(crate) layout: Option<crate::app::window_layout_stage::WindowLayoutStage>,
-    /// The seat assignment screen, when open: it comes after the layout screen, which it holds
-    /// while it is open. Takes the tick whole like the join screen. See
-    /// `crate::app::seat_assign_stage`.
-    pub(crate) assign: Option<crate::app::seat_assign_stage::SeatAssignStage>,
 }
 
 /// A page change part-way through.
@@ -343,6 +313,8 @@ impl MenuStage {
         dt: f64,
         bands: &[f32; oag_ui::backdrop::BANDS],
         backdrop_runs: bool,
+        // The screen over the menus, whose own clocks run off the same tick.
+        screen: Option<&mut Screen>,
     ) {
         if let Some(backdrop) = self.backdrop.as_mut().filter(|_| backdrop_runs) {
             backdrop.player.update(dt);
@@ -378,11 +350,12 @@ impl MenuStage {
         // "no reset on a screen change" choice the marquee's own pulse
         // above is documented making, since nothing measured says the
         // original restarts it either. See `CampaignStage::tick_ticker`.
+        let mut screen = screen;
         #[expect(
             clippy::cast_possible_truncation,
             reason = "a tick is milliseconds; f32 holds it exactly"
         )]
-        if let Some(campaign) = &mut self.campaign {
+        if let Some(Screen::Campaign(campaign)) = screen.as_deref_mut() {
             campaign.tick_ticker(dt as f32);
             campaign.tick_cards(dt as f32);
             if let Some(editor) = campaign.editor.as_mut() {
@@ -427,7 +400,10 @@ impl MenuStage {
         )]
         let dt = dt as f32;
         let aspect = self.skin.space().display_aspect;
-        for picker in [self.picker.as_mut(), self.partner.as_deref_mut()]
+        let Some(Screen::Picker(open)) = screen else {
+            return;
+        };
+        for picker in [Some(&mut open.picker), open.partner.as_deref_mut()]
             .into_iter()
             .flatten()
         {
@@ -557,6 +533,8 @@ impl MenuStage {
         // from `viewport` - the picker's preview pass needs it for its depth
         // attachment, the same reason `RaceStage::draw_hud` takes it.
         target_size: (u32, u32),
+        // The screen over the menus, drawn instead of the rows (ADR-0104).
+        screen: Option<&mut Screen>,
     ) -> Result<()> {
         // A page over a parked race ends its frame in the front end's bloom like any other.
         self.renderer.set_glow_over_scene(frozen_race);
@@ -599,19 +577,26 @@ impl MenuStage {
         // preview goes on last, a 3D pass over the finished picture. No marquee,
         // page tween or prompt applies. A circuit's stills live on a sheet of
         // the screen's own, handed to the renderer once per selection.
-        let picker_footer = self.picker_footer(ticker_tips);
+        let mut screen = screen;
+        let pickers = match screen.as_deref_mut() {
+            Some(Screen::Picker(open)) => Some(open),
+            _ => None,
+        };
+        let picker_footer =
+            self.picker_footer(pickers.as_deref().map(|open| &open.picker), ticker_tips);
         // The selected entry's description, typed from when the selection last moved, as the
         // chain screens type theirs (`description_overlay`).
-        let description = self
-            .picker
-            .as_ref()
+        let description = pickers
+            .as_deref()
+            .map(|open| &open.picker)
             .and_then(|picker| {
                 let text = picker.model.description()?;
                 Some(self.description_overlay(text, picker.model.since_selection()))
             })
             .filter(|_| !frozen_race)
             .unwrap_or_default();
-        if let Some(picker) = self.picker.as_mut() {
+        if let Some(open) = pickers {
+            let picker = &mut open.picker;
             if let Some(sheet) = picker.take_sheet() {
                 self.renderer.set_sprites(&gpu.device, &gpu.queue, sheet);
             }
@@ -628,7 +613,7 @@ impl MenuStage {
             layers.body.extend(picker.slideshow_draws());
             picker.pump_fly_by(&mut self.renderer, gpu);
             // The other seat's half of a shared Ship Select.
-            if let Some(partner) = self.partner.as_mut() {
+            if let Some(partner) = open.partner.as_mut() {
                 let other = oag_ui_screens::picker::draw_list(
                     &partner.model,
                     &partner.layout,
@@ -693,7 +678,7 @@ impl MenuStage {
                 target_size,
                 (self.skin.space(), self.renderer.inset()),
             );
-            if let Some(partner) = self.partner.as_mut() {
+            if let Some(partner) = open.partner.as_mut() {
                 partner.draw_preview(
                     gpu,
                     encoder,
@@ -719,8 +704,9 @@ impl MenuStage {
             }
             return Ok(());
         }
-        if self.pure_chain.is_some() {
+        if let Some(Screen::PureChain(open)) = screen.as_deref_mut() {
             return self.render_pure_chain(
+                open,
                 gpu,
                 encoder,
                 view,
@@ -730,8 +716,9 @@ impl MenuStage {
                 ticker_tips,
             );
         }
-        if self.join.is_some() || self.lan.is_some() {
+        if let Some(Screen::Join(open)) = screen.as_deref_mut() {
             return self.render_join(
+                open.screen(),
                 gpu,
                 encoder,
                 view,
@@ -741,8 +728,21 @@ impl MenuStage {
                 ticker_tips,
             );
         }
-        if self.layout.is_some() {
+        if let Some(Screen::Lan(lan)) = screen.as_deref_mut() {
+            return self.render_join(
+                lan,
+                gpu,
+                encoder,
+                view,
+                viewport,
+                shown,
+                frozen_race,
+                ticker_tips,
+            );
+        }
+        if let Some(Screen::WindowLayout(open)) = screen.as_deref_mut() {
             return self.render_window_layout(
+                open,
                 gpu,
                 encoder,
                 view,
@@ -752,8 +752,9 @@ impl MenuStage {
                 ticker_tips,
             );
         }
-        if self.assign.is_some() {
+        if let Some(Screen::SeatAssign(open)) = screen.as_deref_mut() {
             return self.render_seat_assign(
+                open,
                 gpu,
                 encoder,
                 view,
@@ -766,7 +767,7 @@ impl MenuStage {
         // The Race Campaign's own screens - no preview mesh, no slideshow:
         // both are plain 2D widget draws off `CellMode_Definition.xml`, the
         // same pass a picker's own body uses without the 3D tail.
-        if let Some(campaign) = self.campaign.as_ref() {
+        if let Some(Screen::Campaign(campaign)) = screen {
             // Set by the non-HD arm below, when this frame draws one at
             // all - what the clip lookup after `flatten` searches for.
             // HD/Fury draws no ticker of its own yet, so this stays `None`

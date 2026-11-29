@@ -69,16 +69,21 @@ impl super::Session {
             ),
             // A prompt takes the whole input, so what is under its scrim is not a target: a click
             // on the page's footer would press that button into the keyboard.
-            Stage::Menu(stage) => (
-                match &stage.prompt {
-                    Some(prompt) => {
-                        Cow::Owned(prompt.hints(&stage.skin, &stage.text_atlas, self.roles().back))
-                    }
-                    None => Cow::Borrowed(stage.renderer.hints()),
-                },
-                stage.skin.space(),
-                stage.renderer.inset(),
-            ),
+            Stage::Menu(_) | Stage::Screen(_) => {
+                let stage = self.stack.menus()?;
+                (
+                    match &stage.prompt {
+                        Some(prompt) => Cow::Owned(prompt.hints(
+                            &stage.skin,
+                            &stage.text_atlas,
+                            self.roles().back,
+                        )),
+                        None => Cow::Borrowed(stage.renderer.hints()),
+                    },
+                    stage.skin.space(),
+                    stage.renderer.inset(),
+                )
+            }
             Stage::Race(stage) => match stage.endrace.as_ref()? {
                 EndRace::Disc(runtime) => (Cow::Borrowed(runtime.hints()), runtime.space(), 1.0),
                 EndRace::Touch(_) => return None,

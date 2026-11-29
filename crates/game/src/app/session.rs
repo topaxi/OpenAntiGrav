@@ -88,6 +88,7 @@ mod queries;
 mod reconnect;
 pub(crate) mod replays;
 mod rumble;
+mod screens;
 mod seat_assign;
 mod shot_open;
 mod shoulder;

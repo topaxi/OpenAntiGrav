@@ -38,7 +38,7 @@ mod race_stage;
 mod rebind;
 mod records_page;
 mod run_context;
-mod seat_assign_stage;
+mod screen_stage;
 mod session;
 mod soft_keyboard;
 mod stage;
@@ -49,7 +49,6 @@ mod wallpaper;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
 pub mod web;
 mod window;
-mod window_layout_stage;
 mod windows;
 #[cfg(target_os = "linux")]
 mod x11_refresh;

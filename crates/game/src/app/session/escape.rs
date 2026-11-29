@@ -231,8 +231,11 @@ impl Session {
 
     /// What escape does, which is **back one level** and not quit.
     ///
-    /// One rule, four places it lands:
+    /// One rule, five places it lands:
     ///
+    /// - on a screen over the menus (ADR-0104), it is that screen's own BACK: a step back
+    ///   inside it, or at its first step a pop off the activity stack to what it was pushed
+    ///   over. A modal prompt over a screen that yields to it takes the key first;
     /// - in the menus, it pops a page, exactly as circle does. On the root page
     ///   `Menu::back` raises `Closed`, which means "there is nothing behind the
     ///   menus" - which quits, unless a race is parked underneath, in which
@@ -301,52 +304,16 @@ impl Session {
         {
             return;
         }
-        // A selection screen takes escape first, as Back - the same rule the
-        // modal prompt below follows, one layer up.
-        if matches!(self.stack.top(), Stage::Menu(stage) if stage.picker.is_some()) {
-            self.handle_picker(oag_ui_screens::picker::Event::Back);
-            return;
-        }
-        // The Race Campaign's own screens, same rule: `Cell Selection` steps
-        // back to `Grid Selection`, which steps back to the menus.
-        if matches!(self.stack.top(), Stage::Menu(stage) if stage.campaign.is_some() && stage.prompt.is_none())
-        {
-            self.handle_campaign(oag_ui_screens::campaign::Event::Back);
-            return;
-        }
-        // The seat assignment screen, which sits after the layout screen: escape is back.
-        if matches!(self.stack.top(), Stage::Menu(stage) if stage.assign.is_some()) {
-            self.handle_seat_assign(oag_ui_screens::seat_assign::Event::Back);
-            return;
-        }
-        // The window layout screen, which sits after the join screen: escape is back.
-        if matches!(self.stack.top(), Stage::Menu(stage) if stage.layout.is_some()) {
-            self.escape_window_layout();
-            return;
-        }
-        // LAN's lobby or host list (the typed address keyboard, when open, took the key
-        // above): escape is back.
-        if matches!(self.stack.top(), Stage::Menu(stage) if stage.lan.is_some()) {
-            if self.online.is_some() {
-                self.escape_online();
-            } else {
-                self.escape_lan();
-            }
-            return;
-        }
-        // The split-screen join screen: escape is the keyboard pressing back.
-        if matches!(self.stack.top(), Stage::Menu(stage) if stage.join.is_some()) {
-            self.escape_join();
-            return;
-        }
-        // Wipeout Pure's campaign list, same rule.
-        if matches!(self.stack.top(), Stage::Menu(stage) if stage.pure_chain.is_some()) {
-            self.handle_pure_chain(oag_ui_screens::pure_chain::Event::Back);
+        // A screen over the menus takes escape as its own Back: a step back inside it (`Cell
+        // Selection` to `Grid Selection`), or a pop. A prompt over a screen that yields to it
+        // takes it first, below.
+        if self.screen_takes_input() {
+            self.screen_back();
             return;
         }
         // Collected before anything else touches `self`: `handle_menu` takes
         // `&mut self` and the events borrow the stage.
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             // **A modal prompt takes escape first, and takes it whole.**
             // `Menu::back` is called here out of band with the tick loop -
             // see its own doc - so without this, escape over an open keyboard

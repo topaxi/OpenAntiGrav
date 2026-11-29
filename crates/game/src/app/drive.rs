@@ -283,7 +283,7 @@ impl Driver {
                 let value = Value::Text(value.clone());
                 self.session.apply_setting(setting, &value);
                 // A page that is open shows the row's old value until it is told.
-                if let Stage::Menu(stage) = self.session.stack.top_mut() {
+                if let Some(stage) = self.session.stack.menus_mut() {
                     stage.menu.seed(setting, &value);
                 }
                 self.frame(None)?;
@@ -609,7 +609,7 @@ fn stage_name(stage: &Stage) -> &'static str {
         Stage::Launcher(_) => "launcher",
         Stage::Loading(_) => "loading",
         Stage::Frontend(_) => "frontend",
-        Stage::Menu(_) => "menu",
+        Stage::Menu(_) | Stage::Screen(_) => "menu",
         Stage::Race(_) => "race",
     }
 }
@@ -640,11 +640,14 @@ fn state_of(session: &mut Session) -> State {
             );
             state.screen = Some(chooser_screen(stage));
         }
-        Stage::Menu(stage) => {
+        Stage::Menu(_) | Stage::Screen(_) => {
+            let Some(stage) = session.stack.menus() else {
+                return state;
+            };
             state.page = Some(stage.menu.page().id.clone());
             let tree = stage.menu.definition();
             state.root = Some(tree.pages[tree.root].id.clone());
-            state.screen = Some(screen(stage));
+            state.screen = Some(screen(stage, session.stack.screen()));
             let landed = session.opening_reads_landed();
             state.opening_reads = Some(if landed { "landed" } else { "reading" }.to_string());
         }
@@ -852,7 +855,7 @@ fn chooser_screen(stage: &LauncherStage) -> Screen {
     }
 }
 
-fn screen(stage: &MenuStage) -> Screen {
+fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) -> Screen {
     let overlay = |kind: &str| Screen {
         kind: kind.to_string(),
         id: kind.to_string(),
@@ -881,30 +884,70 @@ fn screen(stage: &MenuStage) -> Screen {
             ..overlay("prompt")
         };
     }
-    if let Some(picker) = &stage.picker {
-        let mut screen = picker_screen(&picker.model);
-        if let Some((zoom, turn)) = picker.craft_report() {
-            screen.craft_zoom = Some(zoom);
-            screen.craft_turn = Some(turn);
-        }
-        return screen;
-    }
-    if let Some(campaign) = &stage.campaign {
-        return campaign_screen(campaign);
-    }
-    if let Some(chain) = &stage.pure_chain {
-        return pure_chain_screen(chain);
-    }
-    if stage.join.is_some() || stage.lan.is_some() {
-        return overlay("join");
-    }
-    if stage.layout.is_some() {
-        return overlay("window-layout");
-    }
-    if stage.assign.is_some() {
-        return overlay("seat-assign");
+    if let Some(over) = over {
+        return match over {
+            crate::app::screen_stage::Screen::Campaign(campaign) => campaign_screen(campaign),
+            crate::app::screen_stage::Screen::Picker(open) => {
+                let picker = &open.picker;
+                let mut screen = picker_screen(&picker.model);
+                if let Some((zoom, turn)) = picker.craft_report() {
+                    screen.craft_zoom = Some(zoom);
+                    screen.craft_turn = Some(turn);
+                }
+                screen
+            }
+            crate::app::screen_stage::Screen::PureChain(chain) => pure_chain_screen(chain),
+            crate::app::screen_stage::Screen::Join(open) => Screen {
+                busy: stage.change.is_some(),
+                ..join_screen(open.screen())
+            },
+            crate::app::screen_stage::Screen::Lan(open) => Screen {
+                busy: stage.change.is_some(),
+                ..join_screen(open)
+            },
+            crate::app::screen_stage::Screen::WindowLayout(open) => Screen {
+                busy: stage.change.is_some(),
+                ..window_layout_screen(open)
+            },
+            crate::app::screen_stage::Screen::SeatAssign(_) => overlay("seat-assign"),
+        };
     }
     page_screen(stage)
+}
+
+/// The join screen (and LAN's lobby and host list, its other shapes) and the row its cursor is
+/// on, by the row's name.
+fn join_screen(join: &oag_ui_screens::join::Join) -> Screen {
+    Screen {
+        kind: "join".to_string(),
+        id: "join".to_string(),
+        focus: join.hover().map(|row| {
+            let row = format!("{row:?}").to_lowercase();
+            Focus {
+                index: 0,
+                id: Some(row.clone()),
+                label: row,
+                setting: None,
+            }
+        }),
+        ..Screen::default()
+    }
+}
+
+/// The window layout screen and the row its cursor is on, by the row's name.
+fn window_layout_screen(picker: &oag_ui_screens::window_layout::Picker) -> Screen {
+    let row = format!("{:?}", picker.selected()).to_lowercase();
+    Screen {
+        kind: "window-layout".to_string(),
+        id: "window-layout".to_string(),
+        focus: Some(Focus {
+            index: 0,
+            id: Some(row.clone()),
+            label: row,
+            setting: None,
+        }),
+        ..Screen::default()
+    }
 }
 
 /// Wipeout Pure's SINGLE PLAYER chain: the screen it is on (`id`, the disc's step name) and the

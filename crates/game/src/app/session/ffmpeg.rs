@@ -17,7 +17,6 @@ use oag_ui_screens::prompt::Confirm;
 use crate::ffmpeg_prompt::{prompt_labels, status_text};
 
 use crate::app::overlay::{Prompt, Purpose};
-use crate::app::stage::Stage;
 use crate::settings::ffmpeg::Download;
 
 use super::Session;
@@ -75,7 +74,7 @@ impl Session {
         if self.ffmpeg.asked || !self.interactive_launch || self.demo.cli == Some(true) {
             return;
         }
-        let Stage::Menu(stage) = self.stack.top() else {
+        let Some(stage) = self.stack.menus() else {
             return;
         };
         if stage.prompt.is_some() || self.shell.is_none() {
@@ -107,7 +106,7 @@ impl Session {
             return;
         };
         let labels = prompt_labels(pin.megabytes(), |id, english| self.say(id, english));
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             stage.prompt = Some(Prompt::asking(Purpose::FetchFfmpeg, Confirm::new(labels)));
         }
     }

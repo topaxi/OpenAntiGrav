@@ -21,9 +21,8 @@
 //! to the MULTIPLAYER page, or any other page, ends the flow ([`Session::sync_multiplayer`]).
 //! A fresh entry from the main menu pre-fills every step, so it is OK, OK, OK.
 
+use crate::app::screen_stage::Screen;
 use oag_input::lobby::{Device, Lobby};
-
-use crate::app::stage::Stage;
 
 use super::Session;
 
@@ -40,9 +39,11 @@ impl Session {
         if lobby.count() < 2 {
             return;
         }
-        if !matches!(self.stack.top(), Stage::Menu(_)) {
+        if self.stack.menus().is_none() {
             return;
         }
+        // The flow's own screens are done with: the RACE page is the menus' own.
+        while self.pop_screen().is_some() {}
         self.remember_devices(&lobby);
         self.split_lobby = Some(lobby);
         self.open_multiplayer_settings();
@@ -57,7 +58,7 @@ impl Session {
     /// The RACE page as the flow's settings step: pushed over the MULTIPLAYER page, so BACK
     /// from it lands there, with the mode row marked for the people seated.
     fn open_multiplayer_settings(&mut self) {
-        let Stage::Menu(stage) = self.stack.top_mut() else {
+        let Some(stage) = self.stack.menus_mut() else {
             return;
         };
         if !stage.menu.push("race") {
@@ -135,7 +136,7 @@ impl Session {
                 reason.replace("%d", &most.to_string())
             })
         };
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             stage
                 .menu
                 .supply(oag_ui::menu::ValueSource::RaceModes, &modes);
@@ -149,13 +150,13 @@ impl Session {
         if !self.multiplayer {
             return;
         }
-        let Stage::Menu(stage) = self.stack.top() else {
+        let Some(stage) = self.stack.menus() else {
             return;
         };
         if has_left_the_flow(
             &stage.menu.page().id,
-            stage.picker.is_some(),
-            stage.join.is_some() || stage.layout.is_some() || stage.assign.is_some(),
+            self.stack.pickers().is_some(),
+            self.stack.screen().is_some_and(Screen::is_multiplayer_step),
         ) {
             self.multiplayer = false;
             self.pane_people.clear();
@@ -171,7 +172,7 @@ impl Session {
     /// last seated, if they are still there; fewer than two ends it as a plain menu.
     pub(crate) fn reenter_multiplayer(&mut self) {
         let connected = self.controls.connected_pads();
-        let Stage::Menu(stage) = self.stack.top_mut() else {
+        let Some(stage) = self.stack.menus_mut() else {
             return;
         };
         let Some(lobby) = reenter(&mut stage.menu, &self.mp_devices, &connected) else {

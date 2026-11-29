@@ -14,8 +14,6 @@ use log::{debug, warn};
 use crate::boot;
 use oag_ui::frontend::Launch;
 
-use crate::app::stage::Stage;
-
 use super::Session;
 use super::menus::combine_variant;
 
@@ -78,7 +76,7 @@ impl Session {
 
     fn push_page(&mut self, id: &str) {
         debug!("Launch 2048: opening this build's {id} page");
-        if let Stage::Menu(stage) = self.stack.top_mut()
+        if let Some(stage) = self.stack.menus_mut()
             && !stage.menu.push(id)
         {
             log::warn!("the menu tree has no page {id:?}; staying on the root");
