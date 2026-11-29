@@ -354,7 +354,7 @@ fn circle_on_the_pause_screen_does_nothing() {
 
 #[test]
 #[ignore = "needs a disc image in data/images/"]
-fn restart_race_loads_the_race_again_from_the_grid() {
+fn restart_race_starts_the_race_again_from_the_grid() {
     if pulse().is_none() {
         return;
     }
@@ -525,7 +525,7 @@ mod hd_screens {
             .collect();
         assert!(
             sims.last().copied().unwrap_or(u64::MAX) < 100,
-            "RESTART RACE loads the race again: {sims:?}"
+            "RESTART RACE starts the race again: {sims:?}"
         );
     }
 
@@ -759,10 +759,10 @@ mod omega_screens {
         );
     }
 
-    /// RESTART RACE loads the race again.
+    /// RESTART RACE starts the race again.
     #[test]
     #[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
-    fn restart_race_loads_the_race_again_from_the_grid() {
+    fn restart_race_starts_the_race_again_from_the_grid() {
         if omega().is_none() {
             return;
         }
@@ -781,7 +781,7 @@ mod omega_screens {
             .collect();
         assert!(
             sims.last().copied().unwrap_or(u64::MAX) < 100,
-            "RESTART RACE loads the race again: {sims:?}"
+            "RESTART RACE starts the race again: {sims:?}"
         );
     }
 }
@@ -911,7 +911,7 @@ mod pure_screens {
     }
 
     /// One game run per row, each its own test: START and CONTINUE resume, CIRCLE on the root
-    /// does nothing, RESTART loads the race again, QUIT leaves for the main page and PHOTO MODE
+    /// does nothing, RESTART starts the race again, QUIT leaves for the main page and PHOTO MODE
     /// opens from the screen.
     fn the_race_paused(tag: &str, then: &str) -> Run {
         let race = to_the_race("single_race");
@@ -947,7 +947,7 @@ mod pure_screens {
 
     #[test]
     #[ignore = "needs a disc image in data/images/"]
-    fn restart_loads_the_race_again_by_pad() {
+    fn restart_starts_the_race_again_by_pad() {
         if pure().is_none() {
             return;
         }
@@ -1076,7 +1076,7 @@ mod y2048_screens {
         );
     }
 
-    /// RESTART asks too, and its tick loads the race again from the grid; a tap on the CONTINUE tile
+    /// RESTART asks too, and its tick starts the race again from the grid; a tap on the CONTINUE tile
     /// resumes the race where it stood.
     #[test]
     #[ignore = "needs the extracted 2048 package in data/extracted/vita/PCSF00007"]
@@ -1099,7 +1099,7 @@ mod y2048_screens {
             .collect();
         assert!(
             sims.last().copied().unwrap_or(u64::MAX) < 100,
-            "the tick loads the race again: {sims:?}"
+            "the tick starts the race again: {sims:?}"
         );
 
         let resumed = run_2048(
