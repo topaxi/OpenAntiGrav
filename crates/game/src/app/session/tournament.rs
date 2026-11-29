@@ -64,7 +64,31 @@ impl Session {
         let Some(options) = run.options.as_mut() else {
             return;
         };
-        options.track = Some(track);
+        set_next_leg(options, track);
         self.finish_launch();
+    }
+}
+
+/// The finished leg's options made the next leg's: its circuit, and a field of its own. A leg
+/// restarted from the pause menu had its field pinned (`Options::roster_seed`), which is the
+/// restart's and not the tournament's.
+fn set_next_leg(options: &mut oag_raceplay::Options, track: String) {
+    options.track = Some(track);
+    options.roster_seed = None;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_restarted_leg_does_not_pin_the_next_legs_field() {
+        let mut options = oag_raceplay::Options {
+            roster_seed: Some(7),
+            ..oag_raceplay::Options::default()
+        };
+        set_next_leg(&mut options, "next".to_string());
+        assert_eq!(options.track.as_deref(), Some("next"));
+        assert_eq!(options.roster_seed, None);
     }
 }
