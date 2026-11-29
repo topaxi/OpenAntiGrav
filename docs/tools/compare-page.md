@@ -2373,7 +2373,8 @@ python3 scripts/compare-menu-movie-phase.py <pair-dir>...   # records --menu-mov
 Then re-render that pair with `scripts/compare-rerender-ours.py`. The script scores every frame of
 the movie against `theirs.png` on the pixels of `ours.png` that are bare movie, and keeps frame zero
 unless the best frame beats it by a grey level (`--min-gain`): a dark stretch names no frame. It
-runs no emulator and reads the transcoded movie from `~/.cache/oag/movies/`. A re-capture of a pair
+runs no emulator and reads the movie off the EU disc image, decoded by `oag-avcodec`'s
+`decode_movie` example as the game decodes it. A re-capture of a pair
 changes the phase, so run it again after one. `pulse-psp/menu-track` needs 38: mean grey 13.89 -> 4.46
 (`docs/ui/selection-screens.md`, "The teal streaks behind the panel are the backdrop movie").
 

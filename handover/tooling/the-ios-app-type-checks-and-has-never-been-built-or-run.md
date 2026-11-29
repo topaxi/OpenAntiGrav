@@ -18,7 +18,7 @@ aarch64-apple-ios -p oag-game` passes on Linux; the job has never run (checked w
 ## Open
 
 - **First run of the job.** Push, run `release.yml` by hand, read the `ios` job's log.
-  Expect link-time surprises (frameworks, `cc`-built `-sys` crates, `re_rav1d`).
+  Expect link-time surprises (frameworks, `cc`-built `-sys` crates, FFmpeg's `make` build).
 - **First launch on a device**: Metal adapter and features, `UIApplicationMain` via winit,
   CoreAudio session, the Files-app `Documents/data/images` path, the empty launch screen.
 - **Signing**: only the free-Apple-ID/AltStore route is documented; TestFlight needs a

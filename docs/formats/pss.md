@@ -2,9 +2,8 @@
 
 **Status: understood**, for the audio. The video (a raw MPEG-2 program stream,
 no header of its own) was already **understood** and unchanged by this page -
-`ffprobe`/`ffmpeg` read the whole container and it transcodes into the same
-AV1 movie cache every other title's video goes through, exactly as
-[the format table](README.md) already described. What this page adds is
+`oag_video::mpeg2` cuts the demuxed video stream into pictures and reads its
+size and rate, and `libavcodec` decodes them in process ([ADR-0105](../architecture/adr/0105-movies-decode-in-process-as-they-play.md)). What this page adds is
 `private_stream_1`: the audio track `ffmpeg`'s own `mpegps` demuxer never
 reports on this container, demuxed by
 [`oag_video::pss`](../../crates/video/src/pss.rs) and read by

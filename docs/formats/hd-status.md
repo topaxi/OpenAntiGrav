@@ -805,8 +805,8 @@ not been read.
   `.envsettings`** - the last of these is plain text, a key/value list starting
   `"Lighting.Constant ambient color"=0.403922 0.392157 0.509804`.
 - **`.bik`** - the video, and no longer new to this build either: RAD's Bink 1
-  container, read on all 37 files and transcoded through the same cache the PSP
-  and PS2 movies use. See [bik](bik.md), and note the one thing on it that
+  container, read on all 37 files and decoded in process the way the PSP and
+  PS2 movies are. See [bik](bik.md), and note the one thing on it that
   contradicts this page's headline - a `.bik` is **little-endian**, because the
   container is the PC authoring tool's rather than the console's.
 - **`.mp3`** - the music, and the one item on this list that is no longer new to

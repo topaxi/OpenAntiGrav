@@ -257,14 +257,12 @@ $ ldd target/release/oag-game
   at runtime, so they come from the host - which is required, not merely
   convenient: the Vulkan loader has to find the host's ICD (RADV on the Deck)
   and a bundled loader would not.
-- **FFmpeg's `libavcodec` is linked** into the Linux binary for ATRAC3+ and Bink
-  audio ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md),
+- **FFmpeg's `libavcodec` is linked** into the Linux binary for ATRAC3+, Bink
+  audio and every movie picture ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md),
   LICENCES screen). The container builds it from its pinned tarball with `make`
   and NASM.
-- **The `ffmpeg` executable is still a process, not bundled.** The first run transcodes the intro
-  through it (see [ADR-0008](../architecture/adr/0008-av1-movie-cache.md)); a
-  machine without `ffmpeg` still boots, plays and races, just without a picture
-  during the intro. `--no-video` skips the transcode outright.
+- **The `ffmpeg` executable is not needed** on Linux: movies decode in process
+  ([ADR-0105](../architecture/adr/0105-movies-decode-in-process-as-they-play.md)).
 
 The AppImage runtime itself is statically linked - `ldd` on the produced file
 reports "not a dynamic executable" - so **`libfuse2` is not needed**, which used
@@ -518,7 +516,8 @@ the same way an unrelated zip is. `scripts/push-game-data.sh` offers the one
 file (not the whole `data/keys/` directory, which also holds the unrelated
 Vita zRIF table) and copies it to the last of those three on the remote.
 
-The movie cache follows the same reasoning: `data/cache/movies` in a checkout
+The movie directory (a container's audio track is decoded from a copy there)
+follows the same reasoning: `data/cache/movies` in a checkout
 (recognised by a `data/` directory existing), and `~/.cache/oag/movies`
 otherwise, rather than scattering a cache through whatever folder the AppImage
 was run from. Deleting either is always safe.
@@ -622,8 +621,7 @@ the same steps by hand, in Desktop Mode:
    natively: rebuild with `just appimage-portable` and copy that one over. See
    [the glibc floor](#glibc). Whatever version the message names is the Deck's
    own glibc, so please record it - it is the number that section is missing.
-5. If the intro has no picture, SteamOS has no `ffmpeg` on `$PATH`; everything
-   else still works, and `--no-video` skips the transcode attempt.
+5. The intro decodes in process; it needs no `ffmpeg` on `$PATH`.
 6. `--race` goes straight to a ship on a track, which is the fastest way to test
    that the pad is being read at all.
 

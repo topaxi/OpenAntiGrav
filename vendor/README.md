@@ -26,10 +26,7 @@ LibAtrac9's own licence sits beside it as `LICENSE-LibAtrac9` and ships in
 once a release decodes everything `crates/music/tests/atrac9_ground_truth.rs`
 and `omega_wem_ground_truth.rs` read, sample-identical to LibAtrac9.
 
-Earlier entries: the Linux platform-native H.264 decode path
-(see [ADR-0017](../docs/architecture/adr/0017-gstreamer-native-video.md))
-used to vendor patched copies of `cros-libva` and `h264-reader` for a
-hand-rolled VA-API decoder; that decoder was dropped in favor of GStreamer
-(`gstreamer`/`gstreamer-app`, both plain crates.io dependencies, no patching
-needed), so both entries and their `vendor/` directories were removed. See
-ADR-0017 for why.
+Earlier entries: the Linux platform-native H.264 decode path used to vendor
+patched copies of `cros-libva` and `h264-reader`; movies now decode through
+`libavcodec` ([ADR-0105](../docs/architecture/adr/0105-movies-decode-in-process-as-they-play.md)), so both
+entries and their `vendor/` directories were removed.

@@ -154,14 +154,14 @@ contain it.
 
 ## Ahead-of-time upscaling of the prerendered movies
 
-The PMF movies decode already, and the movie cache stores decoded video as
-lossless AV1 keyed to its source ([ADR-0008](../architecture/adr/0008-av1-movie-cache.md)).
+Every movie decodes in process as it plays
+([ADR-0105](../architecture/adr/0105-movies-decode-in-process-as-they-play.md)); nothing is cached.
 Neural upscaling of that video has a healthy open ecosystem - the binding
 constraint is this project's own leakage rule, not the models:
 
 **An upscaled FMV is derived game content and can never ship with the
 project.** The pipeline must be user-side: read the user's own disc, write
-into the gitignored `data/cache/`, exactly like the existing cache.
+into the gitignored `data/cache/`.
 
 **Open models and tools** (code licences; see the trap below):
 
@@ -186,9 +186,9 @@ into the gitignored `data/cache/`, exactly like the existing cache.
   works for everything else.
 
 **Pipeline shape, when built:** decode PMF, run frames through the model,
-encode into the movie cache as a *separate, version-stamped* extent - never
-replacing the bit-identical lossless baseline, so the upscale stays
-reproducible and disposable. Prefer a temporal model, or add temporal
+encode into a *separate, version-stamped* cache file beside the disc's own
+movie, which stays the baseline, so the upscale stays reproducible and
+disposable. Prefer a temporal model, or add temporal
 stabilisation to a per-frame one; the intro reels are mostly motion, and
 single-image upscalers shimmer on it.
 
