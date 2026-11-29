@@ -81,8 +81,14 @@ Its four callers (`0x001bd610`, `0x001bda68`, `0x001bec28`, `0x001beda0`) append
 the same screen's loop runs it over `this+0x1f0` and formats `honey%d`, `up arrow%d`,
 `down arrow%d` and `Team%d` with it, the names `Team SelectionSplit` authors. So on the split
 page seat `N` takes `Info{N}` (**confidence 85**: static read, no live capture; the function is
-not named). Whether the `Origin` shift is on there is the single-player screen's question above:
-the controller is the same one, and ours drops it on both.
+not named).
+
+**The `Origin` shift is off there too.** The function at `0x001be2b0`, listed above as the
+Tournament/`CSplit` controller, also formats `Team%d` (`0x001be3ec`), sits directly before these
+`Team Selection` functions (`0x001be568` to `0x001beda0`) and calls `Mode3D_SetOriginMapping`
+with enable `0` (`0x001be32c`); the only two enable-`1` calls are the circuit and
+`Split ScreenV/H` controllers. Reading it as `Team Selection`'s own controller would answer
+"not traced" above (**confidence 70**: adjacency and strings, no vtable followed).
 
 ## Checked against Omega and the PSP
 

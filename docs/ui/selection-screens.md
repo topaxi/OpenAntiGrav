@@ -663,7 +663,10 @@ module, `oag_ui_screens::picker::split`):
   `Origin` is not applied, by the PS2's craft rule above. The executable picks the state by
   seat (`docs/ghidra/functions/ps2-pulse-eu/mode3d.md`, "The split screen's state";
   confidence 85); no capture of the original's split screen exists, so where the hulls land
-  has not been compared with one. Pinned by
+  has not been compared with one. Checked over all twelve teams on both pressings: the hulls
+  stay clear of the first half's counter. Auricom's nose on the PS2 pressing crosses the top of
+  the second half's `12 / 12` at some phases of its sway (sampled every half second); whether
+  the original's does is not known. Pinned by
   `selection_screens_ground_truth` (the states and that each half lands in its own column)
   and `drive_ground_truth::screens::each_half_of_the_ps2s_shared_ship_select_draws_its_own_hull`
   (the live page, by pixel colour).
