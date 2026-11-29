@@ -1,7 +1,7 @@
 # The licence list the game shows
 
-EXTRAS > LICENCES (OPTIONS > LICENCES on a title whose main menu has no EXTRAS, as
-BENCHMARK is) lists what the running build links or carries: name, licence expression,
+EXTRAS > LICENCES on Pulse and Pure (OPTIONS > LICENCES on a title that shows no EXTRAS,
+as BENCHMARK is) lists what the running build links or carries: name, licence expression,
 copyright lines (or authors, or repository), source address and the licence text in full.
 
 The reader scrolls by the pad, the wheel, a held mouse button and a finger, and closes by

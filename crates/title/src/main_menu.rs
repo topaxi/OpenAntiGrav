@@ -10,11 +10,12 @@
 //! reads the same file back and compares the whole list, so a row dropped or
 //! reordered fails by name.
 //!
-//! [`OriginalRow::builds`] is the one thing that is ours: which row of
+//! [`OriginalRow::builds`] is ours: which row of
 //! `assets/ui/menu.toml`'s `main` page that original row opens. `None` means
 //! this build has nothing behind it (Multiplayer, Profile, an online mode, a
 //! website) and the row is not drawn; it stays in the list so the list is the
-//! disc's, and the report can say what is missing.
+//! disc's, and the report can say what is missing. So is
+//! [`MainMenu::added_rows`], a page of ours on a menu whose disc has none.
 //!
 //! [ADR-0058]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/architecture/adr/0058-per-title-behaviour-is-title-data-with-provenance.md
 //! [ADR-0066]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/architecture/adr/0066-the-menu-is-the-disc-plus-mods.md
@@ -61,6 +62,10 @@ pub struct MainMenu {
     /// v1.04 patch authors two more `GameModeChoice` tiles). `None` where it does
     /// not change.
     pub updated_rows: Option<&'static [OriginalRow]>,
+    /// `menu.toml` main-page ids this title shows after its disc's own rows,
+    /// where the disc authors no such row. **Chosen**: the disc's list stays
+    /// [`Self::rows`], so a ground truth still reads it back whole.
+    pub added_rows: &'static [&'static str],
     /// How attached rows are drawn. **Chosen** for the title; the layout it follows
     /// (a strip or a column) is measured in [`crate::MenuSkin`].
     pub attached: Attached,
@@ -78,9 +83,13 @@ impl MainMenu {
         }
     }
 
-    /// The `menu.toml` ids this title shows as its own, in the disc's order.
+    /// The `menu.toml` main-page ids this title shows: the disc's rows that open
+    /// one, in the disc's order, then [`Self::added_rows`].
     pub fn built(&self, updated: bool) -> impl Iterator<Item = &'static str> {
-        self.rows_for(updated).iter().filter_map(|row| row.builds)
+        self.rows_for(updated)
+            .iter()
+            .filter_map(|row| row.builds)
+            .chain(self.added_rows.iter().copied())
     }
 
     /// The disc rows this build has nothing behind.

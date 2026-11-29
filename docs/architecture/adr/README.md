@@ -116,6 +116,7 @@ out to be wrong.
 | [0105](0105-movies-decode-in-process-as-they-play.md) | Movies decode in process as they play; no transcode, no movie cache | **Accepted** (2026-11-29); ADR-0101 decision 8 built: `libavcodec` decodes every movie a packet at a time, the `ffmpeg` executable pipes pictures on MSVC and macOS; supersedes [ADR-0008](0008-av1-movie-cache.md) and [ADR-0017](0017-gstreamer-native-video.md); decision 3 superseded by [ADR-0106](0106-no-build-needs-the-ffmpeg-executable.md) |
 | [0106](0106-no-build-needs-the-ffmpeg-executable.md) | No build needs the `ffmpeg` executable | **Accepted** (2026-11-29); every native build links `libavcodec` (the Windows release cross-built with `cargo-xwin`); the resolver, download and child paths are deleted; supersedes ADR-0101 decisions 2 and 4 and ADR-0105 decision 3 |
 | [0107](0107-the-web-decodes-disc-codecs-through-a-separate-libavcodec-module.md) | The web decodes disc codecs through a separate libavcodec module | **Proposed** (2026-11-29); `oag_av.wasm` (the same FFmpeg and shim on `wasi-libc`) loads on first use per realm; H.264 stays on WebCodecs; extends [ADR-0101](0101-libavcodec-decodes-every-disc-codec-in-process.md) and [ADR-0105](0105-movies-decode-in-process-as-they-play.md) to the browser |
+| [0108](0108-a-title-may-add-a-page-row-of-ours-to-its-main-menu.md) | A title may add a page row of ours to its main menu | **Proposed** (2026-11-29); `MainMenu::added_rows`, used by Pure for EXTRAS; would amend [ADR-0066](0066-the-menu-is-the-disc-plus-mods.md) decisions 1 to 3 |
 
 ## Format
 

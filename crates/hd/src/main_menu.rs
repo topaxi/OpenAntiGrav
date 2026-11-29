@@ -16,6 +16,7 @@ pub const MAIN_MENU: &MainMenu = &MainMenu {
     ],
     multiplayer: None,
     updated_rows: None,
+    added_rows: &[],
     attached: Attached::Revealed,
     origin: Origin::Measured,
 };
