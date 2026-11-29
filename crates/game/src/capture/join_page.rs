@@ -250,7 +250,7 @@ pub(super) fn capture_lan(
                     2 => host.protocol = 2,
                     // Races a mod this machine does not have: the line names it.
                     3 => {
-                        host.mods = vec![oag_net::race_mods::RaceMod {
+                        host.mods = vec![oag_replay::RaceMod {
                             id: "oag.rebalance".into(),
                             name: "Rebalance".into(),
                             version: "1.0.0".into(),

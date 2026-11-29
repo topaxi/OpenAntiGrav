@@ -33,10 +33,10 @@ pub struct Edition {
     /// The overall hash of `mods` ([`crate::race_mods::overall_hash`]).
     pub content: u64,
     /// The race-changing mods this machine has on: what a room it hosts races.
-    pub mods: Vec<crate::race_mods::RaceMod>,
+    pub mods: Vec<oag_replay::RaceMod>,
     /// The content hash of every race-changing mod installed, on or off: what a room it joins
     /// may mount.
-    pub installed: Vec<crate::race_mods::ContentHash>,
+    pub installed: Vec<oag_replay::ContentHash>,
     /// The build ([`crate::BUILD_VERSION`]): a different build may simulate differently, and
     /// the lobby refuses it by name at the hello rather than at the race's tick-0 hash.
     pub build: String,
@@ -559,7 +559,7 @@ fn take_editions(r: &mut Reader<'_, Le>) -> Result<Vec<Edition>, Malformed> {
         .collect()
 }
 
-fn put_hashes(out: &mut Vec<u8>, list: &[crate::race_mods::ContentHash]) {
+fn put_hashes(out: &mut Vec<u8>, list: &[oag_replay::ContentHash]) {
     let list = &list[..list.len().min(usize::from(u8::MAX))];
     out.push(u8::try_from(list.len()).unwrap_or(u8::MAX));
     for hash in list {
@@ -567,7 +567,7 @@ fn put_hashes(out: &mut Vec<u8>, list: &[crate::race_mods::ContentHash]) {
     }
 }
 
-fn take_hashes(r: &mut Reader<'_, Le>) -> Result<Vec<crate::race_mods::ContentHash>, Malformed> {
+fn take_hashes(r: &mut Reader<'_, Le>) -> Result<Vec<oag_replay::ContentHash>, Malformed> {
     (0..r.u8()?).map(|_| take_key(r)).collect()
 }
 

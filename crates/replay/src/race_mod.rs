@@ -1,0 +1,71 @@
+//! [`RaceMod`]: one race-changing mod as ADR-0103 identifies it, by the content of the files
+//! that change a race. A network room lists these (`oag_net::race_mods`), and a replay header
+//! carries them so a rebuild mounts the same set
+//! (`docs/architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md`,
+//! `docs/formats/replay-file.md`, "Race mods").
+//!
+//! **This crate knows no mods.** The composition root hashes a mod's files and resolves an entry
+//! to an installed one.
+
+use serde::{Deserialize, Serialize};
+
+/// A mod's content hash: SHA-256 over the files that change a race. The identity of an entry.
+pub type ContentHash = [u8; 32];
+
+/// One race-changing mod a race ran.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RaceMod {
+    /// The identity: what an installed copy must match. In a header, sixty-four lower-case hex
+    /// digits under `sha256`.
+    #[serde(rename = "sha256", with = "hex32")]
+    pub hash: ContentHash,
+    /// The simulation option picks that are not the default, as `(row, value)`.
+    pub picks: Vec<(u8, u8)>,
+    /// The manifest's id. Descriptive: shown, never compared.
+    pub id: String,
+    /// Descriptive.
+    pub name: String,
+    /// Descriptive.
+    pub version: String,
+    /// Descriptive.
+    pub authors: Vec<String>,
+    /// Descriptive; empty for none.
+    pub repository: String,
+}
+
+impl RaceMod {
+    /// How a refusal names the mod: `Rebalance (oag.rebalance) 1.0.0`.
+    #[must_use]
+    pub fn label(&self) -> String {
+        format!("{} ({}) {}", self.name, self.id, self.version)
+    }
+}
+
+/// A content hash as sixty-four lower-case hex digits.
+mod hex32 {
+    use serde::{Deserialize, Deserializer, Serializer, de::Error};
+
+    use super::ContentHash;
+
+    pub(super) fn serialize<S: Serializer>(hash: &ContentHash, out: S) -> Result<S::Ok, S::Error> {
+        let mut text = String::with_capacity(64);
+        for byte in hash {
+            text.push_str(&format!("{byte:02x}"));
+        }
+        out.serialize_str(&text)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<ContentHash, D::Error> {
+        let text = String::deserialize(from)?;
+        let mut hash = [0; 32];
+        if text.len() != 64 || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(D::Error::custom("a content hash is 64 hex digits"));
+        }
+        for (byte, pair) in hash.iter_mut().zip(text.as_bytes().chunks(2)) {
+            let pair = std::str::from_utf8(pair).map_err(D::Error::custom)?;
+            *byte = u8::from_str_radix(pair, 16).map_err(D::Error::custom)?;
+        }
+        Ok(hash)
+    }
+}

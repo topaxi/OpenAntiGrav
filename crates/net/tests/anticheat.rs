@@ -26,8 +26,9 @@ use crate::loopback::headless;
 use crate::online::{Lab, Racer, fly_once, thread_runner};
 use crate::online::{config, edition};
 use crate::player_host::{alive, hosted_room_starts_keyed, offer_room, player_host};
-use oag_net::race_mods::{RaceMod, overall_hash};
+use oag_net::race_mods::overall_hash;
 use oag_net::wire::online::Refusal;
+use oag_replay::RaceMod;
 
 const ANN: usize = 0;
 const BOB: usize = 1;

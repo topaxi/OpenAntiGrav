@@ -1,5 +1,6 @@
 use super::*;
-use crate::race_mods::{RaceMod, overall_hash};
+use crate::race_mods::overall_hash;
+use oag_replay::RaceMod;
 
 const PULSE: &str = "Wipeout Pulse";
 const HD: &str = "Wipeout HD";

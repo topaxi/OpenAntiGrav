@@ -93,6 +93,9 @@ pub struct Options {
     /// that are on offer. `None` is an ordinary race; `Some` of nothing is a recording of a
     /// vanilla race. Set by [`Self::apply_replay`].
     pub recorded_mods: Option<Vec<oag_replay::header::ModUse>>,
+    /// Names the race-changing mods the load mounted, on the load thread, for a recording's
+    /// header (`Header::race_mods`). `None` records none. The composition root fills it.
+    pub find_race_mods: Option<crate::race_mods::Finder>,
     /// Every mod that was on in the recording this load rebuilds (`Header::active_mods`): the
     /// load names how the mods on now differ ([`oag_replay::ActiveMod::differences`]). `None`
     /// is an ordinary race. Set by [`Self::apply_replay`].

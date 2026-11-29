@@ -688,8 +688,16 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             );
         }
         crate::texture_pack::attach(&mut options, &settings.mods);
+        crate::mods::race_mods::attach(&mut options, &settings.mods, &settings.mod_settings);
         if let Some(record) = &restage {
-            options.apply_replay(&record.replay.header)?;
+            let header = &record.replay.header;
+            options.apply_replay(header)?;
+            crate::mods::race_mods::mount_for_replay(
+                &mut options,
+                header,
+                &settings.mods,
+                &settings.mod_settings,
+            )?;
         }
         let options = match &net {
             Some(net) => net.race_options(options, &crate::mods::Mods::load(&settings.mods)?)?,
