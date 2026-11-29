@@ -74,8 +74,10 @@ wired** (the header is the front end's frame bar, static). GAME MANUAL is drawn 
   returns to the pause screen. **PHOTO MODE** is the disc's own `EXT_PHOTO` row, on the Pulse
   screens; where a screen has none, this project's PHOTO MODE row follows OPTIONS
   (`PauseMenu::offers_photo`; photo mode is one implementation on every title). It left the main
-  page for this one wherever a pause screen applies. **RESTART RACE** loads the race again on the
-  options it ran with, from the grid (`Session::restart_parked_race`, the path RACE AGAIN uses).
+  page for this one wherever a pause screen applies. **RESTART RACE** starts the race again from the
+  grid on the options it ran with (`Session::restart_parked_race`, the path RACE AGAIN uses: over the
+  drawn half with no load where it can, [endrace-screens](endrace-screens.md), "RACE AGAIN without a
+  load").
   **QUIT RACE** drops the race: a campaign race lands on its cell (`Session::quit_campaign_race`,
   measured), any other on the main page. Every row works by pad and by pointer: the page is a
   `Menu` page like the rest, and a click is what CROSS is (`menu::tests::pause`).
@@ -524,7 +526,7 @@ use (`oag_ui::frontend::label_under_tile`). Rows are keyed by the widget's `idst
 confirm screens' tick and cross) its `redirect` (`PauseRow::disc_id`; an icon-only tile is worded by the HD pause
 strings 2048 also ships, `PauseRow::word`). Pad (UP and DOWN in the file's order, CROSS), pointer and touch
 (`oag_ui_screens::pause::regions`, a tap is a click) drive the same menu rows as on the other titles: START and
-CONTINUE resume, RESTART loads the race again, QUIT leaves it; PHOTO MODE is the disc's own tile. **QUIT and
+CONTINUE resume, RESTART starts the race again, QUIT leaves it; PHOTO MODE is the disc's own tile. **QUIT and
 RESTART ask first** (`PauseRow::opens`, `Definition` pages `pause_screen:<screen>`, opening on the way back,
 `Page::opens_on`): the page they ask on stays drawn under the dimming, a tap on the tick does the action, a tap on the
 cross or CIRCLE goes back. The page being left in a transition is the disc's screen on 2048 (it faded as the front
