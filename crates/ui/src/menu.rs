@@ -1293,7 +1293,7 @@ pub use jump::Spot;
 pub mod nav;
 mod pin;
 mod unavailable;
-pub use pin::Pin;
+pub use pin::{Pin, Shows};
 mod layers;
 pub mod music_list;
 pub mod pointer;

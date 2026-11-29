@@ -1421,7 +1421,7 @@ fn head_to_head_greys_weapons_ai_difficulty_and_kills() {
         .iter()
         .find(|pin| pin.when.values.contains(&hth))
         .expect("WEAPONS is pinned in Head to Head");
-    assert_eq!(pin.shows, "Off");
+    assert_eq!(pin.shows, oag_ui::menu::Shows::Option("Off".to_string()));
     for setting in ["ai.difficulty", "race.kill_target"] {
         let condition = row(setting).disabled_by().expect("a condition");
         assert!(condition.values.contains(&hth), "{setting} greys");

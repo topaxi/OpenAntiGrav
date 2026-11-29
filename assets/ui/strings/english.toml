@@ -202,6 +202,7 @@ OAG_MENU_QUIT_SUBTITLE = { text = "Exit to the desktop", human = false }
 OAG_RACE_PAGE_TITLE = { text = "RACE", human = false }
 OAG_RACE_MODE = { text = "MODE", human = false }
 OAG_RACE_SPEED_CLASS = { text = "SPEED CLASS", human = false }
+OAG_RACE_CLASS_ZONE = { text = "ZONE", human = false }
 OAG_RACE_WEAPONS = { text = "WEAPONS", human = false }
 OAG_RACE_AI_DIFFICULTY = { text = "AI DIFFICULTY", human = false }
 OAG_RACE_KILLS = { text = "KILLS", human = false }

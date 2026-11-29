@@ -41,9 +41,10 @@ pub(super) fn to_choices(names: Vec<&'static str>) -> Vec<menu::Choice> {
         .collect()
 }
 
-/// What the ordinary RACE page should actually launch on, given the stored
+/// What the ordinary RACE page should actually launch on, given the mode, the stored
 /// `race.class` and the title it booted - `None` meaning "leave the previous
-/// class in place", the same as an empty stored value always has.
+/// class in place", the same as an empty stored value always has. A mode with a class of its
+/// own ([`oag_race::Mode::fixed_class`]) races it whatever is stored.
 ///
 /// **This exists because a stored `race.class` can name a rung this page does
 /// not offer**: a settings file written while a `speed_classes_union` row (every
@@ -69,8 +70,11 @@ pub(super) fn to_choices(names: Vec<&'static str>) -> Vec<menu::Choice> {
 /// check existed, because there is no row to check it against.
 fn resolve_race_page_class(
     title: Option<&'static oag_title::Title>,
+    mode: oag_race::Mode,
     stored: &str,
 ) -> Option<String> {
+    let stored = crate::pending_race::raced_class(mode, stored);
+    let stored = stored.as_str();
     if stored.is_empty() {
         return None;
     }
@@ -478,10 +482,10 @@ impl Session {
         if launch.is_none()
             && let Some(shell) = self.shell.as_ref()
         {
-            pending.mode =
-                crate::pending_race::PendingRace::stored_mode(&self.settings.race, |mode| {
-                    shell.offers_mode(mode)
-                });
+            let mode = crate::pending_race::PendingRace::stored_mode(&self.settings.race, |mode| {
+                shell.offers_mode(mode)
+            });
+            pending = crate::pending_race::PendingRace::on_page(mode, &self.settings.race);
         }
         pending
     }
@@ -813,6 +817,7 @@ impl Session {
         // still leaves the previous class in place, as it always did.
         if let Some(class) = resolve_race_page_class(
             self.shell.as_ref().map(|shell| shell.title),
+            race_options.mode,
             self.settings.race.class.trim(),
         ) {
             race_options.class = class;
@@ -965,8 +970,9 @@ mod tests {
     /// would show, not launch a class the row never displayed.
     #[test]
     fn a_stored_vector_on_a_pure_boot_clamps_to_the_race_pages_own_first_entry() {
-        let resolved = resolve_race_page_class(Some(oag_pure::TITLE), "vector")
-            .expect("a non-empty stored class always resolves to something");
+        let resolved =
+            resolve_race_page_class(Some(oag_pure::TITLE), oag_race::Mode::SingleRace, "vector")
+                .expect("a non-empty stored class always resolves to something");
 
         assert_eq!(resolved, "venom", "the row's own first entry, not vector");
         assert!(
@@ -983,12 +989,14 @@ mod tests {
     #[test]
     fn a_stored_class_the_page_already_offers_resolves_unchanged() {
         assert_eq!(
-            resolve_race_page_class(Some(oag_pure::TITLE), "phantom").as_deref(),
+            resolve_race_page_class(Some(oag_pure::TITLE), oag_race::Mode::SingleRace, "phantom")
+                .as_deref(),
             Some("phantom")
         );
         // Case-insensitively, the same as every other rung lookup here.
         assert_eq!(
-            resolve_race_page_class(Some(oag_pure::TITLE), "PHANTOM").as_deref(),
+            resolve_race_page_class(Some(oag_pure::TITLE), oag_race::Mode::SingleRace, "PHANTOM")
+                .as_deref(),
             Some("phantom")
         );
     }
@@ -997,7 +1005,41 @@ mod tests {
     /// must stay `None` - the pre-existing rule this check does not change.
     #[test]
     fn an_empty_stored_class_resolves_to_nothing() {
-        assert_eq!(resolve_race_page_class(Some(oag_pure::TITLE), ""), None);
+        assert_eq!(
+            resolve_race_page_class(Some(oag_pure::TITLE), oag_race::Mode::SingleRace, ""),
+            None
+        );
+    }
+
+    /// Zone and Detonator race their own class whatever is stored, an empty store included;
+    /// a mode with no class of its own leaves the pick alone.
+    #[test]
+    fn a_mode_with_a_class_of_its_own_races_it_whatever_is_stored() {
+        use oag_race::Mode;
+        for title in [
+            oag_pulse::TITLE,
+            oag_pure::TITLE,
+            oag_hd::TITLE,
+            oag_2048::TITLE,
+        ] {
+            for mode in [Mode::Zone, Mode::Detonator] {
+                for stored in ["phantom", ""] {
+                    assert_eq!(
+                        resolve_race_page_class(Some(title), mode, stored).as_deref(),
+                        Some("venom"),
+                        "{} {} {stored:?}",
+                        title.name,
+                        mode.name()
+                    );
+                }
+            }
+            assert_eq!(
+                resolve_race_page_class(Some(title), Mode::SingleRace, "phantom").as_deref(),
+                Some("phantom"),
+                "{}",
+                title.name
+            );
+        }
     }
 
     /// With no shell at all (unreachable in practice - there are no menus
@@ -1006,7 +1048,7 @@ mod tests {
     #[test]
     fn with_no_title_the_stored_class_passes_through_unclamped() {
         assert_eq!(
-            resolve_race_page_class(None, "vector").as_deref(),
+            resolve_race_page_class(None, oag_race::Mode::SingleRace, "vector").as_deref(),
             Some("vector")
         );
     }

@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use log::{error, info, warn};
 
 use crate::launcher::Candidate;
+use crate::pending_race::raced_class;
 use crate::title_lists;
 use oag_raceplay::{Options, catalogue};
 use oag_ui::{menu, strings};
@@ -114,10 +115,11 @@ pub(crate) fn apply_two_source(
     }
     // Carried as a **name**, see the same assignment in `menus.rs`. The union the class
     // came from is built from the ladders of the titles this machine can open, so
-    // `VECTOR` is in it exactly when Pure's data is present.
-    let class = inputs.class.trim();
+    // `VECTOR` is in it exactly when Pure's data is present. Zone and Detonator race their
+    // own class whatever the page holds (`pending_race::raced_class`).
+    let class = raced_class(race_options.mode, inputs.class.trim());
     if !class.is_empty() {
-        race_options.class = class.to_string();
+        race_options.class.clone_from(&class);
     }
     // A class no controller covers races without opponents; the AI DIFFICULTY row says
     // so (`Session::ai_difficulties`).
@@ -129,7 +131,7 @@ pub(crate) fn apply_two_source(
     // The TEAM row hides every team that does not author the class; with none left there
     // is nothing to launch, and racing a default team that cannot load the class is the
     // failure the row exists to prevent.
-    if craft_catalogue(titles, &inputs.craft_title, &inputs.class)
+    if craft_catalogue(titles, &inputs.craft_title, &class)
         .is_some_and(|catalogue| catalogue.teams.is_empty())
     {
         warn!(

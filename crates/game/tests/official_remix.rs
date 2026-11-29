@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use oag_game::mods::Mods;
-use oag_ui::menu::{Action, Definition, Entry, For};
+use oag_ui::menu::{Action, Definition, Entry, For, Shows};
 
 const PAGE: &str = "oag.remix/remix";
 
@@ -156,7 +156,10 @@ fn the_ai_row_is_pinned_for_exactly_the_uncovered_classes() {
         .collect();
     classes.sort();
     assert_eq!(classes, uncovered);
-    assert!(pins.iter().all(|pin| pin.shows == "none"));
+    assert!(
+        pins.iter()
+            .all(|pin| pin.shows == Shows::Option("none".to_string()))
+    );
 }
 
 #[test]
