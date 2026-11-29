@@ -164,9 +164,7 @@ mod optional_seed_bits {
     }
 
     #[allow(clippy::cast_sign_loss)]
-    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
-        from: D,
-    ) -> Result<Option<u64>, D::Error> {
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Option<u64>, D::Error> {
         Option::<i64>::deserialize(from).map(|bits| bits.map(|bits| bits as u64))
     }
 }

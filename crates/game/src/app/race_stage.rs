@@ -8,12 +8,12 @@ use oag_raceplay as race;
 use crate::app::gpu::GpuContext;
 
 pub(crate) mod auto_replay;
+pub(crate) mod drawn_half;
 pub(crate) mod endrace;
 pub(crate) mod endrace_touch;
 pub(crate) mod ghost;
 pub(crate) mod hd_loyalty;
 mod medal_message;
-pub(crate) mod rewatch;
 
 /// A race, and everything only it needs.
 pub(crate) struct RaceStage {
@@ -32,7 +32,7 @@ pub(crate) struct RaceStage {
     ///
     /// Always built (it needs only a font, and `oag_ui::font::Atlas::build` always answers
     /// with the built-in 5x7 set); `None` only while a watch of this finished race has it
-    /// ([`Self::rewatch`]).
+    /// ([`Self::over_drawn_half`]).
     pub(crate) scoreboard: Option<Box<crate::scoreboard::Overlay>>,
     /// The start-line countdown's own `<Mode3D>` model, or `None` when this
     /// mode's layout carries no `Cockpit321Go` widget to place it by - see
@@ -202,11 +202,11 @@ pub(crate) struct RaceStage {
     /// result, a ghost or a recording, and its end raises the stats screen
     /// (`session::benchmark`).
     pub(crate) benchmark: Option<Box<crate::benchmark::Live>>,
-    /// What this race keeps of its load to be watched again from its end menu without one
-    /// ([`Self::rewatch`]); `None` on a stage that is itself such a watch.
-    pub(crate) rewatch: Option<Box<rewatch::Rewatch>>,
-    /// Whether this stage is a watch built by [`Self::rewatch`], whose scene and overlays go back
-    /// to the race under it when it is popped ([`Self::take_back`]).
+    /// What this race keeps of its load to be run or watched again without one
+    /// ([`Self::over_drawn_half`]); `None` on a stage that is itself such a watch.
+    pub(crate) kept: Option<Box<drawn_half::KeptLoad>>,
+    /// Whether this stage is a watch built by [`Self::over_drawn_half`], whose scene and overlays
+    /// go back to the race under it when it is popped ([`Self::take_back`]).
     pub(crate) rewatched: bool,
 }
 
