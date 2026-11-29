@@ -633,7 +633,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
         // thing it is for.
         if cli.boot.prefetch {
             warn!(
-                "--prefetch has no effect with --race: it converts the front end's movies and \
+                "--prefetch has no effect with --race: it converts the front end's \
                  sounds, which a race never opens. Run it without --race once."
             );
         }
