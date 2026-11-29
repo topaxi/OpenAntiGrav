@@ -15,6 +15,13 @@ default = []
 # Builds FFmpeg from source (needs a C toolchain, `make`, `tar` and network access
 # or `OAG_FFMPEG_TARBALL`) and compiles the crate's API in.
 libavcodec = ["dep:cc", "dep:sha2"]
+# In a browser (wasm32 only): the same API over the separate decoder module
+# `web/avcodec.js` loads (ADR-0107). Needs no C toolchain at build time.
+web = ["dep:wasm-bindgen", "dep:js-sys"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { version = "0.2.130", optional = true }
+js-sys = { version = "0.3.107", optional = true }
 
 [build-dependencies]
 cc = { version = "1", optional = true }
