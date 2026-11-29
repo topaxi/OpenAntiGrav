@@ -80,7 +80,14 @@ impl Session {
             return;
         };
         let size = window.inner_size();
-        let centre = ((size.width / 2) as f32, (size.height / 2) as f32);
+        let centre = crate::app::pointer::visible_middle(
+            (size.width, size.height),
+            window.inner_position().ok().map(|at| (at.x, at.y)),
+            window.current_monitor().map(|monitor| {
+                let (at, span) = (monitor.position(), monitor.size());
+                ((at.x, at.y), (span.width, span.height))
+            }),
+        );
         self.pointer.recentre(centre, |(x, y)| {
             let to = winit::dpi::PhysicalPosition::new(f64::from(x), f64::from(y));
             window.set_cursor_position(to).is_ok()
