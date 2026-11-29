@@ -6,7 +6,7 @@
 //! reach it, and the web build has no `libavcodec` at all - so the decode is
 //! injected: [`crate::launcher::art::load`] hands [`oag_source::art::read`] this
 //! function. Where this build links no `libavcodec` it answers `None` and the
-//! logo sits on black, the same as a build with no `ffmpeg` had.
+//! logo sits on black.
 
 #[cfg(any(oag_libavcodec, test))]
 use crate::movie::VideoFrame;

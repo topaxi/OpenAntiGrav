@@ -517,7 +517,7 @@ pub struct Audio {
     ///
     /// Separate from [`Self::music`] because both tick loops ask every tick and
     /// a source with no decodable music leaves `music` `None`: guarding on it
-    /// alone would re-read the disc and re-run `ffmpeg` sixty times a second.
+    /// alone would re-read the disc and re-run the decode sixty times a second.
     music_attempted: bool,
     /// Whether the soundtrack is read and played at all: `false` leaves the front end and the
     /// races with no music and reads no track, while effects, speech and movie sound go on
@@ -536,7 +536,7 @@ pub struct Audio {
     /// Costs memory, not a live disc handle: track 0 is 33 MiB of PCM on PSP
     /// and 36 MiB on PS2, about 69 MiB held. Re-reading is slower, measured:
     /// the first move onto PS2 costs 2.0 s and onto PSP about 0.4 s with the
-    /// `ffmpeg` cache filled (it also enumerates both soundtracks to pair them
+    /// decode cache filled (it also enumerates both soundtracks to pair them
     /// and opens the image twice, in [`Audio::locate`] and [`load_track`]).
     ///
     /// Unbounded only because the menu path never asks for more than one index
@@ -590,7 +590,7 @@ pub struct Audio {
     /// wherever a race voice starts or is replaced, and never read from a listing.
     song: Option<song::Song>,
     /// The menu voice's decoded sound, so leaving a race resumes it without
-    /// re-reading the disc or re-running `ffmpeg`. `None` with no decodable menu music.
+    /// re-reading the disc or decoding it again. `None` with no decodable menu music.
     menu_sound: Option<Arc<Sound>>,
     /// The front end's spectrum sidecar, when the title ships one and it read.
     menu_spectrum: Option<oag_music::spectrum::Spectrum>,
@@ -1019,7 +1019,7 @@ impl Audio {
     ///
     /// ADR-0019's clock rule in one place: `Some` paces the picture against
     /// this, `None` against the tick. `None` covers no audio stream,
-    /// `sound="false"`, no `ffmpeg`, an ended voice, and a mixer nobody pulls:
+    /// `sound="false"`, a refused decode, an ended voice, and a mixer nobody pulls:
     /// [`Self::tick`] pulls samples only for a dump (with a device `cpal`
     /// drains it), so a null output with no dump never advances, a voice sits at
     /// zero, and `--until` would run to its tick ceiling. The mixer must be
@@ -1328,7 +1328,7 @@ fn archived_soundtrack(library: &dyn Library, source: &str) -> Result<Option<Tra
 /// # Errors
 ///
 /// An archive that will not open or read, or a failed PSP decode (including
-/// `ffmpeg` being absent, which the caller reports rather than treats as fatal).
+/// a build with no decoder, which the caller reports rather than treats as fatal).
 fn load_track(
     library: &dyn Library,
     source: &str,

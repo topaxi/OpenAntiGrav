@@ -154,3 +154,50 @@ fn the_list_is_opted_into_by_flag_or_setting() {
     .expect("a settings file");
     drive(&root, &[], "expect page=launcher-list");
 }
+
+/// The PS2 build has no system picture: its card is the title screen's logo over
+/// a frame of the menu backdrop movie, decoded in process. Judged against the
+/// same card composed with no decoder, whose canvas is black: the backdrop's
+/// rays light a part of the card that stays black there.
+#[test]
+#[ignore = "needs data/images/pulse-ps2-eu.chd"]
+fn the_ps2_card_carries_a_decoded_backdrop() {
+    let Some(image) = oag_testdata::image("data/images/pulse-ps2-eu.chd") else {
+        return;
+    };
+    let source = image.to_string_lossy().into_owned();
+    let loaded = oag_game::launcher::art::load(std::slice::from_ref(&source));
+    assert_eq!(loaded.pictures, [(source.clone(), "title".to_string())]);
+
+    let key = oag_game::launcher::cards::picture_key(&source, "title");
+    let card = loaded.sheet.get(&key).expect("the card is on the sheet");
+    let bare = oag_source::art::read(&source, |_| None).expect("the card without a decoder");
+    assert_eq!(
+        (card.width, card.height),
+        (bare.picture.width, bare.picture.height)
+    );
+    let row = card.width as usize * 4;
+    let ours: Vec<u8> = (card.y..card.y + card.height)
+        .flat_map(|y| {
+            let at = ((y * loaded.sheet.width + card.x) * 4) as usize;
+            loaded.sheet.rgba[at..at + row].to_vec()
+        })
+        .collect();
+    if let Some(path) = std::env::var_os("OAG_DUMP_PS2_CARD") {
+        let png = oag_texture::png::encode_rgba(card.width, card.height, &ours);
+        std::fs::write(path, png).expect("writes the card");
+    }
+    let lit = ours
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(bare.picture.rgba.as_chunks::<4>().0)
+        .filter(|(ours, bare)| bare[..3] == [0, 0, 0] && ours[..3] != [0, 0, 0])
+        .count();
+    let pixels = (card.width * card.height) as usize;
+    println!("{lit} of {pixels} pixels are lit by the backdrop");
+    assert!(
+        lit * 10 > pixels,
+        "only {lit} of {pixels} pixels differ from black: the backdrop did not decode"
+    );
+}

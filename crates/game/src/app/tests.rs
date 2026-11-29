@@ -370,7 +370,6 @@ fn every_flag_group_is_flattened_into_the_command() {
         "no_effects",
         "fury_path",
         "size",
-        "fetch_ffmpeg",
         "craft_source",
         "zone_stage",
         "force_shake",

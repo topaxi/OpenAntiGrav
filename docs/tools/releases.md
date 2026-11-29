@@ -111,7 +111,7 @@ the tag without its `v` (a manual run uses `dev-<sha7>`). A consumer (an AUR
 | `OpenAntiGrav-<v>-linux-x86_64.AppImage` | `oag-game`, baseline x86-64, built in Debian bookworm (glibc 2.36) | any 64-bit Linux PC |
 | `OpenAntiGrav-<v>-linux-x86_64.tar.gz` | the same binary, both licences, `licences/`, desktop entry, icon | distribution packages, machines without FUSE |
 | `OpenAntiGrav-<v>-steamdeck-x86_64.AppImage` | `oag-game` compiled for Zen 2 (`-C target-cpu=znver2`) | Steam Deck; refuses to start on a CPU without AVX2/FMA/BMI2 |
-| `OpenAntiGrav-<v>-windows-x86_64.zip` | `oag-game.exe`, both licences, `licences/` | Windows 10+ x64 (MSVC target) |
+| `OpenAntiGrav-<v>-windows-x86_64.zip` | `oag-game.exe`, both licences, `licences/` | Windows 10+ x64 (MSVC target, [cross-built](#the-windows-build)) |
 | `OpenAntiGrav-<v>-android-arm64.apk` | `oag-game` as a NativeActivity cdylib, stripped, debug-signed, no game content | arm64 phones, Android 8+ with a Vulkan driver ([android.md](android.md)) |
 | `OpenAntiGrav-<v>-macos-arm64.zip` | `OpenAntiGrav.app` (ad-hoc signed, not notarized), both licences, `licences/` | Apple Silicon Macs, macOS 11+ ([macos.md](macos.md)); never run on a Mac |
 | `OpenAntiGrav-<v>-ios-arm64.ipa` | `OpenAntiGrav.app` for iPhone and iPad, ad-hoc signed only, no game content | **not published**: the `ios` job's artifact only; the player re-signs it ([ios.md](ios.md)); never run on a device |
@@ -147,6 +147,31 @@ same mode on its AppDir (it used to keep a shorter hand-copied list that lacked
 - a `.png` inside a mod folder whose source `src/<stem>.svg` sits beside it: the mod's own
   vector art, rendered (official-mods' `slipstream/icons/`).
 
+### The Windows build
+
+The `windows` job runs on `ubuntu-24.04` and cross-builds the MSVC target with
+[cargo-xwin](https://github.com/rust-cross/cargo-xwin) (`clang-cl`, `lld-link`,
+`llvm-lib`), because `oag-avcodec` builds FFmpeg's `libavcodec` with a POSIX
+`configure` and `make`. `cargo-xwin` downloads Microsoft's C runtime and Windows
+SDK; its README says using it accepts
+[Microsoft's license](https://go.microsoft.com/fwlink/?LinkId=2086102). There is no flag
+to set: the pinned 0.24.2 calls the `xwin` library (`src/compiler/clang_cl.rs`), not the
+`xwin` command that has `--accept-license`. Two things the job sets:
+
+- `clang-19`, `clang-tools-19` (`clang-cl`), `lld-19` and `llvm-19`, with
+  `/usr/lib/llvm-19/bin` on `PATH`:
+  the downloaded CRT refuses a clang older than 19 (`STL1000`), Ubuntu 24.04's
+  default is 18, and that `bin` is where `clang-cl`, `lld-link`, `llvm-lib` and
+  `llvm-nm` are found by name;
+- `CXXFLAGS=-msse4.1 -mpopcnt`, for `ctt-astcenc`, which passes no such switch
+  for an MSVC target (`cl.exe` needs none). It applies to every C++ file, so that
+  crate's SSE2 variant may also use SSE4.1. It is only reached by the opt-in ASTC
+  re-encode, offered on GPUs that sample no BC.
+
+Checked locally 2026-11-29: the job's commands in a bare `ubuntu:24.04`
+container with the `dist` profile, and the resulting exe under Wine. Never run
+on GitHub.
+
 ### Cutting a release
 
 1. Merge to `main` and wait for `ci.yml` to be green.
@@ -163,9 +188,9 @@ branch. Download the artifacts from the run page.
 Local only (see the lane report for the logs): the same `cargo` and
 `build-appimage.sh` commands the workflow uses, in a clean Ubuntu 24.04 container
 for the `ci.yml` steps, and a MinGW cross-build of `oag-game` for Windows. A
-cross-build proves the code compiles for Windows; it does not prove the MSVC
-link on `windows-latest`, `7z` availability there, or the GitHub-hosted steps
-(`upload-artifact`, `gh release create`), which only a real run exercises. The
+cross-build proves the code compiles for Windows; it does not prove the
+GitHub-hosted steps (`upload-artifact`, `gh release create`), which only a real
+run exercises. The MSVC target is covered [above](#the-windows-build). The
 container had no Vulkan driver, so GPU tests skipped there. `act`
 is not installed on the development machine.
 

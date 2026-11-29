@@ -42,7 +42,7 @@ const AUDIO_PES_HEADER_LEN: usize = 4;
 /// **A RIFF-wrapped `.at3` has no such word**: `PSP_GAME/SND0.AT3`'s data chunk
 /// starts straight in on the codec payload, and a scan of all 25,760 bytes of
 /// it finds `0f d0` nowhere. So this is the `.PMF`'s framing rather than the
-/// codec's, and it has to come off before `ffmpeg` will read a block.
+/// codec's, and it has to come off before a decoder will read a block.
 const ATRAC3PLUS_SYNC: [u8; 2] = [0x0f, 0xd0];
 
 /// Bytes of header on every ATRAC3+ frame inside a `.PMF`, sync word included.
@@ -220,8 +220,7 @@ impl MovieAudio {
     ///
     /// # Errors
     ///
-    /// As [`oag_music::at3::decode_frames`]: a decode that fails (in process and
-    /// then through `ffmpeg`), or a cache file that will not write or read back.
+    /// As [`oag_music::at3::decode_frames`]: a decode that fails, or a cache file that will not write or read back.
     /// Never fails for a PCM track.
     pub fn decode(&self, cache_dir: &Path) -> Result<at3::Pcm> {
         match &self.kind {
@@ -260,7 +259,7 @@ impl MovieAudio {
 /// tracks are 560. It is the distance between the first two sync words, which
 /// is then checked against every remaining frame - a stream whose sync words are
 /// not evenly spaced is one this has read wrong, and saying so is better than
-/// handing `ffmpeg` a block size that decodes into noise.
+/// handing a decoder a block size that decodes into noise.
 ///
 /// `None` means there is no track to play: a header that declares audio but a
 /// demux that found no packets, a sample-rate code this build does not know, or

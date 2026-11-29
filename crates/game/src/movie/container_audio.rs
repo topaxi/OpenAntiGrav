@@ -2,24 +2,22 @@
 //! `binkaudio_dct`/`_rdft` and MP4's AAC - rather than beside the picture the
 //! way a `.PMF`'s ATRAC3+ frames or a `.PSS`'s PCM samples do.
 //!
-//! Bink audio decodes in process where the build links FFmpeg's `libavcodec`
-//! (`oag_music::inprocess`, ADR-0101), else through the `ffmpeg` executable;
-//! either way into the same cache.
+//! Bink audio decodes in process through FFmpeg's `libavcodec`
+//! (`oag_music::inprocess`, ADR-0101), into the cache; AAC through `oag_music::aac`.
 //!
-//! Mirrors `oag_music::at3`'s shell-out-and-cache idiom, and the difference from
+//! Mirrors `oag_music::at3`'s decode-and-cache idiom, and the difference from
 //! it is the whole reason this is a separate module rather than a third case
 //! folded into that one: `at3::decode`/`decode_frames` are handed a codec
 //! payload with no picture in it at all, where a container track's own bytes
 //! *are* the movie file [`super::bink::open`]/[`super::mp4::open`] have
-//! written to disk. `ffmpeg` is told which stream to pull with `-map` instead of being handed a bespoke
-//! wrapper the way [`oag_music::at3::riff`] builds one for bare ATRAC3+ frames.
+//! written to disk. The stream is picked by its index among the container's audio
+//! tracks rather than wrapped the way [`oag_music::at3::riff`] wraps bare ATRAC3+ frames.
 
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use log::info;
 #[cfg(not(target_arch = "wasm32"))]
-use log::{debug, warn};
+use log::{debug, error};
 
 use oag_music::at3::Pcm;
 
@@ -42,9 +40,8 @@ pub(super) struct ContainerTrack {
     /// cache and holds only the PCM this produces. See
     /// [`super::track::MovieAudio`]'s own doc for why the two are kept apart.
     pub source: PathBuf,
-    /// `ffmpeg -map 0:a:<n>` - counts only audio streams, in the container's
-    /// own order, which is [`Self::key`]'s file read back through whichever
-    /// demuxer `ffmpeg` picks for the extension on [`Self::source`].
+    /// Which audio stream, counting only audio streams in the container's own
+    /// order.
     pub stream_index: usize,
     /// What [`super::track::MovieAudio::codec_clause`] reports for this
     /// track - the codec name and, when the container declared more than one
@@ -80,8 +77,8 @@ pub(super) struct ContainerTrack {
 pub(super) enum ContainerCodec {
     /// MP4's `mp4a`: decoded in process ([`oag_music::aac`]), no cache.
     Aac,
-    /// Bink audio, DCT or RDFT: in process ([`oag_music::inprocess`]), else
-    /// `ffmpeg`, through the cache.
+    /// Bink audio, DCT or RDFT: in process ([`oag_music::inprocess`]), through
+    /// the cache.
     Bink,
 }
 
@@ -96,11 +93,11 @@ pub(super) enum ContainerCodec {
 ///
 /// # Errors
 ///
-/// A decode that fails (in process and then through `ffmpeg`), or a cache file
-/// that will not write or read back. **Never re-parses the container header**: if `track.source` is
+/// A decode that fails, or a cache file that will not write or read back.
+/// **Never re-parses the container header**: if `track.source` is
 /// missing, that is a bug in whichever `open` built this [`ContainerTrack`],
 /// not a malformed movie, and is reported as the plain I/O error it is rather
-/// than folded into ADR-0019's "no ffmpeg" degradation path.
+/// than folded into the "this track will not decode" path.
 pub(super) fn decode(
     track: &ContainerTrack,
     channels: u16,
@@ -131,22 +128,16 @@ pub(super) fn decode(
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    if oag_music::inprocess::AVAILABLE {
-        match decode_in_process(track, channels, sample_rate, &out) {
-            Ok(pcm) => return Ok(pcm),
-            Err(e) => warn!(
-                "libavcodec could not decode {}'s audio, so ffmpeg is tried: {e:#}",
+    {
+        decode_in_process(track, channels, sample_rate, &out).inspect_err(|e| {
+            error!(
+                "{}'s audio will not decode, so the movie is silent: {e:#}",
                 track.source.display()
-            ),
-        }
+            );
+        })
     }
-
-    std::fs::create_dir_all(cache_dir)
-        .with_context(|| format!("creating {}", cache_dir.display()))?;
-    run_ffmpeg(track, channels, sample_rate, &out)?;
-
-    read_cached(&out, channels, sample_rate)
-        .with_context(|| format!("{} decoded to nothing usable", out.display()))
+    #[cfg(target_arch = "wasm32")]
+    bail!("this build links no Bink audio decoder")
 }
 
 /// Decodes a track from the container's bytes in hand, with no cache: the
@@ -219,8 +210,8 @@ fn cache_path(
 /// Reads a cache file back, or `None` if it is missing or the wrong shape.
 ///
 /// The same not-empty-and-a-whole-number-of-frames check
-/// [`oag_music::at3::read_cached`] applies, and for the same reason: an `ffmpeg`
-/// killed partway through leaves a truncated file behind, and that must be
+/// [`oag_music::at3::read_cached`] applies, and for the same reason: a write
+/// killed partway leaves a truncated file behind, and that must be
 /// re-decoded rather than played as a shorter track.
 fn read_cached(path: &Path, channels: u16, sample_rate: u32) -> Option<Pcm> {
     let bytes = std::fs::read(path).ok()?;
@@ -239,61 +230,6 @@ fn read_cached(path: &Path, channels: u16, sample_rate: u32) -> Option<Pcm> {
         channels,
         sample_rate,
     })
-}
-
-/// Runs `ffmpeg` to pull one audio stream out of a container into raw
-/// interleaved `s16le`.
-///
-/// `-map 0:a:<n>` rather than `-map 0:<track id>`: `ffmpeg`'s own stream
-/// indices are per **kind** (video streams and audio streams numbered
-/// separately from zero), which is why [`ContainerTrack::stream_index`] is
-/// documented as counting only audio streams - a Bink track's own `id` field
-/// happens to agree with this because every shipped file numbers its audio
-/// tracks `0..n` with no other stream kind between them, but this is not
-/// assumed here, only relied on for track 0.
-fn run_ffmpeg(
-    track: &ContainerTrack,
-    channels: u16,
-    sample_rate: u32,
-    output: &Path,
-) -> Result<()> {
-    info!(
-        "decoding {}'s audio stream {} into {} (once; cached after this)",
-        track.source.display(),
-        track.stream_index,
-        output.display()
-    );
-
-    let map = format!("0:a:{}", track.stream_index);
-    let result = oag_ffmpeg::command(oag_ffmpeg::Tool::Ffmpeg)
-        .arg("-hide_banner")
-        .args(["-loglevel", "error"])
-        .arg("-y")
-        .arg("-i")
-        .arg(&track.source)
-        .args(["-vn"])
-        .args(["-map", &map])
-        .args(["-acodec", "pcm_s16le"])
-        .args(["-ar", &sample_rate.to_string()])
-        .args(["-ac", &channels.to_string()])
-        .args(["-f", "s16le"])
-        .arg(output)
-        .output();
-
-    match result {
-        Ok(done) if done.status.success() => Ok(()),
-        Ok(done) => bail!(
-            "ffmpeg exited with {}: {}",
-            done.status,
-            String::from_utf8_lossy(&done.stderr).trim()
-        ),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => bail!(
-            "ffmpeg is not on PATH. Install it to hear {}; without it the movie \
-             still plays, in silence",
-            track.source.display()
-        ),
-        Err(e) => Err(e).context("running ffmpeg"),
-    }
 }
 
 #[cfg(test)]
@@ -342,8 +278,8 @@ mod tests {
         );
     }
 
-    /// A cache file that is not a whole number of frames - the shape an
-    /// `ffmpeg` killed partway through leaves behind - is not returned as a
+    /// A cache file that is not a whole number of frames - the shape a write
+    /// killed partway leaves behind - is not returned as a
     /// track, the same rule `oag_music::at3::read_cached` applies.
     #[test]
     fn a_truncated_cache_file_is_rejected() {

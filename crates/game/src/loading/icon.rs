@@ -7,8 +7,8 @@
 //! that row against the race's mode and opens the clip through the movie
 //! cache, the one path every other Bink file takes.
 //!
-//! **A mode with no row, a clip that will not open and a source with no
-//! `ffmpeg` all draw nothing**, never a stand-in: the panel stays its label and
+//! **A mode with no row, a clip that will not open and a refused decode
+//! all draw nothing**, never a stand-in: the panel stays its label and
 //! brackets, and the loader report says why.
 
 use std::path::Path;
@@ -38,7 +38,7 @@ pub fn format(clip: &ModeIcon) -> Option<VideoFormat> {
 ///
 /// # Errors
 ///
-/// A clip the cache cannot make frames of, `ffmpeg` missing included.
+/// A clip that cannot be turned into frames, a refused decode included.
 pub fn open(clip: &ModeIcon, cache: &Path) -> Result<Movie> {
     crate::clip::open(&clip.entry, &clip.blob, cache)
 }

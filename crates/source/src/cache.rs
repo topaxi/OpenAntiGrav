@@ -5,8 +5,7 @@ use std::path::Path;
 /// The default movie directory: `data/cache/movies` in a repository checkout,
 /// and `<cache dir>/oag/movies` anywhere else - see [`cache_dir_named`] for how
 /// the two are told apart. It holds a movie's own bytes where something reads
-/// them as a file: a container-hosted audio track, and the `ffmpeg`
-/// executable's input on a build that decodes no movie itself.
+/// them as a file: a container-hosted audio track.
 ///
 /// Deleting either directory is always safe; see
 /// `docs/architecture/adr/0004-asset-pipeline.md`.
@@ -62,15 +61,6 @@ pub fn default_dlc_cache_dir() -> std::path::PathBuf {
 #[must_use]
 pub fn default_texture_cache_dir() -> std::path::PathBuf {
     cache_dir_named("textures")
-}
-
-/// The default downloaded-ffmpeg directory: `data/cache/ffmpeg` in a repository
-/// checkout, and `<cache dir>/oag/ffmpeg` anywhere else. One directory per pinned
-/// version lives under it (`oag_ffmpeg::install_dir`); deleting it only costs the
-/// player the download again.
-#[must_use]
-pub fn default_ffmpeg_dir() -> std::path::PathBuf {
-    cache_dir_named("ffmpeg")
 }
 
 /// `data/cache/<what>` in a checkout, `<cache dir>/oag/<what>` anywhere else.

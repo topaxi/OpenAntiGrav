@@ -151,8 +151,8 @@ pub(crate) struct App {
     pub(crate) music_discs: oag_sound::MusicDiscs,
     /// What `--prefetch` asked for, **not started yet**.
     ///
-    /// It may not start until the boot's own movies are done: both convert
-    /// through `ffmpeg` into the same cache directory, and two processes
+    /// It may not start until the boot's own movies are done: both decode
+    /// into the same cache directory, and two threads
     /// writing one file is a corrupt file rather than a race that resolves.
     /// [`Session::start_prefetch`] is where it actually spawns, the moment
     /// [`Self::media`] reports finished. `None` on every ordinary boot.
@@ -615,7 +615,6 @@ impl App {
             launched: false,
             interactive_launch,
             player_asked: false,
-            ffmpeg: Default::default(),
             soft_keyboard: false,
             races_launched: 0,
             menu_source: Default::default(),

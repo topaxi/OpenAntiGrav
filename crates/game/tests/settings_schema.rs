@@ -23,8 +23,6 @@ fn populated() -> Settings {
     s.dev.unlock_everything = Some(false);
     s.mods.disabled.insert("oag.example".into());
     s.replay.record = false;
-    s.ffmpeg.download = settings::ffmpeg::Download::Never;
-    s.ffmpeg.use_pinned = true;
     s.mod_settings
         .entry("oag.example".into())
         .or_default()
@@ -57,7 +55,6 @@ fn a_settings_file_with_every_section_populated_validates() {
     for table in [
         "[mods]",
         "[replay]",
-        "[ffmpeg]",
         "[dev]",
         "[log]",
         "[source]",
@@ -138,4 +135,15 @@ fn a_remembered_spatial_audio_choice_survives_a_settings_reload() {
     assert_eq!(back.audio.spatial_audio, SpatialChoice::Headphones);
     back.audio.recall_spatial("speakers");
     assert_eq!(back.audio.spatial_audio, SpatialChoice::Auto);
+}
+
+/// A file written while the game could download `ffmpeg` still loads: the
+/// table is not read, and the next write leaves it out.
+#[test]
+fn a_file_with_the_old_ffmpeg_table_still_loads() {
+    let old = "[audio]\nmusic_volume = 50\n\n[ffmpeg]\ndownload = \"never\"\nuse_pinned = true\n";
+    let loaded: Settings = toml::from_str(old).expect("an old settings file loads");
+    let text = written(&loaded);
+    assert!(text.contains("music_volume = 50"), "{text}");
+    assert!(!text.contains("[ffmpeg]"), "{text}");
 }

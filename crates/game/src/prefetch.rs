@@ -132,7 +132,7 @@ impl Progress {
 /// A running conversion, and the handle onto its progress.
 ///
 /// Dropping this asks the worker to stop but does **not** wait for it: the
-/// worker is usually blocked inside a 57-second `ffmpeg`, and a `Drop` that
+/// worker is usually blocked inside a long decode, and a `Drop` that
 /// joined would turn every early return in `main` - a bad `--menu` file, a
 /// screenshot that will not write - into a ten-minute silence with no
 /// explanation. [`Self::join`] is the deliberate wait, called where finishing
@@ -140,10 +140,8 @@ impl Progress {
 #[derive(Debug)]
 pub struct Prefetch {
     progress: Arc<Mutex<Progress>>,
-    /// Read between assets, never during one. `ffmpeg` is a child process and
-    /// interrupting it partway would leave the truncated output the cache
-    /// already knows how to reject, so stopping is a decision taken at the
-    /// boundary.
+    /// Read between assets, never during one: a decode is one call, so stopping
+    /// is a decision taken at the boundary.
     stop: Arc<AtomicBool>,
     /// `None` once [`Self::join`] has taken it.
     worker: Option<std::thread::JoinHandle<()>>,
@@ -160,7 +158,7 @@ impl Prefetch {
         let stop = Arc::new(AtomicBool::new(false));
         let worker = std::thread::Builder::new()
             // Named for the same reason `movie-decode` is: it should be obvious
-            // in `top` which thread is spending ten minutes in `ffmpeg`.
+            // in `top` which thread is spending its time decoding.
             .name("prefetch".to_string())
             .spawn({
                 let progress = Arc::clone(&progress);
@@ -229,13 +227,11 @@ struct Task {
 
 /// Plans, then converts, reporting as it goes.
 ///
-/// **Never fatal, at any step.** A source that will not open, an `ffmpeg` that
-/// is not installed, one sound that fails to convert: each is a line on stdout
-/// naming what is missing, and the game goes on running lazily beside it. That
-/// is the same degradation a missing `ffmpeg` already gets from
-/// [`crate::movie`] and [`oag_music::at3`] - a black picture and silence rather
-/// than a failed boot - and prefetching is strictly an optimisation, so failing
-/// a run over it would be worse than not having it.
+/// **Never fatal, at any step.** A source that will not open or one sound that
+/// fails to convert: each is a log line naming what is missing, and the game goes
+/// on running lazily beside it. A failed decode is silence rather than a failed
+/// boot ([`oag_music::at3`]), and prefetching is strictly an optimisation, so
+/// failing a run over it would be worse than not having it.
 fn run(options: &Options, progress: &Mutex<Progress>, stop: &AtomicBool) {
     let finish = |progress: &Mutex<Progress>| {
         let mut state = lock(progress);
@@ -243,16 +239,6 @@ fn run(options: &Options, progress: &Mutex<Progress>, stop: &AtomicBool) {
         state.current = None;
         state.finished = true;
     };
-
-    // A build with `libavcodec` converts the sounds without the executable.
-    if !oag_music::inprocess::AVAILABLE && oag_ffmpeg::resolve(oag_ffmpeg::Tool::Ffmpeg).is_none() {
-        warn!(
-            "prefetch: ffmpeg is not on PATH, so nothing can be converted ahead of time; the \
-             game still runs, converting what it can when it needs it"
-        );
-        finish(progress);
-        return;
-    }
 
     info!("prefetch: reading the archives to see what needs converting");
     let started = web_time::Instant::now();

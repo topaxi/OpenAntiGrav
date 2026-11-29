@@ -85,6 +85,7 @@ mod ffmpeg {
             println!("cargo:rerun-if-env-changed={name}");
         }
         println!("cargo:rerun-if-changed=shim/oag_av.c");
+        require_windows_tools();
 
         let out = PathBuf::from(var("OUT_DIR"));
         let tmp = out.join("tmp");
@@ -157,16 +158,47 @@ mod ffmpeg {
             .expect("copying config.mak");
     }
 
+    /// The shell a Windows host runs `configure` with.
+    fn windows_shell() -> String {
+        env::var("OAG_SH").unwrap_or_else(|_| "sh".into())
+    }
+
     /// FFmpeg's `configure`, a POSIX shell script: run directly where the host
-    /// runs it, and through `sh` (or `OAG_SH`) on a Windows host, which also
-    /// needs `make` on `PATH` (MSYS2 has both).
+    /// runs it, and through `sh` (or `OAG_SH`) on a Windows host.
     fn configure_command(source: &Path) -> Command {
         if !var("HOST").contains("windows") {
             return Command::new(source.join("configure"));
         }
-        let mut command = Command::new(env::var("OAG_SH").unwrap_or_else(|_| "sh".into()));
+        let mut command = Command::new(windows_shell());
         command.arg(for_shell(&source.join("configure")));
         command
+    }
+
+    /// On a Windows host, fails before anything is fetched when the POSIX tools
+    /// FFmpeg's build needs are missing, and says what to install
+    /// (`docs/overview/developing.md`, "Building on Windows").
+    fn require_windows_tools() {
+        if !var("HOST").contains("windows") {
+            return;
+        }
+        let shell = windows_shell();
+        let probes: [(&str, &[&str]); 2] = [(&shell, &["-c", "exit 0"]), ("make", &["--version"])];
+        let missing: Vec<&str> = probes
+            .into_iter()
+            .filter(|(tool, arguments)| {
+                let ran = Command::new(tool).args(*arguments).output();
+                !ran.is_ok_and(|out| out.status.success())
+            })
+            .map(|(tool, _)| tool)
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "oag-avcodec builds FFmpeg's libavcodec, whose configure is a POSIX shell script: \
+             {missing:?} not found. Install MSYS2 (https://www.msys2.org), run `pacman -S make` \
+             in it, put C:\\msys64\\usr\\bin on PATH, install NASM (https://nasm.us), and build \
+             from a Visual Studio developer prompt. `OAG_SH` names the shell if it is not `sh`. \
+             Cross-building from Linux with cargo-xwin needs none of this."
+        );
     }
 
     /// A path as the shell and `make` read it: forward slashes.

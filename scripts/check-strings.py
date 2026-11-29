@@ -106,7 +106,6 @@ STRING_CONSUMERS = [
     "crates/game/src/launcher/cards.rs",
     "crates/raceplay/src/now_playing.rs",
     "crates/game/src/app/session/pacing.rs",
-    "crates/game/src/ffmpeg_prompt.rs",
     "crates/game/src/app/session/pilot_editor.rs",
     "crates/game/src/app/session/pilot_editor/tests.rs",
     "crates/game/src/capture/menu_page.rs",
