@@ -359,7 +359,9 @@ roster's own seed is carried as `Options::roster_seed` and written to the record
 ([replay-file](../formats/replay-file.md)). **Chosen, not measured**: whether the original's restart
 redraws the roster is not determined
 ([grid.md](../ghidra/functions/psp-pulse-usa/grid.md), "RESTART RACE"). A redraw would need hulls
-that were never loaded (HD ships 12 teams and draws 7).
+that were never loaded (HD ships 12 teams and draws 7). NEXT RACE clears the pin
+(`session::tournament::set_next_leg`), so a tournament leg restarted from the pause menu does not
+hold its field over the later legs.
 
 **Loaded again instead**, with the reason logged at `debug` (`race again: loading the race again,
 ...`), where the half would not be what a load draws: what the loader would be asked differs (the
@@ -386,6 +388,9 @@ run each, times from the game's own log): **32.3 s** of loading screen when made
 from the press to the first race frame over the half. The two menu launches of that circuit in the
 same sessions took 17 s (phone idle before) and 30 s.
 
+RESTART RACE on Pulse `03_Track` (same build and flags, three runs each way, pause menu to the
+first countdown frame): 11 to 15 ms over the half, 1.24 to 1.26 s made to load.
+
 Headless frames run unthrottled; on screen the load also holds the loading screen's 15-frame fade
 (`oag_game::loading::FADE_FRAMES`), which is gone with it. The race itself is one frame of 20 ms
 (Pulse) and 65 ms (HD) on the frame thread: the race started and one frame warmed. One wait the loading screen used to hide: on a forked circuit the AI's speed plans are learned
@@ -395,8 +400,9 @@ skipped at once (`--no-intro`, Pulse `07_Track`) the grid stood 0.6 s before its
 `replay_viewer_ground_truth::race_again::*` (Pulse PSP EU and HD/Fury EU) holds a race run again
 against the same game made to load (`OAG_RACE_AGAIN_LOADS`): the same state hash on each of the
 first 700 ticks, after RESTART RACE and after RACE AGAIN from a campaign cell's end menu, with no
-`stage=loading`; two RACE AGAINs in a row keep the cell; a fresh seed keeps the field and both
-recordings rebuild it. Six frames from the flyby to tick 1,800 after RACE AGAIN, effects on, were
+`stage=loading`; two RACE AGAINs in a row keep the cell, and both finishes earn a medal on it (the
+`campaign: .. raced, tier ..` debug line, written only for an official race); a fresh seed keeps the
+field and both recordings rebuild it. Six frames from the flyby to tick 1,800 after RACE AGAIN, effects on, were
 byte-identical to the loaded race's on both titles. After RESTART RACE, three frames out to tick
 1,005 were byte-identical too on Pure (PSP EU), Omega and 2048 (**ported**: both take the same
 path, checked by that comparison, not by a ground truth of their own; Omega's pause RESTART is
