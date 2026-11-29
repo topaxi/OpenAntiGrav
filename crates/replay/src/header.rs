@@ -153,6 +153,24 @@ mod seed_bits {
     }
 }
 
+/// [`seed_bits`] for a seed that may not be there. An absent key reads as none through the
+/// struct's own `default`.
+mod optional_seed_bits {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[allow(clippy::cast_possible_wrap)]
+    pub(super) fn serialize<S: Serializer>(seed: &Option<u64>, out: S) -> Result<S::Ok, S::Error> {
+        seed.map(|seed| seed as i64).serialize(out)
+    }
+
+    #[allow(clippy::cast_sign_loss)]
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        from: D,
+    ) -> Result<Option<u64>, D::Error> {
+        Option::<i64>::deserialize(from).map(|bits| bits.map(|bits| bits as u64))
+    }
+}
+
 fn is_zero(value: &u64) -> bool {
     *value == 0
 }
@@ -226,6 +244,11 @@ pub struct Setup {
     pub add_on_campaign: Option<String>,
     /// A 2048 Zone race draws its own track model.
     pub zone_model: bool,
+    /// What the grid's roster was drawn from, when a writer recorded it; none draws it from
+    /// the header's seed. A race started again keeps the field of the one before it under a
+    /// fresh seed.
+    #[serde(skip_serializing_if = "Option::is_none", with = "optional_seed_bits")]
+    pub roster_seed: Option<u64>,
 }
 
 /// What marks a replay as a fork of another (ADR-0087, decision 9): the tick the live pad first

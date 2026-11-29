@@ -52,6 +52,7 @@ fn populated() -> Replay {
         eliminator_score_target: Some(500),
         add_on_campaign: Some("DLC1".into()),
         zone_model: true,
+        roster_seed: Some(u64::MAX - 1),
     });
     header.active_mods = vec![oag_replay::ActiveMod::new("oag.detonator-pulse", "1.0.0")];
     header.race_mods = vec![race_mod()];
