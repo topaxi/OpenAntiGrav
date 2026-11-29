@@ -439,7 +439,7 @@ drag was pressed, where the platform can move it. What winit 0.30.13 offers:
 | Windows | `Locked` (a one-pixel clip) | raw motion |
 | macOS | `Locked` | raw motion |
 | web | `Locked` (`requestPointerLock`, which the press gesture allows) | raw motion |
-| X11, and Xwayland (gamescope) | `Confined` only: `Locked` is not supported | position events, so **a look stops at the window's edge** |
+| X11, and Xwayland (gamescope) | `Confined` only: `Locked` is not supported | position events, with the cursor re-centred each tick (below) |
 | Android, iOS | none | positions |
 
 Raw motion (`DeviceEvent::MouseMotion`) is read under `Locked` only. On X11 under the
@@ -451,11 +451,36 @@ tell the copies apart by, so X11 keeps position events. A relative-pointer assum
 sits under winit's X11 raw motion: an absolute XTEST move reported its absolute coordinates
 as the delta.
 
-Checked on X11 only (2026-11-29, own Xvfb 1920x1080, a 1440x816 window, `xdotool`): a held
-drag was confined at x=1439; the release put the cursor back on the press point (720, 450);
-losing the focus mid-drag and leaving the mode by key mid-drag both left the cursor free to
-move to (1800, 950). Wayland, Windows, macOS and the web are read from winit's source and
-were not run.
+**A confined cursor is re-centred** so that the look does not stop at the window's edge.
+Once a tick of a held drag, `Session::sync_pointer_lock` moves the cursor to the middle of
+the part of the window that is on its monitor (`pointer::visible_middle`,
+`pointer::Window::recentre`; the cursor is already hidden, and the release puts it back as
+above). The server clamps a move to somewhere off the screen, so a plain window middle that
+hangs off it never answers. The move reports a position event of its own, at the target exactly, which
+restarts the delta there and adds no travel. Motion queued before the move still measures from
+the last position event, so it counts as it is. No second move is asked for while one is
+unanswered, or with the cursor already in the middle (winit's X11 backend reports no event
+for a position that did not change). A platform that refuses the move (winit's Wayland backend
+moves only a locked cursor) keeps the old behaviour. Nothing under `Locked` changes.
+
+Checked on X11 only (2026-11-29, own Xvfb 1920x1080, a 1440x816 window, `xdotool`
+relative moves of 25 px, lavapipe):
+
+| drag | travel reaching the drag | cursor |
+| --- | --- | --- |
+| 1000 px right from x=1300, with the re-centre call removed | 139 px | stopped at x=1439 |
+| the same, re-centring | 1000 px | held at (720, 408), released at the press point (1300, 500) |
+| 200 px on EXPOSURE from 33% | 200 px, reading 61% | released at the press point |
+| 1000 px right, window moved to x=1300, aiming at the plain window middle | (319, -92) px | one move, clamped, never answered; held at the screen's edge |
+| the same, aiming at the visible middle | 1000 px | held at screen (1610, 408), 40 moves, 40 answers |
+
+In the 1000 px drag there were 40 moves to the middle, each answered by one position event,
+and 80 raw motion events for 40 steps, the same 80 as with no move at all: a move adds no raw
+motion. A held drag was confined to the window, and losing the focus mid-drag or leaving the
+mode by key mid-drag left the cursor free to move to (1800, 950) (checked before the
+re-centring was added). The pan (middle button) is covered by the unit test only. Not run: Xwayland and gamescope (so the Steam Deck), where an X
+client's cursor move is the Xwayland server's to honour, and Wayland, Windows, macOS and
+the web, which are read from winit's source.
 
 ## What a saved shot carries
 
