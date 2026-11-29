@@ -155,9 +155,19 @@ pub(super) fn capture_online(
                 owner: NAMES[n].into(),
                 settings: settings.clone(),
                 members: 1 + u8::try_from(n % 4).unwrap_or(0),
-                joinable: n != 1,
-                // The third room is one a player's machine hosts.
-                player_hosted: n == 2,
+                joinable: n != 1 && n != 3,
+                // The third room is one a player's machine hosts, as is the fourth, which
+                // runs a mod this machine lacks.
+                player_hosted: n == 2 || n == 3,
+                missing: (n == 3)
+                    .then(|| oag_replay::RaceMod {
+                        id: "oag.rebalance".into(),
+                        name: "Rebalance".into(),
+                        version: "1.0.0".into(),
+                        ..oag_replay::RaceMod::default()
+                    })
+                    .into_iter()
+                    .collect(),
             })
             .collect();
         crate::online_screen::fill_list(&mut screen, &rooms, strings, &|_| None);

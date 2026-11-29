@@ -143,6 +143,9 @@ pub struct RoomInfo {
     pub joinable: bool,
     /// The owner's machine runs this room's race, not the server ([`Message::HostRoom`]).
     pub player_hosted: bool,
+    /// The host's race mods the person listing has not installed: why the room, otherwise
+    /// theirs, cannot be joined (ADR-0103). Empty for every other room.
+    pub missing: Vec<oag_replay::RaceMod>,
 }
 
 /// What a player who hosts a room's race says of the host: where it listens and who signs for
@@ -764,6 +767,7 @@ impl Message {
                     out.push(room.members);
                     out.push(u8::from(room.joinable));
                     out.push(u8::from(room.player_hosted));
+                    crate::race_mods::put(&mut out, &room.missing);
                 }
             }
             Self::Room(room) => {
@@ -895,6 +899,7 @@ impl Message {
                         members: r.u8()?,
                         joinable: r.u8()? != 0,
                         player_hosted: r.u8()? != 0,
+                        missing: crate::race_mods::take(&mut r)?,
                     });
                 }
                 Self::Rooms(rooms)
@@ -1043,8 +1048,15 @@ mod tests {
                 owner: "bob".into(),
                 settings: settings(),
                 members: 2,
-                joinable: true,
+                joinable: false,
                 player_hosted: true,
+                missing: vec![oag_replay::RaceMod {
+                    hash: [7; 32],
+                    id: "test.mod".into(),
+                    name: "Test".into(),
+                    version: "1.0.0".into(),
+                    ..oag_replay::RaceMod::default()
+                }],
             }]),
             Message::Room(Snapshot {
                 id: 3,

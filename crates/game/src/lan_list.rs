@@ -16,14 +16,24 @@ use oag_ui_screens::join::Join;
 /// The reason line for mods a host lists that this machine does not have, each by name and id.
 #[must_use]
 pub fn missing_line(absent: &[&RaceMod], strings: &StringTable) -> String {
-    let names: Vec<String> = absent
+    let names = absent
         .iter()
-        .map(|m| format!("{} ({})", m.name, m.id).to_uppercase())
-        .collect();
+        .map(|m| format!("{} ({})", m.name, m.id).to_uppercase());
+    lacking(names, strings)
+}
+
+/// [`missing_line`] by id alone, for a line with less room than a list screen's: the REPLAYS
+/// row's, which cuts at the edge.
+#[must_use]
+pub fn missing_ids_line(absent: &[&RaceMod], strings: &StringTable) -> String {
+    lacking(absent.iter().map(|m| m.id.to_uppercase()), strings)
+}
+
+fn lacking(names: impl Iterator<Item = String>, strings: &StringTable) -> String {
     format!(
         "{} {}",
         strings.get_or_fallback("OAG_LAN_ROW_MISSING_MODS", "YOU LACK THE MOD:"),
-        names.join(", ")
+        names.collect::<Vec<_>>().join(", ")
     )
 }
 

@@ -608,7 +608,7 @@ impl Session {
         format!(
             "{}{}",
             page::MODS,
-            crate::lan_list::missing_line(&absent, strings)
+            crate::lan_list::missing_ids_line(&absent, strings)
         )
     }
 

@@ -210,7 +210,7 @@ fn a_detonator_replay_watched_with_its_mod_off_mounts_it_and_without_it_names_it
             )
         });
     assert!(
-        why.starts_with("YOU LACK THE MOD: ") && why.contains("(OAG.DETONATOR-PULSE)"),
+        why.starts_with("YOU LACK THE MOD: OAG.DETONATOR-PULSE"),
         "{why}"
     );
 }

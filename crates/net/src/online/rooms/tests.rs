@@ -723,8 +723,14 @@ fn a_hosted_room_takes_a_joiner_with_its_mod_installed_and_names_it_to_one_witho
     rooms.create_hosted(1, settings(PULSE));
     let room = snapshot(last(&mut rooms, 1)).id;
 
-    assert_eq!(rooms.list(2).len(), 1);
-    assert!(rooms.list(3).is_empty());
+    let seen = rooms.list(2);
+    assert_eq!(seen.len(), 1);
+    assert!(seen[0].joinable && seen[0].missing.is_empty());
+    // Listed, not joinable, with the mod it lacks.
+    let lacking = rooms.list(3);
+    assert_eq!(lacking.len(), 1, "{lacking:?}");
+    assert!(!lacking[0].joinable);
+    assert_eq!(lacking[0].missing, vec![listed.clone()]);
     rooms.handle(2, Message::JoinRoom { room });
     assert_eq!(snapshot(last(&mut rooms, 2)).members.len(), 2);
     rooms.handle(3, Message::JoinRoom { room });
@@ -750,4 +756,6 @@ fn a_hosted_room_takes_a_joiner_with_its_mod_installed_and_names_it_to_one_witho
     let served = snapshot(last(&mut rooms, 5)).id;
     rooms.handle(4, Message::JoinRoom { room: served });
     assert_eq!(refusal(last(&mut rooms, 4)), Refusal::Content);
+    // A server room has no mods to name, so a content difference hides it as before.
+    assert!(rooms.list(4).iter().all(|r| r.id != served));
 }
