@@ -6,7 +6,8 @@
 use std::path::{Path, PathBuf};
 
 use oag_game::mods::Mods;
-use oag_ui::menu::{Action, Definition, Entry, For, Shows};
+use oag_game::title_lists;
+use oag_ui::menu::{Action, Choice, Definition, Entry, For, Menu, Query, Shows, Value, ValueSource};
 
 const PAGE: &str = "oag.remix/remix";
 
@@ -199,4 +200,55 @@ fn zone_leaves_team_live_and_greys_variant() {
             .values
             .contains(&oag_ui::menu::Value::Text("zone".to_string()))
     );
+}
+
+/// The teams TEAM offers, each named after the class it was asked for.
+fn team_classes(menu: &Menu) -> Vec<String> {
+    let page = menu.definition().page(PAGE).expect("the page");
+    page.entries
+        .iter()
+        .find_map(|entry| match entry {
+            Entry::Choice {
+                setting, values, ..
+            } if setting == "mod.oag.remix.team" => {
+                Some(values.iter().map(|v| v.value.clone()).collect())
+            }
+            _ => None,
+        })
+        .expect("a TEAM row")
+}
+
+/// In Zone and Detonator SPEED CLASS shows `ZONE` and the race runs Venom, so TEAM is narrowed
+/// by Venom whatever class is stored, and by the stored class again in any other mode.
+#[test]
+fn the_team_row_is_narrowed_by_the_class_the_race_runs() {
+    let Some(base) = official() else { return };
+    let mut menu = Menu::new(tree(&base, &[], oag_pulse::TITLE, None));
+    let choices = |names: &[&str]| -> Vec<Choice> {
+        names.iter().map(|name| Choice::plain(*name)).collect()
+    };
+    menu.supply(ValueSource::Titles, &choices(&["Alpha"]));
+    menu.supply(ValueSource::CraftTitles, &choices(&["Alpha"]));
+    menu.supply(
+        ValueSource::SpeedClassesUnion,
+        &choices(&["venom", "superphantom"]),
+    );
+    menu.supply(
+        ValueSource::RaceModes,
+        &choices(&["single_race", "time_trial", "zone", "detonator"]),
+    );
+    menu.seed("mod.oag.remix.class", &Value::Text("superphantom".into()));
+    let lists = |query: Query, args: title_lists::QueryArgs<'_>| {
+        (query == Query::TeamsOf).then(|| vec![Choice::plain(args.companion.unwrap_or(""))])
+    };
+    for (mode, class) in [
+        ("single_race", "superphantom"),
+        ("zone", "venom"),
+        ("detonator", "venom"),
+        ("time_trial", "superphantom"),
+    ] {
+        assert!(menu.seed("mod.oag.remix.mode", &Value::Text(mode.into())));
+        title_lists::resolve_queries(&mut menu, Some("mod.oag.remix.mode"), lists);
+        assert_eq!(team_classes(&menu), [class], "{mode}");
+    }
 }
