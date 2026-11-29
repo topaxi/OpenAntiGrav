@@ -2,7 +2,10 @@
 
 ## Status
 
-Accepted (maintainer, 2026-11-28; iOS added the same day; decision 3 changed the same day, before publication, at the maintainer's choice: static on iOS until an App Store submission; decision 2 extended to macOS and Windows MSVC 2026-11-29). Supersedes
+Decisions 2 and 4 superseded by
+[ADR-0106](0106-no-build-needs-the-ffmpeg-executable.md); the rest stands.
+
+Accepted (maintainer, 2026-11-28; iOS added the same day; decision 3 changed the same day, before publication, at the maintainer's choice: static on iOS until an App Store submission). Supersedes
 [ADR-0019](0019-atrac3plus-out-of-process.md) and the `ffmpeg` category of
 [ADR-0024](0024-in-process-codecs-and-ffmpeg-as-a-last-resort.md) for the codecs it
 covers. ADR-0024's rules for Rust libraries and for our own decoders stand, and so does
@@ -37,17 +40,15 @@ identical too ([bik.md](../../formats/bik.md), "Audio packets").
    carries a GPL header: `--disable-arm-crc --disable-pmull` leave it empty, and the build
    fails on any other such file (`atrac3plus.md`, "A GPL header in an LGPL build"). A C shim owns every FFmpeg
    struct; the one crate with `unsafe` is `oag-avcodec`.
-2. **It is on by default on every native target** - Linux, Android, iOS, macOS
-   and Windows (MinGW and MSVC) - as a target-gated dependency of `oag-music` and
-   `oag-game`, not as a Cargo feature a packaging build could drop with
-   `--no-default-features`. The web is left out by decision, for a later change.
-   macOS and Windows MSVC joined on 2026-11-29: macOS takes the iOS arm's
-   configure route (`--target-os=darwin`, the `cc` flags carry the SDK), and MSVC
-   runs FFmpeg's configure through `sh` (`OAG_SH` overrides) with `make` on
-   `PATH` - MSYS2 has both - while a cross-build keeps the `clang-cl`/`lld-link`
-   route. The Windows release job provisions exactly that on its runner; the MSVC
-   code has run only as the Linux cross-build under Wine, and the macOS build
-   only as a `zig cc` cross-compile - neither has run on its own target.
+2. **It is on by default on Linux, Android, iOS and Windows (MinGW)**, as a target-gated
+   dependency of `oag-music`, not as a Cargo feature a packaging build could drop with
+   `--no-default-features`. The web is left out by decision, for a later change. Two
+   platforms are not built yet:
+   - **Windows built with MSVC** (what `release.yml` ships) keeps the `ffmpeg` child:
+     FFmpeg's configure is a shell script a `windows-latest` job does not run. A
+     cross-build from Linux with `cargo-xwin` works and is not wired into the release.
+     Open.
+   - **macOS** keeps the child: the build script does not cover it. Open.
 3. **On iOS it links statically, like every other target, while the app is not on the App
    Store.** The relinking route is the same as everywhere else (decision 7's obligations:
    this program's public source and `Cargo.lock`), so the nightly `.ipa` may be published.

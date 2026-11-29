@@ -63,7 +63,7 @@ has never been run.** The route that has is a cross-build from Linux, which is
 what the release does ([releases](../tools/releases.md#releaseyml)):
 
 ```sh
-cargo install cargo-xwin --locked      # needs clang-cl, lld-link, llvm-lib, llvm-nm, NASM
+cargo install cargo-xwin --locked      # needs clang-cl 19+, lld-link, llvm-lib, llvm-nm, NASM
 rustup target add x86_64-pc-windows-msvc
 CXXFLAGS="-msse4.1 -mpopcnt" cargo xwin build -p oag-game --target x86_64-pc-windows-msvc
 ```
