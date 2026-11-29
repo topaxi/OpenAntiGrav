@@ -183,7 +183,7 @@ ADRs are `docs/architecture/adr/NNNN-*.md`.
 | `oag-livery` | A race's hulls, skins, shields, plumes, wrecks from archive entries. |
 | `oag-thread` | A closure on another thread on every target. Depends on nothing of ours. |
 | `oag-ffmpeg` | The one `ffmpeg`/`ffprobe` resolver and verified download (`docs/architecture/ffmpeg.md`). Leaf. |
-| `oag-avcodec` | FFmpeg's `libavcodec` built from source and linked (ADR-0101: ATRAC3+, Bink audio, movie pictures, the PS2 launcher card's backdrop). `oag-music` and `oag-game` link it on every native target; the web build is the exception. Needs `make`, NASM, and on Windows MSVC a POSIX shell. Leaf. |
+| `oag-avcodec` | FFmpeg's `libavcodec` built from source and linked (ADR-0101: ATRAC3+, Bink audio, movie pictures, the PS2 launcher card's backdrop). `oag-music` and `oag-game` link it on every native target; the web loads it as a separate module (ADR-0107). Needs `make`, NASM, and on Windows MSVC a POSIX shell. Leaf. |
 | `oag-io` | File I/O helpers: the atomic write (ADR-0095). Std only; leaf. |
 | `oag-log` | Binaries' log sink: terminal plus a pruned timestamped file. |
 | `oag-mobile` | Android/iOS app glue under `oag-game` (ADR-0065). |
