@@ -3362,9 +3362,6 @@ name = "oag-avcodec"
 version = "0.1.0"
 dependencies = [
  "cc",
- "oag-assets",
- "oag-ffmpeg",
- "oag-testdata",
  "oag-video",
  "sha2 0.11.1",
 ]
