@@ -23,8 +23,9 @@ const TO_THE_GRID: &str = "boot; select racebox; press cross; until page=race; \
      select launch_race; press cross; until screen=picker; press cross; \
      until screen.id=ship-select; press cross; until stage=race within 4000";
 
-/// The race paused part way and RESTART RACE chosen.
-const RESTART: &str = "ticks 400; press start; until page=pause within 100; ticks 5; \
+/// The race paused well into its first lap, past the weapon pads that draw from the world's
+/// generator, and RESTART RACE chosen.
+const RESTART: &str = "ticks 1500; press start; until page=pause within 100; ticks 5; \
      select pause_restart; press cross; until stage=race within 4000";
 
 fn mods_dir(profile: &Profile) -> PathBuf {
