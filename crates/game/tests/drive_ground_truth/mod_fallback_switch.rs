@@ -9,8 +9,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use super::launch::drive_again;
-use super::{Run, drive_with, pulse, text};
+use super::{Run, drive_again, drive_with, pulse, text};
 
 const ID: &str = "oag.detonator-pulse";
 
