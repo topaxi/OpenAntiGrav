@@ -6,9 +6,9 @@
 //! `libavcodec`, linked and fed one packet per picture by [`libav`] as the
 //! movie plays, with no transcode and no cache
 //! ([ADR-0105](../../../docs/architecture/adr/0105-movies-decode-in-process-as-they-play.md)).
-//! A movie `libav` refuses has the
-//! `ffmpeg` executable decode into a pipe instead ([`child`]); the web has the
-//! browser's own H.264 decoder (`webcodecs`).
+//! A movie `libav` refuses has no picture, logged as an error
+//! ([ADR-0106](../../../docs/architecture/adr/0106-no-build-needs-the-ffmpeg-executable.md));
+//! the web has the browser's own H.264 decoder (`webcodecs`).
 //!
 //! With no decoder at all, playback still happens: the player advances its
 //! frame counter over the movie's real duration and the renderer draws the black
@@ -33,8 +33,6 @@
 //! See `docs/architecture/frontend-boot.md`.
 
 mod bink;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod child;
 mod container_audio;
 #[cfg(oag_libavcodec)]
 pub mod libav;
@@ -52,7 +50,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 
 use anyhow::{Context, Result, anyhow, bail};
-use log::warn;
+use log::{error, warn};
 use oag_video::{bik, ipf, pmf};
 
 pub use track::MovieAudio;
@@ -188,8 +186,8 @@ pub struct VideoFrame {
 
 /// Something that can decode a movie's frames, in order, by index.
 ///
-/// `libavcodec` in process ([`libav`]), the `ffmpeg` executable ([`child`]) and
-/// the browser's WebCodecs implement it. The trait exists so [`FrameStore`] can
+/// `libavcodec` in process ([`libav`]) and the browser's WebCodecs implement
+/// it. The trait exists so [`FrameStore`] can
 /// hold a decoder without knowing which one, the same way `oag-disc`'s `SectorSource` trait lets a
 /// `DiscImage` hold a sector source without knowing whether it is a CHD or a
 /// raw ISO.
@@ -201,7 +199,7 @@ pub struct VideoFrame {
 /// decoder onto a worker thread.
 pub trait VideoDecoder: std::fmt::Debug + Send {
     /// A short, human-readable name for what is actually decoding -
-    /// `"libavcodec"`, `"ffmpeg"`. Exists for the `dev` performance overlay (see
+    /// `"libavcodec"`, `"WebCodecs"`. Exists for the `dev` performance overlay (see
     /// [`oag_present::perf`]), so a player or a screenshot can tell which tier
     /// served a given movie without reading a log.
     fn label(&self) -> &'static str;
@@ -262,8 +260,7 @@ impl std::error::Error for Pending {}
 /// [`Feed`] - and is why anything drawing in a loop uses a [`Feed`] instead.
 #[derive(Debug)]
 pub struct FrameStore {
-    /// What errors name the movie by: the file the `ffmpeg` executable
-    /// reads, else the movie's key and its decoder.
+    /// What errors name the movie by: its key and its decoder.
     path: PathBuf,
     source: Box<dyn VideoDecoder>,
     /// How many frames the movie plays.
@@ -292,7 +289,7 @@ impl FrameStore {
         &self.path
     }
 
-    /// What is actually decoding this movie - `"libavcodec"` or `"ffmpeg"`.
+    /// What is actually decoding this movie, as [`VideoDecoder::label`] says.
     /// See [`VideoDecoder::label`].
     #[must_use]
     pub fn decoder_label(&self) -> &'static str {
@@ -576,7 +573,7 @@ impl Feed {
         self.len
     }
 
-    /// What is actually decoding this movie - `"libavcodec"` or `"ffmpeg"`.
+    /// What is actually decoding this movie, as [`VideoDecoder::label`] says.
     /// See [`VideoDecoder::label`].
     #[must_use]
     pub fn decoder_label(&self) -> &'static str {
@@ -816,8 +813,7 @@ pub struct Decode {
 /// What a movie load is doing, for a caller that is drawing a wait.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
-    /// Opening the movie's decoder, which takes milliseconds: in process, or
-    /// the `ffmpeg` executable reading into a pipe.
+    /// Opening the movie's decoder, which takes milliseconds.
     Decoding,
 }
 
@@ -836,37 +832,29 @@ fn watched(watch: Watch<'_>, step: Step) {
     }
 }
 
-/// The movie's first `wanted` pictures: decoded in process ([`libav`]) where
-/// this build links `libavcodec`, else (or when that refuses the movie) by the
-/// `ffmpeg` executable ([`child`]), whose input is written under `cache_dir`.
+/// The movie's first `wanted` pictures, decoded in process ([`libav`]).
+///
+/// A movie the decoder refuses has no picture and is logged as an error, once
+/// per movie opened.
 #[cfg(not(target_arch = "wasm32"))]
-fn pictures(
-    blob: &[u8],
-    key: &str,
-    cache_dir: &Path,
-    wanted: usize,
-    watch: Watch<'_>,
-) -> Result<FrameStore> {
+fn pictures(blob: &[u8], key: &str, wanted: usize, watch: Watch<'_>) -> Result<FrameStore> {
     watched(watch, Step::Decoding);
     #[cfg(oag_libavcodec)]
-    match libav::frame_store(blob, key, wanted) {
-        Ok(frames) => return Ok(frames),
-        Err(e) => warn!("{key} does not decode in process, so ffmpeg is tried: {e:#}"),
+    return libav::frame_store(blob, key, wanted)
+        .inspect_err(|e| error!("{key} will not decode, so it has no picture: {e:#}"));
+    #[cfg(not(oag_libavcodec))]
+    {
+        let _ = (blob, wanted);
+        error!("{key} has no picture: this build links no libavcodec");
+        bail!("this build links no libavcodec")
     }
-    child::frame_store(blob, key, cache_dir, wanted)
 }
 
 /// The web's [`pictures`]: the page's `libavcodec` module (ADR-0107), which
 /// carries every picture codec but H.264; [`open_psmf`] hands a `.PMF`'s to the
 /// browser's own WebCodecs instead. No `ffmpeg` to fall back on.
 #[cfg(target_arch = "wasm32")]
-fn pictures(
-    blob: &[u8],
-    key: &str,
-    _cache_dir: &Path,
-    wanted: usize,
-    watch: Watch<'_>,
-) -> Result<FrameStore> {
+fn pictures(blob: &[u8], key: &str, wanted: usize, watch: Watch<'_>) -> Result<FrameStore> {
     // 2048's `.mp4` is H.264, which the module leaves to WebCodecs and which is
     // not fed to it from an `.mp4` yet: refused before the module is fetched.
     if oag_video::mp4::is_mp4(blob) {
@@ -890,9 +878,8 @@ fn pictures(
 /// reads off a console that is not the one the container was written on, and
 /// 2048's 26 `.mp4` files are the second.
 ///
-/// `key` names the movie in logs and in the files written under `cache_dir`:
-/// a container-hosted audio track's source, and the `ffmpeg` executable's input
-/// where it decodes. It must change when the bytes do: the callers pass the WAD
+/// `key` names the movie in logs and in the file written under `cache_dir`:
+/// a container-hosted audio track's source. It must change when the bytes do: the callers pass the WAD
 /// name hash and the entry size (or, for a loose PS2 file, its own path and
 /// length), so a different disc image cannot collide.
 pub fn open(
@@ -904,11 +891,11 @@ pub fn open(
     watch: Watch<'_>,
 ) -> Result<Movie> {
     if blob.starts_with(pmf::MAGIC) {
-        open_psmf(blob, key, cache_dir, extent, how, watch)
+        open_psmf(blob, key, extent, how, watch)
     } else if blob.starts_with(&mpeg2_ps::START_CODE) {
-        mpeg2_ps::open(blob, key, cache_dir, extent, how, watch)
+        mpeg2_ps::open(blob, key, extent, how, watch)
     } else if blob.starts_with(&ipf::MAGIC) {
-        open_ipuf(blob, key, cache_dir, extent, how, watch)
+        open_ipuf(blob, key, extent, how, watch)
     } else if bik::is_bink(blob) {
         bink::open(blob, key, cache_dir, extent, how, watch)
     } else if oag_video::mp4::is_mp4(blob) {
@@ -923,7 +910,6 @@ pub fn open(
 fn open_psmf(
     blob: &[u8],
     key: &str,
-    cache_dir: &Path,
     extent: Extent,
     how: Decode,
     watch: Watch<'_>,
@@ -979,15 +965,15 @@ fn open_psmf(
 
     let wanted = extent.limit(frame_count);
 
-    // The web has no `libavcodec` and cannot run `ffmpeg`, but its browser
-    // decodes H.264 itself: see `webcodecs.rs`.
+    // The web has no `libavcodec`, but its browser decodes H.264 itself: see
+    // `webcodecs.rs`.
     #[cfg(target_arch = "wasm32")]
     let made = {
-        let _ = (cache_dir, watch);
+        let _ = watch;
         webcodecs::frame_store(&demuxed.video, key, width, height, wanted)
     };
     #[cfg(not(target_arch = "wasm32"))]
-    let made = pictures(blob, key, cache_dir, wanted, watch);
+    let made = pictures(blob, key, wanted, watch);
     let (frames, no_picture_reason) = match made {
         Ok(frames) => (Some(frames), None),
         Err(reason) => (None, Some(format!("{reason:#}"))),
@@ -1040,7 +1026,6 @@ fn backdrop_frame_rate(width: u32) -> (u64, u64) {
 fn open_ipuf(
     blob: &[u8],
     key: &str,
-    cache_dir: &Path,
     extent: Extent,
     how: Decode,
     watch: Watch<'_>,
@@ -1065,11 +1050,10 @@ fn open_ipuf(
         });
     }
 
-    let (frames, no_picture_reason) =
-        match pictures(blob, key, cache_dir, extent.limit(frame_count), watch) {
-            Ok(frames) => (Some(frames), None),
-            Err(reason) => (None, Some(format!("{reason:#}"))),
-        };
+    let (frames, no_picture_reason) = match pictures(blob, key, extent.limit(frame_count), watch) {
+        Ok(frames) => (Some(frames), None),
+        Err(reason) => (None, Some(format!("{reason:#}"))),
+    };
     Ok(Movie {
         header: None,
         frame_count,

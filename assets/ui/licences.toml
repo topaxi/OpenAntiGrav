@@ -1048,15 +1048,6 @@ texts = ["Apache-2.0", "LICENSE-MIT#250638c823"]
 targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
-name = "filetime"
-version = "0.2.30"
-license = "MIT/Apache-2.0"
-copyright = ["Copyright (c) 2014 Alex Crichton"]
-source = "https://github.com/alexcrichton/filetime"
-texts = ["Apache-2.0", "LICENSE-MIT#073e810ec6"]
-targets = ["linux", "windows", "macos", "ios"]
-
-[[component]]
 name = "fixedbitset"
 version = "0.5.9"
 license = "MIT OR Apache-2.0"
@@ -1379,15 +1370,6 @@ copyright = ["Copyright 2017 http-rs authors", "Copyright (c) 2017 http-rs autho
 source = "https://github.com/hyperium/http"
 texts = ["Apache-2.0", "LICENSE-MIT#c0b95904e6"]
 targets = ["linux", "windows", "macos", "android", "ios"]
-
-[[component]]
-name = "httparse"
-version = "1.10.1"
-license = "MIT OR Apache-2.0"
-copyright = ["Copyright (c) 2015-2025 Sean McArthur"]
-source = "https://github.com/seanmonstar/httparse"
-texts = ["Apache-2.0", "LICENSE-MIT#28ff128dcb"]
-targets = ["linux", "windows", "macos", "ios"]
 
 [[component]]
 name = "hybrid-array"
@@ -1766,15 +1748,6 @@ copyright = ["Repository: https://github.com/hasenbanck/lzma-rust2/"]
 source = "https://github.com/hasenbanck/lzma-rust2/"
 texts = ["Apache-2.0"]
 targets = ["linux", "windows", "macos", "android", "ios", "web"]
-
-[[component]]
-name = "lzma-rust2"
-version = "0.25.0"
-license = "Apache-2.0"
-copyright = ["Repository: https://github.com/hasenbanck/lzma-rust2/"]
-source = "https://github.com/hasenbanck/lzma-rust2/"
-texts = ["Apache-2.0"]
-targets = ["linux", "windows", "macos", "ios"]
 
 [[component]]
 name = "mach2"
@@ -3118,15 +3091,6 @@ texts = ["LICENSE#7c92bc51aa"]
 targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
-name = "tar"
-version = "0.4.46"
-license = "MIT OR Apache-2.0"
-copyright = ["Copyright (c) The tar-rs Project Contributors"]
-source = "https://github.com/composefs/tar-rs"
-texts = ["Apache-2.0", "LICENSE-MIT#ecee6a701f"]
-targets = ["linux", "windows", "macos", "ios"]
-
-[[component]]
 name = "target-lexicon"
 version = "0.13.5"
 license = "Apache-2.0 WITH LLVM-exception"
@@ -3397,24 +3361,6 @@ texts = ["LICENSE.txt#9f878290d6", "ISC"]
 targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
-name = "ureq"
-version = "3.5.2"
-license = "MIT OR Apache-2.0"
-copyright = ["Copyright (c) 2019 Martin Algesten"]
-source = "https://github.com/algesten/ureq"
-texts = ["Apache-2.0", "LICENSE-MIT#6c5de76996"]
-targets = ["linux", "windows", "macos", "ios"]
-
-[[component]]
-name = "ureq-proto"
-version = "0.7.1"
-license = "MIT OR Apache-2.0"
-copyright = ["Copyright 2022 Martin Algesten"]
-source = "https://github.com/algesten/ureq-proto"
-texts = ["Apache-2.0", "LICENSE-MIT.txt#779c0ed5cc"]
-targets = ["linux", "windows", "macos", "ios"]
-
-[[component]]
 name = "url"
 version = "2.5.9"
 license = "MIT OR Apache-2.0"
@@ -3431,15 +3377,6 @@ copyright = ["Copyright 2017 the Resvg Authors"]
 source = "https://github.com/linebender/resvg"
 texts = ["Apache-2.0", "LICENSE-MIT#427417b482"]
 targets = ["linux", "windows", "macos", "android", "ios", "web"]
-
-[[component]]
-name = "utf8-zero"
-version = "0.8.1"
-license = "MIT OR Apache-2.0"
-copyright = ["Authors: Simon Sapin <simon.sapin@exyr.org>, Martin Algesten <martin@algesten.se>"]
-source = "https://github.com/algesten/utf8-zero"
-texts = ["Apache-2.0", "LICENSE-MIT#8c2ae25ecb"]
-targets = ["linux", "windows", "macos", "ios"]
 
 [[component]]
 name = "utf8_iter"
@@ -3737,15 +3674,6 @@ copyright = ["Authors: Luke Curley"]
 source = "https://github.com/moq-dev/web-transport"
 texts = ["MIT", "Apache-2.0"]
 targets = ["linux", "windows", "macos", "android", "ios"]
-
-[[component]]
-name = "webpki-roots"
-version = "1.0.12"
-license = "CDLA-Permissive-2.0"
-copyright = ["Repository: https://github.com/rustls/webpki-roots"]
-source = "https://github.com/rustls/webpki-roots"
-texts = ["LICENSE#eac03fd68e"]
-targets = ["linux", "windows", "macos", "ios"]
 
 [[component]]
 name = "wgpu"
@@ -7964,69 +7892,6 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 The files under third-party/chromium are licensed as described in
 third-party/chromium/LICENSE.
 '''
-"LICENSE#eac03fd68e" = '''
-# Community Data License Agreement - Permissive - Version 2.0
-
-This is the Community Data License Agreement - Permissive, Version
-2.0 (the "agreement"). Data Provider(s) and Data Recipient(s) agree
-as follows:
-
-## 1. Provision of the Data
-
-1.1. A Data Recipient may use, modify, and share the Data made
-available by Data Provider(s) under this agreement if that Data
-Recipient follows the terms of this agreement.
-
-1.2. This agreement does not impose any restriction on a Data
-Recipient's use, modification, or sharing of any portions of the
-Data that are in the public domain or that may be used, modified,
-or shared under any other legal exception or limitation.
-
-## 2. Conditions for Sharing Data
-
-2.1. A Data Recipient may share Data, with or without modifications, so
-long as the Data Recipient makes available the text of this agreement
-with the shared Data.
-
-## 3. No Restrictions on Results
-
-3.1. This agreement does not impose any restriction or obligations
-with respect to the use, modification, or sharing of Results.
-
-## 4. No Warranty; Limitation of Liability
-
-4.1. All Data Recipients receive the Data subject to the following
-terms:
-
-THE DATA IS PROVIDED ON AN "AS IS" BASIS, WITHOUT REPRESENTATIONS,
-WARRANTIES OR CONDITIONS OF ANY KIND, EITHER EXPRESS OR IMPLIED
-INCLUDING, WITHOUT LIMITATION, ANY WARRANTIES OR CONDITIONS OF TITLE,
-NON-INFRINGEMENT, MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
-
-NO DATA PROVIDER SHALL HAVE ANY LIABILITY FOR ANY DIRECT, INDIRECT,
-INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING
-WITHOUT LIMITATION LOST PROFITS), HOWEVER CAUSED AND ON ANY THEORY OF
-LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
-NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE DATA OR RESULTS,
-EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
-
-## 5. Definitions
-
-5.1. "Data" means the material received by a Data Recipient under
-this agreement.
-
-5.2. "Data Provider" means any person who is the source of Data
-provided under this agreement and in reliance on a Data Recipient's
-agreement to its terms.
-
-5.3. "Data Recipient" means any person who receives Data directly
-or indirectly from a Data Provider and agrees to the terms of this
-agreement.
-
-5.4. "Results" means any outcome obtained by computational analysis
-of Data, including for example machine learning models and models'
-insights.
-'''
 "LICENSE#f357a0b0c5" = '''
 The MIT License (MIT)
 
@@ -9696,27 +9561,6 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 '''
-"LICENSE-MIT#28ff128dcb" = '''
-Copyright (c) 2015-2025 Sean McArthur
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-'''
 "LICENSE-MIT#2fcdc8f417" = '''
 Copyright (c) 2012-2013 Mozilla Foundation
 
@@ -10651,29 +10495,6 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
-'''
-"LICENSE-MIT#6c5de76996" = '''
-MIT License
-
-Copyright (c) 2019 Martin Algesten
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 '''
 "LICENSE-MIT#6e0c200600" = '''
 Copyright (c) 2019 Nick Fitzgerald
@@ -12098,33 +11919,6 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 '''
-"LICENSE-MIT#ecee6a701f" = '''
-Copyright (c) The tar-rs Project Contributors
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-'''
 "LICENSE-MIT#efc284d759" = '''
 Copyright (c) 2018 The Servo Project Developers
 
@@ -12326,15 +12120,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-'''
-"LICENSE-MIT.txt#779c0ed5cc" = '''
-Copyright 2022 Martin Algesten
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 '''
 "LICENSE-MIT.txt#8702287cfc" = '''
 MIT License

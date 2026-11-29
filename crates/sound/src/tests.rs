@@ -447,7 +447,7 @@ fn asking_for_the_music_again_never_restarts_it() {
 /// The same guard where it would cost something: a source whose music will not
 /// load leaves no voice, so "is a voice playing" cannot mean "already tried".
 /// Without [`Audio::music_attempted`] a tick loop would re-open a disc, re-run
-/// `ffmpeg` and re-print the failure sixty times a second.
+/// the decode and re-print the failure sixty times a second.
 #[test]
 fn a_source_with_no_music_is_not_retried_every_tick() {
     let nothing = MusicDiscs {

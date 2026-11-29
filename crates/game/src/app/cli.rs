@@ -283,7 +283,6 @@ impl Cli {
             || self.diagnostics.dry_run
             || self.diagnostics.trace
             || self.diagnostics.probe_pad
-            || self.diagnostics.fetch_ffmpeg
             || self.boot.prefetch
             || self.net.connect.is_some()
             || self.net.online.is_some())

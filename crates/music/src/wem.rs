@@ -4,13 +4,13 @@
 //! identification and its evidence - and this turns one into the [`Pcm`] every
 //! other codec here produces, shaped for [`oag_audio::Sound::new`].
 //!
-//! # Why in process, and why not through `ffmpeg`
+//! # Why a Rust library, and no cache
 //!
 //! [ADR-0024]'s order: a library first, our own decoder only for a format that
-//! is *Wipeout's*, `ffmpeg` last. ATRAC9 is Sony's, so it is not ours to write,
-//! and `atrac9dec` (pure Rust, MIT, a port of LibAtrac9) is a library, so
-//! `ffmpeg` is not needed and there is **no cache**: a decode is faster than
-//! real time. ATRAC3+ ([`crate::at3`]) differs: it keeps a cache.
+//! is *Wipeout's*. ATRAC9 is Sony's, so it is not ours to write, and
+//! `atrac9dec` (pure Rust, MIT, a port of LibAtrac9) is a library. There is
+//! **no cache**: a decode is faster than real time. ATRAC3+ ([`crate::at3`])
+//! differs: it keeps a cache.
 //!
 //! # What was checked, and what was not
 //!

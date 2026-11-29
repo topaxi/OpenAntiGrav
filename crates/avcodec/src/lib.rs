@@ -394,7 +394,7 @@ impl Drop for VideoDecoder {
 }
 
 /// Float to signed 16-bit as `libswresample` converts it, which is what the
-/// `ffmpeg -f s16le` child path writes: scale by 32,768, round to nearest with
+/// `ffmpeg -f s16le` writes: scale by 32,768, round to nearest with
 /// ties to even (`lrintf`), saturate.
 #[must_use]
 pub fn to_s16(sample: f32) -> i16 {

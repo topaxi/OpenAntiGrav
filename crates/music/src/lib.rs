@@ -293,8 +293,7 @@ fn riff_seconds(header: &[u8]) -> Option<f64> {
 ///
 /// # Errors
 ///
-/// A blob that is none of the three, or a decode that failed - including
-/// `ffmpeg` being absent, which ATRAC3+ can hit.
+/// A blob that is none of the three, or a decode that failed.
 fn decode(blob: &[u8], cache_dir: &Path) -> Result<Pcm> {
     if crate::at9::describe(blob).is_ok() {
         return crate::at9::decode(blob);
@@ -385,9 +384,8 @@ pub fn load_entry(
 ///
 /// # Errors
 ///
-/// An entry that is not a readable stream, or a decode that failed - including
-/// `ffmpeg` being absent, which the caller reports rather than treating as
-/// fatal.
+/// An entry that is not a readable stream, or a decode that failed, which the
+/// caller reports rather than treating as fatal.
 pub fn load_front_end(
     title: &Title,
     archives: &mut Archives,

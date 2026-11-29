@@ -27,8 +27,8 @@
 //!
 //! The container header is a different question from the codec and is read
 //! here, the way `.PMF`'s and `.IPF`'s are: see [`oag_video::bik`]'s own docs
-//! for why that is not the rejected category-2 case, and for what a file that
-//! has no `ffmpeg` to hand still knows about itself.
+//! for why that is not the rejected category-2 case, and for what a file
+//! still knows about itself without a decoder.
 
 use super::*;
 use log::warn;
@@ -87,8 +87,7 @@ pub(super) fn open(
     //
     // **Bink's audio is inside the video file**, where ATRAC3+ sits beside it
     // in a `.PMF` and the PS2's PCM sits beside it in a `.PSS`. `ensure_source`
-    // writes the `{key}.bik` file the audio route reads, the same one the
-    // `ffmpeg` executable reads for the picture where it decodes.
+    // writes the `{key}.bik` file the audio route reads.
     // A browser has no movie directory: the track keeps the bytes instead.
     #[cfg(target_arch = "wasm32")]
     let audio = track::bink_audio(&header.audio, PathBuf::new(), key, header.seconds())
@@ -128,13 +127,7 @@ pub(super) fn open(
         return Ok(movie(None, Some("--no-video was given".to_string())));
     }
 
-    match pictures(
-        blob,
-        key,
-        cache_dir,
-        extent.limit(header.frame_count),
-        watch,
-    ) {
+    match pictures(blob, key, extent.limit(header.frame_count), watch) {
         Ok(frames) => Ok(movie(Some(frames), None)),
         Err(reason) => Ok(movie(None, Some(format!("{reason:#}")))),
     }

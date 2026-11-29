@@ -34,7 +34,6 @@ pub(crate) mod endrace;
 // under the 1,000-line rule; see `escape.rs`'s own doc for why this pair is
 // the seam.
 mod escape;
-mod ffmpeg;
 mod frame;
 pub(crate) mod frame_timing;
 mod hints;
@@ -543,8 +542,6 @@ pub(crate) struct Session {
     pub(crate) interactive_launch: bool,
     /// The first-run prompt has been shown this run, answered or not.
     pub(crate) player_asked: bool,
-    /// The pinned `ffmpeg` offer and download (`session::ffmpeg`).
-    pub(crate) ffmpeg: ffmpeg::State,
     /// Whether the phone's soft keyboard is up (`soft_keyboard`).
     pub(crate) soft_keyboard: bool,
     /// The persisted settings, kept because the menus change them and every

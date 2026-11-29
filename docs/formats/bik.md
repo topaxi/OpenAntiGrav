@@ -185,8 +185,7 @@ the declared end of the file; `libavcodec`'s `bink` decoder takes the file's
 first four bytes as its codec tag and the video flags word at `+0x24` as
 extradata. `crates/game/tests/movie_ground_truth.rs` compares all 12,094
 pictures of the 37 files with the `ffmpeg` executable reading the whole file:
-identical. On a build with no `libavcodec` the executable decodes the whole
-file into a pipe instead (`movie::child`).
+identical.
 
 The 1080p logo reel decodes at 786 frames a second on x86-64 and 587 on a
 Galaxy S21, one thread ([atrac3plus.md](atrac3plus.md#video-decode-speed)).
@@ -240,8 +239,8 @@ that consumer.
 ### Audio packets
 
 Bink audio decodes in process through FFmpeg's `libavcodec`
-([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md);
-Linux, Android, iOS, Windows MinGW), else through the `ffmpeg` child. No
+([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md),
+[ADR-0106](../architecture/adr/0106-no-build-needs-the-ffmpeg-executable.md)). No
 permissively licensed decoder exists to take or learn from (checked 2026-11-19),
 and the [MultimediaWiki page](https://wiki.multimedia.cx/index.php/Bink_Audio)
 leaves out how the coefficients are packed.

@@ -100,7 +100,7 @@ impl VideoFormat {
     /// Three callers ask the same question - the front end's intro, the menus'
     /// backdrop, and the offscreen capture of either - so it is one function.
     /// `None` covers a source that carries no such movie, `--no-video`, and a
-    /// missing `ffmpeg`, and every one of those has to end in a renderer built
+    /// refused decode, and every one of those has to end in a renderer built
     /// **without** the video pipeline: building it and never filling it draws a
     /// green rectangle rather than nothing, the planes being zeroed rather than
     /// absent.

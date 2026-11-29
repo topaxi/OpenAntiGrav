@@ -23,7 +23,8 @@ Without it the script falls back to `zig cc` through
 `scripts/zig-cc-windows-gnu.sh`, which drops the `-nodefaultlibs`, `-lmsvcrt`,
 `-lgcc*` and `-l:libpthread.a` arguments `rustc` passes by name and adds
 `-lunwind`. That links and runs, but zig supplies its own CRT rather than
-MinGW's msvcrt, so prefer MinGW; the release workflow itself builds with MSVC.
+MinGW's msvcrt, so prefer MinGW; the release workflow itself builds the MSVC
+target ([releases](releases.md#the-windows-build)).
 
 A path on the command line is relative to the working directory under plain
 Wine. Under Proton (a container) pass an **absolute** image path, or the exe

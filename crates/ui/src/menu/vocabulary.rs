@@ -112,10 +112,6 @@ pub enum Action {
     /// (its `menu.toml`'s `settings`, [`super::Definition::mod_settings`]). On the page only
     /// while that mod has one.
     OpenModSettings,
-    /// The AUDIO page's DOWNLOAD FFMPEG row: asks again whether to fetch the pinned `ffmpeg`
-    /// (`oag_game::app::session::ffmpeg`). On the page only where a build exists for this OS and
-    /// the player has none of their own.
-    FetchFfmpeg,
     /// The BENCHMARK row (the extras' OPTIONS page) and the graphics page's RUN BENCHMARK row:
     /// opens the BENCHMARK OPTIONS page, whose START BENCHMARK row ([`Self::BenchmarkStart`])
     /// flies the benchmark race and shows its stats (`oag_game::benchmark`). The page the stats
@@ -157,7 +153,6 @@ impl Action {
             Self::ExportReplay => "export_replay",
             Self::DeleteReplay => "delete_replay",
             Self::OpenModSettings => "open_mod_settings",
-            Self::FetchFfmpeg => "fetch_ffmpeg",
             Self::Benchmark => "benchmark",
             Self::BenchmarkStart => "benchmark_start",
         }
@@ -205,7 +200,6 @@ impl Action {
             "export_replay" => Some(Self::ExportReplay),
             "delete_replay" => Some(Self::DeleteReplay),
             "open_mod_settings" => Some(Self::OpenModSettings),
-            "fetch_ffmpeg" => Some(Self::FetchFfmpeg),
             "benchmark" => Some(Self::Benchmark),
             "benchmark_start" => Some(Self::BenchmarkStart),
             _ => None,
@@ -214,7 +208,7 @@ impl Action {
 
     /// Every action, for error messages and for the integrity check.
     #[must_use]
-    pub fn all() -> [Self; 29] {
+    pub fn all() -> [Self; 28] {
         [
             Self::LaunchRace,
             Self::Quit,
@@ -242,7 +236,6 @@ impl Action {
             Self::ExportReplay,
             Self::DeleteReplay,
             Self::OpenModSettings,
-            Self::FetchFfmpeg,
             Self::Benchmark,
             Self::BenchmarkStart,
         ]
