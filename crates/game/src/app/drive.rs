@@ -302,8 +302,11 @@ impl Driver {
             Step::SeatPress(taps) => {
                 for (seat, button) in taps {
                     self.wait_out_transition(crate::drive::script::DEFAULT_WITHIN)?;
-                    let keyboard = oag_input::pad::KeyboardId(crate::devrun::PLACEHOLDER_BASE + seat);
-                    self.session.controls.press_keyboard_device(keyboard, *button);
+                    let keyboard =
+                        oag_input::pad::KeyboardId(crate::devrun::PLACEHOLDER_BASE + seat);
+                    self.session
+                        .controls
+                        .press_keyboard_device(keyboard, *button);
                     self.frame(None)?;
                     self.frame(None)?;
                 }
