@@ -2,6 +2,9 @@
 
 ## Status
 
+Decisions 1 to 3 amended by
+[ADR-0108](0108-a-title-may-add-a-page-row-of-ours-to-its-main-menu.md); the rest stands.
+
 Accepted (2026-10-12). Relates to [ADR-0058](0058-per-title-behaviour-is-title-data-with-provenance.md)
 (per-title behaviour is `Title` data), [ADR-0061](0061-two-asset-layers-around-the-disc.md)
 (the override and fallback layers) and [ADR-0064](0064-project-toml-files-declare-a-toml-schema.md)
