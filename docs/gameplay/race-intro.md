@@ -95,7 +95,7 @@ and both settle at 2 s; a Cross held at 1 s (the earliest the lock allows) leave
 | a pointer press skips the flyby as a held Cross does, the moment the lock lifts (a tap is one tick, the lock is 60, so the request is kept until it can act: **chosen, not measured**; the original has no pointer. Checked in a window: a click 3 s in ended it at tick 161) | `Race::skip_intro`, `session/frame.rs` |
 | each one-frame key pair, and the end, count as a cut: the temporal upscaler drops its history, and **the motion blur's previous view becomes the post-cut camera** (it also now does so for the destroy and spectator cameras and a respawn, which smeared before). The blur's snapshot is keyed on `Race::motion_tick`, the world's tick plus the flyby's, because the world sits at tick 0 under it | `RaceView::camera_cuts`, `scene/motion.rs` |
 | the player's own craft is drawn on the grid whatever view they saved | `RaceView::draws_own_ship` |
-| the flyby begins when the race scene is handed over, before the first frame is drawn; a race resumed from the menus does not replay it; ours has no RESTART RACE row (a relaunch builds a new race) | `session/load.rs` |
+| the flyby begins when the race scene is handed over, before the first frame is drawn; a race resumed from the menus does not replay it; RESTART RACE and RACE AGAIN play it again, as a new race does (`Session::arrange_race`'s `begin_race_intro`) | `session/load.rs` |
 | `--no-intro` skips it; `--intro-ticks N --screenshot` photographs tick `N` of it | CLI |
 | a headless run, a capture and every test drive `Race::tick` from tick 0 and never see it | by construction |
 

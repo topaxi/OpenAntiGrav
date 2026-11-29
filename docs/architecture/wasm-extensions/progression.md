@@ -496,7 +496,10 @@ both `record_result` sites keep one path for every campaign.
 relaunch starts from the new run, so a retry is a new event of the run, judged by the
 mod through `prior_tier`. A campaign that wants no quick retry sets `[run] race_again =
 false`, and the results page offers no RACE AGAIN for its events; the player re-enters
-from the grid.
+from the grid. Today's RACE AGAIN runs the race again over its drawn half, from the setup and
+modules the race started with ([endrace-screens](../../ui/endrace-screens.md), "RACE AGAIN
+without a load"): new run bytes would have to be part of what the launch is compared on, or
+handed into that setup.
 
 **Where an event ends (maintainer, 2026-11-20).** At the two sites that record a
 medal today (`Launch::record_result`): the finish site in `Session::frame` for a

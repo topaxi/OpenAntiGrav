@@ -721,7 +721,9 @@ player's team is never an AI team; the other seven always all race; the
 order is different on every launch; the player is always the last racer.
 Whether `RESTART RACE` redraws is **not determined**: the only check was a
 breakpoint, and breakpoints in this code did not fire (below). Sampling the
-array before and after a restart would settle it.
+array before and after a restart would settle it. This project keeps the
+field on RACE AGAIN and RESTART RACE (`docs/ui/endrace-screens.md`, "RACE
+AGAIN without a load"): chosen, not measured.
 
 **Not explained, and recorded rather than smoothed over:** an execution
 breakpoint on `0x08821bd4`'s entry, and two inside it (`0x08821cc0`,
