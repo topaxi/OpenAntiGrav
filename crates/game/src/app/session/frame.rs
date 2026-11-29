@@ -794,7 +794,6 @@ impl Session {
                     self.sync_multiplayer();
                     self.sync_lan();
                     self.sync_online();
-                    self.sync_ffmpeg(&pointer);
                     let paused = self.stack.paused_race().is_some();
                     let on_screen = self.screen_takes_input();
                     let craft_control = self
@@ -899,10 +898,7 @@ impl Session {
                     // nothing new here for the menus to navigate with anyway
                     // - and the pointer is held back with it, so a click
                     // cannot move the page under a prompt or a capture.
-                    let events = if self.awaiting_binding.is_some()
-                        || prompt_was_open
-                        || self.ffmpeg.fetching()
-                    {
+                    let events = if self.awaiting_binding.is_some() || prompt_was_open {
                         Vec::new()
                     } else {
                         stage.pad_cursor = !self.pointer.pointer_spoke_last();

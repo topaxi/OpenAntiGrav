@@ -280,9 +280,9 @@ pub(super) fn load_movie(
     }
     match (&movie.frames, &movie.no_picture_reason) {
         (Some(frames), _) => report.push(format!(
-            "  {} frame(s) cached in {}",
+            "  {} frame(s), decoded by {}",
             frames.len,
-            frames.path().display()
+            frames.decoder_label()
         )),
         (None, Some(reason)) => report.push(format!("  no picture: {reason}")),
         (None, None) => {}
@@ -339,9 +339,9 @@ fn load_movie_by_path(
     ));
     match (&movie.frames, &movie.no_picture_reason) {
         (Some(frames), _) => report.push(format!(
-            "  {} frame(s) cached in {}",
+            "  {} frame(s), decoded by {}",
             frames.len,
-            frames.path().display()
+            frames.decoder_label()
         )),
         (None, Some(reason)) => report.push(format!("  no picture: {reason}")),
         (None, None) => {}
@@ -426,9 +426,9 @@ pub(super) fn load_loose_movie(
     ));
     match (&movie.frames, &movie.no_picture_reason) {
         (Some(frames), _) => report.push(format!(
-            "  {} frame(s) cached in {}",
+            "  {} frame(s), decoded by {}",
             frames.len,
-            frames.path().display()
+            frames.decoder_label()
         )),
         (None, Some(reason)) => report.push(format!("  no picture: {reason}")),
         (None, None) => {}

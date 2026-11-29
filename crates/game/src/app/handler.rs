@@ -615,7 +615,6 @@ impl App {
             launched: false,
             interactive_launch,
             player_asked: false,
-            ffmpeg: Default::default(),
             soft_keyboard: false,
             races_launched: 0,
             menu_source: Default::default(),

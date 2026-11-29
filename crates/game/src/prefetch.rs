@@ -229,13 +229,11 @@ struct Task {
 
 /// Plans, then converts, reporting as it goes.
 ///
-/// **Never fatal, at any step.** A source that will not open, an `ffmpeg` that
-/// is not installed, one sound that fails to convert: each is a line on stdout
-/// naming what is missing, and the game goes on running lazily beside it. That
-/// is the same degradation a missing `ffmpeg` already gets from
-/// [`crate::movie`] and [`oag_music::at3`] - a black picture and silence rather
-/// than a failed boot - and prefetching is strictly an optimisation, so failing
-/// a run over it would be worse than not having it.
+/// **Never fatal, at any step.** A source that will not open or one sound that
+/// fails to convert: each is a log line naming what is missing, and the game goes
+/// on running lazily beside it. A failed decode is silence rather than a failed
+/// boot ([`oag_music::at3`]), and prefetching is strictly an optimisation, so
+/// failing a run over it would be worse than not having it.
 fn run(options: &Options, progress: &Mutex<Progress>, stop: &AtomicBool) {
     let finish = |progress: &Mutex<Progress>| {
         let mut state = lock(progress);
@@ -243,16 +241,6 @@ fn run(options: &Options, progress: &Mutex<Progress>, stop: &AtomicBool) {
         state.current = None;
         state.finished = true;
     };
-
-    // A build with `libavcodec` converts the sounds without the executable.
-    if !oag_music::inprocess::AVAILABLE && oag_ffmpeg::resolve(oag_ffmpeg::Tool::Ffmpeg).is_none() {
-        warn!(
-            "prefetch: ffmpeg is not on PATH, so nothing can be converted ahead of time; the \
-             game still runs, converting what it can when it needs it"
-        );
-        finish(progress);
-        return;
-    }
 
     info!("prefetch: reading the archives to see what needs converting");
     let started = web_time::Instant::now();

@@ -6,7 +6,7 @@
 //! content - the decrypted Vita package for the first, a disc image for the
 //! second. Both decode in process: AAC through `oag_music::aac`, Bink audio
 //! through `oag_music::inprocess`, so the Bink test runs again with no
-//! `ffmpeg` to be found (a build without `libavcodec` needs one instead). See
+//! `ffmpeg` to be found. See
 //! `docs/architecture/adr/0006-no-copyrighted-content.md`.
 //!
 //! ```sh
@@ -138,10 +138,9 @@ fn read_logo_reel(image: &Path) -> Vec<u8> {
 const NO_FFMPEG: &str = "OAG_TEST_NO_FFMPEG";
 
 /// Runs this test again in a process whose `PATH` holds nothing, and says
-/// whether this process is that copy. A build without `libavcodec` has only the
-/// executable, so it carries on as it is.
+/// whether this process is that copy.
 fn without_ffmpeg() -> bool {
-    if !oag_music::inprocess::AVAILABLE || std::env::var_os(NO_FFMPEG).is_some() {
+    if std::env::var_os(NO_FFMPEG).is_some() {
         return true;
     }
     let empty = oag_testdata::scratch::dir("container-audio-no-ffmpeg-path");

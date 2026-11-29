@@ -300,7 +300,7 @@ fn the_slot_lengths_are_the_bitstreams_own_frame_boundaries() {
         let blob = read(&image, path);
         let parsed = ipf::parse(&blob).unwrap_or_else(|e| panic!("{path}: {e}"));
 
-        // The same wrapper `movie::child` writes: ffmpeg's `ipum`
+        // ffmpeg's `ipum`
         // header, then the frames end to end with the slots removed.
         let bitstream = parsed.bitstream();
         let mut wrapped = Vec::with_capacity(16 + bitstream.len());

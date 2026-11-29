@@ -86,17 +86,14 @@ is `16` in both files, so "alignment" is inferred from check 3 rather than seen
 varying; a third file with a different value would settle it. The twelve zero
 bytes at `+0x14` are likewise unexplained rather than known to be padding.
 
-## The payload is IPU, and that is what decodes it
+## The payload is IPU
 
 The bitstream is not an MPEG program stream and has no start-code framing at the
-top level, so `ffmpeg` cannot read an `.IPF` as it reads an `.PSS`. What it can
-read is Sony's own `.IPU`: `ffmpeg` carries both an `ipu` demuxer and an `ipu`
-decoder, and the payloads go straight through them once the slot framing is
-removed and its 16-byte `ipum` header is put on.
-
-That wrapper is `ffmpeg`'s, not Wipeout's, which is why it is built in
-[`oag_video::ipf::ipum`](../../crates/video/src/ipf.rs) rather than in
-`oag-formats`:
+top level. It is Sony's `.IPU`: FFmpeg has an `ipu` decoder, and the game feeds
+it one slot per packet through `libavcodec`. The `ffmpeg` executable, the
+reference the ground truth compares against, reads the same payloads once the
+slot framing is removed and a 16-byte `ipum` header of its own is put on
+(`crates/game/tests/movie_ground_truth.rs`):
 
 ```text
 +0x00  u8[4]   "ipum"

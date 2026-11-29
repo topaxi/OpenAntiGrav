@@ -82,8 +82,7 @@ pub(super) fn open(
     // see `docs/formats/bik.md#the-audio-is-inside-the-video-file`. Only
     // `intro.mp4` of the 26 carries a track at all
     // ([`oag_video::mp4::Header::audio`]). `ensure_source` writes the
-    // `{key}.mp4` file the audio route reads, the same one the `ffmpeg`
-    // executable reads for the picture where it decodes.
+    // `{key}.mp4` file the audio route reads.
     let audio = match &header.audio {
         None => None,
         Some(track) => match super::source_file::ensure_source(cache_dir, key, "mp4", blob) {
@@ -116,13 +115,7 @@ pub(super) fn open(
         return Ok(movie(None, Some("--no-video was given".to_string())));
     }
 
-    match pictures(
-        blob,
-        key,
-        cache_dir,
-        extent.limit(header.frame_count),
-        watch,
-    ) {
+    match pictures(blob, key, extent.limit(header.frame_count), watch) {
         Ok(frames) => Ok(movie(Some(frames), None)),
         Err(reason) => Ok(movie(None, Some(format!("{reason:#}")))),
     }

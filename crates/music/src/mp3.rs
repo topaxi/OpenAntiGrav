@@ -2,15 +2,9 @@
 //!
 //! The counterpart of [`crate::at3`] for the other container this project
 //! plays, and deliberately a much smaller module: `symphonia` does the work,
-//! where ATRAC3+ has no Rust decoder at all and has to go out to `ffmpeg`.
-//!
-//! # Why this one does not go through `ffmpeg`
-//!
-//! `ffmpeg` is what we reach for when there is nothing to implement against and
-//! no light dependency to take: the video path, and ATRAC3+ where the build has
-//! no `libavcodec`. MP3 is neither. Decoding it here means **Wipeout HD's music
-//! plays on a machine with no `ffmpeg` installed**, on every target including
-//! web, which is a real difference to a player rather than a tidiness argument.
+//! where ATRAC3+ has no Rust decoder and takes FFmpeg's `libavcodec`
+//! ([`crate::inprocess`]). MP3 decodes in pure Rust on every target, web
+//! included.
 //!
 //! # And no cache, for the same reason
 //!
