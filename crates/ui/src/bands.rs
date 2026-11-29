@@ -3,11 +3,10 @@
 //! The front end places its widgets in the title's own grid and the renderer centres that grid
 //! in the window, which alone leaves a window taller than the grid's display shape with bands
 //! above and below the picture. Here the grid is extended by the rows the window shows beyond
-//! it: what
-//! sits at the top of the grid moves up to the window's edge, what sits at the bottom moves
-//! down to it, a picture covering the whole grid grows to cover the window, and everything
-//! between stays where the grid put it. The race load's fly-by panel does the same with the
-//! same measure ([`extra_rows`], `docs/gameplay/race-intro.md`).
+//! it: what sits at the top of the grid moves up to the window's edge, what sits at the bottom
+//! moves down to it, a picture covering the whole grid grows to cover the window, and
+//! everything between stays where the grid put it. The race load's fly-by panel does the same
+//! with the same measure ([`extra_rows`], `docs/gameplay/race-intro.md`).
 //!
 //! **Chosen, not measured** (the originals ran at one shape). See
 //! `docs/ui/taller-windows.md`.
