@@ -467,13 +467,9 @@ OAG_HINTS_ESC_QUITS = { text = ", escape quits", human = false }
 OAG_LOADING_READING_ARCHIVES = { text = "READING THE ARCHIVES", human = false }
 OAG_LOADING_GENERIC = { text = "LOADING", human = false }
 OAG_LOADING_READY = { text = "READY", human = false }
-OAG_LOADING_TRANSCODING_MOVIES = { text = "TRANSCODING MOVIES", human = false }
 OAG_LOADING_LOADING_MOVIES = { text = "LOADING MOVIES", human = false }
 OAG_LOADING_CONVERTING_ASSETS = { text = "CONVERTING ASSETS", human = false }
-OAG_LOADING_STEP_CACHED = { text = "already converted, reading the cache", human = false }
 OAG_LOADING_STEP_DECODING = { text = "decoding", human = false }
-OAG_LOADING_STEP_TRANSCODING_TOTAL = { text = "transcoding - frame {done} of {total}", human = false }
-OAG_LOADING_STEP_TRANSCODING = { text = "transcoding - frame {done}", human = false }
 OAG_LOADING_COUNTING = { text = "counting what needs converting", human = false }
 OAG_LOADING_COUNTS_LOADED = { text = "{done} / {total} loaded", human = false }
 OAG_LOADING_COUNTS_CONVERTED = { text = "{done} / {total} converted", human = false }

@@ -31,8 +31,8 @@
 //! canary that keeps it - it fails with the name it could not find rather than
 //! leaving a pressing silently picture-less.
 //!
-//! It runs with `no_video`, so it never invokes `ffmpeg` and never writes a
-//! cache. What is tested is the sequencing and the data, not the transcode.
+//! It runs with `no_video`, so it decodes no picture. What is tested is the
+//! sequencing and the data.
 
 use std::path::{Path, PathBuf};
 
@@ -331,7 +331,7 @@ fn pures_second_boot_movie_is_the_one_the_disc_plays() {
 fn pures_second_movie_declares_sound() {
     for (label, image) in images() {
         let loaded = load(&image);
-        // A data assertion, so it needs no transcode: the widget playing this
+        // A data assertion, so it needs no decode: the widget playing this
         // movie carries `sound="true"`, which is what makes wiring its own track
         // correct rather than a guess. `no_video` means nothing was decoded, so
         // the PCM itself is absent here by construction.

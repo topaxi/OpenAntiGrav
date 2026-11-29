@@ -30,9 +30,9 @@ use std::sync::RwLock;
 /// One of the two executables the game starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tool {
-    /// Decodes music and transcodes movies.
+    /// Decodes music and movies where the build links no `libavcodec`.
     Ffmpeg,
-    /// Reads a raw MPEG-2 program stream's size and rate, and the prefetch check.
+    /// Ships beside `ffmpeg`; the ground-truth tests read stream facts with it.
     Ffprobe,
 }
 

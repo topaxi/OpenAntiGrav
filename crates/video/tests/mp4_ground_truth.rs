@@ -9,14 +9,11 @@
 //!     -E 'test(/^mp4_ground_truth::/)'
 //! ```
 //!
-//! # Container only - no transcode here
+//! # Container only - no picture here
 //!
 //! Every check below is `parse`/`top_level_boxes` against real bytes: no
-//! `ffmpeg`, no AV1 cache, no picture. The transcode - proving the cache
-//! decodes to an actual frame rather than a black one - is
-//! `crates/game/tests/mp4_movie_ground_truth.rs`, kept apart so this file's
-//! 26-file sweep stays seconds rather than the minutes a 47 MB lossless AV1
-//! encode costs.
+//! `ffmpeg`, no picture. Every picture against `ffmpeg`'s is
+//! `crates/game/tests/movie_ground_truth.rs`.
 //!
 //! [`every_mp4_on_the_disc_reads_its_own_header`] is the survey: 26 files,
 //! three arithmetic invariants each, mirroring what

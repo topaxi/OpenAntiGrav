@@ -1,14 +1,9 @@
-//! Wipeout 2048's `.mp4` movies: ISOBMFF, handed to `ffmpeg` whole.
+//! Wipeout 2048's `.mp4` movies: ISOBMFF.
 //!
-//! The fourth console and the fifth container, and it arrives with the same
-//! shape `.bik` did: the header is read by [`oag_video::mp4`] and everything
-//! after that is the cache
-//! [ADR-0008](../../../../docs/architecture/adr/0008-av1-movie-cache.md)
-//! already built. Like [`super::bink`] and unlike the `.PMF` and `.IPF`
-//! paths, nothing here demuxes: `ffmpeg` reads the container itself, so the
-//! transcode input is the disc's own bytes unaltered.
+//! The header is read by [`oag_video::mp4`], the video track's samples are cut
+//! into packets by [`oag_video::packets`] and decoded by [`super::pictures`].
 //!
-//! # Why `ffmpeg` and not a decoder in the workspace
+//! # Why FFmpeg and not a decoder in the workspace
 //!
 //! The codec here is H.264 (every file) and, on `intro.mp4` alone, AAC -
 //! [ADR-0024](../../../../docs/architecture/adr/0024-in-process-codecs-and-ffmpeg-as-a-last-resort.md)'s
@@ -25,26 +20,23 @@
 //!   invent, and a wrong decoder for either fails as plausible-looking noise,
 //!   the exact failure mode the rule exists to keep out of category 2.
 //! - **Category 3 it is**, the same conclusion `.bik` reached, derived fresh
-//!   for a different codec pair rather than assumed because the pipe already
-//!   exists.
+//!   for a different codec pair: FFmpeg's H.264 decoder, linked in process
+//!   (ADR-0101).
 //!
 //! The **container** is a different question from the codec and is read by
 //! [`oag_video::mp4`] - see that module's own "Why hand-rolled, and why the
 //! container is not the codec" section for why hand-reading eight box types
 //! was chosen over a pure-Rust ISOBMFF demuxer that does exist to take
-//! instead. That is what buys a machine with no `ffmpeg` a correct frame
-//! count, size and rate off any of the 26 files, same as `.bik`.
+//! instead. That is what buys a build with no decoder a correct frame count,
+//! size and rate off any of the 26 files, same as `.bik`.
 
 use super::*;
 use log::warn;
 
-/// Makes an MP4 file's frames available, transcoding if it must.
+/// Opens an MP4 file and a decoder for its pictures.
 ///
 /// Every number in the returned [`Movie`] comes off the container's own
-/// header rather than from `ffprobe` - see [`bink::open`]'s own doc for why
-/// that is worth stating: a machine with no `ffmpeg` still gets a correct
-/// frame count, size and rate, so the sequencing stays faithful and only the
-/// picture is missing.
+/// header, as [`bink::open`]'s does.
 pub(super) fn open(
     blob: &[u8],
     key: &str,
@@ -89,10 +81,9 @@ pub(super) fn open(
     // **AAC is inside the container**, the same shape `.bik`'s own audio is -
     // see `docs/formats/bik.md#the-audio-is-inside-the-video-file`. Only
     // `intro.mp4` of the 26 carries a track at all
-    // ([`oag_video::mp4::Header::audio`]). `ensure_source` writes the same
-    // `{key}.mp4` file `transcode` hands to `ffmpeg` for the picture -
-    // written here too so a video-cache hit does not leave the audio route
-    // with nothing to read.
+    // ([`oag_video::mp4::Header::audio`]). `ensure_source` writes the
+    // `{key}.mp4` file the audio route reads, the same one the `ffmpeg`
+    // executable reads for the picture where it decodes.
     let audio = match &header.audio {
         None => None,
         Some(track) => match super::child::ensure_source(cache_dir, key, "mp4", blob) {

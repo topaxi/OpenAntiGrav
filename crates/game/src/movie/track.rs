@@ -85,7 +85,7 @@ enum MovieAudioKind {
 /// Held rather than decoded on the spot because the ATRAC3+ decode costs time
 /// and lands in a **different** cache from the one the pictures use -
 /// see [`oag_source::cache::default_audio_cache_dir`] - and [`super::open`] is given
-/// only the movie cache. Keeping the two apart is also what lets `--prefetch`
+/// only the movie directory. Keeping the two apart is also what lets `--prefetch`
 /// and the viewer open a movie without ever paying for its sound. The PS2 path
 /// has no such cost to defer - see [`MovieAudioKind::Pcm`] - but is held the
 /// same way regardless, so [`crate::boot::load_movie_sound`] has one
@@ -399,9 +399,7 @@ pub(super) fn pss_audio(demuxed: &pss::Demuxed, key: &str) -> Option<MovieAudio>
 /// none.
 ///
 /// `source` is the cached copy of the container's own bytes -
-/// [`super::bink::open`] ensures it exists (writing it if a video-cache hit
-/// skipped the write `super::bink::transcode` would otherwise have done)
-/// before calling this.
+/// [`super::bink::open`] ensures it exists before calling this.
 ///
 /// **Track 0, and said so whenever there is a choice.**
 /// [`oag_video::bik::Header::audio`] carries the file's own track order, and

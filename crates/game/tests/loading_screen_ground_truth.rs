@@ -503,7 +503,7 @@ fn features_lie_inside_their_panel(assets: &Assets, style: &str) {
 /// `oag_title::Loading` was meant to leave the one title that had a loading
 /// screen exactly where it was.
 /// The mode icon's clip for a single race is on the disc in both stylings,
-/// and is a square Bink file the movie cache can make frames of.
+/// and is a square Bink file the movie path can decode.
 /// Dropping `FeatureStyle::mode_icons` or the read in `Assets::load` leaves
 /// `mode_icons` empty and fails here.
 #[test]

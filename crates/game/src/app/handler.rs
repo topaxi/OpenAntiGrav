@@ -302,9 +302,9 @@ impl App {
             // there is no intro for the music to wait behind. The front end's
             // legs below start it from the tick loop instead, the moment the
             // sequence leaves its movie - see `Audio::start_music`. Here rather
-            // than back in `main` before the load, which used to run seconds of
-            // parsing and transcoding with the music already looping and no
-            // window yet on screen to account for it.
+            // than back in `main` before the load, which would run seconds of
+            // parsing with the music already looping and no window yet on
+            // screen to account for it.
             //
             // The race playlist, not `start_music`: `--race` has no menu to
             // play under a race, and no shell to return to (`escape` quits

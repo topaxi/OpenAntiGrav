@@ -43,8 +43,8 @@ const FILES: [(&str, u32, u32, usize); 2] = [
     ("DATA/MOVIES/BG640.IPF", 640, 448, 270),
 ];
 
-/// Frames the decode half converts. Small enough that the lossless AV1 encode
-/// stays quick; the container half covers every frame of both files.
+/// Frames the decode half plays; the container half covers every frame of both
+/// files, and `movie_ground_truth.rs` every picture.
 const DECODE_FRAMES: usize = 8;
 
 fn image() -> Option<PathBuf> {

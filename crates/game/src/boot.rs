@@ -182,12 +182,9 @@ pub fn load(options: &Options) -> Result<Boot> {
 
 /// Everything a window needs before it can draw anything at all.
 ///
-/// **The cheap half of the boot**, and cheap is measured rather than hoped:
-/// 0.05 s of the 4.93 s a `native-video` boot of the EU disc takes, the rest
-/// of it being the two movies in [`load_media`]. That ratio is the whole
-/// reason the line is here - a phase this short can run before the event loop
-/// with nobody noticing, and everything after it can run under a loading
-/// screen.
+/// **The cheap half of the boot**: everything but the movies and their sound
+/// in [`load_media`]. A phase this short can run before the event loop with
+/// nobody noticing, and everything after it can run under a loading screen.
 ///
 /// Carries no [`oag_assets::Archives`]: [`load_shell`] hands those back
 /// separately, because the next phase takes them onto a worker thread and
@@ -396,8 +393,8 @@ pub struct Media {
     pub report: Vec<String>,
 }
 
-// Same reasoning as [`Shell`]'s and [`Boot`]'s: the three movies are hundreds
-// of megabytes of decoded picture on a `native-video` build.
+// Same reasoning as [`Shell`]'s and [`Boot`]'s: the movies carry megabytes of
+// packets and decoded sound.
 impl std::fmt::Debug for Media {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Media")
@@ -1026,8 +1023,7 @@ pub fn load_shell(
     ))
 }
 
-/// Loads the movies and the intro's sound. **The slow half**, by a factor of a
-/// hundred on a `native-video` build - see [`Shell`].
+/// Loads the movies and the intro's sound. **The slow half** - see [`Shell`].
 ///
 /// Takes the archives by value because this is what runs on a worker thread
 /// while a window is already up, and a half-loaded boot is not something two

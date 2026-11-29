@@ -436,7 +436,7 @@ fn every_ps2_ship_s_texture_set_is_found_by_directory_position() {
 /// both the intro (`INTRO512.PSS`) and the backdrop (`BG512.IPF`) are loose in
 /// the ISO filesystem and both now decode, so what this checks is that the PS2
 /// answers with a movie that came from *there* rather than from a WAD: no PSMF
-/// header, real metadata even under `--no-video` (which does not transcode a
+/// header, real metadata even under `--no-video` (which does not decode a
 /// single frame), and the report naming the loose file. See
 /// `docs/formats/ipf.md` and `docs/ps2/pulse-disc-layout.md`.
 ///
@@ -462,7 +462,7 @@ fn the_ps2_front_end_either_boots_or_says_what_it_could_not_find() {
         cache: oag_source::cache::default_cache_dir(),
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(1),
-        // No transcode: this is about what is found, not about ffmpeg.
+        // No decode: this is about what is found, not about the picture.
         no_video: true,
         find_texture_packs: None,
     };

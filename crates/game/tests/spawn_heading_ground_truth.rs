@@ -472,7 +472,7 @@ fn a_source_is_swept_for_stale_slots(
         cache: oag_testdata::scratch::cache("spawn-heading-ground-truth"),
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(1),
-        // Every assertion here is about a spawn; nothing pays for a transcode.
+        // Every assertion here is about a spawn; nothing pays for a decode.
         no_video: true,
         find_texture_packs: None,
     })

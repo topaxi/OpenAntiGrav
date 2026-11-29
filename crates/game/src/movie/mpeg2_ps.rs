@@ -1,25 +1,14 @@
-//! The PS2's loose `.PSS` movies: a raw MPEG-2 program stream, handed to
-//! `ffmpeg` whole.
+//! The PS2's loose `.PSS` movies: a raw MPEG-2 program stream.
 //!
-//! Split out of `movie.rs` under the 1,000-line rule in
-//! `scripts/check-file-size.py`; a move, with no behaviour change, and the
-//! renames are the two below. What holds it together is the thing that makes
-//! this container different from the other three: **`ffmpeg` reads it by
-//! itself**. A `.PMF` and an `.IPF` are demuxed here first - by
-//! [`oag_video::pmf`] and [`oag_video::ipf`] - and only their elementary
-//! streams reach the transcoder, so those paths stay in `movie.rs` beside the
-//! machinery they share. This one and [`super::bink`] hand the video over
-//! unaltered, container and all - but not the audio: `ffmpeg`'s own `mpegps`
-//! demuxer never reports a track on this container, so [`oag_video::pss`]
-//! demuxes `private_stream_1` here first, the same split `.PMF` draws between
-//! `ffmpeg` for the picture and this crate for the sound.
+//! The video stream is demuxed and cut into pictures by [`oag_video::packets`]
+//! and decoded by [`super::pictures`]; its size, rate and picture count are
+//! read off the stream itself ([`probe`]), since the container carries no
+//! header. The audio is a separate walk: [`oag_video::pss`] demuxes
+//! `private_stream_1`, which FFmpeg's own `mpegps` demuxer never reports on
+//! this container.
 //!
-//! Two names are shorter here than they were in `movie.rs`, and both shadow
-//! something in the parent that `use super::*` brings in: [`open`] against
-//! [`super::open`], which is the dispatcher that calls this one, and
-//! [`transcode`] against [`super::transcode`], which is the H.264 path. The
-//! module qualifies them at every call site, which is why they can afford to
-//! be short.
+//! [`open`] shadows [`super::open`], the dispatcher that calls it, and is
+//! qualified at every call site.
 
 use oag_video::pss;
 
@@ -32,14 +21,11 @@ use super::*;
 /// `docs/ps2/pulse-disc-layout.md`.
 pub(super) const START_CODE: [u8; 4] = [0x00, 0x00, 0x01, 0xba];
 
-/// Makes a raw MPEG-2 program stream's frames available, transcoding if it
-/// must.
+/// Opens a raw MPEG-2 program stream and a decoder for its pictures.
 ///
-/// This is the PS2's loose `.PSS` movies: no PSMF wrapper, no separate video
-/// demux step - `ffmpeg` reads the whole program stream itself, container and
-/// all. The audio is a separate walk: see [`pss_track_audio`]. Width, height
-/// and frame rate come from `ffprobe` (see [`probe`]) rather than a header,
-/// because there is no header to read them from.
+/// Width, height, frame rate and picture count come off the video stream
+/// ([`probe`]), because there is no header to read them from. The audio is a
+/// separate walk: see [`pss_track_audio`].
 pub(super) fn open(
     blob: &[u8],
     key: &str,
