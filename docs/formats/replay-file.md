@@ -70,8 +70,8 @@ too (`oag.detonator-pulse`); an online room's recording lists what the room list
 for a message. The load fills them (`Options::find_race_mods`, hashed on the load thread) and
 `Race::start_recording` writes them.
 
-**Rebuild** (`oag_game::mods::race_mods::mount_for_replay`: WATCH, WATCH REPLAY, a dropped file or
-screenshot, `--from-png`): each listed entry is found by content hash among every installed mod,
+**Rebuild** (`oag_game::mods::race_mods::mount_for_replay`: WATCH, an end menu's WATCH REPLAY
+(offered after a local race only), a dropped file or screenshot, `--from-png`): each listed entry is found by content hash among every installed mod,
 on or off, and mounted, with the mods that are on and change no race. A mod that is on, changes a
 race and is not listed is left out, since the recorded race ran without it. A network race's
 recording mounts them as the room did (`Layering::for_network`). The recorded simulation modules
