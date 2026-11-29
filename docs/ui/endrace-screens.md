@@ -383,7 +383,9 @@ countdown frame, wall time):
 
 Headless frames run unthrottled; on screen the load also holds the loading screen's 15-frame fade
 (`oag_game::loading::FADE_FRAMES`), which is gone with it. The race itself is one frame of 20 ms
-(Pulse) and 65 ms (HD) on the frame thread: the race started and one frame warmed.
+(Pulse) and 65 ms (HD) on the frame thread: the race started and one frame warmed. One wait the loading screen used to hide: on a forked circuit the AI's speed plans are learned
+again on a thread, and the first tick waits for them. The pre-race flyby covers it; with it
+skipped at once (`--no-intro`, Pulse `07_Track`) the grid stood 0.6 s before its first tick.
 
 `replay_viewer_ground_truth::race_again::*` (Pulse PSP EU and HD/Fury EU) holds a race run again
 against the same game made to load (`OAG_RACE_AGAIN_LOADS`): the same state hash on each of the
