@@ -6,6 +6,10 @@ no title ships one. When it appears, and what a row that will not open says, is
 in [oag-game](../tools/oag-game.md). This page is how it looks and where its
 pictures come from.
 
+On a window taller than 480:272 the heading is on the top edge and the key hints on the bottom
+edge, with their click rects; the cards or list stay put and the on-screen keyboard is not moved
+([taller-windows.md](taller-windows.md)).
+
 ## Cards (the default)
 
 One card per title, drawn from the title's own system art: the picture the

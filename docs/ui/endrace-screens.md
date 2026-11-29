@@ -22,6 +22,10 @@ read and drawn** - see ["Wipeout HD/Fury: `Results`/`Menu`, off a completely
 different file"](#wipeout-hdfury-results-menu-off-a-completely-different-file)
 below.
 
+On a window taller than the grid, the top bar and `BigTopText` sit on the top edge, the footer
+strips and the `Confirm` prompt on the bottom edge, the dimming covers the window and the table
+stays where it is: [taller-windows.md](taller-windows.md).
+
 ## Why this draws inside `Stage::Race`, not `Stage::Menu`
 
 The reference frames (`results-01..03.png`) show the three screens over a

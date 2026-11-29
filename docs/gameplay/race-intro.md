@@ -125,7 +125,9 @@ viewport closes, and the HUD arrives over a panel still a third visible. Scratch
 
 **Chosen, not measured** (the original ran at one aspect, so no confidence score). On a window
 taller than the authored shape the top bar (name) is flush to the top edge and the bottom bar
-(paragraph) to the bottom edge, each drawn against a 480:272 viewport at that edge. On a wider
+(paragraph) to the bottom edge, each moved by the rows the window shows beyond the grid
+(`oag_ui::bands::extra_rows`, the measure every front-end screen moves its chrome by;
+[taller-windows.md](../ui/taller-windows.md)). On a wider
 window the bars extend to the window's edges: `hex_bg.mip` is a 32x16 tile already drawn as a
 repeating `TiledSprite` (16 units wide here), so the black fill and the tile repeat outward in
 whole tiles (the hexagon phase holds), each half of the white rule stretches to the new edge, and
@@ -133,7 +135,9 @@ the name and paragraph stay where the disc put them. At 480:272 the result is by
 before. Code: `DrawLists::extend_width`, `frame_bottom` and `Overlay::draw`. Checked with
 `--race --intro-ticks 90` under `aspect = "free"` at 1080x1440 and 1024x768 (flush), 2560x1080
 (repeating) and 480x272 (unchanged); with the default `psp` aspect the viewport is already the
-authored shape and nothing changes. Pulse PSP and PS2 share this one definition; the panel is read
+authored shape and nothing changes. Moving the bars by `extra_rows` rather than drawing them
+into two edge viewports gives the same picture at 1080x1440 and 480x272 and differs only by
+sub-pixel rounding at 1024x768 (2026-11-29). Pulse PSP and PS2 share this one definition; the panel is read
 off a PSP disc only, and HD, Omega and 2048 do not use this path.
 
 ## Other titles (census 2026-10-07)

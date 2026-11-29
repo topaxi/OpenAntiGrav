@@ -1,0 +1,88 @@
+# A screen on a window taller than its grid
+
+Every front-end screen is laid out in its title's own grid (480x272 on the PSP, 640x448 shown as
+16:9 on the PS2, 1920x1080 on HD and Omega, 960x544 on 2048), and the renderer fits that grid into
+the window without distortion. On a window taller than the grid the picture used to be centred
+with an empty band above and below it. Now the chrome reaches the window's edges.
+
+**Chosen, not measured** (the originals ran at one shape, so there is no confidence score). The
+maintainer asked on 2026-11-28 that "the top and bottom should be properly aligned with the top and
+bottom of the actual viewport"; the rule below is how that was done. Code: `oag_ui::bands`.
+
+## The rule
+
+`extra_rows` is the number of grid rows the window shows above the grid, and again below it. A
+window within 1 % of the grid's display shape counts as that shape: the default `psp` aspect is
+30:17, which is 0.7 % taller than the 16:9 grids, and those must not move.
+
+| Part of the screen | On a taller window |
+| --- | --- |
+| A picture or fill covering the whole grid (backdrop, dim, background movie) | grows over the window: a flat fill stretches, a picture scales uniformly about the middle and its sides are cropped |
+| The frame's marks, a screen's title, the footer legend, ticker and prompts | move to the top or bottom edge by where they sit |
+| The footer prompts an XML screen draws among its own widgets (end-race, campaign, pickers) | move down (`Layers::footer_in_body`) |
+| Content: lists, tables, panels, craft previews, headlines | stay where the grid put them |
+
+The chrome lines come from the frame itself: the bottom of the marks hung on the grid's top edge,
+and the top of those in its lower half (`Frame::content_bottom`, 236 of 272 on Pulse). A screen
+drawn without a frame uses the outer 12 % of the grid. The title, the footer and the marks keep
+their own margin to the edge they move to, so the screen at 4:3 has the same top and bottom
+spacing as at 480:272. The spare rows end up between the content and the chrome.
+
+**Content stays put on purpose.** A results table with eight rows reaches into the footer's rows
+(its last rule sits at 252 of 272); moving by position would tear a row off its table, so only
+what a screen names as chrome moves. The shift is made on the draw list in grid units, so what
+reads positions off the drawn list (the footer's click rects) follows it, and rows and pickers that
+hit-test against their own model do not move.
+
+The shift is applied by `Layers::flatten`/`zoomed` once `Skin::set_reach` has said what the window
+is: `MenuStage::render`, the end-race runtime, the loading screen, the disc chooser and the
+headless `--menu-page` captures set it. The race load's [fly-by panel](../gameplay/race-intro.md)
+uses the same `extra_rows` with its own split into two bars, and the loading wave is drawn in a
+viewport of the screen's shape flush with the bottom (`bottom_viewport`).
+
+## Which settings show a band at all
+
+Measured 2026-11-29 with `--menu-page endrace-results --size 960x720` on Pulse PSP (EU):
+
+| `[display] aspect` | Before | Now |
+| --- | --- | --- |
+| `free` | 88 rows of black above and below | none |
+| `ps2` (4:3) | 88 | none |
+| a taller `w:h`, e.g. `4:5` | 197 | none |
+| `psp` (the default) | 88 | 88 |
+| `wide` (16:9) | 90 | 90 |
+
+Under `psp` and `wide` the whole picture is boxed by the player's own choice of shape
+(`oag_display::display::viewport`), which no screen can undo.
+
+## Census (2026-11-29)
+
+Each page at 960x720 with `aspect = "free"`, read by eye. "Fills": nothing but background reaches
+the edges and the chrome is on them. "Boxed": a band the screen does not draw in.
+
+| Screens | Before | Now |
+| --- | --- | --- |
+| Pulse PSP and PS2: menus, pickers, campaign, end-race (Results of every mode, split, Rewards, Menu), pause, loading | boxed | fills |
+| Pure: menus, pickers, loading | boxed | fills |
+| HD: menus, pickers, campaign | backdrop fills, widgets boxed | chrome on the safe-area edges |
+| Omega: menus, pickers, campaign | backdrop fills, widgets boxed | fills |
+| 2048: this build's menu pages (black) | boxed (invisible) | title on the top edge |
+| Loading screens of every title | boxed | background fills; the Pulse wave on the bottom edge |
+| Disc chooser | boxed | fills |
+| Pause screens of HD and Pure | centred panel over a full-window dim | unchanged, nothing at the edges to move |
+| HD end-race, 2048 end-race touch pages | centred card | unchanged |
+| 2048's disc front end (`TitleScreen`, `GameModeChoice`) | boxed | **still boxed** |
+| HD and Omega laid-out loading screens' own chrome | centred | background fills; the chrome stays centred |
+| Pulse boot screens and Language Selection | black on black | unchanged |
+
+Two things the census found that this change did not cause: Pure's Team and Track Selection lists
+run past their footer, and a Pulse split rewards panel clips a five-digit loyalty total on the right.
+
+## Verification
+
+- `oag-game taller_window_ground_truth` (disc-backed): the Pulse results' top bar and footer at
+  4:3 sit where they sit at 480:272, and the live main menu and results over a finished race reach
+  the edges.
+- `oag-ui bands::tests`: no 16:9 or 30:17 grid moves in either shape's default viewport.
+- Pixel diff of every census page at 960x544 (960x540 for HD, Omega and PS2) against the build
+  before the change: identical.

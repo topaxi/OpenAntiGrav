@@ -46,6 +46,9 @@ not repeated. `docs/formats/race-campaign.md` and
 `crates/tables/src/race_campaign.rs` are the parser this reads its 236 cells
 through; nothing here re-derives that schema.
 
+On a window taller than the grid the screens' header, footer prompts and ticker sit on the
+window's edges and the hexes and detail panel stay put ([taller-windows.md](taller-windows.md)).
+
 ## What is authored, and where
 
 `Data\Plugins\PI001\GUI\CellMode_Definition.xml` in `Data.wad`, dictionary-

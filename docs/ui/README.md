@@ -41,6 +41,9 @@ The player's name and tag, and when they are asked for, are in
 [player-name.md](player-name.md). The attract demo an untouched main menu starts, and
 `--demo`/`--wallpaper`, are in [attract-demo.md](attract-demo.md).
 
+What a screen does on a window taller than its title's grid (chrome to the edges), with the
+census of every title's screens, is in [taller-windows.md](taller-windows.md).
+
 The languages this build adds on top of the disc's own, and the `human`
 flag on every string, are in [project-languages.md](project-languages.md).
 
