@@ -45,6 +45,7 @@ pub fn grid_draw_list(
     footer_overlay: &[Draw],
 ) -> Layers {
     let mut layers = Layers::behind(skin, frame, backdrop, race_behind);
+    layers.footer_in_body = true;
     let title = strings.get_or_id("FE_RACE_CAM").to_string();
     layers.push_title(skin, frame, title);
     layers.chrome.extend_from_slice(footer_overlay);
@@ -196,6 +197,7 @@ pub fn cell_draw_list(
     footer_overlay: &[Draw],
 ) -> Layers {
     let mut layers = Layers::behind(skin, frame, backdrop, race_behind);
+    layers.footer_in_body = true;
     let title = strings.get_or_id("FE_RACE_CAM").to_string();
     layers.push_title(skin, frame, title);
     layers.chrome.extend_from_slice(footer_overlay);

@@ -233,19 +233,26 @@ pub fn loading(
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("loading screen"),
     });
-    renderer.render(
-        &device,
-        &queue,
-        &mut encoder,
-        &view,
-        &screen.draw_list(options.phase, &options.progress, &atlas),
-        viewport,
-        None,
-    );
+    let mut list = screen.draw_list(options.phase, &options.progress, &atlas);
+    reach_viewport(&mut list, screen.space(), viewport);
+    renderer.render(&device, &queue, &mut encoder, &view, &list, viewport, None);
     draw_wave(&mut encoder, &view, &wave, viewport);
 
     let pixels = read_back(&device, &queue, encoder, &target, width, height)?;
     write_png(&options.path, width, height, &pixels)
+}
+
+/// Grows what covers the screen's grid (its backdrop) to cover a window taller than the grid
+/// (`oag_ui::bands`). Shared with the window's own loading stage so a capture cannot drift.
+pub fn reach_viewport(
+    list: &mut [oag_ui::frontend::Draw],
+    space: oag_display::space::Space,
+    viewport: (f32, f32, f32, f32),
+) {
+    let reach = oag_ui::bands::Reach::unframed(space, viewport);
+    for draw in list {
+        reach.content(draw);
+    }
 }
 
 /// Adds the wave's pass to `encoder`, over whatever is already in `view`.
@@ -282,6 +289,9 @@ pub fn draw_wave(
         occlusion_query_set: None,
         multiview_mask: None,
     });
+    // On a window taller than the screen the wave stays at the bottom edge, in the screen's
+    // own shape (`oag_ui::bands`).
+    let viewport = oag_ui::bands::bottom_viewport(oag_display::space::Space::PSP, viewport);
     pass.set_viewport(viewport.0, viewport.1, viewport.2, viewport.3, 0.0, 1.0);
     wave.draw(&mut pass);
 }

@@ -122,12 +122,25 @@ impl MenuStage {
             self.stats_atlas.as_ref(),
             self.pens,
         );
-        oag_ui_screens::campaign::footer::description_draws(
+        let mut draws = oag_ui_screens::campaign::footer::description_draws(
             layout,
             description,
             Some(since),
             &measure,
-        )
+        );
+        self.skin.reach().footer_draws(&mut draws);
+        draws
+    }
+
+    /// A prompt or message drawn over the page: its scrim grows to a taller window, and
+    /// whatever of it stands in the footer's band moves with the footer (`oag_ui::bands`).
+    #[must_use]
+    pub(super) fn over_reach(&self, mut draws: Vec<Draw>) -> Vec<Draw> {
+        let reach = self.skin.reach();
+        for draw in &mut draws {
+            reach.content(draw);
+        }
+        draws
     }
 
     /// The footer a picker carries: the `Confirm`/`Back` legend and the ticker,
@@ -158,9 +171,13 @@ impl MenuStage {
         list: Vec<Draw>,
         ticker_tips: &[String],
     ) -> (Vec<Draw>, TickerClip) {
-        let list: Vec<Draw> = list.into_iter().chain(self.nav_legend_overlay()).collect();
+        let reach = self.skin.reach();
+        let mut legend = self.nav_legend_overlay();
+        reach.footer_draws(&mut legend);
+        let list: Vec<Draw> = list.into_iter().chain(legend).collect();
         match self.ticker_overlay(ticker_tips) {
-            Some((draw, bounds)) => {
+            Some((mut draw, bounds)) => {
+                reach.footer_draws(std::slice::from_mut(&mut draw));
                 let index = list.len();
                 (
                     list.into_iter().chain(std::iter::once(draw)).collect(),

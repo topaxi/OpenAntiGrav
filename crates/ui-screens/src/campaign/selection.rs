@@ -575,6 +575,7 @@ pub fn draw_list(
 ) -> Layers {
     let chooser = model.chooser();
     let mut layers = Layers::behind(skin, frame, backdrop, race_behind);
+    layers.footer_in_body = true;
     layers.push_title(skin, frame, strings.get_or_id(TITLE_ID).to_string());
     layers.chrome.extend_from_slice(footer_overlay);
 

@@ -1,0 +1,132 @@
+use oag_display::space::Space;
+
+use super::*;
+use crate::frontend::{Align, Draw, Video};
+
+const PSP_4X3: (f32, f32, f32, f32) = (0.0, 0.0, 960.0, 720.0);
+
+fn reach(extra: f32) -> Reach {
+    Reach {
+        extra,
+        size: (480.0, 272.0),
+        header: 24.0,
+        footer: 236.0,
+    }
+}
+
+fn text(y: f32) -> Draw {
+    Draw::Text {
+        x: 10.0,
+        y,
+        scale: 1.0,
+        color: [1.0; 4],
+        border: None,
+        align: Align::Left,
+        text: String::from("x"),
+        wrap_width: None,
+    }
+}
+
+fn fill(rect: [f32; 4]) -> Draw {
+    Draw::Fill {
+        rect,
+        color: [1.0; 4],
+    }
+}
+
+fn rect_of(draw: &Draw) -> [f32; 4] {
+    match draw {
+        Draw::Fill { rect, .. } | Draw::Sprite { rect, .. } | Draw::Video { rect, .. } => *rect,
+        Draw::Text { x, y, .. } => [*x, *y, 0.0, 0.0],
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_window_of_the_grids_own_shape_or_wider_moves_nothing() {
+    for viewport in [
+        (0.0, 0.0, 480.0, 272.0),
+        (0.0, 0.0, 960.0, 544.0),
+        (0.0, 0.0, 1440.0, 816.0),
+        (0.0, 0.0, 1280.0, 720.0),
+        (0.0, 0.0, 2560.0, 1080.0),
+    ] {
+        assert_eq!(extra_rows(Space::PSP, viewport), 0.0, "{viewport:?}");
+    }
+}
+
+#[test]
+fn a_taller_window_shows_half_the_difference_above_and_half_below() {
+    // 960x720 fits the 480 wide grid at two pixels a unit: 360 rows, 88 of them beyond.
+    assert!((extra_rows(Space::PSP, PSP_4X3) - 44.0).abs() < 1.0e-3);
+    // The PS2's 640x448 grid is shown at 480:272, so its rows are stretched.
+    let ps2 = oag_display::space::Space {
+        size: (640.0, 448.0),
+        display_aspect: 480.0 / 272.0,
+    };
+    let want = (448.0 * (480.0 / 272.0) / (4.0 / 3.0) - 448.0) / 2.0;
+    assert!((extra_rows(ps2, PSP_4X3) - want).abs() < 1.0e-3);
+}
+
+#[test]
+fn chrome_moves_to_its_edge_and_content_stays() {
+    let reach = reach(44.0);
+    let mut top = text(19.0);
+    reach.chrome(&mut top);
+    assert_eq!(rect_of(&top)[1], -25.0);
+    let mut middle = text(50.0);
+    reach.chrome(&mut middle);
+    assert_eq!(rect_of(&middle)[1], 50.0);
+    let mut bottom = text(254.0);
+    reach.chrome(&mut bottom);
+    assert_eq!(rect_of(&bottom)[1], 298.0);
+}
+
+#[test]
+fn a_content_fill_in_the_footer_band_stays_with_its_table() {
+    let reach = reach(44.0);
+    // A full table's last rule, 252 of 272.
+    let mut rule = fill([0.0, 252.0, 240.0, 1.0]);
+    reach.content(&mut rule);
+    assert_eq!(rect_of(&rule), [0.0, 252.0, 240.0, 1.0]);
+    let mut prompt = text(254.0);
+    reach.content(&mut prompt);
+    assert_eq!(rect_of(&prompt)[1], 298.0);
+    // A heading high in the content is not chrome: it stays with what it heads.
+    let mut heading = text(10.0);
+    reach.content(&mut heading);
+    assert_eq!(rect_of(&heading)[1], 10.0);
+}
+
+#[test]
+fn a_full_grid_fill_stretches_and_a_full_grid_picture_scales() {
+    let reach = reach(44.0);
+    let mut dim = fill([0.0, 0.0, 480.0, 272.0]);
+    reach.content(&mut dim);
+    assert_eq!(rect_of(&dim), [0.0, -44.0, 480.0, 360.0]);
+    let mut picture = Draw::Video {
+        rect: [0.0, 0.0, 480.0, 272.0],
+        frame: 0,
+        position: 0,
+        source: Video::Backdrop,
+    };
+    reach.chrome(&mut picture);
+    let [x, y, w, h] = rect_of(&picture);
+    assert_eq!((y, h), (-44.0, 360.0));
+    // Uniform: the same factor both ways, centred.
+    assert!((w / 480.0 - h / 272.0).abs() < 1.0e-4);
+    assert!((x + w / 2.0 - 240.0).abs() < 1.0e-3);
+}
+
+#[test]
+fn a_layers_flatten_applies_the_reach_once() {
+    let mut layers = crate::menu::Layers {
+        chrome: vec![text(19.0)],
+        body: vec![text(100.0)],
+        ..Default::default()
+    };
+    layers.reach = reach(44.0);
+    let flat = layers.flatten();
+    assert_eq!(rect_of(&flat[0])[1], -25.0);
+    assert_eq!(rect_of(&flat[1])[1], 100.0);
+}

@@ -266,6 +266,8 @@ pub struct Skin {
     /// Whether the last input was a finger, so HD's list rows are drawn
     /// [`TOUCH_ROW_SCALE`] taller. See [`Self::set_touch_rows`].
     touch_rows: bool,
+    /// How far the screen reaches past its grid on a taller window. See [`Self::set_reach`].
+    reach: crate::bands::Reach,
 }
 
 /// How much taller (block height and pitch both) an HD list row is while the
@@ -274,6 +276,19 @@ pub struct Skin {
 pub const TOUCH_ROW_SCALE: f32 = 1.5;
 
 impl Skin {
+    /// Says how far the window being drawn reaches past this grid: every [`super::Layers`] built
+    /// from this skin afterwards carries it, and moves its chrome to the window's edges when it
+    /// is flattened. See [`crate::bands`].
+    pub fn set_reach(&mut self, reach: crate::bands::Reach) {
+        self.reach = reach;
+    }
+
+    /// What [`Self::set_reach`] last said, [`crate::bands::Reach::none`] before it.
+    #[must_use]
+    pub fn reach(&self) -> crate::bands::Reach {
+        self.reach
+    }
+
     /// Pairs a title's skin with the grid it authors in and the line height of
     /// the face the rows will actually be drawn in.
     ///
@@ -350,6 +365,7 @@ impl Skin {
             row_baseline: None,
             pulse_elapsed: 0.0,
             touch_rows: false,
+            reach: crate::bands::Reach::none(),
         }
     }
 
