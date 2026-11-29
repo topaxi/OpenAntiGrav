@@ -20,6 +20,7 @@ mod music_list;
 mod nav;
 mod navigation;
 mod pause;
+mod pin;
 mod pointer;
 mod queries;
 mod relabel;
