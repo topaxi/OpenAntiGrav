@@ -219,10 +219,7 @@ fn the_logo_reel_is_1080p_at_59_94_with_four_stereo_tracks() {
         "hd-logo-no-video",
         &cache_dir(),
         movie::Extent::Whole,
-        movie::Decode {
-            no_video: true,
-            ..movie::Decode::default()
-        },
+        movie::Decode { no_video: true },
         None,
     )
     .expect("opening it without decoding");

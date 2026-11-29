@@ -159,10 +159,7 @@ fn both_ipf_files_decode_through_the_movie_path() {
             &key,
             &cache,
             movie::Extent::Whole,
-            movie::Decode {
-                no_video: true,
-                ..movie::Decode::default()
-            },
+            movie::Decode { no_video: true },
             None,
         )
         .unwrap_or_else(|e| panic!("{path}: {e:#}"));

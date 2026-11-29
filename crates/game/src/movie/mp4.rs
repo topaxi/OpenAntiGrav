@@ -86,7 +86,7 @@ pub(super) fn open(
     // executable reads for the picture where it decodes.
     let audio = match &header.audio {
         None => None,
-        Some(track) => match super::child::ensure_source(cache_dir, key, "mp4", blob) {
+        Some(track) => match super::source_file::ensure_source(cache_dir, key, "mp4", blob) {
             Ok(source) => Some(track::mp4_audio(track, source, key)),
             Err(e) => {
                 warn!("{key}'s audio track could not be cached for decoding: {e:#}");
