@@ -7,17 +7,16 @@
 #   scripts/build-web-avcodec.sh OUT.wasm
 #
 # The FFmpeg tarball is the one crates/avcodec/build.rs pins (its URL and
-# SHA-256 are read from there). The C library is wasi-libc from the wasi-sdk
-# release below, with its compiler-rt builtins, both checked by hash; the
-# compiler is the host's clang with wasm-ld and llvm-ar. No Emscripten.
+# SHA-256 are read from there). The toolchain is the wasi-sdk release below,
+# checked by hash: its own clang, wasm-ld, llvm-ar, compiler-rt builtins and
+# wasi-libc, so a local build and CI's use the same compiler. No Emscripten.
 #
 # OAG_FFMPEG_TARBALL   the tarball, instead of downloading it (hash still checked)
 # OAG_FFMPEG_SOURCE_DIR an FFmpeg source tree of the player's own, unchecked and
 #                      never cached: the LGPL's relinking (docs/tools/web.md)
 # OAG_FFMPEG_CACHE_DIR keeps finished builds, keyed by every input
 #                      (default target/web-avcodec/cache)
-# OAG_WASI_DIR         where the sysroot and builtins are unpacked
-#                      (default target/web-avcodec/wasi)
+# OAG_WASI_DIR         where wasi-sdk is unpacked (default target/web-avcodec/wasi)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -32,8 +31,14 @@ export TMPDIR=$root/tmp
 
 wasi_release=wasi-sdk-34
 wasi_version=34.0
-sysroot_sha=9d813544eeebe38b7b8f2244ed591de46b6db812c6dd1a257ff9f0d2a905a2be
-builtins_sha=eee3e634dcf71aa22b1333391623cf5c9965a637dc428a27b1a858c026c587f1
+# The release's own SHA-256 per host (GitHub's asset digests, 2026-11-29).
+case "$(uname -s)-$(uname -m)" in
+  Linux-x86_64) wasi_host=x86_64-linux wasi_sha=b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4 ;;
+  Linux-aarch64) wasi_host=arm64-linux wasi_sha=f7e243dff54d60bcc576e94d6166b69f410f2500ae4a9ceef34315be10e77971 ;;
+  Darwin-arm64) wasi_host=arm64-macos wasi_sha=9c59398106b417f8f14913380fdf0097a8cc0ff4af9eb3ce0065a859e88d49e9 ;;
+  Darwin-x86_64) wasi_host=x86_64-macos wasi_sha=87d27fa8adc68dee59bfbf2e22a6d34ef717c34d6bf1d8af2a56fc929d9ce0eb ;;
+  *) echo "no pinned wasi-sdk for $(uname -s) $(uname -m)" >&2; exit 1 ;;
+esac
 wasi_url=https://github.com/WebAssembly/wasi-sdk/releases/download/$wasi_release
 
 ffmpeg_url=$(sed -n 's/^ *const URL: &str = "\(.*\)";$/\1/p' crates/avcodec/build.rs)
@@ -57,7 +62,7 @@ configure_args=(
 exports=(oag_av_strerror oag_av_open oag_av_send oag_av_receive_audio oag_av_open_video
   oag_av_send_video oag_av_flush oag_av_receive_video oag_av_close malloc free)
 
-for tool in clang wasm-ld llvm-ar llvm-ranlib llvm-nm curl make tar; do
+for tool in curl make tar node; do
   command -v "$tool" >/dev/null || { echo "$tool is needed to build oag_av.wasm" >&2; exit 1; }
 done
 
@@ -69,31 +74,30 @@ fetch() { # url sha256 file
   echo "$2  $3" | sha256sum -c --status || { echo "$3 does not match its pinned SHA-256" >&2; exit 1; }
 }
 
-sysroot=$wasi/wasi-sysroot-$wasi_version
-builtins=$wasi/libclang_rt-$wasi_version/wasm32-unknown-wasip1
-if [[ ! -f $sysroot/lib/wasm32-wasip1/libc.a || ! -f $builtins/libclang_rt.builtins.a ]]; then
-  fetch "$wasi_url/wasi-sysroot-$wasi_version.tar.gz" $sysroot_sha "$wasi/sysroot.tar.gz"
-  fetch "$wasi_url/libclang_rt-$wasi_version.tar.gz" $builtins_sha "$wasi/builtins.tar.gz"
-  # Only the one target's headers and libraries, of the 119 MB.
-  tar xzf "$wasi/sysroot.tar.gz" -C "$wasi" \
-    "wasi-sysroot-$wasi_version/include/wasm32-wasip1" "wasi-sysroot-$wasi_version/lib/wasm32-wasip1"
-  tar xzf "$wasi/builtins.tar.gz" -C "$wasi" "libclang_rt-$wasi_version/wasm32-unknown-wasip1"
-  rm -f "$wasi/sysroot.tar.gz" "$wasi/builtins.tar.gz"
+sdk=$wasi/wasi-sdk-$wasi_version-$wasi_host
+if [[ ! -x $sdk/bin/clang || ! -f $sdk/share/wasi-sysroot/lib/wasm32-wasip1/libc.a ]]; then
+  fetch "$wasi_url/wasi-sdk-$wasi_version-$wasi_host.tar.gz" "$wasi_sha" "$wasi/sdk.tar.gz"
+  rm -rf "$sdk"
+  # The compiler, linker and archiver with the libraries they load, the
+  # builtins, and the one target's sysroot: 236 MB of the release's whole.
+  p=wasi-sdk-$wasi_version-$wasi_host
+  wild=(--wildcards)
+  [[ $(uname -s) == Darwin ]] && wild=()  # bsdtar matches patterns unasked
+  tar xzf "$wasi/sdk.tar.gz" -C "$wasi" "${wild[@]}" \
+    "$p/bin/clang" "$p/bin/clang-[0-9]*" "$p/bin/clang.cfg" "$p/bin/wasm-ld" "$p/bin/lld" \
+    "$p/bin/llvm-ar" "$p/bin/llvm-ranlib" "$p/bin/llvm-nm" "$p/lib/libLLVM*" "$p/lib/libclang-cpp*" \
+    "$p/lib/libxml2*" "$p/lib/clang" "$p/share/wasi-sysroot/include/wasm32-wasip1" \
+    "$p/share/wasi-sysroot/lib/wasm32-wasip1"
+  rm -f "$wasi/sdk.tar.gz"
 fi
-# clang looks for the builtins under its resource directory: one of our own,
-# the host's headers beside the wasi-sdk builtins.
-resource=$wasi/resource
-mkdir -p "$resource/lib"
-ln -sfn "$(clang -print-resource-dir)/include" "$resource/include"
-ln -sfn "$builtins" "$resource/lib/wasm32-unknown-wasip1"
-cc=(clang --target=wasm32-wasip1 "--sysroot=$sysroot" -resource-dir "$resource")
+cc=("$sdk/bin/clang" --target=wasm32-wasip1 "--sysroot=$sdk/share/wasi-sysroot")
 
 build_ffmpeg() { # source dist
   local work=$root/work
   rm -rf "$work" "$2"
   mkdir -p "$work"
-  (cd "$work" && "$1/configure" --prefix="$2" --cc="${cc[*]}" --ar=llvm-ar --ranlib=llvm-ranlib \
-    --nm=llvm-nm "${configure_args[@]}" >configure.log) \
+  (cd "$work" && "$1/configure" --prefix="$2" --cc="${cc[*]}" --ar="$sdk/bin/llvm-ar" \
+    --ranlib="$sdk/bin/llvm-ranlib" --nm="$sdk/bin/llvm-nm" "${configure_args[@]}" >configure.log) \
     || { tail -30 "$work/configure.log" >&2; exit 1; }
   grep -q "^License: LGPL version 2.1 or later" "$work/configure.log" \
     || { echo "configure did not report an LGPL build" >&2; exit 1; }
@@ -116,7 +120,7 @@ if [[ -n ${OAG_FFMPEG_SOURCE_DIR:-} ]]; then
   dist=$root/own-dist
   build_ffmpeg "$(realpath "$OAG_FFMPEG_SOURCE_DIR")" "$dist"
 else
-  key=$( { echo "$ffmpeg_sha $wasi_release $(clang --version | head -1)"; printf '%s\n' "${configure_args[@]}"; } \
+  key=$( { echo "$ffmpeg_sha $wasi_release-$wasi_host"; printf '%s\n' "${configure_args[@]}"; } \
     | sha256sum | cut -c1-16)
   dist=$cache/ffmpeg-web-$key
   if [[ ! -f $dist/lib/libavcodec.a ]]; then
