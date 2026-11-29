@@ -390,7 +390,12 @@ against the same game made to load (`OAG_RACE_AGAIN_LOADS`): the same state hash
 first 700 ticks, after RESTART RACE and after RACE AGAIN from a campaign cell's end menu, with no
 `stage=loading`; two RACE AGAINs in a row keep the cell; a fresh seed keeps the field and both
 recordings rebuild it. Six frames from the flyby to tick 1,800 after RACE AGAIN, effects on, were
-byte-identical to the loaded race's on both titles. Carrying the finished race's world generator
+byte-identical to the loaded race's on both titles. After RESTART RACE, three frames out to tick
+1,005 were byte-identical too on Pure (PSP EU), Omega and 2048 (**ported**: both take the same
+path, checked by that comparison, not by a ground truth of their own; Omega's pause RESTART is
+`pause_menu_ground_truth::omega_screens`). Omega first died there on a wgpu validation error: its
+adaptation state lacked `COPY_DST`, which `Scene::start_over` writes, and WATCH REPLAY takes the
+same call. Carrying the finished race's world generator
 into the new one turns the end-menu tests red at tick 1; the restart tests stay green under it,
 because nothing has drawn from the generator by tick 1,500.
 
