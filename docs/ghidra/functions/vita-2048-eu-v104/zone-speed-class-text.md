@@ -58,7 +58,7 @@ Called once, from `FUN_8115c2d8` (`0x8115c982`). Per frame, with `param_1` the H
   places the next-class row beside the `ZonePlus` row `record[i-1].threshold - counter` below the current one
   (`+32.0` x, `-2.0` y, next record's name into `hud+0x568`). It stores `14 - i` into `hud+0x634` and returns.
 - **No zone gate.** Counter 0 matches the last record (`MSC_SVENOM`), so the original writes SUB-VENOM at zone 0 as
-  far as this reading goes; ours stays blank at zone 0 (the shared gate `Zone`/`Score` use). **Open**: no frame at
+  far as this reading goes; ours stays blank at zone 0 (the same gate the `Zone` number uses; `Score` is drawn). **Open**: no frame at
   zone 0 or 1 is on disk (`67-zone-grid.png` is named by two docs and is not in `data/reference/2048-hud/`).
 
 Not the grade ladder: `hud+0x634` here is a field of the HUD instance, a different object from the per-craft `+0x634`
