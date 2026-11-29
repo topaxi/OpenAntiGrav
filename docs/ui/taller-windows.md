@@ -28,6 +28,10 @@ drawn without a frame uses the outer 12 % of the grid. The title, the footer and
 their own margin to the edge they move to, so the screen at 4:3 has the same top and bottom
 spacing as at 480:272. The spare rows end up between the content and the chrome.
 
+Chrome starting up to 1 % of the grid's height above the footer line counts as footer: Pulse's
+tip ticker starts at 235 of 272, one unit above the bar it scrolls on. Content gets no such
+slack, because the eighth row of a full Eliminator table starts on the same line.
+
 **Content stays put on purpose.** A results table with eight rows reaches into the footer's rows
 (its last rule sits at 252 of 272); moving by position would tear a row off its table, so only
 what a screen names as chrome moves. The shift is made on the draw list in grid units, so what
@@ -57,20 +61,22 @@ Under `psp` and `wide` the whole picture is boxed by the player's own choice of 
 
 ## Census (2026-11-29)
 
-Each page at 960x720 with `aspect = "free"`, read by eye. "Fills": nothing but background reaches
-the edges and the chrome is on them. "Boxed": a band the screen does not draw in.
+Each page at 960x720 (4:3) and 1152x720 (16:10) with `aspect = "free"`, read by eye; the two
+shapes gave the same answer per row. "Fills": nothing but background reaches the edges and the
+chrome is on them. "Boxed": a band the screen does not draw in.
 
 | Screens | Before | Now |
 | --- | --- | --- |
 | Pulse PSP and PS2: menus, pickers, campaign, end-race (Results of every mode, split, Rewards, Menu), pause, loading | boxed | fills |
 | Pure: menus, pickers, loading | boxed | fills |
-| HD: menus, pickers, campaign | backdrop fills, widgets boxed | chrome on the safe-area edges |
+| HD: menus, pickers, campaign | backdrop fills, widgets boxed | chrome on the safe-area edges (the black above the Fury cloud is its art: `--fury-tint 0` leaves a plain black window) |
 | Omega: menus, pickers, campaign | backdrop fills, widgets boxed | fills |
 | 2048: this build's menu pages (black) | boxed (invisible) | title on the top edge |
 | Loading screens of every title | boxed | background fills; the Pulse wave on the bottom edge |
 | Disc chooser | boxed | fills |
-| Pause screens of HD and Pure | centred panel over a full-window dim | unchanged, nothing at the edges to move |
+| Pause screens of HD, Omega and Pure | centred panel over a full-window dim | unchanged, nothing at the edges to move |
 | HD end-race, 2048 end-race touch pages | centred card | unchanged |
+| End of a race on Pure and Omega (this build's results board) | centred panel over a full-window race | unchanged |
 | 2048's disc front end (`TitleScreen`, `GameModeChoice`) | boxed | **still boxed** |
 | HD and Omega laid-out loading screens' own chrome | centred | background fills; the chrome stays centred |
 | Pulse boot screens and Language Selection | black on black | unchanged |
@@ -84,5 +90,6 @@ run past their footer, and a Pulse split rewards panel clips a five-digit loyalt
   4:3 sit where they sit at 480:272, and the live main menu and results over a finished race reach
   the edges.
 - `oag-ui bands::tests`: no 16:9 or 30:17 grid moves in either shape's default viewport.
-- Pixel diff of every census page at 960x544 (960x540 for HD, Omega and PS2) against the build
-  before the change: identical.
+- Pixel diff against the build before the change, same fresh profile for both: 59 of 59 census
+  pages identical at 960x544, and 32 of 32 HD, Omega and PS2 pages identical at 960x540.
+- 2048 and Omega: both go through `oag_ui::bands`; nothing here is a per-title law.
