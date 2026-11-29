@@ -105,8 +105,7 @@ impl ActivityStack<Stage> {
         }
     }
 
-    /// The LAN or online screen, wherever it is among the screens over the menus: JOIN GAME's
-    /// Ship Select is pushed over it.
+    /// The LAN or online screen, wherever it is among the screens over the menus.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) fn lan_screen(&self) -> Option<&oag_ui_screens::join::Join> {
         self.screens().find_map(|screen| match screen {
