@@ -63,6 +63,12 @@ recorded race mods and the online room list shows a room whose mod you lack
 6. **The REPLAYS row's note is clipped** past about 45 glyphs on Pulse, and a detail panel darkens
    half of it, so with two mods missing only the first id reads in full. Not new with the mods line.
 
+7. **A network race's end menu has no WATCH REPLAY** while the link is up
+   (`WatchReplayOffer::networked`): `finish_race_loading` takes the `self.net` branch before the
+   replay viewer's, and the viewer stage would not step the finished race's link. The recording is
+   watched from REPLAYS. Offering the row needs the hand-over (and its `poll_start` gate) to let a
+   watch through, a decision on the finished race underneath, and a two-process test.
+
 ## Next Steps
 
 1. Mod sharing (item 1): plan first; several lanes.
