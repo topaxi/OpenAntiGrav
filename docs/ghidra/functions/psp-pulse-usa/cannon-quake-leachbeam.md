@@ -2593,7 +2593,16 @@ loops sounding equal the locked beams on every tick of 1339-1667 and of
 16381-16885 except two stretches, 16568-16575 and 16854-16855, where all 32
 voices of Pulse's pool were already sounding and the new beam's loop waited for
 the first free one. Both windows end at zero loops the tick after the last beam
-retires.
+retires. What fills the pool at the first stretch: 14-15 of the 32 voices are
+copies of one 32,340-frame one-shot, `LEACHENERGY` (`Absorb` has the same length
+and was not raised), raised 26 times in ticks 16500-16576, every 2-4 ticks for
+most of them while one beam was live.
+
+Other titles, on the shared code path: Omega, **ported**
+(`omega_held_loops_ground_truth`: its loopless event plays once per beam). 2048,
+**checked, differs**: a race off `PCSF00007` loads no `~LEACHATTACH` ("names no
+cue" in the load report, as for `LEACH`, `LEACHFAIL` and `LEACHENERGY`), so no
+beam sound plays there before or after.
 
 **2026-09-25: `LEACHENERGY` wired too**, off the same edge this note used to
 call "read and discarded". `oag_fx::beam::Ribbon::advance` (see the

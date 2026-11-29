@@ -38,8 +38,11 @@ the original's jagged lightning, and the shooter's hull lights and pulses.
 - **Pulse's 32-voice pool is full in an Eliminator** (2026-11-29, the same replay): all 32
   voices sounding around two overlapping beams, so a new beam's loop waited 8 and 2 ticks for a
   free one. The mixer has no priority or stealing (`oag_audio::Mixer::play` refuses), so any
-  held voice can be late; what the PSP does with a 33rd voice is unread. Open: whether this
-  is audible, and which cues fill the pool.
+  held voice can be late; what the PSP does with a 33rd voice is unread. The filler there is
+  `LEACHENERGY`: 14-15 copies of the 32 voices, raised every 2-4 ticks by one live beam
+  against the page's "about once a second" (`oag_fx::beam::Ribbon::advance`'s wrap, pushed in
+  `advance_leach_beam_ribbon`). Not checked: whether the original's wrap is that fast at a
+  short separation, or ours is wrong. Also open: whether the late loop is audible.
 - **HD's state 2 and 3 points along the strip are unread** (2026-11-15).
   State 2 calls `BeamPath_PointAt` with `1 - 2.5 * clock` (shooter to target
   over the 0.4 s ball flight) and compares it with `beam + 0xc920`; state 3
