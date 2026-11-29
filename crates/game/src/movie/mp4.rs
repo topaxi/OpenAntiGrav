@@ -40,7 +40,6 @@ use log::warn;
 pub(super) fn open(
     blob: &[u8],
     key: &str,
-    cache_dir: &Path,
     extent: Extent,
     how: Decode,
     watch: Watch<'_>,
@@ -81,14 +80,19 @@ pub(super) fn open(
     // **AAC is inside the container**, the same shape `.bik`'s own audio is -
     // see `docs/formats/bik.md#the-audio-is-inside-the-video-file`. Only
     // `intro.mp4` of the 26 carries a track at all
-    // ([`oag_video::mp4::Header::audio`]). `ensure_source` writes the
-    // `{key}.mp4` file the audio route reads.
-    let audio = match &header.audio {
+    // ([`oag_video::mp4::Header::audio`]), and its packets are cut out here.
+    // Not in a browser, which plays no `.mp4` (`docs/tools/web.md`, "Sound").
+    let audio = match header
+        .audio
+        .as_ref()
+        .filter(|_| cfg!(not(target_arch = "wasm32")))
+    {
         None => None,
-        Some(track) => match super::source_file::ensure_source(cache_dir, key, "mp4", blob) {
-            Ok(source) => Some(track::mp4_audio(track, source, key)),
+        Some(track) => match oag_video::packets::mp4_audio(blob) {
+            Ok(Some(packets)) => Some(track::mp4_audio(track, packets, key)),
+            Ok(None) => None,
             Err(e) => {
-                warn!("{key}'s audio track could not be cached for decoding: {e:#}");
+                warn!("{key}'s audio track will not cut, so it stays silent: {e}");
                 None
             }
         },

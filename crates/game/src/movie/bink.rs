@@ -41,7 +41,6 @@ use log::warn;
 pub(super) fn open(
     blob: &[u8],
     key: &str,
-    cache_dir: &Path,
     extent: Extent,
     how: Decode,
     watch: Watch<'_>,
@@ -86,20 +85,16 @@ pub(super) fn open(
     // should be silenced along with its picture.
     //
     // **Bink's audio is inside the video file**, where ATRAC3+ sits beside it
-    // in a `.PMF` and the PS2's PCM sits beside it in a `.PSS`. `ensure_source`
-    // writes the `{key}.bik` file the audio route reads.
-    // A browser has no movie directory: the track keeps the bytes instead.
-    #[cfg(target_arch = "wasm32")]
-    let audio = track::bink_audio(&header.audio, PathBuf::new(), key, header.seconds())
-        .map(|audio| audio.with_container_bytes(blob.into()));
-    #[cfg(not(target_arch = "wasm32"))]
+    // in a `.PMF` and the PS2's PCM sits beside it in a `.PSS`. Track 0's
+    // packets are cut out here, while the whole file is in hand
+    // (`docs/formats/bik.md`, "The audio is inside the video file").
     let audio = if header.audio.is_empty() {
         None
     } else {
-        match super::source_file::ensure_source(cache_dir, key, "bik", blob) {
-            Ok(source) => track::bink_audio(&header.audio, source, key, header.seconds()),
+        match oag_video::packets::bink_audio(blob, 0) {
+            Ok(packets) => track::bink_audio(&header.audio, packets, key, header.seconds()),
             Err(e) => {
-                warn!("{key}'s audio track could not be cached for decoding: {e:#}");
+                warn!("{key}'s audio track will not cut, so it stays silent: {e}");
                 None
             }
         }

@@ -2,27 +2,10 @@
 
 use std::path::Path;
 
-/// The default movie directory: `data/cache/movies` in a repository checkout,
-/// and `<cache dir>/oag/movies` anywhere else - see [`cache_dir_named`] for how
-/// the two are told apart. It holds a movie's own bytes where something reads
-/// them as a file: a container-hosted audio track.
-///
-/// Deleting either directory is always safe; see
-/// `docs/architecture/adr/0004-asset-pipeline.md`.
-#[must_use]
-pub fn default_cache_dir() -> std::path::PathBuf {
-    cache_dir_named("movies")
-}
-
 /// The default decoded-audio directory: `data/cache/audio` in a repository
-/// checkout, and `<cache dir>/oag/audio` anywhere else.
-///
-/// A sibling of [`default_cache_dir`] rather than the same directory, because
-/// the two hold different things with different lifetimes - a movie's own
-/// bytes, and PCM decoded out of ATRAC3+ - and a player clearing one should not
-/// have to decode the other again. `--cache` names the movie directory only,
-/// which is what its help text has always said. See
-/// `docs/architecture/adr/0019-atrac3plus-out-of-process.md`.
+/// checkout, and `<cache dir>/oag/audio` anywhere else - see [`cache_dir_named`]
+/// for how the two are told apart. Holds PCM decoded out of ATRAC3+; deleting it
+/// is always safe. See `docs/architecture/adr/0019-atrac3plus-out-of-process.md`.
 #[must_use]
 pub fn default_audio_cache_dir() -> std::path::PathBuf {
     cache_dir_named("audio")
@@ -40,10 +23,10 @@ pub fn default_custom_tracks_cache_dir() -> std::path::PathBuf {
 /// The default unpacked-DLC directory: `data/cache/dlc` in a repository
 /// checkout, and `<cache dir>/oag/dlc` anywhere else.
 ///
-/// A third sibling for the same reason the second one exists: what lands here
+/// A sibling rather than the same directory: what lands here
 /// is `PACKn.edat` copied out of a downloaded zip, which is derived from a file
 /// the player already has and is therefore always safe to delete. Keeping it
-/// out of the movie and audio directories means clearing one cache never costs
+/// out of the audio directory means clearing one cache never costs
 /// the others - and, unlike the audio, nothing here is decoded, so a stale
 /// entry is cheap to spot: it is a byte copy or it is wrong.
 ///

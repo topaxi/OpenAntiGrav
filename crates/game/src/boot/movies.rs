@@ -256,14 +256,7 @@ pub(super) fn load_movie(
         .read(index)
         .with_context(|| format!("reading {movie_name} out of {}", data.label()))?;
     let key = format!("{hash:08x}-{size}");
-    let movie = movie::open(
-        &blob,
-        &key,
-        &options.cache,
-        options.extent,
-        options.decode(),
-        watch,
-    )?;
+    let movie = movie::open(&blob, &key, options.extent, options.decode(), watch)?;
 
     if let Some(header) = &movie.header {
         report.push(format!(
@@ -314,21 +307,9 @@ fn load_movie_by_path(
         .read_name(movie_name)
         .with_context(|| format!("reading {movie_name} out of {}", archives.layout.describe()))?;
 
-    // **The entry's own length, not a directory field.** A WAD key is
-    // `{hash:08x}-{size}` off the directory; here the bytes are already in hand
-    // and their length is the same thing measured one step later. The name is
-    // folded into the key as well, because unlike a hash it is not already
-    // unique across archives - and it is sanitised because this key becomes a
-    // filename in the movie directory.
-    let key = format!("{}-{}", cache_key_for(movie_name), blob.len());
-    let movie = movie::open(
-        &blob,
-        &key,
-        &options.cache,
-        options.extent,
-        options.decode(),
-        watch,
-    )?;
+    // The name and the entry's own length: what logs call this movie.
+    let key = format!("{movie_name}-{}", blob.len());
+    let movie = movie::open(&blob, &key, options.extent, options.decode(), watch)?;
 
     report.push(format!(
         "{movie_name}: {}x{}, {:.2}s, {} frames",
@@ -347,21 +328,6 @@ fn load_movie_by_path(
         (None, None) => {}
     }
     Ok(Some(movie))
-}
-
-/// Turns an archive path into something that can be part of a filename.
-///
-/// The movie directory holds `{key}.{ext}` files, and HD's movie names are
-/// paths - `Data/FE/Images/StudioLiverpool.bik` - so an unsanitised key would
-/// ask for a file three directories deep that nothing created. Every character
-/// that is not alphanumeric becomes `_`, which is lossy and does not matter: the
-/// length is in the key beside it, and two different entries of the same length
-/// whose paths differ only in punctuation is not a collision this disc can
-/// produce.
-fn cache_key_for(name: &str) -> String {
-    name.chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-        .collect()
 }
 
 // The loose-file table `loose_candidates` searches. Which movie a name resolves
@@ -404,14 +370,7 @@ pub(super) fn load_loose_movie(
     };
 
     let key = format!("{}-{}", path.replace(['/', '\\'], "_"), blob.len());
-    let movie = movie::open(
-        &blob,
-        &key,
-        &options.cache,
-        options.extent,
-        options.decode(),
-        watch,
-    )?;
+    let movie = movie::open(&blob, &key, options.extent, options.decode(), watch)?;
 
     // Named from the blob's own magic, the same way `movie::open` dispatches,
     // so the report cannot claim a container the decoder did not take.

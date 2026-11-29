@@ -241,7 +241,6 @@ pub(crate) fn shell(image: &Path) -> oag_game::boot::Shell {
         dlc: Vec::new(),
         leg: oag_ui::frontend::Leg::LogoFmv,
         movie: None,
-        cache: oag_testdata::scratch::cache("hd-menu-ground-truth"),
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
