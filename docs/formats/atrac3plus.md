@@ -392,6 +392,18 @@ pictures as `oag_video::mpeg2::pictures` cuts them (the `mpegvideo` parser's
 rule), an `.IPF` its slots, a Bink file each frame past its audio chunks, an
 `.mp4` its samples with `avcC` as extradata. Omega ships no movie.
 
+**The `ffmpeg` pipe** (`movie::child`, what Windows with MSVC and macOS play
+with, and the fallback for a movie `libavcodec` refuses) gives the same
+pictures: `the_ffmpeg_pipe_plays_the_pictures_libavcodec_does` compares both
+PS2 movies, a Pulse `.PMF` and an HD fly-by picture for picture, then rewinds
+the pipe (2,132 pictures). On HD's largest Bink, the 21 MB 1920x1080 Fury
+logo reel (558 pictures), the pipe as the child spawns it reads 736 and 741
+pictures a second on om (12 times its 59.94 Hz), at most 3.74 ms a picture
+after the first; the first takes 42 to 131 ms (the process starting), which
+is also what a looping movie's wrap costs on this path. The movie's clock is
+its sound (ADR-0019) or the tick, never its decoder, so the pipe plays on the
+same clock as `libavcodec`.
+
 ### The game with the picture decoders
 
 `oag-game`, `dist` profile, `--no-default-features --features extensions` (the

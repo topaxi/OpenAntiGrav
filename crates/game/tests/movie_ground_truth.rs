@@ -19,7 +19,10 @@
 //! (`-fps_mode passthrough`, so it neither drops nor repeats one), the count
 //! included. Omega ships no movie.
 //!
-//! The rest are the Pulse intro through the boot: a rewind, a [`movie::Feed`]
+//! `the_ffmpeg_pipe_plays_the_pictures_libavcodec_does` holds [`movie::child`]
+//! (the executable piping pictures, for builds without `libavcodec`) to the
+//! in-process pictures. The rest are the Pulse intro through the boot: a
+//! rewind, a [`movie::Feed`]
 //! and the geometry the renderer is handed.
 
 use std::io::Read as _;
@@ -251,9 +254,11 @@ fn walk_ps2() -> Option<Census> {
     Some(census)
 }
 
-/// Every movie in the given PSARC archives whose path ends with `extension`.
-fn walk_psarcs(archives: &[PathBuf], extension: &str) -> Census {
+/// Every movie in the given PSARC archives whose path ends with `extension`,
+/// or with `shard` = `(at, of)` every `of`-th one from the `at`-th.
+fn walk_psarcs(archives: &[PathBuf], extension: &str, shard: Option<(usize, usize)>) -> Census {
     let mut census = Census::default();
+    let mut seen = 0usize;
     for archive in archives {
         let mut open = oag_assets::psarc::Archive::open_file(archive)
             .unwrap_or_else(|e| panic!("opening {}: {e}", archive.display()));
@@ -265,6 +270,10 @@ fn walk_psarcs(archives: &[PathBuf], extension: &str) -> Census {
             .collect();
         paths.sort();
         for path in paths {
+            seen += 1;
+            if shard.is_some_and(|(at, of)| (seen - 1) % of != at) {
+                continue;
+            }
             let blob = open.read_path(&path).expect("reads");
             check_movie(&path, &blob, &mut census);
         }
@@ -347,8 +356,10 @@ fn every_hd_movie_decodes_as_ffmpeg_does() {
     }
 }
 
-/// Every `.psarc` of a decrypted 2048 folder: base, patch and DLC.
-fn walk_2048(folder: &str) -> Option<Census> {
+/// Every second `.mp4` (from `shard`, in path order) of every `.psarc` of a
+/// decrypted 2048 folder: base, patch and DLC. Two shards per pressing run
+/// side by side; every movie of the pressing is in one of them.
+fn walk_2048(folder: &str, shard: usize) -> Option<Census> {
     let root = oag_testdata::exact(&format!("data/extracted/vita/{folder}"))?;
     if !have_ffmpeg() {
         return None;
@@ -367,22 +378,38 @@ fn walk_2048(folder: &str) -> Option<Census> {
         }
     }
     archives.sort();
-    Some(walk_psarcs(&archives, ".mp4"))
+    Some(walk_psarcs(&archives, ".mp4", Some((shard, 2))))
 }
 
 #[test]
 #[ignore = "needs the decrypted 2048 package and ffmpeg"]
-fn every_2048_eu_movie_decodes_as_ffmpeg_does() {
-    if let Some(census) = walk_2048("PCSF00007") {
-        assert_eq!((census.movies, census.pictures), (26, 20820));
+fn every_2048_eu_movie_decodes_as_ffmpeg_does_even() {
+    if let Some(census) = walk_2048("PCSF00007", 0) {
+        assert_eq!((census.movies, census.pictures), (13, 5396));
     }
 }
 
 #[test]
 #[ignore = "needs the decrypted 2048 package and ffmpeg"]
-fn every_2048_usa_movie_decodes_as_ffmpeg_does() {
-    if let Some(census) = walk_2048("PCSA00015") {
-        assert_eq!((census.movies, census.pictures), (27, 23802));
+fn every_2048_eu_movie_decodes_as_ffmpeg_does_odd() {
+    if let Some(census) = walk_2048("PCSF00007", 1) {
+        assert_eq!((census.movies, census.pictures), (13, 15424));
+    }
+}
+
+#[test]
+#[ignore = "needs the decrypted 2048 package and ffmpeg"]
+fn every_2048_usa_movie_decodes_as_ffmpeg_does_even() {
+    if let Some(census) = walk_2048("PCSA00015", 0) {
+        assert_eq!((census.movies, census.pictures), (14, 8379));
+    }
+}
+
+#[test]
+#[ignore = "needs the decrypted 2048 package and ffmpeg"]
+fn every_2048_usa_movie_decodes_as_ffmpeg_does_odd() {
+    if let Some(census) = walk_2048("PCSA00015", 1) {
+        assert_eq!((census.movies, census.pictures), (13, 15423));
     }
 }
 
@@ -494,4 +521,87 @@ fn the_decoded_geometry_matches_the_psmf_header() {
     assert_eq!(frames.chroma_width, movie.width.div_ceil(2));
     assert_eq!(frames.chroma_height, movie.height.div_ceil(2));
     assert_eq!(frames.luma_len, (movie.width * movie.height) as usize);
+}
+
+/// Decodes `blob` through the `ffmpeg` pipe ([`movie::child`], what MSVC and
+/// macOS play with) and in process, and fails at the first picture that
+/// differs; then rewinds the pipe from its end, as a looping movie does.
+fn check_pipe(label: &str, blob: &[u8]) -> usize {
+    let scratch = oag_testdata::scratch::dir("movie-pipe");
+    let mut pipe = movie::child::frame_store(blob, "pipe", scratch.path(), usize::MAX)
+        .unwrap_or_else(|e| panic!("{label}: {e:#}"));
+    let mut ours = movie::libav::frame_store(blob, label, usize::MAX)
+        .unwrap_or_else(|e| panic!("{label}: {e:#}"));
+    assert_eq!(pipe.decoder_label(), movie::child::LABEL);
+    assert_eq!(pipe.len, ours.len, "{label}: the two play different counts");
+    let (mut a, mut b) = (movie::VideoFrame::default(), movie::VideoFrame::default());
+    let mut third = Vec::new();
+    for index in 0..pipe.len {
+        pipe.read_frame(index, &mut a)
+            .unwrap_or_else(|e| panic!("{label}: the pipe at {index}: {e:#}"));
+        ours.read_frame(index, &mut b)
+            .unwrap_or_else(|e| panic!("{label}: libavcodec at {index}: {e:#}"));
+        assert!(
+            a.bytes == b.bytes,
+            "{label}: picture {index} differs between the pipe and libavcodec"
+        );
+        if index == 3 {
+            third = a.bytes.clone();
+        }
+    }
+    pipe.read_frame(3, &mut a)
+        .unwrap_or_else(|e| panic!("{label}: rewinding the pipe: {e:#}"));
+    assert!(
+        a.bytes == third,
+        "{label}: a rewound pipe changed picture 3"
+    );
+    pipe.len
+}
+
+/// The `ffmpeg` pipe plays every container's pictures exactly as the
+/// in-process decoder does, and survives a rewind: the PS2's `.PSS` and
+/// `.IPF`, Pulse's first `.PMF` entry of `Data.wad`, and an HD circuit's Bink
+/// fly-by. A movie's clock is its sound or the tick, never its decoder, so the
+/// pictures matching is what keeps a piped movie in time with its track.
+#[test]
+#[ignore = "needs data/images/ and ffmpeg"]
+fn the_ffmpeg_pipe_plays_the_pictures_libavcodec_does() {
+    if !have_ffmpeg() {
+        return;
+    }
+    let mut pictures = 0;
+    if let Some(image) = oag_testdata::image("data/images/pulse-ps2-eu.chd") {
+        let mut disc = oag_disc::DiscImage::open(&image).expect("the disc opens");
+        let entries = disc.entries().expect("the file list").to_vec();
+        for name in ["DATA/MOVIES/BG640.IPF", "DATA/MOVIES/INTRO640.PSS"] {
+            let entry = entries
+                .iter()
+                .find(|e| e.path.to_ascii_uppercase().ends_with(name))
+                .unwrap_or_else(|| panic!("the PS2 disc has no {name}"));
+            let blob = disc.read_entry(entry).expect("reads");
+            pictures += check_pipe(name, &blob);
+        }
+    }
+    if let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") {
+        let spec = format!("{}:PSP_GAME/USRDIR/Data.wad", image.display());
+        let mut wad = oag_assets::Archive::open(&spec).expect("opens");
+        let index = (0..wad.directory().entries.len())
+            .find(|&i| wad.peek(i, 4).expect("peeks").starts_with(b"PSMF"))
+            .expect("Data.wad holds a movie");
+        let blob = wad.read(index).expect("reads");
+        pictures += check_pipe("Data.wad PSMF", &blob);
+    }
+    if let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") {
+        let spec = format!("{}:PS3_GAME/USRDIR/DATA00.PSARC", image.display());
+        let mut open = oag_assets::psarc::Archive::open(&spec).expect("the archive opens");
+        let path = open
+            .paths()
+            .iter()
+            .find(|p| p.to_ascii_lowercase().ends_with("/fe/preview.bik"))
+            .cloned()
+            .expect("DATA00 carries a fly-by");
+        let blob = open.read_path(&path).expect("reads");
+        pictures += check_pipe(&path, &blob);
+    }
+    println!("{pictures} picture(s) through the pipe");
 }
