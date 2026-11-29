@@ -1,65 +1,24 @@
-//! FFmpeg's `libavcodec`, linked in process: ATRAC3+ and Bink audio, and the
-//! movies' pictures (`docs/formats/atrac3plus.md`, "libavcodec in process";
-//! ADR-0101).
+//! FFmpeg's `libavcodec`, in process: ATRAC3+ and Bink audio, and the movies'
+//! pictures (`docs/formats/atrac3plus.md`, "libavcodec in process"; ADR-0101).
 //!
-//! Empty unless the `libavcodec` feature is on.
-#![cfg(feature = "libavcodec")]
-// An FFI is the point of this crate. Every `unsafe` block says what it relies on.
-#![allow(unsafe_code)]
+//! Natively (the `libavcodec` feature) it is linked into the binary
+//! (`native`). In a browser (the `web` feature on wasm32) the same shim and
+//! FFmpeg are a separate WebAssembly module the page loads on first use, and
+//! every call goes through `web/avcodec.js` (`web`; ADR-0107). Empty with
+//! neither.
+#![cfg(any(feature = "libavcodec", all(feature = "web", target_arch = "wasm32")))]
 
-use std::ffi::{CStr, c_char, c_int};
+use std::ffi::{CStr, c_int};
 use std::fmt;
-use std::ptr::NonNull;
 
-/// Opaque to Rust: `struct oag_av` in `shim/oag_av.c`.
-#[repr(C)]
-struct RawDecoder {
-    _private: [u8; 0],
-}
-
-// SAFETY: the signatures mirror `shim/oag_av.c`, which is compiled by this
-// crate's build script against the headers of the libraries it links.
-unsafe extern "C" {
-    fn oag_av_force_c_paths();
-    fn oag_av_strerror(err: c_int, buf: *mut c_char, len: usize);
-    fn oag_av_open(
-        name: *const c_char,
-        channels: c_int,
-        sample_rate: c_int,
-        block_align: c_int,
-        extradata: *const u8,
-        extradata_size: c_int,
-        err: *mut c_int,
-    ) -> *mut RawDecoder;
-    fn oag_av_send(decoder: *mut RawDecoder, data: *const u8, len: c_int) -> c_int;
-    fn oag_av_receive_audio(decoder: *mut RawDecoder, out: *mut f32, cap: usize) -> c_int;
-    #[allow(clippy::too_many_arguments)]
-    fn oag_av_open_video(
-        name: *const c_char,
-        width: c_int,
-        height: c_int,
-        codec_tag: u32,
-        extradata: *const u8,
-        extradata_size: c_int,
-        threads: c_int,
-        err: *mut c_int,
-    ) -> *mut RawDecoder;
-    fn oag_av_send_video(
-        decoder: *mut RawDecoder,
-        data: *const u8,
-        len: c_int,
-        key: c_int,
-    ) -> c_int;
-    fn oag_av_flush(decoder: *mut RawDecoder);
-    fn oag_av_receive_video(
-        decoder: *mut RawDecoder,
-        out: *mut u8,
-        cap: usize,
-        width: *mut c_int,
-        height: *mut c_int,
-    ) -> c_int;
-    fn oag_av_close(decoder: *mut RawDecoder);
-}
+#[cfg(not(all(feature = "web", target_arch = "wasm32")))]
+mod native;
+#[cfg(not(all(feature = "web", target_arch = "wasm32")))]
+use native as ffi;
+#[cfg(all(feature = "web", target_arch = "wasm32"))]
+mod web;
+#[cfg(all(feature = "web", target_arch = "wasm32"))]
+use web as ffi;
 
 /// Whether the linked build has FFmpeg's assembly, which bit-identity with the
 /// `ffmpeg` executable on x86-64 depends on. `false` only for an x86-64 build
@@ -81,6 +40,8 @@ pub enum Error {
         /// `av_strerror`'s text.
         text: String,
     },
+    /// The browser's decoder module would not load (`web` only).
+    Unavailable(String),
     /// The block size is zero, or the stream is not a whole number of blocks.
     NotWholeBlocks {
         /// Bytes given.
@@ -94,6 +55,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Ffmpeg { doing, code, text } => write!(f, "libavcodec, {doing}: {text} ({code})"),
+            Self::Unavailable(why) => write!(f, "libavcodec is not available here: {why}"),
             Self::NotWholeBlocks { len, block_align } => {
                 write!(
                     f,
@@ -107,28 +69,24 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {}
 
 fn ffmpeg_error(doing: &'static str, code: c_int) -> Error {
-    let mut buf = [0 as c_char; 128];
-    // SAFETY: `buf` is writable for the length passed, and `av_strerror`
-    // always leaves it nul-terminated.
-    let text = unsafe {
-        oag_av_strerror(code, buf.as_mut_ptr(), buf.len());
-        CStr::from_ptr(buf.as_ptr()).to_string_lossy().into_owned()
-    };
-    Error::Ffmpeg { doing, code, text }
+    Error::Ffmpeg {
+        doing,
+        code,
+        text: ffi::strerror(code),
+    }
 }
 
 /// Makes every later decoder use the C paths only, as `ffmpeg -cpuflags 0` does.
 ///
 /// For measuring which part of a difference comes from SIMD. Process-wide.
 pub fn force_c_paths() {
-    // SAFETY: takes no pointers; FFmpeg's flag store is atomic.
-    unsafe { oag_av_force_c_paths() }
+    ffi::force_c_paths();
 }
 
 /// One audio stream's decoder, fed one packet at a time.
 #[derive(Debug)]
 pub struct AudioDecoder {
-    raw: NonNull<RawDecoder>,
+    raw: ffi::Raw,
     scratch: Vec<f32>,
     channels: u16,
 }
@@ -147,23 +105,15 @@ impl AudioDecoder {
         block_align: u16,
         extradata: &[u8],
     ) -> Result<Self, Error> {
-        let mut err: c_int = 0;
-        let extradata_len =
-            c_int::try_from(extradata.len()).map_err(|_| ffmpeg_error("extradata", -22))?;
-        // SAFETY: `name` is nul-terminated and outlives the call, `extradata`
-        // is readable for its length and copied, `err` is a valid out-pointer.
-        let raw = unsafe {
-            oag_av_open(
-                name.as_ptr(),
-                c_int::from(channels),
-                c_int::try_from(sample_rate).map_err(|_| ffmpeg_error("sample rate", -22))?,
-                c_int::from(block_align),
-                extradata.as_ptr(),
-                extradata_len,
-                &raw mut err,
-            )
-        };
-        let raw = NonNull::new(raw).ok_or_else(|| ffmpeg_error("open", err))?;
+        let invalid = |what| ffmpeg_error(what, -22);
+        c_int::try_from(extradata.len()).map_err(|_| invalid("extradata"))?;
+        let raw = ffi::open_audio(
+            name,
+            c_int::from(channels),
+            c_int::try_from(sample_rate).map_err(|_| invalid("sample rate"))?,
+            c_int::from(block_align),
+            extradata,
+        )?;
         Ok(Self {
             raw,
             scratch: vec![0.0; FRAME_CAP],
@@ -177,11 +127,9 @@ impl AudioDecoder {
     ///
     /// A packet the decoder refuses.
     pub fn decode_packet(&mut self, packet: &[u8], out: &mut Vec<f32>) -> Result<(), Error> {
-        let len = c_int::try_from(packet.len()).map_err(|_| ffmpeg_error("packet size", -22))?;
-        // SAFETY: `raw` is live (owned by `self`); the shim copies `len` bytes
-        // of `packet` into its own padded buffer before returning. An empty
-        // packet is the flush request.
-        let ret = unsafe { oag_av_send(self.raw.as_ptr(), packet.as_ptr(), len) };
+        c_int::try_from(packet.len()).map_err(|_| ffmpeg_error("packet size", -22))?;
+        // An empty packet is the flush request.
+        let ret = ffi::send(&mut self.raw, packet);
         if ret < 0 {
             return Err(ffmpeg_error("send packet", ret));
         }
@@ -199,15 +147,7 @@ impl AudioDecoder {
 
     fn receive(&mut self, out: &mut Vec<f32>) -> Result<(), Error> {
         loop {
-            // SAFETY: `raw` is live; `scratch` is writable for `len` floats and
-            // the shim refuses a frame larger than that.
-            let n = unsafe {
-                oag_av_receive_audio(
-                    self.raw.as_ptr(),
-                    self.scratch.as_mut_ptr(),
-                    self.scratch.len(),
-                )
-            };
+            let n = ffi::receive_audio(&mut self.raw, &mut self.scratch);
             match usize::try_from(n) {
                 Ok(0) => return Ok(()),
                 Ok(n) => out.extend_from_slice(&self.scratch[..n * usize::from(self.channels)]),
@@ -219,8 +159,7 @@ impl AudioDecoder {
 
 impl Drop for AudioDecoder {
     fn drop(&mut self) {
-        // SAFETY: `raw` came from `oag_av_open` and is closed only here.
-        unsafe { oag_av_close(self.raw.as_ptr()) }
+        ffi::close(&mut self.raw);
     }
 }
 
@@ -365,14 +304,10 @@ fn is_again(code: c_int) -> bool {
 /// One movie's picture decoder, fed one packet (one picture's bytes) at a time.
 #[derive(Debug)]
 pub struct VideoDecoder {
-    raw: NonNull<RawDecoder>,
+    raw: ffi::Raw,
     /// Bytes of one picture at the declared size, the most `receive` writes.
     cap: usize,
 }
-
-// SAFETY: the decoder is owned by one `VideoDecoder` and only reached through
-// `&mut self`; FFmpeg's own frame threads are internal to it.
-unsafe impl Send for VideoDecoder {}
 
 impl VideoDecoder {
     /// Opens `codec` with what the container declares.
@@ -384,25 +319,16 @@ impl VideoDecoder {
         let invalid = |what| ffmpeg_error(what, -22);
         let width = c_int::try_from(params.width).map_err(|_| invalid("width"))?;
         let height = c_int::try_from(params.height).map_err(|_| invalid("height"))?;
-        let extradata_len =
-            c_int::try_from(params.extradata.len()).map_err(|_| invalid("extradata"))?;
+        c_int::try_from(params.extradata.len()).map_err(|_| invalid("extradata"))?;
         let threads = c_int::try_from(params.threads).map_err(|_| invalid("threads"))?;
-        let mut err: c_int = 0;
-        // SAFETY: the name is nul-terminated and static, `extradata` is
-        // readable for its length and copied, `err` is a valid out-pointer.
-        let raw = unsafe {
-            oag_av_open_video(
-                codec.name().as_ptr(),
-                width,
-                height,
-                params.codec_tag,
-                params.extradata.as_ptr(),
-                extradata_len,
-                threads,
-                &raw mut err,
-            )
-        };
-        let raw = NonNull::new(raw).ok_or_else(|| ffmpeg_error("open", err))?;
+        let raw = ffi::open_video(
+            codec.name(),
+            width,
+            height,
+            params.codec_tag,
+            params.extradata,
+            threads,
+        )?;
         // Rounded up to whole macroblocks, which is what a decoder may report
         // for a size that is not a multiple of 16.
         let (w, h) = (
@@ -423,11 +349,8 @@ impl VideoDecoder {
     ///
     /// A packet the decoder refuses.
     pub fn send(&mut self, packet: &[u8], key: bool) -> Result<bool, Error> {
-        let len = c_int::try_from(packet.len()).map_err(|_| ffmpeg_error("packet size", -22))?;
-        // SAFETY: `raw` is live; the shim copies `len` bytes of `packet` into
-        // its own padded buffer before returning.
-        let ret =
-            unsafe { oag_av_send_video(self.raw.as_ptr(), packet.as_ptr(), len, c_int::from(key)) };
+        c_int::try_from(packet.len()).map_err(|_| ffmpeg_error("packet size", -22))?;
+        let ret = ffi::send_video(&mut self.raw, packet, key);
         match ret {
             0.. => Ok(true),
             code if is_again(code) => Ok(false),
@@ -443,18 +366,7 @@ impl VideoDecoder {
     /// 8-bit 4:2:0.
     pub fn receive(&mut self, out: &mut Picture) -> Result<Received, Error> {
         out.planes.resize(self.cap, 0);
-        let (mut width, mut height) = (0, 0);
-        // SAFETY: `raw` is live; `planes` is writable for its length and the
-        // shim refuses a picture that does not fit; the sizes are out-pointers.
-        let written = unsafe {
-            oag_av_receive_video(
-                self.raw.as_ptr(),
-                out.planes.as_mut_ptr(),
-                out.planes.len(),
-                &raw mut width,
-                &raw mut height,
-            )
-        };
+        let (written, width, height) = ffi::receive_video(&mut self.raw, &mut out.planes);
         match written {
             DRAINED => Ok(Received::Drained),
             0 => Ok(Received::NeedsInput),
@@ -471,15 +383,13 @@ impl VideoDecoder {
     /// Drops every buffered packet and picture, for a restart from the first
     /// packet.
     pub fn flush(&mut self) {
-        // SAFETY: `raw` is live.
-        unsafe { oag_av_flush(self.raw.as_ptr()) }
+        ffi::flush(&mut self.raw);
     }
 }
 
 impl Drop for VideoDecoder {
     fn drop(&mut self) {
-        // SAFETY: `raw` came from `oag_av_open_video` and is closed only here.
-        unsafe { oag_av_close(self.raw.as_ptr()) }
+        ffi::close(&mut self.raw);
     }
 }
 

@@ -12,9 +12,10 @@ decodes it in process with FFmpeg's `libavcodec`
 ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md),
 `oag_music::at3`, [below](#libavcodec-in-process)). The game runs no `ffmpeg`
 ([ADR-0106](../architecture/adr/0106-no-build-needs-the-ffmpeg-executable.md));
-in the browser, which has no decoder, Pulse and Pure play no music. The census
-below is how the choice was made, and the executable stays the reference the
-ground truth compares against.
+in the browser the same FFmpeg is a module of its own the page loads on first use
+([ADR-0107](../architecture/adr/0107-the-web-decodes-disc-codecs-through-a-separate-libavcodec-module.md),
+[below](#web)). The census below is how the choice was made, and the executable
+stays the reference the ground truth compares against.
 
 ## Census of decoders, 2026-11-19, revised 2026-11-28
 
@@ -295,8 +296,15 @@ filing it is the maintainer's call.
 
 ### Web
 
-Both ways work, with FFmpeg unmodified. Neither is in `build.rs` (it refuses
-the target); they were run by hand.
+**Built 2026-11-29 as the separate module**
+([ADR-0107](../architecture/adr/0107-the-web-decodes-disc-codecs-through-a-separate-libavcodec-module.md),
+[web.md](../tools/web.md), "Codecs"): `scripts/build-web-avcodec.sh` builds
+`oag_av.wasm` with `clang` against wasi-sdk-34's sysroot (no system `wasi-libc`
+package needed), and `oag-avcodec`'s `web` feature calls it through
+`web/avcodec.js`. `frontend1.at3` decodes to the same PCM in Chromium 158 and in
+Node, within 1 LSB of x86-64 (1,658 of 2,613,248 samples differ from the NASM
+build, 38 from its C paths). What follows is the trial of 2026-11-28, which
+found both ways work with FFmpeg unmodified, run by hand.
 
 - **Toolchain**: `clang` 23 and `wasm-ld`, plus the `wasi-libc` and
   `wasi-compiler-rt` packages (2 MiB). `wasm32-unknown-unknown` has no libc, so
@@ -428,13 +436,14 @@ FFmpeg.
 
 ## What is decided and what is open
 
+
 - ATRAC3+ and every movie's picture are decoded by `libavcodec` in process on
   every native target - Linux, Android, iOS, macOS and Windows (MinGW and MSVC) -
   with no fallback: the game runs no `ffmpeg`
   ([ADR-0106](../architecture/adr/0106-no-build-needs-the-ffmpeg-executable.md)).
+- In the browser, the same decoders are a separate module loaded on first use
+  ([ADR-0107](../architecture/adr/0107-the-web-decodes-disc-codecs-through-a-separate-libavcodec-module.md)).
 - Open: the iOS dynamic framework (the build links statically and has never
-  run), the web
-  ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)),
-  and running the macOS and native-MSVC builds for real (above).
+  run), and running the macOS and native-MSVC builds for real (above).
 - The Rust ports above stay rejected, and a port of our own is ruled out by
   [ADR-0024](../architecture/adr/0024-in-process-codecs-and-ffmpeg-as-a-last-resort.md).

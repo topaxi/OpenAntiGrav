@@ -143,6 +143,24 @@ BUNDLED = [
         "with": "oag-game",
     },
     {
+        "name": "wasi-libc (web)",
+        "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
+        "copyright": ["The wasi-libc contributors, https://github.com/WebAssembly/wasi-libc"],
+        "notice": "licences/wasi-libc-NOTICE.txt",
+        "texts": ["Apache-2.0", "LLVM-exception"],
+        # Linked into the web's `oag_av.wasm` (`scripts/build-web-avcodec.sh`).
+        "with": "oag-avcodec",
+        "only": ["web"],
+    },
+    {
+        "name": "compiler-rt builtins (web)",
+        "license": "Apache-2.0 WITH LLVM-exception",
+        "copyright": ["The LLVM Project contributors"],
+        "texts": ["Apache-2.0", "LLVM-exception"],
+        "with": "oag-avcodec",
+        "only": ["web"],
+    },
+    {
         "name": "libc++",
         "license": "Apache-2.0 WITH LLVM-exception",
         "copyright": ["The LLVM Project contributors"],

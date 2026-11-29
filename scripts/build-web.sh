@@ -128,16 +128,22 @@ if [[ $profile != dev && -z ${OAG_WEB_NO_OPT:-} ]]; then
 else
   cp "$out/pkg/oag_web_bg.wasm" "$named"
 fi
+# FFmpeg's decoders the browser lacks, a module of their own the page loads on
+# first use (web/avcodec.js; ADR-0107). Kept apart from the game's module so a
+# player can relink it (docs/tools/web.md, "Codecs").
+scripts/build-web-avcodec.sh "$out/pkg/oag_av.wasm"
 # The official mods, one zip each, which the page hands the module before it boots.
 python3 scripts/pack-web-mods.py "$out/pkg/mods"
 # The module, its glue and the mods go under a directory named for their content,
 # so a host may cache them forever (`_headers`) and a deploy never pairs new glue
 # with an old module or old mods: the page's one import is rewritten to name it.
-hash=$(cat "$out/pkg/oag_web.js" "$out/pkg/oag_web_bg.wasm" "$named" "$out/pkg/mods/"* | sha256sum | cut -c1-16)
+hash=$(cat "$out/pkg/oag_web.js" "$out/pkg/oag_web_bg.wasm" "$named" "$out/pkg/oag_av.wasm" "$out/pkg/mods/"* | sha256sum | cut -c1-16)
 mv "$out/pkg" "$out/$hash" && mkdir "$out/pkg" && mv "$out/$hash" "$out/pkg/$hash"
 cp web/index.html web/style.css web/worker.js web/fault.js web/audio.js web/audio-worklet.js web/movie.js web/_headers "$out/"
 sed "s#\"./pkg/oag_web.js\"#\"./pkg/$hash/oag_web.js\"#" web/main.js > "$out/main.js"
 grep -q "./pkg/$hash/oag_web.js" "$out/main.js" || { echo "main.js import not rewritten" >&2; exit 1; }
+sed "s#\"./pkg/oag_av.wasm\"#\"./pkg/$hash/oag_av.wasm\"#" web/avcodec.js > "$out/avcodec.js"
+grep -q "./pkg/$hash/oag_av.wasm" "$out/avcodec.js" || { echo "avcodec.js module path not rewritten" >&2; exit 1; }
 # The TOML Schemas every project file names in its [toml-schema] header, served at
 # /mods/schemas/v<N>/<kind>.tosd (docs/formats/toml-schema.md).
 scripts/stage-schemas.sh "$out"

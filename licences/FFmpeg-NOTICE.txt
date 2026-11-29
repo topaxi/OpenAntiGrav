@@ -17,6 +17,15 @@ script that compiles FFmpeg (crates/avcodec/build.rs), is public at
 https://github.com/topaxi/OpenAntiGrav. Set OAG_FFMPEG_SOURCE_DIR to your
 unpacked and changed FFmpeg source tree and build the game with cargo.
 
+In a web browser the library is a file of its own, oag_av.wasm, which the
+page loads only when a disc needs it: the same tarball with the decoders
+atrac3p, binkaudio_dct, binkaudio_rdft, mpeg2video, ipu and bink (H.264 is
+the browser's own), linked with wasi-libc (its notice is listed beside this
+one). To relink it, run scripts/build-web-avcodec.sh OUT.wasm with
+OAG_FFMPEG_SOURCE_DIR set as above, and put OUT.wasm in place of the page's
+pkg/<hash>/oag_av.wasm; it exports the C functions of
+crates/avcodec/shim/oag_av.c.
+
 This software is based in part on the work of the Independent JPEG Group.
 
 Some files compiled into the library carry their own terms. Their notices
