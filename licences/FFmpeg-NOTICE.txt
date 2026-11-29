@@ -3,8 +3,9 @@ Copyright (c) the FFmpeg developers
 GNU Lesser General Public License version 2.1 or later (the text below)
 
 This program links FFmpeg's libavcodec and libavutil to decode ATRAC3+ and
-Bink audio. The library is unmodified, built from the release tarball with only
-the decoders atrac3p, binkaudio_dct and binkaudio_rdft, without
+Bink audio and the movies' H.264, MPEG-2, IPU and Bink video. The library is
+unmodified, built from the release tarball with only the decoders atrac3p,
+binkaudio_dct, binkaudio_rdft, h264, mpeg2video, ipu and bink, without
 --enable-gpl, --enable-nonfree or --enable-version3.
 
 Source: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz

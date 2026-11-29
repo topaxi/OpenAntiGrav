@@ -67,8 +67,7 @@ pub struct Assets {
     /// [`Labels`].
     pub labels: Option<Labels>,
     /// The mode icon clips this title's chosen style names, read whole: a few
-    /// tens of kilobytes each, and the movie cache decodes them off the frame
-    /// thread. See [`ModeIcon`].
+    /// tens of kilobytes each, decoded off the frame thread. See [`ModeIcon`].
     pub mode_icons: Vec<ModeIcon>,
     /// This title's loading layout file, read and parsed, when it names one and the file is
     /// valid. `None` draws the layout this build chose in code. See [`super::layout`].

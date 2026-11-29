@@ -29,8 +29,8 @@
 //!
 //! The payload is a single IPU frame: a four-byte IPU picture header, the
 //! bitstream, and the `00 00 01 B0` end marker every frame closes on. This
-//! module does not decode it - see `docs/formats/ipf.md` for the route, which
-//! is the same out-of-process transcode `.PMF` and `.PSS` video already take.
+//! module does not decode it: each slot is one packet for FFmpeg's `ipu`
+//! decoder ([`crate::packets`]; `docs/formats/ipf.md`).
 //!
 //! Nothing here reads the file's frame rate, because the container declares
 //! none. That is the decoder's problem and it is discussed on the format page.

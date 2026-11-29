@@ -2,9 +2,8 @@
 
 **Status: container understood, codec deliberately not implemented.** The
 header is read by [`oag_video::mp4`] and validated against all 26 files in the
-base package; the pictures inside are decoded out of process by `ffmpeg` into
-the [AV1 cache](../architecture/adr/0008-av1-movie-cache.md), which is where
-`.PMF`, `.IPF` and `.bik` video already goes.
+base package; the pictures inside are decoded in process by FFmpeg's `h264`
+decoder, a sample at a time as the movie plays ([ADR-0105](../architecture/adr/0105-movies-decode-in-process-as-they-play.md)).
 
 The package is `PCSF00007` (the EU release), decrypted and extracted to
 `data/extracted/vita/PCSF00007/`; everything below is read out of its one
@@ -21,7 +20,7 @@ unread.
 | Byte order? | **Big-endian**, the standard's own - no console byte-swap to carry | 92 |
 | Does the header layout close? | Yes - three arithmetic invariants, 26 of 26 | 92 |
 | Where is `moov`? | **Last**, after `mdat`, on all 26 - not assumed, walked | 92 |
-| Does it decode? | Yes, through `ffmpeg`, losslessly into the AV1 cache | 94 |
+| Does it decode? | Yes, in process through `libavcodec`; every picture of both 2048 pressings matches the `ffmpeg` executable | 94 |
 | What is in `intro.mp4`? | A leaf on wet tarmac, held for several seconds near the start | 90 |
 | Is a pure-Rust H.264 decoder available? | No permissively-licensed one exists to speak of | - |
 | Does the game draw one? | Plays through `movie::open`'s existing dispatch; boot wiring is a separate lane's work | - |
@@ -34,7 +33,7 @@ unread.
 OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-video --run-ignored all \
     -E 'test(/^mp4_ground_truth::/)'                    # the 26-file survey
 OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-game --run-ignored all \
-    -E 'test(/^mp4_movie_ground_truth::/)'               # the lossless transcode
+    -E 'test(/^movie_ground_truth::/)'                   # every picture against ffmpeg
 
 python3 scripts/psarc.py cat \
     data/extracted/vita/PCSF00007/base/PSP2/data.psarc \
@@ -150,7 +149,7 @@ own description from watching the file play. A second sample at 49 s shows a
 close, motion-blurred shot of a magenta Feisar-liveried craft; a sample near
 98 s shows the `WIPEOUT 2048` logo card. Three different kinds of shot in
 three samples is itself evidence this is footage, not a static card looping -
-the failure mode a broken transcode would produce is a single frozen colour,
+the failure mode a broken decode would produce is a single frozen colour,
 not three different pictures.
 
 ## Why `ffmpeg` and not a decoder in this workspace
@@ -170,9 +169,8 @@ was made fresh on 2026-09-21, for a different codec pair:
   Bink: H.264 and AAC are published standards this project did not invent,
   and a wrong decoder for either fails as plausible-looking noise - exactly
   the failure mode the rule exists to keep out of category 2.
-- **Category 3, `ffmpeg` out of process through the cache.** The same
-  conclusion `.bik` reached, derived fresh rather than assumed because the
-  pipe already existed.
+- **Category 3, FFmpeg, linked in process since [ADR-0105](../architecture/adr/0105-movies-decode-in-process-as-they-play.md).** The same
+  conclusion `.bik` reached, derived fresh rather than assumed.
 
 **The container is a different question from the codec, and answering it is
 not the same move as the frame-header reader ADR-0024 itself rejects.** A
@@ -190,40 +188,26 @@ capable of fragmented MP4, `senc`, `sidx` and every other box this project's
 26 files do not use would have bought coverage nothing here exercises, not a
 smaller surface than the one implemented.
 
-## The transcode
+## The pictures
 
-`crates/game/src/movie/mp4.rs`. The whole file goes to `ffmpeg`, container and
-all - no demux step of ours, the same shape `.bik`'s own transcode has and
-unlike `.PMF` or `.IPF`.
+`crates/game/src/movie/mp4.rs`. `oag_video::mp4::video_samples` reads the video
+track's sample table (`stsz`, `stsc`, `stco` or `co64`) and its `avcC`, which
+goes to `libavcodec`'s `h264` decoder as extradata; each sample is one packet.
+`crates/game/tests/movie_ground_truth.rs` compares every picture of both
+pressings (20,820 on `PCSF00007`, 23,802 on `PCSA00015`, base, patch and DLC)
+with the `ffmpeg` executable reading the whole file: identical.
 
-`the_intro_cache_is_lossless` (`crates/game/tests/mp4_movie_ground_truth.rs`)
-asserts what comes back out of the cache is, byte for byte, what `ffmpeg`
-decodes straight from the `.mp4`, over the first 90 frames (3.003 s) - far
-enough in to land inside the leaf-on-tarmac shot, so the test also writes one
-decoded frame as a
-picture a person can look at rather than only a byte count. 90 frames rather
-than all 2,984 for the reason the module doc of that test states: this
-project's own `.PMF` intro transcode - a *smaller* picture - already measures
-about 80 s for its full length, and a 300-second-per-test budget ceiling
-exists precisely to catch a whole-file transcode landing in a test suite by
-habit.
-
-**The cost, extrapolated**: 90 frames of 960x544 lossless AV1 (`-cpu-used 6`)
-ran in 22 s wall-clock in this measurement, contended with the rest of the
-gate - so **the full 2,984-frame `intro.mp4` is on the order of ten to twenty
-minutes of one-time transcode**, well past what any committed test should
-pay. `crate::prefetch` (if wired to reach 2048's movies) or a first `--movie`
-run pays this once; every run after reuses the cache file by content hash, the
-same as every other movie this project caches.
+`intro.mp4`, 960x544, is the slowest movie on any disc to decode: 557 frames a
+second on x86-64 and 386 on a Galaxy S21, one thread, no picture over 6.93 ms
+([atrac3plus.md](atrac3plus.md#video-decode-speed)).
 
 ## The audio is inside the container too
 
 Only `intro.mp4` of the 26 carries an audio track, and **it is played, since
 2026-09-21**. `crate::movie::track`'s third `MovieAudioKind`, `Container`, is
 the same route `bik.md`'s own "the audio is inside the video file" section
-describes: rather than holding codec blocks, it holds a path to the same
-`{key}.mp4` file `mp4::transcode` already writes for `ffmpeg` to read the
-picture out of, and `crate::movie::container_audio::decode` shells out a
+describes: rather than holding codec blocks, it holds a path to a copy of the
+file, `{key}.mp4`, written under the movie directory, and `crate::movie::container_audio::decode` shells out a
 second time with `-map 0:a:0` to pull the AAC stream out of the same
 container. `just play 2048`'s boot report now reads:
 
@@ -252,7 +236,7 @@ as Bink's.
 ### The audio decodes in process
 
 Since 2026-11-19 the AAC track does not go through `ffmpeg`:
-`container_audio::decode` reads the cached `{key}.mp4` and hands it to
+`container_audio::decode` reads the `{key}.mp4` copy and hands it to
 [`oag_music::aac`](../../crates/music/src/aac.rs), which is `symphonia`'s MP4
 reader and AAC decoder (MPL-2.0, the crate HD's MP3 already uses). Bink audio
 still goes to `ffmpeg` ([bik.md](bik.md)).
@@ -275,9 +259,7 @@ and the archives. There is no AAC track there to decode.
 ## Playing one
 
 ```sh
-# By path, capped so a first run is seconds rather than minutes - see
-# "The transcode" above for what the uncapped cost actually is.
-just play 2048 --movie 'Data\Videos\intro.mp4' --movie-frames 90
+just play 2048 --movie 'Data\Videos\intro.mp4'
 just play 2048 --movie 'Data\Videos\shipunlocks\Feisar2048_speed.mp4'
 ```
 
@@ -294,7 +276,7 @@ lane's work; this page is the format only.
 - [2048-frontend](2048-frontend.md#movies-are-mp4---read-since-2026-09-21) - the screen this movie plays behind, and what is and is not corroborated about the boot chain around it
 - [bik](bik.md) - the other title's video container, same shape, same two-part ADR-0024 answer (container by hand, codec by `ffmpeg`)
 - [psarc](psarc.md) - the archive every file on this page is read out of
-- [ADR-0008](../architecture/adr/0008-av1-movie-cache.md) - the cache itself
+- [ADR-0105](../architecture/adr/0105-movies-decode-in-process-as-they-play.md) - movies decode in process as they play
 - [ADR-0024](../architecture/adr/0024-in-process-codecs-and-ffmpeg-as-a-last-resort.md) - the rule this page applies, twice: once for the codec, once for why hand-rolling the container is not the case that rule forbids
 
 [`oag_video::mp4`]: https://github.com/topaxi/OpenAntiGrav/blob/main/crates/video/src/mp4.rs

@@ -243,12 +243,9 @@ Consequences, all of them in `crates/game`:
   scales PSP-grid numbers this way, not that it scales *this* number this way,
   and the original's own default-size path has not been read.
 - A PS2 movie reports the frame's aspect rather than its container's, so it
-  fills the screen instead of being pillarboxed inside it. **The transcode is
-  untouched**, deliberately: the cache is keyed by the *source* bytes, so
-  resizing frames on the way in would have silently reused every stale file
-  until someone passed `--refresh-video`, and it would have baked one answer
-  into the cache. The decoded frames stay the decoded picture; how it is shown
-  is a draw-time question.
+  fills the screen instead of being pillarboxed inside it. **The decode is
+  untouched**, deliberately: the decoded frames stay the decoded picture; how
+  it is shown is a draw-time question.
 - One visible regression, unfixed: `widthlimited="true"` is parsed and ignored,
   so `Show Logo`'s PS2 legal line - which always overflowed the 640-wide grid -
   now runs off the edge where the 4:3 letterbox used to leave it somewhere to

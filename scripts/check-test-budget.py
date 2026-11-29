@@ -137,10 +137,6 @@ BASELINE: dict[str, float] = {
     # proof the contention this file's own history warns about is gone. The
     # row is deleted per this file's own rule regardless: re-add it,
     # re-profiled, the day a run actually needs it.
-    #
-    # `ps2_source_ground_truth`'s uncapped transcode - 950 frames of the PS2
-    # intro, with `refresh: true` load-bearing for what it asserts, so the work
-    # cannot be cached away - measured 160 s on 2026-09-09 and needs no row.
 }
 
 # `PASS [   1.234s] (  12/4101) crate::binary test_name`

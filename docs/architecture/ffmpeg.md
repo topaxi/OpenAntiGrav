@@ -1,8 +1,8 @@
 # ffmpeg: the resolver and the pinned download
 
-Every movie transcode goes through `ffmpeg` and `ffprobe` as child processes, and
-so do ATRAC3+ (Pulse's and Pure's music) and Bink movie audio where the build has
-no `libavcodec` (macOS, Windows built with MSVC) or its decode fails. `oag-ffmpeg`
+Where the build has no `libavcodec` (macOS, Windows built with MSVC) or its
+decode fails, movie pictures, ATRAC3+ (Pulse's and Pure's music) and Bink movie
+audio go through the `ffmpeg` executable as a child process ([ADR-0105](adr/0105-movies-decode-in-process-as-they-play.md)). `oag-ffmpeg`
 is the one place that finds them.
 
 ## The resolver
@@ -11,8 +11,8 @@ is the one place that finds them.
 downloaded copy, then none** (a bare name, so a missing tool fails with the
 `NotFound` each call site already reports). Nothing is latched, so a copy that
 arrives mid-session is used by the next decode. Call sites: `oag-music`'s
-`at3` (only as that fallback; ATRAC9 and the MP4 AAC audio never reach it), `oag-game`'s `movie::transcode`,
-`movie::container_audio`, `movie::mpeg2_ps` and `prefetch`. A system tool is
+`at3` (only as that fallback; ATRAC9 and the MP4 AAC audio never reach it), `oag-game`'s `movie::child`,
+`movie::container_audio` and `prefetch`. A system tool is
 never replaced; only `[ffmpeg] use_pinned = true` (config file, no menu row)
 makes the resolver prefer the pinned copy.
 
@@ -28,8 +28,8 @@ and license per OS and architecture; `docs/overview/installing.md` repeats it.
 The version is BtbN's month-end `autobuild-YYYY-MM-DD-HH-MM` release tag (those
 are kept, the daily ones pruned) plus FFmpeg's own `n8.1.3-27-g<commit>`; the
 content is the archive's SHA-256. Static LGPL v3 builds (`--enable-version3`,
-no `--enable-gpl`, no x264/x265) with `libaom` (the movie transcode's encoder)
-and the native ATRAC3+ decoder. macOS has no pin: no trustworthy static LGPL
+no `--enable-gpl`, no x264/x265) with the movies' decoders and the native
+ATRAC3+ decoder. macOS has no pin: no trustworthy static LGPL
 build is published, so it keeps the install note. Android and wasm download
 nothing.
 
@@ -55,9 +55,9 @@ zip through `zip`; HTTP is `ureq` on rustls), and renames the directory into
 place only when all three are there. A mismatch, a cancel or an error leaves
 nothing behind. The simulation knows nothing of any of this.
 
-A movie transcode at boot happens before the offer, so the intro appears from the
-next launch; music is decoded when asked for, so where it needs the executable it
-follows the download.
+Where the executable decodes movies, the boot's movies open before the offer, so
+their picture appears from the next launch; music is decoded when asked for, so
+where it needs the executable it follows the download.
 
 ## In-process codecs
 

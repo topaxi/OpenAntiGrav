@@ -41,36 +41,9 @@ pub(super) fn step_line(phase: Phase, strings: &StringTable) -> Option<String> {
         return None;
     };
     Some(match step? {
-        // Named rather than silent. A cache hit is over in milliseconds, so this
-        // is rarely *read* - but it is what makes the transcoding line below
-        // mean something specific when it does appear.
-        crate::movie::Step::Cached => resolved(
-            strings,
-            "OAG_LOADING_STEP_CACHED",
-            "already converted, reading the cache",
-            &[],
-        ),
         crate::movie::Step::Decoding => {
             resolved(strings, "OAG_LOADING_STEP_DECODING", "decoding", &[])
         }
-        // The counter is the anti-hang signal and the reason any of this is
-        // plumbed: a number that moves once a second is the difference between
-        // eighty seconds of progress and eighty seconds of nothing.
-        crate::movie::Step::Transcoding {
-            done,
-            total: Some(total),
-        } => resolved(
-            strings,
-            "OAG_LOADING_STEP_TRANSCODING_TOTAL",
-            "transcoding - frame {done} of {total}",
-            &[("done", &done.to_string()), ("total", &total.to_string())],
-        ),
-        crate::movie::Step::Transcoding { done, total: None } => resolved(
-            strings,
-            "OAG_LOADING_STEP_TRANSCODING",
-            "transcoding - frame {done}",
-            &[("done", &done.to_string())],
-        ),
     })
 }
 
@@ -93,19 +66,6 @@ pub(super) fn heading(phase: Phase, progress: &Progress, strings: &StringTable) 
         return resolved(strings, "OAG_LOADING_READY", "READY", &[]);
     }
     match phase {
-        // The one wait worth its own word. A transcode of the intro is about
-        // eighty seconds and a cache hit is milliseconds, and heading both
-        // "loading" is how a player learns to read the word as "a moment" and
-        // then sits through a minute and a half of it.
-        Phase::Media(Some(crate::movie::Step::Transcoding { .. })) => resolved(
-            strings,
-            "OAG_LOADING_TRANSCODING_MOVIES",
-            "TRANSCODING MOVIES",
-            &[],
-        ),
-        // Deliberately not "converting" for the rest: a warm cache reads the
-        // cached file and a `native-video` build decodes it, and neither is a
-        // conversion. "Loading" is true of both.
         Phase::Media(_) => resolved(strings, "OAG_LOADING_LOADING_MOVIES", "LOADING MOVIES", &[]),
         Phase::Prefetch => resolved(
             strings,
@@ -143,47 +103,13 @@ pub(super) fn counted(progress: &Progress) -> bool {
     progress.planning || progress.total > 0
 }
 
-/// How much of one load's own slice the read-or-decode part takes when a
-/// transcode follows it.
-///
-/// A fifth, and the number is a guess about *proportions* rather than a
-/// measurement - it cannot be measured, because the two are not the same work.
-/// What it has to get right is the ordering: opening the container and demuxing
-/// it is a small fraction of what `ffmpeg` then spends on the pictures (2.6 s of
-/// intro against 55 s of transcode, measured on the PS2's `INTRO512.PSS`), so
-/// the head has to be small enough that the frame counter drives nearly all of
-/// the slice.
-const LOADING_SHARE: f32 = 0.2;
-
 /// How full the bar is, from `0.0` to `1.0`.
 ///
-/// **Each load owns one slice of the bar and fills its own slice**, rather than
-/// the bar stepping once per load. With five loads and a transcode in the third,
-/// the bar does not sit at 40% for a minute: it crosses from 40% to 60% as the
-/// frame counter runs, which is the difference between a bar that is watched and
-/// a bar that is assumed broken.
-///
-/// The step's share of its own slice:
-///
-/// | Step | Share | Why |
-/// | --- | --- | --- |
-/// | nothing reported | `0.0` | the slice has not started |
-/// | [`Cached`](crate::movie::Step::Cached) | `1.0` | the hit *is* the whole of that load's work |
-/// | [`Decoding`](crate::movie::Step::Decoding) | [`LOADING_SHARE`] | held, because a decode reports no progress and may still fall back to a transcode |
-/// | [`Transcoding`](crate::movie::Step::Transcoding) with a total | `LOADING_SHARE` upward | the frame counter drives the rest |
-/// | `Transcoding` with no total | [`LOADING_SHARE`] | held: no denominator, so no fraction to invent |
-///
-/// **Monotonic by construction, which is the property that matters.** `Cached`
-/// takes exactly the whole slice, so the bar is already where `done + 1` will
-/// put it a millisecond later; `Decoding` holds at the head that `Transcoding`
-/// then counts up from. A bar that went backwards would be worse than one that
-/// only stepped.
-///
-/// The sound loads report no step and so hold their slices at the boundary -
-/// [`oag_music::at3`] has its own cache and does not report through
-/// [`crate::movie::Watch`]. They are normally the fast ones; on a cold audio
-/// cache they are two slices where the bar stands still, which is a real gap and
-/// not a hidden one.
+/// **Each load owns one slice of the bar.** A movie load that has opened its
+/// decoder ([`Decoding`](crate::movie::Step::Decoding)) has done the whole of
+/// its work, so its slice is full; one that has reported nothing has not
+/// started. The sound loads report no step and hold their slices at the
+/// boundary until they finish.
 pub(super) fn fraction(phase: Phase, progress: &Progress) -> f32 {
     let base = progress.fraction().clamp(0.0, 1.0);
     if progress.total == 0 {
@@ -193,20 +119,7 @@ pub(super) fn fraction(phase: Phase, progress: &Progress) -> f32 {
         return base;
     };
     let within = match step {
-        crate::movie::Step::Cached => 1.0,
-        crate::movie::Step::Decoding | crate::movie::Step::Transcoding { total: None, .. } => {
-            LOADING_SHARE
-        }
-        // A total of zero is not a conversion of nothing, it is a total nobody
-        // could state - treated as the no-total case rather than divided by.
-        crate::movie::Step::Transcoding { total: Some(0), .. } => LOADING_SHARE,
-        crate::movie::Step::Transcoding {
-            done,
-            total: Some(total),
-        } => {
-            let encoded = (done as f32 / total as f32).clamp(0.0, 1.0);
-            LOADING_SHARE + (1.0 - LOADING_SHARE) * encoded
-        }
+        crate::movie::Step::Decoding => 1.0,
     };
     (base + within / progress.total as f32).clamp(0.0, 1.0)
 }
@@ -352,30 +265,15 @@ mod tests {
     fn a_translation_may_reorder_a_templates_placeholders() {
         let mut table = StringTable::default();
         table.merge(HashMap::from([(
-            "OAG_LOADING_STEP_TRANSCODING_TOTAL".to_string(),
+            "OAG_LOADING_COUNTS_CONVERTED".to_string(),
             "{total} sur {done}".to_string(),
         )]));
-        let step = step_line(
-            Phase::Media(Some(crate::movie::Step::Transcoding {
-                done: 3,
-                total: Some(10),
-            })),
-            &table,
-        );
-        assert_eq!(step.as_deref(), Some("10 sur 3"));
-    }
-
-    #[test]
-    fn a_templated_line_falls_back_to_the_literal_template_with_its_numbers_filled_in() {
-        let table = StringTable::default();
-        let step = step_line(
-            Phase::Media(Some(crate::movie::Step::Transcoding {
-                done: 3,
-                total: Some(10),
-            })),
-            &table,
-        );
-        assert_eq!(step.as_deref(), Some("transcoding - frame 3 of 10"));
+        let progress = Progress {
+            done: 3,
+            total: 10,
+            ..Progress::default()
+        };
+        assert_eq!(counts(Phase::Prefetch, &progress, &table), "10 sur 3");
     }
 
     /// The cached/failed suffixes override independently of the main

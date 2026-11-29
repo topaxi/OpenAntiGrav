@@ -1,6 +1,6 @@
 [package]
 name = "oag-video"
-description = "Video containers: what the originals wrap a bitstream in, and this project's own movie cache"
+description = "Video containers: what the originals wrap a bitstream in, cut into packets for a decoder"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,18 +9,8 @@ rust-version.workspace = true
 # One integration-test binary instead of one per `tests/*.rs`; see `tests/it.rs`.
 autotests = false
 
-[features]
-# AV1 decoding, for the movie cache. Off by default so that the tools which
-# only demux the originals' containers keep building with `oag-bytes` alone,
-# which, with `av1` off, is this crate's only dependency.
-av1 = ["dep:re_rav1d"]
-
 [dependencies]
-# `default-features = false` drops the `asm` feature, which needs `nasm` at
-# build time. A 480x272 movie decodes around 900fps without it - thirty times
-# faster than playback. `bitdepth_8` is all the 8-bit I420 path needs.
 oag-bytes.workspace = true
-re_rav1d = { workspace = true, optional = true }
 
 # Ground-truth tests read a real `.PSS` off a disc image, and a real
 # `data.psarc` for the MP4 census below. Dev-dependencies only, the same split

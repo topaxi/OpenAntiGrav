@@ -54,14 +54,6 @@ psp_iso := env_var_or_default("OAG_ISO", "data/cache/pulse-psp-usa.iso")
 # the recorded whole lap of Talon's Junction. See docs/tools/oag-trace.md.
 default_scenario := "verification/scenarios/talons-junction-time-trial-lap.inputs"
 
-# The `play`-family recipes' own opt-in default: exercise the accelerated
-# GStreamer decode path (ADR-0017) rather than always falling to the AV1
-# cache, on the one platform it exists for. This is a `just`-only default -
-# `oag-game`'s own Cargo feature stays off by default, so `cargo build`,
-# `cargo test` and CI never touch GStreamer. Empty (not an error) on any
-# other `os()`, since the feature does not exist there.
-native_video_flags := if os() == "linux" { "--features native-video" } else { "" }
-
 # fmt + lint + test + docs + architecture rules, the gate every commit must pass
 #
 # `[parallel]` so the script checks (about four seconds of Python in all) and
@@ -700,7 +692,7 @@ play *ARGS: rebuild-guests
     [ -z "$interpreter" ] || features="${features:+$features,}wasm-interpreter"
     no_default=""
     [ -z "${OAG_NO_EXTENSIONS:-}" ] || no_default="--no-default-features"
-    ${OAG_PLAY_WRAPPER:-} cargo run $profile -p oag-game $no_default {{native_video_flags}} ${features:+--features "$features"} -- "${args[@]}"
+    ${OAG_PLAY_WRAPPER:-} cargo run $profile -p oag-game $no_default ${features:+--features "$features"} -- "${args[@]}"
 
 # `just bench-render [title ...] [--tag NAME] [--repeat] [--profile debug] [--views 1,2h,2v] [--size WxH]`, titles from
 # pulse pure hd 2048 omega (default all). Builds a release `oag-game` OUTSIDE the lock, then
@@ -736,7 +728,7 @@ bench-compare A B:
 # encrypted `hdfury-ps3-eu.iso` sitting beside its decrypted twin is what that
 # is for; see `just ps3iso decrypt` and docs/formats/ps3-disc.md.
 launch *ARGS:
-    cargo run --release -p oag-game {{native_video_flags}} -- --launcher --launcher-list "$@"
+    cargo run --release -p oag-game -- --launcher --launcher-list "$@"
 
 # Same as `play`, but wrapped with MangoHud for an FPS/frametime overlay. Needs
 # `mangohud` installed; override the binary with `MANGOHUD_BIN`.
@@ -757,13 +749,13 @@ play-screenshots out="target/tmp/play-screenshots":
     #!/usr/bin/env bash
     set -euo pipefail
     mkdir -p "{{out}}"
-    cargo run -q --release -p oag-game {{native_video_flags}} -- --screenshot "{{out}}/oag-intro.png" --ticks 400 --no-audio
-    cargo run -q --release -p oag-game {{native_video_flags}} -- --screenshot "{{out}}/oag-language.png" \
+    cargo run -q --release -p oag-game -- --screenshot "{{out}}/oag-intro.png" --ticks 400 --no-audio
+    cargo run -q --release -p oag-game -- --screenshot "{{out}}/oag-language.png" \
         --until "Language Selection" --hold start --no-audio
     # Launch Game hands off to a race, so this one is a ship on a track that was
     # reached through the menus. `--press` pulses cross on alternating ticks, which
     # is what picks the language and then leaves the throttle on half of them.
-    cargo run -q --release -p oag-game {{native_video_flags}} -- --screenshot "{{out}}/oag-launch.png" \
+    cargo run -q --release -p oag-game -- --screenshot "{{out}}/oag-launch.png" \
         --until "Launch Game" --press start,cross --ticks 60 --no-audio
 
 # One race frame per upscaler, plus a supersampled reference, for judging a

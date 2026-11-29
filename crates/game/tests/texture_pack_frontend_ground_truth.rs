@@ -64,8 +64,6 @@ fn shell(image: &str, pack: Option<&Path>) -> Option<boot::Shell> {
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(1),
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: pack.map(finder),
     };
     let (shell, _archives, _title) = boot::load_shell(&options).expect("the shell");
@@ -346,8 +344,6 @@ fn report_with_a_mod_pack(image: &str) -> Option<Vec<String>> {
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(1),
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: Some(Finder(Arc::new(move |title, platform| {
             oag_game::texture_pack::packs_for(&mods, title, platform)
         }))),

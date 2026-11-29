@@ -84,8 +84,6 @@ fn shell(label: &str, image: &Path) -> boot::Shell {
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     };
     boot::load_shell(&options)

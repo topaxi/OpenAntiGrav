@@ -296,13 +296,9 @@ OAG_HINTS_ESC_QUITS = { text = ", Esc beendet", human = false }
 OAG_LOADING_READING_ARCHIVES = { text = "ARCHIVE WERDEN GELESEN", human = false }
 OAG_LOADING_GENERIC = { text = "LÄDT", human = false }
 OAG_LOADING_READY = { text = "FERTIG", human = false }
-OAG_LOADING_TRANSCODING_MOVIES = { text = "VIDEOS WERDEN UMGEWANDELT", human = false }
 OAG_LOADING_LOADING_MOVIES = { text = "VIDEOS WERDEN GELADEN", human = false }
 OAG_LOADING_CONVERTING_ASSETS = { text = "ASSETS WERDEN KONVERTIERT", human = false }
-OAG_LOADING_STEP_CACHED = { text = "bereits konvertiert, der Cache wird gelesen", human = false }
 OAG_LOADING_STEP_DECODING = { text = "Dekodierung", human = false }
-OAG_LOADING_STEP_TRANSCODING_TOTAL = { text = "Umwandlung - Bild {done} von {total}", human = false }
-OAG_LOADING_STEP_TRANSCODING = { text = "Umwandlung - Bild {done}", human = false }
 OAG_LOADING_COUNTING = { text = "es wird gezählt, was konvertiert werden muss", human = false }
 OAG_LOADING_COUNTS_LOADED = { text = "{done} / {total} geladen", human = false }
 OAG_LOADING_COUNTS_CONVERTED = { text = "{done} / {total} konvertiert", human = false }

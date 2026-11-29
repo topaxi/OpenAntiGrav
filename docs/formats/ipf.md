@@ -3,8 +3,8 @@
 **Status: understood.** Container parsed in
 [`oag-video::ipf`](../../crates/video/src/ipf.rs) and validated against both
 files on the PS2 disc; the video inside is IPU - the PS2 Image Processing Unit's
-intra-only MPEG-2 - and is [transcoded out of process](../architecture/adr/0008-av1-movie-cache.md)
-rather than decoded here, exactly like `.PMF` and `.PSS` video.
+intra-only MPEG-2 - and each slot is one packet for FFmpeg's `ipu` decoder,
+linked in process ([ADR-0105](../architecture/adr/0105-movies-decode-in-process-as-they-play.md)).
 
 This is the format the PS2 release's **looping menu backdrop** ships in. There
 are two files, and they are the PAL and NTSC cuts of one nine-second loop:
@@ -112,10 +112,11 @@ experiment - four bytes are skipped after the magic - and a wrapper built the
 obvious way decodes as `0x0` and fails with `Picture size 0x0 is invalid`.
 
 Both files then decode end to end with no errors and no dropped frames:
-225 of 225 and 270 of 270, at the dimensions the container declares. The cache
-for the PAL cut is 3.34 MiB of lossless AV1 against 88.5 MiB of raw
-`yuv420p`, a 26.5x saving in line with
-[ADR-0008](../architecture/adr/0008-av1-movie-cache.md)'s measurements.
+225 of 225 and 270 of 270, at the dimensions the container declares.
+In process, fed one slot per packet, every picture matches the executable's
+(`crates/game/tests/movie_ground_truth.rs`); the PAL cut decodes at 4,020
+frames a second on x86-64 and 1,727 on a Galaxy S21
+([atrac3plus.md](atrac3plus.md#video-decode-speed)).
 
 The four-byte picture header at the head of each payload is **not** decoded
 here. Its first two bytes are `00 43` on every frame of both files; the other

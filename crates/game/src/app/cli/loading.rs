@@ -18,8 +18,7 @@ pub(crate) struct LoadingArgs {
     pub(crate) loading_screen: Option<String>,
 
     /// With `--loading-screen`, draw a stated phase instead of `--prefetch`'s:
-    /// `race`, or the boot's own media phase at a load step - `cached`,
-    /// `decoding`, or `transcoding:DONE/TOTAL` (e.g. `transcoding:340/1200`).
+    /// `race`, or the boot's own media phase at its load step, `decoding`.
     ///
     /// `race` is the screen between the menus and the grid, which is the
     /// title's own rather than this build's: Wipeout HD's full-screen still and
@@ -33,10 +32,9 @@ pub(crate) struct LoadingArgs {
     /// opacity.
     ///
     /// The counts above stay the loads - `2/5` is two of five movie loads done -
-    /// and this is what the one in flight is doing. Stated for the same reason
-    /// they are: a cache hit is over in milliseconds and a frame counter holds
-    /// one value for about a second, so neither is a state a capture can be
-    /// timed to catch.
+    /// and `decoding` is what the one in flight is doing. Stated for the same
+    /// reason they are: a movie load is over in milliseconds, so it is not a
+    /// state a capture can be timed to catch.
     #[arg(long, value_name = "STEP", requires = "loading_screen")]
     pub(crate) loading_step: Option<String>,
 

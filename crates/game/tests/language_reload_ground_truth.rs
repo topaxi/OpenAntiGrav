@@ -61,8 +61,6 @@ fn shell_for(image: &std::path::Path, language: &str) -> boot::Shell {
         // same half `Session::resupply_language` pays again on a LANGUAGE
         // row pick, and this test is about its data, not its movies.
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     };
     let (shell, _archives, _title) =
@@ -97,8 +95,6 @@ fn the_chain_default_on_pulse_psp_eu_is_english() {
         audio_cache: oag_testdata::scratch::cache("language-reload-audio"),
         extent: oag_game::movie::Extent::Whole,
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     };
     let (shell, _archives, _title) = boot::load_shell(&options).expect("opening the EU pressing");

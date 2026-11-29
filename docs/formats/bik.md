@@ -2,9 +2,8 @@
 
 **Status: container understood, codec deliberately not implemented.** The
 header is read by [`oag_video::bik`] and validated against all 37 files on the
-disc; the pictures inside are decoded out of process by `ffmpeg` into the
-[AV1 cache](../architecture/adr/0008-av1-movie-cache.md), which is where `.PMF`
-and `.IPF` video already goes.
+disc; the pictures inside are decoded in process by FFmpeg's `bink` decoder, a
+frame at a time as the movie plays ([ADR-0105](../architecture/adr/0105-movies-decode-in-process-as-they-play.md)).
 
 The disc is `hdfury-ps3-eu-dec.iso`, serial `BCES-00664`,
 [layer-1 decrypted](ps3-disc.md); everything is read through the
@@ -19,11 +18,11 @@ nothing read.
 | What is the container? | RAD's Bink 1, `BIKi` on **all 37** files | 92 |
 | Byte order? | **Little-endian**, on a big-endian console | 92 |
 | Does the header layout close? | Yes - three arithmetic invariants, 37 of 37 | 92 |
-| Does it decode? | Yes, through `ffmpeg`, losslessly into the AV1 cache | 94 |
+| Does it decode? | Yes, in process through `libavcodec`; all 12,094 pictures match the `ffmpeg` executable | 94 |
 | What is in the logo reel? | The Studio Liverpool ident, 8.86 s of it | 94 |
 | Is a pure-Rust decoder available? | One exists and its **licence excludes it** | - |
 | Does the game draw one? | **Yes.** `Studio Logo` plays the reel on HD's own boot | - |
-| Is the audio played? | **Yes**, since 2026-09-21 - track 0 of however many, through a second `ffmpeg` route - see [below](#the-audio-is-inside-the-video-file) |
+| Is the audio played? | **Yes**, since 2026-09-21 - track 0 of however many, through `libavcodec` - see [below](#the-audio-is-inside-the-video-file) |
 | Is any of this verified under an emulator? | **No.** Nothing on this page is | - |
 
 ## Reading it yourself
@@ -169,9 +168,8 @@ about. It was made on 2026-08-17:
   Wipeout's; it is exactly the "published standard we did not invent" case, and
   a wrong Bink decoder fails the way a wrong MP3 decoder does - as
   plausible-looking noise rather than as an error.
-- **Category 3, `ffmpeg` out of process through the cache.** Which is where that
-  ADR already puts the video path, and this is the version of that sentence that
-  was derived rather than assumed.
+- **Category 3, FFmpeg.** Which is where that ADR already puts the video path:
+  linked in process since [ADR-0105](../architecture/adr/0105-movies-decode-in-process-as-they-play.md).
 
 The **container header** is a different question from the codec and is read
 here, exactly as [`.PMF`](pmf.md)'s and [`.IPF`](ipf.md)'s are. That is what
@@ -179,32 +177,27 @@ buys something a program stream cannot offer: a machine with no `ffmpeg` still
 gets a correct frame count, size and rate off a `.bik`, so the sequencing stays
 faithful and only the picture is missing.
 
-## The transcode
+## The pictures
 
-`crates/game/src/movie/bink.rs`. The whole file goes to `ffmpeg`, container and
-all - there is no demux step of ours, which is what this path has in common with
-the PS2's raw `.PSS` program streams and not with `.PMF` or `.IPF`.
+`crates/game/src/movie/bink.rs`. `oag_video::bik::video_packets` cuts each frame
+past its audio chunks, frame 0 always a keyframe and the last frame running to
+the declared end of the file; `libavcodec`'s `bink` decoder takes the file's
+first four bytes as its codec tag and the video flags word at `+0x24` as
+extradata. `crates/game/tests/movie_ground_truth.rs` compares all 12,094
+pictures of the 37 files with the `ffmpeg` executable reading the whole file:
+identical. On a build with no `libavcodec` the executable decodes the whole
+file into a pipe instead (`movie::child`).
 
-`the_bink_cache_is_lossless` asserts what comes back out of the cache is, byte
-for byte, what `ffmpeg` decodes straight from the `.bik`. It also covers a case
-no other movie on any disc does: the logo reel has four audio tracks *inside*
-the file, so it is the first transcode input this project has handed `ffmpeg`
-that holds more than a picture, and what must come back is an IVF holding video
-alone.
-
-**The cost is real and worth knowing before wiring it to a boot.** Measured
-2026-08-17 on the 1080p reel, with the tree's own `-cpu-used 6` lossless flags:
-60 frames in 11.0 s, so **about 98 seconds and 21 MiB of cache for all 531**,
-once. That is the same order as the PSP intro's 80 s at a twenty-sixth of the
-pixels. The ground-truth test caps itself at 4 frames for that reason.
+The 1080p logo reel decodes at 786 frames a second on x86-64 and 587 on a
+Galaxy S21, one thread ([atrac3plus.md](atrac3plus.md#video-decode-speed)).
 
 ## The audio is inside the video file
 
 **Played, since 2026-09-21.** Six of the 37 files carry audio - count, rate,
 channels, codec, all asserted on the disc - and `crate::movie::track`'s third
 `MovieAudioKind`, `Container`, is what plays it: rather than holding codec
-blocks the way ATRAC3+ does, it holds a path to the same `{key}.bik` file
-`bink::transcode` already writes for `ffmpeg` to read the picture out of, and
+blocks the way ATRAC3+ does, it holds a path to a copy of the file,
+`{key}.bik`, written under the movie directory, and
 `crate::movie::container_audio::decode` decodes the track's packets out of that
 file ([below](#audio-packets)), or shells out with `-map 0:a:<n>` where the build
 has no `libavcodec`. The boot report on `just play hd` now reads:
@@ -294,8 +287,8 @@ paths and has no hash to address, so `boot::movies` branches on the container.
 - [hd-status](hd-status.md) - the format-layer probe this continues
 - [hd-frontend](hd-frontend.md) - the screen that names the reel, and what its chain is and is not evidence of
 - [ADR-0025](../architecture/adr/0025-a-boot-chain-carries-its-provenance.md) - what let that chain be walked at all
-- [pmf](pmf.md) and [ipf](ipf.md) - the other two containers through the same cache
-- [ADR-0008](../architecture/adr/0008-av1-movie-cache.md) - the cache itself
+- [pmf](pmf.md) and [ipf](ipf.md) - the other two containers through the same decode path
+- [ADR-0105](../architecture/adr/0105-movies-decode-in-process-as-they-play.md) - movies decode in process as they play
 - [ADR-0024](../architecture/adr/0024-in-process-codecs-and-ffmpeg-as-a-last-resort.md) - the rule this page applies
 
 [`oag_video::bik`]: https://github.com/topaxi/OpenAntiGrav/blob/main/crates/video/src/bik.rs

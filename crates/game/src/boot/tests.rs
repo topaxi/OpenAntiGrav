@@ -7,14 +7,13 @@
 
 use super::{DEVPUB_REEL, EntryRef, MediaPlan, pulse};
 
-/// The two picture flags reach the loaders, and neither implies the other.
+/// `--no-video` reaches the loaders.
 ///
-/// The wiring rather than the behaviour: `Decode::refresh` is three lines
-/// inside [`super::super::movie::transcode`] and its friends, but which
-/// `Options` field arrives there is the part that silently rots - a new
-/// caller building `Decode` by hand would not fail to compile.
+/// The wiring rather than the behaviour: which `Options` field arrives in
+/// `Decode` is the part that silently rots - a new caller building `Decode` by
+/// hand would not fail to compile.
 #[test]
-fn the_picture_flags_reach_the_movie_loaders_independently() {
+fn no_video_reaches_the_movie_loaders() {
     let base = super::Options {
         source: String::new(),
         dlc: Vec::new(),
@@ -25,57 +24,21 @@ fn the_picture_flags_reach_the_movie_loaders_independently() {
         audio_cache: std::path::PathBuf::new(),
         extent: crate::movie::Extent::Whole,
         no_video: false,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     };
     assert_eq!(
         base.decode(),
         crate::movie::Decode::default(),
-        "the ordinary run decodes the picture and reuses the cache"
+        "the ordinary run decodes the picture"
     );
-
-    let refreshing = super::Options {
-        refresh_video: true,
-        ..base.clone()
-    };
-    assert_eq!(
-        refreshing.decode(),
-        crate::movie::Decode {
-            no_video: false,
-            refresh: true,
-            prefer_cache: false,
-        },
-        "--refresh-video must not imply --no-video"
-    );
-
-    let cached = super::Options {
-        prefer_av1_cache: true,
-        find_texture_packs: None,
-        ..base.clone()
-    };
-    assert_eq!(
-        cached.decode(),
-        crate::movie::Decode {
-            no_video: false,
-            refresh: false,
-            prefer_cache: true,
-        },
-        "--prefer-av1-cache asks for the cache path, not for a reconversion"
-    );
-
     let silent = super::Options {
         no_video: true,
         ..base
     };
     assert_eq!(
         silent.decode(),
-        crate::movie::Decode {
-            no_video: true,
-            refresh: false,
-            prefer_cache: false,
-        },
-        "--no-video must not imply --refresh-video"
+        crate::movie::Decode { no_video: true },
+        "--no-video reaches the loaders"
     );
 }
 

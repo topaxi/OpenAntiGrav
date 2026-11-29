@@ -1551,13 +1551,11 @@ picture does not honour, measured in [aspect-ratio](../ps2/aspect-ratio.md).
 
 Five decisions worth having written down:
 
-- **It loads at boot, not when the menus first open.** The 270 frames cost about
-  thirteen seconds to transcode once and nothing on every run after; boot already
-  pays that for the intro's 1200. The menus, by contrast, open on a keypress out
-  of a race, where a thirteen-second freeze would read as a hang.
-- **Always the whole movie**, whatever `--movie-frames` says. That flag exists so
-  a first run need not transcode 1200 intro frames. Capping a *loop* at four
-  frames is not a shorter version of the same thing; it is a stutter.
+- **It loads at boot, not when the menus first open**, under the loading screen
+  boot already draws. The menus open on a keypress out of a race, where any
+  freeze would read as a hang.
+- **Always the whole movie**, whatever `--movie-frames` says. Capping a *loop* at
+  four frames is not a shorter version of the same thing; it is a stutter.
 - **Absent is an ordinary outcome.** A source that does not carry it,
   `--no-video`, or a missing `ffmpeg` all end with no backdrop, and the menus
   draw on black exactly as they did before this existed. The renderer is built

@@ -97,7 +97,7 @@ job since, so what comes after that error is unknown. Where `cargo check` runs
 Metal backend, `cpal`'s CoreAudio backend and `winit`'s UIKit backend. **It does
 not prove** that it links (`cargo build` needs the iOS SDK's frameworks and
 `clang`), that any `-sys` crate with a C build step (`cc`) compiles for the
-device, that the shaders and `re_rav1d` (the AV1 movie decoder) build, or that it
+device, that the shaders and FFmpeg's `libavcodec` build, or that it
 runs. Found on the way: `arboard`'s default Linux features pulled
 `wayland-backend` into an iOS build, which does not compile; iOS joined its target
 exclusion. A `cargo clippy --target aarch64-apple-ios` run fails on a lint in

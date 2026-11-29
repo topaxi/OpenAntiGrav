@@ -693,5 +693,146 @@ pub fn parse(blob: &[u8]) -> Result<Header, Error> {
     })
 }
 
+/// The video track's samples as a decoder takes them: one picture's bytes
+/// each, in decode order, and the codec setup its `stsd` entry carries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VideoSamples {
+    /// The `avc1` entry's `avcC` box body (`AVCDecoderConfigurationRecord`,
+    /// ISO/IEC 14496-15 §5.3.3.1): the parameter sets and the NAL length size,
+    /// which is what an H.264 decoder's extradata is for this container.
+    pub avcc: Vec<u8>,
+    /// Each sample's byte range in the blob, from `stsz`, `stsc` and `stco`
+    /// (or `co64`), ISO/IEC 14496-12 §8.7.3 to §8.7.5.
+    pub samples: Vec<std::ops::Range<usize>>,
+}
+
+/// Reads the `vide` track's sample table and `avcC`.
+///
+/// # Errors
+///
+/// As [`parse`], plus [`Error::BoxTruncated`] for a table whose samples leave
+/// the blob.
+pub fn video_samples(blob: &[u8]) -> Result<VideoSamples, Error> {
+    if !is_mp4(blob) {
+        return Err(Error::NotMp4);
+    }
+    let moov = boxes_in(blob, 0, blob.len())?
+        .into_iter()
+        .find(|b| &b.kind == b"moov")
+        .ok_or(Error::MissingBox(*b"moov"))?;
+    for trak in boxes_in(blob, moov.body_start, moov.body_end)?
+        .into_iter()
+        .filter(|b| &b.kind == b"trak")
+    {
+        let mdia = find(blob, &trak, b"mdia")?;
+        if &parse_hdlr(blob, &find(blob, &mdia, b"hdlr")?)? != b"vide" {
+            continue;
+        }
+        let stbl = find(blob, &find(blob, &mdia, b"minf")?, b"stbl")?;
+        let avcc = parse_avcc(blob, &find(blob, &stbl, b"stsd")?)?;
+        let sizes = parse_sample_sizes(blob, &find(blob, &stbl, b"stsz")?)?;
+        let runs = parse_stsc(blob, &find(blob, &stbl, b"stsc")?)?;
+        let offsets = match find(blob, &stbl, b"stco") {
+            Ok(stco) => parse_chunk_offsets(blob, &stco, 4)?,
+            Err(_) => parse_chunk_offsets(blob, &find(blob, &stbl, b"co64")?, 8)?,
+        };
+        let samples = sample_ranges(&sizes, &runs, &offsets)
+            .filter(|ranges| ranges.iter().all(|r| r.end <= blob.len()))
+            .ok_or(Error::BoxTruncated { at: stbl.start })?;
+        return Ok(VideoSamples { avcc, samples });
+    }
+    Err(Error::NoVideoTrack)
+}
+
+/// The `avcC` box inside the first `stsd` entry. A `VisualSampleEntry` is 78
+/// bytes of fixed fields (§12.1.3) before its child boxes.
+fn parse_avcc(blob: &[u8], stsd: &RawBox) -> Result<Vec<u8>, Error> {
+    let entry = stsd_first_entry(blob, stsd)?;
+    let children = entry.body_start + 78;
+    if children > entry.body_end {
+        return Err(Error::BoxTruncated { at: entry.start });
+    }
+    let avcc = boxes_in(blob, children, entry.body_end)?
+        .into_iter()
+        .find(|b| &b.kind == b"avcC")
+        .ok_or(Error::MissingBox(*b"avcC"))?;
+    Ok(blob[avcc.body_start..avcc.body_end].to_vec())
+}
+
+fn be32(body: &[u8], at: usize, owner: &RawBox) -> Result<u32, Error> {
+    Ok(u32::from_be_bytes(
+        field(body, at, 4, owner)?.try_into().unwrap(),
+    ))
+}
+
+/// Every sample's size: `stsz`'s one `sample_size` for all of them, or its
+/// table when that is zero.
+fn parse_sample_sizes(blob: &[u8], stsz: &RawBox) -> Result<Vec<usize>, Error> {
+    let body = &blob[stsz.body_start..stsz.body_end];
+    let size = be32(body, 4, stsz)? as usize;
+    let count = be32(body, 8, stsz)? as usize;
+    if size != 0 {
+        return Ok(vec![size; count]);
+    }
+    (0..count)
+        .map(|i| be32(body, 12 + 4 * i, stsz).map(|v| v as usize))
+        .collect()
+}
+
+/// `stsc`'s runs: from which chunk (1-based) on, how many samples a chunk holds.
+fn parse_stsc(blob: &[u8], stsc: &RawBox) -> Result<Vec<(usize, usize)>, Error> {
+    let body = &blob[stsc.body_start..stsc.body_end];
+    let count = be32(body, 4, stsc)? as usize;
+    (0..count)
+        .map(|i| {
+            let at = 8 + 12 * i;
+            Ok((
+                be32(body, at, stsc)? as usize,
+                be32(body, at + 4, stsc)? as usize,
+            ))
+        })
+        .collect()
+}
+
+/// Every chunk's offset in the file, `width` bytes each.
+fn parse_chunk_offsets(blob: &[u8], table: &RawBox, width: usize) -> Result<Vec<usize>, Error> {
+    let body = &blob[table.body_start..table.body_end];
+    let count = be32(body, 4, table)? as usize;
+    (0..count)
+        .map(|i| {
+            let raw = field(body, 8 + width * i, width, table)?;
+            let mut wide = [0u8; 8];
+            wide[8 - width..].copy_from_slice(raw);
+            usize::try_from(u64::from_be_bytes(wide))
+                .map_err(|_| Error::BoxTruncated { at: table.start })
+        })
+        .collect()
+}
+
+/// Lays the samples out chunk by chunk; `None` when the tables disagree on
+/// how many samples there are.
+fn sample_ranges(
+    sizes: &[usize],
+    runs: &[(usize, usize)],
+    offsets: &[usize],
+) -> Option<Vec<std::ops::Range<usize>>> {
+    let mut out = Vec::with_capacity(sizes.len());
+    let mut sizes_left = sizes.iter();
+    for (chunk, &offset) in offsets.iter().enumerate() {
+        let per_chunk = runs
+            .iter()
+            .rev()
+            .find(|(first, _)| *first <= chunk + 1)
+            .map(|(_, n)| *n)?;
+        let mut at = offset;
+        for _ in 0..per_chunk {
+            let size = *sizes_left.next()?;
+            out.push(at..at.checked_add(size)?);
+            at += size;
+        }
+    }
+    (out.len() == sizes.len()).then_some(out)
+}
+
 #[cfg(test)]
 mod tests;

@@ -4188,7 +4188,7 @@ Vineta K's own footage to a few grey levels).
   stretched to the box (352x256 into 260x170: 1.375 into 1.53). Measured on one frame.
 - **How ours plays it.** `oag_game::app::picker_stage::fly_by` opens the clip on a
   thread through `oag_game::clip` (the loading screen's mode-icon opener, now shared:
-  the movie cache, AV1 lossless, `Feed` looped), pumps the frame due at the
+  `libavcodec` as it plays, `Feed` looped), pumps the frame due at the
   clip's own rate, and uploads it into a plane set of its own in the renderer
   (`Renderer::set_fly_by`; the front end's one video pipeline is sized from the boot
   movie, 1920x1080 on HD). The panel is a `Draw::Video` of `Video::FlyBy` from
@@ -4206,18 +4206,11 @@ Vineta K's own footage to a few grey levels).
   in RPCS3 RAM) was not located: the Movie widget's struct is unread
   (`loading-screen.md` reads only the quad it draws), so the route is a fit, good to
   one frame (510 against 509).
-- **First view of a circuit.** The clip has to be transcoded once (lossless AV1;
-  `ffmpeg`), cached after. Cold, measured 2026-11-19 on an idle desktop: 29.6 s and
-  41.0 s for Vineta K's clip in two runs, 44.4 s in a third, the panel empty for
-  that long. `--prefetch` now converts the sixteen `preview.bik` files (every
-  circuit Track Select lists, a DLC pack's included, keyed by `oag_game::clip::cache_key`,
-  the key the screen looks up): the whole sixteen took 795 s in one process, and
-  afterwards a circuit opens from the cache in 22 to 83 ms (four circuits timed).
-  The prefetch's plan is pinned in `hd_movie_ground_truth` (the plan's keys equal
-  `cache_key` over every `fe/preview.bik` the disc walk finds: 16). Each transcode writes a `.part` file beside the cache file and renames it into
-  place (`movie::transcode::write_atomically`), so a first view during the prefetch
-  never reads a half-written clip. The boot's two 1080p logo reels and the other front-end Bink files are not
-  prefetched (a different key, and 98 s for the logo reel alone).
+- **First view of a circuit.** The clip decodes in process as it plays
+  ([ADR-0105](../architecture/adr/0105-movies-decode-in-process-as-they-play.md)): 352x256 Bink at 3,137 frames a
+  second on x86-64 and 3,021 on a Galaxy S21, so the panel's wait is the archive
+  read. Before that it was transcoded to lossless AV1 on first view (29.6 to 44.4 s
+  cold, 2026-11-19) and `--prefetch` converted the sixteen clips ahead.
 - **The sound.** The four Zone circuits' clips carry a track; ours plays none.
 - **Omega: checked, differs.** Its `Track_Selection_Definition.xml` (`data09`)
   authors the same `FlyByMovie` at the same X/Y with `Loading_Icon.bik`, but no

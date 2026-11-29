@@ -34,8 +34,6 @@ fn assets(source: &std::path::Path) -> std::sync::Arc<MenuBackdrop> {
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     };
     let (shell, _archives, _title) = boot::load_shell(&options)

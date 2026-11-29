@@ -3,7 +3,7 @@
 //!
 //! [`dir`] is a directory of one test's own, removed when its guard drops,
 //! which includes a panic unwinding. [`cache`] is a stable path that outlives
-//! the run, for work later runs reuse (a transcoded movie or track). A test
+//! the run, for work later runs reuse (a decoded track). A test
 //! killed from outside drops nothing; what it leaves stays under `target/` and
 //! goes with `cargo clean`.
 //!

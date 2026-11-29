@@ -60,8 +60,6 @@ fn check(image: &str) {
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(1),
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     };
     let teams = oag_game::boot::load_shell(&options)

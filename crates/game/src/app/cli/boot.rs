@@ -55,86 +55,32 @@ pub(crate) struct BootArgs {
     #[arg(long)]
     pub(crate) reel: bool,
 
-    /// Convert only the first this many frames of the movie, rather than all of
-    /// them.
-    ///
-    /// The whole 40-second intro is 33 MiB of cache and about 80 seconds of
-    /// `ffmpeg`, once. `--movie-frames 261` is enough for the reel leg.
+    /// Play only the first this many frames of the movie, rather than all of
+    /// them. `--movie-frames 261` is enough for the reel leg.
     #[arg(long)]
     pub(crate) movie_frames: Option<usize>,
 
-    /// Do not convert the movie at all. The sequence still plays, without a
-    /// picture.
+    /// Do not decode the movie's picture at all. The sequence still plays,
+    /// without a picture.
     #[arg(long)]
     pub(crate) no_video: bool,
 
-    /// Where converted frames are cached.
+    /// Where a movie's files go: the copy a container-hosted audio track is
+    /// decoded from, and the `ffmpeg` executable's input on a build that has no
+    /// decoder of its own.
     #[arg(long)]
     pub(crate) cache: Option<std::path::PathBuf>,
 
-    /// Convert every movie again even when the cache already holds it,
-    /// overwriting the cached file.
+    /// Convert every sound on the disc up front, on a background thread,
+    /// instead of one at a time on first use. Movies are not converted: they
+    /// decode as they play.
     ///
-    /// **For a cache written by a build whose conversion has since changed.**
-    /// The movie cache is keyed by the *source* bytes - the WAD name hash and
-    /// the entry size - so a fixed transcode produces the same key as the wrong
-    /// one it replaces, and every later run would reuse the stale file forever.
-    /// This is the way out, and clearing the cache directory by hand is the
-    /// other.
-    ///
-    /// Only affects movies that are transcoded at all: on a `native-video`
-    /// build the H.264 reels decode through GStreamer and write no cache file,
-    /// so there is nothing there for this to ignore. It converts nothing that
-    /// would not otherwise have been converted - it only refuses the shortcut.
-    ///
-    /// The sounds are untouched. `--prefetch` still skips every ATRAC3+ stream
-    /// it finds cached, which is five seconds of the wait rather than ten
-    /// minutes of it.
-    #[arg(long)]
-    pub(crate) refresh_video: bool,
-
-    /// Build the AV1 cache for the boot's movies rather than letting this
-    /// build's platform decoder handle them.
-    ///
-    /// **You need this once.** A cache file that already exists is preferred
-    /// over the platform decoder with no flag at all, so this is the run that
-    /// creates one; every run after it picks the file up by itself. `--prefetch`
-    /// does the same thing for every movie on the disc rather than just the
-    /// boot's.
-    ///
-    /// Only affects the PSP's H.264 `.PMF` reels on a Linux `native-video`
-    /// build; the PS2's `.PSS` and `.IPF` have no platform decoder and always
-    /// went through the cache. For an uncached first run the platform decoder
-    /// stays the default - see
-    /// [ADR-0017](../../docs/architecture/adr/0017-gstreamer-native-video.md).
-    ///
-    /// The trade is a one-off transcode against a faster start every time after
-    /// it. GStreamer decodes every wanted frame into memory before it returns;
-    /// the cache is opened lazily and decoded a frame at a time. Measured on
-    /// this workspace against the EU PSP disc, both reels:
-    ///
-    /// | | Media phase |
-    /// | --- | --- |
-    /// | GStreamer, nothing cached | **4.80 s**, and again on every boot |
-    /// | This flag, nothing cached | **36.08 s** once (intro 30.33, backdrop 5.74) |
-    /// | A cache file present - no flag needed | **0.05 s** |
-    ///
-    /// So it pays for itself after about eight boots.
-    #[arg(long)]
-    pub(crate) prefer_av1_cache: bool,
-
-    /// Convert every movie and every sound on the disc up front, on a
-    /// background thread, instead of one at a time on first use.
-    ///
-    /// **Off by default and deliberately so.** Converting lazily is what makes
-    /// a cold boot half a second rather than ten minutes; this is the opposite
-    /// trade, taken once, so that nothing afterwards ever waits. Measured on
-    /// this workspace: 5.5 s for all 93 ATRAC3+ streams and about ten minutes
-    /// for the ~13,000 movie frames, of which `Data\Movies\Intro.PMF` alone is
-    /// 57 s.
+    /// **Off by default.** Converting lazily is what makes a cold boot fast;
+    /// this is the opposite trade, taken once. Measured on this workspace:
+    /// 5.5 s for all 93 ATRAC3+ streams.
     ///
     /// The game boots and runs normally while it happens, and progress goes to
-    /// stdout. Interrupting is safe: both caches are keyed by content, so the
+    /// stdout. Interrupting is safe: the cache is keyed by content, so the
     /// next run picks up whatever finished. With `--dry-run` it is the whole run, no window: `crate::prefetch`.
     #[arg(long)]
     pub(crate) prefetch: bool,

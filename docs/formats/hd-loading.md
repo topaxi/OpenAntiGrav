@@ -292,7 +292,7 @@ Departures, each deliberate:
   long before the ease catches up). A title with no `progression` keeps the time estimate
   (`loading::wording::estimated_fraction`).
 - **Four rows under the bar** (`counts`, `percentage`, `current`, `step`) are this build's own waits (a
-  transcode, a prefetch, the boot's movie loads), which the original has no counterpart for: **chosen, not
+  prefetch, the boot's movie loads), which the original has no counterpart for: **chosen, not
   measured**, and drawn only while something is counted, so a race load draws none.
 - **A paragraph breaks a word when the line and the space after it would pass the width.** Not in the
   executable: read off the Barrel Roll frame, where "with" would end 5 px inside the edge and the original

@@ -21,8 +21,8 @@
 //! - the whole sequence runs from boot to `Launch Game` with no picture at all,
 //!   through `Show Logo`, which waits for START and has no timeout.
 //!
-//! It runs with `no_video`, so it never invokes `ffmpeg` and never writes a
-//! cache. What it is testing is the sequencing and the data, not the transcode.
+//! It runs with `no_video`, so it decodes no picture. What it is testing is the
+//! sequencing and the data.
 
 use std::path::PathBuf;
 
@@ -56,8 +56,6 @@ fn load_leg(leg: oag_ui::frontend::Leg, movie: &str) -> Option<boot::Boot> {
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     };
     Some(boot::load(&options).expect("loading the boot sequence"))

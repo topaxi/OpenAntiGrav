@@ -302,13 +302,9 @@ OAG_HINTS_ESC_QUITS = { text = ", Esc sai", human = false }
 OAG_LOADING_READING_ARCHIVES = { text = "LENDO OS ARQUIVOS", human = false }
 OAG_LOADING_GENERIC = { text = "CARREGANDO", human = false }
 OAG_LOADING_READY = { text = "PRONTO", human = false }
-OAG_LOADING_TRANSCODING_MOVIES = { text = "CONVERTENDO VÍDEOS", human = false }
 OAG_LOADING_LOADING_MOVIES = { text = "CARREGANDO VÍDEOS", human = false }
 OAG_LOADING_CONVERTING_ASSETS = { text = "CONVERTENDO RECURSOS", human = false }
-OAG_LOADING_STEP_CACHED = { text = "já convertido, lendo o cache", human = false }
 OAG_LOADING_STEP_DECODING = { text = "decodificando", human = false }
-OAG_LOADING_STEP_TRANSCODING_TOTAL = { text = "convertendo - quadro {done} de {total}", human = false }
-OAG_LOADING_STEP_TRANSCODING = { text = "convertendo - quadro {done}", human = false }
 OAG_LOADING_COUNTING = { text = "contando o que precisa ser convertido", human = false }
 OAG_LOADING_COUNTS_LOADED = { text = "{done} / {total} carregados", human = false }
 OAG_LOADING_COUNTS_CONVERTED = { text = "{done} / {total} convertidos", human = false }

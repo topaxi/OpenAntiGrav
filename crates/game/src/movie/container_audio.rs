@@ -10,9 +10,8 @@
 //! it is the whole reason this is a separate module rather than a third case
 //! folded into that one: `at3::decode`/`decode_frames` are handed a codec
 //! payload with no picture in it at all, where a container track's own bytes
-//! *are* the file [`super::bink::transcode`]/[`super::mp4::transcode`] have
-//! already written to disk for `ffmpeg` to read the video out of. `ffmpeg` is
-//! told which stream to pull with `-map` instead of being handed a bespoke
+//! *are* the movie file [`super::bink::open`]/[`super::mp4::open`] have
+//! written to disk. `ffmpeg` is told which stream to pull with `-map` instead of being handed a bespoke
 //! wrapper the way [`oag_music::at3::riff`] builds one for bare ATRAC3+ frames.
 
 use std::path::{Path, PathBuf};
@@ -28,8 +27,7 @@ use oag_music::at3::Pcm;
 ///
 /// `source` is the cached copy of the container's own bytes that
 /// [`super::bink::open`] and [`super::mp4::open`] ensure exists before
-/// building one of these - the same file their own `transcode` hands to
-/// `ffmpeg` for the picture. Kept as a path rather than the container's bytes
+/// building one of these. Kept as a path rather than the container's bytes
 /// themselves so a [`super::Movie`] that never plays its sound
 /// (`--prefetch`, the asset viewer) never carries them twice.
 #[derive(Debug, Clone, PartialEq)]

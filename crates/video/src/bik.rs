@@ -409,5 +409,59 @@ pub fn audio_packets<'a>(
     Ok(packets)
 }
 
+/// One frame's picture packet, cut as FFmpeg's `bink` demuxer cuts it: the
+/// frame's bytes past its audio chunks (`docs/formats/bik.md`, "Picture
+/// packets").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VideoPacket {
+    /// The packet's bytes in the blob.
+    pub range: std::ops::Range<usize>,
+    /// Whether the frame is a keyframe: bit 0 of its offset table entry, and
+    /// always the first frame.
+    pub key: bool,
+}
+
+/// Every frame's picture packet, in frame order.
+///
+/// The last frame runs to the file's declared end, as the demuxer reads it,
+/// not to an offset table entry.
+///
+/// # Errors
+///
+/// Offsets and lengths that leave the blob.
+pub fn video_packets(blob: &[u8], header: &Header) -> Result<Vec<VideoPacket>, Error> {
+    let table = FIXED_HEADER_LEN + 12 * header.audio.len();
+    let end_of_file = usize::try_from(header.declared_len)
+        .unwrap_or(usize::MAX)
+        .min(blob.len());
+    let entry = |index: usize| le::u32_at(blob, table + 4 * index).map(|v| v as usize);
+    let mut packets = Vec::with_capacity(header.frame_count);
+    for frame in 0..header.frame_count {
+        let truncated = Error::FrameTruncated { frame };
+        let raw = entry(frame).ok_or(truncated.clone())?;
+        let end = if frame + 1 == header.frame_count {
+            end_of_file
+        } else {
+            entry(frame + 1).ok_or(truncated.clone())? & !1
+        };
+        let mut start = raw & !1;
+        if end <= start || end > blob.len() {
+            return Err(truncated);
+        }
+        for _ in &header.audio {
+            let len = le::u32_at(blob, start).ok_or(truncated.clone())? as usize;
+            start = start
+                .checked_add(4 + len)
+                .filter(|&at| at <= end)
+                .ok_or(truncated.clone())?;
+        }
+        packets.push(VideoPacket {
+            range: start..end,
+            key: frame == 0 || raw & 1 != 0,
+        });
+    }
+    Ok(packets)
+}
+
 #[cfg(test)]
 mod tests;

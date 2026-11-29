@@ -4,8 +4,8 @@
 //! `--enable-version3` and without `--enable-gpl`, `libx264` and `libx265`
 //! off). The URLs name a month-end autobuild tag, which the project keeps; a
 //! rolling `latest` would turn the hashes below into a mismatch within a day.
-//! Each build carries `libaom` (the movie transcode's encoder) and the native
-//! ATRAC3+ decoder (Pulse's and Pure's music). `docs/overview/installing.md`
+//! Each build carries the movies' decoders and the native ATRAC3+ decoder
+//! (Pulse's and Pure's music). `docs/overview/installing.md`
 //! repeats this table.
 
 /// How a pinned archive is packed.

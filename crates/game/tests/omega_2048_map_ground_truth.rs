@@ -53,8 +53,6 @@ fn omegas_definition_reads_to_the_structure_2048s_does() {
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     };
     let (shell, _, _) = oag_game::boot::load_shell(&options).expect("the 2048 shell");
@@ -135,8 +133,6 @@ fn omegas_hosted_card_words_its_description_and_centres_the_pass_group() {
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     };
     let (shell, _, _) = oag_game::boot::load_shell(&options).expect("omega shell");

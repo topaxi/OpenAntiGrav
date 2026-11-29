@@ -56,10 +56,8 @@ fn shell(image: &Path) -> (boot::Shell, oag_assets::Archives) {
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         // The shell is the half with no movies in it, and every assertion here
         // is about the chain rather than the picture - so nothing below pays for
-        // a 1080p transcode.
+        // a 1080p decode.
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     };
     let (shell, archives, _title) =

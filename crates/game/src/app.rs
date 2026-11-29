@@ -570,8 +570,8 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     let settings = &pending.settings;
 
     // Before `boot::load`, deliberately: the front end's load parses the front-end
-    // XML, every language plugin and a string table, and may shell out to `ffmpeg`
-    // to transcode the intro. Going straight to a race needs none of it.
+    // XML, every language plugin and a string table, and opens the intro.
+    // Going straight to a race needs none of it.
     //
     // Its source is resolved here rather than up with the rest of the command
     // line, because this is the first route that actually needs one: the

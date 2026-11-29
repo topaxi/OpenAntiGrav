@@ -200,7 +200,7 @@ section below).
 
 8. **Movie decoders copy the same plumbing.**
    - `crates/game/src/movie/bink.rs:126-152` against `movie/mp4.rs:118-144`
-     (27 lines: the `movie(...)` tail and the `Conversion`/`transcode` call),
+     (the `movie(...)` tail and the `pictures` call),
      and `bink.rs:163` against `mp4.rs:147` (12 lines, `ensure_source`).
    - Shared home: `crates/game/src/movie/` as a `common.rs`. Legal.
    - Size: S, 1-2 hours. Confidence 30.
