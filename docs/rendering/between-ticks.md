@@ -131,9 +131,8 @@ moved the camera. The maintainer reported it as the camera tilting in steps.
 A view whose linear part is not orthonormal (to `1e-4`) is now split into
 `shape * rotation` about the eye (the rotation takes the view's back axis and
 as much of up as is square to it), and the eye lerps, the rotation slerps and
-the shape lerps. A rigid view takes the old path unchanged. Pure's craft,
-Pulse's, HD's, 2048's and Omega's views are rigid except Pure's own external
-chase views.
+the shape lerps. A rigid view takes the old path unchanged. Every view is
+rigid except Pure's two external chase views (Close and Far).
 
 Measured on the first circuit of each PSP title (EU discs), autopilot, 2400
 ticks of four draws each (`alpha` 0, 0.25, 0.5, 0.75). Roll is the screen angle
@@ -147,10 +146,24 @@ straight line between the two ticks' own values, degrees:
 | Pulse, before and after | 0.0014 / 0.288 | 0.0004 / 0.049 | 0 |
 
 Pulse's dump is byte-identical before and after. Before, Pure's roll offset
-changed by up to 1.44 degrees from one drawn frame to the next. Held by
-`between_ticks_ground_truth::pures_camera_tilt_moves_evenly_between_two_ticks`
-(900 ticks, under 0.05 degrees) and the unit test
-`a_sheared_view_blends_without_gaining_a_tilt_of_its_own`.
+changed by up to 1.44 degrees from one drawn frame to the next. The 0.05
+degree floor on the last column drops steps nobody can see: without it the
+counts are 36 roll and 42 pitch before (largest 1.43 degrees), 4 and 20 after
+(largest 0.008), and 0 and 12 on the untouched Pulse (largest 0.005).
+
+The table is a one-off dump: `race::load` with the default circuit and
+`VENOM`, `set_autopilot(true)`, `COUNTDOWN_TICKS + 60` ticks, then per tick
+and alpha `view_state().view(&core)` applied to world +Y, with roll
+`atan2(x, y)` and pitch `atan2(z, hypot(x, y))`. The same loop with a bound of
+0.05 degrees, over 900 ticks, is the test that holds it (it prints its worst,
+0.0024 degrees; without the fix it fails on the first tick, 2.83 degrees off):
+
+```sh
+cargo nextest run -p oag-raceplay --run-ignored all --no-capture \
+  -E 'test(pures_camera_tilt)'
+```
+
+The unit test is `a_sheared_view_blends_without_gaining_a_tilt_of_its_own`.
 
 Photo mode's entry on Pure still seeds its rigid camera by decomposing the same
 sheared view (`on_screen_camera`): read in the code, not measured.
