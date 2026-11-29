@@ -174,6 +174,35 @@ fn the_hd_campaigns_zone_reads_its_hd_layout() {
     );
     assert_eq!(authored(&hd), [true; 4], "{:#?}", hd.report);
     the_zone_line_names_the_class_in_the_players_language(&hd);
+    the_zone_score_is_up_before_the_first_zone(&hd);
+}
+
+/// A Zone run draws its `Score` at zone 0 on 2048's own HD-layout Zone HUD, centred where it
+/// stays. Fails if the score waits for the first zone again.
+fn the_zone_score_is_up_before_the_first_zone(loaded: &oag_raceplay::Loaded) {
+    let context = loaded.hud.context().expect("the layout parses");
+    let score_at = |zone: u32| {
+        let frame = oag_hud::draw_list(
+            &context,
+            &oag_hud::Readout {
+                mode: oag_race::Mode::Zone,
+                zone,
+                score: 9_876,
+                ..oag_hud::Readout::blank()
+            },
+        );
+        frame
+            .hud_text
+            .iter()
+            .chain(&frame.small_text)
+            .filter_map(|draw| match draw.unstretched() {
+                Draw::Text { x, align, text, .. } if text == "9876" => Some((*x, *align)),
+                _ => None,
+            })
+            .next_back()
+    };
+    let start = score_at(0).expect("a score at zone 0");
+    assert_eq!(Some(start), score_at(4), "the score moves at the first zone");
 }
 
 /// The class name over `ZONE` is the localised string of the table's id, off the zone counter
