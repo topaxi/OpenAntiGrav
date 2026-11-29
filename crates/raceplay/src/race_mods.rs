@@ -1,0 +1,42 @@
+//! The race-changing mods a load mounted, which a recording of the race carries
+//! (`Header::race_mods`, `docs/formats/replay-file.md`, "Race mods").
+//!
+//! This crate knows no mods: the composition root hashes them (`oag_game::mods`), on the load
+//! thread, through [`Finder`].
+
+use std::sync::Arc;
+
+use oag_replay::RaceMod;
+
+/// Given the ids of the mods mounted for a race, the [`RaceMod`] entries of those that change
+/// its simulation.
+pub type Find = dyn Fn(&[String]) -> Result<Vec<RaceMod>, String> + Send + Sync;
+
+/// What [`Options::find_race_mods`](crate::Options::find_race_mods) holds.
+#[derive(Clone)]
+pub struct Finder(pub Arc<Find>);
+
+impl std::fmt::Debug for Finder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Finder")
+    }
+}
+
+/// The entries `finder` names for the `mounted` ids, none without one; its failure goes in
+/// `report`, and the recording of that race then lists no race mods.
+#[must_use]
+pub fn gather(
+    finder: Option<&Finder>,
+    mounted: &[String],
+    report: &mut Vec<String>,
+) -> Vec<RaceMod> {
+    let Some(finder) = finder else {
+        return Vec::new();
+    };
+    (finder.0)(mounted).unwrap_or_else(|e| {
+        let line = format!("mods: {e}; a recording of this race lists no race mods");
+        log::warn!("{line}");
+        report.push(line);
+        Vec::new()
+    })
+}

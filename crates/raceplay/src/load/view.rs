@@ -43,6 +43,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         vex_geometry: sim_vex_geometry,
         extents,
         active_mods,
+        race_mods,
         mods_differ: _,
     } = sim;
     let _pack = texture_pack;
@@ -889,6 +890,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         trail_sparks: options.trail_sparks,
         request: Some(options.replay_setup_on(&track)),
         active_mods,
+        race_mods,
         campaign_event: false,
         score_pass: None,
         hd_trail: trail_shape.is_some().then_some(hd_trail_red),

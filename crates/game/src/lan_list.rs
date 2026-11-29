@@ -8,7 +8,8 @@
 //! can join says its circuit there. **Chosen, not measured.**
 
 use oag_net::discovery::{Advert, Compat, Local, compat};
-use oag_net::race_mods::{RaceMod, missing};
+use oag_net::race_mods::missing;
+use oag_replay::RaceMod;
 use oag_ui::language::StringTable;
 use oag_ui_screens::join::Join;
 

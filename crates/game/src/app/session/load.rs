@@ -593,6 +593,11 @@ impl Session {
             );
         }
         crate::texture_pack::attach(&mut options, &self.settings.mods);
+        crate::mods::race_mods::attach(
+            &mut options,
+            &self.settings.mods,
+            &self.settings.mod_settings,
+        );
         if self.benchmark.runs_without_mods() {
             crate::benchmark::plan::without_mods(&mut options);
         }

@@ -1,10 +1,12 @@
 //! The race-changing mods a room races, one entry each, and the overall hash two machines
 //! compare (`docs/architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md`).
 //!
-//! **This crate knows no mods.** It carries the entries and compares hashes; the composition
-//! root hashes a mod's files and resolves an entry to an installed one.
+//! The entry is `oag_replay::RaceMod`, which a replay header carries too. **This crate knows no
+//! mods.** It carries the entries and compares hashes; the composition root hashes a mod's files
+//! and resolves an entry to an installed one.
 
 use oag_bytes::{Le, Reader};
+use oag_replay::{ContentHash, RaceMod};
 
 use crate::wire::{Malformed, ReaderExt, put_string};
 
@@ -16,36 +18,6 @@ const MAX_AUTHORS: usize = 8;
 
 /// The most bytes one descriptive string carries. **Chosen.**
 const MAX_TEXT: usize = 128;
-
-/// A mod's content hash: SHA-256 over the files that change a race. The identity of an entry.
-pub type ContentHash = [u8; 32];
-
-/// One race-changing mod a room races.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct RaceMod {
-    /// The identity: what a joiner's installed copy must match.
-    pub hash: ContentHash,
-    /// The simulation option picks that are not the default, as `(row, value)`.
-    pub picks: Vec<(u8, u8)>,
-    /// The manifest's id. Descriptive: shown, never compared.
-    pub id: String,
-    /// Descriptive.
-    pub name: String,
-    /// Descriptive.
-    pub version: String,
-    /// Descriptive.
-    pub authors: Vec<String>,
-    /// Descriptive; empty for none.
-    pub repository: String,
-}
-
-impl RaceMod {
-    /// How a refusal names the mod: `Rebalance (oag.rebalance) 1.0.0`.
-    #[must_use]
-    pub fn label(&self) -> String {
-        format!("{} ({}) {}", self.name, self.id, self.version)
-    }
-}
 
 /// The overall hash of a room's entries: FNV-1a over each entry's content hash and picks,
 /// sorted, so the order of a search path does not matter. Equal means join with nothing more to

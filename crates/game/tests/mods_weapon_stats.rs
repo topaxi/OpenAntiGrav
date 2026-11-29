@@ -122,7 +122,7 @@ fn a_races_list_mounts_an_off_mod_and_leaves_an_unlisted_on_one_out() {
         .filter(|m| m.id == "oag.rebalance")
         .collect();
     assert_eq!(listed.len(), 1);
-    let mounts = |mods: &Mods, listed: &[oag_net::race_mods::RaceMod]| {
+    let mounts = |mods: &Mods, listed: &[oag_replay::RaceMod]| {
         let layering = mods.race_layering("Wipeout Pulse", listed).unwrap();
         layering.enabled.iter().any(|m| m.id == "oag.rebalance")
     };

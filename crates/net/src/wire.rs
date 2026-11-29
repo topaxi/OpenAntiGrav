@@ -145,7 +145,7 @@ pub struct RaceParams {
     pub zone_target: u8,
     /// The race-changing mods this race mounts, and nothing else that changes a race
     /// (`crate::race_mods`). Empty on a server's race.
-    pub mods: Vec<crate::race_mods::RaceMod>,
+    pub mods: Vec<oag_replay::RaceMod>,
 }
 
 /// The reliable, ordered stream's messages.

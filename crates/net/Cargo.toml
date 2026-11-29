@@ -30,6 +30,7 @@ oag-log.workspace = true
 oag-physics.workspace = true
 oag-race.workspace = true
 oag-raceplay.workspace = true
+oag-replay.workspace = true
 oag-source.workspace = true
 oag-title.workspace = true
 web-time = "1.1.0"
@@ -58,7 +59,6 @@ test-cheats = []
 
 [dev-dependencies]
 oag-net = { path = ".", features = ["client", "test-cheats"] }
-oag-replay.workspace = true
 oag-tables.workspace = true
 oag-testdata.workspace = true
 

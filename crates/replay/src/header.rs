@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::ActiveMod;
+use crate::{ActiveMod, RaceMod};
 
 /// Everything needed to know what a replay is of, and to rebuild its race.
 ///
@@ -92,6 +92,11 @@ pub struct Header {
     /// nothing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub active_mods: Vec<ActiveMod>,
+    /// The race-changing mods the race ran, by content (ADR-0103): a rebuild mounts exactly
+    /// these from the installed mods, on or off, and refuses by name one it does not have.
+    /// Empty for a race with none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub race_mods: Vec<RaceMod>,
 }
 
 /// A simulation module a recorded race ran: what a reader needs to find the same module again
@@ -283,6 +288,7 @@ impl Header {
             finish: None,
             mods: Vec::new(),
             active_mods: Vec::new(),
+            race_mods: Vec::new(),
         }
     }
 }

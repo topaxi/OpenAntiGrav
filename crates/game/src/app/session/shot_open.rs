@@ -167,7 +167,11 @@ impl Session {
         if header.setup.is_none() {
             return Err(self.project_word(words::NO_SETUP));
         }
-        let options = self.replay_options(&replay)?;
+        // The REPLAYS row's mark is not for a screen that says the line alone.
+        let options = self.replay_options(&replay).map_err(|why| {
+            why.strip_prefix(crate::replays::page::MODS)
+                .map_or_else(|| why.clone(), str::to_string)
+        })?;
         oag_raceplay::extensions::preflight_recorded(&options)
             .map_err(|why| self.project_word(words::REFUSED).replace("%s", &why))?;
         Ok(Prepared {

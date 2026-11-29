@@ -71,6 +71,8 @@ pub struct SimLoad {
     pub zone_file_read: bool,
     /// Every mod on for this race, which a recording of it carries (`Header::active_mods`).
     pub active_mods: Vec<oag_replay::ActiveMod>,
+    /// The race-changing mods among them, by content, for its `Header::race_mods`.
+    pub race_mods: Vec<oag_replay::RaceMod>,
     /// How they differ from the recording this load rebuilds, `None` when they do not or the
     /// race is not a rebuild.
     pub mods_differ: Option<String>,
@@ -178,6 +180,9 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         .filter(|m| m.is_for(&[title, craft_title], archives.layout.platform))
         .map(|m| oag_replay::ActiveMod::new(&m.id, &m.version))
         .collect();
+    let mounted: Vec<String> = active_mods.iter().map(|m| m.id.clone()).collect();
+    let race_mods =
+        crate::race_mods::gather(options.find_race_mods.as_ref(), &mounted, &mut report);
     if let Some(recorded) = &options.recorded_active_mods {
         *mods_differ = oag_replay::ActiveMod::differences(recorded, &active_mods);
         if let Some(differ) = mods_differ.as_deref() {
@@ -656,6 +661,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     seams.mark(Seam::Finish, &report);
     Ok(SimLoad {
         active_mods,
+        race_mods,
         mods_differ: mods_differ.clone(),
         setup,
         modules,

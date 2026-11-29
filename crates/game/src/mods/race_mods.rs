@@ -5,17 +5,24 @@
 //! A race mod is an installed mod that changes a network race, **on or off**: what a host lists
 //! is the ones it has on, what a joiner may mount is any of them. Mounting one never writes the
 //! switches and never touches the layers every other load uses.
+//!
+//! A replay records the same entries ([`Header::race_mods`], `docs/formats/replay-file.md`,
+//! "Race mods") and is rebuilt the same way: [`mount_for_replay`]. A single-player race is
+//! also changed by a mod that is `network-races = false`, so its entries and its mount count
+//! [`changes_a_sim`](super::changes_a_sim) mods, not just the network ones.
 
 use std::collections::BTreeSet;
 use std::fmt;
+use std::sync::Arc;
 
-use oag_net::race_mods::{ContentHash, RaceMod, missing, overall_hash};
+use oag_net::race_mods::{missing, overall_hash};
 use oag_net::wire::RaceParams;
 use oag_net::wire::online::Edition;
+use oag_replay::{ContentHash, Header, RaceMod};
 use oag_source::layers::{Layering, overrides_search_path, slug_of};
 use sha2::{Digest, Sha256};
 
-use super::{FALLBACK_DIR, Mods, changes_a_race, enabled_of, fallbacks_of};
+use super::{FALLBACK_DIR, Mods, changes_a_race, changes_a_sim, enabled_of, fallbacks_of};
 use crate::settings::{self, mod_settings::ModSettings};
 
 /// What this machine says of one title's race mods.
@@ -37,11 +44,12 @@ impl RaceFacts {
 
 /// A race lists mods this machine does not have.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Missing(pub Vec<String>);
+pub struct Missing(pub Vec<RaceMod>);
 
 impl fmt::Display for Missing {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "you do not have the host's mods: {}", self.0.join(", "))
+        let names: Vec<String> = self.0.iter().map(RaceMod::label).collect();
+        write!(f, "you do not have the race's mods: {}", names.join(", "))
     }
 }
 
@@ -97,6 +105,62 @@ pub fn content_hash(m: &oag_mod::Mod) -> ContentHash {
     hash.finalize().into()
 }
 
+/// `m`'s entry, with its content hash and the sim picks of `picks` that are not the default.
+fn entry(m: &oag_mod::Mod, hash: ContentHash, picks: &ModSettings) -> RaceMod {
+    RaceMod {
+        hash,
+        picks: crate::mod_extensions::options_of(m, picks)
+            .identity()
+            .map(|(row, pick)| (u8::try_from(row).unwrap_or(u8::MAX), pick))
+            .collect(),
+        id: m.manifest.id.clone(),
+        name: m.manifest.name.clone(),
+        version: m.manifest.version.to_string(),
+        authors: m.manifest.authors.clone(),
+        repository: m.manifest.repository.clone().unwrap_or_default(),
+    }
+}
+
+/// Each of `listed` found among `candidates` by content hash, preferring the one with the
+/// entry's id, with `others`, in id order: one order on every machine, since of two mods
+/// setting one value the first wins.
+fn found<'a>(
+    candidates: &[&'a oag_mod::Mod],
+    listed: &[RaceMod],
+    others: impl Iterator<Item = &'a oag_mod::Mod>,
+) -> Result<Vec<&'a oag_mod::Mod>, Missing> {
+    let candidates: Vec<(ContentHash, &oag_mod::Mod)> =
+        candidates.iter().map(|&m| (content_hash(m), m)).collect();
+    let installed: Vec<ContentHash> = candidates.iter().map(|(hash, _)| *hash).collect();
+    let absent = missing(listed, &installed);
+    if !absent.is_empty() {
+        return Err(Missing(absent.into_iter().cloned().collect()));
+    }
+    let mut mounted: Vec<&oag_mod::Mod> = listed
+        .iter()
+        .filter_map(|entry| {
+            let same = || candidates.iter().filter(|(hash, _)| *hash == entry.hash);
+            same()
+                .find(|(_, m)| m.manifest.id == entry.id)
+                .or_else(|| same().next())
+                .map(|(_, m)| *m)
+        })
+        .chain(others)
+        .collect();
+    mounted.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
+    mounted.dedup_by(|a, b| a.manifest.id == b.manifest.id);
+    Ok(mounted)
+}
+
+/// The layers `mounted` give a load.
+fn layering_of(mounted: &[&oag_mod::Mod]) -> Layering {
+    Layering {
+        overrides: overrides_search_path(),
+        mods: mounted.iter().flat_map(|m| fallbacks_of(m)).collect(),
+        enabled: mounted.iter().map(|m| enabled_of(m)).collect(),
+    }
+}
+
 impl Mods {
     /// Every installed race mod for the title `slug`, on or off, in id order: those that change
     /// a network race (`[mod] network-races`), the repository's examples left out as before
@@ -123,18 +187,7 @@ impl Mods {
             if self.is_disabled(&m.manifest.id) {
                 continue;
             }
-            facts.mods.push(RaceMod {
-                hash,
-                picks: crate::mod_extensions::options_of(m, picks)
-                    .identity()
-                    .map(|(row, pick)| (u8::try_from(row).unwrap_or(u8::MAX), pick))
-                    .collect(),
-                id: m.manifest.id.clone(),
-                name: m.manifest.name.clone(),
-                version: m.manifest.version.to_string(),
-                authors: m.manifest.authors.clone(),
-                repository: m.manifest.repository.clone().unwrap_or_default(),
-            });
+            facts.mods.push(entry(m, hash, picks));
         }
         facts
     }
@@ -161,37 +214,87 @@ impl Mods {
     ///
     /// [`Missing`], naming each listed mod that is not installed.
     pub fn race_layering(&self, title: &str, listed: &[RaceMod]) -> Result<Layering, Missing> {
-        let candidates: Vec<(ContentHash, &oag_mod::Mod)> = self
-            .race_candidates(&slug_of(title))
-            .into_iter()
-            .map(|m| (content_hash(m), m))
-            .collect();
-        let installed: Vec<ContentHash> = candidates.iter().map(|(hash, _)| *hash).collect();
-        let absent = missing(listed, &installed);
-        if !absent.is_empty() {
-            return Err(Missing(absent.iter().map(|m| m.label()).collect()));
-        }
-        let mut mounted: Vec<&oag_mod::Mod> = listed
-            .iter()
-            .filter_map(|entry| {
-                let same = || candidates.iter().filter(|(hash, _)| *hash == entry.hash);
-                same()
-                    .find(|(_, m)| m.manifest.id == entry.id)
-                    .or_else(|| same().next())
-                    .map(|(_, m)| *m)
-            })
-            .chain(self.player().filter(|m| !changes_a_race(m)))
-            .collect();
-        // One order on every machine: of two mods setting one value the first wins.
-        mounted.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
-        mounted.dedup_by(|a, b| a.manifest.id == b.manifest.id);
-        Ok(Layering {
-            overrides: overrides_search_path(),
-            mods: mounted.iter().flat_map(|m| fallbacks_of(m)).collect(),
-            enabled: mounted.iter().map(|m| enabled_of(m)).collect(),
-        }
-        .for_network())
+        let mounted = found(
+            &self.race_candidates(&slug_of(title)),
+            listed,
+            self.player().filter(|m| !changes_a_race(m)),
+        )?;
+        Ok(layering_of(&mounted).for_network())
     }
+
+    /// The entries a recording of a race lists for the `mounted` mod ids: those of them that
+    /// change a simulation, in id order, with the sim picks of `picks`.
+    #[must_use]
+    pub fn replay_entries(&self, mounted: &[String], picks: &ModSettings) -> Vec<RaceMod> {
+        let mut found: Vec<&oag_mod::Mod> = self
+            .player
+            .iter()
+            .filter(|m| mounted.contains(&m.manifest.id) && changes_a_sim(m))
+            .collect();
+        found.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
+        found
+            .into_iter()
+            .map(|m| entry(m, content_hash(m), picks))
+            .collect()
+    }
+
+    /// The mods a rebuild of a replay mounts: each of `listed`, found by content hash among
+    /// every installed mod, on or off, with the mods that are on and change no simulation.
+    /// A mod that is on, changes one and is not listed is left out, as the recorded race was
+    /// without it.
+    ///
+    /// # Errors
+    ///
+    /// [`Missing`], naming each listed mod that is not installed.
+    pub fn replay_set(&self, listed: &[RaceMod]) -> Result<Vec<&oag_mod::Mod>, Missing> {
+        let installed: Vec<&oag_mod::Mod> =
+            self.player.iter().filter(|m| changes_a_sim(m)).collect();
+        found(
+            &installed,
+            listed,
+            self.player().filter(|m| !changes_a_sim(m)),
+        )
+    }
+}
+
+/// Sets `options.find_race_mods` for a race: the load thread hashes the mods mounted for it,
+/// for a recording's header. Nothing is read here.
+pub fn attach(options: &mut oag_raceplay::Options, switches: &settings::Mods, picks: &ModSettings) {
+    let (switches, picks) = (switches.clone(), picks.clone());
+    options.find_race_mods = Some(oag_raceplay::race_mods::Finder(Arc::new(move |mounted| {
+        Mods::load(&switches)
+            .map(|mods| mods.replay_entries(mounted, &picks))
+            .map_err(|e| format!("{e:#}"))
+    })));
+}
+
+/// Makes `options`, already carrying `header`'s launch request ([`oag_raceplay::Options::apply_replay`]),
+/// mount the race mods the header lists instead of the player's switches, and run the
+/// simulation modules of those mods. A room's recording mounts them as the room did
+/// (`Layering::for_network`).
+///
+/// # Errors
+///
+/// The mods will not open, or [`Missing`] for a listed mod that is not installed.
+pub fn mount_for_replay(
+    options: &mut oag_raceplay::Options,
+    header: &Header,
+    switches: &settings::Mods,
+    picks: &ModSettings,
+) -> anyhow::Result<()> {
+    let mods = Mods::load(switches)?;
+    let mounted = mods.replay_set(&header.race_mods)?;
+    let layering = layering_of(&mounted);
+    options.race_layering = Some(if options.network {
+        layering.for_network()
+    } else {
+        layering
+    });
+    #[cfg(feature = "extensions")]
+    crate::mod_extensions::attach_listed(options, switches, picks, &header.race_mods);
+    #[cfg(not(feature = "extensions"))]
+    let _ = picks;
+    Ok(())
 }
 
 /// [`Mods::race_layering`] of `params`' race over the mods `switches` see: what every machine
