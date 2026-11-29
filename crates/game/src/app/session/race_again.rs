@@ -177,6 +177,7 @@ impl Session {
     ///
     /// The race cannot be built over the half, which [`Self::reload_reason`] rules out.
     fn start_over(&mut self, planned: &Planned) -> anyhow::Result<()> {
+        let started = web_time::Instant::now();
         let flags = self.race_flags();
         let seed = planned.options.seed.unwrap_or(oag_raceplay::SEED);
         let drawn = self.drawn_for(&planned.options);
@@ -197,6 +198,7 @@ impl Session {
         ) else {
             anyhow::bail!("the race kept no drawn half to start over");
         };
+        let built = started.elapsed();
         self.races_launched = self.races_launched.saturating_add(1);
         if let Some(scene) = race_stage.scene.as_mut() {
             // A resize since the half was built, while the menus drew instead of it.
@@ -218,6 +220,7 @@ impl Session {
             self.pvs_culling(),
             self.anim_seconds,
         );
+        let warmed = started.elapsed() - built;
         // Only a network race or a watched recording can be refused here, and neither is run
         // again this way.
         if let Some(e) = self.arrange_race(&mut race_stage) {
@@ -244,7 +247,11 @@ impl Session {
             }
         }
         self.race_on_screen(music);
-        debug!("race again: started over the drawn half, seed {seed:#x}");
+        debug!(
+            "race again: started over the drawn half, seed {seed:#x}, in {:?} on the frame \
+             thread (race started {built:?}, frame warmed {warmed:?})",
+            started.elapsed()
+        );
         Ok(())
     }
 }
