@@ -40,6 +40,39 @@ of the working rules (written for an AI agent, readable by anyone).
 cargo install cargo-nextest cargo-shear just --locked
 ```
 
+- **To build FFmpeg's `libavcodec`**, which every native build of the game links:
+  a C toolchain, `make`, `curl`, `tar` with xz, and NASM on x86-64
+  ([installing](installing.md#build-it-yourself)). The first build downloads the
+  pinned release (`OAG_FFMPEG_TARBALL` names a local copy,
+  `OAG_FFMPEG_SOURCE_DIR` an unpacked tree, `OAG_FFMPEG_CACHE_DIR` a directory
+  that keeps the build across target directories).
+
+### Building on Windows
+
+FFmpeg's `configure` is a POSIX shell script and its build runs `make`, so a
+native Windows build needs, beside Visual Studio's C++ tools:
+
+- [MSYS2](https://www.msys2.org), with `pacman -S make` run in it and
+  `C:\msys64\usr\bin` on `PATH` (for `sh` and `make`; `OAG_SH` names the shell if
+  it is not `sh`),
+- [NASM](https://nasm.us) on `PATH` (or `OAG_NASM`),
+- a Visual Studio developer prompt, whose environment has `cl` and `lib`.
+
+Without `sh` or `make` the build stops at once and says so. **This native route
+has never been run.** The route that has is a cross-build from Linux, which is
+what the release does ([releases](../tools/releases.md#releaseyml)):
+
+```sh
+cargo install cargo-xwin --locked      # needs clang-cl, lld-link, llvm-lib, llvm-nm, NASM
+rustup target add x86_64-pc-windows-msvc
+CXXFLAGS="-msse4.1 -mpopcnt" cargo xwin build -p oag-game --target x86_64-pc-windows-msvc
+```
+
+`cargo-xwin` downloads Microsoft's C runtime and Windows SDK; using it accepts
+[Microsoft's license](https://go.microsoft.com/fwlink/?LinkId=2086102).
+`CXXFLAGS` is for `ctt-astcenc`, which passes no SSE4.1 or POPCNT switch for an
+MSVC target (`cl.exe` needs none, `clang-cl` does).
+
 ### For working with disc images
 
 - **Your own disc images**, in `data/images/`, named as
@@ -73,8 +106,7 @@ list.
 ### Optional
 
 - **`ffmpeg`** is the reference the movie and audio ground-truth tests compare
-  against, and the fallback decoder where `libavcodec` refuses - every desktop
-  build links it.
+  against. The game never runs it.
 - **ImageMagick** (`magick`) is only for `just frame-compare`.
 
 ## A first session
