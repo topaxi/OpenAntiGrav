@@ -152,11 +152,12 @@ fn teal(image: &oag_texture::replacer::Image, x: u32, y: u32) -> bool {
     g > r + 30 && b > r + 30
 }
 
-/// The window's own `EndRace Results`, not the headless still: the footer drawn over the race
-/// the player has just finished is at the bottom edge of a 4:3 window.
+/// The window's own screens, not the headless stills: the main menu's top bar is on the top
+/// edge, and the footer drawn over the race the player has just finished is at the bottom edge
+/// of a 4:3 window.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
-fn the_live_results_footer_reaches_the_bottom_of_a_four_by_three_window() {
+fn the_live_screens_chrome_reaches_the_edges_of_a_four_by_three_window() {
     let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
         return;
     };
@@ -173,11 +174,13 @@ fn the_live_results_footer_reaches_the_bottom_of_a_four_by_three_window() {
     )
     .expect("settings.toml");
     let shot = scratch.join("results.png");
+    let menu = scratch.join("menu.png");
     let script = format!(
-        "boot; select campaign; press cross; until page=campaigns; \
+        "boot; ticks 20; screenshot {}; select campaign; press cross; until page=campaigns; \
          select campaign-custom:test.quick/quick; press cross; until screen=campaign; ticks 60; \
          press cross; until screen.id=ship-select; press cross; until stage=race within 4000; \
          until endrace=photo within 20000; ticks 100; press cross; ticks 100; screenshot {}",
+        menu.display(),
         shot.display()
     );
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
@@ -207,6 +210,14 @@ fn the_live_results_footer_reaches_the_bottom_of_a_four_by_three_window() {
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
+    );
+    // The live menus, over the same drive: the top bar is on the top row.
+    let front = oag_texture::replacer::decode_png(&std::fs::read(&menu).expect("the menu shot"))
+        .expect("the menu shot decodes");
+    assert_eq!(
+        bars(&front).0,
+        0,
+        "the main menu's top bar is off the top edge"
     );
     let image = oag_texture::replacer::decode_png(&std::fs::read(&shot).expect("the screenshot"))
         .expect("the screenshot decodes");
