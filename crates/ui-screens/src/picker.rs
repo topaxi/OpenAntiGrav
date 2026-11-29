@@ -756,6 +756,9 @@ pub struct Layout {
     /// `[1, 1]` on the PSP, `[4/3, 448/272]` on the PS2. Every number this
     /// module measured off the PSP capture is multiplied by it.
     pub scale: [f32; 2],
+    /// `Some(seat)` on one half of the shared two-person ship page ([`Self::read_split`]),
+    /// whose craft takes its own `<Mode3D>` pose ([`Self::mode3d_model`]).
+    pub split_half: Option<usize>,
     /// Wipeout HD/Fury's own widgets, on a layout [`hd::read`] built -
     /// `None` on every layout [`Self::read`] builds. Its presence is what
     /// sends [`draw_list`] and [`pointer::targets`] down HD's own path.
@@ -968,6 +971,7 @@ impl Layout {
             panel,
             faces,
             scale,
+            split_half: None,
             hd: None,
             hd_track: None,
             help: None,

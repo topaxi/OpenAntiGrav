@@ -568,13 +568,12 @@ impl PickerStage {
         })
     }
 
-    /// The selected circuit's own `<Mode3D><Model>` pose, when its
-    /// `screen.xml` authors one - see
-    /// [`crate::preview::mode3d_view_projection`]. `None` on `Team
-    /// Selection` (Pulse's craft `screen.xml` authors no `Mode3D`) and on any
-    /// circuit missing one, so a caller falls back to [`crate::preview::orbit_for`].
-    pub(crate) fn mode3d_model(&self) -> Option<&oag_ui::screen::Model> {
-        self.slideshow.as_ref()?.model.as_ref()
+    /// The selected entry's own `<Mode3D><Model>` pose, when its `screen.xml` authors one -
+    /// see [`crate::preview::mode3d_view_projection`] and
+    /// [`oag_ui_screens::picker::Layout::mode3d_model`], which picks a shared page half's own.
+    /// `None` when none is authored, so a caller falls back to [`crate::preview::orbit_for`].
+    pub(crate) fn mode3d_model(&self) -> Option<oag_ui::screen::Model> {
+        self.layout.mode3d_model(self.slideshow.as_ref()?)
     }
 
     /// Asks for the selected entry's stills and preview mesh, in the selected livery, if they
@@ -729,6 +728,16 @@ impl PickerStage {
         }
     }
 
+    /// The id of the entry whose preview mesh is drawn, `none` when none is: the one the last
+    /// landed read was for, which trails the focus while a read is out.
+    pub(crate) fn drawn_preview(&self) -> String {
+        self.built_for
+            .as_ref()
+            .filter(|_| self.preview.is_some())
+            .and_then(|(index, _)| self.model.entries().get(*index))
+            .map_or_else(|| "none".to_string(), |entry| entry.id.clone())
+    }
+
     /// Draws the preview mesh over the finished frame: the circuit model on
     /// HD's own camera, otherwise the circuit's `<Mode3D>` camera or the orbit.
     pub(crate) fn draw_preview(
@@ -750,7 +759,7 @@ impl PickerStage {
         // `Track Creation`'s own `<Mode3D>` camera, when authored.
         let mode3d_model = self
             .mode3d_model()
-            .map(|model| crate::preview::placed_mode3d(model, self.model.kind(), space));
+            .map(|model| crate::preview::placed_mode3d(&model, self.model.kind(), space));
         let track_model = self
             .layout
             .hd_track
