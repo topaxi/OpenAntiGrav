@@ -29,5 +29,7 @@ pub mod bik;
 pub mod ipf;
 pub mod ivf;
 pub mod mp4;
+pub mod mpeg2;
+pub mod packets;
 pub mod pmf;
 pub mod pss;
