@@ -17,15 +17,6 @@
 #
 # Priority runs from -100 to 100 and higher goes first.
 
-# The one test that transcodes a PS2 intro prefix with `refresh: true`, which is
-# load-bearing for what it asserts, so the work cannot be cached away. It is
-# one of the longer tests, so it starts first. This override sits above the
-# general ground-truth one because nextest applies the first override that
-# matches a test for each setting, so a later priority never wins.
-[[profile.default.overrides]]
-filter = 'test(an_uncapped_transcode_still_reports_a_total_to_divide_by)'
-priority = 100
-
 # The ground-truth binaries are the ones that need `data/images`, and so the ones
 # that are `#[ignore]`d in the ordinary run. Under plain `just test` they are
 # skipped and this ordering costs nothing. Most crates link every `tests/*.rs`

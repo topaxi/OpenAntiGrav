@@ -37,50 +37,15 @@ straight to the reel - so this is a divergence, and it exists because the wait
 is *ours* rather than the original's: the PSP decoded `Intro.PMF` from the UMD
 as it played, and this build has to have every frame of it in hand first.
 
-The numbers, measured on `pulse-psp-eu.chd` with every cache already warm and
-printed by the boot itself on every run (`the boot's first half took ...`):
+Since [ADR-0105](adr/0105-movies-decode-in-process-as-they-play.md) a movie is
+opened, not converted: its packets are cut by `oag_video::packets` and
+`libavcodec` decodes them a picture at a time as it plays, so the media phase is
+the archive read and the sound. Measured on a debug build with an empty cache,
+`--screenshot --ticks 30` (2026-11-29): Pulse PSP EU 0.22 s, HD/Fury 0.41 s,
+Pulse PS2 0.32 s, where the AV1 transcode those replaced took 80.49 s, 50.16 s
+and 68.02 s on a first run.
 
-| | `--features native-video` (what `just play` uses on Linux) | default build |
-| --- | --- | --- |
-| Archives, XML, strings, font, sprites | 0.03 s | 0.03 s |
-| The intro reel | 2.7 s | 0.03 s |
-| The menu backdrop | 2.2 s | ~0 |
-| **Total before the window could open** | **4.9 s** | **0.08 s** |
-
-The native path decodes **every frame eagerly into memory** and hands back an
-array - see [ADR-0017](adr/0017-gstreamer-native-video.md), which chose that
-deliberately and costed it at "the PSP intro's 270 frames ... about 53 MiB".
-That figure is the *backdrop*; the intro is 1200 frames, so the two together
-are nearer 288 MiB and five seconds. The AV1 cache path (ADR-0008) decodes a
-frame at a time on demand and so costs nothing here.
-
-**A cache file that is already there beats the platform decoder, with no flag**,
-so a `native-video` build lands in that second column on every run after the one
-that built the cache. `open_psmf` asks `movie::cached` before it tries GStreamer;
-the question costs a parse of the frame headers, and the pictures are the same
-either way because the cache is lossless (ADR-0008, checked byte for byte by
-`movie_ground_truth.rs`). Measured on the EU PSP disc, both reels:
-
-| | Media phase |
-| --- | --- |
-| GStreamer, nothing cached | **4.80 s**, and again on every boot |
-| `--prefer-av1-cache`, nothing cached | **36.08 s** once (intro 30.33, backdrop 5.74) |
-| A cache file present, no flag | **0.06 s** |
-
-**ADR-0017's default is untouched**, because it is about the case that has a
-choice: with nothing cached, the platform decoder still wins. `--prefer-av1-cache`
-is the opt-in past that for one run, so the cache exists and every later run
-picks it up by itself; `--prefetch` does the same for every movie on the disc.
-`--refresh-video` implies it - a re-conversion is what that flag asks for, and
-the decoder writes nothing to re-convert.
-
-**`--prefetch` takes it unconditionally, and has to.** The GStreamer path writes
-no cache file at all, so a prefetch that took it reported every movie converted,
-left the cache empty, and planned the same 22 movies again on the next run.
-`prefetch::convert` therefore sets `movie::Decode::prefer_cache` rather than
-leaving it to a flag: filling the cache is the worker's entire job.
-
-Either way the load is now in two halves, which is what lets the window come
+The load is in two halves, which is what lets the window come
 first:
 
 - `boot::load_shell` - archives, front-end XML, language plugins, the string
@@ -103,9 +68,8 @@ denominator is `boot::worker::MediaPlan::loads` - two loads per named movie, its
 and its ATRAC3+ track, plus one for the backdrop, so Pulse's plan is five. The
 screen heads that `LOADING MOVIES`; `--prefetch`'s own wait, on the same screen,
 is headed `CONVERTING ASSETS`. `loading::Phase` is which of the two is being
-counted, and they never overlap: the conversion deliberately does not start
-until the boot's own movies are done, because both write `ffmpeg` output into
-`data/cache/movies` and two processes writing one file is a corrupt cache.
+counted, and they never overlap: the conversion does not start until the
+boot's own movies are loaded.
 
 Only a genuinely empty count draws no bar - a title whose chain names no movie,
 on a run with no `--prefetch`. Then the screen is the wave, a tip and the word
@@ -113,68 +77,26 @@ on a run with no `--prefetch`. Then the screen is the wave, a tip and the word
 the bar on *every* ordinary boot, because the media phase reported no counts at
 all and so looked like that empty case.
 
-### Loading is not transcoding
+### What a movie load says
 
-The three things a movie load can be doing differ by three orders of magnitude,
-so the screen names which one it is - `movie::Step`, reported through
-`movie::Watch` and carried on `loading::Phase::Media`:
-
-| Step | What it is | How long |
-| --- | --- | --- |
-| `Cached` | Reading a cache file that already holds the frames | milliseconds |
-| `Decoding` | GStreamer decoding H.264 - see [ADR-0017](adr/0017-gstreamer-native-video.md) | seconds |
-| `Transcoding` | `ffmpeg` converting to lossless AV1 - see [ADR-0008](adr/0008-av1-movie-cache.md) | 55 s for `INTRO512.PSS`, measured |
-
-A transcode heads the screen `TRANSCODING MOVIES` rather than `LOADING MOVIES`
-and draws a frame counter under the entry name, read out of `ffmpeg -progress
-pipe:1` about once a second. **The counter is the point**: eighty seconds of a
-number that moves is a wait, and eighty seconds of a still screen is a hang.
-
-**The bar fills continuously rather than stepping once per load.** Each load owns
-one slice of the width - a fifth of it, on Pulse's five-load plan - and the
-current load fills its own slice from its step (`loading::fraction`):
-
-| Step | Share of its slice |
-| --- | --- |
-| nothing reported yet | none: the slice has not started |
-| `Cached` | all of it - the hit *is* that load's whole work |
-| `Decoding` | the first fifth, held: a decode reports no progress and can still fall back to a transcode |
-| `Transcoding` | the first fifth, then the frame counter drives the remaining four |
-| `Transcoding` with no stated total | the first fifth, held: no denominator, so no fraction to invent |
-
-So the third of five loads spends its minute crossing 40% → 60% instead of
-sitting at 40%. The head is a fifth because the two parts are not the same work
-and the proportion is what has to be right: opening and demuxing the container is
-2.6 s against 55 s of `ffmpeg` on `INTRO512.PSS`. **Monotonic by construction** -
-`Cached` takes exactly the whole slice, so the bar is already where `done + 1`
-puts it a moment later, and `Decoding` holds at the head `Transcoding` counts up
-from. The percentage beside the bar is the same number, so the figure and the
-width cannot disagree.
-
-The sound loads hold their slices at the boundary: `at3` has its own cache and
-does not report through `movie::Watch`. They are normally the fast ones, and on a
-cold audio cache they are two slices where the bar stands still.
-Every parse failure on that pipe is deliberately silent - a `ffmpeg` build
-spelling its keys differently stops the counter and does not fail the
-conversion - which is why the reporting has a ground-truth test of its own
-(`a_transcode_reports_its_frames_as_it_encodes_them`, in
-`crates/game/tests/ps2_source_ground_truth.rs`, against the PS2's loose `.PSS`
-because a `.PMF` on a `native-video` build never transcodes at all).
+`movie::Step::Decoding`, reported through `movie::Watch` and carried on
+`loading::Phase::Media`, captions the entry name with "decoding". **The bar
+fills continuously rather than stepping once per load**: each load owns one
+slice of the width (a fifth on Pulse's five-load plan), and a movie load fills
+its whole slice once it reports `Decoding`, which is once the decoder is open
+(`loading::fraction`). The sound loads hold their slices at the boundary: `at3`
+has its own cache and does not report through `movie::Watch`; on a cold audio
+cache they are the slices where the bar stands still.
 
 ```sh
-# Both media states, without a display or a cold cache.
-just play ps2 --screenshot /tmp/transcoding.png \
-  --loading-screen 2/5 --loading-step transcoding:340/1200 --ticks 1
-just play ps2 --screenshot /tmp/cached.png \
-  --loading-screen 4/5 --loading-step cached --ticks 1
-# The real thing, which transcodes for about a minute on a cold cache:
-just play ps2 --refresh-video
+just play ps2 --screenshot out/decoding.png \
+  --loading-screen 2/5 --loading-step decoding --ticks 1
 ```
 
 ```sh
 # Both states, without a display.
-just play --screenshot /tmp/loading.png --loading-screen 0/0 --ticks 1
-just play --screenshot /tmp/converting.png --loading-screen 37/115 --ticks 1
+just play --screenshot out/loading.png --loading-screen 0/0 --ticks 1
+just play --screenshot out/converting.png --loading-screen 37/115 --ticks 1
 ```
 
 ## The sequence
@@ -754,8 +676,7 @@ XML-contradicted and audibly wrong.
 rather than behind a reconstruction of `FE Screen`. `repeat="true"` on that
 widget is what the player here is built with, and `sound="false"` is why no audio
 path was needed for it. It is loaded during boot alongside the intro, because the
-menus can be opened by a keypress out of a race and a first-run transcode is
-about thirteen seconds.
+menus can be opened by a keypress out of a race.
 
 `LogoFMV` is therefore what this build boots into, playing `Data\Movies\Intro.PMF`
 whole and with no frame holds - the widget has no frame counters. The reel leg is
@@ -841,67 +762,33 @@ two naming rules from `LoadXML`, both by finding the entry that the rule predict
 (`Credits_Definition_US.xml`, `0caebe51`), and `PlatformSpecific="true"` appends
 `_PSP` (`MemoryStickBootScreens_PSP.xml`, `f523fd2c`).
 
-## Playing it, without shipping a decoder
+## Playing it
 
-Per [ADR-0004](adr/0004-asset-pipeline.md), the movie is **converted once and
-cached**, not decoded in process. Per
-[ADR-0008](adr/0008-av1-movie-cache.md), what the cache holds is **lossless AV1**,
-which is decoded in process on playback.
+Per [ADR-0105](adr/0105-movies-decode-in-process-as-they-play.md), the movie is
+decoded in process as it plays, a picture at a time, with nothing written:
 
 ```text
-Data.wad entry -> pmf::demux -> H.264 elementary stream -> ffmpeg -> lossless AV1 -> rav1d
-                  (ours)                                   (theirs)   (cached)       (ours)
+Data.wad entry -> pmf::demux -> access units -> libavcodec h264 -> yuv420p planes -> video.wesl
+                  (ours)        (ours)          (FFmpeg, linked)    (decode ring)
 ```
 
 | Step | Where | Why there |
 | --- | --- | --- |
 | Header parse and demux | [`oag-video::pmf`](../../crates/video/src/pmf.rs) | Ours to do, testable without a GPU, no dependencies |
-| H.264 decode | `ffmpeg`, out of process | An in-workspace decoder is a large non-Rust dependency or a year of work, to show a logo |
-| AV1 encode | `ffmpeg`'s `libaom-av1`, lossless | Once per movie. Lossless, so the picture is bit-for-bit what the H.264 decoder produced |
-| Container | [`oag-video::ivf`](../../crates/video/src/ivf.rs) | 32-byte header, 12 bytes per frame. Cheaper to parse by hand than to pull in an MP4 demuxer |
-| AV1 decode | [`oag-video::av1`](../../crates/video/src/av1.rs), in process | `re_rav1d` is pure Rust, so no C toolchain enters the build |
-| Colour conversion | [`video.wgsl`](../../crates/game/shaders/video.wesl) | Free on the GPU, and keeps the decoded frame at 1.5 bytes per pixel |
+| Packets | [`oag-video::packets`](../../crates/video/src/packets.rs) | One access unit per picture, the way FFmpeg's `h264` parser cuts them |
+| H.264 decode | `oag-avcodec`, in process ([ADR-0101](adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)) | A published codec we did not invent; FFmpeg's, linked under the LGPL |
+| Colour conversion | [`video.wesl`](../../crates/game/shaders/video.wesl) | Free on the GPU, and keeps the decoded frame at 1.5 bytes per pixel |
 
-The cache lives in `data/cache/movies/`, already gitignored, keyed on the entry's
-name hash and size so a different disc image cannot collide:
+Where `libavcodec` is not linked (Windows with MSVC, macOS) the `ffmpeg`
+executable decodes the elementary stream into a pipe instead (`movie::child`),
+reading it from `data/cache/movies/71d3c1ec-5736448.h264`.
 
-```text
-71d3c1ec-5736448.h264                        the demuxed elementary stream
-71d3c1ec-5736448-480x272-av1ll-1200.ivf      1200 frames, 33 MiB
-```
+**Every frame plays**, because `LogoFMV` plays the movie to its end and its last
+frame is the Wipeout Pulse logo. `--movie-frames <n>` caps it by hand; the
+`--reel` leg needs only 261, because `IntroMovie1` stops at frame 260 whatever
+the reel's length.
 
-`av1ll` in the name is the encoding, and it is in the **filename** so that
-changing the encoder invalidates by name rather than silently reusing an older
-file. That matters because of the encoder traps below.
-
-**Three tool traps in this chain, each of which fails silently.** Moved here
-from `HANDOVER.md` on 2026-08-09.
-
-- **`ffmpeg -lossless 1` on its own is silently a lossy encode.** The quantiser
-  must be pinned and rate control disabled too: `-b:v 0 -crf 0 -qmin 0 -qmax 0
-  -aom-params lossless=1`. Even then `-cpu-used` below 6 is reproducibly not
-  bit-exact; 6 and 8 are exact, and faster.
-- **`ffprobe -show_entries` does not print fields in the order requested** - it
-  uses its own. Parse `key=value` pairs by name (`-of
-  default=noprint_wrappers=1`, keys kept); positional parsing reads the wrong
-  field and says nothing.
-- **A GStreamer `appsrc` set to `AppStreamType::Seekable` performs an initial
-  seek on start, and that seek can fail with no exception at the call site that
-  set the property.** `pipeline.set_state(Playing)` just returns `Err` with an
-  empty bus; `GST_DEBUG=3` is what shows `gst_app_src_do_seek: seek failed`
-  underneath it. `crates/game/src/movie/gst.rs`
-  ([ADR-0017](adr/0017-gstreamer-native-video.md)) pushes one whole buffer and
-  calls `end_of_stream()`, which is exactly what `AppStreamType::Stream`
-  describes; `Seekable` is for sources that support real seeking.
-
-**Every frame is converted**, because `LogoFMV` plays the movie to its end and
-its last frame is the Wipeout Pulse logo - a cap would stop the sequence before
-the thing it exists to show. That is 33 MiB and about 80 seconds of `ffmpeg`,
-once, and a line on stderr says so while it happens rather than after.
-`--movie-frames <n>` caps it by hand; the `--reel` leg needs only 261, because
-`IntroMovie1` stops at frame 260 whatever the reel's length.
-
-`yuv420p` was chosen over RGBA for two reasons: it is what both decoders produce
+`yuv420p` was chosen over RGBA for two reasons: it is what the decoders produce
 natively, so nothing in the chain converts colour, and it is 1.5 bytes per pixel
 rather than 4. Frames are decoded one at a time rather than held in memory, in
 stream order; seeking backwards - which a looping movie does at every wrap -
@@ -909,9 +796,10 @@ flushes the decoder and replays from the start. The shader converts with BT.601
 limited range, which is an assumption; a wrong choice shows up as washed-out
 colour, not a broken picture.
 
-**Without `ffmpeg` the game still runs.** The sequence plays out over the movie's
-real duration against the black backdrop the `LogoFMV` screen puts behind the
-movie anyway, and the missing tool is named on stdout. `--no-video` forces that
+**Without a decoder the game still runs** (a build with no `libavcodec` and no
+`ffmpeg`). The sequence plays out over the movie's real duration against the
+black backdrop the `LogoFMV` screen puts behind the movie anyway, and the
+missing tool is named in the log. `--no-video` forces that
 path, and it reads 2 KiB instead of 5 MiB because only the header is needed. In
 that case a frame counter is drawn over the movie, because forty seconds of black
 screen is otherwise indistinguishable from a hang; `--overlay` turns it on when
@@ -1321,7 +1209,7 @@ sequence can be tested. Nothing depends on it.
 | `input` | The abstract button layer |
 | `screen` | Front-end XML to a screen model |
 | `language` | Language plugins and string tables |
-| `movie` | The player's pacing, and the transcode and cache |
+| `movie` | The player's pacing, the packets and the decoder |
 | `frontend` | The boot sequence. No I/O, no GPU, no clock |
 | `boot` | Loading it all out of a disc image |
 | `render`, `font`, `keys` | wgpu, glyphs, keyboard |

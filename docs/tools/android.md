@@ -158,8 +158,8 @@ question.
   `libaaudio`, which is why the minimum API level is 26, Android 8). No Oboe, no
   `libc++_shared.so`: the library's only dependencies are `libandroid`, `libaaudio`,
   `liblog`, `libdl`, `libm` and `libc`.
-- **Missing tools degrade.** The movie picture transcode shells out to `ffmpeg`, which a
-  phone does not have. Every audio codec decodes in process with no tool: ATRAC3+ and
+- **No tool is needed.** Every movie picture and every audio codec decodes in process:
+  movies ([ADR-0105](../architecture/adr/0105-movies-decode-in-process-as-they-play.md)), ATRAC3+ and
   Bink audio through FFmpeg's `libavcodec`, built into the app
   ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md);
   checked on the S21, 2026-11-28, `docs/formats/atrac3plus.md`), ATRAC9 (2048
