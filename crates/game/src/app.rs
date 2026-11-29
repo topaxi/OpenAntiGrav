@@ -58,7 +58,7 @@ use crate::app::cli::Cli;
 use crate::app::handler::App;
 use crate::app::headless::{race_launch, run_windowless};
 use crate::app::pose::{
-    capture_hud, field_from_csv, parse_camera_pose, parse_pose, pose_from_trace,
+    capture_hud, field_from_csv, parse_camera_pose, parse_camera_shape, parse_pose, pose_from_trace,
 };
 
 /// Installs the sink every `log` call in this workspace ends up in.
@@ -478,8 +478,15 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     };
     // Applied after either way in, because both can produce a camera and the
     // flag means the same thing to each.
+    let shape = cli
+        .capture_view
+        .camera_shape
+        .as_deref()
+        .map(parse_camera_shape)
+        .transpose()?;
     let camera = camera.map(|camera| race::CameraOverride {
         fov_deg: cli.capture_view.camera_fov.or(camera.fov_deg),
+        shape: shape.or(camera.shape),
         ..camera
     });
 

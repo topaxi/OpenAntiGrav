@@ -85,6 +85,7 @@ pub(crate) fn pose_from_trace(
                 .context("a parsed camera pose has an eye")?,
             orientation,
             fov_deg: camera_fov,
+            shape: None,
         }),
     };
     Ok((pose, camera))
@@ -438,6 +439,27 @@ pub(crate) fn parse_hud_state(text: &str) -> Result<race::CaptureHud> {
     Ok(hud)
 }
 
+/// Parses `--camera-shape`: a 3x3 matrix as nine numbers, column by column.
+pub(crate) fn parse_camera_shape(text: &str) -> Result<oag_core::math::Mat3> {
+    let numbers = text
+        .split(',')
+        .map(|part| {
+            part.trim()
+                .parse::<f32>()
+                .with_context(|| format!("--camera-shape component {part:?} is not a number"))
+        })
+        .collect::<Result<Vec<f32>>>()?;
+    let columns: [f32; 9] = numbers.try_into().map_err(|numbers: Vec<f32>| {
+        anyhow::anyhow!("--camera-shape takes nine numbers, not {}", numbers.len())
+    })?;
+    let shape = oag_core::math::Mat3::from_cols_array(&columns);
+    ensure!(
+        shape.is_finite() && shape.determinant().abs() > 1e-6,
+        "--camera-shape needs a finite matrix that can be inverted"
+    );
+    Ok(shape)
+}
+
 /// Parses `--camera-pose`: an eye, a look direction and an up vector.
 ///
 /// The nine numbers `scripts/ps3_pose.py` decomposes a captured `viewProj`
@@ -483,5 +505,6 @@ pub(crate) fn parse_camera_pose(text: &str) -> Result<race::CameraOverride> {
         eye,
         orientation: Quat::from_mat3(&basis),
         fov_deg: None,
+        shape: None,
     })
 }
