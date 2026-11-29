@@ -3,8 +3,9 @@
 //! `crate::app::session::join`; the lobby rules are `oag_input::lobby`'s and the
 //! screen `oag_ui_screens::join`'s.
 //!
-//! Like [`crate::app::pure_chain_stage::PureChainStage`] it takes the tick whole while
-//! open and is drawn over the page behind it.
+//! A screen entry on the activity stack ([`crate::app::screen_stage::Screen::Join`]), like
+//! [`crate::app::pure_chain_stage::PureChainStage`]: it takes the tick whole while on top and
+//! is drawn over the page behind it.
 
 use oag_input::lobby::Lobby;
 use oag_ui_screens::join::{Join, Labels};

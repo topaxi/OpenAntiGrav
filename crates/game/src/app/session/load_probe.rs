@@ -64,7 +64,7 @@ fn stage_name(stage: &Stage) -> &'static str {
         Stage::Launcher(_) => "launcher",
         Stage::Loading(_) => "loading",
         Stage::Frontend(_) => "frontend",
-        Stage::Menu(_) => "menu",
+        Stage::Menu(_) | Stage::Screen(_) => "menu",
         Stage::Race(_) => "race",
     }
 }
@@ -84,7 +84,7 @@ impl Session {
             return;
         };
         probe.frame_start = Instant::now();
-        if probe.measuring || !matches!(self.stack.top(), Stage::Menu(_)) {
+        if probe.measuring || !self.stack.menus().is_some() {
             return;
         }
         probe.measuring = true;

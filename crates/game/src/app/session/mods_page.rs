@@ -61,7 +61,7 @@ impl Session {
         let Some(shell) = self.shell.as_ref() else {
             return;
         };
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             mods::open_item(&mut stage.menu, id, &shell.mods, &shell.strings);
         }
     }
@@ -71,7 +71,7 @@ impl Session {
         let Some(shell) = self.shell.as_ref() else {
             return;
         };
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             mods::resupply_switch(&mut stage.menu, &shell.mods, &shell.strings);
         }
     }
@@ -80,7 +80,7 @@ impl Session {
     /// on the mod the page showed.
     pub(crate) fn follow_mod_row(&mut self) {
         self.resupply_mod_switch();
-        if let Stage::Menu(stage) = self.stack.top_mut()
+        if let Some(stage) = self.stack.menus_mut()
             && let Some(id) = mods::selection(&stage.menu)
         {
             stage.menu.point_item(mods::PAGE, &id);
@@ -100,7 +100,7 @@ impl Session {
 
     /// The ENABLED row moved to `on`: [`Self::switch_mod`] for the mod the MOD row is on.
     pub(crate) fn switch_selected_mod(&mut self, on: bool) {
-        let Stage::Menu(stage) = self.stack.top() else {
+        let Some(stage) = self.stack.menus() else {
             return;
         };
         if let Some(id) = mods::selection(&stage.menu) {
@@ -197,7 +197,7 @@ impl Session {
             mods::reseat(&mut model, id, &shell.mods, &shell.strings);
         }
         model.settle();
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             stage.menu = model;
         }
         self.shell = Some(shell);
@@ -223,9 +223,7 @@ impl Session {
     /// that keeps the player in place goes through this, so none can forget a row that is stored
     /// nowhere.
     pub(crate) fn model_where_stood(&mut self, shell: &super::Shell) -> Option<(menu::Menu, bool)> {
-        let Stage::Menu(stage) = self.stack.top() else {
-            return None;
-        };
+        let stage = self.stack.menus()?;
         let trail = stage.menu.trail();
         let held = mods::selection(&stage.menu);
         let orders = stage.menu.item_orders();

@@ -21,7 +21,7 @@ use super::menus::combine_variant;
 impl Session {
     /// Shows the campaign map over the menus.
     pub(crate) fn open_hosted_map(&mut self) {
-        if !matches!(self.stack.top(), Stage::Menu(_)) {
+        if self.stack.menus().is_none() {
             return;
         }
         let Some(shell) = self.shell.clone() else {
@@ -81,7 +81,8 @@ impl Session {
         let Stage::Frontend(stage) = self.stack.top() else {
             return;
         };
-        if !matches!(self.stack.below(1), Some(Stage::Menu(_))) {
+        // Over the menus, or over the campaign screen that opened it.
+        if !matches!(self.stack.below(1), Some(Stage::Menu(_) | Stage::Screen(_))) {
             return;
         }
         let mut card = None;

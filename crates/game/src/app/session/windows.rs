@@ -440,7 +440,7 @@ impl Session {
     fn window_seats(&self) -> Vec<Vec<usize>> {
         let race = match self.stack.top() {
             Stage::Race(stage) => Some(&stage.race),
-            Stage::Menu(_) => self.stack.paused_race().map(|stage| &stage.race),
+            Stage::Menu(_) | Stage::Screen(_) => self.stack.paused_race().map(|stage| &stage.race),
             _ => None,
         };
         match race {
@@ -503,11 +503,12 @@ impl Session {
         // The keyboards are told apart for as long as the LOCAL MULTIPLAYER flow is on the menus:
         // the join screen, the layout, the RACE page and the seats' Ship Select all read a seat's
         // device (`Controls::lobby_key`). Never in a race, which routes them by seat.
-        let joining = matches!(self.stack.top(), Stage::Menu(stage)
-            if stage.join.is_some()
-                || stage.layout.is_some()
-                || stage.assign.is_some()
-                || self.multiplayer);
+        let joining = self.stack.menus().is_some()
+            && (self.multiplayer
+                || self
+                    .stack
+                    .screen()
+                    .is_some_and(crate::app::screen_stage::Screen::is_multiplayer_step));
         if !joining && !self.keys_by_window() && !self.controls.per_device_keys() {
             return;
         }
@@ -629,7 +630,7 @@ impl Session {
     pub(crate) fn windowed_race(&self) -> bool {
         match self.stack.top() {
             Stage::Race(stage) => stage.race.windowed(),
-            Stage::Menu(_) => self
+            Stage::Menu(_) | Stage::Screen(_) => self
                 .stack
                 .paused_race()
                 .is_some_and(|stage| stage.race.windowed()),
@@ -730,7 +731,7 @@ impl Session {
     fn window_has_seats(&self, window: usize) -> bool {
         let race = match self.stack.top() {
             Stage::Race(stage) => Some(&stage.race),
-            Stage::Menu(_) => self.stack.paused_race().map(|stage| &stage.race),
+            Stage::Menu(_) | Stage::Screen(_) => self.stack.paused_race().map(|stage| &stage.race),
             _ => None,
         };
         race.is_some_and(|race| race.windowed() && !race.window_drawn(window).is_empty())
@@ -937,7 +938,7 @@ impl Session {
         // showing the frozen race under the menus' own pause tint (`PAUSE_OVERLAY`, the alpha
         // window 1's menu is drawn over the parked race with), a stopgap for the menu itself,
         // which only window 1 has. **Chosen, not measured.**
-        if matches!(self.stack.top(), Stage::Menu(_)) && self.stack.paused_race().is_some() {
+        if self.stack.menus().is_some() && self.stack.paused_race().is_some() {
             line.push(Draw::Fill {
                 rect: [0.0, 0.0, space.size.0, space.size.1],
                 color: crate::app::menu_stage::PAUSE_OVERLAY,

@@ -27,7 +27,7 @@ use oag_raceplay::catalogue;
 use oag_ui_screens::picker::{self, Details, Entry, Event, Kind, Picker};
 
 use crate::app::picker_stage::{Distances, LiveryAxis, PickerStage, PreviewSource};
-use crate::app::stage::Stage;
+use crate::app::screen_stage::{Pickers, Screen};
 
 use super::Session;
 
@@ -586,9 +586,9 @@ impl Session {
             .is_none_or(|(index, _)| index == 0)
             .then(|| self.opening_reads.take(model.kind()))
             .flatten();
-        let Stage::Menu(stage) = self.stack.top_mut() else {
+        if self.stack.menus().is_none() {
             return false;
-        };
+        }
         let mut picker = PickerStage::new(
             model,
             layout,
@@ -615,11 +615,19 @@ impl Session {
         picker.seat = seat;
         picker.refresh_preview(&self.gpu);
         picker.refresh_info();
-        if partner {
-            stage.partner = Some(Box::new(picker));
-        } else {
-            stage.picker = Some(picker);
-            stage.partner = None;
+        // The second seat's half joins the screen on top; any other picker takes the place of
+        // the one on top, or is pushed over the menus.
+        match (partner, self.stack.pickers_mut()) {
+            (true, Some(open)) => open.partner = Some(Box::new(picker)),
+            (true, None) => return false,
+            (false, Some(open)) => {
+                open.picker = picker;
+                open.partner = None;
+            }
+            (false, None) => self.push_screen(Screen::Picker(Pickers {
+                picker,
+                partner: None,
+            })),
         }
         true
     }
@@ -627,21 +635,16 @@ impl Session {
     /// One tick of an open picker: its input, and what came of it.
     pub(crate) fn tick_picker(&mut self, pointer: &oag_ui::pointer::Pointer) {
         // Help opens on the button the screen's own `Redirect` to its Help authors.
-        let authored_help = match self.stack.top() {
-            Stage::Menu(stage) => stage
-                .picker
-                .as_ref()
-                .and_then(|picker| picker.layout.help.as_ref())
-                .map_or(Button::Triangle, |help| help.button),
-            _ => Button::Triangle,
-        };
+        let authored_help = self
+            .stack
+            .pickers()
+            .and_then(|open| open.picker.layout.help.as_ref())
+            .map_or(Button::Triangle, |help| help.button);
         let roles = self.roles_with_help(authored_help);
-        let Stage::Menu(stage) = self.stack.top_mut() else {
+        let Some((Screen::Picker(open), stage)) = self.stack.screen_and_menus_mut() else {
             return;
         };
-        let Some(picker) = stage.picker.as_mut() else {
-            return;
-        };
+        let picker = &mut open.picker;
         picker.model.set_roles(roles);
         picker
             .model
@@ -660,10 +663,10 @@ impl Session {
             )),
             None => picker.model.update(self.controls.buttons_mut()),
         };
-        events.extend(super::pointer::picker_pointer(stage, pointer));
+        events.extend(super::pointer::picker_pointer(open, stage, pointer));
         // The second seat of a shared page, on its own device.
         let mut partner_events = Vec::new();
-        if let Some(partner) = stage.partner.as_deref_mut() {
+        if let Some(partner) = open.partner.as_deref_mut() {
             partner.refresh_info();
             partner.poll_preview(&self.gpu);
             partner.model.set_roles(roles);
@@ -673,7 +676,7 @@ impl Session {
                 seat,
                 self.controls.device_presses(),
             ));
-            partner_events.extend(super::pointer::partner_pointer(stage, pointer));
+            partner_events.extend(super::pointer::partner_pointer(partner, stage, pointer));
         }
         for event in events {
             self.handle_picker(event);
@@ -688,12 +691,11 @@ impl Session {
         // JOIN GAME's Ship Select (LAN or online) comes from the join row, not from a Track
         // Select, so BACK has no Track Select to return to either.
         let joining = self.lan_picking_ship() || self.online_picking_ship();
-        let Stage::Menu(stage) = self.stack.top_mut() else {
+        let Some(open) = self.stack.pickers_mut() else {
             return;
         };
-        let Some(picker) = stage.picker.as_mut() else {
-            return;
-        };
+        let shared = open.partner.is_some();
+        let picker = &mut open.picker;
         let kind = picker.model.kind();
         let layout_is_hd = picker.layout.hd.is_some();
         let pure_chain = self
@@ -702,7 +704,7 @@ impl Session {
             .is_some_and(|shell| shell.title.campaign.flow.is_some());
         // A split-screen race box: Ship Select is one screen per seat.
         if let (Kind::Ship, Some((seat, count))) = (kind, picker.seat) {
-            if stage.partner.is_some() {
+            if shared {
                 match event {
                     Event::Confirmed => return self.confirm_shared(false),
                     Event::Back if picker.model.is_locked() => return self.unlock_shared(false),
@@ -755,7 +757,7 @@ impl Session {
             }
             (Kind::Track, Event::Confirmed) => {
                 let chosen = picker.model.selected().map(|entry| entry.id.clone());
-                stage.picker = None;
+                self.pop_screen();
                 if let Some(id) = chosen {
                     self.speak_name(Kind::Track, &id);
                 }
@@ -770,7 +772,7 @@ impl Session {
             (Kind::Ship, Event::Confirmed) => {
                 let chosen = picker.model.selected().map(|entry| entry.id.clone());
                 let fixed = picker.model.fixed_livery();
-                stage.picker = None;
+                self.pop_screen();
                 if let Some(id) = chosen {
                     // A confirmed team is a pick, the fresh-profile row included
                     // (`Race::open_team` only showed it).
@@ -791,7 +793,7 @@ impl Session {
                 }
             }
             (Kind::Track, Event::Back) => {
-                stage.picker = None;
+                self.pop_screen();
                 // Back on the RACE page: the multiplayer flow keeps its people there
                 // (`Session::sync_multiplayer` ends it when the page is left), any other
                 // race box has nothing to keep.
@@ -800,8 +802,7 @@ impl Session {
                 }
             }
             (Kind::Ship, Event::Back) => {
-                stage.picker = None;
-                stage.partner = None;
+                self.pop_screen();
                 // Backing out of `Team Selection` on a campaign launch has
                 // no `Track Select` to return to - a cell picks its own
                 // track outright - so this reopens `Grid Selection` instead
