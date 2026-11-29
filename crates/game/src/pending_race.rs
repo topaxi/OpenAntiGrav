@@ -21,7 +21,8 @@ pub struct PendingRace {
 /// The class a race of `mode` runs when the player picked `picked`: the mode's own where it
 /// fixes one ([`oag_race::Mode::fixed_class`]), else the pick. Every place that turns the
 /// stored `race.class` (or a page's class setting) into a race's goes through this, and none
-/// writes it back.
+/// writes it back. A campaign cell with no readable class does too
+/// ([`crate::campaign::launch::plan_cell_for`]).
 #[must_use]
 pub fn raced_class(mode: oag_race::Mode, picked: &str) -> String {
     mode.fixed_class().map_or_else(

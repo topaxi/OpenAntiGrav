@@ -52,7 +52,7 @@ fn check(title: &'static oag_title::Title, source: &std::path::Path) {
             // A track file the mod carries is its own circuit; everything else
             // is the disc's.
             let plan =
-                launch::plan_cell_for(cell, "venom", ladder, |_, id| match &event.track_file {
+                launch::plan_cell_for(cell, "phantom", ladder, |_, id| match &event.track_file {
                     Some(file) => Some(file.path.display().to_string()),
                     None => catalogue
                         .track(id)
@@ -60,13 +60,11 @@ fn check(title: &'static oag_title::Title, source: &std::path::Path) {
                 })
                 .unwrap_or_else(|refusal| panic!("{} on {}: {refusal}", cell.name, title.name));
             // A Zone cell names no speed class (the disc's own author `Zone`),
-            // so it races at the fallback.
-            assert_eq!(
-                plan.class_is_fallback,
-                plan.mode == oag_race::Mode::Zone,
-                "{}",
-                cell.name
-            );
+            // so it races Venom whatever the RACE page holds.
+            assert!(!plan.class_is_fallback, "{}", cell.name);
+            if plan.mode == oag_race::Mode::Zone {
+                assert_eq!(plan.class, "venom", "{}", cell.name);
+            }
             for team in event.team.iter().chain(&event.teams) {
                 assert!(
                     has_team(team),

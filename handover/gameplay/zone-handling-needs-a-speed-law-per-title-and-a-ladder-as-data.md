@@ -22,14 +22,14 @@ scale, not handling classes (evidence and confidence:
   author no `<Class>`; Pulse flies the player's team class, the other titles' Zone
   handling source is unread (the physics question in `zone-races-run-on-all-three-titles-now.md`).
 
-- The race box fixes Venom for Zone and Detonator (`oag_race::Mode::fixed_class`); a campaign
-  Zone cell (`class="Zone"`) still races the RACE page's stored class, which that page now
-  hides in Zone. The original resolves it to Venom (`docs/formats/race-setup.md`, "The speed
-  class in Zone", 80); the wire is the `class_is_fallback` arm of
-  `oag_game::campaign::launch::plan_cell_for`. `--class` is left alone on purpose.
-- A mod page's TEAM row (RACE REMIX) still narrows by the stored class in Zone, so a stored
-  `SUPERPHANTOM` or `VECTOR` hides teams the Venom race could take. HD's race box XML was not
-  read for its own SPEED CLASS row.
+- HD's race box XML was not read for its own SPEED CLASS row
+  (`docs/formats/race-setup.md`, "The speed class in Zone").
+- Zone 0 besides `Score` (drawn from the first tick). Pulse and 2048 leave the number and the class
+  name blank until zone 1; the static reading says the original writes `0` and `MSC_SVENOM`, and no
+  zone-0 HUD reading of the Pulse or 2048 original is recorded (`docs/ghidra/functions/psp-pulse-usa/zone-speed-class.md`).
+  HD draws `SUB-VENOM` but blanks the current row's number, where the running original reads
+  `ZONE 0 / SUB-VENOM` (prose of frames,
+  `docs/ghidra/functions/ps3-hdfury-eu/zone-effectsettings-loader.md`).
 
 ## Next Steps
 
