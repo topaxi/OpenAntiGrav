@@ -40,7 +40,6 @@ mod mp4;
 mod mpeg2_ps;
 #[cfg(any(target_arch = "wasm32", test))]
 mod planes;
-mod source_file;
 mod track;
 #[cfg(target_arch = "wasm32")]
 mod webcodecs;
@@ -878,14 +877,12 @@ fn pictures(blob: &[u8], key: &str, wanted: usize, watch: Watch<'_>) -> Result<F
 /// reads off a console that is not the one the container was written on, and
 /// 2048's 26 `.mp4` files are the second.
 ///
-/// `key` names the movie in logs and in the file written under `cache_dir`:
-/// a container-hosted audio track's source. It must change when the bytes do: the callers pass the WAD
-/// name hash and the entry size (or, for a loose PS2 file, its own path and
-/// length), so a different disc image cannot collide.
+/// `key` names the movie in logs. Nothing is written for it: a container-hosted
+/// audio track is held as the packets cut out of `blob`.
 pub fn open(
     blob: &[u8],
     key: &str,
-    cache_dir: &Path,
+    _cache_dir: &Path,
     extent: Extent,
     how: Decode,
     watch: Watch<'_>,
@@ -897,9 +894,9 @@ pub fn open(
     } else if blob.starts_with(&ipf::MAGIC) {
         open_ipuf(blob, key, extent, how, watch)
     } else if bik::is_bink(blob) {
-        bink::open(blob, key, cache_dir, extent, how, watch)
+        bink::open(blob, key, extent, how, watch)
     } else if oag_video::mp4::is_mp4(blob) {
-        mp4::open(blob, key, cache_dir, extent, how, watch)
+        mp4::open(blob, key, extent, how, watch)
     } else {
         let head = &blob[..blob.len().min(4)];
         bail!("{key} is not a movie container this build recognises (starts with {head:02x?})")

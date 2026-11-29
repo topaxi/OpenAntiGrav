@@ -84,7 +84,7 @@ pub fn atrac3p(blocks: &[u8], format: Format) -> Result<Pcm> {
 }
 
 /// Decodes one Bink audio track's packets
-/// ([`oag_video::bik::audio_packets`]); `extradata` is the file's first four
+/// ([`oag_video::packets::bink_audio`]); `extradata` is the file's first four
 /// bytes.
 ///
 /// # Errors
@@ -106,22 +106,4 @@ pub fn bink_packets(
         let _ = (dct, channels, sample_rate, extradata, packets);
         anyhow::bail!("this build has no libavcodec")
     }
-}
-
-/// Decodes audio track `track` of a whole Bink file.
-///
-/// # Errors
-///
-/// A blob that is not Bink, a track it does not declare, or as [`atrac3p`].
-pub fn bink_file(blob: &[u8], track: usize) -> Result<Pcm> {
-    let header = oag_video::bik::parse(blob)?;
-    let packets = oag_video::bik::audio_packets(blob, &header, track)?;
-    let audio = header.audio[track];
-    bink_packets(
-        audio.is_dct(),
-        audio.channels(),
-        audio.sample_rate,
-        &blob[..4],
-        &packets,
-    )
 }
