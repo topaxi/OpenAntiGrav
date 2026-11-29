@@ -139,52 +139,54 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # Cross-built on Linux with cargo-xwin: `oag-avcodec` builds FFmpeg with its
+  # POSIX `configure` and `make`, against clang-cl, lld-link and llvm-lib.
+  # cargo-xwin downloads Microsoft's C runtime and Windows SDK, and using it
+  # accepts Microsoft's license (https://go.microsoft.com/fwlink/?LinkId=2086102);
+  # it has no flag to set. docs/tools/releases.md, "The Windows build".
   windows:
     name: windows
     needs: version
-    runs-on: windows-latest
+    runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      OAG_FFMPEG_CACHE_DIR: C:\Users\runneradmin\.cache\oag-ffmpeg
+      OAG_FFMPEG_CACHE_DIR: /home/runner/.cache/oag-ffmpeg
+      XWIN_ARCH: x86_64
+      # ctt-astcenc passes no SSE4.1 or POPCNT switch for an MSVC target, which
+      # cl.exe does not need and clang-cl does. cargo-xwin sets
+      # CXXFLAGS_x86_64_pc_windows_msvc itself and appends this one.
+      CXXFLAGS: -msse4.1 -mpopcnt
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: true
       # Same pinned toolchain as ci.yml; rust-toolchain.toml names it too.
       - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: x86_64-pc-windows-msvc
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      # The downloaded CRT refuses a clang older than 19, and the image's default
+      # is older. LLVM's own `bin` holds clang-cl, lld-link, llvm-lib and llvm-nm.
+      - name: LLVM 19 and NASM
+        run: |
+          sudo apt-get update && sudo apt-get install -y clang-19 clang-tools-19 lld-19 llvm-19 nasm
+          echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
       # `oag-avcodec` builds FFmpeg's libavcodec from a pinned tarball. rust-cache
       # drops a workspace member's build output, so the build is cached here,
       # keyed on the build script that pins the tarball and its configuration.
       - uses: actions/cache@v6
         with:
-          path: C:\Users\runneradmin\.cache\oag-ffmpeg
+          path: /home/runner/.cache/oag-ffmpeg
           key: ffmpeg-windows-${{ runner.os }}-${{ hashFiles('crates/avcodec/build.rs') }}
-      # FFmpeg's configure is a POSIX shell script and its build runs `make`:
-      # MSYS2's usr\bin has `sh`, and pacman gives it `make`; NASM comes from
-      # Chocolatey. `cl` and `lib` come from vcvars64's environment. All of it
-      # is scoped to this step's process.
-      - name: Build
-        shell: pwsh
-        run: |
-          $msys = 'C:\msys64'
-          & "$msys\usr\bin\pacman.exe" -Sy --noconfirm --needed make
-          choco install nasm -y --no-progress
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if (-not $vs) { throw 'no MSVC C++ toolchain found' }
-          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
-            if ($_ -match '^([^=]+)=(.*)$') {
-              $name = $matches[1]
-              $value = $matches[2]
-              if ($name -ieq 'Path') { $value = "$msys\usr\bin;$value" }
-              [Environment]::SetEnvironmentVariable($name, $value, 'Process')
-            }
-          }
-          cargo build --profile dist -p oag-game --no-default-features --features extensions
+      - uses: actions/cache@v6
+        with:
+          path: /home/runner/.cache/cargo-xwin/xwin
+          key: cargo-xwin-${{ runner.os }}-x86_64
+      - run: cargo install cargo-xwin --locked
+      - run: cargo xwin build --target x86_64-pc-windows-msvc --profile dist -p oag-game --no-default-features --features extensions
         env:
           OAG_VERSION_SUFFIX: ${{ needs.version.outputs.suffix }}
       - name: Stage the zip
@@ -192,7 +194,7 @@ jobs:
         run: |
           name="OpenAntiGrav-${VERSION}-windows-x86_64"
           mkdir -p "stage/${name}" dist
-          cp target/dist/oag-game.exe "stage/${name}/"
+          cp target/x86_64-pc-windows-msvc/dist/oag-game.exe "stage/${name}/"
           scripts/stage-official-mods.sh "stage/${name}/mods"
           cp LICENSE-MIT LICENSE-APACHE "stage/${name}/"
           cp -r licences "stage/${name}/licences"

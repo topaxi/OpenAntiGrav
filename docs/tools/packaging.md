@@ -261,8 +261,8 @@ $ ldd target/release/oag-game
   audio and every movie picture ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md),
   LICENCES screen). The container builds it from its pinned tarball with `make`
   and NASM.
-- **The `ffmpeg` executable is not needed** on Linux: movies decode in process
-  ([ADR-0105](../architecture/adr/0105-movies-decode-in-process-as-they-play.md)).
+- **No package needs or fetches the `ffmpeg` executable**
+  ([ADR-0106](../architecture/adr/0106-no-build-needs-the-ffmpeg-executable.md)).
 
 The AppImage runtime itself is statically linked - `ldd` on the produced file
 reports "not a dynamic executable" - so **`libfuse2` is not needed**, which used

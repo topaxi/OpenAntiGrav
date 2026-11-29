@@ -1294,15 +1294,15 @@ a 0.223 peak in the tap, exactly 0.75.
 
 | Title | Effects | Music |
 | --- | --- | --- |
-| Pulse PSP | menus, race | **absent**: ATRAC3+, which native builds decode through `libavcodec` or `ffmpeg` into a file cache |
+| Pulse PSP | menus, race | **absent**: ATRAC3+, which native builds decode through `libavcodec` into a file cache |
 | Pure | not booted in a browser | absent, the same codec |
 | Pulse PS2 | front end (race not tried) | front end: soundtrack track 0, in process as natively (45 s tap, -18.5 dBFS, 0 under-runs) |
 | HD / Fury | menus, race | front end and race, MP3 through `symphonia` in process |
 | 2048, Omega | not recorded (a race not tried) | front-end music: both logged a looping track read and decoded on a worker (2048 ATRAC9 `frontend_stereo.at9`, Omega's Wwise container, 2026-11-28); the output itself was not recorded |
 
 The absent music logs once, at warn, and every later track goes to debug:
-`audio: no music (decoding Data\Music\FEMusic\frontend1.at3: ATRAC3+ is
-decoded by ffmpeg, which a browser cannot run); this music stays absent` (`oag_music::at3::NoDecoderHere`). Nothing stands in for
+`audio: no music (decoding Data\Music\FEMusic\frontend1.at3: this build
+links no ATRAC3+ decoder); this music stays absent` (`oag_music::at3::NoDecoderHere`). Nothing stands in for
 it. HD's MP3 and Omega's ATRAC9 have no decode cache natively either, so
 nothing had to move into memory or OPFS. HD's pre-race fly-over is silent by
 the disc's own mix (`PreRace` has music at 0, and the fly-over fires no cues),
@@ -1518,7 +1518,7 @@ them (2026-11-28); no mod was exercised there.
   split-screen recording path (`scene/split_record.rs`) still spawns a scoped
   thread, which a browser refuses.
 - **Pulse's and Pure's music.** ATRAC3+ decodes through FFmpeg's `libavcodec`
-  or `ffmpeg` into a file cache, and the web build has neither: it is the one
+  into a file cache, and the web build has none: it is the one
   target `libavcodec` is not linked on
   ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)). Logged once, never
   faked ("Sound").
