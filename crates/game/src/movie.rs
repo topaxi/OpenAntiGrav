@@ -39,6 +39,8 @@ mod bink;
 mod container_audio;
 #[cfg(all(target_os = "linux", feature = "native-video"))]
 mod gst;
+#[cfg(oag_libavcodec)]
+pub mod libav;
 mod mp4;
 mod mpeg2_ps;
 #[cfg(any(target_arch = "wasm32", test))]
@@ -976,6 +978,23 @@ fn watched(watch: Watch<'_>, step: Step) {
     }
 }
 
+/// The movie's pictures decoded in process ([`libav`]), where this build links
+/// `libavcodec`; `None` sends the caller on to the `ffmpeg` routes, the reason
+/// logged.
+fn in_process(blob: &[u8], key: &str, wanted: usize, watch: Watch<'_>) -> Option<FrameStore> {
+    #[cfg(oag_libavcodec)]
+    {
+        watched(watch, Step::Decoding);
+        match libav::frame_store(blob, key, wanted) {
+            Ok(frames) => return Some(frames),
+            Err(e) => warn!("{key} does not decode in process, so ffmpeg is tried: {e:#}"),
+        }
+    }
+    #[cfg(not(oag_libavcodec))]
+    let _ = (blob, key, wanted, watch);
+    None
+}
+
 /// Makes a movie's frames available, transcoding if it must.
 ///
 /// Dispatches on the blob's own magic rather than on which platform it came
@@ -1086,6 +1105,20 @@ fn open_psmf(
     }
 
     let wanted = extent.limit(frame_count);
+
+    if let Some(frames) = in_process(blob, key, wanted, watch) {
+        return Ok(Movie {
+            header: Some(header),
+            frame_count,
+            width,
+            height,
+            frame_rate: FRAME_RATE,
+            display_aspect: (width, height),
+            frames: Some(frames),
+            no_picture_reason: None,
+            audio,
+        });
+    }
 
     let conversion = Conversion {
         key,
@@ -1294,6 +1327,20 @@ fn open_ipuf(
     }
 
     let wanted = extent.limit(frame_count);
+
+    if let Some(frames) = in_process(blob, key, wanted, watch) {
+        return Ok(Movie {
+            header: None,
+            frame_count,
+            width,
+            height,
+            frame_rate,
+            display_aspect: PS2_DISPLAY_ASPECT,
+            frames: Some(frames),
+            no_picture_reason: None,
+            audio: None,
+        });
+    }
 
     match transcode_ipu(
         &parsed,

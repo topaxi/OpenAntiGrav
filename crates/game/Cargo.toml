@@ -150,6 +150,11 @@ arboard = { version = "3", default-features = false, features = ["wayland-data-c
 oag-io.workspace = true
 oag-video = { workspace = true, features = ["av1"] }
 
+# Every movie's picture in process (ADR-0101): the targets `oag-music` links it on,
+# the same `cfg` (`build.rs` sets `cfg(oag_libavcodec)` from the dependency itself).
+[target.'cfg(any(target_os = "linux", target_os = "android", target_os = "ios", all(target_os = "windows", target_env = "gnu")))'.dependencies]
+oag-avcodec = { workspace = true, features = ["libavcodec"] }
+
 # The browser: wasm-bindgen glue, the WebGPU adapter request (async on the
 # web), and the console as the log sink. See docs/tools/web.md.
 # The opt-in ASTC re-encode's encoder (`texture_cache::astcenc`), injected into

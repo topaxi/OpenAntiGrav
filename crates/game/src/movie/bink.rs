@@ -134,6 +134,10 @@ pub(super) fn open(
         return Ok(movie(None, Some("--no-video was given".to_string())));
     }
 
+    if let Some(frames) = in_process(blob, key, extent.limit(header.frame_count), watch) {
+        return Ok(movie(Some(frames), None));
+    }
+
     let frames = Frames::plan(extent, header.frame_count);
     let conversion = Conversion {
         key,

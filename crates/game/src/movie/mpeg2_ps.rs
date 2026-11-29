@@ -48,7 +48,7 @@ pub(super) fn open(
     how: Decode,
     watch: Watch<'_>,
 ) -> Result<Movie> {
-    let probed = probe(blob, key, cache_dir)?;
+    let probed = probe(blob, key)?;
     // Read before the `no_video` branch below, and unconditionally: a movie's
     // audio is not a function of whether its picture is wanted, the same way
     // `open_psmf` reads a `.PMF`'s track before its own `no_video` check.
@@ -64,6 +64,20 @@ pub(super) fn open(
             display_aspect: PS2_DISPLAY_ASPECT,
             frames: None,
             no_picture_reason: Some("--no-video was given".to_string()),
+            audio,
+        });
+    }
+
+    if let Some(frames) = in_process(blob, key, extent.limit(probed.frame_count), watch) {
+        return Ok(Movie {
+            header: None,
+            frame_count: frames.len,
+            width: probed.width,
+            height: probed.height,
+            frame_rate: probed.frame_rate,
+            display_aspect: PS2_DISPLAY_ASPECT,
+            frames: Some(frames),
+            no_picture_reason: None,
             audio,
         });
     }
@@ -169,13 +183,11 @@ fn transcode(video: &[u8], to: Conversion<'_>, frames: Frames) -> Result<FrameSt
     Ok(store)
 }
 
-/// What `probe` reads off a raw MPEG-2 program stream with `ffprobe`.
+/// What [`probe`] reads off a raw MPEG-2 program stream's video.
 ///
-/// **No display aspect.** This used to carry the stream's own
-/// `display_aspect_ratio` - `4:3` on both cuts - and the picture does not
-/// agree with it; a PS2 movie is drawn at [`PS2_DISPLAY_ASPECT`] instead, which
-/// is measured rather than declared. Reading a field only to override it would
-/// have been the confusing half of both.
+/// **No display aspect.** The stream declares `4:3` on both cuts and the
+/// picture does not agree with it; a PS2 movie is drawn at
+/// [`PS2_DISPLAY_ASPECT`] instead, which is measured rather than declared.
 struct Probed {
     width: u32,
     height: u32,
@@ -183,86 +195,20 @@ struct Probed {
     frame_count: usize,
 }
 
-/// Reads a raw MPEG-2 program stream's video parameters with `ffprobe`,
-/// without decoding a single picture.
+/// Reads a raw MPEG-2 program stream's size and rate off its first sequence
+/// header and counts its pictures, without decoding one.
 ///
-/// A `.PMF`'s PSMF header gives this for free; a PS2 `.PSS` has no header at
-/// all, so this is the substitute, and it is why a raw program stream needs
-/// `ffprobe` on `PATH` even to report `--no-video`, where a `.PMF` does not.
-fn probe(blob: &[u8], key: &str, cache_dir: &Path) -> Result<Probed> {
-    std::fs::create_dir_all(cache_dir)
-        .with_context(|| format!("creating {}", cache_dir.display()))?;
-    let source = cache_dir.join(format!("{key}.pss"));
-    std::fs::write(&source, blob).with_context(|| format!("writing {}", source.display()))?;
-
-    let stream = run_ffprobe(&source, "stream", "width,height,r_frame_rate")?;
-    let width: u32 = field(&stream, "width")
-        .context("ffprobe printed no width")?
-        .parse()
-        .context("parsing ffprobe's width")?;
-    let height: u32 = field(&stream, "height")
-        .context("ffprobe printed no height")?
-        .parse()
-        .context("parsing ffprobe's height")?;
-    let rate = field(&stream, "r_frame_rate").context("ffprobe printed no frame rate")?;
-    let (num, den) = rate
-        .split_once('/')
-        .context("ffprobe's frame rate was not a fraction")?;
-    let frame_rate = (
-        num.parse().context("parsing ffprobe's frame rate")?,
-        den.parse().context("parsing ffprobe's frame rate")?,
-    );
-    let format = run_ffprobe(&source, "format", "duration")?;
-    let duration: f64 = field(&format, "duration")
-        .context("ffprobe printed no duration")?
-        .parse()
-        .context("parsing ffprobe's duration")?;
-    let frame_count = (duration * frame_rate.0 as f64 / frame_rate.1 as f64).round() as usize;
-
+/// A `.PMF`'s PSMF header gives this for free; a PS2 `.PSS` has no header of
+/// its own, so its video elementary stream is demuxed and read
+/// ([`oag_video::mpeg2`]).
+fn probe(blob: &[u8], key: &str) -> Result<Probed> {
+    let es = oag_video::pmf::demux_payload(blob).video;
+    let sequence = oag_video::mpeg2::sequence(&es)
+        .with_context(|| format!("{key}'s video carries no sequence header"))?;
     Ok(Probed {
-        width,
-        height,
-        frame_rate,
-        frame_count,
+        width: sequence.width,
+        height: sequence.height,
+        frame_rate: sequence.frame_rate,
+        frame_count: oag_video::mpeg2::pictures(&es).len(),
     })
-}
-
-/// Runs `ffprobe`, requesting `fields` (comma-separated) out of `section`
-/// (`stream` or `format`), keyed so [`field`] can pick one out regardless of
-/// the order `ffprobe` prints them in - which is its own internal field
-/// order, not necessarily the order requested.
-fn run_ffprobe(input: &Path, section: &str, fields: &str) -> Result<String> {
-    let output = oag_ffmpeg::command(oag_ffmpeg::Tool::Ffprobe)
-        .args(["-v", "error"])
-        .args(["-select_streams", "v:0"])
-        .args(["-show_entries", &format!("{section}={fields}")])
-        .args(["-of", "default=noprint_wrappers=1"])
-        .arg(input)
-        .output();
-
-    let output = match output {
-        Ok(output) => output,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => bail!(
-            "ffprobe is not on PATH. It ships beside ffmpeg and is needed to read \
-             this movie's own width, height and frame rate, which it carries no \
-             header for"
-        ),
-        Err(e) => return Err(e).context("running ffprobe"),
-    };
-
-    if !output.status.success() {
-        bail!(
-            "ffprobe exited with {}: {}",
-            output.status,
-            String::from_utf8_lossy(&output.stderr)
-        );
-    }
-    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-}
-
-/// Picks `key=value`'s value out of [`run_ffprobe`]'s output.
-fn field<'a>(output: &'a str, key: &str) -> Option<&'a str> {
-    output
-        .lines()
-        .find_map(|line| line.strip_prefix(key)?.strip_prefix('='))
 }
