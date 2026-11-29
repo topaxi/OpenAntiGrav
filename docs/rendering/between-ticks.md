@@ -115,6 +115,46 @@ Code: `crates/raceplay/src/between_ticks.rs`. Tests: its unit tests in
   camera, so they draw with no move), and the cloud sprites, which never move (only their roll phase
   steps, by at most 0.002 rad a tick, invisible).
 
+## A view that is not a rotation
+
+Wipeout Pure's chase view is sheared
+([Pure camera](../ghidra/functions/psp-pure-usa/camera.md),
+`oag_render::camera::chase::sheared_look_at`): the side row is not
+renormalised and up is not square to forward. Until 2026-11-29 `blend_view`
+inverted it and decomposed it into scale, rotation and translation, as it does
+a rotation. That drops the shear, so every frame drawn between ticks (in a
+running race, all of them) showed about half the pitch of the tick and a roll
+that neither tick had, changing with heading and jumping where the quaternion
+extraction switched formula. A paused frame draws the tick exactly, so pausing
+moved the camera. The maintainer reported it as the camera tilting in steps.
+
+A view whose linear part is not orthonormal (to `1e-4`) is now split into
+`shape * rotation` about the eye (the rotation takes the view's back axis and
+as much of up as is square to it), and the eye lerps, the rotation slerps and
+the shape lerps. A rigid view takes the old path unchanged. Pure's craft,
+Pulse's, HD's, 2048's and Omega's views are rigid except Pure's own external
+chase views.
+
+Measured on the first circuit of each PSP title (EU discs), autopilot, 2400
+ticks of four draws each (`alpha` 0, 0.25, 0.5, 0.75). Roll is the screen angle
+of world up, pitch its lean toward the eye; "off" is the distance from the
+straight line between the two ticks' own values, degrees:
+
+| Run | roll off, mean / max | pitch off, mean / max | roll steps over 3x the median of 16 neighbouring steps (floor 0.05) |
+| --- | --- | --- | --- |
+| Pure, before | 1.604 / 2.932 | 2.473 / 3.834 | 36 (pitch 4) |
+| Pure, after | 0.0001 / 0.0042 | 0.0001 / 0.0063 | 0 (pitch 0) |
+| Pulse, before and after | 0.0014 / 0.288 | 0.0004 / 0.049 | 0 |
+
+Pulse's dump is byte-identical before and after. Before, Pure's roll offset
+changed by up to 1.44 degrees from one drawn frame to the next. Held by
+`between_ticks_ground_truth::pures_camera_tilt_moves_evenly_between_two_ticks`
+(900 ticks, under 0.05 degrees) and the unit test
+`a_sheared_view_blends_without_gaining_a_tilt_of_its_own`.
+
+Photo mode's entry on Pure still seeds its rigid camera by decomposing the same
+sheared view (`on_screen_camera`): read in the code, not measured.
+
 ## Discontinuities draw where they land
 
 A blend is skipped, and the current tick drawn as it is, across:
