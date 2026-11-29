@@ -28,6 +28,7 @@ pub const MAIN_MENU: &MainMenu = &MainMenu {
         original("FE_ADHOC", None),
         original("FE_CROSSPLAY", None),
     ]),
+    added_rows: &[],
     attached: Attached::Inline,
     origin: Origin::Measured,
 };

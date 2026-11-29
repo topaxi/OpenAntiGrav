@@ -23,6 +23,11 @@ pub const MAIN_MENU: &MainMenu = &MainMenu {
     ],
     multiplayer: None,
     updated_rows: None,
+    // Pure authors no `Extras` row, and no language plugin on either disc has an extras or
+    // bonus string. The EXTRAS row and its page (BENCHMARK, LICENCES) are ours, placed as on
+    // Pulse, whose disc has `FE_EXTRAS` (`docs/architecture/menus.md`, "The vanilla top level
+    // is each title's own").
+    added_rows: &["extras"],
     attached: Attached::Inline,
     origin: Origin::Measured,
 };
