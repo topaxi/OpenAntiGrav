@@ -87,8 +87,7 @@ pub(super) fn open(
     //
     // **Bink's audio is inside the video file**, where ATRAC3+ sits beside it
     // in a `.PMF` and the PS2's PCM sits beside it in a `.PSS`. `ensure_source`
-    // writes the `{key}.bik` file the audio route reads, the same one the
-    // `ffmpeg` executable reads for the picture where it decodes.
+    // writes the `{key}.bik` file the audio route reads.
     let audio = if header.audio.is_empty() {
         None
     } else {
@@ -123,13 +122,7 @@ pub(super) fn open(
         return Ok(movie(None, Some("--no-video was given".to_string())));
     }
 
-    match pictures(
-        blob,
-        key,
-        cache_dir,
-        extent.limit(header.frame_count),
-        watch,
-    ) {
+    match pictures(blob, key, extent.limit(header.frame_count), watch) {
         Ok(frames) => Ok(movie(Some(frames), None)),
         Err(reason) => Ok(movie(None, Some(format!("{reason:#}")))),
     }

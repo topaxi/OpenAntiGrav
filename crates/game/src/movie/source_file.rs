@@ -1,6 +1,5 @@
 //! A movie's own bytes written as a file under the movie directory: what a
-//! container-hosted audio track is decoded from, and what the `ffmpeg`
-//! executable reads where it decodes the pictures ([`super::child`]).
+//! container-hosted audio track is decoded from.
 
 use std::path::{Path, PathBuf};
 
@@ -32,8 +31,8 @@ pub(super) fn write_atomically(
 }
 
 /// Writes `blob` under `cache_dir` as `{key}.{ext}`, unless a file already
-/// there is already the right length: what the executable reads a movie from,
-/// and what a container-hosted audio track is decoded from.
+/// there is already the right length: what a container-hosted audio track is
+/// decoded from.
 pub(super) fn ensure_source(
     cache_dir: &Path,
     key: &str,

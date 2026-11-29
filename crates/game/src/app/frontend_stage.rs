@@ -1,6 +1,7 @@
 //! The front end: the disc's own boot sequence, movies and all.
 
-use anyhow::{Result, bail};
+use anyhow::Result;
+use log::error;
 
 use crate::movie;
 use crate::render::Renderer;
@@ -249,7 +250,7 @@ impl FrontendStage {
         let has_backdrop = backdrop.is_some();
         if let (Some(feed), Some(position)) = (backdrop, playhead) {
             if let Some(reason) = feed.take_error() {
-                bail!("decoding the menu backdrop: {reason}");
+                error!("decoding the menu backdrop: {reason}");
             }
             // Kept rather than used-or-dropped: the take is a pop, and the
             // frame popped on a frame that draws the intro is the one
@@ -284,7 +285,7 @@ impl FrontendStage {
             && let Some(feed) = self.feed.as_mut()
         {
             if let Some(reason) = feed.take_error() {
-                bail!("decoding the intro movie: {reason}");
+                error!("decoding the intro movie: {reason}");
             }
             // `saturating_sub`, so an empty cache is a movie with no picture
             // rather than a panic on `0 - 1`. The cache can be shorter than the

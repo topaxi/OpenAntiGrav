@@ -48,8 +48,6 @@ pub(crate) enum Purpose {
     Online(OnlineField),
     /// Take the seat of an online race back (`session::online_rejoin`).
     RejoinRace,
-    /// Download the pinned `ffmpeg` (`session::ffmpeg`).
-    FetchFfmpeg,
     /// Reading a licence text (`session::licences`): nothing to act on when it closes.
     LicenceText,
 }
