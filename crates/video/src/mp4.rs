@@ -713,6 +713,45 @@ pub struct VideoSamples {
 /// As [`parse`], plus [`Error::BoxTruncated`] for a table whose samples leave
 /// the blob.
 pub fn video_samples(blob: &[u8]) -> Result<VideoSamples, Error> {
+    let stbl = track_sample_table(blob, b"vide")?.ok_or(Error::NoVideoTrack)?;
+    let avcc = parse_avcc(blob, &find(blob, &stbl, b"stsd")?)?;
+    Ok(VideoSamples {
+        avcc,
+        samples: ranges_of(blob, &stbl)?,
+    })
+}
+
+/// The audio track's samples as a decoder takes them: one access unit's bytes
+/// each, in decode order, and the codec setup its `esds` box carries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AudioSamples {
+    /// The `AudioSpecificConfig` (ISO/IEC 14496-3 §1.6.2.1) inside the `mp4a`
+    /// entry's `esds`: what an AAC decoder's extradata is for this container.
+    pub config: Vec<u8>,
+    /// Each sample's byte range in the blob, as [`VideoSamples::samples`].
+    pub samples: Vec<std::ops::Range<usize>>,
+}
+
+/// Reads the `soun` track's sample table and `esds`, or `None` for a file with
+/// no sound track.
+///
+/// # Errors
+///
+/// As [`video_samples`], plus [`Error::MissingBox`] for an `mp4a` entry with no
+/// `esds` this reader finds a decoder-specific config in.
+pub fn audio_samples(blob: &[u8]) -> Result<Option<AudioSamples>, Error> {
+    let Some(stbl) = track_sample_table(blob, b"soun")? else {
+        return Ok(None);
+    };
+    let config = parse_esds(blob, &find(blob, &stbl, b"stsd")?)?;
+    Ok(Some(AudioSamples {
+        config,
+        samples: ranges_of(blob, &stbl)?,
+    }))
+}
+
+/// The `stbl` of the first `trak` whose handler is `handler`.
+fn track_sample_table(blob: &[u8], handler: &[u8; 4]) -> Result<Option<RawBox>, Error> {
     if !is_mp4(blob) {
         return Err(Error::NotMp4);
     }
@@ -725,23 +764,91 @@ pub fn video_samples(blob: &[u8]) -> Result<VideoSamples, Error> {
         .filter(|b| &b.kind == b"trak")
     {
         let mdia = find(blob, &trak, b"mdia")?;
-        if &parse_hdlr(blob, &find(blob, &mdia, b"hdlr")?)? != b"vide" {
+        if &parse_hdlr(blob, &find(blob, &mdia, b"hdlr")?)? != handler {
             continue;
         }
-        let stbl = find(blob, &find(blob, &mdia, b"minf")?, b"stbl")?;
-        let avcc = parse_avcc(blob, &find(blob, &stbl, b"stsd")?)?;
-        let sizes = parse_sample_sizes(blob, &find(blob, &stbl, b"stsz")?)?;
-        let runs = parse_stsc(blob, &find(blob, &stbl, b"stsc")?)?;
-        let offsets = match find(blob, &stbl, b"stco") {
-            Ok(stco) => parse_chunk_offsets(blob, &stco, 4)?,
-            Err(_) => parse_chunk_offsets(blob, &find(blob, &stbl, b"co64")?, 8)?,
-        };
-        let samples = sample_ranges(&sizes, &runs, &offsets)
-            .filter(|ranges| ranges.iter().all(|r| r.end <= blob.len()))
-            .ok_or(Error::BoxTruncated { at: stbl.start })?;
-        return Ok(VideoSamples { avcc, samples });
+        return find(blob, &find(blob, &mdia, b"minf")?, b"stbl").map(Some);
     }
-    Err(Error::NoVideoTrack)
+    Ok(None)
+}
+
+/// Every sample of the track `stbl` describes, as byte ranges in `blob`.
+fn ranges_of(blob: &[u8], stbl: &RawBox) -> Result<Vec<std::ops::Range<usize>>, Error> {
+    let sizes = parse_sample_sizes(blob, &find(blob, stbl, b"stsz")?)?;
+    let runs = parse_stsc(blob, &find(blob, stbl, b"stsc")?)?;
+    let offsets = match find(blob, stbl, b"stco") {
+        Ok(stco) => parse_chunk_offsets(blob, &stco, 4)?,
+        Err(_) => parse_chunk_offsets(blob, &find(blob, stbl, b"co64")?, 8)?,
+    };
+    sample_ranges(&sizes, &runs, &offsets)
+        .filter(|ranges| ranges.iter().all(|r| r.end <= blob.len()))
+        .ok_or(Error::BoxTruncated { at: stbl.start })
+}
+
+/// The decoder-specific config out of the first `stsd` entry's `esds` box. A
+/// version-0 `AudioSampleEntry` is 28 bytes of fixed fields (§12.2.3) before
+/// its child boxes; `esds` is a `FullBox` holding the MPEG-4 descriptors of
+/// ISO/IEC 14496-1 §7.2.6.
+fn parse_esds(blob: &[u8], stsd: &RawBox) -> Result<Vec<u8>, Error> {
+    let entry = stsd_first_entry(blob, stsd)?;
+    let truncated = Error::BoxTruncated { at: entry.start };
+    let children = entry.body_start + 28;
+    if children > entry.body_end {
+        return Err(truncated);
+    }
+    let esds = boxes_in(blob, children, entry.body_end)?
+        .into_iter()
+        .find(|b| &b.kind == b"esds")
+        .ok_or(Error::MissingBox(*b"esds"))?;
+    let body = blob
+        .get(esds.body_start + 4..esds.body_end)
+        .ok_or(truncated)?;
+    decoder_specific_info(body)
+        .map(<[u8]>::to_vec)
+        .ok_or(Error::MissingBox(*b"esds"))
+}
+
+/// One descriptor at the head of `bytes`: its tag, its body, and what follows.
+fn descriptor(bytes: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+    let (&tag, mut rest) = bytes.split_first()?;
+    let mut len = 0usize;
+    // The length is up to four bytes of seven bits, the high bit continuing.
+    for _ in 0..4 {
+        let (&byte, after) = rest.split_first()?;
+        rest = after;
+        len = len << 7 | usize::from(byte & 0x7f);
+        if byte & 0x80 == 0 {
+            break;
+        }
+    }
+    Some((tag, rest.get(..len)?, rest.get(len..)?))
+}
+
+/// `ES_Descriptor` (tag 3) > `DecoderConfigDescriptor` (tag 4) >
+/// `DecoderSpecificInfo` (tag 5).
+fn decoder_specific_info(bytes: &[u8]) -> Option<&[u8]> {
+    let (3, es, _) = descriptor(bytes)? else {
+        return None;
+    };
+    let flags = *es.get(2)?;
+    let mut at = 3;
+    if flags & 0x80 != 0 {
+        at += 2;
+    }
+    if flags & 0x40 != 0 {
+        at += 1 + usize::from(*es.get(at)?);
+    }
+    if flags & 0x20 != 0 {
+        at += 2;
+    }
+    let (4, config, _) = descriptor(es.get(at..)?)? else {
+        return None;
+    };
+    // objectTypeIndication, streamType, bufferSizeDB and the two bitrates.
+    let (5, info, _) = descriptor(config.get(13..)?)? else {
+        return None;
+    };
+    Some(info)
 }
 
 /// The `avcC` box inside the first `stsd` entry. A `VisualSampleEntry` is 78

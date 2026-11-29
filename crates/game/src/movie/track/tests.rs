@@ -268,8 +268,8 @@ fn bink_track(id: u32) -> bik::AudioTrack {
 /// is nothing to choose among.
 #[test]
 fn a_single_bink_track_is_named_without_a_choice_note() {
-    let source = PathBuf::from("/cache/test.bik");
-    let audio = bink_audio(&[bink_track(0)], source.clone(), "test-key", 8.86).expect("a track");
+    let audio =
+        bink_audio(&[bink_track(0)], AudioPackets::default(), "test-key", 8.86).expect("a track");
     assert_eq!(audio.channels(), 2);
     assert_eq!(audio.sample_rate(), 48_000);
     assert_eq!(audio.codec_clause(), "binkaudio_dct, track 0 of 1");
@@ -277,7 +277,9 @@ fn a_single_bink_track_is_named_without_a_choice_note() {
     assert_eq!(audio.block_align(), None);
     assert_eq!(audio.block_count(), 0);
     match &audio.kind {
-        MovieAudioKind::Container(track) => assert_eq!(track.source, source),
+        MovieAudioKind::Container(track) => {
+            assert_eq!(track.codec, ContainerCodec::Bink { dct: true });
+        }
         _ => panic!("expected a container track"),
     }
 }
@@ -287,8 +289,7 @@ fn a_single_bink_track_is_named_without_a_choice_note() {
 #[test]
 fn four_bink_tracks_pick_track_zero_and_say_so() {
     let tracks: Vec<_> = (0..4).map(bink_track).collect();
-    let audio =
-        bink_audio(&tracks, PathBuf::from("/cache/reel.bik"), "reel", 8.8588).expect("a track");
+    let audio = bink_audio(&tracks, AudioPackets::default(), "reel", 8.8588).expect("a track");
     assert_eq!(
         audio.codec_clause(),
         "binkaudio_dct, track 0 of 4 (chosen, not measured)"
@@ -302,7 +303,7 @@ fn four_bink_tracks_pick_track_zero_and_say_so() {
 /// track gets.
 #[test]
 fn no_bink_tracks_is_silence() {
-    assert!(bink_audio(&[], PathBuf::from("/cache/silent.bik"), "silent", 1.0).is_none());
+    assert!(bink_audio(&[], AudioPackets::default(), "silent", 1.0).is_none());
 }
 
 /// An MP4 audio track's duration is exact, computed off the container's own
@@ -317,7 +318,7 @@ fn mp4_audio_reports_its_exact_duration() {
         frame_count: 4_666,
         frame_delta: 1_024,
     };
-    let audio = mp4_audio(&track, PathBuf::from("/cache/intro.mp4"), "intro");
+    let audio = mp4_audio(&track, AudioPackets::default(), "intro");
     assert_eq!(audio.channels(), 2);
     assert_eq!(audio.sample_rate(), 48_000);
     assert_eq!(audio.codec_clause(), "aac, track 0 of 1");
@@ -340,6 +341,6 @@ fn an_unknown_mp4_audio_codec_is_named_rather_than_assumed() {
         frame_count: 100,
         frame_delta: 320,
     };
-    let audio = mp4_audio(&track, PathBuf::from("/cache/x.mp4"), "x");
+    let audio = mp4_audio(&track, AudioPackets::default(), "x");
     assert_eq!(audio.codec_clause(), "sawb, track 0 of 1");
 }

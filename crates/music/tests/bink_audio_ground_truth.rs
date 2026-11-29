@@ -91,8 +91,19 @@ fn every_hd_bink_audio_track_matches_the_ffmpeg_child() {
             files += 1;
             for (index, track) in header.audio.iter().enumerate() {
                 let label = format!("{archive} {path} track {index}");
-                let ours =
-                    inprocess::bink_file(&blob, index).unwrap_or_else(|e| panic!("{label}: {e:#}"));
+                // The route the game takes: the track's packets cut out of the
+                // file, then decoded from memory.
+                let audio = oag_video::packets::bink_audio(&blob, index)
+                    .unwrap_or_else(|e| panic!("{label}: {e}"));
+                let packets: Vec<&[u8]> = audio.packets().collect();
+                let ours = inprocess::bink_packets(
+                    track.is_dct(),
+                    track.channels(),
+                    track.sample_rate,
+                    &audio.setup,
+                    &packets,
+                )
+                .unwrap_or_else(|e| panic!("{label}: {e:#}"));
                 let theirs = child(
                     &file,
                     index,
