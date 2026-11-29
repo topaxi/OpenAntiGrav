@@ -233,26 +233,12 @@ pub fn loading(
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("loading screen"),
     });
-    let mut list = screen.draw_list(options.phase, &options.progress, &atlas);
-    reach_viewport(&mut list, screen.space(), viewport);
+    let list = screen.draw_list_in(viewport, options.phase, &options.progress, &atlas);
     renderer.render(&device, &queue, &mut encoder, &view, &list, viewport, None);
     draw_wave(&mut encoder, &view, &wave, viewport);
 
     let pixels = read_back(&device, &queue, encoder, &target, width, height)?;
     write_png(&options.path, width, height, &pixels)
-}
-
-/// Grows what covers the screen's grid (its backdrop) to cover a window taller than the grid
-/// (`oag_ui::bands`). Shared with the window's own loading stage so a capture cannot drift.
-pub fn reach_viewport(
-    list: &mut [oag_ui::frontend::Draw],
-    space: oag_display::space::Space,
-    viewport: (f32, f32, f32, f32),
-) {
-    let reach = oag_ui::bands::Reach::unframed(space, viewport);
-    for draw in list {
-        reach.content(draw);
-    }
 }
 
 /// Adds the wave's pass to `encoder`, over whatever is already in `view`.

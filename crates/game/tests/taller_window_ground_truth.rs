@@ -1,6 +1,6 @@
-//! Pulse's end-of-race results on a window taller than the PSP's own shape, on a real disc: the
-//! top bar stays on the top edge and the footer on the bottom edge, at the distances they have
-//! at 480:272, with no empty band.
+//! Screens on a window taller than their grid's shape, on real discs: Pulse's end-of-race
+//! results keep the top bar on the top edge and the footer on the bottom edge, at the distances
+//! they have at 480:272, with no empty band, and HD's race load keeps its two rules at theirs.
 //!
 //! **`#[ignore]`d and never run in CI.** It needs game content, which this project does not
 //! ship. `docs/architecture/adr/0006-no-copyrighted-content.md`.
@@ -20,6 +20,11 @@ const COLUMN: u32 = 300;
 const BAR: u32 = 150;
 
 fn render(image: &Path, dir: &Path, size: &str) -> oag_texture::replacer::Image {
+    still(image, dir, size, &["--menu-page", "endrace-results"])
+}
+
+/// A headless still of `page`'s flags at `size`, under `aspect = "free"`.
+fn still(image: &Path, dir: &Path, size: &str, page: &[&str]) -> oag_texture::replacer::Image {
     let config = dir.join("config/oag");
     std::fs::create_dir_all(&config).expect("a config directory");
     std::fs::write(
@@ -27,19 +32,12 @@ fn render(image: &Path, dir: &Path, size: &str) -> oag_texture::replacer::Image 
         "[display]\naspect = \"free\"\n",
     )
     .expect("settings.toml");
-    let out = dir.join(format!("results-{size}.png"));
+    let out = dir.join(format!("still-{size}.png"));
     let status = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
         .arg(image)
-        .args([
-            "--no-audio",
-            "--no-soundtrack",
-            "--no-effects",
-            "--menu-page",
-            "endrace-results",
-            "--size",
-            size,
-            "--screenshot",
-        ])
+        .args(["--no-audio", "--no-soundtrack", "--no-effects"])
+        .args(page)
+        .args(["--size", size, "--screenshot"])
         .arg(&out)
         .env("XDG_CONFIG_HOME", dir.join("config"))
         .env("XDG_STATE_HOME", dir.join("state"))
@@ -103,6 +101,49 @@ fn pulses_results_chrome_reaches_the_edges_of_a_four_by_three_window() {
             "row {y} of the 4:3 window is blank ({lit} lit pixels)"
         );
     }
+}
+
+/// The first rows from the top and from the bottom that differ from the ground in a column
+/// right of the caption and left of the mode icon, where only HD's two rules and its bar are.
+fn rules(image: &oag_texture::replacer::Image) -> (u32, u32) {
+    let column = image.width * 1400 / 1920;
+    let ground = sum(image, 1, 1);
+    let lit = |y: u32| sum(image, column, y).abs_diff(ground) > 60;
+    let top = (0..image.height).find(|&y| lit(y)).expect("a top rule");
+    let bottom = (0..image.height)
+        .find(|&back| lit(image.height - 1 - back))
+        .expect("a bottom rule");
+    (top, bottom)
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn hds_race_load_holds_its_rules_to_the_edges_of_a_four_by_three_window() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir("taller-window-loading");
+    let page = [
+        "--loading-screen",
+        "1/2",
+        "--loading-step",
+        "race",
+        "--ticks",
+        "0",
+    ];
+    let authored = still(&image, &scratch, "960x540", &page);
+    let taller = still(&image, &scratch, "960x720", &page);
+    assert_eq!((taller.width, taller.height), (960, 720));
+    let (top, bottom) = rules(&authored);
+    let (tall_top, tall_bottom) = rules(&taller);
+    assert!(
+        tall_top.abs_diff(top) <= 1,
+        "the top rule is {tall_top} rows down a 4:3 window, {top} at 16:9"
+    );
+    assert!(
+        tall_bottom.abs_diff(bottom) <= 1,
+        "the bottom rule is {tall_bottom} rows above the bottom of a 4:3 window, {bottom} at 16:9"
+    );
 }
 
 const MOD: &str = r#"

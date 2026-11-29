@@ -15,6 +15,10 @@
 # Not carried because unread: the second `Title` pass at the caption's point (a border or shadow),
 # the tournament screen (type 1, 0x002b778c) and kind 8 (0x002b6a64).
 
+# `edge` is chosen, not measured (the original ran at one shape): on a surface taller than the grid
+# the marked elements keep their place against that window edge and the rest stay put
+# (docs/ui/taller-windows.md).
+
 screen = "loading"
 
 [toml-schema]
@@ -27,6 +31,7 @@ grid = [1920, 1080]
 
 [[layout.element]]            # top rule, line.gtf  [0x002b6d20, 80]
 id = "rule-top"
+edge = "top"
 draw = "image"
 asset = "rule"
 at = [160, 110]
@@ -34,6 +39,7 @@ size = [1600, 8]
 
 [[layout.element]]            # bottom rule  [0x002b6d78, 80]
 id = "rule-bottom"
+edge = "bottom"
 draw = "image"
 asset = "rule"
 at = [160, 975]
@@ -41,6 +47,7 @@ size = [1600, 8]
 
 [[layout.element]]            # caption arrow, Title_Arrow_HD  [0x002b6e7c, 80]
 id = "caption-arrow"
+edge = "top"
 draw = "image"
 asset = "title-arrow"
 at = [160, 73]
@@ -49,6 +56,7 @@ colour = "ink"
 
 [[layout.element]]            # LOADING... <circuit>, font Title scale 1.0  [0x002b6e18, 80]; the original draws it twice at the same point (second pass unread)
 id = "caption"
+edge = "top"
 draw = "text"
 source = "caption"
 font = "Title"
@@ -58,6 +66,7 @@ colour = "ink"
 
 [[layout.element]]            # "WIPEOUT(R) HD"  [0x002b6cd0, 85]; label = 16x16 square at (x, y), text at x + 22, font Default scale 0.45
 id = "label-title"
+edge = "top"
 draw = "label"
 asset = "square"
 size = [16, 16]
@@ -252,6 +261,7 @@ colour = "ink"
 
 [[layout.element]]
 id = "current"
+edge = "bottom"
 draw = "text"
 source = "current"
 font = "Default"
@@ -262,6 +272,7 @@ colour = "ink"
 
 [[layout.element]]
 id = "step"
+edge = "bottom"
 draw = "text"
 source = "step"
 font = "Default"

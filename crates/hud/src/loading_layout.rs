@@ -20,6 +20,7 @@
 //! asset = "rule"
 //! at = [160, 110]
 //! size = [1600, 8]
+//! edge = "top"                  # holds to the window's top edge on a taller surface
 //! ```
 //!
 //! **Nothing here is drawn from a guess.** An element whose `asset`, `source` or
@@ -66,6 +67,17 @@ pub enum Align {
     Centre,
     /// `at` is the run's right edge.
     Right,
+}
+
+/// The window edge an element keeps its place against, on a surface taller than the layout's
+/// `grid`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Edge {
+    /// Moves up with the top edge.
+    Top,
+    /// Moves down with the bottom edge.
+    Bottom,
 }
 
 /// What an element draws.
@@ -143,6 +155,7 @@ struct ElementFile {
     gap: Option<f32>,
     back: Option<f32>,
     align: Option<Align>,
+    edge: Option<Edge>,
     columns: Option<u32>,
     rows: Option<u32>,
     tile: Option<f32>,
@@ -193,6 +206,9 @@ pub struct Element {
     pub back: f32,
     /// Text: which edge `at` names.
     pub align: Align,
+    /// The window edge it holds to where the surface is taller than the grid; `None` stays
+    /// where the grid put it.
+    pub edge: Option<Edge>,
     /// Dots: columns, rows and the tile's side.
     pub columns: u32,
     /// Dots: rows.
@@ -423,6 +439,7 @@ impl Element {
             gap: file.gap.unwrap_or(0.0),
             back: file.back.unwrap_or(0.0),
             align: file.align.unwrap_or_default(),
+            edge: file.edge,
             columns: file.columns.unwrap_or(0),
             rows: file.rows.unwrap_or(0),
             tile: file.tile.unwrap_or(0.0),
