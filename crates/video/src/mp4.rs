@@ -83,9 +83,9 @@
 //!
 //! # Why hand-rolled, and why the container is not the codec
 //!
-//! [ADR-0024]'s category order - a light pure-Rust library, then this
-//! project's own reader for a format that is *Wipeout's own*, then FFmpeg
-//! - is a rule about **codecs**: it is why `crate::bik` reads
+//! [ADR-0024]'s category order (a light pure-Rust library, then this
+//! project's own reader for a format that is *Wipeout's own*, then FFmpeg)
+//! is a rule about **codecs**: it is why `crate::bik` reads
 //! Bink's container by hand but hands the picture to FFmpeg, and it governs
 //! H.264 and AAC here the same way. It says nothing about a **container**,
 //! which is a different question from the codec inside it - `crate::pmf` and
