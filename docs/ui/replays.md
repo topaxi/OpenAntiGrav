@@ -67,6 +67,10 @@ file. The list reads each file's `HEAD` only (`Replay::read_head`, a few hundred
   DAMAGED FILE, CANNOT BE REBUILT: NO LAUNCH REQUEST, RECORDED ON <TITLE>: OPEN THAT DISC. The note
   takes the first detail line's place, and the detail lines start one lower (a blank line stands in
   that place; on HD, whose details have a column of their own, they move down a row with it).
+- **The recorded race mods are mounted**, installed and off included, and a missing or different
+  one refuses the file: the row says `YOU LACK THE MOD: OAG.DETONATOR-PULSE` and nothing loads
+  ([the replay file](../formats/replay-file.md), "Race mods"). WATCH REPLAY on a network race's
+  end menu takes the same path.
 - **A rebuild refused with other mods on** says the differences alone, e.g.
   `MISSING OAG.DETONATOR-PULSE 1.0.0`, with no lead: Pulse's one line cut the mod's name off after
   CANNOT BE REBUILT HERE. English in every language. See [the replay file](../formats/replay-file.md),
@@ -409,7 +413,8 @@ shot's tick, so it goes through the viewer above and nothing new draws the race
   Race End Photo says it was taken past the recording); a shot taken on another title (names it:
   open that disc); a header that cannot be rebuilt; **simulation modules this machine lacks or has
   another build of, by name** (`oag_raceplay::extensions::preflight_recorded`, from the modules on
-  offer and their bytes, with nothing compiled). What only the load can find (the rebuilt race is
+  offer and their bytes, with nothing compiled); **a race mod this machine lacks, by id**
+  ([the replay file](../formats/replay-file.md), "Race mods"). What only the load can find (the rebuilt race is
   not the recorded one at tick 0, a module whose compiled layout differs) comes back to the main
   menu with the same band. The shot's own state hash is compared the first time the race stands on
   its tick; a build that does not reproduce it says so in the band (`OAG_SHOT_OTHER_HASH`).

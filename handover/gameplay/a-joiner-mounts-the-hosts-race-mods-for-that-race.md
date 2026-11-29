@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-28
-summary: "LAN and player-hosted joiners mount the host's race mods (ADR-0103); open: sharing a missing mod, server rooms, replays of a joined race"
+updated: 2026-11-29
+summary: "Joiners and replays mount a race's mods by content hash (ADR-0103); open: sending a missing mod, server rooms"
 categories: [tooling]
 ---
 
@@ -17,7 +17,9 @@ mod (content hash, picks, descriptive fields) plus an overall hash; a joiner nee
 installed, on or off; the race mounts exactly that set; a missing mod is named. LAN and
 player-hosted rooms. Tests: `race_mod_join_ground_truth`,
 `net_hosted_ground_truth::a_guest_with_the_hosts_mod_off_races_it_in_a_player_hosted_eliminator`,
-`mods_weapon_stats`, `race_layering_ground_truth`, `oag_net::race_mods`.
+`mods_weapon_stats`, `race_layering_ground_truth`, `oag_net::race_mods`. Replays mount the
+recorded race mods and the online room list shows a room whose mod you lack
+(`docs/formats/replay-file.md`, "Race mods"; `online_screen`).
 
 ## Open
 
@@ -47,28 +49,20 @@ player-hosted rooms. Tests: `race_mod_join_ground_truth`,
      own.
 2. **Server rooms hold no mods** (ADR-0103 decision 7). Giving `oag-server` mods also lets the
    referee judge a modded player-hosted race (decision 8).
-3. **A replay of a joined race** rebuilds with the watching machine's switches
-   (`Options::for_replay` sets no `race_layering`; a network race's end menu loads its WATCH
-   REPLAY the same way, `Session::watch_last_race`). Both directions: a joiner with
-   `oag.rebalance` off who joined a host with it on rebuilds without it, and one with it on
-   (it ships on) who joined a host with it off rebuilds with it. The load's difference notice
-   names the mod. Fix: for a room's recording, mount `Header::active_mods` from the installed
-   mods where the game builds replay options. `ActiveMod` holds id and version only, so another
-   build of one version would still be picked; exact identity needs the content hash in the
-   replay header (an in-place v1 edit).
-4. **The LAN page's HOST GAME is a Single Race** (`lan_params`), so `oag.rebalance`, an
+3. **The LAN page's HOST GAME is a Single Race** (`lan_params`), so `oag.rebalance`, an
    Eliminator patch, only matters in player-hosted Eliminator rooms.
-5. **Hashing runs on the frame thread** when a LAN or online screen opens and at a network
-   race's launch (`Session::launch_race`, `race_mods::content_hash` reads the mod's race
-   files). Measured 2026-11-28 with the official mods installed and `oag.slipstream` on:
-   `Mods::load` 3 ms, `race_facts` 0.5 ms, `race_layering` 1.4 ms. A mod with large track art
-   would hitch; the fix is resolving on the load worker, as `mod_extensions::attach` does.
-6. **The online room list hides a room the player cannot join** (`Rooms::list` filters by
-   `can_race`, as it did before), so a player-hosted room whose mod is not installed is never
-   shown and only a join by id names the mod. The LAN list names it on the row. Showing such a
-   room dimmed needs a `RoomInfo` field (an in-place v1 edit) and a line on `online_screen`.
+4. **Hashing runs on the frame thread** when a LAN or online screen opens, at a network race's
+   launch (`Session::launch_race`) and when a replay is watched (`mount_for_replay`):
+   `race_mods::content_hash` reads the mod's race files. Measured 2026-11-28 with the official mods
+   installed and `oag.slipstream` on: `Mods::load` 3 ms, `race_facts` 0.5 ms, `race_layering`
+   1.4 ms. A mod with large track art would hitch; the fix is resolving on the load worker, as
+   `mod_extensions::attach` and `race_mods::attach` do.
+5. **A replay needs every recorded race mod, read by the mode or not**: a Detonator replay
+   recorded with `oag.rebalance` on is refused without it. Recording only the mods whose tables the
+   race reads would loosen that; ADR-0103's rooms list all of them.
+6. **The REPLAYS row's note is clipped** past about 45 glyphs on Pulse, and a detail panel darkens
+   half of it, so with two mods missing only the first id reads in full. Not new with the mods line.
 
 ## Next Steps
 
-1. Replay of a joined race (item 3): one sonnet lane, a few hours (confidence 50).
-2. Mod sharing (item 1): plan first; several lanes.
+1. Mod sharing (item 1): plan first; several lanes.

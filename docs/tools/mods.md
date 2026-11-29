@@ -335,7 +335,9 @@ time = 2.5
   unchanged. `[mod] network-races = false` keeps the patches out of LAN and online races; the
   default applies them to a network race that lists the mod ("Network races" below), and their
   values are part of its content hash.
-- **Replays** list the mods that were on (id and release), not their values.
+- **Replays** list the mods that were on (id and release) and, for those that change the race,
+  their content hash, which the rebuild mounts ([the replay file](../formats/replay-file.md),
+  "Race mods"). Not their values.
 
 ## Official mods: `assets/mods/official`
 
@@ -478,6 +480,11 @@ strings or pilots is not one.
   must be installed. A missing one is refused and named.
 - **The race mounts the host's set** and the mods that are on and change no race, for that race
   only; the player's switches are not written.
+- **A recording of the race lists the same entries** and replays the same way on a machine that
+  has them installed, on or off. A single-player recording lists its race mods too, including
+  `network-races = false` ones ([the replay file](../formats/replay-file.md), "Race mods").
+- **The online room list** shows a player-hosted room whose mod you lack, dimmed, with the mod
+  named; a join is refused. A server room never lists mods and stays hidden when its content differs.
 - A server's own rooms (`oag-server`) list none, and a player-hosted race that lists mods is not
   re-simulated by the lobby's referee.
 
