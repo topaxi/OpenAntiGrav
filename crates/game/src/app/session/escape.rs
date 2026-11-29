@@ -16,6 +16,7 @@ use log::{debug, error, info};
 use crate::records;
 use oag_ui::strings;
 
+use crate::app::activity_stack::Popped;
 use crate::app::hints;
 use crate::app::stage::Stage;
 
@@ -94,13 +95,18 @@ impl Session {
     /// The entry now on top is not told it is resumed ([`Self::resumed`]).
     pub(crate) fn pop_activity(&mut self) -> Option<Stage> {
         let popped = self.stack.pop()?;
+        Some(self.ended_with(popped))
+    }
+
+    /// The entry taken off the stack, its run ended with it where no entry left names it.
+    pub(crate) fn ended_with(&mut self, popped: Popped<Stage>) -> Stage {
         if popped.run_ended
             && popped.entry.run.is_some()
             && self.run.as_ref().map(|run| run.id) == popped.entry.run
         {
             self.end_run();
         }
-        Some(popped.entry.activity)
+        popped.entry.activity
     }
 
     /// The entry under a popped one is on top again: what the popped activity changed across

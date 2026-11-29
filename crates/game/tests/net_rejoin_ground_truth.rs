@@ -7,6 +7,7 @@
 //! the offer is made. The claims: REJOIN RACE takes the seat back and finishes the race with
 //! no bad hash on either client; DECLINE deletes the record and leaves the seat to the away
 //! driver, which finishes the race; a launch after the race has ended makes no offer.
+//! The same lobby carries one claim about the room screen: its BACK pops to the ONLINE page.
 
 use std::fs::File;
 use std::io::Read;
@@ -156,6 +157,20 @@ impl Lab {
             assert!(Instant::now() < until, "timed out waiting for {what}");
             std::thread::sleep(Duration::from_millis(50));
         }
+    }
+
+    /// `who`'s profile already knows this lobby, so its questions open prefilled.
+    fn remember_lobby(&self, who: &str) {
+        let config = self.dir.join(who).join("config/oag");
+        std::fs::create_dir_all(&config).expect("a folder");
+        std::fs::write(
+            config.join("settings.toml"),
+            format!(
+                "[online]\naddress = \"{}\"\nhash = \"{}\"\nname = \"{who}\"\n",
+                self.addr, self.hash
+            ),
+        )
+        .expect("written");
     }
 
     /// `who`'s `rejoin.toml`.
@@ -446,4 +461,38 @@ fn a_launch_after_the_race_has_ended_is_not_offered_it() {
     );
     assert_eq!(seen.last().map(screen_id), Some("online"));
     assert!(!lab.record("a").exists(), "the stale record is deleted");
+}
+
+/// The online room screen pops back to the ONLINE page with the cursor on CREATE GAME, the row
+/// that opened it, by the circle and by the right button, and stays gone: the connection is
+/// kept, so the second room is made without asking the lobby questions again.
+#[test]
+#[ignore = "needs a disc image"]
+fn the_online_room_pops_back_to_the_row_that_opened_it() {
+    let Some(image) = image() else {
+        return;
+    };
+    let lab = Lab::new("room-back", image, 20_000);
+    lab.remember_lobby("c");
+    let to_the_room = "press cross; until page=race; ticks 20; select launch_race; press cross; \
+         until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
+         press cross; until screen=join within 900; expect page=online; ticks 60";
+    let back_out = "until screen=page; expect page=online; expect focus=online_create; \
+         ticks 60; expect screen=page";
+    // The three lobby questions open prefilled, so START answers each.
+    let mut game = lab.relaunch(
+        "c",
+        &format!(
+            "ticks 10; press start; ticks 10; press start; ticks 10; press start; \
+             until screen.id=online within 600; ticks 20; select online_create; {to_the_room}; \
+             press circle; {back_out}; {to_the_room}; click right; {back_out}"
+        ),
+    );
+    let status = game.finish(200);
+    let log = lab.read("c-again");
+    assert!(
+        status.is_some_and(|s| s.success()),
+        "the walk ran to the end:\n{}",
+        &log[log.len().saturating_sub(2000)..]
+    );
 }

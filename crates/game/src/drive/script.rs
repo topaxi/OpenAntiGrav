@@ -11,6 +11,7 @@
 //! set race.mode=time_trial         select that row, then step its value until it reads so
 //! config controls.menu_back=circle apply that setting now, from any screen, as the menu applies a changed row; only `CONFIG_SETTINGS` are taken
 //! press cross down                 tap each button in turn
+//! press circle@1                   tap each from the placeholder keyboard of that seat (`--preseat`; seat 0 is the keyboard, plain `press`)
 //! hold select left 40              hold every button down together for this many ticks
 //! rstick 1 0 30                    a pad's right stick (x y), held for this many ticks; `lstick` is the left, which flies and steers
 //! pull r2 0.6 30                   a pad's trigger (`l2` or `r2`) pulled this far, for this many ticks
@@ -194,6 +195,9 @@ pub enum Step {
     Config { setting: String, value: String },
     /// Tap each button in turn.
     Press(Vec<Button>),
+    /// Tap each button in turn from the placeholder keyboard of its seat, which has no key to
+    /// press (`oag_game::devrun::placeholder_devices`, `--preseat`).
+    SeatPress(Vec<(u32, Button)>),
     /// Hold every button down together for this many ticks, then let go.
     Hold { buttons: Vec<Button>, ticks: u32 },
     /// A pad that is not there for this many ticks: its sticks and triggers read as given
@@ -264,6 +268,7 @@ impl std::fmt::Display for Step {
             } => write!(f, "set {setting}={value} within {within}"),
             Self::Config { setting, value } => write!(f, "config {setting}={value}"),
             Self::Press(buttons) => write!(f, "press {buttons:?}"),
+            Self::SeatPress(taps) => write!(f, "press {taps:?} by seat"),
             Self::Hold { buttons, ticks } => write!(f, "hold {buttons:?} {ticks}"),
             Self::Pad { pad, ticks } => write!(f, "pad {pad:?} {ticks}"),
             Self::Escape => f.write_str("escape"),
@@ -367,6 +372,30 @@ fn words(statement: &str) -> Result<Vec<String>, String> {
         out.push(word);
     }
     Ok(out)
+}
+
+/// `press circle@1 cross@1`: every word names a seat from 1 up.
+fn seat_press(words: &[String]) -> Result<Step, String> {
+    let taps = words
+        .iter()
+        .map(|word| {
+            let (name, seat) = word.split_once('@').ok_or_else(|| {
+                format!("{word:?} names no seat: a press is all plain or all `button@seat`")
+            })?;
+            let seat: u32 = seat
+                .parse()
+                .map_err(|_| format!("{word:?}: {seat:?} is not a seat number"))?;
+            if seat == 0 {
+                return Err(format!(
+                    "{word:?}: seat 0 is the keyboard, press without `@`"
+                ));
+            }
+            let button = oag_core::buttons::button_from_name(name)
+                .ok_or_else(|| format!("{name:?} is not a button"))?;
+            Ok((seat, button))
+        })
+        .collect::<Result<_, String>>()?;
+    Ok(Step::SeatPress(taps))
 }
 
 /// Splits a trailing `within N` off a statement's words.
@@ -490,6 +519,9 @@ impl Script {
             "press" => {
                 if words.is_empty() {
                     return Err("press needs a button".into());
+                }
+                if words.iter().any(|w| w.contains('@')) {
+                    return seat_press(&words);
                 }
                 let buttons = words
                     .iter()
