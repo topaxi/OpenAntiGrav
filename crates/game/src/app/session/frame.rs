@@ -40,10 +40,11 @@ impl Session {
     /// ([`crate::app::pointer::Window::drag_lock`]): `Locked` where the
     /// platform has it, so a look never runs off an edge and raw motion
     /// feeds it; `Confined` where it does not, where position events feed
-    /// the drag and it stops at the window's edge; nothing where neither is
-    /// offered. Released the tick the drag ends, with the cursor put back
-    /// where it was pressed (`docs/ui/photo-mode.md`, "The mouse's grab").
-    /// A headless session has no window and skips it.
+    /// the drag and the cursor is re-centred every tick so it never reaches
+    /// the edge; nothing where neither is offered. Released the tick the
+    /// drag ends, with the cursor put back where it was pressed
+    /// (`docs/ui/photo-mode.md`, "The mouse's grab"). A headless session
+    /// has no window and skips it.
     pub(crate) fn sync_pointer_lock(&mut self) {
         let want = self.pointer.drag_lock();
         if want && self.pointer_grab.is_none() {
@@ -66,6 +67,31 @@ impl Session {
         }
         self.pointer
             .set_locked(self.pointer_grab.is_some_and(|grab| grab.locked));
+        self.recentre_confined_cursor();
+    }
+
+    /// One tick's re-centring of a cursor that is confined and not locked
+    /// ([`crate::app::pointer::Window::recentre`]).
+    fn recentre_confined_cursor(&mut self) {
+        if self.pointer_grab.is_none_or(|grab| grab.locked) {
+            return;
+        }
+        let Some(window) = self.gpu.output.window.get() else {
+            return;
+        };
+        let size = window.inner_size();
+        let centre = crate::app::pointer::visible_middle(
+            (size.width, size.height),
+            window.inner_position().ok().map(|at| (at.x, at.y)),
+            window.current_monitor().map(|monitor| {
+                let (at, span) = (monitor.position(), monitor.size());
+                ((at.x, at.y), (span.width, span.height))
+            }),
+        );
+        self.pointer.recentre(centre, |(x, y)| {
+            let to = winit::dpi::PhysicalPosition::new(f64::from(x), f64::from(y));
+            window.set_cursor_position(to).is_ok()
+        });
     }
 
     /// Lets the cursor go at once, without moving it: the window is going

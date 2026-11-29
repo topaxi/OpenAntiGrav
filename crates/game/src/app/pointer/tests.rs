@@ -529,3 +529,135 @@ fn a_cancelled_drag_is_over_and_its_release_is_no_click() {
     window.button(MouseButton::Left, ElementState::Released);
     assert!(!window.take().clicked);
 }
+
+/// A window of `SIZE` whose grab confines the cursor, as X11's does: the
+/// cursor stops at the edges, and a move it does not make reports nothing.
+struct Confined {
+    cursor: (f32, f32),
+}
+
+impl Confined {
+    const SIZE: (f32, f32) = (800.0, 600.0);
+    const CENTRE: (f32, f32) = (400.0, 300.0);
+
+    fn move_to(&mut self, window: &mut Window, to: (f32, f32)) {
+        let to = (
+            to.0.clamp(0.0, Self::SIZE.0 - 1.0),
+            to.1.clamp(0.0, Self::SIZE.1 - 1.0),
+        );
+        if to != self.cursor {
+            self.cursor = to;
+            window.cursor_moved(f64::from(to.0), f64::from(to.1));
+        }
+    }
+
+    fn hand(&mut self, window: &mut Window, dx: f32) {
+        self.move_to(window, (self.cursor.0 + dx, self.cursor.1));
+    }
+}
+
+/// A drag of `button` pressed near the right edge, with `window` and the
+/// platform under it ready for more travel and 20 px of it already spent.
+fn confined_drag(button: MouseButton) -> (Window, Confined) {
+    let mut window = Window::default();
+    window.set_free_look(true);
+    let mut platform = Confined { cursor: (0.0, 0.0) };
+    platform.move_to(&mut window, (700.0, 300.0));
+    window.take();
+    window.button(button, ElementState::Pressed);
+    platform.hand(&mut window, 20.0);
+    assert!(window.drag_lock());
+    window.take();
+    (window, platform)
+}
+
+#[test]
+fn a_confined_look_or_pan_keeps_going_past_the_edge() {
+    for button in [MouseButton::Left, MouseButton::Middle] {
+        let (mut window, mut platform) = confined_drag(button);
+        let mut travel = (0.0, 0.0);
+        for _ in 0..40 {
+            let mut warped = None;
+            window.recentre(Confined::CENTRE, |to| {
+                warped = Some(to);
+                true
+            });
+            // Motion the platform already had queued when it was asked.
+            platform.hand(&mut window, 10.0);
+            if let Some(to) = warped {
+                platform.move_to(&mut window, to);
+            }
+            platform.hand(&mut window, 40.0);
+            let tick = window.take();
+            let (moved, other) = if button == MouseButton::Middle {
+                (tick.pan, tick.drag)
+            } else {
+                (tick.drag, tick.pan)
+            };
+            assert_eq!(other, (0.0, 0.0), "{button:?}");
+            travel = (travel.0 + moved.0, travel.1 + moved.1);
+        }
+        // Every pixel of the hand's travel, many windows wide, and none of
+        // the re-centring's own.
+        assert_eq!(travel, (40.0 * 50.0, 0.0), "{button:?}");
+    }
+}
+
+#[test]
+fn a_cursor_is_sent_to_the_middle_of_what_is_on_screen() {
+    let screen = Some(((0, 0), (1920, 1080)));
+    let at = |window_at| visible_middle((1440, 816), window_at, screen);
+    assert_eq!(at(Some((0, 0))), (720.0, 408.0));
+    // Off to the right: 620 px of it show.
+    assert_eq!(at(Some((1300, 0))), (310.0, 408.0));
+    // Off the top left: what shows starts 1000 px and 200 px into it.
+    assert_eq!(at(Some((-1000, -200))), (1220.0, 508.0));
+    // A second monitor's place is on the desktop, not in the window.
+    let right = Some(((1920, 0), (1920, 1080)));
+    assert_eq!(
+        visible_middle((1440, 816), Some((2000, 100)), right),
+        (720.0, 408.0)
+    );
+    // Nothing to go by.
+    assert_eq!(at(None), (720.0, 408.0));
+    assert_eq!(at(Some((5000, 0))), (720.0, 408.0));
+    assert_eq!(
+        visible_middle((1440, 816), Some((1300, 0)), None),
+        (720.0, 408.0)
+    );
+}
+
+#[test]
+fn a_re_centring_is_asked_for_only_while_a_confined_drag_is_off_centre() {
+    let mut asked = 0;
+    let mut ask = |window: &mut Window, taken: bool| {
+        window.recentre(Confined::CENTRE, |_| {
+            asked += 1;
+            taken
+        });
+        asked
+    };
+    let mut idle = Window::default();
+    idle.set_free_look(true);
+    idle.cursor_moved(700.0, 300.0);
+    assert_eq!(ask(&mut idle, true), 0, "no drag");
+
+    let (mut window, _) = confined_drag(MouseButton::Left);
+    window.set_locked(true);
+    assert_eq!(ask(&mut window, true), 0, "locked");
+
+    let (mut window, mut platform) = confined_drag(MouseButton::Left);
+    assert_eq!(ask(&mut window, false), 1);
+    assert_eq!(ask(&mut window, true), 2, "a refused move is not awaited");
+    assert_eq!(ask(&mut window, true), 2, "one move at a time");
+    // A drag that ends forgets the move it was waiting for.
+    window.button(MouseButton::Left, ElementState::Released);
+    window.button(MouseButton::Left, ElementState::Pressed);
+    platform.cursor = (720.0, 300.0);
+    platform.hand(&mut window, 20.0);
+    assert_eq!(ask(&mut window, true), 3);
+
+    let (mut window, mut platform) = confined_drag(MouseButton::Left);
+    platform.move_to(&mut window, Confined::CENTRE);
+    assert_eq!(ask(&mut window, true), 3, "already there");
+}
