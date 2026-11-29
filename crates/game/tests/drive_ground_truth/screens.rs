@@ -295,3 +295,25 @@ fn the_lan_host_list_pops_back_to_join_game() {
         "BACK off the host list came back somewhere else"
     );
 }
+
+/// HD's `Campaign Selection`, ahead of `Grid Selection`: BACK on it pops it to the main menu
+/// with the cursor on the campaign row, by the circle and by the right button. BACK on `Grid
+/// Selection` steps back to it, not out of the campaign.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn hds_campaign_selection_pops_back_to_the_campaign_row() {
+    let Some(image) = super::hd() else {
+        return;
+    };
+    let run = without_mods(
+        &image,
+        "screens-hd-campaign",
+        "boot; until stage=menu within 3000; select campaign; press cross; \
+         until screen=campaign; ticks 30; expect screen.id=selection; \
+         press cross; until screen.id=grid; ticks 20; press circle; \
+         until screen.id=selection; ticks 20; press circle; until screen=page; ticks 30; \
+         press cross; until screen=campaign; ticks 30; expect screen.id=selection; \
+         click right; until screen=page; ticks 30",
+    );
+    assert_in_and_out(&run, "campaign");
+}
