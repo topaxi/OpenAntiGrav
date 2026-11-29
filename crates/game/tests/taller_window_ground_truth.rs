@@ -104,3 +104,119 @@ fn pulses_results_chrome_reaches_the_edges_of_a_four_by_three_window() {
         );
     }
 }
+
+const MOD: &str = r#"
+toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+
+[mod]
+id = "test.quick"
+name = "Quick"
+version = "1.0.0"
+authors = ["test"]
+license = "MIT"
+description = "A one-lap time trial, for reaching a race's end screens."
+titles = ["wipeout-pulse"]
+"#;
+
+const CAMPAIGN: &str = r#"
+toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/campaign.tosd", version = "1.0.0" }
+
+[campaign]
+id = "quick"
+name = "QUICK"
+
+[[grid]]
+id = "only"
+name = "Only"
+
+[[grid.event]]
+slot = [2, 1]
+id = "one"
+name = "One"
+mode = "time_trial"
+track = "03_Track"
+laps = 1
+class = "venom"
+unlock = { open = true }
+medals = { gold = 1000, silver = 2000, bronze = 3000 }
+"#;
+
+/// Whether `(x, y)` is the teal tab at the left of the footer's strips.
+fn teal(image: &oag_texture::replacer::Image, x: u32, y: u32) -> bool {
+    let at = ((y * image.width + x) * 4) as usize;
+    let [r, g, b] = [
+        i32::from(image.rgba[at]),
+        i32::from(image.rgba[at + 1]),
+        i32::from(image.rgba[at + 2]),
+    ];
+    g > r + 30 && b > r + 30
+}
+
+/// The window's own `EndRace Results`, not the headless still: the footer drawn over the race
+/// the player has just finished is at the bottom edge of a 4:3 window.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn the_live_results_footer_reaches_the_bottom_of_a_four_by_three_window() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir("taller-window-live");
+    let mods = scratch.join("mods/quick");
+    std::fs::create_dir_all(mods.join("campaigns")).expect("a mod directory");
+    std::fs::write(mods.join("oag-mod.toml"), MOD).expect("oag-mod.toml");
+    std::fs::write(mods.join("campaigns/quick.toml"), CAMPAIGN).expect("quick.toml");
+    let config = scratch.join("config/oag");
+    std::fs::create_dir_all(&config).expect("a config directory");
+    std::fs::write(
+        config.join("settings.toml"),
+        "[display]\naspect = \"free\"\nwindow_size = \"960x720\"\n",
+    )
+    .expect("settings.toml");
+    let shot = scratch.join("results.png");
+    let script = format!(
+        "boot; select campaign; press cross; until page=campaigns; \
+         select campaign-custom:test.quick/quick; press cross; until screen=campaign; ticks 60; \
+         press cross; until screen.id=ship-select; press cross; until stage=race within 4000; \
+         until endrace=photo within 20000; ticks 100; press cross; ticks 100; screenshot {}",
+        shot.display()
+    );
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
+        .arg(&image)
+        .args([
+            "--no-audio",
+            "--no-soundtrack",
+            "--no-effects",
+            "--no-intro",
+            "--seed",
+            "7",
+            "--autopilot",
+            "--drive",
+            &script,
+        ])
+        .env("XDG_CONFIG_HOME", scratch.join("config"))
+        .env("XDG_STATE_HOME", scratch.join("state"))
+        .env("XDG_DATA_HOME", scratch.join("data"))
+        .env("OAG_MODS", scratch.join("mods"))
+        .env("OAG_TRACKS", scratch.join("no-tracks"))
+        .env("OAG_DLC", scratch.join("no-dlc"))
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("DISPLAY")
+        .output()
+        .expect("running oag-game");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let image = oag_texture::replacer::decode_png(&std::fs::read(&shot).expect("the screenshot"))
+        .expect("the screenshot decodes");
+    assert_eq!((image.width, image.height), (960, 720));
+    // The tab is 13 units high, 236 to 249 of 272: 46 to 72 rows above the bottom at two pixels a
+    // unit. Centred in the grid instead, it sat 88 rows higher.
+    let at = |back: u32| teal(&image, 90, image.height - back);
+    assert!(at(60), "no footer tab 60 rows above the bottom edge");
+    assert!(
+        !at(60 + 88),
+        "the footer tab is where the centred grid put it"
+    );
+}
