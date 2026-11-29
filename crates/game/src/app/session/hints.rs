@@ -89,7 +89,19 @@ impl super::Session {
                 EndRace::Touch(_) => return None,
             },
             Stage::Launcher(stage) => (
-                Cow::Owned(crate::launcher::hints(&stage.launcher)),
+                // Where the footer's draws went (`launcher_stage::reach`).
+                Cow::Owned(
+                    crate::launcher::hints(&stage.launcher)
+                        .into_iter()
+                        .map(|mut hint| {
+                            if stage.launcher.entry().is_none() {
+                                hint.rect =
+                                    crate::app::launcher_stage::reach(picture).moved(hint.rect);
+                            }
+                            hint
+                        })
+                        .collect(),
+                ),
                 oag_display::space::Space::PSP,
                 1.0,
             ),

@@ -190,6 +190,39 @@ impl Draw {
         }
     }
 
+    /// [`Self::shift_x`] along y.
+    pub fn shift_y(&mut self, dy: f32) {
+        match self {
+            Self::Fill { rect, .. }
+            | Self::ChamferedFill { rect, .. }
+            | Self::GradientFill { rect, .. }
+            | Self::Sprite { rect, .. }
+            | Self::RotatedSprite { rect, .. }
+            | Self::TiledSprite { rect, .. }
+            | Self::BlendedSprite { rect, .. }
+            | Self::GradientSprite { rect, .. }
+            | Self::Video { rect, .. }
+            | Self::GlowStamp { rect, .. } => rect[1] += dy,
+            Self::Text { y, .. } | Self::FacedText { y, .. } => *y += dy,
+            Self::Triangles(triangles) => {
+                for corner in triangles.iter_mut().flatten() {
+                    corner.at[1] += dy;
+                }
+            }
+            Self::SolidTriangles { triangles, .. } => {
+                for point in triangles.iter_mut().flatten() {
+                    point[1] += dy;
+                }
+            }
+            Self::Stretched { text, .. } => text.shift_y(dy),
+            Self::Magnified { offset, .. } => offset.1 += dy,
+            Self::FuryBackdrop(_)
+            | Self::SceneBackdrop(_)
+            | Self::GlowText { .. }
+            | Self::GlowTexel => {}
+        }
+    }
+
     /// Multiplies this draw's alpha, leaving it where it is.
     ///
     /// Both edges of a [`Self::GradientFill`], which is the one variant

@@ -39,6 +39,11 @@ pub(crate) struct LauncherStage {
     upload: bool,
 }
 
+/// The chooser's reach on a `viewport` taller than its PSP grid (`oag_ui::bands`).
+pub(crate) fn reach(viewport: (f32, f32, f32, f32)) -> oag_ui::bands::Reach {
+    oag_ui::bands::Reach::unframed(oag_display::space::Space::PSP, viewport)
+}
+
 impl LauncherStage {
     pub(crate) fn new(renderer: Renderer, launcher: Launcher) -> Self {
         Self {
@@ -124,7 +129,12 @@ impl LauncherStage {
             self.renderer
                 .set_sprites(&gpu.device, &gpu.queue, &self.sheet);
         }
-        let list = launcher::draw(&self.launcher, &self.sheet);
+        let mut list = launcher::draw(&self.launcher, &self.sheet);
+        // The chooser's header and footer reach the edges of a window taller than its grid.
+        // The on-screen keyboard fills the grid itself and is left whole.
+        if self.launcher.entry().is_none() {
+            reach(viewport).appended(&mut list);
+        }
         self.renderer.render(
             &gpu.device,
             &gpu.queue,

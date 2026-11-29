@@ -1013,6 +1013,10 @@ pub fn draw_list(
 ) -> Layers {
     let mut layers = Layers::behind(skin, frame, backdrop, race_behind);
     layers.push_title(skin, frame, layout.title.clone());
+    // A showcase screen (Pulse's) draws its own `Help` prompt among its widgets; a listing
+    // screen (Pure's) takes the frame's footer, and its rows must not be moved by it.
+    layers.footer_in_body =
+        layout.hd.is_none() && layout.hd_track.is_none() && layout.screen.menu.is_none();
     layers.body = match (layout.hd.as_deref(), layout.hd_track.as_deref()) {
         (Some(extra), _) => hd::body(picker, layout, extra, frame, sprites),
         (None, Some(extra)) => hd::track::body(picker, layout, extra, frame, sprites),

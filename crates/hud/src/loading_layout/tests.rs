@@ -115,3 +115,57 @@ fn a_refused_file_names_what_is_wrong() {
     );
     assert!(refused(file(&twice)).contains("used twice"));
 }
+
+/// The elements a shipped file holds to each window edge, in draw order.
+fn marked(file: &str, edge: Edge) -> Vec<String> {
+    let text = std::fs::read_to_string(format!(
+        "{}/../../assets/fallback/Data/XML/{file}",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap();
+    let layouts = LoadingLayouts::parse(&text).unwrap();
+    let layout = layouts.for_race("single_race", 16.0 / 9.0).unwrap();
+    layout
+        .elements
+        .iter()
+        .filter(|element| element.edge == Some(edge))
+        .map(|element| element.id.clone())
+        .collect()
+}
+
+/// The frame of each shipped screen holds to the window's edges and its panels do not: a mark
+/// dropped from a file leaves that element in the middle of a taller window.
+#[test]
+fn the_shipped_files_hold_their_frame_to_the_window_edges() {
+    for file in ["LoadingScreen_HD.toml", "LoadingScreen_Omega.toml"] {
+        assert_eq!(
+            marked(file, Edge::Top),
+            ["rule-top", "caption-arrow", "caption", "label-title"],
+            "{file}"
+        );
+        assert_eq!(
+            marked(file, Edge::Bottom),
+            ["rule-bottom", "current", "step"],
+            "{file}"
+        );
+    }
+    let vita = "LoadingScreen_2048.toml";
+    assert_eq!(
+        marked(vita, Edge::Top),
+        ["box", "rule", "caption", "percent"]
+    );
+    assert_eq!(marked(vita, Edge::Bottom), ["meter"]);
+}
+
+#[test]
+fn an_edge_that_is_not_top_or_bottom_is_refused() {
+    let element = |edge: &str| {
+        file(&format!(
+            "{LAYOUT}[[layout.element]]\nid = \"e\"\ndraw = \"fill\"\nat = [0, 0]\nsize = [1, 1]\n{edge}"
+        ))
+    };
+    let parsed = LoadingLayouts::parse(&element("edge = \"bottom\"\n")).unwrap();
+    let layout = parsed.for_race("single_race", 16.0 / 9.0).unwrap();
+    assert_eq!(layout.elements[0].edge, Some(Edge::Bottom));
+    assert!(LoadingLayouts::parse(&element("edge = \"left\"\n")).is_err());
+}

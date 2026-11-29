@@ -13,7 +13,7 @@
 //! role is. An element whose asset, source or string the title does not resolve is skipped,
 //! never replaced by a stand-in.
 
-use oag_hud::loading_layout::{Align as At, Draw as Kind, Element, Layout};
+use oag_hud::loading_layout::{Align as At, Draw as Kind, Edge, Element, Layout};
 use oag_ui::frontend::{Align, Draw};
 
 use super::wording::{counts, percentage, step_line};
@@ -280,12 +280,15 @@ impl Screen {
     }
 
     /// The whole screen, from the layout file; the ground alone when the title names none
-    /// that loaded (said once, at load, in the loader report).
+    /// that loaded (said once, at load, in the loader report). `extra` is the grid rows the
+    /// surface shows above and below the grid (`oag_ui::bands::extra_rows`): an element with
+    /// an `edge` moves by it, after the Safe Area, so it keeps its margin to that edge.
     pub(super) fn laid_out_list(
         &self,
         phase: Phase,
         progress: &Progress,
         atlas: &Atlas,
+        extra: f32,
     ) -> Vec<Draw> {
         let fade = self.opacity();
         let space = self.space().size;
@@ -301,7 +304,16 @@ impl Screen {
         }
         let frame = Frame::new(layout, self.safe_area);
         for element in &layout.elements {
+            let from = out.len();
             self.element(element, &frame, phase, progress, atlas, fade, &mut out);
+            let by = match element.edge {
+                Some(Edge::Top) => -extra,
+                Some(Edge::Bottom) => extra,
+                None => continue,
+            };
+            for draw in &mut out[from..] {
+                draw.shift_y(by);
+            }
         }
         out
     }

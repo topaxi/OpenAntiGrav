@@ -537,6 +537,12 @@ impl MenuStage {
         // The screen over the menus, drawn instead of the rows (ADR-0104).
         screen: Option<&mut Screen>,
     ) -> Result<()> {
+        // The chrome reaches the edges of a window taller than the grid (`oag_ui::bands`).
+        self.skin.set_reach(oag_ui::bands::Reach::new(
+            self.skin.space(),
+            viewport,
+            &self.frame,
+        ));
         // A page over a parked race ends its frame in the front end's bloom like any other.
         self.renderer.set_glow_over_scene(frozen_race);
         let shown = match (&mut self.backdrop, feed) {
@@ -945,6 +951,10 @@ impl MenuStage {
             // than carrying an index computed before `flatten` reordered
             // nothing - a Fury/HD frame has no ticker at all, and
             // `ticker_draw` is `None` there, so `position` never runs.
+            if let Some(draw) = ticker_draw.as_mut() {
+                // Where `flatten` put it, if the window is taller than the grid.
+                self.skin.reach().chrome(draw);
+            }
             let clip = ticker_draw.as_ref().and_then(|draw| {
                 let index = flat.iter().position(|d| d == draw)?;
                 let (left, right) = campaign.ticker_clip_bounds()?;
@@ -962,7 +972,10 @@ impl MenuStage {
             };
             // The campaign editor's name keyboard, over the screen.
             let list: Vec<Draw> = match &self.prompt {
-                Some(prompt) => list.into_iter().chain(prompt.draw(&self.skin)).collect(),
+                Some(prompt) => list
+                    .into_iter()
+                    .chain(self.over_reach(prompt.draw(&self.skin)))
+                    .collect(),
                 None => list,
             };
             // The pause overlay's `Fill` above shifts every index by one -
@@ -1130,6 +1143,11 @@ impl MenuStage {
         } else {
             None
         };
+        // The reset prompt is a footer prompt: it and its click rect move with the footer.
+        let reset = reset.map(|(mut draws, rect)| {
+            self.skin.reach().appended(&mut draws);
+            (draws, self.skin.reach().moved(rect))
+        });
         self.menu
             .set_reset_rect(reset.as_ref().map(|(_, rect)| *rect));
         let (list, ticker_clip) = if self.change.is_none() {
@@ -1163,9 +1181,13 @@ impl MenuStage {
         // through is a still picture of where the player will land back.
         // A prompt that covers the screen replaces the list, and no clip of it survives.
         let (list, clip, ticker_clip) = match &self.prompt {
-            Some(prompt) if prompt.covers_screen() => (prompt.draw(&self.skin), None, None),
+            Some(prompt) if prompt.covers_screen() => {
+                (self.over_reach(prompt.draw(&self.skin)), None, None)
+            }
             Some(prompt) => (
-                list.into_iter().chain(prompt.draw(&self.skin)).collect(),
+                list.into_iter()
+                    .chain(self.over_reach(prompt.draw(&self.skin)))
+                    .collect(),
                 clip,
                 ticker_clip,
             ),
@@ -1186,7 +1208,7 @@ impl MenuStage {
         let list: Vec<Draw> = match binding_prompt {
             Some(text) => list
                 .into_iter()
-                .chain(oag_ui_screens::prompt::message_draw(&self.skin, text))
+                .chain(self.over_reach(oag_ui_screens::prompt::message_draw(&self.skin, text)))
                 .collect(),
             None => list,
         };

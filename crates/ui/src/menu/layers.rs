@@ -28,6 +28,12 @@ pub struct Layers {
     pub chrome: Vec<Draw>,
     /// The rows, which are what a page change animates.
     pub body: Vec<Draw>,
+    /// How far the window reaches past the grid, applied once by [`Self::flatten`] or
+    /// [`Self::zoomed`], whichever comes first. See [`crate::bands`].
+    pub reach: crate::bands::Reach,
+    /// Whether [`Self::body`] also holds the screen's footer prompts (the widgets of an XML
+    /// screen), which then move down with the footer on a taller window.
+    pub footer_in_body: bool,
 }
 
 impl Layers {
@@ -48,8 +54,15 @@ impl Layers {
                 backdrop.map(Picture::draw),
                 race_behind,
             ),
+            reach: skin.reach(),
             ..Self::default()
         }
+    }
+
+    /// Moves the chrome to the window's edges, once.
+    fn reached(mut self) -> Self {
+        let reach = std::mem::take(&mut self.reach);
+        reach.layers(self)
     }
 
     /// Pushes the screen title onto [`Self::chrome`]: the disc's own declared
@@ -87,9 +100,10 @@ impl Layers {
     /// Every draw, back to front.
     #[must_use]
     pub fn flatten(self) -> Vec<Draw> {
-        let mut out = self.backdrop;
-        out.extend(self.chrome);
-        out.extend(self.body);
+        let reached = self.reached();
+        let mut out = reached.backdrop;
+        out.extend(reached.chrome);
+        out.extend(reached.body);
         out
     }
 
@@ -105,8 +119,9 @@ impl Layers {
     /// across page changes untouched, and the chrome is what the capture shows
     /// staying put.
     #[must_use]
-    pub fn zoomed(mut self, origin: (f32, f32), scale: f32, alpha: f32) -> Self {
-        for draw in &mut self.body {
+    pub fn zoomed(self, origin: (f32, f32), scale: f32, alpha: f32) -> Self {
+        let mut this = self.reached();
+        for draw in &mut this.body {
             // Text keeps the resting page's layout and is scaled once laid out
             // ([`Draw::Magnified`]); everything else scales as it stands.
             if draw.is_text() {
@@ -116,11 +131,11 @@ impl Layers {
                 draw.zoom(origin, scale, alpha);
             }
         }
-        for draw in &mut self.chrome {
+        for draw in &mut this.chrome {
             // Faded but not moved, which is the split the capture shows.
             fade(draw, alpha);
         }
-        self
+        this
     }
 }
 

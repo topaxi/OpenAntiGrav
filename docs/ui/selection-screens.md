@@ -21,6 +21,10 @@ look like running and what this build draws in them. The frame around them -
 the tab, the footer strips, the row colours - is
 [menus-original.md](menus-original.md)'s and is not repeated.
 
+On a window taller than the grid, Pulse's two screens keep their panel and preview where the
+disc puts them and move the title and footer to the window's edges
+([taller-windows.md](taller-windows.md)).
+
 ## How this was measured
 
 `pulse-psp-usa.chd` under PPSSPP v1.20.4 (SDL build) on an Xvfb display at

@@ -661,6 +661,9 @@ pub fn run(
     if let Some(level) = options.menu_focus_level {
         skin.pin_pulse_level(level);
     }
+    let drawn_into =
+        oag_display::display::viewport((width, height), options.settings.display.aspect);
+    skin.set_reach(oag_ui::bands::Reach::new(space, drawn_into, &menu_frame));
     let (mut movie, video_format, list, space) = match (&options.menu_page, &options.screen) {
         (Some(page), _) => {
             let showing = backdrop.as_ref().filter(|movie| movie.frames.is_some());
@@ -888,7 +891,7 @@ pub fn run(
                 // (`main::menu_stage::footer::hd_nav`).
                 if let Some(legend) = nav_legend.as_ref().filter(|_| layout.is_hd()) {
                     let faces = oag_ui_screens::picker::FaceScales::default();
-                    list.extend(legend.draw_gated(&faces, true));
+                    list.extend(skin.reach().placed(legend.draw_gated(&faces, true)));
                 }
                 if !layout.is_hd() {
                     let (legend, ticker) = (nav_legend.as_ref(), ticker.as_ref());
@@ -904,18 +907,22 @@ pub fn run(
                     let description = oag_ui_screens::picker::description_key(layout, selected)
                         .and_then(|key| strings.get(&key));
                     if let (Some(ticker), Some(text)) = (ticker, description) {
-                        list.extend(oag_ui_screens::campaign::footer::description_draws(
-                            ticker,
-                            text,
-                            options.menu_picker_seconds,
-                            &crate::boot::fonts::description_ink(
-                                &font,
-                                buttons_font
-                                    .as_ref()
-                                    .filter(|_| menu_skin.stats_font.is_some()),
-                                crate::boot::fonts::pens_of(menu_skin),
+                        list.extend(
+                            skin.reach().placed(
+                                oag_ui_screens::campaign::footer::description_draws(
+                                    ticker,
+                                    text,
+                                    options.menu_picker_seconds,
+                                    &crate::boot::fonts::description_ink(
+                                        &font,
+                                        buttons_font
+                                            .as_ref()
+                                            .filter(|_| menu_skin.stats_font.is_some()),
+                                        crate::boot::fonts::pens_of(menu_skin),
+                                    ),
+                                ),
                             ),
-                        ));
+                        );
                     }
                 }
                 // Same disc read `picker_stills` already made for the
@@ -1130,6 +1137,7 @@ pub fn run(
                     title,
                     crate::front_end_style::style_of(&options.settings),
                     (&face_scales, options.event.as_deref()),
+                    drawn_into,
                 )?;
                 preview_request = trophy;
                 (backdrop, video_format, list, space)
