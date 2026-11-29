@@ -51,6 +51,16 @@ launcher card in process, and the game runs no `ffmpeg`:
   i32`, which is `start_pos << (2 - reg_offset)`: it panics in debug and gives
   wrong PCM in release; it should be `(start_pos << 2) - reg_offset`. At least
   one more fault gives wrong PCM in blocks without tones."
+- **Web Bink audio** now goes through `oag_video::packets::bink_audio` and
+  `inprocess::bink_packets`; `check-web` compiles it, no browser has run it.
+- **A large `.mp4` doubles while it opens**: `bb2048.mp4` (153.6 MiB) peaks at
+  about 309 MiB because `oag_video::packets` gathers the picture packets while the
+  caller still holds the whole file (`docs/formats/bik.md`, "What a movie holds
+  for its sound"). A lead for its own lane.
+- **Orphaned copies on disk**: nothing reads or removes the old movie directory
+  (`data/cache/movies`, `~/.cache/oag/movies`), old Bink `.s16le` cache entries,
+  or the ground truths' `data/cache/hd-movie-ground-truth` and
+  `data/cache/movie-container-audio-ground-truth`.
 
 ## Next Steps
 

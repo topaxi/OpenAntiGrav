@@ -243,14 +243,18 @@ back; after is the one above.
 | 2048 `intro.mp4` (EU) | 45.1 MiB | 3.2 MB | 45.0 / 48.6 | 174.9 / 105.4 |
 | 2048 `bb2048.mp4`, its largest, silent | 153.6 MiB | none | 155.8 / 157.0 | 309.0 / 310.3 |
 
-A movie holds its picture packets either way; the audio adds its own bytes, not
-the file's. `intro.mp4`'s peak falls because the decode no longer reads the file
-back and `symphonia`'s MP4 reader no longer copies it.
+A movie holds its picture packets either way (ADR-0105), which is why "held" is
+close to the file's size; the audio adds its own bytes, not the file's.
+`bb2048.mp4`'s 309 MiB peak is the picture path alone, unchanged here: the
+packets are gathered while the caller's blob of the whole file is still alive.
+`intro.mp4`'s peak falls because the decode no longer reads the file back and
+`symphonia`'s MP4 reader no longer copies it.
 
 **No PCM cache.** The Bink cache saved little: with it the first decode took 13
-to 25 ms (read the copy, decode, write 3.5 MB of PCM) and a warm one 0.1 to
-0.2 ms; without it every decode takes 5 to 7 ms, for HD's longest reel too. AAC
-never had one (58 to 76 ms for `intro.mp4`, before and after).
+to 25 ms (read the copy, decode, write 1.7 to 1.9 MB of PCM) and a warm one 0.1
+to 0.2 ms; without it every decode takes 5 to 7 ms, HD's largest reel included.
+AAC never had one (58 to 76 ms for `intro.mp4`, before and after). Not measured
+on the Steam Deck or a phone.
 
 The PCM is unchanged: all nine audio tracks measured (HD's two logo reels and
 four Zone previews, EU `intro.mp4`, USA `intro.mp4` and `introAS.mp4`) hash the
