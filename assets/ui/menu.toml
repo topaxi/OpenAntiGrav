@@ -423,6 +423,13 @@ label = "SPEED CLASS"
 string_id = "OAG_RACE_SPEED_CLASS"
 setting = "race.class"
 values_from = "speed_classes"
+# Zone and Detonator have no class to pick: the row greys and reads `Zone`, as the original's
+# `Text name="Zone"` does over the list (`FUN_088e715c`, `docs/formats/race-setup.md`, "The
+# speed class in Zone"), in the disc's own word where the title has one. The race runs the
+# class `oag_race::Mode::fixed_class` names; the player's pick is untouched.
+pinned = [
+    { setting = "race.mode", values = ["zone", "detonator"], label = "ZONE", string_id = "OAG_RACE_CLASS_ZONE", disc_string_id = "Zone" },
+]
 
 # **TEAM, VARIANT and TRACK are dropped on a title whose front end authors its
 # own selection screens** - Wipeout Pulse, where START opens Track Select and

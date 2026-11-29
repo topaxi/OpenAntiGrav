@@ -134,6 +134,26 @@ fn an_hd_craft_on_a_pulse_track_launches_from_the_remix_mods_keys() {
     remix_options("pulse-psp-eu.chd", "hdfury-ps3-eu-dec.iso", "venom");
 }
 
+/// A page's START row in Zone or Detonator races that mode's own class, not the one its class
+/// setting holds; a single race takes the setting.
+#[test]
+fn a_keyed_launch_in_zone_or_detonator_does_not_take_the_pages_class() {
+    for (mode, raced) in [
+        ("zone", "venom"),
+        ("detonator", "venom"),
+        ("single_race", "phantom"),
+    ] {
+        let inputs = Inputs {
+            mode: mode.to_string(),
+            class: "phantom".to_string(),
+            ..Inputs::default()
+        };
+        let mut options = Options::default();
+        apply_two_source(&[], &mut options, &inputs, None);
+        assert_eq!(options.class, raced, "{mode}");
+    }
+}
+
 #[test]
 fn a_key_no_setting_stores_is_refused_by_name() {
     let keys = menu::LaunchInputs {

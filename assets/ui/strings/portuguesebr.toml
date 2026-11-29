@@ -154,6 +154,7 @@ OAG_MENU_QUIT_SUBTITLE = { text = "Voltar para a área de trabalho", human = fal
 OAG_RACE_PAGE_TITLE = { text = "CORRIDA", human = false }
 OAG_RACE_MODE = { text = "MODO", human = false }
 OAG_RACE_SPEED_CLASS = { text = "CLASSE", human = false }
+OAG_RACE_CLASS_ZONE = { text = "ZONA", human = false }
 OAG_RACE_WEAPONS = { text = "ARMAS", human = false }
 OAG_RACE_AI_DIFFICULTY = { text = "DIFICULDADE DA IA", human = false }
 OAG_RACE_KILLS = { text = "ABATES", human = false }

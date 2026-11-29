@@ -115,3 +115,25 @@ fn a_stored_mode_the_title_does_not_offer_is_the_default() {
         oag_race::Mode::default()
     );
 }
+
+/// The racebox's pending race in Zone and Detonator runs the mode's class, which the TEAM
+/// screen's class filter and the Track Select records read; the stored pick is left as it was.
+#[test]
+fn a_racebox_race_in_a_mode_with_its_own_class_does_not_carry_the_stored_one() {
+    for (mode, class) in [
+        (Mode::Zone, "venom"),
+        (Mode::Detonator, "venom"),
+        (Mode::SingleRace, "phantom"),
+    ] {
+        let settings = settings::Race {
+            class: "phantom".to_string(),
+            ..page(mode)
+        };
+        assert_eq!(
+            PendingRace::resolve(&settings, None).class,
+            class,
+            "{mode:?}"
+        );
+        assert_eq!(settings.class, "phantom");
+    }
+}
