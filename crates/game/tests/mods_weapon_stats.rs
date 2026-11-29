@@ -143,7 +143,7 @@ fn a_replay_lists_and_mounts_single_player_mods_a_room_leaves_out() {
     let Some(dir) = official() else { return };
     let alone = edited("replay", "network-races = true", "network-races = false").unwrap();
     let on = load(&alone, true);
-    let entries = on.replay_entries(&["oag.rebalance".to_string()], &Default::default());
+    let entries = on.replay_entries(&["oag.rebalance".to_string()], &[], &Default::default());
     assert_eq!(entries.len(), 1, "a single-player race ran it");
     assert!(
         on.race_facts("Wipeout Pulse", &Default::default())
@@ -171,12 +171,54 @@ fn a_replay_lists_and_mounts_single_player_mods_a_room_leaves_out() {
     );
 }
 
+/// A custom track or campaign mod a single-player race did not use is not part of the replay:
+/// removing it must not refuse an unrelated recording. A module that ran is.
+#[test]
+fn a_replay_does_not_demand_a_track_mod_the_race_did_not_run() {
+    let dir = oag_testdata::scratch::dir("mods-weapon-stats-track-only");
+    std::fs::create_dir_all(dir.join("hill/tracks")).unwrap();
+    std::fs::write(dir.join("hill/tracks/hill.track.toml"), "").unwrap();
+    std::fs::write(
+        dir.join("hill/oag-mod.toml"),
+        r#"
+toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+
+[mod]
+id = "test.hill"
+name = "Hill"
+version = "1.0.0"
+authors = ["A. Modder"]
+license = "MIT"
+description = "One track."
+"#,
+    )
+    .unwrap();
+    let mods = Mods::load_from(&[dir.to_path_buf()], &settings::Mods::default()).unwrap();
+    let on = ["test.hill".to_string()];
+    assert!(
+        mods.replay_entries(&on, &[], &Default::default())
+            .is_empty()
+    );
+    assert_eq!(
+        mods.replay_entries(&on, &on, &Default::default()).len(),
+        1,
+        "its module ran"
+    );
+    // A network room still lists it: that is the room's rule, not the replay's.
+    assert_eq!(
+        mods.race_facts("Wipeout Pulse", &Default::default())
+            .mods
+            .len(),
+        1
+    );
+}
+
 /// Another build of one id and version is another mod: the replay is refused by name.
 #[test]
 fn a_replay_of_another_build_of_a_mod_is_refused_by_name() {
     let Some(dir) = official() else { return };
     let entries =
-        load(&dir, true).replay_entries(&["oag.rebalance".to_string()], &Default::default());
+        load(&dir, true).replay_entries(&["oag.rebalance".to_string()], &[], &Default::default());
     let other = edited("replay-build", "time = 2.5", "time = 3.0").unwrap();
     let why = load(&other, true)
         .replay_layering(&entries, false)

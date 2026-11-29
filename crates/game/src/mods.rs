@@ -628,10 +628,16 @@ fn changes_a_race(m: &oag_mod::Mod) -> bool {
     changes_a_sim(m) && (m.manifest.network_races || has_own_race_content(m))
 }
 
-/// Whether a race run with `m` on can differ from one without, whatever `[mod] network-races`
-/// says: [`changes_a_race`] for a single-player race, and so what a replay records.
+/// Whether a race with `m` on can differ from one without, whatever `[mod] network-races`
+/// says.
 fn changes_a_sim(m: &oag_mod::Mod) -> bool {
-    has_fallback_entries(m) || !m.manifest.weapon_stats.is_empty() || has_own_race_content(m)
+    changes_a_load(m) || has_own_race_content(m)
+}
+
+/// Whether `m` changes what a load reads with no module running: its fallback entries or its
+/// `[weapon-stats]`, which reach every race of their title.
+fn changes_a_load(m: &oag_mod::Mod) -> bool {
+    has_fallback_entries(m) || !m.manifest.weapon_stats.is_empty()
 }
 
 /// A simulation module, a custom track or a campaign: what every race with the mod on runs,

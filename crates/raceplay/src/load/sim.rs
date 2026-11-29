@@ -180,9 +180,6 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         .filter(|m| m.is_for(&[title, craft_title], archives.layout.platform))
         .map(|m| oag_replay::ActiveMod::new(&m.id, &m.version))
         .collect();
-    let mounted: Vec<String> = active_mods.iter().map(|m| m.id.clone()).collect();
-    let race_mods =
-        crate::race_mods::gather(options.find_race_mods.as_ref(), &mounted, &mut report);
     if let Some(recorded) = &options.recorded_active_mods {
         *mods_differ = oag_replay::ActiveMod::differences(recorded, &active_mods);
         if let Some(differ) = mods_differ.as_deref() {
@@ -532,6 +529,10 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         options.language.as_deref(),
         &mut report,
     );
+    let mounted: Vec<String> = active_mods.iter().map(|m| m.id.clone()).collect();
+    let ran = modules.mod_ids();
+    let race_mods =
+        crate::race_mods::gather(options.find_race_mods.as_ref(), &mounted, &ran, &mut report);
     seams.mark(Seam::Flyby, &report);
     let setup = SimSetup {
         mode: options.mode,

@@ -7,9 +7,9 @@
 //! switches and never touches the layers every other load uses.
 //!
 //! A replay records the same entries ([`Header::race_mods`], `docs/formats/replay-file.md`,
-//! "Race mods") and is rebuilt the same way: [`mount_for_replay`]. A single-player race is
-//! also changed by a mod that is `network-races = false`, so its entries and its mount count
-//! [`changes_a_sim`](super::changes_a_sim) mods, not just the network ones.
+//! "Race mods") and is rebuilt the same way: [`mount_for_replay`]. A single-player recording
+//! lists the mods that can change what a rebuild computes: those that change a load
+//! (`network-races` or not) and those whose simulation module ran.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -22,7 +22,9 @@ use oag_replay::{ContentHash, Header, RaceMod};
 use oag_source::layers::{Layering, overrides_search_path, slug_of};
 use sha2::{Digest, Sha256};
 
-use super::{FALLBACK_DIR, Mods, changes_a_race, changes_a_sim, enabled_of, fallbacks_of};
+use super::{
+    FALLBACK_DIR, Mods, changes_a_load, changes_a_race, changes_a_sim, enabled_of, fallbacks_of,
+};
 use crate::settings::{self, mod_settings::ModSettings};
 
 /// What this machine says of one title's race mods.
@@ -222,14 +224,23 @@ impl Mods {
         Ok(layering_of(&mounted).for_network())
     }
 
-    /// The entries a recording of a race lists for the `mounted` mod ids: those of them that
-    /// change a simulation, in id order, with the sim picks of `picks`.
+    /// The entries a recording of a race lists: of the `mounted` mod ids, those that change a
+    /// load or whose module is among the `ran` ones, in id order, with the sim picks of
+    /// `picks`. A track or campaign the race did not use is not listed.
     #[must_use]
-    pub fn replay_entries(&self, mounted: &[String], picks: &ModSettings) -> Vec<RaceMod> {
+    pub fn replay_entries(
+        &self,
+        mounted: &[String],
+        ran: &[String],
+        picks: &ModSettings,
+    ) -> Vec<RaceMod> {
         let mut found: Vec<&oag_mod::Mod> = self
             .player
             .iter()
-            .filter(|m| mounted.contains(&m.manifest.id) && changes_a_sim(m))
+            .filter(|m| {
+                mounted.contains(&m.manifest.id)
+                    && (changes_a_load(m) || ran.contains(&m.manifest.id))
+            })
             .collect();
         found.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
         found
@@ -239,8 +250,8 @@ impl Mods {
     }
 
     /// The mods a rebuild of a replay mounts: each of `listed`, found by content hash among
-    /// every installed mod, on or off, with the mods that are on and change no simulation.
-    /// A mod that is on, changes one and is not listed is left out, as the recorded race was
+    /// every installed mod, on or off, with the mods that are on and change no load. A mod
+    /// that is on, changes one and is not listed is left out, as the recorded race was
     /// without it.
     ///
     /// # Errors
@@ -252,7 +263,7 @@ impl Mods {
         found(
             &installed,
             listed,
-            self.player().filter(|m| !changes_a_sim(m)),
+            self.player().filter(|m| !changes_a_load(m)),
         )
     }
 }
@@ -278,11 +289,13 @@ impl Mods {
 /// for a recording's header. Nothing is read here.
 pub fn attach(options: &mut oag_raceplay::Options, switches: &settings::Mods, picks: &ModSettings) {
     let (switches, picks) = (switches.clone(), picks.clone());
-    options.find_race_mods = Some(oag_raceplay::race_mods::Finder(Arc::new(move |mounted| {
-        Mods::load(&switches)
-            .map(|mods| mods.replay_entries(mounted, &picks))
-            .map_err(|e| format!("{e:#}"))
-    })));
+    options.find_race_mods = Some(oag_raceplay::race_mods::Finder(Arc::new(
+        move |mounted, ran| {
+            Mods::load(&switches)
+                .map(|mods| mods.replay_entries(mounted, ran, &picks))
+                .map_err(|e| format!("{e:#}"))
+        },
+    )));
 }
 
 /// Makes `options`, already carrying `header`'s launch request ([`oag_raceplay::Options::apply_replay`]),

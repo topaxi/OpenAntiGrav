@@ -376,6 +376,12 @@ pub struct Prepared {
 }
 
 impl Prepared {
+    /// The ids of the mods whose modules loaded, which a recording lists
+    /// ([`crate::race_mods`]).
+    pub(crate) fn mod_ids(&self) -> Vec<String> {
+        self.uses.iter().map(|used| used.id.clone()).collect()
+    }
+
     /// Whether a module bound to this race's track file loaded.
     #[must_use]
     pub fn has_track_module(&self) -> bool {
