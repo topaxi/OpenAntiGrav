@@ -1,5 +1,7 @@
 //! The settings keys a `launch_race` row names its race's inputs by.
 
+use super::{Entry, Menu};
+
 /// Where a launch reads each input of the race from: the key of a setting
 /// (`race.mode`, `mod.<id>.<key>`). An input left `None` is the
 /// booted title's own, or the engine's default for it.
@@ -21,4 +23,23 @@ pub struct LaunchInputs {
     pub class: Option<String>,
     /// The AI difficulty.
     pub difficulty: Option<String>,
+}
+
+impl Menu {
+    /// The mode setting of the `launch_race` row that reads its speed class from `class_key`:
+    /// which race a page's class row describes. `None` when no row launches off that key.
+    #[must_use]
+    pub fn launch_mode_key(&self, class_key: &str) -> Option<&str> {
+        self.definition
+            .pages
+            .iter()
+            .flat_map(|page| &page.entries)
+            .find_map(|entry| match entry {
+                Entry::Run {
+                    inputs: Some(inputs),
+                    ..
+                } if inputs.class.as_deref() == Some(class_key) => inputs.mode.as_deref(),
+                _ => None,
+            })
+    }
 }
