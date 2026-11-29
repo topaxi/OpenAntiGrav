@@ -75,6 +75,13 @@ jobs:
           echo "$bin" >> "$GITHUB_PATH"
           "$bin/wasm-bindgen" --version
           "$bin/wasm-opt" --version
+      # The codec module, oag_av.wasm (scripts/build-web-avcodec.sh): clang with
+      # wasm-ld and llvm-ar; the wasi-sdk sysroot it downloads itself.
+      - name: clang for the codec module
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm
+          for tool in clang wasm-ld llvm-ar llvm-ranlib llvm-nm; do command -v "$tool"; done
       - run: scripts/build-web.sh
       - uses: actions/upload-artifact@v7
         with:

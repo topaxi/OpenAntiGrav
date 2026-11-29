@@ -39,6 +39,7 @@ ALLOWED = {
     ("crates/game/tests/settings_schema.rs", '"/tmp/oag.log"'): "a settings value that is only serialised",
     ("scripts/pcsx2_pine.py", "/tmp"): "PCSX2 itself puts its PINE socket there without a runtime directory",
     ("scripts/xvfb-own.sh", "/tmp"): "the X server's own socket and lock directories",
+    ("scripts/build-web-avcodec.sh", "export TMPDIR="): "points FFmpeg's configure probes at target/web-avcodec/tmp, away from /tmp",
 }
 
 SCANNED = ("crates", "scripts", "justfile", ".config", ".cargo", "Cargo.toml")

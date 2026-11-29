@@ -867,6 +867,14 @@ fn pictures(
     wanted: usize,
     watch: Watch<'_>,
 ) -> Result<FrameStore> {
+    // 2048's `.mp4` is H.264, which the module leaves to WebCodecs and which is
+    // not fed to it from an `.mp4` yet: refused before the module is fetched.
+    if oag_video::mp4::is_mp4(blob) {
+        bail!(
+            "{key}: an .mp4's H.264 is the browser's WebCodecs' to decode, which is not wired for \
+             this container"
+        );
+    }
     watched(watch, Step::Decoding);
     libav::frame_store(blob, key, wanted)
 }

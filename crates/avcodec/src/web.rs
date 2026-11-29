@@ -134,7 +134,10 @@ pub(crate) fn send(raw: &mut Raw, data: &[u8]) -> c_int {
 }
 
 pub(crate) fn send_video(raw: &mut Raw, data: &[u8], key: bool) -> c_int {
-    int("oag_av_send_video", &[raw.0.into(), bytes(data), key.into()])
+    int(
+        "oag_av_send_video",
+        &[raw.0.into(), bytes(data), key.into()],
+    )
 }
 
 /// The bridge answers the shim's `int` or, for a frame, its samples.

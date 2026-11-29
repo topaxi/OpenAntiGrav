@@ -10,9 +10,11 @@ headless Chromium and Firefox; Pulse PS2 (a 3.7 GB CHD) boots to Language
 Selection, the image read a slice at a time. A Wipeout 2048 `.vpk` and the Omega
 Collection's two `.pkg` files boot to their front ends ("Packages"). It plays sound: the effects on
 every title, and Wipeout HD's MP3 music, through an `AudioWorklet` fed from a
-Web Worker (see "Sound"); Pulse's and Pure's ATRAC3+ music is absent. The PSP
-movies play, the boot intro and the menu backdrop, decoded by the browser's
-WebCodecs (see "Movies"); the PS2's and HD's do not. It has
+Web Worker (see "Sound"); Pulse's and Pure's ATRAC3+ music plays too, decoded by
+FFmpeg's `libavcodec` built as a module of its own the page loads on first use
+(see "Codecs"). The PSP movies play, decoded by the browser's WebCodecs; the PS2's
+MPEG-2 and IPU and HD's Bink movies, and every movie's sound, through the same
+module (see "Movies"). It has
 not been tried in a browser on a real desktop, on a phone, or with a gamepad.
 "What is missing" lists the rest.
 
@@ -27,8 +29,10 @@ One-time setup: the pinned nightly the threaded module is built with
 wasm32-unknown-unknown`; `OAG_WEB_TOOLCHAIN` overrides the name, and the
 script says which it wants), the `wasm-bindgen` CLI at the exact version
 `Cargo.lock` pins (`cargo install wasm-bindgen-cli --version <v>`; the script
-says which), and `wasm-opt` from binaryen (any recent release; 130 is what CI
-pins). The rest of the workspace stays on the pinned stable toolchain; the web
+says which), `wasm-opt` from binaryen (any recent release; 130 is what CI
+pins), and for the codec module `clang` with `wasm-ld`, `llvm-ar` and `node`
+(the module's own build downloads the wasi-sdk sysroot and FFmpeg's tarball, both
+checked by hash; "Codecs"). The rest of the workspace stays on the pinned stable toolchain; the web
 build has a target directory of its own, `target/web-threads`, because its
 flags rebuild `std` and every crate.
 
@@ -41,6 +45,7 @@ runs `scripts/serve-web.py`, which sends both; `npx wrangler pages dev
 target/web/dist` is the closer copy of the real host (it reads `_headers`).
 
 The published folder is `index.html`, `main.js`, `fault.js`, `worker.js`, `style.css`,
+`avcodec.js` and `pkg/<hash>/oag_av.wasm` (the codec module, 764 KB, "Codecs"),
 `pkg/<hash>/oag_web.js` (the wasm-bindgen glue, 105 KB),
 `pkg/<hash>/oag_web_bg.wasm` (21.8 MB, 2026-11-28), `pkg/<hash>/mods/` (the
 official mods, "Official mods"), the licence files and `_headers`
@@ -1294,16 +1299,17 @@ a 0.223 peak in the tap, exactly 0.75.
 
 | Title | Effects | Music |
 | --- | --- | --- |
-| Pulse PSP | menus, race | **absent**: ATRAC3+, which native builds decode through `libavcodec` or `ffmpeg` into a file cache |
-| Pure | not booted in a browser | absent, the same codec |
+| Pulse PSP | menus, race | **plays** (2026-11-29): ATRAC3+ through the page's `libavcodec` module ("Codecs"), the front end's `frontend1.at3` decoded on its worker in 117 ms and looping; a 30 s tap read -19 dBFS on the menu with 0 under-runs |
+| Pure | front end | **plays** (2026-11-29): `Data\Music\frontend.at3` looping, 0 under-runs in a 27 s tap |
 | Pulse PS2 | front end (race not tried) | front end: soundtrack track 0, in process as natively (45 s tap, -18.5 dBFS, 0 under-runs) |
 | HD / Fury | menus, race | front end and race, MP3 through `symphonia` in process |
 | 2048, Omega | not recorded (a race not tried) | front-end music: both logged a looping track read and decoded on a worker (2048 ATRAC9 `frontend_stereo.at9`, Omega's Wwise container, 2026-11-28); the output itself was not recorded |
 
-The absent music logs once, at warn, and every later track goes to debug:
-`audio: no music (decoding Data\Music\FEMusic\frontend1.at3: ATRAC3+ is
-decoded by ffmpeg, which a browser cannot run); this music stays absent` (`oag_music::at3::NoDecoderHere`). Nothing stands in for
-it. HD's MP3 and Omega's ATRAC9 have no decode cache natively either, so
+ATRAC3+ decodes into memory here: a browser keeps no decode cache, and a track
+decodes in about a tenth of a second. If the codec module does not load, the music
+is absent, logged once at warn and every later track at debug (`audio: no music
+(...: ATRAC3+ cannot be decoded here: ...); this music stays absent`,
+`oag_music::at3::NoDecoderHere`). Nothing stands in for it. HD's MP3 and Omega's ATRAC9 have no decode cache natively either, so
 nothing had to move into memory or OPFS. HD's pre-race fly-over is silent by
 the disc's own mix (`PreRace` has music at 0, and the fly-over fires no cues),
 so a walk that never presses on from it records 60 s of silence, which is not
@@ -1422,29 +1428,93 @@ built page: both movies warned once (`NotSupportedError: Unknown or ambiguous
 codec name`), the intro screen stayed black, Enter skipped it, and Language
 Selection drew with no backdrop.
 
-**Sound.** A `.PMF`'s audio is ATRAC3+, which the web build cannot decode
-("Sound"): the picture plays silent, and the log says so once (`audio:
-LogoFMV plays silently`, warn, and `audio: not decoded (...)` in the loader
-report). Nothing stands in for it.
+**Sound.** A `.PMF`'s ATRAC3+ track decodes through the page's `libavcodec`
+module ("Codecs") when the movie opens: Pulse PSP EU's `Intro.PMF` to 3,543,040
+samples, the native count, and the intro clocks its picture by it as natively
+(`audio: LogoFMV's own track, 40.17 s, clocking the picture`). HD's Bink tracks
+decode from the movie's own bytes (there is no movie directory to write a copy
+to): `StudioLiverpool_fury.bik`'s track 0 to 9.32 s. A module that does not load
+leaves the movie silent and the loader report says why.
 
 | Title | Movies in a browser |
 | --- | --- |
 | Pulse PSP | **play**: intro, backdrop (Chromium byte-equal, Firefox through its BT.709 RGB) |
 | Pure PSP EU | **plays**: the dev/pub reel `IntroMovieP1_EU.PMF` after Language Selection, frame 30 `a6112c4ced558bc4` in Chromium, the native hash; its other reels are `.PMF` too and were not reached |
-| Pulse PS2 | **absent**: `INTRO*.PSS` is MPEG-2, `BG*.IPF` MPEG-2 IPU |
-| HD / Fury | **absent**: Bink |
-| 2048, Omega | not decoded. 2048's `.mp4`s are H.264 (`avc1`, `docs/formats/mp4.md`), which WebCodecs decodes: checked, applies, not wired (they would need their samples fed instead of a `.PMF`'s access units); 2048's intro logs "no picture" (2026-11-28). Omega's front end is HD's, whose boot reel is Bink (and `StudioLiverpool.bik` is not in its archives, `omega-status.md`): absent as HD's |
+| Pulse PS2 | **play** through the `libavcodec` module (2026-11-29): `INTRO640.PSS` (MPEG-2, 640x448, 1,141 pictures) and `BG640.IPF` (IPU, 270) behind the menus |
+| HD / Fury | **plays** through the `libavcodec` module (2026-11-29): `StudioLiverpool_fury.bik` (Bink, 1920x1080, 558 pictures) with its sound |
+| 2048, Omega | not decoded. 2048's `.mp4`s are H.264 (`avc1`, `docs/formats/mp4.md`), which WebCodecs decodes: checked, applies, not wired (they would need their samples fed instead of a `.PMF`'s access units); an `.mp4` is refused before the `libavcodec` module is fetched, which carries no H.264. Omega's front end is HD's, whose boot reel is Bink (and `StudioLiverpool.bik` is not in its archives, `omega-status.md`): none plays, and the module is never fetched (2026-11-29) |
 
-**Why the PS2 and HD stay absent.** The WebCodecs codec registry
+**Why the PS2's and HD's go through the module.** The WebCodecs codec registry
 (https://www.w3.org/TR/webcodecs-codec-registry/) names AV1, AVC (H.264), HEVC,
 VP8 and VP9 and nothing else: no MPEG-1/2 video and no Bink.
 `VideoDecoder.isConfigSupported` agrees in both browsers: `avc1.4d4015`,
 `av01.0.04M.08` and `vp09.00.10.08` true, `mpeg2video`, `mp2v`, `mpeg1video` and
-`bink` false. Such a movie opens for its shape (frame count, size, rate, so the
-sequencing holds) and its sound where it has one, and the loader report says
-`no picture: the web build has no decoder for this movie: WebCodecs decodes no
-MPEG-2 (PS2) or Bink (HD), and the web build links no libavcodec`, at warn.
-Linking `libavcodec` into the web build is the way to both.
+`bink` false. So those decode in the page's `libavcodec` module, through the same
+`movie::libav` frame store and `oag_video::packets` demuxers as natively, on the
+page's thread through the inline `Feed` ("Codecs").
+
+## Codecs
+
+What WebCodecs does not decode, FFmpeg's `libavcodec` does, as natively
+([ADR-0107](../architecture/adr/0107-the-web-decodes-disc-codecs-through-a-separate-libavcodec-module.md)):
+ATRAC3+ (Pulse's and Pure's music and `.PMF` sound), Bink audio, and the PS2's MPEG-2
+and IPU and HD's Bink pictures. H.264 stays on WebCodecs ("Movies").
+
+**A module of its own.** `scripts/build-web-avcodec.sh OUT.wasm` builds `oag_av.wasm`:
+the tarball `crates/avcodec/build.rs` pins, configured for `wasm32` (`--target-os=none
+--arch=wasm32 --disable-asm --disable-pthreads`) with the decoders `atrac3p`,
+`binkaudio_dct`, `binkaudio_rdft`, `mpeg2video`, `ipu` and `bink`, and the desktop's shim
+`crates/avcodec/shim/oag_av.c`, linked as a WASI reactor against `wasi-libc` and
+compiler-rt from the wasi-sdk-34 release (SHA-256 pinned in the script). The compiler is
+the host's `clang`. A build takes about 40 s the first time, and `target/web-avcodec/cache`
+keeps it. `scripts/check-web-avcodec.mjs` then opens every decoder by name under Node,
+and the build fails on one that does not open; configure ignores a misspelt
+`--enable-decoder` without a word. `scripts/build-web.sh` runs it and puts the module in
+`pkg/<hash>/`, inside the hash.
+
+| `oag_av.wasm` (2026-11-29) | Bytes | gzip -9 | brotli -q11 |
+| --- | --- | --- | --- |
+| The six decoders, `-O3` | 764,428 | 313,539 | 250,517 |
+| The same with `h264` | 1,784,206 | 533,411 | 395,582 |
+
+**Loaded on first use, once per realm.** `web/avcodec.js` defines each shim function as
+a global of the same name, and `oag-avcodec`'s `web` feature calls them in place of the
+linked shim (`crates/avcodec/src/web.rs`). The game's code above it is the native code:
+`oag_music::inprocess`, `movie::libav`. The first decoder opened on a thread fetches the
+module synchronously (the callers are synchronous) and compiles it, in that thread's
+realm: the page, or a Web Worker (`web/worker.js` imports `avcodec.js` too). In Chromium
+158 that took 11 ms on the page and 5 ms on the menu-music worker, whose fetch the HTTP
+cache served. A title that needs none of these codecs never fetches it: Omega
+booted to Language Selection with no request for it. A module that will not load is not
+retried, and the music or picture is absent as before.
+
+**Bytes before the menu** (dev builds, uncompressed, every request of the page and its
+workers, headless Chromium 158, 2026-11-29):
+
+| Run | Before | After |
+| --- | --- | --- |
+| The page, nothing picked, 5 s | 192,988 (7 files) | 202,456 (8): `avcodec.js` 7,861, glue +1,510 |
+| Pulse PSP EU, 20 s, past the intro | 47,732,635 (15) | 48,569,820 (17): `avcodec.js`, `oag_av.wasm` 764,428 once |
+
+**What it decodes, against the desktop.** Pulse PSP EU's `frontend1.at3` (2,613,248
+samples) decodes to the same PCM in Chromium 158 and in Node (`s16le` FNV-1a
+`3b21b2a64ce5c62f`, which `oag_music::at3` logs at debug natively and here). It is within
+1 LSB of the desktop's, not equal: 1,658 samples differ from an x86-64 build with NASM,
+the first at 0.098 s, and 38 from the same build's C paths (`OAG_AVCODEC_C_PATHS=1`),
+the first at 2.46 s. The module has no SIMD. Its pictures were checked by eye only: the
+PS2 intro's screens and HD's reel move as natively.
+
+**Where it runs.** ATRAC3+ music decodes on the worker that reads it. A `.PMF`'s track
+and a Bink movie's decode on the page's thread when the movie opens, and their pictures
+decode there too, through the inline `Feed`, a few at a time as the ring empties. Pulse
+PS2's boot movies opened in 1.15 s against 1.05 s before (two runs each), and HD's 1080p
+reel played with no frame gap over 40 ms on this machine.
+
+**Relinking (LGPL).** Build a module from a changed FFmpeg with
+`OAG_FFMPEG_SOURCE_DIR=<tree> scripts/build-web-avcodec.sh oag_av.wasm` and put it in
+place of `pkg/<hash>/oag_av.wasm`. It exports the shim's C functions, `malloc` and `free`,
+and imports only `wasi_snapshot_preview1`. The LICENCES screen lists FFmpeg, wasi-libc
+and compiler-rt on the web (`licences/FFmpeg-NOTICE.txt`, `licences/wasi-libc-NOTICE.txt`).
 
 ## Official mods
 
@@ -1517,15 +1587,12 @@ them (2026-11-28); no mod was exercised there.
   packages ("Packages"); no race has been run from one in a browser. The
   split-screen recording path (`scene/split_record.rs`) still spawns a scoped
   thread, which a browser refuses.
-- **Pulse's and Pure's music.** ATRAC3+ decodes through FFmpeg's `libavcodec`
-  or `ffmpeg` into a file cache, and the web build has neither: it is the one
-  target `libavcodec` is not linked on
-  ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)). Logged once, never
-  faked ("Sound").
 - **Sound in Firefox and WebKit, and on a real output device.** The worklet ran
   in headless Chromium on its fake sink only.
-- **The PS2's, HD's, 2048's and Omega's movies**, and every movie's sound
-  ("Movies"). The PSP's play.
+- **2048's movies** (H.264 in `.mp4`, not fed to WebCodecs) and their AAC sound
+  ("Movies"). The PSP's, the PS2's and HD's play.
+- **Movie pictures from the codec module decode on the page's thread** ("Codecs"):
+  no frame gap over 40 ms on HD's 1080p reel here, not measured on a slow machine.
 - **Ghosts and pilot files** last one tab; settings and records persist.
 - **Untested inputs.** gilrs's Gamepad API backend is compiled in and not tried
   with a pad; touch is not tried. The keyboard and the mouse work.

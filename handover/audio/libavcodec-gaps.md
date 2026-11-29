@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [pulse, pure, hd]
 updated: 2026-11-29
-summary: "In-process codecs: retiring the child, web, iOS framework, the Deck speed, and first runs of the macOS and MSVC builds are left"
+summary: "In-process codecs: retiring the child, the web publish job, iOS framework, the Deck speed, and first runs of the macOS and MSVC builds are left"
 size: XL (50)
 difficulty: medium (60)
 ---
@@ -49,9 +49,12 @@ and `docs/formats/bik.md`, "Audio packets".
   provisions MSYS2 (`sh`, `make`), Chocolatey's NASM and vcvars64 scoped to
   the build step - written but never run; the first nightly or release shows
   whether it holds.
-- **Web**: the one platform left without it, pending a later lane. Linking into
-  `wasm32-unknown-unknown` with `wasi-libc` and a separate module both worked in
-  the trial (`atrac3plus.md`, "Web"); `wasm-bindgen` packaging was not tried.
+- **Web**: built (ADR-0107, `docs/tools/web.md`, "Codecs"): `oag_av.wasm`, loaded on
+  first use. Left: `pages.yml` installs `clang lld llvm` from Ubuntu's archive for it,
+  never run (Ubuntu 24.04's clang is 18 against wasi-sdk-34's LLVM 21 builtins; if
+  that link fails, install wasi-sdk's own clang); 2048's `.mp4` H.264 is not fed to
+  WebCodecs; pictures decode on the page's thread, not measured on a slow machine;
+  Firefox and WebKit not run with it.
 - **NASM on gate hosts**: om has it; nobby needs it, else the ground truth holds
   1 LSB only there. `build.rs` does not rerun when `nasm` appears on `PATH`: a host
   that built without it keeps the C paths until `cargo clean -p oag-avcodec`.
