@@ -15,17 +15,13 @@ default = []
 # Builds FFmpeg from source (needs a C toolchain, `make`, `tar` and network access
 # or `OAG_FFMPEG_TARBALL`) and compiles the crate's API in.
 libavcodec = ["dep:cc", "dep:sha2"]
-# The trial's picture decoder, H.264, beside the audio ones every build has.
-stretch = ["libavcodec"]
 
 [build-dependencies]
 cc = { version = "1", optional = true }
 sha2 = { version = "0.11", optional = true }
 
 [dev-dependencies]
-oag-assets.workspace = true
-oag-ffmpeg.workspace = true
-oag-testdata.workspace = true
+# `examples/decode_movie.rs` cuts a movie file into packets.
 oag-video.workspace = true
 
 [lints]

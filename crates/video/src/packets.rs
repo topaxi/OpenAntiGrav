@@ -1,0 +1,235 @@
+//! Any movie container the games ship, cut into one packet per coded picture
+//! for a decoder outside this crate (`oag_game::movie` hands them to
+//! `libavcodec`; `docs/formats/atrac3plus.md`, "libavcodec in process").
+//!
+//! Each container is cut the way FFmpeg's own demuxer and parser cut it, so a
+//! decoder fed these packets gives the pictures the `ffmpeg` executable gives.
+
+use std::ops::Range;
+
+use crate::{bik, ipf, mp4, mpeg2, pmf};
+
+/// The picture codec a container carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Codec {
+    /// `.PMF` (Annex B access units) and 2048's `.mp4` (length-prefixed NAL
+    /// units, set up by `avcC`).
+    H264,
+    /// The PS2's `.PSS`.
+    Mpeg2,
+    /// The PS2's `.IPF`.
+    Ipu,
+    /// HD's `.bik`.
+    Bink,
+}
+
+/// One coded picture's bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Packet {
+    /// Where in [`Packets::data`].
+    pub range: Range<usize>,
+    /// A keyframe, where the container says (Bink); `false` where it does not.
+    pub key: bool,
+}
+
+/// A movie's pictures, cut and ready to decode.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Packets {
+    /// What decodes them.
+    pub codec: Codec,
+    /// Coded width.
+    pub width: u32,
+    /// Coded height.
+    pub height: u32,
+    /// The container's codec tag: a Bink file's first four bytes, else zero.
+    pub codec_tag: u32,
+    /// The decoder's setup: an `.mp4`'s `avcC`, a Bink file's video flags.
+    pub extradata: Vec<u8>,
+    /// Every packet's bytes, end to end; the container's other streams are not
+    /// kept.
+    pub data: Vec<u8>,
+    /// One per coded picture, in decode order.
+    pub packets: Vec<Packet>,
+}
+
+impl Packets {
+    /// The bytes of packet `index`.
+    #[must_use]
+    pub fn packet(&self, index: usize) -> Option<(&[u8], bool)> {
+        let packet = self.packets.get(index)?;
+        Some((&self.data[packet.range.clone()], packet.key))
+    }
+
+    fn new(codec: Codec, (width, height): (u32, u32), data: Vec<u8>, packets: Vec<Packet>) -> Self {
+        Self {
+            codec,
+            width,
+            height,
+            codec_tag: 0,
+            extradata: Vec::new(),
+            data,
+            packets,
+        }
+    }
+
+    /// Copies `ranges` of `blob` end to end, so the blob can be dropped.
+    fn gather(
+        codec: Codec,
+        size: (u32, u32),
+        blob: &[u8],
+        ranges: impl Iterator<Item = (Range<usize>, bool)>,
+    ) -> Self {
+        let mut data = Vec::new();
+        let mut packets = Vec::new();
+        for (range, key) in ranges {
+            let start = data.len();
+            data.extend_from_slice(&blob[range]);
+            packets.push(Packet {
+                range: start..data.len(),
+                key,
+            });
+        }
+        Self::new(codec, size, data, packets)
+    }
+}
+
+/// Whole-stream ranges as packets with no keyframe mark.
+fn unmarked(ranges: Vec<Range<usize>>) -> Vec<Packet> {
+    ranges
+        .into_iter()
+        .map(|range| Packet { range, key: false })
+        .collect()
+}
+
+/// Why a blob gave no packets.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Error {
+    /// Not a container this crate reads.
+    NotAMovie,
+    /// A `.PMF` that declares no video stream, or one that would not demux.
+    Pmf(String),
+    /// An `.IPF` that would not parse.
+    Ipf(String),
+    /// A `.bik` that would not parse.
+    Bink(String),
+    /// An `.mp4` whose video sample table would not read.
+    Mp4(String),
+    /// A program stream whose video carries no sequence header.
+    NoSequenceHeader,
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotAMovie => write!(f, "not a movie container"),
+            Self::Pmf(e) => write!(f, "PSMF: {e}"),
+            Self::Ipf(e) => write!(f, "IPF: {e}"),
+            Self::Bink(e) => write!(f, "Bink: {e}"),
+            Self::Mp4(e) => write!(f, "MP4: {e}"),
+            Self::NoSequenceHeader => write!(f, "the MPEG video stream has no sequence header"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// The start code every MPEG program stream pack begins with, which is all a
+/// PS2 `.PSS` begins with.
+const PACK_START: [u8; 4] = [0x00, 0x00, 0x01, 0xba];
+
+/// Cuts `blob` into picture packets, by its own magic.
+///
+/// # Errors
+///
+/// A blob that is not a movie, or whose video does not demux.
+pub fn demux(blob: &[u8]) -> Result<Packets, Error> {
+    if blob.starts_with(pmf::MAGIC) {
+        pmf_packets(blob)
+    } else if blob.starts_with(&PACK_START) {
+        pss_packets(blob)
+    } else if blob.starts_with(&ipf::MAGIC) {
+        ipf_packets(blob)
+    } else if bik::is_bink(blob) {
+        bink_packets(blob)
+    } else if mp4::is_mp4(blob) {
+        mp4_packets(blob)
+    } else {
+        Err(Error::NotAMovie)
+    }
+}
+
+fn pmf_packets(blob: &[u8]) -> Result<Packets, Error> {
+    let header = pmf::Header::parse(blob).map_err(|e| Error::Pmf(e.to_string()))?;
+    let video = header
+        .video
+        .ok_or_else(|| Error::Pmf("no video stream".into()))?;
+    let es = pmf::demux(blob)
+        .map_err(|e| Error::Pmf(e.to_string()))?
+        .video;
+    let units = unmarked(pmf::access_units(&es));
+    Ok(Packets::new(
+        Codec::H264,
+        (u32::from(video.width), u32::from(video.height)),
+        es,
+        units,
+    ))
+}
+
+fn pss_packets(blob: &[u8]) -> Result<Packets, Error> {
+    let es = pmf::demux_payload(blob).video;
+    let sequence = mpeg2::sequence(&es).ok_or(Error::NoSequenceHeader)?;
+    let pictures = unmarked(mpeg2::pictures(&es));
+    Ok(Packets::new(
+        Codec::Mpeg2,
+        (sequence.width, sequence.height),
+        es,
+        pictures,
+    ))
+}
+
+fn ipf_packets(blob: &[u8]) -> Result<Packets, Error> {
+    let parsed = ipf::parse(blob).map_err(|e| Error::Ipf(e.to_string()))?;
+    let mut data = Vec::new();
+    let mut packets = Vec::with_capacity(parsed.len());
+    for frame in &parsed.frames {
+        let start = data.len();
+        data.extend_from_slice(frame);
+        packets.push(Packet {
+            range: start..data.len(),
+            key: true,
+        });
+    }
+    Ok(Packets::new(
+        Codec::Ipu,
+        (parsed.header.width, parsed.header.height),
+        data,
+        packets,
+    ))
+}
+
+fn bink_packets(blob: &[u8]) -> Result<Packets, Error> {
+    let header = bik::parse(blob).map_err(|e| Error::Bink(e.to_string()))?;
+    let cut = bik::video_packets(blob, &header).map_err(|e| Error::Bink(e.to_string()))?;
+    let mut packets = Packets::gather(
+        Codec::Bink,
+        (header.width, header.height),
+        blob,
+        cut.into_iter().map(|p| (p.range, p.key)),
+    );
+    packets.codec_tag = u32::from_le_bytes([blob[0], blob[1], blob[2], blob[3]]);
+    packets.extradata = header.video_flags.to_le_bytes().to_vec();
+    Ok(packets)
+}
+
+fn mp4_packets(blob: &[u8]) -> Result<Packets, Error> {
+    let header = mp4::parse(blob).map_err(|e| Error::Mp4(e.to_string()))?;
+    let samples = mp4::video_samples(blob).map_err(|e| Error::Mp4(e.to_string()))?;
+    let mut packets = Packets::gather(
+        Codec::H264,
+        (header.width, header.height),
+        blob,
+        samples.samples.into_iter().map(|range| (range, false)),
+    );
+    packets.extradata = samples.avcc;
+    Ok(packets)
+}

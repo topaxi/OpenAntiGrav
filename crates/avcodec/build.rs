@@ -49,6 +49,19 @@ mod ffmpeg {
         "--enable-pic",
     ];
 
+    /// Every decoder the game opens, by configure's names: ATRAC3+, Bink audio,
+    /// and the pictures of `.PMF` and 2048's `.mp4` (H.264), the PS2's `.PSS`
+    /// (MPEG-2) and `.IPF` (IPU), and HD's `.bik`. `src/lib.rs`'s test opens each.
+    const DECODERS: &[&str] = &[
+        "atrac3p",
+        "binkaudio_dct",
+        "binkaudio_rdft",
+        "h264",
+        "mpeg2video",
+        "ipu",
+        "bink",
+    ];
+
     fn var(name: &str) -> String {
         env::var(name).unwrap_or_else(|_| panic!("cargo did not set {name}"))
     }
@@ -71,6 +84,9 @@ mod ffmpeg {
         std::fs::create_dir_all(&tmp).expect("creating the temporary directory");
         let (arguments, assembly) = configure_arguments();
         println!("cargo:rustc-env=OAG_AVCODEC_X86ASM={}", u8::from(assembly));
+        // `DEP_OAG_AVCODEC_FFMPEG_LINKED` for a dependent's build script, which
+        // sets its `cfg(oag_libavcodec)` from it rather than from a target list.
+        println!("cargo:linked=1");
 
         let dist = match env::var_os("OAG_FFMPEG_CACHE_DIR") {
             Some(cache) => cached(Path::new(&cache), &out, &tmp, &arguments),
@@ -216,15 +232,7 @@ mod ffmpeg {
     /// Every configure argument but `--prefix`, and whether x86 assembly is in
     /// (always `true` off x86-64, where the assembler is the compiler's).
     fn configure_arguments() -> (Vec<String>, bool) {
-        let mut decoders = vec![
-            "atrac3p".to_string(),
-            "binkaudio_dct".to_string(),
-            "binkaudio_rdft".to_string(),
-        ];
-        // The trial's picture decoder, for its ground truth only.
-        if env::var_os("CARGO_FEATURE_STRETCH").is_some() {
-            decoders.push("h264".to_string());
-        }
+        let mut decoders: Vec<String> = DECODERS.iter().map(|d| (*d).to_string()).collect();
         if let Ok(more) = env::var("OAG_AVCODEC_DECODERS") {
             decoders.extend(more.split(',').filter(|d| !d.is_empty()).map(String::from));
         }

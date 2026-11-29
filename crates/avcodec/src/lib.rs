@@ -1,5 +1,6 @@
-//! FFmpeg's `libavcodec`, linked in process: ATRAC3+ and Bink audio
-//! (`docs/formats/atrac3plus.md`, "libavcodec in process"; ADR-0101).
+//! FFmpeg's `libavcodec`, linked in process: ATRAC3+ and Bink audio, and the
+//! movies' pictures (`docs/formats/atrac3plus.md`, "libavcodec in process";
+//! ADR-0101).
 //!
 //! Empty unless the `libavcodec` feature is on.
 #![cfg(feature = "libavcodec")]
@@ -32,7 +33,24 @@ unsafe extern "C" {
     ) -> *mut RawDecoder;
     fn oag_av_send(decoder: *mut RawDecoder, data: *const u8, len: c_int) -> c_int;
     fn oag_av_receive_audio(decoder: *mut RawDecoder, out: *mut f32, cap: usize) -> c_int;
-    #[cfg(feature = "stretch")]
+    #[allow(clippy::too_many_arguments)]
+    fn oag_av_open_video(
+        name: *const c_char,
+        width: c_int,
+        height: c_int,
+        codec_tag: u32,
+        extradata: *const u8,
+        extradata_size: c_int,
+        threads: c_int,
+        err: *mut c_int,
+    ) -> *mut RawDecoder;
+    fn oag_av_send_video(
+        decoder: *mut RawDecoder,
+        data: *const u8,
+        len: c_int,
+        key: c_int,
+    ) -> c_int;
+    fn oag_av_flush(decoder: *mut RawDecoder);
     fn oag_av_receive_video(
         decoder: *mut RawDecoder,
         out: *mut u8,
@@ -268,71 +286,201 @@ pub fn decode_bink_audio<'a>(
     Ok(out)
 }
 
-/// One decoded 4:2:0 picture: the luma plane, then both chroma planes.
-#[cfg(feature = "stretch")]
-#[derive(Debug, Clone)]
+/// The picture codecs the game's movies carry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VideoCodec {
+    /// Pulse's and Pure's `.PMF`, 2048's `.mp4`.
+    H264,
+    /// The PS2's `.PSS`.
+    Mpeg2,
+    /// The PS2's `.IPF` backdrops: Sony's intra-only MPEG-2 subset.
+    Ipu,
+    /// HD's `.bik`.
+    Bink,
+}
+
+impl VideoCodec {
+    /// Every codec, for a test that opens each.
+    pub const ALL: [Self; 4] = [Self::H264, Self::Mpeg2, Self::Ipu, Self::Bink];
+
+    /// `avcodec_find_decoder_by_name`'s name, which is not always configure's.
+    fn name(self) -> &'static CStr {
+        match self {
+            Self::H264 => c"h264",
+            Self::Mpeg2 => c"mpeg2video",
+            Self::Ipu => c"ipu",
+            Self::Bink => c"binkvideo",
+        }
+    }
+}
+
+/// What a container tells a picture decoder before the first packet.
+#[derive(Debug, Clone, Default)]
+pub struct VideoParams<'a> {
+    /// Coded width, which the IPU and Bink decoders take from here.
+    pub width: u32,
+    /// Coded height.
+    pub height: u32,
+    /// The container's codec tag: a Bink file's first four bytes.
+    pub codec_tag: u32,
+    /// Codec setup the container carries: an `.mp4`'s `avcC`, a Bink file's
+    /// video flags word.
+    pub extradata: &'a [u8],
+    /// Decoding threads; above 1, frame threading, which delays each picture
+    /// by that many packets and changes no pixel.
+    pub threads: u32,
+}
+
+/// One decoded 4:2:0 picture: the luma plane, then both chroma planes, each
+/// tightly packed.
+#[derive(Debug, Clone, Default)]
 pub struct Picture {
     /// Pixels across.
     pub width: u32,
     /// Pixels down.
     pub height: u32,
-    /// The planes, tightly packed.
+    /// The planes.
     pub planes: Vec<u8>,
 }
 
-/// The first picture an H.264 Annex B stream yields, fed one access unit at a
-/// time.
-///
-/// # Errors
-///
-/// A stream the decoder refuses, or one that yields no picture.
-#[cfg(feature = "stretch")]
-pub fn first_h264_picture<'a>(
-    access_units: impl IntoIterator<Item = &'a [u8]>,
-) -> Result<Picture, Error> {
-    let mut err: c_int = 0;
-    // SAFETY: as `AudioDecoder::open`, with no audio geometry or extradata.
-    let raw = unsafe { oag_av_open(c"h264".as_ptr(), 0, 0, 0, std::ptr::null(), 0, &raw mut err) };
-    let raw = NonNull::new(raw).ok_or_else(|| ffmpeg_error("open", err))?;
-    let decoder = AudioDecoder {
-        raw,
-        scratch: Vec::new(),
-        channels: 0,
-    };
-    let mut planes = vec![0u8; 1920 * 1088 * 3 / 2];
-    let units = access_units.into_iter().map(Some).chain([None]);
-    for unit in units {
-        let unit = unit.unwrap_or_default();
-        let len = c_int::try_from(unit.len()).map_err(|_| ffmpeg_error("packet size", -22))?;
-        // SAFETY: as `decode_packet`.
-        let ret = unsafe { oag_av_send(decoder.raw.as_ptr(), unit.as_ptr(), len) };
-        if ret < 0 {
-            return Err(ffmpeg_error("send packet", ret));
+/// What [`VideoDecoder::receive`] found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Received {
+    /// A picture was written.
+    Picture,
+    /// The decoder needs another packet first.
+    NeedsInput,
+    /// Drained: every picture has come out.
+    Drained,
+}
+
+/// `OAG_AV_DRAINED` in `shim/oag_av.c`.
+const DRAINED: c_int = -0x7fff;
+
+/// `AVERROR(EAGAIN)` on every platform FFmpeg builds for here.
+fn is_again(code: c_int) -> bool {
+    code == -11 || code == -35
+}
+
+/// One movie's picture decoder, fed one packet (one picture's bytes) at a time.
+#[derive(Debug)]
+pub struct VideoDecoder {
+    raw: NonNull<RawDecoder>,
+    /// Bytes of one picture at the declared size, the most `receive` writes.
+    cap: usize,
+}
+
+// SAFETY: the decoder is owned by one `VideoDecoder` and only reached through
+// `&mut self`; FFmpeg's own frame threads are internal to it.
+unsafe impl Send for VideoDecoder {}
+
+impl VideoDecoder {
+    /// Opens `codec` with what the container declares.
+    ///
+    /// # Errors
+    ///
+    /// A decoder the build does not carry, or parameters it refuses.
+    pub fn open(codec: VideoCodec, params: &VideoParams<'_>) -> Result<Self, Error> {
+        let invalid = |what| ffmpeg_error(what, -22);
+        let width = c_int::try_from(params.width).map_err(|_| invalid("width"))?;
+        let height = c_int::try_from(params.height).map_err(|_| invalid("height"))?;
+        let extradata_len =
+            c_int::try_from(params.extradata.len()).map_err(|_| invalid("extradata"))?;
+        let threads = c_int::try_from(params.threads).map_err(|_| invalid("threads"))?;
+        let mut err: c_int = 0;
+        // SAFETY: the name is nul-terminated and static, `extradata` is
+        // readable for its length and copied, `err` is a valid out-pointer.
+        let raw = unsafe {
+            oag_av_open_video(
+                codec.name().as_ptr(),
+                width,
+                height,
+                params.codec_tag,
+                params.extradata.as_ptr(),
+                extradata_len,
+                threads,
+                &raw mut err,
+            )
+        };
+        let raw = NonNull::new(raw).ok_or_else(|| ffmpeg_error("open", err))?;
+        // Rounded up to whole macroblocks, which is what a decoder may report
+        // for a size that is not a multiple of 16.
+        let (w, h) = (
+            (params.width as usize).next_multiple_of(16),
+            (params.height as usize).next_multiple_of(16),
+        );
+        Ok(Self {
+            raw,
+            cap: w * h * 3 / 2,
+        })
+    }
+
+    /// Sends one packet, `key` when it is a keyframe; an empty packet asks the
+    /// decoder to drain. `Ok(false)` means it is full: receive a picture first
+    /// and send the same packet again.
+    ///
+    /// # Errors
+    ///
+    /// A packet the decoder refuses.
+    pub fn send(&mut self, packet: &[u8], key: bool) -> Result<bool, Error> {
+        let len = c_int::try_from(packet.len()).map_err(|_| ffmpeg_error("packet size", -22))?;
+        // SAFETY: `raw` is live; the shim copies `len` bytes of `packet` into
+        // its own padded buffer before returning.
+        let ret =
+            unsafe { oag_av_send_video(self.raw.as_ptr(), packet.as_ptr(), len, c_int::from(key)) };
+        match ret {
+            0.. => Ok(true),
+            code if is_again(code) => Ok(false),
+            code => Err(ffmpeg_error("send packet", code)),
         }
+    }
+
+    /// Takes the next picture in display order into `out`.
+    ///
+    /// # Errors
+    ///
+    /// A picture the decoder failed on, or one in a pixel format other than
+    /// 8-bit 4:2:0.
+    pub fn receive(&mut self, out: &mut Picture) -> Result<Received, Error> {
+        out.planes.resize(self.cap, 0);
         let (mut width, mut height) = (0, 0);
         // SAFETY: `raw` is live; `planes` is writable for its length and the
         // shim refuses a picture that does not fit; the sizes are out-pointers.
         let written = unsafe {
             oag_av_receive_video(
-                decoder.raw.as_ptr(),
-                planes.as_mut_ptr(),
-                planes.len(),
+                self.raw.as_ptr(),
+                out.planes.as_mut_ptr(),
+                out.planes.len(),
                 &raw mut width,
                 &raw mut height,
             )
         };
-        let written =
-            usize::try_from(written).map_err(|_| ffmpeg_error("receive frame", written))?;
-        if written > 0 {
-            planes.truncate(written);
-            return Ok(Picture {
-                width: width as u32,
-                height: height as u32,
-                planes,
-            });
+        match written {
+            DRAINED => Ok(Received::Drained),
+            0 => Ok(Received::NeedsInput),
+            n if n > 0 => {
+                out.planes.truncate(n as usize);
+                out.width = width as u32;
+                out.height = height as u32;
+                Ok(Received::Picture)
+            }
+            code => Err(ffmpeg_error("receive frame", code)),
         }
     }
-    Err(ffmpeg_error("no picture", -22))
+
+    /// Drops every buffered packet and picture, for a restart from the first
+    /// packet.
+    pub fn flush(&mut self) {
+        // SAFETY: `raw` is live.
+        unsafe { oag_av_flush(self.raw.as_ptr()) }
+    }
+}
+
+impl Drop for VideoDecoder {
+    fn drop(&mut self) {
+        // SAFETY: `raw` came from `oag_av_open_video` and is closed only here.
+        unsafe { oag_av_close(self.raw.as_ptr()) }
+    }
 }
 
 /// Float to signed 16-bit as `libswresample` converts it, which is what the
@@ -342,4 +490,39 @@ pub fn first_h264_picture<'a>(
 pub fn to_s16(sample: f32) -> i16 {
     // `as` saturates a float to the integer's range.
     (sample * 32768.0).round_ties_even() as i16
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Configure ignores a decoder name it does not know without a word, so a
+    /// misspelt or dropped one would only show as a movie with no picture.
+    #[test]
+    fn every_picture_decoder_the_game_opens_is_built_in() {
+        for codec in VideoCodec::ALL {
+            let params = VideoParams {
+                width: 64,
+                height: 64,
+                // Bink's decoder refuses to open without its flags word and
+                // reads its revision from the tag.
+                codec_tag: u32::from_le_bytes(*b"BIKi"),
+                extradata: &[0; 4],
+                threads: 1,
+            };
+            if let Err(e) = VideoDecoder::open(codec, &params) {
+                panic!("{codec:?}: {e}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_audio_decoder_the_game_opens_is_built_in() {
+        for name in [c"atrac3plus", c"binkaudio_dct", c"binkaudio_rdft"] {
+            let extradata = u32::from_le_bytes(*b"BIKi").to_le_bytes();
+            if let Err(e) = AudioDecoder::open(name, 2, 44_100, 2048, &extradata) {
+                panic!("{name:?}: {e}");
+            }
+        }
+    }
 }
