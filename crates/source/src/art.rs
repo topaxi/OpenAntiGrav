@@ -25,6 +25,10 @@ use oag_disc::ps4_pkg::{self, header};
 
 mod title_screen;
 
+/// Which frame of a PS2 title screen's backdrop movie the composed card uses
+/// ([`title_screen`]); the backdrop decoder [`read`] is handed picks it out.
+pub const TITLE_SCREEN_FRAME: usize = title_screen::FRAME;
+
 /// A decoded picture: RGBA8888, row-major from the top left.
 #[derive(Clone)]
 pub struct Picture {
@@ -57,23 +61,31 @@ pub struct Art {
 
 /// The picture `source` carries, `None` when it carries none.
 ///
+/// `backdrop` decodes a PS2 title screen's backdrop movie to the card's size
+/// ([`TITLE_SCREEN_FRAME`]); `oag-game` hands in its `libavcodec` decode, a
+/// caller with no decoder `|_| None`.
+///
 /// Reads files, and so belongs on a worker thread.
 #[must_use]
-pub fn read(source: &str) -> Option<Art> {
-    read_with(source, crate::source::ps4_base_packages)
+pub fn read(source: &str, backdrop: impl Fn(&[u8]) -> Option<Vec<u8>>) -> Option<Art> {
+    read_with(source, crate::source::ps4_base_packages, backdrop)
 }
 
 /// [`read`], with where an unpacked PS4 folder's package is looked for handed
 /// in: the search path is relative to the run's directory.
 #[must_use]
-pub fn read_with(source: &str, ps4_packages: impl FnOnce() -> Vec<PathBuf>) -> Option<Art> {
+pub fn read_with(
+    source: &str,
+    ps4_packages: impl FnOnce() -> Vec<PathBuf>,
+    backdrop: impl Fn(&[u8]) -> Option<Vec<u8>>,
+) -> Option<Art> {
     let path = Path::new(source);
     let found = if path.is_dir() {
         directory(path, ps4_packages)
     } else if is_ps4_package(path) {
         ps4_package(path)
     } else {
-        disc(path)
+        disc(path, backdrop)
     };
     log::debug!(
         "{source}: system picture {}",
@@ -124,7 +136,7 @@ fn ps4_package(path: &Path) -> Option<Art> {
 }
 
 /// A disc image or a `.vpk`, told apart by which of the three art files it holds.
-fn disc(path: &Path) -> Option<Art> {
+fn disc(path: &Path, backdrop: impl Fn(&[u8]) -> Option<Vec<u8>>) -> Option<Art> {
     let mut image = DiscImage::open(path).ok()?;
     let entries = image.entries().map(<[_]>::to_vec).ok()?;
     let mut read = |wanted: &str| {
@@ -151,7 +163,7 @@ fn disc(path: &Path) -> Option<Art> {
     if let Some(pic0) = read("sce_sys/pic0.png") {
         return one("pic0", Some(pic0), None);
     }
-    one("title", title_screen::compose(path), None)
+    one("title", title_screen::compose(path, backdrop), None)
 }
 
 fn one(name: &'static str, picture: Option<Picture>, logo: Option<Picture>) -> Option<Art> {

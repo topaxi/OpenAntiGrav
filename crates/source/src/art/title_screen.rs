@@ -2,11 +2,7 @@
 //! its title screen's own parts: the logo centred over one frame of the menu backdrop movie
 //! (`docs/ui/launcher.md`, "The PS2 card").
 
-use std::io::Write;
 use std::path::Path;
-use std::process::Stdio;
-
-use oag_video::ipf;
 
 use super::Picture;
 
@@ -15,12 +11,14 @@ use super::Picture;
 const WIDTH: u32 = 480;
 const HEIGHT: u32 = 272;
 /// The backdrop frame used, one with its rays in view. Every IPU frame is
-/// intra-coded, so it decodes alone.
-const FRAME: usize = 30;
+/// intra-coded, so it decodes alone. `oag_source::art::TITLE_SCREEN_FRAME`
+/// names it for the decoder [`compose`] is handed.
+pub const FRAME: usize = 30;
 
 /// The composed picture, `None` for a source that holds no title's card parts.
-/// Without an `ffmpeg` the logo sits on black.
-pub(super) fn compose(path: &Path) -> Option<Picture> {
+/// `backdrop` decodes the movie's [`FRAME`] to the card's RGBA size; without
+/// one the logo sits on black.
+pub(super) fn compose(path: &Path, backdrop: impl Fn(&[u8]) -> Option<Vec<u8>>) -> Option<Picture> {
     let source = path.to_str()?;
     let (title, parts, movie) = crate::title::ALL.iter().find_map(|&title| {
         let parts = title.launcher_card?;
@@ -44,28 +42,6 @@ pub(super) fn compose(path: &Path) -> Option<Picture> {
         height: HEIGHT,
         rgba,
     })
-}
-
-/// [`FRAME`] of the movie as RGBA at the card's size, through `ffmpeg`.
-fn backdrop(movie: &[u8]) -> Option<Vec<u8>> {
-    let parsed = ipf::parse(movie).ok()?;
-    let frame = parsed.frames.get(FRAME)?;
-    let wrapped = ipf::ipum(frame, parsed.header.width, parsed.header.height, 1);
-    let mut child = oag_ffmpeg::command(oag_ffmpeg::Tool::Ffmpeg)
-        .args(["-v", "error", "-f", "ipu", "-i", "pipe:0", "-frames:v", "1"])
-        .args(["-vf", &format!("scale={WIDTH}:{HEIGHT}")])
-        .args(["-f", "rawvideo", "-pix_fmt", "rgba", "pipe:1"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    // One frame is smaller than a pipe's buffer, so writing it all before
-    // reading cannot block. Dropping the handle ends the input.
-    child.stdin.take()?.write_all(&wrapped).ok()?;
-    let output = child.wait_with_output().ok()?;
-    (output.status.success() && output.stdout.len() == (WIDTH * HEIGHT * 4) as usize)
-        .then_some(output.stdout)
 }
 
 /// Blends `image`, `width` x `height` straight-alpha RGBA, over the middle of

@@ -13,7 +13,9 @@ use oag_source::art;
 type Found = Vec<(&'static str, u32, u32, Option<(u32, u32)>)>;
 
 fn offered(source: &Path, ps4: Vec<PathBuf>) -> Found {
-    art::read_with(&source.to_string_lossy(), move || ps4)
+    // No backdrop decoder here: the PS2 card's logo sits on black, which the
+    // size assertions below do not care about.
+    art::read_with(&source.to_string_lossy(), move || ps4, |_| None)
         .into_iter()
         .map(|art| {
             assert_eq!(

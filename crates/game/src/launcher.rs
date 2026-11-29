@@ -52,6 +52,7 @@ use oag_ui::hints::{Entry, Hint, Line, Press};
 use oag_display::space::SCREEN;
 
 pub mod art;
+mod backdrop;
 pub mod cards;
 pub mod key_entry;
 use key_entry::KeyEntry;

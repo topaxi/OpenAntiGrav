@@ -74,8 +74,7 @@ list.
 
 - **`ffmpeg`** is the reference the movie and audio ground-truth tests compare
   against, and the fallback decoder where `libavcodec` refuses - every desktop
-  build links it. The game itself needs it only for the PS2 launcher card's
-  backdrop frame.
+  build links it.
 - **ImageMagick** (`magick`) is only for `just frame-compare`.
 
 ## A first session
