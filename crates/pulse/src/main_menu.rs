@@ -34,6 +34,7 @@ pub const MAIN_MENU: &MainMenu = &MainMenu {
         },
     }),
     updated_rows: None,
+    added_rows: &[],
     attached: Attached::Inline,
     origin: Origin::Measured,
 };
