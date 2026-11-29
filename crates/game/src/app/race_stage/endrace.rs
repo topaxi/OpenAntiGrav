@@ -452,7 +452,7 @@ impl EndRaceRuntime {
                     self.flow.photo_ticks(),
                 );
                 // The whole legend is the screen's footer.
-                self.skin.reach().footer_draws(&mut list);
+                self.skin.reach().down(&mut list);
                 if !list.is_empty() {
                     self.renderer
                         .overlay(device, queue, encoder, view, &list, viewport);

@@ -37,11 +37,11 @@ pub(super) fn picker_footer(
     if let Some(legend) = nav_legend {
         let mut legend_draws = legend.draw_gated(&faces, show_back);
         crate::campaign::drop_value_stamps(skin, &mut legend_draws);
-        list.extend(skin.reach().footer(legend_draws));
+        list.extend(skin.reach().placed(legend_draws));
     }
     let mut draw =
         oag_ui_screens::campaign::footer::ticker_draw(layout, 0.0, &tips, &faces, &measure)?;
-    skin.reach().footer_draws(std::slice::from_mut(&mut draw));
+    skin.reach().appended(std::slice::from_mut(&mut draw));
     let at = list.len();
     list.push(draw);
     let [x, _, width, _] = layout.viewport;
@@ -494,7 +494,7 @@ pub(super) fn menu_page(
         .unwrap_or_default(),
     );
     crate::campaign::drop_value_stamps(skin, &mut nav_legend_draws);
-    skin.reach().footer_draws(&mut nav_legend_draws);
+    skin.reach().appended(&mut nav_legend_draws);
     // The footer's own scrolling tip ticker, frozen at `elapsed = 0.0` - a
     // still has no clock of its own to animate the scroll with, so this
     // shows whichever tip the rotation starts on rather than one mid-scroll.
@@ -510,7 +510,7 @@ pub(super) fn menu_page(
         )
     });
     let ticker_draw = ticker_draw.map(|mut draw| {
-        skin.reach().footer_draws(std::slice::from_mut(&mut draw));
+        skin.reach().appended(std::slice::from_mut(&mut draw));
         draw
     });
     let ticker_draws: Vec<oag_ui::frontend::Draw> = ticker_draw.clone().into_iter().collect();

@@ -223,6 +223,7 @@ pub fn hd_grid_draw_list(
     footer_overlay: &[Draw],
 ) -> Layers {
     let mut layers = Layers::behind(skin, frame, backdrop, race_behind);
+    layers.footer_in_body = true;
     layers.push_title(skin, frame, strings.get_or_id(TITLE_ID).to_string());
     layers.chrome.extend_from_slice(footer_overlay);
 
@@ -419,6 +420,7 @@ pub fn hd_cell_draw_list(
     footer_overlay: &[Draw],
 ) -> Layers {
     let mut layers = Layers::behind(skin, frame, backdrop, race_behind);
+    layers.footer_in_body = true;
     layers.push_title(skin, frame, strings.get_or_id(TITLE_ID).to_string());
     layers.chrome.extend_from_slice(footer_overlay);
 

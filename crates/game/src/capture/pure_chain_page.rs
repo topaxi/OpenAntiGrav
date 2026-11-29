@@ -136,7 +136,7 @@ pub(super) fn capture(
         let measure = crate::boot::fonts::description_ink(font, stats_font, pens);
         list.extend(
             skin.reach()
-                .footer(oag_ui_screens::campaign::footer::description_draws(
+                .placed(oag_ui_screens::campaign::footer::description_draws(
                     layout,
                     &row.description,
                     typed_since,

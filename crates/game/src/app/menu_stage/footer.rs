@@ -128,7 +128,7 @@ impl MenuStage {
             Some(since),
             &measure,
         );
-        self.skin.reach().footer_draws(&mut draws);
+        self.skin.reach().appended(&mut draws);
         draws
     }
 
@@ -173,11 +173,11 @@ impl MenuStage {
     ) -> (Vec<Draw>, TickerClip) {
         let reach = self.skin.reach();
         let mut legend = self.nav_legend_overlay();
-        reach.footer_draws(&mut legend);
+        reach.appended(&mut legend);
         let list: Vec<Draw> = list.into_iter().chain(legend).collect();
         match self.ticker_overlay(ticker_tips) {
             Some((mut draw, bounds)) => {
-                reach.footer_draws(std::slice::from_mut(&mut draw));
+                reach.appended(std::slice::from_mut(&mut draw));
                 let index = list.len();
                 (
                     list.into_iter().chain(std::iter::once(draw)).collect(),
