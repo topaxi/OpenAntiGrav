@@ -627,7 +627,7 @@ you give it.
 | Settings | `$XDG_CONFIG_HOME/oag/settings.toml`, usually `~/.config/oag/settings.toml` |
 | Records, progress, ghosts | `~/.config/oag/` (`records.toml`, `ghosts/`). Saved by themselves, there are no save slots |
 | Log file | `$XDG_STATE_HOME/oag/logs/oag-game.log`, usually `~/.local/state/oag/logs/oag-game.log`. Kept seven days |
-| Converted movies and sound | `~/.cache/oag/`. A source checkout (a `justfile` and a `data/` folder next to where you run it), or a `data/cache/` that already exists, keeps it in `data/cache/` instead |
+| Decoded sound and other caches | `~/.cache/oag/`. A source checkout (a `justfile` and a `data/` folder next to where you run it), or a `data/cache/` that already exists, keeps it in `data/cache/` instead |
 | Images, if not in `data/images/` | `~/.local/share/oag/images/` |
 | 2048 and Omega folders, if not in `data/extracted/` | `~/.local/share/oag/extracted/vita/` and `.../extracted/ps4/` |
 
