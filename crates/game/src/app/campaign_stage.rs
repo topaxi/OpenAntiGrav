@@ -1,5 +1,6 @@
-//! The Race Campaign's screens, over the menu stage - the same shape
-//! [`crate::app::picker_stage`] holds the race box's two in. See
+//! The Race Campaign's screens, a screen entry over the menus on the activity stack
+//! ([`crate::app::screen_stage::Screen::Campaign`]) the way [`crate::app::picker_stage`]'s
+//! race box screens are. See
 //! `oag_ui_screens::campaign` for the model and the drawing, and
 //! `crate::app::session::campaign` for the flow that opens and closes one.
 //!

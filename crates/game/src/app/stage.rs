@@ -22,6 +22,7 @@ use crate::app::launcher_stage::LauncherStage;
 use crate::app::loading_stage::LoadingStage;
 use crate::app::menu_stage::MenuStage;
 use crate::app::race_stage::RaceStage;
+use crate::app::screen_stage::Screen;
 
 /// What the window is showing.
 ///
@@ -36,6 +37,9 @@ pub(crate) enum Stage {
     Frontend(Box<FrontendStage>),
     /// Our own menus, between the boot sequence and a race.
     Menu(Box<MenuStage>),
+    /// A full-screen flow over the menus: always above a `Menu` entry, or above another screen
+    /// that is (ADR-0104).
+    Screen(Box<Screen>),
     /// A ship on a track.
     Race(Box<RaceStage>),
 }
@@ -47,6 +51,7 @@ pub(crate) enum StageKind {
     Loading,
     Frontend,
     Menu,
+    Screen,
     Race,
 }
 
@@ -58,6 +63,7 @@ impl crate::app::activity_stack::Activity for Stage {
             Self::Loading(_) => StageKind::Loading,
             Self::Frontend(_) => StageKind::Frontend,
             Self::Menu(_) => StageKind::Menu,
+            Self::Screen(_) => StageKind::Screen,
             Self::Race(_) => StageKind::Race,
         }
     }

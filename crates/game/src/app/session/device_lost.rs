@@ -4,7 +4,6 @@
 use log::error;
 
 use crate::app::device_loss;
-use crate::app::stage::Stage;
 
 use super::Session;
 
@@ -25,7 +24,7 @@ impl Session {
     /// restarts the game, leaves the window up as it is, or ends the run. Returns whether the
     /// device is lost.
     pub(crate) fn device_check(&mut self) -> bool {
-        if self.last_run_lost && matches!(self.stack.top(), Stage::Menu(_)) {
+        if self.last_run_lost && self.stack.menus().is_some() {
             self.last_run_lost = false;
             self.notice = Some(super::shot_open::Notice::new(
                 self.project_word(words::LAST_RUN),

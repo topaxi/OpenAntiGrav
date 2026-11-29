@@ -19,7 +19,7 @@ use oag_ui::menu::nav::Nav;
 use oag_ui_screens::pure_chain::Event;
 
 use crate::app::pure_chain_stage::PureChainStage;
-use crate::app::stage::Stage;
+use crate::app::screen_stage::Screen;
 
 use super::Session;
 
@@ -85,9 +85,7 @@ impl Session {
         {
             put_on_event(&mut open, &name, &self.records);
         }
-        if let Stage::Menu(stage) = self.stack.top_mut() {
-            stage.pure_chain = Some(open);
-        }
+        self.push_screen(Screen::PureChain(open));
     }
 
     /// The ship directories `Team Selection` must not offer yet: the teams
@@ -114,9 +112,7 @@ impl Session {
     /// left.
     pub(crate) fn reopen_pure_chain(&mut self, name: &str) {
         self.open_campaign();
-        if let Stage::Menu(stage) = self.stack.top_mut()
-            && let Some(open) = stage.pure_chain.as_mut()
-        {
+        if let Some(Screen::PureChain(open)) = self.stack.screen_mut() {
             put_on_event(open, name, &self.records);
         }
     }
@@ -124,10 +120,7 @@ impl Session {
     /// One tick of the open screen: pad and pointer, and what came of either.
     pub(crate) fn tick_pure_chain(&mut self, pointer: &oag_ui::pointer::Pointer) {
         let roles = self.roles();
-        let Stage::Menu(stage) = self.stack.top_mut() else {
-            return;
-        };
-        let Some(open) = stage.pure_chain.as_mut() else {
+        let Some((Screen::PureChain(open), stage)) = self.stack.screen_and_menus_mut() else {
             return;
         };
         open.choice_mut().set_roles(roles);
@@ -145,10 +138,7 @@ impl Session {
     /// What one event of the open screen does. The pad path and the pointer path
     /// both end here, so a locked row refuses both alike.
     pub(crate) fn handle_pure_chain(&mut self, event: Event) {
-        let Stage::Menu(stage) = self.stack.top_mut() else {
-            return;
-        };
-        let Some(open) = stage.pure_chain.as_mut() else {
+        let Some(Screen::PureChain(open)) = self.stack.screen_mut() else {
             return;
         };
         match event {
@@ -158,7 +148,7 @@ impl Session {
                 if open.chain_mut().back() {
                     open.refresh(&self.records, false);
                 } else {
-                    stage.pure_chain = None;
+                    self.pop_screen();
                 }
                 self.play_navs(Some(Nav::Decline));
             }

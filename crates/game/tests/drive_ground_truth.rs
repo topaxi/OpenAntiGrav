@@ -23,6 +23,7 @@ mod licences;
 mod mod_fallback_switch;
 mod mod_list;
 mod music;
+mod screens;
 mod tournament;
 
 struct Run {

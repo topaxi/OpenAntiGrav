@@ -14,7 +14,6 @@ mod tests;
 
 use super::Session;
 use crate::app::campaign_stage::Screen;
-use crate::app::stage::Stage;
 
 /// The direction a d-pad edge points this tick, the last one pressed if
 /// several were.
@@ -140,28 +139,35 @@ impl Session {
     /// refusal the way `handle_campaign` makes it and decides nothing.
     pub(crate) fn campaign_nav(&self, event: Event) -> Option<Nav> {
         let refused = event == Event::Confirmed
-            && matches!(self.stack.top(), Stage::Menu(stage) if stage.campaign.as_ref().is_some_and(
-                |campaign| match &campaign.screen {
+            && self
+                .stack
+                .campaign()
+                .is_some_and(|campaign| match &campaign.screen {
                     Screen::Grid(model) => !campaign.grid_is_unlocked(model.index()),
                     Screen::Cell { model, .. } => model.selected_is_locked(),
                     Screen::Selection(_) => false,
-                }
-            ));
+                });
         // A launch the plan refuses (a mode this build cannot race, a circuit
         // the disc lacks) is `launch_campaign_cell`'s notice: the same refused
         // confirm, so it is `DECLINE` here rather than an `ACCEPT` followed by
         // silence. Chosen, not measured - the original has no such refusal.
         let unlaunchable = event == Event::Confirmed
             && !refused
-            && matches!(self.stack.top(), Stage::Menu(stage) if stage.campaign.as_ref().is_some_and(
-                |campaign| match &campaign.screen {
+            && self
+                .stack
+                .campaign()
+                .is_some_and(|campaign| match &campaign.screen {
                     Screen::Cell { model, .. } => model.selected().is_some_and(|cell| {
                         // A mod event's own track file plans against itself; a
                         // cross-disc one is checked against the other disc only
                         // when it launches, which says so if it cannot.
-                        let event = self.custom_campaign.as_ref().zip(self.shell.as_ref()).and_then(
-                            |(key, shell)| shell.custom_campaigns.get(key)?.event(&cell.name).cloned(),
-                        );
+                        let event = self
+                            .custom_campaign
+                            .as_ref()
+                            .zip(self.shell.as_ref())
+                            .and_then(|(key, shell)| {
+                                shell.custom_campaigns.get(key)?.event(&cell.name).cloned()
+                            });
                         let other_disc = event.as_ref().is_some_and(|event| {
                             self.shell.as_ref().is_some_and(|shell| {
                                 event
@@ -172,12 +178,15 @@ impl Session {
                         });
                         !other_disc
                             && self
-                                .plan_cell(cell, None, event.as_ref().and_then(|e| e.track_file.as_ref()))
+                                .plan_cell(
+                                    cell,
+                                    None,
+                                    event.as_ref().and_then(|e| e.track_file.as_ref()),
+                                )
                                 .is_some_and(|plan| plan.is_err())
                     }),
                     _ => false,
-                }
-            ));
+                });
         if refused || unlaunchable {
             Some(Nav::Decline)
         } else {

@@ -98,10 +98,7 @@ impl Session {
     /// `--replay-png`: opens the file named on the command line as soon as the main menu is up.
     /// Returns whether the viewer's load began.
     pub(crate) fn tick_shot_cli(&mut self) -> bool {
-        if self.shot_cli.is_none()
-            || !matches!(self.stack.top(), Stage::Menu(_))
-            || !self.attract_eligible()
-        {
+        if self.shot_cli.is_none() || !self.stack.menus().is_some() || !self.attract_eligible() {
             return false;
         }
         let Some(path) = self.shot_cli.take() else {

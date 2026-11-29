@@ -23,21 +23,27 @@ page is what is built.
 What is on screen is decided in three places, not one.
 
 1. **The activity stack** (`crates/game/src/app/activity_stack.rs`), one field
-   `Session::stack` of `Stage` entries (`crates/game/src/app/stage.rs`). Five
+   `Session::stack` of `Stage` entries (`crates/game/src/app/stage.rs`). Six
    variants: `Launcher` (the disc chooser), `Loading` (two jobs: the boot's
    movie wait and a race load), `Frontend` (the boot reel and language picker, and
-   2048's hosted campaign map), `Menu` and `Race`. The top entry is on screen;
+   2048's hosted campaign map), `Menu`, `Screen` and `Race`. The top entry is on screen;
    every entry under it is alive and paused. Each entry names the run it belongs
    to (`RunId`, kept on `RunContext::id`).
-2. **Screens inside `Stage::Menu`.** `MenuStage` (`crates/game/src/app/menu_stage.rs`)
-   holds the menu tree plus one `Option` per full-screen flow drawn over it:
-   `picker` and `partner` (Track and Team Selection), `campaign` (Grid and Cell
-   Selection), `pure_chain` (Pure's event chain), `join`, `lan`, `layout`
-   (window layout), `assign` (seat assignment) and `prompt`. More than one can be
-   `Some`; the order `Session::escape` tests them in
-   (`crates/game/src/app/session/escape.rs:210`) is the only stack order there is:
-   picker, campaign, assign, layout, lan, join, pure chain, prompt, then the menu
-   tree's own `back()`.
+2. **Screens over the menus are entries on the same stack**
+   ([ADR-0104](adr/0104-menu-screens-are-entries-on-the-activity-stack.md)). A
+   `Stage::Screen` (`crates/game/src/app/screen_stage.rs`) is pushed over the
+   `Stage::Menu` entry: `Picker` (Track and Ship Select, with the second seat's half of
+   a shared Ship Select), `Campaign` (Campaign, Grid and Cell Selection and the
+   campaign editor), `PureChain` (Pure's SINGLE PLAYER chain), `Join`, `WindowLayout`
+   and `SeatAssign` (LOCAL MULTIPLAYER's steps, each pushed over the one before) and
+   `Lan` (LAN's lobby and host list, an online room or room list). A screen is drawn
+   and ticked with the menu entry under it (`ActivityStack::screen_and_menus_mut`);
+   `ActivityStack::menus` reads the menus through any screens on top. BACK is the
+   top screen's own Back event (`Session::screen_back`): a step inside it, or a pop.
+   `MenuStage` keeps only overlays: the modal `prompt`, which a `Campaign` or `Lan`
+   screen under it lets take the input first (`Screen::yields_to_prompt`), the page
+   tween and the pause view. Below the screens, the menu tree's own pages are
+   `Menu::back()`'s.
 3. **Overlays inside `Stage::Race`**, held on `Session`, not on the stage:
    `pause` (the pause state), `photo` (photo mode), `viewer` (the replay viewer
    over a rebuilt race), and on `RaceStage` itself `endrace` (the end-of-race
@@ -63,9 +69,11 @@ under it) are built from those exits in `crates/game/src/app/stage/held.rs`.
 | `start_race_loading` (`session/load.rs`) | `replace_all`, or push for a replay watch (`over`) | any -> `Loading` (race) | a launch drops every entry (`launch_race` first drops a paused race off the frame thread, `drop_paused_race`); a watch keeps everything under it |
 | `finish_race_loading` (`session/load.rs`) | replace | `Loading` (race) -> `Race` | dropped once the built race is taken |
 | `resume_race` (`session/escape.rs`) | pop | `Menu` -> the paused `Race` | the menu is dropped; `resumed()` gives the race its music, rumble and title back |
-| `open_hosted_map` (`session/hosted_map.rs`) | push | `Menu` -> `Frontend` (hosted map) | stays under the map |
-| `poll_hosted_map` (`session/hosted_map.rs`) | pop | `Frontend` (hosted map) -> `Menu` | the map is dropped |
-| `quit_parked_race`, `quit_campaign_race` | `take_paused_race` | `Menu` over `Race` -> `Menu` | the paused race is dropped |
+| `push_screen`, `open_screen`, `show_lan` (`session/screens.rs`) | push | `Menu` or `Screen` -> `Screen` | stays under the screen |
+| `pop_screen`, `close_lan_screen` (`session/screens.rs`) | pop | `Screen` -> what it was pushed over | the screen is dropped; `close_lan_screen` pops the screens over the LAN one and pushes them back |
+| `open_hosted_map` (`session/hosted_map.rs`) | push | `Menu` or `Screen` (campaign) -> `Frontend` (hosted map) | stays under the map |
+| `poll_hosted_map` (`session/hosted_map.rs`) | pop | `Frontend` (hosted map) -> `Menu` or the campaign `Screen` | the map is dropped |
+| `quit_parked_race`, `quit_campaign_race` | `take_paused_race` | `Menu` (and any screens) over `Race` -> `Menu` | the paused race is dropped; screens over the menus are popped and pushed back |
 
 A pop drops the popped entry's run when no entry left names it: a race's run
 goes with its race (`RaceStage::run`), and the pending `Session::run` is ended
@@ -78,7 +86,7 @@ it stands (`sound::rebuild`, the replay seek's path).
 Reproduce the counts:
 
 ```sh
-rg -c "Stage::(Launcher|Loading|Frontend|Menu|Race)\b" crates/game | awk -F: '{s+=$2} END {print s}'
+rg -c "Stage::(Launcher|Loading|Frontend|Menu|Screen|Race)\b" crates/game | awk -F: '{s+=$2} END {print s}'
 rg -n "self\.stack\.(push|pop|replace|unwind_to|replace_all|take_paused_race)\(" crates/game/src
 ```
 
@@ -100,7 +108,8 @@ next screen can still read; "dropped" is what is gone. File paths are under
 
 | From -> to | Trigger | Chain | Carried | Dropped |
 | --- | --- | --- | --- | --- |
-| Menu -> Menu | any row, page or screen | `handle_menu`, `handle_picker`, `handle_campaign`, ... | everything: the stage is not replaced | nothing; a screen is an `Option` on `MenuStage` set to `None` |
+| Menu -> Screen, Screen -> Menu | a screen opened, or its BACK | `open_join`, `open_campaign`, `open_ship_picker`, ... push a `Stage::Screen` (`Session::push_screen`, `open_screen`); BACK pops it (`Session::pop_screen`) | everything under the screen: the menus, their page and cursor | the popped screen |
+| Menu -> Menu | any row or page | `handle_menu` | everything: the stage is not replaced | nothing |
 | Menu -> Frontend (map) | 2048 campaign tile | `handle_campaign` -> `open_hosted_map` | the menu, under the map on the stack | nothing |
 | Frontend (map) -> Menu | map left or event launched | `poll_hosted_map` (a pop) -> `follow_launch` | the menu under the map; an event name in `pending_event`, its card in `pending_card` | the map |
 
@@ -177,7 +186,7 @@ back to pending first).
 
 ### Campaign and tournament
 
-Grid, Cell Selection and Pure's chain are `MenuStage` screens (layer 2); a
+Grid, Cell Selection and Pure's chain are screens on the stack (layer 2); a
 cell's race is an ordinary race start. A Tournament cell differs only in its
 run's `tournament` (`RunContext::tournament`, ADR-0099 migration step 2), a
 `race::tournament::Progress` created by `launch_campaign_cell`.

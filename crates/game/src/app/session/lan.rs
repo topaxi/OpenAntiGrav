@@ -32,7 +32,8 @@ use oag_ui_screens::join::{Event, Join, Labels};
 use oag_ui_screens::prompt;
 
 use crate::app::overlay::{Prompt, Purpose};
-use crate::app::stage::Stage;
+
+use crate::app::screen_stage::Screen as StackScreen;
 
 use super::Session;
 
@@ -113,7 +114,7 @@ impl Session {
 
     /// HOST GAME: the RACE page, pushed over the LAN page so BACK returns there.
     pub(crate) fn open_lan_host(&mut self) {
-        let Stage::Menu(stage) = self.stack.top_mut() else {
+        let Some(stage) = self.stack.menus_mut() else {
             return;
         };
         if !stage.menu.push("race") {
@@ -154,12 +155,12 @@ impl Session {
         if !self.lan_hosting_settings() && !picking {
             return;
         }
-        let Stage::Menu(stage) = self.stack.top() else {
+        let Some(stage) = self.stack.menus() else {
             return;
         };
         if (picking || stage.menu.page().id != "race")
-            && stage.picker.is_none()
-            && stage.lan.is_none()
+            && self.stack.pickers().is_none()
+            && self.stack.lan_screen().is_none()
         {
             self.lan = None;
             self.resupply_race_modes();
@@ -340,18 +341,14 @@ impl Session {
     }
 
     fn show_lan_screen(&mut self, screen: Join) {
-        if let Stage::Menu(stage) = self.stack.top_mut() {
-            stage.lan = Some(screen);
-        }
+        self.show_lan(screen);
     }
 
     /// Leaves LAN play altogether: the host stops, the connection closes, the screen goes.
     pub(crate) fn end_lan(&mut self) {
         self.lan = None;
         self.net = None;
-        if let Stage::Menu(stage) = self.stack.top_mut() {
-            stage.lan = None;
-        }
+        self.close_lan_screen();
         self.resupply_race_modes();
     }
 
@@ -364,13 +361,10 @@ impl Session {
             .iter()
             .fold(0, |all, press| all | press.buttons);
         let back = self.roles().back;
-        let Stage::Menu(stage) = self.stack.top_mut() else {
+        let Some((StackScreen::Lan(screen), stage)) = self.stack.screen_and_menus_mut() else {
             return;
         };
         let skin = &stage.skin;
-        let Some(screen) = stage.lan.as_mut() else {
-            return;
-        };
         let mut events: Vec<Event> = Vec::new();
         if presses & Button::Down.bit() != 0 {
             screen.step(1);
@@ -394,7 +388,7 @@ impl Session {
         }
         events.extend(screen.pointer(pointer, skin));
         for event in events {
-            if !matches!(self.stack.top(), Stage::Menu(stage) if stage.lan.is_some()) {
+            if !self.stack.lan_screen().is_some() {
                 break;
             }
             self.handle_lan(event);
@@ -427,9 +421,7 @@ impl Session {
                     hosted.start();
                     let starting = self.lan_say("OAG_LAN_STARTING", "STARTING...");
                     self.play_navs(Some(Nav::Accept));
-                    if let Stage::Menu(stage) = self.stack.top_mut()
-                        && let Some(screen) = stage.lan.as_mut()
-                    {
+                    if let Some(screen) = self.stack.lan_screen_mut() {
                         screen.set_hint(starting);
                     }
                 }
@@ -458,7 +450,7 @@ impl Session {
                 "THE HOST COMPUTER'S ADDRESS, e.g. 192.168.1.20",
             ),
         };
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             stage.prompt = Some(Prompt::typing(
                 Purpose::LanAddress,
                 prompt::Keyboard::with_keys(labels, "", 45, prompt::ADDRESS_KEYS),
@@ -492,9 +484,7 @@ impl Session {
                     "{} {text}",
                     self.lan_say("OAG_LAN_FAILED", "COULD NOT JOIN")
                 );
-                if let Stage::Menu(stage) = self.stack.top_mut()
-                    && let Some(screen) = stage.lan.as_mut()
-                {
+                if let Some(screen) = self.stack.lan_screen_mut() {
                     screen.set_hint(hint);
                 }
             }
@@ -542,9 +532,7 @@ impl Session {
                 .as_ref()
                 .and_then(|shell| crate::lan_list::reason(state, &absent, &shell.strings))
                 .unwrap_or_default();
-            if let Stage::Menu(stage) = self.stack.top_mut()
-                && let Some(screen) = stage.lan.as_mut()
-            {
+            if let Some(screen) = self.stack.lan_screen_mut() {
                 screen.set_hint(hint);
             }
             self.play_navs(Some(Nav::Decline));
@@ -732,9 +720,7 @@ impl Session {
             }
         };
         self.lan = Some(Lan { step });
-        if let Stage::Menu(stage) = self.stack.top_mut()
-            && let Some(screen) = stage.lan.as_mut()
-        {
+        if let Some(screen) = self.stack.lan_screen_mut() {
             match rows {
                 Rows::Seats(names) => screen.set_seats(names),
                 Rows::Hosts(found) => {
@@ -769,9 +755,7 @@ impl Session {
     /// The welcome has come: this machine's `self.net` is the race, and the launch is the
     /// ordinary one with the server's options (`Session::launch_race`).
     fn launch_lan_race(&mut self) {
-        if let Stage::Menu(stage) = self.stack.top_mut() {
-            stage.lan = None;
-        }
+        self.close_lan_screen();
         if let Err(e) = self.launch_race() {
             error!("cannot start the LAN race: {e:#}");
             self.end_lan();
