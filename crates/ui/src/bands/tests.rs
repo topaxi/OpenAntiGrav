@@ -53,6 +53,21 @@ fn a_window_of_the_grids_own_shape_or_wider_moves_nothing() {
     ] {
         assert_eq!(extra_rows(Space::PSP, viewport), 0.0, "{viewport:?}");
     }
+    // The default `psp` aspect (30:17) is the shape every source is shown at unless a player
+    // asks for another, and a 16:9 grid in it must not move either.
+    for space in [
+        Space::HD,
+        Space::PS2,
+        Space::VITA,
+        Space {
+            size: (1920.0, 1080.0),
+            display_aspect: 16.0 / 9.0,
+        },
+    ] {
+        for viewport in [(0.0, 0.0, 960.0, 544.0), (0.0, 0.0, 1440.0, 816.0)] {
+            assert_eq!(extra_rows(space, viewport), 0.0, "{space:?} {viewport:?}");
+        }
+    }
 }
 
 #[test]
@@ -83,19 +98,39 @@ fn chrome_moves_to_its_edge_and_content_stays() {
 }
 
 #[test]
-fn a_content_fill_in_the_footer_band_stays_with_its_table() {
+fn content_stays_unless_the_screen_says_its_footer_is_in_it() {
     let reach = reach(44.0);
-    // A full table's last rule, 252 of 272.
-    let mut rule = fill([0.0, 252.0, 240.0, 1.0]);
-    reach.content(&mut rule);
-    assert_eq!(rect_of(&rule), [0.0, 252.0, 240.0, 1.0]);
-    let mut prompt = text(254.0);
-    reach.content(&mut prompt);
-    assert_eq!(rect_of(&prompt)[1], 298.0);
-    // A heading high in the content is not chrome: it stays with what it heads.
-    let mut heading = text(10.0);
-    reach.content(&mut heading);
-    assert_eq!(rect_of(&heading)[1], 10.0);
+    // A full table's last rule, 252 of 272: it stays with its table either way.
+    for moves in [false, true] {
+        let mut rule = fill([0.0, 252.0, 240.0, 1.0]);
+        let mut prompt = text(254.0);
+        let mut heading = text(10.0);
+        for draw in [&mut rule, &mut prompt, &mut heading] {
+            if moves {
+                reach.content_with_footer(draw);
+            } else {
+                reach.content(draw);
+            }
+        }
+        assert_eq!(rect_of(&rule), [0.0, 252.0, 240.0, 1.0]);
+        assert_eq!(rect_of(&prompt)[1], if moves { 298.0 } else { 254.0 });
+        // A heading high in the content is not chrome: it stays with what it heads.
+        assert_eq!(rect_of(&heading)[1], 10.0);
+    }
+}
+
+#[test]
+fn an_appended_footer_goes_by_position_and_a_wholly_footer_list_goes_down() {
+    let reach = reach(44.0);
+    // HD's legend hangs a caption at the top beside its prompts at the bottom.
+    let mut legend = vec![text(10.0), text(254.0)];
+    reach.appended(&mut legend);
+    assert_eq!(rect_of(&legend[0])[1], -34.0);
+    assert_eq!(rect_of(&legend[1])[1], 298.0);
+    let mut photo = vec![text(212.0), text(242.0)];
+    reach.down(&mut photo);
+    assert_eq!(rect_of(&photo[0])[1], 256.0);
+    assert_eq!(rect_of(&photo[1])[1], 286.0);
 }
 
 #[test]

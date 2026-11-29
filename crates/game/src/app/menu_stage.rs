@@ -1144,10 +1144,9 @@ impl MenuStage {
             None
         };
         // The reset prompt is a footer prompt: it and its click rect move with the footer.
-        let reset = reset.map(|(mut draws, mut rect)| {
-            self.skin.reach().footer_draws(&mut draws);
-            rect[1] += self.skin.reach().extra;
-            (draws, rect)
+        let reset = reset.map(|(mut draws, rect)| {
+            self.skin.reach().appended(&mut draws);
+            (draws, self.skin.reach().moved(rect))
         });
         self.menu
             .set_reset_rect(reset.as_ref().map(|(_, rect)| *rect));

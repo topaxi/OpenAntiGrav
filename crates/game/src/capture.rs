@@ -891,7 +891,7 @@ pub fn run(
                 // (`main::menu_stage::footer::hd_nav`).
                 if let Some(legend) = nav_legend.as_ref().filter(|_| layout.is_hd()) {
                     let faces = oag_ui_screens::picker::FaceScales::default();
-                    list.extend(skin.reach().footer(legend.draw_gated(&faces, true)));
+                    list.extend(skin.reach().placed(legend.draw_gated(&faces, true)));
                 }
                 if !layout.is_hd() {
                     let (legend, ticker) = (nav_legend.as_ref(), ticker.as_ref());
@@ -908,7 +908,7 @@ pub fn run(
                         .and_then(|key| strings.get(&key));
                     if let (Some(ticker), Some(text)) = (ticker, description) {
                         list.extend(
-                            skin.reach().footer(
+                            skin.reach().placed(
                                 oag_ui_screens::campaign::footer::description_draws(
                                     ticker,
                                     text,

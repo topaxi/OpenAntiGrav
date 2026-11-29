@@ -19,6 +19,9 @@ use oag_display::space::Space;
 use crate::frontend::Draw;
 use crate::menu::{Frame, Layers};
 
+/// How much taller than the grid's display shape a viewport may be and still count as it.
+const SAME_SHAPE: f32 = 0.01;
+
 /// How far from an edge, as a fraction of the grid's height, content counts as chrome on a
 /// screen whose frame draws no mark there. **Chosen, not measured.**
 const FALLBACK_BAND: f32 = 0.12;
@@ -26,13 +29,14 @@ const FALLBACK_BAND: f32 = 0.12;
 /// Grid rows the `viewport` shows above the grid, and again below it, once `space`'s grid is
 /// fitted into it at `space.display_aspect`: zero on a viewport no taller than that shape.
 ///
-/// A viewport within one part in a thousand of the shape counts as the shape itself, so a
-/// window that is `480:272` up to rounding is drawn exactly as before.
+/// A viewport within [`SAME_SHAPE`] of the shape counts as the shape itself: the default `psp`
+/// aspect is 30:17, which is 0.7 % taller than the 16:9 grids of HD, Omega and the PS2, and
+/// those must be drawn exactly as before in it.
 #[must_use]
 pub fn extra_rows(space: Space, viewport: (f32, f32, f32, f32)) -> f32 {
     let (width, height) = (viewport.2.max(1.0), viewport.3.max(1.0));
     let aspect = width / height;
-    if aspect >= space.display_aspect * (1.0 - 1.0e-3) {
+    if aspect >= space.display_aspect * (1.0 - SAME_SHAPE) {
         return 0.0;
     }
     (space.size.1 * space.display_aspect / aspect - space.size.1) * 0.5
@@ -173,8 +177,23 @@ impl Reach {
         }
     }
 
-    /// Moves every draw of a footer appended after a screen's layers.
-    pub fn footer_draws(&self, draws: &mut [Draw]) {
+    /// [`Self::chrome`] over a list appended after a screen's layers: its footer, whose
+    /// legend may also hang a caption at the top (HD's `SCREEN TITLE`).
+    pub fn appended(&self, draws: &mut [Draw]) {
+        for draw in draws {
+            self.chrome(draw);
+        }
+    }
+
+    /// [`Self::appended`] on draws about to be appended.
+    #[must_use]
+    pub fn placed(&self, mut draws: Vec<Draw>) -> Vec<Draw> {
+        self.appended(&mut draws);
+        draws
+    }
+
+    /// Moves a list that is wholly the screen's footer down, whatever line each draw starts on.
+    pub fn down(&self, draws: &mut [Draw]) {
         if self.is_none() {
             return;
         }
@@ -185,11 +204,14 @@ impl Reach {
         }
     }
 
-    /// [`Self::footer_draws`] on draws about to be appended.
+    /// Where a `[x, y, width, height]` rect the screen's model computes is drawn once
+    /// [`Self::chrome`] has moved what is at its position: a click rect kept beside the draws.
     #[must_use]
-    pub fn footer(&self, mut draws: Vec<Draw>) -> Vec<Draw> {
-        self.footer_draws(&mut draws);
-        draws
+    pub fn moved(&self, [x, y, width, height]: [f32; 4]) -> [f32; 4] {
+        if self.is_none() {
+            return [x, y, width, height];
+        }
+        [x, y + self.shift_of(y), width, height]
     }
 
     fn shift_of(&self, top: f32) -> f32 {
