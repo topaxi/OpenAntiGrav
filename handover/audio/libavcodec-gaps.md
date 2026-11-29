@@ -50,9 +50,8 @@ and `docs/formats/bik.md`, "Audio packets".
   the build step - written but never run; the first nightly or release shows
   whether it holds.
 - **Web**: built (ADR-0107, `docs/tools/web.md`, "Codecs"): `oag_av.wasm`, loaded on
-  first use. Left: `pages.yml` installs `clang lld llvm` from Ubuntu's archive for it,
-  never run (Ubuntu 24.04's clang is 18 against wasi-sdk-34's LLVM 21 builtins; if
-  that link fails, install wasi-sdk's own clang); 2048's `.mp4` H.264 is not fed to
+  first use, built with the pinned wasi-sdk's own clang. Left: `pages.yml` has
+  not run it (only `act` syntax checks); 2048's `.mp4` H.264 is not fed to
   WebCodecs; pictures decode on the page's thread, not measured on a slow machine;
   Firefox and WebKit not run with it.
 - **NASM on gate hosts**: om has it; nobby needs it, else the ground truth holds

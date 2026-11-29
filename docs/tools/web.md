@@ -30,9 +30,8 @@ wasm32-unknown-unknown`; `OAG_WEB_TOOLCHAIN` overrides the name, and the
 script says which it wants), the `wasm-bindgen` CLI at the exact version
 `Cargo.lock` pins (`cargo install wasm-bindgen-cli --version <v>`; the script
 says which), `wasm-opt` from binaryen (any recent release; 130 is what CI
-pins), and for the codec module `clang` with `wasm-ld`, `llvm-ar` and `node`
-(the module's own build downloads the wasi-sdk sysroot and FFmpeg's tarball, both
-checked by hash; "Codecs"). The rest of the workspace stays on the pinned stable toolchain; the web
+pins), and `node` for the codec module, whose build downloads its own compiler
+(the wasi-sdk release) and FFmpeg's tarball, both checked by hash ("Codecs"). The rest of the workspace stays on the pinned stable toolchain; the web
 build has a target directory of its own, `target/web-threads`, because its
 flags rebuild `std` and every crate.
 
@@ -1465,9 +1464,11 @@ the tarball `crates/avcodec/build.rs` pins, configured for `wasm32` (`--target-o
 --arch=wasm32 --disable-asm --disable-pthreads`) with the decoders `atrac3p`,
 `binkaudio_dct`, `binkaudio_rdft`, `mpeg2video`, `ipu` and `bink`, and the desktop's shim
 `crates/avcodec/shim/oag_av.c`, linked as a WASI reactor against `wasi-libc` and
-compiler-rt from the wasi-sdk-34 release (SHA-256 pinned in the script). The compiler is
-the host's `clang`. A build takes about 40 s the first time, and `target/web-avcodec/cache`
-keeps it. `scripts/check-web-avcodec.mjs` then opens every decoder by name under Node,
+compiler-rt. The whole toolchain is the wasi-sdk-34 release for the host (clang 23,
+`wasm-ld`, `llvm-ar`, the builtins and the sysroot; SHA-256 per host pinned in the
+script), so a local build and `pages.yml`'s use the same compiler and the host needs
+none. The script unpacks 236 MB of the 192 MB download into `target/web-avcodec/wasi`.
+A build from empty caches took 43 s, and `target/web-avcodec/cache` keeps it. `scripts/check-web-avcodec.mjs` then opens every decoder by name under Node,
 and the build fails on one that does not open; configure ignores a misspelt
 `--enable-decoder` without a word. `scripts/build-web.sh` runs it and puts the module in
 `pkg/<hash>/`, inside the hash.

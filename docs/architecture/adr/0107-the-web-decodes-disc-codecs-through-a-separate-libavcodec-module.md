@@ -29,8 +29,8 @@ Measured 2026-11-29 ([web.md](../../tools/web.md), "Codecs"):
    module.**
    - It is the same pinned tarball, unmodified, and the same C shim
      (`crates/avcodec/shim/oag_av.c`), linked as a WASI reactor against `wasi-libc` and
-     compiler-rt from the pinned wasi-sdk-34 release. It is built with the host's `clang`;
-     no Emscripten.
+     compiler-rt. The whole toolchain, `clang` included, is the pinned wasi-sdk-34 release,
+     so local and CI builds use the same compiler; no Emscripten.
    - `scripts/build-web-avcodec.sh` builds it, and `scripts/build-web.sh` puts it under
      `pkg/<hash>/` with the glue it pairs with.
    - Keeping it apart leaves the game's module free of a C library, and lets a player
@@ -71,8 +71,8 @@ Measured 2026-11-29 ([web.md](../../tools/web.md), "Codecs"):
 - The landing page grows by `avcodec.js` (7,861 bytes). A title that needs a codec
   fetches 764,428 bytes more, uncompressed, once. HTTP caching serves the copy each
   worker realm loads.
-- Building the page needs `clang`, `wasm-ld` and `llvm-ar`, and downloads the wasi-sdk
-  sysroot (119 MB once, 94 MB unpacked for one target) and FFmpeg's tarball. The
+- Building the page downloads the wasi-sdk release (192 MB once, 236 MB unpacked of it)
+  and FFmpeg's tarball, and needs `node`. The
   `web-compile` check does not need them; publishing the page does.
 - Pictures decode on the page's thread. HD's 1080p Bink reel showed no frame gap over
   40 ms in headless Chromium on the development machine. A slower machine may drop frames
