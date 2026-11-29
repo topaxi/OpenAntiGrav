@@ -96,3 +96,81 @@ fn a_score_outside_a_zone_run_is_as_authored() {
     let got = placed(oag_hd::hud::ART, &eliminator);
     assert!(got.is_none_or(|(x, _)| x == 960.0), "{got:?}");
 }
+
+const ZONE_AND_SCORE: &str = r#"
+<Screen>
+<Text name="Zone"><Values font="HUD" align="left" vertalign="middle" x="100" y="40"/></Text>
+<Text name="Score"><Values ScaleX="1.3" ScaleY="1.5" font="HUD" align="left" vertalign="middle" x="960" y="140"/></Text>
+</Screen>
+"#;
+
+/// Every text a title's art draws for `readout`, with its anchor, the shadow copies included.
+fn texts(art: &'static oag_title::HudArt, readout: &Readout) -> Vec<(String, f32, Align)> {
+    let layout = Layout::from_xml(ZONE_AND_SCORE);
+    let strings = strings();
+    let cx = Context {
+        art,
+        template_digit: Some(three()),
+        ..context(&layout, &strings)
+    };
+    draw_list(&cx, readout)
+        .hud_text
+        .iter()
+        .filter_map(|draw| match draw.unstretched() {
+            Draw::Text { x, align, text, .. } => Some((text.clone(), *x, *align)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn zone_race(zone: u32) -> Readout {
+    Readout {
+        mode: oag_race::Mode::Zone,
+        zone,
+        ..Readout::blank()
+    }
+}
+
+/// A Zone run draws its `Score` from tick one and hangs it where it hangs from zone 1 on, so
+/// nothing jumps at the first step; the zone number waits for zone 1. A one-digit `0` is
+/// measured as one `3`. Fails if either gate goes back to `zone > 0`.
+#[test]
+fn a_zone_run_draws_its_score_before_the_first_zone() {
+    for (title, art) in [
+        ("pulse", oag_pulse::hud::ART),
+        ("pure", oag_pure::hud::ART),
+        ("hd", oag_hd::hud::ART),
+        ("omega", oag_omega::hud::ART),
+        ("2048", oag_2048::hud::ART),
+    ] {
+        let start = texts(art, &zone_race(0));
+        let score = start
+            .iter()
+            .rfind(|(text, ..)| text == "0")
+            .unwrap_or_else(|| panic!("{title}: no score at zone 0: {start:?}"));
+        assert!(
+            start.iter().all(|(text, ..)| text == "0"),
+            "{title}: more than the score at zone 0: {start:?}"
+        );
+        let later = texts(art, &zone_race(5));
+        assert!(later.iter().any(|(text, ..)| text == "5"), "{title}");
+        let later_score = later
+            .iter()
+            .rfind(|(text, ..)| text == "0")
+            .expect("a score at zone 5");
+        assert_eq!(score, later_score, "{title}: the score moves at the first zone");
+    }
+}
+
+/// The same `0` outside a Zone run stays off the screen: an Eliminator's or a race's `Score`
+/// is not this arm's.
+#[test]
+fn a_race_that_is_not_a_zone_run_draws_no_score_from_this_arm() {
+    for mode in [oag_race::Mode::SingleRace, oag_race::Mode::Eliminator] {
+        let readout = Readout {
+            mode,
+            ..Readout::blank()
+        };
+        assert!(texts(oag_hd::hud::ART, &readout).is_empty(), "{mode:?}");
+    }
+}
