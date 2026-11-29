@@ -27,8 +27,8 @@
 //!
 //! The container header is a different question from the codec and is read
 //! here, the way `.PMF`'s and `.IPF`'s are: see [`oag_video::bik`]'s own docs
-//! for why that is not the rejected category-2 case, and for what a file that
-//! has no `ffmpeg` to hand still knows about itself.
+//! for why that is not the rejected category-2 case, and for what a file
+//! still knows about itself without a decoder.
 
 use super::*;
 use log::warn;

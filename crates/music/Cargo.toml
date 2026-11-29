@@ -21,7 +21,7 @@ oag-title.workspace = true
 anyhow.workspace = true
 log.workspace = true
 # Wipeout HD's music is MP3, read and decoded in process. See the workspace
-# manifest for why this codec does not go through `ffmpeg` the way ATRAC3+ does.
+# manifest for why this codec does not go through `libavcodec` the way ATRAC3+ does.
 symphonia.workspace = true
 opus-rs.workspace = true
 # 2048's `.at9` and the Omega Collection's Wwise media are ATRAC9, decoded in
@@ -33,7 +33,7 @@ atrac9dec.workspace = true
 oag-io.workspace = true
 
 # ATRAC3+ and Bink audio in process (ADR-0101) on every native target: off for
-# wasm32 alone, which has no `ffmpeg` executable to fall back on either.
+# wasm32 alone.
 # `build.rs` reads the dependency.
 [target.'cfg(any(target_os = "linux", target_os = "android", target_os = "ios", target_os = "macos", target_os = "windows"))'.dependencies]
 oag-avcodec = { workspace = true, features = ["libavcodec"] }

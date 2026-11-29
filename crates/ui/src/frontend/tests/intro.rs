@@ -350,7 +350,7 @@ fn the_overlay_does_not_default_on_when_the_reel_has_a_picture() {
 /// A reel with no picture is left the way a Start press leaves it.
 ///
 /// It would otherwise be a black screen for as long as the movie runs, forty
-/// seconds for Pulse's intro, on a phone or any machine without `ffmpeg`.
+/// seconds for Pulse's intro, in a build or a browser that cannot decode it.
 #[test]
 fn a_reel_with_no_picture_is_skipped_straight_ahead() {
     let mut frontend = hd(20, false);

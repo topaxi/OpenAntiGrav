@@ -629,7 +629,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     if cli.race || cli.net.connect.is_some() || cli.net.online.is_some() {
         // `--prefetch` is a front-end thing, and saying so is better than
         // quietly doing nothing. `--race` exists to skip the boot sequence, and
-        // hanging its exit on ten minutes of `ffmpeg` would invert the one
+        // hanging its exit on a long conversion would invert the one
         // thing it is for.
         if cli.boot.prefetch {
             warn!(
