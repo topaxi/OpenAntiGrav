@@ -127,12 +127,7 @@ impl Drop for Pipe {
 ///
 /// No `ffmpeg`, a container [`packets::demux`] cannot read, or a file that
 /// cannot be written.
-pub(super) fn frame_store(
-    blob: &[u8],
-    key: &str,
-    cache_dir: &Path,
-    wanted: usize,
-) -> Result<FrameStore> {
+pub fn frame_store(blob: &[u8], key: &str, cache_dir: &Path, wanted: usize) -> Result<FrameStore> {
     if ffmpeg_missing() {
         bail!("ffmpeg is not on PATH, and this build decodes no movie without it");
     }
