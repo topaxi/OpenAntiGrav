@@ -358,7 +358,7 @@ impl NetPlay {
         // A recording of this room's race lists what the room listed, not what is on here.
         let listed = params.mods.clone();
         let find_race_mods =
-            oag_raceplay::race_mods::Finder(std::sync::Arc::new(move |_| Ok(listed.clone())));
+            oag_raceplay::race_mods::Finder(std::sync::Arc::new(move |_, _| Ok(listed.clone())));
         Ok(Options {
             track: server.track,
             team: server.team,

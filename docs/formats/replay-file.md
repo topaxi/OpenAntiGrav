@@ -62,20 +62,24 @@ table keeps its keys open (ADR-0087 decision 8).
 
 A rebuild mounts the recorded race's mods, not the watcher's switches
 ([ADR-0103](../architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md)'s
-entry and content hash, applied to a replay). `Header::race_mods` lists every mounted mod that can
-change the simulation: a simulation module, `tracks/*.track.toml`, `campaigns/*.toml`, `fallback/`
-entries or `[weapon-stats]` patches. A single-player race counts a `network-races = false` mod
-too (`oag.detonator-pulse`); an online room's recording lists what the room listed. The entry's
+entry and content hash, applied to a replay). A single-player recording's `Header::race_mods`
+lists each mounted mod that can change what a rebuild computes: `fallback/` entries or
+`[weapon-stats]` patches (a `network-races = false` mod too, `oag.detonator-pulse`), and a mod
+whose simulation module **ran**. A custom-track or campaign mod the race did not run, or a module
+that did not (an original campaign's race), is not listed, so removing one does not refuse an
+unrelated recording. An online room's recording lists what the room listed, tracks and campaigns
+included. The entry's
 **content hash is the identity** (`oag_game::mods::race_mods::content_hash`); the other fields are
 for a message. The load fills them (`Options::find_race_mods`, hashed on the load thread) and
 `Race::start_recording` writes them.
 
 **Rebuild** (`oag_game::mods::race_mods::mount_for_replay`: WATCH, an end menu's WATCH REPLAY
-(offered after a local race only), a dropped file or screenshot, `--from-png`): each listed entry is found by content hash among every installed mod,
-on or off, and mounted, with the mods that are on and change no race. A mod that is on, changes a
-race and is not listed is left out, since the recorded race ran without it. A network race's
-recording mounts them as the room did (`Layering::for_network`). The recorded simulation modules
-are searched in the same set. The player's switches are not written.
+(offered after a local race only), a dropped file or screenshot, `--from-png`): each listed entry
+is found by content hash among every installed mod, on or off, and mounted, with the mods that are
+on and change no load. A mod that is on, changes a load (fallback entries or `[weapon-stats]`) and
+is not listed is left out, since the recorded race ran without it. A network race's recording
+mounts them as the room did (`Layering::for_network`). The recorded simulation modules are
+searched in the same set. The player's switches are not written.
 
 **A listed mod that is not installed, or is another build** (another content hash, whatever its id
 and version say) **refuses the replay** before anything loads, naming the missing ids: the REPLAYS
@@ -83,7 +87,7 @@ row says `YOU LACK THE MOD: <ID>, ...` (the ids alone: the row's one line cuts a
 only the first of several fits in full), and a dropped file's notice says the same line. A header
 without the table mounts no race mod.
 
-Consequence: a mod is listed whether or not the race's mode reads it, so a Detonator replay
+Consequence: a mod that changes a load is listed whether or not the race's mode reads it, so a Detonator replay
 recorded with `oag.rebalance` on (an Eliminator patch) needs it installed too.
 
 Measured on Pulse PSP EU, `race_mod_join_ground_truth`: a LAN Eliminator joined with
