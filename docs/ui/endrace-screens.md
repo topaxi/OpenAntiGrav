@@ -381,6 +381,11 @@ countdown frame, wall time):
 | Before (main `ed56fb1ad`, three or four runs) | 1.12 to 1.17 s | 2.86 to 3.53 s |
 | After | 0.011 to 0.044 s | 0.048 to 0.065 s |
 
+On a Galaxy S21 (Android APK, Pulse PSP EU, the same circuit and flow by touch, 2026-11-30, one
+run each, times from the game's own log): **32.3 s** of loading screen when made to load, **51 ms**
+from the press to the first race frame over the half. The two menu launches of that circuit in the
+same sessions took 17 s (phone idle before) and 30 s.
+
 Headless frames run unthrottled; on screen the load also holds the loading screen's 15-frame fade
 (`oag_game::loading::FADE_FRAMES`), which is gone with it. The race itself is one frame of 20 ms
 (Pulse) and 65 ms (HD) on the frame thread: the race started and one frame warmed. One wait the loading screen used to hide: on a forked circuit the AI's speed plans are learned
