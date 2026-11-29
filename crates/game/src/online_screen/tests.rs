@@ -27,6 +27,7 @@ fn room(id: u32, owner: &str, members: u8, joinable: bool) -> RoomInfo {
         members,
         joinable,
         player_hosted: false,
+        missing: Vec::new(),
     }
 }
 
@@ -53,6 +54,29 @@ fn a_port_is_added_only_when_none_is_given() {
         "[::1]:x:60000",
         "a bad port is not taken for one"
     );
+}
+
+/// A room whose race mod this machine lacks is a row: dimmed, answering nothing, its line
+/// naming the mod.
+#[test]
+fn a_room_lacking_a_mod_is_dimmed_and_names_it() {
+    let mut lacking = room(2, "bob", 1, false);
+    lacking.player_hosted = true;
+    lacking.missing = vec![oag_replay::RaceMod {
+        id: "oag.rebalance".into(),
+        name: "Rebalance".into(),
+        version: "1.0.0".into(),
+        ..oag_replay::RaceMod::default()
+    }];
+    let mut screen = list(&[room(1, "ada", 1, true), lacking]);
+    assert_eq!(
+        screen.note(1),
+        Some("YOU LACK THE MOD: REBALANCE (OAG.REBALANCE)")
+    );
+    screen.step(1);
+    assert_eq!(screen.confirm(), Some(Event::Leave(0)), "the first joins");
+    screen.step(1);
+    assert_eq!(screen.confirm(), None, "the dimmed one answers nothing");
 }
 
 #[test]

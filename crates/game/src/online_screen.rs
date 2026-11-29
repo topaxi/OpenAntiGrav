@@ -91,13 +91,18 @@ pub fn room_label(room: &RoomInfo, strings: &StringTable) -> String {
 }
 
 /// The line under the title while the cursor is on a room: its circuit, class and mode, what
-/// the PLAYER-HOSTED mark means, or why the room cannot be joined.
+/// the PLAYER-HOSTED mark means, or why the room cannot be joined (the mods it needs and this
+/// machine lacks, by name).
 #[must_use]
 pub fn room_line(
     room: &RoomInfo,
     strings: &StringTable,
     track_name: &dyn Fn(&str) -> Option<String>,
 ) -> String {
+    if !room.missing.is_empty() {
+        let absent: Vec<_> = room.missing.iter().collect();
+        return crate::lan_list::missing_line(&absent, strings);
+    }
     if !room.joinable {
         return say(
             strings,
@@ -399,6 +404,7 @@ pub fn room_info(
         members: 0,
         joinable: true,
         player_hosted: false,
+        missing: Vec::new(),
     };
     room_line(&info, strings, track_name)
 }

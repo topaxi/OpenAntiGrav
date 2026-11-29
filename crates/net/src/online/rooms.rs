@@ -14,6 +14,8 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
+use oag_replay::RaceMod;
+
 use crate::discovery::{Compat, Local, differs, mountable};
 use crate::race_mods::missing;
 use crate::wire::board::Board;
@@ -367,14 +369,24 @@ impl Rooms {
         }
     }
 
-    /// The mods a player host lists that `id` has not installed, by name; `None` when the
-    /// refusal is not about those.
+    /// The mods a player host lists that `id` has not installed, none for a server room.
+    fn lacked(&self, id: ClientId, title: &str, host: Option<ClientId>) -> Vec<RaceMod> {
+        let hosted = host.and_then(|host| self.edition_of(host, title));
+        let (Some(hosted), Some(theirs)) = (hosted, self.edition_of(id, title)) else {
+            return Vec::new();
+        };
+        missing(&hosted.mods, &theirs.installed)
+            .into_iter()
+            .cloned()
+            .collect()
+    }
+
+    /// [`Self::lacked`] by name, `None` when the refusal is not about those.
     fn missing_mods(&self, id: ClientId, title: &str, host: Option<ClientId>) -> Option<String> {
-        let hosted = self.edition_of(host?, title)?;
-        let theirs = self.edition_of(id, title)?;
-        let names: Vec<String> = missing(&hosted.mods, &theirs.installed)
+        let names: Vec<String> = self
+            .lacked(id, title, host)
             .iter()
-            .map(|m| m.label())
+            .map(RaceMod::label)
             .collect();
         (!names.is_empty()).then(|| names.join(", "))
     }
@@ -495,26 +507,40 @@ impl Rooms {
         Ok(())
     }
 
-    /// The rooms `id` may see: only ones in a title it can race.
+    /// The rooms `id` may see: the ones in a title it can race, and a player-hosted one it
+    /// could race but for mods it has not installed, listed with them and not joinable.
     #[must_use]
     pub fn list(&self, id: ClientId) -> Vec<RoomInfo> {
         self.rooms
             .iter()
-            .filter(|r| self.can_race(id, &r.settings.title, Self::host_of(r)))
-            .map(|r| RoomInfo {
-                id: r.id,
-                owner: r
-                    .members
-                    .first()
-                    .and_then(|m| self.people.get(&m.client))
-                    .map(|p| p.name.clone())
-                    .unwrap_or_default(),
-                settings: r.settings.clone(),
-                members: u8::try_from(r.members.len()).unwrap_or(u8::MAX),
-                joinable: r.stage == Stage::Open
-                    && r.members.len() < usize::from(r.settings.max_players)
-                    && !self.is_banned(r, id),
-                player_hosted: r.hosted,
+            .filter_map(|r| {
+                let title = &r.settings.title;
+                let host = Self::host_of(r);
+                let missing = match self.mismatch(id, title, host) {
+                    None => Vec::new(),
+                    // Nothing to name when the content differs for another reason.
+                    Some(Compat::OtherContent) => {
+                        Some(self.lacked(id, title, host)).filter(|lacked| !lacked.is_empty())?
+                    }
+                    Some(_) => return None,
+                };
+                Some(RoomInfo {
+                    id: r.id,
+                    owner: r
+                        .members
+                        .first()
+                        .and_then(|m| self.people.get(&m.client))
+                        .map(|p| p.name.clone())
+                        .unwrap_or_default(),
+                    settings: r.settings.clone(),
+                    members: u8::try_from(r.members.len()).unwrap_or(u8::MAX),
+                    joinable: missing.is_empty()
+                        && r.stage == Stage::Open
+                        && r.members.len() < usize::from(r.settings.max_players)
+                        && !self.is_banned(r, id),
+                    player_hosted: r.hosted,
+                    missing,
+                })
             })
             .collect()
     }
