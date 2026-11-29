@@ -21,6 +21,7 @@ window within 1 % of the grid's display shape counts as that shape: the default 
 | The frame's marks, a screen's title, the footer legend, ticker and prompts | move to the top or bottom edge by where they sit |
 | The footer prompts an XML screen draws among its own widgets (end-race, campaign, pickers) | move down (`Layers::footer_in_body`) |
 | Content: lists, tables, panels, craft previews, headlines | stay where the grid put them |
+| A loading screen drawn from a layout file (HD, Omega, 2048, a mod track's) | the elements the file marks `edge = "top"` or `"bottom"` move to that edge ([screen-layout.md](../formats/screen-layout.md)) |
 
 The chrome lines come from the frame itself: the bottom of the marks hung on the grid's top edge,
 and the top of those in its lower half (`Frame::content_bottom`, 236 of 272 on Pulse). A screen
@@ -40,7 +41,7 @@ hit-test against their own model do not move.
 
 The shift is applied by `Layers::flatten`/`zoomed` once `Skin::set_reach` has said what the window
 is: `MenuStage::render`, the end-race runtime, the loading screen, the disc chooser and the
-headless `--menu-page` captures set it. The race load's [fly-by panel](../gameplay/race-intro.md)
+headless `--menu-page` captures set it (the loading screen through `Screen::draw_list_in`). The race load's [fly-by panel](../gameplay/race-intro.md)
 uses the same `extra_rows` with its own split into two bars, and the loading wave is drawn in a
 viewport of the screen's shape flush with the bottom (`bottom_viewport`).
 
@@ -72,13 +73,13 @@ chrome is on them. "Boxed": a band the screen does not draw in.
 | HD: menus, pickers, campaign | backdrop fills, widgets boxed | chrome on the safe-area edges (the black above the Fury cloud is its art: `--fury-tint 0` leaves a plain black window) |
 | Omega: menus, pickers, campaign | backdrop fills, widgets boxed | fills |
 | 2048: this build's menu pages (black) | boxed (invisible) | title on the top edge |
-| Loading screens of every title | boxed | background fills; the Pulse wave on the bottom edge |
+| Loading screens: Pulse, Pure | boxed | background fills; the Pulse wave on the bottom edge |
+| Loading screens: HD, Omega, 2048 (laid out from a file) | boxed (HD's black ground hides it, its chrome centred) | background fills; the title and rule on the top edge, the lower rule and wait lines (2048: the meter) on the bottom |
 | Disc chooser | boxed | fills |
 | Pause screens of HD, Omega and Pure | centred panel over a full-window dim | unchanged, nothing at the edges to move |
 | HD end-race, 2048 end-race touch pages | centred card | unchanged |
 | End of a race on Pure and Omega (this build's results board) | centred panel over a full-window race | unchanged |
 | 2048's disc front end (`TitleScreen`, `GameModeChoice`) | boxed | **still boxed** |
-| HD and Omega laid-out loading screens' own chrome | centred | background fills; the chrome stays centred |
 | Pulse boot screens and Language Selection | black on black | unchanged |
 | Boot intro movies | letterboxed video | unchanged: filling would crop the picture |
 
@@ -90,6 +91,10 @@ run past their footer, and a Pulse split rewards panel clips a five-digit loyalt
 - `oag-game taller_window_ground_truth` (disc-backed): the Pulse results' top bar and footer at
   4:3 sit where they sit at 480:272, and the live main menu and results over a finished race reach
   the edges.
+- `taller_window_ground_truth`: HD's two loading rules sit as far from the edges at 4:3 as at
+  16:9. `oag-hud loading_layout::tests` pins which elements each shipped file marks.
+- The HD, Omega and 2048 loading screens (and 2048's event-card load) are identical to the build
+  before the change at 960x540 and 960x544.
 - `oag-ui bands::tests`: no 16:9 or 30:17 grid moves in either shape's default viewport.
 - Pixel diff against the build before the change, same fresh profile for both: 59 of 59 census
   pages identical at 960x544, and 32 of 32 HD, Omega and PS2 pages identical at 960x540.
