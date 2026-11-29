@@ -556,42 +556,75 @@ impl Confined {
     }
 }
 
-/// A look drag pressed near the right edge, with `window` and the platform
-/// under it ready for more travel and 20 px of it already spent.
-fn confined_drag() -> (Window, Confined) {
+/// A drag of `button` pressed near the right edge, with `window` and the
+/// platform under it ready for more travel and 20 px of it already spent.
+fn confined_drag(button: MouseButton) -> (Window, Confined) {
     let mut window = Window::default();
     window.set_free_look(true);
     let mut platform = Confined { cursor: (0.0, 0.0) };
     platform.move_to(&mut window, (700.0, 300.0));
     window.take();
-    window.button(MouseButton::Left, ElementState::Pressed);
+    window.button(button, ElementState::Pressed);
     platform.hand(&mut window, 20.0);
     assert!(window.drag_lock());
-    assert_eq!(window.take().drag, (20.0, 0.0));
+    window.take();
     (window, platform)
 }
 
 #[test]
-fn a_confined_drag_keeps_turning_past_the_edge() {
-    let (mut window, mut platform) = confined_drag();
-    let mut turned = 0.0;
-    for _ in 0..40 {
-        let mut warped = None;
-        window.recentre(Confined::CENTRE, |to| {
-            warped = Some(to);
-            true
-        });
-        // Motion the platform already had queued when it was asked.
-        platform.hand(&mut window, 10.0);
-        if let Some(to) = warped {
-            platform.move_to(&mut window, to);
+fn a_confined_look_or_pan_keeps_going_past_the_edge() {
+    for button in [MouseButton::Left, MouseButton::Middle] {
+        let (mut window, mut platform) = confined_drag(button);
+        let mut travel = (0.0, 0.0);
+        for _ in 0..40 {
+            let mut warped = None;
+            window.recentre(Confined::CENTRE, |to| {
+                warped = Some(to);
+                true
+            });
+            // Motion the platform already had queued when it was asked.
+            platform.hand(&mut window, 10.0);
+            if let Some(to) = warped {
+                platform.move_to(&mut window, to);
+            }
+            platform.hand(&mut window, 40.0);
+            let tick = window.take();
+            let (moved, other) = if button == MouseButton::Middle {
+                (tick.pan, tick.drag)
+            } else {
+                (tick.drag, tick.pan)
+            };
+            assert_eq!(other, (0.0, 0.0), "{button:?}");
+            travel = (travel.0 + moved.0, travel.1 + moved.1);
         }
-        platform.hand(&mut window, 40.0);
-        turned += window.take().drag.0;
+        // Every pixel of the hand's travel, many windows wide, and none of
+        // the re-centring's own.
+        assert_eq!(travel, (40.0 * 50.0, 0.0), "{button:?}");
     }
-    // Every pixel of the hand's travel, many windows wide, and none of the
-    // re-centring's own.
-    assert_eq!(turned, 40.0 * 50.0);
+}
+
+#[test]
+fn a_cursor_is_sent_to_the_middle_of_what_is_on_screen() {
+    let screen = Some(((0, 0), (1920, 1080)));
+    let at = |window_at| visible_middle((1440, 816), window_at, screen);
+    assert_eq!(at(Some((0, 0))), (720.0, 408.0));
+    // Off to the right: 620 px of it show.
+    assert_eq!(at(Some((1300, 0))), (310.0, 408.0));
+    // Off the top left: what shows starts 1000 px and 200 px into it.
+    assert_eq!(at(Some((-1000, -200))), (1220.0, 508.0));
+    // A second monitor's place is on the desktop, not in the window.
+    let right = Some(((1920, 0), (1920, 1080)));
+    assert_eq!(
+        visible_middle((1440, 816), Some((2000, 100)), right),
+        (720.0, 408.0)
+    );
+    // Nothing to go by.
+    assert_eq!(at(None), (720.0, 408.0));
+    assert_eq!(at(Some((5000, 0))), (720.0, 408.0));
+    assert_eq!(
+        visible_middle((1440, 816), Some((1300, 0)), None),
+        (720.0, 408.0)
+    );
 }
 
 #[test]
@@ -609,11 +642,11 @@ fn a_re_centring_is_asked_for_only_while_a_confined_drag_is_off_centre() {
     idle.cursor_moved(700.0, 300.0);
     assert_eq!(ask(&mut idle, true), 0, "no drag");
 
-    let (mut window, _) = confined_drag();
+    let (mut window, _) = confined_drag(MouseButton::Left);
     window.set_locked(true);
     assert_eq!(ask(&mut window, true), 0, "locked");
 
-    let (mut window, mut platform) = confined_drag();
+    let (mut window, mut platform) = confined_drag(MouseButton::Left);
     assert_eq!(ask(&mut window, false), 1);
     assert_eq!(ask(&mut window, true), 2, "a refused move is not awaited");
     assert_eq!(ask(&mut window, true), 2, "one move at a time");
@@ -624,7 +657,7 @@ fn a_re_centring_is_asked_for_only_while_a_confined_drag_is_off_centre() {
     platform.hand(&mut window, 20.0);
     assert_eq!(ask(&mut window, true), 3);
 
-    let (mut window, mut platform) = confined_drag();
+    let (mut window, mut platform) = confined_drag(MouseButton::Left);
     platform.move_to(&mut window, Confined::CENTRE);
     assert_eq!(ask(&mut window, true), 3, "already there");
 }

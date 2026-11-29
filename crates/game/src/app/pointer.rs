@@ -74,6 +74,31 @@ const DRAG_THRESHOLD: f32 = 12.0;
 /// click.
 const MOUSE_DRAG_THRESHOLD: f32 = 4.0;
 
+/// The middle of the part of a window of `size` that is on its monitor, in
+/// window pixels: where [`Window::recentre`] can send a confined cursor.
+/// The server clamps a move to somewhere off the screen, so its event would
+/// never arrive where it was asked for. `window_at` is the window's content
+/// and `monitor` the monitor's position and size, both on the desktop; the
+/// plain middle where either is unknown or they do not overlap.
+pub(crate) fn visible_middle(
+    size: (u32, u32),
+    window_at: Option<(i32, i32)>,
+    monitor: Option<((i32, i32), (u32, u32))>,
+) -> (f32, f32) {
+    let middle = |at: i32, length: u32, from: i32, span: u32| {
+        let start = i64::from(at).max(i64::from(from));
+        let end = (i64::from(at) + i64::from(length)).min(i64::from(from) + i64::from(span));
+        (end > start).then(|| (start + end) / 2 - i64::from(at))
+    };
+    let seen = window_at.zip(monitor).and_then(|(at, (from, span))| {
+        middle(at.0, size.0, from.0, span.0).zip(middle(at.1, size.1, from.1, span.1))
+    });
+    match seen {
+        Some((x, y)) => (x as f32, y as f32),
+        None => ((size.0 / 2) as f32, (size.1 / 2) as f32),
+    }
+}
+
 /// The window's pointer state, accumulated between ticks.
 #[derive(Debug, Default)]
 pub(crate) struct Window {
