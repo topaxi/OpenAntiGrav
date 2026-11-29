@@ -2,8 +2,9 @@
 
 ## Status
 
-Accepted (maintainer's request, 2026-11-29). Amends
-[ADR-0066](0066-the-menu-is-the-disc-plus-mods.md) decisions 1 to 3; the rest stands.
+Proposed (2026-11-29). Would amend [ADR-0066](0066-the-menu-is-the-disc-plus-mods.md)
+decisions 1 to 3; the rest stands. The maintainer asked for the menu; the mechanism is not
+yet reviewed.
 
 ## Context
 
@@ -13,10 +14,10 @@ built-in `oag-extras` mod. BENCHMARK and LICENCES are ours. Pulse's disc has an
 Pure's disc has no such row, and its flat list showed both inline. The maintainer asked for
 Pure to hold them behind EXTRAS, as Pulse does.
 
-A row attached by a mod cannot do this. The EXTRAS page's BENCHMARK and LICENCES count as
-present (`only_if_missing`) only when the page is reachable before any mod merges, so an
-EXTRAS row from `oag-extras` would show both twice. The mod format also has no way to say
-which titles a row is for, and "flat list" would take in 2048.
+A row attached by a mod does not do this. An EXTRAS row from `oag-extras` would not make the
+mod's own BENCHMARK and LICENCES rows skip (`only_if_missing`): the set of rows already
+present is taken before any mod merges (`Definition::build`). The mod format also has no way
+to say which titles a row is for, and "flat list" would take in 2048.
 
 ## Decision
 
