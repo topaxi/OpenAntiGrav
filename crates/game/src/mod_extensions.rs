@@ -225,6 +225,22 @@ pub fn attach(
     });
 }
 
+/// [`attach`] for a replay: the load thread searches the mods its rebuild mounts
+/// ([`crate::mods::Mods::replay_set`] of `listed`), on or off, for the recorded modules.
+pub fn attach_listed(
+    options: &mut oag_raceplay::Options,
+    switches: &crate::settings::Mods,
+    picks: &ModSettings,
+    listed: &[oag_replay::RaceMod],
+) {
+    let (switches, picks, listed) = (switches.clone(), picks.clone(), listed.to_vec());
+    options.find_extensions = Some(oag_raceplay::extensions::Finder(Arc::new(move || {
+        let mods = crate::mods::Mods::load(&switches).map_err(|e| format!("{e:#}"))?;
+        let mounted = mods.replay_set(&listed).map_err(|e| e.to_string())?;
+        Ok(sources_with(mounted, &picks))
+    })));
+}
+
 /// The dev overlay's `mods` block for `race`, `None` in a race with no simulation mod.
 #[must_use]
 pub fn readout(race: &oag_raceplay::Race) -> Option<oag_present::perf::mods::Readout> {

@@ -197,6 +197,40 @@ type = "string"
 [types.active_mod.version]
 type = "string"
 
+# A race-changing mod the race ran, by content (docs/formats/replay-file.md, "Race mods"). Absent
+# for a race with none. The sha256 is the mod's identity; the other keys are for a message.
+[types.race_mod]
+type = "table"
+
+[types.race_mod.sha256]
+type = "string"
+pattern = "^[0-9a-f]{64}$"
+
+[types.race_mod.picks]
+type = "array"
+itemtype = "types.pick"
+
+[types.race_mod.id]
+type = "string"
+
+[types.race_mod.name]
+type = "string"
+
+[types.race_mod.version]
+type = "string"
+
+[types.race_mod.authors]
+type = "array"
+itemtype = "string"
+
+[types.race_mod.repository]
+type = "string"
+
+# One simulation option pick: its row and the value chosen.
+[types.pick]
+type = "array"
+itemtype = "integer"
+
 [elements]
 
 [elements.toml-schema]
@@ -271,4 +305,10 @@ optional = true
 [elements.active_mods]
 type = "array"
 itemtype = "types.active_mod"
+optional = true
+
+# The race-changing mods, which a rebuild mounts.
+[elements.race_mods]
+type = "array"
+itemtype = "types.race_mod"
 optional = true

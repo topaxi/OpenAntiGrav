@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use super::{Run, drive_with, pulse, text};
+use super::{Run, drive_again, drive_with, pulse, text};
 
 const ID: &str = "oag.detonator-pulse";
 
@@ -119,9 +119,9 @@ fn a_mod_that_is_also_a_texture_pack_moves_the_mode_row_live() {
     assert_eq!(offered, [true, false, true], "on, off, on again");
 }
 
-/// A race of `mode` driven from the menus, quit, the mod switched off on the MODS page and the
+/// A race of `mode` driven from the menus, quit, `switched` turned off on the MODS page and the
 /// recording watched, all in one session; `then` is what happens after WATCH.
-fn watched_with_the_mod_off(tag: &str, mode: &str, then: &str) -> Option<Run> {
+fn watched_with_a_mod_off(tag: &str, mode: &str, switched: &str, then: &str) -> Option<Run> {
     let (image, root) = (pulse()?, official()?);
     let script = format!(
         "boot; select racebox; press cross; until page=race; set race.mode={mode}; \
@@ -129,7 +129,7 @@ fn watched_with_the_mod_off(tag: &str, mode: &str, then: &str) -> Option<Run> {
          until screen.id=ship-select; press cross; until stage=race within 4000; \
          ticks 280; hold cross 120; escape; until page=pause within 100; \
          select pause_quit; press cross; until page=main within 600; \
-         select mods; press cross; until page=mods; select {ID}; press square; ticks 5; \
+         select mods; press cross; until page=mods; select {switched}; press square; ticks 5; \
          press circle; until page=main; \
          select replays; press cross; until page=replays; ticks 30; \
          select watch_replay; press cross; {then}"
@@ -146,19 +146,8 @@ fn watched_with_the_mod_off(tag: &str, mode: &str, then: &str) -> Option<Run> {
     Some(run)
 }
 
-/// A Detonator race driven from the menus is recorded with the mod in its header, and watching
-/// it after the MODS page has switched the mod off in the same session says which mod is
-/// missing on the file's row.
-#[test]
-#[ignore = "needs a disc image in data/images/ and the official-mods submodule"]
-fn a_detonator_replay_watched_with_its_mod_off_names_the_mod() {
-    let Some(run) = watched_with_the_mod_off(
-        "mods-replay",
-        "detonator",
-        "until page=replays within 900; ticks 5",
-    ) else {
-        return;
-    };
+/// The one recording `run` kept.
+fn recording(run: &Run) -> oag_replay::Replay {
     let auto = run.profile.join("data/oag/replays/auto");
     let file = std::fs::read_dir(&auto)
         .expect("the race was kept")
@@ -166,32 +155,75 @@ fn a_detonator_replay_watched_with_its_mod_off_names_the_mod() {
         .expect("one recording")
         .expect("readable")
         .path();
-    let replay = oag_replay::Replay::from_bytes(&std::fs::read(file).expect("the recording"))
-        .expect("it reads back");
+    oag_replay::Replay::from_bytes(&std::fs::read(file).expect("the recording"))
+        .expect("it reads back")
+}
+
+/// A Detonator race driven from the menus is recorded with the mod's content hash in its header,
+/// and watching it after the MODS page has switched the mod off in the same session mounts it
+/// again: the race plays to its end. A machine without the mod is told its name instead.
+#[test]
+#[ignore = "needs a disc image in data/images/ and the official-mods submodule"]
+fn a_detonator_replay_watched_with_its_mod_off_mounts_it_and_without_it_names_it() {
+    let Some(run) = watched_with_a_mod_off(
+        "mods-replay",
+        "detonator",
+        ID,
+        "until replay=ended within 4000; ticks 5",
+    ) else {
+        return;
+    };
+    let replay = recording(&run);
     assert!(
         replay
             .header
-            .active_mods
+            .race_mods
             .iter()
-            .any(|m| m.id == ID && !m.version.is_empty()),
+            .any(|m| m.id == ID && m.hash != [0; 32]),
         "{:?}",
-        replay.header.active_mods
+        replay.header.race_mods
+    );
+    assert_eq!(
+        text(run.last(), &["notice"]),
+        None,
+        "the mounted mod is not reported as missing: {}",
+        run.last()
     );
 
-    let why = (run.last().pointer("/screen/rows/0/values/0/unavailable"))
+    let none = oag_testdata::scratch::dir("drive-mods-replay-none");
+    let image = pulse().expect("found above");
+    let again = drive_again(
+        run,
+        &image,
+        "boot; select replays; press cross; until page=replays; ticks 30; \
+         select watch_replay; press cross; ticks 5",
+        &[("OAG_MODS", none.to_str().expect("a UTF-8 path"))],
+    );
+    assert!(again.output.status.success(), "{}", again.why_not_success());
+    let why = (again.last().pointer("/screen/rows/0/values/0/unavailable"))
         .and_then(Value::as_str)
-        .unwrap_or_else(|| panic!("the row is not dimmed: {}\n{}", run.last(), run.stderr()));
-    assert!(why.starts_with(&format!("missing {ID} ")), "{why}");
+        .unwrap_or_else(|| {
+            panic!(
+                "the row is not dimmed: {}\n{}",
+                again.last(),
+                again.stderr()
+            )
+        });
+    assert!(
+        why.starts_with("YOU LACK THE MOD: OAG.DETONATOR-PULSE"),
+        "{why}"
+    );
 }
 
-/// A recording that still loads with the mod off (a Time Trial needs none of its entries) plays,
-/// and the viewer opens saying which mod is missing.
+/// A mod that changes no race is not mounted over the player's switch: the recording still
+/// plays, and the viewer says which mod differs as it opens.
 #[test]
 #[ignore = "needs a disc image in data/images/ and the official-mods submodule"]
-fn a_replay_that_still_loads_without_a_mod_says_so_as_the_viewer_opens() {
-    let Some(run) = watched_with_the_mod_off(
+fn a_replay_watched_with_a_mod_that_changes_no_race_off_says_so_as_the_viewer_opens() {
+    let Some(run) = watched_with_a_mod_off(
         "mods-replay-plays",
         "time_trial",
+        "oag.remix",
         "until replay=playing within 4000; ticks 5",
     ) else {
         return;
@@ -199,7 +231,7 @@ fn a_replay_that_still_loads_without_a_mod_says_so_as_the_viewer_opens() {
     let notice = text(run.last(), &["notice"])
         .unwrap_or_else(|| panic!("no notice: {}\n{}", run.last(), run.stderr()));
     assert!(
-        notice.starts_with(&format!("mods differ from the recording: missing {ID} ")),
+        notice.starts_with("mods differ from the recording: missing oag.remix "),
         "{notice}"
     );
 }

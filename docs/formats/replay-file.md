@@ -54,8 +54,48 @@ table keeps its keys open (ADR-0087 decision 8).
 | `[setup]` | the resolved launch request (`oag_replay::header::Setup`): mode, class, track, team, hull variant, skin, opponent teams, opponents, people, views, lap/weapon/Eliminator overrides, add-on campaign, Zone model. Written by `Race::start_recording` from the request the race was loaded with, so no caller can forget it |
 | `[[mods]]` | the simulation modules the race ran, in the order they ran (`oag_replay::header::ModUse`): `id`, `version`, `module` (path in the mod), `sha256` (of the module's bytes), `abi`, `revision`, `state_bytes`, `picks` (the player's `sim` picks by row). Absent for a vanilla race. A rebuild runs exactly these and `apply_recorded` refuses a missing module, another build, another layout or other picks by name ([wasm-extensions](../architecture/wasm-extensions/determinism-and-state.md#replays)) |
 | `[[active_mods]]` | every mod that was on for the race, in load order: `id`, `version`. Absent for a race with none. See "Active mods" |
+| `[[race_mods]]` | the mods that change the race, by content (`oag_replay::RaceMod`, the entry a network room lists): `sha256`, `picks` (`[row, value]` pairs), `id`, `name`, `version`, `authors`, `repository`. A rebuild mounts exactly these. Absent for a race with none. See "Race mods" |
 | `[ghost]` | the lap a file's ghost is; never present in the file of a race that ran a simulation module |
 | `[fork]` | read, never yet written (stage 7): `tick`, `offered_at`, `seats`, `parent_build`, `parent_hash` |
+
+## Race mods
+
+A rebuild mounts the recorded race's mods, not the watcher's switches
+([ADR-0103](../architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md)'s
+entry and content hash, applied to a replay). A single-player recording's `Header::race_mods`
+lists each mounted mod that can change what a rebuild computes: `fallback/` entries or
+`[weapon-stats]` patches (a `network-races = false` mod too, `oag.detonator-pulse`), and a mod
+whose simulation module **ran**. A custom-track or campaign mod the race did not run, or a module
+that did not (an original campaign's race), is not listed, so removing one does not refuse an
+unrelated recording. An online room's recording lists what the room listed, tracks and campaigns
+included. The entry's
+**content hash is the identity** (`oag_game::mods::race_mods::content_hash`); the other fields are
+for a message. The load fills them (`Options::find_race_mods`, hashed on the load thread) and
+`Race::start_recording` writes them.
+
+**Rebuild** (`oag_game::mods::race_mods::mount_for_replay`: WATCH, an end menu's WATCH REPLAY
+(offered after a local race only), a dropped file or screenshot, `--from-png`): each listed entry
+is found by content hash among every installed mod, on or off, and mounted, with the mods that are
+on and change no load. A mod that is on, changes a load (fallback entries or `[weapon-stats]`) and
+is not listed is left out, since the recorded race ran without it. A network race's recording
+mounts them as the room did (`Layering::for_network`). The recorded simulation modules are
+searched in the same set. The player's switches are not written.
+
+**A listed mod that is not installed, or is another build** (another content hash, whatever its id
+and version say) **refuses the replay** before anything loads, naming the missing ids: the REPLAYS
+row says `YOU LACK THE MOD: <ID>, ...` (the ids alone: the row's one line cuts at the edge, and
+only the first of several fits in full), and a dropped file's notice says the same line. A header
+without the table mounts no race mod.
+
+Consequence: a mod that changes a load is listed whether or not the race's mode reads it, so a Detonator replay
+recorded with `oag.rebalance` on (an Eliminator patch) needs it installed too.
+
+Measured on Pulse PSP EU, `race_mod_join_ground_truth`: a LAN Eliminator joined with
+`oag.rebalance` off replays on the joiner's machine bit-exact over every stored hash (893 ticks,
+the patched values read back); rebuilt from the watcher's switches instead, the same file
+desynchronises at tick 660. `drive_ground_truth::mod_fallback_switch`: a Detonator race recorded
+with `oag.detonator-pulse` on plays to its end with the mod switched off, and a machine without it
+is refused by id.
 
 ## Active mods
 
@@ -69,10 +109,12 @@ it. The list travels the way the enabled mods' entries do (ADR-0100): the compos
 registers it at start and on every MODS page switch (`oag_game::mods::ForLoads`,
 `oag_source::layers::register_enabled`), and the load takes its title's share.
 
-**It decides nothing about validity** (the stored hashes do, ADR-0055). A rebuild
+**It decides nothing about validity** (the stored hashes do, ADR-0055, and "Race mods" above
+what is mounted). A rebuild
 (`Options::apply_replay`, so the viewer, WATCH, a dropped or named file and `--from-png`) compares
-the list with the mods on now, and `oag_replay::ActiveMod::differences` names each difference,
-mod first:
+the list with the mods it mounts, and `oag_replay::ActiveMod::differences` names each difference,
+mod first. With the race mods mounted from the header, what differs is a mod that changes no race
+(`oag.remix` turned off since):
 
 - `missing <id> <version>`: in the recording, not on now;
 - `extra <id> <version>`: on now, not in the recording;
@@ -91,12 +133,9 @@ Where it shows:
 An online room's recording is rebuilt as a network race (`apply_replay` sets `Options::network`),
 so a single-player mod it never mounted is not reported as extra.
 
-Measured on Pulse PSP EU with `oag.detonator-pulse` 1.0.0: a Detonator race driven from the menus
-wrote the mod into its header; switched off on the MODS page and watched in the same session, the
-row said `missing oag.detonator-pulse 1.0.0` and the load failed on the mod's missing layout files,
-not on a hash (`drive_ground_truth::mod_fallback_switch`,
-`detonator_ground_truth::a_pulse_detonator_replay_names_the_mod_it_is_missing`). A Time Trial
-recorded with the mod on still loads with it off, and plays under the notice.
+Measured on Pulse PSP EU: a Time Trial watched after `oag.remix` was switched off plays under the
+notice (`drive_ground_truth::mod_fallback_switch`). `detonator_ground_truth::a_pulse_detonator_replay_names_the_mod_it_is_missing`
+covers the load's own failure when a rebuild is run with nothing mounted.
 
 **Not covered**: a player's `overrides/<title>/` directory and a `--menu` file's stale switches are
 not in the list. Records say nothing about mods

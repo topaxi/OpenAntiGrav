@@ -1141,7 +1141,7 @@ fn a_dropped_screenshot_opens_the_viewer_on_its_tick_and_a_refused_one_says_why(
     assert!(seen[1].contains("INPUT STREAM"), "{}", seen[1]);
     if let Some(name) = modded_names.first() {
         assert!(
-            seen[2].contains(name.as_str()),
+            seen[2].to_lowercase().contains(name.as_str()),
             "the module is named: {}",
             seen[2]
         );

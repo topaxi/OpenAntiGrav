@@ -625,8 +625,25 @@ pub const FALLBACK_DIR: &str = "fallback";
 /// can hold a race's own tables) or `[weapon-stats]` patches that a network race applies
 /// (`[mod] network-races`, ADR-0100, ADR-0102).
 fn changes_a_race(m: &oag_mod::Mod) -> bool {
-    (m.manifest.network_races && (has_fallback_entries(m) || !m.manifest.weapon_stats.is_empty()))
-        || m.manifest.extension.as_ref().is_some_and(|e| e.simulation)
+    changes_a_sim(m) && (m.manifest.network_races || has_own_race_content(m))
+}
+
+/// Whether a race with `m` on can differ from one without, whatever `[mod] network-races`
+/// says.
+fn changes_a_sim(m: &oag_mod::Mod) -> bool {
+    changes_a_load(m) || has_own_race_content(m)
+}
+
+/// Whether `m` changes what a load reads with no module running: its fallback entries or its
+/// `[weapon-stats]`, which reach every race of their title.
+fn changes_a_load(m: &oag_mod::Mod) -> bool {
+    has_fallback_entries(m) || !m.manifest.weapon_stats.is_empty()
+}
+
+/// A simulation module, a custom track or a campaign: what every race with the mod on runs,
+/// network ones too.
+fn has_own_race_content(m: &oag_mod::Mod) -> bool {
+    m.manifest.extension.as_ref().is_some_and(|e| e.simulation)
         || m.files_under("tracks", "toml")
             .iter()
             .any(|name| name.ends_with(".track.toml"))
