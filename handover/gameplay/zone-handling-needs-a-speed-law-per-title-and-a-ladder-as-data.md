@@ -26,7 +26,7 @@ scale, not handling classes (evidence and confidence:
   (`docs/formats/race-setup.md`, "The speed class in Zone").
 - Zone 0 besides `Score` (drawn from the first tick). Pulse and 2048 leave the number and the class
   name blank until zone 1; the static reading says the original writes `0` and `MSC_SVENOM`, and no
-  Pulse or 2048 zone-0 frame was read (`docs/ghidra/functions/psp-pulse-usa/zone-speed-class.md`).
+  zone-0 HUD reading of the Pulse or 2048 original is recorded (`docs/ghidra/functions/psp-pulse-usa/zone-speed-class.md`).
   HD draws `SUB-VENOM` but blanks the current row's number, where the running original reads
   `ZONE 0 / SUB-VENOM` (prose of frames,
   `docs/ghidra/functions/ps3-hdfury-eu/zone-effectsettings-loader.md`).
