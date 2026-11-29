@@ -317,3 +317,38 @@ fn hds_campaign_selection_pops_back_to_the_campaign_row() {
     );
     assert_in_and_out(&run, "campaign");
 }
+
+/// Pulse PS2's shared Ship Select (`Team SelectionSplit`), the second seat's half: that seat's
+/// BACK takes its own confirm back first, then pops the page to Track Select on the confirmed
+/// track; the right button pops it too. Track Select's BACK then lands on the RACE page, so
+/// no Ship Select is left underneath.
+///
+/// The right button reaches both halves in one tick, so it does not tell the second seat's
+/// route apart; its device (`triangle@1`) does.
+#[test]
+#[ignore = "needs data/images/pulse-ps2-eu.chd"]
+fn the_second_seat_of_the_shared_ship_select_pops_back_to_track_select() {
+    let Some(image) = oag_testdata::image("pulse-ps2-eu.chd") else {
+        return;
+    };
+    let none = oag_testdata::scratch::dir("drive-screens-shared-ship-mods");
+    let mods = none.to_string_lossy().into_owned();
+    let run = super::drive_args(
+        &image,
+        "screens-shared-ship",
+        &format!(
+            "{TO_THE_SEATS}; press start; until page=race; ticks 30; select launch_race; \
+             press cross; until screen=picker; ticks 30; press down; ticks 20; \
+             expect focus=32_Track; press cross; until screen.id=ship-select; ticks 30; \
+             press cross@1; ticks 10; press triangle@1; ticks 10; expect screen.id=ship-select; \
+             press triangle@1; until screen.id=track-select; expect focus=32_Track; ticks 10; \
+             press cross; until screen.id=ship-select; ticks 30; click right; \
+             until screen.id=track-select; expect focus=32_Track; ticks 10; press triangle; \
+             until screen=page; expect page=race; ticks 10"
+        ),
+        None,
+        &[("OAG_MODS", &mods)],
+        &["--players", "2", "--preseat"],
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+}
