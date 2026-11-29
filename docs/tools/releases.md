@@ -153,8 +153,10 @@ The `windows` job runs on `ubuntu-24.04` and cross-builds the MSVC target with
 [cargo-xwin](https://github.com/rust-cross/cargo-xwin) (`clang-cl`, `lld-link`,
 `llvm-lib`), because `oag-avcodec` builds FFmpeg's `libavcodec` with a POSIX
 `configure` and `make`. `cargo-xwin` downloads Microsoft's C runtime and Windows
-SDK; using it accepts [Microsoft's license](https://go.microsoft.com/fwlink/?LinkId=2086102),
-and it has no flag to set. Two things the job sets:
+SDK; its README says using it accepts
+[Microsoft's license](https://go.microsoft.com/fwlink/?LinkId=2086102). There is no flag
+to set: the pinned 0.24.2 calls the `xwin` library (`src/compiler/clang_cl.rs`), not the
+`xwin` command that has `--accept-license`. Two things the job sets:
 
 - `clang-19`, `clang-tools-19` (`clang-cl`), `lld-19` and `llvm-19`, with
   `/usr/lib/llvm-19/bin` on `PATH`:
