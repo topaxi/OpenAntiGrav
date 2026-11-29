@@ -287,8 +287,8 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
 }
 
 /// `replay` rebuilt as the viewer does it and run to its end: the race and the ticks that
-/// agreed. `watcher`'s mount is the game's (`Mods::replay_layering`); `None` leaves the switches
-/// in charge, which is what a rebuild did before the header listed its race mods.
+/// agreed. `watcher`'s mount is the game's (`Mods::replay_layering`); `None` builds from the
+/// watcher's own switches.
 fn resimulate(
     replay: &Replay,
     watcher: Option<&Mods>,
