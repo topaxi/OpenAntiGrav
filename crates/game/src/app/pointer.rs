@@ -126,6 +126,9 @@ pub(crate) struct Window {
     /// The OS has the pointer locked for a drag: raw motion feeds it, and
     /// position events carry nothing usable ([`Self::set_locked`]).
     locked: bool,
+    /// Where the cursor was last re-centred to, until that move's own
+    /// position event arrives ([`Self::recentre`]).
+    warp: Option<(f32, f32)>,
     /// A tap was just reported: the position is dropped after this tick.
     lifted: bool,
     /// The followed finger touched down since the last take.
@@ -177,9 +180,16 @@ impl Window {
     }
 
     pub(crate) fn cursor_moved(&mut self, x: f64, y: f64) {
+        let pos = (x as f32, y as f32);
+        if self.warp == Some(pos) {
+            // Our own re-centring, not the hand: no travel, and not the
+            // mouse speaking.
+            self.warp = None;
+            self.last = Some(pos);
+            return;
+        }
         self.touch_spoke_last = false;
         self.mouse_spoke_last = true;
-        let pos = (x as f32, y as f32);
         if self.locked {
             // A locked cursor reports no usable position: raw motion owns
             // the drag, and `last` must not move or the unlock's first
@@ -366,6 +376,7 @@ impl Window {
         }
         if !self.mouse_btn.iter().any(|held| held.dragging) {
             self.drag_at = None;
+            self.warp = None;
         }
     }
 
@@ -387,6 +398,7 @@ impl Window {
     pub(crate) fn cancel_drag(&mut self) {
         self.mouse_btn = Default::default();
         self.drag_at = None;
+        self.warp = None;
         self.pan = (0.0, 0.0);
     }
 
@@ -403,6 +415,27 @@ impl Window {
         if self.locked != locked {
             self.locked = locked;
             self.last = None;
+        }
+    }
+
+    /// Keeps a drag whose grab only confines the cursor off the window's
+    /// edges: `warp` moves the OS cursor to `centre` and says whether the
+    /// platform took it. Travel is still measured from the last position
+    /// event, so motion already queued from before the move counts as it
+    /// is, and the move's own event restarts the measure at `centre` with no
+    /// travel (`docs/ui/photo-mode.md`, "The mouse's grab"). Asks nothing
+    /// without a drag, under a lock, while a move is unanswered, or with the
+    /// cursor already there, which reports no event to answer it.
+    pub(crate) fn recentre(&mut self, centre: (f32, f32), warp: impl FnOnce((f32, f32)) -> bool) {
+        if !self.drag_lock()
+            || self.locked
+            || self.warp.is_some()
+            || self.last.is_none_or(|last| last == centre)
+        {
+            return;
+        }
+        if warp(centre) {
+            self.warp = Some(centre);
         }
     }
 
