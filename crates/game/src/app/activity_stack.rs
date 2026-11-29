@@ -5,7 +5,8 @@
 //! [`ActivityStack::pop`], [`ActivityStack::replace`] and [`ActivityStack::unwind_to`]. Each hands
 //! back what it removed rather than dropping it in place, so the caller decides where a race
 //! scene is released (`crate::app::race_build::drop_off_thread`). Telling the entry underneath
-//! it is resumed is the session's (`Session::resumed`).
+//! it is resumed is the session's (`Session::resumed`). [`ActivityStack::pop_from_under`] is
+//! `pop` and `push` composed, not a fifth exit.
 //!
 //! An entry names the run it belongs to by [`RunId`], not by owning it: a race owns its
 //! `RunContext` (`RaceStage::run`, ADR-0099 decision 2), and a pause menu pushed over it belongs

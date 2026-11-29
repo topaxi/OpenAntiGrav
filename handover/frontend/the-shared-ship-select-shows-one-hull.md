@@ -13,12 +13,15 @@ Seen by the `back-out-tests` lane in `--drive` screenshots of Pulse PS2 EU
 
 ## Open
 
-- **One craft is drawn, in the first half's place.** Seat 1 stepping its team (`press down@1`
-  twice, to AG Systems) changes its name and stats but no hull appears in the lower half, and the
-  hull above does not change. Seat 0 stepping to Feisar changes that hull.
-- **At open the hull above carries the second seat's team** (Qirex lettering) while the first
-  half reads Assegai. Whether this is a shared preview slot or the lag in
-  `ship-select-preview-one-step-lag.md` is not known.
+- **One craft is drawn, in the first half's place; the lower half stays empty** at open, after
+  seat 1 steps and after both step.
+- **At open that hull is not the first half's team**: it is purple with Qirex lettering (seat 1's
+  opening team) while the first half reads Assegai, whose one-player hull is blue and white.
+  Seat 1 stepping to AG Systems (`press down@1` twice) leaves it; seat 0 stepping to Feisar
+  changes it to Feisar's. Whether the two halves share preview state is not known.
+- Which hull a `--drive` shot shows after a step is unreliable
+  (`ship-select-preview-one-step-lag.md`, seen on PS2 one-player too), so settle that or use a
+  window before reading hull identity off one.
 - `docs/ui/selection-screens.md`, "The split screen's Team Selection", says a still draws only
   the first half's craft; the live page was not described. The PSP's borrowed page was not
   looked at.
