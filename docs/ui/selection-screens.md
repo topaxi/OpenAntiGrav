@@ -578,6 +578,16 @@ than read out of a widget - the panel's fallback rect, the craft's
 viewport, the name block's inset - are multiplied by the grid ratio
 (`Layout::scale`) rather than copied.
 
+## The race page before them: SPEED CLASS in Zone and Detonator
+
+On every title, and on RACE REMIX's own page, SPEED CLASS is greyed and reads `Zone`
+while MODE is Zone or Detonator, as the original Pulse race box words that row
+([race-setup.md](../formats/race-setup.md#the-speed-class-in-zone)). The race runs
+Venom, and the player's stored class comes back with any other mode. The Track Select
+records and the Team Selection class filter read the class the race runs
+(`oag_game::pending_race::raced_class`). The row's grammar is in
+[menus.md](../architecture/menus.md#a-row-pinned-by-another-pinned).
+
 ## The split screen's Team Selection (2026-10-13)
 
 What the originals author for two people picking a craft on one console, read
