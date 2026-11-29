@@ -62,6 +62,10 @@ fn a_bad_script_names_its_line_and_the_fault() {
         ("press cross\nfly away", "line 2"),
         ("until nonsense=1", "not a state key"),
         ("press wibble", "not a button"),
+        ("press circle@0", "seat 0 is the keyboard"),
+        ("press circle@x", "not a seat number"),
+        ("press circle@1 cross", "all plain or all"),
+        ("press wibble@1", "not a button"),
         ("select a b", "one row"),
         ("config controls.menu_back", "not setting=value"),
         ("config a=b c=d", "one setting=value"),
@@ -356,4 +360,13 @@ fn the_photo_pointer_steps_parse_and_print_back() {
     assert!(Script::parse("mbutton sideways down").is_err());
     assert!(Script::parse("wheel alt 2").is_err());
     assert!(Script::parse("fxrow").is_err());
+}
+
+#[test]
+fn a_press_can_name_the_seat_that_taps() {
+    let script = Script::parse("press circle@1 cross@2").unwrap();
+    assert!(matches!(
+        &script.steps[0].1,
+        Step::SeatPress(taps) if taps == &[(1, Button::Circle), (2, Button::Cross)]
+    ));
 }

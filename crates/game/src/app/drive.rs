@@ -221,12 +221,18 @@ impl Driver {
 
     /// Waits out a transition, then taps `button`: held through one frame, let go on the next.
     fn tap(&mut self, button: Button, within: u32) -> Result<()> {
+        self.wait_out_transition(within)?;
+        self.frame(Some(button))?;
+        self.frame(None)
+    }
+
+    /// Waits while the screen says it is busy with a page transition.
+    fn wait_out_transition(&mut self, within: u32) -> Result<()> {
         while self.last.screen.as_ref().is_some_and(|s| s.busy) {
             self.spend(within)?;
             self.wait_frame()?;
         }
-        self.frame(Some(button))?;
-        self.frame(None)
+        Ok(())
     }
 
     fn exec(&mut self, step: &Step) -> Result<()> {
@@ -291,6 +297,15 @@ impl Driver {
             Step::Press(buttons) => {
                 for button in buttons {
                     self.tap(*button, crate::drive::script::DEFAULT_WITHIN)?;
+                }
+            }
+            Step::SeatPress(taps) => {
+                for (seat, button) in taps {
+                    self.wait_out_transition(crate::drive::script::DEFAULT_WITHIN)?;
+                    let keyboard = oag_input::pad::KeyboardId(crate::devrun::PLACEHOLDER_BASE + seat);
+                    self.session.controls.press_keyboard_device(keyboard, *button);
+                    self.frame(None)?;
+                    self.frame(None)?;
                 }
             }
             Step::Hold { buttons, ticks } => {
