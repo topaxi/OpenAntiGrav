@@ -43,16 +43,10 @@ pub struct Options {
     /// hold different things with different lifetimes, and a player clearing
     /// one should not lose the other.
     pub audio_cache: std::path::PathBuf,
-    /// How much of the movie to convert.
+    /// How much of the movie to play.
     pub extent: crate::movie::Extent,
-    /// Skip conversion entirely.
+    /// Decode no picture.
     pub no_video: bool,
-    /// Convert every movie again even when the cache already holds it, and
-    /// overwrite what is there. See [`crate::movie::Decode::refresh`].
-    pub refresh_video: bool,
-    /// Take the AV1 cache path even where a platform decoder is available. See
-    /// [`crate::movie::Decode::prefer_cache`].
-    pub prefer_av1_cache: bool,
     /// Finds the texture packs that are on, so the front end's faces draw from the one that
     /// names this disc ([`oag_raceplay::texture_pack`]); `None` draws the disc's own.
     pub find_texture_packs: Option<oag_raceplay::texture_pack::Finder>,
@@ -63,8 +57,6 @@ impl Options {
     pub(super) fn decode(&self) -> crate::movie::Decode {
         crate::movie::Decode {
             no_video: self.no_video,
-            refresh: self.refresh_video,
-            prefer_cache: self.prefer_av1_cache,
         }
     }
 }

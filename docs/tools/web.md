@@ -1339,12 +1339,12 @@ of `--dump-audio` on Pulse and HD, front end and race, hash for hash).
 The PSP's movies play in the browser since 2026-10-09: on Pulse PSP EU the
 boot intro (`Intro.PMF`, capped at 260 frames as natively) and the menu
 backdrop (`Backdrop.PMF`, 270 frames, looping), in headless Chromium 153 and
-Firefox 155. Natively a movie is transcoded by `ffmpeg` into a lossless AV1
-cache and decoded by `re_rav1d` (ADR-0008); a page can run neither, but every
-browser it runs in decodes H.264, which is what a `.PMF` holds.
+Firefox 155. Natively a movie is decoded by a linked `libavcodec` (ADR-0105),
+which the web build does not link yet; every browser it runs in decodes H.264,
+which is what a `.PMF` holds.
 
 **How.** `movie::open` demuxes the `.PMF` as natively; on wasm, where the
-native path would transcode, `movie/webcodecs.rs` builds a `FrameStore` whose
+native path would open `libavcodec`, `movie/webcodecs.rs` builds a `FrameStore` whose
 `VideoDecoder` is the browser's WebCodecs `VideoDecoder`, driven through
 `web/movie.js`:
 
@@ -1385,7 +1385,7 @@ byte with the native decode; a 480x272 frame is 196 KB, at 30 frames a second.
 
 **Checked, headless, 2026-10-09** (`?log=debug` logs an FNV-1a hash of frame
 30's luma plane and the mean of each plane, `movie: <key> frame 30 luma fnv1a
-...`; native's from the AV1 cache, and the same from `ffmpeg` on the H.264):
+...`; native's then from the AV1 cache, and the same from `ffmpeg` on the H.264):
 
 | Frame 30 | Chromium 153 | Firefox 155 | Native |
 | --- | --- | --- | --- |
@@ -1443,10 +1443,8 @@ VP8 and VP9 and nothing else: no MPEG-1/2 video and no Bink.
 `bink` false. Such a movie opens for its shape (frame count, size, rate, so the
 sequencing holds) and its sound where it has one, and the loader report says
 `no picture: the web build has no decoder for this movie: WebCodecs decodes no
-MPEG-2 (PS2) or Bink (HD), and a browser cannot run the ffmpeg transcode`, at
-warn. A Rust MPEG-2 decoder would be the way to the PS2's; Bink has no other.
-**An AV1 path would not help**: AV1 is only what the native cache holds, and
-the cache is made by `ffmpeg`, which a page cannot run.
+MPEG-2 (PS2) or Bink (HD), and the web build links no libavcodec`, at warn.
+Linking `libavcodec` into the web build is the way to both.
 
 ## Official mods
 

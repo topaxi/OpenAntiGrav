@@ -1557,8 +1557,7 @@ was the log filling, not the game reading. A frozen counter and a quiet one look
 identical.
 
 So: redirect the log somewhere with room, cap the run, or watch a narrow range.
-And **re-arm before believing any non-zero count** - the same rule the flaky
-`ps2_source_ground_truth` transcode tests get in `HANDOVER.md`.
+And **re-arm before believing any non-zero count**.
 
 ### But the log is the prize, not just a hazard
 

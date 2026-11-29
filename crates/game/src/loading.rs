@@ -53,11 +53,11 @@ pub use oag_pulse::loading::{GLOW_STRIP_ENTRY, TIPS_ENTRY};
 /// Which of the screen's two waits the counts belong to.
 ///
 /// The screen is up for both and they never overlap - `--prefetch` does not
-/// start until the boot's own movies are done with the cache - so this says
-/// which one is being counted rather than describing a mixture. It exists
-/// because the two are honestly different work: one decodes the three reels
-/// this boot needs, the other transcodes every convertible asset on the disc,
-/// and a heading that called both by one word would be wrong about one of them.
+/// start until the boot's own movies are loaded - so this says which one is
+/// being counted rather than describing a mixture. It exists because the two
+/// are honestly different work: one opens the reels this boot needs, the other
+/// converts every sound on the disc, and a heading that called both by one word
+/// would be wrong about one of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
     /// The boot's own movies, on every windowed start. See
@@ -71,15 +71,15 @@ pub enum Phase {
     /// `--prefetch` converting the disc. See [`crate::prefetch`].
     ///
     /// No step: that worker converts by the hundred and names each asset as it
-    /// starts it, so "which of them is transcoding" is answered by the count
+    /// starts it, so "which of them is converting" is answered by the count
     /// already on screen.
     Prefetch,
     /// A circuit being read off the disc, between the menus and the grid. See
     /// [`oag_raceplay::LoadWorker`].
     ///
     /// **The one phase that draws no counts, and the reason is the original.**
-    /// The other two are this build's own waits - a transcode and a prefetch,
-    /// neither of which any release has - and the figures are what make them
+    /// The other two are this build's own waits - the boot's movies and a
+    /// prefetch, neither of which any release counts - and the figures are what make them
     /// bearable. A race load is the wait the original *also* has, and what the
     /// original puts on screen for it is a still and a word (Wipeout HD) or a
     /// wave and a tip (Pulse). A progress bar here would be this build

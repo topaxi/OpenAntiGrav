@@ -1,6 +1,6 @@
 //! What movie playback in [`super`] is asserted to do: the frame clock and its
-//! audio-following form, the cache lookup and transcode planning, and the ring
-//! of decoded frames.
+//! audio-following form, the extent, the source files and the ring of decoded
+//! frames.
 //!
 //! Its own file rather than a `#[cfg(test)]` block at the end of
 //! `movie.rs`: the tests are past the 200 lines an inline test module may
@@ -189,88 +189,6 @@ fn a_paused_player_ignores_the_audio_clock_too() {
     player.resume();
     player.follow(20.0);
     assert_eq!(player.frame(), 599);
-}
-
-/// **An uncapped conversion still knows how many frames it will make.**
-///
-/// The regression this pins: `Extent::Whole` used to become a bare `None`
-/// that meant both "do not pass `-frames:v`" and "there is no total", so the
-/// PS2's `.PSS` transcode reported frame numbers with no denominator and the
-/// loading screen's bar stood still through the longest wait in the boot.
-/// The container was measured before any of it started.
-#[test]
-fn an_uncapped_conversion_keeps_the_count_it_was_measured_at() {
-    let whole = Frames::plan(Extent::Whole, 950);
-    assert_eq!(
-        whole.cap, None,
-        "`-frames:v` must stay off, or the cache file is renamed and the \
-         encode is truncated"
-    );
-    assert_eq!(
-        whole.total,
-        Some(950),
-        "the denominator the progress report divides by"
-    );
-
-    let capped = Frames::plan(Extent::Frames(30), 950);
-    assert_eq!(capped.cap, Some(30));
-    assert_eq!(
-        capped.total,
-        Some(30),
-        "a capped encode makes exactly its cap, so the two agree"
-    );
-}
-
-/// **A cache file that is there is used; one that is not is not invented.**
-///
-/// [`cached`] is what makes an existing cache file beat the platform decoder
-/// with no flag, so the two ways it can be wrong both matter: a false miss
-/// sends every boot back through GStreamer for 4.80 s, and a false hit hands
-/// back a file that is not this movie. It answers from the name
-/// [`cache_name`] builds and from opening the container, and never converts.
-#[test]
-fn a_cache_lookup_finds_only_a_file_that_is_really_there() {
-    let dir = oag_testdata::scratch::dir("cached-unit");
-    let to = Conversion {
-        key: "0badcafe-1234",
-        cache_dir: &dir,
-        width: 480,
-        height: 272,
-        refresh: false,
-        watch: None,
-    };
-
-    assert!(
-        cached(to, Frames::capped(1200)).is_none(),
-        "nothing is cached under a key nothing has ever written"
-    );
-    assert!(
-        cached(to, Frames::whole(950)).is_none(),
-        "and an uncapped lookup does not find one either"
-    );
-
-    // A file at the right name that is not a decodable container is a miss,
-    // not a hit and not an error: `FrameStore::open` is the check.
-    let name = cache_name(to.key, to.width, to.height, Some(1200));
-    std::fs::write(dir.join(&name), b"not an IVF file").expect("writing the decoy");
-    assert!(
-        cached(to, Frames::capped(1200)).is_none(),
-        "{name} opened as a movie, which it is not"
-    );
-
-    assert!(
-        cached(
-            Conversion {
-                refresh: true,
-                ..to
-            },
-            Frames::capped(1200)
-        )
-        .is_none(),
-        "refresh answers None to everything - that is the whole of the flag"
-    );
-
-    std::fs::remove_file(dir.join(&name)).expect("cleaning up");
 }
 
 #[test]
@@ -472,8 +390,8 @@ impl VideoDecoder for Asynchronous {
         "asynchronous"
     }
 
-    fn geometry(&self) -> av1::Geometry {
-        av1::Geometry::new(2, 2)
+    fn geometry(&self) -> Geometry {
+        Geometry::new(2, 2)
     }
 
     fn len(&self) -> usize {
@@ -573,12 +491,12 @@ fn a_polled_feed_restarts_at_position_zero_and_wraps_a_repeating_movie() {
 #[test]
 fn concurrent_writes_of_one_key_leave_one_complete_file() {
     let dir = oag_testdata::scratch::dir("atomic");
-    let out = dir.join("key-1-2x2-av1-all.ivf");
+    let out = dir.join("key-1.bik");
     let payload = vec![7u8; 1 << 20];
     std::thread::scope(|scope| {
         for _ in 0..4 {
             scope.spawn(|| {
-                transcode::write_atomically(&out, |part| {
+                source_file::write_atomically(&out, |part| {
                     use std::io::Write;
                     let mut file = std::fs::File::create(part)?;
                     for chunk in payload.chunks(4096) {
@@ -595,9 +513,9 @@ fn concurrent_writes_of_one_key_leave_one_complete_file() {
         }
     });
     assert_eq!(std::fs::read(&out).unwrap(), payload);
-    let failed = dir.join("failed.ivf");
+    let failed = dir.join("failed.bik");
     assert!(
-        transcode::write_atomically(&failed, |part| {
+        source_file::write_atomically(&failed, |part| {
             std::fs::write(part, b"half")?;
             anyhow::bail!("ffmpeg died")
         })
@@ -609,7 +527,7 @@ fn concurrent_writes_of_one_key_leave_one_complete_file() {
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
-    assert_eq!(leftovers, ["key-1-2x2-av1-all.ivf"]);
+    assert_eq!(leftovers, ["key-1.bik"]);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -637,7 +555,7 @@ fn concurrent_source_writes_never_expose_a_partial_mp4() {
             .map(|_| {
                 scope.spawn(|| {
                     for _ in 0..3 {
-                        let got = transcode::ensure_source(&dir, "clip", "mp4", &blob).unwrap();
+                        let got = source_file::ensure_source(&dir, "clip", "mp4", &blob).unwrap();
                         assert_eq!(got, path);
                     }
                 })

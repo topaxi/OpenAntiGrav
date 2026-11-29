@@ -44,7 +44,6 @@ EXTENSIONS = [
 # because they are synthetic, not extracted content. See legal.md's "Test
 # fixtures" section.
 ALLOWED_TRACKED = {
-    "crates/video/tests/data/testsrc-64x64.ivf",
     # SMAA's own precomputed AreaTex/SearchTex, MIT-licensed - see
     # crates/post/src/smaa.rs's module docs and licences/SMAA-MIT.txt.
     "crates/post/src/smaa_area.bin",

@@ -23,8 +23,6 @@ fn the_race_hull_frames_to_a_hull_sized_sphere() {
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     };
     let (_, mut archives, title) = oag_game::boot::load_shell(&options).expect("HD boots");
@@ -69,8 +67,6 @@ fn each_variant_directory_has_a_hull_of_its_own() {
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     };
     let (_, mut archives, title) = oag_game::boot::load_shell(&options).expect("HD boots");
@@ -118,8 +114,6 @@ fn omega_draws_every_teams_ps4_hull_at_the_updates_rest_pose() {
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     };
     let (shell, mut archives, title) = oag_game::boot::load_shell(&options).expect("Omega boots");
@@ -239,8 +233,6 @@ fn the_screens_own_fit_lands_feisar_where_the_original_draws_it() {
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     };
     let (shell, mut archives, title) = oag_game::boot::load_shell(&options).expect("HD boots");
@@ -697,8 +689,6 @@ fn boot_archives(
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     };
     let (_, archives, title) = oag_game::boot::load_shell(&options).expect("the title boots");

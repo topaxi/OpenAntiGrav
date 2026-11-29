@@ -271,11 +271,9 @@ fn the_bar_is_the_fraction_wide() {
     assert!((fills[2][2] - BAR_WIDTH * 0.25).abs() < 0.01, "{fills:?}");
 }
 
-/// **A transcode says so, and says how far.** The complaint this answers is
-/// that a cache hit and an eighty-second `ffmpeg` run looked identical: same
-/// heading, same entry name, one of them over before it was read.
+/// A movie load says it is decoding, under the movie heading.
 #[test]
-fn a_transcode_is_headed_and_counted_apart_from_a_cache_hit() {
+fn a_movie_load_says_it_is_decoding() {
     let atlas = Atlas::build();
     let screen = screen_with(Vec::new());
     let state = Progress {
@@ -285,168 +283,38 @@ fn a_transcode_is_headed_and_counted_apart_from_a_cache_hit() {
         ..Progress::default()
     };
 
-    let transcoding = text_of(&screen.draw_list(
-        Phase::Media(Some(crate::movie::Step::Transcoding {
-            done: 340,
-            total: Some(1200),
-        })),
+    let decoding = text_of(&screen.draw_list(
+        Phase::Media(Some(crate::movie::Step::Decoding)),
         &state,
         &atlas,
     ));
     assert!(
-        transcoding.iter().any(|l| l == "TRANSCODING MOVIES"),
-        "{transcoding:?}"
+        decoding.iter().any(|l| l == "LOADING MOVIES"),
+        "{decoding:?}"
     );
-    assert!(
-        transcoding
-            .iter()
-            .any(|l| l == "transcoding - frame 340 of 1200"),
-        "the frame counter is the anti-hang signal: {transcoding:?}"
-    );
-
-    let cached = text_of(&screen.draw_list(
-        Phase::Media(Some(crate::movie::Step::Cached)),
-        &state,
-        &atlas,
-    ));
-    assert!(cached.iter().any(|l| l == "LOADING MOVIES"), "{cached:?}");
-    assert!(
-        cached.iter().any(|l| l.contains("reading the cache")),
-        "{cached:?}"
-    );
-    assert!(
-        !cached.iter().any(|l| l.contains("transcoding")),
-        "a cache hit must not borrow the last transcode's caption: {cached:?}"
-    );
+    assert!(decoding.iter().any(|l| l == "decoding"), "{decoding:?}");
 
     // Nothing reported yet, and the sound loads, which never report.
     let quiet = text_of(&screen.draw_list(Phase::Media(None), &state, &atlas));
     assert!(quiet.iter().any(|l| l == "LOADING MOVIES"), "{quiet:?}");
     assert!(
-        !quiet
-            .iter()
-            .any(|l| l.contains("transcoding") || l.contains("decoding") || l.contains("cache")),
+        !quiet.iter().any(|l| l.contains("decoding")),
         "no step is no line, not a line saying there is no step: {quiet:?}"
     );
 }
 
-/// An uncapped conversion has a numerator and no denominator, and must not
-/// invent one - see [`crate::movie::Step::Transcoding`].
+/// A load that has opened its decoder fills its own slice and no more.
 #[test]
-fn an_uncapped_transcode_counts_frames_without_claiming_a_total() {
-    let atlas = Atlas::build();
-    let screen = screen_with(Vec::new());
-    let drawn = text_of(&screen.draw_list(
-        Phase::Media(Some(crate::movie::Step::Transcoding {
-            done: 91,
-            total: None,
-        })),
-        &progress(1, 2),
-        &atlas,
-    ));
-    assert!(
-        drawn.iter().any(|l| l == "transcoding - frame 91"),
-        "{drawn:?}"
-    );
-}
-
-/// **The bar crosses its slice as the transcode runs**, rather than sitting
-/// still for a minute and then stepping. See [`fraction`].
-#[test]
-fn a_transcode_fills_its_own_slice_of_the_bar() {
-    // Two of five loads done, so the third owns 40%..60%.
-    let state = Progress {
-        total: 5,
-        done: 2,
-        ..Progress::default()
-    };
-    let at = |done, total| {
-        fraction(
-            Phase::Media(Some(crate::movie::Step::Transcoding { done, total })),
-            &state,
-        )
-    };
-
-    // The head, before a frame is encoded: started, but barely.
-    let started = at(0, Some(1200));
-    assert!(
-        (started - (0.4 + 0.2 / 5.0)).abs() < 1e-6,
-        "the read-or-decode head is LOADING_SHARE of one slice: {started}"
-    );
-    // Half the frames is half of what is left of the slice.
-    let half = at(600, Some(1200));
-    assert!(
-        (half - (0.4 + (0.2 + 0.8 * 0.5) / 5.0)).abs() < 1e-6,
-        "{half}"
-    );
-    // The last frame lands exactly on the slice boundary, which is where
-    // `done + 1` puts it a moment later.
-    let end = at(1200, Some(1200));
-    assert!((end - 0.6).abs() < 1e-6, "{end}");
-
-    assert!(started < half && half < end, "{started} {half} {end}");
-}
-
-/// A slice is never left behind and never overshot, whatever a step reports.
-///
-/// The property the whole scheme rests on: a bar that went backwards would
-/// be worse than one that only stepped, and `Cached` taking a whole slice is
-/// the case where that is easiest to get wrong.
-#[test]
-fn no_step_moves_the_bar_backwards_or_past_its_own_slice() {
-    use crate::movie::Step;
-
+fn a_decoding_step_fills_exactly_its_own_slice() {
     let state = Progress {
         total: 4,
         done: 1,
         ..Progress::default()
     };
     let floor = fraction(Phase::Media(None), &state);
-    let ceiling = fraction(
-        Phase::Media(Some(Step::Cached)),
-        &Progress {
-            done: 2,
-            ..state.clone()
-        },
-    );
+    let at = fraction(Phase::Media(Some(crate::movie::Step::Decoding)), &state);
     assert!((floor - 0.25).abs() < 1e-6, "{floor}");
-
-    for step in [
-        Step::Cached,
-        Step::Decoding,
-        Step::Transcoding {
-            done: 0,
-            total: None,
-        },
-        Step::Transcoding {
-            done: 999,
-            total: None,
-        },
-        // A stated total of zero: nobody could divide by it, and it must not
-        // produce a NaN width either.
-        Step::Transcoding {
-            done: 0,
-            total: Some(0),
-        },
-        Step::Transcoding {
-            done: 7,
-            total: Some(7),
-        },
-        // More frames than the total claimed, which `ffmpeg` has no reason
-        // to report but which must not push past the slice if it does.
-        Step::Transcoding {
-            done: 99,
-            total: Some(7),
-        },
-    ] {
-        let at = fraction(Phase::Media(Some(step)), &state);
-        assert!(at.is_finite(), "{step:?} gave {at}");
-        assert!(
-            (floor..=floor + 0.25 + 1e-6).contains(&at),
-            "{step:?} left the slice 0.25..0.50: {at}"
-        );
-        assert!(at <= ceiling + 1e-6, "{step:?} passed the next load: {at}");
-    }
+    assert!((at - 0.5).abs() < 1e-6, "{at}");
 }
 
 /// The figure and the width are one statement, so they are one number.
@@ -454,10 +322,7 @@ fn no_step_moves_the_bar_backwards_or_past_its_own_slice() {
 fn the_percentage_is_the_width_the_bar_was_drawn_at() {
     let atlas = Atlas::build();
     let screen = screen_with(Vec::new());
-    let phase = Phase::Media(Some(crate::movie::Step::Transcoding {
-        done: 600,
-        total: Some(1200),
-    }));
+    let phase = Phase::Media(Some(crate::movie::Step::Decoding));
     let state = Progress {
         total: 5,
         done: 2,
@@ -626,10 +491,9 @@ fn a_title_with_no_caption_keeps_the_heading() {
 
 /// A caption never replaces a heading that is counting something.
 ///
-/// The disc's single string cannot say "TRANSCODING MOVIES", and the two long
-/// waits are exactly where that distinction is worth a word - see `heading`. So
-/// a title that has a caption still gets the counted heading on the phases that
-/// count.
+/// The disc's single string cannot say "CONVERTING ASSETS", and a long wait is
+/// exactly where that distinction is worth a word - see `heading`. So a title
+/// that has a caption still gets the counted heading on the phases that count.
 #[test]
 fn a_caption_does_not_replace_a_counted_heading() {
     let atlas = Atlas::build();

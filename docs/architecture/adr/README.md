@@ -18,7 +18,7 @@ out to be wrong.
 | [0005](0005-ghidra-conventions.md) | Ghidra naming and documentation conventions | Accepted |
 | [0006](0006-no-copyrighted-content.md) | No copyrighted content in the repository | Accepted |
 | [0007](0007-fixed-timestep-vs-original.md) | Keep a fixed timestep, and diverge from the original | Accepted |
-| [0008](0008-av1-movie-cache.md) | Cache movies as lossless AV1, and decode them in process | Accepted; [ADR-0101](0101-libavcodec-decodes-every-disc-codec-in-process.md) supersedes it once in-process video lands |
+| [0008](0008-av1-movie-cache.md) | Cache movies as lossless AV1, and decode them in process | Superseded by [ADR-0105](0105-movies-decode-in-process-as-they-play.md) |
 | [0009](0009-multi-game-fanout.md) | Fan out to other games by verified layer, not by date | Accepted; the no-abstraction-at-n=1 item superseded by [ADR-0022](0022-title-packages.md) |
 | [0010](0010-movie-decode-thread.md) | Decode movie frames on a worker thread, one per movie | Accepted |
 | [0011](0011-authored-pvs-before-frustum-culling.md) | Cull with the track's authored PVS, before the view frustum | Accepted; placement and padding rules superseded by [ADR-0014](0014-authored-section-placement.md) |
@@ -27,7 +27,7 @@ out to be wrong.
 | [0014](0014-authored-section-placement.md) | Place draw calls by their authored section group, and pad with bits, not masks | Accepted; union rule refined by [ADR-0015](0015-ordered-visible-set-union.md) |
 | [0015](0015-ordered-visible-set-union.md) | Order the visible-set union, and never rejoin authored alternatives | Accepted |
 | [0016](0016-platform-native-h264-decode.md) | Platform-native H.264 decode as an accelerated path, on Linux first | Superseded by [ADR-0017](0017-gstreamer-native-video.md) |
-| [0017](0017-gstreamer-native-video.md) | GStreamer for platform-native H.264 decode, not a hand-rolled `libva` decoder | Accepted; [ADR-0101](0101-libavcodec-decodes-every-disc-codec-in-process.md) supersedes it once in-process video lands |
+| [0017](0017-gstreamer-native-video.md) | GStreamer for platform-native H.264 decode, not a hand-rolled `libva` decoder | Superseded by [ADR-0105](0105-movies-decode-in-process-as-they-play.md) |
 | [0018](0018-audio-mixer-architecture.md) | Own the mixer, and treat cues as a per-tick output | Accepted |
 | [0019](0019-atrac3plus-out-of-process.md) | Decode ATRAC3+ out of process, into the movie cache | Superseded by [ADR-0101](0101-libavcodec-decodes-every-disc-codec-in-process.md) where `libavcodec` is linked (its movie clock rule stands); still the fallback |
 | [0020](0020-gamma-authoritative-colour-space.md) | Gamma is the authoritative colour space; nothing linearises | Accepted |
@@ -113,6 +113,7 @@ out to be wrong.
 | [0102](0102-a-mod-sets-weapon-table-attributes-by-name.md) | A mod sets weapon-table attributes by name | **Accepted** (2026-11-28); adds to ADR-0100 and ADR-0083 |
 | [0103](0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md) | An installed mod is enough to join, and the race mounts the host's set | **Accepted** (2026-11-28); supersedes ADR-0083 decision 4's join consequence for LAN and player-hosted rooms |
 | [0104](0104-menu-screens-are-entries-on-the-activity-stack.md) | Menu screens are entries on the activity stack | **Accepted** (2026-11-29); supersedes ADR-0099 decision 6 |
+| [0105](0105-movies-decode-in-process-as-they-play.md) | Movies decode in process as they play; no transcode, no movie cache | **Accepted** (2026-11-29); ADR-0101 decision 8 built: `libavcodec` decodes every movie a packet at a time, the `ffmpeg` executable pipes pictures on MSVC and macOS; supersedes [ADR-0008](0008-av1-movie-cache.md) and [ADR-0017](0017-gstreamer-native-video.md) |
 
 ## Format
 

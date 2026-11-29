@@ -1,31 +1,33 @@
 ---
 status: ready-to-wire
 titles: [pulse, pure, hd]
-updated: 2026-11-28
-summary: "In-process ATRAC3+/Bink: video, retiring the child, web, iOS framework, macOS and MSVC are left"
+updated: 2026-11-29
+summary: "In-process codecs: retiring the child, web, iOS framework, macOS and MSVC, the Deck speed are left"
 size: XL (50)
 difficulty: medium (60)
 ---
 
 # What `libavcodec` does not cover yet
 
-ATRAC3+ and Bink audio decode in process on Linux, Android, iOS and Windows
-(MinGW): [ADR-0101](../../docs/architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md),
-`docs/formats/atrac3plus.md`, "libavcodec in process", and
-`docs/formats/bik.md`, "Audio packets".
+ATRAC3+, Bink audio and every movie picture decode in process on Linux, Android,
+iOS and Windows (MinGW): [ADR-0101](../../docs/architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md),
+[ADR-0105](../../docs/architecture/adr/0105-movies-decode-in-process-as-they-play.md),
+`docs/formats/atrac3plus.md`, "libavcodec in process" and "Video decode speed",
+and `docs/formats/bik.md`, "Audio packets".
 
 ## Open
 
-- **Video** (the movie lane): `.PMF` H.264, `.PSS` MPEG-2 and Bink pictures still
-  go through the `ffmpeg` child into the AV1 cache. Without `ffmpeg` the intro is
-  skipped, so HD's logo audio, decoded in process, is not heard either. ADR-0101
-  announces that ADR-0008 and ADR-0017 are superseded when this lands. Real-time
-  decode on the Deck and the S21 is not measured; MPEG-2's IDCT is not
-  bit-exact by specification.
+- **Video leftovers**: real-time decode on the Steam Deck is not measured (the S21
+  and om are). A container-hosted audio track (HD's Bink, 2048's AAC) is still
+  decoded from a copy of the movie written under the movie directory
+  (`movie::child::ensure_source`); feeding it from the blob would drop the last
+  file a movie writes. MPEG-2's IDCT is not bit-exact by specification; the
+  ground truth is FFmpeg against FFmpeg on x86-64.
 - **Retire the child** for audio: `at3`'s and `container_audio`'s `ffmpeg` fallback
   go, `at3::decode_with_ffmpeg` stays for the ground truth or goes with it. After
   that the download offer's text (`OAG_FFMPEG_ASK`, "MUSIC AND MOVIES NEED FFMPEG")
-  is only about movies, which it already overstates on Linux and Android.
+  is about nothing on Linux and Android, and about movies and music on MSVC and
+  macOS (where `movie::child` pipes pictures from the executable).
 - **iOS** (maintainer, 2026-11-28, ADR-0101 decision 3): linked statically like
   every other target while the app is not on the App Store, so the nightly `.ipa`
   may be published. A **dynamic framework**, as libVLC ships, is required before
@@ -56,8 +58,7 @@ ATRAC3+ and Bink audio decode in process on Linux, Android, iOS and Windows
 
 ## Next Steps
 
-1. Video: decode a whole `.PMF`, `.PSS` and `.bik` movie in real time on the Deck
-   and the S21 from `oag-video`'s demuxers, then replace the transcode.
+1. Measure `decode_movie` on the Deck (HD's 1080p reel and 2048's intro).
 2. Retire the audio child once a release has shipped with the in-process path.
 3. iOS framework packaging, on a machine with Xcode.
 4. Decide the MSVC and macOS routes.

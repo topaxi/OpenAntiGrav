@@ -2,9 +2,11 @@
 
 use std::path::Path;
 
-/// The default movie cache directory: `data/cache/movies` in a repository
-/// checkout, and `<cache dir>/oag/movies` anywhere else - see
-/// [`cache_dir_named`] for how the two are told apart.
+/// The default movie directory: `data/cache/movies` in a repository checkout,
+/// and `<cache dir>/oag/movies` anywhere else - see [`cache_dir_named`] for how
+/// the two are told apart. It holds a movie's own bytes where something reads
+/// them as a file: a container-hosted audio track, and the `ffmpeg`
+/// executable's input on a build that decodes no movie itself.
 ///
 /// Deleting either directory is always safe; see
 /// `docs/architecture/adr/0004-asset-pipeline.md`.
@@ -17,9 +19,9 @@ pub fn default_cache_dir() -> std::path::PathBuf {
 /// checkout, and `<cache dir>/oag/audio` anywhere else.
 ///
 /// A sibling of [`default_cache_dir`] rather than the same directory, because
-/// the two hold different things with different lifetimes - lossless AV1 of a
-/// movie, and PCM decoded out of ATRAC3+ - and a player clearing one should not
-/// have to re-transcode the other. `--cache` names the movie directory only,
+/// the two hold different things with different lifetimes - a movie's own
+/// bytes, and PCM decoded out of ATRAC3+ - and a player clearing one should not
+/// have to decode the other again. `--cache` names the movie directory only,
 /// which is what its help text has always said. See
 /// `docs/architecture/adr/0019-atrac3plus-out-of-process.md`.
 #[must_use]
@@ -43,7 +45,7 @@ pub fn default_custom_tracks_cache_dir() -> std::path::PathBuf {
 /// is `PACKn.edat` copied out of a downloaded zip, which is derived from a file
 /// the player already has and is therefore always safe to delete. Keeping it
 /// out of the movie and audio directories means clearing one cache never costs
-/// the others - and, unlike those two, nothing here is transcoded, so a stale
+/// the others - and, unlike the audio, nothing here is decoded, so a stale
 /// entry is cheap to spot: it is a byte copy or it is wrong.
 ///
 /// See `crate::dlc_cache`.

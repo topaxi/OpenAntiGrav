@@ -14,23 +14,21 @@
 //!     -E 'test(/^movie_container_audio_ground_truth::/)'
 //! ```
 //!
-//! # Why `--no-video`'s own path, not the full transcode
+//! # Why `--no-video`'s own path, not the picture
 //!
 //! Both movies open with [`movie::Decode::no_video`] set. `bink::open` and
 //! `mp4::open` compute [`movie::Movie::audio`] *before* branching on that
 //! flag (see their own comments on why), so this exercises exactly the route
-//! a real boot takes without also paying for `intro.mp4`'s multi-minute
-//! lossless AV1 encode or the logo reel's ~98 s one
-//! (`docs/formats/mp4.md`/`docs/formats/bik.md` both measure the full-length
-//! cost). The audio-only decode this test actually runs is seconds.
+//! a real boot takes without also decoding the pictures, which
+//! `movie_ground_truth.rs` checks. The audio-only decode this test runs is
+//! seconds.
 
 use std::path::{Path, PathBuf};
 
 use oag_game::movie;
 
 /// Where this test's own scratch files go - a directory of its own so a run
-/// here never collides with `mp4_movie_ground_truth.rs`'s or
-/// `hd_movie_ground_truth.rs`'s video caches.
+/// here never collides with another test's movie files.
 fn cache_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
@@ -84,10 +82,7 @@ fn intro_mp4_audio_decodes_to_exactly_its_header_length() {
         "container-audio-intro",
         &cache_dir(),
         movie::Extent::Whole,
-        movie::Decode {
-            no_video: true,
-            ..movie::Decode::default()
-        },
+        movie::Decode { no_video: true },
         None,
     )
     .expect("opening intro.mp4 without decoding video");
@@ -193,10 +188,7 @@ fn the_logo_reels_track_zero_decodes_close_to_the_reels_own_duration() {
         "container-audio-hd-logo",
         &cache_dir(),
         movie::Extent::Whole,
-        movie::Decode {
-            no_video: true,
-            ..movie::Decode::default()
-        },
+        movie::Decode { no_video: true },
         None,
     )
     .expect("opening the reel without decoding video");

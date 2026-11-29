@@ -23,8 +23,7 @@ pub(super) struct FlyBy {
     /// The archive entry the clip is read from.
     entry: String,
     player: Player,
-    /// Seconds since the clip's first frame was due: zero until the clip has opened,
-    /// which on a cold cache is a transcode's wait.
+    /// Seconds since the clip's first frame was due: zero until the clip has opened.
     elapsed: f32,
     /// Whether the clip has opened, and [`Self::elapsed`] been zeroed for it.
     opened: bool,

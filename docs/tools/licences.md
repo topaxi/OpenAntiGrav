@@ -65,7 +65,7 @@ whose manifest says MIT and whose `src/ldm.rs` says its gear table is from C zst
   library, on Android `libc++_shared.so`, and FFmpeg's `libavcodec` and `libavutil`
   (the targets that depend on `oag-avcodec`: Linux, Android, iOS; the notice names the
   source, hash and relinking, and carries the notices of the compiled files with their
-  own terms, read from the release's headers on 2026-11-28; refresh them with a new
+  own terms, read from the release's headers on 2026-11-28 and checked again for the video decoders on 2026-11-29 (no new file with its own terms, x86-64 and arm64); refresh them with a new
   pin). A file in `licences/` that none of these and no SPDX id names fails the script.
 - Counts when this page was written: Linux 398 third-party crates, Windows 354, macOS 360,
   Android 346, iOS 311, web 187.

@@ -151,7 +151,7 @@ const HANDOFF_TICKS: u32 = oag_race::state::COUNTDOWN_TICKS as u32 + 60;
 fn the_front_end_hands_off_into_a_driveable_race() {
     let Some(image) = image() else { return };
 
-    // The same load the binary does, without the transcode: what is under test is
+    // The same load the binary does, without the picture: what is under test is
     // the sequencing and the handoff, not the picture.
     let boot = boot::load(&boot::Options {
         language: None,
@@ -163,8 +163,6 @@ fn the_front_end_hands_off_into_a_driveable_race() {
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     })
     .expect("loading the boot sequence");

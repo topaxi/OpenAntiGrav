@@ -24,23 +24,16 @@ pub struct MediaProgress {
     pub done: usize,
     /// What is loading right now, by the entry name the plan gave.
     pub current: Option<String>,
-    /// What that load is actually doing - see [`crate::movie::Step`].
-    ///
-    /// **This is the difference between a wait nobody notices and eighty
-    /// seconds of one.** `Some(Step::Cached)` and `Some(Step::Transcoding)` sit
-    /// under the same entry name and mean entirely different things to whoever
-    /// is looking at the screen. `None` before a load has said anything, which
-    /// includes the sound loads: [`oag_music::at3`] has its own cache and does not
-    /// report through this.
+    /// What that load is actually doing - see [`crate::movie::Step`]. `None`
+    /// before a load has said anything, which includes the sound loads:
+    /// [`oag_music::at3`] has its own cache and does not report through this.
     pub step: Option<crate::movie::Step>,
 }
 
 /// Names what is about to load. Overwrites rather than clears, so the label
 /// under the bar never blinks empty between two loads.
 ///
-/// The step is cleared, though, and must be: it described the *previous* load,
-/// and carrying it over would caption a cache hit with the last transcode's
-/// frame counter.
+/// The step is cleared, though, and must be: it described the *previous* load.
 pub(super) fn starting(progress: &Mutex<MediaProgress>, what: &str) {
     let mut at = lock_media(progress);
     at.current = Some(what.to_string());

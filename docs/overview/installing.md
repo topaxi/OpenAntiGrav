@@ -385,18 +385,13 @@ shows up when the window opens, not at build time.
 
 Optional:
 
-- **`ffmpeg`** converts each game's intro movie the first time you boot a
-  title. Without it the program logs one line, `ffmpeg is not installed, so
-  the intro is skipped and movies show no picture`, skips the conversion, and
-  the intro is skipped straight to the menu (on macOS and MSVC builds Pulse's
-  and Pure's music is silent too, with a `warn` saying so); everything else
-  works. With it the
-  first Pulse boot spends about 80 seconds converting, once, and caches the
-  result.
+- **`ffmpeg`**, on macOS and Windows built with MSVC only: those builds link
+  no `libavcodec`, so the executable decodes the movies and Pulse's and Pure's
+  music. Without it the program logs one line (`ffmpeg is not installed and
+  this build has no movie decoder of its own, ...`), the intro is skipped
+  straight to the menu and the music is silent; everything else works. Linux,
+  Windows (MinGW) and Android builds need no `ffmpeg`.
 - `just` runs the repository's recipes (`just play ...`). Not needed to play.
-  If you use it, `just play` also turns on the `native-video` feature, which
-  needs GStreamer development libraries. The plain `cargo` line above does
-  not.
 
 You do not need `cargo-nextest`, Ghidra or any emulator to play.
 

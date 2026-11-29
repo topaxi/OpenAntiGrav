@@ -21,7 +21,7 @@ none of that: `assets/ui/menu.toml`'s roughly 60 `label` rows (`OPTIONS`,
 `oag_race::Mode::fallback_label` (`crates/race/src/mode.rs:147`) is a
 hardcoded English-only fallback for when the disc's table has no short mode
 name, `crates/game/src/loading/wording.rs` is an entire module of
-loading-screen prose ("READING THE ARCHIVES", "TRANSCODING MOVIES",
+loading-screen prose ("READING THE ARCHIVES", "LOADING MOVIES",
 "{done} / {total} {verb}") that the disc has no string for at all, by its own
 doc comment's admission, and `crates/game/src/app/hints.rs` supplies the
 window title and stdout key-hint text the same way.
@@ -55,8 +55,7 @@ order:
 4. **`loading/wording.rs` is wired**: `heading`, `step_line` and `counts`
    each take a `&StringTable` now and look up an `OAG_LOADING_*` id per
    string, falling back to the current literal exactly like `resolve()`.
-   Dynamic strings (the transcode frame counter, the done/total/verb line,
-   the cached/failed suffixes) go through a small `resolved()` helper that
+   Dynamic strings (the done/total/verb line, the failed suffix) go through a small `resolved()` helper that
    substitutes `{name}` placeholders after the lookup rather than using
    `format!`, so a translation can reorder them freely. The table is built
    once, in `Screen::new` (`strings::project_table`, threaded through a new

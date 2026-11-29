@@ -187,12 +187,6 @@ env_logger = "0.11"
 # so the same bits, on every target we ship.
 libm = "0.2"
 
-# The AV1 decoder the movie cache is played back through: a Rust port of dav1d,
-# so no C toolchain enters the build. `default-features = false` drops the `asm`
-# feature, which would require `nasm`. See docs/architecture/adr/0008.
-re_rav1d = { version = "0.1.3", default-features = false, features = [
-  "bitdepth_8",
-] }
 clap = { version = "4", features = ["derive"] }
 chd = "0.4"
 # AES block cipher for the PS3 disc layer (CBC chained by hand in `oag-disc`) and the
@@ -218,18 +212,17 @@ resvg = { version = "0.50", default-features = false }
 # The MPEG decoder, for the container Wipeout HD keeps its music in. Reads how
 # long a track is, its channel count and its rate, and decodes it to PCM.
 #
-# **In the build so that `ffmpeg` is not, for this codec.** `ffmpeg` is reserved
-# for what we neither implement nor can take a light dependency on - ATRAC3+,
-# which has no Rust decoder at all and which ADR-0019 puts out of process, and
-# the video path. MP3 is neither, so it is decoded in process and Wipeout HD's
-# music plays on a machine with no `ffmpeg` installed.
+# **In the build so that `libavcodec` is not, for this codec.** FFmpeg is
+# reserved for what we neither implement nor can take a light dependency on -
+# ATRAC3+, Bink and the movies' pictures (ADR-0101). MP3 is neither, so it is
+# decoded in pure Rust, which is also what the web build plays.
 #
 # **A library rather than our own.** `oag-formats` hand-rolls every *Wipeout*
 # format because nothing else will; MPEG is a published standard whose failure
-# mode is plausible-sounding noise, which is the same argument `flate2` and
-# `re_rav1d` are here on.
+# mode is plausible-sounding noise, which is the same argument `flate2` is
+# here on.
 #
-# Pure Rust with no C toolchain, the bar those two are held to. **MPL-2.0**,
+# Pure Rust with no C toolchain, the bar `flate2` is held to. **MPL-2.0**,
 # unlike everything else here: a file-level copyleft that covers changes to its
 # own sources and leaves this workspace's `MIT OR Apache-2.0` untouched by
 # depending on it. `default-features = false` takes only the codecs and
@@ -251,9 +244,8 @@ atrac9dec = "0.9"
 
 # Inflate for every deflate and zlib stream we read: PSARC and WAD blocks
 # (`oag-formats`), `.vpk` entries and the PS4 package's PFSC sectors
-# (`oag-disc`). Pure Rust with no C toolchain, the same bar `re_rav1d` is held
-# to. `oag-formats` hand-rolls every *Wipeout* format and the two checksums PNG
-# needs, but deflate is a published standard whose failure mode is silent
+# (`oag-disc`). Pure Rust with no C toolchain. `oag-formats` hand-rolls every
+# *Wipeout* format and the two checksums PNG needs, but deflate is a published standard whose failure mode is silent
 # garbage, so this one is not worth rewriting. The `zlib-rs` feature selects the
 # inflater: about 30 % faster than `miniz_oxide` on a whole HD PSARC read.
 # `default-features = false` only drops this edge's request for the
@@ -394,9 +386,6 @@ overflow-checks = false
 [profile.dev.package.lzma-rs-perf-exp]
 debug-assertions = false
 overflow-checks = false
-[profile.dev.package.re_rav1d]
-debug-assertions = false
-overflow-checks = false
 [profile.dev.package.symphonia-core]
 debug-assertions = false
 overflow-checks = false
@@ -415,8 +404,6 @@ overflow-checks = false
 # normal,dev,build` minus `cargo tree -e normal,dev,no-proc-macro`; a crate that
 # drops out leaves a dead override cargo warns about, and a new proc macro simply
 # builds at 2.
-[profile.dev.package.atomig-macro]
-opt-level = 0
 [profile.dev.package.autocfg]
 opt-level = 0
 [profile.dev.package.bindgen]
@@ -461,8 +448,6 @@ opt-level = 0
 opt-level = 0
 [profile.dev.package.minimal-lexical]
 opt-level = 0
-[profile.dev.package.nasm-rs]
-opt-level = 0
 [profile.dev.package.num-derive]
 opt-level = 0
 [profile.dev.package.paste]
@@ -482,8 +467,6 @@ opt-level = 0
 [profile.dev.package.serde_derive]
 opt-level = 0
 [profile.dev.package.shlex]
-opt-level = 0
-[profile.dev.package.strum_macros]
 opt-level = 0
 [profile.dev.package.syn]
 opt-level = 0
@@ -550,9 +533,8 @@ opt-level = 2
 [profile.dev.package.oag-assets]
 opt-level = 2
 
-# The video path: demuxing a `.PMF`/`IPUF`/`.bik` and, with `av1` on, decoding
-# the movie cache. `re_rav1d` is reached by `package."*"` above; this entry is
-# for the demuxers around it, which walk a whole file a packet at a time.
+# The video path: demuxing a `.PMF`/`IPUF`/`.bik`/`.mp4` into packets, which walks
+# a whole file a packet at a time.
 [profile.dev.package.oag-video]
 opt-level = 2
 

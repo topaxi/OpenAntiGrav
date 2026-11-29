@@ -455,7 +455,7 @@ files ship in the base package, all under `data/Videos/`: `intro.mp4`,
 `2048Movie.mp4`/`2049Movie.mp4`/`2050Movie.mp4` (season recaps),
 `bb2048.mp4`/`bb2048Zone8.mp4`, and twenty `shipunlocks/<Team>2048_<variant>.mp4`
 clips (one per team per craft class). `oag-video` (`crates/video`) reads
-`pmf`/`ipf`/`bik` and writes `ivf`/`av1`; **`mp4` joined them 2026-09-21**, a
+`pmf`/`ipf`/`bik`; **`mp4` joined them 2026-09-21**, a
 fourth read-only container beside the three `oag-video` already carried, per
 this codebase's own
 [format-crates-split](../architecture/adr/0050-format-crates-split-by-format-family.md)
@@ -463,8 +463,8 @@ boundary. All 26 files parse; `intro.mp4` is 960x544 H.264 at 30000/1001 fps
 (2,984 frames, 99.57 s) with a stereo 48 kHz AAC track (4,666 frames) - the
 numbers this section's own confidence score was measured against, now
 independently reproduced off the container alone with no H.264 or AAC decode.
-`movie::open` plays it through the same AV1-cache pipeline `.bik` uses, with
-no change to its own signature. See [mp4.md](mp4.md) for the container's
+`movie::open` plays it through the same in-process decode `.bik` uses
+([ADR-0105](../architecture/adr/0105-movies-decode-in-process-as-they-play.md)). See [mp4.md](mp4.md) for the container's
 layout, the three-invariant survey and the box-order finding (`moov` is
 always last, but `bb2048Zone8.mp4` alone swaps `free` after `mdat`).
 
@@ -684,7 +684,7 @@ the order a player sees it, with what each part rests on:
 | --- | --- | --- | --- |
 | `Boot Connect` | left the tick it is entered: its `<UnityConBasic>` `MoveTo` goes to the same screen on success and failure, and this build has no network to check | its own white `<Image>` | authored, 92 |
 | `Boot Studio Logo` | its own `<Redirect delay="4.0">`, read off the widget, or its `forward="cross"` redirect | `StudioLogo.gtf` at its authored centred `960x128` | authored, 92; the white ground under the `<BootFlowCanvas>` is **chosen** here (the lattice was not measured on this page); the canvas's triangle-grid art is located and drawn behind `TitleScreen` and `GameModeChoice` ([canvas3d-lattice.md](../ghidra/functions/vita-2048-eu-v104/canvas3d-lattice.md)) |
-| `Boot Intro Movie` | its six button redirects; `AutoRedirect` when the movie ends | `intro.mp4`, picture and AAC track, through the AV1 cache ([mp4.md](mp4.md)) | plays its 99.57 s out and fires `AutoRedirect`, or leaves on any of its six buttons; the first run transcodes and caches |
+| `Boot Intro Movie` | its six button redirects; `AutoRedirect` when the movie ends | `intro.mp4`, picture and AAC track, decoded in process ([mp4.md](mp4.md)) | plays its 99.57 s out and fires `AutoRedirect`, or leaves on any of its six buttons |
 | `Load Save Bootup` | left the tick it is entered: `StartEnabled="false"` on its one redirect, armed by a save check this build has nothing to check | `icon_save.gtf`, `VITA_AUTO_MSG` | authored, 92 |
 | `TitleScreen` | its own six button redirects, all to `GameModeChoice` | `Title_Screen.gtf` centred, `BOOT_PRESS_ANY` pulsing after its `delay="1.0"`, the EU legal footer through the `DirectEmbed` include, in `NEOSANS_BOLD` at its own 22-unit line height against `NEOSANS_BOLD_LARGE`'s 37 | authored, 92; the font-role ratio is read off the two `.fnt` headers |
 | `GameModeChoice` | left/right and cross on the pad, hover and click with a pointer; two taps on a mode (the second is the tick), only `FE_SP_CAMPAIGN` confirms | the four `<TouchButton>`s: `Blue2048` squares, the icon at its texture's own size, the label under it; `Grey2048` for the three network modes; the `Blue2048` block under the white header icon | authored, 92; tile/label/icon geometry measured off `08-game-mode-grid-clean.png`, 80; the pad's `Orange2048` fill is the tile's own pressed colour, the mapping onto a pad **chosen** ("Controller focus" below) |

@@ -1,15 +1,10 @@
-//! Wipeout HD's `.bik` movies: RAD's Bink container, handed to `ffmpeg` whole.
+//! Wipeout HD's `.bik` movies: RAD's Bink container.
 //!
-//! The third console and the fourth container, and the one that arrives with
-//! the least new machinery behind it: the header is read by
-//! [`oag_video::bik`] and everything after that is the cache
-//! [ADR-0008](../../../../docs/architecture/adr/0008-av1-movie-cache.md) already
-//! built. Like [`super::mpeg2_ps`] and unlike the `.PMF` and `.IPF` paths,
-//! nothing here demuxes: `ffmpeg` reads the container itself, so the transcode
-//! input is the disc's own bytes unaltered. This is the picture; the audio
-//! track is decoded by [`super::container_audio`].
+//! The header is read by [`oag_video::bik`], the pictures are cut into packets
+//! by [`oag_video::packets`] and decoded by [`super::pictures`]. This is the
+//! picture; the audio track is decoded by [`super::container_audio`].
 //!
-//! # Why `ffmpeg` and not a decoder in the workspace
+//! # Why FFmpeg and not a decoder in the workspace
 //!
 //! [ADR-0024](../../../../docs/architecture/adr/0024-in-process-codecs-and-ffmpeg-as-a-last-resort.md)
 //! asks for the check to be *made* rather than inherited from "video means
@@ -27,9 +22,8 @@
 //!   not invent" case the ADR says must never land here, and a wrong Bink
 //!   decoder fails the same way a wrong MP3 decoder does - plausible-looking
 //!   noise.
-//! - **Category 3 it is**, which is where the ADR already puts the video path,
-//!   and this is the version of that sentence that was derived rather than
-//!   assumed.
+//! - **Category 3 it is**, which is where the ADR already puts the video path:
+//!   FFmpeg's decoder, linked in process (ADR-0101).
 //!
 //! The container header is a different question from the codec and is read
 //! here, the way `.PMF`'s and `.IPF`'s are: see [`oag_video::bik`]'s own docs
@@ -39,15 +33,11 @@
 use super::*;
 use log::warn;
 
-/// Makes a Bink file's frames available, transcoding if it must.
+/// Opens a Bink file and a decoder for its pictures.
 ///
-/// Every number in the returned [`Movie`] comes off the container's own header
-/// rather than from `ffprobe`, which is the one way this differs from
-/// [`super::mpeg2_ps::open`] and it is worth the difference: a machine with no
-/// `ffmpeg` still gets a correct frame count, size and rate, so the sequencing
-/// stays faithful and only the picture is missing. That is the degradation the
-/// module docs promise for `.PMF`, and a program stream cannot offer it because
-/// it carries no header to read.
+/// Every number in the returned [`Movie`] comes off the container's own header,
+/// so a build with no decoder still gets a correct frame count, size and rate:
+/// the sequencing stays faithful and only the picture is missing.
 pub(super) fn open(
     blob: &[u8],
     key: &str,
@@ -97,13 +87,12 @@ pub(super) fn open(
     //
     // **Bink's audio is inside the video file**, where ATRAC3+ sits beside it
     // in a `.PMF` and the PS2's PCM sits beside it in a `.PSS`. `ensure_source`
-    // writes the same `{key}.bik` file `transcode` hands to `ffmpeg` for the
-    // picture - written here too because a video-cache hit would otherwise
-    // skip that write and leave the audio route with no file to read.
+    // writes the `{key}.bik` file the audio route reads, the same one the
+    // `ffmpeg` executable reads for the picture where it decodes.
     let audio = if header.audio.is_empty() {
         None
     } else {
-        match super::transcode::ensure_source(cache_dir, key, "bik", blob) {
+        match super::source_file::ensure_source(cache_dir, key, "bik", blob) {
             Ok(source) => track::bink_audio(&header.audio, source, key, header.seconds()),
             Err(e) => {
                 warn!("{key}'s audio track could not be cached for decoding: {e:#}");
@@ -134,55 +123,14 @@ pub(super) fn open(
         return Ok(movie(None, Some("--no-video was given".to_string())));
     }
 
-    let frames = Frames::plan(extent, header.frame_count);
-    let conversion = Conversion {
+    match pictures(
+        blob,
         key,
         cache_dir,
-        width,
-        height,
-        refresh: how.refresh,
+        extent.limit(header.frame_count),
         watch,
-    };
-
-    match transcode(blob, conversion, frames) {
+    ) {
         Ok(frames) => Ok(movie(Some(frames), None)),
         Err(reason) => Ok(movie(None, Some(format!("{reason:#}")))),
     }
-}
-
-/// Converts a Bink file into lossless AV1 under the cache.
-///
-/// The input is the **whole file**, as [`super::mpeg2_ps::transcode`] hands over
-/// a whole program stream: `ffmpeg`'s Bink demuxer reads the container, picks
-/// the video stream out of it, and the audio tracks - where there are any - go
-/// nowhere, an IVF holding video and nothing else.
-fn transcode(blob: &[u8], to: Conversion<'_>, frames: Frames) -> Result<FrameStore> {
-    let Conversion {
-        key,
-        cache_dir,
-        width,
-        height,
-        // Read by `cached` alone, as in every other transcode here: whether a
-        // conversion is skipped is that function's whole question.
-        refresh: _,
-        watch,
-    } = to;
-    if let Some(store) = cached(to, frames) {
-        watched(watch, Step::Cached);
-        return Ok(store);
-    }
-    let out = cache_dir.join(cache_name(key, width, height, frames.cap));
-
-    std::fs::create_dir_all(cache_dir)
-        .with_context(|| format!("creating {}", cache_dir.display()))?;
-
-    let source = super::transcode::ensure_source(cache_dir, key, "bik", blob)?;
-
-    run_ffmpeg(&source, &out, None, frames, watch)?;
-
-    let store = FrameStore::open(out, width, height)?;
-    if store.len == 0 {
-        bail!("{} holds no frames", store.path().display());
-    }
-    Ok(store)
 }

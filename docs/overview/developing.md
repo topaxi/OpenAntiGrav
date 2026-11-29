@@ -35,9 +35,6 @@ of the working rules (written for an AI agent, readable by anyone).
 - **Python 3**, which the gate's `check-*` scripts under `scripts/` run on.
 - **System libraries** for the audio, gamepad and graphics crates. The table is
   in [installing](installing.md#build-it-yourself).
-- **GStreamer development libraries**, only for `just play` and its siblings: on
-  Linux they build `oag-game` with the `native-video` feature. A plain
-  `cargo build` does not need them.
 
 ```sh
 cargo install cargo-nextest cargo-shear just --locked
@@ -75,9 +72,9 @@ list.
 
 ### Optional
 
-- **`ffmpeg`** transcodes each disc's intro movie the first time it boots, into
-  `data/cache/` (gitignored). Without it the intro is skipped and movies show no
-  picture; everything else works.
+- **`ffmpeg`** is the reference the movie and audio ground-truth tests compare
+  against, and what decodes movies on a build with no `libavcodec` (macOS,
+  MSVC). The game itself does not need it on Linux.
 - **ImageMagick** (`magick`) is only for `just frame-compare`.
 
 ## A first session

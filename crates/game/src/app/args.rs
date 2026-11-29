@@ -4,7 +4,7 @@
 //! the type the rest of the run wants. Together they are what [`crate::app::cli`]
 //! declares and nothing interprets.
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use log::warn;
 
 use crate::input;
@@ -119,47 +119,20 @@ pub(crate) fn resolve_music_bindings(settings: &settings::Settings) -> MusicBind
 
 /// Parses `--loading-step`'s value into the phase the capture draws.
 ///
-/// **Same reason `--loading-screen` exists, one level down.** A cache hit is
-/// over in milliseconds and a transcode holds one number for a second at a time,
-/// so neither is a state a capture can be *timed* to catch; stating it is the
-/// only way to look at the layout. No value at all is the prefetch phase, which
-/// is what `--loading-screen` alone has always drawn.
+/// **Same reason `--loading-screen` exists, one level down.** A movie load is
+/// over in milliseconds, so it is not a state a capture can be *timed* to
+/// catch; stating it is the only way to look at the layout. No value at all is
+/// the prefetch phase, which is what `--loading-screen` alone has always drawn.
 pub(crate) fn parse_step(spec: Option<&str>) -> Result<loading::Phase> {
-    let Some(spec) = spec else {
-        return Ok(loading::Phase::Prefetch);
-    };
-    let bad = || {
-        anyhow::anyhow!(
-            "{spec:?} is not a load step; write it as race, cached, decoding, \
-             or transcoding:DONE/TOTAL (TOTAL may be omitted)"
-        )
-    };
-    // **A phase rather than a step**, and the only value here that is: the
-    // other three describe what one movie load is doing, and this is the wait
-    // between the menus and the grid. It is spelled here anyway because this
-    // flag is the only way to look at that screen without a window - a race
-    // load is seconds long, so there is no timing a capture to it.
-    if spec == "race" {
-        return Ok(loading::Phase::Race);
+    match spec {
+        None => Ok(loading::Phase::Prefetch),
+        // **A phase rather than a step**: the wait between the menus and the
+        // grid, spelled here because this flag is the only way to look at
+        // that screen without a window.
+        Some("race") => Ok(loading::Phase::Race),
+        Some("decoding") => Ok(loading::Phase::Media(Some(movie::Step::Decoding))),
+        Some(spec) => bail!("{spec:?} is not a load step; write it as race or decoding"),
     }
-    Ok(loading::Phase::Media(Some(match spec {
-        "cached" => movie::Step::Cached,
-        "decoding" => movie::Step::Decoding,
-        _ => {
-            let frames = spec.strip_prefix("transcoding:").ok_or_else(bad)?;
-            let (done, total) = frames
-                .split_once('/')
-                .map_or((frames, None), |(d, t)| (d, Some(t)));
-            let done: usize = done.trim().parse().map_err(|_| bad())?;
-            let total = total.map(|t| t.trim().parse::<usize>()).transpose()?;
-            ensure!(
-                total.is_none_or(|total| done <= total),
-                "frame {done} of {} is past the end",
-                total.unwrap_or_default()
-            );
-            movie::Step::Transcoding { done, total }
-        }
-    })))
 }
 
 /// Turns a comma-separated list of abstract button names into a mask.

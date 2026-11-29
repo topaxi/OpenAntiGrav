@@ -135,8 +135,6 @@ impl Pending {
                 .movie_frames
                 .map_or(movie::Extent::Whole, movie::Extent::Frames),
             no_video: self.cli.boot.no_video,
-            refresh_video: self.cli.boot.refresh_video,
-            prefer_av1_cache: self.cli.boot.prefer_av1_cache,
             // The packs on now, for the faces; a MODS page switch is read at the next boot.
             find_texture_packs: Some(crate::texture_pack::finder(&self.settings.mods)),
         }
@@ -478,10 +476,7 @@ impl Pending {
             // Asked for, not started: see `Session::start_prefetch`.
             prefetch: self.cli.boot.prefetch.then(|| prefetch::Options {
                 source: source.to_string(),
-                movies: options.cache.clone(),
                 audio: oag_source::cache::default_audio_cache_dir(),
-                dlc: self.dlc.clone(),
-                refresh_video: self.cli.boot.refresh_video,
             }),
         })
     }

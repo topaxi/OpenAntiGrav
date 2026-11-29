@@ -32,7 +32,7 @@ pub fn format(clip: &ModeIcon) -> Option<VideoFormat> {
     crate::clip::format(&clip.blob)
 }
 
-/// Opens the clip through the movie cache, transcoding on a miss.
+/// Opens the clip and its decoder.
 ///
 /// Blocking: a caller on the frame thread must not call it.
 ///

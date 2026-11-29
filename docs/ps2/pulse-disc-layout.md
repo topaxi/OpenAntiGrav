@@ -158,7 +158,7 @@ Two resolutions of each, 512 and 640 wide:
 - `.IPF` files carry an `IPUF` magic and hold IPU video - the intra-only
   MPEG-2 the PS2's Image Processing Unit decodes - in a bespoke fixed-slot
   container. **Both are now decoded**: see [`ipf.md`](../formats/ipf.md) for the
-  container and the transcode route. They are the looping menu backdrop, 225
+  container and the decode route. They are the looping menu backdrop, 225
   frames at 25 fps and 270 at 29.97, the same nine seconds twice.
 
 **Both containers are picked between by one function, and it is the same one
