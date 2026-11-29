@@ -1136,7 +1136,8 @@ pub fn run(
                     &mut sprites,
                     title,
                     crate::front_end_style::style_of(&options.settings),
-                    (&face_scales, options.event.as_deref(), drawn_into),
+                    (&face_scales, options.event.as_deref()),
+                    drawn_into,
                 )?;
                 preview_request = trophy;
                 (backdrop, video_format, list, space)
