@@ -101,7 +101,12 @@ impl VideoDecoder for Libav {
         out.chroma_width = self.geometry.chroma_width;
         out.chroma_height = self.geometry.chroma_height;
         if index >= self.len {
-            bail!("{} plays {} picture(s), not {}", self.key, self.len, index + 1);
+            bail!(
+                "{} plays {} picture(s), not {}",
+                self.key,
+                self.len,
+                index + 1
+            );
         }
         if index < self.next_picture {
             self.rewind();
