@@ -7,13 +7,13 @@ stereo and 280 mono), and the audio stream of every `.PMF` movie (560 or 744
 bytes a block, [pmf.md](pmf.md#audio-framing)). Pulse PS2 does not use it: its
 music and voice are PCM ([ps2-audio.md](ps2-audio.md)).
 
-Linux, Android, iOS and Windows (MinGW) builds decode it in process with
-FFmpeg's `libavcodec` ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md),
-`oag_music::at3`, [below](#libavcodec-in-process)). macOS and Windows built with
-MSVC still run the `ffmpeg` executable
-([ADR-0019](../architecture/adr/0019-atrac3plus-out-of-process.md)), and without
-it, or in the browser, Pulse and Pure play no music. The census below is how the
-choice was made.
+Every native build - Linux, Android, iOS, macOS and Windows (MinGW and MSVC) -
+decodes it in process with FFmpeg's `libavcodec`
+([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md),
+`oag_music::at3`, [below](#libavcodec-in-process)). The `ffmpeg` executable
+([ADR-0019](../architecture/adr/0019-atrac3plus-out-of-process.md)) is the
+fallback where that decode fails, and in the browser, which has neither, Pulse
+and Pure play no music. The census below is how the choice was made.
 
 ## Census of decoders, 2026-11-19, revised 2026-11-28
 
@@ -158,9 +158,10 @@ on Android, Windows and wasm it is within 1 LSB. Trialled and wired 2026-11-28
 
 ### Wiring
 
-`oag-music` depends on `oag-avcodec` (its `libavcodec` feature) on Linux, Android,
-iOS and Windows (MinGW); its `build.rs` sets `cfg(oag_libavcodec)` for the same
-list. `oag_music::at3` decodes an ATRAC3+ RIFF (told apart by its subformat GUID)
+`oag-music` depends on `oag-avcodec` (its `libavcodec` feature) on every native
+target - Linux, Android, iOS, macOS and Windows (MinGW and MSVC); its `build.rs`
+sets `cfg(oag_libavcodec)` from the dependency itself. `oag_music::at3` decodes
+an ATRAC3+ RIFF (told apart by its subformat GUID)
 through `oag_music::inprocess` into the same cache the child writes, and tries the
 child when that fails. A movie's track goes the same way (`at3::decode_frames`).
 `prefetch` converts the sounds even with no `ffmpeg` installed.
@@ -266,16 +267,21 @@ blocks and the child's PCM) and decode them on the target with the
 
 ### Windows with MSVC
 
-Not wired: `release.yml` builds Windows natively with MSVC, and FFmpeg's
-configure is a shell script that job cannot run. Cross-built from Linux with
+Wired 2026-11-29. FFmpeg's configure is a shell script, so a native MSVC build
+runs it through `sh` (`OAG_SH` names another) and needs `make` on `PATH` beside
+the MSVC environment's `cl` and `lib` - MSYS2 has both. From Linux,
 `cargo xwin build -p oag-avcodec --features libavcodec --target
-x86_64-pc-windows-msvc` (`clang-cl`, `lld-link`, `llvm-lib`; 2026-11-28) it
-links, and the first 20 Pulse PSP EU streams decode under Wine with the same
-differences from the Linux child as MinGW's (14 streams, 1,598 samples, 1 LSB).
-The `build.rs` MSVC arm is that route and refuses a native build. Covering the
-shipped zip means moving the release's Windows job to a Linux cross-build, or
-giving a Windows runner a POSIX shell, `make` and the MSVC environment; neither
-was tried.
+x86_64-pc-windows-msvc` (`clang-cl`, `lld-link`, `llvm-lib`) builds the same
+code; `build.rs` reads which from `TARGET == HOST`.
+
+Verified under Wine on the xwin build: `oag-game` runs Pulse PSP EU with every
+movie logging `decodes in process` and its audio decoded to WAV. The first 20
+Pulse PSP EU streams decode with the same differences from the Linux child as
+MinGW's (14 streams, 1,598 samples, 1 LSB; 2026-11-28). A native MSVC build has
+never run - no Windows machine here. `release.yml`'s Windows job now gives its
+runner the same pieces (MSYS2's `sh` and `make`, Chocolatey's NASM, vcvars64's
+`cl` and `lib`, all scoped to the build step) but has not run since; the first
+nightly or release shows whether it holds.
 
 ### A GPL header in an LGPL build
 
@@ -392,8 +398,8 @@ pictures as `oag_video::mpeg2::pictures` cuts them (the `mpegvideo` parser's
 rule), an `.IPF` its slots, a Bink file each frame past its audio chunks, an
 `.mp4` its samples with `avcC` as extradata. Omega ships no movie.
 
-**The `ffmpeg` pipe** (`movie::child`, what Windows with MSVC and macOS play
-with, and the fallback for a movie `libavcodec` refuses) gives the same
+**The `ffmpeg` pipe** (`movie::child`, the fallback for a movie `libavcodec`
+refuses on every target) gives the same
 pictures: `the_ffmpeg_pipe_plays_the_pictures_libavcodec_does` compares both
 PS2 movies, a Pulse `.PMF` and an HD fly-by picture for picture, then rewinds
 the pipe (2,132 pictures). On HD's largest Bink, the 21 MB 1920x1080 Fury
@@ -422,23 +428,28 @@ not rebuilt whole; the per-decoder rows above give its gross cost.
 
 ### Not measured
 
-macOS (not built for), iOS (wired, never built or run: no toolchain), an
-`aarch64` Linux desktop, and PCM against Sony's own decoder beyond what
+macOS (built for by cross-compiling with `zig cc` as `cc`, aarch64 and x86-64;
+never run: no Mac here, and the release job has not run either), Windows with
+MSVC natively (the xwin cross-build ran under Wine; the runner's own build is
+untested), iOS (wired, never built or run: no toolchain), an `aarch64` Linux
+desktop, and PCM against Sony's own decoder beyond what
 [the PS2 referee](#which-decoder-is-right-the-ps2-recordings-referee) says of
 FFmpeg.
 
 ## What is decided and what is open
 
-- ATRAC3+ is decoded by `libavcodec` in process on Linux, Android, iOS and
-  Windows (MinGW), and by the `ffmpeg` child elsewhere
+- ATRAC3+ is decoded by `libavcodec` in process on every native target -
+  Linux, Android, iOS, macOS and Windows (MinGW and MSVC) - and by the
+  `ffmpeg` child where that fails
   ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)).
   A missing `ffmpeg` where the child is needed is a `warn` naming Pulse's and
   Pure's music (`oag_music::at3`).
 - Every movie's picture is decoded by `libavcodec` in process on the same
-  targets, and by the `ffmpeg` executable into a pipe elsewhere
+  targets, and by the `ffmpeg` executable into a pipe where that fails
   ([ADR-0105](../architecture/adr/0105-movies-decode-in-process-as-they-play.md)).
-- Open: macOS, Windows with MSVC, the iOS dynamic framework (the build links
-  statically and has never run), and the web
-  ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)).
+- Open: the iOS dynamic framework (the build links statically and has never
+  run), the web
+  ([ADR-0101](../architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)),
+  and running the macOS and native-MSVC builds for real (above).
 - The Rust ports above stay rejected, and a port of our own is ruled out by
   [ADR-0024](../architecture/adr/0024-in-process-codecs-and-ffmpeg-as-a-last-resort.md).

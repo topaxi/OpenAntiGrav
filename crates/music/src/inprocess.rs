@@ -1,9 +1,9 @@
 //! The disc codecs FFmpeg's `libavcodec` decodes in process: ATRAC3+ and Bink
 //! audio ([ADR-0101](../../../docs/architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)).
 //!
-//! Linux, Android, iOS and Windows (MinGW) builds link it. Web, macOS and
-//! Windows built with MSVC do not, and there [`AVAILABLE`] is `false`, both
-//! functions are an error, and callers go on to the `ffmpeg` executable.
+//! Every native build links it; only the web does not, and there [`AVAILABLE`]
+//! is `false`, both functions are an error, and callers go on to the `ffmpeg`
+//! executable - which is also the fallback everywhere a decode fails.
 //! `build.rs` sets `cfg(oag_libavcodec)` where `Cargo.toml` adds the dependency.
 
 use anyhow::Result;

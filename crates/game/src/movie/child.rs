@@ -1,7 +1,7 @@
 //! The `ffmpeg` executable decoding a movie's pictures into a pipe as it
-//! plays, for a build without `libavcodec` (Windows with MSVC, macOS) and for a
-//! movie [`super::libav`] refused (ADR-0101, decisions 2 and 4). Nothing is
-//! written but the movie's own bytes, which the executable reads from a file.
+//! plays, for a movie [`super::libav`] refused (ADR-0101, decisions 2 and 4).
+//! Nothing is written but the movie's own bytes, which the executable reads
+//! from a file.
 
 use std::io::{BufReader, Read as _};
 use std::path::{Path, PathBuf};

@@ -72,6 +72,7 @@ mod ffmpeg {
             "OAG_FFMPEG_SOURCE_DIR",
             "OAG_FFMPEG_CACHE_DIR",
             "OAG_NASM",
+            "OAG_SH",
             "OAG_AVCODEC_DECODERS",
             "OAG_AVCODEC_CFLAGS",
         ] {
@@ -124,11 +125,11 @@ mod ffmpeg {
         std::fs::create_dir_all(&work).expect("creating the build directory");
 
         run(
-            Command::new(source.join("configure"))
+            configure_command(&source)
                 .current_dir(&work)
                 // configure's probe files; `/tmp` may be a small tmpfs.
                 .env("TMPDIR", tmp)
-                .arg(format!("--prefix={}", dist.display()))
+                .arg(format!("--prefix={}", for_shell(dist)))
                 .args(arguments),
             "configure",
         );
@@ -148,6 +149,23 @@ mod ffmpeg {
         refuse_gpl(&source, &work);
         std::fs::copy(work.join("ffbuild/config.mak"), dist.join("config.mak"))
             .expect("copying config.mak");
+    }
+
+    /// FFmpeg's `configure`, a POSIX shell script: run directly where the host
+    /// runs it, and through `sh` (or `OAG_SH`) on a Windows host, which also
+    /// needs `make` on `PATH` (MSYS2 has both).
+    fn configure_command(source: &Path) -> Command {
+        if !var("HOST").contains("windows") {
+            return Command::new(source.join("configure"));
+        }
+        let mut command = Command::new(env::var("OAG_SH").unwrap_or_else(|_| "sh".into()));
+        command.arg(for_shell(&source.join("configure")));
+        command
+    }
+
+    /// A path as the shell and `make` read it: forward slashes.
+    fn for_shell(path: &Path) -> String {
+        path.display().to_string().replace('\\', "/")
     }
 
     /// [`compile`] behind a directory that outlives the target directory
@@ -291,19 +309,12 @@ mod ffmpeg {
         let cross = var("TARGET") != var("HOST");
 
         match (os.as_str(), env_abi.as_str()) {
-            ("linux" | "android" | "ios", _) | ("windows", "gnu" | "msvc") => {}
+            ("linux" | "android" | "ios" | "macos", _) | ("windows", "gnu" | "msvc") => {}
             _ => panic!(
-                "oag-avcodec builds for Linux, Android, iOS and Windows; not {}",
+                "oag-avcodec builds for Linux, Android, iOS, macOS and Windows; not {}",
                 var("TARGET")
             ),
         }
-        // FFmpeg's configure is a shell script: MSVC is built from another host
-        // only (`docs/formats/atrac3plus.md`, "Windows with MSVC"). The game
-        // does not ask for it there.
-        assert!(
-            env_abi != "msvc" || cross,
-            "oag-avcodec cannot run FFmpeg's configure on Windows: cross-compile with cargo-xwin"
-        );
 
         let mut assembly = true;
         if arch == "x86_64" {
@@ -321,17 +332,19 @@ mod ffmpeg {
             }
         }
 
-        if os == "ios" {
-            // The SDK and the deployment target are in the compiler flags `cc`
-            // works out, so all of them go to FFmpeg.
+        if os == "ios" || os == "macos" {
+            // The SDK, the deployment target and the architecture are in the
+            // compiler flags `cc` works out, so all of them go to FFmpeg.
             let compiler = cc::Build::new().get_compiler();
             let flags: Vec<String> = compiler
                 .args()
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
+            if cross {
+                arguments.push("--enable-cross-compile".to_string());
+            }
             arguments.extend([
-                "--enable-cross-compile".to_string(),
                 format!("--arch={arch}"),
                 "--target-os=darwin".to_string(),
                 format!("--cc={}", compiler.path().display()),
@@ -340,25 +353,31 @@ mod ffmpeg {
             ]);
             return assembly;
         }
-        // `clang-cl`, `lld-link` and `llvm-lib`, as `cargo xwin` sets them up.
         if env_abi == "msvc" {
-            let compiler = cc::Build::new().get_compiler();
-            let flags: Vec<String> = compiler
-                .args()
-                .iter()
-                .map(|a| a.to_string_lossy().into_owned())
-                .collect();
             arguments.extend([
                 "--toolchain=msvc".to_string(),
-                "--enable-cross-compile".to_string(),
                 format!("--arch={arch}"),
                 "--target-os=win64".to_string(),
-                format!("--cc={}", compiler.path().display()),
-                "--ld=lld-link".to_string(),
-                "--ar=llvm-lib".to_string(),
-                "--nm=llvm-nm".to_string(),
-                format!("--extra-cflags={}", flags.join(" ")),
             ]);
+            // `clang-cl`, `lld-link` and `llvm-lib`, as `cargo xwin` sets them
+            // up. A native build takes `--toolchain=msvc`'s own `cl` and `lib`
+            // from the developer prompt's environment.
+            if cross {
+                let compiler = cc::Build::new().get_compiler();
+                let flags: Vec<String> = compiler
+                    .args()
+                    .iter()
+                    .map(|a| a.to_string_lossy().into_owned())
+                    .collect();
+                arguments.extend([
+                    "--enable-cross-compile".to_string(),
+                    format!("--cc={}", compiler.path().display()),
+                    "--ld=lld-link".to_string(),
+                    "--ar=llvm-lib".to_string(),
+                    "--nm=llvm-nm".to_string(),
+                    format!("--extra-cflags={}", flags.join(" ")),
+                ]);
+            }
             return assembly;
         }
         if !cross {

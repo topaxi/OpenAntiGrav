@@ -6,7 +6,7 @@
 //! `libavcodec`, linked and fed one packet per picture by [`libav`] as the
 //! movie plays, with no transcode and no cache
 //! ([ADR-0105](../../../docs/architecture/adr/0105-movies-decode-in-process-as-they-play.md)).
-//! A build without it (Windows with MSVC, macOS), or a movie it refuses, has the
+//! A movie `libav` refuses has the
 //! `ffmpeg` executable decode into a pipe instead ([`child`]); the web has the
 //! browser's own H.264 decoder (`webcodecs`).
 //!

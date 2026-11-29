@@ -41,12 +41,14 @@ The file names below carry the nightly's date and commit instead of a version.
 If the page has no download for your system, build from source ("Build it
 yourself" below).
 
-Recommended, any desktop: install **`ffmpeg`** (Linux: `sudo apt install ffmpeg`,
+Optional, any desktop: install **`ffmpeg`** (Linux: `sudo apt install ffmpeg`,
 `sudo dnf install ffmpeg`, `sudo pacman -S ffmpeg`; macOS: `brew install ffmpeg`;
 Windows: `winget install ffmpeg`, then open a new terminal so it is on `PATH`).
-Without it the game skips each title's intro movie, and on macOS and Windows
-**plays no music in Pulse or Pure** (Linux and Android decode every title's music
-themselves). The game logs a `warn` line naming `ffmpeg` and otherwise works.
+Every desktop build decodes music and movies in process, so the game is
+complete without it: `ffmpeg` is the fallback when that decode fails, and it
+still supplies one frame of the PS2 titles' menu-backdrop movie for the
+launcher card. The game logs a `warn` line naming `ffmpeg` when a decode needs
+it and otherwise works.
 
 **Or let the game fetch it.** On Linux and Windows (x86-64 and AArch64), when
 there is no `ffmpeg` on `PATH` the front end asks once, naming the size and the
@@ -314,9 +316,7 @@ Three official Wipeout demos exist as packages. Two of them race here; checked
 Start the program: double-click `oag-game.exe` (Windows), the AppImage (Linux,
 Deck), or the app icon (Android). A window opens.
 
-- **One game found**: it starts that game: a short intro (when `ffmpeg` is
-  installed, and after about 80 seconds of converting the very first time),
-  then the menu.
+- **One game found**: it starts that game: a short intro, then the menu.
 - **More than one found**: a list titled `SELECT A DISC IMAGE`. Each row shows
   the game, the console and the game's ID, then the file name. Move with the
   arrow keys, press Enter, or click or tap a row. A row that cannot open is
@@ -343,7 +343,7 @@ their own data, but only Pulse is close to finished: see [status](status.md).
 | The game list has your file dim, `NEEDS DISC KEY` | An encrypted PS3 disc. Give it the key (section 3). |
 | Your Omega `.pkg` is not listed | You need **both** the base and the update in the same folder. |
 | `NO DISC IMAGE FOUND`, but a `.pkg` is in the folder | Either a Vita `.pkg` (not supported yet: use a `.vpk` or unpacked folder) or an Omega base `.pkg` without its update `.pkg`. Neither is ever listed. |
-| No music / no intro | No `ffmpeg` on `PATH` (every intro movie needs it, and on macOS and Windows so does Pulse and Pure music): install it, see section 1. The game still plays. |
+| No music / no intro | Both decoders failed: the in-process `libavcodec` decode erred and no `ffmpeg` is on `PATH` to fall back on. The log names which; install `ffmpeg` (section 1) or report the decode error. The game still plays. |
 | Anything else | The log file has the detail: see "Where things are kept" below. Include it when you report a problem. |
 
 ## For the curious
@@ -376,7 +376,10 @@ System libraries the build and the program need:
 The build downloads FFmpeg's release tarball with `curl` and compiles it
 (about 20 s on a fast machine); `OAG_FFMPEG_TARBALL` names a copy you already
 have. Without `nasm` on x86-64 it warns and builds slower paths; without the
-others it fails. macOS and Windows with MSVC build without any of this.
+others it fails. macOS needs nothing more (`make`, `clang` and `tar` ship with
+the system); Windows with MSVC needs a POSIX shell and `make` on `PATH` for
+FFmpeg's configure - MSYS2's `usr\bin` has both - beside the MSVC environment's
+`cl` and `lib`.
 
 `libpipewire-0.3.so` is a hard link-time dependency: the program does not
 start at all without it ([packaging](../tools/packaging.md#what-is-bundled)).
@@ -385,12 +388,12 @@ shows up when the window opens, not at build time.
 
 Optional:
 
-- **`ffmpeg`**, on macOS and Windows built with MSVC only: those builds link
-  no `libavcodec`, so the executable decodes the movies and Pulse's and Pure's
-  music. Without it the program logs one line (`ffmpeg is not installed and
-  this build has no movie decoder of its own, ...`), the intro is skipped
-  straight to the menu and the music is silent; everything else works. Linux,
-  Windows (MinGW) and Android builds need no `ffmpeg`.
+- **`ffmpeg`**, on every desktop build: `libavcodec` decodes in process, so the
+  executable is only the fallback for a decode it refuses, and the PS2
+  launcher card's backdrop frame. Without it the program logs one line
+  (`ffmpeg is not installed and this build has no movie decoder of its own, ...`)
+  when a decode needs it, the intro is skipped straight to the menu and the
+  music is silent; everything else works.
 - `just` runs the repository's recipes (`just play ...`). Not needed to play.
 
 You do not need `cargo-nextest`, Ghidra or any emulator to play.
@@ -703,7 +706,7 @@ do not expect a finished game outside Pulse.
 | `Error: no disc image found. OpenAntiGrav ships no game content ...` then a `Searched:` list | Nothing was in the listed places. Relative paths are relative to the folder you ran it from (the message names it): run from the folder that holds `data/`, or name the source. The list shows where disc images (`.chd`, `.iso`), unpacked 2048 folders and unpacked Omega folders are looked for. A Vita `.pkg` is never read: use a `.vpk` or unpack it (see "The files in detail"); an Omega `.pkg` pair is read in place from `data/images/` |
 | `Error: OAG_IMAGE is set to ..., which is not a disc image (.chd, .iso), an unpacked 2048 or Omega folder, or a folder holding one` | `$OAG_IMAGE` points at nothing usable. Unset it, or point it at a disc image or an unpacked folder |
 | `... is an encrypted PS3 disc image and no disc key opens it` | No key beside the image or in the keys folder passed the check, or the one there belongs to another disc. Put the right `.dkey` beside the image, or enter it in the chooser (see "The files in detail"). With both `hdfury-ps3-eu.iso` and `hdfury-ps3-eu-dec.iso` in `data/images/`, the decrypted one is used |
-| The intro is skipped, and the log line `ffmpeg is not installed, so the intro is skipped and movies show no picture` | `ffmpeg` is missing (or `--no-video` was given, which logs nothing). Install `ffmpeg` and run once without the flag. The game is otherwise fine |
+| The intro is skipped, and the log line `ffmpeg is not installed, so the intro is skipped and movies show no picture` | `libavcodec` refused the movie and `ffmpeg` is missing to fall back on (or `--no-video` was given, which logs nothing). Install `ffmpeg` and run once without the flag. The game is otherwise fine |
 | Window opens black, or no window | Vulkan driver missing or broken. The terminal prints a `renderer: vulkan: ...` line naming the adapter. A CPU adapter such as `llvmpipe` works but is slow |
 | Program does not start and the loader says it cannot open `libpipewire-0.3.so.0` (not run: needs a machine without it) | Install the PipeWire client library from the table in section 1 |
 | A `frame: 50 ms` warning, then `frame: N more over 40 ms in the last 5.0 s` every few seconds | Frames are running slow, most often on a CPU renderer. Lower RENDER SCALE in the options |

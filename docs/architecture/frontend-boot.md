@@ -779,9 +779,9 @@ Data.wad entry -> pmf::demux -> access units -> libavcodec h264 -> yuv420p plane
 | H.264 decode | `oag-avcodec`, in process ([ADR-0101](adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)) | A published codec we did not invent; FFmpeg's, linked under the LGPL |
 | Colour conversion | [`video.wesl`](../../crates/game/shaders/video.wesl) | Free on the GPU, and keeps the decoded frame at 1.5 bytes per pixel |
 
-Where `libavcodec` is not linked (Windows with MSVC, macOS) the `ffmpeg`
-executable decodes the elementary stream into a pipe instead (`movie::child`),
-reading it from `data/cache/movies/71d3c1ec-5736448.h264`.
+Where `libavcodec` refuses a movie, the `ffmpeg` executable decodes the
+elementary stream into a pipe instead (`movie::child`), reading it from
+`data/cache/movies/71d3c1ec-5736448.h264`.
 
 **Every frame plays**, because `LogoFMV` plays the movie to its end and its last
 frame is the Wipeout Pulse logo. `--movie-frames <n>` caps it by hand; the

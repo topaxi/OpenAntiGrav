@@ -1,8 +1,9 @@
 # ffmpeg: the resolver and the pinned download
 
-Where the build has no `libavcodec` (macOS, Windows built with MSVC) or its
-decode fails, movie pictures, ATRAC3+ (Pulse's and Pure's music) and Bink movie
-audio go through the `ffmpeg` executable as a child process ([ADR-0105](adr/0105-movies-decode-in-process-as-they-play.md)). `oag-ffmpeg`
+Every native build links `libavcodec` (ADR-0101), so the `ffmpeg` executable is
+the fallback where its decode fails - movie pictures, ATRAC3+ (Pulse's and
+Pure's music) and Bink movie audio go through it as a child process
+([ADR-0105](adr/0105-movies-decode-in-process-as-they-play.md)). `oag-ffmpeg`
 is the one place that finds them.
 
 ## The resolver
