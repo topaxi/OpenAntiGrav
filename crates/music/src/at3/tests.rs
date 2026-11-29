@@ -12,7 +12,7 @@ use super::*;
 
 /// The layout in [`riff`]'s own doc comment, asserted field by field
 /// against the bytes `SND0.AT3` stores. This is the evidence for the
-/// wrapper: get one field wrong and `ffmpeg` decodes noise rather than
+/// wrapper: get one field wrong and the decoder gives noise rather than
 /// refusing, so it is pinned rather than left to the first movie that
 /// tries it.
 #[test]
@@ -251,7 +251,7 @@ fn the_content_key_is_fixed_for_all_time() {
 }
 
 /// A truncated cache file is re-decoded rather than played short - the
-/// shape an interrupted `ffmpeg` leaves behind.
+/// shape an interrupted write leaves behind.
 #[test]
 fn a_cache_file_that_is_not_whole_frames_is_rejected() {
     let stereo = Format {

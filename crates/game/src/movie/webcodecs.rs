@@ -1,6 +1,6 @@
 //! A `.PMF`'s H.264, decoded by the browser's WebCodecs `VideoDecoder`.
 //!
-//! The web build links no `libavcodec` and cannot run `ffmpeg`, but every
+//! The web build links no `libavcodec`, but every
 //! browser it runs in decodes H.264 itself. This hands the demuxed access units
 //! ([`pmf::access_units`]) to `web/movie.js`, one chunk per picture in Annex B
 //! form with no `description` (the first unit carries the parameter sets in

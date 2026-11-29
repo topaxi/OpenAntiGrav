@@ -1557,8 +1557,7 @@ Five decisions worth having written down:
 - **Always the whole movie**, whatever `--movie-frames` says. Capping a *loop* at
   four frames is not a shorter version of the same thing; it is a stutter.
 - **Absent is an ordinary outcome.** A source that does not carry it,
-  `--no-video`, or no decoder at all (`libavcodec` refusing and no `ffmpeg`)
-  all end with no backdrop, and the menus
+  `--no-video`, or a movie `libavcodec` refuses all end with no backdrop, and the menus
   draw on black exactly as they did before this existed. The renderer is built
   **without** the video pipeline there, because building it and never filling it
   draws a green rectangle rather than nothing.
@@ -1649,7 +1648,7 @@ makes impossible. Recovering the sibling order is the change to make if a title
 ever authors a full-screen mark it means to draw *over* its movie.
 
 One consequence, and it is the right one: with no movie at all (`--no-video`, no
-`ffmpeg`, a source that carries none) the still now shows instead of black,
+decoder, a source that carries none) the still now shows instead of black,
 which is exactly the case it exists for - a game-share client has no UMD to play
 a reel off.
 

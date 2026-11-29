@@ -42,7 +42,7 @@ pub struct Boot {
     /// for ours to sit on. See [`load_backdrop`].
     ///
     /// `None` is an ordinary outcome and not an error: a source that does not
-    /// carry it, `--no-video`, or a missing `ffmpeg`. The menus draw on black
+    /// carry it, `--no-video`, or a refused decode. The menus draw on black
     /// there, which is what they did before this existed.
     pub backdrop: Option<Movie>,
     /// The second movie this title's chain names, if it names one - see
@@ -118,8 +118,8 @@ pub struct Boot {
     ///
     /// `None` whenever the movie should be silent, and every reason funnels
     /// into that one word rather than being re-decided downstream: a movie with
-    /// no audio stream, a `Movie` widget carrying `sound="false"`, an
-    /// `ffmpeg` that is missing or failed, or `--no-video`, which never reads
+    /// no audio stream, a `Movie` widget carrying `sound="false"`, a decode
+    /// that failed, or `--no-video`, which never reads
     /// the movie at all. See [`load_movie_sound`].
     pub movie_sound: Option<oag_music::at3::Pcm>,
     /// Lines worth printing once, describing what was found.
@@ -1221,7 +1221,7 @@ pub fn assemble(shell: Shell, media: Media) -> Boot {
     let placements = sprites.entries().to_vec();
     // Both movies described the same way, each from its own container: the cached
     // frame count when there is a cache and the demuxed one when there is not,
-    // because `--no-video` and a missing `ffmpeg` still have to play a leg out
+    // because `--no-video` and a refused decode still have to play a leg out
     // over its movie's real duration rather than the reel's.
     let plan = |movie: Option<&Movie>| {
         movie.map_or(

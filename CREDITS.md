@@ -43,7 +43,7 @@ behaviour only; what lands here is written by hand.
 - [wipeout-pure-dlc2dlc](https://gitlab.com/thp/wipeout-pure-dlc2dlc) (ISC, Thomas Perl): the published per-pack keys for Pure's DLC ([ADR-0033](docs/architecture/adr/0033-external-key-material-for-decryption.md), [DLC packs](docs/formats/dlc-pack.md)).
 - [GFD-Studio](https://github.com/tge-was-taken/GFD-Studio): read for the GNF texture header ([GNF](docs/formats/gnf.md)).
 - [chdman](https://www.mamedev.org/) (`mame-tools`): the reference implementation our CHD reader is checked against, and the tool `just` uses to unpack images.
-- [FFmpeg](https://ffmpeg.org/) (LGPL-2.1+ as we build it): `libavcodec` is linked unmodified and decodes every movie picture, ATRAC3+ and Bink audio in process ([ADR-0101](docs/architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md), [ADR-0105](docs/architecture/adr/0105-movies-decode-in-process-as-they-play.md)); the `ffmpeg` executable does the same where the build does not link it (macOS, MSVC), and is the reference our movie, ATRAC9 and AAC decodes are checked against.
+- [FFmpeg](https://ffmpeg.org/) (LGPL-2.1+ as we build it): `libavcodec` is linked unmodified and decodes every movie picture, ATRAC3+ and Bink audio in process ([ADR-0101](docs/architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md), [ADR-0105](docs/architecture/adr/0105-movies-decode-in-process-as-they-play.md), [ADR-0106](docs/architecture/adr/0106-no-build-needs-the-ffmpeg-executable.md)). The `ffmpeg` executable is the reference our movie and audio decodes are checked against; the game runs none.
 
 ## Algorithms and techniques we reimplemented or ported
 

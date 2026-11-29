@@ -1,6 +1,7 @@
 //! The front end: the disc's own boot sequence, movies and all.
 
-use anyhow::{Result, bail};
+use anyhow::Result;
+use log::error;
 
 use crate::movie;
 use crate::render::Renderer;
@@ -13,7 +14,7 @@ pub(crate) struct FrontendStage {
     pub(crate) renderer: Renderer,
     pub(crate) frontend: Frontend,
     /// The intro, decoded on a worker thread. `None` on a source with no movie,
-    /// under `--no-video`, and with no `ffmpeg` - and then the renderer was built
+    /// under `--no-video`, and where the decode is refused - and then the renderer was built
     /// with no video pipeline either, so the draw is skipped rather than green.
     pub(crate) feed: Option<movie::Feed>,
     /// Every movie still waiting for the screen that plays it.
@@ -62,7 +63,7 @@ pub(crate) struct PendingMovie {
     /// The screen this movie belongs to, from the title's own chain.
     pub(crate) state: &'static str,
     /// Its frames, already decoding on a worker thread. `None` under
-    /// `--no-video`, with no `ffmpeg`, or when the movie could not be read.
+    /// `--no-video`, or when the movie could not be read or decoded.
     pub(crate) feed: Option<movie::Feed>,
     /// Its own track. `None` whenever the movie should be silent.
     pub(crate) sound: Option<at3::Pcm>,
@@ -155,7 +156,7 @@ impl FrontendStage {
     }
 
     /// What is decoding the intro, for the `dev` performance overlay. `None`
-    /// on a source with no movie, under `--no-video`, or with no `ffmpeg` -
+    /// on a source with no movie, under `--no-video`, or after a refused decode -
     /// see [`FrontendStage::feed`].
     pub(crate) fn video_label(&self) -> Option<&'static str> {
         self.feed.as_ref().map(movie::Feed::decoder_label)
@@ -249,7 +250,7 @@ impl FrontendStage {
         let has_backdrop = backdrop.is_some();
         if let (Some(feed), Some(position)) = (backdrop, playhead) {
             if let Some(reason) = feed.take_error() {
-                bail!("decoding the menu backdrop: {reason}");
+                error!("decoding the menu backdrop: {reason}");
             }
             // Kept rather than used-or-dropped: the take is a pop, and the
             // frame popped on a frame that draws the intro is the one
@@ -284,7 +285,7 @@ impl FrontendStage {
             && let Some(feed) = self.feed.as_mut()
         {
             if let Some(reason) = feed.take_error() {
-                bail!("decoding the intro movie: {reason}");
+                error!("decoding the intro movie: {reason}");
             }
             // `saturating_sub`, so an empty cache is a movie with no picture
             // rather than a panic on `0 - 1`. The cache can be shorter than the
@@ -301,7 +302,7 @@ impl FrontendStage {
 
         // A quad with nothing in its planes is a green rectangle, zeroed I420
         // not being black - so a movie with no feed at all (a source without a
-        // backdrop, `--no-video`, no `ffmpeg`) and one whose first picture has
+        // backdrop, `--no-video`, a refused decode) and one whose first picture has
         // not arrived yet are both dropped from the list rather than drawn.
         let ready = match drawn {
             Some((_, frontend::Video::Intro)) => self.feed.is_some() && self.shown,

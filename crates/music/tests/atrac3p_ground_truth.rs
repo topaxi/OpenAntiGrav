@@ -1,12 +1,14 @@
-//! The in-process `atrac3p` the game decodes with against the `ffmpeg` child
-//! process, sample for sample, on every ATRAC3+ stream the four PSP discs ship
+//! The in-process `atrac3p` the game decodes with against the `ffmpeg`
+//! executable, sample for sample, on every ATRAC3+ stream the four PSP discs ship
 //! (`docs/formats/atrac3plus.md`, "libavcodec in process"), and the game's own
-//! decode with no `ffmpeg` to be found.
+//! decode with no `ffmpeg` to be found. The executable is this test's reference
+//! only: the game runs none.
 //!
 //! **`#[ignore]`d and never run in CI.** Needs a disc image and an `ffmpeg`.
 //! Empty on a build without `libavcodec` (`oag_music::inprocess::AVAILABLE`).
 #![cfg(oag_libavcodec)]
 
+use std::path::Path;
 use std::process::Command;
 
 use oag_assets::Archive;
@@ -14,6 +16,41 @@ use oag_disc::DiscImage;
 use oag_music::{at3, inprocess};
 use oag_testdata::scratch;
 use oag_video::pmf;
+
+/// The reference decode: the `ffmpeg` executable on the RIFF, read back as
+/// interleaved `s16le`.
+fn decode_with_ffmpeg(riff: &[u8], dir: &Path) -> at3::Pcm {
+    let format = at3::describe(riff).expect("a RIFF").format;
+    let input = dir.join("reference.at3");
+    let output = dir.join("reference.s16le");
+    std::fs::write(&input, riff).expect("writes the RIFF");
+    let done = Command::new("ffmpeg")
+        .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+        .arg(&input)
+        .args(["-vn", "-acodec", "pcm_s16le"])
+        .args(["-ar", &format.sample_rate.to_string()])
+        .args(["-ac", &format.channels.to_string()])
+        .args(["-f", "s16le"])
+        .arg(&output)
+        .output()
+        .expect("ffmpeg runs");
+    assert!(
+        done.status.success(),
+        "{}",
+        String::from_utf8_lossy(&done.stderr)
+    );
+    let bytes = std::fs::read(&output).expect("ffmpeg wrote the samples");
+    at3::Pcm {
+        samples: bytes
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|b| i16::from_le_bytes(*b))
+            .collect(),
+        channels: format.channels,
+        sample_rate: format.sample_rate,
+    }
+}
 
 /// Sample counts, geometry and then every sample equal. Bit-identity on x86-64
 /// needs the assembly an `ffmpeg` is built with: a build without NASM is held
@@ -123,7 +160,7 @@ struct Census {
 fn check_riff(label: &str, riff: &[u8], census: &mut Census) {
     let format = at3::describe(riff).expect("a RIFF").format;
     let cache = scratch::dir("avcodec-census");
-    let theirs = at3::decode_with_ffmpeg(riff, cache.path()).expect("the ffmpeg child decodes");
+    let theirs = decode_with_ffmpeg(riff, cache.path());
     let data = at3::data_chunk(riff).expect("a data chunk");
     assert!(
         at3::is_atrac3plus(riff),
@@ -144,8 +181,7 @@ fn check_pmf(label: &str, movie: &[u8], census: &mut Census) {
         block_align,
     };
     let cache = scratch::dir("avcodec-census");
-    let theirs = at3::decode_with_ffmpeg(&at3::riff(&blocks, format), cache.path())
-        .expect("the ffmpeg child decodes");
+    let theirs = decode_with_ffmpeg(&at3::riff(&blocks, format), cache.path());
     let label = format!("{label} [movie {block_align}]");
     compare(&label, &blocks, format, &theirs);
     census.movies_with_audio += 1;
@@ -280,7 +316,10 @@ fn the_game_path_decodes_atrac3plus_with_no_ffmpeg() {
         return;
     }
 
-    assert!(oag_ffmpeg::is_missing(), "an ffmpeg is still reachable");
+    assert!(
+        Command::new("ffmpeg").arg("-version").output().is_err(),
+        "an ffmpeg is still reachable"
+    );
     let mut disc = DiscImage::open(&image).expect("the disc opens");
     let snd = disc
         .entries()

@@ -117,8 +117,8 @@ impl MediaWorker {
     /// **A worker that panicked yields a boot with no movies rather than a
     /// panic here**, because the alternative is a loading screen that never
     /// fades: the sequence copes with `None` on every one of these fields
-    /// already - that is what a source with no backdrop, or a machine with no
-    /// `ffmpeg`, has always produced - so the game reaches its menus and says
+    /// already - that is what a source with no backdrop, or a refused decode,
+    /// produces - so the game reaches its menus and says
     /// what happened. A second call yields the same empty `Media`, which
     /// cannot happen today and would otherwise be a second panic.
     pub fn join(&mut self) -> Media {

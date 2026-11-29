@@ -19,11 +19,9 @@
 //! (`-fps_mode passthrough`, so it neither drops nor repeats one), the count
 //! included. Omega ships no movie.
 //!
-//! `the_ffmpeg_pipe_plays_the_pictures_libavcodec_does` holds [`movie::child`]
-//! (the executable piping pictures, for builds without `libavcodec`) to the
-//! in-process pictures. The rest are the Pulse intro through the boot: a
-//! rewind, a [`movie::Feed`]
-//! and the geometry the renderer is handed.
+//! The executable is this test's reference only: the game runs none. The rest
+//! are the Pulse intro through the boot: a rewind, a [`movie::Feed`] and the
+//! geometry the renderer is handed.
 
 use std::io::Read as _;
 use std::path::PathBuf;
@@ -88,9 +86,22 @@ enum Input<'a> {
     Raw(Vec<u8>, &'static str),
 }
 
+/// A bare IPU bitstream behind the 16-byte header `ffmpeg`'s `ipum` demuxer
+/// reads: `"ipum"`, the payload length, width and height as `u16`, the frame
+/// count, all little-endian (`docs/formats/ipf.md`).
+fn ipum(bitstream: &[u8], width: u32, height: u32, frames: usize) -> Vec<u8> {
+    let mut out = Vec::with_capacity(16 + bitstream.len());
+    out.extend_from_slice(b"ipum");
+    out.extend_from_slice(&(bitstream.len() as u32).to_le_bytes());
+    out.extend_from_slice(&(width as u16).to_le_bytes());
+    out.extend_from_slice(&(height as u16).to_le_bytes());
+    out.extend_from_slice(&(frames as u32).to_le_bytes());
+    out.extend_from_slice(bitstream);
+    out
+}
+
 /// The input `ffmpeg` decodes `blob` from: a `.PMF`'s H.264 is demuxed by us
-/// (the executable has no PSMF demuxer) and an `.IPF` is rewrapped as `ipum`,
-/// as the movie path used to hand them over.
+/// (the executable has no PSMF demuxer) and an `.IPF` is rewrapped as `ipum`.
 fn reference_input(blob: &[u8]) -> Input<'_> {
     if blob.starts_with(oag_video::pmf::MAGIC) {
         let video = oag_video::pmf::demux(blob).expect("the PSMF demuxes").video;
@@ -99,10 +110,7 @@ fn reference_input(blob: &[u8]) -> Input<'_> {
         let parsed = oag_video::ipf::parse(blob).expect("the IPF parses");
         let bitstream = parsed.bitstream();
         let (width, height) = (parsed.header.width, parsed.header.height);
-        Input::Raw(
-            oag_video::ipf::ipum(&bitstream, width, height, parsed.len()),
-            "ipu",
-        )
+        Input::Raw(ipum(&bitstream, width, height, parsed.len()), "ipu")
     } else {
         Input::Whole(blob)
     }
@@ -521,87 +529,4 @@ fn the_decoded_geometry_matches_the_psmf_header() {
     assert_eq!(frames.chroma_width, movie.width.div_ceil(2));
     assert_eq!(frames.chroma_height, movie.height.div_ceil(2));
     assert_eq!(frames.luma_len, (movie.width * movie.height) as usize);
-}
-
-/// Decodes `blob` through the `ffmpeg` pipe ([`movie::child`], the fallback
-/// for a movie `libav` refuses) and in process, and fails at the first picture that
-/// differs; then rewinds the pipe from its end, as a looping movie does.
-fn check_pipe(label: &str, blob: &[u8]) -> usize {
-    let scratch = oag_testdata::scratch::dir("movie-pipe");
-    let mut pipe = movie::child::frame_store(blob, "pipe", scratch.path(), usize::MAX)
-        .unwrap_or_else(|e| panic!("{label}: {e:#}"));
-    let mut ours = movie::libav::frame_store(blob, label, usize::MAX)
-        .unwrap_or_else(|e| panic!("{label}: {e:#}"));
-    assert_eq!(pipe.decoder_label(), movie::child::LABEL);
-    assert_eq!(pipe.len, ours.len, "{label}: the two play different counts");
-    let (mut a, mut b) = (movie::VideoFrame::default(), movie::VideoFrame::default());
-    let mut third = Vec::new();
-    for index in 0..pipe.len {
-        pipe.read_frame(index, &mut a)
-            .unwrap_or_else(|e| panic!("{label}: the pipe at {index}: {e:#}"));
-        ours.read_frame(index, &mut b)
-            .unwrap_or_else(|e| panic!("{label}: libavcodec at {index}: {e:#}"));
-        assert!(
-            a.bytes == b.bytes,
-            "{label}: picture {index} differs between the pipe and libavcodec"
-        );
-        if index == 3 {
-            third = a.bytes.clone();
-        }
-    }
-    pipe.read_frame(3, &mut a)
-        .unwrap_or_else(|e| panic!("{label}: rewinding the pipe: {e:#}"));
-    assert!(
-        a.bytes == third,
-        "{label}: a rewound pipe changed picture 3"
-    );
-    pipe.len
-}
-
-/// The `ffmpeg` pipe plays every container's pictures exactly as the
-/// in-process decoder does, and survives a rewind: the PS2's `.PSS` and
-/// `.IPF`, Pulse's first `.PMF` entry of `Data.wad`, and an HD circuit's Bink
-/// fly-by. A movie's clock is its sound or the tick, never its decoder, so the
-/// pictures matching is what keeps a piped movie in time with its track.
-#[test]
-#[ignore = "needs data/images/ and ffmpeg"]
-fn the_ffmpeg_pipe_plays_the_pictures_libavcodec_does() {
-    if !have_ffmpeg() {
-        return;
-    }
-    let mut pictures = 0;
-    if let Some(image) = oag_testdata::image("data/images/pulse-ps2-eu.chd") {
-        let mut disc = oag_disc::DiscImage::open(&image).expect("the disc opens");
-        let entries = disc.entries().expect("the file list").to_vec();
-        for name in ["DATA/MOVIES/BG640.IPF", "DATA/MOVIES/INTRO640.PSS"] {
-            let entry = entries
-                .iter()
-                .find(|e| e.path.to_ascii_uppercase().ends_with(name))
-                .unwrap_or_else(|| panic!("the PS2 disc has no {name}"));
-            let blob = disc.read_entry(entry).expect("reads");
-            pictures += check_pipe(name, &blob);
-        }
-    }
-    if let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") {
-        let spec = format!("{}:PSP_GAME/USRDIR/Data.wad", image.display());
-        let mut wad = oag_assets::Archive::open(&spec).expect("opens");
-        let index = (0..wad.directory().entries.len())
-            .find(|&i| wad.peek(i, 4).expect("peeks").starts_with(b"PSMF"))
-            .expect("Data.wad holds a movie");
-        let blob = wad.read(index).expect("reads");
-        pictures += check_pipe("Data.wad PSMF", &blob);
-    }
-    if let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") {
-        let spec = format!("{}:PS3_GAME/USRDIR/DATA00.PSARC", image.display());
-        let mut open = oag_assets::psarc::Archive::open(&spec).expect("the archive opens");
-        let path = open
-            .paths()
-            .iter()
-            .find(|p| p.to_ascii_lowercase().ends_with("/fe/preview.bik"))
-            .cloned()
-            .expect("DATA00 carries a fly-by");
-        let blob = open.read_path(&path).expect("reads");
-        pictures += check_pipe(&path, &blob);
-    }
-    println!("{pictures} picture(s) through the pipe");
 }

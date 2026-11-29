@@ -277,8 +277,8 @@ pub struct MoviePlan {
     /// [`SCREEN`] exactly; a PS2 `.PSS` is not, and this is what keeps its
     /// picture from being stretched. See `crate::movie::Movie::display_aspect`.
     pub aspect: (u32, u32),
-    /// Whether there is a picture to draw. False under `--no-video`, with no
-    /// `ffmpeg`, and on a source that has no such movie.
+    /// Whether there is a picture to draw. False under `--no-video`, after a
+    /// refused decode, and on a source that has no such movie.
     pub has_picture: bool,
 }
 
@@ -739,7 +739,7 @@ impl Frontend {
     /// agreed this was left as a documented gap; it is not a gap now.
     ///
     /// Optional because it is optional on the data: a source with no backdrop,
-    /// `--no-video` and a missing `ffmpeg` all end with this never being called,
+    /// `--no-video` and a refused decode all end with this never being called,
     /// and then `Show Logo` draws on black exactly as it did.
     ///
     /// `repeat` is `true`, which is the whole difference between this movie and

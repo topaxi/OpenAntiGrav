@@ -54,7 +54,6 @@ oag-music.workspace = true
 # What the game plays: soundtrack selection, effect banks, the mixer's buses.
 # `crate::sound` is the half of it that needs a `Race` or a title opener.
 oag-sound.workspace = true
-oag-ffmpeg.workspace = true
 oag-formats.workspace = true
 # The movie containers, cut into packets; the composition root is the only crate
 # that plays video (ADR-0105).

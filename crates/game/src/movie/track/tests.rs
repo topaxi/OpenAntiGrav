@@ -97,7 +97,7 @@ fn a_frame_split_across_two_packets_is_put_back_together() {
 }
 
 /// A movie whose first packet opens partway into a frame skips to the
-/// frame boundary rather than handing `ffmpeg` a fragment. No movie on the
+/// frame boundary rather than handing the decoder a fragment. No movie on the
 /// disc does this, and a decode half a block out is silent noise rather
 /// than an error, so it is pinned rather than left to chance.
 #[test]

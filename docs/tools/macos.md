@@ -38,10 +38,7 @@ per-user tree. Note: a Finder-launched app starts with its working directory at
 where a player should not put files (it would break the signature). The official
 mods are the exception the build makes: they sit in `Contents/Resources/mods`, sealed
 into the signature, and `oag_mod::discover::packaged_mods` searches there. Searching
-next to the `.app` instead is not done. `ffmpeg` is looked up on `PATH`, which a
-Finder launch does not inherit from a shell; it is only the fallback decoder
-now that `libavcodec` is linked, so a
-Finder launch loses little until that is checked. See the
+next to the `.app` instead is not done. See the
 [installing guide](../overview/installing.md).
 
 ## How it is built

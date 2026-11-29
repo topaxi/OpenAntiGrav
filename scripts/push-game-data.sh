@@ -26,10 +26,9 @@
 #   PATTERN...    Skip the picker and copy every row whose name matches one of
 #                 these globs, e.g. 'images/pulse-psp-*' or 'dlc/*'.
 #
-# **Pre-converted caches.** A phone or a Deck has no `ffmpeg`, so it has no movie
-# picture and no ATRAC3+ sound unless the converted files come with it. Each
-# Pulse PSP image gets a second row, `cache/<image>`: its movies (AV1) and sounds
-# (PCM), listed by the manifest `oag-game --dry-run --prefetch` writes beside the
+# **Pre-converted caches.** Pushing the decoded sounds spares the device decoding
+# them on first use. Each Pulse PSP image gets a second row, `cache/<image>`: its
+# sounds (PCM), listed by the manifest `oag-game --dry-run --prefetch` writes beside the
 # local cache (`data/cache/manifests/<image>.txt`). Selecting a row whose manifest
 # is missing runs that prefetch first (about 10 minutes and 0.7 GB the first time)
 # and then copies. They land in the device's cache directory, not its data one:

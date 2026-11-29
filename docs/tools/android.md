@@ -319,9 +319,8 @@ What a first launch does, as opposed to a desktop run (2026-10-07):
   the same handler a real press uses; a tap skips it too, as a real intro's does
   (the composition root turns an unhandled click into Start and Cross). The
   `INTRO FRAME n / m` counter is now `--overlay` only, everywhere.
-- **No `ffmpeg` means no picture, not no sound**: every title's music decodes on the
-  phone. Converting on the computer and pushing the result still buys the intro
-  movies. See "Pre-converted caches".
+- **Movies and music decode on the phone**; nothing has to be converted on a
+  computer first. See "Pre-converted caches".
 - **No disc image: the chooser's own screen says so.** With nothing under the
   search path a phone cannot print `resolve`'s message anywhere, so
   `launcher::Launcher::not_found` draws it: "NO DISC IMAGE FOUND" and the
@@ -699,10 +698,9 @@ measured half of `oag_present::refresh`, as any change of report does.
 ## Pre-converted caches
 
 `oag-game --no-audio --dry-run --prefetch <image>` is the headless
-convert-everything-and-exit run (the intro is about 57 s of it, every PSP movie
-about 10 minutes, the sounds 5.5 s and 0.7 GB of PCM). It writes
+convert-everything-and-exit run (the sounds: 5.5 s and 0.7 GB of PCM). It writes
 `data/cache/manifests/<image file>.txt`: one cache-root-relative path per line,
-`movies/...` and `audio/...`, for exactly the files that image owns (the caches are
+`audio/...`, for exactly the files that image owns (the caches are
 content-keyed and shared by every disc). `just push-data android` (and `deck`)
 shows a `cache/<image>` row beside each Pulse PSP image: `on device`, `partial`,
 `-`, or `no cache`. Selecting a `no cache` row runs the prefetch first, then copies
