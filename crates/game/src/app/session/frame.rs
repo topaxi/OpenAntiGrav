@@ -1260,6 +1260,11 @@ impl Session {
                     .filter(|cell| !oag_tables::pure_campaign::is_free_play(&cell.name))
                     .filter(|_| !unofficial)
                 {
+                    log::debug!(
+                        "campaign: {} raced, tier {:?}",
+                        cell.name,
+                        stage.campaign_tier_name()
+                    );
                     match stage.run.campaign_custom.as_ref() {
                         Some(launch) => launch.record_result(
                             &mut self.records,

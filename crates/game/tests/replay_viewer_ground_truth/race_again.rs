@@ -271,7 +271,8 @@ fn race_again_from_the_end_menu_ticks_as_a_loaded_race_does_on_pulse() {
 
 /// A race run over a drawn half can be run again over its own: two RACE AGAINs in a row load
 /// nothing, and the second race's end menu still offers RETURN TO GRID, which only a race with
-/// its campaign cell does (the medal is read against that cell).
+/// its campaign cell does. Both finishes earn a medal on the cell: no `--seed` here, since a
+/// seeded race is unofficial and judges nothing, and the race run again must stay official.
 #[test]
 #[ignore = "needs data/images/pulse-psp-eu.chd and a GPU"]
 fn a_campaign_cell_raced_again_twice_keeps_its_cell_on_pulse() {
@@ -294,7 +295,7 @@ fn a_campaign_cell_raced_again_twice_keeps_its_cell_on_pulse() {
         "again-twice",
         &image,
         &script,
-        &["--seed", "7", "--autopilot"],
+        &["--autopilot"],
         Some(&fixture.join("mods")),
         false,
     );
@@ -313,6 +314,17 @@ fn a_campaign_cell_raced_again_twice_keeps_its_cell_on_pulse() {
             .iter()
             .all(|state| text(state, "stage") != Some("loading")),
         "a race run again loaded"
+    );
+    let log = profile.log();
+    let judged: Vec<&str> = log
+        .lines()
+        .filter_map(|line| line.split_once(" raced, tier "))
+        .map(|(_, tier)| tier)
+        .collect();
+    assert_eq!(judged.len(), 2, "two finished races, each judged: {log}");
+    assert!(
+        judged.iter().all(|tier| tier.starts_with("Some(")),
+        "no medal: {judged:?}"
     );
 }
 
