@@ -28,7 +28,7 @@ mod video;
 mod window_layout_page;
 use campaign_page::{campaign_kind, campaign_page};
 use endrace_page::endrace_kind;
-pub use loading::{LoadingOptions, draw_wave, loading, reach_viewport};
+pub use loading::{LoadingOptions, draw_wave, loading};
 use menu_page::{is_split_ship, menu_page, picker_kind, picker_page, picker_stills};
 use offscreen::{offscreen, touch_preview};
 pub use offscreen::{read_back, write_png, write_png_with};

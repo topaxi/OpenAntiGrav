@@ -498,8 +498,32 @@ impl Screen {
     /// centred screen both PSP discs have always drawn, which is this build's own.
     #[must_use]
     pub fn draw_list(&self, phase: Phase, progress: &Progress, atlas: &Atlas) -> Vec<Draw> {
+        self.list(phase, progress, atlas, 0.0)
+    }
+
+    /// [`Self::draw_list`] as a surface drawing into `viewport` shows it: on one taller than the
+    /// grid, what covers the grid grows over the window and a layout's `edge` elements move to
+    /// its edges (`oag_ui::bands`, `docs/ui/taller-windows.md`). The window's loading stage and
+    /// the headless capture both draw through this.
+    #[must_use]
+    pub fn draw_list_in(
+        &self,
+        viewport: (f32, f32, f32, f32),
+        phase: Phase,
+        progress: &Progress,
+        atlas: &Atlas,
+    ) -> Vec<Draw> {
+        let reach = oag_ui::bands::Reach::unframed(self.space(), viewport);
+        let mut list = self.list(phase, progress, atlas, reach.extra);
+        for draw in &mut list {
+            reach.content(draw);
+        }
+        list
+    }
+
+    fn list(&self, phase: Phase, progress: &Progress, atlas: &Atlas, extra: f32) -> Vec<Draw> {
         if self.is_laid_out() {
-            return self.laid_out_list(phase, progress, atlas);
+            return self.laid_out_list(phase, progress, atlas, extra);
         }
         let mut out = Vec::new();
         let fade = self.opacity();

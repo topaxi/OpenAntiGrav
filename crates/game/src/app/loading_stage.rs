@@ -160,8 +160,9 @@ impl LoadingStage {
             [1.0, 1.0, 1.0, self.screen.opacity()],
             &vertices,
         );
-        let mut list = self.screen.draw_list(phase, progress, &self.atlas);
-        capture::reach_viewport(&mut list, self.screen.space(), viewport);
+        let list = self
+            .screen
+            .draw_list_in(viewport, phase, progress, &self.atlas);
         self.renderer.render(
             &gpu.device,
             &gpu.queue,
