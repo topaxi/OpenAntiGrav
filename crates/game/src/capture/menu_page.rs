@@ -37,9 +37,11 @@ pub(super) fn picker_footer(
     if let Some(legend) = nav_legend {
         let mut legend_draws = legend.draw_gated(&faces, show_back);
         crate::campaign::drop_value_stamps(skin, &mut legend_draws);
-        list.extend(legend_draws);
+        list.extend(skin.reach().footer(legend_draws));
     }
-    let draw = oag_ui_screens::campaign::footer::ticker_draw(layout, 0.0, &tips, &faces, &measure)?;
+    let mut draw =
+        oag_ui_screens::campaign::footer::ticker_draw(layout, 0.0, &tips, &faces, &measure)?;
+    skin.reach().footer_draws(std::slice::from_mut(&mut draw));
     let at = list.len();
     list.push(draw);
     let [x, _, width, _] = layout.viewport;
@@ -492,6 +494,7 @@ pub(super) fn menu_page(
         .unwrap_or_default(),
     );
     crate::campaign::drop_value_stamps(skin, &mut nav_legend_draws);
+    skin.reach().footer_draws(&mut nav_legend_draws);
     // The footer's own scrolling tip ticker, frozen at `elapsed = 0.0` - a
     // still has no clock of its own to animate the scroll with, so this
     // shows whichever tip the rotation starts on rather than one mid-scroll.
@@ -505,6 +508,10 @@ pub(super) fn menu_page(
             &oag_ui_screens::picker::FaceScales::default(),
             default_measure,
         )
+    });
+    let ticker_draw = ticker_draw.map(|mut draw| {
+        skin.reach().footer_draws(std::slice::from_mut(&mut draw));
+        draw
     });
     let ticker_draws: Vec<oag_ui::frontend::Draw> = ticker_draw.clone().into_iter().collect();
     // The ticker's own clip window, `(left, right)` in screen space - see
@@ -576,15 +583,11 @@ pub(super) fn menu_page(
             oag_gameplay::input::Button::Triangle,
         )
         .back;
-        list.extend(prompt_draws(
-            kind,
-            &name,
-            &settings.player,
-            strings,
-            skin,
-            source,
-            back,
-        )?);
+        let mut over = prompt_draws(kind, &name, &settings.player, strings, skin, source, back)?;
+        for draw in &mut over {
+            skin.reach().content(draw);
+        }
+        list.extend(over);
         return Ok((list, clip));
     }
     let Some(phase) = phase else {

@@ -267,6 +267,7 @@ fn rewards_layers(
     sprites: &dyn Fn(&str) -> Option<Placed>,
 ) -> Layers {
     let mut layers = Layers::behind(skin, frame, backdrop, race_behind);
+    layers.footer_in_body = true;
     let screen = &layout.screen;
     let mut out = Vec::new();
     let panel = |owner: Option<u8>| models.get(usize::from(owner.unwrap_or(0)));
@@ -358,7 +359,7 @@ fn rewards_layers(
                 _ => text.string.clone(),
             };
         let Some(content) = content else { continue };
-        out.push(text_draw(text, &content, layout));
+        out.push(headed(skin, text, text_draw(text, &content, layout)));
     }
     layers.body = out;
     layers
@@ -383,6 +384,7 @@ pub fn endrace_menu_draw_list(
     sprites: &dyn Fn(&str) -> Option<Placed>,
 ) -> Layers {
     let mut layers = Layers::behind(skin, frame, backdrop, race_behind);
+    layers.footer_in_body = true;
     let screen = &layout.screen;
     let mut out = screen.plain_draws(sprites);
     if let Some(menu) = &screen.menu {
@@ -628,6 +630,15 @@ fn loyalty_bar_draw(image: &Image, placed: Placed, width: f32) -> Draw {
     cropped.width = Some(width.max(0.0));
     cropped.texture_width = Some(width.max(0.0));
     cropped.sprite_draw(placed, image.x, image.y, image.color)
+}
+
+/// `draw` of `text`, moved to the window's top edge with the bar it heads when `text` is the
+/// screen's `BigTopText` title (`oag_ui::bands`).
+pub(super) fn headed(skin: &Skin, text: &Text, mut draw: Draw) -> Draw {
+    if text.name.as_deref() == Some("BigTopText") {
+        skin.reach().chrome(&mut draw);
+    }
+    draw
 }
 
 pub(super) fn text_draw(text: &Text, content: &str, layout: &Layout) -> Draw {

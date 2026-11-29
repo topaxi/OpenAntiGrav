@@ -238,7 +238,7 @@ pub(super) fn capture(
     sprites: &mut oag_hud::sprite::Sheet,
     title: &'static oag_title::Title,
     saved_style: Option<&str>,
-    (face_scales, event): (&[(String, f32)], Option<&str>),
+    (face_scales, event, viewport): (&[(String, f32)], Option<&str>, (f32, f32, f32, f32)),
 ) -> Result<(Vec<oag_ui::frontend::Draw>, Option<PreviewRequest>)> {
     let mut archives = match race {
         Some(race) => open_for_previews(race)?,
@@ -254,7 +254,7 @@ pub(super) fn capture(
         ),
         ..oag_ui_screens::picker::FaceScales::default()
     };
-    let skin = oag_ui::menu::Skin::new(menu_skin, space, menu_font.unwrap_or(font).line_height);
+    let mut skin = oag_ui::menu::Skin::new(menu_skin, space, menu_font.unwrap_or(font).line_height);
     let style = crate::front_end_style::ScreenStyle::new(
         &mut archives,
         title,
@@ -265,6 +265,7 @@ pub(super) fn capture(
     );
     let globals = style.global_refs();
     let frame = &style.frame(frame);
+    skin.set_reach(oag_ui::bands::Reach::new(space, viewport, frame));
     if let EndRaceKind::Touch(page) = kind {
         let list = super::endrace_touch_page::draw(
             page,

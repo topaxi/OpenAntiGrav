@@ -91,32 +91,36 @@ impl Overlay {
         }
         let mut lists = self.assets.draw_lists(progress);
         // **Chosen, not measured** (the original ran at one aspect): on a window taller than the
-        // authored 480:272 the top bar is flush to the top edge and the bottom bar to the bottom
-        // edge, each drawn against a viewport of the authored shape at that edge. Wider, or equal,
-        // both share the one centred viewport as before.
-        let (x, y, w, h) = viewport;
-        let fit = w * oag_ui_screens::track_panel::SCREEN_HEIGHT / 480.0;
-        let (top_vp, bottom_vp) = if h > fit {
-            ((x, y, w, fit), (x, y + h - fit, w, fit))
-        } else {
-            (viewport, viewport)
-        };
+        // authored shape the top bar is flush to the top edge and the bottom bar to the bottom
+        // edge, each moved by the rows the window shows beyond the grid, as the front end's
+        // chrome is (`oag_ui::bands`). Wider, or equal, nothing moves.
+        let (_, _, w, h) = viewport;
+        let extra = oag_ui::bands::extra_rows(oag_display::space::Space::PSP, viewport);
         // Wider than authored: the bars repeat outward to the window's edges instead.
         let visible_width = oag_ui_screens::track_panel::SCREEN_HEIGHT * w / h.max(1.0);
         lists.extend_width((visible_width - 480.0) * 0.5);
         let split = |keep: bool| -> Vec<oag_ui::frontend::Draw> {
+            let by = if keep { extra } else { -extra };
             lists
                 .frame
                 .iter()
                 .zip(&lists.frame_bottom)
                 .filter(|(_, bottom)| **bottom == keep)
-                .map(|(d, _)| d.clone())
+                .map(|(d, _)| {
+                    let mut d = d.clone();
+                    d.shift_y(by);
+                    d
+                })
                 .collect()
         };
         // The name is the top list's last draw; both texts are clipped to the wipe.
         let top = split(false);
         let lower = split(true);
         let name = top.len().saturating_sub(1);
+        let mut body = lists.body.clone();
+        for draw in &mut body {
+            draw.shift_y(extra);
+        }
         self.frame.render_with(
             wgpu::LoadOp::Load,
             device,
@@ -124,7 +128,7 @@ impl Overlay {
             encoder,
             view,
             &top,
-            top_vp,
+            viewport,
             Some((name, 0.0, lists.right)),
         );
         self.bottom.render_with(
@@ -134,7 +138,7 @@ impl Overlay {
             encoder,
             view,
             &lower,
-            bottom_vp,
+            viewport,
             None,
         );
         self.body.render_with(
@@ -143,8 +147,8 @@ impl Overlay {
             queue,
             encoder,
             view,
-            &lists.body,
-            bottom_vp,
+            &body,
+            viewport,
             Some((0, 0.0, lists.right)),
         );
     }

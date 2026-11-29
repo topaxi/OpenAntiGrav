@@ -675,7 +675,8 @@ pub(super) fn campaign_page(
     let list = layers.flatten();
     // The pinned message is clipped to the ticker's viewport: its index in the flattened list
     // is found by equality, as `menu_page` does.
-    let clip = ticker_draw.and_then(|(draw, [x, _, width, _])| {
+    let clip = ticker_draw.and_then(|(mut draw, [x, _, width, _])| {
+        skin.reach().content(&mut draw);
         let at = list.iter().position(|d| *d == draw)?;
         Some((at, x, x + width))
     });
