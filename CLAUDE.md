@@ -152,7 +152,7 @@ ADRs are `docs/architecture/adr/NNNN-*.md`.
 | `oag-pob` | `.pob` particle system. Depends on `oag-formats`, `oag-bytes` only. |
 | `oag-texture` | Every pixel format decoded to RGBA8888, plus a PNG writer. |
 | `oag-tables` | XML-authored tables (handling, weapons, campaign, load manifests, lighting). Zero dependencies. |
-| `oag-video` | `.PMF`, `IPUF`, Bink, the IVF/AV1 cache. Depends on `oag-bytes` only. |
+| `oag-video` | `.PMF`, `IPUF`, Bink, MPEG-2 PS and MP4 demuxers. Depends on `oag-bytes` only. |
 | `oag-unity` | Generic Unity asset-bundle reader; depends on `oag-bytes` only (ADR-0062). |
 | `oag-ballisticng` | BallisticNG Workshop content on `oag-unity` as typed structs. Reads; maps nothing into this engine. |
 | `oag-bng-import` | Maps a Workshop track into `oag_trackfile::Track`; `oag-raceplay` reaches the two readers only through it (`ballisticng` feature). Forbidden to gameplay crates. |
@@ -182,8 +182,7 @@ ADRs are `docs/architecture/adr/NNNN-*.md`.
 | `oag-shader-check` | Build-dependency only: validates every WESL shader with `naga`. |
 | `oag-livery` | A race's hulls, skins, shields, plumes, wrecks from archive entries. |
 | `oag-thread` | A closure on another thread on every target. Depends on nothing of ours. |
-| `oag-ffmpeg` | The one `ffmpeg`/`ffprobe` resolver and verified download (`docs/architecture/ffmpeg.md`). Leaf. |
-| `oag-avcodec` | FFmpeg's `libavcodec` built from source and linked (ADR-0101: ATRAC3+, Bink audio, movie pictures, the PS2 launcher card's backdrop). `oag-music` and `oag-game` link it on every native target; the web loads it as a separate module (ADR-0107). Needs `make`, NASM, and on Windows MSVC a POSIX shell. Leaf. |
+| `oag-avcodec` | FFmpeg's `libavcodec` built from source and linked (ADR-0101, ADR-0105, ADR-0106: ATRAC3+, Bink audio, movie pictures, the PS2 launcher card's backdrop). `oag-music` and `oag-game` link it on every native target; no build needs the `ffmpeg` executable; the web loads it as a separate module (ADR-0107). Needs `make`, NASM, and on a native Windows MSVC build a POSIX shell (releases cross-build with `cargo-xwin`). Leaf. |
 | `oag-io` | File I/O helpers: the atomic write (ADR-0095). Std only; leaf. |
 | `oag-log` | Binaries' log sink: terminal plus a pruned timestamped file. |
 | `oag-mobile` | Android/iOS app glue under `oag-game` (ADR-0065). |
