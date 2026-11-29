@@ -184,6 +184,7 @@ pub(super) fn menu_page(
     crate::menu_tree::trim_texture_detail_row(&mut definition, platform);
     definition.rename_campaign_row(title, strings);
     definition.rename_multiplayer_row(title, strings);
+    definition.relabel_pins(strings);
     definition.relabel_choice_from(
         "audio.spatial_audio",
         "auto",

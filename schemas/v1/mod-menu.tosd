@@ -93,8 +93,22 @@ type = "array"
 itemtype = "any"
 optional = true
 
+# Exactly one of `shows` and `label` is the loader's.
 [types.pinned.shows]
 type = "string"
+optional = true
+
+[types.pinned.label]
+type = "string"
+optional = true
+
+[types.pinned.string_id]
+type = "string"
+optional = true
+
+[types.pinned.disc_string_id]
+type = "string"
+optional = true
 
 [types.warning]
 type = "table"

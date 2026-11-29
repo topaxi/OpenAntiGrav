@@ -19,6 +19,7 @@ mod mag_floor_scroll_ground_truth;
 mod magstrip_wire_2048_ground_truth;
 mod magstrip_wire_hd_ground_truth;
 mod medal_message_ground_truth;
+mod menu_class_pin;
 mod menu_definition_settings;
 mod menu_graphics_advanced;
 mod menu_screen_filter;

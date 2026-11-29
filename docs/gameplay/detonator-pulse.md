@@ -52,7 +52,8 @@ HD's 100, so a damage figure means about the same.
 The pattern groups stay this project's six: HD's `PatternFile.xml` is authored content and is
 not copied.
 
-Still not Fury's: the handling is the team's own at the picked speed class (HD flies one
+Still not Fury's: the handling is the team's own at the Venom class the race box fixes for
+Detonator (`oag_race::Mode::fixed_class`; HD flies one
 classless Detonator file, and Pulse ships none); the circuits are the Zone ones; a destroyed
 craft ends the run as a Pulse Zone run, with none of Fury's 5.5 s wait; there are no
 medals, score targets, campaign events, EMP voice lines or floating `+N` popups.

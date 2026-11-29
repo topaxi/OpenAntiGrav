@@ -185,6 +185,7 @@ OAG_MENU_QUIT = { text = "QUITTER", human = false }
 OAG_RACE_PAGE_TITLE = { text = "COURSE", human = false }
 OAG_RACE_MODE = { text = "MODE", human = false }
 OAG_RACE_SPEED_CLASS = { text = "CLASSE DE VITESSE", human = false }
+OAG_RACE_CLASS_ZONE = { text = "ZONE", human = false }
 OAG_RACE_AI_DIFFICULTY = { text = "DIFFICULTÉ DE L'IA", human = false }
 OAG_RACE_TEAM = { text = "ÉQUIPE", human = false }
 OAG_RACE_VARIANT = { text = "VARIANTE", human = false }
