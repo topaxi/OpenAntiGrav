@@ -14,7 +14,7 @@
 //!   Cisco's C library (not a Rust decoder), and the actual Rust
 //!   implementations (`nihav`'s H.264 support among them) are not published
 //!   there. AAC has more candidates, but a second in-process decoder buys
-//!   nothing when the video track next to it still needs `ffmpeg`.
+//!   nothing when the video track next to it still needs FFmpeg.
 //! - **Category 2, our own decoder.** Closed by the rule that already closed
 //!   it for Bink: H.264 and AAC are published standards this project did not
 //!   invent, and a wrong decoder for either fails as plausible-looking noise,

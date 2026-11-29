@@ -66,8 +66,7 @@ pub(crate) struct BootArgs {
     pub(crate) no_video: bool,
 
     /// Where a movie's files go: the copy a container-hosted audio track is
-    /// decoded from, and the `ffmpeg` executable's input on a build that has no
-    /// decoder of its own.
+    /// decoded from, and the decoded sounds.
     #[arg(long)]
     pub(crate) cache: Option<std::path::PathBuf>,
 

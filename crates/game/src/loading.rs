@@ -14,7 +14,7 @@
 //! **The numbers are the point and the wave is the decoration.** A pretty
 //! animation with no figures still reads as a hang after the first minute, so
 //! [`Screen::draw_list`] draws the fraction, the done/total pair and the asset
-//! currently in `ffmpeg` before it draws anything else. Everything else here is
+//! currently being decoded before it draws anything else. Everything else here is
 //! in service of that.
 //!
 //! # What is recovered and what is not

@@ -132,7 +132,7 @@ impl Progress {
 /// A running conversion, and the handle onto its progress.
 ///
 /// Dropping this asks the worker to stop but does **not** wait for it: the
-/// worker is usually blocked inside a 57-second `ffmpeg`, and a `Drop` that
+/// worker is usually blocked inside a long decode, and a `Drop` that
 /// joined would turn every early return in `main` - a bad `--menu` file, a
 /// screenshot that will not write - into a ten-minute silence with no
 /// explanation. [`Self::join`] is the deliberate wait, called where finishing
@@ -140,10 +140,8 @@ impl Progress {
 #[derive(Debug)]
 pub struct Prefetch {
     progress: Arc<Mutex<Progress>>,
-    /// Read between assets, never during one. `ffmpeg` is a child process and
-    /// interrupting it partway would leave the truncated output the cache
-    /// already knows how to reject, so stopping is a decision taken at the
-    /// boundary.
+    /// Read between assets, never during one: a decode is one call, so stopping
+    /// is a decision taken at the boundary.
     stop: Arc<AtomicBool>,
     /// `None` once [`Self::join`] has taken it.
     worker: Option<std::thread::JoinHandle<()>>,
@@ -160,7 +158,7 @@ impl Prefetch {
         let stop = Arc::new(AtomicBool::new(false));
         let worker = std::thread::Builder::new()
             // Named for the same reason `movie-decode` is: it should be obvious
-            // in `top` which thread is spending ten minutes in `ffmpeg`.
+            // in `top` which thread is spending its time decoding.
             .name("prefetch".to_string())
             .spawn({
                 let progress = Arc::clone(&progress);

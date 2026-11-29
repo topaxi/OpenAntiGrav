@@ -365,7 +365,7 @@ impl Session {
         // A no-op on every frame but one, and on every run without the flag.
         // `race.is_none()` because the race path puts the same stage up again
         // long after the boot, and starting a conversion from *there* would put
-        // ten minutes of `ffmpeg` behind a two-second screen. `--prefetch` is
+        // a long conversion behind a two-second screen. `--prefetch` is
         // the boot's, and the boot's screen is the one that waits for it.
         if matches!(self.stack.top(), Stage::Loading(stage) if stage.media_ready() && stage.race.is_none())
         {

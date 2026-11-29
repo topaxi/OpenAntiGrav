@@ -446,9 +446,8 @@ hash-images:
     done
 
 # Reads data/images/pulse-psp-usa.chd unless a source is given. The first run
-# transcodes the intro through ffmpeg into data/cache/, which is gitignored and
-# always safe to delete. Without ffmpeg the sequence still plays, without a
-# picture. See docs/architecture/frontend-boot.md.
+# decodes the music into data/cache/, which is gitignored and always safe to
+# delete. See docs/architecture/frontend-boot.md.
 
 # Run the game: intro video, the Language Selection menu, then a race.
 # With no argument at all, opens the player's launcher (a card per title, the

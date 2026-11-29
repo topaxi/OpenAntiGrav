@@ -517,9 +517,8 @@ pub(super) fn load_second_movie(
 /// # Never fatal
 ///
 /// A decode that fails names the reason on the report and leaves the movie
-/// silent, exactly as a missing `ffmpeg` leaves it with a black picture. This
-/// is the degradation ADR-0019 asks for, and it is the only one available:
-/// there is no second decoder to fall back to.
+/// silent, as a refused picture decode leaves it black (ADR-0106): there is no
+/// second decoder to fall back to.
 pub(super) fn load_movie_sound(
     movie: Option<&Movie>,
     screens: &Screens,
@@ -607,7 +606,7 @@ pub(super) fn load_movie_sound(
 /// - **Absence is never an error.** `load_movie` bails on a movie the command
 ///   line named and the source does not have, because a run that cannot play
 ///   the movie it was asked for has failed. Nothing asked for this one, so
-///   every way of not getting it - no such entry, no `ffmpeg`, `--no-video` -
+///   every way of not getting it - no such entry, a refused decode, `--no-video` -
 ///   ends as `None` and a note, and the menus draw on black.
 /// - **Always the whole movie**, whatever `--movie-frames` says: capping a
 ///   *loop* at four would make the backdrop stutter round every seventh of a

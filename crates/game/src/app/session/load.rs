@@ -108,8 +108,8 @@ impl Session {
 
     /// Starts `--prefetch`, now that the boot's own movies are out of the cache.
     ///
-    /// **Not before.** Both convert through `ffmpeg` into the same directory,
-    /// and the boot's two reels are on the worker's list too - two processes
+    /// **Not before.** Both decode into the same cache directory,
+    /// and the boot's two reels are on the worker's list too - two threads
     /// writing one file is a corrupt cache, not a race that resolves. The
     /// ordering used to come free from `boot::load` being blocking; now that
     /// the movies run on a thread, it is this call that keeps it. Taking the
