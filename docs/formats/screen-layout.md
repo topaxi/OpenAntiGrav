@@ -58,6 +58,13 @@ frame is every number under `x' = 960 + (x - 960) * 0.96` at the save's 96 %).
 | `fill` | `at`, `size`; `colour` | a solid rectangle |
 | `meter` | `at`, `size` `[outer, inner]`, `tile`, `gap`; `fill = "progress"`, `colour` | Wipeout 2048's row of seven breathing triangles (`oag_ui::loading_meter`): `at` is the right-most centre, `tile` the pitch to the next one leftwards, `size` the outer and inner circumradius, `gap` how much lower an odd one sits. Hollow at the start, filling from the left with the exact fraction of the bar's law |
 
+**`edge = "top" | "bottom"`** (optional, any element) holds the element to that edge of a surface
+taller than `grid`: it moves by the rows the surface shows beyond the grid, after the Safe Area, so
+it keeps its margin to the edge. Without it the element stays where the grid put it. On a surface
+the grid's shape or wider nothing moves. The shipped HD and Omega files mark the title and rule at
+the top and the lower rule and wait lines at the bottom, 2048's the box and caption at the top and
+the meter at the bottom: chosen, not measured ([taller-windows.md](../ui/taller-windows.md)).
+
 **Roles, not paths.** `asset` is a role the title's art table names (`rule`, `corner`, `dot`, `square`,
 `title-arrow`, `subtitle-arrow`), `@feature`, the feature's picture, or `@mode-icon`, the still of the race's mode
 (Omega). `colour` is `ink`, `accent`,
