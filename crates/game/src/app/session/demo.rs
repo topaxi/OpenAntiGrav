@@ -80,19 +80,13 @@ impl Session {
     /// Whether the main menu is untouched territory: the title's main page with nothing over it
     /// and nothing parked behind it.
     pub(super) fn attract_eligible(&self) -> bool {
-        let Stage::Menu(stage) = self.stack.top() else {
+        let Some(stage) = self.stack.menus() else {
             return false;
         };
-        stage.menu.depth() == 1
+        self.stack.menu_tree_on_top()
+            && stage.menu.depth() == 1
             && !stage.on_pause_page()
             && stage.prompt.is_none()
-            && stage.picker.is_none()
-            && stage.campaign.is_none()
-            && stage.pure_chain.is_none()
-            && stage.join.is_none()
-            && stage.lan.is_none()
-            && stage.layout.is_none()
-            && stage.assign.is_none()
             && self.stack.paused_race().is_none()
             && self.awaiting_binding.is_none()
             && self.net.is_none()
@@ -112,7 +106,7 @@ impl Session {
         // stick off centre: 2 s of full stick left the original's demo running (measured).
         let input = key || self.controls.buttons().pressed_mask() != 0 || !pointer.is_idle();
         match self.stack.top() {
-            Stage::Menu(_) => {
+            Stage::Menu(_) | Stage::Screen(_) => {
                 let eligible = self.attract_eligible();
                 let idle = self.demo_timing(title).idle;
                 let launch = self.demo.attract.tick(idle, eligible, input);

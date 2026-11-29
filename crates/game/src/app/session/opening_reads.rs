@@ -16,7 +16,6 @@
 use oag_ui_screens::picker::Kind;
 
 use crate::app::picker_stage::{LiveryAxis, OpeningRead, PreviewSource, SharedArchives};
-use crate::app::stage::Stage;
 
 use super::Session;
 use super::picker::{ShipScreen, TrackScreen};
@@ -66,10 +65,10 @@ impl Session {
     /// Whether the reads of the screens that could open next have landed.
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn opening_reads_landed(&self) -> bool {
-        let Stage::Menu(stage) = self.stack.top() else {
+        if self.stack.menus().is_none() {
             return false;
-        };
-        let open = stage.picker.as_ref().map(|picker| picker.model.kind());
+        }
+        let open = self.stack.pickers().map(|open| open.picker.model.kind());
         let reads = &self.opening_reads;
         [(Kind::Track, &reads.track), (Kind::Ship, &reads.ship)]
             .iter()
@@ -82,11 +81,11 @@ impl Session {
     /// Starts the read of whichever screen's opening changed. Off a menu, drops what it holds:
     /// a race can change the records the livery row reads.
     pub(crate) fn refresh_opening_reads(&mut self) {
-        let Stage::Menu(stage) = self.stack.top() else {
+        if self.stack.menus().is_none() {
             self.opening_reads = OpeningReads::default();
             return;
-        };
-        let open = stage.picker.as_ref().map(|picker| picker.model.kind());
+        }
+        let open = self.stack.pickers().map(|open| open.picker.model.kind());
         // Working out a screen and starting its read costs a frame 1 to 2 ms on the Deck. Not on
         // the frame that just changed screen, and one a frame, so it never adds to a slow one.
         if std::mem::replace(&mut self.opening_reads.open, open) != open {

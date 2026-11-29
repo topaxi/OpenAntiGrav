@@ -11,6 +11,7 @@ use crate::devrun::{self, Reading, Step};
 use oag_gameplay::input::Button;
 use oag_input::lobby::Outcome;
 
+use crate::app::screen_stage::Screen;
 use crate::app::stage::Stage;
 
 use super::Session;
@@ -80,15 +81,13 @@ impl Session {
         let Some(people) = self.dev.preseat else {
             return false;
         };
-        let ready = matches!(self.stack.top(), Stage::Menu(stage)
-            if stage.join.is_none() && stage.layout.is_none() && stage.picker.is_none())
-            && self.shell.is_some();
+        let ready = self.stack.menu_tree_on_top() && self.shell.is_some();
         if !ready {
             return false;
         }
         self.dev.preseat = None;
         self.mp_devices = devrun::placeholder_devices(people);
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             stage.menu.push("multiplayer");
         }
         info!("preseat: {people} people on placeholder devices");
@@ -105,20 +104,19 @@ impl Session {
             Stage::Frontend(_) => "frontend".into(),
             Stage::Race(_) if self.paused() => "race-paused".into(),
             Stage::Race(_) => "race".into(),
-            Stage::Menu(stage) => {
-                let screen = if let Some(open) = &stage.layout {
-                    let windows = open.screen().windows();
+            Stage::Menu(_) | Stage::Screen(_) => {
+                let Some(stage) = self.stack.menus() else {
+                    return "menu".into();
+                };
+                let screen = if let Some(Screen::WindowLayout(open)) = self.stack.screen() {
+                    let windows = open.windows();
                     let cuts: String = windows
                         .iter()
                         .map(|w| if w.vertical { 'v' } else { 'h' })
                         .collect();
                     format!("window-layout(windows={},cut={cuts})", windows.len())
-                } else if stage.assign.is_some() {
-                    "seat-assign".into()
-                } else if stage.join.is_some() {
-                    "join".into()
-                } else if stage.picker.is_some() {
-                    "picker".into()
+                } else if let Some(over) = self.stack.screen() {
+                    over.name().to_string()
                 } else {
                     stage.menu.page().id.to_string()
                 };

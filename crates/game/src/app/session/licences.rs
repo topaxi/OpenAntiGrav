@@ -5,12 +5,11 @@ use oag_ui_screens::licences::{self, Labels, Reader};
 
 use crate::app::overlay::{Prompt, Purpose};
 use crate::app::session::Session;
-use crate::app::stage::Stage;
 
 impl Session {
     /// Accept on the item `id` of the list page on screen.
     pub(crate) fn open_list_item(&mut self, id: &str) {
-        let Stage::Menu(stage) = self.stack.top() else {
+        let Some(stage) = self.stack.menus() else {
             return;
         };
         if stage.menu.page().id == licences::PAGE {
@@ -27,7 +26,7 @@ impl Session {
             return;
         };
         let labels = Labels::read(&shell.strings);
-        if let Stage::Menu(stage) = self.stack.top_mut() {
+        if let Some(stage) = self.stack.menus_mut() {
             let reader = Reader::new(component, &labels, &stage.skin, &stage.default_atlas);
             stage.prompt = Some(Prompt::reading(Purpose::LicenceText, reader));
         }

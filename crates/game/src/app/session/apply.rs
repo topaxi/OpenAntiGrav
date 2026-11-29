@@ -60,7 +60,7 @@ impl Session {
             && web::take_fullscreen_exit()
         {
             self.settings.display.window_mode = display::WindowMode::Windowed;
-            if let Stage::Menu(stage) = self.stack.top_mut() {
+            if let Some(stage) = self.stack.menus_mut() {
                 stage.menu.seed(
                     "display.window_mode",
                     &menu::Value::Text(display::WindowMode::Windowed.to_string()),
@@ -351,7 +351,7 @@ impl Session {
             "graphics.hud_safe_area" => match text.parse::<u8>() {
                 Ok(percent) => {
                     self.settings.graphics.hud_safe_area = Some(percent);
-                    if let (Some(shell), Stage::Menu(stage)) = (&self.shell, self.stack.top_mut()) {
+                    if let (Some(shell), Some(stage)) = (&self.shell, self.stack.menus_mut()) {
                         stage
                             .renderer
                             .set_inset(shell.title.hud_art.safe_area_scale(Some(percent)));
@@ -705,7 +705,7 @@ impl Session {
                     profile.screen_filter = text.clone();
                 }
                 // The strength row leaves the page for a filter that has none.
-                if let Stage::Menu(stage) = self.stack.top_mut() {
+                if let Some(stage) = self.stack.menus_mut() {
                     crate::screen::offer_strength_row(&mut stage.menu, &self.screen_filters);
                 }
             }

@@ -169,7 +169,7 @@ impl Session {
         };
         let mods_on_offer = self.benchmark_mods_on_offer();
         let page = self.benchmark.page.clone();
-        let Stage::Menu(stage) = self.stack.top_mut() else {
+        let Some(stage) = self.stack.menus_mut() else {
             return;
         };
         let menu = &mut stage.menu;
@@ -410,7 +410,7 @@ impl Session {
         rect: (f32, f32, f32, f32),
         back: Button,
     ) -> bool {
-        if matches!(self.stack.top(), Stage::Menu(_))
+        if self.stack.menus().is_some()
             && self.benchmark.cli.is_some()
             && self.benchmark.launching.is_none()
             && self.attract_eligible()
@@ -592,7 +592,7 @@ impl Session {
             self.quit = true;
             return;
         }
-        if let Stage::Menu(stage) = self.stack.top_mut()
+        if let Some(stage) = self.stack.menus_mut()
             && !trail.is_empty()
         {
             stage.menu.restore_trail(&trail);

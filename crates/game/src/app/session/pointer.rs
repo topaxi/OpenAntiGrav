@@ -143,21 +143,23 @@ pub(super) fn menu_pointer(
 
 /// A selection screen answering the pointer, against the targets it just
 /// drew. See `oag_ui_screens::picker::pointer`.
-pub(super) fn picker_pointer(stage: &mut MenuStage, pointer: &Pointer) -> Vec<picker::Event> {
-    let shared = stage.partner.is_some();
-    let Some(stage_picker) = stage.picker.as_mut() else {
-        return Vec::new();
-    };
-    drive_picker(stage_picker, &stage.skin, pointer, shared)
+pub(super) fn picker_pointer(
+    open: &mut crate::app::screen_stage::Pickers,
+    stage: &MenuStage,
+    pointer: &Pointer,
+) -> Vec<picker::Event> {
+    let shared = open.partner.is_some();
+    drive_picker(&mut open.picker, &stage.skin, pointer, shared)
 }
 
 /// The second seat's half of a shared Ship Select answering the pointer, the
 /// same way [`picker_pointer`] does the first's: each half's targets are its own
 /// widgets, so a click or a hover lands on one.
-pub(super) fn partner_pointer(stage: &mut MenuStage, pointer: &Pointer) -> Vec<picker::Event> {
-    let Some(partner) = stage.partner.as_deref_mut() else {
-        return Vec::new();
-    };
+pub(super) fn partner_pointer(
+    partner: &mut crate::app::picker_stage::PickerStage,
+    stage: &MenuStage,
+    pointer: &Pointer,
+) -> Vec<picker::Event> {
     drive_picker(partner, &stage.skin, pointer, true)
 }
 
@@ -200,12 +202,9 @@ fn drive_picker(
 /// model's own selection does - so the mutable borrow `Model::pointer`
 /// needs can start only after that borrow ends.
 pub(super) fn campaign_pointer(
-    stage: &mut MenuStage,
+    campaign: &mut crate::app::campaign_stage::CampaignStage,
     pointer: &Pointer,
 ) -> Vec<oag_ui_screens::campaign::Event> {
-    let Some(campaign) = stage.campaign.as_mut() else {
-        return Vec::new();
-    };
     if pointer.is_idle() {
         return Vec::new();
     }
