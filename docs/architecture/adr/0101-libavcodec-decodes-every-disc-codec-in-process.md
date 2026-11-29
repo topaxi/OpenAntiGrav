@@ -8,9 +8,9 @@ Accepted (maintainer, 2026-11-28; iOS added the same day; decision 3 changed the
 covers. ADR-0024's rules for Rust libraries and for our own decoders stand, and so does
 ADR-0019's movie clock rule (a movie with sound is paced by its audio).
 
-Built so far: ATRAC3+ and Bink audio. Video lands in a later change, and until it does
-[ADR-0008](0008-av1-movie-cache.md) (the AV1 movie cache) and
-[ADR-0017](0017-gstreamer-native-video.md) (GStreamer) stay in force.
+Built: ATRAC3+ and Bink audio; video (decision 8) by
+[ADR-0105](0105-movies-decode-in-process-as-they-play.md), which supersedes
+[ADR-0008](0008-av1-movie-cache.md) and [ADR-0017](0017-gstreamer-native-video.md).
 
 ## Context
 
