@@ -42,10 +42,9 @@ impl Session {
     /// `ER_NEXT_RACE`: advances the finished leg's run to its next leg and
     /// relaunches - `Tournament_AdvanceLeg`'s own effect, reproduced through
     /// this project's existing relaunch machinery rather than a parallel
-    /// path of its own, the same choice `MenuOption::RaceAgain` already
-    /// makes for its own redirect.
+    /// path of its own.
     pub(crate) fn advance_tournament_leg(&mut self) {
-        // The finished leg's run again, as `RaceAgain` relaunches it (ADR-0099).
+        // The finished leg's run again, with its cell, rung and skill scale (ADR-0099).
         self.rerun_race_on_screen();
         let Some(run) = self.run.as_mut() else {
             return;

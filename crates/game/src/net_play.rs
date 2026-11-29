@@ -366,6 +366,7 @@ impl NetPlay {
             mode: server.mode,
             difficulty: server.difficulty,
             seed: server.seed,
+            roster_seed: None,
             people: server.people,
             views: 1,
             opponents: server.opponents,

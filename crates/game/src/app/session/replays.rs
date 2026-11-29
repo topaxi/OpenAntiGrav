@@ -17,6 +17,7 @@ use oag_ui::menu;
 use oag_ui::pointer::Pointer;
 
 use crate::app::race_stage::auto_replay::Recorded;
+use crate::app::race_stage::drawn_half::Next;
 use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::run_context::{Origin, RunContext};
 use crate::app::stage::Stage;
@@ -366,14 +367,14 @@ impl Session {
     ///
     /// The recording is this race's own, so no load runs: the watch is a stage built from the
     /// finished race's scene and overlays over a race started again from its setup
-    /// ([`RaceStage::rewatch`]), and the watch hands them back when it pops
+    /// ([`RaceStage::over_drawn_half`]), and the watch hands them back when it pops
     /// ([`Self::pop_watch`]). Where that cannot be built (a network race, a build without the
     /// photo keeper, a stage with no scene) or the viewer refuses it, the race is loaded from
     /// the disc as a watch from REPLAYS is; the finished race then sheds its scene first, since
     /// two race scenes at once did not fit a phone (`docs/architecture/memory.md`, "A finished
     /// race held under its replay (ADR-0099 step 5)").
     ///
-    /// [`RaceStage::rewatch`]: crate::app::race_stage::RaceStage::rewatch
+    /// [`RaceStage::over_drawn_half`]: crate::app::race_stage::RaceStage::over_drawn_half
     pub(crate) fn watch_last_race(&mut self) {
         let Stage::Race(stage) = self.stack.top_mut() else {
             return;
@@ -417,14 +418,14 @@ impl Session {
     }
 
     /// Opens the recording at `path`, made of the finished race on top, in the viewer over a
-    /// stage built from that race's drawn half ([`RaceStage::rewatch`]), with no load. `false`
+    /// stage built from that race's drawn half ([`RaceStage::over_drawn_half`]), with no load. `false`
     /// leaves everything as it was, for the caller to load the race instead.
     ///
     /// # Errors
     ///
     /// The file does not read.
     ///
-    /// [`RaceStage::rewatch`]: crate::app::race_stage::RaceStage::rewatch
+    /// [`RaceStage::over_drawn_half`]: crate::app::race_stage::RaceStage::over_drawn_half
     fn rewatch_path(
         &mut self,
         path: &std::path::Path,
@@ -436,12 +437,7 @@ impl Session {
         if self.net.is_some() {
             return Ok(false);
         }
-        let flags = crate::app::race_stage::rewatch::Flags {
-            scheme: self.scheme,
-            autopilot: self.autopilot,
-            autopilot_pilot: self.autopilot_pilot,
-            autopilot_skill: self.autopilot_skill,
-        };
+        let flags = self.race_flags();
         let Stage::Race(held) = self.stack.top_mut() else {
             return Ok(false);
         };
@@ -450,7 +446,13 @@ impl Session {
         };
         let (setup, view, modules) = keeper.setup();
         let setup = Some((setup.clone(), view.clone(), modules.clone()));
-        let Some(mut watch) = held.rewatch(&self.gpu.queue, &self.settings, &flags) else {
+        let Some(mut watch) = held.over_drawn_half(
+            &self.gpu.queue,
+            &self.settings,
+            &self.records,
+            &flags,
+            Next::Watch,
+        ) else {
             return Ok(false);
         };
         // The frame a load draws behind its loading screen (`race_build::warm`): its HD
