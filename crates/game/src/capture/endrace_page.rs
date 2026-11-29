@@ -238,7 +238,8 @@ pub(super) fn capture(
     sprites: &mut oag_hud::sprite::Sheet,
     title: &'static oag_title::Title,
     saved_style: Option<&str>,
-    (face_scales, event, viewport): (&[(String, f32)], Option<&str>, (f32, f32, f32, f32)),
+    (face_scales, event): (&[(String, f32)], Option<&str>),
+    viewport: (f32, f32, f32, f32),
 ) -> Result<(Vec<oag_ui::frontend::Draw>, Option<PreviewRequest>)> {
     let mut archives = match race {
         Some(race) => open_for_previews(race)?,
