@@ -452,6 +452,30 @@ row cannot hold**. `value = "onn"` is a startup error rather than a row that
 quietly never greys out. A row whose list comes off a disc has no values yet at
 load, and there the check stops at existence rather than guessing.
 
+#### A row pinned by another: `pinned`
+
+`disabled_by` greys a row but keeps drawing the stored value. A `choice` row may
+instead carry `pinned`, a list of conditions that grey it **and** show what the race
+will use (`oag_ui::menu`'s `pin.rs`). The stored value is untouched and returns with
+the mode. Each entry takes exactly one of:
+
+- `shows`, the stored value of one of the row's own options (WEAPONS reads `Off` in
+  Time Trial);
+- `label`, text the list does not hold, with an optional `string_id` (our words, per
+  language) and `disc_string_id` (the booted title's own word, preferred where its
+  table has one, applied by `Definition::relabel_pins`).
+
+```toml
+pinned = [
+    { setting = "race.mode", values = ["zone", "detonator"], label = "ZONE", string_id = "OAG_RACE_CLASS_ZONE", disc_string_id = "Zone" },
+]
+```
+
+A label is display only: what the race runs is the engine's answer
+(`Mode::fixed_class` for SPEED CLASS, `Mode::weapons_enabled` for WEAPONS), and the
+two are asserted to agree for SPEED CLASS
+(`menu::tests::pin::speed_class_reads_zone_and_is_inert_in_zone_and_detonator`).
+
 #### What `disabled_by` deliberately cannot express
 
 It names a **setting**, and `Definition::check_condition` refuses one that no

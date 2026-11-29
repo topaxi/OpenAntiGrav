@@ -1969,6 +1969,10 @@ unconfirmed `+0xbe` flag were.
   for `Zone`. Left open rather than guessed; the parser keeps `class` as a raw
   string and maps only the four known names, per
   [`docs/formats/race-campaign.md`](../../../formats/race-campaign.md).
+  What a launched Zone cell races is settled: the launch parses the global through
+  `FUN_088054a8`, which returns `0` (Venom) for `"Zone"`
+  ([race-setup.md](../../../formats/race-setup.md#the-speed-class-in-zone), 80). The
+  table at `0x08ab067c` itself stays unread.
 - ~~The in-race HUD's medal tier is a different value and is still
   unread...~~ **Closed 2026-09-28.** The writer is `PlayerStatus_Update`
   (`0x0883b3b8`), runtime-verified with a PPSSPP write watchpoint. It is

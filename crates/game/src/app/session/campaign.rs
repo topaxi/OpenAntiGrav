@@ -475,10 +475,11 @@ impl Session {
         // The pure half - mode, circuits, class, laps, kill target - is
         // `crate::campaign::launch::plan_cell`, so a disc-backed test holds
         // it to every cell a title ships. A `Zone` cell's own `class` is the
-        // literal string `"Zone"`, not a speed class, and nothing in this
-        // engine resolves a Zone handling block of its own yet, so it races at
-        // whatever the RACE page last had selected - chosen, not measured,
-        // and logged by the launch so the substitution is never silent.
+        // literal string `"Zone"`, not a speed class, so it races at whatever
+        // the RACE page last had selected - chosen, not measured, and logged
+        // by the launch so the substitution is never silent. The original
+        // resolves it to Venom (`docs/formats/race-setup.md`, "The speed
+        // class in Zone"), which this path does not apply.
         let ladder = shell
             .title
             .race
