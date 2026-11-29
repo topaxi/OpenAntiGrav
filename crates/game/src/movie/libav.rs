@@ -13,10 +13,9 @@ use std::path::PathBuf;
 use anyhow::{Context, Result, anyhow, bail};
 use log::debug;
 use oag_avcodec::{Picture, Received, VideoCodec, VideoParams};
-use oag_video::av1::Geometry;
 use oag_video::packets::{self, Codec, Packets};
 
-use super::{FrameStore, PixelFormat, VideoDecoder, VideoFrame};
+use super::{FrameStore, Geometry, PixelFormat, VideoDecoder, VideoFrame};
 
 /// What [`VideoDecoder::label`] says for this decoder.
 pub const LABEL: &str = "libavcodec";

@@ -1,8 +1,10 @@
 //! Decodes a whole movie file (`.PMF`, `.PSS`, `.IPF`, `.bik`, `.mp4`) as the
 //! game does and prints how fast, for a target with no `cargo test` (an
 //! Android device; `docs/formats/atrac3plus.md`, "Video decode speed").
+//! `--raw` also writes every picture as raw `yuv420p`, for a script that needs
+//! the frames (`scripts/compare-menu-movie-phase.py`).
 //!
-//! `decode_movie <file> [threads]`
+//! `decode_movie <file> [threads] [--raw <out.yuv>]`
 
 #[cfg(feature = "libavcodec")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -11,11 +13,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     use oag_avcodec::{Picture, Received, VideoCodec, VideoDecoder, VideoParams};
     use oag_video::packets::{self, Codec};
 
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    use std::io::Write as _;
+
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let mut raw = None;
+    if let Some(at) = args.iter().position(|a| a == "--raw") {
+        let out = args.get(at + 1).ok_or("--raw needs a file")?.clone();
+        raw = Some(std::io::BufWriter::new(std::fs::File::create(out)?));
+        args.drain(at..at + 2);
+    }
     let (path, threads) = match args.as_slice() {
         [path] => (path, 1),
         [path, threads] => (path, threads.parse()?),
-        _ => return Err("usage: decode_movie <file> [threads]".into()),
+        _ => return Err("usage: decode_movie <file> [threads] [--raw <out.yuv>]".into()),
     };
     let blob = std::fs::read(path)?;
     let movie = packets::demux(&blob)?;
@@ -49,6 +59,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let now = Instant::now();
                 times.push(now.duration_since(last).as_secs_f64() * 1000.0);
                 last = now;
+                if let Some(raw) = &mut raw {
+                    raw.write_all(&picture.planes)?;
+                }
                 continue;
             }
             Received::Drained => break,
@@ -64,6 +77,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     let total = started.elapsed().as_secs_f64();
+    if let Some(mut raw) = raw {
+        raw.flush()?;
+    }
     let mut sorted = times.clone();
     sorted.sort_by(f64::total_cmp);
     let p99 = sorted

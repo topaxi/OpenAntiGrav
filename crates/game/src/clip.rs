@@ -1,12 +1,12 @@
 //! A short looping Bink clip a screen plays in a panel of its own: the race
 //! loading screen's mode icon and HD's Track Select fly-by.
 //!
-//! One opener for both: [`open`] runs the clip through the movie cache, the one
+//! One opener for both: [`open`] runs the clip through [`movie::open`], the one
 //! path every other Bink file takes, and [`Player`] does it on a thread of its
 //! own and pumps the decoded frames to whoever draws them.
 //!
-//! **A clip that will not open and a source with no `ffmpeg` both draw
-//! nothing**, never a stand-in, and the log says why.
+//! **A clip that will not open draws nothing**, never a stand-in, and the log
+//! says why.
 
 use std::path::Path;
 
@@ -31,48 +31,24 @@ pub fn format(blob: &[u8]) -> Option<VideoFormat> {
     })
 }
 
-/// The movie-cache key of the clip `entry` (its archive path) whose bytes are
-/// `len` long: the one spelling [`open`] and [`crate::prefetch`] both use, so a
-/// clip the prefetch converted is the file the screen finds.
+/// The key of the clip `entry` (its archive path) whose bytes are `len` long,
+/// which names it in logs and in the files [`movie::open`] writes for it.
 #[must_use]
 pub fn cache_key(entry: &str, len: usize) -> String {
     format!("{}-{len}", entry.replace(['\\', '/'], "_").to_lowercase())
 }
 
-/// Opens the clip `entry` (its archive path, whose `blob` it is) through the
-/// movie cache, transcoding on a miss.
+/// Opens the clip `entry` (its archive path, whose `blob` it is) and its
+/// decoder.
 ///
 /// Blocking: a caller on the frame thread must not call it.
 ///
 /// # Errors
 ///
-/// A clip the cache cannot make frames of, `ffmpeg` missing included.
+/// A clip with no decoder for its pictures.
 pub fn open(entry: &str, blob: &[u8], cache: &Path) -> Result<Movie> {
-    open_refreshing(entry, blob, cache, false)
-}
-
-/// [`open`], converting again even when the cache holds the clip when `refresh`
-/// is set (`--refresh-video`).
-///
-/// # Errors
-///
-/// As [`open`].
-pub fn open_refreshing(entry: &str, blob: &[u8], cache: &Path, refresh: bool) -> Result<Movie> {
     let key = cache_key(entry, blob.len());
-    let movie = movie::open(
-        blob,
-        &key,
-        cache,
-        Extent::Whole,
-        Decode {
-            // The AV1 cache, as the prefetch builds it: a platform decoder
-            // would leave no file for the next run to find.
-            prefer_cache: true,
-            refresh,
-            ..Decode::default()
-        },
-        None,
-    )?;
+    let movie = movie::open(blob, &key, cache, Extent::Whole, Decode::default(), None)?;
     if movie.frames.is_none() {
         return Err(anyhow!(
             "{entry}: no picture: {}",

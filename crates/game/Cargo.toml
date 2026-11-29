@@ -56,9 +56,8 @@ oag-music.workspace = true
 oag-sound.workspace = true
 oag-ffmpeg.workspace = true
 oag-formats.workspace = true
-# `av1` decodes the movie cache; the composition root is the only crate that
-# plays video. See docs/architecture/adr/0008-av1-movie-cache.md. Turned on
-# below for every target but `wasm32`, where `re_rav1d` does not build.
+# The movie containers, cut into packets; the composition root is the only crate
+# that plays video (ADR-0105).
 oag-video.workspace = true
 oag-gameplay.workspace = true
 oag-hud.workspace = true
@@ -128,18 +127,6 @@ smithay-client-toolkit = { version = "0.21", default-features = false, features 
 libc = "0.2"
 x11rb.workspace = true
 
-# Platform-native H.264 decode for the PSP `.PMF` path, behind the
-# `native-video` feature: `just build`/`just check`/CI never touch
-# GStreamer, and a Linux build that wants the accelerated path opts in
-# explicitly. GStreamer itself owns bitstream parsing, DPB management and
-# decoder selection (hardware VA-API when the system has it, software
-# libav otherwise) - none of that is code this crate carries. See
-# docs/architecture/adr/0017-gstreamer-native-video.md. PS2 content always
-# uses the AV1 cache below, unaffected either way.
-gstreamer = { version = "0.25", optional = true }
-gstreamer-app = { version = "0.25", optional = true }
-gstreamer-video = { version = "0.25", optional = true }
-
 # The desktop clipboard, for pasting a disc key into the chooser's key prompt.
 # MIT OR Apache-2.0. Not built for Android or iOS, where the prompt's keypad and a key
 # file beside the image are the ways in (`oag_game::launcher::key_entry`).
@@ -148,7 +135,6 @@ arboard = { version = "3", default-features = false, features = ["wayland-data-c
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 oag-io.workspace = true
-oag-video = { workspace = true, features = ["av1"] }
 
 # Every movie's picture in process (ADR-0101): the targets `oag-music` links it on,
 # the same `cfg` (`build.rs` sets `cfg(oag_libavcodec)` from the dependency itself).
@@ -203,7 +189,6 @@ extensions = ["oag-raceplay/extensions"]
 # Run the mods on wasmtime's Pulley interpreter instead of Cranelift, to compare the two
 # (`just play --interpreter`). Implies `extensions`; off in every shipped build.
 wasm-interpreter = ["extensions", "oag-raceplay/wasm-interpreter"]
-native-video = ["dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video"]
 # See `oag-render`'s feature of the same name. Off by default.
 perf-probe = ["oag-render/perf-probe", "oag-raceplay/perf-probe"]
 

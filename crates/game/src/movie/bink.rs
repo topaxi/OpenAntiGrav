@@ -103,7 +103,7 @@ pub(super) fn open(
     let audio = if header.audio.is_empty() {
         None
     } else {
-        match super::transcode::ensure_source(cache_dir, key, "bik", blob) {
+        match super::child::ensure_source(cache_dir, key, "bik", blob) {
             Ok(source) => track::bink_audio(&header.audio, source, key, header.seconds()),
             Err(e) => {
                 warn!("{key}'s audio track could not be cached for decoding: {e:#}");
@@ -134,59 +134,14 @@ pub(super) fn open(
         return Ok(movie(None, Some("--no-video was given".to_string())));
     }
 
-    if let Some(frames) = in_process(blob, key, extent.limit(header.frame_count), watch) {
-        return Ok(movie(Some(frames), None));
-    }
-
-    let frames = Frames::plan(extent, header.frame_count);
-    let conversion = Conversion {
+    match pictures(
+        blob,
         key,
         cache_dir,
-        width,
-        height,
-        refresh: how.refresh,
+        extent.limit(header.frame_count),
         watch,
-    };
-
-    match transcode(blob, conversion, frames) {
+    ) {
         Ok(frames) => Ok(movie(Some(frames), None)),
         Err(reason) => Ok(movie(None, Some(format!("{reason:#}")))),
     }
-}
-
-/// Converts a Bink file into lossless AV1 under the cache.
-///
-/// The input is the **whole file**, as [`super::mpeg2_ps::transcode`] hands over
-/// a whole program stream: `ffmpeg`'s Bink demuxer reads the container, picks
-/// the video stream out of it, and the audio tracks - where there are any - go
-/// nowhere, an IVF holding video and nothing else.
-fn transcode(blob: &[u8], to: Conversion<'_>, frames: Frames) -> Result<FrameStore> {
-    let Conversion {
-        key,
-        cache_dir,
-        width,
-        height,
-        // Read by `cached` alone, as in every other transcode here: whether a
-        // conversion is skipped is that function's whole question.
-        refresh: _,
-        watch,
-    } = to;
-    if let Some(store) = cached(to, frames) {
-        watched(watch, Step::Cached);
-        return Ok(store);
-    }
-    let out = cache_dir.join(cache_name(key, width, height, frames.cap));
-
-    std::fs::create_dir_all(cache_dir)
-        .with_context(|| format!("creating {}", cache_dir.display()))?;
-
-    let source = super::transcode::ensure_source(cache_dir, key, "bik", blob)?;
-
-    run_ffmpeg(&source, &out, None, frames, watch)?;
-
-    let store = FrameStore::open(out, width, height)?;
-    if store.len == 0 {
-        bail!("{} holds no frames", store.path().display());
-    }
-    Ok(store)
 }

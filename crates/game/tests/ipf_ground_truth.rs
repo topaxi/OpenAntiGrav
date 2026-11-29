@@ -141,7 +141,7 @@ fn both_ipf_files_close_to_the_byte() {
 
 #[test]
 #[ignore = "needs data/images/ and ffmpeg"]
-fn both_ipf_files_decode_through_the_movie_cache() {
+fn both_ipf_files_decode_through_the_movie_path() {
     let Some(image) = image() else { return };
     if !have_ffmpeg() {
         return;
@@ -152,7 +152,7 @@ fn both_ipf_files_decode_through_the_movie_cache() {
         let blob = read(&image, path);
         let key = format!("{}-{}", path.replace('/', "_"), blob.len());
 
-        // Without a transcode first: the geometry and the count come straight
+        // Without a decoder first: the geometry and the count come straight
         // off the container, so they must be exact even with no decoder.
         let described = movie::open(
             &blob,
@@ -198,11 +198,11 @@ fn both_ipf_files_decode_through_the_movie_cache() {
         .unwrap_or_else(|e| panic!("{path}: {e:#}"));
         let store = movie.frames.unwrap_or_else(|| {
             panic!(
-                "{path} did not transcode: {}",
+                "{path} has no picture: {}",
                 movie.no_picture_reason.unwrap_or_default()
             )
         });
-        assert_eq!(store.len, DECODE_FRAMES, "{path}: frames cached");
+        assert_eq!(store.len, DECODE_FRAMES, "{path}: frames played");
         assert_eq!(
             store.luma_len,
             (width * height) as usize,
@@ -238,10 +238,8 @@ fn the_front_ends_own_backdrop_name_resolves_to_the_60hz_cut() {
         cache: oag_testdata::scratch::cache("ipf-ground-truth"),
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: movie::Extent::Whole,
-        // The resolution is what is under test, not the transcode.
+        // The resolution is what is under test, not the decode.
         no_video: true,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
     };
 
@@ -305,7 +303,7 @@ fn the_slot_lengths_are_the_bitstreams_own_frame_boundaries() {
         let blob = read(&image, path);
         let parsed = ipf::parse(&blob).unwrap_or_else(|e| panic!("{path}: {e}"));
 
-        // The same wrapper `movie::transcode_ipu` writes: ffmpeg's `ipum`
+        // The same wrapper `movie::child` writes: ffmpeg's `ipum`
         // header, then the frames end to end with the slots removed.
         let bitstream = parsed.bitstream();
         let mut wrapped = Vec::with_capacity(16 + bitstream.len());

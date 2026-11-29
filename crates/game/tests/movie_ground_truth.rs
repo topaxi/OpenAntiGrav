@@ -72,39 +72,7 @@ fn load() -> Option<boot::Boot> {
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: movie::Extent::Frames(FRAMES),
         no_video: false,
-        refresh_video: false,
-        prefer_av1_cache: false,
         find_texture_packs: None,
-    };
-    Some(boot::load(&options).expect("loading the boot sequence"))
-}
-
-/// Like [`load`], but asks for the intro's full length (`Extent::Whole`)
-/// rather than [`FRAMES`]. Real gameplay mostly plays movies this way -
-/// `Extent::Frames` exists for the intro's own early cutoff and not much
-/// else - so a decoder that is only ever exercised against a truncated
-/// extent in tests could have a wanted-count bug nothing here would catch.
-#[cfg(all(target_os = "linux", feature = "native-video"))]
-fn load_whole() -> Option<boot::Boot> {
-    let image = image()?;
-    if !have_ffmpeg() {
-        return None;
-    }
-    let options = boot::Options {
-        language: None,
-        source: image.display().to_string(),
-        dlc: Vec::new(),
-        leg: oag_ui::frontend::Leg::LogoFmv,
-        movie: Some(pulse::names::INTRO_MOVIE.to_string()),
-        cache: cache_dir(),
-        audio_cache: oag_source::cache::default_audio_cache_dir(),
-        extent: movie::Extent::Whole,
-        no_video: false,
-        refresh_video: false,
-        prefer_av1_cache: false,
-        find_texture_packs: None,
-        no_overrides: false,
-        network: false,
     };
     Some(boot::load(&options).expect("loading the boot sequence"))
 }
@@ -418,57 +386,6 @@ fn every_2048_usa_movie_decodes_as_ffmpeg_does() {
     }
 }
 
-/// The `native-video` feature must actually be the one serving the frames it
-/// produced, not silently falling back to the AV1 cache. `the_cache_is_lossless`
-/// above is decoder-agnostic - it passes just as well whichever tier serves
-/// the movie - so on its own it cannot tell a healthy GStreamer install from
-/// a broken one that fell through to the ffmpeg cache unnoticed. This is the
-/// check that closes that gap: it fails loudly instead of quietly passing for
-/// the wrong reason. See [ADR-0017](../../../docs/architecture/adr/0017-gstreamer-native-video.md).
-#[test]
-#[cfg(all(target_os = "linux", feature = "native-video"))]
-#[ignore = "needs data/images/, ffmpeg, and a working GStreamer H.264 decode element"]
-fn native_video_decodes_through_gstreamer_not_the_cache() {
-    let Some(image) = image() else { return };
-    let Some(loaded) = load() else { return };
-    let mut movie = loaded.movie.expect("the PSP disc carries the reel");
-    let frames = movie
-        .frames
-        .as_mut()
-        .expect("the movie transcoded; is libaom-av1 missing from this ffmpeg?");
-
-    let name = frames
-        .path()
-        .file_name()
-        .expect("the cache file has a name")
-        .to_string_lossy()
-        .into_owned();
-    if !name.ends_with("-gst") {
-        println!(
-            "skipping: {name} was not served by GStreamer - no working \
-             native-video decode element on this machine, fell back to the \
-             AV1 cache instead"
-        );
-        return;
-    }
-
-    assert_eq!(frames.len, FRAMES, "the cache holds the frames asked for");
-
-    let frame_len = frames.luma_len + 2 * frames.chroma_len;
-    let reference = reference_frames(&intro_elementary_stream(&image), frame_len);
-
-    let mut decoded = movie::VideoFrame::default();
-    for index in 0..FRAMES {
-        frames.read_frame(index, &mut decoded).expect("decoding");
-        let want = &reference[index * frame_len..(index + 1) * frame_len];
-        assert_eq!(
-            decoded.bytes.as_slice(),
-            want,
-            "frame {index} differs from what ffmpeg decodes: GStreamer's decode is not correct"
-        );
-    }
-}
-
 /// Playing the same movie twice - which is what a looping movie does at every
 /// wrap - must give the same picture.
 #[test]
@@ -476,7 +393,7 @@ fn native_video_decodes_through_gstreamer_not_the_cache() {
 fn rewinding_a_real_movie_reproduces_its_frames() {
     let Some(loaded) = load() else { return };
     let mut movie = loaded.movie.expect("the PSP disc carries the reel");
-    let frames = movie.frames.as_mut().expect("the movie transcoded");
+    let frames = movie.frames.as_mut().expect("the movie has a picture");
 
     let (mut first, mut again) = (movie::VideoFrame::default(), movie::VideoFrame::default());
     frames.read_frame(3, &mut first).expect("decoding forwards");
@@ -504,7 +421,7 @@ fn rewinding_a_real_movie_reproduces_its_frames() {
 fn a_feed_hands_over_the_frames_the_store_would() {
     let Some(loaded) = load() else { return };
     let mut movie = loaded.movie.expect("the PSP disc carries the reel");
-    let store = movie.frames.take().expect("the movie transcoded");
+    let store = movie.frames.take().expect("the movie has a picture");
 
     // The reference, decoded synchronously the way the render thread used to.
     let mut reference = Vec::new();
@@ -568,52 +485,13 @@ fn take_eventually(feed: &mut movie::Feed, position: u64) -> movie::Frame {
 /// The geometry the renderer is handed must be the movie's own.
 #[test]
 #[ignore = "needs data/images/ and ffmpeg"]
-fn the_cache_geometry_matches_the_psmf_header() {
+fn the_decoded_geometry_matches_the_psmf_header() {
     let Some(loaded) = load() else { return };
     let movie = loaded.movie.expect("the PSP disc carries the reel");
-    let frames = movie.frames.as_ref().expect("the movie transcoded");
+    let frames = movie.frames.as_ref().expect("the movie has a picture");
 
     assert_eq!((movie.width, movie.height), (480, 272));
     assert_eq!(frames.chroma_width, movie.width.div_ceil(2));
     assert_eq!(frames.chroma_height, movie.height.div_ceil(2));
     assert_eq!(frames.luma_len, (movie.width * movie.height) as usize);
-}
-
-/// `native-video`'s decoder must decode the *whole* movie when asked to, not
-/// just a truncated `Extent::Frames` extent - which is all the other tests
-/// here use, since [`FRAMES`] keeps them quick. Real gameplay mostly plays
-/// movies with `Extent::Whole` (the intro's own early cutoff is the
-/// exception, not the rule), so a `wanted`-count bug that only shows up past
-/// a truncated extent needs its own check rather than riding along on tests
-/// that never ask for the full length.
-#[test]
-#[cfg(all(target_os = "linux", feature = "native-video"))]
-#[ignore = "needs data/images/, ffmpeg, and a working GStreamer H.264 decode element"]
-fn native_video_decodes_the_whole_movie_length() {
-    let Some(loaded) = load_whole() else { return };
-    let movie = loaded.movie.expect("the PSP disc carries the reel");
-    let frames = movie.frames.as_ref().expect("the movie transcoded");
-
-    let name = frames
-        .path()
-        .file_name()
-        .expect("the cache file has a name")
-        .to_string_lossy()
-        .into_owned();
-    if !name.ends_with("-gst") {
-        println!(
-            "skipping: {name} was not served by GStreamer - no working \
-             native-video decode element on this machine, fell back to the \
-             AV1 cache instead"
-        );
-        return;
-    }
-
-    assert_eq!(
-        frames.len, movie.frame_count,
-        "GStreamer decoded {} frames but the PSMF header declares {} access units - \
-         a partial decode this quiet would otherwise only show up as a movie that \
-         silently freezes or loops early",
-        frames.len, movie.frame_count
-    );
 }
