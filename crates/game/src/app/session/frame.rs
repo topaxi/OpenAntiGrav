@@ -365,7 +365,7 @@ impl Session {
         // A no-op on every frame but one, and on every run without the flag.
         // `race.is_none()` because the race path puts the same stage up again
         // long after the boot, and starting a conversion from *there* would put
-        // ten minutes of `ffmpeg` behind a two-second screen. `--prefetch` is
+        // a long conversion behind a two-second screen. `--prefetch` is
         // the boot's, and the boot's screen is the one that waits for it.
         if matches!(self.stack.top(), Stage::Loading(stage) if stage.media_ready() && stage.race.is_none())
         {
@@ -794,7 +794,6 @@ impl Session {
                     self.sync_multiplayer();
                     self.sync_lan();
                     self.sync_online();
-                    self.sync_ffmpeg(&pointer);
                     let paused = self.stack.paused_race().is_some();
                     let on_screen = self.screen_takes_input();
                     let craft_control = self
@@ -899,10 +898,7 @@ impl Session {
                     // nothing new here for the menus to navigate with anyway
                     // - and the pointer is held back with it, so a click
                     // cannot move the page under a prompt or a capture.
-                    let events = if self.awaiting_binding.is_some()
-                        || prompt_was_open
-                        || self.ffmpeg.fetching()
-                    {
+                    let events = if self.awaiting_binding.is_some() || prompt_was_open {
                         Vec::new()
                     } else {
                         stage.pad_cursor = !self.pointer.pointer_spoke_last();

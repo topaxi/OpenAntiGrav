@@ -113,7 +113,7 @@ pub(crate) fn run_windowless(
         }));
 
     // `--dry-run --prefetch` is the headless "convert everything and exit" run
-    // that fills a cache to copy to a device with no `ffmpeg`; a bare
+    // that fills a cache to copy to a device; a bare
     // `--dry-run` still leaves before anything is converted.
     if cli.diagnostics.dry_run && !cli.boot.prefetch {
         return Ok(());

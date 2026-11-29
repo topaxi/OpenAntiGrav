@@ -1,10 +1,9 @@
 //! `.PSS`: the PS2's loose MPEG-2 program stream movies - specifically the
 //! audio carried in `private_stream_1` (MPEG stream id `0xbd`).
 //!
-//! The video elementary stream is handed to `ffmpeg` whole (see
-//! `oag_game::movie::mpeg2_ps`, which demuxes nothing itself: `ffmpeg`'s own
-//! `mpegps` demuxer reads a `.PSS` directly). This module exists only for the
-//! audio, which `ffmpeg`'s probe never reports on this container - so nothing
+//! The video elementary stream is [`crate::packets`]' to cut into pictures. This
+//! module exists only for the audio, which FFmpeg's `mpegps` probe never reports
+//! on this container - so nothing
 //! here reads or copies out a single byte of the `0xe0` video stream, on
 //! purpose: a boot must not pay to copy the ~19 MB of it a `.PSS` this size
 //! carries just to reach the audio sitting beside it.

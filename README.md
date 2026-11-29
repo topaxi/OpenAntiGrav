@@ -59,8 +59,6 @@ supply your own legally obtained copies. See
 the game files go on each system and what to do when it says "no disc image
 found".
 
-Install **`ffmpeg`** too (any package manager or `winget install ffmpeg`): the intro movies need it, and on macOS and Windows Pulse/Pure music does too (Linux and Android decode that themselves). Without it the game says so in the log. On Linux and Windows the game can download a pinned LGPL build for you the first time (it asks; `docs/overview/installing.md`).
-
 Downloads are on GitHub Releases. Only a daily "nightly" pre-release exists so
 far, and its files carry the date and commit instead of a version:
 `OpenAntiGrav-nightly-<date>-<commit>-linux-x86_64.AppImage`,

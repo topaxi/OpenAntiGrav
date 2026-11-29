@@ -285,10 +285,6 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     // seconds of intro later.
     let mut settings = settings::load()?;
     attach_log_file(&cli, &settings);
-    oag_ffmpeg::configure(oag_ffmpeg::Policy {
-        use_pinned: settings.ffmpeg.use_pinned,
-        root: Some(oag_source::cache::default_ffmpeg_dir()),
-    });
     crate::texture_cache::apply(settings.graphics.texture_compression);
     // Before any source opens: an enabled mod's fallback entries are part of every title's
     // archives (ADR-0100); the MODS page registers them again when a mod is switched.
@@ -302,13 +298,6 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     drop(oag_thread::Task::spawn("licences", || {
         let _ = oag_ui_screens::licences::Document::embedded();
     }));
-    if cli.diagnostics.fetch_ffmpeg {
-        return crate::ffmpeg_cli::run(
-            &oag_source::cache::default_ffmpeg_dir(),
-            settings.ffmpeg.use_pinned,
-        )
-        .map(|()| Launch::Done);
-    }
     if cli.diagnostics.probe_pad {
         info!("--probe-pad: printing pad events until stopped; no window opens");
         return oag_input::probe::run(&mut std::io::stdout(), || false)
@@ -640,11 +629,11 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     if cli.race || cli.net.connect.is_some() || cli.net.online.is_some() {
         // `--prefetch` is a front-end thing, and saying so is better than
         // quietly doing nothing. `--race` exists to skip the boot sequence, and
-        // hanging its exit on ten minutes of `ffmpeg` would invert the one
+        // hanging its exit on a long conversion would invert the one
         // thing it is for.
         if cli.boot.prefetch {
             warn!(
-                "--prefetch has no effect with --race: it converts the front end's movies and \
+                "--prefetch has no effect with --race: it converts the front end's \
                  sounds, which a race never opens. Run it without --race once."
             );
         }

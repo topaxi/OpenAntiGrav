@@ -29,7 +29,6 @@ pub(super) const START_CODE: [u8; 4] = [0x00, 0x00, 0x01, 0xba];
 pub(super) fn open(
     blob: &[u8],
     key: &str,
-    cache_dir: &Path,
     extent: Extent,
     how: Decode,
     watch: Watch<'_>,
@@ -54,16 +53,11 @@ pub(super) fn open(
         });
     }
 
-    let (frames, no_picture_reason) = match pictures(
-        blob,
-        key,
-        cache_dir,
-        extent.limit(probed.frame_count),
-        watch,
-    ) {
-        Ok(frames) => (Some(frames), None),
-        Err(reason) => (None, Some(format!("{reason:#}"))),
-    };
+    let (frames, no_picture_reason) =
+        match pictures(blob, key, extent.limit(probed.frame_count), watch) {
+            Ok(frames) => (Some(frames), None),
+            Err(reason) => (None, Some(format!("{reason:#}"))),
+        };
     Ok(Movie {
         header: None,
         frame_count: probed.frame_count,

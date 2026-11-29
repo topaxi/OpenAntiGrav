@@ -2,9 +2,7 @@
 //! audio ([ADR-0101](../../../docs/architecture/adr/0101-libavcodec-decodes-every-disc-codec-in-process.md)).
 //!
 //! Every native build links it; only the web does not, and there [`AVAILABLE`]
-//! is `false`, both functions are an error, and callers go on to the `ffmpeg`
-//! executable - which is also the fallback everywhere a decode fails.
-//! `build.rs` sets `cfg(oag_libavcodec)` where `Cargo.toml` adds the dependency.
+//! is `false` and both functions are an error. `build.rs` sets `cfg(oag_libavcodec)` where `Cargo.toml` adds the dependency.
 
 use anyhow::Result;
 
@@ -64,7 +62,7 @@ mod libav {
 }
 
 /// Whether the linked FFmpeg has its assembly: `false` only for an x86-64
-/// build made without NASM, whose PCM differs from the executable's by 1 LSB.
+/// build made without NASM, whose PCM differs from an assembled build's by 1 LSB.
 #[cfg(oag_libavcodec)]
 pub const HAS_ASSEMBLY: bool = oag_avcodec::HAS_ASSEMBLY;
 

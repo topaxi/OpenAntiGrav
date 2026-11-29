@@ -106,8 +106,8 @@ impl Audio {
     /// `cache_dir` is where a decoded ATRAC track lands
     /// (`oag_source::cache::default_audio_cache_dir`); the PS2 path ignores it.
     ///
-    /// Never fatal: a source with no decodable music (or no `ffmpeg` on `PATH`
-    /// for a PSP disc) says so in the log and plays nothing.
+    /// Never fatal: a source with no decodable music (a PSP disc in a build that
+    /// links no ATRAC3+ decoder) says so in the log and plays nothing.
     pub fn start_music(&mut self, discs: &MusicDiscs, choice: MusicSource, cache_dir: &Path) {
         // Idempotent: the front end's tick loops call this every tick and track
         // no edge. See [`Self::music_attempted`].
@@ -177,7 +177,7 @@ impl Audio {
         match landed.loaded {
             Ok(Some(loaded)) => {
                 let seconds = loaded.sound.seconds();
-                // So `pause_race_music` can restart this decode without disc or `ffmpeg`.
+                // So `pause_race_music` can restart this decode without the disc or a decoder.
                 self.menu_sound = Some(Arc::clone(&loaded.sound));
                 if let Some(platform) = loaded.from
                     && !self.held.iter().any(|(held, _)| *held == platform)

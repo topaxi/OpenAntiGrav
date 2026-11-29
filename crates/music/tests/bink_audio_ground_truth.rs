@@ -25,10 +25,10 @@ const ARCHIVES: [&str; 7] = [
     "DATA06.PSARC",
 ];
 
-/// `ffmpeg -map 0:a:<track>`, the child the game falls back to.
+/// `ffmpeg -map 0:a:<track>`, the reference decode.
 fn child(file: &Path, track: usize, channels: u16, sample_rate: u32, dir: &Path) -> at3::Pcm {
     let out = dir.join(format!("a{track}.s16le"));
-    let done = oag_ffmpeg::command(oag_ffmpeg::Tool::Ffmpeg)
+    let done = std::process::Command::new("ffmpeg")
         .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
         .arg(file)
         .args(["-vn", "-map", &format!("0:a:{track}")])

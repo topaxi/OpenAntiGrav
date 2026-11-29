@@ -539,8 +539,8 @@ impl Frontend {
                 });
             }
             // This leg needs the counter more than `LogoFMV` does, not less: it
-            // is the only movie either title's boot draws here, so without
-            // `ffmpeg` the whole leg is a blank screen for as long as the movie
+            // is the only movie either title's boot draws here, so with no
+            // picture the whole leg is a blank screen for as long as the movie
             // would have run, with nothing to say it is progressing.
             self.insert_movie_counter(&mut out, plan.has_picture);
             self.insert_backdrop(&mut out);

@@ -1,7 +1,8 @@
 //! The menu stage, and the looping picture drawn behind it.
 
 use crate::app::screen_stage::Screen;
-use anyhow::{Result, bail};
+use anyhow::Result;
+use log::error;
 
 use crate::input::Button;
 use crate::movie;
@@ -543,7 +544,7 @@ impl MenuStage {
                 // Surfaced before the frame it would have been, and once: the
                 // feed hands a decode failure over exactly one time.
                 if let Some(reason) = feed.take_error() {
-                    bail!("decoding the menu backdrop: {reason}");
+                    error!("decoding the menu backdrop: {reason}");
                 }
                 if let Some(frame) = feed.take_upto(backdrop.player.position()) {
                     self.renderer.upload_frame(&gpu.queue, &frame.picture)?;
