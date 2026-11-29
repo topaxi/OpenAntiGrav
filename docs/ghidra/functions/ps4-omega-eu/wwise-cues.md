@@ -163,7 +163,7 @@ Read over the 1.07 banks (`data08`), each with its `_PC` twin; **Plays** is the 
 stops at the ATRAC9 decoder.
 
 What the port does with them (`oag_sound::sfx`): the existing held paths (`TravelVoices`, the magstrip's
-per-slot voices, the shield's and autopilot's latches, the leach's held voice) start every voice the event
+per-slot voices, the shield's and autopilot's latches, the leach's per-beam voices) start every voice the event
 starts (`Banks::held_voices`), keep them while the game holds the state and stop them on release. A Wwise
 title grows the voice pool to HD's 128 (eight craft's magstrip is 48 voices). Chosen, not read: the
 travel voices play the non-player event (a projectile's owner is not passed to the sound path), the

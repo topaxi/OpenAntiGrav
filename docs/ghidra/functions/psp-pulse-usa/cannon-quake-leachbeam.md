@@ -2579,6 +2579,31 @@ beam itself" above rather than `Beam::connected`'s narrower window; its
 position (the owner/target midpoint) is chosen, since this section does not
 say what the beam's own scene node tracks.
 
+**2026-11-29: one voice per beam instance.** The cue and its emitter are the
+instance's (`+0x4c`, above), so each of the pool's entries holds its own loop and
+one-shot (`crates/sound/src/sfx/leach.rs`). Before this, one loop served the
+whole pool on its first locked beam, and in a Steam Deck Eliminator race ran
+8.42 s across four beams without restarting. Our pool holds eight
+(`docs/gameplay/weapon-lineage.md`, "weapons.leach_beams"); the original's holds
+one, where the two designs sound the same.
+
+Re-simulating that race (replay not committed; Pulse PSP EU, `oag.rebalance` at `damage` 0.25,
+`active_time` 5, `slowShipFactor` 0.6, Shield 2.5; the stored hashes match), the
+loops sounding equal the locked beams on every tick of 1339-1667 and of
+16381-16885 except two stretches, 16568-16575 and 16854-16855, where all 32
+voices of Pulse's pool were already sounding and the new beam's loop waited for
+the first free one. Both windows end at zero loops the tick after the last beam
+retires. What fills the pool at the first stretch: 14-15 of the 32 voices are
+copies of one 32,340-frame one-shot, `LEACHENERGY` (`Absorb` has the same length
+and was not raised), raised 26 times in ticks 16500-16576, every 2-4 ticks for
+most of them while one beam was live.
+
+Other titles, on the shared code path: Omega, **ported**
+(`omega_held_loops_ground_truth`: its loopless event plays once per beam). 2048,
+**checked, differs**: a race off `PCSF00007` loads no `~LEACHATTACH` ("names no
+cue" in the load report, as for `LEACH`, `LEACHFAIL` and `LEACHENERGY`), so no
+beam sound plays there before or after.
+
 **2026-09-25: `LEACHENERGY` wired too**, off the same edge this note used to
 call "read and discarded". `oag_fx::beam::Ribbon::advance` (see the
 2026-09-23 ribbon re-read just below) returns a `bool` for the cursor's own
