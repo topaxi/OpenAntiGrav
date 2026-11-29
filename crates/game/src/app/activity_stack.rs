@@ -163,6 +163,22 @@ impl<T: Activity> ActivityStack<T> {
         Popped { entry, run_ended }
     }
 
+    /// The topmost entry `leaving` names goes, wherever it is: those over it are popped, it is
+    /// popped, and they are pushed back, in their order and in their runs. `None`, with the
+    /// stack as it was, when no entry above the bottom is named.
+    pub(crate) fn pop_from_under(&mut self, leaving: impl Fn(&T) -> bool) -> Option<Popped<T>> {
+        let depth =
+            (0..self.depth_under_top()).find(|&depth| self.below(depth).is_some_and(&leaving))?;
+        let over: Vec<Popped<T>> = (0..depth).filter_map(|_| self.pop()).collect();
+        let mut gone = self.pop()?;
+        for popped in over.into_iter().rev() {
+            self.push(popped.entry.activity, popped.entry.run);
+        }
+        // What came back may name the run the entry left.
+        gone.run_ended = gone.entry.run.is_some_and(|run| !self.names(run));
+        Some(gone)
+    }
+
     /// Pops until an entry of `kind` is on top, topmost first in the result. Nothing is popped
     /// when no entry is of that kind.
     pub(crate) fn unwind_to(&mut self, kind: T::Kind) -> Vec<Popped<T>> {
@@ -268,6 +284,45 @@ mod tests {
         // An entry with no run ends none.
         stack.push(Fake(Kind::Loading, 6), None);
         assert!(!stack.pop().expect("load").run_ended);
+    }
+
+    #[test]
+    fn an_entry_is_popped_from_under_the_ones_over_it_which_stay_in_order() {
+        let (menus, other) = (RunId::default(), RunId::default());
+        let mut stack = ActivityStack::new(Fake(Kind::Menu, 1), Some(menus));
+        stack.push(Fake(Kind::Loading, 2), Some(menus));
+        stack.push(Fake(Kind::Race, 3), Some(other));
+        stack.push(Fake(Kind::Menu, 4), Some(menus));
+        let gone = stack
+            .pop_from_under(|fake| fake.0 == Kind::Loading)
+            .expect("an entry of the kind");
+        assert_eq!(gone.entry.activity, Fake(Kind::Loading, 2));
+        assert!(!gone.run_ended, "the entries around it still name its run");
+        assert_eq!(tops(&stack), [1, 3, 4]);
+        assert_eq!(stack.top_run(), Some(menus));
+        assert_eq!(stack.pop().map(|p| p.entry.run), Some(Some(menus)));
+        assert_eq!(stack.top_run(), Some(other), "each kept its own run");
+        // The topmost of the kind goes, and its run with it when nothing else names it.
+        stack.push(Fake(Kind::Race, 5), Some(menus));
+        let gone = stack
+            .pop_from_under(|fake| fake.0 == Kind::Race)
+            .expect("two races");
+        assert_eq!((gone.entry.activity.1, gone.run_ended), (5, false));
+        assert!(
+            stack
+                .pop_from_under(|fake| fake.0 == Kind::Race)
+                .is_some_and(|gone| gone.run_ended)
+        );
+        assert_eq!(tops(&stack), [1]);
+        // Nothing named, and the bottom, which is only ever replaced: left as it was.
+        stack.push(Fake(Kind::Race, 6), None);
+        assert!(
+            stack
+                .pop_from_under(|fake| fake.0 == Kind::Loading)
+                .is_none()
+        );
+        assert!(stack.pop_from_under(|fake| fake.0 == Kind::Menu).is_none());
+        assert_eq!(tops(&stack), [1, 6]);
     }
 
     #[test]
