@@ -547,11 +547,12 @@ impl Session {
     }
 
     /// The options that load the race `replay` was recorded in, over the disc and packs the
-    /// session has open and the mods that are on.
+    /// session has open and the race mods the header lists, whether or not they are on here.
     ///
     /// # Errors
     ///
-    /// Why it cannot be rebuilt here: no disc is open, or the header does not name a race.
+    /// Why it cannot be rebuilt here: no disc is open, the header does not name a race, or a
+    /// listed race mod is not installed ([`page::MODS`] before the line naming it).
     pub(crate) fn replay_options(&self, replay: &Replay) -> Result<oag_raceplay::Options, String> {
         let home = self
             .race_options
@@ -580,17 +581,33 @@ impl Session {
         // fields another hull there. Whether the packs are the recording's is the tick-zero
         // hash's to say.
         options.dlc = dlc;
-        // The mods that are on, for the load to pick the recording's own modules from
-        // (`Options::recorded_mods`): a recording that ran a module is refused by name when
-        // this machine lacks it or has another build.
-        #[cfg(feature = "extensions")]
-        crate::mod_extensions::attach(
+        // The recorded race mods, found by content among everything installed, in place of the
+        // switches: the load picks the recording's own modules from them
+        // (`Options::recorded_mods`), and a module that is another build is refused by name.
+        crate::mods::race_mods::mount_for_replay(
             &mut options,
+            &replay.header,
             &self.settings.mods,
             &self.settings.mod_settings,
-            false,
-        );
+        )
+        .map_err(|e| self.replay_mods_refusal(&e))?;
         Ok(options)
+    }
+
+    /// What [`Self::replay_options`] says of `error`: the mods not installed here, named,
+    /// marked as the mods' refusal ([`page::MODS`]) so the REPLAYS row says it alone.
+    fn replay_mods_refusal(&self, error: &anyhow::Error) -> String {
+        let Some(missing) = error.downcast_ref::<crate::mods::race_mods::Missing>() else {
+            return format!("{error:#}");
+        };
+        let empty = oag_ui::language::StringTable::default();
+        let strings = self.shell.as_ref().map_or(&empty, |shell| &shell.strings);
+        let absent: Vec<&oag_replay::RaceMod> = missing.0.iter().collect();
+        format!(
+            "{}{}",
+            page::MODS,
+            crate::lan_list::missing_ids_line(&absent, strings)
+        )
     }
 
     /// Starts loading the race `options` describes for the viewer to watch `watching` over,

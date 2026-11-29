@@ -54,6 +54,7 @@ fn populated() -> Replay {
         zone_model: true,
     });
     header.active_mods = vec![oag_replay::ActiveMod::new("oag.detonator-pulse", "1.0.0")];
+    header.race_mods = vec![race_mod()];
     header.ticks = 7_200;
     header.finish = Some(oag_replay::header::Finish {
         place: 2,
@@ -69,6 +70,22 @@ fn populated() -> Replay {
     let mut recorder = oag_replay::Recorder::new(header, 7);
     recorder.event(0, Kind::PilotAssist, 1);
     recorder.finish()
+}
+
+fn race_mod() -> oag_replay::RaceMod {
+    let mut hash = [0; 32];
+    for (at, byte) in hash.iter_mut().enumerate() {
+        *byte = u8::try_from(at).unwrap();
+    }
+    oag_replay::RaceMod {
+        hash,
+        picks: vec![(0, 2), (3, 1)],
+        id: "oag.rebalance".into(),
+        name: "Rebalance".into(),
+        version: "1.0.0".into(),
+        authors: vec!["A. Modder".into()],
+        repository: "https://example.org/mods".into(),
+    }
 }
 
 fn chunks(bytes: &[u8]) -> Vec<([u8; 4], Vec<u8>)> {
@@ -234,6 +251,35 @@ fn a_header_lists_the_active_mods_in_load_order_or_none() {
     schema.unwrap_or_else(|e| panic!("{e:#?}\n{text}"));
     let read = Replay::from_bytes(&replay.to_bytes()).expect("reads");
     assert_eq!(read.header.active_mods, Vec::new());
+}
+
+#[test]
+fn a_header_carries_its_race_mods_by_content_hash_and_round_trips_them() {
+    let replay = populated();
+    let text = head(&replay.to_bytes());
+    assert!(text.contains("[[race_mods]]"), "{text}");
+    assert!(
+        text.contains("sha256 = \"000102030405060708090a0b0c0d0e0f"),
+        "{text}"
+    );
+    let (loader, schema) = verdicts(&text);
+    loader.expect("the loader reads it");
+    schema.unwrap_or_else(|e| panic!("{e:#?}\n{text}"));
+    let read = Replay::from_bytes(&replay.to_bytes()).expect("reads");
+    assert_eq!(read.header.race_mods, vec![race_mod()]);
+
+    let bad = text.replace("000102030405", "zz0102030405");
+    let (loader, schema) = verdicts(&bad);
+    assert!(loader.is_err(), "a hash that is not hex is refused");
+    assert!(schema.is_err(), "by the schema too");
+
+    let mut none = populated();
+    none.header.race_mods.clear();
+    let text = head(&none.to_bytes());
+    assert!(!text.contains("race_mods"), "{text}");
+    let (loader, schema) = verdicts(&text);
+    loader.expect("the loader reads it");
+    schema.unwrap_or_else(|e| panic!("{e:#?}\n{text}"));
 }
 
 #[test]

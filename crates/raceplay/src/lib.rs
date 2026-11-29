@@ -303,6 +303,7 @@ pub mod player_step;
 mod player_tags;
 #[cfg(feature = "view")]
 mod portal_view;
+pub mod race_mods;
 mod reconcile;
 pub mod replay;
 #[cfg(feature = "view")]

@@ -20,6 +20,8 @@ pub(crate) struct ReplayState {
     /// The mods on for this race, which a recording of it carries in its header
     /// ([`Header::active_mods`]).
     active_mods: Vec<oag_replay::ActiveMod>,
+    /// The race-changing mods, which a recording carries by content ([`Header::race_mods`]).
+    race_mods: Vec<oag_replay::RaceMod>,
 }
 
 impl ReplayState {
@@ -27,10 +29,12 @@ impl ReplayState {
     pub(crate) fn requested(
         request: Option<oag_replay::header::Setup>,
         active_mods: Vec<oag_replay::ActiveMod>,
+        race_mods: Vec<oag_replay::RaceMod>,
     ) -> Self {
         Self {
             request,
             active_mods,
+            race_mods,
             ..Self::default()
         }
     }
@@ -102,6 +106,7 @@ impl Race {
         header.tick_rate = TickRate::DEFAULT.hz();
         header.setup = self.replay.request.clone();
         header.active_mods = self.replay.active_mods.clone();
+        header.race_mods = self.replay.race_mods.clone();
         let recorder = Recorder::new(header, self.core.sim.state_hash());
         let standing = self.core.player_standing();
         let mut track = PoseRecorder::new(usize::from(self.core.sim.ship_count()));

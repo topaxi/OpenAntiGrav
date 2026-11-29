@@ -355,6 +355,10 @@ impl NetPlay {
         let server = oag_net::race::options(&self.welcome.params, &options.source)?;
         let params = &self.welcome.params;
         let layering = mods.race_layering(&params.title, &params.mods)?;
+        // A recording of this room's race lists what the room listed, not what is on here.
+        let listed = params.mods.clone();
+        let find_race_mods =
+            oag_raceplay::race_mods::Finder(std::sync::Arc::new(move |_, _| Ok(listed.clone())));
         Ok(Options {
             track: server.track,
             team: server.team,
@@ -380,6 +384,7 @@ impl NetPlay {
             zone_stage: None,
             network: true,
             race_layering: Some(layering),
+            find_race_mods: Some(find_race_mods),
             ..options
         })
     }

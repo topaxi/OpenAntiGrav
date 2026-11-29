@@ -33,10 +33,10 @@ pub struct Edition {
     /// The overall hash of `mods` ([`crate::race_mods::overall_hash`]).
     pub content: u64,
     /// The race-changing mods this machine has on: what a room it hosts races.
-    pub mods: Vec<crate::race_mods::RaceMod>,
+    pub mods: Vec<oag_replay::RaceMod>,
     /// The content hash of every race-changing mod installed, on or off: what a room it joins
     /// may mount.
-    pub installed: Vec<crate::race_mods::ContentHash>,
+    pub installed: Vec<oag_replay::ContentHash>,
     /// The build ([`crate::BUILD_VERSION`]): a different build may simulate differently, and
     /// the lobby refuses it by name at the hello rather than at the race's tick-0 hash.
     pub build: String,
@@ -143,6 +143,9 @@ pub struct RoomInfo {
     pub joinable: bool,
     /// The owner's machine runs this room's race, not the server ([`Message::HostRoom`]).
     pub player_hosted: bool,
+    /// The host's race mods the person listing has not installed: why the room, otherwise
+    /// theirs, cannot be joined (ADR-0103). Empty for every other room.
+    pub missing: Vec<oag_replay::RaceMod>,
 }
 
 /// What a player who hosts a room's race says of the host: where it listens and who signs for
@@ -559,7 +562,7 @@ fn take_editions(r: &mut Reader<'_, Le>) -> Result<Vec<Edition>, Malformed> {
         .collect()
 }
 
-fn put_hashes(out: &mut Vec<u8>, list: &[crate::race_mods::ContentHash]) {
+fn put_hashes(out: &mut Vec<u8>, list: &[oag_replay::ContentHash]) {
     let list = &list[..list.len().min(usize::from(u8::MAX))];
     out.push(u8::try_from(list.len()).unwrap_or(u8::MAX));
     for hash in list {
@@ -567,7 +570,7 @@ fn put_hashes(out: &mut Vec<u8>, list: &[crate::race_mods::ContentHash]) {
     }
 }
 
-fn take_hashes(r: &mut Reader<'_, Le>) -> Result<Vec<crate::race_mods::ContentHash>, Malformed> {
+fn take_hashes(r: &mut Reader<'_, Le>) -> Result<Vec<oag_replay::ContentHash>, Malformed> {
     (0..r.u8()?).map(|_| take_key(r)).collect()
 }
 
@@ -764,6 +767,7 @@ impl Message {
                     out.push(room.members);
                     out.push(u8::from(room.joinable));
                     out.push(u8::from(room.player_hosted));
+                    crate::race_mods::put(&mut out, &room.missing);
                 }
             }
             Self::Room(room) => {
@@ -895,6 +899,7 @@ impl Message {
                         members: r.u8()?,
                         joinable: r.u8()? != 0,
                         player_hosted: r.u8()? != 0,
+                        missing: crate::race_mods::take(&mut r)?,
                     });
                 }
                 Self::Rooms(rooms)
@@ -1043,8 +1048,15 @@ mod tests {
                 owner: "bob".into(),
                 settings: settings(),
                 members: 2,
-                joinable: true,
+                joinable: false,
                 player_hosted: true,
+                missing: vec![oag_replay::RaceMod {
+                    hash: [7; 32],
+                    id: "test.mod".into(),
+                    name: "Test".into(),
+                    version: "1.0.0".into(),
+                    ..oag_replay::RaceMod::default()
+                }],
             }]),
             Message::Room(Snapshot {
                 id: 3,

@@ -484,6 +484,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         trail_sparks: false,
         request: None,
         active_mods: Vec::new(),
+        race_mods: Vec::new(),
         campaign_event: false,
         score_pass: None,
         spark_anchors: Vec::new(),

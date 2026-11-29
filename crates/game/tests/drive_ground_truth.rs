@@ -22,6 +22,7 @@ use serde_json::Value;
 mod licences;
 mod mod_fallback_switch;
 mod mod_list;
+mod music;
 mod screens;
 mod tournament;
 
@@ -110,7 +111,49 @@ fn drive_flags(
     soundtrack: bool,
 ) -> Run {
     let scratch = oag_testdata::scratch::dir(&format!("drive-{tag}"));
-    let log = scratch.join("state.jsonl");
+    drive_in(
+        scratch,
+        "state.jsonl",
+        image,
+        script,
+        tracks,
+        env,
+        args,
+        flags,
+        soundtrack,
+    )
+}
+
+/// A second run of the game over `run`'s profile, so it finds what the first one saved.
+fn drive_again(run: Run, image: &Path, script: &str, env: &[(&str, &str)]) -> Run {
+    let flags = ["--no-audio", "--no-effects", "--no-intro"];
+    drive_in(
+        run.profile,
+        "state-again.jsonl",
+        image,
+        script,
+        None,
+        env,
+        &[],
+        &flags,
+        false,
+    )
+}
+
+/// [`drive_flags`] over the profile `scratch`, logging its states to `log_name` there.
+#[allow(clippy::too_many_arguments)]
+fn drive_in(
+    scratch: oag_testdata::scratch::TempDir,
+    log_name: &str,
+    image: &Path,
+    script: &str,
+    tracks: Option<&Path>,
+    env: &[(&str, &str)],
+    args: &[&str],
+    flags: &[&str],
+    soundtrack: bool,
+) -> Run {
+    let log = scratch.join(log_name);
     let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"));
     command
         .arg(image)
@@ -905,64 +948,6 @@ fn a_race_resumed_from_the_pause_menu_draws_its_hud_at_the_new_screen_size() {
     assert!(
         was > 0 && now + 30 < was,
         "the shield bar's end moved in from {was} to {now}"
-    );
-}
-
-/// MUSIC SOURCE and the MUSIC page's rows reach the settings file: each saves into the booted
-/// title's `[music_profiles]` table and into no other title's. MUSIC SOURCE is offered only
-/// with both Pulse pressings in `data/images/`.
-#[test]
-#[ignore = "needs a disc image in data/images/"]
-fn the_music_page_saves_its_switches() {
-    let Some(image) = pulse() else {
-        return;
-    };
-    let booted = "disc:wipeout-pulse:psp";
-    let run = drive_run(
-        &image,
-        "music-switch",
-        &format!(
-            "boot; select options; press cross; until page=options; \
-             select audio; press cross; until page=audio; ticks 60; \
-             set audio.music_source=ps2; ticks 5; \
-             select music; press cross; until page=music; ticks 30; \
-             set audio.music_pool.{booted}=off; ticks 5; expect page=music; \
-             press circle; until page=audio; ticks 5"
-        ),
-        None,
-        &[],
-        &[],
-        true,
-    );
-    assert!(run.output.status.success(), "{}", run.stderr());
-    let saved = std::fs::read_to_string(run.profile.join("config/oag/settings.toml"))
-        .expect("the run saved its settings");
-    let saved: toml::Table = saved.parse().unwrap();
-    let profiles = saved["music_profiles"].as_table().expect("music_profiles");
-    let switched: Vec<&str> = profiles
-        .iter()
-        .filter(|(_, profile)| profile["music_switches"].get(booted).is_some())
-        .map(|(title, _)| title.as_str())
-        .collect();
-    assert_eq!(
-        switched,
-        ["Wipeout Pulse"],
-        "only the booted title: {saved}"
-    );
-    assert_eq!(
-        profiles["Wipeout Pulse"]["music_switches"][booted].as_bool(),
-        Some(false),
-        "the booted disc's switch is saved off: {saved}"
-    );
-    let sources: Vec<&str> = profiles
-        .iter()
-        .filter(|(_, profile)| profile["music_source"].as_str() != Some("auto"))
-        .map(|(title, _)| title.as_str())
-        .collect();
-    assert_eq!(sources, ["Wipeout Pulse"], "only the booted title: {saved}");
-    assert_eq!(
-        profiles["Wipeout Pulse"]["music_source"].as_str(),
-        Some("ps2")
     );
 }
 
