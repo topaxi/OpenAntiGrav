@@ -81,7 +81,6 @@ impl Session {
             leg: oag_ui::frontend::Leg::default(),
             language: self.settings.language.clone(),
             movie: None,
-            cache: oag_source::cache::default_cache_dir(),
             audio_cache: oag_source::cache::default_audio_cache_dir(),
             extent: movie::Extent::Whole,
             no_video: true,

@@ -52,7 +52,6 @@ fn load_leg(leg: oag_ui::frontend::Leg, movie: &str) -> Option<boot::Boot> {
         leg,
         movie: Some(movie.to_string()),
         // Nothing is written and ffmpeg is never run.
-        cache: oag_testdata::scratch::cache("boot-ground-truth"),
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,

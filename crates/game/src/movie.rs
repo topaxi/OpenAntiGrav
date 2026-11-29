@@ -882,7 +882,6 @@ fn pictures(blob: &[u8], key: &str, wanted: usize, watch: Watch<'_>) -> Result<F
 pub fn open(
     blob: &[u8],
     key: &str,
-    _cache_dir: &Path,
     extent: Extent,
     how: Decode,
     watch: Watch<'_>,

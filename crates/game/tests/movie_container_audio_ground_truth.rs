@@ -76,7 +76,6 @@ fn intro_mp4_audio_decodes_to_exactly_its_header_length() {
     let movie = movie::open(
         &blob,
         "container-audio-intro",
-        Path::new("movies"),
         movie::Extent::Whole,
         movie::Decode { no_video: true },
         None,
@@ -212,7 +211,6 @@ fn the_logo_reels_track_zero_decodes_close_to_the_reels_own_duration() {
     let movie = movie::open(
         &blob,
         "container-audio-hd-logo",
-        Path::new("movies"),
         movie::Extent::Whole,
         movie::Decode { no_video: true },
         None,

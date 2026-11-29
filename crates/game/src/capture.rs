@@ -884,7 +884,6 @@ pub fn run(
                         &track.location,
                         clip,
                         options.menu_movie_frame,
-                        &oag_source::cache::default_cache_dir(),
                     );
                 }
                 // HD's ship screen's footer legend, as the live one draws it

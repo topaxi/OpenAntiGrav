@@ -459,7 +459,6 @@ fn the_ps2_front_end_either_boots_or_says_what_it_could_not_find() {
         dlc: Vec::new(),
         leg: oag_ui::frontend::Leg::LogoFmv,
         movie: Some(oag_game::boot::DEFAULT_BOOT_MOVIE.to_string()),
-        cache: oag_source::cache::default_cache_dir(),
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(1),
         // No decode: this is about what is found, not about the picture.

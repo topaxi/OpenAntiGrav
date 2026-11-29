@@ -65,11 +65,6 @@ pub(crate) struct BootArgs {
     #[arg(long)]
     pub(crate) no_video: bool,
 
-    /// Where a movie's files go: the copy a container-hosted audio track is
-    /// decoded from, and the decoded sounds.
-    #[arg(long)]
-    pub(crate) cache: Option<std::path::PathBuf>,
-
     /// Convert every sound on the disc up front, on a background thread,
     /// instead of one at a time on first use. Movies are not converted: they
     /// decode as they play.

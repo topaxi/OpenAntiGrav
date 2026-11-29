@@ -627,7 +627,6 @@ fn omegas_footer_prompts_flow_to_where_the_original_draws_them() {
         dlc: Vec::new(),
         leg: oag_ui::frontend::Leg::LogoFmv,
         movie: None,
-        cache: oag_testdata::scratch::cache("omega-legend-flow-ground-truth"),
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
         no_video: true,
