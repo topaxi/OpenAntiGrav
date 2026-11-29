@@ -30,7 +30,7 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, bail};
 #[cfg(not(target_arch = "wasm32"))]
 use log::{debug, error};
 use oag_core::hash::StateHasher;
@@ -443,7 +443,7 @@ fn transcode(riff: &[u8], out: &Path, format: Format) -> Result<()> {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn transcode_in_process(riff: &[u8], out: &Path, format: Format) -> Result<()> {
-    ensure!(
+    anyhow::ensure!(
         is_atrac3plus(riff),
         "this RIFF is not ATRAC3+, the one codec in it that is decoded"
     );
