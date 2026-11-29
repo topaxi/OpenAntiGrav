@@ -85,6 +85,7 @@ mod cue;
 mod engine;
 mod hd;
 mod layers;
+mod leach;
 mod menu;
 mod mod_sound;
 mod name_voice;
@@ -102,6 +103,7 @@ pub use banks::{Banks, Loaded};
 pub use cue::CueTables;
 pub use engine::Engine;
 pub use layers::{CueVoice, Where as VoicePlace, start as start_voices};
+use leach::LeachVoices;
 pub use menu::MenuSfx;
 pub use mod_sound::ModSounds;
 pub use name_voice::NameVoices;
@@ -184,19 +186,9 @@ pub(super) struct SfxVoices {
     /// `~QUAKETRAVEL`'s held voice, slot 0 of a [`TravelVoices`] for the race's
     /// one wave. See [`Cue::QuakeTravel`].
     quake_travel: TravelVoices,
-    /// `~LEACHATTACH`'s held voice, while a **locked** beam instance exists
-    /// ([`Cue::LeachAttach`]). `Option<VoiceId>` because the LeachBeam is the
-    /// race's world-wide pool, not a slot in
-    /// [`oag_weapons::projectile::Projectiles`] (see
-    /// `oag_weapons::projectile::leach_beam`); driven directly off
-    /// `race.core.sim.world.leach_beams` (the first locked beam) for this tick's position.
-    leach_attach: Option<VoiceId>,
-    /// `~LEACHATTACH`'s voices when its event authors no loop (Omega's
-    /// `_NGP_LEACHATTACH`): held as the handle, played once, stopped on release.
-    leach_once: Vec<VoiceId>,
-    /// Whether this lock has been answered with a loopless start, so it is
-    /// not started again when the one-shot ends.
-    leach_latched: bool,
+    /// `~LEACHATTACH`'s voices, one set per LeachBeam pool entry ([`LeachVoices`]),
+    /// driven off `race.core.sim.world.leach_beams` for this tick's positions.
+    leach: LeachVoices,
     /// The held voices that ride a craft, per grid slot: [`Cue::Magstrip`], [`Cue::ShipDestroyed`]
     /// and [`Cue::ShipOnFire`].
     slot_held: slot_held::Set,
@@ -294,9 +286,7 @@ impl Audio {
                 missile_travel: TravelVoices::new(),
                 shuriken_travel: TravelVoices::new(),
                 quake_travel: TravelVoices::new(),
-                leach_attach: None,
-                leach_once: Vec::new(),
-                leach_latched: false,
+                leach: LeachVoices::default(),
                 slot_held: slot_held::Set::default(),
                 mod_sounds: mod_sound::Voices::default(),
                 rng: Rng::new(SFX_SEED),
@@ -612,86 +602,17 @@ impl Audio {
                 Cue::QuakeTravel.radius(),
             );
 
-            // `~LEACHATTACH`, held while a **locked** beam instance exists, which
-            // outlives `Beam::connected` through the disconnect linger
-            // ([`Cue::LeachAttach`]). Position is the chosen midpoint between the
-            // two craft, updated every tick like the Plasma bolt above.
-            //
-            // **One held voice for the whole pool, on the first locked beam in pool
-            // order** (chosen, not measured: the pool of eight is a later-title
-            // law and the original's loop count per beam is unread).
-            let leach_locked = leach_beams
-                .iter()
-                .flatten()
-                .copied()
-                .find(|beam| beam.kind == oag_weapons::projectile::leach_beam::Kind::Locked);
-            match (leach_locked, voices.leach_attach) {
-                (Some(beam), None) if !voices.leach_latched => {
-                    if let Some(started) = banks.voices(Cue::LeachAttach, &mut voices.rng)
-                        && let Some(at) = leach_attach_point(&craft, beam)
-                    {
-                        let placed = oag_audio::Emitter {
-                            position: at.to_array(),
-                            radius: Cue::LeachAttach.radius(),
-                            cone: None,
-                        }
-                        .place(&listener, 1.0);
-                        let (gain, pan) = placed.map_or((0.0, None), |p| (p.gain, Some(p.pan)));
-                        // The cue keys a one-shot and a loop: the loop is the held
-                        // voice this arm steers, the one-shot fires once where the
-                        // beam attached.
-                        let place = VoicePlace {
-                            gain,
-                            pan,
-                            front: placed.map_or(1.0, |p| p.front),
-                        };
-                        let (held, once): (Vec<_>, Vec<_>) =
-                            started.into_iter().partition(|v| v.looping);
-                        if held.is_empty() {
-                            voices.leach_once =
-                                layers::start(mixer, &once, Cue::LeachAttach.bus(), place);
-                            voices.leach_latched = true;
-                        } else {
-                            let _ = layers::start(mixer, &once, Cue::LeachAttach.bus(), place);
-                        }
-                        voices.leach_attach = layers::start(
-                            mixer,
-                            &held[..held.len().min(1)],
-                            Cue::LeachAttach.bus(),
-                            place,
-                        )
-                        .first()
-                        .copied();
-                    }
-                }
-                (Some(beam), Some(id)) if mixer.is_playing(id) => {
-                    if let Some(at) = leach_attach_point(&craft, beam) {
-                        let placed = oag_audio::Emitter {
-                            position: at.to_array(),
-                            radius: Cue::LeachAttach.radius(),
-                            cone: None,
-                        }
-                        .place(&listener, 1.0);
-                        let (gain, pan) = placed.map_or((0.0, None), |p| (p.gain, Some(p.pan)));
-                        mixer.set_gain(id, gain);
-                        mixer.set_pan(id, pan);
-                        mixer.set_front(id, placed.map_or(1.0, |p| p.front));
-                    }
-                }
-                (Some(_), Some(_)) => voices.leach_attach = None,
-                (Some(_), None) => {}
-                (None, Some(id)) => {
-                    mixer.stop(id);
-                    voices.leach_attach = None;
-                }
-                (None, None) => {}
-            }
-            if leach_locked.is_none() {
-                voices.leach_latched = false;
-                for id in voices.leach_once.drain(..) {
-                    mixer.stop(id);
-                }
-            }
+            // `~LEACHATTACH`, one held loop per **locked** beam, which outlives
+            // `Beam::connected` through the disconnect linger ([`Cue::LeachAttach`]).
+            // Position is the chosen midpoint between the two craft.
+            voices.leach.tick(
+                mixer,
+                banks,
+                &mut voices.rng,
+                &listener,
+                &leach_beams,
+                |beam| leach_attach_point(&craft, beam),
+            );
 
             // Every craft's engine, each off its own emitter. A craft with no pose
             // was never spawned and is skipped, not placed at the origin (eight
@@ -795,6 +716,14 @@ impl Audio {
         })
     }
 
+    /// How many LeachBeams are heard through a sounding attach loop now.
+    #[must_use]
+    pub fn leach_attach_voices(&self) -> usize {
+        self.sfx.as_ref().map_or(0, |voices| {
+            self.output.with_mixer(|mixer| voices.leach.playing(mixer))
+        })
+    }
+
     /// How many of the circuit's own emitters are sounding now ("is the circuit
     /// audible"), apart from `Mixer::active_voices`, which counts cues too; the
     /// claim of `crates/game/tests/track_audio_ground_truth.rs`.
@@ -861,13 +790,7 @@ impl Audio {
                 voices.missile_travel.stop_all(mixer);
                 voices.shuriken_travel.stop_all(mixer);
                 voices.quake_travel.stop_all(mixer);
-                if let Some(id) = voices.leach_attach.take() {
-                    mixer.stop(id);
-                }
-                for id in voices.leach_once.drain(..) {
-                    mixer.stop(id);
-                }
-                voices.leach_latched = false;
+                voices.leach.stop_all(mixer);
                 voices.slot_held.stop_all(mixer);
                 voices.mod_sounds.stop_all(mixer);
                 voices.ambience.stop(mixer);

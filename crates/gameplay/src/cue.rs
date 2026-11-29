@@ -457,8 +457,8 @@ pub enum Cue {
     /// rides. A fire with no lock (`craft+0x16c == -1`) reaches it. Fires from
     /// `Race::spend_pickup`'s unlocked arm; an opponent only fires with a lock.
     LeachFail,
-    /// The LeachBeam's body, held while a **locked** beam instance exists,
-    /// through its disconnect linger and not only while
+    /// The LeachBeam's body, one held voice per **locked** beam instance, for as
+    /// long as it exists: through its disconnect linger and not only while
     /// [`connected`](oag_weapons::projectile::leach_beam::Beam::connected).
     ///
     /// `LeachBeam_InitLocked` allocates a dedicated `SoundEmitter_Init` emitter at
