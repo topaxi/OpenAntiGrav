@@ -40,6 +40,7 @@ use crate::app::gpu::Gpu;
 use crate::app::handler::App;
 use crate::app::launcher_stage::LauncherStage;
 use crate::app::menu_stage::MenuStage;
+use crate::app::picker_stage::PickerStage;
 use crate::app::session::Session;
 use crate::app::stage::Stage;
 
@@ -908,6 +909,8 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
             crate::app::screen_stage::Screen::Picker(open) => {
                 let picker = &open.picker;
                 let mut screen = picker_screen(&picker.model);
+                screen.preview = Some(picker.drawn_preview());
+                screen.partner_preview = open.partner.as_deref().map(PickerStage::drawn_preview);
                 if let Some((zoom, turn)) = picker.craft_report() {
                     screen.craft_zoom = Some(zoom);
                     screen.craft_turn = Some(turn);
@@ -1048,6 +1051,8 @@ fn picker_screen(picker: &oag_ui_screens::picker::Picker) -> Screen {
         help_text: picker.help_text().map(str::to_string),
         craft_zoom: None,
         craft_turn: None,
+        preview: None,
+        partner_preview: None,
     }
 }
 
@@ -1129,5 +1134,7 @@ fn page_screen(stage: &MenuStage) -> Screen {
         help_text: None,
         craft_zoom: None,
         craft_turn: None,
+        preview: None,
+        partner_preview: None,
     }
 }

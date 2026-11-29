@@ -92,6 +92,9 @@ pub struct Slideshow {
     cycle_from: Option<usize>,
     /// The file's `Mode3D` model, when it authors one.
     pub model: Option<Model>,
+    /// The `Mode3D` models of the states `Info0` and `Info1`, one per half of the shared
+    /// two-person ship page.
+    seat_models: [Option<Model>; 2],
 }
 
 impl Slideshow {
@@ -134,6 +137,7 @@ impl Slideshow {
         }
         // A state that authors its own `Mode3D` (a craft's `Info` against its `MPLobby Info`) places the model, ahead of the first one in the file.
         let model = start_model(&root, start, location).or(model);
+        let seat_models = ["Info0", "Info1"].map(|state| start_model(&root, state, location));
         let start = states.iter().position(|state| state.name == start)?;
         let (path, cycle_from) = chain(&states, start);
         Some(Self {
@@ -141,6 +145,7 @@ impl Slideshow {
             path,
             cycle_from,
             model,
+            seat_models,
         })
     }
 
@@ -161,7 +166,14 @@ impl Slideshow {
             path: vec![0],
             cycle_from: None,
             model: None,
+            seat_models: [None, None],
         }
+    }
+
+    /// The `<Mode3D>` model of the state `Info{seat}`, where the file authors one.
+    #[must_use]
+    pub fn seat_model(&self, seat: usize) -> Option<&Model> {
+        self.seat_models.get(seat)?.as_ref()
     }
 
     /// Replaces the text of every label named `name` (any case), in every state:
