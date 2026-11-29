@@ -1,5 +1,6 @@
-//! A LAN joiner with the host's race mod installed and off joins, and the race mounts it for
-//! that race only (`docs/architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md`).
+//! A LAN joiner with the host's race mod installed and off joins, the race mounts it for
+//! that race only and the recording replays on that machine
+//! (`docs/architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md`).
 //!
 //! The host is the real `oag_net::lan::Hosted` on this machine, found by the real discovery
 //! browser; its own seat and the joiner's are the game's `NetPlay`, each loading with the
@@ -20,6 +21,8 @@ use oag_net::discovery::{Browser, Compat, Local, compat};
 use oag_net::lan::{Config, Hosted, Phase};
 use oag_net::wire::RaceParams;
 use oag_raceplay::Race;
+use oag_replay::verify::Desync;
+use oag_replay::{Replay, Verifier};
 use oag_tables::weapons::Weapon;
 use oag_ui::language::StringTable;
 
@@ -120,7 +123,9 @@ fn load(net: &NetPlay, mods: &Mods, source: &str) -> Box<Race> {
     };
     let options = net.race_options(options, mods).expect("the race's options");
     let loaded = oag_raceplay::load_sim(&options).expect("loads");
-    let view = oag_raceplay::ViewSetup::headless_on(&options, &loaded.circuit);
+    let mut view = oag_raceplay::ViewSetup::headless_on(&options, &loaded.circuit);
+    view.active_mods = loaded.active_mods;
+    view.race_mods = loaded.race_mods;
     let title = loaded.title.name;
     let mut race = Box::new(Race::start(loaded.setup, view, loaded.modules));
     net.begin_join(&mut race, title).expect("the same race");
@@ -205,6 +210,11 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
     assert_eq!(four(&joiner_race), [0.2, 5.0, 0.6, 2.5], "the host's mod");
     assert_eq!(four(&host_race), four(&joiner_race));
 
+    // The recording the joiner's session arms after the join (`session::load`).
+    let mut header = oag_replay::Header::new(TITLE, TRACK, "eliminator", "VENOM", "", 0xEA7);
+    header.options = joiner.replay_options().expect("the room's options");
+    joiner_race.start_recording(header);
+
     while !(host.poll_start().expect("host") & joiner.poll_start().expect("joiner")) {
         assert!(Instant::now() < until, "both start");
         std::thread::sleep(Duration::from_millis(5));
@@ -230,6 +240,40 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
         assert!(u64::from(ok) > TICKS * 3 / 4, "{who}: only {ok} compared");
     }
 
+    // The joiner's recording replays on the joiner's machine, where the mod is still off.
+    let recorded = joiner_race.recorded().expect("the race was recorded");
+    assert_eq!(
+        recorded
+            .header
+            .race_mods
+            .iter()
+            .map(|m| m.id.as_str())
+            .collect::<Vec<_>>(),
+        [ID]
+    );
+    let read = Replay::from_bytes(&recorded.to_bytes()).expect("reads back");
+    assert_eq!(
+        read.header.race_mods,
+        host_mods.race_facts(TITLE, &Default::default()).mods
+    );
+    let (race, hashes) = resimulate(&read, Some(&joiner_mods), &source);
+    assert_eq!(hashes, Ok(read.ticks()), "bit-exact with the mod mounted");
+    assert_eq!(four(&race), [0.2, 5.0, 0.6, 2.5], "the recorded values");
+    let (bare, without) = resimulate(&read, None, &source);
+    // Left to the watcher's switches, the same file stops reproducing.
+    assert_eq!(four(&bare), [0.5, 10.0, 0.5, 1.0], "the disc's own");
+    assert!(
+        without.is_err(),
+        "the mount is what keeps it in step: {without:?}"
+    );
+    let absent = mods(
+        &oag_testdata::scratch::dir("race-mod-join-replay-none"),
+        true,
+    )
+    .replay_layering(&read.header.race_mods, true)
+    .expect_err("a watcher without the mod is refused");
+    assert!(absent.to_string().contains("(oag.rebalance)"), "{absent}");
+
     // For that race only: neither the switches nor what every other load mounts moved.
     assert!(joiner_mods.is_disabled(ID));
     assert!(
@@ -240,6 +284,41 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
         "the joiner's own loads still leave it out"
     );
     assert_eq!(hosted.status().phase, Phase::Racing);
+}
+
+/// `replay` rebuilt as the viewer does it and run to its end: the race and the ticks that
+/// agreed. `watcher`'s mount is the game's (`Mods::replay_layering`); `None` leaves the switches
+/// in charge, which is what a rebuild did before the header listed its race mods.
+fn resimulate(
+    replay: &Replay,
+    watcher: Option<&Mods>,
+    source: &str,
+) -> (Box<Race>, Result<u64, Desync>) {
+    let mut options = oag_raceplay::Options::for_replay(&replay.header, source).expect("rebuilds");
+    options.no_effects = true;
+    if let Some(watcher) = watcher {
+        options.race_layering = Some(
+            watcher
+                .replay_layering(&replay.header.race_mods, options.network)
+                .expect("the watcher has the mods"),
+        );
+    }
+    let loaded = oag_raceplay::load_sim(&options).expect("loads");
+    let view = oag_raceplay::ViewSetup::headless_on(&options, &loaded.circuit);
+    let mut race = Box::new(
+        oag_raceplay::replay::start_recorded(loaded.setup, view, loaded.modules, &replay.header)
+            .expect("starts"),
+    );
+    let initial = race.core.sim.state_hash();
+    let agreed = Verifier::run(replay, initial, |events, inputs| {
+        for event in events {
+            race.core.sim.apply_event(event).expect("applies");
+        }
+        race.tick(inputs);
+        race.core.sim.drain_cues();
+        race.core.sim.state_hash()
+    });
+    (race, agreed)
 }
 
 /// The load the LAN host's thread makes (`oag_net::race::load_with`) mounts what the params
