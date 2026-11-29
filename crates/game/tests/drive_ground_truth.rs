@@ -109,7 +109,49 @@ fn drive_flags(
     soundtrack: bool,
 ) -> Run {
     let scratch = oag_testdata::scratch::dir(&format!("drive-{tag}"));
-    let log = scratch.join("state.jsonl");
+    drive_in(
+        scratch,
+        "state.jsonl",
+        image,
+        script,
+        tracks,
+        env,
+        args,
+        flags,
+        soundtrack,
+    )
+}
+
+/// A second run of the game over `run`'s profile, so it finds what the first one saved.
+fn drive_again(run: Run, image: &Path, script: &str, env: &[(&str, &str)]) -> Run {
+    let flags = ["--no-audio", "--no-effects", "--no-intro"];
+    drive_in(
+        run.profile,
+        "state-again.jsonl",
+        image,
+        script,
+        None,
+        env,
+        &[],
+        &flags,
+        false,
+    )
+}
+
+/// [`drive_flags`] over the profile `scratch`, logging its states to `log_name` there.
+#[allow(clippy::too_many_arguments)]
+fn drive_in(
+    scratch: oag_testdata::scratch::TempDir,
+    log_name: &str,
+    image: &Path,
+    script: &str,
+    tracks: Option<&Path>,
+    env: &[(&str, &str)],
+    args: &[&str],
+    flags: &[&str],
+    soundtrack: bool,
+) -> Run {
+    let log = scratch.join(log_name);
     let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"));
     command
         .arg(image)

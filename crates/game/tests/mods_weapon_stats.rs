@@ -136,6 +136,55 @@ fn a_races_list_mounts_an_off_mod_and_leaves_an_unlisted_on_one_out() {
     assert!(why.contains("Rebalance (oag.rebalance) 1.0.0"), "{why}");
 }
 
+/// A replay's list is mounted the same way, but a single-player race also counts a mod that
+/// serves only single-player races (`network-races = false`), which a room never lists.
+#[test]
+fn a_replay_lists_and_mounts_single_player_mods_a_room_leaves_out() {
+    let Some(dir) = official() else { return };
+    let alone = edited("replay", "network-races = true", "network-races = false").unwrap();
+    let on = load(&alone, true);
+    let entries = on.replay_entries(&["oag.rebalance".to_string()], &Default::default());
+    assert_eq!(entries.len(), 1, "a single-player race ran it");
+    assert!(
+        on.race_facts("Wipeout Pulse", &Default::default())
+            .mods
+            .is_empty()
+    );
+
+    let mounts = |mods: &Mods, listed: &[oag_replay::RaceMod], network: bool| {
+        let layering = mods.replay_layering(listed, network).unwrap();
+        layering.enabled.iter().any(|m| m.id == "oag.rebalance")
+    };
+    assert!(
+        mounts(&load(&alone, false), &entries, false),
+        "listed and off"
+    );
+    assert!(!mounts(&load(&alone, true), &[], false), "on and unlisted");
+    assert!(
+        !mounts(&load(&alone, false), &entries, true),
+        "a room never mounts it"
+    );
+    let shipped = load(&dir, false).replay_layering(&entries, false);
+    assert!(
+        shipped.is_ok(),
+        "the files are the same: the identity ignores the flag"
+    );
+}
+
+/// Another build of one id and version is another mod: the replay is refused by name.
+#[test]
+fn a_replay_of_another_build_of_a_mod_is_refused_by_name() {
+    let Some(dir) = official() else { return };
+    let entries =
+        load(&dir, true).replay_entries(&["oag.rebalance".to_string()], &Default::default());
+    let other = edited("replay-build", "time = 2.5", "time = 3.0").unwrap();
+    let why = load(&other, true)
+        .replay_layering(&entries, false)
+        .unwrap_err()
+        .to_string();
+    assert!(why.contains("Rebalance (oag.rebalance) 1.0.0"), "{why}");
+}
+
 #[test]
 fn its_adds_line_says_weapon_tuning_on_pulse_and_hd_does_not_list_it() {
     let Some(dir) = official() else { return };

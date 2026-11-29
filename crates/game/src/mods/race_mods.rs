@@ -257,6 +257,23 @@ impl Mods {
     }
 }
 
+impl Mods {
+    /// The layers a rebuild of a replay listing `listed` mounts ([`Self::replay_set`]); a
+    /// room's recording mounts them as the room did (`Layering::for_network`).
+    ///
+    /// # Errors
+    ///
+    /// [`Missing`], naming each listed mod that is not installed.
+    pub fn replay_layering(&self, listed: &[RaceMod], network: bool) -> Result<Layering, Missing> {
+        let layering = layering_of(&self.replay_set(listed)?);
+        Ok(if network {
+            layering.for_network()
+        } else {
+            layering
+        })
+    }
+}
+
 /// Sets `options.find_race_mods` for a race: the load thread hashes the mods mounted for it,
 /// for a recording's header. Nothing is read here.
 pub fn attach(options: &mut oag_raceplay::Options, switches: &settings::Mods, picks: &ModSettings) {
@@ -283,13 +300,7 @@ pub fn mount_for_replay(
     picks: &ModSettings,
 ) -> anyhow::Result<()> {
     let mods = Mods::load(switches)?;
-    let mounted = mods.replay_set(&header.race_mods)?;
-    let layering = layering_of(&mounted);
-    options.race_layering = Some(if options.network {
-        layering.for_network()
-    } else {
-        layering
-    });
+    options.race_layering = Some(mods.replay_layering(&header.race_mods, options.network)?);
     #[cfg(feature = "extensions")]
     crate::mod_extensions::attach_listed(options, switches, picks, &header.race_mods);
     #[cfg(not(feature = "extensions"))]
