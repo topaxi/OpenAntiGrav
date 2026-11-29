@@ -136,10 +136,10 @@ subtitle = "Your best times and scores, by track and class"
 subtitle_string_id = "OAG_MENU_RECORDS_SUBTITLE"
 
 # EXTRAS is a row Wipeout Pulse's own main menu has (`FE_EXTRAS`) and nothing was built behind.
-# The page behind it is ours and holds what this project adds that is not a setting: BENCHMARK for
-# now. A title whose main menu has no such row gets BENCHMARK from the built-in `oag-extras` mod
-# instead (its row takes this row's id, so it is skipped where this one is built). Chosen, not
-# measured.
+# Wipeout Pure's disc has none, and its title adds the same row (`MainMenu::added_rows`). The page
+# behind it is ours and holds what this project adds that is not a setting: BENCHMARK and LICENCES.
+# A title that shows no EXTRAS gets both from the built-in `oag-extras` mod instead (its rows take
+# these rows' ids, so they are skipped where this page is built). Chosen, not measured.
 [[page.entry]]
 id = "extras"
 kind = "submenu"
@@ -183,7 +183,7 @@ string_id = "OAG_MENU_BACK"
 # one per component (`values_from = "licence_list"`, `oag_ui_screens::licences`). Accept on a
 # row opens its licence text over the page, so `item_page` names this page itself: it only
 # marks the rows as items. Reached from EXTRAS, or from OPTIONS through the built-in mod
-# `oag-extras` on a title whose main menu has no EXTRAS, as BENCHMARK is.
+# `oag-extras` on a title that shows no EXTRAS, as BENCHMARK is.
 [[page]]
 id = "licences"
 title = "LICENCES"
