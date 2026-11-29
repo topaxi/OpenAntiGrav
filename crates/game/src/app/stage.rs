@@ -288,12 +288,11 @@ impl Stage {
                 .filter(|clip| loading::icon::format(clip).is_some())
                 .map(|clip| {
                     let clip = clip.clone();
-                    let cache = oag_source::cache::default_cache_dir();
                     // Looped: the original's panel plays the clip over and over for
                     // as long as the load takes (two RPCS3 grabs 2 s apart are on
                     // different beats of it).
                     crate::clip::Player::spawn("loading screen mode icon", move || {
-                        loading::icon::open(&clip, &cache)
+                        loading::icon::open(&clip)
                     })
                 }),
         })))

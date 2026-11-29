@@ -83,14 +83,12 @@ enum MovieAudioKind {
 
 /// A movie's audio track, held until playback wants it decoded.
 ///
-/// Held rather than decoded on the spot because the ATRAC3+ decode costs time
-/// and lands in a **different** cache from the one the pictures use -
-/// see [`oag_source::cache::default_audio_cache_dir`] - and [`super::open`] is given
-/// only the movie directory. Keeping the two apart is also what lets `--prefetch`
-/// and the viewer open a movie without ever paying for its sound. The PS2 path
-/// has no such cost to defer - see [`MovieAudioKind::Pcm`] - but is held the
-/// same way regardless, so [`crate::boot::load_movie_sound`] has one
-/// interface for both.
+/// Held rather than decoded on the spot because the decode costs time, and the
+/// ATRAC3+ one fills [`oag_source::cache::default_audio_cache_dir`], which
+/// [`super::open`] is not given. That is also what lets `--prefetch` and the
+/// viewer open a movie without ever paying for its sound. The PS2 path has no
+/// such cost to defer - see [`MovieAudioKind::Pcm`] - but is held the same way
+/// regardless, so [`crate::boot::load_movie_sound`] has one interface for both.
 pub struct MovieAudio {
     channels: u16,
     sample_rate: u32,
