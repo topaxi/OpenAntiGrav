@@ -158,8 +158,15 @@ sets the handling block, speed pads, gravity scale and records key. **This diver
 from the original Pulse race box**, which keeps the hidden pick; it matches the
 original's campaign and HD's class index. On Pure the ladder's index `0` is `VECTOR`,
 which its race box here does not offer, so Venom there is **inherited from Pulse**.
-The stored `race.class` is never written. `--class` on the command line and a
-campaign cell are not changed by the rule.
+The stored `race.class` is never written. `--class` on the command line is not
+changed by the rule.
+
+A campaign Zone cell races the same Venom (`oag_game::campaign::launch::plan_cell_for`,
+2026-11-29), whatever the RACE page stored. A disc cell that authors a speed class keeps
+it (eight Detonator cells across HD and Omega author `Venom`). 2048's ten native Zone events
+author no `M_SPEEDCLASS` and race Venom (`oag_raceplay::load_event`), **inherited** from
+HD's class index. Tests: `campaign_cell_class_census_ground_truth` (every shipped cell),
+`vita_2048_campaign_grid_ground_truth::a_zone_event_races_venom_whatever_class_the_caller_holds`.
 
 Redirect out: `Mode == Tournament` goes to `Tournament C`, everything else to
 `Track Creation`. Confidence 95.
