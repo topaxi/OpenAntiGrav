@@ -372,6 +372,9 @@ screens and for the rules, the bytes and the numbers are ours.
    need a client with no race mod on. A **player-hosted** room instead needs every mod its host
    lists installed, on or off, and its race mounts them
    ([ADR-0103](../architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md)).
+   The one room listed that cannot be joined for content: a player-hosted room whose mods the
+   person has not installed, shown dimmed with `RoomInfo::missing` naming them. Title, build and
+   server-room content differences still hide a room.
    **The build is compared too** (6 below): a hello from another build is refused by name.
 5. **Exactly one game slot.** A room whose owner presses START queues FIFO and is told its
    place (`Queued { position }`, 1 is next). When the slot frees, the front room is
@@ -931,7 +934,7 @@ the two is ever live), the pages in `assets/ui/menu.toml` (`online`).
 | refused or unreachable | the address keyboard again, a line under the text | the server's own text, e.g. the refused build with both builds named; `Rejected` is read before the closing link so it is never lost to "the lobby closed" |
 | ONLINE page | CREATE GAME, JOIN GAME, BACK | pushed on the welcome; BACK drops the connection |
 | CREATE GAME | the RACE page, Track Select, Ship Select, then the room | Head to Head is dimmed (two people in a room of up to eight) and a stored one becomes a Single Race; Eliminator is open since weapons are online (2026-10-19). A new room seats 8; its owner changes that in the room. AI fill follows the RACE page. A title with no Ship Select (2048) has the pick on the RACE page, and a joiner who never saw one sends the title's own default team (`oag_title::RaceDefaults::team`) |
-| JOIN GAME | Ship Select, then the list: owner left, title and head count right, the circuit, class and mode (the title's own circuit name) under the title while the cursor is on it | rows the server marks not joinable are dimmed with the reason; the empty row makes a room instead; the list is asked for again every second |
+| JOIN GAME | Ship Select, then the list: owner left, title and head count right, the circuit, class and mode (the title's own circuit name) under the title while the cursor is on it | rows the server marks not joinable are dimmed with the reason (a player-hosted room whose mod you lack says `YOU LACK THE MOD: <NAME> (<ID>)`); the empty row makes a room instead; the list is asked for again every second |
 | the room | one seat per person up to the room's size, `NAME (HOST)  READY` or `PICKING`, START RACE for the host, BACK leaves; a seat says the room's circuit, class and mode while the cursor is on it. **The owner also has ROOM SETTINGS** (the RACE page, Track Select and Ship Select again, seeded with the room's own mode, class and circuit; START sends `Edit` and the room is back; BACK leaves it as it was) **and MAX PLAYERS** (confirm or a click one more, left and right one either way, wrapping between the people already seated and 8; the server holds the number and asks the latest to join to go if it ever shrinks below the head count). An edit clears every ready and the pick is sent again by itself | the pick is the ready (sent once in the room, and again if an edit clears it); the line under the title is the room's note, then where the room is: the host's prompt, "number N in line" while another game races (`Phase::Queued`), the countdown |
 | the race | the ordinary network race (`Pending`, tick-0 check, `launch_race`) with the seat token | the lobby link is polled in every stage and kept open for the whole race |
 | after the race | the room again, with the room's note ("--max-ticks reached", a crashed child, ...) | `Session::online_menus_opened`, called as the menus reopen |
@@ -1291,7 +1294,8 @@ record is kept, and the host and its guests see each other's addresses.
   `HostOver { room, reason, board }`.
 - Lobby to the host: `Launch { room, job }`, the `RaceJob` a race child reads from its standard
   input.
-- `RoomInfo` and `Snapshot` carry `player_hosted`.
+- `RoomInfo` and `Snapshot` carry `player_hosted`; `RoomInfo` also carries `missing`, the host's
+  race mods the person listing has not installed.
 
 The signature is Ed25519 (`ring`) over `"OAG-HOST-1" | lobby certificate hash | session token |
 port | cert_hash` (`HostOffer::statement`). The key pair is made on first use and kept in
