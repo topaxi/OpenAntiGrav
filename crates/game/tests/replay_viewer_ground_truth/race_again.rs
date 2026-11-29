@@ -344,9 +344,22 @@ fn recordings(profile: &Profile) -> Vec<oag_replay::Replay> {
         .collect()
 }
 
+/// The team of every grid slot of the race `replay`'s header rebuilds, with the packs
+/// [`verify`] mounts.
+fn field_of(image: &Path, replay: &oag_replay::Replay) -> Vec<String> {
+    let mut options =
+        oag_raceplay::Options::for_replay(&replay.header, &image.display().to_string())
+            .expect("the header rebuilds");
+    options.dlc = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/dlc")];
+    oag_raceplay::load(&options)
+        .expect("loads")
+        .setup
+        .slot_teams
+}
+
 /// A race run again draws a fresh seed and keeps the field: both recordings say the same
-/// roster seed, and each rebuilds from its own header, which is a load of that race from
-/// nothing. The same over the drawn half and loading.
+/// roster seed and rebuild the same teams on the same slots, and each verifies from its own
+/// header. The same over the drawn half and loading.
 fn a_fresh_seed_keeps_the_field(tag: &str, image: &Path) {
     let script = format!(
         "{TO_THE_GRID}; {RESTART}; ticks 700; press start; until page=pause within 100; \
@@ -373,6 +386,11 @@ fn a_fresh_seed_keeps_the_field(tag: &str, image: &Path) {
         assert_ne!(
             recorded[0].header.seed, recorded[1].header.seed,
             "{tag}: the race run again kept the seed too"
+        );
+        assert_eq!(
+            field_of(image, &recorded[0]),
+            field_of(image, &recorded[1]),
+            "{tag}: the two recordings rebuild different grids"
         );
         for replay in &recorded {
             assert_eq!(
