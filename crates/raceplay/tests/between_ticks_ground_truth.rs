@@ -129,3 +129,71 @@ fn above_60_hz_the_craft_and_camera_move_on_every_frame() {
         );
     }
 }
+
+/// Where world up lands in a view: its screen angle (roll) and how far it
+/// leans toward the eye (pitch), degrees.
+fn tilt_of(view: oag_core::math::Mat4) -> (f32, f32) {
+    let up = view.transform_vector3(oag_core::math::Vec3::Y);
+    (
+        up.x.atan2(up.y).to_degrees(),
+        up.z.atan2(up.x.hypot(up.y)).to_degrees(),
+    )
+}
+
+/// Pure's chase view is sheared, not a rotation, so a blend that decomposed it
+/// drew a tilt neither tick had: half the pitch, and a roll that jumped as the
+/// camera turned. Four draws a tick down Pure's own circuit, each tilt against
+/// the straight line between the two ticks it sits between.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pures_camera_tilt_moves_evenly_between_two_ticks() {
+    let Some(image) = oag_testdata::image("data/images/pure-psp-eu.chd") else {
+        return;
+    };
+    let loaded = race::load(&race::Options {
+        source: image.display().to_string(),
+        class: "VENOM".to_string(),
+        ..race::Options::default()
+    })
+    .expect("loading the race");
+    let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    race.core.sim.set_autopilot(true);
+    for _ in 0..oag_race::COUNTDOWN_TICKS + 60 {
+        race.tick(&PlayerInputs::none());
+    }
+
+    let view = |race: &race::Race| race.view_state().view(&race.core);
+    let (mut worst, mut sheared_ticks) = (0.0f32, 0u32);
+    for tick in 0..900u32 {
+        let before = tilt_of(view(&race));
+        race.tick(&PlayerInputs::none());
+        let now = view(&race);
+        let after = tilt_of(now);
+        let linear = oag_core::math::Mat3::from_mat4(now);
+        if !(linear * linear.transpose()).abs_diff_eq(oag_core::math::Mat3::IDENTITY, 1e-3) {
+            sheared_ticks += 1;
+        }
+        for k in 1..4 {
+            let alpha = k as f32 / 4.0;
+            race.set_draw_alpha(alpha);
+            let (roll, pitch) = tilt_of(view(&race));
+            race.set_draw_alpha(1.0);
+            let off = |drawn: f32, from: f32, to: f32| {
+                let wrap = |a: f32| (a + 180.0).rem_euclid(360.0) - 180.0;
+                wrap(drawn - from - wrap(to - from) * alpha).abs()
+            };
+            let error = off(roll, before.0, after.0).max(off(pitch, before.1, after.1));
+            assert!(
+                error < 0.05,
+                "tick {tick}, alpha {alpha}: drawn roll {roll}, pitch {pitch} is {error} degrees \
+                 off the two ticks' {before:?} and {after:?}"
+            );
+            worst = worst.max(error);
+        }
+    }
+    assert!(
+        sheared_ticks > 800,
+        "only {sheared_ticks} of 900 views were sheared, so this measures nothing"
+    );
+    println!("worst tilt off the two ticks: {worst:.4} degrees");
+}
