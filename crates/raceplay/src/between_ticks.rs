@@ -69,6 +69,7 @@
 //! - **[`SNAP_DISTANCE`]'s value.**
 
 use super::*;
+use oag_core::math::Mat3;
 
 /// The furthest a pose may move in one tick and still be swept rather than
 /// drawn where it lands, in world units. Chosen, not measured: about ten times
@@ -233,9 +234,57 @@ pub fn blend_transform(previous: Mat4, current: Mat4, alpha: f32) -> Mat4 {
 /// Two view matrices blended as the cameras they are the inverse of, so the
 /// eye moves in a straight line and turns about itself. `current` itself,
 /// untouched, wherever [`blend_transform`] would return its own.
+///
+/// A view need not be a rotation: Wipeout Pure's chase view is sheared
+/// (`oag_render::camera::chase::sheared_look_at`). Decomposing one into scale,
+/// rotation and translation drops the shear and invents a roll that jumps as
+/// the camera turns, so those are blended shear and all
+/// (`docs/rendering/between-ticks.md`, "A view that is not a rotation").
 #[must_use]
 pub fn blend_view(previous: Mat4, current: Mat4, alpha: f32) -> Mat4 {
-    between(previous.inverse(), current.inverse(), alpha).map_or(current, |camera| camera.inverse())
+    if is_rotation(previous) && is_rotation(current) {
+        return between(previous.inverse(), current.inverse(), alpha)
+            .map_or(current, |camera| camera.inverse());
+    }
+    between_sheared(previous, current, alpha).unwrap_or(current)
+}
+
+/// Whether `view`'s linear part is orthonormal, within rounding.
+fn is_rotation(view: Mat4) -> bool {
+    let linear = Mat3::from_mat4(view);
+    (linear * linear.transpose()).abs_diff_eq(Mat3::IDENTITY, 1e-4)
+}
+
+/// A view as `shape * rotation` about an eye: the rotation takes the view's back
+/// axis and as much of its up as is square to it, and the shape is whatever the
+/// rotation does not explain, constant for a shear that does not change.
+fn split_view(view: Mat4) -> (Mat3, Quat, Vec3) {
+    let linear = Mat3::from_mat4(view);
+    let rows = linear.transpose();
+    let back = rows.z_axis.normalize_or_zero();
+    let up = (rows.y_axis - back * rows.y_axis.dot(back)).normalize_or_zero();
+    let rotation = Mat3::from_cols(up.cross(back), up, back).transpose();
+    let shape = linear * rotation.transpose();
+    let eye = -(linear.inverse() * view.w_axis.truncate());
+    (shape, Quat::from_mat3(&rotation).normalize(), eye)
+}
+
+/// [`between`] for views: the eye lerped, the rotation slerped, the shape lerped.
+fn between_sheared(previous: Mat4, current: Mat4, alpha: f32) -> Option<Mat4> {
+    if alpha >= 1.0 || alpha.is_nan() {
+        return None;
+    }
+    let (k0, r0, e0) = split_view(previous);
+    let (k1, r1, e1) = split_view(current);
+    if !e0.is_finite() || !e1.is_finite() || e0.distance(e1) > SNAP_DISTANCE {
+        return None;
+    }
+    let alpha = alpha.max(0.0);
+    let shape = k0 * (1.0 - alpha) + k1 * alpha;
+    let linear = shape * Mat3::from_quat(r0.slerp(r1, alpha));
+    let mut view = Mat4::from_mat3(linear);
+    view.w_axis = (-(linear * e0.lerp(e1, alpha))).extend(1.0);
+    Some(view)
 }
 
 /// The blend, or `None` where the current value is to be drawn as it is.
