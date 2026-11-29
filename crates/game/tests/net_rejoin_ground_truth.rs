@@ -7,6 +7,7 @@
 //! the offer is made. The claims: REJOIN RACE takes the seat back and finishes the race with
 //! no bad hash on either client; DECLINE deletes the record and leaves the seat to the away
 //! driver, which finishes the race; a launch after the race has ended makes no offer.
+//! The same lobby carries one claim about the room screen: its BACK pops to the ONLINE page.
 
 use std::fs::File;
 use std::io::Read;
