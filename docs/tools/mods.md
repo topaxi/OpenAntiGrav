@@ -248,7 +248,7 @@ subtitle = "..."              # optional, with subtitle_string_id
 Rules:
 
 - **`parent` is a row id; there is no `children` key.** Ids of the rows a title's own
-  menu can have: `campaign`, `racebox`, `options`, `records`; and the extras':
+  menu can have: `campaign`, `racebox`, `options`, `records`, `extras` (Pulse and Pure show it); and the extras':
   `multiplayer`, `mods`, `quit`. A row attaches to a **top-level** row only. A parent the tree knows but this
   title's menu lacks places the row at the top level (the load report says so); an id
   nobody knows is an error.

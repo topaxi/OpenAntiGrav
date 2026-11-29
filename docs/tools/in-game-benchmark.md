@@ -11,7 +11,7 @@ the player's present mode, and the same figures come out of a desktop, a Steam D
 | From | How | BACK on the stats screen |
 | --- | --- | --- |
 | The command line | `oag-game --benchmark [title] [--preset NAME] [--benchmark-mods on\|off] [--benchmark-vsync MODE] [--benchmark-frame-limit LIMIT]` | quits |
-| The menus (both rows open BENCHMARK OPTIONS first) | Pulse: EXTRAS (its disc's own `FE_EXTRAS` row, last in the disc's order) opens an EXTRAS page of ours holding BENCHMARK. Every other title: BENCHMARK, the row the built-in `oag-extras` mod adds after OPTIONS (`assets/mods/oag-extras/menu.toml`; on a flat main menu it draws inline after OPTIONS) | the page it was fired from |
+| The menus (both rows open BENCHMARK OPTIONS first) | Pulse and Pure: EXTRAS (Pulse's disc has the `FE_EXTRAS` row, last in the disc's order; Pure's disc has none and its title adds the row, `oag_title::MainMenu::added_rows`) opens an EXTRAS page of ours holding BENCHMARK. HD, Omega and 2048: BENCHMARK, the row the built-in `oag-extras` mod adds after OPTIONS (`assets/mods/oag-extras/menu.toml`; on a flat main menu it draws inline after OPTIONS) | the page it was fired from |
 | The graphics page | RUN BENCHMARK, before ADVANCED (`assets/ui/menu.toml`): change a setting, run, change it again | the graphics page |
 
 ## Benchmark options
@@ -399,8 +399,9 @@ launch file hands `--benchmark` to the same parser), but no result from it is in
 Safari and Firefox were not tried with COPY.
 
 `FE_EXTRAS` outside Pulse: HD's, Omega's and Pure's main menus author no such row
-(`crates/raceplay/tests/main_menu_ground_truth.rs` reads each list back), so they keep BENCHMARK
-after OPTIONS. 2048's touch grid has an `FE_EXTRAS` tile (manual, credits) that is not wired to
-BENCHMARK. The EXTRAS page is ours: the tree drops it on a title whose main menu has no EXTRAS row
-(`Definition::build`), and the Pulse and Pure main-menu compare pairs re-render byte-identical
-because they draw the disc's own rows.
+(`crates/raceplay/tests/main_menu_ground_truth.rs` reads each list back). HD and Omega keep
+BENCHMARK after OPTIONS: their strip has no room for another tab. Pure's flat list adds the EXTRAS
+row anyway. 2048's touch grid has an `FE_EXTRAS` tile (manual, credits) that is not wired to
+BENCHMARK, so 2048 keeps it after OPTIONS too. The EXTRAS page is ours: the tree drops it on a
+title that shows no EXTRAS row (`Definition::build`). Pure's `--menu-page pure-main` still draws
+the disc's own `Main Menu` rows (`Skin.xml`), without EXTRAS.
