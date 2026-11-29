@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 
 use oag_game::mods::Mods;
 use oag_game::title_lists;
-use oag_ui::menu::{Action, Choice, Definition, Entry, For, Menu, Query, Shows, Value, ValueSource};
+use oag_ui::menu::{
+    Action, Choice, Definition, Entry, For, Menu, Query, Shows, Value, ValueSource,
+};
 
 const PAGE: &str = "oag.remix/remix";
 
@@ -224,9 +226,8 @@ fn team_classes(menu: &Menu) -> Vec<String> {
 fn the_team_row_is_narrowed_by_the_class_the_race_runs() {
     let Some(base) = official() else { return };
     let mut menu = Menu::new(tree(&base, &[], oag_pulse::TITLE, None));
-    let choices = |names: &[&str]| -> Vec<Choice> {
-        names.iter().map(|name| Choice::plain(*name)).collect()
-    };
+    let choices =
+        |names: &[&str]| -> Vec<Choice> { names.iter().map(|name| Choice::plain(*name)).collect() };
     menu.supply(ValueSource::Titles, &choices(&["Alpha"]));
     menu.supply(ValueSource::CraftTitles, &choices(&["Alpha"]));
     menu.supply(

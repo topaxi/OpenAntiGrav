@@ -299,8 +299,8 @@ Zone and `Race_ComputeLoyaltyAward` banks a Zone race to the picked team
 
 **Which class: the race box and a campaign cell race Venom** in Zone and Detonator (`oag_race::Mode::fixed_class`),
 where the original Pulse race box keeps its hidden pick and a Pulse campaign Zone cell resolves to Venom
-([race-setup.md](../formats/race-setup.md#the-speed-class-in-zone)). 2048's native Zone events, which author no
-`M_SPEEDCLASS`, race Venom too (**inherited** from HD's class index).
+([race-setup.md](../formats/race-setup.md#the-speed-class-in-zone)). 2048's native Zone events (Omega ships the
+same ones), which author no `M_SPEEDCLASS`, race Venom too (**inherited** from HD's class index).
 
 What Zone does replace, inside that handling: the engine (the auto-speed law), the brakes (disabled) and the hover
 variant (`Ship_HoverFourCorner`, whose bank-to-yaw gain is `50.0` against the two-point law's `30.0`; ported).
