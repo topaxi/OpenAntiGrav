@@ -24,7 +24,7 @@ use oag_ui::menu::{Frame, Layers, Picture, Skin};
 use oag_ui::screen::{Fill, Text, argb_to_rgba};
 
 use super::Layout;
-use super::draw::{fill_draw, image_draw, text_draw};
+use super::draw::{fill_draw, headed, image_draw, text_draw};
 
 /// How many rows the grid authors.
 const ROWS: usize = 8;
@@ -212,6 +212,7 @@ pub(super) fn table_layers(
     cell: &dyn Fn(&Text) -> Option<String>,
 ) -> Layers {
     let mut layers = Layers::behind(skin, frame, backdrop, race_behind);
+    layers.footer_in_body = true;
     let screen = &layout.screen;
     let grid = Grid::read(layout);
     let part_shown = |table: usize, part: Part| {
@@ -329,7 +330,7 @@ pub(super) fn table_layers(
             continue;
         }
         let Some(content) = cell(text) else { continue };
-        out.push(text_draw(text, &content, layout));
+        out.push(headed(skin, text, text_draw(text, &content, layout)));
     }
     layers.body = out;
     layers

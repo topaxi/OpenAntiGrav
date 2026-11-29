@@ -9,6 +9,10 @@
 # accent = White2048. The event card behind this box is the front end's own painter (the game draws
 # it), not a layout element.
 
+# `edge` is chosen, not measured (the original ran at one shape): on a surface taller than the grid
+# the marked elements keep their place against that window edge and the rest stay put
+# (docs/ui/taller-windows.md).
+
 screen = "loading"
 
 [toml-schema]
@@ -21,6 +25,7 @@ grid = [960, 544]
 
 [[layout.element]]            # the percentage box, 70 by 70 at (16, 16) in Blue2048  [0x81282ff6, 90]
 id = "box"
+edge = "top"
 draw = "fill"
 at = [16, 16]
 size = [70, 70]
@@ -28,6 +33,7 @@ colour = "ink"
 
 [[layout.element]]            # the rule, 338 by 4 at (86, 82); a plain fill, it does not grow  [90]
 id = "rule"
+edge = "top"
 draw = "fill"
 at = [86, 82]
 size = [338, 4]
@@ -35,6 +41,7 @@ colour = "ink"
 
 [[layout.element]]            # FE_LOADINGDOT, face default, scale 1.0, left at (105, 30)  [90]
 id = "caption"
+edge = "top"
 draw = "text"
 source = "caption-word"
 scale = 1.0
@@ -43,6 +50,7 @@ colour = "ink"
 
 [[layout.element]]            # "%d%%" of floor(shown / 166 * 100), scale 0.6, centred on (51, 38)  [90]
 id = "percent"
+edge = "top"
 draw = "text"
 source = "load-percent"
 scale = 0.6
@@ -52,6 +60,7 @@ colour = "accent"
 
 [[layout.element]]            # the seven-triangle meter: centres x = 895 - 30 i, y = 475, odd ones 14 lower,
 id = "meter"                  # outer radius 28 u, inner 14 u p - 1  [0x8105d4a8, 85]
+edge = "bottom"
 draw = "meter"
 at = [895, 475]
 size = [28, 14]

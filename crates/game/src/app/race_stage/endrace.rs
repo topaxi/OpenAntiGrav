@@ -437,14 +437,22 @@ impl EndRaceRuntime {
         viewport: (f32, f32, f32, f32),
         target_size: (u32, u32),
     ) {
+        // The chrome reaches the edges of a window taller than the grid (`oag_ui::bands`).
+        self.skin.set_reach(oag_ui::bands::Reach::new(
+            self.skin.space(),
+            viewport,
+            &self.frame,
+        ));
         if self.flow.which() == Which::Photo {
             // Nothing but the legend, over the race; nothing at all for the
             // first second. No panel, no backdrop: the screen authors none.
             if let Some(layout) = &self.screens.photo {
-                let list = oag_ui_screens::endrace::photo::photo_draw_list(
+                let mut list = oag_ui_screens::endrace::photo::photo_draw_list(
                     layout,
                     self.flow.photo_ticks(),
                 );
+                // The whole legend is the screen's footer.
+                self.skin.reach().down(&mut list);
                 if !list.is_empty() {
                     self.renderer
                         .overlay(device, queue, encoder, view, &list, viewport);

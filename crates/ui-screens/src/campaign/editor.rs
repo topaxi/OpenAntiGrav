@@ -162,6 +162,7 @@ pub fn draw_list(
     footer_overlay: &[Draw],
 ) -> Layers {
     let mut layers = Layers::behind(skin, frame, backdrop, race_behind);
+    layers.footer_in_body = true;
     layers.push_title(skin, frame, view.title.to_string());
     layers.chrome.extend_from_slice(footer_overlay);
 

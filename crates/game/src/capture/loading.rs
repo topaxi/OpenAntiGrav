@@ -233,15 +233,8 @@ pub fn loading(
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("loading screen"),
     });
-    renderer.render(
-        &device,
-        &queue,
-        &mut encoder,
-        &view,
-        &screen.draw_list(options.phase, &options.progress, &atlas),
-        viewport,
-        None,
-    );
+    let list = screen.draw_list_in(viewport, options.phase, &options.progress, &atlas);
+    renderer.render(&device, &queue, &mut encoder, &view, &list, viewport, None);
     draw_wave(&mut encoder, &view, &wave, viewport);
 
     let pixels = read_back(&device, &queue, encoder, &target, width, height)?;
@@ -282,6 +275,9 @@ pub fn draw_wave(
         occlusion_query_set: None,
         multiview_mask: None,
     });
+    // On a window taller than the screen the wave stays at the bottom edge, in the screen's
+    // own shape (`oag_ui::bands`).
+    let viewport = oag_ui::bands::bottom_viewport(oag_display::space::Space::PSP, viewport);
     pass.set_viewport(viewport.0, viewport.1, viewport.2, viewport.3, 0.0, 1.0);
     wave.draw(&mut pass);
 }

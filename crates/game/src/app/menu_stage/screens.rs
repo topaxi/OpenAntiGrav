@@ -111,7 +111,7 @@ impl MenuStage {
         let (mut list, ticker_clip) = footer::append(layers.flatten(), footer);
         // LAN's typed address keyboard sits over its host list.
         if let Some(prompt) = &self.prompt {
-            list.extend(prompt.draw(&self.skin));
+            list.extend(self.over_reach(prompt.draw(&self.skin)));
         }
         self.renderer.render_with(
             wgpu::LoadOp::Clear(wgpu::Color::BLACK),

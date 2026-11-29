@@ -134,12 +134,15 @@ pub(super) fn capture(
     );
     if let (Some(layout), Some(row)) = (ticker, choice.selected_row()) {
         let measure = crate::boot::fonts::description_ink(font, stats_font, pens);
-        list.extend(oag_ui_screens::campaign::footer::description_draws(
-            layout,
-            &row.description,
-            typed_since,
-            &measure,
-        ));
+        list.extend(
+            skin.reach()
+                .placed(oag_ui_screens::campaign::footer::description_draws(
+                    layout,
+                    &row.description,
+                    typed_since,
+                    &measure,
+                )),
+        );
     }
     Ok((list, clip))
 }

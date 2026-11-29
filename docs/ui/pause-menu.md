@@ -5,6 +5,9 @@ What each title's own pause screen is, and what this build does (2026-11-07, lan
 Scores follow the [rubric](../reverse-engineering/confidence-rubric.md). **Pulse, HD, Fury, Omega, Pure and
 2048 are wired** (see [2048](#2048) and [Other titles](#other-titles)).
 
+Where a pause screen has a title bar or footer (Pulse), they are on the window's own top and
+bottom edges on a window taller than the grid ([taller-windows.md](taller-windows.md)).
+
 ## Pulse
 
 The screens are in `Data\Plugins\PI001\GUI\InGame_Definition.xml`, identical on the EU and USA
