@@ -202,7 +202,11 @@ fn the_zone_score_is_up_before_the_first_zone(loaded: &oag_raceplay::Loaded) {
             .next_back()
     };
     let start = score_at(0).expect("a score at zone 0");
-    assert_eq!(Some(start), score_at(4), "the score moves at the first zone");
+    assert_eq!(
+        Some(start),
+        score_at(4),
+        "the score moves at the first zone"
+    );
 }
 
 /// The class name over `ZONE` is the localised string of the table's id, off the zone counter

@@ -165,7 +165,8 @@ A campaign Zone cell races the same Venom (`oag_game::campaign::launch::plan_cel
 2026-11-29), whatever the RACE page stored. A disc cell that authors a speed class keeps
 it (eight Detonator cells across HD and Omega author `Venom`). 2048's ten native Zone events
 author no `M_SPEEDCLASS` and race Venom (`oag_raceplay::load_event`), **inherited** from
-HD's class index. Tests: `campaign_cell_class_census_ground_truth` (every shipped cell),
+HD's class index. Omega's `SP.xml` carries the same ten, also without a class
+(**ported**, the same loader). Tests: `campaign_cell_class_census_ground_truth` (every shipped cell),
 `vita_2048_campaign_grid_ground_truth::a_zone_event_races_venom_whatever_class_the_caller_holds`.
 
 Redirect out: `Mode == Tournament` goes to `Tournament C`, everything else to

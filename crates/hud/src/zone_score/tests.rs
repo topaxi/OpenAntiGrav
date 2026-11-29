@@ -158,7 +158,10 @@ fn a_zone_run_draws_its_score_before_the_first_zone() {
             .iter()
             .rfind(|(text, ..)| text == "0")
             .expect("a score at zone 5");
-        assert_eq!(score, later_score, "{title}: the score moves at the first zone");
+        assert_eq!(
+            score, later_score,
+            "{title}: the score moves at the first zone"
+        );
     }
 }
 
