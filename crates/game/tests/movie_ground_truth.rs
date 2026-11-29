@@ -1,4 +1,7 @@
-//! Validates the movie cache against a real disc, end to end.
+//! Every movie of every disc, decoded in process the way the game plays it,
+//! against the `ffmpeg` executable's own decode, picture for picture
+//! (ADR-0101, decision 8; `docs/formats/atrac3plus.md`, "Video against the
+//! executable").
 //!
 //! **`#[ignore]`d and never run in CI.** It needs game content, which this
 //! project does not ship, and it needs `ffmpeg` on `PATH`. See
@@ -8,23 +11,19 @@
 //! just test-data
 //! ```
 //!
-//! # What this is for
+//! One test per source: a PSP disc walks its loose `.PMF` files and every
+//! `PSMF` entry of its `.wad` archives, the PS2 disc its `.PSS` and `.IPF`
+//! files, HD's its 37 `.bik`, 2048's package its `.mp4`. Each movie goes
+//! through [`movie::open`] with the whole extent, must be served by
+//! [`movie::libav`], and every picture must equal the executable's
+//! (`-fps_mode passthrough`, so it neither drops nor repeats one), the count
+//! included. Omega ships no movie.
 //!
-//! [ADR-0008](../../../docs/architecture/adr/0008-av1-movie-cache.md) turns the
-//! movie cache into **lossless** AV1. Lossless is the entire basis for claiming
-//! ADR-0004's fidelity rule still holds, and it is the one property that fails
-//! *silently*: `ffmpeg`'s `-lossless 1` on its own is ignored and produces a
-//! pretty, lossy picture that no other test here would notice.
-//!
-//! So this decodes the cache the game actually built and compares it, byte for
-//! byte, with the same frames decoded straight from the H.264 by `ffmpeg`. If
-//! the encoder flags in `movie.rs` ever stop meaning lossless, this is what
-//! says so.
-//!
-//! The unit tests in `oag-formats::av1` cover the decoder and the rewind path
-//! against a synthetic fixture, and those do run in CI.
+//! The rest are the Pulse intro through the boot: a rewind, a [`movie::Feed`]
+//! and the geometry the renderer is handed.
 
-use std::path::{Path, PathBuf};
+use std::io::Read as _;
+use std::path::PathBuf;
 use std::process::Command;
 
 use oag_game::boot;
@@ -110,82 +109,312 @@ fn load_whole() -> Option<boot::Boot> {
     Some(boot::load(&options).expect("loading the boot sequence"))
 }
 
-/// Demuxes the intro's `.PMF` straight off the disc image, independent of
-/// whatever the boot path under test did with it - so this reference does
-/// not depend on the AV1 cache's `transcode` step having run and left the
-/// elementary stream sitting beside it, which the `native-video` path has no
-/// reason to do (see [`GstDecoder`](../src/movie/gst.rs), which decodes the
-/// demuxed bytes in memory and never touches the cache directory at all).
-fn intro_elementary_stream(image: &Path) -> Vec<u8> {
-    let mut archives =
-        pulse::open(&image.display().to_string()).expect("opening the disc's archives");
-    let blob = archives
-        .read_name(pulse::names::INTRO_MOVIE)
-        .expect("reading the intro movie out of its archive");
-    let demuxed = oag_video::pmf::demux(&blob).expect("demuxing the intro's program stream");
-    demuxed.video
+/// What `ffmpeg` reads a movie as, when its own bytes are not enough.
+enum Input<'a> {
+    /// The file as it is: a program stream, a Bink file, an MP4.
+    Whole(&'a [u8]),
+    /// A bare elementary stream and the demuxer to name for it.
+    Raw(Vec<u8>, &'static str),
 }
 
-/// Decodes an elementary stream straight to raw frames with `ffmpeg`, which
-/// is the reference every decoder under test must reproduce exactly.
-fn reference_frames(elementary_stream: &[u8], frame_len: usize) -> Vec<u8> {
-    let dir = cache_dir();
-    std::fs::create_dir_all(&dir).expect("creating the reference scratch directory");
-    let es = dir.join("reference.h264");
-    std::fs::write(&es, elementary_stream).expect("writing the elementary stream");
-
-    let out = dir.join("reference.raw");
-    let status = Command::new("ffmpeg")
-        .args(["-hide_banner", "-loglevel", "error", "-y"])
-        .args(["-f", "h264"])
-        .arg("-i")
-        .arg(&es)
-        .args(["-frames:v", &FRAMES.to_string()])
-        .args(["-f", "rawvideo"])
-        .args(["-pix_fmt", movie::PIXEL_FORMAT])
-        .arg(&out)
-        .status()
-        .expect("running ffmpeg");
-    assert!(status.success(), "ffmpeg failed to decode the reference");
-
-    let bytes = std::fs::read(&out).expect("reading the reference frames");
-    assert_eq!(
-        bytes.len(),
-        frame_len * FRAMES,
-        "the reference is not {FRAMES} whole frames"
-    );
-    bytes
+/// The input `ffmpeg` decodes `blob` from: a `.PMF`'s H.264 is demuxed by us
+/// (the executable has no PSMF demuxer) and an `.IPF` is rewrapped as `ipum`,
+/// as the movie path used to hand them over.
+fn reference_input(blob: &[u8]) -> Input<'_> {
+    if blob.starts_with(oag_video::pmf::MAGIC) {
+        let video = oag_video::pmf::demux(blob).expect("the PSMF demuxes").video;
+        Input::Raw(video, "h264")
+    } else if blob.starts_with(&oag_video::ipf::MAGIC) {
+        let parsed = oag_video::ipf::parse(blob).expect("the IPF parses");
+        let bitstream = parsed.bitstream();
+        let (width, height) = (parsed.header.width, parsed.header.height);
+        Input::Raw(
+            oag_video::ipf::ipum(&bitstream, width, height, parsed.len()),
+            "ipu",
+        )
+    } else {
+        Input::Whole(blob)
+    }
 }
 
-/// The cache must decode to exactly the frames `ffmpeg` gets from the H.264.
-///
-/// This is the test that catches a transcode that silently stopped being
-/// lossless.
-#[test]
-#[ignore = "needs data/images/ and ffmpeg"]
-fn the_cache_is_lossless() {
-    let Some(image) = image() else { return };
-    let Some(loaded) = load() else { return };
-    let mut movie = loaded.movie.expect("the PSP disc carries the reel");
-    let frames = movie
+/// What one source's walk found.
+#[derive(Debug, Default)]
+struct Census {
+    movies: usize,
+    pictures: usize,
+}
+
+/// Decodes `blob` through the game's movie path and the executable side by
+/// side and fails at the first picture that differs.
+fn check_movie(label: &str, blob: &[u8], census: &mut Census) {
+    let scratch = oag_testdata::scratch::dir("movie-ground-truth");
+    let key: String = label
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
+    let mut opened = movie::open(
+        blob,
+        &key,
+        scratch.path(),
+        movie::Extent::Whole,
+        movie::Decode::default(),
+        None,
+    )
+    .unwrap_or_else(|e| panic!("{label}: {e:#}"));
+    let frames = opened
         .frames
         .as_mut()
-        .expect("the movie transcoded; is libaom-av1 missing from this ffmpeg?");
+        .unwrap_or_else(|| panic!("{label}: no picture: {:?}", opened.no_picture_reason));
+    assert_eq!(
+        frames.decoder_label(),
+        movie::libav::LABEL,
+        "{label} is not decoded in process"
+    );
 
-    assert_eq!(frames.len, FRAMES, "the cache holds the frames asked for");
+    let input = scratch.path().join("input");
+    let mut command = Command::new("ffmpeg");
+    command.args(["-hide_banner", "-loglevel", "error", "-nostdin"]);
+    match reference_input(blob) {
+        Input::Whole(bytes) => std::fs::write(&input, bytes),
+        Input::Raw(bytes, format) => {
+            command.args(["-f", format]);
+            std::fs::write(&input, bytes)
+        }
+    }
+    .expect("writing the reference input");
+    let mut child = command
+        .arg("-i")
+        .arg(&input)
+        .args(["-map", "0:v:0", "-fps_mode", "passthrough"])
+        .args(["-pix_fmt", "yuv420p", "-f", "rawvideo", "pipe:1"])
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("running ffmpeg");
+    let mut theirs = std::io::BufReader::new(child.stdout.take().expect("piped"));
 
     let frame_len = frames.luma_len + 2 * frames.chroma_len;
-    let reference = reference_frames(&intro_elementary_stream(&image), frame_len);
-
-    let mut decoded = movie::VideoFrame::default();
-    for index in 0..FRAMES {
-        frames.read_frame(index, &mut decoded).expect("decoding");
-        let want = &reference[index * frame_len..(index + 1) * frame_len];
-        assert_eq!(
-            decoded.bytes.as_slice(),
-            want,
-            "frame {index} differs from what ffmpeg decodes: the transcode is not lossless"
+    let mut want = vec![0u8; frame_len];
+    let mut ours = movie::VideoFrame::default();
+    let mut count = 0;
+    while theirs.read_exact(&mut want).is_ok() {
+        assert!(
+            count < frames.len,
+            "{label}: ffmpeg decodes more than our {} picture(s)",
+            frames.len
         );
+        frames
+            .read_frame(count, &mut ours)
+            .unwrap_or_else(|e| panic!("{label}: {e:#}"));
+        if ours.bytes != want {
+            let differing = ours.bytes.iter().zip(&want).filter(|(a, b)| a != b).count();
+            let largest = ours
+                .bytes
+                .iter()
+                .zip(&want)
+                .map(|(a, b)| a.abs_diff(*b))
+                .max()
+                .unwrap_or(0);
+            panic!(
+                "{label}: picture {count} differs from ffmpeg's in {differing} of {frame_len} \
+                 bytes, by up to {largest}"
+            );
+        }
+        count += 1;
+    }
+    assert!(
+        child.wait().expect("ffmpeg exits").success(),
+        "{label}: ffmpeg failed"
+    );
+    assert_eq!(
+        count, frames.len,
+        "{label}: ffmpeg decodes {count} picture(s) and the game plays {}",
+        frames.len
+    );
+    census.movies += 1;
+    census.pictures += count;
+}
+
+/// Every loose `.PMF` and every `PSMF` entry of every `.wad` on a PSP disc.
+fn walk_psp(image: &str) -> Option<Census> {
+    let image = oag_testdata::image(&format!("data/images/{image}"))?;
+    if !have_ffmpeg() {
+        return None;
+    }
+    let mut disc = oag_disc::DiscImage::open(&image).expect("the disc opens");
+    let entries = disc.entries().expect("the file list").to_vec();
+    let mut census = Census::default();
+    for entry in &entries {
+        let path = entry.path.to_ascii_uppercase();
+        if path.ends_with(".PMF") {
+            let blob = disc.read_entry(entry).expect("reads");
+            check_movie(&entry.path, &blob, &mut census);
+        } else if path.ends_with(".WAD") {
+            let spec = format!("{}:{}", image.display(), entry.path);
+            let mut wad = oag_assets::Archive::open(&spec).expect("opens");
+            for index in 0..wad.directory().entries.len() {
+                if wad.peek(index, 4).expect("peeks").starts_with(b"PSMF") {
+                    let blob = wad.read(index).expect("reads");
+                    check_movie(&format!("{} entry {index}", entry.path), &blob, &mut census);
+                }
+            }
+        }
+    }
+    println!("{census:?}");
+    Some(census)
+}
+
+/// Every `.PSS` and `.IPF` on the PS2 disc.
+fn walk_ps2() -> Option<Census> {
+    let image = oag_testdata::image("data/images/pulse-ps2-eu.chd")?;
+    if !have_ffmpeg() {
+        return None;
+    }
+    let mut disc = oag_disc::DiscImage::open(&image).expect("the disc opens");
+    let entries = disc.entries().expect("the file list").to_vec();
+    let mut census = Census::default();
+    for entry in &entries {
+        let path = entry.path.to_ascii_uppercase();
+        if path.ends_with(".PSS") || path.ends_with(".IPF") {
+            let blob = disc.read_entry(entry).expect("reads");
+            check_movie(&entry.path, &blob, &mut census);
+        }
+    }
+    println!("{census:?}");
+    Some(census)
+}
+
+/// Every movie in the given PSARC archives whose path ends with `extension`.
+fn walk_psarcs(archives: &[PathBuf], extension: &str) -> Census {
+    let mut census = Census::default();
+    for archive in archives {
+        let mut open = oag_assets::psarc::Archive::open_file(archive)
+            .unwrap_or_else(|e| panic!("opening {}: {e}", archive.display()));
+        let mut paths: Vec<String> = open
+            .paths()
+            .iter()
+            .filter(|p| p.to_ascii_lowercase().ends_with(extension))
+            .cloned()
+            .collect();
+        paths.sort();
+        for path in paths {
+            let blob = open.read_path(&path).expect("reads");
+            check_movie(&path, &blob, &mut census);
+        }
+    }
+    println!("{census:?}");
+    census
+}
+
+/// Every `.bik` in HD's seven archives.
+fn walk_hd() -> Option<Census> {
+    let image = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso")?;
+    if !have_ffmpeg() {
+        return None;
+    }
+    let mut census = Census::default();
+    for index in 0..7 {
+        let spec = format!("{}:PS3_GAME/USRDIR/DATA0{index}.PSARC", image.display());
+        let mut open = oag_assets::psarc::Archive::open(&spec).expect("the archive opens");
+        let mut paths: Vec<String> = open
+            .paths()
+            .iter()
+            .filter(|p| p.to_ascii_lowercase().ends_with(".bik"))
+            .cloned()
+            .collect();
+        paths.sort();
+        for path in paths {
+            let blob = open.read_path(&path).expect("reads");
+            check_movie(&format!("DATA0{index} {path}"), &blob, &mut census);
+        }
+    }
+    println!("{census:?}");
+    Some(census)
+}
+
+#[test]
+#[ignore = "needs data/images/ and ffmpeg"]
+fn every_pulse_psp_eu_movie_decodes_as_ffmpeg_does() {
+    if let Some(census) = walk_psp("pulse-psp-eu.chd") {
+        assert_eq!((census.movies, census.pictures), (23, 13840));
+    }
+}
+
+#[test]
+#[ignore = "needs data/images/ and ffmpeg"]
+fn every_pulse_psp_usa_movie_decodes_as_ffmpeg_does() {
+    if let Some(census) = walk_psp("pulse-psp-usa.chd") {
+        assert_eq!((census.movies, census.pictures), (23, 13840));
+    }
+}
+
+#[test]
+#[ignore = "needs data/images/ and ffmpeg"]
+fn every_pure_psp_eu_movie_decodes_as_ffmpeg_does() {
+    if let Some(census) = walk_psp("pure-psp-eu.chd") {
+        assert_eq!((census.movies, census.pictures), (17, 14070));
+    }
+}
+
+#[test]
+#[ignore = "needs data/images/ and ffmpeg"]
+fn every_pure_psp_usa_movie_decodes_as_ffmpeg_does() {
+    if let Some(census) = walk_psp("pure-psp-usa.chd") {
+        assert_eq!((census.movies, census.pictures), (15, 10909));
+    }
+}
+
+#[test]
+#[ignore = "needs data/images/ and ffmpeg"]
+fn every_ps2_movie_decodes_as_ffmpeg_does() {
+    if let Some(census) = walk_ps2() {
+        assert_eq!((census.movies, census.pictures), (4, 2586));
+    }
+}
+
+#[test]
+#[ignore = "needs data/images/ and ffmpeg"]
+fn every_hd_movie_decodes_as_ffmpeg_does() {
+    if let Some(census) = walk_hd() {
+        assert_eq!((census.movies, census.pictures), (37, 12094));
+    }
+}
+
+/// Every `.psarc` of a decrypted 2048 folder: base, patch and DLC.
+fn walk_2048(folder: &str) -> Option<Census> {
+    let root = oag_testdata::exact(&format!("data/extracted/vita/{folder}"))?;
+    if !have_ffmpeg() {
+        return None;
+    }
+    let mut archives = Vec::new();
+    for part in std::fs::read_dir(&root).expect("the folder lists") {
+        let psp2 = part.expect("an entry").path().join("PSP2");
+        let Ok(files) = std::fs::read_dir(&psp2) else {
+            continue;
+        };
+        for file in files {
+            let path = file.expect("an entry").path();
+            if path.extension().is_some_and(|e| e == "psarc") {
+                archives.push(path);
+            }
+        }
+    }
+    archives.sort();
+    Some(walk_psarcs(&archives, ".mp4"))
+}
+
+#[test]
+#[ignore = "needs the decrypted 2048 package and ffmpeg"]
+fn every_2048_eu_movie_decodes_as_ffmpeg_does() {
+    if let Some(census) = walk_2048("PCSF00007") {
+        assert_eq!((census.movies, census.pictures), (26, 20820));
+    }
+}
+
+#[test]
+#[ignore = "needs the decrypted 2048 package and ffmpeg"]
+fn every_2048_usa_movie_decodes_as_ffmpeg_does() {
+    if let Some(census) = walk_2048("PCSA00015") {
+        assert_eq!((census.movies, census.pictures), (27, 23802));
     }
 }
 
