@@ -39,8 +39,9 @@ where a player should not put files (it would break the signature). The official
 mods are the exception the build makes: they sit in `Contents/Resources/mods`, sealed
 into the signature, and `oag_mod::discover::packaged_mods` searches there. Searching
 next to the `.app` instead is not done. `ffmpeg` is looked up on `PATH`, which a
-Finder launch does not inherit from a shell, so the optional intro movies need
-`oag-game` started from a terminal until that is checked. See the
+Finder launch does not inherit from a shell; it is only the fallback decoder and
+the PS2 launcher card's backdrop frame now that `libavcodec` is linked, so a
+Finder launch loses little until that is checked. See the
 [installing guide](../overview/installing.md).
 
 ## How it is built

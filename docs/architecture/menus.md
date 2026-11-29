@@ -1557,7 +1557,8 @@ Five decisions worth having written down:
 - **Always the whole movie**, whatever `--movie-frames` says. Capping a *loop* at
   four frames is not a shorter version of the same thing; it is a stutter.
 - **Absent is an ordinary outcome.** A source that does not carry it,
-  `--no-video`, or a missing `ffmpeg` all end with no backdrop, and the menus
+  `--no-video`, or no decoder at all (`libavcodec` refusing and no `ffmpeg`)
+  all end with no backdrop, and the menus
   draw on black exactly as they did before this existed. The renderer is built
   **without** the video pipeline there, because building it and never filling it
   draws a green rectangle rather than nothing.

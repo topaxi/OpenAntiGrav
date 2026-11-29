@@ -523,8 +523,8 @@ fn the_decoded_geometry_matches_the_psmf_header() {
     assert_eq!(frames.luma_len, (movie.width * movie.height) as usize);
 }
 
-/// Decodes `blob` through the `ffmpeg` pipe ([`movie::child`], what MSVC and
-/// macOS play with) and in process, and fails at the first picture that
+/// Decodes `blob` through the `ffmpeg` pipe ([`movie::child`], the fallback
+/// for a movie `libav` refuses) and in process, and fails at the first picture that
 /// differs; then rewinds the pipe from its end, as a looping movie does.
 fn check_pipe(label: &str, blob: &[u8]) -> usize {
     let scratch = oag_testdata::scratch::dir("movie-pipe");
