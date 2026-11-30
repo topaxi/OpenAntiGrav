@@ -13,6 +13,7 @@ use crate::app::race_stage::endrace::{
 };
 use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::race_stage::hd_loyalty::{HdRace, hd_award};
+use crate::app::run_context::Origin;
 use crate::app::stage::Stage;
 
 use super::Session;
@@ -650,8 +651,20 @@ impl Session {
     /// The shared half of `RETURN TO GRID`/`RETURN TO MENU`: hands the
     /// window back to the menus, the same way `Session::escape` does for a
     /// live race - see that function's own doc on why a *finished* race is
-    /// discarded rather than parked.
+    /// discarded rather than parked. A race off the 2048 map lands on the map
+    /// (`Session::open_menus_from`).
     pub(super) fn leave_finished_race(&mut self) {
+        let origin = match self.stack.top() {
+            Stage::Race(stage) => stage.run.origin,
+            _ => None,
+        };
+        // A watch's own origin (REPLAYS, the end menu) is the viewer's to follow.
+        self.leave_race(origin.filter(|origin| *origin == Origin::CampaignMap));
+    }
+
+    /// [`Self::leave_finished_race`] with where to land, for a race already off the stack
+    /// (the pause menu's QUIT).
+    pub(super) fn leave_race(&mut self, origin: Option<Origin>) {
         // A multiplayer race that was not the campaign's lands back on the RACE page with the
         // same people seated (`Session::reenter_multiplayer`): change the track, race again.
         let multiplayer = matches!(
@@ -663,7 +676,7 @@ impl Session {
         self.audio.pause_race_music();
         self.save_race_music();
         self.audio.stop_race_sfx();
-        if let Err(error) = self.open_menus() {
+        if let Err(error) = self.open_menus_from(origin) {
             log::error!("cannot return to the menus: {error:#}");
             self.quit = true;
         } else if multiplayer {

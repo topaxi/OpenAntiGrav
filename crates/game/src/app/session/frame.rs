@@ -9,7 +9,6 @@ use crate::{records, report};
 use oag_display::display;
 use oag_display::space::Space;
 use oag_gameplay::input::Button;
-use oag_physics::pilot_assist::Level;
 use oag_raceplay as race;
 use oag_ui::frontend::{self};
 
@@ -214,46 +213,14 @@ impl Session {
         {
             self.launched = true;
             debug!("{}: opening the menus", frontend::states::LAUNCH_GAME);
-            // Wipeout 2048's own Team/Options screens, read the same "only
-            // if the player actually touched it" way the language above is -
-            // `None` on every title without a touch front end, and on this
-            // one until `Home`'s own tiles are visited at all. Applied
-            // before `open_menus` below, which is what seeds the RACE and a mod's race
-            // pages' own TEAM row and the Team screen's campaign-launch
-            // team from `settings.race.team`/`variant` - after it, the row
-            // would already be built off the untouched value. See
-            // `oag_ui::frontend::team`'s and `::options2048`'s own module
-            // docs for what each of these carries and why the rest (skin,
-            // motion sensor) is drawn and not read here.
-            if let Stage::Frontend(stage) = self.stack.top() {
-                if let Some((team, variant)) = stage.frontend.team_choice() {
-                    self.settings.race.pick_team(team);
-                    self.settings.race.variant = variant.to_string();
-                }
-                if let Some(index) = stage.frontend.camera_choice() {
-                    self.settings.graphics.camera_view = match index {
-                        0 => display::CameraView::Close,
-                        2 => display::CameraView::Internal,
-                        _ => display::CameraView::Far,
-                    };
-                }
-                // `OptionsPilot`'s list is `FE_OFF`, `FE_NORMAL`, `FE_SUPER`.
-                if let Some(index) = stage.frontend.pilot_choice() {
-                    self.settings.controls.pilot_assist = match index {
-                        0 => Level::Off,
-                        1 => Level::Normal,
-                        _ => Level::Extreme,
-                    };
-                }
-                if let Some(percent) = stage.frontend.music_choice() {
-                    self.settings.audio.music_volume =
-                        oag_sound::Volume::try_from(percent).unwrap_or_default();
-                }
-                if let Some(percent) = stage.frontend.sfx_choice() {
-                    self.settings.audio.sfx_volume =
-                        oag_sound::Volume::try_from(percent).unwrap_or_default();
-                }
-            }
+            // Wipeout 2048's own Team/Options screens. Applied before `open_menus`
+            // below, which is what seeds the RACE and a mod's race pages' own TEAM
+            // row and the Team screen's campaign-launch team from
+            // `settings.race.team`/`variant` - after it, the row would already be
+            // built off the untouched value. See `oag_ui::frontend::team`'s and
+            // `::options2048`'s own module docs for what each of these carries and
+            // why the rest (skin, motion sensor) is drawn and not read here.
+            self.apply_front_end_choices();
             // What Wipeout 2048's own front end asked for, if it was that
             // title: its `Launch 2048` carries a request where every other
             // title's `Launch Game` opens the menus and stops. See

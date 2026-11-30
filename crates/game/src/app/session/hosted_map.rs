@@ -1,4 +1,5 @@
-//! The 2048 campaign map, opened from a title's own menus.
+//! The 2048 campaign map over the menus: opened from a title's own menus, and
+//! returned to when an event launched off a map ends.
 //!
 //! Omega's `Campaign Selection` offers 2048 beside HD and Fury; choosing it
 //! pushes over the menus and shows the same `oag_ui::frontend::Frontend` map Vita
@@ -6,17 +7,33 @@
 //! Back returns to the chooser with 2048 still selected, and an event
 //! launched from the map starts its race through [`Session::follow_launch`],
 //! as 2048's own does.
+//!
+//! The map an event launched from is kept ([`ParkedMap`]) while the race runs,
+//! and pushed back over the menus when its run ends
+//! (`docs/ui/endrace-2048.md`, "Back to the campaign map"). On 2048 it is the
+//! booted front end itself, so the map's Back, its screens and its tier maps
+//! are the ones the player left.
 
 use log::{debug, warn};
+use oag_physics::pilot_assist::Level;
 
 use crate::boot;
 use crate::records;
+use oag_display::display;
+use oag_ui::frontend::{EarnedTier, Frontend, Launch};
 
 use crate::app::frontend_stage::FrontendStage;
 use crate::app::stage::Stage;
 
 use super::Session;
 use super::menus::combine_variant;
+
+/// The map an event was launched from, kept while its race runs.
+pub(crate) struct ParkedMap {
+    stage: Box<FrontendStage>,
+    /// It stood over the campaign screen (Omega's chooser), which is opened under it again.
+    over_screen: bool,
+}
 
 impl Session {
     /// Shows the campaign map over the menus.
@@ -75,16 +92,159 @@ impl Session {
         );
     }
 
+    /// Keeps `gone`, a stage just taken off the screen, if it is a map an event was launched
+    /// from. Its movies are dropped; the map draws none.
+    pub(crate) fn park_campaign_map(&mut self, gone: Stage, over_screen: bool) {
+        let Stage::Frontend(mut stage) = gone else {
+            return;
+        };
+        if !stage.frontend.is_finished()
+            || !matches!(
+                stage.frontend.launch(),
+                Some(Launch::Event(_) | Launch::Cell(_))
+            )
+        {
+            return;
+        }
+        stage.feed = None;
+        stage.pending.clear();
+        stage.held_backdrop = None;
+        stage.backdrop_in_planes = false;
+        self.parked_map = Some(ParkedMap { stage, over_screen });
+    }
+
+    /// Pushes the parked map over the menus just opened, on the event last raced and with the
+    /// profile's medals and unlocks as they now stand. A no-op with no map parked, which
+    /// leaves the menus.
+    pub(crate) fn show_campaign_map(&mut self) {
+        let Some(ParkedMap {
+            mut stage,
+            over_screen,
+        }) = self.parked_map.take()
+        else {
+            warn!("no campaign map is kept - staying on the menus");
+            return;
+        };
+        let Some((title, platform)) = self
+            .shell
+            .as_ref()
+            .map(|shell| (shell.title, shell.platform))
+        else {
+            return;
+        };
+        if over_screen {
+            self.open_campaign();
+        }
+        stage.frontend.return_to_map();
+        self.refresh_map_progress(&mut stage.frontend, title, platform);
+        debug!("{}: back on the campaign map", title.name);
+        self.stack.push(Stage::Frontend(stage), None);
+    }
+
+    /// Folds the profile into a map about to be shown: medals, the event the cursor opens on,
+    /// XP reveals, downloadable tiers' locks and the craft a launch would fly.
+    pub(crate) fn refresh_map_progress(
+        &self,
+        frontend: &mut Frontend,
+        title: &'static oag_title::Title,
+        platform: oag_disc::Platform,
+    ) {
+        let title_name = records::campaign_title(title, platform);
+        frontend.refresh_campaign_progress(|name| {
+            self.records
+                .campaign_medal(&title_name, name)
+                .and_then(|row| row.best_medal)
+                .map(|medal| match medal {
+                    records::Medal::Gold => EarnedTier::Elite,
+                    records::Medal::Silver | records::Medal::Bronze => EarnedTier::Pass,
+                })
+        });
+        // The map opens on the event last started, as the other campaigns reopen where they
+        // were left. A name the map no longer lists leaves it on its default.
+        if let Some(name) = self.records.campaign_cursor(&title_name).grid {
+            frontend.select_campaign_event(&name);
+        }
+        if let Some(race_options) = &self.race_options {
+            boot::reveals2048::refresh(frontend, &race_options.source, &self.records, &title_name);
+            boot::tiers2048::refresh_locks(
+                frontend,
+                title,
+                &race_options.source,
+                &self.records,
+                &title_name,
+            );
+        }
+        // What a launch off the map would fly before the player ever
+        // touches `Team` this session - see `oag_ui::frontend::campaign_map`'s
+        // own `CampaignMap::craft_seed` doc for why a restricted event's own
+        // launch gate needs this at all. `combine_variant`'s own warning is
+        // dropped rather than logged: an unrecognised `settings.race.team`
+        // is the same "racing the first one it does offer" case the RACE
+        // page already accepts silently at boot, and this is only ever a
+        // fallback the player's own `Team` choice overrides the moment they
+        // touch it.
+        frontend.seed_craft(
+            combine_variant(title, &self.settings.race.team, &self.settings.race.variant).0,
+        );
+    }
+
+    /// Takes Wipeout 2048's own Team and Options choices off its front end into the settings,
+    /// "only if the player actually touched it": each is `None` until then, on every title
+    /// without a touch front end too. Returns whether any was taken, which leaves menus
+    /// already built showing the old values.
+    pub(crate) fn apply_front_end_choices(&mut self) -> bool {
+        let Stage::Frontend(stage) = self.stack.top() else {
+            return false;
+        };
+        let mut taken = false;
+        if let Some((team, variant)) = stage.frontend.team_choice() {
+            self.settings.race.pick_team(team);
+            self.settings.race.variant = variant.to_string();
+            taken = true;
+        }
+        if let Some(index) = stage.frontend.camera_choice() {
+            self.settings.graphics.camera_view = match index {
+                0 => display::CameraView::Close,
+                2 => display::CameraView::Internal,
+                _ => display::CameraView::Far,
+            };
+            taken = true;
+        }
+        // `OptionsPilot`'s list is `FE_OFF`, `FE_NORMAL`, `FE_SUPER`.
+        if let Some(index) = stage.frontend.pilot_choice() {
+            self.settings.controls.pilot_assist = match index {
+                0 => Level::Off,
+                1 => Level::Normal,
+                _ => Level::Extreme,
+            };
+            taken = true;
+        }
+        if let Some(percent) = stage.frontend.music_choice() {
+            self.settings.audio.music_volume =
+                oag_sound::Volume::try_from(percent).unwrap_or_default();
+            taken = true;
+        }
+        if let Some(percent) = stage.frontend.sfx_choice() {
+            self.settings.audio.sfx_volume =
+                oag_sound::Volume::try_from(percent).unwrap_or_default();
+            taken = true;
+        }
+        taken
+    }
+
     /// Hands the window back to the menus when the map was backed out of or
-    /// launched an event; a no-op while no map is open.
+    /// launched an event (or, on a map returned to, a tile off its mode grid); a no-op while
+    /// no map is open.
     pub(crate) fn poll_hosted_map(&mut self) {
         let Stage::Frontend(stage) = self.stack.top() else {
             return;
         };
         // Over the menus, or over the campaign screen that opened it.
-        if !matches!(self.stack.below(1), Some(Stage::Menu(_) | Stage::Screen(_))) {
-            return;
-        }
+        let over_screen = match self.stack.below(1) {
+            Some(Stage::Menu(_)) => false,
+            Some(Stage::Screen(_)) => true,
+            _ => return,
+        };
         let mut card = None;
         let launch = if stage.frontend.is_finished() {
             card = stage.frontend.launched_card();
@@ -94,8 +254,18 @@ impl Session {
         } else {
             return;
         };
-        self.pop_activity();
+        let chose = self.apply_front_end_choices();
+        if let Some(gone) = self.pop_activity() {
+            self.park_campaign_map(gone, over_screen);
+        }
         if let Some(launch) = launch {
+            // A tile's page is of menus built before the choices: build them again.
+            if chose
+                && matches!(launch, Some(Launch::Page(_)))
+                && let Err(e) = self.open_menus()
+            {
+                warn!("cannot rebuild the menus: {e:#}");
+            }
             self.follow_launch(launch, card);
         }
     }

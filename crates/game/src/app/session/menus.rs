@@ -150,7 +150,7 @@ impl Session {
     }
 
     /// [`Self::open_menus`] for a run that ended: one whose origin is the REPLAYS page lands on
-    /// it (ADR-0099, decision 1).
+    /// it, and one off the 2048 map on the map (ADR-0099, decision 1).
     pub(crate) fn open_menus_from(&mut self, origin: Option<Origin>) -> Result<()> {
         // Whatever opens the menus ends photo mode, so a race parked behind them is not held by it.
         self.leave_photo();
@@ -390,7 +390,10 @@ impl Session {
         if pauses {
             self.stack.push(menus, run);
         } else if whole {
-            drop(self.stack.replace_all(menus, run));
+            for gone in self.stack.replace_all(menus, run) {
+                // The booted 2048 front end a map event leaves through.
+                self.park_campaign_map(gone, false);
+            }
         } else {
             drop(self.stack.replace(menus, run));
         }
@@ -407,6 +410,9 @@ impl Session {
             && let Some(stage) = self.stack.menus_mut()
         {
             stage.menu.push(crate::replays::page::PAGE);
+        }
+        if origin == Some(Origin::CampaignMap) {
+            self.show_campaign_map();
         }
         // An online race that ended lands back in its room.
         self.online_menus_opened();
