@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-11-30
-summary: "Open: hillside one-process frames, mesh census read count, and the drive demo --demo question for the maintainer"
+summary: "Open: mesh census read count, the fixed cost of a spawned oag-game, and the drive demo --demo question for the maintainer"
 categories: [tooling]
 size: S (30)
 difficulty: easy (30)
@@ -60,21 +60,40 @@ times ten (the share leaves its band), the opponents' branch of
 forced to one there (the two-person test only), and the inherited `<StartBoost>`
 line reworded.
 
-## Open
+## Row 5: landed
 
-5. **`crates/game/tests/hillside_rain_frame_ground_truth.rs::the_final_lap_frame_is_greyer_darker_and_flareless_and_an_earlier_one_is_untouched`** (19.0 s)
-   - Unread work: `frame` (line 107) runs one `oag-game` process per call. Lines
-     160 and 165 call it at 6,000 and 9,000 ticks for each of two mods. The
-     6,000-tick run is a prefix of the 9,000-tick run (same mod, deterministic),
-     so 12,000 of the 30,000 drawn ticks repeat work.
-   - Change: one process per mod that writes both screenshots. The
-     `replay_viewer_ground_truth` test already takes several screenshots in one
-     `--drive` script (`screenshot DIR/...`), so this may be test-side only. It is
-     unverified whether a `--drive` script can reach the hillside track, which the
-     test sets with `--track-file` and `--race`.
-   - Saving: estimate 6 to 8 CPU-s (40 % of the drawn ticks).
-   - Check: `early_on == early_off` and the three sky and flare assertions read the
-     same bytes. Print both frame hashes before and after.
+`hillside_rain_frame_ground_truth` runs one `oag-game` per mod: a `--drive`
+script launches the race through our menus with `--track-file` and `--seed`
+(without the seed a menu launch draws its own race and the tick 6,000 frames
+differ), and shoots ticks 6,000 and 9,000. Assertions unchanged. Measured
+2026-11-30, the two test binaries spawning the same `oag-game`, `perf stat -e
+instructions:u,task-clock <binary> --ignored --exact <test>`, three
+interleaved rounds each, medians, one-minute load average 2.7 to 4.3:
+
+| | before (4 processes) | after (2 processes) |
+| --- | --- | --- |
+| user instructions | 125.3 G | 77.2 G |
+| user CPU | 9.77 s | 7.04 s |
+| wall, test alone | 9.78 s | 7.64 s |
+
+The row's premise was wrong: `--screenshot` draws one frame, so the 6,000 shared
+ticks were simulation only (about 3 G a process). The saving is two process
+loads, less what the front end adds to each drive.
+
+- Drive frames are not byte-equal to the old `--race` ones: at most 0.1 % of
+  pixels differ by more than 8 of 255 in any channel (many more by less in the
+  rain frame), so the printed values moved: sky saturation 0.202 to 0.087 (was
+  0.088), luminance 0.752 to 0.545 (was 0.544), flare patch 0.433 to 0.229 (was
+  0.236).
+- It still fails when its claim breaks (temporary edits, reverted): `sky_grey`
+  forced to 0 ("the sky greys"), `set-sun`'s alpha scale skipped ("the sky
+  darkens"), the sky greyed whenever a module is loaded ("a lap before the final
+  one differs"), and `--seed` removed (the same).
+- The race depends on the working directory: from the repository root the game
+  finds `data/cache/dlc` and the field changes. The test runs from
+  `crates/game`, where it does not, as the old route did.
+
+## Open
 
 6. **`crates/mesh/tests/omega_normal_map_ground_truth.rs::omega_circuits_bind_the_normal_map_their_programs_decode`** (60.8 s), with `psp2_twin_blend_ground_truth` (30.2 s) and `omega_transparency_ground_truth` (27.9 s and 26.4 s)
    - Unread work: each `psp2::build` gets a closure that calls `read_path` on each
@@ -106,6 +125,14 @@ line reworded.
      `page=main`.
    - Saving: estimate 8 to 12 CPU-s.
    - Check: a maintainer decision, then the same assertions.
+
+8. **The fixed cost of a spawned debug `oag-game`**
+   - A `--race --screenshot` of Hillside on Pulse costs 28.1 G user instructions
+     and 2.1 s at `--ticks 1`, against 33.5 G and 2.7 s at `--ticks 9000`
+     (measured 2026-11-30, load average 7 to 15). Every test in the `gpu-vram`
+     group pays the load once per process.
+   - Unprofiled. Measure with `perf record` on one run before choosing a lever.
+   - Saving: unknown (confidence 20).
 
 ## Checked, no cut (so nobody re-looks)
 
@@ -161,13 +188,11 @@ line reworded.
 - Per test, alone: `perf stat -r 3 -e instructions:u,task-clock <test binary>
   --ignored --exact <name>` from the crate's directory, with the load average
   recorded. Instructions hold still under load; wall time does not.
-- For the hillside and drive rows, count drawn ticks per run before and after, then
-  time the test.
-- Gate: `just test-data-affected` with the assertion unchanged. A change to
-  `oag-game` (hillside, if it needs a CLI change) needs `just gate-affected`.
+- For the drive row, count ticks per run before and after, then time the test.
+- Gate: `just test-data-affected` with the assertion unchanged.
 
 ## Next Steps
 
-1. Check: whether the hillside test can run as a `--drive` script (row 5).
-2. Count the mesh census reads (row 6) under the memory cap before any memo.
-3. Maintainer: whether the drive test may enter its demo with `--demo` (row 7).
+1. Count the mesh census reads (row 6) under the memory cap before any memo.
+2. Maintainer: whether the drive test may enter its demo with `--demo` (row 7).
+3. Profile the load of one spawned `oag-game` (row 8).
