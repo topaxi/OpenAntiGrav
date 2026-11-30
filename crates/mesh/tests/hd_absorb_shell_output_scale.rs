@@ -80,5 +80,8 @@ fn on_hds_encoded_store_the_shell_tap_is_decoded_on_fetch() {
     let encoded = at(SceneStore::Encoded);
     assert!((encoded - 0.362).abs() < 0.01, "HD's store: {encoded}");
     let computed = at(SceneStore::Computed);
-    assert!((computed - 0.251).abs() < 0.01, "a computed store: {computed}");
+    assert!(
+        (computed - 0.251).abs() < 0.01,
+        "a computed store: {computed}"
+    );
 }
