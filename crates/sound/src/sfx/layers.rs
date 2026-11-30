@@ -444,7 +444,8 @@ pub struct Program {
 
 /// `name` as a [`Program`], when the title runs on the PSP or PS3 tick, the
 /// list is one a runner of that layout runs and every waveform it keys on
-/// decodes and pans.
+/// decodes and pans. `variables` are the four cue variables an HD list starts
+/// with; the PSP's list takes none.
 ///
 /// # Errors
 ///
@@ -453,17 +454,16 @@ pub(super) fn program(
     bank: &Bank,
     name: &str,
     tick: SequenceTick,
+    variables: [i8; 4],
 ) -> anyhow::Result<Option<Program>> {
     // The runner's semantics are Pulse PSP's (PS2 lends its tick, as the
     // timelines do) and HD's PS3 build's. A title on another tick keeps the
     // one-shot path.
     let (model, rear) = match tick {
         SequenceTick::Psp => (WalkModel::default(), RearPan::Front),
-        // HD starts these with no variable block, or on a projectile's emitter,
-        // which sets none, so all four read zero.
         SequenceTick::Ps3 => (
             WalkModel {
-                cue_variables: Some([0; 4]),
+                cue_variables: Some(variables),
                 ..WalkModel::default()
             },
             RearPan::Fold,
@@ -499,7 +499,8 @@ pub(super) fn program(
         });
         layers.insert(grain.sound.command, layer);
     }
-    let panned = rear == RearPan::Fold && layers.values().any(|l| l.angle != 0);
+    let panned =
+        rear == RearPan::Fold && (runner.modulates_pan() || layers.values().any(|l| l.angle != 0));
     Ok(Some(Program {
         runner,
         layers,

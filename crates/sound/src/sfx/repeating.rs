@@ -2,7 +2,8 @@
 //!
 //! `~BLOWUP` re-keys a waveform on a loop while the explosion holds
 //! the handler, and `~ROCKLOCK` beeps at the tempo a cue parameter picks; HD's
-//! `~AUTOPILOT` and travel loops do the same over a longer list. All stop only
+//! `~AUTOPILOT` and travel loops do the same over a longer list, and HD's
+//! `~SHIELD` and `~LEACHATTACH` keep modulating after theirs ends. All stop only
 //! when the game releases the handle, so none is a finite
 //! [`Timeline`](super::layers::Timeline). [`Playing`] drives the list's
 //! [`Runner`](oag_formats::sblk::runner::Runner) from the simulation tick and
@@ -40,6 +41,10 @@ pub struct Playing {
     at: Where,
     /// The handler's bend the live voices were last set to.
     bend: i16,
+    /// The pan offset and level the live voices were last set to, which a
+    /// modulator moves.
+    pan_offset: i32,
+    level: f32,
     keyed: usize,
 }
 
@@ -47,14 +52,32 @@ impl Playing {
     /// Opens `program` and runs its zero-delay prefix, as `Scream_StartSound`
     /// does before it hands the handle back.
     pub fn open(program: &Program, mixer: &mut Mixer, bus: Bus, at: Where, rng: &mut Rng) -> Self {
+        Self::open_with(program, mixer, bus, at, rng, None)
+    }
+
+    /// [`Self::open`] with `severity` as cue variable 0, where the caller's
+    /// emitter holds one: the list may branch on it before it keys anything.
+    pub fn open_with(
+        program: &Program,
+        mixer: &mut Mixer,
+        bus: Bus,
+        at: Where,
+        rng: &mut Rng,
+        severity: Option<i8>,
+    ) -> Self {
         let mut playing = Self {
             program: program.clone(),
             now: 0.0,
             voices: Vec::new(),
             at,
             bend: 0,
+            pan_offset: 0,
+            level: 1.0,
             keyed: 0,
         };
+        if let Some(severity) = severity {
+            playing.set_parameter(0, severity);
+        }
         let grains = playing.program.runner.start(&mut || rng.next_u32());
         playing.key(grains, 0.0, mixer, bus, at);
         playing
@@ -64,11 +87,37 @@ impl Playing {
     /// emitter, as the original's emitter update does for a held cue.
     pub fn place(&mut self, mixer: &mut Mixer, at: Where) {
         self.at = at;
+        self.refresh(mixer);
+    }
+
+    /// Writes the handle's gain, pan and front onto every live voice.
+    fn refresh(&self, mixer: &mut Mixer) {
+        let at = self.at;
         for voice in &self.voices {
-            mixer.set_gain(voice.id, at.gain);
-            mixer.set_pan(voice.id, pan_for(at, voice.angle, voice.panned, voice.rear));
+            mixer.set_gain(voice.id, at.gain * self.level);
+            let angle = voice.angle + self.pan_offset;
+            mixer.set_pan(voice.id, pan_for(at, angle, voice.panned, voice.rear));
             mixer.set_front(voice.id, at.front);
         }
+    }
+
+    /// Whether any voice the list has keyed is still sounding.
+    #[must_use]
+    pub fn is_sounding(&self, mixer: &Mixer) -> bool {
+        self.voices.iter().any(|v| mixer.is_playing(v.id))
+    }
+
+    /// The degrees a modulator adds to the voices' pan, and the gain it takes
+    /// them to.
+    #[must_use]
+    pub fn modulation(&self) -> (i32, f32) {
+        (self.pan_offset, self.level)
+    }
+
+    /// Where the handle was last heard.
+    #[must_use]
+    pub fn at(&self) -> Where {
+        self.at
     }
 
     /// The handler's bend as the list has left it.
@@ -97,7 +146,7 @@ impl Playing {
         loop {
             let next =
                 f64::from(self.program.runner.tick_count() + 1) / self.program.ticks_per_second;
-            if next >= end || self.program.runner.ended() {
+            if next >= end || !self.program.runner.live() {
                 break;
             }
             let grains = self.program.runner.tick(&mut || rng.next_u32());
@@ -144,6 +193,15 @@ impl Playing {
                 mixer.set_pitch(voice.id, bend_pitch(f32::from(bend), down, up));
             }
         }
+        let modulation = (
+            self.program.runner.pan_offset(),
+            self.program.runner.level(),
+        );
+        if modulation != self.modulation() {
+            (self.pan_offset, self.level) = modulation;
+            self.at = at;
+            self.refresh(mixer);
+        }
         let panned = self.program.panned || grains.iter().any(|g| g.angle != 0);
         for grain in &grains {
             let Some(layer) = self.program.layers.get(&grain.sound.command) else {
@@ -154,11 +212,15 @@ impl Playing {
                 sound: layer.sound.clone(),
                 looping: layer.looping,
                 delay: offset,
-                angle: layer.angle,
+                angle: layer.angle + self.pan_offset,
                 rear: layer.rear,
                 pitch: bend_pitch(f32::from(bend), range.0, range.1),
             };
-            let ids = start_panned(mixer, std::slice::from_ref(&voice), bus, at, panned);
+            let heard = Where {
+                gain: at.gain * self.level,
+                ..at
+            };
+            let ids = start_panned(mixer, std::slice::from_ref(&voice), bus, heard, panned);
             self.keyed += 1;
             self.voices.extend(ids.into_iter().map(|id| Live {
                 id,
@@ -171,11 +233,12 @@ impl Playing {
     }
 }
 
-/// The race's open unplaced handles: the explosion, the lock-on tone and the
-/// Autopilot. Each drive method returns whether a program played the cue, so a
-/// title with none keeps its caller's one-shot path.
+/// The race's open unplaced handles: the explosion, the lock-on tone, the
+/// Autopilot and the player's shield. Each drive method returns whether a
+/// program played the cue, so a title with none keeps its caller's one-shot path.
 #[derive(Default)]
 pub struct Held {
+    shield: Option<Playing>,
     blowup: Option<Playing>,
     lock: Option<Playing>,
     autopilot: Option<Playing>,
@@ -184,6 +247,39 @@ pub struct Held {
 pub(super) const TICK_SECONDS: f64 = 1.0 / super::super::TICK_HZ as f64;
 
 impl Held {
+    /// `~SHIELD`: opened when the player's shield comes up and released when it
+    /// drops. HD plays it on the craft's emitter (`Craft_ActivateShield`); this
+    /// port plays the player's dry. See [`Cue::Shield`].
+    pub fn drive_shield(
+        &mut self,
+        up: bool,
+        banks: &Banks,
+        mixer: &mut Mixer,
+        rng: &mut Rng,
+    ) -> bool {
+        let Some(program) = banks.program(Cue::Shield) else {
+            return false;
+        };
+        let bus = Cue::Shield.bus();
+        match (up, self.shield.is_some()) {
+            (true, false) => {
+                self.shield = Some(Playing::open(program, mixer, bus, Where::DRY, rng));
+                log::trace!("sfx: held Shield opened, running its list");
+            }
+            (false, true) => {
+                if let Some(playing) = self.shield.take() {
+                    log::trace!("sfx: held Shield released");
+                    playing.release(mixer, bus, rng);
+                }
+            }
+            _ => {}
+        }
+        if let Some(playing) = &mut self.shield {
+            playing.advance(TICK_SECONDS, mixer, bus, Where::DRY, rng);
+        }
+        true
+    }
+
     /// `~BLOWUP`: opened when the player's craft starts exploding, re-keying its
     /// list until it ends. See [`Cue::Blowup`].
     pub fn drive_blowup(
@@ -282,7 +378,12 @@ impl Held {
 
     /// Releases every open handle, on leaving the race.
     pub fn stop_all(&mut self, mixer: &mut Mixer) {
-        let open = [self.blowup.take(), self.lock.take(), self.autopilot.take()];
+        let open = [
+            self.shield.take(),
+            self.blowup.take(),
+            self.lock.take(),
+            self.autopilot.take(),
+        ];
         for playing in open.into_iter().flatten() {
             playing.stop(mixer);
         }

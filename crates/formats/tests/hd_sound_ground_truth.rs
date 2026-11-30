@@ -305,12 +305,17 @@ fn weapons_bank(iso: &Path) -> Vec<u8> {
 }
 
 fn hd_runner(blob: &[u8], name: &str) -> sblk::runner::Runner {
+    hd_runner_at(blob, name, [0; 4])
+}
+
+/// `name`'s runner under the four cue variables it is started with.
+fn hd_runner_at(blob: &[u8], name: &str, variables: [i8; 4]) -> sblk::runner::Runner {
     let bank = Bank::parse(blob).expect("weapons.bnk parses");
     let cue = bank.cue_named(name).expect("named");
     bank.cue_runner_modelled(
         &cue,
         sblk::timeline::WalkModel {
-            cue_variables: Some([0; 4]),
+            cue_variables: Some(variables),
             ..sblk::timeline::WalkModel::default()
         },
     )
@@ -371,6 +376,10 @@ fn hd_s_blowup_and_rocklock_run_their_lists() {
 
     hd_s_autopilot_runs_its_list_and_releases_its_tail(&blob);
     hd_s_travel_lists_run_and_bend(&blob);
+    hd_s_shield_sweeps_its_pan_after_its_list_has_ended(&blob);
+    hd_s_leach_attach_picks_its_modulators_by_variable_zero(&blob);
+    hd_s_missile_loop_bends_at_random_and_its_pair_re_keys(&blob);
+    hd_s_destroyed_loop_drops_its_level_at_random(&blob);
 }
 
 /// `~AUTOPILOT`: three one-shots and a loop at 90 degrees at once, the 270
@@ -437,4 +446,125 @@ fn hd_s_travel_lists_run_and_bend(blob: &[u8]) {
         assert_eq!(ticks, vec![0, 0, 2, 33, 35, 66, 68], "{name}");
         assert!(cue.release(&mut || 0).is_empty(), "{name}");
     }
+}
+
+/// `(tick, pan angle)` of every key-on of the first `ticks` master ticks, with
+/// the variables the runner was built under.
+fn keys_of(
+    runner: &mut sblk::runner::Runner,
+    ticks: u32,
+    rand: &mut dyn FnMut() -> u32,
+) -> Vec<(u32, i32)> {
+    let mut got = runner.start(rand);
+    for _ in 0..ticks {
+        got.extend(runner.tick(rand));
+    }
+    got.into_iter().map(|g| (g.tick, g.angle)).collect()
+}
+
+/// `~SHIELD` (`docs/ghidra/functions/ps3-hdfury-eu/cue-variables.md`,
+/// "Modulators (`0x04`)"): variable 2 picks the block; the player's (1) keys
+/// three loops at once and ends, and its inverted pan modulator runs on over
+/// 400 ticks. Another craft's keys two, unmodulated.
+fn hd_s_shield_sweeps_its_pan_after_its_list_has_ended(blob: &[u8]) {
+    let mut player = hd_runner_at(blob, "~SHIELD", [0, 0, 1, 0]);
+    assert!(player.modulates_pan());
+    assert_eq!(
+        keys_of(&mut player, 0, &mut || 0),
+        vec![(0, 0), (0, 300), (0, 60)]
+    );
+    assert!(player.ended() && player.live());
+    assert_eq!(
+        player.pan_offset(),
+        -180,
+        "the inverted record, which replaced the first"
+    );
+    let mut at = Vec::new();
+    for _ in 0..400 {
+        assert!(player.tick(&mut || 0).is_empty());
+        at.push(player.pan_offset());
+    }
+    assert!(at[199] >= 179, "half a period on: {}", at[199]);
+    assert!(at[399] <= -179, "a whole period on: {}", at[399]);
+    assert_eq!(player.level(), 1.0);
+
+    let mut other = hd_runner_at(blob, "~SHIELD", [0, 0, 2, 0]);
+    assert_eq!(keys_of(&mut other, 50, &mut || 0), vec![(0, 0), (0, 0)]);
+    assert_eq!(other.pan_offset(), 0);
+    assert!(!other.live(), "no modulator on another craft's block");
+}
+
+/// `~LEACHATTACH`: variable 0 is 2 for the volume tremolo, else a pair of pan
+/// modulators of which the second, inverted, wins.
+fn hd_s_leach_attach_picks_its_modulators_by_variable_zero(blob: &[u8]) {
+    let mut swept = hd_runner_at(blob, "~LEACHATTACH", [0; 4]);
+    assert_eq!(
+        keys_of(&mut swept, 40, &mut || 0),
+        vec![(0, 30), (15, 330), (15, 30), (30, 330)]
+    );
+    assert!(swept.pan_offset() < 0, "{}", swept.pan_offset());
+    assert_eq!(swept.level(), 1.0);
+
+    let mut tremolo = hd_runner_at(blob, "~LEACHATTACH", [2, 0, 0, 0]);
+    let mut keys = tremolo.start(&mut || 0);
+    let mut levels = vec![tremolo.level()];
+    for _ in 0..60 {
+        keys.extend(tremolo.tick(&mut || 0));
+        levels.push(tremolo.level());
+    }
+    let at: Vec<(u32, i32)> = keys.iter().map(|g| (g.tick, g.angle)).collect();
+    assert_eq!(at, vec![(0, 30), (15, 0), (30, 330)]);
+    assert_eq!(tremolo.pan_offset(), 0);
+    let low = levels.iter().copied().fold(1.0_f32, f32::min);
+    // Range 55 of a cue volume of 110, through the squared level law.
+    assert!((low - 0.25).abs() < 0.01, "{low}");
+    assert!(
+        levels.windows(2).filter(|w| w[1] > w[0]).count() > 5,
+        "it comes back"
+    );
+}
+
+/// `~MISSILETVL`: a random bend of +/-3263 held for half a period each, over a
+/// loop and a pair re-keyed every 33 ticks.
+fn hd_s_missile_loop_bends_at_random_and_its_pair_re_keys(blob: &[u8]) {
+    let mut missile = hd_runner_at(blob, "~MISSILETVL", [0; 4]);
+    let mut seed = 7_u32;
+    let mut rand = move || {
+        seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+        seed >> 16
+    };
+    let mut keys = missile.start(&mut rand);
+    let mut bends = std::collections::BTreeSet::new();
+    for _ in 0..600 {
+        keys.extend(missile.tick(&mut rand));
+        bends.insert(missile.bend());
+    }
+    let ticks: Vec<u32> = keys.iter().take(7).map(|g| g.tick).collect();
+    assert_eq!(ticks, vec![0, 0, 0, 33, 33, 66, 66]);
+    assert!(bends.len() > 5, "{} values", bends.len());
+    assert!(bends.iter().all(|b| b.abs() <= 3263), "{bends:?}");
+}
+
+/// `~SHIP_DESTROYED`: a pair at 30 and 330, then one of six clips every 150
+/// ticks plus a random wait, under a random volume modulator of range 60 of 120.
+fn hd_s_destroyed_loop_drops_its_level_at_random(blob: &[u8]) {
+    let mut wreck = hd_runner_at(blob, "~SHIP_DESTROYED", [0; 4]);
+    let mut seed = 3_u32;
+    let mut rand = move || {
+        seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+        seed >> 16
+    };
+    let keys = wreck.start(&mut rand);
+    let angles: Vec<i32> = keys.iter().map(|g| g.angle).collect();
+    assert_eq!(angles, vec![30, 330, 0], "the pair and the first clip");
+    let mut levels = Vec::new();
+    let mut clips = Vec::new();
+    for _ in 0..2_000 {
+        clips.extend(wreck.tick(&mut rand));
+        levels.push(wreck.level());
+    }
+    assert!(clips.len() >= 5, "{} clips", clips.len());
+    assert!(levels.iter().all(|&l| (0.24..=1.0).contains(&l)));
+    let distinct: std::collections::BTreeSet<u32> = levels.iter().map(|l| l.to_bits()).collect();
+    assert!(distinct.len() > 3, "{} levels", distinct.len());
 }
