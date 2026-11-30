@@ -137,13 +137,7 @@ fn a_photo_reopens(image: &Path, tag: &str, sheared: bool) -> (Run, Vec<PathBuf>
     println!("{tag}: the reopened shot against --from-png, {first} pixels apart");
     assert!(first < MOST_APART, "{tag}: another picture ({first})");
 
-    // SELECT, the viewer's way into photo mode, does nothing while the shot is still opening.
-    let framed_run = reopen(
-        image,
-        &format!("{tag}-framed"),
-        &format!("until replay=opening within 8000; press select; ticks 2; {AGAIN}"),
-        &["--replay-png", &framed.display().to_string()],
-    );
+    let framed_run = reopened_from(image, &format!("{tag}-framed"), &framed);
     let craft = apart(&the_same_shot(&framed_run, &framed), &decode(&framed));
     println!("{tag}: the craft in frame, {craft} pixels apart");
     assert!(
