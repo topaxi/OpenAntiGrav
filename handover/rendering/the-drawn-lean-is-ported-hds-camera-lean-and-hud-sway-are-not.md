@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [hd]
-updated: 2026-10-21
+updated: 2026-11-30
 summary: "HD HUD y sway needs the body+0x1b0 and ship+0x6b00 writers read; sideshift terms read not measured"
 ---
 
@@ -25,11 +25,6 @@ on the recorded rows and `Basis::LeftUpForward`, not on a new capture).
 
 ## Open
 
-- ~~**HD's cockpit lean is its own and ours runs Pulse's on it.**~~ Ported 2026-10-21
-  (`hd-cockpit-lean`): `oag_physics::CameraLean`, pinned by an RPCS3 capture; HD's step bound is
-  one-sided (a centred stick lets go unbounded). The `+/-0.5` sideshift terms are read, not
-  measured (the capture's taps never raised the timers):
-  [ship-lean.md](../../docs/ghidra/functions/ps3-hdfury-eu/ship-lean.md).
 - ~~**HD's HUD sways with the steer.**~~ x ported 2026-10-21 (`hd-hud-sway`): `Hud_Update` slides
   the `"HUD"` screen, which every race layout is, by `-15 * ship+0x6a58` (RPCS3: 13.3 px at a full
   stick, 1280x720, every region alike), `HudArt::sway` (HD measured, Omega and 2048 inherited). The
@@ -53,12 +48,6 @@ on the recorded rows and `Basis::LeftUpForward`, not on a new capture).
   folded `-l * 0.005 + r * 0.005`). Both inherit HD's law.
 - **`& 2` on Pulse's `entity+0x860`** negates the stick term of both filters; no writer was
   identified and it read clear in the capture. Treated as clear (chosen).
-- ~~**HD's lean sign is inherited, not measured.**~~ Measured 2026-10-21: HD's node matrix
-  under a held stick matches Pulse's form, pinned by
-  `hds_lean_turns_the_hull_the_way_its_captured_display_matrix_does`
-  ([ship-lean.md](../../docs/ghidra/functions/ps3-hdfury-eu/ship-lean.md)).
-- ~~**`oag-game --input-script` drops the stick axis on a race.**~~ Fixed 2026-10-21:
-  `HeldButtons::advance` carries the script's analog axes into the snapshot.
 - **The stick shape.** Ours feeds the lean the unshaped stick; the original's record goes
   through a `0.2` deadzone and an S-curve (camera.md), so a partial stick leans less there.
   The maintainer's decision keeps our linear deadzone, so this is a known difference, not a bug.

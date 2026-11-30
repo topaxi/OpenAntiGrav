@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse, pure]
-updated: 2026-10-06
+updated: 2026-11-30
 summary: "Billboard orientation needs a PPSSPP software frame of a hoarding from the front; Pure's slots unconfirmed"
 categories: [rendering, tooling]
 ---
@@ -72,7 +72,6 @@ manifest. HD's four-model shape does not generalise backwards. Confidence 85.
 
 2026-10-06, billboards lane: **the transform question is closed by retiring it - an advert is drawn through its own camera into a 128 x 128 texture, and the track's `billboardN.tga` quad shows it.** A live PPSSPP GE dump (Talon's Junction, start line) holds two offscreen passes into `0x04154000` (width `0x80`, viewport 128 x 128) and two track prims that sample it; their vertex boxes are `16_Track`'s node 453 (`billboard7.tga`, slot 7 = Auricom) and node 74 (`billboard8.tga`, the gantry). The passes' view matrix is the inverse of the advert's `camera1`, and the projection is the `Camera` node's own: x scale `1/tan(fov/2)` with `fov` the u16 at payload `+0x22` times `180/65535` (horizontal), y scale `aspect` (payload `+0x1c`) times that - 1.857/3.714 for Auricom, 1.667/6.667 for 321Go, all four numbers with no free parameter. So the constructor's "identity matrix" is the camera's cached view matrix, and the earlier "transform writer" hunt had no object. **Drawn on Pulse PSP and PS2** (`oag_raceplay::adverts`), compared against the original at the same tick; the `N billboard-slot placeholder draw(s) suppressed` WARN is gone on Talon's Junction and stays, correctly, for a colour slot that has a quad (`05_Track`: three). Full account: [billboards.md](../../docs/ghidra/functions/psp-pulse-usa/billboards.md), 2026-10-06 section. HD: `Billboard_LoadModelAndBind` (`0x003a4da0`) builds a render target for the slot too and rebinds the `billboard%d` material's texture to it, so the mechanism very likely carries over; projection and size on HD are unmeasured and nothing is drawn there.
 
-
 2026-10-06, billboards-3 lane: **HD is wired** (`oag_title::adverts::Adverts`, `Title::adverts`): the RPCS3 read of `g_BillboardSlots` gives a **512 x 256** target, the Pulse projection law (`x = 1 / tan(fov / 2)`, `y = aspect * x`, eight slots to four digits), near 0.5; HD's `31 billboard-slot placeholder draw(s) suppressed` WARN is gone on Talon's Junction, and the load report now names the slots and the reason when some draw is left undrawn (Zone race: one shared `billboard` texture; a colour slot with a quad: pool order unread). **Slot 7 is a campaign board in a campaign race** (`mode_descriptor` read live: `grid8`, `Blitzed_board.vex`), the manifest's `fx350` only outside one (inferred, 60). **Orientation**: the PSP dump puts `TEXSCALE (1, -1)` on exactly the three prims that sample the target (547 prims censused), ours had identity, so `flip_v` (true on Pulse, false on HD, Pure/2048/Omega draw none) now negates V on the served placeholder vertices. Not confirmed against an original frame. Pure ships `trackstartup.xml` and `PI004` but its adverts are `3DVexWindow`/`2DVexWindow`/`MusicLicensed` models with no `Camera` node, so Pulse's pass cannot draw them (`adverts: None`, checked). See [the HD page](../../docs/ghidra/functions/ps3-hdfury-eu/billboards.md)'s billboards-3 section and [the PSP page](../../docs/ghidra/functions/psp-pulse-usa/billboards.md)'s.
 
 ## Open
@@ -85,12 +84,7 @@ manifest. HD's four-model shape does not generalise backwards. Confidence 85.
 - The mode-descriptor pointer replacing `Num==7`'s mesh was not traced all the way to one of the four `321Go_*.vex` race-gate shapes (HD).
 - `GetBillboardMeshIdFromName` still has no found caller (re-run 2026-09-15 after the lvlx reimport: three routes, positive control on each).
 - `type` is authored by every one of 118 slots but is read nowhere in `TrackStartup_Load`; the camera's aspect (0.5 on the portrait adverts, 2.0 on landscape) is what the portrait/landscape split means for drawing.
-- ~~The unnamed 4.5 KB bind function has no confirmed caller~~ **Wrong**: `billboards.md`'s 2026-09-06 section traces it (`Billboard_LoadModelAndBind`, `0x003a4da0`, 80).
-- ~~`14_Track`'s three `num="8"` billboards~~ **Closed 2026-09-05**: it authors one.
-- ~~No transform writer has been found~~ **Closed 2026-10-06**: there is no transform; see above.
-- ~~The `func_0x00XXXXXX`/`jal`-relocation gap~~ **Resolved 2026-09-07**; the 2026-10-06 reads resolved every callee.
 - ~~The final texture bind is untraced~~ **Superseded 2026-10-06**: the bind is the card's target replacing the quad's material texture; the live frame shows the sampling prim, the binding instruction is still uncaught (above).
-- ~~The material object's live fields and the four `+0x88/+0x90/+0x98/+0xa0` sub-objects~~ **Explained, not re-read**: on the card object those offsets are the camera-matrix row, slot number and parameter, the render target and the `Gfx_Enqueue` sort keys (`+0x9c`/`+0xa0`); the competing "four state groups" candidate in `start-gantry.md`'s 55-scored claim is therefore weakened, not settled - the gantry's own material is a separate object.
 - ~~`0x0890cf34` has no function boundary~~ **Left as it was**: not needed by the card path.
 - ~~**PS2**: the loader keeps and rebinds six placeholder draws~~ **Explained 2026-10-06**: those frames showed none of the six quads; `--camera-pose` on slots 1, 2 and 7 renders each card whole. The original gates the card pass on something unmodelled (no 128-wide target in a dump far from every quad).
 

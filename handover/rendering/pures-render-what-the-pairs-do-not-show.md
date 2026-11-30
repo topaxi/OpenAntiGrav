@@ -38,8 +38,6 @@ Region MAD (grey, 480x272) on the four compare pairs, before this lane and after
 
 Ranked by what a player notices: hull and plume, then effects, then track and lighting, then HUD.
 
-1. ~~**Hull canopy.**~~ Closed: the extra pass was never off in the data, the roster's `applies_everywhere()`
-   gate was. The weight is `header_flags & 0x02` (`BLENDMODE 0x2a` in the recorded lists).
 2. **Hull, the rest.** ~~The grid's light scale `250`~~ closed (`pure-light-scale`). ~~Modesto's second light~~ closed: `wopointShape2`, drawn
    (`hull-shine.md`, "Modesto's second light"). ~~The residual hull-box error~~ closed by `pure-modesto-hull`: **texture level**. Pure's
    `.vex` textures dropped their authored mip levels, so no Pure texture took the GE's slope rule (`TEXLODSLOPE` `1/256`, mode 2, on 430
@@ -59,7 +57,6 @@ Ranked by what a player notices: hull and plume, then effects, then track and li
 
    `WO_QUAKE_VR` is the VR build, not planned. Each needs its trigger read on Pure before it is wired. The
    weapon side continues in `pures-weapons-mine-bomb-wired-plasma-disruptor-open.md`.
-4. ~~**Pulse-only names in Pure's effect table.**~~ Closed: `.without`ed, with the string list as evidence.
 5. **Track and lighting.** On Vineta K and Chenghou the whole frame read 13 to 28 grey darker in ours (sky band
    bias -28 and -14, track band -24 and -10), Blue Ridge and Modesto near level. **Mostly the undrawn sun lens
    flare, now wired** (`pure-lens-flare-wire`, `docs/rendering/lens-flare.md`). Those two circuits author a
@@ -140,8 +137,6 @@ Ranked by what a player notices: hull and plume, then effects, then track and li
 
 0. **Pure's `seareflect` and `seaweed`** (item 13): record their passes on Blue Ridge and Vineta K,
    then wire. Boats and posts show no reflection in the water.
-1. ~~Pulse circuit weighting~~ closed 2026-10-26: Pulse PSP's circuit ordinary pass is `0x2a` like Pure's, wired
-   ([`psp-pulse-usa/circuit-shine.md`](../../docs/ghidra/functions/psp-pulse-usa/circuit-shine.md)).
 2. To measure: record a GE list with `scripts/psp-ge-dump.py dump` on the pair's own save state
    (`data/saves/pure-psp/*-restart.ppst`, loaded through `scripts/psp-state.py load`). Replay an edited copy by
    opening the `.ppdmp` in PPSSPP itself; the edits that answered this lane are a register rewritten at a PRIM

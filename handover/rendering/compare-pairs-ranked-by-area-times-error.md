@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [hd, pulse, pure, 2048]
-updated: 2026-11-26
+updated: 2026-11-30
 summary: "Race pairs by area x error: HD GO boards, RECORD band lead; 2048 dark; PS2 frame-wide open; Talon's pack tick is capture skew, script fix ready"
 ---
 
@@ -75,15 +75,12 @@ Read px with the title in mind. A Pulse PSP frame is 480x272 and an HD frame
 2. Pulse PS2, `pulse-ps2-moa-therma-white`, 1280x720, px 707200, err 17.4, impact 12.3 M. Layer 3, camera or geometry (luma bias near zero). Low.
 3. 2048, `2048-empire-climb-grid`, 960x544, px 401700, err 24.1, impact 9.67 M. Layer 3, tone: ours darker by 11 to 18 luma. Medium.
 4. 2048, `2048-mall-grid`, 960x544, px 356520, err 20.6, impact 7.33 M. Layer 3, tone: ours darker by 5 to 8 luma. Medium.
-5. ~~HD, `hd-metropia`, box 180,0 1740x480~~ fixed 2026-11-11 (`hd-worst-pairs`): the box 8.97 to 3.18 on a fresh render (four material readings, `docs/formats/rcsmaterial.md`), the frame 4.35 to 1.97.
 6. 2048, `2048-dlc-vineta-k-grid`, 960x540, px 229500, err 22.7, impact 5.22 M. Layer 3, tone: ours darker by 2 to 10 luma. Medium. Checked 2026-11-12: the pair is the authored HD Campaign node (never substituted; a second grab is 0.063 RMSE from the first), so the row holds as ranked; it flies Feisar HD where rows 3 and 4 fly `feisar2048`.
 7. HD, `hd-the-amphiseum`, box 600,0 1080x600, px 277200, err 16.1, impact 4.47 M. Layer 3, GO gantry board. Medium.
 8. HD, `hd-sebenco-climb`, box 0,0 1560x480, px 198000, err 13.8, impact 2.73 M. Layer 3, sky and scenery at the top edge. Low.
 9. HD, `hd-sol-2`, box 840,120 660x300, px 140400, err 17.8, impact 2.50 M. Layer 3, GO gantry board. Medium.
-10. ~~HD, `hd-moa-therma`, box 0,540 840x540~~ fixed 2026-11-11 (`hd-worst-pairs`): 7.46 to 1.47, the two-lane normal map of Moa's `diffuse_normal_specular` (`docs/formats/rcsmaterial.md`); the frame 3.96 to 1.92.
 11. HD, `hd-modesto-heights`, box 1320,0 600x360, px 115200, err 14.4, impact 1.66 M. Layer 4, RECORD readout, top-right band. Medium.
 12. HD, `hd-anulpha-pass`, box 0,0 780x300, px 82800, err 12.6, impact 1.04 M. Layer 4, lap badge. Medium.
-13. ~~HD, `hd-moa-therma`, box 1020,720 660x360~~ the same fix as rank 10 (the floor under the gauge); re-measure the gauge alone before taking it up.
 14. HD, `hd-sebenco-climb`, box 1500,0 420x480, px 93600, err 10.0, impact 0.93 M. Layer 4, RECORD readout over sky. Medium.
 15. 2048, `2048-dlc-vineta-k-grid`, box 300,390 390x150, px 42300, err 21.9, impact 0.93 M. Layer 1, craft and the ring under it. Low.
 16. HD, `hd-tech-de-ra`, box 660,720 900x120, px 72000, err 11.8, impact 0.85 M. Layer 1, craft hull, lower centre. Medium.
@@ -127,7 +124,6 @@ move is the region's impact, not the frame mean.
 
 ## Next Steps
 
-1. ~~Lead: the 2048 tone rows are the first lane: a luma-band check ... fog and bloom on and off.~~ **Done 2026-11-09 (`tone-2048-grid`)**: no frame term closes them; the bottom third is the craft, and a display gain recovers at most 8 % of impact (`2048-grid-dark-bias-is-the-craft-not-a-frame-term.md`, `exposure.md`). Rows 3, 4 and 6 are spatial error.
 2. HD gantry GO board: not a new lane. Its phase stays open per `hd-render-gaps-ranked-by-pixel-impact.md`; do not chase it from this list.
 3. Pulse PS2 grid (rank 2): match the camera first. If the craft's screen position moves between the pair, it is camera; if not, geometry.
 4. Talon's pack (rank 1): re-check the hue shift on the matched pair before any lane; the affine fit leaves most of its error.

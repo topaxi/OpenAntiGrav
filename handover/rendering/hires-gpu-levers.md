@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [hd, pulse, 2048, omega]
-updated: 2026-11-19
+updated: 2026-11-30
 summary: "Deck native 4K: HD misses 60 Hz (16.6 ms p50 after circuit cuts), 2048 holds it, Omega near the line. Left: shadow redraw, rich pipelines"
 categories: [rendering, tooling]
 ---
@@ -26,14 +26,6 @@ pipeline for a circuit's plain draws, and the rig and Zone folds. Levers 2 (blur
      within reach of a craft through a sunless permutation, blended, so no other pixel asks. It
      composites on encoded values, so shadowed pixels move: a rendering change with a pair check,
      not a speed lane. Measure: the `track solid, shaded` span, same command as the page.
-  2. ~~**The bloom resolve, 3.85 ms at 4K.**~~ Landed 2026-11-18 (`hd-scene-8bit`): HD's scene is
-     8-bit by default (`graphics.scene_precision`), the resolve one sRGB-view tap; Deck 4K resolve
-     3.88 to 1.10 ms, whole-race GPU p50 18.3 to 16.0 ms, pairs unchanged
-     (`docs/rendering/hires-gpu-levers.md`, "HD's scene in 8 bits").
-  3. ~~**The craft pass, 3.08 ms at 4K**~~: opened 2026-11-19 (`craft-pass-perf`), see the item
-     below.
-  4. ~~**The sun-removal arithmetic, 0.46 ms at 4K**~~: moved under the coverage test
-     2026-11-18 (`circuit-lighting-rungs`), byte-identical and 0.8 % slower on the Deck; dropped.
   5. Eleven `pow` a pixel remain in HD's plain pipeline (lightmap curve, albedo decode, specular,
      fog, encode); the vertex light curve now runs per vertex, the original's order.
 - An RGP capture of an HD 4K frame was not obtained (headless gamescope wrote no trace).

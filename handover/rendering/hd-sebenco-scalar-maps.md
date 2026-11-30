@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [hd, omega]
-updated: 2026-11-20
+updated: 2026-11-30
 summary: "HD sea planar reflection drawn (planar-water); Omega's Sebenco pond is rt_snow_ref, unwired; ice facing term open"
 ---
 
@@ -56,7 +56,6 @@ lane wide is a scalar, not the colour".
 
 1. Closed 2026-10-07: the probe is a runtime render target (see above). Open: what renders into it, and whether its upper
    half is the sky cube through a paraboloid (it looks like it); the lower half has no disc source.
-2. ~~Sebenco sky capture~~ done 2026-10-08, see above.
 3. Omega: wire `Sebenco_ice` through the `psp2` material path (colours from the model parameters, mask on `Uv2`), and read
    what `Water_noref`/`WATER_Test_2` declare in its GNM shaders.
 4. Ice: perturb `F` by the two normal-map taps (`and_snow_norm` at `TC4.xy`, `256norm4` at `TC4.xy * 0.2444`) and add the

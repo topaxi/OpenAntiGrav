@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [hd]
-updated: 2026-11-07
+updated: 2026-11-30
 summary: "HD LeachBeam strip draw read in part; ghost-static axis on Title so HD stops asking for a Pulse asset"
 ---
 
@@ -148,8 +148,6 @@ a dense path now gives a fixed strip, but on and off still differ by the forced 
 
 ## Next Steps
 
-1. ~~Build the strip~~ - done 2026-10-08, see the section above.
-2. ~~Add the ghost-static axis to `Title` so HD stops asking.~~ Landed: `WeaponModels::ghost_static` is `None` on HD, a measurement (no `staticglow` string in the EBOOT).
 3. ~~Get a held LeachBeam on RPCS3 with a rival in range~~ - done 2026-10-12 (`hd-leach-2`):
    single player, `scripts/rpcs3-hd-weapon.py`'s grant inside `rpcs3-hd-whiteout.py --leach`,
    placed 40 behind the nearest rival at its speed, 3-4 s settle, TRIANGLE held. About one shot

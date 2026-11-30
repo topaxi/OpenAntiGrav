@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-10-31
+updated: 2026-11-30
 summary: "Rocket flare/smoke read from GE dumps 2026-10-31 (haze cause found, smoke alpha table); Mine, Bomb, shield looks unverified"
 ---
 
@@ -158,7 +158,6 @@ a scratch directory, not kept.
    Open instead: find why the original's first updates miss the floor (a break on
    `Collision_RaycastWorld`'s hit kind `local_38` and on what the rocket copies from its owner
    at `self+0x114`), then the flare's parameters.
-2. ~~Mine/Bomb drop point; the Bomb's ring and shaft~~ - done 2026-10-01, second pass.
 3. ~~What delays the shield's first visible frame~~ - the frame timer. ~~The shell's settled
    brightness and banding~~ - done 2026-10-01 (third pass): texture swizzle and scroll.
    Next: the cockpit sphere's own transform and a frame of it (the cockpit camera), and a
