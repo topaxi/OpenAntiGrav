@@ -753,6 +753,7 @@ impl Session {
         let (card, event) = self.run.as_mut().map_or((None, None), |run| {
             (run.pending_card.take(), run.pending_event.take())
         });
+        let backdrop = crate::loading::LoadBackdrop::of(options.demo, card);
         let worker = match event {
             Some(event) => race::LoadWorker::spawn_event(options, event, label, sink, plan_ahead),
             None => race::LoadWorker::spawn(options, label, sink, plan_ahead),
@@ -810,7 +811,7 @@ impl Session {
                 .hud_art
                 .safe_area_scale(self.settings.graphics.hud_safe_area),
             track_loading.as_ref(),
-            card,
+            backdrop,
         )?;
         let run = self.run.as_ref().map(|run| run.id);
         if over {

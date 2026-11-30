@@ -52,6 +52,11 @@ pub(crate) struct LoadingArgs {
     #[arg(long, value_name = "EVENT[:PAGE]", requires = "loading_screen")]
     pub(crate) loading_card: Option<String>,
 
+    /// With `--loading-screen` on Wipeout 2048, draw the attract demo's race load, whose still
+    /// takes the card's place.
+    #[arg(long, requires = "loading_screen", conflicts_with = "loading_card")]
+    pub(crate) loading_demo: bool,
+
     /// With `--loading-screen`, the load stage reported to the bar from the first tick (0 to 4):
     /// the stated counterpart of `--loading-live`'s real stages.
     #[arg(long, default_value_t = 0, requires = "loading_screen")]

@@ -10,7 +10,7 @@
 //! language are in hand, so the front end receives text and cells and never
 //! opens a file.
 
-use oag_2048::campaign::callout::{Callout, ICONS, NAME_IDS, SEPARATOR, texture};
+use oag_2048::campaign::callout::{Callout, ICONS, NAME_IDS, SEPARATOR, active_pads, texture};
 use oag_2048::campaign::{EClass, EventKind};
 use oag_ui::frontend::{EventCard, EventIcon, ExtraTile, Launch, MapEvent};
 use oag_ui::language::StringTable;
@@ -531,6 +531,7 @@ fn event_card(
         .and_then(|reference| oag_2048::campaign::objective_for(doc, reference));
     EventCard {
         weapons,
+        active_weapon_pads: active_pads(doc, event),
         elite_label: strings.get("FE_ELITE_PASS").map(str::to_string),
         elite_objective: elite.and_then(|objective| {
             objective_text(

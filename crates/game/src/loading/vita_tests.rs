@@ -238,7 +238,7 @@ fn the_launched_events_card_is_behind_the_box_with_a_game_tip_from_the_races_lis
         .unwrap();
     assert!(
         oag_2048::tips::TIPS
-            .candidates(oag_title::loading::TipClass::Race)
+            .candidates(oag_title::loading::TipClass::Race, 0)
             .contains(&(row as u8)),
         "row {row} is not on a race's list"
     );
@@ -287,4 +287,16 @@ fn the_race_manager_turns_the_card_to_its_mode_page_and_it_slides_two_hundred_an
         "{}",
         screen.card_offset()
     );
+}
+
+#[test]
+fn a_card_set_after_the_race_managers_stage_opens_on_its_mode_page() {
+    let mut screen = screen();
+    screen.set_load_stage(4);
+    screen.set_card(
+        oag_ui::frontend::LaunchedCard::new(event(), 0),
+        Some(&tips()),
+        7,
+    );
+    assert!(screen.card_on_mode_page());
 }

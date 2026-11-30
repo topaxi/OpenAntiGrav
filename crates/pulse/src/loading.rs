@@ -46,6 +46,7 @@ pub static LOADING: oag_title::Loading = oag_title::Loading {
     progression: None,
     layout: None,
     game_tips: None,
+    demo_still: None,
 };
 
 /// The disc entry holding the **26** `<PI_LoadingScreen>` tips.
