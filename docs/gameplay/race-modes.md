@@ -1289,13 +1289,41 @@ the end of the run, each separately, before to after: 2048 Novice 82.6 to 82.7 p
 78.9 at the end; 2048 Elite 60.1 to 61.6 and 52.7 to 59.1; Omega Novice 73.5 to 73.4 and 70.0 to
 71.0; Omega Elite 55.5 to 58.9 and 53.3 to 58.4.
 
-**Not retuned.** Neither title has a measured race length to tune toward. Omega runs longer than
-HD on HD's own circuit: 13 Novice laps on Vineta K before this change and 17 after, against HD's 11
-on the same sweep. Why is not established.
+**Not retuned.** Neither title has a measured race length to tune toward, so both ship HD's
+inherited terms and the slowdown stays open.
+
+**Omega's long races follow from its own unit scales (injection test, not wired).** Omega's Race Box
+Eliminator reads a `WeaponAIstats.xml` with no `<EliminatorAIStats>` row, so its opponents run
+use, absorb and score scales of `1.0`, read in its executable
+([weapon-ai-fire.md](../ghidra/functions/ps4-omega-eu/weapon-ai-fire.md),
+[eliminator.md](../ghidra/functions/ps4-omega-eu/eliminator.md)). HD's table stood in for Omega's
+in a sweep: its odds rows equal Omega's, and the row is the only difference. HD's roster and terms,
+target 200:
+
+| Omega with | Circuit | Tier | Median time | Median laps | Unended | Shield per lap | Shield at end |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| its own `1.0` (as shipped) | Vineta K | Novice | 688 s | 17 | 4 of 72 | 77.6 | 77.9 |
+| | | Elite | 892 s | 25.5 | 4 of 36 | 57.1 | 54.1 |
+| HD's score scale only | Vineta K | Novice | 529 s | 13 | 0 of 72 | 77.1 | 76.2 |
+| | | Elite | 565 s | 16 | 0 of 36 | 56.6 | 53.1 |
+| | Tech De Ra | Novice | 548 s | 11 | 3 of 72 | 72.8 | 70.7 |
+| | | Elite | 692 s | 16.5 | 0 of 36 | 59.6 | 58.2 |
+| HD's whole row (use, absorb, score) | Vineta K | Novice | 402 s | 10 | 0 of 72 | 75.6 | 70.2 |
+| | | Elite | 388 s | 10 | 0 of 36 | 57.6 | 52.0 |
+| | Tech De Ra | Novice | 454 s | 8 | 0 of 72 | 74.9 | 73.0 |
+| | | Elite | 464 s | 11 | 0 of 36 | 60.5 | 55.7 |
+
+**Not wired**: Omega's `1.0` is measured on Omega, so HD's row does not replace it
+([ADR-0090](../architecture/adr/0090-a-title-package-may-depend-on-the-title-it-inherits-from.md),
+rule 3). **2048 does not share this cause**: its own file carries HD's row (score `1.15` at Novice,
+`1.4` at Elite; the same use and absorb scales), and it slowed all the same. Why 2048 slows is not
+established.
 
 Reproduce: `sweep_race_length` with `OAG_SWEEP_SOURCE` (`data/extracted/vita/PCSF00007` or
 `data/extracted/ps4`), `OAG_SWEEP_TARGET`, `OAG_SWEEP_TRACK`, `OAG_SWEEP_OLD_TERMS` for the middle
-arm, and `OAG_SWEEP_SEEDS`; "before" is the same sweep on the tree without the change.
+arm, `OAG_SWEEP_AI_FROM` (`data/images/hdfury-ps3-eu-dec.iso`) for HD's whole row, and
+`OAG_SWEEP_SEEDS`; "before" is the same sweep on the tree without the change. The score-scale-only
+arm is the same with the sweep's table substitution removed, leaving its `opponent_scale` one.
 
 ### Firing on the original's law (2026-10-03)
 

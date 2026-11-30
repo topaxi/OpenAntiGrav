@@ -2,7 +2,7 @@
 status: measure
 titles: [hd, 2048, omega]
 updated: 2026-11-30
-summary: "Open: 2048/Omega score Eliminators run longer on HD's inherited roster and terms; their own draws are unread; HD's weapons screen is unbuilt"
+summary: "Open: why 2048's score Eliminator slows on HD's roster; 2048/Omega draws are unread; HD's weapons screen is unbuilt"
 size: S (40)
 difficulty: medium (45)
 ---
@@ -16,8 +16,9 @@ Omega draw HD's roster with HD's score pace terms by lineage.
 
 - **2048's and Omega's score Eliminators got longer with HD's roster, and HD's terms do not win it
   back** (2048 Novice median 501 to 673 s, Elite 525 to 967 s; Omega Novice 536 to 744 s, Elite 826
-  to the 1,000 s cap). Omega already ran longer than HD on Vineta K before the change, why unread.
-  Figures and shields:
+  to the 1,000 s cap). Both ship HD's inherited terms. Omega's length follows from its own measured
+  Eliminator scales of `1.0` (HD's row injected: Elite 464 s), so nothing is wired there. 2048
+  already runs HD's row and slowed all the same: **why 2048 slows is unread**. Figures and shields:
   [race-modes.md](../../docs/gameplay/race-modes.md#2048-and-omega-take-hds-roster-and-terms-by-lineage-2026-11-30).
 - **2048's and Omega's own draw and mask are unread**: the roster, the person's pass-on, the AI's
   repeat rule and the exclusions on both are inherited from HD.
@@ -31,8 +32,6 @@ Omega draw HD's roster with HD's score pace terms by lineage.
 
 ## Next Steps
 
-1. Decide whether 2048 and Omega get pace terms of their own (chosen), and if so sweep them with
-   `sweep_race_length`: a sweep of 72 seeds takes under a minute. Neither has a measured race length
-   to tune toward, and Elite's 20 s hold (`HARD_HOLD_SECONDS`) is shared with HD, so Elite does not
-   move with `ScorePaceTerms`.
+1. Find why 2048's score Eliminator slows with HD's row, roster and terms: split `sweep_race_length`
+   by weapon (grants and time held) on 2048's `_2048` tables, as the HD sweep did.
 2. Read 2048's or Omega's draw (static, half a day).
