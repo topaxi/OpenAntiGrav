@@ -73,8 +73,8 @@ pub fn pick(names: &[String]) -> Result<String, wasm_bindgen::JsValue> {
         Some(Picked::NeedsPair(path)) => Err(refuse(
             crate::web_fault::Kind::PackagePair,
             format!(
-                "{} is a PS4 package without its partner: the base and the patch are opened \
-                 together",
+                "{} is a PS4 package without the base it needs: a patch is opened with its \
+                 base",
                 path.display()
             ),
         )),

@@ -441,7 +441,8 @@ picks (or drops) every file at once: the base `.vpk` with any patch and DLC
 `.vpk` of the same game, or both `.pkg` files. `pick` answers which to open by
 the rules the desktop's chooser lists rows by (`oag_game::web_pick::primary_of`
 over `oag_source`'s `is_listed` and `is_listed_ps4_package`: a `.vpk` patch or
-DLC is never a row, a PS4 pair opens as its base), and the
+DLC is never a row, a PS4 pair opens as its base, and Omega's base opens with
+no patch at all), and the
 package readers then pair the rest by `TITLE_ID` exactly as on the desktop
 ([Vita packages](../formats/vita-package.md#vpk),
 [PS4 packages](../formats/ps4-package.md)). A patch picked after its base was
@@ -449,8 +450,10 @@ refused opens the base: the base is still mounted.
 
 Two refusals have messages of their own ("Troubleshooting"):
 
-- `package-pair`: a PS4 base or patch alone. A base with no patch has no front
-  end to boot.
+- `package-pair`: a PS4 patch alone, or another PS4 title's base without its
+  patch. **Omega's base alone is accepted** and boots as an older build
+  ([Omega status](../formats/omega-status.md#the-base-package-alone-2026-11-30-omega-base-only));
+  it starts at once, so a patch has to be picked in the same go.
 - `vita-pkg-encrypted`: a Vita `.pkg`, PFS-encrypted
   ([your own images](your-own-images.md#wipeout-2048-vita), which the message
   links).
@@ -466,12 +469,16 @@ reads made before the game starts too) and the Web Workers (the sum of the
 | 2048 base `.vpk` (1.68 GB, from `scripts/make-test-vpk.sh`) | title screen, 91 s | 54.6 + 9.5 MiB |
 | the same with its patch (144 MB) and DLC 1 (311 MB) `.vpk` | campaign event card, 76 s | base 53.9 + 9.5, patch 132.8 + 1.8, DLC 1.1 + 2.9 MiB |
 | Omega base (23.9 GB) and patch (3.4 GB) `.pkg` | the 2048 campaign grid, 91 s | base 31.1 + 2.0, patch 20.4 + 25.0 MiB |
-| Omega base alone | refused, 7 s | 384 KiB (page only; nothing else ran) |
+| Omega base alone (2026-11-30) | main menu, campaign grid, then a Time Trial on Anulpha Pass Reverse through RACEBOX, no fault | not measured |
 
 The test `.vpk` patch is deflated, so its large entries are inflated whole into
 the module's memory (the reader's rule, not the web's): 135 MiB of a 144 MB file.
-A real console dump has not been tried, here or on the desktop. A race from a
-package has not been tried in a browser.
+A real console dump has not been tried, here or on the desktop.
+
+**A race load that traps** (headless Chromium, 2026-11-30): the 2048 campaign's first event
+(`Data\Environments2048\tower\track.vex`) ends in a wasm `unreachable` trap on the race
+load's worker, from the base alone and from the base and patch alike. The same circuit loads on
+desktop. The cause was not read.
 
 To repeat a run:
 
@@ -806,7 +813,7 @@ What makes it one report:
 | The browser would not give the game memory | `wasm-memory` | the shared memory could not be allocated at start | close tabs; use a computer |
 | That file is not a disc image the game can play | `disc-unsupported` | a file that read and holds no game (not a disc, an empty ISO, another title) | pick a supported image |
 | That Vita .pkg is still encrypted | `vita-pkg-encrypted` | a Vita `.pkg` as the store ships it | pick a `.vpk` (the dialog links how) |
-| That package needs its partner | `package-pair` | a PS4 base or patch `.pkg` alone | pick both |
+| That package needs its partner | `package-pair` | a PS4 patch `.pkg` alone | pick the base too |
 | The disc image could not be read | `disc-unreadable` | cut short or damaged, or the browser lost access mid-run (on a read in the game the page stops, so the dialog reloads) | check the file, pick it again |
 | The game could not start | `startup` | anything else before the first frame | reload; report |
 
@@ -1658,8 +1665,8 @@ them (2026-11-28); no mod was exercised there.
   caps at 4 GiB. Every browser tried reads slices (Chromium, Firefox, WebKit).
 - **The key path beyond Chromium.** Firefox and WebKit were not tried with an
   encrypted image, and the decrypt cost is measured on a dev build only.
-- **Racing from a package.** 2048 and Omega boot to their front ends from
-  packages ("Packages"). The maintainer raced Omega from its base and patch
+- **Racing from a package.** One Omega circuit raced headless from its base package, and one
+  2048 campaign circuit traps (both "Packages"). The maintainer raced Omega from its base and patch
   packages and 2048 from its `.vpk` set in a browser (2026-11-30, not recorded
   here). The
   split-screen recording path (`scene/split_record.rs`) still spawns a scoped

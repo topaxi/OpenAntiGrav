@@ -164,7 +164,7 @@ ADRs are `docs/architecture/adr/NNNN-*.md`.
 | `oag-pulse` | What Pulse ships: archive/entry names, hashes, presentation tables. |
 | `oag-pure` | Same for Pure, deliberately thin: only what `docs/formats/pure-status.md` measured. |
 | `oag-hd` | Same for HD/Fury; front end `Measured` (ADR-0025, `docs/formats/hd-frontend.md`). |
-| `oag-omega` | Same for Omega (PS4): HD's front end off a base package plus a mandatory patch; boot chain `Provenance::Declared`. Races start but are incomplete: `docs/formats/omega-status.md`. |
+| `oag-omega` | Same for Omega (PS4): HD's front end off a base package plus a day-one patch; boot chain `Provenance::Declared`. Races start but are incomplete: `docs/formats/omega-status.md`. |
 | `oag-2048` | What 2048 ships (Vita PSARC packages and paths), deliberately thin. |
 | `oag-tools` | CLI: `oag-unpack`, `oag-wad`. |
 | `oag-physics` | Ship dynamics and collision queries. Depends on `oag-core` only. |

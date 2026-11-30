@@ -236,8 +236,10 @@ this page.
 Put **both** `.pkg` files in the **same folder**: the base game and the update
 (patch). The game pairs them by the game ID inside, **not by the file names**,
 puts the update in front and reads both in place. There is nothing to unpack.
-The base alone is not found at all (checked): the update holds the front end,
-so a missing update looks like "NO DISC IMAGE FOUND". This works for
+The base alone also runs, as an older build of the game; the log warns and says
+what it lacks
+([Omega status](../formats/omega-status.md#the-base-package-alone-2026-11-30-omega-base-only)).
+A patch alone is not listed. This works for
 the kind of `.pkg` that was made for a jailbroken PS4, whose keys are public. An
 ordinary Store `.pkg` is tied to a console and is refused with a message saying
 so. If you already unpacked folders into `extracted/ps4`, they win over the
@@ -310,8 +312,8 @@ their own data, but only Pulse is close to finished: see [status](status.md).
 | --- | --- |
 | `NO DISC IMAGE FOUND` | Put the file in the folder the screen names (section 2). Check the ending: `.chd`, `.iso`, `.vpk`, or two `.pkg`. |
 | The game list has your file dim, `NEEDS DISC KEY` | An encrypted PS3 disc. Give it the key (section 3). |
-| Your Omega `.pkg` is not listed | You need **both** the base and the update in the same folder. |
-| `NO DISC IMAGE FOUND`, but a `.pkg` is in the folder | Either a Vita `.pkg` (not supported yet: use a `.vpk` or unpacked folder) or an Omega base `.pkg` without its update `.pkg`. Neither is ever listed. |
+| Your Omega `.pkg` is not listed | The base `.pkg` must be there; the update alone is never listed. |
+| `NO DISC IMAGE FOUND`, but a `.pkg` is in the folder | Either a Vita `.pkg` (not supported yet: use a `.vpk` or unpacked folder) or an Omega update `.pkg` without its base `.pkg`. Neither is ever listed. |
 | No music / no intro | A decode failed; the log has an `error` line naming what. Report it. The game still plays. |
 | Anything else | The log file has the detail: see "Where things are kept" below. Include it when you report a problem. |
 
@@ -378,7 +380,7 @@ each OS is in the player's guide above.
 | Wipeout HD / Fury | PS3 | disc image, Europe, **encrypted as dumped** with your disc key beside it (a `.dkey`), or an already decrypted image | `hdfury-ps3-eu.iso` + `hdfury-ps3-eu.dkey`, or `hdfury-ps3-eu-dec.iso` |
 | Wipeout HD (no Fury) | PS3 | the **installed** PSN download, Europe | `data/extracted/ps3/hd-psn-eu` |
 | Wipeout 2048 | Vita | a **`.vpk`** (a NoNpDrm dump; a patch or DLC `.vpk` beside it is mounted too), or an **unpacked** package folder | `data/images/2048-eu.vpk` (any name), or `data/extracted/vita/PCSF00007` (Europe) / `PCSA00015` (USA) |
-| Omega Collection | PS4 | the base **`.pkg` and its patch `.pkg`** (a fake package, read in place), or **unpacked** base and patch folders | `data/images/omega-ps4-eu.pkg` + `omega-ps4-eu-patch.pkg` in one folder, or `data/extracted/ps4/omega-eu` and `omega-eu-patch` |
+| Omega Collection | PS4 | the base **`.pkg` and its patch `.pkg`** (a fake package, read in place), or **unpacked** base and patch folders; the base alone runs as an older build | `data/images/omega-ps4-eu.pkg` + `omega-ps4-eu-patch.pkg` in one folder, or `data/extracted/ps4/omega-eu` and `omega-eu-patch` |
 
 The first three rows are the easy ones: a normal dump of your own disc is
 read as it is, CHD (single-track, either `createdvd` or `createcd`) or ISO.
@@ -544,7 +546,7 @@ data/extracted/vita/PCSF00007/        2048, Europe (PCSA00015 for USA)
 
 data/extracted/ps4/
     omega-eu/uroot/data00..04.psarc   base package
-    omega-eu-patch/uroot/data09.psarc the day-one patch: required
+    omega-eu-patch/uroot/data09.psarc the day-one patch (without it, the base runs as an older build)
 ```
 
 When a folder holds both a European (`PCSF00007`) and a USA (`PCSA00015`) 2048 extract, the European one is opened; name the other directly to play it.
@@ -555,9 +557,9 @@ when their folders are there. **The 1.04 patch is mounted when its folder is the
 (`patch-v104/` beside `base/`, as `oag-unpack` writes it), over the base archive,
 as the shipped v1.04 executable does (`crates/2048/src/lib.rs`, `PATCH_CANDIDATES`;
 census in [patches](../formats/patches.md)). Without it the base game
-runs as the v1.00 original did at launch. Omega is the opposite: its patch is required. A `base/` folder that is itself a symlink was not found, so use
-real folders. Omega needs the patch: only the patch's
-`data09.psarc` carries the front end, so a base-only folder is not offered.
+runs as the v1.00 original did at launch. Omega's patch is optional here too, though required on a PS4. A `base/` folder that is itself a symlink was not found, so use
+real folders. An Omega folder with only
+`omega-eu/` is offered when no copy with the patch is on the search path.
 Omega's layout was checked from one package form only, the one the project's
 maintainer holds, so a differently packaged copy may unpack to a different
 shape.

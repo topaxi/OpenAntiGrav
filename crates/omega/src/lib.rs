@@ -29,15 +29,13 @@
 //!   on the corrected one (`omega-status.md`, "An extraction bug, not this
 //!   build's data").
 //!
-//! # The source is a directory pair, and the patch is mandatory
+//! # The source is a directory pair
 //!
 //! Wipeout: Omega Collection ships as a base `.pkg` plus a day-one patch that
-//! **replaces** the front end wholesale rather than supplementing it -
-//! `skin.xml`, `mainmenu_definition.xml`, `racebox_definition.xml` and
-//! `cellmode_definition.xml` exist **only** in the patch's `data09.psarc`,
-//! never in any of the base package's five archives. See
-//! [`archives`] for how [`TITLE`] makes the patch load-bearing rather than
-//! optional.
+//! **replaces** the front end wholesale rather than supplementing it: the
+//! patch's `data09.psarc` carries newer copies of `skin.xml` and the
+//! definitions the base's `data00.psarc` already has. See [`archives`] for how
+//! [`TITLE`] puts the patch first and falls back to the base alone.
 //!
 //! [ADR-0022]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/architecture/adr/0022-title-packages.md
 //! [ADR-0025]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/architecture/adr/0025-a-boot-chain-carries-its-provenance.md

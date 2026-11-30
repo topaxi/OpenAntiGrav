@@ -82,6 +82,12 @@ to three places - what `Flyer_Item` measured with `tanf(0.5)`. Near and far are 
 own `nearZ`/`farZ` (`0.5`, `50000.0` in Omega's skin; the defaults are `20` and `100`,
 `0x001d3264`/`0x001d3284`), and the aspect is the display's. Confidence 80.
 
+**Omega: checked, applies.** Both of Omega's `eboot.bin` files store near `20.0`, far
+`100.0` and fov `57.3` together, and its base package's skin authors no `farZ`, so the
+defaults are what that copy draws with
+([omega-status.md](../../../formats/omega-status.md#the-base-package-alone-2026-11-30-omega-base-only),
+confidence 75). The patch's skin authors both planes.
+
 ## The filter: `FEBackgroundAnim_fp`
 
 `Render` (`0x0017be68`) clears a target to white (`FUN_00678138(0xffffff)`), draws the scene

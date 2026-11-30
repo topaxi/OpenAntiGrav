@@ -50,7 +50,7 @@ pub enum Platform {
     ///
     /// **Never identified from a disc, on the same terms as [`Self::Vita`]**:
     /// Wipeout: Omega Collection ships as a `.pkg` pair (a base package plus a
-    /// mandatory patch), decrypted and extracted to two sibling directories.
+    /// day-one patch), decrypted and extracted to two sibling directories.
     /// Neither is an ISO 9660 volume, so [`identify`](crate::identify) never
     /// returns this either - it reaches `oag_assets::Layout` through the
     /// archive candidate that matched. See `oag_omega`.
