@@ -85,6 +85,9 @@ Two Pure numbers that differ from what `oag_weapons` uses for every title (not w
 down): `Rocket_Update`'s probe is `12.0` long (`0x41400000`), not Pulse's `6.0`; `Plasma_Update`'s
 ride height is `6.0` (`0x40c00000`).
 
+The fifth argument skips no collider, so every craft's box is in the query, the firer's and any
+other's: **wired** ([projectile-floor.md](../../../gameplay/projectile-floor.md), "Any craft's box").
+
 ## Names
 
 | Address | Name | Confidence | Evidence |

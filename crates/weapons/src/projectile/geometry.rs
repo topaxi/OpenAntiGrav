@@ -176,17 +176,18 @@ pub(super) fn segment_sphere(p0: Vec3, p1: Vec3, centre: Vec3, radius: f32) -> O
 #[cfg(test)]
 mod tests;
 
-/// How a flyer's first surface probes treat the firing craft.
+/// How a flyer's surface probes treat the craft in the race.
 ///
-/// `Collision_RaycastWorld` sees every craft's box collider, the firer's included, so the
-/// original's probes miss on their own craft until they are clear of its box
+/// `Collision_RaycastWorld` sees every craft's box collider and skips none, the firer's
+/// included: the original's probes miss on their own craft until they are clear of its box, and
+/// on any other craft whose box they cross
 /// (`docs/ghidra/functions/psp-pulse-usa/rocket-visuals.md`, "The own-craft box is a rotated
 /// frame"). A title that has not measured that keeps a plain age window for the Plasma and
 /// lets every other flyer probe from the first update.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum OwnCraftProbe {
-    /// The firing craft's box blocks a probe that crosses it before the mesh does, seen through
-    /// the transposed rotation ([`own_box_blocks`]), and the blocked probe takes the open-air arm.
+    /// A craft's box blocks a probe that crosses it before the mesh does, seen through the
+    /// transposed rotation ([`own_box_blocks`]), and the blocked probe takes the open-air arm.
     CraftBox,
     /// The same box, but a blocked probe runs neither the fall nor the ride: the projectile keeps
     /// its velocity that update (Pure, `docs/ghidra/functions/psp-pure-usa/own-craft-box.md`).
@@ -198,7 +199,31 @@ pub enum OwnCraftProbe {
     PlasmaWindow(f32),
 }
 
-/// Whether the firing craft's box collider hides the track from a probe.
+/// Whether any active craft's box collider hides the track from a probe ([`own_box_blocks`] over
+/// every craft, the firer's included): the original's query skips no collider, so an opponent's
+/// box answers as the firer's does (`rocket-visuals.md`, confidence 75 for an opponent's: the code
+/// path, no capture of one; `docs/ghidra/functions/ps3-hdfury-eu/own-craft-box.md` and
+/// `psp-pure-usa/own-craft-box.md` read the same skip of none).
+#[must_use]
+pub fn any_box_blocks<S: Craft>(
+    ships: &[S],
+    start: Vec3,
+    end: Vec3,
+    mesh_distance: Option<f32>,
+) -> bool {
+    ships.iter().any(|ship| {
+        ship.active()
+            && own_box_blocks(
+                &ship.physics().body,
+                &ship.dimensions(),
+                start,
+                end,
+                mesh_distance,
+            )
+    })
+}
+
+/// Whether one craft's box collider hides the track from a probe.
 ///
 /// `Collision_RaycastBox` (`0x08817b1c`) first runs a separating-axis test of the segment
 /// against the half dimensions, in a frame built from the collider's rotation rows by

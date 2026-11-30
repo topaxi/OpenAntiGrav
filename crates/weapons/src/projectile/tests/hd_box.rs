@@ -207,3 +207,121 @@ fn an_hd_probe_reaches_six_where_pulses_reaches_twelve() {
         );
     }
 }
+
+/// HD's `<Weapon type="Missile">` speeds in `weaponstats_race.xml`: the class speeds and
+/// `launchSpeed`.
+fn hd_missile_stats() -> oag_tables::weapons::MissileStats {
+    oag_tables::weapons::parse(
+        r#"<WeaponStats>
+             <Weapon type="Global"><Stats slowdown_limit="0"/></Weapon>
+             <Weapon type="Missile"><Stats absorb="30" blastforce="30" blastradius="30"
+               damage="15" slowdown_time="1" venomspeed="800" flashspeed="900"
+               rapierspeed="1000" phantomspeed="1100" launchSpeed="200"
+               lock_min_dist="10" lock_max_dist="250"/></Weapon>
+           </WeaponStats>"#,
+    )
+    .expect("the fixture parses")
+    .missile()
+    .expect("a Missile")
+}
+
+/// One update of an unguided Missile with HD's table, over a flat floor at `y = 0`: its velocity.
+fn missile_update(
+    laws: FlightLaws,
+    height: f32,
+    velocity: Vec3,
+    surface: Vec3,
+    age: f32,
+    dt: f32,
+) -> Vec3 {
+    let mut projectiles = Projectiles::new();
+    projectiles.slots[0] = Projectile {
+        kind: Some(Weapon::Missile),
+        position: Vec3::new(0.0, height, 0.0),
+        velocity,
+        surface,
+        lifetime: MAX_FLIGHT_SECONDS - age,
+        // The ramp base the original held, km/h (`self + 0x4c`).
+        launch_speed_kmh: 202.699_89,
+        ..Projectile::default()
+    };
+    let _ = projectiles.advance(
+        dt,
+        &floor_at_y(0.0),
+        None,
+        &ships(&[]),
+        Some(&hd_missile_stats()),
+        None,
+        None,
+        TriggerRadii::default(),
+        "VENOM",
+        laws,
+        OwnCraftProbe::NoBox,
+        crate::projectile::LaunchScale::Unscaled,
+    );
+    projectiles.slots[0].velocity
+}
+
+/// HD's `Missile_Update` on updates its probe found nothing: the velocity read at one probe and
+/// at the next. The fall turns it, and the speed step rescales it to the ramp read after the
+/// update (`docs/ghidra/functions/ps3-hdfury-eu/open-air-arms.md`, "The speed step"). The first
+/// row is the missile's first update, which the engine reaches at age zero.
+#[test]
+fn an_hd_missile_climbs_its_ramp_after_an_open_air_fall_as_recorded() {
+    let normal = Vec3::new(0.003193, 0.999962, -0.008093);
+    let records = [
+        (
+            Vec3::new(42.2004, 0.4475, -1.4468),
+            0.0,
+            1.0 / 30.0,
+            Vec3::new(61.7567, -1.7842, -2.1173),
+        ),
+        (
+            Vec3::new(61.7567, -1.7842, -2.1173),
+            1.0 / 30.0,
+            DT,
+            Vec3::new(64.4875, -2.7333, -2.2110),
+        ),
+        (
+            Vec3::new(64.4875, -2.7333, -2.2110),
+            0.05,
+            DT,
+            Vec3::new(67.2056, -3.7169, -2.3041),
+        ),
+        (
+            Vec3::new(80.6500, -9.0770, -1.3435),
+            0.15,
+            DT,
+            Vec3::new(83.2968, -10.2356, -1.3876),
+        ),
+    ];
+    for (before, age, dt, after) in records {
+        let ours = missile_update(HD, 500.0, before, normal, age, dt);
+        assert!(
+            ours.distance(after) < 0.002,
+            "age {age}: ours {ours}, original {after}"
+        );
+    }
+}
+
+/// The same step ends a floor update, at the ramp after the update; Pulse's Missile keeps its
+/// speed over a gap, as read live (`docs/ghidra/functions/psp-pulse-usa/missile.md`).
+#[test]
+fn the_speed_step_runs_on_a_floor_on_hd_and_not_over_pulses_open_air() {
+    let level = Vec3::new(0.0, 0.0, -40.0);
+    let ridden = missile_update(HD, 3.0, level, Vec3::Y, 0.5, DT);
+    let kmh = missile::speed_kmh(202.699_89, 800.0, 0.5 + DT);
+    assert!(
+        (ridden.length() - kmh * 0.2777).abs() < 0.001,
+        "{ridden} against {kmh}"
+    );
+    let pulse = missile_update(
+        FloorArms::SteerToRidePoint.into(),
+        500.0,
+        level,
+        Vec3::Y,
+        0.5,
+        DT,
+    );
+    assert_eq!((pulse.x, pulse.z), (0.0, -40.0), "{pulse}");
+}
