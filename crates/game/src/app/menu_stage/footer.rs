@@ -6,6 +6,7 @@
 //! is new - see `MenuStage::render`'s own call site for both.
 
 use oag_ui::frontend::Draw;
+use oag_ui_screens::campaign::footer::Prompts;
 use oag_ui_screens::picker;
 
 use super::MenuStage;
@@ -44,13 +45,13 @@ impl MenuStage {
     /// captures - `Main Menu` alone shows `Confirm` only, a page reached
     /// from it shows both - this reproduces.
     #[must_use]
-    fn nav_legend_overlay(&self) -> Vec<Draw> {
-        let mut draws = self.nav_legend_draws();
+    fn nav_legend_overlay(&self, mask: Option<u8>) -> Vec<Draw> {
+        let mut draws = self.nav_legend_draws(mask);
         crate::campaign::drop_value_stamps(&self.skin, &mut draws);
         draws
     }
 
-    fn nav_legend_draws(&self) -> Vec<Draw> {
+    fn nav_legend_draws(&self, mask: Option<u8>) -> Vec<Draw> {
         // The disc's pause screen draws its own footer.
         if self.on_pause_page() {
             return Vec::new();
@@ -61,16 +62,14 @@ impl MenuStage {
         // A pause screen laid out as the front end's own list (Pulse's) keeps the `Confirm` prompt and
         // loses the player's tag, which belongs to the frame bar the pause screen does not draw
         // (`docs/ui/pause-menu.md`, "Pulse").
+        let shown = Prompts::of(mask, Prompts::back(self.menu.depth() > 1));
         if self.pause_scrim.is_some() {
             return legend
                 .clone()
                 .with_tag("")
-                .draw_gated(&picker::FaceScales::default(), self.menu.depth() > 1);
+                .draw_prompts(&picker::FaceScales::default(), shown);
         }
-        legend.draw_gated(
-            &crate::prompts::footer_faces(&self.skin),
-            self.menu.depth() > 1,
-        )
+        legend.draw_prompts(&crate::prompts::footer_faces(&self.skin), shown)
     }
 
     /// The footer's own scrolling tip ticker, at [`Self::ticker_elapsed`] -
@@ -147,16 +146,16 @@ impl MenuStage {
     /// on a title that draws a ticker at all and whose picker is its own
     /// layout (not HD's, which [`hd_nav`] covers). Pulse's pickers author the
     /// `Help` prompt and nothing else of the footer, and the original shows
-    /// the rest under them. `None` elsewhere. The clip's index is into the
-    /// returned draws; [`append`] moves it.
+    /// the rest under them, as far as the screen's own `NavigationButtons` allows.
+    /// `None` elsewhere. The clip's index is into the returned draws; [`append`] moves it.
     #[must_use]
     pub(super) fn picker_footer(
         &self,
         picker: Option<&crate::app::picker_stage::PickerStage>,
         tips: &[String],
     ) -> Option<(Vec<Draw>, TickerClip)> {
-        let own = picker.is_some_and(|p| !p.layout.is_hd());
-        (own && self.ticker.is_some()).then(|| self.footer_overlay(Vec::new(), tips))
+        let own = picker.filter(|p| !p.layout.is_hd() && self.ticker.is_some())?;
+        Some(self.masked_footer_overlay(Vec::new(), tips, own.layout.screen.navigation_buttons))
     }
 
     /// [`Self::nav_legend_overlay`] and [`Self::ticker_overlay`] appended to
@@ -171,8 +170,18 @@ impl MenuStage {
         list: Vec<Draw>,
         ticker_tips: &[String],
     ) -> (Vec<Draw>, TickerClip) {
+        self.masked_footer_overlay(list, ticker_tips, None)
+    }
+
+    /// [`Self::footer_overlay`] with a screen's `NavigationButtons` mask over the legend.
+    fn masked_footer_overlay(
+        &self,
+        list: Vec<Draw>,
+        ticker_tips: &[String],
+        mask: Option<u8>,
+    ) -> (Vec<Draw>, TickerClip) {
         let reach = self.skin.reach();
-        let mut legend = self.nav_legend_overlay();
+        let mut legend = self.nav_legend_overlay(mask);
         reach.appended(&mut legend);
         let list: Vec<Draw> = list.into_iter().chain(legend).collect();
         match self.ticker_overlay(ticker_tips) {

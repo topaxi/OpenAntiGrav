@@ -692,6 +692,7 @@ impl App {
             pane_people: Vec::new(),
             mp_devices: Vec::new(),
             split_picks: Vec::new(),
+            shared_rows: Default::default(),
             pure_classic_entries: std::collections::BTreeMap::new(),
             run: None,
             awaiting_binding: None,

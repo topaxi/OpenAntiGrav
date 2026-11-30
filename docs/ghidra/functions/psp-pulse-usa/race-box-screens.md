@@ -254,7 +254,7 @@ meet a 60,000 `any` row. For any other name it looks up that team's record by
 fails (a zero requirement is also a fail - `Unlock_LoyaltyValue` returning 0
 makes the predicate false).
 
-**How the original presents a locked variant: absent.** `FUN_088ea08c`
+**How the original presents a locked variant: absent.** `TeamSelection_BuildLiveryList` (`0x088ea08c`)
 builds `Team Selection`'s list as each team that passes
 `Definition_IsUnlocked(team, 1)`, then a null-skin entry (`Classic`), then
 each child definition that passes `Definition_IsUnlocked(child, 1)`; the
@@ -318,7 +318,7 @@ of two shapes: 21 `<Unlock Grid="GridN">` (non-`Exclusive`), all on `PI_Track`
 Exclusive="true">`, 32 on `PI_TeamModel` and 32 on `PI_ModelSkin`, two per leaf.
 No row authors a `*Is` context, `Medal`, `MedalCount` or `TimePlayed`.
 Confidence 90 on the code law (decompile, two callers walked:
-`TrackSelection_PopulateList` and `FUN_088ea08c`), 90 on the census (exact
+`TrackSelection_PopulateList` and `TeamSelection_BuildLiveryList`), 90 on the census (exact
 counts from the shipped file, not runtime).
 
 **Ours against the law (`oag_game::unlock`, `oag_raceplay::catalogue`).**
@@ -501,6 +501,7 @@ template renders them.
 | Address | Name | Conf | Role |
 | --- | --- | --- | --- |
 | `0x088e9c00` | `TeamSelection_OnEnter` | 72 | resets cached music-select flag, seeds `+0xd8` |
+| `0x088ea08c` | `TeamSelection_BuildLiveryList` | 80 | fills the list the `skin` cycler steps and greys its arrows when it has one entry (below) |
 | `0x088eab14` | `TeamSelection_Update` | 78 | craft/livery cycling, stat-bar refresh, Eliminator/Normal variant pick |
 | `0x088e9e5c` | `TeamSelection_OnExit` | 74 | writes the pre-race music selection string, frees the roster list |
 | `0x088e9ab8` | `TeamSelection_Destruct` | 72 | restores the base vtable, frees |
@@ -536,6 +537,21 @@ clean and unambiguous) sets a `<Text name="{label}">` to `%d` of `value` and
 a sibling `<Image name="{label} Bar">`'s fill fraction to
 `scale * min(value, max) / max` - the generic widget both `Speed`/`Thrust`/
 `Handling`/`Shield`/`Loyalty` on `Team Selection` go through.
+
+### The `skin` arrows are greyed when the list has one entry (read 2026-11-30)
+
+`TeamSelection_BuildLiveryList` (`0x088ea08c`, headless decompile of the USA build) appends one entry per
+unlocked definition and skin under the screen's `+0xe0`, counting them at `+0xfc`, writes the first entry's
+name into its text, and then sets the four vertex colours (`+0xac`, `+0xb0`, `+0xb4`, `+0xb8`) of both
+widgets named `skin left arrow` and `skin right arrow`:
+
+- `*(+0xfc) == 1`: all four to **`0x1fffffff`** (white at alpha 31 of 255);
+- otherwise: all four to `0xffffffff`.
+
+Confidence **95** on the law: an unambiguous static read, and the PS2 pressing's GS dump shows both arrows
+with vertex alpha 15 on the GS's 128-is-one scale on its single and split pages
+([selection-screens.md](../../../ui/selection-screens.md#the-dim-skin-arrows)). Confidence **80** on the
+name: what the whole function does with the list was not traced past its build.
 
 ### `Team Ship Help` is set per team from its own `HelpText` (read 2026-11-20)
 

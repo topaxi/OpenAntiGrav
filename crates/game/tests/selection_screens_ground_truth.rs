@@ -1404,6 +1404,7 @@ fn pulses_psp_pressings_borrow_the_split_ship_page_and_pure_does_not() {
                     shell.report.iter().any(|line| line.contains("split ship")),
                     "{name}: the loader reports what it did"
                 );
+                one_livery_arrows_are_dimmed_under_the_strip(name, &shell, [first, second]);
             }
             (None, false) => {}
             (split, _) => panic!(
@@ -1411,5 +1412,65 @@ fn pulses_psp_pressings_borrow_the_split_ship_page_and_pure_does_not() {
                 split.is_some()
             ),
         }
+    }
+}
+
+/// Each half of the shared page: `Back` alone by its `NavigationButtons`, and with one livery the
+/// two `skin` arrows at the original's alpha (`0x1f` of 255) under the strip the page authors
+/// after them (`docs/ui/selection-screens.md`, "The original on two pads").
+fn one_livery_arrows_are_dimmed_under_the_strip(
+    name: &str,
+    shell: &boot::Shell,
+    halves: [&oag_ui_screens::picker::Layout; 2],
+) {
+    let face = shell.menu_font.as_ref().unwrap_or(&shell.font);
+    let skin = oag_ui::menu::Skin::new(shell.menu_skin, shell.space, face.line_height);
+    for layout in halves {
+        assert_eq!(layout.screen.navigation_buttons, Some(2), "{name}");
+        let entry = Entry {
+            id: "Assegai".to_string(),
+            label: "ASSEGAI".to_string(),
+            details: Details::Ship {
+                rating: None,
+                variants: vec![(String::new(), "Classic".to_string())],
+                stats: Vec::new(),
+                models: Vec::new(),
+                logo: None,
+                loyalty: None,
+            },
+        };
+        let mut picker = Picker::new(Kind::Ship, vec![entry], None, None);
+        picker.tick(1.0);
+        let body = oag_ui_screens::picker::draw_list(
+            &picker,
+            layout,
+            &skin,
+            &shell.frame,
+            None,
+            false,
+            &|src| shell.sprites.get(src),
+            &|text| oag_ui::font::measure(face, text),
+        )
+        .body;
+        let dim = f32::from(0x1f_u8) / 255.0;
+        let arrows: Vec<usize> = (0..body.len())
+            .filter(|&at| {
+                matches!(&body[at], oag_ui::frontend::Draw::Sprite { color, .. }
+                    if (color[3] - dim).abs() < 1e-4)
+            })
+            .collect();
+        assert_eq!(arrows.len(), 2, "{name}: two dim arrows");
+        let strip = layout
+            .screen
+            .fills
+            .iter()
+            .find(|fill| fill.name.as_deref() == Some("Infogradient"))
+            .expect("the half's strip")
+            .draw();
+        let strip = body.iter().position(|draw| *draw == strip).expect("drawn");
+        assert!(
+            arrows.iter().all(|&at| at < strip),
+            "{name}: the strip at {strip} shades the arrows at {arrows:?}"
+        );
     }
 }

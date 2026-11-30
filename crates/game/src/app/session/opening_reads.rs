@@ -108,13 +108,22 @@ impl Session {
             language: self.settings.language.clone(),
             picks: match kind {
                 Kind::Track => vec![race.track.clone()],
-                Kind::Ship => vec![
+                // A shared split page opens on its own rows, not the settings'.
+                Kind::Ship => [
                     race.team.clone(),
                     race.team_chosen.to_string(),
                     race.skin.clone(),
                     race.variant.clone(),
                     race.variant_chosen.to_string(),
-                ],
+                ]
+                .into_iter()
+                .chain(
+                    self.shared_rows
+                        .iter()
+                        .flatten()
+                        .map(|row| format!("{}/{}", row.team, row.livery)),
+                )
+                .collect(),
             },
         }
     }
