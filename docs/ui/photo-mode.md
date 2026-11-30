@@ -486,9 +486,10 @@ down. A look or a walk leaves the old frame's edges where the movement takes the
 
 A shot's text records the shear (`[camera].shape`) with the lens frame's `forward` and `up`, and
 `--camera-shape` draws it again, so `--from-png` reproduces a shot taken at entry or after a flight
-([shot-png](../formats/shot-png.md)). Checked on a flown shot (walk, look, pan, zoom, roll) on Pure
-Close: outside the HUD, which `--from-png` draws whatever the shot's HUD row said, 2,924 of 974,220
-pixels differ (mean 0.003 of 255, 5 by more than 8 levels).
+([shot-png](../formats/shot-png.md)), and `--replay-png` reopens the mode on it
+([replays](replays.md#a-screenshot-opens-the-viewer)). Checked on a flown shot (walk, look, pan, zoom, roll) on Pure
+Close, before a shot recorded its HUD row: outside the HUD, which `--from-png` then drew regardless, 2,924
+of 974,220 pixels differed (mean 0.003 of 255, 5 by more than 8 levels).
 
 **Accumulated shots stay off on Pure** (`Title::photo_shot` is `None`). The mount a track blur rides
 (`oag_raceplay::photo::mount::Mount`) holds an eye, a rotation and a field, no lens, so enabling it for
@@ -623,7 +624,9 @@ turns itself off at the live tick (or the end of the recording). Over a live rac
 `playing_on_from_a_scrub_follows_the_recorded_run_to_the_live_tick`). Photo mode never offers a take-over.
 
 **Over the replay viewer** ([ADR-0088](../architecture/adr/0088-the-replay-viewer-and-photo-mode-switch-both-ways.md)).
-The viewer's PHOTO chip or SELECT opens the mode at the tick on screen. REWIND is then the viewer's seek over the whole
+The viewer's PHOTO chip or SELECT opens the mode at the tick on screen, and a photo opened again
+(`--replay-png`, or dropped on the main menu) opens it by itself on the shot's own camera, HUD row and
+picture controls ([replays](replays.md#a-screenshot-opens-the-viewer)). REWIND is then the viewer's seek over the whole
 recording and PLAY plays the viewer on; leaving continues the replay from where the row stands, playing if it
 was playing when the mode opened or PLAY is on. The blur rows are not offered over it (the viewer has no
 keyframes of the race it moves) and the mode is refused in POSE VIEW.
