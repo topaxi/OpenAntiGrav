@@ -6,6 +6,9 @@ blasts Pulse's or Pure's disc authors. It is a sanctioned exception to "never in
 effect is authored here and reads **no byte from any disc**, so it works with only a Pulse or Pure disc present.
 The mod's `titles` are Pulse and Pure, so HD, 2048 and Omega neither list nor play it.
 
+**The mod is cosmetic**: it changes the picture and nothing a race computes. That is why it carries no
+`fallback/` entries (below): no weight in the LAN or online fingerprint, no replay that refuses without it.
+
 Until 2026-11-30 it was the setting `graphics.own_rockets` (GRAPHICS ADVANCED). A settings file that still carries
 the key loads, ignores it and drops it on the next rewrite; the mod is not switched on for it.
 
@@ -31,8 +34,10 @@ flat puffs for smoke and fire, as its own `.pob` sprites are. Nothing of HD's is
   `src/gen_puffs.py` from value noise (a disc with a wandering edge, dense inside, clear at the border). The smoke
   trail alternates two of them, the fireball and the impact smoke use the other two. The glows (flash, core, halo,
   flame, sparks) use the particle shader's own round profile and name no texture. They are ordinary files of the
-  mod, not `fallback/` entries: a mod with fallback entries is a race changer in the LAN and replay identity
-  ([ADR-0100](../architecture/adr/0100-a-mod-carries-fallback-entries.md)), and a look should not be one.
+  mod, not `fallback/` entries: a mod with fallback entries is a race changer, in
+  the LAN and online fingerprint and demanded by a replay recorded with it
+  ([ADR-0100](../architecture/adr/0100-a-mod-carries-fallback-entries.md)), and a cosmetic mod should be none of
+  that. With `network-races = false` instead, online races would have drawn the disc's rockets.
 - **The projectile** is the disc's own `Rocket.vex`, as before: the model is the rocket, not part of the effect.
 - **The launch flash** is the flight effect's two one-shot emitters: every emitter starts when the effect is
   attached, which is the tick the rocket leaves the muzzle, so no new trigger was needed.
