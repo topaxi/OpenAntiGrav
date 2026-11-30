@@ -698,6 +698,8 @@ impl Stage {
         // Photo mode's rewind starts a second race from this when it is first used.
         let keeper_setup =
             crate::photo::WRITES.then(|| (setup.clone(), view.clone(), modules.clone()));
+        let spare = (!crate::photo::WRITES)
+            .then(|| Box::new((setup.clone(), view.clone(), modules.clone())));
         // Started on the web's load worker already, from a copy of the same
         // setup (`race::Loaded::started`).
         let mut race = match started {
@@ -706,9 +708,9 @@ impl Stage {
         };
         race.watch_laps(&hud, standing.and_then(|record| record.best_lap_ticks));
         let team = liveries.first().map_or("", |l| l.team.as_str());
-        let replay_header = crate::app::race_stage::rewatch::arm(
+        let replay_header = crate::app::race_stage::drawn_half::arm(
             &mut race,
-            &crate::app::race_stage::rewatch::Arm {
+            &crate::app::race_stage::drawn_half::Arm {
                 settings,
                 title,
                 scheme,
@@ -723,13 +725,16 @@ impl Stage {
                 team,
             },
         );
-        let rewatch = Box::new(crate::app::race_stage::rewatch::Rewatch {
-            laps: race::LapArt::of(&hud),
-            track_stats,
-            team: team.to_string(),
-        });
+        let laps = race::LapArt::of(&hud);
+        let team = team.to_string();
         let keeper = keeper_setup.map(|(setup, view, modules)| {
             Box::new(race::timeline::Keeper::new(setup, view, modules, &race))
+        });
+        let kept = Box::new(crate::app::race_stage::drawn_half::KeptLoad {
+            laps,
+            track_stats,
+            team,
+            spare,
         });
         crate::texture_cache::report_load();
         Ok(Box::new(RaceStage {
@@ -782,7 +787,7 @@ impl Stage {
             watching: false,
             demo: None,
             benchmark: None,
-            rewatch: Some(rewatch),
+            kept: Some(kept),
             rewatched: false,
         }))
     }

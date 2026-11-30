@@ -326,7 +326,7 @@ pub(super) fn teams(
     available: &[String],
     report: &mut Vec<String>,
 ) -> Vec<String> {
-    let seed = options.seed.unwrap_or(crate::SEED);
+    let seed = options.roster_seed();
     let pool = super::family::pool(craft_title.race, team, available);
     let mut slot_teams =
         oag_race::roster::teams_for_slots(team, &pool, oag_gameplay::MAX_SHIPS, seed);
@@ -430,7 +430,7 @@ pub(super) fn grid(
         player_livery,
         forced_skins,
     } = looks;
-    let seed = options.seed.unwrap_or(crate::SEED);
+    let seed = options.roster_seed();
     let seat_skins: Vec<Option<String>> = options
         .seat_picks
         .iter()
@@ -551,7 +551,7 @@ pub(super) fn grid(
         ));
     }
     report.push(format!(
-        "grid liveries: {} - Pulse's roster draw (RaceSession_DrawAiRoster, grid.md) off the race \
+        "grid liveries: {} - Pulse's roster draw (RaceSession_DrawAiRoster, grid.md) off the roster \
          seed {seed:#x}; the original seeds it from the wall clock",
         slot_teams.join(", ")
     ));

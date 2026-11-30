@@ -898,7 +898,13 @@ impl Session {
             self.open_lan_browse();
             return;
         }
-        match self.launch_race() {
+        let launched = self.launch_race();
+        self.report_launch(launched);
+    }
+
+    /// The key lines on a race that started, or why one did not.
+    pub(super) fn report_launch(&mut self, launched: anyhow::Result<()>) {
+        match launched {
             Ok(()) => {
                 let strings = strings::project_table(self.settings.language.as_deref());
                 println!(

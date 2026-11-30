@@ -175,24 +175,8 @@ impl Session {
         }
         match action {
             Some(Action::Exit) => self.leave_finished_race(),
-            Some(Action::Restart) => self.restart_event(),
+            Some(Action::Restart) => self.race_again(),
             None => {}
         }
-    }
-
-    /// Races the same 2048 event again, the way the map's own tap did: the
-    /// event's name is handed to the loader and the race is launched through
-    /// the one path every launch uses. A race that was not an event (the RACE
-    /// page, a mod's race page) relaunches on the options it ran with.
-    fn restart_event(&mut self) {
-        let event = match self.stack.top() {
-            Stage::Race(stage) => stage.campaign_2048_event.as_ref().map(|p| p.name.clone()),
-            _ => None,
-        };
-        self.rerun_race_on_screen();
-        if event.is_some() {
-            self.run_mut().pending_event = event;
-        }
-        self.finish_launch();
     }
 }

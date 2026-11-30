@@ -117,6 +117,11 @@ optional = true
 
 # Set when the file is a fork of another replay (ADR-0087 decision 9). Read by this build, not yet
 # written.
+
+[types.setup.roster_seed]
+type = "integer"
+optional = true
+
 [types.fork]
 type = "table"
 

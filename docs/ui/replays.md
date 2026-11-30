@@ -302,8 +302,9 @@ differing; the seek's pre-roll settles the camera and effects, as any seek does.
 
 The recording is the race just finished: the same circuit, craft, liveries and options. So the row
 loads nothing (`Session::watch_last_race` -> `rewatch_path`, `crates/game/src/app/session/replays.rs`).
-The watch is a race stage of its own built from the finished one (`RaceStage::rewatch`,
-`crates/game/src/app/race_stage/rewatch.rs`):
+The watch is a race stage of its own built from the finished one (`RaceStage::over_drawn_half`,
+`crates/game/src/app/race_stage/drawn_half.rs`, which RACE AGAIN shares:
+[endrace-screens](endrace-screens.md), "RACE AGAIN without a load"):
 
 - **Lent, and given back on EXIT** (`RaceStage::take_back`): the scene, the HUD, the results table, the
   countdown model and Detonator's medals. The finished race under the watch draws nothing, so it needs
@@ -311,7 +312,7 @@ The watch is a race stage of its own built from the finished one (`RaceStage::re
 - **Started again**: a race from clones of the setup, view and modules the photo keeper holds
   (`Keeper::setup`), the ones the finished race was started from. The view's sound banks and particle
   library are `Arc`s, so the clones share them with the finished race rather than decoding them again.
-  It is armed by the same function a load arms its race with (`race_stage::rewatch::arm`: the view
+  It is armed by the same function a load arms its race with (`race_stage::drawn_half::arm`: the view
   settings, the launch, the autopilot, the ghost). The lap lines read what they need of the HUD assets
   from a `LapArt` the stage kept, and the `RECORD` readout is read against the records as they stand
   now, as a load for the watch would.

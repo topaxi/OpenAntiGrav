@@ -232,7 +232,8 @@ impl Seat {
         let state = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("omega tonemap state"),
             size: STATE_SIZE,
-            usage: wgpu::BufferUsages::STORAGE,
+            // `COPY_DST` for `Chain::settle_again`'s write.
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let group = |layout: &wgpu::BindGroupLayout| {
