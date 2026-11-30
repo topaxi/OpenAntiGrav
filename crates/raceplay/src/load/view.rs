@@ -702,7 +702,9 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             .with_shaders(mod_shaders)
             .lending(Trigger::TrailHitship, lent_trail_hit),
     );
-    let handles = own_rockets::load(options, craft_title, &mut archives, &mut effects)
+    // The enabled mods' effects on the disc's triggers, after everything else so no sprite
+    // on the sheet moves, and over a lent or gated trail hit.
+    let handles = crate::taken_effects::load(options, craft_title, &mut archives, &mut effects)
         .lend(handles, &mut report);
 
     stages::checkpoint()?;

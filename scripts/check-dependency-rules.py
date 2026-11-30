@@ -116,6 +116,8 @@ NOT_TITLE_PACKAGES = {
     "oag-game",
     "oag-hud",
     "oag-livery",
+    # Checks a manifest's `[effects]` claims against the trigger and pressing names.
+    "oag-mod",
     "oag-music",
     # Reaches a title through `oag-raceplay`'s race load; a network race is any
     # title's.

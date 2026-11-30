@@ -1212,6 +1212,15 @@ fn an_unknown_value_falls_back_alone_and_leaves_the_file() {
     assert_eq!(after, text, "nothing is written back");
 }
 
+/// A key a build no longer has, such as `graphics.own_rockets` (the rocket effect is the
+/// Own Rockets mod), loads, keeps its neighbours and is gone from the rewritten file.
+#[test]
+fn a_retired_own_rockets_key_loads_and_is_dropped() {
+    let (loaded, after) = load_text("[graphics]\nown_rockets = true\nanisotropy = \"2x\"\n");
+    assert_eq!(loaded.graphics.anisotropy, Anisotropy::X2);
+    assert!(!after.contains("own_rockets"), "{after}");
+}
+
 /// The wrong type is as unparsable as the wrong spelling.
 #[test]
 fn a_value_of_the_wrong_type_falls_back_alone() {

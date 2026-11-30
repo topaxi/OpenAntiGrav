@@ -11,22 +11,63 @@
 //!
 //! The picture is `docs/rendering/own-shield.md`.
 //!
-//! `graphics.own_rockets` rides the same loads (a race load is the whole cost of this file):
-//! [`rockets_are_the_discs_or_ours`], `docs/rendering/own-rockets.md`.
+//! The official Own Rockets mod rides the same loads (a race load is the whole cost of this
+//! file): [`rockets_are_the_discs_or_ours`], `docs/rendering/own-rockets.md`.
 
 use oag_raceplay as race;
+use oag_source::layers::{EnabledMod, Layering, ModFiles, TakenEffect};
 
-/// A race with both of our opt-in looks off, or both on.
-fn load(path: &std::path::Path, own_shield: bool) -> race::Loaded {
+/// A race with both of our opt-in looks off, or both on: the shield setting and the
+/// official Own Rockets mod.
+fn load(path: &std::path::Path, own: bool) -> race::Loaded {
     race::load(&race::Options {
         source: path.display().to_string(),
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
-        own_shield,
-        own_rockets: own_shield,
+        own_shield: own,
+        race_layering: Some(Layering {
+            enabled: if own {
+                own_rockets().into_iter().collect()
+            } else {
+                Vec::new()
+            },
+            ..Layering::none()
+        }),
         ..race::Options::default()
     })
     .expect("loading the race")
+}
+
+/// The official Own Rockets mod as the composition root hands one that is on to a load.
+/// `None` when the official-mods submodule is not checked out.
+fn own_rockets() -> Option<EnabledMod> {
+    let manifest = oag_testdata::exact("assets/mods/official/own-rockets/oag-mod.toml")?;
+    let module = oag_mod::Mod::open(manifest.parent()?).expect("the mod opens");
+    let m = module.manifest;
+    assert!(!m.default_enabled, "the mod starts off, as the setting did");
+    assert_eq!(m.titles, ["wipeout-pulse", "wipeout-pure"]);
+    let root = manifest.parent()?.to_path_buf();
+    let files = ModFiles(std::sync::Arc::new(move |name| {
+        std::fs::read(root.join(name)).map_err(|e| format!("{name}: {e}"))
+    }));
+    Some(EnabledMod {
+        id: m.id,
+        version: m.version.to_string(),
+        titles: m.titles,
+        psp_only: false,
+        network: m.network_races,
+        weapon_stats: m.weapon_stats,
+        effects: m
+            .effects
+            .into_iter()
+            .map(|(name, effect)| TakenEffect {
+                name,
+                file: effect.file,
+                takes: effect.takes,
+                files: files.clone(),
+            })
+            .collect(),
+    })
 }
 
 /// The shell is around the hull and clear of it: its box holds the hull's with room on every
@@ -72,29 +113,28 @@ fn stands_off(shell: &oag_mesh::mesh::Model, hull: &oag_mesh::mesh::Model, image
 #[test]
 fn the_setting_is_off_by_default() {
     assert!(!race::Options::default().own_shield);
-    assert!(!race::Options::default().own_rockets);
 }
 
-/// The Rocket's three triggers and the fallback-layer effect of ours each plays with
-/// `graphics.own_rockets` on.
+/// The Rocket's three triggers and the library key of the Own Rockets effect on each.
 const OWN_ROCKET: [(oag_title::Trigger, &str); 3] = [
     (
         oag_title::Trigger::RocketFlare,
-        r"Data\Psys\OAGRocketFlight.toml",
+        "takes:oag.own-rockets/rocket-flight",
     ),
     (
         oag_title::Trigger::TrackBlast,
-        r"Data\Psys\OAGRocketImpactTrack.toml",
+        "takes:oag.own-rockets/rocket-hit-track",
     ),
     (
         oag_title::Trigger::CraftBlast,
-        r"Data\Psys\OAGRocketImpactCraft.toml",
+        "takes:oag.own-rockets/rocket-hit-craft",
     ),
 ];
 
-/// Off, the race holds none of our rocket effects and says nothing of them, so every rocket
+/// Off, the race holds none of the mod's effects and says nothing of them, so every rocket
 /// trigger plays what the disc authors and the picture is the one it was. On, each of the
-/// three triggers plays ours, whatever the disc authors there (Pure authors no track blast).
+/// three triggers plays the mod's, whatever the disc authors there (Pure authors no track
+/// blast).
 fn rockets_are_the_discs_or_ours(off: &race::Loaded, on: &race::Loaded, image: &str) {
     for (trigger, name) in OWN_ROCKET {
         assert!(
@@ -105,7 +145,7 @@ fn rockets_are_the_discs_or_ours(off: &race::Loaded, on: &race::Loaded, image: &
             .view
             .effects
             .get(name)
-            .unwrap_or_else(|| panic!("{image}: on did not load {name}"));
+            .unwrap_or_else(|| panic!("{image}: on did not load {name}: {:#?}", on.report));
         let playing = on.view.handles.get(trigger);
         assert!(
             playing.is_some_and(|effect| std::sync::Arc::ptr_eq(effect, ours)),
@@ -123,9 +163,9 @@ fn rockets_are_the_discs_or_ours(off: &race::Loaded, on: &race::Loaded, image: &
             "{image}: a puff sprite of {name} did not fit the sheet"
         );
     }
-    let named = |loaded: &race::Loaded| loaded.report.iter().any(|l| l.contains("own rockets"));
-    assert!(!named(off), "{image}: off names our rockets in the report");
-    assert!(named(on), "{image}: the report names our rockets");
+    let named = |loaded: &race::Loaded| loaded.report.iter().any(|l| l.contains("oag.own-rockets"));
+    assert!(!named(off), "{image}: off names the mod in the report");
+    assert!(named(on), "{image}: the report names the mod");
     assert!(
         on.report.iter().all(|l| !l.contains("left out")),
         "{image}: {:?}",
@@ -178,6 +218,7 @@ fn pulse_and_pure_draw_their_own_shell_only_with_the_setting_on() {
         rockets_are_the_discs_or_ours(&off, &on, image);
         checked.push(image);
     }
+    assert!(own_rockets().is_some() || checked.is_empty());
     assert!(!checked.is_empty(), "no Pulse or Pure image to check");
     println!("titles checked: {checked:?}");
 }
@@ -199,5 +240,5 @@ fn hd_ignores_the_setting() {
     for (_, name) in OWN_ROCKET {
         assert!(on.view.effects.get(name).is_none(), "HD loaded {name}");
     }
-    assert!(on.report.iter().all(|l| !l.contains("own rockets")));
+    assert!(on.report.iter().all(|l| !l.contains("oag.own-rockets")));
 }

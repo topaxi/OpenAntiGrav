@@ -82,7 +82,7 @@ pub(crate) fn source_of(dir: &str) -> Option<race::extensions::Source> {
             .manifest
             .effects
             .iter()
-            .map(|(name, path)| (name.clone(), path.clone()))
+            .map(|(name, effect)| (name.clone(), effect.file.clone()))
             .collect(),
         shaders: module
             .manifest

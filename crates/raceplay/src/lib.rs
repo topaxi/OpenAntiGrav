@@ -287,8 +287,6 @@ mod options;
 mod original_ai;
 mod original_tables;
 mod outcome;
-#[cfg(feature = "view")]
-mod own_rockets;
 mod pads;
 #[cfg(feature = "view")]
 mod perfect_start;
@@ -344,6 +342,8 @@ mod split_gap;
 mod stage;
 mod stages;
 mod start;
+#[cfg(feature = "view")]
+mod taken_effects;
 mod takeoff_line;
 mod telemetry;
 pub mod texture_pack;
