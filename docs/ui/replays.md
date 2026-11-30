@@ -413,7 +413,7 @@ shot's tick, so it goes through the viewer above and nothing new draws the race
   that way, a photo with the craft in frame at tick 402 differed from the shot by more than 8 levels
   on 41,339 (Pulse) and 27,902 (Pure) of 1,175,040 pixels. Run from 0 (2026-11-30, the same shot
   taken again in the reopened mode, `target/release`): Pulse 13 at tick 402 and 22 at tick 6002, HD 20
-  and 4. The run itself took 6.5 ms (Pulse) and 4.5 ms (HD) for 402 ticks, 116 to 125 ms (Pulse) and
+  and 4. The run itself took 6.5 ms (Pulse) and 4.5 ms (HD) for 402 ticks, 116 ms (Pulse) and
   151 ms (HD) for 6002, headless, load average 10 to 16; at about 20 to 25 us a tick, an hour-long
   race would be some 5 s of it (extrapolated, not run). A phone and the web were not measured.
 - **The way in, on the command line:** `oag-game --replay-png FILE.png [DISC]` starts the game
