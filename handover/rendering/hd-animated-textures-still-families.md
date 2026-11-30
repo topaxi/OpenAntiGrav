@@ -49,6 +49,9 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   `crates/render/examples/hd_time_census.rs` (`hd_anim_family_census.rs`, cited
   above, is no longer in the tree). Anulpha's tower ribbons have their own
   thread, `hd-anulpha-tower-ribbons.md`.
+- `nr_crowd_bustle` is **not** wired, whatever "all three shapes" above reads
+  like (that is the holographic billboards): it reads `time` in its vertex block
+  and draws still (rcsmaterial.md, "Other `time` materials HD draws still").
 
 ## Next Steps
 
