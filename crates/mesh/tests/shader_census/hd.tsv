@@ -263,7 +263,7 @@
 6df4e9f1d208dd04	generic
 6f32821980d07776	matcher:hull_normal
 6f3d91bf9eea78c3	matcher:hull_normal
-6f43789b2e05809d	generic
+6f43789b2e05809d	matcher:window_glass
 6f5c6d8aa34e358e	matcher:lightmapped_emissive
 6f84b1d4da24ea30	generic
 6f84b1d4da24ea30	matcher:alpha_emissive
@@ -475,7 +475,7 @@ c87cc785a695ff46	generic
 c912f735f6534ebc	matcher:hull_normal
 c93520056bdc1ec5	generic
 c97c314634e2a9da	matcher:lightmapped_emissive
-cb1186fe29fe480e	generic
+cb1186fe29fe480e	matcher:window_glass
 cb4fa5f985e2d984	generic
 cbb9defdaae1cad3	generic
 cc09c268df098caa	generic
@@ -491,7 +491,7 @@ d0c3ebe76445c5ff	matcher:hull_normal
 d0e2c485989cd62f	generic
 d11ec10895cf715e	generic
 d202027c83fcda4a	generic
-d2bcf80531c02682	generic
+d2bcf80531c02682	matcher:window_glass
 d2bf999b5f3403d0	matcher:hull_normal
 d2c4ffa777da4160	generic
 d2c745aaedb8d751	matcher:lightmapped_emissive

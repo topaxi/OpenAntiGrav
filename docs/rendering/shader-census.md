@@ -63,13 +63,13 @@ row only. The HD PSN download edition (`data/extracted/ps3/hd-psn-eu`) is not ce
 
 | title | programs | chunks | matcher | generic, reads more | generic, plain | unread |
 |---|---|---|---|---|---|---|
-| HD/Fury | 608 | 61823 | 11679 (18.9%) | 22544 (36.5%) | 26058 (42.1%) | 1542 (2.5%) |
+| HD/Fury | 608 | 61823 | 11754 (19.0%) | 22469 (36.3%) | 26058 (42.1%) | 1542 (2.5%) |
 | Omega | 679 | 188304 | 76613 (40.7%) | 68158 (36.2%) | 43413 (23.1%) | 120 (0.1%) |
 | 2048 | 418 | 204666 | 72015 (35.2%) | 42982 (21.0%) | 89668 (43.8%) | 1 (0.0%) |
 
 ## Chunks by matcher
 
-- **HD/Fury**: hull_normal 5642, alpha_emissive 1175, vertex_scroll 1105, window_glass 820, lightmapped_emissive 742, mag_wave 390, holo_billboard 301, hull_normal+probe_lit 277
+- **HD/Fury**: hull_normal 5642, alpha_emissive 1175, vertex_scroll 1105, window_glass 895, lightmapped_emissive 742, mag_wave 390, holo_billboard 301, hull_normal+probe_lit 277
 - **Omega**: fc01_placeholder 35498, zone_colour 28337, crowd 3372, hull_colour 2604, emissive_add+pad_bars 1832, alpha_emissive 1333, glow_layer 1057, emissive_add 874
 - **2048**: fc01_placeholder 35498, zone_colour 28337, emissive_add 1964, emissive_add+pad_bars 1852, alpha_emissive 1849, glow_layer 1101, vertex_blend 882, lit_alpha 158
 
@@ -79,7 +79,7 @@ in the authored Zone colour). Without them the matcher share is 10.3% on Omega a
 2048.
 
 Read as a yes or no (generic counting as not modelled), the modelled share by chunks is the
-matcher column: HD 18.9%, Omega 40.7%, 2048 35.2%.
+matcher column: HD 19.0%, Omega 40.7%, 2048 35.2%.
 
 HD's `unread:no-variant` billboards and ribbon effects may draw through another pass
 (billboards are rendered to a texture, ribbons by the effect renderer); whether the original
