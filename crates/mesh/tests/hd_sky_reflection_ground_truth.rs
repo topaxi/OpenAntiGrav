@@ -221,6 +221,7 @@ fn chenghous_reflective_windows_bind_their_picture_and_reflect_through_its_alpha
     )
     .expect("Chenghou Project builds");
     assert_eq!(report.window_glass_blocked, 0, "{}", report.describe());
+    check_opacity_glass(&rcs, &model);
     let mut checked = 0;
     for (slot, material) in rcs.materials.iter().enumerate() {
         if !material
@@ -278,6 +279,52 @@ fn chenghous_reflective_windows_bind_their_picture_and_reflect_through_its_alpha
         checked += 1;
     }
     assert!(checked >= 6, "only {checked} drawn window slots");
+}
+
+/// Chenghou Project's `glass_reflect_opacity` panes, the stand's window strip
+/// (`docs/rendering/hd-track-tone.md`, "The sky-reflecting families"): the picture is `Texture1`,
+/// the sky is added unweighted through `1 - a` (`tint` `[1, 0, 1]`) with no glow, and the pane
+/// blends `SrcAlpha`/`OneMinusSrcAlpha`. Both race variants, lightmapped (558) and vertex-lit
+/// (556). Dropped, the strip draws near black where the original shows the sky in it.
+fn check_opacity_glass(rcs: &oag_rcs::rcsmodel::Model, model: &mesh::Model) {
+    let mut checked = Vec::new();
+    for (slot, material) in rcs.materials.iter().enumerate() {
+        if !material
+            .name
+            .ends_with("/glass_reflect_opacity.rcsmaterial")
+        {
+            continue;
+        }
+        let Some(Some(texture)) = model.textures.get(slot) else {
+            continue;
+        };
+        let picture = material
+            .samplers
+            .iter()
+            .find(|(hash, _)| *hash == 0x3bdc_0403)
+            .and_then(|(_, path)| path.as_deref())
+            .expect("a pane names its picture");
+        assert!(
+            texture.label.ends_with(picture),
+            "slot {slot} binds {} where its program's picture is {picture}",
+            texture.label
+        );
+        assert_eq!(
+            (material.src_factor, material.dst_factor),
+            (0x302, 0x303),
+            "slot {slot}"
+        );
+        let index = (model.material_slots[slot] >> mesh::slots::MATERIAL_SHIFT) & 127;
+        assert!(index > 0, "slot {slot} carries no glow-table entry");
+        let entry = model.emissive[index as usize - 1];
+        assert_eq!(entry.rate, mesh::WINDOW_REFLECTION_RATE, "slot {slot}");
+        assert_eq!(entry.tint, [1.0, 0.0, 1.0], "slot {slot}");
+        assert_eq!(entry.offset, 0.0, "slot {slot}");
+        checked.push(slot);
+    }
+    for want in [556, 558] {
+        assert!(checked.contains(&want), "slot {want} not among {checked:?}");
+    }
 }
 
 /// Anulpha Pass's `mt_windows_a` (`docs/rendering/hd-track-tone.md`, "The sky-reflecting families"):
