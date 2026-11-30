@@ -27,30 +27,26 @@ fn options(source: &str) -> race::Options {
 
 /// The event launch carries Omega's own award table and the event's mode column, and resolves
 /// the circuit under Omega's `Environments2048`, not 2048's published-environments directory.
-#[test]
-#[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
-fn an_omega_event_launch_carries_omegas_award_table() {
-    let Some(source) = source() else { return };
-    let loaded = race::load_event(&options(&source), EVENT).expect("the event loads");
-    let progress = loaded.campaign_2048_event.expect("an event fills this");
-    let mut archives = oag_omega::open(&source).expect("open the omega source");
+fn the_launch_carries_omegas_award_table(source: &str, progress: &race::Campaign2048Progress) {
+    let mut archives = oag_omega::open(source).expect("open the omega source");
     let (awards, _) = oag_2048::campaign::xp_tables(&mut archives).expect("both XP tables");
     assert_eq!(progress.xp_awards.as_ref(), Some(&awards));
     assert_eq!(progress.xp_column, Column::Race);
 }
 
-/// One finished Omega event raises `Store::xp` by the authored amount: its pass award and
+/// The launch's table (above), then, off the same load: one finished Omega event raises `Store::xp` by the authored amount: its pass award and
 /// `Finished Nth`, plus whatever the race's own tally paid. The race is run to its end under
 /// the autopilot; the expected values are read from Omega's parsed table.
 #[test]
 #[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
-fn a_finished_omega_event_raises_the_stored_xp_by_the_authored_award() {
+fn an_omega_event_carries_omegas_award_table_and_banks_it_on_finishing() {
     let Some(source) = source() else { return };
     let loaded = race::load_event(&options(&source), EVENT).expect("the event loads");
     let progress = loaded
         .campaign_2048_event
         .clone()
         .expect("an event fills this");
+    the_launch_carries_omegas_award_table(&source, &progress);
     let awards = progress.xp_awards.clone().expect("Omega's table");
     let mut run = race::Race::start(loaded.setup, loaded.view, loaded.modules);
     run.core.sim.arm_event_xp(&progress);
