@@ -33,6 +33,7 @@ const TITLE: &Title = &Title {
         // role has its own test below.
         extra: &[],
         add_ons: &[],
+        base_only: None,
     },
     foreign_serials: &[ForeignSerial {
         serial: "UCUS-98612",
@@ -629,6 +630,7 @@ fn every_extra_archive_present_resolves_and_a_missing_one_is_skipped() {
                 ("USRDIR/DATA99.PSARC", Platform::Ps3),
             ],
             add_ons: &[],
+            base_only: None,
         },
         ..*TITLE
     };
@@ -964,5 +966,39 @@ fn a_copy_authoring_the_needle_is_picked_unless_an_update_replaces_the_name() {
     assert_eq!(
         archives.read_name_authoring("a.xml", "Widget").unwrap(),
         b"updated"
+    );
+}
+
+/// A title whose later bulk candidate is not a whole release says what is
+/// missing when that is what resolved, and nothing when the first one did.
+#[test]
+fn a_bulk_archive_resolved_to_a_later_candidate_reports_the_titles_gap() {
+    const NEWER_FIRST: &Title = &Title {
+        archives: ArchiveCandidates {
+            patch: &[],
+            data: &[
+                ("uroot/data09.psarc", Platform::Ps4),
+                ("uroot/data00.psarc", Platform::Ps4),
+            ],
+            base_only: Some("no patch (not mounted)"),
+            ..TITLE.archives
+        },
+        ..*TITLE
+    };
+    let gap_of = |files: &[&str]| {
+        let dir = testing::temp_dir("base-only-gap");
+        touch(&dir, files);
+        let (layout, _) =
+            Layout::resolve_on(dir.to_str().expect("utf-8"), NEWER_FIRST, &[]).unwrap();
+        layout.update_gap(NEWER_FIRST)
+    };
+
+    assert_eq!(
+        gap_of(&["base/uroot/data00.psarc"]).as_deref(),
+        Some("no patch (not mounted)")
+    );
+    assert_eq!(
+        gap_of(&["base/uroot/data00.psarc", "patch/uroot/data09.psarc"]),
+        None
     );
 }

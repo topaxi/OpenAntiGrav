@@ -445,7 +445,7 @@ pub mod names {
 /// Mask 1 rows, in table order: English, French, Spanish, German, Italian, Dutch,
 /// Portuguese, Russian, Finnish, Swedish, Danish, Norwegian, Polish - and
 /// **Turkish only in the 1.07 patch's table** (file offset 0x9ba330, mask 1
-/// there, 0 in the base's). The patch is mandatory, so EU offers fourteen.
+/// there, 0 in the base's). The console requires the patch, so EU offers fourteen.
 /// `american`, `japanese`, `korean`, `portuguesebr`, `spanishla`, the Chinese
 /// pair and `arabic` ship on the disc and are not reachable on an EU package;
 /// `portuguesebr` is **not reachable** (mask 2) and is listed last anyway: this

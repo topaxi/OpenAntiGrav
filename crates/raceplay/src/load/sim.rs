@@ -174,6 +174,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         report.push(format!("craft from {}", craft_title.name));
     }
     report.push(archives.layout.describe());
+    report.extend(archives.layout.update_gap(title));
     let active_mods: Vec<oag_replay::ActiveMod> = layering
         .enabled
         .iter()

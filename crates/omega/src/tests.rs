@@ -15,16 +15,25 @@ fn foreign_serials_is_empty_on_the_same_terms_2048s_is() {
     assert!(TITLE.foreign_serials.is_empty());
 }
 
-/// Every archive is named exactly once across the three roles, and all nine
-/// are there - the same "extra is a set, a missing row is nothing mounted"
-/// check `oag_hd`'s own test runs.
+/// All nine are named - the same "extra is a set, a missing row is nothing
+/// mounted" check `oag_hd`'s own test runs. `data00` alone is named in two
+/// roles, as the fallback bulk archive and as an extra; the asset layer mounts
+/// it once (`the_base_package_alone_opens_and_says_what_it_lacks`).
 #[test]
-fn all_nine_archives_are_mounted_and_none_twice() {
+fn all_nine_archives_are_mounted_and_only_data00_is_named_twice() {
     let mut named = TITLE.archive_names();
-    assert_eq!(named.len(), 9, "{named:?}");
+    assert_eq!(named.len(), 10, "{named:?}");
     named.sort();
     named.dedup();
-    assert_eq!(named.len(), 9, "one archive is named in two roles");
+    assert_eq!(named.len(), 9, "{named:?}");
+    assert_eq!(
+        TITLE
+            .archive_names()
+            .iter()
+            .filter(|n| n.ends_with("data00.psarc"))
+            .count(),
+        2
+    );
     for name in &named {
         assert!(
             name.starts_with("uroot/data") && name.ends_with(".psarc"),
@@ -41,7 +50,14 @@ fn all_nine_archives_are_mounted_and_none_twice() {
 /// assertion exists to catch.
 #[test]
 fn data09_is_the_bulk_candidate_not_an_extra_one() {
-    assert_eq!(TITLE.archives.data, [(archives::DATA09, Platform::Ps4)]);
+    // `data00` is the fallback for a source with no patch, never ahead.
+    assert_eq!(
+        TITLE.archives.data,
+        [
+            (archives::DATA09, Platform::Ps4),
+            (archives::DATA00, Platform::Ps4)
+        ]
+    );
     assert!(
         !TITLE
             .archives

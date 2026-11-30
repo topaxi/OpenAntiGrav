@@ -241,9 +241,11 @@ In a source checkout, `scripts/make-test-vpk.sh PCSF00007` does this from
 
 ## Wipeout Omega Collection (PS4)
 
-**Two files are needed: the base `.pkg` and its patch `.pkg`.** The patch is
-required today, because it replaces the front end: see
-[Omega status](../formats/omega-status.md).
+**Use both files: the base `.pkg` and its patch `.pkg`.** The base alone also
+runs, as an older build: the patch replaces the front end, adds the VR craft and
+revises tables, circuit settings and sound banks. The load report says so, and
+[Omega status](../formats/omega-status.md#the-base-package-alone-2026-11-30-omega-base-only)
+lists the differences.
 
 **Only one kind of PS4 package opens.** It is the "fake package" kind used on
 jailbroken consoles, whose keys are public. A package from the PlayStation
@@ -264,19 +266,20 @@ fake packages:
 If you have both files from your own copy as fake packages:
 
 1. Put the base `.pkg` and the patch `.pkg` in the **same folder**, your
-   `images` folder.
+   `images` folder (or the base alone, if that is all you have).
 2. Nothing else. Do not unpack them. The game pairs them by the title ID inside
    and reads them in place. The file names do not matter.
 
-A base package without its patch is not listed. Unpacked folders also work; the
+A patch `.pkg` without its base is not listed. Unpacked folders also work; the
 layout is in [installing](../overview/installing.md#omega-and-a-2048-folder-unpack-the-package-into-a-folder)
 and the reader in [PS4 packages](../formats/ps4-package.md).
 
 **What the game accepts**
 
-- Desktop: the base and patch `.pkg` side by side, or the unpacked folders.
-- Web: the base and patch `.pkg`, picked together. The base alone is refused.
-  It races (maintainer, in a browser, 2026-11-30; Omega's racing is incomplete): see
+- Desktop: the base and patch `.pkg` side by side, or the unpacked folders; the
+  base alone, as an older build.
+- Web: the base and patch `.pkg`, picked together, or the base alone. Pick both
+  at once: a base picked on its own boots straight away. It races (maintainer, in a browser, 2026-11-30; Omega's racing is incomplete): see
   [the web build](web.md#packages).
 
 ## Check that it worked

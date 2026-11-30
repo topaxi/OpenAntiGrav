@@ -160,8 +160,8 @@ const KINDS = {
   },
   "package-pair": {
     title: "That package needs its partner",
-    what: "The PlayStation 4 game is two packages, the base and the day-one patch, and the page was given only one.",
-    next: () => ["Pick both .pkg files together (or the other one now).",
+    what: "A PlayStation 4 patch .pkg opens with its base, and the page was given no base it can open.",
+    next: () => ["Pick the base .pkg too (now, or both together).",
       { text: "The two files", href: `${IMAGE_GUIDE}#wipeout-omega-collection-ps4` }],
     fatal: false,
   },

@@ -47,6 +47,8 @@ const ABSENCE: &[&str] = &[
     "(not mounted)",
     // A texture pack that is on and cannot be used (`crate::texture_pack::engage`).
     "texture pack not used",
+    // An update installed in part (`oag_assets::Layout::update_gap`).
+    "partial update",
 ];
 
 /// The report line for a DLC pack that would not open or was skipped, so every
@@ -155,6 +157,9 @@ mod tests {
         r"WO_X: sprite of a, b did not fit the sprite sheet - drawn as the procedural profile",
         "dlc: data/images/dlc/pack.zip: invalid Zip archive: Could not find EOCD (not mounted)",
         "texture pack not used: Pulse Upscale: its [games] does not name UCUS-98712",
+        // `oag_assets::Layout::update_gap`: a partial HD update, and Omega's base alone.
+        "partial update: 1 of 2 update archives found, install every update package in order",
+        "base package alone, the day-one patch (not mounted): an older front end",
     ];
 
     /// Sentences that report what loaded, which must stay out of the default log.

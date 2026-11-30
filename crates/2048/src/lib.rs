@@ -81,6 +81,7 @@ pub const TITLE: &Title = &Title {
         fe: &[],
         extra: EXTRA_CANDIDATES,
         add_ons: ADD_ONS,
+        base_only: None,
     },
     // **Empty, and not a hole.** A foreign serial is how one title's archive
     // names are told apart from another's, and nothing else in this lineage
