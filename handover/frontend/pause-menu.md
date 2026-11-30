@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [pulse, hd, omega, 2048, pure]
-updated: 2026-11-25
+updated: 2026-11-30
 summary: "Pulse, HD, Fury, Omega, Pure and 2048 pause into the disc's own screen per mode"
 ---
 
@@ -25,10 +25,12 @@ pause screen where one applies). Online pause stays the maintainer's decision
   OPTIONS pill (`FE_START_BUTTON` is `"I"`; is `data00`'s or `data08`'s `PS_BUTTONS.fnt` read?); Speed Lap,
   Eliminator, Tournament and Zone not all walked live (the doc says which); the original's own game options
   page was not read for `GHOST SHIPS VISIBLE` (Omega's `ship_visible` is on for the pause GHOST list).
-- **Pure: wired** (`oag_pure::pause_menu`, original frames of Single Race, Time Trial, Tournament and Free
+- **Pure: wired**, with Pulse's rows in play (2026-11-30, OPTIONS added, a compare shot draws the disc's three;
+  `docs/ui/pause-menu.md`, "Pure") (`oag_pure::pause_menu`, original frames of Single Race, Time Trial, Tournament and Free
   Play on PPSSPP in `docs/ui/pause-menu.md`, "Pure"). Open: the original's cursor does not wrap and ours
   does; Free Play's END SESSION leaves like QUIT where the original shows a `RETURN TO MAIN MENU` screen first
-  (chosen). The now-playing line under the pause is left out since 2026-11-23 (`song_line_under_scrim`); the pause has
+  (chosen). **2048's** OPTIONS page over its pause has a transparent tint like Pure's had and was not looked at
+  (`PauseMenu::page_scrim_argb` is the fix if it reads badly). The now-playing line under the pause is left out since 2026-11-23 (`song_line_under_scrim`); the pause has
   a compare pair (`docs/tools/compare-page.md`, "Pure Main Menu and pause menu pairs"): the band matches to the pixel row,
   ours' words are the original's width and start on the original's column (the centred start is the executable's own, `docs/ghidra/functions/psp-pure-usa/menu-text-centring.md`: the band-word box 610 to 240 px over 40 grey; `docs/tools/compare-page.md`, "The rows' rounding, recovered from the executable").
 - **Pulse pause rows bloom** (`Renderer::set_glow_over_scene`, set for a frozen race; `docs/ui/pause-menu.md`). Open: the focused row's stamp phase is unpinned on the drive route, and the PS2's

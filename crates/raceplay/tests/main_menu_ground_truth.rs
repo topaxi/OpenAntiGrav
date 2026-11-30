@@ -620,7 +620,13 @@ fn pures_pause_screens_are_the_three_menus_the_ingame_redirect_picks_between() {
         let mut archives = oag_pure::open(&image.display().to_string()).expect("opening the disc");
         let root = read(&mut archives, layout.definition);
         for screen in pause.screens {
-            let rows: Vec<&str> = screen.rows.iter().map(|row| row.disc_id).collect();
+            // The disc's rows: this build's own are not on the screen.
+            let rows: Vec<&str> = screen
+                .rows
+                .iter()
+                .filter(|row| !row.ours)
+                .map(|row| row.disc_id)
+                .collect();
             assert_eq!(
                 entries(&root, screen.name, "Option"),
                 rows,

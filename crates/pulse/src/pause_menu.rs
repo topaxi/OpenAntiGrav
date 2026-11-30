@@ -73,6 +73,7 @@ pub const PAUSE_MENU: &PauseMenu = &PauseMenu {
         ("tournament", "InGame Pause SP Tournament"),
     ],
     scrim_argb: 0xe800_0000,
+    page_scrim_argb: None,
     layout: None,
     // The paused frame of a Time Trial shows the HUD under the tint: the record time, the lap hexagon and the `current`
     // clock, dimmed with the scene (`docs/ui/pause-menu.md`, "Pulse").

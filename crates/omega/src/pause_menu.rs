@@ -92,6 +92,7 @@ pub const PAUSE_MENU: &PauseMenu = &PauseMenu {
         ("zone", "InGame Pause Zone"),
     ],
     scrim_argb: 0x8000_0000,
+    page_scrim_argb: None,
     layout: Some(PauseLayout {
         definition: r"Data\Plugins\Frontend\Gui\ingame_definition.xml",
         chrome: Some("InGame Main Menu"),

@@ -438,9 +438,25 @@ widget in page order, the one with the cursor at full ink, and each is a pointer
 (`oag_ui_screens::pause::regions`). The scrim is transparent and `hud_under_scrim` is on. Pad, pointer, START, CIRCLE
 doing nothing and the rows' actions are the menu's (`Definition::open_on_pause_screen`), as on the other titles.
 
-- **PHOTO MODE** follows CONTINUE (`PauseMenu::offers_photo`; the screen authors none, photo mode is one
-  implementation on every title, maintainer). So ours has one row more than the original on every screen, except in a
-  compare shot: `--original-menu` leaves it out (`original_menu_leaves_photo_mode_out_of_the_pause_screen`).
+- **The rows in play are Pulse's** (2026-11-30, the maintainer's request): CONTINUE, **OPTIONS**, PHOTO MODE,
+  RESTART, QUIT, and a Tournament no RESTART (Pure's own rule, as Pulse's Tournament). The disc authors CONTINUE,
+  RESTART and QUIT alone; OPTIONS is a row of this project's (`PauseRow::added` in `oag_pure::pause_menu`, worded by
+  the disc's own `Options`) and PHOTO MODE is `PauseMenu::offers_photo`. A **compare shot** (`--original-menu`) draws
+  the disc's rows and neither of ours, the one switch `Definition::open_on_pause_screen_as_authored`
+  (`oag_ui::menu::tests::pause::pures_pause_rows_for_a_compare_shot_are_the_discs`,
+  `original_menu_leaves_photo_mode_out_of_the_pause_screen`). Parity with Pulse per mode:
+  `pures_pause_rows_in_play_are_pulses_for_every_mode`. GAME MANUAL, END SESSION (Speed Lap) and SKIP are not drawn by
+  Pulse either, so none is missing here.
+- **Rows added to the block lift it** so it stays centred where the disc's own rows are: the first row's middle moves
+  up by half a pitch for each row past the disc's count (`oag_ui_screens::pause::menu_row_box`). The disc's three rows
+  alone (a compare shot) stand exactly as measured above; five rows reach from y 79 to 169 at 1.2 (83 to 158 at 1.0 for
+  four), inside the rules at 75 and 175 and clear of the footer line. **Chosen, not measured.**
+- **OPTIONS** opens this project's OPTIONS page over the parked race, the way Pulse's GAME OPTIONS does, and Pure's own
+  back button (TRIANGLE, `back_button_psp`) returns to the pause screen. Pure's pause screen tints nothing of its own,
+  so the pages opened from it would stand on the bright race and over the HUD's clock; they take the band's colour
+  (`0xc0000010`) over the whole screen (`PauseMenu::page_scrim_argb`, **chosen, not measured**; `None` on the other
+  titles, whose pages keep their pause screen's tint). 2048's tint is transparent too and its OPTIONS page was not
+  looked at.
 - **END SESSION** (Free Play) leaves the race the way QUIT does, for the main page: **chosen, not measured**. The
   original shows the one-row `RETURN TO MAIN MENU` screen first; this build races Free Play as a single race with no
   session results to show (`docs/formats/pure-campaign.md`, "The modes"). Free Play is chosen by the campaign cell's
@@ -459,7 +475,8 @@ backgrounds differ and a one-pixel glyph shift is worth about that: the placemen
 Residuals:
 
 - **The cursor wraps** in ours (the menu's rule on every title); the original's does not. Not changed here.
-- **Our rows**: PHOTO MODE is extra, so the third row on the original (QUIT) is the fourth in ours.
+- **Our rows**: OPTIONS and PHOTO MODE are extra in play, so the third row on the original (QUIT) is the fifth in ours;
+  a compare shot draws the three.
 - **The race's now-playing line** (the music title at the foot, "COLD STORAGE - ONYX"): the original's frames show none.
   The disc authors that text as widgets of the `InGame` screen
   (`InGameArtistText`, `InGameTrackText`, `InGameLabelText`), and the pause screens are siblings of it, so the original
@@ -471,8 +488,8 @@ Residuals:
 Tests: the three screens' rows against both pressings, the redirect's rows against `by_mode` and the band, rules and
 menu place (`main_menu_ground_truth::pures_pause_screens_are_the_three_menus_the_ingame_redirect_picks_between`);
 the table (`oag_pure::pause_menu::tests`); the draw and the pointer
-(`oag_ui_screens::pause::tests::menu_widget`); the game driving a real race (`pause_menu_ground_truth::pure_screens`:
-the rows per mode, START, CIRCLE, RESTART, QUIT and PHOTO MODE by pad).
+(`oag_ui_screens::pause::tests::menu_widget`, with the lift for an added row); the game driving a real race (`pause_menu_ground_truth::pure_screens`:
+the rows per mode, START, CIRCLE, RESTART, QUIT, PHOTO MODE and OPTIONS by pad, and OPTIONS by pointer).
 
 ## 2048
 

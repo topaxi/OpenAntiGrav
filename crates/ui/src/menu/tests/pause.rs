@@ -30,6 +30,7 @@ const SCREENS: &PauseMenu = &PauseMenu {
     default_screen: "Pause",
     by_mode: &[("tournament", "Pause Tournament")],
     scrim_argb: 0xe800_0000,
+    page_scrim_argb: None,
     layout: None,
     hud_under_scrim: false,
     song_line_under_scrim: true,
@@ -62,7 +63,8 @@ fn ids(definition: &Definition) -> Vec<String> {
 }
 
 /// A row the disc authors and this build has nothing behind is left off the live page and drawn, opening
-/// nothing, on the page a comparison with the original's frame uses.
+/// nothing, on the page a comparison with the original's frame uses; the photo row this build adds is
+/// on the live page only.
 #[test]
 fn a_page_as_authored_draws_the_rows_this_build_has_nothing_behind() {
     let labels = |definition: &Definition| -> Vec<String> {
@@ -83,7 +85,6 @@ fn a_page_as_authored_draws_the_rows_this_build_has_nothing_behind() {
         [
             "CONTINUE",
             "GAME OPTIONS",
-            "PHOTO MODE",
             "GAME MANUAL",
             "RESTART RACE",
             "QUIT RACE"
@@ -373,6 +374,7 @@ fn an_audio_row_opens_the_audio_page_and_the_pause_page_is_a_column_not_a_strip(
         default_screen: "Pause",
         by_mode: &[],
         scrim_argb: 0xc000_0000,
+        page_scrim_argb: None,
         layout: None,
         hud_under_scrim: false,
         song_line_under_scrim: true,
@@ -504,4 +506,97 @@ fn zone_has_no_pilot_assist_list_and_the_default_screen_has_no_ghost_list() {
     assert!(labels("single_race").contains(&"PILOT ASSIST".to_string()));
     assert!(!labels("single_race").contains(&"GHOST".to_string()));
     assert!(labels("speed_lap").contains(&"GHOST".to_string()));
+}
+
+/// A table of every word the rows of `tables` are labelled by, each saying its own id.
+fn words_of(tables: &[&PauseMenu]) -> crate::language::StringTable {
+    let entries: std::collections::BTreeSet<&str> = tables
+        .iter()
+        .flat_map(|table| {
+            table
+                .screens
+                .iter()
+                .flat_map(|screen| screen.rows.iter().map(|row| row.word))
+                .chain([table.heading])
+        })
+        .collect();
+    let xml: String = entries
+        .iter()
+        .map(|id| format!(r#"<Entry ID="{id}" String="{id}"></Entry>"#))
+        .collect();
+    crate::language::StringTable::from_xml(&format!("<StringTable>{xml}</StringTable>"))
+}
+
+/// The pause page's row ids for `table` in `mode`, in play (`as_authored` false) or as a compare
+/// shot lists them.
+fn page_ids(table: &PauseMenu, mode: &str, as_authored: bool) -> Vec<String> {
+    let words = words_of(&[
+        oag_pure::pause_menu::PAUSE_MENU,
+        oag_pulse::pause_menu::PAUSE_MENU,
+    ]);
+    let mut definition = built_in();
+    let built = if as_authored {
+        definition.open_on_pause_screen_as_authored(table, mode, &words)
+    } else {
+        definition.open_on_pause_screen(table, mode, &words)
+    };
+    assert!(
+        built.unworded.is_empty(),
+        "{mode}: unworded {:?}",
+        built.unworded
+    );
+    ids(&definition)
+}
+
+/// In play, Pure's pause lists what Pulse's does for the same mode, in the same order. Pure's own
+/// rule for which modes may restart (Tournament may not) is the disc's and reads the same.
+#[test]
+fn pures_pause_rows_in_play_are_pulses_for_every_mode() {
+    let pure = oag_pure::pause_menu::PAUSE_MENU;
+    let pulse = oag_pulse::pause_menu::PAUSE_MENU;
+    // Free Play is Pure's alone, and takes the default screen on Pulse.
+    for mode in [
+        "single_race",
+        "time_trial",
+        "zone",
+        "tournament",
+        "free_play",
+    ] {
+        assert_eq!(
+            page_ids(pure, mode, false),
+            page_ids(pulse, mode, false),
+            "{mode}"
+        );
+    }
+    assert_eq!(
+        page_ids(pure, "single_race", false),
+        [
+            "pause_resume",
+            "pause_options",
+            PHOTO_ROW,
+            "pause_restart",
+            "pause_quit"
+        ]
+    );
+    assert!(!page_ids(pure, "tournament", false).contains(&"pause_restart".to_string()));
+}
+
+/// A compare shot lists the rows the disc authors and no more: no options row and no photo row of
+/// this build's.
+#[test]
+fn pures_pause_rows_for_a_compare_shot_are_the_discs() {
+    let pure = oag_pure::pause_menu::PAUSE_MENU;
+    for (mode, rows) in [
+        (
+            "single_race",
+            &["pause_resume", "pause_restart", "pause_quit"][..],
+        ),
+        ("tournament", &["pause_resume", "pause_quit"][..]),
+        (
+            "free_play",
+            &["pause_resume", "pause_restart", "pause_quit"][..],
+        ),
+    ] {
+        assert_eq!(page_ids(pure, mode, true), rows, "{mode}");
+    }
 }

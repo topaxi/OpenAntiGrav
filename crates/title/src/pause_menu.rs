@@ -7,10 +7,11 @@
 //! spells, in the file's order. The ground-truth test that asserts a list reads the same
 //! file back and compares the whole list, so a row dropped or reordered fails by name.
 //!
-//! [`PauseRow::builds`] is the one thing that is ours: what a row does here. `None` means
+//! [`PauseRow::builds`] is ours: what a row does here. `None` means
 //! this build has nothing behind it (the game manual, the session-ending rows) and the row
 //! is not drawn; it stays in the list so the list is the disc's, and the report can say
-//! what is missing. Nothing is drawn as an inert stand-in.
+//! what is missing. Nothing is drawn as an inert stand-in. A row [`PauseRow::ours`] marks is
+//! one the disc's screen does not have: drawn in play, left off a comparison with the original.
 //!
 //! [ADR-0058]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/architecture/adr/0058-per-title-behaviour-is-title-data-with-provenance.md
 
@@ -61,6 +62,9 @@ pub struct PauseRow {
     /// RESTART row the "are you sure" it asks on before it acts (2048's `PauseQuitConfirm`), for
     /// a [`PauseAction::Ghost`] tile the list of ghosts. `None` for a row that acts at once.
     pub opens: Option<&'static str>,
+    /// A row this build adds to the disc's screen, worded by a string of the disc's: drawn in
+    /// play, left off a comparison with the original's frame.
+    pub ours: bool,
 }
 
 /// One authored pause screen.
@@ -68,7 +72,7 @@ pub struct PauseRow {
 pub struct PauseScreen {
     /// The screen's `name` in the definition file.
     pub name: &'static str,
-    /// The rows, in the disc's order.
+    /// The rows, in the disc's order, with this build's own ([`PauseRow::ours`]) where they stand.
     pub rows: &'static [PauseRow],
 }
 
@@ -132,6 +136,9 @@ pub struct PauseMenu {
     /// The tint the screen draws over the race, as the `ARGB` its full-screen image authors
     /// (`InGame Pause`'s `0xe8000000`).
     pub scrim_argb: u32,
+    /// The tint over the race behind a page opened from the pause screen (OPTIONS and below), for
+    /// a title whose pause screen tints nothing of its own. `None` keeps [`Self::scrim_argb`].
+    pub page_scrim_argb: Option<u32>,
     /// Where the screens' geometry is read from, for a title that draws them as the disc authors
     /// them. `None` draws the page as the front end's own list.
     pub layout: Option<PauseLayout>,
@@ -215,6 +222,7 @@ pub const fn row(disc_id: &'static str, builds: Option<PauseAction>) -> PauseRow
         word: disc_id,
         builds,
         opens: None,
+        ours: false,
     }
 }
 
@@ -230,10 +238,17 @@ pub const fn named(
         word,
         builds,
         opens: None,
+        ours: false,
     }
 }
 
 impl PauseRow {
+    /// This row added by this build to the disc's screen ([`Self::ours`]).
+    #[must_use]
+    pub const fn added(self) -> Self {
+        Self { ours: true, ..self }
+    }
+
     /// This row opening `screen` as a page of its own.
     #[must_use]
     pub const fn opening(self, screen: &'static str) -> Self {

@@ -113,6 +113,7 @@ pub const PAUSE_MENU: &PauseMenu = &PauseMenu {
         ("speed_lap", "PauseMenuSpeed"),
     ],
     scrim_argb: 0x0000_0000,
+    page_scrim_argb: None,
     layout: Some(PauseLayout {
         definition: r"Data\Plugins\Frontend\NEWGUI\InGame_Definition.xml",
         chrome: None,
