@@ -2,9 +2,8 @@
 
 ## Status
 
-Proposed (2026-11-29). Would amend [ADR-0066](0066-the-menu-is-the-disc-plus-mods.md)
-decisions 1 to 3; the rest stands. The maintainer asked for the menu; the mechanism is not
-yet reviewed.
+Accepted (2026-11-30, maintainer). Amends [ADR-0066](0066-the-menu-is-the-disc-plus-mods.md)
+decisions 1 to 3; the rest stands.
 
 ## Context
 
