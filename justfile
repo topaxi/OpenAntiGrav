@@ -523,9 +523,9 @@ hash-images:
 #
 #     just play omega
 #
-# **Ships as a base `.pkg` plus a mandatory day-one patch**, two sibling
-# directories the recipe reads together (`data/extracted/ps4/omega-eu` and
-# `-patch`); the recipe names the extraction step if the patch is missing.
+# **Ships as a base `.pkg` plus a day-one patch**, two sibling directories the
+# recipe reads together (`data/extracted/ps4/omega-eu` and `-patch`); the base
+# alone runs as an older build, and with neither the recipe names the step.
 # Its front end is HD's own `PI001` plugin carried forward - see
 # docs/formats/omega-frontend.md - so the boot chain and menu layout are the
 # same shape HD's are, walked with `Provenance::Declared` rather than
