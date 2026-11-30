@@ -402,7 +402,45 @@ fn leader_laps(race: &oag_raceplay::Race) -> u32 {
     world.ships[leader].standing.lap - 1
 }
 
-/// Runs an HD Racebox Eliminator to its target under autopilot, or to 60,000 ticks (1,000 s).
+/// What a sweep changes from the race a title loads. All `None` is the race as shipped.
+#[derive(Debug, Clone, Copy, Default)]
+struct Variant {
+    /// The kill target, in place of the title's own.
+    target: Option<u32>,
+    /// The score pace terms, in place of the title's own.
+    terms: Option<oag_title::eliminator::ScorePaceTerms>,
+}
+
+/// The opponents' shield over one race, kept separate: at each lap crossing, and on the finish
+/// tick.
+#[derive(Debug, Clone, Default)]
+struct Shields {
+    /// Every opponent's shield on every tick it completed a lap.
+    per_lap: Vec<f32>,
+    /// Every opponent's shield on the tick the race ended (or the cap).
+    end_of_run: Vec<f32>,
+}
+
+impl Shields {
+    fn sample_laps(&mut self, race: &oag_raceplay::Race, laps: &mut [u32; 8]) {
+        let world = &race.core.sim.world;
+        for slot in 1..world.ship_count as usize {
+            let lap = world.ships[slot].standing.lap;
+            if lap > laps[slot] && laps[slot] > 0 {
+                self.per_lap.push(world.ships[slot].physics.shield);
+            }
+            laps[slot] = lap;
+        }
+    }
+
+    fn sample_end(&mut self, race: &oag_raceplay::Race) {
+        let world = &race.core.sim.world;
+        self.end_of_run
+            .extend((1..world.ship_count as usize).map(|slot| world.ships[slot].physics.shield));
+    }
+}
+
+/// Runs a Racebox Eliminator to its target under autopilot, or to 60,000 ticks (1,000 s).
 /// Every race that ends is checked for a board ranked on points
 /// ([`assert_board_ranked_on_points`]).
 fn race_to_target(
@@ -410,6 +448,25 @@ fn race_to_target(
     difficulty: oag_ai::Difficulty,
     seed: u64,
     skill_level: Option<u8>,
+) -> Outcome {
+    race_variant(
+        image,
+        difficulty,
+        seed,
+        skill_level,
+        Variant::default(),
+        &mut Shields::default(),
+    )
+}
+
+/// [`race_to_target`] with a [`Variant`], filling in `shields`.
+fn race_variant(
+    image: &std::path::Path,
+    difficulty: oag_ai::Difficulty,
+    seed: u64,
+    skill_level: Option<u8>,
+    variant: Variant,
+    shields: &mut Shields,
 ) -> Outcome {
     // The race is read for its score and its laps, which neither art nor sound feeds: only the
     // simulation's half is loaded (`ViewSetup` reaches neither `RaceSim` nor the state hash).
@@ -423,28 +480,36 @@ fn race_to_target(
         ribbon: true,
         ..oag_raceplay::Options::default()
     })
-    .expect("loading an HD Eliminator");
-    let mut race = oag_raceplay::Race::start(
-        loaded.setup,
-        oag_raceplay::ViewSetup::headless(),
-        loaded.modules,
-    );
+    .expect("loading an Eliminator");
+    let mut setup = loaded.setup;
+    if let Some(target) = variant.target {
+        setup.eliminator_kill_target = Some(target);
+    }
+    if let Some(terms) = variant.terms {
+        setup.score_pace_terms = terms;
+    }
+    let mut race =
+        oag_raceplay::Race::start(setup, oag_raceplay::ViewSetup::headless(), loaded.modules);
     assert_eq!(
         race.core.sim.pad_seeking(),
         oag_raceplay::PadSeeking::Off,
         "a score Eliminator's opponents steer for no pad"
     );
     race.core.sim.set_autopilot(true);
+    let mut laps = [0; 8];
     for tick in 0..60_000u64 {
         race.tick_sim_only(&PlayerInputs::none());
+        shields.sample_laps(&race, &mut laps);
         if race.core.results().is_some() {
             assert_board_ranked_on_points(&race);
+            shields.sample_end(&race);
             return Outcome {
                 laps: leader_laps(&race),
                 ended: Some(tick),
             };
         }
     }
+    shields.sample_end(&race);
     Outcome {
         laps: leader_laps(&race),
         ended: None,
@@ -551,16 +616,25 @@ fn an_elite_score_eliminator_takes_more_than_a_few_laps() {
 }
 
 /// Scratch sweep: the leading opponent's completed laps at the tick a race ends, one line per
-/// seed. Runs only with `OAG_SWEEP` set; `OAG_SWEEP_DIFFICULTY` (`novice`, `skilled`, `elite`),
+/// seed (`seed ticks laps per-lap-shield end-of-run-shield`, the two shields the opponents'
+/// means). Runs only with `OAG_SWEEP` set; `OAG_SWEEP_DIFFICULTY` (`novice`, `skilled`, `elite`),
 /// `OAG_SWEEP_RUNG` (`0`, `1`, `2`; absent is the difficulty's own) and `OAG_SWEEP_SEEDS`
-/// (`1-12`) pick the races, `OAG_SWEEP_OUT` the file.
+/// (`1-12`) pick the races, `OAG_SWEEP_SOURCE` another title's disc or package (absent is HD),
+/// `OAG_SWEEP_TARGET` a kill target, `OAG_SWEEP_OLD_TERMS` the pace terms tuned with the Repulser
+/// and the Shuriken in the pool, and `OAG_SWEEP_OUT` the file.
 #[test]
 #[ignore = "a scratch sweep; set OAG_SWEEP"]
 fn sweep_race_length() {
     if std::env::var_os("OAG_SWEEP").is_none() {
         return;
     }
-    let Some(image) = image() else { return };
+    let image = match std::env::var_os("OAG_SWEEP_SOURCE") {
+        Some(source) => std::path::PathBuf::from(source),
+        None => {
+            let Some(image) = image() else { return };
+            image
+        }
+    };
     let difficulty = match std::env::var("OAG_SWEEP_DIFFICULTY").as_deref() {
         Ok("skilled") => oag_ai::Difficulty::Skilled,
         Ok("elite") => oag_ai::Difficulty::Elite,
@@ -569,18 +643,54 @@ fn sweep_race_length() {
     let rung = std::env::var("OAG_SWEEP_RUNG")
         .ok()
         .map(|r| r.parse().expect("a rung"));
+    let variant = Variant {
+        target: std::env::var("OAG_SWEEP_TARGET")
+            .ok()
+            .map(|t| t.parse().expect("a target")),
+        terms: std::env::var_os("OAG_SWEEP_OLD_TERMS")
+            .map(|_| oag_title::eliminator::ScorePaceTerms::WITH_REPULSER_AND_SHURIKEN),
+    };
     let seeds = std::env::var("OAG_SWEEP_SEEDS").unwrap_or_else(|_| "1-12".to_string());
     let (first, last) = seeds.split_once('-').expect("seeds as first-last");
     let path = std::env::var("OAG_SWEEP_OUT").expect("OAG_SWEEP_OUT");
-    let mut out = String::new();
-    for seed in first.parse::<u64>().expect("a seed")..=last.parse::<u64>().expect("a seed") {
-        match race_to_target(&image, difficulty, seed, rung) {
-            Outcome {
-                laps,
-                ended: Some(tick),
-            } => out.push_str(&format!("{seed} {tick} {laps}\n")),
-            Outcome { laps, ended: None } => out.push_str(&format!("{seed} never {laps}\n")),
-        }
-        std::fs::write(&path, &out).expect("writing the sweep");
-    }
+    let seeds: Vec<u64> =
+        (first.parse::<u64>().expect("a seed")..=last.parse::<u64>().expect("a seed")).collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let mean = |values: &[f32]| values.iter().sum::<f32>() / values.len().max(1) as f32;
+    let mut lines: Vec<(u64, String)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..8)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    while let Some(&seed) =
+                        seeds.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                    {
+                        let mut shields = Shields::default();
+                        let outcome =
+                            race_variant(&image, difficulty, seed, rung, variant, &mut shields);
+                        let ended = outcome
+                            .ended
+                            .map_or("never".to_string(), |tick| tick.to_string());
+                        done.push((
+                            seed,
+                            format!(
+                                "{seed} {ended} {} {:.1} {:.1}\n",
+                                outcome.laps,
+                                mean(&shields.per_lap),
+                                mean(&shields.end_of_run)
+                            ),
+                        ));
+                    }
+                    done
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|worker| worker.join().expect("a race thread"))
+            .collect()
+    });
+    lines.sort_by_key(|&(seed, _)| seed);
+    let out: String = lines.into_iter().map(|(_, line)| line).collect();
+    std::fs::write(&path, out).expect("writing the sweep");
 }
