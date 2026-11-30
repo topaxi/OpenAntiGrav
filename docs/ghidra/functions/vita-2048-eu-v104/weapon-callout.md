@@ -37,7 +37,8 @@ by a hash). Elimination, which also authors the field, never reads it here.
 **Defaults for an unauthored field**, from the constructors: `m_weaponSet` is
 `0x7ff` (`FUN_812afd9e`'s loop sets bits `0..=10`, skipping `11` and `12`) and
 `m_activeWeaponPads` is `3` in both `FUN_812bb914` and `FUN_812be628`
-(`GameMode_EliminatorRace`). `SP.xml` authors the set on 11 of 52
+(`GameMode_EliminatorRace`), and `0` in `GameModeBase_Construct` itself, which the Zone and Speed Lap classes keep
+([race-load.md](race-load.md), "What `CampaignEventCard_EnterLoad` does"). `SP.xml` authors the set on 11 of 52
 `GameMode_ArcadeRace` events and 25 of 26 eliminations, and the pads on 18 and 25.
 
 ### The decision

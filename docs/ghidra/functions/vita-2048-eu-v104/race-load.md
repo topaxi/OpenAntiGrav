@@ -3,7 +3,7 @@
 Functions in `eboot.elf` (WipEout 2048, Vita, `PCSF00007` patch v1.04), image base `0x81000000`. Every name here is
 applied from [names.tsv](names.tsv). This page continues [loading-screen.md](loading-screen.md) (the class, its kinds
 and the call-site census) with what that page left unread, and replaces its "not read" list. The format-side page is
-[2048-loading.md](../../../formats/2048-loading.md). **Implemented** since lane `vita-race-load-wire` except the items under "Open" on [2048-loading.md](../../../formats/2048-loading.md): `oag_2048::TITLE.loading` is `Some`.
+[2048-loading.md](../../../formats/2048-loading.md). **Implemented** since lane `vita-race-load-wire` (the attract still and the weapon-pad rows since `race-load-2048`) except the items under "Open" on [2048-loading.md](../../../formats/2048-loading.md): `oag_2048::TITLE.loading` is `Some`.
 
 Lane `vita-race-load-re`, 2026-11-16. Static reading in Ghidra, then three captures of a campaign race load on
 Vita3K (Queens Mall, `2048 - Event 2`, the maintainer's save) with the screen's own fields read out of the guest's
@@ -51,7 +51,9 @@ So the slot is "is the attract mode": **only the attract demo's load draws a sti
 HD lineage one of the three controls stills, otherwise `Title_Screen.gxt`, at (-32, 144), 1024 by 256). Every race a
 player launches draws a card. `GameModeAttract_Construct` (`0x812bd128`) stores that vtable; its one caller
 (`0x810763d8`) names the object `GameModeAttractMode`, makes it current and fires `Launch 2048`. The live run agrees:
-Event 2's object has vtable `0x8151611c` (`RACE`) and drew the card. Confidence 92 (the table is bytes; the scan
+Event 2's object has vtable `0x8151611c` (`RACE`) and drew the card. The still's draw (`0x812830c8`, read again
+2026-11-30) is one quad over the whole texture, `x = -32`, `y = 144`, `1024` by `256`, colour `0xffffffff`: white,
+no tint (confidence 90, decompile only; no frame of an attract demo's load was captured). Confidence 92 (the table is bytes; the scan
 would miss a vtable sharing fewer than six slots with the base, and none of the seven `GameMode_*` names is missing).
 
 `CampaignEventCard_BuildPageList` asks the same slot (`0x81051544` onwards) to choose the leaderboard tab, which is
@@ -142,6 +144,17 @@ case aside). Run B drew row 21 (`FE_MISSILE`, "MISSILE") on a weapons event.
 
 Confidence 80 for the pick (read, with one live draw consistent with it: a missile tip on an offensive-weapons event),
 85 for the panel (operands read, one frame).
+
+**The pads' value on a mode that authors none** (read 2026-11-30, confidence 85, decompile only):
+`GameModeBase_Construct` (`0x812afd9e`) writes `mode+0x1f0 = 0`. The Zone (`0x812c3d00`) and Speed Lap
+(`0x812bfe14`) constructors call it (through `0x812b013e`) and leave `+0x1f0` alone, so their events add no weapon
+rows; the arcade race and eliminator constructors write `3` ([weapon-callout.md](weapon-callout.md)). Slot `+0x64`
+is `0` for every class but the arcade race, so "weapons on" holds for a Zone or Speed Lap event and the pads alone
+keep the rows off. The decompile of `GameTip_Pick` agrees with the order above: the twelve rows, the pads' two
+lists, the combat row, the online or offline row, the event's own row.
+
+Over the campaign map's 115 events the pads are `0` on 65, `1` on 8, `3` on 27, `4` on 1 and `12` on 14
+(`crates/game/tests/vita_2048_event_card_ground_truth.rs`).
 
 ### What the race manager does: the mode page and the slide
 
