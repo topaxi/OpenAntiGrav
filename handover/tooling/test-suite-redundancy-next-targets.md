@@ -1,7 +1,7 @@
 ---
 status: blocked-maintainer
 titles: [all]
-updated: 2026-11-16
+updated: 2026-11-30
 summary: "Test-suite redundancy: rcs walk files (psp2 pair merged), render repeats, GNF profiling"
 ---
 
@@ -14,26 +14,9 @@ Two redundancy passes (2026-10-12) are measured in
 that day; read them as relative. **V** means the code was read and the
 redundancy confirmed, **H** means a read-only sweep's lead, not yet verified.
 
-## Done (second pass)
-
-- ~~BC7 decoder speed~~: a quarter faster per block, bit-exact.
-- ~~PSARC inflate~~: one reused decompressor per entry, bit-exact on all 40
-  archives; not zlib-bound on Omega, which is barely deflated.
-- ~~`omega_psarc` reading whole `.gnf` entries for their magic~~: 136 s to 16 s.
-- ~~`psp2_sky_fog`, `hd_engine_flare`'s load-only claims, `hd_trackwall`'s
-  grid against `spawn_heading`, `hd_original_ai`'s Easy readings,
-  `gxt_coverage`~~: one load each.
-- ~~`ps2_texture`'s silent drop~~: the two known outliers are named, any other
-  fails.
-
 ## Open
 
 1. **The maintainer's call, left alone on purpose:**
-   - ~~`replay_ground_truth`~~: one recording per title since 2026-10-13
-     (62 s to 51 s isolated).
-   - ~~`psp2_rcsmodel` and `psp2_rcsmodel_material`~~: one walk since
-     2026-11-16 (10 tests to 3, 94 to 13 s user CPU), the `Claim` shape in
-     `psp2_rcsmodel_ground_truth.rs`.
    - `rcsmodel_decl` (7 walks), `rcsmodel_material` (4),
      `rcsmodel_ground_truth` (3), about 70 s summed: those files keep one claim
      per test for legibility. Recommendation: the `gxp` pattern (one walk, each
@@ -46,9 +29,6 @@ redundancy confirmed, **H** means a read-only sweep's lead, not yet verified.
    `data03` alone, each a fresh `Vec<[u8; 4]>`, and the chain claim decodes a
    base level a second time to compare it with `decode()`. Profile with `perf`
    (not installed on the measuring host) before changing either. (V)
-3. ~~**`magstrip_wire_hd` (72 s):**~~ merged 2026-11-16: the audio and no-audio
-   logs were compared field by field (equal), `every_craft` folded into the hum
-   flight, and the rumblers share one flight (24.7 to 16.8 s summed).
 
 4. **`oag-render` small repeats, each 6-15 s:** `hd_pad_ne` builds the same pad
    pair three times per circuit, `hd_emissive_glow`'s two tests build the same

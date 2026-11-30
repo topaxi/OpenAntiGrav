@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-10-21
+updated: 2026-11-30
 summary: "grip_air has no runtime leg; weathervane drop with sideslip via a psp-trace --place variant"
 ---
 
@@ -71,14 +71,6 @@ ticks, `0.5` runs included - see
 
 - `grip_air` has no runtime leg. Falsifiable off the existing captures by a pose
   walk over the airbrake term; not fittable off them.
-- ~~The airborne pitch gain has no runtime leg and no input column.~~ **Closed
-  2026-10-20 (`pulse-air-pitch`).** The axis was already located
-  (`*(craft+0x78) + 0x10`, engine.md "The pitch axis, read at runtime"); every
-  capture now writes it as `stick_pitch`, with `stick_steer` (`+0x00`). Four drop
-  tests (`psp-trace.py --place`, Talon's start straight) put the pitch residual at
-  `+0.008`, `+0.008` and `+0.001` rad/s² centred, up and down against a `1.92`
-  input (`docs/physics/airborne-ground-truth.md`, "The air pitch laws against a
-  drop test"). Gain, sign, scale, bias and in-air pitch damping hold.
 - **The `-0.3` airborne weathervane is still open.** The drops were placed with
   velocity along the nose, so its yaw term is `0.16` rad/s² rms against a `0.23`
   rms yaw residual; the fit gives `-0.16` or `-0.37` depending on the constant.
