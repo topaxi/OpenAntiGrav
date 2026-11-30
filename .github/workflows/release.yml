@@ -176,11 +176,14 @@ jobs:
           echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
       # `oag-avcodec` builds FFmpeg's libavcodec from a pinned tarball. rust-cache
       # drops a workspace member's build output, so the build is cached here,
-      # keyed on the build script that pins the tarball and its configuration.
+      # keyed on the build script that pins the tarball and its configuration,
+      # and on the compiler's version (ci.yml's `check` job says why).
+      - id: ffmpeg-cc
+        run: echo "id=$(clang-cl --version | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: /home/runner/.cache/oag-ffmpeg
-          key: ffmpeg-windows-${{ runner.os }}-${{ hashFiles('crates/avcodec/build.rs') }}
+          key: ffmpeg-windows-${{ runner.os }}-${{ steps.ffmpeg-cc.outputs.id }}-${{ hashFiles('crates/avcodec/build.rs', 'crates/avcodec/build/*.rs') }}
       - uses: actions/cache@v6
         with:
           path: /home/runner/.cache/cargo-xwin/xwin
@@ -242,18 +245,25 @@ jobs:
       # launcher icon, so the host needs what ci.yml's jobs install.
       - name: Install libpipewire and ALSA
         run: sudo apt-get update && sudo apt-get install -y libpipewire-0.3-dev libasound2-dev libudev-dev libclang-dev pkg-config nasm
-      # `oag-avcodec` builds FFmpeg's libavcodec from a pinned tarball. rust-cache
-      # drops a workspace member's build output, so the build is cached here,
-      # keyed on the build script that pins the tarball and its configuration.
-      - uses: actions/cache@v6
-        with:
-          path: /home/runner/.cache/oag-ffmpeg
-          key: ffmpeg-android-${{ runner.os }}-${{ hashFiles('crates/avcodec/build.rs') }}
       - name: NDK and cargo-ndk
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.3.13750724"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
           cargo install cargo-ndk --locked
+      # `oag-avcodec` builds FFmpeg's libavcodec from a pinned tarball. rust-cache
+      # drops a workspace member's build output, so the build is cached here,
+      # keyed on the build script that pins the tarball and its configuration,
+      # and on the versions of both compilers (ci.yml's `check` job says why):
+      # the NDK's clang, and the host's, for the icon build.
+      - id: ffmpeg-cc
+        run: |
+          ndk_clang="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          id=$({ "$ndk_clang" --version && cc --version; } | sha256sum | cut -c1-16)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: /home/runner/.cache/oag-ffmpeg
+          key: ffmpeg-android-${{ runner.os }}-${{ steps.ffmpeg-cc.outputs.id }}-${{ hashFiles('crates/avcodec/build.rs', 'crates/avcodec/build/*.rs') }}
       - name: Stored signing key
         if: env.KEYSTORE_B64 != ''
         run: |

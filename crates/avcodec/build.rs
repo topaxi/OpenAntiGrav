@@ -17,6 +17,10 @@ fn main() {
 }
 
 #[cfg(feature = "libavcodec")]
+#[path = "build/cache_key.rs"]
+mod cache_key;
+
+#[cfg(feature = "libavcodec")]
 mod ffmpeg {
     use std::env;
     use std::fmt::Write as _;
@@ -84,6 +88,19 @@ mod ffmpeg {
         ] {
             println!("cargo:rerun-if-env-changed={name}");
         }
+        // What picks the compiler FFmpeg is configured with.
+        let target = var("TARGET");
+        let compiler_variables = [
+            "CC".to_string(),
+            "HOST_CC".to_string(),
+            "TARGET_CC".to_string(),
+            format!("CC_{target}"),
+            format!("CC_{}", target.replace('-', "_")),
+        ];
+        for name in compiler_variables {
+            println!("cargo:rerun-if-env-changed={name}");
+        }
+        println!("cargo:rerun-if-changed=build/cache_key.rs");
         println!("cargo:rerun-if-changed=shim/oag_av.c");
         require_windows_tools();
 
@@ -208,21 +225,9 @@ mod ffmpeg {
 
     /// [`compile`] behind a directory that outlives the target directory
     /// (CI caches it). The key covers the pinned tarball, the target, the
-    /// compiler and every configure argument, so a different build never
-    /// answers for this one.
+    /// compiler and its version, and every configure argument, so a different
+    /// build never answers for this one.
     fn cached(cache: &Path, out: &Path, tmp: &Path, arguments: &[String]) -> PathBuf {
-        let compiler = cc::Build::new().get_compiler();
-        let mut described = format!(
-            "{SHA256}\n{}\n{}\n",
-            var("TARGET"),
-            compiler.path().display()
-        );
-        for argument in arguments {
-            described.push_str(argument);
-            described.push('\n');
-        }
-        let key = hex(&Sha256::digest(described.as_bytes()));
-        let entry = cache.join(format!("ffmpeg-{VERSION}-{}", &key[..16]));
         // Never cached for a user-supplied source tree, whose content the key
         // cannot see.
         if env::var_os("OAG_FFMPEG_SOURCE_DIR").is_some() {
@@ -230,6 +235,9 @@ mod ffmpeg {
             compile(out, tmp, &dist, arguments);
             return dist;
         }
+        let described = super::cache_key::describe(SHA256, &var("TARGET"), arguments);
+        let key = hex(&Sha256::digest(described.as_bytes()));
+        let entry = cache.join(format!("ffmpeg-{VERSION}-{}", &key[..16]));
         if entry.join("config.mak").is_file() {
             return entry;
         }
@@ -418,10 +426,13 @@ mod ffmpeg {
             }
             return assembly;
         }
+        let compiler = cc::Build::new().get_compiler();
         if !cross {
+            // configure never reads `CC`: left alone it takes `gcc`, whatever
+            // built the shim and whatever the cache key names.
+            arguments.push(format!("--cc={}", for_shell(compiler.path())));
             return assembly;
         }
-        let compiler = cc::Build::new().get_compiler();
         let archiver = cc::Build::new().get_archiver();
         let archiver = PathBuf::from(archiver.get_program());
         let mut target_flags = String::new();

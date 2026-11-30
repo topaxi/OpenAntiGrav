@@ -30,6 +30,8 @@ sha2 = { version = "0.11", optional = true }
 [dev-dependencies]
 # `examples/decode_movie.rs` cuts a movie file into packets.
 oag-video.workspace = true
+# `tests/cache_key.rs` writes stand-in compilers.
+oag-testdata.workspace = true
 
 [lints]
 workspace = true
