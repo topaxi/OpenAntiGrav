@@ -447,7 +447,13 @@ pub fn access_units(video: &[u8]) -> Vec<std::ops::Range<usize>> {
 pub fn avc_codec(video: &[u8]) -> Option<String> {
     nal_units(video)
         .find(|nal| nal.first().is_some_and(|b| b & 0x1f == 7))
-        .and_then(|sps| sps.get(1..4))
+        .and_then(codec_of_sps)
+}
+
+/// The RFC 6381 codec string of the sequence parameter set `sps`, a NAL unit
+/// with its header byte: profile, constraint flags and level.
+pub(crate) fn codec_of_sps(sps: &[u8]) -> Option<String> {
+    sps.get(1..4)
         .map(|p| format!("avc1.{:02x}{:02x}{:02x}", p[0], p[1], p[2]))
 }
 
