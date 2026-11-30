@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [pulse]
-updated: 2026-11-30
+updated: 2026-11-27
 summary: "Pulse frame audit: texture levels wired; open: Pure's sheen twin, the plume's list, distant trees"
 ---
 

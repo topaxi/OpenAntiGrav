@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [pure, pulse]
-updated: 2026-11-30
+updated: 2026-10-11
 summary: "Pure's Position sign and its live per-class block unresolved; nine Ghidra renames to land or revert"
 ---
 

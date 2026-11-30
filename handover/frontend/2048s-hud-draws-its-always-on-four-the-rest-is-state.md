@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [2048]
-updated: 2026-11-30
+updated: 2026-11-18
 summary: "2048 HUD: layouts, class name, grant, pop-in, release collapse, Zone score centred, XP wired; zone 0 and Omega class table open"
 difficulty: easy (30)
 ---

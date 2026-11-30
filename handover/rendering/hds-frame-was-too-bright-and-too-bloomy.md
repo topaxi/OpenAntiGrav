@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [hd]
-updated: 2026-11-30
+updated: 2026-10-21
 summary: "HD frame brightness: floor tone and hull light mostly closed; read the Open list for the remaining bloom and resolve-scale items"
 ---
 

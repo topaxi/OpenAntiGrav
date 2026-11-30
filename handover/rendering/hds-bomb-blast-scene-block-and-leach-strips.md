@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [hd]
-updated: 2026-11-30
+updated: 2026-11-07
 summary: "HD LeachBeam strip draw read in part; ghost-static axis on Title so HD stops asking for a Pulse asset"
 ---
 

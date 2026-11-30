@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [hd]
-updated: 2026-11-30
+updated: 2026-11-10
 summary: "HD late speed closed (body damping 0.01); open: AI field on Talon's (808 contact ticks), Omega craft laws, 2048 integrator read"
 size: M (40)
 difficulty: medium (40)

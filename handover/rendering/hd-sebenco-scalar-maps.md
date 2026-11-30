@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [hd, omega]
-updated: 2026-11-30
+updated: 2026-11-20
 summary: "HD sea planar reflection drawn (planar-water); Omega's Sebenco pond is rt_snow_ref, unwired; ice facing term open"
 ---
 

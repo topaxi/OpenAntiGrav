@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [hd]
-updated: 2026-11-30
+updated: 2026-11-15
 summary: "Missile and Plasma paired and wired; open: Plasma core/glow/flash/haze/lights, streak strip too wide late, bloom boost, Bomb/Mine/Leach pairs"
 difficulty: medium (30)
 ---

@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [hd]
-updated: 2026-11-30
+updated: 2026-10-26
 summary: "HD medal law per mode partly measured; archive-precedence and RPCS3 questions on the campaign screens open"
 ---
 

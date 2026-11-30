@@ -112,8 +112,8 @@ The screens draw ([endrace-screens.md](../../docs/ui/endrace-screens.md)).
   [the race campaign thread](the-race-campaign-is-authored-shape-not-content.md).
 - The Race-family, Zone and Elimination loyalty branches are decompiled only. "Perfect lap" and
   "perfect zone" counts and the campaign's difficulty multiplier are always `0` or unapplied here.
-- The tournament tables and the Rewards loyalty row draw in the HUD face where the original uses
-  `Default` (`tournament.md`, `endrace-screens.md`).
+- The tournament tables and the Rewards loyalty row draw upper-case where the original draws the
+  mixed-case `Default` face (`endrace-screens.md`, `tournament.md`).
 - A PPSSPP poke of the team loyalty total to `50000` to pin the bar's slope past the near-zero point;
   the original hides the bar and `loyaltynum` until the ticker finishes (ours draws from frame one).
 - The trophy is held at its first frame where the original's spins (about a 6 s period);

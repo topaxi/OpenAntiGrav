@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [hd, pulse, pure, 2048]
-updated: 2026-11-30
+updated: 2026-11-26
 summary: "Race pairs by area x error: HD GO boards, RECORD band lead; 2048 dark; PS2 frame-wide open; Talon's pack tick is capture skew, script fix ready"
 ---
 

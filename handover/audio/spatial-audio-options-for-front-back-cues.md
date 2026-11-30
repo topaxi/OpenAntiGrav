@@ -1,7 +1,7 @@
 ---
 status: blocked-maintainer
 titles: [all]
-updated: 2026-11-30
+updated: 2026-11-04
 summary: "SPATIAL AUDIO built (auto default, Linux via PipeWire); open: macOS, Android, iOS detection, a listening judgement, S24 cost, elevation"
 ---
 

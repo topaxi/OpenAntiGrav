@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [2048]
-updated: 2026-11-30
+updated: 2026-10-16
 summary: "2048 v1.04 patch archives are never opened by oag_2048::open; tangent decode at 76; section B leftovers"
 ---
 

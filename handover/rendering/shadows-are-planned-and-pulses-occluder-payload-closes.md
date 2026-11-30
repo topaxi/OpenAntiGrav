@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [2048, omega]
-updated: 2026-11-30
+updated: 2026-11-20
 summary: "Whether 2048's and Omega's code binds their Ambient_Shadow is unread; no executable names the path"
 ---
 

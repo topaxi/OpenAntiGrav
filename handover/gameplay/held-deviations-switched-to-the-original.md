@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse, pure, hd]
-updated: 2026-11-30
+updated: 2026-10-21
 summary: "Same-input number on the 06_Track crest still open; remaining held deviations to switch to the original's laws"
 ---
 

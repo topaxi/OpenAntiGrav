@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-11-30
+updated: 2026-09-25
 summary: "Per-craft personality: the one-craft escape did not reproduce; needs a bigger sample or another circuit"
 ---
 

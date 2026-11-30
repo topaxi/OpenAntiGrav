@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse, hd]
-updated: 2026-11-30
+updated: 2026-11-11
 summary: "Read HD's Cannon update; no banked Cannon frame; Black rescues a craft ten times a race (Moa Therma capture done 2026-11-11)"
 ---
 

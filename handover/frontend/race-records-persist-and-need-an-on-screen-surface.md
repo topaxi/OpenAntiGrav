@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [all]
-updated: 2026-11-30
+updated: 2026-09-25
 summary: "Runtime-verify the live per-class records table on a real desktop; a campaign medal is still unfed"
 ---
 

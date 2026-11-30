@@ -3,7 +3,7 @@ status: re-first
 titles: [omega]
 size: M (55)
 difficulty: medium (50)
-updated: 2026-11-30
+updated: 2026-11-19
 summary: "Omega: 24 of 43 race cues play Wwise events (9 held; GAME_VR, TeamName read); 6 wait on switch groups, 6 on ATRAC9 decode, the engine"
 ---
 

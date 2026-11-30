@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [hd, pulse]
-updated: 2026-11-30
+updated: 2026-11-26
 summary: "S21 HD perf plan: cards culled, row kinds folded, wgpu trunk pinned for #10319 (-2.4 to -12 ms; back to crates.io at wgpu 31); ASTC opt-in landed"
 categories: [rendering, tooling]
 size: L (40)

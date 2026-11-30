@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-30
+updated: 2026-11-04
 summary: "Player, backend, RUMBLE row, event map and Pulse/Pure patterns landed; feel test owed on a real pad; mods with Slipstream."
 categories: [tooling]
 size: L (60)

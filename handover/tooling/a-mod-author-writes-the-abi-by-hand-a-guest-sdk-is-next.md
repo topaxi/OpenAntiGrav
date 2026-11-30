@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-30
+updated: 2026-10-30
 summary: "SDK, track module, Hillside rain, track props, mod events landed locally; open: check tool, C header, template, MODDED, gate animation"
 categories: [gameplay]
 size: M (55)

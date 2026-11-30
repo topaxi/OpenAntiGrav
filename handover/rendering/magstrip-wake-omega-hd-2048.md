@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [omega, hd, 2048]
-updated: 2026-11-30
+updated: 2026-10-05
 summary: "Magstrip arc wake on 2048 and Omega leftovers: which probe is FUN_012582a0's fifth call; speed ribbons, sound, rumble"
 difficulty: hard (30)
 ---

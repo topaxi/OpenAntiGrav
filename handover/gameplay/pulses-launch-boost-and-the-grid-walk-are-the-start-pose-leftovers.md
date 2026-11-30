@@ -1,7 +1,7 @@
 ---
 status: parked
 titles: [pulse]
-updated: 2026-11-30
+updated: 2026-10-04
 summary: "04_Track RAPIER AI board moved to Died after regen (one death at tick 17714); grid_walk junction hop only if a grid needs it"
 ---
 

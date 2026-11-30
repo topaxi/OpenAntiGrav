@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [hd]
-updated: 2026-11-30
+updated: 2026-11-27
 summary: "HD front end: hex cells, padlocks, glyph and icons wired; open: key repeat, Team pulse zero point, glyph counter, Omega's lock colours"
 difficulty: medium (30)
 ---

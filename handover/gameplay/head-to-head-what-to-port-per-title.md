@@ -1,7 +1,7 @@
 ---
 status: blocked-maintainer
 titles: [all]
-updated: 2026-11-30
+updated: 2026-10-16
 summary: "Head to Head records: does a two-person race write a profile best place? A modern-saves decision"
 ---
 

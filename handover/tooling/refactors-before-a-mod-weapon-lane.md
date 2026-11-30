@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [all]
-updated: 2026-11-30
+updated: 2026-11-03
 summary: "Items 1-6 and 8 done; 7 (enable state, resolver landed on slipstream), 9, 10 open."
 kind: debt
 ---

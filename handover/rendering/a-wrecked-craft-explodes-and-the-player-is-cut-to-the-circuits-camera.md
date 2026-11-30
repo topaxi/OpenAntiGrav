@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-11-30
+updated: 2026-10-12
 summary: "Opponents, shots and trails under a wreck's results; measure a Single Race the player wrecks in on the original"
 ---
 

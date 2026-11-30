@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [pulse]
-updated: 2026-11-30
+updated: 2026-11-20
 summary: "Pulse Game Options: Multiplayer Tags read and wired (gate, axis, local craft); HD tags unwired (Dynamic HUD warp and Music Order landed)"
 ---
 

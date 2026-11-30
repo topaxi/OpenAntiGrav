@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [pulse, pure]
-updated: 2026-11-30
+updated: 2026-11-12
 summary: "HUD, faces, front-end art and the live MODS toggle done; open: Pure, device limits, .pob, ship skins, real ZIM, end-of-race frames"
 categories: [tooling]
 size: L (60)

@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [hd, pure]
-updated: 2026-11-30
+updated: 2026-11-07
 summary: "Weapons::elimination (Pure's Eliminator tuning) is carried and unread; the second axis row is read by nothing"
 ---
 
