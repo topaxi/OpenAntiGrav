@@ -128,6 +128,8 @@ fn escape_on_a_finished_event_returns_to_the_map() {
     );
 }
 
+/// Then an event launched from the returned map, which is kept by another path than the booted
+/// one, and the cursor follows it.
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn quit_after_a_restart_returns_to_the_map() {
@@ -142,7 +144,14 @@ fn quit_after_a_restart_returns_to_the_map() {
              {restart}
              until stage=race within 6000
              {quit}
-             {BACK_ON_EVENT_2}"
+             {BACK_ON_EVENT_2}
+             press left; ticks 30
+             expect map_event=\"2048 - Event 1\"
+             press cross; ticks 30; press cross
+             until stage=race within 6000
+             {quit}
+             until stage=frontend within 600
+             expect frontend=newFEshell map_event=\"2048 - Event 1\""
         ),
     );
 }
