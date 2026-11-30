@@ -18,7 +18,7 @@ fn linked(into: &Path, image: &Path) -> PathBuf {
 
 #[test]
 #[ignore = "needs data/images/omega-ps4-eu*.pkg"]
-fn a_ps4_package_boots_only_with_its_partner_and_always_as_the_base() {
+fn a_ps4_base_boots_alone_a_patch_does_not_and_a_pair_boots_as_the_base() {
     let (Some(base), Some(patch)) = (
         oag_testdata::exact("omega-ps4-eu.pkg"),
         oag_testdata::exact("omega-ps4-eu-patch.pkg"),
@@ -28,15 +28,21 @@ fn a_ps4_package_boots_only_with_its_partner_and_always_as_the_base() {
     let base = base.canonicalize().expect("the base package");
     let patch = patch.canonicalize().expect("the patch package");
 
-    for alone in [&base, &patch] {
-        let dir = oag_testdata::scratch::dir("picked");
-        let one = linked(dir.path(), alone);
-        assert_eq!(
-            primary_of(std::slice::from_ref(&one)),
-            Some(Picked::NeedsPair(one.clone())),
-            "{one:?}"
-        );
-    }
+    let dir = oag_testdata::scratch::dir("picked");
+    let one = linked(dir.path(), &patch);
+    assert_eq!(
+        primary_of(std::slice::from_ref(&one)),
+        Some(Picked::NeedsPair(one.clone())),
+        "{one:?}"
+    );
+
+    let dir = oag_testdata::scratch::dir("picked");
+    let one = linked(dir.path(), &base);
+    assert_eq!(
+        primary_of(std::slice::from_ref(&one)),
+        Some(Picked::Boot(one.clone())),
+        "{one:?}"
+    );
 
     let dir = oag_testdata::scratch::dir("picked");
     std::fs::create_dir_all(dir.path()).expect("the scratch folder");

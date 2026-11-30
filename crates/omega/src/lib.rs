@@ -71,6 +71,7 @@ pub const TITLE: &Title = &Title {
         fe: &[],
         extra: EXTRA_CANDIDATES,
         add_ons: &[],
+        base_only: Some(BASE_ONLY),
     },
     // **Empty, on 2048's own terms.** A foreign serial is how one title's
     // archive names are told apart from another's positively-identified disc
@@ -653,7 +654,8 @@ pub mod names {
 }
 
 /// The nine archives Wipeout: Omega Collection ships, split across a base
-/// package and a mandatory patch.
+/// package and a day-one patch. The console requires the patch; this build
+/// also opens the base alone, see [`DATA_CANDIDATES`].
 ///
 /// Named by tail (`uroot/dataNN.psarc`), the house style
 /// [`oag_2048::DATA_CANDIDATES`]'s own doc states, so a `source` pointed at
@@ -662,7 +664,7 @@ pub mod names {
 ///
 /// | Archive | Package | Front-end content |
 /// | --- | --- | --- |
-/// | `data00.psarc` | base | 10 `frontend/gui` XML, no `skin.xml` |
+/// | `data00.psarc` | base | 42 `frontend/gui` files, `skin.xml` among them |
 /// | `data01.psarc`-`data04.psarc` | base | none |
 /// | `data05.psarc` | patch | 1 `frontend/gui` XML |
 /// | `data07.psarc` | patch | 1 `frontend/gui` XML (garbage past a
@@ -716,16 +718,16 @@ pub mod archives {
     ];
 }
 
-/// The bulk archive's one candidate: `data09`, the patch's newest front-end
-/// copy.
+/// The bulk archive's candidates: `data09`, the patch's newest front-end
+/// copy, then the base package's `data00`.
 ///
-/// **Not "the biggest archive" or "the base package", the way [`oag_hd`]'s
-/// and [`oag_2048`]'s own bulk candidates are - it is the one chosen to win a
-/// name collision.** [`oag_assets::Archives::holder_of`] checks `data` before
-/// `fe` before `extra`, so whichever archive fills this role is served first
-/// for any path more than one archive carries. `data09.psarc` holds the
-/// newest and largest plugin/language set (a superset of `data08`'s, which
-/// supersedes `data00`'s; corrected 2026-10-13: every archive reads whole, and
+/// **`data09` is not "the biggest archive" or "the base package", the way
+/// [`oag_hd`]'s and [`oag_2048`]'s own bulk candidates are - it is the one
+/// chosen to win a name collision.** [`oag_assets::Archives::holder_of`]
+/// checks `data` before `fe` before `extra`, so whichever archive fills this
+/// role is served first for any path more than one archive carries.
+/// `data09.psarc` holds the newest and largest plugin/language set (a superset
+/// of `data08`'s, which supersedes `data00`'s: every archive reads whole, and
 /// `data00` and `data08` each carry a front end too), and is the
 /// highest-numbered patch archive - the same circumstantial shape
 /// `oag_hd::TITLE`'s own `DATA00` had before its RPCS3 capture confirmed it.
@@ -739,19 +741,31 @@ pub mod archives {
 /// fails that test by name instead of only disagreeing with a boot report
 /// nobody kept.
 ///
-/// **Also mandatory, which is deliberate.** [`oag_assets::source::Layout::resolve_on`]
-/// hard-errors when no candidate here is found, and `data09` exists only in
-/// the patch - so a base-only `omega-eu` directory with no `omega-eu-patch`
-/// sibling refuses to open at all, honestly, rather than opening a base
-/// package whose own front end has no `skin.xml` to boot.
+/// **`data00` only when there is no `data09`**, which is a source with no
+/// patch: the base package carries an older build of the whole front end, and
+/// [`oag_title::ArchiveCandidates::base_only`] is what the loader report says
+/// it lacks. [`EXTRA_CANDIDATES`] names `data00` too; the asset layer mounts
+/// it once, in the role that came first. `docs/formats/omega-status.md`,
+/// "The base package alone".
 ///
 /// **Carries no circuit.** A circuit is in a base archive (`data02`) with
 /// its `.EnvSettings` repacked in the patch's `data08`, so [`EXTRA_CANDIDATES`]
 /// puts the patch's other archives ahead of the base - the closest this
 /// crate's role slots come to a real overlay.
-const DATA_CANDIDATES: &[(&str, Platform)] = &[(archives::DATA09, Platform::Ps4)];
+const DATA_CANDIDATES: &[(&str, Platform)] = &[
+    (archives::DATA09, Platform::Ps4),
+    (archives::DATA00, Platform::Ps4),
+];
 
-/// The other eight archives, all mounted, searched after [`DATA_CANDIDATES`]:
+/// What the base package lacks, said once per load when `data09` is absent.
+/// `docs/formats/omega-status.md`, "The base package alone", has the census;
+/// "(not mounted)" is the phrase `oag_raceplay::loader_log` warns on.
+const BASE_ONLY: &str = "base package alone, the day-one patch (not mounted): an older \
+    front end (its menu backdrop authors no far plane and is cut off in the distance), \
+    older circuit preview poses, track environments and sound banks; no VR craft, no Zone \
+    or Detonator livery for Tigron and VanUber, and one song fewer";
+
+/// The other archives, all mounted, searched after [`DATA_CANDIDATES`]:
 /// the patch's `data08`, `data07` and `data05` first, then the base package.
 ///
 /// **Patch ahead of base, and that is chosen, not measured** - no PS4 was
@@ -791,8 +805,7 @@ const EXTRA_CANDIDATES: &[(&str, Platform)] = &[
 ///
 /// # Errors
 ///
-/// Propagates [`Archives::open`] - including when `source` is the base
-/// package alone, with no `omega-eu-patch` sibling: see [`DATA_CANDIDATES`].
+/// Propagates [`Archives::open`].
 pub fn open(source: &str) -> Result<Archives> {
     Archives::open(source, TITLE)
 }
