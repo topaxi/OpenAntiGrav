@@ -180,6 +180,11 @@ Neither title's own draw has been located, so none of it is measured there.
 - **The AI repeat and the one-live exclusions on 2048 and Omega: inherited, not checkable until
   their draw is read.**
 - **A 2048 campaign event's weapon set** replaces the mode's list and keeps the rest: a person's
-  pass-on, no AI repeat refusal, the exclusions. So the one `Cannons Only` event (2050 Event 5) lets
-  two craft hold a Cannon at once. Inherited; nothing about that event is measured.
+  pass-on, no AI repeat refusal, the exclusions. Inherited; nothing about these events is measured.
+- **The exclusions never empty the allowed list (chosen).** An excluded weapon leaves the total, so
+  in a one- or two-weapon set the exclusions can leave no weapon and a pad grants nothing to
+  anyone. Applied that way, `2050 - Event 5` (`Cannons Only`) fell from 1.33 to 0.20 grants per
+  craft-minute and `2049 - Event 4` (`Leech and Cannons`) from 2.14 to 0.75 (8 seeds, two
+  minutes each). When every allowed weapon is excluded, none is: 1.33 and 2.12. HD's own rosters
+  hold eight or eleven weapons and three exclusions, so it never applies there.
 - **Pulse and Pure: not examined.** Their draw is untouched.
