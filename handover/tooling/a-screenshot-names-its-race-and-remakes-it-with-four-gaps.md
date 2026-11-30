@@ -33,6 +33,10 @@ shot's header now names the opponent driver and the circuit, which the viewer ne
   before `--replay-png` opened photos): the header lists the mods in one order and the viewer's
   rebuild in another. The band covers the picture and spends the first press. Pure, whose mods are
   fewer, did not warn.
+- **HD `--from-png` draws another brightness than the saved photo** (HUD off, craft in frame,
+  1440x816, 2026-11-30): 11,051 pixels differ by more than 8 levels at tick 402 and 569,683 at tick
+  6002, where the same shot taken again in the reopened mode differs on 20 and 4. By eye the redraw is
+  a little darker. Cause not investigated (the exposure adaptation is a guess, unread).
 - **A headless screenshot has no `serial`.** `Loaded` carries the platform and no serial;
   `boot::Shell::serial` is only on the session's path.
 - **DLC packs are not identified.** A race with a DLC pack mounted rebuilds to another hash
