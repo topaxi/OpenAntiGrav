@@ -155,7 +155,8 @@ later either. The rocket moves to `from + v * dt` (the sweep's end equals the pr
   `oag_weapons` divides by `3.6` (222.22).
 - The travel sweep's own box meeting (the sweeps `0x124448` and `0x1202d8` return `0x7f` off the
   box and off nothing alike). An opponent's box was not captured: it is wired from the static read
-  above that the query skips no collider.
+  above that the query skips no collider (confidence **75**: whether another craft's collider passes
+  the `+0x74` filter was not read).
 
 ## Names
 

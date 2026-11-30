@@ -547,8 +547,9 @@ Tests: `projectile/tests/hd_box.rs`.
 The probe query skips no collider, so an opponent's box hides the track from a bolt that is not its
 own, as the firer's does: Pulse (75, [rocket-visuals.md](../ghidra/functions/psp-pulse-usa/rocket-visuals.md),
 "The own-craft box is a rotated frame"), Pure (84, skip index `-1`) and HD (the call passes no
-collider to skip, [own-craft-box.md](../ghidra/functions/ps3-hdfury-eu/own-craft-box.md); only the
-firer's own box was captured). `projectile::any_box_blocks` asks every active craft, in Pulse and
+collider to skip, 75, static,
+[own-craft-box.md](../ghidra/functions/ps3-hdfury-eu/own-craft-box.md); only the firer's own box
+was captured). `projectile::any_box_blocks` asks every active craft, in Pulse and
 HD's flight and Pure's. 2048 and Omega: **checked, differs** (no box in their query). Test:
 `craft_box.rs::another_crafts_box_hides_the_track_as_the_firers_does`.
 
