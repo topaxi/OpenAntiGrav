@@ -369,6 +369,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
         weapons: r"Data\Sound\weapons_classic.bnk",
         origin: oag_title::Origin::Measured,
     }),
+    leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
 };
 
 /// The circuit a Zone race loads when the caller names none.

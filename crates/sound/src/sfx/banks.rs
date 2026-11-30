@@ -61,6 +61,12 @@ pub struct Banks {
     /// Cues that repeat while held and play as the list runs, in place of the
     /// flat pick or the one-shot timeline. See [`Cue::repeats`].
     pub(super) programs: BTreeMap<Cue, Program>,
+    /// The list another craft's emitter runs for a cue every craft plays on its
+    /// own, where [`Self::programs`] holds the player's: HD's `~SHIELD`, which
+    /// branches on variable 2. See [`Self::others_program`].
+    pub(super) others_programs: BTreeMap<Cue, Program>,
+    /// Where the title plays `~LEACHATTACH` from.
+    pub(super) leach_attach: oag_title::LeachAttachEmitter,
     /// HD's per-team engine crossfade tables, keyed by the disc's team name;
     /// empty on a title with a `~ENGINE` cue. See [`super::xfade`].
     pub(super) xfade: BTreeMap<String, Arc<super::xfade::Team>>,
@@ -119,7 +125,9 @@ impl Banks {
             cues.extend(Cue::DETONATOR);
             cues.extend(Cue::HD_DESTROYED);
         }
-        Self::load_cues(archives, banks, zone, tick, &cues, &|cue| cue.name())
+        let mut loaded = Self::load_cues(archives, banks, zone, tick, &cues, &|cue| cue.name());
+        loaded.leach_attach = banks.leach_attach;
+        loaded
     }
 
     /// Adds Detonator's explosion and pad charge cues, [`Cue::DETONATOR`], by name on a build
@@ -188,6 +196,7 @@ impl Banks {
         let mut sounds = BTreeMap::new();
         let mut timelines = BTreeMap::new();
         let mut programs = BTreeMap::new();
+        let mut others_programs = BTreeMap::new();
         let mut player_timelines = BTreeMap::new();
         let mut contacts = BTreeMap::new();
         let mut report = Vec::new();
@@ -214,6 +223,7 @@ impl Banks {
                 Tables {
                     timelines: &mut timelines,
                     programs: &mut programs,
+                    others_programs: Some(&mut others_programs),
                     players: Some(&mut player_timelines),
                     contacts: Some(&mut contacts),
                 },
@@ -226,6 +236,7 @@ impl Banks {
             report,
             timelines,
             programs,
+            others_programs,
             player_timelines,
             contacts,
             ..Default::default()
@@ -430,6 +441,7 @@ impl Banks {
                 Tables {
                     timelines,
                     programs,
+                    others_programs: None,
                     players: None,
                     contacts: None,
                 },
@@ -485,6 +497,7 @@ impl Banks {
                     Tables {
                         timelines: &mut self.timelines,
                         programs: &mut self.programs,
+                        others_programs: None,
                         players: None,
                         contacts: None,
                     },
@@ -554,6 +567,7 @@ impl Banks {
                 Tables {
                     timelines: &mut self.timelines,
                     programs: &mut self.programs,
+                    others_programs: None,
                     players: None,
                     contacts: None,
                 },
@@ -629,6 +643,13 @@ impl Banks {
     #[must_use]
     pub fn program(&self, cue: Cue) -> Option<&Program> {
         self.programs.get(&cue)
+    }
+
+    /// The list `cue` runs on a craft's emitter that is not the player's, where
+    /// the title authors one apart from [`Self::program`]'s.
+    #[must_use]
+    pub fn others_program(&self, cue: Cue) -> Option<&Program> {
+        self.others_programs.get(&cue)
     }
 
     /// Everything one play of a cue starts, drawn by `rng`.
@@ -732,6 +753,8 @@ impl Banks {
 struct Tables<'a> {
     timelines: &'a mut BTreeMap<Cue, Vec<Timeline>>,
     programs: &'a mut BTreeMap<Cue, Program>,
+    /// Where [`Banks::others_programs`] go, for the loads that build them.
+    others_programs: Option<&'a mut BTreeMap<Cue, Program>>,
     /// Where a cue's player-seat timelines go, for a title that builds them
     /// (HD's race cues); `None` where none is built.
     players: Option<&'a mut BTreeMap<Cue, Vec<Timeline>>>,
@@ -772,6 +795,7 @@ fn load_one(
     let Tables {
         timelines,
         programs,
+        others_programs,
         players,
         contacts,
     } = tables;
@@ -781,6 +805,7 @@ fn load_one(
             skipped,
             timeline,
             program,
+            others_program,
             contact,
         }) => {
             let (timeline, player) = match timeline {
@@ -864,6 +889,17 @@ fn load_one(
                 Ok(None) => {}
                 Err(e) => line.push_str(&format!("; program not built: {e}")),
             }
+            if let Some(others_programs) = others_programs {
+                match others_program {
+                    Ok(Some(p)) => {
+                        others_programs.insert(cue, p);
+                    }
+                    Ok(None) => {}
+                    Err(e) => {
+                        report.push(format!("sfx: {name} another craft's list not built: {e}"));
+                    }
+                }
+            }
             report.push(line);
             report.extend(extra);
             report.extend(contact_failed);
@@ -895,6 +931,7 @@ struct Decoded {
     skipped: usize,
     timeline: TimelineResult,
     program: anyhow::Result<Option<Program>>,
+    others_program: anyhow::Result<Option<Program>>,
     contact: ContactResult,
 }
 
@@ -999,6 +1036,11 @@ fn load_cue(
     } else {
         Ok(None)
     };
+    let others_program = if cue == Cue::Shield && tick == oag_title::SequenceTick::Ps3 {
+        layers::program(&bank, name, tick, cue.variables(false))
+    } else {
+        Ok(None)
+    };
     let contact = if tick.walks_cue_variables() {
         contact_variants(&bank, (cue, name), tick)
     } else {
@@ -1009,6 +1051,7 @@ fn load_cue(
         skipped,
         timeline,
         program,
+        others_program,
         contact,
     })
 }

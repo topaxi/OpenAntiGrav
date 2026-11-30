@@ -101,6 +101,15 @@ impl Playing {
         }
     }
 
+    /// How many of the list's voices are still sounding.
+    #[must_use]
+    pub fn sounding(&self, mixer: &Mixer) -> usize {
+        self.voices
+            .iter()
+            .filter(|v| mixer.is_playing(v.id))
+            .count()
+    }
+
     /// Whether any voice the list has keyed is still sounding.
     #[must_use]
     pub fn is_sounding(&self, mixer: &Mixer) -> bool {
@@ -247,9 +256,10 @@ pub struct Held {
 pub(super) const TICK_SECONDS: f64 = 1.0 / super::super::TICK_HZ as f64;
 
 impl Held {
-    /// `~SHIELD`: opened when the player's shield comes up and released when it
+    /// The player's `~SHIELD`: opened when the shield comes up and released when it
     /// drops. HD plays it on the craft's emitter (`Craft_ActivateShield`); this
-    /// port plays the player's dry. See [`Cue::Shield`].
+    /// port plays the player's dry, the other crafts' on theirs
+    /// ([`super::slot_held::Set::shields`]). See [`Cue::Shield`].
     pub fn drive_shield(
         &mut self,
         up: bool,

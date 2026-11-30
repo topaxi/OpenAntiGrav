@@ -7,7 +7,7 @@ use oag_audio::{Bus, Play, Sound, VoiceId};
 use oag_core::math::Vec3;
 use oag_weapons::projectile::leach_beam::{Beam, Kind, POOL_SIZE};
 
-use super::super::{Banks, Cue, Loaded, layers};
+use super::super::{Banks, Cue, CueTables, Loaded, layers};
 use crate::Audio;
 use crate::sfx::RaceFrame;
 use crate::tests::psp_boot_fixture;
@@ -80,6 +80,7 @@ struct Race {
     audio: Audio,
     banks: Banks,
     beams: [Option<Beam>; POOL_SIZE],
+    craft: [Option<(Vec3, f32)>; oag_gameplay::MAX_SHIPS],
     /// What was sounding before any beam.
     idle: usize,
 }
@@ -91,6 +92,7 @@ impl Race {
             audio,
             banks: banks(looping),
             beams: [None; POOL_SIZE],
+            craft: std::array::from_fn(|slot| Some((Vec3::new(slot as f32, 0.0, 0.0), 0.0))),
             idle: 0,
         };
         race.tick();
@@ -103,10 +105,7 @@ impl Race {
         let emitters = Default::default();
         let announcer = Default::default();
         let class_announcer = Default::default();
-        let mut craft = [None; oag_gameplay::MAX_SHIPS];
-        for (slot, at) in craft.iter_mut().enumerate() {
-            *at = Some((Vec3::new(slot as f32, 0.0, 0.0), 0.0));
-        }
+        let craft = self.craft;
         self.audio.race_tick(RaceFrame {
             banks: &self.banks,
             emitters: &emitters,
@@ -125,7 +124,7 @@ impl Race {
             throttle: 0.0,
             projectiles: oag_weapons::projectile::Projectiles::new().slots,
             running: true,
-            shielded: false,
+            shielded: Default::default(),
             exploding: false,
             autopilot_active: false,
             thrust_gated: false,
@@ -305,4 +304,38 @@ fn a_full_pool_gives_the_loop_the_first_free_slot_and_the_one_shot_fires_once() 
         sounding - 1,
         "the one-shot was fired again"
     );
+}
+
+#[test]
+fn the_loop_is_heard_from_where_the_title_puts_it() {
+    use oag_audio::{Emitter, Listener};
+    use oag_title::LeachAttachEmitter;
+
+    // The owner close by, the target far off, and the listener at the origin.
+    let (owner, target) = (Vec3::new(40.0, 0.0, -10.0), Vec3::new(500.0, 0.0, -10.0));
+    let heard = |emitter| {
+        let mut race = Race::new(true);
+        race.banks.leach_attach = emitter;
+        race.craft[1] = Some((owner, 0.0));
+        race.craft[2] = Some((target, 0.0));
+        race.beams[0] = Some(beam(1, 2, 0.0));
+        race.tick();
+        let held = race.held(0).expect("the loop");
+        race.audio.output().with_mixer(|mixer| mixer.gain(held))
+    };
+    let gain = |position: Vec3, radius: f32| {
+        Emitter {
+            position: position.to_array(),
+            radius,
+            cone: None,
+        }
+        .place(&Listener::at_origin(), 1.0)
+        .map_or(0.0, |placed| placed.gain)
+    };
+
+    let owners = gain(owner, Emitter::CRAFT_RADIUS);
+    let midpoint = gain((owner + target) * 0.5, Cue::LeachAttach.radius());
+    assert!(owners > midpoint, "{owners} against {midpoint}");
+    assert_eq!(heard(LeachAttachEmitter::OwnerCraft), Some(owners));
+    assert_eq!(heard(LeachAttachEmitter::BeamMidpoint), Some(midpoint));
 }

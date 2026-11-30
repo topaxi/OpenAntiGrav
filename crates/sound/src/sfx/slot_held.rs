@@ -1,5 +1,6 @@
 //! A held cue's voices that ride a craft, one list per grid slot: the magstrip hum
-//! ([`Cue::Magstrip`]), a destroyed craft's `~SHIP_DESTROYED` and `~SHIP_ONFIRE`.
+//! ([`Cue::Magstrip`]), a destroyed craft's `~SHIP_DESTROYED` and `~SHIP_ONFIRE`, and
+//! the `~SHIELD` of every craft but the player's.
 //!
 //! The start cue starts a craft's voices and its stop cue ends them; between, they
 //! follow the craft, as the original's group is anchored to the ship's transform.
@@ -11,7 +12,7 @@ use oag_core::Rng;
 use oag_core::math::Vec3;
 
 use super::CueTables;
-use super::layers::{self, Where as VoicePlace};
+use super::layers::{self, Program, Where as VoicePlace};
 use super::repeating::TICK_SECONDS;
 use super::{Banks, Cue, CueEvent, Playing, place};
 
@@ -19,6 +20,9 @@ use super::{Banks, Cue, CueEvent, Playing, place};
 #[derive(Debug)]
 pub(super) struct Voices {
     cue: Cue,
+    /// Whether these ride crafts other than the player's: they run
+    /// [`Banks::others_program`] and are silent where there is none.
+    others: bool,
     held: [Vec<VoiceId>; oag_gameplay::MAX_SHIPS],
     playing: [Option<Box<Playing>>; oag_gameplay::MAX_SHIPS],
 }
@@ -75,8 +79,50 @@ impl Voices {
     pub(super) fn new(cue: Cue) -> Self {
         Self {
             cue,
+            others: false,
             held: Default::default(),
             playing: Default::default(),
+        }
+    }
+
+    /// [`Self::new`] for crafts other than the player's.
+    fn others(cue: Cue) -> Self {
+        Self {
+            others: true,
+            ..Self::new(cue)
+        }
+    }
+
+    fn program<'a>(&self, banks: &'a Banks) -> Option<&'a Program> {
+        if self.others {
+            banks.others_program(self.cue)
+        } else {
+            banks.program(self.cue)
+        }
+    }
+
+    /// Follows a level per slot, as against the start and stop cues: opens each
+    /// slot's list when it goes up and releases it when it drops. Does nothing
+    /// where the title has no list for it.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn level(
+        &mut self,
+        up: [bool; oag_gameplay::MAX_SHIPS],
+        mixer: &mut Mixer,
+        banks: &Banks,
+        rng: &mut Rng,
+        listener: &oag_audio::Listener,
+        craft: &[Option<(Vec3, f32)>],
+    ) {
+        if self.program(banks).is_none() {
+            return;
+        }
+        for (slot, up) in up.into_iter().enumerate() {
+            match (up, self.playing[slot].is_some()) {
+                (true, false) => self.start(slot, mixer, banks, rng, listener, craft),
+                (false, true) => self.stop(slot, mixer, rng),
+                _ => {}
+            }
         }
     }
 
@@ -91,7 +137,7 @@ impl Voices {
         craft: &[Option<(Vec3, f32)>],
     ) {
         self.stop(slot, mixer, rng);
-        if let Some(program) = banks.program(self.cue) {
+        if let Some(program) = self.program(banks) {
             let at = heard(self.cue, slot, listener, craft);
             if let Some(playing) = self.playing.get_mut(slot) {
                 let opened = Playing::open(program, mixer, self.cue.bus(), at, rng);
@@ -101,6 +147,9 @@ impl Voices {
                     self.cue
                 );
             }
+            return;
+        }
+        if self.others {
             return;
         }
         let Some(started) = held_draw(self.cue, banks, rng) else {
@@ -189,16 +238,18 @@ const PAIRS: [(Cue, Cue); 3] = [
     (Cue::ShipOnFire, Cue::ShipOnFireStop),
 ];
 
-/// Every [`PAIRS`] holder.
+/// Every [`PAIRS`] holder, and the shields of the crafts other than the player's.
 #[derive(Debug)]
 pub(super) struct Set {
     voices: [Voices; PAIRS.len()],
+    shields: Voices,
 }
 
 impl Default for Set {
     fn default() -> Self {
         Self {
             voices: PAIRS.map(|(start, _)| Voices::new(start)),
+            shields: Voices::others(Cue::Shield),
         }
     }
 }
@@ -228,6 +279,38 @@ impl Set {
         false
     }
 
+    /// Holds `~SHIELD` on the emitter of every shielded craft but `player_slot`'s,
+    /// which plays dry ([`super::repeating::Held::drive_shield`]).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn shields(
+        &mut self,
+        mut shielded: [bool; oag_gameplay::MAX_SHIPS],
+        player_slot: usize,
+        mixer: &mut Mixer,
+        banks: &Banks,
+        rng: &mut Rng,
+        listener: &oag_audio::Listener,
+        craft: &[Option<(Vec3, f32)>],
+    ) {
+        if let Some(player) = shielded.get_mut(player_slot) {
+            *player = false;
+        }
+        self.shields
+            .level(shielded, mixer, banks, rng, listener, craft);
+    }
+
+    /// Where `slot`'s `~SHIELD` is heard from, gain and pan, and how many of its
+    /// voices sound, while it is open.
+    pub(super) fn shield_at(
+        &self,
+        slot: usize,
+        mixer: &Mixer,
+    ) -> Option<(f32, Option<f32>, usize)> {
+        let playing = self.shields.playing.get(slot)?.as_ref()?;
+        let at = playing.at();
+        Some((at.gain, at.pan, playing.sounding(mixer)))
+    }
+
     /// Moves every held voice with its craft.
     pub(super) fn follow(
         &mut self,
@@ -236,14 +319,14 @@ impl Set {
         listener: &oag_audio::Listener,
         craft: &[Option<(Vec3, f32)>],
     ) {
-        for voices in &mut self.voices {
+        for voices in self.voices.iter_mut().chain([&mut self.shields]) {
             voices.follow(mixer, rng, listener, craft);
         }
     }
 
     /// Ends every held voice.
     pub(super) fn stop_all(&mut self, mixer: &mut Mixer) {
-        for voices in &mut self.voices {
+        for voices in self.voices.iter_mut().chain([&mut self.shields]) {
             voices.stop_all(mixer);
         }
     }
