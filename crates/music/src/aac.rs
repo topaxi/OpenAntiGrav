@@ -7,6 +7,7 @@
 //! the codec; the conformance against FFmpeg is on `docs/formats/mp4.md`.
 
 use anyhow::{Context, Result, bail};
+use log::debug;
 use oag_video::packets::AudioPackets;
 use symphonia::core::codecs::audio::AudioCodecParameters;
 use symphonia::core::codecs::audio::AudioDecoderOptions;
@@ -52,6 +53,11 @@ pub fn decode(audio: &AudioPackets) -> Result<Pcm> {
     let Some((channels, sample_rate)) = shape else {
         bail!("no AAC packet decoded");
     };
+    debug!(
+        "decoded {} samples of AAC in process, s16le fnv1a {:016x}",
+        samples.len(),
+        crate::at3::fnv1a(&samples)
+    );
     Ok(Pcm {
         samples,
         channels: u16::try_from(channels).context("an implausible channel count")?,
