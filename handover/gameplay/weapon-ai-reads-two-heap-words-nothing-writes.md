@@ -27,7 +27,7 @@ setup, read live"). Landed 2026-11-30, lane `ai-shield-fire`.
 - **HD's heap** is not read (static only: `FwMemAllocator_AllocateDefault`, `0x00392790`,
   zero-fill unread); HD inherits Pulse's live reading. An RPCS3 read of the object at
   `AIManager + 0x7c` would settle it.
-- **Pure, 2048 and Omega's per-weapon setups** are not read; they inherit by lineage.
+- **Pure, 2048 and Omega's per-weapon setups** are not read (not checked, not uncheckable: Omega `0x01321000` and 2048 near `0x811d59b0` are on the bridge); they inherit by lineage.
 - **HD's Eliminator flip block** could divert a passed Shield roll; moot while no Shield is
   granted in an Eliminator on this port.
 

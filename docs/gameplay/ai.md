@@ -2173,20 +2173,21 @@ one and none was ever raised. The law, the live heap read behind the index and H
 setup are on [weapon-ai.md](../ghidra/functions/psp-pulse-usa/weapon-ai.md#the-shield-setup-read-live-2026-11-30)
 and [weapon-ai-fire.md](../ghidra/functions/ps3-hdfury-eu/weapon-ai-fire.md#the-per-weapon-setups-and-the-shield-read-2026-11-30).
 
-Measured with `opponent_fire_ground_truth::sweep_opponent_shields` (player parked, Venom, seeds 1
-to 24, `OAG_SWEEP=1 OAG_SWEEP_MODE=single|eliminator OAG_SWEEP_SOURCE=<image> OAG_SWEEP_OUT=<file>`),
-medians before and after:
+Measured with `opponent_fire_ground_truth::sweep_opponent_shields` (player parked, the original
+driver flying the field, Venom, seeds 1 to 24, `OAG_SWEEP=1 OAG_SWEEP_MODE=single|eliminator
+OAG_SWEEP_SOURCE=<image> OAG_SWEEP_OUT=<file>`), medians before and after:
 
-| Race | Shields raised | Pickups granted | Of them Shields | Craft-seconds holding a Shield | Ticks to the result |
-| --- | --- | --- | --- | --- | --- |
-| Pulse single race, 2 min | 0 -> 3.5 | 26.5 -> 30 | 0 -> 5 | 0 -> 24.3 | - |
-| HD single race, 2 min | 0 -> 4 | 19.5 -> 24 | 0 -> 5 | 0 -> 49.4 | - |
-| Pulse Eliminator, five kills | 0 -> 0 | 42 -> 42 | 0 | 0 | 4223 -> 4223 |
-| HD score Eliminator | 71.5 -> 71.5 (absorbs on the Shield) | 134.5 -> 134.5 | 0 | 0 | 29,730 -> 29,730 |
+| Race | Shields raised | Pickups granted | Of them Shields | Craft-s holding a Shield | Opponent shield per lap | Opponent shield at the end | Ticks to the result |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Pulse single race, 2 min | 0 -> 5 | 30 -> 35 | 0 -> 6 | 0 -> 42.5 | 84.8 -> 81.8 | 71.1 -> 66.2 | - |
+| HD single race, 2 min | 0 -> 4 | 21 -> 25 | 0 -> 5.5 | 0 -> 76.6 | 86.4 -> 86.2 | 83.1 -> 76.5 | - |
+| Pulse Eliminator, five kills | 0 -> 0 | 53.5 -> 53.5 | 0 | 0 | 64.5 -> 64.5 | 43.4 -> 43.4 | 8403 -> 8403 |
+| HD score Eliminator | 36 -> 36 (absorbs on the Shield) | 85.5 -> 85.5 | 0 | 0 | 65.3 -> 65.3 | 54.0 -> 54.0 | 20,960 -> 20,960 |
 
 The grants did not rise: before, a Shield was granted and absorbed inside one tick, which a count
-taken after the tick never sees, so the "before" column misses about five a race. No opponent was
-granted a Shield in any of the 48 Eliminators, which is why neither moved;
+taken after the tick never sees, so the "before" column misses about five a race. The shield falls
+because an absorbed Shield paid energy into the pool and a held or raised one does not. No
+opponent was granted a Shield in any of the 48 Eliminators, which is why neither moved;
 `hd_eliminator_hud_ground_truth::sweep_race_length` (seeds 1 to 12, Novice) reads median end 32,720
 ticks, 11 laps, per-lap shield 81.7 and end-of-run shield 74.9 before and after alike.
 `race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round` (no opponents)
