@@ -111,12 +111,9 @@ fn check_pass(disc: (&Path, &str), scratch: &Path, at: (&str, &str)) {
     let later = capture(disc, scratch, at, ("original", "1.0767"));
     std::fs::remove_dir_all(scratch).ok();
 
-    assert_eq!(off, off_again, "nothing but the pass moves between runs");
-    assert_ne!(
-        off, on,
-        "original draws the caustic pass where off does not"
-    );
-    assert_ne!(on, later, "the frame follows the world clock");
+    assert_eq!(off, off_again, "nothing moves between runs at {at:?}");
+    assert_ne!(off, on, "original draws what off does not at {at:?}");
+    assert_ne!(on, later, "the frame follows the world clock at {at:?}");
 }
 
 #[test]
