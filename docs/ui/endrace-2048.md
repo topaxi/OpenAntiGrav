@@ -137,9 +137,12 @@ and, once by hand, by finishing Event 1 and dismissing the built-in results tabl
 observed. **HD: not affected**: its end menu's RETURN TO GRID already reopens
 Cell Selection on the raced cell (driven once, `grid8_3_1`).
 
-**Open:** a launch the map asks for that is refused or fails (an event this build
-cannot race) still lands on the menus, as before. The HD and Fury tier maps draw
-no focus mark under the cursor, before a race as after it.
+A race off the map whose load fails goes back to the map too (the run's origin is
+what the failed-load arm opens the menus from; read, not driven).
+
+**Open:** a launch refused or failing before any load starts (`follow_launch`'s
+error, a tier cell this build cannot race) still lands on the menus, as before. The
+HD and Fury tier maps draw no focus mark under the cursor, before a race as after it.
 
 Tests: `campaign_return_2048_ground_truth` (each exit above through `oag-game
 --drive`, all red without the wiring), `a_race_off_the_campaign_map_leaves_to_the_map`.

@@ -183,8 +183,7 @@ fn omegas_2048_event_returns_to_the_map_over_its_chooser() {
     Profile::new("campaign-return-omega").drive(
         &source,
         false,
-        &format!(
-            "boot; until stage=menu within 6000
+        "boot; until stage=menu within 6000
              select campaign; press cross; until screen=campaign within 900
              ticks 30; press cross; until stage=frontend within 600; ticks 60
              press cross; ticks 30; press cross
@@ -194,7 +193,6 @@ fn omegas_2048_event_returns_to_the_map_over_its_chooser() {
              expect frontend=newFEshell map_event=\"2048 - Event 1\"
              ticks 30; press circle
              until stage=menu within 600
-             expect screen=campaign screen.id=selection"
-        ),
+             expect screen=campaign screen.id=selection",
     );
 }
