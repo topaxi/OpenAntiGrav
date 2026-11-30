@@ -66,8 +66,9 @@ the top and the lower rule and wait lines at the bottom, 2048's the box and capt
 the meter at the bottom: chosen, not measured ([taller-windows.md](../ui/taller-windows.md)).
 
 **Roles, not paths.** `asset` is a role the title's art table names (`rule`, `corner`, `dot`, `square`,
-`title-arrow`, `subtitle-arrow`), `@feature`, the feature's picture, or `@mode-icon`, the still of the race's mode
-(Omega). `colour` is `ink`, `accent`,
+`title-arrow`, `subtitle-arrow`), `@feature`, the feature's picture, `@mode-icon`, the still of the race's mode
+(Omega), or `@demo-still`, the picture of the attract demo's race load (2048; only that load resolves it, so the
+element draws on no other). `@feature` and `@demo-still` draw in their own colours, the rest in `colour`. `colour` is `ink`, `accent`,
 `trough` or `ground`, the four `FEGlobals` the original's constructor reads
 (`HD_Grey`, `HD_Blue`, `HD_LightGrey`, `HD_BG`). `source` is what the screen supplies this frame:
 `caption`, `caption-word` (the caption alone, without the circuit), `feature.title`, `feature.heading`,
