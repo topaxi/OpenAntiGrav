@@ -1,11 +1,12 @@
-//! A `.PMF`'s H.264, decoded by the browser's WebCodecs `VideoDecoder`.
+//! A `.PMF`'s or an `.mp4`'s H.264, decoded by the browser's WebCodecs
+//! `VideoDecoder`.
 //!
 //! Every browser the web build runs in decodes H.264 itself, so the page's
-//! `libavcodec` module (`super::libav`, ADR-0107) leaves it out. This hands the demuxed access units
-//! ([`pmf::access_units`]) to `web/movie.js`, one chunk per picture in Annex B
-//! form with no `description` (the first unit carries the parameter sets in
-//! band), and reads the decoded frames back as planes, which go up through the
-//! same `upload_frame` and `video.wesl` as natively.
+//! `libavcodec` module (`super::libav`, ADR-0107) leaves it out. This hands the
+//! chunks [`oag_video::chunks::Stream`] cuts (Annex B for a `.PMF`, length
+//! prefixed behind an `avcC` description for an `.mp4`) to `web/movie.js`, and
+//! reads the decoded frames back as planes, which go up through the same
+//! `upload_frame` and `video.wesl` as natively.
 //!
 //! **Asynchronous, so polled.** A decode finishes on the browser's own threads
 //! and its output arrives on the page's event loop between frames; nothing
@@ -14,8 +15,8 @@
 //!
 //! **Frames are counted, not timed.** The decoder outputs in display order, so
 //! the n-th frame out since a reset is frame n; a chunk's timestamp is only
-//! what the API requires. Every unit is submitted, past a capped extent too,
-//! because a reordering decoder holds pictures back until later units arrive.
+//! what the API requires. Every chunk is submitted, past a capped extent too,
+//! because a reordering decoder holds pictures back until later ones arrive.
 //!
 //! The planes are copied rather than drawn through `copyExternalImageToTexture`
 //! (which wgpu's web backend has, for a `VideoFrame`): that writes RGBA,
@@ -27,7 +28,7 @@ use std::path::PathBuf;
 
 use anyhow::{Result, anyhow, bail};
 use log::{debug, info, warn};
-use oag_video::pmf;
+use oag_video::chunks::Stream;
 use wasm_bindgen::{JsCast, JsValue};
 
 use super::planes;
@@ -42,11 +43,9 @@ const IN_FLIGHT: u32 = 8;
 #[derive(Debug)]
 struct WebCodecs {
     key: String,
-    codec: String,
-    video: Vec<u8>,
-    units: Vec<std::ops::Range<usize>>,
+    stream: Stream,
     geometry: Geometry,
-    /// Frames this movie plays, which may be fewer than `units`.
+    /// Frames this movie plays, which may be fewer than the stream's chunks.
     len: usize,
     /// The page's handle, opened on first use (on the page's thread).
     handle: Option<u32>,
@@ -59,23 +58,24 @@ struct WebCodecs {
 
 /// A [`FrameStore`] over the browser's decoder, or why there is none.
 pub(super) fn frame_store(
-    video: &[u8],
+    stream: Stream,
     key: &str,
     width: u32,
     height: u32,
     wanted: usize,
 ) -> Result<FrameStore> {
-    let codec = pmf::avc_codec(video).ok_or_else(|| anyhow!("{key} has no H.264 SPS"))?;
     if function("oagMovieOpen").is_none() {
         bail!("this page has no WebCodecs bridge (web/movie.js)");
     }
-    let units = pmf::access_units(video);
-    let len = wanted.min(units.len());
+    let len = wanted.min(stream.chunks.len());
     if len == 0 {
         bail!("{key} holds no pictures");
     }
     let geometry = Geometry::new(width, height);
-    info!("movie: {key} ({codec}) decodes through the browser's WebCodecs");
+    info!(
+        "movie: {key} ({}) decodes through the browser's WebCodecs",
+        stream.codec
+    );
     Ok(FrameStore {
         path: PathBuf::from(format!("{key}-webcodecs")),
         len,
@@ -85,9 +85,7 @@ pub(super) fn frame_store(
         chroma_height: geometry.chroma_height,
         source: Box::new(WebCodecs {
             key: key.to_string(),
-            codec,
-            video: video.to_vec(),
-            units,
+            stream,
             geometry,
             len,
             handle: None,
@@ -104,12 +102,20 @@ impl WebCodecs {
         if let Some(id) = self.handle {
             return Ok(id);
         }
+        let description = self
+            .stream
+            .description
+            .as_deref()
+            .map_or(JsValue::UNDEFINED, |avcc| {
+                js_sys::Uint8Array::from(avcc).into()
+            });
         let opened = call(
             "oagMovieOpen",
             &[
-                self.codec.as_str().into(),
+                self.stream.codec.as_str().into(),
                 self.geometry.width.into(),
                 self.geometry.height.into(),
+                description,
             ],
         )?;
         let id = match (opened.as_f64(), opened.as_string()) {
@@ -122,26 +128,25 @@ impl WebCodecs {
     }
 
     /// Feeds the decoder until enough is in flight, and flushes it once the
-    /// last unit is in so a reordering decoder lets go of its tail.
+    /// last chunk is in so a reordering decoder lets go of its tail.
     fn top_up(&mut self, id: u32) -> Result<()> {
-        while self.submitted < self.units.len() && backlog(id)? < IN_FLIGHT {
-            let unit = &self.video[self.units[self.submitted].clone()];
-            let key = pmf::nal_units(unit).any(|nal| nal.first().is_some_and(|b| b & 0x1f == 5));
+        while self.submitted < self.stream.chunks.len() && backlog(id)? < IN_FLIGHT {
+            let chunk = &self.stream.chunks[self.submitted];
             // A copy, not a view: the module's memory is shared, and a chunk is
             // built from an ordinary buffer.
-            let bytes = js_sys::Uint8Array::from(unit);
+            let bytes = js_sys::Uint8Array::from(&self.stream.data[chunk.range.clone()]);
             call(
                 "oagMovieDecode",
                 &[
                     id.into(),
                     bytes.into(),
-                    (self.submitted as u32).into(),
-                    key.into(),
+                    (chunk.timestamp_us as f64).into(),
+                    chunk.key.into(),
                 ],
             )?;
             self.submitted += 1;
         }
-        if self.submitted == self.units.len() && !self.flushed {
+        if self.submitted == self.stream.chunks.len() && !self.flushed {
             call("oagMovieFlush", &[id.into()])?;
             self.flushed = true;
         }

@@ -1,5 +1,6 @@
 // Movies on the page: the browser's WebCodecs VideoDecoder, driven by the
-// module (oag_game's movie/webcodecs.rs) one H.264 access unit at a time. A
+// module (oag_game's movie/webcodecs.rs) one H.264 access unit at a time,
+// Annex B or, with an avcC description, length prefixed. A
 // decoded frame is copied out as planes and handed back when the module asks;
 // nothing here waits, the decode runs on the browser's own threads. See
 // docs/tools/web.md, "Movies".
@@ -42,25 +43,25 @@ function configure(movie) {
   });
   movie.decoder.configure({
     codec: movie.codec, codedWidth: movie.width, codedHeight: movie.height,
-    optimizeForLatency: true,
+    description: movie.description, optimizeForLatency: true,
   });
 }
 
 // A handle, or why there is none.
-window.oagMovieOpen = (codec, width, height) => {
+window.oagMovieOpen = (codec, width, height, description) => {
   if (typeof VideoDecoder === "undefined") return "this browser has no WebCodecs VideoDecoder";
-  const movie = { codec, width, height, generation: 0, error: null };
+  const movie = { codec, width, height, description, generation: 0, error: null };
   try { configure(movie); } catch (why) { return `configuring ${codec}: ${why}`; }
   const id = nextId++;
   movies.set(id, movie);
   return id;
 };
 
-window.oagMovieDecode = (id, bytes, index, key) => {
+window.oagMovieDecode = (id, bytes, timestamp, key) => {
   const movie = movies.get(id);
-  // 30 Hz in microseconds; the module counts frames, this is only required.
+  // The presentation time; the module counts frames and does not read it back.
   movie.decoder.decode(new EncodedVideoChunk({
-    type: key ? "key" : "delta", timestamp: Math.round(index * 1e6 / 30), data: bytes,
+    type: key ? "key" : "delta", timestamp, data: bytes,
   }));
 };
 

@@ -62,9 +62,10 @@ moov  MovieBox             container: everything below is inside it
           stsz  SampleSizeBox          sample count, independently
 ```
 
-Every other box - `free`, `mdat`, `edts`/`elst`, `ctts`, `stsc`, `stco`,
-`stss`, `dinf`, `smhd`, `vmhd`, `udta`, `mvhd` - is skipped by size and never
-read. See [`oag_video::mp4`]'s own module doc for the full field-by-field
+The packet cutters also read `stsc` and `stco`, and the browser's chunk list
+reads `stss` and `ctts` ("What a browser is fed"). Every other box - `free`,
+`mdat`, `edts`/`elst`, `dinf`, `smhd`, `vmhd`, `udta`, `mvhd` - is skipped by
+size and never read. See [`oag_video::mp4`]'s own module doc for the full field-by-field
 citation of ISO/IEC 14496-12 for each box read above.
 
 ### `moov` is last, not first
@@ -200,6 +201,35 @@ with the `ffmpeg` executable reading the whole file: identical.
 `intro.mp4`, 960x544, is the slowest movie on any disc to decode: 557 frames a
 second on x86-64 and 386 on a Galaxy S21, one thread, no picture over 6.93 ms
 ([atrac3plus.md](atrac3plus.md#video-decode-speed)).
+
+## What a browser is fed
+
+The web build has no H.264 decoder of its own: `oag_video::chunks::Stream::mp4`
+turns the video track into the chunk list a WebCodecs `VideoDecoder` takes
+([web](../tools/web.md), "Movies"). The samples are the packets above, the
+description is the `avcC` body unchanged, and the container says the rest:
+
+- **Key chunks** are the `stss` sync samples (209 of `intro.mp4`'s 2,984). On
+  all 26 files they are exactly the samples holding an IDR slice (NAL type 5),
+  read through `avcC`'s length size.
+- **Presentation times** are the `stts` decode times plus the `ctts` offsets,
+  counted from the earliest. `intro.mp4` reorders: 1,383 B pictures, 1,392 P and
+  209 I, its first six times in decode order 0, 66.7, 33.4, 133.5, 100.1 and
+  200.2 ms, as `ffprobe` lists them. On all 26 the times are one frame apart
+  with none twice.
+
+### What `avcC` says
+
+**The record's own profile and level bytes are wrong on 25 of the 26 files.**
+Every `avcC` reads `01 4d 40 1f` (Main profile, level 3.1). The sequence
+parameter set inside it says `64 00 28` (High, level 4.0) on all but
+`bb2048Zone8.mp4`, which really is Main 3.1; `ffprobe` agrees with the
+parameter set. So the codec string a browser is given (`avc1.640028`) comes
+from the parameter set, never from the record's header.
+`every_mp4_on_the_disc_reads_its_own_header` pins both. Confidence 95.
+
+**Omega: checked, differs** - it ships no movie ("The audio decodes in
+process"), so there is no chunk list to build.
 
 ## The audio is inside the container too
 

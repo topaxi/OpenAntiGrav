@@ -1,7 +1,9 @@
 //! Wipeout 2048's `.mp4` movies: ISOBMFF.
 //!
 //! The header is read by [`oag_video::mp4`], the video track's samples are cut
-//! into packets by [`oag_video::packets`] and decoded by [`super::pictures`].
+//! into packets by [`oag_video::packets`] and decoded by [`super::pictures`];
+//! the web hands them to the browser's WebCodecs instead
+//! ([`oag_video::chunks`]).
 //!
 //! # Why FFmpeg and not a decoder in the workspace
 //!
@@ -81,12 +83,7 @@ pub(super) fn open(
     // see `docs/formats/bik.md#the-audio-is-inside-the-video-file`. Only
     // `intro.mp4` of the 26 carries a track at all
     // ([`oag_video::mp4::Header::audio`]), and its packets are cut out here.
-    // Not in a browser, which plays no `.mp4` (`docs/tools/web.md`, "Sound").
-    let audio = match header
-        .audio
-        .as_ref()
-        .filter(|_| cfg!(not(target_arch = "wasm32")))
-    {
+    let audio = match header.audio.as_ref() {
         None => None,
         Some(track) => match oag_video::packets::mp4_audio(blob) {
             Ok(Some(packets)) => Some(track::mp4_audio(track, packets, key)),
@@ -119,7 +116,17 @@ pub(super) fn open(
         return Ok(movie(None, Some("--no-video was given".to_string())));
     }
 
-    match pictures(blob, key, extent.limit(header.frame_count), watch) {
+    let wanted = extent.limit(header.frame_count);
+    #[cfg(target_arch = "wasm32")]
+    let made = {
+        let _ = watch;
+        oag_video::chunks::Stream::mp4(blob)
+            .map_err(|e| anyhow!("{e}"))
+            .and_then(|stream| webcodecs::frame_store(stream, key, width, height, wanted))
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    let made = pictures(blob, key, wanted, watch);
+    match made {
         Ok(frames) => Ok(movie(Some(frames), None)),
         Err(reason) => Ok(movie(None, Some(format!("{reason:#}")))),
     }
