@@ -276,7 +276,7 @@ and the reader in [PS4 packages](../formats/ps4-package.md).
 
 - Desktop: the base and patch `.pkg` side by side, or the unpacked folders.
 - Web: the base and patch `.pkg`, picked together. The base alone is refused.
-  It reaches the menus; a race has not been tried: see
+  It races (maintainer, in a browser, 2026-11-30; Omega's racing is incomplete): see
   [the web build](web.md#packages).
 
 ## Check that it worked

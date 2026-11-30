@@ -241,7 +241,7 @@ a Vita `.pkg` stays encrypted and is refused.
 | Wipeout Pure | PSP | Europe, USA | .chd, .iso | Races |
 | WipEout HD / Fury | PS3 | Europe | .iso, with its key if encrypted | Races |
 | WipEout 2048 | Vita | Europe, USA | .vpk | Front end only |
-| WipEout: Omega Collection | PS4 | Europe | base and patch .pkg | Front end only |
+| WipEout: Omega Collection | PS4 | Europe | base and patch .pkg | Races |
 
 ## How to keep this current
 
