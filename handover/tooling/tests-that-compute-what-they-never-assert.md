@@ -1,8 +1,8 @@
 ---
-status: ready-to-wire
+status: measure
 titles: [all]
-updated: 2026-11-25
-summary: "Slow test-data tests that load art or run ticks their assertions never read; ribbon batch on HD, Omega, 2048 first"
+updated: 2026-11-30
+summary: "Open: hillside one-process frames, mesh census read count, and the drive demo --demo question for the maintainer"
 categories: [tooling]
 size: S (30)
 difficulty: easy (30)
@@ -19,7 +19,7 @@ counts.
 Times are the gate's wall seconds from 2026-11-13, not CPU. Savings are
 **estimates** (confidence 20 to 40), not measured. Re-time a row before its lane
 starts. Commit `6c39eed76` (test-tail-4) touched none of the files named in
-rows 1 to 6, but later commits touched some of them.
+rows 5 and 6, but later commits touched some of them.
 
 Not repeated: the tests named as done (`hd_eliminator_hud_ground_truth`,
 `pilot_assist_levels`, `omega_original_ai`, `vita_2048_original_ai`,
@@ -31,62 +31,36 @@ could move down the dependency tree to `tests-that-could-move-down-the-dependenc
 (`hd_env_probes_ground_truth`), the PS2 track export, and the Omega normal-map
 census's parallel loop.
 
-**Which titles the ribbon is neutral on.** Per the `test-tail-4` section, a
-`Setup` built with `ribbon: true` differs from the disc load only in view fields
-on HD, Omega and 2048. On Pulse PSP and PS2 it drops `finished_thrust.skill`
-(4.0 becomes 2.0). Pure was never compared. Every ribbon row below names only
-HD, Omega and 2048, and leaves Pulse and Pure on the disc load.
+## Rows 1 to 4: landed
 
-**2026-11-25: rows 1, 2 and 4 are done, by `load_sim` rather than `ribbon: true`.** A sim-only load reads no art at all and is 99 % cheaper than a ribbon load (`omega_hud` laps test 161 to 3 G, `slipstream` pad odds 151 to 6 G, `launch_boost` 168 to 17 G), and `ViewSetup::headless_on` keeps the launch request a recording needs. Row 3 (`split_grid`) was done by `gate-walltime-9`. Rows 5 to 7 are open.
+The four tests (Omega laps per class, slipstream pad odds, both `split_grid`
+tests, the launch-boost law) read the simulation half (`race::load_sim`), so they
+load no art. Do not redo them with `ribbon: true`. User instructions before and
+after, as recorded when they landed (2026-11-25): Omega laps 161 to 3 G,
+slipstream pad odds 151 to 6 G, launch boost 168 to 17 G, each `split_grid` test
+140.4 to 6.1 G (the batch totals are in `docs/architecture/workspace-layout.md`,
+"Test-data suite measurements").
 
-## Worth a lane now: one ribbon batch (done, kept for the probe it asks for)
+Re-measured on main `65bf3aaa1`, 2026-11-30, each test binary alone (24 threads,
+`perf stat -r 3 -e instructions:u,task-clock <binary> --ignored --exact <test>`,
+load average 21 to 23, so the wall times carry that load):
 
-All four rows need one `Setup` probe first: `{:?}` of each field with and without
-the ribbon, on the titles named in each row, including Altima and Tech De Ra
-on Omega and `views` 1 and 2 (the doc's compare did not cover these).
+| test | user instructions | wall |
+| --- | --- | --- |
+| `a_2048_era_circuit_runs_the_original_s_laps_per_class` | 2.51 G | 0.17 s |
+| `its_share_of_the_pad_draws_...` | 4.07 G | 0.38 s |
+| `one_person_starts_last_on_every_title` | 4.28 G | 0.33 s |
+| `two_people_start_on_the_last_two_rows_on_every_title` | 4.28 G | 0.32 s |
+| `every_title_flies_a_launch_boost_and_names_its_source` | 15.16 G | 1.13 s |
 
-1. **`crates/raceplay/tests/omega_hud_ground_truth.rs::a_2048_era_circuit_runs_the_original_s_laps_per_class`** (24.7 s)
-   - Unread work: four full Omega loads through `load_on` (line 601), with no
-     `ribbon` set. The test reads only `Race::start(..).readout().laps`.
-   - Change: `ribbon: true` in `load_on`.
-   - Saving: estimate 10 to 15 CPU-s (four Omega loads, the heavy title).
-   - Check: the four lap counts are unchanged, and the probe is clean on Altima
-     and Tech De Ra.
+Each still fails when its claim breaks (temporary product edits, reverted):
+`laps_by_class: None` in `oag_omega::race` (3 laps for 4), the loaded pickup odds
+times ten (the share leaves its band), the opponents' branch of
+`rank_from_back` returning `ship - people` (both `split_grid` tests), `people`
+forced to one there (the two-person test only), and the inherited `<StartBoost>`
+line reworded.
 
-2. **`crates/raceplay/tests/slipstream_ground_truth.rs::its_share_of_the_pad_draws_is_a_fraction_of_a_turbo_on_every_titles_real_table`** (20.7 s)
-   - Unread work: five full loads (line 417). The test reads only
-     `setup.weapons`, the authored pickup table.
-   - Change: `ribbon: true` for HD, Omega and 2048. Pulse PSP EU and Pure stay on
-     the disc load.
-   - Saving: estimate 6 to 9 CPU-s (three of five loads, the heavy ones).
-   - Check: `setup.weapons` equal with and without the ribbon on the three titles.
-
-3. **`crates/game/tests/split_grid_ground_truth.rs::one_person_starts_last_on_every_title` and `two_people_start_on_the_last_two_rows_on_every_title`** (20.6 s and 20.4 s)
-   - Unread work: each `grid_of` (line 24) loads the full art of every title and
-     reads only ship positions after `Race::start`. HD and Omega are the heavy
-     loads, and both are in the neutral set.
-   - Change: `ribbon: true` for HD and Omega. Pulse PSP and PS2 keep the disc load;
-     Pure waits for its measurement.
-   - Saving: estimate 5 to 8 CPU-s over the two tests (four loads).
-   - Check: `Setup` equal at `views` 1 and 2 on HD and Omega. The grid order arrays
-     stay as written.
-
-4. **`crates/raceplay/tests/launch_boost_ground_truth.rs::every_title_flies_a_launch_boost_and_names_its_source`** (27.6 s)
-   - Unread work, two parts:
-     - Six full loads through `authored` (line 262). The test reads only
-       `setup.start_boost` and the `<StartBoost>` report lines.
-     - The loop loads `pulse-psp-usa.chd` a second time (the first load is `psp`,
-       before the loop). That repeat is a full Pulse load whose result is already
-       in `psp`.
-   - Change: reuse `psp` for the Pulse USA iteration (zero risk, no ribbon). Also
-     `ribbon: true` for HD, Omega and 2048; Pulse PSP, Pulse PS2 and Pure keep the
-     disc load.
-   - Saving: the reuse is one Pulse PSP load, estimate 2 to 4 CPU-s. The ribbon
-     part is estimate 6 to 9 CPU-s (three loads).
-   - Check: the `<StartBoost>` report line is still written, and `start_boost`
-     equal with and without the ribbon on the three titles.
-
-## Worth a look, not in the batch
+## Open
 
 5. **`crates/game/tests/hillside_rain_frame_ground_truth.rs::the_final_lap_frame_is_greyer_darker_and_flareless_and_an_earlier_one_is_untouched`** (19.0 s)
    - Unread work: `frame` (line 107) runs one `oag-game` process per call. Lines
@@ -135,6 +109,11 @@ on Omega and `views` 1 and 2 (the doc's compare did not cover these).
 
 ## Checked, no cut (so nobody re-looks)
 
+- **`launch_boost`'s second load of `pulse-psp-usa.chd`**: the loop's first row
+  loads the disc the `psp` reference already holds. Reusing it took the test from
+  15.157 G to 15.111 G user instructions (45 M, 0.3 %; five runs each, spread
+  under 0.01 %) and moved no wall time past its noise (about 1.0 s, load average
+  8 to 13). Measured 2026-11-30 and not landed.
 - **`omega_gnf_ground_truth` slices** (eleven tests, 24 to 32 s each, plus the
   patch and front-end tests): the base level is decoded twice (`decode` and
   `decode_bc7_level`), but `base == drawn` is the claim. The level-1 box filter is
@@ -179,10 +158,9 @@ on Omega and `views` 1 and 2 (the doc's compare did not cover these).
 
 ## How to measure a row
 
-- Per test, user CPU, alone: `time target/debug/deps/<binary> --ignored --exact <name>`,
-  with the load average recorded, twice, as the `test-tail-4` table does.
-- For the ribbon rows, the `Setup` field compare above, then the test's printed
-  values before and after.
+- Per test, alone: `perf stat -r 3 -e instructions:u,task-clock <test binary>
+  --ignored --exact <name>` from the crate's directory, with the load average
+  recorded. Instructions hold still under load; wall time does not.
 - For the hillside and drive rows, count drawn ticks per run before and after, then
   time the test.
 - Gate: `just test-data-affected` with the assertion unchanged. A change to
@@ -190,7 +168,6 @@ on Omega and `views` 1 and 2 (the doc's compare did not cover these).
 
 ## Next Steps
 
-1. Lane: rows 1 to 4 as one ribbon-and-reuse batch, after the `Setup` probe.
-2. Check: whether the hillside test can run as a `--drive` script (row 5).
-3. Count the mesh census reads (row 6) under the memory cap before any memo.
-4. Maintainer: whether the drive test may enter its demo with `--demo` (row 7).
+1. Check: whether the hillside test can run as a `--drive` script (row 5).
+2. Count the mesh census reads (row 6) under the memory cap before any memo.
+3. Maintainer: whether the drive test may enter its demo with `--demo` (row 7).
