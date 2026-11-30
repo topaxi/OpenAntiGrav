@@ -13,6 +13,7 @@ fn view() -> View {
         at: 1_800,
         ticks: 18_000,
         built: Some(9_000),
+        opening: false,
         playing: true,
         speed: 16,
         mismatch: None,
@@ -102,7 +103,7 @@ fn the_screen_shows_the_time_the_chips_and_the_built_part() {
 #[test]
 fn opening_says_so_and_a_mismatch_names_the_second_it_stops_matching() {
     let mut opening = view();
-    opening.built = None;
+    opening.opening = true;
     assert!(
         texts(&draw_list(&opening, GRID, &say, &[])).contains(&"OAG_REPLAY_OPENING".to_string())
     );

@@ -1302,7 +1302,7 @@ pub fn capture(
         // window of a multi-window race against that window's own views.
         crate::track_panel::draw_captured(
             (&device, &queue, format),
-            track_panel.clone(),
+            track_panel.clone().filter(|_| !options.shot.no_hud),
             (&race, window),
             (&mut encoder, &hud_view, hud_viewport),
         );
@@ -1318,7 +1318,7 @@ pub fn capture(
         let scale = options.hud_scale;
         // Every window that holds a seat shows the board, as the window frame loop does
         // (`RaceStage::draw_end_screens`).
-        match race.core.results() {
+        match race.core.results().filter(|_| !options.shot.no_hud) {
             Some(board) => match crate::scoreboard::Overlay::new(&device, &queue, format, &hud) {
                 Ok(mut overlay) => {
                     let observation = describe::observation(&race);
@@ -1343,7 +1343,7 @@ pub fn capture(
                 Err(why) => warn!("the scoreboard did not build ({why}); capturing without one"),
             },
             // A demo draws no HUD (measured on Pulse PSP), as the window's draw does not.
-            None if !race.hud_shown() || options.demo => {}
+            None if !race.hud_shown() || options.demo || options.shot.no_hud => {}
             None => match crate::hud_overlay::Overlay::new(&device, &queue, format, &hud, scale)
                 .map(|built| {
                     built.map(|mut o| {

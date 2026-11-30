@@ -395,6 +395,12 @@ impl Pending {
         // Read before the media worker takes the archives: 2048's main menu
         // grows two tiles when its update is mounted.
         let updated = !archives.patch.is_empty();
+        // `--replay-png` goes straight to its file: no boot movie is read, and the session
+        // opens the menus on its first frame (`Session::frame`).
+        if self.cli.shot.replay_png.is_some() {
+            boot_shell.movie_name = None;
+            boot_shell.second_movie_name = None;
+        }
         let media = boot::worker::MediaWorker::spawn(archives, &boot_shell, &options);
 
         // Every team the player's own source declares, in the definition's file

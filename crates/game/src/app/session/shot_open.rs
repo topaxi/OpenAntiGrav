@@ -4,7 +4,8 @@
 //!
 //! The PNG's `oaGs` chunk holds the run cut at the shot's tick, which is a replay file; the
 //! viewer is the one the REPLAYS page opens (`session::replays`), started on that tick and
-//! paused. **Every refusal is decided here, before anything leaves the screen** (the file, the
+//! paused. A photo (a shot whose text names its `[camera]`) then opens photo mode over the
+//! viewer on that camera. **Every refusal is decided here, before anything leaves the screen** (the file, the
 //! title, the modules), so a refused drop leaves the menu or the demo where it was and says why
 //! in a [`Notice`] over it; a failure that only the load can find (the rebuild is not the
 //! recorded race) comes back through [`Session::shot_failed`] to the main menu with the same
@@ -34,6 +35,45 @@ mod words {
     pub(super) const OTHER_TITLE: &str = "OAG_REPLAYS_OTHER_TITLE";
     pub(super) const NO_SETUP: &str = "OAG_REPLAYS_NO_SETUP";
     pub(super) const REFUSED: &str = "OAG_REPLAYS_REFUSED";
+}
+
+/// A screenshot the viewer was opened from, until it first stands on the shot's tick.
+#[derive(Debug, Clone)]
+pub(crate) struct ShotMark {
+    /// The tick the shot was taken at, where the viewer opens paused.
+    pub(crate) tick: u64,
+    /// The race's state hash there.
+    pub(crate) hash: u64,
+    /// What photo mode opens on, for a shot that names its camera.
+    pub(crate) photo: Option<Box<PhotoShot>>,
+}
+
+/// What a photo's text says of its picture.
+#[derive(Debug, Clone)]
+pub(crate) struct PhotoShot {
+    /// The camera it was drawn from.
+    pose: oag_raceplay::CameraOverride,
+    /// Where the craft it framed stood.
+    craft: Option<oag_core::math::Vec3>,
+    /// The HUD row; off, the mode's own opening, for a shot that does not say.
+    hud: bool,
+    /// The picture controls.
+    picture: Option<shot_meta::Picture>,
+}
+
+impl PhotoShot {
+    /// `meta`'s photo, or `None` for a shot with no camera, or one that is not a camera.
+    fn of(meta: &shot_meta::Meta) -> Option<Self> {
+        let pose = crate::app::pose::camera_of_shot(meta.camera.as_ref()?)
+            .map_err(|why| log::warn!("shot: its [camera] is not used: {why:#}"))
+            .ok()?;
+        Some(Self {
+            pose,
+            craft: meta.craft.as_ref().map(|craft| craft.position.into()),
+            hud: meta.shot.hud == Some(true),
+            picture: meta.picture.clone(),
+        })
+    }
 }
 
 /// A line over whatever is on screen, until it times out or the player acts: a mouse click or
@@ -119,10 +159,7 @@ impl Session {
 
     /// What `path` holds to watch: a replay file (`OAGR`), played from the start, or a
     /// screenshot's stream with the tick and hash it was cut at.
-    fn read_watchable(
-        &self,
-        path: &std::path::Path,
-    ) -> Result<(Replay, Option<(u64, u64)>), String> {
+    fn read_watchable(&self, path: &std::path::Path) -> Result<(Replay, Option<ShotMark>), String> {
         let bytes = std::fs::read(path).map_err(|_| self.project_word(words::NOT_OURS))?;
         if bytes.starts_with(oag_replay::file::MAGIC) {
             let replay = Replay::from_bytes(&bytes).map_err(|why| {
@@ -147,7 +184,11 @@ impl Session {
                     .replace("%s", &self.project_word(words::NO_REASON)),
             });
         };
-        let mark = (record.tick, record.hash);
+        let mark = ShotMark {
+            tick: record.tick,
+            hash: record.hash,
+            photo: found.meta.as_ref().and_then(PhotoShot::of).map(Box::new),
+        };
         Ok((record.replay, Some(mark)))
     }
 
@@ -202,6 +243,23 @@ impl Session {
         self.notice = Some(Notice::new(
             self.project_word(words::REFUSED).replace("%s", why),
         ));
+    }
+
+    /// Photo mode over the viewer standing on a photo's tick, as the photo left it: its camera,
+    /// framed craft, HUD row and picture controls. Not opened where the mode is not offered (a
+    /// split screen, the pose view of a race this build cannot rebuild).
+    pub(crate) fn open_photo_on_shot(&mut self, shot: PhotoShot) {
+        self.open_photo_from_viewer_with(false);
+        if self.photo.is_none() {
+            return;
+        }
+        let Stage::Race(stage) = self.stack.top_mut() else {
+            return;
+        };
+        stage.race.photo_restore(shot.pose, shot.craft, shot.hud);
+        if let Some(picture) = shot.picture {
+            stage.race.photo_effects(|effects| picture.apply(effects));
+        }
     }
 
     /// The first time the race on screen stands on the shot's tick: a hash that is not the

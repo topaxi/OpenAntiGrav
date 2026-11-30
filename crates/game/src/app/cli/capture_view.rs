@@ -94,6 +94,12 @@ pub(crate) struct CaptureViewArgs {
     #[arg(long, value_name = "CONTROLS")]
     pub(crate) picture: Option<String>,
 
+    /// With `--screenshot`: draw no HUD, track panel or results board, only the view. What a
+    /// photo mode shot whose HUD row was off records in its text, so `--from-png` and its
+    /// `reproduce.flags` draw the picture without it.
+    #[arg(long)]
+    pub(crate) no_hud: bool,
+
     /// Draw with the profile a photo mode shot is made with (`RenderProfile::for_a_photo`): set
     /// by `--from-png` on a photo, so its re-render is not at the render scale or through the
     /// upscaler of the profile it runs in.
