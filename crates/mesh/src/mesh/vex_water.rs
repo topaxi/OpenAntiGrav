@@ -1,8 +1,9 @@
 //! `enhanced` water on a `.vex` circuit: this project's own sea for a title whose original
 //! draws none.
 //!
-//! Pulse and Pure draw their sea as a plain textured mesh. Under `enhanced` the batches that
-//! bind a listed water texture (`oag_title::water`) are drawn with HD's sea law
+//! Pulse and Pure draw their sea as a plain textured mesh, and Pure its open sea in four passes
+//! (`super::vex_sea`). Under `enhanced` the batches that bind a listed water texture
+//! (`oag_title::water`) and the open sea are drawn with HD's sea law
 //! (`super::rcs::water`, `docs/rendering/water.md`): two taps of a wave normal map scrolled in
 //! opposite directions, light times a colour, a sun glint, and the sky's reflection and nothing
 //! else. The shader's own branch is `shade.wesl`'s kind [`ENHANCED_KIND`].
@@ -128,45 +129,109 @@ pub fn is_tagged(model: &Model) -> bool {
 
 /// Draws every opaque batch of `model` that binds one of `names` as enhanced water.
 ///
+/// See [`lay_on`] for what a tagged slot gets.
+pub fn enhanced(model: &mut Model, names: &[&str]) -> Report {
+    let missing = names
+        .iter()
+        .filter(|name| {
+            !model
+                .textures
+                .iter()
+                .flatten()
+                .any(|texture| names_match(&texture.label, name))
+        })
+        .map(|name| (*name).to_string())
+        .collect();
+    let wanted = model
+        .textures
+        .iter()
+        .map(|texture| {
+            texture
+                .as_ref()
+                .is_some_and(|t| names.iter().any(|name| names_match(&t.label, name)))
+        })
+        .collect::<Vec<_>>();
+    Report {
+        missing,
+        ..lay_on(model, &wanted, &SHEETS)
+    }
+}
+
+/// Draws the open sea of `model` (`super::vex_sea`) as enhanced water in place of the
+/// original's passes. Picked by its own slot, not by a name: a circuit's `sea` texture is
+/// another thing.
+pub fn enhanced_sea(model: &mut Model) -> Report {
+    let sea = super::vex_sea::slot_of(model);
+    let wanted = (0..model.textures.len())
+        .map(|slot| Some(slot) == sea)
+        .collect::<Vec<_>>();
+    let report = lay_on(model, &wanted, &OPEN_SEA);
+    // The sea authors no vertex colour, so the loader's stand-in for a lit batch without one
+    // is not light to multiply by.
+    let ranges: Vec<_> = model
+        .draws
+        .iter()
+        .filter(|draw| draw.texture == sea)
+        .map(|draw| draw.range.clone())
+        .collect();
+    for range in ranges {
+        for &i in &model.indices[range.start as usize..range.end as usize] {
+            model.vertices[i as usize].colour = [1.0; 4];
+        }
+    }
+    report
+}
+
+/// What tells the open sea's entry from a sheet's.
+struct Surface {
+    /// Multiplies the texture's mean: the colour the surface is drawn in.
+    colour: [f32; 3],
+    /// The header's `rate`: above a half, the surface takes Pure's sea fog and not the
+    /// circuit's (`pure_sea.wesl`).
+    sea_fog: f32,
+}
+
+const SHEETS: Surface = Surface {
+    colour: [1.0; 3],
+    sea_fog: 0.0,
+};
+
+/// The original multiplies the sea's texture by a material colour in its passes, and fogs it by
+/// its own ramp: without them the picture is grey and ends in a hard edge at the horizon
+/// (`docs/rendering/water.md`, "Enhanced").
+const OPEN_SEA: Surface = Surface {
+    colour: super::vex_sea::SURFACE_COLOUR,
+    sea_fog: 1.0,
+};
+
+/// Tags the texture slots `wanted` marks.
+///
 /// Per tagged texture slot: a three-entry glow-table block (the colour is the texture's own
 /// mean), the generated normal map bound third. Per tagged vertex: the glow entry in its
 /// `slots`, a tangent, and, where the batch authored no normals (the loader faces such a
 /// vertex at `+z`), a normal from its triangles, turned to face up.
-pub fn enhanced(model: &mut Model, names: &[&str]) -> Report {
-    let mut report = Report {
-        missing: names
-            .iter()
-            .filter(|name| {
-                !model
-                    .textures
-                    .iter()
-                    .flatten()
-                    .any(|texture| names_match(&texture.label, name))
-            })
-            .map(|name| (*name).to_string())
-            .collect(),
-        ..Report::default()
-    };
+fn lay_on(model: &mut Model, wanted: &[bool], surface: &Surface) -> Report {
+    let mut report = Report::default();
     let map = Arc::new(water_normal::texture(SEED));
     let mut entry_of: Vec<Option<u32>> = vec![None; model.textures.len()];
     for (slot, texture) in model.textures.iter().enumerate() {
-        let Some(texture) = texture else { continue };
-        if !names.iter().any(|name| names_match(&texture.label, name)) {
+        let Some(texture) = texture.as_ref().filter(|_| wanted[slot]) else {
             continue;
-        }
-        let Some(colour) = mean_colour(texture) else {
+        };
+        let Some(mean) = mean_colour(texture) else {
             report.unread += 1;
             continue;
         };
         let [first, second] = taps();
-        let block = sea_block(
+        let mut block = sea_block(
             ENHANCED_KIND,
-            colour,
+            std::array::from_fn(|k| mean[k] * surface.colour[k]),
             REFLECTIVITY,
             SPECULAR_POWER,
             SPECULAR_COLOUR,
             [&first, &second],
         );
+        block[0].rate = surface.sea_fog;
         let Some(at) = lay(&mut model.emissive, &block) else {
             report.unread += 1;
             continue;
