@@ -193,7 +193,7 @@ one, left out of the cycle otherwise), and `free`, which is ours ("The free lens
 mode opens on `free`, seeded from the camera on screen when the pause began, so the first frame is
 the frame the pause left** (maintainer's instruction, 2026-11-15; both originals open on `internal`, a
 camera 5 ahead of the nose, which cut the picture on entering). Where that camera is not a rotation
-(Wipeout Pure's chase views) it is held sheared until it moves ("A sheared view"). The cycle is `internal`, `close`,
+(Wipeout Pure's chase views) the lens is carried by the free camera ("A sheared view"). The cycle is `internal`, `close`,
 `track` (where the circuit has one), `free`.
 
 **No visibility culling while it is open** (maintainer's decision: a shot must never lose
@@ -445,7 +445,7 @@ autopilot (the countdown and 60), and on Pulse USA's after 392 with the thrust h
 
 | View | Roll, pitch turned (old) | Moved (old) | Moved (now) |
 | --- | --- | --- | --- |
-| Pure Close | +2.49, -2.83 degrees | 66.7 px | 0.001 px |
+| Pure Close | +2.49, -2.83 degrees | 66.7 px | 0.002 px |
 | Pure Far | +2.55, -2.90 degrees | 68.4 px | 0.003 px |
 | Pure internal | 0 | 0.003 px | 0.003 px |
 | Pulse, all three | 0 | under 0.01 px | under 0.01 px |
@@ -459,15 +459,43 @@ for the best rigid camera (a tip about the side axis and a field fit) still miss
 Close (the same points) at 1440x816, about 10 px at the PSP's 480x272, against the 1 px that would pass for the same
 picture.
 
-**After the first movement** (walk, look, roll, zoom, drag or wheel) the camera is rigid for good.
-The rigid camera it becomes looks along the ray the centre of the sheared picture shows, which on
-Pure is level, so the centre stays where it was; edges and corners differ from the sheared frame by up
-to 52.4 px (Close) and 53.8 px (Far) at 1440x816, at that one movement (the centre-ray camera at the
-same eye and field against the sheared view, over the same points; a one-off probe, not a test). Reset (the mode's reset
-button, or a middle click) puts the sheared frame back. A shot's text records the shear (`[camera].shape`), and
-`--camera-shape` draws it again, so `--from-png` reproduces an entry shot
-([shot-png](../formats/shot-png.md)). A motion blur shot would ride a rigid mount; no title with a
-sheared view accumulates one (`Title::photo_shot` is `None` on Pure).
+**The lens stays on the camera when it moves.** The free camera carries the seed's shear on every
+pose (walk, look, roll, zoom, drag, wheel, a touch gesture), so the first movement moves the picture by
+the movement alone. The camera the controls fly is the one that looks along the ray the centre of the
+sheared picture shows (level on Pure): walking dollies toward the middle of the screen, a roll turns
+about it, and a zoom leaves it in place. The pose carries the seed's own `shape` matrix, read in a
+lens frame tipped back from the flown camera by the seed's pitch. Reset (the mode's reset button, or a middle click) puts the entry frame back.
+Choosing another lens and returning to `free` seeds from that lens, which is rigid, so no shear is
+left; only the pause's own view is sheared.
+
+Measured 2026-11-30 on the same race as the table above, the farthest the same points move between the
+entry frame and the first moved frame (a drag of a hundredth of a grid unit, a 5e-5 rad turn, so any
+more than that is the lens changing):
+
+| View | First movement, dropping the shear | First movement, carrying it |
+| --- | --- | --- |
+| Pure Close | 52.4 px | 0.078 px |
+| Pure Far | 53.8 px | 0.078 px |
+| Pure internal, Pulse | under 0.1 px | under 0.1 px |
+
+The check is in `check_photo_mode_opens_on_the_frame_on_screen`, which also checks that a drag leaves
+the lens the one the pause left. On the saved frames (Pure Vineta K Time Trial, Close, the craft at
+rest, one look of 0.015 rad), every patch measured moved 8 to 12 px across and at most 2 up or down;
+with the shear dropped the same input also moved the blimp 24 across and 17 down and the flagpole 14
+down. A look or a walk leaves the old frame's edges where the movement takes them.
+
+A shot's text records the shear (`[camera].shape`) with the lens frame's `forward` and `up`, and
+`--camera-shape` draws it again, so `--from-png` reproduces a shot taken at entry or after a flight
+([shot-png](../formats/shot-png.md)). Checked on a flown shot (walk, look, pan, zoom, roll) on Pure
+Close: outside the HUD, which `--from-png` draws whatever the shot's HUD row said, 2,924 of 974,220
+pixels differ (mean 0.003 of 255, 5 by more than 8 levels).
+
+**Accumulated shots stay off on Pure** (`Title::photo_shot` is `None`). The mount a track blur rides
+(`oag_raceplay::photo::mount::Mount`) holds an eye, a rotation and a field, no lens, so enabling it for
+a sheared view would need the shear carried by `Mount` and `[camera.mount]`, and a check of the lens
+sample of an accumulated depth of field on a sheared view. The live depth of field row is on Pure as on the
+others: the shear's third row is `(0, 0, 1)` (read from a flown shot's `[camera].shape`), so view depth
+is what a rigid camera of the lens frame would give.
 
 ### The mouse's grab
 

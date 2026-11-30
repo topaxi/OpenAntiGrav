@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [pulse, pure, hd, 2048, omega]
-updated: 2026-11-22
+updated: 2026-11-30
 summary: "Photo mode with picture controls, rewind, motion blur, accumulated depth of field and touch gestures runs; split screen and follow-ups are open"
 ---
 
@@ -60,6 +60,13 @@ in that page's lineage and `git log`; what is left from it is here.
   it, so those titles cycle `internal` and `close`.
 - **Mods.** `photo_mode` is a new `menu.toml` action name; the mod author skill lists actions only
   as "a closed set", so it needed no change.
+
+- **`--from-png` draws the HUD of a shot whose HUD row was off** (every title, seen 2026-11-30: on a
+  Pulse photo taken with the row off, 109,570 of 1,175,040 pixels of the re-render differ, all of them the
+  HUD). The shot's text records no HUD row and `from_png` sets no HUD option.
+- **Accumulated shots on a sheared view** (Pure's chase lens): `Mount` and `[camera.mount]` hold no lens, so
+  enabling `photo_shot` on Pure needs both to carry the shear and a check of the accumulated lens sample on
+  a sheared view (`docs/ui/photo-mode.md`, "A sheared view").
 
 ### `photo-effects`: landed
 
