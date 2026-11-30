@@ -58,6 +58,14 @@ table keeps its keys open (ADR-0087 decision 8).
 | `[ghost]` | the lap a file's ghost is; never present in the file of a race that ran a simulation module |
 | `[fork]` | read, never yet written (stage 7): `tick`, `offered_at`, `seats`, `parent_build`, `parent_hash` |
 
+**A recording with no `roster_seed`** (written before the key existed) draws its field from its own
+`seed`, which is what it was drawn from when it was recorded.
+`replay_ground_truth::{pulse,hd}_replay_with_no_roster_seed_plays_with_its_own_field` drops the key
+from a fresh recording and requires the same grid and every stored hash. Checked once with real
+files (2026-11-30, a Single Race on Pulse PSP EU and HD/Fury EU recorded by build `ed56fb1`): the
+current build played both to their end with no fall back to the pose view, and its racing frames
+300 and 600 ticks in were byte-identical to the recording build's own playback.
+
 ## Race mods
 
 A rebuild mounts the recorded race's mods, not the watcher's switches
