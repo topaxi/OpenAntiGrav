@@ -35,6 +35,22 @@ Chenghou 154; Blue Ridge 152). It has **no `<LapTimes>`**: `oag_tables::track_st
 the whole file for it, so Pure never had a record target. `TrackStats::lap_times` is now an `Option`
 and `pure_medals` carries Pure's figures.
 
+## The third clock moves for a final `1`
+
+`Hud_UpdateTimeCluster` (`0x08820464`, confidence 90, called from the HUD update `0x0881e6bc`) writes the current,
+best and third clocks. The third is `TotalTime` (the widget `FUN_08821838` binds into `hud+0x168` at `0x08821c28`,
+its authored `x` saved to `hud+0x16c` at `0x08821c40`). After formatting it, the function takes the string's last
+character: if it is `1`, the widget's `x` (`+0x1d4`) is set to the saved `x` less `16.0`, otherwise to the saved `x`.
+`1` is the narrowest digit of the `HUD` face (box 4 texels against 22), so a right-aligned clock ending in it would
+otherwise slide right by that difference. It applies to whatever the third clock carries (the countdown here, a record
+or elapsed time in other modes).
+
+Confirmed on the picture: a GE list of a Citta Nuova frame reading `2.46.1` has its `2` at 367.5 (`x` 460, not 476),
+and Citta Nuova's and Mandrashee's pair frames (`2.53.1`, `1.55.1`) had ours 16 px right of the original's until the
+rule was wired (`oag_title::HudArt::trailing_one_shift`; `docs/ui/hud.md`, "Pure's HUD text pens").
+
+Pulse's `Hud_UpdateTimeCluster` (`0x0881c9d0`) has no such test (checked, differs).
+
 ## Measured against the four pairs (fresh profile, Vector, Feisar)
 
 | circuit | target | original | ours |
