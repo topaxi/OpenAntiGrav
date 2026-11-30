@@ -853,7 +853,7 @@ What it does **not** have matters as much, and is why `oag-pure`'s
   Pure. They share exactly one filename, `small.fnt`, and it is not the body
   face - so a build naming Pulse's files drew Pure's whole front end in the 5x7
   fallback. `oag_game::language::roles` carries the table;
-  `crates/game/tests/font_roles_ground_truth.rs` re-derives it. Pure's menus
+  `crates/raceplay/tests/font_roles_ground_truth.rs` re-derives it. Pure's menus
   draw in `Default`, which is why `MenuSkin::menu_font` stays `None`.
 
 ### The Title screen wordmark, `TitleFrame`

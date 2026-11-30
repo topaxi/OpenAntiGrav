@@ -13,6 +13,7 @@ mod fnt_ground_truth;
 mod fnt_hd_ground_truth;
 mod gtf_ground_truth;
 mod gxt_ground_truth;
+mod magstrip_anchor_ground_truth;
 mod mip_fnt_coverage_ground_truth;
 mod omega_gnf_ground_truth;
 mod ppsspp_pack_ground_truth;

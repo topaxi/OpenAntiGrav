@@ -1735,7 +1735,7 @@ PSP's law and is unmeasured here (**not checkable** without a PCSX2 dump of the 
 
 What `PlasmaBlast_Update`'s dumps (section above) changed in `crates/raceplay/src/blast_models.rs`
 and what the wiring found that the dump read did not say. Tests: `blast_models/tests.rs` (unit) and
-`crates/raceplay/tests/plasma_blast_models_ground_truth.rs` (disc-backed).
+`crates/fx/tests/plasma_blast_models_ground_truth.rs` (disc-backed).
 
 ### The `age * rate` scrub was wrong; the rates are a scale ease
 

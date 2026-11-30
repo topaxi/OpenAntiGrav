@@ -18,7 +18,6 @@
 mod perturb;
 
 mod maglock_ground_truth;
-mod magstrip_anchor_ground_truth;
 mod magstrip_jump_census;
 mod main_menu_ground_truth;
 mod menu_disabled_and_restart;
@@ -34,7 +33,6 @@ mod omega_assist_hud_ground_truth;
 mod omega_base_only_ground_truth;
 mod omega_countdown_ground_truth;
 mod omega_eliminator_ground_truth;
-mod omega_font_scale_ground_truth;
 mod omega_hud_ground_truth;
 mod omega_lightmap_ground_truth;
 mod omega_original_ai_ground_truth;

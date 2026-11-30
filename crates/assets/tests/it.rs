@@ -10,6 +10,7 @@
 //! `every_test_file_is_listed` below fails until it is.
 
 mod hd_psarc_ground_truth;
+mod movie_access_units_ground_truth;
 mod omega_psarc_ground_truth;
 mod pmf_ground_truth;
 mod ps2_font_ground_truth;
