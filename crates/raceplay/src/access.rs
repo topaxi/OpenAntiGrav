@@ -867,7 +867,13 @@ impl RaceView {
 #[cfg(test)]
 mod own_craft_box_tests {
     use super::{own_craft_probe_for, plasma_fall, probe_lengths, rocket_open_air};
-    use oag_weapons::projectile::{OwnCraftProbe, PlasmaFall, ProbeLengths, RocketOpenAir};
+    use oag_core::math::Vec3;
+    use oag_physics::{CollisionWorld, Surface, TriangleSoup};
+    use oag_tables::weapons::Weapon;
+    use oag_weapons::projectile::{
+        FlightLaws, FloorArms, LaunchScale, MAX_FLIGHT_SECONDS, OwnCraftProbe, PlasmaFall,
+        ProbeLengths, Projectile, Projectiles, RocketOpenAir, TriggerRadii,
+    };
 
     /// Each title's measured own-craft box reaches the flight as the rule its executable runs
     /// (`docs/gameplay/projectile-floor.md`, "The other titles").
@@ -883,24 +889,24 @@ mod own_craft_box_tests {
         assert_eq!(probe(oag_hd::TITLE), OwnCraftProbe::CraftBox);
     }
 
-    /// HD alone has its measured probe lengths and its Rocket's open-air arm; every other title
-    /// flies Pulse's (`docs/gameplay/projectile-floor.md`, "HD's box and open-air Rocket").
+    /// HD, Omega and 2048 read `6.0` probes and a Rocket that does not fall in open air off
+    /// their own executables; Pulse and Pure fly Pulse's
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/projectile-floor-arms.md`, "Omega and 2048").
     #[test]
-    fn only_hd_flies_its_own_probe_lengths_and_open_air_rocket() {
+    fn hds_lineage_flies_its_own_probe_lengths_and_open_air_rocket() {
         let laws = |title: &oag_title::Title| {
             (
                 probe_lengths(title.weapons.surface_probe_lengths.value),
                 rocket_open_air(title.weapons.rocket_open_air.value),
             )
         };
-        let pulse = (ProbeLengths::PULSE, RocketOpenAir::Falls);
-        for title in [
-            oag_pulse::TITLE,
-            oag_pure::TITLE,
-            oag_2048::TITLE,
-            oag_omega::TITLE,
-        ] {
-            assert_eq!(laws(title), pulse, "{}", title.name);
+        for title in [oag_pulse::TITLE, oag_pure::TITLE] {
+            assert_eq!(
+                laws(title),
+                (ProbeLengths::PULSE, RocketOpenAir::Falls),
+                "{}",
+                title.name
+            );
         }
         let hd = ProbeLengths {
             rocket: 6.0,
@@ -908,7 +914,88 @@ mod own_craft_box_tests {
             plasma: 6.0,
             shuriken: 12.0,
         };
-        assert_eq!(laws(oag_hd::TITLE), (hd, RocketOpenAir::TurnsAlongNormal));
+        for title in [oag_hd::TITLE, oag_omega::TITLE, oag_2048::TITLE] {
+            assert_eq!(
+                laws(title),
+                (hd, RocketOpenAir::TurnsAlongNormal),
+                "{}",
+                title.name
+            );
+        }
+    }
+
+    /// One tick of `kind` under `title`'s probe lengths and open-air arm, level over a floor
+    /// `height` below it (or over nothing), and the velocity it leaves with.
+    fn velocity_after_one_tick(
+        title: &oag_title::Title,
+        kind: Weapon,
+        height: Option<f32>,
+    ) -> Vec3 {
+        let mut world = CollisionWorld::new();
+        if let Some(height) = height {
+            let floor = -height;
+            world.push(TriangleSoup::new(
+                vec![
+                    [-100.0, floor, -100.0],
+                    [-100.0, floor, 100.0],
+                    [100.0, floor, 100.0],
+                    [100.0, floor, -100.0],
+                ],
+                vec![[0, 1, 2], [0, 2, 3]],
+                Vec::new(),
+                Surface::Floor,
+                0,
+            ));
+        }
+        let mut projectiles = Projectiles::new();
+        projectiles.slots[0] = Projectile {
+            kind: Some(kind),
+            velocity: Vec3::new(0.0, 0.0, -40.0),
+            surface: Vec3::Y,
+            lifetime: MAX_FLIGHT_SECONDS - 0.1,
+            ..Projectile::default()
+        };
+        let laws = FlightLaws {
+            floor_arms: FloorArms::ParallelToFloor,
+            probes: probe_lengths(title.weapons.surface_probe_lengths.value),
+            rocket_open_air: rocket_open_air(title.weapons.rocket_open_air.value),
+            plasma_fall: plasma_fall(title.weapons.plasma_fall.value),
+        };
+        let _ = projectiles.advance(
+            1.0 / 60.0,
+            &world,
+            None,
+            &[] as &[oag_gameplay::Ship],
+            None,
+            None,
+            None,
+            TriggerRadii::default(),
+            "VENOM",
+            laws,
+            OwnCraftProbe::NoBox,
+            LaunchScale::Unscaled,
+        );
+        projectiles.slots[0].velocity
+    }
+
+    /// An Omega or 2048 Rocket over open air does not fall, as HD's does not, and its Missile
+    /// and Plasma do not find a floor 8 below, which Pulse's Missile and Plasma (12) do.
+    #[test]
+    fn omegas_and_2048s_flyers_probe_six_and_their_rocket_holds_in_open_air() {
+        for title in [oag_hd::TITLE, oag_omega::TITLE, oag_2048::TITLE] {
+            let rocket = velocity_after_one_tick(title, Weapon::Rocket, None);
+            assert_eq!(rocket.y, 0.0, "{} rocket {rocket}", title.name);
+            for kind in [Weapon::Missile, Weapon::Plasma] {
+                let past = velocity_after_one_tick(title, kind, Some(8.0));
+                assert!(past.y < -0.5, "{} {kind:?} {past}", title.name);
+            }
+        }
+        let rocket = velocity_after_one_tick(oag_pulse::TITLE, Weapon::Rocket, None);
+        assert!(rocket.y < -0.5, "Pulse's rocket falls: {rocket}");
+        for kind in [Weapon::Missile, Weapon::Plasma] {
+            let found = velocity_after_one_tick(oag_pulse::TITLE, kind, Some(8.0));
+            assert!(found.y.abs() < 1e-3, "Pulse {kind:?} {found}");
+        }
     }
 
     /// Pulse's Plasma falls along its carried normal; HD's, Omega's, 2048's and Pure's own

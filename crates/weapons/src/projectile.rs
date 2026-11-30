@@ -614,7 +614,8 @@ pub enum RocketOpenAir {
     /// It falls, `velocity.y -= 50 * dt` (Pulse).
     Falls,
     /// It turns parallel to its carried normal at the class speed and does not fall (HD,
-    /// `docs/ghidra/functions/ps3-hdfury-eu/own-craft-box.md`, "The Rocket on `0x7f`").
+    /// `docs/ghidra/functions/ps3-hdfury-eu/own-craft-box.md`, "The Rocket on `0x7f`"; Omega
+    /// and 2048, `projectile-floor-arms.md`, "Omega and 2048").
     TurnsAlongNormal,
 }
 

@@ -290,9 +290,12 @@ impl ProbeLengths {
         shuriken: 12.0,
     };
     /// HD's Rocket, Missile and Plasma, `6.0` live
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/own-craft-box.md`, "Measured live"). The Shuriken's
-    /// `12.0` is read from its update, which never runs: HD builds no Shuriken
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/open-air-arms.md`, "HD builds no Shuriken").
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/own-craft-box.md`, "Measured live"), and Omega's
+    /// and 2048's, read off their own updates
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/projectile-floor-arms.md`, "Omega and 2048"). The
+    /// Shuriken's `12.0` is read from HD's update, which never runs: none of the three builds a
+    /// Shuriken (`docs/ghidra/functions/ps3-hdfury-eu/open-air-arms.md`, "HD builds no
+    /// Shuriken").
     pub const HD: Self = Self {
         rocket: 6.0,
         missile: 6.0,
@@ -322,7 +325,9 @@ pub enum RocketOpenAir {
     Falls,
     /// It does not fall: the velocity turns parallel to the carried normal at the class speed, as
     /// on a floor, and the normal is kept. HD's `Rocket_Update`
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/own-craft-box.md`, "The Rocket on `0x7f`").
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/own-craft-box.md`, "The Rocket on `0x7f`"), and
+    /// Omega's and 2048's
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/projectile-floor-arms.md`, "Omega and 2048").
     TurnsAlongNormal,
 }
 
