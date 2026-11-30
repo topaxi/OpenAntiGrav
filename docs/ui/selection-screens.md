@@ -610,9 +610,9 @@ index (`honey0`/`honey1`, `Speed Bar0`/`Speed Bar1`, `skin0`/`skin1`,
 `up arrow0`...), and the page has its own help (`Team HelpSplit`,
 `MSC_HELP_RC_SS`) and music pick (`Pre Race Music SelectSplit`). `Track
 CreationSplit` is the one shared circuit pick that precedes it. Confidence
-**95** for the page's structure, **70** for "one player per list on one pad
-each" (read off `focus` and `NavigationButtons`, no capture of the original's
-split screen exists). Two players only: there is no third set.
+**95** for the page's structure and **90** for "one player per list on one pad
+each" (seen on the original, [below](#the-original-on-two-pads-2026-11-30): pad 2
+steps the lower half alone, pad 1 the upper). Two players only: there is no third set.
 
 **HD/Fury: the players pick in turn.** `team_selection_definition.xml` holds
 `Team Selection`, then `Team Selection Player 1` (title `FE_SHIPSEL_P1`, its
@@ -662,11 +662,11 @@ module, `oag_ui_screens::picker::split`):
   `RotX 0.8 RotY 0.9`; `Info1` `x -10 y -6 z -32`, `RotX 0.4 RotY 0.9`. Their `Mode3D`
   `Origin` is not applied, by the PS2's craft rule above. The executable picks the state by
   seat (`docs/ghidra/functions/ps2-pulse-eu/mode3d.md`, "The split screen's state";
-  confidence 85); no capture of the original's split screen exists, so where the hulls land
-  has not been compared with one. Checked over all twelve teams on both pressings: the hulls
-  stay clear of the first half's counter. Auricom's nose on the PS2 pressing crosses the top of
-  the second half's `12 / 12` at some phases of its sway (sampled every half second); whether
-  the original's does is not known. Pinned by
+  confidence 90). Where the hulls land is measured against the original on Assegai and Auricom
+  ([below](#the-original-on-two-pads-2026-11-30)). Checked over all twelve teams on both pressings:
+  the hulls stay clear of the first half's counter. Auricom's nose on the PS2 pressing crosses the
+  top of the second half's `12 / 12` at some phases of its sway, and the original's does the same,
+  drawn over the digits. Pinned by
   `selection_screens_ground_truth` (the states and that each half lands in its own column)
   and `drive_ground_truth::screens::each_half_of_the_ps2s_shared_ship_select_draws_its_own_hull`
   (the live page, by pixel colour).
@@ -683,13 +683,78 @@ module, `oag_ui_screens::picker::split`):
 **Chosen, not measured** (the original authors none of this): the rect a half's
 craft takes when its team has no readable pose (the column between its arrows); a
 seat opening on the team after the previous seat's, so bare confirms
-race different teams; two people may take the same team (the draw does not
+race different teams (the PS2 original opens both halves on the first row of a
+fresh profile, [below](#the-original-on-two-pads-2026-11-30), so this one differs); two people may take the same team (the draw does not
 offer a person's pick to an opponent, and when the two picks differ the
 opponent that held it takes the team a person left); the pointer drives
 whichever screen is open in the sequential flow, and on the shared page a click
 lands on the half it is over, the wheel steps the half under it and a right click
 backs out the half under it, else the first; a held seat ignores everything but
 back.
+
+### The original on two pads (2026-11-30)
+
+PCSX2 2.9.168 (GS hardware renderer, upscale 2, 16:9), `pulse-ps2-eu`, fresh memory card, the game's own
+`Aspect Ratio` on 16:9 (`DAT_00284fe8 = 1`, written over PINE on the Main Menu), both controller ports bound
+(`pcsx2-drive.py boot --two-pads`). Route: Main Menu `SPLIT SCREEN VERTICAL` (boot 2: `HORIZONTAL`), Racebox
+(Single Race), Track Select, `Team SelectionSplit`. Frames are PCSX2's 1592x896 GS screenshots resized once
+(Lanczos) to 1280x720; ours is the live page from `--drive` at a 1280x720 window (`--players 2 --preseat`, the
+route in `drive_ground_truth::screens`), both seats on the same team.
+
+**Hull placement: ours matches.** Two cold boots; boot 1 visits the screen twice (leave to Track Select and come
+back, so the models load again). Each visit takes 24 to 56 frames of the original at random sway phases. Ours:
+122 frames per team, 3 ticks apart, one sway loop. Every original frame was matched to ours by a joint search
+over phase and screen offset (the craft bobs as it rolls, so choosing the phase first absorbs a vertical error),
+after removing the whole-frame offset every fixed widget shows (ours 3.5 px higher and 0.5 px left: the console's
+`DISPLAY.DY = 52` plus half a pixel, [compare-page.md](../tools/compare-page.md), "Display offset"). The table is
+what is left, in 1280x720 px, positive meaning ours sits lower or further right.
+
+| Boot, visit | Team | Half | Frames | median dx, dy | dy range | median scale |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1, 1 | Assegai | upper | 40 | +0.25, +0.25 | -1.75 to +1.75 | 1.000 |
+| 1, 1 | Assegai | lower | 40 | +0.25, +0.25 | -1.5 to +2.5 | 1.000 |
+| 1, 1 | Auricom | upper | 56 | +0.25, +0.25 | -1.25 to +2.75 | 1.000 |
+| 1, 1 | Auricom | lower | 56 | +0.25, +0.25 | -2.75 to +2.75 | 1.000 |
+| 1, 2 | Assegai | upper | 32 | +0.25, +0.25 | -1.5 to +1.75 | 1.000 |
+| 1, 2 | Assegai | lower | 32 | +0.25, +0.25 | -0.5 to +2.5 | 1.000 |
+| 1, 2 | Auricom | upper | 31 | +0.25, +0.25 | -0.5 to +0.75 | 1.000 |
+| 1, 2 | Auricom | lower | 31 | +0.25, +0.25 | -2.25 to +1.25 | 1.000 |
+| 2, 1 | Assegai | upper | 23 | +0.25, +0.25 | -1.5 to +2.5 | 1.000 |
+| 2, 1 | Assegai | lower | 23 | +0.25, +0.25 | -1.25 to +2.25 | 1.000 |
+| 2, 1 | Auricom | upper | 24 | +0.25, +0.25 | -1.25 to +1.25 | 1.000 |
+| 2, 1 | Auricom | lower | 24 | +0.25, +0.25 | -1.75 to +2.25 | 1.000 |
+
+Per-frame values spread round those medians (3 ticks of ours move the hull about 1 px, so the phase step
+alone does not account for the widest; the source is not isolated). Two frames are left out, each with the
+animated backdrop flaring behind both hulls (mean difference over 20 grey levels against 5 to 18 for the
+rest). Controls on the matcher: with the whole-frame correction removed it reports -3.5 and -0.5, and on frames
+with each hull enlarged 3 % it reports a median 2 %.
+
+The union of the hull over the loop (all three visits, frames with a black backdrop round it, offset removed)
+agrees within 2 px on every edge:
+
+| Team, half | Original x, y | Ours x, y |
+| --- | --- | --- |
+| Assegai upper | 223..529, 121..280 | 223..530, 123..281 |
+| Assegai lower | 252..533, 416..569 | 253..534, 417..570 |
+| Auricom upper | 202..553, 124..314 | 203..553, 124..314 |
+| Auricom lower | 235..557, 418..596 | 236..557, 418..596 |
+
+**Confidence 90** that both halves' pose and size, and the path the sway takes, are the original's for these two
+teams (a runtime reading in one binary). The sway's timing and period are **not** compared: every frame was
+phase-fitted and the PS2's node clock has no recovered address. The other ten teams take the same code and are
+not captured. **Auricom's nose** reaches down to row 607 in the original and 606 in ours, over the digits of the
+lower `12 / 12`, and both draw the hull over the counter. The upper hull stops at row 314 on both sides.
+
+**Differences seen on the same frames, not wired** (fresh profile):
+
+- Both halves open on **Assegai**, `1 / 12` (both boots); ours opens the second seat on the next team. Confidence
+  85 for a fresh profile; a stored team was not tried. The two seats keep their own picks when the screen is left
+  and re-entered.
+- The footer shows **`Back` alone** (both boots); ours draws `Confirm` and `Back`. The page authors
+  `NavigationButtons="2"` ([menus.md](../architecture/menus.md), the `NavigationButtons` census). Confidence 90.
+- With one livery to choose, the `skin` arrows are darker than ours draws them (ours dims them to 0.35 alpha).
+  Seen, not measured.
 
 **Cross-title.** HD: **checked, applies, wired, untested** - the authored sequence is what
 the one-per-seat flow follows. The split entry is the MULTIPLAYER row now (2026-10-14; it was a SPLIT SCREEN row revealed under RACEBOX on HD),

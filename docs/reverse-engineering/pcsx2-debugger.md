@@ -289,6 +289,16 @@ Every binding has to be written out explicitly. `PAD1_BINDINGS` in
 the check for whether it took is `grep -c MapController` on the log: 24 lines,
 or something is wrong.
 
+### A second controller port, for split screen
+
+`pcsx2-drive.py boot --two-pads` writes a `[Pad2]` section with keys of its own (`PAD2_KEYS`), and
+`press --pad 2 <button>` drives it. `input --pad 1` reads the game's second pad block. PCSX2 here is
+blind to uinput pads (`pad_seat.sdl_blind_env`), so a pad seat does not reach it.
+
+**A savestate made with one port connected drops pad 2** (`connected = 0` after loading
+`data/saves/pulse-ps2/menu/main-menu.p2s` into a two-pad instance, 2026-11-30). Walk from a cold boot
+instead; a state saved with both ports keeps both on reload.
+
 ## Screenshots: two routes, and what each one resamples
 
 ### The GS framebuffer is 512x512, and only one setting gives it to you

@@ -36,6 +36,8 @@ Commands:
     python3 scripts/pcsx2-drive.py config                   # write the datapath ini
     python3 scripts/pcsx2-drive.py boot                     # boot the disc, wait for PINE
     python3 scripts/pcsx2-drive.py press cross cross        # abstract button names
+    python3 scripts/pcsx2-drive.py boot --two-pads          # port 2 too, for split screen
+    python3 scripts/pcsx2-drive.py press --pad 2 down       # its buttons
     python3 scripts/pcsx2-drive.py shot target/tmp/frame.png      # GS screenshot, exact output
     python3 scripts/pcsx2-drive.py input                    # read the game's own pad mask
     python3 scripts/pcsx2-drive.py stop                      # stop pcsx2-qt AND Xvfb :78
@@ -139,6 +141,16 @@ BUTTON_KEYSYM = {
     "rup": "t", "rright": "h", "rdown": "g", "rleft": "f",
     # hotkeys, not pad buttons
     "screenshot": "F8", "frameadvance": "F7", "pause": "space",
+}
+
+#: The second controller port, bound only under `--two-pads`: keys that neither
+#: `PAD1_BINDINGS` nor a hotkey uses. Abstract button -> (ini name, keysym).
+PAD2_KEYS = {
+    "up": ("Up", "z"), "right": ("Right", "x"), "down": ("Down", "c"),
+    "left": ("Left", "v"), "triangle": ("Triangle", "b"),
+    "circle": ("Circle", "n"), "cross": ("Cross", "m"),
+    "square": ("Square", "o"), "select": ("Select", "p"),
+    "start": ("Start", "u"), "l1": ("L1", "y"), "r1": ("R1", "r"),
 }
 
 #: `g_input` in `SCES_547.48`, from
@@ -249,7 +261,7 @@ Type = DualShock2
 Deadzone = 0
 AxisScale = 1.33
 {pad1}
-"""
+{pad2}"""
 
 
 def log(message):
@@ -285,8 +297,15 @@ def stop_display():
     return xvfb_display.tear_down(DISPLAY_NUMBER, DISPLAY_MARKER)
 
 
+def pad2_section():
+    """`[Pad2]` with explicit bindings: a section naming only `Type` binds nothing."""
+    rows = "".join("%s = Keyboard/%s\n" % (name, key.upper())
+                   for name, key in PAD2_KEYS.values())
+    return "\n[Pad2]\nType = DualShock2\nDeadzone = 0\nAxisScale = 1.33\n" + rows
+
+
 def write_config(slot, renderer=12, screenshot_size=SCREENSHOT_INTERNAL,
-                 osd_messages=False):
+                 osd_messages=False, two_pads=False):
     """Write the scripted-run data path's `PCSX2.ini`.
 
     Two things about the layout, both of which looked like a broken command
@@ -315,7 +334,8 @@ def write_config(slot, renderer=12, screenshot_size=SCREENSHOT_INTERNAL,
     ini = INI_TEMPLATE.format(
         bios=BIOS_DIR, slot=slot, renderer=renderer, upscale=upscale, aspect=aspect,
         screenshot_size=screenshot_size,
-        osd_messages="true" if osd_messages else "false", pad1=pad1)
+        osd_messages="true" if osd_messages else "false", pad1=pad1,
+        pad2=pad2_section() if two_pads else "")
     target = os.path.join(INI_DIR, "PCSX2.ini")
     with open(target, "w") as handle:
         handle.write(ini)
@@ -470,13 +490,19 @@ class Keyboard:
         self.up(keysym_name)
         time.sleep(after)
 
-    def press_button(self, name, hold=0.12, after=0.35):
-        key = BUTTON_KEYSYM.get(name.lower())
-        if key is None:
-            raise RuntimeError(
-                "unknown button %r; known: %s"
-                % (name, ", ".join(sorted(BUTTON_KEYSYM))))
-        self.tap(key, hold=hold, after=after)
+    def press_button(self, name, hold=0.12, after=0.35, pad=1):
+        self.tap(button_keysym(name, pad), hold=hold, after=after)
+
+
+def button_keysym(name, pad=1):
+    """The X keysym for an abstract button on controller port `pad` (1 or 2)."""
+    keys = (BUTTON_KEYSYM if pad == 1
+            else {button: key for button, (_, key) in PAD2_KEYS.items()})
+    key = keys.get(name.lower())
+    if key is None:
+        raise RuntimeError("unknown button %r on pad %d; known: %s"
+                           % (name, pad, ", ".join(sorted(keys))))
+    return key
 
 
 def newest_snapshot():
@@ -640,7 +666,8 @@ def cmd_display(args):
 
 def cmd_config(args):
     path = write_config(args.slot, renderer=args.renderer,
-                        screenshot_size=args.screenshot_size)
+                        screenshot_size=args.screenshot_size,
+                        two_pads=args.two_pads)
     log("wrote %s" % path)
     log("  BIOS      %s" % BIOS_DIR)
     log("  snaps     %s" % SNAP_DIR)
@@ -656,7 +683,7 @@ def cmd_boot(args):
         stop_emulator(quiet=True)
     start_display()
     write_config(args.slot, renderer=args.renderer,
-                 screenshot_size=args.screenshot_size)
+                 screenshot_size=args.screenshot_size, two_pads=args.two_pads)
     if not os.path.exists(args.image):
         log("no disc image at %s - data/ is gitignored and does not travel "
             "into a worktree or a sandbox" % args.image)
@@ -693,8 +720,9 @@ def cmd_press(args):
     keyboard = Keyboard()
     keyboard.focus()
     for button in args.buttons:
-        keyboard.press_button(button, hold=args.hold, after=args.after)
-        log("pressed %s" % button)
+        keyboard.press_button(button, hold=args.hold, after=args.after,
+                              pad=args.pad)
+        log("pressed %s on pad %d" % (button, args.pad))
     return 0
 
 
@@ -727,7 +755,7 @@ def cmd_input(args):
     if args.button:
         keyboard = Keyboard()
         keyboard.focus()
-        key = BUTTON_KEYSYM[args.button.lower()]
+        key = button_keysym(args.button, args.pad + 1)
         keyboard.down(key)
         time.sleep(0.25)
         _, held, _ = read_pad(pine, args.pad)
@@ -869,6 +897,8 @@ def main(argv=None):
     p_config = sub.add_parser("config")
     p_config.add_argument("--renderer", type=int, default=12)
     p_config.add_argument("--screenshot-size", type=int, default=1)
+    p_config.add_argument("--two-pads", action="store_true",
+                          help="bind a second controller port (split screen)")
     p_config.set_defaults(func=cmd_config)
 
     p_boot = sub.add_parser("boot")
@@ -878,6 +908,8 @@ def main(argv=None):
     p_boot.add_argument("--screenshot-size", type=int, default=1)
     p_boot.add_argument("--timeout", type=float, default=180.0)
     p_boot.add_argument("--restart", action="store_true")
+    p_boot.add_argument("--two-pads", action="store_true",
+                        help="bind a second controller port (split screen)")
     p_boot.add_argument("--press", nargs="*", default=[],
                         help="buttons to tap once the game is up")
     p_boot.add_argument("--shot", help="write a screenshot here when done")
@@ -888,6 +920,8 @@ def main(argv=None):
     p_press.add_argument("buttons", nargs="+")
     p_press.add_argument("--hold", type=float, default=0.12)
     p_press.add_argument("--after", type=float, default=0.35)
+    p_press.add_argument("--pad", type=int, default=1, choices=(1, 2),
+                         help="controller port; 2 needs `boot --two-pads`")
     p_press.set_defaults(func=cmd_press)
 
     p_shot = sub.add_parser("shot")
@@ -902,7 +936,8 @@ def main(argv=None):
     p_gsdump.set_defaults(func=cmd_gsdump)
 
     p_input = sub.add_parser("input")
-    p_input.add_argument("--pad", type=int, default=0)
+    p_input.add_argument("--pad", type=int, default=0,
+                         help="the game's pad index: 0 is port 1, 1 is port 2")
     p_input.add_argument("--button", help="hold this button while reading")
     p_input.set_defaults(func=cmd_input)
 
