@@ -65,7 +65,35 @@ screen reached by one path; the switch is in the code, its setter for this scree
 The circuit keeps its `Origin`, with the sign the 2026-09-28 live check measured (positive
 `OriginX` moves the outline right on the PS2, left on the PSP).
 
+## The split screen's state
+
+Which state of a team's `screen.xml` places its craft is chosen by the unnamed function at
+`0x001bd1f8` (this, out). Read 2026-11-30 off the disassembly (`llvm-objdump` over
+`SCES_547.48`), not in Ghidra:
+
+```
+if (*(int *)0x002dab3c != 0) sprintf(out, "Info%d", this->0x1f4)    (format at 0x002b6058)
+else                         strcpy(out, "Info")                   (0x002b6060)
+```
+
+Its four callers (`0x001bd610`, `0x001bda68`, `0x001bec28`, `0x001beda0`) append `->Ship`
+(`0x002b60d8`) to name the `<Model name="Ship">` under that state. `this+0x1f4` is the seat:
+the same screen's loop runs it over `this+0x1f0` and formats `honey%d`, `up arrow%d`,
+`down arrow%d` and `Team%d` with it, the names `Team SelectionSplit` authors. So on the split
+page seat `N` takes `Info{N}` (**confidence 85**: static read, no live capture; the function is
+not named).
+
+**The `Origin` shift is off there too.** The function at `0x001be2b0`, listed above as the
+Tournament/`CSplit` controller, also formats `Team%d` (`0x001be3ec`), sits directly before these
+`Team Selection` functions (`0x001be568` to `0x001beda0`) and calls `Mode3D_SetOriginMapping`
+with enable `0` (`0x001be32c`); the only two enable-`1` calls are the circuit and
+`Split ScreenV/H` controllers. Reading it as `Team Selection`'s own controller would answer
+"not traced" above (**confidence 70**: adjacency and strings, no vtable followed).
+
 ## Checked against Omega and the PSP
+
+The split states: the PSP pressings' team files author no `Info0`/`Info1`, and PSP Pulse authors
+no split page, **checked, differs**.
 
 PSP: its craft `Origin 120` matches the PSP capture with the shift applied (`pulse-picker-clock`),
 so this is a PS2 difference, **checked, differs**. Pure and Omega/2048 do not use this class

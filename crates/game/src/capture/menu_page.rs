@@ -1209,6 +1209,8 @@ pub(super) fn picker_page(
 )]
 pub(super) fn picker_stills(
     kind: oag_ui_screens::picker::Kind,
+    // The layout whose preview the still draws: the first half's on the shared page.
+    layout: &oag_ui_screens::picker::Layout,
     settings: &crate::settings::Settings,
     track: Option<&oag_raceplay::catalogue::Track>,
     tracks: &[oag_raceplay::catalogue::Track],
@@ -1271,7 +1273,7 @@ pub(super) fn picker_stills(
                 .into_iter()
                 .map(|draw| crate::preview::fade_draw(draw, alpha))
                 .collect();
-            (draws, show.model.clone())
+            (draws, layout.mode3d_model(&show))
         }
         Err(error) => {
             log::warn!("{error:#} - {location} shows no stills");

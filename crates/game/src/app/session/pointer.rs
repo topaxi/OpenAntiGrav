@@ -149,18 +149,46 @@ pub(super) fn picker_pointer(
     pointer: &Pointer,
 ) -> Vec<picker::Event> {
     let shared = open.partner.is_some();
-    drive_picker(&mut open.picker, &stage.skin, pointer, shared)
+    let mut pointer = *pointer;
+    // One secondary click is one seat's back: the second seat's when it lands on that half.
+    if open
+        .partner
+        .as_deref()
+        .is_some_and(|partner| over_half(partner, &stage.skin, &pointer))
+    {
+        pointer.back = false;
+    }
+    drive_picker(&mut open.picker, &stage.skin, &pointer, shared)
 }
 
 /// The second seat's half of a shared Ship Select answering the pointer, the
 /// same way [`picker_pointer`] does the first's: each half's targets are its own
-/// widgets, so a click or a hover lands on one.
+/// widgets, so a click or a hover lands on one. A secondary click off this half
+/// is the first seat's.
 pub(super) fn partner_pointer(
     partner: &mut crate::app::picker_stage::PickerStage,
     stage: &MenuStage,
     pointer: &Pointer,
 ) -> Vec<picker::Event> {
-    drive_picker(partner, &stage.skin, pointer, true)
+    let mut pointer = *pointer;
+    pointer.back &= over_half(partner, &stage.skin, &pointer);
+    drive_picker(partner, &stage.skin, &pointer, true)
+}
+
+/// Whether the pointer is over one of `picker`'s own targets.
+fn over_half(
+    picker: &crate::app::picker_stage::PickerStage,
+    skin: &oag_ui::menu::Skin,
+    pointer: &Pointer,
+) -> bool {
+    let targets = picker::pointer::targets(&picker.model, &picker.layout, skin, &|src| {
+        picker.placed(src)
+    });
+    pointer.at.is_some_and(|at| {
+        targets
+            .iter()
+            .any(|target| oag_ui::pointer::contains(target.rect, at))
+    })
 }
 
 /// One selection screen against `pointer`. On a page two people share
@@ -180,14 +208,7 @@ fn drive_picker(
         picker.placed(src)
     });
     let mut pointer = *pointer;
-    if shared
-        && pointer.scroll != 0
-        && !pointer.at.is_some_and(|at| {
-            targets
-                .iter()
-                .any(|target| oag_ui::pointer::contains(target.rect, at))
-        })
-    {
+    if shared && pointer.scroll != 0 && !over_half(picker, skin, &pointer) {
         pointer.scroll = 0;
     }
     picker.take_craft_pointer(&mut pointer);
