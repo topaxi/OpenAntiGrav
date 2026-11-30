@@ -1,7 +1,7 @@
 ---
 status: blocked-hardware
 titles: [all]
-updated: 2026-11-07
+updated: 2026-11-30
 summary: "Deck frame-rate drop on CUT to VERTICAL not reproduced; maintainer's Steam launch with --frame-log; server nightly asset"
 categories: [rendering, frontend]
 ---
@@ -159,8 +159,6 @@ What's missing beyond the shared prerequisite:
   here: the surface/window count stays 1, and split screen is purely "render
   N times into N sub-rects of the one surface," which doesn't touch the
   window-ownership boundary at all.
-- ~~**Per-player HUD** in `oag-ui`, laid out per-viewport rather than
-  full-screen.~~ **Done, 2026-10-13** (see below).
 - **Per-player pad assignment**, covered by the shared prerequisite above.
 - **A layout that scales to 8**, not just the original's 2/4-way splits -
   viewport count and arrangement (2-up, 4-up, up to 8-up) becomes a variable
@@ -378,8 +376,6 @@ What's missing beyond the shared prerequisite:
   here: the surface/window count stays 1, and split screen is purely "render
   N times into N sub-rects of the one surface," which doesn't touch the
   window-ownership boundary at all.
-- ~~**Per-player HUD** in `oag-ui`, laid out per-viewport rather than
-  full-screen.~~ **Done, 2026-10-13** (see below).
 - **Per-player pad assignment**, covered by the shared prerequisite above.
 - **A layout that scales to 8**, not just the original's 2/4-way splits -
   viewport count and arrangement (2-up, 4-up, up to 8-up) becomes a variable

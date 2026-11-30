@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [pulse]
-updated: 2026-11-03
+updated: 2026-11-30
 summary: "Reset distance trigger (0x08841cec) and the shield charge are ported; 05_Track autopilot grinds a wall at samples 1605-1675"
 ---
 
@@ -69,7 +69,6 @@ Basilico Black is `01_Track`.
 1. ~~Port the reset state's relocation~~ (done 2026-10-13; the same-pose trial
    now leaves at 53.6 u/s against the original's 53.5; the ring was verified
    live). Left: the player's shield charge.
-2. ~~Read `+0x78c`~~: `|velocity|` latched on every fully grounded frame.
 3. Log a Vertica Single Race through the join at 1196 with the dev-unlock byte.
 4. Compare the original's `01_Track` grid from the log above against
    `grid_poses`.

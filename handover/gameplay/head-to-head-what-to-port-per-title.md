@@ -1,7 +1,7 @@
 ---
 status: blocked-maintainer
 titles: [all]
-updated: 2026-10-16
+updated: 2026-11-30
 summary: "Head to Head records: does a two-person race write a profile best place? A modern-saves decision"
 ---
 
@@ -35,13 +35,6 @@ relative (Pure from Pulse, Omega from HD, 2048 from HD via Omega).
   index as the grid row (`oag_raceplay::spawn::grid_row`): one person AI 1 / player 2, two people
   person 2 on 1 / person 1 on 2. Every other short field (Multiplayer Time Trial) still packs to
   the back, chosen, not measured; a full grid is unchanged.
-- ~~Row names~~ and ~~top and bottom cut~~: rows `1st <team>` / `2nd <team>` in the `Default`
-  font, own row and gap coloured, `[40, 85]` clamp when two views are cut `Horizontal`
-  (`HeadToHead::stacked`); `strip-head-to-head` removed.
-- ~~RACE page entry~~: Head to Head is the last of `Mode::ALL` on every title, WEAPONS pinned
-  `Off`, AI DIFFICULTY and KILLS greyed; 3+ seated falls back to a Single Race
-  (`session::menus::mode_for_people`).
-- ~~Laps~~: checked, the RACE page path runs the class default (3 on Venom).
 
 ## Open
 

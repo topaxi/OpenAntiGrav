@@ -1,7 +1,7 @@
 ---
 status: parked
 titles: [pulse]
-updated: 2026-10-04
+updated: 2026-11-30
 summary: "04_Track RAPIER AI board moved to Died after regen (one death at tick 17714); grid_walk junction hop only if a grid needs it"
 ---
 
@@ -42,21 +42,12 @@ per-slot heading, landed; the write-up and every measurement are in
   base `1.0` move the pose by 0.002 to 0.004 units either way. The earlier 75.8 against
   99.8 loss was the brake ramping on the grid and not being zeroed at release. See
   [launch-boost.md](../../docs/physics/launch-boost.md#the-three-other-state-0-terms-tried-and-left-out).
-- ~~**Zone**~~ **Landed 2026-10-02 (`pulse-zone-start`)**: the engine's Zone branch is gated on flags bit 1, the
-  grid state, so a Zone craft stands through the countdown; `on_grid` covers Zone and the auto-speed carries the launch
-  multiplier (1.159 coasting over held at 28 frames, as read live); see
-  [zone-start.md](../../docs/ghidra/functions/psp-pulse-usa/zone-start.md). Its own leftovers: the four-corner
-  epilogue's `50.0` bank coupling (`0x0884b76c`) **landed 2026-10-02** (`pulse-zone-rest`, zone-rest.md), and the capture patched `g_game_mode` on a Single Race
-  grid, so a native Zone race was not watched (Zone is greyed on a fresh profile).
-- ~~**`01_Track` slot 1's heading**~~ is the edge chord, resolved with the grid walk above.
 - **The AI board moved**: `04_Track` RAPIER `CleanLap` to `Died` (one death at tick
   17714 of 18000 after four clean laps). Regenerated, not tuned; worth a look when
   the AI lane next touches that row.
 
 ## Next Steps
 
-1. ~~The grid walk~~ landed.
-2. ~~Zone~~ landed.
 3. The junction hop in `oag_gameplay::grid_walk::locate`, only if a circuit-direction's
    grid ever comes within a control point of a path end again (today only `03_Track`, by under
    0.1 unit).

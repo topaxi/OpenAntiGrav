@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-09-25
+updated: 2026-11-30
 summary: "Outpost 7 corner span is a chosen number: 11 green and 10 red; do not retune the wall response"
 ---
 
@@ -281,8 +281,6 @@ and destroyed on lap 3. Full table, criterion and reproduction:
   10 did - unmeasured, and real work of its own. The table above is the
   harness and the field columns are the part to keep.
 
-- ~~**Whether the wall response should stop a craft dead.**~~ **Answered by
-  step 5: yes, and it is not the friction doing it.** Closed.
 - ~~**Whether hull damage should be charged on every tick of a sustained
   contact.**~~ **Yes.** `Body_RecordContact` (`0x0884dbf4`) stores
   `p = j*n - f*v_t` - the friction impulse is *inside* the recorded magnitude -

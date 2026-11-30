@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse, hd]
-updated: 2026-11-11
+updated: 2026-11-30
 summary: "Read HD's Cannon update; no banked Cannon frame; Black rescues a craft ten times a race (Moa Therma capture done 2026-11-11)"
 ---
 
@@ -62,5 +62,4 @@ Banked frames now exist.
 
 ## Next Steps
 
-1. ~~Capture a cannon shot on Moa Therma's loop in PPSSPP.~~ Done 2026-11-11 (above).
 2. Read HD's Cannon update and record whether it matches Pulse's.

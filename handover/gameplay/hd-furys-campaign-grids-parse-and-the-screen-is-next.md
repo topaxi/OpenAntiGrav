@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [hd]
-updated: 2026-10-26
+updated: 2026-11-30
 summary: "HD medal law per mode partly measured; archive-precedence and RPCS3 questions on the campaign screens open"
 ---
 
@@ -419,7 +419,6 @@ press 12 is Vineta K again, cursor on the same top hex row, no reverse glyph in
    a white outline; cell pitch unmeasured). The hex grid is the largest empty
    area; measuring its pitch off `track-carousel/*.png` and drawing the
    authored `Hexagon_HD*.gtf` cells is about an afternoon.
-2. ~~**Up/down = direction** and the **reverse row's order** are chosen.~~ Measured 2026-09-29 (confidence 90, one walk).
 3. **RECORDS cells**: no per-circuit record in (name, team, time) shape.
 4. **The `Squares` page dots** (12, first red) are code-filled.
 5. **Zone**: HD's `TrackRedirect` sends it to `Team Selection` like every other mode,
