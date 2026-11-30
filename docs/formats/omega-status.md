@@ -2,8 +2,8 @@
 
 What `oag-omega` and the rest of this project's tooling read off the PS4
 package pair unchanged, what changed, and what stays unread. Measured against
-`data/extracted/ps4/omega-eu` (base) and `omega-eu-patch` (mandatory day-one
-patch) - see [`source-images.md`](../reverse-engineering/source-images.md#omega-ps4-eupkg--omega-ps4-eu-patchpkg---wipeout-omega-collection-ps4).
+`data/extracted/ps4/omega-eu` (base) and `omega-eu-patch` (the day-one patch,
+mandatory on the console; this build also runs [the base alone](#the-base-package-alone-2026-11-30-omega-base-only)) - see [`source-images.md`](../reverse-engineering/source-images.md#omega-ps4-eupkg--omega-ps4-eu-patchpkg---wipeout-omega-collection-ps4).
 
 **The short version.** Omega's front end is [HD's own `PI001` plugin carried
 forward](omega-frontend.md), not a rewrite, and everything that follows from
@@ -183,6 +183,55 @@ skin.
 `2048_hud` skin off `.gxt` atlases; Omega's played skin is the bare root HD
 set off `.gnf`. Omega also ships the `2048_hud` XML and it composes; wired per circuit
 lineage since 2026-11-12 (below).
+
+## The base package alone (2026-11-30, `omega-base-only`)
+
+**A base package with no patch boots to the menus and races, as an older build.** The
+console requires the patch; this build does not (maintainer, 2026-11-30). `data00.psarc` is
+the fallback bulk archive when `data09` is absent (`crates/omega/src/lib.rs`,
+`DATA_CANDIDATES`), a lone base `.pkg` is recognised by its content id and an unpacked
+folder by `omega-eu/uroot/data00.psarc` (`crates/source/src/title.rs`). A base-only source
+is offered in the chooser only where no source with the patch is. Naming it opens it either
+way. With the patch present the archive order is unchanged. Every load's report carries one
+warning naming what is missing (`oag_title::ArchiveCandidates::base_only`).
+
+Compared against the same run with the patch, same flags (`oag-game <source> --dry-run`,
+`--menu-page`, `--race`, with `RUST_LOG=debug`):
+
+| What | Base alone | With the patch |
+| --- | --- | --- |
+| `skin.xml` | 18 screens, 70 globals | 27 screens, 74 globals |
+| English strings | 3,347 | 3,393 |
+| Teams / circuits | 19 / 38 | 19 / 38 |
+| Team craft | no VR craft; Tigron and VanUber author no `zone` or `detonator` `PI_TeamModel` | four VR craft a team; both authored |
+| Circuit definitions | no `PosX`/`PosY`/`PosZ`/`Scale`, older `RotX`: the Track Select model is posed differently | the newer preview pose |
+| Soundtrack | 28 songs | 29 (adds "Shake It (Vieille Griffe Remix)") |
+| `tech_de_ra\track.envsettings` | has the HDR and Bloom block: the race draws the bloom chain and is much brighter | `data08`'s copy has no complete block: no bloom chain |
+| `Weapons_NGP.bnk` | the cues that switch by state in the patch's bank switch on nothing | switches by state |
+| Menu backdrop | clipped in the distance, below | whole |
+| Language list | the same fourteen, from the patch's table (`oag_omega::frontend`); the base executable's own table has no Turkish, which is not wired | fourteen |
+
+**Which `.EnvSettings` the original reads is open**: the base copy is what a base-only source
+can serve, and nothing here says the washed-out road it draws is what a PS4 showed.
+
+**The backdrop is clipped because the base's widget authors no far plane.** Its
+`<BackgroundAnim><Values>` has `nearZ="1.0"` and no `farZ`; the patch's row has `nearZ="0.5"
+farZ="50000.0"`. The scene `.vex` and `.rcsmodel` are byte-identical in both copies. The
+default is far `100`, and Omega's own two executables store the same defaults HD's does
+([menu-backdrop-scene.md](../ghidra/functions/ps3-hdfury-eu/menu-backdrop-scene.md#the-clock-and-the-camera)):
+`near 20.0`, `far 100.0`, `fov 57.3`, at `uroot/eboot.bin` file offsets `0x474234`,
+`0x47423e`, `0x474256` (base) and `0x44b02e`, `0x44b038`, `0x44b050` (patch). So the clipped
+picture is what the base build's data and code author. Confidence 75: static reading of
+`mov dword` immediates (`objdump -b binary -mi386:x86-64`), the constructor recognised by the
+three values, not run on a PS4 or shadPS4.
+
+**What races.** All ten `Environments2048` circuits and fifteen of the sixteen
+`Environments` folders tried load and run a 30-tick headless race. `Zone_3` decodes to no
+triangles, with the patch too. `--team VanUber` finds no `handlingstats.xml`, with the patch
+too.
+
+**2048: checked, differs.** 2048's base package is a whole game and already opened alone; its
+1.04 patch is optional ([installing](../overview/installing.md)).
 
 ## 2048 mode: HUD and laps (2026-11-12, `omega-2048-hud-laps`)
 

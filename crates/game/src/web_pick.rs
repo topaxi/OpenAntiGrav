@@ -11,7 +11,8 @@ use oag_source::source::{is_listed, is_listed_ps4_package};
 pub enum Picked {
     /// Open this one; its reader finds the patch or DLC among the others.
     Boot(PathBuf),
-    /// A PS4 package without its partner: a base alone, or a patch alone.
+    /// A PS4 package with no base to open: a patch alone, or another title's
+    /// base without its patch.
     NeedsPair(PathBuf),
 }
 
