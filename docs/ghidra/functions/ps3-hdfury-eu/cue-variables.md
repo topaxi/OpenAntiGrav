@@ -40,7 +40,18 @@ before that change.
 | `0x00625820` | function | `Scream_DoGrainLoopBack` | 85 |
 | `0x006234d0` | function | `Scream_DoGrainStop` | 80 |
 | `0x00623830` | function | `Scream_DoGrainEnd` | 85 |
-| `0x006265d0` | function | `Scream_DoGrainModulator` | 70 |
+| `0x006265d0` | function | `Scream_DoGrainModulator` | 90 |
+| `0x006285f0` | function | `Scream_LfoStart` | 88 |
+| `0x006280c0` | function | `Scream_LfoCalcRange` | 90 |
+| `0x006281e0` | function | `Scream_LfoApply` | 90 |
+| `0x00628420` | function | `Scream_LfoTick` | 88 |
+| `0x00627eb8` | function | `Scream_LfoSample` | 88 |
+| `0x00627d28` | function | `Scream_LfoShapeCosine` | 90 |
+| `0x00628500` | function | `Scream_LfoShapeRandom` | 85 |
+| `0x00628040` | function | `Scream_LfoLink` | 82 |
+| `0x00627f58` | function | `Scream_LfoUnlink` | 82 |
+| `0x0091e2d0` | data | `g_ScreamLfoCosineTable` | 90 |
+| `0x0091e6d4` | data | `g_ScreamLfoPeriod` | 88 |
 | `0x00624418` | function | `Scream_SetCueParameter` | 90 |
 | `0x0062c2d0` | function | `Scream_StopSound` | 80 |
 | `0x00626350` | function | `Scream_StopHandlerSound` | 88 |
@@ -98,7 +109,7 @@ Every opcode HD's 50 bank files use is now read: `01 04 05 08 14 15 16 18 19 1a 
 | `0x16` | `Scream_DoGrainLoopBack` | scan back for the nearest `0x15`, resume there; the second run inside one tick returns 1 (flag `0x40` of `+0x22`, cleared by `Scream_TickCommandList`); no `0x15` is an error | decompile; Pulse's `Scream_OpLoopBack` reads the same |
 | `0x18` | `Scream_DoGrainStop` | returns `-1`: `Scream_StepCommandList` returns 1 and the caller stops the handler | two instructions |
 | `0x2b` | `Scream_DoGrainEnd` | program counter = command count - 1, so the next step runs off the end | decompile; as Pulse |
-| `0x04` | `Scream_DoGrainModulator` | fills one of the handler's four 0x34-byte modulator slots (`handler + 0xb4 + slot * 0x34`) from a 16-byte record: slot `[0]`, target `[1]` (0 clears the slot), `[2]`, shape `[3]`, rate and depth words, a random phase when bit 1 of `[8..10]` is set; then `0x006285f0`. **An LFO on the voices of the cue**; which target is pitch and which volume is not read | decompile |
+| `0x04` | `Scream_DoGrainModulator` | starts one of the handler's four low-frequency modulators from a 16-byte record; see [Modulators](#modulators-0x04) | decompile |
 | `0x1a` | `0x00625e38` (not named here) | `rand16 % (operand24 + 1)` extra ticks before the next command | decompile |
 
 `Scream_StepCommandList` (`0x00625218`) carries the alternate bookkeeping as Pulse's does: after
@@ -307,7 +318,7 @@ craft emitter in the chase view; another craft's are `[_,_,2,_]`.
   `+0x14` toward a target each frame) and a bit test on the player's pad. The reader of
   `handler + 0x48` is not found; [audio-mix.md](audio-mix.md)'s group volumes are the likely
   consumer. Hypothesis, no score.
-- **`0x04`'s targets and shapes** (`0x006285f0` and the per-tick modulator update), **the ADSR
+- ~~`0x04`'s targets and shapes~~: read, [Modulators](#modulators-0x04). **The ADSR
   mapping** (`0x006323a0`, descriptor `+0x0a`/`+0x0c`), and the two per-voice stages
   `0x006329e0` and `0x006326c8`: not read.
 - **The triggers of row 6's cues.** `BOMBEXPL` is in [weapons.md](weapons.md)
@@ -363,6 +374,94 @@ hud, ship and weapons cues (`CueTables::walks_variables`; held cues and `~ENGINE
 the surface is read ([collision-cues.md](collision-cues.md)), `.COLLISIONS` no longer keeps a flat
 pick for a contact, and `.GRIND`, `.COLLSHIELD` and `.GRINDSHIELD` (row 6 of the audit) play. The
 "Severity and surface stay 0" bullet above describes the engine before that.
+
+## Modulators (`0x04`)
+
+2026-11-30, lane `hd-held-cues`. Static reading of the HD executable; not run against RPCS3 and not heard.
+
+### The record
+
+A `0x04` command's operand is an offset into the bank's parameter block (the same base a key-on's
+descriptor uses), to a 16-byte record, big-endian:
+
+| Bytes | Field | Handler field (slot base `handler + 0xb4 + slot * 0x34`) |
+| --- | --- | --- |
+| `0` | slot, `0..3` | selects the slot |
+| `1` | target (`0` unlinks the slot) | `+0x02` |
+| `2` | the other slot, for targets `5` and `6` | `+0x03` |
+| `3` | shape | `+0x00` |
+| `4..6` | square-wave duty | `+0x18` (shape `2` only) |
+| `6..8` | depth | `+0x06`, base `+0x08` |
+| `8..10` | flags: bit `0` inverts the wave, bit `1` draws the start phase | `+0x04` |
+| `10..12` | start phase, in the 2048 units of one period (ignored with bit `1`) | `+0x0c` = `phase << 16` |
+| `12..16` | step per sound tick | `+0x10`, base `+0x14` |
+
+`Scream_DoGrainModulator` (`0x006265d0`) writes those and calls `Scream_LfoStart` (`0x006285f0`), which
+computes the range, links the slot into a global list (`Scream_LfoLink`, `0x00628040`, at most 10) and
+applies it once. A second `0x04` on a slot overwrites it, and a linked slot keeps its place in the list.
+**The offsets are the handler's**, not a voice's: one field per target, written by whichever
+modulator ran last, so two modulators on one target do not add.
+
+### The clock
+
+`Scream_MasterTick` calls `Scream_LfoTick` (`0x00628420`) after the handlers' lists on every sound tick whose
+count is a multiple of `g_ScreamLfoPeriod` (`0x0091e6d4`). The system init `0x00627ae0` writes that word from
+its fourth argument (`stw r25` through TOC slot `0x008c0094`), and its one caller, `0x00631840`, passes `2`, so
+the modulators run at **120 Hz**. The walk is the linked list's order.
+
+Each application (`Scream_LfoSample`, `0x00627eb8`) reads the wave at the old phase, then adds
+`step * 2` and subtracts `0x08000000` once past `0x07ffffff`. The wave takes `phase >> 16`, `0..2047`, so a
+period is `0x08000000 / step` sound ticks.
+
+### Targets
+
+The jump table at `0x00628228` (`Scream_LfoApply`, `0x006281e0`), `w` the wave in about `-32767..32767`:
+
+| Target | Handler field | Offset | Range (`Scream_LfoCalcRange`, `0x006280c0`) | Effect |
+| ---: | --- | --- | --- | --- |
+| `0` | none | | | |
+| `1` | `+0x84` | `((w - 0x7fff) * range) >> 16`, so `-range..0` | `(s8)cue volume * depth >> 10` | added to the handler volume ahead of the squared level law (`Scream_ComputeHwLevel`): **volume only falls** |
+| `2` | `+0x90` | `(w * range) >> 15` | `depth * 180 >> 10` degrees | added to every voice's pan angle |
+| `3` | `+0x9c` | `(w * range) >> 15` | `depth * 0x17d0 >> 10` | added to the voices' pitch offset |
+| `4` | `+0x98` | `(w * range) >> 15` | `depth * 0x7fff >> 10` | added to the bend `+0x9a` that `0x1b`/`0x1c` set, clamped to `s16` (`Scream_UpdateVoiceBend`) |
+| `5` | slot `[2]`'s step | | | modulates another modulator's rate |
+| `6` | slot `[2]`'s depth | | | modulates another modulator's depth |
+
+A volume or pan write recomputes the handler's voices (`0x00624c98`); a pitch or bend write re-pitches them.
+A key-on reads the same fields (`Scream_OpKeyOn`), so a voice keyed later starts modulated. Confidence 90.
+**The range is from the cue record's volume byte**, not from the volume the handler was started at.
+
+### Shapes
+
+The wave table is the OPD list at `0x009276c8`, indexed by shape: `0` zero, `1` cosine, `2` square, `3`
+triangle, `4` sawtooth, `5` sample and hold. Only `1` and `5` are used by the held cues.
+
+- `1` (`Scream_LfoShapeCosine`, `0x00627d28`): a quarter-wave of 513 halfwords at
+  `g_ScreamLfoCosineTable` (`0x0091e2d0`), mirrored over the four quarters of the 2048-unit period.
+  All 513 entries equal `trunc(32767 * cos(i * pi / 1024))`, so the engine computes them.
+- `5` (`Scream_LfoShapeRandom`, `0x00628500`): `Scream_LfoStart` draws `value = (r1 & 0x7fff) * -(r2 & 1)`
+  and sets a flag. Each sample in the upper half (`> 1023`) with the flag set clears it and draws
+  `((r << 1) & 0xfffe) - 0x7ffe`; each sample in the lower half with the flag clear sets it and draws as at the
+  start. Otherwise the value holds. Confidence 85.
+
+Bit `0` of the flags negates the wave after it is read.
+
+### The records the held cues author
+
+All four in `weapons.bnk` (`DATA00`; `DATA01`'s is the same file), cue volumes as stored:
+
+| Cue | Slot | Target | Shape | Depth | Flags | Step | What it is |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| `~SHIELD`, var2 0 or 1 | 0 | pan | cos | 1024 | 0 | `0x44444` | 2.0 s sweep, replaced at once by the next line |
+| `~SHIELD`, var2 0 or 1 | 0 | pan | cos | 1024 | inverted | `0x51eb8` | the sweep in force: +/-180 degrees, 1.67 s |
+| `~LEACHATTACH`, var0 not 2 | 0 | pan | cos | 1024 | 0 | `0x88888` | 1.0 s |
+| `~LEACHATTACH`, var0 not 2 | 1 | pan | cos | 1024 | inverted | `0x88888` | wins over slot 0, linked later |
+| `~LEACHATTACH`, var0 2 | 0 | volume | cos | 512 | 0 | `0xd55555` | 25 Hz tremolo, range 55 of 110 |
+| `~MISSILETVL` | 0 | bend | random | 102 | 0 | `0x222222` | +/-3263, a new step every quarter second |
+| `~SHIP_DESTROYED` | 0 | volume | random | 512 | 0 | `0x88888` | range 60 of 120 |
+
+`~SHIELD`'s list ends inside its start call and `~LEACHATTACH`'s within 15 ticks: **the modulators outlive the
+list**, run by the global tick while the handler lives.
 
 ## Held cues run as lists
 

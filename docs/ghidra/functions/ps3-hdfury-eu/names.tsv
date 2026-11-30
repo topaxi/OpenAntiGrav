@@ -985,7 +985,7 @@
 0x00625820	function	Scream_DoGrainLoopBack	85	cue-variables.md
 0x006234d0	function	Scream_DoGrainStop	80	cue-variables.md
 0x00623830	function	Scream_DoGrainEnd	85	cue-variables.md
-0x006265d0	function	Scream_DoGrainModulator	70	cue-variables.md
+0x006265d0	function	Scream_DoGrainModulator	90	cue-variables.md
 0x0029fd00	function	SpeedupPad_PlayCue	82	cue-variables.md
 0x000cff78	function	Craft_PlayPlayerCue	78	cue-variables.md
 0x002fc940	function	SoundEmitter_Init	80	cue-variables.md
@@ -1299,3 +1299,14 @@
 0x00623428	function	Scream_FindStopMarker	90	cue-variables.md
 0x002fea88	function	SoundEmitterCue_Stop	85	cue-variables.md
 0x002fd528	function	SoundEmitter_Release	78	cue-variables.md
+0x006285f0	function	Scream_LfoStart	88	cue-variables.md
+0x006280c0	function	Scream_LfoCalcRange	90	cue-variables.md
+0x006281e0	function	Scream_LfoApply	90	cue-variables.md
+0x00628420	function	Scream_LfoTick	88	cue-variables.md
+0x00627eb8	function	Scream_LfoSample	88	cue-variables.md
+0x00627d28	function	Scream_LfoShapeCosine	90	cue-variables.md
+0x00628500	function	Scream_LfoShapeRandom	85	cue-variables.md
+0x00628040	function	Scream_LfoLink	82	cue-variables.md
+0x00627f58	function	Scream_LfoUnlink	82	cue-variables.md
+0x0091e2d0	data	g_ScreamLfoCosineTable	90	cue-variables.md
+0x0091e6d4	data	g_ScreamLfoPeriod	88	cue-variables.md
