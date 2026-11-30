@@ -164,11 +164,19 @@ impl Projectiles {
             // separately agree (see [`missile::SPEED_RAMP_SECONDS`]). No launch
             // floor for the Plasma: that `vmax_s` is `Missile_Init`'s.
             let pinned_kmh = if guided {
+                // HD's, Omega's and 2048's `Missile_Update` add `dt` to the age first, so
+                // their speed step reads the ramp after this tick
+                // (`docs/ghidra/functions/ps3-hdfury-eu/open-air-arms.md`, "The speed step").
+                let ramp_age = if floor_arms == FloorArms::ParallelToFloor {
+                    age + dt
+                } else {
+                    age
+                };
                 missile.and_then(|stats| {
                     Some(missile::speed_kmh(
                         projectile.launch_speed_kmh,
                         stats.speed_for_named(class)?,
-                        age,
+                        ramp_age,
                     ))
                 })
             } else if kind == Weapon::Plasma {
@@ -610,6 +618,18 @@ impl Projectiles {
                     dt,
                     missile::speed_units_guided(speed_kmh),
                 );
+            }
+
+            // The speed step: HD's, Omega's and 2048's `Missile_Update` end every arm by
+            // rescaling the velocity to the ramp, the open-air fall included, so a Missile
+            // over a gap still climbs to its class speed (same page, "The speed step").
+            if guided
+                && floor_arms == FloorArms::ParallelToFloor
+                && let Some(kmh) = pinned_kmh
+                && projectile.velocity.length_squared() > 0.0
+            {
+                projectile.velocity =
+                    projectile.velocity.normalize() * (kmh * missile::SPEED_STEP_UNITS_PER_KMH);
             }
 
             impacts[index] = expire(projectile, kind, guided, dt);
