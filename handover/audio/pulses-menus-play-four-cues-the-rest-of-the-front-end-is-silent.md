@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse, pure]
-updated: 2026-10-16
+updated: 2026-11-30
 summary: "Menu cues not compared with a PPSSPP audio dump; session-path seam partial; other front-end sounds open"
 ---
 
@@ -72,4 +72,3 @@ a `menu-walk-<disc>.wav` (written by `menu_sfx_ground_truth.rs`).
 ## Next Steps
 
 1. Dump PPSSPP's audio for the same walk and compare the cue moments and levels.
-2. ~~Read the guard `FUN_0898dac0` feeds, then play `TMTX_NAME`/`TRTX_NAME`~~ done 2026-10-11 (item 4).

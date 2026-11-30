@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [pulse]
-updated: 2026-11-20
+updated: 2026-11-30
 summary: "Pulse Game Options: Multiplayer Tags read and wired (gate, axis, local craft); HD tags unwired (Dynamic HUD warp and Music Order landed)"
 ---
 
@@ -19,7 +19,6 @@ default and off entries are wired. What is left needs the executable.
   (`docs/ghidra/functions/psp-pulse-usa/hud-game-options.md`, "The warp"). Still open: the PS2 screen globals' run-time
   size (`0x00284fe0`), the PSP EU names (hash-transfer from USA), and whether `MPTag_HUD.xml`'s `PlrTag` widgets bend in the
   original (their screen is not the `HUD` group; unread).
-- ~~**Music playlist** (`Music Order`: Sequential, Random)~~ Landed as MUSIC ORDER on the AUDIO page, every title (`docs/architecture/music-threads.md`, "Music order").
 - **HD ghost and tags rows** (tags: the option is read by HD's `Hud_Update`; checked, applies, not wired: `HudLayouts::player_tags` is `None`, `mptag_hud.xml` unread, and HD's chunk-cell visibility is not Pulse's section row). HD's `DATA06` list has `Multiplayer Tags` and `GhostOption`; Omega's own list is unread; Pure
   has no front-end XML (executable-built list, unread); 2048 unread.
 - **PS2** has neither Multiplayer Tags nor Auto Load Ghost; the PSP list wins, so both pressings offer the ghost rows.

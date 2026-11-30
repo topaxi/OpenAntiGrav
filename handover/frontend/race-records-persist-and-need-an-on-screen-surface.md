@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [all]
-updated: 2026-09-25
+updated: 2026-11-30
 summary: "Runtime-verify the live per-class records table on a real desktop; a campaign medal is still unfed"
 ---
 
@@ -208,8 +208,6 @@ than overlapping it).
 
 ## Next Steps
 
-1. ~~A records browser (circuit list plus best times)~~ - **done, this
-   change.**
 2. **Runtime-verify the live per-class table on a real desktop** - the one
    thing this change could not confirm itself, for the same reason
    `Session::escape` below could not: no headless route reaches it. `oag-game
@@ -217,11 +215,6 @@ than overlapping it).
    `--screenshot`) reaches Main Menu; MAIN -> RECORDS -> read the table. The
    `--menu-page records --screenshot` still (see above) is the closest this
    sandbox can get, and it now shows the real table, not just MODE/TRACK.
-3. ~~Wire `crates/game/src/capture/menu_page.rs`'s own `"records"` page draw
-   so `--menu-page records --screenshot` shows the per-class table too, not
-   only the MODE/TRACK rows - mirrors the `"pilots"` arm already there for
-   `pilots::axis_preview_for`.~~ **Done, 2026-09-23** - see "The per-class
-   table now draws in `--menu-page records` too" above.
 4. If this project's persisted schema ever grows a pilot tag, a team, or a
    per-lap breakdown (see `docs/architecture/persistence.md`'s "where a
    career system attaches"), `RecordGrid_Definition.xml`'s Time Trial/Race/

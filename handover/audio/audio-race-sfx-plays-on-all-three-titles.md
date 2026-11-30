@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [pulse, pure, hd]
-updated: 2026-09-16
+updated: 2026-11-30
 summary: "The track's own authored sound sources remain open; PS2 pitch arithmetic and three unnamed child-cue functions unread"
 ---
 
@@ -31,13 +31,6 @@ summary: "The track's own authored sound sources remain open; PS2 pitch arithmet
   Still open from it: no runtime trace on this binary (an RPCS3 breakpoint at
   `_opd_FUN_0060e3d0` would settle it), and HD's volume byte still reads
   `-27..=127` against the PSP's documented `60..=127`, unresolved.
-- ~~Which alternate sounds play is decoded on HD but not corroborated on
-  PSP/PS2.~~ **Corroborated on PSP 2026-09-04** (`0x19`, confidence 88 both
-  sides now) and wired into `Banks::pick`
-  (`crates/sound/src/sfx/banks.rs`, 2026-09-04): a uniform draw that
-  never repeats the immediately previous pick for a cue. PS2's own binary is
-  not independently checked - it is grouped with PSP/Pure as the same
-  library generation by operand byte layout, not by having been read itself.
 - ~~`~ENGINE`'s pitch is read as cents, an approximation.~~ **Settled the
   other way, 2026-09-16**: the unit is 1/128 of a semitone, 1536 to the
   octave, confidence 92 - the same live capture caught the engine at rest

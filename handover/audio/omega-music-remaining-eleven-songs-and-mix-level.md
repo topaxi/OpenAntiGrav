@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [omega]
-updated: 2026-11-23
+updated: 2026-11-30
 summary: "The 11 eight-channel songs play folded by a chosen downmix; read the track base parameters (property 13) that set the real fold and mix level"
 difficulty: medium (35)
 ---
@@ -34,8 +34,6 @@ the front end plays its loop. Evidence is in `docs/formats/wwise.md`, "Music".
 
 ## Next Steps
 
-1. ~~Choose a 7.1-to-stereo fold and add the 11 songs to the playlist.~~ Done
-   (2026-11-23).
 2. Read a track's base parameters (property 13, positioning) and check the fold
    and its level against a capture, if one ever exists; `fold_to_stereo` is the
    one function to replace.

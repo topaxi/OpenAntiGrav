@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [pulse]
-updated: 2026-10-06
+updated: 2026-11-30
 summary: "What reclaims the original's latched emitter voice is unread, and the emitter mix clips (7,932 samples in 30 s)"
 ---
 
@@ -181,8 +181,6 @@ plays without a crash or a silent buffer (99.98% non-zero samples).
   `1.0` `VexSound_Init` passes and `Mixer::starved` stays at zero, so this is
   the sum's headroom rather than a voice budget. Nothing here invents a gain to
   hide it.
-- ~~**Which cone angle is which.**~~ **Resolved 2026-09-09**, see the top-of-file
-  entry and `track-sound-emitters.md`'s own `VexSoundCone_Init` section.
 - **A cone inside its radius but outside its angle still holds a silent
   voice.** New from this pass, not previously possible to observe: the angle
   term is a multiplier that can reach zero without the emitter's own
@@ -231,10 +229,6 @@ table read.
 
 ## Next Steps
 
-1. ~~**Sweep `pure-psp-usa` and `pulse-ps2-eu` for the three classes.**~~ Done
-   2026-09-08 - see the top-of-file entry.
-2. ~~**Find `soundcone`'s init**~~ Done 2026-09-09 - `VexSoundCone_Init`,
-   134 cones wired and audible. See the top-of-file entry.
 3. ~~**Decide whether the mix wants headroom.**~~ Decided 2026-09-08, chosen
    rather than measured: no invented limiter, for now - see the top-of-file
    entry for the fresh clip-rate numbers and what would revisit this.

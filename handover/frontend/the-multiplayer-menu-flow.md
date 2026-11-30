@@ -84,9 +84,6 @@ the room list, the room), the race, and back to the room. Walk-through, notices 
 
 ## Lanes
 
-- ~~`mp-menu-flow`: steps 1 to 4 and 6 to 8.~~ **Landed 2026-10-14.**
-- ~~`mp-seat-assign`: step 5.~~ **Landed 2026-10-14**: `oag_ui_screens::seat_assign`, `session::seat_assign`, `[race] window_panes`;
-  opens for one window holding a split too (`seat-assign-split`). Documented in `docs/rendering/multi-window.md`, "The seat assignment screen".
 - Not before `h2h-port-titles` adds Head to Head to the mode list, or coordinate: both touch
   the RACE page's MODE row.
 
