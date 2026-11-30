@@ -116,18 +116,37 @@ pub(super) fn append(model: &mut Model, label: &str, data: &[u8]) {
     model.sort_by_layer();
 }
 
+/// The texture slot [`append`] gave the sea of `model`.
+fn slot_of(model: &Model) -> Option<usize> {
+    model
+        .textures
+        .iter()
+        .position(|slot| slot.as_ref().is_some_and(|t| t.label == LABEL))
+}
+
 /// The draws of `model` that are the open sea.
 #[must_use]
 pub fn draws(model: &Model) -> usize {
+    let Some(slot) = slot_of(model) else { return 0 };
     model
         .draws
         .iter()
-        .filter(|draw| {
-            draw.texture
-                .and_then(|slot| model.textures.get(slot)?.as_ref())
-                .is_some_and(|texture| texture.label == LABEL)
-        })
+        .filter(|draw| draw.texture == Some(slot))
         .count()
+}
+
+/// Takes the sea back out of `model`, its draws and its texture slot, for a consumer that
+/// cannot draw its passes. Returns the draws removed.
+pub fn remove(model: &mut Model) -> usize {
+    let Some(slot) = slot_of(model) else { return 0 };
+    let removed = draws(model);
+    model.draws.retain(|draw| draw.texture != Some(slot));
+    if slot + 1 == model.textures.len() {
+        model.textures.pop();
+        model.pad_masks.truncate(slot);
+        model.wave_maps.truncate(slot);
+    }
+    removed
 }
 
 /// Holds the sea at its first layer, unscrolled and unlit: `graphics.water = off`. **Chosen,

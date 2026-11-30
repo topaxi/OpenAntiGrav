@@ -80,6 +80,8 @@ fn reference(archives: &mut oag_assets::Archives, track: &str, blob: &[u8]) -> M
         model = mesh::build_with_textures(track, blob, Some(&set)).expect("the PS2 circuit builds");
     }
     model.keep_nearest();
+    // A track file has no field for an open sea's passes, so the exporter leaves it out.
+    mesh::vex_sea::remove(&mut model);
     model
 }
 

@@ -232,7 +232,14 @@ pub(super) fn circuit_art(
         );
         return Ok(None);
     }
-    let model = circuit_model(archives, track, blob)?;
+    let mut model = circuit_model(archives, track, blob)?;
+    let sea = mesh::vex_sea::remove(&mut model);
+    if sea > 0 {
+        report.push(format!(
+            "art: the open sea ({sea} draw(s)) is not exported; a track file has no field for \
+             its passes"
+        ));
+    }
     let names = art::texture_names(blob)?;
     let mut out = art::from_model(&model, track, &names);
     for which in [PadPlate::Speedup, PadPlate::Weapon] {
