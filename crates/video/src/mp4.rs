@@ -26,9 +26,10 @@
 //!           stsz  SampleSizeBox          sample count, independently
 //! ```
 //!
-//! Every box not named above (`free`, `mdat`, `wide`, `edts`/`elst`, `ctts`,
-//! `stsc`, `stco`, `stss`, `dinf`, `smhd`, `vmhd`, `udta`, `mvhd`...) is
-//! skipped by size and never read. `edts`/`elst` in particular is present on
+//! [`video_samples`] reads `stsc` and `stco`, and [`video_timing`] reads
+//! `stss` and `ctts`. Every other box (`free`, `mdat`, `wide`, `edts`/`elst`,
+//! `dinf`, `smhd`, `vmhd`, `udta`, `mvhd`...) is skipped by size and never
+//! read. `edts`/`elst` in particular is present on
 //! every track of every file measured (an edit list trimming one video frame
 //! of decoder pre-roll on `intro.mp4`'s two tracks) and is left alone
 //! deliberately: what [`Header`] reports is the *media* duration `mdhd`
@@ -719,6 +720,75 @@ pub fn video_samples(blob: &[u8]) -> Result<VideoSamples, Error> {
         avcc,
         samples: ranges_of(blob, &stbl)?,
     })
+}
+
+/// Which of the video track's samples a decoder can start at, and when each is
+/// shown; both in [`video_samples`]'s decode order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VideoTiming {
+    /// A sync sample (`stss`, ISO/IEC 14496-12 §8.6.2). Every sample when the
+    /// track carries no `stss`.
+    pub sync: Vec<bool>,
+    /// Composition time in the track's timescale, counted from the earliest
+    /// one: the `stts` decode time plus the `ctts` offset (§8.6.1.3).
+    pub composition: Vec<u64>,
+}
+
+/// Reads the `vide` track's `stts`, `ctts` and `stss`.
+///
+/// # Errors
+///
+/// As [`parse`], plus [`Error::BoxTruncated`] for a table that does not fit its
+/// box or names a sample the track does not have.
+pub fn video_timing(blob: &[u8]) -> Result<VideoTiming, Error> {
+    let stbl = track_sample_table(blob, b"vide")?.ok_or(Error::NoVideoTrack)?;
+    let count = parse_stsz(blob, &find(blob, &stbl, b"stsz")?)?;
+    let (_, delta) = parse_stts(blob, &find(blob, &stbl, b"stts")?, *b"vide")?;
+    let mut times: Vec<i64> = (0..count).map(|i| i as i64 * i64::from(delta)).collect();
+    if let Ok(ctts) = find(blob, &stbl, b"ctts") {
+        add_composition_offsets(blob, &ctts, &mut times)?;
+    }
+    let first = times.iter().copied().min().unwrap_or(0);
+    let composition = times.into_iter().map(|t| (t - first) as u64).collect();
+
+    let sync = match find(blob, &stbl, b"stss") {
+        Err(_) => vec![true; count],
+        Ok(stss) => {
+            let body = &blob[stss.body_start..stss.body_end];
+            let mut sync = vec![false; count];
+            for i in 0..be32(body, 4, &stss)? as usize {
+                // 1-based sample numbers.
+                let number = be32(body, 8 + 4 * i, &stss)? as usize;
+                *number
+                    .checked_sub(1)
+                    .and_then(|at| sync.get_mut(at))
+                    .ok_or(Error::BoxTruncated { at: stss.start })? = true;
+            }
+            sync
+        }
+    };
+    Ok(VideoTiming { sync, composition })
+}
+
+/// Adds `ctts`'s run-length offsets to the decode times. The offsets are
+/// unsigned at version 0 and signed at version 1; reading both as signed holds
+/// for any offset a movie this long can carry.
+fn add_composition_offsets(blob: &[u8], ctts: &RawBox, times: &mut [i64]) -> Result<(), Error> {
+    let body = &blob[ctts.body_start..ctts.body_end];
+    let mut sample = 0usize;
+    for i in 0..be32(body, 4, ctts)? as usize {
+        let run = be32(body, 8 + 8 * i, ctts)? as usize;
+        let offset = be32(body, 12 + 8 * i, ctts)?.cast_signed();
+        let end = sample
+            .checked_add(run)
+            .filter(|&end| end <= times.len())
+            .ok_or(Error::BoxTruncated { at: ctts.start })?;
+        for time in &mut times[sample..end] {
+            *time += i64::from(offset);
+        }
+        sample = end;
+    }
+    Ok(())
 }
 
 /// The audio track's samples as a decoder takes them: one access unit's bytes
