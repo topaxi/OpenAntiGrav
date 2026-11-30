@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [2048]
-updated: 2026-11-16
+updated: 2026-11-30
 summary: "2048 race load is built; open: attract still, weapon-pad and first-load tip rows, cell panel, real Vita draw rate"
 size: S (60)
 difficulty: easy (60)
@@ -31,8 +31,9 @@ by drawing the box and meter over the ground with a `debug` loader line. What is
 4. Which loader step each `LoadingScreen_SetCeiling` caller is (this build's stages 1 to 3 stand for 0.75, 0.95, 0.98),
    `mode+0x188` (the divisor of the race manager's rate), and a real Vita's draw rate.
 5. **Restart and next race**: `0x8115f09a` (the `InGame Restart` and next-race path) calls `LoadingScreen_Start(4)` then
-   `SetRate(0.5)`; RACE AGAIN on a campaign event is not routed through the card hand-over, so it draws the box and
-   meter over the ground with no card.
+   `SetRate(0.5)`. Ours no longer loads on RACE AGAIN or RESTART RACE
+   ([endrace-screens](../../docs/ui/endrace-screens.md), "RACE AGAIN without a load"), so the original's restart load
+   screen is not shown there; NEXT RACE and the cases that still load draw the box and meter with no card.
 6. **The header's second line**: the original's card reads `OFFENSIVE WEAPONS ONLY` (a Queens Mall event with
    offensive weapons) where our front end's card, which this load draws, reads the kind word (`RACE`). A front-end card
    finding: which string the original puts there is unread.

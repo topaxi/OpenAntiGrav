@@ -412,6 +412,12 @@ same call. Carrying the finished race's world generator
 into the new one turns the end-menu tests red at tick 1; the restart tests stay green under it,
 because nothing has drawn from the generator by tick 1,500.
 
+**Open (none of these has been run):** RACE AGAIN and RESTART RACE in split screen; a resize between
+the finish and RACE AGAIN (the scene is resized, not loaded again); the web build in a browser
+(compile check only; it keeps a spare copy of the race's start where photo mode cannot); 2048's
+touch end-screen restart and its campaign event kept across it; RACE AGAIN on a tournament's last
+leg; a Zone or Speed Lap campaign cell run again after leaving the race for its medal.
+
 ## Measured-vs-chosen, in one table
 
 | Claim | Confidence | Basis |

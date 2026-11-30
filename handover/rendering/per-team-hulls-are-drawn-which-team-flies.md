@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-10-04
+updated: 2026-11-30
 summary: "Pulse roster seed is the race seed and the original reseeds per launch; the DLC case is static only"
 categories: [rendering, gameplay]
 ---
@@ -25,6 +25,6 @@ categories: [rendering, gameplay]
 ## Next Steps
 
 - To capture inside the draw, arm the breakpoint before Main Menu, or try PPSSPP's IR interpreter. `scripts/psp-team-roster.py` reads `g_race_session` `+0x3c` and each craft's `+0x370` after a load, memory reads only.
-- Whether `RESTART RACE` redraws the roster is not determined: run `psp-team-roster.py` before and after a restart.
+- Whether `RESTART RACE` redraws the roster is not determined: run `psp-team-roster.py` before and after a restart. The port keeps the field on RACE AGAIN and RESTART RACE (chosen, so no hull has to load); a redraw there would need every team's hull held or a reload.
 - A DLC-mounted live run would lift the seven-of-eleven claim off static.
 - The unlock filter (`Definition_IsUnlocked`) is not applied; it is assumed, not checked, that the caller's list holds only teams the player could race against. Check what `boot_shell.teams` filters before relying on that.
