@@ -209,8 +209,8 @@ impl Session {
         if !self.launched
             && matches!(self.stack.top(), Stage::Frontend(stage)
                 // `--measure-race-load` times the race path, not the boot
-                // sequence, and skips straight past it.
-                if stage.frontend.is_finished() || self.load_probe.is_some() || self.demo.cli.is_some() || self.benchmark.cli.is_some())
+                // sequence, and skips straight past it; `--replay-png` goes to its file.
+                if stage.frontend.is_finished() || self.load_probe.is_some() || self.demo.cli.is_some() || self.benchmark.cli.is_some() || self.shot_cli.is_some())
         {
             self.launched = true;
             debug!("{}: opening the menus", frontend::states::LAUNCH_GAME);
