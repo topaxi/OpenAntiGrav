@@ -50,6 +50,10 @@ fn autopiloted_hd_race() -> Option<race::Race> {
     let loaded = race::load(&race::Options {
         source: image.display().to_string(),
         mode: oag_race::Mode::SingleRace,
+        // Weapons off: both tests read the Results screen, and a weapon hit that destroys the
+        // autopilot ends the race without the line (`docs/gameplay/ai.md`, "Opponents raise a
+        // held Shield").
+        weapons_override: Some(false),
         ..race::Options::default()
     })
     .expect("loading the race");

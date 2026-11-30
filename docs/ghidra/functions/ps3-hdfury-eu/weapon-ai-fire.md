@@ -16,7 +16,8 @@ of Pulse's `use *= 5`, and an Eliminator-only "flip" block.
 | `0x000f9a18` | `WeaponAi_DecideFireOrAbsorb` | 80 |
 | `0x000f98b8` | `WeaponAi_ScanTraffic` | 80 |
 | `0x000fa210` | `WeaponAi_Construct` | 80 |
-| `0x000fa140` | `WeaponAi_BiasAbsorbByDistance_q` | 55 |
+| `0x000fa140` | `WeaponAi_BiasAbsorbByShield` (was `WeaponAi_BiasAbsorbByDistance_q`, 55; [read 2026-11-30](#the-per-weapon-setups-and-the-shield-read-2026-11-30)) | 85 |
+| `0x000d1940` | `Ship_Shield` | 75 |
 | `0x008c175c` | `g_weapon_ai_rate` | 85 |
 | `0x008c1770` | `g_weapon_ai_rate_eliminator` | 85 |
 
@@ -74,8 +75,8 @@ an unassigned bucket; it has its own simpler law, not read for the odds):
   `dt` per step while holding; Pulse's `+0x2c`.
 - A 13-way jump table (`0x000fbd90 .. 0x000fc06c`) sets the direction flags `+0x64 / +0x65 /
   +0x6c`, the nearest gaps `+0x50 / +0x54` and the skill indices `+0x48 / +0x4c` per weapon id
-  (with `WeaponAi_BiasAbsorbByDistance_q`, `0x000fa140`, adding `1..4` to `+0x48` by a distance
-  tier, Pulse's `WeaponAi_BiasAbsorbByShield`-shaped step), then falls into the common tail
+  (with `WeaponAi_BiasAbsorbByShield`, `0x000fa140`, adding `1..4` to `+0x48` by the shield
+  tier, Pulse's step; [read 2026-11-30](#the-per-weapon-setups-and-the-shield-read-2026-11-30)), then falls into the common tail
   `bl 0x000f9a18`. These per-weapon setups were **not diffed case by case** against Pulse's
   `WeaponAi_Score*` functions: the stores are the same fields, so this page treats them as
   **assumed Pulse's, setup unread** (confidence 50).
@@ -199,7 +200,7 @@ toward the craft behind, by the numbers and the controller byte) is a hypothesis
 | --- | --- | --- | --- |
 | Gates `0.8` s / `0.2` s, window `0..150` ahead / `-200..0` behind, `3.0` s wait (decremented by `dt` in `Update`) | yes | yes, same constants and decrement | same |
 | `0.25` s gate, never reset, decision every step | yes | yes (`0x000fb928`) | same |
-| Per-weapon direction flags and skill indices | `WeaponAi_Score*` | same fields set by a jump table | assumed same, **setup unread** |
+| Per-weapon direction flags and skill indices | `WeaponAi_Score*` | same fields set by a second jump table | same, shifted by `0x14` ([read 2026-11-30](#the-per-weapon-setups-and-the-shield-read-2026-11-30)) |
 | Rate tables | `0.0005 .. 0.05`, Eliminator `0.001 .. 0.1` | same five floats each | same |
 | Skill index clamp `0..4`, fire floor `1` in mode 8 | yes | yes | same |
 | "Long way" product `1/((1/a)/b)` | yes | yes | same |
@@ -281,3 +282,69 @@ second) and `f1` (`dt`). That settles the cadence and `dt = 1/60` (70 to 90) and
 question. Reading `0x000fa210`'s registry hit under the watchpoint would settle the
 `RaceManager + 6240` provenance, and the first call's `stats + 0xc4` settles `DATA00` versus
 `DATA02`.
+
+## The per-weapon setups and the Shield, read 2026-11-30
+
+Lane `ai-shield-fire`, `llvm-objdump` of `0x000fbd40..0x000fc450` with the two
+jump tables decoded from the ELF (TOC `0x8ad4d8`). Static; corrects the
+"setup unread" row above.
+
+**Two tables, not one.** The first (`0x000fbd90`, through TOC `-16448`) maps the
+held id (`*(self+8)+0x204`) to the row at `+0x24`: `3 -> 5`, `4 -> 3`,
+`5 -> 4`, `8 -> 9`, `9 -> 8`, the rest unchanged; Pulse's
+`WeaponAi_RowForWeapon` entry for entry. The second (`0x000fbf78`, TOC
+`-16444`) switches on that row after the per-step resets at
+`0x000fbdd4..0x000fbe08` (`+0x48`, `+0x4c`, `+0x50`, `+0x54`, `+0x64`,
+`+0x65`, `+0x6c`, `+0x70`, `+0x74`; **not** `+0x58` or `+0x60`):
+
+| Row | Case | What it sets | Pulse's |
+| --- | --- | --- | --- |
+| 0, 1, 5, 7, 10, 11, 12 | `0x000fbfac` | ahead, aimed; the shield tiers and the forward terms on `+0x48`/`+0x4c` | `WeaponAi_ScoreForwardWeapon` |
+| 2 | `0x000fc1f8` | ahead; the forward case with the Quake's coin flip | the same |
+| 3 | `0x000fc134` | ahead and behind; tiers; `+0x4c = 3`, or `2` with `0 < +0x70 < 300` | `WeaponAi_ScoreTurbo` (`+0x5c` there) |
+| **4** | **`0x000fc198`** | **ahead and behind; tiers; `+0x4c = 2` if `+0x60 != 0` or `+0x58 != 0`, else left `0`** | **`WeaponAi_ScoreShield`** (`+0x4c`/`+0x44` there) |
+| 6 | `0x000fc128` | `+0x48 = 3` | the Autopilot's default arm |
+| 8, 9 | `0x000fc09c` | behind; tiers; `+0x4c = 1`, `+2` on `+0x60 == 1`, ... | `WeaponAi_ScoreBomb`/`ScoreMine` |
+
+Every field is Pulse's shifted by `0x14` (`+0x44 -> +0x58`, `+0x4c -> +0x60`,
+`+0x5c -> +0x70`), so **HD's Shield setup is Pulse's** (confidence 85: case
+`0x000fc198` read whole, `0x000fc1d4 lwz 0,96(31)` / `0x000fc1e0 lwz 0,88(31)` /
+`0x000fc1ec li 0,2; stw 0,76(31)`).
+
+**The tier step is the shield, not a distance.** The cases inline it, and
+`0x000fa140` is the same code as a function: `bl 0x000d1940` on the craft, then
+`> 80` none, `> 60` `+1`, `> 40` `+2`, `> 20` `+3`, else `+4` on `+0x48`
+(TOC `-16524` `80.0`, `-16520` `60.0`, `0x42200000` `40.0` built inline,
+`-16516` `20.0`). `0x000d1940` returns `craft+0x5fa0`, the shield pool
+([hud-readouts.md](hud-readouts.md)), or another value in modes above `0xf`
+with `craft+0x628c` not `0` or `2` (not read). Hence `WeaponAi_BiasAbsorbByShield`
+at 85 and `Ship_Shield` at 75.
+
+**`+0x58` and `+0x60` are never written either.** No store at those offsets off
+the object in `0x000f9000..0x000fd000` (the two hits, `0x000fc4a8` and
+`0x000fcc94`, are the `WeaponAIStats` loader's `1.0` defaults into the stats
+object); the constructor `0x000fa400` (called from `0x000ba6f8` on 128 bytes of
+`FwMemAllocator_AllocateDefault`, `0x00392790`) writes neither. Whether that
+allocator zero-fills is not read. So HD's raise rides on stale heap as Pulse's
+does; **not measured on HD** (no memory readout taken), the port takes Pulse's
+live reading (index `2`), **inherited from Pulse**. With HD's `k = 0.5` an HD
+opponent raises a held Shield half as often a tick as a Pulse one.
+
+**The Eliminator flip block** excludes only the Bomb and the Mine, so in an HD
+Eliminator a passed Shield roll could be diverted to it. Not checked: no
+opponent was granted a Shield in 24 seeded HD Eliminators on this port
+(`opponent_fire_ground_truth::sweep_opponent_shields`), so it does not arise
+there today.
+
+**Measured on this port** (same sweep, HD, the original driver, seeds 1 to 24,
+two minutes of a single race, player parked): a median **4** Shields raised a
+race (0 before), 76.6 s of craft-time holding one, opponents' mean shield 86.4
+to 86.2 per lap and 83.1 to 76.5 at the end (an absorbed Shield paid energy).
+Table: [`ai.md`](../../../gameplay/ai.md#opponents-raise-a-held-shield). `hd_eliminator_hud_ground_truth::sweep_race_length`: median
+end 32,720 ticks, 11 laps, per-lap shield 81.7, end-of-run shield 74.9, before
+and after alike.
+
+**2048 and Omega: not checked.** Their per-weapon setups were not read in this
+lane (both executables are on the bridge: Omega `WeaponAi_Update` `0x01321000`,
+2048 near `0x811d59b0`); the Shield is wired there by inheritance from HD, and
+the check is open in its handover thread.

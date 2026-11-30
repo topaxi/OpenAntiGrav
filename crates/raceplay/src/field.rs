@@ -1024,11 +1024,12 @@ impl Race {
                 self.core.sim.original_ai_contacts(slot, &evaluated.wall);
             }
             // **An opponent's hull sounds too**, on its own 0.8-second re-arm
-            // and off its own emitter. `shielded` is `false` because nothing
-            // hands an opponent a Shield yet - the same gap the shell bulge
-            // below records - so the silent branch is unreachable here rather
-            // than suppressed.
-            self.core.sim.raise_wall_cue(slot, &evaluated.wall, false);
+            // and off its own emitter, silent under its running Shield as the
+            // player's is.
+            let shielded = self.core.sim.world.ships[slot].physics.shield_pickup_timer > 0.0;
+            self.core
+                .sim
+                .raise_wall_cue(slot, &evaluated.wall, shielded);
             // The wall counters, on the same footing as the roll ones below:
             // bookkeeping, outside `state_hash`, and the only thing in this
             // project that can see the standard an Ace is held to - lapping
@@ -1062,10 +1063,8 @@ impl Race {
                 self.core.sim.rolls_spent[slot] +=
                     handling.roll_cost * 0.01 * handling.dimensions.shield;
             }
-            // The same shell bulge slot 0 gets in `tick`. Nothing hands an
-            // opponent a Shield yet - the AI has no fire decision for one - so
-            // this is unreachable today and is here because the alternative is a
-            // rival shield that silently has no visual the day it arrives.
+            // The same shell bulge slot 0 gets in `tick`, on an opponent's
+            // raised Shield (`oag_ai::weapon_ai::Setup::Shield`).
             #[cfg(feature = "view")]
             if evaluated.shield.absorbed {
                 crate::stage::stage!(self).shield_hit(&self.core, slot);
