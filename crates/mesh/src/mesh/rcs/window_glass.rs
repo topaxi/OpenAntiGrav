@@ -22,6 +22,12 @@
 //! declared by none of the material's twelve fragment blocks, which [`picture`] answers
 //! for `skin::picks`. [`Mode::flags`] ride `tint.y` and `tint.z` of the entry.
 //!
+//! **`glass_reflect_opacity` is a blended window over the interior behind it** (lightmapped
+//! block `@0x40b0` and vertex-lit `@0xc260` on Chenghou Project; Vineta K and `03_track` resolve
+//! to the same combine): `rgb = fog(light * T.rgb + (1 - T.a) * reflection) / 2`, alpha `T.a`,
+//! drawn `SrcAlpha`/`OneMinusSrcAlpha`, with `T` the texture at `Texture1`. No specular, glow or
+//! weight parameter. `glass_reflect_opacity_normal` is another file and is not tagged.
+//!
 //! **`glass_2nduv_reflect_glow` is an opaque reflective window** (blocks #5 `@0x4380`, lightmapped,
 //! and #21 `@0xc900`, traced on Chenghou Project): `rgb = fog(light * T.rgb + glow * (1 - G) +
 //! (1 - T.a) * reflection) / 2`, alpha 1, no specular, with `T` the window picture at unit 1
@@ -93,7 +99,9 @@ enum Mode {
     /// `glass_texture_customr`: the lit picture times `a`, the specular and the reflection
     /// times `1 - a`.
     Pane,
-    /// `glass_2nduv_reflect_glow`: opaque, the reflection times `1 - a` added to the lit picture.
+    /// `glass_2nduv_reflect_glow` and `glass_reflect_opacity`: the reflection times `1 - a`
+    /// added to the lit picture. The material's own blend state says whether `a` also shows
+    /// what is behind.
     Reflective,
     /// `ds_booth_glass`: opaque, the reflection times `a` added to the lit picture.
     Gated,
@@ -155,6 +163,14 @@ const FAMILIES: &[Row] = &[
         weight: Some(0xab31_c2b1),
         picture: Some(TEXTURE1),
         mode: Mode::Pane,
+        glow: None,
+        specular: None,
+    },
+    Row {
+        family: "glass_reflect_opacity",
+        weight: None,
+        picture: Some(TEXTURE1),
+        mode: Mode::Reflective,
         glow: None,
         specular: None,
     },
