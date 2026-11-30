@@ -128,6 +128,10 @@ pub const LOCK_GAP_RATIO: f32 = 1.4;
 /// `x * (1/3.6)` and `x / 3.6` differ in `f32`.
 pub const KMH_TO_UNITS_PER_SECOND: f32 = f32::from_bits(0x3e8e_38e4);
 
+/// The factor of the speed step HD's, Omega's and 2048's `Missile_Update` end on
+/// (`0x3e8e2eb2`; not `1.0 / 3.6`).
+pub const SPEED_STEP_UNITS_PER_KMH: f32 = 0.2777;
+
 /// The divisor the original's surface-contact path uses, as a divide. See
 /// [`KMH_TO_UNITS_PER_SECOND`].
 pub const KMH_PER_UNIT_PER_SECOND: f32 = 3.6;

@@ -549,8 +549,9 @@ pub enum FloorArms {
     /// `(ride point - start) / dt` raw, with no rescale; the Plasma's sweep arm only moves.
     SteerToRidePoint,
     /// HD's, and Omega's and 2048's own. The Rocket's, Missile's and Plasma's probe arms turn the
-    /// velocity parallel to the floor, and the Rocket and the Plasma re-pin their speed on every
-    /// arm. Their travel sweeps end on a wall class and run no floor arm at all; the Missile's
+    /// velocity parallel to the floor, and all three re-pin their speed on every arm (the
+    /// Missile's speed step reads the ramp after the tick,
+    /// `docs/ghidra/functions/ps3-hdfury-eu/open-air-arms.md`, "The speed step"). Their travel sweeps end on a wall class and run no floor arm at all; the Missile's
     /// only moves; the Shuriken's two arms write `(ride point - start) / dt` raw (HD's and its
     /// lineage build none).
     /// `docs/ghidra/functions/ps3-hdfury-eu/projectile-floor-arms.md`.
