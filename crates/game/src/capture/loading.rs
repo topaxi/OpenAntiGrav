@@ -55,8 +55,8 @@ pub struct LoadingOptions {
     pub track: Option<crate::loading::TrackLoading>,
     /// The title's `Title`-role face, when it has one.
     pub title_font: Option<oag_ui::font::Atlas>,
-    /// The card the race was launched from, drawn behind the box on a title that does.
-    pub card: Option<oag_ui::frontend::LaunchedCard>,
+    /// The launched event's card or the attract demo's still, on a title that draws one.
+    pub backdrop: crate::loading::LoadBackdrop,
     /// Which adapter to draw with, from `[graphics] renderer`.
     pub renderer: oag_display::display::Renderer,
     /// The shape the game is drawn in, from `[display] aspect`.
@@ -109,9 +109,6 @@ pub fn loading(
         screen.feature_slot()
     );
     screen.set_safe_area(options.safe_area);
-    if let Some(card) = options.card.clone() {
-        screen.set_card(card, assets.game_tips.as_ref(), options.draw);
-    }
     screen.set_load_stage(options.progress.load_stage);
     // The title's sheet, or the one with the track's own picture under it.
     let own_sheet = options.track.as_ref().and_then(|track| track.sheet(assets));
@@ -121,6 +118,17 @@ pub fn loading(
         }
         screen.apply_track(track, own_sheet.as_ref().map(|(_, rect)| *rect));
     }
+    // The feature illustration's own sheet where the title ships one, exactly
+    // as `Stage::loading` and `Stage::race_loading` choose - `Draw::Sprite`
+    // addresses whichever sheet the renderer was built with, so a capture given
+    // the front end's would draw the loading screen's picture from the wrong
+    // atlas and silently miss it.
+    let sheet = own_sheet
+        .as_ref()
+        .map(|(sheet, _)| sheet)
+        .or(assets.art.as_ref().map(|art| &art.sheet))
+        .unwrap_or(sprites);
+    screen.set_backdrop(options.backdrop.clone(), assets, sheet, options.draw);
     screen.set_surface_aspect(
         oag_display::display::viewport((options.size.0, options.size.1), options.aspect).2
             / oag_display::display::viewport((options.size.0, options.size.1), options.aspect).3,
@@ -176,16 +184,6 @@ pub fn loading(
     // and eliding through the atlas that will draw it, and `Renderer` owns
     // rather than borrows one.
     let atlas = font.clone();
-    // The feature illustration's own sheet where the title ships one, exactly
-    // as `Stage::loading` and `Stage::race_loading` choose - `Draw::Sprite`
-    // addresses whichever sheet the renderer was built with, so a capture given
-    // the front end's would draw the loading screen's picture from the wrong
-    // atlas and silently miss it.
-    let sprites = own_sheet
-        .as_ref()
-        .map(|(sheet, _)| sheet)
-        .or(assets.art.as_ref().map(|art| &art.sheet))
-        .unwrap_or(sprites);
     // The mode icon: the clip the window's stage plays, opened here whole and
     // read at the frame the screen is on. A clip that will not open is said
     // so and the panel stays empty, as in the window.
@@ -196,7 +194,7 @@ pub fn loading(
         format,
         clip.and_then(crate::loading::icon::format),
         font,
-        sprites,
+        sheet,
     )?;
     if let Some(clip) = clip.filter(|clip| crate::loading::icon::format(clip).is_some()) {
         match crate::loading::icon::open(clip) {

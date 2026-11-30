@@ -238,7 +238,7 @@ fn the_launched_events_card_is_behind_the_box_with_a_game_tip_from_the_races_lis
         .unwrap();
     assert!(
         oag_2048::tips::TIPS
-            .candidates(oag_title::loading::TipClass::Race)
+            .candidates(oag_title::loading::TipClass::Race, 0)
             .contains(&(row as u8)),
         "row {row} is not on a race's list"
     );

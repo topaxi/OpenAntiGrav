@@ -216,6 +216,8 @@ pub struct Screen {
     mode_icon: bool,
     /// The launched event's card behind the box, on a title that races from one. See [`card`].
     card: Option<card::CardBackdrop>,
+    /// The attract demo's still, as its rectangle in the sheet. See [`LoadBackdrop`].
+    demo_still: Option<[f32; 4]>,
     /// The bar's stage-driven fill, on a title whose loader drives it. `None`
     /// keeps the time estimate. See [`fill::Fill`].
     fill: Option<fill::Fill>,
@@ -335,6 +337,7 @@ impl Screen {
             mode_icon: false,
             fill: assets.progression.map(fill::Fill::new),
             card: None,
+            demo_still: None,
             layouts: assets.layout.clone(),
             layout_strings: assets.layout_strings.clone(),
             mode_name: mode.and_then(feature::mode_name),
@@ -782,6 +785,7 @@ pub use track::TrackLoading;
 use wording::{counted, counts, estimated_fraction, fraction, heading, percentage, step_line};
 
 mod card;
+pub use card::LoadBackdrop;
 #[cfg(test)]
 mod deck_tests;
 mod fill;

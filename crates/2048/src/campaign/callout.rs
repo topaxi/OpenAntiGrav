@@ -116,6 +116,39 @@ pub fn law(bits: i64, pads: i64, elimination: bool, disabled: bool) -> Callout {
     }
 }
 
+/// `m_activeWeaponPads` as the original reads it off `event`, with
+/// `m_bDisableWeapons`: the authored field, else the constructor's value, which is
+/// [`DEFAULT_PADS`] for `GameMode_ArcadeRace` and `GameMode_EliminatorRace` and `0` for
+/// `GameModeBase` itself (`GameModeBase_Construct`, `0x812afd9e`), which the Zone and
+/// Speed Lap classes keep.
+fn authored_pads(document: &Document, event: &Event) -> (i64, bool) {
+    let instance = document.instance(event.instance_id);
+    let default = match event.typedef_id {
+        typedef::RACE_B | typedef::ELIMINATION => DEFAULT_PADS,
+        _ => 0,
+    };
+    let pads = instance
+        .and_then(|instance| instance.field("M_ACTIVEWEAPONPADS"))
+        .and_then(Field::int)
+        .unwrap_or(default);
+    let disabled = event.typedef_id == typedef::RACE_B
+        && instance
+            .and_then(|instance| instance.field("M_BDISABLEWEAPONS"))
+            .and_then(Field::bool)
+            .unwrap_or(false);
+    (pads, disabled)
+}
+
+/// The event's active weapon pads while weapons are on, `0` when it turns them off: what
+/// the race load's game tip pick tests (`GameTip_Pick`, `0x8106ce84`).
+#[must_use]
+pub fn active_pads(document: &Document, event: &Event) -> u8 {
+    match authored_pads(document, event) {
+        (_, true) => 0,
+        (pads, false) => u8::try_from(pads & 0b1111).unwrap_or(0),
+    }
+}
+
 /// The callout for `event`, `None` when the card has no callout item at all:
 /// the original skips a Zone event and a Speed Lap event (`+0x190` of `0` or
 /// `3`) before it asks.
@@ -126,21 +159,13 @@ pub fn for_event(document: &Document, event: &Event) -> Option<Callout> {
         typedef::ELIMINATION => true,
         _ => return None,
     };
-    let instance = document.instance(event.instance_id)?;
+    document.instance(event.instance_id)?;
     let bits = event
         .weapon_set
         .and_then(|reference| weapon_set_for(document, reference))
         .and_then(|set| set.available_bits)
         .unwrap_or(DEFAULT_BITS);
-    let pads = instance
-        .field("M_ACTIVEWEAPONPADS")
-        .and_then(Field::int)
-        .unwrap_or(DEFAULT_PADS);
-    let disabled = event.typedef_id == typedef::RACE_B
-        && instance
-            .field("M_BDISABLEWEAPONS")
-            .and_then(Field::bool)
-            .unwrap_or(false);
+    let (pads, disabled) = authored_pads(document, event);
     Some(law(bits, pads, elimination, disabled))
 }
 

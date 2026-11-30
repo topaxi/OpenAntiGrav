@@ -141,6 +141,20 @@ fn load_hd_selection(
     })
 }
 
+/// The pictures of the race load that no screen names: the game tips' (`oag_title::loading::GameTips`)
+/// and the attract demo's still. Asked for by name, so they are in the sheet the load draws from.
+pub(super) fn race_load_textures(loading: Option<&oag_title::Loading>) -> Vec<String> {
+    let Some(loading) = loading else {
+        return Vec::new();
+    };
+    let mut out: Vec<String> = loading.demo_still.map(str::to_string).into_iter().collect();
+    if let Some(tips) = loading.game_tips {
+        out.extend(tips.rows.iter().map(|row| tips.entry(row.texture)));
+        out.push(tips.entry(tips.question_mark));
+    }
+    out
+}
+
 /// Every team's own `FE\Logo.gtf`, every model's own thumbnail and the
 /// cursor ring, for a source whose ship screen draws them - asked for by
 /// name alongside what the screens name, since the `Logo` widget authors no
