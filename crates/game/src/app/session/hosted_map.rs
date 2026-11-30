@@ -28,9 +28,11 @@ use crate::app::stage::Stage;
 use super::Session;
 use super::menus::combine_variant;
 
-/// The map an event was launched from, kept while its race runs.
+/// The map an event was launched from, kept while its race runs. The front end alone: a
+/// renderer holds the whole sprite sheet again on the GPU (3976 by 8092 on 2048, 129 MB),
+/// so one is built when the map comes back.
 pub(crate) struct ParkedMap {
-    stage: Box<FrontendStage>,
+    frontend: Box<Frontend>,
     /// It stood over the campaign screen (Omega's chooser), which is opened under it again.
     over_screen: bool,
 }
@@ -55,6 +57,16 @@ impl Session {
         )
         .0;
         let frontend = seed.open(&self.records, &title_name, &options.source, craft);
+        let Some(stage) = self.map_stage(frontend) else {
+            return;
+        };
+        debug!("{}: opening the campaign map", shell.title.name);
+        self.stack.push(Stage::Frontend(stage), None);
+    }
+
+    /// A stage drawing `frontend`'s map over the menus.
+    fn map_stage(&self, frontend: Frontend) -> Option<Box<FrontendStage>> {
+        let shell = self.shell.as_ref()?;
         let mut renderer = match crate::render::Renderer::new(
             &self.gpu.device,
             &self.gpu.queue,
@@ -66,7 +78,7 @@ impl Session {
             Ok(renderer) => renderer,
             Err(error) => {
                 warn!("cannot show the campaign map: {error:#}");
-                return;
+                return None;
             }
         };
         renderer.set_space(shell.space);
@@ -85,17 +97,22 @@ impl Session {
             shell.title_font.clone(),
             shell.buttons_font.clone(),
         );
-        debug!("{}: opening the campaign map", shell.title.name);
-        self.stack.push(
-            Stage::Frontend(Box::new(FrontendStage::hosted(renderer, frontend))),
+        // The tile labels' face, on a title whose front end names one.
+        boot::fonts::install_boot_face(
+            &mut renderer,
+            &self.gpu.device,
+            &self.gpu.queue,
+            shell.menu_skin,
             None,
+            shell.label_face.as_ref(),
         );
+        Some(Box::new(FrontendStage::hosted(renderer, frontend)))
     }
 
-    /// Keeps `gone`, a stage just taken off the screen, if it is a map an event was launched
-    /// from. Its movies are dropped; the map draws none.
+    /// Keeps the front end of `gone`, a stage just taken off the screen, if it is a map an
+    /// event was launched from.
     pub(crate) fn park_campaign_map(&mut self, gone: Stage, over_screen: bool) {
-        let Stage::Frontend(mut stage) = gone else {
+        let Stage::Frontend(stage) = gone else {
             return;
         };
         if !stage.frontend.is_finished()
@@ -106,11 +123,10 @@ impl Session {
         {
             return;
         }
-        stage.feed = None;
-        stage.pending.clear();
-        stage.held_backdrop = None;
-        stage.backdrop_in_planes = false;
-        self.parked_map = Some(ParkedMap { stage, over_screen });
+        self.parked_map = Some(ParkedMap {
+            frontend: Box::new(stage.frontend),
+            over_screen,
+        });
     }
 
     /// Pushes the parked map over the menus just opened, on the event last raced and with the
@@ -118,7 +134,7 @@ impl Session {
     /// leaves the menus.
     pub(crate) fn show_campaign_map(&mut self) {
         let Some(ParkedMap {
-            mut stage,
+            mut frontend,
             over_screen,
         }) = self.parked_map.take()
         else {
@@ -135,8 +151,34 @@ impl Session {
         if over_screen {
             self.open_campaign();
         }
-        stage.frontend.return_to_map();
-        self.refresh_map_progress(&mut stage.frontend, title, platform);
+        frontend.return_to_map();
+        self.refresh_map_progress(&mut frontend, title, platform);
+        // A front end that is the player's whole one (2048's) takes SCREEN SIZE and the
+        // Select Team hull itself, as at boot (`Session::finish_loading`).
+        let touch = title
+            .front_end
+            .and_then(|front_end| front_end.touch_shell());
+        if touch.is_some()
+            && let Some(area) = title.hud_art.safe_area
+        {
+            frontend.set_screen_size(area.value, self.settings.graphics.hud_safe_area);
+        }
+        let hull = self
+            .race_options
+            .as_ref()
+            .zip(touch.and_then(|touch| touch.team_model_origin))
+            .map(|(options, origin)| {
+                crate::team_hull::TeamHull::new(
+                    options.source.clone(),
+                    options.dlc.clone(),
+                    title.race.ship_dir,
+                    origin,
+                )
+            });
+        let Some(mut stage) = self.map_stage(*frontend) else {
+            return;
+        };
+        stage.team_hull = hull;
         debug!("{}: back on the campaign map", title.name);
         self.stack.push(Stage::Frontend(stage), None);
     }
