@@ -102,6 +102,15 @@ pub enum TipClass {
     TimeTrial,
 }
 
+/// The row an event of one button shape adds in its class's place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShapeRow {
+    /// The event's button shape.
+    pub shape: i64,
+    /// The row added.
+    pub row: u8,
+}
+
 /// The tip rows an event adds when its active weapon pads hold any of `pads`' bits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PadRows {
@@ -129,6 +138,10 @@ pub struct GameTips {
     pub pad_rows: &'static [PadRows],
     /// The row of each class, in [`TipClass`] order: race, zone, combat, speed lap, time trial.
     pub class_rows: [u8; 5],
+    /// The button shapes whose own row replaces the class's.
+    pub shape_rows: &'static [ShapeRow],
+    /// The button shapes that make a timed event a speed lap; any other is a time trial.
+    pub speed_lap_shapes: &'static [i64],
     /// The extra row a combat event draws from.
     pub combat_row: u8,
     /// The row an offline event draws from.
@@ -136,11 +149,21 @@ pub struct GameTips {
 }
 
 impl GameTips {
-    /// The rows the pick draws from for an event of `class`, in the executable's order.
-    /// `active_pads` is the event's active weapon pads while weapons are on, `0` when they
-    /// are off.
+    /// The class of a timed event (a speed lap or a time trial) of button shape `shape`.
     #[must_use]
-    pub fn candidates(&self, class: TipClass, active_pads: u8) -> Vec<u8> {
+    pub fn timed_class(&self, shape: Option<i64>) -> TipClass {
+        if shape.is_some_and(|shape| self.speed_lap_shapes.contains(&shape)) {
+            TipClass::SpeedLap
+        } else {
+            TipClass::TimeTrial
+        }
+    }
+
+    /// The rows the pick draws from for an event of `class` and button shape `shape`, in the
+    /// executable's order, its own row last. `active_pads` is the event's active weapon pads
+    /// while weapons are on, `0` when they are off.
+    #[must_use]
+    pub fn candidates(&self, class: TipClass, shape: Option<i64>, active_pads: u8) -> Vec<u8> {
         let mut rows = self.always.to_vec();
         for added in self.pad_rows {
             if active_pads & added.pads != 0 {
@@ -151,7 +174,12 @@ impl GameTips {
             rows.push(self.combat_row);
         }
         rows.push(self.offline_row);
-        rows.push(self.class_rows[class as usize]);
+        rows.push(
+            self.shape_rows
+                .iter()
+                .find(|own| Some(own.shape) == shape)
+                .map_or(self.class_rows[class as usize], |own| own.row),
+        );
         rows
     }
 
