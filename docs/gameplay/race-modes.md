@@ -1449,6 +1449,12 @@ onward) scored as one event:
   no page to read; their per-place points are unmeasured and inherit Pulse's
   table (**checked, applies**, not separately measured). The carry across legs
   was already right (two-leg live run, 14/11/8 totals after leg 2).
+- **Every leg races the first leg's teams.** Measured on Pulse PSP
+  ([grid.md](../ghidra/functions/psp-pulse-usa/grid.md#a-tournament-keeps-its-field-measured-2026-11-30),
+  90): the next leg's roster is drawn from the finished leg's roster seed, so a
+  team keeps its slot and its points. The original also re-grids the opponents
+  by total points, player last; **not ported**. Other titles inherit the kept
+  field.
 - **A leg advances when the player picks `Race Again`'s mid-tournament
   sibling, `ER_NEXT_RACE`**, offered on `EndRace Menu` for every leg but
   the last (`endrace-screens.md`) - `Session::advance_tournament_leg`
