@@ -470,7 +470,7 @@ library test binary's prologues (bytes, x86-64):
 | `Timeline::open_within` | 339,112 | 79,576 |
 | `Race::start` | 360,696 | 240,056 |
 | `Viewer::open` | 140,920 | 76,256 |
-| `tests::shared_half::the_text_of_a_snapshot_reads_the_shared_half` | 805,240 | under 300,000 |
+| `tests::shared_half::the_text_of_a_snapshot_reads_the_shared_half` | 805,240 | 296,360 |
 
 Headroom, measured with `RUST_MIN_STACK` over the `quick` build with the workspace's unified
 features: all 1,695 `oag-raceplay` library tests pass on 1.5 MiB; on 1.25 MiB the `shared_half`
