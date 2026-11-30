@@ -83,20 +83,28 @@ const COUNTDOWN_ENDING_IN_ONE: &[Rect] = &[
     [453.5, 1.5, 12.6, 33.3],
 ];
 
+/// The rect and the texels `(u, v, width, height)` of three glyphs of the same list: the lap `1`
+/// and the speed `0` of the `HUD` face and the `C` of `CURRENT` in `HUDSmall`.
+const TEXELS: &[(Rect, [f32; 4])] = &[
+    ([-2.0, 230.0, 14.0, 37.0], [205.5, 5.5, 15.0, 38.0]),
+    ([431.5, 206.5, 28.8, 33.3], [172.5, 5.5, 33.0, 38.0]),
+    ([1.0, -4.0, 12.0, 18.0], [45.5, 22.5, 13.0, 19.0]),
+];
+
 fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
     let instance = wgpu::Instance::default();
     let adapter = oag_gpu::test_adapter::request(&instance)?;
     pollster::block_on(adapter.request_device(&Default::default())).ok()
 }
 
-/// The text quads of one HUD frame showing the clocks given in seconds.
+/// The text quads `(rect, uv)` of one HUD frame showing the clocks given in seconds.
 fn quads(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     overlay: &mut Overlay,
     current_s: f32,
     countdown_s: f32,
-) -> Vec<Rect> {
+) -> Vec<(Rect, [f32; 4])> {
     let mut readout = Readout::blank();
     readout.lap = 1;
     readout.laps = 3;
@@ -133,22 +141,24 @@ fn quads(
         (0.0, 0.0, 480.0, 272.0),
     );
     queue.submit(Some(encoder.finish()));
-    let mut out = overlay.values.text_rects();
-    out.extend(overlay.captions.text_rects());
+    let mut out = overlay.values.text_quads();
+    out.extend(overlay.captions.text_quads());
     out
 }
 
+fn near(a: &[f32; 4], b: &[f32; 4]) -> bool {
+    a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.05)
+}
+
 /// Every expected quad is drawn, to a twentieth of a pixel.
-fn assert_drawn(drawn: &[Rect], expected: &[Rect]) {
+fn assert_drawn(drawn: &[(Rect, [f32; 4])], expected: &[Rect]) {
     for want in expected {
         assert!(
-            drawn
-                .iter()
-                .any(|got| got.iter().zip(want).all(|(a, b)| (a - b).abs() < 0.05)),
+            drawn.iter().any(|(got, _)| near(got, want)),
             "no quad at {want:?}; drawn near it: {:?}",
             drawn
                 .iter()
-                .filter(|got| (got[0] - want[0]).abs() < 6.0 && (got[1] - want[1]).abs() < 6.0)
+                .filter(|(got, _)| (got[0] - want[0]).abs() < 6.0 && (got[1] - want[1]).abs() < 6.0)
                 .collect::<Vec<_>>()
         );
     }
@@ -184,6 +194,14 @@ fn the_time_trial_hud_draws_each_glyph_where_the_original_does() {
     assert_drawn(&drawn, COMMON);
     assert_drawn(&drawn, CAPTION);
     assert_drawn(&drawn, COUNTDOWN);
+    for (rect, texels) in TEXELS {
+        assert!(
+            drawn
+                .iter()
+                .any(|(got, uv)| near(got, rect) && near(uv, texels)),
+            "{rect:?} does not sample {texels:?}"
+        );
+    }
 
     let drawn = quads(&device, &queue, &mut overlay, 21.4, 166.1);
     assert_drawn(&drawn, COUNTDOWN_ENDING_IN_ONE);

@@ -1524,9 +1524,16 @@ ours' frame against the original's one glyph at a time over the Time Trial grid 
 | now playing (the one pair with the same song) | 0.02 | 0.06 | 0.00 | 0.01 |
 
 `5+`: the search ends at 5 px, the countdown strings ending in `1` stood 16 px off. `*`: one window, the 5 px wide
-second `.` of Vineta K's `0.00.00` over a near-white sky (its six neighbours in the string are within 0.23 px, and pens
-are cumulative). Windows the tool does not score (7 of Sol 2's `CURRENT` block) have the original's animated billboard
+second `.` of Vineta K's `0.00.00` over a near-white sky. Its quad is the original's (the draw list), its six
+neighbours in the string are within 0.23 px, and a plain pixel difference over both `.` windows is lowest 1 px up and
+left, so what is left there is at most 1 px of rasterisation on a 3 px dot, not layout. Windows the tool does not score (7 of Sol 2's `CURRENT` block) have the original's animated billboard
 behind them. No pickup is held in any of the twelve frames, so the pickup slot is not measured.
+
+**The HUD cells.** Mean grey difference over the four 120x48 corner cells of the twelve pairs, before to after: every
+cell of every pair fell, the mean of the means 12.56 to 7.66 (what is left is scenery behind the text and another
+song's name beside the lap counter). The two Zone pairs (`Zone_HUD.xml`) move with it: whole-frame mean grey 35.22 to
+35.05 and 34.54 to 34.00, their score, zone number and speed on the original's columns and the centred time where the
+law puts its own digits.
 
 **Other titles.** Pulse: its HUD keeps its own measured whole-pixel advances above; its `Hud_UpdateTimeCluster`
 (`0x0881c9d0`) writes the third clock's text with no ends-in-`1` test (checked, differs). HD, Omega, 2048: different
