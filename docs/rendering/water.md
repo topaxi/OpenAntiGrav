@@ -885,7 +885,7 @@ the place to start.
 
 | Surface | Today | Missing |
 | --- | --- | --- |
-| Pure open sea (`sea` nodes) | under `original`: the original's four passes as one sum (`pure_sea.wesl`); under `off`, the first layer held still; under `enhanced`, this project's own water ("Enhanced", "Pure's open sea") | `seareflect`, `seaweed`; ripple grain |
+| Pure open sea (`sea` nodes) | under every value but `off` and `enhanced`: the original's four passes as one sum (`pure_sea.wesl`); under `off`, the first layer held still; under `enhanced`, this project's own water ("Enhanced", "Pure's open sea") | `seareflect`, `seaweed`; ripple grain |
 | Pulse, Pure water textures | under `off` and `original`: the texture, with any authored texture-offset track; under `enhanced` (this project's own, see below): HD's sea law over a generated normal map on the listed sea textures | nothing known |
 | Pulse Vostok Reef caustics (PS2 disc) | under `original`: the pass (255 of 257 flagged batches; two under an animated node are left out), frame by the world clock; under `off`, nothing | a PCSX2 frame, the mesh fog |
 | HD `water_test_2`, `water_noref` | under `original`: the three scrolled taps through the chunk's frame, `water_test_2` lit vertex colour plus vertex colour times the sky reflection, `water_noref` the sky reflection times `a` (or `0.2 a + 0.4`) plus the generic glint (`mesh::rcs::water`, `PROGRAM_WATER`); under `off`, lit vertex colour or black plus fog | `water_noref`'s own glint (`sat(a * 0x697f57e3)`, power `0x2a2dc10b`) |
@@ -1281,40 +1281,7 @@ K's two listed textures are not the open sea**: the 21 draws they tag are the se
 sheets, which the original's rows show only from sections 7 to 24. Pulse PS2 embeds no names and resolves them through its texture set: Moa Therma's sea
 is found there too (12 / 4,775).
 
-### Pure's open sea
-
-2026-11-30, lane `pure-sea-enhanced`. `enhanced` draws the `sea` node ("Pure: the `sea` node")
-with the law above instead of the original's four passes, on both circuits that have one. The node
-is found by its own texture slot (`mesh::vex_water::enhanced_sea`), not by a texture name, so no
-title list changes. `original` and `off` are unchanged, and so are the `AAdc_Water` and
-`AAdc_WaterDark` sheets under every value. **Chosen, not measured**, apart from the two measured
-values it borrows:
-
-| Part | What it is |
-| --- | --- |
-| Colour | The mean of the sea's first `blob` (`0.280, 0.322, 0.311`, the same picture on both circuits) times the passes' material colour `(107, 216, 255)`: `0.118, 0.273, 0.311`. The mean alone is a grey, and the frames drew grey mud. The product is close to the original's sea patch (`29 69 79`). |
-| Fog | The sea's own ramp and colour (500 to 1270, `(255, 252, 237)`), not the circuit's. With the circuit's fog the sea ended in a hard blue edge on the horizon. |
-| Vertex colour | White. The node authors none, so the loader's stand-in for a lit batch without one (`0.75, 0.78, 0.82`) is not light. |
-| Shadow | Receives the circuit's, as the sheets do. The original's sea receives none. |
-| Not drawn | The original's glint about the eye (pass 4): the law's own sun glint and sky reflection stand in. |
-
-**Frames** (EU disc, headless `--screenshot`, 960x544, race ticks 300 and 420, camera
-`-760,25,-100,-0.55,-0.3,0.78` on Vineta K and `-630,70,130,0,-0.3,0.954` on Blue Ridge, both
-`--pvs false`; and an autopilot Time Trial of Vineta K at tick 850, where the sea fills the view
-past the tunnel mouth). `off` and `original` are byte-identical to the build before the change at
-all of them. Under `enhanced` the sea is a teal rippled surface that fades into the horizon, and it
-moves: over the 2 s pair the mean grey difference of the water crop is 9.1 on Vineta K (6.1 under
-`original`, 2.5 under `off`) and 7.1 on Blue Ridge (4.8, 3.0). The tunnel (ticks 1100 and 1250,
-where the sheets show and the sea does not) and a Pulse Moa Therma frame are byte-identical to the
-build before the change. **What a player sees:** water with larger, softer swells than the
-original's grain, no sun streak toward the horizon, and, low over the water near the track,
-broad pale patches of reflected sky.
-
-**Cross-title:** Pulse PSP and PS2 track files hold no `sea` node ("The water node classes"), so no
-Pulse path changes. HD's `.vex` files were not checked; 2048 and Omega ship no `.vex` sea of this
-class (their seas are `.rcsmodel` materials).
-
-**What a player sees on the other circuits.** Moa Therma from above: the near-black plane becomes a dark slate sea
+**What a player sees.** Moa Therma from above: the near-black plane becomes a dark slate sea
 with moving ripples and bright glints (40% of the frame is sea; over it two frames 2 s apart,
 ticks 2 and 122, differ by a mean 18.7 levels against 3.1 under `off`, the rest the sky).
 Vineta K from above (a free camera, on the section 33 and 55 sheets): a flat dark teal sheet becomes a rippled teal sea, 74% of the frame, 21.0
@@ -1385,6 +1352,39 @@ alternate as the normal tilts, where the original would show the mirrored scener
 **pixel-identical to main** on both circuits (0 differing pixels: Altima at ticks 300 and 420,
 Mall at 300, against a build of the parent commit). Not compared against the original: no
 frame of Omega's own sea was taken (shadPS4 was not run in this lane).
+
+### Pure's open sea
+
+2026-11-30, lane `pure-sea-enhanced`. `enhanced` draws the `sea` node ("Pure: the `sea` node")
+with the law above instead of the original's four passes, on both circuits that have one. The node
+is found by its own texture slot (`mesh::vex_water::enhanced_sea`), not by a texture name, so no
+title list changes. `original` and `off` are unchanged, and so are the `AAdc_Water` and
+`AAdc_WaterDark` sheets under every value. **Chosen, not measured**, apart from the two measured
+values it borrows:
+
+| Part | What it is |
+| --- | --- |
+| Colour | The mean of the sea's first `blob` (`0.280, 0.322, 0.311`, the same picture on both circuits) times the passes' material colour `(107, 216, 255)`: `0.118, 0.273, 0.311`. The mean alone is a grey, and the frames drew grey mud. The product is close to the original's sea patch (`29 69 79`). |
+| Fog | The sea's own ramp and colour (500 to 1270, `(255, 252, 237)`), not the circuit's. With the circuit's fog the sea ended in a hard blue edge on the horizon. |
+| Vertex colour | White. The node authors none, so the loader's stand-in for a lit batch without one (`0.75, 0.78, 0.82`) is not light. |
+| Shadow | Receives the circuit's, as the sheets do. The original's sea receives none. |
+| Not drawn | The original's glint about the eye (pass 4): the law's own sun glint and sky reflection stand in. |
+
+**Frames** (EU disc, headless `--screenshot`, 960x544, race ticks 300 and 420, camera
+`-760,25,-100,-0.55,-0.3,0.78` on Vineta K and `-630,70,130,0,-0.3,0.954` on Blue Ridge, both
+`--pvs false`; and an autopilot Time Trial of Vineta K at tick 850, where the sea fills the view
+past the tunnel mouth). `off` and `original` are byte-identical to the build before the change at
+all of them. Under `enhanced` the sea is a teal rippled surface that fades into the horizon, and it
+moves: over the 2 s pair the mean grey difference of the water crop is 9.1 on Vineta K (6.1 under
+`original`, 2.5 under `off`) and 7.1 on Blue Ridge (4.8, 3.0). The tunnel (ticks 1100 and 1250,
+where the sheets show and the sea does not) and a Pulse Moa Therma frame are byte-identical to the
+build before the change. **What a player sees:** water with larger, softer swells than the
+original's grain, no sun streak toward the horizon, and, low over the water near the track,
+broad pale patches of reflected sky.
+
+**Cross-title:** Pulse PSP and PS2 track files hold no `sea` node (Census, "Pulse (PSP EU disc, PS2 EU
+disc)"), so no Pulse path changes. HD's `.vex` files were not checked; 2048 and Omega ship no `.vex` sea of this
+class (their seas are `.rcsmodel` materials).
 
 ## Lineage, per finding
 
