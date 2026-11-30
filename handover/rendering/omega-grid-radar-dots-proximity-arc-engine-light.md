@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [omega, 2048]
-updated: 2026-11-30
+updated: 2026-11-19
 summary: "Grid craft box leftovers: Omega HD-mode proximity arc (gate undecoded); radar dots wired, unchecked against an opponent-behind capture"
 difficulty: medium (50)
 categories: [frontend]

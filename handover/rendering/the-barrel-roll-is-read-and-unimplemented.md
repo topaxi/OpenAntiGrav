@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-11-30
+updated: 2026-10-20
 summary: "Barrel roll gesture is a static read; AI_ROLL_SHIELD_FLOOR (20 percent) is invented and unmeasured; confirm against a capture"
 ---
 

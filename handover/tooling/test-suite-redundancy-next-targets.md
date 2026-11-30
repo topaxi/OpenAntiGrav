@@ -1,7 +1,7 @@
 ---
 status: blocked-maintainer
 titles: [all]
-updated: 2026-11-30
+updated: 2026-11-16
 summary: "Test-suite redundancy: rcs walk files (psp2 pair merged), render repeats, GNF profiling"
 ---
 

@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-30
+updated: 2026-11-17
 summary: "AI pace: sol's field laps at every level (2048, Omega); a relocated craft still loops at sol's earlier gap; 06 and others still slow"
 size: M (40)
 difficulty: medium (40)

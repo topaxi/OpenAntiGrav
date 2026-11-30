@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-11-30
+updated: 2026-10-20
 summary: "Compare the original-driver leader against the capture at 13_Track spline row 3073; lag-induced fall on the jump"
 ---
 

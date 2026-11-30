@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [all]
-updated: 2026-11-30
+updated: 2026-11-25
 summary: "HD floor arm and launch speed wired; open: HD volley launch points, Plasma probe window, Shuriken, Omega Sol Ace reset loop"
 difficulty: medium (35)
 ---

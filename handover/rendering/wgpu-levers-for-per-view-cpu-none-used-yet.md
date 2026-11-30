@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-30
+updated: 2026-11-09
 summary: "Remaining wgpu levers: push constants for per-draw matrices; render bundles measured and dropped, dynamic offsets and bindless landed"
 categories: [rendering]
 difficulty: medium (35)

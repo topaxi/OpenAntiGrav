@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-11-30
+updated: 2026-10-21
 summary: "Barrel roll: the internal camera's own site was not independently captured; an optional second measurement"
 ---
 

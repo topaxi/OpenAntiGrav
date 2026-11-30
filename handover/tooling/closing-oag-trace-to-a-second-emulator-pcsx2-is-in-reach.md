@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [pulse, hd, 2048, omega]
-updated: 2026-11-30
+updated: 2026-10-16
 summary: "oag-trace: RPCS3 has no 60 Hz capture channel; Vita3K and ShadPS4 have no tooling; PCSX2 script lead unmeasured"
 ---
 

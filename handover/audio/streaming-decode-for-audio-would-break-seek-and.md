@@ -1,7 +1,7 @@
 ---
 status: parked
 titles: [all]
-updated: 2026-11-30
+updated: 2026-10-19
 summary: "Progressive audio decode waits on a stated handheld memory budget; nothing forces it yet"
 ---
 

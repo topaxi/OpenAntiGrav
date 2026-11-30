@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-30
+updated: 2026-11-11
 summary: "Duplicate-code refactors ranked from jscpd; candidates 1 to 6 landed (4, 5 with a remainder), five later; Omega takes HD's ALWAYS_ON (lane running)."
 ---
 

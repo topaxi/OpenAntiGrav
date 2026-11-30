@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [hd, pulse]
-updated: 2026-11-30
+updated: 2026-10-26
 summary: "Quake: HD's own cockpit camera path has a recipe and a visible payoff; rear-view camera lift waits on a camera"
 difficulty: medium (30)
 ---

@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-30
+updated: 2026-11-27
 summary: "Census BallisticNG .csf craft, then an ADR for the craft format and oag-craftfile; design only so far"
 size: XL (20)
 difficulty: hard (35)

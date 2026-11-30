@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-11-30
+updated: 2026-10-31
 summary: "Rocket flare/smoke read from GE dumps 2026-10-31 (haze cause found, smoke alpha table); Mine, Bomb, shield looks unverified"
 ---
 

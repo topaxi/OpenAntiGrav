@@ -2,7 +2,7 @@
 status: ready-to-wire
 categories: [frontend, tooling]
 titles: [pulse, pure, hd, 2048, omega]
-updated: 2026-11-30
+updated: 2026-11-28
 summary: "ADR-0087: stages 1 to 6 landed, the viewer and photo mode switch both ways and share their keys (ADR-0088); stage 7 take-over is next"
 size: XL
 difficulty: hard

@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [hd, omega, 2048]
-updated: 2026-11-30
+updated: 2026-11-26
 summary: "HD, Omega and 2048 Eliminators are won on score and drawn by their own layouts; per-pad cycle, 2048 end test, ScoreFeedBack open"
 ---
 

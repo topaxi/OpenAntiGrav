@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [hd]
-updated: 2026-11-30
+updated: 2026-11-27
 summary: "HD LeachBeam flash craft unread; dim Lap rows capture; DATA06 HUD copies; 2048 Shield countdown unwired"
 ---
 

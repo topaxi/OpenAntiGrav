@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-30
+updated: 2026-10-29
 summary: "Trails, particles, reticle, flaps, swell, flare axis, mist landed 2026-10-27; Deck CPU re-measured, no rise; open: a 240 Hz look, extrapolation"
 ---
 

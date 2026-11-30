@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-11-30
+updated: 2026-11-18
 summary: "The original shadow tier on 2048 and Omega is Unbuilt; HD's per-hull box fit and LiveStencilShadow are open"
 difficulty: hard (35)
 ---

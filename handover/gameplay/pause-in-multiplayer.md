@@ -1,7 +1,7 @@
 ---
 status: blocked-maintainer
 titles: [all]
-updated: 2026-11-30
+updated: 2026-10-14
 summary: "Online pause: choose between the options when the protocol ADR is written; resume countdown art chosen"
 ---
 

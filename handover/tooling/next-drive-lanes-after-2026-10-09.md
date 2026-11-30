@@ -1,7 +1,7 @@
 ---
 status: blocked-maintainer
 titles: [all]
-updated: 2026-11-30
+updated: 2026-10-11
 summary: "Candidate lanes (Firefox fps, web freezes, HD AI at Talon's, menu clip, CI Node bump) await the maintainer's pick"
 ---
 

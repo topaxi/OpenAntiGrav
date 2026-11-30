@@ -1,7 +1,7 @@
 ---
 status: blocked-maintainer
 titles: [2048]
-updated: 2026-11-30
+updated: 2026-10-07
 summary: "Vita .pkg PFS needs the console's F00D key; ask the maintainer for a NoNpDrm .vpk of 2048 to test against"
 ---
 

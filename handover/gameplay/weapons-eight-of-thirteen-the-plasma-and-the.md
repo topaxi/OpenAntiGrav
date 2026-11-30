@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-11-30
+updated: 2026-11-26
 summary: "Repulser blast ring starts wide (13.6 units); the Quake template the original never draws; more weapon leftovers inside"
 ---
 

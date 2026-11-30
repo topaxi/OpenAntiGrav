@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [omega]
-updated: 2026-11-30
+updated: 2026-11-23
 summary: "The 11 eight-channel songs play folded by a chosen downmix; read the track base parameters (property 13) that set the real fold and mix level"
 difficulty: medium (35)
 ---

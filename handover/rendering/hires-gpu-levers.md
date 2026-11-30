@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [hd, pulse, 2048, omega]
-updated: 2026-11-30
+updated: 2026-11-19
 summary: "Deck native 4K: HD misses 60 Hz (16.6 ms p50 after circuit cuts), 2048 holds it, Omega near the line. Left: shadow redraw, rich pipelines"
 categories: [rendering, tooling]
 ---

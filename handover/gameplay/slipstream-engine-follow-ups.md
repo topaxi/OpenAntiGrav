@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-30
+updated: 2026-11-13
 summary: "slipstream, shaders, portal-view, route exits, tunnel, raise-warning landed; portal occlusion landed; open: mesh portal, island exit, loops."
 categories: [tooling, frontend]
 size: L (50)

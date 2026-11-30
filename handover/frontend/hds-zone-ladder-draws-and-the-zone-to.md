@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [hd, omega]
-updated: 2026-11-30
+updated: 2026-11-26
 summary: "Speed-class float writer untraced; zone 60 and beyond unproven"
 categories: [frontend, rendering]
 ---

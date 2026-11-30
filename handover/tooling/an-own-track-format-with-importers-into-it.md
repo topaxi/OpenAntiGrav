@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-30
+updated: 2026-10-29
 summary: "Track format: art landed for Pulse/Pure (ADR-0076); rcsmodel art for HD/2048/Omega, hull lighting, alpha-test ref, pads, Blender art open"
 difficulty: medium (30)
 categories: [tooling, rendering]

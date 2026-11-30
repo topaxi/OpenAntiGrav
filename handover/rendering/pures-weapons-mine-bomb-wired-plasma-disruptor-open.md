@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pure]
-updated: 2026-11-30
+updated: 2026-11-11
 summary: "Pure weapon effects wired from reads (Disruptor complete bar cockpit); open: Plasma/halo capture at a matched state, craft-hit count"
 ---
 

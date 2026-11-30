@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [hd]
-updated: 2026-11-30
+updated: 2026-10-21
 summary: "HD HUD y sway needs the body+0x1b0 and ship+0x6b00 writers read; sideshift terms read not measured"
 ---
 

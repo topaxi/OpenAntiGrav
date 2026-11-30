@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-11-30
+updated: 2026-10-31
 summary: "cathedral's routes are offered since 2026-10-31 (route_clean forgives a lap-1 rescue on the ring stretch); the full-field cost board on them is open"
 size: S (50)
 difficulty: easy (60)

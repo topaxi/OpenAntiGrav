@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-30
+updated: 2026-11-10
 summary: "WESL sweep: present pow landed, Zone fetches landed on the Deck numbers, HUD fetches closed flat; lit_texel guards, fog branch, bloom blur taps open"
 categories: [rendering]
 ---
@@ -19,7 +19,7 @@ emissive, light-rig and Zone folds, byte-identical; on the Deck HD's track solid
 in `docs/rendering/motion-blur-half-rung.md`; the `lit_texel` split and the FSR 3 helper fold in
 [wesl-shaders-semantic-errors-point-at-generated-text.md](wesl-shaders-semantic-errors-point-at-generated-text.md)
 (its "828-line" figure is stale: `lit_texel` runs from `shade.wesl:68` to the end of the 1,581-line file).
-Untimed HUD passes and bind-group churn: [render-perf-opportunities-2026-10-19.md](render-perf-opportunities-2026-10-19.md).
+Untimed HUD passes: [render-perf-opportunities-2026-10-19.md](render-perf-opportunities-2026-10-19.md).
 
 **The ranking is expected Deck milliseconds at 4K, weighted by how often a player is in the mode that runs the pass:** item 1 runs on every frame, item 2 only in a Zone race, so a larger Zone saving still ranks second. The Deck baselines below are the post-fold ones (`hires-gpu-levers.md`, "The Deck's verdict on the 2026-11-04 work": HD track solid shaded 3.46 ms at 1080p and 10.5 ms at 4K, bloom and encode 4.4 ms at 4K), not the earlier span tables. At 1080p and 4K the
 Deck is GPU-bound (`docs/rendering/frame-thread-cpu.md`, "The ceiling on the Deck"), so a fragment-side saving

@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [pulse, pure]
-updated: 2026-11-30
+updated: 2026-11-09
 summary: "Pulse boost HUD: text direction byte unread, red shield bar in boost frames, PS2 glow, Pure unwired; stamp reads the HUD target"
 categories: [rendering]
 difficulty: hard (30)

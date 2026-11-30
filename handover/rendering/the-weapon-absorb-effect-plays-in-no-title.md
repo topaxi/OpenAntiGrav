@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-30
+updated: 2026-11-09
 summary: "Open: Pure templates held off, Pure ground ring, HD shell tint (nibble 7 read, decode bluer but dimmer), HD burst re-shot, PS2 bar"
 ---
 

@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [hd]
-updated: 2026-11-30
+updated: 2026-11-18
 summary: "Deck HD Anulpha: four desktop cuts won on the Deck, HD encode cuts dropped; open: 32-bit prepared texel, unused scratch target"
 categories: [rendering]
 ---

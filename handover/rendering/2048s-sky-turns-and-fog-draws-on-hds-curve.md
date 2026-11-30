@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [2048, omega]
-updated: 2026-11-30
+updated: 2026-10-19
 summary: "Read 2048's own fog term from a GXP program; sky rotation sign chosen; Sky brightness and height offset unread"
 ---
 

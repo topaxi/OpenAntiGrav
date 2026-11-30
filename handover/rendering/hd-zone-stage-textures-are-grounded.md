@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [hd, omega, 2048]
-updated: 2026-11-30
+updated: 2026-11-11
 summary: "HD Zone aniso ramps found and drawn on the arenas; open: zone_2 GradientColour1, stage-4 floor hue, Omega/2048 zoneAnisoLookupTex"
 ---
 

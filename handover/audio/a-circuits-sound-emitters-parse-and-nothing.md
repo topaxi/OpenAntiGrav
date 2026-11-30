@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [pulse]
-updated: 2026-11-30
+updated: 2026-10-06
 summary: "What reclaims the original's latched emitter voice is unread, and the emitter mix clips (7,932 samples in 30 s)"
 ---
 

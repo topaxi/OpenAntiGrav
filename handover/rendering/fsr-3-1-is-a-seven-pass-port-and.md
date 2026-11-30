@@ -1,7 +1,7 @@
 ---
 status: blocked-hardware
 titles: [all]
-updated: 2026-11-30
+updated: 2026-10-16
 summary: "FSR 3.1 nobody has played; read FSR3 REN and OUT on the S24 and its intermediates formats from logcat"
 ---
 

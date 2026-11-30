@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-11-30
+updated: 2026-10-21
 summary: "grip_air has no runtime leg; weathervane drop with sideslip via a psp-trace --place variant"
 ---
 

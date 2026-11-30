@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-11-30
+updated: 2026-11-24
 summary: "PS2 display offset is exactly DY-50 = 2.000 rows (wired in compare); a half-pixel textured-quad sampling residual and skin residuals open"
 ---
 

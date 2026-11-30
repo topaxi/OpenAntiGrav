@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse, pure]
-updated: 2026-11-30
+updated: 2026-10-16
 summary: "Menu cues not compared with a PPSSPP audio dump; session-path seam partial; other front-end sounds open"
 ---
 

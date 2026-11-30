@@ -38,8 +38,9 @@ per-frame laws, confidence scores, replay evidence).
    under the matched script, not this weapon's law).
 5. **Other titles**: Pure's `Plasma_Init` is unread, so Pure keeps the old arcs; Pure's candidate
    muzzle locator (class `0x394`, `(0, 0, 6.068)` on Assegai's v4 hull) is unconfirmed (no name
-   table), so Pure's bolt keeps the hold point. Pulse PS2 is unmeasured; its pair is
-   `scripts/pcsx2-pulse-pair.py`.
+   table), so Pure's bolt keeps the hold point. HD's hulls author no locator; 2048's and Omega's are
+   `.rcsmodel` hulls with no locator reader. PS2 authors the same locator (ported), and its head and
+   blast have no pair yet (`scripts/pcsx2-pulse-pair.py`).
 6. **Craft hit**: the second blast is wired and still uncaptured on the original (needs a craft ahead
    on the bolt line).
 

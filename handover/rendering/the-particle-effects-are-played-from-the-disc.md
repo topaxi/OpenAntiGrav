@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [pulse]
-updated: 2026-11-30
+updated: 2026-10-29
 summary: "Pulse particle effects: 2 of 35 wait on a trigger; mist pitch term and NODAMAGE live checks open"
 ---
 

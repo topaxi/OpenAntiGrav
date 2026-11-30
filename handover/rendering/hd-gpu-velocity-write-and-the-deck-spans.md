@@ -1,7 +1,7 @@
 ---
 status: blocked-hardware
 titles: [hd]
-updated: 2026-11-30
+updated: 2026-11-18
 summary: "Velocity gate landed (AMD 2-7 %); left: Deck shadow/MSAA/blur spans and the cold submit_us"
 ---
 

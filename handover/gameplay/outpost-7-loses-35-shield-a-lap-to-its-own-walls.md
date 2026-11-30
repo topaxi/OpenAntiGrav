@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-11-30
+updated: 2026-09-25
 summary: "Outpost 7 corner span is a chosen number: 11 green and 10 red; do not retune the wall response"
 ---
 

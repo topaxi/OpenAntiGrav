@@ -3,7 +3,7 @@ status: re-first
 titles: [hd, 2048]
 size: S (60)
 difficulty: easy (60)
-updated: 2026-11-30
+updated: 2026-11-04
 summary: "HD rear low-pass wired under `original` (one-pole, per-tick smoothing chosen); 2048 flags unread; axis, rate, `auto` default open"
 ---
 
