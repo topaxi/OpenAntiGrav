@@ -43,6 +43,12 @@ does not, and the page then says so instead of starting. `just web --serve`
 runs `scripts/serve-web.py`, which sends both; `npx wrangler pages dev
 target/web/dist` is the closer copy of the real host (it reads `_headers`).
 
+The page shows the commit it was built from and that commit's date under the
+picker (`947f59c 2026-11-30`), as the native launcher does: `scripts/build-web.sh`
+writes them into `index.html` from the same sources `oag-net`'s `build.rs` reads
+(`OAG_GIT_HASH`, then `git`; `OAG_BUILD_DATE`, then `SOURCE_DATE_EPOCH`, then the
+commit's date). An unbuilt `web/index.html` says `unbuilt`.
+
 The published folder is `index.html`, `main.js`, `fault.js`, `worker.js`, `style.css`,
 `avcodec.js` and `pkg/<hash>/oag_av.wasm` (the codec module, 764 KB, "Codecs"),
 `pkg/<hash>/oag_web.js` (the wasm-bindgen glue, 105 KB),
