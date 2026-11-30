@@ -139,7 +139,18 @@ python3 scripts/pack-web-mods.py "$out/pkg/mods"
 # with an old module or old mods: the page's one import is rewritten to name it.
 hash=$(cat "$out/pkg/oag_web.js" "$out/pkg/oag_web_bg.wasm" "$named" "$out/pkg/oag_av.wasm" "$out/pkg/mods/"* | sha256sum | cut -c1-16)
 mv "$out/pkg" "$out/$hash" && mkdir "$out/pkg" && mv "$out/$hash" "$out/pkg/$hash"
-cp web/index.html web/style.css web/worker.js web/fault.js web/audio.js web/audio-worklet.js web/movie.js web/_headers "$out/"
+# The commit and its date under the picker, as the native launcher shows them. Same
+# sources and order as crates/net/build.rs: OAG_GIT_HASH, then git; OAG_BUILD_DATE,
+# then SOURCE_DATE_EPOCH, then the commit's date.
+build_hash=${OAG_GIT_HASH:-$(git rev-parse --short=7 HEAD 2>/dev/null || echo unknown)}
+if [[ -v OAG_BUILD_DATE ]]; then build_date=$OAG_BUILD_DATE
+elif [[ -n ${SOURCE_DATE_EPOCH:-} ]]; then build_date=$(date -u -d "@$SOURCE_DATE_EPOCH" +%F)
+else build_date=$(git log -1 --format=%cs HEAD 2>/dev/null || true)
+fi
+build_label=$(echo "$build_hash $build_date" | xargs)
+cp web/style.css web/worker.js web/fault.js web/audio.js web/audio-worklet.js web/movie.js web/_headers "$out/"
+sed "s#<span id=\"build\" \(.*\)>unbuilt</span>#<span id=\"build\" \1>$build_label</span>#" web/index.html > "$out/index.html"
+grep -q ">$build_label</span>" "$out/index.html" || { echo "index.html build label not written" >&2; exit 1; }
 sed "s#\"./pkg/oag_web.js\"#\"./pkg/$hash/oag_web.js\"#" web/main.js > "$out/main.js"
 grep -q "./pkg/$hash/oag_web.js" "$out/main.js" || { echo "main.js import not rewritten" >&2; exit 1; }
 sed "s#\"./pkg/oag_av.wasm\"#\"./pkg/$hash/oag_av.wasm\"#" web/avcodec.js > "$out/avcodec.js"
