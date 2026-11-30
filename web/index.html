@@ -66,11 +66,11 @@ window.addEventListener("error", function (event) {
     <thead><tr><th>Game</th><th>Console</th><th>Region</th><th>Accepts</th><th>Today</th><th>Note</th></tr></thead>
     <tbody>
     <tr><td data-label="Game">Wipeout Pulse</td><td data-label="Console">PSP</td><td data-label="Region">Europe, USA</td><td data-label="Accepts">.chd, .iso</td><td data-label="Today" class="races">Races</td><td data-label="Note">Races on Moa Therma White (Europe: Chromium and Firefox; USA: Chromium).</td></tr>
-    <tr><td data-label="Game">Wipeout Pulse</td><td data-label="Console">PS2</td><td data-label="Region">Europe</td><td data-label="Accepts">.chd, .iso</td><td data-label="Today" class="races">Races</td><td data-label="Note">Plays through the front end and races; movies and music are not in the browser yet.</td></tr>
-    <tr><td data-label="Game">Wipeout Pure</td><td data-label="Console">PSP</td><td data-label="Region">Europe, USA</td><td data-label="Accepts">.chd, .iso</td><td data-label="Today" class="races">Races</td><td data-label="Note">Plays through the front end and races; music is not in the browser yet.</td></tr>
+    <tr><td data-label="Game">Wipeout Pulse</td><td data-label="Console">PS2</td><td data-label="Region">Europe</td><td data-label="Accepts">.chd, .iso</td><td data-label="Today" class="races">Races</td><td data-label="Note">Plays through the front end and races, with its movies and music.</td></tr>
+    <tr><td data-label="Game">Wipeout Pure</td><td data-label="Console">PSP</td><td data-label="Region">Europe, USA</td><td data-label="Accepts">.chd, .iso</td><td data-label="Today" class="races">Races</td><td data-label="Note">Plays through the front end and races, with its movies and music.</td></tr>
     <tr><td data-label="Game">WipEout HD / Fury</td><td data-label="Console">PS3</td><td data-label="Region">Europe</td><td data-label="Accepts">.iso, with its key if encrypted</td><td data-label="Today" class="races">Races</td><td data-label="Note">An encrypted .iso opens with its .dkey (or the key typed in); a decrypted one needs none.</td></tr>
-    <tr><td data-label="Game">WipEout 2048</td><td data-label="Console">Vita</td><td data-label="Region">Europe, USA</td><td data-label="Accepts">.vpk</td><td data-label="Today" class="front">Races</td><td data-label="Note">Races from a .vpk (a .pkg from the store stays encrypted), but 2048's racing is incomplete; movies play in Chromium.</td></tr>
-    <tr><td data-label="Game">WipEout: Omega Collection</td><td data-label="Console">PS4</td><td data-label="Region">Europe</td><td data-label="Accepts">base and patch .pkg</td><td data-label="Today" class="front">Races</td><td data-label="Note">Pick both .pkg files; the base alone is refused. A race runs in the browser, but Omega's racing is incomplete; movies are not in the browser.</td></tr>
+    <tr><td data-label="Game">WipEout 2048</td><td data-label="Console">Vita</td><td data-label="Region">Europe, USA</td><td data-label="Accepts">.vpk</td><td data-label="Today" class="front">Races</td><td data-label="Note">Races from a .vpk (a .pkg from the store stays encrypted), but 2048's racing is incomplete. Its movies play in Chromium only.</td></tr>
+    <tr><td data-label="Game">WipEout: Omega Collection</td><td data-label="Console">PS4</td><td data-label="Region">Europe</td><td data-label="Accepts">base and patch .pkg</td><td data-label="Today" class="front">Races</td><td data-label="Note">Pick both .pkg files; the base alone is refused. A race runs in the browser, but Omega's racing is incomplete. The game ships no movies.</td></tr>
     </tbody>
   </table>
   <p class="small">Needs WebGPU: Chrome or Edge 113+, Safari 26+, Firefox 141+ on
@@ -78,7 +78,7 @@ window.addEventListener("error", function (event) {
   <code>gfx.webgpu.ignore-blocklist</code> set in <code>about:config</code> (and, if the game
   runs but stays black, <code>dom.webgpu.allow-present-without-readback</code> set to false), Chromium on Linux
   with <code>--enable-unsafe-webgpu --enable-features=Vulkan</code>.
-  Keyboard, gamepad and touch. PSP movies play silent; PS2, HD, 2048 and Omega movies, and Pulse/Pure music, are not in the browser yet.
+  Keyboard, gamepad and touch. Movies and music play on every title: PSP, PS2 and HD sound and pictures decode in a codec module the page fetches on first use (about 760 KB); 2048's movies need Chromium.
   <a href="https://github.com/topaxi/OpenAntiGrav">Source</a> ·
   <a href="https://github.com/topaxi/OpenAntiGrav/releases/tag/nightly">Nightly downloads</a></p>
 </main>
