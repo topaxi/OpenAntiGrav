@@ -711,6 +711,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     }),
     wwise: None,
     vr: None,
+    leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
 };
 
 /// The craft-body laws. The box mass, the wall point rate and the shield slot are read in this

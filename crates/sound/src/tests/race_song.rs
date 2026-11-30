@@ -44,7 +44,7 @@ fn step(audio: &mut Audio, gated: bool) {
         throttle: 0.0,
         projectiles: oag_weapons::projectile::Projectiles::new().slots,
         running: true,
-        shielded: false,
+        shielded: Default::default(),
         exploding: false,
         autopilot_active: false,
         thrust_gated: gated,

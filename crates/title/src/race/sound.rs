@@ -82,6 +82,23 @@ pub struct SoundBanks {
     /// (`TrackStartup.xml`'s `<VrFx>`) loads in place of [`Self::ship`] and [`Self::weapons`], or
     /// [`None`] where the title has no such set. See [`VrBanks`] and [`Self::for_circuit`].
     pub vr: Option<VrBanks>,
+    /// Where a locked LeachBeam's `~LEACHATTACH` is heard from. See [`LeachAttachEmitter`].
+    pub leach_attach: LeachAttachEmitter,
+}
+
+/// The emitter a title plays `~LEACHATTACH` on.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum LeachAttachEmitter {
+    /// The midpoint between the two craft, `600.0` wide: the radius is the beam
+    /// emitter's (`docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md`,
+    /// "Assets and cues"), the midpoint chosen, as what its scene node tracks is unread.
+    #[default]
+    BeamMidpoint,
+    /// The firing craft's own emitter, `200.0` wide. HD's `0x00154558` calls
+    /// `SoundEmitter_PlayCue` on the owner's `ship+0x5ee0`
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/cue-variables.md`, "Held cues the
+    /// game starts and stops").
+    OwnerCraft,
 }
 
 impl SoundBanks {
