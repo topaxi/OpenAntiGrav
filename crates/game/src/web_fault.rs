@@ -20,8 +20,10 @@ pub enum Kind {
     GpuValidation,
     GpuOutOfMemory,
     GpuInternal,
-    /// The device was lost for a reason other than the game ending it.
+    /// The device was lost, whatever the reason it came with.
     GpuLost,
+    /// The adapter draws on the processor: the game runs on, and may draw nothing.
+    SoftwareAdapter,
     /// The browser has WebGPU and gave no adapter.
     NoAdapter,
     /// The adapter would not give the device the game asks for.
@@ -40,12 +42,13 @@ pub enum Kind {
 
 impl Kind {
     /// Every kind, for the test that reads the page's table.
-    pub const ALL: [Kind; 12] = [
+    pub const ALL: [Kind; 13] = [
         Kind::Panic,
         Kind::GpuValidation,
         Kind::GpuOutOfMemory,
         Kind::GpuInternal,
         Kind::GpuLost,
+        Kind::SoftwareAdapter,
         Kind::NoAdapter,
         Kind::DeviceRequest,
         Kind::DiscUnsupported,
@@ -64,6 +67,7 @@ impl Kind {
             Kind::GpuOutOfMemory => "gpu-out-of-memory",
             Kind::GpuInternal => "gpu-internal",
             Kind::GpuLost => "gpu-lost",
+            Kind::SoftwareAdapter => "software-adapter",
             Kind::NoAdapter => "no-adapter",
             Kind::DeviceRequest => "device-request",
             Kind::DiscUnsupported => "disc-unsupported",
@@ -85,14 +89,22 @@ pub fn gpu_error(error: &wgpu::Error) -> Kind {
     }
 }
 
-/// The kind of a lost device; `None` when the game destroyed it itself, which
-/// is how it lets go of it and not a failure.
+/// The kind of a lost device. `Destroyed` is a failure like any other here: the
+/// web build never destroys its own device, so the browser did, which Chromium
+/// does to a software adapter it cannot present from (`docs/tools/web.md`,
+/// "Troubleshooting").
 #[must_use]
-pub fn device_lost(reason: wgpu::DeviceLostReason) -> Option<Kind> {
+pub fn device_lost(reason: wgpu::DeviceLostReason) -> Kind {
     match reason {
-        wgpu::DeviceLostReason::Destroyed => None,
-        wgpu::DeviceLostReason::Unknown => Some(Kind::GpuLost),
+        wgpu::DeviceLostReason::Destroyed | wgpu::DeviceLostReason::Unknown => Kind::GpuLost,
     }
+}
+
+/// What to tell the page about the adapter the browser handed out, before
+/// anything is drawn with it. A software adapter is not refused: some draw.
+#[must_use]
+pub fn adapter_notice(device_type: wgpu::DeviceType) -> Option<Kind> {
+    (device_type == wgpu::DeviceType::Cpu).then_some(Kind::SoftwareAdapter)
 }
 
 /// An error that carries its kind through `anyhow`, as a context layer, so the

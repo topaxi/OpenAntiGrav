@@ -1192,6 +1192,14 @@ pub(crate) mod web {
                 (info.device_type == wgpu::DeviceType::Cpu).into(),
             ],
         );
+        // After `oagAdapter`, so the notice's details name the adapter.
+        if let Some(kind) = web_fault::adapter_notice(info.device_type) {
+            log::warn!("web: the WebGPU adapter is a software one, which may draw nothing");
+            notice(
+                kind,
+                "the browser gave WebGPU a software (CPU) adapter at start",
+            );
+        }
         device.set_device_lost_callback(|reason, message| device_lost(reason, &message));
         device.on_uncaptured_error(std::sync::Arc::new(|error: wgpu::Error| {
             uncaptured_error(&error);
@@ -1209,13 +1217,13 @@ pub(crate) mod web {
         Ok(())
     }
 
-    /// What the device-lost callback does: the page shows it, unless the game
-    /// destroyed the device itself.
+    /// What the device-lost callback does: the page shows it and stops the game.
     pub(crate) fn device_lost(reason: wgpu::DeviceLostReason, message: &str) {
-        log::debug!("web: the WebGPU device was lost ({reason:?}): {message}");
-        if let Some(kind) = web_fault::device_lost(reason) {
-            fatal(kind, &format!("device lost ({reason:?}): {message}"));
-        }
+        log::warn!("web: the WebGPU device was lost ({reason:?}): {message}");
+        fatal(
+            web_fault::device_lost(reason),
+            &format!("device lost ({reason:?}): {message}"),
+        );
     }
 
     /// What the uncaptured-error callback does. A validation error is shown
