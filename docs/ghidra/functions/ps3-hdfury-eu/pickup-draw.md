@@ -181,7 +181,7 @@ Neither title's own draw has been located, so none of it is measured there.
   their draw is read.**
 - **A 2048 campaign event's weapon set** replaces the mode's list and keeps the rest: a person's
   pass-on, no AI repeat refusal, the exclusions. Inherited; nothing about these events is measured.
-- **The exclusions never empty the allowed list (chosen).** An excluded weapon leaves the total, so
+- **The exclusions never empty the allowed list (chosen, not measured).** An excluded weapon leaves the total, so
   in a one- or two-weapon set the exclusions can leave no weapon and a pad grants nothing to
   anyone. Applied that way, `2050 - Event 5` (`Cannons Only`) fell from 1.33 to 0.20 grants per
   craft-minute and `2049 - Event 4` (`Leech and Cannons`) from 2.14 to 0.75 (8 seeds, two
