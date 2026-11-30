@@ -152,14 +152,14 @@ impl Renderer {
         self.set_half_unit_glyph_quads(art.half_unit_glyph_quads);
     }
 
-    /// The rects of the glyph quads the last draw built, in grid units.
+    /// The `(rect, uv)` of the glyph quads the last draw built: grid units and atlas texels.
     #[cfg(test)]
     #[must_use]
-    pub(crate) fn text_rects(&self) -> Vec<[f32; 4]> {
+    pub(crate) fn text_quads(&self) -> Vec<([f32; 4], [f32; 4])> {
         self.quads
             .iter()
             .filter(|quad| quad.mode == super::quad::MODE_ATLAS)
-            .map(|quad| quad.rect)
+            .map(|quad| (quad.rect, quad.uv))
             .collect()
     }
 
