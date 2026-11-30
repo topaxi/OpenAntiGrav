@@ -7,8 +7,9 @@
 #   scripts/build-web.sh --serve    # ... then serve dist on 127.0.0.1:8000
 #                                   # with the COOP/COEP headers threads need
 #   scripts/build-web.sh --check    # `cargo check` of the module with the same
-#                                   # flags and a trial packing of the official
-#                                   # mods, nothing written to dist (`just check-web`)
+#                                   # flags, a trial staging of the page and a
+#                                   # trial packing of the official mods, nothing
+#                                   # written to dist (`just check-web`)
 #
 # The official mods (the assets/mods/official submodule, which a build needs
 # checked out) go beside the module, in pkg/<hash>/mods/.
@@ -75,7 +76,35 @@ done
 features=web
 [[ -n ${OAG_WEB_FAULT_TEST:-} ]] && features+=,fault-test
 rustflags="-C target-feature=+atomics,+bulk-memory,+mutable-globals $link"
+# The page's own files into `$1` (the future pkg/<hash>/), beside the module.
+# Every one but index.html lives there: a host may not honour a per-file
+# `no-cache` (docs/tools/web.md, "Hosting"), and a kept main.js runs the previous
+# deploy's module.
+stage_page() {
+  cp web/*.js web/*.css "$1/"
+  sed -i 's#"\./pkg/oag_web\.js"#"./oag_web.js"#' "$1/main.js"
+  sed -i 's#"\./pkg/oag_av\.wasm"#"./oag_av.wasm"#' "$1/avcodec.js"
+}
+# index.html, the one page file that keeps its name, into `$1`, naming pkg/`$2`/;
+# `$3` is the build label under the picker.
+stage_index() {
+  sed -e "s#href=\"style\.css\"#href=\"pkg/$2/style.css\"#" \
+    -e "s#src=\"main\.js\"#src=\"pkg/$2/main.js\"#" \
+    -e "s#<span id=\"build\" \(.*\)>unbuilt</span>#<span id=\"build\" \1>$3</span>#" \
+    web/index.html > "$1/index.html"
+  grep -q ">$3</span>" "$1/index.html" || { echo "index.html build label not written" >&2; exit 1; }
+}
+
 if [[ -n $check ]]; then
+  # The page staged as a build stages it, with empty stand-ins for what the build
+  # makes, so a reference the staging breaks fails here and not on a deploy.
+  trial=$target_dir/page-check
+  rm -rf "$trial"
+  mkdir -p "$trial/pkg/0000000000000000"
+  touch "$trial/pkg/0000000000000000/"{oag_web.js,oag_web_bg.wasm,oag_web_bg.named.wasm,oag_av.wasm}
+  stage_page "$trial/pkg/0000000000000000"
+  stage_index "$trial" 0000000000000000 check
+  python3 scripts/check-web-page.py "$trial"
   # Both feature sets: the published module and the fault-test one.
   for features in web web,fault-test; do
     CARGO_TARGET_DIR=$target_dir RUSTFLAGS=$rustflags \
@@ -134,10 +163,12 @@ fi
 scripts/build-web-avcodec.sh "$out/pkg/oag_av.wasm"
 # The official mods, one zip each, which the page hands the module before it boots.
 python3 scripts/pack-web-mods.py "$out/pkg/mods"
-# The module, its glue and the mods go under a directory named for their content,
-# so a host may cache them forever (`_headers`) and a deploy never pairs new glue
-# with an old module or old mods: the page's one import is rewritten to name it.
-hash=$(cat "$out/pkg/oag_web.js" "$out/pkg/oag_web_bg.wasm" "$named" "$out/pkg/oag_av.wasm" "$out/pkg/mods/"* | sha256sum | cut -c1-16)
+# The module, its glue, the mods and the page's own files go under a directory
+# named for their content, so a host may cache them forever (`_headers`) and a
+# deploy never pairs a new page file with an old module or old mods: index.html
+# is rewritten to name it.
+stage_page "$out/pkg"
+hash=$(find "$out/pkg" -type f | LC_ALL=C sort | xargs cat | sha256sum | cut -c1-16)
 mv "$out/pkg" "$out/$hash" && mkdir "$out/pkg" && mv "$out/$hash" "$out/pkg/$hash"
 # The commit and its date under the picker, as the native launcher shows them. Same
 # sources and order as crates/net/build.rs: OAG_GIT_HASH, then git; OAG_BUILD_DATE,
@@ -148,13 +179,9 @@ elif [[ -n ${SOURCE_DATE_EPOCH:-} ]]; then build_date=$(date -u -d "@$SOURCE_DAT
 else build_date=$(git log -1 --format=%cs HEAD 2>/dev/null || true)
 fi
 build_label=$(echo "$build_hash $build_date" | xargs)
-cp web/style.css web/worker.js web/fault.js web/audio.js web/audio-worklet.js web/movie.js web/_headers "$out/"
-sed "s#<span id=\"build\" \(.*\)>unbuilt</span>#<span id=\"build\" \1>$build_label</span>#" web/index.html > "$out/index.html"
-grep -q ">$build_label</span>" "$out/index.html" || { echo "index.html build label not written" >&2; exit 1; }
-sed "s#\"./pkg/oag_web.js\"#\"./pkg/$hash/oag_web.js\"#" web/main.js > "$out/main.js"
-grep -q "./pkg/$hash/oag_web.js" "$out/main.js" || { echo "main.js import not rewritten" >&2; exit 1; }
-sed "s#\"./pkg/oag_av.wasm\"#\"./pkg/$hash/oag_av.wasm\"#" web/avcodec.js > "$out/avcodec.js"
-grep -q "./pkg/$hash/oag_av.wasm" "$out/avcodec.js" || { echo "avcodec.js module path not rewritten" >&2; exit 1; }
+cp web/_headers "$out/"
+stage_index "$out" "$hash" "$build_label"
+python3 scripts/check-web-page.py "$out"
 # The TOML Schemas every project file names in its [toml-schema] header, served at
 # /mods/schemas/v<N>/<kind>.tosd (docs/formats/toml-schema.md).
 scripts/stage-schemas.sh "$out"
