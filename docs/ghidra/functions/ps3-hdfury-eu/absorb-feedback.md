@@ -287,6 +287,17 @@ blend `SrcAlpha`/`One`, none of them in the control frame. Unit 0 of all 14 read
 (256 x 256, DXT4/5, 9 mips: `hd_absorbinternal.gtf`'s own header). Confidence 85, one boot; the draws sum to 20,076 indices, not the 38,931 that 12,977 triangles
 would give. Numbers and the pair that followed: `docs/rendering/weapon-absorb-pairs.md`, "HD: the shell's unit 0 reads gamma nibble 7".
 
+### Front faces only, and the tap decoded (2026-11-30, `absorb-hd`)
+
+A second dump, on the standard Feisar (one boot): the shell is 12 triangle-list draws of program `0x0111d701`, one per submesh of
+`Feisar_LeachEffectShape`, RSX cull on (face back), each holding that submesh's camera-facing triangles (20,409 indices against the
+file's 38,931; the counter-clockwise triangles toward the frame's eye count 21,144, per submesh within 15 %). The material's state word
+is `0x39`, which carries the cull bit. So the mesh ours reads is the right one and the console draws its front faces only; the 6,692 of
+the first dump is the same cull. The vertex constant `c[464]` reads `(fade, 1.0, 0.1, timer)`, so the alpha is
+`VertexColour1.w * fade` as ported. Wired: the shell honours the cull bit (`oag_livery::absorb::shell`) and its colour tap is decoded
+on HD's encoded store (`shade.wesl`). Pairs and confidence: `docs/rendering/weapon-absorb-pairs.md`, "HD on the matched camera and the
+standard Feisar". 2048 and Omega: not checkable (neither draws a shell).
+
 ### The fogged blocks close on `/2` (2026-11-09, `absorb-fx-wire`)
 
 The listing above is block #1 only. Re-run with the scale field printed (`scripts/ps3-microcode.py fp-file hd_absorbinternal.rcsmaterial`),
