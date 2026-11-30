@@ -1,10 +1,13 @@
 # Our own rocket effect for Pulse and Pure
 
-An opt-in extra of this project's, **not the original's**: `graphics.own_rockets` (GRAPHICS ADVANCED, `off`/`on`,
-default `off`, takes effect the next race) plays a rocket effect of ours in place of the flare and the blasts
-Pulse's or Pure's disc authors. It is a sanctioned exception to "never invent what the assets author": the effect is
-authored here and reads **no byte from any disc**, so it works with only a Pulse or Pure disc present. The row is
-dropped on HD, 2048 and Omega.
+An opt-in extra of this project's, **not the original's**: the official mod `oag.own-rockets` (**Own Rockets**,
+MODS page, off by default, takes effect the next race) plays a rocket effect of ours in place of the flare and the
+blasts Pulse's or Pure's disc authors. It is a sanctioned exception to "never invent what the assets author": the
+effect is authored here and reads **no byte from any disc**, so it works with only a Pulse or Pure disc present.
+The mod's `titles` are Pulse and Pure, so HD, 2048 and Omega neither list nor play it.
+
+Until 2026-11-30 it was the setting `graphics.own_rockets` (GRAPHICS ADVANCED). A settings file that still carries
+the key loads, ignores it and drops it on the next rewrite; the mod is not switched on for it.
 
 Wipeout HD's rocket is the reference for *which* elements exist and how they read in motion (a rocket with a lit
 tail, a pale smoke trail that outlives it, a flash at the muzzle, a fireball with sparks and smoke where it lands).
@@ -13,20 +16,23 @@ flat puffs for smoke and fire, as its own `.pob` sprites are. Nothing of HD's is
 
 ## What it is made of
 
-- **Three effect files** in the fallback layer ([asset-layers.md](../architecture/asset-layers.md)), written in the
-  format a mod's effect is ([mod-effect.md](../formats/mod-effect.md)) and played by the same `oag_fx::psys::System`
-  the disc's `.pob` effects play through:
+- **Three effect files** in the mod ([`official-mods/own-rockets/fx/`](https://github.com/OpenAntiGrav/official-mods/tree/main/own-rockets)),
+  written in the format a mod's effect is ([mod-effect.md](../formats/mod-effect.md)) and played by the same
+  `oag_fx::psys::System` the disc's `.pob` effects play through. Each takes over one trigger through the manifest's
+  `[effects]` `as` ([mods.md](../tools/mods.md#effects-that-take-over-a-trigger-effects-with-as)):
 
-  | File (`assets/fallback/Data/Psys/`) | Takes over | Emitters |
+  | File (`own-rockets/fx/`) | `as` | Emitters |
   | --- | --- | --- |
-  | `OAGRocketFlight.toml` | `Trigger::RocketFlare`, riding the rocket | `launch-flash`, `launch-sparks` (once, at the muzzle), `core`, `halo`, `flame`, `smoke`, `smoke-b` (looping) |
-  | `OAGRocketImpactTrack.toml` | `Trigger::TrackBlast` | `flash`, `fireball`, `core`, `sparks`, `smoke` |
-  | `OAGRocketImpactCraft.toml` | `Trigger::CraftBlast` | the same five |
+  | `OAGRocketFlight.toml` | `rocket-flare`, riding the rocket | `launch-flash`, `launch-sparks` (once, at the muzzle), `core`, `halo`, `flame`, `smoke`, `smoke-b` (looping) |
+  | `OAGRocketImpactTrack.toml` | `track-blast` | `flash`, `fireball`, `core`, `sparks`, `smoke` |
+  | `OAGRocketImpactCraft.toml` | `craft-blast` | the same five |
 
-- **Four puff sprites**, `assets/fallback/Data/Psys/Tex/OAGRocketPuff1..4.oagmask`: 64 x 64 alpha masks drawn by
-  `scripts/gen-fallback-rocket-art.py` from value noise (a disc with a wandering edge, dense inside, clear at the
-  border). The smoke trail alternates two of them, the fireball and the impact smoke use the other two. The glows
-  (flash, core, halo, flame, sparks) use the particle shader's own round profile and name no texture.
+- **Four puff sprites**, `own-rockets/fx/OAGRocketPuff1..4.oagmask`: 64 x 64 alpha masks drawn by the mod's
+  `src/gen_puffs.py` from value noise (a disc with a wandering edge, dense inside, clear at the border). The smoke
+  trail alternates two of them, the fireball and the impact smoke use the other two. The glows (flash, core, halo,
+  flame, sparks) use the particle shader's own round profile and name no texture. They are ordinary files of the
+  mod, not `fallback/` entries: a mod with fallback entries is a race changer in the LAN and replay identity
+  ([ADR-0100](../architecture/adr/0100-a-mod-carries-fallback-entries.md)), and a look should not be one.
 - **The projectile** is the disc's own `Rocket.vex`, as before: the model is the rocket, not part of the effect.
 - **The launch flash** is the flight effect's two one-shot emitters: every emitter starts when the effect is
   attached, which is the tick the rocket leaves the muzzle, so no new trigger was needed.
@@ -38,23 +44,33 @@ flat puffs for smoke and fire, as its own `.pob` sprites are. Nothing of HD's is
 
 ## Wiring
 
-- `oag_title::Looks::own_rockets` (a `Rule`, `Origin::Chosen`) is on for Pulse and Pure.
-  `oag_raceplay::Options::own_rockets` is the player's setting; `oag_raceplay::own_rockets::on` is the two together.
-- `own_rockets::load` reads the three files and their sprites through the race's archives (so the fallback
-  layer answers, and a player's override layer can replace any of them), places them in the race's effect library
-  after every title effect (no title sprite moves on the sheet), and `EffectHandles::lending` puts each on its
-  trigger. A file that does not load is named in the loader report and its trigger keeps the disc's effect.
-- With the setting off nothing is read, no library entry is added, no report line is written and no trigger moves.
-- Render-side only. No simulation crate changed: the rocket's law, timing, damage and the screen flash a detonation
-  starts are what they were.
+- The mod's manifest is the whole of it: `titles = ["wipeout-pulse", "wipeout-pure"]`, `default-enabled = false`
+  and three `[effects]` entries with an `as`. The engine names no mod and keeps no rocket code of its own.
+- A race reads the claims of the enabled mods for the craft's title and platform
+  (`oag_source::layers::Layering::effect_claims`) and `oag_raceplay::taken_effects` places each file in the race's
+  effect library after every title and module effect (no sprite already on the sheet moves) and puts it on its
+  trigger with `EffectHandles::lending`. A file that does not load is named in the loader report and its trigger
+  keeps the disc's effect.
+- With the mod off nothing is read, no library entry is added, no report line is written and no trigger moves.
+- Render-side only. The rocket's law, timing, damage and the screen flash a detonation starts are what they were.
+  The mod counts for nothing in the LAN or replay identity, and a network race draws it for the player who has it
+  on.
 
 ## Evidence
 
 Captures: `oag-game <image> --race --mode single_race --give rocket --no-audio --size 960x544 --input-script F
 --ticks T --screenshot out.png`, `F` holding `cross` and pressing `square` on ticks 420 and 421 (the volley leaves
-at tick 422), a settings file with `[graphics] own_rockets = true` for "on". Pulse USA is Talon's Junction, Pure USA
+at tick 422), a settings file with `[mods] enabled = ["oag.own-rockets"]` for "on" (the captures below the table
+were first taken with the setting this mod replaced). Pulse USA is Talon's Junction, Pure USA
 its default circuit, both from the back of the grid, so the volley meets the wall or the pack about a second later.
 
+- **The mod draws what the setting drew** (2026-11-30). The same eleven ticks on Pulse USA and Pure USA, taken
+  with the binary before the change and the setting on, and with the binary after and the mod on: all 22 frames
+  compare pixel-identical (`compare -metric AE` reads 0; the PNG files differ only in their metadata). The same
+  command on a setting-on against setting-off pair reads thousands of differing pixels. Pulse PS2 EU at ticks 445
+  and 480: 0 differing pixels against the setting, and a clear difference against the mod off. With the mod off
+  and `[graphics] own_rockets = true` still in the settings file, all 22 frames are byte-identical to the old
+  binary's with the setting off.
 - **Off is byte-identical.** Eleven ticks (423 to 560: launch, flight, impact, smoke gone) on Pulse USA and Pure
   USA, captured with the binary before the change and the one after with the setting off: all 22 PNGs compare
   equal with `cmp`.
@@ -74,11 +90,11 @@ its default circuit, both from the back of the grid, so the volley meets the wal
 - **The first version drew next to nothing**, and passed its tests: the flame and smoke were authored at a hull's
   scale (half-size 0.6) with the round default sprite, and at chase distance they were a few faint pixels. The
   sizes and the puff sprite came from reading captures, not from the numbers.
-- Tests: `own_rockets::tests` (off reads nothing; on takes the three triggers on Pulse and Pure alone; the
-  flight effect loops, opens with a one-shot flash and lays puff sprites; a missing file leaves the disc's effect),
-  `own_shield_ground_truth` (`rockets_are_the_discs_or_ours` on Pulse PSP, Pulse PS2 and Pure PSP on the loads that
-  file already makes: off holds none of ours, on plays ours on each trigger with every sprite placed; HD loads
-  none), `menu_definition_settings::the_own_rockets_row_is_offered_only_on_pulse_and_pure`, and the three files in
+- Tests: `taken_effects::tests` (each form of `as` lends its effect to its trigger; the mod's own picture first;
+  a missing file leaves the disc's effect), `own_shield_ground_truth` (`rockets_are_the_discs_or_ours` on Pulse PSP,
+  Pulse PS2 and Pure PSP on the loads that file already makes, with the official mod: off holds none of it, on plays
+  it on each trigger with every sprite placed; HD loads none), `mods_effect_takeovers` (ships off, the three
+  triggers on Pulse and Pure alone, no weight in the LAN identity), and the mod's manifest and effect files in
   `shipped_schema`.
 
 ## Open
@@ -89,7 +105,7 @@ its default circuit, both from the back of the grid, so the volley meets the wal
 - **The Missile, Mine and the other weapons keep the disc's effects.** Only the Rocket's three triggers move.
 - **Opponents' rockets** use the same triggers, so they draw ours too; no capture of one fired at the player was
   taken.
-- **Pulse PS2** takes the same files (the disc test covers its load); no PS2 capture was taken.
+- **Pulse PS2** takes the same files (the disc test covers its load); the two PS2 frames above compare it with the
+  setting, not with HD.
 - **Cross-title check (CLAUDE.md "2048 and Omega")**: checked, differs. HD draws its own ribbon and effects, and
-  2048 and Omega are its lineage, so the setting is not offered there and the row is dropped. Not wired for them by
-  design.
+  2048 and Omega are its lineage, so the mod's `titles` leave them out. Not wired for them by design.
