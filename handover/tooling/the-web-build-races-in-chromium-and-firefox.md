@@ -35,6 +35,10 @@ Architecture, measurements, hosting and limits:
   dialog's "Copy details" (it names `pkg/<hash>/`), `chrome://gpu`. A
   canvas readback (`drawImage` into a 2D canvas) could raise a notice for the
   headless white modes; unbuilt, untested against a headed white window.
+- **Without activation the intro is a frozen black screen** until a key press,
+  and Enter skips what it started (docs/tools/web.md, "Sound"). Check a real
+  drag and drop in a headed Firefox; if it gives no activation, a click-to-start
+  step before `boot` is the likely fix.
 - **The `pkg/<hash>/` page layout has not been published.** After the next
   publish run the `curl` check in docs/tools/web.md "Hosting". Setting the
   zone's Browser Cache TTL to "Respect Existing Headers" is the maintainer's

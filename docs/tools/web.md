@@ -704,8 +704,9 @@ while the page runs, and requires each to reach the saved settings with no
 report.
 
 **Chromium on Linux: sound plays and the canvas stays white** (the maintainer's
-report of 2026-11-30, AMD RX 7800 XT, niri, Chromium 158). It ended when
-`Vulkan` was added to the one `--enable-features` line of
+report of 2026-11-30, Chromium 158; the machine, an AMD RX 7800 XT under niri,
+is inferred from the edit that followed on it, not confirmed). The report ended
+after `Vulkan` was added to the `--enable-features` line of that machine's
 `~/.config/chromium-flags.conf`, which also has `--use-angle=vulkan`:
 
 ```
@@ -713,8 +714,7 @@ report of 2026-11-30, AMD RX 7800 XT, niri, Chromium 158). It ended when
 --use-angle=vulkan
 ```
 
-Chromium reads one `--enable-features`, so a second one on the command line
-replaces the file's list rather than adding to it. With the file above and no
+With the file above and no
 other switch, headed Chromium 158 on a private compositor (niri nested in a
 headless sway) got a hardware adapter and drew the published page, without
 `--enable-unsafe-webgpu`. Which adapter the white tab had was not recorded, and
@@ -1408,6 +1408,14 @@ with 0 under-runs, and the sink's monitor held what the tap held (correlation
 1.0, gain 1.0, peak -7.6 dBFS). The maintainer reported a silent intro in
 Firefox that day and later that it played, suspecting the cache ("Hosting"); the
 cause was not established.
+
+**A context that cannot start freezes the intro** (same Firefox and build,
+stock autoplay prefs, the page booting itself with no input): the context stayed
+`suspended` with 0 quanta, and the intro, which its own track clocks, held a
+black first frame for the 23 s watched. One Enter resumed the context and the
+same press skipped the intro. A pick through the button runs with the sound
+started; whether a file dropped from a file manager gives the page activation
+was not tested.
 
 ## Movies
 
