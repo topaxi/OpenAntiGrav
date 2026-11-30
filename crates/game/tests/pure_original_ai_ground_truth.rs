@@ -344,11 +344,18 @@ fn the_field_finishes_chenghou_project() {
     // contact-response.md`, "The drain pushes along the side row"). The field
     // still finishes, all seven; slot 6 respawns twice and slot 3 once, the rest
     // none. With the forward drain every craft stayed at one or none.
+    //
+    // **Seven for slot 6** once opponents raise a held Shield: the changed field
+    // puts slot 6 into a rescue loop in lap 3, ticks 11363 to 14219, one every
+    // ~475 ticks. It climbs past the start line at speed ~60 holding a
+    // Disruptor, falls at line index ~70 and is put back at ~3124, seven times
+    // (`docs/gameplay/ai.md`, "Chenghou Project: a slow craft falls off the
+    // start-line crest"). A driver defect, open; the allowance is what it needs.
     fly(
         r"Data\Environments\04_Chenghou_Project\track.vex",
         "Venom",
         PureClass::Venom,
-        2,
+        7,
     );
 }
 

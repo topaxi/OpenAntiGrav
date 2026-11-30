@@ -253,7 +253,7 @@ impl Race {
     /// **`WeaponAi_DecideFireOrAbsorb` (`0x088518b4`) is ported**, fire
     /// and absorb halves:
     /// `RaceSim::opponent_decides` asks `oag_ai::weapon_ai` for the Rocket,
-    /// Missile, Plasma, Shuriken, LeachBeam, Repulser and Quake, on the odds out
+    /// Missile, Plasma, Shuriken, LeachBeam, Repulser, Quake and Shield, on the odds out
     /// of the title's `WeaponAIstats.xml`, and falls back to
     /// `oag_ai::Driver::wants_to_fire` (fire only) where that file was not
     /// read. See `docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`.
@@ -494,6 +494,25 @@ impl Race {
         } else if weapon == oag_tables::weapons::Weapon::LeachBeam {
             if !fires || !self.core.sim.fire_opponent_leach_beam(slot) {
                 return;
+            }
+        } else if weapon == oag_tables::weapons::Weapon::Shield
+            && self.core.sim.fire_law() == crate::field::FireLaw::Original
+        {
+            // `WeaponAi_ScoreShield` decides (`oag_ai::weapon_ai::Setup::Shield`):
+            // a hold keeps it, an absorb went above, a fire raises it as the
+            // player's press does, wasted into a running one (`Shield_Fire`,
+            // `0x08861568`). Under this project's own fire law it is absorbed.
+            if !fires {
+                return;
+            }
+            let Some(simple) = simple else {
+                return;
+            };
+            let physics = &mut self.core.sim.world.ships[slot].physics;
+            if physics.shield_pickup_timer <= 0.0 {
+                physics.shield_pickup_timer = simple.time;
+                #[cfg(feature = "view")]
+                crate::stage::stage!(self).shield_activate(slot);
             }
         } else if weapon == oag_tables::weapons::Weapon::Autopilot {
             // Absorbed, unless the class's switch hands the craft to the

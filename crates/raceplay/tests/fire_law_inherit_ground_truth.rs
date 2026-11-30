@@ -25,6 +25,10 @@
 //! advanced `oag_ai::Driver`'s noise phase, so every craft rolled one constant
 //! number all race and held its first pickup to the flag
 //! (`oag_ai::Driver::attend`, `docs/gameplay/ai.md`).
+//!
+//! The same flight counts the Shields opponents raise, which was zero on every
+//! title until the Shield got its own setup (`oag_ai::weapon_ai::Setup::Shield`,
+//! `docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`, "The Shield setup").
 
 use oag_gameplay::PlayerInputs;
 use oag_raceplay as race;
@@ -55,10 +59,21 @@ fn started(source: String, mode: oag_race::Mode, terms: &str) -> race::Race {
 /// up in four.
 const SECONDS: u64 = 120;
 
-/// Flies `race` under the original driver with the player parked and returns
-/// how many projectiles opponents launched, and the drain cadence of every
-/// opponent LeachBeam that came up (`true` for once a trip).
-fn opponents_fire_under_the_original_driver(mut race: race::Race) -> (u32, Vec<bool>) {
+/// What the field did in [`SECONDS`] of a race.
+struct Flown {
+    /// Projectiles opponents launched.
+    fired: u32,
+    /// The drain cadence of every opponent LeachBeam that came up (`true` for
+    /// once a trip).
+    beams: Vec<bool>,
+    /// Shields opponents raised: rising edges of their running Shield.
+    shields: u32,
+    /// Pickups opponents were granted: an empty slot filling.
+    granted: u32,
+}
+
+/// Flies `race` under the original driver with the player parked.
+fn opponents_fire_under_the_original_driver(mut race: race::Race) -> Flown {
     assert!(
         race.core.sim.use_original_ai(None, 1),
         "the original driver flies"
@@ -68,6 +83,10 @@ fn opponents_fire_under_the_original_driver(mut race: race::Race) -> (u32, Vec<b
     let mut fired = 0;
     let mut beams = Vec::new();
     let mut was_up = false;
+    let mut shielded = vec![false; count];
+    let mut shields = 0;
+    let mut holding = vec![false; count];
+    let mut granted = 0;
     while race.core.sim.world.tick < oag_race::COUNTDOWN_TICKS + SECONDS * 60 {
         race.tick(&PlayerInputs::none());
         let beam = race.core.sim.world.leach_beams[0];
@@ -88,9 +107,20 @@ fn opponents_fire_under_the_original_driver(mut race: race::Race) -> (u32, Vec<b
         for slot in 1..count {
             fired += owned[slot].saturating_sub(held[slot]) as u32;
             held[slot] = owned[slot];
+            let up = race.core.sim.world.ships[slot].physics.shield_pickup_timer > 0.0;
+            shields += u32::from(up && !shielded[slot]);
+            shielded[slot] = up;
+            let full = race.core.sim.world.ships[slot].pickup.weapon.is_some();
+            granted += u32::from(full && !holding[slot]);
+            holding[slot] = full;
         }
     }
-    (fired, beams)
+    Flown {
+        fired,
+        beams,
+        shields,
+        granted,
+    }
 }
 
 /// One title, one mode: a race load each, which is most of a 2048 test's time, so the
@@ -104,11 +134,19 @@ fn fires_original(source: String, mode: oag_race::Mode, per_trip: bool, terms: &
     let race = started(source, mode, terms);
     assert_eq!(race.core.sim.fire_law(), FireLaw::Original, "{mode:?}");
     if mode == oag_race::Mode::SingleRace || fly_eliminator {
-        let (fired, beams) = opponents_fire_under_the_original_driver(race);
+        let Flown {
+            fired,
+            beams,
+            shields,
+            granted,
+        } = opponents_fire_under_the_original_driver(race);
         println!(
-            "{mode:?} opponent projectiles in {SECONDS} s: {fired}, opponent beams (per trip): {beams:?}"
+            "{mode:?} opponent projectiles in {SECONDS} s: {fired}, opponent beams (per trip): {beams:?}, opponent shields raised: {shields}, opponent pickups granted: {granted}"
         );
         assert!(fired > 0, "no opponent fired in {SECONDS} s");
+        // `WeaponAi_ScoreShield`'s fire index (`oag_ai::weapon_ai::SHIELD_FIRE_INDEX`):
+        // before it an opponent absorbed every Shield it held and raised none.
+        assert!(shields > 0, "no opponent raised a Shield in {SECONDS} s");
         assert!(
             beams.iter().all(|&beam| beam == per_trip),
             "a LeachBeam on the wrong cadence: {beams:?}"

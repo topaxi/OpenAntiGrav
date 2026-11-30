@@ -625,8 +625,11 @@ them without a tail. A pool that reclaims a travel loop does not restart it (**c
   is `SoundEmitter_Init`'s; no write to the craft emitter's `+0x38` was searched for, so it is confidence 70).
   The emitter is title data, `SoundBanks::leach_attach` (`OwnerCraft` on HD, `BeamMidpoint` elsewhere).
   `~LEACHATTACH`'s list reads variable 0 alone: its key-ons, level and pan are the same at variable 2 = 0 to 3.
-- **Who raises a shield.** This port's opponents never fire a held Shield (they absorb it), so in a single race
-  only another person's craft (split screen, network) has one to hear. In an Eliminator an absorb raises a
+- **Who raises a shield.** Opponents raise a held Shield on the original's setup since 2026-11-30
+  ([weapon-ai-fire.md](weapon-ai-fire.md#the-per-weapon-setups-and-the-shield-read-2026-11-30)): a headless HD
+  single race, seed 1, opened `~SHIELD` on opponent slots 2, 4, 6 (twice) and 7 (twice) in 7,800 ticks, against
+  none before (`oag-game <hd> --race --mode single_race --autopilot --seed 1 --screenshot F --ticks 7800
+  --dump-audio W`, `RUST_LOG=oag_sound=trace`). In an Eliminator an absorb raises a
   one-second Shield (`Race::eliminator_absorb`), and a headless HD Eliminator logged opens on slots 1 and 3 to 7
   (`oag-game <hd> --race --mode eliminator --autopilot --ticks 10800`, `RUST_LOG=oag_sound=trace`).
 - **2048: checked, applies, not wired**, for both: `Weapons_NGP.bnk` authors `~SHIELD` and `~LEACHATTACH`, the

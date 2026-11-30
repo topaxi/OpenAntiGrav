@@ -2163,6 +2163,47 @@ the Turbo gate alone:
   05 PHANTOM field bound of `ai_dekonstruct_symptoms_ground_truth` went 4 to 6
   on it.
 
+### Opponents raise a held Shield
+
+Since 2026-11-30 (`ai-shield-fire`) a held Shield goes through the same decision as a forward
+weapon on `WeaponAi_ScoreShield`'s setup (`oag_ai::weapon_ai::Setup::Shield`): fire index `2`,
+the player ahead or behind picking `useAgainstPlayer`, no path test, and the absorb index from
+the craft's own shield tiers alone. Before, every opponent absorbed a Shield on the tick it got
+one and none was ever raised. The law, the live heap read behind the index and HD's identical
+setup are on [weapon-ai.md](../ghidra/functions/psp-pulse-usa/weapon-ai.md#the-shield-setup-read-live-2026-11-30)
+and [weapon-ai-fire.md](../ghidra/functions/ps3-hdfury-eu/weapon-ai-fire.md#the-per-weapon-setups-and-the-shield-read-2026-11-30).
+
+Measured with `opponent_fire_ground_truth::sweep_opponent_shields` (player parked, the original
+driver flying the field, Venom, seeds 1 to 24, `OAG_SWEEP=1 OAG_SWEEP_MODE=single|eliminator
+OAG_SWEEP_SOURCE=<image> OAG_SWEEP_OUT=<file>`), medians before and after:
+
+| Race | Shields raised | Pickups granted | Of them Shields | Craft-s holding a Shield | Opponent shield per lap | Opponent shield at the end | Ticks to the result |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Pulse single race, 2 min | 0 -> 5 | 30 -> 35 | 0 -> 6 | 0 -> 42.5 | 84.8 -> 81.8 | 71.1 -> 66.2 | - |
+| HD single race, 2 min | 0 -> 4 | 21 -> 25 | 0 -> 5.5 | 0 -> 76.6 | 86.4 -> 86.2 | 83.1 -> 76.5 | - |
+| Pulse Eliminator, five kills | 0 -> 0 | 53.5 -> 53.5 | 0 | 0 | 64.5 -> 64.5 | 43.4 -> 43.4 | 8403 -> 8403 |
+| HD score Eliminator | 36 -> 36 (absorbs on the Shield) | 85.5 -> 85.5 | 0 | 0 | 65.3 -> 65.3 | 54.0 -> 54.0 | 20,960 -> 20,960 |
+
+The grants did not rise: before, a Shield was granted and absorbed inside one tick, which a count
+taken after the tick never sees, so the "before" column misses about five a race. The shield falls
+because an absorbed Shield paid energy into the pool and a held or raised one does not. No
+opponent was granted a Shield in any of the 48 Eliminators, which is why neither moved;
+`hd_eliminator_hud_ground_truth::sweep_race_length` (seeds 1 to 12, Novice) reads median end 32,720
+ticks, 11 laps, per-lap shield 81.7 and end-of-run shield 74.9 before and after alike.
+`race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round` (no opponents)
+is all twelve clean before and after.
+
+### Chenghou Project: a slow craft falls off the start-line crest
+
+Found 2026-11-30 (`ai-shield-fire`) in `pure_original_ai_ground_truth::the_field_finishes_chenghou_project`
+(Pure USA, Venom, seed 1, the original driver). Once opponents raise a held Shield the field differs,
+and slot 6 enters a loop in lap 3: from tick 11363 to 14219 it is rescued seven times, one every
+~475 ticks. Each time it climbs past the start line at speed ~60 (Venom cruises far faster) holding
+a Disruptor, crests at line index ~0 to 30 (`y` about 79), drops off at ~70 (`y` 15, speed 112 to
+114) and is put back at ~3124, behind the climb, so it repeats. No Shield runs on it. On main the
+same craft respawns twice. Why it is that slow up the climb, and why the rescue point re-feeds the
+same fall, is not read. The test allows the seven until it is fixed.
+
 ### The Turbo gate reads the plan
 
 **The original's AI has no Turbo gate**: `WeaponAi_ScoreTurbo`,
