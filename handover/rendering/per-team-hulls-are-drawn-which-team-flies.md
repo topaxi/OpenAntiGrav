@@ -2,7 +2,7 @@
 status: measure
 titles: [pulse]
 updated: 2026-11-30
-summary: "Pulse roster seed is the race seed and the original reseeds per launch; the DLC case is static only"
+summary: "Pulse roster: seed is the race seed, DLC case static only, later Tournament legs not re-gridded by points"
 categories: [rendering, gameplay]
 ---
 
@@ -19,13 +19,13 @@ categories: [rendering, gameplay]
 - **The roster seed is the race seed**, which no real launch varies, so every `--race` without `--seed` flies the same order. The original reseeds from the wall clock every launch. Varying the seed per launch moves every other seeded draw too, so it is a session decision.
 - **The DLC case is static only**: with four packs mounted, seven of eleven eligible teams race, picked by the draw. No live run with packs mounted.
 - **An execution breakpoint on `RaceSession_DrawAiRoster`'s entry never fired** under PPSSPP although the function ran (JIT markers, a fresh draw per launch). Matters only for a capture that must stop inside the draw.
-- **Tournament's later-leg grid reorder is not ported**: `Tournament_Construct`'s non-first branch reorders racers by `+0xd0` and reuses a per-racer team cache at `+0x110`; `FUN_0882e2fc` (a resume path, unread) rebuilds both from a stored record. The port keeps the roster (one seed) but not the reorder.
+- **Tournament's later-leg re-grid is not ported.** The field is kept (2026-11-30, `grid.md`, "A Tournament keeps its field"); the original also grids the opponents by total points with the player last. Wiring it means permuting slot to team between legs and keying the standings by team rather than by slot, so the pinned roster seed is not enough on its own.
+- **Equal tournament totals** may order differently from our `Standings::ranks` (seen once, `tournament.md`, "One live tie").
 - Sparks use slot 0's (the player's) anchors alone, not the full grid.
 
 ## Next Steps
 
 - To capture inside the draw, arm the breakpoint before Main Menu, or try PPSSPP's IR interpreter. `scripts/psp-team-roster.py` reads `g_race_session` `+0x3c` and each craft's `+0x370` after a load, memory reads only.
 - Whether `RESTART RACE` redraws the roster is not determined: run `psp-team-roster.py` before and after a restart. The port keeps the field on RACE AGAIN and RESTART RACE (chosen, so no hull has to load); a redraw there would need every team's hull held or a reload.
-- **Tournament legs redraw the roster here**, where the original appears to keep its first leg's (static read, `grid.md`, not seen live). `Options::roster_seed` makes keeping it a small change: pin the first leg's seed in `session::tournament::set_next_leg` instead of clearing it. Check the original live first.
 - A DLC-mounted live run would lift the seven-of-eleven claim off static.
 - The unlock filter (`Definition_IsUnlocked`) is not applied; it is assumed, not checked, that the caller's list holds only teams the player could race against. Check what `boot_shell.teams` filters before relying on that.

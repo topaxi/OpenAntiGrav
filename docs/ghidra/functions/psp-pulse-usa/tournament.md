@@ -47,7 +47,9 @@ extends rather than repeats.
    `Race_RecordResult` - only on the tournament's last leg, since that
    function's own mode-4 arm is gated on
    `DAT_08b30fa4 == DAT_08b30fa0 - 1`.
-5. **Tie-break is insertion order (grid slot), not a secondary criterion.**
+5. **Tie-break is insertion order, not a secondary criterion in the sort.**
+   **That the insertion order is grid-slot order was contradicted once live**
+   (2026-11-30, "One live tie" below): that part is now confidence **40**.
    The standings sort is a plain bubble sort with a strict `<` swap
    condition; two crafts with equal totals are never swapped, so whichever
    was already ahead (in original grid-slot order) stays ahead. No fastest
@@ -243,6 +245,19 @@ same `Cell_EvaluateMedal` direction as `Race`/`Head2Head`), not on total
 points and not on the last leg's own placing.** Confidence **85** - direct
 decompilation of both the value computed and the value consumed, though
 not runtime-verified (see below).
+
+**One live tie, 2026-11-30 (seen once, confidence 60).** Headline point 5 had
+read the insertion order as grid slot from the sort alone. Two teams on 11
+points after leg 2 were listed Qirex then EG-X, with Qirex the later racer index (4
+against 2) and ahead of EG-X in that leg. So this screen did not break the tie
+by racer index or grid slot; the leg's own finishing order fits, if
+`param_1+0x98` is rank-sorted as table A suggests. Headline point 5 and
+`oag_race::tournament::Standings::ranks` break ties by slot order. This sort's
+rank is what feeds the medal. The next leg's grid order is a different one:
+built in session it kept the lower racer index first, as `Standings::ranks`
+does. Not chased.
+How the field carries across legs is on
+[grid.md](grid.md#a-tournament-keeps-its-field-measured-2026-11-30).
 
 ### Correction, 2026-09-28: the "scratch per-craft row" above is `g_endrace_result` itself, and it is one of two rows this block writes
 
