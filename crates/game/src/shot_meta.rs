@@ -387,6 +387,13 @@ impl Picture {
     #[must_use]
     pub fn effects(&self) -> Effects {
         let mut effects = Effects::new();
+        self.apply(&mut effects);
+        effects
+    }
+
+    /// Sets these controls on `effects`, leaving the rows a picture does not hold (the rewind,
+    /// the motion blur) as they are.
+    pub fn apply(&self, effects: &mut Effects) {
         effects.set(Row::Exposure, self.exposure);
         effects.set(Row::Saturation, self.saturation);
         effects.set(Row::SpeedBlur, self.speed_blur);
@@ -398,7 +405,6 @@ impl Picture {
             );
             effects.set(Row::Focus, self.focus.unwrap_or(Effects::FOCUS_OPENS));
         }
-        effects
     }
 
     /// The controls the shot's frames are drawn with: [`Self::effects`] and the motion blur the
