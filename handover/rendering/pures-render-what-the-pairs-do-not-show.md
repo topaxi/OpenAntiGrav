@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [pure, pulse]
 updated: 2026-11-30
-summary: "Pure render: the open sea (sea node) is not drawn; Sinucit adverts and strip, HUD and scenery detail open"
+summary: "Pure render: Sinucit adverts and strip, HUD, scenery detail, and the open sea's grain, reflections and weed open"
 difficulty: medium (30)
 ---
 
@@ -115,21 +115,29 @@ Ranked by what a player notices: hull and plume, then effects, then track and li
     (c) The billboard slots (`adverts: None`): signs missing on Citta Nuova, Vineta, Sol 2, Blue Ridge, Sinucit; needs Pure's advert pass measured. (d) The largest share: background detail above the
     horizon (24 to 35 % of each score) has no identified cause; a GE list reading the scenery's `TEXLEVEL` bias is the next measurement.
 
-13. **Vineta K's and Blue Ridge's open sea is not drawn** (2026-11-30, `pure-water-cull`; maintainer
-    report: water missing in a race, shown by photo mode). Cause: the `sea` class node (`0x388`) is
-    never built; Vineta's `sea_Shape` (section 58, in section 6's row) is 14 batches the original draws
-    four times each. **Not a cull**: of the original's static draws at the spot, 266 are in row 6 and 0
-    outside it. Photo mode shows other surfaces (the section 33 and 55 tunnel sheets, exposed because it
-    turns the visibility sets off). Pass table, textures (`blob` nodes) and read recipe:
-    [`water.md`](../../docs/rendering/water.md), "Pure: the `sea` node". This also names the surface
-    behind item 5's "Material colour of an uncoloured draw" and "Vineta's second fog". No Pulse track
-    holds a `sea` node. Note for the wiring: pass 1 writes no depth, and under photo mode the section 55
-    sheet 0.5 below the sea is drawn too. Open: read the `sea` importer and submit in `BOOT.BIN`, then
-    wire; `enhanced` water on Vineta K currently tags the section 33 and 55 sheets only.
+13. **Open sea: drawn** (2026-11-30, `pure-water-cull`;
+    [`water.md`](../../docs/rendering/water.md), "Pure: the `sea` node"). The `sea` nodes of Vineta K and
+    Blue Ridge draw with the original's four passes. Left:
+    - Ours has less ripple grain than the original's frame (patch standard deviation 1.0, 7.9, 10.0 %
+      against 0.7, 4.9, 5.6 %). Candidates, none tested: mip level selection (the GE's `TEXLEVEL` is
+      auto on these PRIMs), our float against the GE's per-vertex `f24` texture coordinates.
+    - `seareflect` (Blue Ridge, 5 nodes) and `seaweed` (Vineta K, 18) are not drawn; no pass of
+      either was recorded.
+    - The constants are register values of one PPSSPP boot (two circuits agree). The `sea` class's
+      importer and submit in `BOOT.BIN` are unread.
+    - **Photo mode** turns the visibility sets off, which also draws the section 33 and 55 tunnel
+      underside sheets that the original never shows from outside rows 7 to 24. The sea covers them in
+      the frame checked (the maintainer's tick 1017 shot); elsewhere they can still show. Photo mode's
+      visibility was left as it is on purpose.
+    - Sinucit and Sebenco Climb carry one `blob` node each and no `sea`; what draws it is unread.
+    - A track file carries no sea, so an exported Pure circuit has none (the export says so).
+    - The sheet under the sea on item 5's "Material colour of an uncoloured draw" and "Vineta's second
+      fog" is answered: both were the sea's passes.
 
 ## Next Steps
 
-0. **Pure's `sea` node** (item 13): read, then wire. A player sees sky where the sea should be.
+0. **Pure's `seareflect` and `seaweed`** (item 13): record their passes on Blue Ridge and Vineta K,
+   then wire. Boats and posts show no reflection in the water.
 1. ~~Pulse circuit weighting~~ closed 2026-10-26: Pulse PSP's circuit ordinary pass is `0x2a` like Pure's, wired
    ([`psp-pulse-usa/circuit-shine.md`](../../docs/ghidra/functions/psp-pulse-usa/circuit-shine.md)).
 2. To measure: record a GE list with `scripts/psp-ge-dump.py dump` on the pair's own save state
