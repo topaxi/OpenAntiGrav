@@ -7,9 +7,9 @@
 //! the state the original keeps in statics: whether the tip or the mode page is up, and the slide.
 
 use oag_hud::sprite::Sheet;
-use oag_title::loading::TipClass;
+use oag_title::loading::{GameTips, TipClass};
 use oag_ui::font::Atlas;
-use oag_ui::frontend::{Backdrop, Draw, EventIcon, GameTip, LaunchedCard};
+use oag_ui::frontend::{Backdrop, Draw, EventIcon, GameTip, LaunchedCard, MapEvent};
 
 use super::Screen;
 use super::assets::{Assets, GameTipSet};
@@ -54,25 +54,22 @@ pub(super) struct CardBackdrop {
     slide: f32,
 }
 
-/// The class of a campaign event as the tip pick reads it.
-fn tip_class(kind: EventIcon) -> TipClass {
-    match kind {
+/// The rows the tip pick draws from for a campaign event.
+pub(super) fn tip_rows(tips: &GameTips, event: &MapEvent) -> Vec<u8> {
+    let shape = event.card.button_shape;
+    let class = match event.kind {
         EventIcon::Race => TipClass::Race,
-        EventIcon::SpeedLap => TipClass::SpeedLap,
+        EventIcon::SpeedLap => tips.timed_class(shape),
         EventIcon::Zone => TipClass::Zone,
         EventIcon::Elimination => TipClass::Combat,
-    }
+    };
+    tips.candidates(class, shape, event.card.active_weapon_pads)
 }
 
 impl CardBackdrop {
     pub(super) fn new(card: LaunchedCard, tips: Option<&GameTipSet>, draw: u64) -> Self {
         let tip = tips.and_then(|set| {
-            let rows: Vec<u8> = set
-                .tips
-                .candidates(
-                    tip_class(card.event().kind),
-                    card.event().card.active_weapon_pads,
-                )
+            let rows: Vec<u8> = tip_rows(&set.tips, card.event())
                 .into_iter()
                 .filter(|row| set.rows.get(usize::from(*row)).is_some_and(Option::is_some))
                 .collect();

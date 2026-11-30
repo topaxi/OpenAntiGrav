@@ -833,6 +833,10 @@ pub fn unlock_gates(document: &Document) -> Vec<(String, Option<String>)> {
 /// to the by-name lookup).
 pub const CHAIN_START: &str = "2048 - Event 1";
 
+/// The `M_BUTTONSHAPE` values that make a timed event a speed lap, on its card's kind line
+/// and in its game tip; any other is a time trial.
+pub const SPEED_LAP_SHAPES: [i64; 2] = [5, 6];
+
 /// The `m_options` bit `GameModeBase` vtable slot `+0x74` tests (the stub at
 /// `0x813ea23c`): the event is "locked" and the map paints nothing for it until its
 /// progress is raised.

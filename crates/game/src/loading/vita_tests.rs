@@ -188,6 +188,37 @@ fn event() -> oag_ui::frontend::MapEvent {
     }
 }
 
+#[test]
+fn the_pick_ends_on_the_events_own_row_by_button_shape_then_class() {
+    use oag_ui::frontend::EventIcon;
+    let own = |kind, button_shape| {
+        let mut event = event();
+        event.kind = kind;
+        event.card.button_shape = button_shape;
+        let rows = super::card::tip_rows(&oag_2048::tips::TIPS, &event);
+        // The twelve fixed rows, the offline row and the event's own: no class row beside it.
+        let combat = usize::from(kind == EventIcon::Elimination);
+        assert_eq!(
+            rows.len(),
+            14 + combat,
+            "{kind:?} {button_shape:?}: {rows:?}"
+        );
+        *rows.last().unwrap()
+    };
+    assert_eq!(own(EventIcon::Race, Some(8)), 2, "shape 8");
+    assert_eq!(own(EventIcon::SpeedLap, Some(8)), 2, "shape 8, timed");
+    assert_eq!(own(EventIcon::Race, Some(4)), 4, "shape 4");
+    assert_eq!(own(EventIcon::Elimination, Some(4)), 4, "shape 4, combat");
+    assert_eq!(own(EventIcon::SpeedLap, Some(5)), 6, "speed lap");
+    assert_eq!(own(EventIcon::SpeedLap, Some(6)), 6, "speed lap");
+    assert_eq!(own(EventIcon::SpeedLap, Some(0)), 7, "time trial");
+    assert_eq!(own(EventIcon::SpeedLap, None), 7, "time trial");
+    assert_eq!(own(EventIcon::Race, Some(0)), 5, "race");
+    assert_eq!(own(EventIcon::Race, Some(5)), 5, "a race of shape 5");
+    assert_eq!(own(EventIcon::Zone, None), 8, "zone");
+    assert_eq!(own(EventIcon::Elimination, None), 3, "combat");
+}
+
 fn tips() -> assets::GameTipSet {
     let rows = (0..oag_2048::tips::TIPS.rows.len())
         .map(|row| {
@@ -238,7 +269,7 @@ fn the_launched_events_card_is_behind_the_box_with_a_game_tip_from_the_races_lis
         .unwrap();
     assert!(
         oag_2048::tips::TIPS
-            .candidates(oag_title::loading::TipClass::Race, 0)
+            .candidates(oag_title::loading::TipClass::Race, None, 0)
             .contains(&(row as u8)),
         "row {row} is not on a race's list"
     );
