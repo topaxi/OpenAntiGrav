@@ -49,15 +49,18 @@ writes them into `index.html` from the same sources `oag-net`'s `build.rs` reads
 (`OAG_GIT_HASH`, then `git`; `OAG_BUILD_DATE`, then `SOURCE_DATE_EPOCH`, then the
 commit's date). An unbuilt `web/index.html` says `unbuilt`.
 
-The published folder is `index.html`, `main.js`, `fault.js`, `worker.js`, `style.css`,
-`avcodec.js` and `pkg/<hash>/oag_av.wasm` (the codec module, 764 KB, "Codecs"),
-`pkg/<hash>/oag_web.js` (the wasm-bindgen glue, 105 KB),
-`pkg/<hash>/oag_web_bg.wasm` (21.8 MB, 2026-11-28), `pkg/<hash>/mods/` (the
-official mods, "Official mods"), the licence files and `_headers`
-(Cloudflare's, see "Hosting"). `<hash>` is the first
-16 hex digits of the SHA-256 of the glue, the module and the mods together, and
-`build-web.sh` rewrites `main.js`'s glue path to name it, so those files can
-be cached forever and a deploy never pairs new glue with an old module or old mods. A `--dev`
+The published folder is `index.html`, the licence files, `_headers`
+(Cloudflare's, see "Hosting") and one directory, `pkg/<hash>/`, with everything
+`index.html` loads: the page's own `main.js`, `worker.js`, `fault.js`,
+`audio.js`, `audio-worklet.js`, `movie.js`, `avcodec.js` and `style.css`,
+`oag_web.js` (the wasm-bindgen glue, 105 KB), `oag_web_bg.wasm` (21.8 MB,
+2026-11-28), `oag_av.wasm` (the codec module, 764 KB, "Codecs") and `mods/` (the
+official mods, "Official mods"). `<hash>` is the first 16 hex digits of the
+SHA-256 of every file in that directory, and `build-web.sh` rewrites
+`index.html`'s two references to name it, so those files can be cached forever
+and a deploy never pairs a new page with an old script, module or mods.
+`scripts/check-web-page.py` fails the build, and `just check-web` with it, when
+`index.html` or a page script names a file outside that directory. A `--dev`
 module is 20 MB; Cloudflare Pages refuses any file over 25 MiB, so only the
 `dist` build is meant for publishing. `scripts/build-web.sh` ends by running
 `scripts/check-leakage.py --dir` over it, the same audit every other release
@@ -501,7 +504,9 @@ every message.
 
 ## Verifying it
 
-`just check-web` (part of `just` and `just gate-affected`) type-checks the
+`just check-web` (part of `just` and `just gate-affected`) stages the page's
+files with empty stand-ins for the build's and runs `scripts/check-web-page.py`
+over them ("Hosting"), and type-checks the
 module with `scripts/build-web.sh --check`: the same nightly, `-Z build-std`,
 target features and link flags as `just web`, for both the `web` and the
 `web,fault-test` features, in `target/web-threads`. About 50 s cold and 10 s
@@ -689,14 +694,45 @@ older deploy, setting SCREEN FILTER to off (or clearing the site's storage)
 boots again.
 
 **A bug that a deploy fixed is still there: hard-reload (Ctrl+Shift+R)**, or a
-browser may still run the previous deploy's module. The page's files revalidate
-on every load (`no-cache` in `_headers`, "Hosting" below), but a deploy from
-before that header could be cached for up to four hours. A live SCREEN FILTER
-change that froze Firefox after the fix above was this.
+browser may still run the previous deploy's module. Until the layout of
+2026-11-30 ("Hosting" below) the custom domain let a browser keep `main.js` for
+four hours; a live SCREEN FILTER change that froze Firefox after the fix above
+was this.
 `check-web-faults.py`'s `live-settings` case changes RENDER SCALE,
 RECONSTRUCTION, MSAA, MOTION BLUR, SHADOWS and SCREEN FILTER from the menus
 while the page runs, and requires each to reach the saved settings with no
 report.
+
+**Chromium on Linux: sound plays and the canvas stays white** (the maintainer's
+report of 2026-11-30, AMD RX 7800 XT, niri, Chromium 158). It ended when
+`Vulkan` was added to the one `--enable-features` line of
+`~/.config/chromium-flags.conf`, which also has `--use-angle=vulkan`:
+
+```
+--enable-features=VaapiVideoDecodeLinuxGL,Vulkan
+--use-angle=vulkan
+```
+
+Chromium reads one `--enable-features`, so a second one on the command line
+replaces the file's list rather than adding to it. With the file above and no
+other switch, headed Chromium 158 on a private compositor (niri nested in a
+headless sway) got a hardware adapter and drew the published page, without
+`--enable-unsafe-webgpu`. Which adapter the white tab had was not recorded, and
+the white canvas was **not reproduced** here with the earlier file: the same
+published build drew its intro and Language Selection headless on the AMD
+adapter, and headed on nested niri and on sway with
+`--enable-unsafe-webgpu --enable-features=Vulkan`, although Chromium logs
+`'--ozone-platform=wayland' is not compatible with Vulkan` there; with the
+earlier file and no switch it showed the `no-adapter` report. The one white
+canvas found is headless Chromium on a SwiftShader adapter without Vulkan, where
+a page that only clears a canvas red is white as well.
+
+A page can tell that case from a working one: a WebGPU canvas drawn into a 2D
+canvas with `drawImage` read back `0,0,0,0` in the two headless white modes
+(`--use-webgpu-adapter=swiftshader`, and `--enable-unsafe-webgpu` alone) and the
+clear colour on the AMD adapter, on SwiftShader with Vulkan and in headed
+Firefox 159 (2026-11-30). Nothing uses it: it was never run against a white
+headed window.
 
 **The log says `renderer: webgpu:  (cpu)`.** The browser gave WebGPU a software
 adapter (the `web: adapter "" (Cpu)` line says the same); frames then take 40 to
@@ -861,15 +897,34 @@ Cloudflare reads `_headers` from the deployed folder: `Cross-Origin-Opener-Polic
 same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on every path, which
 make `crossOriginIsolated` true (what `SharedArrayBuffer` and so the module's
 shared memory need), and `Cache-Control: public, max-age=31536000, immutable`
-on `pkg/*`, whose directory name is the content hash. The page's own files
-(`main.js`, `worker.js`, `fault.js`, `audio.js`, `audio-worklet.js`, `movie.js`,
-`style.css`) carry `Cache-Control: no-cache`, so a deploy is seen on the next
-load: `main.js` names the `pkg/<hash>/` directory, and without the header
-Cloudflare served it with the zone's browser TTL, `public, max-age=14400,
-must-revalidate` (`curl -sI`, 2026-11-11), so a browser could run the previous
-deploy's module for four hours. `/` itself is served `max-age=0`. The page loads nothing from another origin, so
-`require-corp` blocks nothing it uses; `worker.js` and the module are
-same-origin. No `coi-serviceworker` and no second, single-threaded module.
+on `pkg/*`, whose directory name is the content hash. `index.html` is the only
+page file with a fixed name, and both addresses serve it `max-age=0`. The page
+loads nothing from another origin, so `require-corp` blocks nothing it uses;
+`worker.js` and the module are same-origin. No `coi-serviceworker` and no
+second, single-threaded module.
+
+**A per-file `no-cache` does not hold on the custom domain.** `curl -sI` on
+2026-11-30, with `_headers` giving `main.js` `Cache-Control: no-cache`:
+
+| File | `openantigrav.pages.dev` | `oag.topaxi.com` |
+| --- | --- | --- |
+| `main.js`, `movie.js` | `no-cache` | `max-age=14400` |
+| `avcodec.js` (no rule of its own) | `public, max-age=0, must-revalidate` | `public, max-age=14400, must-revalidate` |
+| `/` | `public, max-age=0, must-revalidate` | the same |
+| `pkg/<hash>/oag_web.js` | `public, max-age=31536000, immutable` | the same |
+
+So the zone's browser TTL (4 hours) replaces what the origin sends, and a
+returning browser could run the previous deploy's `main.js`, with its `pkg/`
+directory, under the new `index.html`. That is why every page file now lives in
+`pkg/<hash>/`. A tab left open across a deploy still asks for files of the
+deploy it loaded (`worker.js`, `oag_av.wasm` on first use). After a publish,
+this prints `max-age=31536000, immutable` for the script `index.html` names:
+
+```sh
+page=$(curl -s https://oag.topaxi.com/)
+script=$(echo "$page" | grep -o 'pkg/[0-9a-f]*/main.js')
+curl -sI "https://oag.topaxi.com/$script" | grep -i '^cache-control'
+```
 
 The workflow: `build` checks out with the submodules (the official mods) and
 runs `scripts/build-web.sh` on `ubuntu-latest` with the
@@ -1344,6 +1399,15 @@ browser walk's race, whose driving differs; HD's race after the countdown reads
 browser's walk is real time and its presses land on different ticks. The
 desktop's dump stayed byte-identical through this change (the four sequences
 of `--dump-audio` on Pulse and HD, front end and race, hash for hash).
+
+**Firefox, measured at the output** (2026-11-30, Playwright's Firefox 159 headed
+on a private compositor, `dist` build, Pulse PSP EU, a private PipeWire holding
+one null sink and no hardware): the intro's track decoded in the page
+(3,543,040 samples, `s16le` FNV-1a `59568250d4557f39`), the worklet ran at 48 kHz
+with 0 under-runs, and the sink's monitor held what the tap held (correlation
+1.0, gain 1.0, peak -7.6 dBFS). The maintainer reported a silent intro in
+Firefox that day and later that it played, suspecting the cache ("Hosting"); the
+cause was not established.
 
 ## Movies
 

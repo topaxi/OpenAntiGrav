@@ -7,8 +7,9 @@
 #   scripts/build-web.sh --serve    # ... then serve dist on 127.0.0.1:8000
 #                                   # with the COOP/COEP headers threads need
 #   scripts/build-web.sh --check    # `cargo check` of the module with the same
-#                                   # flags and a trial packing of the official
-#                                   # mods, nothing written to dist (`just check-web`)
+#                                   # flags, a trial staging of the page and a
+#                                   # trial packing of the official mods, nothing
+#                                   # written to dist (`just check-web`)
 #
 # The official mods (the assets/mods/official submodule, which a build needs
 # checked out) go beside the module, in pkg/<hash>/mods/.

@@ -159,7 +159,8 @@ check-extensions:
     cargo nextest run -p oag-modhost -p oag-raceplay --features oag-raceplay/extensions --lib --cargo-profile quick
 
 # The browser module (`just web`'s `oag_web` example for wasm32-unknown-unknown)
-# type-checked with `scripts/build-web.sh`'s own flags, so a change that breaks
+# type-checked with `scripts/build-web.sh`'s own flags, and its page staged and
+# checked to load nothing outside pkg/<hash>/, so a change that breaks
 # the web build fails here and not on the next deploy. Needs the nightly that
 # script names, with `rust-src` and the wasm32 target; its own target directory
 # (`target/web-threads`). See docs/tools/web.md, "Verifying it".
