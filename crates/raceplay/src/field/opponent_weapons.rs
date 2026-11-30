@@ -253,7 +253,7 @@ impl Race {
     /// **`WeaponAi_DecideFireOrAbsorb` (`0x088518b4`) is ported**, fire
     /// and absorb halves:
     /// `RaceSim::opponent_decides` asks `oag_ai::weapon_ai` for the Rocket,
-    /// Missile, Plasma, Shuriken, LeachBeam, Repulser and Quake, on the odds out
+    /// Missile, Plasma, Shuriken, LeachBeam, Repulser, Quake and Shield, on the odds out
     /// of the title's `WeaponAIstats.xml`, and falls back to
     /// `oag_ai::Driver::wants_to_fire` (fire only) where that file was not
     /// read. See `docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`.
