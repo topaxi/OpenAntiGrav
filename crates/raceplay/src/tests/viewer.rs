@@ -163,6 +163,45 @@ fn a_viewer_started_at_a_tick_opens_paused_there() {
     assert_eq!(viewer.at(), start);
 }
 
+/// Fails if a whole-run open restores a keyframe near the tick instead of running from 0, says
+/// it is ready before it stands there, or lets a seek or a play move the run on the way.
+#[test]
+fn a_viewer_drawn_whole_runs_from_zero_and_cannot_be_moved_on_the_way() {
+    let (replay, text) = recording(TICKS);
+    let start = 250;
+    let (viewer, mut race) = unbegun(replay);
+    let mut viewer = Box::new(
+        (*viewer)
+            .starting_at(start)
+            .drawn_whole()
+            .one_tick_a_slice(),
+    );
+    viewer.begin(&mut race).expect("the launch settings");
+    while viewer.built().is_none_or(|built| built < start) {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    let mut frames = 0;
+    let mut moved = Moved::Still;
+    while moved == Moved::Still {
+        moved = viewer.update(&mut race);
+        frames += 1;
+        if moved == Moved::Still {
+            assert_eq!((viewer.state(), viewer.at()), (State::Opening, frames));
+            assert_eq!(viewer.seek(&mut race, 10), Moved::Still);
+            assert_eq!(viewer.toggle(&mut race), Moved::Still);
+            assert_eq!(viewer.at(), frames);
+        }
+    }
+    assert_eq!(
+        (moved, frames),
+        (Moved::Seeked, start),
+        "every tick, from 0"
+    );
+    assert_eq!((viewer.at(), viewer.state()), (start, State::Ready));
+    assert!(!viewer.playing(), "it opens paused, whatever was pressed");
+    assert_stands_at(&race, &text, start);
+}
+
 /// Fails if a recording cut at the start tick does not open on its last tick, or a play from
 /// there does not start it over.
 #[test]

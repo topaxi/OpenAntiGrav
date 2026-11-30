@@ -188,6 +188,8 @@ pub struct View {
     pub ticks: u64,
     /// The last tick built, `None` while the opening pass has not cut the first keyframe.
     pub built: Option<u64>,
+    /// The viewer is not yet on the tick it opens on, and says so.
+    pub opening: bool,
     /// Playing, not paused.
     pub playing: bool,
     /// The speed in sixteenths of real time.
@@ -370,7 +372,7 @@ fn banners(
         wrap_width: None,
     };
     let mut list = Vec::new();
-    if view.built.is_none() {
+    if view.opening {
         list.push(Draw::Fill {
             rect: [0.0, grid.1 * 0.5 - 10.0, grid.0, 20.0],
             color: BAND,

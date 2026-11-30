@@ -234,6 +234,7 @@ impl Active {
             at: viewer.at(),
             ticks: viewer.ticks(),
             built,
+            opening: viewer.opening(),
             playing: viewer.playing(),
             speed: viewer.speed(),
             // The banner names the last second that agreed, the end of what can be played.
@@ -316,6 +317,8 @@ pub(crate) fn open_viewer(
         )
     })?;
     let viewer = match (&shot, resume) {
+        // A photo's picture is the whole run's: plumes and shake outlast a seek's pre-roll.
+        (Some(mark), _) if mark.photo.is_some() => viewer.starting_at(mark.tick).drawn_whole(),
         (Some(mark), _) => viewer.starting_at(mark.tick),
         (None, Some(tick)) => viewer.resuming_at(tick),
         (None, None) => viewer,
@@ -910,7 +913,13 @@ impl Session {
             self.leave_viewer();
             return;
         }
-        if asked.photo || asked.free_camera {
+        // Not while it opens: a photo's run-up is between its first tick and its shot.
+        if (asked.photo || asked.free_camera)
+            && !self
+                .viewer
+                .as_mut()
+                .is_some_and(|active| active.viewer.opening())
+        {
             self.open_photo_from_viewer_with(asked.free_camera);
             return;
         }
