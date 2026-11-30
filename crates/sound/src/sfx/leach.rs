@@ -8,7 +8,8 @@
 //! The shape of [`super::travel::TravelVoices`] and not that type: the cue keys a
 //! one-shot beside its loop (a flat pick of a looping waveform would drop it), and
 //! a title whose event authors no loop (Omega's `_NGP_LEACHATTACH`) plays once and
-//! is not reopened when the one-shot ends.
+//! is not reopened when the one-shot ends. A title whose list runs
+//! ([`Banks::program`]) holds the open list instead.
 
 use oag_audio::{Listener, Mixer, VoiceId};
 use oag_core::Rng;
@@ -16,8 +17,9 @@ use oag_core::math::Vec3;
 use oag_weapons::projectile::leach_beam::{Beam, DISCONNECT_LINGER_SECONDS, Kind, POOL_SIZE};
 
 use super::layers::{self, CueVoice};
+use super::repeating::TICK_SECONDS;
 use super::travel::heard;
-use super::{Banks, Cue, CueTables};
+use super::{Banks, Cue, CueTables, Playing};
 
 /// How much younger than the beam an entry answered a locked beam in it must be
 /// to count as another one, when no empty tick was seen between them: half the
@@ -45,6 +47,8 @@ struct Entry {
     latched: bool,
     /// Whether the beam's one-shot has been fired beside its loop.
     struck: bool,
+    /// The open list, where the title runs one.
+    playing: Option<Box<Playing>>,
 }
 
 impl Entry {
@@ -58,6 +62,11 @@ impl Entry {
     fn stop(&mut self, mixer: &mut Mixer) {
         for id in self.held.take().into_iter().chain(self.once.drain(..)) {
             mixer.stop(id);
+        }
+        // The list has no `0x2b`, so the game's stop is its voices stopping.
+        if let Some(playing) = self.playing.take() {
+            log::trace!("sfx: held LeachAttach released");
+            playing.stop(mixer);
         }
         self.latched = false;
         self.struck = false;
@@ -91,7 +100,9 @@ impl Entry {
 impl LeachVoices {
     /// One tick: starts, follows or stops each entry's voices. `point` says where
     /// a beam is heard from; a beam it places nowhere is not started, and keeps
-    /// the placement it had.
+    /// the placement it had. `severity` is cue variable 0 of the beam owner's
+    /// emitter.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn tick(
         &mut self,
         mixer: &mut Mixer,
@@ -100,6 +111,7 @@ impl LeachVoices {
         listener: &Listener,
         beams: &[Option<Beam>; POOL_SIZE],
         point: impl Fn(Beam) -> Option<Vec3>,
+        severity: impl Fn(u8) -> i8,
     ) {
         let radius = Cue::LeachAttach.radius();
         for (entry, beam) in self.entries.iter_mut().zip(beams) {
@@ -111,6 +123,28 @@ impl LeachVoices {
                 entry.stop(mixer);
             }
             entry.beam = Some((beam.owner, beam.target, beam.age));
+            if let Some(program) = banks.program(Cue::LeachAttach) {
+                let bus = Cue::LeachAttach.bus();
+                let at = point(beam).map(|at| heard(at, radius, listener));
+                match &mut entry.playing {
+                    Some(playing) => {
+                        let place = at.unwrap_or(playing.at());
+                        playing.place(mixer, place);
+                        playing.advance(TICK_SECONDS, mixer, bus, place, rng);
+                    }
+                    None => {
+                        if let Some(at) = at {
+                            let variable = Some(severity(beam.owner));
+                            let mut playing =
+                                Playing::open_with(program, mixer, bus, at, rng, variable);
+                            playing.advance(TICK_SECONDS, mixer, bus, at, rng);
+                            entry.playing = Some(Box::new(playing));
+                            log::trace!("sfx: held LeachAttach opened, running its list");
+                        }
+                    }
+                }
+                continue;
+            }
             match entry.held {
                 Some(id) if mixer.is_playing(id) => {
                     if let Some(at) = point(beam) {
@@ -138,8 +172,10 @@ impl LeachVoices {
     pub(super) fn playing(&self, mixer: &Mixer) -> usize {
         self.entries
             .iter()
-            .filter_map(|entry| entry.held)
-            .filter(|&id| mixer.is_playing(id))
+            .filter(|entry| {
+                entry.held.is_some_and(|id| mixer.is_playing(id))
+                    || entry.playing.as_ref().is_some_and(|p| p.is_sounding(mixer))
+            })
             .count()
     }
 

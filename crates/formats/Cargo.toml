@@ -13,6 +13,8 @@ autotests = false
 # Inflate, for `psarc`. See the workspace manifest for why this one format is
 # not hand-rolled like the rest.
 flate2.workspace = true
+# The modulator wave (`sblk::runner`), the platform's libm being forbidden here.
+libm.workspace = true
 oag-bytes.workspace = true
 
 # Ground-truth tests read real tracks out of a disc image. These are

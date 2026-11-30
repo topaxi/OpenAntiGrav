@@ -11,8 +11,9 @@
 //! key-on, 0x1a, 0x16]`: the second waveform re-keyed every 43 ticks. Both at
 //! the measured 258.4 Hz. Those are Pulse's lists; HD's, at 240 Hz, are the
 //! `hd_s_` tests at the end. HD's other held lists are built on the PS3 tick
-//! only, so Pulse has no program for them. Set `OAG_RENDER_DIR` to also write
-//! renders as WAVs.
+//! only, so Pulse has no program for them. `~SHIELD`, `~LEACHATTACH`,
+//! `~MISSILETVL` and `~SHIP_DESTROYED` run modulators on top. Set
+//! `OAG_RENDER_DIR` to also write renders as WAVs.
 
 use std::path::PathBuf;
 
@@ -388,6 +389,10 @@ fn hd_s_held_lists_render_and_release() {
         (Cue::RocketTravel, "rockettvl", 0),
         (Cue::ShurikenTravel, "shurikentravel", 0),
         (Cue::QuakeTravel, "quaketravel", 0),
+        (Cue::Shield, "shield", 0),
+        (Cue::LeachAttach, "leachattach", 0),
+        (Cue::MissileTravel, "missiletvl", 0),
+        (Cue::ShipDestroyed, "ship_destroyed", 0),
     ] {
         let (mut stereo, playing, mut mixer, mut rng) =
             stereo_of(&banks, cue, 120, |_| VoicePlace::DRY);
@@ -402,4 +407,23 @@ fn hd_s_held_lists_render_and_release() {
             std::fs::write(path, oag_audio::wav::from_samples(&stereo, RATE)).expect("write wav");
         }
     }
+    hd_s_shield_sweeps_from_side_to_side(&banks);
+}
+
+/// `~SHIELD`'s list ends in its start call; its pan modulator runs on, so the
+/// dry mix swings between the channels once a period (1.67 s).
+fn hd_s_shield_sweeps_from_side_to_side(banks: &Banks) {
+    let (stereo, playing, ..) = stereo_of(banks, Cue::Shield, 240, |_| VoicePlace::DRY);
+    // Tenth-of-a-second windows: the left channel's share of each.
+    let shares: Vec<f32> = stereo
+        .chunks(2 * RATE as usize / 10)
+        .map(|window| {
+            let (left, right) = sides(window);
+            left / (left + right).max(f32::EPSILON)
+        })
+        .collect();
+    let low = shares.iter().copied().fold(1.0_f32, f32::min);
+    let high = shares.iter().copied().fold(0.0_f32, f32::max);
+    assert!(low < 0.3 && high > 0.7, "{low} {high}: {shares:?}");
+    assert_ne!(playing.modulation().0, 0);
 }

@@ -192,6 +192,11 @@ pub(super) struct SfxVoices {
     /// The held voices that ride a craft, per grid slot: [`Cue::Magstrip`], [`Cue::ShipDestroyed`]
     /// and [`Cue::ShipOnFire`].
     slot_held: slot_held::Set,
+    /// Cue variable 0 as each craft's emitter holds it: the severity of the last
+    /// collision cue another craft raised, which `~LEACHATTACH`'s list reads.
+    /// The player's collision cue hands its variables with the request and writes
+    /// none (`docs/ghidra/functions/ps3-hdfury-eu/collision-cues.md`).
+    contact_severity: [i8; oag_gameplay::MAX_SHIPS],
     /// The mods' own sounds that are held, as loops.
     mod_sounds: mod_sound::Voices,
     rng: Rng,
@@ -288,6 +293,7 @@ impl Audio {
                 quake_travel: TravelVoices::new(),
                 leach: LeachVoices::default(),
                 slot_held: slot_held::Set::default(),
+                contact_severity: Default::default(),
                 mod_sounds: mod_sound::Voices::default(),
                 rng: Rng::new(SFX_SEED),
             }
@@ -315,6 +321,14 @@ impl Audio {
                 // engine each time it was raised.
                 if event.cue.held() {
                     continue;
+                }
+                // The original writes it whether or not the cue is in range.
+                if event.cue == Cue::Collision
+                    && slot != player_slot
+                    && let Some(contact) = event.contact
+                    && let Some(held) = voices.contact_severity.get_mut(slot)
+                {
+                    *held = i8::try_from(contact.severity).unwrap_or(i8::MAX);
                 }
                 let Some(pan) = place(event, &listener, &craft, player_slot) else {
                     // Out of range: the original's `Sound_Play` refuses a voice on an
@@ -400,12 +414,17 @@ impl Audio {
             }
 
             // `Shield_Activate` opens `~SHIELD` with a handle and the shield's drop
-            // releases it, so this is a level, not an edge. Latched on
+            // releases it, so this is a level, not an edge. A title whose list runs
+            // plays it through the held driver instead of the picked voices. Latched on
             // `shield_open`, not the voice handle, so it fires once per
             // activation: keying on `Option<VoiceId>` would re-enter every tick
             // when no handle came back (a full pool, a non-looping alternate)
             // and repeat the sound sixty times a second.
-            match (shielded, voices.shield_open) {
+            let shield_played =
+                voices
+                    .repeating
+                    .drive_shield(shielded, banks, mixer, &mut voices.rng);
+            match (shielded && !shield_played, voices.shield_open) {
                 (true, false) => {
                     voices.shield_open = true;
                     // The alternate's own loop flag decides, not the cue's: Pulse's
@@ -605,6 +624,7 @@ impl Audio {
             // `~LEACHATTACH`, one held loop per **locked** beam, which outlives
             // `Beam::connected` through the disconnect linger ([`Cue::LeachAttach`]).
             // Position is the chosen midpoint between the two craft.
+            let severity = voices.contact_severity;
             voices.leach.tick(
                 mixer,
                 banks,
@@ -612,6 +632,12 @@ impl Audio {
                 &listener,
                 &leach_beams,
                 |beam| leach_attach_point(&craft, beam),
+                |owner| {
+                    severity
+                        .get(usize::from(owner))
+                        .copied()
+                        .unwrap_or_default()
+                },
             );
 
             // Every craft's engine, each off its own emitter. A craft with no pose
@@ -668,7 +694,9 @@ impl Audio {
                 );
             }
 
-            voices.slot_held.follow(mixer, &listener, &craft);
+            voices
+                .slot_held
+                .follow(mixer, &mut voices.rng, &listener, &craft);
             voices.mod_sounds.play(
                 (&mod_sounds, &mod_loops),
                 &banks.mod_sounds,
