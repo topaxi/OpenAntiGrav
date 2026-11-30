@@ -99,8 +99,8 @@ impl Entry {
 
 impl LeachVoices {
     /// One tick: starts, follows or stops each entry's voices. `point` says where
-    /// a beam is heard from; a beam it places nowhere is not started, and keeps
-    /// the placement it had. `severity` is cue variable 0 of the beam owner's
+    /// a beam is heard from and how far; a beam it places nowhere is not started,
+    /// and keeps the placement it had. `severity` is cue variable 0 of the beam owner's
     /// emitter.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn tick(
@@ -110,10 +110,10 @@ impl LeachVoices {
         rng: &mut Rng,
         listener: &Listener,
         beams: &[Option<Beam>; POOL_SIZE],
-        point: impl Fn(Beam) -> Option<Vec3>,
+        point: impl Fn(Beam) -> Option<(Vec3, f32)>,
         severity: impl Fn(u8) -> i8,
     ) {
-        let radius = Cue::LeachAttach.radius();
+        let place_of = |beam| point(beam).map(|(at, radius)| heard(at, radius, listener));
         for (entry, beam) in self.entries.iter_mut().zip(beams) {
             let Some(beam) = beam.filter(|beam| beam.kind == Kind::Locked) else {
                 entry.stop(mixer);
@@ -125,7 +125,7 @@ impl LeachVoices {
             entry.beam = Some((beam.owner, beam.target, beam.age));
             if let Some(program) = banks.program(Cue::LeachAttach) {
                 let bus = Cue::LeachAttach.bus();
-                let at = point(beam).map(|at| heard(at, radius, listener));
+                let at = place_of(beam);
                 match &mut entry.playing {
                     Some(playing) => {
                         let place = at.unwrap_or(playing.at());
@@ -147,8 +147,7 @@ impl LeachVoices {
             }
             match entry.held {
                 Some(id) if mixer.is_playing(id) => {
-                    if let Some(at) = point(beam) {
-                        let place = heard(at, radius, listener);
+                    if let Some(place) = place_of(beam) {
                         mixer.set_gain(id, place.gain);
                         mixer.set_pan(id, place.pan);
                         mixer.set_front(id, place.front);
@@ -158,14 +157,20 @@ impl LeachVoices {
                 Some(_) => entry.held = None,
                 None if !entry.latched => {
                     if let Some(started) = banks.voices(Cue::LeachAttach, rng)
-                        && let Some(at) = point(beam)
+                        && let Some(at) = place_of(beam)
                     {
-                        entry.start(mixer, started, heard(at, radius, listener));
+                        entry.start(mixer, started, at);
                     }
                 }
                 None => {}
             }
         }
+    }
+
+    /// Where `entry`'s running list is heard from, gain and pan.
+    pub(super) fn at(&self, entry: usize) -> Option<(f32, Option<f32>)> {
+        let at = self.entries.get(entry)?.playing.as_ref()?.at();
+        Some((at.gain, at.pan))
     }
 
     /// How many entries hold a loop that is sounding.

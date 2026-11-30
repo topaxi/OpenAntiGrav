@@ -683,7 +683,7 @@ impl Race {
 }
 
 impl SimRace {
-    /// Whether the player's shield pickup is currently up.
+    /// Whether `slot`'s shield pickup is currently up.
     ///
     /// A *level*, not an edge, and that is what `~SHIELD` wants:
     /// `Shield_Activate` opens a looping voice with a handle and the shield's
@@ -691,8 +691,12 @@ impl SimRace {
     /// predicate's. The same timer gates the collision sparks - see
     /// [`Race::tick`] - so "the shell is up" is one fact read in two places.
     #[must_use]
-    pub fn shield_is_up(&self) -> bool {
-        self.ship().physics.shield_pickup_timer > 0.0
+    pub fn shield_is_up(&self, slot: usize) -> bool {
+        self.sim
+            .world
+            .ships
+            .get(slot)
+            .is_some_and(|ship| ship.physics.shield_pickup_timer > 0.0)
     }
 }
 
