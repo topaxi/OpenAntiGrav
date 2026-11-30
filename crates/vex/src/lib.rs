@@ -38,6 +38,7 @@ pub mod placed_psys;
 pub mod probes;
 pub mod pvs;
 pub mod quake;
+pub mod sea;
 pub mod shadow_occluder;
 pub mod shprobes;
 pub mod sound_emitters;

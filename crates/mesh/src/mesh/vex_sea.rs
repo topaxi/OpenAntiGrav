@@ -1,0 +1,141 @@
+//! Pure's open sea on a `.vex` circuit: the `sea` nodes, which the `mesh` class walk does not
+//! reach, appended to the track model on a texture slot of their own and drawn by
+//! `pure_sea.wesl` (`docs/rendering/water.md`, "Pure: the `sea` node").
+//!
+//! Appended after the track model's bounds are fixed: the camera's far plane and the shadow
+//! fit are set from those, and a sea kilometres across would move both.
+
+use std::sync::Arc;
+
+use oag_vex::vex::EmbeddedTexture;
+
+use super::*;
+use crate::mesh::rcs::lay;
+
+/// `program[1]` of the sea's entry, the number `pure_sea.wesl` branches on. The other water
+/// families are 1 to 10.
+pub const SEA_KIND: f32 = 11.0;
+
+/// The label of the sea's own texture slot.
+const LABEL: &str = "sea.blob";
+
+/// The glow mask value the sea leaves on every pixel it covers: the stencil reference of the
+/// last pass.
+const GLOW: f32 = 4.0 / 255.0;
+
+/// One of the sea's pictures: the disc's own chain where every level was read.
+fn picture(label: &str, texture: &EmbeddedTexture) -> Arc<ModelTexture> {
+    let (width, height) = (u32::from(texture.width), u32::from(texture.height));
+    let label = label.to_string();
+    Arc::new(
+        if texture.levels.len() + 1 == usize::from(texture.mip_count.max(1)) {
+            ModelTexture::chain(label, width, height, texture.levels_rgba())
+        } else {
+            ModelTexture::rgba8(
+                label,
+                width,
+                height,
+                texture.to_rgba(),
+                Some(u32::from(texture.mip_count).max(1)),
+            )
+        },
+    )
+}
+
+/// Appends the open sea of `data` to `model`, the track model built from the same bytes. A
+/// file with no `sea` node leaves the model alone; one whose sea will not decode says so and
+/// draws none.
+pub(super) fn append(model: &mut Model, label: &str, data: &[u8]) {
+    let sea = match oag_vex::sea::read(data) {
+        Ok(Some(sea)) => sea,
+        Ok(None) => return,
+        Err(why) => {
+            log::warn!("{label}: the sea is not drawn ({why})");
+            return;
+        }
+    };
+    let part = match build_class(label, data, None, |c| c.sea, None) {
+        Ok(part) => part,
+        Err(why) => {
+            log::warn!("{label}: the sea is not drawn ({why:#})");
+            return;
+        }
+    };
+    let entry = lay(
+        &mut model.emissive,
+        &[Emissive {
+            tint: [sea.floor, 0.0, 0.0],
+            offset: 0.0,
+            scale: 0.0,
+            rate: 0.0,
+            program: [PROGRAM_WATER, SEA_KIND],
+        }],
+    );
+    let Some(entry) = entry.and_then(|at| u32::try_from(at + 1).ok()) else {
+        log::warn!("{label}: the sea is not drawn (the emissive table is full)");
+        return;
+    };
+
+    let slot = model.textures.len();
+    model.textures.push(Some(picture(LABEL, &sea.surface)));
+    model.pad_masks.resize(slot + 1, None);
+    model.pad_masks[slot] = Some(picture("sea.mask.blob", &sea.mask));
+    model.wave_maps.resize(slot + 1, None);
+    model.wave_maps[slot] = Some(picture("sea.glint.blob", &sea.glint));
+
+    let vertex_base = model.vertices.len() as u32;
+    let index_base = model.indices.len() as u32;
+    model
+        .vertices
+        .extend(part.vertices.into_iter().map(|vertex| GpuVertex {
+            anim: 0,
+            xform: 0,
+            slots: slots::DEFAULT | (entry << slots::MATERIAL_SHIFT),
+            glow: GLOW,
+            ..vertex
+        }));
+    model
+        .indices
+        .extend(part.indices.iter().map(|i| i + vertex_base));
+    // Every batch is opaque in the original's own passes, whatever its material asks for.
+    let batches = part
+        .draws
+        .into_iter()
+        .chain(part.alpha_tested_draws)
+        .chain(part.transparent_draws);
+    model.draws.extend(batches.map(|draw| DrawCall {
+        range: (draw.range.start + index_base)..(draw.range.end + index_base),
+        texture: Some(slot),
+        blend: None,
+        blend_state: None,
+        alpha_test_ref: None,
+        depth_point: None,
+        layer: oag_vex::vex::LAYER_DEFAULT,
+        ..draw
+    }));
+    model.sort_by_layer();
+}
+
+/// The draws of `model` that are the open sea.
+#[must_use]
+pub fn draws(model: &Model) -> usize {
+    model
+        .draws
+        .iter()
+        .filter(|draw| {
+            draw.texture
+                .and_then(|slot| model.textures.get(slot)?.as_ref())
+                .is_some_and(|texture| texture.label == LABEL)
+        })
+        .count()
+}
+
+/// Holds the sea at its first layer, unscrolled and unlit: `graphics.water = off`. **Chosen,
+/// not measured**: the original has no such setting.
+pub fn still(model: &mut Model) {
+    for entry in &mut model.emissive {
+        if entry.program == [PROGRAM_WATER, SEA_KIND] {
+            entry.tint[1] = 1.0;
+        }
+    }
+}

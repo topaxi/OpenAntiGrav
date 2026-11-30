@@ -5,11 +5,14 @@
 //! was confirmed on a frame (`docs/rendering/water.md`, "Enhanced"). The counts are the number
 //! of opaque batches and their vertices that bind the texture, read off the disc.
 //!
+//! Pure also has an open sea of its own, the `sea` nodes, drawn under every law
+//! (`docs/rendering/water.md`, "Pure: the `sea` node"); the same Vineta K load checks it.
+//!
 //! **`#[ignore]`d and never run in CI**: it needs `pulse-psp-eu.chd` and `pure-psp-eu.chd`.
 
 use oag_display::display::Water;
-use oag_mesh::mesh::vex_water;
 use oag_mesh::mesh::{Model, PROGRAM_WATER, slots};
+use oag_mesh::mesh::{vex_sea, vex_water};
 
 fn load(image: &str, class: &str, track: &str, water: Water) -> Option<oag_raceplay::Loaded> {
     let image = oag_testdata::image(image)?;
@@ -47,13 +50,15 @@ fn tagged(model: &Model) -> (usize, usize) {
     )
 }
 
-fn check(image: &str, class: &str, circuit: &str, track: &str, vertices: usize) {
-    let (Some(enhanced), Some(original)) = (
-        load(image, class, track, Water::Enhanced),
-        load(image, class, track, Water::Original),
-    ) else {
-        return;
-    };
+fn check(
+    image: &str,
+    class: &str,
+    circuit: &str,
+    track: &str,
+    vertices: usize,
+) -> Option<oag_raceplay::Loaded> {
+    let enhanced = load(image, class, track, Water::Enhanced)?;
+    let original = load(image, class, track, Water::Original)?;
     assert_eq!(
         tagged(&enhanced.track_model),
         (vertices, vertices),
@@ -105,14 +110,86 @@ fn check(image: &str, class: &str, circuit: &str, track: &str, vertices: usize) 
             .pad_masks
             .iter()
             .flatten()
-            .next()
-            .is_none()
+            .all(|map| map.label.ends_with(".blob")),
+        "{circuit}: only an open sea binds a mask"
     );
     assert_eq!(
         enhanced.track_model.vertices.len(),
         original.track_model.vertices.len(),
         "{circuit}: the geometry is the same"
     );
+    Some(original)
+}
+
+/// The sea draws of `model`, each as the `section` that governs its node, after checking every
+/// one is laid as the open sea: its entry, its glow mask value and its three pictures.
+fn open_sea_sections(model: &Model, blob: &[u8], floor: f32) -> Vec<u8> {
+    let nodes = oag_vex::vex::nodes(blob).expect("the node tree");
+    let governing = oag_vex::pvs::governing_sections(blob, &nodes).expect("the sections");
+    let size = |texture: Option<&std::sync::Arc<oag_mesh::mesh::ModelTexture>>| {
+        texture.map(|t| (t.width, t.height))
+    };
+    let sections: Vec<u8> = model
+        .draws
+        .iter()
+        .filter_map(|draw| {
+            let slot = draw.texture?;
+            let surface = model.textures[slot].as_ref()?;
+            if surface.label != "sea.blob" {
+                return None;
+            }
+            assert_eq!((surface.width, surface.height), (128, 64));
+            assert_eq!(size(model.pad_masks[slot].as_ref()), Some((64, 64)));
+            assert_eq!(size(model.wave_maps[slot].as_ref()), Some((64, 64)));
+            for &i in &model.indices[draw.range.start as usize..draw.range.end as usize] {
+                let vertex = &model.vertices[i as usize];
+                let entry = (vertex.slots >> slots::MATERIAL_SHIFT) as usize;
+                let entry = &model.emissive[entry - 1];
+                assert_eq!(entry.program, [PROGRAM_WATER, vex_sea::SEA_KIND]);
+                assert!((entry.tint[0] - floor).abs() < 1e-3, "{}", entry.tint[0]);
+                assert_eq!(vertex.glow, 4.0 / 255.0);
+            }
+            governing[draw.node? as usize]
+        })
+        .collect();
+    assert_eq!(sections.len(), vex_sea::draws(model));
+    sections
+}
+
+/// Vineta K's `sea_Shape` (section 58, 14 batches) and `sea_1Shape` (section 59, 10) are drawn
+/// and placed by their sections: the visibility row of section 6 names 58, the grid's row 59.
+fn check_open_sea(loaded: &oag_raceplay::Loaded, image: &str, track: &str) {
+    let path = oag_testdata::image(image).expect("loaded above");
+    let mut archives = oag_pure::open(&path.display().to_string()).expect("opening Pure");
+    let blob = archives.read_name(track).expect("the circuit");
+    let model = &loaded.track_model;
+
+    let sections = open_sea_sections(model, &blob, -49.574_318);
+    assert_eq!(sections.iter().filter(|&&s| s == 58).count(), 14);
+    assert_eq!(sections.iter().filter(|&&s| s == 59).count(), 10);
+    assert_eq!(sections.len(), 24);
+
+    let nodes = oag_vex::vex::nodes(&blob).expect("the node tree");
+    let pvs = oag_vex::pvs::TrackPvs::from_nodes(&blob, &nodes).expect("the sections");
+    assert!(pvs.visible_from(6) & (1 << 58) != 0);
+    assert!(pvs.visible_from(0) & (1 << 59) != 0);
+
+    // Appended after the bounds, which set the camera's far plane: the sea reaches past them.
+    let reach = model.centre[0] - model.radius;
+    assert!(model.vertices.iter().any(|v| v.position[0] < reach - 100.0));
+    assert!(
+        loaded
+            .report
+            .iter()
+            .any(|line| line.contains("open sea, 24 draw(s)")),
+        "the loader says so"
+    );
+
+    // Blue Ridge's lake is the same node class with one batch; its floor is its own box.
+    let lake = r"Data\Environments\07_Blue_Ridge\track.vex";
+    let blob = archives.read_name(lake).expect("Blue Ridge");
+    let model = oag_mesh::mesh::build_with_textures(lake, &blob, None).expect("the model");
+    assert_eq!(open_sea_sections(&model, &blob, 3.533_293), [2]);
 }
 
 const PULSE: &str = "pulse-psp-eu.chd";
@@ -121,7 +198,7 @@ const PURE: &str = "pure-psp-eu.chd";
 #[test]
 #[ignore = "needs data/images/pulse-psp-eu.chd"]
 fn moa_therma_s_sea_is_drawn_enhanced() {
-    check(
+    let _ = check(
         PULSE,
         "VENOM",
         "03_Track",
@@ -135,7 +212,7 @@ fn moa_therma_s_sea_is_drawn_enhanced() {
 #[test]
 #[ignore = "needs data/images/pulse-ps2-eu.chd"]
 fn the_ps2_pressing_draws_moa_therma_s_sea_enhanced() {
-    check(
+    let _ = check(
         "pulse-ps2-eu.chd",
         "VENOM",
         "03_Track",
@@ -147,7 +224,7 @@ fn the_ps2_pressing_draws_moa_therma_s_sea_enhanced() {
 #[test]
 #[ignore = "needs data/images/pulse-psp-eu.chd"]
 fn moa_therma_reversed_draws_the_same_sea() {
-    check(
+    let _ = check(
         PULSE,
         "VENOM",
         "03_Track",
@@ -159,7 +236,7 @@ fn moa_therma_reversed_draws_the_same_sea() {
 #[test]
 #[ignore = "needs data/images/pulse-psp-eu.chd"]
 fn the_06_track_sea_is_drawn_enhanced() {
-    check(
+    let _ = check(
         PULSE,
         "VENOM",
         "06_Track",
@@ -171,7 +248,7 @@ fn the_06_track_sea_is_drawn_enhanced() {
 #[test]
 #[ignore = "needs data/images/pulse-psp-eu.chd"]
 fn fort_gale_s_sea_is_drawn_enhanced() {
-    check(
+    let _ = check(
         PULSE,
         "VENOM",
         "14_Track",
@@ -183,7 +260,7 @@ fn fort_gale_s_sea_is_drawn_enhanced() {
 #[test]
 #[ignore = "needs data/images/pulse-psp-eu.chd"]
 fn the_16_track_river_is_drawn_enhanced() {
-    check(
+    let _ = check(
         PULSE,
         "VENOM",
         "16_Track",
@@ -194,14 +271,11 @@ fn the_16_track_river_is_drawn_enhanced() {
 
 #[test]
 #[ignore = "needs data/images/pure-psp-eu.chd"]
-fn vineta_k_s_two_seas_are_drawn_enhanced() {
-    check(
-        PURE,
-        "VECTOR",
-        "01_Vineta_K",
-        r"Data\Environments\01_Vineta_K\track.vex",
-        5795,
-    );
+fn vineta_k_s_two_seas_are_drawn_enhanced_and_its_open_sea_in_any_case() {
+    let track = r"Data\Environments\01_Vineta_K\track.vex";
+    if let Some(original) = check(PURE, "VECTOR", "01_Vineta_K", track, 5795) {
+        check_open_sea(&original, PURE, track);
+    }
 }
 
 /// A circuit the title lists no sea for draws as it did, whatever the law.

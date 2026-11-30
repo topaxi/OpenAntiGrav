@@ -21,6 +21,9 @@
 //! - `original` at two clocks 1/15 s (two frames) apart differ: the frame follows the clock.
 //! - `off` at one clock twice is the same picture: nothing else moved.
 //!
+//! The same three captures over Vineta K's open sea, the `sea` node (`vex_sea`), where `off`
+//! holds the sea still instead (`docs/rendering/water.md`, "Pure: the `sea` node").
+//!
 //! Dropping any link (the title's rule, the loader's frames, the scene's drawable, the
 //! recording) makes `original` the same bytes as `off`.
 
@@ -31,6 +34,8 @@ const VOSTOK: &str = r"Data\Environments\08_Track\track.vex";
 const VINETA: &str = r"Data\Environments\01_Vineta_K\track.vex";
 /// Over a flagged seabed batch (`polySurfaceShape1557`), below Vineta K's water plane.
 const OVER_THE_SEABED: &str = "--camera-pose=-747,-95,330,0,-0.8,0.6,0,0.6,0.8";
+/// Over open water, nothing but `sea_1Shape` below, whose section the grid's row names.
+const OVER_THE_OPEN_SEA: &str = "--camera-pose=900,80,600,0,-0.8,0.6,0,0.6,0.8";
 const OVER_THE_FLOOR: &str = "--camera-pose=-37,80,-640,0,-0.8,0.6,0,0.6,0.8";
 
 /// A settings directory whose `profile` says `water`.
@@ -116,11 +121,13 @@ fn check_pass(disc: (&Path, &str), scratch: &Path, at: (&str, &str)) {
 
 #[test]
 #[ignore = "needs the Pure PSP EU disc image in data/images/ and a GPU adapter"]
-fn vineta_ks_seabed_draws_its_embedded_caustics_and_they_follow_the_clock() {
+fn vineta_ks_seabed_caustics_and_open_sea_draw_and_follow_the_clock() {
     let Some(image) = oag_testdata::image("data/images/pure-psp-eu.chd") else {
         return;
     };
     let scratch = oag_testdata::scratch::dir("caustic-pure");
     let disc = (image.as_path(), "Wipeout Pure (PSP)");
     check_pass(disc, &scratch, (VINETA, OVER_THE_SEABED));
+    let scratch = oag_testdata::scratch::dir("open-sea");
+    check_pass(disc, &scratch, (VINETA, OVER_THE_OPEN_SEA));
 }

@@ -720,6 +720,7 @@ pub use anim_transform::{
 };
 
 mod textures;
+pub(crate) use textures::decode_indexed;
 pub use textures::{
     EmbeddedTexture, StoredTexture, TextureLod, stored_textures, texture_asset_path, texture_lods,
     texture_row_bytes, texture_row_stride, textures,
