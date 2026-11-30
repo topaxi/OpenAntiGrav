@@ -376,6 +376,7 @@ fn the_shared_ship_select_keeps_its_own_rows(image: &str, back: &str) {
         "[race]\nteam = \"Feisar\"\nteam_chosen = true\n",
     )
     .expect("the stored team");
+    // `stored_team` is the setting itself: the run ends before anything would save it.
     let run = super::drive_in(
         profile,
         "state.jsonl",
@@ -388,11 +389,11 @@ fn the_shared_ship_select_keeps_its_own_rows(image: &str, back: &str) {
              ticks 30; draw; expect hints={back}; expect hints!=cross; \
              press down; ticks 10; press down@1; ticks 10; press down@1; \
              until screen.preview=Qirex screen.partner_preview=Feisar within 100000; \
-             press {back}; until screen.id=track-select; ticks 10; press cross; \
+             expect stored_team=Feisar; press {back}; until screen.id=track-select; ticks 10; press cross; \
              until screen.id=ship-select; \
              until screen.preview=Qirex screen.partner_preview=Feisar within 100000; ticks 30; \
              press cross; ticks 10; press cross@1; until race.team=Qirex within 4000; \
-             expect race.seat_teams=Feisar"
+             expect race.seat_teams=Feisar; expect stored_team=Feisar"
         ),
         None,
         &[("OAG_MODS", &mods)],
@@ -401,14 +402,6 @@ fn the_shared_ship_select_keeps_its_own_rows(image: &str, back: &str) {
         false,
     );
     assert!(run.output.status.success(), "{}", run.why_not_success());
-    let saved = std::fs::read_to_string(run.profile.join("config/oag/settings.toml"))
-        .expect("the run saved its settings");
-    let table: toml::Table = saved.parse().expect("they parse");
-    assert_eq!(
-        table["race"]["team"].as_str(),
-        Some("Feisar"),
-        "the split picks became the single-player team"
-    );
 }
 
 #[test]
