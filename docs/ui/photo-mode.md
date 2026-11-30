@@ -445,7 +445,7 @@ autopilot (the countdown and 60), and on Pulse USA's after 392 with the thrust h
 
 | View | Roll, pitch turned (old) | Moved (old) | Moved (now) |
 | --- | --- | --- | --- |
-| Pure Close | +2.49, -2.83 degrees | 66.7 px | 0.001 px |
+| Pure Close | +2.49, -2.83 degrees | 66.7 px | 0.002 px |
 | Pure Far | +2.55, -2.90 degrees | 68.4 px | 0.003 px |
 | Pure internal | 0 | 0.003 px | 0.003 px |
 | Pulse, all three | 0 | under 0.01 px | under 0.01 px |
@@ -493,8 +493,9 @@ pixels differ (mean 0.003 of 255, 5 by more than 8 levels).
 **Accumulated shots stay off on Pure** (`Title::photo_shot` is `None`). The mount a track blur rides
 (`oag_raceplay::photo::mount::Mount`) holds an eye, a rotation and a field, no lens, so enabling it for
 a sheared view would need the shear carried by `Mount` and `[camera.mount]`, and a check of the lens
-sample of an accumulated depth of field on a sheared view. The live depth of field pass reads the same
-depth the sheared view writes, and its row is on Pure as on the others.
+sample of an accumulated depth of field on a sheared view. The live depth of field row is on Pure as on the
+others: the shear's third row is `(0, 0, 1)` (read from a flown shot's `[camera].shape`), so view depth
+is what a rigid camera of the lens frame would give.
 
 ### The mouse's grab
 
