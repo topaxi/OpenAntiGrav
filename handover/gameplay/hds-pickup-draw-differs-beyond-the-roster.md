@@ -21,6 +21,10 @@ Omega draw HD's roster with HD's score pace terms by lineage.
   [race-modes.md](../../docs/gameplay/race-modes.md#2048-and-omega-take-hds-roster-and-terms-by-lineage-2026-11-30).
 - **2048's and Omega's own draw and mask are unread**: the roster, the person's pass-on, the AI's
   repeat rule and the exclusions on both are inherited from HD.
+- **HD's Cannon limit of 2 on a 2048 event is inherited and unmeasured on 2048** (2050 Event 5,
+  `Cannons Only`). Where the exclusions would leave an event's set with no weapon, ours lifts them
+  (chosen). Grants per craft-minute there: 1.33 before the roster, 0.20 with the exclusions as
+  inherited, 1.33 with the lift.
 - **HD's weapons screen toggles bits 0 to 10** for a custom or online race, with an "at least 4"
   line. This project has no such screen.
 - `0x000168b0` copies the masks from an imported record whose source is unread.

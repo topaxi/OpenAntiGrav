@@ -303,3 +303,11 @@ fn an_exclusion_never_empties_a_one_weapon_set() {
         );
     }
 }
+
+/// Pulse and Pure carry no roster, so their draws have no order, no exclusion and no AI rule of
+/// HD's: nothing 2048 and Omega take from HD reaches them.
+#[test]
+fn pulse_and_pure_carry_no_pickup_roster() {
+    assert!(oag_pulse::TITLE.pickup_roster.is_none(), "Pulse");
+    assert!(oag_pure::TITLE.pickup_roster.is_none(), "Pure");
+}
