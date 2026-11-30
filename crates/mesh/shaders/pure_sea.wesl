@@ -37,6 +37,20 @@ fn is_pure_sea(slots: u32) -> bool {
     return entry != 0u && program_in(row.z, 17u, 17u) && row.w > 10.5;
 }
 
+// Whether the vertex's entry is the open sea drawn as enhanced water (kind 5 with the header's
+// `rate` set, `mesh::vex_water`).
+fn is_enhanced_pure_sea(slots: u32) -> bool {
+    let entry = material_row(slots);
+    let row = emissive_scale(entry);
+    return entry != 0u && program_in(row.z, 17u, 17u) && row.w > 4.5 && row.w < 5.5 && row.y > 0.5;
+}
+
+// The sea's own fog over a lit colour in the target's domain.
+fn sea_fogged(colour: vec3<f32>, view_depth: f32) -> vec3<f32> {
+    let clear = clamp((FOG_END - view_depth) / FOG_SPAN, 0.0, 1.0);
+    return mix(mix(FOG, decode(FOG), linear_out), colour, clear);
+}
+
 fn sea_uv(p: vec2<f32>, tiles: vec2<f32>, turn: f32, offset: vec2<f32>) -> vec2<f32> {
     let c = cos(turn);
     let s = sin(turn);

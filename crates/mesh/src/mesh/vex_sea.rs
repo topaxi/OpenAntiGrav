@@ -1,6 +1,7 @@
 //! Pure's open sea on a `.vex` circuit: the `sea` nodes, which the `mesh` class walk does not
 //! reach, appended to the track model on a texture slot of their own and drawn by
-//! `pure_sea.wesl` (`docs/rendering/water.md`, "Pure: the `sea` node").
+//! `pure_sea.wesl` (`docs/rendering/water.md`, "Pure: the `sea` node"); `graphics.water =
+//! enhanced` redraws them with `super::vex_water`.
 //!
 //! Appended after the track model's bounds are fixed: the camera's far plane and the shadow
 //! fit are set from those, and a sea kilometres across would move both.
@@ -15,6 +16,10 @@ use crate::mesh::rcs::lay;
 /// `program[1]` of the sea's entry, the number `pure_sea.wesl` branches on. The other water
 /// families are 1 to 10.
 pub const SEA_KIND: f32 = 11.0;
+
+/// The two surface layers' material colour (`docs/rendering/water.md`, "The four passes"), the
+/// same value as `pure_sea.wesl`'s `SURFACE`.
+pub(super) const SURFACE_COLOUR: [f32; 3] = [107.0 / 255.0, 216.0 / 255.0, 1.0];
 
 /// The label of the sea's own texture slot.
 const LABEL: &str = "sea.blob";
@@ -117,7 +122,7 @@ pub(super) fn append(model: &mut Model, label: &str, data: &[u8]) {
 }
 
 /// The texture slot [`append`] gave the sea of `model`.
-fn slot_of(model: &Model) -> Option<usize> {
+pub(super) fn slot_of(model: &Model) -> Option<usize> {
     model
         .textures
         .iter()
