@@ -69,7 +69,7 @@ tip art ("Against Omega" below).
 
 **Chosen, not measured.** Which of this build's load stages is which milestone (stages 1 to 3 are 0.75, 0.95 and 0.98,
 stage 4, the crafts built, is the race manager that freezes the rate and turns the card). The ground behind the card is
-`White2048` (the original's is the blurred campaign map, which a launch here has no map for). The bold face's scale carries
+`White2048` (the original's is the blurred campaign map, which this load does not draw). The bold face's scale carries
 a calibration of 0.927 (this build's `Default` face scaled by the line-height ratio is 8 % wider than `NEOSANS_BOLD`; one
 mode-page line, 370 units in the original). The tip's draw is a seeded pick (`races_launched`), not `rand()`.
 

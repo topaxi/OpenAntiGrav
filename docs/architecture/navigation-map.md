@@ -179,7 +179,7 @@ race, not the session, owns the run.
 | Race -> Menu (pause) | pause on a title with a pause screen | `escape` -> `open_menus` (a push) | the race, under the menus (unfinished, not networked, not watched, not a demo or benchmark) | nothing |
 | Menu (pause) -> Race | RESUME, or the pause page closed | `handle_menu` -> `resume_race` (a pop) | the paused race | the pause menu |
 | Menu (pause) -> Loading | RESTART | `restart_parked_race` (`pause_menu.rs:209`) -> `finish_launch` | `campaign_*` re-armed from the parked race | the parked race |
-| Race -> Menu (quit) | QUIT on the pause menu, or escape on a title with no pause screen | `quit_parked_race` -> `quit_campaign_race` or `leave_finished_race`; `escape` -> `quit_campaign_race` for a campaign race, else `open_menus` | a campaign race reopens its Cell Selection; a plain escape pauses an unfinished race under the menus | the race and `tournament` on the quit paths (both reach `leave_finished_race`) |
+| Race -> Menu (quit) | QUIT on the pause menu, or escape on a title with no pause screen | `quit_parked_race` -> `quit_campaign_race`, `leave_race(CampaignMap)` or `leave_finished_race`; `escape` -> `quit_campaign_race` for a campaign race, else `open_menus` | a race off the 2048 map returns to the map; a campaign race reopens its Cell Selection; a plain escape pauses an unfinished race under the menus | the race and `tournament` on the quit paths (both reach `leave_finished_race`) |
 | Race -> Race (photo) | photo mode | `photo` set on `Session` | the race, ticking stopped | nothing |
 | Race -> Menu | network race ended early | `frame` (`frame.rs:1107`) -> `open_menus` | nothing | the race, `net`, `lan` |
 
@@ -199,6 +199,12 @@ exist only while that race is on the stack. `handle_endrace_menu_option`
 
 A title with no end menu (Pure) confirms the results board in `frame`
 (`frame.rs:559`): NEXT leg if the tournament has one, else `escape`.
+
+An event launched off the 2048 map has `Origin::CampaignMap` on its run, and its
+exits land on the map instead of the menus: `leave_finished_race` (2048's end
+pages, and `escape` on a finished race) and the pause QUIT go through
+`open_menus_from(CampaignMap)`, which pushes the kept front end over the menus
+(`show_campaign_map`, after the campaign chooser on Omega).
 
 ### Replay
 
@@ -247,6 +253,7 @@ unless the flow saved it by hand.
 | `campaign_home` (on the run) | a mod campaign event | `open_menus` restores `race_options`' source, craft source and difficulty from the pending run's or the race on screen's, on every return, whatever the return is for |
 | `watching`, `viewer` | replay watch | `watching` is also how `advance_race_build` knows the race is for the viewer |
 | `demo.saved`, `benchmark.saved` | demo, benchmark | the player's pending run moved aside (and the benchmark's settings and autopilot): a push and pop without a stack |
+| `parked_map` | a launch off the 2048 map (`park_campaign_map`) | one, replaced by the next; taken by `show_campaign_map` when the run ends |
 | `net`, `lan` | LAN, online | dropped by every `open_menus` |
 | `split_lobby` | multiplayer page | read back by `reenter_multiplayer` after a race |
 | `pause`, `photo` | race overlays | one each; photo mode over the viewer is a mode of `photo` |
