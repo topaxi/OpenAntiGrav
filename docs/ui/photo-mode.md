@@ -192,7 +192,8 @@ circuit's authored `Camera` node nearest the craft, aimed at it; only where a ci
 one, left out of the cycle otherwise), and `free`, which is ours ("The free lens" below). **The
 mode opens on `free`, seeded from the camera on screen when the pause began, so the first frame is
 the frame the pause left** (maintainer's instruction, 2026-11-15; both originals open on `internal`, a
-camera 5 ahead of the nose, which cut the picture on entering). The cycle is `internal`, `close`,
+camera 5 ahead of the nose, which cut the picture on entering). Where that camera is not a rotation
+(Wipeout Pure's chase views) it is held sheared until it moves ("A sheared view"). The cycle is `internal`, `close`,
 `track` (where the circuit has one), `free`.
 
 **No visibility culling while it is open** (maintainer's decision: a shot must never lose
@@ -425,6 +426,48 @@ keeps a chroma above 2: before, 9.25 percent of a Pulse start-gate shot kept col
 exposure scales it and the depth of field blurs it, as on HD. With every control at its opening the order is
 the original's and the picture is the one the mode saved before. GL is not built or run here (the WebGPU and Vulkan backends are). `cargo check -p oag-raceplay --target
 wasm32-unknown-unknown` builds with the pass.
+
+### A sheared view
+
+Pure's external chase views (Close and Far) are sheared, not rotated
+([between ticks](../rendering/between-ticks.md#a-view-that-is-not-a-rotation)); its internal view and
+every other title's views are rigid. Opening the mode used to decompose the view into scale,
+rotation and translation, which turned the picture. Now `on_screen_camera` splits a view that is not a
+rotation into `shape * rotation` about the eye (`between_ticks::split_view`, the split the blend
+uses), the pose carries `CameraOverride::shape`, and the frame on entry is the frame before. A view
+that is a rotation takes the old decomposition unchanged.
+
+Measured 2026-11-30 at 1440x816: the farthest that world points at the centre, the edge midpoints and
+the corners (at 4, 40 and 400 units) move on entry, and the screen angle of world up before and after.
+The check is `check_photo_mode_opens_on_the_frame_on_screen` in
+`crates/raceplay/tests/between_ticks_ground_truth.rs`, on Pure EU's first circuit after 332 ticks of
+autopilot (the countdown and 60), and on Pulse USA's after 392 with the thrust held:
+
+| View | Roll, pitch turned (old) | Moved (old) | Moved (now) |
+| --- | --- | --- | --- |
+| Pure Close | +2.49, -2.83 degrees | 66.7 px | 0.001 px |
+| Pure Far | +2.55, -2.90 degrees | 68.4 px | 0.003 px |
+| Pure internal | 0 | 0.003 px | 0.003 px |
+| Pulse, all three | 0 | under 0.01 px | under 0.01 px |
+
+On the saved picture (Vineta K Time Trial, the craft at rest on the grid, photo taken on entry against
+a frame drawn at the same tick, 2026-11-30), the mean absolute difference per channel went from 34.0 to
+0.057 of 255 on Pure; the Pulse control is 0.54, the animated scenery and engine flare.
+
+**Why the shear is carried and not turned into the nearest rotation.** A search over the same eye
+for the best rigid camera (a tip about the side axis and a field fit) still misses by 28.9 px on
+Close (the same points) at 1440x816, about 10 px at the PSP's 480x272, against the 1 px that would pass for the same
+picture.
+
+**After the first movement** (walk, look, roll, zoom, drag or wheel) the camera is rigid for good.
+The rigid camera it becomes looks along the ray the centre of the sheared picture shows, which on
+Pure is level, so the centre stays where it was; edges and corners differ from the sheared frame by up
+to 52.4 px (Close) and 53.8 px (Far) at 1440x816, at that one movement (the centre-ray camera at the
+same eye and field against the sheared view, over the same points; a one-off probe, not a test). Reset (the mode's reset
+button, or a middle click) puts the sheared frame back. A shot's text records the shear (`[camera].shape`), and
+`--camera-shape` draws it again, so `--from-png` reproduces an entry shot
+([shot-png](../formats/shot-png.md)). A motion blur shot would ride a rigid mount; no title with a
+sheared view accumulates one (`Title::photo_shot` is `None` on Pure).
 
 ### The mouse's grab
 

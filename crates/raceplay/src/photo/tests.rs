@@ -578,6 +578,7 @@ fn pose_at(eye: Vec3, yaw: f32, pitch: f32, roll: f32) -> CameraOverride {
         }
         .orientation(),
         fov_deg: Some(70.0),
+        shape: None,
     }
 }
 
@@ -595,6 +596,53 @@ fn on_free() -> (Photo, Subject, CameraOverride) {
 fn camera_of(photo: &Photo, craft: &Subject) -> Free {
     let pose = photo.pose(craft, None);
     Free::from_orientation(pose.eye, pose.orientation)
+}
+
+/// A seed whose view is not a rotation (Wipeout Pure's chase view) is drawn as it is until the
+/// camera moves, and the camera it then is looks along the same centre ray.
+#[test]
+fn a_sheared_seed_is_drawn_as_it_is_until_the_camera_moves() {
+    let craft = craft(0);
+    let eye = craft.position + Vec3::new(0.0, 5.0, 20.0);
+    let shear =
+        oag_render::camera::chase::sheared_look_at(eye, eye + Vec3::new(0.0, -2.0, -20.0), Vec3::Y);
+    let (shape, rotation, _) = crate::between_ticks::split_view(shear);
+    let start = CameraOverride {
+        eye,
+        orientation: rotation.inverse(),
+        fov_deg: Some(70.0),
+        shape: Some(shape),
+    };
+    assert!(start.view().abs_diff_eq(shear, 1e-4));
+    let mut photo = Photo::new(0, true, None).opening_on(start, craft.position);
+    assert_eq!(photo.pose(&craft, None), start, "the entry is the seed");
+
+    photo.step(
+        Pad {
+            drag: (1.0, 0.0),
+            ..Pad::default()
+        },
+        &[0],
+    );
+    let moved = photo.pose(&craft, None);
+    assert_eq!(moved.shape, None, "a camera that moved is rigid");
+    // The centre ray of the sheared picture, in the world.
+    let centre = (shear.inverse().transform_vector3(Vec3::NEG_Z)).normalize();
+    let looks = moved.orientation * Vec3::NEG_Z;
+    assert!(
+        centre.angle_between(looks) < 0.01,
+        "{} rad off the centre of the picture",
+        centre.angle_between(looks)
+    );
+
+    photo.step(
+        Pad {
+            reset: true,
+            ..Pad::default()
+        },
+        &[0],
+    );
+    assert_eq!(photo.pose(&craft, None), start, "reset is the entry again");
 }
 
 /// Choosing the free lens from another starts on the picture that lens drew, its field included.

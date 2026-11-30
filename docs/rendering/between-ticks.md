@@ -165,8 +165,9 @@ cargo nextest run -p oag-raceplay --run-ignored all --no-capture \
 
 The unit test is `a_sheared_view_blends_without_gaining_a_tilt_of_its_own`.
 
-Photo mode's entry on Pure still seeds its rigid camera by decomposing the same
-sheared view (`on_screen_camera`): read in the code, not measured.
+Photo mode's entry used the same decomposition and turned Pure's picture by
++2.49 degrees of roll and -2.83 of pitch (66.7 px at 1440x816); it now carries the
+shape ([photo mode](../ui/photo-mode.md#a-sheared-view)).
 
 ## Discontinuities draw where they land
 

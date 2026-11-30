@@ -877,3 +877,15 @@ fn a_forced_shot_position_reads_its_tick_and_point_and_refuses_anything_else() {
         assert!(shot_at(Some(bad)).is_err(), "{bad}");
     }
 }
+
+/// `--camera-shape` reads back the nine numbers a shot's flags write, and refuses a matrix that
+/// flattens the picture.
+#[test]
+fn a_camera_shape_is_read_back_as_its_columns() {
+    let shape =
+        oag_core::math::Mat3::from_cols_array(&[0.995, 0.0, 0.0, 0.0, 0.995, 0.0, 0.0, 0.1, 1.0]);
+    let text = crate::shot_meta::list(&shape.to_cols_array());
+    assert_eq!(pose::parse_camera_shape(&text).expect("parses"), shape);
+    assert!(pose::parse_camera_shape("1,0,0,0,1,0,0,0").is_err());
+    assert!(pose::parse_camera_shape("0,0,0,0,0,0,0,0,0").is_err());
+}

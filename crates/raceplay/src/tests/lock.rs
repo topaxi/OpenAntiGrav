@@ -93,6 +93,7 @@ fn the_lock_does_not_read_the_camera() {
         eye: body.position - body.forward() * 40.0,
         orientation: body.orientation * Quat::from_rotation_y(std::f32::consts::PI),
         fov_deg: Some(120.0),
+        shape: None,
     });
     turned.set_sight_fov(oag_display::display::Fov::default());
     let mut locked_at = None;
@@ -237,6 +238,7 @@ fn the_primarys_missile_is_guided_by_the_sim_lock_whatever_the_camera_shows() {
             eye: body.position - body.forward() * 40.0,
             orientation: body.orientation * Quat::from_rotation_y(std::f32::consts::PI),
             fov_deg: None,
+            shape: None,
         });
         let mut buttons = Buttons::new();
         buttons.tick(0);
