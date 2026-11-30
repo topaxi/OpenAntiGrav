@@ -37,7 +37,7 @@ The per-glyph sprite is two vertices, built in `Text_BuildGlyphQuads` (`0x08947f
 
 Evidence: a texture span of exactly `w` (the previous wiring) is the only part of this that differed from the code. Rendered from `PRESS START BUTTON` (`FX300ANG.fnt`, scale 1.5, `w` 12, `h` 15: 18 by 22 pixels from 18 by 22.5) the span turns the title pair's share of pixels more than 40 grey apart from 0.32 % to 0.01 % (mean grey 0.53 to 0.08), the text's box (x 100 to 420, y 198 to 220) from 5.91 % to 0.00 %. All ten Pure menu pairs improve (whole frame, mean grey: main 0.18 to 0.13 %, 0.55 to 0.27; mode 0.22 to 0.15, 0.58 to 0.27; pause 2.23 to 1.80, 5.52 to 5.09; sr-class 0.14 to 0.08, 0.42 to 0.18; sr-league 0.14 to 0.08, 0.38 to 0.17; sr-track 0.25 to 0.18, 0.73 to 0.33; t-class 0.13 to 0.07, 0.41 to 0.17; t-sel 0.16 to 0.10, 0.45 to 0.20; team 0.18 to 0.12, 0.65 to 0.26). Variants tried on the same pairs: `w + 1` texels over the whole-pixel width (title 0.01 %, but sr-track 0.25 % to 0.49 %: the Stats face at 0.8 has a 0.6 pixel fraction), `h + 1` in y alone (title 0.28 %), a shift without the wider span (title 0.17 % to 0.11 %, every other pair worse). Confidence **80**: the decompile and the disassembly read, ten of ten pairs closer to the original; no live GE list or vertex read.
 
-Pure's menu skin names no `borderExtendPixels` for any face, so the unpadded branch is the one read and the one wired; a padded face would be the other branch.
+Pure's menu skin names no `borderExtendPixels` for any face, so the front end takes this unpadded branch. The race HUD's faces author one (`HUD` 5, `HUDSmall` 3) and take the **padded** branch (`0x08947e88`-`0x08947f84`, chosen at `0x08947e80`, confidence 95): with `pad` the face's value, corner 0 is `(q - pad*sx, y - pad*sy)` at texture `(u0 - pad - 0.5, v0 - pad - 0.5)`, corner 1 `(q + (w + pad)*sx, y + (h + pad)*sy)` at `(u1 + pad + 0.5, v1 + pad + 0.5)`, and the string is drawn twice. A live GE list agrees to the pixel (`docs/ui/hud.md`, "Pure's HUD text pens").
 
 ## Evidence (confidence 80)
 
@@ -65,7 +65,7 @@ What this is not: a live breakpoint. The addresses are read from the decompile a
 
 - ~~**The quad's right edge.**~~ Closed: the code builds the corner fractional and the rasteriser keeps `floor(w*s)` pixels of it; what was missing was the texture span (above, "The quad").
 - **The quad's left edge for a glyph with a bearing.** The code reads `ceil(pen + b*s)`; ours uses `ceil(pen)` where `pen` is before the bearing. Identical for bearing 0, which is every glyph of the seven rows and every first glyph of Pure's menu strings; they differ for a string led by a glyph with a bearing (punctuation).
-- **The left-aligned first glyph.** The code starts the pen at `x - b0*s` and so the first quad at `ceil(x)`; ours starts at `ceil(x)` and adds the bearing before the ceil. Not touched.
+- **The left-aligned first glyph, on the front end.** The code starts the pen at `x - b0*s` and so the first quad at `ceil(x)`; ours' menu path starts at `ceil(x)` and adds the bearing before the ceil. Not touched. The race HUD's path follows the code (`HudArt::ceiled_pens`).
 - **Which widget draws a `<Menu>` row.** The pause rows are `<Menu name="Option">` entries; the 7/7 fit says they lay out through `Text_BuildGlyphQuads`, but the widget between the menu and `0x08947a48` (`0x088bd0d0` or `0x088d4838`) was not read.
 - **A glyph the face lacks.** The original draws the face's first glyph for a missing codepoint (`Font_FindGlyph`); ours leaves it out.
 

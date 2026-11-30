@@ -235,7 +235,9 @@ impl Renderer {
             // wherever it is placed (`oag_ui::font::snapped_run` counts from 0).
             pen = pen.ceil();
         }
-        let y = self.hud.snap(y);
+        // Pure's HUD rounds the line's top up before it draws (`HudArt::ceiled_pens`).
+        let ceiled = self.hud.ceiled_pens;
+        let y = self.hud.snap(if ceiled { y.ceil() } else { y });
         // A bearing pen counts from the text's own origin, `origin`: its first glyph's ink starts
         // there (`font::ink_width` measures from it) and the ink edges step up to whole units from
         // there, so a string at a fractional position (a centred line, a scrolling ticker) moves as
@@ -245,8 +247,15 @@ impl Renderer {
             let first = text
                 .chars()
                 .find_map(|c| self.atlas_for(slot).and_then(|atlas| atlas.cell(c)));
-            origin = pen;
-            pen = -first.map_or(0.0, |cell| cell.bearing * scale * texel);
+            let back = first.map_or(0.0, |cell| cell.bearing * scale * texel);
+            // Pure's HUD rounds the absolute pen up (`q = ceil(pen + b*s)` from `x - b0*s`),
+            // where Pulse's front end counts its steps from the string's own origin.
+            if ceiled {
+                pen -= back;
+            } else {
+                origin = pen;
+                pen = -back;
+            }
         }
 
         for ch in text.chars() {
@@ -293,6 +302,14 @@ impl Renderer {
                     uv[at] = start.max(0.0);
                     uv[at + 2] = start + span - uv[at];
                 }
+            }
+            if ceiled {
+                // The rect is the cell grown by the face's pad; its uv grows half a texel more
+                // (`u0 - pad - 0.5` to `u1 + pad + 0.5`), unlike the rect.
+                uv[0] -= 0.5;
+                uv[1] -= 0.5;
+                uv[2] += 1.0;
+                uv[3] += 1.0;
             }
             if self.hud.whole_advances || half_unit {
                 // The PSP's glyph rect is the box grown half a pixel each side with the uv grown

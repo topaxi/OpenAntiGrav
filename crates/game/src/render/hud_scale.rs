@@ -34,6 +34,8 @@ pub(super) struct HudStretch {
     /// Whether a glyph quad is its cell grown half a grid unit, see
     /// [`Renderer::set_half_unit_glyph_quads`].
     pub(super) half_unit_glyphs: bool,
+    /// Whether the pens round up as Pure's HUD text does, see [`Renderer::set_ceiled_pens`].
+    pub(super) ceiled_pens: bool,
 }
 
 impl Default for HudStretch {
@@ -46,6 +48,7 @@ impl Default for HudStretch {
             bearing_pens: false,
             ink_aligned: false,
             half_unit_glyphs: false,
+            ceiled_pens: false,
         }
     }
 }
@@ -92,7 +95,10 @@ impl HudStretch {
     /// How a text's pen is laid out, the choice every measure of a draw shares
     /// ([`oag_ui::font::Pens`]): a snapped pen first, whole-pixel advances keep their own law.
     pub(super) fn pens(&self) -> oag_ui::font::Pens {
-        if self.whole_advances && !self.snapped_pens {
+        if self.ceiled_pens {
+            // Pure's HUD measure is the bearing walk (`Text_MeasureString`), ceiled per glyph.
+            oag_ui::font::Pens::Bearing
+        } else if self.whole_advances && !self.snapped_pens {
             oag_ui::font::Pens::Advance
         } else {
             oag_ui::font::Pens::of(self.snapped_pens, self.bearing_pens)
@@ -138,6 +144,30 @@ pub(super) fn snap_sprites(quads: &mut [Quad], pixels_per_grid: f32) {
 }
 
 impl Renderer {
+    /// Every text rule of a title's race HUD, from its [`oag_title::HudArt`].
+    pub fn set_hud_text(&mut self, art: &oag_title::HudArt) {
+        self.set_ceiled_pens(art.ceiled_pens);
+        self.set_whole_pixel_advances(art.raster && !art.ceiled_pens);
+        self.set_ink_aligned_text(art.ink_aligned_text);
+        self.set_half_unit_glyph_quads(art.half_unit_glyph_quads);
+    }
+
+    /// The `(rect, uv)` of the glyph quads the last draw built: grid units and atlas texels.
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn text_quads(&self) -> Vec<([f32; 4], [f32; 4])> {
+        self.quads
+            .iter()
+            .filter(|quad| quad.mode == super::quad::MODE_ATLAS)
+            .map(|quad| (quad.rect, quad.uv))
+            .collect()
+    }
+
+    /// Lays text out as Pure's `Text_BuildGlyphQuads` (`HudArt::ceiled_pens`): see that field.
+    pub fn set_ceiled_pens(&mut self, on: bool) {
+        self.hud.ceiled_pens = on;
+    }
+
     /// Steps the pen a whole pixel per glyph, as the PSP's HUD text does.
     ///
     /// **Measured on Pulse (PSP)**: a GE list of a Time Trial grid has the
@@ -145,14 +175,15 @@ impl Renderer {
     /// and 82.5 - steps of 10 and 4 where the face's advances at scale 0.6 are
     /// 9.6 and 3.6 - and `0 kmh` and the lap counter step the same way, so each
     /// advance is `round(advance * scale)`. Called for a title whose HUD is
-    /// raster art (`HudArt::raster`: Pulse, Pure); Pure inherits it unmeasured.
+    /// raster art (`HudArt::raster`: Pulse), unless it has its own pens
+    /// (`HudArt::ceiled_pens`: Pure).
     pub fn set_whole_pixel_advances(&mut self, on: bool) {
         self.hud.whole_advances = on;
     }
 
     /// Steps each glyph's ink edge up to a whole grid unit ([`oag_ui::font::pen_step`]), as Pure's
     /// front end does (`oag_title::MenuSkin::snapped_pens`). Set for the front end's renderer
-    /// only; the race HUD keeps [`Self::set_whole_pixel_advances`].
+    /// only; the race HUD takes its rules from [`Self::set_hud_text`].
     pub fn set_snapped_pens(&mut self, on: bool) {
         self.hud.snapped_pens = on;
     }

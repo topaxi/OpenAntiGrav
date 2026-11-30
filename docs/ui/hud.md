@@ -1317,8 +1317,8 @@ filter. The best-lap row `0.00.00` at scale 0.6 has its glyphs at x = 34.5, 44.5
 counter step the same way (7 and 13 for 7.2 and 13.2), so each advance is `round(advance * scale)`
 (confidence 80: three strings, rounding and not flooring or ceiling separated only by 9.6 and 3.6). Ours
 stepped fractionally, so the 7-glyph row ended 2.4 px short and its strokes sat on half pixels.
-`Renderer::set_whole_pixel_advances` (set for a title whose HUD is raster art, `HudArt::raster`: Pulse, and
-Pure unmeasured) rounds the pen's step and the width an aligned string is placed by. The 24 Pulse PSP grid
+`Renderer::set_whole_pixel_advances` (set for a title whose HUD is raster art, `HudArt::raster`: Pulse; Pure
+has its own pens, below, "Pure's HUD text pens") rounds the pen's step and the width an aligned string is placed by. The 24 Pulse PSP grid
 pairs' mean grey difference (0-255, `compare_env.overlap_score` edge correlation beside it) fell 0.08 to
 0.17 on each but Moa Therma Black (0.00, no text in its error), the Zone pairs moved +0.01 and +0.02.
 
@@ -1326,8 +1326,8 @@ pairs' mean grey difference (0-255, `compare_env.overlap_score` edge correlation
 (`225.5..249.5` for the box `226..249`), in the PSP's pixel-centre convention (a rect edge at `x.5` covers from pixel
 `ceil(x)`). The earlier attempt scored the whole frame, where the text is two percent of the pixels, and saw 7.555
 against 7.561; against the HUD boxes, once the strokes were right (next sections), it lowers every one of the 24 grid
-pairs (5.86 to 5.63 mean grey difference). Wired for a raster HUD (`set_whole_pixel_advances`, Pulse and Pure
-unmeasured), text only. Not checked against Pure; the PS2 pair reads +0.003.
+pairs (5.86 to 5.63 mean grey difference). Wired for a raster HUD (`set_whole_pixel_advances`, Pulse; Pure has its own pens,
+below), text only. The PS2 pair reads +0.003.
 
 ## An outlined HUD font is two passes (2026-10-21, `pulse-hud-finish`)
 
@@ -1369,7 +1369,8 @@ original draws mid-fade) are not text errors any more and keep their scene-bound
 about 4 px left of the original's at 1920x1080, `100` and the lap digit (centred) 1.7 px, on all 13 cold pairs alike,
 while the whole-HUD, the bars and the left-aligned `KM/H` sat within 0.1 px. With the rule on, the text crops'
 phase-correlation peak is within 0.3 px on the pairs measured. Omega inherits HD's HUD engine and font, unmeasured;
-Pulse and Pure keep the narrower rule above (right-aligned only, on `HudArt::raster`); 2048 is unmeasured.
+Pulse keeps the narrower rule above (right-aligned only, on `HudArt::raster`), Pure its own pens (below); 2048
+is unmeasured.
 
 `HudArt::half_unit_glyph_quads` (HD **measured**, 2026-10-22): the RPCS3 draw capture's lap `1` (scale 1.0) is a 15x81
 quad over the 14x80 cell, and the lap count `3` (scale 0.6) a 26.8x49.0 quad over the 43x80 cell, both with the uv grown
@@ -1459,3 +1460,83 @@ Pure's `Hud_UpdateLapCounter` (`0x0881ed14`,
 layout units while the lap is 1, as Pulse's does. The layout XML authors the lap-two-and-later positions. Wired
 through `oag_title::HudArt::lap_one_shift` for both titles; numbers in
 [compare-page.md](../tools/compare-page.md), "Pure's lap-one close-up". HD authors no such rule.
+
+## Pure's HUD text pens (2026-11-30)
+
+Pure's race HUD took Pulse's whole-pixel advances until this section, which put glyphs 1 to 3 px off the original's.
+It draws its HUD text with the same `Text_BuildGlyphQuads` (`0x08947ae0`) as its front end
+([menu-text-centring.md](../ghidra/functions/psp-pure-usa/menu-text-centring.md)), through the **padded** branch
+(`0x08947e88`-`0x08947f84`): every face of the HUD authors a `borderExtendPixels`.
+
+**Law (confidence 95: the instructions and a live GE list agree to the pixel).** With `s` the widget's scale, `pad` the
+face's `borderExtendPixels` (`HUD` 5, `HUDSmall` 3), `b` and `adv` a glyph's bearing and advance, `w` and `h` its box:
+
+- `pen = x`; right-aligned `pen = x - measure`, centred `x - measure / 2` (`Text_MeasureString`, the bearing walk
+  `oag_ui::font::cells_ink_width` already runs); then `pen = pen - b0 * s` for the first glyph's `b0`.
+- Per glyph `q = ceil(pen + b * s)`, then `pen = q - b * s + adv * s`.
+- The line's top is `ceil(layout top)`, `layout top` being `y` less the line height times `s` for a `bottom` widget.
+- The quad is `[q - pad * s, q + (w + pad) * s]` by `[top - pad * s, top + (h + pad) * s]`; its texels are
+  `u0 - pad - 0.5` to `u1 + pad + 0.5`, and the same in `v` (the uv is half a texel wider than the quad).
+
+Wired as `oag_title::HudArt::ceiled_pens` (Pure only), in the one text path (`Renderer::push_text`), set for the HUD's
+four renderers by `Renderer::set_hud_text`. It overrides `HudArt::raster`'s whole-pixel advances; `raster` still gates
+the `hud_scale` setting. The ceil is absolute (`ceil(pen + b * s)` with the fractional right-aligned start in `pen`),
+not counted from the string's origin as `Pens::Bearing` is on Pulse's front end: Citta Nuova's `2.46.1` puts its `2`
+at 367.5 only under the absolute form (366.8 otherwise).
+
+**`TotalTime` moves 16 px left while its string ends in `1`**
+([hud-time-ladder.md](../ghidra/functions/psp-pure-usa/hud-time-ladder.md), "The third clock moves for a final
+`1`"), wired as `oag_title::HudArt::trailing_one_shift`.
+
+**Evidence, the draw list.** PPSSPP software renderer, Pure USA, Time Trial grid, `scripts/psp-ge-dump.py`, the HUD's
+sprites (vertex type `0x19f`, drawn twice: outline, then fill). Every one of the 48 text sprites of the Vineta K frame
+sits exactly where the law puts it (residual 0.000 px and texels), and the countdown of a Citta Nuova frame ending in
+`1` too. Samples, quad `x` by `y` in the 480x272 grid:
+
+| text | widget `x`, `y`, scale | quad lefts | top | height |
+| --- | --- | --- | ---: | ---: |
+| `0.21.4` | 4, 30, 0.9 | -0.5, 23.5, 31.5, 53.5, 61.5, 69.5 | 1.5 | 33.3 |
+| `1.48.5` | 476 right, 30, 0.9 | 383.5, 391.5, 399.5, 420.5, 444.5, 452.5 | 1.5 | 33.3 |
+| `2.46.1` | 476 right, less 16 | 367.5, 391.5, 399.5, 420.5, 444.5, 453.5 | 1.5 | 33.3 |
+| `0.00.00` | 4, 54, 0.6 | 1, 17, 22, 36, 52, 57, 71 | 35 | 22.2 |
+| `BRONZE TIME` | 476 right, -1, 1.0 | 397, 404, 411, 418, 425, 432, 438, 446, 453, 460, 467 | -4 | 18 |
+| `1`, `/`, `3` | lap counter on lap one | -2, 7, 20 | 230, 244, 247 | 37, 22.2, 22.2 |
+
+`hud_overlay::pure_text_tests` (`crates/game`, `#[ignore]`d) draws a Pure race's HUD from the disc and requires a quad
+at every one of these.
+
+**Evidence, the 12 pairs.** `scripts/measure-pure-hud-offsets.py PAIRS_DIR data/images/pure-psp-usa.chd` correlates
+ours' frame against the original's one glyph at a time over the Time Trial grid pairs
+(`data/reference/compare-page/pure-psp/`, 480x272). Median and maximum of `|dx|`, `|dy|` in pixels, before and after:
+
+| element | before dx med / max | before dy max | after dx med / max | after dy max |
+| --- | --- | ---: | --- | ---: |
+| `CURRENT` caption | 0.08 / 0.28 | 0.00 | 0.06 / 0.24 | 0.00 |
+| current time | 0.99 / 5+ | 0.50 | 0.02 / 0.17 | 0.16 |
+| `BEST` caption | 0.10 / 0.18 | 0.09 | 0.02 / 0.15 | 0.12 |
+| best time | 0.11 / 1.80 | 0.28 | 0.04 / 0.88 | 3.04 * |
+| `BRONZE TIME` caption | 0.07 / 0.16 | 0.00 | 0.04 / 0.16 | 0.00 |
+| medal countdown | 0.45 / 5+ | 0.39 | 0.03 / 0.16 | 0.35 |
+| `LAP` | 0.06 / 0.18 | 0.14 | 0.03 / 0.17 | 0.24 |
+| lap number, slash, total | 0.05 / 0.18 | 0.24 | 0.02 / 0.14 | 0.19 |
+| speed digits | 0.05 / 0.08 | 0.14 | 0.03 / 0.03 | 0.03 |
+| speed bar outline, `km/h`, shield bar | 0.03 / 0.05 | 0.04 | 0.03 / 0.05 | 0.04 |
+| now playing (the one pair with the same song) | 0.02 | 0.06 | 0.00 | 0.01 |
+
+`5+`: the search ends at 5 px, the countdown strings ending in `1` stood 16 px off. `*`: one window, the 5 px wide
+second `.` of Vineta K's `0.00.00` over a near-white sky. Its quad is the original's (the draw list), its six
+neighbours in the string are within 0.23 px, and a plain pixel difference over both `.` windows is lowest 1 px up and
+left, so what is left there is at most 1 px of rasterisation on a 3 px dot, not layout. Windows the tool does not score (7 of Sol 2's `CURRENT` block) have the original's animated billboard
+behind them. No pickup is held in any of the twelve frames, so the pickup slot is not measured.
+
+**The HUD cells.** Mean grey difference over the four 120x48 corner cells of the twelve pairs, before to after: every
+cell of every pair fell, the mean of the means 12.56 to 7.66 (what is left is scenery behind the text and another
+song's name beside the lap counter). The two Zone pairs (`Zone_HUD.xml`) move with it: whole-frame mean grey 35.22 to
+35.05 and 34.54 to 34.00, their score, zone number and speed on the original's columns and the centred time where the
+law puts its own digits.
+
+**Other titles.** Pulse: its HUD keeps its own measured whole-pixel advances above; its `Hud_UpdateTimeCluster`
+(`0x0881c9d0`) writes the third clock's text with no ends-in-`1` test (checked, differs). HD, Omega, 2048: different
+HUD engine and fonts, unchanged. A Pulse PSP grid pair, an HD race pair and three Pure menu pairs render
+pixel-identical before and after. Pure's pause screen draws the HUD behind it and moves with it
+(`menu-pause` edge correlation 0.934 to 0.964).
