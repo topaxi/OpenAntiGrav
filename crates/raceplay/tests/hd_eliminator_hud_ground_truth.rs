@@ -411,6 +411,9 @@ struct Variant<'a> {
     target: Option<u32>,
     /// The score pace terms, in place of the title's own.
     terms: Option<oag_title::eliminator::ScorePaceTerms>,
+    /// Another table's opponent weapon odds, its `<EliminatorAIStats>` row with them, in place
+    /// of the title's own.
+    ai: Option<&'a oag_tables::weapons::ai::WeaponAiStats>,
 }
 
 /// The opponents' shield over one race, kept separate: at each lap crossing, and on the finish
@@ -490,6 +493,20 @@ fn race_variant(
     }
     if let Some(terms) = variant.terms {
         setup.score_pace_terms = terms;
+    }
+    if let Some(ai) = variant.ai {
+        let row = ai.eliminator().expect("the table authors the row");
+        let tier = match difficulty {
+            oag_ai::Difficulty::Novice => 0,
+            oag_ai::Difficulty::Skilled => 1,
+            _ => 2,
+        };
+        setup
+            .score_law
+            .as_mut()
+            .expect("won on a score")
+            .opponent_scale = row.score_scale[tier];
+        setup.weapon_ai = Some(ai.clone());
     }
     let mut race =
         oag_raceplay::Race::start(setup, oag_raceplay::ViewSetup::headless(), loaded.modules);
@@ -624,7 +641,8 @@ fn an_elite_score_eliminator_takes_more_than_a_few_laps() {
 /// `OAG_SWEEP_RUNG` (`0`, `1`, `2`; absent is the difficulty's own) and `OAG_SWEEP_SEEDS`
 /// (`1-12`) pick the races, `OAG_SWEEP_SOURCE` another title's disc or package (absent is HD),
 /// `OAG_SWEEP_TRACK` a circuit, `OAG_SWEEP_TARGET` a kill target, `OAG_SWEEP_OLD_TERMS` the pace terms tuned with the Repulser
-/// and the Shuriken in the pool, and `OAG_SWEEP_OUT` the file.
+/// and the Shuriken in the pool, and `OAG_SWEEP_OUT` the file;
+/// `OAG_SWEEP_AI_FROM` is a source whose opponent weapon odds and Eliminator scales stand in.
 #[test]
 #[ignore = "a scratch sweep; set OAG_SWEEP"]
 fn sweep_race_length() {
@@ -647,7 +665,19 @@ fn sweep_race_length() {
         .ok()
         .map(|r| r.parse().expect("a rung"));
     let track = std::env::var("OAG_SWEEP_TRACK").ok();
+    let ai = std::env::var_os("OAG_SWEEP_AI_FROM").map(|source| {
+        oag_raceplay::load_sim(&oag_raceplay::Options {
+            source: source.to_string_lossy().into_owned(),
+            mode: oag_race::Mode::Eliminator,
+            ..oag_raceplay::Options::default()
+        })
+        .expect("loading the table's source")
+        .setup
+        .weapon_ai
+        .expect("its opponent odds read")
+    });
     let variant = Variant {
+        ai: ai.as_ref(),
         track: track.as_deref(),
         target: std::env::var("OAG_SWEEP_TARGET")
             .ok()
