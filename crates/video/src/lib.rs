@@ -15,6 +15,7 @@
 //! combination.
 
 pub mod bik;
+pub mod chunks;
 pub mod ipf;
 pub mod mp4;
 pub mod mpeg2;

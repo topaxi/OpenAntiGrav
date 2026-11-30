@@ -441,7 +441,7 @@ fn decode_in_memory(riff: &[u8], format: Format) -> Result<Pcm> {
 
 /// FNV-1a over the samples as `s16le` bytes: what the decode logs, natively and
 /// in a browser, so the two can be compared from their logs alone.
-fn fnv1a(samples: &[i16]) -> u64 {
+pub(crate) fn fnv1a(samples: &[i16]) -> u64 {
     samples
         .iter()
         .flat_map(|s| s.to_le_bytes())
