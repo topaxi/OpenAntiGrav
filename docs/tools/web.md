@@ -12,7 +12,7 @@ Collection's two `.pkg` files boot to their front ends ("Packages"). It plays so
 every title, and Wipeout HD's MP3 music, through an `AudioWorklet` fed from a
 Web Worker (see "Sound"); Pulse's and Pure's ATRAC3+ music plays too, decoded by
 FFmpeg's `libavcodec` built as a module of its own the page loads on first use
-(see "Codecs"). The PSP movies play, decoded by the browser's WebCodecs; the PS2's
+(see "Codecs"). The PSP movies and 2048's play, decoded by the browser's WebCodecs; the PS2's
 MPEG-2 and IPU and HD's Bink movies, and every movie's sound, through the same
 module (see "Movies"). It has
 not been tried in a browser on a real desktop, on a phone, or with a gamepad.
@@ -1302,7 +1302,7 @@ a 0.223 peak in the tap, exactly 0.75.
 | Pure | front end | **plays** (2026-11-29): `Data\Music\frontend.at3` looping, 0 under-runs in a 27 s tap |
 | Pulse PS2 | front end (race not tried) | front end: soundtrack track 0, in process as natively (45 s tap, -18.5 dBFS, 0 under-runs) |
 | HD / Fury | menus, race | front end and race, MP3 through `symphonia` in process |
-| 2048, Omega | not recorded (a race not tried) | front-end music: both logged a looping track read and decoded on a worker (2048 ATRAC9 `frontend_stereo.at9`, Omega's Wwise container, 2026-11-28); the output itself was not recorded |
+| 2048, Omega | not recorded (a race not tried) | front-end music: both logged a looping track read and decoded on a worker (2048 ATRAC9 `frontend_stereo.at9`, Omega's Wwise container, 2026-11-28); the output itself was not recorded, except 2048's intro ("Movies", "2048's `.mp4`") |
 
 ATRAC3+ decodes into memory here: a browser keeps no decode cache, and a track
 decodes in about a tenth of a second. If the codec module does not load, the music
@@ -1353,10 +1353,12 @@ native path would open `libavcodec`, `movie/webcodecs.rs` builds a `FrameStore` 
 `VideoDecoder` is the browser's WebCodecs `VideoDecoder`, driven through
 `web/movie.js`:
 
-1. The H.264 is cut into access units (`oag_video::pmf::access_units`, where
-   `frame_count` counts) and each goes in as one `EncodedVideoChunk`, Annex B,
-   no `description`: the first unit carries the SPS and PPS in band and is an
-   IDR picture, which `movie_access_units_ground_truth.rs` checks on all three
+1. `oag_video::chunks::Stream` cuts the H.264 into one `EncodedVideoChunk` per
+   picture, with its key flag and presentation time. A `.PMF` goes in Annex B
+   with no `description` (`oag_video::pmf::access_units`, where `frame_count`
+   counts; 2048's `.mp4` is "2048's `.mp4`" below): the first unit carries the
+   SPS and PPS in band and is an IDR picture, which
+   `movie_access_units_ground_truth.rs` checks on all three
    Pulse PSP movies (Intro 1,200 units, 71 IDR; Backdrop 270, 5; the dev/pub
    reel 260, 9; all `avc1.4d4015`, Main profile, level 2.1).
 2. Frames come out in display order and are **counted, not timed**: the n-th
@@ -1443,7 +1445,64 @@ leaves the movie silent and the loader report says why.
 | Pure PSP EU | **plays**: the dev/pub reel `IntroMovieP1_EU.PMF` after Language Selection, frame 30 `a6112c4ced558bc4` in Chromium, the native hash; its other reels are `.PMF` too and were not reached |
 | Pulse PS2 | **play** through the `libavcodec` module (2026-11-29): `INTRO640.PSS` (MPEG-2, 640x448, 1,141 pictures) and `BG640.IPF` (IPU, 270) behind the menus |
 | HD / Fury | **plays** through the `libavcodec` module (2026-11-29): `StudioLiverpool_fury.bik` (Bink, 1920x1080, 558 pictures) with its sound |
-| 2048, Omega | not decoded. 2048's `.mp4`s are H.264 (`avc1`, `docs/formats/mp4.md`), which WebCodecs decodes: checked, applies, not wired (they would need their samples fed instead of a `.PMF`'s access units); an `.mp4` is refused before the `libavcodec` module is fetched, which carries no H.264. Omega's front end is HD's, whose boot reel is Bink (and `StudioLiverpool.bik` is not in its archives, `omega-status.md`): none plays, and the module is never fetched (2026-11-29) |
+| 2048 | **plays** (2026-11-30): `intro.mp4` (H.264 and AAC), "2048's `.mp4`" below. Chromium only |
+| Omega | none: it ships no movie at all (checked, differs, `docs/formats/mp4.md`, "The audio decodes in process"), and the module is never fetched (2026-11-29) |
+
+### 2048's `.mp4`
+
+Since 2026-11-30. The samples go to the same decoder as a `.PMF`'s, as the
+container frames them: length-prefixed NAL units, configured with the `avcC`
+record as `description`, key chunks from `stss` and presentation times from
+`ctts` (`docs/formats/mp4.md`, "What a browser is fed"). The codec string comes
+from the parameter set, `avc1.640028` on `intro.mp4`: the record's own profile
+bytes are wrong ("What `avcC` says"). `every_mp4_on_the_disc_reads_its_own_header`
+checks the chunk list on all 26 files natively. The AAC track decodes as
+natively (`oag_music::aac`, pure Rust) from the packets cut when the movie
+opens, and clocks the picture. Neither the picture nor the sound uses
+`oag_av.wasm`.
+
+**Checked in headless Chromium 158** on the EU base `.vpk`
+(`scripts/make-test-vpk.sh`), the `dist` build, from the boot through the title
+screen (2026-11-30):
+
+- The intro plays through, 2,984 pictures with B pictures reordered by the
+  decoder. Frames 30, 31, 600, 1,500, 2,400 and 2,900 have the same luma hash
+  as FFmpeg's decode of the file (a temporary probe logged them; the shipped
+  build logs frame 30, `bdf74b6e03c1444a`). Screenshots at three points show
+  the banked road, a 1965 prototype with its blueprint card and the race
+  footage, then the title screen after it ends.
+- **No `oag_av.wasm` request** in the whole run: a server log of every request,
+  workers' included, from the pick to the title screen's looping music.
+- **Boot:** the movie opens and its 99.5 s of AAC decodes on the page's thread
+  inside the boot's one long stall (the `the boot's movies took` line read 2.08 s:
+  intro 1.84 s, intro sound 0.24 s).
+
+| AAC, 9,555,968 samples (`s16le` FNV-1a, `oag_music::aac` at debug) | Hash |
+| --- | --- |
+| Desktop, x86-64 | `bf8b2a5eda29e4d9` |
+| Chromium, wasm32 | `a4989692175044c3` |
+
+Compared sample by sample (a temporary probe took the page's PCM out), 487
+samples differ, by 1 LSB at most, the first at 2.77 s. The output is the intro:
+a 40 s tap of the worklet (`--audio-wav`) holds the desktop PCM from tap second
+4.27 at correlation 0.9996 (gain 0.31, the volume setting), 0 under-runs.
+
+**Frame gaps while it plays**, on a 24-thread machine shared with other work,
+`--stalls 40` (animation frames) and the game's own `frame: N ms` warning:
+
+| Run, 2026-11-30 | Load average | Animation-frame gaps over 40 ms | Game frames over 40 ms |
+| --- | --- | --- | --- |
+| Under the gate lock | about 10 | none | none; no animation-frame callback over 25 ms |
+| Under the gate lock | 16 to 21 | one of 50 ms | 7, worst 56.8 ms |
+| Unlocked | 28 to 38 | none | 8 to 11, worst 59 ms |
+
+So the movie holds its frames on a machine with room, and a loaded one drops a
+few a minute. A control with the intro skipped at load 5 to 10, sitting on the
+title screen, also had none after the boot; no control was run on a loaded
+machine, so how many of those misses are the movie's is not known.
+
+**Not checked:** Firefox and WebKit, a slow machine, a USA package (`introAS.mp4`),
+the menu backdrop (`bb2048.mp4` is not one of the boot chain's movies here).
 
 **Why the PS2's and HD's go through the module.** The WebCodecs codec registry
 (https://www.w3.org/TR/webcodecs-codec-registry/) names AV1, AVC (H.264), HEVC,
@@ -1592,8 +1651,9 @@ them (2026-11-28); no mod was exercised there.
   thread, which a browser refuses.
 - **Sound in Firefox and WebKit, and on a real output device.** The worklet ran
   in headless Chromium on its fake sink only.
-- **2048's movies** (H.264 in `.mp4`, not fed to WebCodecs) and their AAC sound
-  ("Movies"). The PSP's, the PS2's and HD's play.
+- **2048's movies in Firefox and WebKit.** `intro.mp4` plays in Chromium
+  ("Movies"); the other browsers' frames from an `avcC`-described stream are
+  untried.
 - **Movie pictures from the codec module decode on the page's thread** ("Codecs"):
   no frame gap over 40 ms on HD's 1080p reel here, not measured on a slow machine.
 - **Ghosts and pilot files** last one tab; settings and records persist.
