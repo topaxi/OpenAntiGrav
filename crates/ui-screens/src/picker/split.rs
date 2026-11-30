@@ -15,13 +15,18 @@
 //! and by its height above or below the second panel when it does not
 //! (`Infogradient`, the rules and bars with no name).
 //!
-//! **Chosen, not measured:** the preview rect of each half (the original places
-//! its craft in code), which fills the column between the arrows.
+//! **The craft is placed by the team's own `screen.xml`**, not by this page: its
+//! states `Info0` and `Info1` each author a `<Mode3D>` pose for one half, where
+//! `Info` places the single-player craft ([`Layout::mode3d_model`]; the PS2's own
+//! choice of state, `docs/ghidra/functions/ps2-pulse-eu/mode3d.md`, "The split screen's
+//! state"). [`Layout::preview`] is only where the craft goes when no pose reads, and
+//! **is chosen, not measured**: the column between the arrows.
 
 use oag_ui::language::StringTable;
-use oag_ui::screen::{Screen, Screens};
+use oag_ui::screen::{Model, Screen, Screens};
 
-use super::{FaceScales, Kind, Layout, PSP_GRID};
+use super::slideshow::Slideshow;
+use super::{FaceScales, Kind, Layout, PSP_GRID, borrow};
 
 /// The authored screen's name.
 const SPLIT: &str = "Team SelectionSplit";
@@ -72,6 +77,7 @@ impl Layout {
                 let half = Self::half(source, seat, second_panel);
                 let mut layout = Self::from_screen(half, SPLIT, Kind::Ship, strings, faces, scale)?;
                 layout.preview = preview_between_arrows(&layout.screen, layout.panel, scale);
+                layout.split_half = Some(seat);
                 if seat == 1 {
                     layout.title = String::new();
                 }
@@ -79,6 +85,21 @@ impl Layout {
             })
             .collect::<Option<_>>()?;
         seats.try_into().ok()
+    }
+
+    /// The `<Mode3D>` placement of this screen's preview in `show`, the selected entry's own
+    /// `screen.xml`: its `Info` pose, except on a half of the shared two-person page, which
+    /// takes `Info0` or `Info1`. A file that authors neither (the PSP pressings' craft, and so
+    /// their DLC packs') borrows the PS2's two poses, [`borrow::craft_pose`].
+    #[must_use]
+    pub fn mode3d_model(&self, show: &Slideshow) -> Option<Model> {
+        let Some(seat) = self.split_half else {
+            return show.model.clone();
+        };
+        let grid = [self.scale[0] * PSP_GRID[0], self.scale[1] * PSP_GRID[1]];
+        show.seat_model(seat)
+            .cloned()
+            .or_else(|| borrow::craft_pose(seat, grid))
     }
 
     /// `source` reduced to one player's widgets, under the single-player names.
@@ -236,6 +257,48 @@ mod tests {
                 [640.0, 448.0]
             )
             .is_none()
+        );
+    }
+
+    /// Each half takes the team file's own state where it authors one, and the PS2's poses
+    /// where it does not, as far across the PSP's wider grid as they are across the PS2's.
+    #[test]
+    fn a_half_is_placed_by_its_own_state_and_borrows_the_ps2s_where_the_file_has_none() {
+        let show = |states: &str| {
+            let state = |name: &str, x: &str| {
+                format!(
+                    r#"<Screen name="{name}"><Mode3D><Model><Values Src="a.vex" x="{x}" y="0" z="-30"></Values></Model></Mode3D></Screen>"#
+                )
+            };
+            let xml = format!("<Screen>{}{states}</Screen>", state("Info", "1"));
+            Slideshow::read(&xml, "x", "Info", &[], &StringTable::default()).expect("an Info state")
+        };
+        let authored = r#"<Screen name="Info1"><Mode3D><Model><Values Src="a.vex" x="3" y="0" z="-30"></Values></Model></Mode3D></Screen>"#;
+        let [first, second] = halves();
+        assert_eq!(
+            second.mode3d_model(&show(authored)).map(|m| m.position[0]),
+            Some(3.0),
+            "the file's own Info1"
+        );
+        let borrowed = first.mode3d_model(&show("")).expect("a borrowed pose");
+        assert_eq!(borrowed.position, borrow::PS2_CRAFT_POSES[0].0);
+        let psp = borrow::craft_pose(0, PSP_GRID).expect("a borrowed pose");
+        let across = |x: f32, grid: [f32; 2]| x / (grid[0] / grid[1]);
+        assert!(
+            (across(psp.position[0], PSP_GRID) - across(borrowed.position[0], borrow::PS2_GRID))
+                .abs()
+                < 1e-4,
+            "{} on the PSP",
+            psp.position[0]
+        );
+        let single = Layout {
+            split_half: None,
+            ..first
+        };
+        assert_eq!(
+            single.mode3d_model(&show(authored)).map(|m| m.position[0]),
+            Some(1.0),
+            "the single-player page keeps Info"
         );
     }
 

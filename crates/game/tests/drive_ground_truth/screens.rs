@@ -323,8 +323,8 @@ fn hds_campaign_selection_pops_back_to_the_campaign_row() {
 /// track; the right button pops it too. Track Select's BACK then lands on the RACE page, so
 /// no Ship Select is left underneath.
 ///
-/// The right button reaches both halves in one tick, so it does not tell the second seat's
-/// route apart; its device (`triangle@1`) does.
+/// The right button backs out one seat (the half under the pointer, else the first), so it
+/// asks for the Back sound once.
 #[test]
 #[ignore = "needs data/images/pulse-ps2-eu.chd"]
 fn the_second_seat_of_the_shared_ship_select_pops_back_to_track_select() {
@@ -351,4 +351,148 @@ fn the_second_seat_of_the_shared_ship_select_pops_back_to_track_select() {
         &["--players", "2", "--preseat"],
     );
     assert!(run.output.status.success(), "{}", run.why_not_success());
+    // The run's four Backs: the second seat's `triangle@1` taking its hold back and then leaving,
+    // the right click and the first seat's `triangle`.
+    let log = std::fs::read_to_string(run.profile.join("state/oag/logs/oag-game.log"))
+        .expect("the run wrote its log");
+    assert_eq!(log.matches("menu sound: MenuDecline").count(), 4, "{log}");
+}
+
+/// Pixels of `shot` inside `(left, top, right, bottom)`, as fractions of the frame, that
+/// `wanted` takes.
+fn count(
+    shot: &(Vec<u8>, usize, usize, usize),
+    at: [f32; 4],
+    wanted: fn([u8; 3]) -> bool,
+) -> usize {
+    let (pixels, width, height, channels) = shot;
+    let x = |share: f32| (share * *width as f32) as usize;
+    let y = |share: f32| (share * *height as f32) as usize;
+    (y(at[1])..y(at[3]))
+        .flat_map(|row| (x(at[0])..x(at[2])).map(move |column| (row * width + column) * channels))
+        .filter(|&at| wanted([pixels[at], pixels[at + 1], pixels[at + 2]]))
+        .count()
+}
+
+fn read_shot(path: &std::path::Path) -> (Vec<u8>, usize, usize, usize) {
+    let file = std::fs::File::open(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let mut reader = png::Decoder::new(std::io::BufReader::new(file))
+        .read_info()
+        .expect("a PNG");
+    let mut pixels = vec![0; reader.output_buffer_size().expect("a buffer size")];
+    let info = reader.next_frame(&mut pixels).expect("a frame");
+    (
+        pixels,
+        info.width as usize,
+        info.height as usize,
+        info.color_type.samples(),
+    )
+}
+
+/// The craft columns of the two halves, and the band between them that holds the first half's
+/// counter.
+const UPPER: [f32; 4] = [0.08, 0.14, 0.45, 0.43];
+const LOWER: [f32; 4] = [0.08, 0.55, 0.45, 0.82];
+const COUNTER_BAND: [f32; 4] = [0.08, 0.43, 0.45, 0.52];
+
+/// Assegai's blue, Qirex's purple and AG Systems' red. All three refuse the teal of the animated
+/// backdrop, which drifts behind the craft at a phase a run does not fix.
+fn blue([r, g, b]: [u8; 3]) -> bool {
+    b > 120 && i16::from(b) > i16::from(r) + 50 && i16::from(b) > i16::from(g) + 25
+}
+fn purple([r, g, b]: [u8; 3]) -> bool {
+    r > 60 && b > 60 && i16::from(r) > i16::from(g) + 30 && i16::from(b) > i16::from(g) + 30
+}
+fn red([r, g, b]: [u8; 3]) -> bool {
+    r > 150 && g < 80 && b < 80
+}
+fn any_hull(pixel: [u8; 3]) -> bool {
+    blue(pixel) || purple(pixel) || red(pixel)
+}
+
+/// A hull's colour fills a half with thousands of pixels at 1440x816, and stray decals with tens.
+const HULL: usize = 1500;
+const STRAY: usize = 300;
+
+/// The shared Ship Select draws each seat's own team's hull in its own half, clear of the first
+/// half's counter, and a step changes that seat's hull alone. Opens on Assegai and Qirex; the
+/// second seat steps twice to AG Systems, then the first once to Qirex.
+fn each_half_draws_its_own_hull(image: &str) {
+    let Some(image) = oag_testdata::image(image) else {
+        return;
+    };
+    let shots = oag_testdata::scratch::dir("drive-screens-shared-hulls");
+    let [open, stepped, first] =
+        ["open", "second", "first"].map(|name| shots.join(format!("{name}.png")));
+    let none = oag_testdata::scratch::dir("drive-screens-shared-hulls-mods");
+    let mods = none.to_string_lossy().into_owned();
+    let run = super::drive_args(
+        &image,
+        "screens-shared-hulls",
+        &format!(
+            "{TO_THE_SEATS}; press start; until page=race; ticks 30; select launch_race; \
+             press cross; until screen=picker; ticks 30; press cross; \
+             until screen.id=ship-select; \
+             until screen.preview=Assegai screen.partner_preview=Qirex within 100000; ticks 30; \
+             screenshot {}; press down@1; ticks 10; press down@1; \
+             until screen.preview=Assegai screen.partner_preview=AG_Systems within 100000; \
+             ticks 30; screenshot {}; press down; \
+             until screen.preview=Qirex screen.partner_preview=AG_Systems within 100000; \
+             ticks 30; screenshot {}",
+            open.display(),
+            stepped.display(),
+            first.display(),
+        ),
+        None,
+        &[("OAG_MODS", &mods)],
+        &["--players", "2", "--preseat"],
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+
+    type Colour = fn([u8; 3]) -> bool;
+    let frames: [(&std::path::Path, Colour, Colour); 3] = [
+        (&open, blue, purple),
+        (&stepped, blue, red),
+        (&first, purple, red),
+    ];
+    for (path, upper, lower) in frames {
+        let shot = read_shot(path);
+        let name = path.file_stem().unwrap_or_default().to_string_lossy();
+        let got = [count(&shot, UPPER, upper), count(&shot, LOWER, lower)];
+        assert!(
+            got.iter().all(|&n| n > HULL),
+            "{name}: each half's hull, got {got:?}"
+        );
+        let over = count(&shot, COUNTER_BAND, any_hull);
+        assert!(
+            over < STRAY,
+            "{name}: a hull over the counter, {over} pixels of it"
+        );
+    }
+    let (open, stepped, first) = (read_shot(&open), read_shot(&stepped), read_shot(&first));
+    assert!(
+        count(&open, UPPER, purple) < STRAY,
+        "the second seat's team in the first half"
+    );
+    assert!(
+        count(&stepped, LOWER, purple) < STRAY,
+        "the second half kept its old team"
+    );
+    assert!(
+        count(&first, UPPER, blue) < STRAY,
+        "the first half kept its old team"
+    );
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-ps2-eu.chd"]
+fn each_half_of_the_ps2s_shared_ship_select_draws_its_own_hull() {
+    each_half_draws_its_own_hull("pulse-ps2-eu.chd");
+}
+
+/// The PSP authors neither the page nor the halves' poses; both are borrowed from the PS2's.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn each_half_of_the_psps_borrowed_shared_ship_select_draws_its_own_hull() {
+    each_half_draws_its_own_hull("pulse-psp-eu.chd");
 }
