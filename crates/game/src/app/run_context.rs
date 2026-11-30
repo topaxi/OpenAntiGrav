@@ -66,6 +66,9 @@ pub(crate) enum Origin {
     Replays,
     /// Whatever the run was pushed over: WATCH REPLAY's end menu.
     Pop,
+    /// The 2048 campaign map the event was launched from, on that event's cell
+    /// (`Session::show_campaign_map`).
+    CampaignMap,
 }
 
 /// The race options a mod campaign event replaces: a cross-disc event's

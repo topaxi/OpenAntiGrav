@@ -18,6 +18,7 @@ use oag_ui::strings;
 
 use crate::app::activity_stack::Popped;
 use crate::app::hints;
+use crate::app::run_context::Origin;
 use crate::app::stage::Stage;
 
 use super::Session;
@@ -30,6 +31,8 @@ mod tests;
 pub(crate) enum RaceExit {
     /// The menus, with the race parked behind them.
     Menus,
+    /// The 2048 campaign map the event was launched from.
+    CampaignMap,
     /// `Cell Selection` on the cell the race was launched from.
     CellSelection {
         cell: String,
@@ -37,13 +40,18 @@ pub(crate) enum RaceExit {
     },
 }
 
-/// A race launched from a campaign cell, in any mode, leaves to that cell's
-/// `Cell Selection`; every other race leaves to the menus. See
-/// [`Session::quit_campaign_race`].
+/// A race launched off the 2048 map leaves to the map, whether or not it carries
+/// a cell (a downloadable campaign's does). Otherwise one launched from a
+/// campaign cell, in any mode, leaves to that cell's `Cell Selection`, and every
+/// other race leaves to the menus. See [`Session::quit_campaign_race`].
 pub(crate) fn race_exit(
+    origin: Option<Origin>,
     cell: Option<&oag_tables::race_campaign::Cell>,
     difficulty: Option<oag_tables::race_campaign::Difficulty>,
 ) -> RaceExit {
+    if origin == Some(Origin::CampaignMap) {
+        return RaceExit::CampaignMap;
+    }
     match cell {
         Some(cell) => RaceExit::CellSelection {
             cell: cell.name.clone(),
@@ -337,10 +345,21 @@ impl Session {
             return;
         }
 
+        // A finished race off the 2048 map leaves as its end pages' exit does, back to the
+        // map: its Escape and the built-in results table's dismissal come through here.
+        if self.shell.is_some()
+            && matches!(self.stack.top(), Stage::Race(stage)
+                if stage.race.core.sim.finished() && stage.run.origin == Some(Origin::CampaignMap))
+        {
+            self.leave_finished_race();
+            return;
+        }
+
         if self.shell.is_some()
             && let Stage::Race(stage) = self.stack.top()
             && !self.pause_screen_applies(stage)
             && let RaceExit::CellSelection { cell, difficulty } = race_exit(
+                stage.run.origin,
                 stage.run.campaign_cell.as_ref(),
                 stage.run.campaign_difficulty,
             )

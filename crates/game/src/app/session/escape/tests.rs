@@ -1,6 +1,7 @@
 use oag_tables::race_campaign::{Cell, Difficulty, Mode};
 
 use super::{RaceExit, race_exit};
+use crate::app::run_context::Origin;
 
 fn cell(mode: Mode) -> Cell {
     Cell {
@@ -42,7 +43,7 @@ fn a_campaign_race_of_any_mode_leaves_to_its_cell() {
         Mode::Head2Head,
     ] {
         assert_eq!(
-            race_exit(Some(&cell(mode.clone())), Some(Difficulty::Hard)),
+            race_exit(None, Some(&cell(mode.clone())), Some(Difficulty::Hard)),
             RaceExit::CellSelection {
                 cell: "gridX_1_1".to_string(),
                 difficulty: Some(Difficulty::Hard),
@@ -54,5 +55,17 @@ fn a_campaign_race_of_any_mode_leaves_to_its_cell() {
 
 #[test]
 fn a_race_with_no_cell_leaves_to_the_menus() {
-    assert_eq!(race_exit(None, None), RaceExit::Menus);
+    assert_eq!(race_exit(None, None, None), RaceExit::Menus);
+}
+
+/// A downloadable 2048 campaign's race carries a cell and came off the map: the map wins
+/// over `Cell Selection`, as it does for an event with no cell.
+#[test]
+fn a_race_off_the_campaign_map_leaves_to_the_map() {
+    let map = Some(Origin::CampaignMap);
+    assert_eq!(
+        race_exit(map, Some(&cell(Mode::Race)), Some(Difficulty::Hard)),
+        RaceExit::CampaignMap
+    );
+    assert_eq!(race_exit(map, None, None), RaceExit::CampaignMap);
 }

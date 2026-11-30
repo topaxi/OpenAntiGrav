@@ -701,6 +701,8 @@ pub(crate) struct Session {
     /// every later one, the same way `stage.frontend.held_backdrop` is simply
     /// left behind rather than reset.
     pub(crate) held_menu_backdrop: Option<crate::app::frontend_stage::HeldFrame>,
+    /// The 2048 map the running event was launched from (`session::hosted_map`).
+    pub(crate) parked_map: Option<hosted_map::ParkedMap>,
     /// The `--prefetch` worker, when this run started one.
     ///
     /// **On the session and not on the loading stage.** The stage is replaced
