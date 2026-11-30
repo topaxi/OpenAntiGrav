@@ -14,12 +14,12 @@ pub(super) type TickerClip = Option<(usize, f32, f32)>;
 
 /// A Pulse picker's footer under `list`: the `Confirm`/`Back` legend and the
 /// ticker frozen at `elapsed = 0.0`, as `MenuStage::picker_footer` draws them
-/// live; `show_back` is `false` for a screen that authors no way back. Both in the `Default`
+/// live; `shown` is the prompts the screen shows ([`Prompts::of`]). Both in the `Default`
 /// role, measured through `default_font`. Returns the ticker's clip.
 pub(super) fn picker_footer(
     list: &mut Vec<oag_ui::frontend::Draw>,
     nav_legend: Option<&oag_ui_screens::campaign::footer::NavigationLegend>,
-    show_back: bool,
+    shown: oag_ui_screens::campaign::footer::Prompts,
     ticker: Option<&oag_ui_screens::campaign::footer::TickerLayout>,
     strings: &oag_ui::language::StringTable,
     default_font: &oag_ui::font::Atlas,
@@ -35,7 +35,7 @@ pub(super) fn picker_footer(
     let faces = crate::prompts::footer_faces(skin);
     let measure = crate::boot::fonts::text_ink(default_font, skin.pens());
     if let Some(legend) = nav_legend {
-        let mut legend_draws = legend.draw_gated(&faces, show_back);
+        let mut legend_draws = legend.draw_prompts(&faces, shown);
         crate::campaign::drop_value_stamps(skin, &mut legend_draws);
         list.extend(skin.reach().placed(legend_draws));
     }

@@ -128,6 +128,9 @@ pub struct Resolved {
     pub team: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub variant: Option<String>,
+    /// The teams of the people seated after the first, in seat order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub seat_teams: Vec<String>,
     /// The mode, as the menus name it (`time_trial`).
     pub mode: String,
     /// The simulation mods the race runs (`oag_raceplay::extensions`), on `stage=race`.
@@ -264,6 +267,9 @@ pub struct State {
     /// How many slots a person flies, on `stage=race`: `0` in a demo.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub humans: Option<usize>,
+    /// The team the settings hold, the single-player pick, whether or not it has been saved.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub stored_team: String,
     /// The buttons the key and button hints last drawn depict, comma separated and in the order
     /// they are drawn; absent when none is up. A drive only draws the frames it is asked for, so
     /// this is as of the last one.
@@ -298,7 +304,7 @@ impl State {
     /// focused row's id, setting and label, so `focus=launch` and `focus="LAUNCH RACE"` both hold.
     ///
     /// Keys: `stage`, `frontend`, `map_event`, `page`, `screen` (the overlay kind, `page` when none),
-    /// `screen.id`, `screen.help` (`open` or `closed`, where the screen has a Help), `screen.preview` and `screen.partner_preview` (the entry whose mesh each half of a selection screen draws), `title`, `focus` (on a licence text, `id` is the first line on screen), `opening_reads`, `demo`, `tournament` (`leg/legs`), `tournament_points`, `endrace_options` and `endrace_option` (`EndRace Menu`'s rows and cursor, by idstring), `benchmark`, `root` (the menu tree's root page, on `stage=menu`), `rows` (the label, id and action of every row on screen, so `rows!=photo_mode` asserts an absent row), `sim_tick` (the world's tick, on `stage=race`), `humans`, `hints` (the buttons the hints on screen depict), and `race.title|track|track_file|team|variant|mode|source|craft_source|target`.
+    /// `screen.id`, `screen.help` (`open` or `closed`, where the screen has a Help), `screen.preview` and `screen.partner_preview` (the entry whose mesh each half of a selection screen draws), `title`, `focus` (on a licence text, `id` is the first line on screen), `opening_reads`, `demo`, `tournament` (`leg/legs`), `tournament_points`, `endrace_options` and `endrace_option` (`EndRace Menu`'s rows and cursor, by idstring), `benchmark`, `root` (the menu tree's root page, on `stage=menu`), `rows` (the label, id and action of every row on screen, so `rows!=photo_mode` asserts an absent row), `sim_tick` (the world's tick, on `stage=race`), `humans`, `stored_team`, `hints` (the buttons the hints on screen depict), and `race.title|track|track_file|team|variant|seat_teams|mode|source|craft_source|target`.
     #[must_use]
     pub fn get(&self, key: &str) -> Vec<String> {
         let screen = self.screen.as_ref();
@@ -338,6 +344,7 @@ impl State {
             "sim_tick" => one(self.sim_tick.map(|tick| tick.to_string())),
             "hud" => one(self.hud.clone()),
             "humans" => one(self.humans.map(|humans| humans.to_string())),
+            "stored_team" => vec![self.stored_team.clone()],
             "hints" => self
                 .hints
                 .iter()
@@ -370,6 +377,7 @@ impl State {
                     Some("track_file") => one(race.track_file.clone()),
                     Some("team") => one(race.team.clone()),
                     Some("variant") => one(race.variant.clone()),
+                    Some("seat_teams") => race.seat_teams.clone(),
                     Some("mode") => vec![race.mode.clone()],
                     Some("target") => race.target.iter().map(u32::to_string).collect(),
                     Some("source") => vec![race.source.clone()],
@@ -426,6 +434,7 @@ impl State {
                 | "sim_tick"
                 | "hud"
                 | "humans"
+                | "stored_team"
                 | "hints"
                 | "cursor"
                 | "opening_reads"
@@ -437,6 +446,7 @@ impl State {
                     | "track_file"
                     | "team"
                     | "variant"
+                    | "seat_teams"
                     | "mode"
                     | "source"
                     | "craft_source"

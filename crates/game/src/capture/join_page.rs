@@ -7,6 +7,7 @@
 //! live screen's own (`oag_ui_screens::join`, labels off the same string table).
 
 use super::menu_page::{self, TickerClip};
+use oag_ui_screens::campaign::footer::Prompts;
 use oag_ui_screens::join::{Join, Labels};
 
 /// The seat count `join[:N]` asks for, or `None` for any other page.
@@ -178,7 +179,15 @@ pub(super) fn capture_online(
     };
     let mut list = oag_ui_screens::join::draw_list(&screen, skin, frame, backdrop, false).flatten();
     let (legend, ticker, font) = footer;
-    let clip = menu_page::picker_footer(&mut list, legend, true, ticker, strings, font, skin);
+    let clip = menu_page::picker_footer(
+        &mut list,
+        legend,
+        Prompts::BOTH,
+        ticker,
+        strings,
+        font,
+        skin,
+    );
     (list, clip)
 }
 
@@ -283,7 +292,15 @@ pub(super) fn capture_lan(
     };
     let mut list = oag_ui_screens::join::draw_list(&screen, skin, frame, backdrop, false).flatten();
     let (legend, ticker, font) = footer;
-    let clip = menu_page::picker_footer(&mut list, legend, true, ticker, strings, font, skin);
+    let clip = menu_page::picker_footer(
+        &mut list,
+        legend,
+        Prompts::BOTH,
+        ticker,
+        strings,
+        font,
+        skin,
+    );
     (list, clip)
 }
 
@@ -316,6 +333,14 @@ pub(super) fn capture(
     );
     let mut list = oag_ui_screens::join::draw_list(&screen, skin, frame, backdrop, false).flatten();
     let (legend, ticker, font) = footer;
-    let clip = menu_page::picker_footer(&mut list, legend, true, ticker, strings, font, skin);
+    let clip = menu_page::picker_footer(
+        &mut list,
+        legend,
+        Prompts::BOTH,
+        ticker,
+        strings,
+        font,
+        skin,
+    );
     (list, clip)
 }

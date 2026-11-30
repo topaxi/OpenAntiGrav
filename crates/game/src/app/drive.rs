@@ -692,6 +692,7 @@ fn state_of(session: &mut Session) -> State {
     )
     .filter(|names| !names.is_empty());
     state.cursor = Some(session.cursor_report().to_string());
+    state.stored_team.clone_from(&session.settings.race.team);
     state.held_races = session
         .stack
         .races_under_top()
@@ -809,6 +810,11 @@ fn resolved(session: &Session) -> Option<Resolved> {
             .map(|path| path.display().to_string()),
         team: options.team.clone(),
         variant: options.hull_variant.clone(),
+        seat_teams: options
+            .seat_picks
+            .iter()
+            .map(|pick| pick.team.clone())
+            .collect(),
         mode: options.mode.name().to_string(),
         target: race
             .filter(|_| options.mode == oag_race::Mode::Eliminator)

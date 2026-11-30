@@ -763,6 +763,7 @@
 0x088ed4f4	function	TrackSelection_Destruct	72	race-box-screens.md
 0x0888e29c	function	Definition_IsUnlocked	88	race-box-screens.md
 0x088e9c00	function	TeamSelection_OnEnter	72	race-box-screens.md
+0x088ea08c	function	TeamSelection_BuildLiveryList	80	race-box-screens.md
 0x088eab14	function	TeamSelection_Update	78	race-box-screens.md
 0x088e9e5c	function	TeamSelection_OnExit	74	race-box-screens.md
 0x088e9ab8	function	TeamSelection_Destruct	72	race-box-screens.md

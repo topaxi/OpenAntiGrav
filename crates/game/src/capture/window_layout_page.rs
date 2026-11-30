@@ -8,6 +8,7 @@
 //! off the same string table, the preview cut by `oag_game::split_screen::seat_cells`).
 
 use super::menu_page::{self, TickerClip};
+use oag_ui_screens::campaign::footer::Prompts;
 use oag_ui_screens::window_layout::{Labels, Picker};
 
 /// What the page name asks for, or `None` for any other page.
@@ -78,7 +79,15 @@ pub(super) fn capture(
     )
     .flatten();
     let (legend, ticker, font) = footer;
-    let clip = menu_page::picker_footer(&mut list, legend, true, ticker, strings, font, skin);
+    let clip = menu_page::picker_footer(
+        &mut list,
+        legend,
+        Prompts::BOTH,
+        ticker,
+        strings,
+        font,
+        skin,
+    );
     (list, clip)
 }
 

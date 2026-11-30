@@ -11,6 +11,7 @@ use crate::boot::Boot;
 use crate::input::Input;
 use crate::render::{Renderer, VideoFormat};
 use oag_raceplay as race;
+use oag_ui_screens::campaign::footer::Prompts;
 mod campaign_page;
 mod card;
 mod disc_screen_page;
@@ -737,6 +738,14 @@ pub fn run(
                     &crate::records::load(),
                     &teams,
                 );
+                // The shared two-person page opens both halves on the first row, as a fresh
+                // session's does (`picker::seat`), not on the settings' team.
+                let split = ship_select_split.as_ref().filter(|_| is_split_ship(page));
+                if split.is_some()
+                    && let Some(first) = teams.first()
+                {
+                    settings.race.team.clone_from(&first.id);
+                }
                 let selected = tracks.iter().find(|track| track.id == settings.race.track);
                 let distance = match (kind, archives.as_mut(), selected) {
                     (oag_ui_screens::picker::Kind::Track, Some(archives), Some(track)) => {
@@ -768,10 +777,7 @@ pub fn run(
                     });
                 let (stills, mode3d_model) = picker_stills(
                     kind,
-                    ship_select_split
-                        .as_ref()
-                        .filter(|_| is_split_ship(page))
-                        .map_or(layout, |halves| &halves[0]),
+                    split.map_or(layout, |halves| &halves[0]),
                     &settings,
                     selected,
                     &tracks,
@@ -809,17 +815,9 @@ pub fn run(
                     options.menu_ring_seconds,
                     false,
                 );
-                // The shared two-person page: the second half on the next team, the first
-                // half's craft the one 3D pass this still carries.
-                if is_split_ship(page)
-                    && let Some(halves) = ship_select_split.as_ref()
-                {
-                    let mut second = settings.clone();
-                    if let Some(at) = teams.iter().position(|team| team.id == second.race.team)
-                        && let Some(next) = teams.get((at + 1) % teams.len())
-                    {
-                        second.race.team = next.id.clone();
-                    }
+                // The shared two-person page, the first half's craft the one 3D pass this
+                // still carries.
+                if let Some(halves) = split {
                     let (first_list, _) = picker_page(
                         kind,
                         &circuit_names,
@@ -847,7 +845,7 @@ pub fn run(
                         kind,
                         &circuit_names,
                         &halves[1],
-                        &second,
+                        &settings,
                         title,
                         &tracks,
                         &teams,
@@ -898,8 +896,10 @@ pub fn run(
                 }
                 if !layout.is_hd() {
                     let (legend, ticker) = (nav_legend.as_ref(), ticker.as_ref());
+                    let page = split.map_or(layout, |halves| &halves[0]);
+                    let shown = Prompts::of(page.screen.navigation_buttons, Prompts::BOTH);
                     ticker_clip = menu_page::picker_footer(
-                        &mut list, legend, true, ticker, &strings, &font, &skin,
+                        &mut list, legend, shown, ticker, &strings, &font, &skin,
                     );
                     // The selected entry's description, typed along the footer as the live
                     // screen types it (`MenuStage`'s picker pass).

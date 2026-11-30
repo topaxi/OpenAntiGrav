@@ -637,7 +637,10 @@ module, `oag_ui_screens::picker::split`):
   draws, points and picks like the single-player screen, on its own seat's
   device. A seat confirms to **hold** its pick (`READY`, new string
   `OAG_PICK_READY`) and the race starts when both hold; back takes a hold back,
-  and back on a seat that holds nothing returns both to Track Select.
+  and back on a seat that holds nothing returns both to Track Select. The footer
+  follows the page's `NavigationButtons` (`Back` alone, [below](#the-footer)), and
+  each half keeps its own row apart from the single-player pick
+  ([below](#what-a-seat-opens-on)).
 - **Pulse's PSP pressings, exactly two seats: the PS2's page, borrowed (2026-10-13).** The
   PSP authors no `Team SelectionSplit`; the maintainer's rule is that anything for Pulse is
   the same on both pressings, so `oag_ui_screens::picker::borrow` builds the page from the
@@ -654,7 +657,8 @@ module, `oag_ui_screens::picker::split`):
   (the numbers in the PS2's own grid read back as the file's two halves, widget for widget; a
   changed number fails it) and `crates/game/tests/selection_screens_ground_truth.rs`. Stills:
   `--menu-page ship-select-split` (both halves; the 3D craft is the one pass a still carries,
-  so only the first half's is drawn, at its own pose) on either pressing.
+  so only the first half's is drawn, at its own pose) on either pressing, both halves on the
+  first row.
 - **Each half's craft** is its own seat's pick, placed by the picked team's own
   `Data\Ships\<team>\screen.xml`: state `Info0` for the first half and `Info1` for the
   second, where `Info` is the single-player pose (`Layout::mode3d_model`). Read off the disc
@@ -681,10 +685,10 @@ module, `oag_ui_screens::picker::split`):
   Back returns to the seat before.
 
 **Chosen, not measured** (the original authors none of this): the rect a half's
-craft takes when its team has no readable pose (the column between its arrows); a
-seat opening on the team after the previous seat's, so bare confirms
-race different teams (the PS2 original opens both halves on the first row of a
-fresh profile, [below](#the-original-on-two-pads-2026-11-30), so this one differs); two people may take the same team (the draw does not
+craft takes when its team has no readable pose (the column between its arrows); on
+the one-screen-per-seat flow (never the shared page, which is
+[measured](#what-a-seat-opens-on)), a seat opening on the team after the previous
+seat's, so bare confirms race different teams; two people may take the same team (the draw does not
 offer a person's pick to an opponent, and when the two picks differ the
 opponent that held it takes the team a person left); the pointer drives
 whichever screen is open in the sequential flow, and on the shared page a click
@@ -746,15 +750,71 @@ phase-fitted and the PS2's node clock has no recovered address. The other ten te
 not captured. **Auricom's nose** reaches down to row 607 in the original and 606 in ours, over the digits of the
 lower `12 / 12`, and both draw the hull over the counter. The upper hull stops at row 314 on both sides.
 
-**Differences seen on the same frames, not wired** (fresh profile):
+#### What a seat opens on
 
-- Both halves open on **Assegai**, `1 / 12` (both boots); ours opens the second seat on the next team. Confidence
-  85 for a fresh profile; a stored team was not tried. The two seats keep their own picks when the screen is left
-  and re-entered.
-- The footer shows **`Back` alone** (both boots); ours draws `Confirm` and `Back`. The page authors
-  `NavigationButtons="2"` ([menus.md](../architecture/menus.md), the `NavigationButtons` census). Confidence 90.
-- With one livery to choose, the `skin` arrows are darker than ours draws them (ours dims them to 0.35 alpha).
-  Seen, not measured.
+Same build, route and day, from `data/saves/pulse-ps2/menu/main-menu-two-pads.p2s`. Every row was backed out
+to the Main Menu and entered again; a confirmed pick was raced, paused and quit.
+
+| What was done | Split page then opened on (upper / lower) | Single-player Team Selection then |
+| --- | --- | --- |
+| fresh profile (two cold boots) | Assegai / Assegai | Assegai |
+| single player moved to Feisar, not confirmed | Assegai / Assegai | Feisar |
+| split page moved to Qirex / Feisar, not confirmed | Qirex / Feisar | Feisar |
+| single player confirmed AG Systems and raced | Qirex / Feisar | AG Systems |
+| split page confirmed Qirex / Feisar and raced | Qirex / Feisar (`HORIZONTAL` as `VERTICAL`) | AG Systems |
+
+So the shared page keeps its own two rows, **apart from the single-player pick in both directions**: the first
+row until a half is moved, then whatever it was left on, confirmed or not, for both split orientations.
+Confidence **90** (a runtime reading in one binary; one walk per row). Both XML pages bind a list to the global
+`Team0`, so the file does not say this; the running game does. **Not measured:** what survives a reboot (the
+walk never saved the profile to a card), whether a half also keeps a livery (a fresh profile has one), and
+anything on the PSP, which authors no such page and takes the PS2's rule.
+
+Ours: `Session::shared_rows`, one per half, written on every move and confirm. **Kept for the run of the game
+only, chosen** (persistence is not measured). The first half's pick reaches the race through a copy of the
+settings, so `race.team` stays the single-player pick. The one-screen-per-seat flow is unchanged. Pinned by
+`drive_ground_truth::screens::the_ps2s_shared_ship_select_keeps_its_own_rows_and_shows_back_alone` and its PSP
+twin (a stored Feisar, both halves on Assegai, rows kept over a leave, both picks in the race, the setting
+unchanged).
+
+#### The footer
+
+The original shows **`Back` alone** (both boots, both orientations); single-player Team Selection, which authors
+no mask, shows `Help`, `Music playlist`, `Confirm` and `Back`. The page authors `NavigationButtons="2"`
+([menus.md](../architecture/menus.md), the `NavigationButtons` census). Confidence 90. A selection screen's
+footer now reads its screen's mask (`Prompts::of`), and one that authors none draws as before; the borrowed PSP
+page carries the same `2`. `Confirm` still confirms from the pad, and the pointer confirms on a half's panel or
+craft column. Pinned by the two tests above (the hints on screen).
+
+#### The dim `skin` arrows
+
+With one livery the original draws both arrows nearly black. The law is static on the PSP:
+`TeamSelection_BuildLiveryList` sets all four vertex colours of both to `0x1fffffff` when the list has one
+entry and `0xffffffff` otherwise ([race-box-screens.md](../ghidra/functions/psp-pulse-usa/race-box-screens.md)).
+A PCSX2 GS dump of both PS2 pages shows the same sprites (12x12 at `(288, 75)` and `(312, 75)` of
+`pulse_assets`) with vertex RGBA `(127, 127, 127, 15)` under `ALPHA 0x44`: `0x1f` halved onto the GS's
+128-is-one scale. Confidence **95**.
+
+Interior of the left arrow on near-black (1280x720 px; the sprite sits at about (816..836, 202..222) single and
+(816..836, 67..86) upper half), median RGB:
+
+| Page | Original | Ours, 0.35 alpha | Ours, `0x1f` |
+| --- | --- | --- | --- |
+| single-player | (27, 29, 27) | (87, 88, 88) | (30, 31, 31) |
+| split | (22, 24, 23) | (87, 89, 88) | (24, 26, 25) |
+
+Ours is 2 to 3 levels brighter (31/255 against the GS's 15/128, and the GS truncates); one value is kept for
+both pressings. **The split page is darker because of draw order:** each half authors its 72-row
+`Infogradient` (`0x2f000000`) *after* the name block, so it shades the team name, `Classic` and the arrows
+(original name and `Classic` peak 216 and 210 against 255 before this change, ours now 208). The single-player
+panel's gradient is authored first and shades nothing. Pinned by
+`selection_screens_ground_truth::pulses_psp_pressings_borrow_the_split_ship_page_and_pure_does_not`, on both
+pressings.
+
+#### A confirmed half (open)
+
+When pad 1 confirms, the original greys that half's up and down arrows and its counter and prints nothing; ours
+draws `READY` under the craft and leaves the arrows white. Seen on one frame, not measured, **not wired**.
 
 **Cross-title.** HD: **checked, applies, wired, untested** - the authored sequence is what
 the one-per-seat flow follows. The split entry is the MULTIPLAYER row now (2026-10-14; it was a SPLIT SCREEN row revealed under RACEBOX on HD),

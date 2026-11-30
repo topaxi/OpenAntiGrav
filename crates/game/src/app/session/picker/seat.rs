@@ -15,7 +15,13 @@
 //! every other title authors neither, and this one-after-the-other flow is what
 //! all of them get. See `docs/ui/selection-screens.md`.
 //!
-//! **Chosen, not measured:**
+//! **The shared page** keeps one row per half ([`SharedRow`]), apart from the single-player
+//! pick in both directions: the first row on a fresh profile, then whatever each half was last
+//! left on, confirmed or not. Measured on the PS2 original
+//! (`docs/ui/selection-screens.md`, "What a seat opens on"). Kept for the run of the game; what
+//! the original keeps across a boot is not measured.
+//!
+//! **Chosen, not measured**, for the one-screen-per-seat flow:
 //!
 //! - A seat opens on the team after the previous seat's, so a bare confirm from
 //!   everyone races different teams. Two people may still take the same one.
@@ -30,6 +36,7 @@ use oag_gameplay::input::Input;
 use oag_input::lobby::{Lobby, Press};
 use oag_ui_screens::picker::{Entry, Kind, Layout};
 
+use crate::app::picker_stage::PickerStage;
 use crate::app::screen_stage::{Pickers, Screen};
 use crate::app::session::Session;
 
@@ -43,6 +50,13 @@ pub(crate) struct SeatChoice {
     pub(crate) livery: String,
     /// What the race build receives for this seat.
     pub(crate) pick: oag_raceplay::SeatPick,
+}
+
+/// One half of the shared page as it was last left: the team entry and its livery row.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SharedRow {
+    pub(crate) team: String,
+    pub(crate) livery: String,
 }
 
 /// The buttons `seat`'s device pressed this tick, as a menu input.
@@ -84,10 +98,21 @@ impl Session {
 
     /// The team and livery a seat's screen opens on.
     ///
-    /// Seat 0 is the settings' own (`None` livery: the caller's rule). A later
-    /// seat reopens on what it picked before, or else on the team after the
-    /// previous seat's.
+    /// On the shared page, each half's [`SharedRow`], else the first row. On a page per seat,
+    /// seat 0 is the settings' own (`None` livery: the caller's rule), and a later seat reopens
+    /// on what it picked before, or else on the team after the previous seat's.
     pub(super) fn seat_opening(&self, seat: usize, entries: &[Entry]) -> (String, Option<String>) {
+        if self.pair_layouts().is_some() {
+            return match &self.shared_rows[seat.min(1)] {
+                Some(row) => (row.team.clone(), Some(row.livery.clone())),
+                None => (
+                    entries
+                        .first()
+                        .map_or_else(String::new, |entry| entry.id.clone()),
+                    Some(String::new()),
+                ),
+            };
+        }
         if seat == 0 {
             let title = self.shell.as_ref().map(|shell| shell.title);
             let team = title.map_or(self.settings.race.team.as_str(), |title| {
@@ -194,8 +219,35 @@ impl Session {
         self.launch_from_settings();
     }
 
+    /// Keeps what a half of the shared page is on, confirmed or not. A livery the mode fixes is
+    /// not the player's, so the row keeps the one it had.
+    pub(super) fn remember_shared_row(&mut self, partner: bool) {
+        let Some(open) = self.stack.pickers() else {
+            return;
+        };
+        let half = if partner {
+            open.partner.as_deref()
+        } else {
+            Some(&open.picker)
+        };
+        let Some(half) = half else {
+            return;
+        };
+        let Some(team) = half.model.selected().map(|entry| entry.id.clone()) else {
+            return;
+        };
+        let livery = match half.model.variant() {
+            Some((id, _)) if !half.model.fixed_livery() => id.clone(),
+            _ => self.shared_rows[usize::from(partner)]
+                .as_ref()
+                .map_or_else(String::new, |row| row.livery.clone()),
+        };
+        self.shared_rows[usize::from(partner)] = Some(SharedRow { team, livery });
+    }
+
     /// A seat on the shared page confirmed (`partner` is the second seat): hold
-    /// its pick, and launch once both are held.
+    /// its pick, and launch once both are held. Neither half's pick is written to the
+    /// settings: the first's reaches the race through a copy of them ([`Self::seat_race`]).
     pub(super) fn confirm_shared(&mut self, partner: bool) {
         let Some(open) = self.stack.pickers_mut() else {
             return;
@@ -213,37 +265,44 @@ impl Session {
         }
         held.model.lock();
         let chosen = held.model.selected().map(|entry| entry.id.clone());
-        let livery = held
-            .model
-            .variant()
-            .map(|(id, _)| id.clone())
-            .unwrap_or_default();
-        let axis = held.livery_axis;
-        let fixed = held.model.fixed_livery();
         let both = open.picker.model.is_locked()
             && open.partner.as_deref().is_some_and(|p| p.model.is_locked());
+        self.remember_shared_row(partner);
         if let Some(id) = &chosen {
             self.speak_name(Kind::Ship, id);
         }
-        if partner {
-            if let Some(entry_id) = chosen {
-                let pick = self.seat_pick(&entry_id, &livery, axis);
-                self.split_picks = vec![SeatChoice {
-                    entry_id,
-                    livery,
-                    pick,
-                }];
-            }
-        } else {
-            if let Some(id) = &chosen {
-                self.settings.race.pick_team(id);
-            }
-            super::livery::confirmed(&mut self.settings.race, fixed);
+        if !both {
+            return;
         }
-        if both {
-            self.pop_screen();
-            self.launch_from_settings();
+        let Some(open) = self.stack.pickers() else {
+            return;
+        };
+        let held = |picker: &PickerStage| {
+            let team = picker.model.selected().map(|entry| entry.id.clone())?;
+            let livery = picker.model.variant().map(|(id, _)| id.clone());
+            Some((
+                team,
+                livery.unwrap_or_default(),
+                picker.livery_axis,
+                picker.model.fixed_livery(),
+            ))
+        };
+        let first = held(&open.picker);
+        let second = open.partner.as_deref().and_then(held);
+        let lead = first.map(|(team, livery, axis, fixed)| {
+            let livery = (!fixed).then_some(livery);
+            self.seat_race(&team, livery.as_deref(), axis)
+        });
+        if let Some((entry_id, livery, axis, _)) = second {
+            let pick = self.seat_pick(&entry_id, &livery, axis);
+            self.split_picks = vec![SeatChoice {
+                entry_id,
+                livery,
+                pick,
+            }];
         }
+        self.pop_screen();
+        self.launch_race_box(lead.as_ref());
     }
 
     /// An unconfirmed seat leaves the shared page: both people go back to Track
@@ -276,9 +335,6 @@ impl Session {
         if let Some(held) = held {
             held.model.unlock();
         }
-        if partner {
-            self.split_picks.clear();
-        }
     }
 
     /// An event of the second seat on the shared page.
@@ -292,6 +348,7 @@ impl Session {
                 {
                     partner.refresh_preview(&self.gpu);
                 }
+                self.remember_shared_row(true);
             }
             // A shared page's halves author no Help.
             Event::Help => {}
@@ -318,6 +375,27 @@ impl Session {
         self.open_ship_picker_for(index - 1);
     }
 
+    /// The settings as they would be for a seat that picked `team`: a copy, so the stored pick
+    /// stays the player's. `livery` of `None` leaves the stored one.
+    fn seat_race(
+        &self,
+        team: &str,
+        livery: Option<&str>,
+        axis: crate::app::picker_stage::LiveryAxis,
+    ) -> crate::settings::Race {
+        let mut race = self.settings.race.clone();
+        race.team = team.to_string();
+        if let Some(livery) = livery {
+            (race.variant, race.skin) = match axis {
+                crate::app::picker_stage::LiveryAxis::Skin => (String::new(), livery.to_string()),
+                crate::app::picker_stage::LiveryAxis::Variant => {
+                    (livery.to_string(), String::new())
+                }
+            };
+        }
+        race
+    }
+
     /// What the race is told for a seat that picked `team` in `livery`: the same
     /// combination of team and variant the single-player launch makes
     /// ([`crate::app::session::menus::apply_race_team`]), on a copy of the settings
@@ -335,12 +413,7 @@ impl Session {
                 skin: None,
             };
         };
-        let mut race = self.settings.race.clone();
-        race.team = team.to_string();
-        (race.variant, race.skin) = match axis {
-            crate::app::picker_stage::LiveryAxis::Skin => (String::new(), livery.to_string()),
-            crate::app::picker_stage::LiveryAxis::Variant => (livery.to_string(), String::new()),
-        };
+        let race = self.seat_race(team, Some(livery), axis);
         let mut options = oag_raceplay::Options::default();
         for warning in crate::app::session::menus::team::apply_race_team(
             shell.title,
