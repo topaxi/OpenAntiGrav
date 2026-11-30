@@ -809,6 +809,11 @@ fn resolved(session: &Session) -> Option<Resolved> {
             .map(|path| path.display().to_string()),
         team: options.team.clone(),
         variant: options.hull_variant.clone(),
+        seat_teams: options
+            .seat_picks
+            .iter()
+            .map(|pick| pick.team.clone())
+            .collect(),
         mode: options.mode.name().to_string(),
         target: race
             .filter(|_| options.mode == oag_race::Mode::Eliminator)

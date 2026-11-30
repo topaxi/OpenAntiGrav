@@ -681,6 +681,13 @@ impl Session {
     /// Starts the race the `race.*` settings describe - what the RACE page's
     /// START row did outright before the selection screens sat between.
     pub(crate) fn launch_from_settings(&mut self) {
+        self.launch_race_box(None);
+    }
+
+    /// [`Self::launch_from_settings`], with the first player's team, variant and livery read from
+    /// `lead` instead of the settings where it is given (the shared split Ship Select keeps its
+    /// own rows).
+    pub(crate) fn launch_race_box(&mut self, lead: Option<&crate::settings::Race>) {
         // The stored id names a *race*, and only this source can say
         // which file that is.
         //
@@ -808,7 +815,10 @@ impl Session {
         // `team` and `title` together, in the same call: VARIANT
         // combines with whichever title's own axis this is. Shared with the
         // campaign's own launch - see `team::apply_race_team`.
-        self.apply_race_team(&mut race_options);
+        match lead {
+            Some(race) => self.apply_team_of(race, &mut race_options),
+            None => self.apply_race_team(&mut race_options),
+        }
         // Carried as a **name**, and checked against this page's own
         // row - see [`resolve_race_page_class`] for why: `race.class`
         // is one setting shared with a two-title race page, so a class settled
@@ -861,12 +871,18 @@ impl Session {
     /// which has no menus to have picked anything). See
     /// [`team::apply_race_team`].
     pub(crate) fn apply_race_team(&self, race_options: &mut oag_raceplay::Options) {
+        self.apply_team_of(&self.settings.race, race_options);
+    }
+
+    fn apply_team_of(
+        &self,
+        race: &crate::settings::Race,
+        race_options: &mut oag_raceplay::Options,
+    ) {
         let Some(shell) = self.shell.as_ref() else {
             return;
         };
-        for warning in
-            team::apply_race_team(shell.title, &shell.teams, &self.settings.race, race_options)
-        {
+        for warning in team::apply_race_team(shell.title, &shell.teams, race, race_options) {
             warn!("{warning}");
         }
     }

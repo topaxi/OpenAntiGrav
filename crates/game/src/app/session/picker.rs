@@ -42,7 +42,7 @@ mod tests;
 
 mod livery;
 mod seat;
-pub(crate) use seat::SeatChoice;
+pub(crate) use seat::{SeatChoice, SharedRow};
 
 /// Track Select as it would open: what [`Session::track_screen`] works out.
 pub(super) struct TrackScreen {
@@ -290,7 +290,8 @@ impl Session {
         // selection is the setting, from the first frame.
         // A later seat's pick is its own and the settings are the first
         // player's, so it leaves them alone.
-        if seat == 0 {
+        // The shared page keeps its own two rows and writes neither to the settings.
+        if seat == 0 && !shared {
             let title = self.shell.as_ref().map(|shell| shell.title);
             if let (Some(entry), Some(title)) = (model.selected(), title)
                 && self.settings.race.open_team(title, &entry.id)
@@ -708,6 +709,10 @@ impl Session {
                 match event {
                     Event::Confirmed => return self.confirm_shared(false),
                     Event::Back if picker.model.is_locked() => return self.unlock_shared(false),
+                    Event::Moved | Event::VariantChanged => {
+                        picker.refresh_preview(&self.gpu);
+                        return self.remember_shared_row(false);
+                    }
                     _ => {}
                 }
             }

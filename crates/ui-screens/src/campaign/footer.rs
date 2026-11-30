@@ -74,6 +74,45 @@ use oag_ui::screen::{argb_to_rgba, parse_argb};
 
 use flow::Flow;
 
+/// Which of the legend's prompts a screen shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Prompts {
+    pub confirm: bool,
+    pub back: bool,
+}
+
+impl Prompts {
+    pub const BOTH: Self = Self::back(true);
+
+    /// `Confirm` always, `Back` as `back`: a screen that authors no mask.
+    #[must_use]
+    pub const fn back(back: bool) -> Self {
+        Self {
+            confirm: true,
+            back,
+        }
+    }
+
+    /// A screen's `NavigationButtons` mask (bit 0 `Confirm`, bit 1 `Back`), else `unauthored`.
+    /// Pulse PS2's `Team SelectionSplit` authors `2` and shows `Back` alone on the original
+    /// (`docs/ui/selection-screens.md`, "The original on two pads").
+    #[must_use]
+    pub fn of(mask: Option<u8>, unauthored: Self) -> Self {
+        mask.map_or(unauthored, |mask| Self {
+            confirm: mask & 1 != 0,
+            back: mask & 2 != 0,
+        })
+    }
+
+    fn shows(self, kind: PromptKind) -> bool {
+        match kind {
+            PromptKind::Confirm => self.confirm,
+            PromptKind::Back => self.back,
+            PromptKind::Navigation => true,
+        }
+    }
+}
+
 fn resolve<'a>(globals: &'a HashMap<String, String>, value: &'a str) -> Option<&'a str> {
     if value.is_empty() {
         return None;
@@ -580,22 +619,22 @@ impl NavigationLegend {
     }
 
     /// [`Self::draw`], with [`PromptKind::Back`] left out when `show_back`
-    /// is `false`. [`PromptKind::Confirm`] is never gated - every menu page
-    /// this build draws has something a `Confirm` press can act on, and
-    /// nothing on either title's own disc suggests otherwise (Pulse's
-    /// `Skin.xml` carries no per-screen visibility fact at all; Wipeout
-    /// HD/Fury's own `NavigationButtons` bitmask, read off `Main Menu` and
-    /// its siblings, never clears the `Confirm` bit on a screen this build
-    /// would call a menu page - see `docs/architecture/menus.md`'s "A mouse
-    /// and a finger" section for the full census and where this rule is
-    /// used).
+    /// is `false`. [`PromptKind::Confirm`] is not gated here: every menu page
+    /// this build draws has something a `Confirm` press can act on. A screen
+    /// that authors its own mask takes [`Self::draw_prompts`].
     #[must_use]
     pub fn draw_gated(&self, faces: &FaceScales, show_back: bool) -> Vec<Draw> {
+        self.draw_prompts(faces, Prompts::back(show_back))
+    }
+
+    /// The legend with only the prompts `shown` names. A prompt that stays keeps its place.
+    #[must_use]
+    pub fn draw_prompts(&self, faces: &FaceScales, shown: Prompts) -> Vec<Draw> {
         let mut out: Vec<Draw> = self
-            .laid_out(show_back)
+            .laid_out(shown.back)
             .0
             .iter()
-            .filter(|prompt| show_back || prompt.kind != PromptKind::Back)
+            .filter(|prompt| shown.shows(prompt.kind))
             .map(|prompt| Self::draw_prompt(prompt, faces))
             .collect();
         self.draw_caption(&mut out);

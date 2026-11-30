@@ -358,6 +358,72 @@ fn the_second_seat_of_the_shared_ship_select_pops_back_to_track_select() {
     assert_eq!(log.matches("menu sound: MenuDecline").count(), 4, "{log}");
 }
 
+/// The shared Ship Select as the PS2 original has it (`docs/ui/selection-screens.md`, "What a
+/// seat opens on"): its footer is `Back` alone, both halves open on the first row whatever single
+/// player stored, what each half was left on is kept across leaving the page, and the two picks
+/// reach the race without becoming the single-player team.
+fn the_shared_ship_select_keeps_its_own_rows(image: &str, back: &str) {
+    let Some(image) = oag_testdata::image(image) else {
+        return;
+    };
+    let none = oag_testdata::scratch::dir("drive-screens-shared-rows-mods");
+    let mods = none.to_string_lossy().into_owned();
+    // A single-player pick already stored.
+    let profile = oag_testdata::scratch::dir("drive-screens-shared-rows");
+    std::fs::create_dir_all(profile.join("config/oag")).expect("the profile");
+    std::fs::write(
+        profile.join("config/oag/settings.toml"),
+        "[race]\nteam = \"Feisar\"\nteam_chosen = true\n",
+    )
+    .expect("the stored team");
+    let run = super::drive_in(
+        profile,
+        "state.jsonl",
+        &image,
+        &format!(
+            "{TO_THE_SEATS}; press start; until page=race; ticks 30; \
+             select launch_race; press cross; until screen=picker; ticks 30; draw; \
+             expect hints=cross; press cross; until screen.id=ship-select; \
+             until screen.preview=Assegai screen.partner_preview=Assegai within 100000; \
+             ticks 30; draw; expect hints={back}; expect hints!=cross; \
+             press down; ticks 10; press down@1; ticks 10; press down@1; \
+             until screen.preview=Qirex screen.partner_preview=Feisar within 100000; \
+             press {back}; until screen.id=track-select; ticks 10; press cross; \
+             until screen.id=ship-select; \
+             until screen.preview=Qirex screen.partner_preview=Feisar within 100000; ticks 30; \
+             press cross; ticks 10; press cross@1; until race.team=Qirex within 4000; \
+             expect race.seat_teams=Feisar"
+        ),
+        None,
+        &[("OAG_MODS", &mods)],
+        &["--players", "2", "--preseat"],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let saved = std::fs::read_to_string(run.profile.join("config/oag/settings.toml"))
+        .expect("the run saved its settings");
+    let table: toml::Table = saved.parse().expect("they parse");
+    assert_eq!(
+        table["race"]["team"].as_str(),
+        Some("Feisar"),
+        "the split picks became the single-player team"
+    );
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-ps2-eu.chd"]
+fn the_ps2s_shared_ship_select_keeps_its_own_rows_and_shows_back_alone() {
+    the_shared_ship_select_keeps_its_own_rows("pulse-ps2-eu.chd", "triangle");
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn the_psps_borrowed_shared_ship_select_keeps_its_own_rows_and_shows_back_alone() {
+    // The PSP's footer draws circle for back.
+    the_shared_ship_select_keeps_its_own_rows("pulse-psp-eu.chd", "circle");
+}
+
 /// Pixels of `shot` inside `(left, top, right, bottom)`, as fractions of the frame, that
 /// `wanted` takes.
 fn count(
@@ -415,8 +481,8 @@ const HULL: usize = 1500;
 const STRAY: usize = 300;
 
 /// The shared Ship Select draws each seat's own team's hull in its own half, clear of the first
-/// half's counter, and a step changes that seat's hull alone. Opens on Assegai and Qirex; the
-/// second seat steps twice to AG Systems, then the first once to Qirex.
+/// half's counter, and a step changes that seat's hull alone. Both halves open on Assegai; the
+/// second seat steps once to Qirex, twice more to AG Systems, then the first once to Qirex.
 fn each_half_draws_its_own_hull(image: &str) {
     let Some(image) = oag_testdata::image(image) else {
         return;
@@ -432,7 +498,7 @@ fn each_half_draws_its_own_hull(image: &str) {
         &format!(
             "{TO_THE_SEATS}; press start; until page=race; ticks 30; select launch_race; \
              press cross; until screen=picker; ticks 30; press cross; \
-             until screen.id=ship-select; \
+             until screen.id=ship-select; ticks 10; press down@1; \
              until screen.preview=Assegai screen.partner_preview=Qirex within 100000; ticks 30; \
              screenshot {}; press down@1; ticks 10; press down@1; \
              until screen.preview=Assegai screen.partner_preview=AG_Systems within 100000; \
