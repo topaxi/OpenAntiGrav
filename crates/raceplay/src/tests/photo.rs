@@ -262,3 +262,48 @@ fn photo_modes_weather_section_is_the_subjects() {
             .section_id
     );
 }
+
+#[test]
+fn a_saved_photo_is_reopened_on_its_own_camera_craft_and_hud_row() {
+    let mut race = race_with_a_grid();
+    for _ in 0..20 {
+        race.tick(&PlayerInputs::none());
+    }
+    assert!(race.photo_begin(false, false, None));
+    let other = 2;
+    let craft = race.core.sim.world.ships[other].physics.body.position;
+    let eye = craft + oag_core::math::Vec3::new(3.0, 5.0, 20.0);
+    let shear = oag_render::camera::chase::sheared_look_at(
+        eye,
+        eye + oag_core::math::Vec3::new(1.0, -2.0, -20.0),
+        oag_core::math::Vec3::Y,
+    );
+    let (shape, rotation, _) = crate::between_ticks::split_view(shear);
+    let shot = crate::CameraOverride {
+        eye,
+        orientation: rotation.inverse(),
+        fov_deg: Some(55.0),
+        shape: Some(shape),
+    };
+    race.photo_restore(shot, Some(craft), true);
+
+    let photo = race.photo().expect("open");
+    assert_eq!(photo.lens(), Lens::Free);
+    assert_eq!(photo.subject(), other, "the craft the shot framed");
+    assert!(photo.hud());
+    let drawn = race.view.view(&race.core);
+    assert!(
+        drawn.abs_diff_eq(shot.view(), 1e-3),
+        "the picture is not the shot's: {drawn:?} against {:?}",
+        shot.view()
+    );
+    let fov = race
+        .view
+        .vertical_fov(&race.core, 1.5, oag_display::display::Fov::AUTHORED);
+    assert!((fov - 55f32.to_radians()).abs() < 1e-4, "{fov}");
+    race.photo_step(Pad {
+        reset: true,
+        ..Pad::default()
+    });
+    assert!(race.view.view(&race.core).abs_diff_eq(shot.view(), 1e-3));
+}

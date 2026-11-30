@@ -452,12 +452,27 @@ pub(crate) fn parse_camera_shape(text: &str) -> Result<oag_core::math::Mat3> {
     let columns: [f32; 9] = numbers.try_into().map_err(|numbers: Vec<f32>| {
         anyhow::anyhow!("--camera-shape takes nine numbers, not {}", numbers.len())
     })?;
-    let shape = oag_core::math::Mat3::from_cols_array(&columns);
+    camera_shape_of(&columns)
+}
+
+/// The shape of a view that is not a rotation, from its nine numbers column by column.
+fn camera_shape_of(columns: &[f32; 9]) -> Result<oag_core::math::Mat3> {
+    let shape = oag_core::math::Mat3::from_cols_array(columns);
     ensure!(
         shape.is_finite() && shape.determinant().abs() > 1e-6,
         "--camera-shape needs a finite matrix that can be inverted"
     );
     Ok(shape)
+}
+
+/// The camera a screenshot's `[camera]` section names.
+pub(crate) fn camera_of_shot(camera: &crate::shot_meta::Camera) -> Result<race::CameraOverride> {
+    let pose = camera_looking(camera.eye.into(), camera.forward.into(), camera.up.into())?;
+    Ok(race::CameraOverride {
+        fov_deg: camera.fov_deg,
+        shape: camera.shape.as_ref().map(camera_shape_of).transpose()?,
+        ..pose
+    })
 }
 
 /// Parses `--camera-pose`: an eye, a look direction and an up vector.
@@ -468,7 +483,7 @@ pub(crate) fn parse_camera_shape(text: &str) -> Result<oag_core::math::Mat3> {
 /// reliably *almost* perpendicular to `fwd` and a [`Quat`] built from an
 /// almost-orthonormal basis is not a rotation.
 pub(crate) fn parse_camera_pose(text: &str) -> Result<race::CameraOverride> {
-    use oag_core::math::{Mat3, Quat, Vec3};
+    use oag_core::math::Vec3;
 
     let parts: Vec<&str> = text.split(',').map(str::trim).collect();
     ensure!(
@@ -482,11 +497,23 @@ pub(crate) fn parse_camera_pose(text: &str) -> Result<race::CameraOverride> {
             .parse()
             .with_context(|| format!("--camera-pose component {text:?} is not a number"))?;
     }
-    let eye = Vec3::new(v[0], v[1], v[2]);
-    let forward = Vec3::new(v[3], v[4], v[5]);
-    let up = Vec3::new(v[6], v[7], v[8]);
+    camera_looking(
+        Vec3::new(v[0], v[1], v[2]),
+        Vec3::new(v[3], v[4], v[5]),
+        Vec3::new(v[6], v[7], v[8]),
+    )
+}
+
+/// The camera at `eye` looking along `forward` with `up`.
+fn camera_looking(
+    eye: oag_core::math::Vec3,
+    forward: oag_core::math::Vec3,
+    up: oag_core::math::Vec3,
+) -> Result<race::CameraOverride> {
+    use oag_core::math::{Mat3, Quat};
+
     ensure!(
-        forward.length() > 1e-6 && up.length() > 1e-6,
+        eye.is_finite() && forward.length() > 1e-6 && up.length() > 1e-6,
         "--camera-pose needs a non-zero forward and up"
     );
     let forward = forward.normalize();
