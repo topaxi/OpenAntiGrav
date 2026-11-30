@@ -8,9 +8,9 @@
 //! One TSV row per slot and circuit: whether the resolved vertex and fragment block
 //! declare `time`, and the animation path our built model carries for the slot. `track`
 //! is a texture-transform track, `rate` an emissive entry the clock moves, `program` an
-//! emissive program mode (its own shader path, which may or may not use the clock). A row
-//! with all three zero is drawn still by the material's own coordinates; paths keyed on a
-//! slot role bit are not read here, so a zero row is a candidate to check, not a proof.
+//! emissive program mode (its own shader path, which may or may not use the clock), `role` a
+//! slot role bit whose shader path reads a clock. A row with the first three zero and `role`
+//! `-` is a candidate for a surface drawn still, to be checked, not a proof.
 //! `vertex_shape` says whether the vertex block's clock read is the multiply-add
 //! `oag_rcs::rcsmaterial::vertex::Program::clock_rate` understands.
 
@@ -23,6 +23,18 @@ use oag_rcs::rcsmaterial::{Declared, vertex};
 const TIME: u32 = 0x906b_67ba;
 /// `~crc32("uv1")`, the first texture coordinate attribute.
 const PRIMARY_UV: u32 = 0x4272_14fc;
+
+/// Slot role bits whose shader path reads a clock.
+const CLOCKED_ROLES: [(u32, &str); 5] = [
+    (
+        slots::CLOCK_SCROLL_RING | slots::CLOCK_SCROLL_HALO,
+        "clock_scroll",
+    ),
+    (slots::MAG_WAVE, "mag_wave"),
+    (slots::MAG_LOOP, "mag_loop"),
+    (slots::LIGHT_CONE, "light_cone"),
+    (slots::HOLO_BILLBOARD, "holo_billboard"),
+];
 
 const ARCHIVES: [&str; 5] = ["DATA02", "DATA00", "DATA03", "DATA05", "DATA06"];
 const ENVIRONMENTS: [&str; 16] = [
@@ -49,7 +61,7 @@ fn main() -> anyhow::Result<()> {
         .nth(1)
         .unwrap_or_else(|| "data/images/hdfury-ps3-eu-dec.iso".into());
     println!(
-        "circuit\tslot\tmaterial\ttris\tvertex_time\tfragment_time\tvertex_shape\ttrack\trate\tprogram\tvertex_block\tfragment_block\tmaterial_path"
+        "circuit\tslot\tmaterial\ttris\tvertex_time\tfragment_time\tvertex_shape\ttrack\trate\tprogram\trole\tvertex_block\tfragment_block\tmaterial_path"
     );
     let mut materials: BTreeMap<String, Option<Vec<u8>>> = BTreeMap::new();
     for environment in ENVIRONMENTS {
@@ -129,7 +141,7 @@ fn main() -> anyhow::Result<()> {
                 .checked_sub(1)
                 .and_then(|i| model.emissive.get(i as usize));
             println!(
-                "{environment}\t{slot}\t{}\t{tris}\t{}\t{}\t{}\t{}\t{}\t{}\t{:#x}\t{:#x}\t{}",
+                "{environment}\t{slot}\t{}\t{tris}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:#x}\t{:#x}\t{}",
                 material
                     .name
                     .rsplit('/')
@@ -142,6 +154,10 @@ fn main() -> anyhow::Result<()> {
                 model.material_anim.get(slot).copied().unwrap_or(0),
                 emissive.map_or(0.0, |e| e.rate),
                 emissive.map_or(0.0, |e| e.program[0]),
+                CLOCKED_ROLES
+                    .iter()
+                    .find(|&&(bits, _)| packed & bits != 0)
+                    .map_or("-", |&(_, name)| name),
                 variant.vertex.offset,
                 variant.fragment.offset,
                 material.name,

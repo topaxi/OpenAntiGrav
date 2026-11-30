@@ -27,9 +27,11 @@ Anulpha tower's ribbons". Maintainer report from play. Frames:
   here. Blend state and the colour space of that term are unchecked, and the
   arcs read brighter in the test shader than in the original.
 - Other `time` materials drawn still: the doc section's census
-  (`hd_time_census`). `cf_startbeam_glow` (all 16 circuits), `cf_laserrail_cap`,
-  `cf_waterfall`, `dc_flashingglow` and `jd_landinglights` share the vertex
-  shape; each fragment program is unread. No frame of any of them was compared.
+  (`hd_time_census`, 243 slots). Largest: `nr_crowd_bustle` (310k triangles, 10
+  circuits; law read, a noise-shifted sprite). `cf_startbeam_glow` (all 16
+  circuits), `cf_laserrail_cap`, `cf_waterfall`, `dc_flashingglow` and
+  `jd_landinglights` share the ribbons' vertex shape; their fragment programs
+  are unread. No original frame of any of them was compared.
 - 2048 and Omega ship `cf_plasma_glow2` on Anulpha and name `time`; programs
   unread.
 

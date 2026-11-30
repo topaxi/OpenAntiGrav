@@ -1663,7 +1663,9 @@ as `mesh::AnimTrack::Scroll`, the track 2048's plain scroll already is, through
   read ("The Anulpha tower's ribbons" below).
 - `loopmaterial`, `cf_constantcolourglow_ramp_*`: `time` is declared by the
   vertex block and only moved into a register; what it drives is unread.
-- Fragment-only `time`: `nr_crowd_bustle` (33), `nr_billboardholographicscanlines`
+- `nr_crowd_bustle` (33) reads `time` in its **vertex** block, and is still
+  drawn still ("The Anulpha tower's ribbons", "Other `time` materials" below).
+- Fragment-only `time`: `nr_billboardholographicscanlines`
   (35; read and wired for Amphiseum's inline-literal shape, renderer.md "Amphiseum's holographic billboards are drawn by their own combine"), `scanlinebillboard*`, `uvdistortion_diff_vertexcol` (the `plusoverlay*` copies are read and wired, "Two surfaces the maintainer saw wrong"), `water`, `pipefx_v2`, the
   holograms: unread laws.
 - `weapon_pads` `W_Cycle` (231) is the pads' own thing; `scrollingalpha`
@@ -1786,26 +1788,47 @@ rest).
 
 `cargo run -p oag-render --example hd_time_census -- data/images/hdfury-ps3-eu-dec.iso`
 lists every drawn slot of the 16 circuits whose resolved blocks declare `time`:
-586 slots, 91 material names; **300 slots, 65 names, have no texture track, no
-clocked glow entry and no program mode** in our scene. The check does not see
-paths keyed on a slot role bit (`nr_crowd_bustle` is listed although wired), so
-each row is a candidate. The ones sharing the ribbons' vertex shape (`time`
-added straight to a coordinate):
+586 slots, 91 material names. **243 slots, 60 names, have no texture track, no
+clocked glow entry, no program mode and no clocked role bit** in our scene.
+That is a static check: each row is a candidate, and only the crowd below was
+also rendered. None was compared against the original. The largest by
+triangles, then the ones sharing the ribbons' vertex shape (`time` added
+straight to a coordinate):
 
-| Material | Where (slots) | Fragment side |
-| --- | --- | --- |
-| `cf_startbeam_glow` | all 16 circuits (18) | unread |
-| `cf_laserrail_cap` | Sebenco Climb, Sol 2 (14) | unread |
-| `cf_plasma_glow2` | Anulpha Pass (2: the tower, and slot 583) | read above |
-| `cf_waterfall` | Vineta K (1) | unread |
-| `dc_flashingglow` | slot 225 on `03_track` | unread |
-| `jd_landinglights` | Chenghou Project (2) | unread |
+| Material | Slots / triangles | Where | Ribbons' vertex shape |
+| --- | --- | --- | --- |
+| `nr_crowd_bustle` | 33 / 310,070 | 10 circuits | no |
+| `cf_constantcolourglow_ramp_02`, `_03` | 6 / 21,526 | Tech de Ra | no |
+| `reflectplane_dc_seawateredging` | 4 / 6,513 | Vineta K, `03_track` | no |
+| `animating_traffic` | 3 / 5,820 | Talon's Junction | no |
+| `cf_laserrail_cap` | 14 / 5,469 | Sebenco Climb, Sol 2 | **yes** |
+| `cf_anulpha_glow` | 13 / 5,346 | Vineta K, Ubermall, Anulpha Pass | no (fragment) |
+| `uvdistortion_diff_vertexcol` | 6 / 5,175 | Modesto Heights | no (fragment) |
+| `dc_flashingglow` | 1 / 630 | `03_track` | **yes** |
+| `cf_startbeam_glow` | 18 / 614 | all 16 | **yes** |
+| `cf_plasma_glow2` | 2 / 262 | Anulpha Pass (the tower, and slot 583) | **yes**, read above |
+| `cf_waterfall` | 1 / 220 | Vineta K | **yes** |
+| `jd_landinglights` | 2 / 212 | Chenghou Project | **yes** |
 
+Wiring the ribbons covers none of the others by itself: only `cf_plasma_glow2`
+runs this fragment program. The shared part is the vertex reader.
 `cf_plasma_glow` (`02_track`, Sol 2) and `cf_plasma_glow3` (Anulpha Pass slot
-550) read `time` in the **fragment** program: a different program, so wiring the
-ribbons does not cover them. Nor does it cover `cf_laserrail` (Sebenco Climb),
-`and_waterfall` (Vineta K) or `mr_waterfall` (Ubermall), whose vertex blocks
-move `time` into a register first.
+550) read `time` in the fragment program.
+
+**The crowd** (`nr_crowd_bustle`, the Anulpha Pass blocks: vertex #20 `0x8d10`,
+fragment #15 `0x8f80`, read once, confidence 80):
+
+```text
+o[TC3].xy = uv * p(0x18a719bf) + 0.05 * time     ; literal rate
+o[TC3].zw = uv
+n         = tex0(o[TC3].xy).g
+sprite    = tex1(uv + n * p(0xf139ff6d))
+```
+
+The spectator sprite is shifted by a slowly scrolling noise. Ours draws it
+still: the crowd alone (`OAG_ONLY_MATERIAL=crowd`) from the Anulpha grid camera
+at `--anim-seconds` 0 and 5 differs in no pixel. How it looks in the original
+was not measured.
 
 **2048 and Omega: checked, applies, not wired.** 2048's DLC1 `Anulpha_Pass` and
 Omega's `15_anulpha_pass` both ship `cf_plasma_glow2`, and both containers name
