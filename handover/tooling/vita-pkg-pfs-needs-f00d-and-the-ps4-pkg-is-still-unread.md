@@ -1,7 +1,7 @@
 ---
 status: blocked-maintainer
 titles: [2048]
-updated: 2026-10-07
+updated: 2026-11-30
 summary: "Vita .pkg PFS needs the console's F00D key; ask the maintainer for a NoNpDrm .vpk of 2048 to test against"
 ---
 
@@ -43,6 +43,5 @@ and a Vita `.vpk` read in place with its patch and DLC
 
 1. Ask the maintainer for a real NoNpDrm `.vpk` of 2048 and run
    `crates/2048/tests/vpk_ground_truth.rs` shapes against it (15 minutes).
-2. ~~PS4 `.pkg`~~ done, see above.
 3. If a Vita PFS derivation turns up, add `oag_disc::vita_pfs` behind the same
    `PackageSource` trait the `.vpk` reader uses; `DiscImage` needs no change.

@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [pulse, hd, 2048, omega]
-updated: 2026-10-16
+updated: 2026-11-30
 summary: "oag-trace: RPCS3 has no 60 Hz capture channel; Vita3K and ShadPS4 have no tooling; PCSX2 script lead unmeasured"
 ---
 
@@ -235,7 +235,6 @@ disc-image side of this is ready.
 
 **Plan, in order:**
 
-1. ~~Reinstall shadps4 and confirm it boots Omega~~ done 2026-10-16 (see above).
 2. Check the working build for a GDB stub or any other scriptable debug
    transport - a compile-time flag, a settings toggle not in the current
    `config.toml`, or a network port opened at boot (`ss -ltnp` while it runs).

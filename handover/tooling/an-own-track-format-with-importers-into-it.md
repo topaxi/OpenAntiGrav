@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-10-29
+updated: 2026-11-30
 summary: "Track format: art landed for Pulse/Pure (ADR-0076); rcsmodel art for HD/2048/Omega, hull lighting, alpha-test ref, pads, Blender art open"
 difficulty: medium (30)
 categories: [tooling, rendering]
@@ -81,7 +81,5 @@ are committed fixtures (`just blender-fixtures`), read by `crates/trackfile/test
 0. Picker follow-ups: a preview (none yet), an author where a format gains one, and the same scan feeding
    the RACE page's CIRCUIT row if custom tracks should race outside RACE REMIX.
 
-1. ~~The Blender add-on~~ landed 2026-10-12 (`scripts/blender/oag_track`, `docs/tools/blender.md`, `just blender-fixtures`).
-2. ~~A first optional record: visual meshes with materials~~ landed 2026-10-29 (ADR-0076 landing 1).
 3. The Blender add-on's art export (ADR-0076 landing 2): untagged meshes, vertex colours, image textures, host picks.
 4. An alpha-test reference on the art material (`oag_alpha_ref`), then the rcsmodel art lane for HD/2048/Omega.
