@@ -25,6 +25,7 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
+use oag_video::chunks::Stream;
 use oag_video::mp4;
 
 /// The decrypted Vita package's base directory, if it is there.
@@ -142,6 +143,8 @@ fn every_mp4_on_the_disc_reads_its_own_header() {
             "{path}: mdhd duration does not equal frame_count * frame_delta"
         );
 
+        check_chunk_list(path, &blob, &header);
+
         if let Some(audio) = &header.audio {
             with_audio += 1;
             assert_eq!(&audio.codec, b"mp4a", "{path}'s audio track");
@@ -158,6 +161,63 @@ fn every_mp4_on_the_disc_reads_its_own_header() {
     // Only `intro.mp4` carries an audio track - every shipunlocks clip and
     // every recap/best-bits reel is silent by construction.
     assert_eq!(with_audio, 1, "only intro.mp4 should carry an audio track");
+}
+
+/// The chunk list a browser's WebCodecs decoder is fed
+/// ([`oag_video::chunks`]): one chunk per picture, keyed exactly where an IDR
+/// slice is, with `avcC` as the description. The NAL walk reads the sample as
+/// `avcC` frames it, independently of the `stss` the keys come from.
+fn check_chunk_list(path: &str, blob: &[u8], header: &mp4::Header) {
+    let stream = Stream::mp4(blob).unwrap_or_else(|e| panic!("{path}: chunking: {e}"));
+    let avcc = mp4::video_samples(blob)
+        .unwrap_or_else(|e| panic!("{path}: sample table: {e}"))
+        .avcc;
+    assert_eq!(
+        stream.description.as_deref(),
+        Some(avcc.as_slice()),
+        "{path}"
+    );
+    assert_eq!(stream.chunks.len(), header.frame_count, "{path}: chunks");
+    // The record's profile and level bytes say Main 3.1 on every file; the
+    // parameter sets say High 4.0 on all but one, and they are what decodes.
+    assert_eq!(&avcc[1..4], [0x4d, 0x40, 0x1f], "{path}: avcC's own bytes");
+    let codec = if path.ends_with("bb2048Zone8.mp4") {
+        "avc1.4d401f"
+    } else {
+        "avc1.640028"
+    };
+    assert_eq!(stream.codec, codec, "{path}: codec string");
+    assert!(
+        stream.chunks[0].key,
+        "{path}: a decoder starts at a key chunk"
+    );
+
+    let length_size = usize::from(avcc[4] & 3) + 1;
+    for index in 0..stream.chunks.len() {
+        let sample = stream.bytes(index).expect("chunk bytes");
+        let mut at = 0;
+        let mut idr = false;
+        while at < sample.len() {
+            let len = sample[at..at + length_size]
+                .iter()
+                .fold(0usize, |n, &b| n << 8 | usize::from(b));
+            at += length_size;
+            idr |= sample[at] & 0x1f == 5;
+            at += len;
+        }
+        assert_eq!(at, sample.len(), "{path}: chunk {index} is whole NAL units");
+        assert_eq!(stream.chunks[index].key, idr, "{path}: chunk {index} key");
+    }
+
+    // Every presentation time is one frame of the movie's, none twice.
+    let mut times: Vec<u64> = stream.chunks.iter().map(|c| c.timestamp_us).collect();
+    times.sort_unstable();
+    for (index, &at) in times.iter().enumerate() {
+        let ticks = index as u64 * u64::from(header.frame_delta);
+        let expected =
+            (ticks * 1_000_000 + u64::from(header.timescale) / 2) / u64::from(header.timescale);
+        assert_eq!(at, expected, "{path}: presentation time {index}");
+    }
 }
 
 /// `intro.mp4` is 960x544 at 30000/1001, 2,984 video frames, with a stereo
@@ -197,6 +257,14 @@ fn intro_is_960x544_at_30000_1001_with_stereo_aac() {
         "{}",
         header.seconds()
     );
+
+    // Reordered B pictures: the presentation times in decode order, as
+    // `ffprobe -show_entries packet=pts` lists them (in ticks, after the edit
+    // list's one-frame trim).
+    let stream = Stream::mp4(&blob).expect("chunking intro.mp4");
+    let first: Vec<u64> = stream.chunks[..6].iter().map(|c| c.timestamp_us).collect();
+    assert_eq!(first, [0, 66_733, 33_367, 133_467, 100_100, 200_200]);
+    assert_eq!(stream.chunks.iter().filter(|c| c.key).count(), 209);
 
     let audio = header.audio.expect("intro.mp4 carries an audio track");
     assert_eq!(&audio.codec, b"mp4a");

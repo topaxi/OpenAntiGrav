@@ -850,18 +850,10 @@ fn pictures(blob: &[u8], key: &str, wanted: usize, watch: Watch<'_>) -> Result<F
 }
 
 /// The web's [`pictures`]: the page's `libavcodec` module (ADR-0107), which
-/// carries every picture codec but H.264; [`open_psmf`] hands a `.PMF`'s to the
-/// browser's own WebCodecs instead. No `ffmpeg` to fall back on.
+/// carries every picture codec but H.264. [`open_psmf`] and [`mp4::open`] hand
+/// theirs to the browser's own WebCodecs instead. No `ffmpeg` to fall back on.
 #[cfg(target_arch = "wasm32")]
 fn pictures(blob: &[u8], key: &str, wanted: usize, watch: Watch<'_>) -> Result<FrameStore> {
-    // 2048's `.mp4` is H.264, which the module leaves to WebCodecs and which is
-    // not fed to it from an `.mp4` yet: refused before the module is fetched.
-    if oag_video::mp4::is_mp4(blob) {
-        bail!(
-            "{key}: an .mp4's H.264 is the browser's WebCodecs' to decode, which is not wired for \
-             this container"
-        );
-    }
     watched(watch, Step::Decoding);
     libav::frame_store(blob, key, wanted)
 }
@@ -966,7 +958,9 @@ fn open_psmf(
     #[cfg(target_arch = "wasm32")]
     let made = {
         let _ = watch;
-        webcodecs::frame_store(&demuxed.video, key, width, height, wanted)
+        oag_video::chunks::Stream::annex_b(demuxed.video)
+            .ok_or_else(|| anyhow!("{key} has no H.264 SPS"))
+            .and_then(|stream| webcodecs::frame_store(stream, key, width, height, wanted))
     };
     #[cfg(not(target_arch = "wasm32"))]
     let made = pictures(blob, key, wanted, watch);
