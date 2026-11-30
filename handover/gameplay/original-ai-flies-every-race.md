@@ -219,7 +219,6 @@ are in [gameplay/ai.md](../../docs/gameplay/ai.md) ("Which AI flies").
   - Not measured: a pickup-shaped stint engaged off the line, against the
     original (`scripts/psp-autopilot-rail.py --stint --steer` exists for it).
     De Konstruct Black was captured for laps 1-2 and part of 3 only.
-  - ~~The opponent stint sweep with the port~~ decided 2026-10-20 (above).
   - HD scales the player's `100` by `SplitScreenMultiplier` with more than one
     person; not applied.
   - Pure's player lane `0` is inherited from Pulse (`0x08919b6c` unread for it).
@@ -237,12 +236,6 @@ are in [gameplay/ai.md](../../docs/gameplay/ai.md) ("Which AI flies").
    (labelled chosen, not measured).
 2. Decide what offers a route to the original field without the plan gate, then
    skip the plans on forked circuits too.
-3. ~~Add a round-the-lap ground truth over every Pulse circuit for the original
-   field with an `--autopilot` player.~~ Done 2026-10-19 with weapons off
-   (`autopilot_original_ground_truth::the_original_autopilot_finishes_every_pulse_circuit_without_a_rescue`,
-   12 of 12, no rescue); the autopilot now flies the original's player driver.
-   With weapons on, `02_Track` wrecks the player on lap 3 (docs/gameplay/ai.md,
-   "The autopilot flies the original's player driver").
 4. Read the original field with several humans (slot, place, rubber band), then
    lift `Reason::MultipleHumans`.
 5. De Konstruct Black's extra lip stops under absorb: count `wants_to_roll`

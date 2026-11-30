@@ -223,11 +223,6 @@ See the module's own doc comment if a future trace contradicts it.
   `barrel_roll::tests::a_second_roll_the_other_way_travels_one_turn_and_not_two`,
   which asserts the **traversal** rather than the endpoint - the endpoint was
   always right, which is why no existing test could see it.
-- ~~Nothing draws the roll and no render-side consumer of `entity+0x87c` has been
-  searched for.~~ **Closed 2026-09-06**: there is one, the visual is a rotation
-  derived from the phase and not a canned animation, and it moved to its own
-  thread - [the-barrel-roll-has-a-drawing-job.md](the-barrel-roll-has-a-drawing-job.md).
-  The `0x400` flag was never how it gets there, as this thread already recorded.
 - `<Special turbo_jump>` = `0.1` sits in the same element with a recovered name
   (`g_turbo_jump`, `0x08b36be8`) and **no traced reader**, so what it does is
   open. It is probably not the barrel roll's, given the naming pair

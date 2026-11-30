@@ -57,12 +57,6 @@ has the pieces, sizes and fuel:
   `test::Race`.~~ Deviation: `Observation::craft` returns `Option<Craft<'_>>` by
   value, a view over the record, not `Option<&Craft>`: decoding every slot up front
   put Wall Penalty at 2.25x its old fuel; the view brought it under.
-- ~~Wall Penalty and Energy Turbo rewritten (mod-examples branch `ext-sdk`); ground
-  truths unchanged; sizes 627 to 638 and 1,774 to 2,395 bytes.~~
-- ~~Decision 4's committed-examples test~~: `oag_raceplay`'s
-  `tests::extension_examples` compiles each committed `.wasm` in
-  `just check-extensions` and runs a full grid under the fuel budget.
-- ~~Docs: README "What is built", `docs/tools/mods.md`, `hooks.md`'s command table.~~
 
 Findings 1 to 8 below are closed by it; finding 9 is half closed (a mod's logic runs
 under `cargo test`; no tool runs a built `.wasm` yet).

@@ -134,8 +134,6 @@ names that 2048 and Omega never authors") and no longer load there.
   the PS2 port were not checked for placed nodes.
 - **Interpreter gaps**, unchanged:
   - HD's `.gtf` sprites, sprites on streaks and the atlas frame over life.
-  - ~~Shape 8's extent~~ (a half ring, 2026-10-04); the animated-attribute selectors
-    nothing on the disc authors.
   - The class-7 pool draw `FUN_08918160`: ours plays the template routine for it, as
     it did for class 6. Unread.
   - The `instance[+0x40]` alpha scale, which nothing feeds here.
@@ -163,8 +161,6 @@ names that 2048 and Omega never authors") and no longer load there.
     and the absorb. The sub-frame spread also changed every wall scrape's spark trails
     and the missile trail. Only the Missile was looked at, and none of them was compared
     against the original.
-  - ~~`WO_REPULSER`'s extent co-factor is `|step| / 100`~~: wrong, it is the track's
-    width over 100 (read and measured 2026-10-04), and it is played.
   - **Flag `0x2` riding is opt-in per caller.** Only the blast opts in. 25 emitters
     carry the flag, so the other owners' `Psys_Spawn_q` `param_5` is the open question.
     Read each call site before opting it in. The collision sparks have a claim on

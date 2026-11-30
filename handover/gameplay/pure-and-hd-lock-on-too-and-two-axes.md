@@ -138,10 +138,6 @@ title showing the reticle over a craft ahead.
   `disruptor_effect.vex`, `disruptor_cockpit.vex`), the pad-time roll (this
   engine rolls at the press), and a sight for it so the player's bolt can
   home the way `DisruptorPool_Fire` (`0x0884fc14`) passes `craft+0x194`.
-- ~~**Pure's Bomb is not decoded**~~ **Settled 2026-09-15**: `BombStats::
-  timetodie` is an `Option`, `None` is a charge that sits until tripped
-  (`Drop::fuse = NO_FUSE`), and `damageradius` (`0x08b1786c`) has **no
-  reader** in the executable - the evidence page's Bomb section.
 - ~~**The far-target alpha ... is still unreproduced.**~~ **Read in full,
   2026-09-16, on the PSP side - not a tuning constant at all.** Pulse's
   "near" test samples the rendered frame's own Z-buffer at the reticle's

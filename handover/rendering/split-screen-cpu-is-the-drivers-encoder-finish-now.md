@@ -62,7 +62,3 @@ same-texture batches into one `draw_indexed` (HD 1,447 to 969 calls a view) took
 
 1. Run the Deck commands in `docs/tools/render-bench.md` ("Encoder finish and the uniform uploads")
    on `main` and `encoder-finish`.
-2. ~~Decide whether the group-1 switches are worth a native-only bindless path~~ built
-   (`bindless`, 2026-10-16); its Deck run is in its own thread.
-3. ~~List and split what is left shared at record time~~ done (`threaded-views`); run the
-   threaded A/B on the Deck (`docs/tools/render-bench.md`, "Threaded views").

@@ -235,7 +235,6 @@ disc-image side of this is ready.
 
 **Plan, in order:**
 
-1. ~~Reinstall shadps4 and confirm it boots Omega~~ done 2026-10-16 (see above).
 2. Check the working build for a GDB stub or any other scriptable debug
    transport - a compile-time flag, a settings toggle not in the current
    `config.toml`, or a network port opened at boot (`ss -ltnp` while it runs).

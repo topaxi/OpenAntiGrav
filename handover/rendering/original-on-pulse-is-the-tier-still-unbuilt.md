@@ -55,11 +55,6 @@ Two things worth carrying forward from doing it:
   depth attachment, no bias and no comparison sampler in the pass.
 - **`original` on 2048**: the `track_proximity_shadow` pair and the
   precomputed environment shadows, and it needs 2048 to race first.
-- ~~`mapped`: a craft's own shadow does not appear on the road~~ **Closed,
-  measured 2026-11-17**: it is there on HD (the road beside the hull 21.5 %
-  darker than `off`, in the craft's outline) and on Pulse, pinned by
-  `crates/game/tests/hd_craft_shadow_ground_truth.rs`. The mirrored lookup
-  (fixed 2026-09-11) was the cause; the caster's node transform was not.
 - **Two bugs the `mapped` work turned up, both of which shadowed *something***
   and so read as working: the map lookup was mirrored vertically (glam's
   `rh::proj::directx` projections are **Y-down**, and HD's coverage tier had
@@ -191,8 +186,6 @@ Two things worth carrying forward from doing it:
 - Look at both drawn tiers in a window on one title and judge the four numbers
   that are ours: the fade, the falloff's darkness, the lift, and
   `HULL_DARKNESS`. Every judgement so far is from a headless capture.
-- ~~Read Pulse's compositing pass and replace `HULL_DARKNESS` with a measurement.~~
-  Done, `shadow-wipe.md`.
 - **2048's `original`** was not advanced on 2026-11-17. The recipe stands on
   [`ship-shadows.md`](../../docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md)
   and in `shadows.md`, "2048's and Omega's `original`": the map is one
@@ -207,8 +200,6 @@ Two things worth carrying forward from doing it:
 - One shadow map per craft on HD, sized by distance rank (512/512/256/128/64/32),
   each receiver combining `1 - prod(1 - coverage_i)` the way the original's
   successive blends do; the shared 2048 map is the chosen stand-in.
-- ~~Bind the node matrices in the caster pass.~~ Not needed: the gap closed
-  without it (above).
 - ~~A real cascade ladder~~ `mapped` has two cascades since 2026-10-25
   (`DEPTH_LAYERS` in `crates/render/src/shadow/map.rs`, `shadows.md` tier 7);
   more would be a choice about where texels go.

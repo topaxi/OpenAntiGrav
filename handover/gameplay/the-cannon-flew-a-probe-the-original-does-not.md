@@ -62,5 +62,4 @@ Banked frames now exist.
 
 ## Next Steps
 
-1. ~~Capture a cannon shot on Moa Therma's loop in PPSSPP.~~ Done 2026-11-11 (above).
 2. Read HD's Cannon update and record whether it matches Pulse's.

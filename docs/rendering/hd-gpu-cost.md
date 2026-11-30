@@ -291,4 +291,15 @@ A first line in the 40s on a TV run is that remainder, not a failed fix.
 each frame in the post passes, and the empty shadow clears. The steady race's main thread was
 about 43 % busy and waiting on vsync at 90 fps, so neither limits the panel. But only 64 of the
 1,613 main-thread samples from 5.6 to 15 s unwound past 8 frames at `-F 400`, so the absence of
-`create_bind_group` in those stacks proves nothing. Both are left open.
+`create_bind_group` in those stacks proves nothing.
+
+**Both closed later on 2026-10-19 (`render-bindgroups`), with no measurable win.** `bloom`,
+`hd_zoom` and `omega_tonemap` keep their bind group in `oag-post`'s `group_cache::ViewGroup`,
+keyed on the scene view's identity, and `shadow::map::Map` records no pass for an empty draw over
+a target already known clear. Probe (`perf-probe`, `OAG_RENDER_BENCH=120`, 1280x800): Pulse
+`bind_groups` fell from 2 to 0 over the run (1 to 0 a render, 4 to 0 split); HD and Omega read 0
+before and after, because neither default path reaches `hd_zoom` or a distortion source in this
+harness. Whole-race bench at load 3 to 6, base against fix: Pulse CPU p50 1,086 to 1,078 us, p99
+1,828 to 1,703; Omega CPU p50 -5 % in one view while `tick_us` also moved -2 %; Pulse split +4 %.
+Every delta is inside run-to-run noise. `--screenshot` frames are byte-identical (`cmp`) on
+Pulse, HD and Omega, one view and split. The code stays for the count.

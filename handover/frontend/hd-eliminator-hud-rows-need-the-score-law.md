@@ -32,9 +32,6 @@ summary: "HD, Omega and 2048 Eliminators are won on score and drawn by their own
   trigger and the opponents' flip (`eliminator-flip.md`, "Per title").
 - **The 2048 and Omega lane's play report:** which Omega circuit the maintainer flew is unknown.
   Both layouts now head the race with its score.
-- ~~**Racebox TARGET row.**~~ Landed 2026-11-09: `race.score_target` offers the slider's 21 steps and
-  reaches `Options::eliminator_score_target` (`eliminator-score.md`, "What ours does"). Omega offers
-  its own slider's `50..600` by `25`; 2048 has no slider and no row.
 - **`ScoreFeedBack0-15`.** Authored and read, never caught in a frame.
 - **Opponent lap refill.** Ours refills every craft; on HD an AI's shield did not move on any lap.
 - **Not captured:** the split-screen Eliminator pair (`splitscreen_elimination_hud_{0,1}.xml`, same
@@ -58,5 +55,4 @@ summary: "HD, Omega and 2048 Eliminators are won on score and drawn by their own
 
 ## Next Steps
 
-1. ~~Racebox TARGET row as HD's `Slider`~~ landed.
 2. Take a frame burst across one of the person's hits for `ScoreFeedBack`; read `hud+0x3d0 + 12 * i`.

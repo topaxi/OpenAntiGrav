@@ -83,8 +83,6 @@ original's orange textured fireball frame for frame at 480x272 (the opponent wre
 - With the default profile (motion blur on) the cut frame and the state-5 shake frames show a
   white diagonal smear: the shake turns the view by more than the 4 degree field, the blur's
   clamp does the rest. The cut now resets the upscaler's history; the blur has no history to reset.
-- ~~`FUN_088407b0` also builds a `Data\Weapons\Bomb_Shockwave.vex` object - read, not drawn.~~ Drawn 2026-10-01
-  (`bomb_blast::BlastKind::ShipExplosion`), law read and logged live; its alpha ease reaches the draw as the ambient light's alpha and is applied. The ring's late dimness was the original's scheduler (`ship-shockwave.md`), closed.
 - ~~**The HUD fade.**~~ **Closed 2026-10-01 (pulse-fx-3): there is no fade, and the 160 frames were an injection artefact.** The HUD is hidden by
   `Hud_Hide` (`0x0881a128`): `g_hud + 0x168` goes `0x100 -> 0x101` and `+0x2c` loses bits `2` and `4` in one frame, called from
   `ArcadeRace_UpdateRacing` when the player's destroyed bit is set while the mode state is racing (`shield.md`, "Who ends a single race on
@@ -118,5 +116,4 @@ original's orange textured fireball frame for frame at 480x272 (the opponent wre
    (`scripts/psp-wreck-capture.py --pools/--templates/--hits/--ge-dump-k`). ~~Why the first five frames read white~~ done
    (the `Glow` template's own sprite). Next: the mode-2 spawn spread, and what delays the explosion's particles by about 2.7 frames
    behind the ring (`particle-system.md`, measured once, mechanism unread).
-4. ~~`--state 5` on an Eliminator craft~~ Done for an opponent 2026-10-02 (`scripts/psp-state6-watch.py`, `Ship_Damage`): 4, 5, 8 at 0.8, 1. The player too (`e3`: 8 at 1.0 s).
 5. ~~Settle state 6~~ Done 2026-10-02: it never comes back (see the Open item above).

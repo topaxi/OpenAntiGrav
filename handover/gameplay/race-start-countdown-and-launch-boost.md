@@ -354,7 +354,6 @@ including the `0/-z` derivation and the dialect table, in
 [hud.md](../../docs/ui/hud.md#two-mode3d-dialects-distinguished-by-modeorthographic) and
 `countdown.rs`'s own module doc.
 
-
 2026-09-06, a pass targeted squarely at the gantry-placement blocker (the transform
 question above, named the highest-priority open item across two prior passes): **still not
 recovered, but a real error in the existing account is corrected, two leads are ruled out,
@@ -604,8 +603,6 @@ In short:
   has carried at confidence 50 for its own reasons and settle whether `0x08ab2120` is
   or is not the same object, on hard evidence rather than the size argument this pass
   used.
-- ~~Whether a circuit race's own state-0 countdown handler matches Zone's shape~~ **Answered 2026-10-12: it is the same code** (`race-intro.md`, 88).
-- ~~The second gate condition (`fVar17`) substate 1 waits on~~ **Answered:** `race-intro.md`.
 - **`CountdownTime`/`ReadyText`/`GoText` have no direct code xref** - consistent
   with a hash-resolved HUD-XML attribute rather than a literal string a function
   loads, but not traced to the hash lookup itself, so this is an inference from the
@@ -880,10 +877,6 @@ three names (`RaceMode_UpdateCountdown` 80, `Sound_PlayNamedInSlot` 75,
 
 **Display/logic, current focus:**
 
-0. ~~Close the `GO`-to-green gap~~ Closed 2026-09-29 by measurement (the gantry's clock starts at tick 92, `GO` on the release); the older "shared zero" reading is retired, see `docs/rendering/start-gantry.md`.
-1. ~~Find a circuit race's countdown handler~~ **Closed 2026-10-12 (`pulse-race-start`, 88):** the 18-entry table at `0x08a7a1e8` is the real mode switch and every mode's state 0 and 1 are thin wrappers over the same `RaceMode_UpdateIntro` / `RaceMode_UpdateCountdown`; see `docs/ghidra/functions/psp-pulse-usa/race-intro.md`, "Every mode runs this countdown".
-2. ~~`create_function` for Zone's inner-substate setter~~ Done: `RaceMode_SetSubstate` (`0x08827454`, 80).
-3. ~~Resolve substate 1's second gate condition~~ Closed: it is `Camera_IntroProgress >= 1.0` or a held Cross (`race-intro.md`).
 4. **Mode-display axis is closed for Pulse and Pure** - no further work needed there
    (see `hud.md`). For HD/Fury and 2048, **try the same primary-source approach that
    worked here before returning to Ghidra**: both ship data as archives this project

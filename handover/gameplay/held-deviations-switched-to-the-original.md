@@ -23,9 +23,6 @@ for our AI or an unread field now runs the original's:
 
 ## Open
 
-- ~~**Our magnet hold loses the craft on `06_Track`.**~~ Closed 2026-10-21 (`pulse-magstrip-hold`):
-  the crest escapes are the original's law
-  ([airborne-ground-truth.md](../../docs/physics/airborne-ground-truth.md#on-verticas-crest-the-original-escapes-too-2026-10-21-pulse-magstrip-hold)).
 - ~~**The `06_Track` RAPIER contact rise (`154` to `419`) as a driver item.**~~ Closed 2026-10-21
   (`ai-rejudge-after-switches`): not the crest. The contact is at samples 800-960 on runs where the
   lone Triakis followed the reference plan at its yaw share unchecked; that fallback is now verified
