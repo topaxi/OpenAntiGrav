@@ -67,10 +67,9 @@ python3 scripts/ps3-toc.py toc 0x00123fb0
   to the velocity: the parallel turn.
 - Travel sweep (`0x0011d4bc`): `4` destroys, `0` and `5` bounce (`0x0011dde8`), a floor
   (`0x0011d4d8`) writes `next = hit + normal * 3.0` and nothing else.
-- **Open, not wired:** the speed step from `0x0011d90c` runs after every arm, the fall
-  included, so an unguided HD Missile in open air keeps its ramp speed. This engine pins a
-  Missile only on a floor arm and under guidance (confidence 70: the step was read to its
-  branch, its post-update velocity not measured).
+- The speed step from `0x0011d90c` runs after every arm, the fall included, so an unguided HD
+  Missile in open air climbs its ramp. Measured live and wired:
+  [open-air-arms.md](open-air-arms.md#the-speed-step) (95).
 
 ## `Shuriken_Update` (`0x001592c0`), which never runs
 
@@ -115,12 +114,13 @@ and the Plasma's is re-pinned. Neither title builds a Shuriken manager
 ([open-air-arms.md](open-air-arms.md#cross-title), census). Confidence **85**, decompile only:
 nothing was measured live.
 
-**Read here, not wired** (both applies, not wired):
+**Wired** (both ported):
 
 - **Their Rocket does not fall in open air** (`0xe` writes nothing and the parallel turn runs),
-  as HD's; this engine's `rocket_open_air` for both is still Pulse's fall, chosen.
-- **Their probes reach `6.0`** for Rocket, Missile and Plasma; `surface_probe_lengths` for both
-  is still Pulse's, chosen.
+  as HD's: `rocket_open_air` is `TurnsAlongNormal` on both.
+- **Their probes reach `6.0`** for Rocket, Missile and Plasma: `surface_probe_lengths` is
+  `ProbeLengths::HD` on both (its Shuriken `12.0` is HD's dead read; neither builds one).
+- **Their Missile's speed step** is HD's: [open-air-arms.md](open-air-arms.md#the-speed-step).
 
 ## Names
 

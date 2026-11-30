@@ -467,7 +467,7 @@ pub struct RaceSim {
     pub(super) plasma_release_at_display_scale: bool,
     /// [`SimSetup::rocket_launch_at_display_scale`].
     pub(super) rocket_launch_at_display_scale: bool,
-    /// What the firing craft's box does to its projectiles' first probes - see
+    /// What a craft's box does to a projectile's probes - see
     /// [`SimSetup::own_craft_box_hides_track`].
     pub(super) own_craft_box_hides_track: oag_title::weapons::OwnCraftBox,
     /// [`SimSetup::surface_probe_lengths`].

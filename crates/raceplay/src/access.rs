@@ -544,7 +544,7 @@ impl RaceSim {
         launch_scale(self.plasma_release_at_display_scale)
     }
 
-    /// How a projectile's first probes treat the firing craft,
+    /// How a projectile's probes treat a craft's box,
     /// `oag_title::weapons::Weapons::own_craft_box_hides_track` ([`own_craft_probe_for`]).
     #[must_use]
     pub fn own_craft_probe(&self) -> oag_weapons::projectile::OwnCraftProbe {
