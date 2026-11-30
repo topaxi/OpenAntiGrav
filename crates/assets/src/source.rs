@@ -182,14 +182,21 @@ impl Layout {
         ))
     }
 
-    /// What is wrong with this source's update, for a warning at boot: `None` for
-    /// a source with no update at all or a complete one.
+    /// What is wrong with or missing from this source's update, for a loader
+    /// report: `None` for a complete source, and for one with no update where
+    /// the title ships a whole game without it.
     ///
     /// An update folder with no archive is the likely mistake on HD, where the last
     /// package of the chain carries none and a complete install needs them all
     /// (`docs/formats/hd-updates.md`).
     #[must_use]
     pub fn update_gap(&self, title: &Title) -> Option<String> {
+        if let (Some(lacks), Some((first, _))) =
+            (title.archives.base_only, title.archives.data.first())
+            && !names(&self.data, first)
+        {
+            return Some(lacks.to_string());
+        }
         let wanted = title.archives.patch.len();
         let mounted = self.patch.len();
         if mounted == wanted || (mounted == 0 && self.update.is_none()) {

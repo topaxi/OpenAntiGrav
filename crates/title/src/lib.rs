@@ -1056,7 +1056,7 @@ pub struct ArchiveCandidates {
     /// For a title whose patch replaces entries its base also holds;
     /// [`Self::extra`] is searched after `data`, so a patch there loses to the
     /// entries it replaces. Empty where the patch is not mounted or absent;
-    /// Omega's mandatory patch sits in `data`/`extra`, see `oag_omega::archives`.
+    /// Omega's patch sits in `data`/`extra`, see `oag_omega::archives`.
     pub patch: &'static [(&'static str, Platform)],
     /// The bulk archive: tracks, ships, handling.
     pub data: &'static [(&'static str, Platform)],
@@ -1092,6 +1092,10 @@ pub struct ArchiveCandidates {
     /// each with what it declares for itself. Empty where all extras are part of
     /// the release.
     pub add_ons: &'static [AddOn],
+    /// What a source lacks when [`Self::data`] resolved to a later candidate
+    /// than the first, as the loader report says it. `None` where every
+    /// candidate is a whole release of its own (HD's PSN install).
+    pub base_only: Option<&'static str>,
 }
 
 /// A downloadable package the release mounts when the player owns it, in the

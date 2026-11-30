@@ -460,16 +460,48 @@ fn a_ps4_root_is_found_by_its_patchs_own_shape() {
     );
 }
 
-/// A base-only extract, with no patch, is not offered - it has no
-/// `skin.xml` to boot, the same reason `just play omega` refuses it.
+/// A base-only extract, with no patch, is a root too: the base package carries
+/// a whole front end of its own (`docs/formats/omega-status.md`).
 #[test]
-fn a_base_only_ps4_extract_is_not_offered() {
+fn a_base_only_ps4_extract_is_found_by_its_bases_own_shape() {
     let root = temp_dir("ps4-base-only");
     std::fs::create_dir_all(root.join("omega-eu/uroot")).unwrap();
     std::fs::write(root.join("omega-eu/uroot/data00.psarc"), b"").unwrap();
 
-    assert!(ps4_package_directories_in(&[root.to_path_buf()]).is_empty());
+    assert_eq!(
+        ps4_package_directories_in(&[root.to_path_buf()]),
+        [root.to_path_buf()]
+    );
+    assert_eq!(
+        crate::title::ps4_folder_content_id(root.path()),
+        Some(oag_omega::archives::PKG_CONTENT_ID)
+    );
     std::fs::remove_dir_all(&root).unwrap();
+}
+
+/// A base-only row is offered only where no row with the patch is.
+#[test]
+fn a_base_only_ps4_row_gives_way_to_one_with_the_patch() {
+    let base = temp_dir("ps4-row-base");
+    std::fs::create_dir_all(base.join("omega-eu/uroot")).unwrap();
+    std::fs::write(base.join("omega-eu/uroot/data00.psarc"), b"").unwrap();
+    let patched = temp_dir("ps4-row-patched");
+    std::fs::create_dir_all(patched.join("omega-eu-patch/uroot")).unwrap();
+    std::fs::write(patched.join("omega-eu-patch/uroot/data09.psarc"), b"").unwrap();
+    let image = PathBuf::from("pulse-psp-eu.chd");
+
+    let alone = vec![image.clone(), base.to_path_buf()];
+    assert_eq!(drop_base_only_beside_a_patched(alone.clone()), alone);
+    assert_eq!(
+        drop_base_only_beside_a_patched(vec![
+            image.clone(),
+            base.to_path_buf(),
+            patched.to_path_buf()
+        ]),
+        [image, patched.to_path_buf()]
+    );
+    std::fs::remove_dir_all(&base).unwrap();
+    std::fs::remove_dir_all(&patched).unwrap();
 }
 
 #[test]

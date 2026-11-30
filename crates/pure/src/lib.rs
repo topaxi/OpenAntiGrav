@@ -45,6 +45,7 @@ pub const TITLE: &Title = &Title {
         // `ArchiveCandidates::extra` for the release that does not.
         extra: &[],
         add_ons: &[],
+        base_only: None,
     },
     foreign_serials: FOREIGN_SERIALS,
     front_end: Some(FRONT_END),

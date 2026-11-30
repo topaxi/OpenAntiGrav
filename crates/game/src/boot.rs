@@ -458,6 +458,7 @@ pub fn load_shell(
     .unwrap_or(&oag_ui::placeholder::MENU_SKIN);
     let profile = front_end.boot;
     report.push(archives.layout.describe());
+    report.extend(archives.layout.update_gap(title));
     report.push(format!("{}: boot sequence", title.name));
     report.extend(provenance::caveat(title.name, profile.provenance));
     for label in archives.dlc_labels() {
