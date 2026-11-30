@@ -171,7 +171,7 @@ PSP disc has no flagged batch. Lineage: Pulse-only, not applicable to 2048/Omega
 ### Pure: Vineta K's caustic pass
 
 **Drawn** under `original` (the same `mesh::caustic_pass`; test
-`vineta_ks_seabed_draws_its_embedded_caustics_and_they_follow_the_clock`): Pure's executable
+`vineta_ks_seabed_caustics_and_open_sea_draw_and_follow_the_clock`): Pure's executable
 carries Pulse's four pass functions with the same constants (tint `0.2, 1.0, 0.8`, scale `0.014`,
 quarter turn, state `0x202`) and the batch sort on byte 3 `& 4`
 ([caustic-pass.md](../ghidra/functions/psp-pure-usa/caustic-pass.md), confidence 85). The hypothesis

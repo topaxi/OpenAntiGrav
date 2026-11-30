@@ -6,6 +6,7 @@
 import oag_shaders::target::{target_in};
 import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, material_row, program_in, scene, shadow_sampler};
 import package::fog::{fogged, plus_after_fog};
+import package::pure_sea::{is_pure_sea, pure_sea};
 import package::shadow::{shadowed};
 import package::types::{Lit, VertexOutput};
 import package::wet::{is_wet_road, wet_road};
@@ -16,6 +17,10 @@ const SLOT_REFRACTION: u32 = 1048576u;
 // An opaque surface's fogged colour from its lit texel: the glass's equation
 // where the material is one, the ordinary `fog(shadow(C))` everywhere else.
 fn opaque_colour(in: VertexOutput, lit_pixel: Lit) -> vec3<f32> {
+    // Pure's open sea takes none of the lit path: its own fog, no shadow.
+    if is_pure_sea(in.slots) {
+        return pure_sea(in);
+    }
     let shaded = lit_pixel.colour;
     let shade_out = shadowed(shaded.rgb, lit_pixel.sun, in.world);
     if (in.slots & SLOT_REFRACTION) == 0u {

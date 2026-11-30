@@ -47,8 +47,9 @@ them there. Ours reads the sixteen from the circuit's own embedded textures
 `oag_pure::effects::LOOKS.track_caustic` is on for the PSP, `Origin::Measured`, and Pure's
 `water.original_differs` is `true`: `graphics.water = off` draws Vineta K's seabed plain,
 `original` draws the moving ripple web. Of the 352 flagged batches 279 are drawn and 73 (under an
-animated node) are left out, as on Pulse. Test: `vineta_ks_seabed_draws_its_embedded_caustics_and_
-they_follow_the_clock` (`crates/game/tests/caustic_pass_ground_truth.rs`).
+animated node) are left out, as on Pulse. Test:
+`vineta_ks_seabed_caustics_and_open_sea_draw_and_follow_the_clock`
+(`crates/game/tests/caustic_pass_ground_truth.rs`).
 
 ## Confidence
 

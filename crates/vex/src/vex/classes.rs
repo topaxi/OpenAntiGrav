@@ -150,6 +150,11 @@ pub struct Classes {
     /// `lensflare` does, and 12 on Sinucit, 2 on Sebenco Climb are named `weatherPosShape`
     /// under a `weatherPos` transform, as on Pulse.
     pub weather_pos: Option<u32>,
+    /// Pure's open sea: a mesh payload drawn by its own passes ([`crate::sea`]). Pulse ships
+    /// no node of it, so its version-6 id (`0x3d6`) is left out.
+    pub sea: Option<u32>,
+    /// The picture a `sea` pass reads, carried in the node's own payload.
+    pub blob: Option<u32>,
 }
 
 /// The table used by every file Pulse ships except one; recovered in full (see
@@ -194,6 +199,8 @@ pub const V6: Classes = Classes {
     // (`docs/rendering/shadows.md`), so listing it changes nothing Pulse decodes.
     lensflare: Some(0x3de),
     weather_pos: Some(crate::weather::CLASS_WEATHER_POS),
+    sea: None,
+    blob: None,
 };
 
 /// The table Pure's 156 version-4 files use, and Pulse's one legacy
@@ -340,6 +347,8 @@ pub const V4: Classes = Classes {
     lensflare: Some(0x390),
     // `0x3da - 0x4e`, the offset `lensflare` (`0x3de` to `0x390`) and `texture` (`0x3c1` to `0x373`) carry.
     weather_pos: Some(0x38c),
+    sea: Some(0x388),
+    blob: Some(0x392),
 };
 
 /// The table Pure's 15 version-3 files use. Nothing is recovered; version 3 also
@@ -379,6 +388,8 @@ pub const V3: Classes = Classes {
     wospot: None,
     lensflare: None,
     weather_pos: None,
+    sea: None,
+    blob: None,
 };
 
 /// The class table for a file's version word, or `None` for a version this

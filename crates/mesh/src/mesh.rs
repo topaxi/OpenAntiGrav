@@ -441,6 +441,7 @@ pub mod shine_pass;
 pub mod ship_skin;
 pub mod sky_cube;
 pub mod sky_paraboloid;
+pub mod vex_sea;
 pub mod vex_water;
 pub mod water_normal;
 
@@ -486,7 +487,9 @@ pub fn build_with_textures(
     data: &[u8],
     external: Option<&Ps2TextureSet>,
 ) -> Result<Model> {
-    build_class(label, data, external, |c| c.mesh, None)
+    let mut model = build_class(label, data, external, |c| c.mesh, None)?;
+    vex_sea::append(&mut model, label, data);
+    Ok(model)
 }
 
 /// The track's sky, as a model in its own right.

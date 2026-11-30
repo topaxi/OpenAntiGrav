@@ -251,118 +251,126 @@ pub fn texture_lods(data: &[u8]) -> Result<Vec<Option<TextureLod>>> {
 /// list.
 pub fn textures(data: &[u8]) -> Result<Vec<Option<EmbeddedTexture>>> {
     let tree = nodes(data)?;
-    let mut out = Vec::new();
-    for stored in stored_textures(data, &tree)? {
-        let Some(StoredTexture {
-            width,
-            height,
-            bits_per_pixel,
-            mip_count,
-            flags,
-            palette,
-            texels: block,
-            node,
-        }) = stored
-        else {
-            out.push(None);
-            continue;
-        };
-        let p = &data[node.payload()];
-        let palette: Vec<[u8; 4]> = palette.as_chunks::<4>().0.to_vec();
+    Ok(stored_textures(data, &tree)?
+        .into_iter()
+        .map(|stored| {
+            stored.map(|stored| {
+                let path = cstr_at(&data[stored.node.payload()], TEXTURE_ASSET_PATH);
+                decode_indexed(&stored, path)
+            })
+        })
+        .collect())
+}
 
-        // Only the base level; mips follow it and are not needed for viewing.
-        let pixels = usize::from(width) * usize::from(height);
-        let row = texture_row_bytes(width, bits_per_pixel);
-        let stride = texture_row_stride(width, bits_per_pixel);
-        // **The pre-swizzle flag.** Bit 0 of the flags byte at `+0x06` means the
-        // texel block is already in the GE's 16-byte by 8-row block order, so a
-        // literal read comes out scrambled.
-        //
-        // **Acted on for every version.** It was once gated to version 4 and below because the bit appears on
-        // 88 Pulse PSP nodes with no known meaning. A live PPSSPP capture of
-        // Pulse's shield shell (`pulse_shield_test_ADD`, flags `0xe5`) settled it:
-        // the GE reads every Pulse texture swizzled (`TEXMODE` bit 0 on every
-        // draw), the shell's RAM bytes are the file's at every level, while an
-        // unflagged hull texture is reordered by the loader. Rendering the shell
-        // from the dump with the unswizzled texture reproduces the original's
-        // pixels (blue within 0.1 %). See
-        // `docs/ghidra/functions/psp-pulse-usa/shield-pickup.md`.
-        //
-        // **Each level is swizzled on its own**, at its own padded stride (the GE
-        // gets a separate address per level), so each is unswizzled separately and
-        // laid out like an unflagged block. A level under 8 rows tall with a
-        // stride past 16 bytes is copied through (none exists on a flagged Pulse
-        // texture; unverified).
-        let swizzled = flags & oag_formats::swizzle::FLAG_SWIZZLED != 0;
-        // **Every version authors its levels.** A flagged version-4 file (Pure, Pulse's Zone
-        // wrecks) lays its levels out like a version-5 one, each swizzled at its own padded
-        // stride, and the GE selects among them by slope (`TEXLODSLOPE` `1/256` on all 430
-        // PRIMs of a Pure race frame, mode 2 on every texture), so the renderer takes them
-        // as the disc's own chain and runs the same slope rule
-        // (`docs/ghidra/functions/psp-pure-usa/hull-shine.md`, "The hull's texture level").
-        let linear;
-        let texels = if swizzled {
-            linear = unswizzle_levels(block, width, height, bits_per_pixel, mip_count);
-            &linear[..]
-        } else {
-            block
-        };
+/// One stored block as an [`EmbeddedTexture`]: unswizzled where its flags say so, every
+/// authored level read. Shared by the `Texture` nodes' block and by a payload that carries
+/// its own texels ([`crate::sea`]).
+pub(crate) fn decode_indexed(
+    stored: &StoredTexture<'_>,
+    asset_path: Option<String>,
+) -> EmbeddedTexture {
+    let StoredTexture {
+        width,
+        height,
+        bits_per_pixel,
+        mip_count,
+        flags,
+        palette,
+        texels: block,
+        node: _,
+    } = *stored;
+    let palette: Vec<[u8; 4]> = palette.as_chunks::<4>().0.to_vec();
 
-        let mut indices = Vec::with_capacity(pixels);
-        for y in 0..usize::from(height) {
-            let Some(line) = texels.get(y * stride..y * stride + row) else {
+    // Only the base level; mips follow it and are not needed for viewing.
+    let pixels = usize::from(width) * usize::from(height);
+    let row = texture_row_bytes(width, bits_per_pixel);
+    let stride = texture_row_stride(width, bits_per_pixel);
+    // **The pre-swizzle flag.** Bit 0 of the flags byte at `+0x06` means the
+    // texel block is already in the GE's 16-byte by 8-row block order, so a
+    // literal read comes out scrambled.
+    //
+    // **Acted on for every version.** It was once gated to version 4 and below because the bit appears on
+    // 88 Pulse PSP nodes with no known meaning. A live PPSSPP capture of
+    // Pulse's shield shell (`pulse_shield_test_ADD`, flags `0xe5`) settled it:
+    // the GE reads every Pulse texture swizzled (`TEXMODE` bit 0 on every
+    // draw), the shell's RAM bytes are the file's at every level, while an
+    // unflagged hull texture is reordered by the loader. Rendering the shell
+    // from the dump with the unswizzled texture reproduces the original's
+    // pixels (blue within 0.1 %). See
+    // `docs/ghidra/functions/psp-pulse-usa/shield-pickup.md`.
+    //
+    // **Each level is swizzled on its own**, at its own padded stride (the GE
+    // gets a separate address per level), so each is unswizzled separately and
+    // laid out like an unflagged block. A level under 8 rows tall with a
+    // stride past 16 bytes is copied through (none exists on a flagged Pulse
+    // texture; unverified).
+    let swizzled = flags & oag_formats::swizzle::FLAG_SWIZZLED != 0;
+    // **Every version authors its levels.** A flagged version-4 file (Pure, Pulse's Zone
+    // wrecks) lays its levels out like a version-5 one, each swizzled at its own padded
+    // stride, and the GE selects among them by slope (`TEXLODSLOPE` `1/256` on all 430
+    // PRIMs of a Pure race frame, mode 2 on every texture), so the renderer takes them
+    // as the disc's own chain and runs the same slope rule
+    // (`docs/ghidra/functions/psp-pure-usa/hull-shine.md`, "The hull's texture level").
+    let linear;
+    let texels = if swizzled {
+        linear = unswizzle_levels(block, width, height, bits_per_pixel, mip_count);
+        &linear[..]
+    } else {
+        block
+    };
+
+    let mut indices = Vec::with_capacity(pixels);
+    for y in 0..usize::from(height) {
+        let Some(line) = texels.get(y * stride..y * stride + row) else {
+            break;
+        };
+        push_row(&mut indices, line, usize::from(width), bits_per_pixel);
+    }
+    // `to_rgba` promises `width * height` texels and its consumers index
+    // against them, so a block too short for every row (no Pulse PSP texture
+    // is; see `texture_row_stride`) is padded out.
+    indices.resize(pixels, 0);
+
+    // The levels below the base, in row order: each follows the last at its own
+    // padded stride, stopping at the first level the block cannot hold (fewer
+    // levels, not padded ones), at the 1x1 level, and at [`MAX_LEVELS`] (a
+    // header's `mip_count` is a byte and nothing bounds it).
+    let mut levels = Vec::new();
+    let mut offset = stride * usize::from(height);
+    for level in 1..u32::from(mip_count) {
+        let Some((w, h)) = level_size(width, height, level) else {
+            break;
+        };
+        let (row, stride) = (
+            texture_row_bytes(w, bits_per_pixel),
+            texture_row_stride(w, bits_per_pixel),
+        );
+        let mut plane = Vec::with_capacity(usize::from(w) * h);
+        for y in 0..h {
+            let at = offset + y * stride;
+            let Some(line) = texels.get(at..at + row) else {
                 break;
             };
-            push_row(&mut indices, line, usize::from(width), bits_per_pixel);
+            push_row(&mut plane, line, usize::from(w), bits_per_pixel);
         }
-        // `to_rgba` promises `width * height` texels and its consumers index
-        // against them, so a block too short for every row (no Pulse PSP texture
-        // is; see `texture_row_stride`) is padded out.
-        indices.resize(pixels, 0);
-
-        // The levels below the base, in row order: each follows the last at its own
-        // padded stride, stopping at the first level the block cannot hold (fewer
-        // levels, not padded ones), at the 1x1 level, and at [`MAX_LEVELS`] (a
-        // header's `mip_count` is a byte and nothing bounds it).
-        let mut levels = Vec::new();
-        let mut offset = stride * usize::from(height);
-        for level in 1..u32::from(mip_count) {
-            let Some((w, h)) = level_size(width, height, level) else {
-                break;
-            };
-            let (row, stride) = (
-                texture_row_bytes(w, bits_per_pixel),
-                texture_row_stride(w, bits_per_pixel),
-            );
-            let mut plane = Vec::with_capacity(usize::from(w) * h);
-            for y in 0..h {
-                let at = offset + y * stride;
-                let Some(line) = texels.get(at..at + row) else {
-                    break;
-                };
-                push_row(&mut plane, line, usize::from(w), bits_per_pixel);
-            }
-            if plane.len() < usize::from(w) * h {
-                break;
-            }
-            levels.push(plane);
-            offset += stride * h;
+        if plane.len() < usize::from(w) * h {
+            break;
         }
-
-        out.push(Some(EmbeddedTexture {
-            name: node.name.clone(),
-            asset_path: cstr_at(p, TEXTURE_ASSET_PATH),
-            width,
-            height,
-            bits_per_pixel,
-            mip_count,
-            palette,
-            indices,
-            levels,
-        }));
+        levels.push(plane);
+        offset += stride * h;
     }
 
-    Ok(out)
+    EmbeddedTexture {
+        name: stored.node.name.clone(),
+        asset_path,
+        width,
+        height,
+        bits_per_pixel,
+        mip_count,
+        palette,
+        indices,
+        levels,
+    }
 }
 
 /// Unswizzles a texel block level by level, returning it in row order.
