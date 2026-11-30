@@ -114,6 +114,9 @@ impl Mount {
             eye,
             orientation,
             fov_deg: Some(self.fov_deg),
+            // Only a title that accumulates a shot rides a mount, and none of those has a
+            // view that is not a rotation.
+            shape: None,
         }
     }
 }

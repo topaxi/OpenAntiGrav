@@ -516,11 +516,11 @@ the same way an unrelated zip is. `scripts/push-game-data.sh` offers the one
 file (not the whole `data/keys/` directory, which also holds the unrelated
 Vita zRIF table) and copies it to the last of those three on the remote.
 
-The movie directory (a container's audio track is decoded from a copy there)
-follows the same reasoning: `data/cache/movies` in a checkout
-(recognised by a `data/` directory existing), and `~/.cache/oag/movies`
-otherwise, rather than scattering a cache through whatever folder the AppImage
-was run from. Deleting either is always safe.
+The caches (decoded sounds, unpacked DLC and the rest) follow the same
+reasoning: `data/cache/<what>` in a checkout (recognised by a `data/`
+directory existing), and `~/.cache/oag/<what>` otherwise, rather than
+scattering a cache through whatever folder the AppImage was run from. Deleting
+any is always safe. Movies write nothing.
 
 ## Gamepad
 

@@ -97,6 +97,14 @@ pub struct Screen {
     /// The selected entry's own description in the Help overlay (a team's `Team Ship Help`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub help_text: Option<String>,
+    /// The entry whose preview mesh a selection screen is drawing, `none` while it draws none.
+    /// It follows the focus once the entry's read has landed, which a headless drive's ticks can
+    /// outrun: wait for it before a `screenshot`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preview: Option<String>,
+    /// [`Self::preview`] for the second half of the shared two-person ship page.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub partner_preview: Option<String>,
 }
 
 /// The race the game resolved: what it launched, or is racing.
@@ -290,7 +298,7 @@ impl State {
     /// focused row's id, setting and label, so `focus=launch` and `focus="LAUNCH RACE"` both hold.
     ///
     /// Keys: `stage`, `frontend`, `map_event`, `page`, `screen` (the overlay kind, `page` when none),
-    /// `screen.id`, `screen.help` (`open` or `closed`, where the screen has a Help), `title`, `focus` (on a licence text, `id` is the first line on screen), `opening_reads`, `demo`, `tournament` (`leg/legs`), `tournament_points`, `endrace_options` and `endrace_option` (`EndRace Menu`'s rows and cursor, by idstring), `benchmark`, `root` (the menu tree's root page, on `stage=menu`), `rows` (the label, id and action of every row on screen, so `rows!=photo_mode` asserts an absent row), `sim_tick` (the world's tick, on `stage=race`), `humans`, `hints` (the buttons the hints on screen depict), and `race.title|track|track_file|team|variant|mode|source|craft_source|target`.
+    /// `screen.id`, `screen.help` (`open` or `closed`, where the screen has a Help), `screen.preview` and `screen.partner_preview` (the entry whose mesh each half of a selection screen draws), `title`, `focus` (on a licence text, `id` is the first line on screen), `opening_reads`, `demo`, `tournament` (`leg/legs`), `tournament_points`, `endrace_options` and `endrace_option` (`EndRace Menu`'s rows and cursor, by idstring), `benchmark`, `root` (the menu tree's root page, on `stage=menu`), `rows` (the label, id and action of every row on screen, so `rows!=photo_mode` asserts an absent row), `sim_tick` (the world's tick, on `stage=race`), `humans`, `hints` (the buttons the hints on screen depict), and `race.title|track|track_file|team|variant|mode|source|craft_source|target`.
     #[must_use]
     pub fn get(&self, key: &str) -> Vec<String> {
         let screen = self.screen.as_ref();
@@ -305,6 +313,8 @@ impl State {
             "screen.id" => one(screen.map(|s| s.id.clone())),
             "screen.help" => one(screen.and_then(|s| s.help).map(str::to_string)),
             "screen.help_text" => one(screen.and_then(|s| s.help_text.clone())),
+            "screen.preview" => one(screen.and_then(|s| s.preview.clone())),
+            "screen.partner_preview" => one(screen.and_then(|s| s.partner_preview.clone())),
             "screen.craft_zoom" => one(screen.and_then(|s| s.craft_zoom.clone())),
             "screen.craft_turn" => one(screen.and_then(|s| s.craft_turn.clone())),
             "title" => one(screen.map(|s| s.title.clone())),
@@ -389,6 +399,8 @@ impl State {
                 | "screen.id"
                 | "screen.help"
                 | "screen.help_text"
+                | "screen.preview"
+                | "screen.partner_preview"
                 | "screen.craft_zoom"
                 | "screen.craft_turn"
                 | "title"

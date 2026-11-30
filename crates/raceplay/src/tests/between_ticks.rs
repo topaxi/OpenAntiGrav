@@ -86,6 +86,33 @@ fn a_view_blend_moves_the_eye_between_the_two_eyes() {
     );
 }
 
+/// A view that is not a rotation (Pure's chase view) keeps its shape and its
+/// tilt across a blend, all the way round the compass, which is where a
+/// decomposition into a rotation changes which formula it reads.
+#[test]
+fn a_sheared_view_blends_without_gaining_a_tilt_of_its_own() {
+    let at = |degrees: f32| {
+        let heading = degrees.to_radians();
+        let forward = Vec3::new(heading.cos(), -0.1, heading.sin()).normalize();
+        let eye = Vec3::new(degrees * 0.1, 5.0, 0.0);
+        oag_render::camera::chase::sheared_look_at(eye, eye + forward * 10.0, Vec3::Y)
+    };
+    for step in 0..180 {
+        let (from, to) = (step as f32 * 2.0, step as f32 * 2.0 + 2.0);
+        for alpha in [0.0, 0.25, 0.5, 0.75] {
+            let drawn = blend_view(at(from), at(to), alpha);
+            // The same shear at the heading between the two, its eye on the
+            // straight line between theirs.
+            let heading = from + (to - from) * alpha;
+            let want = at(heading);
+            assert!(
+                drawn.abs_diff_eq(want, 2e-2),
+                "from {from} at alpha {alpha}: drew\n{drawn}\nwant\n{want}"
+            );
+        }
+    }
+}
+
 #[test]
 fn the_frame_alpha_is_the_clock_s_only_while_the_race_steps() {
     let mut clock = TickClock::new(TickRate::from_hz(60));

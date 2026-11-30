@@ -21,7 +21,7 @@ finishes in the window on it too.
   "First phone result"): no result file is in the record, so `just bench-compare` has nothing to read, and the
   phone has not shown the verdict of the frame budget.
 - **2048's `FE_EXTRAS` tile** (manual, credits) holds no BENCHMARK: 2048 shows it after OPTIONS
-  like HD, Omega and Pure, whose disc menus author no EXTRAS row.
+  like HD and Omega. Pulse and Pure hold it on the EXTRAS page.
 - **A mod-supplied or player-supplied preset file** (`overrides/<title>/Data/XML/BenchmarkPresets_<Title>.toml`)
   is read through the asset layers like every other file of ours, but no test puts one there.
 - **Two restore paths have no automated test.** A benchmark whose race fails to build

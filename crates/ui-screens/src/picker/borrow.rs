@@ -20,7 +20,7 @@
 use std::collections::HashMap;
 
 use oag_ui::language::StringTable;
-use oag_ui::screen::Screens;
+use oag_ui::screen::{DEFAULT_FAR_Z, DEFAULT_NEAR_Z, Model, Screens};
 
 use super::{FaceScales, Layout};
 
@@ -56,6 +56,30 @@ pub const PS2_SETS: [Set; 2] = [
         stats_item: 274.0,
     },
 ];
+
+/// `Info0`'s and `Info1`'s `<Model>` `x y z RotX RotY` in every PS2 team's `screen.xml`, the
+/// same for all of them. Their `<Mode3D>` `Origin` is left out: the PS2 draws a craft without
+/// it (`docs/ghidra/functions/ps2-pulse-eu/mode3d.md`).
+pub const PS2_CRAFT_POSES: [([f32; 3], [f32; 2]); 2] = [
+    ([-10.0, 7.5, -30.0], [0.8, 0.9]),
+    ([-10.0, -6.0, -32.0], [0.4, 0.9]),
+];
+
+/// Seat `seat`'s craft pose on a grid of `grid`, borrowed from the PS2 pressing's:
+/// [`PS2_CRAFT_POSES`] with `x` scaled by the two grids' aspects, so the craft keeps the
+/// fraction of the screen it has there, as the page's own widgets do. `None` past the two.
+#[must_use]
+pub fn craft_pose(seat: usize, grid: [f32; 2]) -> Option<Model> {
+    let &([x, y, z], rotation) = PS2_CRAFT_POSES.get(seat)?;
+    let widen = (grid[0] / grid[1]) / (PS2_GRID[0] / PS2_GRID[1]);
+    Some(Model {
+        src: String::new(),
+        position: [x * widen, y, z],
+        rotation,
+        origin: [0.0, 0.0],
+        depth: [DEFAULT_NEAR_Z, DEFAULT_FAR_Z],
+    })
+}
 
 /// The stat block's `Item OffsetX`.
 const STATS_X: f32 = 387.0;

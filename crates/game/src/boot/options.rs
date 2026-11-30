@@ -35,13 +35,7 @@ pub struct Options {
     /// Pure does not have. `Some(name)` is a request, same as always, and is
     /// used verbatim regardless of title.
     pub movie: Option<String>,
-    /// Where converted frames are cached.
-    pub cache: std::path::PathBuf,
     /// Where decoded PCM is cached - see [`super::default_audio_cache_dir`].
-    ///
-    /// A second directory rather than the one above, and deliberately: the two
-    /// hold different things with different lifetimes, and a player clearing
-    /// one should not lose the other.
     pub audio_cache: std::path::PathBuf,
     /// How much of the movie to play.
     pub extent: crate::movie::Extent,

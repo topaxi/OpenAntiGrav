@@ -36,7 +36,17 @@ fn measure(path: &str) -> Option<Measured> {
             continue;
         };
         assert_eq!(&track.codec, b"mp4a", "{p}");
-        let pcm = oag_music::aac::decode_mp4(&blob).unwrap_or_else(|e| panic!("{p}: {e:#}"));
+        let audio = oag_video::packets::mp4_audio(&blob)
+            .unwrap_or_else(|e| panic!("{p}: {e}"))
+            .expect("a movie with a sound track yields packets");
+        let pcm = oag_music::aac::decode(&audio).unwrap_or_else(|e| panic!("{p}: {e:#}"));
+        // Cut by our reader, the same samples as `symphonia`'s own MP4 reader
+        // over the whole container.
+        let whole = oag_music::file::decode(&blob, "mp4").unwrap_or_else(|e| panic!("{p}: {e:#}"));
+        assert!(
+            pcm.samples == whole.samples,
+            "{p}: our packets and the container reader's decode differ"
+        );
         assert_eq!(
             (pcm.channels, pcm.sample_rate),
             (track.channel_count, track.sample_rate),

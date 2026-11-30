@@ -4,6 +4,7 @@
 //! `scripts/check-file-size.py`; a move, with no behaviour change.
 
 use super::*;
+use oag_core::math::{Mat3, Mat4};
 
 /// Where [`Options::pose`] puts the craft.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -153,4 +154,20 @@ pub struct CameraOverride {
     /// has zero velocity and never gets the original's speed-dependent widen.
     /// Pass the fov computed from the captured tick's own forward velocity.
     pub fov_deg: Option<f32>,
+    /// A linear map of camera space applied after the rigid view, for a view that is not a
+    /// rotation (Wipeout Pure's chase view is sheared); `None` is a rigid camera.
+    pub shape: Option<Mat3>,
+}
+
+impl CameraOverride {
+    /// The world-to-camera matrix this pose draws with.
+    #[must_use]
+    pub fn view(&self) -> Mat4 {
+        // A view matrix is the inverse of the camera's world transform.
+        let rigid = Mat4::from_rotation_translation(self.orientation, self.eye).inverse();
+        match self.shape {
+            Some(shape) => Mat4::from_mat3(shape) * rigid,
+            None => rigid,
+        }
+    }
 }

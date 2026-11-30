@@ -11,8 +11,6 @@
 //! all draw nothing**, never a stand-in: the panel stays its label and
 //! brackets, and the loader report says why.
 
-use std::path::Path;
-
 use anyhow::Result;
 
 use super::assets::{Assets, ModeIcon};
@@ -39,6 +37,6 @@ pub fn format(clip: &ModeIcon) -> Option<VideoFormat> {
 /// # Errors
 ///
 /// A clip that cannot be turned into frames, a refused decode included.
-pub fn open(clip: &ModeIcon, cache: &Path) -> Result<Movie> {
-    crate::clip::open(&clip.entry, &clip.blob, cache)
+pub fn open(clip: &ModeIcon) -> Result<Movie> {
+    crate::clip::open(&clip.entry, &clip.blob)
 }

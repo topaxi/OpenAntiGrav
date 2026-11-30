@@ -23,7 +23,7 @@ Three layers, because one is not enough:
 1. **`data/` is gitignored.** Everything except its README.
 2. **Extension patterns are gitignored** globally (`*.chd`, `*.iso`, `*.wad`,
    `*.elf`, `*.bin`, and others, including reproductions this project itself
-   writes, such as `--screenshot` output and the copies under the movie directory), so a stray copy
+   writes, such as `--screenshot` output), so a stray copy
    outside `data/` is still caught.
 3. **CI fails** if any tracked file matches those patterns. Run the same check
    locally with `just audit-leakage`.

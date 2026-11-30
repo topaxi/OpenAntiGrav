@@ -35,6 +35,12 @@ impl TemplateDigit {
     }
 }
 
+/// Whether the frame is a Zone run's, so its `Score` is up and hung from the first tick.
+/// A readout past zone 0 is one too; every other mode stays at zone 0.
+pub(super) fn zone_run(readout: &Readout) -> bool {
+    readout.mode == oag_race::Mode::Zone || readout.zone > 0
+}
+
 /// What `label`'s authored anchor becomes: the shift along x and the alignment.
 ///
 /// A Zone run's left-anchored `Score` alone: an Eliminator's keeps the authored anchor, and
@@ -45,7 +51,7 @@ pub(super) fn place(
     label: &Label,
     text: &str,
 ) -> (f32, Align) {
-    if readout.zone == 0 || label.name != "Score" || label.align != Align::Left {
+    if !zone_run(readout) || label.name != "Score" || label.align != Align::Left {
         return (0.0, label.align);
     }
     match cx.art.zone_score {

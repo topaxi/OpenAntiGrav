@@ -77,6 +77,13 @@ pub(crate) struct CaptureViewArgs {
     #[arg(long, value_name = "EYE,FWD,UP", conflicts_with = "pose_from")]
     pub(crate) camera_pose: Option<String>,
 
+    /// With `--camera-pose`: a linear map of camera space applied after that view, as nine
+    /// comma-separated numbers, column by column. What a photo-mode shot of a view that is not a
+    /// rotation records (Wipeout Pure's chase view), so `--from-png` and a bug report's
+    /// `reproduce.flags` draw it as it was.
+    #[arg(long, value_name = "MATRIX", requires = "camera_pose")]
+    pub(crate) camera_shape: Option<String>,
+
     /// With `--screenshot`: draw the frame with photo mode's picture controls, as
     /// `exposure=N,saturation=N,speed_blur=N` and, for depth of field, `aperture=N,focus=N`
     /// (the panel's `0..=100` values; a missing one is where the panel opens it).

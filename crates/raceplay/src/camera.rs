@@ -731,8 +731,7 @@ impl RaceView {
     /// [`crate::Race::view_unshaken`] as this tick leaves it, never blended.
     pub(super) fn tick_view_unshaken(&self, core: &SimRace) -> Mat4 {
         if let Some(over) = &self.camera_override {
-            // A view matrix is the inverse of the camera's world transform.
-            return Mat4::from_rotation_translation(over.orientation, over.eye).inverse();
+            return over.view();
         }
         // The player's destroyed craft: the circuit's own camera, not a rig on
         // the craft - see `race::destroy_camera`.

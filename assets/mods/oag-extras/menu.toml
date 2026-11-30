@@ -113,9 +113,10 @@ subtitle_string_id = "OAG_MENU_PHOTO_MODE_SUBTITLE"
 
 # BENCHMARK flies one fixed race per title and reads the frame rate back (`docs/tools/in-game-benchmark.md`).
 # The graphics page has a RUN BENCHMARK row too, so settings can be changed and measured without
-# leaving it. A title whose own main menu has an EXTRAS row (Wipeout Pulse's `FE_EXTRAS`) keeps
-# the vanilla EXTRAS page (`assets/ui/menu.toml`), which holds a row of this id, so this row is
-# skipped there (`only_if_missing`); every other title shows it after OPTIONS. Chosen, not measured.
+# leaving it. A title that shows an EXTRAS row (Wipeout Pulse, whose disc has `FE_EXTRAS`, and Wipeout
+# Pure, which adds it) keeps the vanilla EXTRAS page (`assets/ui/menu.toml`), which holds a row of
+# this id, so this row is skipped there (`only_if_missing`); HD, Omega and 2048 show it after OPTIONS.
+# Chosen, not measured.
 [[entry]]
 id = "benchmark"
 only_if_missing = true
@@ -129,7 +130,7 @@ subtitle_string_id = "OAG_MENU_BENCHMARK_SUBTITLE"
 
 # LICENCES is what the build links or carries and under which terms
 # (`docs/tools/licences.md`). Placed as BENCHMARK is: the vanilla EXTRAS page holds a row of
-# this id, so a title whose main menu has EXTRAS skips this one.
+# this id, so a title that shows EXTRAS skips this one.
 [[entry]]
 id = "licences"
 only_if_missing = true

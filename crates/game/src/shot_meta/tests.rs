@@ -15,6 +15,7 @@ fn meta() -> Meta {
         forward: [0.0, 0.0, -1.0],
         up: [0.0, 1.0, 0.0],
         fov_deg: Some(70.0),
+        shape: None,
         mount: None,
     };
     let craft = Craft {
@@ -71,6 +72,33 @@ fn the_flags_have_the_shape_of_a_comparison_pair() {
         assert!(flags.iter().any(|f| f == flag), "{flag} in {flags:?}");
     }
     assert!(flags.contains(&"1,2,3,0,0,-1,0,1,0".to_string()));
+}
+
+/// A sheared view's shot says how it was sheared, and the flags that draw it again carry it.
+#[test]
+fn a_sheared_cameras_shape_is_recorded_and_flagged() {
+    let shape =
+        oag_core::math::Mat3::from_cols_array(&[0.995, 0.0, 0.0, 0.0, 0.995, 0.0, 0.0, 0.1, 1.0]);
+    let pose = oag_raceplay::CameraOverride {
+        eye: oag_core::math::Vec3::new(1.0, 2.0, 3.0),
+        orientation: oag_core::math::Quat::IDENTITY,
+        fov_deg: Some(70.0),
+        shape: Some(shape),
+    };
+    let camera = camera_of("free", &pose);
+    assert_eq!(camera.shape, Some(shape.to_cols_array()));
+    let flags = flags(
+        &meta().race.expect("a race"),
+        Some(&camera),
+        None,
+        None,
+        (480, 272),
+    );
+    let at = flags
+        .iter()
+        .position(|flag| flag == "--camera-shape")
+        .expect("the shape's flag");
+    assert_eq!(flags[at + 1], list(&shape.to_cols_array()));
 }
 
 #[test]

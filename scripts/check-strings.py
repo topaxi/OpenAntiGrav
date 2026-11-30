@@ -195,6 +195,19 @@ def mod_folders() -> list[Path]:
     return folders
 
 
+def pin_label_ids(
+    where: str, entry: dict, ids: set[str], uncovered_labels: list[str]
+) -> None:
+    """A `pinned` entry that draws a `label` of its own names a `string_id` for it."""
+    for pin in entry.get("pinned", []):
+        if "label" not in pin:
+            continue
+        if pin.get("string_id") is None:
+            uncovered_labels.append(f"{where} pinned label {pin['label']!r}")
+        else:
+            ids.add(pin["string_id"])
+
+
 def check_mod_menu(
     mod_menu: Path,
     origin: str,
@@ -209,6 +222,7 @@ def check_mod_menu(
         data = tomllib.load(handle)
 
     def row(where: str, entry: dict) -> None:
+        pin_label_ids(where, entry, ids, uncovered_labels)
         label = entry.get("label", "")
         if entry.get("string_id") is None:
             uncovered_labels.append(f"{where} label {label!r}")
@@ -283,6 +297,7 @@ def main() -> int:
             label = entry.get("label", "")
             if not label:
                 continue
+            pin_label_ids(f"page {page_id!r}", entry, menu_ids, uncovered_labels)
             key = (page_id, label)
             seen_labels.add(key)
             string_id = entry.get("string_id")

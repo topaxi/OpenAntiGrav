@@ -341,6 +341,7 @@ pub fn read(
             grid[0] / crate::picker::PSP_GRID[0],
             grid[1] / crate::picker::PSP_GRID[1],
         ],
+        split_half: None,
         hd: None,
         hd_track: Some(Box::new(extra)),
         help: None,
