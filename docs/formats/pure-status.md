@@ -1470,18 +1470,15 @@ peaking at 0.83 with three silent ticks at the head.
 offset `Skycube`, `fogCube`, `lensflare` and `weatherPos` already show), and each confirmed by
 the exporter's own node names:
 
-| Class | Pure ID | Node names | Where | Confidence |
-| --- | ---: | --- | --- | ---: |
-| `seaweed` | `0x387` | `seaweed_Shape*` | Vineta K, 18 nodes | 90 |
-| `sea` | `0x388` | `sea_Shape`, `sea_1Shape` under a `sea_` transform | Vineta K 2 (24 batches), Blue Ridge 1 (1 batch) | 90 |
-| `seareflect` | `0x389` | `*_seareflect`, `seareflect_Shape*` | Blue Ridge, 5 | 90 |
-| `blob` | `0x392` | `BlobNode` under `Blob`, `Blob1`, `Blob2` | Vineta K and Blue Ridge, 3 each | 80 |
+| Class | Pure ID | Node names | Where | Built here | Confidence |
+| --- | ---: | --- | --- | --- | ---: |
+| `seaweed` | `0x387` | `seaweed_Shape*` | Vineta K, 18 nodes | no | 90 |
+| `sea` | `0x388` | `sea_Shape`, `sea_1Shape` under a `sea_` transform | Vineta K 2 (24 batches), Blue Ridge 1 (1 batch) | yes | 90 |
+| `seareflect` | `0x389` | `*_seareflect`, `seareflect_Shape*` | Blue Ridge, 5 | no | 90 |
+| `blob` | `0x392` | `BlobNode` under `Blob`, `Blob1`, `Blob2` | Vineta K and Blue Ridge 3 each; Sinucit and Sebenco Climb 1 each | where the file has a `sea` | 90 |
 
-Counts are over the 16 circuits' `track.vex`, EU and USA alike. `sea` and `seareflect` payloads
-are mesh payloads (batches and materials decode with the mesh reader). A `blob` payload is a
-nameless texture: width and height `u16` at `+0x10`, bits per pixel at `+0x14`, level count at
-`+0x16`, palette from `+0x20`; the rest is unread. **None of the four is built by this engine**,
-so `oag_vex::vex::classes::V4` does not list them; what the original does with a `sea` node is in
+The counts, the layouts and which other titles ship them: [vex.md](vex.md), "The water node
+classes". What the original does with a `sea` node:
 [water.md](../rendering/water.md), "Pure: the `sea` node".
 
 ### A circuit's own ambience: `woSound` is class `0x393`, found without Ghidra

@@ -180,6 +180,39 @@ readings are the obvious ones and they are wrong, so see
 [track data](track.md). `Mag Floor Collision` is the magstrip surface that holds
 ships through inversions.
 
+### The water node classes
+
+2026-11-30, lane `pure-water-cull`. `seaweed`, `sea`, `seareflect` and `blob` are version 6's
+`0x3d5`, `0x3d6`, `0x3d7`, `0x3e0` in the class-name table, and version 4's `0x387`, `0x388`,
+`0x389`, `0x392`. Census over **every `.vex` entry** of the archives of both Pure PSP discs and of
+Pulse PSP USA, PSP EU and PS2 EU, confidence 94 (a count of the disc data;
+`the_class_ids_agree_across_the_lineage`, `crates/vex/tests/vex_class_ground_truth.rs`):
+
+| Class | Pure (each disc) | Pulse (each pressing) |
+| --- | --- | --- |
+| `sea` | 3 nodes: Vineta K 2, Blue Ridge 1 | none |
+| `seareflect` | 5: Blue Ridge | none |
+| `seaweed` | 18: Vineta K | none |
+| `blob` | 8: Vineta K 3, Blue Ridge 3, Sinucit 1, Sebenco Climb 1 | none |
+
+So the mesh class walk skips nothing on Pulse. HD's 742 `.vex` files carry none of the four ids
+either (the class list `every_class_on_the_hd_disc_has_a_name` prints). 2048 and Omega draw their
+water through materials ([water.md](../rendering/water.md)); their `.vex` files were not counted.
+
+- **`sea`** is a mesh payload (head, bounding box at `+0x10` and `+0x20`, materials, batches).
+  Its box's `min y` is the height the sea's glint is measured from
+  ([water.md](../rendering/water.md), "Pure: the `sea` node"). Read by `oag_vex::sea`; the
+  geometry by the mesh reader. Confidence 90.
+- **`blob`** carries its own picture, no name and no entry in the texture block: `u16` width and
+  height at `+0x10`, bits per pixel at `+0x14`, level count at `+0x16`, the flags byte of a
+  `Texture` node at `+0x17` (bit 0: swizzled), the palette from `+0x20` (`4 << bits` bytes), then
+  the levels laid out as a `Texture` node's block. Base level and palette are byte-equal to what
+  the original's GE binds, confidence 90 on Vineta K and Blue Ridge's three. The one `blob` each
+  of Sinucit and Sebenco Climb is 128x64, 8 bits, one level; **what draws it is unread**. The
+  header's `+0x00` and `+0x04` to `+0x0f` are unread.
+- **`seareflect`, `seaweed`**: payloads decode with the mesh reader (`seareflect`) or are unread
+  (`seaweed`); neither is drawn by this engine and no pass of either was recorded.
+
 ## `Transform`: the scene hierarchy
 
 Class `0x6e`, 715 of `01_Track`'s nodes, payload **64 bytes**: a row-major 4x4
