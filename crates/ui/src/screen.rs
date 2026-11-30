@@ -476,6 +476,9 @@ pub struct Screen {
     /// screen on that disc is a descendant of it. Read here rather than in the
     /// menus so the value comes off the disc rather than out of a constant.
     pub clear: Option<u32>,
+    /// The `<Screen>`'s own `NavigationButtons` mask: which of the footer's prompts it shows
+    /// (`docs/architecture/menus.md`, the `NavigationButtons` census). `None` where unauthored.
+    pub navigation_buttons: Option<u8>,
 }
 
 impl Screen {
@@ -624,6 +627,9 @@ impl Screens {
         let mut screen = Screen {
             name: name.to_string(),
             kind: node.attr("type").map(str::to_string),
+            navigation_buttons: node
+                .attr("NavigationButtons")
+                .and_then(|mask| mask.trim().parse().ok()),
             path: path.clone(),
             ..Screen::default()
         };

@@ -126,7 +126,7 @@ pub(super) fn capture(
         &mut list,
         legend,
         // `Main Menu` authors `backward="none"`: its footer has no BACK prompt.
-        request != Request::Main,
+        oag_ui_screens::campaign::footer::Prompts::back(request != Request::Main),
         ticker,
         strings,
         font,

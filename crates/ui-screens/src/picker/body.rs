@@ -43,11 +43,22 @@ pub(super) fn body(
         .collect();
     let on_loyalty_row = |y: f32| loyalty_rows.iter().any(|row| (row - y).abs() < 1.0);
 
-    for fill in &screen.fills {
-        out.push(fade(
-            fill_draw(fill),
-            fade_in(fill.transition, picker.seconds()),
-        ));
+    // A half of the shared page authors its `Infogradient` strip after the name block, so it
+    // shades the team name, the livery and its arrows (`docs/ui/selection-screens.md`, "The
+    // original on two pads").
+    let strip = layout.split_half.and_then(|_| {
+        screen
+            .fills
+            .iter()
+            .position(|fill| fill.name.as_deref() == Some("Infogradient"))
+    });
+    let draw_fill = |fill: &oag_ui::screen::Fill| {
+        fade(fill_draw(fill), fade_in(fill.transition, picker.seconds()))
+    };
+    for (index, fill) in screen.fills.iter().enumerate() {
+        if strip != Some(index) {
+            out.push(draw_fill(fill));
+        }
     }
 
     let rating = match picker.selected().map(|entry| &entry.details) {
@@ -91,10 +102,8 @@ pub(super) fn body(
                 if variants == 0 || picker.fixed_livery() {
                     continue;
                 }
-                // Dim with nothing to cycle to, the way the capture shows a
-                // fresh profile's single livery.
                 if variants < 2 {
-                    color[3] *= 0.35;
+                    color[3] *= SINGLE_LIVERY_ARROW_ALPHA;
                 }
             }
             _ => {}
@@ -259,6 +268,18 @@ pub(super) fn body(
             alpha,
         ));
     }
+    if let Some(strip) = strip {
+        out.push(draw_fill(&screen.fills[strip]));
+        // The rule authored after the strip stays over it.
+        let covered = &screen.fills[strip];
+        let bottom = covered.y + covered.height.unwrap_or(0.0);
+        out.extend(
+            screen.fills[strip + 1..]
+                .iter()
+                .filter(|fill| fill.y < bottom && fill.y >= covered.y)
+                .map(draw_fill),
+        );
+    }
     // A seat that has confirmed on the shared split screen says so under its
     // craft, in the colour of the stat labels.
     if picker.is_locked() && !layout.ready.is_empty() {
@@ -275,6 +296,11 @@ pub(super) fn body(
     }
     out
 }
+
+/// The alpha of the `skin` arrows when the team has one livery: the original sets all four vertex
+/// colours of both to `0x1fffffff` (PSP `0x088ea08c`; the PS2 halves it to 15 of 128). See
+/// `docs/ghidra/functions/psp-pulse-usa/race-box-screens.md`.
+const SINGLE_LIVERY_ARROW_ALPHA: f32 = 0x1f as f32 / 255.0;
 
 /// The loyalty bar's drawn width in pixels, `FEScreen_SetStatBar`'s own
 /// `(scale * min(value, max)) / max` in integer arithmetic with `scale` 150
