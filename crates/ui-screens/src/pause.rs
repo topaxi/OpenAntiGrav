@@ -482,7 +482,8 @@ pub fn draw_list_for(
                 &mut body,
             ),
             Kind::Menu(n) => {
-                if let Some(draw) = menu_row_draw(screen, table, skin, n, entry, focus) {
+                let count = menu.page().entries.len();
+                if let Some(draw) = menu_row_draw(screen, table, skin, (n, count), entry, focus) {
                     body.push(draw);
                 }
             }
@@ -618,20 +619,20 @@ fn strip_draw(
     }
 }
 
-/// The line `n` of a `<Menu>` screen's rows: centred on the widget's `x`, the first row's middle
-/// at its `y`, each `pitch * scale` below the one before, white at the widget's colour for the
-/// row with the cursor and dimmed on the others as the cursor eases on and off them.
+/// The line `n` of the `count` rows of a `<Menu>` screen: centred on the widget's `x`, placed by
+/// [`menu_row_box`], white at the widget's colour for the row with the cursor and dimmed on the
+/// others as the cursor eases on and off them.
 fn menu_row_draw(
     screen: &PauseScreen,
     table: &PauseMenu,
     skin: &Skin,
-    n: usize,
+    (n, count): (usize, usize),
     entry: &Entry,
     focus: f32,
 ) -> Option<Draw> {
     let widget = screen.screen.screen.menu.as_ref()?;
     let rows = table.layout?.menu_rows?;
-    let (_, y, _) = menu_row_box(widget, &rows, n);
+    let (_, y, _) = menu_row_box(widget, &rows, n, count, disc_rows(screen, table));
     let top = if widget.middle {
         y - 0.5 * skin.line_height() * widget.scale
     } else {
@@ -656,14 +657,28 @@ fn menu_row_draw(
     Some(draw)
 }
 
-/// Where row `n` of a `<Menu>` stands: the widget's `x`, the row's middle `y` and its pitch.
+/// Where row `n` of the `count` rows of a `<Menu>` stands: the widget's `x`, the row's middle `y`
+/// and its pitch. The first row's middle is at the widget's `y` and each is `pitch * scale` below
+/// the one before; a page with more rows than the `authored` ones of the disc's screen starts
+/// higher by half of the extra rows, so the block stays centred where the disc's is and inside its
+/// band.
 fn menu_row_box(
     widget: &oag_ui::screen::Menu,
     rows: &oag_title::PauseMenuRows,
     n: usize,
+    count: usize,
+    authored: usize,
 ) -> (f32, f32, f32) {
     let pitch = rows.pitch * widget.scale;
-    (widget.x, widget.y + n as f32 * pitch, pitch)
+    let lift = count.saturating_sub(authored) as f32 * 0.5 * pitch;
+    (widget.x, widget.y - lift + n as f32 * pitch, pitch)
+}
+
+/// How many rows the disc authors on `screen`, as the title's table lists them.
+fn disc_rows(screen: &PauseScreen, table: &PauseMenu) -> usize {
+    table
+        .screen(screen.name())
+        .map_or(0, |disc| disc.rows.iter().filter(|row| !row.ours).count())
 }
 
 /// One `<Block>` as `Block_Render` draws it: the box (the authored width plus the focus growth
@@ -922,7 +937,13 @@ pub fn regions(screen: &PauseScreen, table: &PauseMenu, menu: &Menu, skin: &Skin
                 ) else {
                     continue;
                 };
-                let (_, y, pitch) = menu_row_box(widget, &rows, n);
+                let (_, y, pitch) = menu_row_box(
+                    widget,
+                    &rows,
+                    n,
+                    menu.page().entries.len(),
+                    disc_rows(screen, table),
+                );
                 let width = table.layout.map_or(0.0, |layout| layout.grid[0] as f32);
                 out.push(Region {
                     row: placed.row,

@@ -804,11 +804,13 @@ mod pure_screens {
         ticks 10; press cross; ticks 40; press cross; ticks 40; press cross; ticks 40; \
         press cross; ticks 40; until stage=race within 4000; ticks 400; ";
 
-    /// Pure's own words for the rows (`Continue`, `Restart`, `Quit`), with this project's PHOTO
-    /// MODE row after the first (the screen authors none).
+    /// Pure's own words for the rows (`Continue`, `Options`, `Restart`, `Quit`), with this
+    /// project's PHOTO MODE row after OPTIONS. The screen authors CONTINUE, RESTART and QUIT alone;
+    /// the others are this build's, so the pause lists what Pulse's does.
     fn rows_with_restart() -> Vec<(String, String)> {
         pairs(&[
             ("Continue", "back"),
+            ("Options", "submenu"),
             ("PHOTO MODE", "photo_mode"),
             ("Restart", "restart_race"),
             ("Quit", "quit_race"),
@@ -838,8 +840,8 @@ mod pure_screens {
         assert_eq!(rows(&zone), rows_with_restart(), "zone");
     }
 
-    /// A compare shot leaves out this project's PHOTO MODE row (`--original-menu`): the pause
-    /// screen is then the disc's three rows, as `scripts/pure-pause.drive` draws it.
+    /// A compare shot (`--original-menu`) leaves out this project's OPTIONS and PHOTO MODE rows:
+    /// the pause screen is then the disc's three rows, as `scripts/pure-pause.drive` draws it.
     #[test]
     #[ignore = "needs a disc image in data/images/"]
     fn original_menu_leaves_photo_mode_out_of_the_pause_screen() {
@@ -872,6 +874,7 @@ mod pure_screens {
             rows(&run),
             pairs(&[
                 ("Continue", "back"),
+                ("Options", "submenu"),
                 ("PHOTO MODE", "photo_mode"),
                 ("Quit", "quit_race")
             ])
@@ -895,6 +898,7 @@ mod pure_screens {
             rows(&run),
             pairs(&[
                 ("Continue", "back"),
+                ("Options", "submenu"),
                 ("PHOTO MODE", "photo_mode"),
                 ("Restart", "restart_race"),
                 ("End Session", "quit_race")
@@ -912,7 +916,7 @@ mod pure_screens {
 
     /// One game run per row, each its own test: START and CONTINUE resume, CIRCLE on the root
     /// does nothing, RESTART starts the race again, QUIT leaves for the main page and PHOTO MODE
-    /// opens from the screen.
+    /// opens from the screen. OPTIONS opens this build's page and TRIANGLE, Pure's own back, returns.
     fn the_race_paused(tag: &str, then: &str) -> Run {
         let race = to_the_race("single_race");
         run_pure(tag, &format!("{race} {OPEN} {then}"))
@@ -940,7 +944,8 @@ mod pure_screens {
         }
         let circle = the_race_paused(
             "circle",
-            "press circle; ticks 20; expect stage=menu page=pause",
+            "press circle; ticks 20; expect stage=menu page=pause; press triangle; ticks 20; \
+             expect stage=menu page=pause",
         );
         assert_eq!(rows(&circle), rows_with_restart(), "CIRCLE does nothing");
     }
@@ -977,6 +982,87 @@ mod pure_screens {
             "select pause_quit; press cross; until stage=menu; expect page=main",
         );
         assert_eq!(quit.states.last().expect("a state")["screen"]["id"], "main");
+    }
+
+    #[test]
+    #[ignore = "needs a disc image in data/images/"]
+    fn options_opens_from_the_pause_screen_and_triangle_returns_by_pad() {
+        if pure().is_none() {
+            return;
+        }
+        let run = the_race_paused(
+            "options",
+            "select pause_options; press cross; ticks 5; expect page=options; press triangle; \
+             ticks 5; expect page=pause; press start; until stage=race; ticks 30",
+        );
+        assert_eq!(run.states.last().expect("a state")["stage"], "race");
+    }
+
+    /// The pointer opens OPTIONS on the row's own place: the second of the five rows of
+    /// `InGame Main Menu` (its middle at the grid's y 106, the block lifted one pitch), three
+    /// window pixels to the grid unit.
+    #[test]
+    #[ignore = "needs a disc image in data/images/"]
+    fn options_opens_from_the_pause_screen_by_pointer() {
+        if pure().is_none() {
+            return;
+        }
+        let run = the_race_paused(
+            "options-pointer",
+            "draw; mouse 720 318; click; ticks 5; expect page=options",
+        );
+        assert_eq!(
+            run.states.last().expect("a state")["screen"]["id"],
+            "options"
+        );
+    }
+
+    /// Pure's pause screen tints nothing but its own band, so the OPTIONS page opened from it takes
+    /// a tint of its own over the whole race: the sky above the band, bright on the pause screen,
+    /// is dimmed on the options page.
+    #[test]
+    #[ignore = "needs a disc image in data/images/ and a GPU adapter"]
+    fn the_options_page_opened_from_the_pause_screen_is_tinted() {
+        let Some(image) = pure() else { return };
+        let shots = oag_testdata::scratch::dir("pause-shots");
+        let _ = run_into(
+            &shots,
+            &image,
+            "pure-options-tint",
+            &format!(
+                "{} {OPEN} ticks 30; draw; screenshot SHOTS/pure-pause.png; \
+                 select pause_options; press cross; ticks 60; draw; \
+                 screenshot SHOTS/pure-options.png",
+                to_the_race("single_race")
+            ),
+            &[],
+        );
+        // The mean of a patch of sky to the right of the rows and above the band (grid x 200 to
+        // 460, y 40 to 70).
+        let sky = |name: &str| {
+            let png = oag_texture::replacer::decode_png(
+                &std::fs::read(shots.join(name)).expect("the screenshot"),
+            )
+            .expect("a PNG");
+            let scale = png.width as usize / 480;
+            let (mut sum, mut count) = (0u64, 0u64);
+            for y in 40 * scale..70 * scale {
+                for x in 200 * scale..460 * scale {
+                    let at = (y * png.width as usize + x) * 4;
+                    sum += png.rgba[at..at + 3]
+                        .iter()
+                        .map(|c| u64::from(*c))
+                        .sum::<u64>();
+                    count += 3;
+                }
+            }
+            sum as f64 / count as f64
+        };
+        let (paused, options) = (sky("pure-pause.png"), sky("pure-options.png"));
+        assert!(
+            options < 0.5 * paused,
+            "the options page's sky is {options:.1}, the pause screen's {paused:.1}"
+        );
     }
 
     #[test]
