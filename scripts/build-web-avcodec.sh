@@ -75,18 +75,19 @@ fetch() { # url sha256 file
 }
 
 sdk=$wasi/wasi-sdk-$wasi_version-$wasi_host
-if [[ ! -x $sdk/bin/clang || ! -f $sdk/share/wasi-sysroot/lib/wasm32-wasip1/libc.a ]]; then
+if [[ ! -x $sdk/bin/clang || ! -f $sdk/share/wasi-sysroot/lib/wasm32-wasip1/libc.a || ! -e $sdk/lib/libedit.so.0 ]]; then
   fetch "$wasi_url/wasi-sdk-$wasi_version-$wasi_host.tar.gz" "$wasi_sha" "$wasi/sdk.tar.gz"
   rm -rf "$sdk"
   # The compiler, linker and archiver with the libraries they load, the
   # builtins, and the one target's sysroot: 236 MB of the release's whole.
+  # libLLVM loads libedit.so.0, which the release ships and Ubuntu does not.
   p=wasi-sdk-$wasi_version-$wasi_host
   wild=(--wildcards)
   [[ $(uname -s) == Darwin ]] && wild=()  # bsdtar matches patterns unasked
   tar xzf "$wasi/sdk.tar.gz" -C "$wasi" "${wild[@]}" \
     "$p/bin/clang" "$p/bin/clang-[0-9]*" "$p/bin/clang.cfg" "$p/bin/wasm-ld" "$p/bin/lld" \
     "$p/bin/llvm-ar" "$p/bin/llvm-ranlib" "$p/bin/llvm-nm" "$p/lib/libLLVM*" "$p/lib/libclang-cpp*" \
-    "$p/lib/libxml2*" "$p/lib/clang" "$p/share/wasi-sysroot/include/wasm32-wasip1" \
+    "$p/lib/libxml2*" "$p/lib/libedit.so*" "$p/lib/clang" "$p/share/wasi-sysroot/include/wasm32-wasip1" \
     "$p/share/wasi-sysroot/lib/wasm32-wasip1"
   rm -f "$wasi/sdk.tar.gz"
 fi
