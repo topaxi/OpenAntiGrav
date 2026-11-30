@@ -1,7 +1,7 @@
 //! A mod's `[effects]` with an `as` at the composition root: what an enabled mod hands every
 //! later load, what it does to the LAN fingerprint, and its ADDS line
 //! (`docs/tools/mods.md`, "Effects that take over a trigger"). The official
-//! `oag.own-rockets` is the mod read; it skips when the official-mods submodule is not
+//! `oag.rocket-fx` is the mod read; it skips when the official-mods submodule is not
 //! checked out.
 
 use std::path::{Path, PathBuf};
@@ -12,7 +12,7 @@ use oag_title::Trigger;
 
 fn official() -> Option<PathBuf> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/mods/official");
-    if dir.join("own-rockets/oag-mod.toml").is_file() {
+    if dir.join("rocket-fx/oag-mod.toml").is_file() {
         Some(dir)
     } else {
         eprintln!("skipped: the official-mods submodule is not checked out");
@@ -20,11 +20,11 @@ fn official() -> Option<PathBuf> {
     }
 }
 
-/// The mods under `base`, `oag.own-rockets` turned on when `on`.
+/// The mods under `base`, `oag.rocket-fx` turned on when `on`.
 fn load(base: &Path, on: bool) -> Mods {
     let mut switches = settings::Mods::default();
     if on {
-        switches.enabled.insert("oag.own-rockets".to_string());
+        switches.enabled.insert("oag.rocket-fx".to_string());
     }
     Mods::load_from(&[base.to_path_buf()], &switches).unwrap()
 }
@@ -38,7 +38,7 @@ fn claims(mods: &Mods, title: &oag_title::Title, platform: oag_assets::Platform)
     layering
         .effect_claims(title, platform)
         .iter()
-        .filter(|claim| claim.mod_id == "oag.own-rockets")
+        .filter(|claim| claim.mod_id == "oag.rocket-fx")
         .map(|claim| claim.trigger)
         .collect()
 }
@@ -53,7 +53,7 @@ fn it_starts_off_and_takes_the_three_rocket_triggers_of_pulse_and_pure_when_on()
         Trigger::CraftBlast,
     ];
     let default = Mods::load_from(std::slice::from_ref(&dir), &settings::Mods::default()).unwrap();
-    assert!(default.is_disabled("oag.own-rockets"), "it ships off");
+    assert!(default.is_disabled("oag.rocket-fx"), "it ships off");
     assert!(claims(&default, oag_pulse::TITLE, Psp).is_empty());
     let on = load(&dir, true);
     for (title, platform) in [
@@ -70,7 +70,7 @@ fn it_starts_off_and_takes_the_three_rocket_triggers_of_pulse_and_pure_when_on()
     let enabled = on.for_loads().enabled;
     let effects = &enabled
         .iter()
-        .find(|m| m.id == "oag.own-rockets")
+        .find(|m| m.id == "oag.rocket-fx")
         .expect("on")
         .effects;
     assert_eq!(effects.len(), 3);
@@ -97,7 +97,7 @@ fn it_counts_for_nothing_in_the_lan_fingerprint_and_a_network_race_keeps_it() {
     let layering = load(&dir, true)
         .race_layering("Wipeout Pulse", &[])
         .unwrap();
-    assert!(layering.enabled.iter().any(|m| m.id == "oag.own-rockets"));
+    assert!(layering.enabled.iter().any(|m| m.id == "oag.rocket-fx"));
 }
 
 #[test]
@@ -112,7 +112,7 @@ fn its_adds_line_says_effects_on_pulse_and_hd_does_not_list_it() {
         let built = load(&dir, on)
             .build(oag_ui::menu::BUILT_IN, None, Some(target))
             .unwrap();
-        let listing = built.listing.iter().find(|m| m.id == "oag.own-rockets");
+        let listing = built.listing.iter().find(|m| m.id == "oag.rocket-fx");
         listing.map(|m| m.rows.clone())
     };
     assert_eq!(

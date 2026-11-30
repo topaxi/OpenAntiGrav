@@ -1903,7 +1903,7 @@ nothing from another disc, so it has no lender: `menu::Definition::drop_unavaila
 on a title whose `oag_title::Looks::own_shield` rule is unread (HD, 2048, Omega draw the HD-style shield
 themselves), leaving it on Pulse and Pure.
 
-The rocket effect of ours has no row: it is the official mod `oag.own-rockets` on the MODS page
+The rocket effect of ours has no row: it is the official mod `oag.rocket-fx` on the MODS page
 ([`own-rockets.md`](../rendering/own-rockets.md)).
 
 A row can also be **warned** rather than greyed, which is a different thing and

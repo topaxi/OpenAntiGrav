@@ -1,6 +1,6 @@
 # Our own rocket effect for Pulse and Pure
 
-An opt-in extra of this project's, **not the original's**: the official mod `oag.own-rockets` (**Own Rockets**,
+An opt-in extra of this project's, **not the original's**: the official mod `oag.rocket-fx` (**Smoke Trail Rockets**,
 MODS page, off by default, takes effect the next race) plays a rocket effect of ours in place of the flare and the
 blasts Pulse's or Pure's disc authors. It is a sanctioned exception to "never invent what the assets author": the
 effect is authored here and reads **no byte from any disc**, so it works with only a Pulse or Pure disc present.
@@ -65,7 +65,7 @@ flat puffs for smoke and fire, as its own `.pob` sprites are. Nothing of HD's is
 
 Captures: `oag-game <image> --race --mode single_race --give rocket --no-audio --size 960x544 --input-script F
 --ticks T --screenshot out.png`, `F` holding `cross` and pressing `square` on ticks 420 and 421 (the volley leaves
-at tick 422), a settings file with `[mods] enabled = ["oag.own-rockets"]` for "on" (the captures below the table
+at tick 422), a settings file with `[mods] enabled = ["oag.rocket-fx"]` for "on" (the captures below the table
 were first taken with the setting this mod replaced). Pulse USA is Talon's Junction, Pure USA
 its default circuit, both from the back of the grid, so the volley meets the wall or the pack about a second later.
 

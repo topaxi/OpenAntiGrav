@@ -50,7 +50,7 @@ texture = "fx/glow.png"  # optional: a PNG or `.oagmask` of the mod, or a disc t
 # none draws the soft round default
 ```
 
-`speed` is signed: a negative centre throws a particle against the cone axis (the Own Rockets mod lays
+`speed` is signed: a negative centre throws a particle against the cone axis (the Smoke Trail Rockets mod lays
 its trail that way, [own-rockets.md](../rendering/own-rockets.md)).
 
 Ranges are the loader's (`parametric.rs`); the schema carries the shape. A file that fails to
