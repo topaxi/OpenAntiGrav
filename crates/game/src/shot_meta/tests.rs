@@ -40,7 +40,7 @@ fn meta() -> Meta {
         },
         reproduce: Reproduce {
             exact: "oag-game --from-png <this file>".into(),
-            flags: flags(&race, Some(&camera), Some(&craft), None, (2, 2)),
+            flags: flags(&race, Some(&camera), Some(&craft), None, None, (2, 2)),
         },
         race: Some(race),
         camera: Some(camera),
@@ -90,6 +90,7 @@ fn a_sheared_cameras_shape_is_recorded_and_flagged() {
     let flags = flags(
         &meta().race.expect("a race"),
         Some(&camera),
+        None,
         None,
         None,
         (480, 272),
@@ -214,8 +215,19 @@ fn the_picture_flag_round_trips_and_a_bad_one_is_refused() {
     assert!(Picture::from_flag("exposure=x").is_err());
     assert!(Picture::from_flag("brightness=4").is_err());
     let race = Race::default();
-    assert!(flags(&race, None, None, Some(&picture), (2, 2)).contains(&"--picture".to_string()));
-    assert!(!flags(&race, None, None, None, (2, 2)).contains(&"--picture".to_string()));
+    assert!(
+        flags(&race, None, None, Some(&picture), None, (2, 2)).contains(&"--picture".to_string())
+    );
+    assert!(!flags(&race, None, None, None, None, (2, 2)).contains(&"--picture".to_string()));
+}
+
+#[test]
+fn a_shot_taken_with_the_hud_off_names_no_hud_in_its_flags() {
+    let race = meta().race.expect("a race");
+    let has = |hud| flags(&race, None, None, None, hud, (2, 2)).contains(&"--no-hud".to_string());
+    assert!(has(Some(false)));
+    assert!(!has(Some(true)));
+    assert!(!has(None));
 }
 
 #[test]
