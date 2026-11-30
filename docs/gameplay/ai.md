@@ -2193,6 +2193,17 @@ ticks, 11 laps, per-lap shield 81.7 and end-of-run shield 74.9 before and after 
 `race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round` (no opponents)
 is all twelve clean before and after.
 
+### Chenghou Project: a slow craft falls off the start-line crest
+
+Found 2026-11-30 (`ai-shield-fire`) in `pure_original_ai_ground_truth::the_field_finishes_chenghou_project`
+(Pure USA, Venom, seed 1, the original driver). Once opponents raise a held Shield the field differs,
+and slot 6 enters a loop in lap 3: from tick 11363 to 14219 it is rescued seven times, one every
+~475 ticks. Each time it climbs past the start line at speed ~60 (Venom cruises far faster) holding
+a Disruptor, crests at line index ~0 to 30 (`y` about 79), drops off at ~70 (`y` 15, speed 112 to
+114) and is put back at ~3124, behind the climb, so it repeats. No Shield runs on it. On main the
+same craft respawns twice. Why it is that slow up the climb, and why the rescue point re-feeds the
+same fall, is not read. The test allows the seven until it is fixed.
+
 ### The Turbo gate reads the plan
 
 **The original's AI has no Turbo gate**: `WeaponAi_ScoreTurbo`,
