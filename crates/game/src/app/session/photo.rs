@@ -166,6 +166,8 @@ impl super::Session {
         if self.photo.is_some()
             || !matches!(self.stack.top(), Stage::Race(stage) if fits(stage))
             || active.pose_view
+            // A photo's run-up stands between its first tick and its shot.
+            || active.viewer.opening()
         {
             return;
         }

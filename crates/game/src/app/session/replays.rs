@@ -913,13 +913,7 @@ impl Session {
             self.leave_viewer();
             return;
         }
-        // Not while it opens: a photo's run-up is between its first tick and its shot.
-        if (asked.photo || asked.free_camera)
-            && !self
-                .viewer
-                .as_mut()
-                .is_some_and(|active| active.viewer.opening())
-        {
+        if asked.photo || asked.free_camera {
             self.open_photo_from_viewer_with(asked.free_camera);
             return;
         }
