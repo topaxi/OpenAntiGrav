@@ -319,3 +319,32 @@ fn the_detonator_hull_handling_and_object_entries_resolve() {
         assert!(archives.read_name(entry).is_ok(), "{entry}");
     }
 }
+
+/// Omega carries 2048's `SP.xml` weapon sets, and its `EliminatorWeapons` is `0x7A7`, HD's
+/// Eliminator mask, whose roster this title takes
+/// (`docs/ghidra/functions/ps3-hdfury-eu/pickup-draw.md`, "Cross-title").
+#[test]
+#[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
+fn the_eliminator_weapon_set_is_hds_eliminator_mask() {
+    let Some(source) = source() else { return };
+    let mut archives = oag_omega::open(&source).expect("open the omega source");
+    let bytes = archives
+        .read_name(oag_2048::campaign::SP_XML)
+        .expect("read SP.xml");
+    let doc = oag_tables::mjolnir::parse(&String::from_utf8(bytes).expect("UTF-8"));
+    let sets = oag_tables::mjolnir::campaign::weapon_sets(&doc);
+    assert_eq!(sets.len(), 20);
+    let eliminator = sets
+        .iter()
+        .find(|set| set.name == "EliminatorWeapons")
+        .expect("SP.xml names EliminatorWeapons");
+    assert_eq!(eliminator.available_bits, Some(0x7a7));
+    assert_eq!(
+        eliminator.allowed_weapons(),
+        oag_omega::TITLE
+            .pickup_roster
+            .expect("Omega's roster")
+            .value
+            .eliminator
+    );
+}

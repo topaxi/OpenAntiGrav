@@ -618,25 +618,45 @@ fn an_order_with_no_disallowed_weight_changes_nothing() {
     assert_eq!(sequence(Some(&order)), sequence(None));
 }
 
-/// A roll that runs off the end of the order without meeting an allowed weapon is rolled again.
+/// A roll that runs off the end of the order without meeting an allowed weapon is rolled again,
+/// and a person's pad still grants once the retries are spent: a one-weapon set whose weapon sits
+/// early in the order, held last time, as a 2048 event's "Cannons Only" does.
 #[test]
 fn a_roll_off_the_end_of_the_order_is_rolled_again() {
-    let odds = table(&[(Weapon::Rocket, 1.0, 1.0), (Weapon::Repulser, 1.0, 1.0)]);
+    let odds = table(&[(Weapon::Rocket, 1.0, 1.0), (Weapon::Repulser, 20.0, 20.0)]);
     let allowed = [Weapon::Rocket];
     let order = [Weapon::Rocket, Weapon::Repulser];
     let mut rng = Rng::new(11);
-    for _ in 0..500 {
+    for last in [None, Some(Weapon::Rocket)] {
+        for _ in 0..500 {
+            assert_eq!(
+                draw(
+                    &mut rng,
+                    &odds,
+                    Driver::HUMAN_UNPLACED,
+                    last,
+                    Some(&allowed),
+                    Some(&order),
+                    &[]
+                ),
+                Some(Weapon::Rocket),
+                "last {last:?}"
+            );
+        }
+    }
+}
+
+/// With no roster order, as on a title with no roster, a draw nothing weighs grants nothing and
+/// takes no roll: the walk past the end of an order is not there to be rolled again.
+#[test]
+fn a_draw_with_no_order_that_grants_nothing_takes_no_roll() {
+    let odds = table(&[(Weapon::Rocket, 1.0, 1.0)]);
+    for driver in [Driver::HUMAN_UNPLACED, Driver::Ai] {
+        let mut rng = Rng::new(5);
         assert_eq!(
-            draw(
-                &mut rng,
-                &odds,
-                Driver::HUMAN_UNPLACED,
-                None,
-                Some(&allowed),
-                Some(&order),
-                &[]
-            ),
-            Some(Weapon::Rocket)
+            draw(&mut rng, &odds, driver, None, Some(&[]), None, &[]),
+            None
         );
+        assert_eq!(rng, Rng::new(5), "{driver:?}");
     }
 }

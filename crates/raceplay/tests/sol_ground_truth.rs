@@ -108,12 +108,22 @@ fn every_grid_slot_has_ground_under_it_on_omega() {
 /// The window a field gets to lap in.
 const FIELD_TICKS: u32 = 12_000;
 
-/// A field of seven opponents at VENOM with slot 0 sitting out: each craft's
-/// respawns and flying laps (a lap begun over the line, not off the grid).
-/// Stops once every craft has a flying lap, unless `OAG_SWEEP` asks for the
-/// whole window's respawn counts (`OAG_SWEEP_CAUSES`: each respawn's cause and
-/// line index too).
-fn field(title: &str, level: oag_ai::Difficulty) -> Option<(Vec<u32>, Vec<u32>, u32)> {
+/// What a field of seven did in the window, a value per opponent.
+struct Field {
+    respawns: Vec<u32>,
+    /// Laps begun over the line, not off the grid.
+    flying: Vec<u32>,
+    /// Destroyed by the other craft's weapons: the shield emptied and walls took less than
+    /// half of what it started with. A destroyed craft stays down in a single race, so it
+    /// laps no more, which says nothing about the gap.
+    shot_down: Vec<bool>,
+    ticks: u32,
+}
+
+/// A field of seven opponents at VENOM with slot 0 sitting out. Stops once every craft has a
+/// flying lap, unless `OAG_SWEEP` asks for the whole window's respawn counts
+/// (`OAG_SWEEP_CAUSES`: each respawn's cause and line index too).
+fn field(title: &str, level: oag_ai::Difficulty) -> Option<Field> {
     let (source, track) = source(title)?;
     let loaded = race::load_sim(&race::Options {
         source: source.display().to_string(),
@@ -138,6 +148,9 @@ fn field(title: &str, level: oag_ai::Difficulty) -> Option<(Vec<u32>, Vec<u32>, 
         .collect();
     let mut flying = vec![0u32; count];
     let mut respawns = vec![0u32; count];
+    let started: Vec<f32> = (0..count)
+        .map(|slot| race.core.sim.world.ships[slot].physics.shield)
+        .collect();
     let mut ticks = 0;
     for tick in 0..FIELD_TICKS {
         race.tick(&oag_gameplay::PlayerInputs::none());
@@ -162,21 +175,47 @@ fn field(title: &str, level: oag_ai::Difficulty) -> Option<(Vec<u32>, Vec<u32>, 
             break;
         }
     }
-    Some((respawns[1..].to_vec(), flying[1..].to_vec(), ticks))
+    let shot_down = (1..count)
+        .map(|slot| {
+            race.core.sim.world.ships[slot].physics.shield <= 0.0
+                && race.core.sim.wall_shield_charged_of(slot) < started[slot] / 2.0
+        })
+        .collect();
+    Some(Field {
+        respawns: respawns[1..].to_vec(),
+        flying: flying[1..].to_vec(),
+        shot_down,
+        ticks,
+    })
 }
 
 fn a_field_of_seven_laps(title: &str, level: oag_ai::Difficulty) {
-    let Some((respawns, flying, ticks)) = field(title, level) else {
+    let Some(Field {
+        respawns,
+        flying,
+        shot_down,
+        ticks,
+    }) = field(title, level)
+    else {
         return;
     };
     println!(
         "{title} sol VENOM {level:?}: respawns per craft {respawns:?}, flying laps per craft \
-         {flying:?}, {ticks} ticks"
+         {flying:?}, shot down {shot_down:?}, {ticks} ticks"
     );
     assert!(
-        flying.iter().all(|&laps| laps > 0),
+        flying
+            .iter()
+            .zip(&shot_down)
+            .all(|(&laps, &shot_down)| laps > 0 || shot_down),
         "{title} sol {level:?}: a craft has no flying lap in {FIELD_TICKS} ticks: flying laps \
-         {flying:?}, respawns {respawns:?}"
+         {flying:?}, shot down {shot_down:?}, respawns {respawns:?}"
+    );
+    // Chosen: a field mostly shot down would leave too few craft to say anything about the gap.
+    let survivors = shot_down.iter().filter(|&&shot_down| !shot_down).count();
+    assert!(
+        survivors >= 6,
+        "{title} sol {level:?}: only {survivors} of 7 craft survived: {shot_down:?}"
     );
 }
 

@@ -167,11 +167,12 @@ arm (`0x001597d0`) writes Pulse's raw `(ride point - start) / dt`, not the paral
 - **2048: checked, applies, not wired** for "no Shuriken is built" (confidence 55, a census, not a
   read of its weapon manager). The 1.04 executable's code references 25 of its 29
   `Backend/Weapons/*.cpp` tags through `movw`/`movt`; the four it does not are `Shuriken.cpp`,
-  `ShurikenManager.cpp`, `Repulser.cpp` and `RepulserManager.cpp`.
+  `ShurikenManager.cpp`, `Repulser.cpp` and `RepulserManager.cpp`. Ours grants neither on 2048, by
+  lineage ([pickup-draw.md](pickup-draw.md#cross-title)).
 - **Omega: checked, applies, not wired** (confidence 60, a census). The 1.07 executable carries a
   `Backend\Weapons\*Manager.cpp` tag for every manager 2048's code references (Bomb, Cannon, EMP,
   LeachBeam, LightBarrier, Mine, Missile, Plasma, Quake, Rocket) and none for the Shuriken's or the
   Repulser's. It also lacks `Bomb.cpp` and `BaseMine.cpp` while throwing bombs, so a missing class
   tag alone proves nothing there. Shuriken names for the stats parser, effects, cues and rumble are
-  still in it.
+  still in it. Ours grants neither on Omega, by lineage ([pickup-draw.md](pickup-draw.md#cross-title)).
 - The Missile's open-air arm on 2048 and Omega: not read; both keep Pulse's fall, as HD does.

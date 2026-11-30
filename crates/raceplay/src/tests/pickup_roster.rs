@@ -284,3 +284,30 @@ fn the_cannon_leaves_the_draws_at_two_held() {
         "one Cannon held, then two: {granted:?}"
     );
 }
+
+/// Exclusions never take out everything the mode allows: a 2048 event's one-weapon set keeps
+/// granting while the field holds its limit, where the pads would otherwise fall silent.
+#[test]
+fn an_exclusion_never_empties_a_one_weapon_set() {
+    let mut race = on_roster(
+        three_on_a_pad(only_odds("Cannon"), Some(Weapon::Cannon)),
+        excluding(Weapon::Cannon),
+    );
+    race.core.sim.allowed_weapons = Arc::from([Weapon::Cannon]);
+    race.tick(&PlayerInputs::none());
+    for slot in 0..2 {
+        assert_eq!(
+            race.core.sim.world.ships[slot].pickup.weapon,
+            Some(Weapon::Cannon),
+            "slot {slot}"
+        );
+    }
+}
+
+/// Pulse and Pure carry no roster, so their draws have no order, no exclusion and no AI rule of
+/// HD's: nothing 2048 and Omega take from HD reaches them.
+#[test]
+fn pulse_and_pure_carry_no_pickup_roster() {
+    assert!(oag_pulse::TITLE.pickup_roster.is_none(), "Pulse");
+    assert!(oag_pure::TITLE.pickup_roster.is_none(), "Pure");
+}

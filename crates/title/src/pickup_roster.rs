@@ -16,7 +16,9 @@ pub struct PickupRoster {
     pub eliminator: &'static [Weapon],
     /// The order a **person's** roll walks. A weapon the mode disables keeps its weight in the
     /// roll, and a roll landing on it passes to the next enabled weapon in this order. An AI
-    /// draw leaves disabled weapons out of the roll instead.
+    /// draw leaves disabled weapons out of the roll instead. A walk that runs off the end is
+    /// rolled again (`docs/ghidra/functions/ps3-hdfury-eu/pickup-draw.md`, "The person's
+    /// draw"); a title with no roster has no order to run off.
     pub player_order: &'static [Weapon],
     /// Whether an AI driver's draw rolls again on a grant equal to its previous one. A person's
     /// always does.

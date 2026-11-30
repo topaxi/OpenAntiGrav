@@ -401,7 +401,7 @@ impl SimRace {
             _ => self.sim.world.ships[slot].pickup.last,
         };
         // HD's one-live exclusions (`docs/ghidra/functions/ps3-hdfury-eu/pickup-draw.md`).
-        let excluded: Vec<oag_tables::weapons::Weapon> = roster
+        let mut excluded: Vec<oag_tables::weapons::Weapon> = roster
             .map_or(&[][..], |roster| roster.exclusions)
             .iter()
             .filter(|exclusion| {
@@ -409,6 +409,13 @@ impl SimRace {
             })
             .map(|exclusion| exclusion.weapon)
             .collect();
+        // They never take out all the mode allows. No roster of HD's can be emptied by them;
+        // a 2048 event's one- or two-weapon set can, and its pads would fall silent
+        // (chosen: `docs/ghidra/functions/ps3-hdfury-eu/pickup-draw.md`, "Cross-title").
+        let allowed_list = &self.sim.allowed_weapons;
+        if !allowed_list.is_empty() && allowed_list.iter().all(|w| excluded.contains(w)) {
+            excluded.clear();
+        }
         // The title's pickup roster for this mode, or a 2048 event's weapon set; `None`
         // with neither - the same "empty is no restriction" reading
         // `SimSetup::allowed_weapons`'s own doc comment gives. AI slots are gated

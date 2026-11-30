@@ -186,8 +186,9 @@ pub struct Title {
     /// [`weapon_pad::WeaponPadGlow`]: HD overwrites the material's authored value
     /// with a per-pad cycle, every other title keeps it.
     pub weapon_pad_glow: &'static weapon_pad::WeaponPadGlow,
-    /// Which pickups the executable's draw may grant in each mode, or `None` where its gate has
-    /// not been read: the draw is then the weapon table's alone. See
+    /// Which pickups the executable's draw may grant in each mode, read on this title or taken
+    /// from the one it inherits from, or `None` where neither: the draw is then the weapon
+    /// table's alone. See
     /// [`pickup_roster::PickupRoster`].
     pub pickup_roster: Option<pre_race::Sourced<pickup_roster::PickupRoster>>,
     /// Which of the ways a craft is put back this title has. See [`recovery::ResetEnables`].

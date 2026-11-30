@@ -238,7 +238,14 @@ fn a_named_weapon_set_decodes_to_what_its_own_name_says() {
             Weapon::Mine,
         ]
     );
-    // 1959 = every bit except Turbo (3), Shield (4) and Autopilot (6).
+    // 1959 = every bit except Turbo (3), Shield (4) and Autopilot (6): `0x7A7`, the mask HD
+    // resets its own to for an Eliminator, whose roster this title takes
+    // (`docs/ghidra/functions/ps3-hdfury-eu/pickup-draw.md`, "Cross-title").
+    assert_eq!(named("EliminatorWeapons").available_bits, Some(0x7a7));
+    assert_eq!(
+        named("EliminatorWeapons").allowed_weapons(),
+        oag_hd::pickups::ROSTER.eliminator
+    );
     assert_eq!(
         named("EliminatorWeapons").allowed_weapons(),
         vec![
