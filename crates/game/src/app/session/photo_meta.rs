@@ -36,6 +36,7 @@ impl Pending {
                 self.meta.camera.as_ref(),
                 self.meta.craft.as_ref(),
                 self.meta.picture.as_ref(),
+                self.meta.shot.hud,
                 (width, height),
             );
         }
@@ -164,6 +165,7 @@ impl Session {
                 tick,
                 state_hash: shot_meta::hex(hash),
                 source: source.to_string(),
+                hud: race.photo().map(oag_raceplay::photo::Photo::hud),
                 stream: record.is_some(),
                 no_stream_because: why.to_string(),
                 ..shot_meta::Shot::default()
