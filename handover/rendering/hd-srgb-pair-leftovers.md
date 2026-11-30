@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [hd, omega]
-updated: 2026-11-14
-summary: "HD's and Omega's texel decodes are sRGB (wired) and the CPU encodes follow; left: the adaptation's encode"
+updated: 2026-11-30
+summary: "HD's and Omega's sRGB decode and CPU encodes are wired; left: the adaptation's encode and per-circuit spread"
 difficulty: easy (60)
 ---
 
@@ -14,17 +14,13 @@ lane measured and did not ship:
 
 ## Open
 
-1. ~~Omega decodes its sRGB GNF texels with a `2.2` power~~ landed 2026-11-14 (`docs/rendering/hd-track-tone.md`,
-   "Omega's texels decode with the sRGB curve"): every Omega race pair's mean grey fell or held.
-2. **The adaptation's encode** in `hd_bloom.wesl` `fs_reduce_first` is the `2.2` power; the bytes the
+1. **The adaptation's encode** in `hd_bloom.wesl` `fs_reduce_first` is the `2.2` power; the bytes the
    original averages are sRGB. Swapped: Anulpha mean grey 3.79 to 4.09 with its mean bias moving
    toward zero. Read the original's adapted value (`FunkLayer + 0x25c`) beside ours' on one frame
    before choosing.
-3. ~~Three CPU-side power encodes~~ landed 2026-11-13: they take `SceneStore::texel_encode`
-   (`docs/rendering/hd-track-tone.md`, "Left, named").
-4. **Per-circuit spread that is left**: Metropia +1.9, +2.3, +1.0, Sebenco +1.8, +1.0, -0.8,
+2. **Per-circuit spread that is left**: Metropia +1.9, +2.3, +1.0, Sebenco +1.8, +1.0, -0.8,
    Moa Therma -0.7, -1.1, -0.9 (stddev bias, ours minus theirs).
 
 ## Next Steps
 
-1. Item 2: one RPCS3 pause with the PPU readback and the scene dump, then one shader line.
+1. Item 1: one RPCS3 pause with the PPU readback and the scene dump, then one shader line.
