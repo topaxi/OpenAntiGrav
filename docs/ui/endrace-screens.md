@@ -426,7 +426,7 @@ leg; a Zone or Speed Lap campaign cell run again after leaving the race for its 
 | Widget positions, idstrings, per-mode option list | Measured, per `docs/formats/endrace-screens.md`'s own table | direct XML/decompile read |
 | The totals-row highlight's own position | **Chosen** | no decompile of the row-highlight positioning; matched to the row visually |
 | Medal-earned trophy placement/size | Measured camera law, cross-checked against `MedalImg` | see "The trophy" above; its first-frame hold is chosen |
-| `MedalImg` under an earned trophy | **Not drawn either way** | confidence 55, undetermined |
+| `MedalImg` under an earned trophy | **Not drawn**, as the original | confidence 80, a live gold run on 2026-09-30 (see the widget table above) |
 | Loyalty award/total (the numbers) | Measured, confidence 95/90 | `Race_ComputeLoyaltyAward`/`Loyalty_AccumulateTotal`, confirmed on two live Time Trial races - `docs/ghidra/functions/psp-pulse-usa/endrace-screens.md` |
 | Loyalty award/total, `SingleRace`/`Zone`/`Eliminator` branches | Decompiled, **not independently live-verified** | same page's own "Still open"; drawn under the same law regardless |
 | `SingleRace`'s own difficulty multiplier | **Never applied** (`multiplier` fixed at `1`) | this project's `[ai] difficulty` (4 tiers) has no honest mapping to the original's campaign-cell `easy`/`medium`/`hard` (3 tiers, `AI_ResolveSkillScale`, unimplemented) - see `crate::race_stage::endrace::loyalty_award`'s own doc |
@@ -525,9 +525,10 @@ them from the first frame.
   zero-medal profile cannot exercise to check against anyway (see the next
   point).
 - **A medal-earning run exists now, of this build only** (2026-09-28: a
-  live Pulse campaign race, 3rd, bronze, trophy drawn). No capture of the
-  *original* earning a medal exists, so the trophy's animation and
-  `MedalImg`'s state under it are still unmeasured. The older text: Every capture
+  live Pulse campaign race, 3rd, bronze, trophy drawn). The *original* was
+  captured earning a gold on 2026-09-30, which settles `MedalImg`'s state
+  under the trophy and shows the trophy spinning (widget table above); the
+  spin is not reproduced. The older text: Every capture
   this pass has - live and headless alike - is a zero-medal profile, the
   same limitation `docs/ui/campaign-screens.md` already records for the hex
   swatch colours. `MedalImg`'s own state under an earned trophy (see the

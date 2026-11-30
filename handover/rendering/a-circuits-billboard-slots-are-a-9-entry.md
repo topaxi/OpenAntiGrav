@@ -76,23 +76,39 @@ manifest. HD's four-model shape does not generalise backwards. Confidence 85.
 
 ## Open
 
-- ~~**Colour slots.**~~ **Closed 2026-10-06 (Pulse)**: the pool is `PI004`'s 35 entries in file order through a fixed swap loop (`BillboardManager_BuildPool`, `0x08900e90`), read live and matched entry for entry; `oag_tables::billboard_pool` draws it and `adverts::load` wires every colour slot (including those with no quad, which still take their entry). Not seen: the rotation over several draws on one circuit. Pure ships `PI004` too and was left alone; HD's `Billboard_CreateFromColour_q` (`0x0029af88`) is checked, applies, not wired.
-- **The advert's animation clock** is the scenery clock (`world.tick / 60`), chosen, not measured. The captured pass shows every letter at its rest pose, which the authored loop (600 frames, 10.0 s) visits several times, so the dump does not pin it. A fit from further dumps taken at known emulated times was tried and was inconclusive (the star nodes' poses did not match the sampled matrices); the letters-only fit needs the transit windows (about 2.0-3.0 s of each loop) to be caught.
-- ~~**HD**~~ **wired 2026-10-06** (above); **slot 8 as a texture**: pass B is the gantry model through its own camera, aspect 4.0, 61.93 degrees; `oag_raceplay::gantry` still stands the model on the measured mount (a measured, accepted placement), so slot 8 does not use the card path.
-- ~~**PS2** is carried over by analogy~~ **Captured 2026-10-06** (PCSX2 GS dumps): the original renders the slot 7 advert and the gantry into a 128x128 target and samples it on a 31-prim group (`ps2-pulse-eu/billboards.md`, 88). Slots 1, 2 and 6 not captured separately.
-- The instruction that makes the quad's texture the card's target was not caught (two live instances agree with the by-name reading; HD builds `"billboard" + num`).
-- The mode-descriptor pointer replacing `Num==7`'s mesh was not traced all the way to one of the four `321Go_*.vex` race-gate shapes (HD).
-- `GetBillboardMeshIdFromName` still has no found caller (re-run 2026-09-15 after the lvlx reimport: three routes, positive control on each).
-- `type` is authored by every one of 118 slots but is read nowhere in `TrackStartup_Load`; the camera's aspect (0.5 on the portrait adverts, 2.0 on landscape) is what the portrait/landscape split means for drawing.
-- ~~The final texture bind is untraced~~ **Superseded 2026-10-06**: the bind is the card's target replacing the quad's material texture; the live frame shows the sampling prim, the binding instruction is still uncaught (above).
-- ~~`0x0890cf34` has no function boundary~~ **Left as it was**: not needed by the card path.
-- ~~**PS2**: the loader keeps and rebinds six placeholder draws~~ **Explained 2026-10-06**: those frames showed none of the six quads; `--camera-pose` on slots 1, 2 and 7 renders each card whole. The original gates the card pass on something unmodelled (no 128-wide target in a dump far from every quad).
+- **The advert's animation clock** is the scenery clock (`world.tick / 60`), chosen, not measured. The
+  captured pass shows every letter at its rest pose, which the authored loop (600 frames, 10.0 s) visits
+  several times, so the dump does not pin it. A fit from further dumps at known emulated times was
+  inconclusive (the star nodes' poses did not match the sampled matrices); the letters-only fit needs the
+  transit windows (about 2.0-3.0 s of each loop) caught.
+- **Colour slots**: Pulse's pool is drawn (`oag_tables::billboard_pool`). Not seen: the rotation over
+  several draws on one circuit. Pure ships `PI004` too and was left alone. HD's
+  `Billboard_CreateFromColour_q` (`0x0029af88`) is checked, applies, not wired.
+- **PS2**: slots 1, 2 and 6 were not captured separately. The original gates the card pass on something
+  unmodelled (no 128-wide target in a dump far from every quad).
+- The instruction that makes the quad's texture the card's target was not caught (two live instances
+  agree with the by-name reading; HD builds `"billboard" + num`).
+- The mode-descriptor pointer replacing `Num==7`'s mesh was not traced to one of the four `321Go_*.vex`
+  race-gate shapes (HD).
+- `GetBillboardMeshIdFromName` still has no found caller (re-run 2026-09-15 after the lvlx reimport:
+  three routes, positive control on each).
+- `type` is authored by every one of 118 slots but is read nowhere in `TrackStartup_Load`; the camera's
+  aspect (0.5 portrait, 2.0 landscape) is what the split means for drawing.
 
 ## Next Steps
 
-- **Orientation, against an original frame**: the flip is the dump's own `TEXSCALE`; a PPSSPP software-renderer (not OpenGL) frame of a hoarding seen from the front on De Konstruct (`05_Track`) or Talon's Junction, with the craft on a position the physics keeps (the PCSX2 teleport trips the respawn flash off-track), would settle the picture. Slot 7's start-line panel is not evidence: the card quad there is blank.
-- **HD frames in a race**: ours had no hoarding in view at the poses tried (the HD quads sit 190 to 390 units off the spline); pose the camera from an original capture (`scripts/rpcs3-drive.py capture`, `cap5-sheet.png` has eight frames with boards) rather than from the quads.
-- **Slot 7 outside a campaign**: read `0x008b2dac@+0x90` in a race that did not come from the campaign; map the other seven `<grid>_board` files to their grids (`grid8` is `Blitzed`).
-- **The card clock and the frame gate** (Pulse and HD): HD's gate is `Billboard_UpdateAndRender`'s per-slot bit and `slot[2] + 0xa0`; what sets them is unread.
-- HD colour slots (`Billboard_CreateFromColour_q`, `0x0029af88`): the pool order is unread, so `04_chenghou_project` slots 1 and 2 stay undrawn (WARN names them).
-- A circuit with several colour slots on a live Pulse original (De Konstruct, `05_Track`) to see the pool rotation over more than one draw.
+- **Orientation, against an original frame**: the flip is the dump's own `TEXSCALE`; a PPSSPP
+  software-renderer (not OpenGL) frame of a hoarding seen from the front on De Konstruct (`05_Track`) or
+  Talon's Junction, with the craft on a position the physics keeps (the PCSX2 teleport trips the respawn
+  flash off-track), would settle the picture. Slot 7's start-line panel is not evidence: the card quad
+  there is blank.
+- **HD frames in a race**: ours had no hoarding in view at the poses tried (the HD quads sit 190 to 390
+  units off the spline); pose the camera from an original capture (`scripts/rpcs3-drive.py capture`)
+  rather than from the quads.
+- **Slot 7 outside a campaign**: read `0x008b2dac@+0x90` in a race that did not come from the campaign;
+  map the other seven `<grid>_board` files to their grids (`grid8` is `Blitzed`).
+- **The card clock and the frame gate** (Pulse and HD): HD's gate is `Billboard_UpdateAndRender`'s
+  per-slot bit and `slot[2] + 0xa0`; what sets them is unread.
+- HD colour slots: the pool order is unread, so `04_chenghou_project` slots 1 and 2 stay undrawn.
+- A circuit with several colour slots on a live Pulse original (De Konstruct, `05_Track`) to see the
+  pool rotation over more than one draw.
