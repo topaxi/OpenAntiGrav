@@ -3438,12 +3438,14 @@ name = "oag-mod"
 version = "0.1.0"
 dependencies = [
  "dirs",
+ "oag-disc",
  "oag-ext-abi",
  "oag-io",
  "oag-schema",
  "oag-tables",
  "oag-testdata",
  "oag-texture",
+ "oag-title",
  "semver",
  "serde",
  "thiserror 2.0.21",

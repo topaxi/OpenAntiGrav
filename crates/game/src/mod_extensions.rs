@@ -57,7 +57,7 @@ pub fn sources_with<'a>(
                     .manifest
                     .effects
                     .iter()
-                    .map(|(name, path)| (name.clone(), path.clone()))
+                    .map(|(name, effect)| (name.clone(), effect.file.clone()))
                     .collect(),
                 shaders: m
                     .manifest
@@ -94,6 +94,23 @@ pub fn sources_with<'a>(
         .collect();
     found.sort_by(|a, b| a.mod_id.cmp(&b.mod_id));
     found
+}
+
+/// The mod's `[effects]` that take over a disc trigger, for the enabled-mod list a load
+/// reads ([`oag_source::layers::EnabledMod::effects`]).
+pub fn taken_effects(module: &oag_mod::Mod) -> Vec<oag_source::layers::TakenEffect> {
+    module
+        .manifest
+        .effects
+        .iter()
+        .filter(|(_, effect)| !effect.takes.is_empty())
+        .map(|(name, effect)| oag_source::layers::TakenEffect {
+            name: name.clone(),
+            file: effect.file.clone(),
+            takes: effect.takes.clone(),
+            files: oag_source::layers::ModFiles(files_reader(module)),
+        })
+        .collect()
 }
 
 /// The player's picks on the mod's own `choice` rows, as indices into each row's `values`:

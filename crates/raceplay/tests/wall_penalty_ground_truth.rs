@@ -80,7 +80,7 @@ fn wall_penalty() -> Option<race::extensions::Source> {
             .manifest
             .effects
             .iter()
-            .map(|(name, path)| (name.clone(), path.clone()))
+            .map(|(name, effect)| (name.clone(), effect.file.clone()))
             .collect(),
         shaders: Vec::new(),
         sounds: Vec::new(),

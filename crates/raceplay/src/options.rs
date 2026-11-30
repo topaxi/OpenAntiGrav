@@ -128,10 +128,6 @@ pub struct Options {
     /// The player's `graphics.own_shield`: whether a title offered it (`oag_title::Looks::own_shield`:
     /// Pulse and Pure) draws our own HD/Fury-style shield in place of the disc's. Off by default.
     pub own_shield: bool,
-    /// The player's `graphics.own_rockets`: whether a title offered it (`oag_title::Looks::own_rockets`:
-    /// Pulse and Pure) draws our own rocket effect in place of the disc's flare and blasts. Off by
-    /// default. See `crate::own_rockets`.
-    pub own_rockets: bool,
     /// The law the circuit's classified water slots are drawn under: the player's
     /// `graphics.water`, already resolved against the discs this machine has
     /// (`oag_game::water_setting::resolve`), since this crate cannot see them.

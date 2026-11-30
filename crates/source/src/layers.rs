@@ -62,6 +62,10 @@ pub fn slug_of(name: &str) -> String {
     out.trim_end_matches('-').to_string()
 }
 
+mod effects;
+
+pub use effects::{Claim, ModFiles, TakenEffect};
+
 /// One enabled mod's entries for one title: its `fallback/<slug>/` folder as a
 /// [`Kind::Mod`] layer.
 #[derive(Debug, Clone)]
@@ -118,6 +122,8 @@ pub struct EnabledMod {
     pub network: bool,
     /// The mod's `[weapon-stats]`.
     pub weapon_stats: Vec<WeaponPatch>,
+    /// The mod's `[effects]` that take over a disc trigger.
+    pub effects: Vec<TakenEffect>,
 }
 
 impl EnabledMod {
@@ -342,19 +348,9 @@ macro_rules! embedded {
 
 /// Every embedded entry of the fallback layer except the rumble patterns, one
 /// per line and sorted by path: a layer's entry is named by its path relative
-/// to the directory, so a new file is one new line here. The own rocket effect
-/// behind `graphics.own_rockets` is three effect files in the format a mod's
-/// effect is written in and the puff sprites they name
-/// (`docs/rendering/own-rockets.md`).
+/// to the directory, so a new file is one new line here.
 const EMBEDDED: &[(&str, &[u8])] = embedded![
     "Data/HUD/Textures/AssistIndicator.pix",
-    "Data/Psys/OAGRocketFlight.toml",
-    "Data/Psys/OAGRocketImpactCraft.toml",
-    "Data/Psys/OAGRocketImpactTrack.toml",
-    "Data/Psys/Tex/OAGRocketPuff1.oagmask",
-    "Data/Psys/Tex/OAGRocketPuff2.oagmask",
-    "Data/Psys/Tex/OAGRocketPuff3.oagmask",
-    "Data/Psys/Tex/OAGRocketPuff4.oagmask",
     "Data/Psys/Tex/OAGSplash.oagmask",
     "Data/XML/BenchmarkPresets_2048.toml",
     "Data/XML/BenchmarkPresets_HD.toml",

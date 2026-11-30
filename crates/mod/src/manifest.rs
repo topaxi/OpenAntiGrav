@@ -4,7 +4,10 @@ use oag_tables::pickup_look::{Colour, Icon, OddsRow, PickupLook};
 use oag_tables::weapons::patch::Patch as WeaponPatch;
 use serde::Deserialize;
 
+mod effects;
 mod weapon_stats;
+
+pub use effects::ModEffect;
 
 /// The manifest's name at a mod's root.
 pub const MANIFEST: &str = "oag-mod.toml";
@@ -94,10 +97,10 @@ pub struct Manifest {
     /// `[icons]`: the mod's own PNGs or SVGs by name, as paths in the mod. A module's `hud-icon`
     /// may name one.
     pub icons: std::collections::BTreeMap<String, String>,
-    /// `[effects]`: the mod's own particle effects by name, as `.toml` paths in the mod
-    /// (`schemas/v1/effect.tosd`). A module's `fire-mod-effect` names one by its index in
-    /// this map's name order.
-    pub effects: std::collections::BTreeMap<String, String>,
+    /// `[effects]`: the mod's own particle effects by name: the `.toml` in the mod
+    /// (`schemas/v1/effect.tosd`) and the disc triggers it takes over. A module's
+    /// `fire-mod-effect` names one by its index in this map's name order.
+    pub effects: std::collections::BTreeMap<String, ModEffect>,
     /// `[shaders]`: the mod's own fragment shaders by name, as `.wgsl` or `.wesl` paths in
     /// the mod (`docs/architecture/wasm-extensions/mod-shaders.md`). A module's draws and an
     /// effect's `shader` key name one, the module by its index in this map's name order.
@@ -243,7 +246,7 @@ struct File {
     #[serde(default)]
     icons: std::collections::BTreeMap<String, String>,
     #[serde(default)]
-    effects: std::collections::BTreeMap<String, String>,
+    effects: std::collections::BTreeMap<String, toml::Value>,
     #[serde(default)]
     shaders: std::collections::BTreeMap<String, String>,
     #[serde(default)]
@@ -629,26 +632,13 @@ impl Manifest {
             }
         }
 
-        for (name, path) in &file.effects {
-            if !valid_key(name) {
-                return Err(bad(
-                    "effects",
-                    format!("{name:?} is not a name: letters, digits, '-', '_'"),
-                ));
-            }
-            if !path.to_ascii_lowercase().ends_with(".toml") || !has(path) {
-                return Err(bad(
-                    "effects",
-                    format!("{name}: {path:?} is not a .toml in the mod"),
-                ));
-            }
-        }
         if file.effects.len() > MAX_EFFECTS {
             return Err(bad(
                 "effects",
                 format!("{} effects, at most {MAX_EFFECTS}", file.effects.len()),
             ));
         }
+        let effects = effects::read(&file.effects, &t.titles, has)?;
 
         for (name, path) in &file.shaders {
             if !valid_key(name) {
@@ -778,7 +768,7 @@ impl Manifest {
             campaign_medals,
             extension,
             icons: file.icons,
-            effects: file.effects,
+            effects,
             shaders: file.shaders,
             sounds: file.sounds,
             pickup,
