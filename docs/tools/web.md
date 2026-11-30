@@ -501,7 +501,9 @@ that constant's own documentation gives). The picker page lists every disc it kn
 far each gets; that table is checked against `docs/overview/status.md`,
 section 9, by `crates/raceplay/tests/web_picker_table.rs`. WebGPU ships in Chrome and Edge 113+
 (Windows, macOS, ChromeOS; Android 121+), Safari 26, and Firefox 141+ on Windows.
-Chromium on Linux still needs `--enable-unsafe-webgpu --enable-features=Vulkan`;
+Chromium on Linux still needs `--enable-unsafe-webgpu --enable-features=Vulkan`:
+without the Vulkan feature it may hand out a software adapter (SwiftShader), which
+the page names in a notice ("Troubleshooting", "A software (CPU) adapter").
 Firefox on Linux needs `dom.webgpu.enabled` and `gfx.webgpu.ignore-blocklist`
 set in `about:config` (Firefox 155 then hands out a hardware adapter, headless
 included). The page says so, at load and before any disc is picked, when
@@ -724,7 +726,8 @@ after `Vulkan` was added to the `--enable-features` line of that machine's
 With the file above and no
 other switch, headed Chromium 158 on a private compositor (niri nested in a
 headless sway) got a hardware adapter and drew the published page, without
-`--enable-unsafe-webgpu`. Which adapter the white tab had was not recorded, and
+`--enable-unsafe-webgpu`. Which adapter the white tab had was not recorded then
+("A software (CPU) adapter", below, has a later console from it), and
 the white canvas was **not reproduced** here with the earlier file: the same
 published build drew its intro and Language Selection headless on the AMD
 adapter, and headed on nested niri and on sway with
@@ -734,14 +737,41 @@ earlier file and no switch it showed the `no-adapter` report. The one white
 canvas found is headless Chromium on a SwiftShader adapter without Vulkan, where
 a page that only clears a canvas red is white as well.
 
-A page can tell that case from a working one: a WebGPU canvas drawn into a 2D
-canvas with `drawImage` read back `0,0,0,0` in the two headless white modes
-(`--use-webgpu-adapter=swiftshader`, and `--enable-unsafe-webgpu` alone) and the
-clear colour on the AMD adapter, on SwiftShader with Vulkan and in headed
-Firefox 159 (2026-11-30). Nothing uses it: it was never run against a white
-headed window.
+A page could also tell that case from a working one by reading the canvas back:
+drawn into a 2D canvas with `drawImage` it read `0,0,0,0` in the two headless
+white modes (`--use-webgpu-adapter=swiftshader`, and `--enable-unsafe-webgpu`
+alone) and the clear colour on the AMD adapter, on SwiftShader with Vulkan and in
+headed Firefox 159 (2026-11-30). Nothing uses it: it was never run against a
+white headed window. What the page does instead is name the software adapter and
+report a lost device (below).
 
-**The log says `renderer: webgpu:  (cpu)`.** The browser gave WebGPU a software
+**A software (CPU) adapter, and the white page that follows** (the maintainer's
+console, 2026-11-30): Chromium on Linux without the Vulkan
+feature logged `web: adapter "" (Cpu)`, then
+`web: the WebGPU device was lost (Destroyed): Device was destroyed.` after the
+first window resize, then showed a white page while frames kept running; with the
+feature it draws. Headless
+Chromium 158 on the bare SwiftShader mode reproduces it exactly
+(`scripts/web-screenshot.py --software bare --log debug`, the loss follows the
+boot's first resize), and so does `--enable-unsafe-webgpu` with no other switch
+(`--plain --flag=--enable-unsafe-webgpu`: the same adapter, notice and loss).
+A page reload and the menu's quit on a hardware adapter raise no report.
+**The game did not destroy the device**: no web path calls
+`Device::destroy` (the pinned wgpu's web `Device` does nothing on drop), and a
+wrapper on `GPUDevice.prototype.destroy`, which fired for a control call, stayed
+silent through that run. Chromium ends it itself; why is not known. The page now
+does two things, both in `web/fault.js`'s report:
+
+- a software adapter (`isFallbackAdapter`, which wgpu reports as
+  `DeviceType::Cpu`) raises the dismissable `software-adapter` notice at start,
+  naming what to do. The game is not refused: on SwiftShader with Vulkan it draws
+  and plays, slowly (frames of 40 to 120 ms);
+- a lost device is a fatal `gpu-lost` report **whatever reason it carries**, and a
+  `warn` line with the reason. `Destroyed` used to be taken as the game's own
+  teardown and dropped, which left the white page with nothing said.
+
+**The log says `renderer: webgpu:  (cpu)`** (and the page showed the
+`software-adapter` notice). The browser gave WebGPU a software
 adapter (the `web: adapter "" (Cpu)` line says the same); frames then take 40 to
 90 ms. On Linux Chrome and Chromium this is what you get without the Vulkan
 feature. Start the browser with
@@ -761,10 +791,12 @@ adapter** (2026-10-09: reproduced at the first window resize on
 the small constant buffers built mapped. They are filled through
 `oag_gpu::init_buffer` now, which writes through the queue on the web and maps
 only on native, so a software adapter no longer panics there. That bare
-SwiftShader mode still never presents the canvas (it stays white; the game runs
-behind it), which is a reason to use the flags above, not something the game
-can repair. `scripts/web-screenshot.py --software` runs the presenting CPU
-adapter and `--software bare` that mode; `--resize WxH@SECONDS` resizes the
+SwiftShader mode still never presents the canvas (it stays white, and the browser
+ends the device at the first resize, above), which is a reason to use the flags
+above, not something the game can repair. `scripts/web-screenshot.py --software`
+runs the presenting CPU adapter and `--software bare` that mode; on either the
+`software-adapter` notice covers the page and keeps the keys from the game, so a
+scripted walk dismisses it first (`--eval "oagDismissFault()@N"`); `--resize WxH@SECONDS` resizes the
 viewport mid-run.
 
 **Firefox on Linux: the game runs (the console logs `renderer: webgpu:` and
@@ -838,7 +870,8 @@ What makes it one report:
 | OpenAntiGrav ran out of memory | `out-of-memory` | a trap with the module at 90 % of its 4 GiB, or an allocation failure in the stack | close tabs and programs, reload; a PSP disc needs less than HD |
 | The graphics card ran out of memory | `gpu-out-of-memory` | WebGPU's out-of-memory error | close what uses the card, reload |
 | The browser's graphics layer failed | `gpu-internal` | WebGPU's internal error | reload; update browser and driver |
-| The graphics card connection was lost | `gpu-lost` | the device was lost (not destroyed by the game) | reload; update driver |
+| The graphics card connection was lost | `gpu-lost` | the device was lost, for either reason WebGPU gives | reload; update driver |
+| The browser is drawing without your graphics card | `software-adapter` | the adapter is a software (CPU) one; **the game keeps running**, and may draw nothing | Chrome on Linux: the flags; else hardware acceleration on; "Keep playing" if it draws |
 | The graphics card rejected a drawing command | `gpu-validation` | a validation error; **the game keeps running**, the dialog is shown once and dismisses | reload if the picture is wrong |
 | This browser has no WebGPU | `no-webgpu` | no `navigator.gpu` | the browser's own advice (below) |
 | The browser gave the game no graphics card | `no-adapter` | `requestAdapter()` resolved null | the browser's own advice; hardware acceleration on |
@@ -889,7 +922,11 @@ real where it can: Chromium started with no WebGPU switches (`--plain`) has
 `--no-isolation` serves without COOP/COEP (`serve-web.py --no-isolation`),
 `--block` fails the glue or the wasm, `--truncate` hands a cut-short image,
 `--lose-image` deletes the picked file under the page (a real failed read, on the worker's `FileReaderSync` or the page's request), and `--crash-gpu` crashes Chromium's GPU
-process (`Browser.crashGpuProcess`, a real lost device). A wasm out-of-memory at
+process (`Browser.crashGpuProcess`, a real lost device), `gpu-destroyed` calls
+`destroy()` on the page's own device from outside the module (the `destroyed`
+reason), and `software-adapter` and `software-bare` run Chromium on SwiftShader
+with and without Vulkan (the notice, then for the bare mode the loss that replaces
+it). A wasm out-of-memory at
 start and a compile error are synthetic (`--init-script`). It is not in `just`:
 it wants browsers and a disc image.
 

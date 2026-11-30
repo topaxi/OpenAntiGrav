@@ -74,6 +74,15 @@ def live_settings() -> list[str]:
     return args
 
 
+# Keeps the device the page asks for, so a case can end it as the browser does when its
+# software renderer gives up: a real `destroyed` loss, not a call into the module.
+KEEP_DEVICE = (
+    "if (window.GPUAdapter) { const make = GPUAdapter.prototype.requestDevice;"
+    " GPUAdapter.prototype.requestDevice = async function (descriptor) {"
+    " window.oagTestDevice = await make.call(this, descriptor); return window.oagTestDevice; }; }"
+)
+
+
 NO_DEVICE = (
     "if (window.GPUAdapter) GPUAdapter.prototype.requestDevice ="
     " () => Promise.reject(new Error('requestDevice: the adapter is not able to provide this'));"
@@ -115,6 +124,15 @@ def cases(pulse: Path, scratch: Path, boot: float) -> list[Case]:
         Case("gpu-internal", "gpu-internal", hook("gpu-internal", boot), True, real=False),
         Case("gpu-lost-synthetic", "gpu-lost", hook("gpu-lost", boot), True, real=False),
         Case("gpu-lost", "gpu-lost", ["--crash-gpu", f"{boot:g}"], False, ("chromium",)),
+        # Destroyed from outside the module: what a software adapter's loss looks like.
+        Case("gpu-destroyed", "gpu-lost",
+             ["--init-script", KEEP_DEVICE, "--eval", f"setTimeout(() => oagTestDevice.destroy(), 0)@{boot:g}"],
+             browsers=("chromium",)),
+        # A software (CPU) adapter that draws: the page says so and the game runs on.
+        Case("software-adapter", "software-adapter", ["--software"], browsers=("chromium",)),
+        # A software adapter that draws nothing (SwiftShader without Vulkan): the notice, then
+        # the browser drops the device at the first resize, and that report replaces it.
+        Case("software-bare", "gpu-lost", ["--software", "bare"], browsers=("chromium",), reports=2),
         # A notice on screen must not hide the failure that follows it.
         Case("validation-then-trap", "trap", hook("gpu-validation", boot) + hook("trap", boot + 2), True, reports=2),
         Case("device-request", "device-request", ["--init-script", NO_DEVICE], real=False),

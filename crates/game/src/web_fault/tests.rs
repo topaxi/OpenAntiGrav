@@ -44,12 +44,29 @@ fn a_gpu_error_is_told_by_its_variant() {
 }
 
 #[test]
-fn a_device_the_game_destroyed_is_not_a_failure() {
-    assert_eq!(device_lost(wgpu::DeviceLostReason::Destroyed), None);
+fn a_lost_device_is_reported_whatever_its_reason() {
     assert_eq!(
-        device_lost(wgpu::DeviceLostReason::Unknown),
-        Some(Kind::GpuLost)
+        device_lost(wgpu::DeviceLostReason::Destroyed),
+        Kind::GpuLost
     );
+    assert_eq!(device_lost(wgpu::DeviceLostReason::Unknown), Kind::GpuLost);
+}
+
+#[test]
+fn only_a_software_adapter_is_told_to_the_player() {
+    assert_eq!(
+        adapter_notice(wgpu::DeviceType::Cpu),
+        Some(Kind::SoftwareAdapter)
+    );
+    for hardware in [
+        wgpu::DeviceType::DiscreteGpu,
+        wgpu::DeviceType::IntegratedGpu,
+        wgpu::DeviceType::VirtualGpu,
+        // What a browser reports for any adapter that is not a fallback one.
+        wgpu::DeviceType::Other,
+    ] {
+        assert_eq!(adapter_notice(hardware), None, "{hardware:?}");
+    }
 }
 
 #[test]
