@@ -413,9 +413,11 @@ fn check_the_demo_loads_still(
             .draw_list(Phase::Race, &progress, font)
             .into_iter()
             .filter_map(|draw| match draw {
-                Draw::Sprite { rect, color, .. } if rect == [-32.0, 144.0, 1024.0, 256.0] => {
-                    Some(color)
-                }
+                Draw::Sprite {
+                    rect: [-32.0, 144.0, 1024.0, 256.0],
+                    color,
+                    ..
+                } => Some(color),
                 _ => None,
             })
             .collect::<Vec<_>>()
