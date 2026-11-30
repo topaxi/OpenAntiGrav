@@ -128,11 +128,8 @@ Ranked by player-visible win per unit of work. None touches the simulation.
   checker to learn the test form first.
 - The wall-clock cost of the cap is settled only by the documented replay. A
   start-order trace of a real run would settle the 44 s model.
-- The sibling threads `tests-that-could-move-down-the-dependency-tree`,
-  `disc-tests-that-repeat-one-setup` and `tests-that-compute-what-they-never-assert`
-  are not on `main`. `disc-tests-that-repeat-one-setup` exists on the
-  `scout-test-dupes` branch. Items 3 and 4 may overlap
-  `tests-that-compute-what-they-never-assert`.
+- Items 3 and 4 may overlap the sibling thread
+  `tests-that-compute-what-they-never-assert` (on `main`; its rows 1 to 4 have landed).
 
 ## Next Steps
 
