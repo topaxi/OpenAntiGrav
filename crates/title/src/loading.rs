@@ -70,6 +70,10 @@ pub struct Loading {
     /// The game tips the race load shows beside the event's card, when the title has them.
     /// See [`GameTips`].
     pub game_tips: Option<GameTips>,
+    /// The picture the attract demo's race load draws in the card's place, as the front end
+    /// spells every `Src=`; the layout file's `@demo-still` element places it. `None` on a
+    /// title whose demo load is not that.
+    pub demo_still: Option<&'static str>,
 }
 
 /// One game tip: a picture, a title and a body, named by ids and a texture stem.
@@ -98,6 +102,15 @@ pub enum TipClass {
     TimeTrial,
 }
 
+/// The tip rows an event adds when its active weapon pads hold any of `pads`' bits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PadRows {
+    /// The bits of the event's active weapon pads that add [`Self::rows`].
+    pub pads: u8,
+    /// The rows added.
+    pub rows: &'static [u8],
+}
+
 /// A title's game tips: the table and the pick's list of rows
 /// (`GameTip_Pick`, `docs/ghidra/functions/vita-2048-eu-v104/race-load.md`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,6 +125,8 @@ pub struct GameTips {
     pub rows: &'static [GameTip],
     /// The rows every load may draw.
     pub always: &'static [u8],
+    /// The rows added by the event's active weapon pads, in the executable's order.
+    pub pad_rows: &'static [PadRows],
     /// The row of each class, in [`TipClass`] order: race, zone, combat, speed lap, time trial.
     pub class_rows: [u8; 5],
     /// The extra row a combat event draws from.
@@ -121,12 +136,17 @@ pub struct GameTips {
 }
 
 impl GameTips {
-    /// The rows the pick draws from for an event of `class`, in the executable's order. **No
-    /// weapon-pad rows**: they depend on the event's active weapon pads, which no event card
-    /// carries yet.
+    /// The rows the pick draws from for an event of `class`, in the executable's order.
+    /// `active_pads` is the event's active weapon pads while weapons are on, `0` when they
+    /// are off.
     #[must_use]
-    pub fn candidates(&self, class: TipClass) -> Vec<u8> {
+    pub fn candidates(&self, class: TipClass, active_pads: u8) -> Vec<u8> {
         let mut rows = self.always.to_vec();
+        for added in self.pad_rows {
+            if active_pads & added.pads != 0 {
+                rows.extend_from_slice(added.rows);
+            }
+        }
         if class == TipClass::Combat {
             rows.push(self.combat_row);
         }

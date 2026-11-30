@@ -55,7 +55,8 @@ them with the memory samples in about a minute on a private Vita3K profile.
 | meter | `oag_ui::loading_meter` (`Draw::SolidTriangles`), the layout's `meter` kind | built |
 | law | `oag_title::loading::Rules` (rescale on a raise, a step per 1/30 s, rate frozen at the last stage) on `oag_2048::loading::PROGRESSION`; `loading::fill` | built, reproduces the rates of two captures (`fill::tests`) |
 | the launched event's card | `oag_ui::frontend::CardPaint` (the one painter, `Frontend::draw_event_card` calls it too); `Frontend::launched_card` keeps the card a Launch pressed; handed over through `Session::follow_launch` and `Stage::race_loading` | built |
-| game tip | `oag_2048::tips::TIPS` (the 37-row table, keys only), picked by `oag_title::loading::GameTips::candidates`, drawn by `CardPaint::draw_tip_panel` | built **without** the weapon-pad rows and without the profile-flag rows (below) |
+| game tip | `oag_2048::tips::TIPS` (the 37-row table, keys only), picked by `oag_title::loading::GameTips::candidates` over the event's `EventCard::active_weapon_pads` (`oag_2048::campaign::callout::active_pads`), drawn by `CardPaint::draw_tip_panel` | built with the weapon-pad rows, **without** the profile-flag rows (below) |
+| the attract demo's still | `oag_title::Loading::demo_still` (`Title_Screen.gtf`), placed by the layout's `@demo-still` element at (-32, 144), 1024 by 256, white; chosen over the card by `loading::LoadBackdrop` when the race's options say demo | built. No frame of the original's demo load was captured, so it is checked against the operands only |
 | mode page and slide | `CardPaint::draw_mode_page`, `loading::card` (turns on the load's last stage, slides `-(1 - (1 - s)^2) * 202`, `s += 0.08` a draw) | built |
 
 **Chosen, not measured.** Which of this build's load stages is which milestone (stages 1 to 3 are 0.75, 0.95 and 0.98,
@@ -64,13 +65,14 @@ stage 4, the crafts built, is the race manager that freezes the rate and turns t
 a calibration of 0.927 (this build's `Default` face scaled by the line-height ratio is 8 % wider than `NEOSANS_BOLD`; one
 mode-page line, 370 units in the original). The tip's draw is a seeded pick (`races_launched`), not `rand()`.
 
-**Open** (none changes what the screen reads as): the weapon-pad tip rows (need the event's active weapon pads, which no
-`EventCard` carries), the first-load rows of a profile (`GameTip_Pick` steps 1 and 2: a counter and per-class flags in the
+**Open** (none changes what the screen reads as): the event's own tip row (`GameTip_Pick` gives button shape 8 row 2,
+shape 4 row 4 and a time trial row 7; this build picks by the card's icon, so a prototype challenge and a "+" challenge
+add the class row and a time trial adds the speed-lap row 6), the first-load rows of a profile (`GameTip_Pick` steps 1 and 2: a counter and per-class flags in the
 profile, not persisted here), the controls diagrams (rows 34 to 36, `0x8106d3ce` unread), the prototype challenge's mode page
 (`Tut_Proto_Event_<team>`), the HD and Fury cells' own panel (`CampaignEventCard_DrawCellPanel`: a racebox or cell launch draws
-the box and meter over the ground and says so in the loader report, never a made-up card), and the **attract demo's still**
-(`Title_Screen.gxt` at (-32, 144), 1024 by 256; it ships, it is not wired: the demo's load draws the box and meter only).
-Replays and `--race` start loads with no card likewise.
+the box and meter over the ground and says so in the loader report, never a made-up card), and the controls stills a
+mode word on the HD lineage would draw in the demo still's place (the attract demo launches `Launch 2048`, so ours
+draws `Title_Screen` always). Replays and `--race` start loads with no card likewise.
 
 ## What ships (asserted)
 
@@ -109,11 +111,15 @@ oag-game data/extracted/vita/PCSF00007 --loading-screen 0/1 --loading-step race 
 ```
 
 `--loading-card EVENT[:PAGE]` presses Launch on that event's card (a capture has no save, so the first event counts as
-passed); `--loading-stage N` is the load stage reported to the bar (0 to 4: 4 turns the card to its mode page); `--ticks`
+passed); `--loading-demo` draws the attract demo's load instead; `--loading-draw N` seeds the tip pick (`26` on
+`2048 - Event 2` is the missile tip the original drew); `--loading-stage N` is the load stage reported to the bar (0 to 4: 4 turns the card to its mode page); `--ticks`
 the screen's age at 60 Hz (232 is 8 %, 1780 is 61 %, 1760 reads 60 %, a few thousand holds 98 %). The original's is one command away
 (`scripts/vita-2048-race-load.py`). The comparison page's three race-load pairs (`2048/race-load-tip|mode|late`, stages 0, 4, 4
 at 232, 1780 and 6000 ticks) are made by `scripts/vita-2048-race-load-pair.py`: it writes each `pair.json` (`kind = "loading"`,
-the exact flags) beside the kept `theirs.png` and renders ours, so `compare-rerender-ours.py` re-renders them afterwards.
+the exact flags, the tip's seed among them) beside the kept `theirs.png` and renders ours, so `compare-rerender-ours.py`
+re-renders them afterwards.
 
-Against Omega: **checked, differs** (unchanged: it never starts this screen). Against HD: **ported** for the law (HD's
+Against Omega: **checked, differs** for the still and the pad rows too: Omega's `LoadingScreen_Start` is never called
+with this screen's state 5 ([loading-screen-start.md](../ghidra/functions/ps4-omega-eu/loading-screen-start.md)) and it
+ships no tip art, so neither is wired there. Against HD: **ported** for the law (HD's
 `Rules::HD` keeps its doubling, per-frame step and base-rate reset; HD's loading frames are byte-identical before and after).

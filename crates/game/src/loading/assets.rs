@@ -77,6 +77,9 @@ pub struct Assets {
     pub layout_strings: Vec<(String, String)>,
     /// The title's game tips, resolved: see [`GameTipSet`]. `None` on a title with none.
     pub game_tips: Option<GameTipSet>,
+    /// The sheet entry of the picture the attract demo's race load draws. See
+    /// [`oag_title::Loading::demo_still`].
+    pub demo_still: Option<&'static str>,
     /// Lines worth printing once, describing what was found or what was not.
     pub notes: Vec<String>,
 }
@@ -244,6 +247,7 @@ impl Default for Assets {
             labels: None,
             mode_icons: Vec::new(),
             game_tips: None,
+            demo_still: None,
             notes: Vec::new(),
         }
     }
@@ -657,6 +661,7 @@ impl Assets {
             labels,
             mode_icons,
             game_tips,
+            demo_still: loading.demo_still,
             notes,
         }
     }

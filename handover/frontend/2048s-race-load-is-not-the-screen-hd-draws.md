@@ -2,8 +2,8 @@
 status: ready-to-wire
 titles: [2048]
 updated: 2026-11-30
-summary: "2048 race load is built; open: attract still, weapon-pad and first-load tip rows, cell panel, real Vita draw rate"
-size: S (60)
+summary: "2048 race load, attract still and weapon tips built; open: own tip row, first-load rows, cell panel, real Vita draw rate"
+size: S (50)
 difficulty: easy (60)
 ---
 
@@ -17,15 +17,18 @@ live numbers) and `docs/formats/2048-loading.md` (the summary). Omega is closed:
 
 ## Open
 
-Built (lane `vita-race-load-wire`, `docs/formats/2048-loading.md`, "What is built"): items 1 to 5 of the recipe, and item 6
-by drawing the box and meter over the ground with a `debug` loader line. What is left:
+Built (lanes `vita-race-load-wire` and `race-load-2048`, `docs/formats/2048-loading.md`, "What is built"): the box, meter and
+law, the launched event's card with the game tip (weapon-pad rows included), the mode page and slide, and the attract
+demo's still. What is left:
 
-1. **The attract demo's still** (item 7): `Title_Screen.gxt` at (-32, 144), 1024 by 256 (or a controls still on an
-   HD-lineage mode word) instead of a card. It ships; it needs the texture in the front-end sheet and the demo's load to
-   say it is the demo (`Session` already knows). Not wired.
-2. **Tip rows**: the weapon-pad rows (`GameTip_Pick` step 3, need `mode+0x1f0` on the `EventCard`), the first-load rows
-   of a profile (steps 1 and 2: a counter and per-class flags in the profile, `TutorialsActive`), the controls diagrams
-   (rows 34 to 36, `0x8106d3ce`).
+1. **The event's own tip row**: `GameTip_Pick` (decompiled again 2026-11-30) adds row 2 for button shape 8, row 4 for shape 4,
+   else the class row, and class 3 is row 6 for shapes 5 and 6 and row 7 (time trial) otherwise. Ours picks the class by the
+   card's `EventIcon` (`loading/card.rs`, `tip_class`), so every timed event adds row 6 and shapes 4 and 8 add the race or
+   class row. Needs the shape (and the class) on the `EventCard`; `campaign2048::event_card` already reads `M_BUTTONSHAPE`.
+   Also the online row 27 in place of 29, once an online event draws a card.
+2. **Tip rows of a profile**: the first-load rows (steps 1 and 2: a counter at profile `+0x325a2` showing the controls row of
+   the `Motion Sensor` setting for the first two loads, and one flag a class, `+0x325a3..7`, `TutorialsActive`), and the
+   controls diagrams (rows 34 to 36, `0x8106d3ce` unread).
 3. The prototype challenge's mode page (`Tut_Proto_Event_<team>_0/_1`), the HD and Fury cells' own panel
    (`CampaignEventCard_DrawCellPanel`), and the multiplayer "waiting for" page.
 4. Which loader step each `LoadingScreen_SetCeiling` caller is (this build's stages 1 to 3 stand for 0.75, 0.95, 0.98),
@@ -34,16 +37,15 @@ by drawing the box and meter over the ground with a `debug` loader line. What is
    `SetRate(0.5)`. Ours no longer loads on RACE AGAIN or RESTART RACE
    ([endrace-screens](../../docs/ui/endrace-screens.md), "RACE AGAIN without a load"), so the original's restart load
    screen is not shown there; NEXT RACE and the cases that still load draw the box and meter with no card.
-6. **The header's second line**: the original's card reads `OFFENSIVE WEAPONS ONLY` (a Queens Mall event with
-   offensive weapons) where our front end's card, which this load draws, reads the kind word (`RACE`). A front-end card
-   finding: which string the original puts there is unread.
-7. The backdrop: the original draws the blurred campaign map behind the card; a launch here draws the `White2048` ground.
-8. The session hand-over (`follow_launch` to `Stage::race_loading`) was checked by the compiler and by a capture that
-   presses Launch on the real front end (`--loading-card`); a windowed campaign launch was not watched.
-
-- **The race-load compare pairs are hand-made (no `pair.json`)**, so `just compare-rerender-ours` rewrites `compare-page/race-load-2048.toml` with no entries and the page build fails; restore it from `data/reference` after a re-render until the pairs carry a `pair.json` (a `--loading-screen` capture path in `scripts/compare-rerender-ours.py`).
+6. The backdrop: the original draws the blurred campaign map behind the card (whether it is also behind the demo's still is unread); a launch here
+   draws the `White2048` ground.
+7. The session hand-over (`follow_launch` to `Stage::race_loading`) was checked by the compiler and by a capture that
+   presses Launch on the real front end (`--loading-card`); a windowed campaign launch was not watched. The attract demo's
+   load **was** watched in a windowed `--demo` run.
+8. **No frame of the original's demo load** exists, so the still is checked against the operands only
+   (`race-load.md`, "The mode test"). The controls stills of a mode on the HD lineage are not drawn.
 
 ## Next Steps
 
-1. The attract still, with the demo's load (item 1 above, an afternoon at most).
-2. `m_activeWeaponPads` on `EventCard`, then the weapon rows of the tip pick.
+1. The event's own tip row (item 1), an hour: put the button shape on `EventCard` and add rows 2, 4 and 7 to the pick.
+2. The first-load rows of a profile (item 2), which needs a counter and per-class flags persisted in the profile.

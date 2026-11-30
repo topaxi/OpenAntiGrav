@@ -241,7 +241,7 @@ pub(crate) fn run_windowless(
                     .hud_art
                     .safe_area_scale(settings.graphics.hud_safe_area),
                 title_font: loaded.title_font.clone(),
-                card,
+                backdrop: loading::LoadBackdrop::of(cli.loading.loading_demo, card),
                 renderer: settings.graphics.renderer.clone(),
                 aspect: settings.display.aspect,
             },

@@ -121,6 +121,9 @@ pub struct EventCard {
     /// The mode page's paragraph (`Tut_Event_Race_1` and its siblings, resolved): what the
     /// race load's card turns to once the race manager exists.
     pub mode_body: Option<String>,
+    /// `m_activeWeaponPads` while the event has weapons on, `0` when it turns them off:
+    /// what the race load's game tip pick tests.
+    pub active_weapon_pads: u8,
     /// `FE_ELITE_PASS`, the label of the elite row of the objective page.
     pub elite_label: Option<String>,
     /// The elite objective's worded line (`M_ELITEOBJECTIVE`).
