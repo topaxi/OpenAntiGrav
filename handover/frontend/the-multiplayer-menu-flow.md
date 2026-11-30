@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [all]
-updated: 2026-10-19
+updated: 2026-11-30
 summary: "LAN menu on two real machines, split on a LAN client, lobby on Android, iOS and web, LAN rematch"
 categories: [gameplay]
 ---
@@ -122,7 +122,8 @@ the room list, the room), the race, and back to the room. Walk-through, notices 
   people are seated (the row dims, `launch_from_settings` does not yet refuse).
 - The cut on the web and phones (no layout screen) is the remembered layout's first window, else horizontal; nothing there can
   choose a vertical split.
-- **Seat assignment, still open** (`mp-seat-assign`, `seat-assign-split`): a race again and a RETURN TO MENU race after an
+- **Seat assignment, still open** (`mp-seat-assign`, `seat-assign-split`): a race again (now started over the drawn half,
+  [endrace-screens](../../docs/ui/endrace-screens.md); never run in split screen) and a RETURN TO MENU race after an
   assigned layout were not walked (no race finishes on lavapipe; pinned at `multiplayer::reenter` and the functions the path
   calls, see `docs/rendering/multi-window.md`), a keyboard player flying a pane in a race on Xvfb (not even in the join-order
   control: a held key moved nothing there), Pure, Omega and 2048 stills. The browser and the phones have no layout screen,
