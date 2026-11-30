@@ -123,7 +123,7 @@ it** - 34 in `Arcade_HUD.xml` and 4 in `Skin.xml`, each to within a pixel of the
 prediction, with an identical source rectangle on both discs. That is a stronger
 result than the coordinate half of the same comparison, where 13 of 43 shared
 coordinates were re-placed by hand;
-`crates/game/tests/frontend_grid_ground_truth.rs` measures both against the
+`crates/ui/tests/frontend_grid_ground_truth.rs` measures both against the
 discs, so neither has to be believed.
 
 ### The stretch is in the executable too

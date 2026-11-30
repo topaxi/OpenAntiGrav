@@ -452,7 +452,7 @@ dated paragraph.
 Every `<Font>` slot Pulse's language plugins fill, its resolved `.fnt`, that
 face's own line height (read off the `.fnt` header, matching `Atlas::from_font`),
 and whether **the disc's own font** carries distinct lowercase glyph art -
-measured directly off each `.fnt`'s glyph table (`crates/game/tests/font_roles_ground_truth.rs`'s
+measured directly off each `.fnt`'s glyph table (`crates/raceplay/tests/font_roles_ground_truth.rs`'s
 `menu_and_small_have_no_lowercase_art_and_default_does`), not inferred from a
 picture. Confidence 95 - a disc-backed test asserts it on both PSP pressings.
 

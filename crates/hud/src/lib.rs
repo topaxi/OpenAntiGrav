@@ -1096,7 +1096,7 @@ pub fn format_centiseconds(centiseconds: u64, precision: Precision) -> String {
 /// out not to matter here
 ///
 /// Checked coordinate by coordinate rather than by the extremes, the same way
-/// `crates/game/tests/frontend_grid_ground_truth.rs` checked `Skin.xml`:
+/// `crates/ui/tests/frontend_grid_ground_truth.rs` checked `Skin.xml`:
 /// `Data\XML\Arcade_HUD.xml` carries 141 raw `x`/`y` attribute values (69 `x`,
 /// 72 `y`) on both discs, keyed by tree path rather than by document order so
 /// a widget is compared against its own counterpart and not merely the next

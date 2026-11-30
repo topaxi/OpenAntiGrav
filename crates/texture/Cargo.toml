@@ -29,9 +29,11 @@ oag-testdata.workspace = true
 oag-assets.workspace = true
 oag-disc.workspace = true
 oag-hd.workspace = true
+oag-omega.workspace = true
 oag-pulse.workspace = true
 oag-vex.workspace = true
 oag-source.workspace = true
+oag-title.workspace = true
 zip = { version = "9.5.0", default-features = false, features = ["deflate"] }
 
 [lints]

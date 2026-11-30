@@ -9,6 +9,8 @@
 //! A new test file is only compiled once it is listed here, and
 //! `every_test_file_is_listed` below fails until it is.
 
+mod hd_texture_spelling_ground_truth;
+mod omega_font_scale_ground_truth;
 mod omega_pkg_source_ground_truth;
 mod omega_title_ground_truth;
 

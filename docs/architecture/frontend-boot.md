@@ -166,7 +166,7 @@ that was a reading the table above cannot support.** A table of extremes and
 hand-picked samples can show which ratio the scaling coordinates follow; it
 cannot show that every coordinate scales, because an exception in the middle is
 invisible to it. Measured one coordinate at a time - USA PSP against the PS2
-disc, in `crates/game/tests/frontend_grid_ground_truth.rs` - **30 of the 43
+disc, in `crates/ui/tests/frontend_grid_ground_truth.rs` - **30 of the 43
 coordinates the two files share land within a pixel of the ratio and 13 do
 not**:
 
