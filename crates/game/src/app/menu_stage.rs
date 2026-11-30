@@ -245,6 +245,18 @@ impl MenuStage {
         self.pause_screen_on_page().is_some()
     }
 
+    /// The tint over a parked race behind the page on screen: the pause screen's own, or on a page
+    /// opened from it the title's [`oag_title::PauseMenu::page_scrim_argb`] where it has one.
+    fn frozen_scrim(&self) -> [f32; 4] {
+        let page_tint = self
+            .pause_view
+            .as_ref()
+            .filter(|_| self.pause_screen_on_page().is_none())
+            .and_then(|view| view.table.page_scrim_argb)
+            .map(oag_ui::screen::argb_to_rgba);
+        page_tint.unwrap_or_else(|| self.pause_scrim.unwrap_or(PAUSE_OVERLAY))
+    }
+
     /// The page on screen drawn from the disc's own pause or confirm screen, when it is one.
     pub(crate) fn pause_draw(&self) -> Option<menu::Layers> {
         let (view, screen) = (self.pause_view.as_ref()?, self.pause_screen_on_page()?);
@@ -655,7 +667,7 @@ impl MenuStage {
             let list: Vec<Draw> = if frozen_race {
                 std::iter::once(Draw::Fill {
                     rect: overlay_rect(self.skin.space(), viewport),
-                    color: self.pause_scrim.unwrap_or(PAUSE_OVERLAY),
+                    color: self.frozen_scrim(),
                 })
                 .chain(flat)
                 .collect()
@@ -963,7 +975,7 @@ impl MenuStage {
             let list: Vec<Draw> = if frozen_race {
                 std::iter::once(Draw::Fill {
                     rect: overlay_rect(self.skin.space(), viewport),
-                    color: self.pause_scrim.unwrap_or(PAUSE_OVERLAY),
+                    color: self.frozen_scrim(),
                 })
                 .chain(flat)
                 .collect()
@@ -1167,7 +1179,7 @@ impl MenuStage {
         let list: Vec<Draw> = if frozen_race {
             std::iter::once(Draw::Fill {
                 rect: overlay_rect(self.skin.space(), viewport),
-                color: self.pause_scrim.unwrap_or(PAUSE_OVERLAY),
+                color: self.frozen_scrim(),
             })
             .chain(list)
             .collect()

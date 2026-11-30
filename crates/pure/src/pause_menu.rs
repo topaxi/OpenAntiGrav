@@ -2,10 +2,15 @@
 
 use oag_title::{
     Origin,
-    PauseAction::{Quit, Restart, Resume},
-    PauseLayout, PauseMenu, PauseMenuRows, PauseScreen,
+    PauseAction::{Options, Quit, Restart, Resume},
+    PauseLayout, PauseMenu, PauseMenuRows, PauseRow, PauseScreen,
     pause_menu::row,
 };
+
+/// The row this build adds under CONTINUE, so a pause lists what Pulse's does: the disc authors
+/// no options row on Pure, and its table has the word (`Options`). PHOTO MODE follows it
+/// ([`PauseMenu::offers_photo`]).
+const OPTIONS: PauseRow = row("Options", Some(Options)).added();
 
 /// `Data\Plugins\PI001\GUI\InGame_Definition.xml`'s three pause screens with rows, identical on the
 /// EU and USA PSP discs (`crates/raceplay/tests/main_menu_ground_truth.rs`). START opens
@@ -16,6 +21,9 @@ use oag_title::{
 ///
 /// `InGame Pause` is a different screen: a `Paused` text on a band with no rows.
 ///
+/// In play each screen takes [`OPTIONS`] and PHOTO MODE after `Continue`; a compare shot draws
+/// the disc's rows alone (`docs/ui/pause-menu.md`, "Pure").
+///
 /// `End Session` leaves the race the way QUIT does here; the original goes to
 /// `InGame Void` and its results (`docs/ui/pause-menu.md`, "Pure"). **Chosen, not measured.**
 pub const PAUSE_MENU: &PauseMenu = &PauseMenu {
@@ -25,18 +33,24 @@ pub const PAUSE_MENU: &PauseMenu = &PauseMenu {
             name: "InGame Main Menu",
             rows: &[
                 row("Continue", Some(Resume)),
+                OPTIONS,
                 row("Restart", Some(Restart)),
                 row("Quit", Some(Quit)),
             ],
         },
         PauseScreen {
             name: "InGame NoRestart Main Menu",
-            rows: &[row("Continue", Some(Resume)), row("Quit", Some(Quit))],
+            rows: &[
+                row("Continue", Some(Resume)),
+                OPTIONS,
+                row("Quit", Some(Quit)),
+            ],
         },
         PauseScreen {
             name: "InGame Free Play Menu",
             rows: &[
                 row("Continue", Some(Resume)),
+                OPTIONS,
                 row("Restart", Some(Restart)),
                 row("End Session", Some(Quit)),
             ],
@@ -48,6 +62,9 @@ pub const PAUSE_MENU: &PauseMenu = &PauseMenu {
         ("free_play", "InGame Free Play Menu"),
     ],
     scrim_argb: 0x0000_0000,
+    // Chosen, not measured: the original opens no page from its pause, so the pages this build
+    // opens there are tinted with the band's own colour over the whole screen.
+    page_scrim_argb: Some(0xc000_0010),
     layout: Some(PauseLayout {
         definition: r"Data\Plugins\PI001\GUI\InGame_Definition.xml",
         chrome: None,

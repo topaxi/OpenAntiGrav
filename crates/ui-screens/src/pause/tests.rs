@@ -40,6 +40,7 @@ const TABLE: &PauseMenu = &PauseMenu {
     default_screen: "InGame Pause SP Time Trial",
     by_mode: &[],
     scrim_argb: 0xc000_0000,
+    page_scrim_argb: None,
     layout: None,
     hud_under_scrim: true,
     song_line_under_scrim: true,
@@ -312,6 +313,7 @@ mod menu_widget {
         default_screen: "InGame Main Menu",
         by_mode: &[],
         scrim_argb: 0,
+        page_scrim_argb: None,
         layout: Some(PauseLayout {
             definition: "InGame_Definition.xml",
             chrome: None,
@@ -467,6 +469,59 @@ mod menu_widget {
             "above the band is no row"
         );
     }
+
+    /// A page with more rows than the disc's screen starts higher by half of the extra rows, so
+    /// it stays centred where the disc's rows are; the pointer regions move with the rows.
+    #[test]
+    fn a_page_with_an_added_row_stays_centred_where_the_discs_rows_are() {
+        const ADDED: &PauseMenu = &PauseMenu {
+            screens: &[Screen {
+                name: "InGame Main Menu",
+                rows: &[
+                    row("Continue", Some(A::Resume)),
+                    row("Options", Some(A::Options)).added(),
+                    row("Restart", Some(A::Restart)),
+                    row("Quit", Some(A::Quit)),
+                ],
+            }],
+            ..*BAND
+        };
+        let words = StringTable::from_xml(
+            r#"<Strings>
+<Entry ID="Continue" String="CONTINUE"></Entry>
+<Entry ID="Options" String="OPTIONS"></Entry>
+<Entry ID="Restart" String="RESTART"></Entry>
+<Entry ID="Quit" String="QUIT"></Entry>
+</Strings>"#,
+        );
+        let mut definition =
+            Definition::built_in(&StringTable::default()).expect("the built-in menu");
+        definition.open_on_pause_screen(ADDED, "single_race", &words);
+        let menu = Menu::new(definition);
+        let layers = draw_list(
+            &band_screen(),
+            ADDED,
+            &menu,
+            &band_skin(),
+            &Frame::default(),
+            &|_| None,
+        );
+        let rows = rows_of(&layers.body);
+        let words: Vec<&str> = rows.iter().map(|(text, _, _)| text.as_str()).collect();
+        assert_eq!(words, ["CONTINUE", "OPTIONS", "RESTART", "QUIT"]);
+        let disc = rows_of(&band_draws(&band_menu()).body);
+        let centre = |rows: &[(String, f32, [f32; 4])]| (rows[0].1 + rows[rows.len() - 1].1) * 0.5;
+        assert!(
+            (centre(&rows) - centre(&disc)).abs() < 1e-3,
+            "{} {}",
+            centre(&rows),
+            centre(&disc)
+        );
+        let regions = regions(&band_screen(), ADDED, &menu, &band_skin());
+        for (n, region) in regions.iter().enumerate() {
+            assert!((region.rect[1] - (97.0 - 9.0 + 18.0 * n as f32)).abs() < 1e-3);
+        }
+    }
 }
 
 /// A screen of `<TouchButton>` tiles, as Wipeout 2048's pause screens are: the panel and heading in
@@ -535,6 +590,7 @@ mod touch_tiles {
         default_screen: "PauseRace",
         by_mode: &[],
         scrim_argb: 0,
+        page_scrim_argb: None,
         layout: Some(PauseLayout {
             definition: "InGame_Definition.xml",
             chrome: None,

@@ -108,15 +108,11 @@ impl Session {
         } else {
             &shell.strings
         };
-        // This project's PHOTO MODE row is not on the disc's screen: a compare shot leaves it out.
-        let authored = oag_title::PauseMenu {
-            offers_photo: pause.offers_photo && !self.original_menu,
-            ..*pause
-        };
+        // A compare shot lists the disc's rows: none of the ones this build adds.
         let built = if self.original_menu {
-            trial.open_on_pause_screen_as_authored(&authored, mode, strings)
+            trial.open_on_pause_screen_as_authored(pause, mode, strings)
         } else {
-            trial.open_on_pause_screen(&authored, mode, strings)
+            trial.open_on_pause_screen(pause, mode, strings)
         };
         let resumes = trial
             .page(oag_ui::menu::PAUSE_PAGE)
