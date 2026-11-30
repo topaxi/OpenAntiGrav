@@ -277,6 +277,15 @@ section. The two material colours and the fog are the "layered water plane"
   compared).
 - **Not exported.** A track file has no field for the passes, so `export_track` leaves the sea
   out and says so.
+- **Elsewhere on the lap.** An autopilot Time Trial of Vineta K, 36 frames between ticks 600 and
+  3000 against a build without the sea (480x272, 3 % tolerance): pixels differ at five, the tunnel
+  approach (800, 850), a strip at the far horizon (1650, 1700) and tick 3000. **Every frame
+  sampled inside the tunnel is unchanged.** A Pulse PSP frame (`03_Track`) is identical. Two
+  distant free-camera views with the visibility sets off show no depth speckle between the sea
+  and the sheet just under it.
+- **From below: not measured.** No sampled frame shows the sea from underneath, and the one dump
+  recorded deep in the tunnel holds no sea PRIM. The original's cull enable on pass 1 reads on at
+  Vineta K and off at Blue Ridge; ours culls by the batch's own flag.
 
 **Photo mode** draws with the visibility sets off, which also draws the `AAdc_Water` sheets of
 section 33 (`UnderwaterB_`) and the `AAdc_WaterDark` sheets of section 55 (`WaterBackA_`) that the

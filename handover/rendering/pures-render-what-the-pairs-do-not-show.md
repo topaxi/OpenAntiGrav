@@ -129,6 +129,8 @@ Ranked by what a player notices: hull and plume, then effects, then track and li
       underside sheets that the original never shows from outside rows 7 to 24. The sea covers them in
       the frame checked (the maintainer's tick 1017 shot); elsewhere they can still show. Photo mode's
       visibility was left as it is on purpose.
+    - From below, the sea is not measured (no view of it from underneath was recorded or found on
+      an autopilot lap); ours culls by the batch's flag.
     - Sinucit and Sebenco Climb carry one `blob` node each and no `sea`; what draws it is unread.
     - A track file carries no sea, so an exported Pure circuit has none (the export says so).
     - The sheet under the sea on item 5's "Material colour of an uncoloured draw" and "Vineta's second
