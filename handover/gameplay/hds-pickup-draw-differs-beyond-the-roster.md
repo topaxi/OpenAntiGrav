@@ -33,5 +33,8 @@ Omega draw HD's roster with HD's score pace terms by lineage.
 ## Next Steps
 
 1. Find why 2048's score Eliminator slows with HD's row, roster and terms: split `sweep_race_length`
-   by weapon (grants and time held) on 2048's `_2048` tables, as the HD sweep did.
+   by weapon (grants and time held) on 2048's `_2048` tables, as the HD sweep did. **Lead from the
+   scale injection:** HD's row in Omega's place brings Omega's Vineta K to 402 s (Novice) and 388 s
+   (Elite) from 688 and 892 s, yet 2048 already runs that row and still slows, so the scales are
+   not the whole cause (`sweep_race_length` with `OAG_SWEEP_AI_FROM`).
 2. Read 2048's or Omega's draw (static, half a day).
