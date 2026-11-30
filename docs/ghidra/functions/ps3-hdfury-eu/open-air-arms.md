@@ -109,7 +109,8 @@ at that age (launch `+0x80`) times `0x3e8e2eb2` (`0.2777`). **2048** (`Missile_U
 writes `1.0 / 3.6` first and the tail rescales it. Read headless, read-only.
 
 The first update's velocity at the probe is `42.2275`, `0.75` times the launch ramp base over
-`3.6`: HD's Missile leaves at three quarters of its launch speed for one update. This engine leaves
+`3.6`: HD's Missile leaves at three quarters of its launch speed for one update (confidence **80**:
+the value read live on each first update, the write behind it not). This engine leaves
 at the full launch speed and is on the ramp from the first update either way; not wired, and the
 write that holds the `0.75` was not read.
 
