@@ -123,38 +123,29 @@ struct Rig {
     /// The seed's own orientation while its pitch is past what the rig can hold, drawn until the
     /// first turn so the picture does not jump when `free` is chosen.
     pinned: Option<Quat>,
-    /// The seed's view where it was not a rotation, drawn until the camera first moves.
-    lean: Option<Lean>,
+    /// The seed's lens where its view was not a rotation, carried by every pose of this camera.
+    shear: Option<Shear>,
     /// How far the eye may be from the craft: [`FREE_RANGE`], or the seed's own distance when
     /// the lens it was seeded from stood further out.
     reach: f32,
 }
 
-impl Rig {
-    /// Drops the [`Lean`] once the camera has gone anywhere from `start`: what follows is a
-    /// rigid camera.
-    fn level_if_moved(&mut self, start: &Rig) {
-        if self.cam != start.cam || self.fov != start.fov {
-            self.lean = None;
-        }
-    }
-}
-
-/// A seed that was not a rigid camera: the view's orientation and the linear map applied after
-/// it. The rig behind it looks where the centre of that picture does, so the first movement
-/// changes what is around the centre and not the centre (`docs/ui/photo-mode.md`, "A sheared
-/// view").
+/// The lens of a seed whose view was not a rotation: the map applied after the view, and the
+/// turn from the camera the controls fly to the frame that map is read in. The flown camera
+/// looks along the ray the centre of the sheared picture shows, so walking, turning, rolling and
+/// zooming stay about the middle of the screen (`docs/ui/photo-mode.md`, "A sheared view").
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Lean {
-    orientation: Quat,
+struct Shear {
+    tilt: Quat,
     shape: Mat3,
 }
 
-impl Lean {
-    /// The rigid camera looking along the ray the centre of the sheared picture shows.
-    fn centred(self) -> Quat {
-        let ray = (self.shape.inverse() * Vec3::NEG_Z).normalize();
-        (self.orientation * Quat::from_rotation_arc(Vec3::NEG_Z, ray)).normalize()
+impl Shear {
+    /// The camera looking along the ray the centre of the picture shows, for the seed
+    /// `orientation` and `shape`.
+    fn centred(orientation: Quat, shape: Mat3) -> Quat {
+        let ray = (shape.inverse() * Vec3::NEG_Z).normalize();
+        (orientation * Quat::from_rotation_arc(Vec3::NEG_Z, ray)).normalize()
     }
 }
 
@@ -573,22 +564,26 @@ impl Photo {
     /// Starts the free lens from `pose`, the camera on screen, with `craft` the position of the
     /// craft in the picture: the picture does not move. Also what TRIANGLE returns to.
     pub fn seed_free(&mut self, pose: CameraOverride, craft: Vec3) {
-        let lean = pose.shape.map(|shape| Lean {
-            orientation: pose.orientation,
-            shape,
+        let orientation = pose.shape.map_or(pose.orientation, |shape| {
+            Shear::centred(pose.orientation, shape)
         });
-        let orientation = lean.map_or(pose.orientation, Lean::centred);
         let cam = Free::from_orientation(pose.eye - craft, orientation);
         let fov = pose
             .fov_deg
             .unwrap_or(craft_view::FOV_DEGREES)
             .clamp(FREE_START_FOV.0, FREE_START_FOV.1);
+        let pinned = (cam.orientation().dot(orientation).abs() < 1.0 - 1e-6).then_some(orientation);
+        // Read against the orientation drawn, so the entry frame is the seed's.
+        let shear = pose.shape.map(|shape| Shear {
+            tilt: pinned.unwrap_or_else(|| cam.orientation()).inverse() * pose.orientation,
+            shape,
+        });
         let rig = Rig {
             cam,
             fov,
             least_fov: CLOSE_FOV.0.min(fov),
-            pinned: (cam.orientation().dot(orientation).abs() < 1.0 - 1e-6).then_some(orientation),
-            lean,
+            pinned,
+            shear,
             reach: FREE_RANGE.max(cam.position.length()),
         };
         self.free = Some(rig);
@@ -802,7 +797,6 @@ impl Photo {
         let Some(mut rig) = self.free else {
             return;
         };
-        let start = rig;
         let asked = walk.0 != 0.0 || walk.1 != 0.0 || lift != 0.0;
         self.walk_ticks = if asked {
             self.walk_ticks.saturating_add(1)
@@ -841,7 +835,6 @@ impl Photo {
         rig.cam.position = rig.cam.position.clamp_length_max(rig.reach);
         rig.fov =
             (rig.fov - zoom * ZOOM_RATE + pad.zoom * WHEEL_ZOOM).clamp(rig.least_fov, CLOSE_FOV.1);
-        rig.level_if_moved(&start);
         self.free = Some(rig);
     }
 
@@ -871,14 +864,12 @@ impl Photo {
     #[must_use]
     pub fn pose(&self, craft: &Subject, node: Option<Vec3>) -> CameraOverride {
         if let (Lens::Free, Some(rig)) = (self.lens, self.free) {
+            let flown = rig.pinned.unwrap_or_else(|| rig.cam.orientation());
             return CameraOverride {
                 eye: craft.position + rig.cam.position,
-                orientation: rig.lean.map_or_else(
-                    || rig.pinned.unwrap_or_else(|| rig.cam.orientation()),
-                    |lean| lean.orientation,
-                ),
+                orientation: rig.shear.map_or(flown, |shear| flown * shear.tilt),
                 fov_deg: Some(rig.fov),
-                shape: rig.lean.map(|lean| lean.shape),
+                shape: rig.shear.map(|shear| shear.shape),
             };
         }
         let roll = Quat::from_rotation_z(self.tilt);
