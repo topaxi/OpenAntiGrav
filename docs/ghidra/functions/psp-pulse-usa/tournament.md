@@ -244,6 +244,15 @@ points and not on the last leg's own placing.** Confidence **85** - direct
 decompilation of both the value computed and the value consumed, though
 not runtime-verified (see below).
 
+**One live tie, 2026-11-30 (seen once, confidence 60):** two teams on 11 points
+after leg 2 were listed Qirex then EG-X, with Qirex the later racer index (4
+against 2) and ahead of EG-X in that leg. So this screen did not break the tie
+by racer index or grid slot; the leg's own finishing order fits, if
+`param_1+0x98` is rank-sorted as table A suggests. Headline point 5 and
+`oag_race::tournament::Standings::ranks` break ties by slot order. Not chased.
+How the field carries across legs is on
+[grid.md](grid.md#a-tournament-keeps-its-field-measured-2026-11-30).
+
 ### Correction, 2026-09-28: the "scratch per-craft row" above is `g_endrace_result` itself, and it is one of two rows this block writes
 
 A later pass re-decompiled this exact block (`0x0882a498`) alongside

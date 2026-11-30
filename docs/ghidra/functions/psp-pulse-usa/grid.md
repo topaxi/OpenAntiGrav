@@ -747,16 +747,91 @@ to the front end's list. A list shorter than seven cycles instead of
 hanging. Every other title inherits this law, since none has a measured
 rule of its own.
 
-**Tournament appears to keep its first leg's roster.** `Tournament_Construct`
-calls the draw only while `DAT_08b30fa4` is `0`, and on that branch it fills
-a per-racer team cache at `+0x110` itself. On the other branch it reorders
-the racers by a per-racer field at `+0xd0` and reuses `+0x110`.
-`FUN_0882e2fc` runs there only when `DAT_08b30fab == 1`: it rebuilds `+0x110`
-and `+0xd0` from a stored record (`DAT_08b31774`, keyed by `DAT_08b30fb4`),
-with a `rand` fallback, then draws anyway. It reads like a resume path and is
-unread. The port does not keep it: each leg launched from the menus draws a
-fresh seed, so each leg redraws the roster (read in `Session::plan_launch`,
-not run; a `--seed` run keeps one seed). The reorder is not ported either.
+### A Tournament keeps its field (measured 2026-11-30)
+
+**Later legs race the first leg's teams, in a new grid order.** Confidence
+**90** for the field being kept and **85** for the order rule. Runtime read on
+Pulse PSP, one binary.
+
+**The set of teams cannot answer this.** With eight race teams and the player
+on one, the seven opponents are the same set on every draw, so what tells a
+kept field from a redraw is which slot each team takes on the next leg. A fresh
+shuffle matches a predicted order of seven once in 5040.
+
+**Static**, `Tournament_Construct` (`0x0882e57c`), disassembled from the running
+image. `+0x110` and `+0xd0` are fields of `g_race_session`: eight team name
+pointers indexed by racer, and a list of racer indices. The leg index is
+`0x08b30fa4`.
+
+```c
+if (leg == 0) {
+    RaceSession_DrawAiRoster(s);
+    for (i = 0; i < racers - 1; i++) {
+        Race_CreateAiRacer(mgr, i, 0, i, s->team[i]);
+        s->cache[i] = s->team[i];
+    }
+    Race_CreatePlayer(mgr, i, 0, i, player);  s->cache[i] = player;
+} else {
+    if (*(u8 *)0x08b30fab == 1) FUN_0882e2fc(s);        // then clears the byte
+    Race_CreatePlayer(mgr, racers - 1, 0, racers - 1, player);  // the player is last
+    for (slot = 0, k = 0; k < racers; k++) {
+        old = s->order[k];                                       // +0xd0
+        if (old == racers - 1) continue;
+        s->team[slot] = s->cache[old];                           // +0x3c from +0x110
+        Race_CreateAiRacer(mgr, old, 0, slot, s->cache[old]);   // racer index old
+        slot++;
+    }
+    if (FUN_0882e2fc ran) FUN_0882e228(s);
+}
+```
+
+So the racer index travels with the team and only the grid slot changes: on a
+later leg `g_race_manager + 0x78[i]` is still the craft of `cache[i]`, and
+`+0x3c[slot]` lists the teams in the new slot order.
+
+`FUN_0882e2fc` (unnamed; confidence 70, static plus the cache it left) looks up
+a stored standings record (`DAT_08b31774`, keyed by `DAT_08b30fb4`), refills
+`cache[i]` by matching each stored team-name hash against the race teams
+(`rand` only where a hash matches none), sets `order[i] = i` and the points,
+and runs the draw into `+0x3c`, which the loop above then overwrites. **It is
+not only a resume path**: the byte read `1` through leg 1 and `0` from leg 2 on
+in an uninterrupted session, and leg 2's cache had been re-indexed into the
+leg 1 standings, player last. `FUN_0882e228` sorts the order list by points,
+descending, swapping only on a strictly lower total. It runs after the field is
+built, so it does not order that leg; what had sorted leg 3's list before its
+constructor ran was not identified.
+
+**Live**, PPSSPP v1.20.4 under Xvfb, `pulse-psp-usa.chd`, RACEBOX -> CUSTOM
+RACE -> TOURNAMENT, three legs (Talon's Junction White, Talon's Junction Black,
+Moa Therma White), each ended with the Autopilot pickup and one lap. The seven
+opponents by grid slot, from `+0x3c` and each craft's `+0x370`:
+
+| Run | Player | Leg | Opponents, slot 0 first | What it matches |
+| --- | --- | --- | --- | --- |
+| 1 | Assegai | 1 | Feisar, EGX, Piranha, Qirex, Goteki, Triakis, AG_Systems | the draw |
+| 1 | Assegai | 2 | Feisar, Piranha, EGX, Goteki, Qirex, Triakis, AG_Systems | leg 1's finishing order |
+| 1 | Assegai | 3 | Feisar, EGX, Qirex, Goteki, Piranha, Triakis, AG_Systems | points after leg 2 |
+| 1, resumed after a reboot | Assegai | 3 | Feisar, Qirex, EGX, Goteki, Piranha, Triakis, AG_Systems | the leg 2 standings screen |
+| 2 | Feisar | 1 | Triakis, EGX, Assegai, Qirex, Goteki, Piranha, AG_Systems | the draw |
+| 2 | Feisar | 2 | Triakis, EGX, Goteki, Assegai, Qirex, AG_Systems, Piranha | leg 1's finishing order, predicted before the leg loaded |
+
+The points carried with the teams. In run 1 the screen read, after leg 1,
+Feisar 8, Piranha 6, EG-X 5, Goteki 4, Qirex 3, Triakis 2, Assegai 1, AG
+Systems 0, and after leg 2 Feisar 12, Qirex 11, EG-X 11, Goteki 9, Piranha 7,
+Triakis 4, AG Systems 3, Assegai 1, each the sum of that team's two placings.
+
+**The grid order** on a later leg is the opponents by total points, with the
+player in the last slot whatever the player scored (that last part is static:
+the player finished seventh or eighth in every leg). Equal totals did not order
+the same way on both paths: the leg 3 grid built in session kept the lower
+racer index first (EG-X before Qirex), the one rebuilt after the reboot
+followed the standings screen (Qirex before EG-X).
+
+**What the port does**: each later leg draws its roster from the finished
+leg's roster seed (`session::tournament`), so the same teams keep the same
+slots and the per-slot standings stay with their teams. **Not ported: the
+re-grid**, so the port's grid keeps leg 1's slot order on every leg. Every
+other title inherits this, since none has a measured rule of its own.
 
 ### RESTART RACE
 
@@ -765,8 +840,8 @@ determined** (above).
 
 **Our rule**, chosen, not measured (2026-11-30): RESTART RACE and RACE AGAIN
 keep the same opposing teams on the same slots. The world seed is fresh, so
-the race itself differs. A new launch from the menus draws a field of its own,
-and so does a tournament leg after a restart. The roster's seed travels as
+the race itself differs. A new launch from the menus draws a field of its own;
+a tournament's later leg is not one (above). The roster's seed travels as
 `Options::roster_seed` and is written to a recording's `[setup]`
 ([replay-file](../../../formats/replay-file.md)).
 
@@ -859,6 +934,10 @@ on [race-progress.md](race-progress.md).
 
 ## History
 
+- 2026-11-30: a Tournament's later legs keep the first leg's teams and grid
+  them by points, live on two tournaments and a resume; the port keeps the
+  field, not the order. The 2026-10-04 reading of `FUN_0882e2fc` as a resume
+  path was too narrow.
 - 2026-10-04: which team flies which slot recovered for Single Race
   (`RaceSession_DrawAiRoster`, 85, live on seven launches) and ported. The
   2026-09-02 spawn route was corrected: it was Tournament's.
