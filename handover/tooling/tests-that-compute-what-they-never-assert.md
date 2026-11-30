@@ -77,7 +77,7 @@ interleaved rounds each, medians, one-minute load average 2.7 to 4.3:
 | wall, test alone | 9.78 s | 7.64 s |
 
 The row's premise was wrong: `--screenshot` draws one frame, so the 6,000 shared
-ticks were simulation only (about 3 G a process). The saving is two process
+ticks were simulation only (about 3.6 G a process). The saving is two process
 loads, less what the front end adds to each drive.
 
 - Drive frames are not byte-equal to the old `--race` ones: at most 0.1 % of
@@ -127,11 +127,24 @@ loads, less what the front end adds to each drive.
    - Check: a maintainer decision, then the same assertions.
 
 8. **The fixed cost of a spawned debug `oag-game`**
-   - A `--race --screenshot` of Hillside on Pulse costs 28.1 G user instructions
-     and 2.1 s at `--ticks 1`, against 33.5 G and 2.7 s at `--ticks 9000`
-     (measured 2026-11-30, load average 7 to 15). Every test in the `gpu-vram`
-     group pays the load once per process.
-   - Unprofiled. Measure with `perf record` on one run before choosing a lever.
+   - A `--race --screenshot` of Hillside on Pulse costs 27.7 G user instructions
+     and 2.09 s at `--ticks 1`, against 33.1 G and 2.71 s at `--ticks 9000`
+     (measured 2026-11-30, three runs each, one-minute load average about 6).
+     Every test in the `gpu-vram` group pays the load once per process.
+   - Command, from `crates/game` (the working directory decides whether
+     `data/cache/dlc` is found), with `M` a directory holding only a copy of
+     `assets/mods/examples/hillside` and the XDG variables pointed at a fresh
+     directory:
+
+     ```sh
+     OAG_MODS=$M perf stat -r 3 -e instructions:u,task-clock:u -- \
+       ../../target/debug/oag-game ../../data/images/pulse-psp-eu.chd --race \
+       --mode single_race --opponents --no-audio --no-soundtrack --no-effects \
+       --track-file $M/hillside/tracks/hillside.track.toml --size 960x544 \
+       --ticks 1 --screenshot $M/frame.png
+     ```
+
+   - Unprofiled. `perf record` one run before choosing a lever.
    - Saving: unknown (confidence 20).
 
 ## Checked, no cut (so nobody re-looks)
