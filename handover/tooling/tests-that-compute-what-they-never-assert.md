@@ -24,9 +24,9 @@ rows 5 and 6, but later commits touched some of them.
 Not repeated: the tests named as done (`hd_eliminator_hud_ground_truth`,
 `pilot_assist_levels`, `omega_original_ai`, `vita_2048_original_ai`,
 `hd_ai_craft_laws`, `spawn_heading` HD slice, Omega replay tick-zero, `speed_plan`).
-Repeated disc setups belong to `disc-tests-that-repeat-one-setup.md`; tests that
-could move down the dependency tree to `tests-that-could-move-down-the-dependency-tree.md`
-(other scouts' threads, if they have landed). Not repeated from
+Repeated disc setups are measured in `docs/architecture/workspace-layout.md`
+("What the `test-merge` pass measured"), tests moved down the dependency tree in
+`docs/architecture/affected-gate.md`. Not repeated from
 `docs/architecture/workspace-layout.md`, "Measured and not done": the probe test
 (`hd_env_probes_ground_truth`), the PS2 track export, and the Omega normal-map
 census's parallel loop.
