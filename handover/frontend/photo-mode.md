@@ -61,9 +61,12 @@ in that page's lineage and `git log`; what is left from it is here.
 - **Mods.** `photo_mode` is a new `menu.toml` action name; the mod author skill lists actions only
   as "a closed set", so it needed no change.
 
-- **`--from-png` draws the HUD of a shot whose HUD row was off** (every title, seen 2026-11-30: on a
-  Pulse photo taken with the row off, 109,570 of 1,175,040 pixels of the re-render differ, all of them the
-  HUD). The shot's text records no HUD row and `from_png` sets no HUD option.
+- **A reopened photo's engine plume and HD's hull shake differ** (`--replay-png`, a drop): the viewer's
+  seek rebuilds view state from 60 ticks only, so a shot past tick 60 with the craft in frame differs there
+  (Pulse 41,339 and Pure 27,902 pixels of 1,175,040 by more than 8 levels at tick 402;
+  `docs/ui/replays.md`, "A screenshot opens the viewer"). A shot's open could draw every tick from 0,
+  in chunks behind OPENING REPLAY (`oag_raceplay::viewer::Viewer::seek`); its cost grows with the shot's
+  tick and is unmeasured. Any replay seek has the same.
 - **Accumulated shots on a sheared view** (Pure's chase lens): `Mount` and `[camera.mount]` hold no lens, so
   enabling `photo_shot` on Pure needs both to carry the shear and a check of the accumulated lens sample on
   a sheared view (`docs/ui/photo-mode.md`, "A sheared view").

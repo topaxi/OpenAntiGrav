@@ -1,14 +1,14 @@
 ---
 status: ready-to-wire
 titles: [pulse, pure, hd, 2048, omega]
-updated: 2026-11-16
-summary: "Race PNGs carry their race, --from-png remakes them; open: HUD row, serial, headless camera, DLC, finish and watched shots, modded tune bytes"
+updated: 2026-11-30
+summary: "Race PNGs remake their race and reopen as photos; open: serial, headless camera, DLC, finish shots, mod order notice, modded tune bytes"
 size: S (70)
 difficulty: easy (80)
 categories: [tooling, rendering]
 ---
 
-# A screenshot names its race and `--from-png` remakes it; four gaps remain
+# A screenshot names its race and `--from-png` remakes it; gaps remain
 
 Landed: [the format page](../../docs/formats/shot-png.md). Photo mode, `--race --screenshot` and a
 drive script's `screenshot` write the `iTXt` `oag` text and the `oaGs` chunk; `--png-info` prints
@@ -28,9 +28,11 @@ shot's header now names the opponent driver and the circuit, which the viewer ne
   pack (the same gap as the DLC item below); a `--race` shot's `[setup]` still lacks the team and
   hull variant the loader chose (the rebuild chooses the same default).
 
-- **The HUD row is not in the text.** A photo taken with its HUD off (the default) is re-rendered
-  with the HUD by `--from-png`. Add `shot.hud` to `Meta` (photo mode knows it) and a capture option
-  that hides the HUD.
+- **A menu-launched race's shot warns "mods differ from the recording: load order"** when opened
+  again in the same checkout with the sample mods on (Pulse PSP EU, 2026-11-30, also on the build
+  before `--replay-png` opened photos): the header lists the mods in one order and the viewer's
+  rebuild in another. The band covers the picture and spends the first press. Pure, whose mods are
+  fewer, did not warn.
 - **A headless screenshot has no `serial`.** `Loaded` carries the platform and no serial;
   `boot::Shell::serial` is only on the session's path.
 - **DLC packs are not identified.** A race with a DLC pack mounted rebuilds to another hash
@@ -56,6 +58,6 @@ shot's header now names the opponent driver and the circuit, which the viewer ne
 
 ## Next Steps
 
-1. `shot.hud` and the capture switch (an afternoon).
+1. Read why the two mod load orders differ (an hour).
 2. List the mounted DLC packs by name in `[title]`, and have `--from-png` warn when one is
    missing (an hour).
