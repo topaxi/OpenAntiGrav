@@ -389,7 +389,8 @@ def main() -> None:
         nargs="?",
         const="vulkan",
         choices=sorted(SOFTWARE_FLAGS),
-        help="force WebGPU's software (swiftshader) adapter, the CPU path of docs/tools/web.md",
+        help="force WebGPU's software (swiftshader) adapter, the CPU path of docs/tools/web.md; the "
+        "page's notice about it keeps keys from the game until --eval 'oagDismissFault()@N'",
     )
     parser.add_argument(
         "--flag",

@@ -33,8 +33,9 @@ Architecture, measurements, hosting and limits:
   was not reproduced; Firefox's silent intro ended on its own, the stale-script
   cache a candidate. If either returns: the console's `web: adapter` line, the
   dialog's "Copy details" (it names `pkg/<hash>/`), `chrome://gpu`. A
-  canvas readback (`drawImage` into a 2D canvas) could raise a notice for the
-  headless white modes; unbuilt, untested against a headed white window.
+  software adapter and a lost device are reported since 2026-11-30; a white
+  canvas on a hardware adapter with no loss would still say nothing (a
+  `drawImage` readback could; unbuilt, untested against a headed white window).
 - **Without activation the intro is a frozen black screen** until a key press,
   and Enter skips what it started (docs/tools/web.md, "Sound"). Check a real
   drag and drop in a headed Firefox; if it gives no activation, a click-to-start
@@ -68,12 +69,12 @@ Architecture, measurements, hosting and limits:
   `saved-screen-filter` case boots with it. Every page-thread wait now reports instead of
   freezing. Open: keeping the name section in the published module (2.0 MB raw, about 320 KB
   deflated) would name every frame of a report; the maintainer's call.
-- **Chromium with a CPU-only WebGPU shows a white page, no report** (maintainer's machine,
-  2026-11-11, where the cube sample loses its device): headless Chromium's `--software bare` mode
-  shows the same symptom on oag.topaxi.com, though without a lost device (adapter
-  `(Cpu)`, the game runs, the canvas never presents, no device loss and no error), the case
-  docs/tools/web.md "Troubleshooting" already names. The page could not tell; a notice on any CPU
-  adapter would be a guess, not a fault, and was left out.
+- ~~**Chromium with a CPU-only WebGPU shows a white page, no report**~~ (2026-11-30, lane
+  `web-cpu-adapter`): the page names a software adapter and reports the `Destroyed` loss it used
+  to drop (docs/tools/web.md, "Troubleshooting"). Open: why Chromium ends the device at the
+  first resize on bare SwiftShader (not the game: nothing calls `destroy`), and the notice is
+  checked by `check-web-faults.py` in headless Chromium only, not by hand in a headed browser;
+  headless Playwright Firefox gave `no-adapter` on this machine, unchanged build included.
 - **The web build carries the desktop CLI** (maintainer, 2026-10-14: "cli shouldn't even be in
   the wasm build"). `web.rs` runs `run(Cli::parse_from(["oag-game", path]))`, so clap and every
   desktop-only flag (`--connect`, `--screenshot`, ...) compile into the module. Split `run` from
