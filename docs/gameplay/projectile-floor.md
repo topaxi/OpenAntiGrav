@@ -553,3 +553,24 @@ was captured). `projectile::any_box_blocks` asks every active craft, in Pulse an
 HD's flight and Pure's. 2048 and Omega: **checked, differs** (no box in their query). Test:
 `craft_box.rs::another_crafts_box_hides_the_track_as_the_firers_does`.
 
+
+### What the three changes do to a seven-craft field (lane `projectile-cages`)
+
+2048 `sol` and its Omega re-ship, VENOM Ace, slot 0 out, 12,000 ticks, each commit against the one
+before. **The direct effects are the laws above; the end-of-race numbers are not.**
+
+| Change | First differing update | Omega end shields | 2048 `sol` test |
+| --- | --- | --- | --- |
+| Omega, 2048 probes and Rocket air arm | Omega: a Rocket over open air keeps its vertical speed (it fell `50 dt`); 2048: a Missile finds no floor at `6.0` and falls | identical | 9334 to 8870 ticks |
+| Missile speed step | a guided Missile flies 0.34 % faster on its first update and hits the same craft on the same tick | one craft ends at 0.00 (56.14 before) | unchanged |
+| Any craft's box | none: bit-identical (no box in these titles' query) | identical | unchanged |
+
+Both moves are a small difference amplified by the race. After the changed hit one craft sits
+0.001 to 0.09 unit from where it did, and the field diverges from there. The Omega craft then meets
+a different race: about 27 points of Cannon rounds (a weapon neither change touches), a Missile, a
+Bomb and a Rocket. A control on the **unchanged** code moves the same numbers as far: shifting one
+craft 1 to 8 mm once gives `sol` either 9334 or 8870
+ticks, and the Omega craft's end shield anywhere from 20.29 to 100 over 28 runs. Over those runs
+the Omega field's mean end shield is 68.8 before and 69.5 after (20 runs, shifts at ticks 1000 to
+5000), with one craft destroyed in 28 runs after and none before, too few to tell apart. So one
+craft's end shield or this test's tick count in a single run is not evidence about a weapon law.
