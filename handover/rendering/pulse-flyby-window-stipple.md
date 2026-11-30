@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-11-13
+updated: 2026-11-30
 summary: "Pulse flyby leftovers: the fade-in from white, weather under the flyby's section, depth precision of coplanar copies"
 categories: [rendering, gameplay]
 difficulty: medium (35)
@@ -14,9 +14,7 @@ The stipple itself is fixed: the flyby is masked by the section under its camera
 
 ## Open
 
-- ~~**The authored depth bias is read and not applied**~~ landed 2026-11-13 (`gemini-depth-bias`): applied per vertex in
-  the original's depth units, Gemini Dam's tunnel light strip fixed, other circuits within 0.22 % of a frame
-  ([depth-bias.md](../../docs/rendering/depth-bias.md)). Unmeasured: `Mesh_InitBatch` on Pure.
+- **`Mesh_InitBatch`'s depth bias on Pure is unmeasured** ([depth-bias.md](../../docs/rendering/depth-bias.md)).
 - **The opening second differs in a second way**: the original fades in from white over about 40
   frames (frames 6 to 45 of the capture are washed out; ours shows the full scene from tick 1).
   Not chased; it is visible on every circuit.
