@@ -18,7 +18,7 @@ map is the sky"), [the 2048 pass page](../ghidra/functions/vita-2048-eu-v104/ref
 | Pulse PSP (disc) | textured meshes (`NewSeaTest`, `sea`, `water`, `NWaterfall*`) | authored texture-offset tracks where a material has one, not surveyed per surface | none | 85 |
 | Pulse, Vostok Reef (PS2 disc, PSP download) | the above plus a **caustic pass**: flagged batches redrawn with a ripple texture projected from above | 16 frames at 30 fps | none | 75 (PSP code), 90 (which data) |
 | Pure | textured meshes, and on Vineta K the **caustic pass** (Pulse's, from the 16 frames embedded in the `.vex`: 352 of 1,335 batches flagged) | 16 frames at 30 fps | none | 85 (code is Pulse's), 90 (which data), 70 (picture, no GE list) |
-| Pure open sea (Vineta K, Blue Ridge) | a `sea` class node, drawn on Vineta K in four passes from three `blob` textures (Blue Ridge's passes not read), **not drawn here** ("Pure: the `sea` node") | texture-matrix scroll, `0.3` and `0.438` per second of the world clock | none read; the fourth pass follows the camera | 90 (which node), 75 (passes, from GE lists) |
+| Pure open sea (Vineta K, Blue Ridge) | a `sea` class node, drawn in four passes from three `blob` textures, **drawn here** ("Pure: the `sea` node") | texture-matrix scroll, `0.3` and `0.438` per second of the world clock | none; the fourth pass is a glint about the eye | 90 (which node), 80 (passes, from GE lists on both circuits) |
 | HD/Fury sea (`reflectplane_dc_seawater`) | flat colour, two wave-normal taps, sun diffuse and specular, **planar reflection** | taps scroll `u + 0.05 t` and `-u + 0.05 t` | `screenSpaceReflectionTex` through `reflectProject`, fed by chunks with render flag bit 3: a 960 x 540 R5G6B5 target drawn under the main camera mirrored about y = -25 (Moa Therma, read live) | 85 (program), 88 (which chunks), 90 (target, camera, constants), 85 (the reflect job and its doubled lights, read in the executable) |
 | HD Vineta K (`water_test_2`, `water_noref`) | vertex colour times light, three wave taps | three scales and rates per material | `paraboloidReflectionTex` (the sky) | 90 |
 | HD Amphiseum (`water`) | flat colour, two wave taps | as the sea, in the fragment program | `paraboloidReflectionTex` | 85 |
@@ -182,79 +182,114 @@ GE list in the tunnel (what would raise the picture from 70). Lineage: Pure and 
 
 ### Pure: the `sea` node
 
-2026-11-30, lane `pure-water-cull`. **The open sea of Vineta K and Blue Ridge is not drawn by
-this engine**: it is a class `0x388` (`sea`, [pure-status.md](../formats/pure-status.md), "The
-water classes") node, and no loader builds that class. In a race the sky or the seabed shows
-where the original has water.
+2026-11-30, lane `pure-water-cull`. The open sea of Vineta K and Blue Ridge is a class `0x388`
+(`sea`, [vex.md](../formats/vex.md), "The water node classes") node. **Drawn** under every value of
+the WATER setting (`oag_vex::sea`, `mesh::vex_sea`, `pure_sea.wesl`). Until this date no loader
+built the class, so a race showed the sky or the seabed where the original has water.
 
 **Nodes** (EU and USA discs read alike):
 
-| Circuit | `sea` node | Section | Batches | Material the node names |
-| --- | --- | ---: | ---: | --- |
-| Vineta K | `sea_Shape` under `WaterA_` | 58 | 14 | `AAdc_WaterDark.tga` |
-| Vineta K | `sea_1Shape` | 59 | 10 | `AAdc_WaterDark.tga` |
-| Blue Ridge | `sea_Shape` | 2 | 1 | `Water.tga` |
+| Circuit | `sea` node | Section | Batches | Bounding box `min y` | Material the node names (bound by no pass) |
+| --- | --- | ---: | ---: | ---: | --- |
+| Vineta K | `sea_Shape` under `WaterA_` | 58 | 14 | `-47.575` | `AAdc_WaterDark.tga` |
+| Vineta K | `sea_1Shape` | 59 | 10 | `-49.574` | `AAdc_WaterDark.tga` |
+| Blue Ridge | `sea_Shape` | 2 | 1 | `3.533` | `Water.tga` |
 
-The payload is a mesh payload: the existing reader decodes it (flat at `y = -47.5` on Vineta K,
-float texture coordinates, `s16` positions, no vertex colours). Section 58 is named by the rows
-of sections 4 to 7 and 14 to 16, section 59 by 0, 15, 16 and 22 to 25.
+The payload is a mesh payload and the mesh reader decodes it. Section 58 is named by the rows of
+sections 4 to 7 and 14 to 16, section 59 by 0, 15, 16 and 22 to 25.
 
-**The visibility sets are right and are not the cause** (confidence 90). A PPSSPP GE list
+**The visibility sets are right and were not the cause** (confidence 90). A PPSSPP GE list
 recorded just before the tunnel mouth (craft about `x -735`, section 6) was matched, by vertex count
 and world box, against every static draw this engine builds: 266 draws of section 6's row are in
 it and **0 draws outside the row**. The control: of the rows of sections 0 to 25, only row 6 leaves
-out no submitted draw (row 7 leaves out 20, the others 59 to 266). Our row 6 holds section 58. The 14 batches of `sea_Shape` are
-in the list (vertex counts 277, 248, 289, 258, 292, 356, 259, 318, 340, 336, 242, 283, 266, 216),
-each four times.
+out no submitted draw (row 7 leaves out 20, the others 59 to 266). Our row 6 holds section 58. The
+14 batches of `sea_Shape` are in the list (vertex counts 277, 248, 289, 258, 292, 356, 259, 318,
+340, 336, 242, 283, 266, 216), each four times.
 
-**Photo mode shows a different surface.** Photo mode draws with the visibility sets off, which
-exposes the `AAdc_Water` sheets of section 33 (`UnderwaterB_`) and the `AAdc_WaterDark` sheets of
-section 55 (`WaterBackA_`). Section 55 is named only by rows 7 to 15 and section 33 by rows 16 to
-24 (the tunnel); the original submits neither from section 6.
+#### The four passes
 
-**The four passes**, from GE lists of the original (confidence 75: one boot, one circuit, one
-place; registers read, no executable code). Textures are the three `blob` nodes that precede the
-sea node (`Blob`, `Blob1`, `Blob2`), identified by size, depth and the first 64 bytes of the
-palette at payload `+0x20` (texels not compared). **No pass binds the node's own material
-texture.**
+From GE lists of the original (confidence 80: one boot, PPSSPP software renderer; six frames agree,
+four of Vineta K near the tunnel mouth and two of Blue Ridge's lake; registers read, no executable
+code). Textures are the file's three `blob` nodes in node order: **base-level texels and palettes
+byte-equal to the GE's** (compared on Blue Ridge's frames; the payloads are identical on both
+circuits). **No pass binds the node's own material texture.**
 
 | | Pass 1 | Pass 2 | Pass 3 | Pass 4 |
 | --- | --- | --- | --- | --- |
-| Texture | `Blob`, 128x64 CLUT4 | `Blob` | `Blob1`, 64x64 CLUT4 | `Blob2`, 64x64 CLUT8 |
+| Texture | first `blob`, 128x64 CLUT4 | first `blob` | second, 64x64 CLUT4 | third, 64x64 CLUT8 |
+| Texture function (`TFUNC`) | modulate, texture alpha used | same | same | same |
+| Wrap (`TWRAP`) | repeat | repeat | repeat | **clamp both axes** |
 | Lighting | off (the material colour is the colour) | off | off | off |
 | Material ambient, alpha | `(107, 216, 255)`, 255 | `(107, 216, 255)`, 178 | white, 255 | `(128, 128, 128)`, 255 |
-| Blend (`ALPHA`) | off | on, `0x32` (source alpha, one minus) | on, `0x32` | on, `0xa4` (`src * dst_alpha + dst`) |
-| Depth test, depth write | `6` greater, **off** | `7` greater or equal, on | `7`, on | `7`, on |
-| Colour mask (`PMSK1`/`PMSK2`) | **RGB only** (alpha masked) | all | **alpha only** (RGB masked) | all |
+| Blend (`ALPHA`) | off | `0x32` (source alpha, one minus) | `0x32` | `0xa4` (`src * dst_alpha + dst`) |
+| Depth test, depth write | greater, **off** | greater or equal, on | on | on |
+| Colour mask | RGB only (alpha masked) | all | alpha only (RGB masked) | all |
 | Alpha test | off | off | greater than `0x80` | off |
-| Stencil (the framebuffer's alpha) | off | always, replace with `0x80` | always, replace with `0xff` | always, replace with `0x04` |
+| Stencil (the framebuffer's alpha) | off | replace with `0x80` | replace with `0xff` | replace with `0x04` |
 | Fog `(255, 252, 237)`, 500 to 1270 | on | on | on | **off** |
-| UV scale along `(c, s)`, `(s, -c)`, per world unit | `0.011`, `0.02` at angle `0.75` rad | pass 1 times `1.5` | pass 1 times `2` | `0.005`, `0.000315` at angle `0.941` rad |
-| UV offset | `0`, `-0.3 t` | `0.3333`, `-0.438 t` | `0.6667`, `-0.3 t` | moves with the camera, law unread |
+| Tiles per world unit along `(c, s)`, `(s, -c)` | `0.011`, `0.02` at `0.75` rad | pass 1 times `1.5` | pass 1 times `2` | `0.005`, `0.000315` at `0.941` rad |
 
-All four use texture-matrix mapping from the vertex position: `u = U (cos a x + sin a z) + u0`,
-`v = V (sin a x - cos a z) + v0`, world `x` and `z`. `t` is the world-state clock
-(`*(0x08a8c5f4) + 0x44`, [world-clock.md](../ghidra/functions/psp-pure-usa/world-clock.md)):
-pass 1's `v0` read `-192.691`, `-192.781`, `-192.871` at three frames about 0.3 s apart near
-`t = 642.3`, and pass 2's was `1.46` times it each time. **None of these constants is stored in the
-disc data that was searched**: the two Vineta K and one Blue Ridge sea nodes (mesh head, every batch
-header, the tail), their parent transforms and the `blob` headers hold none of the colours, scales,
-angles, rates or fog distances (f32 within 1 %, colours byte-exact; vertex records and texels not
-scanned). The three `blob` payloads after the first 48 bytes are byte-identical on Vineta K and
-Blue Ridge. Read as the registers stand, pass 3
-raises the framebuffer alpha to `0xff` where `Blob1`'s texel alpha passes, over the `0x80` pass 2
-left, so pass 4's additive glint is full there and about half elsewhere; its `0x04` is what the
-bloom's glow mask would see. The two material colours and the fog are the "layered water plane"
-[hull-shine.md](../ghidra/functions/psp-pure-usa/hull-shine.md) recorded with no source; Vineta K
-holds one `fogCube` node, so the sea's second fog does not come from a second volume.
+The framebuffer format at these PRIMs is 8888 (`FBPIXFMT` 3), so pass 3's `0xff` over pass 2's
+`0x80` is a mask the fourth pass reads as its destination alpha.
+
+**Coordinates.** All four use texture-matrix mapping from the vertex position:
+`u = U (cos a x + sin a z) + u0`, `v = V (sin a x - cos a z) + v0`, world `x` and `z`. `t` is the
+world-state clock (`*(0x08a8c5f4) + 0x44`,
+[world-clock.md](../ghidra/functions/psp-pure-usa/world-clock.md)).
+
+- Passes 1 to 3: `u0` is `0`, `1/3`, `2/3`; `v0` is `-0.3 t`, `-0.438 t`, `-0.3 t`.
+- Pass 4 is the same matrix taken **about the eye** (confidence 80):
+  `u = U4 (cos b dx + sin b dz) + 0.5`,
+  `v = V4 (sin b dx - cos b dz + 10 (eye_y - floor)) + 0.5`, with `dx`, `dz` the vertex minus the
+  eye. Fitted from six frames on two circuits: the `v` constant term comes out `0.49998` on both
+  when `floor` is the lowest `sea` box `min y` of the circuit (`-49.574` on Vineta K, `3.533` on
+  Blue Ridge) and the factor is `10.0007`. Vineta K's `sea_Shape` is drawn with `sea_1Shape`'s
+  height, so the height is one per circuit; "lowest" and "the last `sea` node loaded" are the same
+  node on every shipped file and are not told apart (confidence 70 for "lowest").
+
+**The combined sum**, which is what we draw (opaque, depth written):
+`rgb = fog(mix(T1(uv1) M, T1(uv2) M, T1(uv2).a 178/255)) + T4(uv4) (128/255) (T3(uv3).a > 128/255 ? 1 : 128/255)`,
+`M = (107, 216, 255)/255`, in the gamma domain. The fog ramp is over view depth. The last pass's
+`0x04` stamp is carried as the vertex `glow`.
+
+**The constants are code, not data** (confidence 80). The two Vineta K and one Blue Ridge sea
+nodes (mesh head, every batch header, the tail), their parent transforms and the `blob` headers
+hold none of the colours, scales, angles, rates or fog distances (f32 within 1 %, colours
+byte-exact). The two circuits draw with the same values. They are shader constants citing this
+section. The two material colours and the fog are the "layered water plane"
+[hull-shine.md](../ghidra/functions/psp-pure-usa/hull-shine.md) recorded with no source.
+
+#### What this engine draws, and the check against the original
+
+- **Placement.** The `sea` batches are appended to the track model with their node indices, so
+  the visibility sets place them as the original's rows do. They are appended after the model's
+  bounds, which set the camera's far plane.
+- **Settings.** `original`, `enhanced` and the borrowed laws draw the original's passes: `enhanced`
+  tags surfaces by texture name and the sea has a slot of its own. `off` draws pass 1's layer with
+  no scroll, no second layer, no mask and no glint, still in the sea's fog (**chosen, not
+  measured**: the original has no setting).
+- **Pair** (USA disc, Vector Feisar, Vineta K, craft stopped on the straight before the tunnel
+  mouth, scenery clock read; our camera is our own close chase rig, about 15 pixels to one side at
+  480x272). Sea patches aligned by that offset, mean RGB original against ours: `29 69 79` against
+  `31 71 81`, `40 77 76` against `39 77 80`, `35 74 84` against `34 74 83`. The glint speckle, the
+  sun patch and the horizon fog agree by eye. **Ours has less ripple grain** (standard deviation
+  of those patches 1.0, 7.9, 10.0 % of the range against 0.7, 4.9, 5.6 %; mip selection not
+  compared).
+- **Not exported.** A track file has no field for the passes, so `export_track` leaves the sea
+  out and says so.
+
+**Photo mode** draws with the visibility sets off, which also draws the `AAdc_Water` sheets of
+section 33 (`UnderwaterB_`) and the `AAdc_WaterDark` sheets of section 55 (`WaterBackA_`) that the
+original submits only from the tunnel's own rows (7 to 24). From above, the sea now covers them in
+the frame checked; elsewhere they can still show.
 
 **Reading it again.** Load `data/saves/pure-psp/time-trial-vineta-vector-feisar-restart.ppst`
 (`scripts/psp-state.py`, USA disc), hold Cross and steer the racing line to craft `x` about `-577`
-(or `-692`, `-727`), then `scripts/psp-ge-dump.py dump` and `census`. The sea PRIMs have vertex
-type `0x123`, world scale `2293.69` and lie at `y = -47.5`; the texture matrix is GE ops
-`0x40`/`0x41`. Unread: the code that builds the passes (the `sea` class's importer and submit in
-`BOOT.BIN`), the fourth pass's translation, `seareflect` (Blue Ridge, 5 nodes), and what the
-`blob` header says beyond size, depth and level count.
+to `-727`, then `scripts/psp-ge-dump.py dump` and `census`. The sea PRIMs have vertex type `0x123`
+and fog colour `0xedfcff`; Vineta K's world scale is `2293.69`, Blue Ridge's `3587.56`; the texture
+matrix is GE ops `0x40`/`0x41`. Unread: the code that builds the passes (the `sea` class's importer
+and submit in `BOOT.BIN`), `seareflect` (Blue Ridge, 5 nodes) and `seaweed` (Vineta K, 18 nodes),
+neither of which this engine draws.
 
 ### HD/Fury: `reflectplane_dc_seawater`
 
@@ -840,6 +875,7 @@ the place to start.
 
 | Surface | Today | Missing |
 | --- | --- | --- |
+| Pure open sea (`sea` nodes) | under every value but `off`: the original's four passes as one sum (`pure_sea.wesl`); under `off`, the first layer held still | `seareflect`, `seaweed`; ripple grain |
 | Pulse, Pure water textures | under `off` and `original`: the texture, with any authored texture-offset track; under `enhanced` (this project's own, see below): HD's sea law over a generated normal map on the listed sea textures | nothing known |
 | Pulse Vostok Reef caustics (PS2 disc) | under `original`: the pass (255 of 257 flagged batches; two under an animated node are left out), frame by the world clock; under `off`, nothing | a PCSX2 frame, the mesh fog |
 | HD `water_test_2`, `water_noref` | under `original`: the three scrolled taps through the chunk's frame, `water_test_2` lit vertex colour plus vertex colour times the sky reflection, `water_noref` the sky reflection times `a` (or `0.2 a + 0.4`) plus the generic glint (`mesh::rcs::water`, `PROGRAM_WATER`); under `off`, lit vertex colour or black plus fog | `water_noref`'s own glint (`sat(a * 0x697f57e3)`, power `0x2a2dc10b`) |
@@ -1223,14 +1259,14 @@ glint, the sky's reflection and no planar term, as Amphiseum's), drawn by our sh
 | Pulse | `06_Track` | `sea` | 10 / 1,788 | the teal sea |
 | Pulse | `14_Track` (Fort Gale) | `NewSeaTest` | 3 / 468 | the sea |
 | Pulse | `16_Track` | `water` | 1 / 75 | the river, a narrow strip: it changes, little |
-| Pure | `01_Vineta_K` | `AAdc_Water`, `AAdc_WaterDark` | 21 / 5,795 | the section 33 and 55 sheets, from a free camera; not the open sea (below) |
+| Pure | `01_Vineta_K` | `AAdc_Water`, `AAdc_WaterDark` | 21 / 5,795 | the section 33 and 55 sheets, from a free camera; the open sea keeps its own law ("Pure: the `sea` node") |
 
 **Not listed, and why.** `SeaRock`, `Seats`, `rich_Seagull`, `WaveBuilding_*` (a substring match
 on `sea` and `wave`, not water); `WaterFoam`, `AAdc_waterFoam` (blended foam, drawn as it is);
 `NWaterfall*`, `Waterfall_*` (waterfalls); `rich_sea_GLOW` (a Zone sign); `Seabed*`; Blue
-Ridge's `Water`: bound by no mesh batch, only by its `sea` node, which is not built. **Vineta
+Ridge's `Water`: bound by no mesh batch, only by its `sea` node, which draws its own law. **Vineta
 K's two listed textures are not the open sea**: the 21 draws they tag are the section 33 and 55
-sheets, which the original's rows show only from sections 7 to 24 ("Pure: the `sea` node"). Pulse PS2 embeds no names and resolves them through its texture set: Moa Therma's sea
+sheets, which the original's rows show only from sections 7 to 24. Pulse PS2 embeds no names and resolves them through its texture set: Moa Therma's sea
 is found there too (12 / 4,775).
 
 **What a player sees.** Moa Therma from above: the near-black plane becomes a dark slate sea
@@ -1431,7 +1467,6 @@ frame of Omega's own sea was taken (shadPS4 was not run in this lane).
    large flat red-brown plane below the park where ours draws terrain, which would be the sea but is not a matched pose. Ours
    at 50 units up at that place is inside a wall. Park's transform and sea comparison stay open (needs a pose the hold keeps, a
    `--read-pose` of the grid against ours, or a lower pose over the red plane).
-5. Pure's `sea` node is not drawn ("Pure: the `sea` node"): its code, the fourth pass's
-   translation, `seareflect` and `seaweed` are unread.
-6. `enhanced` on Pure's Vineta K tags the section 33 and 55 sheets, not the open sea; move it to
-   the `sea` node once that is built.
+5. Pure's `seareflect` (Blue Ridge) and `seaweed` (Vineta K) nodes are not drawn; the code that
+   builds the sea's passes is unread, so the constants are register values of one boot.
+6. Pure's open sea draws less ripple grain than the original's frame ("Pure: the `sea` node").
