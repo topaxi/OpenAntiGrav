@@ -753,7 +753,10 @@ first window resize, then showed a white page while frames kept running; with th
 feature it draws. Headless
 Chromium 158 on the bare SwiftShader mode reproduces it exactly
 (`scripts/web-screenshot.py --software bare --log debug`, the loss follows the
-boot's first resize). **The game did not destroy the device**: no web path calls
+boot's first resize), and so does `--enable-unsafe-webgpu` with no other switch
+(`--plain --flag=--enable-unsafe-webgpu`: the same adapter, notice and loss).
+A page reload and the menu's quit on a hardware adapter raise no report.
+**The game did not destroy the device**: no web path calls
 `Device::destroy` (the pinned wgpu's web `Device` does nothing on drop), and a
 wrapper on `GPUDevice.prototype.destroy`, which fired for a control call, stayed
 silent through that run. Chromium ends it itself; why is not known. The page now
