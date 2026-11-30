@@ -114,6 +114,7 @@ const RETRO_ART: oag_title::HudArt = oag_title::HudArt {
     incoming_warnings: false,
     runtime: None,
     lap_one_shift: None,
+    trailing_one_shift: None,
     // The capture was the default skin only; the retro skins' lit quads are unmeasured, so they
     // keep the authored alpha rather than borrow the default skin's.
     lit_alpha: None,
@@ -121,6 +122,7 @@ const RETRO_ART: oag_title::HudArt = oag_title::HudArt {
     text_shadow: None,
     text_outline_alpha: None,
     half_unit_glyph_quads: false,
+    ceiled_pens: false,
     bar_tip: None,
     boost_smear: None,
     absorb_glow: None,
@@ -255,6 +257,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     raster: false,
     ink_aligned_text: true,
     half_unit_glyph_quads: true,
+    ceiled_pens: false,
     // **Measured** (`hd-hud-alpha-capture`, 2026-10-22; wired `hd-hud-alpha-wire`): an RPCS3 draw
     // capture on two cold boots reads the lap `1`'s vertex colour as `ff ff 00 cc` and the Record
     // time's as `0x90` against authored `0xFF` and `0xB4`, so the lit text and panel quads carry
@@ -400,6 +403,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     incoming_warnings: false,
     runtime: Some(RUNTIME),
     lap_one_shift: None,
+    trailing_one_shift: None,
     bar_tip: None,
     boost_smear: None,
     absorb_glow: None,

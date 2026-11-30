@@ -109,11 +109,13 @@ const RETRO_ART: oag_title::HudArt = oag_title::HudArt {
     incoming_warnings: false,
     runtime: None,
     lap_one_shift: None,
+    trailing_one_shift: None,
     lit_alpha: None,
     // Unmeasured on the retro skins (`hd-hud-leftovers` item 3 asks it): no shadow, authored quads.
     text_shadow: None,
     text_outline_alpha: None,
     half_unit_glyph_quads: false,
+    ceiled_pens: false,
     bar_tip: None,
     boost_smear: None,
     absorb_glow: None,
@@ -157,6 +159,7 @@ pub const ART_2048: &oag_title::HudArt = &oag_title::HudArt {
     always_on: ALWAYS_ON_2048,
     ink_aligned_text: false,
     half_unit_glyph_quads: false,
+    ceiled_pens: false,
     lit_alpha: None,
     text_shadow: None,
     pickup_colours: None,
@@ -357,6 +360,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     raster: false,
     ink_aligned_text: true,
     half_unit_glyph_quads: true,
+    ceiled_pens: false,
     // Inherited from HD: Omega draws HD's own HUD files through HD's engine, and the draw code is
     // not checkable (PS4 build, no capture path).
     lit_alpha: Some(oag_title::pre_race::Sourced::inherited(
@@ -441,6 +445,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     incoming_warnings: false,
     runtime: Some(RUNTIME),
     lap_one_shift: None,
+    trailing_one_shift: None,
     bar_tip: None,
     boost_smear: None,
     absorb_glow: None,

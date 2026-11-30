@@ -25,6 +25,15 @@
 use oag_tables::race_campaign::Cell;
 use oag_tables::track_stats::TrackStats;
 
+/// How far the third clock moves left while `text` ends in `1`
+/// ([`oag_title::hud::TrailingOneShift`]); zero for every other widget, string and title.
+pub(super) fn trailing_one_dx(art: &oag_title::HudArt, name: &str, text: &str) -> f32 {
+    match art.trailing_one_shift {
+        Some(shift) if shift.widget == name && text.ends_with('1') => shift.dx as f32,
+        _ => 0.0,
+    }
+}
+
 /// The tier `Hud_UpdateTimeCluster` reads (`*(hud+0x3c)+0x34`): `0` to `3`.
 ///
 /// Its own type rather than [`oag_tables::race_campaign::Medal`], which

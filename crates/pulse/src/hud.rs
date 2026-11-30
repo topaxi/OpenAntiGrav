@@ -57,6 +57,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     raster: true,
     ink_aligned_text: false,
     half_unit_glyph_quads: false,
+    ceiled_pens: false,
     lit_alpha: None,
     text_shadow: None,
     text_outline_alpha: None,
@@ -155,6 +156,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
         widgets: &["LapOf", "Lap Outof"],
         dx: -17,
     }),
+    trailing_one_shift: None,
     // Measured: `FUN_0881a3e0` (speed) and `Hud_UpdateEnergyBar` (shield), see
     // `docs/ghidra/functions/psp-pulse-usa/hud-bar-tip.md`.
     bar_tip: Some(oag_title::hud::BarTip {
