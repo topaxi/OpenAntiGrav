@@ -26,8 +26,8 @@ GPU each takes a few MiB to a few hundred (measured, `docs/architecture/workspac
 
 # What this checks
 
-1. Per crate, the modules of `tests/*.rs` that contain one of those markers are
-   exactly the modules the crate's `gpu-vram` override in `.config/nextest.toml`
+1. Per crate, the modules of `tests/*.rs` that contain one of those markers
+   outside a comment line are exactly the modules the crate's `gpu-vram` override in `.config/nextest.toml`
    names. A missing module fails (the failure this exists for); a stale one
    fails too, so the list cannot only grow.
 2. No marker sits in a place the list cannot name: a crate whose tests are one
@@ -49,8 +49,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GROUP = "gpu-vram"
 
+# The last alternative: `net_rejoin_ground_truth::Lab` spawns the games of the module that imports it.
 MARKER = re.compile(
     r"CARGO_BIN_EXE_oag-(?:game|view)\b|\b(?:capture_pixels_from|capture_pixels_through|capture_from)\b"
+    r"|\bnet_rejoin_ground_truth::\{?[^;}]*\bLab\b"
 )
 
 # `package(oag-game) & test(/^(a|b)::/)`, the only form an override of the group may take.
@@ -69,6 +71,13 @@ OPENERS = {
     "crates/view/src/orbit.rs": "oag-view, spawned by no test",
 }
 OPENER = re.compile(r"\.(?:request_adapter|enumerate_adapters)\(")
+# A line that is only a comment (`//`, `///`, `//!`). A `//` later in a line is left alone: it
+# may be inside a string.
+COMMENT_LINE = re.compile(r"^\s*//.*$", re.MULTILINE)
+
+
+def holds_marker(source: str) -> bool:
+    return bool(MARKER.search(COMMENT_LINE.sub("", source)))
 
 
 def package_dirs() -> dict[str, Path]:
@@ -107,7 +116,7 @@ def marked_modules(packages: dict[str, Path], errors: list[str]) -> dict[str, se
     by_dir = {path: name for name, path in packages.items()}
     for path in sorted((ROOT / "crates").rglob("*.rs")):
         rel = path.relative_to(ROOT)
-        if "target" in rel.parts or not MARKER.search(path.read_text(errors="replace")):
+        if "target" in rel.parts or not holds_marker(path.read_text(errors="replace")):
             continue
         crate = by_dir.get(ROOT / "crates" / rel.parts[1])
         in_tests = len(rel.parts) > 3 and rel.parts[2] == "tests"

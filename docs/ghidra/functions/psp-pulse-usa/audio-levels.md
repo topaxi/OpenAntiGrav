@@ -1189,7 +1189,7 @@ the limiter's hold and release duck the mix longer than the cue lasts). The pan 
 the limiter on (it subtracts two renders that do not share a limiter gain), so it keeps
 its `set_limiting(false)`.
 
-Cost (release, host load 42, `limiter::tests::limiter_cost`): 2.7 us per
+Cost (release, host load 42, `OAG_SWEEP=1` `limiter::tests::limiter_cost`): 2.7 us per
 1024-frame callback when idle, 23.8 us while limiting.
 
 The realtime path renders through the same `Mixer::render` (nothing after it

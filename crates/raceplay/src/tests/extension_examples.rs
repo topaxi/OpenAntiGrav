@@ -135,9 +135,15 @@ fn the_committed_examples_load_and_run_a_full_grid_in_budget() {
 
 /// The wall time of a full-grid tick of each example on the engine this build runs
 /// (`oag_modhost::engine_name`), printed for a person comparing a build with
-/// `wasm-interpreter` against one without (`--no-capture`); nothing is asserted.
+/// `wasm-interpreter` against one without; nothing is asserted.
+/// `OAG_SWEEP=1 cargo nextest run -p oag-raceplay --run-ignored all --no-capture \
+/// -E 'test(per_tick_wall_time)'`.
 #[test]
+#[ignore = "a scratch sweep: prints only; set OAG_SWEEP to run it"]
 fn per_tick_wall_time_of_the_examples_on_this_engine() {
+    if std::env::var_os("OAG_SWEEP").is_none() {
+        return;
+    }
     const TICKS: u64 = 2_000;
     for dir in [
         "wall-penalty",

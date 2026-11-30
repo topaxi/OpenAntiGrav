@@ -1,7 +1,7 @@
 //! Where the eight grid slots sit against the track's own corridor, on every
 //! Pulse circuit in both directions.
 //!
-//! `grid_layout_survey` prints one line per slot (`OAG_GRID=1` to run) and asserts
+//! `grid_layout_survey` prints one line per slot (`OAG_SWEEP=1` to run) and asserts
 //! nothing; `every_slot_starts_on_the_track` is the assertion, and
 //! `metropia_reversed_is_the_originals_grid` pins the layout against eight craft
 //! read out of the original.
@@ -95,7 +95,7 @@ fn slots(race: &race::Race) -> Vec<Slot> {
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn grid_layout_survey() {
-    if std::env::var_os("OAG_GRID").is_none() {
+    if std::env::var_os("OAG_SWEEP").is_none() {
         return;
     }
     for circuit in circuits_all() {
@@ -294,7 +294,7 @@ fn metropia_reversed_is_the_originals_grid() {
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn player_departures() {
-    if std::env::var_os("OAG_GRID").is_none() {
+    if std::env::var_os("OAG_SWEEP").is_none() {
         return;
     }
     for circuit in circuits_all().into_iter().filter(|c| !c.reversed) {
