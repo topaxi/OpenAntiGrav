@@ -381,7 +381,7 @@ trail = { file = "fx/trail.toml", as = ["trail-hitship", { trigger = "trail-hits
 - The MODS page's ADDS line reads **EFFECTS** for a mod that is on and takes over a trigger of the
   running title and platform.
 
-Worked example: `oag.own-rockets` in `OpenAntiGrav/official-mods`
+Worked example: `oag.rocket-fx` in `OpenAntiGrav/official-mods`
 ([own-rockets.md](../rendering/own-rockets.md)).
 
 ## Official mods: `assets/mods/official`

@@ -808,7 +808,7 @@ and the shield bulge of ADR-0071's follow-up. Both are view only; no hash moves.
 - **The effect a shot rides is aged along its flight.** A shot first drawn mid-flight was
   given its riding effect (`advance_projectile_flares`: the Rocket's, Missile's, Plasma's,
   Disruptor's, the Bomb's glow) fresh at where it was, so an effect that opens with a
-  one-shot part replayed it mid-air (the Own Rockets mod's `launch-flash` emitter,
+  one-shot part replayed it mid-air (the Smoke Trail Rockets mod's `launch-flash` emitter,
   `docs/rendering/own-rockets.md`) and the trail began at the shot. The effect is now
   attached where the shot was fired from and walked to where it is over the shot's age
   (`Stage::pre_age_riding`, at most 40 ticks, straight back along the velocity; both

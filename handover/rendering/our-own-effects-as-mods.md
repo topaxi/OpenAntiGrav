@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [pulse, pure, hd, 2048, omega]
 updated: 2026-11-30
-summary: "Rockets landed as oag.own-rockets; open: trail hits as our own effect mod, never borrowed; shield and weather stay settings"
+summary: "Rockets landed as oag.rocket-fx; open: trail hits as our own effect mod, never borrowed; shield and weather stay settings"
 size: S (30)
 difficulty: medium (40)
 ---
@@ -24,7 +24,7 @@ settings, the way Detonator moved into `official-mods`? Not queued yet ("not now
 | Own shield | `graphics.own_shield` | procedural shell off the hull (`oag_livery::own_shield`) and `own_shield.wesl` via a pipeline override ([own-shield.md](../../docs/rendering/own-shield.md)) | no: geometry is engine code; a mod would be a switch plus a shader |
 | Enhanced weather | `graphics.weather = enhanced` (Pulse) | wet road, splashes, spray, lens drift in `oag_raceplay::scenery_fx::weather` and `oag_fx`, one fallback splash sheet | no: mod shaders reach no road surface and no weather state |
 
-Own rockets landed 2026-11-30 as the official mod `oag.own-rockets`
+Own rockets landed 2026-11-30 as the official mod `oag.rocket-fx`
 ([own-rockets.md](../../docs/rendering/own-rockets.md)), on the `[effects]` `as` field designed
 here ([mods.md](../../docs/tools/mods.md#effects-that-take-over-a-trigger-effects-with-as)). Its
 puff sprites are ordinary files of the mod, not `fallback/` entries, so it stays out of the LAN

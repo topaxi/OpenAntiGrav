@@ -250,7 +250,7 @@ fn a_blast_first_seen_late_starts_its_screen_flash_aged() {
     assert_ne!(late[0], fresh_first, "the late flash started fresh");
 }
 
-/// The official Own Rockets mod at `root`, enabled, as the composition root hands it to a load.
+/// The official Smoke Trail Rockets mod at `root`, enabled, as the composition root hands it to a load.
 fn rockets_on(root: &std::path::Path) -> oag_source::layers::Layering {
     use oag_source::layers::{EnabledMod, Layering, ModFiles, TakenEffect};
     let module = oag_mod::Mod::open(root).expect("the mod opens");
@@ -291,8 +291,7 @@ fn a_rocket_first_drawn_mid_flight_gets_its_effect_as_old_as_it_is() {
     let dt = 1.0 / 60.0;
     let velocity = Vec3::new(0.0, 0.0, 300.0);
     let launch = Vec3::new(0.0, 50.0, 0.0);
-    let Some(manifest) = oag_testdata::exact("assets/mods/official/own-rockets/oag-mod.toml")
-    else {
+    let Some(manifest) = oag_testdata::exact("assets/mods/official/rocket-fx/oag-mod.toml") else {
         return;
     };
     let layering = rockets_on(manifest.parent().expect("the mod's folder"));

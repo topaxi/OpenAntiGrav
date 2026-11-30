@@ -11,14 +11,14 @@
 //!
 //! The picture is `docs/rendering/own-shield.md`.
 //!
-//! The official Own Rockets mod rides the same loads (a race load is the whole cost of this
+//! The official Smoke Trail Rockets mod rides the same loads (a race load is the whole cost of this
 //! file): [`rockets_are_the_discs_or_ours`], `docs/rendering/own-rockets.md`.
 
 use oag_raceplay as race;
 use oag_source::layers::{EnabledMod, Layering, ModFiles, TakenEffect};
 
 /// A race with both of our opt-in looks off, or both on: the shield setting and the
-/// official Own Rockets mod.
+/// official Smoke Trail Rockets mod.
 fn load(path: &std::path::Path, own: bool) -> race::Loaded {
     race::load(&race::Options {
         source: path.display().to_string(),
@@ -38,10 +38,10 @@ fn load(path: &std::path::Path, own: bool) -> race::Loaded {
     .expect("loading the race")
 }
 
-/// The official Own Rockets mod as the composition root hands one that is on to a load.
+/// The official Smoke Trail Rockets mod as the composition root hands one that is on to a load.
 /// `None` when the official-mods submodule is not checked out.
 fn own_rockets() -> Option<EnabledMod> {
-    let manifest = oag_testdata::exact("assets/mods/official/own-rockets/oag-mod.toml")?;
+    let manifest = oag_testdata::exact("assets/mods/official/rocket-fx/oag-mod.toml")?;
     let module = oag_mod::Mod::open(manifest.parent()?).expect("the mod opens");
     let m = module.manifest;
     assert!(!m.default_enabled, "the mod starts off, as the setting did");
@@ -115,19 +115,19 @@ fn the_setting_is_off_by_default() {
     assert!(!race::Options::default().own_shield);
 }
 
-/// The Rocket's three triggers and the library key of the Own Rockets effect on each.
+/// The Rocket's three triggers and the library key of the Smoke Trail Rockets effect on each.
 const OWN_ROCKET: [(oag_title::Trigger, &str); 3] = [
     (
         oag_title::Trigger::RocketFlare,
-        "takes:oag.own-rockets/rocket-flight",
+        "takes:oag.rocket-fx/rocket-flight",
     ),
     (
         oag_title::Trigger::TrackBlast,
-        "takes:oag.own-rockets/rocket-hit-track",
+        "takes:oag.rocket-fx/rocket-hit-track",
     ),
     (
         oag_title::Trigger::CraftBlast,
-        "takes:oag.own-rockets/rocket-hit-craft",
+        "takes:oag.rocket-fx/rocket-hit-craft",
     ),
 ];
 
@@ -163,7 +163,7 @@ fn rockets_are_the_discs_or_ours(off: &race::Loaded, on: &race::Loaded, image: &
             "{image}: a puff sprite of {name} did not fit the sheet"
         );
     }
-    let named = |loaded: &race::Loaded| loaded.report.iter().any(|l| l.contains("oag.own-rockets"));
+    let named = |loaded: &race::Loaded| loaded.report.iter().any(|l| l.contains("oag.rocket-fx"));
     assert!(!named(off), "{image}: off names the mod in the report");
     assert!(named(on), "{image}: the report names the mod");
     assert!(
@@ -240,5 +240,5 @@ fn hd_ignores_the_setting() {
     for (_, name) in OWN_ROCKET {
         assert!(on.view.effects.get(name).is_none(), "HD loaded {name}");
     }
-    assert!(on.report.iter().all(|l| !l.contains("oag.own-rockets")));
+    assert!(on.report.iter().all(|l| !l.contains("oag.rocket-fx")));
 }

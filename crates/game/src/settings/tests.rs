@@ -1213,7 +1213,7 @@ fn an_unknown_value_falls_back_alone_and_leaves_the_file() {
 }
 
 /// A key a build no longer has, such as `graphics.own_rockets` (the rocket effect is the
-/// Own Rockets mod), loads, keeps its neighbours and is gone from the rewritten file.
+/// Smoke Trail Rockets mod), loads, keeps its neighbours and is gone from the rewritten file.
 #[test]
 fn a_retired_own_rockets_key_loads_and_is_dropped() {
     let (loaded, after) = load_text("[graphics]\nown_rockets = true\nanisotropy = \"2x\"\n");

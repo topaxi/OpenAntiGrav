@@ -1718,7 +1718,7 @@ page has no folder to search, so the mods travel as zips:
    `check-leakage.py --dir`, and writes one zip per mod plus `index.json` into
    `pkg/<hash>/mods/`. A zip leaves out the mod's `README.md`, the screenshots
    it shows and the `guest/` and `src/` build sources, so the six are about
-   170 KB (2026-11-30): detonator-pulse 46 KB, slipstream 115 KB, own-rockets 7 KB,
+   170 KB (2026-11-30): detonator-pulse 46 KB, slipstream 115 KB, rocket-fx 7 KB,
    remix 3 KB, rebalance 0.8 KB, hd-medals 0.6 KB. The audit runs on the unpacked tree because it cannot see
    into a zip. `just check-web` packs them once into a temporary folder.
 2. `web/main.js` fetches them after the module loads and before it boots
