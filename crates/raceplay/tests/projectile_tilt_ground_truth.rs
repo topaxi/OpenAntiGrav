@@ -157,13 +157,11 @@ fn ride(title: (&str, &str), weapon: Weapon, ticks: u32) -> Option<Ride> {
             // Counted before any `continue` below: a miss is still an update.
             flown += 1;
             let reach = race.core.sim.flight_laws().probes.for_weapon(weapon);
-            let ship = &race.core.sim.world.ships[0];
             let was_hidden = std::mem::replace(
                 &mut hidden,
                 craft_box
-                    && oag_weapons::projectile::own_box_blocks(
-                        &ship.physics.body,
-                        &oag_weapons::Craft::dimensions(ship),
+                    && oag_weapons::projectile::any_box_blocks(
+                        &race.core.sim.world.ships,
                         shot.position,
                         shot.position - shot.surface * reach,
                         None,
@@ -211,9 +209,9 @@ fn ride(title: (&str, &str), weapon: Weapon, ticks: u32) -> Option<Ride> {
             if weapon == Weapon::Plasma && flown <= PLASMA_UNRIDDEN_UPDATES {
                 continue;
             }
-            // A shot the firing craft's box hides from the probe falls this update and the
-            // next (`Weapons::own_craft_box_hides_track`): a craft keeping pace with its own
-            // rocket stays inside that reach for many updates.
+            // A shot a craft's box hides from the probe falls this update and the next
+            // (`Weapons::own_craft_box_hides_track`): a craft keeping pace with its own rocket
+            // stays inside that reach for many updates.
             if hidden || was_hidden {
                 continue;
             }

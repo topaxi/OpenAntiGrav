@@ -145,8 +145,8 @@ pub struct Weapons {
     /// class speed, from the first update (`docs/ghidra/functions/ps3-hdfury-eu/plasma.md`,
     /// "The Rocket's launch scale").
     pub rocket_launch_at_display_scale: crate::pre_race::Sourced<bool>,
-    /// Whether the firing craft's own box collider hides the track from a projectile's surface
-    /// probe, and what a probe that meets it does. See [`OwnCraftBox`].
+    /// Whether a craft's box collider (the firer's, or any other's) hides the track from a
+    /// projectile's surface probe, and what a probe that meets it does. See [`OwnCraftBox`].
     pub own_craft_box_hides_track: crate::pre_race::Sourced<OwnCraftBox>,
     /// How far each flyer's surface probe reaches. See [`ProbeLengths`].
     pub surface_probe_lengths: crate::pre_race::Sourced<ProbeLengths>,
@@ -331,7 +331,8 @@ pub enum RocketOpenAir {
     TurnsAlongNormal,
 }
 
-/// What the firing craft's own box does to its projectiles' surface probes.
+/// What a craft's box does to a projectile's surface probes. The query that reads it skips no
+/// collider, so every craft's box answers, the firer's included.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OwnCraftBox {
     /// The box hides the track from a probe that crosses it first and the probe reads as open

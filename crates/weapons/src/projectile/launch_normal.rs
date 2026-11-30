@@ -8,7 +8,7 @@
 //! PPSSPP: the stored normal held for every update of ten flights, over a floor 15 degrees off it
 //! on Sebenco Climb (`docs/ghidra/functions/psp-pure-usa/floor-follow.md`).
 
-use super::{FALL_ACCELERATION, Impact, Projectile, nearest_hit, own_box_blocks};
+use super::{FALL_ACCELERATION, Impact, Projectile, any_box_blocks, nearest_hit};
 use crate::Craft;
 use oag_core::math::Vec3;
 use oag_physics::{Ray, Raycaster};
@@ -36,7 +36,7 @@ pub fn probe_ride_height(kind: Weapon) -> f32 {
 /// One update of a Pure Rocket or Plasma: moves `projectile` and returns the impact if it ended.
 ///
 /// `from` is its position at the start of the update; `pinned_kmh` the speed the probe's floor
-/// arm renormalises to. A probe that meets the firing craft's box runs no arm (`box_holds`).
+/// arm renormalises to. A probe that meets any craft's box runs no arm (`box_holds`).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn advance<R: Raycaster + ?Sized, S: Craft>(
     projectile: &mut Projectile,
@@ -80,17 +80,7 @@ pub(super) fn advance<R: Raycaster + ?Sized, S: Craft>(
         None,
         false,
     );
-    let boxed = box_holds
-        && ships.get(projectile.owner as usize).is_some_and(|ship| {
-            ship.active()
-                && own_box_blocks(
-                    &ship.physics().body,
-                    &ship.dimensions(),
-                    to,
-                    probe_end,
-                    mesh.map(|hit| hit.distance),
-                )
-        });
+    let boxed = box_holds && any_box_blocks(ships, to, probe_end, mesh.map(|hit| hit.distance));
     match mesh {
         _ if boxed => {}
         Some(hit) if hit.surface.is_hoverable() => {

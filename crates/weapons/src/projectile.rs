@@ -67,7 +67,7 @@ pub mod repulser;
 mod rocket;
 pub mod shuriken;
 
-pub use geometry::{OwnCraftProbe, hull_radius, own_box_blocks};
+pub use geometry::{OwnCraftProbe, any_box_blocks, hull_radius, own_box_blocks};
 use geometry::{SweepHit, nearest_hit, nearest_hull};
 pub use hit::WeaponHit;
 
