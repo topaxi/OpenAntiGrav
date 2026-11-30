@@ -68,6 +68,8 @@ struct Flown {
     beams: Vec<bool>,
     /// Shields opponents raised: rising edges of their running Shield.
     shields: u32,
+    /// Pickups opponents were granted: an empty slot filling.
+    granted: u32,
 }
 
 /// Flies `race` under the original driver with the player parked.
@@ -83,6 +85,8 @@ fn opponents_fire_under_the_original_driver(mut race: race::Race) -> Flown {
     let mut was_up = false;
     let mut shielded = vec![false; count];
     let mut shields = 0;
+    let mut holding = vec![false; count];
+    let mut granted = 0;
     while race.core.sim.world.tick < oag_race::COUNTDOWN_TICKS + SECONDS * 60 {
         race.tick(&PlayerInputs::none());
         let beam = race.core.sim.world.leach_beams[0];
@@ -106,12 +110,16 @@ fn opponents_fire_under_the_original_driver(mut race: race::Race) -> Flown {
             let up = race.core.sim.world.ships[slot].physics.shield_pickup_timer > 0.0;
             shields += u32::from(up && !shielded[slot]);
             shielded[slot] = up;
+            let full = race.core.sim.world.ships[slot].pickup.weapon.is_some();
+            granted += u32::from(full && !holding[slot]);
+            holding[slot] = full;
         }
     }
     Flown {
         fired,
         beams,
         shields,
+        granted,
     }
 }
 
@@ -130,9 +138,10 @@ fn fires_original(source: String, mode: oag_race::Mode, per_trip: bool, terms: &
             fired,
             beams,
             shields,
+            granted,
         } = opponents_fire_under_the_original_driver(race);
         println!(
-            "{mode:?} opponent projectiles in {SECONDS} s: {fired}, opponent beams (per trip): {beams:?}, opponent shields raised: {shields}"
+            "{mode:?} opponent projectiles in {SECONDS} s: {fired}, opponent beams (per trip): {beams:?}, opponent shields raised: {shields}, opponent pickups granted: {granted}"
         );
         assert!(fired > 0, "no opponent fired in {SECONDS} s");
         // `WeaponAi_ScoreShield`'s fire index (`oag_ai::weapon_ai::SHIELD_FIRE_INDEX`):
