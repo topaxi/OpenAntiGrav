@@ -1653,7 +1653,9 @@ them (2026-11-28); no mod was exercised there.
 - **The key path beyond Chromium.** Firefox and WebKit were not tried with an
   encrypted image, and the decrypt cost is measured on a dev build only.
 - **Racing from a package.** 2048 and Omega boot to their front ends from
-  packages ("Packages"); no race has been run from one in a browser. The
+  packages ("Packages"). The maintainer raced Omega from its base and patch
+  packages in a browser (2026-11-30, not recorded here); no 2048 race has been
+  run from one. The
   split-screen recording path (`scene/split_record.rs`) still spawns a scoped
   thread, which a browser refuses.
 - **Sound in Firefox and WebKit, and on a real output device.** The worklet ran
