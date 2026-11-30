@@ -242,8 +242,9 @@ what it lacks
 A patch alone is not listed. This works for
 the kind of `.pkg` that was made for a jailbroken PS4, whose keys are public. An
 ordinary Store `.pkg` is tied to a console and is refused with a message saying
-so. If you already unpacked folders into `extracted/ps4`, they win over the
-`.pkg` files in the list ([PS4 packages](../formats/ps4-package.md)).
+so. If you already unpacked folders into `extracted/ps4` with the patch's folder
+among them, they win over the `.pkg` files in the list; a folder with only the base
+gives way to a `.pkg` pair ([PS4 packages](../formats/ps4-package.md)).
 
 ### Downloadable extras (Pulse DLC)
 

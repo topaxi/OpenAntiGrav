@@ -233,6 +233,70 @@ too.
 **2048: checked, differs.** 2048's base package is a whole game and already opened alone; its
 1.04 patch is optional ([installing](../overview/installing.md)).
 
+### What the patch changes, by file census (2026-11-28, read-only)
+
+Taken before the base alone opened; the counts are of the shipped files, so they still hold.
+
+**Front-end schema: content, not schema, mostly.** Extracted with `target/debug/examples/psarc_extract` from base `data00` and
+patch `data09`, then tag and attribute censuses (regex, because the authored
+XML is not strictly well-formed in either copy):
+
+| File | Base `data00` | Patch `data09` | Reading |
+| --- | --- | --- | --- |
+| `skin.xml` | 30,235 B, 28 tag kinds, 92 attr names | 41,150 B, 30 tag kinds, 106 attr names | Patch adds `Bracket` (2 uses, upsell panels, read by `oag_ui` `brackets`) and `Model` (1 use, read by `screen/mode3d.rs`), plus 14 attribute names (`IsVR`, `Scale`, `Height`, `AnimLength`, `Previous`, ...). Four VR `.vex` includes are new. Base includes resolve in base: every `SrcRel` except `MemoryStickBootScreens.xml` and `MemoryStickScreens.xml`, which resolve nowhere (the file is `memorystickscreens_psp.xml`; same in the patch). |
+| `mainmenu_definition.xml` | 9,797 B | 9,797 B | **Byte-identical** (`cmp`), same tags and attrs. |
+| `racebox_definition.xml` | 15,784 B | 15,805 B | Same tags; one attr (`IsCallbackChk`). Content only. |
+| `cellmode_definition.xml` | 68,013 B | 69,457 B | Same tags; `orthoScale` becomes `orthoScaleX/Y/Z`, `IsHidden`, `IsCallbackChk` added; 5 more `Text`, 5 more `Values`. |
+| `additional_definition.xml` | 34,802 B | 35,944 B | Same tags; `GreyedColor`/`InactiveColor` gone, `IsCallbackChk` added. |
+
+So the reader already in tree parses both (`oag_ui::screen::Screens`). What is
+missing from base is content: the upsell brackets, the VR includes, and the
+newer cell-mode and racebox layouts. Base `data00`'s `skin.xml` is "an older
+build", as `crates/omega/src/lib.rs` says.
+
+**What resolves only through the patch.** Method (reproducible; no bytes written, names, sizes and classes only):
+
+```sh
+target/debug/oag-psarc-diff \
+  --other data/extracted/ps4/omega-eu-patch/uroot/{data05,data07,data08,data09}.psarc \
+  --base  data/extracted/ps4/omega-eu/uroot/data0{0,1,2,3,4}.psarc \
+  --no-hash --tsv <out.tsv>
+```
+
+`--no-hash` compares by size: "identical" means same size, not same bytes.
+Classes: (a) identical size to a base copy, (b) different size from the base
+copy, (c) absent from all five base archives.
+
+**Whole patch, 19,597 entries (all four patch archives):** (a) 1,691, (b)
+17,207, (c) 699. Of the 699 absent from base, 567 are VR-named and 132 are
+not. "VR-named" is a boundary match, `(^|[/_])vr([/_.]|$)`, case-insensitive;
+584 VR-named entries across all classes.
+
+**Literal census, Omega readers** (168 path literals from
+`crates/omega/src` and `crates/source/src` only, matched case-insensitively
+with slashes normalised; fonts were checked separately in the other crates): 43 resolve to a patch copy: (a) 7, (b) 36, (c) 0. 89
+resolve to base only, and 36 are nowhere (our own TOML/XML such as
+`Data/XML/Ours.xml`, `own/*.track.toml`, `Data/Psys/OAGRocket*.toml`, and the
+`.bik` boot movie, which is in none of the nine archives; open, not a patch
+question). The literal census misses dynamically named reads (grids
+`grid_{index:02}.xml`, track `.EnvSettings` by directory, ships by team), so
+the family table below stands in for those.
+
+| Subsystem | Patch entries (a / b / c) | What is in (c) "absent from base" | Read by a non-VR race or boot? |
+| --- | --- | --- | --- |
+| Front-end XML and skin (`frontend/gui`) | data08 and data09 each: 24 (a), 18 (b); (c) data08 1, data09 3; data05 and data07 add 3 and 1 (b) | `credits_text_ch`, `ingame_definition_demo`, `endrace_definition_demo`, `Definition_demo` (data09) | Yes for `skin.xml` (b). The `_demo` files are not read by the non-demo boot (not measured). |
+| Plugin tables (`plugins/*`) | teams 1 (b), tracks 1 (b), music 1 (b), grids 18 (a), `team_selection` (b) | none | **Yes.** `teams/Definition.xml` 46,819 B base vs 70,000 B patch (b); `tracks/Definition.xml` 15,523 vs 16,265 (b); `music/Definition.xml` 5,931 vs 6,144 (b). |
+| Track environments (`EnvSettings`, `.vex`) | 42 `.EnvSettings` (b, 4.8 KB base vs 5.6 KB patch), 9 identical (a), 1 new | `03_Moa_Therma` test materials, `Vineta_K/SkyCube` (5 entries, under 1 MB) | **Yes.** Race bloom chain differs (`crates/omega/src/lib.rs`, `EXTRA_CANDIDATES`). |
+| HUD and fonts (`ui`, `xml`, `hud`) | ui 304 (a), 707 (b), 71 (c); xml 194 (a), 194 (b), 140 (c) | `pulsehud_tk`, `small_tk`, `AvantGardeDemiBT` fonts (c), `dfyuanw` CJK, `2097_hud/` font, most `*_VR*` HUD XML | The engine's `Data\FE\Fonts\PulseHud.fnt` resolves to base's `pulsehud.fnt` (a case-insensitive match, present in base). The three patch-only font families are named by no reader in `crates/omega`, `crates/source`, `crates/ui`, `crates/game`, `crates/hud` or the five front-end XML (grep, 2026-11-28); their reader is open. |
+| Ships (`art/published`, `hdships`, `ships`) | 67 (a), 34 (b), 409 (c, 1.79 GB) | 403 of the 409 are VR-named (`vr_2048`, `vr_hd`, `vr_fury`, `vr_fury_n1`, `zone_vr`, `detonator_vr`, and VR-named `common_textures`); 6 are not (5 `common_textures` HUD and pilot images, `fe/images/vrshipicon.gnf`) | **No** for the flat race, for the 403. The 6 non-VR are not checked against a reader. The 34 replaced ship files have no VR name, so the non-VR race reads them. |
+| Sound (`audio/sound`) | 757 (a), 11 (b), 20 (c, `.wem`, 140 MB) | 20 `.wem` banks entries, none named in `crates/omega` | Banks replaced: `frontend.bnk`, `Music.bnk`, `Ship_NGP.bnk`, `Speech_NGP.bnk`, `Weapons_NGP.bnk` (b). Which cues read the 20 `.wem` is not checked. |
+| Movies | none in the nine archives | n/a | Boot movie `Data/FE/Images/StudioLiverpool.bik` is in no archive. Not a base/patch question. |
+| Shaders | 121 (a), 15,618 (b), 51 (c) | 15,618 shader files differ in size from base's copies | Risk: whether base's copies pass the shader reader and draw the same. Unmeasured. |
+
+**Language.** `data/plugins/languages/simplifiedchinese` (`entries.xml`, `definition.xml`)
+is new in patch `data05`/`data08`/`data09` (about 210 KB). Base has no
+Chinese table. Only matters for a Chinese-language player.
+
 ## 2048 mode: HUD and laps (2026-11-12, `omega-2048-hud-laps`)
 
 **A race on a `Data\Environments2048\` circuit draws 2048's HUD and runs the original's lap counts.**
