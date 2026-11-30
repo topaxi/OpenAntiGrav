@@ -23,6 +23,13 @@ version = "1.0.0"
 name = "race-load"
 grid = [960, 544]
 
+[[layout.element]]            # the attract demo's load only: Title_Screen at (-32, 144), 1024 by 256, white.
+id = "demo-still"             # Absent on every other load  [0x812830c8, 90]
+draw = "image"
+asset = "@demo-still"
+at = [-32, 144]
+size = [1024, 256]
+
 [[layout.element]]            # the percentage box, 70 by 70 at (16, 16) in Blue2048  [0x81282ff6, 90]
 id = "box"
 edge = "top"

@@ -45,6 +45,7 @@ pub static LOADING: oag_title::Loading = oag_title::Loading {
     progression: None,
     layout: Some(LAYOUT),
     game_tips: None,
+    demo_still: None,
 };
 
 /// The layout file: HD's, with the brand a string id. Served from the fallback layer.

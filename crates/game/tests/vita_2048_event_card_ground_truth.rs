@@ -18,6 +18,11 @@ use oag_game::boot;
 use oag_gameplay::input::{Button, Input};
 use oag_ui::frontend::{self, Draw};
 
+/// How many of the map's events carry each value of `active_weapon_pads`, 0 to 15. The 65 at
+/// `0` are the Zone and Speed Lap events, whose constructors keep `GameModeBase`'s `0`, and
+/// the two races with `m_bDisableWeapons`.
+const PAD_CENSUS: [usize; 16] = [65, 8, 0, 27, 1, 0, 0, 0, 0, 0, 0, 0, 14, 0, 0, 0];
+
 fn source() -> Option<PathBuf> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
@@ -329,6 +334,94 @@ fn the_race_load_of_event_one_draws_its_card_a_real_tip_and_the_modes_paragraph(
         "the mode page's paragraph: {second:?}"
     );
     assert!(!second.contains(&tip.title), "the tip is dropped");
+
+    check_the_weapon_pad_rows(&mut frontend, &assets, boot.font.line_height);
+    check_the_demo_loads_still(&assets, &boot.sprites, &boot.font);
+}
+
+/// `GameTip_Pick`'s weapon-pad rows off each event's own `m_activeWeaponPads`, as the card
+/// carries them. The original drew the missile tip (row 21) on `2048 - Event 2`
+/// (`race-load.md`, "What `CampaignEventCard_EnterLoad` does: the game tip").
+fn check_the_weapon_pad_rows(
+    frontend: &mut oag_ui::frontend::Frontend,
+    assets: &oag_game::loading::Assets,
+    line_height: f32,
+) {
+    let events = frontend.campaign_events().to_vec();
+    let pads = |name: &str| {
+        events
+            .iter()
+            .find(|event| event.name == name)
+            .unwrap_or_else(|| panic!("{name}"))
+            .card
+            .active_weapon_pads
+    };
+    let census = |value: u8| {
+        events
+            .iter()
+            .filter(|event| event.card.active_weapon_pads == value)
+            .count()
+    };
+    assert_eq!(
+        (0..16).map(census).collect::<Vec<_>>(),
+        PAD_CENSUS,
+        "events by active weapon pads, 0 to 15"
+    );
+    assert_eq!(pads("2048 - Event 2"), 1, "offensive pads alone");
+
+    // `Event 2` opens only once `Event 1` is passed, which a capture's front end has not.
+    frontend.refresh_campaign_progress(|earned| {
+        (earned == "2048 - Event 1").then_some(oag_ui::frontend::EarnedTier::Pass)
+    });
+    let card = frontend
+        .launch_event_card("2048 - Event 2", 0)
+        .expect("Event 2 launches");
+    let drawn: std::collections::BTreeSet<String> = (0..64)
+        .map(|draw| {
+            let mut screen = oag_game::loading::Screen::new(assets, line_height, 0, None);
+            screen.set_card(card.clone(), assets.game_tips.as_ref(), draw);
+            screen.card_tip().expect("a tip").title.clone()
+        })
+        .collect();
+    assert!(drawn.contains("MISSILE"), "{drawn:?}");
+    let tips = assets.game_tips.as_ref().expect("2048 names game tips");
+    let title = |row: usize| tips.rows[row].as_ref().expect("a row").title.clone();
+    for row in [17, 19, 20, 25, 26] {
+        assert!(
+            !drawn.contains(&title(row)),
+            "row {row} is a defensive pads' row, not on Event 2's list: {drawn:?}"
+        );
+    }
+}
+
+/// The attract demo's load draws `Title_Screen` in the card's place, at the original's
+/// operands, and no other load does.
+fn check_the_demo_loads_still(
+    assets: &oag_game::loading::Assets,
+    sprites: &oag_hud::sprite::Sheet,
+    font: &oag_ui::font::Atlas,
+) {
+    use oag_game::loading::{LoadBackdrop, Phase, Screen};
+    let entry = assets.demo_still.expect("2048 names the demo's still");
+    let placed = sprites.get(entry).expect("Title_Screen is in the sheet");
+    assert_eq!((placed.width, placed.height), (1024, 256));
+    let stills = |backdrop: LoadBackdrop| {
+        let mut screen = Screen::new(assets, font.line_height, 0, None);
+        screen.set_backdrop(backdrop, assets, sprites, 0);
+        let progress = oag_game::prefetch::Progress::default();
+        screen
+            .draw_list(Phase::Race, &progress, font)
+            .into_iter()
+            .filter_map(|draw| match draw {
+                Draw::Sprite { rect, color, .. } if rect == [-32.0, 144.0, 1024.0, 256.0] => {
+                    Some(color)
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(stills(LoadBackdrop::of(true, None)), [[1.0, 1.0, 1.0, 1.0]]);
+    assert!(stills(LoadBackdrop::of(false, None)).is_empty());
 }
 
 /// `GameModeChoice`'s header block sits above the lattice and under its glyph, the tiles'

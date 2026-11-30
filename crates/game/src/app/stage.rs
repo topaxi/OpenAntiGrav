@@ -218,8 +218,8 @@ impl Stage {
         // What the track being raced supplies of its own loading screen, when it is a track
         // file with a `[loading]` table.
         track: Option<&loading::TrackLoading>,
-        // The card the race was launched from, drawn behind the box on a title that does.
-        card: Option<oag_ui::frontend::LaunchedCard>,
+        // The launched event's card or the attract demo's still, on a title that draws one.
+        backdrop: loading::LoadBackdrop,
     ) -> Result<Self> {
         // The mode icon's clip, where the title maps one for this mode: the
         // renderer's planes are sized from its header, and the clip itself is
@@ -227,20 +227,20 @@ impl Stage {
         let clip = loading::icon::clip(assets, mode);
         // The track's own picture goes under the title's sheet when it supplies one.
         let own_sheet = track.and_then(|track| track.sheet(assets));
+        // The illustration's own sheet where the title ships one; see `Stage::loading`, which
+        // chooses the same way and for the same reason.
+        let sheet = own_sheet
+            .as_ref()
+            .map(|(sheet, _)| sheet)
+            .or(assets.art.as_ref().map(|art| &art.sheet))
+            .unwrap_or(sprites);
         let mut renderer = Renderer::new(
             &gpu.device,
             &gpu.queue,
             gpu.output.config.format,
             clip.and_then(loading::icon::format),
             font.clone(),
-            // The illustration's own sheet where the title ships one; see
-            // `Stage::loading`, which chooses the same way and for the same
-            // reason.
-            own_sheet
-                .as_ref()
-                .map(|(sheet, _)| sheet)
-                .or(assets.art.as_ref().map(|art| &art.sheet))
-                .unwrap_or(sprites),
+            sheet,
         )?;
         renderer.set_face_atlas(
             &gpu.device,
@@ -250,14 +250,7 @@ impl Stage {
         );
         let mut screen = loading::Screen::for_mode(assets, font.line_height, draw, language, mode);
         screen.set_safe_area(safe_area);
-        match card {
-            Some(card) => screen.set_card(card, assets.game_tips.as_ref(), draw),
-            None if assets.game_tips.is_some() => log::debug!(
-                "race load: this race was not launched from an event card, so the box and the \
-                 meter draw over the ground and no card is made up"
-            ),
-            None => {}
-        }
+        screen.set_backdrop(backdrop, assets, sheet, draw);
         if let Some(track) = track {
             for note in &track.notes {
                 log::warn!("{note}");

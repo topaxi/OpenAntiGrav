@@ -221,6 +221,7 @@ impl Screen {
             "subtitle-arrow" => self.subtitle_arrow,
             "@feature" => self.illustration,
             "@mode-icon" => self.mode_still,
+            "@demo-still" => self.demo_still,
             _ => None,
         }
     }
@@ -353,7 +354,8 @@ impl Screen {
                 out.push(Draw::Sprite {
                     rect: frame.rect(at[0], at[1], size[0], size[1]),
                     uv: clamped(uv, [size[0] * frame.safe, size[1] * frame.safe]),
-                    color: if feature {
+                    // A picture of its own colours is drawn white, not in a role's.
+                    color: if feature || element.asset.as_deref() == Some("@demo-still") {
                         [1.0, 1.0, 1.0, fade]
                     } else {
                         colour

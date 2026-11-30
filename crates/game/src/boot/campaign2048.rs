@@ -531,6 +531,7 @@ fn event_card(
         .and_then(|reference| oag_2048::campaign::objective_for(doc, reference));
     EventCard {
         weapons,
+        active_weapon_pads: oag_2048::campaign::callout::active_pads(doc, event),
         elite_label: strings.get("FE_ELITE_PASS").map(str::to_string),
         elite_objective: elite.and_then(|objective| {
             objective_text(

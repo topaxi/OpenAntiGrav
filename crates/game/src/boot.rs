@@ -681,18 +681,8 @@ pub fn load_shell(
     // The menu blocks' three textures are the executable's own, named by no
     // screen - see `oag_title::MenuBlocks` - so they are asked for by name
     // alongside everything the screens name.
-    // The race load's game tips, in the sheet the card draws from (`oag_title::loading::GameTips`).
-    let tip_textures: Vec<String> = title
-        .loading
-        .and_then(|loading| loading.game_tips)
-        .map(|tips| {
-            tips.rows
-                .iter()
-                .map(|row| tips.entry(row.texture))
-                .chain(std::iter::once(tips.entry(tips.question_mark)))
-                .collect()
-        })
-        .unwrap_or_default();
+    // The race load's pictures, in the sheet its card and still draw from.
+    let load_textures = screens::race_load_textures(title.loading);
     let mut block_textures: Vec<&str> = menu_skin
         .blocks
         .map(|blocks| {
@@ -719,7 +709,7 @@ pub fn load_shell(
         block_textures.extend(oag_ui::frontend::team_info_textures());
         block_textures.extend(campaign2048::card_textures(&campaign_events));
         block_textures.extend(tiers2048::card_textures(&tiers));
-        block_textures.extend(tip_textures.iter().map(String::as_str));
+        block_textures.extend(load_textures.iter().map(String::as_str));
     }
     let pause_textures = screens::pause_textures(&mut archives, title, &screens.globals);
     block_textures.extend(pause_textures.iter().map(String::as_str));
