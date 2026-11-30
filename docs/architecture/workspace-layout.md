@@ -458,6 +458,27 @@ a wrapper that forks the test command, reads `wait4`'s `ru_maxrss` and writes a
 line per test, plus a sampler that walks each `nvidia-smi -q -x` process back to
 its wrapper through `/proc/<pid>/stat`, give the numbers above.
 
+## Test thread stacks
+
+A test runs on a 2 MiB thread, and an overflow aborts with no hint which frame did it. No test
+asks for a bigger one. `Race` holds its view on the heap so a test can hold several by value;
+before that, twelve viewer tests ran on a 16 MiB thread. Frames read off the `oag-raceplay`
+library test binary's prologues (bytes, x86-64):
+
+| Function | `quick` | `dev` |
+| --- | --- | --- |
+| `Timeline::open_within` | 339,112 | 79,576 |
+| `Race::start` | 360,696 | 240,056 |
+| `Viewer::open` | 140,920 | 76,256 |
+| `tests::shared_half::the_text_of_a_snapshot_reads_the_shared_half` | 805,240 | under 300,000 |
+
+Headroom, measured with `RUST_MIN_STACK` over the `quick` build with the workspace's unified
+features: all 1,695 `oag-raceplay` library tests pass on 1.5 MiB; on 1.25 MiB the `shared_half`
+test above aborts, and on 1 MiB the viewer, photo-rewind and correction tests join it. A new
+test or a wider `Race` has about 0.5 MiB left. The player builds are covered apart:
+[`android.md`](../tools/android.md#the-stack) and [`web.md`](../tools/web.md#the-pages-stack),
+each with a build-time frame check.
+
 ## Gameplay state
 
 A single `World` struct of plain data, with fixed-size arrays. No ECS. See
