@@ -325,6 +325,26 @@ fn hd_fades_the_absorb_shell_in_over_the_timer_and_out_after() {
         shells >= 8,
         "only {shells} team(s) loaded an absorb shell - every base-game team ships one"
     );
+    // `hd_absorbinternal`'s state word carries the cull bit, and the original
+    // submits only the shell's camera-facing triangles with the RSX cull on
+    // (`docs/rendering/weapon-absorb-pairs.md`, "HD: the shell is the right mesh,
+    // drawn front faces only").
+    for livery in &loaded.liveries {
+        let Some(shell) = &livery.absorb_shell else {
+            continue;
+        };
+        let draws: Vec<_> = shell
+            .draws
+            .iter()
+            .chain(&shell.alpha_tested_draws)
+            .chain(&shell.transparent_draws)
+            .collect();
+        assert!(
+            !draws.is_empty() && draws.iter().all(|draw| draw.culled),
+            "{}: the absorb shell draws two-sided",
+            livery.team
+        );
+    }
     let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
     for _ in 0..WARM_UP_TICKS {
         race.tick(&PlayerInputs::single(throttle(0)));
