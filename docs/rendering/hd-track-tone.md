@@ -1241,6 +1241,56 @@ it). **Omega: checked, differs, not wired.** Omega's `DS_booth_Glass*` (Moa Ther
 `Texture1`, `Constant1` and `cubeReflectionTex` with `reflectiveBlurCoeffs`: a cube capture, not HD's paraboloid sky, through a program
 not decoded; its `psp2` route does not run `window_glass`.
 
+### `glass_reflect_opacity` is a blended window: the sky through `1 - a` (2026-11-30, `hd-chenghou-glass`, confidence 90)
+
+**What a player sees.** The stand's window strip on Chenghou Project, above the spectators at the top left of the start straight, drew
+near black with a green cast; the original shows grey-brown panes with the sky in them and the frame grid. Found by family skip on
+`hd/chenghou-project` (`OAG_SKIP_MATERIAL=glass_reflect_opacity` bares the lit rooms behind; skipping `glass_reflect.rcsmaterial` or
+`glass_glow` leaves the strip alone). Chenghou ships the family in 14 slots, ten lightmapped and four vertex-lit.
+
+**The program** (read with `scripts/ps3-microcode.py fp-file`; lightmapped block `@0x40b0`, vertex-lit `@0xc260`):
+
+`rgb = fog(light * T.rgb + (1 - T.a) * probeTint(sky(reflect(-E, N)))) / 2`, `alpha = T.a`,
+
+with `T` the texture at `Texture1` (`0x3bdc0403`, unit 0), `light` the atlas decode plus the sun term (lightmapped) or `TC0 + TC3.z * N.L *
+sun` (vertex-lit), and `sky` `paraboloidReflectionTex` at the hull's dual-paraboloid address. No weight parameter, specular or glow. The
+records draw it `SrcAlpha`/`OneMinusSrcAlpha` (`0x302`/`0x303`, `hd_material_dump`), state `0x3d` on Chenghou (blended, depth write) and
+`0x39` on Vineta K, `03_track` and the reversed Vineta K and `03_track`. So the reflection reaches the screen as `a (1 - a)` of the sky and
+the rooms behind show through by `1 - a`.
+
+**The other files** that carry the name: Vineta K's resolved blocks (`@0xcdd0` lightmapped, `@0x94c0` vertex-lit, `@0x2ff0` constant-lit
+`c[0x81db67ea] + sat(N.L) * c[0x2dba643d]`) and `03_track`'s (`@0x1800`, constant-lit) end in the same combine, and every fragment block
+declaring the sky sampler in all six files (three circuits and their `materials_dlc` copies) holds the `1 - a` weighting. The reversed
+layouts' blocks were not resolved one by one. `glass_reflect_opacity_normal` (Ubermall, Metropia) is another file and is not tagged.
+
+**Wired**: a row of `mesh::rcs::window_glass`'s family table (picture `Texture1`, reflection weighted by `1 - a`, `tint` `[1, 0, 1]`); no
+shader change. Test: `hd_sky_reflection_ground_truth::chenghous_reflective_windows_bind_their_picture_and_reflect_through_its_alpha`
+(`check_opacity_glass`, slots 556 and 558). Loader report: no slot blocked or unread on Chenghou, Vineta K, `03_track` or their reversed
+layouts.
+
+| `hd/chenghou-project` | before | after |
+| --- | ---: | ---: |
+| strip box `230,90 650x95`, mean grey difference | 9.93 | 1.12 |
+| strip box, RMSE | 0.0608 | 0.0110 |
+| strip box, mean RGB (original `37.9, 35.1, 32.4`) | 25.9, 26.8, 24.8 | 38.1, 35.3, 32.6 |
+| panes only `360,120 250x32`, mean grey difference | 20.55 | 0.78 |
+| whole frame, mean grey difference (compare page) | 2.307 | 2.004 |
+
+Of the 13 HD race pairs, Chenghou and Vineta K (2.4987 to 2.4971) move; the other eleven are pixel-identical.
+
+**Left out, named**: as on the other glass families, nothing here reads a tangent-space normal map; `iblScalePower` is taken as
+`ProbeTint::SCENERY` and the picture unit's gamma nibble was not read live.
+
+**2048: checked, differs.** 2048 ships `glass_reflect_opacity` on its DLC Chenghou Project and Vineta K; both files declare `Texture1`
+and `constantAmbientColour` and no reflection sampler, so there is no sky term to add. **Omega: checked, differs, not wired.** Omega ships
+`Glass_reflect_opacity` (and `_1`, `_2`, `_Fresnel`, `_CastShipShadows`) on Chenghou Project, Vineta K and Moa Therma; the base file
+declares `Texture1`, `cubeReflectionTex` and `reflectiveBlurCoeffs`, a cube capture rather than HD's paraboloid sky, through a program
+whose combine was not decoded, and Omega's `psp2` route does not run `window_glass`.
+
+**Not this family: the cyan hoardings.** The see-through boards over the same start straight show an "FX-350 / Official A-G Racing League"
+layer in ours that the original's frame does not. The left board is slot 63, `sign_emissive_glow.rcsmaterial` (`billboard7.gtf`, state
+`0x7c`, fragment block `@0x3210`), unread; the text is identical before and after this change.
+
 ## The chevron panel draws black: the emask and its swept outline are unbound (2026-10-22, `hd-scenery-materials`)
 
 **Claim**: Anulpha Pass's hexagon panel on the left wall (`hd/anulpha-pass`, cold RPCS3 original, 1920x1080 scale 100) draws
