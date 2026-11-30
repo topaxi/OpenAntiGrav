@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-11-13
-summary: "2048 XP: tally pays 46 of 78 awards (completion on improvement); Vita 2048 cannot return to its map after a race; Omega map open"
+updated: 2026-11-30
+summary: "2048 XP: tally pays 46 of 78 awards (completion on improvement); Omega's XP dispatch and rank UI open"
 ---
 
 # 2048 profile XP and rank
@@ -39,9 +39,7 @@ the query the campaign map calls.
 
 - **Reveal wiring**: landed; `oag_game::boot::reveals2048::refresh` asks `Store::rank_reveals` every
   time a map is built from the live profile (boot, and each opening of the hosted map), so XP banked by
-  a race reveals on the next build. **Vita 2048 has no way back to its map after a race** (see
-  `handover/frontend/2048s-end-race-pages-draw-the-rest-is-named.md`, "The way back to the campaign
-  map"), so there it shows at the next launch until that lands.
+  a race reveals on the next build, which includes the map a finished event returns to.
 - **Unread, labelled chosen, not measured**: whether `Finished Nth` pays in every mode; the original's mode to column map (we use race for race and
   Speed Lap, elim, zone by `EventKind`). `FUN_812b4872` (the race-end hook) does not show them:
   the awards are issued before it, from the event objects.

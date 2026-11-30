@@ -97,13 +97,52 @@ nothing, so the throttle held across the line does not dismiss a page nobody has
 seen (**chosen**).
 
 - **Exit** (`QuitTouchButton`, or the tick once passed) leaves through
-  `Session::leave_finished_race`: this build's own menus, the same destination
-  the built-in results table's dismissal gives. **Open:** the original returns
-  to the campaign map; this build keeps no way back into the map once the race
-  has launched, and rebuilding the front end mid-session is its own lane.
+  `Session::leave_finished_race`: back to the campaign map for an event launched
+  off it ([Back to the campaign map](#back-to-the-campaign-map)).
 - **Restart** hands the event's name back to the launcher
   (the run's `pending_event`, `RunContext`) and goes through `finish_launch`, as a tap on the
   map did.
+
+## Back to the campaign map
+
+The original returns from a finished campaign event to the map, with that event
+under the cursor (the maintainer, from play, 2026-11-30; no Vita capture of it is
+held). Before this was wired, every exit landed on this build's own menu.
+
+An event launched off the map marks its run `Origin::CampaignMap` (ADR-0099's
+"where leaving the run lands"). The booted front end is kept while the race runs
+(`Session::park_campaign_map`, the `Frontend` alone: its renderer holds the
+3976x8092 sprite sheet again, 129 MB, so one is built on return) and pushed over
+the menus when the run ends (`Session::show_campaign_map`). It comes back as it
+stood (same screen, tier map and cursor), with the profile's medals, XP reveals
+and tier locks read again, and its Back goes to `GameModeChoice` as on the first
+visit. The Team and Options choices were applied at launch and are dropped, so a
+change made in the pause menu since is not overwritten by the next launch.
+
+| Way out of the race | Lands on | Provenance |
+| --- | --- | --- |
+| End pages: exit tile | the map, on the event | maintainer, from play |
+| Escape on a finished race, the built-in results table's dismissal | the same | ours (a PC key; a split screen's table) |
+| Pause menu: QUIT RACE | the same | **chosen, not measured**: not walked on the original |
+| RACE AGAIN (restart tile), RESTART RACE | the race; the run keeps its origin, so the next exit still lands on the map | - |
+| A downloadable (HD, Fury) cell, same exits | its own tier map | inherited from the base map |
+
+A RACEBOX or MULTIPLAYER race is not marked and still leaves to the menus.
+
+**Omega: ported.** Its 2048 map is the same `Frontend`, opened over its campaign
+chooser; the return opens the chooser again with the map over it, so Back still
+goes to the chooser. Driven by QUIT RACE (`omegas_2048_event_returns_to_the_map_over_its_chooser`)
+and, once by hand, by finishing Event 1 and dismissing the built-in results table
+(Omega has no end pages). What Omega's original does after a 2048 event is not
+observed. **HD: not affected**: its end menu's RETURN TO GRID already reopens
+Cell Selection on the raced cell (driven once, `grid8_3_1`).
+
+**Open:** a launch the map asks for that is refused or fails (an event this build
+cannot race) still lands on the menus, as before. The HD and Fury tier maps draw
+no focus mark under the cursor, before a race as after it.
+
+Tests: `campaign_return_2048_ground_truth` (each exit above through `oag-game
+--drive`, all red without the wiring), `a_race_off_the_campaign_map_leaves_to_the_map`.
 
 ## Verification
 

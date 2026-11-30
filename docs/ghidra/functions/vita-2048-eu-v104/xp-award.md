@@ -312,10 +312,9 @@ walks a different list (`0x81965b60`, vector at `+4`).
 from the live profile: at boot, and on every opening of the hosted map (`MapSeed::open`, Omega's
 chooser). So a rank reached in a race reveals its challenges the next time a map is built, with no
 restart (`a_rank_reached_by_a_finish_reveals_its_events_on_the_next_map_build`, which banks through
-`Store::bank_event_xp` and refreshes the same map). **Vita 2048 itself cannot reach a map after a
-race**: `Session::leave_finished_race` lands on this build's own menus and `Stage::Frontend` has no
-rebuild path (`MapSeed::of` requires `front_end.menu`, 2048 has none), so there a revealed event shows
-at the next launch until the way back to the map exists.
+`Store::bank_event_xp` and refreshes the same map). Vita 2048's own map is refreshed the same way
+each time an event off it ends and the map comes back (`Session::show_campaign_map`,
+[`endrace-2048.md`](../../../ui/endrace-2048.md#back-to-the-campaign-map)).
 
 **Omega: checked, applies, not wired.** Omega's `eboot.bin` has the same function at `0x015a1200`
 (found through `"2049 - Event 1"`): the three heads by name to 2, then the loop with
