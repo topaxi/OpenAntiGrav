@@ -41,7 +41,14 @@ fn all_nine_archives_are_mounted_and_none_twice() {
 /// assertion exists to catch.
 #[test]
 fn data09_is_the_bulk_candidate_not_an_extra_one() {
-    assert_eq!(TITLE.archives.data, [(archives::DATA09, Platform::Ps4)]);
+    // `data00` is the fallback for a source with no patch, never ahead.
+    assert_eq!(
+        TITLE.archives.data,
+        [
+            (archives::DATA09, Platform::Ps4),
+            (archives::DATA00, Platform::Ps4)
+        ]
+    );
     assert!(
         !TITLE
             .archives

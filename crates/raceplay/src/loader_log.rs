@@ -47,6 +47,8 @@ const ABSENCE: &[&str] = &[
     "(not mounted)",
     // A texture pack that is on and cannot be used (`crate::texture_pack::engage`).
     "texture pack not used",
+    // An update installed in part (`oag_assets::Layout::update_gap`).
+    "partial update",
 ];
 
 /// The report line for a DLC pack that would not open or was skipped, so every

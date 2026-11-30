@@ -39,15 +39,15 @@
 //! extract the chooser would have shown. `$OAG_IMAGE` accepts one too.
 //!
 //! Wipeout: Omega Collection's own extract is a directory too, but shaped
-//! differently from 2048's: one PS4 copy is a base package and a mandatory
-//! day-one patch, two fixed-name sibling directories (`omega-eu` and
+//! differently from 2048's: one PS4 copy is a base package and a day-one
+//! patch, two fixed-name sibling directories (`omega-eu` and
 //! `omega-eu-patch`) under one parent, rather than one self-contained
 //! directory a player may name however they like. So [`ps4_search_path`] does
 //! not repeat [`package_directories_in`]'s "each child is a copy" scan - the
-//! parent itself is the one candidate, checked by the same shape `just play
-//! omega` already checks: does `omega-eu-patch/uroot/data09.psarc` exist
-//! under it. [`oag_omega::open`]'s own doc names that same parent as its
-//! template source.
+//! parent itself is the one candidate, when `omega-eu/uroot/data00.psarc` or
+//! `omega-eu-patch/uroot/data09.psarc` exists under it
+//! ([`crate::title::ps4_folder_content_id`]). A source with no patch is
+//! offered only where no source with it is: [`candidates`].
 //!
 //! A Wipeout HD copy installed from the PSN download is a directory as well:
 //! `PARAM.SFO` beside `USRDIR/`, under `extracted/ps3` ([`ps3_search_path`]).
@@ -364,10 +364,32 @@ pub fn candidates() -> Vec<PathBuf> {
     found.extend(package_directories());
     found.extend(ps4_package_directories());
     found.extend(ps3_package_directories());
-    found
+    drop_base_only_beside_a_patched(found)
 }
 
-/// Every PS4 base package with a patch beside it in the directories of
+/// `found` without the base-only Omega rows when a row with the patch is among
+/// them, so a machine that has the patch lists, and boots, what it would with
+/// nothing else of the title on it. Naming a base-only source opens it either
+/// way.
+fn drop_base_only_beside_a_patched(found: Vec<PathBuf>) -> Vec<PathBuf> {
+    let ps4 = |path: &Path| {
+        if path.is_dir() {
+            crate::title::ps4_folder_content_id(path)
+                .map(|_| crate::title::ps4_folder_has_patch(path))
+        } else {
+            is_listed_ps4_package(path).then(|| oag_disc::ps4_pkg::set::siblings(path).len() > 1)
+        }
+    };
+    if !found.iter().any(|path| ps4(path) == Some(true)) {
+        return found;
+    }
+    found
+        .into_iter()
+        .filter(|path| ps4(path) != Some(false))
+        .collect()
+}
+
+/// Every PS4 base package [`is_listed_ps4_package`] takes in the directories of
 /// [`search_path`], including those [`candidates`] leaves out because an
 /// unpacked folder already stands for the title. The art a folder does not keep
 /// is read out of these.
@@ -524,21 +546,13 @@ fn ps4_package_directories() -> Vec<PathBuf> {
 /// [`ps4_search_path`] actually reads.
 ///
 /// **Not [`package_directories_in`]'s "each child is a copy" shape** - a root
-/// itself is the one candidate, present only when its `omega-eu-patch`
-/// sibling carries [`oag_omega::archives::DATA09`], the one archive
-/// `oag_omega::open` hard-requires (see that constant's own doc). A base-only
-/// extract, with no patch, is not offered - the same "partial extract must
-/// not be offered as if it opens" rule [`package_directories_in`] documents,
-/// here because the base package alone has no `skin.xml` to boot rather than
-/// because it is incomplete.
+/// itself is the one candidate, present when
+/// [`crate::title::ps4_folder_content_id`] knows it: the base package's folder,
+/// the patch's, or both.
 fn ps4_package_directories_in(roots: &[PathBuf]) -> Vec<PathBuf> {
     roots
         .iter()
-        .filter(|root| {
-            root.join("omega-eu-patch")
-                .join(oag_omega::archives::DATA09)
-                .is_file()
-        })
+        .filter(|root| crate::title::ps4_folder_content_id(root).is_some())
         .cloned()
         .collect()
 }
@@ -695,7 +709,7 @@ fn nothing_found(searched: &[PathBuf]) -> anyhow::Error {
             &package_search_path(),
             "unpacked 2048 folder, base/PSP2/data.psarc"
         ),
-        list(&ps4_search_path(), "unpacked Omega folder, omega-eu-patch/"),
+        list(&ps4_search_path(), "unpacked Omega folder, omega-eu/"),
         list(
             &ps3_search_path(),
             "installed Wipeout HD PSN folder, PARAM.SFO and USRDIR/"
@@ -769,11 +783,14 @@ fn images_in(directory: &Path) -> Vec<PathBuf> {
         .map(|entry| entry.path())
         .filter(|path| path.is_file() && is_container(path) && is_listed(path))
         .collect();
-    // A PS4 base package is a row only when no unpacked Omega folder already is
-    // one: the folder is something the player prepared and stays the default
-    // where both exist, so a machine that has both lists, and boots, what it
-    // always did. Naming the `.pkg` opens it either way.
-    if ps4_package_directories().is_empty() {
+    // A PS4 base package is a row only when no unpacked Omega folder with the
+    // patch already is one: the folder is something the player prepared and
+    // stays the default where both exist, so a machine that has both lists, and
+    // boots, what it always did. Naming the `.pkg` opens it either way.
+    if !ps4_package_directories()
+        .iter()
+        .any(|root| crate::title::ps4_folder_has_patch(root))
+    {
         containers.extend(
             std::fs::read_dir(directory)
                 .into_iter()
@@ -808,10 +825,10 @@ pub fn is_listed(path: &Path) -> bool {
     !is_vpk || oag_disc::vpk::category(path).is_none_or(|category| category == "gd")
 }
 
-/// Whether `path` is a PS4 base package with a patch beside it: the pair
-/// Omega opens (`oag_disc::ps4_pkg::Ps4Set`). A base package alone has no
-/// front end to boot, so it is not offered; a patch package is mounted with
-/// its base and never a row of its own; a Vita `.pkg` is not read at all.
+/// Whether `path` is a PS4 base package this build opens
+/// (`oag_disc::ps4_pkg::Ps4Set`): one with a patch beside it, or Omega's alone.
+/// A patch package is mounted with its base and never a row of its own; a Vita
+/// `.pkg` is not read at all.
 ///
 /// Not part of [`is_container`], which `oag_sound`'s music-disc scan also
 /// uses and which must keep answering for discs and `.vpk` files alone.
@@ -820,7 +837,8 @@ pub fn is_listed_ps4_package(path: &Path) -> bool {
     path.extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("pkg"))
         && oag_disc::ps4_pkg::category(path).is_some_and(|category| category == "gd")
-        && oag_disc::ps4_pkg::set::siblings(path).len() > 1
+        && (oag_disc::ps4_pkg::set::siblings(path).len() > 1
+            || crate::title::is_omega_package(path))
 }
 
 /// Whether a path looks like a disc image this engine can open.

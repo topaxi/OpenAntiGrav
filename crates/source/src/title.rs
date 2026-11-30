@@ -174,7 +174,8 @@ fn open_unlayered(source: &str, packs: Vec<Pack>, pure_packs: Vec<Pack>) -> Resu
 
     // **Tried before Pulse, on the same rule as 2048's and HD's above.**
     // Omega shares no archive name with any of the other three either: its
-    // bulk candidate is `uroot/data09.psarc`, a tail neither Pulse/Pure's
+    // bulk candidates are `uroot/data09.psarc` and, with no patch,
+    // `uroot/data00.psarc`, tails neither Pulse/Pure's
     // `Data.wad`/`FE.wad`, HD's `PS3_GAME/USRDIR/DATA0*.PSARC` nor 2048's
     // `PSP2/data.psarc` can match - `crates/omega/tests/
     // omega_title_ground_truth.rs`'s `hd_and_2048_both_refuse_the_omega_source`
@@ -306,14 +307,30 @@ pub fn identify(source: &str) -> Option<&'static Title> {
 }
 
 /// What the content id of the package behind the unpacked PS4 folder `root`
-/// holds, or `None` when `root` is not such a folder. Here for the reason
-/// [`borrowed_zoom_ring`] is.
+/// holds, or `None` when `root` is not such a folder: a parent with the base
+/// package's `omega-eu`, the patch's `omega-eu-patch`, or both. Here for the
+/// reason [`borrowed_zoom_ring`] is.
 #[must_use]
 pub fn ps4_folder_content_id(root: &std::path::Path) -> Option<&'static str> {
+    (ps4_folder_has_patch(root)
+        || root
+            .join("omega-eu")
+            .join(oag_omega::archives::DATA00)
+            .is_file())
+    .then_some(oag_omega::archives::PKG_CONTENT_ID)
+}
+
+/// Whether the unpacked PS4 folder `root` holds the patch.
+pub(crate) fn ps4_folder_has_patch(root: &std::path::Path) -> bool {
     root.join("omega-eu-patch")
         .join(oag_omega::archives::DATA09)
         .is_file()
-        .then_some(oag_omega::archives::PKG_CONTENT_ID)
+}
+
+/// Whether the `.pkg` at `path` is this title's, by its content id.
+pub(crate) fn is_omega_package(path: &std::path::Path) -> bool {
+    oag_disc::ps4_pkg::header::content_id(path)
+        .is_some_and(|id| id.contains(oag_omega::archives::PKG_CONTENT_ID))
 }
 
 /// The zoom-streak ring a title with none of its own may borrow
