@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse, pure, hd, 2048]
-updated: 2026-11-29
+updated: 2026-11-30
 summary: "macOS and Windows never run for real; the web publish job never run, iOS framework and the Deck's decode speed are open"
 size: L (40)
 difficulty: medium (50)
@@ -35,10 +35,11 @@ launcher card in process, and the game runs no `ffmpeg`:
   any App Store submission. Never built or run (no toolchain here); `build.rs`'s
   `ios` arm is untested.
 - **Web**: built (ADR-0107, `docs/tools/web.md`, "Codecs"): `oag_av.wasm`, loaded on
-  first use, built with the pinned wasi-sdk's own clang. Left: `pages.yml` has
-  not run it (only `act` syntax checks); 2048's `.mp4` H.264 is not fed to
-  WebCodecs; pictures decode on the page's thread, not measured on a slow machine;
-  Firefox and WebKit not run with it.
+  first use, built with the pinned wasi-sdk's own clang. 2048's `.mp4` plays
+  through WebCodecs (`docs/tools/web.md`, "2048's `.mp4`"). Left: `pages.yml` has
+  not run it (only `act` syntax checks); pictures decode on the page's thread, not
+  measured on a slow machine; Firefox and WebKit run neither the module nor
+  2048's `.mp4`.
 - **NASM on gate hosts**: om has it; nobby needs it, else the ground truth holds
   1 LSB only there. `build.rs` does not rerun when `nasm` appears on `PATH`: a host
   that built without it keeps the C paths until `cargo clean -p oag-avcodec`.
