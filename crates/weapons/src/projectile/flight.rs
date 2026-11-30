@@ -7,8 +7,8 @@
 use super::{
     FALL_ACCELERATION, FlightLaws, FloorArms, Impact, KMH_PER_UNIT_PER_SECOND, LaunchScale,
     MAX_FLIGHT_SECONDS, MAX_PROJECTILES, OwnCraftProbe, PlasmaFall, Projectile, Projectiles,
-    RIDE_HEIGHT, RocketOpenAir, SweepHit, TriggerRadii, cannon, disruptor, launch_normal, mine,
-    missile, nearest_hit, nearest_hull, own_box_blocks, plasma, rocket, shuriken,
+    RIDE_HEIGHT, RocketOpenAir, SweepHit, TriggerRadii, any_box_blocks, cannon, disruptor,
+    launch_normal, mine, missile, nearest_hit, nearest_hull, plasma, rocket, shuriken,
 };
 use crate::Craft;
 use oag_core::math::Vec3;
@@ -272,22 +272,14 @@ impl Projectiles {
                     None,
                     false,
                 );
-                // The firing craft's own box hides the track from a probe that crosses it
-                // first: the original's code `0x7f`, as open air. The cage below still asks about
-                // the full segment's end, as the original does.
-                let blocked = matches!(
-                    own_craft,
-                    OwnCraftProbe::CraftBox | OwnCraftProbe::CraftBoxHolds
-                ) && ships.get(projectile.owner as usize).is_some_and(|ship| {
-                    ship.active()
-                        && own_box_blocks(
-                            &ship.physics().body,
-                            &ship.dimensions(),
-                            to,
-                            segment_end,
-                            mesh.map(|hit| hit.distance),
-                        )
-                });
+                // A craft's box, the firer's or another's, hides the track from a probe that
+                // crosses it first: the original's code `0x7f`, as open air. The cage below
+                // still asks about the full segment's end, as the original does.
+                let blocked =
+                    matches!(
+                        own_craft,
+                        OwnCraftProbe::CraftBox | OwnCraftProbe::CraftBoxHolds
+                    ) && any_box_blocks(ships, to, segment_end, mesh.map(|hit| hit.distance));
                 held = blocked && own_craft == OwnCraftProbe::CraftBoxHolds;
                 if blocked { None } else { mesh }
             };
