@@ -336,13 +336,15 @@ opponent was granted a Shield in 24 seeded HD Eliminators on this port
 (`opponent_fire_ground_truth::sweep_opponent_shields`), so it does not arise
 there today.
 
-**Measured on this port** (same sweep, HD, seeds 1 to 24, two minutes of a
-single race, player parked): a median **4** Shields raised a race (0 before),
-49 s of craft-time holding one, 24 pickups granted against 19.5 before, 5 of
-them Shields (before, a Shield was absorbed inside the tick that granted it and
-never counted). `hd_eliminator_hud_ground_truth::sweep_race_length`: median
+**Measured on this port** (same sweep, HD, the original driver, seeds 1 to 24,
+two minutes of a single race, player parked): a median **4** Shields raised a
+race (0 before), 76.6 s of craft-time holding one, opponents' mean shield 86.4
+to 86.2 per lap and 83.1 to 76.5 at the end (an absorbed Shield paid energy).
+Table: [`ai.md`](../../../gameplay/ai.md#opponents-raise-a-held-shield). `hd_eliminator_hud_ground_truth::sweep_race_length`: median
 end 32,720 ticks, 11 laps, per-lap shield 81.7, end-of-run shield 74.9, before
 and after alike.
 
-**2048 and Omega**: per-weapon setups not read; inherited from HD with the rest
-of the decision.
+**2048 and Omega: not checked.** Their per-weapon setups were not read in this
+lane (both executables are on the bridge: Omega `WeaponAi_Update` `0x01321000`,
+2048 near `0x811d59b0`); the Shield is wired there by inheritance from HD, and
+the check is open in its handover thread.

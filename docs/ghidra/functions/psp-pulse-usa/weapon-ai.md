@@ -753,10 +753,12 @@ Reproduce: `scripts/ppsspp-start.sh <lane> <display> <port> <usa image>`,
 then with the CPU stepping read the words above through `ppsspp_debugger.Debugger.read_u32`.
 
 **Measured on this port** (`opponent_fire_ground_truth::sweep_opponent_shields`,
-parked player, Venom, seeds 1 to 24, two minutes of a single race): opponents
-raise a median **3.5** Shields a race (0 before), hold a granted Shield 24 s of
-craft-time a race, and are granted 30 pickups against 26.5 before, of which 5
-are Shields; before the change a Shield was granted and absorbed inside one tick
-and never seen by the count, so net of Shields the grants did not move. An
-Eliminator does not move at all (time to five kills 4223 ticks median before and
-after, 42 pickups; no opponent was granted a Shield in any of the 24 Eliminators).
+parked player, the original driver, Venom, seeds 1 to 24, two minutes of a
+single race): opponents raise a median **5** Shields a race (0 before), hold a
+granted Shield 42.5 s of craft-time a race, and their mean shield runs lower
+(84.8 to 81.8 per lap, 71.1 to 66.2 at the end) because an absorbed Shield paid
+energy and a raised one does not. Grants read 30 to 35, 6 of them Shields:
+before, a Shield was granted and absorbed inside one tick and never seen by the
+count. An Eliminator does not move at all (8403 ticks to five kills before and
+after; no opponent was granted a Shield in any of the 24). Table:
+[`ai.md`](../../../gameplay/ai.md#opponents-raise-a-held-shield).
