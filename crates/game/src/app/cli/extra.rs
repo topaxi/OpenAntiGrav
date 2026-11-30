@@ -1127,7 +1127,8 @@ pub(crate) struct ShotArgs {
     pub(crate) from_png: Option<PathBuf>,
 
     /// Open a screenshot of ours, or a replay file (`.oagr`), in the replay viewer: the game
-    /// starts, and once the main menu is up the race the file carries is loaded. A replay plays
+    /// starts without its boot movies and intro screens, and once the main menu is up the race
+    /// the file carries is loaded. A replay plays
     /// from the start; a screenshot opens paused on the tick it was taken at (press CROSS to play
     /// it from the beginning). A file that is neither, has no input stream, was taken on another title or needs a
     /// simulation mod this machine lacks is told to the player over the main menu. The same
