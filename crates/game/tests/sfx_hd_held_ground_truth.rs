@@ -1,5 +1,6 @@
-//! HD's `~AUTOPILOT` and travel loops through `Audio::race_tick`: each runs its
-//! list while its condition holds and stops with it
+//! HD's `~AUTOPILOT`, travel loops, `~SHIELD` and `~LEACHATTACH` through
+//! `Audio::race_tick`: each runs its list while its condition holds and stops
+//! with it
 //! (`docs/ghidra/functions/ps3-hdfury-eu/cue-variables.md`, "Held cues the game
 //! starts and stops").
 //!
@@ -51,7 +52,7 @@ fn listen(audio: &mut oag_sound::Audio, race: &mut race::Race, ticks: usize) {
     }
 }
 
-/// One HD race load for both claims, each re-measuring what is idle before it.
+/// One HD race load for all the claims, each re-measuring what is idle before it.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn hd_s_held_lists_run_while_held_and_stop_with_their_condition() {
@@ -60,6 +61,8 @@ fn hd_s_held_lists_run_while_held_and_stop_with_their_condition() {
     };
     autopilot_runs_its_list_and_releases_into_two_closing_voices(&mut race, &mut audio);
     travel_loops_run_their_lists_while_flying(&mut race, &mut audio);
+    shield_runs_its_list_while_it_is_up(&mut race, &mut audio);
+    leach_attach_runs_its_list_while_its_beam_is_locked(&mut race, &mut audio);
 }
 
 fn autopilot_runs_its_list_and_releases_into_two_closing_voices(
@@ -103,15 +106,16 @@ fn travel_loops_run_their_lists_while_flying(race: &mut race::Race, audio: &mut 
     race.core.sim.world.projectiles.slots[0] = flying(Weapon::Rocket);
     race.core.sim.world.projectiles.slots[1] = flying(Weapon::Plasma);
     race.core.sim.world.projectiles.slots[2] = flying(Weapon::Shuriken);
+    race.core.sim.world.projectiles.slots[3] = flying(Weapon::Missile);
     listen(audio, race, 1);
-    // `~ROCKETTVL` one loop; `~PLASMATVL` and `~SHURIKENTRAVEL` a loop and the
-    // first pair each.
-    assert_eq!(voices(audio), idle + 1 + 3 + 3, "the three lists opened");
+    // `~ROCKETTVL` one loop; `~PLASMATVL`, `~SHURIKENTRAVEL` and `~MISSILETVL` a
+    // loop and the first pair each.
+    assert_eq!(voices(audio), idle + 1 + 3 + 3 + 3, "the four lists opened");
     // A second on, the pairs have been re-keyed and the loops are held.
     listen(audio, race, 60);
     assert!(voices(audio) >= idle + 3, "the loops are still held");
 
-    for slot in 0..3 {
+    for slot in 0..4 {
         race.core.sim.world.projectiles.slots[slot] = Projectile::default();
     }
     listen(audio, race, 1);
@@ -136,4 +140,53 @@ fn travel_loops_run_their_lists_while_flying(race: &mut race::Race, audio: &mut 
     race.tick(&PlayerInputs::none());
     listen(audio, race, 1);
     assert_eq!(voices(audio), idle, "~QUAKETRAVEL outlived the wave");
+}
+
+fn shield_runs_its_list_while_it_is_up(race: &mut race::Race, audio: &mut oag_sound::Audio) {
+    let idle = voices(audio);
+    race.core.sim.world.ships[0].physics.shield_pickup_timer = 100.0;
+    listen(audio, race, 1);
+    // The player's block: the loops at 0, 300 and 60 degrees.
+    assert_eq!(voices(audio), idle + 3, "~SHIELD's three loops");
+    listen(audio, race, 600);
+    assert_eq!(voices(audio), idle + 3, "the loops are held");
+    race.core.sim.world.ships[0].physics.shield_pickup_timer = 0.0;
+    listen(audio, race, 1);
+    assert_eq!(voices(audio), idle, "~SHIELD outlived the shield");
+}
+
+fn leach_attach_runs_its_list_while_its_beam_is_locked(
+    race: &mut race::Race,
+    audio: &mut oag_sound::Audio,
+) {
+    use oag_weapons::projectile::leach_beam::{Beam, Kind};
+    // Past the shield's release, so nothing earlier is still ending.
+    listen(audio, race, 600);
+    let idle = voices(audio);
+    race.core.sim.world.leach_beams[0] = Some(Beam {
+        // The load fields one craft, so the beam is heard from it.
+        owner: 0,
+        target: 0,
+        kind: Kind::Locked,
+        age: 0.0,
+        disconnected_at: None,
+        first_drain: true,
+        first_repair: true,
+        damage: 0.0,
+        repair: 0.0,
+        range: 1_000.0,
+        active_time: 100.0,
+        energy_multiplier: 1.0,
+        slow_ship_factor: 1.0,
+        trip: None,
+    });
+    // A voice at once, two 62 ms on and one more at 125 ms.
+    listen(audio, race, 1);
+    assert_eq!(voices(audio), idle + 1, "~LEACHATTACH's first voice");
+    listen(audio, race, 10);
+    assert_eq!(voices(audio), idle + 4, "the list's four voices");
+    assert_eq!(audio.leach_attach_voices(), 1);
+    race.core.sim.world.leach_beams[0] = None;
+    listen(audio, race, 1);
+    assert_eq!(voices(audio), idle, "~LEACHATTACH outlived its beam");
 }

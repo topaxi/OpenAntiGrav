@@ -3,7 +3,8 @@
 //!
 //! The start cue starts a craft's voices and its stop cue ends them; between, they
 //! follow the craft, as the original's group is anchored to the ship's transform.
-//! Neither reaches the one-shot path ([`Cue::held`]).
+//! Neither reaches the one-shot path ([`Cue::held`]). A cue whose list runs
+//! ([`Banks::program`]) holds the open list in place of drawn voices.
 
 use oag_audio::{Mixer, VoiceId};
 use oag_core::Rng;
@@ -11,13 +12,15 @@ use oag_core::math::Vec3;
 
 use super::CueTables;
 use super::layers::{self, Where as VoicePlace};
-use super::{Banks, Cue, CueEvent, place};
+use super::repeating::TICK_SECONDS;
+use super::{Banks, Cue, CueEvent, Playing, place};
 
 /// One start cue's voices, by grid slot.
 #[derive(Debug)]
 pub(super) struct Voices {
     cue: Cue,
     held: [Vec<VoiceId>; oag_gameplay::MAX_SHIPS],
+    playing: [Option<Box<Playing>>; oag_gameplay::MAX_SHIPS],
 }
 
 /// How loud and where `slot` is heard from. A craft out of range or with no pose
@@ -73,6 +76,7 @@ impl Voices {
         Self {
             cue,
             held: Default::default(),
+            playing: Default::default(),
         }
     }
 
@@ -86,7 +90,19 @@ impl Voices {
         listener: &oag_audio::Listener,
         craft: &[Option<(Vec3, f32)>],
     ) {
-        self.stop(slot, mixer);
+        self.stop(slot, mixer, rng);
+        if let Some(program) = banks.program(self.cue) {
+            let at = heard(self.cue, slot, listener, craft);
+            if let Some(playing) = self.playing.get_mut(slot) {
+                let opened = Playing::open(program, mixer, self.cue.bus(), at, rng);
+                *playing = Some(Box::new(opened));
+                log::trace!(
+                    "sfx: held {:?} opened on slot {slot}, running its list",
+                    self.cue
+                );
+            }
+            return;
+        }
         let Some(started) = held_draw(self.cue, banks, rng) else {
             return;
         };
@@ -105,8 +121,12 @@ impl Voices {
         }
     }
 
-    /// Ends `slot`'s hum.
-    pub(super) fn stop(&mut self, slot: usize, mixer: &mut Mixer) {
+    /// Ends `slot`'s hum, as the game stops the handle.
+    pub(super) fn stop(&mut self, slot: usize, mixer: &mut Mixer, rng: &mut Rng) {
+        if let Some(playing) = self.playing.get_mut(slot).and_then(Option::take) {
+            log::trace!("sfx: held {:?} released on slot {slot}", self.cue);
+            playing.release(mixer, self.cue.bus(), rng);
+        }
         if let Some(held) = self.held.get_mut(slot) {
             if !held.is_empty() {
                 log::trace!(
@@ -121,13 +141,22 @@ impl Voices {
         }
     }
 
-    /// Moves every held hum with its craft, and forgets one the pool took back.
+    /// Moves every held hum with its craft, runs an open list on, and forgets a
+    /// voice the pool took back.
     pub(super) fn follow(
         &mut self,
         mixer: &mut Mixer,
+        rng: &mut Rng,
         listener: &oag_audio::Listener,
         craft: &[Option<(Vec3, f32)>],
     ) {
+        for (slot, playing) in self.playing.iter_mut().enumerate() {
+            if let Some(playing) = playing {
+                let at = heard(self.cue, slot, listener, craft);
+                playing.place(mixer, at);
+                playing.advance(TICK_SECONDS, mixer, self.cue.bus(), at, rng);
+            }
+        }
         for (slot, held) in self.held.iter_mut().enumerate() {
             held.retain(|&id| mixer.is_playing(id));
             if held.is_empty() {
@@ -142,10 +171,13 @@ impl Voices {
         }
     }
 
-    /// Ends every hum.
+    /// Ends every hum without a release, for leaving the race.
     pub(super) fn stop_all(&mut self, mixer: &mut Mixer) {
-        for slot in 0..self.held.len() {
-            self.stop(slot, mixer);
+        for playing in self.playing.iter_mut().filter_map(Option::take) {
+            playing.stop(mixer);
+        }
+        for id in self.held.iter_mut().flat_map(|held| held.drain(..)) {
+            mixer.stop(id);
         }
     }
 }
@@ -189,7 +221,7 @@ impl Set {
                 return true;
             }
             if cue == stop {
-                voices.stop(slot, mixer);
+                voices.stop(slot, mixer, rng);
                 return true;
             }
         }
@@ -200,11 +232,12 @@ impl Set {
     pub(super) fn follow(
         &mut self,
         mixer: &mut Mixer,
+        rng: &mut Rng,
         listener: &oag_audio::Listener,
         craft: &[Option<(Vec3, f32)>],
     ) {
         for voices in &mut self.voices {
-            voices.follow(mixer, listener, craft);
+            voices.follow(mixer, rng, listener, craft);
         }
     }
 

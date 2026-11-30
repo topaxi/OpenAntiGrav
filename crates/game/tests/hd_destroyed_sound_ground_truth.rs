@@ -176,16 +176,14 @@ fn a_destroyed_craft_blasts_burns_and_lets_its_loops_go_on_the_state_edges() {
 #[test]
 #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
 fn the_held_loops_open_and_close_in_the_mixer() {
-    let voices = |keep_loops: bool| {
+    let voices = |dropped: &[Cue]| {
         let mut race = load().expect("the HD disc");
         let mut audio = audio();
         for _ in 0..30 {
             race.tick(&PlayerInputs::none());
             race.core.sim.drain_cues();
         }
-        let keep = |event: &oag_gameplay::cue::CueEvent| {
-            keep_loops || !matches!(event.cue, Cue::ShipDestroyed | Cue::ShipOnFire)
-        };
+        let keep = |event: &oag_gameplay::cue::CueEvent| !dropped.contains(&event.cue);
         let mut at = |state, timer, ticks| {
             (0..ticks)
                 .map(|_| step(&mut race, &mut audio, PLAYER, state, timer, keep).1)
@@ -199,7 +197,14 @@ fn the_held_loops_open_and_close_in_the_mixer() {
             at(CraftState::Racing, 0.0, 2),
         ]
     };
-    let (with, without) = (voices(true), voices(false));
+    let (with, without) = (voices(&[]), voices(&[Cue::ShipDestroyed, Cue::ShipOnFire]));
+    // `~SHIP_DESTROYED` alone runs its list: a pair and the first of six clips.
+    let fire_only = voices(&[Cue::ShipDestroyed]);
+    assert_eq!(
+        with[0] - fire_only[0],
+        3,
+        "`~SHIP_DESTROYED`'s opening voices: {with:?} against {fire_only:?}"
+    );
     let gap = |i: usize| with[i] as i64 - without[i] as i64;
     let note = format!("{with:?} against {without:?}");
     assert!(gap(1) >= 2, "both loops open in state 5: {note}");

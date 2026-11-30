@@ -40,7 +40,18 @@ before that change.
 | `0x00625820` | function | `Scream_DoGrainLoopBack` | 85 |
 | `0x006234d0` | function | `Scream_DoGrainStop` | 80 |
 | `0x00623830` | function | `Scream_DoGrainEnd` | 85 |
-| `0x006265d0` | function | `Scream_DoGrainModulator` | 70 |
+| `0x006265d0` | function | `Scream_DoGrainModulator` | 90 |
+| `0x006285f0` | function | `Scream_LfoStart` | 88 |
+| `0x006280c0` | function | `Scream_LfoCalcRange` | 90 |
+| `0x006281e0` | function | `Scream_LfoApply` | 90 |
+| `0x00628420` | function | `Scream_LfoTick` | 88 |
+| `0x00627eb8` | function | `Scream_LfoSample` | 88 |
+| `0x00627d28` | function | `Scream_LfoShapeCosine` | 90 |
+| `0x00628500` | function | `Scream_LfoShapeRandom` | 85 |
+| `0x00628040` | function | `Scream_LfoLink` | 82 |
+| `0x00627f58` | function | `Scream_LfoUnlink` | 82 |
+| `0x0091e2d0` | data | `g_ScreamLfoCosineTable` | 90 |
+| `0x0091e6d4` | data | `g_ScreamLfoPeriod` | 88 |
 | `0x00624418` | function | `Scream_SetCueParameter` | 90 |
 | `0x0062c2d0` | function | `Scream_StopSound` | 80 |
 | `0x00626350` | function | `Scream_StopHandlerSound` | 88 |
@@ -98,7 +109,7 @@ Every opcode HD's 50 bank files use is now read: `01 04 05 08 14 15 16 18 19 1a 
 | `0x16` | `Scream_DoGrainLoopBack` | scan back for the nearest `0x15`, resume there; the second run inside one tick returns 1 (flag `0x40` of `+0x22`, cleared by `Scream_TickCommandList`); no `0x15` is an error | decompile; Pulse's `Scream_OpLoopBack` reads the same |
 | `0x18` | `Scream_DoGrainStop` | returns `-1`: `Scream_StepCommandList` returns 1 and the caller stops the handler | two instructions |
 | `0x2b` | `Scream_DoGrainEnd` | program counter = command count - 1, so the next step runs off the end | decompile; as Pulse |
-| `0x04` | `Scream_DoGrainModulator` | fills one of the handler's four 0x34-byte modulator slots (`handler + 0xb4 + slot * 0x34`) from a 16-byte record: slot `[0]`, target `[1]` (0 clears the slot), `[2]`, shape `[3]`, rate and depth words, a random phase when bit 1 of `[8..10]` is set; then `0x006285f0`. **An LFO on the voices of the cue**; which target is pitch and which volume is not read | decompile |
+| `0x04` | `Scream_DoGrainModulator` | starts one of the handler's four low-frequency modulators from a 16-byte record; see [Modulators](#modulators-0x04) | decompile |
 | `0x1a` | `0x00625e38` (not named here) | `rand16 % (operand24 + 1)` extra ticks before the next command | decompile |
 
 `Scream_StepCommandList` (`0x00625218`) carries the alternate bookkeeping as Pulse's does: after
@@ -280,7 +291,7 @@ times how wrong it is), not a measurement.
 | 6 | cues the original starts and this engine has no cue for | `.COLLSHIELD`, `.GRINDSHIELD`, `.GRIND` (shiphd); `WEAPONPICKUP`, `MINERADAR`, `~BOMBRADAR`, `BOMBLAUNCH`, `BOMBEXPL`, `MINEEXPL` (both wired for a Detonator race alone, 2026-11-22: `Cue::BombExplosion`, `Cue::MineExplosion`, [detonator-cannon.md](detonator-cannon.md); an ordinary race's mines and bombs stay silent), `~SHIP_ONFIRE` (weapons); `CANNON_VO`, `mines` (speech, a weapon's name spoken); `FINAL_LAP`, `RACE_COMPLETE` (speech_results) | silence | 80 that they play, triggers unread | medium to high: the shield crackle and the pickup are constant |
 | 7 | `PLASMAHITWALL`, `QUAKELAUNCH`, `accept`, `reject` | a 100 % (10 % on the menu cues) random bend through ranges of 1 to 5 semitones | timeline plays, bend read as 0 % (`timeline.rs:401`) | 90 | low to medium: every repeat is identical |
 | 8 | angles the pan law rejects: 9 cues carry a rear angle (120 to 240 degrees), 14 more a voice at exactly 90 | rear and side speakers; in stereo the pan law folds them | `pan_of_angle` has no rear half (`crates/audio/src/spatial.rs:561`), which is one more reason a cue goes flat (`layers.rs:209`) | 70 | low to medium once rows 1 to 5 land |
-| 9 | `0x04` modulators on `~SHIELD`, `~MISSILETVL`, `~LEACHATTACH`, `~magstrip01` | an LFO per cue, `Scream_DoGrainModulator` | ignored | 70, targets unread | low to medium |
+| 9 | `0x04` modulators on `~SHIELD`, `~MISSILETVL`, `~LEACHATTACH`, `~SHIP_DESTROYED` | an LFO per cue, [Modulators](#modulators-0x04) | ~~ignored~~ run since 2026-11-30 (`~magstrip01` has none; its list is `0x05` children) | 90 | low to medium |
 | 10 | `cont_elim`, speech | a 200-tick wait, the line at +/-30 degrees 5 ticks apart, then `0x26` | flat: one centred voice at once (`0x26` unread) | 85 | low |
 | 11 | ADSR | of the 330 key-on descriptors 28 audited `weapons.bnk` cues reach, 28 author a slow attack or a release (`a5ff/9fca`, `b4ff/9fce`, ...); 302 are `80ff/9fc0`, instant on and off | not applied; `0x006323a0` unread | 60 | low |
 | 12 | `navUp`, `navDown`, frontend | one voice at 180 degrees | played centred, a recorded choice (`layers.rs:203`) | 85 | low |
@@ -307,7 +318,7 @@ craft emitter in the chase view; another craft's are `[_,_,2,_]`.
   `+0x14` toward a target each frame) and a bit test on the player's pad. The reader of
   `handler + 0x48` is not found; [audio-mix.md](audio-mix.md)'s group volumes are the likely
   consumer. Hypothesis, no score.
-- **`0x04`'s targets and shapes** (`0x006285f0` and the per-tick modulator update), **the ADSR
+- ~~`0x04`'s targets and shapes~~: read, [Modulators](#modulators-0x04). **The ADSR
   mapping** (`0x006323a0`, descriptor `+0x0a`/`+0x0c`), and the two per-voice stages
   `0x006329e0` and `0x006326c8`: not read.
 - **The triggers of row 6's cues.** `BOMBEXPL` is in [weapons.md](weapons.md)
@@ -364,6 +375,94 @@ the surface is read ([collision-cues.md](collision-cues.md)), `.COLLISIONS` no l
 pick for a contact, and `.GRIND`, `.COLLSHIELD` and `.GRINDSHIELD` (row 6 of the audit) play. The
 "Severity and surface stay 0" bullet above describes the engine before that.
 
+## Modulators (`0x04`)
+
+2026-11-30, lane `hd-held-cues`. Static reading of the HD executable; not run against RPCS3 and not heard.
+
+### The record
+
+A `0x04` command's operand is an offset into the bank's parameter block (the same base a key-on's
+descriptor uses), to a 16-byte record, big-endian:
+
+| Bytes | Field | Handler field (slot base `handler + 0xb4 + slot * 0x34`) |
+| --- | --- | --- |
+| `0` | slot, `0..3` | selects the slot |
+| `1` | target (`0` unlinks the slot) | `+0x02` |
+| `2` | the other slot, for targets `5` and `6` | `+0x03` |
+| `3` | shape | `+0x00` |
+| `4..6` | square-wave duty | `+0x18` (shape `2` only) |
+| `6..8` | depth | `+0x06`, base `+0x08` |
+| `8..10` | flags: bit `0` inverts the wave, bit `1` draws the start phase | `+0x04` |
+| `10..12` | start phase, in the 2048 units of one period (ignored with bit `1`) | `+0x0c` = `phase << 16` |
+| `12..16` | step per sound tick | `+0x10`, base `+0x14` |
+
+`Scream_DoGrainModulator` (`0x006265d0`) writes those and calls `Scream_LfoStart` (`0x006285f0`), which
+computes the range, links the slot into a global list (`Scream_LfoLink`, `0x00628040`, at most 10) and
+applies it once. A second `0x04` on a slot overwrites it, and a linked slot keeps its place in the list.
+**The offsets are the handler's**, not a voice's: one field per target, written by whichever
+modulator ran last, so two modulators on one target do not add.
+
+### The clock
+
+`Scream_MasterTick` calls `Scream_LfoTick` (`0x00628420`) after the handlers' lists on every sound tick whose
+count is a multiple of `g_ScreamLfoPeriod` (`0x0091e6d4`). The system init `0x00627ae0` writes that word from
+its fourth argument (`stw r25` through TOC slot `0x008c0094`), and its one caller, `0x00631840`, passes `2`, so
+the modulators run at **120 Hz**. The walk is the linked list's order.
+
+Each application (`Scream_LfoSample`, `0x00627eb8`) reads the wave at the old phase, then adds
+`step * 2` and subtracts `0x08000000` once past `0x07ffffff`. The wave takes `phase >> 16`, `0..2047`, so a
+period is `0x08000000 / step` sound ticks.
+
+### Targets
+
+The jump table at `0x00628228` (`Scream_LfoApply`, `0x006281e0`), `w` the wave in about `-32767..32767`:
+
+| Target | Handler field | Offset | Range (`Scream_LfoCalcRange`, `0x006280c0`) | Effect |
+| ---: | --- | --- | --- | --- |
+| `0` | none | | | |
+| `1` | `+0x84` | `((w - 0x7fff) * range) >> 16`, so `-range..0` | `(s8)cue volume * depth >> 10` | added to the handler volume ahead of the squared level law (`Scream_ComputeHwLevel`): **volume only falls** |
+| `2` | `+0x90` | `(w * range) >> 15` | `depth * 180 >> 10` degrees | added to every voice's pan angle |
+| `3` | `+0x9c` | `(w * range) >> 15` | `depth * 0x17d0 >> 10` | added to the voices' pitch offset |
+| `4` | `+0x98` | `(w * range) >> 15` | `depth * 0x7fff >> 10` | added to the bend `+0x9a` that `0x1b`/`0x1c` set, clamped to `s16` (`Scream_UpdateVoiceBend`) |
+| `5` | slot `[2]`'s step | | | modulates another modulator's rate |
+| `6` | slot `[2]`'s depth | | | modulates another modulator's depth |
+
+A volume or pan write recomputes the handler's voices (`0x00624c98`); a pitch or bend write re-pitches them.
+A key-on reads the same fields (`Scream_OpKeyOn`), so a voice keyed later starts modulated. Confidence 90.
+**The range is from the cue record's volume byte**, not from the volume the handler was started at.
+
+### Shapes
+
+The wave table is the OPD list at `0x009276c8`, indexed by shape: `0` zero, `1` cosine, `2` square, `3`
+triangle, `4` sawtooth, `5` sample and hold. Only `1` and `5` are used by the held cues.
+
+- `1` (`Scream_LfoShapeCosine`, `0x00627d28`): a quarter-wave of 513 halfwords at
+  `g_ScreamLfoCosineTable` (`0x0091e2d0`), mirrored over the four quarters of the 2048-unit period.
+  All 513 entries equal `trunc(32767 * cos(i * pi / 1024))`, so the engine computes them.
+- `5` (`Scream_LfoShapeRandom`, `0x00628500`): `Scream_LfoStart` draws `value = (r1 & 0x7fff) * -(r2 & 1)`
+  and sets a flag. Each sample in the upper half (`> 1023`) with the flag set clears it and draws
+  `((r << 1) & 0xfffe) - 0x7ffe`; each sample in the lower half with the flag clear sets it and draws as at the
+  start. Otherwise the value holds. Confidence 85.
+
+Bit `0` of the flags negates the wave after it is read.
+
+### The records the held cues author
+
+All four in `weapons.bnk` (`DATA00`; `DATA01`'s is the same file), cue volumes as stored:
+
+| Cue | Slot | Target | Shape | Depth | Flags | Step | What it is |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| `~SHIELD`, var2 0 or 1 | 0 | pan | cos | 1024 | 0 | `0x44444` | 2.0 s sweep, replaced at once by the next line |
+| `~SHIELD`, var2 0 or 1 | 0 | pan | cos | 1024 | inverted | `0x51eb8` | the sweep in force: +/-180 degrees, 1.67 s |
+| `~LEACHATTACH`, var0 not 2 | 0 | pan | cos | 1024 | 0 | `0x88888` | 1.0 s |
+| `~LEACHATTACH`, var0 not 2 | 1 | pan | cos | 1024 | inverted | `0x88888` | wins over slot 0, linked later |
+| `~LEACHATTACH`, var0 2 | 0 | volume | cos | 512 | 0 | `0xd55555` | 25 Hz tremolo, range 55 of 110 |
+| `~MISSILETVL` | 0 | bend | random | 102 | 0 | `0x222222` | +/-3263, a new step every quarter second |
+| `~SHIP_DESTROYED` | 0 | volume | random | 512 | 0 | `0x88888` | range 60 of 120 |
+
+`~SHIELD`'s list ends inside its start call and `~LEACHATTACH`'s within 15 ticks: **the modulators outlive the
+list**, run by the global tick while the handler lives.
+
 ## Held cues run as lists
 
 2026-11-27, lane `hd-held-race-cues`. `~BLOWUP` and `~ROCKLOCK` (`weapons.bnk` cues 50 and 55; HD has no `hud.bnk`) play
@@ -415,7 +514,7 @@ and tested, and nothing starts it.
 
 Wired: `Bank::cue_runner_modelled` (`WalkModel::cue_variables`), `oag_sound::sfx::layers::program` on the PS3 tick
 (rear angles pan as `sin(angle)`), `repeating::Playing` (the handler's bend to every live voice). It refuses a list with
-`0x04`, `0x05`, `0x26`, `0x29` or a global variable (`0x1b` runs since 2026-11-27, below). Tests: `crates/formats/src/sblk/runner/tests.rs`,
+`0x05`, `0x26`, `0x29` or a global variable (`0x1b` runs since 2026-11-27, below, and `0x04` since 2026-11-30, [Modulators](#modulators-0x04), where its record names a target and shape the engine runs). Tests: `crates/formats/src/sblk/runner/tests.rs`,
 `hd_sound_ground_truth::hd_s_blowup_and_rocklock_run_their_lists`,
 `sfx_repeating_ground_truth::hd_s_*`.
 
@@ -436,7 +535,7 @@ against RPCS3 and not heard.
 ~QUAKETRAVEL 1b 64    01 270 deg loop, bend 2/2    01 90 deg loop, bend 3/3 (d15)
 ```
 
-`~MISSILETVL` has a `0x04` and keeps its one waveform. `~ROCKETTVL`'s loop has no bend range, so its list sounds like
+`~MISSILETVL` also starts a modulator and runs since 2026-11-30 (below). `~ROCKETTVL`'s loop has no bend range, so its list sounds like
 the single waveform did.
 
 ### `0x1b` and the stop
@@ -469,6 +568,24 @@ record's pointer into the slot the caller passed and marks the record. `SoundEmi
 | `~SHURIKENTRAVEL` | `0x00159dd0`, handle `+0x58` | `0x0014f728`, before `SHURIKENEXPL` | 82 |
 | `~QUAKETRAVEL` | `Quake_Update` (`0x002d36cc`), with the first-frame `WO_QUAKE` spawn | `Quake_Update` (`0x002d3368`): `SoundEmitter_Release(emitter, 1)` | 82 |
 
+The four whose lists need the modulators, wired 2026-11-30:
+
+| Cue | Started | Stopped | Conf |
+| --- | --- | --- | --- |
+| `~SHIELD` | `Craft_ActivateShield` (`0x000d5610`): `SoundEmitter_PlayCue` on the craft's emitter `ship+0x5ee0`, handle `ship+0x5ee4`, **for the player and every other craft** | not read on HD; released when the shield drops, as Pulse | 80 |
+| `~LEACHATTACH` | `0x00154558` (from `LeachBeamManager_Fire` and `0x0013d280`): `SoundEmitter_PlayCue` on the **owner's** craft emitter `ship+0x5ee0` | not read on HD; released when the beam retires | 75 |
+| `~MISSILETVL` | not read; opened while the Missile flies, as the Rocket's | not read; released when it ends | inherited |
+| `~SHIP_DESTROYED` | [ship-destroy.md](ship-destroy.md) row 3 | row 15 | 82 |
+
+None of the four lists but `~SHIELD` has a `0x2b`, and `~SHIELD`'s tail is a goto to its end, so a stop only keys
+the voices off.
+
+**Cue variables.** `~SHIELD`'s command 0 branches on variable 2: the player's is `1` (live, above), which takes
+the block with the two `0x04`s. `~LEACHATTACH` branches on variable 0 of the owner's craft emitter. A collision
+writes that word for every craft but the player (`0x000d9014`, [collision-cues.md](collision-cues.md)) and it is
+never reset, so the engine hands another craft's beam the severity of that craft's last collision cue, and the
+player's beam `0`. Other writers of the emitter's word were not searched for (confidence 70).
+
 HD never hands out a Shuriken ([pickup-draw.md](pickup-draw.md)), so `~SHURIKENTRAVEL` is not heard in a HD race.
 The engine opens and releases each on what it already had (Autopilot timer above 0; the bolt flying, after the Plasma's
 charge; the wave existing), so no condition moved. The `~AUTOPILOT` start's two gates, `+0x1970 == 2` on `0x00054628`'s
@@ -482,6 +599,26 @@ cues, and `Banks` builds their programs on the PS3 tick only, so Pulse, Pure, PS
 re-places its voices each tick, each keeping its own angle from the emitter (`Playing::place`). Leaving a race stops
 them without a tail. A pool that reclaims a travel loop does not restart it (**chosen**; HD's pool is grown).
 
+`~SHIELD`, `~LEACHATTACH`, `~MISSILETVL` and `~SHIP_DESTROYED` joined them on 2026-11-30:
+`oag_formats::sblk::runner::lfo` holds the modulators, the runner stays live after its list ends while one runs, and
+`repeating::Playing` writes the pan offset and the level onto its voices. `repeating::Held::drive_shield`,
+`LeachVoices`, `TravelVoices` and `slot_held` open them. Differences from the original:
+
+- The modulators step at 120 Hz inside the runner, but the mixer takes the result once per simulation tick
+  (60 Hz). Only `~LEACHATTACH`'s 25 Hz tremolo is coarse enough for that to show.
+- The period clock is the handle's own tick count, not `Scream_MasterTick`'s global one (**chosen**).
+- The global cap of ten linked modulators is not modelled.
+- A volume modulator is applied to the cue's volume, not to the attenuated handler volume (**chosen**).
+- `~SHIELD` plays for the player's craft only, dry, as before; the original plays every craft's on its emitter.
+- `~LEACHATTACH` is heard from the midpoint between the two craft, as before (Pulse's reading); HD plays it from
+  the owner's emitter.
+
+The loader report of `--race --dry-run` (68 `sfx:` lines) kept its 46 timeline lines; the four cues moved from a
+flat set to "plays its list as a repeating program" (7 to 11). Tests: `sblk::runner::tests` and
+`sblk::runner::lfo::tests`, `hd_sound_ground_truth::hd_s_blowup_and_rocklock_run_their_lists` (four named checks),
+`sfx_repeating_ground_truth::hd_s_held_lists_render_and_release`,
+`sfx_hd_held_ground_truth` and `hd_destroyed_sound_ground_truth::the_held_loops_open_and_close_in_the_mixer`.
+
 Tests: `crates/formats/src/sblk/runner/tests.rs`, `hd_sound_ground_truth::hd_s_blowup_and_rocklock_run_their_lists`,
 `sfx_repeating_ground_truth::hd_s_travel_list_*` and `hd_s_held_lists_*`, `crates/game/tests/sfx_hd_held_ground_truth.rs`.
 
@@ -494,6 +631,11 @@ Tests: `crates/formats/src/sblk/runner/tests.rs`, `hd_sound_ground_truth::hd_s_b
   unread, so HD's laws are not borrowed.
 - **Omega: checked, differs.** Wwise events; the loader's lines are unchanged and its held cues keep
   [wwise-cues.md](../ps4-omega-eu/wwise-cues.md)'s path.
+- **2048, modulators: checked, applies, not wired.** `Weapons_NGP.bnk` authors `~SHIELD`, `~LEACHATTACH` and
+  `~SHIP_DESTROYED` with the same records byte for byte after the swap (targets, shapes, depths, flags, steps);
+  `~LEACHATTACH`'s guard reads variable 0 in the Vita byte order, and `~SHIP_DESTROYED` has `0x30` where HD has
+  `0x19`. No cue hashes to `~MISSILETVL` there. The Vita `0x04` handler is unread and the race loader asks the
+  hashed bank by spelled name, so nothing plays them.
 
 ## Lineage
 

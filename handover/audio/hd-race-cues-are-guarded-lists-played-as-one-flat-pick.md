@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [hd]
-updated: 2026-11-27
-summary: "Open: held cues behind 0x04/0x05, ~SHIP_ONFIRE, cockpit view, front-end bend, cues with unread triggers"
+updated: 2026-11-30
+summary: "Open: ~magstrip01 (0x05), ~SHIP_ONFIRE, opponents' ~SHIELD, cockpit view, front-end bend, unread triggers"
 size: M (45)
 difficulty: medium (55)
 ---
@@ -59,14 +59,21 @@ table). The Zone class-step cues
    its flat pick: what the game computes the severity from is unread (`FUN_000d8bd0`, `0x000d8bd0`). Read it, then wire the
    surface and severity, then `.COLLSHIELD`, `.GRIND` and `.GRINDSHIELD` beside it.
 2. **The other held cues** (row 5): ~~`~BLOWUP`, `~ROCKLOCK`~~ (2026-11-27), ~~`~AUTOPILOT`, `~PLASMATVL`,
-   `~ROCKETTVL`, `~SHURIKENTRAVEL`, `~QUAKETRAVEL`~~ run their lists, started and stopped where HD does
-   (cue-variables.md "Held cues the game starts and stops"). **None was heard against the original.** Left:
+   `~ROCKETTVL`, `~SHURIKENTRAVEL`, `~QUAKETRAVEL`~~, ~~`~SHIELD`, `~LEACHATTACH`, `~MISSILETVL`,
+   `~SHIP_DESTROYED`~~ (2026-11-30, `0x04` read: cue-variables.md "Modulators (`0x04`)") run their lists.
+   **None was heard against the original.** Left:
    - `~SHIP_ONFIRE`: the runner accepts it (two loops, no bend), but `slot_held` keeps its one waveform and its
      start and stop on HD are unread.
-   - `0x04` blocks `~SHIELD`, `~LEACHATTACH`, `~MISSILETVL`, `~SHIP_DESTROYED`; `0x05` blocks `~magstrip01`. Read
-     `0x04`'s targets (`0x006285f0` and the per-tick update).
-   - 2048: its `weapons.bnk` ships the same lists (`~AUTOPILOT` with `0x30` for `0x19`); checked, applies in shape, not
-     wired: the loader asks its hashed bank by spelled name and finds none of them, and the Vita handlers are unread.
+   - `~magstrip01`: its blocks are `0x05` children, which the runner does not run (the `0x04` read does not
+     cover it). Its handler is read (`Scream_DoGrainPlayChild`).
+   - Opponents' `~SHIELD` is silent: `Craft_ActivateShield` (`0x000d5610`) plays it on every craft's emitter
+     with variable 2 = 2. Wiring needs a per-slot shield flag in `RaceFrame` and a handle per slot.
+   - `~LEACHATTACH` is heard from the beam midpoint (Pulse's reading); HD plays it on the owner's craft emitter.
+     Its stop, and `~SHIELD`'s, are unread.
+   - The 120 Hz modulators reach the mixer at 60 Hz; the other chosen points are listed on the page.
+   - 2048: `Weapons_NGP.bnk` ships the same records; checked, applies, not wired: the loader asks its hashed bank
+     by spelled name and the Vita handlers are unread. Pulse's `0x04` (`0x0898de84`, `_q`) is the same shape of
+     record and can be read against HD's.
    - Omega: checked, differs (Wwise events).
 3. **The cockpit view**: the player's perspective is 1 (chase) for a cue on the player's craft; the original makes it 0
    in the cockpit view (`Ship_UpdateEngineCrossfade`, `craft + 0x5f42`). The sound crate does not see the camera.
@@ -85,7 +92,7 @@ table). The Zone class-step cues
    as a child under the race model) and add `.COLLSHIELD`, `.GRIND` and `.GRINDSHIELD`.
 2. ~~Held cues: the runner on HD's layout, `~BLOWUP`, `~ROCKLOCK`, `0x1b`, `~AUTOPILOT` and the travel loops.~~ Done.
    Next on held cues: listen to them against RPCS3 (a Talon's Junction race with weapons on).
-3. Read `0x04`'s targets and the ADSR mapping (`0x006323a0`) so the lists that carry them walk (the key-off,
-   `0x0062fd98`, is read).
+3. ~~Read `0x04`'s targets~~ (2026-11-30). Read the ADSR mapping (`0x006323a0`); wire opponents' `~SHIELD`.
 4. Regression gate for all of it: the loader report of `oag-game <hd iso> --race --dry-run` with `RUST_LOG=debug` (68
-   `sfx:` lines, 46 of them "plays its timeline" on 2026-11-27), and the Pulse and Pure cue census tests unchanged.
+   `sfx:` lines, 46 of them "plays its timeline" and 11 "repeating program" on 2026-11-30), and the Pulse and Pure
+   cue census tests unchanged.
