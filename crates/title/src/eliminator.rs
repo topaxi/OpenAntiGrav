@@ -61,6 +61,7 @@ pub struct ScorePaceTerms {
 impl ScorePaceTerms {
     /// The terms tuned on a draw that still holds the Repulser and the Shuriken: both are spent
     /// within about a second and a half, so the three slow weapons are fewer of the grants.
+    /// Pulse and Pure state it, where no score Eliminator reads it.
     pub const WITH_REPULSER_AND_SHURIKEN: Self = Self {
         trigger_share: 0.2,
         stale_seconds: None,

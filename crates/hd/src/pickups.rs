@@ -1,8 +1,17 @@
 //! HD's and Fury's pickup roster, read from the executable
-//! (`docs/ghidra/functions/ps3-hdfury-eu/pickup-draw.md`).
+//! (`docs/ghidra/functions/ps3-hdfury-eu/pickup-draw.md`), and the score Eliminator's pace
+//! terms tuned on it. 2048 and Omega take both by lineage (ADR-0090).
 
 use oag_tables::weapons::Weapon;
+use oag_title::eliminator::ScorePaceTerms;
 use oag_title::pickup_roster::{Exclusion, PickupRoster};
+
+/// How a score Eliminator's opponents spend weapons drawn from [`ROSTER`]. Chosen
+/// (`docs/gameplay/race-modes.md`, "The pace of a score Eliminator").
+pub const SCORE_PACE: ScorePaceTerms = ScorePaceTerms {
+    trigger_share: 1.0,
+    stale_seconds: Some(10),
+};
 
 /// Mask `0x7FF`, the default of all three menu masks, and `0x7A7`, what choosing Eliminator
 /// resets one to. Neither holds bit 11 (Repulser) or 12 (Shuriken), and the weapons screen has
