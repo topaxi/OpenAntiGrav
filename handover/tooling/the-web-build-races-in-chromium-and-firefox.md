@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [all]
-updated: 2026-11-11
-summary: "just check-web gates the wasm build; page-thread waits report; open: worker stack overflow undetected, Firefox fps"
+updated: 2026-11-30
+summary: "open: Chromium white canvas and silent Firefox intro causes unproven; worker stack overflow; Firefox fps"
 ---
 
 # The web build races in Chromium and Firefox
@@ -26,6 +26,23 @@ Architecture, measurements, hosting and limits:
 [docs/tools/web.md](../../docs/tools/web.md).
 
 ## Open
+
+- **Two reports of 2026-11-30 ended without a proven cause** (lane
+  `web-movie-av`; docs/tools/web.md "Troubleshooting" and "Sound"). Chromium's
+  white canvas on the maintainer's AMD desktop ended with a flags-file edit and
+  was not reproduced; Firefox's silent intro ended on its own, the stale-script
+  cache a candidate. If either returns: the console's `web: adapter` line, the
+  dialog's "Copy details" (it names `pkg/<hash>/`), `chrome://gpu`. A
+  canvas readback (`drawImage` into a 2D canvas) could raise a notice for the
+  headless white modes; unbuilt, untested against a headed white window.
+- **Without activation the intro is a frozen black screen** until a key press,
+  and Enter skips what it started (docs/tools/web.md, "Sound"). Check a real
+  drag and drop in a headed Firefox; if it gives no activation, a click-to-start
+  step before `boot` is the likely fix.
+- **The `pkg/<hash>/` page layout has not been published.** After the next
+  publish run the `curl` check in docs/tools/web.md "Hosting". Setting the
+  zone's Browser Cache TTL to "Respect Existing Headers" is the maintainer's
+  choice and is not needed with that layout.
 
 - **Every failure class ends in one in-page report** (2026-11-10, lane `web-error-reporting`;
   `web/fault.js`, docs/tools/web.md "What the page says when something fails"), checked by
