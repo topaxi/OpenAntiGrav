@@ -236,8 +236,8 @@ In a source checkout, `scripts/make-test-vpk.sh PCSF00007` does this from
 
 - Desktop: a `.vpk`, or the unpacked folder. Not a `.pkg`.
 - Web: a `.vpk`. Pick the patch and DLC `.vpk` files in the same go. Not a
-  folder and not a `.pkg`. It reaches the menus; a race has not been tried: see
-  [the web build](web.md#packages).
+  folder and not a `.pkg`. It races (maintainer, in a browser, 2026-11-30; 2048's
+  racing is incomplete): see [the web build](web.md#packages).
 
 ## Wipeout Omega Collection (PS4)
 
