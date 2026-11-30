@@ -2,7 +2,7 @@
 status: measure
 titles: [hd, 2048, omega]
 updated: 2026-11-30
-summary: "Open: why 2048's score Eliminator slows on HD's roster; 2048/Omega draws are unread; HD's weapons screen is unbuilt"
+summary: "Open: 2048/Omega score Eliminator slower without the Repulser (expected); 2048/Omega draws are unread; HD's weapons screen is unbuilt"
 size: S (40)
 difficulty: medium (45)
 ---
@@ -18,7 +18,10 @@ Omega draw HD's roster with HD's score pace terms by lineage.
   back** (2048 Novice median 501 to 673 s, Elite 525 to 967 s; Omega Novice 536 to 744 s, Elite 826
   to the 1,000 s cap). Both ship HD's inherited terms. Omega's length follows from its own measured
   Eliminator scales of `1.0` (HD's row injected: Elite 464 s), so nothing is wired there. 2048
-  already runs HD's row and slowed all the same: **why 2048 slows is unread**. Figures and shields:
+  already runs HD's row and slowed all the same. **The maintainer expects the slowdown** (2026-11-30):
+  the Repulser, which damages every craft in range, is no longer granted, so fewer eliminations
+  per minute is the expected consequence, not a defect; the weapon split in Next Steps 1 would
+  confirm it and is not queued. Figures and shields:
   [race-modes.md](../../docs/gameplay/race-modes.md#2048-and-omega-take-hds-roster-and-terms-by-lineage-2026-11-30).
 - **2048's and Omega's own draw and mask are unread**: the roster, the person's pass-on, the AI's
   repeat rule and the exclusions on both are inherited from HD.
