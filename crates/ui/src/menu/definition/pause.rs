@@ -70,9 +70,10 @@ impl Definition {
         self.build_pause_screen(pause, mode, strings, false)
     }
 
-    /// [`Self::open_on_pause_screen`] for a comparison with the original's frame: a row the
-    /// disc authors that this build has nothing behind (the game manual) is drawn too, as a row
-    /// that opens nothing, so the page lists what the original lists.
+    /// [`Self::open_on_pause_screen`] for a comparison with the original's frame, so the page
+    /// lists what the original lists: a row the disc authors that this build has nothing behind
+    /// (the game manual) is drawn too, as a row that opens nothing, and the rows this build adds
+    /// ([`PauseRow::ours`], PHOTO MODE of [`PauseMenu::offers_photo`]) are left off.
     pub fn open_on_pause_screen_as_authored(
         &mut self,
         pause: &PauseMenu,
@@ -87,7 +88,7 @@ impl Definition {
         pause: &PauseMenu,
         mode: &str,
         strings: &StringTable,
-        draw_unbuilt: bool,
+        as_authored: bool,
     ) -> Pause {
         let screen = pause.screen_for(mode);
         let mut page = Page {
@@ -110,11 +111,11 @@ impl Definition {
             pause,
             screen.rows,
             strings,
-            draw_unbuilt,
+            as_authored,
             &mut page,
             &mut built,
         );
-        if pause.offers_photo && !has_photo {
+        if pause.offers_photo && !has_photo && !as_authored {
             let label = strings
                 .get_or_fallback("OAG_MENU_PHOTO_MODE", "PHOTO MODE")
                 .to_string();
@@ -165,7 +166,7 @@ impl Definition {
         pause: &PauseMenu,
         rows: &[PauseRow],
         strings: &StringTable,
-        draw_unbuilt: bool,
+        as_authored: bool,
         page: &mut Page,
         built: &mut Pause,
     ) -> bool {
@@ -173,9 +174,12 @@ impl Definition {
         let audio = self.pages.iter().position(|page| page.id == "audio");
         let mut has_photo = false;
         for row in rows {
+            if as_authored && row.ours {
+                continue;
+            }
             let Some(action) = row.builds else {
                 built.unbuilt.push(row.disc_id);
-                if draw_unbuilt && let Some(label) = strings.get(row.word) {
+                if as_authored && let Some(label) = strings.get(row.word) {
                     // Opens the page it is on (patched once it has an index): a still never
                     // activates a row.
                     let target = usize::MAX;
