@@ -452,6 +452,14 @@ marker (`MARKER`, `OPENERS`) when the sampler shows one. A marker in a comment l
 a module that spawns through another module's helper is one `MARKER` knows by its import
 (`net_rejoin_ground_truth::Lab`).
 
+**The group names modules, not tests, on purpose.** A module that mixes spawning tests with others
+holds all of them in the group. Over a full `test-data` run of 2026-11-13, the group's tests that
+reached no spawn or capture marker summed to 60 CPU-s (74 of 259 tests), against 905 CPU-s for those
+that did, and the cap itself showed no wall cost (above). A per-test filter would need the checker
+to find markers per test, so it was not built. One scheduler replay of that run's log put the cap at
+44 s on 16 slots, but its result depended on the assumed start order; only a start-order trace of a
+real run would settle that.
+
 **Measuring it again.** `nextest` wrapper scripts are experimental
 (`experimental = ["wrapper-scripts"]` in the config file, not set in the repository):
 a wrapper that forks the test command, reads `wait4`'s `ru_maxrss` and writes a
@@ -477,7 +485,8 @@ features: all 1,695 `oag-raceplay` library tests pass on 1.5 MiB; on 1.25 MiB th
 test above aborts, and on 1 MiB the viewer, photo-rewind and correction tests join it. A new
 test or a wider `Race` has about 0.5 MiB left. The player builds are covered apart:
 [`android.md`](../tools/android.md#the-stack) and [`web.md`](../tools/web.md#the-pages-stack),
-each with a build-time frame check.
+each with a build-time frame check. The test binaries have none:
+the headroom above is the record, and an abort with no assertion output is the symptom to read it by.
 
 ## Gameplay state
 
