@@ -404,13 +404,18 @@ shot's tick, so it goes through the viewer above and nothing new draws the race
   the mode's own opening, where the shot does not say); `[picture]`'s exposure, saturation, speed blur
   and depth of field are set. TRIANGLE returns to the shot's camera. CIRCLE leaves for the viewer,
   again for the main menu. Where the mode is not offered (a split screen, POSE VIEW) the viewer stays.
-- **View state is rebuilt from 60 ticks only.** The viewer's seek restores a keyframe and draws the 60
-  ticks before the target ([above](#the-viewer)), so anything with a longer memory differs from the
-  photo: the engine plume on Pulse and Pure, and HD's [hull shake](../ghidra/functions/ps3-hdfury-eu/hull-shake.md)
-  phase. The camera, the scenery and the craft's place do not. Measured 2026-11-30 at 1440x816, pixels
-  differing by more than 8 levels between a photo and the same shot taken again in the reopened mode,
-  craft in frame: at tick 402, Pulse 41,339 and Pure 27,902 (`--from-png`, which draws every tick, 11
-  and 0); at tick 21, inside the pre-roll, Pulse 3, Pure 12, HD 85. Every seek of the viewer has this.
+- **A photo's open runs the race from tick 0** (`oag_raceplay::viewer::Viewer::drawn_whole`), not from
+  a keyframe near the shot: the race on screen steps every tick up to the shot, silent, in slices of
+  12 ms a frame behind OPENING REPLAY, with the playhead moving on the bar. A seek, a play and the way
+  into photo mode do nothing meanwhile; CIRCLE and EXIT leave. A viewer seek draws only the 60 ticks
+  before its target ([above](#the-viewer)), and an engine plume (Pulse, Pure) and HD's
+  [hull shake](../ghidra/functions/ps3-hdfury-eu/hull-shake.md) phase have a longer memory: opened
+  that way, a photo with the craft in frame at tick 402 differed from the shot by more than 8 levels
+  on 41,339 (Pulse) and 27,902 (Pure) of 1,175,040 pixels. Run from 0 (2026-11-30, the same shot
+  taken again in the reopened mode, `target/release`): Pulse 13 at tick 402 and 22 at tick 6002, HD 20
+  and 4. The run itself took 6.5 ms (Pulse) and 4.5 ms (HD) for 402 ticks, 116 to 125 ms (Pulse) and
+  151 ms (HD) for 6002, headless, load average 10 to 16; at about 20 to 25 us a tick, an hour-long
+  race would be some 5 s of it (extrapolated, not run). A phone and the web were not measured.
 - **The way in, on the command line:** `oag-game --replay-png FILE.png [DISC]` starts the game
   with no boot movie and no intro screen (the logos, language and title screens: the menus open on the
   first frame, as `--demo`'s do, and the intro movies are not read) and opens the file as soon as the
@@ -448,7 +453,8 @@ shot's tick, so it goes through the viewer above and nothing new draws the race
 - **A photo reopened, evidence** (2026-11-30): `photo_mode_ground_truth::replay_png`, Pulse PSP EU and
   Pure PSP EU's sheared chase view: photo mode opens with no `stage=frontend` line, a shot taken there
   records the original's tick, hash, HUD row and `[camera]` (1e-3), and differs from `--from-png`'s
-  redraw by more than 8 levels on 1 (Pulse) and 5 (Pure) pixels, the shots flown off the craft. The
+  redraw by more than 8 levels on 1 (Pulse) and 5 (Pure) pixels (the shots flown off the craft), and from
+  a shot of the chase view, craft and plume in frame, on 2 and 25. The
   HUD-on photo and a drop on the main menu open the same way. HD (a race box Time Trial) and 2048 (the
   same) were opened by hand and the camera matches; HD's and 2048's exposure differs from the original
   frame by frame, as it does between any two draws. 2048's own campaign event is refused at tick zero

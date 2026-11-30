@@ -61,12 +61,10 @@ in that page's lineage and `git log`; what is left from it is here.
 - **Mods.** `photo_mode` is a new `menu.toml` action name; the mod author skill lists actions only
   as "a closed set", so it needed no change.
 
-- **A reopened photo's engine plume and HD's hull shake differ** (`--replay-png`, a drop): the viewer's
-  seek rebuilds view state from 60 ticks only, so a shot past tick 60 with the craft in frame differs there
-  (Pulse 41,339 and Pure 27,902 pixels of 1,175,040 by more than 8 levels at tick 402;
-  `docs/ui/replays.md`, "A screenshot opens the viewer"). A shot's open could draw every tick from 0,
-  in chunks behind OPENING REPLAY (`oag_raceplay::viewer::Viewer::seek`); its cost grows with the shot's
-  tick and is unmeasured. Any replay seek has the same.
+- **An ordinary viewer seek shows short view state**: it draws only the 60 ticks before its target, so
+  engine plumes and HD's hull shake there differ from the race as flown (skips, the bar, a scrub, REWIND
+  in photo mode over the viewer, CONTINUE REPLAY). A photo's own open runs from tick 0 and does not
+  (`docs/ui/replays.md`, "A screenshot opens the viewer"; 116 to 151 ms for 6002 ticks, release).
 - **Accumulated shots on a sheared view** (Pure's chase lens): `Mount` and `[camera.mount]` hold no lens, so
   enabling `photo_shot` on Pure needs both to carry the shear and a check of the accumulated lens sample on
   a sheared view (`docs/ui/photo-mode.md`, "A sheared view").

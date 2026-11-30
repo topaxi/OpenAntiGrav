@@ -10,6 +10,10 @@
 //! player must not hear; they are drained, and the caller rebuilds the continuous voices from
 //! the target's state (`Audio::rebuild_race_sfx` in `oag-sound`).
 //!
+//! A photo's open is the exception ([`Viewer::drawn_whole`]): it runs every tick from 0, since
+//! an engine plume or a hull shake remembers more than those 60
+//! (`docs/ui/replays.md`, "A screenshot opens the viewer").
+//!
 //! **Nothing here writes a record or a ghost**, and nothing in a race watched this way can: the
 //! race on screen stops recording before it is handed over ([`Viewer::begin`]).
 //!
