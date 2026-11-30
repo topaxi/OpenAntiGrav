@@ -24,9 +24,10 @@ on two pads"). The same capture shows differences around them.
 
 1. Honour `NavigationButtons` on the split picker's footer. The PSP borrows the page, so it takes the
    same (`oag_ui_screens::picker::borrow`).
-2. Open every seat on the team the first seat opens on, and update the "Chosen, not measured"
-   paragraph.
-3. Measure the arrows' grey on the original (single-player Team Selection too) before changing 0.35.
+2. Measure the opening team with a stored team picked in single player (and two different last picks
+   in split), on the original.
+3. Then open the seats as measured, and update the "Chosen, not measured" paragraph.
+4. Measure the arrows' grey on the original (single-player Team Selection too) before changing 0.35.
 
 The original is reached with `pcsx2-drive.py boot --two-pads`
 (`docs/reverse-engineering/pcsx2-debugger.md`, "A second controller port").
