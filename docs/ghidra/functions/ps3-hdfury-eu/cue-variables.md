@@ -291,7 +291,7 @@ times how wrong it is), not a measurement.
 | 6 | cues the original starts and this engine has no cue for | `.COLLSHIELD`, `.GRINDSHIELD`, `.GRIND` (shiphd); `WEAPONPICKUP`, `MINERADAR`, `~BOMBRADAR`, `BOMBLAUNCH`, `BOMBEXPL`, `MINEEXPL` (both wired for a Detonator race alone, 2026-11-22: `Cue::BombExplosion`, `Cue::MineExplosion`, [detonator-cannon.md](detonator-cannon.md); an ordinary race's mines and bombs stay silent), `~SHIP_ONFIRE` (weapons); `CANNON_VO`, `mines` (speech, a weapon's name spoken); `FINAL_LAP`, `RACE_COMPLETE` (speech_results) | silence | 80 that they play, triggers unread | medium to high: the shield crackle and the pickup are constant |
 | 7 | `PLASMAHITWALL`, `QUAKELAUNCH`, `accept`, `reject` | a 100 % (10 % on the menu cues) random bend through ranges of 1 to 5 semitones | timeline plays, bend read as 0 % (`timeline.rs:401`) | 90 | low to medium: every repeat is identical |
 | 8 | angles the pan law rejects: 9 cues carry a rear angle (120 to 240 degrees), 14 more a voice at exactly 90 | rear and side speakers; in stereo the pan law folds them | `pan_of_angle` has no rear half (`crates/audio/src/spatial.rs:561`), which is one more reason a cue goes flat (`layers.rs:209`) | 70 | low to medium once rows 1 to 5 land |
-| 9 | `0x04` modulators on `~SHIELD`, `~MISSILETVL`, `~LEACHATTACH`, `~magstrip01` | an LFO per cue, `Scream_DoGrainModulator` | ignored | 70, targets unread | low to medium |
+| 9 | `0x04` modulators on `~SHIELD`, `~MISSILETVL`, `~LEACHATTACH`, `~SHIP_DESTROYED` | an LFO per cue, [Modulators](#modulators-0x04) | ~~ignored~~ run since 2026-11-30 (`~magstrip01` has none; its list is `0x05` children) | 90 | low to medium |
 | 10 | `cont_elim`, speech | a 200-tick wait, the line at +/-30 degrees 5 ticks apart, then `0x26` | flat: one centred voice at once (`0x26` unread) | 85 | low |
 | 11 | ADSR | of the 330 key-on descriptors 28 audited `weapons.bnk` cues reach, 28 author a slow attack or a release (`a5ff/9fca`, `b4ff/9fce`, ...); 302 are `80ff/9fc0`, instant on and off | not applied; `0x006323a0` unread | 60 | low |
 | 12 | `navUp`, `navDown`, frontend | one voice at 180 degrees | played centred, a recorded choice (`layers.rs:203`) | 85 | low |
@@ -514,7 +514,7 @@ and tested, and nothing starts it.
 
 Wired: `Bank::cue_runner_modelled` (`WalkModel::cue_variables`), `oag_sound::sfx::layers::program` on the PS3 tick
 (rear angles pan as `sin(angle)`), `repeating::Playing` (the handler's bend to every live voice). It refuses a list with
-`0x04`, `0x05`, `0x26`, `0x29` or a global variable (`0x1b` runs since 2026-11-27, below). Tests: `crates/formats/src/sblk/runner/tests.rs`,
+`0x05`, `0x26`, `0x29` or a global variable (`0x1b` runs since 2026-11-27, below, and `0x04` since 2026-11-30, [Modulators](#modulators-0x04), where its record names a target and shape the engine runs). Tests: `crates/formats/src/sblk/runner/tests.rs`,
 `hd_sound_ground_truth::hd_s_blowup_and_rocklock_run_their_lists`,
 `sfx_repeating_ground_truth::hd_s_*`.
 
@@ -535,7 +535,7 @@ against RPCS3 and not heard.
 ~QUAKETRAVEL 1b 64    01 270 deg loop, bend 2/2    01 90 deg loop, bend 3/3 (d15)
 ```
 
-`~MISSILETVL` has a `0x04` and keeps its one waveform. `~ROCKETTVL`'s loop has no bend range, so its list sounds like
+`~MISSILETVL` also starts a modulator and runs since 2026-11-30 (below). `~ROCKETTVL`'s loop has no bend range, so its list sounds like
 the single waveform did.
 
 ### `0x1b` and the stop
@@ -568,6 +568,24 @@ record's pointer into the slot the caller passed and marks the record. `SoundEmi
 | `~SHURIKENTRAVEL` | `0x00159dd0`, handle `+0x58` | `0x0014f728`, before `SHURIKENEXPL` | 82 |
 | `~QUAKETRAVEL` | `Quake_Update` (`0x002d36cc`), with the first-frame `WO_QUAKE` spawn | `Quake_Update` (`0x002d3368`): `SoundEmitter_Release(emitter, 1)` | 82 |
 
+The four whose lists need the modulators, wired 2026-11-30:
+
+| Cue | Started | Stopped | Conf |
+| --- | --- | --- | --- |
+| `~SHIELD` | `Craft_ActivateShield` (`0x000d5610`): `SoundEmitter_PlayCue` on the craft's emitter `ship+0x5ee0`, handle `ship+0x5ee4`, **for the player and every other craft** | not read on HD; released when the shield drops, as Pulse | 80 |
+| `~LEACHATTACH` | `0x00154558` (from `LeachBeamManager_Fire` and `0x0013d280`): `SoundEmitter_PlayCue` on the **owner's** craft emitter `ship+0x5ee0` | not read on HD; released when the beam retires | 75 |
+| `~MISSILETVL` | not read; opened while the Missile flies, as the Rocket's | not read; released when it ends | inherited |
+| `~SHIP_DESTROYED` | [ship-destroy.md](ship-destroy.md) row 3 | row 15 | 82 |
+
+None of the four lists but `~SHIELD` has a `0x2b`, and `~SHIELD`'s tail is a goto to its end, so a stop only keys
+the voices off.
+
+**Cue variables.** `~SHIELD`'s command 0 branches on variable 2: the player's is `1` (live, above), which takes
+the block with the two `0x04`s. `~LEACHATTACH` branches on variable 0 of the owner's craft emitter. A collision
+writes that word for every craft but the player (`0x000d9014`, [collision-cues.md](collision-cues.md)) and it is
+never reset, so the engine hands another craft's beam the severity of that craft's last collision cue, and the
+player's beam `0`. Other writers of the emitter's word were not searched for (confidence 70).
+
 HD never hands out a Shuriken ([pickup-draw.md](pickup-draw.md)), so `~SHURIKENTRAVEL` is not heard in a HD race.
 The engine opens and releases each on what it already had (Autopilot timer above 0; the bolt flying, after the Plasma's
 charge; the wave existing), so no condition moved. The `~AUTOPILOT` start's two gates, `+0x1970 == 2` on `0x00054628`'s
@@ -581,6 +599,26 @@ cues, and `Banks` builds their programs on the PS3 tick only, so Pulse, Pure, PS
 re-places its voices each tick, each keeping its own angle from the emitter (`Playing::place`). Leaving a race stops
 them without a tail. A pool that reclaims a travel loop does not restart it (**chosen**; HD's pool is grown).
 
+`~SHIELD`, `~LEACHATTACH`, `~MISSILETVL` and `~SHIP_DESTROYED` joined them on 2026-11-30:
+`oag_formats::sblk::runner::lfo` holds the modulators, the runner stays live after its list ends while one runs, and
+`repeating::Playing` writes the pan offset and the level onto its voices. `repeating::Held::drive_shield`,
+`LeachVoices`, `TravelVoices` and `slot_held` open them. Differences from the original:
+
+- The modulators step at 120 Hz inside the runner, but the mixer takes the result once per simulation tick
+  (60 Hz). Only `~LEACHATTACH`'s 25 Hz tremolo is coarse enough for that to show.
+- The period clock is the handle's own tick count, not `Scream_MasterTick`'s global one (**chosen**).
+- The global cap of ten linked modulators is not modelled.
+- A volume modulator is applied to the cue's volume, not to the attenuated handler volume (**chosen**).
+- `~SHIELD` plays for the player's craft only, dry, as before; the original plays every craft's on its emitter.
+- `~LEACHATTACH` is heard from the midpoint between the two craft, as before (Pulse's reading); HD plays it from
+  the owner's emitter.
+
+The loader report of `--race --dry-run` (68 `sfx:` lines) kept its 46 timeline lines; the four cues moved from a
+flat set to "plays its list as a repeating program" (7 to 11). Tests: `sblk::runner::tests` and
+`sblk::runner::lfo::tests`, `hd_sound_ground_truth::hd_s_blowup_and_rocklock_run_their_lists` (four named checks),
+`sfx_repeating_ground_truth::hd_s_held_lists_render_and_release`,
+`sfx_hd_held_ground_truth` and `hd_destroyed_sound_ground_truth::the_held_loops_open_and_close_in_the_mixer`.
+
 Tests: `crates/formats/src/sblk/runner/tests.rs`, `hd_sound_ground_truth::hd_s_blowup_and_rocklock_run_their_lists`,
 `sfx_repeating_ground_truth::hd_s_travel_list_*` and `hd_s_held_lists_*`, `crates/game/tests/sfx_hd_held_ground_truth.rs`.
 
@@ -593,6 +631,11 @@ Tests: `crates/formats/src/sblk/runner/tests.rs`, `hd_sound_ground_truth::hd_s_b
   unread, so HD's laws are not borrowed.
 - **Omega: checked, differs.** Wwise events; the loader's lines are unchanged and its held cues keep
   [wwise-cues.md](../ps4-omega-eu/wwise-cues.md)'s path.
+- **2048, modulators: checked, applies, not wired.** `Weapons_NGP.bnk` authors `~SHIELD`, `~LEACHATTACH` and
+  `~SHIP_DESTROYED` with the same records byte for byte after the swap (targets, shapes, depths, flags, steps);
+  `~LEACHATTACH`'s guard reads variable 0 in the Vita byte order, and `~SHIP_DESTROYED` has `0x30` where HD has
+  `0x19`. No cue hashes to `~MISSILETVL` there. The Vita `0x04` handler is unread and the race loader asks the
+  hashed bank by spelled name, so nothing plays them.
 
 ## Lineage
 
