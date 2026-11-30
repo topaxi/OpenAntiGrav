@@ -24,6 +24,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+mod race_again;
+
 struct Profile {
     dir: oag_testdata::scratch::TempDir,
 }
@@ -47,6 +49,25 @@ impl Profile {
         script: &str,
         args: &[&str],
     ) -> (std::process::ExitStatus, Vec<Value>) {
+        let args: Vec<&str> = ["--seed", "7"].iter().chain(args).copied().collect();
+        // No simulation mod: these races are the unmodded ones whatever mods the checkout has.
+        let mods = self.dir.join("no-mods");
+        self.drive_with(
+            image,
+            script,
+            &args,
+            &[("OAG_MODS", mods.to_str().expect("a path"))],
+        )
+    }
+
+    /// [`Self::drive`] with the seed and the mods the caller names, and `env` added.
+    fn drive_with(
+        &self,
+        image: &Path,
+        script: &str,
+        args: &[&str],
+        env: &[(&str, &str)],
+    ) -> (std::process::ExitStatus, Vec<Value>) {
         let log = self.dir.join("state.jsonl");
         let _ = std::fs::remove_file(&log);
         let output = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
@@ -56,8 +77,6 @@ impl Profile {
                 "--no-soundtrack",
                 "--no-effects",
                 "--no-intro",
-                "--seed",
-                "7",
                 "--drive",
             ])
             .arg(script.replace("DIR", &self.dir.display().to_string()))
@@ -68,8 +87,7 @@ impl Profile {
             .env("XDG_DATA_HOME", self.dir.join("data"))
             .env("XDG_STATE_HOME", self.dir.join("state"))
             .env("OAG_TRACKS", self.dir.join("no-tracks"))
-            // No simulation mod: these races are the unmodded ones whatever mods the checkout has.
-            .env("OAG_MODS", self.dir.join("no-mods"))
+            .envs(env.iter().copied())
             .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
             .env_remove("WAYLAND_DISPLAY")
             .env_remove("DISPLAY")

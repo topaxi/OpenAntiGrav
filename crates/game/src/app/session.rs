@@ -20,6 +20,7 @@ use crate::app::gpu::Gpu;
 use crate::app::stage::Stage;
 
 mod apply;
+mod arrange;
 mod benchmark;
 mod campaign;
 mod campaign_editor;
@@ -84,6 +85,7 @@ mod player_name;
 mod pointer;
 mod pure_chain;
 mod queries;
+pub(crate) mod race_again;
 mod reconnect;
 pub(crate) mod replays;
 mod rumble;

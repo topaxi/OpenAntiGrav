@@ -339,6 +339,85 @@ names), and a live campaign race that earned bronze -
 | `Endrace Difficulty` list | **No** | its own binding was never traced (`docs/formats/endrace-screens.md`, confidence 55) |
 | `ContinueButton` etc. | Yes | direct |
 
+## RACE AGAIN without a load
+
+RACE AGAIN (the end menu, and 2048's touch restart) and the pause menu's RESTART RACE run the race
+again **over its own drawn half**: the scene, HUD, results table, countdown, medals and Pulse's
+track panel move to a new race stage, and only the simulation side starts over (`Session::race_again`,
+`crates/game/src/app/session/race_again.rs`; the builder is the one WATCH REPLAY uses,
+`RaceStage::over_drawn_half`, `crates/game/src/app/race_stage/drawn_half.rs`). The new race is a
+race started from the same `SimSetup` the finished one was, with a fresh world seed, armed and
+handed over as a load does it (`Session::arrange_race`: seats, windows, campaign skill, opponent
+pilot, the AI choice, speed plans, the recording), the pre-race flyby and the race music included.
+The campaign cell, its rung and skill scale travel with the run as before (ADR-0099), and a 2048
+event keeps its event (RESTART RACE used to relaunch it as an ordinary race).
+
+**The field stays.** A launch draws the opponents' teams from the seed
+(`oag_race::roster::teams_for_slots`), and the hulls on the grid are drawn for them, so a race run
+again flies the same teams on the same slots. The world seed (pickups, AI mistakes) is fresh. The
+roster's own seed is carried as `Options::roster_seed` and written to the recording's `[setup]`
+([replay-file](../formats/replay-file.md)). **Chosen, not measured**: whether the original's restart
+redraws the roster is not determined
+([grid.md](../ghidra/functions/psp-pulse-usa/grid.md), "RESTART RACE"). A redraw would need hulls
+that were never loaded (HD ships 12 teams and draws 7). NEXT RACE clears the pin
+(`session::tournament::set_next_leg`), so a tournament leg restarted from the pause menu does not
+hold its field over the later legs.
+
+**Loaded again instead**, with the reason logged at `debug` (`race again: loading the race again,
+...`), where the half would not be what a load draws: what the loader would be asked differs (the
+options without their seeds: circuit, team, HUD style, render profile, a setting read into the
+view, ...), the mods or their picks changed, a setting the scene or the HUD is built with changed
+(anisotropy, MSAA, HUD scale or safe area, dynamic HUD, texture compression, output format), the
+race was not launched from the menus (`--race`), or there is no half (a demo, a benchmark, a
+watch). A network race goes back to its room as before. A resize is not a reason: the scene is
+resized. A lost device ends the run ([device-loss](../architecture/device-loss.md)). A file of a
+mod or a texture pack edited on disk during the session is **not** seen by a race run again: leave
+to the menus and launch it. `OAG_RACE_AGAIN_LOADS=1` loads every time, for a comparison.
+
+**Evidence** (2026-11-29, `target/debug`, headless at 1440x816, RX 7800 XT, `--no-audio
+--no-intro --seed 7 --autopilot`, a Single Race from RACEBOX flown to its end; press to the first
+countdown frame, wall time):
+
+| | Pulse PSP EU | HD/Fury EU |
+| --- | --- | --- |
+| Before (main `ed56fb1ad`, three or four runs) | 1.12 to 1.17 s | 2.86 to 3.53 s |
+| After | 0.011 to 0.044 s | 0.048 to 0.065 s |
+
+On a Galaxy S21 (Android APK, Pulse PSP EU, the same circuit and flow by touch, 2026-11-30, one
+run each, times from the game's own log): **32.3 s** of loading screen when made to load, **51 ms**
+from the press to the first race frame over the half. The two menu launches of that circuit in the
+same sessions took 17 s (phone idle before) and 30 s.
+
+RESTART RACE on Pulse `03_Track` (same build and flags, three runs each way, pause menu to the
+first countdown frame): 11 to 15 ms over the half, 1.24 to 1.26 s made to load.
+
+Headless frames run unthrottled; on screen the load also holds the loading screen's 15-frame fade
+(`oag_game::loading::FADE_FRAMES`), which is gone with it. The race itself is one frame of 20 ms
+(Pulse) and 65 ms (HD) on the frame thread: the race started and one frame warmed. One wait the loading screen used to hide: on a forked circuit the AI's speed plans are learned
+again on a thread, and the first tick waits for them. The pre-race flyby covers it; with it
+skipped at once (`--no-intro`, Pulse `07_Track`) the grid stood 0.6 s before its first tick.
+
+`replay_viewer_ground_truth::race_again::*` (Pulse PSP EU and HD/Fury EU) holds a race run again
+against the same game made to load (`OAG_RACE_AGAIN_LOADS`): the same state hash on each of the
+first 700 ticks, after RESTART RACE and after RACE AGAIN from a campaign cell's end menu, with no
+`stage=loading`; two RACE AGAINs in a row keep the cell, and both finishes earn a medal on it (the
+`campaign: .. raced, tier ..` debug line, written only for an official race); a fresh seed keeps the
+field and both recordings rebuild it. Six frames from the flyby to tick 1,800 after RACE AGAIN, effects on, were
+byte-identical to the loaded race's on both titles. After RESTART RACE, three frames out to tick
+1,005 were byte-identical too on Pure (PSP EU), Omega and 2048 (**ported**: both take the same
+path, checked by that comparison, not by a ground truth of their own; Omega's pause RESTART is
+`pause_menu_ground_truth::omega_screens`). Omega first died there on a wgpu validation error: its
+adaptation state lacked `COPY_DST`, which `Scene::start_over` writes, and WATCH REPLAY takes the
+same call. Carrying the finished race's world generator
+into the new one turns the end-menu tests red at tick 1; the restart tests stay green under it,
+because nothing has drawn from the generator by tick 1,500.
+
+**Open (none of these has been run):** RACE AGAIN and RESTART RACE in split screen; a resize between
+the finish and RACE AGAIN (the scene is resized, not loaded again); the web build in a browser
+(compile check only; it keeps a spare copy of the race's start where photo mode cannot); 2048's
+touch end-screen restart and its campaign event kept across it; RACE AGAIN on a tournament's last
+leg; a Zone or Speed Lap campaign cell run again after leaving the race for its medal.
+
 ## Measured-vs-chosen, in one table
 
 | Claim | Confidence | Basis |

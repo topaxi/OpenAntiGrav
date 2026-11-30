@@ -1,6 +1,7 @@
-//! A finished race watched again from its end menu without a load: the watch's stage is built
-//! from the finished race's drawn half (its scene and overlays) and a fresh race started from
-//! the same load's setup (`docs/ui/replays.md`, "WATCH REPLAY without a load").
+//! A race stage built over another's drawn half (its scene and overlays), with a fresh race
+//! started from the same load's setup, so nothing is loaded: a finished race watched again from
+//! its end menu (`docs/ui/replays.md`, "WATCH REPLAY without a load"), and a race run again by
+//! RACE AGAIN or RESTART RACE (`docs/ui/endrace-screens.md`, "RACE AGAIN without a load").
 
 use log::info;
 use oag_gameplay::ControlScheme;
@@ -9,15 +10,20 @@ use oag_raceplay as race;
 use super::RaceStage;
 use crate::settings;
 
-/// What a race stage keeps of its load, beyond the keeper's setup, to start the same race again.
+/// The setup, view and modules a race was started from.
+pub(crate) type Start = (race::SimSetup, race::ViewSetup, race::extensions::Prepared);
+
+/// What a race stage keeps of its load to start the same race again.
 #[derive(Debug)]
-pub(crate) struct Rewatch {
+pub(crate) struct KeptLoad {
     /// What the lap lines read of the HUD assets ([`race::Race::watch_laps`]).
     pub(crate) laps: race::LapArt,
     /// The circuit's `stats.xml`, for the `RECORD` readout's target.
     pub(crate) track_stats: Option<oag_tables::track_stats::TrackStats>,
     /// The player's team, which the ghost and the replay header are filed under.
     pub(crate) team: String,
+    /// The start, held here only where no photo keeper holds it (`crate::photo::WRITES`).
+    pub(crate) spare: Option<Box<Start>>,
 }
 
 /// What [`arm`] sets on a race just started.
@@ -111,41 +117,83 @@ pub(crate) struct Flags {
     pub(crate) autopilot_skill: Option<oag_ai::Difficulty>,
 }
 
+/// What the race started over a drawn half is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Next {
+    /// A recording of the race, watched. The scene and overlays go back when it pops
+    /// ([`RaceStage::take_back`]).
+    Watch,
+    /// The race run again, on a fresh world seed. The stage it is built from is dropped.
+    Again { seed: u64 },
+}
+
 impl RaceStage {
-    /// A stage for watching this finished race again: its scene and overlays, moved out of it,
-    /// over a race started from the same setup and armed as a load would arm it. `None`, with
-    /// nothing moved, where this stage cannot give one: it kept no setup (no keeper: a build that
-    /// cannot write a photo), no rewatch, or it has no scene.
-    pub(crate) fn rewatch(
+    /// The start this race's load made, held by the photo keeper or by [`KeptLoad::spare`].
+    fn start_of_load(&self) -> Option<Start> {
+        if let Some(keeper) = self.keeper.as_ref() {
+            let (setup, view, modules) = keeper.setup();
+            return Some((setup.clone(), view.clone(), modules.clone()));
+        }
+        let spare = self.kept.as_ref()?.spare.as_deref()?;
+        Some((spare.0.clone(), spare.1.clone(), spare.2.clone()))
+    }
+
+    /// Whether [`Self::over_drawn_half`] can build from this stage: it has its scene, and kept
+    /// what its load started from. A stage that is itself a watch kept neither.
+    pub(crate) fn can_start_over(&self) -> bool {
+        self.scene.is_some()
+            && self.kept.is_some()
+            && (self.keeper.is_some()
+                || self.kept.as_ref().is_some_and(|kept| kept.spare.is_some()))
+    }
+
+    /// A stage over this one's scene and overlays, moved out of it, with a race started from the
+    /// same setup and armed as a load would arm it. `None`, with nothing moved, where
+    /// [`Self::can_start_over`] says no.
+    ///
+    /// The caller still has to do to the race what a load's hand-over does
+    /// (`Session::arrange_race`), for [`Next::Again`].
+    pub(crate) fn over_drawn_half(
         &mut self,
         queue: &wgpu::Queue,
         settings: &settings::Settings,
+        records: &crate::records::Store,
         flags: &Flags,
+        next: Next,
     ) -> Option<Box<RaceStage>> {
-        let rewatch = self.rewatch.as_ref()?;
-        let keeper = self.keeper.as_ref()?;
-        self.scene.as_ref()?;
-        let (setup, view, modules) = keeper.setup();
-        let (setup, view, modules) = (setup.clone(), view.clone(), modules.clone());
+        if !self.can_start_over() {
+            return None;
+        }
+        let (mut setup, view, modules) = self.start_of_load()?;
+        if let Next::Again { seed } = next {
+            setup.seed = seed;
+        }
+        let kept = self.kept.as_ref()?;
         let difficulty = setup.difficulty;
         let (mode, seed) = (setup.mode, setup.seed);
         let class = setup.class.clone();
         let keeper_setup =
             crate::photo::WRITES.then(|| (setup.clone(), view.clone(), modules.clone()));
+        let spare = (!crate::photo::WRITES)
+            .then(|| Box::new((setup.clone(), view.clone(), modules.clone())));
         let mut race = Box::new(race::Race::start(setup, view, modules));
-        // The bests as they stand now, which count the race just finished, as a load for the
-        // watch would read them.
-        let standing = crate::records::load();
-        let standing = standing.get(&self.result_key);
+        // The bests as they stand now, which count the race just finished, as a load would
+        // read them.
+        let standing = records.get(&self.result_key);
         let best_lap = standing.and_then(|record| record.best_lap_ticks);
         let record_target = oag_hud::RecordTarget::new(
             mode,
             &class,
-            rewatch.track_stats.as_ref(),
+            kept.track_stats.as_ref(),
             standing.and_then(|record| record.best_total_ticks),
             best_lap,
         );
-        race.watch_laps_by(rewatch.laps, best_lap);
+        race.watch_laps_by(kept.laps, best_lap);
+        // A watch loads no campaign event (`Options::for_replay`).
+        let campaign_2048_event = match next {
+            Next::Watch => None,
+            Next::Again { .. } => self.campaign_2048_event.clone(),
+        };
         let replay_header = arm(
             &mut race,
             &Arm {
@@ -156,14 +204,22 @@ impl RaceStage {
                 autopilot: flags.autopilot,
                 autopilot_pilot: flags.autopilot_pilot,
                 autopilot_skill: flags.autopilot_skill,
-                // A watch loads no campaign event (`Options::for_replay`).
-                campaign_2048_event: None,
+                campaign_2048_event: campaign_2048_event.as_ref(),
                 result_key: &self.result_key,
                 mode,
                 seed,
-                team: &rewatch.team,
+                team: &kept.team,
             },
         );
+        let again = matches!(next, Next::Again { .. });
+        let kept = again.then(|| {
+            Box::new(KeptLoad {
+                laps: kept.laps,
+                track_stats: kept.track_stats,
+                team: kept.team.clone(),
+                spare,
+            })
+        });
         let keeper = keeper_setup.map(|(setup, view, modules)| {
             Box::new(race::timeline::Keeper::new(setup, view, modules, &race))
         });
@@ -179,7 +235,8 @@ impl RaceStage {
             medals: self.medals.take(),
             resume_art: None,
             resume_go: String::new(),
-            track_panel: None,
+            // The pre-race flyby is a race's, which a watch does not fly.
+            track_panel: if again { self.track_panel.take() } else { None },
             demo_overlay: None,
             result_key: self.result_key.clone(),
             circuit: self.circuit.clone(),
@@ -191,7 +248,7 @@ impl RaceStage {
             title: self.title,
             tournament_final_rank: None,
             shared_frame_work: false,
-            campaign_2048_event: None,
+            campaign_2048_event,
             xp_banked: None,
             endrace: None,
             endrace_unavailable: false,
@@ -205,12 +262,12 @@ impl RaceStage {
             watching: false,
             demo: None,
             benchmark: None,
-            rewatch: None,
-            rewatched: true,
+            kept,
+            rewatched: !again,
         }))
     }
 
-    /// Takes back the drawn half [`Self::rewatch`] lent `watch`, which is being popped.
+    /// Takes back the drawn half [`Self::over_drawn_half`] lent `watch`, which is being popped.
     pub(crate) fn take_back(&mut self, watch: &mut RaceStage) {
         if self.scene.is_none() {
             self.scene = watch.scene.take();

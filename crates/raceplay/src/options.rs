@@ -471,6 +471,10 @@ pub struct Options {
     /// race (`oag_game::race_seed`), so only `--race`, headless runs and tests ride the fixed
     /// one.
     pub seed: Option<u64>,
+    /// What the grid's roster is drawn from instead of [`Self::seed`], or `None` for the seed
+    /// itself. A race started again over a finished race's hulls draws a fresh world seed and
+    /// the same field (`docs/ui/endrace-screens.md`, "RACE AGAIN without a load").
+    pub roster_seed: Option<u64>,
     /// Put the craft here instead of on its grid slot.
     ///
     /// **A capture aid, not a spawn.** The point is that two circuits, or a

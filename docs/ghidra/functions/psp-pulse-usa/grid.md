@@ -721,7 +721,8 @@ player's team is never an AI team; the other seven always all race; the
 order is different on every launch; the player is always the last racer.
 Whether `RESTART RACE` redraws is **not determined**: the only check was a
 breakpoint, and breakpoints in this code did not fire (below). Sampling the
-array before and after a restart would settle it.
+array before and after a restart would settle it. What this project does
+instead is under "RESTART RACE" below.
 
 **Not explained, and recorded rather than smoothed over:** an execution
 breakpoint on `0x08821bd4`'s entry, and two inside it (`0x08821cc0`,
@@ -753,8 +754,21 @@ the racers by a per-racer field at `+0xd0` and reuses `+0x110`.
 `FUN_0882e2fc` runs there only when `DAT_08b30fab == 1`: it rebuilds `+0x110`
 and `+0xd0` from a stored record (`DAT_08b31774`, keyed by `DAT_08b30fb4`),
 with a `rand` fallback, then draws anyway. It reads like a resume path and is
-unread. The port's legs share one seed, which gives the same roster. The
-reorder is not ported.
+unread. The port does not keep it: each leg launched from the menus draws a
+fresh seed, so each leg redraws the roster (read in `Session::plan_launch`,
+not run; a `--seed` run keeps one seed). The reorder is not ported either.
+
+### RESTART RACE
+
+**Whether the original redraws the roster on `RESTART RACE` is not
+determined** (above).
+
+**Our rule**, chosen, not measured (2026-11-30): RESTART RACE and RACE AGAIN
+keep the same opposing teams on the same slots. The world seed is fresh, so
+the race itself differs. A new launch from the menus draws a field of its own,
+and so does a tournament leg after a restart. The roster's seed travels as
+`Options::roster_seed` and is written to a recording's `[setup]`
+([replay-file](../../../formats/replay-file.md)).
 
 **The DLC case is static only.** With four packs mounted, eleven teams are
 eligible for a Pulse player, and the draw picks seven of them at random.

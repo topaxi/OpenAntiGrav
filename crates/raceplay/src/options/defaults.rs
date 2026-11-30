@@ -78,6 +78,7 @@ impl Default for Options {
             people: 0,
             trail_sparks: false,
             seed: None,
+            roster_seed: None,
             pose: None,
             field: Vec::new(),
             hud: None,

@@ -21,6 +21,10 @@ pub(crate) struct RunContext {
     /// A demo, a benchmark and every relaunch set them beforehand, so the menus' own
     /// `race_options` stay the player's.
     pub(crate) options: Option<race::Options>,
+    /// What the run's last launch built its drawn half for, which RACE AGAIN and RESTART RACE
+    /// compare their own with (`Session::race_again`). `None` on a run `launch_race` did not
+    /// load.
+    pub(crate) drawn: Option<crate::app::session::race_again::DrawnFor>,
     /// The campaign cell this run races. The mirror of `DAT_08b30ffc`,
     /// `docs/ghidra/functions/psp-pulse-usa/race-campaign.md`'s "current campaign cell"; not
     /// carried through `race::Options` because nothing in `oag_race`/`oag_gameplay` may know a
@@ -104,7 +108,7 @@ impl crate::app::session::Session {
         self.run.get_or_insert_default()
     }
 
-    /// RACE AGAIN and NEXT RACE: the run of the race on screen becomes the run being launched,
+    /// NEXT RACE: the run of the race on screen becomes the run being launched,
     /// as it launched. No race on screen leaves no run.
     pub(crate) fn rerun_race_on_screen(&mut self) {
         self.run = match self.stack.top() {

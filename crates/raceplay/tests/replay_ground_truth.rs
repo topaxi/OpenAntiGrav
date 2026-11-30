@@ -616,6 +616,66 @@ tick_zero_tests! {
     omega_single_race_rebuilds_from_its_header_at_tick_zero: "omega", SingleRace;
 }
 
+/// A recording from before `[setup]` had `roster_seed` still plays: its field is drawn off its
+/// own seed, as it was when it was recorded, and every stored hash matches
+/// (`docs/formats/replay-file.md`). The hashes alone do not see which team flies a slot, so the
+/// grid is compared too.
+fn a_replay_with_no_roster_seed_plays(title: &str) {
+    const SEED: u64 = 0x01D_5EED;
+    let Some(source) = source(title) else { return };
+    let load = |seed| {
+        let options = race::Options {
+            seed,
+            ..options(&source, oag_race::Mode::SingleRace)
+        };
+        sim_load(&options).unwrap_or_else(|e| panic!("loading {title}: {e:#}"))
+    };
+    let loaded = load(Some(SEED));
+    let field = loaded.setup.slot_teams.clone();
+    assert_ne!(
+        field,
+        load(None).setup.slot_teams,
+        "{title}: the seed draws the default grid, so a rebuild that ignored it would pass"
+    );
+    let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    race.start_recording(header(title, SEED));
+    let mut pad = Pad::new(title);
+    for _ in 0..oag_race::state::COUNTDOWN_TICKS + 300 {
+        let inputs = pad.inputs(&mut race);
+        race.tick(&inputs);
+        race.core.sim.drain_cues();
+    }
+    let mut old = race.recorded().expect("recording");
+    old.header
+        .setup
+        .as_mut()
+        .expect("the header carries the request")
+        .roster_seed = None;
+    let old = Replay::from_bytes(&old.to_bytes()).expect("reads");
+    assert_eq!(old.header.setup.as_ref().and_then(|s| s.roster_seed), None);
+
+    let rebuilt = race::Options::for_replay(&old.header, &source.display().to_string())
+        .expect("the header rebuilds");
+    assert_eq!(
+        sim_load(&rebuilt).expect("loads").setup.slot_teams,
+        field,
+        "{title}: the old file rebuilds another grid"
+    );
+    assert_eq!(verify(title, &old), Ok(old.ticks()), "{title}");
+}
+
+#[test]
+#[ignore = "needs the title's game data"]
+fn pulse_replay_with_no_roster_seed_plays_with_its_own_field() {
+    a_replay_with_no_roster_seed_plays("pulse");
+}
+
+#[test]
+#[ignore = "needs the title's game data"]
+fn hd_replay_with_no_roster_seed_plays_with_its_own_field() {
+    a_replay_with_no_roster_seed_plays("hd");
+}
+
 /// A mid-race Pilot Assist change and a handed-over weapon are recorded as events: the file
 /// reproduces with them applied between the same two ticks, and each one dropped desyncs.
 fn mid_race_events(title: &str) {

@@ -63,6 +63,7 @@ impl Options {
         self.difficulty = launch.difficulty;
         self.skill_level = launch.skill_level;
         self.seed = Some(header.seed);
+        self.roster_seed = setup.roster_seed;
         self.recorded_mods = Some(header.mods.clone());
         self.recorded_active_mods = Some(header.active_mods.clone());
         // An online room's race mounted a network race's layers, so its rebuild does too.
@@ -88,6 +89,12 @@ impl Options {
         setup
     }
 
+    /// What the grid's roster is drawn from: [`Options::roster_seed`], else the world's seed.
+    #[must_use]
+    pub(crate) fn roster_seed(&self) -> u64 {
+        self.roster_seed.or(self.seed).unwrap_or(crate::SEED)
+    }
+
     /// The request a race loaded with these options is recorded under.
     #[must_use]
     pub fn replay_setup(&self) -> oag_replay::header::Setup {
@@ -109,6 +116,7 @@ impl Options {
             eliminator_score_target: self.eliminator_score_target,
             add_on_campaign: self.add_on_campaign.clone(),
             zone_model: self.zone_model,
+            roster_seed: Some(self.roster_seed()),
         }
     }
 }

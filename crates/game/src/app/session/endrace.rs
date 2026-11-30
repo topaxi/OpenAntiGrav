@@ -573,11 +573,7 @@ impl Session {
                     self.leave_finished_race();
                     return;
                 }
-                // The finished race's run again, as it launched (ADR-0099): its options, its
-                // cell, rung and skill scale, without which the relaunch would lose the medal
-                // evaluation and race the cell at the ambient scale.
-                self.rerun_race_on_screen();
-                self.finish_launch();
+                self.race_again();
             }
             MenuOption::ReturnToGrid => self.return_to_campaign(),
             MenuOption::ReturnToMenu => self.leave_finished_race(),

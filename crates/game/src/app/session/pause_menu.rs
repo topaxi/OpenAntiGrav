@@ -207,12 +207,11 @@ impl Session {
     /// RESTART RACE: the parked race again, on the options it ran with, the way the end of a
     /// race restarts it (`MenuOption::RaceAgain`).
     pub(crate) fn restart_parked_race(&mut self) {
-        let Some(stage) = self.stack.paused_race() else {
+        if self.stack.paused_race().is_none() {
             return;
-        };
-        self.run = Some(stage.run.clone());
+        }
         info!("restarting the race from the pause menu");
-        self.finish_launch();
+        self.race_again();
     }
 
     /// QUIT RACE: the parked race is dropped. A campaign race lands on its cell, any other on
