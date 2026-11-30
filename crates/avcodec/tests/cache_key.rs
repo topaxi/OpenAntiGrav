@@ -5,7 +5,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 #[path = "../build/cache_key.rs"]
-mod cache_key;
+mod build_script_key;
 
 fn write_compiler(path: &Path, script: &str) {
     std::fs::write(path, format!("#!/bin/sh\n{script}\n")).expect("writing the compiler");
@@ -14,7 +14,7 @@ fn write_compiler(path: &Path, script: &str) {
 }
 
 fn key(compiler: &Path) -> String {
-    cache_key::describe(
+    build_script_key::describe(
         "tarball",
         "target",
         &[format!("--cc={}", compiler.display())],
