@@ -276,7 +276,7 @@ not. "VR-named" is a boundary match, `(^|[/_])vr([/_.]|$)`, case-insensitive;
 `crates/omega/src` and `crates/source/src` only, matched case-insensitively
 with slashes normalised; fonts were checked separately in the other crates): 43 resolve to a patch copy: (a) 7, (b) 36, (c) 0. 89
 resolve to base only, and 36 are nowhere (our own TOML/XML such as
-`Data/XML/Ours.xml`, `own/*.track.toml`, `Data/Psys/OAGRocket*.toml`, and the
+`Data/XML/Ours.xml`, `own/*.track.toml`, our own effect files (since moved to a mod), and the
 `.bik` boot movie, which is in none of the nine archives; open, not a patch
 question). The literal census misses dynamically named reads (grids
 `grid_{index:02}.xml`, track `.EnvSettings` by directory, ships by team), so

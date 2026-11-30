@@ -10,6 +10,11 @@
 discharge = "fx/discharge.toml"
 ```
 
+An entry may instead be `{ file = "fx/x.toml", as = "<trigger>" }`: the effect then plays on a disc
+trigger in place of the disc's, with no module
+([mods.md](../tools/mods.md#effects-that-take-over-a-trigger-effects-with-as)). The file format is the
+same; `axis` and `shader` are not used there.
+
 A module fires one with `fire-effect` and bit 15 of the argument set (`Command::FireModEffect`,
 SDK `reply.fire_mod_effect(&craft, "discharge")`): the effect is named by its key in `[effects]`,
 carried in the reply's string pool, so adding a file never renumbers the others; a key the manifest
@@ -40,12 +45,12 @@ blend = "additive"       # or "alpha-over"
 size = [[0.0, 0.55], [1.0, 0.1]]   # half-size over life: a number or [age, value] keys
 alpha = [[0.0, 1.0], [1.0, 0.0]]   # 0..1 over life
 colour = [[0.0, "#ff6a48"], [1.0, "#600008"]]  # "#rrggbb" or stops over life
-texture = "fx/glow.png"  # optional: a PNG of the mod, or a disc texture by name:
+texture = "fx/glow.png"  # optional: a PNG or `.oagmask` of the mod, or a disc texture by name:
 #   texture = { entry = "Data\\Environments\\16_Track\\track.vex", name = "energy_GLOW.tga" }
 # none draws the soft round default
 ```
 
-`speed` is signed: a negative centre throws a particle against the cone axis (this project's own rocket effect lays
+`speed` is signed: a negative centre throws a particle against the cone axis (the Own Rockets mod lays
 its trail that way, [own-rockets.md](../rendering/own-rockets.md)).
 
 Ranges are the loader's (`parametric.rs`); the schema carries the shape. A file that fails to
