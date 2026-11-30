@@ -437,10 +437,11 @@ rotation into `shape * rotation` about the eye (`between_ticks::split_view`, the
 uses), the pose carries `CameraOverride::shape`, and the frame on entry is the frame before. A view
 that is a rotation takes the old decomposition unchanged.
 
-Measured 2026-11-30 on Pure (EU, first circuit, 960 ticks of autopilot) at 1440x816, the farthest a
-point at the centre, an edge or a corner moves on entry, and the screen angle of world up before and
-after (the check is `check_photo_mode_opens_on_the_frame_on_screen` in
-`crates/raceplay/tests/between_ticks_ground_truth.rs`):
+Measured 2026-11-30 at 1440x816: the farthest that world points at the centre, the edge midpoints and
+the corners (at 4, 40 and 400 units) move on entry, and the screen angle of world up before and after.
+The check is `check_photo_mode_opens_on_the_frame_on_screen` in
+`crates/raceplay/tests/between_ticks_ground_truth.rs`, on Pure EU's first circuit after 332 ticks of
+autopilot (the countdown and 60), and on Pulse USA's after 392 with the thrust held:
 
 | View | Roll, pitch turned (old) | Moved (old) | Moved (now) |
 | --- | --- | --- | --- |
@@ -455,13 +456,14 @@ a frame drawn at the same tick, 2026-11-30), the mean absolute difference per ch
 
 **Why the shear is carried and not turned into the nearest rotation.** A search over the same eye
 for the best rigid camera (a tip about the side axis and a field fit) still misses by 28.9 px on
-Close at 1440x816, about 10 px at the PSP's 480x272, against the 1 px that would pass for the same
+Close (the same points) at 1440x816, about 10 px at the PSP's 480x272, against the 1 px that would pass for the same
 picture.
 
 **After the first movement** (walk, look, roll, zoom, drag or wheel) the camera is rigid for good.
 The rigid camera it becomes looks along the ray the centre of the sheared picture shows, which on
 Pure is level, so the centre stays where it was; edges and corners differ from the sheared frame by up
-to 52.4 px (Close) and 53.8 px (Far) at 1440x816, at that one movement. Reset (the mode's reset
+to 52.4 px (Close) and 53.8 px (Far) at 1440x816, at that one movement (the centre-ray camera at the
+same eye and field against the sheared view, over the same points; a one-off probe, not a test). Reset (the mode's reset
 button, or a middle click) puts the sheared frame back. A shot's text records the shear (`[camera].shape`), and
 `--camera-shape` draws it again, so `--from-png` reproduces an entry shot
 ([shot-png](../formats/shot-png.md)). A motion blur shot would ride a rigid mount; no title with a
