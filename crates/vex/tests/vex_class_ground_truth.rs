@@ -23,6 +23,25 @@ fn image(name: &str) -> Option<PathBuf> {
     oag_testdata::image(name)
 }
 
+/// The water node classes as `(name, version-4 id, version-6 id)`.
+const WATER_CLASSES: [(&str, u32, u32); 4] = [
+    ("seaweed", 0x387, 0x3d5),
+    ("sea", 0x388, 0x3d6),
+    ("seareflect", 0x389, 0x3d7),
+    ("blob", 0x392, 0x3e0),
+];
+
+/// Adds one file's water nodes to `seen`, by class name, under the file's own numbering.
+fn count_water(seen: &mut BTreeMap<&str, usize>, current: bool, nodes: &[vex::Node]) {
+    for node in nodes {
+        for (name, old, new) in WATER_CLASSES {
+            if node.class_id == if current { new } else { old } {
+                *seen.entry(name).or_default() += 1;
+            }
+        }
+    }
+}
+
 /// **Nothing on Wipeout HD's disc carries a class this table cannot name.**
 ///
 /// A sweep rather than a spot check, because the failure it guards against is
@@ -85,7 +104,8 @@ fn every_class_on_the_hd_disc_has_a_name() {
     );
 }
 
-/// **The PSP and PS2 titles agree with the table read out of HD's executable.**
+/// **The PSP and PS2 titles agree with the table read out of HD's executable**, and **the open
+/// sea is Pure's alone** (`docs/formats/vex.md`, "The water node classes").
 ///
 /// What says the table is one table rather than a per-title one, and therefore
 /// what makes reading it out of *any* of the executables a reading of all of
@@ -114,13 +134,16 @@ fn every_class_on_the_hd_disc_has_a_name() {
 #[ignore]
 fn the_class_ids_agree_across_the_lineage() {
     let mut checked = 0usize;
-    for (label, name) in [
-        ("pulse-psp-usa", "pulse-psp-usa.chd"),
-        ("pulse-psp-eu", "pulse-psp-eu.chd"),
-        ("pulse-ps2-eu", "pulse-ps2-eu.chd"),
+    for (label, name, title) in [
+        ("pulse-psp-usa", "pulse-psp-usa.chd", oag_pulse::TITLE),
+        ("pulse-psp-eu", "pulse-psp-eu.chd", oag_pulse::TITLE),
+        ("pulse-ps2-eu", "pulse-ps2-eu.chd", oag_pulse::TITLE),
+        ("pure-psp-usa", "pure-psp-usa.chd", oag_pure::TITLE),
+        ("pure-psp-eu", "pure-psp-eu.chd", oag_pure::TITLE),
     ] {
         let Some(path) = image(name) else { continue };
-        let candidates = oag_pulse::TITLE.archives;
+        let candidates = title.archives;
+        let mut water: BTreeMap<&str, usize> = BTreeMap::new();
         let archives: Vec<&str> = candidates
             .data
             .iter()
@@ -147,6 +170,7 @@ fn the_class_ids_agree_across_the_lineage() {
                     continue;
                 };
                 let current = vex::version(&bytes).is_ok_and(|v| v >= CURRENT_VERSION);
+                count_water(&mut water, current, &nodes);
                 let into = if current { &mut ids } else { &mut legacy };
                 into.extend(nodes.iter().map(|n| n.class_id));
             }
@@ -177,6 +201,19 @@ fn the_class_ids_agree_across_the_lineage() {
                 "{label} {archive} carries version-6 classes with no name: {unnamed:x?}"
             );
         }
+        println!("{label}: water nodes {water:?}");
+        // Pure: Vineta K's two seas and Blue Ridge's lake, three blobs each, and one more blob
+        // on each of Sinucit and Sebenco Climb, which author no sea. No Pulse file ships any.
+        let expected: &[(&str, usize)] = if label.starts_with("pure") {
+            &[("blob", 8), ("sea", 3), ("seareflect", 5), ("seaweed", 18)]
+        } else {
+            &[]
+        };
+        assert_eq!(
+            water.into_iter().collect::<Vec<_>>(),
+            expected,
+            "{label}: the water classes"
+        );
     }
     println!("{checked} archive(s) checked");
 }

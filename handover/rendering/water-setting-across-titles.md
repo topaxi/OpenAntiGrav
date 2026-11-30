@@ -61,8 +61,9 @@ injects:
   sheet).
 - **Pure:** the open sea is the `sea` class node on Vineta K and Blue Ridge, not a texture
   list: `AAdc_Water` and `AAdc_WaterDark` are Vineta K's section 33 and 55 sheets
-  ([water.md](../../docs/rendering/water.md), "Pure: the `sea` node"). A borrowed law or
-  `enhanced` belongs on that node once it is built.
+  ([water.md](../../docs/rendering/water.md), "Pure: the `sea` node"). The node is drawn with
+  the original's passes under every value but `off`; a borrowed law or `enhanced` on it is not
+  offered (`mesh::vex_sea` holds the draws).
 
 ### Where the borrowed law's numbers come from
 
@@ -197,9 +198,8 @@ map.**
 - Pure's caustic pass on Vineta K landed (2026-11-18, `pure-caustics`; [caustic-pass.md](../../docs/ghidra/functions/psp-pure-usa/caustic-pass.md)): Pulse's law from the 16 frames embedded in the `.vex`, 352 of 1,335 batches flagged, no other Pure circuit. Open: a PPSSPP GE list of the tunnel seabed (the picture is confidence 70), and the `(int)(t * 30) & 0xf` binder in Pure's executable.
 - Pulse's caustic pass is read on the PSP code only (PS2 executable checked, ported; a PCSX2 frame open) and reached only by PS2
   disc data or the PSP download pack.
-- Pure's `sea` node (Vineta K, Blue Ridge) is not built, so its open sea is missing in a race
-  (`pures-render-what-the-pairs-do-not-show.md`, item 13). Blue Ridge's `Water` texture is the
-  one its `sea` node names.
+- Pure's `sea` node (Vineta K, Blue Ridge) draws its own law; whether `enhanced` or a borrowed
+  law should replace it is not decided.
 
 ## Next Steps
 

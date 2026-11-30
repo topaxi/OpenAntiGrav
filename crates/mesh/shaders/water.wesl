@@ -8,7 +8,8 @@ import package::texture_lod::{MATERIAL_PAD_MASK, material_sample};
 // 4 `water_noref`, 5 `enhanced`, 6 to 8 2048's own seas, 9 and 10 Omega's reflective sea and
 // its blended edge (`mesh::rcs::psp2::water`); 0 where the entry is not a water entry.
 fn water_kind(entry: u32, row_scale: vec4<f32>) -> f32 {
-    if entry != 0u && program_in(row_scale.z, 17u, 17u) {
+    // Kind 11 is Pure's open sea, which `pure_sea.wesl` draws without the lit path.
+    if entry != 0u && program_in(row_scale.z, 17u, 17u) && row_scale.w < 10.5 {
         return row_scale.w;
     }
     return 0.0;

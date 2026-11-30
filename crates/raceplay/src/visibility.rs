@@ -41,9 +41,8 @@ pub struct TrackVisibility {
 impl TrackVisibility {
     /// Reads the `section` nodes of a track and places its draw calls in them.
     ///
-    /// Returns `None` when the track declares no sections at all - which is
-    /// every Pure track, since Pure does not share Pulse's class numbering.
-    /// The caller then draws with no first tier, exactly as before.
+    /// Returns `None` when the track declares no sections at all. The caller then
+    /// draws with no first tier.
     #[must_use]
     pub fn build(model: &Model, blob: &[u8], ai: &AiTrack) -> Option<Self> {
         let nodes = oag_vex::vex::nodes(blob).ok()?;
