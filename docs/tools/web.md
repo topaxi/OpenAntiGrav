@@ -477,8 +477,8 @@ A real console dump has not been tried, here or on the desktop.
 
 **A race load that traps** (headless Chromium, 2026-11-30): the 2048 campaign's first event
 (`Data\Environments2048\tower\track.vex`) ends in a wasm `unreachable` trap on the race
-load's worker, from the base alone and from the base and patch alike. The same circuit loads on
-desktop. The cause was not read.
+load's worker, from the base alone and from the base and patch alike, and from a web build of
+`5f1b13044`, before base-only support. The same circuit loads on desktop. The cause was not read.
 
 To repeat a run:
 

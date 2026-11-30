@@ -32,7 +32,7 @@ lacks. The evidence, the base-against-patch table and the identification rules a
   'Data\Environments\Zone_3\track.vex'` decodes to no triangles; `--race --team VanUber`
   finds no `handlingstats.xml` (the menu path to that team was not tried); in the browser the
   2048 campaign's first event (`environments2048\tower`) ends in a wasm `unreachable` trap on
-  the load worker, while it loads on desktop.
+  the load worker (a web build of `5f1b13044` traps too), while it loads on desktop.
 - **Not tried**: three patch-only font families have no named reader; the base's 15,618
   shader files that differ in size from the patch's are not compared beyond the races drawing.
 
