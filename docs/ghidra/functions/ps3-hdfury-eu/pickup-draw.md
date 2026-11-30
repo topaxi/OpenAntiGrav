@@ -138,7 +138,7 @@ All three count from the grant, not from the shot.
 ## What this project does
 
 - The roster is `Title` data: `oag_title::pickup_roster::PickupRoster`, HD's values in
-  `oag_hd::pickups::ROSTER`. A race takes the mode's list into `SimSetup::allowed_weapons`, and the
+  `oag_hd::pickups::ROSTER`, which 2048 and Omega take by lineage ("Cross-title"). A race takes the mode's list into `SimSetup::allowed_weapons`, and the
   person's order into `SimSetup::pickup_order`.
 - `oag_weapons::pickup::draw` leaves a disallowed weight out for the AI and passes it on for a
   person, as above.
@@ -149,21 +149,37 @@ All three count from the grant, not from the shot.
   plus live LeachBeam beams and a Quake wave in flight), so no counter is stored; `draw` takes the
   excluded list and leaves each out of the total and the walk. A Cannon emptying its clip or a
   pickup given up releases it, as the original's decrements do.
+- **A person's walk that runs off the end** is rolled again, as the last arm does above. Where every
+  bounded retry runs off (a one-weapon set early in the order, held last time), the draw falls back
+  to what the mode allows (chosen: HD loops until it lands). HD's own rosters never run off; a 2048
+  event's single-weapon set does.
 - **Not applied:** the weapons screen's toggles, and the demo's open gate.
-- Disc-backed: `hd_pickup_roster_ground_truth` (raceplay) holds both rosters, the two Rocket shares,
-  the loaded race's AI repeat and exclusion rules, and that HD's odds still grant with all three
-  out. Fixture tests: `crates/raceplay/src/tests/pickup_roster.rs`.
+- Disc-backed: `hd_pickup_roster_ground_truth` (raceplay) holds both rosters on HD, 2048 and Omega,
+  the score pace terms, HD's two Rocket shares, the loaded race's AI repeat and exclusion rules, and
+  that the odds still grant with all three out. Fixture tests:
+  `crates/raceplay/src/tests/pickup_roster.rs`.
 
 ## Cross-title
 
-- **2048: checked, applies, not wired.** The 1.04 executable carries the same weapons screen
-  strings, eleven `WeaponsScreenParent->` weapon rows with none for the Repulser or the Shuriken,
-  and [open-air-arms.md](open-air-arms.md) finds no code reference to either manager. Its draw and
-  mask defaults are not read.
-- **Omega: checked, applies, not wired.** The 1.07 executable carries the same eleven rows, and its
-  HD-named Eliminator table's first four classes equal `DATA00`'s
-  ([weapon-stats.md](../../../formats/weapon-stats.md)). Its draw and mask are not read.
-- **The AI repeat and the one-live exclusions on 2048 and Omega: not checkable until their draw is
-  read.** Neither draw has been located, so whether either keeps HD's `WeaponManager_RollPickupAi`
-  and the three exclusion words is open; ours gives both titles Pulse's draw (no roster).
+2048 and Omega draw **HD's roster by lineage**: `Sourced::inherited(oag_hd::pickups::ROSTER)`,
+the person's pass-on order, the AI draw with no repeat refusal and the three exclusions included
+([ADR-0090](../../../architecture/adr/0090-a-title-package-may-depend-on-the-title-it-inherits-from.md)).
+Neither title's own draw has been located, so none of it is measured there.
+
+- **2048: checked, applies, wired by inheritance.** The 1.04 executable carries the same weapons
+  screen strings, eleven `WeaponsScreenParent->` weapon rows with none for the Repulser or the
+  Shuriken, and [open-air-arms.md](open-air-arms.md) finds no code reference to either manager. Its
+  own `Data\xml\SP.xml` authors an `EliminatorWeapons` set of `1959`, which is `0x7A7`, HD's
+  Eliminator mask, on the same eleven bits
+  ([2048-campaign.md](../../../formats/2048-campaign.md#the-weapon-set-gate-weapontypes-bit-layout-decoded-where-the-data-pins-it);
+  `campaign_ground_truth`). Its draw and mask defaults are not read.
+- **Omega: checked, applies, wired by inheritance.** The 1.07 executable carries the same eleven
+  rows, its HD-named Eliminator table's first four classes equal `DATA00`'s
+  ([weapon-stats.md](../../../formats/weapon-stats.md)), and it ships the same twenty weapon sets
+  with `EliminatorWeapons` at `0x7A7` (`omega_title_ground_truth`). Its draw and mask are not read.
+- **The AI repeat and the one-live exclusions on 2048 and Omega: inherited, not checkable until
+  their draw is read.**
+- **A 2048 campaign event's weapon set** replaces the mode's list and keeps the rest: a person's
+  pass-on, no AI repeat refusal, the exclusions. So the one `Cannons Only` event (2050 Event 5) lets
+  two craft hold a Cannon at once. Inherited; nothing about that event is measured.
 - **Pulse and Pure: not examined.** Their draw is untouched.
