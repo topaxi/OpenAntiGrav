@@ -677,7 +677,7 @@ pub(crate) fn art_box(width: u32, height: u32, rgba: &[u8]) -> Option<([f32; 2],
 }
 
 /// A PNG as RGBA8: `(width, height, pixels)`.
-#[cfg(all(feature = "view", feature = "extensions"))]
+#[cfg(feature = "view")]
 pub(crate) fn decode_png(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
     let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     decoder.set_transformations(png::Transformations::normalize_to_color8());

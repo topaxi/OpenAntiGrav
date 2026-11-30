@@ -22,6 +22,7 @@ fn switch(on: bool) -> Option<()> {
             psp_only: false,
             network: m.network_races,
             weapon_stats: m.weapon_stats,
+            effects: Vec::new(),
         }]
     } else {
         Vec::new()

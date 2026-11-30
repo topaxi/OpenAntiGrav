@@ -339,6 +339,51 @@ time = 2.5
   rebuild computes, their content hash, which the rebuild mounts ([the replay file](../formats/replay-file.md),
   "Race mods"). Not their values.
 
+## Effects that take over a trigger: `[effects]` with `as`
+
+`[effects]` names a mod's own particle effects ([mod-effect.md](../formats/mod-effect.md)). An entry
+that is a path is an effect a module plays and that replaces nothing. An entry with an `as` plays on a
+disc trigger in place of what the disc authors, with no module and no code:
+
+```toml
+[effects]
+lock = "fx/lock.toml"                                      # a module plays it
+rocket-flight = { file = "fx/Flight.toml", as = "rocket-flare" }
+rocket-flight-ps2 = { file = "fx/FlightPS2.toml", as = { trigger = "rocket-flare", title = "wipeout-pulse", platform = "ps2" } }
+trail = { file = "fx/trail.toml", as = ["trail-hitship", { trigger = "trail-hitship-red", title = "wipeout-pulse" }] }
+```
+
+- **The three forms.** `as` is a trigger name, a `{ trigger, title?, platform? }` table, or a list of
+  either. `title` is a manifest slug, `platform` is `psp` or `ps2`. No `title` is every title in the
+  manifest's `titles`, no `platform` every pressing.
+- **Trigger names** are `oag_title::Trigger` in kebab case, listed in
+  [`mod.tosd`](../../schemas/v1/mod.tosd) (`types.trigger-name`); a test holds the two equal. The rocket's
+  are `rocket-flare` (rides the Rocket), `track-blast` and `craft-blast`. A trigger a title never fires
+  stays silent.
+- **Refused at load, naming the entry:** an unknown trigger, key or platform, a `title` outside the
+  manifest's `titles`, a `platform` that title has no pressing for (only Pulse has `ps2`), an empty
+  list, and two claims on one trigger with the same title and platform.
+- **Which wins.** Within a mod the most specific claim: title and platform, then title, then platform,
+  then neither. Between mods the first in search order that claims the trigger for this title and
+  platform; the load report names each one left out.
+- **Pictures.** A `texture` path is a file of the mod (a PNG, or an `OAGMASK` text mask); one the mod
+  does not hold is looked up in the race's archives, which is how a `fallback/<title>/` entry answers.
+  A disc texture (`{ entry, name }`) works as in any mod effect. A `shader` key does not: no module is
+  loaded for a takeover. `axis` is not read: the trigger's own firing site aims the effect.
+- **Which title decides** is the craft's, and which pressing the craft's disc's, so a RACE REMIX of a
+  Pulse craft on an HD track takes Pulse's claims.
+- **What it is not.** Render-side only: no hash, no network identity, no replay entry, so a LAN or
+  online race draws it for the player who has it on, a campaign too, and the web build (which has no
+  modules) draws it. A mod that also carries fallback entries, a module or weapon patches is a race
+  mod for those ("Network races").
+- A file that fails to read or parse draws nothing, the load report names it
+  (`mod <id>: effect <name> left out: <why>`) and the trigger keeps the disc's effect.
+- The MODS page's ADDS line reads **EFFECTS** for a mod that is on and takes over a trigger of the
+  running title and platform.
+
+Worked example: `oag.own-rockets` in `OpenAntiGrav/official-mods`
+([own-rockets.md](../rendering/own-rockets.md)).
+
 ## Official mods: `assets/mods/official`
 
 The project's own features that the game runs without

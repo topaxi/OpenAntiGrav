@@ -71,6 +71,7 @@ pub mod recovery;
 pub mod rumble;
 pub mod shadow;
 pub mod speed;
+pub mod takeover;
 pub mod team;
 pub mod touch;
 pub mod track_alias;

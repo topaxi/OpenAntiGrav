@@ -30,7 +30,6 @@ impl Default for Options {
             trail_hits: TrailHits::Off,
             wingtip_contrails: WingtipContrails::Off,
             own_shield: false,
-            own_rockets: false,
             water: oag_display::display::Water::default(),
             shadow_resolution: oag_display::display::ShadowResolution::default(),
             scene_precision: oag_display::display::ScenePrecision::default(),

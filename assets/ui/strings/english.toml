@@ -302,7 +302,6 @@ OAG_GRAPHICS_BOOST_ZOOM = { text = "BOOST ZOOM", human = false }
 OAG_GRAPHICS_TRAIL_HITS = { text = "TRAIL HITS", human = false }
 OAG_GRAPHICS_WINGTIP_CONTRAILS = { text = "WINGTIP CONTRAILS", human = false }
 OAG_GRAPHICS_OWN_SHIELD = { text = "OWN SHIELD", human = false }
-OAG_GRAPHICS_OWN_ROCKETS = { text = "OWN ROCKETS", human = false }
 OAG_GRAPHICS_CPU_GOVERNOR = { text = "CPU GOVERNOR", human = false }
 OAG_GRAPHICS_PERFORMANCE_OVERLAY = { text = "PERFORMANCE OVERLAY", human = false }
 OAG_GRAPHICS_ADVANCED = { text = "ADVANCED", human = false }
@@ -568,6 +567,7 @@ OAG_MODS_LICENSE_FILE = { text = "SEE %s", human = false }
 OAG_MODS_NOTHING = { text = "NOTHING", human = false }
 OAG_MODS_TEXTURE_PACK = { text = "TEXTURES", human = false }
 OAG_MODS_GAME_FILES = { text = "GAME FILES", human = false }
+OAG_MODS_EFFECTS = { text = "EFFECTS", human = false }
 OAG_MODS_WEAPON_TUNING = { text = "WEAPON TUNING", human = false }
 OAG_MODS_BUILT_IN = { text = "BUILT IN", human = false }
 OAG_MODS_ENABLED = { text = "ENABLED", human = false }

@@ -128,6 +128,8 @@ pub mod words {
     pub const TEXTURE_PACK: (&str, &str) = ("OAG_MODS_TEXTURE_PACK", "TEXTURES");
     /// What a mod with fallback entries for the title adds beside its rows.
     pub const GAME_FILES: (&str, &str) = ("OAG_MODS_GAME_FILES", "GAME FILES");
+    /// What a mod whose `[effects]` take over a trigger of this source adds beside its rows.
+    pub const EFFECTS: (&str, &str) = ("OAG_MODS_EFFECTS", "EFFECTS");
     /// What a mod with `[weapon-stats]` for the title adds beside its rows.
     pub const WEAPON_TUNING: (&str, &str) = ("OAG_MODS_WEAPON_TUNING", "WEAPON TUNING");
     /// The ADDS line of a mod the player turned off: it adds nothing while off.
@@ -660,6 +662,17 @@ fn has_fallback_for(m: &oag_mod::Mod, slug: &str) -> bool {
     m.is_for(slug) && m.names().iter().any(|name| name.starts_with(&folder))
 }
 
+/// Whether `m` plays an effect of its own on a trigger of `target`'s source.
+fn takes_effects(m: &oag_mod::Mod, target: For<'_>) -> bool {
+    let slug = oag_source::layers::slug(target.title);
+    m.is_for(&slug)
+        && m.manifest
+            .effects
+            .values()
+            .flat_map(|effect| &effect.takes)
+            .any(|take| take.rank(&slug, target.platform).is_some())
+}
+
 /// `m`'s fallback entries for each title its `titles` admit, one [`oag_source::layers::ModFallback`]
 /// per `fallback/<slug>/` folder that holds a file. A folder mod's entries are its files; a `.zip`
 /// or `.oagmod` is read in place, entry by entry, when a load asks for one.
@@ -727,6 +740,7 @@ fn enabled_of(m: &oag_mod::Mod) -> oag_source::layers::EnabledMod {
         psp_only: m.manifest.texture_pack.is_some(),
         network: m.manifest.network_races,
         weapon_stats: m.manifest.weapon_stats.clone(),
+        effects: crate::mod_extensions::taken_effects(m),
     }
 }
 
@@ -1143,6 +1157,11 @@ impl Mods {
                     })
                 {
                     let (id, english) = words::GAME_FILES;
+                    rows.push(table.get_or_fallback(id, english).to_string());
+                }
+                // So are the effects it plays on this source's triggers.
+                if enabled && target.is_some_and(|target| takes_effects(module, target)) {
+                    let (id, english) = words::EFFECTS;
                     rows.push(table.get_or_fallback(id, english).to_string());
                 }
                 // So are the weapon values it sets on this title's tables.

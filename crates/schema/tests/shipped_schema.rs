@@ -103,13 +103,17 @@ fn shipped() -> Vec<(&'static str, &'static str)> {
             "assets/fallback/Data/XML/LoadingScreen_Omega.toml",
             "screen-layout",
         ),
-        ("assets/fallback/Data/Psys/OAGRocketFlight.toml", "effect"),
+        ("assets/mods/official/own-rockets/oag-mod.toml", "mod"),
         (
-            "assets/fallback/Data/Psys/OAGRocketImpactTrack.toml",
+            "assets/mods/official/own-rockets/fx/OAGRocketFlight.toml",
             "effect",
         ),
         (
-            "assets/fallback/Data/Psys/OAGRocketImpactCraft.toml",
+            "assets/mods/official/own-rockets/fx/OAGRocketImpactTrack.toml",
+            "effect",
+        ),
+        (
+            "assets/mods/official/own-rockets/fx/OAGRocketImpactCraft.toml",
             "effect",
         ),
     ]

@@ -122,16 +122,6 @@ impl Definition {
         self.drop_setting_row("graphics.own_shield");
     }
 
-    /// Drops the OWN ROCKETS row on a title it is not offered on
-    /// (`oag_title::Looks::own_rockets` unread): HD, 2048 and Omega. Pulse and Pure keep it. Same
-    /// once-before-read timing as [`Self::drop_unavailable_boost_zoom`].
-    pub fn drop_unavailable_own_rockets(&mut self, title: &oag_title::Title) {
-        if title.looks.own_rockets.applies_everywhere() {
-            return;
-        }
-        self.drop_setting_row("graphics.own_rockets");
-    }
-
     /// Drops the HUD STYLE row on a title whose disc authors no `HUD Style` list
     /// (`oag_title::HudLayouts::skins`): Pulse, Pure and 2048. Same once-before-read
     /// timing as [`Self::drop_unavailable_boost_zoom`].

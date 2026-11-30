@@ -316,7 +316,11 @@ fn a_manifest_carries_shaders_that_are_wgsl_or_wesl_in_the_mod() {
 fn a_manifest_carries_effects_that_are_tomls_in_the_mod() {
     let text = format!("{MANIFEST_TEXT}\n[effects]\nspark = \"fx/spark.toml\"\n");
     let parsed = Manifest::parse(&text, &|path| path == "fx/spark.toml").unwrap();
-    assert_eq!(parsed.effects["spark"], "fx/spark.toml");
+    assert_eq!(parsed.effects["spark"].file, "fx/spark.toml");
+    assert!(
+        parsed.effects["spark"].takes.is_empty(),
+        "a bare path takes over nothing"
+    );
     let missing = Manifest::parse(&text, &|_| false).unwrap_err().to_string();
     assert!(
         missing.contains("spark") && missing.contains("not a .toml in the mod"),
@@ -332,6 +336,171 @@ fn a_manifest_carries_effects_that_are_tomls_in_the_mod() {
             .effects
             .is_empty()
     );
+}
+
+/// A manifest for `titles` whose `[effects]` is `effects`.
+fn with_effects(titles: &str, effects: &str) -> Result<Manifest, ManifestError> {
+    let text = format!(
+        "{}\n[effects]\n{effects}\n",
+        MANIFEST_TEXT.replace("[mod]\n", &format!("[mod]\ntitles = [{titles}]\n"))
+    );
+    Manifest::parse(&text, &|_| true)
+}
+
+const BOTH: &str = "\"wipeout-pulse\", \"wipeout-pure\"";
+
+#[test]
+fn an_effects_as_is_a_trigger_name_a_table_or_a_list_of_either() {
+    use oag_disc::Platform;
+    use oag_title::Trigger;
+    use oag_title::takeover::Takeover;
+
+    let parsed = with_effects(
+        BOTH,
+        r#"
+string = { file = "fx/a.toml", as = "rocket-flare" }
+table = { file = "fx/b.toml", as = { trigger = "track-blast", title = "wipeout-pulse", platform = "ps2" } }
+list = { file = "fx/c.toml", as = ["craft-blast", { trigger = "trail-hitship", title = "wipeout-pure" }] }
+played = "fx/d.toml"
+"#,
+    )
+    .unwrap();
+    let claim = |trigger, title: Option<&str>, platform| Takeover {
+        trigger,
+        title: title.map(String::from),
+        platform,
+    };
+    assert_eq!(
+        parsed.effects["string"].takes,
+        [claim(Trigger::RocketFlare, None, None)]
+    );
+    assert_eq!(
+        parsed.effects["table"].takes,
+        [claim(
+            Trigger::TrackBlast,
+            Some("wipeout-pulse"),
+            Some(Platform::Ps2)
+        )]
+    );
+    assert_eq!(
+        parsed.effects["list"].takes,
+        [
+            claim(Trigger::CraftBlast, None, None),
+            claim(Trigger::TrailHitship, Some("wipeout-pure"), None)
+        ]
+    );
+    assert!(parsed.effects["played"].takes.is_empty());
+    assert_eq!(parsed.effects["list"].file, "fx/c.toml");
+}
+
+#[test]
+fn a_claim_no_race_could_honour_is_refused_naming_the_entry() {
+    for (effects, why) in [
+        (
+            r#"e = { file = "a.toml", as = "rocket-flair" }"#,
+            "no trigger",
+        ),
+        (
+            r#"e = { file = "a.toml", as = { trigger = "rocket-flare", title = "wipeout-hd" } }"#,
+            "not in the manifest's titles",
+        ),
+        (
+            r#"e = { file = "a.toml", as = { trigger = "rocket-flare", platform = "ps3" } }"#,
+            "no platform",
+        ),
+        (
+            r#"e = { file = "a.toml", as = { trigger = "rocket-flare", title = "wipeout-pure", platform = "ps2" } }"#,
+            "no ps2 pressing",
+        ),
+        (
+            r#"e = { file = "a.toml", as = { title = "wipeout-pure" } }"#,
+            "names no trigger",
+        ),
+        (
+            r#"e = { file = "a.toml", as = { trigger = "rocket-flare", titel = "x" } }"#,
+            "unknown key",
+        ),
+        (r#"e = { as = "rocket-flare" }"#, "names no `file`"),
+        (r#"e = { file = "a.toml", as = [] }"#, "empty list"),
+        (
+            r#"e = { file = "a.png", as = "rocket-flare" }"#,
+            "not a .toml",
+        ),
+    ] {
+        let error = with_effects(BOTH, effects).unwrap_err().to_string();
+        assert!(
+            error.contains("e: ") && error.contains(why),
+            "{effects}: {error}"
+        );
+    }
+}
+
+#[test]
+fn two_equally_specific_claims_on_one_trigger_are_a_manifest_error() {
+    let error = with_effects(
+        BOTH,
+        "a = { file = \"a.toml\", as = \"rocket-flare\" }\nb = { file = \"b.toml\", as = \"rocket-flare\" }",
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("b: ") && error.contains("rocket-flare"),
+        "{error}"
+    );
+    // A more specific claim beside a general one is how one title gets its own.
+    with_effects(
+        BOTH,
+        "a = { file = \"a.toml\", as = \"rocket-flare\" }\nb = { file = \"b.toml\", as = { trigger = \"rocket-flare\", title = \"wipeout-pure\" } }",
+    )
+    .unwrap();
+}
+
+/// `mod.tosd` names the triggers an `as` may take over, and the loader reads them off the
+/// engine's own list: a trigger added or renamed there is listed here.
+#[test]
+fn the_mod_schema_lists_exactly_the_engines_triggers() {
+    let table: toml::Table =
+        std::fs::read_to_string(oag_schema::validate::schemas_dir().join("v1/mod.tosd"))
+            .unwrap()
+            .parse()
+            .unwrap();
+    let listed: Vec<&str> = table["types"]["trigger-name"]["allowedvalues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    let ours: Vec<String> = oag_title::Trigger::ALL.iter().map(|t| t.name()).collect();
+    assert_eq!(listed, ours);
+}
+
+/// Each form of `[effects]` the loader reads, and the shapes it refuses.
+#[test]
+fn the_mod_schema_accepts_each_form_of_an_effects_entry() {
+    let with = |effects: &str| {
+        let text = format!(
+            "toml-schema = {{ location = \"https://oag.topaxi.com/mods/schemas/v1/mod.tosd\", version = \"1.0.0\" }}\n\
+             [mod]\nid = \"test.x\"\nname = \"X\"\nversion = \"1.0.0\"\nauthors = [\"x\"]\ndescription = \"d\"\n\
+             [effects]\n{effects}\n"
+        );
+        oag_schema::validate::accepts("mod", 1, &text)
+    };
+    for good in [
+        r#"a = "fx/a.toml""#,
+        r#"a = { file = "fx/a.toml", as = "rocket-flare" }"#,
+        r#"a = { file = "fx/a.toml", as = { trigger = "rocket-flare", title = "wipeout-pulse", platform = "psp" } }"#,
+        r#"a = { file = "fx/a.toml", as = ["craft-blast", { trigger = "trail-hitship", title = "wipeout-pure" }] }"#,
+    ] {
+        with(good).unwrap_or_else(|e| panic!("{good}: {e:#?}"));
+    }
+    for bad in [
+        r#"a = { as = "rocket-flare" }"#,
+        r#"a = { file = "fx/a.toml", as = "rocket-flair" }"#,
+        r#"a = { file = "fx/a.toml", as = { trigger = "rocket-flare", platform = "ps3" } }"#,
+        r#"a = { file = "fx/a.toml", as = [] }"#,
+    ] {
+        assert!(with(bad).is_err(), "{bad}");
+    }
 }
 
 #[test]
