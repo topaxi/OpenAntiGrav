@@ -290,7 +290,7 @@ fn the_weapon_ai_sees_a_second_person_ahead() {
     let situation = race
         .core
         .sim
-        .fire_situation(2, Weapon::Rocket, true)
+        .fire_situation(2, Weapon::Rocket, oag_ai::weapon_ai::Setup::Forward, true)
         .expect("a rocket with odds and a course has a situation");
     let gap = situation.player_gap.expect("two people are on the grid");
     assert!(
