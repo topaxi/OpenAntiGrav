@@ -9,17 +9,18 @@
 //!     --run-ignored only -E 'test(/hillside_rain_frame_ground_truth::/)'
 //! ```
 //!
-//! Two copies of the mod, one with its `[extension]` removed, each raced through the real
-//! `oag-game` binary (`--track-file`, Single Race with opponents, the player idle so the
-//! camera never moves after the first bend), a frame captured at two ticks. Measured
-//! 2026-10-30 at 960x544 (sky box x 300..420, y 0..55; flare patch x 420..520, y 150..230):
+//! Two copies of the mod, one with its `[extension]` removed, each raced once through the real
+//! `oag-game` binary (`--drive` through our own menus, `--track-file`, Single Race with
+//! opponents, `--seed`, the player idle so the camera never moves after the first bend), a
+//! frame captured at two ticks of the one race. At 960x544 (sky box x 300..420, y 0..55; flare
+//! patch x 420..520, y 150..230):
 //!
 //! | Tick | Sky saturation | Sky luminance | Flare patch luminance |
 //! | --- | --- | --- | --- |
 //! | 6,000, module on | 0.201 | 0.711 | 0.441 |
 //! | 6,000, module off | 0.201 | 0.711 | pixel-identical frame |
-//! | 9,000, module on | 0.088 | 0.537 | 0.255 |
-//! | 9,000, module off | 0.202 | 0.753 | 0.433 |
+//! | 9,000, module on | 0.087 | 0.545 | 0.229 |
+//! | 9,000, module off | 0.202 | 0.752 | 0.433 |
 //!
 //! What fails it: dropping `grade-sky`'s uniform write (the sky stays blue), `set-sun`'s alpha
 //! scale (the flare patch stays bright), or a track module that runs before its final lap (the
