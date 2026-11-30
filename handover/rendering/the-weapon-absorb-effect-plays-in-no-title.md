@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-09
-summary: "Open: Pure templates held off, Pure ground ring, HD shell tint (nibble 7 read, decode bluer but dimmer), HD burst re-shot, PS2 bar"
+updated: 2026-12-01
+summary: "Open: Pure templates held off, Pure ground ring, HD burst a third to a half of the original (cause unread), 2048/Omega unpaired, PS2 bar"
 ---
 
 # The weapon-absorb effect: built on every title, what a player still sees differently
@@ -32,17 +32,18 @@ Re-paired on a second machine on 2026-11-09 (`absorb-fx-wire`); numbers and comm
      that gates update and draw, as ours). Open: why one faint glow, and what draws the ground ellipse. PPSSPP 1.20.4 breakpoints armed after the ship-update loop
      deliver late; use the passive recipe on the particle-bars page (screenshot plus a RAM scan for template particles at `Ship_UpdateWeapons` stops).
   3. The HUD flash: `FUN_08925f4c` writes `*(_DAT_0005364c + 0x98) = 0xff`; what it draws is unread.
-- **HD.** The state's player is the `Feisar_c1` concept hull; ours needs `--team feisar_c1 --variant concept1` to be the same ship.
-  1. The shell's colour: pale lavender-white against the original's saturated blue (blue minus red at 1.0 s: original +9.8 to +10.8, ours +6.8).
-     **Read, 2026-11-09 (`hd-absorb-tint-2`): unit 0's gamma nibble is 7** on all 14 shell draws (`0x60710101`, confidence 85, one boot), but **decoding the tap
-     makes the shell bluer and dimmer** (1.0 s blue minus red +4.4 and luma +1.8 against +9.8 and +7.0: the hue lands on the original at 0.5 s, the gap is level), so it was not wired; landing it is the lead's call. Open: the pair's framing (ours' craft is about 1.5 times the
-     original's width, so the craft box compares different pixels), which mesh Feisar_c1's `AbsorbEffect.vex` names (the original draws 6,692 triangles, the page reads 12,977),
-     and the shell's alpha; `weapon-absorb-pairs.md`, "HD: the shell's unit 0 reads gamma nibble 7".
-  2. The burst: "twice too strong" rests on one capture (+6.9 to +8.3 at 0.3 to 0.75 s); the first capture read the original at +13 to +21.
-     **`renderer.md` item 4 was misread: HD's `psys_*` fragment programs carry no `/2`** (a blanket `/2` is wrong), and the absorb emitters'
-     `kColourScale` word is 1.0. Needs a fresh original capture (three absorbs and a control on one boot) before any gain. Lead for the
-     missile blast: the `+0xc84` word reads 0.5 on its mode-2 emitter and `oag_pob::Emitter::colour_scale` reads mode 5 only.
-  3. The `DAMAGE` and `Absorb` labels beside the shield hex (absorb-only not isolated).
+- **HD.** Re-paired 2026-11-30 (`absorb-hd`) on the matched camera: the October grid state's player is the **standard Feisar**
+  (`--team feisar`; `--variant` does nothing on HD), and the original flies the Far rig, which ours replays through `--camera-pose`.
+  Numbers: [`weapon-absorb-pairs.md`](../../docs/rendering/weapon-absorb-pairs.md), "HD on the matched camera and the standard Feisar".
+  1. ~~The shell's colour~~ (landed 2026-12-01): the tap is decoded on fetch (nibble 7) and the shell honours its material's cull bit;
+     at 1.0 s ours +5.7 / blue minus red +9.8 against the original's +5.3 to +7.9 / +11.0 to +12.3 (before +12.5 / +7.8).
+     ~~The mesh~~ (settled): ours reads the right one; the original's 6,692-triangle count is its front faces.
+     ~~The alpha~~ (settled): `c[464].x` is the fade, as ported.
+  2. The burst: ~~+7.7 against +21.4~~ (settled: +18.4 to +23.4 at 0.5 to 0.75 s, two boots). Ours is about a third to a half of the
+     original's (about +5 against +11 to +16, by subtracting the shell). No gain wired. Next: read what writes `kColourScale` (`c467`) per
+     psys draw on a dumped absorb frame, and compare the burst's particle count and size per draw.
+  3. ~~The `DAMAGE` and `Absorb` labels~~ (settled): they are the held-pickup prompt, not the absorb's (a grant with no press shows them).
+     Ours prints the held pickup's name there instead: a held-pickup HUD difference, not an absorb one.
 - **Pulse.** ~~The energy bar~~ (landed, `weapon-absorb-pairs.md`, "Pulse: the energy bar" and "Pulse: the stamp's bright pass reads the framebuffer"):
   the GE dump settled it, the fill stamps the glow mask (`0xff`, both blink halves) and there is no white layer, and the stamp pass reads the
   HUD target under the rectangle; ours reads 207 and 239 to 244 against 207 and 237 to 242, off-half RGB `(228, 242, 236)` against `(228, 242, 235)`
@@ -58,12 +59,16 @@ Re-paired on a second machine on 2026-11-09 (`absorb-fx-wire`); numbers and comm
 
 ## Next Steps
 
-0. **First, rule out the chase camera's distance setting** (maintainer, 2026-11-09): the original offers a close and a far
-   chase camera, and ours drawing the craft about 1.3x (2048 grids) to 1.5x (HD absorb pair) larger than the original
-   looks like the two captures used different settings, not a model or lighting gap (the 2048 half is settled: ours and the original both flew `OPT_CLOSE`, and the 1.3x was a yellow-mask artefact, `docs/tools/compare-page.md`, "The chase camera and the craft's size"; the HD half is open). Read the setting each capture ran
-   with (the original's options or save, ours' camera flag) and re-pair on the same one before any craft-box number.
+0. ~~Rule out the chase camera's distance setting~~ (settled 2026-11-30, false): the original flies Far, ours replays its camera, the
+   crafts are the same width (ratio 1.00), and the 1.5x was ours' 1920x1080 frame beside the original's 1278x718 unscaled.
 
-2. ~~HD shell tint: read unit 0's gamma nibble~~ (read, 7; the decode makes the shell bluer and dimmer, the gap is level). Next: a pixel-mask or size-solved craft box for the pair, then the shell mesh and alpha reads (leads 1, 2 and 4 of the section above).
-3. HD burst: re-shoot the original (three absorbs, one control, one boot) to settle +7.7 against +21.4 at 0.5 s; then read what writes `kColourScale` (`c467`) per psys draw. No `/2`.
+2. ~~HD shell tint, mesh and alpha~~ (landed 2026-12-01).
+3. HD burst: ~~re-shoot~~ (done: +18.4 to +23.4). Read what writes `kColourScale` (`c467`) per psys draw on a dumped absorb frame (`rpcs3-hd-absorb-film.py --dump-at 0.5`), and the burst draws' particle count and size against ours. No `/2`, no blanket gain.
 4. Pure templates: the passive RAM scan on the particle-bars page to read how many template particles the original keeps at 0.5 and 0.75 s, then list `WO_WEAPON_ABSORB` in `Effects::templates` and re-pair.
-5. 2048: read `Ship_PlayAbsorbFeedback` and the pickup slot in the 2048 eboot, then the HD recipe with a `/proc` write. Omega: walk the Racebox weapons row and read the same two on the eboot.
+5. 2048: read `Ship_PlayAbsorbFeedback` and the pickup slot in the 2048 eboot, then the HD recipe with a `/proc` write. Omega, on the
+   `wipeout_pc` native port (not shadPS4): (a) read the absorb function and the player's pickup record in the Omega eboot (Ghidra,
+   held by the lead; HD's are `0x000d9398` and `ship+0x5edc`, Omega's AI held id is at `+0x44`, `weapon-ai-fire.md`); (b) census
+   Omega's archives for an `AbsorbEffect` model per team and its material (does it carry `ShieldColour` and the cull bit?); (c) extend
+   `scripts/wipeout-pc-omega-pair.py` to turn Weapons on in Race Box and, at the grid, write the held pickup and press circle through
+   `/proc/<pid>/mem` (the port's memory is readable there); (d) a control and three absorbs on one boot, scored on the craft box as
+   HD's. Estimate: (a) and (b) an hour each, (c) and (d) half a day. 2048 shares the work through Omega's reading of 2048's readers.
