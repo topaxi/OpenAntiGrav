@@ -276,6 +276,8 @@ selected without linking the change.
 
 The selector finds such modules by rule 3: a module that does not name its own package. 32 stay in `oag-render` because they name `oag_render`, a title crate, `oag-tables` or `oag-post`, none of which `oag-mesh` may depend on.
 
+Ten more files that name no `oag_game` or `oag_raceplay` item moved to a lower host: `player_rows` and `frontend_grid_ground_truth` to `oag-ui`, `pure_dlc_ground_truth` to `oag-source`, `movie_access_units_ground_truth` to `oag-assets` (not folded into `pmf_ground_truth`, which walks the USA disc; these read the EU one), `font_roles_ground_truth` to `oag-raceplay`, `hd_texture_spelling_ground_truth` and `omega_font_scale_ground_truth` to `oag-omega`, `magstrip_anchor_ground_truth` to `oag-texture` (dev-dependencies `oag-omega`, `oag-title`), `plasma_blast_models_ground_truth` to `oag-fx` and `web_picker_table` to `oag-bytes`. Test names are unchanged. Do not expect gate time from a move like this: a host's link set contains the library closure of every crate a module names, so the changes that select it are the same in any valid host. The exception is a path-only trigger: a change to `web/index.html` now selects `oag-bytes`' `web_picker_table` alone, where it built the `oag-raceplay` test binary that held it. The other twelve such files stay: no lower host reaches what they name.
+
 ## What would lower the floor
 
 Measured, not built. Each needs a decision or a lane of its own.

@@ -152,7 +152,7 @@ says why and where to get it again.
 **A test that needs decryption to actually run needs two independent
 optional inputs, not one.** `data/dlc/` and `data/keys/pure-dlc-keys.txt` can
 each be present or absent independently, so a ground-truth test gates on
-both - see `crates/game/tests/pure_dlc_ground_truth.rs`.
+both - see `crates/source/tests/pure_dlc_ground_truth.rs`.
 
 **`oag_formats` and `oag_game` now carry decryption code**, which
 `docs/formats/dlc-pack.md`'s own framing of Pulse's packs ("there is no

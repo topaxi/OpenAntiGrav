@@ -51,7 +51,7 @@ the 32-spelling list is gone.
 
 ## Census: HD's names on 2048 and Omega
 
-`crates/raceplay/tests/hd_texture_spelling_ground_truth.rs` resolves 85 names HD's own
+`crates/omega/tests/hd_texture_spelling_ground_truth.rs` resolves 85 names HD's own
 tables reference (HUD atlases, campaign and end-of-race art, loading chrome, features
 and backdrops, menu blocks, Zone sky and both stage sets, wing-tip ribbon, flare
 sprite) on all three, and asserts the miss lists exactly.

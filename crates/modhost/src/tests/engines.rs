@@ -93,10 +93,16 @@ fn pulley_and_native_code_return_the_same_bytes_fuel_and_commands() {
 }
 
 /// The wall time of 2,000 ticks of each guest on each engine, printed for a person
-/// comparing the two (`--no-capture`); nothing is asserted, wall time is not a result.
+/// comparing the two; nothing is asserted, wall time is not a result.
+/// `OAG_SWEEP=1 cargo nextest run -p oag-modhost --features pulley --run-ignored all \
+/// --no-capture -E 'test(per_tick_wall_time)'`.
 #[cfg(feature = "pulley")]
 #[test]
+#[ignore = "a scratch sweep: prints only; set OAG_SWEEP to run it"]
 fn per_tick_wall_time_of_each_engine() {
+    if std::env::var_os("OAG_SWEEP").is_none() {
+        return;
+    }
     let native = build_engine(false).unwrap();
     let pulley = build_engine(true).unwrap();
     for (name, wasm) in [

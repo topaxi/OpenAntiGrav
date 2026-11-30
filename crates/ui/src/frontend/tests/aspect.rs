@@ -17,7 +17,7 @@ use oag_display::space::{Space, pillarbox, pillarbox_in};
 /// **This is four samples, and four samples is what it claims.** Thirteen of
 /// the file's coordinates do not follow this ratio at all; whether the ones
 /// here are representative is not a question a hardcoded quartet can answer,
-/// and `crates/game/tests/frontend_grid_ground_truth.rs` is what answers it
+/// and `crates/ui/tests/frontend_grid_ground_truth.rs` is what answers it
 /// against the discs. See [`Space`].
 #[test]
 fn the_grid_ratio_is_the_one_the_scaling_coordinates_agree_on() {

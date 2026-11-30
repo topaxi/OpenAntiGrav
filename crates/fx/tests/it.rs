@@ -18,6 +18,7 @@ mod exhaust_pipeline;
 mod hd_trail_encoded_tap;
 mod lens_flare_draw;
 mod mod_shader_draw;
+mod plasma_blast_models_ground_truth;
 mod psys_2048_ground_truth;
 mod psys_emitter_roll_ground_truth;
 mod psys_ground_truth;

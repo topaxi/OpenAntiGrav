@@ -448,13 +448,45 @@ module no longer does, when such a marker sits where the list cannot name it (a
 crate without `tests/it*.rs` binaries, an in-crate test module), or when a new
 `request_adapter`/`enumerate_adapters` call site appears. A new module is one line
 in the override's regex. A test that opens a GPU some other way is not caught; teach the script its
-marker (`MARKER`, `OPENERS`) when the sampler shows one.
+marker (`MARKER`, `OPENERS`) when the sampler shows one. A marker in a comment line does not count;
+a module that spawns through another module's helper is one `MARKER` knows by its import
+(`net_rejoin_ground_truth::Lab`).
+
+**The group names modules, not tests, on purpose.** A module that mixes spawning tests with others
+holds all of them in the group. Over a full `test-data` run of 2026-11-13, the group's tests that
+reached no spawn or capture marker summed to 60 CPU-s (74 of 259 tests), against 905 CPU-s for those
+that did, and the cap itself showed no wall cost (above). A per-test filter would need the checker
+to find markers per test, so it was not built. One scheduler replay of that run's log put the cap at
+44 s on 16 slots, but its result depended on the assumed start order; only a start-order trace of a
+real run would settle that.
 
 **Measuring it again.** `nextest` wrapper scripts are experimental
 (`experimental = ["wrapper-scripts"]` in the config file, not set in the repository):
 a wrapper that forks the test command, reads `wait4`'s `ru_maxrss` and writes a
 line per test, plus a sampler that walks each `nvidia-smi -q -x` process back to
 its wrapper through `/proc/<pid>/stat`, give the numbers above.
+
+## Test thread stacks
+
+A test runs on a 2 MiB thread, and an overflow aborts with no hint which frame did it. No test
+asks for a bigger one. `Race` holds its view on the heap so a test can hold several by value;
+before that, twelve viewer tests ran on a 16 MiB thread. Frames read off the `oag-raceplay`
+library test binary's prologues (bytes, x86-64):
+
+| Function | `quick` | `dev` |
+| --- | --- | --- |
+| `Timeline::open_within` | 339,112 | 79,576 |
+| `Race::start` | 360,696 | 240,056 |
+| `Viewer::open` | 140,920 | 76,256 |
+| `tests::shared_half::the_text_of_a_snapshot_reads_the_shared_half` | 805,240 | 296,360 |
+
+Headroom, measured with `RUST_MIN_STACK` over the `quick` build with the workspace's unified
+features: all 1,695 `oag-raceplay` library tests pass on 1.5 MiB; on 1.25 MiB the `shared_half`
+test above aborts, and on 1 MiB the viewer, photo-rewind and correction tests join it. A new
+test or a wider `Race` has about 0.5 MiB left. The player builds are covered apart:
+[`android.md`](../tools/android.md#the-stack) and [`web.md`](../tools/web.md#the-pages-stack),
+each with a build-time frame check. The test binaries have none:
+the headroom above is the record, and an abort with no assertion output is the symptom to read it by.
 
 ## Gameplay state
 
@@ -1583,6 +1615,8 @@ Moved out of `CLAUDE.md`, which keeps the rules and the ceilings.
   | `split_hud`: the six HD two-view tests over three loads (one, two, three views) | 6 to 1 | 15.5 s summed (load 16 to 19) | 6.9 s (load 51 to 54) | Each claim that runs a race starts it from a clone of the two-view `Setup` (`Setup` is `Clone`). |
 
   Measured and not done. The two four-player `split_hud` tests (0.4 s each) share a load, but a fold saves 0.4 s. `magstrip_wire_2048`'s tests each take 3 to 5 s and share no flight. The thread estimates for these groups were 3 to 5 times too high for `omega_held_loops` and `magstrip_wire_hd` because they read the log at load 19; the loads, not the holds, were the cost.
+
+  The groups left then, measured alone on a Ryzen 9 7900 (user plus system CPU; load 18 to 47): `omega_event_xp` was merged, two tests to one over one event load (the launch's award table is a check function on the load the finishing race uses): 7.4 to 8.0 CPU-s summed before, 4.6 after (load 18 to 24), 7.1 to 7.7 s summed wall before, 4.2 s after. Not merged, because the shared setup is under a second: `music_resume` (its survey is 87 ms on Pulse PSP, 37 ms on PS2, 11 ms on HD, so the triads share nearly nothing; the second-launch tests take 0.3 to 0.5 CPU-s each, whole), `ps2_source`'s two `PS2_IMAGE` loads (0.8 CPU-s a test), `now_playing`'s repeated Pulse time-trial timeline (0.9 CPU-s) and the Omega `Archive::open` that `psarc_script` and `omega_psarc` repeat (the five `omega_psarc` archive tests take 0.02 to 1.5 CPU-s each, reading every entry, and the open is a part of that).
 - **Inflate unified on `flate2` (inflate-unify, 2026-11-06, Ryzen 9 7900, load 2 to 14).** PSARC and WAD blocks (`oag-formats`) and `.vpk` entries (`oag-disc`) inflate through `flate2`'s `zlib-rs` backend, like the PFSC sectors, so direct `miniz_oxide` 0.9 left the workspace (`cargo tree --workspace -i miniz_oxide` shows only 0.8.9: `png` asks for `flate2`'s default `rust_backend`, which keeps it in the tree; `flate2` compiles that backend in only when no zlib feature is on, and `zlib-rs` implies one). Direct measure: a scratch sweep that reads every entry of an archive through `oag_assets::psarc::Archive::read` and times the reads, release build. HD PSN (`data01` to `data04`, 6,678 entries, 2.24 GB): 4.18 to 4.31 s before, 2.94 to 2.97 s after (**-30%**; `perf stat` cycles:u 31.2 G to 24.1 G). HD Fury disc (`hdfury-ps3-eu-dec.iso`, seven archives, 11,671 entries, 4.1 GB; the corpus the earlier -9.3% was taken on): 9.2 to 10.5 s before, 6.7 to 6.8 s after at load 12 to 14 (**-27 to -35%**). 2048 `data.psarc` (18,431 entries): about 5.5 s to 3.9 s at load 4 to 9 (best of five each). `.vpk` (2048 base, patch and both DLC, 1,988 entries, 9.7 GB): 3.32 s to 1.54 s. `perf` of the old sweep: `miniz_oxide` inflate, match copy, Adler-32 and table setup were about 53% (HD) and 50% (2048) of it, the rest being the sweep's own hash. Share of a real load, after the change: a headless HD Fury race load (`--race --screenshot --ticks 1`, `target/debug/oag-game`) spends 10.4% of its CPU samples in `zlib_rs` (`inflate_fast_help_avx2` 7.9%); the same load before is about 18% by arithmetic from the sweep's 1.9 times faster inflate, not measured. The same load also spends 25% in `memchr_aligned` and `CharSearcher::next_match` (string searches): `InstanceFlags::DEBUG` in a debug build, gone since (`load-time.md`, "`memchr` and `CharSearcher` in a debug build"). Output identity: an FNV-1a hash of every entry's bytes, plus the error text of every failing entry, is identical before and after for 44 `.psarc` files under `data/extracted` (110,421 entries, 74 GB: HD PSN and PS3 update chains, Omega base and patch, 2048 base, patches and DLC), the seven Fury archives, all four `.vpk` files, and every Pulse and Pure WAD (12,789 entries). No shipped WAD sets the zlib bit (`docs/formats/wad.md`), so the WAD sweep does not exercise inflate; `decompress_zlib` is covered by the archive tests, which use real deflate output. Omega archives store almost nothing deflated and are unchanged within noise. `miniz_oxide`'s flags checked the Adler-32 and so does `zlib-rs`, and a truncated stream is refused by both: `a_block_is_inflated_only_when_its_whole_stream_checks_out` pins a bad checksum, a short stream and a block larger than its room all falling to the raw fallback.
 - **Affected gating (2026-10-07).** `scripts/affected.py` selects the packages a branch changed since its merge base with `main` plus their dependents. Each of `oag-game`'s five test binaries links the whole crate, so a lane in `oag-mesh`, `oag-render` or `oag-fx` still selects most of the suite's time; the saving lands on lanes in the format, texture, UI and title crates.
 

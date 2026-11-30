@@ -101,7 +101,7 @@ pub const SCREEN: (f32, f32) = (480.0, 272.0);
 /// `<Animation><Key>` values that are a *travel* rather than a position and are
 /// byte-identical across the consoles. Extremes cannot see an exception in the
 /// middle - the same reading, of `Arcade_HUD.xml`, was wrong the same way. The
-/// measurement is `crates/game/tests/frontend_grid_ground_truth.rs`, and
+/// measurement is `crates/ui/tests/frontend_grid_ground_truth.rs`, and
 /// `oag_hud::inside_screen` is where the mixed meaning of `x` matters.
 ///
 /// One trap that measurement pins: the PRESS START text is at `y=220` on the

@@ -81,7 +81,7 @@ fn image(name: &str) -> Option<PathBuf> {
 /// The USA PSP pressing - what [`EXPECTED`] and [`layout_of`] measure against.
 const PSP: &str = "data/images/pulse-psp-usa.chd";
 /// The PS2 pressing, a EU one - the only one this project has. See
-/// `crates/game/tests/frontend_grid_ground_truth.rs` for why a EU-to-EU
+/// `crates/ui/tests/frontend_grid_ground_truth.rs` for why a EU-to-EU
 /// comparison against the EU *PSP* disc has one trap (`Show Logo`'s PRESS
 /// START `y`) that does not apply here, since this file never reads `Skin.xml`.
 const PS2: &str = "data/images/pulse-ps2-eu.chd";

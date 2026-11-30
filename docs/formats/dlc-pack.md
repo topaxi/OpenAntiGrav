@@ -456,7 +456,7 @@ shipped use of `Compression::Zlib`) are both implemented, and
 way `oag_pulse::open_with_packs` mounts Pulse's own - see
 [ADR-0033](../architecture/adr/0033-external-key-material-for-decryption.md)
 for why decryption happens in-process rather than as an offline tool, and
-`crates/game/tests/pure_dlc_ground_truth.rs` for the ground-truth coverage.
+`crates/source/tests/pure_dlc_ground_truth.rs` for the ground-truth coverage.
 
 ## Reading one
 

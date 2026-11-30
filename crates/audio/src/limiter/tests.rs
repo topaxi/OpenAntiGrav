@@ -96,10 +96,13 @@ fn after_a_long_burst_the_limiter_goes_idle_and_stays_idle() {
 }
 
 /// Cost of the limiter per device callback. Run in release:
-/// `cargo nextest run --release -p oag-audio --run-ignored only limiter_cost`.
+/// `OAG_SWEEP=1 cargo nextest run --release -p oag-audio --run-ignored only --no-capture limiter_cost`.
 #[test]
-#[ignore = "a timing probe; prints microseconds per 1024-frame callback"]
+#[ignore = "a scratch sweep: prints microseconds per 1024-frame callback; set OAG_SWEEP to run it"]
 fn limiter_cost() {
+    if std::env::var_os("OAG_SWEEP").is_none() {
+        return;
+    }
     let tau = std::f32::consts::TAU;
     for (name, level) in [("idle (0.3 sine)", 0.3_f32), ("limiting (2.0 sine)", 2.0)] {
         let mut limiter = Limiter::new(RATE);

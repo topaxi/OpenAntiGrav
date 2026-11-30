@@ -96,8 +96,8 @@ determinism, so the move was read and measured, not taken as a lockfile bump.
 | `arithmetic` tick on Pulley | 324 to 329 us, 9,058 fuel | 325 to 327 us, 9,058 fuel |
 
 The fuel totals are equal to the unit. The tick figures come from
-`tests::engines::per_tick_wall_time_of_each_engine` (`--features pulley`,
-`--no-capture`); the compile figures from a throwaway example that called
+`tests::engines::per_tick_wall_time_of_each_engine` (`OAG_SWEEP=1`,
+`--features pulley`, `--run-ignored all`, `--no-capture`); the compile figures from a throwaway example that called
 `Module::compile` on each shipped `ext/*.wasm`.
 
 **Open upstream issues, and whether they reach us:**

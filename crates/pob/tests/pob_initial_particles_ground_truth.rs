@@ -126,9 +126,13 @@ fn every_psp_template_is_a_rotating_sprite_with_a_stretch_block() {
     }
 }
 
+/// Prints each template the PS2 disc authors; `pob_ground_truth` is what asserts its files parse.
 #[test]
-#[ignore = "needs data/images/pulse-ps2-eu.chd"]
+#[ignore = "a scratch sweep: needs data/images/pulse-ps2-eu.chd; set OAG_SWEEP to run it"]
 fn the_ps2_effects_are_surveyed_for_templates() {
+    if std::env::var_os("OAG_SWEEP").is_none() {
+        return;
+    }
     let Some(image) = oag_testdata::image("pulse-ps2-eu.chd") else {
         return;
     };
