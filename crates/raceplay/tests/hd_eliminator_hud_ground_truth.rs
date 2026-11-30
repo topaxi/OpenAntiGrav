@@ -404,7 +404,9 @@ fn leader_laps(race: &oag_raceplay::Race) -> u32 {
 
 /// What a sweep changes from the race a title loads. All `None` is the race as shipped.
 #[derive(Debug, Clone, Copy, Default)]
-struct Variant {
+struct Variant<'a> {
+    /// The circuit's entry name, in place of the title's default.
+    track: Option<&'a str>,
     /// The kill target, in place of the title's own.
     target: Option<u32>,
     /// The score pace terms, in place of the title's own.
@@ -465,7 +467,7 @@ fn race_variant(
     difficulty: oag_ai::Difficulty,
     seed: u64,
     skill_level: Option<u8>,
-    variant: Variant,
+    variant: Variant<'_>,
     shields: &mut Shields,
 ) -> Outcome {
     // The race is read for its score and its laps, which neither art nor sound feeds: only the
@@ -473,6 +475,7 @@ fn race_variant(
     let loaded = oag_raceplay::load_sim(&oag_raceplay::Options {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
+        track: variant.track.map(str::to_string),
         mode: oag_race::Mode::Eliminator,
         difficulty,
         seed: Some(seed),
@@ -620,7 +623,7 @@ fn an_elite_score_eliminator_takes_more_than_a_few_laps() {
 /// means). Runs only with `OAG_SWEEP` set; `OAG_SWEEP_DIFFICULTY` (`novice`, `skilled`, `elite`),
 /// `OAG_SWEEP_RUNG` (`0`, `1`, `2`; absent is the difficulty's own) and `OAG_SWEEP_SEEDS`
 /// (`1-12`) pick the races, `OAG_SWEEP_SOURCE` another title's disc or package (absent is HD),
-/// `OAG_SWEEP_TARGET` a kill target, `OAG_SWEEP_OLD_TERMS` the pace terms tuned with the Repulser
+/// `OAG_SWEEP_TRACK` a circuit, `OAG_SWEEP_TARGET` a kill target, `OAG_SWEEP_OLD_TERMS` the pace terms tuned with the Repulser
 /// and the Shuriken in the pool, and `OAG_SWEEP_OUT` the file.
 #[test]
 #[ignore = "a scratch sweep; set OAG_SWEEP"]
@@ -643,7 +646,9 @@ fn sweep_race_length() {
     let rung = std::env::var("OAG_SWEEP_RUNG")
         .ok()
         .map(|r| r.parse().expect("a rung"));
+    let track = std::env::var("OAG_SWEEP_TRACK").ok();
     let variant = Variant {
+        track: track.as_deref(),
         target: std::env::var("OAG_SWEEP_TARGET")
             .ok()
             .map(|t| t.parse().expect("a target")),
