@@ -32,8 +32,15 @@
 //!   dispatches and the Cannon fires off an uninitialised byte
 //!   (`docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md`), so
 //!   there is no law; `Driver::holds_fire` stays ours.
-//! - **Mines, Bomb, Turbo, Shield**: each has its own setup in the original,
-//!   and this project's own rule in `oag_raceplay`.
+//! - **Mines, Bomb, Turbo**: each has its own setup in the original, and this
+//!   project's own rule in `oag_raceplay`.
+//!
+//! # The Shield
+//!
+//! `WeaponAi_ScoreShield` (`0x08850cc8`) is the [`Setup::Shield`] arm: the
+//! same decision, not aimed, working on the player ahead and behind, with the
+//! absorb index from the craft's own shield tiers alone and the fire index
+//! [`SHIELD_FIRE_INDEX`] (see there for why it is not zero).
 //!
 //! # Ticks, not seconds
 //!
@@ -95,6 +102,31 @@ pub const ITCHY_TICKS: u32 = 15 * 60;
 /// No craft ahead inside this gap raises the absorb index by one
 /// (`0x088508d4`: `gap_ahead == 0 || gap_ahead > 300`).
 pub const NOTHING_AHEAD: f32 = 300.0;
+
+/// The player counts as a target for a weapon that also works behind
+/// (`+0x51`, the Shield) inside this gap behind (`self->0x60 > -200`).
+pub const PLAYER_BEHIND: f32 = 200.0;
+
+/// The Shield's fire index (`+0x38`). `WeaponAi_ScoreShield` (`0x08850cc8`)
+/// stores `2` when `+0x4c` or `+0x44` is non-zero and otherwise leaves the
+/// reset `0`, which outside an Eliminator rates `0`: never raised. Nothing in
+/// the image writes either word (heap left as `operator new` hands it over);
+/// read live on PPSSPP they held stale non-zero bytes for five of seven
+/// opponents in two independent race sessions, so the port takes `2` for
+/// every opponent (`docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`, "The
+/// Shield setup, read live"). HD's setup has the same shape (`0x000fc198`).
+pub const SHIELD_FIRE_INDEX: usize = 2;
+
+/// Which per-weapon setup builds the two indices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Setup {
+    /// `WeaponAi_ScoreForwardWeapon` (`0x088508d4`): the forward weapons and
+    /// the Quake; works on the player ahead.
+    Forward,
+    /// `WeaponAi_ScoreShield` (`0x08850cc8`): works ahead and behind,
+    /// [`SHIELD_FIRE_INDEX`], the shield tiers alone on the absorb index.
+    Shield,
+}
 
 /// `FUN_088509e4`'s shield tiers: the absorb index rises by one for each of
 /// these the craft's own shield is at or below (`> 80` none, `< 20` four).
@@ -191,6 +223,8 @@ impl Law {
 /// What the decision reads this tick, measured by the caller.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Situation {
+    /// The setup that builds the indices.
+    pub setup: Setup,
     /// The weapon is aimed (`+0x58`): it waits for [`target_in_path`].
     pub aimed: bool,
     /// The race is an Eliminator: [`RATE_ELIMINATOR`], a fire index of at least
@@ -222,6 +256,10 @@ impl Situation {
     /// Eliminator raises a zero to one (`0x08851a8c`).
     #[must_use]
     pub fn fire_index(&self) -> usize {
+        if self.setup == Setup::Shield {
+            // The Eliminator's floor of one never applies: the index is two.
+            return SHIELD_FIRE_INDEX;
+        }
         let mut index: i32 = 0;
         if self.gap_ahead.is_some_and(|gap| gap > 0.0 && gap < CLOSE) {
             index += 3;
@@ -241,6 +279,7 @@ impl Situation {
     /// weapon held `held_ticks`, clamped: one per [`SHIELD_TIERS`] the shield
     /// is at or below, one past [`ITCHY_TICKS`] held, one with nobody inside
     /// [`NOTHING_AHEAD`]. Pulse's Eliminator forces it to zero (`0x08851a8c`).
+    /// The Shield's setup adds the tiers alone.
     #[must_use]
     pub fn absorb_index(&self, held_ticks: u32) -> usize {
         if self.eliminator && self.law.eliminator == EliminatorTerms::Pulse {
@@ -250,6 +289,9 @@ impl Situation {
             .iter()
             .filter(|&&tier| self.shield <= tier)
             .count();
+        if self.setup == Setup::Shield {
+            return index;
+        }
         if held_ticks > ITCHY_TICKS {
             index += 1;
         }
@@ -296,9 +338,10 @@ impl Situation {
     #[must_use]
     pub fn fire_chance(&self) -> f32 {
         let rate = self.law.step_scale * self.rates()[self.fire_index()];
-        let player_in_reach = self
-            .player_gap
-            .is_some_and(|gap| gap > 0.0 && gap < PLAYER_AHEAD);
+        let works_behind = self.setup == Setup::Shield;
+        let player_in_reach = self.player_gap.is_some_and(|gap| {
+            (gap > 0.0 && gap < PLAYER_AHEAD) || (works_behind && gap < 0.0 && gap > -PLAYER_BEHIND)
+        });
         let mut odds = if player_in_reach {
             self.odds.use_against_player * self.law.all_weapons.use_against_player
         } else {

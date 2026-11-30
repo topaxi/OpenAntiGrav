@@ -7,7 +7,7 @@
 //! `WeaponAIstats.xml` still runs.
 
 use super::*;
-use oag_ai::weapon_ai::{Decision, Mover, Odds, Situation, target_in_path};
+use oag_ai::weapon_ai::{Decision, Mover, Odds, Setup, Situation, target_in_path};
 use oag_tables::weapons::Weapon;
 use oag_title::weapons::{MissingEliminatorRow, OpponentFire};
 
@@ -53,6 +53,11 @@ impl RaceSim {
         let Some(weapon) = weapon else {
             return Decision::Hold;
         };
+        let setup = if weapon == Weapon::Shield {
+            Setup::Shield
+        } else {
+            Setup::Forward
+        };
         let aimed = match weapon {
             // `+0x58`: the forward weapons that leave the nose as a shot or a
             // beam. The Cannon is one too in the original, and is not here:
@@ -65,18 +70,20 @@ impl RaceSim {
             // `WeaponAi_Update`'s switch puts id 11 with these, "ahead" and
             // `+0x58` both set - `docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`.
             | Weapon::Repulser => true,
-            // Flagged "ahead" and not aimed: fired on the roll alone.
-            Weapon::Quake => false,
+            // Flagged "ahead" and not aimed: fired on the roll alone. The
+            // Shield is flagged ahead and behind, and not aimed.
+            Weapon::Quake | Weapon::Shield => false,
             _ => return Decision::Hold,
         };
         if self.fire_law() == FireLaw::Ours {
-            return if self.wants_to_fire(slot, field) {
+            // This project's own rule has no Shield: `spend_opponent_pickup` absorbs it.
+            return if setup == Setup::Forward && self.wants_to_fire(slot, field) {
                 Decision::Fire
             } else {
                 Decision::Hold
             };
         }
-        let Some(situation) = self.fire_situation(slot, weapon, aimed) else {
+        let Some(situation) = self.fire_situation(slot, weapon, setup, aimed) else {
             return Decision::Hold;
         };
         let ship = &mut self.world.ships[slot];
@@ -108,6 +115,7 @@ impl RaceSim {
         &self,
         slot: usize,
         weapon: Weapon,
+        setup: Setup,
         aimed: bool,
     ) -> Option<Situation> {
         let odds = self.weapon_ai.as_deref()?.get(weapon)?;
@@ -155,6 +163,7 @@ impl RaceSim {
             )
         });
         Some(Situation {
+            setup,
             aimed,
             eliminator: self.world.mode() == oag_race::Mode::Eliminator,
             gap_ahead,

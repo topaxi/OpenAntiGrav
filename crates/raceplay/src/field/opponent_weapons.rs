@@ -495,6 +495,25 @@ impl Race {
             if !fires || !self.core.sim.fire_opponent_leach_beam(slot) {
                 return;
             }
+        } else if weapon == oag_tables::weapons::Weapon::Shield
+            && self.core.sim.fire_law() == crate::field::FireLaw::Original
+        {
+            // `WeaponAi_ScoreShield` decides (`oag_ai::weapon_ai::Setup::Shield`):
+            // a hold keeps it, an absorb went above, a fire raises it as the
+            // player's press does, wasted into a running one (`Shield_Fire`,
+            // `0x08861568`). Under this project's own fire law it is absorbed.
+            if !fires {
+                return;
+            }
+            let Some(simple) = simple else {
+                return;
+            };
+            let physics = &mut self.core.sim.world.ships[slot].physics;
+            if physics.shield_pickup_timer <= 0.0 {
+                physics.shield_pickup_timer = simple.time;
+                #[cfg(feature = "view")]
+                crate::stage::stage!(self).shield_activate(slot);
+            }
         } else if weapon == oag_tables::weapons::Weapon::Autopilot {
             // Absorbed, unless the class's switch hands the craft to the
             // original's player driver (`RaceSim::set_opponent_autopilot`).

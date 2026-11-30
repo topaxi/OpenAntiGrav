@@ -54,6 +54,7 @@ fn height_does_not_hide_a_target_the_plane_keeps_its_distance() {
 
 fn situation() -> Situation {
     Situation {
+        setup: Setup::Forward,
         aimed: true,
         eliminator: true,
         gap_ahead: None,
@@ -312,4 +313,70 @@ fn the_demos_doubled_use_doubles_the_fire_odds_and_leaves_the_absorb_odds() {
     );
     assert!(s.fire_chance() > fire);
     assert_eq!(s.absorb_chance(0), absorb);
+}
+
+fn shield() -> Situation {
+    Situation {
+        setup: Setup::Shield,
+        aimed: false,
+        eliminator: false,
+        target_in_path: false,
+        ..situation()
+    }
+}
+
+#[test]
+fn a_held_shield_rolls_at_index_two_on_the_player_ahead_or_behind() {
+    let mut s = shield();
+    // Nobody near: index two all the same, on `useAgainstAI`.
+    assert_eq!(s.fire_index(), SHIELD_FIRE_INDEX);
+    assert_eq!(s.fire_chance(), long_way(RATE[2], 1.2));
+    // The neighbours that move a forward weapon's index do not move it.
+    s.gap_ahead = Some(50.0);
+    s.gap_behind = Some(50.0);
+    assert_eq!(s.fire_index(), 2);
+    // The player inside 150 ahead or 200 behind picks `useAgainstPlayer`.
+    s.player_gap = Some(100.0);
+    assert_eq!(s.fire_chance(), long_way(RATE[2], 1.1));
+    s.player_gap = Some(-150.0);
+    assert_eq!(s.fire_chance(), long_way(RATE[2], 1.1));
+    s.player_gap = Some(-250.0);
+    assert_eq!(s.fire_chance(), long_way(RATE[2], 1.2));
+    // A forward weapon does not look behind.
+    s.setup = Setup::Forward;
+    s.player_gap = Some(-150.0);
+    s.gap_ahead = None;
+    s.gap_behind = None;
+    assert_eq!(s.fire_chance(), 0.0);
+}
+
+#[test]
+fn a_held_shield_absorbs_on_the_shield_tiers_alone() {
+    let mut s = shield();
+    // Healthy, nobody ahead, held past fifteen seconds: still index zero, which
+    // the ordinary table rates zero. A forward weapon would be at two.
+    assert_eq!(s.absorb_index(ITCHY_TICKS + 1), 0);
+    assert_eq!(s.absorb_chance(ITCHY_TICKS + 1), 0.0);
+    s.setup = Setup::Forward;
+    assert_eq!(s.absorb_index(ITCHY_TICKS + 1), 2);
+    s.setup = Setup::Shield;
+    s.shield = 50.0;
+    assert_eq!(s.absorb_index(0), 2);
+    s.shield = 10.0;
+    assert_eq!(s.absorb_index(0), 4);
+}
+
+#[test]
+fn a_held_shield_is_raised_on_a_passed_roll_after_the_hold() {
+    let s = shield();
+    let chance = s.fire_chance();
+    let mut ai = WeaponAi::default();
+    for _ in 0..HOLD_TICKS {
+        ai.tick(true);
+    }
+    // Not aimed: no target needed, and a pass is a fire.
+    assert_eq!(ai.decide(&s, 1.0, chance * 0.5, 1.0), Decision::Hold);
+    ai.tick(true);
+    assert_eq!(ai.decide(&s, 1.0, chance * 0.5, 1.0), Decision::Fire);
+    assert_eq!(ai.decide(&s, 1.0, chance, 1.0), Decision::Hold);
 }
