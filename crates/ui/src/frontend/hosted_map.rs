@@ -51,6 +51,24 @@ impl Frontend {
         frontend
     }
 
+    /// Puts a front end that finished by launching an event back on the map it launched
+    /// from, as it stood: the same screen, tier map and cursor. The launch request is
+    /// dropped, and so are the option screens' choices, which were taken when it launched
+    /// and would otherwise overwrite what has been changed since.
+    pub fn return_to_map(&mut self) {
+        self.finished = false;
+        self.touch.launch = None;
+        self.touch.history.clear();
+        self.touch.camera_choice = None;
+        self.touch.pilot_choice = None;
+        self.touch.music_choice = None;
+        self.touch.sfx_choice = None;
+        self.campaign.launched = None;
+        self.campaign.card = None;
+        self.machine.fire(w2048::NEW_FE_SHELL);
+        self.machine.apply();
+    }
+
     /// Whether the player backed out of a hosted map.
     #[must_use]
     pub fn left_map(&self) -> bool {

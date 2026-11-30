@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-06
+updated: 2026-12-01
 summary: "Opening read is off the frame thread; Grid Selection is the worst menu tap; Deck rounds 2 and 3, Pure and HD walks not taken"
 categories: [rendering]
 difficulty: easy (35)
@@ -31,6 +31,9 @@ disc reads and parses leave the render thread, though none of it passes 50 ms on
 - **The Pure chain's art player and HD's campaign screens** read the disc on the frame thread from
   their own archives. Only Pulse's campaign was walked. Pure's team gate (`pure_locked_teams`)
   also reads on Ship Select's opening frame when nothing is unlocked by `--unlock-all`.
+- **A race returning to the 2048 map** (`Session::show_campaign_map`) reads XP reveals and tier
+  locks from the disc and builds the map's renderer on the frame thread: 4.3 ms and 18.6 ms
+  (debug build, desktop, load 13, two runs). Not measured on the Deck.
 
 ## Next Steps
 

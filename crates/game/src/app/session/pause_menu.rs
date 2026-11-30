@@ -10,6 +10,7 @@ use log::{debug, info, warn};
 use oag_ui::menu::Definition;
 
 use crate::app::race_stage::RaceStage;
+use crate::app::run_context::Origin;
 use crate::app::stage::Stage;
 
 use super::Session;
@@ -210,13 +211,15 @@ impl Session {
         self.race_again();
     }
 
-    /// QUIT RACE: the parked race is dropped. A campaign race lands on its cell, any other on
-    /// the front end's main page (`Session::quit_campaign_race`).
+    /// QUIT RACE: the parked race is dropped. A race off the 2048 map lands on the map, a
+    /// campaign race on its cell, any other on the front end's main page
+    /// (`Session::quit_campaign_race`).
     pub(crate) fn quit_parked_race(&mut self) {
         let Some(parked) = self.stack.take_paused_race() else {
             return;
         };
         let exit = super::escape::race_exit(
+            parked.run.origin,
             parked.run.campaign_cell.as_ref(),
             parked.run.campaign_difficulty,
         );
@@ -228,6 +231,12 @@ impl Session {
             super::escape::RaceExit::Menus => {
                 info!("leaving the race for the menus");
                 self.leave_finished_race();
+            }
+            // Chosen, not measured: the original's pause QUIT on 2048 is not walked; its end
+            // pages' exit lands on the map, and a quit is the same leaving.
+            super::escape::RaceExit::CampaignMap => {
+                info!("leaving the race for the campaign map");
+                self.leave_race(Some(Origin::CampaignMap));
             }
         }
     }
