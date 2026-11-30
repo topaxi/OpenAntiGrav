@@ -82,11 +82,12 @@ Ranked by what a player notices: hull and plume, then effects, then track and li
      (`oag_raceplay::load`, `pulse_psp && track_shine`). The circuit batches carry the alpha-weight bit as well
      (Pulse PSP 3,446 weighted batches), and `oag_render::shine::build_track` ignores it. Wiring it on Pure is
      the faithful next step. Weighting Pulse's moves Pulse pairs: check against a Pulse GE list first.
-   - **Material colour of an uncoloured draw.** The GE colours a colourless, unlit vertex with
+   - **Material colour of an uncoloured draw.** (The water plane's draw is item 13's `sea` node; the
+     colour's source is still unread.) The GE colours a colourless, unlit vertex with
      `MATERIALAMBIENT`: white on the sky and road, `(107, 216, 255)` and `(128, 128, 128)` on Vineta's layered
      water plane at `y = -50`. Its source is unread. `mesh::build` still gives such vertices a placeholder grey
      `(0.75, 0.78, 0.82)` and the stand-in rig outside the sky.
-   - **Vineta's second fog.** 30 PRIMs carry fog end `1270`, start `500`, colour `(255, 252, 237)` beside the main
+   - **Vineta's second fog.** (Its colour and range are on the `sea` node's passes 1 to 3, item 13.) 30 PRIMs carry fog end `1270`, start `500`, colour `(255, 252, 237)` beside the main
      `170..1400` one. Ours reports one volume. Which PRIMs those are was not read.
 6. **HUD.** Ours draws no speed gauge (the original has one) and prints no pilot message ("JAY TRIPWIRE
    ROOM 2", "FRIENDLY WE GOT JUICE" in the originals); both are visible on the pairs.
@@ -124,7 +125,7 @@ Ranked by what a player notices: hull and plume, then effects, then track and li
     behind item 5's "Material colour of an uncoloured draw" and "Vineta's second fog". No Pulse track
     holds a `sea` node. Note for the wiring: pass 1 writes no depth, and under photo mode the section 55
     sheet 0.5 below the sea is drawn too. Open: read the `sea` importer and submit in `BOOT.BIN`, then
-    wire; `enhanced` water on Vineta K currently tags the underside sheets only.
+    wire; `enhanced` water on Vineta K currently tags the section 33 and 55 sheets only.
 
 ## Next Steps
 
