@@ -5,7 +5,9 @@
 //! `data/fe/newimages/tips/` (the executable says `.gtf`, the package ships `.gxt`), a title key
 //! and a body key. The words come out of the disc's string table; only the keys are here.
 
-use oag_title::loading::{GameTip, GameTips, PadRows};
+use oag_title::loading::{GameTip, GameTips, PadRows, ShapeRow};
+
+use crate::campaign::SPEED_LAP_SHAPES;
 
 const fn tip(texture: &'static str, title: &'static str, body: Option<&'static str>) -> GameTip {
     GameTip {
@@ -17,9 +19,9 @@ const fn tip(texture: &'static str, title: &'static str, body: Option<&'static s
 
 /// The table and the pick's lists (`GameTip_Pick`, step 3: always rows `1, 11, 12, 13, 14, 15,
 /// 16, 28, 30, 31, 33, 0`; with weapons on, rows `10, 18, 22, 23, 24, 21` when the active pads
-/// have bit 0 or 2 and `9, 17, 19, 20, 25, 26` when they have bit 1 or 3; the class rows race
-/// 5, zone 8, combat 3, speed lap 6, time trial 7;
-/// 32 for a combat event; 29 offline). Rows 34 to 36 (the controls diagrams) are drawn by an
+/// have bit 0 or 2 and `9, 17, 19, 20, 25, 26` when they have bit 1 or 3; 32 for a combat
+/// event; 29 offline; and the event's own row: 2 for button shape 8, 4 for shape 4, else the
+/// class row, race 5, zone 8, combat 3, speed lap 6 (shapes 5 and 6), time trial 7). Rows 34 to 36 (the controls diagrams) are drawn by an
 /// unread routine and no list reaches them here.
 pub const TIPS: GameTips = GameTips {
     dir: r"Data\FE\NewImages\tips\",
@@ -38,6 +40,8 @@ pub const TIPS: GameTips = GameTips {
         },
     ],
     class_rows: [5, 8, 3, 6, 7],
+    shape_rows: &[ShapeRow { shape: 8, row: 2 }, ShapeRow { shape: 4, row: 4 }],
+    speed_lap_shapes: &SPEED_LAP_SHAPES,
     combat_row: 32,
     offline_row: 29,
 };
@@ -213,20 +217,20 @@ mod tests {
             TipClass::SpeedLap,
             TipClass::TimeTrial,
         ] {
-            let rows = TIPS.candidates(class, 0b1111);
+            let rows = TIPS.candidates(class, None, 0b1111);
             assert!(
                 rows.iter()
                     .all(|row| TABLE[usize::from(*row)].body.is_some())
             );
             assert_eq!(rows.contains(&32), class == TipClass::Combat);
         }
-        assert!(TIPS.candidates(TipClass::Race, 0).contains(&5));
-        assert!(TIPS.candidates(TipClass::Zone, 0).contains(&8));
+        assert!(TIPS.candidates(TipClass::Race, None, 0).contains(&5));
+        assert!(TIPS.candidates(TipClass::Zone, None, 0).contains(&8));
     }
 
     #[test]
     fn the_weapon_pad_rows_follow_the_active_pads_in_the_executables_order() {
-        let race = |pads| TIPS.candidates(TipClass::Race, pads);
+        let race = |pads| TIPS.candidates(TipClass::Race, None, pads);
         let off = [1, 11, 12, 13, 14, 15, 16, 28, 30, 31, 33, 0, 29, 5];
         assert_eq!(race(0), off);
         for pads in [0b0001, 0b0100] {

@@ -124,6 +124,9 @@ pub struct EventCard {
     /// `m_activeWeaponPads` while the event has weapons on, `0` when it turns them off:
     /// what the race load's game tip pick tests.
     pub active_weapon_pads: u8,
+    /// `M_BUTTONSHAPE`, which the race load's game tip pick reads for the event's own row;
+    /// `None` where the disc authors none.
+    pub button_shape: Option<i64>,
     /// `FE_ELITE_PASS`, the label of the elite row of the objective page.
     pub elite_label: Option<String>,
     /// The elite objective's worded line (`M_ELITEOBJECTIVE`).

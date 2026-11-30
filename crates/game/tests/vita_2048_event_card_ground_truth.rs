@@ -336,6 +336,7 @@ fn the_race_load_of_event_one_draws_its_card_a_real_tip_and_the_modes_paragraph(
     assert!(!second.contains(&tip.title), "the tip is dropped");
 
     check_the_weapon_pad_rows(&mut frontend, &assets, boot.font.line_height);
+    check_the_events_own_rows(frontend.campaign_events(), &assets, boot.font.line_height);
     check_the_demo_loads_still(&assets, &boot.sprites, &boot.font);
 }
 
@@ -392,6 +393,66 @@ fn check_the_weapon_pad_rows(
             "row {row} is a defensive pads' row, not on Event 2's list: {drawn:?}"
         );
     }
+}
+
+/// `GameTip_Pick`'s own row for each event, off the `M_BUTTONSHAPE` its card carries: row 2
+/// for shape 8, row 4 for shape 4, else the class's, a timed event's by shape 5 or 6.
+fn check_the_events_own_rows(
+    events: &[oag_ui::frontend::MapEvent],
+    assets: &oag_game::loading::Assets,
+    line_height: f32,
+) {
+    use oag_ui::frontend::EventIcon;
+    let census = |shape| {
+        events
+            .iter()
+            .filter(|event| event.card.button_shape == Some(shape))
+            .count()
+    };
+    assert_eq!(
+        [4, 5, 6, 8].map(census),
+        [5, 20, 20, 10],
+        "events by button shape 4, 5, 6 and 8"
+    );
+
+    let tips = assets.game_tips.as_ref().expect("2048 names game tips");
+    let title = |row: usize| tips.rows[row].as_ref().expect("a row").title.clone();
+    // The class rows and the two shape rows: one, and only one, is on an event's list.
+    const OWN: [usize; 7] = [2, 3, 4, 5, 6, 7, 8];
+    let drawn_own_rows = |event: &oag_ui::frontend::MapEvent| -> Vec<usize> {
+        let card = oag_ui::frontend::LaunchedCard::new(event.clone(), 0);
+        let drawn: std::collections::BTreeSet<String> = (0..256)
+            .map(|draw| {
+                let mut screen = oag_game::loading::Screen::new(assets, line_height, 0, None);
+                screen.set_card(card.clone(), assets.game_tips.as_ref(), draw);
+                screen.card_tip().expect("a tip").title.clone()
+            })
+            .collect();
+        OWN.into_iter()
+            .filter(|&row| drawn.contains(&title(row)))
+            .collect()
+    };
+    let find = |what: &str, pick: &dyn Fn(&oag_ui::frontend::MapEvent) -> bool| {
+        events
+            .iter()
+            .find(|event| pick(event))
+            .unwrap_or_else(|| panic!("no {what} event"))
+    };
+    let shaped = |what, shape| find(what, &|event| event.card.button_shape == Some(shape));
+    assert_eq!(drawn_own_rows(shaped("shape 8", 8)), [2]);
+    assert_eq!(drawn_own_rows(shaped("shape 4", 4)), [4]);
+    for shape in [5, 6] {
+        let event = find("speed lap", &|event| {
+            event.kind == EventIcon::SpeedLap && event.card.button_shape == Some(shape)
+        });
+        assert_eq!(event.card.kind_label.as_deref(), Some("SPEED LAP"));
+        assert_eq!(drawn_own_rows(event), [6], "{}", event.name);
+    }
+    let trial = find("time trial", &|event| {
+        event.card.kind_label.as_deref() == Some("TIME TRIAL")
+            && !matches!(event.card.button_shape, Some(4 | 8))
+    });
+    assert_eq!(drawn_own_rows(trial), [7], "{}", trial.name);
 }
 
 /// The attract demo's load draws `Title_Screen` in the card's place, at the original's
