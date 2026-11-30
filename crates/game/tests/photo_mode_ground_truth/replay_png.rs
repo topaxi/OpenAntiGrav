@@ -2,9 +2,9 @@
 //! the shot's tick and camera, with its HUD row, and no boot movie or intro screen first. The
 //! game binary is the one `photo_mode_ground_truth` names, which is what the test groups list.
 //!
-//! **The shots here are flown off the craft.** The viewer's seek rebuilds view state from the
-//! 60 ticks before the shot, so an engine plume or a hull shake with a longer memory differs
-//! (`docs/ui/replays.md`, "A screenshot opens the viewer"); the scenery and the camera do not.
+//! The first photo is of the chase view, craft and engine plume in frame, hundreds of ticks into
+//! the race: the plume's memory is longer than a viewer seek's pre-roll, so it matches only if the
+//! open runs from tick 0 (`docs/ui/replays.md`, "A screenshot opens the viewer").
 
 use super::shot_fidelity::{from_png, meta_of};
 use super::*;
@@ -15,11 +15,11 @@ use super::*;
 const MOST_APART: usize = 1_175;
 const CLOSE: u8 = 8;
 
-/// Photo mode off the craft: the free lens walked and turned, one shot with the HUD row off and
-/// one with it on.
-const TWO_PHOTOS: &str = "escape; until stage=menu; select photo_mode; press cross; \
-     until photo=free within 200; ticks 20; hold right 30; hold left 10; rstick 0.4 0 20; \
-     ticks 5; press cross; ticks 5; press square; ticks 5; press cross; ticks 5";
+/// Photo mode's chase view as it opens, then the free lens walked and turned off the craft with
+/// the HUD row off and on: three shots.
+const THREE_PHOTOS: &str = "escape; until stage=menu; select photo_mode; press cross; \
+     until photo=free within 200; ticks 20; press cross; ticks 5; hold right 30; hold left 10; \
+     rstick 0.4 0 20; ticks 5; press cross; ticks 5; press square; ticks 5; press cross; ticks 5";
 
 /// The reopened mode takes the shot again.
 const AGAIN: &str = "until photo=free within 8000; ticks 15; press cross; ticks 8";
@@ -91,21 +91,22 @@ fn the_same_shot(run: &Run, original: &Path) -> PathBuf {
     again[0].clone()
 }
 
-/// Two photos of `image`; the HUD-off one drawn again by `--from-png` without a HUD, and
-/// reopened by `--replay-png` onto its own camera. Returns the first reopened run, the photos and
-/// the run that took them, which holds their files.
+/// Three photos of `image`; the walked HUD-off one drawn again by `--from-png` without a HUD, and
+/// reopened by `--replay-png` onto its own camera, as is the craft-in-frame one. Returns the walked
+/// one's reopened run, the walked photos and the run that took them, which holds their files.
 fn a_photo_reopens(image: &Path, tag: &str, sheared: bool) -> (Run, Vec<PathBuf>, Run) {
     let shots = oag_testdata::scratch::dir(&format!("photo-reopen-{tag}-take-shots"));
     let take = drive_unmodded(
         image,
         &format!("reopen-{tag}-take"),
-        &format!("{TO_THE_RACE} {TWO_PHOTOS}"),
+        &format!("{TO_THE_RACE} {THREE_PHOTOS}"),
         &shots,
         &[],
     );
     assert!(take.status.success(), "{}", take.stderr);
-    let photos = the_photos(&take);
-    assert_eq!(photos.len(), 2, "{photos:?}");
+    let mut photos = the_photos(&take);
+    assert_eq!(photos.len(), 3, "{photos:?}");
+    let framed = photos.remove(0);
     let off = meta_of(&photos[0]);
     assert_eq!(off.shot.hud, Some(false));
     assert_eq!(meta_of(&photos[1]).shot.hud, Some(true));
@@ -135,6 +136,20 @@ fn a_photo_reopens(image: &Path, tag: &str, sheared: bool) -> (Run, Vec<PathBuf>
     let first = apart(&again, &redrawn);
     println!("{tag}: the reopened shot against --from-png, {first} pixels apart");
     assert!(first < MOST_APART, "{tag}: another picture ({first})");
+
+    // SELECT, the viewer's way into photo mode, does nothing while the shot is still opening.
+    let framed_run = reopen(
+        image,
+        &format!("{tag}-framed"),
+        &format!("until replay=opening within 8000; press select; ticks 2; {AGAIN}"),
+        &["--replay-png", &framed.display().to_string()],
+    );
+    let craft = apart(&the_same_shot(&framed_run, &framed), &decode(&framed));
+    println!("{tag}: the craft in frame, {craft} pixels apart");
+    assert!(
+        craft < MOST_APART,
+        "{tag}: the craft or its plume differs ({craft})"
+    );
     (run, photos, take)
 }
 
