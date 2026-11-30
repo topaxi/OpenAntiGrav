@@ -75,8 +75,8 @@ fn main() {
             continue;
         };
         println!(
-            "#{slot} {} | state {:#x} | {chunks} submesh(es) {tris} tri(s)",
-            mat.name, mat.state
+            "#{slot} {} | state {:#x} factors {:#x}/{:#x} | {chunks} submesh(es) {tris} tri(s)",
+            mat.name, mat.state, mat.src_factor, mat.dst_factor
         );
         let textures: Vec<&str> = mat
             .samplers
