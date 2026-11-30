@@ -591,6 +591,16 @@ impl Photo {
         self.walk_ticks = 0;
     }
 
+    /// Puts the mode where a saved photo left it: the free lens at `pose` about the craft in
+    /// `subject` at `craft`, with the HUD row at `hud`. The picture is a different shot.
+    fn restore_shot(&mut self, subject: usize, craft: Vec3, pose: CameraOverride, hud: bool) {
+        self.subject = subject;
+        self.hud = hud;
+        self.lens = Lens::Free;
+        self.seed_free(pose, craft);
+        self.cuts = self.cuts.wrapping_add(1);
+    }
+
     /// The free lens's eye relative to the craft, and its yaw, pitch and roll, once seeded.
     #[must_use]
     pub fn free_pose(&self) -> Option<(Vec3, f32, f32, f32)> {
@@ -1052,6 +1062,36 @@ impl Race {
             fov_deg: Some(authored),
             shape,
         }
+    }
+
+    /// Reopens a saved photo in the mode that is open: the free lens at `pose`, the camera the
+    /// shot was drawn from, about the live craft nearest `craft` (where the shot's framed craft
+    /// stood; the mode's own craft with none), with the HUD row at `hud`. TRIANGLE returns here.
+    pub fn photo_restore(&mut self, pose: CameraOverride, craft: Option<Vec3>, hud: bool) {
+        let Some(own) = self.view.photo.as_ref().map(Photo::subject) else {
+            return;
+        };
+        let ships = &self.core.sim.world.ships;
+        let at = |slot: usize| ships[slot].physics.body.position;
+        let subject = craft
+            .and_then(|craft| {
+                self.core
+                    .sim
+                    .spectator_subjects()
+                    .iter()
+                    .map(|live| live.slot)
+                    .min_by(|&a, &b| {
+                        at(a)
+                            .distance_squared(craft)
+                            .total_cmp(&at(b).distance_squared(craft))
+                    })
+            })
+            .unwrap_or(own);
+        let position = at(subject);
+        if let Some(photo) = self.view.photo.as_mut() {
+            photo.restore_shot(subject, position, pose, hud);
+        }
+        self.photo_pose();
     }
 
     /// Offers the blur and rewind rows to the mode that is open (`Photo::offering`).

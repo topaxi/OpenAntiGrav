@@ -10,6 +10,10 @@
 //! player must not hear; they are drained, and the caller rebuilds the continuous voices from
 //! the target's state (`Audio::rebuild_race_sfx` in `oag-sound`).
 //!
+//! A photo's open is the exception ([`Viewer::drawn_whole`]): it runs every tick from 0, since
+//! an engine plume or a hull shake remembers more than those 60
+//! (`docs/ui/replays.md`, "A screenshot opens the viewer").
+//!
 //! **Nothing here writes a record or a ghost**, and nothing in a race watched this way can: the
 //! race on screen stops recording before it is handed over ([`Viewer::begin`]).
 //!
@@ -28,6 +32,10 @@ use crate::timeline::{OpenError, Pass, Timeline};
 
 /// Ticks drawn but silent before a seek's target, so the view has settled there.
 pub const PRE_ROLL: u64 = 60;
+
+/// How long one frame tick of a run-up ([`Viewer::drawn_whole`]) steps the race before it hands
+/// the frame back: most of a 60 Hz tick, so the screen and the way out stay live.
+const RUN_UP_SLICE: std::time::Duration = std::time::Duration::from_millis(12);
 
 /// How far the skip buttons jump, in ticks (five seconds).
 pub const SKIP: u64 = 300;
@@ -82,6 +90,13 @@ pub struct Viewer {
     start: Option<u64>,
     /// Whether playback stays paused on [`Self::start`] (a screenshot's tick).
     hold: bool,
+    /// Whether the way to [`Self::start`] is drawn from tick 0 ([`Self::drawn_whole`]).
+    whole: bool,
+    /// How long one frame tick of that run steps for ([`RUN_UP_SLICE`]).
+    slice: std::time::Duration,
+    /// When that run began, while it is under way and the race on screen is between tick 0 and
+    /// the start tick.
+    running_up: Option<web_time::Instant>,
 }
 
 impl Viewer {
@@ -109,6 +124,9 @@ impl Viewer {
             started: false,
             start: None,
             hold: false,
+            whole: false,
+            slice: RUN_UP_SLICE,
+            running_up: None,
         })
     }
 
@@ -121,6 +139,23 @@ impl Viewer {
         self.start = Some(tick);
         self.playing = false;
         self.hold = true;
+        self
+    }
+
+    /// Reaches the start tick by running the race on screen through every tick from 0, a slice a
+    /// frame tick, instead of restoring a keyframe [`PRE_ROLL`] ticks short of it: what only the
+    /// picture holds (engine plumes, trails, particles, shake) is then what the recorded run had
+    /// there. It reports [`State::Opening`] meanwhile and cannot be sought.
+    #[must_use]
+    pub fn drawn_whole(mut self) -> Self {
+        self.whole = true;
+        self
+    }
+
+    /// A run-up of one tick a frame tick, for a test to stand in the middle of one.
+    #[cfg(test)]
+    pub(crate) fn one_tick_a_slice(mut self) -> Self {
+        self.slice = std::time::Duration::ZERO;
         self
     }
 
@@ -294,15 +329,30 @@ impl Viewer {
             let wanted = self.start.unwrap_or(0).min(self.ticks());
             // A start tick waits for the pass to reach it; a pass that ended short of it
             // opens on the last tick that agrees.
+            if self.whole && !self.run_up(race, wanted.min(built)) {
+                return Moved::Still;
+            }
             if built < wanted && self.timeline.pass() == Pass::Running {
                 return Moved::Still;
+            }
+            let ran = self.whole && self.at == wanted;
+            if let Some(began) = self.running_up.take() {
+                log::debug!(
+                    "replay viewer: ran {} ticks from the start in {:.2?}",
+                    self.at,
+                    began.elapsed()
+                );
             }
             self.started = true;
             // A press of play while the pass was still building must not leave it playing.
             if self.hold {
                 self.playing = false;
             }
-            return self.seek(race, wanted);
+            return if ran {
+                Moved::Seeked
+            } else {
+                self.seek(race, wanted)
+            };
         }
         if !self.playing {
             return Moved::Still;
@@ -322,6 +372,31 @@ impl Viewer {
         } else {
             Moved::Still
         }
+    }
+
+    /// A slice of the run from tick 0 towards `to`, which the opening pass has built; `true`
+    /// once the race on screen stands there.
+    fn run_up(&mut self, race: &mut Race, to: u64) -> bool {
+        if self.running_up.is_none() {
+            self.seek(race, 0);
+            self.running_up = Some(web_time::Instant::now());
+        }
+        let began = web_time::Instant::now();
+        while self.at < to {
+            self.advance_silently(race);
+            if began.elapsed() >= self.slice {
+                break;
+            }
+        }
+        self.at >= to
+    }
+
+    /// [`Self::advance`] whose cues are dropped: the tick being replayed already sounded once.
+    fn advance_silently(&mut self, race: &mut Race) {
+        self.advance(race);
+        drop(race.core.sim.drain_cues());
+        drop(race.core.sim.drain_announcements());
+        drop(race.core.sim.drain_class_announcements());
     }
 
     /// One drawn tick forward, if the pass has built it and the recording has it.
@@ -367,6 +442,9 @@ impl Viewer {
     /// Jumps the playhead to `tick` (held inside what is built): the keyframe at or before the
     /// 60 ticks before it, then those ticks drawn and silent.
     pub fn seek(&mut self, race: &mut Race, tick: u64) -> Moved {
+        if self.running_up.is_some() {
+            return Moved::Still;
+        }
         let Some(built) = self.timeline.prefix() else {
             return Moved::Still;
         };
@@ -384,12 +462,7 @@ impl Viewer {
         race.restore_for_viewing(&self.timeline.probe().core.sim);
         self.at = self.timeline.tick();
         while self.at < target {
-            self.advance(race);
-            // The tick being replayed already sounded once, and a seek is silent up to its
-            // target.
-            drop(race.core.sim.drain_cues());
-            drop(race.core.sim.drain_announcements());
-            drop(race.core.sim.drain_class_announcements());
+            self.advance_silently(race);
         }
         if wanted > target {
             self.at = wanted;

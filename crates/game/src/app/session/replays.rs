@@ -20,6 +20,7 @@ use crate::app::race_stage::auto_replay::Recorded;
 use crate::app::race_stage::drawn_half::Next;
 use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::run_context::{Origin, RunContext};
+use crate::app::session::shot_open::ShotMark;
 use crate::app::stage::Stage;
 
 use super::{Session, Shell};
@@ -173,9 +174,9 @@ pub(crate) struct Watching {
         oag_raceplay::ViewSetup,
         oag_raceplay::extensions::Prepared,
     )>,
-    /// The tick and state hash of the screenshot this recording was cut from: the viewer opens
-    /// paused on that tick (`session::shot_open`).
-    pub(crate) shot: Option<(u64, u64)>,
+    /// The screenshot this recording was cut from: the viewer opens paused on its tick
+    /// (`session::shot_open`).
+    pub(crate) shot: Option<ShotMark>,
     /// Whether the file was dropped on the window or named on the command line rather than
     /// picked from the REPLAYS list: leaving the viewer returns to the main menu.
     pub(crate) dropped: bool,
@@ -202,9 +203,9 @@ pub(crate) struct Active {
     /// The playhead was moved by a trigger or the right stick on the last tick, so the sound is
     /// rebuilt when it stops rather than on every frame of the scrub.
     scrubbing: bool,
-    /// The tick and state hash of the screenshot the viewer was opened from, until the first
-    /// time the race stands on that tick and the hash has been compared.
-    pub(crate) shot: Option<(u64, u64)>,
+    /// The screenshot the viewer was opened from, until the first time the race stands on its
+    /// tick: the hash is compared and a photo opens photo mode.
+    pub(crate) shot: Option<ShotMark>,
     /// Whether the viewer was opened from a screenshot, which leaving it returns to the main
     /// menu from rather than to the REPLAYS page.
     pub(crate) from_shot: bool,
@@ -233,6 +234,7 @@ impl Active {
             at: viewer.at(),
             ticks: viewer.ticks(),
             built,
+            opening: viewer.opening(),
             playing: viewer.playing(),
             speed: viewer.speed(),
             // The banner names the last second that agreed, the end of what can be played.
@@ -314,8 +316,10 @@ pub(crate) fn open_viewer(
             mods_differ.as_deref(),
         )
     })?;
-    let viewer = match (shot, resume) {
-        (Some((tick, _)), _) => viewer.starting_at(tick),
+    let viewer = match (&shot, resume) {
+        // A photo's picture is the whole run's: plumes and shake outlast a seek's pre-roll.
+        (Some(mark), _) if mark.photo.is_some() => viewer.starting_at(mark.tick).drawn_whole(),
+        (Some(mark), _) => viewer.starting_at(mark.tick),
         (None, Some(tick)) => viewer.resuming_at(tick),
         (None, None) => viewer,
     };
@@ -332,8 +336,8 @@ pub(crate) fn open_viewer(
         pose_view: false,
         hud: true,
         scrubbing: false,
-        shot,
         from_shot: shot.is_some() || dropped,
+        shot,
         mods_differ,
         chrome_hidden: false,
         idle: 0,
@@ -971,13 +975,10 @@ impl Session {
         let normal = viewer.speed() == 16;
         // A screenshot's viewer standing on the shot's tick for the first time: the race on
         // screen is compared with the hash the shot was taken at.
-        let reached = match active.shot {
-            Some((tick, hash)) if moved == Moved::Seeked && at == tick => {
-                active.shot = None;
-                Some((stage.race.core.sim.state_hash(), hash))
-            }
-            _ => None,
-        };
+        let reached = active
+            .shot
+            .take_if(|mark| moved == Moved::Seeked && at == mark.tick)
+            .map(|mark| (stage.race.core.sim.state_hash(), mark));
         match moved {
             // The race at its own speed sounds as a race does; at any other speed the effects
             // are muted, and back at 1X they are rebuilt (`crate::sound::viewer_step`).
@@ -1011,8 +1012,11 @@ impl Session {
             active.muted = false;
             crate::sound::rebuild(&mut self.audio, &mut stage.race, at);
         }
-        if let Some((found, shot)) = reached {
-            self.shot_reached(found, shot);
+        if let Some((found, mark)) = reached {
+            self.shot_reached(found, mark.hash);
+            if let Some(photo) = mark.photo {
+                self.open_photo_on_shot(*photo);
+            }
         }
     }
 

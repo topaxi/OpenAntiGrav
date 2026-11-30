@@ -384,8 +384,8 @@ shot's tick, so it goes through the viewer above and nothing new draws the race
 (`session::shot_open`, `replays::open_viewer`; `oag_raceplay::viewer::Viewer::starting_at`).
 
 - **Where it opens: paused on the shot's last tick, state `ended`.** The stream stops at the shot,
-  so the picture on screen is the shot's frame (the HUD, the craft and the camera are the race's at
-  that tick; the viewer's chips and bar are over it). The "END OF REPLAY" banner is not drawn on
+  so the race on screen is the shot's frame. A shot with no `[camera]` (a `--race --screenshot`) stays
+  in the viewer, drawn from the race's camera with the viewer's chips and bar over it. The "END OF REPLAY" banner is not drawn on
   that tick, since it would cover the picture the player came for; it is drawn once the playhead
   has moved. Until the opening pass has built that far (about a second of a 700-tick shot, longer
   for a long run) the viewer says OPENING REPLAY. CROSS or a click on PLAY plays the race from tick
@@ -397,9 +397,30 @@ shot's tick, so it goes through the viewer above and nothing new draws the race
   (another title, a header that cannot be rebuilt, modules by name, a file that will not read).
   The REPLAYS page stays the way to browse the files in `replays/`. Checked in
   `a_dropped_screenshot_opens_the_viewer_on_its_tick_...` (a `.oagr` cut from the shot's stream).
+- **A photo (a shot with a `[camera]`) opens photo mode there** (maintainer's request, 2026-11-30):
+  the viewer goes on to [photo mode](photo-mode.md) the first time it stands on
+  the shot's tick. The free lens is seeded from the shot's eye, look, roll, field and shear (Pure's chase
+  view included), about the live craft nearest `[craft]`'s position; the HUD row is `[shot] hud` (off,
+  the mode's own opening, where the shot does not say); `[picture]`'s exposure, saturation, speed blur
+  and depth of field are set. TRIANGLE returns to the shot's camera. CIRCLE leaves for the viewer,
+  again for the main menu. Where the mode is not offered (a split screen, POSE VIEW) the viewer stays.
+- **A photo's open runs the race from tick 0** (`oag_raceplay::viewer::Viewer::drawn_whole`), not from
+  a keyframe near the shot: the race on screen steps every tick up to the shot, silent, in slices of
+  12 ms a frame behind OPENING REPLAY, with the playhead moving on the bar. A seek, a play and the way
+  into photo mode do nothing meanwhile; CIRCLE and EXIT leave. A viewer seek draws only the 60 ticks
+  before its target ([above](#the-viewer)), and an engine plume (Pulse, Pure) and HD's
+  [hull shake](../ghidra/functions/ps3-hdfury-eu/hull-shake.md) phase have a longer memory: opened
+  that way, a photo with the craft in frame at tick 402 differed from the shot by more than 8 levels
+  on 41,339 (Pulse) and 27,902 (Pure) of 1,175,040 pixels. Run from 0 (2026-11-30, the same shot
+  taken again in the reopened mode, `target/release`): Pulse 13 at tick 402 and 22 at tick 6002, HD 20
+  and 4. The run itself took 6.5 ms (Pulse) and 4.5 ms (HD) for 402 ticks, 116 ms (Pulse) and
+  151 ms (HD) for 6002, headless, load average 10 to 16; at about 20 to 25 us a tick, an hour-long
+  race would be some 5 s of it (extrapolated, not run). A phone and the web were not measured.
 - **The way in, on the command line:** `oag-game --replay-png FILE.png [DISC]` starts the game
-  and opens the file as soon as the main menu is up (the disc is found as for any run; the flag
-  refuses `--race`, `--screenshot`, `--from-png`). `--from-png` stays the headless re-render.
+  with no boot movie and no intro screen (the logos, language and title screens: the menus open on the
+  first frame, as `--demo`'s do, and the intro movies are not read) and opens the file as soon as the
+  main menu is up (the disc is found as for any run; the flag
+  refuses `--race`, `--screenshot`, `--from-png`). A refused file leaves that main menu with its reason. `--from-png` stays the headless re-render.
 - **The way in, on the window:** dropping the file on the window while the **main menu** (the
   front end's top page, nothing over it) or an **attract demo** (not a wallpaper, which ignores
   input) is up. A demo is left as any input leaves it, then the viewer loads. A drop anywhere else
@@ -429,6 +450,17 @@ shot's tick, so it goes through the viewer above and nothing new draws the race
   drop mid-race; a drop in a `--demo` ends the demo and opens the viewer. Viewer unit tests:
   `tests::viewer::a_viewer_started_at_a_tick_opens_paused_there` and
   `..._started_at_the_end_...`.
+- **A photo reopened, evidence** (2026-11-30): `photo_mode_ground_truth::replay_png`, Pulse PSP EU and
+  Pure PSP EU's sheared chase view: photo mode opens with no `stage=frontend` line, a shot taken there
+  records the original's tick, hash, HUD row and `[camera]` (1e-3), and differs from `--from-png`'s
+  redraw by more than 8 levels on 1 (Pulse) and 5 (Pure) pixels (the shots flown off the craft), and from
+  a shot of the chase view, craft and plume in frame, on 2 and 25. The
+  HUD-on photo and a drop on the main menu open the same way. HD (a race box Time Trial) and 2048 (the
+  same) were opened by hand and the camera matches; HD's and 2048's exposure differs from the original
+  frame by frame, as it does between any two draws. 2048's own campaign event is refused at tick zero
+  (the table above). Headless wall time to the shot, `target/debug`, load average 30 to 43, five runs
+  each: the old build fed Start and Cross every frame, Pulse 2.1 to 3.1 s and Pure 1.5 to 1.8 s; this
+  build with no input, 2.1 to 3.0 s and 1.5 to 1.7 s. With no input the old build never left the front end.
 - **Fixed on the way:** a `--race --screenshot` shot's header carried neither the opponent driver
   it flew (`[options] ai`) nor the circuit the load had chosen, so a viewer that rebuilt the race
   by the session's loader flew this project's driver and desynced at the first stored hash (tick

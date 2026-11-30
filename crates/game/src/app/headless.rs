@@ -801,6 +801,7 @@ pub(crate) fn race_launch(
                         .transpose()
                         .map_err(|why| anyhow::anyhow!("--picture: {why}"))?,
                     blurred,
+                    no_hud: cli.capture_view.no_hud,
                 },
                 gpu,
                 give: give_weapon(cli.give())?,

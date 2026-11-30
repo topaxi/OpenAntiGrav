@@ -74,6 +74,21 @@ fn picture_lines(meta: &shot_meta::Meta, cli: &mut Cli) -> Vec<String> {
     vec![format!("picture controls applied: {}", picture.to_flag())]
 }
 
+/// Whether the re-render draws the HUD, and the line that says so for a shot that took it off
+/// or does not say.
+fn hud_line(meta: &shot_meta::Meta, cli: &mut Cli) -> Option<&'static str> {
+    match meta.shot.hud {
+        Some(false) => {
+            cli.capture_view.no_hud = true;
+            Some("the shot was taken with the HUD off, so it is drawn without it")
+        }
+        None if meta.shot.source == "photo mode" => {
+            Some("no HUD row recorded: the shot predates it, so the HUD is drawn")
+        }
+        Some(true) | None => None,
+    }
+}
+
 /// The motion blur the shot was averaged from, when it was one, and the line that says what the
 /// re-render does about it. A track blur needs the camera it rode the craft with
 /// (`[camera.mount]`): a shot that predates the key is drawn as the one frame, and says so.
@@ -198,7 +213,12 @@ pub(crate) fn prepare(
         cli.capture_view.camera_shape = camera.shape.map(|shape| shot_meta::list(&shape));
     }
     let (blurred, blur_line) = blurred_of(&meta);
-    for line in picture_lines(&meta, cli).into_iter().chain(blur_line) {
+    let hud = hud_line(&meta, cli).map(str::to_string);
+    for line in picture_lines(&meta, cli)
+        .into_iter()
+        .chain(blur_line)
+        .chain(hud)
+    {
         println!("from-png: {line}");
     }
     println!(
@@ -316,6 +336,30 @@ mod tests {
         );
         draw_as_the_photo_was(&shot_meta::Meta::default(), &mut cli);
         assert_eq!(cli.render.render_scale, Some(100), "no text, no change");
+    }
+
+    #[test]
+    fn a_shot_taken_with_the_hud_off_is_drawn_without_it() {
+        let hud = |hud| shot_meta::Meta {
+            shot: shot_meta::Shot {
+                source: "photo mode".to_string(),
+                hud,
+                ..shot_meta::Shot::default()
+            },
+            ..shot_meta::Meta::default()
+        };
+        let drawn_without = |meta: &shot_meta::Meta| {
+            let mut cli = Cli::try_parse_from(["oag-game"]).expect("parses");
+            let line = hud_line(meta, &mut cli);
+            (cli.capture_view.no_hud, line)
+        };
+        assert!(drawn_without(&hud(Some(false))).0);
+        assert!(!drawn_without(&hud(Some(true))).0);
+        let (off, line) = drawn_without(&hud(None));
+        assert!(!off && line.is_some_and(|line| line.contains("predates")));
+        let text = hud(Some(false)).to_text();
+        let back = shot_meta::Meta::from_text(&text).expect("reads");
+        assert_eq!(back.shot.hud, Some(false), "{text}");
     }
 
     #[test]

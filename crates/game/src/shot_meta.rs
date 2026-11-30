@@ -73,6 +73,10 @@ pub struct Shot {
     pub width: u32,
     /// See [`Self::width`].
     pub height: u32,
+    /// Whether the HUD is in the picture, as photo mode's HUD row had it (or `--no-hud`). A
+    /// shot that does not say was drawn with it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hud: Option<bool>,
     /// How the frame was taken (`photo mode`, `screenshot`, `drive script`).
     pub source: String,
     /// Whether the `oaGs` chunk carries the input stream; when not, the text says why.
@@ -383,6 +387,13 @@ impl Picture {
     #[must_use]
     pub fn effects(&self) -> Effects {
         let mut effects = Effects::new();
+        self.apply(&mut effects);
+        effects
+    }
+
+    /// Sets these controls on `effects`, leaving the rows a picture does not hold (the rewind,
+    /// the motion blur) as they are.
+    pub fn apply(&self, effects: &mut Effects) {
         effects.set(Row::Exposure, self.exposure);
         effects.set(Row::Saturation, self.saturation);
         effects.set(Row::SpeedBlur, self.speed_blur);
@@ -394,7 +405,6 @@ impl Picture {
             );
             effects.set(Row::Focus, self.focus.unwrap_or(Effects::FOCUS_OPENS));
         }
-        effects
     }
 
     /// The controls the shot's frames are drawn with: [`Self::effects`] and the motion blur the
@@ -488,6 +498,7 @@ pub fn flags(
     camera: Option<&Camera>,
     craft: Option<&Craft>,
     picture: Option<&Picture>,
+    hud: Option<bool>,
     size: (u32, u32),
 ) -> Vec<String> {
     let mut flags: Vec<String> = ["--race", "--no-audio", "--track", &race.track]
@@ -528,6 +539,9 @@ pub fn flags(
     }
     if let Some(picture) = picture {
         flags.extend(["--picture".to_string(), picture.to_flag()]);
+    }
+    if hud == Some(false) {
+        flags.push("--no-hud".to_string());
     }
     flags.extend(["--size".to_string(), format!("{}x{}", size.0, size.1)]);
     flags
@@ -609,6 +623,8 @@ pub struct Context {
     pub render: Option<toml::Table>,
     /// The picture controls to draw the frame with and to record (`--picture`).
     pub picture: Option<Picture>,
+    /// Draw no HUD, track panel or results board, and record that (`--no-hud`).
+    pub no_hud: bool,
     /// A motion blur shot being made again (`--from-png`): the frames it was averaged from.
     pub blurred: Option<Blurred>,
 }

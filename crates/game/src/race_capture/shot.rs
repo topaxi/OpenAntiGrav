@@ -146,6 +146,7 @@ impl Facts {
                 width: size.0,
                 height: size.1,
                 source: "screenshot".to_string(),
+                hud: self.context.no_hud.then_some(false),
                 stream: record.is_some(),
                 no_stream_because: if record.is_some() {
                     String::new()
