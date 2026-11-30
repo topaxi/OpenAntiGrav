@@ -288,3 +288,15 @@ fn the_race_manager_turns_the_card_to_its_mode_page_and_it_slides_two_hundred_an
         screen.card_offset()
     );
 }
+
+#[test]
+fn a_card_set_after_the_race_managers_stage_opens_on_its_mode_page() {
+    let mut screen = screen();
+    screen.set_load_stage(4);
+    screen.set_card(
+        oag_ui::frontend::LaunchedCard::new(event(), 0),
+        Some(&tips()),
+        7,
+    );
+    assert!(screen.card_on_mode_page());
+}

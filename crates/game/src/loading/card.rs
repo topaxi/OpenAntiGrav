@@ -160,9 +160,14 @@ impl Screen {
         }
     }
 
-    /// Puts the launched event's card behind the screen's box. `draw` seeds the tip pick.
+    /// Puts the launched event's card behind the screen's box. `draw` seeds the tip pick. A
+    /// card set after the race manager's stage was reported opens on its mode page.
     pub fn set_card(&mut self, card: LaunchedCard, tips: Option<&GameTipSet>, draw: u64) {
-        self.card = Some(CardBackdrop::new(card, tips, draw));
+        let mut card = CardBackdrop::new(card, tips, draw);
+        if self.fill.as_ref().is_some_and(|fill| fill.stages_done()) {
+            card.show_mode_page();
+        }
+        self.card = Some(card);
     }
 
     /// Whether a card is behind the box.

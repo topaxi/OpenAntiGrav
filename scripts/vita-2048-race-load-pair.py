@@ -12,7 +12,7 @@ the shared `data/reference/compare-page` from a worktree (`docs/tools/compare-pa
 
 Ours is `--loading-screen 0/1 --loading-step race --loading-card '2048 - Event 2' --loading-stage S --ticks T`: `T` is the
 screen's age at 60 Hz, `S` the load stage (4 turns the card to its mode page). Each phase's `T` is the tick whose meter
-reads the original's percentage.
+reads the original's percentage. `--loading-draw` is the seed whose tip pick is the missile tip the original showed.
 """
 import argparse
 import importlib.util
@@ -34,9 +34,11 @@ PHASES = (
     ("race-load-late", "Race load, held at 98 %", 98, 4, 6000),
 )
 CARD = "2048 - Event 2"
-NOTE = ("Ours draws no blurred campaign map behind the card (a launch has none in this build), the header's second line is "
-        "the front end's own card text (RACE, where the original reads OFFENSIVE WEAPONS ONLY), the tip is a seeded draw "
-        "(the original's was the missile tip), and the meter's breathing phase differs.")
+#: The seed that picks `GameTip_Pick`'s row 21, the missile tip of the original's frame, off Event 2's list.
+TIP_DRAW = 26
+NOTE = ("Ours draws no blurred campaign map behind the card (a launch has none in this build), the tip's seed is chosen to "
+        "match the original's own random draw, the pass objective page follows each side's save, and the meter's breathing "
+        "phase differs.")
 
 
 def load_rerender():
@@ -48,7 +50,7 @@ def load_rerender():
 
 def pair_record(plat, title, stage, ticks):
     flags = ce.ours_flags(plat) + ["--loading-screen", "0/1", "--loading-step", "race", "--loading-card", CARD,
-                                   "--loading-stage", str(stage), "--ticks", str(ticks)]
+                                   "--loading-stage", str(stage), "--ticks", str(ticks), "--loading-draw", str(TIP_DRAW)]
     return {
         "profile": "2048", "profile_sha": plat["profile_sha"], "output": list(plat["output"]), "kind": "loading",
         "original": {
