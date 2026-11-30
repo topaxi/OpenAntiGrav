@@ -297,10 +297,10 @@ fn a_saved_photo_is_reopened_on_its_own_camera_craft_and_hud_row() {
         "the picture is not the shot's: {drawn:?} against {:?}",
         shot.view()
     );
-    let fov = race
-        .view
-        .vertical_fov(&race.core, 1.5, oag_display::display::Fov::AUTHORED);
-    assert!((fov - 55f32.to_radians()).abs() < 1e-4, "{fov}");
+    assert_eq!(
+        race.photo_camera().and_then(|pose| pose.fov_deg),
+        Some(55.0)
+    );
     race.photo_step(Pad {
         reset: true,
         ..Pad::default()
