@@ -153,8 +153,10 @@ later either. The rocket moves to `from + v * dt` (the sweep's end equals the pr
   a Plasma probe. The Missile's and Shuriken's arms are on [open-air-arms.md](open-air-arms.md).
 - Not wired: HD re-pins the Rocket to class speed through `0.2777` (222.16 units/s on Venom) where
   `oag_weapons` divides by `3.6` (222.22).
-- An opponent's box, and the travel sweep's own box meeting (the sweeps `0x124448` and `0x1202d8`
-  return `0x7f` off the box and off nothing alike).
+- The travel sweep's own box meeting (the sweeps `0x124448` and `0x1202d8` return `0x7f` off the
+  box and off nothing alike). An opponent's box was not captured: it is wired from the static read
+  above that the query skips no collider (confidence **75**: whether another craft's collider passes
+  the `+0x74` filter was not read).
 
 ## Names
 
@@ -170,5 +172,6 @@ Pulse: applies, measured. Pure: applies, differs in consequence
 ([psp-pure-usa/own-craft-box.md](../psp-pure-usa/own-craft-box.md)). 2048 and Omega: **differs**,
 the box is absent from their query ([vita-2048-eu-v104/own-craft-box.md](../vita-2048-eu-v104/own-craft-box.md),
 [ps4-omega-eu/own-craft-box.md](../ps4-omega-eu/own-craft-box.md)), although HD is 2048's engine
-lineage. HD's `6.0` Missile and Plasma probes and its Rocket arm are wired for HD alone; Omega's
-`Plasma_Update` reads `6.0` too ([plasma.md](plasma.md)), **checked, applies, not wired**.
+lineage. HD's `6.0` probes and its Rocket arm are wired on Omega and 2048 too, each read on its own
+update ([projectile-floor-arms.md](projectile-floor-arms.md#omega-and-2048)): **ported**. The box
+itself stays absent from their query, so no craft's box answers there.

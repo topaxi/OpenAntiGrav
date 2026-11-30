@@ -7,8 +7,8 @@
 use super::{
     FALL_ACCELERATION, FlightLaws, FloorArms, Impact, KMH_PER_UNIT_PER_SECOND, LaunchScale,
     MAX_FLIGHT_SECONDS, MAX_PROJECTILES, OwnCraftProbe, PlasmaFall, Projectile, Projectiles,
-    RIDE_HEIGHT, RocketOpenAir, SweepHit, TriggerRadii, cannon, disruptor, launch_normal, mine,
-    missile, nearest_hit, nearest_hull, own_box_blocks, plasma, rocket, shuriken,
+    RIDE_HEIGHT, RocketOpenAir, SweepHit, TriggerRadii, any_box_blocks, cannon, disruptor,
+    launch_normal, mine, missile, nearest_hit, nearest_hull, plasma, rocket, shuriken,
 };
 use crate::Craft;
 use oag_core::math::Vec3;
@@ -32,7 +32,7 @@ impl Projectiles {
     /// original's collision code `4`, taken before the surface class.
     ///
     /// `laws` is how the title's weapons probe and write their velocity on a floor and in
-    /// open air ([`FlightLaws`]; a bare [`FloorArms`] converts). `own_craft` is how the first probes treat the firing craft
+    /// open air ([`FlightLaws`]; a bare [`FloorArms`] converts). `own_craft` is how a probe treats a craft's box
     /// ([`OwnCraftProbe`]). `plasma_release` is how fast a Plasma bolt leaves the node
     /// ([`LaunchScale`]).
     // One table block per weapon that flies at an authored speed, plus the cage and
@@ -164,11 +164,19 @@ impl Projectiles {
             // separately agree (see [`missile::SPEED_RAMP_SECONDS`]). No launch
             // floor for the Plasma: that `vmax_s` is `Missile_Init`'s.
             let pinned_kmh = if guided {
+                // HD's, Omega's and 2048's `Missile_Update` add `dt` to the age first, so
+                // their speed step reads the ramp after this tick
+                // (`docs/ghidra/functions/ps3-hdfury-eu/open-air-arms.md`, "The speed step").
+                let ramp_age = if floor_arms == FloorArms::ParallelToFloor {
+                    age + dt
+                } else {
+                    age
+                };
                 missile.and_then(|stats| {
                     Some(missile::speed_kmh(
                         projectile.launch_speed_kmh,
                         stats.speed_for_named(class)?,
-                        age,
+                        ramp_age,
                     ))
                 })
             } else if kind == Weapon::Plasma {
@@ -264,22 +272,14 @@ impl Projectiles {
                     None,
                     false,
                 );
-                // The firing craft's own box hides the track from a probe that crosses it
-                // first: the original's code `0x7f`, as open air. The cage below still asks about
-                // the full segment's end, as the original does.
-                let blocked = matches!(
-                    own_craft,
-                    OwnCraftProbe::CraftBox | OwnCraftProbe::CraftBoxHolds
-                ) && ships.get(projectile.owner as usize).is_some_and(|ship| {
-                    ship.active()
-                        && own_box_blocks(
-                            &ship.physics().body,
-                            &ship.dimensions(),
-                            to,
-                            segment_end,
-                            mesh.map(|hit| hit.distance),
-                        )
-                });
+                // A craft's box, the firer's or another's, hides the track from a probe that
+                // crosses it first: the original's code `0x7f`, as open air. The cage below
+                // still asks about the full segment's end, as the original does.
+                let blocked =
+                    matches!(
+                        own_craft,
+                        OwnCraftProbe::CraftBox | OwnCraftProbe::CraftBoxHolds
+                    ) && any_box_blocks(ships, to, segment_end, mesh.map(|hit| hit.distance));
                 held = blocked && own_craft == OwnCraftProbe::CraftBoxHolds;
                 if blocked { None } else { mesh }
             };
@@ -610,6 +610,18 @@ impl Projectiles {
                     dt,
                     missile::speed_units_guided(speed_kmh),
                 );
+            }
+
+            // The speed step: HD's, Omega's and 2048's `Missile_Update` end every arm by
+            // rescaling the velocity to the ramp, the open-air fall included, so a Missile
+            // over a gap still climbs to its class speed (same page, "The speed step").
+            if guided
+                && floor_arms == FloorArms::ParallelToFloor
+                && let Some(kmh) = pinned_kmh
+                && projectile.velocity.length_squared() > 0.0
+            {
+                projectile.velocity =
+                    projectile.velocity.normalize() * (kmh * missile::SPEED_STEP_UNITS_PER_KMH);
             }
 
             impacts[index] = expire(projectile, kind, guided, dt);

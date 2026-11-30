@@ -396,7 +396,7 @@ Pulse `07` and `10`: rockets that "expired" at their five seconds went from 14 a
 longest flight from 299 ticks to 107 and 156.
 
 **Still different, not wired here:** the Missile's MAX_BOUNCES wall end (`blast: true`, while its
-cage end spends none), an opponent's box, and the travel sweep's own box meeting.
+cage end spends none) and the travel sweep's own box meeting.
 
 ### Wired: the floor arms (2026-11-12, lane `pulse-floor-arms`)
 
@@ -467,8 +467,8 @@ outside it; the mag-strip roll) and `projectile_cage_ground_truth::
 the_grid_craft_hides_the_floor_from_its_own_first_probes_on_pulse` (the grid craft's row 0 is
 `(-1, 0, 0)`, a Rocket 3 ahead falls, 6 ahead rides). **Not ported:** the 2,302-probe replay of 56
 captures (`scripts/psp-craft-box-replay.py`): the capture files were scratch and are gone, so only
-the page's records are a Rust test. Open: an opponent's box (75), the travel sweep's own box meeting
-(65), Pure by inheritance.
+the page's records are a Rust test. Open: the travel sweep's own box meeting (65), Pure by
+inheritance. An opponent's box is wired, "Any craft's box" below.
 
 ### The other titles (2026-11-13, lane `own-craft-box-other-titles`)
 
@@ -498,8 +498,9 @@ Wired: the table above, plus `Weapons::plasma_fall` (Pulse along the carried nor
 Omega and Pure world Y) and, under `ParallelToFloor`, the Plasma's speed ramp re-pinned after its
 fall. Tests: `crates/weapons/src/projectile/tests/floor_arms.rs`.
 
-Read and **not wired**: the 2048 and Omega Rocket does not fall in open air, and their probes reach
-`6.0`, both as HD's; HD's Missile runs its speed step after an open-air update too.
+Wired since: the 2048 and Omega Rocket does not fall in open air and their probes reach `6.0`, both
+as HD's ("The other titles" and "HD's box" below), and the Missile's speed step ("The Missile's speed
+step").
 
 ### HD's box and open-air Rocket (lane `hd-own-box`)
 
@@ -525,8 +526,51 @@ judge counts 3,707 Missile and 4,330 Plasma ticks on a floor against 3,872 and 4
 probe: the shorter probe loses the floor more often.
 
 **Lineage.** 2048 and Omega: the box **checked, differs** (absent from their query). Probe lengths
-(`6.0` for Rocket, Missile, Plasma) and the Rocket's open-air arm: **checked, applies, not wired**
-([projectile-floor-arms.md](../ghidra/functions/ps3-hdfury-eu/projectile-floor-arms.md#omega-and-2048)).
-Both keep Pulse's values, labelled chosen. Whether they build a Shuriken: 2048
+(`6.0` for Rocket, Missile, Plasma) and the Rocket's open-air arm: **ported**, each read on its own
+update ([projectile-floor-arms.md](../ghidra/functions/ps3-hdfury-eu/projectile-floor-arms.md#omega-and-2048)),
+tests `access.rs::omegas_and_2048s_flyers_probe_six_and_their_rocket_holds_in_open_air`.
+Whether they build a Shuriken: 2048
 **checked, applies, not wired** (55), Omega **checked, applies, not wired** (60), both by census
 ([open-air-arms.md](../ghidra/functions/ps3-hdfury-eu/open-air-arms.md#cross-title)).
+
+### The Missile's speed step (lane `projectile-cages`)
+
+HD's, Omega's and 2048's `Missile_Update` end every update by rescaling the velocity to the ramp at
+the age after the tick, times `0.2777` ([open-air-arms.md](../ghidra/functions/ps3-hdfury-eu/open-air-arms.md#the-speed-step),
+95 HD live, 90 the other two). So an unguided Missile in open air keeps its fallen heading but climbs
+from its launch speed to the class speed; Pulse's does not rescale there. Wired under
+`FloorArms::ParallelToFloor`; the Missile's ramp reads the age after the tick on those titles.
+Tests: `projectile/tests/hd_box.rs`.
+
+### Any craft's box (lane `projectile-cages`)
+
+The probe query skips no collider, so an opponent's box hides the track from a bolt that is not its
+own, as the firer's does: Pulse (75, [rocket-visuals.md](../ghidra/functions/psp-pulse-usa/rocket-visuals.md),
+"The own-craft box is a rotated frame"), Pure (84, skip index `-1`) and HD (the call passes no
+collider to skip, 75, static,
+[own-craft-box.md](../ghidra/functions/ps3-hdfury-eu/own-craft-box.md); only the firer's own box
+was captured). `projectile::any_box_blocks` asks every active craft, in Pulse and
+HD's flight and Pure's. 2048 and Omega: **checked, differs** (no box in their query). Test:
+`craft_box.rs::another_crafts_box_hides_the_track_as_the_firers_does`.
+
+
+### What the three changes do to a seven-craft field (lane `projectile-cages`)
+
+2048 `sol` and its Omega re-ship, VENOM Ace, slot 0 out, 12,000 ticks, each commit against the one
+before. **The direct effects are the laws above; the end-of-race numbers are not.**
+
+| Change | First differing update | Omega end shields | 2048 `sol` test |
+| --- | --- | --- | --- |
+| Omega, 2048 probes and Rocket air arm | Omega: a Rocket over open air keeps its vertical speed (it fell `50 dt`); 2048: a Missile finds no floor at `6.0` and falls | identical | 9334 to 8870 ticks |
+| Missile speed step | a guided Missile flies 0.34 % faster on its first update and hits the same craft on the same tick | one craft ends at 0.00 (56.14 before) | unchanged |
+| Any craft's box | none: bit-identical (no box in these titles' query) | identical | unchanged |
+
+Both moves are a small difference amplified by the race. After the changed hit one craft sits
+0.001 to 0.09 unit from where it did, and the field diverges from there. The Omega craft then meets
+a different race: about 27 points of Cannon rounds (a weapon neither change touches), a Missile, a
+Bomb and a Rocket. A control on the **unchanged** code moves the same numbers as far: shifting one
+craft 1 to 8 mm once gives `sol` either 9334 or 8870
+ticks, and the Omega craft's end shield anywhere from 20.29 to 100 over 28 runs. Over those runs
+the Omega field's mean end shield is 68.8 before and 69.5 after (20 runs, shifts at ticks 1000 to
+5000), with one craft destroyed in 28 runs after and none before, too few to tell apart. So one
+craft's end shield or this test's tick count in a single run is not evidence about a weapon law.

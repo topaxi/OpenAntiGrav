@@ -353,3 +353,73 @@ fn with_no_box_a_plasma_rides_from_its_first_update() {
     );
     assert!(boxed.y < -0.5, "Pulse's box: {boxed}");
 }
+
+/// The velocity a bolt leaves one update with when the box it probes through is not its
+/// firer's: the firer sits far off, another craft (active or not) where the box was.
+fn velocity_through_another_craft(
+    floor_arms: FloorArms,
+    own_craft: OwnCraftProbe,
+    active: bool,
+) -> Vec3 {
+    let mut ships = ships(&[
+        (true, Vec3::new(400.0, 1.0, 0.0)),
+        (active, Vec3::new(0.0, 1.0, 0.0)),
+    ]);
+    for ship in &mut ships {
+        ship.handling.dimensions = venom();
+    }
+    let heading = ships[1].physics.body.forward();
+    let mut projectiles = Projectiles::new();
+    projectiles.slots[0] = Projectile {
+        kind: Some(Weapon::Rocket),
+        owner: 0,
+        position: Vec3::new(0.0, 3.0, 0.0) + heading * 3.9,
+        // Zero, so the travel sweep covers nothing and never meets the other craft's hull.
+        velocity: Vec3::ZERO,
+        surface: Vec3::Y,
+        lifetime: MAX_FLIGHT_SECONDS - 0.1,
+        ..Projectile::default()
+    };
+    projectiles.advance(
+        DT,
+        &floor_at_y(0.0),
+        None,
+        &ships,
+        None,
+        None,
+        None,
+        TriggerRadii::default(),
+        "VENOM",
+        floor_arms,
+        own_craft,
+        LaunchScale::DisplayScaled,
+    );
+    projectiles.slots[0].velocity
+}
+
+/// The original's query skips no collider, so an opponent's box hides the track from a bolt
+/// that is not its own as the firer's does, on each title's arm
+/// (`docs/ghidra/functions/psp-pulse-usa/rocket-visuals.md`, "The own-craft box is a rotated
+/// frame").
+#[test]
+fn another_crafts_box_hides_the_track_as_the_firers_does() {
+    let pulse = FloorArms::SteerToRidePoint;
+    let falls = velocity_through_another_craft(pulse, OwnCraftProbe::CraftBox, true);
+    assert!(falls.y < -0.5, "Pulse's arm falls: {falls}");
+    let holds = velocity_through_another_craft(pulse, OwnCraftProbe::CraftBoxHolds, true);
+    assert_eq!(holds, Vec3::ZERO, "Pure's box hit runs no arm");
+    for (label, arms, probe, active) in [
+        ("no box in the query", pulse, OwnCraftProbe::NoBox, true),
+        ("an inactive craft", pulse, OwnCraftProbe::CraftBox, false),
+    ] {
+        let velocity = velocity_through_another_craft(arms, probe, active);
+        assert!(velocity.y.abs() < 0.5, "{label}: {velocity}");
+    }
+    // Pure's own flight function has its own box question: the bolt neither moves nor rides
+    // behind the box, and steers to the ride point without it.
+    let pure = FloorArms::LaunchNormal;
+    let held = velocity_through_another_craft(pure, OwnCraftProbe::CraftBoxHolds, true);
+    assert_eq!(held, Vec3::ZERO, "Pure's Rocket behind another craft's box");
+    let clear = velocity_through_another_craft(pure, OwnCraftProbe::CraftBoxHolds, false);
+    assert!(clear.length() > 0.5, "Pure's Rocket with no box: {clear}");
+}

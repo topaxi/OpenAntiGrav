@@ -76,9 +76,46 @@ what separates the first two rows. Four records (velocity before, velocity at th
 | 3 | (42.219, 0.459, -0.703) | (42.219, -1.208, -0.703) | 1/30 |
 | 3 | (64.517, -2.716, -1.075) | (64.517, -3.550, -1.075) | 1/60 |
 
-Wired: nothing to change. `oag_weapons::projectile` already drops an HD Missile on world Y; the
-record above is now pinned
+Wired: nothing to change in the fall. `oag_weapons::projectile` already drops an HD Missile on
+world Y (and rescales it, "The speed step"); the record above is now pinned
 (`projectile/tests/hd_box.rs`, `an_hd_missile_in_open_air_falls_on_world_y_as_recorded`).
+
+## The speed step
+
+`Missile_Update` ends every arm, the fall included, by rescaling the velocity to the ramp speed:
+`velocity = normalize(velocity) * ramp(age) * 0.2777`, the age already advanced by this update's
+`dt`, the ramp `launch_kmh * (1 - age) + class_kmh * age` under one second and the class speed
+after. Confidence **95** for HD (live); **90** for Omega and 2048 (decompile of each).
+
+Read off the three captures above (the same `+0x180` bytes of the missile at each probe and sweep
+call): the velocity `+0xb0` at an update's travel sweep is the fallen one, and the velocity at the
+next update's probe is it again, rescaled. The age word is `+0x54` (it rises by each update's `dt`)
+and the launch km/h is `+0x4c` (`202.69989`). Over **22** consecutive pairs, the largest direction
+change is `7e-9` and the largest speed error against `ramp(age) * 0.2777` is `1e-5` units/s; "no
+rescale" misses by at least `2.67`. `1.0 / 3.6` does not fit (the implied age is not the stored
+one).
+
+| Velocity at the sweep | Velocity at the next probe | Age read |
+| --- | --- | ---: |
+| (42.2004, -1.2192, -1.4468) | (61.7567, -1.7842, -2.1173) | 0.0333 |
+| (61.7567, -2.6175, -2.1173) | (64.4875, -2.7333, -2.2110) | 0.0500 |
+| (64.4875, -3.5666, -2.2110) | (67.2056, -3.7169, -2.3041) | 0.0667 |
+| (80.6500, -9.9104, -1.3435) | (83.2968, -10.2356, -1.3876) | 0.1667 |
+
+**Omega** (`Missile_Update` `0x01351930`) adds `dt` to the age (`+0x88`) before anything else,
+falls on `velocity.y` on `0xe`, and its common tail normalises `+0xf0` and multiplies by the ramp
+at that age (launch `+0x80`) times `0x3e8e2eb2` (`0.2777`). **2048** (`Missile_Update`
+`0x811f5ef6`): the same, age `+0x50`, launch `+0x48`, tail constant `0.2777`; its guidance arm
+writes `1.0 / 3.6` first and the tail rescales it. Read headless, read-only.
+
+The first update's velocity at the probe is `42.2275`, `0.75` times the launch ramp base over
+`3.6`: HD's Missile leaves at three quarters of its launch speed for one update (confidence **80**:
+the value read live on each first update, the write behind it not). This engine leaves
+at the full launch speed and is on the ramp from the first update either way; not wired, and the
+write that holds the `0.75` was not read.
+
+Wired: `oag_weapons::projectile::flight` under `FloorArms::ParallelToFloor` (HD, Omega, 2048);
+tests `projectile/tests/hd_box.rs`.
 
 ## HD builds no Shuriken
 

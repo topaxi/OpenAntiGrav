@@ -295,14 +295,16 @@ pub const TITLE: &Title = &Title {
         own_craft_box_hides_track: oag_title::pre_race::Sourced::measured(
             oag_title::weapons::OwnCraftBox::Absent,
         ),
-        // Pulse's, chosen: HD's lengths are wired for HD alone. This title's `Plasma_Update`
-        // reads `6.0` (`ps3-hdfury-eu/plasma.md`), not wired; the other lengths are unread.
-        surface_probe_lengths: oag_title::pre_race::Sourced::chosen(
-            oag_title::weapons::ProbeLengths::PULSE,
+        // This title's own Rocket, Plasma and Missile updates probe `6.0`
+        // (`ps3-hdfury-eu/projectile-floor-arms.md`, "Omega and 2048"). The Shuriken's `12.0`
+        // is HD's: this title builds no Shuriken.
+        surface_probe_lengths: oag_title::pre_race::Sourced::measured(
+            oag_title::weapons::ProbeLengths::HD,
         ),
-        // Pulse's, chosen: this title's `Rocket_Update` open-air arm is unread.
-        rocket_open_air: oag_title::pre_race::Sourced::chosen(
-            oag_title::weapons::RocketOpenAir::Falls,
+        // This title's own `Rocket_Update` does nothing on open air and turns parallel (same
+        // page).
+        rocket_open_air: oag_title::pre_race::Sourced::measured(
+            oag_title::weapons::RocketOpenAir::TurnsAlongNormal,
         ),
         // This title's own `PlasmaManager_Update` (`0x0135e140`):
         // `ps4-omega-eu/plasma.md`.

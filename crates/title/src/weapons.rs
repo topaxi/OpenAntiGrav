@@ -145,8 +145,8 @@ pub struct Weapons {
     /// class speed, from the first update (`docs/ghidra/functions/ps3-hdfury-eu/plasma.md`,
     /// "The Rocket's launch scale").
     pub rocket_launch_at_display_scale: crate::pre_race::Sourced<bool>,
-    /// Whether the firing craft's own box collider hides the track from a projectile's surface
-    /// probe, and what a probe that meets it does. See [`OwnCraftBox`].
+    /// Whether a craft's box collider (the firer's, or any other's) hides the track from a
+    /// projectile's surface probe, and what a probe that meets it does. See [`OwnCraftBox`].
     pub own_craft_box_hides_track: crate::pre_race::Sourced<OwnCraftBox>,
     /// How far each flyer's surface probe reaches. See [`ProbeLengths`].
     pub surface_probe_lengths: crate::pre_race::Sourced<ProbeLengths>,
@@ -290,9 +290,12 @@ impl ProbeLengths {
         shuriken: 12.0,
     };
     /// HD's Rocket, Missile and Plasma, `6.0` live
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/own-craft-box.md`, "Measured live"). The Shuriken's
-    /// `12.0` is read from its update, which never runs: HD builds no Shuriken
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/open-air-arms.md`, "HD builds no Shuriken").
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/own-craft-box.md`, "Measured live"), and Omega's
+    /// and 2048's, read off their own updates
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/projectile-floor-arms.md`, "Omega and 2048"). The
+    /// Shuriken's `12.0` is read from HD's update, which never runs: none of the three builds a
+    /// Shuriken (`docs/ghidra/functions/ps3-hdfury-eu/open-air-arms.md`, "HD builds no
+    /// Shuriken").
     pub const HD: Self = Self {
         rocket: 6.0,
         missile: 6.0,
@@ -322,11 +325,14 @@ pub enum RocketOpenAir {
     Falls,
     /// It does not fall: the velocity turns parallel to the carried normal at the class speed, as
     /// on a floor, and the normal is kept. HD's `Rocket_Update`
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/own-craft-box.md`, "The Rocket on `0x7f`").
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/own-craft-box.md`, "The Rocket on `0x7f`"), and
+    /// Omega's and 2048's
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/projectile-floor-arms.md`, "Omega and 2048").
     TurnsAlongNormal,
 }
 
-/// What the firing craft's own box does to its projectiles' surface probes.
+/// What a craft's box does to a projectile's surface probes. The query that reads it skips no
+/// collider, so every craft's box answers, the firer's included.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OwnCraftBox {
     /// The box hides the track from a probe that crosses it first and the probe reads as open

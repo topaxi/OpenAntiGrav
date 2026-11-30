@@ -67,7 +67,7 @@ pub mod repulser;
 mod rocket;
 pub mod shuriken;
 
-pub use geometry::{OwnCraftProbe, hull_radius, own_box_blocks};
+pub use geometry::{OwnCraftProbe, any_box_blocks, hull_radius, own_box_blocks};
 use geometry::{SweepHit, nearest_hit, nearest_hull};
 pub use hit::WeaponHit;
 
@@ -549,8 +549,9 @@ pub enum FloorArms {
     /// `(ride point - start) / dt` raw, with no rescale; the Plasma's sweep arm only moves.
     SteerToRidePoint,
     /// HD's, and Omega's and 2048's own. The Rocket's, Missile's and Plasma's probe arms turn the
-    /// velocity parallel to the floor, and the Rocket and the Plasma re-pin their speed on every
-    /// arm. Their travel sweeps end on a wall class and run no floor arm at all; the Missile's
+    /// velocity parallel to the floor, and all three re-pin their speed on every arm (the
+    /// Missile's speed step reads the ramp after the tick,
+    /// `docs/ghidra/functions/ps3-hdfury-eu/open-air-arms.md`, "The speed step"). Their travel sweeps end on a wall class and run no floor arm at all; the Missile's
     /// only moves; the Shuriken's two arms write `(ride point - start) / dt` raw (HD's and its
     /// lineage build none).
     /// `docs/ghidra/functions/ps3-hdfury-eu/projectile-floor-arms.md`.
@@ -614,7 +615,8 @@ pub enum RocketOpenAir {
     /// It falls, `velocity.y -= 50 * dt` (Pulse).
     Falls,
     /// It turns parallel to its carried normal at the class speed and does not fall (HD,
-    /// `docs/ghidra/functions/ps3-hdfury-eu/own-craft-box.md`, "The Rocket on `0x7f`").
+    /// `docs/ghidra/functions/ps3-hdfury-eu/own-craft-box.md`, "The Rocket on `0x7f`"; Omega
+    /// and 2048, `projectile-floor-arms.md`, "Omega and 2048").
     TurnsAlongNormal,
 }
 
