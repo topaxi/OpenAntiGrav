@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [pure, pulse]
-updated: 2026-11-27
-summary: "Pure render: Sinucit adverts and strip, HUD lap and digits and scenery detail open; most else closed"
+updated: 2026-11-30
+summary: "Pure render: the open sea (sea node) is not drawn; Sinucit adverts and strip, HUD and scenery detail open"
 difficulty: medium (30)
 ---
 
@@ -82,11 +82,12 @@ Ranked by what a player notices: hull and plume, then effects, then track and li
      (`oag_raceplay::load`, `pulse_psp && track_shine`). The circuit batches carry the alpha-weight bit as well
      (Pulse PSP 3,446 weighted batches), and `oag_render::shine::build_track` ignores it. Wiring it on Pure is
      the faithful next step. Weighting Pulse's moves Pulse pairs: check against a Pulse GE list first.
-   - **Material colour of an uncoloured draw.** The GE colours a colourless, unlit vertex with
+   - **Material colour of an uncoloured draw.** (The water plane's draw is item 13's `sea` node; the
+     colour's source is still unread.) The GE colours a colourless, unlit vertex with
      `MATERIALAMBIENT`: white on the sky and road, `(107, 216, 255)` and `(128, 128, 128)` on Vineta's layered
      water plane at `y = -50`. Its source is unread. `mesh::build` still gives such vertices a placeholder grey
      `(0.75, 0.78, 0.82)` and the stand-in rig outside the sky.
-   - **Vineta's second fog.** 30 PRIMs carry fog end `1270`, start `500`, colour `(255, 252, 237)` beside the main
+   - **Vineta's second fog.** (Its colour and range are on the `sea` node's passes 1 to 3, item 13.) 30 PRIMs carry fog end `1270`, start `500`, colour `(255, 252, 237)` beside the main
      `170..1400` one. Ours reports one volume. Which PRIMs those are was not read.
 6. **HUD.** Ours draws no speed gauge (the original has one) and prints no pilot message ("JAY TRIPWIRE
    ROOM 2", "FRIENDLY WE GOT JUICE" in the originals); both are visible on the pairs.
@@ -114,8 +115,21 @@ Ranked by what a player notices: hull and plume, then effects, then track and li
     (c) The billboard slots (`adverts: None`): signs missing on Citta Nuova, Vineta, Sol 2, Blue Ridge, Sinucit; needs Pure's advert pass measured. (d) The largest share: background detail above the
     horizon (24 to 35 % of each score) has no identified cause; a GE list reading the scenery's `TEXLEVEL` bias is the next measurement.
 
+13. **Vineta K's and Blue Ridge's open sea is not drawn** (2026-11-30, `pure-water-cull`; maintainer
+    report: water missing in a race, shown by photo mode). Cause: the `sea` class node (`0x388`) is
+    never built; Vineta's `sea_Shape` (section 58, in section 6's row) is 14 batches the original draws
+    four times each. **Not a cull**: of the original's static draws at the spot, 266 are in row 6 and 0
+    outside it. Photo mode shows other surfaces (the section 33 and 55 tunnel sheets, exposed because it
+    turns the visibility sets off). Pass table, textures (`blob` nodes) and read recipe:
+    [`water.md`](../../docs/rendering/water.md), "Pure: the `sea` node". This also names the surface
+    behind item 5's "Material colour of an uncoloured draw" and "Vineta's second fog". No Pulse track
+    holds a `sea` node. Note for the wiring: pass 1 writes no depth, and under photo mode the section 55
+    sheet 0.5 below the sea is drawn too. Open: read the `sea` importer and submit in `BOOT.BIN`, then
+    wire; `enhanced` water on Vineta K currently tags the section 33 and 55 sheets only.
+
 ## Next Steps
 
+0. **Pure's `sea` node** (item 13): read, then wire. A player sees sky where the sea should be.
 1. ~~Pulse circuit weighting~~ closed 2026-10-26: Pulse PSP's circuit ordinary pass is `0x2a` like Pure's, wired
    ([`psp-pulse-usa/circuit-shine.md`](../../docs/ghidra/functions/psp-pulse-usa/circuit-shine.md)).
 2. To measure: record a GE list with `scripts/psp-ge-dump.py dump` on the pair's own save state
