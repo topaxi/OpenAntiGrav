@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [2048]
-updated: 2026-11-13
+updated: 2026-11-30
 summary: "2048 front end: map tiles, prism, rings and season cards wired; glyph shift, 45 other canvas labels, ground relief open"
 difficulty: hard (30)
 ---
@@ -343,8 +343,6 @@ shape, not by screen, and would have mis-fired on `Team`'s own
    event races - see the top of this file. What follows is the older list,
    still standing where it says so.
 
-1. ~~Resolve the `MenuSkin` type question above~~ **Done 2026-09-20**, see
-   [ADR-0054](../../docs/architecture/adr/0054-a-touch-front-end-is-a-second-axis-not-a-menuskin-variant.md).
 2. Name the vtable at `0x8150ea5c`-ish that owns
    `FE3DCanvas_AddHDCampaignEventButtons`/`FE3DCanvas_AddFuryCampaignEventButtons`
    (both are Thumb-pointer hits in one table, 27 slots apart) - that names the
@@ -365,12 +363,6 @@ shape, not by screen, and would have mis-fired on `Team`'s own
    and `SceAppUtil_2DB7BE3B` is `sceAppUtilDrmOpen` per the vitasdk NID
    database. Full detail in `frontend-campaign-map.md`'s own 2026-09-20
    sections.
-3. ~~Extract `frontend.bnk` and read its cue table
-   (`oag_formats::sblk::Bank::parse`) to name `Music::front_end`.~~ **Done
-   2026-09-25**: the bank has no name table at all, so `front_end` is
-   instead a standalone `FEMusic/frontend_stereo.at9`, the same naming
-   shape Pulse's and HD's tracks use. See the top of this file and
-   `docs/formats/2048-frontend.md`'s "frontend.bnk" bullet.
 4. ~~Once `front_end` is fillable, re-run
    `crates/hud/tests/vita_2048_hud_ground_truth.rs` and a fresh
    `just play 2048 --race` boot report~~ **Done 2026-09-20**, and the "real,

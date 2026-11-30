@@ -3,7 +3,7 @@ status: re-first
 titles: [omega]
 size: M (55)
 difficulty: medium (50)
-updated: 2026-11-19
+updated: 2026-11-30
 summary: "Omega: 24 of 43 race cues play Wwise events (9 held; GAME_VR, TeamName read); 6 wait on switch groups, 6 on ATRAC9 decode, the engine"
 ---
 
@@ -72,10 +72,6 @@ Pinned by `omega_countdown_ground_truth::a_race_plays_its_posted_cues_from_their
 
 ## Open after the table
 
-- ~~**Switch group `2068003018`**~~ done (2026-11-19, lane `omega-silent-cues`): it is the state
-  `GAME_VR`, set to `No` by `SoundManager_Construct` on a flat screen (confidence 85; wwise-cues.md, "The
-  `GAME_VR` state"). `WwiseCues::states` holds it; `wwise_start` plays a switch container on a listed group
-  and refuses any other. Plays now: PlasmaHitShip, MissileHitWall and the four travel cues (15 -> 21).
 - ~~**`VoiceReg__TeamName`**~~ done (2026-11-19): `SetSwitch` (`0x0177fe40`) group 3 by the ship's team;
   AG Systems' event sets `Team_AG_Systems`. ShieldActive, Engaging, Disengaging play the player's team's
   line, their media loose `.wem` (`WwiseCues::media_dirs`); 21 -> 24.
@@ -118,7 +114,6 @@ Pinned by `omega_countdown_ground_truth::a_race_plays_its_posted_cues_from_their
 
 ## Next Steps
 
-1. ~~Countdown~~ done (`the_start_plays_its_wwise_events_as_timelines`).
 2. ~~Container rules~~ done; the missile launch loads (`omega_countdown_ground_truth::the_missile_launch_plays_one_child_of_each_random_layer`):
    a layer container of five layers, four random containers and a sound, so five media per post, not one.
    ~~Next: the per-cue table~~ done (above). ~~Held loops' loop flags~~ done (5 of 12). ~~Switch-container

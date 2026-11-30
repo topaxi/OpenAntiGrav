@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-11-24
+updated: 2026-11-30
 summary: "PS2 display offset is exactly DY-50 = 2.000 rows (wired in compare); a half-pixel textured-quad sampling residual and skin residuals open"
 ---
 
@@ -155,6 +155,3 @@ unmeasured gap.
   anchor than two typefaces' cap-tops at 682x512 to close - a widget
   bounding box, or a capture at a higher internal resolution than PCSX2's
   GS buffer gives on this title.
-- ~~The `WEAPONS` row gap above~~ **landed 2026-09-30** (`race.weapons`, with `KILLS`'s
-  `race.kill_target` the same day): the disc's own `Weapons` list, editable in a single race and
-  pinned to the mode's own answer elsewhere - see `docs/formats/race-setup.md`.
