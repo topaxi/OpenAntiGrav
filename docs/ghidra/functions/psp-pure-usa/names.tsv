@@ -354,3 +354,4 @@
 0x0883ff34	function	Camera_SubmitScene	65	texture-level.md
 0x0883fc04	function	Camera_ApplyViewProjection	70	texture-level.md
 0x0881ed14	function	Hud_UpdateLapCounter	90	hud-lap-counter.md
+0x08820464	function	Hud_UpdateTimeCluster	90	hud-time-ladder.md
