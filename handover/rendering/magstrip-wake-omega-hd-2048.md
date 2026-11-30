@@ -110,10 +110,8 @@ live PS4, so these are 80-90 reads, not captures.
 - **Which probe is the fifth `FUN_012582a0` call** (segment endpoints `local_db8`/`local_dc8`
   in `FUN_0131b510`); until read, "same probe as Pulse's mag-floor probe" is a reading (85
   on the literal, 65 on the index).
-- ~~The arc's per-arc constants~~ - read 2026-10-05 (magstrip-hd-measure): HD's own pool (`0x002bbd60`, `0x002bb530`, `0x002bc7b0`) agrees with the PS4 on life, reach, speed blend, scale, spread, shed radius and smoothing; the five jitter scales are `0.4 + 0.6 sin(k pi/4)` (read live, two boots, 90); **HD's brightness (`0.125..0.2`), contact brightness (`0.05..0.1`) and vertex alpha (`0.3` body, `0.25` contact, float) differ from the PS4 reading** - wired 2026-10-05 (magstrip-arc-fp): `INTENSITY` deleted, `MagStripArc_fp` decoded (`rgb = vertex.rgb * tex.rgb * tex.a`, `a = vertex.a * tex.a`, no constant, no transfer function), blend `ONE, ONE`, depth test on and write off measured on HD. See the HD page's last section.
 - **The `MagStripArc_fp` fragment program** (compiled into the EBOOT, no shader file on the disc) and the draw's depth state; HD names no `kIntensity`, so `INTENSITY = 3.0` has no counterpart to read and stays chosen; the **loop flag of
   `~magstrip01`**; `ship+0x648b`, `ship+0x71f5 & 0x10`, `DAT_01f998e8`.
-- ~~Which side a 2048 mode lands on~~ - settled 2026-10-05 (magstrip-2048-pob, 70): every named mode is `< 0x17`, so the arc wake; see the Vita `ships-effects.md`.
 - **The HD writer of the replicated `m_overMagStrip` bit** (bit 9 of the network flag word;
   `ShipNet_CheckSendState`, `0x00337d78`, reads it) was not located on the PS3.
 - **Whether the two ribbons are `trail-ribbon.md`'s class** (55).

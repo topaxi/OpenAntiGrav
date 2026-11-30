@@ -40,8 +40,6 @@ The engine never names the mod.
    - **The portal is a camera-facing sprite**, a mod PNG through the particle system placed at the
      road ahead (`fire-mod-effect-ahead`), not a half disc standing across the road. A shader can
      draw it now (`docs/architecture/wasm-extensions/mod-shaders.md`); a real mesh is a later piece.
-   - ~~`screen-fill` is additive~~: a fill through a shader is alpha over or added, as its header
-     says. The flat fill stays additive.
    - **Pure** draws its backdrop grid model and the mod's PNG centred on it at its own size
      (`pure_psp.png`, glyph alone, variant b; checked by screenshot on `pure-psp-eu.chd`). The
      pad share there is 5.9-6.5 % (AI) and 4.3-4.5 % (person) against a Turbo's 13-15 %; the
@@ -93,8 +91,6 @@ The engine never names the mod.
    distance reset would fire. Recommended rule for our track format: the author gives the
    island its own spline path that rejoins the circuit, which makes it item 5. An engine
    notion of an off-course stretch is a design question first. Size L if built (30).
-4. ~~Two mod pickups in one race~~ (landed: a pickup kind per mod, `tests::extension_pickup_kinds`,
-   `slipstream_energy_turbo_ground_truth`).
 5. ~~**`Distance::Trigger` with a real track file.**~~ Landed:
    `track_props_ground_truth::a_transit_to_a_trigger_comes_out_where_the_trigger_stands`
    (Hillside with a trigger pair, a module answering `trigger-enter` with a `transit` to the
@@ -201,28 +197,17 @@ Open from it, each small:
    before). Looked at: `wall-penalty`'s `sputter.toml` (`rear`) on Pulse PSP EU `16_Track`,
    throttle held into the wall, far camera, tick 660: before, the smoke filled the whole view;
    now a small dark puff sits behind the hull, on the rear side.
-4. ~~**A float target's values above 1 clamp in `engine_texture`**~~ Done for Omega and 2048
-   (`mod_shader_draw::a_float_target_keeps_a_value_above_one`,
-   `a_highlight_in_the_engine_texture_survives_a_pass_through`, each over Omega's and 2048's store); HD never had a value above 1 to
-   lose (its scene is encoded and clamped like the console's packer). The HD read-back mismatch
-   (`target_to_gamma` 2.2 power against `decode`'s sRGB curve) was real: a pass-through drifted up to
-   8.5 levels of 255; fixed (`target_to_gamma` is `encode`), now 0.13 level
-   (`an_encoded_scene_passes_the_engine_texture_through_within_one_level`; `mod-shaders.md`, "HD's round trip").
 5. **The texture is a fixed 960x540** at every window size; a configurable rate and size are later
    if a player needs them (spec, "reduced resolution allowed").
 6. **Only Pulse and HD have a frame test.** 2048, Omega, PS2 and Pure were read off screenshots.
-7. ~~A snapshot was never looked at~~: looked at (lane C, below).
 
 ## slipstream-portal, lane C (done)
 
 `oag.slipstream` draws a window (`fx/portal.wgsl`) with a QUALITY row under OPTIONS; the pick reaches the
 guest as `Observation::option` (new ABI bytes, `mod-shaders.md` "A mod's quality row"). Open from it:
 
-1. ~~The firer barely sees the window~~: landed. The guest holds the transit until the craft's
-   progress reaches the entrance (see item 6).
 2. **A queued fire whose clearance fails at its turn is dropped** (the pickup is kept), where a Quake's armed
    press stays armed. Chosen, kept.
-3. ~~Online a server's guest has no pick~~: a `view` row reads its default there by construction; a `sim` pick has no receiver yet, as no network race runs a guest (`hooks.md`, "Picks: sim and view").
 4. 2048 and HD windows look like a continuation of the scene (the exit is four seconds on, same scenery).
 5. ~~`Observation::option` is not part of a race's identity~~: a menu row declares `scope = "sim"` or `"view"`; sim picks are in the state hash and the LAN fingerprint, view picks reach only a second, outputs-only call (`tests::extension_picks`). Open from it: carry sim picks in `RaceParams` once a network race loads modules; a MODDED race records no replay.
 6. ~~Question: should the firer see the window?~~ Done, the guest's approach phase. The portal and

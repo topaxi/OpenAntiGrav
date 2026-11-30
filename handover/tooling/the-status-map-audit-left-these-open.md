@@ -101,7 +101,6 @@ Checked still stale at the time of writing unless marked:
   emulator settled" says RPCS3 disproved that.
 - `crates/sound/src/sfx/announcer.rs` about 20-23: says 2048 has no zone
   announcer.
-- ~~`shuriken.md` about 112 against the `projectile_sprites` doc comment~~ the comment was stale; fixed 2026-10-06 when the blade's model was drawn.
 - `handover/rendering/m6-authored-lighting-no-hardware-light-slot-found.md`
   still calls `DirectionalLight`'s consumer unfound; `scene-light.md`
   (2026-09-23) found it.
@@ -128,9 +127,6 @@ marked.
 5. Colour grading is unported on Pulse and HD. (Pulse's motion blur is an
    invented feature per `docs/rendering/motion-blur.md`, not a port gap.) The
    bloom work is the template.
-6. ~~Sideshift's availability gate (`craft+0x1c0 & 2`)~~ - **closed 2026-10-20**:
-   bit `0x2` is the grid state; no gesture is read before GO, measured live and
-   ported ([craft-flags.md](../../docs/ghidra/functions/psp-pulse-usa/craft-flags.md)).
 7. 2048's atmosphere (skybox, fog, particles) is uninvestigated; it starts
    from zero on `vita-2048-eu-v104`.
 8. HD/2048 engine sound. See

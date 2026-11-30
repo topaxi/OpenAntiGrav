@@ -398,9 +398,6 @@ unblocks - see Next Steps below for what implementing it needs.
 ## Open
 
 - **Omega and 2048 too (maintainer, 2026-11-09):** if the Zone palette fill is found and it applies to Omega or 2048 (lineage check), wire them in the same lane, extending HD's path.
-- ~~What the Zone shader does with the six-plus Zone parameters.~~ **Read**,
-  see [zone-shader.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-shader.md)
-  and the visualiser glow section above.
 - ~~**Whether `Environment_UpdateStageBlend`'s per-frame `zoneTexVis` write is
   itself audio-reactive**, or a plain stage-progress fraction.~~ **Answered
   2026-09-01, statically, with no watchpoint needed** - it is audio. `f1` is
@@ -603,9 +600,6 @@ unblocks - see Next Steps below for what implementing it needs.
   and a census binning on "has `zoneBase*`" swallows this sub-population into
   the circuit bucket correctly but invisibly. Worth knowing before anyone
   reasons from the two-shape split as though it were exhaustive.
-- ~~Load the fifteen `zoneModeTrack{0..14}.gtf` and hold them per stage~~
-  **Done, 2026-08-31** - see the section above. Fifteen decode, all distinct,
-  ground-truth tested.
 - ~~Draw the untextured `zoneBase*` family~~ **Done, and the premise was
   wrong** - there is no untextured family, and the rim terms are silhouette-only.
   What landed instead is the racing-circuit surface equation with the albedo
@@ -613,11 +607,6 @@ unblocks - see Next Steps below for what implementing it needs.
   because `data/materials/ships/*` and `data/weapons/*` carry no Zone blocks at
   all. Measured before and after on the Moa Therma frame: saturated pixels
   outside the cyan band went **50.4% -> 0.7%**, against the original's **3.4%**.
-- ~~Read HD's Zone fragment program.~~ **Done** - it is not an engine program
-  at all but a variant compiled into 1,467 of the disc's 1,590 `.rcsmaterial`
-  files, which is why every search of the executable came back empty. Full
-  rule in
-  [zone-shader.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-shader.md).
 - ~~Generate `zoneTexVis` (256x1) rather than looking for a file.~~ **Done,
   2026-08-31.** The `0x003d8b40` loop this bullet pointed at turned out to be
   a different object entirely (corrected the same day, see this file's own
@@ -644,10 +633,6 @@ unblocks - see Next Steps below for what implementing it needs.
   mapping would put that whole window inside one repeated value. Missing an
   authored `EQ colour tint` blanks the lookup rather than substituting white.
   See the `## Open` bullet below on what this gate still cannot produce.
-- ~~Put the audio-spectrum architecture question to the maintainer before
-  building anything that consumes it~~ **Answered by building it**, per the
-  above: render-side, in `oag-audio`'s own `spectrum` module, never reaching
-  `oag-gameplay`.
 - The `...Nearest` clones needed a second sampler, not a shared one - `mesh.wgsl`
   reads `zone_tex` through both `zone_sampler` (linear, the surface term) and
   `zone_nearest_sampler` (nearest, the glow's own band index), the same

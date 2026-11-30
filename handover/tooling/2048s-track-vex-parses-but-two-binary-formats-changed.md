@@ -439,7 +439,6 @@ Full evidence: [gxt.md](../../docs/formats/gxt.md) and
 hard-transition and palette-path census),
 `vita_rcsmodel_material_index_check.rs` (the craft and circuit read out).
 
-
 ## What is left
 
 None of it is a format any more; it is fields inside one, and presentation:
@@ -651,10 +650,6 @@ TITLE entry rather than showing them under 2048 - see
    this starts from a known field boundary rather than cold. HD's own reading
    ([rcsmodel.md](../../docs/formats/rcsmodel.md)) placed the same fields in a
    different container and is worth reading first.
-3. ~~The `ship_dir` axis~~ - done, see above. It reaches the hull, the plume,
-   the shield, the flare and the handling stats, and the roster filter in
-   `boot::roster` goes through the same spelling, so the filter cannot disagree
-   with the loader about where a ship is.
 4. ~~The wiring~~ - done, see "The wiring is in" above. What it revealed is
    that **the k-d tree, not the `.rcsmodel`, is what stands between here and a
    flyable race**: a craft with no hull is an honest half-picture, a craft with
@@ -691,8 +686,6 @@ TITLE entry rather than showing them under 2048 - see
    field in this container is still unplaced (the 64-bit hash beside a
    submesh's buffer pointers) and has so far been searched for by identity;
    `tangent`'s type nibble is no longer in this list - see item 7.
-9. ~~**`PVRTII4BPP` decode.**~~ Done 2026-08-27 - `oag_texture::pvrtc`,
-   confidence 92, see the section above.
 10. **What is worth doing next, now that a race draws textured.** In order of
     what a screenshot would gain: ~~`.envsettings` (the sun direction, colour,
     ambient, fog and bloom blocks all fail to parse for this title, so the

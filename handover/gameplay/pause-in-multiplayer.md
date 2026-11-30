@@ -23,11 +23,6 @@ up in [`docs/rendering/split-screen.md`](../../docs/rendering/split-screen.md),
 
 Landed 2026-10-14 (`pause-timeout`, all chosen, not measured):
 
-- ~~**A local timeout**~~: the owner's claim lapses 30 s after the pause itself,
-  a fixed value, no setting, wall clock in the session and not hashed.
-- ~~**A disconnected owner**~~ lifts the claim at once (`present_seats`).
-- ~~**Showing it**~~: a line under the pause, `PLAYER 2 PAUSED - ANYONE CAN RESUME
-  IN 0:25`, then `ANYONE CAN RESUME`.
 - ~~**A resume countdown**~~: `3`, `2`, `1`, `GO` for 3 s in a race with more than
   one person, the race frozen through it (hash test), Start during it re-pauses.
   Multiplayer only, the maintainer's decision (2026-10-14): single-player
@@ -39,9 +34,6 @@ Landed 2026-10-14 (`pause-timeout`, all chosen, not measured):
   title's own `HUD` face (`HudArt::resume_countdown`), chosen, not measured. A countdown
   drawn off HD's `321go` billboards or 2048's `321Go_2048.vex` instead would still be new
   art placement work.
-- ~~The art sits over the craft in a short view~~: a split's count now sits 30% down the
-  view (`pause::SPLIT_ANCHOR_Y`), Pulse's art and the text alike; a one-view screen keeps
-  the authored 63%.
 - No resume row exists (the pause draws no menu), so "click the resume row" is
   "click anywhere on a paused race".
 

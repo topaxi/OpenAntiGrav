@@ -30,11 +30,6 @@ stepped flash), the lock-on reticle moved to its target as drawn (old item 4).
 Captures at alpha 1 hash identically before and after (seven fixed races,
 Pulse PSP and HD Anulpha Pass, rockets and cannon included).
 
-1. ~~The Deck re-measure~~ **Closed 2026-10-27 (`deck-between-ticks-measure`): no rise.** HD Anulpha
-   Pass, moving race, unlocked, four interleaved runs each of `e9baf8c42` (`85e7f2b5d^1`) and
-   `1a7e06314`: `total` 7.34 -> 7.42 ms, `scene` 2.80 -> 2.82, `submit` 3.43 -> 3.42, CPU row
-   7.36 -> 7.45; the old build's own spread is 0.23 ms on `total`. Table in
-   `docs/rendering/frame-thread-cpu.md`, "Between-ticks drawing on the Deck".
 2. **Seen only headlessly.** The proof is unit tests and `--draw-alpha`
    sequences; nobody has watched a windowed race on a 144 or 240 Hz panel
    since. A player's look at one (`just play`, frame limit 240), chase view

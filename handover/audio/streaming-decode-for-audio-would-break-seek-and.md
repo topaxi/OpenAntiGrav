@@ -158,17 +158,9 @@ Verified two ways:
   stays a `Vec`) or drop it to checkpoint-based seek (memory win, breaks
   `race_position` scrubbing and pause/resume as currently built) - rather
   than let a half-considered ring buffer answer it by accident.
-- ~~`Audio::start_music`'s own first-boot fetch is the same shape of
-  synchronous decode~~ - moved to a worker on 2026-10-19 (231 ms on HD on the
-  Deck, on a frame the stall guard hid), with every other music path;
-  `docs/architecture/music-threads.md`.
 
 ## Next Steps
 
-1. ~~Cover `advance_race_track`'s fallback path~~ - done 2026-10-19: a
-   boundary hands the prefetch over and never joins or fetches inline.
 2. Do not build progressive/streaming decode without a stated handheld
    memory budget to measure against - the desktop number above already
    answers "is this a problem today" (no).
-3. ~~Check whether `Audio::start_music`'s first-boot decode is masked~~ -
-   it was not masked, and it is on a worker now (2026-10-19).

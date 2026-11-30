@@ -13,8 +13,6 @@ left is a measurement only the Deck can make.
 
 ## Open
 
-- ~~The velocity gate~~ landed 2026-10-31 (`hd-velocity-gate-amd`): 2 to 7 % of the HD race pass on
-  AMD at 1280x800 and 1080p, identical picture; table in `docs/rendering/hd-gpu-cost.md`.
 - **The Deck's 28 fps was not a GPU stretch** (2026-10-19, `docs/rendering/hd-gpu-cost.md`, last
   section): it was a stalled frame at race start, now fixed. So the gate is not chasing it.
 - **The Deck's spans at the defaults are taken** (2026-11-18, `docs/rendering/hires-gpu-levers.md`,

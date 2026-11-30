@@ -392,11 +392,6 @@ free:**
 
 ## Next Steps
 
-- ~~Check the grade actually escalates in a long race now~~ **Answered,
-  2026-09-07 - see the dated section above.** It does, rung for rung, from
-  zone 1 to zone 54 across several runs; nothing tried survived to zones 60 or
-  75, which is Zone mode's own escalating-speed design ending the race rather
-  than a grade defect.
 - **Zones 60 (`Mach 1`) and 75 (`Supersonic`) are still unverified live** -
   every autopilot run tried died first, deterministically per track/seed. A
   hand-flown or held-input run that outlasts the autopilot, or a `--seed`
@@ -416,28 +411,6 @@ free:**
   `inspect_memory_content` there instead of at `+0x2e10` cold; not walked
   further this pass; per-instance detail in
   [sound.md](../../docs/ghidra/functions/ps3-hdfury-eu/sound.md#the-voice-line-vs-tone-split-is-a-general-scream-convention-and-fun_00310bd8-is-named).
-- ~~An RPCS3 write watchpoint on `zoneOrigin` (`0x00c81550`) and the radius
-  field is the one instrument that could close the blend~~ **Both writers
-  are read statically, 2026-09-15** - see the corrected item 1 and 2 in the
-  2026-08-31 section above and the thirtieth pass of
-  [zone-effectsettings-loader.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-effectsettings-loader.md).
-  `zoneOrigin` is rewritten every frame from an entity's `+0xb0` float4, which
-  is the reading the maintainer's "wavefront from behind" observation asked
-  for: the sphere is re-centred on something that moves with the player, not
-  fixed once per race. ~~A watchpoint would now only confirm *which* entity
-  `session[id]->+0x6adc` is~~ **Confirmed live, 2026-09-15, thirty-first
-  pass**: a `Z0` on the store itself, 210 consecutive frames of a Vineta K
-  Zone race - the entity is the local craft by pointer identity (the same
-  address the flare gate reports as the craft with owner index `0`), the
-  `+0x80` block is its transform (three orthogonal rows of norm 0.75, then
-  the position with `w = 1`), and the position moved on 207 of 207 frame
-  pairs, 0.28 to 2.0 units a frame as the Zone speed climbed. The radius
-  law reproduced to the tenth at two frame counts (`k = 53`: 164.4;
-  `k = 252`: 3288.7), the weight stepped `0.01` a frame, and the radius
-  parks at `20001.86` while the speed keeps growing. `0x009384dd` is the
-  pause flag (`g_GamePaused`, 85): `0` in play, `1` with the `GAME PAUSED`
-  menu up, `0` again on resume - the wavefront freezes while paused and
-  resumes where it was.
 - ~~**Wire the transition** once someone owns the renderer side~~ **Wired,
   2026-09-15.** `oag_title::ZoneTransition` carries the law
   (`oag_hd::race::ZONE_TRANSITION`: radius `0.1` on the commit, speed `0.5`

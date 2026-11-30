@@ -84,14 +84,6 @@ value the simulation already publishes.
   own breakpoint. A capture identical in shape to the one below, breaking
   inside `FUN_088455ec` instead of `FUN_088418e0`, would turn that inference
   into a second measurement.
-- ~~**`craft+0x854 * 0.5`, the angle's other term, must not be transcribed.**~~
-  **Superseded 2026-10-21 (`ship-lean`)**: `entity+0x854` is the drawn steering
-  lean, read at instruction level and measured to `8e-7` under player input
-  (stick and both airbrakes), and live-confirmed on this display matrix at the
-  roll's own sign, confidence 95
-  ([camera.md](../../docs/ghidra/functions/psp-pulse-usa/camera.md#the-drawn-lean-entity0x854-read-and-measured-2026-10-21)).
-  Ported: `oag_physics::controls::update_steer_lean`, drawn through
-  `oag_render::roll::display_angle`. The internal camera keeps the roll term alone.
 - Whether the roll should also reach anything else - a trail, an exhaust, a
   sound - is untouched. Nothing was found, but only `+0x87c` and `+0x880` were
   swept.
@@ -115,18 +107,6 @@ last item above remain open, and neither blocks anything.
    (`R * body`, since the captured row 0/1 mix only `body`'s rows, never its
    columns) and identified `[0x002ace1c]` as `0.75` = `g_craft_scale`, the
    `3/4` factor camera.md already had a name for.
-2. ~~Port the ease as a pure function in `oag-render`~~ **Done**:
-   `oag_render::roll::ease` in `crates/render/src/roll.rs`, with the pinned
-   unit tests plus a continuity check at the `+/-0.5` seam.
-3. ~~Apply the rotation to the ship's transform~~ **Done**:
-   `model_matrix_of` in `crates/raceplay/src/drawable.rs` composes it into
-   `body.orientation`, about the local `-Z` axis `oag_physics::ship::Body::
-   forward` already uses.
-4. ~~Roll the internal camera's up vector~~ **Done**, alongside
-   `<InternalCamera headtilt>` rather than instead of it:
-   `oag_render::camera::internal::view` in `crates/render/src/camera/
-   internal.rs` takes `roll_phase` and rotates the up vector about the view's
-   forward axis before the look-at is built.
 5. **Corrected 2026-10-21 (`lean-sign-fix`): `ROLL_DIRECTION` is `+1.0`.** The capture's
    row 0 is the hull's LEFT, so a positive phase lifts the left wingtip; a tap-left-first
    gesture (phase toward `-1.0`) drops the left wing. The text below the struck line is

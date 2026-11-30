@@ -387,11 +387,6 @@ Read whole on [repulser.md](../../docs/ghidra/functions/psp-pulse-usa/repulser.m
 `RaceSim::fire_repulser`/`advance_repulsers`/`advance_repulser_visual`. What is
 still open, most player-visible first:
 
-- ~~The field model is not drawn~~ **drawn 2026-10-04 (pulse-repulser-2)**:
-  `race::repulser_field`, matrix read to the instruction and every ease
-  confirmed live (88). It is a faint smooth ring; the original's bright
-  **beaded** ring round the craft is the *blast psys*, not this model (proved
-  live by holding the field alpha at zero, see repulser.md).
 - ~~Not runtime-verified~~ **read live on PPSSPP 2026-10-04**: one update per
   60 Hz frame, cursors `+5`/`-2` a call, wave start at age 0.8008. One
   stationary Time Trial, so it lifts the steps-per-call law, not hardware
@@ -403,12 +398,6 @@ still open, most player-visible first:
   selector-5 record, still not played by `oag_fx::psys`
   ([pob.md](../../docs/formats/pob.md)). Frames:
   `psp-seq.png` against `oag-seq.png`.
-- ~~**Open: the wave-start whiteout is confirmed as ours.**~~ Closed 2026-10-06: the `shazzam` quad is dropped by the GE's guard band, see particle-system.md.
-- ~~Emitted Repulser particles near the eye skip the guard band~~ **measured and wired
-  2026-11-26**: the PSP drops by draw class on the CPU and the GE draws no triangle with a
-  vertex more than 2048 px off centre, emitted particles included
-  ([particle-system.md](../../docs/ghidra/functions/psp-pulse-usa/particle-system.md),
-  "near the eye").
 - **Open (2026-11-26): the original's Quake template draws nothing, ours does.** Recorded
   frames 2, 4 and 6 ticks after a standing Quake have its template quad out of range; removing
   it changes no pixel. Ours still draws the template, and its first frames are a white wash;
@@ -498,15 +487,6 @@ still open, most player-visible first:
   now draws all three, anchored on the impact point with a chosen
   "face the camera" billboard standing in for the original's own unresolved
   camera-vector read.
-- ~~**The Plasma's launch-speed ramp is read and not implemented.**~~ **Ported
-  2026-09-16** - see the dated section at the bottom of this file and
-  [plasma.md](../../docs/ghidra/functions/psp-pulse-usa/plasma.md#plasma_speedforclass-0x0885c5a4-and-the-launch-ramp).
-  Short version: `flight.rs`'s charging branch now reads the firing craft's
-  velocity fresh at the tick the charge ends and blends it to the class speed
-  over one second, sharing `missile::speed_kmh` with the Missile - the same
-  linear form `Missile_SpeedNow` independently tests over the same second. The
-  Rocket is untouched and is now the odd one out rather than a shared choice:
-  nothing has re-read `Rocket_Update` for a ramp.
 - **The Plasma blast's three models are recovered and not drawn.**
   `PlasmaBlast_Construct` (`0x0885fd90`) loads
   `Data\Weapons\pulse_plasma_halo1.vex` and two
@@ -593,14 +573,6 @@ still open, most player-visible first:
   `BombBlast_Construct` (`0x08872078`) loads a second copy of that string
   (`0x08a7cbdc`) alongside `explosion_hemisphere.vex` and `WO_BOMB_SMOKERING`
   - see [mine.md](../../docs/ghidra/functions/psp-pulse-usa/mine.md#2026-09-15-the-bombs-teardown-read---its-own-blast-not-the-mines).
-- ~~**How many mines a press lays is invented.** `oag_weapons::projectile::mine::CLUSTER`
-  is `5`. Two independent sweeps for what writes the original's counter at
-  `craft+0x1ac` found only the handler's own decrement, and no `<Stats>`
-  attribute counts mines. It is simulation state, so changing it is a hash move.~~
-  **Measured 2026-09-15: five, on the running original, and the writer found**
-  (`WeaponPickup_ArmMine`, `0x0886759c`) - see the section at the bottom of
-  this file and [mine.md](../../docs/ghidra/functions/psp-pulse-usa/mine.md#2026-09-15-the-cluster-is-five-measured-live-and-the-counters-writer-found).
-  The hash did not move.
 - **That a mine does not move once laid** is the conservative reading, not a
   read. `Mine_Init` copies the firing craft's velocity into the entity at
   `+0xa0` and nothing found integrates it.
@@ -613,14 +585,6 @@ still open, most player-visible first:
   tripped it, and only inside `blastradius`. The port follows both. See
   [mine.md](../../docs/ghidra/functions/psp-pulse-usa/mine.md)'s 2026-09-16
   section.
-- ~~**Nothing dispatches bit `0x2000`**, the Cannon's own fire bit~~. **Read
-  2026-09-07**: it never needed to be dispatched. The Cannon fires through a
-  separate per-frame reload countdown gated on the held-weapon id, not through
-  the request-bit system - see
-  [cannon-quake-leachbeam.md](../../docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md).
-  Bit `0x4000`, which *is* dispatched, goes to `0x088577ac` (**not**
-  `0x088537ac`, an arithmetic slip corrected the same day), confirmed the
-  Cannon's own burst spawn.
 - ~~Two weapons are still unbuilt outright~~. **The Cannon landed
   2026-09-07** - see the entry below. ~~**One weapon is still unbuilt
   outright** (Repulser, deferred as Eliminator-only)~~ (built 2026-10-04), **and two more are
@@ -640,7 +604,6 @@ still open, most player-visible first:
   are spent - a glancing hit off a craft is the obvious guess. There is
   currently no moment in this engine where they *could* be spent: a hull hit
   ends a blade and only geometry bounces it.
-- ~~**`WO_SHURIKEN_TRAIL` is authored and unwired.**~~ Wired 2026-10-06 with the blade's own model: see shuriken.md's 2026-10-06 section.
 - ~~**The Repulser's handler is read and it is not an instantaneous blast.**
   ... "the field is a state the craft is in".~~ **Wrong, and closed
   2026-10-04**: the four copies are never read; the weapon is a blast, then two
@@ -1219,14 +1182,6 @@ suite (931 passed).
     session (see the Bomb's own explosion note above) and remain so: the
     Bomb's teardown function is a distinct one from `Mine_SpawnExplosion`'s
     and has not been read.
-- ~~**Give the Missile its own detonation and bounce effects.**~~ **Done
-  2026-08-26.** `RaceView::blast_for` now takes `kind` and maps `Missile` to
-  `MISSILE_EXPLO_EFFECT` (`WO_MISSILE_EXPLO`, one file whatever it hit -
-  `Missile_SpawnExplosion`, `0x08868d50`); `RaceView::ignite_missile_bounces`
-  reads a before/after snapshot of `Projectile::bounces` (a bounce never
-  reaches `Impact`, so there is nothing else to hang the trigger off) and
-  plays `WO_MISSILE_BOUNCE` on every wall glance, per `missile.md`'s
-  `Missile_Update` reading.
 - **The Mine got the same fix, and further - its own detonation is now
   recovered, not just correctly silent.** `blast_for(Mine, ...)` was `None`
   for about an hour of this session (drawing nothing, replacing the
@@ -1299,17 +1254,6 @@ suite (931 passed).
   whichever craft sat behind a driver with a Mine, eating cluster after cluster
   on a line it could not see. Mines still land; one craft is no longer singled
   out for a punishment it had no way to avoid.
-- ~~**The Cannon is the odd one left and is worth a session on its own.** Its fire
-  bit `0x2000` is set by `Weapon_RequestFire` and dispatched by **nothing** in
-  `Weapons_DispatchFire`. Bit `0x4000` on `world+0x58` (`0x088537ac`) is the
-  obvious candidate for where it actually fires and was not chased. It is also
-  the only weapon authoring `rounds` and `rate`, which is what made the Mine's
-  handler look like it for months.~~ **Done 2026-09-07 and 2026-09-09** (the
-  2026-09-07 sections above; `Cannon_BaseSpeedKmh` is a flat `500.0`, not a
-  per-class table - re-verified by disassembly 2026-09-15, three
-  instructions, `lui a0,0x43fa`). Stale row struck so nobody re-derives it.
-- ~~Measure `CLUSTER` against the running original and retire the invented number.~~
-  **Done 2026-09-15** - it is five; see below.
 - **Re-read the five undefined `<Stats>` parsers** once the Ghidra bridge can
   read `.text` again - see Open.
 
@@ -1658,8 +1602,6 @@ cannot find a function that has not been renamed yet.
   `damage`/`blastradius`/`blastforce` and posts an impulse"~~ - true only of
   `Weapon_PostBlastImpulse`'s own address; `Plasma_ApplyBlastForce` is a
   second, Plasma-owned copy of the same arithmetic.
-- ~~"no `Plasma_ApplyBlast`-shaped function exists"~~ - `Plasma_HitCraft` is
-  one; it just was not named when that line was written.
 
 **Ported.** `flight.rs`'s two Plasma/Rocket-shared branches (the floor-probe
 wall and the travel-sweep hit) now split by `kind` and, for the sweep branch,
@@ -1851,7 +1793,6 @@ Expected: this scenario never fires a Plasma (solo Time Trial-shaped run, no
 pickups), so byte-identical output is the predicted result, not a surprise -
 recorded anyway, per this thread's own standing instruction to quote it
 verbatim rather than summarise it as "unaffected."
-
 
 ## 2026-09-17: the LeachBeam ribbon's own body, drawn
 

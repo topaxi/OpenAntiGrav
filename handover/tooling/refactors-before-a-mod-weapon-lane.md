@@ -311,4 +311,3 @@ the original's loop for a count below three (the 1 and 2 fans are chosen, not me
    cheapest to land ahead of the lane.
 2. Before item 1: `rg -n "AIRBORNE_RESET_SECONDS|RESET_SHIELD_CHARGE" crates --type rust`
    and a test that the cooldown-less airborne path cannot fire within 30 ticks of a respawn.
-3. ~~Before item 8~~ done: the default is three rockets and five mines.

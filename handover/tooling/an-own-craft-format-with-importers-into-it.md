@@ -96,12 +96,6 @@ it yields is plain `Handling` data.
 
 ## Open questions (the maintainer's)
 
-- ~~Per-class handling in full, or one set the classes scale?~~ **Decided 2026-10-12
-  (maintainer): per class.** Tables are keyed by the class **name**
-  (`[handling.venom]`, `[handling.vector]`, ...), the way `oag_title::SpeedClasses`
-  already keys a title's ladder, because ladders differ: Pulse and HD author four,
-  Pure five (`VECTOR` below Venom), 2048 adds Super Phantom. A race on a class the
-  craft does not author is an error naming the class, or `based_on` fills it.
 - **Blocker CLEARED 2026-10-12 (`speed-class` lane)**: `SpeedClass` is data now (a name on `SpeedClass::KNOWN`; extending that list is the hook for an own class; four-wide census tables answer `None` for it). It was: `oag_physics::SpeedClass` a four-variant enum, so
   Pure's Vector is raceable only through RACE REMIX's name route and 2048's Super
   Phantom not at all (`2048s-original-opponent-flies-its-campaign.md`). A class as
@@ -110,8 +104,6 @@ it yields is plain `Handling` data.
   small file naming it, its place on the ladder, and the per-class globals a title
   authors beside the team tables (`docs/formats/handling-stats.md`), with every craft
   then needing a table for it or a `based_on`.
-- ~~May opponents fly custom craft?~~ **Decided 2026-10-12 (maintainer): yes**, outside the
-  original campaigns.
 - Engine sound: borrow the host title's, or ship an audio file in the craft?
 - ~~Whether a custom craft is offered in the campaign~~ **Decided 2026-10-12 (maintainer):
   the original campaigns stay vanilla** (their own craft, tracks and the original AI).

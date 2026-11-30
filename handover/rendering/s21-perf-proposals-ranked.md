@@ -71,10 +71,6 @@ scene is 1.5 ms. Every "fidelity none" item passes the byte-identity or pair che
    - **Velocity-less cards and glass: not worth it.** With the cards culled, leaving every card
      out reads 28.9 against 28.3 ms on the S21 (noise), which bounds what their velocity
      attachment can cost; the glass target at quarter is about 14 k pixels.
-3. ~~One presentation-size pass~~ **measured and dropped**: drawing the resolve, HUD and blooms
-   straight onto the surface (composite skipped, neutral grade, no filter) read slower on the S21
-   in both in-run toggles, 26.0 against 26.8 ms and 26.9 against 28.2 ms
-   (`docs/tools/android.md`, "What a render pass costs").
 4. ~~**Fewer per-frame writes**~~ **landed as a git pin of wgpu trunk** (`wgpu-trunk`). The cost was the barrier-plus-copy
    pair wgpu-core 30.0.2 records per `write_buffer` (gfx-rs/wgpu#6673), fixed by gfx-rs/wgpu#10319, which is on trunk only.
    The tree now takes `wgpu` and `naga` from gfx-rs/wgpu at rev `60cef2be828e` (`docs/architecture/dependency-upgrades.md`,
@@ -119,18 +115,12 @@ scene is 1.5 ms. Every "fidelity none" item passes the byte-identity or pair che
    their pixels turn out to matter on Mali; setting-gated; 4 h.
 9. Race pass: store velocity and depth only when a pass reads them: -0.5 to -1.0 ms at render scale
    100 on the S21, nothing at 25; 5 h.
-10. ~~ASTC where the device has no BC~~: **landed** (`astc-optin`) as the opt-in TEXTURE COMPRESSION
-    row (`astc`, default `original`), encoded by astcenc `medium` into an on-disk cache on a background
-    thread; S21 numbers with the real encode in `docs/rendering/texture-compression.md`.
 
 Not proposed, each already measured: dropping the depth prepass on a tiler (it pays), skipping the
 glass target when no glass shows, a third swapchain image, a portrait or pre-rotated surface.
 
 ## Next Steps
 
-1. ~~The pass-cost toggle~~ and ~~the card census~~: done (`s21-passes`), numbers in
-   `docs/tools/android.md` ("What a render pass costs") and `docs/rendering/frame-thread-cpu.md`.
-2. ~~Freeze-writes~~: done (`s21-shading`), item 4 re-scoped above.
 3. Log one timestamp pair from the first pass's begin to the last pass's end as its own frame-log
    field, so the rows' sum has a denominator.
 4. Repeat the cool and warm baselines three times each and regress the frame on the GPU and A78

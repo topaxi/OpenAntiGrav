@@ -131,11 +131,6 @@ not measured as a scale, only seen in a 2x crop. 2048 and Omega not captured.
   line in 35 s of thrust); the AI's three were. A steered run onto a weapon pad,
   then a button tap, would give the player's `ship+0x6a80` and the real blink.
 - **`0x0067e6d0`'s traversal order** (which `DamageBar` it binds) is unread.
-- ~~**A look at one frame each found the top plate and the pickup slot's hexagon
-  outline drawn heavier than the original's**~~ **False on the current build (2026-10-21,
-  `hd-hud-leftovers`)**: a 2x crop of the `talons` pair shows both translucent grey with the scene
-  through them in the original and in ours; the visible difference was the whole-HUD scale
-  (the saves' Safe Area Setting is 96, now ported, [hd-hud.md](../../docs/formats/hd-hud.md#the-whole-hud-is-drawn-at-the-safe-area-setting-hd-hud-leftovers-2026-10-21)).
 - The per-lap rows still draw on no reference frame at all - none of the three
   captures completes a lap. Confidence 70 stands; see `hd-hud.md`'s per-lap
   section.

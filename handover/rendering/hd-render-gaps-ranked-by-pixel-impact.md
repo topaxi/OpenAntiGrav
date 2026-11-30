@@ -79,9 +79,8 @@ cause. What the crops show:
   what remains is unmeasured.
 - `vineta-k`: white highlight lines on the ramp edges against the ceiling and
   building ledges, present in ours and not in the original. This is the one
-  crop that fits the stand-in specular in
-  [hd-lit-billboard-specular-and-gantry-leftovers.md](hd-lit-billboard-specular-and-gantry-leftovers.md),
-  and it is not yet checked.
+  crop that fits the stand-in specular, which programs with no `LG2` dot product no longer draw
+  ([rcsmaterial.md](../../docs/formats/rcsmaterial.md)); the crop is not re-checked since.
 - `talons`: scattered small particle sprites in the sky, in different places
   in ours. Position, not brightness: a particle timing or capture moment
   difference, not a material.
@@ -162,7 +161,7 @@ only 0.2 M in block 1.
 | Block 1 cause (33.6 M) | Impact | Share of block | Share of frame | Bias (ours - theirs, luma) | Pairs it leads on | Covered by |
 |---|---:|---:|---:|---:|---|---|
 | **Gantry cards** (`321go` mask 10.2 M plus the `glow`-material pixels within 40 px of it) | 14.0 M | **41.7%** | 9.1% | +1.7, sign varies by pair | anulpha-pass, chenghou, ubermall (52 to 69% each) | [hd-glow-mask.md](../../docs/rendering/hd-glow-mask.md) ("The GO board", "Still open on the board"); [start-gantry.md](../../docs/rendering/start-gantry.md) |
-| Opaque scenery, light-sensitive (albedo-only differs by more than 12; **not a lighting attribution**, see below) | 9.4 M | 28.0% | 6.1% | +2.4 | the-amphiseum (61% of its block), vineta-k, sebenco-climb | partly [hd-lit-billboard-specular-and-gantry-leftovers.md](hd-lit-billboard-specular-and-gantry-leftovers.md); else none |
+| Opaque scenery, light-sensitive (albedo-only differs by more than 12; **not a lighting attribution**, see below) | 9.4 M | 28.0% | 6.1% | +2.4 | the-amphiseum (61% of its block), vineta-k, sebenco-climb | partly the no-`LG2` specular rule (landed, [rcsmaterial.md](../../docs/formats/rcsmaterial.md)); else none |
 | `glow`-material surfaces away from the cards (emissive banners, glow strips, halo spill) | 3.5 M | 10.4% | 2.3% | +34 on Tech de Ra (**+1.1 since `hd-tech-de-ra`**), +10 on Metropia and Sebenco | tech-de-ra, metropia, sebenco-climb | [hd-glow-mask.md](../../docs/rendering/hd-glow-mask.md) (the glow mask); Tech de Ra's is `nr_twinblend`, wired: rcsmaterial.md, "`nr_twinblend`: two pictures, a scrolling wipe and bars" |
 | Glass | 2.0 M | 5.9% | 1.3% | -0.6 | tech-de-ra, sebenco-climb, metropia | [hd-fidelity-lanes-queued-after-the-cold-originals.md](hd-fidelity-lanes-queued-after-the-cold-originals.md) |
 | Other blended (Talon's pose, particles) | 2.0 M | 5.9% | 1.3% | +7.1 | talons, talons-assegai-c1 (capture mismatch) | none |
@@ -234,8 +233,8 @@ adaptation change, so it does not separate lighting from texture. Two named exce
 **vineta-k**'s right building (box x 1300-1920, y 0-540: 8.6 M, bias +21), where skipping `and_concretestrip`
 (0.99 M inside, bias +32) and `and_solidwhite` (0.54 M, +14.5) removes the bright ledge strips. Those strips
 are present with `OAG_OPAQUE_ONLY` and vanish with `OAG_ALBEDO_ONLY`, so they are a lighting term on opaque
-geometry. **Guess, not measured:** the no-LG2 stand-in specular in
-`hd-lit-billboard-specular-and-gantry-leftovers.md`; no switch exists to turn it off in a scratch render.
+geometry. **Guess, not measured:** the no-LG2 stand-in specular (since removed for programs with no
+`LG2` dot product, `rcsmaterial.md`; not re-scored); no switch exists to turn it off in a scratch render.
 
 **Not measured, named so nobody reads them as zero.**
 

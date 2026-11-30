@@ -19,7 +19,7 @@ emissive, light-rig and Zone folds, byte-identical; on the Deck HD's track solid
 in `docs/rendering/motion-blur-half-rung.md`; the `lit_texel` split and the FSR 3 helper fold in
 [wesl-shaders-semantic-errors-point-at-generated-text.md](wesl-shaders-semantic-errors-point-at-generated-text.md)
 (its "828-line" figure is stale: `lit_texel` runs from `shade.wesl:68` to the end of the 1,581-line file).
-Untimed HUD passes and bind-group churn: [render-perf-opportunities-2026-10-19.md](render-perf-opportunities-2026-10-19.md).
+Untimed HUD passes: [render-perf-opportunities-2026-10-19.md](render-perf-opportunities-2026-10-19.md).
 
 **The ranking is expected Deck milliseconds at 4K, weighted by how often a player is in the mode that runs the pass:** item 1 runs on every frame, item 2 only in a Zone race, so a larger Zone saving still ranks second. The Deck baselines below are the post-fold ones (`hires-gpu-levers.md`, "The Deck's verdict on the 2026-11-04 work": HD track solid shaded 3.46 ms at 1080p and 10.5 ms at 4K, bloom and encode 4.4 ms at 4K), not the earlier span tables. At 1080p and 4K the
 Deck is GPU-bound (`docs/rendering/frame-thread-cpu.md`, "The ceiling on the Deck"), so a fragment-side saving
@@ -34,28 +34,6 @@ The picture check is `cmp` of two `--screenshot` runs, as the folds above used.
 ## Open
 
 ### Worth a lane now
-
-1. ~~**The present composite pays three `pow` it does not need on every output pixel.**~~ **Landed**
-   (`crates/present/shaders/upscale.wesl`, `fs_main`). The decode sits behind `if grade.decode > 0.5` and the
-   `pow` behind an early `if grade.exponent == 1.0 { return ... }`. GPU time of the pass at a 4K output, Intel iGPU
-   (Deck proxy) / NVIDIA: `resolve_scene` 725 to 530 us / 131 to 92 us, `composite` 756 to 528 us / 141 to 90 us;
-   800p and 1080p fall 24 to 38 % too. Both passes run every presented frame. Byte-identical (`cmp`) on both GPUs
-   for Pulse and HD at 800p, 1080p (FXAA, FSR 1) and 4K, and at `brightness 110, gamma 130`. The assignment form of
-   the `pow` skip measured **slower** than no skip on Intel (695 against 645 us), so the early return is the form
-   to keep. **Deck (`deck-remeasure`): -54 to -57 % on both passes** (`resolve_scene` 1178 to 513 us and `composite`
-   1193 to 516 us at 4K; 1.34 ms a frame at a 4K output, 0.34 ms at 1080p), but 59 to 452 pixels of 1 to 8 million
-   differ by 1 of 255 on RADV (identical on NVIDIA and Intel). Table, method and the pin test:
-   `docs/rendering/hires-gpu-levers.md`, "The present composite's two dead `pow`".
-
-2. ~~**A Zone race samples nine textures where three are needed.**~~ **Closed flat on the desktop, reopened by the
-   Deck and landed** (`zone.wesl`, `zone_sample`, `zone_glow`): on the Deck `track solid, shaded` on a Zone frame falls
-   7.4 % at 800p and 5.7 % at 1080p (0.15 and 0.20 ms; 4K unresolved, the Deck's 4K rows swing 10 to 19 %), and the
-   Deck's pictures are byte-identical on 12 HD Zone frames (and 4 Pulse ones). Desktop result as first measured: built as a per-lane layer
-   `select` (4 fetches to 2) and as that plus a flat branch (to 1). An upper bound with every Zone fetch removed moves `track solid, shaded` by 0 % at 800p and
-   1080p and -9.5 % (0.2 ms) at 4K on NVIDIA, and -16 % at 800p on Intel with 30 % process-to-process swings at 1080p
-   and 4K. The rewrite is **not byte-identical on Intel** (39 to 123 pixels off by 1 to 2 levels on HD Zone frames),
-   so it was dropped on the desktop. Numbers, including the Deck's: `docs/rendering/hires-gpu-levers.md`, "Zone
-   textures, 9 fetches to 3".
 
 3. ~~**Every HUD and menu fragment fetches four textures and keeps one.**~~ **Closed, flat; not landed**
    (`ui.wesl`, `fs_main`). A flat-`mode` branch (with the derivative diagnostic off) moved the HUD frame pass by

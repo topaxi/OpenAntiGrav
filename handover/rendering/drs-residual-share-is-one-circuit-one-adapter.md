@@ -274,10 +274,6 @@ what the extent moves, which a wall-clock reading is not.
    redoing: does `reconstruction = fsr3` actually resolve there once it stops
    silently going bilinear, and if so, what does the render scale settle at
    with the freeze no longer masking the real number.
-5. ~~Find out why FSR 3.1 fails to build on RADV at all.~~ **Stale**: it runs
-   there, per the 2026-09-04 reading above. If the `warn!` line
-   (`"the FSR 3.1 pipelines did not build (...); staying bilinear"`) ever
-   appears on a Deck log again, that is a new question rather than this one.
 
 ## From the HANDOVER.md index (moved 2026-09-25)
 

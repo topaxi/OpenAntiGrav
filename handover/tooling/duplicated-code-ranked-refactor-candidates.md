@@ -255,13 +255,6 @@ Group total: 585 lines over 35 clones between `hd/`, `omega/` and `2048/`.
   constants, Omega literal paths).
 - `crates/hd/src/pause_menu.rs:108-150` against `omega/src/pause_menu.rs:101-143`
   (43 lines).
-- ~~`crates/hd/src/hud.rs:565-605` against `omega/src/hud.rs:392-432` (41 lines, the
-  `ALWAYS_ON` list)~~ **Landed (`omega-always-on`)**: Omega's `ART.always_on` is
-  `oag_hd::hud::ALWAYS_ON`, one definition. Omega authors `LapPanel2` itself (base `data00`,
-  same rectangle as HD, UVs doubled), so its Eliminator now draws the lap hexagon
-  (`omega_hud_ground_truth`, `omega/src/tests.rs::omega_draws_hds_always_on_widgets`). The
-  note above was wrong that Omega already depended on `oag-hd`: it was a dev-dependency; it
-  is now a normal one, the first title-to-title edge.
 - `crates/2048/src/lib.rs:280-307` against `crates/omega/src/lib.rs:268-295`
   (28 lines): title tables. `crates/2048/Cargo.toml` has no `oag-hd` or
   `oag-omega` edge, so sharing from 2048 needs a new title-to-title
@@ -308,7 +301,6 @@ These are real clones I did not open. Check them before a lane takes them:
 
 ## Next Steps
 
-1. ~~Wire candidate 1 (`sprite_draw` into oag-ui).~~ Landed with candidate 6.
 2. Decide the title-data policy question (HD and Omega front ends; the
    `ALWAYS_ON` drift is ~~closed~~ landed) before anyone else touches `crates/omega/`.
 3. Candidates 2, 4 and 5 landed. Left from 4: `oag-post` can call

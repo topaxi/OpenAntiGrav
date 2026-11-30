@@ -19,8 +19,6 @@ measured effect on HD's real voices (a trim, not a thinned mix). Pulse, Pure and
   `oag_tables::audio_config` and `hd_mix::Maps`; both on-disc copies (`DATA00`, `DATA01`) carry 14,000; no HD extras pack is under `data/dlc`, so none beyond the disc was checked.
 - ~~The law and the mixer branch~~: `Mixer::set_rear_occlusion`, `spatial::rear_occlusion_cutoff`; the Pulse path is the existing
   `original_ignores_where_a_voice_is_along_the_forward_axis` and `without_the_law_original_stays_bit_identical_front_and_back`.
-- ~~Doc comments~~ on `rear_cue`, `Play::front`, `Listener::forward`, `SpatialMode::Original`.
-- ~~Moa Therma~~: `TrackEmitters::low_pass_off`, read off the circuit's `AudioConfig.xml` (`03_track` alone).
 
 ## Open
 

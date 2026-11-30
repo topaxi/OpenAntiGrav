@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-10-02
-summary: "Locked-tile confirm-swallow mechanism unread; MedalImg's icon-under-trophy question needs a medal-earning run capture"
+updated: 2026-11-30
+summary: "Pulse end-of-race leftovers: boost column on lap 1, Zone rows, loyalty branches, Default face, still trophy"
 categories: [frontend]
 ---
 
@@ -98,125 +98,25 @@ for this track/class" the way `EndRaceMenu_PopulateExistingGhost`/
 
 ## Open
 
-- ~~The loyalty-award computation's own writer~~ **Closed 2026-09-14**:
-  `Race_ComputeLoyaltyAward` (`0x0880ac50`), decompiled in full and
-  confirmed on two independent live races (`laps*30 + perfectLaps*50` for
-  Time Trial/Speed Lap, `laps*15+perfectLaps*25` for the Race family,
-  `laps*10+perfectLaps*20` otherwise, a per-kill term, a Race-family-only
-  difficulty multiplier, doubled for a suggested-ship race) - see
-  `docs/ghidra/functions/psp-pulse-usa/endrace-screens.md`. The
-  per-team persistent total's own writer, `Loyalty_AccumulateTotal`
-  (`0x08807884`), is a plain capped accumulate (`+= award`, ceiling
-  `100000`) - a drawing pass now has both laws, not just the display field.
-- ~~**The per-lap table's third column**~~ **Closed 2026-09-30**: it is the number of
-  speedup pads the player entered on that lap, headed by the `boostimg` icon (which the
-  earlier passes had misread as hidden - bit `0x4` is the *visible* bit). A live write
-  watchpoint on `craft+0x994 + lap*0x10` caught its only writer at `0x0884910c` inside
-  `Ship_ApplySpeedupPad`; this build now tallies it on the same new-pad edge
-  (`crate::race::RunStats::boosts_by_lap`) and draws it. **Still open**: lap 1 reads `6`
-  against `9`-`10` on the laps after it in both captures, unexplained (how `craft+0xac8`
-  moves at the start line is not pinned), and this build's own per-lap counts have not been
-  compared with the original's on the same circuit.
-- ~~**The Tournament/Zone/Elimination/split-screen variants of `EndRace
-  Results`'s own populate**~~ **Closed 2026-09-30**: all four are read, the
-  Eliminator table and the sort behind it are confirmed on a live PPSSPP frame, and
-  both Zone and Eliminator now draw (`oag_ui_screens::endrace::modes`). `FUN_088d9588` is the
-  *network-play* table (`g_game_mode > 0xd`), not split-screen. `boostimg` is shown by
-  the lap table only; `Line2`..`Line8` are never filled in any mode.
-  **Still open inside them**: Zone's `Laps cleared` and `Perfect laps` (what steps
-  `craft+0x911` bit 0 and `craft+0x860 & 0x200000`; both draw a label and no value);
-  who writes the `+0x140` word that would print `DNF` on the Eliminator table (it read
-  `0` on all eight live records); and a **Zone live frame** - Zone is greyed on a
-  fresh profile and a forced `g_game_mode = 6` hangs the loader, so that table is
-  decompile-only.
-- **The generic confirm-swallow-on-a-locked-tile mechanism** - found while
-  reading these screens (`StateMachine_EvaluateRedirect`,
-  `0x088c8798`, ruled out as the predicate itself), and narrowed further
-  2026-09-14: the real `Cell Selection` dispatcher (`ConfirmButton_Update`,
-  `0x088c8e88`) is found and cleared too, pinning the gate to input
-  consumption upstream of it - is a `race-campaign.md` thread, not this
-  one; see
-  [`the-race-campaign-is-authored-shape-not-content.md`](the-race-campaign-is-authored-shape-not-content.md)'s
-  own `Open`/`Next Steps` for where that stands.
-- ~~`MedalImg` under an earned trophy~~ **Settled 2026-09-30 (80)**: a live gold run shows no static glyph under the trophy (this build already hides it), and the original's trophy spins (about a 6 s period) where this build holds frame 0; the spin is the remaining gap. Third-column note from the same run: a one-lap race read `6`, so lap 1 reads 6 on all four captures; this build's autopilot counts 7/7/7 on the same circuit.
-- **Two no-medal Time Trial captures now exist**, but **no medal-earning
-  run** - `MedalImg`'s own static-icon-under-the-trophy question is still
-  open, and the Race-family/Zone/Elimination loyalty branches are still
-  decompiled-only.
+The screens draw ([endrace-screens.md](../../docs/ui/endrace-screens.md)).
 
-## Next Steps
-
-**All three screens now draw**, 2026-09-14 - `oag_ui_screens::endrace` (model/draw/
-pointer), `oag_game::endrace` (the disc read), `crate::race_stage::endrace`
-(the runtime a finished race holds open, drawn inside `Stage::Race` over the
-already-frozen scene rather than through `MenuStage`) and
-`crate::app::session::endrace` (the flow). See
-[`docs/ui/endrace-screens.md`](../../docs/ui/endrace-screens.md) for what
-draws, what is left blank and why, and its own measured-vs-chosen table.
-`--menu-page endrace-results`/`endrace-rewards`/`endrace-menu` captures
-against the reference frames, and one live Xvfb walk confirmed `EndRace
-Results` draws correctly over a real, just-finished race. What is left:
-
-- **The loyalty row now draws, including a persisted per-team total**
-  (`records.toml`'s new `[[loyalty]]` table, `Store::record_loyalty`/
-  `loyalty_total`) - `Race_ComputeLoyaltyAward`/`Loyalty_AccumulateTotal`
-  (see Open above) unblocked this once the law landed in main.
-  `SingleRace`/`Zone`/`Eliminator` are decompiled but not independently
-  live-verified, drawn under the same law with that caveat stated in prose
-  (`docs/ui/endrace-screens.md`), not on screen. "Perfect lap"/"perfect
-  zone" counts and the campaign's own `easy`/`medium`/`hard` difficulty
-  multiplier are always `0`/unapplied - this project keeps no running tally
-  for the first two and has no honest mapping from its own four-tier
-  `[ai] difficulty` to the original's three-tier scale for the third.
-  ~~**A real, unresolved mismatch**: `loyaltybar`'s fill width~~ **Closed
-  2026-10-02 (88)**: the bar is `total * 0.00124` *pixels* wide (cropped), not a
-  fraction, so a total of `90` shows only `loyaltybg`, as the reference does -
-  see `docs/ui/endrace-screens.md`. **Still open**: a PPSSPP poke of the team
-  total to `50000` to pin the slope past the near-zero point, and the bar/`loyaltynum`
-  being hidden until the ticker finishes in the original (drawn from frame one here).
-- ~~**The trophy model is not wired.**~~ **Wired 2026-09-28**: `Screen::models`
-  collects `<Mode3D><Model>`, `oag_game::endrace::Trophy` decodes the three,
-  and `EndRaceRuntime` draws the earned one with the disc's `Mode3D` camera,
-  which lands it inside `MedalImg`'s square (cross-checked by
-  `endrace_trophy_ground_truth`). Live: a bronze campaign race drew it.
-  **Still open**: held at its first frame (`StartPaused="yes"`, chosen - the
-  original's animation is unmeasured), `Enabletransition="2.0"` not applied,
-  and no capture of the *original* earning a medal. The old text:
-  `oag_game::preview::model` can load an
-  arbitrary `.vex` the same way a picker's own ship preview does, and
-  `TrophyPanel`'s own `OriginX="145.0" OriginY="60.0"` is a real number
-  `EndRace_Definition.xml` authors - but `Mode3D`/`Model` widgets are not yet
-  collected by `oag_ui::screen::Screens::collect_widgets`, and no capture
-  this project holds is a medal-earning run to check the result against
-  anyway. See `docs/ui/endrace-screens.md`'s own Open section.
-- ~~**A live-walk discrepancy is unresolved**~~ **Fixed 2026-09-28**: not
-  `campaign_cell` - the built-in results table's own Cross/Start dismiss in
-  `Session::frame` ran before `tick_endrace` and escaped to `Main Menu`. See
-  `docs/ui/endrace-screens.md`'s Open section. ~~New, unchased: the live
-  walk's `EndRace Rewards` drew no loyalty row on a campaign launch~~
-  **Fixed 2026-09-28**: the campaign launch never copied the picked team
-  into `race::Options::team`; now `Session::launch_campaign_race` does, and
-  a live Pulse walk drew `FEISAR LOYALTY 45 POINTS` and banked it. Same
-  Open section.
-- **2026-09-30: Zone and Eliminator results draw**, and the lap table is corrected -
-  only the rows a mode fills show, `boostimg` is the third column's header icon, the
-  highlight sits at `93 + 20 * (row - 1)`, and per-craft team ids resolve to display
-  names (the folder-id/display-name gap `tournament.md` recorded is closed for both
-  per-craft tables). Judged live against the original's Eliminator frame; the Zone
-  numbers on `--menu-page endrace-results-zone` are chosen. **A shared-parser quirk was
-  routed around, not fixed**: `Screens::collect_widgets` places a colour-only
-  `<Image OffsetY=...>` wrapper without its own `OffsetY` (eight `tablebg` backings
-  landed on the top of the screen). If another screen draws a src-less wrapper with an
-  offset it has the same fault. **The Eliminator HUD is a separate gap seen on the same
-  frame**: the original draws `KILLS (5)` and a per-team kill list top-right, which
-  this build's `Elimination_HUD.xml` draw does not (the widgets are unread on every
-  layout). Nothing of it is wired.
-- Decide, once `data/images/pulse-psp-usa.chd`'s save/ghost system (if any)
-  exists in this project, whether `EndRace Menu`'s ghost comparison is worth
-  reproducing at all versus staying results-only, the way `RECORDS`'s own
-  `fe-menu-definitions.md` section already chose to drop TAG/TEAM columns
-  this project's schema cannot back honestly.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-2026-09-14. A campaign race in the original ends in three authored states this build never had: `EndRace Results` (per-lap table), `EndRace Rewards` (a 3D trophy model unpaused off `Cell_EvaluateMedal`'s ordinal - `gold`/`silver`/`bronze.vex`, a dash glyph for none - plus per-team loyalty with a bar) and `EndRace Menu` (`RETURN TO GRID` default, ghost record). `EndRace_Definition.xml` is read widget by widget ([endrace-screens.md](../../docs/formats/endrace-screens.md)) and the fill code decompiled ([ghidra page](../../docs/ghidra/functions/psp-pulse-usa/endrace-screens.md)). Open: the loyalty writer (30 points a lap fits one observation, capped at 70), the pennant column's meaning, four sibling populate functions (Tournament/Zone/Elimination/split-screen). Next: draw the three states off the XML in place of our own results table
+- Lap 1 of the lap table's boost column reads `6` against `9`-`10` on later laps in both captures,
+  unexplained (how `craft+0xac8` moves at the start line is not pinned), and our per-lap counts have not
+  been compared with the original's on the same circuit.
+- Zone's `Laps cleared` and `Perfect laps` (what steps `craft+0x911` bit 0 and `craft+0x860 & 0x200000`;
+  both draw a label and no value); who writes the `+0x140` word that would print `DNF` on the Eliminator
+  table; a Zone live frame (Zone is greyed on a fresh profile and a forced `g_game_mode = 6` hangs the
+  loader, so that table is decompile only).
+- The confirm-swallow on a locked tile: the gate is upstream of `ConfirmButton_Update` (`0x088c8e88`),
+  in input consumption; owned by
+  [the race campaign thread](the-race-campaign-is-authored-shape-not-content.md).
+- The Race-family, Zone and Elimination loyalty branches are decompiled only. "Perfect lap" and
+  "perfect zone" counts and the campaign's difficulty multiplier are always `0` or unapplied here.
+- The tournament tables and the Rewards loyalty row draw upper-case where the original draws the
+  mixed-case `Default` face (`endrace-screens.md`, `tournament.md`).
+- A PPSSPP poke of the team loyalty total to `50000` to pin the bar's slope past the near-zero point;
+  the original hides the bar and `loyaltynum` until the ticker finishes (ours draws from frame one).
+- The trophy is held at its first frame where the original's spins (about a 6 s period);
+  `Enabletransition="2.0"` is not applied.
+- `Screens::collect_widgets` places a colour-only `<Image OffsetY=...>` wrapper without its own
+  `OffsetY`; routed around, not fixed.

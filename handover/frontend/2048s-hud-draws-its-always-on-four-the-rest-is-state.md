@@ -113,8 +113,6 @@ PSP's grid, twice the size, right-hand column off screen.
 
 ## Next Steps
 
-1. ~~Wire `EnergyBar` as a vertical bottom-up crop keyed to
-   `readout.shield_fraction()`~~ - done 2026-09-20, see above.
 2. ~~Give `oag_hud::text_for` the four 2048 arms (`Laps`, `Position` as
    `place/ships`, `EnergyText`, `TotalTime` beside a place)~~ - done
    2026-09-25: `Laps`/`Position` are new `dialect_2048::laps_text`/

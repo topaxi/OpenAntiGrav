@@ -33,10 +33,6 @@ proposed as a default.
 
 ## Open
 
-- ~~**Re-measure the tap caps on the Deck.**~~ Done (`deck-remeasure`): `high` 725 to 587, 1770 to
-  1399, 8199 to 6424 us and `medium` 644 to 478, 1660 to 1158, 7932 to 5399 us at 800p, 1080p, 4K
-  (`docs/rendering/motion-blur.md`, "The tap caps on the Deck"). The estimate of a fifth was right.
-
 - **Motion blur is ours (maintainer, 2026-11-09):** the blur is our own graphics setting, so a cut that changes its picture (fewer taps, cheaper composite or copy) needs a capture diff that names the change, not byte-identity and not a design decision. Every other pass stays byte-identical.
 - **The 64-bit `prepared` texel.** Each gather tap loads `Rgba16Float` (velocity xy, depth, an
   unused w). Not cache misses (bisect). Untested: whether the 64-bit load's rate is the cost. A
