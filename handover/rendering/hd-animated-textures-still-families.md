@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [hd]
-updated: 2026-10-26
+updated: 2026-11-30
 summary: "No frame of an HD scrolled surface in motion; wire named still families; clock_rate reads literal rates (nr_twinblend wired on HD, 2048, Omega)"
 difficulty: medium (30)
 ---
@@ -44,6 +44,14 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   carries as `texcoord` (the same question the fragment glow records).
 - Omega: `basic_uv_scroll`/`scrollingalpha` carry HD's names but the programs are
   GCN and unread - checked, applies in name, not wired.
+
+- The census of HD materials that read `time` and have no animation path is
+  `crates/render/examples/hd_time_census.rs` (`hd_anim_family_census.rs`, cited
+  above, is no longer in the tree). Anulpha's tower ribbons have their own
+  thread, `hd-anulpha-tower-ribbons.md`.
+- `nr_crowd_bustle` is **not** wired, whatever "all three shapes" above reads
+  like (that is the holographic billboards): it reads `time` in its vertex block
+  and draws still (rcsmaterial.md, "Other `time` materials HD draws still").
 
 ## Next Steps
 
