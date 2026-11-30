@@ -114,8 +114,9 @@ impl Mount {
             eye,
             orientation,
             fov_deg: Some(self.fov_deg),
-            // Only a title that accumulates a shot rides a mount, and none of those has a
-            // view that is not a rotation.
+            // A mount holds no lens: only a title that accumulates a shot rides one, and none
+            // of those has a view that is not a rotation (`docs/ui/photo-mode.md`, "A sheared
+            // view").
             shape: None,
         }
     }

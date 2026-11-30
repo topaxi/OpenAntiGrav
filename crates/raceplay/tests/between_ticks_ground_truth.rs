@@ -170,8 +170,9 @@ fn furthest_moved(from: (Mat4, f32), to: (Mat4, f32)) -> f32 {
 }
 
 /// Opening photo mode shows the frame that was on screen: on each camera view, the same points
-/// land on the same pixels. The first drag after it is a rigid camera still looking where the
-/// centre of that frame did, and RESET puts the frame back. The race is left as it was found.
+/// land on the same pixels. A movement of a hair moves the picture a hair (a view that is not a
+/// rotation keeps its lens), a drag still looks where the centre of that frame did, and RESET puts
+/// the frame back. The race is left as it was found.
 fn check_photo_mode_opens_on_the_frame_on_screen(race: &mut race::Race, title: &str) {
     let shown = |race: &race::Race| {
         let view = race.view_state();
@@ -190,6 +191,22 @@ fn check_photo_mode_opens_on_the_frame_on_screen(race: &mut race::Race, title: &
             .0
             .inverse()
             .transform_point3(Vec3::new(0.0, 0.0, -40.0));
+        // A hundredth of a grid unit is a 5e-5 rad turn, a fraction of a pixel, so whatever
+        // moves more than that is the lens changing.
+        race.photo_step(Pad {
+            drag: (0.01, 0.0),
+            ..Pad::default()
+        });
+        let nudged = furthest_moved(opened, shown(race));
+        println!(
+            "{title} {}: the first movement jumps {nudged:.3} px",
+            camera.name()
+        );
+        assert!(
+            nudged < 0.5,
+            "{title} {}: the first movement jumped the picture {nudged} px",
+            camera.name()
+        );
         race.photo_step(Pad {
             drag: (1.0, 0.0),
             ..Pad::default()
@@ -217,11 +234,15 @@ fn check_photo_mode_opens_on_the_frame_on_screen(race: &mut race::Race, title: &
             "{title} {}: opening photo mode moved the picture {moved} px",
             camera.name()
         );
-        let linear = Mat3::from_mat4(turned_once.0);
+        // The lens is the one the pause left: the map from a rigid camera that the view's
+        // rows carry is the same before and after, and the identity where the view is a
+        // rotation.
         assert!(
-            (linear * linear.transpose()).abs_diff_eq(Mat3::IDENTITY, 1e-4),
-            "{title} {}: a drag left a view that is not a rotation",
-            camera.name()
+            lens_of(turned_once.0).abs_diff_eq(lens_of(before.0), 1e-3),
+            "{title} {}: a drag changed the lens from {} to {}",
+            camera.name(),
+            lens_of(before.0),
+            lens_of(turned_once.0)
         );
         // One unit of drag turns the camera 0.005 rad, a few pixels.
         let (a, b) = (
@@ -241,6 +262,17 @@ fn check_photo_mode_opens_on_the_frame_on_screen(race: &mut race::Race, title: &
         );
     }
     race.set_camera_view(was);
+}
+
+/// What is left of a view's linear part once its rotation is taken out: the lens. Rows are
+/// orthogonalised from the back axis up, as `between_ticks::split_view` does.
+fn lens_of(view: Mat4) -> Mat3 {
+    let linear = Mat3::from_mat4(view);
+    let rows = linear.transpose();
+    let back = rows.z_axis.normalize();
+    let up = (rows.y_axis - back * rows.y_axis.dot(back)).normalize();
+    let rotation = Mat3::from_cols(up.cross(back), up, back).transpose();
+    linear * rotation.transpose()
 }
 
 /// Where world up lands in a view: its screen angle (roll) and how far it
