@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [hd]
-updated: 2026-11-15
+updated: 2026-11-30
 summary: "Missile and Plasma paired and wired; open: Plasma core/glow/flash/haze/lights, streak strip too wide late, bloom boost, Bomb/Mine/Leach pairs"
 difficulty: medium (30)
 ---
@@ -149,9 +149,6 @@ The executable's own load-path strings name every model above
   `MissileManager_Construct`), binds `UV_offset` and `Shockwave_scalar`, and
   grows by its own keyed `Anim Transform` (1 -> 18x). What starts it is
   unread - see weapons.md's 2026-09-23 section for every address.
-- ~~The Bomb's five-model detonation~~ **Done 2026-10-07**: four models, eleven
-  instances, one blast object (`NormalBombBlast_*`, weapons.md), checked by
-  running the executable's own instructions; `--force-bomb-trip` frames it.
 - `0x00121418` (`Plasma_PostUpdate`'s visual placement) suggests a
   velocity-plus-carried-normal basis for the bolt, not velocity alone, but
   is not resolved past confidence ~55 - stays unrenamed per `CLAUDE.md`'s
@@ -226,12 +223,6 @@ state 7, Talon's Junction, Feisar Venom); 4, 5 and 6 need RE.
 
 ## Next Steps
 
-1. ~~Plasma first: per-title entries, `HD_plasma_ball` on the bolt, the
-   ring/sphere/halo trio on `blast_models.rs`'s HD branch with the recovered
-   ease, `WO_PLASMA_LIGHTNING_EXPAND`/`_COLLAPSE` on the recovered
-   trigger.~~ **Landed 2026-09-17** - see plasma.md's own dated section for
-   what the implementation pass itself found (the Collapse/Draw split, the
-   oversized picture).
 2. ~~Cannon~~ **done 2026-09-25** (see the Open bullet). ~~LeachBeam~~
    **its period law, `WO_LEACHBEAM_ABSORB`'s trigger, and the ball's own
    placement/draw path done 2026-09-25** (see the Open bullet);
@@ -247,7 +238,6 @@ state 7, Talon's Junction, Feisar Venom); 4, 5 and 6 need RE.
    (`hd-missile-blast-wire`)**; read in `docs/ghidra/functions/ps3-hdfury-eu/missile-explosion.md`,
    wired in `oag_raceplay::missile_blast` and its `streaks` module (the "Wired" section of
    that page names what is read and what is chosen).
-   1. ~~Lifetime~~ **done**: `age > 1.0`, strict.
    2. ~~The sixteen streaks~~ **done**: the shared 20-element pool, `Ribbon::push`'s new
       scale argument, a view-side `Rng`, drawn after the Missile ribbons. **Film kept and
       paired 2026-11-09 (`hd-missile-capture`)**, `data/reference/hd-capture/missile-hit/`,
@@ -263,8 +253,6 @@ state 7, Talon's Junction, Feisar Venom); 4, 5 and 6 need RE.
       `v` side order is untested (luma cannot see it). The 60 Hz candidate: the age moves in
       whole 1/60 s (270 steps), so `dt` per `Update` is 1/60 s. Do not tune the law to any
       of it. The blast's basis (the struck craft's own) is chosen.
-   3. ~~Materials~~ **done**: the `MISSILE_CORE` doc and `missile_blast.rs`'s module doc
-      cite section 3 of the page.
    4. **Bloom boost** (confidence 80, effect not measured), **still open**: while a blast
       lives, the HD bloom's `adaption_boost` is `6 + p (authored - 6)`, unless another live
       Missile **or Bomb** blast already owns it (the Bomb writes the same field at
@@ -359,7 +347,6 @@ Open:
   Unchecked against a picture; not changed here.
 - Push offset from the rocket origin (`0x00124880..0x00124888`) and `Libc_Rand`'s range (jitter
   symmetry) are unread.
-- ~~The launch light~~: closed 2026-10-08, see the `hd-weapon-lights` entry below.
 
 ## 2026-10-08 (`hd-weapon-lights`): weapon point lights played
 
@@ -426,10 +413,8 @@ Audit with `--give <weapon>` on Talon's Junction: the only HD projectile that st
 billboard was the Missile (the closure in `scene/frame.rs` had no arm for it). `HD_missile_ball_bloomring`
 is now `WeaponModels::missile_head`, two per missile on the two flare anchors (`weapons.md`,
 "The flying Missile's head draws its own model"). Open on it, in order of what a player would notice:
-- ~~A pinned pair against the original~~ **done by `hd-weapons-2`, see its section below** (capture `viewProj`; `rpcs3-hd-weapon.py --state 1`, shot at film 6.2 s): its heads are red-orange lobes with hollow rings about six times ours in size, ours are white-hot (particle colour and bloom, and possibly the head's scale).
 - The original's per-tick placement and scale of the two nodes (`0x0011e640`, AltiVec, read with capstone
   over the raw bytes); the head is small under the particles, so a matched frame is the way to judge it.
-- ~~The Missile's smoke ribbon (`RibbonEffects` pool `+0x74`)~~ **drawn by `hd-missile-ribbon`, and it is not pool `+0x74`**: a `FatLine` stub and helix per head (pools `+0x50`, `+0x68`).
 - Omega: the model ships and builds, held with the LeachBeam ball (PS4 program for the rim glow).
 - The `ScreenFlash` is Pulse PSP's alone, so the Missile's `flash::BLAST` runs on HD: no (checked).
 

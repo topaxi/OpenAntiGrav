@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [hd, 2048]
-updated: 2026-11-16
+updated: 2026-11-30
 summary: "Two narrow Zone render questions remain after the tint consumer was found to be fogColour; see the thread's Open"
 categories: [rendering, tooling]
 ---
@@ -402,30 +402,6 @@ no longer disagree.
   record of how the search ran, not as live questions. What is genuinely still
   open from that line of work:
 
-  1. ~~Who consumes `0x00c49120` and `0x00c49130`.~~ **Answered the same day,
-     and the negative published against them was wrong.** Both are bound to
-     **`fogColour` itself** - `0x00c49120` from `FUN_003ff860` at `0x00400658`,
-     `0x00c49130` from `FUN_00400a00` at `0x00401800`, both writing the same
-     table offset `0xf8` that `Scene_PrepareFrame` writes with `0x00c49110`. So
-     the engine keeps **three fog-colour buffers and one parameter** and picks
-     between them at runtime, behind a bit test on a halfword flag, defaulting
-     to `0x00c49120`. `0x00c49100` is parameter 4, `eyePositionWorldSpace`.
-     Confidence 80, every store hand-read. Which of the three a given draw
-     wants, and whether they line up with the `Fog`/`Alt Fog`/`Track Fog`
-     triple the file authors, is **not** established - that is the question
-     that replaces this one.
-
-     **Answered 2026-09-05, and no draw picks between them.** Counting the
-     non-stack stores to the parameter table's `+0xf8` across all eight
-     publishers gives exactly three in the whole image, **one each in three
-     different publishers** - `Scene_PrepareFrame` (`0x003ab430`),
-     `FUN_003ff860` (`0x00400658`) and `FUN_00400a00` (`0x00401800`) - with
-     the other five publishers holding none. So it is **one fog buffer per
-     publisher**, and the two that differ are the blended pass and the
-     unblended one. Confidence 80. They do *not* line up with the file's
-     `Fog`/`Alt Fog`/`Track Fog` triple, which the twenty-second pass already
-     placed at `+0x1a0`/`+0x1d0`, uncross-faded. Twenty-ninth pass of
-     [zone-effectsettings-loader.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-effectsettings-loader.md).
   2. ~~Which schema key parses to `iVar8 + 0x3aac`.~~ **Answered the same
      day** - it is `Scene.Texture Colour`'s own fourth lane, i.e.
      `Scene.EQ brightness`, per the measured schema table. The seventeenth
@@ -501,7 +477,6 @@ no longer disagree.
   lazily-filled parameter table. Full detail in the doc's twenty-first pass;
   three renames applied and saved live, `names.tsv` updated.
 
-
 - **2026-08-31, where the static route stands on this thread, and what is left.**
   The chain is read end to end as data: `zonemode.effectsettings` ->
   `g_effect_settings_stages` -> `Environment_UpdateStageBlend` blends
@@ -545,7 +520,6 @@ no longer disagree.
   the gate byte `0x00d45f84` is open in a real Zone race, and a write
   watchpoint on `0x00c81470` is the way to settle who writes `zoneColourTint`
   (see [hd-zone-stage-textures-are-grounded.md](hd-zone-stage-textures-are-grounded.md)).
-
 
 - **2026-08-30, THE READER OF `0x00c81a5c` IS LOCATED.** Nineteen passes in,
   the "no reader located" row is answered: `Scene_PrepareFrame` reads it
@@ -670,7 +644,6 @@ no longer disagree.
   the shader's shape alone would not have settled it. Details in
   `docs/ghidra/functions/ps3-hdfury-eu/renderer.md`.
 
-
 - **2026-08-30, the post-process route is closed - HD has no live whole-frame
   grade.** The `fullscreenTintColour` lead in
   `docs/ghidra/functions/ps3-hdfury-eu/renderer.md` was chased to the end, and
@@ -696,7 +669,6 @@ no longer disagree.
   before the resolve. `FunkLayerColour2d_fp` (the post chain's flat-colour quad)
   is the one program that could still paint a full screen by a route the
   enumeration does not cover, and is unexamined.
-
 
 - **2026-08-28, a play-based lead pointing straight at this thread.** Fixing
   today's `ZoneCircuit::Separate` regression (HD's menu asking
@@ -880,8 +852,6 @@ no longer disagree.
 
 ## Next Steps
 
-- ~~Read the remaining five `Track.*` rows of the cross-fader.~~ **Done
-  2026-08-31**; the whole block is the table in the twenty-fourth pass.
 - ~~Read which of the eight parameter publishers a material's draw goes
   through, the same question that decides `zoneMode*` versus
   `zoneModeTrack*`.~~ **Answered 2026-09-05, and the "same question" half of

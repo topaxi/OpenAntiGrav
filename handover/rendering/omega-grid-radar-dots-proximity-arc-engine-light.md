@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [omega, 2048]
-updated: 2026-11-19
+updated: 2026-11-30
 summary: "Grid craft box leftovers: Omega HD-mode proximity arc (gate undecoded); radar dots wired, unchecked against an opponent-behind capture"
 difficulty: medium (50)
 categories: [frontend]
@@ -25,8 +25,6 @@ categories: [frontend]
   under a state test on `DAT_01a78e98[0x3364]` and `+0x17861` that is not decoded. The `Prox0`-`4`
   segments' law (red lights) is also unread (`hud+0x968..0x990`, read near `FUN_0126b030` lines on
   `+0x970`/`+0x990`). Do not wire on HD.
-- ~~Engine light consumer.~~ Read 2026-11-16 (`engine-glow-re`): a vertex light per craft, in
-  [its own thread](omega-and-2048-engine-light-is-a-vertex-light.md).
 
 ## Next Steps
 

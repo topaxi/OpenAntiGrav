@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [2048, omega]
-updated: 2026-10-19
+updated: 2026-11-30
 summary: "Read 2048's own fog term from a GXP program; sky rotation sign chosen; Sky brightness and height offset unread"
 ---
 
@@ -34,15 +34,9 @@ own six-face sky cube and rotation.
   the fog is a faint haze on sol and bridge and nothing on altima, and the dome
   is rarely in view from the grid, so the rotation does not show in start
   frames.
-- ~~**Omega's altima road draws flat pink at the grid.**~~ **Closed 2026-10-19
-  (`omega-pink-road-sun`)**: the road's first listed sampler was an `R16F` panel
-  map that does not decode; the material is now drawn by its named `DiffuseMap`
-  (`docs/formats/2048-material-params.md`, "The picture is the sampler named
-  `DiffuseMap`").
 
 ## Next Steps
 
 1. Read 2048's fog term out of a circuit material's GXP program
    (`handover/tooling/2048s-gxp-containers-decode-the-usse-stream.md` has the
    decoder state).
-2. ~~Omega altima's pink road~~ Done, above.

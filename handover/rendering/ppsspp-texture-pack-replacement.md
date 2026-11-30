@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [pulse, pure]
-updated: 2026-11-12
+updated: 2026-11-30
 summary: "HUD, faces, front-end art and the live MODS toggle done; open: Pure, device limits, .pob, ship skins, real ZIM, end-of-race frames"
 categories: [tooling]
 size: L (60)
@@ -44,7 +44,6 @@ packs; `just push-data` carries them.
 - **Prompt cells are packed at the atlas's own width**: most of a pack face's rows are button glyphs (the 16x Pulse pack's menu face is 1024x4752 at 4x because its prompts at 8x pass 8192). Packing them across the limit's width keeps the menu face at 8x.
 - **No frame of a lock-on sight with a pack on**: the sight's ring sprites are layout sprites of the HUD sheet (`sight_draw::concentric_draws` goes through `Sheet::sheet_rect`, covered by `sprite_pack_tests`, not captured), and its bracket art is `.vex` model art, which the mesh path replaces when it decodes the model (not checked in a frame). Capture one with a lock-on.
 - **A pack's HUD font is one grey** (`x2_hud_1.png` is white with alpha), so the baked outline the disc's greys carry is not drawn. Whether PPSSPP draws a dark outline from the game's own vertex colours was not measured.
-- ~~The 2026 `textures.zip` has not been drawn~~: drawn 2026-11-10 (578 replaced, hull, track and walls read as the pack's art; `docs/formats/ppsspp-texture-pack.md`, "Wired").
 - **ZIM** is read (`oag_texture::zim`: raw, zlib, zstd; RGBA8888, RGBA4444, RGB565; level 0), verified on PPSSPP's own three assets (`ppge_atlas.zim` 4444, two 8888), **not on a pack's**: none we hold has one. Unverified: RGB565, zlib, the colour order in 4444, and PPSSPP's hash-named `<key>.zim` files with no ini line. **Pure** is not wired (a runtime-palette font must never be replaced by data hash alone).
 - **One pack at a time**: with two on that name the disc, the first in search order is used and the
   other is reported. Race Remix keys the pack on the track source's serial.
@@ -64,8 +63,5 @@ packs; `just push-data` carries them.
 
 ## Next Steps
 
-1. ~~Unpack the 2026 `textures.zip` and judge a race on it.~~ Done.
-2. ~~HUD sheet and fonts.~~ Done for the race HUD.
-3. ~~Read ZIM.~~ Done; get a real pack's `.zim` (the forum's late pack) and run `zim_ground_truth`'s decode over it.
 4. Pure: take a Pure oracle dump the way Pulse's was to confirm the 650, then wire it behind the runtime-palette guard.
 5. ~~Front-end faces.~~ Done. ~~Front-end sheet art and the live MODS toggle.~~ Done. Next: capture the end-of-race, campaign and pause menu with a pack on; reduce the sheets to a device's texture limit.

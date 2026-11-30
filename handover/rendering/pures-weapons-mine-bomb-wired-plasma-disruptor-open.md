@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pure]
-updated: 2026-11-11
+updated: 2026-11-30
 summary: "Pure weapon effects wired from reads (Disruptor complete bar cockpit); open: Plasma/halo capture at a matched state, craft-hit count"
 ---
 
@@ -29,7 +29,6 @@ targets, 2.0 s life, 3.5 hemisphere drop, through `PlasmaBlastLaw`), the Missile
 3. **`disruptor_cockpit.vex`**: the cockpit view's half of the on-craft effect (the model shows when `*(craft+0xe5)` is non-zero, which
    read `1` after the second SELECT press); its placement in the eye's frame is unread, and ours draws no on-craft effect on the player's craft
    in its internal view.
-4. ~~Pulse's own hemisphere drop~~ done (plasma-dome-specks): `3.5` on Pulse's row, sign read off the dumps; the dark discs are `WO_PLASMA_FLASH` particles, not the shell texture.
 5. **The laid Bomb's glow** was not seen in a headless shot (the bomb had not left the craft); a detonating Bomb has not been
    seen on either side.
 6. **Mine shading**: our Pure Mine draws darker than the original's light grey.
