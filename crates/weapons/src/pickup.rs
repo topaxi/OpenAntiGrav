@@ -458,8 +458,11 @@ pub fn draw(
             return drawn;
         }
     }
-    // Hand over the repeat rather than nothing: a silent pad reads as broken.
+    // Hand over the repeat rather than nothing: a silent pad reads as broken. A person's walk
+    // that runs off the end of the order on every attempt, as a one-weapon set early in it
+    // does, takes the draw over what the gate allows (chosen: HD rolls until it lands).
     draw_once(rng, table, driver, gate, pass_on)
+        .or_else(|| draw_once(rng, table, driver, gate, None))
 }
 
 /// What a draw may hand out: the mode's `allowed` list less what the field leaves `excluded`.
