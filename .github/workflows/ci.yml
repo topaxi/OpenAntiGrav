@@ -49,11 +49,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       # `oag-avcodec` builds FFmpeg's libavcodec from a pinned tarball. rust-cache
       # drops a workspace member's build output, so the build is cached here,
-      # keyed on the build script that pins the tarball and its configuration.
+      # keyed on the build script that pins the tarball and its configuration,
+      # and on the compiler's version: the script's own key has both, and a hit
+      # never saves, so a coarser key here would rebuild FFmpeg on every run.
+      - id: ffmpeg-cc
+        run: echo "id=$(cc --version | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: /home/runner/.cache/oag-ffmpeg
-          key: ffmpeg-${{ runner.os }}-${{ hashFiles('crates/avcodec/build.rs') }}
+          key: ffmpeg-${{ runner.os }}-${{ steps.ffmpeg-cc.outputs.id }}-${{ hashFiles('crates/avcodec/build.rs', 'crates/avcodec/build/*.rs') }}
       # `oag-audio` builds `cpal` with its PipeWire host, which links
       # libpipewire-0.3 through pkg-config, and its ALSA backend needs
       # libasound2-dev. The runner image ships neither (the 2026-10-06 run died
@@ -132,11 +136,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       # `oag-avcodec` builds FFmpeg's libavcodec from a pinned tarball. rust-cache
       # drops a workspace member's build output, so the build is cached here,
-      # keyed on the build script that pins the tarball and its configuration.
+      # keyed on the build script that pins the tarball and its configuration,
+      # and on the compiler's version: the script's own key has both, and a hit
+      # never saves, so a coarser key here would rebuild FFmpeg on every run.
+      - id: ffmpeg-cc
+        run: echo "id=$(cc --version | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: /home/runner/.cache/oag-ffmpeg
-          key: ffmpeg-${{ runner.os }}-${{ hashFiles('crates/avcodec/build.rs') }}
+          key: ffmpeg-${{ runner.os }}-${{ steps.ffmpeg-cc.outputs.id }}-${{ hashFiles('crates/avcodec/build.rs', 'crates/avcodec/build/*.rs') }}
       - name: Install libpipewire and ALSA
         run: sudo apt-get update && sudo apt-get install -y libpipewire-0.3-dev libasound2-dev libudev-dev libclang-dev pkg-config nasm
       - run: cargo +${{ steps.msrv-toolchain.outputs.name }} build --workspace
@@ -198,11 +206,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       # `oag-avcodec` builds FFmpeg's libavcodec from a pinned tarball. rust-cache
       # drops a workspace member's build output, so the build is cached here,
-      # keyed on the build script that pins the tarball and its configuration.
+      # keyed on the build script that pins the tarball and its configuration,
+      # and on the compiler's version: the script's own key has both, and a hit
+      # never saves, so a coarser key here would rebuild FFmpeg on every run.
+      - id: ffmpeg-cc
+        run: echo "id=$(cc --version | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: /home/runner/.cache/oag-ffmpeg
-          key: ffmpeg-${{ runner.os }}-${{ hashFiles('crates/avcodec/build.rs') }}
+          key: ffmpeg-${{ runner.os }}-${{ steps.ffmpeg-cc.outputs.id }}-${{ hashFiles('crates/avcodec/build.rs', 'crates/avcodec/build/*.rs') }}
       - name: Install libpipewire and ALSA
         run: sudo apt-get update && sudo apt-get install -y libpipewire-0.3-dev libasound2-dev libudev-dev libclang-dev pkg-config nasm
       - uses: browser-actions/setup-chrome@v2
