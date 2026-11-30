@@ -6,7 +6,7 @@
 import oag_shaders::target::{target_in};
 import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, material_row, program_in, scene, shadow_sampler};
 import package::fog::{fogged, plus_after_fog};
-import package::pure_sea::{is_pure_sea, pure_sea};
+import package::pure_sea::{is_enhanced_pure_sea, is_pure_sea, pure_sea, sea_fogged};
 import package::shadow::{shadowed};
 import package::types::{Lit, VertexOutput};
 import package::wet::{is_wet_road, wet_road};
@@ -23,6 +23,10 @@ fn opaque_colour(in: VertexOutput, lit_pixel: Lit) -> vec3<f32> {
     }
     let shaded = lit_pixel.colour;
     let shade_out = shadowed(shaded.rgb, lit_pixel.sun, in.world);
+    // The enhanced open sea takes the sea's fog, not the circuit's.
+    if is_enhanced_pure_sea(in.slots) {
+        return plus_after_fog(sea_fogged(shade_out.colour, in.view_depth), shade_out.after_fog);
+    }
     if (in.slots & SLOT_REFRACTION) == 0u {
         if is_wet_road(in) {
             return plus_after_fog(fogged(wet_road(shade_out.colour, in), in.world, in.view_depth, in.slots), shade_out.after_fog);
