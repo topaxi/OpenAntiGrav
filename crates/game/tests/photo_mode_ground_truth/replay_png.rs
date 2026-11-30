@@ -50,8 +50,10 @@ fn reopened_from(image: &Path, tag: &str, photo: &Path) -> Run {
 fn apart(a: &Path, b: &(u32, u32, Vec<u8>)) -> usize {
     let a = decode(a);
     assert_eq!((a.0, a.1), (b.0, b.1), "the pictures are not one size");
-    a.2.chunks_exact(4)
-        .zip(b.2.chunks_exact(4))
+    a.2.as_chunks::<4>()
+        .0
+        .iter()
+        .zip(b.2.as_chunks::<4>().0)
         .filter(|(a, b)| (0..3).any(|c| a[c].abs_diff(b[c]) > CLOSE))
         .count()
 }
