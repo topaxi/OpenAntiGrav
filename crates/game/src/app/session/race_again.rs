@@ -30,6 +30,23 @@ pub(crate) struct DrawnFor {
 }
 
 impl DrawnFor {
+    /// What the grid's roster was drawn from: a Tournament's next leg draws from the same
+    /// (`session::tournament`).
+    pub(super) fn roster_seed(&self) -> u64 {
+        self.roster_seed
+    }
+
+    /// A launch that drew its field from `roster_seed` and nothing else of note.
+    #[cfg(test)]
+    pub(super) fn of_field(roster_seed: u64) -> Self {
+        Self {
+            asked: String::new(),
+            mods: String::new(),
+            built: String::new(),
+            roster_seed,
+        }
+    }
+
     /// What `new` draws differently from `self`, if anything. The roster seeds are not
     /// compared: a race run again is given the old one.
     fn differs_from(&self, new: &Self) -> Option<&'static str> {

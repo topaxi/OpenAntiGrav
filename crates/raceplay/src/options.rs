@@ -473,7 +473,8 @@ pub struct Options {
     pub seed: Option<u64>,
     /// What the grid's roster is drawn from instead of [`Self::seed`], or `None` for the seed
     /// itself. A race started again over a finished race's hulls draws a fresh world seed and
-    /// the same field (`docs/ui/endrace-screens.md`, "RACE AGAIN without a load").
+    /// the same field (`docs/ui/endrace-screens.md`, "RACE AGAIN without a load"), and so does
+    /// a Tournament's later leg.
     pub roster_seed: Option<u64>,
     /// Put the craft here instead of on its grid slot.
     ///

@@ -6,8 +6,10 @@
 use log::warn;
 
 use crate::app::race_stage::RaceStage;
+use crate::app::run_context::RunContext;
 
 use super::Session;
+use super::race_again::DrawnFor;
 
 /// Folds the leg that just finished into its run's running standings, and - only once every
 /// leg has run - carries the resulting standings rank into `stage.tournament_final_rank` for
@@ -61,20 +63,25 @@ impl Session {
             warn!("the next leg names no track - cannot continue the tournament");
             return;
         };
-        let Some(options) = run.options.as_mut() else {
+        if !set_next_leg(run, track) {
             return;
-        };
-        set_next_leg(options, track);
+        }
         self.finish_launch();
     }
 }
 
-/// The finished leg's options made the next leg's: its circuit, and a field of its own. A leg
-/// restarted from the pause menu had its field pinned (`Options::roster_seed`), which is the
-/// restart's and not the tournament's.
-fn set_next_leg(options: &mut oag_raceplay::Options, track: String) {
+/// The finished leg's run made the next leg's: its circuit, and the field the finished leg
+/// drew, so every leg races leg 1's opponents on the same slots and the standings stay with
+/// their teams (`docs/ghidra/functions/psp-pulse-usa/grid.md`, "A Tournament keeps its field").
+/// `false` for a run with no options to relaunch.
+fn set_next_leg(run: &mut RunContext, track: String) -> bool {
+    let field = run.drawn.as_ref().map(DrawnFor::roster_seed);
+    let Some(options) = run.options.as_mut() else {
+        return false;
+    };
     options.track = Some(track);
-    options.roster_seed = None;
+    options.roster_seed = field.or(options.roster_seed);
+    true
 }
 
 #[cfg(test)]
@@ -82,13 +89,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_restarted_leg_does_not_pin_the_next_legs_field() {
-        let mut options = oag_raceplay::Options {
-            roster_seed: Some(7),
-            ..oag_raceplay::Options::default()
+    fn the_next_leg_races_the_field_the_finished_leg_drew() {
+        let mut run = RunContext {
+            options: Some(oag_raceplay::Options::default()),
+            drawn: Some(DrawnFor::of_field(0x1234)),
+            ..RunContext::default()
         };
-        set_next_leg(&mut options, "next".to_string());
+        assert!(set_next_leg(&mut run, "next".to_string()));
+        let options = run.options.expect("the run keeps its options");
         assert_eq!(options.track.as_deref(), Some("next"));
-        assert_eq!(options.roster_seed, None);
+        assert_eq!(options.roster_seed, Some(0x1234));
     }
 }

@@ -359,9 +359,10 @@ roster's own seed is carried as `Options::roster_seed` and written to the record
 ([replay-file](../formats/replay-file.md)). **Chosen, not measured**: whether the original's restart
 redraws the roster is not determined
 ([grid.md](../ghidra/functions/psp-pulse-usa/grid.md), "RESTART RACE"). A redraw would need hulls
-that were never loaded (HD ships 12 teams and draws 7). NEXT RACE clears the pin
-(`session::tournament::set_next_leg`), so a tournament leg restarted from the pause menu does not
-hold its field over the later legs.
+that were never loaded (HD ships 12 teams and draws 7). A Tournament's NEXT RACE pins the field
+too (`session::tournament::set_next_leg`), which is the original's own behaviour
+([grid.md](../ghidra/functions/psp-pulse-usa/grid.md), "A Tournament keeps its field"): the next
+leg loads, but draws the finished leg's teams.
 
 **Loaded again instead**, with the reason logged at `debug` (`race again: loading the race again,
 ...`), where the half would not be what a load draws: what the loader would be asked differs (the
