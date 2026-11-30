@@ -24,6 +24,7 @@ mod mouse;
 mod native_shot;
 mod picture_controls;
 mod reflection_shot;
+mod replay_png;
 mod shot_fidelity;
 
 /// A race on `image` as far as `race_prefix` goes, then `script`, in a profile of its own.
@@ -100,6 +101,8 @@ enum Launch {
     Quiet,
     /// As [`Launch::Quiet`] with an empty mods directory.
     Unmodded,
+    /// As [`Launch::Unmodded`] with the debug lines on stderr.
+    UnmoddedDebug,
     Soundtrack,
 }
 
@@ -129,13 +132,19 @@ fn drive_binary_in(
     let dir = oag_testdata::scratch::dir(&format!("photo-{tag}"));
     let log = dir.join("state.jsonl");
     let no_mods = dir.join("no-mods");
-    if launch == Launch::Unmodded {
+    if matches!(launch, Launch::Unmodded | Launch::UnmoddedDebug) {
         std::fs::create_dir_all(&no_mods).expect("a scratch directory");
     }
     let mut command = std::process::Command::new(binary);
     match launch {
         Launch::Unmodded => {
             command.env("OAG_MODS", &no_mods).arg("--no-soundtrack");
+        }
+        Launch::UnmoddedDebug => {
+            command
+                .env("OAG_MODS", &no_mods)
+                .env("RUST_LOG", "oag_game=debug,oag_video=debug")
+                .arg("--no-soundtrack");
         }
         Launch::Quiet => {
             command.arg("--no-soundtrack");
