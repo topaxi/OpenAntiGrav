@@ -1697,7 +1697,9 @@ frame** in the original. Measured against RPCS3 (build 0.0.43-20574, two cold
 boots, Racebox Time Trial, craft parked at x -400 facing the tower, HUD byte
 cleared). Frames, records and the side-by-side sheet:
 `data/reference/hd-anulpha-tower/` (`sheet-boot1-seq2.png`: original, ours,
-the law below; `motion-map.png`: per-pixel change over 2 s).
+the law below; `motion-map.png`: per-pixel change over 2 s). They are on the
+capture machine only: the private reference repository's allowlist ignores that
+path.
 
 ### Every motion the tower shows
 
