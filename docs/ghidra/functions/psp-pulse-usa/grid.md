@@ -806,6 +806,15 @@ RACE -> TOURNAMENT, three legs (Talon's Junction White, Talon's Junction Black,
 Moa Therma White), each ended with the Autopilot pickup and one lap. The seven
 opponents by grid slot, from `+0x3c` and each craft's `+0x370`:
 
+To reproduce: `scripts/ppsspp-start.sh <lane> <display> <port>
+data/images/pulse-psp-usa.chd`; walk RACEBOX -> CUSTOM RACE -> TOURNAMENT and
+pick three tracks; read each leg after its load with
+`scripts/psp-team-roster.py --port <port>` (`+0x3c` and `+0x370`), plus
+`g_race_session +0xd0` and `+0x110` (eight words each), the leg index
+`0x08b30fa4` and the byte `0x08b30fab`; finish a leg as
+`scripts/psp-postrace.py` does (the Autopilot bit and its timer, `g_race_laps`
+written to 1), then take NEXT RACE.
+
 | Run | Player | Leg | Opponents, slot 0 first | What it matches |
 | --- | --- | --- | --- | --- |
 | 1 | Assegai | 1 | Feisar, EGX, Piranha, Qirex, Goteki, Triakis, AG_Systems | the draw |

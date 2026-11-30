@@ -1471,7 +1471,10 @@ onward) scored as one event:
   leg, once it has finished, and `RaceStage::campaign_medal`'s Tournament
   arm reads it instead of a leg's own placing.
 - **A tie in total points is broken by grid-slot order, not a secondary
-  criterion** - the standings sort never swaps two crafts with an equal
+  criterion** (read statically; **contradicted once live** on the original's
+  standings screen, 2026-11-30,
+  [tournament.md](../ghidra/functions/psp-pulse-usa/tournament.md), "One live
+  tie") - the standings sort never swaps two crafts with an equal
   total, so whichever started ahead stays ahead.
   [`oag_race::tournament::Standings::ranks`] reproduces this with a stable
   sort, which keeps an exact tie in its original (slot) order the same
