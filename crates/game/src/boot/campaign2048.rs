@@ -11,7 +11,7 @@
 //! opens a file.
 
 use oag_2048::campaign::callout::{Callout, ICONS, NAME_IDS, SEPARATOR, active_pads, texture};
-use oag_2048::campaign::{EClass, EventKind};
+use oag_2048::campaign::{EClass, EventKind, SPEED_LAP_SHAPES};
 use oag_ui::frontend::{EventCard, EventIcon, ExtraTile, Launch, MapEvent};
 use oag_ui::language::StringTable;
 
@@ -467,9 +467,7 @@ fn event_card(
         .and_then(oag_2048::campaign::Field::int);
     let kind_id = match kind {
         EventIcon::Race => "IG_HUD_RACE",
-        EventIcon::SpeedLap
-            if shape.is_some_and(|shape| oag_2048::campaign::SPEED_LAP_SHAPES.contains(&shape)) =>
-        {
+        EventIcon::SpeedLap if shape.is_some_and(|shape| SPEED_LAP_SHAPES.contains(&shape)) => {
             "Speed Lap"
         }
         EventIcon::SpeedLap => "Time Trial",
