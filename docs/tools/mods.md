@@ -370,8 +370,8 @@ trail = { file = "fx/trail.toml", as = ["trail-hitship", { trigger = "trail-hits
   does not hold is looked up in the race's archives, which is how a `fallback/<title>/` entry answers.
   A disc texture (`{ entry, name }`) works as in any mod effect. A `shader` key does not: no module is
   loaded for a takeover. `axis` is not read: the trigger's own firing site aims the effect.
-- **Which title decides** is the craft's, so a RACE REMIX of a Pulse craft on an HD track takes Pulse's
-  claims.
+- **Which title decides** is the craft's, and which pressing the craft's disc's, so a RACE REMIX of a
+  Pulse craft on an HD track takes Pulse's claims.
 - **What it is not.** Render-side only: no hash, no network identity, no replay entry, so a LAN or
   online race draws it for the player who has it on, a campaign too, and the web build (which has no
   modules) draws it. A mod that also carries fallback entries, a module or weapon patches is a race

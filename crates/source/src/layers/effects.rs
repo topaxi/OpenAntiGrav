@@ -10,9 +10,12 @@ use oag_title::{Title, Trigger};
 
 use super::{Layering, slug};
 
+/// A reader of a mod's files by their path in the mod.
+pub type Reader = dyn Fn(&str) -> Result<Vec<u8>, String> + Send + Sync;
+
 /// Reads a file of a mod by its path in the mod.
 #[derive(Clone)]
-pub struct ModFiles(pub Arc<dyn Fn(&str) -> Result<Vec<u8>, String> + Send + Sync>);
+pub struct ModFiles(pub Arc<Reader>);
 
 impl std::fmt::Debug for ModFiles {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -125,6 +128,23 @@ mod tests {
             network: true,
             weapon_stats: Vec::new(),
             effects,
+        }
+    }
+
+    /// The pressings a manifest may name are keyed by slug: every title's, as it is spelt.
+    #[test]
+    fn each_titles_slug_has_the_pressings_it_was_released_on() {
+        use oag_title::takeover::has_pressing;
+        for (title, psp, ps2) in [
+            (oag_pulse::TITLE, true, true),
+            (oag_pure::TITLE, true, false),
+            (oag_hd::TITLE, false, false),
+            (oag_2048::TITLE, false, false),
+            (oag_omega::TITLE, false, false),
+        ] {
+            let slug = slug(title);
+            assert_eq!(has_pressing(&slug, Platform::Psp), psp, "{slug}");
+            assert_eq!(has_pressing(&slug, Platform::Ps2), ps2, "{slug}");
         }
     }
 
