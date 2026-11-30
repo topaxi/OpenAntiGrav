@@ -1654,8 +1654,8 @@ them (2026-11-28); no mod was exercised there.
   encrypted image, and the decrypt cost is measured on a dev build only.
 - **Racing from a package.** 2048 and Omega boot to their front ends from
   packages ("Packages"). The maintainer raced Omega from its base and patch
-  packages in a browser (2026-11-30, not recorded here); no 2048 race has been
-  run from one. The
+  packages and 2048 from its `.vpk` set in a browser (2026-11-30, not recorded
+  here). The
   split-screen recording path (`scene/split_record.rs`) still spawns a scoped
   thread, which a browser refuses.
 - **Sound in Firefox and WebKit, and on a real output device.** The worklet ran
