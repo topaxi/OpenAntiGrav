@@ -6,7 +6,8 @@
 //! of opaque batches and their vertices that bind the texture, read off the disc.
 //!
 //! Pure also has an open sea of its own, the `sea` nodes, drawn under every law
-//! (`docs/rendering/water.md`, "Pure: the `sea` node"); the same Vineta K load checks it.
+//! (`docs/rendering/water.md`, "Pure: the `sea` node"): the original's passes under `off` and
+//! `original`, enhanced water under `enhanced`. Vineta K and Blue Ridge are checked.
 //!
 //! **`#[ignore]`d and never run in CI**: it needs `pulse-psp-eu.chd` and `pure-psp-eu.chd`.
 
@@ -192,6 +193,67 @@ fn check_open_sea(loaded: &oag_raceplay::Loaded, image: &str, track: &str) {
     assert_eq!(open_sea_sections(&model, &blob, 3.533_293), [2]);
 }
 
+/// The glow entry of every vertex the open sea draws, as `(program, tint, rate)`.
+fn sea_vertex_entries(model: &Model) -> Vec<([f32; 2], [f32; 3], f32)> {
+    let sea = model
+        .textures
+        .iter()
+        .position(|t| t.as_ref().is_some_and(|t| t.label == "sea.blob"))
+        .expect("the circuit has an open sea");
+    let mut vertices: Vec<u32> = model
+        .draws
+        .iter()
+        .filter(|draw| draw.texture == Some(sea))
+        .flat_map(|draw| &model.indices[draw.range.start as usize..draw.range.end as usize])
+        .copied()
+        .collect();
+    vertices.sort_unstable();
+    vertices.dedup();
+    vertices
+        .into_iter()
+        .map(|i| {
+            let entry = model.vertices[i as usize].slots >> slots::MATERIAL_SHIFT;
+            let entry = &model.emissive[entry as usize - 1];
+            (entry.program, entry.tint, entry.rate)
+        })
+        .collect()
+}
+
+/// `enhanced` draws the open sea as its own water; `original` keeps the four passes and `off`
+/// the one held layer. Returns the open sea's vertex count.
+fn check_sea_routing(
+    image: &str,
+    class: &str,
+    track: &str,
+    enhanced: &oag_raceplay::Loaded,
+    original: &oag_raceplay::Loaded,
+) -> usize {
+    let off = load(image, class, track, Water::Off).expect("loaded above");
+    let enhanced = sea_vertex_entries(&enhanced.track_model);
+    assert!(
+        enhanced.iter().all(|(program, _, rate)| {
+            // The sea's own fog flag, which no sheet carries.
+            *program == [PROGRAM_WATER, vex_water::ENHANCED_KIND] && *rate == 1.0
+        }),
+        "{track}: enhanced draws the open sea as enhanced water, got {:?}",
+        enhanced.first()
+    );
+    for (law, model, held) in [
+        ("original", &original.track_model, 0.0),
+        ("off", &off.track_model, 1.0),
+    ] {
+        let sea = sea_vertex_entries(model);
+        assert_eq!(sea.len(), enhanced.len(), "{track}: {law}");
+        assert!(
+            sea.iter().all(|(program, tint, _)| {
+                *program == [PROGRAM_WATER, vex_sea::SEA_KIND] && tint[1] == held
+            }),
+            "{track}: {law} keeps the original's sea"
+        );
+    }
+    enhanced.len()
+}
+
 const PULSE: &str = "pulse-psp-eu.chd";
 const PURE: &str = "pure-psp-eu.chd";
 
@@ -273,10 +335,43 @@ fn the_16_track_river_is_drawn_enhanced() {
 #[ignore = "needs data/images/pure-psp-eu.chd"]
 fn vineta_k_s_two_seas_are_drawn_enhanced_and_its_open_sea_in_any_case() {
     let track = r"Data\Environments\01_Vineta_K\track.vex";
-    if let Some(original) = check(PURE, "VECTOR", "01_Vineta_K", track, 5795) {
+    // The listed sheets and the open sea.
+    if let Some(original) = check(PURE, "VECTOR", "01_Vineta_K", track, 5795 + VINETA_SEA) {
         check_open_sea(&original, PURE, track);
+        let enhanced = load(PURE, "VECTOR", track, Water::Enhanced).expect("loaded above");
+        let sea = check_sea_routing(PURE, "VECTOR", track, &enhanced, &original);
+        assert_eq!(
+            sea, VINETA_SEA,
+            "the sheets are the other 5795, as they were"
+        );
+        let fogged_as_sea =
+            enhanced.track_model.emissive.iter().filter(|e| {
+                e.program == [PROGRAM_WATER, vex_water::ENHANCED_KIND] && e.rate == 1.0
+            });
+        assert_eq!(
+            fogged_as_sea.count(),
+            1,
+            "the sheets keep the circuit's fog"
+        );
     }
 }
+
+/// Blue Ridge lists no sheet: only its lake, the open sea, is water.
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd"]
+fn blue_ridge_s_lake_is_drawn_enhanced() {
+    let track = r"Data\Environments\07_Blue_Ridge\track.vex";
+    assert!(oag_pure::TITLE.water.textures_of(track).is_none());
+    if let Some(original) = check(PURE, "VECTOR", "07_Blue_Ridge", track, BLUE_RIDGE_SEA) {
+        let enhanced = load(PURE, "VECTOR", track, Water::Enhanced).expect("loaded above");
+        let sea = check_sea_routing(PURE, "VECTOR", track, &enhanced, &original);
+        assert_eq!(sea, BLUE_RIDGE_SEA);
+    }
+}
+
+/// The open sea's vertices on the two circuits that have one.
+const VINETA_SEA: usize = 6910;
+const BLUE_RIDGE_SEA: usize = 185;
 
 /// A circuit the title lists no sea for draws as it did, whatever the law.
 #[test]

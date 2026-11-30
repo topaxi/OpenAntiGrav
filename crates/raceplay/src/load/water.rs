@@ -4,9 +4,9 @@
 use oag_display::display::Water;
 use oag_mesh::mesh::{self, Model};
 
-/// Applies `law` to `track_model`: `off` holds an open sea still, `enhanced` tags the water
-/// surfaces `title` lists for this circuit (`oag_title::water`), and anything else leaves the
-/// model as built. Says what it did in the loader report.
+/// Applies `law` to `track_model`: `off` holds an open sea still, `enhanced` draws an open sea
+/// and the water surfaces `title` lists for this circuit (`oag_title::water`) as enhanced
+/// water, and anything else leaves the model as built. Says what it did in the loader report.
 pub(super) fn apply(
     track_model: &mut Model,
     law: Water,
@@ -28,13 +28,21 @@ pub(super) fn apply(
     if law != Water::Enhanced {
         return;
     }
-    let Some(names) = title.water.textures_of(track) else {
-        return;
-    };
-    let tagged = mesh::vex_water::enhanced(track_model, names);
-    report.push(format!(
-        "{track}: enhanced water on {} texture(s), {} draw(s), {} vertex(es){}",
-        tagged.slots,
+    if sea > 0 {
+        let tagged = mesh::vex_water::enhanced_sea(track_model);
+        report.push(line(track, "the open sea", &tagged));
+    }
+    if let Some(names) = title.water.textures_of(track) {
+        let tagged = mesh::vex_water::enhanced(track_model, names);
+        let what = format!("{} texture(s)", tagged.slots);
+        report.push(line(track, &what, &tagged));
+    }
+}
+
+/// The loader report's line for one tagging.
+fn line(track: &str, what: &str, tagged: &mesh::vex_water::Report) -> String {
+    format!(
+        "{track}: enhanced water on {what}, {} draw(s), {} vertex(es){}",
         tagged.draws,
         tagged.vertices,
         if tagged.missing.is_empty() {
@@ -42,5 +50,5 @@ pub(super) fn apply(
         } else {
             format!(" ({} not bound here)", tagged.missing.join(", "))
         }
-    ));
+    )
 }
