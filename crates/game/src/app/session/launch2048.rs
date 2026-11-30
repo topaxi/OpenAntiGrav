@@ -14,6 +14,8 @@ use log::{debug, warn};
 use crate::boot;
 use oag_ui::frontend::Launch;
 
+use crate::app::run_context::Origin;
+
 use super::Session;
 use super::menus::combine_variant;
 
@@ -34,6 +36,7 @@ impl Session {
                 let run = self.run_mut();
                 run.pending_event = Some(name);
                 run.pending_card = card;
+                run.origin = Some(Origin::CampaignMap);
                 if let Err(e) = self.launch_race() {
                     log::error!("cannot start the campaign event: {e:#}");
                 }
@@ -71,6 +74,7 @@ impl Session {
         self.launch_campaign_cell(cell, None);
         if let Some(run) = self.run.as_mut() {
             run.campaign_add_on = None;
+            run.origin = Some(Origin::CampaignMap);
         }
     }
 

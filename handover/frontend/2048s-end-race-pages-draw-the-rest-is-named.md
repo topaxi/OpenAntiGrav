@@ -1,11 +1,11 @@
 ---
 status: re-first
 titles: [2048]
-updated: 2026-10-06
+updated: 2026-11-30
 summary: "2048 Results table (FUN_810cd0b8 populate), result-line wording, XP and parade laps unread"
 ---
 
-# 2048's end-race pages draw; Results' table, XP, parade laps and the way back are open
+# 2048's end-race pages draw; Results' table, parade laps and the result wording are open
 
 2026-10-06, lane `2048-endrace`. After a 2048 race the player now gets
 `RaceSummary` then `ObjectiveSummary` (the disc's own widgets, the verdict's own
@@ -32,9 +32,10 @@ the tile strip is clipped there; the `--menu-page` stills show it whole.
   words a place, a time (`M:SS.CC`), a zone count or a kill count: **chosen**.
 - **XP and rank**: landed (`docs/ui/endrace-2048.md`). Open: what arms the count at the start
   (`+0xe8`), and the pass bonus on first-earn only (`docs/ghidra/functions/vita-2048-eu-v104/xp-award.md`).
-- **The way back to the campaign map.** Exit goes to this build's own menus (the
-  built-in results table's destination); the original returns to the map. A
-  finished race cannot reopen `Stage::Frontend` today.
+- **A launch off the campaign map refused before any load** (`follow_launch`'s
+  error, a tier cell this build cannot race) lands on this build's menus, not the
+  map (`docs/ui/endrace-2048.md`, "Back to the campaign map").
+- **The HD and Fury tier maps draw no focus mark** under the cursor.
 - **`ParadeLaps`** (a free camera over the finished race) is not built, so its tile
   is not drawn.
 - **The idle timer** `FUN_810cd0b8` runs when a flow has two or more pages (`10.0` s
@@ -51,6 +52,4 @@ the tile strip is clipped there; the `--menu-page` stills show it whole.
 1. Decompile the `Results` populate (xref `EndRace Results`-shaped strings near
    `0x81465e40`, `EndRaceResults_Screen.cpp`'s neighbours) and draw its table
    under `ObjectiveSummary`. About an afternoon.
-2. Reopen the campaign map from a finished race (`Session::leave_finished_race`
-   builds menus today); needs a `Stage::Frontend` rebuild path.
-3. Trace `event+0x250`'s writer and replace the chosen wording.
+2. Trace `event+0x250`'s writer and replace the chosen wording.

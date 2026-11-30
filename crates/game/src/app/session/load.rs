@@ -5,16 +5,14 @@ use anyhow::Result;
 use log::{debug, error, info, warn};
 
 use crate::render::VideoFormat;
-use crate::{boot, loading, movie, prefetch, records};
+use crate::{boot, loading, movie, prefetch};
 use oag_raceplay as race;
-use oag_ui::frontend::EarnedTier;
 use oag_ui::strings;
 
 use crate::app::hints;
 use crate::app::loading_stage::RaceBuildError;
 use crate::app::stage::Stage;
 
-use super::menus::combine_variant;
 use super::{BackdropShape, Session};
 
 /// What a launch has decided to load, see [`Session::plan_launch`].
@@ -248,63 +246,12 @@ impl Session {
         if self.boot_overlay {
             loaded.frontend.set_overlay(true);
         }
-        // Wipeout 2048's own career, folded in once here rather than
-        // threaded through `boot::load_shell`/`assemble`: this is the one
-        // touch-front-end screen this build ever shows (see
-        // `docs/formats/2048-frontend.md`'s "Wired" section - a race always
-        // returns into this build's own menus, never back to `newFEshell`),
-        // so "once at boot, from the save already loaded into
-        // `self.records`" is the whole of what a player's progression needs.
-        // A no-op on every title but 2048: `campaign_events()` is empty
-        // everywhere else. See `oag_ui::frontend::campaign_map`'s own
-        // "Progression" section.
-        let title_name = records::campaign_title(loaded.title, loaded.platform);
-        loaded.frontend.refresh_campaign_progress(|name| {
-            self.records
-                .campaign_medal(&title_name, name)
-                .and_then(|row| row.best_medal)
-                .map(|medal| match medal {
-                    records::Medal::Gold => EarnedTier::Elite,
-                    records::Medal::Silver | records::Medal::Bronze => EarnedTier::Pass,
-                })
-        });
-        // The map opens on the event last started, as the other campaigns reopen where they
-        // were left. A name the map no longer lists leaves it on its default.
-        if let Some(name) = self.records.campaign_cursor(&title_name).grid {
-            loaded.frontend.select_campaign_event(&name);
-        }
-        if let Some(race_options) = &self.race_options {
-            boot::reveals2048::refresh(
-                &mut loaded.frontend,
-                &race_options.source,
-                &self.records,
-                &title_name,
-            );
-            boot::tiers2048::refresh_locks(
-                &mut loaded.frontend,
-                loaded.title,
-                &race_options.source,
-                &self.records,
-                &title_name,
-            );
-        }
-        // What a launch off the map would fly before the player ever
-        // touches `Team` this session - see `oag_ui::frontend::campaign_map`'s
-        // own `CampaignMap::craft_seed` doc for why a restricted event's own
-        // launch gate needs this at all. `combine_variant`'s own warning is
-        // dropped rather than logged: an unrecognised `settings.race.team`
-        // is the same "racing the first one it does offer" case the RACE
-        // page already accepts silently at boot, and this is only ever a
-        // fallback the player's own `Team` choice overrides the moment they
-        // touch it.
-        loaded.frontend.seed_craft(
-            combine_variant(
-                loaded.title,
-                &self.settings.race.team,
-                &self.settings.race.variant,
-            )
-            .0,
-        );
+        // Wipeout 2048's own career, folded in here rather than threaded through
+        // `boot::load_shell`/`assemble`, and again each time a finished event returns to
+        // the map (`Session::show_campaign_map`). A no-op on every title but 2048:
+        // `campaign_events()` is empty everywhere else. See
+        // `oag_ui::frontend::campaign_map`'s own "Progression" section.
+        self.refresh_map_progress(&mut loaded.frontend, loaded.title, loaded.platform);
         // A language chosen on an earlier run skips the picker. Reported either
         // way: silently not asking is indistinguishable from a broken picker,
         // and silently asking again is indistinguishable from a setting that

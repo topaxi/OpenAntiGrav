@@ -1114,17 +1114,9 @@ mod y2048_screens {
         ])
     }
 
-    fn last_page(run: &Run) -> String {
-        run.states
-            .last()
-            .and_then(|state| state["screen"]["id"].as_str())
-            .unwrap_or_default()
-            .to_string()
-    }
-
     /// START opens the tile page and its rows are the disc's tiles; QUIT, by pad and by a tap on its
     /// tile, asks first, on the way back; CIRCLE and the cross tile go back to the page; UP and
-    /// the tick leave for the main page.
+    /// the tick leave for the campaign map the event was launched off.
     #[test]
     #[ignore = "needs the extracted 2048 package in data/extracted/vita/PCSF00007"]
     fn a_time_trial_pauses_into_the_tile_page_and_quit_asks_before_it_leaves() {
@@ -1143,10 +1135,9 @@ mod y2048_screens {
                  expect page=pause_screen:PauseQuitConfirm; press cross; ticks 60; \
                  expect page=pause; select pause_quit; press cross; ticks 60; \
                  expect page=pause_screen:PauseQuitConfirm; press up; press cross; ticks 60; \
-                 expect page=main"
+                 expect stage=frontend frontend=newFEshell"
             ),
         );
-        assert_eq!(last_page(&asked), "main");
         let confirm = on_page(&asked, "pause_screen:PauseQuitConfirm");
         let state = confirm.first().expect("the question was on screen");
         let ids: Vec<&str> = state["screen"]["rows"]

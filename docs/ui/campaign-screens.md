@@ -3043,8 +3043,8 @@ on persist per campaign in `records.toml`, so the rule holds after a relaunch to
 - **2048** (the touch event map, no `CampaignStage`): `follow_launch` files the event started (`Launch::Event`, and a
   downloadable campaign's `Launch::Cell`) in the same row, and `finish_loading` puts the map's cursor on it
   (`Frontend::select_campaign_event`) after the progress is folded in; a name the map no longer lists leaves the
-  default (Event 1). The map is shown once per launch (a race returns into this build's menus), so "reopen" is the
-  next launch. Test: `campaign_cursor_ground_truth::the_2048_map_reopens_on_the_event_last_started` (extracted Vita
+  default (Event 1). A race off the map returns to it the same way
+  ([endrace-2048.md](endrace-2048.md#back-to-the-campaign-map)), and so does the next launch. Test: `campaign_cursor_ground_truth::the_2048_map_reopens_on_the_event_last_started` (extracted Vita
   PCSF00007, a seeded Event 1 bronze so Event 2 is open; `--drive` reports the map's cursor as `map_event`).
   Pad and pointer land the same: the cursor is the map's own `selected`, which a tap sets too.
   **Lineage, 2048 against Omega: checked, differs**: Omega's campaign is HD's `CampaignStage` (already remembers
