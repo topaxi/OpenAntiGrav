@@ -1499,7 +1499,9 @@ to the unit, and the Autopilot rows are covered by their own fresh captures abov
   its own.
 - Any craft's box, not only the firer's, is in the world's collider table, so the same gate applies to
   an opponent's (confidence **75**: one craft per Time Trial, all 352 meetings were the player's
-  index; the code path has no owner test, `Collision_RaycastWorld`'s `-1` skips nothing).
+  index; the code path has no owner test, `Collision_RaycastWorld`'s `-1` skips nothing). **Wired**
+  (`projectile::any_box_blocks`, [projectile-floor.md](../../../gameplay/projectile-floor.md), "Any
+  craft's box"); still not captured.
 - One title build (Pulse PSP USA) and one box size; the dimensions of other classes are the
   Misc times 0.75, read from the collider, not assumed.
 

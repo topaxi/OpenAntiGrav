@@ -32,7 +32,7 @@ impl Projectiles {
     /// original's collision code `4`, taken before the surface class.
     ///
     /// `laws` is how the title's weapons probe and write their velocity on a floor and in
-    /// open air ([`FlightLaws`]; a bare [`FloorArms`] converts). `own_craft` is how the first probes treat the firing craft
+    /// open air ([`FlightLaws`]; a bare [`FloorArms`] converts). `own_craft` is how a probe treats a craft's box
     /// ([`OwnCraftProbe`]). `plasma_release` is how fast a Plasma bolt leaves the node
     /// ([`LaunchScale`]).
     // One table block per weapon that flies at an authored speed, plus the cage and

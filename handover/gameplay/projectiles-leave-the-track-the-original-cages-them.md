@@ -1,8 +1,8 @@
 ---
-status: ready-to-wire
-titles: [pulse, hd]
-updated: 2026-11-27
-summary: "Cage, floor arms, own box and HD air arms wired; open: Omega/2048 Rocket air arm and probe reach, HD Missile speed step, opponent box"
+status: measure
+titles: [pulse, hd, omega, 2048]
+updated: 2026-11-30
+summary: "Open: travel sweep own-box meeting, HD Missile 0.75 first update, uncaptured cage and opponent-box cases, blast drains"
 size: S (50)
 difficulty: medium (55)
 ---
@@ -42,7 +42,8 @@ was not measured.
    projectile's cage hit is not drawn.
 3. ~~The first probes of a projectile miss on the firing craft's box collider.~~ **Wired 2026-11-13**
    (lane `pulse-own-craft-box`, see Done). Open from it: the travel sweep's own box meeting (65: same
-   function, no reading of its own), an opponent's box (75), HD's box wired, and the 2,302-probe replay as a Rust test: it cannot be ported until someone re-captures the 56 files
+   function, no reading of its own), an opponent's box wired 2026-11-30 but never captured (75 on
+   Pulse, static on HD and Pure), HD's box wired, and the 2,302-probe replay as a Rust test: it cannot be ported until someone re-captures the 56 files
    (the originals were scratch and are gone; `scripts/psp-projectile-sweeps.py --box ... --out FILE`,
    checked by `scripts/psp-craft-box-replay.py`). Keep them where a reap does not delete them, e.g.
    `data/traces/pulse-own-craft-box/` in the main checkout (the replay script's docstring names it).
@@ -58,6 +59,14 @@ was not measured.
    (chosen) until their drains are read (Omega `Rocket_HitCraft` `0x0139a6b0` posts into
    `+0x120`, 2048 `FUN_8120680e` into `+0x110`; find each reader).
 7. **Not measured or not read.**
+   - HD's Missile leaves its first update at `0.75` times its launch speed (`42.2275` at the probe,
+     [open-air-arms.md](../../docs/ghidra/functions/ps3-hdfury-eu/open-air-arms.md#the-speed-step));
+     the write that holds it was not read. To read it: `Missile_Init` on
+     `/hdfury/EBOOT-ps3-hdfury-eu.elf` (fired from `WeaponManager_DispatchFire` `0x0012b2c0`), the
+     writes to the velocity `+0xb0`. Ours is on the ramp from the first update, so one tick
+     differs. Omega and 2048: not checked.
+   - Another craft's box in a probe: capture on Pulse (two craft, a rocket passing the other) to
+     lift the 75.
    - The Missile's travel sweep on code `4` (`flags |= 0x14`, no bounce): decompile only, no capture
      produced it. Fire a Missile across a jump lip (Outpost 7 sample 186) to see it.
    - `CageEffect_Spawn` on a projectile's cage hit (every weapon passes `flags == 0`): read, not
@@ -136,15 +145,16 @@ was not measured.
   no arm), 2048 and Omega `Absent` (84, mesh-only query, no window), HD left `PlasmaWindow` (65).
   [projectile-floor.md](../../docs/gameplay/projectile-floor.md), "The other titles".
 
+- **Omega's and 2048's Rocket air arm and `6.0` probes** (2026-11-30, `projectile-cages`):
+  ported, `Weapons::surface_probe_lengths` and `rocket_open_air`; tests in `access.rs`.
+- **The Missile's speed step** (2026-11-30, `projectile-cages`): HD measured (22 update pairs),
+  Omega and 2048 read; wired under `FloorArms::ParallelToFloor`; tests
+  `projectile/tests/hd_box.rs`.
+- **Any craft's box** (2026-11-30, `projectile-cages`): `projectile::any_box_blocks`; test
+  `craft_box.rs::another_crafts_box_hides_the_track_as_the_firers_does`.
+
 ## Next Steps
 
-1. **Omega and 2048: the Rocket does not fall in open air, and probes reach `6.0`** (read
-   2026-11-27, not wired,
-   [projectile-floor-arms.md](../../docs/ghidra/functions/ps3-hdfury-eu/projectile-floor-arms.md#omega-and-2048)).
-   Wire `Weapons::rocket_open_air = TurnsAlongNormal` and `surface_probe_lengths` (`6.0` for the
-   Rocket, Missile and Plasma) for both; run `omega_event_xp_ground_truth` and
-   `sol_ground_truth::a_field_of_seven_laps_2048_sol_at_ace`.
-2. **HD's Missile speed step runs after the open-air fall too** (read to its branch, 70, not
-   wired; same page). Measure its velocity after one open-air update on RPCS3 first. 2048's
-   `Missile_Update` ends in the same unconditional-on-arm speed block.
-3. An opponent's box and the travel sweep's own box meeting (items above).
+1. The travel sweep's own box meeting (65): a reading of its own, or a capture that separates a hit
+   from a stale hit-kind slot.
+2. The items under "Not measured or not read".
