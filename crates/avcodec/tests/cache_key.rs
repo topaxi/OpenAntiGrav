@@ -28,11 +28,12 @@ fn a_compiler_upgraded_in_place_changes_the_key() {
 
     write_compiler(&compiler, "echo 'stand-in cc 1.0'");
     let first = key(&compiler);
-    assert!(first.contains("stand-in cc 1.0"), "{first}");
     assert_eq!(first, key(&compiler), "the same compiler, the same key");
 
     write_compiler(&compiler, "echo 'stand-in cc 1.1'");
     assert_ne!(first, key(&compiler), "a new version, a new key");
+    // By what it said, not by the file's date.
+    assert!(first.contains("stand-in cc 1.0"), "{first}");
 }
 
 #[test]
