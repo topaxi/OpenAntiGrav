@@ -1655,10 +1655,14 @@ as `mesh::AnimTrack::Scroll`, the track 2048's plain scroll already is, through
   rate is a **literal in the shader**, not a record parameter. Readable, not
   read here. (`nr_twinblend`'s literal is read and wired, 2026-10-26: "`nr_twinblend`:
   two pictures, a scrolling wipe and bars" below.)
-- `loopmaterial`, `cf_startbeam_glow`, `cf_constantcolourglow_ramp_*`,
-  `jd_landinglights`, `cf_laserrail_cap`, `dc_flashingglow`: `time` is declared
-  by the vertex block but never added to a coordinate by a multiply-add this
-  sweep matched (colour or intensity drive).
+- `cf_startbeam_glow`, `cf_laserrail_cap`, `jd_landinglights`,
+  `dc_flashingglow`, `cf_plasma_glow2`: the vertex block **adds `time` straight
+  to a coordinate lane** (`ADD o[TC].lane, v[k].from, time`, negated on
+  `cf_plasma_glow2`), so the rate is 1 and there is no multiply-add for the
+  sweep to match. A scroll, not a colour drive; each needs its own fragment
+  read ("The Anulpha tower's ribbons" below).
+- `loopmaterial`, `cf_constantcolourglow_ramp_*`: `time` is declared by the
+  vertex block and only moved into a register; what it drives is unread.
 - Fragment-only `time`: `nr_crowd_bustle` (33), `nr_billboardholographicscanlines`
   (35; read and wired for Amphiseum's inline-literal shape, renderer.md "Amphiseum's holographic billboards are drawn by their own combine"), `scanlinebillboard*`, `uvdistortion_diff_vertexcol` (the `plusoverlay*` copies are read and wired, "Two surfaces the maintainer saw wrong"), `water`, `pipefx_v2`, the
   holograms: unread laws.
@@ -1682,6 +1686,133 @@ whether Omega's vertex stage computes `uv + time * rate` is not established.
 on the same shader names and play them through the same track, labelled inherited
 (2048's vertex programs declare `time`; Omega's are unread). See
 [2048-material-params.md](2048-material-params.md#inherited-from-hd-the-vertex-scroll-2026-10-06-psp2-scroll).
+
+## The Anulpha tower's ribbons are a `time`-scrolled, noise-warped helix (2026-11-30, `anulpha-tower-anim`)
+
+The tower on Anulpha Pass (axis x = -646.2, z = -183.4, y 18 to 90) shows
+smooth blue double helices here and **crackling electric arcs that change every
+frame** in the original. Measured against RPCS3 (build 0.0.43-20574, two cold
+boots, Racebox Time Trial, craft parked at x -400 facing the tower, HUD byte
+cleared). Frames, records and the side-by-side sheet:
+`data/reference/hd-anulpha-tower/` (`sheet-boot1-seq2.png`: original, ours,
+the law below; `motion-map.png`: per-pixel change over 2 s).
+
+### Every motion the tower shows
+
+| Motion | Authored source | Rate | Ours | Confidence |
+| --- | --- | --- | --- | --- |
+| Ribbons crawl and change shape (two cylinders, radius 13.05 and 9.25, each drawn twice; slot 552, `cf_plasma_glow2`) | vertex program `time` | 1.000 texture units/s, period 1 s | **missing: drawn still and unwarped** | 92 |
+| White rings spin | `Anim Transform` `Disk_0`, `_3`, `_6`, `_9` (rotation keys) | 360 degrees per 8.333 s (500 keys at 1/60 s) | drawn | 90 |
+| White rings rise and fall | the same nodes' translation keys | per node, 8.333 s loop; y 19.6 to 46.0, 47.0 to 61.0, 57.0 to 84.0, 22.6 to 87.0 | drawn, in place at the same clock | 85 |
+| Outline rings turn slightly against their ring | `Disk_2`, `_5`, `_8`, `_11` (children, rotation keys) | a few degrees | sampled with the parent | 75 (authored; not resolved in the frames) |
+| One ring mesh (`Disk_12`) jitters 1.1 units in y | translation keys, 0.1667 s loop | 6 Hz | sampled | 70 (authored; the captures are too coarse to see it) |
+| Central column, disc faces, metalwork | no `time` in any block of `cf_alpha4glow` (15 vertex, 21 fragment) or `diffuse_emissive_alpha` (30, 27), no node, no texture track | none | static, as the original's | 85 |
+
+No `ParticleSystem` node is in this `.vex` at all, and the ten `wopoint` lights
+beside the tower hang under static `Transform` nodes, so no particle or light
+animation is authored there (90). `mt_additive_glow` and `_outline` (the rings,
+slots 580 and 581) have no `time` in any block.
+
+### The ribbon program, read
+
+Vertex block #3 (`0x1170`, the variant the scene resolves; 5 of 15 vertex blocks
+declare `time`, no fragment block does), fragment block #3 (`0x1300`):
+
+```text
+o[TC3].x = v[2].y - time          ; ADD, no multiply: rate 1
+o[TC3].z = v[2].x
+o[TC3].w = v[2].y * 0.3           ; literal
+n        = tex(u, 0.3 v).a                 ; static
+colour   = tex(u, v - time + n).rgb
+         + sat(4 (N.V - 0.75)) * (0.0596313, 0.184326, 0.409912)
+```
+
+then fog, `/2`, alpha 1. `u`, `v` are the mesh's own coordinates (attribute
+`0x427214fc`). The texture (`cf_plasma_01.gtf`, 256x256 DXT45) has two diagonal
+streaks in RGB, which wrap into the two helices, and cloud noise in alpha: the
+offset `n` runs over most of a whole tile, which is what breaks the helices into
+arcs. The last term depends on the view, not on time.
+
+The two cylinders author `v` in opposite directions over the 71.2 units of
+height (radius 13.05: 0.895 at the bottom to -1.279 at the top; radius 9.25:
+-0.002 to 1.452), so one pattern flows down at 32.7 units/s and the other up at
+49.0 units/s (85, arithmetic on the authored coordinates).
+
+`oag_rcs::rcsmaterial::vertex::Program::clock_rate` returns `None` on this
+block: it matches only `MAD o, literal, time, v`.
+
+### Checked against the running game
+
+Predictions were written before the first capture. A temporary, uncommitted
+shader that computed the formula above was rendered from each frame's own
+pushbuffer camera at 20 clock offsets, rings left out (`OAG_SKIP_SLOT=580,581`),
+and correlated against the original over the tower: blue minus red, clipped at
+zero, less each pixel's 20th percentile (across frames for the original, across
+offsets for ours).
+
+Capture: cold boot, Racebox Time Trial on Anulpha Pass, START RACE; write the
+player body's pose (`rpcs3_place.write_pose`: position -400, 17.5, -193,
+forward -0.99855, -0.04505, 0.02955, up -0.0339, 0.9514, 0.306, speed 0) and 0
+to `g_Hud+0x115` ([hud-start-gate](../ghidra/functions/ps3-hdfury-eu/hud-start-gate.md));
+then `rpcs3-drive.py capture --shots 12 --interval 0.19 --press none` attached,
+`OAG_CAPTURE_FLUSH=2`.
+
+- **Boot 1**, ten frames over 18.5 s: best offset from the scenery clock
+  **0.349 s, standard deviation 0.019**, drift 0.00075 per second. A wrong sign
+  would move the best offset by twice the time between frames; a wrong rate
+  would drift it. So the rate is 1.000 to about 0.2 %.
+- **Boot 2**, three frames: best offset 0.10 on the 0.05 grid in all three
+  (0.093 interpolated), against **0.075 predicted** from that boot's clocks.
+- The prediction: `time` is the boot clock (`flame_clock_s` of the capture
+  record), which led the scenery clock by 44.420 s on boot 1 and 40.146 s on
+  boot 2. Offset and fraction differ by 0.071 s and 0.053 s, the picture lagging
+  the clock read as the HUD's lap clock does (0.055 s, `rpcs3-hd-pair.py`).
+  Confidence 85 for the clock.
+- Rings: each original frame's ring pattern, on strips either side of the
+  ribbons, matches ours at its own scenery clock for 9 of 12 frames (mean
+  correlation 0.64, against 0.29 for the other frames' clocks); the other three
+  match by eye.
+
+### What still differs after the law, not a motion
+
+The original's column reads bright blue-white and its arcs softer than the test
+shader's. The view-dependent term above lands on the cylinders where they face
+the camera, over the column, and in the test it moved the column toward blue
+without reaching the original's. The material's blend state and the space that
+term is added in were not checked (confidence 50 that they account for the
+rest).
+
+### Other `time` materials HD draws still
+
+`cargo run -p oag-render --example hd_time_census -- data/images/hdfury-ps3-eu-dec.iso`
+lists every drawn slot of the 16 circuits whose resolved blocks declare `time`:
+586 slots, 91 material names; **300 slots, 65 names, have no texture track, no
+clocked glow entry and no program mode** in our scene. The check does not see
+paths keyed on a slot role bit (`nr_crowd_bustle` is listed although wired), so
+each row is a candidate. The ones sharing the ribbons' vertex shape (`time`
+added straight to a coordinate):
+
+| Material | Where (slots) | Fragment side |
+| --- | --- | --- |
+| `cf_startbeam_glow` | all 16 circuits (18) | unread |
+| `cf_laserrail_cap` | Sebenco Climb, Sol 2 (14) | unread |
+| `cf_plasma_glow2` | Anulpha Pass (2: the tower, and slot 583) | read above |
+| `cf_waterfall` | Vineta K (1) | unread |
+| `dc_flashingglow` | slot 225 on `03_track` | unread |
+| `jd_landinglights` | Chenghou Project (2) | unread |
+
+`cf_plasma_glow` (`02_track`, Sol 2) and `cf_plasma_glow3` (Anulpha Pass slot
+550) read `time` in the **fragment** program: a different program, so wiring the
+ribbons does not cover them. Nor does it cover `cf_laserrail` (Sebenco Climb),
+`and_waterfall` (Vineta K) or `mr_waterfall` (Ubermall), whose vertex blocks
+move `time` into a register first.
+
+**2048 and Omega: checked, applies, not wired.** 2048's DLC1 `Anulpha_Pass` and
+Omega's `15_anulpha_pass` both ship `cf_plasma_glow2`, and both containers name
+a `time` parameter. Their GXP and GCN programs are unread, so the formula is
+inherited from HD by name there. Their own shield `Lightning` layer uses the
+same idiom (`uv + time + noise.a`), already wired
+([shield.md](../ghidra/functions/ps4-omega-eu/shield.md)).
 
 ## The ship hull's dark materials: a wrong colour-set match, not a wrong vertex class (2026-09-13)
 
