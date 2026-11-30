@@ -18,6 +18,7 @@ map is the sky"), [the 2048 pass page](../ghidra/functions/vita-2048-eu-v104/ref
 | Pulse PSP (disc) | textured meshes (`NewSeaTest`, `sea`, `water`, `NWaterfall*`) | authored texture-offset tracks where a material has one, not surveyed per surface | none | 85 |
 | Pulse, Vostok Reef (PS2 disc, PSP download) | the above plus a **caustic pass**: flagged batches redrawn with a ripple texture projected from above | 16 frames at 30 fps | none | 75 (PSP code), 90 (which data) |
 | Pure | textured meshes, and on Vineta K the **caustic pass** (Pulse's, from the 16 frames embedded in the `.vex`: 352 of 1,335 batches flagged) | 16 frames at 30 fps | none | 85 (code is Pulse's), 90 (which data), 70 (picture, no GE list) |
+| Pure open sea (Vineta K, Blue Ridge) | a `sea` class node drawn in four passes from three `blob` textures, **not drawn here** ("Pure: the `sea` node") | texture-matrix scroll, `0.3` and `0.438` per second of the world clock | none read; the fourth pass follows the camera | 90 (which node), 75 (passes, from GE lists) |
 | HD/Fury sea (`reflectplane_dc_seawater`) | flat colour, two wave-normal taps, sun diffuse and specular, **planar reflection** | taps scroll `u + 0.05 t` and `-u + 0.05 t` | `screenSpaceReflectionTex` through `reflectProject`, fed by chunks with render flag bit 3: a 960 x 540 R5G6B5 target drawn under the main camera mirrored about y = -25 (Moa Therma, read live) | 85 (program), 88 (which chunks), 90 (target, camera, constants), 85 (the reflect job and its doubled lights, read in the executable) |
 | HD Vineta K (`water_test_2`, `water_noref`) | vertex colour times light, three wave taps | three scales and rates per material | `paraboloidReflectionTex` (the sky) | 90 |
 | HD Amphiseum (`water`) | flat colour, two wave taps | as the sea, in the fragment program | `paraboloidReflectionTex` | 85 |
@@ -129,9 +130,11 @@ read by the caustic bit alone: Vostok Reef (`08_Track`), three files, 205 to
 257 batches each. No PSP disc batch carries the bit.
 
 The engine's class table has `sea` (`0x3d6`), `seareflect` (`0x3d7`) and
-`seaweed` (`0x3d5`) ([vex-classes](../ghidra/functions/ps3-hdfury-eu/vex-classes.md));
-whether any shipped `.vex` holds a node of those classes, and what the PSP does
-with one, was **not checked** in this lane.
+`seaweed` (`0x3d5`) ([vex-classes](../ghidra/functions/ps3-hdfury-eu/vex-classes.md)).
+**No Pulse track file holds a `sea` or `seareflect` node** (2026-11-30, lane
+`pure-water-cull`: every `NN_Track\{track,track_reversed,zone_track,zone_track_reversed}.vex`
+on PSP EU and PSP USA, 40 files each, and PS2 EU, 54 files). Pure's discs do
+("Pure: the `sea` node"). HD's `.vex` files were not checked.
 
 ### Pure (PSP EU disc)
 
@@ -175,6 +178,75 @@ that Vineta K swaps a texture on its tunnel floor was wrong: the 16 `save.NN.tga
 embedded in the `.vex` and the pass binds them, the frames are in no archive entry. 279 of the 352
 flagged batches draw, 73 sit under animated nodes. `off` draws the plain seabed. Not taken: a PPSSPP
 GE list in the tunnel (what would raise the picture from 70). Lineage: Pure and Pulse only.
+
+### Pure: the `sea` node
+
+2026-11-30, lane `pure-water-cull`. **The open sea of Vineta K and Blue Ridge is not drawn by
+this engine**: it is a class `0x388` (`sea`, [pure-status.md](../formats/pure-status.md), "The
+water classes") node, and no loader builds that class. In a race the sky or the seabed shows
+where the original has water.
+
+**Nodes** (EU and USA discs read alike):
+
+| Circuit | `sea` node | Section | Batches | Material the node names |
+| --- | --- | ---: | ---: | --- |
+| Vineta K | `sea_Shape` under `WaterA_` | 58 | 14 | `AAdc_WaterDark.tga` |
+| Vineta K | `sea_1Shape` | 59 | 10 | `AAdc_WaterDark.tga` |
+| Blue Ridge | `sea_Shape` | 2 | 1 | `Water.tga` |
+
+The payload is a mesh payload: the existing reader decodes it (flat at `y = -47.5` on Vineta K,
+float texture coordinates, `s16` positions, no vertex colours). Section 58 is named by the rows
+of sections 4 to 7 and 14 to 16, section 59 by 0, 15, 16 and 22 to 25.
+
+**The visibility sets are right and are not the cause** (confidence 90). A PPSSPP GE list
+recorded just before the tunnel mouth (craft at `x -727`, section 6) was matched, by vertex count
+and world box, against every static draw this engine builds: 266 draws of section 6's row are in
+it and **0 draws outside the row**. Our row 6 holds section 58. The 14 batches of `sea_Shape` are
+in the list (vertex counts 277, 248, 289, 258, 292, 356, 259, 318, 340, 336, 242, 283, 266, 216),
+each four times.
+
+**Photo mode shows a different surface.** Photo mode draws with the visibility sets off, which
+exposes the `AAdc_Water` sheets of section 33 (`UnderwaterB_`) and the `AAdc_WaterDark` sheets of
+section 55 (`WaterBackA_`). Section 55 is named only by rows 7 to 15 and section 33 by rows 16 to
+24 (the tunnel); the original submits neither from section 6.
+
+**The four passes**, from GE lists of the original (confidence 75: one boot, one circuit, one
+place; registers read, no executable code). Textures are the three `blob` nodes that precede the
+sea node (`Blob`, `Blob1`, `Blob2`), identified by size, depth and the first 64 bytes of the
+palette at payload `+0x20` (texels not compared). **No pass binds the node's own material
+texture.**
+
+| | Pass 1 | Pass 2 | Pass 3 | Pass 4 |
+| --- | --- | --- | --- | --- |
+| Texture | `Blob`, 128x64 CLUT4 | `Blob` | `Blob1`, 64x64 CLUT4 | `Blob2`, 64x64 CLUT8 |
+| Material ambient, alpha | `(107, 216, 255)`, 255 | `(107, 216, 255)`, 178 | white, 255 | `(128, 128, 128)`, 255 |
+| Blend (`ALPHA`) | off | on, `0x32` (source alpha, one minus) | on, `0x32` | on, `0xa4` (`src * dst_alpha + dst`) |
+| Depth test, depth write | `6` greater, **off** | `7` greater or equal, on | `7`, on | `7`, on |
+| Colour mask | all | all | **RGB masked** (alpha only) | all |
+| Alpha test | off | off | greater than `0x80` | off |
+| Stencil (the framebuffer's alpha) | off | always, replace with `0x80` | always, replace with `0xff` | always, replace with `0x04` |
+| Fog `(255, 252, 237)`, 500 to 1270 | on | on | on | **off** |
+| UV scale along `(c, s)`, `(s, -c)`, per world unit | `0.011`, `0.02` at angle `0.75` rad | pass 1 times `1.5` | pass 1 times `2` | `0.005`, `0.000315` at angle `0.941` rad |
+| UV offset | `0`, `-0.3 t` | `0.3333`, `-0.438 t` | `0.6667`, `-0.3 t` | moves with the camera, law unread |
+
+All four use texture-matrix mapping from the vertex position: `u = U (cos a x + sin a z) + u0`,
+`v = V (sin a x - cos a z) + v0`, world `x` and `z`. `t` is the world-state clock
+(`*(0x08a8c5f4) + 0x44`, [world-clock.md](../ghidra/functions/psp-pure-usa/world-clock.md)):
+pass 1's `v0` read `-192.691`, `-192.781`, `-192.871` at three frames about 0.3 s apart near
+`t = 642.3`, and pass 2's was `1.46` times it each time. Read as the registers stand, pass 3
+raises the framebuffer alpha to `0xff` where `Blob1`'s texel alpha passes, over the `0x80` pass 2
+left, so pass 4's additive glint is full there and about half elsewhere; its `0x04` is what the
+bloom's glow mask would see. The two material colours and the fog are the "layered water plane"
+[hull-shine.md](../ghidra/functions/psp-pure-usa/hull-shine.md) recorded with no source; Vineta K
+holds one `fogCube` node, so the sea's second fog does not come from a second volume.
+
+**Reading it again.** Load `data/saves/pure-psp/time-trial-vineta-vector-feisar-restart.ppst`
+(`scripts/psp-state.py`, USA disc), hold Cross and steer the racing line to craft `x` about `-577`
+(or `-692`, `-727`), then `scripts/psp-ge-dump.py dump` and `census`. The sea PRIMs have vertex
+type `0x123`, world scale `2293.69` and lie at `y = -47.5`; the texture matrix is GE ops
+`0x40`/`0x41`. Unread: the code that builds the passes (the `sea` class's importer and submit in
+`BOOT.BIN`), the fourth pass's translation, `seareflect` (Blue Ridge, 5 nodes), and what the
+`blob` header says beyond size, depth and level count.
 
 ### HD/Fury: `reflectplane_dc_seawater`
 
@@ -1148,8 +1220,9 @@ glint, the sky's reflection and no planar term, as Amphiseum's), drawn by our sh
 **Not listed, and why.** `SeaRock`, `Seats`, `rich_Seagull`, `WaveBuilding_*` (a substring match
 on `sea` and `wave`, not water); `WaterFoam`, `AAdc_waterFoam` (blended foam, drawn as it is);
 `NWaterfall*`, `Waterfall_*` (waterfalls); `rich_sea_GLOW` (a Zone sign); `Seabed*`; Blue
-Ridge's `Water`: embedded, **bound by no batch** (a census by name found it, the batch walk
-did not). Pulse PS2 embeds no names and resolves them through its texture set: Moa Therma's sea
+Ridge's `Water`: bound by no mesh batch, only by its `sea` node, which is not built. **Vineta
+K's two listed textures are not the open sea**: the 21 draws they tag are the section 33 and 55
+sheets, which a camera above the water does not see ("Pure: the `sea` node"). Pulse PS2 embeds no names and resolves them through its texture set: Moa Therma's sea
 is found there too (12 / 4,775).
 
 **What a player sees.** Moa Therma from above: the near-black plane becomes a dark slate sea
@@ -1350,6 +1423,7 @@ frame of Omega's own sea was taken (shadPS4 was not run in this lane).
    large flat red-brown plane below the park where ours draws terrain, which would be the sea but is not a matched pose. Ours
    at 50 units up at that place is inside a wall. Park's transform and sea comparison stay open (needs a pose the hold keeps, a
    `--read-pose` of the grid against ours, or a lower pose over the red plane).
-5. `sea`, `seareflect`, `seaweed` class nodes: a class census over PSP `.vex`.
-6. Blue Ridge's `Water` texture is embedded and bound by no batch; whether a node of
-   another class draws it is unread.
+5. Pure's `sea` node is not drawn ("Pure: the `sea` node"): its code, the fourth pass's
+   translation, `seareflect` and `seaweed` are unread.
+6. `enhanced` on Pure's Vineta K tags the underside sheets, not the open sea; move it to the
+   `sea` node once that is built.
