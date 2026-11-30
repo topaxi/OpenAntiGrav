@@ -458,11 +458,14 @@ pub fn draw(
             return drawn;
         }
     }
-    // Hand over the repeat rather than nothing: a silent pad reads as broken. A person's walk
-    // that runs off the end of the order on every attempt, as a one-weapon set early in it
-    // does, takes the draw over what the gate allows (chosen: HD rolls until it lands).
-    draw_once(rng, table, driver, gate, pass_on)
-        .or_else(|| draw_once(rng, table, driver, gate, None))
+    // Hand over the repeat rather than nothing: a silent pad reads as broken.
+    let drawn = draw_once(rng, table, driver, gate, pass_on);
+    // Only a title's roster order can run off its end, as a one-weapon set early in it does
+    // on every attempt: draw over what the gate allows then (chosen: HD rolls until it lands).
+    if drawn.is_none() && pass_on.is_some() {
+        return draw_once(rng, table, driver, gate, None);
+    }
+    drawn
 }
 
 /// What a draw may hand out: the mode's `allowed` list less what the field leaves `excluded`.

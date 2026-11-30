@@ -645,3 +645,18 @@ fn a_roll_off_the_end_of_the_order_is_rolled_again() {
         }
     }
 }
+
+/// With no roster order, as on a title with no roster, a draw nothing weighs grants nothing and
+/// takes no roll: the walk past the end of an order is not there to be rolled again.
+#[test]
+fn a_draw_with_no_order_that_grants_nothing_takes_no_roll() {
+    let odds = table(&[(Weapon::Rocket, 1.0, 1.0)]);
+    for driver in [Driver::HUMAN_UNPLACED, Driver::Ai] {
+        let mut rng = Rng::new(5);
+        assert_eq!(
+            draw(&mut rng, &odds, driver, None, Some(&[]), None, &[]),
+            None
+        );
+        assert_eq!(rng, Rng::new(5), "{driver:?}");
+    }
+}
