@@ -37,7 +37,7 @@ demo's still. What is left:
    `SetRate(0.5)`. Ours no longer loads on RACE AGAIN or RESTART RACE
    ([endrace-screens](../../docs/ui/endrace-screens.md), "RACE AGAIN without a load"), so the original's restart load
    screen is not shown there; NEXT RACE and the cases that still load draw the box and meter with no card.
-6. The backdrop: the original draws the blurred campaign map behind the card (and behind the demo's still); a launch here
+6. The backdrop: the original draws the blurred campaign map behind the card (whether it is also behind the demo's still is unread); a launch here
    draws the `White2048` ground.
 7. The session hand-over (`follow_launch` to `Stage::race_loading`) was checked by the compiler and by a capture that
    presses Launch on the real front end (`--loading-card`); a windowed campaign launch was not watched. The attract demo's
