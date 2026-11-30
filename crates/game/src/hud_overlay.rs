@@ -301,9 +301,7 @@ impl Overlay {
         let stretch = stretch_for(assets.art, hud_scale);
         for renderer in [&mut values, &mut captions, &mut rows, &mut skin] {
             renderer.set_hud_scale(device, stretch);
-            renderer.set_whole_pixel_advances(assets.art.raster);
-            renderer.set_ink_aligned_text(assets.art.ink_aligned_text);
-            renderer.set_half_unit_glyph_quads(assets.art.half_unit_glyph_quads);
+            renderer.set_hud_text(assets.art);
         }
 
         Ok(Some(Self {
@@ -751,6 +749,9 @@ impl Overlay {
         }
     }
 }
+
+#[cfg(test)]
+mod pure_text_tests;
 
 #[cfg(test)]
 mod retarget_tests;
