@@ -112,6 +112,7 @@ impl Photo {
         let Some(mut rig) = self.free else {
             return;
         };
+        let start = rig;
         let look = rig.fov.to_radians();
         let (mut yaw, mut pitch) = (0.0, 0.0);
         let (mut strafe, mut advance) = (0.0, ratio.ln() * TOUCH_DOLLY);
@@ -138,6 +139,7 @@ impl Photo {
             1.0,
         );
         rig.cam.position = rig.cam.position.clamp_length_max(rig.reach);
+        rig.level_if_moved(&start);
         self.free = Some(rig);
     }
 }

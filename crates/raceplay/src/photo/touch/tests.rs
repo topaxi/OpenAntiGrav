@@ -22,6 +22,7 @@ fn on_free() -> Photo {
         eye: Vec3::new(0.0, 3.0, 12.0),
         orientation: Quat::IDENTITY,
         fov_deg: Some(60.0),
+        shape: None,
     };
     Photo::new(0, true, None).opening_on(pose, Vec3::ZERO)
 }

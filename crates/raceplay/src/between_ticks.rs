@@ -250,7 +250,7 @@ pub fn blend_view(previous: Mat4, current: Mat4, alpha: f32) -> Mat4 {
 }
 
 /// Whether `view`'s linear part is orthonormal, within rounding.
-fn is_rotation(view: Mat4) -> bool {
+pub(crate) fn is_rotation(view: Mat4) -> bool {
     let linear = Mat3::from_mat4(view);
     (linear * linear.transpose()).abs_diff_eq(Mat3::IDENTITY, 1e-4)
 }
@@ -258,7 +258,7 @@ fn is_rotation(view: Mat4) -> bool {
 /// A view as `shape * rotation` about an eye: the rotation takes the view's back
 /// axis and as much of its up as is square to it, and the shape is whatever the
 /// rotation does not explain, constant for a shear that does not change.
-fn split_view(view: Mat4) -> (Mat3, Quat, Vec3) {
+pub(crate) fn split_view(view: Mat4) -> (Mat3, Quat, Vec3) {
     let linear = Mat3::from_mat4(view);
     let rows = linear.transpose();
     let back = rows.z_axis.normalize_or_zero();

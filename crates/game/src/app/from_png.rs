@@ -195,6 +195,7 @@ pub(crate) fn prepare(
         cli.capture_view.camera_pose =
             Some(format!("{ex},{ey},{ez},{fx},{fy},{fz},{ux},{uy},{uz}"));
         cli.capture_view.camera_fov = camera.fov_deg;
+        cli.capture_view.camera_shape = camera.shape.map(|shape| shot_meta::list(&shape));
     }
     let (blurred, blur_line) = blurred_of(&meta);
     for line in picture_lines(&meta, cli).into_iter().chain(blur_line) {
