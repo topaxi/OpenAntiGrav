@@ -692,6 +692,7 @@ fn state_of(session: &mut Session) -> State {
     )
     .filter(|names| !names.is_empty());
     state.cursor = Some(session.cursor_report().to_string());
+    state.stored_team.clone_from(&session.settings.race.team);
     state.held_races = session
         .stack
         .races_under_top()
