@@ -41,7 +41,7 @@ slipstream pad odds 151 to 6 G, launch boost 168 to 17 G, each `split_grid` test
 140.4 to 6.1 G (the batch totals are in `docs/architecture/workspace-layout.md`,
 "Test-data suite measurements").
 
-Re-measured on main `65bf3aaa1`, 2026-11-30, each test binary alone (24 threads,
+Re-measured on main `65bf3aaa1`, 2026-11-30, each test binary alone (24 hardware threads,
 `perf stat -r 3 -e instructions:u,task-clock <binary> --ignored --exact <test>`,
 load average 21 to 23, so the wall times carry that load):
 
