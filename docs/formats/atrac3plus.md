@@ -189,11 +189,26 @@ in-process decode with the `ffmpeg` executable over every stream, and runs
   `FCF986EA15E6E293A5644F10B4322F04D67658D8`. Unmodified. `build.rs` takes it
   from `OAG_FFMPEG_TARBALL` or downloads it with `curl` (to a part file, renamed
   once whole), and checks the hash either way.
-- **Environment**: `OAG_FFMPEG_CACHE_DIR` keeps the finished build, keyed by the
-  hash, target, compiler and every configure argument, so another target
-  directory or a CI run reuses it. `OAG_FFMPEG_SOURCE_DIR` builds a source tree
-  of the player's own, unchecked (the LGPL's relinking). `OAG_NASM` names the
-  assembler.
+- **Environment**: `OAG_FFMPEG_CACHE_DIR` keeps the finished build, so another
+  target directory or a CI run reuses it. `OAG_FFMPEG_SOURCE_DIR` builds a source
+  tree of the player's own, unchecked (the LGPL's relinking). `OAG_NASM` names
+  the assembler.
+- **Cache key** (`crates/avcodec/build/cache_key.rs`, tested by
+  `tests/cache_key.rs`): the tarball's hash, the target, every configure
+  argument, the compiler configure runs and what that compiler says of itself
+  (`--version`, `cl`'s banner, else its file's size and date), so an upgrade at
+  the same path builds anew. NASM's version is not in it. The web module's cache
+  keys on the pinned wasi-sdk release instead
+  (`scripts/build-web-avcodec.sh`), which fixes its clang.
+- **Compiler**: configure never reads `CC` and left alone takes `gcc`, so every
+  build but a native MSVC one passes it `--cc=` the compiler the `cc` crate picks
+  for the target (`CC_<target>`, then `HOST_CC` or `TARGET_CC`, then `CC`).
+  Arguments and a wrapper such as `ccache` in those variables are not passed on.
+  A native MSVC build takes the developer prompt's `cl.exe`.
+- **No rerun on an in-place upgrade**: cargo reruns `build.rs` when one of those
+  variables changes, not when the compiler behind the same name does, so a target
+  directory that has built once keeps its FFmpeg until
+  `cargo clean -p oag-avcodec`. A new target directory, and CI, read the key.
 - **Needs**: a C compiler, `make`, `tar` with xz, `curl`, and NASM on x86-64.
   Without NASM it warns; without the rest it fails.
 - **Configure**: `--disable-everything --disable-programs --disable-doc

@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse, pure, hd, 2048]
-updated: 2026-11-29
+updated: 2026-11-30
 summary: "macOS and Windows never run for real; the web publish job never run, iOS framework and the Deck's decode speed are open"
 size: L (40)
 difficulty: medium (50)
@@ -23,9 +23,10 @@ launcher card in process, and the game runs no `ffmpeg`:
   `oag-avcodec`, not the game), a native Windows build with MSYS2, the cross-built
   exe on real Windows (Wine only), and `release.yml`'s Windows and macOS jobs on
   GitHub (the Windows commands ran in an `ubuntu:24.04` container).
-- **`crates/avcodec/build.rs` cache key** does not cover the compiler's version:
-  `OAG_FFMPEG_CACHE_DIR` answers a `clang-cl` upgrade with the old build. CI keys
-  its cache on `build.rs` alone.
+- **FFmpeg cache key leftovers** (`docs/formats/atrac3plus.md`, "libavcodec in
+  process"): NASM's version is not in it, and a target directory that has built
+  once does not rerun `build.rs` when the compiler is upgraded in place. The CI
+  key steps (`ci.yml`, `release.yml`) have only had `act -l`.
 - **Video leftovers**: real-time decode on the Steam Deck is not measured (the S21
   and om are). MPEG-2's IDCT is not bit-exact by specification; the ground truth
   is FFmpeg against FFmpeg on x86-64.
