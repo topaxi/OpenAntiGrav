@@ -18,7 +18,7 @@
 //! wiring them), so they are listed here and nowhere wired.
 //!
 //! ```sh
-//! OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-raceplay --run-ignored all \
+//! OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-omega --run-ignored all \
 //!     -E 'test(/^hd_texture_spelling_ground_truth::/)'
 //! ```
 

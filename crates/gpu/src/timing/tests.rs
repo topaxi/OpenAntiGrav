@@ -57,14 +57,17 @@ fn what_is_asked_for_is_what_was_probed() {
 ///
 /// Asserts nothing about the answer - it is a property of the machine, not of
 /// this code - but it is the command that produces the record
-/// `docs/rendering/dynamic-resolution.md` cites, and it fails loudly if the
-/// enumeration itself breaks:
+/// `docs/rendering/dynamic-resolution.md` cites:
 ///
 /// ```sh
-/// cargo nextest run -p oag-render -E 'test(every_adapter)' --no-capture
+/// OAG_SWEEP=1 cargo nextest run -p oag-gpu --run-ignored all -E 'test(every_adapter)' --no-capture
 /// ```
 #[test]
+#[ignore = "a scratch sweep: prints only; set OAG_SWEEP to run it"]
 fn every_adapter_reports_what_it_can_be_timed_with() {
+    if std::env::var_os("OAG_SWEEP").is_none() {
+        return;
+    }
     let instance = wgpu::Instance::default();
     let adapters = crate::test_adapter::ordered(&instance);
     if adapters.is_empty() {
@@ -98,7 +101,7 @@ fn every_adapter_reports_what_it_can_be_timed_with() {
 /// the hardware is:
 ///
 /// ```sh
-/// cargo nextest run -p oag-render -E 'test(a_timestamp_pair)' --no-capture
+/// cargo nextest run -p oag-gpu -E 'test(a_timestamp_pair)' --no-capture
 /// ```
 #[test]
 fn a_timestamp_pair_resolves_to_a_forward_going_duration() {

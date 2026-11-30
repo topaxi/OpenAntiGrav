@@ -1566,7 +1566,7 @@ a mod's load logs `runs on the Pulley engine` (or `Cranelift`) at `debug`
   22.8 / 78.4, hillside 19.5 / 24.4, checkpoint-circuit 26.5 / 118.0, with fuel equal on
   both. About 18 us of each is the fresh pooled instance, which is why the small mods
   barely move. `extension_examples::per_tick_wall_time_of_the_examples_on_this_engine`
-  prints it for the build it runs in.
+  prints it for the build it runs in (`OAG_SWEEP=1`, `--run-ignored all`, `--no-capture`).
 
 **Same bits everywhere means the guest's results, not the host's speed.** The
 engines agree because the module is the same bytes after the rewrite, the imports

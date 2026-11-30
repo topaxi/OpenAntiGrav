@@ -2,7 +2,7 @@
 //! `oag_display::space::Space::font_texel_scale`.
 //!
 //! ```sh
-//! OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-raceplay --run-ignored all \
+//! OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-omega --run-ignored all \
 //!     -E 'test(/^omega_font_scale_ground_truth::/)'
 //! ```
 

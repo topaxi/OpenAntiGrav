@@ -10,10 +10,12 @@
 //! `every_test_file_is_listed` below fails until it is.
 
 mod bracket_ground_truth;
+mod frontend_grid_ground_truth;
 mod ink_width_ground_truth;
 mod menu_layout_ground_truth;
 mod menu_schema;
 mod menu_skin;
+mod player_rows;
 mod prompt_glyphs_ground_truth;
 mod pure_centre_ground_truth;
 mod pure_frame_ground_truth;

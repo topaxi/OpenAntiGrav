@@ -226,7 +226,7 @@ What the web build ([web.md](../tools/web.md)) opens and how far each disc gets
 there, measured in headless Chromium and Firefox on 2026-10-09 (Pulse PS2 and Pure
 races from the maintainer's own play, 2026-10-10) and listed on the
 page's own picker (`web/index.html`). A test
-([web_picker_table.rs](../../crates/raceplay/tests/web_picker_table.rs)) compares
+([web_picker_table.rs](../../crates/bytes/tests/web_picker_table.rs)) compares
 this table with the page's, row for row, so neither can change alone. `.chd`
 and plain `.iso` open on the web, an encrypted PS3 image with its key (a dropped
 `.dkey`, a picked one or pasted hex digits) among them, as do a Vita `.vpk` and

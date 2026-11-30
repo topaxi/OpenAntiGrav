@@ -1,7 +1,7 @@
 ---
 status: blocked-maintainer
 titles: [all]
-updated: 2026-11-16
+updated: 2026-11-30
 summary: "Test-suite redundancy: rcs walk files (psp2 pair merged), render repeats, GNF profiling"
 ---
 
@@ -35,6 +35,10 @@ redundancy confirmed, **H** means a read-only sweep's lead, not yet verified.
    three circuits, `hd_light_bar` builds Vineta K twice, `hd_weapon_pad_split`
    builds Talon's Junction in both tests, `hd_lod` walks all seven archives in
    two tests. Each is a one-load merge; together about 30 s. (H)
+   Also `hd_water` (17 tests, 32 s summed) and `hd_lightmapped_albedo` (10, 15 s) in `oag-mesh`:
+   their `archive_cache` is `thread_local!`, and nextest runs each test in its own process, so it
+   removes repeats inside one test only; several tests re-read the same Vineta and Sebenco `.vex`.
+   About 1-2 s a test. (H)
 5. **`omega_wem` (456 s) against `omega_music` (215 s):** both ATRAC9-decode the
    stem `.wem` files, but each also decodes files the other does not, so
    neither is a subset. A shared decode would need a cross-binary fixture. (H)

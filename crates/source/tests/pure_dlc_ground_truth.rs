@@ -44,7 +44,7 @@ fn dlc_root() -> Option<PathBuf> {
 /// keys, or the keys and not the packs, and either skips these tests alone.
 ///
 /// **Reads `workspace("data/keys/...")` directly rather than
-/// `oag_game::boot::default_pure_dlc_keys_path`**, which resolves relative to
+/// `oag_source::dlc::default_pure_dlc_keys_path`**, which resolves relative to
 /// the process's current directory and is meant for the CLI binary, invoked
 /// from a checkout root - not for a test binary, whose working directory is
 /// not this crate's `CARGO_MANIFEST_DIR`. [`workspace`] is what every other
