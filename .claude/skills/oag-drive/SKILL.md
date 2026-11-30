@@ -103,6 +103,7 @@ Spawn every member as a named member (no `isolation` flag) of an agent type unde
 | `oag-scout` | haiku / high | read-only opportunity sweeps: a ranked, measurable list in a handover thread; no code, no builds, **0 slots** |
 | `oag-compact` | sonnet / high | the standing comment compact lane: one crate per member, comments only; the lead runs `strip_rs_comments.py` (beside this skill) before every compact merge |
 | `oag-perf` | opus / high | a measured speed, memory or size win, before and after |
+| `oag-proto` | sonnet / high | a new feature, effect or look the maintainer judges from screenshots first: no gates until approved, branch pushed (red allowed), never merged as is; once approved it becomes a wire lane on the same branch |
 
 Pick by the lane's **main output**, not its subject (mostly wiring with one small decompile is `oag-wire`). Overriding `model` at spawn works (say so in the report). Sonnet at xhigh is the default workhorse (maintainer). AI-behaviour and physics lanes run on opus.
 
