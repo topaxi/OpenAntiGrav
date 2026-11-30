@@ -1,32 +1,37 @@
 ---
-status: ready-to-wire
+status: measure
 titles: [hd, 2048, omega]
-updated: 2026-11-27
-summary: "HD's roster, score pace, AI repeat and one-live exclusions are wired; open: 2048/Omega still grant Repulser and Shuriken and take Pulse's draw"
-size: M (40)
+updated: 2026-11-30
+summary: "Open: why 2048's score Eliminator slows on HD's roster; 2048/Omega draws are unread; HD's weapons screen is unbuilt"
+size: S (40)
 difficulty: medium (45)
 ---
 
 # HD's pickup draw still differs from ours beyond the roster
 
-Evidence: [pickup-draw.md](../../docs/ghidra/functions/ps3-hdfury-eu/pickup-draw.md).
+Evidence: [pickup-draw.md](../../docs/ghidra/functions/ps3-hdfury-eu/pickup-draw.md). 2048 and
+Omega draw HD's roster with HD's score pace terms by lineage.
 
 ## Open
 
-- **2048 and Omega still grant the Repulser and the Shuriken** in Eliminator. Both carry HD's
-  11-row weapons screen and no code or tag for either manager; their draw and mask are unread, so
-  whether they keep HD's AI repeat and one-live exclusions (wired for HD as `PickupRoster` fields)
-  is open too.
+- **2048's and Omega's score Eliminators got longer with HD's roster, and HD's terms do not win it
+  back** (2048 Novice median 501 to 673 s, Elite 525 to 967 s; Omega Novice 536 to 744 s, Elite 826
+  to the 1,000 s cap). Both ship HD's inherited terms. Omega's length follows from its own measured
+  Eliminator scales of `1.0` (HD's row injected: Elite 464 s), so nothing is wired there. 2048
+  already runs HD's row and slowed all the same: **why 2048 slows is unread**. Figures and shields:
+  [race-modes.md](../../docs/gameplay/race-modes.md#2048-and-omega-take-hds-roster-and-terms-by-lineage-2026-11-30).
+- **2048's and Omega's own draw and mask are unread**: the roster, the person's pass-on, the AI's
+  repeat rule and the exclusions on both are inherited from HD.
+- **HD's Cannon limit of 2 on a 2048 event is inherited and unmeasured on 2048** (2050 Event 5,
+  `Cannons Only`). Where the exclusions would leave an event's set with no weapon, ours lifts them
+  (chosen). Grants per craft-minute there: 1.33 before the roster, 0.20 with the exclusions as
+  inherited, 1.33 with the lift.
 - **HD's weapons screen toggles bits 0 to 10** for a custom or online race, with an "at least 4"
   line. This project has no such screen.
 - `0x000168b0` copies the masks from an imported record whose source is unread.
 
 ## Next Steps
 
-1. Wire 2048 and Omega by lineage (`Sourced::inherited`; the value moves somewhere both can reach,
-   title packages do not depend on each other), or read their draw first (static, half a day),
-   including whether they keep HD's AI repeat and one-live exclusions
-   (`PickupRoster::ai_refuses_repeat`, `PickupRoster::exclusions`).
-   In the same change move their `score_pace` to HD's terms (`Sourced::inherited` from HD): they
-   keep `ScorePaceTerms::WITH_REPULSER_AND_SHURIKEN` only because our draw for them still grants
-   both, and without the swap their score Eliminator slows as HD's did (median 8 to 14 laps).
+1. Find why 2048's score Eliminator slows with HD's row, roster and terms: split `sweep_race_length`
+   by weapon (grants and time held) on 2048's `_2048` tables, as the HD sweep did.
+2. Read 2048's or Omega's draw (static, half a day).

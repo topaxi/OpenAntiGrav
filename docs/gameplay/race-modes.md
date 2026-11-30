@@ -1063,11 +1063,9 @@ measured. `oag_raceplay::score_pace` holds ours near it. Its terms apply only wh
 Eliminator is won on points (HD, 2048, Omega), so a kill Eliminator (Pulse, Pure) and every other
 mode run as before. **The pace was tuned on HD alone**; 2048 and Omega take it unmeasured. The
 terms are per title (`oag_title::eliminator::ScorePaceTerms`, `Title::score_pace`, chosen): HD's
-were retuned on its own roster (see "HD's real pickup roster" below); 2048 and Omega keep the
-terms tuned with the Repulser and the Shuriken in the pool, because our draw for them still
-grants both. Checked, applies, not wired: neither title's executable has code or a tag for either
-weapon's manager, so their original rosters are likely HD's; once ours drops the two, they take
-HD's terms.
+were retuned on its own roster (see "HD's real pickup roster" below), and 2048 and Omega take that
+roster and those terms by lineage
+([2048 and Omega](#2048-and-omega-take-hds-roster-and-terms-by-lineage-2026-11-30)).
 
 | Term | What it does | Why |
 | --- | --- | --- |
@@ -1251,6 +1249,81 @@ Both items, seeds 1 to 24 sorted: 5, 6, 7, 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 
 13, 14, 15, 16, 17, 17, 17, 18. Every race reaches 200. The Elite pin (more than three laps, every
 race ends) holds. Pulse PSP and PS2, Pure, 2048 and Omega single races hash identically at tick
 3,600 before and after (seed 7, opponents on).
+
+#### 2048 and Omega take HD's roster and terms by lineage (2026-11-30)
+
+2048 and Omega now draw HD's roster with HD's terms
+([pickup-draw.md](../ghidra/functions/ps3-hdfury-eu/pickup-draw.md#cross-title)). **Both score
+Eliminators got longer for it, and HD's terms do not win that back.** Venom, the person under
+autopilot, a target of 200 unless named, a race still running at 1,000 s counting as 1,000 s at the
+laps it had; Novice over seeds 1 to 72, Elite over 1 to 36. "Before" is the old pool with the terms
+tuned on it.
+
+| Title, circuit | Tier | Arm | Median time | Median laps | Unended |
+| --- | --- | --- | ---: | ---: | ---: |
+| 2048, Altima | Novice | before | 501 s | 5.5 | 11 of 72 |
+| | | HD's roster, old terms | 1,000 s | 11 | 41 of 72 |
+| | | HD's roster and terms | 673 s | 7 | 16 of 72 |
+| 2048, Altima | Elite | before | 525 s | 6 | 1 of 36 |
+| | | HD's roster, old terms | 912 s | 12 | 15 of 36 |
+| | | HD's roster and terms | 967 s | 12 | 17 of 36 |
+| Omega, Tech De Ra | Novice | before | 536 s | 10 | 5 of 72 |
+| | | HD's roster, old terms | 826 s | 16.5 | 20 of 72 |
+| | | HD's roster and terms | 744 s | 15 | 9 of 72 |
+| Omega, Tech De Ra | Elite | before | 826 s | 19.5 | 10 of 36 |
+| | | HD's roster, old terms | 1,000 s | 23 | 20 of 36 |
+| | | HD's roster and terms | 1,000 s | 23 | 23 of 36 |
+| Omega, Vineta K | Novice | before | 516 s | 13 | 4 of 72 |
+| | | HD's roster and terms | 688 s | 17 | 4 of 72 |
+| Omega, Vineta K | Elite | before | 695 s | 19.5 | 0 of 36 |
+| | | HD's roster and terms | 892 s | 25.5 | 4 of 36 |
+| HD, Vineta K, for scale | Novice | as it stands | 549 s | 11 | 2 of 72 |
+| | Elite | as it stands | 482 s | 11 | 0 of 36 |
+| Omega, Tech De Ra, its own target of 50 | Novice | before | 59 s | 1 | 0 of 72 |
+| | | HD's roster and terms | 90 s | 1 | 0 of 72 |
+| Omega, Tech De Ra, its own target of 50 | Elite | before | 142 s | 3 | 0 of 36 |
+| | | HD's roster and terms | 173 s | 4 | 0 of 36 |
+
+Opponents' mean shield, per lap (every opponent's shield on every tick it completed a lap) and at
+the end of the run, each separately, before to after: 2048 Novice 82.6 to 82.7 per lap and 78.3 to
+78.9 at the end; 2048 Elite 60.1 to 61.6 and 52.7 to 59.1; Omega Novice 73.5 to 73.4 and 70.0 to
+71.0; Omega Elite 55.5 to 58.9 and 53.3 to 58.4.
+
+**Not retuned.** Neither title has a measured race length to tune toward, so both ship HD's
+inherited terms and the slowdown stays open.
+
+**Omega's long races follow from its own unit scales (injection test, not wired).** Omega's Race Box
+Eliminator reads a `WeaponAIstats.xml` with no `<EliminatorAIStats>` row, so its opponents run
+use, absorb and score scales of `1.0`, read in its executable
+([weapon-ai-fire.md](../ghidra/functions/ps4-omega-eu/weapon-ai-fire.md),
+[eliminator.md](../ghidra/functions/ps4-omega-eu/eliminator.md)). HD's table stood in for Omega's
+in a sweep: its odds rows equal Omega's, and the row is the only difference. HD's roster and terms,
+target 200:
+
+| Omega with | Circuit | Tier | Median time | Median laps | Unended | Shield per lap | Shield at end |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| its own `1.0` (as shipped) | Vineta K | Novice | 688 s | 17 | 4 of 72 | 77.6 | 77.9 |
+| | | Elite | 892 s | 25.5 | 4 of 36 | 57.1 | 54.1 |
+| HD's score scale only | Vineta K | Novice | 529 s | 13 | 0 of 72 | 77.1 | 76.2 |
+| | | Elite | 565 s | 16 | 0 of 36 | 56.6 | 53.1 |
+| | Tech De Ra | Novice | 548 s | 11 | 3 of 72 | 72.8 | 70.7 |
+| | | Elite | 692 s | 16.5 | 0 of 36 | 59.6 | 58.2 |
+| HD's whole row (use, absorb, score) | Vineta K | Novice | 402 s | 10 | 0 of 72 | 75.6 | 70.2 |
+| | | Elite | 388 s | 10 | 0 of 36 | 57.6 | 52.0 |
+| | Tech De Ra | Novice | 454 s | 8 | 0 of 72 | 74.9 | 73.0 |
+| | | Elite | 464 s | 11 | 0 of 36 | 60.5 | 55.7 |
+
+**Not wired**: Omega's `1.0` is measured on Omega, so HD's row does not replace it
+([ADR-0090](../architecture/adr/0090-a-title-package-may-depend-on-the-title-it-inherits-from.md),
+rule 3). **2048 does not share this cause**: its own file carries HD's row (score `1.15` at Novice,
+`1.4` at Elite; the same use and absorb scales), and it slowed all the same. Why 2048 slows is not
+established.
+
+Reproduce: `sweep_race_length` with `OAG_SWEEP_SOURCE` (`data/extracted/vita/PCSF00007` or
+`data/extracted/ps4`), `OAG_SWEEP_TARGET`, `OAG_SWEEP_TRACK`, `OAG_SWEEP_OLD_TERMS` for the middle
+arm, `OAG_SWEEP_AI_FROM` (`data/images/hdfury-ps3-eu-dec.iso`) for HD's whole row, and
+`OAG_SWEEP_SEEDS`; "before" is the same sweep on the tree without the change. The score-scale-only
+arm is the same with the sweep's table substitution removed, leaving its `opponent_scale` one.
 
 ### Firing on the original's law (2026-10-03)
 
