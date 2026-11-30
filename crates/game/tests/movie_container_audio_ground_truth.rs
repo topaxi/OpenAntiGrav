@@ -1,6 +1,7 @@
 //! Proves the container-hosted audio route actually decodes: Wipeout 2048's
 //! `intro.mp4` AAC track and one Wipeout HD/Fury `.bik` reel's Bink Audio
 //! track, both through `MovieAudio::decode`, not just parsed off the header.
+//! Each decode runs [sandboxed](sandboxed) and must write no file at all.
 //!
 //! **`#[ignore]`d and never run in CI.** It needs this project's own game
 //! content - the decrypted Vita package for the first, a disc image for the
@@ -26,14 +27,6 @@
 use std::path::{Path, PathBuf};
 
 use oag_game::movie;
-
-/// Where this test's own scratch files go - a directory of its own so a run
-/// here never collides with another test's movie files.
-fn cache_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join("data/cache/movie-container-audio-ground-truth")
-}
 
 /// The decrypted Vita package's base directory, if it is there.
 fn vita_source() -> Option<PathBuf> {
@@ -63,6 +56,9 @@ fn read_intro(source: &Path) -> Vec<u8> {
 #[test]
 #[ignore = "needs data/extracted/vita/"]
 fn intro_mp4_audio_decodes_to_exactly_its_header_length() {
+    if !sandboxed() {
+        return;
+    }
     let Some(source) = vita_source() else {
         println!("skipping: data/extracted/vita/PCSF00007/base not present");
         assert!(
@@ -80,7 +76,6 @@ fn intro_mp4_audio_decodes_to_exactly_its_header_length() {
     let movie = movie::open(
         &blob,
         "container-audio-intro",
-        &cache_dir(),
         movie::Extent::Whole,
         movie::Decode { no_video: true },
         None,
@@ -95,8 +90,15 @@ fn intro_mp4_audio_decodes_to_exactly_its_header_length() {
     );
 
     let pcm = audio
-        .decode(&cache_dir())
+        .decode(Path::new("audio-cache"))
         .unwrap_or_else(|e| panic!("decoding intro.mp4's audio track: {e:#}"));
+    // The packets held from the movie decode to the same samples as the
+    // container reader over the whole file.
+    let whole = oag_music::file::decode(&blob, "mp4").expect("the container reader decodes it");
+    assert!(
+        pcm.samples == whole.samples,
+        "the held packets and the whole file decode to different samples"
+    );
     assert_eq!(pcm.channels, 2);
     assert_eq!(pcm.sample_rate, 48_000);
     assert!(
@@ -134,28 +136,52 @@ fn read_logo_reel(image: &Path) -> Vec<u8> {
     archive.read_path(LOGO_PATH).expect("reading the logo reel")
 }
 
-/// Set in the copy of this binary that runs with no `ffmpeg` to be found.
-const NO_FFMPEG: &str = "OAG_TEST_NO_FFMPEG";
+/// Set in the copy of this binary that runs [`sandboxed`].
+const SANDBOXED: &str = "OAG_TEST_SANDBOXED";
 
-/// Runs this test again in a process whose `PATH` holds nothing, and says
-/// whether this process is that copy.
-fn without_ffmpeg() -> bool {
-    if std::env::var_os(NO_FFMPEG).is_some() {
+/// Runs this test again in a process whose `PATH` holds nothing and whose
+/// working, home and cache directories are one empty scratch directory, then
+/// fails if the test left any file there. Says whether this process is that
+/// copy.
+fn sandboxed() -> bool {
+    if std::env::var_os(SANDBOXED).is_some() {
         return true;
     }
-    let empty = oag_testdata::scratch::dir("container-audio-no-ffmpeg-path");
+    let sandbox = oag_testdata::scratch::dir("container-audio-sandbox");
     let name = std::thread::current()
         .name()
         .expect("a test thread has a name")
         .to_string();
     let status = std::process::Command::new(std::env::current_exe().expect("this binary"))
         .args(["--exact", &name, "--include-ignored", "--nocapture"])
-        .env("PATH", empty.path())
-        .env(NO_FFMPEG, "1")
+        .current_dir(sandbox.path())
+        .env("PATH", sandbox.path())
+        .env("HOME", sandbox.path())
+        .env("XDG_CACHE_HOME", sandbox.path().join("xdg-cache"))
+        .env(SANDBOXED, "1")
         .status()
         .expect("running this test again");
-    assert!(status.success(), "the decode without ffmpeg failed");
+    assert!(status.success(), "the sandboxed decode failed");
+    let written = files_under(sandbox.path());
+    assert!(
+        written.is_empty(),
+        "a movie open and its audio decode wrote {written:?}"
+    );
     false
+}
+
+/// Every file below `dir`, at any depth.
+fn files_under(dir: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(dir).expect("reading the sandbox") {
+        let path = entry.expect("a sandbox entry").path();
+        if path.is_dir() {
+            files.extend(files_under(&path));
+        } else {
+            files.push(path);
+        }
+    }
+    files
 }
 
 /// The logo reel's four Bink Audio tracks have no per-track sample count in
@@ -166,7 +192,7 @@ fn without_ffmpeg() -> bool {
 #[test]
 #[ignore = "needs data/images/"]
 fn the_logo_reels_track_zero_decodes_close_to_the_reels_own_duration() {
-    if !without_ffmpeg() {
+    if !sandboxed() {
         return;
     }
     let Some(image) = hd_image() else {
@@ -185,7 +211,6 @@ fn the_logo_reels_track_zero_decodes_close_to_the_reels_own_duration() {
     let movie = movie::open(
         &blob,
         "container-audio-hd-logo",
-        &cache_dir(),
         movie::Extent::Whole,
         movie::Decode { no_video: true },
         None,
@@ -203,11 +228,17 @@ fn the_logo_reels_track_zero_decodes_close_to_the_reels_own_duration() {
         "a four-track file should say its pick is a choice: {debug}"
     );
 
-    // A fresh PCM cache, so a decode really happens.
-    let fresh = oag_testdata::scratch::dir("container-audio-pcm");
     let pcm = audio
-        .decode(fresh.path())
+        .decode(Path::new("audio-cache"))
         .unwrap_or_else(|e| panic!("decoding the reel's audio track: {e:#}"));
+    // The packets held from the movie are the file's own track 0.
+    let packets = oag_video::bik::audio_packets(&blob, &header, 0).expect("track 0's packets");
+    let direct = oag_music::inprocess::bink_packets(true, 2, 48_000, &blob[..4], &packets)
+        .expect("decoding track 0 off the file");
+    assert!(
+        pcm.samples == direct.samples,
+        "the held packets and the file's track 0 decode to different samples"
+    );
     assert_eq!(pcm.channels, 2);
     assert_eq!(pcm.sample_rate, 48_000);
     assert!(

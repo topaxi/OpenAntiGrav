@@ -421,6 +421,7 @@ fn a_camera_override_moves_the_view_and_the_derived_eye_together() {
         eye,
         orientation,
         fov_deg: None,
+        shape: None,
     });
     let race = Race::start(setup, view, crate::extensions::Prepared::default());
 
@@ -445,6 +446,7 @@ fn a_camera_fov_override_stands_in_for_the_authored_fov() {
         eye: Vec3::ZERO,
         orientation: Quat::IDENTITY,
         fov_deg: Some(75.0),
+        shape: None,
     });
     let overridden = Race::start(
         with_override,

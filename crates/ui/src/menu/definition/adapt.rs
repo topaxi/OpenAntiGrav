@@ -3,7 +3,7 @@
 
 use super::{Action, Definition, Entry, Page, RowMeta, StringTable};
 use crate::menu::{
-    CAMPAIGN_EDITOR_ROW, CAMPAIGN_PICKER_PAGE, CUSTOM_CAMPAIGN_ROW, ORIGINAL_CAMPAIGN_ROW,
+    CAMPAIGN_EDITOR_ROW, CAMPAIGN_PICKER_PAGE, CUSTOM_CAMPAIGN_ROW, ORIGINAL_CAMPAIGN_ROW, Shows,
 };
 
 impl Definition {
@@ -341,6 +341,28 @@ impl Definition {
                     for choice in values.iter_mut().filter(|c| c.value == value) {
                         choice.label = label.to_string();
                     }
+                }
+            }
+        }
+    }
+
+    /// Words every pinned label that names a `disc_string_id` as `strings` has it; the
+    /// project's own words stay where the table has none. Same once-before-read timing as
+    /// [`Self::drop_quit`].
+    pub fn relabel_pins(&mut self, strings: &StringTable) {
+        let entries = self.pages.iter_mut().flat_map(|page| &mut page.entries);
+        for entry in entries {
+            let Entry::Choice { pins, .. } = entry else {
+                continue;
+            };
+            for pin in pins {
+                if let Shows::Label {
+                    text,
+                    disc_id: Some(id),
+                } = &mut pin.shows
+                    && let Some(word) = strings.get(id)
+                {
+                    *text = word.to_string();
                 }
             }
         }

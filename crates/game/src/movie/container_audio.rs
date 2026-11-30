@@ -2,51 +2,29 @@
 //! `binkaudio_dct`/`_rdft` and MP4's AAC - rather than beside the picture the
 //! way a `.PMF`'s ATRAC3+ frames or a `.PSS`'s PCM samples do.
 //!
-//! Bink audio decodes in process through FFmpeg's `libavcodec`
-//! (`oag_music::inprocess`, ADR-0101), into the cache; AAC through `oag_music::aac`.
-//!
-//! Mirrors `oag_music::at3`'s decode-and-cache idiom, and the difference from
-//! it is the whole reason this is a separate module rather than a third case
-//! folded into that one: `at3::decode`/`decode_frames` are handed a codec
-//! payload with no picture in it at all, where a container track's own bytes
-//! *are* the movie file [`super::bink::open`]/[`super::mp4::open`] have
-//! written to disk. The stream is picked by its index among the container's audio
-//! tracks rather than wrapped the way [`oag_music::at3::riff`] wraps bare ATRAC3+ frames.
+//! The track's own packets are cut out of the movie when it opens
+//! ([`oag_video::packets::AudioPackets`]) and decoded from memory: Bink through
+//! FFmpeg's `libavcodec` (`oag_music::inprocess`, ADR-0101), AAC through
+//! `oag_music::aac`. Nothing is written to disk and the container is not kept.
 
-use std::path::{Path, PathBuf};
-
-use anyhow::{Context, Result, bail};
-#[cfg(not(target_arch = "wasm32"))]
+use anyhow::{Result, bail};
 use log::{debug, error};
 
 use oag_music::at3::Pcm;
+use oag_video::packets::AudioPackets;
 
 /// One audio stream inside a movie's own video container.
-///
-/// `source` is the cached copy of the container's own bytes that
-/// [`super::bink::open`] and [`super::mp4::open`] ensure exists before
-/// building one of these. Kept as a path rather than the container's bytes
-/// themselves so a [`super::Movie`] that never plays its sound
-/// (`--prefetch`, the asset viewer) never carries them twice.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct ContainerTrack {
-    /// The cache key this movie was opened with - see `crate::movie::open`'s
-    /// own doc for why it changes when the bytes do. Reused here rather than
-    /// hashing `source` afresh, which would mean reading a multi-megabyte
-    /// file again just to name the PCM cache that decodes it.
+    /// The name this movie was opened with ([`crate::movie::open`]), for logs.
     pub key: String,
-    /// Where the container's own bytes sit on disk, under the **video**
-    /// cache directory - not `cache_dir` in [`decode`], which is the audio
-    /// cache and holds only the PCM this produces. See
-    /// [`super::track::MovieAudio`]'s own doc for why the two are kept apart.
-    pub source: PathBuf,
-    /// Which audio stream, counting only audio streams in the container's own
-    /// order.
-    pub stream_index: usize,
+    /// The chosen track's packets and its decoder's setup. The audio alone, so
+    /// a movie that never plays its sound holds none of its picture twice.
+    pub audio: AudioPackets,
     /// What [`super::track::MovieAudio::codec_clause`] reports for this
     /// track - the codec name and, when the container declared more than one
     /// candidate track, which one was picked and on what basis. Composed once
-    /// at construction (`super::bink::bink_audio`/`super::mp4::mp4_audio`)
+    /// at construction (`super::track::bink_audio`/`super::track::mp4_audio`)
     /// rather than out of raw fields here, because composing it is exactly as
     /// much container-specific knowledge as reading the header was.
     pub descriptor: String,
@@ -62,27 +40,25 @@ pub(super) struct ContainerTrack {
     /// audio sample count at all, only a per-track sample rate and the
     /// largest single decoded frame's byte size, so this is the *video*
     /// track's own measured duration standing in until the audio is actually
-    /// decoded - see `super::bink::bink_audio`.
+    /// decoded - see `super::track::bink_audio`.
     pub seconds: f64,
     /// Which codec the track carries, which decides where it decodes.
     pub codec: ContainerCodec,
-    /// The container's own bytes, where there is no file to write them to: a
-    /// browser, which decodes from these and keeps no cache
-    /// ([`decode_in_memory`]). `None` natively, where [`Self::source`] is read.
-    pub blob: Option<std::sync::Arc<[u8]>>,
 }
 
 /// A container track's codec, as its container header names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum ContainerCodec {
-    /// MP4's `mp4a`: decoded in process ([`oag_music::aac`]), no cache.
+    /// MP4's `mp4a`: [`oag_music::aac`].
     Aac,
-    /// Bink audio, DCT or RDFT: in process ([`oag_music::inprocess`]), through
-    /// the cache.
-    Bink,
+    /// Bink audio, DCT or RDFT: [`oag_music::inprocess`].
+    Bink {
+        /// The DCT codec rather than the RDFT one.
+        dct: bool,
+    },
 }
 
-/// Decodes one audio stream out of a container, through the cache.
+/// Decodes one audio stream cut out of a container.
 ///
 /// `channels` and `sample_rate` come from the caller
 /// ([`super::track::MovieAudio::decode`]) rather than from `track` itself,
@@ -93,87 +69,30 @@ pub(super) enum ContainerCodec {
 ///
 /// # Errors
 ///
-/// A decode that fails, or a cache file that will not write or read back.
-/// **Never re-parses the container header**: if `track.source` is
-/// missing, that is a bug in whichever `open` built this [`ContainerTrack`],
-/// not a malformed movie, and is reported as the plain I/O error it is rather
-/// than folded into the "this track will not decode" path.
-pub(super) fn decode(
-    track: &ContainerTrack,
-    channels: u16,
-    sample_rate: u32,
-    cache_dir: &Path,
-) -> Result<Pcm> {
-    if let Some(blob) = &track.blob {
-        return decode_in_memory(track, blob, channels, sample_rate);
-    }
-    if track.codec == ContainerCodec::Aac {
-        let blob = std::fs::read(&track.source)
-            .with_context(|| format!("reading {}", track.source.display()))?;
-        let pcm = oag_music::aac::decode_mp4(&blob)?;
-        if (pcm.channels, pcm.sample_rate) != (channels, sample_rate) {
-            bail!(
-                "{} decodes to {} channel(s) at {} Hz; its header says {channels} at {sample_rate}",
-                track.source.display(),
-                pcm.channels,
-                pcm.sample_rate
-            );
-        }
-        return Ok(pcm);
-    }
-    let out = cache_path(track, channels, sample_rate, cache_dir);
-
-    if let Some(pcm) = read_cached(&out, channels, sample_rate) {
-        return Ok(pcm);
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        decode_in_process(track, channels, sample_rate, &out).inspect_err(|e| {
-            error!(
-                "{}'s audio will not decode, so the movie is silent: {e:#}",
-                track.source.display()
-            );
-        })
-    }
-    #[cfg(target_arch = "wasm32")]
-    bail!("this build links no Bink audio decoder")
-}
-
-/// Decodes a track from the container's bytes in hand, with no cache: the
-/// browser's route (`docs/tools/web.md`, "Codecs").
-fn decode_in_memory(
-    track: &ContainerTrack,
-    blob: &[u8],
-    channels: u16,
-    sample_rate: u32,
-) -> Result<Pcm> {
-    let pcm = match track.codec {
-        ContainerCodec::Aac => oag_music::aac::decode_mp4(blob)?,
-        ContainerCodec::Bink => oag_music::inprocess::bink_file(blob, track.stream_index)?,
-    };
-    if (pcm.channels, pcm.sample_rate) != (channels, sample_rate) {
-        bail!(
-            "{}'s audio decodes to {} channel(s) at {} Hz; its header says {channels} at {sample_rate}",
-            track.key,
-            pcm.channels,
-            pcm.sample_rate
+/// A decode that fails, or one whose shape is not the header's.
+pub(super) fn decode(track: &ContainerTrack, channels: u16, sample_rate: u32) -> Result<Pcm> {
+    decode_packets(track, channels, sample_rate).inspect_err(|e| {
+        error!(
+            "{}'s audio will not decode, so the movie is silent: {e:#}",
+            track.key
         );
-    }
-    Ok(pcm)
+    })
 }
 
-/// Decodes a Bink track in process and leaves it in the cache.
-#[cfg(not(target_arch = "wasm32"))]
-fn decode_in_process(
-    track: &ContainerTrack,
-    channels: u16,
-    sample_rate: u32,
-    out: &Path,
-) -> Result<Pcm> {
-    let blob = std::fs::read(&track.source)
-        .with_context(|| format!("reading {}", track.source.display()))?;
-    let pcm = oag_music::inprocess::bink_file(&blob, track.stream_index)?;
+fn decode_packets(track: &ContainerTrack, channels: u16, sample_rate: u32) -> Result<Pcm> {
+    let pcm = match track.codec {
+        ContainerCodec::Aac => oag_music::aac::decode(&track.audio)?,
+        ContainerCodec::Bink { dct } => {
+            let packets: Vec<&[u8]> = track.audio.packets().collect();
+            oag_music::inprocess::bink_packets(
+                dct,
+                channels,
+                sample_rate,
+                &track.audio.setup,
+                &packets,
+            )?
+        }
+    };
     if (pcm.channels, pcm.sample_rate) != (channels, sample_rate) {
         bail!(
             "decoded to {} channel(s) at {} Hz; the header says {channels} at {sample_rate}",
@@ -181,130 +100,10 @@ fn decode_in_process(
             pcm.sample_rate
         );
     }
-    oag_music::at3::write_cache(out, &pcm)?;
     debug!(
-        "decoded {}'s audio stream {} ({} samples) with libavcodec in process into {}",
-        track.source.display(),
-        track.stream_index,
-        pcm.samples.len(),
-        out.display()
+        "decoded {}'s audio ({} samples) from memory",
+        track.key,
+        pcm.samples.len()
     );
     Ok(pcm)
-}
-
-/// Where this stream's decoded samples land - keyed by the movie's own
-/// content-addressed [`ContainerTrack::key`] plus which stream and geometry,
-/// the same "geometry is in the name" rule [`oag_music::at3::cache_path`] states.
-fn cache_path(
-    track: &ContainerTrack,
-    channels: u16,
-    sample_rate: u32,
-    cache_dir: &Path,
-) -> PathBuf {
-    cache_dir.join(format!(
-        "{}-a{}-{channels}ch-{sample_rate}hz.s16le",
-        track.key, track.stream_index
-    ))
-}
-
-/// Reads a cache file back, or `None` if it is missing or the wrong shape.
-///
-/// The same not-empty-and-a-whole-number-of-frames check
-/// [`oag_music::at3::read_cached`] applies, and for the same reason: a write
-/// killed partway leaves a truncated file behind, and that must be
-/// re-decoded rather than played as a shorter track.
-fn read_cached(path: &Path, channels: u16, sample_rate: u32) -> Option<Pcm> {
-    let bytes = std::fs::read(path).ok()?;
-    let per_frame = usize::from(channels) * 2;
-    if bytes.is_empty() || per_frame == 0 || !bytes.len().is_multiple_of(per_frame) {
-        return None;
-    }
-    let samples = bytes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|pair| i16::from_le_bytes(*pair))
-        .collect();
-    Some(Pcm {
-        samples,
-        channels,
-        sample_rate,
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn track(cache_dir: &Path) -> ContainerTrack {
-        ContainerTrack {
-            key: "test".to_string(),
-            source: cache_dir.join("test.bik"),
-            stream_index: 0,
-            descriptor: "binkaudio_dct, track 0 of 1".to_string(),
-            seconds: 1.0,
-            codec: ContainerCodec::Bink,
-            blob: None,
-        }
-    }
-
-    /// The cache path is stable for the same track and geometry, and changes
-    /// when either does - the same rule the video cache's `cache_name` is
-    /// asserted against.
-    #[test]
-    fn the_cache_path_is_keyed_by_track_and_geometry() {
-        let dir = Path::new("/cache");
-        let a = cache_path(&track(dir), 2, 48_000, dir);
-        let b = cache_path(&track(dir), 2, 48_000, dir);
-        assert_eq!(a, b, "the same track and geometry name the same file");
-
-        let mut other = track(dir);
-        other.key = "different".to_string();
-        assert_ne!(
-            cache_path(&other, 2, 48_000, dir),
-            a,
-            "key changes the name"
-        );
-
-        assert_ne!(
-            cache_path(&track(dir), 1, 48_000, dir),
-            a,
-            "channel count changes the name"
-        );
-        assert_ne!(
-            cache_path(&track(dir), 2, 44_100, dir),
-            a,
-            "sample rate changes the name"
-        );
-    }
-
-    /// A cache file that is not a whole number of frames - the shape a write
-    /// killed partway leaves behind - is not returned as a
-    /// track, the same rule `oag_music::at3::read_cached` applies.
-    #[test]
-    fn a_truncated_cache_file_is_rejected() {
-        let dir = oag_testdata::scratch::dir("container-audio-test");
-        let path = dir.join("truncated.s16le");
-        std::fs::write(&path, [0u8; 3]).expect("writing 3 stray bytes");
-        assert!(read_cached(&path, 2, 48_000).is_none());
-        let _ = std::fs::remove_file(&path);
-    }
-
-    /// A whole number of stereo frames reads back interleaved, left first -
-    /// the same round trip [`oag_music::at3::from_s16le`] is asserted against.
-    #[test]
-    fn a_whole_cache_file_reads_back_as_pcm() {
-        let dir = oag_testdata::scratch::dir("container-audio-test");
-        let path = dir.join("whole.s16le");
-        let mut bytes = Vec::new();
-        for sample in [1i16, -1, 2, -2] {
-            bytes.extend_from_slice(&sample.to_le_bytes());
-        }
-        std::fs::write(&path, &bytes).expect("writing whole frames");
-        let pcm = read_cached(&path, 2, 48_000).expect("a whole number of frames");
-        assert_eq!(pcm.samples, vec![1, -1, 2, -2]);
-        assert_eq!(pcm.channels, 2);
-        assert_eq!(pcm.sample_rate, 48_000);
-        let _ = std::fs::remove_file(&path);
-    }
 }

@@ -38,6 +38,7 @@ pub mod touch;
 
 use effects::Effects;
 use finish_camera::Subject;
+use oag_core::math::Mat3;
 use oag_render::camera::craft_view;
 use oag_render::camera::destroy::Destroy;
 use oag_render::camera::free::{Free, Motion};
@@ -122,9 +123,39 @@ struct Rig {
     /// The seed's own orientation while its pitch is past what the rig can hold, drawn until the
     /// first turn so the picture does not jump when `free` is chosen.
     pinned: Option<Quat>,
+    /// The seed's view where it was not a rotation, drawn until the camera first moves.
+    lean: Option<Lean>,
     /// How far the eye may be from the craft: [`FREE_RANGE`], or the seed's own distance when
     /// the lens it was seeded from stood further out.
     reach: f32,
+}
+
+impl Rig {
+    /// Drops the [`Lean`] once the camera has gone anywhere from `start`: what follows is a
+    /// rigid camera.
+    fn level_if_moved(&mut self, start: &Rig) {
+        if self.cam != start.cam || self.fov != start.fov {
+            self.lean = None;
+        }
+    }
+}
+
+/// A seed that was not a rigid camera: the view's orientation and the linear map applied after
+/// it. The rig behind it looks where the centre of that picture does, so the first movement
+/// changes what is around the centre and not the centre (`docs/ui/photo-mode.md`, "A sheared
+/// view").
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Lean {
+    orientation: Quat,
+    shape: Mat3,
+}
+
+impl Lean {
+    /// The rigid camera looking along the ray the centre of the sheared picture shows.
+    fn centred(self) -> Quat {
+        let ray = (self.shape.inverse() * Vec3::NEG_Z).normalize();
+        (self.orientation * Quat::from_rotation_arc(Vec3::NEG_Z, ray)).normalize()
+    }
 }
 
 /// What the player's devices said this tick, already boiled down to what the mode reads.
@@ -542,7 +573,12 @@ impl Photo {
     /// Starts the free lens from `pose`, the camera on screen, with `craft` the position of the
     /// craft in the picture: the picture does not move. Also what TRIANGLE returns to.
     pub fn seed_free(&mut self, pose: CameraOverride, craft: Vec3) {
-        let cam = Free::from_orientation(pose.eye - craft, pose.orientation);
+        let lean = pose.shape.map(|shape| Lean {
+            orientation: pose.orientation,
+            shape,
+        });
+        let orientation = lean.map_or(pose.orientation, Lean::centred);
+        let cam = Free::from_orientation(pose.eye - craft, orientation);
         let fov = pose
             .fov_deg
             .unwrap_or(craft_view::FOV_DEGREES)
@@ -551,8 +587,8 @@ impl Photo {
             cam,
             fov,
             least_fov: CLOSE_FOV.0.min(fov),
-            pinned: (cam.orientation().dot(pose.orientation).abs() < 1.0 - 1e-6)
-                .then_some(pose.orientation),
+            pinned: (cam.orientation().dot(orientation).abs() < 1.0 - 1e-6).then_some(orientation),
+            lean,
             reach: FREE_RANGE.max(cam.position.length()),
         };
         self.free = Some(rig);
@@ -766,6 +802,7 @@ impl Photo {
         let Some(mut rig) = self.free else {
             return;
         };
+        let start = rig;
         let asked = walk.0 != 0.0 || walk.1 != 0.0 || lift != 0.0;
         self.walk_ticks = if asked {
             self.walk_ticks.saturating_add(1)
@@ -804,6 +841,7 @@ impl Photo {
         rig.cam.position = rig.cam.position.clamp_length_max(rig.reach);
         rig.fov =
             (rig.fov - zoom * ZOOM_RATE + pad.zoom * WHEEL_ZOOM).clamp(rig.least_fov, CLOSE_FOV.1);
+        rig.level_if_moved(&start);
         self.free = Some(rig);
     }
 
@@ -835,8 +873,12 @@ impl Photo {
         if let (Lens::Free, Some(rig)) = (self.lens, self.free) {
             return CameraOverride {
                 eye: craft.position + rig.cam.position,
-                orientation: rig.pinned.unwrap_or_else(|| rig.cam.orientation()),
+                orientation: rig.lean.map_or_else(
+                    || rig.pinned.unwrap_or_else(|| rig.cam.orientation()),
+                    |lean| lean.orientation,
+                ),
                 fov_deg: Some(rig.fov),
+                shape: rig.lean.map(|lean| lean.shape),
             };
         }
         let roll = Quat::from_rotation_z(self.tilt);
@@ -864,6 +906,7 @@ impl Photo {
             eye,
             orientation,
             fov_deg: Some(self.fov()),
+            shape: None,
         }
     }
 }
@@ -993,16 +1036,20 @@ impl Race {
 
     /// The camera the picture is drawn from at the tick the race stands at: an imposed override
     /// as it is, else the view the race draws, with the field it authors (the speed widen is
-    /// added again by the draw, so it is not part of this).
+    /// added again by the draw, so it is not part of this). A view that is not a rotation keeps
+    /// its [`CameraOverride::shape`]: decomposing it would turn the picture.
     fn on_screen_camera(&self) -> CameraOverride {
         if let Some(over) = self.view.camera_override {
             return over;
         }
-        let (_, orientation, eye) = self
-            .view
-            .tick_view_unshaken(&self.core)
-            .inverse()
-            .to_scale_rotation_translation();
+        let view = self.view.tick_view_unshaken(&self.core);
+        let (orientation, eye, shape) = if between_ticks::is_rotation(view) {
+            let (_, orientation, eye) = view.inverse().to_scale_rotation_translation();
+            (orientation, eye, None)
+        } else {
+            let (shape, rotation, eye) = between_ticks::split_view(view);
+            (rotation.inverse(), eye, Some(shape))
+        };
         let authored = if self.view.camera_view == oag_display::display::CameraView::Internal {
             self.view.internal_params.fov
         } else {
@@ -1012,6 +1059,7 @@ impl Race {
             eye,
             orientation,
             fov_deg: Some(authored),
+            shape,
         }
     }
 

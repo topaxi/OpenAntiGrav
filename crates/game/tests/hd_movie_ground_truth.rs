@@ -82,13 +82,6 @@ fn read(image: &Path, archive: &str, path: &str) -> Vec<u8> {
     open.read_path(path).expect("reading the entry")
 }
 
-/// Where this test's own scratch files go.
-fn cache_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join("data/cache/hd-movie-ground-truth")
-}
-
 /// The disc carries 37 `.bik` files and every one of them parses.
 ///
 /// **Three independent invariants per file**, which is what puts
@@ -217,7 +210,6 @@ fn the_logo_reel_is_1080p_at_59_94_with_four_stereo_tracks() {
     let movie = movie::open(
         &blob,
         "hd-logo-no-video",
-        &cache_dir(),
         movie::Extent::Whole,
         movie::Decode { no_video: true },
         None,

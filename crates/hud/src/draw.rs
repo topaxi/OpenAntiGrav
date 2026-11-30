@@ -363,11 +363,12 @@ pub(super) fn text_for(
         // that writes it, so it stays off the list. See
         // `docs/ghidra/functions/psp-pulse-usa/zone-mode.md`.
         //
-        // Drawn from zone 1 onward: the counter is zero for the first ten
-        // seconds of a run, and a HUD reading `ZONE 0` would be reporting a zone
-        // the player is not in yet.
+        // The number is drawn from zone 1 onward: the counter is zero for the
+        // first ten seconds of a run, and a HUD reading `ZONE 0` would be
+        // reporting a zone the player is not in yet. The score is up from the
+        // run's first tick, as the original writes it (`zone-speed-class.md`).
         "Zone" => (readout.zone > 0).then(|| readout.zone.to_string()),
-        "Score" => (readout.zone > 0).then(|| readout.score.to_string()),
+        "Score" => super::zone_score::zone_run(readout).then(|| readout.score.to_string()),
         // 2048's pickup grant announcement: the weapon's name over the icon while it is up.
         super::dialect_2048::PICKUP_TEXT_2048 => readout
             .pickup

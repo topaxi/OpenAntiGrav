@@ -314,6 +314,7 @@ impl IntroCamera {
             eye: Vec3::from_array(pose.eye),
             orientation: Quat::from_mat3(&Mat3::from_cols(right, up, back)),
             fov_deg: Some(self.rule.fov_degrees.value),
+            shape: None,
         })
     }
 }

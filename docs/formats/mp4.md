@@ -206,10 +206,11 @@ second on x86-64 and 386 on a Galaxy S21, one thread, no picture over 6.93 ms
 Only `intro.mp4` of the 26 carries an audio track, and **it is played, since
 2026-09-21**. `crate::movie::track`'s third `MovieAudioKind`, `Container`, is
 the same route `bik.md`'s own "the audio is inside the video file" section
-describes: rather than holding codec blocks, it holds a path to a copy of the
-file, `{key}.mp4`, written under the movie directory, and `crate::movie::container_audio::decode` shells out a
-second time with `-map 0:a:0` to pull the AAC stream out of the same
-container. `just play 2048`'s boot report now reads:
+describes: when the movie opens, `oag_video::packets::mp4_audio` copies the
+track's AAC access units and its `esds` `AudioSpecificConfig` out of the file,
+and they decode from memory. Nothing is written to disk and the file is not
+kept (`bik.md`, "What a movie holds for its sound"). `just play 2048`'s boot
+report reads:
 
 ```text
 audio: 2 channel(s) at 48000 Hz, aac, track 0 of 1, decoded to 99.54s
@@ -236,10 +237,13 @@ as Bink's.
 ### The audio decodes in process
 
 Since 2026-11-19 the AAC track does not go through `ffmpeg`:
-`container_audio::decode` reads the `{key}.mp4` copy and hands it to
-[`oag_music::aac`](../../crates/music/src/aac.rs), which is `symphonia`'s MP4
-reader and AAC decoder (MPL-2.0, the crate HD's MP3 already uses). Bink audio
-still goes to `ffmpeg` ([bik.md](bik.md)).
+[`oag_music::aac`](../../crates/music/src/aac.rs) feeds the access units to
+`symphonia`'s AAC decoder (MPL-2.0, the crate HD's MP3 already uses). The
+samples table is `stsz`/`stsc`/`stco` as for the video track, and the
+decoder's config is the `DecoderSpecificInfo` inside the `mp4a` entry's `esds`
+(`oag_video::mp4::audio_samples`). The PCM is the same, sample for sample, as
+`symphonia`'s own MP4 reader gives over the whole file
+(`crates/music/tests/aac_ground_truth.rs`).
 
 Census, both regions' base packages: the EU package ships 26 `.mp4` and one
 carries audio (`intro.mp4`, 4,666 AAC frames); the USA package ships 27 and two

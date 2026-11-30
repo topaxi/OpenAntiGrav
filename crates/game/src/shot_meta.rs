@@ -126,6 +126,10 @@ pub struct Camera {
     /// The vertical field of view in degrees, when the camera states one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fov_deg: Option<f32>,
+    /// A linear map of camera space applied after the view above, column by column, for a view
+    /// that is not a rotation (`oag_raceplay::CameraOverride::shape`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shape: Option<[f32; 9]>,
     /// How the camera follows its craft, written by a track blur shot: the camera that draws
     /// each of its frames.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -464,6 +468,16 @@ pub fn hex(hash: u64) -> String {
     format!("{hash:#018x}")
 }
 
+/// Numbers as a flag takes them: comma-separated.
+#[must_use]
+pub fn list(numbers: &[f32]) -> String {
+    numbers
+        .iter()
+        .map(f32::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
 /// The `oag-game` flags that draw `race` from `camera` with the craft where it was: the shape
 /// of a compare-page pair's `ours.flags`. `--pose` puts the craft at its position on the track's
 /// own heading, so a craft that was not flying along the circuit is only approximated; the
@@ -507,6 +521,9 @@ pub fn flags(
         ]);
         if let Some(fov) = camera.fov_deg {
             flags.extend(["--camera-fov".to_string(), fov.to_string()]);
+        }
+        if let Some(shape) = camera.shape {
+            flags.extend(["--camera-shape".to_string(), list(&shape)]);
         }
     }
     if let Some(picture) = picture {
@@ -554,6 +571,7 @@ pub fn camera_of(lens: &str, pose: &oag_raceplay::CameraOverride) -> Camera {
         forward: v(pose.orientation * oag_core::math::Vec3::NEG_Z),
         up: v(pose.orientation * oag_core::math::Vec3::Y),
         fov_deg: pose.fov_deg,
+        shape: pose.shape.map(|shape| shape.to_cols_array()),
         mount: None,
     }
 }

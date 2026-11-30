@@ -481,6 +481,7 @@ impl FinishCamera {
                     eye: node,
                     orientation,
                     fov_deg: Some(self.fov),
+                    shape: None,
                 }
             }
         }
@@ -493,6 +494,7 @@ fn craft_view_override(pose: craft_view::Pose) -> CameraOverride {
         eye: pose.eye,
         orientation: pose.orientation,
         fov_deg: Some(craft_view::FOV_DEGREES),
+        shape: None,
     }
 }
 

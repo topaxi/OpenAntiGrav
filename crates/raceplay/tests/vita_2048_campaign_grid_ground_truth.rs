@@ -118,3 +118,28 @@ fn load_event_places_event_6s_authored_roster_on_the_ai_grid() {
         loaded.report
     );
 }
+
+/// A native Zone event authors no `M_SPEEDCLASS`, and races Venom like every campaign Zone
+/// race, not the class the caller (the RACE page's stored pick) holds. Omega ships the same
+/// events off the same `SP.xml`. Fails if an event leaves the class as the caller's.
+#[test]
+#[ignore = "needs the extracted packages under data/extracted/vita/ and ps4/"]
+fn a_zone_event_races_venom_whatever_class_the_caller_holds() {
+    let Some(vita) = source() else { return };
+    let omega = oag_testdata::exact("data/extracted/ps4");
+    for source in [Some(vita), omega].into_iter().flatten() {
+        let options = oag_raceplay::Options {
+            source: source.display().to_string(),
+            class: "PHANTOM".to_string(),
+            ..oag_raceplay::Options::default()
+        };
+        let (loaded, _) =
+            oag_raceplay::load_event_sim(&options, "2048 - Event 3-2").expect("the event loads");
+        assert_eq!(
+            (loaded.setup.mode, loaded.setup.class.as_str()),
+            (oag_race::Mode::Zone, "VENOM"),
+            "{}",
+            loaded.title.name
+        );
+    }
+}

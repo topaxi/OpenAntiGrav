@@ -768,6 +768,10 @@ pub fn run(
                     });
                 let (stills, mode3d_model) = picker_stills(
                     kind,
+                    ship_select_split
+                        .as_ref()
+                        .filter(|_| is_split_ship(page))
+                        .map_or(layout, |halves| &halves[0]),
                     &settings,
                     selected,
                     &tracks,
@@ -884,7 +888,6 @@ pub fn run(
                         &track.location,
                         clip,
                         options.menu_movie_frame,
-                        &oag_source::cache::default_cache_dir(),
                     );
                 }
                 // HD's ship screen's footer legend, as the live one draws it

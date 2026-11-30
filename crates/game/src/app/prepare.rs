@@ -119,12 +119,6 @@ impl Pending {
             // on the source's own title, not known here yet, so `boot::load`
             // resolves it once the source is open. See `boot::Options::movie`.
             movie: self.cli.boot.movie.clone(),
-            cache: self
-                .cli
-                .boot
-                .cache
-                .clone()
-                .unwrap_or_else(oag_source::cache::default_cache_dir),
             audio_cache: oag_source::cache::default_audio_cache_dir(),
             // Every frame by default: the movie the disc plays is 1200 frames
             // long and its last one is the Wipeout Pulse logo, so a cap would

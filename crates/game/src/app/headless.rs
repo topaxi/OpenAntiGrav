@@ -222,11 +222,6 @@ pub(crate) fn run_windowless(
                 mode: (phase == loading::Phase::Race)
                     .then(|| loading::executable_mode(race_options.mode))
                     .flatten(),
-                movies: cli
-                    .boot
-                    .cache
-                    .clone()
-                    .unwrap_or_else(oag_source::cache::default_cache_dir),
                 draw: cli.loading.loading_draw,
                 track: race_options
                     .foreign_track

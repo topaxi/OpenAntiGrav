@@ -101,6 +101,79 @@ fn unmarked(ranges: Vec<Range<usize>>) -> Vec<Packet> {
         .collect()
 }
 
+/// One audio track's packets, copied end to end so the container can be
+/// dropped.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct AudioPackets {
+    /// The decoder's setup: a Bink file's first four bytes, an `.mp4`'s
+    /// `AudioSpecificConfig`.
+    pub setup: Vec<u8>,
+    data: Vec<u8>,
+    /// Where each packet ends in `data`; it starts where the last one ended.
+    ends: Vec<usize>,
+}
+
+// Written out so a `{:?}` says how much there is rather than printing it.
+impl std::fmt::Debug for AudioPackets {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AudioPackets")
+            .field("packets", &self.ends.len())
+            .field("bytes", &self.data.len())
+            .finish()
+    }
+}
+
+impl AudioPackets {
+    /// `packets` copied, behind `setup`.
+    fn gather<'a>(setup: Vec<u8>, packets: impl Iterator<Item = &'a [u8]>) -> Self {
+        let mut data = Vec::new();
+        let mut ends = Vec::new();
+        for packet in packets {
+            data.extend_from_slice(packet);
+            ends.push(data.len());
+        }
+        data.shrink_to_fit();
+        Self { setup, data, ends }
+    }
+
+    /// Each packet, in decode order.
+    pub fn packets(&self) -> impl Iterator<Item = &[u8]> {
+        let starts = std::iter::once(0).chain(self.ends.iter().copied());
+        starts
+            .zip(&self.ends)
+            .map(|(start, &end)| &self.data[start..end])
+    }
+}
+
+/// Audio track `track` of the Bink file `blob`
+/// ([`bik::audio_packets`]).
+///
+/// # Errors
+///
+/// A blob that is not Bink, or a track it does not declare.
+pub fn bink_audio(blob: &[u8], track: usize) -> Result<AudioPackets, Error> {
+    let bink = |e: bik::Error| Error::Bink(e.to_string());
+    let header = bik::parse(blob).map_err(bink)?;
+    let packets = bik::audio_packets(blob, &header, track).map_err(bink)?;
+    Ok(AudioPackets::gather(
+        blob[..4].to_vec(),
+        packets.into_iter(),
+    ))
+}
+
+/// The sound track of the MP4 file `blob` ([`mp4::audio_samples`]), or `None`
+/// where it has none.
+///
+/// # Errors
+///
+/// A sample table or `esds` that will not read.
+pub fn mp4_audio(blob: &[u8]) -> Result<Option<AudioPackets>, Error> {
+    let samples = mp4::audio_samples(blob).map_err(|e| Error::Mp4(e.to_string()))?;
+    Ok(samples.map(|audio| {
+        AudioPackets::gather(audio.config, audio.samples.into_iter().map(|r| &blob[r]))
+    }))
+}
+
 /// Why a blob gave no packets.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {

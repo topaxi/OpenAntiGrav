@@ -206,6 +206,9 @@ pub fn query_choices(
 /// Answers every table-form query on `model` from the values of the settings its `of` and
 /// companion name, read off the rows that edit them (an engine setting or a `mod.<id>.<key>`
 /// one alike). With `changed` set, only the queries that read that setting are re-listed.
+///
+/// A `teams_of` class a `launch_race` row also reads is answered with the class that row's race
+/// runs ([`crate::pending_race::raced_class`]): Venom in Zone whatever is picked.
 /// `lists` maps a query and its arguments to its list, `None` when the title cannot be opened
 /// here (the row keeps its list: an unreadable source is not evidence the pick is wrong).
 pub fn resolve_queries(
@@ -226,8 +229,18 @@ fn resolve_each(
     mut after: impl FnMut(&mut menu::Menu),
 ) {
     for query in model.query_refs() {
-        let reads =
-            |setting: &str| query.of == setting || query.companion.as_deref() == Some(setting);
+        // The mode of the race that reads the `teams_of` class, which can fix it.
+        let mode_key = query
+            .companion
+            .as_deref()
+            .filter(|_| query.query == menu::Query::TeamsOf)
+            .and_then(|class_key| model.launch_mode_key(class_key))
+            .map(str::to_owned);
+        let reads = |setting: &str| {
+            query.of == setting
+                || query.companion.as_deref() == Some(setting)
+                || mode_key.as_deref() == Some(setting)
+        };
         if changed.is_some_and(|setting| !reads(setting)) {
             continue;
         }
@@ -239,6 +252,14 @@ fn resolve_each(
             .as_deref()
             .and_then(|key| model.value_of(key))
             .map(str::to_owned);
+        let mode = mode_key
+            .as_deref()
+            .and_then(|key| model.value_of(key))
+            .and_then(oag_race::Mode::from_name);
+        let companion = match (mode, companion) {
+            (Some(mode), Some(class)) => Some(crate::pending_race::raced_class(mode, &class)),
+            (_, companion) => companion,
+        };
         let args = QueryArgs {
             title: &title,
             companion: companion.as_deref(),

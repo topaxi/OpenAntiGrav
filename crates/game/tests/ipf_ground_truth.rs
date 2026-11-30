@@ -146,7 +146,6 @@ fn both_ipf_files_decode_through_the_movie_path() {
     if !have_ffmpeg() {
         return;
     }
-    let cache = oag_testdata::scratch::cache("ipf-ground-truth");
 
     for (path, width, height, frames) in FILES {
         let blob = read(&image, path);
@@ -157,7 +156,6 @@ fn both_ipf_files_decode_through_the_movie_path() {
         let described = movie::open(
             &blob,
             &key,
-            &cache,
             movie::Extent::Whole,
             movie::Decode { no_video: true },
             None,
@@ -187,7 +185,6 @@ fn both_ipf_files_decode_through_the_movie_path() {
         let movie = movie::open(
             &blob,
             &key,
-            &cache,
             movie::Extent::Frames(DECODE_FRAMES),
             movie::Decode::default(),
             None,
@@ -232,7 +229,6 @@ fn the_front_ends_own_backdrop_name_resolves_to_the_60hz_cut() {
         dlc: Vec::new(),
         leg: oag_ui::frontend::Leg::LogoFmv,
         movie: Some(r"Data\Movies\Backdrop.ipf".to_string()),
-        cache: oag_testdata::scratch::cache("ipf-ground-truth"),
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: movie::Extent::Whole,
         // The resolution is what is under test, not the decode.

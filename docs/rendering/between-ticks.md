@@ -115,6 +115,60 @@ Code: `crates/raceplay/src/between_ticks.rs`. Tests: its unit tests in
   camera, so they draw with no move), and the cloud sprites, which never move (only their roll phase
   steps, by at most 0.002 rad a tick, invisible).
 
+## A view that is not a rotation
+
+Wipeout Pure's chase view is sheared
+([Pure camera](../ghidra/functions/psp-pure-usa/camera.md),
+`oag_render::camera::chase::sheared_look_at`): the side row is not
+renormalised and up is not square to forward. Until 2026-11-29 `blend_view`
+inverted it and decomposed it into scale, rotation and translation, as it does
+a rotation. That drops the shear, so every frame drawn between ticks (in a
+running race, all of them) showed about half the pitch of the tick and a roll
+that neither tick had, changing with heading and jumping where the quaternion
+extraction switched formula. A paused frame draws the tick exactly, so pausing
+moved the camera. The maintainer reported it as the camera tilting in steps.
+
+A view whose linear part is not orthonormal (to `1e-4`) is now split into
+`shape * rotation` about the eye (the rotation takes the view's back axis and
+as much of up as is square to it), and the eye lerps, the rotation slerps and
+the shape lerps. A rigid view takes the old path unchanged. Every view is
+rigid except Pure's two external chase views (Close and Far).
+
+Measured on the first circuit of each PSP title (EU discs), autopilot, 2400
+ticks of four draws each (`alpha` 0, 0.25, 0.5, 0.75). Roll is the screen angle
+of world up, pitch its lean toward the eye; "off" is the distance from the
+straight line between the two ticks' own values, degrees:
+
+| Run | roll off, mean / max | pitch off, mean / max | roll steps over 3x the median of 16 neighbouring steps (floor 0.05) |
+| --- | --- | --- | --- |
+| Pure, before | 1.604 / 2.932 | 2.473 / 3.834 | 36 (pitch 4) |
+| Pure, after | 0.0001 / 0.0042 | 0.0001 / 0.0063 | 0 (pitch 0) |
+| Pulse, before and after | 0.0014 / 0.288 | 0.0004 / 0.049 | 0 |
+
+Pulse's dump is byte-identical before and after. Before, Pure's roll offset
+changed by up to 1.44 degrees from one drawn frame to the next. The 0.05
+degree floor on the last column drops steps nobody can see: without it the
+counts are 36 roll and 42 pitch before (largest 1.43 degrees), 4 and 20 after
+(largest 0.008), and 0 and 12 on the untouched Pulse (largest 0.005).
+
+The table is a one-off dump: `race::load` with the default circuit and
+`VENOM`, `set_autopilot(true)`, `COUNTDOWN_TICKS + 60` ticks, then per tick
+and alpha `view_state().view(&core)` applied to world +Y, with roll
+`atan2(x, y)` and pitch `atan2(z, hypot(x, y))`. The same loop with a bound of
+0.05 degrees, over 900 ticks, is the test that holds it (it prints its worst,
+0.0024 degrees; without the fix it fails on the first tick, 2.83 degrees off):
+
+```sh
+cargo nextest run -p oag-raceplay --run-ignored all --no-capture \
+  -E 'test(pures_camera_tilt)'
+```
+
+The unit test is `a_sheared_view_blends_without_gaining_a_tilt_of_its_own`.
+
+Photo mode's entry used the same decomposition and turned Pure's picture by
++2.49 degrees of roll and -2.83 of pitch (66.7 px at 1440x816); it now carries the
+shape ([photo mode](../ui/photo-mode.md#a-sheared-view)).
+
 ## Discontinuities draw where they land
 
 A blend is skipped, and the current tick drawn as it is, across:

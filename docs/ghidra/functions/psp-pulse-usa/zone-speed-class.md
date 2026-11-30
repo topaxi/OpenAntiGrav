@@ -40,8 +40,9 @@ widgets from the bind code and the live reads; the picture agrees on both pairs 
 the authored `SpeedClass` slot, zone 50 draws no `speed class` caption).
 
 **Visibility at zone 0 is unread:** the disassembly writes `Zone`, `Score` and `SpeedClass` unconditionally, so at
-zone 0 the original's strings read `0` and `MSC_SVENOM`; ours draws neither (like `Zone`, a choice from before this
-page) while still drawing the `speed class` caption. Left as it was.
+zone 0 the original's strings read `0` and `MSC_SVENOM`. Ours draws `Score` (`0`) from the first tick of a Zone run
+(2026-11-29, the maintainer's report; every title with a Zone HUD, `oag_hud`'s `zone_score::zone_run`), and leaves
+`Zone` and `SpeedClass` blank until zone 1 while still drawing their captions, a choice from before this page.
 
 Wired as `oag_pulse::hud::ZONE_SPEED_CLASSES` (`rung_zones`, `caption_hidden_from_zone`), read by
 `oag_hud::draw::text_for`. Pulse has no `ZONE_STAGES`, so no grade follows from it.

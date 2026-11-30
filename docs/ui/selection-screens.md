@@ -582,6 +582,16 @@ than read out of a widget - the panel's fallback rect, the craft's
 viewport, the name block's inset - are multiplied by the grid ratio
 (`Layout::scale`) rather than copied.
 
+## The race page before them: SPEED CLASS in Zone and Detonator
+
+On every title, and on RACE REMIX's own page, SPEED CLASS is greyed and reads `Zone`
+while MODE is Zone or Detonator, as the original Pulse race box words that row
+([race-setup.md](../formats/race-setup.md#the-speed-class-in-zone)). The race runs
+Venom, and the player's stored class comes back with any other mode. The Track Select
+records and the Team Selection class filter read the class the race runs
+(`oag_game::pending_race::raced_class`). The row's grammar is in
+[menus.md](../architecture/menus.md#a-row-pinned-by-another-pinned).
+
 ## The split screen's Team Selection (2026-10-13)
 
 What the originals author for two people picking a craft on one console, read
@@ -644,22 +654,42 @@ module, `oag_ui_screens::picker::split`):
   (the numbers in the PS2's own grid read back as the file's two halves, widget for widget; a
   changed number fails it) and `crates/game/tests/selection_screens_ground_truth.rs`. Stills:
   `--menu-page ship-select-split` (both halves; the 3D craft is the one pass a still carries,
-  so only the first half's is drawn, at the single page's rect) on either pressing.
+  so only the first half's is drawn, at its own pose) on either pressing.
+- **Each half's craft** is its own seat's pick, placed by the picked team's own
+  `Data\Ships\<team>\screen.xml`: state `Info0` for the first half and `Info1` for the
+  second, where `Info` is the single-player pose (`Layout::mode3d_model`). Read off the disc
+  on all the PS2 pressing's teams, and the same on each: `Info0` `x -10 y 7.5 z -30`,
+  `RotX 0.8 RotY 0.9`; `Info1` `x -10 y -6 z -32`, `RotX 0.4 RotY 0.9`. Their `Mode3D`
+  `Origin` is not applied, by the PS2's craft rule above. The executable picks the state by
+  seat (`docs/ghidra/functions/ps2-pulse-eu/mode3d.md`, "The split screen's state";
+  confidence 85); no capture of the original's split screen exists, so where the hulls land
+  has not been compared with one. Checked over all twelve teams on both pressings: the hulls
+  stay clear of the first half's counter. Auricom's nose on the PS2 pressing crosses the top of
+  the second half's `12 / 12` at some phases of its sway (sampled every half second); whether
+  the original's does is not known. Pinned by
+  `selection_screens_ground_truth` (the states and that each half lands in its own column)
+  and `drive_ground_truth::screens::each_half_of_the_ps2s_shared_ship_select_draws_its_own_hull`
+  (the live page, by pixel colour).
+- **The PSP authors `Info` and `MPLobby Info` only**, so its borrowed page borrows the two
+  poses too (`borrow::PS2_CRAFT_POSES`), with `x` scaled by the ratio of the grids' aspects so
+  a hull keeps its share of the screen's width. **Borrowed, not measured on the PSP: no
+  confidence score.** Any other file with no `Info0`/`Info1` takes the same.
 - **Every other source and every other count** gets one Ship Select per seat in
   seat order (HD's authored order; chosen elsewhere). Each opens for its seat,
   titled by the source's own `FE_SHIPSEL_P<n>` when its table has one and by
   `<SHIP SELECT> - PLAYER <n>` otherwise, driven by that seat's device alone.
   Back returns to the seat before.
 
-**Chosen, not measured** (the original authors none of this): the second half's
-craft rect (the column between its arrows; the original places its craft in
-code); a seat opening on the team after the previous seat's, so bare confirms
+**Chosen, not measured** (the original authors none of this): the rect a half's
+craft takes when its team has no readable pose (the column between its arrows); a
+seat opening on the team after the previous seat's, so bare confirms
 race different teams; two people may take the same team (the draw does not
 offer a person's pick to an opponent, and when the two picks differ the
 opponent that held it takes the team a person left); the pointer drives
 whichever screen is open in the sequential flow, and on the shared page a click
-lands on the half it is over and the wheel steps the half under it; a held seat
-ignores everything but back.
+lands on the half it is over, the wheel steps the half under it and a right click
+backs out the half under it, else the first; a held seat ignores everything but
+back.
 
 **Cross-title.** HD: **checked, applies, wired, untested** - the authored sequence is what
 the one-per-seat flow follows. The split entry is the MULTIPLAYER row now (2026-10-14; it was a SPLIT SCREEN row revealed under RACEBOX on HD),

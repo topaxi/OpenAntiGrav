@@ -19,11 +19,12 @@ pub struct CellPlan {
     /// The archive entry of every circuit the cell races, in order: one for a
     /// plain cell, one per leg for a `Tournament`. Never empty.
     pub leg_entries: Vec<String>,
-    /// The speed class the race runs at - the cell's own, or `fallback` for a
-    /// `Zone` cell whose `class` is not a speed class.
+    /// The speed class the race runs at: the cell's own, else the mode's
+    /// [`oag_race::Mode::fixed_class`] (a Zone cell's literal `Zone`,
+    /// `docs/formats/race-setup.md`, "The speed class in Zone"), else the caller's.
     pub class: String,
-    /// Whether `class` is the caller's fallback rather than the cell's own.
-    /// **Chosen, not measured**: nothing here resolves a Zone handling block.
+    /// Whether `class` is the caller's fallback: neither the cell nor the mode names one.
+    /// **Chosen, not measured.**
     pub class_is_fallback: bool,
     /// The lap count to force, only for the modes whose own
     /// `Mode::laps_target` already returns `Some` - see
@@ -68,7 +69,8 @@ impl std::fmt::Display for Refusal {
 
 /// Resolves `cell` against a source: `track_entry` turns a circuit id into its
 /// archive entry for a mode (or `None` when the source does not offer it), and
-/// `fallback_class` is what a `Zone` cell races at.
+/// `fallback_class` is what a cell whose `class` is no speed class races at when its
+/// mode fixes none.
 ///
 /// A `Tournament` cell names its legs through
 /// [`Cell::tournament_tracks`]; every leg is resolved before anything is
@@ -124,7 +126,10 @@ pub fn plan_cell_for(
     let (class, class_is_fallback) = if own_class {
         (cell.class.clone(), false)
     } else {
-        (fallback_class.to_string(), true)
+        (
+            crate::pending_race::raced_class(mode, fallback_class),
+            mode.fixed_class().is_none(),
+        )
     };
     let laps_override = matches!(
         mode,

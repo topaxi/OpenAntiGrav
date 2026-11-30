@@ -118,8 +118,56 @@ rows and the 2026-08-10 capture, not read).
 
 Two `<Text>` widgets sit at coordinates already occupied by a list and are
 swapped in for particular modes: `Zone` over the `Class` row, and
-`DifficultyNaText` (`FE_NA`) over the `Difficulty` row. Confidence 80 - the
-coordinate collision is exact, that the class performs the swap is inference.
+`DifficultyNaText` (`FE_NA`) over the `Difficulty` row. The `Zone` swap is read
+in code ([below](#the-speed-class-in-zone)); the `DifficultyNaText` one is still
+the coordinate collision plus inference, confidence 80.
+
+### The speed class in Zone
+
+Read 2026-11-29, Pulse PSP USA, headless decompile (`/pulse/BOOT-psp-pulse-usa.BIN`),
+and the EU disc's `RaceBox_Definition.xml`.
+
+**The row, confidence 90.** The XML authors `<Text name="Zone">` with
+`idstring="Zone"` at the `Class` list's own `x`/`y`. `FUN_088e69bc` binds the widgets
+(`Class` to `+0xdc`, `ClassText` to `+0xe0`, `Zone` to `+0x108`). `FUN_088e715c`,
+mode `6`, hides the list and its label (`FUN_088e6378` on `+0xe0`/`+0xdc`), then draws
+the label and `Zone` greyed and unselectable (`FUN_088e64e8` on each, which sets the
+dim bit `8` at `+0x173` and clears the selectable bit `0x100` at `+0x2c`). Modes `3`
+and `4` hide `Zone` again or never show it.
+
+**What a Zone race flies.**
+
+- **From the race box: the hidden pick**, confidence 70. Mode `6`'s case forces the
+  weapons list and leaves the `Class` list alone, and `Race_ReadSetupOptions`
+  (`0x08896b84`) reads the `Class` global for every mode under `13` into the class
+  index `0x08b31040`. Whether anything rewrites the global between the two was not
+  traced and no live race was read.
+- **From a campaign cell: class `0`, Venom**, confidence 80.
+  `CellSelection_CommitSelection` writes the cell's own `class` (`"Zone"` on every Zone
+  cell) to the `Class` global ([race-campaign.md](../ghidra/functions/psp-pulse-usa/race-campaign.md)),
+  and the name parser `FUN_088054a8` returns `0` for any name its four-entry table
+  (`0x08ab076c`) does not hold.
+- **HD** reads class index `0` in a mode `6` race, live
+  ([hover-four-point.md](../ghidra/functions/ps3-hdfury-eu/hover-four-point.md#zone-read-live-the-ray-the-class-the-grid-and-the-brakes-2026-10-20-hd-zone-handling)).
+  Its race box XML was not read for the row.
+
+**What this build does** (maintainer's rule, 2026-11-29): in Zone and Detonator the
+race box greys SPEED CLASS to `Zone` on every title and the race runs Venom
+(`oag_race::Mode::fixed_class`), so the row never says one thing while a hidden pick
+sets the handling block, speed pads, gravity scale and records key. **This diverges
+from the original Pulse race box**, which keeps the hidden pick; it matches the
+original's campaign and HD's class index. On Pure the ladder's index `0` is `VECTOR`,
+which its race box here does not offer, so Venom there is **inherited from Pulse**.
+The stored `race.class` is never written. `--class` on the command line is not
+changed by the rule.
+
+A campaign Zone cell races the same Venom (`oag_game::campaign::launch::plan_cell_for`,
+2026-11-29), whatever the RACE page stored. A disc cell that authors a speed class keeps
+it (eight Detonator cells across HD and Omega author `Venom`). 2048's ten native Zone events
+author no `M_SPEEDCLASS` and race Venom (`oag_raceplay::load_event`), **inherited** from
+HD's class index. Omega's `SP.xml` carries the same ten, also without a class
+(**ported**, the same loader). Tests: `campaign_cell_class_census_ground_truth` (every shipped cell),
+`vita_2048_campaign_grid_ground_truth::a_zone_event_races_venom_whatever_class_the_caller_holds`.
 
 Redirect out: `Mode == Tournament` goes to `Tournament C`, everything else to
 `Track Creation`. Confidence 95.

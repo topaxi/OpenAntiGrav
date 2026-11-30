@@ -30,8 +30,8 @@ use super::*;
 ///   own doc comment.
 /// - **Class**: [`oag_2048::campaign::EClass`] off `M_SPEEDCLASS`, spelled
 ///   the way `handlingstats.xml` spells it (`"FLASH"`, `"SUPERPHANTOM"`,
-///   ...). Left as the caller's own choice for a `Zone` event, which
-///   authors none.
+///   ...). A `Zone` event authors none and races [`Mode::fixed_class`]'s
+///   Venom, whatever the caller had.
 /// - **Mode**: [`oag_2048::campaign::engine_mode`]'s token, parsed through
 ///   [`Mode::from_name`]. Every one of the four event kinds this schema
 ///   carries resolves to a real mode - see that function's own doc comment
@@ -202,6 +202,8 @@ fn resolve(options: &Options, event_name: &str) -> Result<(Options, EventPlan)> 
         .speed_class
         .and_then(oag_2048::campaign::EClass::from_ordinal)
     {
+        resolved.class = class.as_str().to_string();
+    } else if let Some(class) = mode.fixed_class() {
         resolved.class = class.as_str().to_string();
     }
 

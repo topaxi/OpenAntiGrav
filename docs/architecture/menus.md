@@ -245,7 +245,10 @@ box anyway).
 **When a team's files do not author the chosen class, the TEAM row hides the
 team** (**chosen, not measured**). The TEAM row is `teams_of` scoped to the craft
 title with the class as its companion setting, so it is the row that narrows and a
-class change re-lists it.
+class change re-lists it. When a `launch_race` row reads that same class key, the
+class its race runs narrows instead (`pending_race::raced_class`): in Zone and
+Detonator the team list is Venom's whatever the pick, and a mode change re-lists it
+(`official_remix::the_team_row_is_narrowed_by_the_class_the_race_runs`).
 `oag_title::RaceDefaults::team_races_class` answers per team from data: a guest
 roster carries its own ladder (`GuestRoster::speed_classes`: 2048's twelve HD
 teams author four, its native five author five), every other team the title's
@@ -451,6 +454,30 @@ row edits, and - the one that catches a typo - **one naming a value the deciding
 row cannot hold**. `value = "onn"` is a startup error rather than a row that
 quietly never greys out. A row whose list comes off a disc has no values yet at
 load, and there the check stops at existence rather than guessing.
+
+#### A row pinned by another: `pinned`
+
+`disabled_by` greys a row but keeps drawing the stored value. A `choice` row may
+instead carry `pinned`, a list of conditions that grey it **and** show what the race
+will use (`oag_ui::menu`'s `pin.rs`). The stored value is untouched and returns with
+the mode. Each entry takes exactly one of:
+
+- `shows`, the stored value of one of the row's own options (WEAPONS reads `Off` in
+  Time Trial);
+- `label`, text the list does not hold, with an optional `string_id` (our words, per
+  language) and `disc_string_id` (the booted title's own word, preferred where its
+  table has one, applied by `Definition::relabel_pins`).
+
+```toml
+pinned = [
+    { setting = "race.mode", values = ["zone", "detonator"], label = "ZONE", string_id = "OAG_RACE_CLASS_ZONE", disc_string_id = "Zone" },
+]
+```
+
+A label is display only: what the race runs is the engine's answer
+(`Mode::fixed_class` for SPEED CLASS, `Mode::weapons_enabled` for WEAPONS), and the
+two are asserted to agree for SPEED CLASS
+(`menu::tests::pin::speed_class_reads_zone_and_is_inert_in_zone_and_detonator`).
 
 #### What `disabled_by` deliberately cannot express
 
@@ -1028,7 +1055,7 @@ whole list (read 2026-10-12, all passing):
 | --- | --- | --- |
 | Pulse PSP, EU and USA | `MainMenu_Definition.xml` `Main Menu` | `FE_RACE_CAM` (campaign), `FE_RACEBOX` (racebox), `FE_MP` (multiplayer, since 2026-10-14: the MULTIPLAYER page, worded `MULTIPLAYER & SHARING` by `MainMenu::multiplayer`), `FE_WIPEOUT_DOT_COM`, `FE_PROFILE`, `FE_OPT_PLUS` (options), `FE_EXTRAS` |
 | Pulse PS2 (checked, differs) | same file | `FE_RACE_CAM`, `FE_RACE_CAM_SS`, `FE_RACE_CAM_SSH`, `FE_RACEBOX`, `FE_PROFILE`, `FE_OPT_PLUS`, `FE_EXTRAS`: two split-screen variants of the first row, no multiplayer or website row. From 2026-10-13 to 2026-10-14 the two split rows were `MainMenu::borrowed` and every title showed them; since `mp-menu-flow` they are replaced by the one MULTIPLAYER row (the PSP's `FE_MP` slot), whose LOCAL MULTIPLAYER page is the split screen; see [split screen](../rendering/split-screen.md#where-the-entry-is-per-title-2026-10-14-mp-menu-flow). |
-| Pure EU | `Skin.xml` `Main Menu` | `Single Player` (campaign), `Multiplayer` (multiplayer, since 2026-10-14), `Profile`, `On Line`, `Teasers` |
+| Pure EU | `Skin.xml` `Main Menu` | `Single Player` (campaign), `Multiplayer` (multiplayer, since 2026-10-14), `Profile`, `On Line`, `Teasers`; the title adds `extras` after them (below) |
 | Pure USA (checked, differs) | same | the same without `Teasers` |
 | HD / Fury | `<HorizMenu name="Mode">`, all five archives agree | `FE_RC` (campaign), `FE_RACEBOX` (racebox), `FE_ONLINE`, `FE_OPT_PLUS` (options), `FE_RECORDS` (records); the built-in extras add MULTIPLAYER after RACEBOX (the `FE_ONLINE` tab builds nothing) |
 | Omega | the same file in its base package and `data09.psarc` | HD's five, in HD's order (checked, applies) |
@@ -1051,6 +1078,21 @@ identical and no HD pack is on this machine (not checkable beyond that). Pure's 
 encrypted and no key table is in the checkout (not checkable). Where a DLC menu cannot be
 read, the base list is kept.
 
+### Rows a title adds to its own menu
+
+`oag_title::MainMenu::added_rows` names main-page rows of `assets/ui/menu.toml` that a title
+shows after its disc's rows although the disc authors none. `MainMenu::built` returns the disc's
+rows then these, and `rows` stays the disc's list, so the ground truth reads it back unchanged.
+**Chosen**, not measured
+([ADR-0108](adr/0108-a-title-may-add-a-page-row-of-ours-to-its-main-menu.md)).
+
+Pure adds `extras` (2026-11-29, maintainer's request): its disc has no extras row, and none of its
+language plugins (`PI000`, `PI001`, `PI008`-`PI012`, EU and USA) has an extras or bonus id or
+value, so the row reads our `OAG_MENU_EXTRAS`. The EXTRAS page then holds BENCHMARK and LICENCES
+as on Pulse, and the built-in extras skip their copies (`only_if_missing`). HD and Omega do not
+add it: their strip has no room for another tab. 2048 is flat but is left under OPTIONS: its touch
+grid has an `FE_EXTRAS` tile of its own, which is where it would belong (not wired).
+
 ### Our rows are a mod
 
 `assets/ui/menu.toml`'s `main` page holds the rows an original menu can have, each with an
@@ -1060,6 +1102,7 @@ read, the base list is kept.
 | Row | `parent` | Where it lands |
 | --- | --- | --- |
 | RACEBOX, OPTIONS | `top` (only if missing) | their own rows on Pulse, HD, Omega; added on Pure and 2048 |
+| BENCHMARK, LICENCES | `options` (only if missing) | on the EXTRAS page on Pulse and Pure; under OPTIONS on HD, Omega and 2048 |
 | RECORDS | `options` (only if missing) | under OPTIONS on Pulse, Pure and 2048; HD and Omega author `FE_RECORDS`, so it is theirs |
 | QUIT | `options` | after OPTIONS' other attached rows |
 
@@ -1071,7 +1114,7 @@ The resulting main page:
 
 | Title | Top level | Attached |
 | --- | --- | --- |
-| Pulse, Pure | RACE CAMPAIGN (SINGLE PLAYER on Pure), RACEBOX, OPTIONS | RECORDS, QUIT after OPTIONS - drawn inline: SINGLE PLAYER, RACEBOX, OPTIONS, RECORDS, QUIT |
+| Pulse, Pure | RACE CAMPAIGN (SINGLE PLAYER on Pure), RACEBOX, MULTIPLAYER, OPTIONS, EXTRAS | REPLAYS after RACEBOX; RECORDS, MODS, QUIT after OPTIONS - drawn inline: SINGLE PLAYER, RACEBOX, REPLAYS, MULTIPLAYER, OPTIONS, RECORDS, MODS, QUIT, EXTRAS |
 | HD, Omega | RACE CAMPAIGN, RACEBOX, OPTIONS, RECORDS | QUIT under OPTIONS, **revealed** |
 | 2048 | the disc's touch grid, plus this build's RACEBOX and MULTIPLAYER tiles | the tiles take their words from the built tree's `racebox` and `multiplayer` rows |
 

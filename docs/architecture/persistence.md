@@ -291,11 +291,9 @@ to say was missing - see `crates/game/src/records.rs`'s own module doc,
 a campaign medal by `(title, track, mode, class)` - `Key`'s own four parts -
 would have meant two different cells that share a track/mode/class
 overwriting one row, and a `Zone` cell's own `class="Zone"` cannot even
-build a matching `Key` at all (`Race::start` falls back to whatever class
-was last selected for a Zone launch, since this engine has no Zone handling
-block of its own - see [race-modes.md](../gameplay/race-modes.md)'s own
-"every title ships one Zone handling block, and this engine does not read
-it"). Keying on the cell's own `name` string instead is also what the
+build a matching `Key` at all (a Zone launch races
+[`Mode::fixed_class`](../formats/race-setup.md#the-speed-class-in-zone)'s Venom, not
+the cell's own string). Keying on the cell's own `name` string instead is also what the
 original measurably does - see
 [race-campaign.md](../ghidra/functions/psp-pulse-usa/race-campaign.md)'s
 "how a campaign event launches" - and needs no change to the four-part `Key`
@@ -396,7 +394,8 @@ table and the worked evidence.
 **Two things this pass chose rather than measured, both logged when they
 happen:** a `Zone` cell's own `class="Zone"` is not a speed class this
 engine's handling reads, so a Zone launch races at whatever class the RACE
-page last had selected; and the campaign's own `skill`/`skillEasy`/
+page last had selected (no longer: Zone now races Venom,
+[race-setup.md](../formats/race-setup.md#the-speed-class-in-zone)); and the campaign's own `skill`/`skillEasy`/
 `skillHard` AI-difficulty curve (`AI_ResolveSkillScale`) is not
 implemented, so every campaign launch uses the ordinary `[ai] difficulty`
 setting rather than the cell's own figure. Neither invents a number the

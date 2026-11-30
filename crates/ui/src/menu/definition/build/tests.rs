@@ -59,9 +59,9 @@ fn every_title_shows_its_own_top_level_and_the_extras_attach_where_they_say() {
     // Pulse and Pure draw an attached row inline: the order is the list. Each shows MULTIPLAYER
     // where its own disc has its multiplayer entry (Pulse's `FE_MP` after the race box, Pure's
     // `Multiplayer` after `Single Player`, with RACEBOX from the extras in between: the same list).
-    // Pulse's disc has an EXTRAS row, whose page holds BENCHMARK and LICENCES; Pure has none, so
-    // they hang off OPTIONS there.
-    let pure = [
+    // Pulse and Pure show EXTRAS, whose page holds BENCHMARK and LICENCES: Pulse's disc has the
+    // row, Pure's has none and its title adds it (`MainMenu::added_rows`).
+    let psp = [
         "campaign",
         "racebox",
         "racebox>replays",
@@ -69,19 +69,12 @@ fn every_title_shows_its_own_top_level_and_the_extras_attach_where_they_say() {
         "options",
         "options>records",
         "options>mods",
-        "options>benchmark",
-        "options>licences",
         "options>quit",
         "photo_mode",
+        "extras",
     ];
-    let pulse: Vec<&str> = pure
-        .iter()
-        .copied()
-        .filter(|row| !["options>benchmark", "options>licences"].contains(row))
-        .chain(["extras"])
-        .collect();
-    assert_eq!(main_rows(Some(oag_pulse::TITLE), HEADER).unwrap(), pulse);
-    assert_eq!(main_rows(Some(oag_pure::TITLE), HEADER).unwrap(), pure);
+    assert_eq!(main_rows(Some(oag_pulse::TITLE), HEADER).unwrap(), psp);
+    assert_eq!(main_rows(Some(oag_pure::TITLE), HEADER).unwrap(), psp);
     // HD and Omega open on RECORDS themselves, so it is no one's child.
     let hd = [
         "campaign",
@@ -119,24 +112,7 @@ fn every_title_shows_its_own_top_level_and_the_extras_attach_where_they_say() {
 
 /// The page of this id in the tree built for `title`, and the actions it runs.
 fn page_actions(title: &oag_title::Title, page: &str) -> Option<Vec<String>> {
-    let extras = extras();
-    let english = english();
-    let (tree, _) = Definition::build(
-        crate::menu::BUILT_IN,
-        &english,
-        &english,
-        Some(For {
-            title,
-            platform: oag_assets::Platform::Psp,
-            updated: false,
-        }),
-        &[ModMenu {
-            id: "oag.extras",
-            text: &extras,
-        }],
-    )
-    .unwrap();
-    tree.page(page).map(|page| {
+    built_for(title).page(page).map(|page| {
         page.entries
             .iter()
             .filter_map(|entry| match entry {
@@ -148,17 +124,22 @@ fn page_actions(title: &oag_title::Title, page: &str) -> Option<Vec<String>> {
 }
 
 #[test]
-fn pulses_extras_row_opens_a_page_holding_benchmark_and_a_title_without_one_has_no_such_page() {
-    assert_eq!(
-        page_actions(oag_pulse::TITLE, "extras"),
-        Some(vec!["benchmark".to_string()])
-    );
-    for title in [
-        oag_pure::TITLE,
-        oag_hd::TITLE,
-        oag_omega::TITLE,
-        oag_2048::TITLE,
-    ] {
+fn the_extras_row_opens_a_page_holding_benchmark_and_licences_and_a_title_without_it_has_none() {
+    for title in [oag_pulse::TITLE, oag_pure::TITLE] {
+        let tree = built_for(title);
+        let page = tree
+            .page("extras")
+            .unwrap_or_else(|| panic!("{} has no EXTRAS page", title.name));
+        let ids: Vec<&str> = page.meta.iter().filter_map(|m| m.id.as_deref()).collect();
+        assert_eq!(ids, ["benchmark", "licences"], "{}", title.name);
+        assert_eq!(
+            page_actions(title, "extras"),
+            Some(vec!["benchmark".to_string()]),
+            "{}",
+            title.name
+        );
+    }
+    for title in [oag_hd::TITLE, oag_omega::TITLE, oag_2048::TITLE] {
         assert_eq!(page_actions(title, "extras"), None, "{}", title.name);
     }
 }
@@ -283,6 +264,7 @@ fn a_title_that_names_a_row_the_tree_lacks_is_a_build_defect() {
         rows: &[oag_title::main_menu::original("FE_X", Some("not_a_row"))],
         multiplayer: None,
         updated_rows: None,
+        added_rows: &[],
         attached: oag_title::Attached::Inline,
         origin: oag_title::Origin::Chosen,
     };

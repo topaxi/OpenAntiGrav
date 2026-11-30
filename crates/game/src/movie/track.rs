@@ -7,10 +7,11 @@
 //! path, made at the same time the PS2 path stopped reporting `None`
 //! unconditionally.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use anyhow::Result;
 use log::warn;
+use oag_video::packets::AudioPackets;
 use oag_video::{bik, pmf, pss};
 
 use super::container_audio::{self, ContainerCodec, ContainerTrack};
@@ -82,14 +83,12 @@ enum MovieAudioKind {
 
 /// A movie's audio track, held until playback wants it decoded.
 ///
-/// Held rather than decoded on the spot because the ATRAC3+ decode costs time
-/// and lands in a **different** cache from the one the pictures use -
-/// see [`oag_source::cache::default_audio_cache_dir`] - and [`super::open`] is given
-/// only the movie directory. Keeping the two apart is also what lets `--prefetch`
-/// and the viewer open a movie without ever paying for its sound. The PS2 path
-/// has no such cost to defer - see [`MovieAudioKind::Pcm`] - but is held the
-/// same way regardless, so [`crate::boot::load_movie_sound`] has one
-/// interface for both.
+/// Held rather than decoded on the spot because the decode costs time, and the
+/// ATRAC3+ one fills [`oag_source::cache::default_audio_cache_dir`], which
+/// [`super::open`] is not given. That is also what lets `--prefetch` and the
+/// viewer open a movie without ever paying for its sound. The PS2 path has no
+/// such cost to defer - see [`MovieAudioKind::Pcm`] - but is held the same way
+/// regardless, so [`crate::boot::load_movie_sound`] has one interface for both.
 pub struct MovieAudio {
     channels: u16,
     sample_rate: u32,
@@ -117,7 +116,7 @@ impl std::fmt::Debug for MovieAudio {
                 .field("samples", &samples.len()),
             MovieAudioKind::Container(track) => out
                 .field("codec", &track.descriptor)
-                .field("source", &track.source),
+                .field("audio", &track.audio),
         }
         .finish()
     }
@@ -186,16 +185,6 @@ impl MovieAudio {
         }
     }
 
-    /// A container track decoded from `blob` rather than from a file: a
-    /// browser has no movie directory to write one to.
-    #[cfg(target_arch = "wasm32")]
-    pub(super) fn with_container_bytes(mut self, blob: std::sync::Arc<[u8]>) -> Self {
-        if let MovieAudioKind::Container(track) = &mut self.kind {
-            track.blob = Some(blob);
-        }
-        self
-    }
-
     /// The clause [`crate::boot::load_movie_sound`]'s boot report inserts to
     /// say what codec or framing this track decoded from.
     pub(crate) fn codec_clause(&self) -> String {
@@ -215,7 +204,7 @@ impl MovieAudio {
     ///
     /// The ATRAC3+ case goes through [`oag_music::at3`] and its cache; the PCM
     /// case is already decoded (there is no codec) and this just clones it; the
-    /// container case decodes the container's own cached file - see
+    /// container case decodes the packets held from the container - see
     /// [`container_audio::decode`].
     ///
     /// # Errors
@@ -237,7 +226,7 @@ impl MovieAudio {
                 cache_dir,
             ),
             MovieAudioKind::Container(track) => {
-                container_audio::decode(track, self.channels, self.sample_rate, cache_dir)
+                container_audio::decode(track, self.channels, self.sample_rate)
             }
             MovieAudioKind::Pcm(samples) => Ok(at3::Pcm {
                 samples: samples.clone(),
@@ -407,8 +396,7 @@ pub(super) fn pss_audio(demuxed: &pss::Demuxed, key: &str) -> Option<MovieAudio>
 /// Picks and describes a Bink file's own audio track, `None` if it declares
 /// none.
 ///
-/// `source` is the cached copy of the container's own bytes -
-/// [`super::bink::open`] ensures it exists before calling this.
+/// `audio` is track 0's packets ([`oag_video::packets::bink_audio`]).
 ///
 /// **Track 0, and said so whenever there is a choice.**
 /// [`oag_video::bik::Header::audio`] carries the file's own track order, and
@@ -420,7 +408,7 @@ pub(super) fn pss_audio(demuxed: &pss::Demuxed, key: &str) -> Option<MovieAudio>
 /// track has no such choice to report.
 pub(super) fn bink_audio(
     tracks: &[bik::AudioTrack],
-    source: PathBuf,
+    audio: AudioPackets,
     key: &str,
     video_seconds: f64,
 ) -> Option<MovieAudio> {
@@ -443,28 +431,26 @@ pub(super) fn bink_audio(
         sample_rate: chosen.sample_rate,
         kind: MovieAudioKind::Container(ContainerTrack {
             key: key.to_string(),
-            source,
-            stream_index: 0,
+            audio,
             descriptor,
             // No per-block sample count is in a Bink header at all - see
             // `ContainerTrack::seconds`'s own doc for why the video's own
             // duration stands in for the audio's until it is decoded.
             seconds: video_seconds,
-            codec: ContainerCodec::Bink,
-            blob: None,
+            codec: ContainerCodec::Bink {
+                dct: chosen.is_dct(),
+            },
         }),
     })
 }
 
 /// Describes an MP4 file's own audio track.
 ///
-/// `source` is the cached copy of the container's own bytes -
-/// [`super::mp4::open`] ensures it exists the same way [`bink_audio`]'s
-/// caller does. Unlike a Bink file, only one of the 26 shipped MP4s carries a
+/// `audio` is its packets ([`oag_video::packets::mp4_audio`]). Unlike a Bink file, only one of the 26 shipped MP4s carries a
 /// track at all, so there is no track to choose among and no note to add.
 pub(super) fn mp4_audio(
     track: &oag_video::mp4::AudioTrack,
-    source: PathBuf,
+    audio: AudioPackets,
     key: &str,
 ) -> MovieAudio {
     let codec = if &track.codec == b"mp4a" {
@@ -482,12 +468,10 @@ pub(super) fn mp4_audio(
         sample_rate: track.sample_rate,
         kind: MovieAudioKind::Container(ContainerTrack {
             key: key.to_string(),
-            source,
-            stream_index: 0,
+            audio,
             descriptor: format!("{codec}, track 0 of 1"),
             seconds,
             codec: ContainerCodec::Aac,
-            blob: None,
         }),
     }
 }

@@ -34,7 +34,7 @@ use oag_core::buttons::button_from_name;
 
 use super::{
     Action, Choice, Condition, Entry, LaunchInputs, Page, Pin, Query, QueryRef, Restart, RowMeta,
-    Value, ValueSource, Warning,
+    Shows, Value, ValueSource, Warning,
 };
 
 /// The schema kind a menu file declares in its `[toml-schema]` header.
@@ -232,7 +232,8 @@ mod raw {
         /// `choice` and `toggle` rows may carry it.
         pub disabled_by: Option<Condition>,
         /// `[{ setting = "...", value = ..., shows = "..." }, ...]`: what pins the
-        /// row to one of its own options. Only `choice` rows may carry it.
+        /// row to one of its own options, or to a `label` of its own. Only `choice`
+        /// rows may carry it.
         pub pinned: Option<Vec<Pinned>>,
         /// `[{ setting = "...", values = [...], message = "..." }, ...]`, refused if empty.
         pub warn_when: Option<Vec<Warning>>,
@@ -286,14 +287,19 @@ mod raw {
         pub values: Option<Vec<toml::Value>>,
     }
 
-    /// One `pinned` entry: a [`Condition`] plus the option shown while it holds.
+    /// One `pinned` entry: a [`Condition`] plus what is shown while it holds, either
+    /// `shows` (an option of the row) or `label` (text of its own, with `string_id` and
+    /// `disc_string_id` wording it).
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct Pinned {
         pub setting: String,
         pub value: Option<toml::Value>,
         pub values: Option<Vec<toml::Value>>,
-        pub shows: String,
+        pub shows: Option<String>,
+        pub label: Option<String>,
+        pub string_id: Option<String>,
+        pub disc_string_id: Option<String>,
     }
 
     impl Pinned {
@@ -556,6 +562,27 @@ fn resolved(strings: &StringTable, string_id: Option<&str>, literal: &str) -> St
         .map_or_else(|| literal.to_string(), ToString::to_string)
 }
 
+/// What a `pinned` entry shows: exactly one of `shows` and `label`.
+fn pin_shows(pin: &raw::Pinned, strings: &StringTable, context: &str) -> Result<Shows, Error> {
+    let bad = |problem: &str| Error::BadEntry {
+        context: context.to_string(),
+        problem: problem.to_string(),
+    };
+    match (&pin.shows, &pin.label) {
+        (Some(option), None) if pin.string_id.is_none() && pin.disc_string_id.is_none() => {
+            Ok(Shows::Option(option.clone()))
+        }
+        (Some(_), None) => Err(bad(
+            "string_id and disc_string_id word a pin's label, not shows",
+        )),
+        (None, Some(label)) => Ok(Shows::Label {
+            text: resolved(strings, pin.string_id.as_deref(), label),
+            disc_id: pin.disc_string_id.clone(),
+        }),
+        _ => Err(bad("a pin takes exactly one of shows and label")),
+    }
+}
+
 /// A row's `subtitle`, resolved the same way [`resolved`] resolves `label` -
 /// except a subtitle is optional in the first place, so no literal is
 /// required for `subtitle_string_id` to fall back to. A row naming neither
@@ -624,7 +651,7 @@ fn resolve(
         .map(|pin| {
             Ok(Pin {
                 when: condition_from(&pin.when(), context)?,
-                shows: pin.shows.clone(),
+                shows: pin_shows(pin, strings, context)?,
             })
         })
         .collect::<Result<Vec<_>, Error>>()?;

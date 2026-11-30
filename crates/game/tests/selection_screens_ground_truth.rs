@@ -30,7 +30,6 @@ fn shell(path: &std::path::Path) -> boot::Shell {
         dlc: Vec::new(),
         leg: oag_ui::frontend::Leg::LogoFmv,
         movie: None,
-        cache: oag_testdata::scratch::cache("selection-screens-ground-truth"),
         audio_cache: oag_source::cache::default_audio_cache_dir(),
         extent: oag_game::movie::Extent::Frames(1),
         // Every assertion here is about the XML and two meshes; nothing pays
@@ -537,6 +536,7 @@ fn the_ps2s_ship_select_places_every_hull_left_of_the_stat_panel_from_its_own_mo
             .model
             .as_ref()
             .unwrap_or_else(|| panic!("{}: no Mode3D model on the PS2", team.location));
+        check_the_shared_pages_halves(&shell, &show, &team.location);
         let placed = oag_game::preview::placed_mode3d(authored, Kind::Ship, space);
         assert_eq!(placed.origin, [0.0, 0.0], "{}", team.location);
         let (view_projection, model) =
@@ -547,6 +547,44 @@ fn the_ps2s_ship_select_places_every_hull_left_of_the_stat_panel_from_its_own_mo
             x > 0.0 && x < panel_left - 100.0,
             "{}: the hull's middle lands at x {x}, the stat panel starts at {panel_left}",
             team.location
+        );
+    }
+}
+
+/// The shared two-person page places each half's craft by the team's own `Info0` and `Info1`
+/// states, which every PS2 team authors alike and the PSP borrows
+/// (`oag_ui_screens::picker::borrow::PS2_CRAFT_POSES`): one in the upper half, one in the lower.
+fn check_the_shared_pages_halves(
+    shell: &boot::Shell,
+    show: &oag_ui_screens::picker::slideshow::Slideshow,
+    team: &str,
+) {
+    let space = oag_display::space::Space::PS2;
+    let halves = shell
+        .ship_select_split
+        .as_ref()
+        .expect("the split page reads");
+    for (seat, layout) in halves.iter().enumerate() {
+        let authored = show
+            .seat_model(seat)
+            .unwrap_or_else(|| panic!("{team}: no Info{seat} Mode3D"));
+        assert_eq!(
+            (authored.position, authored.rotation),
+            oag_ui_screens::picker::borrow::PS2_CRAFT_POSES[seat],
+            "{team}: Info{seat}"
+        );
+        let picked = layout.mode3d_model(show).expect("a pose");
+        assert_eq!(&picked, authored, "{team}: half {seat} takes its own state");
+        let placed = oag_game::preview::placed_mode3d(&picked, Kind::Ship, space);
+        let (view_projection, model) =
+            oag_game::preview::mode3d_view_projection(&placed, space).expect("usable camera");
+        let clip = view_projection * model * oag_core::math::Vec4::new(0.0, 0.0, 0.0, 1.0);
+        let y = (1.0 - clip.y / clip.w) * 0.5 * space.size.1;
+        let [_, top, _, height] = layout.preview;
+        assert!(
+            y > top && y < top + height,
+            "{team}: half {seat}'s craft lands at y {y}, outside its column {top} to {}",
+            top + height
         );
     }
 }

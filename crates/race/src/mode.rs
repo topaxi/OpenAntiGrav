@@ -652,6 +652,21 @@ impl Mode {
         matches!(self, Self::SingleRace | Self::Eliminator | Self::Tournament)
     }
 
+    /// The speed class the race box races this mode at whatever the player picked, `None`
+    /// where the pick stands.
+    ///
+    /// Zone and Detonator have no class to pick: the race box greys the row and shows `Zone`.
+    /// `Venom` is the class index `0` a Zone race reads on HD (live) and a Pulse campaign Zone
+    /// cell resolves to. The original Pulse race box instead keeps the hidden pick
+    /// (`docs/formats/race-setup.md`, "The speed class in Zone").
+    #[must_use]
+    pub const fn fixed_class(self) -> Option<SpeedClass> {
+        match self {
+            Self::Zone | Self::Detonator => Some(SpeedClass::VENOM),
+            _ => None,
+        }
+    }
+
     /// Whether the mode lets a hit pickup pad refill the shield pool.
     ///
     /// **`true` everywhere except Eliminator, and that one is measured

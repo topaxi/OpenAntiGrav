@@ -43,13 +43,12 @@ pub(super) fn fly_by_still(
     location: &str,
     clip: &str,
     wanted: Option<usize>,
-    cache: &std::path::Path,
 ) -> Option<(crate::render::VideoFormat, crate::movie::VideoFrame)> {
     let entry = oag_ui_screens::picker::hd::track::fly_by_src(location, clip);
     let opened = archives
         .read_name(&entry)
         .map_err(|error| format!("{error:#}"))
-        .and_then(|blob| crate::clip::open(&entry, &blob, cache).map_err(|e| format!("{e:#}")));
+        .and_then(|blob| crate::clip::open(&entry, &blob).map_err(|e| format!("{e:#}")));
     let mut movie = match opened {
         Ok(movie) => movie,
         Err(why) => {
