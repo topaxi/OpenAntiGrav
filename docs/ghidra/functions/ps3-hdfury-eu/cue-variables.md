@@ -609,9 +609,32 @@ them without a tail. A pool that reclaims a travel loop does not restart it (**c
 - The period clock is the handle's own tick count, not `Scream_MasterTick`'s global one (**chosen**).
 - The global cap of ten linked modulators is not modelled.
 - A volume modulator is applied to the cue's volume, not to the attenuated handler volume (**chosen**).
-- `~SHIELD` plays for the player's craft only, dry, as before; the original plays every craft's on its emitter.
-- `~LEACHATTACH` is heard from the midpoint between the two craft, as before (Pulse's reading); HD plays it from
-  the owner's emitter.
+- The player's `~SHIELD` stays dry; the original plays it, as every craft's, on the craft's emitter.
+
+### Every craft's shield and the owner's beam emitter
+
+2026-11-30, lane `hd-cue-placement`.
+
+- **`~SHIELD` on the other crafts.** Each shielded craft but the player's holds its own list on its emitter
+  (`200.0` radius, voices riding the craft), opened and released by that craft's shield timer. The list starts
+  with variable 2 = 2, whose block keys two loops and no modulator, against the player's three and a pan sweep
+  (`hd_sound_ground_truth`). Out of range it is held at gain 0 (**chosen**, as the magstrip hum is). Pool cost on an
+  eight-craft field: 3 for the player and 2 per opponent, 17 of HD's 128, with no refused voice
+  (`sfx_hd_held_ground_truth::hd_s_held_cues_ride_the_emitter_of_the_craft_they_belong_to`).
+- **`~LEACHATTACH` from the firing craft**, at the craft emitter's `200.0`, not the beam's `600.0` (the radius
+  is `SoundEmitter_Init`'s; no write to the craft emitter's `+0x38` was searched for, so it is confidence 70).
+  The emitter is title data, `SoundBanks::leach_attach` (`OwnerCraft` on HD, `BeamMidpoint` elsewhere).
+  `~LEACHATTACH`'s list reads variable 0 alone: its key-ons, level and pan are the same at variable 2 = 0 to 3.
+- **Who raises a shield.** This port's opponents never fire a held Shield (they absorb it), so in a single race
+  only another person's craft (split screen, network) has one to hear. In an Eliminator an absorb raises a
+  one-second Shield (`Race::eliminator_absorb`), and a headless HD Eliminator logged opens on slots 1 and 3 to 7
+  (`oag-game <hd> --race --mode eliminator --autopilot --ticks 10800`, `RUST_LOG=oag_sound=trace`).
+- **2048: checked, applies, not wired**, for both: `Weapons_NGP.bnk` authors `~SHIELD` and `~LEACHATTACH`, the
+  race loader asks its hashed bank by spelled name so neither loads, and which emitter the Vita executable plays
+  them on is unread.
+- **Omega: checked, applies, not wired**, for both: it authors `_SHIELD` beside the player's `_SHIELD_PC` and
+  `_NGP_LEACHATTACH` ([wwise-cues.md](../ps4-omega-eu/wwise-cues.md)), but whether its executable plays
+  `_SHIELD` for other crafts and which emitter the beam uses are unread, so its player-only shield and midpoint stay.
 
 The loader report of `--race --dry-run` (68 `sfx:` lines) kept its 46 timeline lines; the four cues moved from a
 flat set to "plays its list as a repeating program" (7 to 11). Tests: `sblk::runner::tests` and
