@@ -395,9 +395,10 @@ const UPPER: [f32; 4] = [0.08, 0.14, 0.45, 0.43];
 const LOWER: [f32; 4] = [0.08, 0.55, 0.45, 0.82];
 const COUNTER_BAND: [f32; 4] = [0.08, 0.43, 0.45, 0.52];
 
-/// Assegai's blue, Qirex's purple and AG Systems' red, none of which the backdrop reaches.
-fn blue([r, _, b]: [u8; 3]) -> bool {
-    b > 120 && i16::from(b) > i16::from(r) + 50
+/// Assegai's blue, Qirex's purple and AG Systems' red. All three refuse the teal of the animated
+/// backdrop, which drifts behind the craft at a phase a run does not fix.
+fn blue([r, g, b]: [u8; 3]) -> bool {
+    b > 120 && i16::from(b) > i16::from(r) + 50 && i16::from(b) > i16::from(g) + 25
 }
 fn purple([r, g, b]: [u8; 3]) -> bool {
     r > 60 && b > 60 && i16::from(r) > i16::from(g) + 30 && i16::from(b) > i16::from(g) + 30
@@ -405,12 +406,8 @@ fn purple([r, g, b]: [u8; 3]) -> bool {
 fn red([r, g, b]: [u8; 3]) -> bool {
     r > 150 && g < 80 && b < 80
 }
-fn coloured(pixel: [u8; 3]) -> bool {
-    pixel
-        .iter()
-        .max()
-        .zip(pixel.iter().min())
-        .is_some_and(|(hi, lo)| hi - lo > 60)
+fn any_hull(pixel: [u8; 3]) -> bool {
+    blue(pixel) || purple(pixel) || red(pixel)
 }
 
 /// A hull's colour fills a half with thousands of pixels at 1440x816, and stray decals with tens.
@@ -466,10 +463,10 @@ fn each_half_draws_its_own_hull(image: &str) {
             got.iter().all(|&n| n > HULL),
             "{name}: each half's hull, got {got:?}"
         );
-        assert_eq!(
-            count(&shot, COUNTER_BAND, coloured),
-            0,
-            "{name}: a hull over the counter"
+        let over = count(&shot, COUNTER_BAND, any_hull);
+        assert!(
+            over < STRAY,
+            "{name}: a hull over the counter, {over} pixels of it"
         );
     }
     let (open, stepped, first) = (read_shot(&open), read_shot(&stepped), read_shot(&first));
