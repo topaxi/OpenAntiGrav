@@ -40,8 +40,9 @@ impl Loaded {
     }
 }
 
-/// What the enabled mods play on the triggers of a race of `craft_title`, read into
-/// `library` after everything already there, so no sprite on the sheet moves.
+/// What the enabled mods play on the triggers of a race of `craft_title`, whose own source
+/// `archives` is (its platform decides a claim's pressing), read into `library` after
+/// everything already there, so no sprite on the sheet moves.
 pub(crate) fn load(
     options: &Options,
     craft_title: &oag_title::Title,
@@ -50,8 +51,8 @@ pub(crate) fn load(
 ) -> Loaded {
     let layering = options.layering();
     let claims = layering.effect_claims(craft_title, archives.layout.platform);
-    // A picture the mod does not hold is an entry of the race's archives, such as one the
-    // mod carries under `fallback/<title>/`; a host texture is a circuit's.
+    // A picture the mod does not hold is an entry of those archives, such as one the mod
+    // carries under `fallback/<title>/`; a host texture is a circuit's of that disc.
     let mut disc = |wanted: &TextureRef<'_>| match *wanted {
         TextureRef::Mod(entry) => picture(
             entry,
