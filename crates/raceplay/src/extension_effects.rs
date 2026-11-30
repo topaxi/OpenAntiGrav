@@ -49,7 +49,6 @@ pub use view::*;
 mod view {
     use std::sync::Arc;
 
-    #[cfg(feature = "extensions")]
     use oag_fx::psys::parametric;
     use oag_fx::psys::sprite::Sprite;
     use oag_fx::psys::{Effect, Library};
@@ -202,6 +201,52 @@ mod view {
         }
     }
 
+    /// A picture an effect file names in its mod: a PNG, or this project's `.oagmask` text
+    /// mask.
+    ///
+    /// # Errors
+    ///
+    /// A blob that is neither.
+    pub(crate) fn picture(path: &str, bytes: &[u8]) -> Result<Sprite, String> {
+        if path.to_ascii_lowercase().ends_with(".oagmask") {
+            return Sprite::from_mask(bytes).ok_or_else(|| format!("{path}: not an OAGMASK"));
+        }
+        let (width, height, rgba) = crate::extensions::decode_png(bytes)?;
+        Ok(Sprite {
+            width: u16::try_from(width).map_err(|e| e.to_string())?,
+            height: u16::try_from(height).map_err(|e| e.to_string())?,
+            rgba: rgba.into(),
+            chain: None,
+        })
+    }
+
+    /// Parses the effect file `bytes` (named `path`) and places it in `library` under `key`.
+    ///
+    /// # Errors
+    ///
+    /// The first thing wrong with the file or a picture or shader it names.
+    pub(crate) fn place(
+        path: &str,
+        bytes: Vec<u8>,
+        texture: &mut dyn FnMut(&parametric::TextureRef<'_>) -> Result<Sprite, String>,
+        shader: &mut dyn FnMut(&str) -> Result<u16, String>,
+        library: &mut Library,
+        key: &str,
+    ) -> Result<OwnEffect, String> {
+        let text = String::from_utf8(bytes).map_err(|e| format!("{path}: {e}"))?;
+        let parsed =
+            parametric::parse(&text, texture, shader).map_err(|e| format!("{path}: {e}"))?;
+        library.insert(key, parsed.effect);
+        let effect = library
+            .get(key)
+            .cloned()
+            .ok_or_else(|| "the library kept no effect".to_string())?;
+        Ok(OwnEffect {
+            effect,
+            axis: parsed.axis,
+        })
+    }
+
     #[cfg(feature = "extensions")]
     fn read(
         source: &Source,
@@ -212,34 +257,14 @@ mod view {
         key: &str,
     ) -> Result<OwnEffect, String> {
         let bytes = (source.files)(path)?;
-        let text = String::from_utf8(bytes).map_err(|e| format!("{path}: {e}"))?;
         let mut texture = |wanted: &parametric::TextureRef<'_>| -> Result<Sprite, String> {
             match *wanted {
-                parametric::TextureRef::Mod(png) => {
-                    let bytes = (source.files)(png)?;
-                    let (width, height, rgba) = crate::extensions::decode_png(&bytes)?;
-                    Ok(Sprite {
-                        width: u16::try_from(width).map_err(|e| e.to_string())?,
-                        height: u16::try_from(height).map_err(|e| e.to_string())?,
-                        rgba: rgba.into(),
-                        chain: None,
-                    })
-                }
+                parametric::TextureRef::Mod(name) => picture(name, &(source.files)(name)?),
                 parametric::TextureRef::Host { entry, name } => host(entry, name),
             }
         };
         let mut shader = |name: &str| shaders.place_by_name(source, name);
-        let parsed = parametric::parse(&text, &mut texture, &mut shader)
-            .map_err(|e| format!("{path}: {e}"))?;
-        library.insert(key, parsed.effect);
-        let effect = library
-            .get(key)
-            .cloned()
-            .ok_or_else(|| "the library kept no effect".to_string())?;
-        Ok(OwnEffect {
-            effect,
-            axis: parsed.axis,
-        })
+        place(path, bytes, &mut texture, &mut shader, library, key)
     }
 
     impl crate::RaceView {

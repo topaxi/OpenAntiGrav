@@ -223,7 +223,6 @@ OAG_GRAPHICS_BOOST_ZOOM = { text = "BOOST-ZOOM", human = false }
 OAG_GRAPHICS_TRAIL_HITS = { text = "TREFFER IN SPUR", human = false }
 OAG_GRAPHICS_WINGTIP_CONTRAILS = { text = "KONDENSSTREIFEN", human = false }
 OAG_GRAPHICS_OWN_SHIELD = { text = "EIGENER SCHILD", human = false }
-OAG_GRAPHICS_OWN_ROCKETS = { text = "EIGENE RAKETEN", human = false }
 OAG_GRAPHICS_CPU_GOVERNOR = { text = "CPU-REGLER", human = false }
 OAG_GRAPHICS_PERFORMANCE_OVERLAY = { text = "LEISTUNGSANZEIGE", human = false }
 OAG_GRAPHICS_ADVANCED = { text = "ERWEITERT", human = false }
@@ -332,6 +331,7 @@ OAG_MODS_LICENSE_FILE = { text = "SIEHE %s", human = false }
 OAG_MODS_NOTHING = { text = "NICHTS", human = false }
 OAG_MODS_TEXTURE_PACK = { text = "TEXTUREN", human = false }
 OAG_MODS_GAME_FILES = { text = "SPIELDATEIEN", human = false }
+OAG_MODS_EFFECTS = { text = "EFFEKTE", human = false }
 OAG_MODS_WEAPON_TUNING = { text = "WAFFENWERTE", human = false }
 OAG_MODS_BUILT_IN = { text = "EINGEBAUT", human = false }
 OAG_MODS_ENABLED = { text = "AKTIVIERT", human = false }

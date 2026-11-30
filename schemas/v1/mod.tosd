@@ -180,12 +180,119 @@ optional = true
 type = "any"
 optional = true
 
-# `[effects]`: name = "path.toml", the mod's own particle effects (effect.tosd). The
-# loader checks the names (letters, digits, '-', '_') and that each is a .toml in the
-# mod; the file itself is read, and refused by name, when a race loads it.
+# `[effects]`: the mod's own particle effects (effect.tosd), by name. An entry is a path, an
+# effect a module plays and that replaces nothing, or `{ file, as }`: `as` is the disc trigger
+# the effect takes over, a `{ trigger, title?, platform? }` table, or a list of either
+# (docs/tools/mods.md, "Effects that take over a trigger"). The loader checks the names
+# (letters, digits, '-', '_'), that each file is a .toml in the mod, that a `title` is one of
+# the manifest's `titles` and has that `platform`, and that no two claims on a trigger are
+# equally specific; a file itself is read, and refused by name, when a race loads it.
+
+[types.trigger-name]
+type = "string"
+allowedvalues = [
+    "collision-spark",
+    "collision-spark-no-damage",
+    "hit-spark",
+    "rocket-flare",
+    "missile-flare",
+    "plasma-flare",
+    "plasma-blast",
+    "plasma-lightning-expand",
+    "plasma-lightning-collapse",
+    "plasma-charging",
+    "plasma-launch",
+    "shuriken-flare",
+    "shuriken-trail",
+    "shuriken-bounce",
+    "shuriken-expire",
+    "track-blast",
+    "craft-blast",
+    "missile-explo",
+    "missile-bounce",
+    "mine-explo",
+    "bomb-smokering",
+    "bomb-glow",
+    "disruptor-head",
+    "disruptor-explo",
+    "disruptor-launch",
+    "bomb-rays",
+    "cannon-sparks",
+    "detonator-mine-explo-dead",
+    "detonator-mine-explo",
+    "detonator-bomb-explo",
+    "detonator-cannon-sparks",
+    "detonator-emp",
+    "engine-flare",
+    "trail-hitship",
+    "trail-hitship-red",
+    "quake",
+    "repulser-blast",
+    "repulser",
+    "leachbeam-energy",
+    "leachbeam-charging",
+    "leachbeam-absorb",
+    "weapon-spark",
+    "shield-absorb",
+    "leach-hit-spark",
+    "wreck-node",
+    "wreck-sparks",
+    "wreck-explosion",
+    "wreck-big-node",
+    "wreck-debris",
+    "wreck-smoke",
+    "wreck-plume",
+    "debris-fire",
+    "damage-mild",
+    "damage-moderate",
+    "damage-critical",
+    "magstrip-sparks",
+    "magstrip-zone",
+]
+
+[types.takeover]
+type = "table"
+
+[types.takeover.trigger]
+type = "types.trigger-name"
+
+[types.takeover.title]
+type = "string"
+allowedvalues = ["wipeout-pulse", "wipeout-pure", "wipeout-hd", "wipeout-omega-collection", "wipeout-2048"]
+optional = true
+
+[types.takeover.platform]
+type = "string"
+allowedvalues = ["psp", "ps2"]
+optional = true
+
+[types.claim]
+oneof = ["types.trigger-name", "types.takeover"]
+
+[types.claim-list]
+type = "array"
+itemtype = "types.claim"
+minlength = 1
+
+[types.claims]
+oneof = ["types.trigger-name", "types.takeover", "types.claim-list"]
+
+[types.effect-takes]
+type = "table"
+
+[types.effect-takes.file]
+type = "string"
+
+[types.effect-takes.as]
+type = "types.claims"
+optional = true
+
+[types.mod-effect]
+oneof = ["string", "types.effect-takes"]
 
 [elements.effects]
-type = "any"
+type = "collection"
+itemtype = "types.mod-effect"
 optional = true
 
 # `[shaders]`: name = "path.wgsl", the mod's own fragment shaders, `.wgsl` or `.wesl`

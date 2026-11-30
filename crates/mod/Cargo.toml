@@ -14,6 +14,7 @@ oag-io.workspace = true
 oag-schema.workspace = true
 oag-tables.workspace = true
 oag-texture.workspace = true
+oag-title.workspace = true
 dirs = "7"
 semver = "1"
 serde.workspace = true
@@ -28,6 +29,7 @@ zip = { version = "9.5.0", default-features = false, features = ["deflate"] }
 zip = { version = "9.5.0", default-features = false, features = ["deflate", "zstd"] }
 
 [dev-dependencies]
+oag-disc.workspace = true
 oag-testdata.workspace = true
 oag-schema = { workspace = true, features = ["validate"] }
 oag-io = { workspace = true, features = ["crash-hook"] }

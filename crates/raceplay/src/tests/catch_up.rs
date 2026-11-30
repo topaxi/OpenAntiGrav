@@ -250,6 +250,38 @@ fn a_blast_first_seen_late_starts_its_screen_flash_aged() {
     assert_ne!(late[0], fresh_first, "the late flash started fresh");
 }
 
+/// The official Own Rockets mod at `root`, enabled, as the composition root hands it to a load.
+fn rockets_on(root: &std::path::Path) -> oag_source::layers::Layering {
+    use oag_source::layers::{EnabledMod, Layering, ModFiles, TakenEffect};
+    let module = oag_mod::Mod::open(root).expect("the mod opens");
+    let m = module.manifest;
+    let root = root.to_path_buf();
+    let files = ModFiles(std::sync::Arc::new(move |name| {
+        std::fs::read(root.join(name)).map_err(|e| format!("{name}: {e}"))
+    }));
+    Layering {
+        enabled: vec![EnabledMod {
+            id: m.id,
+            version: m.version.to_string(),
+            titles: m.titles,
+            psp_only: false,
+            network: m.network_races,
+            weapon_stats: m.weapon_stats,
+            effects: m
+                .effects
+                .into_iter()
+                .map(|(name, effect)| TakenEffect {
+                    name,
+                    file: effect.file,
+                    takes: effect.takes,
+                    files: files.clone(),
+                })
+                .collect(),
+        }],
+        ..Layering::none()
+    }
+}
+
 /// A Rocket first drawn mid-flight is given its flight effect as old as the Rocket is: what
 /// the effect put out since the launch is there, as on a client that drew every tick, where a
 /// fresh attach would begin with the launch flash at a rocket long past its launch.
@@ -259,21 +291,19 @@ fn a_rocket_first_drawn_mid_flight_gets_its_effect_as_old_as_it_is() {
     let dt = 1.0 / 60.0;
     let velocity = Vec3::new(0.0, 0.0, 300.0);
     let launch = Vec3::new(0.0, 50.0, 0.0);
+    let Some(manifest) = oag_testdata::exact("assets/mods/official/own-rockets/oag-mod.toml")
+    else {
+        return;
+    };
+    let layering = rockets_on(manifest.parent().expect("the mod's folder"));
     let flying = |ticks: u32| -> Box<Race> {
         let mut race = Box::new(armed_pair());
-        let options = Options {
-            own_rockets: true,
-            ..Options::default()
-        };
-        let mut read = |name: &str| {
-            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../assets/fallback")
-                .join(name.replace('\\', "/"));
-            std::fs::read(path).ok()
-        };
         let mut library = oag_fx::psys::Library::new();
-        let loaded =
-            crate::own_rockets::load_with(&options, oag_pulse::TITLE, &mut read, &mut library);
+        let loaded = crate::taken_effects::load_claims(
+            &layering.effect_claims(oag_pulse::TITLE, oag_disc::Platform::Psp),
+            &mut |wanted| Err(format!("{wanted:?}: no disc here")),
+            &mut library,
+        );
         let mut report = Vec::new();
         race.view.handles = loaded.lend(std::mem::take(&mut race.view.handles), &mut report);
         assert!(
