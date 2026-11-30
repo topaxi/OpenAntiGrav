@@ -120,6 +120,9 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     raster: true,
     ink_aligned_text: false,
     half_unit_glyph_quads: false,
+    // **Measured**: `Text_BuildGlyphQuads` (`0x08947ae0`) as a GE list of the Time Trial grid draws it
+    // (`docs/ui/hud.md`, "Pure's HUD text pens").
+    ceiled_pens: true,
     lit_alpha: None,
     text_shadow: None,
     // Measured: `docs/formats/pure-status.md`, "Pure's HUD text outline".
@@ -236,6 +239,13 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     lap_one_shift: Some(oag_title::hud::LapOneShift {
         widgets: &["LapOf", "Lap Outof"],
         dx: -17,
+    }),
+    // **Measured**: `Hud_UpdateTimeCluster` (`0x08820464`) writes the third clock's `x` as the
+    // authored one less 16 while its string ends in `1`
+    // (`docs/ghidra/functions/psp-pure-usa/hud-time-ladder.md`).
+    trailing_one_shift: Some(oag_title::hud::TrailingOneShift {
+        widget: "TotalTime",
+        dx: -16,
     }),
     bar_tip: None,
     boost_smear: None,

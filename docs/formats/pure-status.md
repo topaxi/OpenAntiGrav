@@ -1698,8 +1698,8 @@ fixed:
 Four Pure pairs (`pure-psp/{vineta, chenghou, blue-ridge, modesto}`, re-rendered on copies), mean grey difference
 over the frame 8.80 / 8.64 / 8.11 / 6.50 to 7.38 / 7.73 / 7.20 / 6.19. The four 120x48 corner regions' mean (the
 HUD's cells), 17.23 / 17.33 / 16.16 / 12.17 to 10.46 / 12.40 / 11.36 / 10.60; the top-left 96x38 digit box on Vineta K
-47.3 to 18.1, Chenghou 24.0 to 20.0. What is left in the digit box is the original's string running about 3 px wider
-over six glyphs (Vineta K `0.16.6` ends at x 93 against 90): a glyph advance or scale difference, open. Other titles:
+47.3 to 18.1, Chenghou 24.0 to 20.0. What was left in the digit box, the original's string running about 3 px
+wider over six glyphs, was the pen law (`docs/ui/hud.md`, "Pure's HUD text pens"). Other titles:
 2048 and Omega ship no Pure HUD (not applicable); HD's layouts are a different XML dialect (not spaced, unchecked
 beyond the ground-truth suite).
 

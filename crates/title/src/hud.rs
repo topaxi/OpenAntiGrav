@@ -389,6 +389,15 @@ pub struct HudArt {
     /// scale. Omega inherits HD's HUD engine, unmeasured. Pulse's PSP path does
     /// the same on its own flag (`Self::raster`); 2048 is unmeasured.
     pub half_unit_glyph_quads: bool,
+    /// Whether HUD text is laid out as Pure's `Text_BuildGlyphQuads` does it: each glyph's ink
+    /// edge is the pen plus the bearing **rounded up**, from a pen a first-bearing left of the
+    /// widget's `x` (less the measure, or half of it, when right- or centre-aligned), the line's top
+    /// rounded up, and the quad the cell grown by the face's `borderExtendPixels` at the text's scale
+    /// with the uv grown half a texel further. Overrides the whole-pixel advances of `Self::raster`.
+    ///
+    /// Pure **measured**, `docs/ui/hud.md`, "Pure's HUD text pens". Pulse's HUD keeps its own
+    /// whole-pixel advance (measured there); HD, Omega and 2048 draw fractional pens.
+    pub ceiled_pens: bool,
     /// How this title authors its lock-on reticle. See [`Sights`].
     ///
     /// Not part of [`Self::always_on`]: sights are up only while a locking
@@ -651,6 +660,9 @@ pub struct HudArt {
     pub runtime: Option<&'static RuntimeHud>,
     /// The lap counter's lap-one shift: `None` where unmeasured.
     pub lap_one_shift: Option<LapOneShift>,
+    /// The third clock's shift while its string ends in `1`: `None` where unmeasured. See
+    /// [`TrailingOneShift`].
+    pub trailing_one_shift: Option<TrailingOneShift>,
     /// The alpha the original multiplies into its lit HUD text and sprite quads: `None` draws
     /// them at the authored alpha. See [`LitAlpha`].
     pub lit_alpha: Option<crate::pre_race::Sourced<LitAlpha>>,
@@ -814,6 +826,17 @@ pub struct LapOneShift {
     /// The widgets that move: the separator and the lap total.
     pub widgets: &'static [&'static str],
     /// Added to their authored `x` on lap one.
+    pub dx: i32,
+}
+
+/// A right-aligned clock moved left while its text ends in `1`, the one digit narrower than the
+/// rest in Pure's `HUD` face, so that the digits ahead of it stand where they do for any other
+/// last digit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TrailingOneShift {
+    /// The widget that moves.
+    pub widget: &'static str,
+    /// Added to its authored `x`.
     pub dx: i32,
 }
 

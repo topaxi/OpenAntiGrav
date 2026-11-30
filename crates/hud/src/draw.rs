@@ -1261,6 +1261,7 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
             x: placed.map_or(
                 label.x
                     + lap_one_dx(cx, readout, &label.name)
+                    + super::time_trial_pace::trailing_one_dx(cx.art, &label.name, &text)
                     + super::bar_tip::dx(cx, readout, &label.name)
                     + score_dx,
                 |(_, text)| text[0],
