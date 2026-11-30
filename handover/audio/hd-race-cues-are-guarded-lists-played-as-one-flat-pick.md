@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd]
 updated: 2026-11-30
-summary: "Open: ~magstrip01 (0x05), ~SHIP_ONFIRE, opponents' ~SHIELD, cockpit view, front-end bend, unread triggers"
+summary: "Open: ~magstrip01 (0x05), ~SHIP_ONFIRE, AI never fires a Shield, cockpit view, front-end bend, unread triggers"
 size: M (45)
 difficulty: medium (55)
 ---
@@ -66,10 +66,14 @@ table). The Zone class-step cues
      start and stop on HD are unread.
    - `~magstrip01`: its blocks are `0x05` children, which the runner does not run (the `0x04` read does not
      cover it). Its handler is read (`Scream_DoGrainPlayChild`).
-   - Opponents' `~SHIELD` is silent: `Craft_ActivateShield` (`0x000d5610`) plays it on every craft's emitter
-     with variable 2 = 2. Wiring needs a per-slot shield flag in `RaceFrame` and a handle per slot.
-   - `~LEACHATTACH` is heard from the beam midpoint (Pulse's reading); HD plays it on the owner's craft emitter.
-     Its stop, and `~SHIELD`'s, are unread.
+   - ~~Opponents' `~SHIELD`, `~LEACHATTACH` from the owner's emitter~~ (2026-11-30, lane `hd-cue-placement`;
+     cue-variables.md "Every craft's shield and the owner's beam emitter"). Left: their stops on HD are unread;
+     this port's AI never fires a held Shield (it absorbs it; `field/opponent_weapons.rs` has no Shield arm), so
+     the opponents' shield is heard only from an Eliminator absorb or another person. A fire rule for it is an AI
+     lane (the original's Shield setup is unread, `oag_ai::weapon_ai` "Not covered").
+   - 2048 and Omega: checked, applies, not wired for both (opponents' shield, owner's beam emitter). 2048 needs the
+     hashed bank names and the Vita emitter read; Omega needs its executable read for `_SHIELD`'s other-craft call
+     and `_NGP_LEACHATTACH`'s emitter. By lineage both would inherit HD if the read stays absent.
    - The 120 Hz modulators reach the mixer at 60 Hz; the other chosen points are listed on the page.
    - 2048: `Weapons_NGP.bnk` ships the same records; checked, applies, not wired: the loader asks its hashed bank
      by spelled name and the Vita handlers are unread. Pulse's `0x04` (`0x0898de84`, `_q`) is the same shape of
@@ -92,7 +96,7 @@ table). The Zone class-step cues
    as a child under the race model) and add `.COLLSHIELD`, `.GRIND` and `.GRINDSHIELD`.
 2. ~~Held cues: the runner on HD's layout, `~BLOWUP`, `~ROCKLOCK`, `0x1b`, `~AUTOPILOT` and the travel loops.~~ Done.
    Next on held cues: listen to them against RPCS3 (a Talon's Junction race with weapons on).
-3. ~~Read `0x04`'s targets~~ (2026-11-30). Read the ADSR mapping (`0x006323a0`); wire opponents' `~SHIELD`.
+3. ~~Read `0x04`'s targets~~ (2026-11-30). ~~Wire opponents' `~SHIELD`.~~ Read the ADSR mapping (`0x006323a0`).
 4. Regression gate for all of it: the loader report of `oag-game <hd iso> --race --dry-run` with `RUST_LOG=debug` (68
    `sfx:` lines, 46 of them "plays its timeline" and 11 "repeating program" on 2026-11-30), and the Pulse and Pure
    cue census tests unchanged.

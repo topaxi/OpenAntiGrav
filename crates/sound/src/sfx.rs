@@ -251,6 +251,7 @@ impl Audio {
             quake_point,
             leach_beams,
         } = frame;
+        let player_shielded = shielded.get(player_slot).copied().unwrap_or(false);
         self.hd_race_mix(banks.mix.as_deref(), thrust_gated);
         // The step that voices `go` is the first the race is not gated: the held song starts on it.
         if !thrust_gated {
@@ -423,8 +424,8 @@ impl Audio {
             let shield_played =
                 voices
                     .repeating
-                    .drive_shield(shielded, banks, mixer, &mut voices.rng);
-            match (shielded && !shield_played, voices.shield_open) {
+                    .drive_shield(player_shielded, banks, mixer, &mut voices.rng);
+            match (player_shielded && !shield_played, voices.shield_open) {
                 (true, false) => {
                     voices.shield_open = true;
                     // The alternate's own loop flag decides, not the cue's: Pulse's
@@ -623,7 +624,7 @@ impl Audio {
 
             // `~LEACHATTACH`, one held loop per **locked** beam, which outlives
             // `Beam::connected` through the disconnect linger ([`Cue::LeachAttach`]).
-            // Position is the chosen midpoint between the two craft.
+            // Heard where the title puts it ([`oag_title::LeachAttachEmitter`]).
             let severity = voices.contact_severity;
             voices.leach.tick(
                 mixer,
@@ -631,7 +632,7 @@ impl Audio {
                 &mut voices.rng,
                 &listener,
                 &leach_beams,
-                |beam| leach_attach_point(&craft, beam),
+                |beam| leach_attach_point(banks.leach_attach, &craft, beam),
                 |owner| {
                     severity
                         .get(usize::from(owner))
@@ -694,6 +695,16 @@ impl Audio {
                 );
             }
 
+            // After the engines, so a starved pool serves them first.
+            voices.slot_held.shields(
+                shielded,
+                player_slot,
+                mixer,
+                banks,
+                &mut voices.rng,
+                &listener,
+                &craft,
+            );
             voices
                 .slot_held
                 .follow(mixer, &mut voices.rng, &listener, &craft);
@@ -742,6 +753,23 @@ impl Audio {
                     .count()
             })
         })
+    }
+
+    /// Where another craft's held `~SHIELD` is heard from, gain and pan, and how
+    /// many of its voices sound; `None` for the player's slot and while that craft
+    /// holds no shield list.
+    #[must_use]
+    pub fn opponent_shield_at(&self, slot: usize) -> Option<(f32, Option<f32>, usize)> {
+        let voices = self.sfx.as_ref()?;
+        self.output
+            .with_mixer(|mixer| voices.slot_held.shield_at(slot, mixer))
+    }
+
+    /// Where the beam pool's `entry` hears its running `~LEACHATTACH` list from,
+    /// gain and pan; `None` while it holds none.
+    #[must_use]
+    pub fn leach_attach_at(&self, entry: usize) -> Option<(f32, Option<f32>)> {
+        self.sfx.as_ref()?.leach.at(entry)
     }
 
     /// How many LeachBeams are heard through a sounding attach loop now.
@@ -829,19 +857,23 @@ impl Audio {
     }
 }
 
-/// [`Cue::LeachAttach`]'s position: the midpoint between shooter and target, or
-/// [`None`] if either has gone from the grid.
-///
-/// Chosen, not measured: the page never states what the beam's scene node
-/// tracks, and the two endpoints (which `oag_raceplay::weapons::visuals::leach_beam_ribbon_vertices`
-/// draws between) are the only positions this port has.
+/// [`Cue::LeachAttach`]'s position and radius under the title's `emitter`, or
+/// [`None`] if a craft it reads has gone from the grid.
 fn leach_attach_point(
+    emitter: oag_title::LeachAttachEmitter,
     craft: &[Option<(Vec3, f32)>; oag_gameplay::MAX_SHIPS],
     beam: oag_weapons::projectile::leach_beam::Beam,
-) -> Option<Vec3> {
+) -> Option<(Vec3, f32)> {
     let (owner, _) = (*craft.get(usize::from(beam.owner))?)?;
-    let (target, _) = (*craft.get(usize::from(beam.target))?)?;
-    Some((owner + target) * 0.5)
+    match emitter {
+        oag_title::LeachAttachEmitter::OwnerCraft => {
+            Some((owner, oag_audio::Emitter::CRAFT_RADIUS))
+        }
+        oag_title::LeachAttachEmitter::BeamMidpoint => {
+            let (target, _) = (*craft.get(usize::from(beam.target))?)?;
+            Some(((owner + target) * 0.5, Cue::LeachAttach.radius()))
+        }
+    }
 }
 
 /// The four cue variables `Ship_UpdateCollisionCues` hands a contact cue's list:

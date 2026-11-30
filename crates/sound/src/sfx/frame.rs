@@ -50,8 +50,8 @@ pub struct RaceFrame<'a> {
     pub projectiles: [Projectile; MAX_PROJECTILES],
     /// Whether the race is still being run, which is false once it finishes.
     pub running: bool,
-    /// Whether the player's shield pickup is up.
-    pub shielded: bool,
+    /// Whether each grid slot's shield pickup is up.
+    pub shielded: [bool; oag_gameplay::MAX_SHIPS],
     /// Whether the player's craft is mid-explosion.
     pub exploding: bool,
     /// Whether the player's own Autopilot pickup is active.

@@ -111,6 +111,11 @@ pub enum Cue {
     /// `docs/ghidra/functions/psp-pulse-usa/shield-pickup.md`. Pure's
     /// `FUN_0892425c` fires the same cue in the same order after `ShieldActive`:
     /// `docs/ghidra/functions/psp-pure-usa/shield-sound.md`, confidence 80.
+    ///
+    /// HD plays it on every craft's emitter (`Craft_ActivateShield`), with a list
+    /// block of its own for a craft that is not the player's:
+    /// `docs/ghidra/functions/ps3-hdfury-eu/cue-variables.md`, "Every craft's
+    /// shield and the owner's beam emitter".
     Shield,
     /// The announcer, on the same activation.
     ///
@@ -466,9 +471,10 @@ pub enum Cue {
     /// its life is the `Instance`'s, the span
     /// `oag_raceplay::weapons::visuals::advance_leach_beam_ribbon` reads for the ribbon.
     /// The bank spells it `~LEACHATTACH` (prose says `_LEACHATTACH`; trust the
-    /// bank, the trap [`Self::MissileTravel`] warns of). Position, the midpoint
-    /// between the two craft, is chosen, not measured: the page never resolves
-    /// what the beam's scene node tracks.
+    /// bank, the trap [`Self::MissileTravel`] warns of). Where it is heard is
+    /// title data (`oag_title::LeachAttachEmitter`): the firing craft's emitter
+    /// on HD; elsewhere the midpoint between the two craft, chosen, not
+    /// measured, as the page never resolves what the beam's scene node tracks.
     LeachAttach,
     /// A locked LeachBeam's pulse, once each time its ribbon's scroll cursor
     /// wraps to zero.

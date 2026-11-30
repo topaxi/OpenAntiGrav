@@ -303,7 +303,7 @@ fn frame_of<'a>(
         // tick is already back to `Projectile::default()` here.
         projectiles: race.core.sim.world.projectiles.slots,
         running: !race.core.sim.finished(),
-        shielded: race.core.shield_is_up(),
+        shielded: std::array::from_fn(|slot| race.core.shield_is_up(slot)),
         exploding: race.core.craft_is_exploding(),
         autopilot_active: race.core.autopilot_is_active(),
         thrust_gated: oag_race::RaceState::thrust_gated(race.core.sim.world.tick),

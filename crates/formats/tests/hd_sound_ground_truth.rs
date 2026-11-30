@@ -522,6 +522,19 @@ fn hd_s_leach_attach_picks_its_modulators_by_variable_zero(blob: &[u8]) {
         levels.windows(2).filter(|w| w[1] > w[0]).count() > 5,
         "it comes back"
     );
+
+    // Variable 2 is not read: an opponent owner's beam runs the same list.
+    let heard = |variables| {
+        let mut runner = hd_runner_at(blob, "~LEACHATTACH", variables);
+        let keys = keys_of(&mut runner, 40, &mut || 0);
+        (keys, runner.pan_offset(), runner.level())
+    };
+    for severity in [0, 2] {
+        let player = heard([severity, 0, 1, 0]);
+        for perspective in [0, 2, 3] {
+            assert_eq!(heard([severity, 0, perspective, 0]), player);
+        }
+    }
 }
 
 /// `~MISSILETVL`: a random bend of +/-3263 held for half a period each, over a

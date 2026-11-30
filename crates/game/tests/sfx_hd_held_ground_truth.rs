@@ -1,4 +1,4 @@
-//! HD's `~AUTOPILOT`, travel loops, `~SHIELD` and `~LEACHATTACH` through
+//! HD's `~AUTOPILOT`, travel loops, `~SHIELD` (every craft's) and `~LEACHATTACH` through
 //! `Audio::race_tick`: each runs its list while its condition holds and stops
 //! with it
 //! (`docs/ghidra/functions/ps3-hdfury-eu/cue-variables.md`, "Held cues the game
@@ -7,6 +7,7 @@
 //! **`#[ignore]`d and never run in CI**: it needs game content. Run with
 //! `just test-data`.
 
+use oag_core::math::Vec3;
 use oag_gameplay::PlayerInputs;
 use oag_raceplay as race;
 use oag_weapons::projectile::Projectile;
@@ -14,11 +15,12 @@ use oag_weapons::projectile::Projectile;
 const HD: &str = "hdfury-ps3-eu-dec.iso";
 
 /// An HD race and a silent audio rig that has run a second, so the engine and
-/// ambience voices are already open.
-fn settled() -> Option<(race::Race, oag_sound::Audio)> {
+/// ambience voices are already open. `opponents` fields the whole grid.
+fn settled(opponents: bool) -> Option<(race::Race, oag_sound::Audio)> {
     let path = oag_testdata::image(HD)?;
     let mut loaded = race::load(&race::Options {
         source: path.display().to_string(),
+        opponents,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -56,7 +58,7 @@ fn listen(audio: &mut oag_sound::Audio, race: &mut race::Race, ticks: usize) {
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn hd_s_held_lists_run_while_held_and_stop_with_their_condition() {
-    let Some((mut race, mut audio)) = settled() else {
+    let Some((mut race, mut audio)) = settled(false) else {
         return;
     };
     autopilot_runs_its_list_and_releases_into_two_closing_voices(&mut race, &mut audio);
@@ -189,4 +191,136 @@ fn leach_attach_runs_its_list_while_its_beam_is_locked(
     race.core.sim.world.leach_beams[0] = None;
     listen(audio, race, 1);
     assert_eq!(voices(audio), idle, "~LEACHATTACH outlived its beam");
+}
+
+/// `Craft_ActivateShield` and `0x00154558` put `~SHIELD` and `~LEACHATTACH` on
+/// the shielded and the firing craft's own emitter
+/// (`docs/ghidra/functions/ps3-hdfury-eu/cue-variables.md`).
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn hd_s_held_cues_ride_the_emitter_of_the_craft_they_belong_to() {
+    let Some((mut race, mut audio)) = settled(true) else {
+        return;
+    };
+    assert_eq!(race.core.sim.ship_count(), 8, "the whole grid");
+    // Past the opening one-shots.
+    listen(&mut audio, &mut race, 1200);
+    opponents_shields_play_on_their_own_emitters(&mut race, &mut audio);
+    leach_attach_is_heard_from_the_firing_craft(&mut race, &mut audio);
+}
+
+/// Puts `slot`'s craft `ahead` units in front of the ears and `side` to one side.
+fn put(race: &mut race::Race, slot: usize, ahead: f32, side: f32) {
+    let listener = oag_game::sound::listener_of(race);
+    let at = Vec3::from_array(listener.position)
+        + Vec3::from_array(listener.forward) * ahead
+        + Vec3::from_array(listener.right) * side;
+    race.core.sim.world.ships[slot].physics.body.position = at;
+}
+
+fn craft_gain(race: &race::Race, slot: usize) -> f32 {
+    let position = race.core.sim.world.ships[slot].physics.body.position;
+    oag_audio::Emitter::craft(position.to_array())
+        .place(&oag_game::sound::listener_of(race), 1.0)
+        .map_or(0.0, |placed| placed.gain)
+}
+
+fn opponents_shields_play_on_their_own_emitters(
+    race: &mut race::Race,
+    audio: &mut oag_sound::Audio,
+) {
+    let shield = |race: &mut race::Race, slot: usize, seconds: f32| {
+        race.core.sim.world.ships[slot].physics.shield_pickup_timer = seconds;
+    };
+    let held = |audio: &oag_sound::Audio, slot: usize| audio.opponent_shield_at(slot);
+    put(race, 1, 20.0, 15.0);
+    put(race, 2, 20_000.0, 0.0);
+    shield(race, 1, 100.0);
+    shield(race, 2, 100.0);
+    listen(audio, race, 1);
+    // Another craft's block: two loops, no modulator, still held ten seconds on.
+    assert_eq!(held(audio, 1).expect("slot 1 holds its list").2, 2);
+    listen(audio, race, 600);
+
+    let near = held(audio, 1).expect("slot 1 holds its list");
+    assert_eq!(near.0, craft_gain(race, 1), "heard from its own craft");
+    assert!(
+        near.0 > 0.0 && near.1.is_some_and(|pan| pan > 0.0),
+        "{near:?}"
+    );
+    assert_eq!(near.2, 2, "the loops are held");
+    let far = held(audio, 2).expect("slot 2 holds its list");
+    assert_eq!((far.0, far.2), (0.0, 2), "out of range: held, silent");
+
+    // The voices ride the craft.
+    put(race, 1, 20.0, -15.0);
+    listen(audio, race, 1);
+    let moved = held(audio, 1).expect("held");
+    assert!(moved.1.is_some_and(|pan| pan < 0.0), "{moved:?}");
+
+    shield(race, 1, 0.0);
+    listen(audio, race, 1);
+    assert_eq!(held(audio, 1), None, "a shield outlived its pickup");
+    assert!(held(audio, 2).is_some(), "slot 2's own");
+    shield(race, 2, 0.0);
+    listen(audio, race, 1);
+    assert_eq!(held(audio, 2), None);
+
+    // A full field: the player's three loops dry and two for each of the other seven,
+    // on top of what the race already sounds.
+    let before = voices(audio);
+    let starved = audio.output().with_mixer(|mixer| mixer.starved());
+    for slot in 0..8 {
+        shield(race, slot, 100.0);
+    }
+    listen(audio, race, 60);
+    assert_eq!(held(audio, 0), None, "the player's stays dry");
+    let opponents: usize = (1..8).map(|slot| held(audio, slot).expect("held").2).sum();
+    assert_eq!(opponents, 14);
+    assert_eq!(
+        audio.output().with_mixer(|mixer| mixer.starved()),
+        starved,
+        "a voice was refused"
+    );
+    println!(
+        "full field of shields: {} voices, {before} before",
+        voices(audio)
+    );
+    for slot in 0..8 {
+        shield(race, slot, 0.0);
+    }
+    listen(audio, race, 1);
+    assert!((1..8).all(|slot| held(audio, slot).is_none()));
+}
+
+fn leach_attach_is_heard_from_the_firing_craft(
+    race: &mut race::Race,
+    audio: &mut oag_sound::Audio,
+) {
+    use oag_weapons::projectile::leach_beam::{Beam, Kind};
+    put(race, 1, 20.0, 15.0);
+    put(race, 2, 20_000.0, 0.0);
+    race.core.sim.world.leach_beams[0] = Some(Beam {
+        owner: 1,
+        target: 2,
+        kind: Kind::Locked,
+        age: 0.0,
+        disconnected_at: None,
+        first_drain: true,
+        first_repair: true,
+        damage: 0.0,
+        repair: 0.0,
+        range: 100_000.0,
+        active_time: 100.0,
+        energy_multiplier: 1.0,
+        slow_ship_factor: 1.0,
+        trip: None,
+    });
+    listen(audio, race, 1);
+    let heard = audio.leach_attach_at(0).expect("the list runs");
+    // The midpoint is far out of range, so only the owner's emitter is heard.
+    assert_eq!(heard.0, craft_gain(race, 1), "{heard:?}");
+    assert!(heard.0 > 0.0, "{heard:?}");
+    race.core.sim.world.leach_beams[0] = None;
+    listen(audio, race, 1);
 }

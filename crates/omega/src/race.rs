@@ -430,6 +430,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     crossfade: None,
     wwise: Some(&WWISE_CUES),
     vr: None,
+    leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
 };
 
 /// The bank slot `Weapons_NGP` (patch `DAT_021aaa4c`).
