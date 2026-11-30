@@ -17,8 +17,8 @@ wgpu offers two hooks and the game installs both on the one device it makes (`Gp
 wgpu-core 30.0.2 drops a lost device's own error before the uncaptured-error handler
 (`ErrorType::DeviceLost => return, // will be surfaced via callback`), so an error is **never**
 read as the loss by its text: a validation error that says "device is lost" stays fatal and does
-not restart the game. The game never destroys its own device, so a `Destroyed` reason is a loss
-here too (unlike the web build, where it is the game's own teardown). `Device::destroy()` is how a
+not restart the game. The game never destroys its own device in play, so a `Destroyed` reason is a loss
+here too, as in the web build ([`web.md`](../tools/web.md), "Troubleshooting"). `Device::destroy()` is how a
 test or the `lose-device` script step causes one on purpose: wgpu fires the callback with
 `Destroyed` once the device is polled.
 
