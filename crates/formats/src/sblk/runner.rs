@@ -34,8 +34,8 @@
 //! its caller supplies some, and `Sound_PlayNamedInSlot` supplies none.
 //!
 //! Anything else in the list - a child, an alternate group, a bend, a goto, a
-//! global-variable guard - is not run: [`Bank::cue_runner`] returns `None`
-//! rather than play a list it would run wrong.
+//! global-variable guard, a modulator - is not run: [`Bank::cue_runner`] returns
+//! `None` rather than play a list it would run wrong.
 //!
 //! # HD's layout
 //!
@@ -44,16 +44,20 @@
 //! same (`Scream_StepCommandList` `0x00625218`, `Scream_TickCommandList`
 //! `0x006253d0`), the byte operands sit one place over (`a` is `operand >> 16`),
 //! and more runs: the alternate group `0x19`, the marker gotos `0x24`/`0x25`,
-//! the variable writes `0x1e`/`0x20`, the random and fixed bends `0x1b`/`0x1c`
-//! and the stop `0x18`. The guard reads the same four bytes
+//! the variable writes `0x1e`/`0x20`, the random and fixed bends `0x1b`/`0x1c`,
+//! the stop `0x18` and the modulators `0x04` ([`lfo`]), which keep the runner
+//! [live](Runner::live) after its list ends. The guard reads the same four bytes
 //! `Scream_SetCueParameter` writes (`docs/ghidra/functions/ps3-hdfury-eu/cue-variables.md`,
 //! "Held cues run as lists"). A game that stops the handle runs what lies after
 //! the list's first `0x2b` ([`Runner::release`]).
+
+mod lfo;
 
 use super::pitch::random_bend_word;
 use super::timeline::{Frame, Grain, WalkModel, variable_guard_skips};
 use super::{Bank, COMMAND_LEN, Cue, KEY_ON_OPCODES};
 
+const MODULATOR: u8 = 0x04;
 const NOP_MARKER: u8 = 0x15;
 const LOOP_BACK: u8 = 0x16;
 const GUARD: u8 = 0x22;
@@ -84,6 +88,8 @@ struct Command {
     opcode: u8,
     operand: u32,
     delay: i16,
+    /// A `0x04`'s record.
+    modulator: Option<lfo::Record>,
 }
 
 /// Whether HD's layout runs a command that is not a key-on. A variable outside
@@ -111,6 +117,8 @@ pub struct Runner {
     parameters: [i8; PARAMETERS],
     /// The handler's bend, the write of `0x1b` and `0x1c` (`Scream_SetVoiceBend`).
     bend: i16,
+    modulators: lfo::Modulators,
+    cue_volume: i8,
     /// The last alternate each `0x19` picked, by command index; starts as the
     /// bank's own byte, which the original caches in place.
     last_pick: Vec<u8>,
@@ -163,9 +171,14 @@ impl Bank<'_> {
             let operand = word & 0x00ff_ffff;
             let delay = self.order.u32(bytes, 4) as u16 as i16;
             let mut grain = None;
+            let mut modulator = None;
             if KEY_ON_OPCODES.contains(&opcode) {
                 let sound = sounds.iter().find(|s| s.command == command)?;
                 grain = Some(self.keyed(sound, 0, &frame));
+            } else if hd && opcode == MODULATOR {
+                let at = self.parameter_offset.checked_add(operand)?;
+                let record = self.block.get(at as usize..)?;
+                modulator = Some(lfo::Record::parse(record, self.order)?);
             } else if hd {
                 if !hd_runs(opcode, operand) {
                     return None;
@@ -186,6 +199,7 @@ impl Bank<'_> {
                 opcode,
                 operand,
                 delay,
+                modulator,
             });
             keyed.push(grain);
         }
@@ -197,6 +211,8 @@ impl Bank<'_> {
             hd,
             parameters: variables,
             bend: 0,
+            modulators: lfo::Modulators::default(),
+            cue_volume: cue.volume,
             last_pick,
             repeat: None,
             gotos_this_tick: 0,
@@ -227,11 +243,47 @@ impl Runner {
         self.tick
     }
 
-    /// The handler's bend as `Scream_SetVoiceBend` holds it, `0` until a `0x1b`
-    /// or `0x1c` runs. It reaches every voice the cue has keyed, sounding or not.
+    /// The handler's bend: what `0x1b` and `0x1c` set (`0` until one runs) plus
+    /// any bend modulator, clamped. It reaches every voice the cue has keyed,
+    /// sounding or not.
     #[must_use]
     pub fn bend(&self) -> i16 {
-        self.bend
+        (i32::from(self.bend) + self.modulators.bend())
+            .clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16
+    }
+
+    /// The degrees a pan modulator adds to every voice's angle.
+    #[must_use]
+    pub fn pan_offset(&self) -> i32 {
+        self.modulators.pan()
+    }
+
+    /// Whether the list can move the pan: a runner whose voices must be panned
+    /// by angle even when every one is authored centred.
+    #[must_use]
+    pub fn modulates_pan(&self) -> bool {
+        self.commands
+            .iter()
+            .any(|c| c.modulator.is_some_and(|m| m.pans()))
+    }
+
+    /// The gain every voice takes over the one its cue volume gave it: a volume
+    /// modulator is added to the handler volume ahead of the squared level law.
+    #[must_use]
+    pub fn level(&self) -> f32 {
+        let cue = i32::from(self.cue_volume.unsigned_abs());
+        if cue == 0 {
+            return 1.0;
+        }
+        let ratio = (cue + self.modulators.volume()).max(0) as f32 / cue as f32;
+        ratio * ratio
+    }
+
+    /// Whether ticking can still change anything: the list has not ended, or a
+    /// modulator it started is running.
+    #[must_use]
+    pub fn live(&self) -> bool {
+        !self.ended || self.modulators.active()
     }
 
     /// Writes cue parameter `index`, as `Scream_SetCueParameter` does. An
@@ -257,24 +309,32 @@ impl Runner {
         out
     }
 
-    /// Runs one master tick: every command whose delay has run out.
+    /// Runs one master tick: every command whose delay has run out, then the
+    /// modulators.
     pub fn tick(&mut self, rand: &mut dyn FnMut() -> u32) -> Vec<Grain> {
         let mut out = Vec::new();
-        if self.ended {
+        if !self.live() {
             return out;
         }
         self.tick += 1;
+        if !self.ended {
+            self.run_tick(rand, &mut out);
+        }
+        self.modulators.tick(self.tick, rand);
+        out
+    }
+
+    fn run_tick(&mut self, rand: &mut dyn FnMut() -> u32, out: &mut Vec<Grain>) {
         self.countdown -= 1;
         self.looped_this_tick = false;
         self.gotos_this_tick = 0;
         let mut steps = 0;
         while !self.ended && self.countdown < 1 {
             steps += 1;
-            if steps > MAX_STEPS_PER_TICK || !self.step(rand, &mut out) {
+            if steps > MAX_STEPS_PER_TICK || !self.step(rand, out) {
                 self.ended = true;
             }
         }
-        out
     }
 
     /// What a stopped handle still plays, as HD's stop does (`0x00626350`): when
@@ -366,6 +426,11 @@ impl Runner {
                         return false;
                     };
                     self.pc = marker - 1;
+                }
+            }
+            MODULATOR if self.hd => {
+                if let Some(record) = command.modulator {
+                    self.modulators.start(record, self.cue_volume, rand);
                 }
             }
             ALTERNATE if self.hd => {

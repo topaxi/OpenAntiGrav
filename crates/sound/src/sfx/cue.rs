@@ -77,11 +77,12 @@ pub trait CueTables: Copy {
     fn repeats(self) -> bool;
 
     /// Whether HD's list for this held cue plays as it runs, on HD's layout
-    /// alone: `~AUTOPILOT` and the travel loops `~PLASMATVL`, `~ROCKETTVL`,
-    /// `~SHURIKENTRAVEL` and `~QUAKETRAVEL`, each opened and released where HD's
-    /// code does (`docs/ghidra/functions/ps3-hdfury-eu/cue-variables.md`, "Held
-    /// cues the game starts and stops"). Pulse's lists of these names are
-    /// unread, so they keep their one waveform.
+    /// alone: `~AUTOPILOT`, the travel loops `~PLASMATVL`, `~ROCKETTVL`,
+    /// `~MISSILETVL`, `~SHURIKENTRAVEL` and `~QUAKETRAVEL`, and `~SHIELD`,
+    /// `~LEACHATTACH` and `~SHIP_DESTROYED`, whose lists start modulators
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/cue-variables.md`, "Held cues the
+    /// game starts and stops" and "Modulators (`0x04`)"). Pulse's lists of
+    /// these names are unread, so they keep their one waveform.
     #[must_use]
     fn runs_hd_list(self) -> bool;
 
@@ -359,6 +360,10 @@ impl CueTables for Cue {
                 | Self::RocketTravel
                 | Self::ShurikenTravel
                 | Self::QuakeTravel
+                | Self::Shield
+                | Self::MissileTravel
+                | Self::LeachAttach
+                | Self::ShipDestroyed
         )
     }
 

@@ -300,6 +300,7 @@ fn hd_s_variable_writes_reach_the_guards_and_stop_ends_the_list() {
 
 #[test]
 fn hd_s_layout_refuses_what_it_does_not_run_and_pulse_refuses_hd_s_bend() {
+    // A `0x04` here points at a record that names no slot or target this runs.
     for opcode in [0x04, 0x05, 0x26, 0x29] {
         assert!(
             hd_runner(vec![key(0, 0, 0), raw(opcode, 0, 0)]).is_none(),
@@ -401,4 +402,38 @@ fn a_release_plays_nothing_without_a_tail_or_off_hd_s_layout() {
         psp.release(&mut no_rand).is_empty(),
         "Pulse's stop is unread"
     );
+}
+
+/// A list whose first command is a `0x04` on the handler's pan, ahead of a
+/// key-on, with the record written into the parameter block.
+fn hd_modulated(grains: Vec<crate::sblk::timeline::tests::Grain>, record: [u8; 16]) -> Runner {
+    let data = build(&[Spec("A", 100, grains)]);
+    let mut data = data;
+    let block = crate::sblk::HEADER_LEN + 2 * crate::sblk::SECTION_LEN;
+    let parameters = u32::from_le_bytes(data[block + 0x34..block + 0x38].try_into().unwrap());
+    // The first command is the `0x04`, which writes no record of its own.
+    let at = block + parameters as usize;
+    data[at..at + 16].copy_from_slice(&record);
+    let bank = Bank::parse(&data).expect("parse");
+    bank.cue_runner_modelled(&bank.cue_named("A").expect("cue"), hd())
+        .expect("runs")
+}
+
+#[test]
+fn hd_s_modulator_keeps_running_after_its_list_has_ended() {
+    // Slot 0, pan, cosine, depth 1024, 400-tick period: little-endian, the
+    // synthetic bank's order.
+    let mut record = [0, 2, 0, 1, 0, 4, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0];
+    record[12..16].copy_from_slice(&0x5_1eb8_u32.to_le_bytes());
+    let mut runner = hd_modulated(vec![raw(0x04, 0, 0), key(0, 0, 0)], record);
+    assert!(runner.modulates_pan());
+    assert_eq!(runner.start(&mut no_rand).len(), 1);
+    assert!(runner.ended(), "the list ran off its end inside the start");
+    assert!(runner.live(), "and the modulator holds the handler open");
+    assert_eq!(runner.pan_offset(), 179);
+    for _ in 0..200 {
+        assert!(runner.tick(&mut no_rand).is_empty());
+    }
+    assert!(runner.pan_offset() <= -179, "{}", runner.pan_offset());
+    assert_eq!(runner.tick_count(), 200);
 }
