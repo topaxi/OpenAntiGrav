@@ -104,36 +104,65 @@ fn copies(scratch: &Path) -> Option<[PathBuf; 2]> {
     Some(dirs)
 }
 
-fn frame(mods: &Path, scratch: &Path, ticks: u32) -> (usize, Vec<[u8; 3]>) {
+type Frame = (usize, Vec<[u8; 3]>);
+
+/// One race through `--drive` and our own menus, shot at ticks 6,000 and 9,000.
+///
+/// One process shoots both, so the circuit loads once per mod. `--seed` pins the race a menu
+/// launch would otherwise draw afresh, and the window size is the one the boxes below are
+/// measured in.
+fn frames(mods: &Path, scratch: &Path) -> [Frame; 2] {
     let image = oag_testdata::image("data/images/pulse-psp-eu.chd").expect("the image");
-    let out = scratch.join(format!(
-        "{}-{ticks}.png",
-        mods.file_name().unwrap().to_string_lossy()
-    ));
+    let name = mods.file_name().unwrap().to_string_lossy().into_owned();
+    let profile = scratch.join(format!("xdg-{name}"));
+    std::fs::create_dir_all(profile.join("config/oag")).unwrap();
+    std::fs::write(
+        profile.join("config/oag/settings.toml"),
+        "[display]\nwindow_size = \"960x544\"\n",
+    )
+    .unwrap();
+    let shots = [6_000, 9_000].map(|tick| scratch.join(format!("{name}-{tick}.png")));
+    // The first race frame is tick 1 and a screenshot steps one tick, so each shot lands on
+    // its tick; `expect` fails the run if it does not. `ticks`, not `until`, because a
+    // waiting frame is held to real time.
+    let script = format!(
+        r#"boot
+        select racebox; press cross; until page=race
+        set race.mode=single_race
+        select launch_race; press cross
+        until screen=picker; press cross
+        until screen.id=ship-select; press cross
+        until stage=race within 6000
+        ticks 5998
+        screenshot "{}"
+        expect sim_tick=6000
+        ticks 2999
+        screenshot "{}"
+        expect sim_tick=9000"#,
+        shots[0].display(),
+        shots[1].display(),
+    );
     let run = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
         .arg(&image)
-        .args([
-            "--race",
-            "--mode",
-            "single_race",
-            "--opponents",
-            "--no-audio",
-            "--no-soundtrack",
-            "--no-effects",
-        ])
+        .args(["--no-intro", "--opponents", "--no-audio", "--no-soundtrack"])
+        .args(["--no-effects", "--seed", &oag_raceplay::SEED.to_string()])
         .arg("--track-file")
         .arg(mods.join("hillside/tracks/hillside.track.toml"))
-        .args(["--size", "960x544", "--ticks", &ticks.to_string()])
-        .arg("--screenshot")
-        .arg(&out)
+        .args(["--drive", &script])
+        .arg("--state-log")
+        .arg(scratch.join(format!("{name}-state.jsonl")))
         .env("OAG_MODS", mods)
-        .env("XDG_CONFIG_HOME", scratch.join("xdg/config"))
-        .env("XDG_DATA_HOME", scratch.join("xdg/data"))
-        .env("XDG_STATE_HOME", scratch.join("xdg/state"))
+        .env("XDG_CONFIG_HOME", profile.join("config"))
+        .env("XDG_DATA_HOME", profile.join("data"))
+        .env("XDG_STATE_HOME", profile.join("state"))
         .output()
         .expect("running oag-game");
-    assert!(run.status.success(), "oag-game failed");
-    decode(&std::fs::read(out).expect("the frame"))
+    assert!(
+        run.status.success(),
+        "oag-game failed: {}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    shots.map(|shot| decode(&std::fs::read(shot).expect("the frame")))
 }
 
 /// Mean saturation and luminance of a box.
@@ -158,13 +187,13 @@ fn the_final_lap_frame_is_greyer_darker_and_flareless_and_an_earlier_one_is_unto
     let Some([on, off]) = copies(&scratch) else {
         return;
     };
+    let [early_on, late_on] = frames(&on, &scratch);
+    let [early_off, late_off] = frames(&off, &scratch);
     // Before the final lap the two runs draw the very same frame.
-    let (early_on, early_off) = (frame(&on, &scratch, 6_000), frame(&off, &scratch, 6_000));
     assert!(
         early_on == early_off,
         "a lap before the final one differs from the vanilla frame"
     );
-    let (late_on, late_off) = (frame(&on, &scratch, 9_000), frame(&off, &scratch, 9_000));
     let sky = [300, 0, 420, 55];
     let flare = [420, 150, 520, 230];
     let ((sat_on, lum_on), (sat_off, lum_off)) = (measure(&late_on, sky), measure(&late_off, sky));
