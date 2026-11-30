@@ -62,8 +62,8 @@ pub const PAUSE_MENU: &PauseMenu = &PauseMenu {
         ("free_play", "InGame Free Play Menu"),
     ],
     scrim_argb: 0x0000_0000,
-    // Chosen, not measured: the original opens no page from its pause, so the pages this build
-    // opens there are tinted with the band's own colour over the whole screen.
+    // The original opens no page from its pause, so the pages this build opens there are tinted
+    // with the band's own colour over the whole screen.
     page_scrim_argb: Some(0xc000_0010),
     layout: Some(PauseLayout {
         definition: r"Data\Plugins\PI001\GUI\InGame_Definition.xml",
