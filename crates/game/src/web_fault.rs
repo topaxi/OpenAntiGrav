@@ -90,8 +90,8 @@ pub fn gpu_error(error: &wgpu::Error) -> Kind {
 }
 
 /// The kind of a lost device. `Destroyed` is a failure like any other here: the
-/// web build never destroys its own device, so the browser did, which Chromium
-/// does to a software adapter it cannot present from (`docs/tools/web.md`,
+/// web build never destroys its own device, so the browser did, as Chromium does
+/// on a software adapter that does not present (`docs/tools/web.md`,
 /// "Troubleshooting").
 #[must_use]
 pub fn device_lost(reason: wgpu::DeviceLostReason) -> Kind {
