@@ -27,6 +27,11 @@ The modes are documented in [race-modes.md](../../docs/gameplay/race-modes.md#to
 - **`DAT_08b34320`'s identity** and the reset condition of its `+0x90` between tournaments.
 - `param_1+0x98`'s writer (`tournament.md`, "What is not determined"): the leg table's row order depends
   on it and is drawn as finish order on behavioural evidence.
+- **The player's tag is not drawn**: in a one-person Head to Head the original prints the profile tag on
+  the player's row, ours draws the ordinal alone (`own_team` is `None`,
+  `crates/raceplay/src/telemetry.rs`), and the Eliminator kill column carries the team name there
+  ([hud.md](../../docs/ui/hud.md), chosen). A stored tag now exists
+  ([player-name.md](../../docs/ui/player-name.md)), so this is ready to wire.
 - Head2Head HUD: the id at `craft+0x798` was not read at a breakpoint, the player row's throb law is
   unread, and the multiplayer branch is unread.
 - A Head2Head cell watched live to its finish and medal (place 1 gold is decompile only).
@@ -38,6 +43,7 @@ The modes are documented in [race-modes.md](../../docs/gameplay/race-modes.md#to
 
 ## Next Steps
 
+- Wire the stored tag onto the player's Head to Head row and the kill column.
 - Walk a Head2Head cell on PPSSPP to its finish, reading the medal and the field size.
 - The four globals are facts about the original that change no behaviour here: take them only with a
   live Ghidra pass already open.
