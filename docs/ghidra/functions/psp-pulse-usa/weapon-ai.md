@@ -692,3 +692,71 @@ So every title here runs Pulse's law on its own odds: no other title's decision 
 inherited from Pulse and unmeasured on the rest. A race without the file fires on this project's own rule
 (`oag_raceplay::FireLaw`). `oag_raceplay`'s `load_weapons` has opened `WeaponStats_Elimination.xml` for
 `Mode::Eliminator` since 2026-09-08.
+
+## The Shield setup, read live (2026-11-30)
+
+Lane `ai-shield-fire`. Why this project's opponents never raised a held Shield,
+and the rule that replaced it.
+
+**Why ours never raised one.** `oag_ai::weapon_ai` was ported for the forward
+weapons only; a held Shield fell to `spend_opponent_pickup`'s last arm and was
+absorbed on the tick it was granted. No gate failed: the setup was not ported.
+
+**`WeaponAi_ScoreShield` (`0x08850cc8`), the whole listing**, confidence 90:
+
+```
+08850cd4  jal   WeaponAi_BiasAbsorbByShield     ; +0x34 += shield tier
+08850cdc  lw    a0,0x4c(s0)
+08850ce0  bne   a0,zero,0x08850cf4
+08850ce8  lw    a0,0x44(s0)
+08850cec  beq   a0,zero,0x08850cfc               ; both zero: +0x38 stays 0
+08850cf4  li    a0,0x2
+08850cf8  sw    a0,0x38(s0)                      ; +0x38 = 2
+```
+
+It is reached from `WeaponAi_Update`'s switch on the row (`case 4`, which also
+sets `+0x50` and `+0x51`: ahead and behind, not `+0x58`, so not aimed), and
+`WeaponAi_RowForWeapon` maps held id `5`, the Shield, to row `4`. Unlike
+`WeaponAi_ScoreForwardWeapon` it adds nothing to `+0x34` past the shield tiers:
+no 15 s term and no nothing-ahead term. So for a held Shield:
+
+- **fire** on `rate[+0x38] * use` after `0.8` s held, `use` being
+  `useAgainstPlayer` with the player inside `0..150` ahead **or** `-200..0`
+  behind, `useAgainstAI` otherwise; no path test.
+- **absorb** on a failed fire roll, `rate[tier] * absorb` after `0.2` s held:
+  a craft above 80 shield never absorbs one outside an Eliminator.
+
+**The fire index rides on two words nothing writes.** `+0x44` and `+0x4c` are
+never stored ([above](#0x44-0x4c-and-0x5c-two-never-written-one-dead)), so the
+index is `2` or `0` on what the heap held. `0` would mean a Shield is never
+raised outside an Eliminator (`rate[0] = 0`). Read live on PPSSPP (1.20.4, own
+instance, USA image, debugger), at `AiManager` `*(0x08b34358)`, objects at
+`mgr+0x78[i]` for `i < mgr+0x74` (vtable `0x08aca288` on each), owner entity
+`+0x00` against the craft table `0x08b34420` stride `0x370`:
+
+| Save state | Objects | `+0x44`, `+0x4c` zero | Non-zero |
+| --- | --- | --- | --- |
+| Single race, Gemini Dam, grid | 7 (craft table slots 0 to 6; the player is slot 7) | slots 0, 1 | slots 2 to 6 (`0xbcbcbcbc`, `0x17529ea3`, `0x0f0c0c0c` and the like: stale texture bytes) |
+| Single race, Platinum Rush, grid | 7 | slots 0, 1 | slots 2 to 6, the same words |
+| Single race, Talons Junction, grid (another session) | 7 | slots 0, 1 | slots 2 to 6, other words (`0x08a72dd8`, `0x45000000`, `1`) |
+
+Two independent heaps agree on five of seven. Confidence **70** that the
+original's opponents raise a held Shield at index `2` on PPSSPP; a real PSP's
+heap is not read. **Ported**, as `oag_ai::weapon_ai::SHIELD_FIRE_INDEX` for
+every opponent (chosen: the two zero slots are not singled out). The same live
+words also set `+0x44` for a forward weapon (two more on the fire index with
+nobody inside 100 ahead) and `+0x4c` for the Bomb and the Mine; neither is
+ported, and the port's "taken as zero" for them now reads against this capture.
+
+Reproduce: `scripts/ppsspp-start.sh <lane> <display> <port> <usa image>`,
+`scripts/psp-state.py --port <port> load 1 --file data/saves/pulse-psp/single-race-gemini-dam-black-grid.ppst`,
+then with the CPU stepping read the words above through `ppsspp_debugger.Debugger.read_u32`.
+
+**Measured on this port** (`opponent_fire_ground_truth::sweep_opponent_shields`,
+parked player, Venom, seeds 1 to 24, two minutes of a single race): opponents
+raise a median **3.5** Shields a race (0 before), hold a granted Shield 24 s of
+craft-time a race, and are granted 30 pickups against 26.5 before, of which 5
+are Shields; before the change a Shield was granted and absorbed inside one tick
+and never seen by the count, so net of Shields the grants did not move. An
+Eliminator does not move at all (time to five kills 4223 ticks median before and
+after, 42 pickups; no opponent was granted a Shield in any of the 24 Eliminators).

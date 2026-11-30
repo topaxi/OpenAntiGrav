@@ -2163,6 +2163,35 @@ the Turbo gate alone:
   05 PHANTOM field bound of `ai_dekonstruct_symptoms_ground_truth` went 4 to 6
   on it.
 
+### Opponents raise a held Shield
+
+Since 2026-11-30 (`ai-shield-fire`) a held Shield goes through the same decision as a forward
+weapon on `WeaponAi_ScoreShield`'s setup (`oag_ai::weapon_ai::Setup::Shield`): fire index `2`,
+the player ahead or behind picking `useAgainstPlayer`, no path test, and the absorb index from
+the craft's own shield tiers alone. Before, every opponent absorbed a Shield on the tick it got
+one and none was ever raised. The law, the live heap read behind the index and HD's identical
+setup are on [weapon-ai.md](../ghidra/functions/psp-pulse-usa/weapon-ai.md#the-shield-setup-read-live-2026-11-30)
+and [weapon-ai-fire.md](../ghidra/functions/ps3-hdfury-eu/weapon-ai-fire.md#the-per-weapon-setups-and-the-shield-read-2026-11-30).
+
+Measured with `opponent_fire_ground_truth::sweep_opponent_shields` (player parked, Venom, seeds 1
+to 24, `OAG_SWEEP=1 OAG_SWEEP_MODE=single|eliminator OAG_SWEEP_SOURCE=<image> OAG_SWEEP_OUT=<file>`),
+medians before and after:
+
+| Race | Shields raised | Pickups granted | Of them Shields | Craft-seconds holding a Shield | Ticks to the result |
+| --- | --- | --- | --- | --- | --- |
+| Pulse single race, 2 min | 0 -> 3.5 | 26.5 -> 30 | 0 -> 5 | 0 -> 24.3 | - |
+| HD single race, 2 min | 0 -> 4 | 19.5 -> 24 | 0 -> 5 | 0 -> 49.4 | - |
+| Pulse Eliminator, five kills | 0 -> 0 | 42 -> 42 | 0 | 0 | 4223 -> 4223 |
+| HD score Eliminator | 71.5 -> 71.5 (absorbs on the Shield) | 134.5 -> 134.5 | 0 | 0 | 29,730 -> 29,730 |
+
+The grants did not rise: before, a Shield was granted and absorbed inside one tick, which a count
+taken after the tick never sees, so the "before" column misses about five a race. No opponent was
+granted a Shield in any of the 48 Eliminators, which is why neither moved;
+`hd_eliminator_hud_ground_truth::sweep_race_length` (seeds 1 to 12, Novice) reads median end 32,720
+ticks, 11 laps, per-lap shield 81.7 and end-of-run shield 74.9 before and after alike.
+`race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round` (no opponents)
+is all twelve clean before and after.
+
 ### The Turbo gate reads the plan
 
 **The original's AI has no Turbo gate**: `WeaponAi_ScoreTurbo`,

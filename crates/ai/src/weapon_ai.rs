@@ -3,7 +3,8 @@
 //!
 //! `WeaponAi_Update` (`0x08851550`) and `WeaponAi_DecideFireOrAbsorb`
 //! (`0x088518b4`) decide this in Wipeout Pulse; this module is that decision,
-//! fire and absorb, for the weapons the forward setup (`0x088508d4`) builds.
+//! fire and absorb, for the weapons the forward setup (`0x088508d4`) builds
+//! and the Shield (`0x08850cc8`).
 //! Every constant and branch is read off `BOOT.BIN`, see
 //! `docs/ghidra/functions/psp-pulse-usa/weapon-ai.md` for addresses and
 //! confidence. What is **chosen** is said so where it happens, with no score.
