@@ -55,9 +55,17 @@ them with the memory samples in about a minute on a private Vita3K profile.
 | meter | `oag_ui::loading_meter` (`Draw::SolidTriangles`), the layout's `meter` kind | built |
 | law | `oag_title::loading::Rules` (rescale on a raise, a step per 1/30 s, rate frozen at the last stage) on `oag_2048::loading::PROGRESSION`; `loading::fill` | built, reproduces the rates of two captures (`fill::tests`) |
 | the launched event's card | `oag_ui::frontend::CardPaint` (the one painter, `Frontend::draw_event_card` calls it too); `Frontend::launched_card` keeps the card a Launch pressed; handed over through `Session::follow_launch` and `Stage::race_loading` | built |
-| game tip | `oag_2048::tips::TIPS` (the 37-row table, keys only), picked by `oag_title::loading::GameTips::candidates` over the event's `EventCard::active_weapon_pads` (`oag_2048::campaign::callout::active_pads`), drawn by `CardPaint::draw_tip_panel` | built with the weapon-pad rows, **without** the profile-flag rows (below) |
+| game tip | `oag_2048::tips::TIPS` (the 37-row table, keys only), picked by `oag_title::loading::GameTips::candidates` over the event's `EventCard::button_shape` (`M_BUTTONSHAPE`) and `EventCard::active_weapon_pads` (`oag_2048::campaign::callout::active_pads`), drawn by `CardPaint::draw_tip_panel` | built with the weapon-pad rows and the event's own row (below), **without** the profile-flag rows |
 | the attract demo's still | `oag_title::Loading::demo_still` (`Title_Screen.gtf`), placed by the layout's `@demo-still` element at (-32, 144), 1024 by 256, white; chosen over the card by `loading::LoadBackdrop` when the race's options say demo | built. No frame of the original's demo load was captured, so it is checked against the operands only |
 | mode page and slide | `CardPaint::draw_mode_page`, `loading::card` (turns on the load's last stage, slides `-(1 - (1 - s)^2) * 202`, `s += 0.08` a draw) | built |
+
+**The event's own row** (`GameTip_Pick` step 3, [race-load.md](../ghidra/functions/vita-2048-eu-v104/race-load.md)):
+button shape 8 gives row 2 (A+ challenge), shape 4 row 4 (prototype challenge), else the class row, where a timed event
+is a speed lap (row 6) for shapes 5 and 6 and a time trial (row 7) otherwise. Over the campaign map's 115 events shape 4
+is on 5, 5 and 6 on 20 each, and 8 on 10 (`vita_2048_event_card_ground_truth`). **The online row 27 is not wired**: the
+21 `SP.xml` events with `m_options & 4` are the `MP_*` ones, which have no map cell, so no online event draws a card and
+the offline row 29 is always the right one. **Omega: checked, differs**: nothing there starts this screen and it ships no
+tip art ("Against Omega" below).
 
 **Chosen, not measured.** Which of this build's load stages is which milestone (stages 1 to 3 are 0.75, 0.95 and 0.98,
 stage 4, the crafts built, is the race manager that freezes the rate and turns the card). The ground behind the card is
@@ -65,9 +73,7 @@ stage 4, the crafts built, is the race manager that freezes the rate and turns t
 a calibration of 0.927 (this build's `Default` face scaled by the line-height ratio is 8 % wider than `NEOSANS_BOLD`; one
 mode-page line, 370 units in the original). The tip's draw is a seeded pick (`races_launched`), not `rand()`.
 
-**Open** (none changes what the screen reads as): the event's own tip row (`GameTip_Pick` gives button shape 8 row 2,
-shape 4 row 4 and a time trial row 7; this build picks by the card's icon, so a prototype challenge and a "+" challenge
-add the class row and a time trial adds the speed-lap row 6), the first-load rows of a profile (`GameTip_Pick` steps 1 and 2: a counter and per-class flags in the
+**Open** (none changes what the screen reads as): the first-load rows of a profile (`GameTip_Pick` steps 1 and 2: a counter and per-class flags in the
 profile, not persisted here), the controls diagrams (rows 34 to 36, `0x8106d3ce` unread), the prototype challenge's mode page
 (`Tut_Proto_Event_<team>`), the HD and Fury cells' own panel (`CampaignEventCard_DrawCellPanel`: a racebox or cell launch draws
 the box and meter over the ground and says so in the loader report, never a made-up card), and the controls stills a
