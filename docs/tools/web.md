@@ -13,8 +13,8 @@ every title, and Wipeout HD's MP3 music, through an `AudioWorklet` fed from a
 Web Worker (see "Sound"); Pulse's and Pure's ATRAC3+ music plays too, decoded by
 FFmpeg's `libavcodec` built as a module of its own the page loads on first use
 (see "Codecs"). The PSP movies and 2048's play, decoded by the browser's WebCodecs; the PS2's
-MPEG-2 and IPU and HD's Bink movies, and every movie's sound, through the same
-module (see "Movies"). It has
+MPEG-2 and IPU and HD's Bink movies, and the PSP's and HD's movie sound, through
+the same module (see "Movies"). It has
 not been tried in a browser on a real desktop, on a phone, or with a gamepad.
 "What is missing" lists the rest.
 
@@ -1501,8 +1501,12 @@ few a minute. A control with the intro skipped at load 5 to 10, sitting on the
 title screen, also had none after the boot; no control was run on a loaded
 machine, so how many of those misses are the movie's is not known.
 
-**Not checked:** Firefox and WebKit, a slow machine, a USA package (`introAS.mp4`),
-the menu backdrop (`bb2048.mp4` is not one of the boot chain's movies here).
+The shared `.PMF` path was rerun after the change: Pulse PSP EU's intro and
+backdrop still log the native frame 30 hashes above.
+
+**Not checked:** Firefox and WebKit, a slow machine, a USA package
+(`introAS.mp4`). The other 25 `.mp4`s (ship unlocks, season recaps, best-bits
+reels) now take the same path and none was reached in a browser.
 
 **Why the PS2's and HD's go through the module.** The WebCodecs codec registry
 (https://www.w3.org/TR/webcodecs-codec-registry/) names AV1, AVC (H.264), HEVC,
@@ -1547,7 +1551,10 @@ module synchronously (the callers are synchronous) and compiles it, in that thre
 realm: the page, or a Web Worker (`web/worker.js` imports `avcodec.js` too). In Chromium
 158 that took 11 ms on the page and 5 ms on the menu-music worker, whose fetch the HTTP
 cache served. A title that needs none of these codecs never fetches it: Omega
-booted to Language Selection with no request for it. A module that will not load is not
+booted to Language Selection with no request for it, and 2048 EU booted through
+`intro.mp4` to its title screen with no request for `oag_av.wasm` (2026-11-30).
+The loader, `avcodec.js` (7.8 KB), is fetched by the page and the worker as on
+every title. A module that will not load is not
 retried, and the music or picture is absent as before.
 
 **Bytes before the menu** (dev builds, uncompressed, every request of the page and its
