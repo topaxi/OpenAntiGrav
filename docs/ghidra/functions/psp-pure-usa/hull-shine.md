@@ -241,8 +241,9 @@ white (loader line `sky: 486 vertices author no colour, ...`). Frame MAD on Chen
 vertex: the loader line is absent on all 12 PSP circuits and the PS2 pair.
 
 The GE's material colour is not always white. Vineta's layered water plane at `y = -50` draws with material
-ambient `(107, 216, 255)` and `(128, 128, 128)`, and where that colour comes from is not read (it is the
-`sea` node's own four passes, [water.md](../../../rendering/water.md), "Pure: the `sea` node"). A texture node's
+ambient `(107, 216, 255)` and `(128, 128, 128)`, and where that colour comes from is not read (the
+draw is now identified as the `sea` node's own four passes, [water.md](../../../rendering/water.md),
+"Pure: the `sea` node"; the colour's source in data or code is still unread). A texture node's
 `+0x1c` is a per-texture average, not it. So only the sky is wired, where the list says white.
 
 ## The scene darkness on Vineta K and Chenghou
