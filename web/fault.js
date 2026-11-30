@@ -52,6 +52,14 @@ function webgpuAdvice() {
     + "and update your graphics driver.";
 }
 
+// How to get off a software adapter.
+function softwareAdvice() {
+  const { name, linux } = browser();
+  if (linux && name !== "Firefox") return webgpuAdvice();
+  return "Turn hardware acceleration on in the browser's settings, update the browser and the "
+    + "graphics driver, then reload the page.";
+}
+
 // Every failure the page can show. A `fatal` row stops the page and offers a
 // reload; the others leave the page as it is and can be dismissed (a caller may
 // make a row fatal: a disc read that fails mid-race). `what` is one plain
@@ -90,7 +98,7 @@ const KINDS = {
   },
   "gpu-lost": {
     title: "The graphics card connection was lost",
-    what: "The browser lost the graphics device (a driver reset, a GPU crash, or the card was switched).",
+    what: "The browser lost or ended the graphics device (a driver reset, a GPU crash, a switched card, or a software adapter giving up).",
     next: () => ["Reload the page.", "If it keeps happening, update the graphics driver and the browser.", REPORT],
     fatal: true,
   },
@@ -99,6 +107,14 @@ const KINDS = {
     what: "WebGPU reported an invalid command. The game keeps running, but part of the picture may be missing or wrong.",
     next: () => ["If the screen is black or garbled, reload the page.", REPORT],
     fatal: false,
+    keep: true,
+  },
+  "software-adapter": {
+    title: "The browser is drawing without your graphics card",
+    what: "This browser gave the game a software (CPU) graphics adapter. The game may run very slowly or draw nothing at all (a black or white screen).",
+    next: () => [softwareAdvice(), "If the picture is there, you can keep playing."],
+    fatal: false,
+    keep: true,
   },
   "no-webgpu": {
     title: "This browser has no WebGPU",
@@ -429,7 +445,7 @@ function report(kind, detail, fatal, options = {}) {
   const copy = el("button", "Copy details");
   copy.type = "button";
   buttons.append(first, copy);
-  if (!row.fatal && id === "gpu-validation") first.textContent = "Keep playing";
+  if (!row.fatal && row.keep) first.textContent = "Keep playing";
   card.append(buttons);
 
   const more = el("details");

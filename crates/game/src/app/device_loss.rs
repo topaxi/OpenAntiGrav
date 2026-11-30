@@ -13,8 +13,8 @@
 //! read as the loss by its text: a validation error that happens to say "device is lost" is still
 //! fatal.
 //!
-//! The game never destroys its own device, so unlike the web build (`web_fault::device_lost`) a
-//! `Destroyed` reason is a loss here too: it is what a test or the `lose-device` script step
+//! The game never destroys its own device in play, so a `Destroyed` reason is a loss here too, as
+//! in the web build (`web_fault::device_lost`): it is what a test or the `lose-device` script step
 //! causes on purpose, and the only other way to get it is something outside the game ending the
 //! device. `docs/architecture/device-loss.md` has what is saved and what stays unrecoverable.
 
