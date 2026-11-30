@@ -1531,6 +1531,11 @@ finds four values, and their pattern reads as a two-bit mask - bit 0
 | `2` | `Back` only | `Manual`/`Manual Part 1`-`5` (page-turning, nothing to confirm), the `Stats`/`OnlineStats` sub-pages, `Race Records` |
 | `3` | both | `InGame Settings`/`InGame Settings P2`/`InGame Settings MP`/`InGame 3D Settings`/`InGame Audio Settings` (a save-or-cancel pause page) |
 
+**Pulse PS2 does author it** in its `*_Definition.xml` files, and two screens of the
+running original (2026-11-30, PCSX2) fit the table: `Main Menu` (`1`) shows `Confirm` alone and
+`Team SelectionSplit` (`2`) shows `Back` alone
+([selection-screens.md](../ui/selection-screens.md#the-original-on-two-pads-2026-11-30)).
+
 Confidence 65 on the bitmask reading itself (an inference from the pattern,
 not a traced consumer - `NavigationButtons` is read nowhere in this
 project's own Ghidra names yet). Confidence 80 on the boundary this project
