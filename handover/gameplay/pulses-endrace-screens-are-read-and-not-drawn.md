@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-10-02
+updated: 2026-11-30
 summary: "Locked-tile confirm-swallow mechanism unread; MedalImg's icon-under-trophy question needs a medal-earning run capture"
 categories: [frontend]
 ---
@@ -98,16 +98,6 @@ for this track/class" the way `EndRaceMenu_PopulateExistingGhost`/
 
 ## Open
 
-- ~~The loyalty-award computation's own writer~~ **Closed 2026-09-14**:
-  `Race_ComputeLoyaltyAward` (`0x0880ac50`), decompiled in full and
-  confirmed on two independent live races (`laps*30 + perfectLaps*50` for
-  Time Trial/Speed Lap, `laps*15+perfectLaps*25` for the Race family,
-  `laps*10+perfectLaps*20` otherwise, a per-kill term, a Race-family-only
-  difficulty multiplier, doubled for a suggested-ship race) - see
-  `docs/ghidra/functions/psp-pulse-usa/endrace-screens.md`. The
-  per-team persistent total's own writer, `Loyalty_AccumulateTotal`
-  (`0x08807884`), is a plain capped accumulate (`+= award`, ceiling
-  `100000`) - a drawing pass now has both laws, not just the display field.
 - ~~**The per-lap table's third column**~~ **Closed 2026-09-30**: it is the number of
   speedup pads the player entered on that lap, headed by the `boostimg` icon (which the
   earlier passes had misread as hidden - bit `0x4` is the *visible* bit). A live write

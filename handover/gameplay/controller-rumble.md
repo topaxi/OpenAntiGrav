@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-04
+updated: 2026-11-30
 summary: "Player, backend, RUMBLE row, event map and Pulse/Pure patterns landed; feel test owed on a real pad; mods with Slipstream."
 categories: [tooling]
 size: L (60)
@@ -287,10 +287,6 @@ exists. Do not hold the engine lane for it.
 
 Each is one lane, in order.
 
-1. ~~**Reader and census**~~ landed on `rumble-reader`: `oag_tables::rumble` (XML) and
-   `oag_mod::rumble` (TOML, `schemas/v1/rumble.tosd`), ground truth over HD disc and PSN, 2048
-   and Omega, see `docs/formats/rumble-xml.md`, "Reader". `from_forms` is the seam for the
-   both-forms refusal; mod loading is lane 5.
 2. ~~**Player and device**~~ landed on `rumble-player`: `oag_input::rumble` (`Player`,
    `MotorOutput`, `Mode`), the `gilrs` backend on `Pad`, `controls.rumble`, `oag-game
    --rumble-pattern`, silence on pause, exit, focus loss, disconnect, teardown and panic;

@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [pure, pulse]
-updated: 2026-09-25
+updated: 2026-11-30
 summary: "The class lap table is a fallback: a campaign race should read its own cell's laps (Cell parses it); Pure VECTOR falls back to 3"
 ---
 
@@ -77,9 +77,6 @@ full method in `/home/topaxi/.cache/oag/reports/laps.md`.
 
 ## Open
 
-- ~~**Time trial still returns a flat `3`.**~~ **Settled 2026-09-09, live.**
-  See "What is now established" below - `Mode::TIME_TRIAL_LAPS_BY_CLASS`
-  replaces the flat constant.
 - ~~**Speed Lap's census `7` against its recovered `None` is a real conflict.**~~
   **Settled 2026-09-09, live, and the answer is not the hypothesis this file
   used to record.** See below - `None` stays, and the `7` is real but cosmetic.
@@ -98,8 +95,6 @@ full method in `/home/topaxi/.cache/oag/reports/laps.md`.
 
 ## Next Steps
 
-- ~~**Confirm a time trial's lap count above Venom.**~~ Done, 2026-09-09: see
-  "What is now established".
 - ~~**Reconcile Speed Lap's `7`.**~~ Done, 2026-09-09, and not the hypothesis
   this file used to name (campaign-bounded vs Custom-Race-unbounded was
   falsified - both are `7`; see "What is now established" for the real
@@ -110,8 +105,6 @@ full method in `/home/topaxi/.cache/oag/reports/laps.md`.
 - **Retire the table when a cell can be raced.** Trace the campaign launch path
   first (see the race-campaign thread), then have the cell's own `laps` override
   `SINGLE_RACE_LAPS_BY_CLASS`.
-- ~~**Fix `hd-hud.md`'s stale sentence** about both lap targets being `3`.~~ Done
-  in `d7c95972`, before this pass started.
 
 ## From the HANDOVER.md index (moved 2026-09-25)
 

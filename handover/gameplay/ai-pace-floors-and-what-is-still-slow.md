@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-17
+updated: 2026-11-30
 summary: "AI pace: sol's field laps at every level (2048, Omega); a relocated craft still loops at sol's earlier gap; 06 and others still slow"
 size: M (40)
 difficulty: medium (40)
@@ -18,15 +18,6 @@ scenario, a per-section profile, the campaign's Speed Lap gold, and
 
 ## Open
 
-- ~~**2048 `sol`: a gap in the road loops the field.**~~ Closed 2026-11-17,
-  lane `sol-gap`: a field of seven laps at every level on 2048 and Omega
-  (`sol_ground_truth::a_field_of_seven_laps_*`, eight tests). The miss was not
-  marginal lip speed on one handling: the plan's lap is flown on slot 7's hull
-  and four of seven fly a slower one that does not clear the gap on the plan's
-  own line, and air pitch does nothing (the flight is ballistic). Full nose up
-  on the ground over the run-up lands every hull. The rule, the per-hull
-  numbers and the before/after tables: `docs/gameplay/ai.md`, "A lip on a
-  descent is taken nose up".
 - **`sol`, what is left** (same section, "Still open on `sol`"):
   - A craft relocated to about 957 loops at the earlier gap (ring 1118-1306,
     not a diving takeoff): it reaches the lip at 178-179 u/s against a flying

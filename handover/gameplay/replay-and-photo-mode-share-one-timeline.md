@@ -2,7 +2,7 @@
 status: ready-to-wire
 categories: [frontend, tooling]
 titles: [pulse, pure, hd, 2048, omega]
-updated: 2026-11-28
+updated: 2026-11-30
 summary: "ADR-0087: stages 1 to 6 landed, the viewer and photo mode switch both ways and share their keys (ADR-0088); stage 7 take-over is next"
 size: XL
 difficulty: hard
@@ -136,8 +136,4 @@ with `OAG_SWEEP=1 OAG_SWEEP_TITLE=<title>`.
 
 1. ~~Stages 1 to 5~~ landed. Zone, Eliminator and one-person Head to Head reproduced 752 ticks on Pulse through WATCH; the
    replay file still claims only the table in its page.
-2. ~~Stage 6 `photo-rewind`~~ landed.
 3. Stage 7 `take-over`, as the ADR orders it.
-4. ~~The photo-mode rewind ADR~~ landed as ADR-0088; ~~`replay-file.md` for `campaign_skill` and Tournament~~ landed.
-5. ~~Leaving photo mode with CIRCLE reaches the race as an absorb press~~ fixed (ADR-0088, decision 5).
-6. ~~The binding lane~~ landed; then stage 7.
