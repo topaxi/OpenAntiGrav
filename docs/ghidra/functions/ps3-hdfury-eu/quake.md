@@ -310,6 +310,62 @@ tick (90 for the hit and the sink):
 - **The drawn hull under a rival's hit.**
 - **Why the hull is not drawn at the top of the lift.**
 
+## The firer's own lift, fired from the grid and while driving (2026-12-01)
+
+Lane `quake-own-lift`, from a report from play on this port: "firing the Quake, our own ship gets
+lifted shortly; is that the case in HD and later too?". Every earlier capture put the shooter 165
+units ahead of the wave at rest, so the moment a wave leaves the craft that fired it was never read.
+
+**Written before the capture.** If the original exempted the firer (or the wave left it outside the
+`d < 50` disc), `ship + 0x6a20..0x6a28` and `+0x6a74` of the firer would stay exactly `0` on every
+tick after `g_quake`'s age leaves `0`, and ours, which lifts the firer, would be wrong to. If it does
+not, the values follow `y = clamp(y + amp (1 - (d/50)^2), 0, amp)` then the fall of `30 dt`, with `d`
+the distance to the wave, and the capture gives `d`'s start.
+
+**Method.** `scripts/rpcs3-hd-quake-own-fire.py` (RPCS3 0.0.43-20574 on the `hd-racebox-talons-venom-
+weapons-grid-rpcs3-20574` state, Talon's Junction, Venom): nothing is teleported; the race starts, the
+player either stays on the grid (`--rest`) or holds cross until the body's speed reaches `--speed`,
+then state 2 is written to the slot and triangle pressed. Every game tick from the arming on is kept:
+the lap-clock `dt`, the body pose and velocity, `g_quake`'s age and amplitude, the firer's `+0x6a20`
+offset vector, `+0x6a74` and the latch `+0x6a64`. `scripts/quake-own-fire-analyse.py` runs the law
+above over the measured body track and fits the one free number, the distance the wave starts from the
+firer (`--fit`).
+
+| Run | Speed at the fire | `dt` of a stepped tick | The firer's `\|+0x6a20\|` per tick from the first with a wave | Best-fit start distance |
+| --- | ---: | ---: | --- | ---: |
+| rest 1 | 0 | 1/60 | `0.39 0.61 0.73 0.62 0.12 0` | 28.1 (rms 0.008) |
+| rest 2 | 0 | 1/30 | `0.61 0.39 0` | 28.1 (rms 0.007) |
+| rest 3 | 0 | 1/30, then 1/60 | `0.61 0.61 0.51 0.01 0` | 28.7 (rms 0.029) |
+| drive 1 | 117 | 1/30 | `0.88 1.40 1.86 1.82 1.40 0.40 0.40 0` | 19 to 27 |
+| drive 2 | 117 | 1/30 | `0 0.82 1.42 0.96 0.20 0` | 23 to 31 |
+| drive 3 | 73 | 1/30 | `0.87 0.87 1.26 0.27 0` | 21 to 26 |
+
+- **The original lifts its own firer, a little and briefly.** The body's `y` does not move (`-49.598`
+  throughout: no kick), the gate value `+0x6a74` rises above `0.1` (the hit gate; the shooter is
+  exempt there only, so no hit lands) and the offset follows the law's rise and fall: at most `0.73`
+  units from the grid, over five ticks (`0.08 s`); at most `1.9` units driving at `117` units/s, over
+  eight rows. The falsifier did not fire. Confidence **85** for the law on the firer (three rest runs
+  agree to the tick, `rms <= 0.03` of the fit; the gate and the fall read the same).
+- **The wave starts about `28` units ahead of the firer, not `15`.** At rest all three runs fit
+  `28.1` to `28.7`, and the wave's own slope reads `4.65` units a tick, `279` u/s against the `270`
+  of `g_quake + 0x150`. The code's lead (`Quake_Init`'s `15.0`) is not the whole of it: about `13`
+  more, whose cause (a cursor offset on the craft, or on the launch span) is **not read**. Confidence
+  **80** for the figure at rest (`28.1 +- 0.6`). It also closes two earlier loose ends: the road
+  wave sat 18 to 34 units behind the original's registers with 15 of lead (about `13` left), and the
+  rival's wave of "A rival's hit" reached a craft 165 units ahead at age `0.33`, where `(165 - 50 -
+  28.1) / 270 = 0.32` and `(165 - 50 - 15) / 270 = 0.37`.
+- **Driving the fit is looser.** The emulator renders about 30 frames a second with the craft moving,
+  so a stepped tick is two frames (`dt` 1/30), the lap clock's own step. The law adds `raw` once per
+  update, so the lift **depends on the frame rate**: at 1/30 it peaks lower than at 1/60 for the same
+  geometry. The fitted start is `19` to `31` depending on which row the body pose is taken from (one
+  tick of travel at 117 units/s is `3.9`), so the driving runs bound the law, they do not pin the
+  distance; the rest runs do. At 1/60 and a start of `28.1` the law gives, at `117` units/s, a peak of
+  `3.1`.
+- **The chase eye and the drawn hull**: not re-read per tick. The camera pick failed on these frames
+  ("no frame-unique value loaded into both register 256 and 260"), so the first ticks' eye is the
+  `hd-quake-camera` law above (the rigs add `+0x6a20`, 90) applied to these offsets: **at most 0.73
+  units from the grid**.
+
 ## 2048 and Omega (2026-12-01)
 
 Lane `quake-2048-omega`. Read statically with headless Ghidra over

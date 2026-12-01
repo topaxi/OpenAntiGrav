@@ -424,10 +424,25 @@ fn the_rise_is_a_parabola_of_the_distance_up_to_the_amplitude() {
         wave
     };
     let centre = 100.0 + LAUNCH_LEAD;
-    assert_eq!(wave.raw_rise(centre, RING), amplitude(1.0));
-    assert!((wave.raw_rise(centre + 25.0, RING) - amplitude(1.0) * 0.75).abs() < 1e-5);
-    assert!(wave.raw_rise(centre - 49.9, RING) > 0.0);
-    assert_eq!(wave.raw_rise(centre + RISE_RADIUS, RING), 0.0);
+    assert_eq!(wave.raw_rise(centre, RING, LAUNCH_LEAD), amplitude(1.0));
+    assert!((wave.raw_rise(centre + 25.0, RING, LAUNCH_LEAD) - amplitude(1.0) * 0.75).abs() < 1e-5);
+    assert!(wave.raw_rise(centre - 49.9, RING, LAUNCH_LEAD) > 0.0);
+    assert_eq!(wave.raw_rise(centre + RISE_RADIUS, RING, LAUNCH_LEAD), 0.0);
+}
+
+const RISE: LiftLaw = LiftLaw::Rise { lead: LAUNCH_LEAD };
+
+#[test]
+fn the_rise_s_bump_starts_the_given_lead_ahead_of_the_wave() {
+    let mut wave = Wave::launch(0, 100.0, 1.0, &Default::default());
+    wave.age = 1.0;
+    // A craft at the wave's own place is `lead` from the bump's centre: the farther the
+    // start, the less of the parabola reaches it.
+    let near = wave.raw_rise(100.0, RING, 15.0);
+    let far = wave.raw_rise(100.0, RING, 28.1);
+    assert!((near - amplitude(1.0) * (1.0 - 0.09)).abs() < 1e-5);
+    assert!(far < near);
+    assert_eq!(wave.raw_rise(100.0, RING, RISE_RADIUS), 0.0);
 }
 
 #[test]
@@ -446,9 +461,9 @@ fn the_rise_accumulates_to_the_amplitude_and_falls_thirty_units_a_second() {
 #[test]
 fn the_rise_s_hit_gate_reads_the_height_after_the_tick_s_fall() {
     assert_eq!(
-        LiftLaw::Rise.gate_height(0.6, DT),
+        RISE.gate_height(0.6, DT),
         0.6 - RISE_FALL_PER_SECOND * DT
     );
-    assert!(LiftLaw::Rise.gate_height(0.55, DT) < LIFT_HIT_THRESHOLD);
+    assert!(RISE.gate_height(0.55, DT) < LIFT_HIT_THRESHOLD);
     assert_eq!(LiftLaw::Smoothed.gate_height(0.55, DT), 0.55);
 }
