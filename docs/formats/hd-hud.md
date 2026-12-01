@@ -904,7 +904,20 @@ before:
   hit's damage-taken or damage-absorbed total, the same prerequisite gap the
   per-lap history had before 2026-09-07, so both words are `None` outright now
   rather than a half-wired gate - fixed for `00`/`01`, still open for `03`'s
-  populated state (see below).
+  populated state (see below). **The "recent hit" reading is wrong**: see "The DAMAGE and Absorb pills while a weapon
+  is held".
+
+#### The DAMAGE and Absorb pills while a weapon is held (2026-12-01, `hud-pickup-pairs`)
+
+Observed on RPCS3 (EU, Talon's Junction Single Race, Feisar, at the grid, shield 100 and no hit taken), confidence 85
+for when they light (every held frame of two boots; the numbers below were read off one frame per weapon): with a held id
+written into the pickup slot the HUD lights `DAMAGE` and `Absorb` with a number each, and clears them when the slot is
+emptied. Rocket: `10` and `14`. Turbo: `0` and `17`. The disc's
+`weaponstats_race.xml` authors Rocket `damage="10" absorb="20"` and Turbo `absorb="25"` with no `damage`, so the left
+figure is the held weapon's `damage` (confidence 80, two weapons). The right figure is not `absorb` itself: `14` and `17`
+are both `0.7 x absorb` truncated, and the factor (a share of the craft's shield pool is one candidate) is unread
+(confidence 40). Ours draws the pills' backgrounds only. An Omega Time Trial with a held Turbo showed bare pills with no
+text; whether that is Time Trial or Omega is unread.
 
 Fixed by naming both cases explicitly in `text_for` rather than widening or
 narrowing the catch-all, so no other idstring-bearing caption is affected.

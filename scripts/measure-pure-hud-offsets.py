@@ -25,6 +25,11 @@ looked for inside it; `--floor N` the white glyph's floor); `(x, y, w, h)` on th
 For a scene that moves between held and control (HD's sky and flyers): the backdrop box is that of the held frame's own
 tinted rim pixels (`channel` over `floors`), the control frame's count of them beside it, and the glyph the near-white
 pixels inside `--glyph-window`.
+
+    uv run ... python3 scripts/measure-pure-hud-offsets.py --windows THEIRS.png OURS.png NAME=X0,Y0,X1,Y1 ...
+
+The same correlation offset as the text windows, over any named windows of two whole frames: where only a HUD element's
+place is wanted and the scene behind it differs (`(dx, dy)` and the score; no width or height).
 """
 
 import math
@@ -261,6 +266,13 @@ def rim(held, control, window, channel, floors, glyph_floor, glyph_window):
 
 
 def main():
+    if len(sys.argv) >= 5 and sys.argv[1] == "--windows":
+        theirs, ours = picture(Path(sys.argv[2])), picture(Path(sys.argv[3]))
+        for given in sys.argv[4:]:
+            name, box = given.split("=")
+            dx, dy, score = offset(theirs, ours, tuple(int(v) for v in box.split(",")))
+            print("%-8s %-18s dx %+.2f dy %+.2f ncc %.3f" % (name, box, dx, dy, score))
+        return
     if len(sys.argv) >= 4 and sys.argv[1] == "--rim":
         rest = dict(zip(sys.argv[4::2], sys.argv[5::2]))
         rim(Path(sys.argv[2]), Path(sys.argv[3]), tuple(int(v) for v in rest["--window"].split(",")), rest.get("--channel", "g-r"),
