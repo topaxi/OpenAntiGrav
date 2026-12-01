@@ -742,11 +742,10 @@ instance, USA image, debugger), at `AiManager` `*(0x08b34358)`, objects at
 
 Two independent heaps agree on five of seven. Confidence **70** that the
 original's opponents raise a held Shield at index `2` on PPSSPP; a real PSP's
-heap is not read. **Ported**, as `oag_ai::weapon_ai::SHIELD_FIRE_INDEX` for
-every opponent (chosen: the two zero slots are not singled out). The same live
-words also set `+0x44` for a forward weapon (two more on the fire index with
-nobody inside 100 ahead) and `+0x4c` for the Bomb and the Mine; neither is
-ported, and the port's "taken as zero" for them now reads against this capture.
+heap is not read. Ported as `oag_ai::weapon_ai::SHIELD_FIRE_INDEX`, first for
+every opponent and since 2026-12-01 for slots 3 to 7 only, with the forward
+term beside it ([wired per slot](#wired-per-slot-2026-12-01)). The Bomb and Mine
+terms (`+0x4c`) are not ported.
 
 Reproduce: `scripts/ppsspp-start.sh <lane> <display> <port> <usa image>`,
 `scripts/psp-state.py --port <port> load 1 --file data/saves/pulse-psp/single-race-gemini-dam-black-grid.ppst`,
@@ -959,3 +958,56 @@ at `0x09cf9120`), then `scripts/psp-drive.py --port <port> menu --single-race
 (the craft from the menu walk's last line). The `WAI_NEW` lines and the writes
 are in PPSSPP's stdout. Remove the range watch before `watch`: with both armed,
 the word watches counted nothing in one run.
+
+### Wired per slot (2026-12-01)
+
+Lane `ai-heap-wire`. `oag_ai::weapon_ai::Situation::heap_words`, set by the race
+from `Law::heap_words(slot)` (`HEAP_WORDS_FROM_SLOT = 3`, on `Law::PULSE`, so every
+title takes it until its own heap is read): slots 3 to 7 get the forward `+2` with
+nobody inside 100 ahead (the `+3` taking precedence, the `-1` for a craft behind
+after it) and the Shield's index `2`; slots 1 and 2 get neither, so outside an
+Eliminator they never raise a held Shield, and in an Eliminator its zero index
+takes the floor of one like any other. An AI-flown slot 0 (the attract demo) reads
+zero, **chosen**: the player racer has no weapon-AI object in a single race, and the
+demo's allocations and heap are not read. With more than one person on the grid the
+split stays by slot index, also **chosen** (the original's racer numbering there is
+not read). The Quake flip and the
+Bomb and Mine terms stay unported. Tests:
+`weapon_ai::tests::the_heap_words_add_two_to_a_forward_weapon_with_nobody_close_ahead`,
+`a_shield_without_the_heap_words_is_never_raised_outside_an_eliminator`,
+`pulses_heap_words_read_non_zero_from_slot_three_on` (`oag-ai`) and
+`tests::field::the_fire_law_reads_the_heap_words_from_slot_three_on` (`oag-raceplay`).
+
+Measured with `opponent_fire_ground_truth::sweep_opponent_shields` (now also
+counting forward weapons held and spent), Pulse USA, Venom, player parked, the
+original driver, seeds 1 to 96. "Forward only" is the first commit (the scratch
+build's racers-2-to-6 column, reproduced to the digit); "both" adds the Shield
+re-scope:
+
+| Pulse single race, two minutes | Main | Forward only | Both (landed) |
+| --- | --- | --- | --- |
+| Forward weapons spent a race (mean) | 12.96 | 13.43 | 12.41 |
+| Seconds a forward weapon is held a spend | 8.18 | 6.96 | 7.24 |
+| Shields raised a race (mean) | 4.89 | 5.10 | 3.43 |
+| Opponent shield, mean at lap crossings | 78.7 | 78.7 | 80.6 |
+| Opponent shield, mean at the end of the run | 69.7 | 69.2 | 71.1 |
+
+| Pulse Eliminator, five kills | Main | Forward only | Both (landed) |
+| --- | --- | --- | --- |
+| Ticks to five kills, median (quartiles) | 6943 (5668, 8339) | 6534 (5510, 8147) | 6534 (5510, 8147) |
+| Seconds a forward weapon is held a spend | 2.43 | 2.35 | 2.35 |
+| Opponent shield, mean at lap crossings | 60.3 | 60.7 | 60.7 |
+| Opponent shield, mean at the end | 48.0 | 48.2 | 48.2 |
+
+The Shield re-scope takes about a third of the raised Shields away (slots 1 and 2
+now hold theirs until the shield tiers absorb it), and a craft holding a Shield
+draws no forward weapon, so forward spends fall and the hold per spend rises
+again; the shield means rise because a Shield absorbed pays energy back and a
+raised one does not. No Eliminator grants a Shield, so that column does not move
+with it. HD Fury EU (inherited), single race, seeds 1 to 24: held a spend 16.14 s
+to 13.78 s, Shields raised 4.12 to 2.96, opponent shield at lap crossings 85.7 to
+86.5 and at the end 76.8 to 81.4.
+`race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round`
+(all twelve clean, `01_Track` 31.9 s, respawns 0, lost at `[]`) and
+`ai_clean_lap_gate` (49) do not move; `the_original_law_spends_a_forward_weapon_sooner`
+reads seed 1 3.0 s (24 spent), seed 2 2.3 s (21).

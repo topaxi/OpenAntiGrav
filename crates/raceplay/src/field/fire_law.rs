@@ -170,6 +170,7 @@ impl RaceSim {
             gap_behind,
             player_gap,
             target_in_path,
+            heap_words: self.fire_terms.heap_words(slot),
             shield: mine.physics.shield,
             odds: Odds {
                 use_against_player: odds.use_against_player,

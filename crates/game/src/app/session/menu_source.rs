@@ -346,6 +346,10 @@ impl Session {
                 .blocks
                 .as_ref()
                 .is_some_and(|blocks| blocks.fury),
+            fury_scene: shell
+                .fury_backdrop
+                .as_ref()
+                .is_some_and(|backdrop| backdrop.takes_models()),
             globals: shell.globals.clone(),
             strings: shell.strings.clone(),
         })

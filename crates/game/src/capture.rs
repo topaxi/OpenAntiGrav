@@ -33,7 +33,7 @@ pub use loading::{LoadingOptions, draw_wave, loading};
 use menu_page::{is_split_ship, menu_page, picker_kind, picker_page, picker_stills};
 use offscreen::{offscreen, touch_preview};
 pub use offscreen::{read_back, write_png, write_png_with};
-use preview_pass::{PreviewRequest, draw_preview, open_for_previews};
+use preview_pass::{PreviewRequest, SceneCraft, draw_preview, open_for_previews};
 
 /// What to capture.
 #[derive(Debug, Clone)]
@@ -1311,19 +1311,25 @@ pub fn run(
                 .safe_area_scale(options.settings.graphics.hud_safe_area),
         );
     }
+    let mut scene_craft = None;
     if let Some(assets) = &fury_backdrop {
         assets.install(&mut renderer, &device, &queue);
+        let on = (&renderer, &list[..], space);
+        scene_craft = SceneCraft::take(&mut preview_request, on, (&device, &queue), title, options);
         if let Some(page) = &options.menu_page {
-            // A campaign page's card is in the scene the backdrop's chain adapts to.
+            // A campaign page's card and Ship Select's craft are in the scene the chain adapts to.
             let inset = renderer.inset();
-            let mut layer = flyer_shot
-                .as_ref()
-                .map(|shot| shot.scene_layer(space, inset));
+            let mut layer: Option<preview_pass::BoxedLayer<'_>> =
+                match (&flyer_shot, &mut scene_craft) {
+                    (Some(shot), _) => Some(Box::new(shot.scene_layer(space, inset))),
+                    (None, Some(craft)) => Some(Box::new(craft.layer())),
+                    (None, None) => None,
+                };
             assets.settle(
                 &mut renderer,
                 (&device, &queue),
                 page,
-                oag_display::display::viewport((width, height), options.settings.display.aspect),
+                drawn_into,
                 (
                     options.anim_seconds,
                     options.fury_path,
@@ -1332,7 +1338,7 @@ pub fn run(
                 ),
                 layer
                     .as_mut()
-                    .map(|layer| layer as crate::render::DrawSceneLayer<'_>),
+                    .map(|layer| &mut **layer as crate::render::DrawSceneLayer<'_>),
             );
         }
     }
@@ -1395,6 +1401,14 @@ pub fn run(
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("capture"),
     });
+    if let Some(craft) = &mut scene_craft {
+        craft.prepare(
+            &mut renderer,
+            (&device, &queue, &mut encoder),
+            &list,
+            drawn_into,
+        );
+    }
     // Shaped the same way a window is, for the same reason the race capture is:
     // a screenshot should frame what a player would have seen at that size. At
     // the default `--size`, which is the PSP's own shape, every aspect fills the
@@ -1410,7 +1424,7 @@ pub fn run(
         &mut encoder,
         drawn,
         &list,
-        oag_display::display::viewport((width, height), options.settings.display.aspect),
+        drawn_into,
         ((width, height), space),
         ticker_clip,
     );
@@ -1420,7 +1434,7 @@ pub fn run(
             &queue,
             &mut encoder,
             drawn,
-            oag_display::display::viewport((width, height), options.settings.display.aspect),
+            drawn_into,
             (width, height),
             space,
             title,
@@ -1450,7 +1464,7 @@ pub fn run(
             format,
             &mut encoder,
             drawn,
-            oag_display::display::viewport((width, height), options.settings.display.aspect),
+            drawn_into,
             (width, height),
             space,
             craft,
@@ -1461,6 +1475,7 @@ pub fn run(
     }
     touch_preview(options, &device, &queue, &mut encoder, &target)?;
     let pixels = read_back(&device, &queue, encoder, &target, width, height)?;
+    preview_pass::report_adapted(&renderer, &device, &queue);
     write_png(&options.path, width, height, &pixels)
 }
 
