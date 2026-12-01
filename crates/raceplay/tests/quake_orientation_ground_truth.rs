@@ -237,7 +237,9 @@ fn the_simulation_does_not_notice(label: &str, mut off: race::Race, mut on: race
         let length = sim.course().map_or(0.0, |c| c.length());
         let ship = &sim.world.ships[0];
         let raw = match (sim.world.quake, ship.standing.progress) {
-            (Some(wave), Some(progress)) => wave.raw_rise(progress, length),
+            (Some(wave), Some(progress)) => {
+                wave.raw_rise(progress, length, oag_title::weapons::QuakeHit::RISE_LEAD)
+            }
             _ => 0.0,
         };
         let cap = sim
