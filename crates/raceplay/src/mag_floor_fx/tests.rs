@@ -1,4 +1,5 @@
 use super::*;
+use crate::cues::contact_this_tick;
 use oag_physics::maglock::ramp;
 
 /// Every hit/miss sequence the probe can produce reads back exactly: the
