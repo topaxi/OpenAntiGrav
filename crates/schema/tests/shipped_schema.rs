@@ -43,6 +43,8 @@ fn shipped() -> Vec<(&'static str, &'static str)> {
             "effect",
         ),
         ("assets/mods/examples/tether/oag-mod.toml", "mod"),
+        ("assets/mods/examples/grid-order/oag-mod.toml", "mod"),
+        ("assets/mods/examples/grid-order/menu.toml", "mod-menu"),
         ("assets/mods/examples/tether/fx/lock.toml", "effect"),
         ("crates/trackfile/tests/fixtures/oval.track.toml", "track"),
         ("assets/ui/licences.toml", "licences"),

@@ -1545,6 +1545,8 @@ onward) scored as one event:
   team keeps its slot and its points. As the original does, the next leg grids
   the opponents by total points with the player last; equal totals keeping the
   order of the leg before is inferred from one tie. Other titles inherit both.
+  A mod's `[tournament] grid` replaces the grid order and may place the person
+  ([mods.md](../tools/mods.md#tournament-grid-tournament)).
 - **A leg advances when the player picks `Race Again`'s mid-tournament
   sibling, `ER_NEXT_RACE`**, offered on `EndRace Menu` for every leg but
   the last (`endrace-screens.md`) - `Session::advance_tournament_leg`

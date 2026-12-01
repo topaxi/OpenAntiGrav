@@ -126,6 +126,7 @@ impl SimSetup {
             pose_override: None,
             field_poses: Vec::new(),
             tournament_grid: Vec::new(),
+            tournament_grid_places_people: false,
             capture_zone: None,
         }
     }
