@@ -1415,7 +1415,8 @@ is wrapped by `fmodf` on the clip's duration (`clip + 4`).
 component equals the ordinal on 207. The two that differ are `321go/fx350.rcsmodel`
 (`uvOffset.x`, `uvOffset.y`, `Constant1.x`; clip channel table `[0, 1, 2]`) and
 `321go/321go_zone.rcsmodel` (12 channels, `colour1` to `colour4` by three components). Nothing here
-reads the four colour parameters, so the Zone board's picture does not change. `oag_rcs`'s
+reads the four colour parameters, so the Zone board's picture does not change (`hd/zone-vineta-k-z5`
+re-rendered by both builds: 0 pixels differ). `oag_rcs`'s
 `Curve::sample` had passed the component (marked inferred there) and so read `Constant1.x` off
 `uvOffset.x`'s track; it passes the ordinal now. Test:
 `hd_gantry_curve_ground_truth::fx350_s_third_channel_is_its_opacity_and_it_ends_at_zero`. What the
@@ -1424,14 +1425,17 @@ logo fades out".
 
 ## Every billboard slot but the gantry runs on the scenery clock (2026-12-01, confidence 85)
 
-Read live on RPCS3 (one boot, `hd-racebox-talons-venom-weapons-grid-rpcs3-20574` state, a race
-running; `scripts/rpcs3-hd-billboard-clocks.py`). Slot `k`'s container node is at slot struct
+Read live on RPCS3 (two restores of the
+`hd-racebox-talons-venom-weapons-grid-rpcs3-20574` state, a race running; the second with
+`scripts/rpcs3-hd-billboard-clocks.py`). Slot `k`'s container node is at slot struct
 `+ 0xc` and each slot holds two `MeshImporter`s, their times at `+0xc0`.
 
-- Slots 1 to 7 read one value that runs freely at wall rate (42.56 to 51.51 s over 9.8 s).
+- Slots 1 to 7 read one value that advances unwindowed with the race (42.56 to 51.51 s while 9.8 s
+  of wall time passed on a loaded host).
 - Slot 8 stays in the lap-0 window `[3.83, 5.25)` ([gantry-clock.md](gantry-clock.md)).
 - Slot 7 equals the scenery clock (the mode of the other `MeshImporter`s whose time and stamp
-  agree): difference **0.000 s in 5 of 5 samples**, lap clock 57.7 to 64.5 s.
+  agree): difference **0.000 s in 5 of 5 samples** on each restore (lap clock 57.7 to 64.5 s, then 86.1 to
+  94.2 s).
 
 So the scenery clock this build already feeds the advert cards is the original's. The
 "second tree" the race manager sets beside the gantry (gantry-clock.md, section 3) is not slot 7.

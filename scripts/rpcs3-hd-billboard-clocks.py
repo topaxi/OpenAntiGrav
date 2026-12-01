@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """HD's billboard slot animation times against the scenery clock, on a live RPCS3.
 
-    source data/scratch/<lane>/env.sh      # a `rpcs3-drive.py serve` with a race running
-    OAG_RPCS3_ATTACH=1 uv run --with evdev python3 scripts/rpcs3-hd-billboard-clocks.py [--samples 5]
+    source data/scratch/<lane>/env.sh      # a `rpcs3-drive.py serve` with a race running 15 s or more
+    OAG_RPCS3_ATTACH=1 uv run --with evdev python3 scripts/rpcs3-hd-billboard-clocks.py --log-dir DIR [--samples 5]
 
 Prints each billboard slot's node time (slots 1 to 8), then samples slot 7's (the FX-350 card),
 slot 8's (the start gantry), a scenery node's and the player's lap clock together. Reads only,
@@ -76,6 +76,8 @@ def main():
         billboard = {a for nodes in slots.values() for a in nodes}
         scan = [(a, t) for a, t, stamp in field.scenery_nodes(mem)
                 if abs(t - stamp) < 1e-3 and t > field.GANTRY_WINDOW_END and a not in billboard]
+        if not scan:
+            sys.exit("no scenery node past %.1f s yet: run it later in the race" % field.GANTRY_WINDOW_END)
         mode = Counter(round(t, 2) for _, t in scan).most_common(1)[0][0]
         scenery = next(a for a, t in scan if round(t, 2) == mode)
         for _ in range(args.samples):
