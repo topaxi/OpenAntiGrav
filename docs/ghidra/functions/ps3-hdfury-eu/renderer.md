@@ -8092,6 +8092,30 @@ break with `wait_for_stop` on the readback loop (`0x003b5318`) or the `0x25c` st
 **Omega: checked, differs** (authors a `Tonemap` block; no gate or adaptation to share). **2048: not applicable** (no HD chain).
 Pulse unchanged: one race screenshot (`pulse-psp-eu.chd`, 960x544) before and after is byte-identical.
 
+## The adaptation ladder's sizes and taps (2026-12-01, `hd-srgb-ladder`)
+
+The reduction `FunkLayer_RunBloomChain` (`0x003b4690`) runs before its readback is a fixed list of levels, one bilinear
+tap per texel. **Ported** (`oag_post::hd_bloom`'s `ladder`, `hd_bloom.wesl` `fs_ladder_first`/`fs_ladder`); measured in
+[front-end-model-lighting.md](front-end-model-lighting.md), "The one-tap ladder, ported".
+
+**The sizes.** For a `w x h` scene:
+
+1. the half, quarter and eighth buffers `FUN_003af980` allocates (`size >> 1/2/3`);
+2. then half the eighth, **truncated** (`srawi`/`addze` at `0x003b52ec..0x003b52fc`, before the loop is entered);
+3. then, per iteration (`0x003b5838..0x003b5874`): each side halved toward zero, `1` if that is zero, and rounded up to
+   even (`(n + 1) & ~1`) unless it is `1`;
+4. it stops after drawing a level one of whose sides is `1` (`0x003b5878`, `0x003b5884`).
+
+At 1920x1080 that is 960x540, 480x270, 240x135, **120x67**, 60x34, 30x18, 16x10, 8x6, 4x4, 2x2, 1x1, which is the list
+the draws' vertex constants `c466`/`c467` carry. The 135 to 67 step that did not fit the halving rule is step 2: the one
+halving outside the loop does not round. At 1280x720 it ends on a 2x1 strip, whose two texels the readback averages.
+
+Read from the disassembly (`llvm-objdump` of `EBOOT.elf`); that the two registers entering step 2 hold the eighth size
+is inferred from the vertex constants, not traced to their load. **Confidence 85.**
+
+**Cross-title.** Omega: checked, differs (no `FunkLayer` chain; [tonemap.md](../ps4-omega-eu/tonemap.md)). 2048: no
+such chain.
+
 ## There is no darkening regression: the references were the artefact (2026-10-09, `hd-dark-ref`)
 
 **Question.** After `hd-corridor-road` (`/2` output scale) and `hd-bloom-adapt` (encoded linear mean), whole frames read

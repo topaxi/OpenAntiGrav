@@ -475,22 +475,10 @@ fn a_stated_adapted_luma_pins_the_exposure_a_card_is_drawn_at() {
     );
 }
 
-/// Ship Select's craft is drawn into the scene the Fury backdrop's bloom chain reads, as the
-/// original draws it before its ladder, so with the cloud hidden the chain adapts to the craft
-/// alone. RPCS3, `Team Selection` with classic Feisar, cloud hidden, Safe Area 96, 1920x1080:
-/// `FunkLayer + 0x25c` reads 0.014510 on 8 of 8 reads, from a scene whose stored bytes' luma is
-/// 0.01749 (`docs/ghidra/functions/ps3-hdfury-eu/front-end-model-lighting.md`, "The adaptation on
-/// the front end's own scene"). A craft drawn over the page instead leaves the chain on a black
-/// field, at 0. The band is wide because ours averages the scene exactly where the original's
-/// one-tap 8-bit ladder reads under it (ours 0.0190, about 30 % over; that is the ladder's gap,
-/// not the craft's).
-#[test]
-#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
-fn the_chain_adapts_to_the_craft_on_ship_select() {
-    let Some(image) = image() else {
-        return;
-    };
-    let dir = oag_testdata::scratch::dir("hd-fury-ship-select-adapted");
+/// The adapted luma the backdrop chain logs on a 1920x1080 still of `page` with the cloud
+/// hidden, at Safe Area 96 with classic Feisar: the settings the original was read under.
+fn adapted_luma_of(image: &Path, page: &str) -> f32 {
+    let dir = oag_testdata::scratch::dir("hd-fury-adapted");
     let config = dir.join("config").join("oag");
     std::fs::create_dir_all(&config).expect("the profile");
     std::fs::write(
@@ -499,7 +487,7 @@ fn the_chain_adapts_to_the_craft_on_ship_select() {
     )
     .expect("the settings");
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
-        .arg(&image)
+        .arg(image)
         .args([
             "--no-audio",
             "--no-soundtrack",
@@ -507,7 +495,7 @@ fn the_chain_adapts_to_the_craft_on_ship_select() {
             "--size",
             "1920x1080",
             "--menu-page",
-            "ship-select",
+            page,
             "--fury-tint",
             "0",
             "--screenshot",
@@ -519,20 +507,70 @@ fn the_chain_adapts_to_the_craft_on_ship_select() {
         .env("XDG_DATA_HOME", dir.join("data"))
         .output()
         .expect("running oag-game");
-    assert!(output.status.success(), "oag-game --menu-page ship-select");
+    assert!(output.status.success(), "oag-game --menu-page {page}");
     let log = String::from_utf8_lossy(&output.stderr).into_owned()
         + &String::from_utf8_lossy(&output.stdout);
-    let adapted: f32 = log
-        .lines()
+    log.lines()
         .find_map(|line| {
             let rest = line.split("menu backdrop: adapted luma ").nth(1)?;
             rest.split_whitespace().next()?.parse().ok()
         })
-        .unwrap_or_else(|| panic!("no adapted luma reported:\n{log}"));
+        .unwrap_or_else(|| panic!("no adapted luma reported on {page}:\n{log}"))
+}
+
+/// Ship Select's craft is drawn into the scene the Fury backdrop's bloom chain reads, as the
+/// original draws it before its ladder, so with the cloud hidden the chain adapts to the craft
+/// alone. RPCS3, `Team Selection` with classic Feisar, cloud hidden, Safe Area 96, 1920x1080:
+/// `FunkLayer + 0x25c` reads 0.014510 on 8 of 8 reads, from a scene whose stored bytes' luma is
+/// 0.01749 (`docs/ghidra/functions/ps3-hdfury-eu/front-end-model-lighting.md`, "The adaptation on
+/// the front end's own scene"). A craft drawn over the page instead leaves the chain on a black
+/// field, at 0. The band is wide because one 8-bit step of the ladder's last texel is 27 % here
+/// and a GPU's own filter rounding decides it (same page, "The one-tap ladder, ported").
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
+fn the_chain_adapts_to_the_craft_on_ship_select() {
+    let Some(image) = image() else {
+        return;
+    };
+    let adapted = adapted_luma_of(&image, "ship-select");
     let original = 0.014_51;
     assert!(
         (original * 0.8..original * 1.5).contains(&adapted),
         "the chain adapted to {adapted} on Ship Select with the cloud hidden; the original reads \
          {original}, and 0 is a craft drawn outside the scene"
+    );
+}
+
+/// `Cell Selection` of `09_blitzed`, cloud hidden: the original's `FunkLayer + 0x25c` reads
+/// 0.042700 on 8 of 8 reads (the same page, "The adaptation on the front end's own scene"). Its
+/// one-tap ladder reads under the scene's mean; an exact mean of the same scene reads 13.9 % over.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
+fn cell_selection_adapts_through_the_originals_ladder() {
+    let Some(image) = image() else {
+        return;
+    };
+    let adapted = adapted_luma_of(&image, "cell-select");
+    let original = 0.042_7;
+    assert!(
+        (adapted / original - 1.0).abs() < 0.04,
+        "Cell Selection adapted to {adapted}; the original reads {original}"
+    );
+}
+
+/// `Campaign Selection`, cloud hidden: the original's readback has a mean of 0.1192 (the same
+/// page). The Fury front end's scene is linear light that its present decodes with the sRGB
+/// curve, so the ladder encodes it with that curve; the 2.2 power reads 4.5 % over.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
+fn campaign_selection_adapts_with_the_curve_its_present_decodes_with() {
+    let Some(image) = image() else {
+        return;
+    };
+    let adapted = adapted_luma_of(&image, "campaign-select");
+    let original = 0.119_2;
+    assert!(
+        (adapted / original - 1.0).abs() < 0.03,
+        "Campaign Selection adapted to {adapted}; the original reads {original}"
     );
 }

@@ -760,7 +760,22 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     let view_dir = normalize(scene.fog.camera - in.world);
     let ramp_facing = dot(view_dir, n);
     let ramp_uv = vec2<f32>(ramp_facing, ramp_facing);
-    let first_uv = select(in.texcoord, ramp_uv, ramp_sheen);
+    // **HD's `nr_crowd_bustle`** (`Emissive::program` mode 36, `oag_mesh::mesh::rcs::crowd_bustle`):
+    //
+    //     n      = noise(uv k + rate t).g
+    //     sprite = tex(uv + n s)
+    //
+    // `k` the entry's offset, `rate` its scale, `s` the program's second lane, the noise bound
+    // third and decoded on fetch like the unit that holds it. The shifted texel is the colour and the cutout alpha, in every program, the Zone
+    // ones included (`docs/formats/rcsmaterial.md`, "The crowd").
+    var crowd_shift = vec2<f32>(0.0);
+    if material_row(in.slots) != 0u && row_scale.z > 35.5 && row_scale.z < 36.5 {
+        let drift = row_scale.x * scene.time.x;
+        let tap = material_sample(MATERIAL_PAD_MASK, in.texcoord * row_tint.w + vec2<f32>(drift));
+        let noise = decode(tap.rgb).g;
+        crowd_shift = vec2<f32>(noise * row_scale.w);
+    }
+    let first_uv = select(in.texcoord + crowd_shift, ramp_uv, ramp_sheen);
     // The model's own clock: `UV_offset`, `Shockwave_scalar` and `AlphaAnim` of
     // the weapon programs answered whole below are all `node + 0xc0`, the blast's
     // age, not the scene's `time`.
@@ -1237,6 +1252,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     if glow_program > 31.5 && glow_program < 33.5 {
         emissive_add = decode(material_sample(MATERIAL_PAD_MASK, glow_uv).rgb) * glow_tint_offset.rgb
             * first.a * (1.0 - zone_program);
+    }
+    // **HD's laser-rail caps** (mode 39, `oag_mesh::mesh::rcs::cap_scroll`): the glow on the third
+    // binding, read at the second coordinate set scrolled in `v` by `scale * time`, gated by the
+    // diffuse alpha. The Zone variants declare no glow sampler.
+    if glow_program > 38.5 && glow_program < 39.5 {
+        let cap_uv = in.lightmap_texcoord.zw + vec2<f32>(0.0, row_scale.x * scene.time.x);
+        emissive_add = decode(material_sample(MATERIAL_PAD_MASK, cap_uv).rgb) * first.a * (1.0 - zone_program);
     }
     // **2048's `fc10_Lambert_2UV_Emissive`** (mode 19, `mesh::rcs::psp2::emissive_add`): `D.a * R^2`
     // after the light, `R` the third binding (`ReflectMap`) at `0.5 + 0.5 * reflect(-V, N).xy`.

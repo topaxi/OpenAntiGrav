@@ -315,6 +315,17 @@ pub struct Report {
     /// `cf_plasma_glow2` slots left still: the program did not read, or the glow table was
     /// full or taken.
     pub plasma_ribbon_unread: usize,
+    /// `cf_laserrail_cap` slots whose second-UV glow scroll was bound - see `super::cap_scroll`.
+    pub cap_scroll_bound: usize,
+    /// `cf_laserrail_cap` slots left still: the program did not read, the picture did not decode,
+    /// or the glow table or third binding was full or taken.
+    pub cap_scroll_unread: usize,
+    /// `nr_crowd_bustle` slots drawn with the noise-shifted sprites - see
+    /// `super::crowd_bustle`.
+    pub crowd_bustle_bound: usize,
+    /// `nr_crowd_bustle` slots left still: the program did not read, the noise did not
+    /// decode, or the glow table was full or taken.
+    pub crowd_bustle_unread: usize,
     /// `cf_fx350` slots whose opacity curve was bound - see `super::layer_opacity`.
     pub layer_opacity_bound: usize,
     /// `cf_fx350` slots left at full opacity: no curve channel drives `Constant1`, or the glow or
@@ -673,6 +684,20 @@ impl Report {
             0 => String::new(),
             n => format!(
                 ", {n} plasma-ribbon material(s) whose program could not be read (they stand still)"
+            ),
+        } + &match self.cap_scroll_bound {
+            0 => String::new(),
+            n => format!(", {n} laser-rail cap material(s) with the glow scroll bound"),
+        } + &match self.cap_scroll_unread {
+            0 => String::new(),
+            n => format!(", {n} laser-rail cap material(s) whose glow could not be bound"),
+        } + &match self.crowd_bustle_bound {
+            0 => String::new(),
+            n => format!(", {n} crowd material(s) with the scrolling noise bound"),
+        } + &match self.crowd_bustle_unread {
+            0 => String::new(),
+            n => format!(
+                ", {n} crowd material(s) whose program or noise could not be read (they stand still)"
             ),
         } + &match self.layer_opacity_bound {
             0 => String::new(),

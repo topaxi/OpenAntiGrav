@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
-titles: [hd]
-updated: 2026-11-30
-summary: "No frame of an HD scrolled surface in motion; wire named still families; clock_rate reads literal rates (nr_twinblend wired on HD, 2048, Omega)"
+titles: [hd, omega, 2048]
+updated: 2026-12-01
+summary: "Wire named still HD families; crowd wired on HD, not on 2048/Omega; captures use the world clock, not the original's frame clock"
 difficulty: medium (30)
 ---
 
@@ -27,13 +27,21 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   matched race camera at an Amphiseum hologram was not framed (`--camera-pose`
   from `hd_scroll_where`'s vertex samples put the eye inside a wall; the
   vertices may not share the pose's frame). Needs a camera that lands on one.
+- **The crowd (`nr_crowd_bustle`) is wired** (2026-12-01, rcsmaterial.md "The crowd"). Open:
+  Omega's `NR_crowd_bustle` and 2048's `fc08_Effects_Crowd` run the same law and draw still
+  (checked, applies, not wired; their `psp2` loader has its own material tables).
+- **A capture feeds our shader `time` the world clock, the original uses its frame context clock**
+  (`flame_clock_s - 0.06`, `c[463]`). Feeding the HD pairs' recorded clock as the `time` of every
+  scene material (crowd, ribbons, glow and vertex scrolls) would line up their phase; on five
+  circuits' crowd pixels it takes the mean error from 10.3-16.0 (still) to 4.2-11.2 (table in
+  rcsmaterial.md "The crowd"). Cross-cutting `raceplay` scene work, moves other families' pairs.
 - **Not wired, by named reason**: second-UV-set scrolls (`animlights`,
   `animhexlights`, `v[8]`); two-texture materials (`cf_uvanim_emssive_glowtint*`,
   `mr_uvanim_em_*`, `cf_waterfall`, `dc_hologramwithstatic2`); shader-literal
   rates (`reflectplane_dc_seawater`, `cf_chenghou_sign`,
   `sign_emissive_glow2uv`) - readable from the microcode, not read (`nr_twinblend`'s is read and wired,
   2026-10-26, through `vertex::Program::clock_rate`, which the others can reuse); fragment-only
-  `time` (`nr_crowd_bustle` 33, `nr_billboardholographicscanlines` 35 - all three shapes of `nr_`/`wes_` are read and wired, 2026-10-12; `scanlinebillboard*` is another program (extra parameters, a tint), still unread,
+  `time` (`nr_billboardholographicscanlines` 35 - all three shapes of `nr_`/`wes_` are read and wired, 2026-10-12; `scanlinebillboard*` is another program (extra parameters, a tint), still unread,
   `uvdistortion_*`, `water`).
 - The admitted set is a rate-hash table read off the vertex microcode by
   `scripts/ps3-microcode.py`, not a Rust microcode decode. A Rust read of
@@ -49,9 +57,6 @@ coordinate". `crates/render/examples/hd_anim_family_census.rs` lists every famil
   `crates/render/examples/hd_time_census.rs` (`hd_anim_family_census.rs`, cited
   above, is no longer in the tree). Anulpha's tower ribbons have their own
   thread, `hd-anulpha-tower-ribbons.md`.
-- `nr_crowd_bustle` is **not** wired, whatever "all three shapes" above reads
-  like (that is the holographic billboards): it reads `time` in its vertex block
-  and draws still (rcsmaterial.md, "Other `time` materials HD draws still").
 
 ## Next Steps
 
