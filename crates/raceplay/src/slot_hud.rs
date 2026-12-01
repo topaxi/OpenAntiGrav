@@ -98,6 +98,8 @@ pub(super) struct SlotHud {
     pub(super) incoming_enabled: bool,
     /// Detonator's streak line and recoloured pips, off this slot's cannon.
     pub(super) chain: super::detonator_hud::ChainWatch,
+    /// 2048's `+N` award line, fed from the event tally on the primary slot.
+    pub(super) xp: super::xp_tally::XpLines,
 }
 
 /// 2048's `EnergyBarDelay` factor, `Hud_UpdateEnergyBar`'s own `0.1`, applied
@@ -367,6 +369,11 @@ impl RaceView {
                 && let Some(cannon) = core.sim.detonator_cannon()
             {
                 hud.chain.advance(cannon, dt);
+            }
+            if slot == primary
+                && let Some(tally) = core.sim.xp_tally()
+            {
+                hud.xp.advance(tally, dt);
             }
         }
     }
