@@ -107,9 +107,6 @@ machinery Pulse's use.
 
 ## Next Steps
 
-1. **Done, 2026-09-27**: the stat bars now read out of the same per-entity
-   `screen.xml` the stills come from - see the Open item above and
-   `docs/formats/race-setup.md`.
 2. Give Pure's `Layout` its own `panel`/`preview` rects off its `<Viewport>`,
    before something starts drawing from the borrowed ones.
 3. Thread a race mode into `oag_game::preview::slideshow` so `screen_m.xml`

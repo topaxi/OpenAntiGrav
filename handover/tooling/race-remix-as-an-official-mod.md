@@ -444,6 +444,5 @@ Lane 8 confirmed before it started: the repo exists (public), launch option 2, f
 
 ## Next Steps
 
-1. Done: ADR-0082 and ADR-0083 accepted.
 2. Lane 9 left: AUR PKGBUILDs install the mods to `mods` beside `/usr/bin/oag-game`.
    Web, Android (device-checked 2026-11-13) and iOS are done.
