@@ -345,6 +345,10 @@ pub struct Report {
     /// Materials whose vertex program scrolls their one texture off `time`
     /// and an authored rate - see `super::vertex_scroll`.
     pub vertex_scrolls: usize,
+    /// `cf_startbeam_glow` materials scrolled by the clock their vertex block adds to `v`.
+    pub start_beams: usize,
+    /// `cf_startbeam_glow` materials whose blocks did not read (drawn still).
+    pub start_beams_unread: usize,
     /// HD light-cone materials whose noise and ramp were bound - see
     /// `super::light_cone`.
     pub light_cone_bound: usize,
@@ -709,6 +713,12 @@ impl Report {
         } + &match self.vertex_scrolls {
             0 => String::new(),
             n => format!(", {n} material(s) scrolling their texture off an authored rate"),
+        } + &match self.start_beams {
+            0 => String::new(),
+            n => format!(", {n} start beam material(s) scrolling with the clock"),
+        } + &match self.start_beams_unread {
+            0 => String::new(),
+            n => format!(", {n} start beam material(s) whose program did not read (drawn still)"),
         } + &match self.holo_billboard_bound {
             0 => String::new(),
             n => format!(", {n} holographic billboard material(s) drawn by their overlay combine"),
