@@ -44,7 +44,6 @@ claimed "5 bits is where the field closes" outright and was wrong - caught
 by following each dominant group to its own children rather than trusting a
 monotone coverage statistic; see `gxp.md`'s own note on the trap.)
 
-
 ## Open
 
 - ~~**The USSE instruction stream.**~~ **Read 2026-10-27**, see the top. `ldst` (288 words) and `sop2m` (28) in 100 programs are refused by name; `tst`'s sign/zero fields and `branch`'s offset unit are raw. Older text: both programs' extents close on their own
@@ -102,11 +101,6 @@ monotone coverage statistic; see `gxp.md`'s own note on the trap.)
    draws for a ship shadow. The container half already narrowed it: it binds
    no parameter whose name contains "shadow", so whatever it does it does not
    sample a named shadow texture.
-3. **Fold `shadowMap` into `docs/rendering/shadows.md`'s 2048 section.** It is
-   a **single-channel sampler at unit 3 on 1,799 programs**, beside `lightmap`
-   (4,467) and `occlusionMap` (1,895) - so the *track* shadow is a one-channel
-   texture sampled per pixel, not a projected depth map, which is a firmer
-   statement than that page currently makes and one it can act on.
 4. **Parse the SCE relocation segment** if the name binding matters. It would
    also serve `handover/tooling/2048s-vita-eboots-are-imported-re-not-started.md`,
    which has the same problem from the Ghidra side.

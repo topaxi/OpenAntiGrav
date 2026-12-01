@@ -241,26 +241,9 @@ screens (`Definition::drop_rows_picked_on_screen`). Docs:
    real gap - see below) are under
    a scratch directory, not kept.
 
-   **New finding from the same walk: `RACEBOX` authors two rows this
-   build's `race` page does not.** The disc's screen (`racebox1.png`) has
-   five - `RACE TYPE`, `SPEED CLASS`, `WEAPONS`, `AI DIFFICULTY`, `KILLS` -
-   against this build's three (`MODE`, `SPEED CLASS`, `AI DIFFICULTY`;
-   `TEAM`/`VARIANT`/`TRACK` are correctly dropped, per "The flow" above).
-   **2026-09-30: `KILLS` now has its row** (`race.kill_target`, values off
-   the disc's `Eliminations` list, greyed outside an Eliminator). **2026-09-30
-   (`pulse-racebox-rows`): `WEAPONS` has its row too** - `race.weapons`, the
-   disc's own `Weapons` list (`On`/`Off`, labels `FE_ON`/`FE_OFF`), editable in a
-   single race and greyed showing the mode's own answer elsewhere (Off in Time
-   Trial/Speed Lap/Zone, On in Eliminator - `FUN_088e715c`, confidence 85,
-   `docs/formats/race-setup.md`), carried into the race as
-   `Options::weapons_override` so Off drops the pads and the damage rules'
-   weapons flag together. The blank SPEED CLASS value in `--menu-page race`
-   was the capture never supplying that list (`capture::menu_page::race_sources`
-   now does). Still open on the page: AI DIFFICULTY shows its stored value
-   greyed where the original swaps in `N/A` (`DifficultyNaText`), Zone's
-   `Zone` text over the SPEED CLASS row is not drawn, and the original's list
-   default for Difficulty is `Easy` of three where this build's is `elite` of
-   four.
+   Still open on the RACE page (`docs/formats/race-setup.md`): AI DIFFICULTY shows its stored value greyed where
+   the original swaps in `N/A` (`DifficultyNaText`), Zone's `Zone` text over the SPEED CLASS row is not drawn, and
+   the original's list default for Difficulty is `Easy` of three where this build's is `elite` of four.
 4. HD's equivalent screen-population code is still unfound - see
    `docs/ghidra/functions/ps3-hdfury-eu/track-selection-screen.md` - and
    solving it there would let the two titles' readings corroborate each
