@@ -309,6 +309,12 @@ pub struct Report {
     /// `hexagonalshield_rich` materials whose scroll could not be read or placed (the shell
     /// stands still).
     pub shield_scroll_unread: usize,
+    /// `cf_plasma_glow2` slots drawn as the scrolled, noise-warped ribbon - see
+    /// `super::plasma_ribbon`.
+    pub plasma_ribbon_bound: usize,
+    /// `cf_plasma_glow2` slots left still: the program did not read, or the glow table was
+    /// full or taken.
+    pub plasma_ribbon_unread: usize,
     /// `dc_hologramwithstatic` materials whose three pictures and rates were bound - see
     /// `super::static_hologram`.
     pub static_hologram_bound: usize,
@@ -648,6 +654,16 @@ impl Report {
             0 => String::new(),
             n => format!(
                 ", {n} shield material(s) whose scroll could not be read (they stand still)"
+            ),
+        } + &match self.plasma_ribbon_bound {
+            0 => String::new(),
+            n => {
+                format!(", {n} plasma-ribbon material(s) with the scroll and the noise warp bound")
+            }
+        } + &match self.plasma_ribbon_unread {
+            0 => String::new(),
+            n => format!(
+                ", {n} plasma-ribbon material(s) whose program could not be read (they stand still)"
             ),
         } + &match self.static_hologram_bound {
             0 => String::new(),

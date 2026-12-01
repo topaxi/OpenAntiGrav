@@ -930,6 +930,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // multiply below, as the program does not tint it. The Vita's program squares the
     // lightning tap, its gamma-2 scene's decode; Omega's takes it as the sampler gives it.
     var shield_lightning = vec3<f32>(0.0);
+    var ribbon_view = vec3<f32>(0.0);
     let lightning_entry = material_row(in.slots);
     if lightning_entry != 0u && program_in(row_scale.z, 11u, 11u) {
         let row = row_tint;
@@ -991,6 +992,26 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let linear = scene.light.output_scale * (decode(advert.rgb) + decode(noise.rgb));
         picture = vec4<f32>(encode(linear), picture.a);
         coverage = vec4<f32>(decode(vec3<f32>(first.r)).r * holo.z);
+    }
+    // **HD's `cf_plasma_glow2` ribbons** (`Emissive::program` mode 34,
+    // `oag_mesh::mesh::rcs::plasma_ribbon`), the Anulpha Pass tower:
+    //
+    //     n   = tex(u, k v).a
+    //     out = tex(u, v + rate t + n).rgb + sat(4 (N.V - g)) * tint
+    //
+    // `k` the entry's offset, `rate` its scale, `g` the program's second lane, `tint` the entry's
+    // tint, `N` the vertex normal. The program writes alpha 1. The view term rides `mag_glow`
+    // below, after the light, in the domain the texture is decoded to
+    // (`docs/formats/rcsmaterial.md`, "The Anulpha tower's ribbons").
+    if material_row(in.slots) != 0u && row_scale.z > 33.5 && row_scale.z < 34.5 {
+        let noise = material_sample(MATERIAL_ALBEDO, vec2<f32>(in.texcoord.x, row_tint.w * in.texcoord.y)).a;
+        let scrolled = material_sample(
+            MATERIAL_ALBEDO,
+            vec2<f32>(in.texcoord.x, in.texcoord.y + row_scale.x * scene.time.x + noise),
+        );
+        picture = vec4<f32>(scrolled.rgb, 1.0);
+        coverage = vec4<f32>(1.0);
+        ribbon_view = clamp(4.0 * (dot(view_dir, n) - row_scale.w), 0.0, 1.0) * row_tint.rgb;
     }
     if vita_water {
         // **2048's seas multiply the light by the uniform as it is** (`fc15` lit fragment `@22`
@@ -1248,7 +1269,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // these surfaces as the ordinary Zone surface and this term, and the floor
     // combine below, stay off. The condition is a branch and not a mix so the
     // Time Trial picture is untouched to the byte.
-    var mag_glow = decode(cell_picture) + uv_overlay;
+    var mag_glow = decode(cell_picture) + uv_overlay + ribbon_view;
     if (in.slots & 131072u) != 0u && !is_cell && zone_program == 0.0 {
         let e = material_sample(MATERIAL_PAD_MASK, in.texcoord);
         let w = material_sample(MATERIAL_WAVE_MAP, in.texcoord * glow_scale.x + vec2<f32>(scene.time.x * glow_scale.y),
