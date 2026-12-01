@@ -194,3 +194,30 @@ fn a_shader_is_refused_beside_a_texture_and_when_the_mod_has_none_of_that_name()
         .to_string();
     assert!(why.contains("its own texture"), "{why}");
 }
+
+#[test]
+fn tint_trail_marks_its_emitter_and_no_other_value_is_accepted() {
+    let plain = parse(&file(GOOD), &mut none, &mut no_shader).unwrap();
+    assert_eq!(plain.trail_tinted, [false]);
+    let tinted = format!("{GOOD}tint = \"trail\"\n");
+    let tinted = parse(&file(&tinted), &mut none, &mut no_shader).unwrap();
+    assert_eq!(tinted.trail_tinted, [true]);
+    let other = format!("{GOOD}tint = \"ship\"\n");
+    assert!(parse(&file(&other), &mut none, &mut no_shader).is_err());
+}
+
+#[test]
+fn streak_and_inherit_velocity_parse_and_refuse_out_of_range() {
+    let body = format!("{GOOD}streak = 0.6\ninherit-velocity = 0.5\n");
+    let parsed = parse(&file(&body), &mut none, &mut no_shader).unwrap();
+    let emitter = &parsed.effect.emitters[0];
+    assert_eq!(emitter.velocity_inherit, 0.5);
+    assert!(matches!(emitter.render, crate::psys::Render::Streak { .. }));
+    for bad in ["streak = 8.5", "streak = -1.0", "inherit-velocity = 1.5"] {
+        let body = format!("{GOOD}{bad}\n");
+        assert!(
+            parse(&file(&body), &mut none, &mut no_shader).is_err(),
+            "{bad}"
+        );
+    }
+}

@@ -125,6 +125,22 @@ pub fn tint_at(k: usize, red_mix: f32) -> [f32; 3] {
     tint_at_age(k as f32, red_mix)
 }
 
+/// The hue of a craft's tube as the shader draws it, for a ribbon whose classic (blue) texture
+/// has mean colour `classic` and whose Fury (red) texture `fury`: the textures mixed by
+/// `red_mix`, times the vertex tint averaged over the rings. **Chosen, not measured**: the
+/// shader's own mix and tint, but its per-texel scroll, alpha and encode are not folded in; only
+/// the hue is read ([`crate::psys::Tint`]).
+#[must_use]
+pub fn mean_colour(classic: [f32; 3], fury: [f32; 3], red_mix: f32) -> [f32; 3] {
+    let mut tint = [0.0; 3];
+    for k in 0..SAMPLES {
+        for (sum, c) in tint.iter_mut().zip(tint_at(k, red_mix)) {
+            *sum += c / SAMPLES as f32;
+        }
+    }
+    std::array::from_fn(|c| (classic[c] + (fury[c] - classic[c]) * red_mix) * tint[c])
+}
+
 /// [`tint_at`] at a fractional ring age, for a tube drawn between ticks.
 #[must_use]
 pub fn tint_at_age(age: f32, red_mix: f32) -> [f32; 3] {
