@@ -18,7 +18,7 @@ settings, the way Detonator moved into `official-mods`? Not queued yet ("not now
 
 | Extra | Setting | Made of | Fits a mod? |
 | --- | --- | --- | --- |
-| Trail hits | none: the setting is gone | the official mod `oag.trail-hits` (`assets/mods/official/trail-hits`), violet sparks of our own on Pulse, Pure, 2048 and Omega; HD keeps its own | done |
+| Trail hits | none: the setting is gone | the official mod `oag.trail-hits` (`assets/mods/official/trail-hits`), sparks of our own on Pulse and Pure, in the ribbon's hue (`tint = "trail"`); HD, 2048 and Omega keep their own | done |
 | Wingtip contrails | `graphics.wingtip_contrails` | HD's ribbon config and texture, borrowed from HD, 2048 or Omega | partly: a ribbon, not a `.pob`/mod effect; would need our own ribbon and a second key kind |
 | Boost zoom ring | `graphics.boost_zoom` | HD's numbers driving our own code (`oag_raceplay::zoom`) | no: code |
 | Own shield | `graphics.own_shield` | procedural shell off the hull (`oag_livery::own_shield`) and `own_shield.wesl` via a pipeline override ([own-shield.md](../../docs/rendering/own-shield.md)) | no: geometry is engine code; a mod would be a switch plus a shader |

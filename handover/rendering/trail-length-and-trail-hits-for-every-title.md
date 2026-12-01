@@ -39,8 +39,8 @@ effects.
   until the burst matches the original. The Pulse and Pure hit test runs against their
   10-sample ribbon through `Exhaust::trail_nearest`, so the length setting must lengthen that
   ring, not add a second one.
-- **Trail hits are the official mod `oag.trail-hits`** (violet, our own; Pulse, Pure, 2048,
-  Omega; HD keeps its own burst; `docs/formats/pulse-absent-effects.md`, "Trail hits as a mod").
+- **Trail hits are the official mod `oag.trail-hits`** (our own, in the ribbon's hue; Pulse and
+  Pure; `docs/formats/pulse-absent-effects.md`, "Trail hits as a mod").
   Remaining:
   1. The Pulse/Pure hit test is chosen, not measured.
   2. The stage holds 64 effects and a trail hit is expendable; the mod's burst fires every other
