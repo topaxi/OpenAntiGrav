@@ -2,9 +2,9 @@
 //! leaves alone (`docs/ghidra/functions/psp-pulse-usa/look-back.md`).
 
 use super::*;
-use oag_race::chase_rig::Target;
 use oag_display::display::CameraView;
 use oag_gameplay::PlayerInputs;
+use oag_race::chase_rig::Target;
 
 fn race() -> Race {
     Race::start(
@@ -40,7 +40,10 @@ fn holding_look_back_selects_the_backward_rig() {
     assert!(race.looks_back());
     let expected = oag_render::camera::backward::eye(target, &params, lift);
     let eye = race.view.camera_position(&race.core);
-    assert!((eye - expected).length() < 1e-3, "{eye:?} against {expected:?}");
+    assert!(
+        (eye - expected).length() < 1e-3,
+        "{eye:?} against {expected:?}"
+    );
     // Looking backwards: the view's own -Z is the craft's tail.
     let view = race.view.view(&race.core);
     let looking = view.inverse().transform_vector3(-Vec3::Z);
@@ -134,6 +137,9 @@ fn looking_back_changes_no_simulation_state() {
             held.core.ship().physics.body.position,
             "tick {tick}"
         );
-        assert_eq!(control.core.sim.world.rng, held.core.sim.world.rng, "tick {tick}");
+        assert_eq!(
+            control.core.sim.world.rng, held.core.sim.world.rng,
+            "tick {tick}"
+        );
     }
 }
