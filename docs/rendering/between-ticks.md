@@ -108,12 +108,77 @@ Code: `crates/raceplay/src/between_ticks.rs`. Tests: its unit tests in
   stale move. A move past 64 units draws where it lands. A `from_spawn` streak's
   tail stays on its spawn point. Size, colour, sprite frame and roll still step
   per tick.
+- **Weather splashes are drawn at their age between ticks** (enhanced weather, ours,
+  `crates/raceplay/src/scenery_fx/splash.rs`). A splash's ring, droplets and flake are a function of its
+  age (age and gravity are the whole of their motion), so a draw `behind = (1 - alpha) * dt` short of the
+  newest tick draws each at `age - behind`, to no younger than its landing: a splash that landed this tick
+  draws at its spawn point at every alpha, as a particle born this tick does. At alpha `1.0` the age is the
+  tick's and the frame is unchanged. The sign is the particles' one (every other item here is drawn up to a
+  tick behind the newest); `age + alpha / 60` would put the splashes a tick ahead of the craft they fall
+  beside and move a capture, which is drawn at alpha `1.0`. Unit test:
+  `scenery_fx::splash::tests::a_draw_behind_the_tick_shows_the_splash_a_tick_younger_and_never_before_it_landed`.
 - **Stays stepped**, because it is discrete in the originals too: HUD numbers,
   message lines, sprite frames, particle spawns, flashes and washes, the
   shield's flicker, the cannon muzzle flash. Also stepped, by choice: the
   weather's rain and snow fields (field coordinates placed with the drawn
   camera, so they draw with no move), and the cloud sprites, which never move (only their roll phase
   steps, by at most 0.002 rad a tick, invisible).
+
+## Drawn past the tick (LOW LATENCY MOTION)
+
+Interpolation shows the world up to one tick (16.7 ms) behind the newest. `graphics.low_latency_motion`
+(GRAPHICS ADVANCED, off by default, ours, applies live, every title) wins that back for the two things a
+player steers by: **the local craft's model matrix and the chase camera's view** are drawn at
+`t = 1 + alpha` along previous -> current (`between_ticks::sweep_transform` and `sweep_view`, the same
+decompositions as the blend with `t` allowed past `1`: positions and scales continue along their line and
+the slerp keeps its angular speed). The cockpit view follows the craft's pose, so it extrapolates with it. The
+pose at alpha `0` is then the newest tick and the pose at alpha `1` the one after it, so the frame is a tick
+nearer the newest than interpolation, at the price of guessing the next tick from the last.
+
+- **A tick that struck the craft is drawn as it is.** `RaceView::note_seat_tick` sets a contact flag at
+  the end of every tick path (cleared first by `capture_poses`) when the local craft met a wall
+  (`Evaluated::wall.impact`, or any non-floor wall contact such as a scrape), another craft
+  (`RaceView::pair_contacts`), a landed weapon hit, or went out of the world. While it is set the craft
+  and camera are drawn at `t = 1`, the newest tick untouched, not interpolated: the frame before was
+  already drawn near that tick, so falling back to `t = alpha` would jump a whole tick backwards. The
+  next clean tick extrapolates again; the flag is draw state, outside `RaceSim::state_hash`.
+- **The snap keys apply as before** (a cut, a view cycle, a respawn, `SNAP_DISTANCE`): a snapped pose
+  is drawn at the tick, never swept. Pure's sheared chase view extrapolates through the same
+  `shape * rotation` split `blend_view` uses ("A view that is not a rotation").
+- **Only the local craft and its camera.** Remote craft, projectiles, the ghost, the trail rings, particle shifts
+  and the reticle stay interpolated (a tick behind): the trail head is the nozzle as drawn, so it follows the
+  extrapolated hull and the ring behind it is up to one tick older than the head. The head's stretch
+  between its newest sample and the nozzle grows by up to a tick of travel; in the captures read for this change
+  (Pulse PSP and Pure, autopilot, alpha 0.5) the plume is longer, not detached. The camera's speed terms (field
+  of view widen, boost kick) stay interpolated: a linear extrapolation of a clamped quantity is not worth a
+  tick of lag in a few degrees. The `original` shadow tier's hull lerp takes the same `t` for the local craft
+  (`HullGather::blend_into`; its colour strength stops at the tick), and the blob shadow's ray reads
+  `RaceView::body_between`, which sweeps the same way.
+- **One view only.** A split-screen race (`viewport_count() > 1`) and a multi-window race
+  (`Race::windowed`) are drawn between the ticks as before: each seat's pose there is blended by
+  `viewpoint`'s own per-seat path, and extrapolating one seat beside another's interpolated craft
+  was not worth a second mechanism. The setting stays offered; it applies when the race is one view.
+- **Captures, pauses and parked races are the tick.** The extrapolation is gated on a draw alpha below
+  `1.0`: a capture, `--screenshot`, a trace, a paused race (the window passes `1.0`) and a race parked
+  behind the menus draw `t = 1` exactly, with the setting on or off. A headless capture hands the setting over only
+  for `--draw-alpha` below `1.0`, so no capture without it moves.
+- **It enters no state.** The flag lives on `RaceView`; `the_setting_leaves_the_simulation_alone`
+  (`crates/raceplay/src/tests/between_ticks/extrapolation.rs`) holds the state hash equal across thirty ticks drawn
+  at alpha `0.5` with the setting on and off, and nothing here is in a replay, a net message or a bench or record key.
+- **The cost** is the same blend with `t > 1`: one model matrix and one view per frame. Frame-phases on the
+  Steam Deck (the recipe in the thread this came from) is owed by the maintainer; it is a handful of blends.
+
+Evidence (Pulse PSP first circuit, EU disc, autopilot, 960x540, `--ticks 700 --draw-alpha A`, the same settings
+file but for `[graphics] low_latency_motion`): at `A = 1.0` the capture hashes identically on and off on Pulse PSP,
+Pure, Pulse PS2 and HD (internal view too on Pulse PSP). The mean absolute pixel difference from the real tick 701
+(`--ticks 701`) of the frame drawn at `A = 0.5` after tick 700 is 12.4 off and 6.6 on for Pulse PSP, 19.6 off and
+10.2 on for Pure: the extrapolated frame is the nearer to the next tick, where the interpolated one is half a tick
+behind the one before. 2048 and Omega are Vita and PS4 packages with encrypted contents, so no capture was taken there; they
+share the code path (nothing in the draw is per title).
+Unit tests (same file): a sweep past one carries the motion on, rigid and sheared; the local craft and its camera
+sit `1.25` of the way along at alpha `0.25` while a remote craft is at `0.25`; a wall-impact tick and a craft-contact
+tick are drawn at the tick at every alpha (reverting `note_seat_tick` turns both red) and the next clean tick extrapolates
+again; a split race draws between the ticks (dropping the one-view gate turns it red).
 
 ## A view that is not a rotation
 
@@ -221,7 +286,11 @@ alpha `1.0` the accessor returned the tick's body position bit for bit.
 
 - **Interpolation, one tick late.** Drawing between the last two ticks shows
   the state up to one tick (16.7 ms) behind the newest. Extrapolating past the
-  newest tick avoids the latency but overshoots a wall hit by up to a tick.
+  newest tick avoids the latency but overshoots a wall hit by up to a tick:
+  the local craft and camera do it behind an off-by-default setting, and not
+  across a tick that struck the craft ("Drawn past the tick"). A craft that
+  is about to hit a wall is still drawn up to a tick into it on the frames
+  before the tick that lands the hit: nothing can know the hit is coming.
 - **Slerp, not nlerp.** A handful of matrices a frame; slerp keeps the angular
   speed even across the tick.
 - **The shadow hulls lerp between two ticks' projections** rather than projecting from the
