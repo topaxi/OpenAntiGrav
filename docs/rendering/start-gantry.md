@@ -957,8 +957,9 @@ below); the HD-lineage board's digits are UV keys in its `.vex`, read since `ome
 `scripts/rpcs3_hd_field.py::gantry_seconds`, and `oag-game --gantry-seconds` pins the race manager's board with it; the pair script passes it, and the capture waits for the RSX to
 present before the grab (the screenshot was 0.1 to 0.3 s older than RAM). (2) the **gap where both are bright** was the glow mask: the card's program ends `MOV H0.w, {1}` (read
 live on Metropia: `tex0 * (glow.a + glow.rgb * light)`, draws 96, 101 and 106), so the original's board blooms from a mask of 1 that ours did not write, and ours' pre-bloom colour was already
-the original's. With the mask wired and the phase pinned Metropia's `GO` reads bright white with the original's halo. **Still open:** the side boards' advert card (ours shows `FX-350`, the
-original's are plain teal in that frame) and `cf_vex_billboard`'s multiply-by-the-card shape (rcsmaterial.md).
+the original's. With the mask wired and the phase pinned Metropia's `GO` reads bright white with the original's halo. **Closed 2026-12-01:** the side boards' advert card
+(ours showed `FX-350`, the original's are plain teal in that frame) is the logo layer's fade, [below](#the-fx-350-cards-logo-fades-out-2026-12-01-hd-chenghou-hoardings-confidence-92).
+**Still open:** `cf_vex_billboard`'s multiply-by-the-card shape (rcsmaterial.md).
 
 ## Wipeout HD: the gantry is a card, and the mode picks the file (2026-10-08, `hd-gantry`)
 
@@ -3015,3 +3016,60 @@ grabs; a re-grab through `rpcs3_hd_field.gantry_seconds` (as
 
 Omega and 2048: **not checkable** for the hold law here; it is read off HD's
 `RaceManager_Update`, and neither executable's race manager was read for it.
+
+## The FX-350 card's logo fades out (2026-12-01, `hd-chenghou-hoardings`, confidence 92)
+
+**What a player sees.** The side boards beside the HD start gantry (the circuit's `billboard7`
+quads, slot 7's `fx350.vex` card) showed the "FX-350 / Official A-G Racing League" logo for the
+whole 4.5 s loop in ours; in the original the logo flies in, holds and fades away, so the end of
+each loop is the plain teal board.
+
+**The law.** The logo layer's material is `cf_fx350` (blended `SrcAlpha`/`OneMinusSrcAlpha`), and
+its card program (`data/materials/billboards/cf_fx350.rcsmaterial`, fragment block `@0x310`) is
+
+```text
+TEX H0, uv unit0
+MUL H0.xyz, H0, constantAmbientColour        taken as {1, 1, 1}
+MUL H0.w,   H0, Constant1                    alpha = tex.a * Constant1
+```
+
+`fx350.rcsmodel` authors `Constant1` as 0 and its curve (duration 4.5 s) drives it with the
+third channel ([billboards.md](../ghidra/functions/ps3-hdfury-eu/billboards.md), "The channel a
+descriptor reads"): **1.0 to 3.3 s, 0.9 at 3.4, 0.6 at 3.5, 0.3 at 3.6, 0.0 from 3.7 s to the end**.
+The card's clock is the scenery clock (billboards.md, "Every billboard slot but the gantry runs on
+the scenery clock").
+
+`constantAmbientColour` is **taken as `{1, 1, 1}`, not read for this material**: the card passes measured
+([above](#hd-every-card-is-unlit-a-pose-matched-final-lap-pair-and-the-finish-2026-10-18-hd-cards-unlit)) are a
+campaign race, whose slot 7 is `Blitzed_board` rather than `fx350`. Chenghou's right board, mean RGB
+`29.4 90.9 100.8` in ours against `25.5 89.1 99.8`, agrees within 4 levels.
+
+**The originals show it.** Phase is the pair's `world_clock_offset_s + race_clock_s` mod 4.5, as
+read from RAM: Ubermall (0.81) and the Amphiseum (0.80) show the mark flying in, Tech de Ra (3.50)
+logo and text, Sebenco Climb (3.66) the same barely visible, and Vineta K (3.81), Metropia (4.05),
+Anulpha Pass (4.19) and Chenghou Project (4.29) a plain board.
+
+**Wired.** `oag_mesh::mesh::rcs::layer_opacity` gives each `cf_fx350` slot whose curve carries
+`Constant1` an `AnimTrack::Param` row and a glow-table entry of mode 35
+(`PROGRAM_LAYER_OPACITY`); `mesh.wesl` multiplies the row's value into the colour alpha. The
+gantry's own embedded `fx350` art is another material
+(`simpletextureandtexturealphauvoffsetscale`) and is untouched. Test:
+`adverts::tests::hd_cards_draw_something_into_their_targets` (logo whole at 3.0 s, faint at 3.6,
+the card equal to the plain board at 4.0).
+
+**Compare pairs** (13 HD race pairs, the same inputs, base build against this one): none worse than
+the re-render noise (at most 0.01 mean grey), eight better. Mean grey over each frame: Sol 2 3.47 to
+3.09, Vineta K 2.59 to 2.47, Anulpha Pass 4.97 to 4.87, Chenghou 2.05 to 1.94, Sebenco 3.93 to
+3.87, Moa Therma 2.62 to 2.57. On the pixels that changed, the mean grey difference to the original
+fell on every pair that moved (Sol 2 17.8 to 2.4, Vineta K 13.2 to 1.5, Anulpha 14.1 to 1.5,
+Chenghou 15.0 to 4.6). Chenghou's right board `1332,320 243x100`: 6.86 to 2.31 (RMSE 0.056 to
+0.013); its left board `590,320 220x100`, which has foliage in front, 12.12 to 10.14, and
+foliage-free `690,330 120x90` 4.81 to 2.63. A phase inside the 3.4 to 3.7 s fade also carries the
+0 to 3 tick presented lag.
+
+**2048 and Omega: checked, differs.** Both ship `HD_Adverts/321Go/fx350.vex` and its
+`.rcsmodel`, but the logo layer there is `cf_fx350_noalpha`, whose `.rcsmaterial` declares no
+`Constant1` (it declares `uvOffset`, `uvScale`, `constantAmbientColour` and fog), and the model
+records author only `uvOffset` and `uvScale`. Whether their logo fades by another route is not
+read. The gate (shader `cf_fx350`, a `Constant1` channel) matches nothing on either.
+

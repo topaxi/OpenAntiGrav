@@ -189,7 +189,11 @@ fn distinct_colours(rgba: &[u8]) -> usize {
 /// Then draws them again at the first reading: each card's uniforms were written once,
 /// on the first draw, and a card drawn without its write is the picture it drew with
 /// it, byte for byte.
-fn drawn_cards(source: &str, tag: &str) -> Option<Vec<(u32, usize)>> {
+fn drawn_cards(
+    source: &str,
+    tag: &str,
+    check: impl FnOnce(&wgpu::Device, &wgpu::Queue, &Cards),
+) -> Option<Vec<(u32, usize)>> {
     let image = oag_testdata::image(source)?;
     let instance = wgpu::Instance::default();
     let adapter = oag_gpu::test_adapter::request(&instance)?;
@@ -206,6 +210,7 @@ fn drawn_cards(source: &str, tag: &str) -> Option<Vec<(u32, usize)>> {
     .expect("loading the race");
     let cards = Cards::new(&device, &queue, loaded.billboards.adverts, Anisotropy::Off)
         .expect("building the cards");
+    check(&device, &queue, &cards);
     let mut counts = Vec::new();
     let times: Vec<f32> = std::env::var("OAG_ADVERT_TIMES")
         .map(|v| v.split(',').filter_map(|t| t.parse().ok()).collect())
@@ -267,7 +272,7 @@ fn assert_every_slot_shows_a_picture(counts: &[(u32, usize)]) {
 #[test]
 #[ignore = "needs data/images/pulse-psp-usa.chd and a GPU"]
 fn pulse_psp_cards_draw_something_into_their_targets() {
-    let Some(counts) = drawn_cards("data/images/pulse-psp-usa.chd", "psp") else {
+    let Some(counts) = drawn_cards("data/images/pulse-psp-usa.chd", "psp", |_, _, _| {}) else {
         return;
     };
     println!("{counts:?}");
@@ -278,7 +283,7 @@ fn pulse_psp_cards_draw_something_into_their_targets() {
 #[test]
 #[ignore = "needs data/images/pulse-ps2-eu.chd and a GPU"]
 fn pulse_ps2_cards_draw_something_into_their_targets() {
-    let Some(counts) = drawn_cards("data/images/pulse-ps2-eu.chd", "ps2") else {
+    let Some(counts) = drawn_cards("data/images/pulse-ps2-eu.chd", "ps2", |_, _, _| {}) else {
         return;
     };
     println!("{counts:?}");
@@ -289,12 +294,49 @@ fn pulse_ps2_cards_draw_something_into_their_targets() {
 #[test]
 #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU"]
 fn hd_cards_draw_something_into_their_targets() {
-    let Some(counts) = drawn_cards("data/images/hdfury-ps3-eu-dec.iso", "hd") else {
+    let Some(counts) = drawn_cards(
+        "data/images/hdfury-ps3-eu-dec.iso",
+        "hd",
+        check_the_fx350_logo_fades_out,
+    ) else {
         return;
     };
     println!("{counts:?}");
     assert!(!counts.is_empty(), "no card was built");
     assert_every_slot_shows_a_picture(&counts);
+}
+
+/// HD's FX-350 card (slot 7) fades its logo layer out by its curve's `Constant1` channel
+/// (`docs/rendering/start-gantry.md`, "The FX-350 card's logo fades out"): whole at 3.0 s
+/// of the 4.5 s loop, faint at 3.6 s, gone at 4.0 s, where the card is the plain board it
+/// is at 0.0 s, before the logo flies in.
+fn check_the_fx350_logo_fades_out(device: &wgpu::Device, queue: &wgpu::Queue, cards: &Cards) {
+    let slot7 = |seconds: f32| {
+        cards
+            .read_back(device, queue, seconds)
+            .into_iter()
+            .find(|&(slot, ..)| slot == 7)
+            .expect("HD draws slot 7's card")
+            .2
+    };
+    let plain = slot7(0.0);
+    // The summed red, green and blue distance from the plain board.
+    let from_plain = |seconds: f32| -> u64 {
+        slot7(seconds)
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(plain.as_chunks::<4>().0)
+            .map(|(a, b)| (0..3).map(|i| u64::from(a[i].abs_diff(b[i]))).sum::<u64>())
+            .sum()
+    };
+    let (whole, faint, gone) = (from_plain(3.0), from_plain(3.6), from_plain(4.0));
+    assert!(whole > 100_000, "no logo to fade: {whole} at 3.0 s");
+    assert!(
+        faint > 0 && faint * 2 < whole,
+        "the logo is not faint at 3.6 s: {faint} against {whole} at 3.0 s"
+    );
+    assert_eq!(gone, 0, "the logo is still on the board at 4.0 s");
 }
 
 /// The served placeholder vertices of `source`'s default circuit, as `(slot, v)`.
