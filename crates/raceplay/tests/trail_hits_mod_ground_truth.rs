@@ -22,6 +22,7 @@ const PS2: &str = "data/images/pulse-ps2-eu.chd";
 const PURE: &str = "data/images/pure-psp-eu.chd";
 const HD: &str = "data/images/hdfury-ps3-eu-dec.iso";
 const VITA: &str = "data/extracted/vita/PCSF00007";
+const OMEGA: &str = "data/extracted/ps4";
 
 /// What the mod's takeover says in the loader report, whichever trigger.
 const TAKEOVER: &str = "mod oag.trail-hits: effect trail-hit";
@@ -236,8 +237,8 @@ fn pure_plays_the_mods_sparks_in_its_ribbons_hue() {
     assert_hue(&loaded, Trigger::TrailHitship, PSP_RIBBON);
 }
 
-/// A mod of another author, taking HD's classic burst and 2048's Fury one over, tinted by the
-/// trail. Held in memory: nothing of it ships.
+/// A mod of another author, taking HD's classic burst and 2048's and Omega's Fury one over,
+/// tinted by the trail. Held in memory: nothing of it ships.
 fn third_party() -> EnabledMod {
     const FILE: &str = r##"toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/effect.tosd", version = "1.0.0" }
 
@@ -260,11 +261,12 @@ version = "1.0.0"
 authors = ["x"]
 license = "MIT"
 description = "d"
-titles = ["wipeout-hd", "wipeout-2048"]
+titles = ["wipeout-hd", "wipeout-2048", "wipeout-omega-collection"]
 [effects]
 theirs = { file = "fx/theirs.toml", as = [
     { trigger = "trail-hitship", title = "wipeout-hd" },
     { trigger = "trail-hitship-red", title = "wipeout-2048" },
+    { trigger = "trail-hitship-red", title = "wipeout-omega-collection" },
 ] }
 "#,
         &|_| true,
@@ -321,6 +323,22 @@ fn another_mod_can_replace_2048s_fury_burst_and_a_red_trail_gives_red_sparks() {
     for got in hues(&loaded, Trigger::TrailHitshipRed) {
         assert!(
             got[0] > 0.6 && got[0] > got[1] && got[0] > got[2],
+            "a red trail, got {got:?}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs data/extracted/ps4"]
+fn another_mod_can_replace_omegas_fury_burst() {
+    let Some(loaded) = load(OMEGA, Some(third_party())) else {
+        return;
+    };
+    assert!(loaded.view.handles.is_lent(Trigger::TrailHitshipRed));
+    assert!(plays_theirs(&loaded, Trigger::TrailHitshipRed));
+    for got in hues(&loaded, Trigger::TrailHitshipRed) {
+        assert!(
+            got[0] > got[1] && got[0] > got[2],
             "a red trail, got {got:?}"
         );
     }
