@@ -379,18 +379,14 @@ fn the_shield_readout_drops_the_percent_on_a_title_that_measures_none() {
     );
 }
 
-/// **Drawn nothing, not the caption fallback.** `HUD_pickups.xml`'s
-/// `PickupDamageTxt`/`PickupAbsorbTxt` (idstring `MSC_DAMAGE`/`MSC_ABSORB`) and
-/// the numbers beside them fell through `text_for`'s catch-all before this,
-/// which draws any idstring-bearing widget as a static caption - so an
-/// undamaged HD race drew `DAMAGE`/`Absorb` with nothing under them, which
-/// `talons-matched/00.png` and `01.png` (full shield, no recent hit) do not
-/// show at all. `03.png` (after a hit) shows both with real numbers, but
-/// nothing in this build tracks a recent hit's damage/absorb total yet - see
-/// `docs/formats/hd-hud.md` - so this stays `None` outright rather than a
-/// half-wired gate.
+/// **Drawn nothing with nothing held, not the caption fallback.** `HUD_pickups.xml`'s
+/// `PickupDamageTxt`/`PickupAbsorbTxt` (idstring `MSC_DAMAGE`/`MSC_ABSORB`) and the numbers
+/// beside them fell through `text_for`'s catch-all, which draws any idstring-bearing widget as a
+/// static caption, so an empty slot drew `DAMAGE`/`Absorb` with nothing under them, which
+/// `talons-matched/00.png` and `01.png` do not show. A held weapon lights them through
+/// `pickup_figures::text`, ahead of `text_for`.
 #[test]
-fn pickup_damage_and_absorb_draw_nothing_without_a_tracked_hit() {
+fn pickup_damage_and_absorb_draw_nothing_with_nothing_held() {
     let strings = strings();
     for name in [
         "PickupDamageTxt",
@@ -415,9 +411,55 @@ fn pickup_damage_and_absorb_draw_nothing_without_a_tracked_hit() {
                 crate::Precision::Tenths
             ),
             None,
-            "{name} should draw nothing without a tracked recent-hit value"
+            "{name} should draw nothing with nothing held"
+        );
+        assert_eq!(
+            crate::pickup_figures::text(oag_hd::hud::ART, &Readout::blank(), label, &strings),
+            None,
+            "{name}: an empty slot lights nothing on HD"
         );
     }
+}
+
+/// A held Rocket on a craft with a pool of 140 prints `10` and `14` on HD (`absorb 20 * 100 /
+/// 140`, truncated), the two captions with them; Omega's art prints nothing; a zero pool does
+/// not divide.
+#[test]
+fn a_held_weapon_prints_damage_and_its_absorb_share_on_hd() {
+    let strings = strings();
+    let text = |art: &oag_title::HudArt, readout: &Readout, name: &str| {
+        let layout = Layout::from_xml(&format!(
+            r#"<Screen><Text name="{name}"><Values idstring="MSC_DAMAGE" font="HUDSmall" x="0" y="0"/></Text></Screen>"#
+        ));
+        crate::pickup_figures::text(art, readout, &layout.labels[0], &strings)
+    };
+    let held = Readout {
+        pickup: Some(oag_tables::weapons::Weapon::Rocket),
+        pickup_figures: Some(crate::PickupFigures {
+            damage: 10.0,
+            absorb: 20.0,
+        }),
+        shield_max: 140.0,
+        ..Readout::blank()
+    };
+    assert_eq!(
+        text(oag_hd::hud::ART, &held, "PickupDamage").as_deref(),
+        Some("10")
+    );
+    assert_eq!(
+        text(oag_hd::hud::ART, &held, "PickupAbsorb").as_deref(),
+        Some("14")
+    );
+    assert!(text(oag_hd::hud::ART, &held, "PickupDamageTxt").is_some());
+    assert_eq!(text(oag_omega::hud::ART, &held, "PickupAbsorb"), None);
+    let no_pool = Readout {
+        shield_max: 0.0,
+        ..held
+    };
+    assert_eq!(
+        text(oag_hd::hud::ART, &no_pool, "PickupAbsorb").as_deref(),
+        Some("0")
+    );
 }
 
 /// **A second `POS` never draws.** `HUD_positions.xml` carries two widgets

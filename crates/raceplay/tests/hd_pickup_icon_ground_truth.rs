@@ -212,3 +212,78 @@ fn a_held_rocket_draws_its_own_icon_sprite_on_a_real_race() {
         frame.sprites
     );
 }
+
+/// A race on Easy with Feisar (shield pool 140), a weapon in the slot, one tick run: the
+/// text `oag_hud::draw_list` draws.
+fn pills_with(weapon: Option<Weapon>, team: &str) -> Vec<String> {
+    let Some(image) = image() else {
+        return Vec::new();
+    };
+    let loaded = race::load(&race::Options {
+        source: image.display().to_string(),
+        class: "VENOM".to_string(),
+        mode: oag_race::Mode::SingleRace,
+        team: Some(team.to_string()),
+        skill_level: Some(0),
+        ..race::Options::default()
+    })
+    .expect("loading the race");
+    let context = loaded.hud.context().expect("HD's arcade layout parses");
+    let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    race.core.sim.world.ships[0].pickup.weapon = weapon;
+    race.tick(&PlayerInputs::none());
+    let frame = oag_hud::draw_list(&context, &race.readout());
+    [&frame.hud_text, &frame.small_text, &frame.default_text]
+        .into_iter()
+        .flatten()
+        .filter_map(|draw| match draw.unstretched() {
+            oag_ui::frontend::Draw::Text { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// HD lights the `DAMAGE` and `Absorb` pills while a weapon is held: the weapon's `damage`
+/// and its `absorb` as a percent of the craft's shield pool (`docs/formats/hd-hud.md`, "The
+/// DAMAGE and Absorb pills while a weapon is held"). The original on Easy, Feisar (pool 140),
+/// read Rocket `10`/`14` and Turbo `0`/`17`; empty slot, no figures, no captions.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_held_weapon_prints_its_damage_and_absorb_share_in_the_pills() {
+    if image().is_none() {
+        return;
+    }
+    let has = |texts: &[String], word: &str| texts.iter().any(|t| t == word);
+    let rocket = pills_with(Some(Weapon::Rocket), "feisar");
+    let turbo = pills_with(Some(Weapon::Turbo), "feisar");
+    let empty = pills_with(None, "feisar");
+    for (texts, held, damage, absorb) in [
+        (&rocket, "Rocket", "10", "14"),
+        (&turbo, "Turbo", "0", "17"),
+    ] {
+        assert!(
+            has(texts, damage) && has(texts, absorb),
+            "{held} held: {damage} and {absorb} expected in {texts:?}"
+        );
+        assert!(
+            has(texts, "Damage") && has(texts, "Absorb"),
+            "{held} held: both captions light: {texts:?}"
+        );
+    }
+    assert!(
+        !has(&empty, "Damage") && !has(&empty, "Absorb") && !has(&empty, "14"),
+        "an empty slot lights nothing: {empty:?}"
+    );
+    // The LeachBeam's own figure is unread, so its pills stay dark.
+    let leach = pills_with(Some(Weapon::LeachBeam), "feisar");
+    assert!(
+        !has(&leach, "Damage") && !has(&leach, "Absorb"),
+        "a held LeachBeam draws no figures: {leach:?}"
+    );
+    // A craft with a bigger pool pays a smaller share of the same absorb: Triakis on Easy is 150.
+    let triakis = pills_with(Some(Weapon::Rocket), "triakis");
+    assert!(
+        has(&triakis, "13"),
+        "20 * 100 / 150 truncates to 13: {triakis:?}"
+    );
+}
