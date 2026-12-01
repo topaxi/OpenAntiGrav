@@ -98,37 +98,37 @@ fn an_omega_quake_lifts_the_road_and_carries_the_camera_and_hull() {
     }
 }
 
-/// MODERN QUAKE is drawn only. Off, a Pulse or Pure race has no marked vertex and
+/// QUAKE LIFTS SHIPS is drawn only. Off, a Pulse or Pure race has no marked vertex and
 /// keeps Pulse's ripple; on, the circuit's own road spans are marked, the camera and
 /// hull ride the wave, and the simulation is bit for bit the one with it off.
-/// Reverting the `dress_modern` call in `load()` turns these red.
+/// Reverting the `dress_quake_fx` call in `load()` turns these red.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
-fn modern_quake_is_drawn_only_on_pulse() {
-    modern_quake_on_and_off("Pulse", "pulse-psp-usa.chd", true);
+fn quake_fx_is_drawn_only_on_pulse() {
+    quake_fx_on_and_off("Pulse", "pulse-psp-usa.chd", true);
 }
 
 #[test]
 #[ignore = "needs a disc image in data/images/"]
-fn modern_quake_is_drawn_only_on_pulse_ps2() {
-    modern_quake_on_and_off("Pulse PS2", "pulse-ps2-eu.chd", true);
+fn quake_fx_is_drawn_only_on_pulse_ps2() {
+    quake_fx_on_and_off("Pulse PS2", "pulse-ps2-eu.chd", true);
 }
 
 #[test]
 #[ignore = "needs a disc image in data/images/"]
-fn modern_quake_is_drawn_only_on_pure() {
-    modern_quake_on_and_off("Pure", "pure-psp-usa.chd", false);
+fn quake_fx_is_drawn_only_on_pure() {
+    quake_fx_on_and_off("Pure", "pure-psp-usa.chd", false);
 }
 
-fn modern_quake_on_and_off(label: &str, image: &str, ripples: bool) {
+fn quake_fx_on_and_off(label: &str, image: &str, ripples: bool) {
     let Some(path) = oag_testdata::image(image) else {
         return;
     };
-    let load = |modern_quake: bool| {
+    let load = |quake_fx: bool| {
         race::load(&race::Options {
             source: path.display().to_string(),
             mode: oag_race::Mode::SingleRace,
-            modern_quake,
+            quake_fx,
             ..race::Options::default()
         })
         .expect("loading the race")
@@ -213,6 +213,8 @@ fn the_simulation_does_not_notice(label: &str, mut off: race::Race, mut on: race
         ));
     }
     let mut apart = 0.0f32;
+    let mut hd_height = 0.0f32;
+    let mut taller = 0.0f32;
     for tick in 0..120 {
         off.tick(&PlayerInputs::none());
         on.tick(&PlayerInputs::none());
@@ -227,8 +229,31 @@ fn the_simulation_does_not_notice(label: &str, mut off: race::Race, mut on: race
             "{label}: tick {tick} height"
         );
         let drawn = |race: &race::Race| race.ship_model_matrix().w_axis.truncate();
-        apart = apart.max((drawn(&on) - drawn(&off)).length());
+        let ridden = (drawn(&on) - drawn(&off)).length();
+        apart = apart.max(ridden);
+        // HD's law over the same wave, kept here beside the view's own: the drawn ride is
+        // `QUAKE_FX_HEIGHT_SCALE` times it.
+        let sim = &on.core.sim;
+        let length = sim.course().map_or(0.0, |c| c.length());
+        let ship = &sim.world.ships[0];
+        let raw = match (sim.world.quake, ship.standing.progress) {
+            (Some(wave), Some(progress)) => wave.raw_rise(progress, length),
+            _ => 0.0,
+        };
+        let cap = sim
+            .world
+            .quake
+            .map_or(0.0, |w| oag_weapons::projectile::quake::amplitude(w.age));
+        hd_height = oag_weapons::projectile::quake::rise_lift(hd_height, raw, cap, sim.dt());
+        if hd_height > 4.0 {
+            taller = taller.max(ridden / hd_height);
+            assert!(
+                (ridden - hd_height).abs() < 0.02 * hd_height,
+                "{label}: tick {tick}: drawn ride {ridden} against HD's {hd_height}"
+            );
+        }
     }
+    assert!(taller > 0.0, "{label}: HD's lift never rose past 4 units");
     println!("{label}: the drawn hull rode {apart:.2} apart");
     assert!(
         apart > 8.0,

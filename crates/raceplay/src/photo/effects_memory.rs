@@ -58,7 +58,7 @@ sort_fields! {
         rocket_smoke, missile_smoke, wingtip,
         plasma_blasts, bomb_blasts, hd_bomb_blasts, hd_missile_blasts, hd_missile_streaks,
         disruptor_halos, disruptor_craft, screen_flash, craft_flashes, zone_end, ship_debris,
-        wreck_fx, absorb_bursts, absorb_started, absorb_overlay, absorb_shell, modern_quake,
+        wreck_fx, absorb_bursts, absorb_started, absorb_overlay, absorb_shell, quake_fx,
     ],
     live: [
         camera_view, camera, camera_jumps, transit_seats, poses, correction, correction_smoothing,

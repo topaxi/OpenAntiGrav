@@ -17,7 +17,7 @@ pub(crate) use cannon::{CannonAssets, CannonDraw};
 pub(crate) use flares::*;
 pub(crate) use flash::flash_for;
 #[cfg(feature = "view")]
-pub(crate) use quake::{ModernQuake, ridden_view};
+pub(crate) use quake::{QuakeFx, ridden_view};
 
 use super::*;
 

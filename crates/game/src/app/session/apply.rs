@@ -859,10 +859,10 @@ impl Session {
                     return;
                 }
             },
-            // Read when a race loads (`race::Options::modern_quake`), so the next race.
-            "graphics.modern_quake" => match text.as_str() {
-                "on" => self.settings.graphics.modern_quake = true,
-                "off" => self.settings.graphics.modern_quake = false,
+            // Read when a race loads (`race::Options::quake_fx`), so the next race.
+            "graphics.quake_fx" => match text.as_str() {
+                "on" => self.settings.graphics.quake_fx = true,
+                "off" => self.settings.graphics.quake_fx = false,
                 _ => {
                     warn!("ignoring {setting} = {text:?}: expected on or off");
                     return;
