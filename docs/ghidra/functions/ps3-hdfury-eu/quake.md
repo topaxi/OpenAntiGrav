@@ -121,8 +121,8 @@ frames read at the HUD clock, the wave leaving a craft that stands on the grid.
   views and the cockpit eye are moved by it along the craft's up. The road and fire sit on the
   same line, the launch lead ahead of the wave. Ground truth, over every tick of a wave from 150
   units back:
-  [`quake_ride_ground_truth.rs`](../../../../crates/raceplay/tests/quake_ride_ground_truth.rs)
-  (eye at least 1.6 and hull origin at least 0.9 above the lifted road; before, `-3.4` and `-6.7`).
+  [`quake_orientation_ground_truth.rs`](../../../../crates/raceplay/tests/quake_orientation_ground_truth.rs)
+  (eye at least 1.5 and hull origin at least 0.9 above the lifted road; before, `-3.4` and `-6.7`).
   **Ours differs:** `d` is course distance with no test of the road's width; **the hull stays
   drawn** at the top of the lift, where the original stops drawing it.
 
@@ -319,8 +319,11 @@ tick (90 for the hit and the sink):
   lists no `Effects::extents`.
 - **2048: checked, applies, not wired.** The Vita executable names `wo.VBE.StaticQuake` 547 times
   (one per material variant), the same vertex class under another prefix.
-- **The lift's law on Omega and 2048: not checked.** Neither executable's per-craft lift was
-  read. Both run Pulse's law, not this one, because their road is not lifted here yet and a riding
-  hull would hop over a flat road.
+- **The ride on Omega and 2048: checked, applies, not wired** (2026-12-01). Both originals ship
+  the lifting vertex program (the two bullets above), but ours lifts neither road: only the PS3
+  builder (`oag_mesh::mesh::rcs`) fills `material_quake`, and `rcs/psp2.rs` writes `quake: 0.0`.
+  A temporary print in `material_setup` fired for HD (99 of Talon's Junction's 442 materials
+  flagged) and never for a 2048 or an Omega race. Their per-craft law is **unread** in either
+  executable. Both stay on Pulse's law: a riding hull over a flat road would be a hop.
 - **Pulse and Pure**: unchanged; Pulse moves its road on the CPU
   (`oag_render::ripple`), Pure has no road lift.
