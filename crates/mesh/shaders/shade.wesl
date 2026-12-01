@@ -1253,6 +1253,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         emissive_add = decode(material_sample(MATERIAL_PAD_MASK, glow_uv).rgb) * glow_tint_offset.rgb
             * first.a * (1.0 - zone_program);
     }
+    // **HD's laser-rail caps** (mode 39, `oag_mesh::mesh::rcs::cap_scroll`): the glow on the third
+    // binding, read at the second coordinate set scrolled in `v` by `scale * time`, gated by the
+    // diffuse alpha. The Zone variants declare no glow sampler.
+    if glow_program > 38.5 && glow_program < 39.5 {
+        let cap_uv = in.lightmap_texcoord.zw + vec2<f32>(0.0, row_scale.x * scene.time.x);
+        emissive_add = decode(material_sample(MATERIAL_PAD_MASK, cap_uv).rgb) * first.a * (1.0 - zone_program);
+    }
     // **2048's `fc10_Lambert_2UV_Emissive`** (mode 19, `mesh::rcs::psp2::emissive_add`): `D.a * R^2`
     // after the light, `R` the third binding (`ReflectMap`) at `0.5 + 0.5 * reflect(-V, N).xy`.
     if glow_program > 18.5 && glow_program < 19.5 {

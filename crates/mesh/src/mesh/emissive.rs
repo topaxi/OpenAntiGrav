@@ -260,6 +260,11 @@ pub const PROGRAM_LAYER_OPACITY: f32 = 35.0;
 /// level and the specular lobe's. See `super::rcs::psp2::glass_reflect_opacity`.
 pub const PROGRAM_OMEGA_GLASS_FRESNEL: f32 = 37.0;
 
+/// [`Emissive::program`]'s mode for HD's `cf_laserrail_cap`: the third binding read at
+/// `uv2 + (0, scale * time)` and gated by the diffuse alpha, added after the light. See
+/// `super::rcs::cap_scroll`.
+pub const PROGRAM_CAP_SCROLL: f32 = 39.0;
+
 /// The second entry of an [`PROGRAM_ELECTRICITY`] material: tint `(PitchVolume, BassHit,
 /// TrebleHit)`, offset `PitchOffset`.
 pub const PROGRAM_ELECTRICITY_AUDIO: f32 = 26.0;

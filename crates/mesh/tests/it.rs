@@ -9,6 +9,7 @@
 //! `every_test_file_is_listed` below fails until it is.
 
 mod archive_cache;
+mod hd_cap_scroll_lit_path;
 mod hd_picture_tint_ground_truth;
 mod hd_sky_reflection_ground_truth;
 mod track_albedo;
