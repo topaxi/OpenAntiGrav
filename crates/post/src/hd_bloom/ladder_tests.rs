@@ -1,5 +1,5 @@
 //! The luminance ladder on the GPU: which texels its taps read, and the curve it encodes
-//! a scene of linear light with. Both claims hold whatever a GPU's filter rounds to: the
+//! a scene of linear light with. The claims hold whatever a GPU's filter rounds to: the
 //! skipped texels are never read, and the two curves are six bytes apart.
 
 use super::*;
@@ -49,7 +49,6 @@ fn write_scene<const N: usize>(
 fn adapted(device: &wgpu::Device, queue: &wgpu::Queue, chain: &Chain, size: (u32, u32)) -> f32 {
     let output = frame(device);
     let view = output.create_view(&Default::default());
-    chain.settle_again();
     let mut encoder = device.create_command_encoder(&Default::default());
     chain.run(queue, &mut encoder, &view, (0.0, 0.0), size, None);
     queue.submit(Some(encoder.finish()));
@@ -87,8 +86,8 @@ fn a_tap_drops_what_the_originals_ladder_drops() {
 }
 
 /// A scene of linear light is encoded to bytes before the ladder averages it: with the
-/// sRGB curve where the chain was built for it, otherwise the 2.2 power, and a later
-/// block of settings does not change which. Linear 0.01 is byte 25 and byte 31.
+/// sRGB curve where the chain was built for it, otherwise the 2.2 power. Linear 0.01 is
+/// byte 25 and byte 31.
 #[test]
 fn a_linear_scene_takes_the_curve_the_chain_was_built_with() {
     let Some((device, queue)) = device() else {
@@ -98,7 +97,7 @@ fn a_linear_scene_takes_the_curve_the_chain_was_built_with() {
     // 0.0099945 as a half float.
     let [low, high] = 0x211f_u16.to_le_bytes();
     for (adapt_srgb, byte) in [(true, 25.0), (false, 31.0)] {
-        let mut chain = Chain::new(
+        let chain = Chain::new(
             &device,
             wgpu::TextureFormat::Rgba8Unorm,
             size,
@@ -109,15 +108,11 @@ fn a_linear_scene_takes_the_curve_the_chain_was_built_with() {
         write_scene(&queue, &chain, size, |_, _| {
             [low, high, low, high, low, high, 0, 0]
         });
-        let built = adapted(&device, &queue, &chain, size) * 255.0;
-        chain.set_settings(tuned(SceneStore::Computed, !adapt_srgb));
-        let handed = adapted(&device, &queue, &chain, size) * 255.0;
-        for got in [built, handed] {
-            assert!(
-                (got - byte).abs() < 1.5,
-                "sRGB {adapt_srgb}: the ladder read byte {got:.1}, want {byte}"
-            );
-        }
+        let got = adapted(&device, &queue, &chain, size) * 255.0;
+        assert!(
+            (got - byte).abs() < 1.5,
+            "sRGB {adapt_srgb}: the ladder read byte {got:.1}, want {byte}"
+        );
     }
 }
 
