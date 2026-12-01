@@ -340,6 +340,28 @@ fn a_burst_the_title_authors_fires_every_tick() {
     }
 }
 
+/// A mod taking only the Fury trigger over thins that one and no other: a red trail's burst
+/// fires every other tick, a classic trail's keeps the title's own every-tick rate.
+#[test]
+fn the_rate_follows_the_trigger_a_mod_took() {
+    for (red, want) in [(1.0, [1, 1, 2, 2]), (0.0, [1, 2, 3, 4])] {
+        let mut race = race_with_a_trail();
+        let effect = || a_one_shot_burst(oag_title::engine_effects::TRAIL_HITSHIP_EFFECT);
+        race.view.handles.insert(Trigger::TrailHitship, effect());
+        race.view.handles = std::mem::take(&mut race.view.handles).lending(
+            Trigger::TrailHitshipRed,
+            Some(std::sync::Arc::new(effect())),
+        );
+        race.view.hd_trail_red = [red; oag_gameplay::MAX_SHIPS];
+        let mut played = Vec::new();
+        for _ in 0..4 {
+            place_and_step(&mut race, Vec3::new(-40.0, 0.0, 0.0));
+            played.push(race.view.stage.playing_count());
+        }
+        assert_eq!(played, want, "red {red}");
+    }
+}
+
 /// **Off is inert.** The same ribbon and the same craft, nothing lent: no latch, no burst.
 #[test]
 fn without_a_lent_burst_a_pulse_race_tests_and_plays_nothing() {
