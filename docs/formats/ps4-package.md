@@ -93,13 +93,28 @@ row's second word is an offset into it. Read on both Omega packages
 trophy list's own icon.
 `oag_disc::ps4_pkg::header::header_entry` reads one entry; the
 [title chooser](../ui/launcher.md) draws `pic0`, else `pic1`. An unpacked folder
-does not keep them, so for one the chooser looks for a base package on the
+does not keep them (the extraction is the package's file system, and they are
+header entries), so for one the chooser reads `sce_sys/pic0.png`, else
+`sce_sys/pic1.png`, at the root of the folder (`data/extracted/ps4/`, the one
+holding `omega-eu/`), and only without those looks for a base package on the
 search path whose `content_id` holds `WIPEOUTOMEGA`
 (`EP9000-CUSA05670_00-WIPEOUTOMEGA00EU` on this European one; no other region's
 id has been read, confidence 60 that it holds there).
 
+`just omega-art` (`oag-unpack omega-art [folder]`) writes the two header
+entries, byte for byte, to that `sce_sys/` from the base package and its
+sibling `.pkg` files; it is idempotent and only touches the player's own data
+folder. The folder can then be copied to another machine without its `.pkg`
+(`scripts/push-game-data.sh` sends the two PNGs with the `omega-eu` row). Run
+and read on the European base package, 2026-12-01: `pic0.png` 997106 bytes,
+`pic1.png` 21482 bytes, both 1920x1080 RGB, and the launcher's card drew the
+key art with no `.pkg` on any search root (confidence 90). The patch keeps
+neither picture, so one pair serves both folders.
+
 2048: *checked, differs*: the Vita keeps `sce_sys/pic0.png` as a file in the
-game's tree ([Vita packages](vita-package.md#system-art)).
+game's tree ([Vita packages](vita-package.md#system-art)), so an unpacked 2048
+folder needs no command; the Omega folder's `sce_sys/pic0.png` is the same
+relative name, placed by `just omega-art` (confidence 90).
 
 ## Census (2026-10-07)
 

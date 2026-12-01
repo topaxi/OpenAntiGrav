@@ -1,9 +1,11 @@
 //! A source's own system art: the picture the console shows for the game.
 //!
-//! Read at run time from the player's own files and never copied anywhere
-//! (`docs/ui/launcher.md`, "Where the art comes from", lists each location and
-//! the page that documents it). What is read depends on what the source *is*,
-//! not on which title it turns out to be:
+//! Read at run time from the player's own files and never copied into the
+//! project (`docs/ui/launcher.md`, "Where the art comes from", lists each
+//! location and the page that documents it); the one copy there is, a
+//! player-run command placing an Omega package's pictures beside the unpacked
+//! files ([`write_ps4_folder_art`]), stays in the player's own folder. What is
+//! read depends on what the source *is*, not on which title it turns out to be:
 //!
 //! | source | picture | logo drawn over it |
 //! | --- | --- | --- |
@@ -12,7 +14,7 @@
 //! | installed PSN folder | `PIC1.PNG` | `ICON0.PNG` |
 //! | Vita folder or `.vpk` | `sce_sys/pic0.png` | none |
 //! | PS4 `.pkg` | header entries `pic0.png`, `pic1.png` | none |
-//! | unpacked PS4 folder | the same, from the title's `.pkg` if one is still there | none |
+//! | unpacked PS4 folder | `sce_sys/pic0.png`, else `pic1.png`, at the folder's root; else the same out of the title's `.pkg` if one is still there | none |
 //!
 //! A PS2 disc has none of these, so its picture is put together from its title
 //! screen's own parts ([`title_screen`]). A file that will not decode counts as
@@ -112,12 +114,97 @@ fn directory(root: &Path, ps4_packages: impl FnOnce() -> Vec<PathBuf>) -> Option
         return one("pic1", pic1, logo);
     }
     if let Some(mark) = crate::title::ps4_folder_content_id(root) {
-        return ps4_packages()
+        let own = PS4_FOLDER_ART
             .iter()
-            .filter(|pkg| ps4_pkg::header::content_id(pkg).is_some_and(|id| id.contains(mark)))
+            .find_map(|(name, relative)| one(name, file(&root.join(relative)), None));
+        if own.is_some() {
+            return own;
+        }
+        return matching_packages(&ps4_packages(), mark)
+            .iter()
             .find_map(|pkg| ps4_package(pkg));
     }
     None
+}
+
+/// Where an unpacked PS4 folder keeps its own copy of the package's pictures,
+/// `pic0` before `pic1`, relative to the folder's root.
+const PS4_FOLDER_ART: [(&str, &str); 2] =
+    [("pic0", "sce_sys/pic0.png"), ("pic1", "sce_sys/pic1.png")];
+
+/// The packages among `candidates` whose content id holds `mark`.
+fn matching_packages(candidates: &[PathBuf], mark: &str) -> Vec<PathBuf> {
+    candidates
+        .iter()
+        .filter(|pkg| ps4_pkg::header::content_id(pkg).is_some_and(|id| id.contains(mark)))
+        .cloned()
+        .collect()
+}
+
+/// What [`write_ps4_folder_art`] did with one picture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Written {
+    /// The file was absent or held other bytes and now holds the package's.
+    Placed,
+    /// The file already held exactly these bytes.
+    Unchanged,
+}
+
+/// Places the pictures an Omega package keeps in its header (`pic0.png`,
+/// `pic1.png`) at `<root>/sce_sys/`, where [`read`] looks for an unpacked
+/// folder's own art before it looks for a `.pkg`.
+///
+/// `packages` are the candidate base packages ([`crate::source::ps4_base_packages`]);
+/// the ones with this title's content id are used, and a picture none keeps is
+/// left out. The bytes are written as the package holds them.
+///
+/// # Errors
+/// `root` is not an unpacked Omega folder, or a file cannot be written.
+pub fn write_ps4_folder_art(
+    root: &Path,
+    packages: &[PathBuf],
+) -> std::io::Result<Vec<(PathBuf, Written)>> {
+    let invalid = |why: String| std::io::Error::new(std::io::ErrorKind::InvalidInput, why);
+    let mark = crate::title::ps4_folder_content_id(root).ok_or_else(|| {
+        invalid(format!(
+            "{} is not an unpacked Omega folder",
+            root.display()
+        ))
+    })?;
+    let matching = matching_packages(packages, mark);
+    let mut sets: Vec<PathBuf> = Vec::new();
+    for pkg in &matching {
+        for member in ps4_pkg::set::siblings(pkg) {
+            if !sets.contains(&member) {
+                sets.push(member);
+            }
+        }
+    }
+    let mut done = Vec::new();
+    for ((_, relative), id) in PS4_FOLDER_ART
+        .iter()
+        .zip([header::PIC0_PNG, header::PIC1_PNG])
+    {
+        let Some(bytes) = sets
+            .iter()
+            .find_map(|package| header::header_entry(package, id))
+            .filter(|bytes| oag_texture::replacer::decode_png(bytes).is_some())
+        else {
+            continue;
+        };
+        let path = root.join(relative);
+        let state = if std::fs::read(&path).is_ok_and(|have| have == bytes) {
+            Written::Unchanged
+        } else {
+            if let Some(directory) = path.parent() {
+                std::fs::create_dir_all(directory)?;
+            }
+            oag_io::write_bytes(&path, &bytes)?;
+            Written::Placed
+        };
+        done.push((path, state));
+    }
+    Ok(done)
 }
 
 /// A PS4 package's picture, `pic0` before `pic1`, from whichever package of
@@ -191,3 +278,6 @@ fn decode(bytes: &[u8], what: &str) -> Option<Picture> {
         rgba: image.rgba,
     })
 }
+
+#[cfg(test)]
+mod tests;
