@@ -2,7 +2,7 @@
 status: re-first
 titles: [hd]
 updated: 2026-12-01
-summary: "HD DAMAGE/Absorb pills with a held weapon unwired; LeachBeam flash craft unread; dim Lap rows; DATA06 copies"
+summary: "HD DAMAGE/Absorb pills wired (caption case, 2048, LeachBeam open); LeachBeam flash craft unread; dim Lap rows; DATA06 copies"
 ---
 
 # HD/Fury's HUD draws, and three of Pulse's constants applied to every title were why it did not
@@ -122,13 +122,12 @@ not measured as a scale, only seen in a 2x crop. 2048 and Omega not captured.
 
 ## Open
 
-- **DAMAGE and Absorb pills with a held weapon (2026-12-01): ready to wire for the left number.** The original lights both with
-  a number while any weapon is held at full shield: left is the weapon's `damage` (Rocket 10, Turbo 0), right is `0.7 x absorb`
-  truncated, factor unread ([hd-hud.md](../../docs/formats/hd-hud.md#the-damage-and-absorb-pills-while-a-weapon-is-held-2026-12-01-hud-pickup-pairs)).
-  Ours draws empty pills (`oag_hud::draw`'s `text_for` returns `None`). Read the factor first (a Ghidra read of the
-  `+0x530`/`+0x534` writer, or a second craft with another shield pool).
-- **HD and Omega held-icon alpha**: the original's brightest icon pixels are 224 to 229 (HD) and about 242 (Omega) against
-  ours 255; the box is within 1 px ([pickups.md](../../docs/gameplay/pickups.md#pulse-hd-2048-and-omega-against-the-original-2026-12-01-hud-pickup-pairs)).
+- **DAMAGE and Absorb pills (wired 2026-12-01, `hud-held-pickup-prompt`)**: HD prints the held weapon's `damage` and `absorb * 100 / shield_max`
+  ([hd-hud.md](../../docs/formats/hd-hud.md), "The DAMAGE and Absorb pills while a weapon is held"). Open: the caption reads `Damage`
+  where the console reads `DAMAGE` (`DATA06`'s string wins on the console, `DATA02`'s on our first-hit archive order,
+  [hd-psn.md](../../docs/formats/hd-psn.md#open)); a second craft's figure is predicted (Triakis Easy: Rocket 13, Turbo 16), not captured;
+  the LeachBeam's figure is unread (HD's case at `0x0008f040`); 2048's twin applies and is not wired; Omega showed bare pills in one Time Trial.
+- **HD and Omega held-icon alpha** (read 2026-12-01): `Hud_UpdatePickupBar` writes the icon at full white at rest, so the original's 229 (HD) and about 242 (Omega) against ours 255 comes from elsewhere (icon texel or a HUD-wide opacity, unread); [hd-hud.md](../../docs/formats/hd-hud.md), "The DAMAGE and Absorb pills while a weapon is held". Next: the icon image's vertex colour in RPCS3 memory at rest.
 
 - **`ship+0x6958`** (the flash's other input) is set by
   `LeachBeamManager_Update_q` (`0x0013d7a8`) on `*(beam+0xc94c)`; which of the

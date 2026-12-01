@@ -152,8 +152,12 @@ pub(super) fn colour(cx: &Context<'_>, readout: &Readout, name: &str) -> Option<
             look.backdrop,
         )));
     }
-    // No recent-hit state exists to light the pills, so they are idle throughout.
-    if idle.hit_pills.contains(&name) || (name == idle.backdrop && readout.pickup.is_none()) {
+    // The pills light (the layout's white) with a held weapon's figures on a title that measured
+    // them, and are dim otherwise.
+    let lit = super::pickup_figures::lit(cx.art, readout).is_some();
+    if (idle.hit_pills.contains(&name) && !lit)
+        || (name == idle.backdrop && readout.pickup.is_none())
+    {
         return Some(argb_to_rgba(idle.argb));
     }
     None
