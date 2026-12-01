@@ -448,6 +448,11 @@ back byte-identical to the ones this table already names, which is the
 finding, not a broken repro - see that item for the saturation reading and
 what would tell the two apart.
 
+The untextured-looking `zoneBase*` surfaces draw the racing-circuit surface
+equation with the albedo dropped (craft excluded: `data/materials/ships/*` and
+`data/weapons/*` carry no Zone blocks). On the Moa Therma frame, saturated pixels
+outside the cyan band went from 50.4 % to 0.7 %, against the original's 3.4 %.
+
 ## Chunks a Zone race does not recolour (2026-11-16, `zone-pad-re`)
 
 **Not every chunk takes the Zone surface.** Every draw consumer of the

@@ -14,6 +14,8 @@ The weapon-drawable scene work landed (`docs/rendering/hd-unlit-programs.md`,
 
 ## Open
 
+- A held LeachBeam is reachable on RPCS3 (`rpcs3-hd-whiteout.py --leach`, about one shot in five holds); pair it
+  against ours with `--camera-view far`, or the strip alone with `--leach-path` at the dump's camera.
 - ~~**LeachBeam body.**~~ **Drawn since `hd-leach-draw`** (below). HD's beam is two `0x63d0`-byte strip objects at
   `LeachBeam+0x50`/`+0x6420` (`0x00115770`, constructors `0x001153c0`,
   `0x00115cc0`; 300 samples of `0x50` bytes, colour `0xffffff00`), built by
@@ -148,9 +150,4 @@ a dense path now gives a fixed strip, but on and off still differ by the forced 
 
 ## Next Steps
 
-3. ~~Get a held LeachBeam on RPCS3 with a rival in range~~ - done 2026-10-12 (`hd-leach-2`):
-   single player, `scripts/rpcs3-hd-weapon.py`'s grant inside `rpcs3-hd-whiteout.py --leach`,
-   placed 40 behind the nearest rival at its speed, 3-4 s settle, TRIANGLE held. About one shot
-   in five holds; split screen was not needed. Pair against ours with `--camera-view far` (the
-   profile's view) or, for the strip alone, `--leach-path` at the dump's own camera.
 4. The far-end brightness gap above (item 1 of the 2026-10-12 section).

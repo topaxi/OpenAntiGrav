@@ -628,7 +628,10 @@ At 1280x800 the offscreen frame is CPU-bound, and the mean frame's +0.061 ms is 
 that it does not show.
 
 Hypothesis, confidence 40: this is gfx-rs/wgpu#10319 moving barrier work from each write to the submit, which costs
-RADV a little more than it saves. Trunk carries far more than that PR, and the two were not separated. The S21's gain
+RADV a little more than it saves. Trunk carries far more than that PR, and the two were not separated. Separating
+them means running the #10319-only backport on 30.0.2 ([`docs/tools/android.md`](../tools/android.md),
+"gfx-rs/wgpu#10319 on 30.0.2: what one barrier buys") against plain 30.0.2 on the Deck and comparing `record_us` and
+`submit_us` over interleaved rounds. At under 1 % of the 90 Hz budget it blocks nothing. The S21's gain
 was in the present wait; here the windowed present phase is 0.03 to 0.08 ms shorter on trunk in all six pairs at
 1920x1080 and 3840x2160, and the frame does not move with it.
 

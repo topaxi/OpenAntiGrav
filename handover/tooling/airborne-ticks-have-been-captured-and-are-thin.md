@@ -74,12 +74,6 @@ ticks, `0.5` runs included - see
 - **The `-0.3` airborne weathervane is still open.** The drops were placed with
   velocity along the nose, so its yaw term is `0.16` rad/s² rms against a `0.23`
   rms yaw residual; the fit gives `-0.16` or `-0.37` depending on the constant.
-- ~~The measured airborne pitch residual on the 1595 crest.~~ **Closed
-  2026-10-20: a hover escape off a wall at 1594, not an air pitch law** (same
-  page, "The 1595 crest residual is a hover escape off a wall"). Ported; seeded at
-  1594 the nose stays within `1.5` mrad and the landing is the original's tick.
-  The `--reseed 60` run keeps its `32` mrad because it reaches 1594 with `+1.7`
-  units/s of vertical velocity from 1580-1584.
 - **2026-10-21 (`pulse-wall-escape-census`): the 1579 landing escape is closed; the
   two probes' escapes add.** `Ship_HoverTwoPoint` measures both heights off points cached
   before its loop, so the moves sum (`1.698` recorded, `1.691` summed, `1.221` the larger).
@@ -142,7 +136,3 @@ ticks, `0.5` runs included - see
   Race Campaign showed Grid 1 of 16 open. RaceBox Custom Race offers exactly
   `16_Track`, `03_Track` and `18_Track` (the three with no `<Unlock>`), moved with
   up/down. The nearer locked target is `10_Track` (`<Unlock Grid="Grid0">`).
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-**the old title was false, corrected 2026-09-07.** `talons-junction-clean-lap.csv` holds **31** non-grounded ticks over three events (8 with both probes off, longest event 14 ticks) and `talons-junction-autopilot.csv` another **34** - both on `16_Track`, both already committed. `head-pad*.csv` read `grounded 0` on all 110 of their rows, which is a constant column, not airborne data. They already paid for themselves: `crates/trace/tests/hover_contact_ground_truth.rs` uses them to show our contact test reproduces the whole `grounded` column, 2,976 of 2,976. What they **cannot** settle is more specific than "they are thin": `pitch_air` is a gain on an input axis and **no capture records a pitch axis at all** (`scripts/psp_trace_fields.py` has throttle/brake/steer/airbrakes and nothing else), so that one is blocked on locating the craft's pitch-input offset, not on reaching `13_Track`. The `-0.3` weathervane is blocked on a capture that **centres the stick** while airborne - which `16_Track` can give, no unlock needed - not on a longer jump. `grip_air` is genuinely excited (right airbrake pinned at 100 through 1602-1608, lateral velocity -9.3 to -4.7) but confounded by 1 rad/s of yaw across seven ticks: falsifiable off what exists, not fittable

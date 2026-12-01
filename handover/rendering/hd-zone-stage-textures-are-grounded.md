@@ -405,17 +405,6 @@ unblocks - see Next Steps below for what implementing it needs.
   [zone-visualiser.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-visualiser.md)
   and the section above. What is still unfound is one step further back: what
   *fills* the sixteen band floats at `g_sound_system + 0x24`.
-- ~~What writes the eight colour vec4s at `0x00c81460`/`0x00c81470`-`0x00c814d0`,
-  `zoneColourTint`'s own value among them.~~ **Found statically on
-  2026-08-31** (`Environment_UpdateStageBlend`, indexed `stvx` exactly as this
-  bullet predicted - twenty-fourth pass of
-  [zone-effectsettings-loader.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-effectsettings-loader.md)),
-  **and the one lane that stayed open, `zoneColourTint.w`'s sphere radius,
-  closed on 2026-09-15**: the same function advances `H[e].+0x08` by a
-  per-call speed that itself accelerates (`+0x10 += +0x14`), reset to `0.1f`
-  at every stage commit and capped at `20000`; `Transition start speed` and
-  `Transition acceleration` are those two fields' schema keys, unauthored on
-  disc, so the `.data` defaults `0.5f`/`0.1f` shipped. Thirtieth pass, 85.
 - ~~What fills the two-entry palette arrays at `0x00c81330`-`0x00c81350`.~~
   **Found and read live 2026-11-11**: seven arrays of runtime FP16 textures,
   rebuilt per stage commit by `Environment_BuildAnisoPalette` (`0x003d9970`), and
@@ -465,22 +454,6 @@ unblocks - see Next Steps below for what implementing it needs.
   maintainer, not a sweep** - do the vertical advertising faces pulse with
   the music, or only the angled screens and the floor? A sweep cannot answer
   it; the microcode has already been counted exhaustively.
-- ~~**The index-to-frequency correspondence inside `zoneTexVis` is
-  unrecovered, so this build's 256-texel strip is a uniform spread of 32
-  bands.**~~ **Recovered and replaced 2026-09-01.** The layout is sixteen
-  ten-segment bar meters; the uniform spread was the invention that made the
-  effect invisible. The reading in this item - "only ever touches texels 1-10
-  and 161" - was the twenty-sixth pass seeing **one band's** pointers before
-  the `0x28` advance, and it was the clue: those are band 0's ten segments
-  and the smooth block's base.
-- ~~**What fills `g_sound_system + 0x24`..`+0x60`, the sixteen band floats.**~~
-  **Found and ported 2026-09-01**: `SoundSystem_UpdateBandLevels`
-  (`0x00307e78`), an auto-ranging normaliser - each band against its own
-  decaying peak and rising floor, six constants read off the TOC. It replaced
-  this project's invented `-40 dB` log curve and the analyser-side fade that
-  went with it. `get_field_access_context` on the array's own address is what
-  found it after a `stfsx` sweep of the module came back empty; record that
-  technique, it is the one that works on this binary.
 - **The band centre frequencies are not in the executable, and that is now
   the answer rather than a gap.** Four sweeps put the magnitudes in filter
   records no PPU code writes, on an engine (SCREAM/MultiStream, named by its
@@ -600,13 +573,6 @@ unblocks - see Next Steps below for what implementing it needs.
   and a census binning on "has `zoneBase*`" swallows this sub-population into
   the circuit bucket correctly but invisibly. Worth knowing before anyone
   reasons from the two-shape split as though it were exhaustive.
-- ~~Draw the untextured `zoneBase*` family~~ **Done, and the premise was
-  wrong** - there is no untextured family, and the rim terms are silhouette-only.
-  What landed instead is the racing-circuit surface equation with the albedo
-  dropped, gated per environment off the disc's own census, with craft excluded
-  because `data/materials/ships/*` and `data/weapons/*` carry no Zone blocks at
-  all. Measured before and after on the Moa Therma frame: saturated pixels
-  outside the cyan band went **50.4% -> 0.7%**, against the original's **3.4%**.
 - ~~Generate `zoneTexVis` (256x1) rather than looking for a file.~~ **Done,
   2026-08-31.** The `0x003d8b40` loop this bullet pointed at turned out to be
   a different object entirely (corrected the same day, see this file's own

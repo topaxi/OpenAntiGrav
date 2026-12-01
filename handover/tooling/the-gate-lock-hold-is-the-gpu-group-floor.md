@@ -33,40 +33,6 @@ threads).
 - **The lead's slices are close to it as well**: 181 to 210 s of wall clock per
   slice against 118 to 133 s of group floor.
 
-## Done
-
-- A launch profiled (`docs/architecture/load-time.md`, "A scripted launch"): 0.9 s
-  alone for a menu test, 2.6 to 4.4 s with a race; the gate's 6.4 s mean is that
-  launch's CPU under contention (2x the module's mean at the cap alone), so user
-  CPU per launch is the number to move.
-- `oag_disc::chd_source` keeps idle CHD handles (148 `Chd::open` per launch, each
-  decoding the hunk map) and `oag_formats::psarc::md5` / `path_digest` stopped
-  copying: a menu launch 21.05 G -> 9.4 G user instructions, the
-  `campaign_cursor_ground_truth` run 243 s -> 171 s of user CPU, its wall clock
-  37.3 s -> 32.4 s (median of six interleaved pairs).
-- A PSARC archive's parsed manifest is shared by every open of the same bytes
-  (`oag_assets::psarc::parsed`): a menu launch 4.85 G -> 3.24 G user instructions,
-  a race launch 20.5 G -> 18.9 G (`docs/architecture/load-time.md`, "Third round").
-- The drive's `config <setting>=<value>` step switches `controls.menu_back` from any
-  screen; `campaign_cursor_ground_truth` (14 tests) and four `footer_hint_ground_truth`
-  tests launch once for the three choices: the modules' user instructions -35 % and
-  -19 %.
-- No test loops a launch over MENU BACK any more (2026-11-28): the footer-hint Cell
-  Selection, photo-mode and Pure tests and the PS2 photo-and-viewer pair fold with
-  `config`; the two modules' user CPU 75.8 -> 69.4 s, summed test seconds 83.1 -> 77.3
-  (`docs/architecture/load-time.md`, "Third round"). About 6 s of the group: the
-  lever is now the launch itself, not the launch count of these modules.
-- A model builds only the blended twins, classes and stamp pairs its draws can pick (`mesh_render/reach.rs`): race launch 24.12 -> 21.13 G user instructions (-12.4 %), 158 -> 104 pipelines, `photo_mode_ground_truth` -9 %.
-- Measured and not changed: a disk pipeline cache adds about 1 % over mesa's own shader cache (`docs/architecture/load-time.md`, "Third round"), one shader
-  module per stage gains 1.5 to 2 % of a race launch.
-- Measured and not built: build-time SPIR-V passthrough reaches 1.6 % of a race launch,
-  because the mesh pipelines' override constants are run-time data
-  (`docs/architecture/load-time.md`, "Fifth round"; run-time designs in
-  `shader-passthrough-cannot-reach-the-mesh-overrides.md`).
-- Measured and not landed: resolving the override constants once per distinct stage and
-  handing `wgpu` the IR, no `unsafe`, is -6.2 % of a race walk and -8.6 % of a bare race
-  launch (`docs/architecture/load-time.md`, "Sixth round"), under the 10 % bar.
-
 ## Next Steps
 
 1. **The race build's pipelines are still about 29 % of a racing launch's samples**

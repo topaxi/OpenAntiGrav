@@ -1071,6 +1071,8 @@ a guess.
 
 ## Open
 
+- `imports.md`'s network-stack reading is the USA `BOOT.BIN`; `just resolve-imports` on `psp-pulse-eu` would check
+  the EU one.
 - **The Deck's frame-rate drop on CUT -> VERTICAL is not reproduced (2026-10-14, `split-preseat`).**
   Measured on the Deck and on the desk (`docs/rendering/multi-window.md`, "The WINDOW LAYOUT
   screen's CUT row costs nothing"): 120 fps (cap) or 60 (vsync) both cuts, no size change. Next:
@@ -1079,19 +1081,6 @@ a guess.
   with CUT vertical is unmeasured; and the Deck's gamescope opens windows at six times the size
   asked for (`gamescope-window`).
 
-- ~~Whether `RaceState` should become a fixed `[RaceState; MAX_PLAYERS]` or
-  gain an explicit human/AI-slot distinction on top of the existing
-  `[Ship; MAX_SHIPS]` grid - not decided here, needs a design pass against
-  how AI opponents and human players currently share the same `ships` array.~~
-  **Done, 2026-09-16. Both, not either.** `race` is the fixed array, indexed
-  by grid slot so `race[i]` and `ships[i]` are the same racer by construction,
-  *and* `controllers` is the human/AI distinction beside it. Collapsing them
-  would have made "has a `RaceState`" mean "is human", which destroys the one
-  thing the array is for - ranking eight timed craft against each other.
-  `RaceState::mode`/`laps_target` are replicated eight times with only slot
-  0's authoritative, read through `World::mode`/`World::laps_target`; that
-  redundancy is recorded on the field rather than hoisted out, because
-  splitting `RaceState` is a change to `oag-race`'s own recovered type.
 - ~~An ADR for the per-player shape is still owed.~~ **Done, 2026-09-16** -
   [ADR-0052](../../docs/architecture/adr/0052-world-and-race-tick-widen-to-n-players.md).
   **Still owed, and distinct**: the network-protocol ADR (server-authority,
@@ -1277,33 +1266,6 @@ a guess.
   online design, purely as its own RE-and-reimplement exercise - not a
   blocker for anything here, since the two are explicitly independent per
   section 3.
-- ~~**`docs/networking/README.md`'s "Pulse likely has no online play"
-  conclusion rests on absent PRX files on disc alone, and that may not be
-  the whole story.**~~ **Answered 2026-09-21, and the suspicion was right:
-  the conclusion is wrong.** No new RE was needed - the answer was already
-  in the repository. `docs/ghidra/functions/psp-pulse-usa/imports.md`
-  (confidence 99, read from `BOOT.BIN`'s own import table rather than from
-  the disc's PRX list) has `sceNetInet` 18 of 18 resolved, `sceNetAdhoc` 7
-  of 7, `sceNetApctl` 6 of 6, `sceNetAdhocctl` and `sceNetResolver` 5 each,
-  `sceNet` 4, `sceHttp` 5 of 7, `sceNetAdhocMatching` and `sceSsl` 2 each,
-  `sceWlanDrv` 1, plus the `sceNp`/`sceNpAuth`/`sceNpService` trio
-  (unresolved names only because NP uses a non-SHA-1 NID scheme). Pulse
-  links the full network stack and PSN. The PRX-absence inference broke
-  exactly where this entry guessed it would: a module loaded from firmware
-  leaves no file on the disc.
-  **One caveat, and it does not change the reading**: `imports.md` is
-  UCUS-98712 (USA) while the PRX rows in `docs/psp/pulse-disc-layout.md` are
-  UCES00465 (EU). `just resolve-imports` against the already-imported
-  `psp-pulse-eu` would close it cheaply.
-  **This does not touch section 3's design**, which is ours by decision
-  rather than for want of something to observe - reconfirmed by the user
-  2026-09-21. It does mean `docs/networking/README.md`'s confidence-90 "there
-  is no `pspnet` stack and no `libhttp`" is stale and contradicted by a
-  confidence-99 page in the same tree, and it means the ad-hoc/game-sharing
-  scope two entries up has a real subsystem behind it rather than a
-  suspected one. **Correcting that page is its own change and is not on this
-  thread's critical path.** **Done, 2026-10-13**: `docs/networking/README.md`
-  is rewritten, the stale claim replaced by the import-table evidence.
 - **8-way split screen is 8 full scene renders per frame**, not a cost this
   thread has estimated. Worth a frame-budget pass once the viewport work in
   section 1 exists, before committing to 8-up as a shipped configuration
@@ -1442,9 +1404,6 @@ a guess.
   6. **Per-seat settings**: pilot assist, the control scheme and the team are one
      per race in this engine; a network race fixes pilot assist off, the server's
      scheme and the server's team for every person (`oag_net::race`).
-- ~~Give a reconciliation replay a tick path that does not re-fire the camera,
-  the particles and the sound cues.~~ **Done 2026-10-14**, `Race::tick_sim_only`;
-  see the Open entry. What it leaves: a recording that does not hear a replay.
 - Before writing that ADR, resolve the remote-player prediction question
   flagged in section 3 (interpolation vs. rollback-with-predicted-inputs) -
   it changes the protocol shape, not just a tuning parameter.
@@ -1457,17 +1416,6 @@ a guess.
   S24** (build the sweep `reconcile_cost_sweep` into the APK's test path or run
   `oag-headless-sim` there and time `tick` against a quiet tick), then M1 and M4,
   which the remote-slot input path unblocked.
-- ~~Check `BOOT.BIN`'s import table for `sceUtilityLoadNetModule`/
-  `sceNetInet*`/`sceNetAdhoc*` NIDs to confirm or correct
-  `docs/networking/README.md`'s "no online play" reading before citing it
-  further.~~ **Done, 2026-09-21** - see the Open entry above.
-  `docs/ghidra/functions/psp-pulse-usa/imports.md` already had the answer and
-  it corrects the reading: the full stack is imported. The rewrite of
-  `docs/networking/README.md` landed 2026-10-13.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-planning thread, not an RE finding, revised once already after external review caught a wrong function name. ~~The engine is hard single-player today: `World::race` is one `RaceState` (not per-ship, despite `ships: [Ship; MAX_SHIPS=8]` already existing), `InputSnapshot` is one struct with no player index, `oag-input`'s `Pad` merges every gamepad into one stream by design~~ - **the shared prerequisite landed 2026-09-16**, all of it: `World::race` is `[RaceState; MAX_PLAYERS=MAX_SHIPS=8]` with a `controllers: [Controller; 8]` (`Ai`/`Local`/`Remote`) beside it and both hashed; `Race::tick` takes `oag_gameplay::PlayerInputs`, a fixed `[InputSnapshot; 8]`; `oag_input::pad::Assignment` maps each `GamepadId` and the keyboard to a slot, with `Controls` keeping one `Input` per slot because an edge is per pilot; and `oag-headless-sim`, a second `[[bin]]` over `Setup::headless`, ticks with no renderer at all (`just headless-sim`). Behaviour is unchanged - `World::SINGLE_PLAYER` and the default assignment put one person in slot 0 and every device with them, so a single-player race reads exactly `ships[0]` as before; `crates/gameplay/tests/determinism.rs`'s constants moved once, isolated the documented way. **Still open from it**: ~~the ADR this thread asked for was never written~~ - **done, 2026-09-16**, [ADR-0052](../../docs/architecture/adr/0052-world-and-race-tick-widen-to-n-players.md) (the reasoning already lived in doc comments on `World::race`, `Controller` and `PlayerInputs`; the ADR is the record catching up). The *network-protocol* ADR (server authority/prediction/reconciliation) is separately still owed and has a real open design question in it, not just a write-up. The player step still runs **once** for `World::primary_slot` returning one `Evaluated` - N cameras and N HUDs are split screen's own work. `App` is still documented "one of these per run, not one per window". All three features target **up to 8 players** (matching `MAX_SHIPS`); the prerequisite also unblocked the already-placeholdered `oag-replay` (M7). Recommended order after that: **split screen** first (one window, up to 8 viewports - needs new viewport/camera support in `oag-render`, which has "one camera convention" today, but zero `App`/window-lifecycle risk; PS2's menu XML already authors the split-screen screens this build currently strips, see `../frontend/pulses-race-box-is-read-both-pressings.md`), then **multi-window** (up to 8 OS windows, reuses split screen's per-player input/HUD work, but has to unwind `App`'s one-window assumption - different risk, not a superset), then **network multiplayer** last and by far the largest effort, decided as **ours, not a port**: server-authoritative (server is sole source of truth, closing off state-level cheating), client-side prediction (each client runs the same deterministic tick locally, ahead of server acknowledgment), reconciled by restoring an authoritative snapshot and replaying buffered local inputs - leaning on `ADR-0003`'s snapshot design and `ADR-0007`'s fixed-60Hz determinism, with `oag-core`'s existing state hash reusable for desync detection. ~~The server side needs its own headless path (a second `[[bin]]` in the `oag-game` crate reusing `Race`/`RaceSim` directly is the cheap option; nothing may depend on `oag-game` per rule 2, so a separate server crate can't just import it).~~ **Done, 2026-09-16** - `oag-headless-sim` is that binary, with no networking in it and none wanted until the loopback client/server test justifies a transport. **No original implementation to build this against**: `../../docs/networking/README.md` puts confidence at 90 that Pulse's PSP build ships no `pspnet`/`libhttp` stack at all - though that reading rests on absent PRX files alone and hasn't been checked against `BOOT.BIN`'s own import table for `sceUtilityLoadNetModule` (a firmware-loaded API that wouldn't need an on-disc PRX), flagged as unverified in the thread. Open: ~~per-player `RaceState` shape~~ (**decided 2026-09-16**: the fixed array *and* the human/AI marker, not either), ~~the unwritten ADR~~ (**done**, ADR-0052, but the separate network-protocol ADR is still owed), transport choice for `oag-net` (not created until decided), whether remote (non-local) players should be interpolated or rollback-predicted given how tightly pack racing couples ship motion tick to tick (flagged as a real design disagreement, not settled - this is what the network-protocol ADR is waiting on), and 8-way split screen's render cost is unestimated
 
 ## 2026-10-13, `split-entry-align`: Pulse and Pure entry follows the PS2
 

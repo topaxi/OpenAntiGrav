@@ -468,10 +468,6 @@ still open, most player-visible first:
   hardcoded 1.0 s in both PSP titles, `charge_time` is dead data in both, and
   `WO_PLASMA_FLASH` is the detonation. The `+0x1ac` trap still stands and is
   still worth reading before hunting the Mine's round counter.
-- ~~**`0x0885c5a4`, the Plasma's speed lookup, is deliberately unnamed.**~~
-  **Decompiled and named 2026-09-09** (`Plasma_SpeedForClass`, 88). Its twin
-  `FUN_0885c650` - the same four offsets, no ramp - inherits the old state and
-  stays unnamed for the same reason.
 - **The Plasma's launch-speed ramp is read and not implemented.**
   `Plasma_SpeedForClass` blends `entity+0x48` (the craft's own speed plus
   `launchspeed`) into the class speed over the bolt's first second of flight;
@@ -505,32 +501,6 @@ still open, most player-visible first:
   `blast: true` is now a known conflict, not an oversight** - the same reading
   says the original spends nothing there either, and it is deliberately not
   touched by this port; see the dated section for why.
-- ~~**The Plasma's wall-hit branch in `Projectiles::advance`
-  (`crates/weapons/src/projectile/flight.rs`) still credits `blast: true`,
-  which the 2026-09-16 reading below says the original never does either -
-  wall or timeout, `Plasmas_Update`'s teardown is identical and spends no
-  blast on a Plasma.**~~ **Closed 2026-09-16, later the same day** - see the
-  dated section at the bottom of this file and
-  [plasma.md](../../docs/ghidra/functions/psp-pulse-usa/plasma.md#a-craft-hit-is-the-third-ending-and-it-does-spend-a-blast).
-  Short version: a direct craft hit is a **third** ending the earlier pass had
-  not enumerated, and it does spend a blast - `Plasma_HitCraft` credits the
-  struck craft directly, `Plasma_ApplyBlastForce` pushes everyone else in
-  radius but the firer. The wall-hit branch now emits `blast: false` and the
-  craft-hit branch routes to a new direct-hit rule; both are ported.
-- ~~**What `Rocket_HitCraft`'s identical split-shape means for the Rocket's own
-  `blast()` routing is a new lead, not fixed.**~~ **Read and ported
-  2026-09-16**: `RocketPool_Update` runs `Rocket_SweepCraftHit`
-  (`0x0886e7ac`, a 6-unit hull-cylinder sweep) whose hit calls
-  `Rocket_HitCraft` - direct damage/slowdown credit to the struck craft - and
-  then `Rocket_ApplyBlastForce` (`0x0886ee88`), the Plasma's force sweep
-  twin; the pool's wall/expiry teardown touches no craft. The Rocket now
-  takes the Plasma's two arms in `flight.rs`/`blast.rs`, and
-  `crates/gameplay/tests/determinism.rs` moved its constants for it (with its
-  target moved into the rocket's arc). See
-  [rocket-visuals.md](../../docs/ghidra/functions/psp-pulse-usa/rocket-visuals.md)'s
-  "What a rocket hit spends" section. The 5.0 s lifetime and
-  `Rocket_SweepProjectiles` (a rocket clearing mines and bombs it flies into,
-  quietly) followed the same day.
 - **A player mashing fire lays plasma bolts the same way they lay mines**, and
   the array fills: `--give plasma --press square` puts **128** bolts in the
   air inside 260 ticks and holds there, and in `single_race` the craft is dead
@@ -565,26 +535,11 @@ still open, most player-visible first:
   1 s wind-up; see
   [`PLASMA_FLARE_EFFECT`](../../crates/title/src/engine_effects.rs)'s
   doc comment.
-- ~~**`Data\Weapons\Bomb_Shockwave.vex` is a located string with no read call
-  site.** It sits immediately before the plasma blast's own models in the same
-  `.rodata` run (`0x08a7c190`), found while reading `PlasmaBlast_Construct`. A
-  neighbour reading and nothing more - but it is the first concrete thing
-  anyone opening the Bomb's unread teardown has to go on.~~ **Read 2026-09-15**:
-  `BombBlast_Construct` (`0x08872078`) loads a second copy of that string
-  (`0x08a7cbdc`) alongside `explosion_hemisphere.vex` and `WO_BOMB_SMOKERING`
-  - see [mine.md](../../docs/ghidra/functions/psp-pulse-usa/mine.md#2026-09-15-the-bombs-teardown-read---its-own-blast-not-the-mines).
 - **That a mine does not move once laid** is the conservative reading, not a
   read. `Mine_Init` copies the firing craft's velocity into the entity at
   `+0xa0` and nothing found integrates it.
 - **That `trigger_radius` is what trips a mine** is this engine's reading of an
   authored attribute; the code path that spends it was not found.
-- ~~**`MinePool_Update` is deliberately unnamed.**~~ **Named 2026-09-16**
-  (`MinePool_Update` 85, `Mine_SweepCraftTrigger` 88), both read in full: the
-  fuse raises only the destroy bit and the teardown spawns the explosion, so a
-  mine that times out hurts nobody; the trip credits the *one* craft that
-  tripped it, and only inside `blastradius`. The port follows both. See
-  [mine.md](../../docs/ghidra/functions/psp-pulse-usa/mine.md)'s 2026-09-16
-  section.
 - ~~Two weapons are still unbuilt outright~~. **The Cannon landed
   2026-09-07** - see the entry below. ~~**One weapon is still unbuilt
   outright** (Repulser, deferred as Eliminator-only)~~ (built 2026-10-04), **and two more are
@@ -604,11 +559,6 @@ still open, most player-visible first:
   are spent - a glancing hit off a craft is the obvious guess. There is
   currently no moment in this engine where they *could* be spent: a hull hit
   ends a blade and only geometry bounces it.
-- ~~**The Repulser's handler is read and it is not an instantaneous blast.**
-  ... "the field is a state the craft is in".~~ **Wrong, and closed
-  2026-10-04**: the four copies are never read; the weapon is a blast, then two
-  track-following waves. Built - see the 2026-10-04 section under Open and
-  [repulser.md](../../docs/ghidra/functions/psp-pulse-usa/repulser.md).
 - **The Bomb's `damageradius` is authored and spent nowhere.** It is the only
   second radius any weapon has, and the one blast path read at instruction level
   spends `blastradius` for both damage and impulse. Left undecoded rather than
@@ -1129,22 +1079,6 @@ suite (931 passed).
   the same three `.vex` names. Also `0x00126d80`'s `(1, 0xffff)` gate on
   HD, which is what writes two of the three explosion windows.
 
-- ~~**Draw the two rear weapons' models.**~~ **Done 2026-09-05.**
-  `MINE_MODEL_ENTRY`/`BOMB_MODEL_ENTRY` (`oag_raceplay`) load
-  `Data\Weapons\Pulse_Mine.vex`/`Pulse_Bomb.vex` through the existing `.vex`
-  path, drawn translation-only (a laid charge carries zero velocity - see
-  `oag_weapons::projectile::mine::at_rest`). `Mine_Init`/`Mine_Construct`
-  were read live first, per this item's own instruction: no call in
-  `Mine_Init` resolves to `Psys_Spawn_q`, so there is no drop-time particle
-  effect to wire, checked rather than assumed - see `mine.md`'s
-  2026-09-05 section. Two real pre-existing bugs came out of adding a second
-  and third model to the same code path: `Race::rocket_model_matrices`
-  filtered `kind.is_some()` rather than `kind == Some(Weapon::Rocket)`, so
-  any live projectile drew as a Rocket mesh whenever one was airborne
-  alongside a loaded `Rocket.vex`; and `Race::projectile_sprites` gated its
-  billboard fallback on one `bool` for every kind, so a live Missile,
-  Plasma or Shuriken drew nothing at all (no mesh, and no billboard either)
-  whenever `Rocket.vex` had loaded. Both fixed, both with a regression test.
 - ~~**Their own cues are still unwired**~~ **One of six landed, 2026-09-06;
   five stay open and here is exactly why.** `Cue::MineLaunch` now fires
   `MINELAUNCH` off the firing craft's own emitter (`Placement::Craft`) every
@@ -1598,11 +1532,6 @@ This corrects two things the previous section said, both for the reason
 every such correction on this thread has had: `search_functions("Blast")`
 cannot find a function that has not been renamed yet.
 
-- ~~"the only function in the binary that reads a weapon's
-  `damage`/`blastradius`/`blastforce` and posts an impulse"~~ - true only of
-  `Weapon_PostBlastImpulse`'s own address; `Plasma_ApplyBlastForce` is a
-  second, Plasma-owned copy of the same arithmetic.
-
 **Ported.** `flight.rs`'s two Plasma/Rocket-shared branches (the floor-probe
 wall and the travel-sweep hit) now split by `kind` and, for the sweep branch,
 by `struck`: a Plasma wall hit is `blast: false` on both, a Plasma craft hit
@@ -1959,7 +1888,3 @@ said otherwise; it no longer does.
 
 Regression check, before and after, byte-identical: all twelve circuits
 clean, `01_Track` one respawn at `[794]` of 2836, `07_Track` one at `[687]`.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-**2026-09-09: the Plasma's charge and detonation both closed, and the two findings point opposite ways.** The weapon *does* wind up before it fires - one second, held on the firing craft's nose, from `Plasma_Init`'s `+0x4c`/`+0x50` spent by the pool walker `Plasmas_Update` (`0x0886b490`) - so the from-play oracle was right for the third time. And `<Plasma charge_time>` is **still** read by nothing: the duration is a hardcoded `1.0f` in `.rodata`, not the authored `3`, and **Pure hard-codes the same second in the same two stores**. A three-second charge added to match the attribute would have tripled it. The negative is measured rather than assumed: across all 69 functions that reach the weapon-stats table, every access at `charge_time`'s `+0x9c` comes to zero against fourteen at the `venomspeed` control offset - **run the control offset or the negative is worthless**. `WO_PLASMA_FLASH` is the detonation, off `Plasma_SpawnDetonation` in the same walker's teardown. **The general lesson: in this engine a weapon's per-tick state machine lives in its pool walker, not in its fire handler** - the earlier pass read the whole press-to-flight path and the charge was never going to be in it. **the LeachBeam landed 2026-09-08, so every weapon a player can get now does something** and only the deferred Repulser is out. Two findings worth the row. First, **the reason the previous pass could not build it was a wrong address, not a hard function**: the page's two drain-rate functions were rebased `0x4000` low (`0x08804000 + 0x6eedc` is `0x08872edc`, not `0x0886eedc`) and the stated addresses decompile *cleanly into an unrelated function*, which is why it survived - the second such slip on that one page. Second, the item that page called "the single largest remaining gap" - what consumes `entity+0x120`/`+0x128` - was two functions away from one already in `names.tsv`: `Ship_ApplyPendingWeaponDamage` (`0x0883f13c`) and its four-line neighbour `FUN_0883f228`, both called from `FUN_0883f540`, which nobody had decompiled. **When a field's consumer is missing, decompile the caller of the functions you already know.** ~~Still open: the beam's own ribbon draws nothing, its geometry recovered but its texture unlocated~~ **Built 2026-09-16/17.** `slowShipFactor` (the one-shot thrust scale at `craft+0x31c`) wired 2026-09-16 through `oag_physics::Environment::thrust_scale`; the ribbon's own texture (`Data\Weapons\Textures\pulse_leechbeam1_ADD.mip`, spelled "leech" on disc) and its draw call (`LeachBeam_BuildStrip`/`LeachBeam_SubmitStrip`) found 2026-09-17 and built in `oag_fx::beam` - see `cannon-quake-leachbeam.md`'s "2026-09-17: the LeachBeam ribbon's own texture" section. **The hull overlay pair read in full the same day, prompted by a from-play report that the absorb effect never plays**: `HullOverlay_DrawLeachBeam`/`HullOverlay_DrawAbsorb` and their two batched siblings all funnel into one shared `HullOverlay_Submit`, additively blended (`exhaust::BLEND`'s own equation, decoded from `Gfx_BuildBatchStateList`'s `0x282` flag word) with a rotating `GU_TEXTURE_MATRIX` UV projection and a grey-alpha tint; the absorb half's timing is fully measured (a 0.5s-in/0.5s-out triangle over one second) but the shared trigger object and the LeachBeam side's own fade source are not - see the docs page's own section for the full read; the absorb half built 2026-09-23 (`oag_fx::hull_overlay`, on since a live PPSSPP probe the same day), the LeachBeam half's fade source read statically but not wired. **2026-09-24: the Quake ripples the road** (render-only, matched to the short on PPSSPP; the hit is still ours - see the thread's Open). **A separate defect found in the landed Quake: the wave never retires**, so a Quake can be fired once per race and then circles the ring hitting everyone every lap; see the thread for the mechanism and why the fix is a chosen lifetime rather than a measured one.
