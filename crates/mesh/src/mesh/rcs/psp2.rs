@@ -60,6 +60,7 @@ mod normal_map;
 mod panel_map;
 mod picture_memo;
 pub mod placement;
+mod quake_lift;
 pub mod refraction;
 pub mod refraction_only;
 mod report;
@@ -394,6 +395,7 @@ fn build_scanned(
     let glass = refraction::plan(&decoded.materials, &mut glow.emissive, &mut report);
     // Materials whose vertex programs write `1 - v` into the diffuse coordinate.
     let uv_flip = uv_flip::plan(&decoded, ps4, &mut *textures, &mut report);
+    let wave = quake_lift::plan(&decoded, ps4, &mut *textures, &mut report);
     // A PS4 submesh with a tangent reads a normal map, bound third.
     let mut normals = normal_map::plan(&decoded, ps4, &twin, &mut *textures, &mut report);
     // Omega's `RT_snow1` binds its drift normal third and two detail normals after it.
@@ -826,7 +828,7 @@ fn build_scanned(
                 _ => colour,
             };
             model.vertices.push(GpuVertex {
-                quake: 0.0,
+                quake: wave.flag(submesh.material),
                 position,
                 normal,
                 colour,
