@@ -1314,3 +1314,5 @@
 0x002d2590	function	Quake_ProximityToCraft	85	quake.md
 0x002d2068	function	Quake_SpanIntensityAt	85	quake.md
 0x002d17d8	function	Quake_CurrentAmplitude	85	quake.md
+# 2026-12-01 look-back-camera: the look-back HUD layer switch (../psp-pulse-usa/look-back.md)
+0x0008fb18	function	Hud_SetLookBackLayer	65	../psp-pulse-usa/look-back.md

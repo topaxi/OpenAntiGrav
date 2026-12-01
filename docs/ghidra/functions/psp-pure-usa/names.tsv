@@ -357,3 +357,6 @@
 0x08820464	function	Hud_UpdateTimeCluster	90	hud-time-ladder.md
 0x08865bb8	function	Display_ApplySecondFog	88	underwater-fog.md
 0x08865c64	function	Display_ApplySecondFogBlack	88	underwater-fog.md
+# 2026-12-01 look-back-camera: the look-back branch and the backward rig, Pulse's code (../psp-pulse-usa/look-back.md)
+0x0892195c	function	PlayerStatus_Update	85	../psp-pulse-usa/look-back.md
+0x08924e1c	function	Ship_UpdateBackwardCamera	85	../psp-pulse-usa/look-back.md
