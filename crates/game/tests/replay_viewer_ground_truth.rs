@@ -1049,6 +1049,37 @@ impl Profile {
         );
         shot
     }
+
+    /// `--from-png` of `shot` with the checkout's default mods on: what it printed and logged.
+    fn remake(&self, image: &Path, shot: &Path) -> String {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
+            .arg(image)
+            .args([
+                "--no-audio",
+                "--no-soundtrack",
+                "--no-effects",
+                "--from-png",
+            ])
+            .arg(shot)
+            .arg("--screenshot")
+            .arg(self.dir.join("remade.png"))
+            .env("XDG_CONFIG_HOME", self.dir.join("config"))
+            .env("XDG_DATA_HOME", self.dir.join("data"))
+            .env("XDG_STATE_HOME", self.dir.join("state"))
+            .env("OAG_TRACKS", self.dir.join("no-tracks"))
+            .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+            .env_remove("WAYLAND_DISPLAY")
+            .env_remove("DISPLAY")
+            .output()
+            .expect("running oag-game");
+        let said = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(output.status.success(), "{said}");
+        said
+    }
 }
 
 /// `png` without its `oaGs` chunk: the text says there is a stream, the file has none.
@@ -1104,6 +1135,10 @@ fn a_dropped_screenshot_opens_the_viewer_on_its_tick_and_a_refused_one_says_why(
         .chain(["--give", "extension"])
         .collect();
     let modded = profile.shoot(&image, &modded_args, true, "modded");
+    // Remade with the same mods on, it warns of no difference: neither a mod nor their order.
+    let remade = profile.remake(&image, &modded);
+    assert!(remade.contains("MATCH"), "{remade}");
+    assert!(!remade.contains("mods differ"), "{remade}");
     let bytes = std::fs::read(&plain).expect("the shot");
     let found = oag_game::shot_meta::read(&bytes).expect("it reads back");
     let record = found.record.expect("a --race shot carries its stream");
