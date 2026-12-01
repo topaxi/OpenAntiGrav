@@ -471,6 +471,9 @@ def hold_pickup(args, pair):
         gdb.pause()
         after = struct.unpack(">ii", gdb.read(slot + PICKUP_STATE, 8))
         gdb.resume()
+    args.ram_write.append("slot+0x204,+0x208=%d:the held pickup state of a HUD pair" % args.hold)
+    if assist_before:
+        args.ram_write.append("options+0x473=0:Pilot Assist off, the profile's setting (it read %d)" % assist_before)
     pair.rec["original"]["pickup_hold"] = {"written": args.hold, "before": list(before), "after_the_wait": list(after),
                                             "wait_s": args.hold_seconds, "pilot_assist_byte_before": assist_before}
     pair.check("the original still holds what was written when the frame is taken", after[0] == args.hold,

@@ -668,6 +668,7 @@ def main():
         if not args.hud_readout or (args.run_ticks < 60 and args.target_clock is None):
             sys.exit("--hold needs --hud-readout and --run-ticks of at least 60 (the fade is 0.5 s) or a --target-clock past it")
         hold_pickup(args.port, args.hold, pair)
+        args.ram_write.append("record+0x1bc=%d:the held pickup id of a HUD pair (-1 is the control)" % args.hold)
     if args.target_clock is not None:
         reached = run_to_clock(args.port, args.target_clock)
         pair.rec["original"]["target_clock_s"] = args.target_clock
