@@ -1039,7 +1039,8 @@ impl Race {
     /// as it is, else the view the race draws, with the field it authors (the speed widen is
     /// added again by the draw, so it is not part of this). A view that is not a rotation keeps
     /// its [`CameraOverride::shape`]: decomposing it would turn the picture.
-    fn on_screen_camera(&self) -> CameraOverride {
+    #[must_use]
+    pub fn on_screen_camera(&self) -> CameraOverride {
         if let Some(over) = self.view.camera_override {
             return over;
         }
@@ -1158,6 +1159,13 @@ impl Race {
         let photo = self.view.photo.as_ref()?;
         let (craft, node) = self.craft_and_node(photo.subject())?;
         Some(photo.pose(&craft, node))
+    }
+
+    /// Whether this frame is of a still scene under picture controls, photo mode's or a saved
+    /// shot drawn again: HD's exposure is then the scene's own, whatever was drawn before it
+    /// (`docs/formats/shot-png.md`, "Reading it back").
+    pub(crate) fn picture_is_still(&self) -> bool {
+        self.view.photo.is_some() || self.view.picture.is_some()
     }
 
     /// Whether photo mode is open.

@@ -1041,6 +1041,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         title,
         circuit: track.clone(),
         platform: archives.layout.platform,
+        serial: archives.layout.serial.clone(),
         setup,
         view,
         modules,

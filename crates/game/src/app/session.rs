@@ -427,6 +427,8 @@ pub(crate) struct Session {
     /// Photo mode while it is open: the race stands still and the camera is the player's
     /// (`session::photo`).
     pub(crate) photo: Option<Box<photo::Open>>,
+    /// Photos still being written, which outlive the mode that took them.
+    pub(crate) photo_writes: crate::photo::writes::Writes,
     /// The recorded races the REPLAYS page lists, read each time the menus open
     /// (`session::replays`).
     pub(crate) replay_list: Vec<crate::replays::Entry>,

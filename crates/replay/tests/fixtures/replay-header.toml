@@ -39,6 +39,7 @@ eliminator_score_target = 500
 add_on_campaign = "DLC1"
 zone_model = true
 roster_seed = -2
+tournament_grid = [2, 1, 3]
 
 [fork]
 tick = 4312

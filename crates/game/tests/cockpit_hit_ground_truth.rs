@@ -40,48 +40,20 @@ const BANDS: [(usize, usize); 7] = [
     (450, 480),
 ];
 
-/// The luma of every pixel of a PNG this project's own writer made.
-///
-/// That writer stores its deflate blocks uncompressed and filters nothing
-/// (`oag_texture::png`), so a reader needs only the chunk and block framing.
+/// The luma of every pixel of a screenshot.
 fn luma_of(png: &[u8]) -> Vec<f32> {
-    let mut at = 8;
-    let mut zlib = Vec::new();
-    while at + 8 <= png.len() {
-        let len = u32::from_be_bytes(png[at..at + 4].try_into().unwrap()) as usize;
-        if &png[at + 4..at + 8] == b"IDAT" {
-            zlib.extend_from_slice(&png[at + 8..at + 8 + len]);
-        }
-        at += 12 + len;
-    }
-    let mut raw = Vec::new();
-    let mut at = 2;
-    loop {
-        let last = zlib[at] & 1 == 1;
-        let len = usize::from(u16::from_le_bytes([zlib[at + 1], zlib[at + 2]]));
-        raw.extend_from_slice(&zlib[at + 5..at + 5 + len]);
-        at += 5 + len;
-        if last {
-            break;
-        }
-    }
-    let stride = 1 + SIZE.0 * 4;
+    let image = oag_texture::replacer::decode_png(png).expect("the screenshot is a PNG");
     assert_eq!(
-        raw.len(),
-        stride * SIZE.1,
-        "an RGBA PNG of the frame's size"
+        (image.width as usize, image.height as usize),
+        (SIZE.0, SIZE.1),
+        "the frame's size"
     );
-    raw.chunks_exact(stride)
-        .flat_map(|row| {
-            row[1..]
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .map(|p| {
-                    0.299 * f32::from(p[0]) + 0.587 * f32::from(p[1]) + 0.114 * f32::from(p[2])
-                })
-                .collect::<Vec<_>>()
-        })
+    image
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|p| 0.299 * f32::from(p[0]) + 0.587 * f32::from(p[1]) + 0.114 * f32::from(p[2]))
         .collect()
 }
 

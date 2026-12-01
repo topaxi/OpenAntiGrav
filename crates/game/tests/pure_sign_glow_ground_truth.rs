@@ -26,41 +26,15 @@ use std::path::Path;
 /// The compare pair's `trace.csv`: tick 0 of the Modesto pose.
 const POSE: &str = "tick,dt,grounded,throttle,brake,steer,airbrake_l,airbrake_r,speed_cached,stun_timer,timer_2e0,shield,fov_intercept,fov_additive,controller_class,ss_tap_window_l,ss_tap_window_r,ss_shift_l,ss_shift_r,ss_lockout,steer_lean,cam_lean,cam_lean_follower,roll_phase,roll_eased,right_x,right_y,right_z,up_x,up_y,up_z,fwd_x,fwd_y,fwd_z,pos_x,pos_y,pos_z,vel_x,vel_y,vel_z,speed,avel_x,avel_y,avel_z,omega_x,omega_y,omega_z,cam_right_x,cam_right_y,cam_right_z,cam_up_x,cam_up_y,cam_up_z,cam_fwd_x,cam_fwd_y,cam_fwd_z,cam_pos_x,cam_pos_y,cam_pos_z\n0.0,0.016666666666666666,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,-0.9999909996986389,3.650621511042118e-05,-0.0042629120871424675,6.904728797962889e-05,0.9999709725379944,-0.007633633445948362,0.004262509755790234,-0.007633858826011419,-0.9999619722366333,-309.9035339355469,197.99696350097656,-429.9906005859375,7.055111382214818e-06,0.036113590002059937,-0.0007905989186838269,0.03612224355243877,0.0,0.0,0.0,0.0,0.0,0.0,0.9950284957885742,6.904609472258016e-05,-0.0042340513318777084,-3.6326931876828894e-05,0.9999708533287048,0.10709376633167267,0.0042413221672177315,-0.007633693516254425,0.9942399263381958,-309.9512634277344,201.08297729492188,-418.7639465332031\n";
 
-/// A PNG this project's own writer made, as RGBA bytes.
-///
-/// That writer stores its deflate blocks uncompressed and filters nothing
-/// (`oag_texture::png`), so the pixels are in the file as they were written and a reader
-/// needs only the chunk and block framing - not a decoder.
+/// A screenshot as RGBA bytes.
 fn rgba_of(png: &[u8], width: usize, height: usize) -> Vec<u8> {
-    let mut at = 8;
-    let mut zlib = Vec::new();
-    while at + 8 <= png.len() {
-        let len = u32::from_be_bytes(png[at..at + 4].try_into().unwrap()) as usize;
-        if &png[at + 4..at + 8] == b"IDAT" {
-            zlib.extend_from_slice(&png[at + 8..at + 8 + len]);
-        }
-        at += 12 + len;
-    }
-    let mut raw = Vec::new();
-    let mut at = 2;
-    loop {
-        let last = zlib[at] & 1 == 1;
-        let len = usize::from(u16::from_le_bytes([zlib[at + 1], zlib[at + 2]]));
-        raw.extend_from_slice(&zlib[at + 5..at + 5 + len]);
-        at += 5 + len;
-        if last {
-            break;
-        }
-    }
-    let stride = 1 + width * 4;
+    let image = oag_texture::replacer::decode_png(png).expect("the screenshot is a PNG");
     assert_eq!(
-        raw.len(),
-        stride * height,
-        "an RGBA PNG of the frame's size"
+        (image.width as usize, image.height as usize),
+        (width, height),
+        "the frame's size"
     );
-    raw.chunks_exact(stride)
-        .flat_map(|row| row[1..].iter().copied())
-        .collect()
+    image.rgba
 }
 
 /// The compare pair's run: its flags, its settings and its pose, writing the frame and the

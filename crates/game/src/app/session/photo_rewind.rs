@@ -425,24 +425,11 @@ impl super::Session {
         if let Some(open) = self.photo.as_mut() {
             open.clear_redraw_clock();
         }
-        let written = match pending {
-            Some(pending) => pending.write(&path, size.0, size.1, &pixels),
-            None => crate::capture::write_png(&path, size.0, size.1, &pixels),
-        };
-        match written {
-            Ok(()) => {
-                debug!(
-                    "photo mode: saved {} ({frames} frames in {:?})",
-                    path.display(),
-                    started.elapsed()
-                );
-                self.photo_message(crate::photo::saved_word(&path));
-            }
-            Err(why) => {
-                warn!("photo mode: cannot save {}: {why:#}", path.display());
-                self.photo_message(crate::photo::strings::FAILED);
-            }
-        }
+        debug!(
+            "photo mode: {frames} frames averaged in {:?}",
+            started.elapsed()
+        );
+        self.write_photo(path, pending, size, pixels);
     }
 }
 

@@ -53,6 +53,7 @@ fn populated() -> Replay {
         add_on_campaign: Some("DLC1".into()),
         zone_model: true,
         roster_seed: Some(u64::MAX - 1),
+        tournament_grid: vec![2, 1, 3],
     });
     header.active_mods = vec![oag_replay::ActiveMod::new("oag.detonator-pulse", "1.0.0")];
     header.race_mods = vec![race_mod()];

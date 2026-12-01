@@ -384,7 +384,7 @@ shot's tick, so it goes through the viewer above and nothing new draws the race
 (`session::shot_open`, `replays::open_viewer`; `oag_raceplay::viewer::Viewer::starting_at`).
 
 - **Where it opens: paused on the shot's last tick, state `ended`.** The stream stops at the shot,
-  so the race on screen is the shot's frame. A shot with no `[camera]` (a `--race --screenshot`) stays
+  so the race on screen is the shot's frame. A shot whose `[camera]` is the race's own (`lens = "race"`: a `--race --screenshot`), or which has none, stays
   in the viewer, drawn from the race's camera with the viewer's chips and bar over it. The "END OF REPLAY" banner is not drawn on
   that tick, since it would cover the picture the player came for; it is drawn once the playhead
   has moved. Until the opening pass has built that far (about a second of a 700-tick shot, longer
@@ -397,7 +397,7 @@ shot's tick, so it goes through the viewer above and nothing new draws the race
   (another title, a header that cannot be rebuilt, modules by name, a file that will not read).
   The REPLAYS page stays the way to browse the files in `replays/`. Checked in
   `a_dropped_screenshot_opens_the_viewer_on_its_tick_...` (a `.oagr` cut from the shot's stream).
-- **A photo (a shot with a `[camera]`) opens photo mode there** (maintainer's request, 2026-11-30):
+- **A photo (a shot with a `[camera]` that is not the race's own) opens photo mode there** (maintainer's request, 2026-11-30):
   the viewer goes on to [photo mode](photo-mode.md) the first time it stands on
   the shot's tick. The free lens is seeded from the shot's eye, look, roll, field and shear (Pure's chase
   view included), about the live craft nearest `[craft]`'s position; the HUD row is `[shot] hud` (off,
