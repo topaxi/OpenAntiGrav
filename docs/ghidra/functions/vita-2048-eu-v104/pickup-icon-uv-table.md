@@ -119,12 +119,12 @@ Ours: `SlotHud::advance` keeps the timer (`Readout::pickup_announcing`) and the 
 `crates/raceplay/tests/vita_2048_hud_event_ground_truth.rs` (`pilot_assist_draws_its_icon_whole_and_the_total_reads_hundredths`
 ends on the fly check, sharing its load).
 
-**Omega: checked, differs** (same code, no widget to move). `FUN_012bba20` (`0x012bba20`, the eboot) carries the same update:
-the `1800.0` (`0x01801134`, its only reader), the `-70`/`7` pop-in, the `0.1` sine at `4 pi`, `y / ty` as the progress
-and the same `FE_ROCKETS` string table. The race layouts Omega plays (`Data/xml/wo3_hud/hud_pickups.xml`,
-`hud_damage_indicator.xml`) author neither `PickupIcon` nor `PickupBgFrame`, only HD-style per-weapon icons, so there is
-no widget for it to fly; the `2048_hud` set Omega also ships authors `PickupIcon` as 2048 does, and no race loads it.
-`oag_omega::hud::ART` has no `pickup_icon_uv`.
+**Omega: ported** (2026-12-01, superseding the earlier "no widget to move"). `FUN_012bba20` (`0x012bba20`, the eboot) carries
+the same update: the `1800.0` (`0x01801134`), the `-70`/`7` pop-in, the `0.1` sine at `4 pi`, `y / ty` as the progress and
+the same `FE_ROCKETS` string table. Omega's HD-mode layouts author only HD-style per-weapon icons, but its 2048-era
+circuits load the `2048_hud\` set, which authors `PickupIcon` and `PickupBgFrame` as 2048 does. Its icon table is this
+page's, doubled in code, and the quad takes the widget's authored size
+([omega-pickup-table.md](../ps4-omega-eu/omega-pickup-table.md#the-2048-mode-icon-rects-2026-12-01-omega-2048-held-icon)).
 
 ## `g_pickup_icon_uv_table` - `0x81489070`
 

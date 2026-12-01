@@ -225,6 +225,8 @@ pub const TITLE: &Title = &Title {
         // (`oag_mesh::mesh::rcs::psp2::water`); under `off` they are the flat colour.
         original_differs: true,
         enhanced: &[],
+        underwater_fog: None,
+        culled_seas: &[],
     },
     // Measured, confidence 80: the small bytes are summed (`docs/gameplay/rumble.md`).
     rumble: oag_title::rumble::Rumble::Patterns(
@@ -263,10 +265,10 @@ pub const TITLE: &Title = &Title {
         blast_push: oag_title::pre_race::Sourced::chosen(oag_title::weapons::BlastPush::Immediate),
         // Measured: eight entries in `LeachBeamManager_Update`'s pool (`weapon-instance-limits.md`).
         leach_beams: oag_title::pre_race::Sourced::measured(8),
-        // Pulse's law, **not** HD's read one (`ps3-hdfury-eu/quake.md`, "The lift's law"): HD's rides the
-        // hull and cameras over a lifted road, and this title's road is not lifted here yet.
-        quake_hit: oag_title::weapons::QuakeHit::WaveHeight {
-            origin: oag_title::Origin::InheritedFrom("Wipeout Pulse"),
+        // HD's law, read off this title's own executable (`ps3-hdfury-eu/quake.md`, "2048 and
+        // Omega"): the craft rides the wave on its drawn hull and cameras over the lifted road.
+        quake_hit: oag_title::weapons::QuakeHit::WaveRise {
+            origin: oag_title::Origin::Measured,
         },
         // HD's law, inherited: Omega's own Autopilot update and cancel are unread.
         autopilot_absorb_cancels: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),

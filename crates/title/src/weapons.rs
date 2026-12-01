@@ -233,11 +233,12 @@ pub enum QuakeHit {
         /// Where this came from.
         origin: crate::Origin,
     },
-    /// HD's law: the height accumulates `amplitude * (1 - (d / 50)^2)` for a
-    /// craft `d` units from the wave, is capped at the amplitude and falls 30
-    /// units a second. The same gate as [`Self::WaveHeight`] reads it after that
+    /// HD's law, and 2048's and Omega's: the height accumulates
+    /// `amplitude * (1 - (d / 50)^2)` for a craft `d` units from the wave, is
+    /// capped at the amplitude and falls 30 units a second. The same gate as [`Self::WaveHeight`] reads it after that
     /// fall; the drawn hull and every camera are moved by it along the craft's up
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The lift's law").
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The lift's law" and
+    /// "2048 and Omega").
     WaveRise {
         /// Where this came from.
         origin: crate::Origin,
