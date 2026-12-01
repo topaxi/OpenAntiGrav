@@ -382,7 +382,7 @@
 9f8b25a3536386ca	matcher:uv_overlay
 9fc6dca72ff6931e	generic
 a0d8b39e77d42ad9	generic
-a16e5503c53bad96	generic
+a16e5503c53bad96	matcher:vertex_scroll
 a1a742ce5c7090d7	generic
 a20b471e0ca5f592	generic
 a27a79d96f516b98	matcher:hull_normal
@@ -568,7 +568,7 @@ ee28a82e345707f0	generic
 ee6598bf159d9349	generic
 ee7459d4a74de5fa	generic
 eeeb822b87346882	generic
-ef120967a83c557e	generic
+ef120967a83c557e	matcher:vertex_scroll
 ef2f2a506ba13ad3	matcher:chevron_pulse+hull_normal
 efc75c063218e3b7	matcher:window_glass
 effbbe5a356ee283	generic

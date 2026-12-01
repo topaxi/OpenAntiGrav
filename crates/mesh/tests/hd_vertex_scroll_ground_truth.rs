@@ -46,36 +46,38 @@ fn build(image: &Path, archive: &str, circuit: &str) -> Option<(mesh::Model, mes
 
 /// One test per circuit, so the matrix is the test axis rather than a loop in
 /// one test: `(name, archive, circuit directory, materials scrolled by an
-/// authored rate)`.
+/// authored rate, the start beam's slots)`.
 macro_rules! reach {
-    ($($name:ident: $archive:literal, $circuit:literal, $expected:literal;)*) => {$(
+    ($($name:ident: $archive:literal, $circuit:literal, $expected:literal, $beams:expr;)*) => {$(
         #[test]
         #[ignore = "needs a decrypted PS3 disc image in data/images"]
         fn $name() {
             let Some(image) = image() else { return };
-            reaches(&image, $archive, $circuit, $expected);
+            reaches(&image, $archive, $circuit, $expected, &$beams);
         }
     )*};
 }
 
 reach! {
-    tech_de_ra_scrolls_five: "DATA00.PSARC", "tech_de_ra", 5;
-    amphiseum_scrolls_fifteen: "DATA00.PSARC", "amphiseum", 15;
-    modesto_heights_scrolls_seven: "DATA00.PSARC", "modesto_heights", 7;
-    talons_junction_scrolls_two: "DATA00.PSARC", "talons_junction", 2;
-    vineta_k_scrolls_seven: "DATA00.PSARC", "01_vineta_k", 7;
-    track_02_scrolls_one: "DATA00.PSARC", "02_track", 1;
-    track_03_scrolls_seven: "DATA00.PSARC", "03_track", 7;
-    chenghou_scrolls_two: "DATA00.PSARC", "04_chenghou_project", 2;
-    ubermall_scrolls_eleven: "DATA00.PSARC", "05_ubermall", 11;
-    sebenco_scrolls_one: "DATA00.PSARC", "10_sebenco_climb", 1;
-    sol_2_scrolls_one: "DATA00.PSARC", "12_sol_2", 1;
-    anulpha_pass_scrolls_seventeen: "DATA00.PSARC", "15_anulpha_pass", 17;
-    zone_1_scrolls_none: "DATA00.PSARC", "zone_1", 0;
-    zone_2_scrolls_none: "DATA00.PSARC", "zone_2", 0;
+    tech_de_ra_scrolls_five: "DATA00.PSARC", "tech_de_ra", 5, [440];
+    amphiseum_scrolls_fifteen: "DATA00.PSARC", "amphiseum", 15, [612];
+    modesto_heights_scrolls_seven: "DATA00.PSARC", "modesto_heights", 7, [820];
+    talons_junction_scrolls_two: "DATA00.PSARC", "talons_junction", 2, [416];
+    vineta_k_scrolls_seven: "DATA00.PSARC", "01_vineta_k", 7, [779];
+    track_02_scrolls_one: "DATA00.PSARC", "02_track", 1, [512];
+    track_03_scrolls_seven: "DATA00.PSARC", "03_track", 7, [619];
+    chenghou_scrolls_two: "DATA00.PSARC", "04_chenghou_project", 2, [604];
+    ubermall_scrolls_eleven: "DATA00.PSARC", "05_ubermall", 11, [651];
+    sebenco_scrolls_one: "DATA00.PSARC", "10_sebenco_climb", 1, [431];
+    sol_2_scrolls_one: "DATA00.PSARC", "12_sol_2", 1, [438];
+    anulpha_pass_scrolls_seventeen: "DATA00.PSARC", "15_anulpha_pass", 17, [551, 559, 561];
+    zone_1_scrolls_only_the_beam: "DATA00.PSARC", "zone_1", 0, [15];
+    zone_2_scrolls_only_the_beam: "DATA00.PSARC", "zone_2", 0, [26];
+    zone_3_scrolls_only_the_beam: "DATA00.PSARC", "zone_3", 0, [30];
+    zone_4_scrolls_only_the_beam: "DATA00.PSARC", "zone_4", 0, [19];
 }
 
-fn reaches(image: &Path, archive: &str, circuit: &str, expected: usize) {
+fn reaches(image: &Path, archive: &str, circuit: &str, expected: usize, beams: &[usize]) {
     let (model, report) =
         build(image, archive, circuit).unwrap_or_else(|| panic!("{circuit} builds"));
     assert_eq!(
@@ -84,6 +86,12 @@ fn reaches(image: &Path, archive: &str, circuit: &str, expected: usize) {
     );
     plasma_ribbons(&model, &report, circuit);
     crowds(&model, &report, circuit);
+    start_beams(&model, &report, circuit, beams);
+    // The beam's own track is `start_beams`'s claim; the authored-rate ones are counted here.
+    let beam_vertices: std::collections::HashSet<usize> = beams
+        .iter()
+        .flat_map(|&slot| slot_vertices(&model, slot))
+        .collect();
     let scrolls: Vec<[f32; 2]> = model
         .anim_tracks
         .iter()
@@ -92,16 +100,11 @@ fn reaches(image: &Path, archive: &str, circuit: &str, expected: usize) {
             _ => None,
         })
         .collect();
-    assert_eq!(scrolls.is_empty(), expected == 0, "{circuit}: tracks");
     let driven = model
         .vertices
         .iter()
-        .filter(|v| {
-            matches!(
-                model.anim_tracks.get((v.anim as usize).wrapping_sub(1)),
-                Some(AnimTrack::Scroll(_))
-            )
-        })
+        .enumerate()
+        .filter(|(i, v)| !beam_vertices.contains(i) && scrolled(&model, v.anim).is_some())
         .count();
     assert_eq!(driven > 0, expected > 0, "{circuit}: vertices driven");
     match circuit {
@@ -231,6 +234,51 @@ fn crowds(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str) {
     assert_eq!(bound.len(), slots, "{circuit}: crowd slots drawn");
 }
 
+/// The rate of the scroll track `anim` names, if it names one.
+fn scrolled(model: &mesh::Model, anim: u32) -> Option<[f32; 2]> {
+    match model.anim_tracks.get((anim as usize).wrapping_sub(1))? {
+        AnimTrack::Scroll(rate) => Some(*rate),
+        _ => None,
+    }
+}
+
+/// The vertices of every draw on material slot `slot`.
+fn slot_vertices(model: &mesh::Model, slot: usize) -> Vec<usize> {
+    model
+        .draws
+        .iter()
+        .chain(&model.transparent_draws)
+        .filter(|d| d.texture == Some(slot))
+        .flat_map(|d| &model.indices[d.range.start as usize..d.range.end as usize])
+        .map(|&i| i as usize)
+        .collect()
+}
+
+/// `cf_startbeam_glow`: its vertex block adds `time` to `v`, so every slot of it scrolls one
+/// texture unit a second in `v` (`docs/formats/rcsmaterial.md`, "The start beam").
+fn start_beams(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str, beams: &[usize]) {
+    assert_eq!(
+        (report.start_beams, report.start_beams_unread),
+        (beams.len(), 0),
+        "{circuit}: start beams"
+    );
+    for &slot in beams {
+        let vertices = slot_vertices(model, slot);
+        assert!(!vertices.is_empty(), "{circuit}: slot {slot} draws");
+        for i in vertices {
+            assert_eq!(
+                scrolled(model, model.vertices[i].anim),
+                Some([0.0, 1.0]),
+                "{circuit}: slot {slot} vertex {i}"
+            );
+        }
+        assert!(
+            !model.material_flip_v.get(slot).copied().unwrap_or(false),
+            "{circuit}: slot {slot}'s `v` is not flipped, so the sign is the block's own"
+        );
+    }
+}
+
 /// The Anulpha tower's ribbons: slots 552 and 583 run `cf_plasma_glow2`, whose literals ride one
 /// glow-table entry (`docs/formats/rcsmaterial.md`, "The Anulpha tower's ribbons"). No other
 /// circuit draws the shader.
@@ -273,5 +321,9 @@ fn plasma_ribbons(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str
                     })
         });
         assert!(named, "slot {slot} draws on the ribbon entry");
+        // The ribbons scroll in their own fragment program: a track would move them twice.
+        for i in slot_vertices(model, slot) {
+            assert_eq!(scrolled(model, model.vertices[i].anim), None, "slot {slot}");
+        }
     }
 }
