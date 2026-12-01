@@ -80,7 +80,7 @@ BASELINE: dict[str, int] = {
     "omega": 10,
     "physics": 37,
     "pob": 9,
-    "post": 9,
+    "post": 8,
     "present": 4,
     "pulse": 20,
     "pure": 36,

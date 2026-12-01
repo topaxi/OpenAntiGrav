@@ -1,26 +1,33 @@
 ---
-status: ready-to-wire
-titles: [hd, omega]
-updated: 2026-11-30
-summary: "HD's and Omega's sRGB decode and CPU encodes are wired; left: the adaptation's encode and per-circuit spread"
-difficulty: easy (60)
+status: measure
+titles: [hd]
+updated: 2026-12-01
+summary: "HD's front-end adaptation encode is unmeasured, Ship Select adapts 10x low, and per-circuit spread is left"
+difficulty: medium (40)
 ---
 
 # The sRGB pair's leftovers
 
-2026-11-10, `hd-contrast`. HD's scene now decodes texels and stores draws with the piecewise sRGB
-curve (`docs/rendering/hd-track-tone.md`, "The texture unit's decode is the sRGB curve"). What that
-lane measured and did not ship:
+`docs/rendering/hd-track-tone.md`, "The texture unit's decode is the sRGB curve" and "The adaptation averages the
+stored bytes". The race scene's adaptation encode is wired.
 
 ## Open
 
-1. **The adaptation's encode** in `hd_bloom.wesl` `fs_reduce_first` is the `2.2` power; the bytes the
-   original averages are sRGB. Swapped: Anulpha mean grey 3.79 to 4.09 with its mean bias moving
-   toward zero. Read the original's adapted value (`FunkLayer + 0x25c`) beside ours' on one frame
-   before choosing.
-2. **Per-circuit spread that is left**: Metropia +1.9, +2.3, +1.0, Sebenco +1.8, +1.0, -0.8,
-   Moa Therma -0.7, -1.1, -0.9 (stddev bias, ours minus theirs).
+1. **The front end's encode** (`hd_bloom.wesl` `fs_reduce_first`, a `Computed` scene: the Fury backdrop, a circuit
+   with no `.rcsmodel`) is still the 2.2 power, **chosen, not measured**. The original runs the same chain with the same
+   sRGB packer there. The sRGB curve moved ours away from the live values on all four pages, but ours' front-end scene
+   is darker than the original's, so that does not decide it. A scene dump of a front-end page
+   (`scripts/rpcs3-hd-adapt-probe.py`, its scene address read for that page) run through `scripts/hd-adapt-ladder.py` would.
+2. **Ship Select adapts to about 0.0014 unpinned** against the original's live 0.0163 (both encodes). Captures pin the
+   value (`--fury-adapted-luma`), play does not, so the backdrop's exposure in play is about 3.95 where the original's is
+   3.43. Cause not read; the craft not being in the backdrop's scene layer is the candidate
+   (`docs/ghidra/functions/ps3-hdfury-eu/front-end-model-lighting.md`).
+3. **Per-circuit spread** (stddev bias R G B, ours minus theirs, 2026-12-01): Sebenco +1.70, +0.83, -0.93; Metropia
+   +1.01, +0.66, +0.54; `talons-pack` +1.74, +3.33, +2.59; the other twelve HD race pairs are within 1.2 on every
+   channel. Not tuned to.
+4. **The Anulpha pair's lane and floor under the craft read 2 to 4 grey over** since the adaptation encode moved (more
+   glow). The original's readback on that frame's moment (GO board lit) sits high, but the term is not read.
 
 ## Next Steps
 
-1. Item 1: one RPCS3 pause with the PPU readback and the scene dump, then one shader line.
+1. Item 1: dump one front-end page (Campaign Selection is the brightest, so the least quantised).
