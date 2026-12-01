@@ -19,6 +19,8 @@ use oag_game::boot;
 use oag_ui::language::StringTable;
 use oag_ui_screens::picker::{Details, Entry, Kind, Picker};
 
+mod lists;
+
 fn image() -> Option<PathBuf> {
     oag_testdata::image("data/images/pulse-psp-usa.chd")
 }
@@ -1397,6 +1399,7 @@ fn pulses_psp_pressings_borrow_the_split_ship_page_and_pure_does_not() {
             continue;
         };
         let shell = shell(&path);
+        lists::check_only_pure_lists(name, &shell);
         match (&shell.ship_select_split, expected) {
             (Some([first, second]), true) => {
                 assert!(first.panel[1] < second.panel[1], "{name}: the halves stack");
