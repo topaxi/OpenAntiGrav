@@ -317,6 +317,9 @@ here is a frame the resolution controller does not get a scene reading for.
 The two are claimed, abandoned and resolved together - `Fsr3::render` encodes
 both passes or neither and says which.
 
+On `pulse-psp-usa.chd` at 1440x816 presentation and render scale 50 the
+intermediates log reads 61.3 MiB (23.5 render, 1.9 half, 35.9 presentation).
+
 A timestamp pair that no pass writes does not resolve to zero: its value is
 unspecified, the query set is not cleared between frames, and the ring reuses a
 slot every four. So a slot is claimed only when the resolve will run

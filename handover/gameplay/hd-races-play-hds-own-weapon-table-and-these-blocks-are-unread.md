@@ -20,4 +20,4 @@ summary: "Authored but unread HD weapon blocks (LightBarrier, EMP, Detonator, Ca
 ## Next Steps
 
 - Decide whether `Weapon::from_type` should report an unknown `type` (LightBarrier, EMP) to the loader so the absence is visible.
-- Read HD's Cannon recharge law (`CannonManager_Construct`) and the Bomb's shot count if a Detonator or Zone-Battle mode is wired.
+- Read HD's Cannon recharge law (`CannonManager_Construct`) if a Zone-Battle mode is wired.

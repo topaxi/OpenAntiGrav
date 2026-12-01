@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, 2048, omega]
 updated: 2026-11-27
-summary: "Detonator open: floor visualiser second factor and 2048/Omega strip decode, upper-right screen, HD end-screen delay, Omega EndRace Menu, medal tiers"
+summary: "Detonator open: mine and bomb look, cannon pairs, HUD and medal gaps, end screens on HD, Omega and 2048, unread 2048/Omega laws"
 categories: [rendering]
 ---
 
@@ -69,6 +69,15 @@ state empty outside the mode (`World::detonator` hashes only when non-empty).
 - **Other**: the radial bloom (`oag-post` has no pass, Zone included), the floor spectrum feed (the pairs stay black
   under `--no-audio`), Omega's sky (`zone_sky: None`) and its stage-10 music change, an `Environments2048` circuit's
   own `ZoneMode2048` table, a black floor on 2048's `zone_1`..`zone_4` in every mode, and no original 2048 frame.
+
+- **Left from the reads**: 13 other HD emitters author the noise force the EMP sparks needed and are not listed; the
+  bomb pool is 2 and the spawn does not check it; `0x0012ae38`/`0x0012ae10`/the mine's vslot `+0x3c` are unread;
+  `detonator_pickup` and `detonator_mine_explosion_kaleidoscopic` ship with no loader found (70, negative).
+- **Cross-title**: contact law, hit test, score adds, reload and percentage are HD's reads, not re-read on 2048 or
+  Omega; the detonation and spark effects ship and parse there (checked, applies, not wired); Omega's camera scale is
+  inherited from HD, its craft constructor unread.
+- **`World` size ratchet**: new state means raising `LIMIT` in `crates/gameplay/src/world.rs`
+  (`the_world_snapshot_does_not_grow`) with a comment naming the field.
 
 ## Next Steps
 
