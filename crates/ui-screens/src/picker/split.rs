@@ -323,6 +323,60 @@ mod tests {
         input
     }
 
+    /// A confirmed half draws its up and down arrows and its counter at vertex alpha
+    /// `0x1f`, and adds no draw of its own (`docs/ui/selection-screens.md`, "A confirmed half").
+    #[test]
+    fn a_confirmed_half_greys_its_arrows_and_counter_and_writes_nothing() {
+        use oag_ui::frontend::{Draw, Placed};
+
+        let [first, _] = halves();
+        let skin = oag_ui::menu::Skin::new(
+            oag_pulse::FRONT_END.menu.unwrap(),
+            oag_display::space::Space::PSP,
+            22.0,
+        );
+        let placed = Placed {
+            x: 0,
+            y: 0,
+            width: 17,
+            height: 14,
+            quad_extent: None,
+            quad_centre: None,
+            blend: None,
+            scale: [1.0, 1.0],
+        };
+        let drawn = |locked: bool| {
+            let mut picker = Picker::new(Kind::Ship, vec![team("a"), team("b")], None, None);
+            picker.tick(1.0);
+            if locked {
+                picker.lock();
+            }
+            crate::picker::body::body(&picker, &first, &skin, &|_| Some(placed), &|_| 0.0)
+        };
+        let (open, held) = (drawn(false), drawn(true));
+        assert_eq!(held.len(), open.len(), "a hold adds no draw");
+        let dimmed = |from: &[f32; 4], to: &[f32; 4]| {
+            assert_eq!(to[..3], from[..3], "the colour stays");
+            assert!((to[3] - from[3] * 31.0 / 255.0).abs() < 1e-6, "{to:?}");
+        };
+        let mut greyed = Vec::new();
+        for (open, held) in open.iter().zip(&held) {
+            match (open, held) {
+                (Draw::Sprite { color: a, .. }, Draw::Sprite { color: b, .. }) if a != b => {
+                    dimmed(a, b);
+                    greyed.push("arrow".to_string());
+                }
+                (Draw::Text { color: a, .. }, Draw::Text { color: b, text, .. }) if a != b => {
+                    dimmed(a, b);
+                    greyed.push(text.clone());
+                }
+                _ => assert_eq!(format!("{open:?}"), format!("{held:?}")),
+            }
+        }
+        greyed.sort();
+        assert_eq!(greyed, ["1 / 2", "arrow", "arrow"]);
+    }
+
     /// A confirmed seat holds its pick: nothing moves it, and only back is heard
     /// (which the session reads as taking the confirm back).
     #[test]
