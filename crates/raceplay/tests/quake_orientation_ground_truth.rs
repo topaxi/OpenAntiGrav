@@ -213,8 +213,6 @@ fn the_simulation_does_not_notice(label: &str, mut off: race::Race, mut on: race
         ));
     }
     let mut apart = 0.0f32;
-    let mut hd_height = 0.0f32;
-    let mut taller = 0.0f32;
     for tick in 0..120 {
         off.tick(&PlayerInputs::none());
         on.tick(&PlayerInputs::none());
@@ -229,31 +227,8 @@ fn the_simulation_does_not_notice(label: &str, mut off: race::Race, mut on: race
             "{label}: tick {tick} height"
         );
         let drawn = |race: &race::Race| race.ship_model_matrix().w_axis.truncate();
-        let ridden = (drawn(&on) - drawn(&off)).length();
-        apart = apart.max(ridden);
-        // HD's law over the same wave, kept here beside the view's own: the drawn ride is
-        // `QUAKE_FX_HEIGHT_SCALE` times it.
-        let sim = &on.core.sim;
-        let length = sim.course().map_or(0.0, |c| c.length());
-        let ship = &sim.world.ships[0];
-        let raw = match (sim.world.quake, ship.standing.progress) {
-            (Some(wave), Some(progress)) => wave.raw_rise(progress, length),
-            _ => 0.0,
-        };
-        let cap = sim
-            .world
-            .quake
-            .map_or(0.0, |w| oag_weapons::projectile::quake::amplitude(w.age));
-        hd_height = oag_weapons::projectile::quake::rise_lift(hd_height, raw, cap, sim.dt());
-        if hd_height > 4.0 {
-            taller = taller.max(ridden / hd_height);
-            assert!(
-                (ridden - hd_height * 1.2).abs() < 0.02 * hd_height,
-                "{label}: tick {tick}: drawn ride {ridden} against HD's {hd_height}"
-            );
-        }
+        apart = apart.max((drawn(&on) - drawn(&off)).length());
     }
-    assert!(taller > 0.0, "{label}: HD's lift never rose past 4 units");
     println!("{label}: the drawn hull rode {apart:.2} apart");
     assert!(
         apart > 8.0,

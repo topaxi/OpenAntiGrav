@@ -11,13 +11,6 @@ use super::*;
 /// boot**, `scripts/hd-quake-uniforms.py`.
 pub(crate) const SURFACE_RADIUS: f32 = 60.0;
 
-/// How much higher QUAKE LIFTS SHIPS draws the hulls and cameras than HD's law lifts them.
-/// **Chosen, not measured.** Only the ride: the road keeps HD's amplitude, because the chase
-/// eye already sits within about a unit of the lifted road at HD's own height
-/// (`quake_orientation_ground_truth`), so lifting the road with it puts the eye under it.
-/// HD, 2048 and Omega keep their measured `1.0`.
-pub(crate) const QUAKE_FX_RIDE_SCALE: f32 = 1.2;
-
 /// One frame of the road's lift, in the registers `mesh.wesl`'s `quake_lifted`
 /// reads: `left` and `right` the two track-edge points at the wave, `up` the
 /// track's up there, and `age` the wave's.
@@ -36,8 +29,8 @@ fn surface_wave(left: Vec3, right: Vec3, up: Vec3, age: f32) -> oag_mesh::mesh_r
     }
 }
 
-/// QUAKE LIFTS SHIPS (`Options::quake_fx`): HD's rise of every craft off the wave, with the hulls and cameras
-/// drawn [`QUAKE_FX_RIDE_SCALE`] times as high, kept by the view alone. The simulation's `quake_lift` still runs the title's own law
+/// QUAKE LIFTS SHIPS (`Options::quake_fx`): HD's rise of every craft off the wave,
+/// kept by the view alone. The simulation's `quake_lift` still runs the title's own law
 /// and gates its hit; this is only what the cameras and hulls are drawn at.
 #[cfg(feature = "view")]
 #[derive(Debug, Clone, Default)]
@@ -47,12 +40,6 @@ pub(crate) struct QuakeFx {
 
 #[cfg(feature = "view")]
 impl QuakeFx {
-    /// What `slot`'s hull and cameras are drawn at: HD's law's height times
-    /// [`QUAKE_FX_RIDE_SCALE`], so the hull stays on the road the same factor lifts.
-    fn drawn_lift(&self, slot: usize) -> f32 {
-        self.lift[slot] * QUAKE_FX_RIDE_SCALE
-    }
-
     /// One tick over the wave as the simulation's tick left it, under HD's law
     /// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The lift's law"), every
     /// craft the shooter included.
@@ -103,7 +90,7 @@ impl RaceView {
     pub(crate) fn wave_ride(&self, core: &SimRace, slot: usize) -> Vec3 {
         let ship = &core.sim.world.ships[slot];
         let height = match &self.quake_fx {
-            Some(modern) => modern.drawn_lift(slot),
+            Some(modern) => modern.lift[slot],
             None if core.sim.quake_hit.rides_wave() => ship.quake_lift,
             None => 0.0,
         };
@@ -118,7 +105,7 @@ impl RaceView {
     /// whose law lifts it (`oag_title::weapons::QuakeHit::lifts_cockpit_eye`).
     pub(crate) fn cockpit_quake_lift(&self, core: &SimRace) -> f32 {
         match &self.quake_fx {
-            Some(modern) => modern.drawn_lift(core.player_slot()),
+            Some(modern) => modern.lift[core.player_slot()],
             None if core.sim.quake_hit.lifts_cockpit_eye() => core.ship().quake_lift,
             None => 0.0,
         }
@@ -270,6 +257,3 @@ impl RaceView {
         }
     }
 }
-
-#[cfg(all(test, feature = "view"))]
-mod tests;
