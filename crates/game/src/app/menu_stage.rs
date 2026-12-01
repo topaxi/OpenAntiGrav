@@ -679,6 +679,20 @@ impl MenuStage {
             } else {
                 wgpu::LoadOp::Clear(wgpu::Color::BLACK)
             };
+            let placing = (self.skin.space(), self.renderer.inset());
+            // The craft goes into the scene the Fury backdrop's chain reads, as the original
+            // draws it, so its exposure and bloom are the chain's; anything else over the page.
+            let scene_frame = self.renderer.fury_scene_frame(&list);
+            let in_scene = picker.craft_in_scene() && scene_frame.is_some();
+            if let Some(frame) = scene_frame.filter(|_| in_scene) {
+                let partner = open.partner.as_deref_mut();
+                self.renderer.prepare_fury_scene(
+                    (&gpu.device, &gpu.queue, encoder),
+                    frame,
+                    (viewport.2 as u32, viewport.3 as u32),
+                    &mut craft_layer(picker, partner, placing),
+                );
+            }
             self.renderer.render_with(
                 load,
                 &gpu.device,
@@ -689,22 +703,21 @@ impl MenuStage {
                 viewport,
                 footer::resolve_clip(None, ticker_clip, frozen_race),
             );
-            picker.draw_preview(
-                gpu,
-                encoder,
-                view,
-                viewport,
-                target_size,
-                (self.skin.space(), self.renderer.inset()),
-            );
-            if let Some(partner) = open.partner.as_mut() {
-                partner.draw_preview(
-                    gpu,
+            // A craft built for the scene with no backdrop under it this frame (a parked race
+            // behind the page) can go over the page only where the surface shares the layer's
+            // format; it is unexposed there.
+            let page_takes_scene = gpu.output.config.format == crate::render::SCENE_LAYER_FORMAT;
+            let seats = std::iter::once(picker).chain(open.partner.as_deref_mut());
+            for seat in
+                seats.filter(|seat| !seat.craft_in_scene() || (!in_scene && page_takes_scene))
+            {
+                seat.draw_preview(
+                    (&gpu.device, &gpu.queue),
                     encoder,
                     view,
                     viewport,
                     target_size,
-                    (self.skin.space(), self.renderer.inset()),
+                    placing,
                 );
             }
             if !help_draws.is_empty() {
@@ -1352,6 +1365,31 @@ mod tests {
             assert!(
                 (top - 1.0).abs() < 1e-4,
                 "{viewport:?}: top edge {top}, wanted 1.0 (rect {rect:?})"
+            );
+        }
+    }
+}
+
+/// Draws the pickers' crafts into the Fury backdrop's scene ([`crate::render::SceneLayer`]),
+/// the layer's own size for viewport and target, as `crate::flyer::Flyers::scene_layer` draws
+/// a campaign card there.
+fn craft_layer<'a>(
+    picker: &'a mut crate::app::picker_stage::PickerStage,
+    partner: Option<&'a mut crate::app::picker_stage::PickerStage>,
+    placing: (oag_display::space::Space, f32),
+) -> impl FnMut(crate::render::SceneLayer<'_>) + 'a {
+    let mut seats: Vec<&'a mut crate::app::picker_stage::PickerStage> =
+        std::iter::once(picker).chain(partner).collect();
+    move |layer: crate::render::SceneLayer<'_>| {
+        let (width, height) = layer.size;
+        for seat in seats.iter_mut().filter(|seat| seat.craft_in_scene()) {
+            seat.draw_preview(
+                (layer.device, layer.queue),
+                layer.encoder,
+                layer.view,
+                (0.0, 0.0, width as f32, height as f32),
+                layer.size,
+                placing,
             );
         }
     }
