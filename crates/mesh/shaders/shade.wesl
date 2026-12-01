@@ -48,6 +48,24 @@ fn env_probe_uv(n: vec3<f32>) -> vec2<f32> {
     return vec2<f32>(u, 0.5 - 0.5 * n.y);
 }
 
+// The sky map at `at`, the two cube levels either side of `level` mixed, as Omega's programs
+// read the cube array (`mesh::rcs::psp2::sky_reflection`).
+fn sky_at_level(at: vec2<f32>, level: f32) -> vec3<f32> {
+    return mix(
+        textureSampleLevel(sky_probe_tex, shadow_sampler, at, floor(level)).rgb,
+        textureSampleLevel(sky_probe_tex, shadow_sampler, at, floor(level) + 1.0).rgb,
+        vec3<f32>(fract(level)),
+    );
+}
+
+// The lobe of Omega's blurred reflections against the sun: the exponent `power` falls off with
+// the blur (`power (1 - 0.75 min(1, blur))`) and the lobe is normalised to its width.
+fn blurred_lobe(r: vec3<f32>, power: f32, blur: f32) -> f32 {
+    let p = power * (1.0 - 0.75 * min(1.0, blur));
+    return pow(clamp(dot(r, scene.light.direction), 0.0, 1.0), p)
+        * 0.06981317 / max(0.06981317, 0.17453294 * min(1.0, blur));
+}
+
 // The engine's probe tint, parameter `0x7480de6d` (`iblScalePower`), `(4, 4, 4, 0)` on
 // Talon's Junction and Metropia and `(0.698, 0.698, 0.698, 1)` in a Zone race (read live on
 // RPCS3 at zones 3 and 4 of Zone mode): both probe maps are multiplied by it, and `.w` lerps
@@ -1568,8 +1586,17 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         var pane_clear = 1.0;
         let sky_entry = material_row(in.slots);
         if sky_entry != 0u && rate_in(row_scale.y, 9u, 9u) {
-            let r = reflect(-to_eye, n);
-            let sky = textureSampleLevel(sky_probe_tex, shadow_sampler, env_probe_uv(r), 0.0).rgb;
+            // **Omega's Fresnel glass** (mode 36, `mesh::rcs::psp2::glass_reflect`): the same
+            // entry, read at the mapped normal and at the cube level of the next entry's
+            // offset (`2 * ReflectivityBlur`), the weight times `Min + Scale (1 - N.V)^Power`.
+            let glass_fresnel = row_scale.z > 35.5 && row_scale.z < 36.5;
+            let r = reflect(-to_eye, select(n, n_lit, glass_fresnel));
+            var level = 0.0;
+            var sky = textureSampleLevel(sky_probe_tex, shadow_sampler, env_probe_uv(r), 0.0).rgb;
+            if glass_fresnel {
+                level = emissive_tint(sky_entry + 1u).w;
+                sky = sky_at_level(env_probe_uv(r), level);
+            }
             if row_tint.y > 0.5 {
                 pane_cover = texel.a;
                 pane_clear = 1.0 - texel.a;
@@ -1585,6 +1612,18 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
             var reflect_clear = select(select(1.0, 1.0 - texel.a, gate > 0.5), texel.a, gate > 1.5);
             reflect_clear = select(reflect_clear, 1.0 - decode(glow_mask.rgb).r, gate > 2.5);
             sky_reflection = probe_tint(sky) * (row_tint.x * reflect_clear);
+            if glass_fresnel {
+                let numbers = emissive_tint(sky_entry + 1u);
+                let facing = clamp(1.0 - dot(n_lit, to_eye), 0.0, 1.0);
+                sky_reflection *= numbers.x + numbers.y * pow(facing, numbers.z);
+                // `_fresnel_nocull` adds its own lobe, weighted by the glass too.
+                let lobe = emissive_tint(sky_entry + 2u);
+                if lobe.x > 0.0 {
+                    specular = scene.light.sun_specular.rgb
+                        * (lobe.x * (1.0 - texel.a) * mask * rig_on * in.lit_light.x
+                            * blurred_lobe(r, lobe.y, level * 0.5));
+                }
+            }
             // `offset` 1: the program also adds `colour * (1 - mask.a)`, the colour in the next
             // entry's tint (`glass_2nduv_reflect_glow`). The colour is added raw, as the program
             // adds it.
@@ -1657,9 +1696,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
             let spec_row = emissive_tint(panel_entry + 1u);
             let blur = row_scale.x * 0.5;
             let r = reflect(-to_eye, n_lit);
-            let p = spec_row.y * (1.0 - 0.75 * min(1.0, blur));
-            let lobe = pow(clamp(dot(r, scene.light.direction), 0.0, 1.0), p)
-                * 0.06981317 / max(0.06981317, 0.17453294 * min(1.0, blur));
+            let lobe = blurred_lobe(r, spec_row.y, blur);
             let gloss = first.a;
             var weight = vec3<f32>(1.0);
             if row_scale.w > 0.5 {
@@ -1668,13 +1705,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
             specular = scene.light.sun_specular.rgb * (spec_row.x * gloss * mask * lobe * rig_on) * weight;
             let facing = clamp(1.0 - dot(n_lit, to_eye), 0.0, 1.0);
             let fresnel = reflectivity.y + reflectivity.z * pow(facing, reflectivity.w);
-            let level = row_scale.x;
-            let at = env_probe_uv(r);
-            let sky = mix(
-                textureSampleLevel(sky_probe_tex, shadow_sampler, at, floor(level)).rgb,
-                textureSampleLevel(sky_probe_tex, shadow_sampler, at, floor(level) + 1.0).rgb,
-                vec3<f32>(fract(level)),
-            );
+            let sky = sky_at_level(env_probe_uv(r), row_scale.x);
             sky_reflection = sky * (reflectivity.x * gloss * fresnel) * weight;
         }
 
