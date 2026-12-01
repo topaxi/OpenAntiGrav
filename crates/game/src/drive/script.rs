@@ -24,6 +24,7 @@
 //! click hint <button>              click the key or button hint on screen that presses this button, or `escape` (the footer's `(O) Help`)
 //! draw                             draw the next frame, so `hints` reports what it shows (a drive draws only the frames it is asked for)
 //! ticks 120                        let this many ticks pass
+//! frames 0.25                      from here each frame is this fraction of a tick (above 0, at most 1; 1 is a whole tick again), so a `screenshot` lands between two 60 Hz steps as a faster display draws it
 //! screenshot out.png               draw the next frame offscreen into a PNG
 //! drop shot.png                    a file dropped on the window (a screenshot of ours opens in the replay viewer on the main menu or in a demo)
 //! lose-device                      destroy the GPU device, as a driver reset would; the run ends with its loss reported and what it could keep saved
@@ -237,6 +238,8 @@ pub enum Step {
     Draw,
     /// Let this many ticks pass.
     Ticks(u32),
+    /// Each frame from here is this fraction of a tick.
+    Frames(f64),
     /// Write the next frame to this PNG.
     Screenshot(PathBuf),
     /// A file dropped on the window.
@@ -328,6 +331,7 @@ impl std::fmt::Display for Step {
             Self::ClickHint(press) => write!(f, "click hint {press:?}"),
             Self::Draw => f.write_str("draw"),
             Self::Ticks(n) => write!(f, "ticks {n}"),
+            Self::Frames(fraction) => write!(f, "frames {fraction}"),
             Self::Screenshot(path) => write!(f, "screenshot {}", path.display()),
             Self::Drop(path) => write!(f, "drop {}", path.display()),
             Self::LoseDevice => f.write_str("lose-device"),
@@ -604,6 +608,18 @@ impl Script {
             "ticks" => match words.as_slice() {
                 [n] => Step::Ticks(n.parse().map_err(|_| format!("{n:?} is not a number"))?),
                 _ => return Err("ticks takes one number".into()),
+            },
+            "frames" => match words.as_slice() {
+                [fraction] => {
+                    let fraction: f64 = fraction
+                        .parse()
+                        .map_err(|_| format!("{fraction:?} is not a number"))?;
+                    if !(fraction > 0.0 && fraction <= 1.0) {
+                        return Err("frames takes a fraction above 0 and at most 1".into());
+                    }
+                    Step::Frames(fraction)
+                }
+                _ => return Err("frames takes one fraction".into()),
             },
             "screenshot" => match words.as_slice() {
                 [path] => Step::Screenshot(PathBuf::from(path)),

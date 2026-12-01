@@ -505,3 +505,73 @@ fn omegas_full_pan_stays_on_screen() {
     let at = (view_projection * model).project_point3(Vec3::ZERO);
     assert!(at.x.abs() < 1.0 && at.y.abs() < 1.0, "{at:?}");
 }
+
+/// A player mid-turn, and the same player one 60 Hz step earlier.
+fn turning_player() -> (ShipPlayer, ShipPlayer) {
+    let law = oag_hd::frontend::SHIP_CONTROL;
+    let mut player = ShipPlayer::open(Some(&FIT), Some(law));
+    let held = control::CraftInput {
+        right: (1.0, 0.5),
+        ..control::CraftInput::default()
+    };
+    let mut before = player;
+    for _ in 0..20 {
+        before = player;
+        player.tick(Some((&FIT, ASPECT, [-3.8, 3.8])), &held, FRAME_SECONDS);
+    }
+    (before, player)
+}
+
+/// The craft's turn drawn at a fraction of a step lies strictly between the last two steps'
+/// turns, and is the current step's at 1: a display faster than the update sees it move on
+/// every frame.
+#[test]
+fn the_drawn_craft_turn_lies_between_the_last_two_steps() {
+    let (before, now) = turning_player();
+    let (then_turn, now_turn) = (before.craft().turn, now.craft().turn);
+    assert!(
+        (now_turn[1] - then_turn[1]).abs() > 1e-4,
+        "the turn moves each step"
+    );
+    let mut seen = Vec::new();
+    for alpha in [0.25, 0.5, 0.75] {
+        let (craft, framing) = now.between(&before, alpha);
+        for axis in 0..2 {
+            let (low, high) = (
+                then_turn[axis].min(now_turn[axis]),
+                then_turn[axis].max(now_turn[axis]),
+            );
+            if high - low > 1e-5 {
+                assert!(
+                    craft.turn[axis] > low && craft.turn[axis] < high,
+                    "alpha {alpha} axis {axis}: {} outside {low}..{high}",
+                    craft.turn[axis]
+                );
+            }
+        }
+        assert!(framing.is_some());
+        seen.push(craft.turn[1]);
+    }
+    assert!(
+        seen.windows(2).all(|pair| (pair[0] - pair[1]).abs() > 1e-6),
+        "{seen:?}"
+    );
+    assert_eq!(now.between(&before, 1.0), (now.craft(), now.framing()));
+}
+
+/// The turn crossing the law's wrap is carried across it, not swept back the long way.
+#[test]
+fn the_drawn_turn_crosses_the_wrap_without_spinning_back() {
+    let law = oag_hd::frontend::SHIP_CONTROL;
+    let mut before = ShipPlayer::open(Some(&FIT), Some(law));
+    let mut now = before;
+    // A craft whose turn the wrap has just brought from the far side.
+    before.control.set_turn([0.0, law.wrap - 0.01]);
+    now.control.set_turn([0.0, -law.wrap + 0.01]);
+    let (craft, _) = now.between(&before, 0.5);
+    let drawn = craft.turn[1];
+    assert!(
+        (drawn.abs() - law.wrap).abs() < 0.02,
+        "half a step across the wrap stays at the wrap, got {drawn}"
+    );
+}
