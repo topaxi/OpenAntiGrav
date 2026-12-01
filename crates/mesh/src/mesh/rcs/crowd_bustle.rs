@@ -12,8 +12,8 @@
 //! [`PROGRAM_CROWD_BUSTLE`]: offset `k`, scale `rate`, the program's second lane `s`.
 //! Its `rate` stays zero, which the Zone exemption and the water family read bands of.
 //!
-//! The noise's gamma bits are not read off the original: it is sampled as stored, chosen,
-//! not measured.
+//! The original's noise unit decodes sRGB (`SET_TEXTURE_ADDRESS` `0x60710101`, gamma
+//! nibble 7, read live on the crowd's draws), so `n` is the decoded green.
 
 use std::sync::Arc;
 
