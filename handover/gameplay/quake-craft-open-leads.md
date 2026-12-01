@@ -40,6 +40,14 @@ not exist", chosen) over the same inherited gate.
    Ours lifts road shapes by name (chosen); scenery beside the road stays still where HD leans
    it. Also unread there: the program's arithmetic (HD's runs), 2048's camera rig update (taken
    from Omega's), and the quake fire's extents (`WO_QUAKE`) on both.
+   Leads for the per-draw gate (unread whether it is the wave's amplitude or position, a material
+   parameter, or the engine's class choice per chunk): on 2048, `0x81032b92` fills a block per
+   wave slot at `0x816a4e00` (stride `0x58`) and `0x81032b7e` sets an active byte at `+0x50`
+   (`0x816a4e50`); who reads that byte is the next step (a lead, not shown to be the gate). The
+   class hash slot `0x818ade28` has no direct reader, only the registration at `0x812020d8`. HD
+   differs: only materials that ship a `StaticQuake` row can draw with it (381 of 1,632), and its
+   per-chunk choice is unread too; on 2048 every circuit material ships the program, so the
+   material restricts nothing. The vertex program's code is undecoded on 2048 and Omega.
 5. ~~**Pure** camera lift~~ - closed 2026-10-26: held level, **chosen**. Pure's own camera path is
    still unread; if it is ever read and rises, flip `crates/pure`'s `quake_hit` back to
    `WaveHeight` with the measured origin.
