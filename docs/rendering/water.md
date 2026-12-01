@@ -1325,7 +1325,7 @@ glint, the sky's reflection and no planar term, as Amphiseum's), drawn by our sh
 | Normal map | Generated (`mesh::water_normal`): value noise on a wrapping integer lattice, four octaves, 128 square, slopes by wrapped central differences. Tiles exactly; a seed gives the same bytes everywhere (integer hash and IEEE `+ - * /` `sqrt` only), pinned by a test. `x` in alpha, `y` in green, as the sea's taps decode it. Never copied from a disc. |
 | Taps | HD's two (`Tap::sea`: `u + 0.05 t` and `1.15 (-u + 0.05 t)`), on the world's `x` and `z`, one tile of the map per 240 world units. The surface's own texture coordinates give no wave size (Moa Therma's `NewSeaTest` repeats 16 times across 3,700 units, Vineta K's `AAdc_Water` once across 1,200), so they are not read. |
 | Colour | The mean of the surface's own texture's base level (`oag_title::water::Circuit::textures`), times the vertex colour's baked light (Pulse's are prelit), times `0.5 + 0.5 N.L`. |
-| Glint, sky | `0.5 * sat(N.H)^90 * sat(8 N.L)` in white, the sun the stand-in key light's direction `(0.4, 0.8, 0.5)`; the sky is `Reflectivity 0.22` times the sky at the reflected ray, weighted `0.4 + 0.6 (1 - N.V)^3`. |
+| Glint, sky | `0.5 * sat(N.H)^90 * sat(8 N.L)` in white (a quarter of it on Pure's open sea, "Pure's open sea"), the sun the stand-in key light's direction `(0.4, 0.8, 0.5)`; the sky is `Reflectivity 0.22` times the sky at the reflected ray, weighted `0.4 + 0.6 (1 - N.V)^3`. |
 | Sky map | A mesh sky (Pulse's and Pure's `Skycube` dome, 477 to 518 triangles) has no map of its own, so one is cast out of it at load, only where a circuit's water reads it (`sky_paraboloid::from_mesh`): the ray of each texel against the dome, texel times vertex colour, in the engine's dual-paraboloid layout. |
 
 **Which surfaces are water, confirmed on a frame** (top-down and low camera poses, headless
@@ -1435,6 +1435,7 @@ values it borrows:
 | Colour | The mean of the sea's first `blob` (`0.280, 0.322, 0.311`, the same picture on both circuits) times the passes' material colour `(107, 216, 255)`: `0.118, 0.273, 0.311`. The mean alone is a grey, and the frames drew grey mud. The product is close to the original's sea patch (`29 69 79`). |
 | Fog | The sea's own ramp and colour (500 to 1270, `(255, 252, 237)`), not the circuit's. With the circuit's fog the sea ended in a hard blue edge on the horizon. |
 | Vertex colour | White. The node authors none, so the loader's stand-in for a lit batch without one (`0.75, 0.78, 0.82`) is not light. |
+| Glint | A quarter of the law's glint colour, on this sea alone; the lobe's power, the sky term, the sheets and Pulse's seas are unchanged ("The pale patches" below). |
 | Shadow | Receives the circuit's, as the sheets do. The original's sea receives none. |
 | Not drawn | The original's glint about the eye (pass 4): the law's own sun glint and sky reflection stand in. |
 
@@ -1447,8 +1448,35 @@ moves: over the 2 s pair the mean grey difference of the water crop is 9.1 on Vi
 `original`, 2.5 under `off`) and 7.1 on Blue Ridge (4.8, 3.0). The tunnel (ticks 1100 and 1250,
 where the sheets show and the sea does not) and a Pulse Moa Therma frame are byte-identical to the
 build before the change. **What a player sees:** water with larger, softer swells than the
-original's grain, no sun streak toward the horizon, and, low over the water near the track,
-broad pale patches of reflected sky.
+original's grain and no sun streak toward the horizon.
+
+#### The pale patches
+
+2026-12-01, lane `pure-sea-sky-patches`. At full strength the sea showed broad pale patches low
+over the water near the track (race ticks 830, 850, 870 of the Vineta K Time Trial above, left of
+the tunnel mouth). They read as reflected sky and are the **sun glint**. Knockouts at tick 850,
+one shader term at a time: without the sky reflection the patches stay; without the glint they are
+gone; with the fresnel taken from the flat sea's normal they stay; the reflected rays that go
+below the horizon are all farther out and miss them. The lobe (`sat(N.H)^90`) is broad against the
+generated map's swells (240 units a tile), which fill much of the view this close, so whole faces
+light up at once.
+
+The open sea therefore keeps 0.25 of the glint colour (**chosen, not measured**). Tried on the same
+frames: power 700 at 0.7 and power 400 at 0.35 left thin hard-edged bright streaks.
+
+Mean grey level of the box x 0 to 200, y 180 to 280 of the 960x544 frame, and the share of its
+pixels at 150 or brighter:
+
+| Race tick | `original` | `enhanced` at full glint | `enhanced` now |
+| --- | --- | --- | --- |
+| 830 | 82.6, 5.0% | 115.0, 18.7% | 91.8, 5.0% |
+| 850 | 64.3, 0.1% | 121.0, 30.0% | 78.0, 0.1% |
+| 870 | 99.9, 8.1% | 112.0, 11.8% | 95.6, 8.0% |
+
+`off`, `original`, the tunnel (ticks 1100 and 1250, where the sheets show) and Pulse's Moa Therma
+and Fort Gale under `enhanced` are pixel-identical to the build before the change. Pinned by
+`oag-raceplay`'s `enhanced_water_ground_truth` (the glint colour of the sea's entry and of the
+sheets').
 
 **Cross-title:** Pulse PSP and PS2 track files hold no `sea` node (Census, "Pulse (PSP EU disc, PS2 EU
 disc)"), so no Pulse path changes. HD's `.vex` files were not checked; 2048 and Omega ship no `.vex` sea of this
