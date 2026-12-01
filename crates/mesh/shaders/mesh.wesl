@@ -139,6 +139,14 @@ fn vs_main(in: VertexInput) -> VertexOutput {
         let row = u32(emissive_scale(key_entry).w + 0.5);
         out.lightmap_texcoord = vec4<f32>(in.lightmap_texcoord, anims.transform[min(row, 63u)].z, 0.0);
     }
+    // **HD's billboard layer opacity** (`PROGRAM_LAYER_OPACITY`, mode 35,
+    // `oag_mesh::mesh::rcs::layer_opacity`): the program ends `MUL H0.w, H0, Constant1`, and
+    // `Constant1` plays the material's curve, on the animation-table row the entry's second
+    // lane names. The alpha it scales is the texel's times this colour's.
+    if key_entry != 0u && emissive_scale(key_entry).z > 34.5 && emissive_scale(key_entry).z < 35.5 {
+        let row = u32(emissive_scale(key_entry).w + 0.5);
+        out.colour.a *= anims.transform[min(row, 63u)].z;
+    }
     // `uv * scale + offset`, the GE's own `TEXSCALE`/`TEXOFFSET` arithmetic -
     // the four words `TexAnim_CompileTransformList` (`0x08927358`) writes into
     // each animated material's display list. The direction is the authored

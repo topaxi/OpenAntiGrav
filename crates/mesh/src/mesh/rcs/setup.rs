@@ -458,6 +458,16 @@ pub(super) fn material_setup(
         &mut emissive,
         report,
     );
+    // Appends a track of its own (the opacity is the curve's third channel), after every
+    // glow-index family, so it only takes a slot none of them did.
+    super::layer_opacity::layer_opacity(
+        model,
+        model_blob,
+        &mut material_slots,
+        &mut emissive,
+        &mut anim_tracks,
+        report,
+    );
     // The emissive of a lightmapped slot rides the third binding (the track's, the fourth). Last of
     // the glow-table readers: a full table leaves these dark, never a family that already drew.
     if lit_emissive {
