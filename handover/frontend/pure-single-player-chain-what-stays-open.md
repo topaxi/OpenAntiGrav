@@ -35,6 +35,9 @@ summary: "What opens Flash, Rapier, Phantom; DLC packs lack chain leagues, team 
   traced.
 - **A stray row of glyph bottoms under the header rule** on Team Selection, top right above the preview, ours only,
   around grid (300-380, 40). Older than the scrolling work: it is in a still drawn by the unchanged build. Not traced.
+- **The different ship model in the compare pair is not a gap** (checked 2026-12-01, nothing to do): both are
+  Haironaut, caught at another turntable phase; our later frames show the original's three-quarter, top and side views.
+  Not a matter of older or newer: the preview was not changed by the scrolling work.
 - **`allocate="16"` past 16.** Ours lists all 18 teams when everything is unlocked; whether the original drops rows is
   not measured (needs a profile with Zone and Medievil unlocked and the packs, one PPSSPP walk).
 
