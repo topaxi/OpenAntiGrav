@@ -132,10 +132,10 @@ tally and banks its total.
 | 1 | Event complete- ELITE | **wired** at the finish (`0x812b3f90`, flags 0,0, joins the chain), **on improvement only**; an elite on a first pass pays 0 and 1 |
 | 2 | Finished multiplayer race | n/a: multiplayer (`0x81166252`, `0x812bbac6`, `0x812beb48`); no online 2048 |
 | 3 | Won multiplayer race | n/a: multiplayer (`0x81166252`, `0x812bbac6`, `0x812beb48`); no online 2048 |
-| 4 | Barrel roll | **read**, unwired: a completed roll (after the roll boost `+0x6104` is stored), human, gate, local slot `+0x7060 == 0`; `0x811c03d6` in `FUN_811bf7aa` (65) |
+| 4 | Barrel roll | **wired** (2026-12-01): a completed roll landing (the write of the roll boost `+0x6104`), human, gate, local slot `+0x7060 == 0`; `0x811c03d6` in `FUN_811bf7aa` (75) |
 | 5 | Perfect lap | **wired**: lap completed with no health lost in the lap (ours: no drop in the ship's shield pool since the last line), human, gate; `Pilot_UpdateLapProgress` `0x811c38a0` (78); `XpTally::lap_completed` |
 | 6 | Opponent destroyed | **wired** (`0x812ccfe0`, `0x8123b5ea`, `0x811c4a06`: human killer, `FUN_8100d2a6`); fed from `Standing::kills` |
-| 7 | Speed pad hit | **read**, unwired: pad hit, human, gate, and `pilot+0x6128` byte 0 (that flag still unread); `0x811cd052` (60) |
+| 7 | Speed pad hit | **wired** (2026-12-01): a pad entry, human, gate, and the craft not facing back down the track (`pilot+0x6128 == 0`); `0x811cd052` in `FUN_811ccdf4` (75) |
 | 8 | Weapon pad hit | **wired**: the pad hands the human a weapon, gate; `0x811c9ee8` (75); `SimRace::test_weapon_pads`'s grant |
 | 9 | Zone | **wired** (`0x812c4052`, `0x81186862`): a zone step with a wall contact |
 | 10 | Perfect Zone | **wired** (same sites): a clean zone step; our `zone_dirty` stands for flag `+0x60a4 & 0x1000000`, **chosen** |
@@ -186,7 +186,7 @@ tally and banks its total.
 | 55 | Hit Zone 80 | **wired** (`0x812c4052`): zone number a multiple of 10 up to 100, index `0x2f + zone/10` |
 | 56 | Hit Zone 90 | **wired** (`0x812c4052`): zone number a multiple of 10 up to 100, index `0x2f + zone/10` |
 | 57 | Hit Zone 100 | **wired** (`0x812c4052`): zone number a multiple of 10 up to 100, index `0x2f + zone/10` |
-| 58 | Air Time | **read**, unwired: landing after more than 1.5 s airborne (`ship+0x534`), human; no gate; bare site `0x811d0370` (65) |
+| 58 | Air Time | **wired** (2026-12-01): the first grounded tick after more than 1.5 s airborne (`ship+0x534`), human, no gate; bare site `0x811d0370` (75) |
 | 59 | No wreck for 30 seconds | **never paid**: no call site in v1.04 passes 59 (census of all 82 calls, below) (75) |
 | 60 | No wreck for 60 seconds | **never paid**: as 59 (75) |
 | 61 | No wreck for 90 seconds | **never paid**: as 59 (75) |
@@ -199,7 +199,7 @@ tally and banks its total.
 | 68 | No hits for 40 seconds | **never paid**: as 59 (75) |
 | 69 | No hits for 50 seconds | **never paid**: as 59 (75) |
 | 70 | No hits for 60 seconds | **never paid**: as 59 (75) |
-| 71 | Successful Turbo | **read**, unwired: turbo ended with time since the last hit (`+0x60f8`) above the turbo's duration (weapon table `+0xfc`), human; `Ship_UpdateStartBoost` `0x811bf29e` (60) |
+| 71 | Successful Turbo | **read in part**, unwired: the first tick a running turbo is gone (`ship+0x264 & 0x20`, set while `record+0x1f4 & 0x200`) with the time since the last hit (`+0x60f8`) above `+0xfc` of a weapon table entry (not confirmed as the turbo's duration), human; `Ship_UpdateStartBoost` `0x811bf29e` (60) |
 | 72 | Hit with cannon full clip | **read**, unwired: hits from one cannon clip reach the clip size (weapon table `+0xa8`); `0x811e0e0a` (60) |
 | 73 | Hit with all 3 rockets | **read**, unwired: rocket hits reach 3 and the ship's rocket count (`+0x4a0`); `0x81207164` (60) |
 | 74 | Evade Mine | **read in part**: a mine's near-pass latch `+0x4c` set inside a distance window, paid on leaving it; `0x811f480a` (55) |
@@ -223,6 +223,47 @@ Not wired by anything here, in the original: the rank bar. The `+N` popup is dra
 **Omega check.** Omega ships a byte-identical `XPAwards.xml` and the same loader: **ported**, with its own
 ground truth (an Omega `--event` arms the tally from Omega's table; `omega_event_xp_ground_truth` checks a
 lap or place award pays in an Omega race and that a repeat Bronze pays no completion).
+
+## Barrel roll, speed pad and air time (2026-12-01, `2048-profile-xp`)
+
+Ghidra `/2048/eboot-vita-2048-eu-v104.elf`, headless disassembly and decompile (read only), no live
+run: confidence 75 each. These three lift the 2026-11-13 reads (65, 60, 65) and are wired.
+
+**Barrel roll (4).** `FUN_811bf7aa`: grounded (`ship+0x264 & 1`), `+0x60a4 & 0x200` clear and a
+roll armed (`& 0x180`), the roll's progress `pilot+0x60cc` past `N - 0.5` either way
+(`N` = ship `+0x454`): it writes the landing boost `+0x6104 = k * ship[+0x45c]`, and for a human
+through the gate with `+0x7060 == 0` pays award 4 (`0x811c03d6`). So it pays on the landing that
+grants the boost. **Ours:** a rise of `ShipState::roll_payout_timer`, which
+`barrel_roll::release` arms on the same landing.
+
+**Speed pad (7).** `FUN_811ccdf4` (`0x811ccdf4`): a pad other than the one last on
+(`+0x274`), not mode `0xe`, human, through the gate, pays award 7 only while
+`pilot+0x6128 == 0` (`0x811cd052`). **`+0x6128` is facing back down the track**: its writer
+`FUN_812cb4da` stores 1 at `0x812cbb84` when the dot of the craft's vector (`+0x6e80`) with the
+located track record's (`*(+0x5f84) + 0x28`) is below `-0.4` (and, in one mode family, rewrites it
+at `0x812cbbec`; `+0x5638` of 5 or 6 clears it), and the radar turns such a craft's blip by `pi`
+(`0x811920b6`). **Ours:** `RaceSim::facing_back`, the same `-0.4` test the Eliminator's wrong-way
+kill uses, on the player's pad entry.
+
+**Air time (58).** At `0x811d02ea`-`0x811d03d0`: while grounded (`ship+0x264 & 1`) the airborne
+clock `+0x534` is zeroed and the grounded one `+0x538` accumulates; in the air the reverse
+(`0x811d056e` adds the frame to `+0x534`). On a grounded tick whose `+0x534` still holds more than
+0.1 s the flight is counted, and a human with more than 1.5 s is paid award 58 (`0x811d0370`),
+with no gate. **Ours:** the previous tick's `ShipState::time_airborne` above 1.5 on a grounded
+tick. The skip at `0x811d02e4` (an object's state 5 or 6) is unread and not reproduced.
+
+Tests: `crates/raceplay/src/tests/xp_edges.rs` (`a_landed_barrel_roll_pays_once`,
+`a_speed_pad_pays_facing_forward_and_not_facing_back`,
+`a_long_flight_pays_air_time_and_a_hop_does_not`).
+
+**Omega: checked, applies, ported.** Omega's `AwardXP` sites for the same indices have the same
+tests: barrel roll `0x012f5199` (human, phase and mode gate, local slot), speed pad `0x0131a94b`
+(racing phase, byte `+0x727c` clear) and air time `0x0131a9df` (human, airborne clock above
+`1.5` at `0x01801d44`, no phase gate). An Omega `--event` race feeds them through the same tally.
+
+**Still unwired** with a call site (recipe in the rows above): 62, 63, 64, 71-76. 71's flag is now
+placed (`record+0x1f4 & 0x200` copied to `ship+0x264 & 0x20`, the shape of Pulse's turbo running bit,
+`docs/ghidra/functions/psp-pulse-usa/craft-flags.md`); what is left is the weapon table's `+0xfc`.
 
 ## Cross-check
 
@@ -409,15 +450,15 @@ gate. `Ship_UpdateStartBoost` (`0x811bf07e`) reads the grade `+0x58e0` into the 
 
 **Others.** Barrel roll, speed pad, weapon pad, air time, cannon clip, three rockets: the address
 and condition are in the table. `+0x6128` (speed pad) is reset at pilot init (`0x811ba22a`) and
-copied to the HUD (`0x811b21b4`); its writers `0x812cbbe8`, `0x812cbd20` (`FUN_812cb4da`) and
-`0x811920b6` are the next read. Mine and bomb destroyed: 63 at `0x811dfd1a`, `0x811dfdd0`,
+copied to the HUD (`0x811b21b4`); its writers were read on 2026-12-01 ("Barrel roll, speed pad and
+air time"). Mine and bomb destroyed: 63 at `0x811dfd1a`, `0x811dfdd0`,
 `0x811e02b4`, `0x811e0516`, `0x811fe416`, `0x811fe4d4`, `0x81206388`, `0x812063d8`, `0x811f9180`,
 `0x811f9196`; 64 at `0x811e01b0`, `0x811e038a`, `0x811e0412`, `0x811e05ec`, `0x811fe7c6`,
 `0x811fe894`, `0x812066e6`, `0x812067c6`, `0x811f8d20`, `0x811f8d36`, `0x811f8e36`, `0x811f8e4c`.
 Recipe for each "read in part" row: decompile the named function and follow the branch into the
 call site back to its first compare.
 
-**Ready to wire, in order of reach**: perfect lap (5), full health at the line (44), Taken 1st to
+**Ready to wire at the time** (all since wired but 45-47), in order of reach: perfect lap (5), full health at the line (44), Taken 1st to
 3rd (21-23), N seconds ahead (45-47), boost start (11), weapon pad (8), weapon hits (12-20), shield
 (32-40). Ours already grades the launch (`crates/physics/src/launch.rs`); which of our signals stands for
 each other trigger is the wiring lane's check.
@@ -426,7 +467,8 @@ each other trigger is the wiring lane's check.
 through `AWARD_GROUP_CHAIN`) has 51 direct calls against 2048's 82. Spot checks use the same indices:
 `WeaponPads_TestCraft` pays 8 (`0x01305932`), `PlasmaManager_Update` pays 63 (`0x0135fae5`). An Omega
 `--event` race arms the same `XpTally` from Omega's byte-identical `XPAwards.xml` and the feeds above
-run in it unchanged (they hang off the shared simulation, not a title). Only 8 was checked against
-Omega's own call sites; the other wired awards take 2048's reading by lineage (2048 <-> Omega), and
+run in it unchanged (they hang off the shared simulation, not a title). Only 8 (and, on
+2026-12-01, 4, 7 and 58) were checked against Omega's own call sites; the other wired awards take
+2048's reading by lineage (2048 <-> Omega), and
 Omega's dispatch between its loyalty block and its XP block is still untraced
 (`ps4-omega-eu/xp-and-loyalty.md`), so paying XP there is **chosen, not measured**.
