@@ -266,12 +266,12 @@ fn a_held_weapon_prints_its_damage_and_absorb_share_in_the_pills() {
             "{held} held: {damage} and {absorb} expected in {texts:?}"
         );
         assert!(
-            has(texts, "DAMAGE") && has(texts, "Absorb"),
+            has(texts, "Damage") && has(texts, "Absorb"),
             "{held} held: both captions light: {texts:?}"
         );
     }
     assert!(
-        !has(&empty, "DAMAGE") && !has(&empty, "Absorb") && !has(&empty, "14"),
+        !has(&empty, "Damage") && !has(&empty, "Absorb") && !has(&empty, "14"),
         "an empty slot lights nothing: {empty:?}"
     );
     // A craft with a bigger pool pays a smaller share of the same absorb: Triakis on Easy is 150.
