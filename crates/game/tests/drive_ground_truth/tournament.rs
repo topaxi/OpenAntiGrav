@@ -151,7 +151,7 @@ medals = { gold = 1, silver = 2, bronze = 3 }
 "#;
 
 /// Through a finished leg's end screens to `EndRace Menu`.
-const TO_THE_END_MENU: &str = "until endrace=photo within 20000; ticks 100; press cross; ticks 100; \
+const TO_THE_END_MENU: &str = "ticks 2300; until endrace=photo within 20000; ticks 100; press cross; ticks 100; \
      press cross; ticks 100; press cross; until endrace_options=ER_RETURN_GRID within 600; ticks 10";
 
 /// Down from the first row to WATCH REPLAY, the last, and confirmed.
