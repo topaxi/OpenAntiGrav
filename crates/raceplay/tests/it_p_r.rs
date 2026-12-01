@@ -43,6 +43,7 @@ mod pure_time_ladder_ground_truth;
 mod pure_weather_ground_truth;
 mod quake_hit_cues_ground_truth;
 mod quake_orientation_ground_truth;
+mod quake_ride_ground_truth;
 mod quake_ripple_ground_truth;
 mod quiet_replay_ground_truth;
 mod race_finish_ground_truth;
