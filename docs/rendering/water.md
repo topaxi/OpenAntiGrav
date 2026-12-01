@@ -326,7 +326,7 @@ Vineta K carries it, on 383 of 1,335 batches: tunnel, seabed, struts and the two
 **Drawn** under every WATER value (it is the circuit's picture, not water's):
 `Title::water.underwater_fog`, the vertex bit `slots::SECOND_FOG`, `Scene::track_fog` as a linear
 ramp, and the shine block towards black. Test:
-`vineta_ks_seabed_caustics_and_open_sea_draw_and_follow_the_clock`
+`vineta_ks_tunnel_takes_the_underwater_fog_and_its_own_underside`
 (`crates/game/tests/caustic_pass_ground_truth.rs`). Our linear ramp measures distance to the eye
 where the GE measures view depth, as all our fog does (`fog.wesl`).
 
@@ -1430,7 +1430,7 @@ class (their seas are `.rcsmodel` materials).
 
 ### Enhanced: from below
 
-2026-12-01, lane `water-from-below`. **Chosen, not measured**: the original has no water law from
+2026-12-01, lane `water-from-below`. The original has no water law from
 below beyond the authored sheets ("Pure: from below"). Until this date `enhanced` drew its law from
 above on the two underwater sheets too, so the tunnel's ceiling was a pale mirror of the sky.
 
@@ -1448,7 +1448,11 @@ frames are unchanged (Vineta K's open sea under all three values, Pulse Moa Ther
 `enhanced`: 0 differing pixels). **Pulse:** no listed water surface lies above any sample of any
 racing line on `03_Track`, `06_Track`, `14_Track` or `16_Track` (near-horizontal triangles only;
 the same test finds Vineta K's sheets in sections 7 to 13 and 18 to 22), so nothing there is seen
-from below in a race. Vostok Reef lists no water surface (PS2 embeds no texture names).
+from below in a race.
+
+**Pulse, Vostok Reef:** on the PS2 disc, checked, does not apply: `enhanced` tags no draw on
+`08_Track` (the same run tags 12 draws on `03_Track`), so the underside cannot fire. The PSP
+download is not held: not checkable.
 
 ## Lineage, per finding
 

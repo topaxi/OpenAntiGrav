@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-30
+updated: 2026-12-01
 summary: "HD taps, setting, enhanced, 2048 fc15/fc17, HD planar reflection, Omega sea landed; next Omega/2048 planar, lender loader, Omega Zone model"
 categories: [rendering, frontend]
 size: XL (60)
@@ -202,6 +202,9 @@ map.**
 - Pure's `sea` node: whether a borrowed HD law should replace it on Vineta K is not decided
   (`enhanced` draws it since 2026-11-30). Open on the `enhanced` picture: pale reflected-sky patches
   near the track, and no sun streak toward the horizon.
+- `enhanced` has its own look from below since 2026-12-01
+  ([water.md](../../docs/rendering/water.md), "Enhanced: from below"); Pulse's listed seas lie
+  below their racing lines, so only Vineta K shows it in a race. Not judged by the maintainer yet.
 
 ## Next Steps
 
