@@ -53,6 +53,7 @@ mod crowd_rigs;
 mod electricity;
 mod emissive_add;
 mod flat_constant;
+mod glass_reflect_opacity;
 mod glow;
 mod hull_colour;
 mod lit_alpha;
@@ -446,6 +447,27 @@ fn build_scanned(
         &mut *textures,
         &mut report,
     );
+    // Omega's `glass_reflect_opacity` panes reflect the sky cube through their picture's alpha.
+    let window = {
+        let taken: Vec<bool> = (0..decoded.materials.len())
+            .map(|m| {
+                let m = Some(m);
+                glow.role(m) != 0
+                    || twin.of(m).is_some()
+                    || emissive_add.of(m).is_some()
+                    || tarmac.of(m).is_some()
+                    || chevron.of(m).is_some()
+                    || (crowd.role(m) | glass.role(m) | sea.role(m)) != 0
+            })
+            .collect();
+        glass_reflect_opacity::plan(
+            &decoded,
+            (ps4, &normals),
+            &taken,
+            &mut glow.emissive,
+            &mut report,
+        )
+    };
     // `fc07_blend_vertred_lambert_2diff` mixes a second picture in by the vertex colour's red.
     let mut pictures = Pictures::new();
     let blend = {
@@ -458,7 +480,7 @@ fn build_scanned(
                     || normals.of(m).is_some()
                     || tarmac.of(m).is_some()
                     || chevron.of(m).is_some()
-                    || (crowd.role(m) | glass.role(m) | sea.role(m)) != 0
+                    || (crowd.role(m) | glass.role(m) | sea.role(m) | window.role(m)) != 0
             })
             .collect();
         vertex_blend::plan(
@@ -850,6 +872,7 @@ fn build_scanned(
                     | crowd.role(submesh.material)
                     | chevron.role(submesh.material)
                     | glass.role(submesh.material)
+                    | window.role(submesh.material)
                     | sea.role(submesh.material)
                     | blend.role(submesh.material)
                     | snow.role(submesh.material),

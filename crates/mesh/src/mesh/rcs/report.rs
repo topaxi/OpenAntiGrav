@@ -321,6 +321,11 @@ pub struct Report {
     /// `nr_crowd_bustle` slots left still: the program did not read, the noise did not
     /// decode, or the glow table was full or taken.
     pub crowd_bustle_unread: usize,
+    /// `cf_fx350` slots whose opacity curve was bound - see `super::layer_opacity`.
+    pub layer_opacity_bound: usize,
+    /// `cf_fx350` slots left at full opacity: no curve channel drives `Constant1`, or the glow or
+    /// animation table was full or taken.
+    pub layer_opacity_unread: usize,
     /// `dc_hologramwithstatic` materials whose three pictures and rates were bound - see
     /// `super::static_hologram`.
     pub static_hologram_bound: usize,
@@ -678,6 +683,14 @@ impl Report {
             0 => String::new(),
             n => format!(
                 ", {n} crowd material(s) whose program or noise could not be read (they stand still)"
+            ),
+        } + &match self.layer_opacity_bound {
+            0 => String::new(),
+            n => format!(", {n} billboard layer(s) with their opacity curve bound"),
+        } + &match self.layer_opacity_unread {
+            0 => String::new(),
+            n => format!(
+                ", {n} billboard layer(s) whose opacity curve could not be bound (drawn at full strength)"
             ),
         } + &match self.static_hologram_bound {
             0 => String::new(),
