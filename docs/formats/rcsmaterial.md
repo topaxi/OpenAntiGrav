@@ -1660,8 +1660,9 @@ as `mesh::AnimTrack::Scroll`, the track 2048's plain scroll already is, through
   to a coordinate lane** (`ADD o[TC].lane, v[k].from, time`, negated on
   `cf_plasma_glow2`), so the rate is 1 and there is no multiply-add for the
   sweep to match. A scroll, not a colour drive; each needs its own fragment
-  read ("The Anulpha tower's ribbons" below). `cf_plasma_glow2`'s is read and
-  wired.
+  read ("The Anulpha tower's ribbons" below). `cf_plasma_glow2`'s and
+  `cf_laserrail_cap`'s ("The laser-rail caps" below, which scrolls `Uv2`) are
+  read and wired.
 - `loopmaterial`, `cf_constantcolourglow_ramp_*`: `time` is declared by the
   vertex block and only moved into a register; what it drives is unread.
 - `nr_crowd_bustle` (33) reads `time` in its **vertex** block, and is still
@@ -1836,7 +1837,7 @@ straight to a coordinate):
 | `cf_constantcolourglow_ramp_02`, `_03` | 6 / 21,526 | Tech de Ra | no |
 | `reflectplane_dc_seawateredging` | 4 / 6,513 | Vineta K, `03_track` | no |
 | `animating_traffic` | 3 / 5,820 | Talon's Junction | no |
-| `cf_laserrail_cap` | 14 / 5,469 | Sebenco Climb, Sol 2 | **yes** |
+| `cf_laserrail_cap` | 14 / 5,469 | Sebenco Climb, Sol 2 | **yes**, on `Uv2`; wired ("The laser-rail caps") |
 | `cf_anulpha_glow` | 13 / 5,346 | Vineta K, Ubermall, Anulpha Pass | no (fragment) |
 | `uvdistortion_diff_vertexcol` | 6 / 5,175 | Modesto Heights | no (fragment) |
 | `dc_flashingglow` | 1 / 630 | `03_track` | **yes** |
@@ -1909,6 +1910,53 @@ no frame of the original was compared.
 The Zone variants run the timed vertex blocks with their own fragment programs
 (`0x31c0`, `0x3a60`, ...), which do not sample `E` (their samplers are
 `0x00e5b679`, `0x1f6f85a3`, `0xd5e000d1`), so a Zone race adds nothing (90).
+
+### Wired
+
+All 14 slots are glow-table mode `PROGRAM_CAP_SCROLL` (39,
+`oag_mesh::mesh::rcs::cap_scroll`): `E` on the third binding, `Uv2` in the
+chunk's second coordinate pair, the term added after the light and gated by the
+diffuse alpha, the clock `scene.time` (`--anim-seconds`), so our phase differs
+from the original's boot clock. Admission is the shader name, the fragment
+`MAD D.wwww * E + D` and the vertex `ADD` on `Uv2.y`; the rate is read off the
+block (`hd_vertex_scroll_ground_truth`, `hd_cap_scroll_lit_path`). The glow is
+decoded like every colour unit; its gamma nibble was not read live (60).
+
+It is not `PROGRAM_LIGHTMAPPED_SCROLL` (mode 32): that one scrolls a coordinate
+built from the first UV set and admits lightmapped slots only, while the caps
+scroll `Uv2` and ship ambient, lightmapped and vertex-lit programs.
+
+**What was drawn before:** the lightmapped slots (Sebenco 84, Sol 2 23, 31,
+200, 202, 246, 283, 300, 306) showed no glow at all. The ambient and vertex-lit
+slots (Sebenco 323, Sol 2 65, 132, 178, 343) had the generic emissive add:
+`E` at the **first** UV set, still.
+
+**Picture** (`oag-game --race --track 'Data\Environments\10_Sebenco_Climb\track.vex'
+--camera-pose=-194,26.5,-38,-0.73,-0.23,-0.64,0,1,0 --camera-fov 60 --ticks 30
+--anim-seconds t`): the two emitter rings on each rail post were dark and
+identical at t = 0 and 0.5 (0 pixels differ); they now light as concentric
+rings in turn over the 1 s period (3,324 pixels differ between t = 0 and 0.5).
+On Sol 2 the large round emitters and the tower lamps light the same way. **No
+frame of the original was compared**: to check, cold-boot Racebox Time Trial on
+Sebenco Climb, write the craft's pose beside the rail posts near
+(-202, 22, -45) (`rpcs3_place.write_pose`, recipe as the ribbons' above),
+capture a dozen frames 0.19 s apart, and render ours at each frame's camera and
+`flame_clock_s` fraction. Predicted: each ring lights once a second.
+
+### 2048 and Omega: checked, applies, not wired
+
+Both ship `cf_laserrail_cap` for Sebenco Climb and Sol 2.
+
+- **Omega** (`data08.psarc`, Sebenco copy, ambient variant: vertex `Shdr
+  @0x2e44`, pixel `@0x33a4`, `cargo run -p oag-rcs --example gcn_dump`; 80):
+  the vertex program adds `time` to `Uv2.y` (`v_add_f32 v11, s1, v11`), and the
+  pixel program computes `Texture1.rgb * ambient + Texture1.a *
+  Texture2(Uv2 + (0, time))`. HD's law, and no `/2`.
+- **2048** (`dlc1.psarc` Sebenco copy, GXP programs #2 and #3,
+  `scripts/vita-usse.py disasm`; 70, interpolant-to-register pairing read from
+  the listing): the vertex program adds `time` to `Uv2.y`, the fragment adds
+  `Texture1.a * Texture2^2` to the lit `Texture1^2` (the Vita's gamma-2
+  decode). The last instruction's scale constant is unread.
 
 ## The ship hull's dark materials: a wrong colour-set match, not a wrong vertex class (2026-09-13)
 
