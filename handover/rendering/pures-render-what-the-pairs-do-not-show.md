@@ -130,7 +130,11 @@ Ranked by what a player notices: hull and plume, then effects, then track and li
       draws no `sea` from below and neither does ours; the underwater fog and `enhanced`'s underside
       landed ([`water.md`](../../docs/rendering/water.md), "Pure: from below"). Left: batch bit
       `0x01` (fog off, 93 Vineta K batches) is not honoured, so those take the circuit's fog
-      ([`underwater-fog.md`](../../docs/ghidra/functions/psp-pure-usa/underwater-fog.md)).
+      ([`underwater-fog.md`](../../docs/ghidra/functions/psp-pure-usa/underwater-fog.md)). Also
+      left: the caustic pass of a mesh without `+0x0c & 8` has fog off in the original, where ours
+      fades it to black ([`caustic-pass.md`](../../docs/ghidra/functions/psp-pure-usa/caustic-pass.md));
+      and `psp-pure-pair.py` has no mid-lap Time Trial mode, and ours' Close rig does not frame a
+      craft resting mid-lap as the original does, so there is no tunnel pair on the compare page.
     - Sinucit and Sebenco Climb carry one `blob` node each and no `sea`; what draws it is unread.
     - A track file carries no sea, so an exported Pure circuit has none (the export says so).
     - The sheet under the sea on item 5's "Material colour of an uncoloured draw" and "Vineta's second
