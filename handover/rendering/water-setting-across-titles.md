@@ -146,10 +146,6 @@ its own; `Title::water.enhanced` empty keeps it unoffered there).
 Ranked. Hours are for one member on an idle machine. Numbers are the plan's lane numbers.
 
 - **Lane 1 leftovers (HD sea).**
-  - The RPCS3 pair is made (sea-crop luma: original 140, `off` 139, `original` 105 before the planar pass); re-make it
-    with the planar pass on. Recipe: `scripts/emu-hd-timetrial-state.sh <lane> ...` for Moa Therma
-    (emulator-recipes.md), camera `210,40,-380`, `rpcs3-hd-pair.py`, then `rerender` with `graphics.water` `off` and
-    `original`.
   - Under `off` the non-lightmapped seas add `DiffuseTexture1` (a normal map) as a glow; kept, since `off` must stay
     today's look.
   - `water_noref`'s own glint (`sat(a * 0x697f57e3)`, power `0x2a2dc10b`): the generic specular stands in.

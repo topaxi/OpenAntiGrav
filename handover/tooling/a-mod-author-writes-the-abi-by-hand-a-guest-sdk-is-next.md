@@ -305,6 +305,8 @@ one generic record, and the documentation table names them per kind.
 
 ## Open
 
+- Deviations kept: `state_bytes` stays required in the manifest (an `oag_state_len` export must equal it), and
+  `Observation::craft` returns `Option<Craft<'_>>` by value (decoding every slot up front cost Wall Penalty 2.25x fuel).
 - **Track properties' Blender side never ran in Blender** (lane `ext-track-props`,
   2026-10-30: this machine's `blender` fails to start, `libsycl.so.9` missing). The
   add-on's pure-Python writer and reader (`trackfile.py`: `[props]`, pad `oag_props`,
