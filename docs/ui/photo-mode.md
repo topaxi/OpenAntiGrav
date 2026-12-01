@@ -149,6 +149,11 @@ to be faithful.
 
 ## What ours does
 
+**HD's exposure follows the still scene at once** (chosen, not measured): while the mode is open
+each drawn frame takes its own mean luminance as the adapted one instead of easing to it, so a
+shot does not depend on the frames drawn before it and a flown free lens re-exposes instantly.
+Evidence and counts: [shot-png](../formats/shot-png.md#reading-it-back).
+
 One photo mode for every title, on by default (Pure included, which has none in the original).
 Code: `oag_raceplay::photo` (the camera), `oag_game::photo` (the screen and the files),
 `oag-game`'s `session::photo` (the session half). Everything here that is not a number measured
