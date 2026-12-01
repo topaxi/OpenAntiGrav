@@ -359,7 +359,7 @@ Ground truth
 on 2048's and Omega's default circuits, over every tick of a wave from 150 units back, the eye
 stays at least `1.49` and the hull's origin at least `0.86` above the lifted road in the far,
 close and internal views, and the road's lifting draw count stays in the road's range. With the
-lift law at Pulse's (the road lifted) the same test reads the eye `-3.5` and the hull `-6.7`.
+lift law at Pulse's (the road lifted) the same test reads the eye `-3.5` and the hull `-6.5` to `-6.7`.
 Headless frames of that wave show the road and the camera rising together on both.
 
 **Ours differs:** scenery beside the road does not move (HD's original leans walls and pipes), so
