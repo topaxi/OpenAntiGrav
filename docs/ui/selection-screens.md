@@ -949,10 +949,13 @@ Only the screen's own pad moves its list (pad 2's d-pad on Player 1 and pad 1's 
 it was). The XML names it: `TeamRedirectBack InputPad="1"` and `TeamRedirectBack0 InputPad="0"` on Player 2,
 under the comment "p1 can also back out of this screen". Confidence **85** for HD (two full boots, a third
 agreeing on its part; a screen-name log rather than a read of the dispatch). Omega **70** (one boot).
-Not measured: Start on either screen, and what Track Select does with pad 2.
+Not measured: Start on either screen, and what Track Select does with pad 2. Seen once on HD (third boot) and
+not explained: after pad 1 backed from Player 1 to Track Select, cross switched no screen on repeated presses
+over about 45 s, and went through again after a circle press.
 
 **This build, one-per-seat flow:** a later seat's screen hears the first seat's Back as well as its own,
-which takes it to the seat before. With three seats or more that is **chosen**. Back on the first seat's screen
+which takes it to the seat before. Pure and 2048 get this on two seats as **inherited from HD**, not
+measured on either; with three seats or more it is **chosen**. Back on the first seat's screen
 goes to Track Select and a screen reads no other device, as the originals do.
 
 To rerun: `scripts/emu-env.sh <lane> <display> <gdb-port>` with `OAG_PAD_SEAT=N`, add a `Player 2 Input` block
