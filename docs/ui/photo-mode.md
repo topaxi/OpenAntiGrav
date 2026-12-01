@@ -353,8 +353,8 @@ presentation target: the picture at window size, **before** the display grade an
 over the surface), written as a PNG to `photos/` under the user's data directory
 (`<data dir>/oag/photos/oag-<title>-<unix seconds>-<n>.png`, `n` making the name unique). The
 screen's text is drawn over the surface, so it is not in the file; the race's HUD is, only when
-its row is on, and the end screens and track panel never are. The file is compressed and written
-off the frame ([shot PNG](../formats/shot-png.md#compression)); the result message ("PHOTO SAVED")
+its row is on, and the end screens and track panel never are. The file is compressed (smaller and
+slower than a screenshot's) and written off the frame ([shot PNG](../formats/shot-png.md#compression)); the result message ("PHOTO SAVED")
 shows when it is there, and the mode stays open on the same camera. `crates/game/tests/photo_mode_ground_truth.rs`
 checks the file is pixel-identical to a `--drive` screenshot of the same tick with the help
 hidden, and of the same size.
