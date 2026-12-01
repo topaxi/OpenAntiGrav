@@ -34,8 +34,9 @@ and the burst never spawns. Why 65: the reset functions' zero source is read at
 one of the four, and nothing was run on Vita3K.
 
 **This project's wiring.** Our 2048 race never plays its own `WO_TRAIL_HITSHIP`
-(`oag_title::Effects::trail_hits_native`); the mod `oag.trail-hits`, when on, plays its own sparks
-on both triggers (`docs/formats/pulse-absent-effects.md`, "Trail hits as a mod").
+(`oag_title::Effects::trail_hits_native`). A mod that takes `trail-hitship` or
+`trail-hitship-red` over plays on it; the official `oag.trail-hits` does not claim 2048
+(`docs/formats/pulse-absent-effects.md`, "Trail hits as a mod").
 
 ## Names applied
 

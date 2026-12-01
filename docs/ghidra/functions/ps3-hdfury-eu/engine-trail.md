@@ -1177,8 +1177,8 @@ loader report of a `--race` on each disc (`RUST_LOG=debug`, the `WO_TRAIL_HITSHI
 | Title | Authors its own `WO_TRAIL_HITSHIP` | The original fires it | Ours plays it |
 | --- | --- | --- | --- |
 | HD | yes, `WO_TRAIL_HITSHIP` and `_RED` (2 emitters each: `WO_TRAIL_HITSHIP`, `CORE_IMPACT`) | yes (the `Trails` SPU job) | always, HD's tube |
-| 2048 | yes, same two files, 2 emitters each, 2 sprites read (`Data\Particles2048`) | **no** (static, 65) | never its own file; the mod's, when on |
-| Omega | yes, same two files, 2 emitters each, 2 sprites read | **no** (static, 75) | never its own file; the mod's, when on |
+| 2048 | yes, same two files, 2 emitters each, 2 sprites read (`Data\Particles2048`) | **no** (static, 65) | not at all, unless a third-party mod takes the trigger |
+| Omega | yes, same two files, 2 emitters each, 2 sprites read | **no** (static, 75) | not at all, unless a third-party mod takes the trigger |
 | Pulse, Pure | no ([pulse-absent-effects.md](../../../formats/pulse-absent-effects.md)) | no | the mod's, when on |
 
 **2048 and Omega author the burst, but their originals never spawn it.** Both keep HD's
@@ -1187,9 +1187,10 @@ replaced HD's `Trails` SPU job with a CPU port that never sets that bit. Evidenc
 [ps4-omega-eu/trail-hits.md](../ps4-omega-eu/trail-hits.md) and
 [vita-2048-eu-v104/trail-hits.md](../vita-2048-eu-v104/trail-hits.md). Players report never
 seeing it on Omega (maintainer, 2026-11-09), which agrees. `oag_title::Effects::trail_hits_never_fired`
-marks both, and `load::trail_hits::gate` drops their own handles. The mod `oag.trail-hits`
-([pulse-absent-effects.md](../../../formats/pulse-absent-effects.md), "Trail hits as a mod") then
-takes the trigger over, as it does on Pulse and Pure, whose tables name none.
+marks both, and `load::trail_hits::gate` drops their own handles. A mod's takeover is applied
+after that gate, so a third-party mod can still play on either trigger; the official
+`oag.trail-hits` covers Pulse and Pure alone
+([pulse-absent-effects.md](../../../formats/pulse-absent-effects.md), "Trail hits as a mod").
 
 **The hit test on Pulse and Pure is chosen, not measured.** There is no HD tube there; the
 test runs against the title's own ribbon (`oag_fx::exhaust::Exhaust`, a ring of 10 samples,

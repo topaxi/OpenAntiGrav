@@ -19,7 +19,7 @@ them is any of these.
 | --- | --- | --- | --- |
 | `WO_PLASMA_LIGHTNING_EXPAND` | HD's plasma detonation (`WeaponExplosions_Start`) | absent | absent |
 | `WO_PLASMA_LIGHTNING_COLLAPSE` | HD, its other half, 1.3 s later | absent | absent |
-| `WO_TRAIL_HITSHIP`, `_RED` | HD's `Trail_HitShipEffect`; `oag_fx::exhaust::hd` | absent (the mod `oag.trail-hits` plays its own, below) | absent (same) |
+| `WO_TRAIL_HITSHIP`, `_RED` | HD's `Trail_HitShipEffect`; `oag_fx::exhaust::hd` | absent (the mod `oag.trail-hits` plays our own, below) | absent (same) |
 | `WO_LEACHBEAM_ABSORB` | HD's `LeachBall_Advance` | absent | absent |
 | `WO_MAGSTRIP_SPARKS`, `_ZONE` | 2048's ship constructor (`GameMode_IsHdLineage` false) | absent | absent |
 | `WO_SHIP_ENGINEFLARE` | the PS2's own authored flare | absent | **present on the disc, never requested** (`engine-trail.md`, "The engine flare is one quad") |
@@ -200,18 +200,42 @@ the stage and the expendable rule are title-blind, and their burst rate is uncha
 ## Trail hits as a mod
 
 2026-12-01. The official mod `oag.trail-hits` (`assets/mods/official/trail-hits`, off until
-turned on) plays violet sparks of our own on `trail-hitship` for Pulse, Pure, 2048 and Omega, and
-on `trail-hitship-red` for 2048 and Omega, whose Fury-skinned rivals pick that trigger. Wipeout HD
-is not one of its titles and plays its own burst every tick. Nothing is read from another disc and
-there is no setting: without the mod Pulse and Pure test and draw nothing, and 2048 and Omega
-keep their never-fired burst off
+turned on) plays sparks of our own on `trail-hitship` for **Pulse (PSP and PS2) and Pure**, the
+titles with no burst of their own. HD, 2048 and Omega are not among its titles: HD plays its own
+burst, and 2048 and Omega keep their never-fired one off
 ([engine-trail.md](../ghidra/functions/ps3-hdfury-eu/engine-trail.md), "The burst on every
-title"). The effect, its sprite, its colours and its counts are **chosen, not measured**; the
-emitter keys it adds are in [mod-effect.md](mod-effect.md). One file for the PSP and the PS2.
+title"). Nothing is read from another disc and there is no setting: without the mod Pulse and Pure
+test and draw nothing. The effect, its sprite and its counts are **chosen, not measured**; the keys
+it adds are in [mod-effect.md](mod-effect.md).
 
-Tests: `trail_hits_mod_ground_truth` in `oag-raceplay` (the claims, Pulse with and without the
-mod, HD with it on, 2048's two triggers). 2048 and Omega: **ported** (claimed on both; 2048's load
-is tested; Omega's is not loaded by a test, its claims are).
+A third-party mod can still take the trigger, `trail-hitship` and `trail-hitship-red` alike, on any
+title, HD's, 2048's and Omega's included: the takeover is applied after the title's own table and
+after 2048's and Omega's gate. A mod's burst fires every other tick of the trigger it took; a
+trigger it did not take keeps the title's own rate.
+
+### The trail's colour
+
+The mod's emitter says `tint = "trail"`: at load its colour table is redrawn in the hue of the
+trail that raises the trigger, each entry's luminance and strength of colour kept
+(`oag_fx::psys::Tint`; the sprite is not touched). One file therefore draws violet on the PSP,
+pink-magenta on the PS2, and red on a Fury trail. **A derivation, not a measurement** of any
+original: Pulse and Pure have no burst. The colours (`oag_raceplay::taken_effects::TrailColours`):
+
+- **A PSP-preset ribbon** (Pulse, Pure): what it adds over its footprint, each layer's authored
+  colour times the ribbon texture's mean colour (`Engine_noise.mip`, grey) times the layer's ramp
+  at full intensity, over the width the layer covers (`oag_fx::exhaust::TrailLaw::ribbon_colour`).
+  PSP: chroma direction (0.345, -0.195, 0.918), violet. PS2, whose draw leaves the deep blue layer
+  out: (0.775, -0.287, 0.563), pink-magenta. One colour for every craft.
+- **HD's tube** (HD, 2048, Omega): the blue and red textures' mean colours, mixed by the Fury flag,
+  times the vertex tint averaged over the rings (`oag_fx::exhaust::hd::mean_colour`). Classic on
+  `trail-hitship`, Fury on `trail-hitship-red`. **Chosen, not measured**: only the hue is read, and
+  the shader's scroll, alpha and encode are not folded in. Only a third-party mod reaches it.
+
+Tests: `trail_hits_mod_ground_truth` in `oag-raceplay` (the claims; Pulse PSP and PS2 and Pure in
+their ribbon's hue; Pulse without the mod; HD unchanged with it on; a fixture mod replacing HD's
+`trail-hitship` and 2048's `trail-hitship-red`, whose red sparks are red), `psys::tint::tests`.
+2048 and Omega: the takeover path and the tube colour are **ported** (2048 tested; Omega shares
+HD's tube code and the claim filter, no Omega load run).
 
 ### The ribbon on screen
 
@@ -225,11 +249,11 @@ to 715 against the mean of columns 598 to 613 and 668 to 683. PSP:
 (185, 267), 37 pixels wide, road 26 to 32 pixels to each side, ours read along (205, 243) to
 (200, 267).
 
-| ribbon | original: added RGB, hue | ours: added RGB, hue |
-| --- | --- | --- |
-| PSP rival's trail | `(70, 24, 76)`, 293 | `(71, 27, 78)`, 291 |
-| PSP player's trail, whole width | `(68, 55, 130)`, 250 | `(75, 55, 138)`, 254 |
-| PS2 nozzle stub, 4 circuits | `(51..58, 24..29, 44..49)`, chroma (0.80..0.84, -0.30..-0.29, 0.45..0.52) | `(65..76, 30..42, 57..68)`, (0.78..0.80, -0.29, 0.52..0.56) |
+| ribbon | original: added RGB, hue | ours: added RGB, hue | derived |
+| --- | --- | --- | --- |
+| PSP rival's trail | `(70, 24, 76)`, 293 | `(71, 27, 78)`, 291 | 269 |
+| PSP player's trail, whole width | `(68, 55, 130)`, 250 | `(75, 55, 138)`, 254 | 269 |
+| PS2 nozzle stub, 4 circuits | `(51..58, 24..29, 44..49)`, chroma (0.80..0.84, -0.30..-0.29, 0.45..0.52) | `(65..76, 30..42, 57..68)`, (0.78..0.80, -0.29, 0.52..0.56) | 312, (0.775, -0.287, 0.563) |
 
 **The PSP ribbon is not one colour**: a deep-blue fringe, a purple band and a pink-white core. A
 far rival's thin trail reads purple (about 293), the near, wide trail with its fringe reads
