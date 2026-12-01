@@ -113,30 +113,9 @@ PSP's grid, twice the size, right-hand column off screen.
 
 ## Next Steps
 
-2. ~~Give `oag_hud::text_for` the four 2048 arms (`Laps`, `Position` as
-   `place/ships`, `EnergyText`, `TotalTime` beside a place)~~ - done
-   2026-09-25: `Laps`/`Position` are new `dialect_2048::laps_text`/
-   `position_text` arms (a `position_combined` flag, `speed_unit`'s own
-   layout-absence pattern, tells 2048's one-widget `8/8` apart from
-   Pulse/HD's split three); `EnergyText` joins `ShieldBarText`'s existing
-   arm; `TotalTime`/`TotalTimeTxt`/`PositionTxt` needed
-   `place_owns_the_anchor` itself fixed to check the anchors actually
-   coincide (2048's `TotalTime` and `Position` sit in different corners and
-   both draw at once, where the presence-only version read this as Pulse's
-   own coincident-anchor rule and hid `TotalTime` on every 2048 race with a
-   field). Checked: `just play 2048 --race --mode single_race --no-audio
-   --ticks 60 --screenshot` reads `LAP 1/3`, `TOTAL`/`CURRENT`, `POS 8/8`
-   and the shield `%` together, matching `11-load-8.png`. The title's own
-   font/strings were already found 2026-09-21 (see the "Open" bullet this
-   pass corrected).
 3. ~~Read the per-weapon UV table for `PickupIcon` off `eboot.elf`~~ - done
    2026-09-20: `g_pickup_icon_uv_table` (`0x81489070`), all eleven weapons,
    see [pickup-icon-uv-table.md](../../docs/ghidra/functions/vita-2048-eu-v104/pickup-icon-uv-table.md).
    `pickup_sprites` wired and checked against five weapons live
    (`just play 2048 --race --give <weapon>`). Left open by that pass: the
    grant announcement and the `EnergyBg`/`EnergyBarDelay` corrections above.
-4. ~~Write `scripts/vita3k-drive.py` from the recipe page~~ - written
-   2026-09-20. `display`/`boot`/`stop`/`tap`/`key`/`hold`/`shot` are checked
-   end to end; `race`'s own fixed menu walk is not - see the bullet above.
-   Re-running `race` against a genuinely fresh save (or fixing the Game Mode
-   tile's select-then-confirm timing some other way) is the open half.

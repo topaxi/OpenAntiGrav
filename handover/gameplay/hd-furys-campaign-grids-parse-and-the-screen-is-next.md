@@ -373,9 +373,6 @@ and the picked livery reaches the race. Full writeup:
    model build can be called with an archive and an entry name alone.
 2. **The `HexSelection` grid** - the per-team `FE\thumb0..3.gtf` look like
    its ship icons; the hex art itself is the widget class's own, unread.
-3. ~~**Which direction moves what**~~ - measured 2026-09-29 (confidence
-   90): left/right the team, up/down the model row, and the row is kept
-   across a team step. Same walk settled Track Creation's up/down = direction.
 4. **Pulse's own `Team Selection` Back** still reopens `Grid Selection`;
    whether Pulse's original returns to `Cell Selection` the way HD's
    `goto`-less `TeamRedirectBack` does was not checked.

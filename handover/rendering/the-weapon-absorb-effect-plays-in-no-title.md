@@ -62,10 +62,6 @@ Re-paired on a second machine on 2026-11-09 (`absorb-fx-wire`); numbers and comm
 
 ## Next Steps
 
-0. ~~Rule out the chase camera's distance setting~~ (settled 2026-11-30, false): the original flies Far, ours replays its camera, the
-   crafts are the same width (ratio 1.00), and the 1.5x was ours' 1920x1080 frame beside the original's 1278x718 unscaled.
-
-2. ~~HD shell tint, mesh and alpha~~ (landed 2026-12-01).
 3. HD burst: ~~re-shoot~~, ~~`kColourScale`, count and size~~, ~~the glow template~~ (landed). Next: find who draws the three other absorb-only groups. Read (Ghidra, through the lead): the callers around `Ship_PlayAbsorbFeedback` (`0x000d9398`) and the shell code for a mesh drawn seven times with a per-draw fade and a pass that samples the downsampled scene; capture: dump their vertex data with the `DRAW_ARRAYS` hook extension (`weapon-absorb-pairs.md`) to place them on the craft. Then compare the glow's lifetime at 0.75 s.
 4. Pure templates: the passive RAM scan on the particle-bars page to read how many template particles the original keeps at 0.5 and 0.75 s, then list `WO_WEAPON_ABSORB` in `Effects::templates` and re-pair.
 5. (Both titles' `WO_WEAPON_ABSORB` carry HD's `glow` template, muted in ours: wire it with the first absorb pair of each.) 2048: read `Ship_PlayAbsorbFeedback` and the pickup slot in the 2048 eboot, then the HD recipe with a `/proc` write. Omega, on the

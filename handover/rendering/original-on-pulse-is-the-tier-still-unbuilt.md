@@ -42,18 +42,6 @@ Two things worth carrying forward from doing it:
 ## Open
 
 - The self-shadow depth half, the chunk draw order and the six white-clear tracks of `oag_render::shadow::occlusion` are open.
-- ~~Step 5, `original` on Pulse~~ **Landed 2026-09-04.** The craft's own hull,
-  its silhouette taken in hull space against `oag_pulse::shadow::AUTHORED_AXIS`,
-  projected through the craft's world matrix onto the surface its downward cast
-  found, fanned from each ring's centroid. Diffed against both other tiers at
-  one camera pose: `blob` against `original` changes 5,720 pixels at a worst
-  delta of 126, which is the check that says they draw different things.
-- ~~`original` on HD~~ **Landed 2026-09-04**, and its mechanism is not Pulse's:
-  the craft render into a **coverage** map from the `.envsettings` sun and the
-  track samples it projectively. That the map holds coverage rather than depth
-  is the microcode's own statement - `TXP R1.x, f[TC0] unit2` then
-  `ADD H0.w, -R1.xxxx, {1}`, with nothing compared anywhere - so there is no
-  depth attachment, no bias and no comparison sampler in the pass.
 - **`original` on 2048**: the `track_proximity_shadow` pair and the
   precomputed environment shadows, and it needs 2048 to race first.
 - **Two bugs the `mapped` work turned up, both of which shadowed *something***
@@ -147,18 +135,6 @@ Two things worth carrying forward from doing it:
   every triangle's declared normal within **0.028 degrees** of the geometry of
   the vertices it indexes. `Occluder::silhouette` is the edge walk step 5
   needs.
-- ~~The projection direction is what now blocks the draw~~ **Read
-  2026-09-04**: `(1, -10, 2)` normalized (`z / x` bit-exactly `2.0`, and the
-  vector `4.8e-6` short of unit - a fast reciprocal square root, so the shipped
-  bits are what `oag_pulse::shadow::AUTHORED_AXIS` keeps), a *local* axis the
-  node's own world matrix carries into world space. It sits in `.bss` at `g_shadow_direction`
-  (`0x08b62540`), written by `Shadow_RegisterClass` (`0x08923518`) - the same
-  function that registers class `0x3cb`, `shadow`. **The reason it read as
-  unfindable is worth carrying**: both candidate addresses are reached through
-  PRX relocations with `addr_base = 1`, so the obvious reading of the
-  `lui`/`addiu` pair lands in `.text` and decodes as instructions - the
-  `shield-pickup.md` trap, one segment over. Read `.rel.text` before believing
-  an address has no bytes behind it.
 - **`shadow` `0x3cb` is a direction override, not dead weight**, and the census
   line calling it inert now says so: `g_shadow_node_count` is a reference count
   incremented by its constructor and decremented by its destructor, and while
@@ -201,6 +177,3 @@ Two things worth carrying forward from doing it:
 - One shadow map per craft on HD, sized by distance rank (512/512/256/128/64/32),
   each receiver combining `1 - prod(1 - coverage_i)` the way the original's
   successive blends do; the shared 2048 map is the chosen stand-in.
-- ~~A real cascade ladder~~ `mapped` has two cascades since 2026-10-25
-  (`DEPTH_LAYERS` in `crates/render/src/shadow/map.rs`, `shadows.md` tier 7);
-  more would be a choice about where texels go.

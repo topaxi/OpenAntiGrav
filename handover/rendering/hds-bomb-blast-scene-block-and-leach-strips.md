@@ -148,9 +148,4 @@ a dense path now gives a fixed strip, but on and off still differ by the forced 
 
 ## Next Steps
 
-3. ~~Get a held LeachBeam on RPCS3 with a rival in range~~ - done 2026-10-12 (`hd-leach-2`):
-   single player, `scripts/rpcs3-hd-weapon.py`'s grant inside `rpcs3-hd-whiteout.py --leach`,
-   placed 40 behind the nearest rival at its speed, 3-4 s settle, TRIANGLE held. About one shot
-   in five holds; split screen was not needed. Pair against ours with `--camera-view far` (the
-   profile's view) or, for the strip alone, `--leach-path` at the dump's own camera.
 4. The far-end brightness gap above (item 1 of the 2026-10-12 section).

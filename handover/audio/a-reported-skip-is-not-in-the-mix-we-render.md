@@ -119,11 +119,6 @@ fidelity gap rather than an audible one.
 
 ## Next Steps
 
-1. ~~Get the artifact into a file.~~ Done 2026-09-15, twice, with no artifact
-   in either; the recipe stays here because it is the one that works:
-   `cargo run --release -p oag-game -- data/images/pulse-psp-eu.chd --race
-   --autopilot --tap-audio /tmp/skip.wav --tap-seconds 30`, windowed - the
-   headless capture loop runs 3-5x real time and its tap would be meaningless.
 2. ~~Tighten the late check.~~ Done 2026-09-15, `owed * 3 / 2`. The running
    expectation variant was not taken: a sound card's clock and the wall clock
    drift, and an expectation that is never re-anchored turns that into a

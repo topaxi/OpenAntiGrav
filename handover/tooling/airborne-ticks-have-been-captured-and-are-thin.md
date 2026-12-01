@@ -74,12 +74,6 @@ ticks, `0.5` runs included - see
 - **The `-0.3` airborne weathervane is still open.** The drops were placed with
   velocity along the nose, so its yaw term is `0.16` rad/s² rms against a `0.23`
   rms yaw residual; the fit gives `-0.16` or `-0.37` depending on the constant.
-- ~~The measured airborne pitch residual on the 1595 crest.~~ **Closed
-  2026-10-20: a hover escape off a wall at 1594, not an air pitch law** (same
-  page, "The 1595 crest residual is a hover escape off a wall"). Ported; seeded at
-  1594 the nose stays within `1.5` mrad and the landing is the original's tick.
-  The `--reseed 60` run keeps its `32` mrad because it reaches 1594 with `+1.7`
-  units/s of vertical velocity from 1580-1584.
 - **2026-10-21 (`pulse-wall-escape-census`): the 1579 landing escape is closed; the
   two probes' escapes add.** `Ship_HoverTwoPoint` measures both heights off points cached
   before its loop, so the moves sum (`1.698` recorded, `1.691` summed, `1.221` the larger).

@@ -56,11 +56,6 @@ scene is 1.5 ms. Every "fidelity none" item passes the byte-identity or pair che
 
 **Do now**
 
-1. ~~Draw an advert card only on frames where a view samples it~~ **landed** (`s21-passes`):
-   S21 -4.2 and -5.6 ms in-run, Deck -0.4 to -0.8 ms, host -4.8 % user instructions, picture
-   byte-identical (`docs/rendering/frame-thread-cpu.md`, "Advert cards: drawn only when shown").
-   Culls with a mod shader attached too (Pulse's official `slipstream`); a portal view may show a
-   card stale or blank, accepted by the maintainer.
 2. **Fewer small passes.** A render pass costs 0.14 to 0.41 ms on the S21, about 0.015 to 0.03 ms
    on the Deck (`docs/tools/android.md`, "What a render pass costs").
    - **The bloom ladder fold is parked** on branch `bloom-ladder-fold-parked` (maintainer: the
@@ -71,24 +66,6 @@ scene is 1.5 ms. Every "fidelity none" item passes the byte-identity or pair che
    - **Velocity-less cards and glass: not worth it.** With the cards culled, leaving every card
      out reads 28.9 against 28.3 ms on the S21 (noise), which bounds what their velocity
      attachment can cost; the glass target at quarter is about 14 k pixels.
-4. ~~**Fewer per-frame writes**~~ **landed as a git pin of wgpu trunk** (`wgpu-trunk`). The cost was the barrier-plus-copy
-   pair wgpu-core 30.0.2 records per `write_buffer` (gfx-rs/wgpu#6673), fixed by gfx-rs/wgpu#10319, which is on trunk only.
-   The tree now takes `wgpu` and `naga` from gfx-rs/wgpu at rev `60cef2be828e` (`docs/architecture/dependency-upgrades.md`,
-   "Git pins"). S21 HD Vineta K, three interleaved rounds against 30.0.2: **-2.4 to -12.0 ms per frame** over whole races
-   (31.0/30.5/29.9 to 19.0/25.8/27.5 ms), all of it in the present wait; HD, Pulse and Omega host frames byte-identical
-   (`docs/tools/android.md`, "wgpu trunk (the git pin) against 30.0.2"). One write a frame stays not worth building (the
-   copies cost about 0 ms with #10319). Open, each measured by the S21 protocol of that section:
-   - **Back to crates.io when wgpu 31 ships**: `wgpu = "31"` and `naga` the same in the root `Cargo.toml`, drop the rev, re-run
-     the six-frame picture check and one S21 round. `gh release list -R gfx-rs/wgpu` shows when; trunk past the pin may add
-     breaks of its own.
-   - **Trunk's two speeds on the S21**: about 18 ms for a stretch, then about 27 ms (rounds switched at racing second 70, 20,
-     or never). The slow mode is #10319's 2.4 to 3.1 ms; what gives the fast mode (a later trunk change or GPU clocking, one
-     fast run read 858 MHz against 403) is unknown. A perfetto fence trace per mode would show which wait shrinks.
-   - **`hd_zoom` pass timestamp** reads 1.6 to 2.9 ms on trunk against 0.1 to 0.2 ms on 30.0.2 while the frame got faster;
-     probably the hoisted barrier landing inside that timestamp pair. Unproven.
-   - **Host GPU p50 at 1080p about +5 %** on trunk (791/779/793/799 against 734/753/793/760 us, four rounds of
-     `just bench-render hd --size 1920x1080 --binary <build>`), frame and CPU unchanged; inside 30.0.2's own spread in
-     one round. Re-measure on an idle host, or with `OAG_RENDER_GPU_BENCH` per pass, before calling it real.
 
 5. ~~Measure the track's shading on Mali~~ **measured, one fix landed** (`s21-shading`): the rich
    tenth of the circuit's draws costs half the scene pass (`track-rich` 11.1 to 5.6 ms of scene

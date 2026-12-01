@@ -18,9 +18,6 @@ HD defaults at 7.5 fps from a cold start and 5.9 from a warm one (median frame 1
 
 Ranked by the frame-time win expected on this phone. Each names the evidence and the command that would show the number move.
 
-0. ~~**The launch file's `--race` on the phone never leaves the pre-race flyby.**~~ Fixed: HD's flyby only ends on a press (`Ending::OnlyBySkip`), and `--autopilot` now presses it
-   (`docs/tools/android.md`, "Where an HD frame goes on the S21"): HD `ends after 1 tick(s)`, HUD on screen; Pulse's flyby ends by itself (1529 ticks) and always raced. A phone measurement may use `--race --autopilot` on both titles.
-   Read a run with `OAG_LOG_FILE_FILTER=warn,oag=debug` (launch-file line) and the log's `pre-race flyby: ends after N tick(s)`; `frame-phases` ticks do not tell Pulse's flyby from racing.
 0a. **HD racing at render scale 25 is CPU and GPU both** (`docs/tools/android.md`, "Where an HD frame goes on the S21"): frame thread about 23 ms
    (ticks 5.6, scene 8.3, submit 9.1), frame 47 to 62 ms. Per pass with `OAG_SKIP_PASSES` while racing: the glass target 10.6 ms; adverts and bloom inside the noise.
    A `simpleperf` of the frame thread: ~~the audio mixer runs under `--no-audio` (6.8 %)~~ (fixed: 0.44 % of samples on HD, 0.09 % on Pulse, voice bookkeeping only), `RaceView::capture_poses` 6 %, particles about 10 %; each a candidate for an exact CPU cut.

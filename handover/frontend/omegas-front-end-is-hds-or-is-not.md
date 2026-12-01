@@ -191,17 +191,6 @@ content against `hd-frontend.md`.
   currently covers PCSX2/PPSSPP/RPCS3 only), a boot capture would settle load
   order and the boot chain's `Provenance` in the same pass RPCS3 did for HD -
   see [ADR-0025](../../docs/architecture/adr/0025-a-boot-chain-carries-its-provenance.md).
-- ~~Chasing `campaign2048_definition.xml`'s corrupted prefix is worth
-  revisiting if `oag_formats::psarc`'s block-data-location understanding
-  advances for other reasons~~ - landed 2026-09-27, exactly this way and not
-  Omega-specific: `lane/omega-psarc` root-caused and fixed the extraction
-  tool bug behind the whole "garbage"/"all-zero" population
-  (`docs/formats/gnf.md`'s "Root cause" section), and
-  `campaign2048_definition.xml` reads clean from byte zero in the corrected
-  extraction - see "Open" above for its content (`<Screen type="Campaign2048"
-  name="Cell Selection 2048">`, `FE3DCanvas`/`CanvasLabel` widgets intact).
-  Turning that into a real campaign-map render is `campaign-map`/2048-lane
-  work, not started here (PSARC/GNF only, per this lane's own boundary).
 
 - **2026-09-30, `omega-campaign-launch`: a confirmed campaign cell starts its
   race** (see `docs/formats/omega-status.md`, "Campaign: confirming a cell

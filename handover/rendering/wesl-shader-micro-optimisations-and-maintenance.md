@@ -138,25 +138,6 @@ The picture check is `cmp` of two `--screenshot` runs, as the folds above used.
 
 ## Maintenance
 
-11. ~~**Five copies of the sRGB curve.**~~ **Landed**: `colour.wesl` holds `srgb_decode_channel`, `srgb_decode` and
-    `srgb_encode`; `upscale`, `photo_fx`, `beam`, `omega_tonemap`, `occlusion` and `target.wesl`'s `pack_565` (a sixth
-    copy the scout missed) import them. Byte-identical on every pass: HD, Pulse and Pure race frames, `--presented`,
-    photo mode's nine frames, the HD leach ribbon, and sweeps of the upscale decode arm and grade, Omega's encode,
-    the sun-occlusion map and HD's 5-6-5 card. A vector `pow` in place of beam's scalar one moved one ribbon pixel
-    by one level, so `srgb_decode` is built from the scalar form. `omega_tonemap` and `occlusion` dropped no guard
-    that mattered: their inputs are in `0..1` and the `1e-6` guard only touches the arm `select` discards.
-
-12. ~~**Misplaced and dangling comments.**~~ **Landed**: HD's engine-flare comment moved from `shadow.wesl` to
-    `flame.wesl`, the GE fog ramp comment to `fog.wesl`, whose pointer now names `Fog::curve` in `types.wesl`
-    (it was there all along, in the `Fog` struct, but "above" was another file); `shade.wesl`'s stand-in light now
-    cites `uniforms/light.rs`'s module doc, which is where the rig is explained.
-
-13. ~~**History in `.wesl` comments, under the ratchet.**~~ **Landed**: every dated, "maintainer" or "used to" line the
-    scout named, plus `mesh.wesl`, `quake.wesl`, `ui.wesl` and `shading_modes.wesl` narration, is rewritten as what and
-    why; the `oag-mesh` row fell 46 to 35, `oag-post` 13 to 9, `oag-fx` 62 to 59 (`exhaust.wesl`'s one line is its
-    own commit). `oag-game` has no `.wesl` dated line, so its row did not move. No `.wesl`/`.wgsl` line is
-    counted any more.
-
 14. ~~**Magic numbers with no page.**~~ **Landed**: `shade.wesl` names `HALF_MAX` (65504, labelled "chosen, not measured"
     once, in `docs/rendering/hd-unlit-programs.md`, "What they compute"), `BOMB_HALO_ALPHA_SCALE` (`0.099975586`, the
     half nearest `0.1`, the Bomb halo's factor) and `SKY_OVERCAST_LUMA`/`SKY_OVERCAST_TINT` (cited to the `grade-sky`

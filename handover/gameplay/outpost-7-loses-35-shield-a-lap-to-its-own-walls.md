@@ -281,12 +281,6 @@ and destroyed on lap 3. Full table, criterion and reproduction:
   10 did - unmeasured, and real work of its own. The table above is the
   harness and the field columns are the part to keep.
 
-- ~~**Whether hull damage should be charged on every tick of a sustained
-  contact.**~~ **Yes.** `Body_RecordContact` (`0x0884dbf4`) stores
-  `p = j*n - f*v_t` - the friction impulse is *inside* the recorded magnitude -
-  and `FUN_088418e0` charges `FUN_088439ac(|p| * 0.05 * 0.7, ...)` per record
-  with **no magnitude threshold**. Ours reproduces it to the digit. Closed; see
-  step 5.
 - **Why the wall beside this stretch is short.** Repeating the sideways cast at
   0, 2, 5 and 11 units above the line finds the left wall at h0 and **nothing
   within 80 units at h2 and above** almost everywhere in the window - the

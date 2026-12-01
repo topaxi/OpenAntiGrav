@@ -128,13 +128,4 @@ of it the same day; see `frame-audit.md`.
 
 ## Next Steps
 
-- ~~Separate the recurring moving draws the original does not submit (Metropia
-  node 225, Tech De Ra nodes 1076 and 1078) into frustum and rule.~~ **Done
-  2026-10-02**, with the premise corrected: those three were a census artifact
-  (`pulse-cull`), and the real residue is the transparent moving draws outside the
-  view - not a portable rule (`frame-audit.md`). What would move it: pin the
-  animation clock on Tech De Ra (a dump with a fast mover in view, or the clock read
-  from the running game rather than solved from the list), which turns its 8
-  "missing, inside the view" draws into a verdict; a cold second boot of Metropia;
-  and read `Mesh_SubmitNode`'s caller for the transparent list, since the missing
-  draws are all there.
+1. Compare the distant tree draws' blend, alpha test and fog state with ours (about an hour, see Open).
