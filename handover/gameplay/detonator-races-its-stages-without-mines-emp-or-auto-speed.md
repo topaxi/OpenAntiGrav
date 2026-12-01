@@ -6,474 +6,76 @@ summary: "Detonator open: floor visualiser second factor and 2048/Omega strip de
 categories: [rendering]
 ---
 
-# Detonator: the plan, what is landed, and what to do next
+# Detonator on HD, 2048 and Omega: what is left
 
-Written for the next agent. `oag_race::Mode::Detonator` races fourteen stages (one per lap) on
-HD, 2048 and Omega (`docs/gameplay/race-modes.md`, "Detonator"). The work is a 15-phase plan;
-phases 1-7 plus the RE of phases 8 and "8b" (hull) are committed on `main`, nothing is
-uncommitted. Read this file, then `docs/ghidra/functions/ps3-hdfury-eu/detonator-*.md` (the
-evidence), then start at "Next Steps".
-
-## The plan and its status
-
-| # | Phase | Status | Commit |
-| ---: | --- | --- | --- |
-| 1 | Decode the Detonator-only weapon-table attributes (`WeaponStats::detonator()`, `oag_title::Weapons::detonator`) | done | `8f008cf7b` |
-| 2 | End-screen headline `ER_ZDETONATOR_COM` (`Headline::Detonator`; the id is in `DATA06`'s table on HD, filled into the served table at boot) | done | `d890b438a`, `det-end` |
-| 3 | RE: stage placement of mines and bombs (`detonator-placement.md`) | done | `543e8953b` |
-| 4 | Read `PatternFile.xml` / `GamePlayValues.xml` (`oag_tables::detonator_layout`, `oag_title::DetonatorLayouts`, `docs/formats/detonator-layouts.md`) | done | `8a6918978` |
-| 5 | Place mines and bombs (`oag_weapons::detonator::place_stage`, `World::detonator`, `oag_raceplay::detonator`, drawn with the ordinary Mine/Bomb models) | done | `dbb59fd37` |
-| 6 | RE: mine/bomb contact, blast, destruction (`detonator-mine.md`, `detonator-bomb.md`) | done | `57d0847fb` |
-| 7 | Hazards bite: `step_contacts` (damage, velocity cut, bomb push, removal), destroyed craft ends the race; the race loads the Detonator weapon table | done | `6a4c6be71` |
-| 8 | RE: pulse cannon, hits, score, destroyed count, percentage (`detonator-cannon.md`) | done | `0db7e825c` |
-| 8b-RE | RE: own hull, own handling file, own mine/bomb/pad models (`detonator-hull.md`) | done | `bed94feed` |
-| 8b | Wire the hull, handling, mine, bomb and pad models | done (wreck and death shell open); mine and bomb colour binds wired (`det-colour`) | `4f4b70173` |
-| 9 | Wire the cannon, score, destroyed count and percentage | simulation done; rounds, flash, explosion effects and the cannon's cues drawn on HD; the HUD is row 12's, no end screen | `59215fc52`, the `det-fx` commits |
-| 10 | EMP: RE (pads, charge flag writer, `EMPManager`) then wire | done on HD and Omega (`detonator-emp.md`, "Wired"); the wave's reach is chosen (`emp::SECTIONS_PER_EXTENT`); 2048's pads read and wired 2026-11-25 (`vita-2048-eu-v104/detonator-pads.md`) | `det-emp-wire` |
-| 11 | Auto-speed: RE Detonator's engine branch, then wire | done on HD, 2048, Omega (`detonator-speed.md`, "Wired"), ramp included | `det-emp-wire` |
-| 12 | Detonator HUD (`detonator_hud.xml`, `hud_detonatorweapons.xml`, `detonator_warnings.xml`) | wired on HD, Omega and 2048, the EMP pips and `EmpReady` included; the three medal models draw on HD and Omega (`det-medals`, 2026-11-23; 2048 left); open: their tier colour, `EmpBarEffect`, 2048's `EmpCharge`/`EmpFull`, bomb-ahead, score feedback (below) | `det-medals` |
-| 13 | End screen proper (stage, mines, bombs, three chain counts, score, new-record banner) | HD wired and checked live (`detonator-endrace.md`): rows, score line, captions, record notice and kept best; open: the destruction before the panel, end-screen text size, Omega (no EndRace screens on main) and 2048 (no page to draw on) | `det-end` |
-| 14 | Campaign launch (`race_mode_for_cell` maps `Other("Detonator")`; medal = the cannon score, `>=`) | done: 12 cells on HD, Omega, 2048; see `git log` (`Detonator campaign`) | see `git log` |
-| 15 | Omega and 2048 parity leftovers | done: Omega's opening placement and stage cap are HD's law (pinned, `detonator-mode.md`); 2048's per-stage `.gxt` sets wired on its fallback; Omega's grade wired on its HD-lineage circuits (`det-parity`, 2026-11-23) | `det-parity` |
-
-A race can already be launched from the command line:
-`oag-game --race --mode detonator [--autopilot --ticks N] data/images/hdfury-ps3-eu-dec.iso`
-(HD EU disc in `data/images/`). The menu launches it from a campaign cell (phase 14, done).
-
-## What a player gets today (HD)
-
-14 stages; each stage lays up to its `MineCountStage` mines and at most one bomb; a mine costs 10
-energy and half the speed, a bomb 20 and a push; energy at zero ends the race. Every craft flies
-the Detonator hull in its team livery on Detonator's own handling file; mines, bombs and pads draw
-the Detonator models (a mine draws as its material's rim glow in the stage's colour and the music's
-envelope, a bomb in the stage's inner and outer colours; see "Mine and bomb colour binds"). Square fires the pulse cannon and Circle reloads; rounds
-destroy mines and bombs and the race keeps a score, a destroyed count and a percentage, but no
-the rounds and muzzle flashes are drawn and a shot mine, a bomb and a round on a wall play their disc effects (HD); the HUD is row 12's. The craft drives itself (Zone's
-auto-speed on the stage); pads charge the EMP instead of boosting, L1 fires it and its wave
-clears the mines ahead (wave reach chosen).
-
-Open from 8b: no wreck or death shell (HD's PS3 hull branch loads no wreck in any mode; the
-Detonator `shipwreck.vex` is an outline placeholder); the circuit's own pad is hidden under the
-Detonator pad on HD, Omega and 2048 (`DetonatorPads::replaces_circuit_pads`; HD 80 from a live frame,
-Omega and 2048 65 from the same code shape, no original frame of either: `detonator-emp.md`, "Do the circuit's own pads still draw?"); Zone Battle (modes 13, 21) runs the same destroy loop and is not wired; the model's origin at the pad transform is
-chosen; 2048 reads the object models from HD's `Data\Weapons` prefix (its loaders' prefix unread).
-
-## Working rules learned the hard way
-
-- Docs-only RE phases go to a `worker` subagent (`model anthropic/claude-opus-5-5`, sync) with a
-  self-contained brief; check `just check-docs check-names check-handover check-status` (run
-  `just gen-status` after new `names.tsv` rows), then commit docs separately from code.
-- Each code phase: `cargo fmt --all`, `just lint`, `just gate-affected`, then
-  `just test-data-affected`. Run ignored ground-truth tests with
-  `cargo test -p oag-raceplay --profile quick --test it_a_g -- --ignored detonator_ground_truth`.
-- `oag-tables` integration tests live under `tests/it.rs` (add modules, not files).
-- **`World` size ratchet** (`crates/gameplay/src/world.rs`, `the_world_snapshot_does_not_grow`):
-  raise `LIMIT` with a comment line naming the field. `World::detonator` hashes only when
-  non-empty (`hash.rs::write_detonator`), so determinism references do not move: keep any new
-  Detonator state empty/zero outside the mode, and never edit the reference constants.
-- Mark a stand-in "chosen, not measured"; every RE claim needs a confidence (CLAUDE.md).
-- The autopilot flies through mines and dies or crawls: ground-truth tests about stages use
-  `dodge`/`keep_alive` in `crates/raceplay/tests/detonator_ground_truth.rs`.
-- Scratch `#[ignore]` tests must be removed before committing.
-
-## Where the code is
-
-- `crates/tables/src/weapons/detonator.rs`, `detonator_layout.rs`: tables.
-- `crates/title/src/{weapons,race}.rs`: `Weapons::detonator`, `Detonator`, `DetonatorLayouts`
-  (entries wired in `crates/{hd,2048,omega}/src/race.rs`).
-- `crates/weapons/src/detonator.rs` (+ `detonator/tests.rs`): `Field`, `Placed` (an entry index
-  and a lane; position comes from `Survey::point`), `place_stage`, `Contact`, `step_contacts`.
-- `crates/raceplay/src/detonator.rs`: the lap survey (collision probes, **chosen**),
-  `advance_detonator` (contact, then stage laying; called after `update_standings` in `tick.rs`),
-  `detonator_mine_position` (tests); `assets.rs::{load_weapons, load_detonator_layout}`;
-  `weapons/visuals.rs` (`detonator_matrices`, `detonator_matrix`); `scene/weapon_models.rs`.
-- `crates/gameplay/src/{world,hash}.rs`: `World::detonator`.
-
-## Next Steps
-
-Muzzle flash (Render accuracy row 6): the per-tick roll (rotation, size, stretch) and the two point lights are read and wired (`detonator-cannon.md`, "The flash's per-tick roll"; the earlier "no roll" paragraph was retracted). The blue wash across the scene is read and wired (2026-11-24, `det-flash-wash-re`): the round's light on the scenery, which the Zone programs' `SVC1` twins add after the fog and outside the surface multiply (`detonator-cannon.md`, "The blue wash of a volley"). Open: the `+0x130` alpha word's reader, a watchpoint on the flash material's `V_Offset` (inferred never written), and the 2048 and Omega `PulseBullet` updates.
-
-### Phase 8b: hull, handling, models (small, all data read)
-
-Source of truth: `detonator-hull.md` (and the "Own hull..." bullet under Open). Do in this order:
-
-1. **Handling.** `/data/ships/detonator/handlingstats.xml` (2048/Omega
-   `.../hdships/Detonator/handlingstats.xml`, same bytes) instead of Zone's for `Mode::Detonator`.
-   Today `load/sim.rs` applies `ZONE_HANDLING` to every `Mode::on_zone_mask` mode (~l.159,
-   ~l.502); add a Detonator entry on the title data (a `Title` axis, ADR-0058: no
-   `title.name ==` branching, `just check-title-branching`). The hover rig and no brakes stay the
-   mask's; engine lights stay Zone's.
-2. **Hull and livery.** `ZoneCraft` (`oag_title::race::zone_circuit`/`race.rs`,
-   `ShipPaths::hull_entry_name(team, zone: bool, ..)`) is Zone-only and `zone: bool` is threaded
-   through `raceplay/src/load/{zone_livery,skin,muzzle,roster/model_livery,view}.rs`,
-   `oag_livery` (`zone_livery::swap`, `entry.rs`, `lib.rs` mode field) and `oag_game::preview`.
-   Generalise it to a per-mode craft (`Zone` | `Detonator`): hull
-   `/data/ships/detonator/ship.vex`, livery swap `zoneship_zone` -> the team's
-   `PI_TeamModel name="detonator"` `texturelocation`, fallback `zoneship_faisar`; wreck, death
-   shell, locators, engine flare, `absorbeffect` from that folder; no LOD/leach/shield. Omega's
-   key is `zoneship_team`. Start by reading how `Mode::Zone` reaches each of those callers
-   (`rg 'Mode::Zone' crates/raceplay/src/load crates/livery crates/game/src/preview*`).
-3. **Models.** Mine = `/data/weapons/mine_rita_football` + `mine_rita_spikes` +
-   `electric_visualiser` (the visualiser is music-driven: draw the first two, say so);
-   Bomb = `detonator_bomb_final` + `_final_equalisers` + `_glowedges`;
-   pads = `/data/new_mode_pads/detonator_pad/detonator_pad` on every speed and weapon pad.
-   `weapons/visuals.rs::{mine,bomb}_model_matrices` feed the race Mine/Bomb pools today; give
-   Detonator objects their own model pools in `scene/weapon_models.rs`.
-4. Ground truth on HD (hull entry resolves, handling parses, models load); 2048/Omega entry
-   resolve checks like `the_detonator_layout_entries_resolve` in `crates/2048/tests/patch_ground_truth.rs`
-   and `crates/omega/tests/omega_title_ground_truth.rs`.
-
-### Phase 9: the cannon, score, percentage (design worked out, nothing written)
-
-Law: `detonator-cannon.md` ("What the simulation needs"). Decisions already made:
-
-- **Tables:** add `Scoring` + `parse_scoring` to `oag_tables::detonator_layout` for
-  `Data\XML\DetonatorScoring.xml` (`<Bullet multiplier new_mine_score old_mine_score
-  bomb_hit_score bomb_score bomb_increment>`, `<Emp new_mine_score old_mine_score bomb_score>`;
-  disc: 1.0,100,50,0,2000,500 / 50,25,1000), entry name `DetonatorLayouts::scoring` on HD, 2048,
-  Omega (same file on all three; resolve-check like the layout files), loaded in
-  `assets::load_detonator_layout` into `oag_weapons::detonator::Layout`. Note
-  `GamePlayValues::default()` has `cannon_lockout_*` and `bomb_chain_reaction_distance` at 0.0;
-  the disc authors 0.75 / 0.75 / 5000 (the chain radius is `sqrt(5000)`, a squared distance).
-- **Placed gains `live: bool`** (laid this stage; fits the 4 bytes) and `place_stage` darkens
-  every surviving mine first (`MineManager_DarkenAll`): a shot live mine scores `100 * m`, dark 50.
-- **State** in `Field` (stay `Copy`, `const fn new`, hash when non-empty, add an `armed` flag
-  so a non-Detonator `Field` stays empty): clip (15), trigger timer, ready, lockout and its
-  total, reload-pending streak reset, ring index and `hits[30]`, streak award latches, 30 rounds
-  (`pos, prev, vel, up, normal, age, rebounds, slot, dead`), per-bomb hit counts (swap with the
-  bomb array on removal), score (i32), `m_mine`, `m_chain`, bombs-shot `n`, mines-destroyed and
-  bombs-destroyed counters, trigger-held ticks. Raise the `World` ratchet (~2 KiB).
-- **Inputs:** fire = `Button::Square` held, reload = `Button::Circle` (pressed; the buttons are read, `detonator-cannon.md`
-  "The buttons", 80; edge-vs-level of the reload unread, **chosen**), slot 0 only; pass the snapshot into `advance_detonator`
-  (`tick.rs` ~l.557 has `inputs`). Use weapons-on damage rules as `step_contacts` does. A
-  Detonator-only fixed-weapon gate: do not flip `Mode::weapons_enabled()` (asserted false).
-- **Rounds:** `step_cannon` generic over `Craft` with a sweep closure
-  `Fn(Vec3, Vec3) -> Sweep {None, Floor{point,normal}, Wall{point,normal}}`; raceplay builds it
-  from `CollisionWorld::raycast` (`Surface::Wall` = wall, `Floor`/`MagFloor` = floor, `Reset`
-  ignored). Probe 9.0 down the surface normal and ride 3.5; velocity rebuilt to
-  `unit(forward perp up) * 500`; one wall reflection (`-2.0`, `+3.0` out); life 1.0 s; capsule
-  hit radius = the object's `trigger_radius`; mine/bomb loops do not stop at a hit; a bomb takes
-  `number_of_shots_to_destroy` (4) hits, the 4th removes it harmlessly and chains mines within
-  `sqrt(5000)` (scored, **not** counted). Count `destroyed_mines` for direct mine hits only.
-- **Muzzles:** from `locators.vex`'s `cannon_flash_left/right` in the Detonator hull folder
-  once phase 8b lands (do 8b first); until then offset from the craft by its dimensions
-  (**chosen**).
-- **Percentage:** `destroyed_mines / sum(MineCountStage1..14) * 100` in f32 (`1860` on the disc),
-  exposed from raceplay for the end screen; streaks 5/10/15 pay 1000/3000/5000 per
-  `detonator-cannon.md`.
-- Unread, keep as noted: `EnergyRechargePerStage` (10 on the disc; spent each stage step,
-  `detonator-placement.md`, 60: not wired), the 0.5 s owner grace, the `+0x200000` clean-lap
-  `+1000`, the bomb-ahead warning (HUD message 8).
-- Tests: unit (shots to destroy, score adds, streaks, percentage, rebound, reload) in
-  `crates/weapons/src/detonator/tests.rs` (extract a `cannon` submodule; the file is ~600 lines,
-  the limit is 1,500, inline test mods 500); an HD ground-truth test (fire while standing in a
-  field: score monotonic, destroyed count > 0); a hash test that a fired round moves the hash.
-  Draw the rounds with `detonator_cannonbolt` once 8b has the models.
-
-### Phases 10-15 (from the original plan)
-
-- **10 EMP: done** (HD, Omega; 2048's pads unread). What stays open is under "Open" ("EMP:
-  wired"); the law and the wiring table are `detonator-emp.md`, "Wired".
-- **11 Auto-speed: done** (HD, 2048, Omega). Open: under "Open" ("Auto-speed: wired");
-  `detonator-speed.md`, "Wired". **Also found** in the RE: HD's own Zone runs the same branch
-  with the ramp (`psp-pulse-usa/zone-start.md` says otherwise; that page and the weapon-lineage
-  Autopilot row are not edited).
-- **12 HUD: wired** (`docs/ghidra/functions/ps3-hdfury-eu/detonator-hud.md`, "Wired").
-  `HudLayouts::detonator` names each title's root; score, clip, stage, bullet icons, volley pips,
-  the streak line and the energy readout (white in Detonator) read the live cannon
-  (`oag_hud::Detonator`, `oag_raceplay::detonator_hud`, test
-  `detonator_hud_ground_truth.rs`). **Medals: wired** (`det-medals`: `oag_hud::ImageModel` reader,
-  `Race::set_medal_targets` from `medal_watch::tick`, `oag_game::hud_medal::Medals` through the model preview,
-  `Detonator::shows_medals` HD and Omega on, 2048 off; `detonator-hud.md`, "The medals"). **Open for the
-  medals:** the tiers draw the same grey (the model's own diffuse, specular and exponent parameters are
-  authored apart, the program reflects the paraboloid probe, which the mesh reader classes as glint
-  water and a preview has no probe for), the camera (`ModelZ -87`'s projection is unread), when each
-  widget enables and whether a lower tier stays under a higher (best tier only here), 2048's
-  `ImageX 720` skin, and HD's end-race `MedalModel*` (same models, not drawn there). **Still open:** the EMP
-  widgets (phase 10), the bomb-ahead warning (needs an event stream), `ScoreFeedBack0..15` on Omega and 2048 (HD's is wired),
-  HD's streak line (its language table has no `HUD_CHAIN_n`), the bullet icons' per-state art and
-  the per-volley fired words. The brief that follows is what was read, kept for those:
-  (`docs/ghidra/functions/ps3-hdfury-eu/detonator-hud.md`,
-  HD static, 50-82 per widget; Omega checked: applies; 2048 checked: differs, own skin and EMP widgets).
-  Wire it as a Detonator `HudLayouts` entry (`oag_title::HudLayouts` has no Detonator field today;
-  `oag_hd::hud::layouts::DETONATOR` and the `detonator_hud2.gtf` atlas row already exist,
-  `crates/hd/src/hud.rs`) and drop the "Detonator draws the time trial's" arm of
-  `oag_raceplay::hud::hud_layout` (`crates/raceplay/src/hud.rs` ~l.111). 2048 reads
-  `Data\XML\2048_hud\Detonator_HUD_HD.xml` only (the base `Detonator_HUD.xml` it ships is never
-  named by its executable): a text-only score/stage skin on `2048_hud/DetonatorWeapons.xml`, whose
-  EMP widgets are `EmpCharge`/`EmpFull`, not HD's `Emp_%d`/`EmpReady` (`crates/2048/src/hud.rs`
-  ~l.560 lists the base path today); Omega names `Data\XML\Detonator_HUD.xml` like HD, and
-  its `hud_detonatorweapons.xml` has an `<aImageModel>` typo on `EmpBarEffect`. Per widget, with the
-  state that exists on main (`C` = `oag_weapons::detonator::cannon::Cannon`, reached as
-  `World::detonator.cannon`; `RaceSim` accessors in `crates/raceplay/src/detonator.rs`):
-
-  | Widget | Shows | Format | Source on main | Status |
-  | --- | --- | --- | --- | --- |
-  | `DetonatorScore` | the score | `%07d`, white | `C.score` (`RaceSim::detonator_score`) | ready |
-  | `PulseBullets` | clip count | `%02d` | `C.clip` (0..15) | ready |
-  | `Bullet00`..`14` | `Bullet(14-j)` spent once volley `j` has fired | sprite state | `15 - C.clip` spent icons from the right (the original reads 15 per-volley words next to `hits`, writer unread, 55); `C.hits[2j] != 0` is ring-indexed and diverges after a mid-clip manual reload | ready |
-  | `Multi00`..`14` | `Multi(14-i)` lit once volley `i` hit; a streak award recolours its last 5/10/15 pips `0xff00eeff` | pip | `C.hits[2i] > 1 \|\| C.hits[2i+1] > 1`; awards from `C.awards` | ready |
-  | `PulseBonus` | the streak line `HUD_CHAIN_n - amount` (1000/3000/5000), held 2.0 s then faded 1.0 s | `%s - %d` | edge-detect `C.awards` (`first_five`, `second_five`, `ten`, `fifteen` go false to true); the timers are view state | ready (needs the language ids `HUD_CHAIN_5/10/15`) |
-  | `DetonatorStage` | HUD stage over 14 | `%d/%d` | `World::detonator.stages_laid.min(14)`: the original's `rm+0x2dee` starts at 1 (the constructors store it) and counts start-line crossings, capped 14 (72) | ready |
-  | `DamageBar`, `DamageBarBg`, `ShieldBarText` | energy percent (white in mode 14) | `(int)pct` | the generic shield readout (`oag_hud::shield_bar`, `Readout::shield`) fed with the craft's energy pool | ready once the layout loads |
-  | `ScoreFeedBack0`..`15` | a floating `+N` per score add (`+%3.0f`) | text | `Event::points` | wired on HD 2026-11-27 (`detonator-hud.md`, "The floating score"); Omega and 2048 author the widgets, their caller unread |
-  | `DetonatorGold/Silver/BronzeMedal` | model when the score passes the cell's thresholds | model | `crate::medal_watch::detonator_value` + the cell | wired (`det-medals`); best tier only, chosen |
-  | `ForwardWarning*` | bomb-ahead warning, once per stage, 2.0 s | icons | **missing**: `Detonator_IsBombAhead` (500.0 track measure + straight distance, `0xd2a30`/`0x588f0` unread) and the per-stage latch. On HD message 8 selects `ForwardWarningMineIcon`, which `Detonator_warnings.xml` does not author, so HD probably draws no bomb icon (55, `detonator-hud.md`) | needs RE + a capture |
-  | `Emp_0`..`7`, `EmpReady`, `EmpBarEffect` | `n = rm+0x2dd8` pips lit while `n > i`, `EmpReady` at `table+0x1bc`, gauge `min(n/8, 1)` | pips | `RaceSim::detonator_emp`, `detonator_emp_gauge` | pips and `EmpReady` wired (HD, Omega); `EmpBarEffect` not drawn (an `<ImageModel>`); 2048's `EmpCharge`/`EmpFull` open |
-  | `PulseScore`, `PulseMultiplier`, `EmpScore`, `PulseBankedScore` | **nothing on HD**: the controller never binds the first two, never reads the third and its banked-score text setter has no caller | - | do not draw `x%02d` or the `%04d` counter | skip |
-
-  Also from the page: the reload gauge `(1 - lockout/total) * 15` that `Detonator_UpdateHud`
-  computes feeds `0x0029d578`, a shader constant of the craft's own
-  `detonator_bulletgaugesegments` material, not a HUD widget (**wired 2026-11-25, `det-ammo-gauge`**:
-  `detonator-ammo-gauge.md`; 2048 and Omega ship the material, programs unread, not wired); the
-  HUD's `PulseBullets` reads `15` through the whole reload lockout. Open for this phase: the
-  `EmpBarEffect` shader constants, the bullet icons' per-state art (`0x0007f0a0`), and what
-  `Detonator_UpdateHud` raises into the generic message lines.
-- **13 End screen: HD wired** (`det-end`; law `docs/ghidra/functions/ps3-hdfury-eu/detonator-endrace.md`,
-  "Wired"). `FieldResults::detonator` (`oag_ui_screens::endrace::DetonatorResults`) draws the six
-  rows and the score line in place of the field grid, laid out beside `RaceGrid`
-  (`endrace/hd/detonator.rs`); `oag_game::results_tables::detonator_results` fills it from the sim and
-  the scoreboard (the stage row is the scoreboard's laps completed, so a run destroyed in stage 5 reads
-  `4 / 14` and a finish `14 / 14`); the boot fills HD's served table with the eight ids from `DATA06`'s
-  language table (`strings.fill`). The sim keeps race-long 5/10/15 chain counts and counts an EMP's
-  bomb kills. Loyalty now pays on those laps (a destroyed run used to bank the full 14 stages).
-  **Open:**
-  - **Checked against two RPCS3 frames** (`detonator-endrace.md`, "Checked against the original"):
-    the record notice, the captions and the kept best score landed; open on HD: the **5.4 s of
-    destruction before the panel** (ours puts it up the tick the craft dies; what plays behind it afterwards is unchecked against
-    the original's glow, particle burst and wipe-in), the **end-screen text size** (rows 0.6x, headline 0.7x; the screens draw `default`
-    face as the scaled menu face, the campaign screens use the `Default` atlas), the
-    `CONFIRM` glyph (the HD FE style now follows `display.front_end_style`,
-    `docs/ui/endrace-screens.md`).
-  - **Omega**: same filler (`FUN_0155bc90`) and ids; but Omega's `endrace_entry` is `None` (a finished
-    race keeps the built-in scoreboard; wiring HD's reader leaves `EndRace Menu` with no options,
-    `docs/formats/omega-status.md`), so no Omega Detonator screen draws until that is solved (a
-    separate follow-up: Omega's `EndRace Menu`). Its served table carries all the ids (tested).
-  - **2048**: its four-row list (stage = the HUD stage with no `/ 14`, mines `%.1f%%`, bombs `%d`,
-    `IG_HUD_SCORE`, no chain rows) is modelled and worded (`Detonator2048Results`, tested) but not
-    drawn: it belongs to its `Results` page, a named gap (`docs/ui/endrace-2048.md`); the touch
-    Summary page has no widget for it. No layout is invented.
-- **14 Campaign: done.** `race_mode_for_cell` maps `Other("Detonator")`; `RaceStage::campaign_tier`
-  takes the score through `medal_watch::detonator_value` (finished races only, `>=`). 12 cells per
-  title, not 14 (`docs/formats/race-campaign.md`, "Detonator cells launch"). The value handed to the
-  compare is the score, read (`0x0005c3c0`, 82; `detonator-endrace.md`). A destroyed run records
-  too (both endings call the builder with `force = 1`).
-- **15 Parity: done** (`det-parity`). Omega's race-start placement call and the stage cap (v1.00
-  `+0x5e4` = v1.07 `+0x5f4`, the auto-speed's field, not a second write) are HD's law: ported, no `Title` field
-  (`detonator-mode.md`, "Omega's race-start placement and stage cap"); 2048's per-stage `.gxt` sets ride
-  `Detonator::fallback_stage_textures` on its fallback circuits only; Omega's grade is HD/Fury's Detonator pair
-  and `detonatorModeTrack<n>.gnf` on its HD-lineage circuits (`Environments2048` held back); see
-  `detonator-look.md`, "Cross-title".
-
-Overall risks: most of EMP, auto-speed and the HUD is unread (RE-first, may need Ghidra
-AltiVec workarounds: `llvm-objdump -d --mattr=+altivec,+vsx` and `scripts/ps3-toc.py`); the
-placement RNG cannot match the original's `Libc_Rand` (a departure, documented).
-
-## Review fixes
-
-- The auto-speed ramp is in the state hash in every Detonator race, not only where an EMP armed (`hash::write_detonator`; `Field::is_empty` now tests it). Detonator hashes move, other modes do not.
-- The cannon, the EMP fire and the EMP charge all key on `primary_slot()` (`cannon_handed(slot)`); `detonator_ground_truth::an_hd_detonator_cannon_and_emp_work_off_the_primary_slot`.
+The 15-phase plan has landed (see `git log` for `det-*`): stages, mines and bombs, the pulse cannon and score, own
+hull, handling and models, EMP, auto-speed, HUD, HD end screen, campaign launch, Omega and 2048 parity. Evidence:
+`docs/ghidra/functions/ps3-hdfury-eu/detonator-*.md`, `docs/gameplay/race-modes.md` ("Detonator"). Race it with
+`oag-game --race --mode detonator [--autopilot --ticks N]` on the HD disc. The autopilot flies through mines, so
+ground truths use `dodge`/`keep_alive` in `crates/raceplay/tests/detonator_ground_truth.rs`. Keep new Detonator
+state empty outside the mode (`World::detonator` hashes only when non-empty).
 
 ## Open
 
-- **Cannon bolt (`det-cannon-bolt-look`)**: the bolt's program and the half turn are wired on HD and the loop ride is
-  confirmed live (`detonator-cannon.md`, "The bolt's look and the loop"). ~~(1) the spark's frame~~ read live and wired (`det-cannon-spark`, `detonator-cannon.md`, "The spark's matrix, read
-  live"); left of it: the `-0.3` along the wall normal, size, brightness and timing (a camera-matched pair at a close wall
-  hit: read the view matrix in the death pause, fire ours through the simulation, render with `--camera-pose`).
-  ~~2048's and Omega's trigger~~ and ~~(2) their bolt programs~~ wired (`det-cannon-bolt-2048-omega`); neither has an
-  original frame. Open: (3) the 0.05 to 4.8 unit sideways drift through the loop, 60 Hz
-  against 30 Hz suspected; (4) no side-on capture of the original's bolt.
+- **Cannon bolt** (`detonator-cannon.md`, "The bolt's look and the loop"): the wall spark's `-0.3` along the normal,
+  size, brightness and timing need a camera-matched pair at a close wall hit (read the view matrix in the death
+  pause, fire ours through the simulation, `--camera-pose`). The 0.05 to 4.8 unit sideways drift through the loop (60
+  against 30 Hz suspected). No side-on capture of the original's bolt; 2048 and Omega have no original frame.
+  The round's draw (`0x00121e68`) and flash window are HD's Cannon's (chosen), the effects use the procedural
+  profile, the Detonator weapon bank is unread, and so are the effects' visibility gate and the `CANNONRELOAD` and
+  `BONUS_*` cues. The fire dispatcher and manager order in a tick, the 0.5 s owner grace, the clean-lap `+1000`
+  (`+0x200000`) and `EnergyRechargePerStage` (10 on the disc, 60) are not wired.
+- **Mine look** (`detonator-mine-material.md`, `detonator-mine-draw.md`): a pair's mines stay dark because the
+  envelope has no history under raw bands below 0.3 (carry each mine's `m+0xf4`/`m+0xf8` out of the original's RAM
+  into a flag that seeds `MineEnvelopes`); ours' body is still darker than the original's white (core 157.5 against
+  188); the `pad` record carries no mines, so a re-grab with mine reads would pin its rings; the spin is not located
+  on 2048 or Omega.
+- **Colour binds** (`detonator-mine-material.md`, "The mine's fragment program"): the bomb programs' real combine
+  (overlay, environment picture), the flash `b+0x154` writer (brightness stays `0.2`/`0.8`, no trigger invented,
+  lead's decision 2026-11-23), the equalisers' rays and glow edges' colour binds, the mine's size breathing,
+  `Electric_Visualiser`, a dark mine's negative output, the band source and envelope call rate. 2048 and Omega:
+  checked, applies, not wired.
+- **Own hull and models** (`detonator-hull.md`): no wreck or death shell (HD's hull build loads none in any mode; the
+  Detonator `shipwreck.vex` is an outline placeholder); 2048's object models are read from HD's `Data\Weapons` prefix;
+  the circuit's own pad is hidden under the Detonator pad on a code shape only (no original frame on Omega or 2048);
+  the substitution table's reader, the race-side write of `ship+0x6298`, and whether the hull strip lights at exactly
+  the ready count (`0x002a3718`'s body, live at EMP not ready, ready, full).
+- **Contact and placement** (`detonator-mine.md`, `detonator-bomb.md`, `detonator-placement.md`):
+  `points_per_metre`/`max_distance` have no reader; who spends the pending push; update order within a tick; the lap
+  survey's collision return codes (probes are chosen); a live read of the lap array on a forked circuit; what the
+  mine and bomb inits do with the matrix and `sec+0x40`/`+0x60`; how a mine or bomb leaves its pool. The placement
+  RNG cannot match the original's `Libc_Rand` (a departure).
+- **Out-of-race ending** (`+0x6a64 & 0x1000`): its writer is read (`Ship_SetState` state 4).
+- **EMP** (`detonator-emp.md`): `~MAGPULSETRAVEL` is unwired on all three titles; the wave's light changes no scenery
+  pixel in ours on 2048 and Omega (read each title's Zone shader combine); whether the wave hurts the player; the
+  ready pulse and post-fire flash on `EmpReady`; 2048's pads' EMP charge and `EmpCharge`/`EmpFull`; Omega's
+  announcer lines (Wwise, not located).
+- **Auto-speed** (`detonator-speed.md`): no player-input speed curve on a clean lap against the original. HD's own
+  Zone runs the same branch with the ramp (`psp-pulse-usa/zone-start.md` says otherwise and was not edited); this
+  build's Zone has none.
+- **HUD** (`detonator-hud.md`): `EmpBarEffect` is not drawn (an `<ImageModel>`); the bullet icons' per-state art
+  (`0x0007f0a0`) and per-volley fired words; the bomb-ahead warning (HUD message 8, needs `Detonator_IsBombAhead`
+  and a capture); `ScoreFeedBack0..15` on Omega and 2048; HD's streak line (no `HUD_CHAIN_n` in its language table);
+  what `Detonator_UpdateHud` raises into the message lines. Medals: the tiers draw one grey, the camera
+  (`ModelZ -87`) is unread, when each widget enables and whether a lower tier stays under a higher, 2048's
+  `ImageX 720` skin, and HD's end-race `MedalModel*`; their cues and `ER_*MA` lines are unmeasured. The ammo gauge
+  material on 2048 and Omega (`detonator-ammo-gauge.md`) is not wired.
+- **End screen** (`detonator-endrace.md`): HD holds 5.4 s of destruction before the panel and draws rows at 0.6x and
+  the headline at 0.7x text size, and the `CONFIRM` glyph; Omega's `endrace_entry` is `None` (HD's reader leaves
+  `EndRace Menu` with no options); 2048's four-row list is modelled (`Detonator2048Results`) but its `Results` page
+  does not draw.
+- **Weapon table**: `WeaponStats::detonator()` decodes attributes no race spends (`weapon-stats.md`, "Detonator's
+  attributes").
+- **Other**: the radial bloom (`oag-post` has no pass, Zone included), the floor spectrum feed (the pairs stay black
+  under `--no-audio`), Omega's sky (`zone_sky: None`) and its stage-10 music change, an `Environments2048` circuit's
+  own `ZoneMode2048` table, a black floor on 2048's `zone_1`..`zone_4` in every mode, and no original 2048 frame.
 
-- **Mine look (`det-mine-lit`)**: the normal map is read now (the chunk has one coordinate set), so hubs and holes show.
-  Open: (1) a pair's mines stay dark because the envelope has no history under raw bands below 0.3; carrying each mine's
-  `m+0xf4`/`m+0xf8` out of the original's RAM (`ship/mines[].address`) into a flag that seeds `MineEnvelopes` needs an
-  RPCS3 read; (2) with the envelope high, the ball's centre is dark in ours and bright in the original. **Not the eye**
-  (`det-mine-eye-centre`, `detonator-mine-material.md`, "The lit draw, read live"): the lit pass is block `#15` and `c[209]`
-  is the world camera, as ours feeds; the program, vertex decode, map, alpha test and cull all match, and the formula gives
-  dark there in RPCS3's own shaders. A live A/B (`K[0x3c]` 0) turns the original's body dark with bright rings, so its
-  body rim is about 0.4-0.7, not 0: its tangent-space `V` is off-normal. ~~Next: patch the football's fragment program in
-  VRAM to output `normalize(f[TC1])`~~ done (`det-mine-body-white`, 2026-11-26, "The white is before post, and the program as read
-  reproduces it"): read at one held pose, the program fed the frame's live constants matches the original's body rim at the edge
-  and is 0.1-0.15 high inside, where the camera-facing spikes overlap; no input term is missing. ~~Next: ours' spikes~~ done
-  (`det-mine-spikes`, `detonator-mine-draw.md`, "The spikes in a pair"): the old `mines-ahead` pair carried no envelopes;
-  re-grabbed with them, ours' near mines are lit and spiked at the original's size (same theirs 15.44 -> 13.93). ~~Re-grab
-  `cannon-volley` with envelopes~~ done (`det-cannon-regrab`, 14.32 -> 13.35); `pad`'s floor is music-lit differently on a re-grab.
-  The pair now takes each mine's envelope at the picture's tick (`detonator-mine-draw.md`, "The envelope at the picture's
-  tick"); near-ball boxes within 20 grey. ~~The mine spin~~ wired (`det-mine-spin`, `detonator-mine-draw.md`, "The spin,
-  wired"): `mines-ahead` 13.17 -> 12.51 with the grab's ages pinned. ~~Ours' `PitchVolume` band~~ read and
-  wired (`det-mine-volume-reland`, `detonator-mine-material.md`, "The visualiser's level"; ours' level scale is chosen).
-  Open: the `pad` record carries no mines, so its re-grab with mine reads would pin its rings too. Next: the spin on 2048 and Omega (their
-  animate functions are not located). ~~The ring's own radius~~ measured (`det-mine-ring-radius`,
-  `detonator-mine-draw.md`, "The ring's radius"): ours already draws it at the original's (57.5 against 55.5 px on the middle
-  near mine; the side mines on the law's 74 and 60 px circles in both frames), and the three near mines' boxes carry 2.49 of
-  `mines-ahead`'s 12.5. ~~The upper-right scenery~~ fixed (`det-dark-scenery`: Talon's `scanlinebillboard`
-  hologram drew its advert in a Zone frame; `mines-ahead` 12.46 to 10.63). Next for that pair: the score panel (2.10, HUD).
-  (3) ~~Ours builds the football and spikes with no tangent~~: wired (`Mesh::inline_tangents`, `+10`); the dark centre is
-  gone, ours' core 143 -> 157.5 against the original's 188, so the body is still darker than the original's white.
+## Next Steps
 
-**What remains open for Detonator (2026-11-23, after phase 15).** Phases 1-15 are in; what a player still
-misses is, by title. *All three:* the medal tier colours (the tiers draw one grey), the bomb flash writer
-(`b+0x154`, unread: brightness stays `0.2`/`0.8`), ~~the EMP wave's reach (chosen)~~ (read and drawn on HD, `det-emp-look-re`) and the radial bloom
-(`oag-post` has no pass, Zone included), the floor spectrum feed (the pairs stay black under `--no-audio`), the
-hull strip and wreck. *HD:* the end screen's destruction hold and text size.
-*Omega:* the end-race screen (its `endrace_entry` is `None`, wiring HD's reader leaves `EndRace Menu` with no
-options: Omega's `EndRace Menu`), the sky (`zone_sky: None`), the announcer events and the stage-10 music change
-in its state `2`. *2048:* the `Results` page (the four-row list is modelled, no page to draw on), its pads'
-EMP charge, `EmpCharge`/`EmpFull`, the medals' `ImageX 720` skin, a black floor on its ported circuits, and no
-original frame to compare. The detail is below.
-
-- **Mine and bomb colour binds: mine wired, bomb partly** (`det-colour`, 2026-11-23;
-  `docs/ghidra/functions/ps3-hdfury-eu/detonator-mine-material.md`, "The mine's fragment program",
-  80, and "Wired"). A mine draws as its material's own unlit rim (`rim^(4 sat(1 - B) + 1) / (1 - 0.9 C)`,
-  `PROGRAM_MINE_RIM`) in the committed stage's `Detonator Mine Colour` with the music-driven
-  `MineBrightness` (`oag_raceplay::detonator_look`, per mine, keyed by survey entry and lane); a
-  dark mine takes the literals and brightness 0; a bomb body and its equalisers draw as colour times
-  brightness in the stage's inner and outer colours (`PROGRAM_BOMB_TINT`, chosen). Open:
-  the bomb programs' real combine (overlay, environment picture), the flash `b+0x154` writer
-  (unread, no trigger invented, lead's decision 2026-11-23: brightness stays `0.2`/`0.8`), the equalisers' rays and the glow edges' own colour binds
-  (generic names `Colour`/`Brightness`/`RainbowColour`), the mine's size breathing (`scale`,
-  `spikeScale`), the `Electric_Visualiser`, a dark mine's negative output on the original's target
-  (drawn black here, unseen), the band source (the visualiser's held levels, not the raw array) and
-  the call rate of the envelope (per tick here). Re-render the pairs before judging the mines
-  (the pair flags pass `--no-audio`, so brightness is `0` there: a thin rim). 2048: checked, applies
-  (byte-identical effect-settings file, same bind strings), not wired. Omega: checked, applies
-  (same file; binds by hash constants), not wired.
-- **Own hull, handling file and object models: wired** (2026-11-22; the wreck and death shell
-  (HD's hull build loads no wreck in any mode), the mine/bomb colour binds (wired, see the
-  "Mine and bomb colour binds" bullet above) and 2048's object models stay open (the circuit's own pads are now hidden);
-  `detonator-hull.md`, "Wired"). Read as follows (2026-11-22,
-  `docs/ghidra/functions/ps3-hdfury-eu/detonator-hull.md`, HD static, 60-85 per piece; 2048
-  `vita-2048-eu-v104/detonator-hull.md`, Omega `ps4-omega-eu/detonator-hull.md`: checked,
-  applies). What the port must change:
-  1. Hull: every craft flies `/data/ships/detonator/ship.vex` (82), with the livery swap
-     `zoneship_zone` -> the team's `PI_TeamModel name="detonator"` `texturelocation`
-     (`zoneship_<team>`, fallback `zoneship_faisar`; 78/65), under `data/ships/detonator/`. Only
-     `detonator_ao.gtf` differs per team. Also from that folder: `shipwreck.vex` (an outline
-     placeholder), `ship_deathshell.vex`, `locators.vex` and `engineflare.vex`. No LOD, leach or
-     shield; the absorb shell is `absorbeffect.vex`. Today `ZoneCraft` applies only in
-     `Mode::Zone` (`load/zone_livery.rs`, `load/skin.rs`, `load/roster/model_livery.rs`), so
-     Detonator draws the team's race hull. Omega's key is `zoneship_team` (its Zone key).
-  2. Handling: `/data/ships/detonator/handlingstats.xml` (82), not Zone's. It has the same
-     engine, `Turning` 2.2/1200, `Airbrake` 6/1100/sideshift 650, `Tilt` 0.3, `Misc.width` 4.0
-     and its own cameras. Today `load/sim.rs` applies `ZONE_HANDLING` to every `on_zone_mask`
-     mode. It needs a Detonator entry on the title (HD `/data/ships/detonator/handlingstats.xml`;
-     2048 and Omega `.../hdships/Detonator/handlingstats.xml`, the same bytes). Engine lights stay
-     Zone's.
-  3. Mine model: `/data/weapons/mine_rita_football` + `mine_rita_spikes` (both
-     `detonator_mine_normal_alpha`) + `electric_visualiser` (82), in place of `hd_mine`
-     (`weapons/visuals.rs` `mine_model_matrices` feeds Detonator mines to the race Mine).
-  4. Bomb model: `/data/weapons/detonator_bomb_final` + `_final_equalisers` + `_glowedges` (82).
-  5. Pads: `/data/new_mode_pads/detonator_pad/detonator_pad` on every speed pad and every weapon
-     pad (70). Unread: whether the original pad still draws underneath. Omega takes the path from
-     a data field.
-  6. Cannon: wired (`det-fx`): `detonator_cannonbolt` and `hd_muzzleflash_detonator` from the
-     `cannon_flash_left`/`right` locators, which the simulation fires from too
-     (`load::muzzle::cannon_flash`).
-  Open: the substitution table's reader, the race-side write of `ship+0x6298`, the
-  live capture of `Charge1`/`Charge2` (wired 2026-11-25, `det-hull-charge`: they are the alpha of the
-  two plasma-shell materials, not the fuselage's; `detonator-ammo-gauge.md`; unread: `0x002a3718`'s body,
-  so whether the strip lights at exactly the ready count, and the block live at EMP not ready, ready and
-  full), the mine's music-driven binds. `detonator_pickup` and `detonator_mine_explosion_kaleidoscopic` ship, but no loader was
-  found (70, negative).
-
-- **Layout files decoded, placement and contact wired** (`oag_tables::detonator_layout`,
-  `oag_weapons::detonator`, `oag_raceplay::detonator`): HD races lay their mines and bombs per
-  stage and draw them with the ordinary Mine and Bomb models. Contact is wired
-  (`oag_weapons::detonator::step_contacts`: damage, velocity cut, bomb push, removal, destroyed
-  craft ends the race); the survey's collision return codes (probes are
-  chosen).
-
-- **Contact, blast and destruction: read, wired in sim, not in effects** (2026-11-22,
-  `docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md` and `detonator-bomb.md`, HD static,
-  confidence 72-82 per law). Mine: sphere `trigger_radius` 3, player immune for 0.5 s after
-  laying, damage 10 (halved when the weapons flag is off, 60), velocity x0.5 once, no push, never
-  times out, explodes and leaves the tick after contact as `WO_MINE_EXPLO_DETONATOR_DEAD`. Bomb:
-  sphere 6, same grace, damage 20 to the toucher, push `30 * (1 - d/40)` to every craft within
-  40, detonates the tick of contact, `WO_BOMB_EXPLO_DETONATOR`; the stage step detonates the old
-  bomb harmlessly (the one-bomb rule). Energy at 0 -> `Ship_SetState(4)` -> `+0x6a64 |= 0x1000`
-  -> the race ends. Open: `points_per_metre`/`max_distance` (no reader found), the cannon's hit
-  and score, who spends the pending push, the update order within a tick, the PVS-gated lane
-  free. 2048/Omega: data and effect selector checked, applies; contact law not read there.
-
-- **Pulse cannon, score, destroyed count: wired, rounds and effects drawn on HD** (2026-11-22,
-  `oag_weapons::detonator::cannon`, `oag_raceplay::{detonator_fx, RaceSim::detonator_score,
-  detonator_destroyed_mines, detonator_percentage}`; Square fires, Circle reloads, slot 0). Muzzles
-  are the hull's `cannon_flash` locators; the tick's `oag_weapons::detonator::Event` list drives
-  `WO_MINE_EXPLO_DETONATOR[_DEAD]`, `WO_BOMB_EXPLO_DETONATOR` and `WO_CANNON_SPARKS_DETONATOR`
-  (HD's triggers; 2048 and Omega ship and parse them, **checked, applies, not wired**), plus `CANNON`
-  and `CANNONEXPLWALL`, `MINEEXPL` and `BOMBEXPL` (`Cue::MineExplosion`/`BombExplosion`, HD only; `BOMBEXPL_PC` never). Open: the round's draw (`0x00121e68`) and its flash window are HD's Cannon's
-  (chosen); the effects use the procedural profile (no sprite list, no matched capture); no
-  the Detonator weapon bank (`weapons_det.bnk`?) is unread; the visibility gate on the effects; the `CANNONRELOAD`/`BONUS_*` cues, the HUD (clip, reload gauge, score, `x%02d`),
-  the end screen rows, the 0.5 s owner grace, the clean-lap `+1000`, the bomb-ahead warning,
-  `EnergyRechargePerStage`. 2048 and Omega fire it too and draw its two models (tests in
-  `detonator_ground_truth.rs`). The record below is the read:
-- **Pulse cannon, hits, score, destroyed count: read** (2026-11-22,
-  `docs/ghidra/functions/ps3-hdfury-eu/detonator-cannon.md`, HD static, 55-85 per law; 31 names).
-  The craft's fixed cannon: clip of 15 two-round volleys (left and right `cannon_flash`), one
-  volley per 0.1 s while fire is held (`t -= dt; if !(t > 0) fire, t += 0.1`; released: `t = 0`).
-  Round: speed 500 (launch tick `500 + 3.6 v`), life 1.0 s, probe 9.0 down the surface normal and
-  ride 3.5 above a floor hit, one wall reflection `v - 2(v.n)n` then dies on the next wall
-  (`WO_CANNON_SPARKS_DETONATOR`, `CANNONEXPLWALL`). Hit test: capsule of the tick's segment vs
-  radius = the object's `trigger_radius` (mine 3, bomb 6), loops do not stop at a hit. Mine: one
-  hit, harmless. Bomb: 4 hits, the 4th destroys it harmlessly and sets off mines within
-  `sqrt(5000)`. Reload: empty + trigger released, or the absorb button: refill 15, locked 0.75 s.
-  Score into `rm+0x2df0` from `/data/xml/DetonatorScoring.xml` (not the weapon table's points,
-  which nothing reads): live mine `trunc(100 * m)`, `m += 1.0` per live mine in the clip (reset at
-  reload); dark 50; bomb `2000 + 500 n`; chain live `100 * m2` (reset per bomb), dark 50; streaks
-  of hitting volleys in a clip 5/10/15 pay 1000/3000/5000. Count `rm+0x6de3c`: direct cannon mine
-  hits + EMP kills (not chain mines, not bombs). End: `pct = count / 1860 * 100` (f32). Top block
-  corrected: HUD message 8 is a bomb-ahead warning, `FUN_00067120` is the HUD/medals/trophies.
-  2048/Omega: scoring file identical, streak law and round constants read alike; hit test and
-  score adds not read there. Open: the fire dispatcher and manager order in a tick, the bomb-ahead
-  measure, the `+0x200000` clean-lap `+1000`.
-
-- **Weapon table decoded, not spent.** `WeaponStats::detonator()` reads the Detonator-only
-  attributes (Mine scoring, Cannon reload/rebounds, Bomb shots and points, the `EMP` block,
-  `energy_recharge_per_stage`) on HD, Omega and 2048 (`docs/formats/weapon-stats.md`,
-  "Detonator's attributes"). Nothing in a race reads it; each field's meaning waits for the
-  law that spends it.
-
-- **Mines and bombs: the placement law is read, nothing is wired.**
-  `docs/ghidra/functions/ps3-hdfury-eu/detonator-placement.md` (HD, confidence 70-88 per piece;
-  Omega read line by line, 2048 structurally: both "checked, applies, not wired"). The data is
-  two global files, not per-track: `/data/xml/DetonatorLayouts/PatternFile.xml` (18 `Pattern`
-  groups of `ClusterN` rows) and `GamePlayValues.xml` (`MineCountStage1..14` = 80..200, lane
-  width 3.5, the 20-section jump blackout); same content on all three titles. The per-track
-  `%s.xml` path is formatted and never read. Phase 4 needs a reader for both (`oag-tables`,
-  generic XML) and `oag_title::Detonator` entry names; Phase 5 the `DetonatorField` (200-mine
-  pool) and the placer on the seeded `Rng`. Still unread: the collision return codes the lap
-  survey tests (`0/2/4/5/127`; a stand-in "lane free when the downward probe hits track" is
-  needed and must say so), ~~the route-fork walk~~ (read and wired 2026-11-25, `detonator-placement.md` "The fork walk"; open: a live read of the lap array on a forked circuit), what the mine/bomb inits do with the matrix and
-  `sec+0x40`/`+0x60`, how a mine or bomb leaves its pool (the bomb pool is 2 and the spawn does
-  not check it), `0x0012ae38`/`0x0012ae10`/mine vslot `+0x3c`. Models: see the hull bullet
-  above (`DetonatorMine_Construct` `0x0013a7d8`, `DetonatorBomb_Construct`); effects `WO_BOMB_EXPLO_DETONATOR`,
-  `WO_MINE_EXPLO_DETONATOR[_DEAD]` (2048 `data2.psarc`), whose
-  triggers need the hit read first (the cannon's wall spark is wired on 2048 and Omega).
-- **EMP: wired** (`det-emp-wire`, `detonator-emp.md` "Wired"). ~~The wave's reach and speed, the kill's
-  effect and sound~~: read live and drawn on HD (`det-emp-look-re`, 2026-11-24, `detonator-emp.md`
-  "What HD draws for a fired EMP": one survey entry a tick for `extent` seconds, `WO_QUAKE_DETONATOR`
-  on the front with a `(0, 5, 10)` light; the stepper is the Repulser's, copied). The particle rows
-  were `SPARKS` without their noise force, fixed (same page, "The grey rows were sparks that
-  never moved"); 13 other HD emitters author that force, unlisted. The in-run fork and the launch-time fork are wired (`detonator-emp.md`, "The launch-time fork"). The other route's record lookup is wired. Open: `~MAGPULSETRAVEL` unwired (all three titles). 2048 and Omega draw the wave and submit its light since 2026-11-26 (`detonator-emp.md`, "2048 and Omega draw it"); **open: the light changes no scenery pixels in ours on either** - read each title's Zone shader combine (GCN, GXP) for the vertex or per-draw light, then wire (HD's `lit_by_stage_alone` is HD-only, do not just turn it on). Their mine and bomb explosions are still unwired, so the wave's kills pop nothing there. Still open:
-  whether the wave hurts the player,
-  `EmpBarEffect` (an `<ImageModel>` the HUD layout reader does not model; the gauge is exposed),
-  the ready pulse and post-fire flash on `EmpReady`, 2048's
-  pad arms (unread: its pads keep boost and pickup, so its EMP never charges) and its
-  `EmpCharge`/`EmpFull` widgets, Omega's EMP announcer lines (Wwise, not located).
-- **Auto-speed: wired** (`det-emp-wire`, `detonator-speed.md` "Wired"). Open: a player-input speed
-  curve on a clean lap against the original; HD's own Zone ramp (this build's Zone has none).
-- **Score, end screen, HUD.** Score and percentage are simulated and shown: the HUD is phase 12's,
-  the end screen's rows phase 13's (HD wired, above). Campaign cells (`mode="Detonator"`, 12 on the
-  Fury grids of HD, Omega and 2048's pack) launch and are medalled on the score (phase 14);
-  the mid-race medal models are phase 12's (wired, `det-medals`); their cues and `ER_*MA` lines are not (nothing measured them for Detonator).
-- **The out-of-race ending** (`+0x6a64 & 0x1000`) is not modelled. Its writer is read
-  (`Ship_SetState` state 4, `detonator-mine.md`); Phase 7 wires it with the contact law.
-- **Omega's grade** is drawn on its HD-lineage circuits (phase 15); Omega's camera scale is
-  inherited from HD, its craft constructor unread. **2048's per-stage `.gxt` textures** are wired on
-  its fallback circuits (phase 15); an `Environments2048` circuit's own `ZoneMode2048` table in Detonator is
-  unread on both titles.
-- **2048 `zone_1`..`zone_4` draw a black floor** in every mode (Time Trial too): not
-  Detonator's, seen while capturing.
+1. Muzzle flash and wall light (`detonator-cannon.md`, "The blue wash of a volley"): the `+0x130` alpha word's
+   reader, a watchpoint on the flash material's `V_Offset` (inferred never written), and the 2048 and Omega
+   `PulseBullet` updates.
+2. A camera-matched pair at a close wall hit for the spark; the mine envelope read off RPCS3 RAM.
 
 ## Render accuracy
 
