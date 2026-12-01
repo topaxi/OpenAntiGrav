@@ -834,9 +834,8 @@ pub(crate) fn elimination_results(
     )
 }
 
-/// Pulse's Zone table: the two numbers the world keeps (`zone` and `score`) and
-/// the two the race view tallies. The other two rows the original prints - `Laps
-/// cleared` and `Perfect laps` - are left blank: what steps them is unrecovered.
+/// Pulse's Zone table: the four numbers the world keeps (`zone`, `laps_cleared`,
+/// `perfect_laps` and `score`) and the two the race view tallies.
 #[must_use]
 pub(crate) fn zone_results(
     state: &oag_race::RaceState,
@@ -845,8 +844,8 @@ pub(crate) fn zone_results(
     ZoneResults {
         zones_cleared: u32::from(state.zone),
         perfect_zones: Some(stats.perfect_zones),
-        laps_cleared: None,
-        perfect_laps: None,
+        laps_cleared: Some(u32::from(state.laps_cleared)),
+        perfect_laps: Some(u32::from(state.perfect_laps)),
         top_speed_kmh: Some(stats.top_speed_kmh()),
         score: state.score,
     }
