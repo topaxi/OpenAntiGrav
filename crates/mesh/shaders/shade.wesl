@@ -1003,7 +1003,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // tint, `N` the vertex normal. The program writes alpha 1. The view term rides `mag_glow`
     // below, after the light, in the domain the texture is decoded to
     // (`docs/formats/rcsmaterial.md`, "The Anulpha tower's ribbons").
-    if material_row(in.slots) != 0u && row_scale.z > 33.5 && row_scale.z < 34.5 {
+    // **Not on a Zone program**: its Zone variants declare no `time` and sample no ribbon
+    // picture.
+    if material_row(in.slots) != 0u && row_scale.z > 33.5 && row_scale.z < 34.5 && zone_program == 0.0 {
         let noise = material_sample(MATERIAL_ALBEDO, vec2<f32>(in.texcoord.x, row_tint.w * in.texcoord.y)).a;
         let scrolled = material_sample(
             MATERIAL_ALBEDO,
