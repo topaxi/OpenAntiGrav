@@ -18,6 +18,7 @@ use oag_ui::hints::Entry;
 
 pub(crate) mod average;
 pub mod touch_layout;
+pub mod writes;
 
 /// The directory under the user's data directory shots are written to.
 pub const DIRECTORY: &str = "photos";
@@ -90,9 +91,15 @@ fn settle(path: &Path, outcome: Result<String, oag_mobile::export::Error>) -> &'
 }
 
 /// Where the next shot of `title` goes in `dir`: a name no earlier shot has, so a second picture
-/// in the same second does not replace the first.
+/// in the same second does not replace the first. `under_way` holds the names being written, whose
+/// files are not there yet.
 #[must_use]
-pub fn shot_path(dir: &Path, title: &str, unix_seconds: u64) -> PathBuf {
+pub fn shot_path(
+    dir: &Path,
+    title: &str,
+    unix_seconds: u64,
+    under_way: &writes::Writes,
+) -> PathBuf {
     let slug: String = title
         .chars()
         .map(|c| {
@@ -105,7 +112,7 @@ pub fn shot_path(dir: &Path, title: &str, unix_seconds: u64) -> PathBuf {
         .collect();
     (1_u32..)
         .map(|n| dir.join(format!("oag-{slug}-{unix_seconds}-{n}.png")))
-        .find(|path| !path.exists())
+        .find(|path| !path.exists() && !under_way.holds(path))
         .unwrap_or_else(|| dir.join(format!("oag-{slug}-{unix_seconds}.png")))
 }
 

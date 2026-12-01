@@ -118,6 +118,21 @@ fn a_png_carries_both_chunks_and_still_decodes() {
 }
 
 #[test]
+fn a_photos_description_and_replay_record_survive_the_png() {
+    let header = oag_replay::Header::new("pulse", "t", "time_trial", "venom", "d", 5);
+    let mut recorder = oag_replay::Recorder::new(header, 7);
+    for tick in 0..300_u64 {
+        recorder.record(&Default::default(), || tick);
+    }
+    let record = oag_replay::ShotRecord::new(recorder.finish(), 200, 0xABCD);
+    let pixels: Vec<u8> = (0..64 * 64 * 4).map(|at| (at / 256) as u8).collect();
+    let png = encode(64, 64, &pixels, &meta(), Some(&record));
+    let found = read(&png).expect("reads");
+    assert_eq!(found.meta, Some(meta()));
+    assert_eq!(found.record, Some(record));
+}
+
+#[test]
 fn nothing_private_is_in_the_text() {
     let text = meta().to_text();
     assert!(!text.contains("/home"), "{text}");
