@@ -79,7 +79,7 @@ before the screenshot, so a pair shows `5.00`.
 ## What ours does not do
 
 - **`g_game_mode == 0xc` (`AI Race`)** prints nothing in the original; ours has no such mode.
-- **Pure's pickup icons do not draw in `--race`** (no weapon's, so not the Autopilot's either): a
-  pre-existing gap outside this lane, so the timer prints with no hexagon under it.
+- **Pure's held icon draws in `--race`** and its box is within 1 px of the original's
+  ([pickups.md](../../../gameplay/pickups.md), "The held box against the original").
 - **A craft holding the Cannon while an Autopilot runs** shows the Cannon's count (step 4 over step
   1), and ours matches; whether the original lets the two coexist was not read.

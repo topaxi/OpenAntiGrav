@@ -9,6 +9,12 @@ glyph: the glyph's box where the original draws it (`docs/ui/hud.md`, "Pure's HU
 window's `(dx, dy)` is the shift of ours that best matches theirs (zero-normalised cross-correlation, parabolic
 sub-pixel peak); the gauge, which is three models and not text, has fixed windows. An element's figure is the
 largest magnitude over its glyphs and the pairs.
+
+    uv run --with numpy --with pillow python3 scripts/measure-pure-hud-offsets.py --pickup HELD_PAIR CONTROL_PAIR
+
+The held-pickup box, from two pairs made by `psp-pure-pair.py --hold ID` and `--hold 0` of one state. On each side the box
+is the bounding box of the pixels the pickup changed (`|held - control|`, so scenery and camera cancel), and the glyph box
+that of the changed pixels with a saturated colour; `(x, y, w, h)` on the 480x272 grid, delta ours less theirs.
 """
 
 import math
@@ -149,7 +155,39 @@ def offset(theirs, ours, window):
     return float(dx), float(dy), float(best)
 
 
+#: Where the pickup box can be, `(x0, y0, x1, y1)`: the top middle, clear of the HUD's clocks.
+PICKUP_WINDOW = (180, 0, 300, 64)
+#: A saturated pixel's `max - min` channel, over the glyph's own colours' and under the grey grid's and the sky's.
+GLYPH_CHROMA = 100.0
+
+
+def bounding_box(mask):
+    ys, xs = np.nonzero(mask)
+    if not len(xs):
+        return None
+    x0, y0 = PICKUP_WINDOW[0] + int(xs.min()), PICKUP_WINDOW[1] + int(ys.min())
+    return (x0, y0, int(xs.max() - xs.min()) + 1, int(ys.max() - ys.min()) + 1)
+
+
+def pickup(held, control):
+    x0, y0, x1, y1 = PICKUP_WINDOW
+    for threshold in (8, 24):
+        found = {}
+        for side in ("theirs", "ours"):
+            a = picture(held / (side + ".png"))[y0:y1, x0:x1]
+            changed = np.abs(a - picture(control / (side + ".png"))[y0:y1, x0:x1]).max(axis=2) > threshold
+            saturated = a.max(axis=2) - a.min(axis=2) > GLYPH_CHROMA
+            found[side] = (bounding_box(changed), bounding_box(changed & saturated))
+        for index, label in enumerate(("box", "glyph")):
+            theirs, ours = found["theirs"][index], found["ours"][index]
+            delta = None if theirs is None or ours is None else tuple(o - t for t, o in zip(theirs, ours))
+            print("threshold %2d %-5s theirs %s ours %s delta %s" % (threshold, label, theirs, ours, delta))
+
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--pickup":
+        pickup(Path(sys.argv[2]), Path(sys.argv[3]))
+        return
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if len(args) != 2:
         sys.exit(__doc__)
