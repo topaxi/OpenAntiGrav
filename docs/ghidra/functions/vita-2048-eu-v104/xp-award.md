@@ -25,7 +25,8 @@ is a `u32` at profile `+0x3257c`. It is **one total per profile**, not per team.
 that order), `+0x18` group string (`AWARD_GROUP_AGILITY`/`COMBAT`/`SPEED`).
 `Profile_AwardXP(profile, awardIndex, useClassMult, useSkillMult)`:
 `xp = row[mode] * ClassXPMultipliers[class] (if flag) * SkillXPMultipliers[skill] (if flag)`,
-the pilot's race tally gets it through `FUN_812b3a3c(pilot, xp, groupName)`, and a second
+the event's race tally gets it through `FUN_812b3a3c(event, xp, groupName)` (which also queues the
+HUD's `+N` line, [race-hud-selection.md](race-hud-selection.md#the-n-line-2026-12-01-2048-profile-xp)), and a second
 award inside a 2.0 s window counts toward a chain: five in a row pays `chain * 2` as
 `AWARD_GROUP_CHAIN`. Both multiplier tables are all `1.0` on this disc. About 30 call
 sites (gameplay events: barrel roll, perfect lap, kill, pad hit, boost start, zones, air
@@ -216,7 +217,8 @@ An award that would land after the player's own finish is not banked: the finish
 at `race.finished()` while rivals still lap (**chosen, not measured**; matters for none of the wired awards,
 and would for 45-47 on the final crossing).
 
-Not wired by anything here, in the original: the rank bar and the `RaceXP` popups.
+Not wired by anything here, in the original: the rank bar. The `+N` popup is drawn
+([race-hud-selection.md](race-hud-selection.md#the-n-line-2026-12-01-2048-profile-xp)).
 
 **Omega check.** Omega ships a byte-identical `XPAwards.xml` and the same loader: **ported**, with its own
 ground truth (an Omega `--event` arms the tally from Omega's table; `omega_event_xp_ground_truth` checks a
