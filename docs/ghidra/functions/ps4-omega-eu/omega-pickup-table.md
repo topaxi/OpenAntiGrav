@@ -50,3 +50,46 @@ taken, shadPS4 race shots being untrusted, and its hold and fade-out stay inheri
 half of the cross-check: [pickup-backdrop.md](../vita-2048-eu-v104/pickup-backdrop.md) (**the same
 table and update, a `1.5` rate; ported**, and 2048 itself draws no coloured backdrop, which Omega's
 layout has not been checked for).
+
+## The 2048-mode icon rects (2026-12-01, `omega-2048-held-icon`)
+
+**Omega's executable carries 2048's own held-icon table and doubles it.** Static read of both `eboot.bin`s with a
+linear disassembly (the GUI was down; no function or data is renamed). Confidence **90** on the table and the
+doubling, **80** on the size rule (the two getters were not read themselves).
+
+**The table.** Rows of four `u32` (`U, V, W, H`), row 0 zero, rows 1 to 11 by the executable's weapon id. The twelve
+rows are byte for byte the Vita's `g_pickup_icon_uv_table`
+([pickup-icon-uv-table.md](../vita-2048-eu-v104/pickup-icon-uv-table.md)), in **Vita** atlas pixels.
+
+| Package | Row 0 address | Row 1 file offset |
+| --- | --- | --- |
+| Base (v1.00) | `0x0183d0a0` | `0x8421a0` |
+| Patch (1.07) | `0x018a2df0` | `0x8a8230` |
+
+Ids 1 to 11 name Rockets, Missile, Quake, Turbo, Shield, Autopilot, Plasma, Mines, Bomb, Cannon, LeechBeam: read off
+the caption string table `0x01914a00` (`FE_ROCKETS` ... `FE_LEECHBEAM`), which the same function indexes by `id - 1`.
+
+**The update, `FUN_012bba20` (base), `0x012bca13` to `0x012bcd32`.** The row is loaded as four integers, converted to
+`f32`, **added to itself** (`vaddps xmm0, xmm0, xmm0` at `0x012bcd2e`) and written to `PickupIcon + 0x128`. Then the
+icon's size is `hud + 0x158` times the pop-in width and `hud + 0x15c` times the pop-in height (`+0x108`, `+0x10c`),
+where the binder `FUN_012b8e90` (`0x012ba530`-`0x012ba55c`) caches the two from `PickupIcon`'s own width and height
+getters (`vtable + 0xa0`, `+0xa8`). The binder also stores the slot as `PickupBgFrame`'s centre plus `2.0` in x
+(`0x012babdb`-`0x012bac4c`), the Vita's law.
+
+**Against the files.** `2048_hud\HUD_pickups.xml` authors `PickupIcon` at `U=12 V=402 TxtrWidth=170 TxtrHeight=172`
+(twice the Vita's `6, 201, 85, 86`) and `width=63.75 height=64.50` (the Vita's `85 x 86` times 0.75), on
+`HUD_2048.gnf` (2048x1024, twice `HUD_2048.gxt`'s 1024x512). All eleven doubled rects land on a disc of that atlas
+with the same pictogram as the Vita's at the single rect (checked by eye, and for coverage and uniqueness by
+`omega_hud_ground_truth`). The atlas is repainted: the picture is not the Vita's pixels.
+
+**Not modelled.** Id 1 (Rockets) reads a second table instead, indexed by a tier at `+0x4a0`: rows 1 to 3 at
+`0x0183d180` are `(203, 201)`, `(203, 301)`, `(301, 301)` (base), where the Vita's second table was read as
+`(399, 301)`, `(203, 201)`. Ours draws row 1 of the main table, as on 2048.
+
+**Wired** as `oag_omega::hud::PICKUP_ICON_UV_2048`; the frame tint and 8 Hz blink are drawn by 2048's own code and
+**inherited from 2048**, not read here. 2048's state-gated widgets (`SpeedBar0`-`4`, `ThrustBar`, `PilotAssist`,
+`ZoneLight0`-`9`) stay off on Omega (`HudArt::state_widgets_2048`): unread. Tests:
+`omega_pickup_icon_table_ground_truth` (both executables' bytes),
+`omega_hud_ground_truth::a_2048_era_circuit_draws_2048s_hud_and_an_hd_era_one_keeps_hds` (every weapon drawn).
+No original frame with a held pickup in 2048 mode exists.
+
