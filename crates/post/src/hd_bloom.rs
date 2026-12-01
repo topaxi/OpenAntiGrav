@@ -38,7 +38,9 @@
 //!   arithmetic, no readback. And on the chain's **first frame** the lerp
 //!   rate is forced to 1 - the state starts at zero and a single-frame
 //!   capture would otherwise render the never-adapted picture no player
-//!   ever sees.
+//!   ever sees. A frame under picture controls (photo mode, a shot drawn
+//!   again) jumps the same way ([`Chain::settle_again`]): its scene stands
+//!   still, and the shot must not depend on the frames drawn before it.
 //! - **The gate's event flash is not modelled.** The engine's
 //!   `additiveColour` is `{0,0,0,0}` outside a whiteout flash driven by
 //!   state this renderer does not carry, and `contribution.w` is hard-coded

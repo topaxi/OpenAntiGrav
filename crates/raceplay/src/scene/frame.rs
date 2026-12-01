@@ -220,6 +220,9 @@ impl Scene {
         let whole = matches!(layer, Layer::Whole | Layer::Window);
         if self.hd.is_some() {
             if whole {
+                if race.picture_is_still() {
+                    self.settle_hd_exposure();
+                }
                 self.run_hd(
                     queue,
                     encoder,

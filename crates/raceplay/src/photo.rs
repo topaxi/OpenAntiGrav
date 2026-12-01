@@ -1160,6 +1160,13 @@ impl Race {
         Some(photo.pose(&craft, node))
     }
 
+    /// Whether this frame is of a still scene under picture controls, photo mode's or a saved
+    /// shot drawn again: HD's exposure is then the scene's own, whatever was drawn before it
+    /// (`docs/formats/shot-png.md`, "Reading it back").
+    pub(crate) fn picture_is_still(&self) -> bool {
+        self.view.photo.is_some() || self.view.picture.is_some()
+    }
+
     /// Whether photo mode is open.
     #[must_use]
     pub fn photo(&self) -> Option<&Photo> {
