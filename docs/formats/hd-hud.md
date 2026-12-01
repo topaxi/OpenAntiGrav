@@ -957,10 +957,19 @@ checked, applies, not wired. 2048's twin `Hud_UpdatePickupBar` (`0x81154172` in 
 `(int)((fVar20 * 100.0) / *(float*)(record + 0x50))` and the damage float the same way, so 2048 shows the same pair; the pills
 there are not wired (the brief covered HD only) and a held-weapon frame of 2048 has not been read for the figures.
 
-**The held icon's alpha (HD, Omega).** Open. The original's brightest icon pixels are 224 to 229 (HD) and about 242
-(Omega) against ours 255 (`docs/gameplay/pickups.md`). The tail of `Hud_UpdatePickupBar` scales the row's colour channels
-by its eased timer (`+0x50 + 4 * (row - 1)`) and writes the result through `Image_SetVertexColours`, so a settled value below
-`1.0` (about 0.88 to 0.90) is the reading to test; the timer's resting value and the easing's settled output are unread.
+**The held icon's alpha (HD, Omega): the function writes full white; the 0.9 is elsewhere (2026-12-01, `hud-held-pickup-prompt`).**
+The original's flat icon glyph reads 229 on all three channels on the Rocket frame (1,034 pixels at or above 220, none at or above
+250; ours 255 on 758), 0.898 of white; Omega's about 242. `Hud_UpdatePickupBar`'s tail (`0x0008e4c8` to `0x0008e7b0`) says the
+held row's icon image is written with the table's icon word (`+8`, `0xFFFFFFFF` on every row, `hd-pickup-table.md`) scaled per channel
+by `v = ease(u) + bump`, `u = 3 T` while the row's timer `T` (`hud+0x50+4*(row-1)`, step `dt * 1.5`) is at most `0.5`, and by exactly
+`1.0` once `T` passes `0.5` (the `else` branch: `0 + 1`; `T` is then held at `0.5`), clamped to 255 (`0x008a7680`). So the resting colour
+and alpha the function writes are `0xFFFFFFFF`: it does not explain 229. The same pass writes the colour to the held-pickup text
+`hud+0x2a4`. Candidates, unread: the icon texel itself in the original's atlas (ours decodes 255 from the same
+file, so a decoder difference), or a HUD-wide opacity the console applies after this function (other white HUD pixels of the same
+frames top out under 255 as well: the speed box 241, the lap digit 224, against ours 236 and 236, so no single ratio is
+established). Not wired: a 0.9 on the icon alone would be a guess. A settling read is the icon image's vertex colour in RPCS3 memory
+at rest, or an alpha sweep of the original's HUD whites. 2048's twin (`0x81154172`) is the same timer: step `1.5`, cap `0.5`, `x3`,
+cosine step, `exp(-25 ...)` bump, the `0.4` gate, the row word at `+8` through the same clamp (checked, same, nothing wired).
 
 Fixed by naming both cases explicitly in `text_for` rather than widening or
 narrowing the catch-all, so no other idstring-bearing caption is affected.
