@@ -177,7 +177,7 @@ impl SceneCraft {
     ) {
         if let Some(frame) = renderer.fury_scene_frame(list) {
             let size = (viewport.2 as u32, viewport.3 as u32);
-            renderer.prepare_fury_scene(gpu, frame, size, &mut self.layer());
+            renderer.prepare_fury_scene(gpu, frame, size, &mut self.layer(), false);
         }
     }
 

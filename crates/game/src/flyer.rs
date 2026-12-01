@@ -1043,6 +1043,7 @@ pub fn render_list(
                 frame,
                 (viewport.2 as u32, viewport.3 as u32),
                 &mut flyers.scene_layer(&shows, space, inset),
+                false,
             );
             true
         }

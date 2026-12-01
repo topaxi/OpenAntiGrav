@@ -485,6 +485,8 @@ pub(crate) struct PickerStage {
     /// The circuit model's turntable on a title whose update is read, stepped every frame
     /// whichever circuit is selected - see [`crate::preview::track_model::Turntable`].
     turntable: crate::preview::track_model::Turntable,
+    /// The poses the step before left, for a draw between two steps - see [`craft::StepBlend`].
+    blend: craft::StepBlend,
     /// HD's fly-by clip for the selected circuit - see [`fly_by`].
     fly_by: Option<fly_by::FlyBy>,
 }
@@ -535,6 +537,7 @@ impl PickerStage {
             craft_input: crate::preview::ship_model::control::CraftInput::default(),
             craft_grab: false,
             turntable: crate::preview::track_model::Turntable::default(),
+            blend: craft::StepBlend::default(),
             fly_by: None,
         }
     }
@@ -766,7 +769,8 @@ impl PickerStage {
         target_size: (u32, u32),
         (space, safe_area): (oag_display::space::Space, f32),
     ) {
-        let (orbit, seconds, rect) = (self.orbit(), self.model.seconds(), self.layout.preview);
+        let seconds = self.drawn_seconds();
+        let (orbit, rect) = (self.orbit_at(seconds), self.layout.preview);
         let hull_swap = self.previews.ship_hull.is_some()
             && self.model.kind() == picker::Kind::Ship
             && !self.hull_phase().visible;
@@ -792,17 +796,14 @@ impl PickerStage {
             });
         // The screen's own fit of the craft's depth, where the title has one and the
         // selected model's box is known.
-        let ship_fit = self
-            .ship_fit()
-            .zip(self.ship_player)
-            .and_then(|((fit, _), player)| Some((*fit, player.framing()?)));
-        let craft = self.craft();
+        let (craft, framing) = self.drawn_craft();
+        let ship_fit = self.ship_fit().and_then(|(fit, _)| Some((*fit, framing?)));
         let circuit_law = self
             .previews
             .front_end
             .and_then(|front_end| front_end.circuit_turntable);
         let (circuit_pose, _) = crate::preview::track_model::selected_circuit(&self.model);
-        let turntable = self.turntable;
+        let turntable = self.drawn_turntable(circuit_law.as_ref());
         let Some(preview) = self.preview.as_mut() else {
             return;
         };
@@ -901,12 +902,13 @@ impl PickerStage {
         crate::preview::hull_swap::phase(self.model.seconds(), self.model.since_selection())
     }
 
-    /// How the preview is framed this tick - see [`crate::preview::orbit_for`].
-    pub(crate) fn orbit(&self) -> Orbit {
+    /// How the preview is framed at the screen's clock `seconds` - see
+    /// [`crate::preview::orbit_for`] - which a draw between two steps takes off the step.
+    fn orbit_at(&self, seconds: f32) -> Orbit {
         if self.previews.ship_hull.is_some() && self.model.kind() == picker::Kind::Ship {
             return crate::preview::hull_orbit();
         }
-        crate::preview::orbit_for(self.model.kind(), self.model.seconds())
+        crate::preview::orbit_for(self.model.kind(), seconds)
     }
 }
 
