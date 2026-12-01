@@ -1665,8 +1665,8 @@ as `mesh::AnimTrack::Scroll`, the track 2048's plain scroll already is, through
   `cf_startbeam_glow`'s are read and wired.
 - `loopmaterial`, `cf_constantcolourglow_ramp_*`: `time` is declared by the
   vertex block and only moved into a register; what it drives is unread.
-- `nr_crowd_bustle` (33) reads `time` in its **vertex** block, and is still
-  drawn still ("The Anulpha tower's ribbons", "Other `time` materials" below).
+- `nr_crowd_bustle` (33) reads `time` in its **vertex** block and is wired
+  ("The crowd" below).
 - Fragment-only `time`: `nr_billboardholographicscanlines`
   (35; read and wired for Amphiseum's inline-literal shape, renderer.md "Amphiseum's holographic billboards are drawn by their own combine"), `scanlinebillboard*`, `uvdistortion_diff_vertexcol` (the `plusoverlay*` copies are read and wired, "Two surfaces the maintainer saw wrong"), `water`, `pipefx_v2`, the
   holograms: unread laws.
@@ -1824,17 +1824,15 @@ rewritten before each sequence):
 
 `cargo run -p oag-render --example hd_time_census -- data/images/hdfury-ps3-eu-dec.iso`
 lists every drawn slot of the 16 circuits whose resolved blocks declare `time`:
-586 slots, 91 material names. **243 slots, 60 names, had no texture track, no
+586 slots, 91 material names. **190 slots, 57 names, have no texture track, no
 clocked glow entry, no program mode and no clocked role bit** in our scene
-before the start beam's 18 were wired.
-That is a static check: each row is a candidate, and only the crowd below was
-also rendered. None was compared against the original. The largest by
-triangles, then the ones sharing the ribbons' vertex shape (`time` added
-straight to a coordinate):
+(2026-12-01, with the crowd and the start beam wired).
+That is a static check: each row is a candidate, none rendered or compared
+against the original. The largest by triangles, then the ones sharing the
+ribbons' vertex shape (`time` added straight to a coordinate):
 
 | Material | Slots / triangles | Where | Ribbons' vertex shape |
 | --- | --- | --- | --- |
-| `nr_crowd_bustle` | 33 / 310,070 | 10 circuits | no |
 | `cf_constantcolourglow_ramp_02`, `_03` | 6 / 21,526 | Tech de Ra | no |
 | `reflectplane_dc_seawateredging` | 4 / 6,513 | Vineta K, `03_track` | no |
 | `animating_traffic` | 3 / 5,820 | Talon's Junction | no |
@@ -1851,21 +1849,6 @@ The ribbons' wiring covers none of the others by itself: only `cf_plasma_glow2`
 runs this fragment program. The shared part is the vertex reader.
 `cf_plasma_glow` (`02_track`, Sol 2) and `cf_plasma_glow3` (Anulpha Pass slot
 550) read `time` in the fragment program.
-
-**The crowd** (`nr_crowd_bustle`, the Anulpha Pass blocks: vertex #20 `0x8d10`,
-fragment #15 `0x8f80`, read once, confidence 80):
-
-```text
-o[TC3].xy = uv * p(0x18a719bf) + 0.05 * time     ; literal rate
-o[TC3].zw = uv
-n         = tex0(o[TC3].xy).g
-sprite    = tex1(uv + n * p(0xf139ff6d))
-```
-
-The spectator sprite is shifted by a slowly scrolling noise. Ours draws it
-still: the crowd alone (`OAG_ONLY_MATERIAL=crowd`) from the Anulpha grid camera
-at `--anim-seconds` 0 and 5 differs in no pixel. How it looks in the original
-was not measured.
 
 **2048 and Omega: checked, applies, not wired** (2026-12-01). 2048's DLC1
 `Anulpha_Pass` and Omega's `15_anulpha_pass` both ship `cf_plasma_glow2`, and
@@ -1884,6 +1867,111 @@ both run HD's law.
   The last instruction's scale constant is unread.
 
 Neither is wired.
+
+### The crowd
+
+Wired 2026-12-01 (`hd-crowd-bustle`). `nr_crowd_bustle`, 33 slots / 310,070
+triangles on 10 circuits, all bound (`mesh::rcs::crowd_bustle`, glow-table mode
+`PROGRAM_CROWD_BUSTLE`; per-circuit slot counts pinned by
+`hd_vertex_scroll_ground_truth`). The law, from the six distinct block pairs
+the circuits resolve (vertex `0x2530`, `0x23c0`, `0x29a0`, `0xa550`, `0x8d10`
+and `0x8940`; confidence 90 after the live reads and pixel fit below):
+
+```text
+n      = tex0(uv * lodScale + 0.05 * time).g     ; unit 0, decoded on fetch
+sprite = tex1(uv + n * noiseScale)               ; colour and alpha
+```
+
+`uv` is attribute `DiffuseUvs` (`0xb67dc4be`), `lodScale` (`0x18a719bf`, 0.04,
+0.07 or 0.1) and `noiseScale` (`0xf139ff6d`, 0.005 to 0.02) are the material's
+own parameters (names by CRC preimage), `0.05` is a literal of the vertex block
+moved into a temporary before the clock multiplies it
+(`vertex::Program::scrolled_product`), unit 0 is `crowdnoise.gtf` (64 x 64,
+sampler `0x0379ee32`) and unit 1 the avatar atlas (`0x11cb4f74`). **The alpha
+test sees the shifted texel**, so the cutout moves with the figure. The
+depth-only variant (fragment `0x1750`) samples the same shifted coordinate, and
+**the Zone variants bustle too** (fragment `0x33b0`: `time` and `lodScale` as
+patched constants, the same `0.05` literal, noise on unit 2, sprite on unit 3),
+unlike the tower's ribbons.
+
+Live on RPCS3 (0.0.43-20574, one cold boot, Amphiseum Time Trial, one frame
+dumped with `scripts/hd-draw-dump.py`, the draws named by
+`scripts/rsx_fp_match.py` as `nr_crowd_bustle#5`):
+
+- vertex constants of the crowd draws: `c[460] = (0, 0.05, 0, 0)` (the literal),
+  `c[464] = 0.1` (the material's `lodScale`), `c[463] = 595.8` (`time`);
+- both units' `SET_TEXTURE_ADDRESS` is `0x60710101`: wrap, gamma nibble 7, so
+  the noise is **sRGB-decoded on fetch**. Omega's copy of the noise is sRGB-typed.
+
+To repeat the read, from a `serve` sitting in a race:
+`scripts/hd-draw-dump.py <dir> t1`, `scripts/rsx_fp_match.py <dir> t1 <dir
+holding the extracted nr_crowd_bustle.rcsmaterial>` to name the crowd's draws,
+then `scripts/rsx-draw-list.py <dir> t1 --from N --to N --samplers --const 460`
+(also `--const 463` and `--const 464`).
+
+**The phase, and the pixel check.** `time` is not the world clock our scene
+uses (`c[463]` read 595.8 where the world clock was under 540). It runs on the
+frame context clock, `flame_clock_s - 0.06` as the tower's ribbons found. Each
+HD pair records that clock, so shifting our world clock to it predicts which
+render should match the original's crowd, and the prediction was computed before
+rendering. Mean absolute error against the original over the pixels the crowd
+change moves. The shift added to the pair's `--world-clock-offset` is
+`delta = (flame_clock_s - 0.06) - (offset + ticks / 60)`, taken mod 20 into
+-10..10; re-render with `compare-rerender-ours.py`'s `rerender` on copies of
+the pairs, one built before the change (the still column and the mask) and one
+after:
+
+| Circuit | Still crowd | World clock (as shipped) | Predicted phase | -0.5 s | +0.5 s | +5 / +10 / +15 s |
+| --- | --- | --- | --- | --- | --- | --- |
+| Amphiseum | 10.41 | 12.66 | **7.70** | 10.15 | 12.25 | 9.94 / 10.37 / 10.18 |
+| Modesto Heights | 15.97 | 13.89 | **10.63** | 21.41 | 14.82 | 19.16 / 17.68 / 19.47 |
+| Metropia | 8.99 | 10.59 | **4.19** | 7.74 | 7.85 | 9.66 / 9.39 / 9.10 |
+| Moa Therma | 13.47 | 15.20 | **11.23** | 19.87 | 13.22 | 13.62 / 13.03 / 12.58 |
+| Tech de Ra | 10.32 | 11.34 | **9.24** | 10.21 | 10.48 | 11.56 / 10.56 / 11.28 |
+
+A 1 s sweep of the whole 20 s period on Amphiseum has no other value under 9.6.
+With the noise sampled undecoded, the predicted phase scores 9.02, 15.27 and
+7.10 on Amphiseum, Modesto and Metropia, against 7.70, 10.63 and 4.19 decoded.
+This fits the shift, its direction, the decode and the rate against the
+original's own pictures: at these clocks of about 100 to 120 s a rate 1 % off
+is a phase error of over 1 s, and the table already misses at 0.5 s.
+
+**The crowd stays on our world clock** (`scene.time`), as every other HD `time`
+material does, so its phase differs from the original's boot-relative clock; a
+player cannot see that. A pair's crowd pixels can therefore score worse than the
+still crowd did (the "World clock" column), within the spread other phases
+give. Re-rendering the 14 circuit pairs with builds from before and after, the
+whole-frame rmse is identical to three decimals on all of them. The mean grey
+error that moves, before to after: Amphiseum 4.74 to 4.79, Metropia 2.79 to
+2.82, Moa Therma 2.62 to 2.64, Tech de Ra 4.02 to 4.03, Modesto Heights 3.96 to
+3.93, Sebenco Climb 3.93 to 3.92.
+
+A direct two-time capture was inconclusive: a frame series of the original at a
+pinned craft pose showed no more motion in the crowd (0.8 px) than in static
+structure, because the camera never held still. Motion over time is therefore
+not shown by screen capture; the phase fit is the evidence.
+
+Our `--anim-seconds` 0 and 5 now differ (Anulpha grid camera, crowd only: 623
+pixels; the Amphiseum pair camera: 153,623), and a lit-path test
+(`hd_crowd_bustle_lit_path`) pins the clock term, the decode, the 20 s period,
+the moving cutout and the Zone case.
+
+**2048 and Omega: checked, applies, not wired** (2026-12-01).
+
+- **Omega** ships `NR_crowd_bustle.rcsmaterial` (and `_1`, `_2`,
+  `_normal_2` variants) with `crowdnoise.gnf` on its HD circuits. Its pixel
+  program `Shdr @0x3fc4` of `15_anulpha_pass`'s `Crowd/NR_crowd_bustle`
+  (`cargo run -p oag-rcs --example gcn_dump`; 85) computes
+  `n = noise(uv * lodScale + 0.05 * time).g` and reads the sprite at
+  `uv + n * noiseScale`, per pixel. The noise is BC7 sRGB.
+- **2048** ships `fc08_Effects_Crowd.rcsmaterial` and `crowdnoise.gxt`. GXP
+  fragment program 1 of the DLC1 `Chenghou_Project` copy (`vita-gxp.py dump`,
+  `vita-usse.py disasm`; 70, operand registers partly unread, the one float
+  literal is 0.05) reads `lodScale`, `time` and `noiseScale`: `uv * lodScale`
+  plus a `time` product, the green **squared** (the Vita's gamma-2 decode),
+  scaled by `noiseScale` and added to `uv` for the sprite, then a kill.
+
+Neither draws it moving in ours.
 
 ## The start beam scrolls one texture a second in `v` (2026-12-01, `hd-startbeam-glow`)
 
@@ -4771,7 +4859,8 @@ pixel-identical (no unbound constant family of these in frame).
 **Left.** (1) The 919 `emissive` figures are the front-row spectators and draw as flat grey silhouettes where the original shows coloured
 people: their colour comes from something the material does not carry (unread, Ghidra); hiding them scores 63.2 on box A against 65.4 drawn,
 so they are drawn, as the program says. (2) The upper stands stay lighter than the original's and the far crowd's cutouts read as white
-speckle (`nr_crowd_bustle`, not read on Omega). (3) The red banner under the HUD is the gantry board (pair caveat). (4) Moa Therma's
+speckle (`NR_crowd_bustle`, whose program shifts the sprite by a scrolled noise, "The crowd"; not
+wired on Omega). (3) The red banner under the HUD is the gantry board (pair caveat). (4) Moa Therma's
 `dc_constantglow` and `dc_glowlightband`, Sebenco's `cf_constantcolourglow`: constant-only programs of the same shape (`dc_constantglow`
 `[ColourConstant, fogColour, fadeResCoeffs]`), now routable through the `emissive` path, not wired because HD's glow strips there score worse
 without the glow mask.

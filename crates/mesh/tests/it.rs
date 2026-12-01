@@ -24,6 +24,7 @@ mod hd_behind_glass_ground_truth;
 mod hd_billboard_glass_ground_truth;
 mod hd_chevron_pulse_ground_truth;
 mod hd_chevron_pulse_lit_path;
+mod hd_crowd_bustle_lit_path;
 mod hd_emissive_glow_ground_truth;
 mod hd_emissive_lit_path;
 mod hd_flame_encoded_tap;

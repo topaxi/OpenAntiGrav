@@ -36,7 +36,7 @@
 1272d583ee8064c5	generic
 12fb05b50a172ae1	matcher:hull_normal
 145e590dd56c864e	matcher:hull_normal
-1492c7d0e64ff439	generic
+1492c7d0e64ff439	matcher:crowd_bustle
 14f1db3a48914397	matcher:rim_glow
 1563f7ead00f519a	generic
 1640d8ad61ff60af	generic
@@ -146,7 +146,7 @@
 41614b792db01bb3	matcher:hull_normal
 419eff40beebe355	generic
 42c0990591fb5e4d	generic
-432c3bb353bc8b8e	generic
+432c3bb353bc8b8e	matcher:crowd_bustle
 43a05cef53cb21d6	generic
 43a6bcc8bb0aaf0e	matcher:hull_normal
 43cfcd7084d63ca5	generic
@@ -476,7 +476,7 @@ c912f735f6534ebc	matcher:hull_normal
 c93520056bdc1ec5	generic
 c97c314634e2a9da	matcher:lightmapped_emissive
 cb1186fe29fe480e	matcher:window_glass
-cb4fa5f985e2d984	generic
+cb4fa5f985e2d984	matcher:crowd_bustle
 cbb9defdaae1cad3	generic
 cc09c268df098caa	generic
 cc2f0388ece97e1c	generic
@@ -579,7 +579,7 @@ f13c884ae78673d2	generic
 f18fa36f2c4abe71	generic
 f22dd15072498a01	generic
 f332830c01bfe129	generic
-f3d1a080068d0b41	generic
+f3d1a080068d0b41	matcher:crowd_bustle
 f40748ae90e7fcbf	generic
 f49c6b15c0bad756	generic
 f5dbb93ebe7b87d9	matcher:chevron_pulse+hull_normal
