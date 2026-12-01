@@ -224,11 +224,19 @@ impl Scene {
 /// haze, and a rival far down a straight loses its sheen as it loses the rest of its colour.
 /// Inside the fog's near distance, where the chase camera sits, it changes nothing.
 pub(super) fn shine_scene(ship_scene: &mesh_render::Scene) -> mesh_render::Scene {
+    // The second fog goes black with the first where it is the underwater ramp (the caustic
+    // pass of a flagged batch takes its range and a black colour); HD's Zone Track fog is left.
+    let track_fog = if ship_scene.track_fog.linear > 0.5 {
+        ship_scene.track_fog.to_black()
+    } else {
+        ship_scene.track_fog
+    };
     mesh_render::Scene {
         fog: mesh_render::Fog {
             colour: [0.0; 3],
             ..ship_scene.fog
         },
+        track_fog,
         ..*ship_scene
     }
 }

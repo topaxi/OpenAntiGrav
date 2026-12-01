@@ -228,6 +228,7 @@ pub const TITLE: &Title = &Title {
         // `original` (`oag_mesh::mesh::rcs::psp2::water`); under `off` it is the flat colour.
         original_differs: true,
         enhanced: &[],
+        underwater_fog: None,
     },
     // Ships the 69 files and reads none (`docs/gameplay/rumble.md`).
     rumble: oag_title::rumble::Rumble::Absent,

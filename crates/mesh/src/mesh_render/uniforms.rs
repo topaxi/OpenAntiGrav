@@ -997,9 +997,12 @@ pub struct Scene {
     pub track_fog: TrackFog,
 }
 
-/// The Zone stage's `Lighting.Track Fog colour` and `density`, taken by a track-flagged chunk in
-/// place of [`Fog`] (`docs/ghidra/functions/ps3-hdfury-eu/zone-plain-chunks.md`, "The fog pick").
-/// The curve is HD's `exp(-(density * view_depth)^2)`.
+/// A second fog, taken in place of [`Fog`] by the vertices that carry
+/// [`slots::ZONE_TRACK`](crate::mesh::slots::ZONE_TRACK): the Zone stage's `Lighting.Track Fog
+/// colour` and `density` on HD's track-flagged chunks, under HD's curve
+/// `exp(-(density * view_depth)^2)` (`docs/ghidra/functions/ps3-hdfury-eu/zone-plain-chunks.md`,
+/// "The fog pick"), and Pure's underwater fog on its flagged batches, under the GE's linear ramp
+/// (`docs/rendering/water.md`, "Pure: the underwater fog").
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct TrackFog {
@@ -1007,19 +1010,26 @@ pub struct TrackFog {
     pub colour: [f32; 3],
     /// The fog coefficient.
     pub density: f32,
-    /// `1.0` where the stage authors a Track fog, `0.0` where track chunks keep [`Fog`].
+    /// `1.0` where there is a second fog, `0.0` where the flagged vertices keep [`Fog`].
     pub authored: f32,
-    /// Pads the block to 32 bytes.
-    pub pad: [f32; 3],
+    /// `1.0` for the linear ramp from [`Self::near`] to [`Self::far`] over distance to the eye,
+    /// `0.0` for HD's curve over [`Self::density`].
+    pub linear: f32,
+    /// Distance at which a linear ramp starts.
+    pub near: f32,
+    /// Distance at which a linear ramp is total.
+    pub far: f32,
 }
 
 impl TrackFog {
-    /// No Track fog authored: track chunks take the scene's [`Fog`].
+    /// No second fog: the flagged vertices take the scene's [`Fog`].
     pub const NONE: Self = Self {
         colour: [0.0; 3],
         density: 0.0,
         authored: 0.0,
-        pad: [0.0; 3],
+        linear: 0.0,
+        near: 0.0,
+        far: 0.0,
     };
 
     /// The stage's Track fog.
@@ -1029,7 +1039,32 @@ impl TrackFog {
             colour,
             density,
             authored: 1.0,
-            pad: [0.0; 3],
+            linear: 0.0,
+            near: 0.0,
+            far: 0.0,
+        }
+    }
+
+    /// A linear ramp from `near` to `far`.
+    #[must_use]
+    pub const fn linear(colour: [f32; 3], near: f32, far: f32) -> Self {
+        Self {
+            colour,
+            density: 0.0,
+            authored: 1.0,
+            linear: 1.0,
+            near,
+            far,
+        }
+    }
+
+    /// This fog towards black, for an additive pass that fades out with distance
+    /// rather than into a colour.
+    #[must_use]
+    pub const fn to_black(self) -> Self {
+        Self {
+            colour: [0.0; 3],
+            ..self
         }
     }
 }

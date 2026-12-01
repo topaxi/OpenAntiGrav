@@ -923,11 +923,7 @@ fn build_class(
                         anim,
                         xform,
                         sun_mask: 1.0,
-                        slots: if batch.pass_mask & glow::STAMP_BITS != 0 {
-                            crate::mesh::slots::DEFAULT | crate::mesh::slots::GLOW_BATCH
-                        } else {
-                            crate::mesh::slots::DEFAULT
-                        },
+                        slots: crate::mesh::slots::batch(&batch),
                         specular_exponent: crate::mesh::DEFAULT_SPECULAR_EXPONENT,
                         glow: glow::batch_value(&batch, material_texture, &glow_bytes),
                         texcoord2: [if road { ROAD_MARK } else { 0.0 }, 0.0],
@@ -1096,6 +1092,7 @@ fn build_class(
         caustic: caustic_pass::Caustic {
             draws: caustic_draws,
             frames: Vec::new(),
+            underwater_fog: None,
         },
         textures,
         lightmaps,

@@ -474,6 +474,15 @@ pub const ZONE_TEAM: &str = "Zone_01";
 /// the mapping Pulse needs a comment to explain does not arise here.
 pub const DEFAULT_TRACK: &str = r"Data\Environments\01_Vineta_K\track.vex";
 
+/// Vineta K's tunnel, seabed and underwater sheets take this fog in place of the circuit's:
+/// the display's second fog, whose near, far and colour the executable's display set-up writes
+/// as constants (`docs/rendering/water.md`, "Pure: the underwater fog").
+pub const UNDERWATER_FOG: oag_title::water::UnderwaterFog = oag_title::water::UnderwaterFog {
+    colour: [0.0, 0.0, 0.125],
+    near: 60.0,
+    far: 370.0,
+};
+
 /// The circuits whose sea `enhanced` water draws on, and the embedded textures it is drawn on
 /// (`oag_title::water`): Vineta K's two seas. Blue Ridge embeds a texture named `Water` that no
 /// batch binds, so it is not listed (`docs/rendering/water.md`, "Enhanced").
