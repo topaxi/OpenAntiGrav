@@ -214,6 +214,8 @@ mod library {
 mod race {
     use oag_gameplay::PlayerInputs;
     use oag_input::rumble::{MotorOutput, Motors};
+    use oag_physics::collide::Surface;
+    use std::path::PathBuf;
 
     #[derive(Default)]
     struct Recorder {
@@ -232,19 +234,78 @@ mod race {
 
     type Fired = Vec<(&'static str, u32)>;
 
-    /// A lone craft on the autopilot for `ticks`, its pad recorded under `token`.
+    /// `tower` has the most surface-3 triangles of any 2048 base-package
+    /// circuit; Altima, the default, has none.
+    const TOWER_2048: &str = r"Data\art\published\environments\tower\track.vex";
+    const TOWER_OMEGA: &str = r"Data\Environments2048\tower\track.vex";
+
+    /// The first magstrip the craft crosses, read off its own mag-lock blend:
+    /// contact begins on the first tick it leaves zero and ends on the first
+    /// tick it falls. The pad's three voices must start on those ticks.
+    #[derive(Debug, Default)]
+    struct Strip {
+        entered: Option<usize>,
+        left: Option<usize>,
+        previous: f32,
+    }
+
+    impl Strip {
+        fn check(&mut self, tick: usize, blend: f32, fired: &Fired) {
+            if self.left.is_some() {
+                return;
+            }
+            if self.entered.is_none() && blend > 0.0 {
+                self.entered = Some(tick);
+            }
+            if self.entered.is_some() && blend < self.previous {
+                self.left = Some(tick);
+            }
+            self.previous = blend;
+            let count = |name| {
+                fired
+                    .iter()
+                    .find(|(n, _)| *n == name)
+                    .map_or(0, |(_, c)| *c)
+            };
+            let entered = u32::from(self.entered.is_some());
+            let left = u32::from(self.left.is_some());
+            assert_eq!(
+                count("enter_mag_rumble"),
+                entered,
+                "tick {tick}: enter starts with the contact, not before (blend {blend})"
+            );
+            assert_eq!(count("travel_mag_rumble"), entered, "tick {tick}: travel");
+            assert_eq!(
+                count("exit_mag_rumble"),
+                left,
+                "tick {tick}: exit starts as the contact ends (blend {blend})"
+            );
+        }
+    }
+
+    struct Flight {
+        fired: Fired,
+        pad: Recorder,
+        strip: Strip,
+        /// The circuit authors a magstrip collider.
+        has_strips: bool,
+    }
+
+    /// A lone craft on the autopilot for `ticks`, its pad recorded under `token`
+    /// and held to its first magstrip on every tick.
     fn fly(
-        image: &str,
+        image: PathBuf,
+        track: Option<&str>,
         title: &oag_title::Title,
         token: &str,
         ticks: usize,
-    ) -> Option<(Fired, Recorder)> {
-        let image = oag_testdata::image(image)?;
+    ) -> Option<Flight> {
         let loaded = oag_raceplay::load(&oag_raceplay::Options {
             source: image.display().to_string(),
             class: "VENOM".to_string(),
             mode: oag_race::Mode::TimeTrial,
             seed: Some(1),
+            track: track.map(str::to_string),
             ..oag_raceplay::Options::default()
         })
         .expect("the race loads");
@@ -258,51 +319,112 @@ mod race {
         }
         let mut rumbler = rumbler
             .unwrap_or_else(|| panic!("{} arms rumble from our fallback patterns", title.name));
-        for _ in 0..ticks {
+        let has_strips = race
+            .core
+            .sim
+            .collision()
+            .colliders()
+            .iter()
+            .any(|c| c.surface() == Surface::MagFloor);
+        let mut strip = Strip::default();
+        for tick in 0..ticks {
             race.tick(&PlayerInputs::none());
             rumbler.tick(&race, false, &mut out);
             race.core.sim.drain_cues();
+            let blend = race.core.sim.world.ships[0].physics.mag_lock_blend;
+            strip.check(tick, blend, &rumbler.fired());
         }
         let fired = rumbler.fired();
         rumbler.stop(&mut out);
-        Some((fired, out))
+        Some(Flight {
+            fired,
+            pad: out,
+            strip,
+            has_strips,
+        })
     }
 
-    fn assert_rumbles(image: &str, title: &oag_title::Title) {
-        let Some((fired, out)) = fly(image, title, "ps4", 3000) else {
-            return;
-        };
-        assert!(!fired.is_empty(), "no pattern fired in 3000 ticks");
-        assert!(out.sent.iter().any(|m| m.large > 0), "{fired:?}");
-        assert_eq!(out.silenced, 1, "the race's end silences the pad");
-        eprintln!("{} fired {fired:?}", title.name);
+    fn assert_rumbles(
+        image: Option<PathBuf>,
+        track: Option<&str>,
+        title: &oag_title::Title,
+        ticks: usize,
+    ) -> Option<Flight> {
+        let flight = fly(image?, track, title, "ps4", ticks)?;
+        let fired = &flight.fired;
+        assert!(!fired.is_empty(), "no pattern fired in {ticks} ticks");
+        assert!(flight.pad.sent.iter().any(|m| m.large > 0), "{fired:?}");
+        assert_eq!(flight.pad.silenced, 1, "the race's end silences the pad");
+        eprintln!("{} fired {fired:?}, {:?}", title.name, flight.strip);
+        Some(flight)
+    }
+
+    fn assert_crosses_a_strip(flight: Option<Flight>) {
+        let Some(flight) = flight else { return };
+        assert!(flight.has_strips);
+        assert!(flight.strip.entered.is_some(), "never reached a magstrip");
+        assert!(flight.strip.left.is_some(), "never left the magstrip");
     }
 
     #[test]
     #[ignore = "needs data/images/pulse-psp-eu.chd"]
     fn a_pulse_race_rumbles_from_our_own_patterns() {
-        assert_rumbles("pulse-psp-eu.chd", oag_pulse::TITLE);
+        let image = oag_testdata::image("pulse-psp-eu.chd");
+        assert_crosses_a_strip(assert_rumbles(image, None, oag_pulse::TITLE, 3000));
     }
 
     #[test]
     #[ignore = "needs data/images/pulse-ps2-eu.chd"]
     fn a_pulse_ps2_race_rumbles_from_our_own_patterns() {
-        assert_rumbles("pulse-ps2-eu.chd", oag_pulse::TITLE);
+        let image = oag_testdata::image("pulse-ps2-eu.chd");
+        assert_crosses_a_strip(assert_rumbles(image, None, oag_pulse::TITLE, 3000));
     }
 
+    /// Pure authors no magstrip collision, so the strip's three patterns never play.
     #[test]
     #[ignore = "needs data/images/pure-psp-eu.chd"]
     fn a_pure_race_rumbles_from_our_own_patterns() {
-        assert_rumbles("pure-psp-eu.chd", oag_pure::TITLE);
+        let image = oag_testdata::image("pure-psp-eu.chd");
+        let Some(flight) = assert_rumbles(image, None, oag_pure::TITLE, 3000) else {
+            return;
+        };
+        assert!(!flight.has_strips, "Pure authors no Mag Floor Collision");
+        assert_eq!(flight.strip.entered, None);
+    }
+
+    #[test]
+    #[ignore = "needs the extracted Vita package in data/extracted/vita"]
+    fn a_2048_race_rumbles_over_towers_magstrip() {
+        let image = oag_testdata::exact("data/extracted/vita/PCSF00007");
+        assert_crosses_a_strip(assert_rumbles(
+            image,
+            Some(TOWER_2048),
+            oag_2048::TITLE,
+            5600,
+        ));
+    }
+
+    #[test]
+    #[ignore = "needs the extracted PS4 packages in data/extracted/ps4"]
+    fn an_omega_race_rumbles_over_towers_magstrip() {
+        let image = oag_testdata::exact("data/extracted/ps4");
+        assert_crosses_a_strip(assert_rumbles(
+            image,
+            Some(TOWER_OMEGA),
+            oag_omega::TITLE,
+            5600,
+        ));
     }
 
     #[test]
     #[ignore = "needs data/images/pulse-psp-eu.chd"]
     fn the_none_setting_and_original_play_nothing_on_pulse() {
+        let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+            return;
+        };
         for token in ["none", "original"] {
             assert!(
-                fly("pulse-psp-eu.chd", oag_pulse::TITLE, token, 10).is_none()
-                    || oag_testdata::image("pulse-psp-eu.chd").is_none(),
+                fly(image.clone(), None, oag_pulse::TITLE, token, 10).is_none(),
                 "{token}"
             );
         }

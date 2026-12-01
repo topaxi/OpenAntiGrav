@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [omega, hd, 2048]
-updated: 2026-10-05
-summary: "Magstrip arc wake on 2048 and Omega leftovers: which probe is FUN_012582a0's fifth call; speed ribbons, sound, rumble"
+updated: 2026-12-01
+summary: "Magstrip arc wake on 2048 and Omega leftovers: which probe is FUN_012582a0's fifth call; speed ribbons, sound"
 difficulty: hard (30)
 ---
 
@@ -122,7 +122,9 @@ live PS4, so these are 80-90 reads, not captures.
 1. ~~The arc wake on the HD-lineage path~~ - landed 2026-10-05 (magstrip-wire-hd): predicate off the blend, arming law,
    `~magstrip01`, additive draw, `magstrip_wire_hd_ground_truth`. Still open from it: the two speed ribbons are not drawn;
    the end-point walk is chosen (`INTENSITY` deleted 2026-10-05, magstrip-arc-fp) (jitter scales measured 2026-10-05); `~magstrip01` is a 35-leaf tree the reader flattens
-   (leaf choice unresolved); rumble edges not wired (no rumble layer checked); the Omega `WEAPON_MODELS` row waits for Omega racing.
+   (leaf choice unresolved); the Omega `WEAPON_MODELS` row waits for Omega racing. The rumble edges are wired off the simulation's contact on every title
+   ([rumble.md](../../docs/gameplay/rumble.md), "Wired and unwired").
+   The arc wake and `~magstrip01` read an opponent's contact one tick late (the wake advances before `step_opponents` in `tick.rs`).
 2. ~~`WO_MAGSTRIP_ZONE` / `WO_MAGSTRIP_SPARKS` for the 2048 modes~~ - **settled 2026-10-05 (magstrip-2048-mode-check): 2048 plays the POB, no arc wake.**
    Live Vita3K read: a campaign Time Trial has `0x8153fd24 = 0x026886dc` (a CRC id, `>= 0x17`) and `Particles_BuildEffectPath` formats
    `Data/Particles2048/...` (conf 80, seen once). 2048 now plays `WO_MAGSTRIP_SPARKS` (`_ZONE` in `Mode::Zone`, chosen) at the hull's
