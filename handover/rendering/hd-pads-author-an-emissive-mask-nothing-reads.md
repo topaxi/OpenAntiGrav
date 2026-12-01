@@ -118,23 +118,6 @@ is complete and this file is only what it did **not** close.
 
 ## Open
 
-- **Settled 2026-09-16, commit `91071e60` - do NOT re-derive.** The colour
-  question above (2026-09-08) is closed and its "the weapon pad's value is
-  wrong" framing is stale. `crates/render/examples/hd_pad_colour_census.rs`
-  re-derives const slot 58 (`0xce5c4410`, named `W_Cycle`) directly out of
-  `Material::parameters` across all 12 circuits that ship pad geometry, not
-  through the register trace: it is each pad's own **per-instance authored**
-  value, not a shared circuit tint and not a fixed per-type constant. `Weapon
-  Pad` is red (`[1.0, 0.0, 0.0, 0.0]` on `talons_junction`, this project's
-  default circuit) on `talons_junction`, `tech_de_ra`, `modesto_heights` and
-  `15_anulpha_pass`, cyan/blue on the other 8; `Speedup Pad` is cyan (or
-  near-white on `15_anulpha_pass`) everywhere it has geometry at all.
-  Confidence 88. This matches the maintainer's play report on the circuits
-  that are red - the aliasing concern that capped the register trace at 82
-  was a red herring; the value itself was never wrong, only measured on a
-  circuit (`12_sol_2`) where it happens to be cyan for both pad types. See
-  `docs/rendering/pads.md`'s "Corrected 2026-09-16" section for the full
-  table.
 - **Vtable diff done, 2026-09-17 - `docs/ghidra/functions/ps3-hdfury-eu/pads.md`,
   do NOT re-diff.** `WeaponPad_Importer`'s per-frame update
   (`WeaponPad_UpdateRefreshTimer`, `0x002e02b8`, vtable slot 3) *is* a runtime
@@ -392,18 +375,6 @@ whether to spend on wiring it at all, and the two RE leads.
    real formula) is being built, and prove it with pictures at each step** -
    they are not the same feature, and building the first is not a step
    toward the second.
-2. **Done, 2026-09-17 - `docs/ghidra/functions/ps3-hdfury-eu/pads.md`.** The
-   vtable diff is done mechanically rather than assumed, and the "shares
-   fourteen and differs at slots 0, 3 and 5" claim above is wrong: nine of
-   seventeen slots match, eight differ (0, 3, 5, 12, 13, 14, 15, 16), and
-   slot 3 is the class-specific per-frame update. It decompiles as
-   `WeaponPad_UpdateRefreshTimer` (`0x002e02b8`) - PSP's function of the same
-   name, reimplemented almost exactly: a refresh timer at `this+0x160`, the
-   identical flat grey `0x3f3f3f` while cooling down, and a 6-entry keyframe
-   cross-fade once armed, written to `this+0xf0` (packed RGBA) and
-   `this+0x1b0` (float vector). `SpeedupPad_Importer`'s own slot 3 is an
-   unrelated one-argument accessor with no colour logic at all. See that page
-   for the full trace and the four reproducer scripts under `scripts/ghidra/`.
 3. **Partly answered by the same pass.** `WeaponPad_Importer`'s `this+0x1b0`
    vector is not a spatial bounding-box value - `WeaponPad_UpdateRefreshTimer`
    writes the same cycling colour there (as a float vector) that it packs

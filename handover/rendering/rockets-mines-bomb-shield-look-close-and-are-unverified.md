@@ -140,10 +140,6 @@ a scratch directory, not kept.
   hatch plate and a glow flare;
   `Pulse_Mine.vex` is flagged `0xe4` and did not change. **Re-look at the Bomb against the
   original**: the "bands" read off its canister on 2026-10-01 were this scramble.
-- *Resolved 2026-10-01 (camera lane)*: the original's craft looked about 1.4 x
-  larger because its fresh profile flies `OPT_CLOSE` and ours defaulted to `far`;
-  the default is now `close` and a three-tick native comparison agrees. Pass
-  `--camera-view far` only when the original capture was taken on `OPT_FAR`.
 - *Pulse Cannon* - the round's own basis measured live
   (`cannon-quake-leachbeam.md`, 2026-09-24); the node that draws it was not,
   and no frame compared.
