@@ -323,8 +323,10 @@ fn check_the_fx350_logo_fades_out(device: &wgpu::Device, queue: &wgpu::Queue, ca
     // The summed red, green and blue distance from the plain board.
     let from_plain = |seconds: f32| -> u64 {
         slot7(seconds)
-            .chunks_exact(4)
-            .zip(plain.chunks_exact(4))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(plain.as_chunks::<4>().0)
             .map(|(a, b)| (0..3).map(|i| u64::from(a[i].abs_diff(b[i]))).sum::<u64>())
             .sum()
     };
