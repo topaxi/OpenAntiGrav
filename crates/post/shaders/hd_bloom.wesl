@@ -174,8 +174,9 @@ fn surface(texel: vec4<f32>) -> vec4<f32> {
     return clamp(texel, vec4<f32>(0.0), vec4<f32>(1.0));
 }
 
-// 1.0 on the two pipelines that read the scene target itself (the first
-// downsample and the resolve) when the scene stores encoded values.
+// 1.0, when the scene stores encoded values, on the two pipelines that read the
+// scene target itself (the first downsample and the resolve) and on the first
+// luminance reduction, which re-encodes what the downsample decoded.
 override scene_encoded: f32 = 0.0;
 
 // 1.0 on the resolve when it reads the 8-bit scene through its sRGB view: the
@@ -191,10 +192,10 @@ fn scene_tap(texel: vec4<f32>) -> vec4<f32> {
 
 // The luminance reduction's halving step, in two forms.
 //
-// **Linear, like the original's ladder.** Every ladder draw in the original
-// has the ROP's sRGB write on and its units decode on fetch (gamma nibble 7;
-// renderer.md, "The exposure is unity ..."), so each halving averages light
-// and stores the encoded byte. Ours halves the linear scene the same way.
+// **It averages the bytes the scene stores**, as RPCS3 runs the original's
+// ladder (`docs/rendering/hd-track-tone.md`, "The adaptation averages the
+// stored bytes"). The first step re-encodes the linear quarter-res copy and
+// every later step averages those values.
 //
 // **Each step is an exact, coverage-weighted 2x2 mean.** A bilinear tap over
 // an odd-sized level reads the middle of a texel pair and drops a row or
@@ -217,11 +218,16 @@ fn reduce_sum(pixel: vec2<i32>, first: bool) -> vec4<f32> {
             var value = texel.rgb;
             if (first) {
                 share = 1.0;
-                // The adaptation averages encoded values: RPCS3's readback of the
-                // original is the mean of the encoded per-pixel luma, not the
-                // encode of the linear mean (docs/rendering/hd-track-tone.md,
-                // "Decide the adaptation law").
-                value = pow(clamp(value, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(1.0 / 2.2));
+                // The encode is the inverse of the decode the scene was read
+                // with: the sRGB curve on a scene storing encoded values (what
+                // `scene_tap` decodes), the 2.2 power the draws decode with on
+                // a scene computed in linear light.
+                let clamped = clamp(value, vec3<f32>(0.0), vec3<f32>(1.0));
+                value = mix(
+                    pow(clamped, vec3<f32>(1.0 / 2.2)),
+                    srgb_encode(clamped),
+                    scene_encoded,
+                );
             }
             rgb = rgb + value * share;
             weight = weight + share;
