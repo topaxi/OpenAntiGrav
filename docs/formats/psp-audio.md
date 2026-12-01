@@ -326,6 +326,18 @@ bank's own header), `0`-`41`, and no `HBEAT_ZCHANGE` string appears anywhere in
 the file.** Corrected here rather than left to be re-discovered wrong a second
 time.
 
+**Whether HD processes the class voice at runtime is not settled.** The
+maintainer remembered the Zone speed-class announcer as a distorted voice, and
+on 2026-11-16 judged by ear that this port's unprocessed playback of the
+`speech_zone.bnk` `MR_*` timeline (two voices on one tick) sounds distorted the
+way the original does, so it is kept. That is a listening judgement, not a
+measurement, and nobody has read whether HD sets a filter, effect send or voice
+flag on these cues. If the question returns: dump `MR_VEN` and `zone_5` from the
+same bank to WAV and compare bandwidth, sidebands and formants; read
+`/hdfury/EBOOT-ps3-hdfury-eu.elf` between the class play call and the mixer, and
+the SBlk v3 cue record's unread fields; or capture a real class change on RPCS3
+and compare it with the raw waveform.
+
 ### A cue can be a sequence, and `zone_N` is one
 
 **2026-09-29. The maintainer's report from play**: in a Pulse Zone race,

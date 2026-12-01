@@ -1174,6 +1174,8 @@ rollsign capture above: the sign, `vmmul.q`'s operand order and
   an inference, not a second measurement. A capture identical in shape to
   the one above, breaking inside `FUN_088455ec` instead of `FUN_088418e0`,
   would close it.
+- **Whether the roll reaches anything else** (a trail, an exhaust, a sound) is
+  not established. Nothing was found, but only `+0x87c` and `+0x880` were swept.
 
 
 
