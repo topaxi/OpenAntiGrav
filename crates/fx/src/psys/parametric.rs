@@ -31,6 +31,7 @@ const MAX_PER_EMISSION: u32 = 64;
 const MAX_LIFETIME_TICKS: f32 = 600.0;
 const MAX_DURATION_TICKS: f32 = 600.0;
 const MAX_KEYS: usize = 32;
+const MAX_STREAK_CAP: f32 = 8.0;
 
 /// Which way an effect's cone axis points when a host fires it at a craft's nozzle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
@@ -140,6 +141,14 @@ struct Emitter {
     live_cap: usize,
     #[serde(default)]
     blend: BlendName,
+    /// Draws each particle as a bar from where it was last tick to where it is, `2 size`
+    /// wide and reaching this many half-sizes past each end (HD's class-6 bar). Absent
+    /// draws a square facing the camera.
+    streak: Option<f64>,
+    /// The share of the velocity the effect was fired with (a craft's) that this
+    /// emitter's particles keep, `0..=1`.
+    #[serde(default, rename = "inherit-velocity")]
+    inherit_velocity: f64,
     /// The half-size over a particle's life, in world units.
     size: Curve,
     /// The opacity over a particle's life, `0..=1`.
@@ -335,6 +344,20 @@ fn build(
             e.live_cap
         ));
     }
+    let inherit = finite(e.inherit_velocity, "inherit-velocity")?;
+    if !(0.0..=1.0).contains(&inherit) {
+        return bad(format!("inherit-velocity {inherit} is not 0 to 1"));
+    }
+    let bar = match e.streak {
+        None => None,
+        Some(aspect) => {
+            let aspect = finite(aspect, "streak")?;
+            if !(0.0..=MAX_STREAK_CAP).contains(&aspect) {
+                return bad(format!("streak {aspect} is not 0 to {MAX_STREAK_CAP}"));
+            }
+            Some(aspect)
+        }
+    };
     let size = curve(&e.size, "size", 1.0)?;
     let alpha = curve(&e.alpha, "alpha", 255.0)?;
     if e.shader.is_some() && e.texture.is_some() {
@@ -378,9 +401,14 @@ fn build(
         palette: palette(&e.colour)?,
         colour_mode: ColourMode::OverLife,
         authored_colour_mode: 0,
-        render: Render::Billboard,
+        render: match bar {
+            None => Render::Billboard,
+            Some(_) => Render::Streak { from_spawn: false },
+        },
         draw_class: super::guard::DrawClass::Square,
-        streak: StreakDraw::Procedural,
+        streak: bar.map_or(StreakDraw::Procedural, |aspect| StreakDraw::FarBar {
+            aspect,
+        }),
         blend: match e.blend {
             BlendName::Additive => Blend::Additive,
             BlendName::AlphaOver => Blend::AlphaOver,
@@ -395,7 +423,7 @@ fn build(
         particle_child: None,
         death_child: None,
         spawn_probability: 1.0,
-        velocity_inherit: 0.0,
+        velocity_inherit: inherit,
         spawn: Spawn::Point,
         emission_scale: constant(1.0),
         extent_animation: None,

@@ -45,6 +45,10 @@ blend = "additive"       # or "alpha-over"
 size = [[0.0, 0.55], [1.0, 0.1]]   # half-size over life: a number or [age, value] keys
 alpha = [[0.0, 1.0], [1.0, 0.0]]   # 0..1 over life
 colour = [[0.0, "#ff6a48"], [1.0, "#600008"]]  # "#rrggbb" or stops over life
+streak = 0.6             # optional: a bar from last tick's position to this one's, reaching this
+                         # many half-sizes past each end (0 to 8); none draws a square
+inherit-velocity = 0.5   # share of the velocity the effect is fired with that particles keep (0 to 1);
+                         # only `trail-hitship` carries one today
 texture = "fx/glow.png"  # optional: a PNG or `.oagmask` of the mod, or a disc texture by name:
 #   texture = { entry = "Data\\Environments\\16_Track\\track.vex", name = "energy_GLOW.tga" }
 # none draws the soft round default

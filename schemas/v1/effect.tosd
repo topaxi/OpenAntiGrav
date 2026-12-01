@@ -97,6 +97,16 @@ type = "any"
 type = "any"
 optional = true
 
+# A bar from the last tick's position to this one, this many half-sizes past each end.
+[types.emitter.streak]
+type = "types.number"
+optional = true
+
+# The share of the velocity the effect is fired with that particles keep.
+[types.emitter.inherit-velocity]
+type = "types.number"
+optional = true
+
 # A name in the mod's `[shaders]`: that shader draws each particle, in place of `texture` and `blend`.
 [types.emitter.shader]
 type = "string"
