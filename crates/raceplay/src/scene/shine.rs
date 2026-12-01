@@ -224,11 +224,19 @@ impl Scene {
 /// haze, and a rival far down a straight loses its sheen as it loses the rest of its colour.
 /// Inside the fog's near distance, where the chase camera sits, it changes nothing.
 pub(super) fn shine_scene(ship_scene: &mesh_render::Scene) -> mesh_render::Scene {
+    // The second fog goes black with the first where it is the underwater ramp (the caustic
+    // pass of a flagged batch takes its range and a black colour); HD's Zone Track fog is left.
+    let track_fog = if ship_scene.track_fog.linear > 0.5 {
+        ship_scene.track_fog.to_black()
+    } else {
+        ship_scene.track_fog
+    };
     mesh_render::Scene {
         fog: mesh_render::Fog {
             colour: [0.0; 3],
             ..ship_scene.fog
         },
+        track_fog,
         ..*ship_scene
     }
 }
@@ -253,5 +261,25 @@ mod tests {
             (shine.fog.near, shine.fog.far, shine.fog.enabled),
             (450.0, 1850.0, 1.0)
         );
+    }
+
+    /// The caustic pass adds, so its underwater fog goes to black over the same range; HD's
+    /// Zone Track fog keeps its colour.
+    #[test]
+    fn the_shine_pass_takes_the_underwater_ramp_to_black() {
+        let mut ship = mesh_render::Scene::off();
+        ship.track_fog = mesh_render::TrackFog::linear([0.0, 0.0, 0.125], 60.0, 370.0);
+        let shine = shine_scene(&ship);
+        assert_eq!(shine.track_fog.colour, [0.0; 3]);
+        assert_eq!(
+            (
+                shine.track_fog.near,
+                shine.track_fog.far,
+                shine.track_fog.linear
+            ),
+            (60.0, 370.0, 1.0)
+        );
+        ship.track_fog = mesh_render::TrackFog::authored([0.2, 0.3, 0.4], 0.001);
+        assert_eq!(shine_scene(&ship).track_fog, ship.track_fog);
     }
 }

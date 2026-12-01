@@ -225,6 +225,8 @@ pub const TITLE: &Title = &Title {
         // (`oag_mesh::mesh::rcs::psp2::water`); under `off` they are the flat colour.
         original_differs: true,
         enhanced: &[],
+        underwater_fog: None,
+        culled_seas: &[],
     },
     // Measured, confidence 80: the small bytes are summed (`docs/gameplay/rumble.md`).
     rumble: oag_title::rumble::Rumble::Patterns(

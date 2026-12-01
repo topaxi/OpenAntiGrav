@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-30
+updated: 2026-12-01
 summary: "HD taps, setting, enhanced, 2048 fc15/fc17, HD planar reflection, Omega sea landed; next Omega/2048 planar, lender loader, Omega Zone model"
 categories: [rendering, frontend]
 size: XL (60)
@@ -202,6 +202,14 @@ map.**
 - Pure's `sea` node: whether a borrowed HD law should replace it on Vineta K is not decided
   (`enhanced` draws it since 2026-11-30). Open on the `enhanced` picture: pale reflected-sky patches
   near the track, and no sun streak toward the horizon.
+- **An `enhanced` look from below is built and not merged** (maintainer, 2026-12-01), on the
+  local branch `water-enhanced-underside`: Snell's window, a ring at the critical angle and a
+  darker mirrored surround (`water.wesl`, `refraction.wesl`), seen in Vineta K's glass tunnel
+  (sections 9 and 12, looking along and up, 480x272 and 1920x1080) and from just under the open
+  sea. On `main`, `enhanced` still draws its law from above (sky mirror, glint) on the two
+  underwater sheets, which is the tunnel's ceiling. The branch predates the removal commit
+  ("enhanced keeps no underside look"), so bringing the look back means reverting that commit,
+  not merging the branch.
 
 ## Next Steps
 
