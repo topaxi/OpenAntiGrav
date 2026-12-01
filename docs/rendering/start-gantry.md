@@ -3029,7 +3029,7 @@ its card program (`data/materials/billboards/cf_fx350.rcsmaterial`, fragment blo
 
 ```text
 TEX H0, uv unit0
-MUL H0.xyz, H0, constantAmbientColour        {1, 1, 1} on the card passes
+MUL H0.xyz, H0, constantAmbientColour        taken as {1, 1, 1}
 MUL H0.w,   H0, Constant1                    alpha = tex.a * Constant1
 ```
 
@@ -3038,6 +3038,11 @@ third channel ([billboards.md](../ghidra/functions/ps3-hdfury-eu/billboards.md),
 descriptor reads"): **1.0 to 3.3 s, 0.9 at 3.4, 0.6 at 3.5, 0.3 at 3.6, 0.0 from 3.7 s to the end**.
 The card's clock is the scenery clock (billboards.md, "Every billboard slot but the gantry runs on
 the scenery clock").
+
+`constantAmbientColour` is **taken as `{1, 1, 1}`, not read for this material**: the card passes measured
+([above](#hd-every-card-is-unlit-a-pose-matched-final-lap-pair-and-the-finish-2026-10-18-hd-cards-unlit)) are a
+campaign race, whose slot 7 is `Blitzed_board` rather than `fx350`. Chenghou's right board, mean RGB
+`29.4 90.9 100.8` in ours against `25.5 89.1 99.8`, agrees within 4 levels.
 
 **The originals show it.** Phase is the pair's `world_clock_offset_s + race_clock_s` mod 4.5, as
 read from RAM: Ubermall (0.81) and the Amphiseum (0.80) show the mark flying in, Tech de Ra (3.50)

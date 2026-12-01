@@ -13,8 +13,8 @@
 //! The record authors `Constant1` as 0; the curve's third channel drives it, 1 until 3.3 s of
 //! the 4.5 s loop and 0 from 3.7 s, so the logo is gone for the end of every loop
 //! (`docs/rendering/start-gantry.md`, "The FX-350 card's logo fades out"). `constantAmbientColour`
-//! is `{1, 1, 1}` on the card passes (`start-gantry.md`, "every HD card is unlit"), which the
-//! card draws as it is. The entry is [`PROGRAM_LAYER_OPACITY`] and its second lane names the
+//! is taken as `{1, 1, 1}` (same section), and the card draws the texel as it is. The entry is
+//! [`PROGRAM_LAYER_OPACITY`] and its second lane names the
 //! [`AnimTrack::Param`] row.
 //!
 //! Only this shader name is admitted, and only a material whose curve carries the `Constant1`
