@@ -371,6 +371,9 @@ firer (`--fit`).
   Pure, with MODERN QUAKE (QUAKE LIFTS SHIPS) off, lift the firer by `0` for the wave's first twenty
   ticks (the firer is `15` from a bump whose reach is `12.5`), and with it on draw HD's lift with
   HD's start, the same sequence as above.
+- **Rivals' hits move too**: the bump is 13 units farther ahead of the firer, so a wave reaches a
+  craft ahead of it about `13 / 270 = 0.05 s` sooner (the "A rival's hit" set above, hit at age 0.33,
+  fits the new start, not the old). The wave on a Pulse or Pure circuit is untouched (its start stays 15).
 - **The chase eye and the drawn hull**: not re-read per tick. The camera pick failed on these frames
   ("no frame-unique value loaded into both register 256 and 260"), so the first ticks' eye is the
   `hd-quake-camera` law above (the rigs add `+0x6a20`, 90) applied to these offsets: **at most 0.73
