@@ -31,6 +31,12 @@ const RACE_EVENT_2: &str = r#"
     until stage=race within 6000
 "#;
 
+/// From `Event 2`'s green light to its end pages, with `--autopilot` (a time trial that
+/// finishes near sim tick 8530). `ticks` runs unpaced, while `until` holds each tick to real
+/// time, so all but the finish is run by `ticks`. A finish that comes earlier than the
+/// count is no failure (the end pages wait for a press); a later one only costs real time.
+const TO_END_PAGES: &str = "ticks 8400; until endrace=other within 30000";
+
 const BACK_ON_EVENT_2: &str = r#"
     until stage=frontend within 600
     expect frontend=newFEshell map_event="2048 - Event 2"
@@ -106,7 +112,7 @@ fn the_end_pages_exit_returns_to_the_map_on_the_raced_event() {
         true,
         &format!(
             "{TO_MAP}{RACE_EVENT_2}
-             until endrace=other within 30000; ticks 90; press cross
+             {TO_END_PAGES}; ticks 90; press cross
              {BACK_ON_EVENT_2}
              ticks 30; press circle; until frontend=GameModeChoice within 300"
         ),
@@ -122,7 +128,7 @@ fn escape_on_a_finished_event_returns_to_the_map() {
         true,
         &format!(
             "{TO_MAP}{RACE_EVENT_2}
-             until endrace=other within 30000; ticks 90; back
+             {TO_END_PAGES}; ticks 90; back
              {BACK_ON_EVENT_2}"
         ),
     );
