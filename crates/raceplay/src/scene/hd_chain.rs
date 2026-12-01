@@ -186,6 +186,14 @@ impl BoostZoom {
 }
 
 impl Scene {
+    /// Has HD's chain take the next frame's own luminance as its adapted one, as its first
+    /// frame does.
+    pub(super) fn settle_hd_exposure(&self) {
+        if let Some(hd) = &self.hd {
+            hd.settle_again();
+        }
+    }
+
     /// Wipeout HD's chain over this frame, with the zoom-streak ring's pulse (stepped
     /// once a tick; `None` draws none).
     pub(super) fn run_hd(
