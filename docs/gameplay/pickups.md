@@ -479,6 +479,41 @@ open. **Other titles:** HD, 2048 and Omega never took this path (`HudArt::
 pickup_icon_models` is `None` for them, their icons are `<Image>` sprites), so
 the flat quad never applied; checked, differs.
 
+### The held box against the original (2026-12-01, `pure-hud-pickup`)
+
+**Ours' held-pickup box is within 1 px of the original's, and the glyph's box is exact** (confidence 90:
+read off the running original on two boots; not higher, as it is one circuit, state, ship and screen size). Falsifier, written before the captures: any of `x`, `y`, `w`, `h` off by more than
+2 px on the backdrop's box or the glyph's.
+
+Pure USA, PPSSPP v1.20.4 software renderer, 480x272, Vineta K Time Trial, Feisar, Vector, state
+`time-trial-vineta-vector-feisar-restart.ppst`. `psp-pure-pair.py --hold ID` writes the held id (5 Turbo, 3 Quake)
+into `*(ship+0xd0)+0x1d8`, runs 40 updates and shoots; `--hold 0` runs the same updates and writes nothing. Ours takes
+`--give`. The box is that of `|held - control|` on each side, so scenery and camera cancel; the glyph box is that of
+its saturated pixels. Same figures at thresholds 8 and 24, on Turbo over two loads of one boot and one load of a second
+boot, and on Quake once.
+
+| `(x, y, w, h)` | original | ours | ours less original |
+| --- | --- | --- | --- |
+| box, Turbo and Quake | `208, 3, 64, 39` | `208, 3, 63, 39` | `0, 0, -1, 0` |
+| glyph, Turbo | `218, 19, 32, 6` | `218, 19, 32, 6` | `0, 0, 0, 0` |
+| glyph, Quake | `212, 16, 56, 12` | `212, 16, 56, 12` | `0, 0, 0, 0` |
+
+The 1 px of width is edge coverage, not placement: on a backdrop stripe row the original's `x = 208` and `x = 271`
+columns change by about half the full step (29 of 67, 33 of 58 grey), ours changes `x = 208` fully and `x = 271` not
+at all. So the original's grid edges look filtered and ours are hard; the cause is not read. The grant scroll is not
+measured here (not wired, above). The other eight weapons, Single Race's `Arcade_HUD.xml` and other screen sizes were
+not paired.
+
+```sh
+# source the instance's env.sh (scripts/ppsspp-start.sh, USA image); XDG_CONFIG_HOME under data/scratch/<lane>/
+for run in "held 5" "control 0"; do set -- $run
+  OAG_SHOT_DISPLAY=$DISPLAY uv run --with websocket-client python3 scripts/psp-pure-pair.py --port $OAG_PPSSPP_PORT \
+    --home $PP_HOME --out <dir>/$1 --track 01_Vineta_K --class vector --team Feisar --autopilot off --hold $2 \
+    --state data/saves/pure-psp/time-trial-vineta-vector-feisar-restart.ppst
+done
+uv run --with numpy --with pillow python3 scripts/measure-pure-hud-offsets.py --pickup <dir>/held <dir>/control
+```
+
 ## Only what has an effect is handed out
 
 `oag_weapons::pickup::IMPLEMENTED` is the pool a pad draws from, and it holds
