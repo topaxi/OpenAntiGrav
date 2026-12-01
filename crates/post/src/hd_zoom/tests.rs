@@ -194,6 +194,7 @@ fn params() -> Params {
         feedback: 0.0,
         final_half_texel: false,
         eight_bit: false,
+        adapt_srgb: false,
         zoom: Some(tuning()),
         store: oag_gpu::formats::SceneStore::Computed,
     }

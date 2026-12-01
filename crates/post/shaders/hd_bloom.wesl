@@ -130,9 +130,9 @@ fn fs_gate(in: VertexOutput) -> @location(0) vec4<f32> {
 }
 
 // FunkLayerBloomDownsample_fp (0x92d780): a single tap - the filtering is the
-// sampler's, exactly as the microcode leaves it. Serves every halving step,
-// the luminance reduction (where a bilinear tap over an exact 2x halving is
-// the 2x2 box mean), and the composite's colour half; the composite's
+// sampler's, exactly as the microcode leaves it. Serves the half and quarter
+// copies (where a bilinear tap over an exact 2x halving is the 2x2 box mean)
+// and the composite's colour half; the composite's
 // additive "frame +=" is the pipeline's blend state, ONE/ONE as the
 // engine's own glEnable-shaped state words select.
 //
@@ -167,16 +167,15 @@ fn fs_copy(in: VertexOutput) -> @location(0) vec4<f32> {
 // HD's scene goes into the original's 8-bit target by default, which clamps on
 // write; the opt-in float target (`SCENE_FORMAT`, `Rgba16Float`) and a scene of
 // linear light (8 bits of which band in the darks) do not, so the hardware's
-// clamp is applied here too, at the three points the chain samples the scene. Measured on the Talon's Junction
+// clamp is applied here too, wherever the chain samples the scene. Measured on the Talon's Junction
 // grid: clipped-white share 16.5 % -> 14.3 %, and the gate's peak argument
 // falls from ~1.6e5 to 2.43.
 fn surface(texel: vec4<f32>) -> vec4<f32> {
     return clamp(texel, vec4<f32>(0.0), vec4<f32>(1.0));
 }
 
-// 1.0, when the scene stores encoded values, on the two pipelines that read the
-// scene target itself (the first downsample and the resolve) and on the first
-// luminance reduction, which re-encodes what the downsample decoded.
+// 1.0, when the scene stores encoded values, on the three pipelines that read the
+// scene target itself (the first downsample, the ladder's first level and the resolve).
 override scene_encoded: f32 = 0.0;
 
 // 1.0 on the resolve when it reads the 8-bit scene through its sRGB view: the
@@ -190,60 +189,59 @@ fn scene_tap(texel: vec4<f32>) -> vec4<f32> {
     return vec4<f32>(mix(c.rgb, srgb_decode(c.rgb), scene_encoded), c.a);
 }
 
-// The luminance reduction's halving step, in two forms.
+// 1.0 on the ladder's first level where a scene of linear light is encoded with the
+// sRGB curve, which is what the frame it ends in decodes with (the Fury front end's
+// backdrop); 0.0 for the 2.2 power its draws decode with.
+override adapt_srgb: f32 = 0.0;
+
+// The byte the original's 8-bit scene holds for a texel of ours: the stored value
+// itself where the scene stores encoded values, else the encode of the linear one.
+fn stored_byte(texel: vec3<f32>) -> vec3<f32> {
+    let c = clamp(texel, vec3<f32>(0.0), vec3<f32>(1.0));
+    let encoded = mix(pow(c, vec3<f32>(1.0 / 2.2)), srgb_encode(c), adapt_srgb);
+    return floor(mix(encoded, c, scene_encoded) * 255.0 + 0.5) / 255.0;
+}
+
+// The texels of `source_tex` this run drew. The half goes up, as `level_viewport` rounds
+// it; WGSL's own `round` goes to even.
+fn drawn_texels(dims: vec2<f32>) -> vec2<f32> {
+    return max(floor(dims * constants.uv_scale + 0.5), vec2<f32>(1.0));
+}
+
+// The luminance ladder (`hd_bloom/ladder.rs`): **one bilinear tap per texel**, into 8
+// bits, averaging the bytes the scene stores, as RPCS3 runs the original's
+// (`docs/rendering/hd-track-tone.md`, "The adaptation averages the stored bytes"). The
+// tap sits at the destination texel's centre, so over an odd size it drops rows and
+// columns, which the original's does too.
 //
-// **It averages the bytes the scene stores**, as RPCS3 runs the original's
-// ladder (`docs/rendering/hd-track-tone.md`, "The adaptation averages the
-// stored bytes"). The first step re-encodes the linear quarter-res copy and
-// every later step averages those values.
-//
-// **Each step is an exact, coverage-weighted 2x2 mean.** A bilinear tap over
-// an odd-sized level reads the middle of a texel pair and drops a row or
-// column, and the last step of a 3x2 level read one column alone: the ladder
-// came out ~30 % under the true mean of the frame it was given. A level here
-// carries, in its alpha, the share of each texel's footprint that holds
-// picture, so the half-empty last texel of an odd level weighs what it covers.
-// `first` is the step that reads the scene's quarter-res copy, whose alpha is
-// the glow mask and not a coverage: every texel there weighs 1.
-fn reduce_sum(pixel: vec2<i32>, first: bool) -> vec4<f32> {
+// The first level taps the scene target. The four texels are weighted here, not by the
+// sampler, so a scene of linear light is encoded **before** it is averaged.
+@fragment
+fn fs_ladder_first(in: VertexOutput) -> @location(0) vec4<f32> {
     let dims = vec2<f32>(textureDimensions(source_tex));
-    let last = vec2<i32>(max(round(dims * constants.uv_scale), vec2<f32>(1.0))) - vec2<i32>(1);
-    var rgb = vec3<f32>(0.0);
-    var weight = 0.0;
-    for (var k = 0; k < 4; k = k + 1) {
-        let at = pixel * 2 + vec2<i32>(k & 1, k >> 1);
-        if (at.x <= last.x && at.y <= last.y) {
-            let texel = textureLoad(source_tex, at, 0);
-            var share = texel.a;
-            var value = texel.rgb;
-            if (first) {
-                share = 1.0;
-                // The encode is the inverse of the decode the scene was read
-                // with: the sRGB curve on a scene storing encoded values (what
-                // `scene_tap` decodes), the 2.2 power the draws decode with on
-                // a scene computed in linear light.
-                let clamped = clamp(value, vec3<f32>(0.0), vec3<f32>(1.0));
-                value = mix(
-                    pow(clamped, vec3<f32>(1.0 / 2.2)),
-                    srgb_encode(clamped),
-                    scene_encoded,
-                );
-            }
-            rgb = rgb + value * share;
-            weight = weight + share;
-        }
-    }
-    return vec4<f32>(rgb / max(weight, 1e-6), weight * 0.25);
+    let drawn_size = drawn_texels(dims);
+    // The rectangle's corner: a split view's need not start at the target's.
+    let origin = floor(dims * constants.uv_offset + 0.5);
+    let at = clamp(in.uv * drawn_size, vec2<f32>(0.5), drawn_size - 0.5) - 0.5 + origin;
+    let low = floor(at);
+    let weight = at - low;
+    let high = min(low + 1.0, origin + drawn_size - 1.0);
+    let first = vec2<i32>(low);
+    let last = vec2<i32>(high);
+    let a = stored_byte(textureLoad(source_tex, first, 0).rgb);
+    let b = stored_byte(textureLoad(source_tex, vec2<i32>(last.x, first.y), 0).rgb);
+    let c = stored_byte(textureLoad(source_tex, vec2<i32>(first.x, last.y), 0).rgb);
+    let d = stored_byte(textureLoad(source_tex, last, 0).rgb);
+    return vec4<f32>(mix(mix(a, b, weight.x), mix(c, d, weight.x), weight.y), 1.0);
 }
 
+// Every later level: the sampler's own tap of the level before.
 @fragment
-fn fs_reduce_first(in: VertexOutput) -> @location(0) vec4<f32> {
-    return reduce_sum(vec2<i32>(in.position.xy), true);
-}
-
-@fragment
-fn fs_reduce(in: VertexOutput) -> @location(0) vec4<f32> {
-    return reduce_sum(vec2<i32>(in.position.xy), false);
+fn fs_ladder(in: VertexOutput) -> @location(0) vec4<f32> {
+    let dims = vec2<f32>(textureDimensions(source_tex));
+    let drawn_size = drawn_texels(dims);
+    let at = clamp(in.uv * drawn_size, vec2<f32>(0.5), drawn_size - 0.5);
+    return textureSample(source_tex, source_sampler, at / dims);
 }
 
 // The adaptation update FUN_003b4690 runs on the CPU after reading back the
@@ -262,21 +260,16 @@ override rate_override: f32 = 0.0;
 @fragment
 fn fs_adapt(in: VertexOutput) -> @location(0) vec4<f32> {
     // The CPU half of FUN_003b4690's readback: every texel the ladder left
-    // (it stops when either side reaches 1), already encoded by the first
-    // reduce, summed and divided by the count. No decode anywhere between
-    // those values and the luma.
-    let dims = vec2<f32>(textureDimensions(source_tex));
-    let count = vec2<i32>(max(round(dims * constants.uv_scale), vec2<f32>(1.0)));
+    // (it stops when either side reaches 1), summed and divided by the count.
+    // No decode anywhere between those bytes and the luma.
+    let count = vec2<i32>(drawn_texels(vec2<f32>(textureDimensions(source_tex))));
     var rgb = vec3<f32>(0.0);
-    var weight = 0.0;
     for (var y = 0; y < count.y; y = y + 1) {
         for (var x = 0; x < count.x; x = x + 1) {
-            let texel = textureLoad(source_tex, vec2<i32>(x, y), 0);
-            rgb = rgb + texel.rgb * texel.a;
-            weight = weight + texel.a;
+            rgb = rgb + textureLoad(source_tex, vec2<i32>(x, y), 0).rgb;
         }
     }
-    let mean = rgb / max(weight, 1e-6);
+    let mean = rgb / f32(count.x * count.y);
     let previous = textureSample(state_tex, source_sampler, vec2<f32>(0.5, 0.5)).x;
     let luminance = dot(mean, vec3<f32>(0.3, 0.59, 0.11));
     let rate = max(constants.adaption_rate, rate_override);
