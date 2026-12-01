@@ -233,6 +233,15 @@ pub enum QuakeHit {
         /// Where this came from.
         origin: crate::Origin,
     },
+    /// HD's law: the height accumulates `amplitude * (1 - (d / 50)^2)` for a
+    /// craft `d` units from the wave, is capped at the amplitude and falls 30
+    /// units a second. The same gate as [`Self::WaveHeight`] reads it after that
+    /// fall; the drawn hull and every camera are moved by it along the craft's up
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The lift's law").
+    WaveRise {
+        /// Where this came from.
+        origin: crate::Origin,
+    },
     /// [`Self::WaveHeight`]'s gate with the cockpit eye held level: hit, mine trip
     /// and smoothed height unchanged, the eye stays where the hull puts it. Pure,
     /// whose road does not lift under a Quake either.
@@ -250,7 +259,14 @@ impl QuakeHit {
     /// hit gate and a laid mine's trip read it.
     #[must_use]
     pub const fn lifts_cockpit_eye(self) -> bool {
-        matches!(self, Self::WaveHeight { .. })
+        matches!(self, Self::WaveHeight { .. } | Self::WaveRise { .. })
+    }
+
+    /// Whether the drawn hull and the external cameras ride the wave too. Draw
+    /// side only: no simulated body moves.
+    #[must_use]
+    pub const fn rides_wave(self) -> bool {
+        matches!(self, Self::WaveRise { .. })
     }
 }
 
