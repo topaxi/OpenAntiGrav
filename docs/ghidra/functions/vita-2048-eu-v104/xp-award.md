@@ -44,7 +44,7 @@ finish/win 10; `Perfect lap` 30; `Opponent destroyed` 50; barrel roll, speed pad
 thresholds `<=` total (the first index whose threshold exceeds it), capped at 50.
 
 **Banking**: `FUN_812b4872` (the race-end hook of the event object) calls
-`Profile_BankRaceXP`: `total += pilot[+0x1e8]` (the race's XP tally), then fires platform
+`Profile_BankRaceXP`: `total += event[+0x1e8]` (the race's XP tally), then fires platform
 trophies `0x18` when the rank first exceeds 24 and `0x19` when it exceeds 49. That hook
 also shows the per-event unlock cards (`Post_Race_Speed_Laps_Unlocked`,
 `Prototype_Challenge_Unlocked`, `A_Plus_Challenge_Unlocked`, `Unlock_Chrome_Skins`), and
@@ -104,8 +104,8 @@ two bare call sites. Confidence 75 for the chain rule (decompile of `0x810134ce`
 per-frame decrement at `0x81013708`), 70 for each wired site's condition. No live run.
 
 **The chain rule, exact.** `Profile_AwardXP` drops an award whose column value is 0 (nothing
-paid, the chain untouched). Otherwise it adds the value to the pilot's race tally
-(`FUN_812b3a3c`, `pilot+0x1e8`), and then: if the chain timer `+0x32668` is above 0, the chain
+paid, the chain untouched). Otherwise it adds the value to the event's race tally
+(`FUN_812b3a3c`, `event+0x1e8`), and then: if the chain timer `+0x32668` is above 0, the chain
 counter `+0x32674` rises by one; the timer is set to 2.0; if the counter is 5, the tally gets
 `counter << 1` (10) as `AWARD_GROUP_CHAIN` and the counter resets to 0. So the first award
 of a chain does not count: **six awards** inside the window reach 5. A bonus pays once per
@@ -249,12 +249,16 @@ kill uses, on the player's pad entry.
 clock `+0x534` is zeroed and the grounded one `+0x538` accumulates; in the air the reverse
 (`0x811d056e` adds the frame to `+0x534`). On a grounded tick whose `+0x534` still holds more than
 0.1 s the flight is counted, and a human with more than 1.5 s is paid award 58 (`0x811d0370`),
-with no gate. **Ours:** the previous tick's `ShipState::time_airborne` above 1.5 on a grounded
-tick. The skip at `0x811d02e4` (an object's state 5 or 6) is unread and not reproduced.
+with no gate. Both paths also zero `+0x534` while `ship+0x564 == 3` (`0x811d03a0`-`0x811d03d0`);
+which state 3 is was not read here (Pulse's `Ship_SetState` calls its reset state 3, 55). **Ours:**
+the previous tick's `ShipState::time_airborne` above 1.5 on a grounded tick, forgotten when the
+craft is put back on the circuit (`respawns_of`). The skip at `0x811d02e4` (an object's state 5 or
+6) is unread and not reproduced.
 
 Tests: `crates/raceplay/src/tests/xp_edges.rs` (`a_landed_barrel_roll_pays_once`,
 `a_speed_pad_pays_facing_forward_and_not_facing_back`,
-`a_long_flight_pays_air_time_and_a_hop_does_not`).
+`a_long_flight_pays_air_time_and_a_hop_does_not`) and `crates/raceplay/src/xp_tally/tests.rs`
+(`a_respawn_forgets_the_flight`).
 
 **Omega: checked, applies, ported.** Omega's `AwardXP` sites for the same indices have the same
 tests: barrel roll `0x012f5199` (human, phase and mode gate, local slot), speed pad `0x0131a94b`

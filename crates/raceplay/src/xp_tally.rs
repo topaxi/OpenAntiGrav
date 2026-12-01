@@ -1,4 +1,4 @@
-//! A race's XP tally: what `Profile_AwardXP` (`0x810134ce`) pays into the pilot's race total as
+//! A race's XP tally: what `Profile_AwardXP` (`0x810134ce`) pays into the event's race total as
 //! the race goes (`docs/ghidra/functions/vita-2048-eu-v104/xp-award.md`, "In-race awards").
 //!
 //! **Not `World` state and never read back by the simulation.** It is fed from edges the
@@ -110,6 +110,7 @@ pub struct XpTally {
     earned: u32,
     roll_payout: f32,
     airborne: f32,
+    respawns: u32,
 }
 
 impl XpTally {
@@ -135,6 +136,7 @@ impl XpTally {
             earned: 0,
             roll_payout: 0.0,
             airborne: 0.0,
+            respawns: 0,
         }
     }
 
@@ -150,7 +152,7 @@ impl XpTally {
         self.paid.get(&index).copied().unwrap_or(0)
     }
 
-    /// Everything the race has paid, banked or not (the original's `pilot+0x1e8`).
+    /// Everything the race has paid, banked or not (the original's `event+0x1e8`).
     #[must_use]
     pub fn earned(&self) -> u32 {
         self.earned
@@ -330,8 +332,13 @@ impl XpTally {
     }
 
     /// The player's airborne clock this tick: `Air Time` on the first grounded tick after more
-    /// than 1.5 s in the air.
-    pub fn observe_flight(&mut self, airborne: f32, grounded: bool) {
+    /// than 1.5 s in the air. A craft put back on the circuit (`respawns` moved) did not land its
+    /// flight: the original zeroes the clock in ship state 3.
+    pub fn observe_flight(&mut self, airborne: f32, grounded: bool, respawns: u32) {
+        if respawns != self.respawns {
+            self.respawns = respawns;
+            self.airborne = 0.0;
+        }
         if grounded && self.airborne > AIR_TIME_SECONDS {
             self.award(AIR_TIME);
         }
@@ -510,10 +517,11 @@ impl crate::SimRace {
             let physics = &self.sim.world.ships[slot].physics;
             (physics.time_airborne, physics.grounded > 0.0)
         };
+        let respawns = self.sim.respawns_of(slot);
         if let Some(xp) = self.sim.xp.as_mut() {
             xp.observe_launch(launched);
             if human {
-                xp.observe_flight(airborne, grounded);
+                xp.observe_flight(airborne, grounded, respawns);
             }
         }
         if !self.xp_racing() {

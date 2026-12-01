@@ -21,6 +21,7 @@ const XML: &str = r#"<XPAwards>
 <Award index="42" name="h20" zone="30" elim="30" zombie="0" race="30" speed="30"/>
 <Award index="43" name="h10" zone="10" elim="10" zombie="0" race="10" speed="10"/>
 <Award index="48" name="hz10" zone="10" elim="0" zombie="0" race="0" speed="0"/>
+<Award index="58" name="air" zone="7" elim="7" zombie="7" race="7" speed="7"/>
 <Award index="57" name="hz100" zone="50" elim="0" zombie="0" race="0" speed="0"/>
 </XPAwards>"#;
 
@@ -329,4 +330,16 @@ fn each_payment_queues_a_line_and_the_chain_bonus_its_own() {
         6 * kill + 10,
         "banking does not forget the race"
     );
+}
+
+/// A flight cut short by a respawn is not a landing; one that lands is paid.
+#[test]
+fn a_respawn_forgets_the_flight() {
+    let mut t = tally(Column::Race);
+    t.observe_flight(2.0, false, 0);
+    t.observe_flight(0.0, true, 1);
+    assert_eq!(t.times_paid(58), 0);
+    t.observe_flight(2.0, false, 1);
+    t.observe_flight(0.0, true, 1);
+    assert_eq!(t.times_paid(58), 1);
 }
