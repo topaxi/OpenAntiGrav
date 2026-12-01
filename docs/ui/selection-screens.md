@@ -659,8 +659,8 @@ redirect goes to `Team Selection Player 2`) and `Team Selection Player 2` (title
 `FE_SHIPSEL_P2`, its redirect launches), all the one `TeamSelection` page
 re-titled, with `TeamRedirectBack` bound by `InputPad="1"` and a
 `TeamRedirectBack0` by `InputPad="0"` on the second: the redirect names a pad.
-Confidence **90** for the sequence and the titles, **60** for what `InputPad`
-does (the file names it; no behaviour was observed). 2048's string table carries
+Confidence **90** for the sequence and the titles; what `InputPad`
+does was measured later ([below](#hds-and-omegas-split-ship-select-measured-2026-12-01)). 2048's string table carries
 the same two ids (`FE_SHIPSEL_P1`/`_P2`); its front end is unread.
 
 **What this build does** (`crates/game/src/app/session/picker.rs` and its `seat`
@@ -675,9 +675,8 @@ module, `oag_ui_screens::picker::split`):
   second half's and the online lobby's status line is neither's. Each half
   draws, points and picks like the single-player screen, on its own seat's
   device. A seat confirms to **hold** its pick (its arrows and counter grey, as the
-  original's, [below](#a-confirmed-half)) and the race starts when both hold. **Chosen,
-  and unlike the original:** back takes a hold back, and back on a seat that holds nothing
-  returns both to Track Select. The footer
+  original's, [below](#a-confirmed-half)) and the race starts when both hold. What cross and
+  Back do to a hold follows the button Back is on ([A confirmed half](#a-confirmed-half)). The footer
   follows the page's `NavigationButtons` (`Back` alone, [below](#the-footer)), and
   each half keeps its own row apart from the single-player pick
   ([below](#what-a-seat-opens-on)).
@@ -890,25 +889,79 @@ and no `READY`. Peak grey on the live page against the original's frame, both at
 counter 32 against 27. Pinned by
 `oag_ui_screens::picker::split::tests::a_confirmed_half_greys_its_arrows_and_counter_and_writes_nothing`.
 
-**What the buttons did to a hold (one boot, not wired):**
+**What the buttons do to a hold (PS2 original, one boot):**
 
-| Press | Original | Ours |
-| --- | --- | --- |
-| cross again on a held half, either pad | un-holds it, arrows white | nothing |
-| triangle on pad 1, its half held or not | leaves to Track Select | takes a hold back; leaves if there is none |
-| triangle on pad 2, its half held or not | nothing (the game's pad block reads the press) | the same as pad 1, for its own half |
-| down on a held half | nothing | nothing |
+| Press | Original |
+| --- | --- |
+| cross again on a held half, either pad | un-holds it, arrows white |
+| triangle on pad 1, its half held or not | leaves to Track Select |
+| triangle on pad 2, its half held or not | nothing (the game's pad block reads the press) |
+| down on a held half | nothing |
 
 Confidence **75** (screenshots, one boot). The state used for these loads, two ports connected on the split
 page, is `data/saves/pulse-ps2/menu/split-ship-select-two-pads-pcsx2-2.9.148.p2s`.
 
-**Cross-title.** HD: **checked, applies, wired, untested** - the authored sequence is what
-the one-per-seat flow follows. The split entry is the MULTIPLAYER row now (2026-10-14; it was a SPLIT SCREEN row revealed under RACEBOX on HD),
-and a windowed walk on 2026-10-13 went
-join, Track Select, `Ship Select - Player 1`, `Ship Select - Player 2`, race. Omega: **ported** (corrected 2026-10-13: the earlier "not located" came through `scripts/psarc.py`) - `data09`'s `team_selection_definition.xml` authors `Team Selection`, `Team Selection Player 1` and `Team Selection Player 2` like HD's, `oag-omega` names it as `team_select`, and a race walks Track Select then Ship Select for one person and each seat for a split (see [split-screen.md](../rendering/split-screen.md), which lists what Omega's screen still lacks: model cells, preview, statistics). 2048: checked, string ids present, screens unread. Pure: authors no split screen
-(`docs/formats/race-setup.md`), so it takes the one-per-seat order, chosen. PSP Pulse:
-authors none either and **borrows the PS2's page for two seats** (above); three seats and more
-take the one-per-seat order.
+**What this build does (maintainer's rule, 2026-12-01): the button Back is on decides**, the player's
+`controls.menu_back` resolved against the title and pressing (`oag_title::Title::menu_buttons`):
+
+| Press | Back on the triangle (the table above) | Back on the circle (derived from [HD and Omega](#hds-and-omegas-split-ship-select-measured-2026-12-01)) |
+| --- | --- | --- |
+| cross on a held half, either seat | takes that hold back | nothing |
+| first seat's Back | leaves to Track Select, held or not | takes a hold back, whoever's it is; with none, leaves |
+| second seat's Back | nothing | takes a hold back, whoever's it is; with none, nothing |
+
+`original` resolves to the triangle on Pulse PS2 and to the **circle on the PSP's borrowed page**, so the PSP takes the circle column under
+`original` (**maintainer's decision, 2026-12-01**). The circle
+column is **derived, not measured on a shared page**: no original has a circle-back shared page. A hold maps to
+HD's "Player 1 has confirmed and Player 2's screen is up". Nothing here plays a sound for a press that does
+nothing, and Start does not take a hold back (**chosen**). The pointer's secondary button on the shared page is
+the first seat's Back wherever it lands, and a click on a held half's panel or craft is its cross (**chosen**).
+Tests: `crates/game/tests/drive_ground_truth/split_ship.rs`.
+
+**Cross-title.** HD: **checked, differs** - one screen per seat, no shared page and no held half, measured
+below. Omega: **checked, differs, the same way as HD**, measured below, **ported** as the one-per-seat flow
+(`data09` authors the same three screens; `oag-omega` names them `team_select`; see
+[split-screen.md](../rendering/split-screen.md) for what Omega's screen still lacks). 2048: **borrows** the
+one-per-seat flow, its screens unread, chosen. Pure: authors no split screen
+(`docs/formats/race-setup.md`), so it takes the one-per-seat order, chosen. PSP Pulse: authors none either and
+**borrows the PS2's page for two seats** (above); three seats and more take the one-per-seat order.
+
+#### HD's and Omega's split Ship Select, measured (2026-12-01)
+
+HD/Fury (`BCES00664`) on RPCS3 with two evdev pads, `NUMBER OF PLAYERS = 2` on RACEBOX, walked to Track Select
+and on; the destination is `TTY.log`'s `Switching Screen` line, each press also screenshotted. The two screens
+are `Team Selection Player 1` and `Team Selection Player 2` (titled `SHIP SELECT - PLAYER 1`/`2`). Predictions
+were written first and held except for the "which pad acts" row. Omega is the `wipeout_pc` native port, the two
+players from its pad file, the result read from each shot (the port logs no screen name).
+
+| Screen | Press | HD/Fury | Omega |
+| --- | --- | --- | --- |
+| Player 1 | pad 1 cross | to Player 2 | to Player 2 |
+| Player 1 | pad 1 circle | to Track Select | to Track Select |
+| Player 1 | pad 1 triangle | nothing | nothing |
+| Player 1 | pad 2 cross, circle or triangle | nothing | nothing |
+| Player 2 | pad 2 cross | launches | launches |
+| Player 2 | pad 2 circle | **to Player 1** | **to Player 1** |
+| Player 2 | pad 1 circle | **to Player 1** | **to Player 1** |
+| Player 2 | pad 1 cross | nothing | nothing |
+| Player 2 | pad 1 or pad 2 triangle | nothing | nothing |
+
+Only the screen's own pad moves its list (pad 2's d-pad on Player 1 and pad 1's on Player 2 leave the craft as
+it was). The XML names it: `TeamRedirectBack InputPad="1"` and `TeamRedirectBack0 InputPad="0"` on Player 2,
+under the comment "p1 can also back out of this screen". Confidence **85** for HD (two full boots, a third
+agreeing on its part; a screen-name log rather than a read of the dispatch). Omega **70** (one boot).
+Not measured: Start on either screen, and what Track Select does with pad 2. Seen once on HD (third boot) and
+not explained: after pad 1 backed from Player 1 to Track Select, cross switched no screen on repeated presses
+over about 45 s, and went through again after a circle press.
+
+**This build, one-per-seat flow:** a later seat's screen hears the first seat's Back as well as its own,
+which takes it to the seat before. Pure and 2048 get this on two seats as **inherited from HD**, not
+measured on either; with three seats or more it is **chosen**. Back on the first seat's screen
+goes to Track Select and a screen reads no other device, as the originals do.
+
+To rerun: `scripts/emu-env.sh <lane> <display> <gdb-port>` with `OAG_PAD_SEAT=N`, add a `Player 2 Input` block
+naming `<pad>b` to the private `oag.yml`, then `scripts/rpcs3-hd-split-pads.py` (HD) and
+`scripts/wipeout-pc-omega-split.py` (Omega).
 
 ## The flow
 

@@ -657,10 +657,11 @@ impl Session {
         picker.read_craft_pad(&mut self.controls);
         // A split-screen seat's screen reads its own device and no other.
         let mut events = match picker.seat {
-            Some((seat, _)) => picker.model.update(&mut seat::input(
+            Some((seat, _)) => picker.model.update(&mut seat::page_input(
                 self.split_lobby.as_ref(),
                 seat,
                 self.controls.device_presses(),
+                roles.back,
             )),
             None => picker.model.update(self.controls.buttons_mut()),
         };
@@ -688,6 +689,15 @@ impl Session {
     }
 
     pub(crate) fn handle_picker(&mut self, event: Event) {
+        let shared = self
+            .stack
+            .pickers()
+            .is_some_and(|open| open.partner.is_some());
+        // A shared page's cross and Back play their own sounds, only when they act.
+        let own_sound = shared && matches!(event, Event::Confirmed | Event::Back);
+        if own_sound && self.shared_button(false, event) {
+            return;
+        }
         self.play_navs(event.nav());
         // JOIN GAME's Ship Select (LAN or online) comes from the join row, not from a Track
         // Select, so BACK has no Track Select to return to either.
@@ -695,7 +705,6 @@ impl Session {
         let Some(open) = self.stack.pickers_mut() else {
             return;
         };
-        let shared = open.partner.is_some();
         let picker = &mut open.picker;
         let kind = picker.model.kind();
         let layout_is_hd = picker.layout.hd.is_some();
@@ -705,16 +714,9 @@ impl Session {
             .is_some_and(|shell| shell.title.campaign.flow.is_some());
         // A split-screen race box: Ship Select is one screen per seat.
         if let (Kind::Ship, Some((seat, count))) = (kind, picker.seat) {
-            if shared {
-                match event {
-                    Event::Confirmed => return self.confirm_shared(false),
-                    Event::Back if picker.model.is_locked() => return self.unlock_shared(false),
-                    Event::Moved | Event::VariantChanged => {
-                        picker.refresh_preview(&self.gpu);
-                        return self.remember_shared_row(false);
-                    }
-                    _ => {}
-                }
+            if shared && matches!(event, Event::Moved | Event::VariantChanged) {
+                picker.refresh_preview(&self.gpu);
+                return self.remember_shared_row(false);
             }
             match event {
                 Event::Moved | Event::VariantChanged if seat > 0 => {

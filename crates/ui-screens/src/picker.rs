@@ -615,6 +615,10 @@ impl Picker {
     pub fn update(&mut self, input: &mut Input) -> Vec<Event> {
         let mut out = Vec::new();
         if self.locked {
+            // Cross and Back are reported; what they do to a hold is the session's.
+            if input.take(Button::Cross) {
+                out.push(Event::Confirmed);
+            }
             if self.roles.take_back(input) {
                 out.push(Event::Back);
             }
