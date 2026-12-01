@@ -16,6 +16,6 @@ fn the_drawn_ride_is_the_hd_law_times_the_scale() {
     let mut fx = QuakeFx::default();
     fx.lift[0] = height;
     assert_eq!(fx.drawn_lift(0), height * QUAKE_FX_RIDE_SCALE);
-    assert!((fx.drawn_lift(0) / height - 1.0).abs() < 1e-5);
+    assert!((fx.drawn_lift(0) / height - 1.2).abs() < 1e-5);
     assert_eq!(fx.drawn_lift(1), 0.0);
 }

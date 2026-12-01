@@ -16,7 +16,7 @@ pub(crate) const SURFACE_RADIUS: f32 = 60.0;
 /// eye already sits within about a unit of the lifted road at HD's own height
 /// (`quake_orientation_ground_truth`), so lifting the road with it puts the eye under it.
 /// HD, 2048 and Omega keep their measured `1.0`.
-pub(crate) const QUAKE_FX_RIDE_SCALE: f32 = 1.0;
+pub(crate) const QUAKE_FX_RIDE_SCALE: f32 = 1.2;
 
 /// One frame of the road's lift, in the registers `mesh.wesl`'s `quake_lifted`
 /// reads: `left` and `right` the two track-edge points at the wave, `up` the
