@@ -98,6 +98,144 @@ fn an_omega_quake_lifts_the_road_and_carries_the_camera_and_hull() {
     }
 }
 
+/// MODERN QUAKE is drawn only. Off, a Pulse or Pure race has no marked vertex and
+/// keeps Pulse's ripple; on, the circuit's own road spans are marked, the camera and
+/// hull ride the wave, and the simulation is bit for bit the one with it off.
+/// Reverting the `dress_modern` call in `load()` turns these red.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn modern_quake_is_drawn_only_on_pulse() {
+    modern_quake_on_and_off("Pulse", "pulse-psp-usa.chd", true);
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn modern_quake_is_drawn_only_on_pulse_ps2() {
+    modern_quake_on_and_off("Pulse PS2", "pulse-ps2-eu.chd", true);
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn modern_quake_is_drawn_only_on_pure() {
+    modern_quake_on_and_off("Pure", "pure-psp-usa.chd", false);
+}
+
+fn modern_quake_on_and_off(label: &str, image: &str, ripples: bool) {
+    let Some(path) = oag_testdata::image(image) else {
+        return;
+    };
+    let load = |modern_quake: bool| {
+        race::load(&race::Options {
+            source: path.display().to_string(),
+            mode: oag_race::Mode::SingleRace,
+            modern_quake,
+            ..race::Options::default()
+        })
+        .expect("loading the race")
+    };
+    let marked = |loaded: &race::Loaded| {
+        marked_vertices(&loaded.track_model)
+            + loaded.pad_model.as_ref().map_or(0, marked_vertices)
+            + loaded.weapon_pad_model.as_ref().map_or(0, marked_vertices)
+    };
+    let off = load(false);
+    assert_eq!(marked(&off), 0, "{label}: off marks road vertices");
+    assert_eq!(off.ripples.track.is_some(), ripples, "{label}: off ripple");
+
+    let on = load(true);
+    assert_eq!(
+        on.setup.quake_hit, off.setup.quake_hit,
+        "{label}: the simulation's law moved"
+    );
+    assert!(on.ripples.track.is_none(), "{label}: on keeps the ripple");
+    let count = marked(&on);
+    println!(
+        "{label}: {count} of {} track and pad vertices lift",
+        on.track_model.vertices.len()
+    );
+    assert!(count > 1000, "{label}: only {count} vertices lift");
+    for livery in &on.liveries {
+        assert_eq!(marked_vertices(&livery.hull), 0, "{label}: hull marked");
+    }
+    let road: Vec<Vec3> = on
+        .track_model
+        .vertices
+        .iter()
+        .filter(|v| v.quake > 0.5)
+        .map(|v| Vec3::from_array(v.position))
+        .collect();
+    let race = race::Race::start(on.setup, on.view, on.modules);
+    the_simulation_does_not_notice(
+        label,
+        race::Race::start(off.setup, off.view, off.modules),
+        {
+            let again = load(true);
+            race::Race::start(again.setup, again.view, again.modules)
+        },
+    );
+    // The table names road batches: a mark on a batch placed wrongly in the model
+    // lands scenery far off the spline.
+    let off_road = road
+        .iter()
+        .step_by(7)
+        .filter(|p| {
+            let (_, sample, _) = race.core.sim.spline().nearest(**p).expect("a sample");
+            let width = sample.half_width_left.max(sample.half_width_right);
+            (**p - Vec3::from_array(sample.pos)).length() > width + 25.0
+        })
+        .count();
+    let sampled = road.len().div_ceil(7);
+    println!("{label}: {off_road} of {sampled} sampled marked vertices are off the road");
+    assert!(
+        off_road * 100 < sampled,
+        "{label}: {off_road} of {sampled} marked vertices are off the road"
+    );
+    a_quake_never_puts_the_camera_or_hull_under_the_road(label, race);
+}
+
+/// The same wave over the same race with the option off and on: equal state hashes and
+/// heights every tick, while the drawn hull of the one with it rides.
+fn the_simulation_does_not_notice(label: &str, mut off: race::Race, mut on: race::Race) {
+    for race in [&mut off, &mut on] {
+        for _ in 0..600 {
+            race.tick(&PlayerInputs::none());
+        }
+        let stats = race.core.sim.quake_stats().expect("a Quake");
+        let progress = race.core.sim.world.ships[0]
+            .standing
+            .progress
+            .expect("the player is on the course");
+        race.core.sim.world.quake = Some(oag_weapons::projectile::quake::Wave::launch(
+            1,
+            progress - BACK,
+            1.0,
+            &stats,
+        ));
+    }
+    let mut apart = 0.0f32;
+    for tick in 0..120 {
+        off.tick(&PlayerInputs::none());
+        on.tick(&PlayerInputs::none());
+        assert_eq!(
+            on.core.sim.state_hash(),
+            off.core.sim.state_hash(),
+            "{label}: tick {tick} state"
+        );
+        assert_eq!(
+            on.core.sim.world.ships[0].quake_lift.to_bits(),
+            off.core.sim.world.ships[0].quake_lift.to_bits(),
+            "{label}: tick {tick} height"
+        );
+        let drawn = |race: &race::Race| race.ship_model_matrix().w_axis.truncate();
+        apart = apart.max((drawn(&on) - drawn(&off)).length());
+    }
+    println!("{label}: the drawn hull rode {apart:.2} apart");
+    assert!(
+        apart > 8.0,
+        "{label}: the option moved the drawn hull {apart}"
+    );
+}
+
 /// How many of a model's vertices carry `GpuVertex::quake`.
 fn marked_vertices(model: &oag_mesh::mesh::Model) -> usize {
     model.vertices.iter().filter(|v| v.quake > 0.5).count()

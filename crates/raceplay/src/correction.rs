@@ -370,7 +370,7 @@ impl RaceView {
         }
         let model = shaken_model_matrix_of(&core.sim.world.ships[slot], self.hull_shake_of(slot))
             * Mat4::from_scale(Vec3::splat(self.hull_draw_factor));
-        let offset = self.correction[slot] + crate::weapons::wave_ride(core, slot);
+        let offset = self.correction[slot] + self.wave_ride(core, slot);
         match offset {
             offset if offset == Vec3::ZERO => model,
             offset => Mat4::from_translation(offset) * model,
