@@ -466,3 +466,58 @@ fn a_grant_flies_the_missile_icon_to_the_slot_and_widens_the_frame(
     assert_eq!(icon[..2], [101.5, 404.5], "the slot");
     assert_eq!(frame.expect("the frame stays")[2..], [110.0, 95.0]);
 }
+
+/// A paid award raises the disc's own `+N` line: the group's localised name and the value under
+/// `XP`, which rises toward it while `XP` still prints the tally of before, and takes the tally
+/// when the line arrives. Fails if the tally stops queueing lines, `Race` stops advancing them,
+/// the layout's travel is not handed over by `watch_laps`, or `AwardXP` stops drawing.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn a_paid_award_raises_the_authored_plus_line() {
+    let Some(source) = source() else { return };
+    let loaded = oag_raceplay::load_event(&options(&source), "2048 - Event 1").expect("it loads");
+    let progress = loaded
+        .campaign_2048_event
+        .clone()
+        .expect("the event carries progress");
+    let hud = loaded.hud;
+    let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+    race.watch_laps(&hud, None);
+    race.core.sim.arm_event_xp(&progress);
+    let context = hud.context().expect("the layout parses");
+    let drawn = |race: &oag_raceplay::Race| -> Vec<(String, f32)> {
+        oag_hud::draw_list(&context, &race.readout())
+            .hud_text
+            .iter()
+            .filter_map(|draw| match draw.unstretched() {
+                Draw::Text { text, y, .. } => Some((text.clone(), *y)),
+                _ => None,
+            })
+            .collect()
+    };
+    let line = |race: &oag_raceplay::Race| {
+        drawn(race)
+            .into_iter()
+            .find(|(text, _)| text.ends_with(" +30"))
+    };
+    let tick = |race: &mut oag_raceplay::Race, count: u32| {
+        for _ in 0..count {
+            race.tick(&oag_gameplay::PlayerInputs::none());
+        }
+    };
+
+    tick(&mut race, 2);
+    assert_eq!(line(&race), None, "nothing paid yet");
+    // Perfect lap, 30 in the race column, `group="agility"`.
+    race.core.sim.xp_tally_mut().expect("armed").award(5);
+    tick(&mut race, 2);
+    let (text, early) = line(&race).expect("the line is up");
+    assert_eq!(text, "AGILITY +30");
+    assert!(drawn(&race).iter().any(|(text, _)| text == "0"), "XP waits");
+    tick(&mut race, 8);
+    let (_, later) = line(&race).expect("still rising");
+    assert!(later < early, "it rises: {early} then {later}");
+    tick(&mut race, 60);
+    assert_eq!(line(&race), None, "it arrived");
+    assert!(drawn(&race).iter().any(|(text, _)| text == "30"), "XP 30");
+}
