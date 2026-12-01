@@ -209,8 +209,8 @@ pub fn load(options: &Options) -> Result<Loaded> {
         let mods_differ = sim.mods_differ.clone();
         // QUAKE LIFTS SHIPS is drawn only, so it dresses the view the race loaded. The view
         // phase takes the circuit's bytes with it, so they are copied only when asked.
-        let quake_fx = (options.quake_fx && !sim.setup.quake_hit.rides_wave())
-            .then(|| sim.track_blob.clone());
+        let quake_fx =
+            (options.quake_fx && !sim.setup.quake_hit.rides_wave()).then(|| sim.track_blob.clone());
         let mut loaded =
             load_view(sim, options).map_err(|e| ModsDiffer::over(e, mods_differ.as_deref()))?;
         if let Some(track_blob) = quake_fx {

@@ -42,7 +42,11 @@ mod tests {
 
     #[test]
     fn the_new_key_wins_over_a_stale_old_one() {
-        assert!(!loaded("[graphics]\nmodern_quake = true\nquake_fx = false\n").graphics.quake_fx);
+        assert!(
+            !loaded("[graphics]\nmodern_quake = true\nquake_fx = false\n")
+                .graphics
+                .quake_fx
+        );
         assert!(loaded("[graphics]\nquake_fx = true\n").graphics.quake_fx);
         assert!(!loaded("[graphics]\n").graphics.quake_fx);
     }
