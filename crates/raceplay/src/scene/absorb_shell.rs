@@ -28,9 +28,7 @@ impl Scene {
             .take(drawn)
             .filter_map(move |(slot, shell)| {
                 let shell = shell.as_ref()?;
-                if !race.core.sim.ship_active(slot)
-                    || race.view.hides_hull_of(&race.core, slot)
-                {
+                if !race.core.sim.ship_active(slot) || race.view.hides_hull_of(&race.core, slot) {
                     return None;
                 }
                 Some((slot, shell, race.absorb_shell_fader(slot)?))

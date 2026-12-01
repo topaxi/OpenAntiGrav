@@ -24,6 +24,9 @@
 //!   ([`crate::roll::display_rotation`]).
 //! - **The field is `<BackwardCamera fov>`** plus the same speed widen the other
 //!   rigs take; the caller adds that.
+//!
+//! HD, Omega and 2048 use this law too, **inherited, chosen, not measured**: their
+//! own backward rig was not located (`look-back.md`, "Other titles").
 
 use oag_core::math::{Mat4, Vec3, camera};
 

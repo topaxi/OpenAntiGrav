@@ -479,8 +479,8 @@ impl RaceView {
         } else {
             self.chase_far.fov
         };
-        let degrees = (authored + SPEED_FOV_GAIN_DEG * speed)
-            .clamp(FOV_GUARD_DEG.0, FOV_GUARD_DEG.1);
+        let degrees =
+            (authored + SPEED_FOV_GAIN_DEG * speed).clamp(FOV_GUARD_DEG.0, FOV_GUARD_DEG.1);
         let authored = setting.apply(degrees.to_radians());
         // The player's order and its zero case (`finish_vertical_fov`).
         let kick = self.viewpoints.cams[slot].map_or(0.0, |cam| cam.boost_kick);

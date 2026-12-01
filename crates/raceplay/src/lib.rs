@@ -300,10 +300,10 @@ pub mod player_step;
 #[cfg(feature = "view")]
 mod player_tags;
 #[cfg(feature = "view")]
-mod rear_markers;
-#[cfg(feature = "view")]
 mod portal_view;
 pub mod race_mods;
+#[cfg(feature = "view")]
+mod rear_markers;
 mod reconcile;
 pub mod replay;
 #[cfg(feature = "view")]

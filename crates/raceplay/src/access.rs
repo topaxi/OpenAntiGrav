@@ -361,8 +361,10 @@ impl Race {
     /// grid is ignored.
     pub fn set_seat_look_back(&mut self, slot: usize, held: bool) {
         let view = &mut *self.view;
-        let (Some(flag), Some(cuts)) = (view.look_back.get_mut(slot), view.look_back_cuts.get_mut(slot))
-        else {
+        let (Some(flag), Some(cuts)) = (
+            view.look_back.get_mut(slot),
+            view.look_back_cuts.get_mut(slot),
+        ) else {
             return;
         };
         if *flag != held {

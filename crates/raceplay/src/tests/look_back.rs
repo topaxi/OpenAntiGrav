@@ -162,7 +162,11 @@ fn a_seats_look_back_turns_its_own_view_and_no_other() {
     race.set_seat_look_back(1, true);
     assert!(race.looks_back_from(1));
     assert!(!race.looks_back_from(0));
-    assert_eq!(race.view.view(&race.core), player, "the player's view moved");
+    assert_eq!(
+        race.view.view(&race.core),
+        player,
+        "the player's view moved"
+    );
     assert!(race.view.draws_own_ship(&race.core));
 
     race.view.set_viewpoint(&race.core, 1);

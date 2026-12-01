@@ -164,20 +164,43 @@ own), with `OPT_CTRL_LBACK` in its options:
 
 | Title | Status update | Held byte | Refusal | Hull | HUD while looking back |
 | --- | --- | --- | --- | --- | --- |
-| HD/Fury | `PlayerStatus_Update` `0x000cb928` (72, [autopilot.md](../ps3-hdfury-eu/autopilot.md)) | controller `+0x69` | `+0x34 & 2` | `+0x5f43 = 1`, two nodes' bit 4 cleared | kept; `Hud_SetLookBackLayer_q` `0x0008fb18` |
-| Omega | `FUN_012e5470` | controller `+0xa5` | `0x01a16a68` `+0x60 & 2` | `+0x648b = 0x0101`, two nodes' bit 4 cleared | kept; `Hud_ShowLookBackLayer` `0x01276d20` |
-| 2048 (v1.04) | `Player_UpdateHudData` `0x811b2674` | controller `+0x69` | `0x8152032c` `+0x30 & 2` | `+0x55e7 = +0x55e8 = 1`, two nodes' bit 4 cleared | kept; `FUN_8115e04a(hud, 1)` |
+| HD/Fury | `PlayerStatus_Update` `0x000cb928` (72, [autopilot.md](../ps3-hdfury-eu/autopilot.md)) | controller `+0x69` | `+0x34 & 2` | `+0x5f43 = 1`, two nodes' bit 4 cleared | `ForwardHUD` off, `ReverseHUD` on: `Hud_SetLookBackLayer_q` `0x0008fb18` |
+| Omega | `FUN_012e5470` | controller `+0xa5` | `0x01a16a68` `+0x60 & 2` | `+0x648b = 0x0101`, two nodes' bit 4 cleared | `ForwardHUD` off, `ReverseHUD` on: `Hud_ShowLookBackLayer` `0x01276d20` |
+| 2048 (v1.04) | `Player_UpdateHudData` `0x811b2674` | controller `+0x69` | `0x8152032c` `+0x30 & 2` | `+0x55e7 = +0x55e8 = 1`, two nodes' bit 4 cleared | `ForwardHUD` off, `ReverseHUD` on: `FUN_8115e04a(hud, 1)` |
 
 **The HUD differs.** Where Pulse and Pure clear the HUD's visible bit, the HD-family titles
-leave the HUD up and call a per-player HUD function with `1`. Omega's
-(`0x01276d20`, read in full) sets `hud+0xac4`, hides the group at `hud+0x868`, shows the
-group at `hud+0x870`, and for every craft **behind** the player on the circuit (progress
-difference of the other sign) projects its position to the screen and draws a marker with
-its distance as `"NNN M"` text, faded by distance (`alpha = 1 - min(d * 0.0013333, 1)`) and
-a team badge 19.2/16 units off it. HD's `0x0008fb18` swaps the same two groups
-(`+0x4ec`/`+0x4f0`) through `FUN_0008bef0`. So HD's look-back keeps the HUD and adds a
-rear-view opponent layer. **Not wired**: ours keeps the HD-family HUD up
-(`oag_title::RaceDefaults::look_back_hides_hud` is `false` there) and draws no rear layer.
+keep the HUD drawing and call a per-player HUD function with `1`. Omega's (`0x01276d20`,
+read in full) sets `hud+0xac4`, hides the group at `hud+0x868` and shows the one at
+`hud+0x870`. Its HUD bind (`FUN_0126c020`, `0x0126c102`/`0x0126c18a`) fills those two from
+`"HUD->ForwardHUD"` and `"HUD->ReverseHUD"`: `ForwardHUD` wraps every ordinary widget of a
+mode's HUD ([hd-hud.md](../../../formats/hd-hud.md)) and `ReverseHUD` is
+`HUD_reverse_view.xml`, eight rows of `ReverseShipPos<i>` (a 130x67 box),
+`ReverseShipPosDistance<i>` (`HUDSmall`, right and bottom aligned) and
+`ReverseShipPosWeapon<i>` (a 74x67 icon). So the ordinary HUD goes on every title; the HD
+family shows the rear layer in its place. For each craft `i` the function:
+
+```c
+hide(ReverseShipPos[i]);
+if (craft[i] != viewer) {
+    gap = craft[i].lap_distance - viewer.lap_distance, wrapped into half a lap either side;
+    // no progress on either: gap = a whole lap (never behind)
+    if (reverse_track ? gap > 0 : gap < 0) {                 // behind on the circuit
+        (x, y, d) = project(craft[i].position);              // FUN_01272b20, d the distance
+        if (x != 0 && y != 0) {
+            a = 1 - min(d * 0.0013333, 1);                   // gone at 750
+            box  at (x, y - box.height), colour (1, 1, 1, a), shown;
+            text "<d as integer> M" at (x + box.width, y - box.height), colour a;
+            icon at (x - 19.2, y - box.height + 16), colour a, shown iff craft[i] holds a weapon;
+        }
+    }
+}
+hide(ForwardHUD); show(ReverseHUD);
+```
+
+HD's `0x0008fb18` swaps the same two groups (`+0x4ec`/`+0x4f0`) through `FUN_0008bef0`; 2048's
+`0x8115e04a` is called at the same point. Confidence **80** for the layer and its law (one
+function read in full, the widgets named by the disc's own XML), **60** for the text's
+placement (the label's fields `+0x114`/`+0x118` read as absolute).
 
 **The button on the HD family.** Omega's `PlayerInput_Update` sets the held byte from the
 player's binding slot at `+0x5c` of a `0x144`-byte per-player table (the virtual `+0x58`
@@ -190,8 +213,9 @@ read; ours binds TRIANGLE on every title. 2048 and Omega also carry a `-lookback
 and the team files author `<BackwardCamera>`; the function that poses the backward tripod was
 not located in any of the three (the PPC TOC trap on HD). On Omega the `<BackwardCamera>`
 parser (`FUN_012d8e30`, branch `0x012df9ee`) stores four floats at stats `+0x20`, `+0x24`,
-`+0x28`, `+0x2c`; their reader was not traced. Ours poses it with the PSP law on every title,
-**inherited, not read** there.
+`+0x28`, `+0x2c`; their reader was not traced. Ours poses it with the PSP law on every title:
+**inherited, chosen, not measured** there (the maintainer's call, 2026-12-01). The read's
+start point is that parser.
 
 ## Ours
 
@@ -201,15 +225,22 @@ parser (`FUN_012d8e30`, branch `0x012df9ee`) stores four floats at stats `+0x20`
   player's craft not finished. Each press and release counts in `camera_cuts`, so the
   between-ticks blend, the motion blur and a temporal upscaler cut instead of sweeping.
 - `oag_raceplay::load::cameras` reads `<BackwardCamera>` and prints it in the load report.
-- `oag_title::RaceDefaults::look_back_hides_hud`: Pulse and Pure `true`, HD, Omega and
-  2048 `false`.
+- `oag_title::RaceDefaults::look_back_hides_hud`: Pulse and Pure `true` (no HUD at all), HD,
+  Omega and 2048 `false` (the HUD draws, swapped to its look-back layer).
+- `oag_hud::reverse_view`: the look-back HUD. A view's `Readout::looking_back` draws only
+  its `rear_markers` from the layout's `ReverseShipPos*` widgets, so a layout without them
+  (Pulse, Pure, a split view of either) draws nothing. `oag_raceplay`'s `rear_markers`
+  projects every active craft behind on the lap through the view's own look-back camera.
+- **Each seat of a split screen looks back on its own view** (`Race::set_seat_look_back`,
+  `RaceView::seat_looking_back`), as the HD family selects each seat's
+  `local player%d backward tripod`: its own camera, its own hull, its own HUD, its own cuts.
+  `oag-game` feeds each local seat's own snapshot; a networked race feeds the player's seat.
 - `oag-game` reads TRIANGLE held each frame (`session::frame`), refuses it in photo mode, a
   demo and a benchmark; `--look-back` holds it for a headless `--screenshot`.
 - The CONTROLS page has a LOOK BACK binding row (`assets/ui/menu.toml`, `OAG_CONTROLS_LOOK_BACK`).
 
-Chosen, not measured: the split-screen extra views do not look back (the original's seat
-selects its own `local player%d backward tripod` on the HD family; ours wires the primary
-view); the Quake lift the rig reads is this tick's where the original's is the previous
+Chosen, not measured: an extra seat looking back drops its own shield shell and draws no
+cockpit sphere; the Quake lift the rig reads is this tick's where the original's is the previous
 frame's, as the cockpit's.
 
 ## Names
@@ -254,5 +285,7 @@ HD/Fury (PS3 EU), recorded in `ps3-hdfury-eu/names.tsv`:
   against `<BackwardCamera fov> + 0.075 * forward speed`, (3) break at `0x0883fa7c` and read
   the eye at `a1` against `shipPos - fwd * length + up * 5`. That would take the rig from
   88 (static, two binaries) to measured.
-- The HD-family rear-view layer (opponent markers with distances): read, not wired.
-- The HD-family backward rig's own update: not located.
+- The HD-family backward rig's own update: not located; ours inherits the PSP law.
+- The reverse-track flag the marker test reads (`hud->+0x78->+0x54` on Omega): ours takes the
+  forward case on every circuit.
+- The look-back layer's art and placement against a frame of the running HD: not compared.
