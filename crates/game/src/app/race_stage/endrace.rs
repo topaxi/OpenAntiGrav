@@ -854,13 +854,11 @@ pub(crate) fn zone_results(
 pub(crate) use crate::unlock::to_campaign_medal;
 
 /// What this race's own outcome feeds `loyalty_award` - one field per term
-/// `Race_ComputeLoyaltyAward` reads. Two of the seven are always `0`/`false`
-/// because this project keeps no running tally for them: `perfect_laps` (no
-/// per-lap "was this one perfect" accumulator exists past the disc's own
-/// unread `perfectlap{n}` flag direction - see
-/// `docs/formats/endrace-screens.md`) and `perfect_zones` (`oag_race::state::Outcome::perfect_zone`
-/// is a per-tick event, not a running count, and `crates/race` is outside
-/// this lane). `suggested_ship` is always `false` - `docs/ui/campaign-screens.md`'s
+/// `Race_ComputeLoyaltyAward` reads. `perfect_laps` and `perfect_zones` are
+/// filled for a Zone run only, from `RaceState::perfect_laps` and
+/// `RunStats::perfect_zones`; outside Zone no per-lap "was this one perfect"
+/// accumulator feeds them yet (`docs/formats/endrace-screens.md`), so they are
+/// `0`. `suggested_ship` is always `false` - `docs/ui/campaign-screens.md`'s
 /// own "Not launched from a cell: the AI difficulty curve" already records
 /// that this project implements no per-cell suggested-ship mechanism at all.
 #[derive(Debug, Clone, Copy)]

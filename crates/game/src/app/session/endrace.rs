@@ -161,15 +161,29 @@ impl Session {
         let runs_on_after_the_end = stage.race.core.runs_on_after_the_end();
 
         // `Race_ComputeLoyaltyAward`'s own inputs - see `LoyaltyInputs`'s own
-        // doc for why `perfect_laps`/`perfect_zones`/`suggested_ship` are
-        // always `0`/`false` and `difficulty` always `None` in this build.
+        // doc for why `perfect_laps`/`perfect_zones` are `0` outside Zone,
+        // `suggested_ship` is `false` and `difficulty` is `None` in this build.
+        let zone_race = stage.race.core.sim.world.primary_race();
+        // A Zone run's lap and perfect-zone terms are its own tallies: the results block
+        // `Race_ComputeLoyaltyAward` reads (`+0x1140`, `+0x1144`, `+0x1138`) is copied from
+        // `Zone_Update`'s `+0x1a14`, `+0x1a16` and `+0x1a12`
+        // (`docs/ghidra/functions/psp-pulse-usa/endrace-screens.md`).
+        let (loyalty_laps, perfect_laps, perfect_zones) = if mode == oag_race::Mode::Zone {
+            (
+                u32::from(zone_race.laps_cleared),
+                u32::from(zone_race.perfect_laps),
+                stage.race.core.run_stats().perfect_zones,
+            )
+        } else {
+            (laps_flown, 0, 0)
+        };
         let award = loyalty_award(LoyaltyInputs {
             mode,
-            laps: laps_flown,
-            perfect_laps: 0,
+            laps: loyalty_laps,
+            perfect_laps,
             kills: standing.kills,
-            zones: u32::from(stage.race.core.sim.world.primary_race().zone),
-            perfect_zones: 0,
+            zones: u32::from(zone_race.zone),
+            perfect_zones,
             difficulty: None,
             suggested_ship: false,
         });
