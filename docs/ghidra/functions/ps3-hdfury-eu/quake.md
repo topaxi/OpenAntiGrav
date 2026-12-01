@@ -115,6 +115,17 @@ frames read at the HUD clock, the wave leaving a craft that stands on the grid.
 
 ## What this project draws now
 
+- **The ride** (2026-12-01): `oag_title::weapons::QuakeHit::WaveRise` is the law above.
+  `oag_weapons::projectile::quake::rise_lift` keeps `Ship::quake_lift` as `offset`'s length, the
+  hit reads it after the tick's fall, and the drawn hull, both chase rigs, the extra split-screen
+  views and the cockpit eye are moved by it along the craft's up. The road and fire sit on the
+  same line, the launch lead ahead of the wave. Ground truth, over every tick of a wave from 150
+  units back:
+  [`quake_orientation_ground_truth.rs`](../../../../crates/raceplay/tests/quake_orientation_ground_truth.rs)
+  (eye at least 1.5 and hull origin at least 0.9 above the lifted road; before, `-3.4` and `-6.7`).
+  **Ours differs:** `d` is course distance with no test of the road's width; **the hull stays
+  drawn** at the top of the lift, where the original stops drawing it.
+
 - **The fire** - `WO_QUAKE`, HD's own file (`DATA02.PSARC:/data/psys/wo_quake.pob`, five emitters:
   `WO_QUAKE`, `molten_debris_colliding`, `debris`, `FIRE_STREAKS`, `SPARKS`), is played with the
   **emitter extent law** Pulse's line emitter has (`oag_title::Effects::extents`, HD lists
@@ -157,10 +168,146 @@ frames read at the HUD clock, the wave leaving a craft that stands on the grid.
   whose span table `oag_vex::quake::spans` cannot read: it is big-endian (`quake span records ends
   at 57985050080 but the file is 3066400 bytes` on Talon's Junction). Whether that CPU write also
   reaches what the RSX draws, in addition to the shader, is unmeasured.
-- **The launch lead.** `Quake_Init` arms the spans `15.0` ahead; the shader's points are placed at
-  the wave itself here, which a matched pair at the very first ticks has not tested.
+- **The launch lead.** `Quake_Init` arms the spans `15.0` ahead, and the shader's points are now
+  placed that far ahead of the wave here too.
+- **Our road wave still trails the original's.** The midpoint of our `quake_wave` edge points sat
+  18 to 34 units behind the original's `StaticQuake` registers at the same age; adding the launch
+  lead (2026-12-01) closes 15 of that. The rest is not matched span for span.
 - **The same ship and circuit.** The original film is the Fury campaign's first event (a dark delta
   hull no team here matches); ours is the default Assegai. The wave, not the craft, is compared.
+
+## The lift's law (2026-12-01)
+
+Read off `EBOOT.elf` with `llvm-objdump`, TOC constants resolved with `scripts/ps3-toc.py`, and
+matched to the memory reads of the next section. Lane `hd-quake-camera`.
+
+| Address | Name | Confidence | What it does |
+| --- | --- | ---: | --- |
+| `0x002d2590` | `Quake_ProximityToCraft` | 85 | Finds the craft by its index and hands its track cursor to `0x002d2068`; `0.0` when there is no craft. Pulse's function of the same name. |
+| `0x002d2068` | `Quake_SpanIntensityAt` | 85 | The raw height at a craft: `amp * (1 - (d / 50)^2)` for a craft `d < 50` from the line across the road at the wave and between that line's ends, else `0`. `amp` is `g_quake + 0x380`; `50.0` at `0x008b3c54`, `0.02` at `0x008b3cc4`. |
+| `0x002d17d8` | `Quake_CurrentAmplitude` | 85 | The amplitude at `g_quake`'s age, `0.0` with no wave armed. |
+
+`Ship_UpdateEntity` (`0x000eadb8`) runs the rest for every craft that is not in state 6 and has a
+hull (`0x000eb91c`..`0x000eba50`, `0x000ed0dc`..`0x000ed12c`). `y` is `ship + 0x6a74`:
+
+```text
+raw = Quake_ProximityToCraft(ship index)
+if raw != 0:  y = clamp(y + raw, 0, Quake_CurrentAmplitude())
+offset = normalize(*(ship + 0x62a0)) * y        ; ship + 0x6a20, the craft's up (ship-lean.md)
+if y != 0:    y = clamp(y - 30.0 * dt, 0, Quake_CurrentAmplitude())     ; 30.0 at 0x008a8c7c
+if y > 0.1 and craft is not the shooter:          ; 0.1 at 0x008a8abc
+    shielded (slot + 0x200 bit 0x10): clear the latch
+    else, on the latch's rising edge: slowdown, damage, hit cue (0x000ed1a8)
+else: clear the latch (ship + 0x6a64 bit 0x40)
+```
+
+- **Confidence 90** for the height law. The first nonzero value read live, `2.534`, is
+  `11.91 * (1 - (44.36 / 50)^2)`, and the craft stood 44.35 from the registers' midpoint in the
+  same frame; the next, `6.422`, is `2.034 + 4.388`; the fall is `0.5` a tick.
+- **The same value gates the hit** (85, static; the shield drops on the tick the value appears in
+  both hit runs). It is Pulse's gate, latch and shield rule over a different height.
+- **Who is moved by `offset`**: the drawn hull's matrix (`0x000ebc94`), both external rigs' eye
+  and look-at (`Ship_UpdateCameraRigs`, `0x000d84d8`, `0x000d87f4`) (90, read and measured), and
+  the two other rig updates called beside it, `0x000d4310` and `0x000d6340` (70, read; neither
+  is named, and no internal or look-back view was watched live).
+- **The simulated body is not moved**: no store to the rigid body in the block.
+
+## The camera and the drawn hull ride the wave; the body does not (2026-12-01)
+
+Lane `hd-quake-camera`, from a report from play on this port: during a Quake hit the camera ends up
+under the road and sees through the track. RPCS3, `hd-racebox-talons-venom-weapons-grid-rpcs3-20574`
+(Talon's Junction, Venom, Feisar, Far view), `scripts/rpcs3-hd-quake-ride.py`: the player fires its
+own Quake from the grid at `(-132.28, -49.60, -175.29)` and is put, at rest, 165 units ahead at
+`(32.55, -49.72, -181.39)`, a pose settled there beforehand; the game is then stepped one lap-clock
+tick at a time. In the first set **the player is the shooter, so no hit, damage or slowdown
+lands**; a second set has a rival fire from the grid ("A rival's hit" below). Three runs (eye and hull clearances agree to 0.05 units on the frames both drew; the lift's
+onset and release differ by up to one tick) and one control with no Quake (eye stays 6.95 to 7.00
+above the floor).
+
+Written before the capture: the claim "the original stays above the road while ours goes under" is
+false if the original's eye also goes below the lifted road.
+
+Per frame the eye, the drawn hull's world matrix (register 259) and the road's four `StaticQuake`
+registers were read from the **same** command ring, and the lift evaluated with the program above.
+Only every second stepped frame walks the whole ring (the others stop at 27 draws), and the ring
+holds the state one stepped tick or two behind memory. The floor under each point is this
+project's collision for Talon's Junction (`-53.74`; the craft rests 4.02 above it, ours 4.00).
+
+### Memory: `ship + 0x6a24`
+
+The vertical part of `offset` above, as it was first read live (the grid is level, so it equals
+`y` before the tick's fall). Ages are `g_quake + 0x140`:
+
+| age (s) | `+0x6a24` run 1 | amplitude(age) |
+| ---: | ---: | ---: |
+| 0.317 | 0.00 (run 2: 0.45) | 11.96 |
+| 0.35 | 6.42 | 11.87 |
+| 0.38 | 11.79 | 11.79 |
+| 0.38 to 0.65 | the amplitude, flat | 11.8 to 11.1 |
+| 0.72 | 9.10 | 10.94 |
+| 0.85 | 5.11 | 10.60 |
+| 1.02 | 0.11, then 0 | 10.17 |
+
+It rises to the amplitude in about three ticks, holds it, and falls **linearly, 0.5 a tick (30
+units/s)**. This is not Pulse's law (`h += (raw - h) * 8 dt`, a ratio of 0.867 a tick on the way
+down). No kick: the body's position (`+0x200` of the rigid body) holds `-49.72` through the whole wave (90, three runs).
+
+### What the drawn frame does
+
+- **The chase eye rises** by the field, with a small spring lag: 7.0 above the floor at rest, 18.5
+  at the peak. Its clearance over the lifted road at its own `x, z` is **never below zero**; the
+  minimum is `+0.71` to `+0.72` at age 0.35, as the wave reaches it (90, three runs). At that moment the
+  presented frames still show the road's near edge cut open along the bottom of the screen (two
+  frames), so the original has a brief see-through of its own at the leading edge.
+- **The drawn hull is lifted** by the field (hull `y` = body `y` + `+0x6a24`, to 0.09). On the
+  frames that draw it, its origin never goes under the lifted road, but the minimum is `+0.04`
+  against 4.02 at rest (age 0.35), so there the road does cut through the hull's underside.
+- **The hull is not drawn at the top of the lift** (ages about 0.42 to 0.72): no world matrix for
+  the player's craft appears in the ring, the draw count falls from about 900 to about 760, and the
+  screenshots show no craft (three runs, 90 that it is not drawn). Why is **unread**; it is not
+  in the lift's block, and a cull against the unlifted body's bounds is a guess (40).
+
+So in HD the craft **rides** the wave on screen (hull and camera), while the simulated body does not.
+
+### Ours before the wiring, at the same place
+
+The same circuit and ship with our craft settled at `(32.55, -49.72, -181.42)`, the wave launched
+from the grid with the player as shooter, heights from the registers `Race::quake_wave` feeds the
+shader. Chase eye and body never rise (`quake_lift` reaches only the cockpit rig).
+
+| view | eye below the drawn road | craft body below it |
+| --- | --- | --- |
+| Far | 3.84 units, 14 ticks (ages 0.46 to 0.68) | 6.73 units, 20 ticks |
+| Close | 4.02 units, 14 ticks | the same |
+| Internal | 1.82 units, 14 ticks (the eye rises by `h`, at most 7.15, against a lift of up to 12) | the same |
+
+With a rival's wave (damage lands, craft on the grid, arriving from 60, 150 and 300 units back)
+ours reads the same: eye 0.8 to 3.6 units under, body 5.3 to 7.1 under. Headless `oag-game`
+frames of that setup (grid, a wave from 150 units back) show the underside of the track and the
+clear colour below it, chase and cockpit alike. **The claim is true on the chase view**: ours puts
+the eye under the road, the original keeps it above.
+
+### A rival's hit
+
+`--shooter rival`: a rival is put at the player's grid pose and its slot's Quake state and fire bit
+are written, so the wave leaves from the same point and hits the player. Two runs, agreeing within a
+tick (90 for the hit and the sink):
+
+- Shield `140` to `125` at age about 0.33; the **body sinks** from `-49.72` to `-51.13`, deepest at
+  age about 0.67 (the slowdown's hover sink).
+- `+0x6a24` follows the same rise, hold and fall as under the player's own wave.
+- The eye's clearance is least at age 0.32 to 0.33, before the lift has moved: `+0.28` and `+0.30`.
+  It never goes below the road. The road lift here is the first set's registers matched by wave age
+  (80): these boots' rings walk only 27 draws, so the road registers and the hull draw were not
+  read, and whether the hull is drawn at the top of the lift under a hit is unmeasured.
+
+### Not measured
+
+- **The internal view on the original.** SELECT does not cycle the view in a race, and writing the
+  player's camera mode and the profile's `OPT_FAR` string in memory hid the hull but left the eye on
+  the chase rig.
+- **The drawn hull under a rival's hit.**
+- **Why the hull is not drawn at the top of the lift.**
 
 ## Cross-title
 
@@ -172,5 +319,11 @@ frames read at the HUD clock, the wave leaving a craft that stands on the grid.
   lists no `Effects::extents`.
 - **2048: checked, applies, not wired.** The Vita executable names `wo.VBE.StaticQuake` 547 times
   (one per material variant), the same vertex class under another prefix.
+- **The ride on Omega and 2048: checked, applies, not wired** (2026-12-01). Both originals ship
+  the lifting vertex program (the two bullets above), but ours lifts neither road: only the PS3
+  builder (`oag_mesh::mesh::rcs`) fills `material_quake`, and `rcs/psp2.rs` writes `quake: 0.0`.
+  A temporary print in `material_setup` fired for HD (99 of Talon's Junction's 442 materials
+  flagged) and never for a 2048 or an Omega race. Their per-craft law is **unread** in either
+  executable. Both stay on Pulse's law: a riding hull over a flat road would be a hop.
 - **Pulse and Pure**: unchanged; Pulse moves its road on the CPU
   (`oag_render::ripple`), Pure has no road lift.
