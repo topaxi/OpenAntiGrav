@@ -14,7 +14,10 @@ largest magnitude over its glyphs and the pairs.
 
 The held-pickup box, from two pairs made by `psp-pure-pair.py --hold ID` and `--hold 0` of one state. On each side the box
 is the bounding box of the pixels the pickup changed (`|held - control|`, so scenery and camera cancel), and the glyph box
-that of the changed pixels with a saturated colour; `(x, y, w, h)` on the 480x272 grid, delta ours less theirs.
+that of the changed pixels with a saturated colour (`--glyph white`: every channel near white, a title whose icon is white
+on a tinted backdrop; `--connected`: the box is the largest connected component of the changed pixels, and the glyph is
+looked for inside it); `(x, y, w, h)` on the frame's own grid, delta ours less theirs. `--window X0,Y0,X1,Y1` sets where the box can be
+(default Pure's top middle).
 """
 
 import math
@@ -159,25 +162,66 @@ def offset(theirs, ours, window):
 PICKUP_WINDOW = (180, 0, 300, 64)
 #: A saturated pixel's `max - min` channel, over the glyph's own colours' and under the grey grid's and the sky's.
 GLYPH_CHROMA = 100.0
+#: A white icon's pixels: every channel above this (the tinted translucent backdrop stays under it).
+WHITE_FLOOR = 240.0
 
 
-def bounding_box(mask):
+def bounding_box(mask, window):
     ys, xs = np.nonzero(mask)
     if not len(xs):
         return None
-    x0, y0 = PICKUP_WINDOW[0] + int(xs.min()), PICKUP_WINDOW[1] + int(ys.min())
+    x0, y0 = window[0] + int(xs.min()), window[1] + int(ys.min())
     return (x0, y0, int(xs.max() - xs.min()) + 1, int(ys.max() - ys.min()) + 1)
 
 
-def pickup(held, control):
-    x0, y0, x1, y1 = PICKUP_WINDOW
+def largest_component(mask):
+    """The largest 8-connected component of `mask`: the backdrop, without a stray animated pixel elsewhere in the window."""
+    seen = np.zeros_like(mask)
+    best = []
+    for start in zip(*np.nonzero(mask)):
+        if seen[start]:
+            continue
+        seen[start] = True
+        stack, found = [start], []
+        while stack:
+            y, x = stack.pop()
+            found.append((y, x))
+            for v in range(max(y - 1, 0), min(y + 2, mask.shape[0])):
+                for u in range(max(x - 1, 0), min(x + 2, mask.shape[1])):
+                    if mask[v, u] and not seen[v, u]:
+                        seen[v, u] = True
+                        stack.append((v, u))
+        if len(found) > len(best):
+            best = found
+    out = np.zeros_like(mask)
+    for at in best:
+        out[at] = True
+    return out
+
+
+def pickup(held, control, window=PICKUP_WINDOW, glyph="saturated", connected=False):
+    """`glyph`: "saturated" for Pure's coloured glyph, "white" for a white icon on a tinted backdrop (Pulse, HD)."""
+    x0, y0, x1, y1 = window
     for threshold in (8, 24):
         found = {}
         for side in ("theirs", "ours"):
             a = picture(held / (side + ".png"))[y0:y1, x0:x1]
             changed = np.abs(a - picture(control / (side + ".png"))[y0:y1, x0:x1]).max(axis=2) > threshold
-            saturated = a.max(axis=2) - a.min(axis=2) > GLYPH_CHROMA
-            found[side] = (bounding_box(changed), bounding_box(changed & saturated))
+            if glyph == "white":
+                inked = a.min(axis=2) > WHITE_FLOOR
+            else:
+                inked = a.max(axis=2) - a.min(axis=2) > GLYPH_CHROMA
+            ys, xs = np.nonzero(changed)
+            if len(xs) and (xs.min() == 0 or ys.min() == 0 or xs.max() == x1 - x0 - 1 or ys.max() == y1 - y0 - 1):
+                print("note: %s changed pixels touch the window's edge at threshold %d" % (side, threshold))
+            if connected:
+                changed = largest_component(changed)
+                box = bounding_box(changed, (0, 0))
+                if box is not None:
+                    within = np.zeros_like(changed)
+                    within[box[1]:box[1] + box[3], box[0]:box[0] + box[2]] = True
+                    inked = inked & within
+            found[side] = (bounding_box(changed, window), bounding_box(changed & inked, window))
         for index, label in enumerate(("box", "glyph")):
             theirs, ours = found["theirs"][index], found["ours"][index]
             delta = None if theirs is None or ours is None else tuple(o - t for t, o in zip(theirs, ours))
@@ -185,8 +229,11 @@ def pickup(held, control):
 
 
 def main():
-    if len(sys.argv) == 4 and sys.argv[1] == "--pickup":
-        pickup(Path(sys.argv[2]), Path(sys.argv[3]))
+    if len(sys.argv) >= 4 and sys.argv[1] == "--pickup":
+        rest = [a for a in sys.argv[4:] if a != "--connected"]
+        extra = dict(zip(rest[::2], rest[1::2]))
+        window = tuple(int(v) for v in extra["--window"].split(",")) if "--window" in extra else PICKUP_WINDOW
+        pickup(Path(sys.argv[2]), Path(sys.argv[3]), window, extra.get("--glyph", "saturated"), "--connected" in sys.argv)
         return
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if len(args) != 2:
