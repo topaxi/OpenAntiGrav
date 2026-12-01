@@ -258,7 +258,9 @@ fn laser_rail_caps(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &st
         );
         // The glow reads the second UV set, not the first.
         assert!(
-            vertices.iter().any(|v| v.texcoord2 != v.texcoord),
+            vertices
+                .iter()
+                .any(|v| v.texcoord2 != [0.0; 2] && v.texcoord2 != v.texcoord),
             "slot {slot} carries its second set"
         );
         assert!(
