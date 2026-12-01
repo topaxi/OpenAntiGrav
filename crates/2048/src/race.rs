@@ -70,8 +70,8 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     countdown_voice: Some(COUNTDOWN_VOICE),
     // Not read on 2048's executable (`docs/ghidra/functions/ps3-hdfury-eu/hud-start-gate.md`,
     // "Omega and 2048").
-    // The look-back hands the HUD a layer of its own and leaves it up
-    // (`docs/ghidra/functions/psp-pulse-usa/look-back.md`, "Other titles").
+    // The HUD keeps drawing while looking back, swapped to its look-back layer
+    // (`oag_hud::reverse_view`; `docs/ghidra/functions/psp-pulse-usa/look-back.md`, "Other titles").
     look_back_hides_hud: oag_title::pre_race::Sourced::measured(false),
     hud_waits_for_go: oag_title::pre_race::Sourced::inherited(
         &["zone"],

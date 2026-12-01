@@ -91,19 +91,33 @@ pub fn frame(cx: &Context<'_>, readout: &Readout) -> Frame {
         let top = y - height;
         let placed = Sprite {
             rect: [x, top, width, height],
-            color: [boxed.color[0], boxed.color[1], boxed.color[2], boxed.color[3] * alpha],
+            color: [
+                boxed.color[0],
+                boxed.color[1],
+                boxed.color[2],
+                boxed.color[3] * alpha,
+            ],
             ..boxed.clone()
         };
-        frame.sprites.extend(crate::draw::sprite_draw(&placed, cx.sheet));
+        frame
+            .sprites
+            .extend(crate::draw::sprite_draw(&placed, cx.sheet));
         if marker.armed
             && let Some(icon) = sprite_named(cx, &format!("ReverseShipPosWeapon{}", marker.slot))
         {
             let placed = Sprite {
                 rect: [x + WEAPON_DX, top + WEAPON_DY, icon.rect[2], icon.rect[3]],
-                color: [icon.color[0], icon.color[1], icon.color[2], icon.color[3] * alpha],
+                color: [
+                    icon.color[0],
+                    icon.color[1],
+                    icon.color[2],
+                    icon.color[3] * alpha,
+                ],
                 ..icon.clone()
             };
-            frame.sprites.extend(crate::draw::sprite_draw(&placed, cx.sheet));
+            frame
+                .sprites
+                .extend(crate::draw::sprite_draw(&placed, cx.sheet));
         }
         let name = format!("ReverseShipPosDistance{}", marker.slot);
         let Some(label) = cx.layout.labels.iter().find(|label| label.name == name) else {
@@ -122,7 +136,12 @@ pub fn frame(cx: &Context<'_>, readout: &Readout) -> Frame {
             crate::Font::Skin => cx.skin_line_height,
             crate::Font::Hud => cx.hud_line_height,
         };
-        let color = [label.color[0], label.color[1], label.color[2], label.color[3] * alpha];
+        let color = [
+            label.color[0],
+            label.color[1],
+            label.color[2],
+            label.color[3] * alpha,
+        ];
         let mut border = crate::draw::outline_colour(cx, label.border.unwrap_or(cx.default_border));
         border[3] *= alpha;
         let draw = Draw::Text {

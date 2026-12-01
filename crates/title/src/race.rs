@@ -295,8 +295,9 @@ pub struct RaceDefaults {
     pub hud_waits_for_go: crate::pre_race::Sourced<&'static [&'static str]>,
     /// Whether holding the look-back button takes the whole HUD off the screen. Pulse's and
     /// Pure's `PlayerStatus_Update` clear the HUD's visible bit while the backward rig is
-    /// live; HD's, Omega's and 2048's leave the HUD up and switch it to a look-back layer
-    /// instead (`docs/ghidra/functions/psp-pulse-usa/look-back.md`).
+    /// live; HD's, Omega's and 2048's keep the HUD drawing and swap its `ForwardHUD` group
+    /// for `ReverseHUD`, the markers over the craft behind (`oag_hud::reverse_view`,
+    /// `docs/ghidra/functions/psp-pulse-usa/look-back.md`).
     pub look_back_hides_hud: crate::pre_race::Sourced<bool>,
     /// The hover target the craft holds on the grid and releases after the green
     /// light, or `None` where not measured: [`crate::launch_hover::LaunchHover`].
