@@ -815,6 +815,7 @@ impl MenuStage {
         // both are plain 2D widget draws off `CellMode_Definition.xml`, the
         // same pass a picker's own body uses without the 3D tail.
         if let Some(Screen::Campaign(campaign)) = screen {
+            campaign.set_draw_alpha(self.draw_alpha);
             // Set by the non-HD arm below, when this frame draws one at
             // all - what the clip lookup after `flatten` searches for.
             // HD/Fury draws no ticker of its own yet, so this stays `None`
@@ -1048,6 +1049,7 @@ impl MenuStage {
                 (viewport, target_size, self.skin.space()),
                 cards.filter(|_| !frozen_race),
                 clip,
+                self.draw_alpha < 1.0,
             );
             return Ok(());
         }

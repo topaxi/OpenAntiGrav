@@ -201,6 +201,11 @@ pub(crate) struct CampaignStage {
     /// by [`Self::tick_cards`]; `None` off that screen, where a card is drawn
     /// settled.
     card_swing: Option<crate::flyer::CardSwing>,
+    /// The swing one step earlier, and how far between the two the next draw is, for a display
+    /// faster than the 60 Hz step (`docs/rendering/between-ticks.md`, "The front end"): `1.0` is
+    /// the last step exactly, which every capture draws.
+    card_swing_before: Option<crate::flyer::CardSwing>,
+    draw_alpha: f32,
     /// Kept for the render pass, which needs to resolve a per-cell idstring
     /// (`MSC_EVENT_SR` and friends) that neither screen's own `Layout::read`
     /// pass can, since which one applies depends on the selected cell's
@@ -380,6 +385,8 @@ impl CampaignStage {
             ticker_elapsed: 0.0,
             selector_phases: oag_ui_screens::campaign::pulse::SelectorPhases::default(),
             card_swing: None,
+            card_swing_before: None,
+            draw_alpha: 1.0,
             strings,
             sprites,
             screen,
@@ -441,9 +448,12 @@ impl CampaignStage {
                 .map(|name| flyers.grid_show(name))
                 .into_iter()
                 .collect(),
-            Screen::Selection(model) => match &self.card_swing {
-                Some(swing) => flyers.swing_shows(swing),
-                None => flyers.selection_shows(model.selected()),
+            Screen::Selection(model) => match (&self.card_swing, &self.card_swing_before) {
+                (Some(swing), Some(before)) => {
+                    flyers.swing_shows(&swing.between(before, self.draw_alpha))
+                }
+                (Some(swing), None) => flyers.swing_shows(swing),
+                _ => flyers.selection_shows(model.selected()),
             },
             Screen::Cell { which, .. } => self
                 .grids
@@ -481,13 +491,22 @@ impl CampaignStage {
     pub(crate) fn tick_cards(&mut self, dt: f32) {
         let (Some(flyers), Screen::Selection(model)) = (&self.flyers, &self.screen) else {
             self.card_swing = None;
+            self.card_swing_before = None;
             return;
         };
         let selected = model.selected();
-        let swing = self
-            .card_swing
-            .get_or_insert_with(|| flyers.swing_settled(selected));
-        flyers.step_swing(swing, selected, dt);
+        self.card_swing_before = self.card_swing.take();
+        let mut swing = self
+            .card_swing_before
+            .clone()
+            .unwrap_or_else(|| flyers.swing_settled(selected));
+        flyers.step_swing(&mut swing, selected, dt);
+        self.card_swing = Some(swing);
+    }
+
+    /// Sets how far between the last two steps the next draw is.
+    pub(crate) fn set_draw_alpha(&mut self, alpha: f32) {
+        self.draw_alpha = alpha.clamp(0.0, 1.0);
     }
 
     /// Advances the ticker's own clock - called once a frame from
