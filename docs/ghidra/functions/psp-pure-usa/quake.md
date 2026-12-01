@@ -138,14 +138,37 @@ less blown out than our bloom; our debris reads orange where the original's read
 additive wash lands on it in both, ours is brighter); our wave's speed is Pulse's fixed 270
 units a second, which has not been read on Pure.
 
+## The road span table
+
+Each of Pure's 16 circuits authors one node of class `0x379` (`Quake`: index 13 of the
+exporter's class-name run, as `docs/formats/pure-status.md` predicts). Its table is a
+compact form of Pulse's (`cannon-quake-leachbeam.md`, "the ripple itself"). The
+payload is a `u32` record count and a `u32`, then records of `0x60` bytes. Only these
+fields are read:
+
+| Offset | Type | Reading |
+| ---: | --- | --- |
+| `+0x20` | `u16` | parameter stride (4) |
+| `+0x28` | `i32`, self-relative | per-vertex parameters; `0xffffffff` is pinned, else `0..=1` |
+| `+0x2c` | `i32`, self-relative | a GE batch header |
+| `+0x30` | `u16` | that batch's vertex count |
+
+Census over both pressings (every circuit file, `oag_vex::quake::lift_batches`'s fields
+against the `Mesh`, `Speedup Pad` and `Weapon Pad` batch walk): the batch pointer lands
+on a batch header and `+0x30` equals that batch's vertex count on **4,584 of 4,584**
+records (USA) and **4,586 of 4,586** (EU); the record's own index (`+0x22`) matches on
+all of them and every parameter is in `0..=1` or pinned. Confidence **90** for the four
+fields (static, an exact invariant over the corpus; the consumer is unread). The other
+bytes (leading floats, links, path and `t` range) are not decoded.
+
 ## Open
 
-1. **The road ripple.** Vineta K's `track.vex` carries one node of class `0x379` (a
-   histogram of its node classes: exactly one), which is `Quake` in the exporter's class
-   table (index 13, predicted `0x379`; `pure-status.md`), and the executable carries
-   `Quake_Importer.cpp`. Pulse's wave lifts the road along that span table
-   (`oag_render::ripple`); Pure's ripple is **unread** and ours draws none. The frames
-   captured here show no obvious lift, but nobody compared them frame for frame.
+1. **The road ripple.** Every circuit authors a `Quake` node ("The road span table"),
+   and the executable carries `Quake_Importer.cpp`. Pulse's wave lifts the road along
+   its own table (`oag_render::ripple`); Pure's ripple is **unread** and ours draws none
+   by default. The frames captured here show no obvious lift, but nobody compared them
+   frame for frame. With the opt-in `graphics.modern_quake` (ours, drawn only) the
+   table's batches are lifted under HD's program.
 2. **Pure's `ScreenFlash_Update` and its draw** (the consumer of the kind-3 numbers) are
    unread; the wash is Pulse's law, inherited. The other nine kinds are unread too, so no
    Pure detonation washes the screen.
