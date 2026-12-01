@@ -188,7 +188,6 @@ OAG_WINDOW_LAYOUT_HORIZONTAL = { text = "HORIZONTAL", human = false }
 OAG_WINDOW_LAYOUT_VERTICAL = { text = "VERTICAL", human = false }
 OAG_WINDOW_LAYOUT_WINDOWED = { text = "WINDOWED", human = false }
 OAG_WINDOW_LAYOUT_FULLSCREEN = { text = "FULLSCREEN", human = false }
-OAG_PICK_READY = { text = "READY", human = false }
 OAG_MENU_RECORDS = { text = "RECORDS", human = false }
 OAG_MENU_RECORDS_SUBTITLE = { text = "Your best times and scores, by track and class", human = false }
 OAG_MENU_OPTIONS = { text = "OPTIONS", human = false }

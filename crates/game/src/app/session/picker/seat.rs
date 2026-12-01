@@ -151,19 +151,13 @@ impl Session {
         self.shell.as_ref()?.ship_select_split.clone()
     }
 
-    /// `layout` titled for the seat, when the screen is a seat's - and, on a
-    /// shared page, told what to say under a seat that has confirmed.
+    /// `layout` titled for the seat, when the screen is a seat's.
     pub(super) fn seat_layout(&self, mut layout: Layout, seat: Option<(usize, usize)>) -> Layout {
         let (Some((index, _)), Some(shell)) = (seat, self.shell.as_ref()) else {
             return layout;
         };
         if self.pair_layouts().is_some() {
             // The authored page has one title and no per-seat one.
-            layout.ready = shell
-                .strings
-                .get("OAG_PICK_READY")
-                .unwrap_or("READY")
-                .to_string();
             return layout;
         }
         let number = index + 1;
