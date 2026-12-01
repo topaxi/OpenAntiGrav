@@ -26,6 +26,8 @@ pub struct Progress {
     /// The 0-based leg currently racing, or just finished.
     current_leg: usize,
     standings: oag_race::tournament::Standings<{ MAX_SHIPS }>,
+    /// The opposing slots, front of the grid first, for the current leg.
+    grid: [u8; MAX_SHIPS - 1],
 }
 
 impl Progress {
@@ -44,6 +46,7 @@ impl Progress {
             legs,
             current_leg: 0,
             standings: oag_race::tournament::Standings::new(),
+            grid: std::array::from_fn(|place| place as u8 + 1),
         }
     }
 
@@ -77,13 +80,28 @@ impl Progress {
         self.current_leg + 1 >= self.legs.len()
     }
 
-    /// Moves to the next leg. Does nothing and answers `false` on the last
-    /// leg - the same guard [`Self::is_last_leg`] reports.
+    /// The opposing craft by slot, front of the grid first, for the current leg: slot order on
+    /// the first, then by points. The person (slot 0) is not listed and starts last.
+    ///
+    /// The law is `docs/ghidra/functions/psp-pulse-usa/grid.md`, "A Tournament keeps its
+    /// field": descending totals, two equal totals keeping the order of the leg before
+    /// (`FUN_0882e228` swaps only on a strictly lower total). Every title takes Pulse's.
+    #[must_use]
+    pub fn grid_order(&self) -> &[u8] {
+        &self.grid
+    }
+
+    /// Moves to the next leg and re-grids it off the standings so far. Does nothing and
+    /// answers `false` on the last leg - the same guard [`Self::is_last_leg`] reports.
     pub fn advance(&mut self) -> bool {
         if self.is_last_leg() {
             return false;
         }
         self.current_leg += 1;
+        let totals = self.standings.totals();
+        // Stable, over the previous leg's order.
+        self.grid
+            .sort_by(|&a, &b| totals[usize::from(b)].cmp(&totals[usize::from(a)]));
         true
     }
 

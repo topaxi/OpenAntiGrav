@@ -658,6 +658,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         wall_restitution,
         pose_override,
         field_poses: options.field.clone(),
+        tournament_grid: options.tournament_grid.clone(),
         capture_zone: options.hud.as_ref().and_then(|hud| hud.zone),
     };
     seams.mark(Seam::Finish, &report);
