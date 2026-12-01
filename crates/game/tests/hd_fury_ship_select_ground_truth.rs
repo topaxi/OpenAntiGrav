@@ -409,10 +409,11 @@ fn hull_light(still: &oag_texture::replacer::Image) -> u64 {
     sum
 }
 
-/// `--fury-adapted-luma` states the luma the craft's exposure is taken at. The exposure is
-/// `4 - min(35 * luma, 3)`: at the title's `0.0163` it is 3.43, at `0.0` it is 4, and at `0.1`
-/// it is the clamp's 1. The hull follows it in both directions, so a flag dropped on the way to
-/// the craft's light leaves all three frames equal.
+/// `--fury-adapted-luma` states the luma the craft's exposure is taken at: the craft is in the
+/// scene the backdrop's chain reads, so the flag's pin of that chain is the craft's exposure,
+/// `4 - min(35 * luma, 3)`: at `0.0` it is 4 and at `0.1` it is the clamp's 1. Unpinned, the
+/// chain adapts to the craft itself. The hull follows the pin in both directions, so a flag
+/// dropped on the way to the craft's exposure leaves all three frames equal.
 #[test]
 #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
 fn a_stated_adapted_luma_sets_the_exposure_the_craft_is_lit_at() {
@@ -434,11 +435,6 @@ fn a_stated_adapted_luma_sets_the_exposure_the_craft_is_lit_at() {
     assert!(
         own as f64 > dark as f64 * 1.15 && bright as f64 > own as f64 * 1.02,
         "exposure 1, 3.43 and 4 draw the hull at {dark}, {own}, {bright}"
-    );
-    assert_eq!(
-        own,
-        hull(Some("0.0163")),
-        "the stated value of the title's read is the title's read"
     );
 }
 
@@ -476,5 +472,67 @@ fn a_stated_adapted_luma_pins_the_exposure_a_card_is_drawn_at() {
     assert!(
         dark < own && own < bright,
         "exposure 1, the scene's own and 4 draw the card at {dark}, {own}, {bright}"
+    );
+}
+
+/// Ship Select's craft is drawn into the scene the Fury backdrop's bloom chain reads, as the
+/// original draws it before its ladder, so with the cloud hidden the chain adapts to the craft
+/// alone. RPCS3, `Team Selection` with classic Feisar, cloud hidden, Safe Area 96, 1920x1080:
+/// `FunkLayer + 0x25c` reads 0.014510 on 8 of 8 reads, from a scene whose stored bytes' luma is
+/// 0.01749 (`docs/ghidra/functions/ps3-hdfury-eu/front-end-model-lighting.md`, "The adaptation on
+/// the front end's own scene"). A craft drawn over the page instead leaves the chain on a black
+/// field, at 0. The band is wide because ours averages the scene exactly where the original's
+/// one-tap 8-bit ladder reads under it (ours 0.0190, about 30 % over; that is the ladder's gap,
+/// not the craft's).
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU adapter"]
+fn the_chain_adapts_to_the_craft_on_ship_select() {
+    let Some(image) = image() else {
+        return;
+    };
+    let dir = oag_testdata::scratch::dir("hd-fury-ship-select-adapted");
+    let config = dir.join("config").join("oag");
+    std::fs::create_dir_all(&config).expect("the profile");
+    std::fs::write(
+        config.join("settings.toml"),
+        "[graphics]\nhud_safe_area = 96\n[race]\nteam = \"Feisar\"\nvariant_chosen = true\n[dev]\nunlock_everything = false\n",
+    )
+    .expect("the settings");
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
+        .arg(&image)
+        .args([
+            "--no-audio",
+            "--no-soundtrack",
+            "--no-effects",
+            "--size",
+            "1920x1080",
+            "--menu-page",
+            "ship-select",
+            "--fury-tint",
+            "0",
+            "--screenshot",
+        ])
+        .arg(dir.join("page.png"))
+        .env("RUST_LOG", "info,oag_game=debug")
+        .env("XDG_CONFIG_HOME", dir.join("config"))
+        .env("XDG_STATE_HOME", dir.join("state"))
+        .env("XDG_DATA_HOME", dir.join("data"))
+        .output()
+        .expect("running oag-game");
+    assert!(output.status.success(), "oag-game --menu-page ship-select");
+    let log = String::from_utf8_lossy(&output.stderr).into_owned()
+        + &String::from_utf8_lossy(&output.stdout);
+    let adapted: f32 = log
+        .lines()
+        .find_map(|line| {
+            let rest = line.split("menu backdrop: adapted luma ").nth(1)?;
+            rest.split_whitespace().next()?.parse().ok()
+        })
+        .unwrap_or_else(|| panic!("no adapted luma reported:\n{log}"));
+    let original = 0.014_51;
+    assert!(
+        (original * 0.8..original * 1.5).contains(&adapted),
+        "the chain adapted to {adapted} on Ship Select with the cloud hidden; the original reads \
+         {original}, and 0 is a craft drawn outside the scene"
     );
 }

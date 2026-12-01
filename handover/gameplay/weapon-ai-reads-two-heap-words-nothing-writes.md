@@ -1,8 +1,8 @@
 ---
-status: ready-to-wire
+status: measure
 titles: [pulse, hd, pure, 2048, omega]
 updated: 2026-12-01
-summary: "never-written +0x44/+0x4c: FEData bytes for racers 2-6, memset zeroes for 0-1; wire the forward +2 and Shield index for our slots 3-7"
+summary: "never-written +0x44/+0x4c wired per slot (forward +2 and Shield index, slots 3-7); open: HD heap read, a second race, a real PSP"
 categories: [gameplay]
 ---
 
@@ -18,15 +18,9 @@ transient block `memset` to zero during the race load. Racer `i` is our slot `i 
 
 ## Open
 
-- **Wire the forward `+2` for our slots 3 to 7 only** (`oag_ai::weapon_ai::Situation::fire_index`:
-  `+2` when `+0x44` is non-zero and no craft is inside 100 ahead, the `+3` taking precedence),
-  and **re-scope `SHIELD_FIRE_INDEX` to the same slots** (slots 1 and 2 read zero in all six
-  sessions, so the landed "every opponent" is now against the evidence). Measured in a scratch
-  build, seeds 1 to 96: a forward weapon held 8.18 s a spend becomes 6.96 s in a single race;
-  Eliminator ticks to five kills paired median 0, mean -104. `ai_clean_lap_gate` and the
-  lone-craft gate do not move (their lone Ace is slot 1, which reads zero). The weapon-AI page
-  has the tables. Needs a test that fails without the split (slot 2 vs slot 3, nothing ahead)
-  and `docs/gameplay/weapon-lineage.md`'s Shield and forward rows moved.
+- ~~Wire the forward `+2` and the Shield index for our slots 3 to 7 only.~~ Landed 2026-12-01
+  (lane `ai-heap-wire`): `oag_ai::weapon_ai::Law::heap_words`, `HEAP_WORDS_FROM_SLOT`; tables on
+  `weapon-ai.md`, "Wired per slot".
 - **Not to port:** the Quake coin flip (`+0x44` signed `>= 3`) and the Bomb and Mine terms
   (`+0x4c` as a signed integer): their values follow the boot path (`0xffffffff` on two racers
   in one session, large positive in another), so they stay taken as zero.
@@ -44,8 +38,6 @@ transient block `memset` to zero during the race load. Racer `i` is our slot `i 
 
 ## Next Steps
 
-1. Wire the per-slot split above (forward `+2` and the Shield index, our slots 3 to 7), with
-   the regression gate quoted before and after (half a day).
-2. RPCS3 HD single race at the grid: read `+0x58` and `+0x60` on each weapon-AI object (1 hour).
-3. A second race in the same PPSSPP session (back out to the menu, race again) read with
+1. RPCS3 HD single race at the grid: read `+0x58` and `+0x60` on each weapon-AI object (1 hour).
+2. A second race in the same PPSSPP session (back out to the menu, race again) read with
    `scripts/psp-weapon-ai-heap.py read`, to see whether the split survives a used heap (1 hour).

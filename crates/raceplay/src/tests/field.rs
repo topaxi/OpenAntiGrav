@@ -444,3 +444,35 @@ fn the_ai_never_touches_the_players_craft() {
     assert_eq!(player.physics.thrust, 0.0);
     assert_eq!(player.driver, oag_ai::Driver::default());
 }
+
+/// The race hands the fire law each slot's heap words: slots 1 and 2 (the
+/// original's racers 0 and 1) read zero, slots 3 on non-zero
+/// (`oag_ai::weapon_ai::HEAP_WORDS_FROM_SLOT`).
+#[test]
+fn the_fire_law_reads_the_heap_words_from_slot_three_on() {
+    let mut race = race_with_a_grid();
+    race.core.sim.weapons = Some(Arc::new(one_rocket_table()));
+    race.core.sim.weapon_ai = Some(Arc::new(
+        oag_tables::weapons::ai::parse(
+            r#"<WeaponAIStats>
+                 <Rockets useAgainstPlayer="1.1" useAgainstAI="1.2" absorb="1.0"/>
+               </WeaponAIStats>"#,
+        )
+        .expect("the fixture table must parse"),
+    ));
+    let count = race.core.sim.world.ship_count as usize;
+    assert!(count > 3, "the grid has {count} craft");
+    for slot in 1..count {
+        let situation = race
+            .core
+            .sim
+            .fire_situation(
+                slot,
+                oag_tables::weapons::Weapon::Rocket,
+                oag_ai::weapon_ai::Setup::Forward,
+                true,
+            )
+            .expect("a rocket with odds and a course has a situation");
+        assert_eq!(situation.heap_words, slot >= 3, "slot {slot}");
+    }
+}

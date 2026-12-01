@@ -206,7 +206,8 @@ The craft preview binds the front end's rig and tone, on both paths a player's f
   (`FrontEnd_IsFuryStyle`'s stand-in, `HD_BG`'s darkness);
 - read through `oag_raceplay::authored_light`, the reader a circuit's `.envsettings` takes (not hand-copied);
 - the output scale is HD's `0.5` (`lit_output_halved`) times `oag_post::hd_bloom::exposure(0.0163, 35, 3, 4)`
-  (3.43): **1.715** in the Fury style. The tone constants are the loader's writes; a ground-truth test holds them to
+  (3.43): **1.715** in the Fury style (since "The craft wired into the scene" below, only where the craft goes over
+  the page: in the Fury backdrop's scene the scale is `0.5` and the chain exposes it). The tone constants are the loader's writes; a ground-truth test holds them to
   what `fe.fury.EnvSettings` authors for those keys. The adapted luma is the Fury style's, read. **The HD style's is
   unread, and its page is white** (`HD_BG` light), where the exposure bottoms out at the clamp for any luma above
   `3 / 35` = 0.086: so the HD style is taken at `maximum - clamp` = 1 (output scale 0.5), an inference from the law
@@ -349,8 +350,7 @@ are not measured).
   (`Layer::Page`); `FURY_GAIN` is now labelled as the stand-in it is.
 - **Not wired, and why.** The black hexagon field is not drawn into the scene, so ours' scene is the card alone:
   the exposure is 2.33 where the original's is 2.50 and the card reads **100** against 103 and 104. Ship Select's
-  backdrop still runs the track block (the hull is not in the scene: its level is the constant "Wired (2026-11-12)"
-  above), though the read there is the model screens' block.
+  craft is in the scene since "The craft wired into the scene" below, so that page runs the model screens' block too.
   Since `hd-fury-backdrop-2` the compare pairs state the adapted luma read at the grab (`--fury-adapted-luma` pins the
   chain), so `hd/menu-cell-select` no longer scores ours' own exposure: a player still sees the card at ours' live 2.33
   against 2.50, a gap no pair measures now (the way the cloud's fidelity is not scored since the cloud was hidden).
@@ -453,10 +453,9 @@ The ladder's level sizes on the front end are the race's, read off the vertex co
 ([hd-track-tone.md](../../../rendering/hd-track-tone.md), "The adaptation averages the stored bytes").
 **Confidence 85** (one frame dump, two identical passes of the ladder in it).
 
-Ours puts no model in that scene on `Team Selection` or `Track Creation`: only the campaign's flyer cards go through
-`Renderer::prepare_fury_scene` and `settle_fury_backdrop`'s layer (`oag_game::flyer`, `oag_game::capture`). The
-live picker passes none either, so this is play as well as the still: the backdrop adapts to the cloud alone, under
-the track block, and the craft is drawn after the chain at the constant of "Wired (2026-11-12)".
+Until "The craft wired into the scene" below, ours put no model in that scene on `Team Selection` or `Track Creation`:
+only the campaign's flyer cards went through `Renderer::prepare_fury_scene`. The craft now does; `Track Creation`'s
+circuit model still does not.
 
 ### The values
 
@@ -521,6 +520,72 @@ A third dump with the row restored came back all black (the pause fell between t
 **Omega: checked, differs.** It runs the HD style, whose backdrop has no `FunkLayer` chain here ("Omega" below).
 **2048**: no such front end.
 
+## The craft wired into the scene (2026-12-01, `hd-frontend-craft-layer`)
+
+**Claim**: "On Ship Select ours draws the craft into the scene layer the bloom and adaptation read, as the original
+does, so ours' adapted value comes within 10 % of the original's 0.01451." **False on the number, true on the
+layer.** The craft is in the scene and ours' scene now matches the original's to 3.5 %. The adapted value is 0.01895,
+30.6 % over: the gap is the original's one-tap 8-bit ladder (item 2 of the open list), not the craft.
+
+What is wired, on both paths a player's frame takes:
+
+- **The capture** (`oag_game::capture::preview_pass::SceneCraft`): where the request is the Fury style's craft
+  (`hull_only`, `ShipModel` widget) and the page's backdrop takes models (`Renderer::fury_scene_frame`), the craft is
+  built once for `SCENE_LAYER_FORMAT` and drawn into every settle frame and into the captured frame's own backdrop
+  passes, and not over the page.
+- **Play** (`oag_game::app::menu_stage`, `craft_layer`): `Previews::fury_scene` (the menus' backdrop is the Fury
+  style's with the model block, `MenuBackdrop::takes_models`) builds the picker's craft for the layer's format and
+  hands it, and a split's partner, to `prepare_fury_scene` before the page's pass. A craft built for the scene on a
+  frame with no backdrop under it (a parked race behind the page) goes over the page only where the surface shares
+  the layer's format, unexposed.
+- **The light** (`oag_game::preview::model_light`, `Tone::Scene`): HD's halved lit output alone, `0.5`. The chain's
+  resolve applies the adapted exposure, so folding `exposure(0.0163)` in as well would expose the craft twice. The
+  page path (`Tone::Page`: the HD style, Omega, a Fury frame with no chain) keeps "Wired (2026-11-12)"'s law, and
+  `FrontEndTone::adapted_fury` is now only that fallback's luma. `--fury-adapted-luma` reaches the craft through the
+  chain's pin.
+- **A frame with the craft runs under the model screens' block**, as a card's does.
+
+**Values**, ours with `team = "Feisar"`, `--fury-tint 0` (cloud hidden), Safe Area 96, unpinned, `aspect = "wide"`.
+The adapted luma was read back from the chain's 1x1 state (`oag_post::hd_bloom::Chain::adapted`, logged at debug as
+`menu backdrop: adapted luma`). The scene luma was read back by a temporary readback of the finished field, not
+committed: the mean stored byte's `0.3, 0.59, 0.11` luma, as the original's column above.
+
+| `Team Selection` | Original `+0x25c` | Ours before | Ours now | Original scene luma | Ours scene luma now |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| cloud hidden, 1920x1080 | 0.014510 (8 of 8) | 0 | **0.01895** (+30.6 %) | 0.01749 | **0.01811** (+3.5 %) |
+| cloud hidden, 1280x720 | | 0 | 0.01901 | | 0.01804 |
+| cloud showing, 1920x1080 | 0.0157 to 0.0204, mean 0.0173 | 0.0014 | 0.01945 (+12 % on the mean) | | 0.02051 |
+
+- **Several frames**: the value is 0.01895 on each of the 119 settle frames after the first (rate-1 jump) and on the
+  captured frame, as the original's eight reads are one value. The page is still, so this is no convergence test.
+- **Exposure** `4 - 35 a`: 3.337 against the original's 3.492, -4.4 % (the thread's acceptance was 4 %). In
+  `1 / 255` steps ours is 0.0044 over, just past the one step asked.
+- **Why 30 % and not the 22 to 26 % predicted**: ours' reduction runs over its own scene (`0.01895 / 0.01811` =
+  +4.6 %, the 2.2 power of item 3), and the original's ladder reads 17 % under its own (`0.01451 / 0.01749`).
+  Neither is this lane's; both are `hd-srgb-ladder`'s.
+
+**The picture**, pair `hd/menu-ship-select` (hull box `716,150 1012x650`, sigma 7, mean absolute, bias R, G, B, ours
+minus theirs):
+
+| Run | Before | Now |
+| --- | --- | --- |
+| the pair's own flags (`--fury-adapted-luma 0.014830`) | 2.75, -2.6 -1.5 -1.9 | **2.26**, +0.2 +1.2 +0.8 |
+| unpinned | 2.88, -2.7 -1.7 -2.1 | **2.01**, -0.2 +0.6 +0.3 |
+
+The bloom now rims the nose, the canopy and the yellow fairing where the original's does. The feared darkening (the
+chain decodes the stored bytes and multiplies light, where the old path multiplied bytes) did not happen: the bias
+went from 2 grey under to within 1.2.
+
+**Unchanged to the byte**: `hd` `track-select` and `cell-select` stills, and Omega's Ship Select (no Fury chain; see
+"Omega" below: **checked, differs**, it stays on the page path). **Not wired**: `Track Creation`'s circuit model.
+The original reads 0.0041 there with the cloud hidden, so it is probably in the scene too, but its scene was not
+dumped. The race view needs nothing: its hulls already draw into the chain's scene target before the chain runs
+(`oag_raceplay::scene::frame`'s draw list into `linear_scene_view`, then `scene::hd_chain`).
+
+**Test**: `hd_fury_ship_select_ground_truth::the_chain_adapts_to_the_craft_on_ship_select` runs the binary on the
+hidden-cloud page and holds the logged adapted luma within `0.8x` to `1.5x` of 0.01451. With the craft back over the
+page it reads 0 and fails.
+
 ## Omega
 
 
@@ -547,5 +612,10 @@ hull's coloured pixels: mean luma 86 before, 129 after, the hull draws and the y
 texture authors (`omega_lights_its_craft_from_its_own_front_end_file` holds the rig to the file). There is no
 original frame to compare against (the shadPS4 race shots are untrusted and no Ship Select pair exists for Omega),
 so how close this is to the original is **unknown**.
+
+**The craft in the scene layer (2026-12-01): checked, differs.** Omega's front end draws the HD style's backdrop, which
+has no Fury bloom chain to draw a model into (`MenuBackdrop::takes_models` is false), so its craft stays over the
+page; ours' Omega `--menu-page ship-select` is unchanged to the byte by this wiring. Whether Omega's own front end
+runs any adaptation on its models is unread.
 
 **2048** (Vita): not checked. Its front end lights nothing here (`model_lighting: None`); its loader is unread.

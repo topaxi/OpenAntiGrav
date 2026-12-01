@@ -2193,6 +2193,14 @@ ticks, 11 laps, per-lap shield 81.7 and end-of-run shield 74.9 before and after 
 `race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round` (no opponents)
 is all twelve clean before and after.
 
+Since 2026-12-01 (`ai-heap-wire`) the index `2` is for slots 3 to 7 only, and those slots also
+get the forward setup's `+2` with nobody inside 100 ahead; slots 1 and 2 read the two heap words
+zero, as the original's racers 0 and 1 do, and never raise a held Shield outside an Eliminator.
+Pulse single race, seeds 1 to 96: a forward weapon held 8.18 s a spend becomes 7.24 s, Shields
+raised a race 4.89 to 3.43, opponent shield per lap 78.7 to 80.6 and at the end of the run 69.7
+to 71.1; the Eliminator's median ticks to five kills 6943 to 6534. Tables:
+[weapon-ai.md](../ghidra/functions/psp-pulse-usa/weapon-ai.md#wired-per-slot-2026-12-01).
+
 ### Chenghou Project: a slow craft falls off the start-line crest
 
 Found 2026-11-30 (`ai-shield-fire`) in `pure_original_ai_ground_truth::the_field_finishes_chenghou_project`
