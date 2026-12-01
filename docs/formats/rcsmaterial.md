@@ -1692,7 +1692,7 @@ on the same shader names and play them through the same track, labelled inherite
 
 ## The Anulpha tower's ribbons are a `time`-scrolled, noise-warped helix (2026-11-30, `anulpha-tower-anim`)
 
-The tower on Anulpha Pass (axis x = -646.2, z = -183.4, y 18 to 90) shows
+The tower on Anulpha Pass (axis x = -646.2, z = -183.4, y 18 to 90) showed
 smooth blue double helices here and **crackling electric arcs that change every
 frame** in the original. Measured against RPCS3 (build 0.0.43-20574, two cold
 boots, Racebox Time Trial, craft parked at x -400 facing the tower, HUD byte
