@@ -48,6 +48,18 @@ const HIT_WITH_BASE: u32 = 12;
 const SHIELDED_BASE: u32 = 32;
 /// The best place before the first evaluation.
 const NO_PLACE: u8 = 99;
+/// The group the chain bonus is queued under (`Profile_AwardXP`'s literal).
+const CHAIN_GROUP: &str = "AWARD_GROUP_CHAIN";
+/// How many of the latest lines are kept for the HUD to queue, the original queue's size.
+const LINES_KEPT: usize = 8;
+
+/// One `+N` line `Profile_AwardXP` hands the HUD (`FUN_812b3a3c`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct PaidLine {
+    /// The award's index, `None` for the chain bonus.
+    award: Option<u32>,
+    xp: u32,
+}
 
 /// Where `weapon` sits in the original's weapon-type order (rocket 0, missile 1, plasma 2,
 /// cannon 3, mine 4, quake 5, bomb 6, leach beam 7), which orders both the `Hit with` and the
@@ -84,6 +96,9 @@ pub struct XpTally {
     damaged_lap: bool,
     launched: bool,
     paid: BTreeMap<u32, u32>,
+    lines: [PaidLine; LINES_KEPT],
+    pushed: u32,
+    earned: u32,
 }
 
 impl XpTally {
@@ -104,6 +119,9 @@ impl XpTally {
             damaged_lap: false,
             launched: false,
             paid: BTreeMap::new(),
+            lines: [PaidLine::default(); LINES_KEPT],
+            pushed: 0,
+            earned: 0,
         }
     }
 
@@ -117,6 +135,42 @@ impl XpTally {
     #[must_use]
     pub fn times_paid(&self, index: u32) -> u32 {
         self.paid.get(&index).copied().unwrap_or(0)
+    }
+
+    /// Everything the race has paid, banked or not (the original's `pilot+0x1e8`).
+    #[must_use]
+    pub fn earned(&self) -> u32 {
+        self.earned
+    }
+
+    /// How many lines have been paid, the [`Self::lines_since`] cursor.
+    #[must_use]
+    pub fn lines_paid(&self) -> u32 {
+        self.pushed
+    }
+
+    /// The lines paid after the first `seen`, oldest first, as the group string id and the XP.
+    /// A cursor ahead of the tally (a rewind) yields none.
+    pub fn lines_since(&self, seen: u32) -> impl Iterator<Item = (&str, u32)> {
+        let kept = self.pushed.saturating_sub(seen).min(LINES_KEPT as u32);
+        (self.pushed - kept..self.pushed).map(|n| {
+            let line = self.lines[n as usize % LINES_KEPT];
+            let group = match line.award {
+                None => CHAIN_GROUP,
+                Some(index) => self
+                    .awards
+                    .get(index)
+                    .and_then(oag_tables::xp::Award::group_string_id)
+                    .unwrap_or_default(),
+            };
+            (group, line.xp)
+        })
+    }
+
+    fn push_line(&mut self, award: Option<u32>, xp: u32) {
+        self.earned = self.earned.saturating_add(xp);
+        self.lines[self.pushed as usize % LINES_KEPT] = PaidLine { award, xp };
+        self.pushed += 1;
     }
 
     /// Hands the gathered XP over for banking and starts again from nothing.
@@ -147,6 +201,7 @@ impl XpTally {
         }
         self.total = self.total.saturating_add(xp);
         *self.paid.entry(index).or_insert(0) += 1;
+        self.push_line(Some(index), xp);
         let mut added = xp;
         if self.window > 0 {
             self.chain += 1;
@@ -156,6 +211,7 @@ impl XpTally {
             let bonus = self.chain * 2;
             self.total = self.total.saturating_add(bonus);
             added += bonus;
+            self.push_line(None, bonus);
             self.chain = 0;
         }
         added
@@ -319,6 +375,49 @@ impl Completion {
             pass: before.is_none(),
             elite: now == Some(true),
         }
+    }
+}
+
+/// A view's `+N` line: the popup, the lines already queued, and how far it rises on the loaded
+/// layout.
+#[cfg(feature = "view")]
+#[derive(Debug, Clone, Default)]
+pub(crate) struct XpLines {
+    popup: oag_hud::xp_popup::Popup,
+    seen: u32,
+    /// [`oag_hud::xp_popup::travel`] of the layout, `None` where it authors no line.
+    pub(crate) travel: Option<f32>,
+}
+
+#[cfg(feature = "view")]
+impl XpLines {
+    /// One tick: queues what `tally` paid since the last one, then moves the line.
+    pub(crate) fn advance(&mut self, tally: &XpTally, dt: f32) {
+        let Some(travel) = self.travel else {
+            return;
+        };
+        for (group, xp) in tally.lines_since(self.seen) {
+            self.popup.push(oag_hud::xp_popup::Line {
+                group: group.to_owned(),
+                xp,
+            });
+        }
+        self.seen = tally.lines_paid();
+        self.popup.advance(dt, tally.earned(), travel);
+    }
+
+    /// What the `XP` value prints: the tally as of the last arrival, or the tally itself where
+    /// no line animates.
+    pub(crate) fn value(&self, tally: &XpTally) -> u32 {
+        if self.travel.is_some() {
+            self.popup.total()
+        } else {
+            tally.total()
+        }
+    }
+
+    pub(crate) fn view(&self) -> oag_hud::xp_popup::View {
+        self.popup.view()
     }
 }
 
