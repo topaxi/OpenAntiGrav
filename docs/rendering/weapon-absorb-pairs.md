@@ -527,8 +527,9 @@ original's eye offset matches neither rig, or the landmark width ratio on the ma
 - **The player on this state is the standard Feisar, not `Feisar_c1`.** Ours with `--team feisar` matches the original's hull shape
   and teal and yellow livery; `--team feisar_c1` draws the dark concept hull, another model. `--variant` does nothing on HD (the load
   report says "no hull-variant axis at all"; the concept hull came from `--team feisar_c1`). The earlier sections' `Feisar_c1` reading
-  was taken on a state rebuilt on another machine; whether that state's hull was the concept one is not re-read, but its 14 shell draws
-  cannot be one per submesh of `Feisar_c1`'s shell (5 submeshes), which points to a standard Feisar there too (an inference).
+  was taken on a state rebuilt on another machine and is not re-read on that state, but its shell draws summed 20,076 indices, more than
+  `Feisar_c1`'s whole shell holds front and back (10,311), and within 2 % of the standard Feisar's front faces measured here (20,409):
+  that dump was of a standard Feisar's shell.
 
 Confidence 85 (two boots, three runs for the eye; one landmark read).
 
@@ -592,7 +593,7 @@ At 1.0 s the shell alone moves from 1.6 times the original's luma to inside its 
 from +7.8 to +9.8 against +11.0 to +12.3; RGB of the box `(+10.4, +12.5, +18.3)` before, `(+3.6, +5.5, +13.5)` after, original
 `(+5.2, +7.8, +17.3)`. Read as a player (crops at 0.5 s and 1.0 s): before, a pale lavender-white hull; after, the saturated blue hull
 of the original. The `hd-absorb-tint-2` re-pair that held the decode back was taken with ours on the concept hull against what this
-section reads as a standard Feisar, which is why its level fell short. Wired 2026-12-01 in `shade.wesl`'s absorb branch, gated on HD's
+section reads as a standard Feisar, the likely reason its level fell short. Wired 2026-12-01 in `shade.wesl`'s absorb branch, gated on HD's
 encoded store as the flame's is; test `hd_absorb_shell_output_scale::on_hds_encoded_store_the_shell_tap_is_decoded_on_fetch` (red without
 the decode: 0.538 stored against 0.362). Confidence 85 (two boots of the original, one pose of ours; the nibble itself seen on two dumps).
 
