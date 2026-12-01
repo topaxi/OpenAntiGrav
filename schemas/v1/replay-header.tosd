@@ -127,6 +127,10 @@ type = "array"
 itemtype = "integer"
 optional = true
 
+[types.setup.tournament_grid_places_people]
+type = "boolean"
+optional = true
+
 [types.fork]
 type = "table"
 

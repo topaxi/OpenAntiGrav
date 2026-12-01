@@ -108,6 +108,7 @@ pub fn recognise(container: &Container) -> Option<Manifest> {
         default_enabled: false,
         network_races: true,
         weapon_stats: Vec::new(),
+        tournament_grid: None,
     })
 }
 

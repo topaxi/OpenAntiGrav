@@ -105,6 +105,7 @@ impl Race {
             pose_override,
             field_poses,
             tournament_grid,
+            tournament_grid_places_people,
             laid_from_rear,
             grid_frame_from_sample,
             slot_teams,
@@ -402,9 +403,10 @@ impl Race {
             field_opponents as usize + 1,
             usize::from(people),
             &tournament_grid,
+            tournament_grid_places_people,
         );
         let player_row = grid_row(ranks[0], field_opponents as usize + 1, front_anchored);
-        let full_grid_slot_eight = full_grid.then_some(base).flatten().map(|base| {
+        let full_grid_player = full_grid.then_some(base).flatten().map(|base| {
             grid_poses(
                 base,
                 &spline,
@@ -416,7 +418,7 @@ impl Race {
         });
         if let Some(pose) = pose_override
             .or(solo_slot_one)
-            .or(full_grid_slot_eight)
+            .or(full_grid_player)
             .or(base)
         {
             ship.place_at(pose);

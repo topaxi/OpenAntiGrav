@@ -13,6 +13,18 @@ use oag_gameplay::MAX_SHIPS;
 
 use crate::scoreboard::Board;
 
+/// Which order a later leg's grid takes, front to back.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum GridRule {
+    /// The original's: the opposing craft by total points, the person last.
+    #[default]
+    Original,
+    /// Every craft, the person's included, by total points.
+    Standings,
+    /// Every craft, the person's included, in the finishing order of the leg before.
+    PreviousLeg,
+}
+
 /// One tournament's own progress: which leg is current, every leg's own
 /// track (already resolved to an archive entry name, exactly as
 /// `race::Options::track` wants it), and the running points standings.
@@ -26,8 +38,12 @@ pub struct Progress {
     /// The 0-based leg currently racing, or just finished.
     current_leg: usize,
     standings: oag_race::tournament::Standings<{ MAX_SHIPS }>,
-    /// The opposing slots, front of the grid first, for the current leg.
-    grid: [u8; MAX_SHIPS - 1],
+    rule: GridRule,
+    /// The slots, front of the grid first, for the current leg: the opposing craft only under
+    /// [`GridRule::Original`], every craft otherwise.
+    grid: Vec<u8>,
+    /// Each slot's place on the last leg recorded, `u8::MAX` for a slot it did not place.
+    last_places: [u8; MAX_SHIPS],
 }
 
 impl Progress {
@@ -46,8 +62,30 @@ impl Progress {
             legs,
             current_leg: 0,
             standings: oag_race::tournament::Standings::new(),
-            grid: std::array::from_fn(|place| place as u8 + 1),
+            rule: GridRule::Original,
+            grid: (1..MAX_SHIPS as u8).collect(),
+            last_places: [u8::MAX; MAX_SHIPS],
         }
+    }
+
+    /// The same tournament, gridding its later legs by `rule`.
+    ///
+    /// Under [`GridRule::Standings`] two equal totals keep the order of the leg before, the
+    /// person behind the opposing craft before the first (**chosen, not measured**).
+    #[must_use]
+    pub fn with_rule(mut self, rule: GridRule) -> Self {
+        self.rule = rule;
+        self.grid = (1..MAX_SHIPS as u8).collect();
+        if rule != GridRule::Original {
+            self.grid.push(0);
+        }
+        self
+    }
+
+    /// Whether [`Self::grid_order`] places the person's craft among the others.
+    #[must_use]
+    pub fn grid_places_people(&self) -> bool {
+        self.rule != GridRule::Original
     }
 
     /// This leg's own 1-based index - `BigTopText`'s own `"%s %d/%d"` leg
@@ -80,8 +118,9 @@ impl Progress {
         self.current_leg + 1 >= self.legs.len()
     }
 
-    /// The opposing craft by slot, front of the grid first, for the current leg: slot order on
-    /// the first, then by points. The person (slot 0) is not listed and starts last.
+    /// The craft by slot, front of the grid first, for the current leg: slot order on the
+    /// first, then by [`GridRule`]. Under [`GridRule::Original`] the person (slot 0) is not
+    /// listed and starts last.
     ///
     /// The law is `docs/ghidra/functions/psp-pulse-usa/grid.md`, "A Tournament keeps its
     /// field": descending totals, two equal totals keeping the order of the leg before
@@ -99,9 +138,14 @@ impl Progress {
         }
         self.current_leg += 1;
         let totals = self.standings.totals();
+        let places = self.last_places;
         // Stable, over the previous leg's order.
-        self.grid
-            .sort_by(|&a, &b| totals[usize::from(b)].cmp(&totals[usize::from(a)]));
+        match self.rule {
+            GridRule::PreviousLeg => self.grid.sort_by_key(|&slot| places[usize::from(slot)]),
+            GridRule::Original | GridRule::Standings => self
+                .grid
+                .sort_by(|&a, &b| totals[usize::from(b)].cmp(&totals[usize::from(a)])),
+        }
         true
     }
 
@@ -126,6 +170,7 @@ impl Progress {
         }
         self.standings
             .record_leg(self.current_leg, &places, &in_race);
+        self.last_places = places.map(|place| if place == 0 { u8::MAX } else { place });
     }
 
     /// `slot`'s own points total so far, across every leg recorded.
