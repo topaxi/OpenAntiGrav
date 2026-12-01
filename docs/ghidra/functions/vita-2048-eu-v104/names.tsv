@@ -459,3 +459,5 @@
 0x81204248	function	Rocket_Update	85	../ps3-hdfury-eu/projectile-floor-arms.md
 0x811fc650	function	Plasma_Update	85	../ps3-hdfury-eu/projectile-floor-arms.md
 0x811f5ef6	function	Missile_Update	85	../ps3-hdfury-eu/projectile-floor-arms.md
+0x81196280	function	Hud_QueueXpLine	75	race-hud-selection.md
+0x812b3a3c	function	GameMode_AddRaceXp	75	race-hud-selection.md
