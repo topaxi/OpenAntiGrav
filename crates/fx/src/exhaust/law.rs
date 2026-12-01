@@ -34,29 +34,6 @@ impl TrailLaw {
             Self::Baked => PS2_FIRST_LAYER,
         }
     }
-
-    /// The mean colour this law's ribbon adds over its own footprint, for a ribbon texture whose
-    /// mean colour is `texel`: each submitted layer's authored colour ([`super::LAYER_COLOUR`])
-    /// times the texel and the layer's ramp at full intensity, weighted by the width it covers
-    /// ([`super::LAYER_WIDTH`]), and summed, since the layers blend additively. Only the hue is
-    /// a ribbon's own; its brightness follows the intensity, so this is not a vertex colour. The
-    /// PSP's wide deep-blue layer makes it violet; the PS2 leaves that layer out and it is
-    /// pink-magenta (`docs/formats/pulse-absent-effects.md`, "Trail-hit burst colour").
-    #[must_use]
-    pub fn ribbon_colour(self, texel: [f32; 3]) -> [f32; 3] {
-        let ramps = match self {
-            Self::Ramped => super::layer_alphas_at(1.0),
-            Self::Baked => [PS2_GS_COLOUR_SCALE; super::LAYERS],
-        };
-        let mut sum = [0.0; 3];
-        for (layer, ramp) in ramps.iter().enumerate().skip(self.first_layer()) {
-            let covered = ramp * super::LAYER_WIDTH[layer];
-            for (c, total) in sum.iter_mut().enumerate() {
-                *total += super::LAYER_COLOUR[layer][c] * texel[c] * covered;
-            }
-        }
-        sum
-    }
 }
 
 /// The first layer the PS2's draw submits: its loop's `index != 0` test leaves out

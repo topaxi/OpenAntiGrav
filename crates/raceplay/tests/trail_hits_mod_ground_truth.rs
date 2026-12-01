@@ -18,6 +18,7 @@ use oag_title::Trigger;
 
 const PULSE: &str = "data/images/pulse-psp-eu.chd";
 const HD: &str = "data/images/hdfury-ps3-eu-dec.iso";
+const VITA: &str = "data/extracted/vita/PCSF00007";
 
 /// What the mod's takeover says in the loader report, whichever trigger.
 const TAKEOVER: &str = "mod oag.trail-hits: effect trail-hit";
@@ -175,5 +176,22 @@ fn hd_keeps_its_own_burst_with_the_mod_on() {
             effect.emitters.iter().all(|e| e.name != "sparks"),
             "{trigger:?} holds the mod's emitter"
         );
+    }
+}
+
+/// 2048 authors a burst its original never fires, which the loader keeps off; the mod's takes
+/// both triggers over it.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_mod_plays_on_both_triggers_of_2048() {
+    let Some(on) = trail_hits_mod() else { return };
+    let Some(loaded) = load(VITA, Some(on)) else {
+        return;
+    };
+    for trigger in [Trigger::TrailHitship, Trigger::TrailHitshipRed] {
+        let handles = &loaded.view.handles;
+        assert!(handles.is_lent(trigger), "{trigger:?}");
+        let effect = handles.get(trigger).expect("the mod's burst");
+        assert!(effect.emitters.iter().all(|e| e.name == "sparks"));
     }
 }

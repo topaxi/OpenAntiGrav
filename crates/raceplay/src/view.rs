@@ -256,7 +256,7 @@ pub struct RaceView {
     pub(super) medal_targets: Option<oag_tables::race_campaign::MedalTargets>,
     /// Who is inside whose trail, one bit per intruder; level, not edge.
     pub(super) trail_inside: [u8; MAX_SHIPS],
-    /// Per owner, the intruders whose lent burst sits out this tick: see
+    /// Per owner, the intruders whose mod burst sits out this tick: see
     /// [`crate::RaceView::trail_hit_due`].
     pub(super) trail_hit_rest: [u8; MAX_SHIPS],
     pub(super) hd_flame: [exhaust::hd::Flame; MAX_SHIPS],

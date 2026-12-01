@@ -1387,9 +1387,7 @@ mod particle;
 mod record;
 mod release;
 mod riding;
-mod tint;
 use particle::{Particle, expendable_slot};
-pub use tint::Tint;
 mod quad;
 use quad::{billboard, quad};
 
