@@ -115,6 +115,21 @@ fn the_heap_words_add_two_to_a_forward_weapon_with_nobody_close_ahead() {
 }
 
 #[test]
+fn a_shield_without_the_heap_words_is_never_raised_outside_an_eliminator() {
+    let mut s = shield();
+    s.heap_words = false;
+    assert_eq!(s.fire_index(), 0);
+    assert_eq!(s.fire_chance(), 0.0);
+    s.player_gap = Some(100.0);
+    assert_eq!(s.fire_chance(), 0.0);
+    // The Eliminator's floor of one applies to the Shield's zero too.
+    s.eliminator = true;
+    assert_eq!(s.fire_index(), 1);
+    s.heap_words = true;
+    assert_eq!(s.fire_index(), SHIELD_FIRE_INDEX);
+}
+
+#[test]
 fn pulses_heap_words_read_non_zero_from_slot_three_on() {
     let law = Law::PULSE;
     // Slot 0 is the player racer, which has no weapon-AI object; slots 1 and
@@ -363,6 +378,7 @@ fn shield() -> Situation {
         aimed: false,
         eliminator: false,
         target_in_path: false,
+        heap_words: true,
         ..situation()
     }
 }
@@ -384,8 +400,10 @@ fn a_held_shield_rolls_at_index_two_on_the_player_ahead_or_behind() {
     assert_eq!(s.fire_chance(), long_way(RATE[2], 1.1));
     s.player_gap = Some(-250.0);
     assert_eq!(s.fire_chance(), long_way(RATE[2], 1.2));
-    // A forward weapon does not look behind.
+    // A forward weapon does not look behind: without the heap words and with
+    // nobody close it has index zero, the player behind or not.
     s.setup = Setup::Forward;
+    s.heap_words = false;
     s.player_gap = Some(-150.0);
     s.gap_ahead = None;
     s.gap_behind = None;
