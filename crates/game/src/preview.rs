@@ -659,24 +659,37 @@ fn ps3_model(
     built
 }
 
+/// Where a front-end model's exposure comes from, which decides what [`model_light`] folds in.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Tone {
+    /// Drawn over the page: the tone stage's exposure is folded into the light, at the front
+    /// end's adapted luma, or at the one stated (`--fury-adapted-luma`: a capture of a page whose
+    /// backdrop is hidden, which the original adapts to differently;
+    /// `docs/ghidra/functions/ps3-hdfury-eu/menu-backdrop.md`, "Hidden for a compare shot").
+    Page(Option<f32>),
+    /// Drawn into the scene the Fury backdrop's bloom chain reads
+    /// ([`crate::render::SceneLayer`]), as the original draws its craft: the chain's own
+    /// adapted exposure is the model's, so none is folded in
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/front-end-model-lighting.md`, "The craft is in the
+    /// scene the ladder reads").
+    Scene,
+}
+
 /// The light a front-end screen's models are drawn in, or `None` where the title lights them
 /// with the viewer's rig or the file does not read (the report says which).
 ///
 /// The rig is the title's front-end `.envsettings` ([`oag_title::ModelLighting`]), through the
-/// reader a circuit's file takes, at the title's lit-output scale, times the front end's tone
-/// stage where the title has one: `oag_post::hd_bloom::exposure` at the front end's adapted
-/// luma (the Fury style's is read; the HD style's page is white and is taken at the clamp). The file's fog is not applied: with it the hull's box against the original's frame
+/// reader a circuit's file takes, at the title's lit-output scale, times, on [`Tone::Page`], the
+/// front end's tone stage where the title has one: `oag_post::hd_bloom::exposure` at the front
+/// end's adapted luma (the Fury style's is read; the HD style's page is white and is taken at the
+/// clamp). The file's fog is not applied: with it the hull's box against the original's frame
 /// goes from 4.62 to 6.48 (`docs/ghidra/functions/ps3-hdfury-eu/front-end-model-lighting.md`,
 /// "The frame check").
-///
-/// `adapted` states the Fury style's adapted luma in place of the title's read: a capture of a
-/// page whose backdrop is hidden, which the original adapts to differently
-/// (`docs/ghidra/functions/ps3-hdfury-eu/menu-backdrop.md`, "Hidden for a compare shot").
 pub fn model_light(
     archives: &mut oag_assets::Archives,
     title: &oag_title::Title,
     fury: bool,
-    adapted: Option<f32>,
+    tone: Tone,
     report: &mut Vec<String>,
 ) -> Option<Light> {
     let lighting = title.front_end?.model_lighting?;
@@ -698,16 +711,19 @@ pub fn model_light(
     } else {
         1.0
     };
-    let exposure = lighting.tone.map_or(1.0, |tone| {
-        let adapted = if fury {
-            adapted.unwrap_or(tone.adapted_fury)
-        } else {
-            tone.clamp / tone.boost
-        };
-        oag_post::hd_bloom::exposure(adapted, tone.boost, tone.clamp, tone.maximum)
-    });
+    let exposure = match (lighting.tone, tone) {
+        (Some(_), Tone::Scene) | (None, _) => 1.0,
+        (Some(stage), Tone::Page(adapted)) => {
+            let adapted = if fury {
+                adapted.unwrap_or(stage.adapted_fury)
+            } else {
+                stage.clamp / stage.boost
+            };
+            oag_post::hd_bloom::exposure(adapted, stage.boost, stage.clamp, stage.maximum)
+        }
+    };
     report.push(format!(
-        "{file}: front-end models lit by it, output scale {halved} x exposure {exposure:.3}"
+        "{file}: front-end models lit by it, output scale {halved} x exposure {exposure:.3} ({tone:?})"
     ));
     Some(light.with_output_scale(halved * exposure))
 }

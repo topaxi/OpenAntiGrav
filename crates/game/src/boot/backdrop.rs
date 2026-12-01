@@ -67,6 +67,13 @@ impl MenuBackdrop {
         }
     }
 
+    /// Whether a page's models go into this backdrop's scene: the Fury style's, with the block a
+    /// screen with models loads ([`crate::render::Renderer::fury_scene_frame`]).
+    #[must_use]
+    pub fn takes_models(&self) -> bool {
+        matches!(self, Self::Fury(assets) if assets.model_bloom.is_some())
+    }
+
     /// The per-stage state: the model that moves, fresh from its first frame.
     #[must_use]
     pub fn live(self: &Arc<Self>) -> Option<Live> {

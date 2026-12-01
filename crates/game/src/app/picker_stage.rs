@@ -389,6 +389,11 @@ pub(crate) struct Previews {
     pub(crate) title: Option<&'static oag_title::Title>,
     /// Whether the served front end is the Fury style, which picks that light's file.
     pub(crate) fury: bool,
+    /// Whether the menus' backdrop takes a page's models into its scene (the Fury style's
+    /// bloom chain): the craft is drawn there, as the original draws it, and not over the page
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/front-end-model-lighting.md`, "The craft is in the
+    /// scene the ladder reads").
+    pub(crate) fury_scene: bool,
     /// The front end's own `FEGlobals` table. A per-entity `screen.xml`
     /// declares no globals and still names them for its stills' colour, so
     /// without this Pure's stills tint white - invisible on its white front
@@ -740,11 +745,21 @@ impl PickerStage {
             .map_or_else(|| "none".to_string(), |entry| entry.id.clone())
     }
 
-    /// Draws the preview mesh over the finished frame: the circuit model on
+    /// Whether the preview is the craft drawn into the Fury backdrop's scene
+    /// ([`Previews::fury_scene`]) rather than over the finished page.
+    pub(crate) fn craft_in_scene(&self) -> bool {
+        self.previews.fury_scene
+            && self.previews.ship_hull.is_some()
+            && self.model.kind() == picker::Kind::Ship
+            && self.preview.is_some()
+    }
+
+    /// Draws the preview mesh into `view`: over the finished frame, or into the Fury
+    /// backdrop's scene where [`Self::craft_in_scene`]. The circuit model on
     /// HD's own camera, otherwise the circuit's `<Mode3D>` camera or the orbit.
     pub(crate) fn draw_preview(
         &mut self,
-        gpu: &Gpu,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         viewport: (f32, f32, f32, f32),
@@ -799,8 +814,8 @@ impl PickerStage {
                 seconds,
             );
             preview.draw_track_model(
-                &gpu.device,
-                &gpu.queue,
+                device,
+                queue,
                 encoder,
                 view,
                 viewport,
@@ -819,8 +834,8 @@ impl PickerStage {
                 safe_area,
             );
             preview.draw_matrices(
-                &gpu.device,
-                &gpu.queue,
+                device,
+                queue,
                 encoder,
                 view,
                 viewport,
@@ -832,8 +847,8 @@ impl PickerStage {
             );
         } else {
             preview.draw_auto(
-                &gpu.device,
-                &gpu.queue,
+                device,
+                queue,
                 encoder,
                 view,
                 viewport,
@@ -957,6 +972,9 @@ pub(crate) struct PreviewData {
     ramp: Option<crate::preview::track_model::Ramp>,
     /// The front end's light for a craft, see [`crate::preview::model_light`].
     light: Option<oag_mesh::mesh_render::Light>,
+    /// The craft is drawn into the Fury backdrop's scene ([`Previews::fury_scene`]), so it is
+    /// built for that layer's format.
+    in_scene: bool,
 }
 
 /// The disc half of [`build_preview`].
@@ -1042,23 +1060,32 @@ pub(crate) fn read_preview(
         model.vertices.len(),
         model.indices.len() / 3
     );
-    let light = match (previews.title, previews.ship_hull, &source) {
-        (Some(title), Some(_), PreviewSource::Ship { .. }) => {
+    let craft = previews.title.zip(previews.ship_hull).is_some()
+        && matches!(source, PreviewSource::Ship { .. });
+    let in_scene = craft && previews.fury_scene;
+    let light = match previews.title.filter(|_| craft) {
+        Some(title) => {
+            let tone = if in_scene {
+                crate::preview::Tone::Scene
+            } else {
+                crate::preview::Tone::Page(None)
+            };
             let mut report = Vec::new();
             let light =
-                crate::preview::model_light(archives, title, previews.fury, None, &mut report);
+                crate::preview::model_light(archives, title, previews.fury, tone, &mut report);
             for line in report {
                 debug!("preview {name}: {line}");
             }
             light
         }
-        _ => None,
+        None => None,
     };
     Ok(PreviewData {
         name,
         model,
         ramp,
         light,
+        in_scene,
     })
 }
 
@@ -1073,13 +1100,19 @@ pub(crate) fn finish_preview(
         model,
         ramp,
         light,
+        in_scene,
     } = data;
+    let format = if in_scene {
+        crate::render::SCENE_LAYER_FORMAT
+    } else {
+        target.format
+    };
     let preview = pipelines
         .build(|| {
             Preview::new(
                 target.device,
                 target.queue,
-                target.format,
+                format,
                 target.anisotropy,
                 model,
             )

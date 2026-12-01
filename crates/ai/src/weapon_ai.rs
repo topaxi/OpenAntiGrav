@@ -41,7 +41,8 @@
 //! `WeaponAi_ScoreShield` (`0x08850cc8`) is the [`Setup::Shield`] arm: the
 //! same decision, not aimed, working on the player ahead and behind, with the
 //! absorb index from the craft's own shield tiers alone and the fire index
-//! [`SHIELD_FIRE_INDEX`] (see there for why it is not zero).
+//! [`SHIELD_FIRE_INDEX`] for a craft whose heap words read non-zero
+//! ([`HEAP_WORDS_FROM_SLOT`]), zero otherwise.
 //!
 //! # Ticks, not seconds
 //!
@@ -108,15 +109,31 @@ pub const NOTHING_AHEAD: f32 = 300.0;
 /// (`+0x51`, the Shield) inside this gap behind (`self->0x60 > -200`).
 pub const PLAYER_BEHIND: f32 = 200.0;
 
-/// The Shield's fire index (`+0x38`). `WeaponAi_ScoreShield` (`0x08850cc8`)
+/// The Shield's fire index (`+0x38`) for a craft whose heap words read
+/// non-zero ([`Situation::heap_words`]). `WeaponAi_ScoreShield` (`0x08850cc8`)
 /// stores `2` when `+0x4c` or `+0x44` is non-zero and otherwise leaves the
-/// reset `0`, which outside an Eliminator rates `0`: never raised. Nothing in
-/// the image writes either word (heap left as `operator new` hands it over);
-/// read live on PPSSPP they held stale non-zero bytes for five of seven
-/// opponents in two independent race sessions, so the port takes `2` for
-/// every opponent (`docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`, "The
-/// Shield setup, read live"). HD's setup has the same shape (`0x000fc198`).
+/// reset `0`, which outside an Eliminator rates `0`: never raised
+/// (`docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`, "The Shield setup,
+/// read live"). HD's setup has the same shape (`0x000fc198`).
 pub const SHIELD_FIRE_INDEX: usize = 2;
+
+/// What the forward setup adds to the fire index with nobody inside [`CLOSE`]
+/// ahead, for a craft whose `+0x44` reads non-zero (`0x0885096c`).
+pub const HEAP_WORD_FIRE_STEP: i32 = 2;
+
+/// Pulse's first slot whose two heap words read non-zero.
+///
+/// Nothing in the image writes `+0x44` or `+0x4c` (confidence 90). On PPSSPP
+/// racers 0 and 1 sit on a block the race load zero-fills and racers 2 to 6
+/// on stale `FEData.wad` bytes, in every session read (75; a real PSP's heap
+/// is not read, 60). Racer `i` is our slot `i + 1`, so slots 1 and 2 read zero
+/// and slots 3 on read non-zero. Slot 0 is the player racer, which has no
+/// weapon-AI object in a single race; an AI-flown slot 0 (the attract demo)
+/// reading zero is chosen, the demo's heap not read. With several people the
+/// split stays by slot index, also chosen
+/// (`docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`, "Wired per slot"). The Quake's coin flip and the Bomb and Mine terms read the
+/// words' values, which follow the boot path, and are not ported.
+pub const HEAP_WORDS_FROM_SLOT: usize = 3;
 
 /// Which per-weapon setup builds the two indices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -209,6 +226,9 @@ pub struct Law {
     /// Eliminator's term. `1.0` in an ordinary race; the attract demo doubles it
     /// (`docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`, "The decision").
     pub use_scale: f32,
+    /// The first slot whose weapon-AI object reads `+0x44` and `+0x4c`
+    /// non-zero ([`Situation::heap_words`]); every slot from here on does.
+    pub heap_words_from_slot: usize,
 }
 
 impl Law {
@@ -218,7 +238,14 @@ impl Law {
         all_weapons: Odds::IDENTITY,
         eliminator: EliminatorTerms::Pulse,
         use_scale: 1.0,
+        heap_words_from_slot: HEAP_WORDS_FROM_SLOT,
     };
+
+    /// Whether `slot`'s weapon-AI object reads its two heap words non-zero.
+    #[must_use]
+    pub fn heap_words(&self, slot: usize) -> bool {
+        slot >= self.heap_words_from_slot
+    }
 }
 
 /// What the decision reads this tick, measured by the caller.
@@ -239,6 +266,10 @@ pub struct Situation {
     pub player_gap: Option<f32>,
     /// [`target_in_path`] found a craft (`+0x52 == 0`).
     pub target_in_path: bool,
+    /// The craft's weapon-AI object reads `+0x44` and `+0x4c` non-zero
+    /// ([`Law::heap_words`]): the forward setup's [`HEAP_WORD_FIRE_STEP`] and
+    /// the Shield's [`SHIELD_FIRE_INDEX`].
+    pub heap_words: bool,
     /// The craft's own shield pool, which `FUN_088509e4` tiers.
     pub shield: f32,
     /// This weapon's row of `WeaponAIstats.xml`.
@@ -250,24 +281,31 @@ pub struct Situation {
 impl Situation {
     /// The fire index (`+0x38`) a forward weapon's setup builds, clamped.
     ///
-    /// `0x088508d4`: three for a craft inside [`CLOSE`] ahead, less one for one
-    /// inside [`CLOSE`] behind. Its other term adds two when nothing is close
-    /// ahead and `+0x44` is non-zero; nothing in the image writes `+0x44`
-    /// (uninitialised heap), so **taken as zero, chosen, not measured**. The
-    /// Eliminator raises a zero to one (`0x08851a8c`).
+    /// `0x088508d4`: three for a craft inside [`CLOSE`] ahead, otherwise
+    /// [`HEAP_WORD_FIRE_STEP`] with [`Self::heap_words`], less one for a craft
+    /// inside [`CLOSE`] behind. The Shield's is [`SHIELD_FIRE_INDEX`] with the
+    /// heap words and `0` without. The Eliminator raises a zero to one
+    /// (`0x08851a8c`).
     #[must_use]
     pub fn fire_index(&self) -> usize {
-        if self.setup == Setup::Shield {
-            // The Eliminator's floor of one never applies: the index is two.
-            return SHIELD_FIRE_INDEX;
-        }
-        let mut index: i32 = 0;
-        if self.gap_ahead.is_some_and(|gap| gap > 0.0 && gap < CLOSE) {
-            index += 3;
-        }
-        if self.gap_behind.is_some_and(|gap| gap > 0.0 && gap < CLOSE) {
-            index -= 1;
-        }
+        let index = if self.setup == Setup::Shield {
+            if self.heap_words {
+                SHIELD_FIRE_INDEX as i32
+            } else {
+                0
+            }
+        } else {
+            let mut index: i32 = 0;
+            if self.gap_ahead.is_some_and(|gap| gap > 0.0 && gap < CLOSE) {
+                index += 3;
+            } else if self.heap_words {
+                index += HEAP_WORD_FIRE_STEP;
+            }
+            if self.gap_behind.is_some_and(|gap| gap > 0.0 && gap < CLOSE) {
+                index -= 1;
+            }
+            index
+        };
         let index = index.clamp(0, 4);
         if self.eliminator && index == 0 {
             1
