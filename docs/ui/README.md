@@ -27,6 +27,9 @@ apart (including under Steam Input), are in
 [button-prompts.md](button-prompts.md). Which button leaves a screen and which
 opens its Help, per title and pressing, is in [back-and-help.md](back-and-help.md).
 
+What the left stick and a held pad direction do in every menu is in
+[menu-input.md](menu-input.md).
+
 How every screen answers a mouse or a finger, including why a hover never
 scrolls a list, is in
 [menus.md](../architecture/menus.md#a-mouse-and-a-finger).

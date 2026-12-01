@@ -36,7 +36,7 @@
 1272d583ee8064c5	generic
 12fb05b50a172ae1	matcher:hull_normal
 145e590dd56c864e	matcher:hull_normal
-1492c7d0e64ff439	generic
+1492c7d0e64ff439	matcher:crowd_bustle
 14f1db3a48914397	matcher:rim_glow
 1563f7ead00f519a	generic
 1640d8ad61ff60af	generic
@@ -146,7 +146,7 @@
 41614b792db01bb3	matcher:hull_normal
 419eff40beebe355	generic
 42c0990591fb5e4d	generic
-432c3bb353bc8b8e	generic
+432c3bb353bc8b8e	matcher:crowd_bustle
 43a05cef53cb21d6	generic
 43a6bcc8bb0aaf0e	matcher:hull_normal
 43cfcd7084d63ca5	generic
@@ -161,6 +161,7 @@
 470278d78e81d2a1	generic
 4750eb3804826b7a	generic
 47a6c4ed6fe8cdbe	generic
+47a6c4ed6fe8cdbe	matcher:cap_scroll
 47bed95aed13239c	matcher:hull_normal
 48929cc84561b734	generic
 48ba28926d7625be	generic
@@ -382,7 +383,7 @@
 9f8b25a3536386ca	matcher:uv_overlay
 9fc6dca72ff6931e	generic
 a0d8b39e77d42ad9	generic
-a16e5503c53bad96	generic
+a16e5503c53bad96	matcher:vertex_scroll
 a1a742ce5c7090d7	generic
 a20b471e0ca5f592	generic
 a27a79d96f516b98	matcher:hull_normal
@@ -476,7 +477,7 @@ c912f735f6534ebc	matcher:hull_normal
 c93520056bdc1ec5	generic
 c97c314634e2a9da	matcher:lightmapped_emissive
 cb1186fe29fe480e	matcher:window_glass
-cb4fa5f985e2d984	generic
+cb4fa5f985e2d984	matcher:crowd_bustle
 cbb9defdaae1cad3	generic
 cc09c268df098caa	generic
 cc2f0388ece97e1c	generic
@@ -545,6 +546,7 @@ e3c894cb60f31d95	generic
 e3cc99b031c923b0	generic
 e5550a4702f14c96	generic
 e5a857af3daed20a	generic
+e5a857af3daed20a	matcher:cap_scroll
 e61211b496e49fa0	generic
 e626bbaf58ca57f1	matcher:rim_glow
 e630e892203e6869	matcher:hull_normal
@@ -568,7 +570,7 @@ ee28a82e345707f0	generic
 ee6598bf159d9349	generic
 ee7459d4a74de5fa	generic
 eeeb822b87346882	generic
-ef120967a83c557e	generic
+ef120967a83c557e	matcher:vertex_scroll
 ef2f2a506ba13ad3	matcher:chevron_pulse+hull_normal
 efc75c063218e3b7	matcher:window_glass
 effbbe5a356ee283	generic
@@ -579,14 +581,14 @@ f13c884ae78673d2	generic
 f18fa36f2c4abe71	generic
 f22dd15072498a01	generic
 f332830c01bfe129	generic
-f3d1a080068d0b41	generic
+f3d1a080068d0b41	matcher:crowd_bustle
 f40748ae90e7fcbf	generic
 f49c6b15c0bad756	generic
 f5dbb93ebe7b87d9	matcher:chevron_pulse+hull_normal
 f5dbb93ebe7b87d9	matcher:mag_wave
 f6e8caad2a566995	generic
 f702127c261588a8	generic
-f71e7deae2bf5a55	generic
+f71e7deae2bf5a55	matcher:cap_scroll
 f7f32ff0a0c7d244	matcher:probe_lit
 f8032a28a06b15c4	generic
 f81941b0cbd66c88	matcher:water
@@ -609,7 +611,7 @@ fe2df387c2364aa7	matcher:alpha_emissive
 ff0edbb44af01544	generic
 ff44ef6afe42d46a	generic
 ff89b70034b931c7	generic
-nokey:cf_fx350	unread:no-variant
+nokey:cf_fx350	matcher:layer_opacity
 nokey:constantcolour	unread:no-variant
 nokey:defuse_occulsion_vert_col_tint	unread:no-variant
 nokey:hd_enginetrail	unread:no-variant

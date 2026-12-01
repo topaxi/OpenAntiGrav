@@ -2,7 +2,7 @@
 
 Every material an ordinary race draws on HD/Fury, Omega and 2048, grouped by the fragment
 program it draws with. Read lanes are drawn from the ranked tables at the end. Measured
-2026-11-27 by `crates/mesh/tests/shader_census_ground_truth.rs`; Pulse and Pure are
+2026-11-27 (`cf_fx350`, `cf_startbeam_glow`, `nr_crowd_bustle` and HD's `cf_laserrail_cap` claimed 2026-12-01) by `crates/mesh/tests/shader_census_ground_truth.rs`; Pulse and Pure are
 fixed-function and out of scope.
 
 ## What each status means
@@ -63,13 +63,13 @@ row only. The HD PSN download edition (`data/extracted/ps3/hd-psn-eu`) is not ce
 
 | title | programs | chunks | matcher | generic, reads more | generic, plain | unread |
 |---|---|---|---|---|---|---|
-| HD/Fury | 608 | 61823 | 11768 (19.0%) | 22469 (36.3%) | 26044 (42.1%) | 1542 (2.5%) |
-| Omega | 679 | 188304 | 76613 (40.7%) | 68158 (36.2%) | 43413 (23.1%) | 120 (0.1%) |
+| HD/Fury | 608 | 61823 | 14275 (23.1%) | 20158 (32.6%) | 25855 (41.8%) | 1535 (2.5%) |
+| Omega | 679 | 188304 | 76705 (40.7%) | 68066 (36.1%) | 43413 (23.1%) | 120 (0.1%) |
 | 2048 | 418 | 204666 | 72015 (35.2%) | 42982 (21.0%) | 89668 (43.8%) | 1 (0.0%) |
 
 ## Chunks by matcher
 
-- **HD/Fury**: hull_normal 5642, alpha_emissive 1175, vertex_scroll 1105, window_glass 895, lightmapped_emissive 742, mag_wave 390, holo_billboard 301, hull_normal+probe_lit 277
+- **HD/Fury**: hull_normal 5642, crowd_bustle 2246, alpha_emissive 1175, vertex_scroll 1145, window_glass 895, lightmapped_emissive 742, mag_wave 390, holo_billboard 301
 - **Omega**: fc01_placeholder 35498, zone_colour 28337, crowd 3372, hull_colour 2604, emissive_add+pad_bars 1832, alpha_emissive 1333, glow_layer 1057, emissive_add 874
 - **2048**: fc01_placeholder 35498, zone_colour 28337, emissive_add 1964, emissive_add+pad_bars 1852, alpha_emissive 1849, glow_layer 1101, vertex_blend 882, lit_alpha 158
 
@@ -79,7 +79,7 @@ in the authored Zone colour). Without them the matcher share is 10.3% on Omega a
 2048.
 
 Read as a yes or no (generic counting as not modelled), the modelled share by chunks is the
-matcher column: HD 19.0%, Omega 40.7%, 2048 35.2%.
+matcher column: HD 23.1%, Omega 40.7%, 2048 35.2%.
 
 HD's `unread:no-variant` billboards and ribbon effects may draw through another pass
 (billboards are rendered to a texture, ribbons by the effect renderer); whether the original
@@ -101,7 +101,7 @@ A change that moves a program's status fails the test naming the key; copy the n
 `<dir>/<name>.tsv` over `crates/mesh/tests/shader_census/` once the change is intended, and
 update this page.
 
-## HD/Fury: unread (17 programs)
+## HD/Fury: unread (16 programs)
 
 | program | status | chunks | material families | circuits (chunks) | file |
 |---|---|---|---|---|---|
@@ -112,7 +112,6 @@ update this page.
 | `nokey:simpletextureuvoffsetscale` | unread:no-variant | 50 | simpletextureuvoffsetscale | billboards 50 | `DATA02:data/materials/billboards/simpletextureuvoffsetscale.rcsmaterial` |
 | `nokey:simpletextureandtexturealpha` | unread:no-variant | 47 | simpletextureandtexturealpha | billboards 47 | `DATA00:data/materials/billboards/simpletextureandtexturealpha.rcsmaterial` |
 | `nokey:constantcolour` | unread:no-variant | 45 | constantcolour | billboards 45 | `DATA02:data/materials/billboards/constantcolour.rcsmaterial` |
-| `nokey:cf_fx350` | unread:no-variant | 7 | cf_fx350 | billboards 7 | `DATA02:data/materials/billboards/cf_fx350.rcsmaterial` |
 | `nokey:vertexcolourandtexturealpha` | unread:no-variant | 4 | vertexcolourandtexturealpha | billboards 4 | `DATA02:data/materials/billboards/vertexcolourandtexturealpha.rcsmaterial` |
 | `8c9534915b807d6d` | unread:probe_lit | 1 | glass_colour_spec_trans | craft 1 | `DATA02:data/materials/ships/glass_colour_spec_trans.rcsmaterial @0x3bf0` |
 | `nokey:hd_enginetrail` | unread:no-variant | 1 | hd_enginetrail | ribboneffects 1 | `DATA02:data/ribboneffects/materials/hd_enginetrail.rcsmaterial` |
@@ -123,11 +122,10 @@ update this page.
 | `nokey:hd_waketrail` | unread:no-variant | 1 | hd_waketrail | ribboneffects 1 | `DATA02:data/ribboneffects/materials/hd_waketrail.rcsmaterial` |
 | `nokey:vertexcolourandtexture` | unread:no-variant | 1 | vertexcolourandtexture | billboards 1 | `DATA02:data/materials/billboards/vertexcolourandtexture.rcsmaterial` |
 
-## HD/Fury: generic, reading more than the standard inputs (372 programs, top 30)
+## HD/Fury: generic, reading more than the standard inputs (365 programs, top 30)
 
 | program | status | chunks | material families | circuits (chunks) | file | reads beyond the standard inputs |
 |---|---|---|---|---|---|---|
-| `cb4fa5f985e2d984` | generic | 1966 | nr_crowd_bustle | 04_chenghou_project 732, 10_sebenco_climb 628, 01_vineta_k 452, +3 | `DATA02:data/environments/01_vineta_k/materials/nr_crowd_bustle.rcsmaterial @0x2630` | noiseScale, tex:0379ee32 |
 | `48929cc84561b734` | generic | 1846 | base_diffusespecular, cf_diff_spec | modesto_heights 1348, amphiseum 498 | `DATA00:data/environments/amphiseum/materials/base_diffusespecular.rcsmaterial @0x2b60` | 2924e4ad, SpecularColour, SpecularTexture |
 | `c6f387aa871dd7c6` | generic | 1620 | base_diffusespecular, cf_diff_spec | modesto_heights 874, amphiseum 746 | `DATA00:data/environments/amphiseum/materials/base_diffusespecular.rcsmaterial @0x7810` | 2924e4ad, SpecularColour, SpecularTexture |
 | `e91f1da8734a664b` | generic | 844 | diffuse_with_specular_from_alpha, tech_de_ra_diffuse_spec, tech_de_ra_diffuse_spec_test | talons_junction 362, tech_de_ra 334, modesto_heights 140, +1 | `DATA00:data/environments/amphiseum/materials/diffuse_with_specular_from_alpha.rcsmaterial @0x2960` | SpecScale, tex:fb17503f |
@@ -144,7 +142,6 @@ update this page.
 | `66ea6071c4550d9c` | generic | 333 | flame_test | craft 333 | `DATA00:data/materials/ships/engines/flame_test.rcsmaterial @0x3370` | 17d9b3d3, 4c13d3af, 906b67ba, 92fc84bf, Speed, min1, power1, scale1, +1 |
 | `6acf0ea4df519ffe` | generic | 318 | pb_diffusealpha4spec | 02_track 294, 12_sol_2 18, 05_ubermall 6 | `DATA02:data/environments/02_track/materials/pb_diffusealpha4spec.rcsmaterial @0xe000` | 7611a2d8, tex:6e1426b8 |
 | `1e988447fe68e471` | generic | 254 | mt_diffuse_glow_specular_01 | 15_anulpha_pass 254 | `DATA02:data/environments/15_anulpha_pass/materials/mt_diffuse_glow_specular_01.rcsmaterial @0x3ce0` | 2d7c53b5, AlphaTexture |
-| `f3d1a080068d0b41` | generic | 252 | nr_crowd_bustle | modesto_heights 134, talons_junction 58, amphiseum 50, +1 | `DATA00:data/environments/amphiseum/materials/nr_crowd_bustle.rcsmaterial @0x2810` | noiseScale, tex:0379ee32 |
 | `d813d0a7393a2477` | generic | 250 | dn_diffuse_specular | 02_track 236, 05_ubermall 14 | `DATA02:data/environments/02_track/materials/dn_diffuse_specular.rcsmaterial @0x64e0` | tex:832aa927, tex:f2ef8543 |
 | `a7580810130998cc` | generic | 242 | bluemetal | talons_junction 242 | `DATA00:data/environments/talons_junction/materials/bluemetal.rcsmaterial @0x2fd0` | 901d9fa8, SpecularTexture, VScale, da67aa34, ef18f362, f9db3a85, tex:35281c78 |
 | `48ba28926d7625be` | generic | 232 | d_s_n_r, d_s_n_r_uvflip | 05_ubermall 232 | `DATA02:data/environments/05_ubermall/materials/d_s_n_r.rcsmaterial @0xab10` | 7480de6d, Colour, Normal, paraboloidReflectionTex, tex:68a741d2 |
@@ -157,6 +154,8 @@ update this page.
 | `c29ab0a82b03040e` | generic | 174 | cf_constantcolourglow, dc_constantglow | 02_track 88, 01_vineta_k 68, 03_track 16, +1 | `DATA02:data/environments/01_vineta_k/materials/cf_constantcolourglow.rcsmaterial @0x1fe0` | 7611a2d8 |
 | `2f8e696ff2472fb1` | generic | 162 | j_diffuse_colour_tint_spec, wes_diffuse_colourtint_specular | amphiseum 140, modesto_heights 22 | `DATA00:data/environments/amphiseum/materials/j_diffuse_colour_tint_spec.rcsmaterial @0x2b60` | ColourTint, SpecularTexture, spec_power |
 | `92e988b24fad6691` | generic | 158 | cf_constantcolourglow, dc_constantglow | 03_track 114, 02_track 34, 05_ubermall 8, +1 | `DATA02:data/environments/01_vineta_k/materials/cf_constantcolourglow.rcsmaterial @0x6360` | 7611a2d8 |
+| `0d6c3d149c84cc82` | generic | 149 | alpha_emissive, dc_hologramsigns, mr_uvanim_em_alpha, +3 | 03_track 63, 15_anulpha_pass 38, 04_chenghou_project 24, +2 | `DATA02:data/environments/03_track/materials/dc_hologramsigns.rcsmaterial @0x18c0` | EmissiveTexture |
+| `4c1e21011d7700fa` | generic | 145 | pb_diffusealpha4spec | 02_track 112, 12_sol_2 33 | `DATA02:data/environments/02_track/materials/pb_diffusealpha4spec.rcsmaterial @0x6680` | 7611a2d8, tex:6e1426b8 |
 
 ## Omega: unread (1 programs)
 
@@ -164,7 +163,7 @@ update this page.
 |---|---|---|---|---|---|
 | `4887736fca031911` | unread:panel_map | 120 | road_alphaspec_normal_emissive_panelmap1_mask | altima 77, tower 27, square 16 | `data08.psarc:data/environments2048/shared/objectlibrary/materials/road_alphaspec_normal_emissive_panelmap1_mask.rcsmaterial` |
 
-## Omega: generic, reading more than the standard inputs (547 programs, top 30)
+## Omega: generic, reading more than the standard inputs (543 programs, top 30)
 
 | program | status | chunks | material families | circuits (chunks) | file | reads beyond the standard inputs |
 |---|---|---|---|---|---|---|

@@ -97,6 +97,11 @@ pub(super) fn load(
         oag_post::hd_bloom::Params {
             final_half_texel: true,
             eight_bit: false,
+            // The present decodes the field with the sRGB curve, so the luminance
+            // ladder encodes it back with that curve
+            // (`docs/ghidra/functions/ps3-hdfury-eu/front-end-model-lighting.md`,
+            // "The adaptation on the front end's own scene").
+            adapt_srgb: true,
             ..bloom
         }
     }) else {

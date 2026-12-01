@@ -458,6 +458,37 @@ pub(super) fn material_setup(
         &mut emissive,
         report,
     );
+    // The laser-rail caps' glow rides the third binding, read at the second coordinate set.
+    let cap_maps = super::cap_scroll::cap_scroll(
+        model,
+        &material_variants,
+        textures,
+        &mag_emissive,
+        &mut material_slots,
+        &mut emissive,
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, cap_maps);
+    // The crowd's noise rides the third binding.
+    let crowd_noise = super::crowd_bustle::crowd_bustle(
+        model,
+        &material_variants,
+        textures,
+        &mut material_slots,
+        &mut emissive,
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, crowd_noise);
+    // Appends a track of its own (the opacity is the curve's third channel), after every
+    // glow-index family, so it only takes a slot none of them did.
+    super::layer_opacity::layer_opacity(
+        model,
+        model_blob,
+        &mut material_slots,
+        &mut emissive,
+        &mut anim_tracks,
+        report,
+    );
     // The emissive of a lightmapped slot rides the third binding (the track's, the fourth). Last of
     // the glow-table readers: a full table leaves these dark, never a family that already drew.
     if lit_emissive {

@@ -1282,14 +1282,79 @@ Of the 13 HD race pairs, Chenghou and Vineta K (2.4987 to 2.4971) move; the othe
 `ProbeTint::SCENERY` and the picture unit's gamma nibble was not read live.
 
 **2048: checked, differs.** 2048 ships `glass_reflect_opacity` on its DLC Chenghou Project and Vineta K; both files declare `Texture1`
-and `constantAmbientColour` and no reflection sampler, so there is no sky term to add. **Omega: checked, differs, not wired.** Omega ships
-`Glass_reflect_opacity` (and `_1`, `_2`, `_Fresnel`, `_CastShipShadows`) on Chenghou Project, Vineta K and Moa Therma; the base file
-declares `Texture1`, `cubeReflectionTex` and `reflectiveBlurCoeffs`, a cube capture rather than HD's paraboloid sky, through a program
-whose combine was not decoded, and Omega's `psp2` route does not run `window_glass`.
+and `constantAmbientColour` and no reflection sampler, so there is no sky term to add. **Omega: ported**, below
+("Omega's `glass_reflect_opacity` programs").
 
-**Not this family: the cyan hoardings.** The see-through boards over the same start straight show an "FX-350 / Official A-G Racing League"
-layer in ours that the original's frame does not. The left board is slot 63, `sign_emissive_glow.rcsmaterial` (`billboard7.gtf`, state
-`0x7c`, fragment block `@0x3210`), unread; the text is identical before and after this change.
+**Not this family: the cyan hoardings** (closed 2026-12-01, `hd-chenghou-hoardings`, confidence 92). The boards over the same start
+straight showed an "FX-350 / Official A-G Racing League" layer in ours that the original's frame does not. Both side boards are one
+slot, 63 (`sign_emissive_glow`, two quads, `OAG_SKIP_SLOT=63` removes both). Its program, block `@0x3210`
+(`HalfBrightAmbientSunSpot0SVC0`), is `fog(tex(billboard7)) / 2`, alpha 1, with no time input in it or its vertex block `@0x30c0`;
+`billboard7.gtf` is the advert system's placeholder, so the picture is billboard slot 7's card. The logo is that card's own layer, whose
+opacity curve ours dropped: [start-gantry.md](start-gantry.md#the-fx-350-cards-logo-fades-out-2026-12-01-hd-chenghou-hoardings-confidence-92).
+
+### Omega's `glass_reflect_opacity` programs: the sky cube through `1 - a` (2026-12-01, `omega-glass-reflect`, confidence 85)
+
+**What a player sees.** On Omega's Chenghou Project start straight the stand's window band, top left, drew dark teal where the
+original shows warm panes with the sky in them. Vineta K's dome panes and Moa Therma's glass tube carry the same family.
+
+**Which materials.** Of the three circuits' race models (forward and reversed), `psp2_material_dump` names
+`glass_reflect_opacity` (Chenghou, Vineta K under `materials_dlc/`, Moa Therma), `_CastShipShadows`, `_Fresnel_N` (two slots) and
+`_Fresnel_Nocull` (one slot), the last three on Chenghou alone. The files also hold `_Fresnel`, which none of those models names, and
+the `_1`/`_2` PS4 Pro compiles ([gcn.md](../formats/gcn.md)), which no model names either. Metropia ships these stems in its
+folder but its race model names only `_normal` ones, which are other programs and are not read.
+
+**The programs** (`gcn_dump` of the patch's `data08.psarc` copies; offsets are `Shdr` bytes). The lit variants differ in their light
+term only:
+
+- base: `@0x48a4` (ambient), `@0xb2c4` (lightmapped, no shadow map), `@0xc384` (vertex-lit);
+- `_Fresnel_N`: `@0xca04` (lightmapped, no shadow map; its unlightmapped slot takes the same law, its own variant not read);
+- `_Fresnel_Nocull`: `@0x4aa4` (ambient, the variant its unlightmapped quads take).
+
+Every one ends `rgb = fog(light * T.rgb + (1 - T.a) * W * cube(R.x, R.y, -R.z) [+ (1 - T.a) * spec])`, `alpha = T.a`, with `T` the
+texture at `Texture1` and `cube` the engine's `cubeReflectionTex`, which the circuit loader binds to the circuit's `skyCube.gnf`
+([panel-displacement.md](../ghidra/functions/ps4-omega-eu/panel-displacement.md), "`skyCube.gnf`"). The cube array level is
+`reflectiveBlurCoeffs.y * (z + B * w)`, and the constant reads `(1.72285, 2, 0, 1)` live (the same page, "Live"), so:
+
+| family | `W` | `R` about | level | `spec` |
+| --- | --- | --- | --- | --- |
+| base, `_CastShipShadows` | 1 | vertex normal | `B = 0`: cube 0 | none of its own (the light term holds a shadow-light lobe) |
+| `_Fresnel_N` | `ReflectivityMin + ReflectivityScale * (1 - N2.V)^ReflectivityPower` | `NormalMap` normal | `2 * ReflectivityBlur` | none of its own |
+| `_Fresnel_Nocull` | `ReflectivityStrength` times the above | `NormalMap` normal | `2 * ReflectivityBlur` | `liveLighting0specular * SpecStrength * lobe`, the panel-map road's lobe at `SpecPower` |
+
+No `iblScalePower`, no weight on the base family and no `/2`: the three places it differs from HD's law above. `_CastShipShadows`'s
+instruction streams equal the base's on all 19 pixel programs but the 4-instruction null one; Vineta K's and Moa Therma's base files
+equal Chenghou's. `N2` is the program's second normal, built with a doubled bitangent; ours takes the mapped normal (the same
+choice the panel-map road makes, **chosen, not measured**). The engine's pass binding of the cube was read on the panel-map road's
+program, not on this one (confidence 85 for the sampler being the same slot by name hash).
+
+**Wired** (`mesh::rcs::psp2::glass_reflect_opacity`, PS4 only): the plain families take the scenery-glass entry HD's family takes
+(`WINDOW_REFLECTION_RATE`, `tint [1, 0, 1]`), reading `psp2::sky_reflection`'s `skyCube.gnf` map on the scene's sky binding; the two
+Fresnel families add `PROGRAM_OMEGA_GLASS_FRESNEL` (37) and two entries for the Fresnel, the level and the lobe. The draws are
+already blended (state `0x39`, `0x29`, `0x239`) by `transparency::route`'s default alpha-over (`SrcAlpha`/`OneMinusSrcAlpha`):
+`lineage_blend` holds no entry for the name, so the pair is **chosen, not measured**, and it equals the pair HD authors. Loader
+report: Chenghou 15 materials (3 with a Fresnel weight), Vineta K 9, Moa Therma 1, none left to the generic reading. Tests:
+`omega_transparency_ground_truth::omega_chenghous_start_gantry_adds_its_emissive_and_its_panes_reflect` (every glass vertex names
+its entry and the authored numbers; the sky carries the map) and
+`hd_shadowed_track_redraw::omegas_fresnel_glass_weights_the_sky_by_its_fresnel_and_adds_its_lobe` (the shader's Fresnel and lobe).
+
+**Measured** against the `wipeout_pc` compare pairs (grid before GO). The two frames sit a few pixels apart, so each 96 px tile of
+the original is shifted by up to 20 px to best match the build without this change on pixels the change leaves alone; the figures
+are over the pixels the change moves by more than 5 grey:
+
+| pair | pixels | mean grey difference, before | after | mean RGB after (original) |
+| --- | ---: | ---: | ---: | --- |
+| `omega/chenghou-project` | 30,999 | 71.4 | 20.9 | 159, 131, 109 (156, 129, 107) |
+| `omega/vineta-k` | 35,081 | 19.2 | 14.2 | 60, 74, 76 (57, 69, 70) |
+
+Unshifted, whole frame: Chenghou 26.28 to 25.91 mean grey (RMSE 0.168 to 0.166), Vineta K 24.28 to 24.33. Moa Therma's pair is
+pixel-identical (its tube is not in the grid view).
+
+**Left out, named**: the base programs' light term is the generic psp2 lit path, so its sun lobe is ours' generic one and not the
+`shadowLightSpecularDiffuse` lobe inside the nova term; the cube is read from the 512x256 map built from mips 2 of the four cubes
+(`sky_reflection`), softer than the original's 1024 faces; the Zone permutations are not read.
+
+**2048: checked, differs.** 2048 ships none of the Fresnel or `CastShipShadows` stems, and its base file declares no reflection
+sampler (above), so nothing is wired for it.
 
 ## The chevron panel draws black: the emask and its swept outline are unbound (2026-10-22, `hd-scenery-materials`)
 
@@ -2635,7 +2700,71 @@ byte-identical.
 no encode step ([tonemap.md](../ghidra/functions/ps4-omega-eu/tonemap.md), "The shader side"), and `omega_tonemap`'s
 `fs_luma` matches it. Nothing to change.
 
-**Measured, not wired.** The original's one-tap-per-texel sizes. Over the six frames the exact ladder is -0.3 to +3.7 %
-off `+0x25c` (mean +2.4 %) and ours with sRGB -4.2 to +5.9 % (mean +2.0 %): porting the taps would narrow the frame to
-frame spread and would not move the mean closer, and the mean is what the adaptation's lerp (0.025 a frame) follows. The
-sizes at other resolutions are unread (135 to 67 does not fit the halving rule read in renderer.md).
+**Ported 2026-12-01 (`hd-srgb-ladder`)**, below.
+
+### The one-tap ladder, ported (2026-12-01, `hd-srgb-ladder`)
+
+**Claim**: "Ours' adaptation reduces the scene with the original's one-tap ladder (one bilinear tap per texel, the same
+sizes on a race and on the front end, split-screen rectangles honoured), so Fury Ship Select's adapted value moves from
+0.01895 to within 10 % of the original's 0.01451 and `Cell Selection` from +13.9 % to within 5 %." **True on an AMD
+Radeon (RADV)**: Ship Select 0.01450, `Cell Selection` 0.04272 against 0.04270; on llvmpipe Cell is +2.8 % and Ship
+Select +18.8 %, one 8-bit step. The front end's table, the sizes at other resolutions and the GPU dependence:
+[front-end-model-lighting.md](../ghidra/functions/ps3-hdfury-eu/front-end-model-lighting.md), "The one-tap ladder,
+ported", and [renderer.md](../ghidra/functions/ps3-hdfury-eu/renderer.md), "The adaptation ladder's sizes and taps".
+
+**What changed**: the luminance reduction is its own list of levels (`oag_post::hd_bloom::ladder`), one bilinear tap
+per texel into an `Rgba8Unorm` level, starting from the scene target's stored bytes. It no longer reads the linear half
+and quarter copies, which the gate and the blur keep.
+
+**The race side, on six fresh frames.** The six frames of the table above were deleted with their dumps, so the claim's
+race half was re-taken: a cold boot of Anulpha Pass Time Trial, classic Harimau, 1920x1080 at Resolution Scale 100,
+`Write Color Buffers` on, the scene 1920 wide on every probe, six pauses of `scripts/rpcs3-hd-adapt-probe.py` over one
+boot (f1 to f4 before a Restart Race, f5 and f6 after it; lap clocks 5.7, 30.1, 50.2, 102.5, 37.1 and 127.1 s). No
+frame was dropped. "Before" is `scripts/hd-adapt-ladder.py`'s model of ours' exact-mean reduction with the sRGB
+re-encode (the earlier lane checked it against the real GPU chain to 0.4 %); "after" is the real chain on RADV with the
+dumped bytes written into its scene target (a temporary test, not committed):
+
+| frame | original `+0x25c` | before, exact mean | after, one-tap ladder (RADV) | after, llvmpipe |
+| --- | ---: | ---: | ---: | ---: |
+| f1 | 0.22722 | 0.22150 (-2.52 %) | 0.22717 (-0.02 %) | 0.22986 (+1.2 %) |
+| f2 | 0.21353 | 0.21486 (+0.63 %) | 0.21350 (-0.01 %) | 0.21460 (+0.5 %) |
+| f3 | 0.22486 | 0.22016 (-2.09 %) | 0.22485 (-0.00 %) | 0.22876 (+1.7 %) |
+| f4 | 0.20961 | 0.21593 (+3.02 %) | 0.20959 (-0.01 %) | 0.21228 (+1.3 %) |
+| f5 | 0.22373 | 0.21941 (-1.93 %) | 0.22363 (-0.04 %) | 0.22644 (+1.2 %) |
+| f6 | 0.21427 | 0.22102 (+3.15 %) | 0.21423 (-0.02 %) | 0.21851 (+2.0 %) |
+| mean | | **+0.04 %**, spread -2.52 to +3.15 | **-0.02 %**, spread -0.04 to 0.00 | +1.3 %, +0.5 to +2.0 |
+
+The original's readback sits from 4.2 % over the frame's mean byte luma to 1.6 % under it (f1 to f6: +4.2, +1.0, +3.7,
+-1.5, +3.6, -1.6); an exact mean cannot follow that scatter, and the ladder follows it to the byte. **The six-frame table above expected the exact ladder at
+-0.3 to +3.7 % (mean +2.4 %), a model that rounds to nearest; RADV reads the original's value to four digits.** RPCS3 drew these frames on the same RX 7800 XT (its log: `Renderer initialized on device 'AMD Radeon RX 7800 XT (RADV NAVI32)'`), so this is ours against RPCS3 on one host, not a PS3. The
+earlier lane's "not worth it" rested on that model's mean; the real filter's reading is the original's.
+
+**Why the mean moved by nothing and the spread by a great deal**: the exact mean was already within 0.1 % of the
+original on average (this boot's frames sit around 0.21 to 0.23); what it lacked was the per-frame scatter.
+
+**Pairs**, 41 pairs of `hd` and `hd-race` re-drawn on copies (the three `gap-*` pages carry no render), before to after (grey MAE, ours against the original;
+15 byte-identical: `hd-race/talons-pack`, the five menu pairs (pinned to the original's adapted value),
+`moa-therma`, `sol-2`, `sebenco-climb`, `ubermall`, `loading-loading`, `bomb-craft-hit-0167`,
+`missile-craft-hit-0167`, `missile-craft-hit-0233` and `rocket-craft-hit-0100`). The other 22 move by 0.05 or less
+except the four below:
+
+| pair | grey MAE | grey bias | ours' adapted value, before to after |
+| --- | --- | --- | --- |
+| `hd/zone-vineta-k-z5` | 5.349 -> 5.069 | +0.03 -> +0.65 | 0.3789 -> 0.3606 |
+| `hd/anulpha-pass` | 4.606 -> 4.459 | -1.04 -> -1.24 | 0.2131 -> 0.2181 |
+| `hd/vineta-k` | 2.484 -> **2.630** | +1.04 -> +1.25 | 0.2810 -> 0.2717 |
+| `hd/metropia` | 2.756 -> **2.860** | +0.67 -> +0.83 | 0.2338 -> 0.2247 |
+| `hd/talons` (a control) | 2.805 -> 2.812 | -0.73 -> -0.71 | 0.3567 -> 0.3513 |
+
+**Two pairs read worse by more than 0.1 grey MAE, and why**: Vineta K and Metropia. The ladder
+reads ours' frame 3 to 4 % lower there (the adapted value was read by a temporary corner write in `fs_encode`, not
+committed), so the gate's fade `1 - min(adapted * boost * 0.25, 1)` falls and ours draws more glow on frames where it
+already read brighter than the original (bias +1.04 to +1.25, +0.67 to +0.83). The original's `+0x25c` on those two
+circuits was not read, so whether the ladder or the glow is the residual is open. Anulpha improves in error and its bias goes more negative, where the
+exact mean had read the lane and floor under the craft 2 to 4 grey over: the same lever pulled the other way
+(0.2131 to 0.2181 there).
+
+**Cost**: the whole HD chain at 1920x1080 on the RX 7800 XT, median of 20 timestamped frames: 0.172 ms with the
+ladder's levels, 0.093 ms with them left out. Other GPUs not measured.
+
+**Omega: checked, differs** (no `FunkLayer` chain). **2048**: no such chain.

@@ -1,11 +1,9 @@
-//! The pad's focus on the campaign map: the cone pick, the repeat, the view
+//! The pad's focus on the campaign map: the cone pick, the press, the view
 //! following the focus, and the focus look.
 
 use super::wipeout2048::{boot, reach_the_shell, tick};
 use super::*;
-use crate::frontend::map_focus::{
-    self, REPEAT_EVERY, REPEAT_FIRST, RIPPLE_RADIUS, RIPPLE_SECONDS, Repeat,
-};
+use crate::frontend::map_focus::{self, RIPPLE_RADIUS, RIPPLE_SECONDS};
 
 fn event(name: &str, col: f32, row: f32) -> MapEvent {
     MapEvent {
@@ -89,43 +87,22 @@ fn the_cones_are_130_degrees_wide_and_overlap() {
 }
 
 #[test]
-fn a_held_direction_fires_after_the_first_delay_and_then_on_the_repeat() {
+fn every_press_edge_moves_the_focus_one_event_and_a_hold_adds_none() {
+    // The auto-repeat is `oag_input::repeat`'s: it arrives here as one more
+    // press edge, so a map that took the held bit itself would step twice.
     let row: Vec<(String, f32, f32)> = (0..8)
         .map(|at| (format!("e{at}"), 60.0 + 4.0 * at as f32, 30.0))
         .collect();
     let row: Vec<(&str, f32, f32)> = row.iter().map(|(n, c, r)| (n.as_str(), *c, *r)).collect();
     let (mut frontend, mut input) = on_the_map(&row);
     let index = |frontend: &Frontend| selected(frontend)[1..].parse::<usize>().unwrap();
-    let hold = |frontend: &mut Frontend, input: &mut Input, frames: usize| {
-        for _ in 0..frames {
-            tick(frontend, input, Button::Right.bit());
-        }
-    };
-    hold(&mut frontend, &mut input, 1);
-    assert_eq!(index(&frontend), 1, "the press fires at once");
-    hold(&mut frontend, &mut input, 21);
-    assert_eq!(index(&frontend), 1, "not before {REPEAT_FIRST} s");
-    hold(&mut frontend, &mut input, 5);
-    assert_eq!(index(&frontend), 2, "after {REPEAT_FIRST} s");
-    hold(&mut frontend, &mut input, 9);
-    assert_eq!(index(&frontend), 3, "then every {REPEAT_EVERY} s");
-    hold(&mut frontend, &mut input, 3);
-    assert_eq!(index(&frontend), 3);
-}
-
-#[test]
-fn the_repeat_state_restarts_when_the_direction_is_let_go() {
-    let mut repeat = Repeat::default();
-    assert!(repeat.step(0.0, true, true));
-    assert!(!repeat.step(0.39, true, false));
-    assert!(repeat.step(0.02, true, false));
-    assert!(!repeat.step(0.1, true, false));
-    assert!(repeat.step(0.03, true, false));
-    assert!(!repeat.step(0.0, false, false));
-    assert!(
-        !repeat.step(0.39, true, false),
-        "a hold with no press edge waits"
-    );
+    for _ in 0..40 {
+        tick(&mut frontend, &mut input, Button::Right.bit());
+    }
+    assert_eq!(index(&frontend), 1, "held, not pressed again");
+    tick(&mut frontend, &mut input, 0);
+    tick(&mut frontend, &mut input, Button::Right.bit());
+    assert_eq!(index(&frontend), 2, "a new press edge steps");
 }
 
 #[test]

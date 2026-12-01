@@ -107,6 +107,7 @@ pub fn hd_bloom_params(
         feedback: 0.0,
         final_half_texel: false,
         eight_bit: false,
+        adapt_srgb: false,
         zoom: None,
         store: oag_gpu::formats::SceneStore::Computed,
     })
@@ -213,6 +214,7 @@ mod tests {
             feedback: 0.0,
             final_half_texel: false,
             eight_bit: false,
+            adapt_srgb: false,
             zoom: None,
             store: oag_gpu::formats::SceneStore::Computed,
         }
