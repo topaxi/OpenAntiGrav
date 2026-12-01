@@ -120,7 +120,7 @@ impl Definition {
         if !title.weapons.quake_hit.rides_wave() {
             return;
         }
-        self.drop_setting_row("race.modern_quake");
+        self.drop_setting_row("graphics.modern_quake");
     }
 
     /// Drops the OWN SHIELD row on a title whose original draws the HD-style shield itself

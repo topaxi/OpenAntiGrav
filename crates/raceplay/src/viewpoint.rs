@@ -512,6 +512,7 @@ impl RaceView {
             let respawns = core.sim.placements_of(slot);
             let target = self.followed(core, slot);
             let step = self.camera_step(core, slot);
+            let ride = self.wave_ride(core, slot);
             let Some(cam) = self.viewpoints.cams[slot].as_mut() else {
                 continue;
             };
@@ -525,7 +526,7 @@ impl RaceView {
                 cam.boost_kick = crate::stage::hooks::step_boost_kick(cam.boost_kick, boosting, dt);
             }
             cam.previous = cam.current;
-            cam.current = crate::weapons::ridden_view(cam.chase.view(target, &params), core, slot);
+            cam.current = crate::weapons::ridden_view(cam.chase.view(target, &params), ride);
         }
     }
 

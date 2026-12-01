@@ -41,20 +41,7 @@ pub(super) fn finish(
     if circuit_weather {
         place_weather(loaded, track_blob, &nodes, (archives, track), title);
     }
-    // MODERN QUAKE (`QuakeHit::modernised`) swaps the title's own road ripple for
-    // HD's lift of the same authored road spans.
-    let modern_quake = loaded.setup.quake_hit.rides_wave() && !title.weapons.quake_hit.rides_wave();
-    if modern_quake && !track_blob.is_empty() {
-        super::ripple::mark_lifted(
-            track_blob,
-            [
-                Some(&mut loaded.track_model),
-                loaded.pad_model.as_mut(),
-                loaded.weapon_pad_model.as_mut(),
-            ],
-            &mut loaded.report,
-        );
-    } else if road_ripple {
+    if road_ripple {
         loaded.ripples = super::ripple::build(
             track_blob,
             &loaded.setup.ai,

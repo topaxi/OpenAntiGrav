@@ -471,18 +471,6 @@ pinned = [
     { setting = "race.mode", value = "eliminator", shows = "On" },
 ]
 
-# HD's Quake on Pulse and Pure (the lift law, the craft and cameras riding the wave, HD's road
-# lift on the circuit's own road spans). **Ours, off by default**; campaign cells and network
-# races ignore it. Greys with the modes that carry no weapons; dropped on HD, 2048 and Omega,
-# whose Quake is this one, by `menu::Definition::drop_unavailable_modern_quake`.
-[[page.entry]]
-kind = "choice"
-label = "MODERN QUAKE"
-string_id = "OAG_RACE_MODERN_QUAKE"
-setting = "race.modern_quake"
-values = ["off", "on"]
-disabled_by = { setting = "race.mode", values = ["time_trial", "speed_lap", "zone", "head_to_head", "detonator"] }
-
 [[page.entry]]
 kind = "choice"
 label = "AI DIFFICULTY"
@@ -1815,6 +1803,19 @@ kind = "choice"
 label = "OWN SHIELD"
 string_id = "OAG_GRAPHICS_OWN_SHIELD"
 setting = "graphics.own_shield"
+values = ["off", "on"]
+restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
+
+
+# HD's Quake drawn on Pulse and Pure: the circuit's own road spans lift under the wave and the
+# cameras and hull ride it. **Ours, off by default, and a picture only**: the race, its hits and
+# its replays are the title's own either way. Dropped on HD, 2048 and Omega, whose Quake is this
+# one, by `menu::Definition::drop_unavailable_modern_quake`. Read when a race loads.
+[[page.entry]]
+kind = "choice"
+label = "MODERN QUAKE"
+string_id = "OAG_GRAPHICS_MODERN_QUAKE"
+setting = "graphics.modern_quake"
 values = ["off", "on"]
 restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
 

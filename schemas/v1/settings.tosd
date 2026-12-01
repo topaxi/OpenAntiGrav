@@ -176,6 +176,10 @@ optional = true
 type = "boolean"
 optional = true
 
+[types.graphics.modern_quake]
+type = "boolean"
+optional = true
+
 [types.graphics.own_shield]
 type = "boolean"
 optional = true
@@ -423,10 +427,6 @@ optional = true
 
 [types.race.weapons]
 type = "string"
-optional = true
-
-[types.race.modern_quake]
-type = "boolean"
 optional = true
 
 [types.race.window_seats]

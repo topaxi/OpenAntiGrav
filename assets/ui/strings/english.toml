@@ -204,7 +204,6 @@ OAG_RACE_MODE = { text = "MODE", human = false }
 OAG_RACE_SPEED_CLASS = { text = "SPEED CLASS", human = false }
 OAG_RACE_CLASS_ZONE = { text = "ZONE", human = false }
 OAG_RACE_WEAPONS = { text = "WEAPONS", human = false }
-OAG_RACE_MODERN_QUAKE = { text = "MODERN QUAKE", human = false }
 OAG_RACE_AI_DIFFICULTY = { text = "AI DIFFICULTY", human = false }
 OAG_RACE_KILLS = { text = "KILLS", human = false }
 OAG_RACE_TARGET = { text = "TARGET", human = false }
@@ -303,6 +302,7 @@ OAG_GRAPHICS_BOOST_ZOOM = { text = "BOOST ZOOM", human = false }
 OAG_GRAPHICS_TRAIL_HITS = { text = "TRAIL HITS", human = false }
 OAG_GRAPHICS_WINGTIP_CONTRAILS = { text = "WINGTIP CONTRAILS", human = false }
 OAG_GRAPHICS_OWN_SHIELD = { text = "OWN SHIELD", human = false }
+OAG_GRAPHICS_MODERN_QUAKE = { text = "MODERN QUAKE", human = false }
 OAG_GRAPHICS_CPU_GOVERNOR = { text = "CPU GOVERNOR", human = false }
 OAG_GRAPHICS_PERFORMANCE_OVERLAY = { text = "PERFORMANCE OVERLAY", human = false }
 OAG_GRAPHICS_ADVANCED = { text = "ADVANCED", human = false }

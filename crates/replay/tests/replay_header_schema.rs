@@ -48,7 +48,6 @@ fn populated() -> Replay {
         views: 1,
         laps_override: Some(3),
         weapons_override: Some(true),
-        modern_quake: true,
         eliminator_kill_target: Some(10),
         eliminator_score_target: Some(500),
         add_on_campaign: Some("DLC1".into()),
