@@ -139,10 +139,11 @@ pub struct GpuVertex {
     /// reads it only when the scene's `Fog::wet` is above zero, which is Pulse
     /// with the weather setting at `enhanced`, so no other draw looks at it.
     pub texcoord2: [f32; 2],
-    /// `1.0` where this surface's material ships a `StaticQuake` vertex
-    /// program, so the Quake's travelling displacement reaches it
-    /// (`mesh.wesl`'s `quake::lifted`), and `0.0` everywhere else, which is every
-    /// vertex of every other title.
+    /// `1.0` where the Quake's travelling displacement reaches this surface
+    /// (`mesh.wesl`'s `quake::lifted`), and `0.0` everywhere else. HD marks the
+    /// materials shipping a `StaticQuake` vertex program; 2048 and Omega mark
+    /// only the road shapes of the materials that ship it
+    /// (`rcs::psp2::quake_lift`). Every vertex of every other title is `0.0`.
     ///
     /// **Per material, read off the disc**: Wipeout HD builds a `Static` and a
     /// `StaticQuake` permutation of the vertex program for the materials the
