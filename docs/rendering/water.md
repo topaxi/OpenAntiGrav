@@ -1474,7 +1474,10 @@ pixels at 150 or brighter:
 | 870 | 99.9, 8.1% | 112.0, 11.8% | 95.6, 8.0% |
 
 `off`, `original`, the tunnel (ticks 1100 and 1250, where the sheets show) and Pulse's Moa Therma
-and Fort Gale under `enhanced` are pixel-identical to the build before the change. Pinned by
+and Fort Gale under `enhanced` are pixel-identical to the build before the change. The sea still
+moves: the mean grey difference between ticks 300 and 420 of the two free cameras is 9.4 at full
+glint and 8.0 now on Vineta K (box x 0 to 960, y 330 to 544; 6.5 under `original`), and 8.0 and 7.6
+on Blue Ridge (box x 360 to 660, y 260 to 380; 4.8). Pinned by
 `oag-raceplay`'s `enhanced_water_ground_truth` (the glint colour of the sea's entry and of the
 sheets').
 
