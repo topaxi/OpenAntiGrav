@@ -522,15 +522,13 @@ fn zone_run(laps: u32, spoiled: &[u32]) -> (RaceState, Vec<Outcome>) {
     let mut state = RaceState::new(Mode::Zone, SpeedClass::VENOM);
     let mut outcomes = Vec::new();
     let points = course.len();
-    let mut tick = COUNTDOWN;
-    for step in 0..=(laps as usize * points) {
+    for (tick, step) in (COUNTDOWN..).zip(0..=(laps as usize * points)) {
         let index = step % points;
         if index == points / 2 && spoiled.contains(&state.lap) {
             state.spoil_lap();
         }
         let position = course.position(index).expect("in range");
         outcomes.push(state.update(&course, position, tick, DT, false));
-        tick += 1;
     }
     (state, outcomes)
 }
