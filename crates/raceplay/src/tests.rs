@@ -418,6 +418,7 @@ fn setup(handling: Handling) -> SimSetup {
         pose_override: None,
         field_poses: Vec::new(),
         tournament_grid: Vec::new(),
+        tournament_grid_places_people: false,
         // The identity, so every assertion below is about the force law and
         // not about a scale. This is also what a race gets when the
         // engine-wide file is unreadable.

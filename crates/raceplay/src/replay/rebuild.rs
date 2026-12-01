@@ -65,6 +65,7 @@ impl Options {
         self.seed = Some(header.seed);
         self.roster_seed = setup.roster_seed;
         self.tournament_grid = setup.tournament_grid.clone();
+        self.tournament_grid_places_people = setup.tournament_grid_places_people;
         self.recorded_mods = Some(header.mods.clone());
         self.recorded_active_mods = Some(header.active_mods.clone());
         // An online room's race mounted a network race's layers, so its rebuild does too.
@@ -119,6 +120,7 @@ impl Options {
             zone_model: self.zone_model,
             roster_seed: Some(self.roster_seed()),
             tournament_grid: self.tournament_grid.clone(),
+            tournament_grid_places_people: self.tournament_grid_places_people,
         }
     }
 }
@@ -205,6 +207,7 @@ mod tests {
     fn a_tournaments_grid_survives_the_recorded_request() {
         let recorded = Options {
             tournament_grid: vec![2, 1, 3],
+            tournament_grid_places_people: true,
             ..Options::default()
         };
         assert_eq!(recorded.replay_setup().tournament_grid, [2, 1, 3]);
@@ -213,5 +216,6 @@ mod tests {
         let mut rebuilt = Options::default();
         rebuilt.apply_replay(&header).expect("the header applies");
         assert_eq!(rebuilt.tournament_grid, [2, 1, 3]);
+        assert!(rebuilt.tournament_grid_places_people);
     }
 }

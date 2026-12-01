@@ -49,7 +49,8 @@ repository = "https://example.org/example"   # optional
 # homepage, keywords = [...], titles = ["wipeout-pulse"], needs-titles = ["wipeout-hd"], needs-title-count = 2, oag = ">=0.1", default-enabled = false, network-races = false (optional)
 ```
 
-The tables beside `[mod]` are the sections below (`[weapon-stats]`, "Weapon tuning").
+The tables beside `[mod]` are the sections below (`[weapon-stats]`, "Weapon tuning";
+`[tournament]`, "Tournament grid").
 
 A mod **with no licence loads**, and the mods list and the load report print `no license
 stated`. `oag` is a semver requirement against this build; a mod asking for another
@@ -338,6 +339,40 @@ time = 2.5
 - **Replays** list the mods that were on (id and release) and, for those that change what a
   rebuild computes, their content hash, which the rebuild mounts ([the replay file](../formats/replay-file.md),
   "Race mods"). Not their values.
+
+## Tournament grid: `[tournament]`
+
+A mod may let the player pick how a Tournament's second and later legs grid, with no module:
+
+```toml
+[tournament]
+grid = "mod.oag.grid-order.order"   # a setting of this mod, the choice row that names the rule
+```
+
+The value of that setting (saved pick, else the row's `default`) names one of the engine's rules:
+
+| Value | Order, front to back | The person's craft |
+| --- | --- | --- |
+| `overall standing` | total points over the legs so far; equal totals keep the order of the leg before | placed by points |
+| `previous leg` | the finishing order of the leg before | placed by finishing place |
+
+With no mod on, or any other value (a `warn` names the mod), the title's own rule stands: Pulse's
+original keeps the field, grids the opponents by points and starts the person last
+([grid.md](../ghidra/functions/psp-pulse-usa/grid.md#a-tournament-keeps-its-field-measured-2026-11-30));
+HD/Fury, Omega and 2048 inherit it. The first mod in search order that is on, admits the title and
+picks a known rule wins. The first leg is the title's own grid. The tie order is **chosen, not
+measured**; before the first `advance` it is slot order with the person behind the opponents.
+
+- **Which races.** Only the single-player Tournament, the campaign cells of the disc's campaign
+  and a mod's: no LAN or online race has a later leg, so the mod is no race mod and
+  changes no fingerprint or lobby listing.
+- **Replays.** The order is recorded by value in the replay header (`tournament_grid` and
+  `tournament_grid_places_people`), so a rebuild needs no mod.
+- **Naming.** The setting must be the mod's own (`mod.<id>.<key>`), or the mod is refused at load.
+  It is read when the tournament is launched, so a pick changed after that waits for the next one.
+
+Worked example: `oag.grid-order` in [`mod-examples`](https://github.com/OpenAntiGrav/mod-examples),
+off until turned on.
 
 ## Effects that take over a trigger: `[effects]` with `as`
 

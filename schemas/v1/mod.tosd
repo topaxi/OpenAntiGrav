@@ -435,6 +435,19 @@ optional = true
 type = "any"
 optional = true
 
+# `[tournament]`: `grid` names a `mod.<id>.<key>` setting of the mod whose pick
+# ("overall standing" or "previous leg") orders a Tournament's later-leg grids
+# (docs/tools/mods.md, "Tournament grid"). The loader refuses another mod's setting.
+[types.tournament]
+type = "table"
+
+[types.tournament.grid]
+type = "string"
+
+[elements.tournament]
+type = "types.tournament"
+optional = true
+
 # `[texture-pack]`: the mod is a PPSSPP texture pack (docs/tools/mods.md, "Texture packs").
 # A folder or zip with a `textures.ini` and no manifest is recognised without one.
 [types.texture-pack]

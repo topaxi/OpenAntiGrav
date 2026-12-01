@@ -83,13 +83,14 @@ fn set_next_leg(run: &mut RunContext) -> bool {
     options.track = Some(track);
     options.roster_seed = field.or(options.roster_seed);
     options.tournament_grid = progress.grid_order().to_vec();
+    options.tournament_grid_places_people = progress.grid_places_people();
     true
 }
 
 #[cfg(test)]
 mod tests {
     use oag_raceplay::scoreboard::{Board, Row};
-    use oag_raceplay::tournament::Progress;
+    use oag_raceplay::tournament::{GridRule, Progress};
 
     use super::*;
 
@@ -125,5 +126,70 @@ mod tests {
         assert_eq!(options.track.as_deref(), Some("next"));
         assert_eq!(options.roster_seed, Some(0x1234));
         assert_eq!(options.tournament_grid, [2, 1, 3, 4, 5, 6, 7]);
+        assert!(!options.tournament_grid_places_people);
+    }
+
+    fn leg(places: [u8; 8]) -> Board {
+        Board {
+            rows: (0..8_u8)
+                .map(|slot| Row {
+                    place: places[usize::from(slot)],
+                    slot,
+                    laps_completed: 1,
+                    finish_tick: Some(1000),
+                    best_lap_ticks: None,
+                    player: slot == 0,
+                    name: None,
+                    points: None,
+                })
+                .collect(),
+            laps_target: Some(1),
+            tick: 1000,
+        }
+    }
+
+    /// The grids legs 2 and 3 are launched with under each rule a tournament holds, over the
+    /// same two boards: the person leads leg 2.
+    #[test]
+    fn each_rule_grids_legs_two_and_three_as_it_says() {
+        for (rule, second, third, placed) in [
+            (
+                GridRule::Original,
+                vec![1, 3, 2, 5, 4, 6, 7],
+                vec![1, 2, 5, 3, 6, 4, 7],
+                false,
+            ),
+            (
+                GridRule::Standings,
+                vec![1, 3, 2, 5, 4, 6, 0, 7],
+                vec![1, 2, 5, 0, 3, 6, 4, 7],
+                true,
+            ),
+            (
+                GridRule::PreviousLeg,
+                vec![1, 3, 2, 5, 4, 6, 0, 7],
+                vec![0, 2, 5, 1, 7, 6, 3, 4],
+                true,
+            ),
+        ] {
+            let mut run = RunContext {
+                options: Some(oag_raceplay::Options::default()),
+                tournament: Some(
+                    Progress::new(vec!["a".into(), "b".into(), "c".into()]).with_rule(rule),
+                ),
+                ..RunContext::default()
+            };
+            for (places, expected) in [
+                ([7, 1, 3, 2, 5, 4, 6, 8], &second),
+                ([1, 4, 2, 7, 8, 3, 6, 5], &third),
+            ] {
+                let progress = run.tournament.as_mut().expect("in progress");
+                progress.record_leg(&leg(places));
+                assert!(set_next_leg(&mut run));
+                let options = run.options.as_ref().expect("options");
+                assert_eq!(&options.tournament_grid, expected, "{rule:?}");
+                assert_eq!(options.tournament_grid_places_people, placed, "{rule:?}");
+            }
+        }
     }
 }

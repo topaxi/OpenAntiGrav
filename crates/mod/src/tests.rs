@@ -939,3 +939,20 @@ fn the_rebalance_mod_moves_its_four_values_and_nothing_else() {
         oag_tables::weapons::parse(&expected).expect("parses")
     );
 }
+
+#[test]
+fn a_tournament_grid_names_a_setting_of_the_mods_own() {
+    let id = Manifest::parse(MANIFEST_TEXT, &|_| true)
+        .expect("the fixture")
+        .id;
+    let with = |grid: &str| {
+        let text = format!("{MANIFEST_TEXT}\n[tournament]\ngrid = \"{grid}\"\n");
+        Manifest::parse(&text, &|_| true).map(|m| m.tournament_grid)
+    };
+    let own = format!("mod.{id}.order");
+    assert_eq!(with(&own).expect("its own setting"), Some(own));
+    for bad in ["mod.someone.else.order", "order", &format!("mod.{id}.")] {
+        let error = with(bad).expect_err(bad).to_string();
+        assert!(error.contains("tournament.grid"), "{error}");
+    }
+}
