@@ -1974,7 +1974,9 @@ HD's own factors"), whose vertex programs run the same law:
 
 - **2048** (Altima's copy, GXP vertex program 0, `scripts/vita-usse.py disasm`;
   75, the register naming is read through the disassembler's operand rules):
-  the output `v` is `uv1.y + time`.
+  the output `v` is `uv1.y + time`. `time` is `sa34`, its parameter's resource
+  number; a `-` inside a listed swizzle is an unwritten lane, not a negation
+  (a negated operand prints `-` before the register).
 - **Omega** (Altima's copy in `omega-eu-patch/data08.psarc`, GCN vertex program
   `@0x2a44`, `cargo run -p oag-rcs --example gcn_dump`; 85):
   `v_add_f32 v9, s1, v9` with `s1` the `time` at constant dword 36 and `v9`
