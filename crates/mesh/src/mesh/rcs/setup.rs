@@ -458,6 +458,17 @@ pub(super) fn material_setup(
         &mut emissive,
         report,
     );
+    // The laser-rail caps' glow rides the third binding, read at the second coordinate set.
+    let cap_maps = super::cap_scroll::cap_scroll(
+        model,
+        &material_variants,
+        textures,
+        &mag_emissive,
+        &mut material_slots,
+        &mut emissive,
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, cap_maps);
     // The crowd's noise rides the third binding.
     let crowd_noise = super::crowd_bustle::crowd_bustle(
         model,

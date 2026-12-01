@@ -172,6 +172,7 @@ mod billboard_glass;
 mod bomb_tint;
 pub mod bullet_gauge;
 pub mod cannon_bolt;
+mod cap_scroll;
 pub mod census;
 mod chevron_pulse;
 mod cutout;

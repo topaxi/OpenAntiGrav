@@ -2,7 +2,7 @@
 
 Every material an ordinary race draws on HD/Fury, Omega and 2048, grouped by the fragment
 program it draws with. Read lanes are drawn from the ranked tables at the end. Measured
-2026-11-27 (`cf_fx350`, `cf_startbeam_glow` and `nr_crowd_bustle` claimed 2026-12-01) by `crates/mesh/tests/shader_census_ground_truth.rs`; Pulse and Pure are
+2026-11-27 (`cf_fx350`, `cf_startbeam_glow`, `nr_crowd_bustle` and HD's `cf_laserrail_cap` claimed 2026-12-01) by `crates/mesh/tests/shader_census_ground_truth.rs`; Pulse and Pure are
 fixed-function and out of scope.
 
 ## What each status means
@@ -63,7 +63,7 @@ row only. The HD PSN download edition (`data/extracted/ps3/hd-psn-eu`) is not ce
 
 | title | programs | chunks | matcher | generic, reads more | generic, plain | unread |
 |---|---|---|---|---|---|---|
-| HD/Fury | 608 | 61823 | 14061 (22.7%) | 20372 (33.0%) | 25855 (41.8%) | 1535 (2.5%) |
+| HD/Fury | 608 | 61823 | 14275 (23.1%) | 20158 (32.6%) | 25855 (41.8%) | 1535 (2.5%) |
 | Omega | 679 | 188304 | 76705 (40.7%) | 68066 (36.1%) | 43413 (23.1%) | 120 (0.1%) |
 | 2048 | 418 | 204666 | 72015 (35.2%) | 42982 (21.0%) | 89668 (43.8%) | 1 (0.0%) |
 
@@ -79,7 +79,7 @@ in the authored Zone colour). Without them the matcher share is 10.3% on Omega a
 2048.
 
 Read as a yes or no (generic counting as not modelled), the modelled share by chunks is the
-matcher column: HD 22.7%, Omega 40.7%, 2048 35.2%.
+matcher column: HD 23.1%, Omega 40.7%, 2048 35.2%.
 
 HD's `unread:no-variant` billboards and ribbon effects may draw through another pass
 (billboards are rendered to a texture, ribbons by the effect renderer); whether the original
@@ -122,7 +122,7 @@ update this page.
 | `nokey:hd_waketrail` | unread:no-variant | 1 | hd_waketrail | ribboneffects 1 | `DATA02:data/ribboneffects/materials/hd_waketrail.rcsmaterial` |
 | `nokey:vertexcolourandtexture` | unread:no-variant | 1 | vertexcolourandtexture | billboards 1 | `DATA02:data/materials/billboards/vertexcolourandtexture.rcsmaterial` |
 
-## HD/Fury: generic, reading more than the standard inputs (366 programs, top 30)
+## HD/Fury: generic, reading more than the standard inputs (365 programs, top 30)
 
 | program | status | chunks | material families | circuits (chunks) | file | reads beyond the standard inputs |
 |---|---|---|---|---|---|---|
@@ -154,8 +154,8 @@ update this page.
 | `c29ab0a82b03040e` | generic | 174 | cf_constantcolourglow, dc_constantglow | 02_track 88, 01_vineta_k 68, 03_track 16, +1 | `DATA02:data/environments/01_vineta_k/materials/cf_constantcolourglow.rcsmaterial @0x1fe0` | 7611a2d8 |
 | `2f8e696ff2472fb1` | generic | 162 | j_diffuse_colour_tint_spec, wes_diffuse_colourtint_specular | amphiseum 140, modesto_heights 22 | `DATA00:data/environments/amphiseum/materials/j_diffuse_colour_tint_spec.rcsmaterial @0x2b60` | ColourTint, SpecularTexture, spec_power |
 | `92e988b24fad6691` | generic | 158 | cf_constantcolourglow, dc_constantglow | 03_track 114, 02_track 34, 05_ubermall 8, +1 | `DATA02:data/environments/01_vineta_k/materials/cf_constantcolourglow.rcsmaterial @0x6360` | 7611a2d8 |
-| `e5a857af3daed20a` | generic | 150 | cf_blimplights_anim, cf_laserrail_cap, cf_offset_animated_lights, +1 | 12_sol_2 106, 04_chenghou_project 22, 10_sebenco_climb 16, +2 | `DATA02:data/environments/01_vineta_k/materials/cf_offset_animated_lights.rcsmaterial @0x13c0` | Texture2 |
 | `0d6c3d149c84cc82` | generic | 149 | alpha_emissive, dc_hologramsigns, mr_uvanim_em_alpha, +3 | 03_track 63, 15_anulpha_pass 38, 04_chenghou_project 24, +2 | `DATA02:data/environments/03_track/materials/dc_hologramsigns.rcsmaterial @0x18c0` | EmissiveTexture |
+| `4c1e21011d7700fa` | generic | 145 | pb_diffusealpha4spec | 02_track 112, 12_sol_2 33 | `DATA02:data/environments/02_track/materials/pb_diffusealpha4spec.rcsmaterial @0x6680` | 7611a2d8, tex:6e1426b8 |
 
 ## Omega: unread (1 programs)
 
