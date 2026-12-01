@@ -302,6 +302,7 @@ fn a_rocket_first_drawn_mid_flight_gets_its_effect_as_old_as_it_is() {
             &layering.effect_claims(oag_pulse::TITLE, oag_disc::Platform::Psp),
             &mut |wanted| Err(format!("{wanted:?}: no disc here")),
             &mut library,
+            Default::default(),
         );
         let mut report = Vec::new();
         race.view.handles = loaded.lend(std::mem::take(&mut race.view.handles), &mut report);

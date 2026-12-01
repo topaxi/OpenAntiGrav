@@ -27,7 +27,6 @@ impl Default for Options {
             network: false,
             race_layering: None,
             boost_zoom: None,
-            trail_hits: TrailHits::Off,
             wingtip_contrails: WingtipContrails::Off,
             own_shield: false,
             water: oag_display::display::Water::default(),

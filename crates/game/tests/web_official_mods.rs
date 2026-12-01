@@ -16,6 +16,7 @@ const OWN_ROCKETS: &str = "oag.rocket-fx";
 const REBALANCE: &str = "oag.rebalance";
 const REMIX: &str = "oag.remix";
 const SLIPSTREAM: &str = "oag.slipstream";
+const TRAIL_HITS: &str = "oag.trail-hits";
 
 /// Packs the checkout's official mods and hands them to the loader as the page does.
 /// `false` when the submodule is not checked out.
@@ -40,7 +41,7 @@ fn hand_over_packed_mods() -> bool {
         .split('"')
         .filter(|part| part.ends_with(".zip"))
         .collect();
-    assert_eq!(names.len(), 6, "{index}");
+    assert_eq!(names.len(), 7, "{index}");
     for name in names {
         oag_mod::register_packaged(name, std::fs::read(dir.path().join(name)).unwrap());
     }
@@ -117,6 +118,8 @@ fn a_browser_build_lists_what_it_can_run_and_hides_what_one_disc_cannot_feed() {
     assert_eq!((rebalance.enabled, &rebalance.error), (Some(true), &None));
     let rockets = entry(&pulse, OWN_ROCKETS).expect("Smoke Trail Rockets is data only, so offered");
     assert_eq!((rockets.enabled, &rockets.error), (Some(false), &None));
+    let sparks = entry(&pulse, TRAIL_HITS).expect("Trail Hit Sparks is data only, so offered");
+    assert_eq!((sparks.enabled, &sparks.error), (Some(false), &None));
     let slipstream = entry(&pulse, SLIPSTREAM).expect("Slipstream is listed");
     assert_eq!(
         slipstream.error.as_deref(),
@@ -129,6 +132,7 @@ fn a_browser_build_lists_what_it_can_run_and_hides_what_one_disc_cannot_feed() {
     assert!(entry(&hd, DETONATOR).is_none(), "Detonator is Pulse's");
     assert!(entry(&hd, REBALANCE).is_none(), "Rebalance is Pulse's");
     assert!(entry(&hd, OWN_ROCKETS).is_none(), "not a mod for HD");
+    assert!(entry(&hd, TRAIL_HITS).is_none(), "HD keeps its own burst");
 
     // A desktop build holds as many discs as the player has, and runs modules.
     let desktop = mods(BuildLimits {

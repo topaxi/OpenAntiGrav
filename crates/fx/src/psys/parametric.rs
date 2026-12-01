@@ -31,6 +31,7 @@ const MAX_PER_EMISSION: u32 = 64;
 const MAX_LIFETIME_TICKS: f32 = 600.0;
 const MAX_DURATION_TICKS: f32 = 600.0;
 const MAX_KEYS: usize = 32;
+const MAX_STREAK_CAP: f32 = 8.0;
 
 /// Which way an effect's cone axis points when a host fires it at a craft's nozzle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
@@ -79,6 +80,9 @@ pub struct Parsed {
     pub effect: Effect,
     /// Where its cone axis points on a craft.
     pub axis: Axis,
+    /// Per emitter, whether it asked for the colour of the trail it is fired from
+    /// (`tint = "trail"`, [`crate::psys::Effect::tinted`]).
+    pub trail_tinted: Vec<bool>,
 }
 
 /// Why a file is not an effect.
@@ -140,12 +144,23 @@ struct Emitter {
     live_cap: usize,
     #[serde(default)]
     blend: BlendName,
+    /// Draws each particle as a bar from where it was last tick to where it is, `2 size`
+    /// wide and reaching this many half-sizes past each end (HD's class-6 bar). Absent
+    /// draws a square facing the camera.
+    streak: Option<f64>,
+    /// The share of the velocity the effect was fired with (a craft's) that this
+    /// emitter's particles keep, `0..=1`.
+    #[serde(default, rename = "inherit-velocity")]
+    inherit_velocity: f64,
     /// The half-size over a particle's life, in world units.
     size: Curve,
     /// The opacity over a particle's life, `0..=1`.
     alpha: Curve,
     /// `"#rrggbb"`, or `[[age, "#rrggbb"], ...]` over a particle's life.
     colour: Colour,
+    /// Where `colour`'s hue comes from instead of the file: the trail hit, on a trail-hit
+    /// trigger. Absent keeps the authored hue.
+    tint: Option<TintSource>,
     /// A PNG of the mod (a path), or `{ entry = "<circuit .vex>", name = "<texture>" }`,
     /// a texture of a circuit on the player's disc; drawn on every particle. None draws
     /// the soft round default.
@@ -153,6 +168,12 @@ struct Emitter {
     /// A name in the mod's `[shaders]`: that shader draws each particle, a quad with a `0..1`
     /// uv, in place of `texture` and the blend (`docs/architecture/wasm-extensions/mod-shaders.md`).
     shader: Option<String>,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "kebab-case")]
+enum TintSource {
+    Trail,
 }
 
 #[derive(Deserialize)]
@@ -274,6 +295,11 @@ pub fn parse(
             skipped_templates: 0,
         },
         axis: file.axis,
+        trail_tinted: file
+            .emitter
+            .iter()
+            .map(|e| matches!(e.tint, Some(TintSource::Trail)))
+            .collect(),
     })
 }
 
@@ -335,6 +361,20 @@ fn build(
             e.live_cap
         ));
     }
+    let inherit = finite(e.inherit_velocity, "inherit-velocity")?;
+    if !(0.0..=1.0).contains(&inherit) {
+        return bad(format!("inherit-velocity {inherit} is not 0 to 1"));
+    }
+    let bar = match e.streak {
+        None => None,
+        Some(aspect) => {
+            let aspect = finite(aspect, "streak")?;
+            if !(0.0..=MAX_STREAK_CAP).contains(&aspect) {
+                return bad(format!("streak {aspect} is not 0 to {MAX_STREAK_CAP}"));
+            }
+            Some(aspect)
+        }
+    };
     let size = curve(&e.size, "size", 1.0)?;
     let alpha = curve(&e.alpha, "alpha", 255.0)?;
     if e.shader.is_some() && e.texture.is_some() {
@@ -378,9 +418,14 @@ fn build(
         palette: palette(&e.colour)?,
         colour_mode: ColourMode::OverLife,
         authored_colour_mode: 0,
-        render: Render::Billboard,
+        render: match bar {
+            None => Render::Billboard,
+            Some(_) => Render::Streak { from_spawn: false },
+        },
         draw_class: super::guard::DrawClass::Square,
-        streak: StreakDraw::Procedural,
+        streak: bar.map_or(StreakDraw::Procedural, |aspect| StreakDraw::FarBar {
+            aspect,
+        }),
         blend: match e.blend {
             BlendName::Additive => Blend::Additive,
             BlendName::AlphaOver => Blend::AlphaOver,
@@ -395,7 +440,7 @@ fn build(
         particle_child: None,
         death_child: None,
         spawn_probability: 1.0,
-        velocity_inherit: 0.0,
+        velocity_inherit: inherit,
         spawn: Spawn::Point,
         emission_scale: constant(1.0),
         extent_animation: None,

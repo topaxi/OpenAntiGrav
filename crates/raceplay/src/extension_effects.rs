@@ -79,6 +79,9 @@ mod view {
         pub effect: Arc<Effect>,
         /// Where its cone axis points on a craft.
         pub axis: Axis,
+        /// Per emitter, whether it asked for a trail's hue ([`parametric::Parsed::trail_tinted`]).
+        /// Only a trail-hit takeover has one to give.
+        pub trail_tinted: Vec<bool>,
     }
 
     /// Every mod's loaded effects, by mod id, each in the mod's `[effects]` order; a slot
@@ -244,6 +247,7 @@ mod view {
         Ok(OwnEffect {
             effect,
             axis: parsed.axis,
+            trail_tinted: parsed.trail_tinted,
         })
     }
 
