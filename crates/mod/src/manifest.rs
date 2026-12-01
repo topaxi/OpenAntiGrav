@@ -135,6 +135,9 @@ pub struct Manifest {
     /// `[weapon-stats]`: attributes the mod sets on the weapon tables of its `titles`, in
     /// table, weapon and attribute order.
     pub weapon_stats: Vec<WeaponPatch>,
+    /// `[tournament] grid`: the mod's own setting (`mod.<id>.<key>`) whose pick orders a
+    /// Tournament's later-leg grids (`docs/tools/mods.md`, "Tournament grid").
+    pub tournament_grid: Option<String>,
 }
 
 /// Where `[campaign-medals]` takes its atlas from.
@@ -256,6 +259,25 @@ struct File {
     campaign_medals: Option<CampaignMedalsTable>,
     #[serde(default, rename = "weapon-stats")]
     weapon_stats: weapon_stats::Raw,
+    tournament: Option<TournamentTable>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TournamentTable {
+    grid: String,
+}
+
+/// `[tournament] grid` names a setting of the mod's own.
+fn tournament_grid(table: TournamentTable, id: &str) -> Result<String, Error> {
+    let own = format!("mod.{id}.");
+    match table.grid.strip_prefix(&own) {
+        Some(key) if !key.is_empty() && !key.contains('.') => Ok(table.grid),
+        _ => Err(bad(
+            "tournament.grid",
+            format!("{:?} is not a setting of this mod: {own}<key>", table.grid),
+        )),
+    }
 }
 
 #[derive(Deserialize)]
@@ -751,6 +773,10 @@ impl Manifest {
             .map(|table| texture_pack(table, has))
             .transpose()?;
         let default_enabled = t.default_enabled.unwrap_or(texture_pack.is_none());
+        let tournament_grid = file
+            .tournament
+            .map(|table| tournament_grid(table, &t.id))
+            .transpose()?;
         Ok(Self {
             id: t.id,
             name: t.name,
@@ -779,6 +805,7 @@ impl Manifest {
             default_enabled,
             network_races: t.network_races.unwrap_or(true),
             weapon_stats: weapon_stats::read(file.weapon_stats)?,
+            tournament_grid,
         })
     }
 

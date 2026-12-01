@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::scoreboard::{Board, Row};
-use crate::tournament::Progress;
+use crate::tournament::{GridRule, Progress};
 
 /// A finished leg's board: `places[slot]`, 1 the winner.
 fn board(places: [u8; 8]) -> Board {
@@ -28,10 +28,20 @@ fn board(places: [u8; 8]) -> Board {
 
 /// The craft of a grid race loaded with `order`, from the front of the grid to the back.
 fn grid_of(order: &[u8], people: u8) -> Vec<usize> {
+    grid_with(order, people, false)
+}
+
+/// The craft of `progress`'s current leg, front to back.
+fn grid_of_leg(progress: &Progress) -> Vec<usize> {
+    grid_with(progress.grid_order(), 1, progress.grid_places_people())
+}
+
+fn grid_with(order: &[u8], people: u8, places_people: bool) -> Vec<usize> {
     let mut setup = setup(hulled_handling());
     setup.mode = Mode::Tournament;
     setup.people = people;
     setup.tournament_grid = order.to_vec();
+    setup.tournament_grid_places_people = places_people;
     setup.start_position = Some(oag_vex::track::StartPosition {
         position: [0.0, 0.0, 0.0],
         left: [0.0, 0.0, -1.0],
@@ -119,10 +129,51 @@ fn people_keep_the_back_rows_of_a_re_gridded_field() {
 /// Re-gridding moves craft between the eight places and makes none.
 #[test]
 fn a_re_gridded_field_takes_the_same_eight_places() {
-    let ranks = crate::spawn::grid_ranks(8, 1, &[3, 3, 0, 9, 1]);
+    let ranks = crate::spawn::grid_ranks(8, 1, &[3, 3, 0, 9, 1], false);
     let mut sorted = ranks.to_vec();
     sorted.sort_unstable();
     assert_eq!(sorted, [0, 1, 2, 3, 4, 5, 6, 7]);
     assert_eq!(ranks[3], 7, "the first named takes the front row");
     assert_eq!(ranks[1], 6);
+}
+
+/// The three legs of a mod's rule over two finished boards: leg 1 as [`three_legs_grid_as_the_original_did`]
+/// and a leg 2 the person (slot 0) wins.
+fn legs_under(rule: GridRule) -> [Vec<usize>; 2] {
+    let mut progress = Progress::new(vec!["a".into(), "b".into(), "c".into()]).with_rule(rule);
+    progress.record_leg(&board([7, 1, 3, 2, 5, 4, 6, 8]));
+    assert!(progress.advance());
+    let second = grid_of_leg(&progress);
+    progress.record_leg(&board([1, 4, 2, 7, 8, 3, 6, 5]));
+    assert!(progress.advance());
+    [second, grid_of_leg(&progress)]
+}
+
+/// Every craft, the person's included, takes the row its total points give.
+#[test]
+fn the_standings_rule_grids_every_craft_by_total_points() {
+    // Totals after leg 1 by slot: 1 8 5 6 3 4 2 0; after leg 2: 9 12 11 7 3 9 4 3. Level craft
+    // keep the order of the leg before (5 ahead of 0, 4 ahead of 7).
+    assert_eq!(
+        legs_under(GridRule::Standings),
+        [vec![1, 3, 2, 5, 4, 6, 0, 7], vec![1, 2, 5, 0, 3, 6, 4, 7]]
+    );
+}
+
+/// Every craft takes the row it finished the leg before in, whatever its points.
+#[test]
+fn the_previous_leg_rule_grids_every_craft_by_its_finish() {
+    assert_eq!(
+        legs_under(GridRule::PreviousLeg),
+        [vec![1, 3, 2, 5, 4, 6, 0, 7], vec![0, 2, 5, 1, 7, 6, 3, 4]]
+    );
+}
+
+/// With two people a mod's rule moves them with the rest.
+#[test]
+fn a_rule_that_places_people_moves_them_too() {
+    assert_eq!(
+        grid_with(&[7, 1, 6, 0, 2, 5, 3, 4], 2, true),
+        [7, 1, 6, 0, 2, 5, 3, 4]
+    );
 }

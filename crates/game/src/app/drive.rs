@@ -755,6 +755,20 @@ fn state_of(session: &mut Session) -> State {
         .and_then(|run| run.tournament.as_ref());
     state.tournament =
         progress.map(|progress| format!("{}/{}", progress.leg_number(), progress.leg_count()));
+    state.tournament_grid = session.race_options_now().and_then(|options| {
+        let order = options
+            .tournament_grid
+            .iter()
+            .map(u8::to_string)
+            .collect::<Vec<_>>()
+            .join(",");
+        let all = if options.tournament_grid_places_people {
+            "all:"
+        } else {
+            ""
+        };
+        (!order.is_empty()).then(|| format!("{all}{order}"))
+    });
     state.tournament_points = progress.map(|progress| {
         (0..oag_gameplay::MAX_SHIPS)
             .map(|slot| progress.points(slot))
