@@ -1326,7 +1326,7 @@ program, not on this one (confidence 85 for the sampler being the same slot by n
 
 **Wired** (`mesh::rcs::psp2::glass_reflect_opacity`, PS4 only): the plain families take the scenery-glass entry HD's family takes
 (`WINDOW_REFLECTION_RATE`, `tint [1, 0, 1]`), reading `psp2::sky_reflection`'s `skyCube.gnf` map on the scene's sky binding; the two
-Fresnel families add `PROGRAM_OMEGA_GLASS_FRESNEL` (36) and two entries for the Fresnel, the level and the lobe. The draws are
+Fresnel families add `PROGRAM_OMEGA_GLASS_FRESNEL` (37) and two entries for the Fresnel, the level and the lobe. The draws are
 already blended (state `0x39`, `0x29`, `0x239`) by `transparency::route`'s default alpha-over (`SrcAlpha`/`OneMinusSrcAlpha`):
 `lineage_blend` holds no entry for the name, so the pair is **chosen, not measured**, and it equals the pair HD authors. Loader
 report: Chenghou 15 materials (3 with a Fresnel weight), Vineta K 9, Moa Therma 1, none left to the generic reading. Tests:
