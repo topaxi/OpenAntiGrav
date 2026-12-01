@@ -303,3 +303,26 @@ fn the_perfect_launch_pays_boost_start_once() {
     t.observe_launch(true);
     assert_eq!(t.times_paid(11), 1);
 }
+
+/// Every payment queues one line under its award's group, the chain bonus one of its own after
+/// the award that completed it, and a cursor ahead of the tally (a rewind) yields none.
+#[test]
+fn each_payment_queues_a_line_and_the_chain_bonus_its_own() {
+    let grouped = XML.replace(r#"name="kill""#, r#"name="kill" group="combat""#);
+    let mut t = XpTally::new(Awards::parse(&grouped).expect("parses"), Column::Race);
+    for _ in 0..6 {
+        t.award(6);
+    }
+    let kill = awards().xp(6, Column::Race);
+    let lines: Vec<_> = t.lines_since(5).collect();
+    assert_eq!(
+        lines,
+        [("AWARD_GROUP_COMBAT", kill), ("AWARD_GROUP_CHAIN", 10)]
+    );
+    assert_eq!(t.lines_paid(), 7);
+    assert_eq!(t.earned(), 6 * kill + 10);
+    assert_eq!(t.lines_since(7).count(), 0);
+    assert_eq!(t.lines_since(99).count(), 0);
+    t.take();
+    assert_eq!(t.earned(), 6 * kill + 10, "banking does not forget the race");
+}
