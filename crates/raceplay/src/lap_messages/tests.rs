@@ -399,3 +399,41 @@ mod race_wiring {
         assert!(voices_after_a_lap(pure, 4000).is_empty());
     }
 }
+
+/// The perfect-lap verdict Zone scores on is the simulation's (`RaceState::lap_dirty`),
+/// fed by the same contact the lap lines read, whether or not the race is drawn.
+mod zone_lap_wiring {
+    use crate::tests::race_with_a_grid;
+    use oag_gameplay::PlayerInputs;
+
+    fn zone_dirty_after(resolved: bool, absorbed: bool) -> bool {
+        let mut race = race_with_a_grid();
+        let mut evaluated = *race.tick(&PlayerInputs::none()).primary();
+        race.core.sim.world.race[0].mode = oag_race::Mode::Zone;
+        race.core.sim.world.race[0].lap_dirty = false;
+        evaluated.wall.resolved = resolved.then_some(oag_physics::wall::WallContact {
+            point: oag_core::math::Vec3::ZERO,
+            normal: oag_core::math::Vec3::Y,
+            depth: 0.1,
+            surface: oag_physics::Surface::Wall,
+            collider: 0,
+        });
+        evaluated.wall.impact = false;
+        evaluated.shield.absorbed = absorbed;
+        race.advance_player_rules(0, &evaluated);
+        race.core.sim.world.race[0].lap_dirty
+    }
+
+    #[test]
+    fn an_unabsorbed_scrape_spoils_the_zone_lap_and_a_shielded_one_does_not() {
+        assert!(zone_dirty_after(true, false), "a scrape left the lap clean");
+        assert!(
+            !zone_dirty_after(true, true),
+            "a shielded contact spoiled the lap"
+        );
+        assert!(
+            !zone_dirty_after(false, false),
+            "no contact spoiled the lap"
+        );
+    }
+}
