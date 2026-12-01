@@ -748,12 +748,13 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     //     sprite = tex(uv + n s)
     //
     // `k` the entry's offset, `rate` its scale, `s` the program's second lane, the noise bound
-    // third. The shifted texel is the colour and the cutout alpha, in every program, the Zone
+    // third and decoded on fetch like the unit that holds it. The shifted texel is the colour and the cutout alpha, in every program, the Zone
     // ones included (`docs/formats/rcsmaterial.md`, "The crowd").
     var crowd_shift = vec2<f32>(0.0);
     if material_row(in.slots) != 0u && row_scale.z > 35.5 && row_scale.z < 36.5 {
         let drift = row_scale.x * scene.time.x;
-        let noise = material_sample(MATERIAL_PAD_MASK, in.texcoord * row_tint.w + vec2<f32>(drift)).g;
+        let tap = material_sample(MATERIAL_PAD_MASK, in.texcoord * row_tint.w + vec2<f32>(drift));
+        let noise = decode(tap.rgb).g;
         crowd_shift = vec2<f32>(noise * row_scale.w);
     }
     let first_uv = select(in.texcoord + crowd_shift, ramp_uv, ramp_sheen);
