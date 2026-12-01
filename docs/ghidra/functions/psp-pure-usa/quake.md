@@ -167,7 +167,7 @@ bytes (leading floats, links, path and `t` range) are not decoded.
    and the executable carries `Quake_Importer.cpp`. Pulse's wave lifts the road along
    its own table (`oag_render::ripple`); Pure's ripple is **unread** and ours draws none
    by default. The frames captured here show no obvious lift, but nobody compared them
-   frame for frame. With the opt-in `graphics.modern_quake` (ours, drawn only) the
+   frame for frame. With the opt-in `graphics.quake_fx` (ours, drawn only) the
    table's batches are lifted under HD's program.
 2. **Pure's `ScreenFlash_Update` and its draw** (the consumer of the kind-3 numbers) are
    unread; the wash is Pulse's law, inherited. The other nine kinds are unread too, so no

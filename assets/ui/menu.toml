@@ -1794,12 +1794,12 @@ restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
 # HD's Quake drawn on Pulse and Pure: the circuit's own road spans lift under the wave and the
 # cameras and hull ride it. **Ours, off by default, and a picture only**: the race, its hits and
 # its replays are the title's own either way. Dropped on HD, 2048 and Omega, whose Quake is this
-# one, by `menu::Definition::drop_unavailable_modern_quake`. Read when a race loads.
+# one, by `menu::Definition::drop_unavailable_quake_fx`. Read when a race loads.
 [[page.entry]]
 kind = "choice"
-label = "MODERN QUAKE"
-string_id = "OAG_GRAPHICS_MODERN_QUAKE"
-setting = "graphics.modern_quake"
+label = "QUAKE LIFTS SHIPS"
+string_id = "OAG_GRAPHICS_QUAKE_FX"
+setting = "graphics.quake_fx"
 values = ["off", "on"]
 restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
 
