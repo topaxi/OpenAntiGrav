@@ -1319,7 +1319,7 @@ pub fn run(
         if let Some(page) = &options.menu_page {
             // A campaign page's card and Ship Select's craft are in the scene the chain adapts to.
             let inset = renderer.inset();
-            let mut layer: Option<Box<dyn FnMut(crate::render::SceneLayer<'_>)>> =
+            let mut layer: Option<preview_pass::BoxedLayer<'_>> =
                 match (&flyer_shot, &mut scene_craft) {
                     (Some(shot), _) => Some(Box::new(shot.scene_layer(space, inset))),
                     (None, Some(craft)) => Some(Box::new(craft.layer())),
