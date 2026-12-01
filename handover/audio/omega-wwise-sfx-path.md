@@ -60,16 +60,6 @@ cue still goes through the `SBlk` loader and is silent. The start is audible: `c
 - **1,450 dangling `Play` targets** ([wwise.md](../../docs/formats/wwise.md#where-the-references-go)) are not
   in the stub banks; where they went is unread. None is on the countdown's or the missile's path.
 
-## Done: the per-cue table (2026-11-12, lane `omega-wwise-cue-table`)
-
-[wwise-cues.md](../../docs/ghidra/functions/ps4-omega-eu/wwise-cues.md) reads the cue string and slot the
-1.07 executable posts for each of this port's 43 race cues (26 posted) and the patch's slot globals.
-`oag_omega::race::WWISE_CUES` carries the table (`oag_title::WwiseCues` on `SoundBanks::wwise`);
-`Banks::load_wwise_cues` loads `<cue>__<slot>` and `<cue>_PC__<slot>` (the player's, played from slot 0
-through `Banks::voices_for`). **10 of 43 play** for every emitter (Message, Absorb, MineLaunch, Plasma,
-Rocket, Missile, CannonHitShip, LeachFail, LeachEnergy, Repulsor) plus `NGP_LEACH` for the player alone.
-Pinned by `omega_countdown_ground_truth::a_race_plays_its_posted_cues_from_their_wwise_events`.
-
 ## Open after the table
 
 - ~~**`VoiceReg__TeamName`**~~ done (2026-11-19): `SetSwitch` (`0x0177fe40`) group 3 by the ship's team;

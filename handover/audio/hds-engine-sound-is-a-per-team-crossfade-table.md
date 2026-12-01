@@ -14,21 +14,6 @@ summary: "HD cue groups, the stereo pair per layer and the distance writer are o
 [`docs/ghidra/functions/ps3-hdfury-eu/xfade.md`](../../docs/ghidra/functions/ps3-hdfury-eu/xfade.md);
 this file is only what is left.
 
-## Done
-
-- The pitch unit (a SCREAM bend), `X` (the first hover probe's length), the wiring.
-- **The authored mix** (2026-10-05, lane `hd-mix-level`): the global gap was `GlobalAudioConfig.xml`'s
-  per-state group volumes (music linear, effects squared), sliders default 80 %. See
-  [`hd-xfx.md`](../../docs/formats/hd-xfx.md) "The authored mix".
-- **The level**: `0x400` is unity, a layer's volume word is **squared**, every engine voice reads
-  `K = 0.295` against `level` (two boots, 126 hardware voices). The port now plays
-  `ENGINE_BUS_RATIO * (curve * distance_factor)^2` instead of Pulse's `x^0.59`; a goteki
-  craft's ramp dropped from RMS 0.243 (clipped) to 0.072 (peak 0.33), a full grid of
-  engines alone peaks at 0.77. The mixer pool grows to 128 for an HD race
-  (`Mixer::grow_pool`), Pulse and Pure render byte-identical WAVs.
-- The capture rig: `scripts/rpcs3-hd-engine-audio-capture.py` (RPCS3 audio dump on a private null
-  sink, `--park` for a GDB session that survives, `--probe` for fixed scans).
-
 ## Open
 
 - **Every HD cue's group.** The mix is read and the buses exist (`crates/sound/src/hd_mix.rs`,
@@ -62,6 +47,8 @@ this file is only what is left.
   `K` is measured, not derived.
 
 ## Next Steps
+
+Capture rig: `scripts/rpcs3-hd-engine-audio-capture.py` (`--park` for a surviving GDB session, `--probe` for fixed scans).
 
 1. Photograph HD's Options > Audio on a fresh save and capture the front-end music again; the result
    sets or clears the global factor above.
