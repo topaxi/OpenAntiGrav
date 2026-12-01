@@ -33,8 +33,18 @@ not exist", chosen) over the same inherited gate.
 4. **HD's ride is wired** (2026-12-01,
    [quake.md](../../docs/ghidra/functions/ps3-hdfury-eu/quake.md), "The lift's law"). Left over:
    why the original stops drawing the hull at the top of the lift (ours keeps it drawn); our road
-   wave still trails the original's by about 3 to 19 units at the same age; the internal view was
-   never watched live; ours measures the rise by course distance with no road-width test.
+   wave may still trail the original's (the start distance is now the measured 28.1, which closes
+   about 13 of the 3 to 19 units that were left; not re-read against the registers); the internal
+   view was never watched live; ours measures the rise by course distance with no road-width test.
+   **The firer's own lift is matched** (2026-12-01, `quake-own-lift`): the original lifts its own
+   firer by at most 0.73 units from the grid and the wave starts 28.1 units ahead of it, where ours
+   used 15 (peak 4.1); `QuakeHit::WaveRise::lead` carries it. Still unread: why `Quake_Init`'s
+   `15.0` becomes about 28, Pulse's own start distance (ours 15, the Pulse firer's `h` is 0 in ours
+   and, static, in the original: not read on PPSSPP, 30 minutes with `scripts/psp-fire-weapon.py`),
+   the chase eye's rise in the first ticks at the original (the camera pick failed on those
+   frames; the ring dump per tick of `--shots` is the way), and a driving capture at 60 Hz (the
+   emulator stepped two frames a tick while the craft moved, so the lift's frame-rate dependence is
+   read from the law, not measured).
 7. **Which chunks 2048 and Omega draw as `StaticQuake`** is unread (their ride is wired
    2026-12-01, [quake.md](../../docs/ghidra/functions/ps3-hdfury-eu/quake.md), "2048 and Omega").
    Ours lifts road shapes by name (chosen); scenery beside the road stays still where HD leans

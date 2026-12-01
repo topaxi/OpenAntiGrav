@@ -206,7 +206,9 @@ fn a_rising_wave_lifts_its_own_firer_as_much_as_hd_does() {
         );
     }
     assert!(
-        lifts[HD_FIRER_LIFT_AT_REST.len()..].iter().all(|&h| h == 0.0),
+        lifts[HD_FIRER_LIFT_AT_REST.len()..]
+            .iter()
+            .all(|&h| h == 0.0),
         "the firer is lifted past the tick HD drops it: {lifts:?}"
     );
 }
