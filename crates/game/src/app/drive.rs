@@ -915,6 +915,7 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
             crate::app::screen_stage::Screen::Picker(open) => {
                 let picker = &open.picker;
                 let mut screen = picker_screen(&picker.model);
+                screen.title = picker.layout.title.clone();
                 screen.preview = Some(picker.drawn_preview());
                 screen.partner_preview = open.partner.as_deref().map(PickerStage::drawn_preview);
                 if let Some((zoom, turn)) = picker.craft_report() {

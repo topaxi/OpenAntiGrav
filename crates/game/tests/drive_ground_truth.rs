@@ -25,6 +25,7 @@ mod mod_list;
 mod music;
 mod pure_lists;
 mod screens;
+mod split_ship;
 mod tournament;
 
 struct Run {

@@ -268,7 +268,29 @@ impl Picker {
     /// happened, on the same [`Event`] terms as [`Self::update`].
     pub fn pointer(&mut self, pointer: &Pointer, targets: &[Target]) -> Vec<Event> {
         let mut out = Vec::new();
-        if pointer.is_idle() || self.locked {
+        if pointer.is_idle() {
+            return out;
+        }
+        if self.locked {
+            // A held half still hears a click that would confirm it and the secondary button, as
+            // the pad's cross and Back are heard ([`Self::update`]).
+            let confirms = |target: Target| match target.what {
+                What::Confirm => true,
+                What::Entry(index) => index == self.index,
+                What::Cell { entry, variant } => entry == self.index && variant == self.variant,
+                _ => false,
+            };
+            if pointer.clicked
+                && pointer
+                    .at
+                    .and_then(|at| hit(targets, at))
+                    .is_some_and(confirms)
+            {
+                out.push(Event::Confirmed);
+            }
+            if pointer.back {
+                out.push(Event::Back);
+            }
             return out;
         }
         if self.help_open {
