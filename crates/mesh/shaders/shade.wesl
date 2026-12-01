@@ -1983,9 +1983,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     //
     // So the colour is the texture sampled at its own alpha-displaced, clock-
     // scrolled coordinate, and the alpha is the vertex ramp times the fade the
-    // caller writes into it. `texel.a` does not reach the output. Not decoded
-    // on the linear target, for the reason the flame gives: the program
-    // applies no transfer function. The fogged blocks the race draws close on
+    // caller writes into it. `texel.a` does not reach the output. The colour
+    // tap's unit reads gamma nibble 7 on a live race draw, so its RGB is
+    // decoded on fetch on HD's encoded store, gated as the flame's is; the
+    // alpha-offset tap stays raw (`docs/rendering/weapon-absorb-pairs.md`, "HD:
+    // the decoded tap, re-paired on the standard Feisar"). The fogged blocks the race draws close on
     // `MAD /2` (`ps3-microcode.py fp-file hd_absorbinternal.rcsmaterial`,
     // blocks #2 to #9), so the colour is halved like every scene program's
     // (`scene.light.output_scale`, 1.0 where a title has no such scale).
@@ -1998,7 +2000,8 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
             MATERIAL_ALBEDO,
             in.texcoord + vec2<f32>(absorb_offset, absorb_offset),
         ).rgb;
-        absorb = vec4<f32>(absorb_rgb * scene.light.output_scale, in.colour.a);
+        let absorb_tap = mix(absorb_rgb, decode(absorb_rgb), encoded_out * linear_out);
+        absorb = vec4<f32>(absorb_tap * scene.light.output_scale, in.colour.a);
     }
     let composed_plain = mix(mix(cone_or_floor, flame, flame_shading), absorb, absorb_shading);
     var composed_lit = vec4<f32>(

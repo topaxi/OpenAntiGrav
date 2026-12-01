@@ -211,6 +211,7 @@ pub(super) fn shell(
         return None;
     }
     super::flare::alpha_ramp(&mut model);
+    model.honour_cull();
     model.absorb_shell = true;
     report.push(format!(
         "{name}: {} - the absorb shell, faded by ShieldColour off the absorb timer \
