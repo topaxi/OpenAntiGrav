@@ -54,10 +54,12 @@
 //!   `hd-srgb-encode`).
 //! - **The adaptation averages encoded texels.** The first reduce encodes each
 //!   texel and the ladder averages those values, so `adapted` is the luma of
-//!   the mean of encoded texels, as RPCS3's readback of the original shows
-//!   (the maintainer's choice of 2026-10-27; hd-track-tone.md, "Decide the
-//!   adaptation law"). The static read in renderer.md, "The adaptation is the
-//!   encoded linear mean", says the console averages linear values; open.
+//!   the mean of the stored bytes, as RPCS3 runs the original's ladder
+//!   (`docs/rendering/hd-track-tone.md`, "The adaptation averages the stored
+//!   bytes"). The curve is the sRGB one on a scene that stores encoded values,
+//!   the 2.2 power on one computed in linear light. The static read in
+//!   renderer.md, "The adaptation is the encoded linear mean", says the console
+//!   averages linear values; open.
 //!
 //! # Why the chain owns the scene target
 //!
@@ -612,7 +614,7 @@ impl Chain {
             "fs_reduce_first",
             SCENE_FORMAT,
             None,
-            &[],
+            read.downsample_constants(),
         );
         let reduce = pipeline("hd bloom reduce", "fs_reduce", SCENE_FORMAT, None, &[]);
         let adapt = pipeline("hd bloom adapt", "fs_adapt", SCENE_FORMAT, None, &[]);
