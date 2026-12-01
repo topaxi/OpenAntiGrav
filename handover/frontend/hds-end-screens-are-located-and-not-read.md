@@ -132,7 +132,3 @@ real `Board`, the real disc's `EndRace_Definition.xml`, and
 2. A live RPCS3 walk to a finished race would confirm Results -> Race End
    Save -> Menu with no Rewards in between, and settle which `skin.xml`/
    `EndRace_Definition.xml` copy is served.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-2026-09-21; `Grid{col}.{row}` is four columns by ten rows, not eight by ten; no live capture reaches a finished `EndRace Results` yet (a full race renders at ~5s/frame under this project's own Xvfb sandbox), substituted by a disc-backed, GPU-free ground-truth test

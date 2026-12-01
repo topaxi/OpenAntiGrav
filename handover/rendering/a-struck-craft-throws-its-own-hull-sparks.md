@@ -110,7 +110,3 @@ Frames are in a scratch directory, not kept (gitignored):
 - The original fired **two** Plasma bolts from one write of the fire bit (two
   `PlasmaBlast_Construct`s a unit apart, twin `PLASMA_GLOW`s): whether a
   pickup fires a pair or the injected bit dispatched twice is unread.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-2026-09-30: the gap was 28 unparsed sprite templates (`shazam`, `glow`, ...) - now parsed and played; then matched per locator against the original (same picks, same camera view) and closed to within 10 %: a one-tick-late first draw and a square quad where the template is a stretched, rolling one (`+0xf0` aspect, roll channel); camera shake armed on a weapon hit. 2026-09-24: `Ship_Damage`'s weapon branch throws `WO_SHIP_COLL_SPARK_DAMAGE` (LeachBeam: its own variant) on one or two random hull locators per landed hit, severity 2.4, 0.8 s per locator; built as `race::hit_sparks`, Pulse only. The streak strips and atlas advance landed and did not close the bloom gap (rays became orange wedge heads); next is a matched struck/unstruck capture off the light strip. HD's Cannon sparks are read, not built.
