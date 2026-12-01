@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [2048]
-updated: 2026-11-30
+updated: 2026-12-01
 summary: "2048 Results table (FUN_810cd0b8 populate), result-line wording, XP and parade laps unread"
 ---
 
@@ -32,10 +32,6 @@ the tile strip is clipped there; the `--menu-page` stills show it whole.
   words a place, a time (`M:SS.CC`), a zone count or a kill count: **chosen**.
 - **XP and rank**: landed (`docs/ui/endrace-2048.md`). Open: what arms the count at the start
   (`+0xe8`), and the pass bonus on first-earn only (`docs/ghidra/functions/vita-2048-eu-v104/xp-award.md`).
-- **A launch off the campaign map refused before any load** (`follow_launch`'s
-  error, a tier cell this build cannot race) lands on this build's menus, not the
-  map (`docs/ui/endrace-2048.md`, "Back to the campaign map").
-- **The HD and Fury tier maps draw no focus mark** under the cursor.
 - **`ParadeLaps`** (a free camera over the finished race) is not built, so its tile
   is not drawn.
 - **The idle timer** `FUN_810cd0b8` runs when a flow has two or more pages (`10.0` s
