@@ -1,9 +1,9 @@
 ---
-status: ready-to-wire
-titles: [hd, pulse]
+status: re-first
+titles: [hd, 2048, omega, pulse]
 updated: 2026-12-01
-summary: "Quake: HD's ride is wired; 2048 and Omega still run Pulse's lift (their road is not lifted); hull-hide cause unread"
-difficulty: medium (30)
+summary: "Quake ride wired on HD, 2048, Omega; per-chunk lift choice, 2048 camera rig and HD hull-hide are unread"
+difficulty: medium (40)
 ---
 
 # What a Quake does to the craft it reaches: open leads
@@ -35,9 +35,11 @@ not exist", chosen) over the same inherited gate.
    why the original stops drawing the hull at the top of the lift (ours keeps it drawn); our road
    wave still trails the original's by about 3 to 19 units at the same age; the internal view was
    never watched live; ours measures the rise by course distance with no road-width test.
-7. **2048 and Omega still run Pulse's lift law**, not HD's: their road is not lifted in ours
-   (`StaticQuake` flags come from the PS3 material reader only), so a riding hull would hop over a
-   flat road. Lift their road first, then give them `QuakeHit::WaveRise`.
+7. **Which chunks 2048 and Omega draw as `StaticQuake`** is unread (their ride is wired
+   2026-12-01, [quake.md](../../docs/ghidra/functions/ps3-hdfury-eu/quake.md), "2048 and Omega").
+   Ours lifts road shapes by name (chosen); scenery beside the road stays still where HD leans
+   it. Also unread there: the program's arithmetic (HD's runs), 2048's camera rig update (taken
+   from Omega's), and the quake fire's extents (`WO_QUAKE`) on both.
 5. ~~**Pure** camera lift~~ - closed 2026-10-26: held level, **chosen**. Pure's own camera path is
    still unread; if it is ever read and rises, flip `crates/pure`'s `quake_hit` back to
    `WaveHeight` with the measured origin.
@@ -47,5 +49,6 @@ not exist", chosen) over the same inherited gate.
 
 ## Next Steps
 
-1. Item 7: lift the road on 2048 and Omega, then switch their `quake_hit` to `WaveRise`.
+1. Item 7: find where 2048 (`wo.VBE.StaticQuake`, registered at `0x812020d8`) or HD picks the
+   vertex class per chunk.
 2. Item 1 waits on a rear-view camera existing at all.

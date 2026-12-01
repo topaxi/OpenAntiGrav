@@ -18,18 +18,19 @@
 //! road. Dropping `oag_pure::effects`'s `extents`, its `QuakeUp::World` or its
 //! `lift` fails the matching assertion here.
 //!
-//! **HD's ride.** The same HD race then takes a wave under the player: the road
-//! is lifted by HD's `StaticQuake` vertex program
+//! **The ride.** An HD, a 2048 and an Omega race then take a wave under the
+//! player: the road is lifted by HD's `StaticQuake` vertex program
 //! (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The road: a vertex program,
 //! and the registers it reads"), mirrored here over the registers the race feeds
 //! it, so a camera or hull the wave does not carry ends up under it. The law
-//! that carries them is the same page's "The lift's law".
+//! that carries them is the same page's "The lift's law" and "2048 and Omega".
 //!
 //! **`#[ignore]`d and never run in CI**: it needs a disc image.
 
 use oag_core::math::Vec3;
 use oag_display::display::CameraView;
 use oag_gameplay::PlayerInputs;
+use oag_physics::collide::{Ray, Raycaster};
 use oag_raceplay as race;
 
 /// What a title's wave builds, as the test asserts it.
@@ -69,8 +70,91 @@ fn the_hd_quake_frame_is_built_from_the_track() {
         },
     );
     if let Some(race) = race {
-        a_quake_never_puts_the_camera_or_hull_under_the_road(race);
+        a_quake_never_puts_the_camera_or_hull_under_the_road("HD", race);
     }
+}
+
+const VITA_PACKAGE: &str = "data/extracted/vita/PCSF00007";
+const OMEGA_IMAGE: &str = "data/images/omega-ps4-eu.pkg";
+
+/// 2048 and Omega lift their road shapes where the material ships the wave's
+/// program, and carry the craft by their own executable's copy of HD's law
+/// (`quake.md`, "2048 and Omega"). Dropping the flag from `psp2::quake_lift`
+/// marks no road; switching a title back to `QuakeHit::WaveHeight` leaves the
+/// eye and the hull under the lifted road.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_2048_quake_lifts_the_road_and_carries_the_camera_and_hull() {
+    if let Some(path) = oag_testdata::exact(VITA_PACKAGE) {
+        a_lifted_road_and_a_riding_craft("2048", &path, 400..800);
+    }
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn an_omega_quake_lifts_the_road_and_carries_the_camera_and_hull() {
+    if let Some(path) = oag_testdata::image(OMEGA_IMAGE) {
+        a_lifted_road_and_a_riding_craft("Omega", &path, 100..400);
+    }
+}
+
+/// How many of a model's vertices carry `GpuVertex::quake`.
+fn marked_vertices(model: &oag_mesh::mesh::Model) -> usize {
+    model.vertices.iter().filter(|v| v.quake > 0.5).count()
+}
+
+/// `road_draws` brackets the draws the road shapes make up: every circuit material ships the
+/// program, so without the road scope nearly every draw carries `quake`.
+fn a_lifted_road_and_a_riding_craft(
+    title: &str,
+    source: &std::path::Path,
+    road_draws: std::ops::Range<usize>,
+) {
+    let loaded = race::load(&race::Options {
+        source: source.display().to_string(),
+        mode: oag_race::Mode::SingleRace,
+        ..race::Options::default()
+    })
+    .expect("loading the race");
+    let (flagged, all) = quake_draws(&loaded.track_model);
+    println!(
+        "{title}: {flagged} of {all} track draws, {} of {} vertices carry `quake`",
+        marked_vertices(&loaded.track_model),
+        loaded.track_model.vertices.len()
+    );
+    assert!(
+        road_draws.contains(&flagged),
+        "{title}: {flagged} of {all} draws lift under a Quake, expected the road's {road_draws:?}"
+    );
+    // A craft rides on its own drawn hull; a marked hull would be lifted a
+    // second time by the vertex program.
+    for livery in &loaded.liveries {
+        assert_eq!(
+            marked_vertices(&livery.hull),
+            0,
+            "{title}: {}'s hull would be lifted twice",
+            livery.team
+        );
+    }
+    let road: Vec<[f32; 3]> = loaded
+        .track_model
+        .vertices
+        .iter()
+        .filter(|v| v.quake > 0.5)
+        .map(|v| v.position)
+        .collect();
+    let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    for _ in 0..5 {
+        race.tick(&PlayerInputs::none());
+    }
+    let at = race.core.sim.world.ships[0].physics.body.position;
+    let near = road
+        .iter()
+        .filter(|p| (Vec3::from_array(**p) - at).length() < 30.0)
+        .count();
+    println!("{title}: {near} marked vertices within 30 units of the player's grid slot");
+    assert!(near > 0, "{title}: the road under the player does not lift");
+    a_quake_never_puts_the_camera_or_hull_under_the_road(title, race);
 }
 
 /// Pure's frame is world up on both pressings' shared circuit, and the circuit
@@ -214,10 +298,6 @@ fn the_hd_road_marks_the_surfaces_a_staticquake_program_reaches() {
 /// How far behind the player the wave leaves from, so it arrives near its peak.
 const BACK: f32 = 150.0;
 
-/// The height a craft at rest on Talon's Junction's grid floats above the road.
-/// The grid is level, so this puts the road under the eye too.
-const RIDE_HEIGHT: f32 = 4.0;
-
 fn lift_at(wave: &oag_mesh::mesh_render::QuakeWave, p: Vec3) -> f32 {
     let xyz = |v: [f32; 4]| Vec3::new(v[0], v[1], v[2]);
     let (amplitude, radius, width) = (wave.point_b[3], wave.point_a[3], wave.offset[3]);
@@ -233,7 +313,27 @@ fn lift_at(wave: &oag_mesh::mesh_render::QuakeWave, p: Vec3) -> f32 {
     amplitude * along.clamp(0.0, std::f32::consts::FRAC_PI_2).cos() * falloff
 }
 
-fn a_quake_never_puts_the_camera_or_hull_under_the_road(mut race: race::Race) {
+/// How far `p` is above the lifted road: the collision floor straight below it
+/// along the craft's up, raised by what the vertex program would raise that
+/// point.
+fn above_the_lifted_road(
+    race: &race::Race,
+    wave: &oag_mesh::mesh_render::QuakeWave,
+    up: Vec3,
+    p: Vec3,
+) -> f32 {
+    let hit = race
+        .core
+        .sim
+        .collision()
+        .raycast(Ray::new(p + up * 20.0, -up, 80.0), None, false)
+        .expect("a floor under the point");
+    let lifted = lift_at(wave, hit.point);
+    let wave_up = Vec3::new(wave.up[0], wave.up[1], wave.up[2]);
+    (p - hit.point).dot(up) - lifted * wave_up.dot(up)
+}
+
+fn a_quake_never_puts_the_camera_or_hull_under_the_road(title: &str, mut race: race::Race) {
     // Past the countdown, the craft at rest on its grid slot.
     race.core.sim.world.quake = None;
     for _ in 0..600 {
@@ -249,10 +349,7 @@ fn a_quake_never_puts_the_camera_or_hull_under_the_road(mut race: race::Race) {
         .standing
         .progress
         .expect("the player is on the course");
-    let floor = player.physics.body.position.y - RIDE_HEIGHT;
-    let under = |wave: &oag_mesh::mesh_render::QuakeWave, p: Vec3| {
-        p.y - floor - lift_at(wave, Vec3::new(p.x, floor, p.z))
-    };
+    let up = player.physics.body.up();
 
     for view in [CameraView::Far, CameraView::Close, CameraView::Internal] {
         // Slot 1's wave, so the hit lands as it does in play.
@@ -270,32 +367,39 @@ fn a_quake_never_puts_the_camera_or_hull_under_the_road(mut race: race::Race) {
         ));
         let (mut eye_least, mut hull_least) = (f32::MAX, f32::MAX);
         let (mut road_most, mut hull_rise) = (0.0f32, 0.0f32);
-        let hull_at_rest = race.ship_model_matrix().w_axis.y;
+        let hull_at_rest = race.ship_model_matrix().w_axis.truncate();
+        let floor_at_rest = race
+            .core
+            .sim
+            .collision()
+            .raycast(Ray::new(hull_at_rest, -up, 20.0), None, false)
+            .expect("a floor under the craft")
+            .point;
         for _ in 0..90 {
             race.tick(&PlayerInputs::none());
             let wave = race.quake_wave();
             let eye = race.view_unshaken().inverse().w_axis.truncate();
             let hull = race.ship_model_matrix().w_axis.truncate();
-            eye_least = eye_least.min(under(&wave, eye));
-            hull_least = hull_least.min(under(&wave, hull));
-            road_most = road_most.max(lift_at(&wave, Vec3::new(hull.x, floor, hull.z)));
-            hull_rise = hull_rise.max(hull.y - hull_at_rest);
+            eye_least = eye_least.min(above_the_lifted_road(&race, &wave, up, eye));
+            hull_least = hull_least.min(above_the_lifted_road(&race, &wave, up, hull));
+            road_most = road_most.max(lift_at(&wave, floor_at_rest));
+            hull_rise = hull_rise.max((hull - hull_at_rest).dot(up));
         }
         println!(
-            "{view:?}: eye {eye_least:.2} and hull {hull_least:.2} above the lifted road at least; \
-             road rose {road_most:.2}, hull {hull_rise:.2}"
+            "{title} {view:?}: eye {eye_least:.2} and hull {hull_least:.2} above the lifted \
+             road at least; road rose {road_most:.2}, hull {hull_rise:.2}"
         );
         assert!(
             road_most > 8.0,
-            "{view:?}: the wave never reached the craft"
+            "{title} {view:?}: the wave never reached the craft"
         );
         assert!(
             eye_least > 0.0,
-            "{view:?}: the eye went {eye_least} under the road"
+            "{title} {view:?}: the eye went {eye_least} under the road"
         );
         assert!(
             hull_least > 0.0,
-            "{view:?}: the hull went {hull_least} under the road"
+            "{title} {view:?}: the hull went {hull_least} under the road"
         );
     }
 }
