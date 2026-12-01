@@ -710,6 +710,14 @@ pub struct Graphics {
     #[serde(default = "default_cpu_governor")]
     pub cpu_governor: bool,
 
+    /// Draw the player's own craft and its chase camera past the newest simulation tick instead
+    /// of between the last two, which wins back up to one tick (16.7 ms) of the latency the
+    /// between-ticks draw adds. **Ours, off by default, and drawn only**: the simulation, replays
+    /// and net never see it. It draws a tick that struck the craft as it is, and applies to a race
+    /// of one view. Applies live. See `docs/rendering/between-ticks.md`, "Drawn past the tick".
+    #[serde(default)]
+    pub low_latency_motion: bool,
+
     /// Which of the original's three in-race camera perspectives to fly with.
     ///
     /// **The one setting on this page a race also writes.** SELECT cycles the
@@ -758,6 +766,7 @@ impl Default for Graphics {
             own_shield: false,
             quake_fx: false,
             cpu_governor: default_cpu_governor(),
+            low_latency_motion: false,
             camera_view: default_camera_view(),
         }
     }
@@ -1271,6 +1280,14 @@ pub fn menu_seeds(
         (
             "graphics.cpu_governor",
             text(if settings.graphics.cpu_governor {
+                "on"
+            } else {
+                "off"
+            }),
+        ),
+        (
+            "graphics.low_latency_motion",
+            text(if settings.graphics.low_latency_motion {
                 "on"
             } else {
                 "off"
