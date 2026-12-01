@@ -43,7 +43,8 @@ Re-paired on a second machine on 2026-11-09 (`absorb-fx-wire`); numbers and comm
      original's (about +5 against +11 to +16, by subtracting the shell). No gain wired. Next: read what writes `kColourScale` (`c467`) per
      psys draw on a dumped absorb frame, and compare the burst's particle count and size per draw.
   3. ~~The `DAMAGE` and `Absorb` labels~~ (settled): they are the held-pickup prompt, not the absorb's (a grant with no press shows them).
-     Ours prints the held pickup's name there instead: a held-pickup HUD difference, not an absorb one.
+     Ours prints the held pickup's name there instead: a held-pickup HUD difference, not an absorb one. **Open, for a HUD lane**:
+     draw HD's held-pickup prompt (the two labels, their connector bars and fade; sprites in HD's HUD data, timing needs one grant capture).
 - **Pulse.** ~~The energy bar~~ (landed, `weapon-absorb-pairs.md`, "Pulse: the energy bar" and "Pulse: the stamp's bright pass reads the framebuffer"):
   the GE dump settled it, the fill stamps the glow mask (`0xff`, both blink halves) and there is no white layer, and the stamp pass reads the
   HUD target under the rectangle; ours reads 207 and 239 to 244 against 207 and 237 to 242, off-half RGB `(228, 242, 236)` against `(228, 242, 235)`
