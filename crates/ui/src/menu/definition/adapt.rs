@@ -91,17 +91,6 @@ impl Definition {
         self.drop_setting_row("graphics.reflection_resolution");
     }
 
-    /// Drops the TRAIL HITS row on a title whose original plays the trail-hit burst by itself
-    /// (`oag_title::Effects::plays_trail_hits_natively`): Wipeout HD alone. 2048 and Omega author
-    /// the burst but never fire it, so they keep the row, as Pulse and Pure do. Same
-    /// once-before-read timing as [`Self::drop_unavailable_boost_zoom`].
-    pub fn drop_unavailable_trail_hits(&mut self, title: &oag_title::Title) {
-        if !title.effects.plays_trail_hits_natively() {
-            return;
-        }
-        self.drop_setting_row("graphics.trail_hits");
-    }
-
     /// Drops the WINGTIP CONTRAILS row on a title that carries them itself
     /// (`oag_title::Title::wingtip`): HD, 2048 and Omega. Pulse and Pure keep it. Same
     /// once-before-read timing as [`Self::drop_unavailable_boost_zoom`].

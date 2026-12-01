@@ -443,8 +443,8 @@ pub struct Effects {
     /// Whether the original fires [`Trigger::TrailHitship`] by itself. `false` on a title that
     /// authors the burst but whose executable never spawns it (2048 and Omega: their CPU ports of
     /// HD's `Trails` SPU job never set the hit bit,
-    /// `docs/ghidra/functions/ps4-omega-eu/trail-hits.md`), which then plays it only with the
-    /// player's `graphics.trail_hits` on, as Pulse and Pure do. See [`Self::trail_hits_on_setting`].
+    /// `docs/ghidra/functions/ps4-omega-eu/trail-hits.md`), and whose own burst the race
+    /// loader therefore keeps off. See [`Self::trail_hits_never_fired`].
     pub trail_hits_native: bool,
     /// The near-camera law this title's billboard builder runs, `None` on a title whose builder
     /// is unread: its particles draw as authored. The size cap that goes with it is each `.pob`
@@ -623,16 +623,16 @@ impl Effects {
         self
     }
 
-    /// This table with its trail-hit burst played only when the player's `graphics.trail_hits` is
-    /// on ([`Self::trail_hits_native`] `false`). The trigger keeps its own effect, so the title
+    /// This table with a trail-hit burst its original never fires ([`Self::trail_hits_native`]
+    /// `false`). The trigger keeps its own effect, so the title
     /// plays its own file and can still lend it to a title that authors none.
     #[must_use]
-    pub const fn trail_hits_on_setting(mut self) -> Self {
+    pub const fn trail_hits_never_fired(mut self) -> Self {
         self.trail_hits_native = false;
         self
     }
 
-    /// Whether the burst plays without the player's `graphics.trail_hits`: the table names it and
+    /// Whether the title plays its own burst: the table names it and
     /// the original fires it ([`Self::trail_hits_native`]).
     #[must_use]
     pub const fn plays_trail_hits_natively(&self) -> bool {

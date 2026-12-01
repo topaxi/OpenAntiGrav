@@ -354,7 +354,7 @@ clock alone too (`WeaponPadGlow::ByClass`), so they keep nothing to forget.
 A watch that cannot be built this way loads as before, with the finished race's scene shed
 ([memory](../architecture/memory.md), "After: the scene shed"): a network race, a build with no photo
 keeper (the web, `photo::WRITES`), or a recording the viewer refuses over the finished race's setup
-(logged as a warning). A setting a load reads into the view (trail hits, wingtip contrails, the own
+(logged as a warning). A setting a load reads into the view (wingtip contrails, the own
 shield or rockets, the HUD style) changed in the pause menu during the race plays as the race had it,
 where a loaded watch would take the new value.
 

@@ -537,8 +537,8 @@ Consequences a player sees, all of this setting and not of the original:
 - The ring must be full before the ribbon draws (the original's own gate), so after a change of
   length, a race start or a respawn the ribbon is missing for 54 ticks (0.9 s) instead of ten.
   A change of length restarts every ring.
-- A craft's trail-hit test (`centre_line`) reads the same ring, so where TRAIL HITS lends the
-  burst it tests against the longer line.
+- A craft's trail-hit test (`centre_line`) reads the same ring, so where the `oag.trail-hits` mod is on
+  its burst tests against the longer line.
 - The chase camera sees the same head and a ribbon that stays bright and wide further back toward
   the lens, off the bottom of the frame; a side view shows it five times as long.
 

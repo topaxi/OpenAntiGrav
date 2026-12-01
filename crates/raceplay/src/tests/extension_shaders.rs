@@ -243,6 +243,7 @@ fn own_effect() -> crate::extension_effects::OwnEffect {
     crate::extension_effects::OwnEffect {
         effect: Arc::new(parsed.effect),
         axis: parsed.axis,
+        trail_tinted: parsed.trail_tinted,
     }
 }
 

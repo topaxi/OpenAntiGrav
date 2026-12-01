@@ -969,9 +969,6 @@ impl RaceView {
                     self.trail_hit_rest[owner] &= !bit;
                     continue;
                 }
-                if !self.trail_hit_due(owner, bit) {
-                    continue;
-                }
                 // **The trail's owner picks the colour, measured.** At the call
                 // (`0x002e3b88`) the variant byte is read off the craft at the
                 // trail block's `+0x1204`, which a live run showed is the
@@ -983,6 +980,9 @@ impl RaceView {
                 } else {
                     Trigger::TrailHitship
                 };
+                if !self.trail_hit_due(trigger, owner, bit) {
+                    continue;
+                }
                 let Some(effect) = self.handles.get(trigger).cloned() else {
                     continue;
                 };
@@ -1018,13 +1018,12 @@ impl RaceView {
 
     /// Whether the burst for the craft `bit` names, inside `owner`'s trail, fires this tick.
     ///
-    /// Every tick when the title plays its own burst (HD, 2048, Omega). A burst
-    /// lent to a title that authors none (`load::trail_hits`) is an enhancement of this
-    /// project's and fires every other tick, starting with the first tick inside: half HD's
+    /// Every tick when the title plays its own burst. A mod's burst on the trigger
+    /// is an enhancement of this project's and fires every other tick, starting with the first tick inside: half HD's
     /// rate still reads as a stream and keeps the stage's instances for the effects the
     /// original does draw.
-    fn trail_hit_due(&mut self, owner: usize, bit: u8) -> bool {
-        if !self.handles.is_lent(Trigger::TrailHitship) {
+    fn trail_hit_due(&mut self, trigger: Trigger, owner: usize, bit: u8) -> bool {
+        if !self.handles.is_lent(trigger) {
             return true;
         }
         let rest = &mut self.trail_hit_rest[owner];
@@ -1043,7 +1042,7 @@ impl RaceView {
     ///
     /// Everything but the *placement* and the *rate* is the real path - the same
     /// effect and the same [`hd_trail_red`](RaceView::hd_trail_red) colour select.
-    /// The rate is HD's every tick, also on a title whose lent burst fires every
+    /// The rate is HD's every tick, also where a mod's burst fires every
     /// other tick for a real hit ([`crate::RaceView::trail_hit_due`]).
     /// The placement is the one thing chosen rather than derived: two units
     /// above the player's nozzle, which is on screen and clear of the exhaust
@@ -1087,10 +1086,8 @@ impl RaceView {
             .play_carried_expendable(&effect, probe, 1.0, body.linear_velocity);
     }
 
-    /// Whether this race tests for trail hits: HD's tube (HD, 2048 and Omega), or a burst lent to
-    /// a title that authors none (`graphics.trail_hits`, see `load::trail_hits`). With the setting
-    /// off a Pulse or Pure race has neither, so the whole path is inert. 2048 and Omega keep the
-    /// test but, with the setting off, have no handle to play (`load::trail_hits::gate`).
+    /// Whether this race tests for trail hits: HD's tube (HD, 2048 and Omega), or a mod's burst
+    /// on the trigger. Without either a Pulse or Pure race leaves the whole path inert.
     fn trail_hits_on(&self) -> bool {
         self.hd_trail_active || self.handles.get(Trigger::TrailHitship).is_some()
     }
@@ -1108,7 +1105,7 @@ impl RaceView {
     /// The closest point on `owner`'s trail centre line to `point`, and how far it is. **The
     /// title's own trail**: HD's tube where the race draws it, the PSP-preset ribbon otherwise.
     /// The ribbon's line ends where it is drawn below [`exhaust::TRAIL_HIT_MIN_BRIGHTNESS`] of
-    /// its head's brightness, so a lent burst never fires in the part nobody can see
+    /// its head's brightness, so a mod's burst never fires in the part nobody can see
     /// (`docs/formats/pulse-absent-effects.md`, "Trail-hit burst reach"); HD's tube is whole.
     fn trail_nearest(&self, owner: usize, point: Vec3) -> Option<(Vec3, f32)> {
         if self.hd_trail_active {

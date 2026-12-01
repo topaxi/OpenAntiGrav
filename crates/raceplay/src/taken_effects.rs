@@ -6,19 +6,76 @@
 //! system as the disc's effects. No module runs for them, so they need no `extensions`
 //! feature. Render-side only. An effect that does not load is named in the loader report
 //! and its trigger keeps the disc's.
+//!
+//! An emitter with `tint = "trail"` on a trail-hit trigger is redrawn here in the hue of the
+//! trail that raises it ([`TrailColours`], `docs/formats/mod-effect.md`).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use oag_assets::Archives;
+use oag_fx::exhaust::{FlareTexture, TrailLaw, hd};
 use oag_fx::psys::parametric::TextureRef;
 use oag_fx::psys::sprite::Sprite;
-use oag_fx::psys::{self, Effect};
+use oag_fx::psys::{self, Effect, Tint};
 use oag_source::layers::{Claim, TakenEffect};
 use oag_title::Trigger;
 
-use crate::extension_effects::{picture, place};
+use crate::extension_effects::{OwnEffect, picture, place};
 use crate::{EffectHandles, Options};
+
+/// The colour of the trail each trail-hit trigger is raised by, `None` where the race has none to
+/// read.
+#[derive(Debug, Default, Clone, Copy)]
+pub(crate) struct TrailColours {
+    /// [`Trigger::TrailHitship`]: the title's ribbon, or HD's classic tube.
+    classic: Option<[f32; 3]>,
+    /// [`Trigger::TrailHitshipRed`]: HD's Fury tube. The ribbon titles have no red trail.
+    fury: Option<[f32; 3]>,
+}
+
+impl TrailColours {
+    /// From the ribbon textures the race loaded: `noise` and, for an authored tube, `shape`
+    /// (`crate::assets::trail_texture`). A PSP-preset ribbon's colour is its layers'
+    /// ([`TrailLaw::ribbon_colour`]), an authored tube's its textures' and vertex tint's
+    /// ([`hd::mean_colour`]).
+    pub(crate) fn read(
+        exhaust: &oag_title::exhaust::Exhaust,
+        ps2_trail: bool,
+        noise: Option<&FlareTexture>,
+        shape: Option<&FlareTexture>,
+    ) -> Self {
+        let Some(noise) = noise else {
+            return Self::default();
+        };
+        match exhaust {
+            oag_title::exhaust::Exhaust::Named(_) => Self {
+                classic: Some(TrailLaw::for_ps2(ps2_trail).ribbon_colour(noise.mean_rgb())),
+                fury: None,
+            },
+            oag_title::exhaust::Exhaust::Authored(_) => {
+                let Some(shape) = shape else {
+                    return Self::default();
+                };
+                // The tube's second slot is the red texture, the coverage the blue one.
+                let (blue, red) = (shape.mean_rgb(), noise.mean_rgb());
+                Self {
+                    classic: Some(hd::mean_colour(blue, red, 0.0)),
+                    fury: Some(hd::mean_colour(blue, red, 1.0)),
+                }
+            }
+            oag_title::exhaust::Exhaust::Unread => Self::default(),
+        }
+    }
+
+    fn of(&self, trigger: Trigger) -> Option<[f32; 3]> {
+        match trigger {
+            Trigger::TrailHitship => self.classic,
+            Trigger::TrailHitshipRed => self.fury,
+            _ => None,
+        }
+    }
+}
 
 /// What [`load`] read: each effect with the trigger it takes over, and what the loader
 /// report should say of them.
@@ -48,6 +105,7 @@ pub(crate) fn load(
     craft_title: &oag_title::Title,
     archives: &mut Archives,
     library: &mut psys::Library,
+    trails: TrailColours,
 ) -> Loaded {
     let layering = options.layering();
     let claims = layering.effect_claims(craft_title, archives.layout.platform);
@@ -65,7 +123,7 @@ pub(crate) fn load(
                 .and_then(|texture| crate::extension_effects::sprite_of(&texture))
         }
     };
-    load_claims(&claims, &mut disc, library)
+    load_claims(&claims, &mut disc, library, trails)
 }
 
 /// [`load`] of `claims`, with `disc` answering for a picture the mod does not hold. A file
@@ -74,9 +132,10 @@ pub(crate) fn load_claims(
     claims: &[Claim<'_>],
     disc: &mut dyn FnMut(&TextureRef<'_>) -> Result<Sprite, String>,
     library: &mut psys::Library,
+    trails: TrailColours,
 ) -> Loaded {
     let mut loaded = Loaded::default();
-    let mut read: BTreeMap<String, Option<Arc<Effect>>> = BTreeMap::new();
+    let mut read: BTreeMap<String, Option<OwnEffect>> = BTreeMap::new();
     for claim in claims {
         let Claim {
             trigger,
@@ -107,7 +166,24 @@ pub(crate) fn load_claims(
                     effect.file,
                     trigger.name()
                 ));
-                loaded.effects.push((*trigger, found.clone()));
+                let mut drawn = found.effect.clone();
+                if found.trail_tinted.contains(&true) {
+                    match trails.of(*trigger) {
+                        Some(colour) => {
+                            drawn =
+                                Arc::new(drawn.tinted(&found.trail_tinted, Tint::towards(colour)));
+                            loaded.notes.push(format!(
+                                "{label}: drawn in the hue of the trail on {}",
+                                trigger.name()
+                            ));
+                        }
+                        None => loaded.notes.push(format!(
+                            "{label}: no trail colour on {}, so it keeps its own",
+                            trigger.name()
+                        )),
+                    }
+                }
+                loaded.effects.push((*trigger, drawn));
             }
             None => loaded
                 .notes
@@ -129,7 +205,7 @@ fn one(
     disc: &mut dyn FnMut(&TextureRef<'_>) -> Result<Sprite, String>,
     library: &mut psys::Library,
     key: &str,
-) -> Result<Arc<Effect>, String> {
+) -> Result<OwnEffect, String> {
     let files = &effect.files.0;
     let bytes = files(&effect.file)?;
     let mut texture = |wanted: &TextureRef<'_>| match *wanted {
@@ -140,7 +216,7 @@ fn one(
         TextureRef::Host { .. } => disc(wanted),
     };
     let mut shader = |name: &str| Err(format!("{name}: a takeover names no shader"));
-    place(&effect.file, bytes, &mut texture, &mut shader, library, key).map(|own| own.effect)
+    place(&effect.file, bytes, &mut texture, &mut shader, library, key)
 }
 
 #[cfg(test)]
