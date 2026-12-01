@@ -1461,7 +1461,13 @@ pub fn run(
     }
     touch_preview(options, &device, &queue, &mut encoder, &target)?;
     let pixels = read_back(&device, &queue, encoder, &target, width, height)?;
-    write_png(&options.path, width, height, &pixels)
+    write_png(
+        &options.path,
+        width,
+        height,
+        &pixels,
+        oag_texture::png::Level::Fast,
+    )
 }
 
 /// `--menu-ticker`'s `ITEM@X`.

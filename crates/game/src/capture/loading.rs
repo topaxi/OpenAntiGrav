@@ -234,7 +234,13 @@ pub fn loading(
     draw_wave(&mut encoder, &view, &wave, viewport);
 
     let pixels = read_back(&device, &queue, encoder, &target, width, height)?;
-    write_png(&options.path, width, height, &pixels)
+    write_png(
+        &options.path,
+        width,
+        height,
+        &pixels,
+        oag_texture::png::Level::Fast,
+    )
 }
 
 /// Adds the wave's pass to `encoder`, over whatever is already in `view`.

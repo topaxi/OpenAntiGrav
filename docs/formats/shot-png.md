@@ -13,8 +13,9 @@ skips them (both are ancillary), and the picture is the ordinary RGBA one.
 
 ## Compression
 
-`oag_texture::png` writes through the `png` crate at `Compression::Fast`. The extra chunks follow
-`IDAT`. Measured 2026-12-01 on one race frame each (Pulse PSP EU and HD, `--race --autopilot
+`oag_texture::png` writes through the `png` crate. Photo mode's files (`Level::Balanced`) are the
+one writer that is not at `Compression::Fast`: `--screenshot`, a drive script's `screenshot`, test
+captures and asset exports stay at `Fast`. The extra chunks follow `IDAT`. Measured 2026-12-01 on one race frame each (Pulse PSP EU and HD, `--race --autopilot
 --ticks 900 --render-scale 100`), best of five encodes, desktop, load average about 6, release
 profile; "stored" is the uncompressed writer this replaced. Every case decoded back to the same
 pixels. `optipng -o2` (7.9.1) takes the two 1080p frames to 1.60 MB (Pulse) and 2.53 MB (HD):
