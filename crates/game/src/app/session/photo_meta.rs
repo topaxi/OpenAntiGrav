@@ -8,6 +8,7 @@
 
 use crate::shot_meta::{self, Meta};
 use oag_replay::ShotRecord;
+use oag_texture::png::Level;
 
 use super::Session;
 use crate::app::stage::Stage;
@@ -27,6 +28,7 @@ impl Pending {
         width: u32,
         height: u32,
         pixels: &[u8],
+        level: Level,
     ) -> anyhow::Result<()> {
         self.meta.shot.width = width;
         self.meta.shot.height = height;
@@ -47,7 +49,24 @@ impl Pending {
             pixels,
             &self.meta,
             self.record.as_deref(),
+            level,
         )
+    }
+}
+
+/// Writes a photo mode shot, with its description when there is one. At [`Level::Balanced`],
+/// which only a write off the frame's thread can afford (`docs/formats/shot-png.md`,
+/// "Compression").
+pub(super) fn write_photo_file(
+    path: &std::path::Path,
+    pending: Option<Pending>,
+    (width, height): (u32, u32),
+    pixels: &[u8],
+) -> anyhow::Result<()> {
+    let level = Level::Balanced;
+    match pending {
+        Some(pending) => pending.write(path, width, height, pixels, level),
+        None => crate::capture::write_png(path, width, height, pixels, level),
     }
 }
 
@@ -198,3 +217,6 @@ impl Session {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;
