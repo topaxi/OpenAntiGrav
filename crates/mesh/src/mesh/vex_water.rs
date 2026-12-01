@@ -189,12 +189,19 @@ struct Surface {
     /// The header's `rate`: above a half, the surface takes Pure's sea fog and not the
     /// circuit's (`pure_sea.wesl`).
     sea_fog: f32,
+    /// Scales the sun glint's colour.
+    glint: f32,
 }
 
 const SHEETS: Surface = Surface {
     colour: [1.0; 3],
     sea_fog: 0.0,
+    glint: 1.0,
 };
+
+/// How much of the glint Pure's open sea keeps. At full strength the glint's lobe covers whole
+/// swells near the track in broad pale patches (`docs/rendering/water.md`, "Pure's open sea").
+const OPEN_SEA_GLINT: f32 = 0.25;
 
 /// The original multiplies the sea's texture by a material colour in its passes, and fogs it by
 /// its own ramp: without them the picture is grey and ends in a hard edge at the horizon
@@ -202,6 +209,7 @@ const SHEETS: Surface = Surface {
 const OPEN_SEA: Surface = Surface {
     colour: super::vex_sea::SURFACE_COLOUR,
     sea_fog: 1.0,
+    glint: OPEN_SEA_GLINT,
 };
 
 /// Tags the texture slots `wanted` marks.
@@ -228,7 +236,7 @@ fn lay_on(model: &mut Model, wanted: &[bool], surface: &Surface) -> Report {
             std::array::from_fn(|k| mean[k] * surface.colour[k]),
             REFLECTIVITY,
             SPECULAR_POWER,
-            SPECULAR_COLOUR,
+            SPECULAR_COLOUR.map(|channel| channel * surface.glint),
             [&first, &second],
         );
         block[0].rate = surface.sea_fog;
