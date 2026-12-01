@@ -13,10 +13,14 @@ skips them (both are ancillary), and the picture is the ordinary RGBA one.
 
 ## Compression
 
-`oag_texture::png` writes through the `png` crate at `Compression::Fast`. The extra chunks follow
-`IDAT`. Measured 2026-12-01 on one race frame each (Pulse PSP EU and HD, `--race --autopilot
---ticks 900 --render-scale 100`), best of five encodes, desktop, load average about 6, release
-profile; "stored" is the uncompressed writer this replaced. Every case decoded back to the same
+`oag_texture::png` writes through the `png` crate. Photo mode's files are written at
+`Compression::Balanced` (`Level::Balanced`, `oag_game::app::session::photo_meta::write_photo_file`).
+Every other writer stays at `Compression::Fast`: `--screenshot`, a drive script's `screenshot`, test
+captures and asset exports. The extra chunks follow `IDAT`.
+
+Measured 2026-12-01 on one race frame each (Pulse PSP EU and HD, `--race --autopilot --ticks 900
+--render-scale 100`), best of five encodes, desktop, load average about 6, release profile;
+"stored" is the uncompressed writer this replaced. Every case decoded back to the same
 pixels. `optipng -o2` (7.9.1) takes the two 1080p frames to 1.60 MB (Pulse) and 2.53 MB (HD):
 a third of raw size is out of this writer's reach on HD (3.18 MB, 2.6 times smaller).
 
@@ -34,7 +38,12 @@ afterwards fell from 2 to 39 ms to 1 to 4 ms.
 A 4K encode is longer than a frame, so **photo mode encodes and writes on a thread of its own**
 (`oag_game::photo::writes`): "PHOTO SAVED" is said when the file is there, leaving the game waits
 for it, and a name still being written is not given to the next shot. `--screenshot` and a drive
-script's `screenshot` write before they go on.
+script's `screenshot` write before they go on, which is why they stay at `Fast`.
+
+Photo mode's `Balanced` is 8 to 20% smaller than `Fast` on the frames above and costs 117 to
+143 ms at 1080p and 415 to 542 ms at 4K (release), on that thread only. The same eight sizes and
+four times came out again on the same four frames at load average 6.5. Leaving the game within
+that window waits for it. A phone or the Steam Deck has not been timed.
 
 ## The `iTXt` chunk, keyword `oag`
 

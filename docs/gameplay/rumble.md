@@ -3,9 +3,9 @@
 What the originals do with the controller's motors, per title. A wire lane should
 need nothing else. Built so far: the player and the device backend, the RUMBLE
 setting and a feel-test probe ([Player and device](#player-and-device)), and the
-**event map** that fires patterns in an HD, Omega or 2048 race
-([Wired and unwired](#wired-and-unwired)). Pulse and Pure have no patterns of
-their own yet.
+**event map** that fires patterns in a race on every title
+([Wired and unwired](#wired-and-unwired)). Pulse and Pure ship no patterns and play
+[ours](#our-own-patterns-pulse-psp-pulse-ps2-pure).
 
 Read 2026-11-04 from the executables and the assets, emulators off, so **nothing
 here has a runtime trace** and every score caps at 84. Where HD and Omega agree the
@@ -218,12 +218,30 @@ as the original's does; `PS3` and `PS4` pass the real position. A rival's
 event reaches no motor: craft cues test the cue's slot against the pad's ship;
 world cues (a point) reach every local pad, positioned from that pad's own ship.
 
+**The mag strip is the simulation's, not an effect's.** Patterns 20, 21 and 22
+follow `RaceSim::on_magstrip`: the craft's mag-floor probe
+(`oag_physics::maglock::probe`) hit this tick, on any title, whether or not that
+title builds a visual effect for it. It is read off the blend the probe drives
+(`mag_lock_blend`, rising or pinned at 1), the instantaneous contact, not the blend,
+which lingers five ticks. It is a per-tick output beside the wall contact, outside
+the state hash. Pure authors no mag-floor collision
+([magfloor-absent.md](../ghidra/functions/psp-pure-usa/magfloor-absent.md)), so it
+never hits there. Provenance: the three triggers are measured on HD and Omega (84,
+the table above); driving them from the same contact on Pulse is **chosen**, as is
+playing them at all there (PSP has no motors, PS2's own law is unplayed). The
+pattern bytes are the disc's on HD, Omega and 2048 and
+[ours](#our-own-patterns-pulse-psp-pulse-ps2-pure) on Pulse and Pure. Pinned by
+`rumble_ground_truth::race` (Pulse PSP and PS2, 2048, Omega, Pure).
+
+**2048 against Omega, for the mag strip: ported.** One shared predicate; each has its own
+ground truth on `tower`.
+
 | Trigger class | Rows | Our event |
 | --- | --- | --- |
 | Edge, own ship | 12, 23, 28..36 | the `Cue` the sound already uses (27, the bomb, has none) |
 | Edge, world point | 49, 51, 53 | `PlasmaHitWall`, `RocketHitWall`, `MissileHitWall` at their impact point |
-| Level edge | 17, 20, 22, 56, 60 | wrong-way, mag strip rise and fall, the reticle taking its lock (the primary seat's `sight_state`), own explosion |
-| Held level | 21, 25, 47 | over a mag strip (finished on exit), Autopilot timer (finished), Leech beam on the ship (stopped) |
+| Level edge | 17, 20, 22, 56, 60 | wrong-way, magstrip contact rise and fall, the reticle taking its lock (the primary seat's `sight_state`), own explosion |
+| Held level | 21, 25, 47 | magstrip contact (finished on exit), Autopilot timer (finished), Leech beam on the ship (stopped) |
 | Selector | 0..6, 7..10 | the wall response's impulse and side; the downward speed at touchdown |
 
 **Chosen, not measured** (the originals' inputs are unread): the contact measure
