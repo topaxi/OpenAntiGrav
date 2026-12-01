@@ -107,6 +107,11 @@ optional = true
 type = "types.number"
 optional = true
 
+# `"trail"`: on a trail-hit trigger, `colour` takes the hue of the trail hit.
+[types.emitter.tint]
+type = "string"
+optional = true
+
 # A name in the mod's `[shaders]`: that shader draws each particle, in place of `texture` and `blend`.
 [types.emitter.shader]
 type = "string"

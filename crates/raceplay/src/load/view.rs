@@ -693,11 +693,18 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     );
     // The enabled mods' effects on the disc's triggers, after everything else so no sprite
     // on the sheet moves, and over a gated trail hit.
+    let trail_colours = crate::taken_effects::TrailColours::read(
+        &craft_title.exhaust,
+        ps2_trail,
+        noise.as_ref(),
+        trail_shape.as_ref(),
+    );
     let handles = crate::taken_effects::load(
         options,
         craft_title,
         craft_of(&mut craft, &mut archives),
         &mut effects,
+        trail_colours,
     )
     .lend(handles, &mut report);
 

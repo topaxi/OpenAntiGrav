@@ -969,9 +969,6 @@ impl RaceView {
                     self.trail_hit_rest[owner] &= !bit;
                     continue;
                 }
-                if !self.trail_hit_due(owner, bit) {
-                    continue;
-                }
                 // **The trail's owner picks the colour, measured.** At the call
                 // (`0x002e3b88`) the variant byte is read off the craft at the
                 // trail block's `+0x1204`, which a live run showed is the
@@ -983,6 +980,9 @@ impl RaceView {
                 } else {
                     Trigger::TrailHitship
                 };
+                if !self.trail_hit_due(trigger, owner, bit) {
+                    continue;
+                }
                 let Some(effect) = self.handles.get(trigger).cloned() else {
                     continue;
                 };
@@ -1022,8 +1022,8 @@ impl RaceView {
     /// is an enhancement of this project's and fires every other tick, starting with the first tick inside: half HD's
     /// rate still reads as a stream and keeps the stage's instances for the effects the
     /// original does draw.
-    fn trail_hit_due(&mut self, owner: usize, bit: u8) -> bool {
-        if !self.handles.is_lent(Trigger::TrailHitship) {
+    fn trail_hit_due(&mut self, trigger: Trigger, owner: usize, bit: u8) -> bool {
+        if !self.handles.is_lent(trigger) {
             return true;
         }
         let rest = &mut self.trail_hit_rest[owner];

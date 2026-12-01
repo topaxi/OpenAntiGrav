@@ -444,6 +444,7 @@ fn a_fired_mod_effect_leaves_its_craft_along_its_files_axis() {
         let own = OwnEffect {
             effect: Arc::new(parsed.effect),
             axis: parsed.axis,
+            trail_tinted: parsed.trail_tinted,
         };
         let mut race = grid(prepared(&[]));
         race.view.handles = std::mem::take(&mut race.view.handles)

@@ -93,6 +93,7 @@ fn lent(
         &layering.effect_claims(title, platform),
         &mut no_disc,
         &mut library,
+        TrailColours::default(),
     )
     .lend(EffectHandles::default(), &mut report);
     (handles, library, report)

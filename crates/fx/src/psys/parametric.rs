@@ -80,6 +80,9 @@ pub struct Parsed {
     pub effect: Effect,
     /// Where its cone axis points on a craft.
     pub axis: Axis,
+    /// Per emitter, whether it asked for the colour of the trail it is fired from
+    /// (`tint = "trail"`, [`crate::psys::Effect::tinted`]).
+    pub trail_tinted: Vec<bool>,
 }
 
 /// Why a file is not an effect.
@@ -155,6 +158,9 @@ struct Emitter {
     alpha: Curve,
     /// `"#rrggbb"`, or `[[age, "#rrggbb"], ...]` over a particle's life.
     colour: Colour,
+    /// Where `colour`'s hue comes from instead of the file: the trail hit, on a trail-hit
+    /// trigger. Absent keeps the authored hue.
+    tint: Option<TintSource>,
     /// A PNG of the mod (a path), or `{ entry = "<circuit .vex>", name = "<texture>" }`,
     /// a texture of a circuit on the player's disc; drawn on every particle. None draws
     /// the soft round default.
@@ -162,6 +168,12 @@ struct Emitter {
     /// A name in the mod's `[shaders]`: that shader draws each particle, a quad with a `0..1`
     /// uv, in place of `texture` and the blend (`docs/architecture/wasm-extensions/mod-shaders.md`).
     shader: Option<String>,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "kebab-case")]
+enum TintSource {
+    Trail,
 }
 
 #[derive(Deserialize)]
@@ -283,6 +295,11 @@ pub fn parse(
             skipped_templates: 0,
         },
         axis: file.axis,
+        trail_tinted: file
+            .emitter
+            .iter()
+            .map(|e| matches!(e.tint, Some(TintSource::Trail)))
+            .collect(),
     })
 }
 
