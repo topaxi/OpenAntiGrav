@@ -90,6 +90,7 @@ mod field;
 mod field_sparks;
 mod floor_sparks;
 mod hash;
+mod hd_absorb_glow;
 mod hd_destroyed_cues;
 mod hd_effect_sprites;
 mod hd_plasma_effects;
