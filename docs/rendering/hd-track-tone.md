@@ -2602,6 +2602,12 @@ scene confounds the comparison:
 | Campaign Selection | 0.1085 | 0.1027 | 0.120 |
 | Grid Selection | 0.0411 | 0.0394 | 0.045 |
 
+**That table does not compare like with like** (2026-12-01, `hd-frontend-adapt`): ours' values were taken at the
+default Safe Area and the original's at 96 %, and Ship Select's scene lacked the craft. Matched, and with the
+original's scene dumped:
+[front-end-model-lighting.md](../ghidra/functions/ps3-hdfury-eu/front-end-model-lighting.md), "The adaptation on the
+front end's own scene".
+
 Test: `oag-post hd_bloom::tests::a_dark_encoded_scene_adapts_to_its_stored_byte` (stored byte 26 resolves to 39; the
 2.2 power gives 33).
 
