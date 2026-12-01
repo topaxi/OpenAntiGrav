@@ -227,6 +227,7 @@ impl Race {
             // running bit is set and the held id maps to none. The timer under it is
             // `RaceSim::sub_weapon`.
             pickup: held,
+            pickup_figures: self.core.sim.pickup_figures(slot),
             ext: oag_hud::ext_draws::Outputs {
                 pickup_look: hud.pickup_look.clone(),
                 ..self.core.sim.extensions.hud(slot, self.core.sim.world.tick)

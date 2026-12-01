@@ -73,6 +73,16 @@ fn every_weapon_carries_absorb() {
     assert_eq!(stats.absorb(Weapon::Quake), None, "the fixture omits it");
 }
 
+/// The `damage` attribute where one is authored, `0` where none is (Turbo's `<Stats>` has none).
+#[test]
+fn damage_is_the_authored_attribute_and_zero_where_there_is_none() {
+    let stats = parse(FIXTURE).expect("the fixture parses");
+    assert_eq!(stats.damage(Weapon::Rocket), 5.0);
+    assert_eq!(stats.damage(Weapon::Mine), 33.0);
+    assert_eq!(stats.damage(Weapon::Turbo), 0.0);
+    assert_eq!(stats.damage(Weapon::Cannon), 0.0);
+}
+
 #[test]
 fn the_rocket_reads_the_five_things_a_projectile_needs() {
     let rocket = parse(FIXTURE)
