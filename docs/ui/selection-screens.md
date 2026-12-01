@@ -559,17 +559,19 @@ target, rubber band, bounce, tap-to-stop, wrap, determinism).
 ### Pure's lists scroll (2026-12-01)
 
 **The disc packs add enough rows to overflow Team Selection, and the original scrolls it.** Measured on PPSSPP (software
-renderer, `pure-psp-eu.chd`, a fresh profile) with all seven EU packs installed: each pack zip unzipped into the private
-instance's `memstick/PSP/SAVEDATA/` (eight `UCES00001D*` folders). The game loads them itself: League Selection then
-lists Alpha, Delta, Gamma and Omega, and Team Selection lists 16 teams. 18 `down` presses then 18 `up` presses, one frame
-each, confidence 90 (one profile, one pressing, one title).
+renderer, `pure-psp-eu.chd`, a fresh profile) with all seven EU packs installed: each pack zip unzipped into
+`PSP/SAVEDATA/` under the private instance's own `HOME/.config/ppsspp/` (the one `scripts/ppsspp-start.sh` makes), eight
+`UCES00001D*` folders. The game loads them itself: League Selection then lists Alpha, Delta, Gamma and Omega, each of
+those three leagues' Track Selection four circuits, and Team Selection 16 teams. 18 `down` presses then 18 `up` presses
+on Team Selection, each held 6 frames with a frame captured after it. Confidence 90: a runtime observation that the
+disc's own 162/18 arithmetic agrees with, on one pressing.
 
 | Behaviour | Original |
 | --- | --- |
 | rows shown | 9 |
 | source of the 9 | `Selection_Definition.xml`: each long list's `<Menu>` sits in a `<Viewport x="12" y="45" width="220" height="162">` (233 wide on Track Selection); 162 over the 18-line row pitch. Read from the disc by `oag_ui::screen::Menu::rows_height` and `oag_tables::pure_flow::Flow::rows_height` |
 | when the window moves | only when the cursor passes the top or bottom row, then one row a press, no row of lookahead |
-| ends | the cursor stops; no wrap. Also on the 4-row Track Selection (`up` on the first row and 5 `down` both stay) |
+| ends | the cursor stops; no wrap. Also on Single Player, Class Selection, League Selection and Track Selection: `up` on the first row stays, `down` past the last stays |
 | arrows | `ArrowScrollUp` (9, 39) while rows sit above the window, `ArrowScrollDown` (9, 209) while rows sit below; neither at an end |
 | Track Selection | never overflows: a pack adds its own league of four circuits, it does not lengthen a list |
 | `allocate="16"` | the 16 listed with the packs is the capacity. With Zone and Medievil also unlocked the roster is 18; whether the original then drops rows is not measured |
