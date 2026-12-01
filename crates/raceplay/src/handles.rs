@@ -75,8 +75,8 @@ impl EffectHandles {
         &self.shaders
     }
 
-    /// Plays `effect` on `trigger` where the title's own table names none (a lent burst, the
-    /// player's `graphics.trail_hits`). `None` leaves the trigger as it was.
+    /// Plays `effect` on `trigger` in place of what the title's own table names (a mod's
+    /// takeover). `None` leaves the trigger as it was.
     #[must_use]
     pub fn lending(mut self, trigger: Trigger, effect: Option<Arc<Effect>>) -> Self {
         if effect.is_some() {
@@ -93,8 +93,7 @@ impl EffectHandles {
         self.lent[trigger.index()]
     }
 
-    /// Plays nothing on `trigger`: a title's own trail-hit burst with the player's
-    /// `graphics.trail_hits` off, on a title whose original never fires it.
+    /// Plays nothing on `trigger`: a title's own trail-hit burst its original never fires.
     #[must_use]
     pub fn without(mut self, trigger: Trigger) -> Self {
         self.slots[trigger.index()] = None;

@@ -419,7 +419,7 @@ pub(crate) use oag_title::Trigger;
 pub use options::{
     CameraOverride, Campaign2048Progress, CaptureHeadToHead, CaptureHud, CaptureShieldFlash,
     CaptureSong, CaptureZone, Loaded, Options, PoseRequest, SeatPick, Sighting, SimSetup,
-    TrailHits, ViewSetup, WingtipContrails,
+    ViewSetup, WingtipContrails,
 };
 pub use replay::{ApplyError, Launch, OriginalAi, UnknownOption, rebuild};
 #[cfg(feature = "view")]

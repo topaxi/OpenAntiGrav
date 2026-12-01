@@ -100,7 +100,6 @@ pub fn finish_definition(
     // The BOOST ZOOM row exists where a ring can be borrowed: Pulse and Pure.
     definition.drop_unavailable_boost_zoom(title);
     // And the TRAIL HITS row, where the title authors no such burst: Pulse and Pure.
-    definition.drop_unavailable_trail_hits(title);
     // And the SCENE PRECISION row, where the scene stores encoded values: HD.
     definition.drop_unavailable_scene_precision(title);
     // And the CIRCUIT LIGHTING row, where the circuits are shaded from their own materials:

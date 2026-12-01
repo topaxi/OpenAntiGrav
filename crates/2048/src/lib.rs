@@ -502,7 +502,7 @@ const EFFECTS: oag_title::Effects = {
     let mut effects = oag_title::Effects::engine(oag_title::Origin::InheritedFrom("Wipeout Pulse"))
         // The original never spawns its own `WO_TRAIL_HITSHIP`
         // (`docs/ghidra/functions/vita-2048-eu-v104/trail-hits.md`).
-        .trail_hits_on_setting()
+        .trail_hits_never_fired()
         .with_colour_walk(oag_title::ColourWalk::Reversed)
         .without(Trigger::PlasmaBlast)
         .without(Trigger::EngineFlare)

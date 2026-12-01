@@ -6,26 +6,6 @@
 
 use super::*;
 
-/// Whether the trail-hit burst plays on a title whose original never shows it
-/// (`graphics.trail_hits`, off by default: an enhancement of this project's).
-///
-/// A lender is used only where the craft's title has no `WO_TRAIL_HITSHIP` of its own
-/// (`oag_title::Title::effect_on(Trigger::TrailHitship)` is `None`: Pulse and Pure). 2048 and Omega
-/// author it but their originals never fire it (`oag_title::Effects::trail_hits_native`), so they
-/// play their own only with this on. HD plays its own whatever this holds.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub enum TrailHits {
-    /// No burst but HD's own: nothing on Pulse and Pure, and 2048's and Omega's own are dropped.
-    #[default]
-    Off,
-    /// Play the burst off `lender`, a source whose title authors it (found by the composition
-    /// root); `None` when this machine has none, which the loader report says.
-    On {
-        /// The source to read the effect from.
-        lender: Option<String>,
-    },
-}
-
 /// Whether the wingtip contrails are laid on a title whose original has none
 /// (`graphics.wingtip_contrails`, off by default: an enhancement of this project's).
 ///
@@ -118,10 +98,6 @@ pub struct Options {
     /// root (the one place that may name HD's); `None` is off. Used only where
     /// `oag_title::RaceDefaults::borrows_zoom_ring`.
     pub boost_zoom: Option<&'static oag_title::ZoomRing>,
-    /// The player's `graphics.trail_hits`: whether a craft flying in a rival's engine trail plays
-    /// a title's trail-hit burst on a title that has none of its own (Pulse and Pure).
-    /// Off by default. See [`TrailHits`].
-    pub trail_hits: TrailHits,
     /// The player's `graphics.wingtip_contrails`: whether a title with none of its own lays HD's
     /// wingtip contrails after a speed pad. Off by default. See [`WingtipContrails`].
     pub wingtip_contrails: WingtipContrails,
