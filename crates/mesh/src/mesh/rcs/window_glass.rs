@@ -93,7 +93,7 @@ const SPECULAR_MAP: u32 = 0xe69a_79f6;
 
 /// How a family's program combines the reflection with the rest of its sum.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Mode {
+pub(super) enum Mode {
     /// `dc_windows_a`: the reflection times the weight, added.
     Window,
     /// `glass_texture_customr`: the lit picture times `a`, the specular and the reflection
@@ -114,7 +114,7 @@ impl Mode {
     /// `tint.y` and `tint.z` of the entry: whether the lit picture is weighted by the coverage
     /// (and the specular by its complement), and what weights the reflection: `0` nothing, `1`
     /// `1 - a`, `2` `a`, `3` one minus the glow mask's red.
-    fn flags(self) -> [f32; 2] {
+    pub(super) fn flags(self) -> [f32; 2] {
         match self {
             Self::Window => [0.0, 0.0],
             Self::Pane => [1.0, 1.0],

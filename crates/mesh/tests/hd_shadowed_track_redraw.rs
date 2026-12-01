@@ -777,3 +777,80 @@ fn a_vertex_lit_glass_floor_keeps_its_grid_coverage_in_zone() {
         );
     }
 }
+
+/// Omega's Fresnel glass (`mesh::rcs::psp2::glass_reflect_opacity`, `docs/rendering/hd-track-tone.md`,
+/// "Omega's `glass_reflect_opacity` programs"): on its window-glass entry, program 37 weights the
+/// sky by `Min + Scale (1 - N.V)^Power` times the entry's own scale, and a third entry adds a sun
+/// lobe. Dropping the `glass_fresnel` branch of `shade.wesl` reads every case as the plain pane and
+/// fails this.
+#[test]
+fn omegas_fresnel_glass_weights_the_sky_by_its_fresnel_and_adds_its_lobe() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let (width, height) = oag_mesh::mesh::sky_paraboloid::SIZE;
+    let grey = vec![160u8; (width * height * 4) as usize];
+    let sky = mesh_render::upload_sky_probe(&device, &queue, &grey);
+    let row = |tint, offset, program| oag_mesh::mesh::Emissive {
+        tint,
+        offset,
+        scale: 0.0,
+        rate: 0.0,
+        program,
+    };
+    // `strength`, the Fresnel `[Min, Scale, Power]` and the lobe `[strength, power]`, drawn on a
+    // black picture with a quarter alpha, with the vertex normal turned `tilt` from the eye.
+    let lit = |strength: f32, numbers: [f32; 3], lobe: [f32; 2], tilt: f32| {
+        let mut model = model(slots::DEFAULT | (1 << slots::MATERIAL_SHIFT));
+        model.textures = vec![Some(texture("black, a quarter alpha", [0, 0, 0, 64]))];
+        for vertex in &mut model.vertices {
+            vertex.normal = [tilt.sin(), 0.0, tilt.cos()];
+        }
+        model.emissive = vec![
+            oag_mesh::mesh::Emissive {
+                tint: [strength, 0.0, 1.0],
+                offset: 0.0,
+                scale: 1.0,
+                rate: oag_mesh::mesh::WINDOW_REFLECTION_RATE,
+                program: [oag_mesh::mesh::PROGRAM_OMEGA_GLASS_FRESNEL, 0.0],
+            },
+            row(numbers, 0.0, [0.0; 2]),
+            row([lobe[0], lobe[1], 0.0], 0.0, [0.0; 2]),
+        ];
+        let mut scene = rig(SUN);
+        scene.light = scene.light.with_sun_specular([1.0; 3]);
+        let pixel = draw_with_sky(&device, &queue, &model, scene, None, Some(&sky));
+        (f32::from(pixel[1]) / 255.0).powf(2.2)
+    };
+    let nothing = lit(0.0, [1.0, 0.0, 1.0], [0.0; 2], 0.0);
+    let sky_only = |strength, numbers, tilt| lit(strength, numbers, [0.0; 2], tilt) - nothing;
+    let full = sky_only(1.0, [1.0, 0.0, 1.0], 0.0);
+    assert!(full > 0.05, "the pane must reflect the sky: {full}");
+    // `Min` alone at head on, and the entry's scale on top of it.
+    let half = sky_only(1.0, [0.5, 0.0, 1.0], 0.0);
+    assert!(
+        (half / full - 0.5).abs() < 0.08,
+        "Min 0.5: {half} of {full}"
+    );
+    let twice = sky_only(2.0, [0.5, 0.0, 1.0], 0.0);
+    assert!(
+        (twice / full - 1.0).abs() < 0.08,
+        "twice 0.5: {twice} of {full}"
+    );
+    // `Scale (1 - N.V)^Power`: nothing head on, something at a slant.
+    let head_on = sky_only(1.0, [0.0, 1.0, 1.0], 0.0);
+    let slant = sky_only(1.0, [0.0, 1.0, 1.0], 1.3);
+    assert!(head_on < 0.1 * full, "head on, scale alone: {head_on}");
+    assert!(
+        slant > 0.3 * full,
+        "at a slant, scale alone: {slant} of {full}"
+    );
+    // The lobe, with the sun behind the eye, adds on top of a pane that reflects nothing.
+    let glint = lit(0.0, [0.0; 3], [0.5, 4.0], 0.0) - nothing;
+    assert!(glint > 0.05, "the third entry's lobe: {glint}");
+}
