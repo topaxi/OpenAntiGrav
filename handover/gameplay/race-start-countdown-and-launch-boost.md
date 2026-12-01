@@ -553,6 +553,9 @@ In short:
 
 ## Open
 
+- `Pulse_Ready_Go.vex`'s gate byte pair (`hud->view+0x58`/`+0x59`) has no recovered writer
+  ([countdown-widgets.md](../../docs/ghidra/functions/psp-pulse-usa/countdown-widgets.md)): finding the `sw` that writes
+  `hud+0x3c` would identify the struct and settle whether `0x08ab2120` is the same object.
 - ~~**What the Pulse gantry does after `GO`, and what drives it (2026-09-30).**~~
   **Answered 2026-10-04 (`pulse-start-leftovers`), read from `BOOT.BIN` at 85**:
   `RaceManager_Update` (`0x08829778`) holds the gantry mesh's time in a window by the

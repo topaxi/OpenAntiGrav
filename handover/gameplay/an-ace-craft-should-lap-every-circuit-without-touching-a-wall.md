@@ -744,6 +744,8 @@ the plan's own lap, no dead stop and no trough on either layout
 
 ## Open
 
+- The lone and field numbers for `06`, `14` and `29` were not re-measured after the lower run-up: re-run
+  `ai_speed_plan_sweep.rs` with `OAG_SWEEP=1` (about 30 minutes).
 - **Bumps now cost the field energy, and the field bumps a lot.** Since the pair charge was wired
   (`oag_physics::damage::apply_pair`), the de Konstruct board over seeds 1-23 went 62 -> 121 craft destroyed
   (PHANTOM 33 -> 72, RAPIER 19 -> 34): about 15 pool per craft per race, about 400 contact ticks per craft per

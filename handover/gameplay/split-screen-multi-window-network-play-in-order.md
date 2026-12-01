@@ -1071,6 +1071,8 @@ a guess.
 
 ## Open
 
+- `imports.md`'s network-stack reading is the USA `BOOT.BIN`; `just resolve-imports` on `psp-pulse-eu` would check
+  the EU one.
 - **The Deck's frame-rate drop on CUT -> VERTICAL is not reproduced (2026-10-14, `split-preseat`).**
   Measured on the Deck and on the desk (`docs/rendering/multi-window.md`, "The WINDOW LAYOUT
   screen's CUT row costs nothing"): 120 fps (cap) or 60 (vsync) both cuts, no size change. Next:

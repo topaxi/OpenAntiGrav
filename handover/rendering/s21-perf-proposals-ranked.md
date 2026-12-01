@@ -51,6 +51,15 @@ REFLECTION RESOLUTION `auto` at quarter: 26.3 ms from a cool start, 34.8 ms warm
 
 ## Open
 
+- The wgpu trunk pin (`docs/architecture/dependency-upgrades.md`, "Git pins"; `docs/tools/android.md`, "wgpu trunk
+  (the git pin) against 30.0.2"), each measured by the S21 protocol there:
+  - Go back to crates.io when wgpu 31 ships (`wgpu` and `naga` = "31", drop the rev, re-run the six-frame picture
+    check and one S21 round).
+  - Trunk has two speeds on the S21 (about 18 ms, then 27 ms). The slow mode is #10319's; what gives the fast one is
+    unknown (a perfetto fence trace per mode).
+  - The `hd_zoom` pass timestamp reads 1.6 to 2.9 ms on trunk against 0.1 to 0.2 ms on 30.0.2; probably the hoisted
+    barrier inside the timestamp pair, unproven.
+  - Host GPU p50 at 1080p read about 5 % higher on trunk, inside 30.0.2's spread in one round; re-measure idle.
 Ranked. Gains are S21 frame ms on the baseline; "RDNA" is the RX 7800 XT at 1080p, where the whole
 scene is 1.5 ms. Every "fidelity none" item passes the byte-identity or pair checks before it merges.
 

@@ -20,6 +20,10 @@ of it the same day; see `frame-audit.md`.
 
 ## Open
 
+- **Transparent moving draws outside the view that the original does not submit** are not a portable rule yet
+  (`frame-audit.md`). What would move it: pin the animation clock on Tech De Ra (a dump with a fast mover in view, or
+  the clock read from the running game), a cold second boot of Metropia, and read `Mesh_SubmitNode`'s caller for the
+  transparent list.
 - ~~**The hull's sheen: drawn 2026-09-30, gap partly closed.**~~ **Closed 2026-11-10**
   (`pulse-hull-sheen`). The "third to a half" was measured before the point lights, the
   spline scales and the flaps landed; against today's renderer the `talon-mid2` spine reads
