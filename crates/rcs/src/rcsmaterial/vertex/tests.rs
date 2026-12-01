@@ -269,3 +269,65 @@ fn a_multiply_by_another_constant_is_not_the_clock() {
     assert_eq!(twinblend(209).clock_rate(208, 0x0e7e_a5a8), None);
     assert_eq!(twinblend(208).clock_rate(208, 0x1234_5678), None);
 }
+
+/// `cf_plasma_glow2`'s vertex block #3 (`@0x1170`, Anulpha Pass), the two
+/// instructions that matter: `MUL o[TC3].w, v[2].yyyy, c[207].xxxx` then
+/// `ADD o[TC3].x, v[2].yyyy, -c[208].xxxx`, with `c[207]` the block's literal
+/// `(0.3, 0, 0, 0)` and `c[208]` the engine's `time`.
+fn plasma_ribbon(add_constant: u32, negate: bool) -> Program {
+    const UV: u32 = 0x4272_14fc;
+    let mul = encode_full(
+        0x02,
+        (2, 207),
+        [
+            broadcast(input_source(false), 1),
+            broadcast(constant_source(), 0),
+            0,
+        ],
+        (FIRST_TEXCOORD_DEST + 3, true, 0),
+        1,
+    );
+    let time = broadcast(constant_source(), 0) | if negate { 1 << 16 } else { 0 };
+    let add = encode_full(
+        0x03,
+        (2, add_constant),
+        [broadcast(input_source(false), 1), 0, time],
+        (FIRST_TEXCOORD_DEST + 3, true, 0),
+        8,
+    );
+    Program {
+        attributes: vec![(UV, 2)],
+        instructions: [mul, add].into_iter().map(Instruction::decode).collect(),
+        literals: vec![(207, [0.3, 0.0, 0.0, 0.0])],
+    }
+}
+
+#[test]
+fn a_clock_added_straight_to_a_coordinate_reads_as_a_rate_of_one() {
+    const UV: u32 = 0x4272_14fc;
+    let read = |negate| plasma_ribbon(208, negate).clock_rate(208, UV);
+    let expect = |rate| {
+        Some(ClockRate {
+            texcoord: 3,
+            lane: 0,
+            from: 1,
+            rate,
+        })
+    };
+    assert_eq!(read(true), expect(-1.0));
+    assert_eq!(read(false), expect(1.0));
+    assert_eq!(plasma_ribbon(209, true).clock_rate(208, UV), None);
+}
+
+#[test]
+fn a_coordinate_times_a_block_literal_reads_the_literal() {
+    assert_eq!(
+        plasma_ribbon(208, true).literal_product(0x4272_14fc),
+        Some(LiteralProduct {
+            texcoord: 3,
+            lane: 3,
+            from: 1,
+            factor: 0.3,
+        })
+    );
+}
