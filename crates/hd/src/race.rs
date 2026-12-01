@@ -66,6 +66,9 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     countdown_voice: Some(COUNTDOWN_VOICE),
     // Zone's race manager clears the HUD's draw gate (`hud+0x115`) on the grid and sets it in
     // the released phase; read in the executable and on RPCS3 (`hud-start-gate.md`).
+    // The look-back hands the HUD a layer of its own and leaves it up
+    // (`docs/ghidra/functions/psp-pulse-usa/look-back.md`, "Other titles").
+    look_back_hides_hud: oag_title::pre_race::Sourced::measured(false),
     hud_waits_for_go: oag_title::pre_race::Sourced::measured(&["zone"]),
     // Read in the craft update and measured on three RPCS3 boots (2026-10-08): the hover target is
     // clamped low through the flyby and countdown and released after the green light. See

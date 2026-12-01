@@ -1248,7 +1248,7 @@ impl RaceView {
             // consumer), inverted (`craft+0x6d == 1` means *hide* the ship, which
             // is `draws_own_ship() == false`) and race-wide rather than per-craft
             // because only the player's own camera can be internal at all.
-            let cockpit = projectile.owner == 0 && !self.draws_own_ship();
+            let cockpit = projectile.owner == 0 && !self.draws_own_ship(core);
             let scale = plasma_flare_scale(projectile.kind, projectile.charge, cockpit);
             // A shot first drawn mid-flight (a network client learns of another person's
             // fire late) is given its effect where it was fired from, and the effect is aged

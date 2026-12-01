@@ -518,6 +518,16 @@ impl Session {
             if photo_tick {
                 self.tick_photo(&pointer, inputs.get(0));
             }
+            // The look-back button, held, for the player's view: render-only, so it is read
+            // every frame and never reaches the snapshot (`Race::set_look_back`). A demo and a
+            // benchmark are nobody's to look back from.
+            let looks_back = self.photo.is_none()
+                && !self.in_demo()
+                && !self.on_benchmark()
+                && self.controls.buttons().is_held(Button::Triangle);
+            if let Stage::Race(stage) = self.stack.top_mut() {
+                stage.race.set_look_back(looks_back);
+            }
             // SELECT on `Race End Photo` opens photo mode, once that screen takes input; on
             // any other race tick it is the camera cycle.
             let at_the_finish = matches!(self.stack.top(), Stage::Race(stage)

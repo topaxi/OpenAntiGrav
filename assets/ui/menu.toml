@@ -2029,6 +2029,15 @@ label = "ABSORB PICKUP"
 string_id = "OAG_CONTROLS_ABSORB_PICKUP"
 button = "circle"
 
+# The original's action 3, `OPT_CTRL_LBACK`, TRIANGLE on a pad: held, the picture is the
+# look-back view (`oag_raceplay::Race::set_look_back`,
+# `docs/ghidra/functions/psp-pulse-usa/look-back.md`).
+[[page.entry]]
+kind = "binding"
+label = "LOOK BACK"
+string_id = "OAG_CONTROLS_LOOK_BACK"
+button = "triangle"
+
 [[page.entry]]
 kind = "binding"
 label = "STEER LEFT"
