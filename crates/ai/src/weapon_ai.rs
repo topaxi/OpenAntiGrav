@@ -41,7 +41,8 @@
 //! `WeaponAi_ScoreShield` (`0x08850cc8`) is the [`Setup::Shield`] arm: the
 //! same decision, not aimed, working on the player ahead and behind, with the
 //! absorb index from the craft's own shield tiers alone and the fire index
-//! [`SHIELD_FIRE_INDEX`] (see there for why it is not zero).
+//! [`SHIELD_FIRE_INDEX`] for a craft whose heap words read non-zero
+//! ([`HEAP_WORDS_FROM_SLOT`]), zero otherwise.
 //!
 //! # Ticks, not seconds
 //!
