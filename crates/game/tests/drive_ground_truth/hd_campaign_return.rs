@@ -16,8 +16,8 @@ const RACE_THE_CELL: &str = "boot; until stage=menu within 3000; \
      press cross; until stage=race within 6000";
 
 /// `ticks` runs unpaced, `until` holds each tick to real time: all but the end of the race (which
-/// the autopilot finishes near race tick 6100) is run by `ticks`.
-const TO_THE_END_MENU: &str = "ticks 5900; until endrace=other within 30000; ticks 100; \
+/// the autopilot finishes near race tick 6350) is run by `ticks`.
+const TO_THE_END_MENU: &str = "ticks 6200; until endrace=other within 30000; ticks 100; \
      press cross; until endrace_options=ER_RETURN_GRID within 600; ticks 10";
 
 #[test]
