@@ -243,10 +243,17 @@ impl SlotHud {
 }
 
 impl RaceSim {
-    /// The held weapon's `damage` and `absorb` for the pickup bar's pills: the disc's own
-    /// weapon in the slot, not a mod's pickup or an Autopilot that is only running.
+    /// The held weapon's `damage` and `absorb` for the pickup bar's pills: the weapon whose icon
+    /// the bar shows ([`Self::held_for_hud`], so a running Autopilot's too), when it is one the
+    /// disc authors.
+    ///
+    /// Not the LeachBeam: its state is the one that computes the second figure from the beam's
+    /// own fields (2048's twin reads `absorb * craft field / record field`), and HD's case for it
+    /// is unread (`docs/formats/hd-hud.md`, "The DAMAGE and Absorb pills while a weapon is held").
     pub(super) fn pickup_figures(&self, slot: usize) -> Option<oag_hud::PickupFigures> {
-        let weapon = self.world.ships[slot].pickup.weapon?;
+        let weapon = self
+            .held_for_hud(slot)
+            .filter(|w| *w != oag_tables::weapons::Weapon::LeachBeam)?;
         let stats = self.weapon_stats()?;
         let absorb = stats.absorb(weapon)?;
         Some(oag_hud::PickupFigures {

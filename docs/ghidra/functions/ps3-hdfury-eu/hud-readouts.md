@@ -484,10 +484,18 @@ row 0 (`PTR_008a7800 + hud*0x150 + 4`) is `PickupBackground`, the hexagon.
 - **The details group is shown only with a number to show** (`+0x530`/`+0x534` formatted, bits `0x6` set), the lit `DAMAGE` and
   `Absorb` state of `hd-race/talons-pack`.
 
+**The two numbers (2026-12-01, `hud-held-pickup-prompt`, confidence 85).** After the jump-table stub (`r22` the per-state damage word,
+`f27` the per-state float) the common tail at `0x0008e4c8` ends in `0x0008ede4`-`0x0008efc0`: `PickupAbsorb` (`+0x530`) is
+`fctiwz(f27 * 100.0 / *(float*)(record + 0x50))`, the `100.0` at `0x008a75c4`, formatted into a three-digit buffer by hand;
+`PickupDamage` (`+0x534`) is `fctiwz(r22 as float)`, unscaled. `record + 0x50` is the craft's maximum shield, so the absorb
+figure is a percent of the pool and varies with the craft and the difficulty (Feisar Easy 140: Rocket absorb 20 is `14`, Turbo
+25 is `17`). [hd-hud.md](../../../formats/hd-hud.md), "The DAMAGE and Absorb pills while a weapon is held". 2048's twin
+(`0x81154172`, v1.04) does the same arithmetic for its first figure and prints its second float directly.
+
 The frames: all 13 HD Time Trial pairs show the dim pills and a dim empty hexagon; the Talon's race frame with
 `DAMAGE 0` and `Absorb 14` shows them bright. Ours drew every one of them at the layout's white. Wired as
 `oag_title::hud::PickupIdle` on HD and Omega (inherits HD's; no Omega executable here to read): the pills dim throughout
-(no recent-hit state exists to light them), the hexagon dim while `Readout::pickup` is `None`. **Not wired:** the held pickup's hexagon fade. What is read of the jump table
+(lit with a held weapon's figures since 2026-12-01, see below), the hexagon dim while `Readout::pickup` is `None`. **Not wired:** the held pickup's hexagon fade. What is read of the jump table
 (`hd-lap-hexagon`, 2026-10-21, confidence 70, static): the slot `0x008a7808` holds `0x0008e188`, the base of 14 signed
 offsets indexed by the pickup state `record+0x58` (`0..13`; case 0 is the idle path above, `0x0008e464`). Cases 1 to 13 are
 five-instruction stubs (`0x0008f124`-`0x0008f210`, case 10 at `0x0008f040` not read) that each load an integer `r22` and a float `f27` out of the record at
