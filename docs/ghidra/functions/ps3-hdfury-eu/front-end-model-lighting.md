@@ -628,9 +628,12 @@ ours' scene target and run through the chain (a temporary test, not committed):
 | Campaign Selection | 0.12031 | 0.12421 (+3.2 %) | 0.12769 (+6.1 %) | 0.12816 (+6.5 %) |
 
 llvmpipe agrees with the nearest-rounding model. RADV reproduces the emulated original's readback to the printed digits
-on four of five dumps. The original here is RPCS3 drawing on this machine, so its ladder is this GPU's filter too
-(**inferred**: which GPU that boot used was not logged). Nothing here says what a PS3's filter rounds to. **Confidence
-80** that the taps and sizes are the original's; none that another GPU lands on Ship Select's byte.
+on four of five dumps. RPCS3's ladder is the host GPU's filter: the race dumps of "hd-track-tone.md" (six frames, RADV 0.01 to 0.04 %
+off `+0x25c`, llvmpipe +0.5 to +2.0 %) were taken with RPCS3's log naming the RX 7800 XT (`Renderer initialized on
+device 'AMD Radeon RX 7800 XT (RADV NAVI32)'`), and the front-end dumps' config names the same adapter (**confidence
+85**; their boot's log was not kept). So what matches is ours against RPCS3 on this host, **not a PS3**: nothing here
+says what a PS3's filter rounds to. **Confidence 80** that the taps and sizes are the original's; none that another GPU
+lands on Ship Select's byte.
 
 **Tests.** `oag-post` `hd_bloom::ladder_tests` (a tap skips a row an exact mean reads: an exact mean gives byte 134 for
 102; the encode curve; a short extent), `hd_bloom::ladder::tests` (the sizes). Disc-backed,

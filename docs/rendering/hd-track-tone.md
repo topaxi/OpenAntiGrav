@@ -2736,7 +2736,7 @@ dumped bytes written into its scene target (a temporary test, not committed):
 
 The original's readback sits from 4.2 % over the frame's mean byte luma to 1.6 % under it (f1 to f6: +4.2, +1.0, +3.7,
 -1.5, +3.6, -1.6); an exact mean cannot follow that scatter, and the ladder follows it to the byte. **The six-frame table above expected the exact ladder at
--0.3 to +3.7 % (mean +2.4 %), a model that rounds to nearest; RADV reads the original's value to four digits.** The
+-0.3 to +3.7 % (mean +2.4 %), a model that rounds to nearest; RADV reads the original's value to four digits.** RPCS3 drew these frames on the same RX 7800 XT (its log: `Renderer initialized on device 'AMD Radeon RX 7800 XT (RADV NAVI32)'`), so this is ours against RPCS3 on one host, not a PS3. The
 earlier lane's "not worth it" rested on that model's mean; the real filter's reading is the original's.
 
 **Why the mean moved by nothing and the spread by a great deal**: the exact mean was already within 0.1 % of the
