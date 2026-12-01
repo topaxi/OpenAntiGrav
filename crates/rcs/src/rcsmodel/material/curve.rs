@@ -137,16 +137,12 @@ impl Curve {
     /// clip's own [`edgeanim::Clip::duration`] the way
     /// `AnimCurve_EvaluateChannels`'s own `fmodf(time, curve->period)` does.
     ///
-    /// **The channel-to-`sample_user_channel` mapping is inferred, not read
-    /// off a decompile of `AnimCurve_EvaluateChannels` itself** - this module
-    /// passes [`Channel::component`] as the clip's own `channel_index`, which
-    /// produces a sane, smooth, monotonic result on all eight channels
-    /// (2 components x 4 materials) of `321go_startfinish.rcsmodel`: one
-    /// component of each curve stays flat at exactly the value the clip's own
-    /// bytes hold at frame 0, the other ramps smoothly with no discontinuity
-    /// at every intra-frameset boundary sampled. A wrong mapping would not
-    /// produce that shape by accident, but this has not been checked against
-    /// `AnimCurve_EvaluateChannels`'s own decompile line by line.
+    /// **Channel `i` of the list reads clip channel `i`**, not its [`Channel::component`]:
+    /// `AnimCurve_EvaluateChannels` (`0x005f9bd0`) passes its loop counter to
+    /// `AnimCurve_SampleChannel` (`bl 0x0066c3c8` at `0x005f9c84`, `r5` from the counter) and
+    /// reads the descriptor only for the destination `(target, component)`
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/billboards.md`, "The channel a descriptor reads").
+    /// The two agree on every curve whose channels are one parameter's components in order.
     #[must_use]
     pub fn sample(&self, data: &[u8], time: f32) -> Vec<(Channel, f32)> {
         let wrapped = if self.clip.duration > 0.0 {
@@ -156,10 +152,9 @@ impl Curve {
         };
         self.channels
             .iter()
-            .map(|&channel| {
-                let value =
-                    self.clip
-                        .sample_user_channel(data, u16::from(channel.component), wrapped);
+            .zip(0u16..)
+            .map(|(&channel, index)| {
+                let value = self.clip.sample_user_channel(data, index, wrapped);
                 (channel, value)
             })
             .collect()
