@@ -743,6 +743,15 @@ fn a_saved_picture_is_the_frame_the_player_saw_at_its_full_size() {
         bytes * 3 <= u64::from(plain.0) * u64::from(plain.1) * 4,
         "a race photo of {bytes} bytes is not a third of its raw size"
     );
+    // Photo mode writes at a smaller level than every other writer (`docs/formats/shot-png.md`,
+    // "Compression").
+    let saved = std::fs::read(&photos[0]).expect("the photo");
+    let picture = oag_texture::png::picture_only(&saved).len();
+    let fast = oag_texture::png::encode_rgba(plain.0, plain.1, &plain.2).len();
+    assert!(
+        picture < fast,
+        "a photo's picture is {picture} bytes against {fast} at the fast level"
+    );
     assert_eq!(
         (plain.0, plain.1),
         (bare.0, bare.1),

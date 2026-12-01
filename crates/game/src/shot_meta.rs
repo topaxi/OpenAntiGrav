@@ -621,6 +621,7 @@ pub fn encode(
     pixels: &[u8],
     meta: &Meta,
     record: Option<&ShotRecord>,
+    level: oag_texture::png::Level,
 ) -> Vec<u8> {
     let mut pixels = pixels.to_vec();
     oag_mesh::capture::make_opaque(&mut pixels);
@@ -631,7 +632,7 @@ pub fn encode(
     if let Some(record) = record {
         extra.push((oag_replay::shot::CHUNK, record.to_bytes()));
     }
-    oag_texture::png::encode_rgba_with(width, height, &pixels, &extra)
+    oag_texture::png::encode_rgba_at(width, height, &pixels, &extra, level)
 }
 
 /// What a headless capture is given beyond its race: the run to drive it by when it remakes a
