@@ -377,16 +377,24 @@ mod tests {
         assert_eq!(greyed, ["1 / 2", "arrow", "arrow"]);
     }
 
-    /// A confirmed seat holds its pick: nothing moves it, and only back is heard
-    /// (which the session reads as taking the confirm back).
+    /// A confirmed seat holds its pick: nothing moves it, and cross and back are reported for
+    /// the session to decide.
     #[test]
-    fn a_locked_picker_ignores_everything_but_back() {
+    fn a_locked_picker_hears_only_cross_and_back() {
         let mut picker = Picker::new(Kind::Ship, vec![team("a"), team("b")], None, None);
         picker.lock();
         assert!(picker.is_locked());
         assert!(picker.update(&mut press(Button::Down)).is_empty());
         assert_eq!(picker.index(), 0);
-        assert!(picker.update(&mut press(Button::Cross)).is_empty());
+        assert!(picker.update(&mut press(Button::Start)).is_empty());
+        assert_eq!(
+            picker.update(&mut press(Button::Cross)),
+            vec![Event::Confirmed]
+        );
+        assert!(
+            picker.is_locked(),
+            "the model does not take its own hold back"
+        );
         assert_eq!(picker.update(&mut press(Button::Circle)), vec![Event::Back]);
         picker.unlock();
         assert_eq!(picker.update(&mut press(Button::Down)), vec![Event::Moved]);

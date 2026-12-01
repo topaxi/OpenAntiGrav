@@ -141,37 +141,29 @@ pub(super) fn menu_pointer(
     events
 }
 
-/// A selection screen answering the pointer, against the targets it just
-/// drew. See `oag_ui_screens::picker::pointer`.
+/// The first (or only) seat's screen answering the pointer. On a page two people share the
+/// secondary button is the first seat's Back wherever it lands: the mouse belongs to the person
+/// at the machine, and the second seat's Back does nothing under one of the two button rules
+/// (`seat::HeldHalf`). **Chosen, not measured.**
 pub(super) fn picker_pointer(
     open: &mut crate::app::screen_stage::Pickers,
     stage: &MenuStage,
     pointer: &Pointer,
 ) -> Vec<picker::Event> {
     let shared = open.partner.is_some();
-    let mut pointer = *pointer;
-    // One secondary click is one seat's back: the second seat's when it lands on that half.
-    if open
-        .partner
-        .as_deref()
-        .is_some_and(|partner| over_half(partner, &stage.skin, &pointer))
-    {
-        pointer.back = false;
-    }
-    drive_picker(&mut open.picker, &stage.skin, &pointer, shared)
+    drive_picker(&mut open.picker, &stage.skin, pointer, shared)
 }
 
 /// The second seat's half of a shared Ship Select answering the pointer, the
 /// same way [`picker_pointer`] does the first's: each half's targets are its own
-/// widgets, so a click or a hover lands on one. A secondary click off this half
-/// is the first seat's.
+/// widgets, so a click or a hover lands on one. A secondary click is the first seat's.
 pub(super) fn partner_pointer(
     partner: &mut crate::app::picker_stage::PickerStage,
     stage: &MenuStage,
     pointer: &Pointer,
 ) -> Vec<picker::Event> {
     let mut pointer = *pointer;
-    pointer.back &= over_half(partner, &stage.skin, &pointer);
+    pointer.back = false;
     drive_picker(partner, &stage.skin, &pointer, true)
 }
 
