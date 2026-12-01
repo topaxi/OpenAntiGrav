@@ -1,8 +1,8 @@
 //! Chenghou Project's `glass_reflect_opacity` panes draw through
-//! `mesh::rcs::psp2::glass_reflect`, and its sky carries `skyCube.gnf` for them to reflect.
+//! `mesh::rcs::psp2::glass_reflect_opacity`, and its sky carries `skyCube.gnf` for them to reflect.
 //!
 //! A check over the Chenghou build `omega_transparency_ground_truth` already pays for. Drop the
-//! builder's `glass_reflect::plan` call (or its `role`) and it fails.
+//! builder's `glass_reflect_opacity::plan` call (or its `role`) and it fails.
 
 use oag_mesh::mesh::{Model, PROGRAM_OMEGA_GLASS_FRESNEL, WINDOW_REFLECTION_RATE, slots};
 use oag_rcs::rcsmodel::psp2;
@@ -30,7 +30,7 @@ pub(crate) fn check(
     model: &Model,
     report: &oag_mesh::mesh::rcs::psp2::Report,
 ) {
-    let census = &report.glass_reflect;
+    let census = &report.glass_reflect_opacity;
     assert_eq!(census.unread, 0, "{}", report.describe());
     assert_eq!(census.fresnel, 3, "two _fresnel_n and one _fresnel_nocull");
     assert!(census.bound > census.fresnel, "{}", report.describe());

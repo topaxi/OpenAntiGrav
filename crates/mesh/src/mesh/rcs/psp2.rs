@@ -53,7 +53,7 @@ mod crowd_rigs;
 mod electricity;
 mod emissive_add;
 mod flat_constant;
-mod glass_reflect;
+mod glass_reflect_opacity;
 mod glow;
 mod hull_colour;
 mod lit_alpha;
@@ -460,7 +460,7 @@ fn build_scanned(
                     || (crowd.role(m) | glass.role(m) | sea.role(m)) != 0
             })
             .collect();
-        glass_reflect::plan(
+        glass_reflect_opacity::plan(
             &decoded,
             (ps4, &normals),
             &taken,

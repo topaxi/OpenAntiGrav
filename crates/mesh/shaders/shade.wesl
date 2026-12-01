@@ -1586,7 +1586,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         var pane_clear = 1.0;
         let sky_entry = material_row(in.slots);
         if sky_entry != 0u && rate_in(row_scale.y, 9u, 9u) {
-            // **Omega's Fresnel glass** (mode 36, `mesh::rcs::psp2::glass_reflect`): the same
+            // **Omega's Fresnel glass** (mode 36, `mesh::rcs::psp2::glass_reflect_opacity`): the same
             // entry, read at the mapped normal and at the cube level of the next entry's
             // offset (`2 * ReflectivityBlur`), the weight times `Min + Scale (1 - N.V)^Power`.
             let glass_fresnel = row_scale.z > 35.5 && row_scale.z < 36.5;

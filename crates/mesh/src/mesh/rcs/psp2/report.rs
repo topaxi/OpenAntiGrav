@@ -255,8 +255,8 @@ pub struct Report {
     pub refraction_unread: usize,
     /// Meshes whose `.vex` node authors UV keys (`psp2::uv_keys`), a billboard build only.
     pub uv_keyed_meshes: usize,
-    /// Omega's `glass_reflect_opacity` panes (`psp2::glass_reflect`).
-    pub glass_reflect: super::glass_reflect::Census,
+    /// Omega's `glass_reflect_opacity` panes (`psp2::glass_reflect_opacity`).
+    pub glass_reflect_opacity: super::glass_reflect_opacity::Census,
     /// Omega's panel-map roads and the sky reflection map (`psp2::panel_map`).
     pub panel: super::panel_map::Census,
 }
@@ -570,7 +570,7 @@ impl Report {
             )
         };
         let panel = self.panel.describe();
-        let panes = self.glass_reflect.describe();
+        let panes = self.glass_reflect_opacity.describe();
         let hull_colour = self.hull_colour.describe();
         format!(
             "{} triangle(s) over {} submesh(es), {texture}, {} authored \

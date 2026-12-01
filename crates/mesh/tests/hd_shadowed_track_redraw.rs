@@ -778,7 +778,7 @@ fn a_vertex_lit_glass_floor_keeps_its_grid_coverage_in_zone() {
     }
 }
 
-/// Omega's Fresnel glass (`mesh::rcs::psp2::glass_reflect`, `docs/rendering/hd-track-tone.md`,
+/// Omega's Fresnel glass (`mesh::rcs::psp2::glass_reflect_opacity`, `docs/rendering/hd-track-tone.md`,
 /// "Omega's `glass_reflect_opacity` programs"): on its window-glass entry, program 36 weights the
 /// sky by `Min + Scale (1 - N.V)^Power` times the entry's own scale, and a third entry adds a sun
 /// lobe. Dropping the `glass_fresnel` branch of `shade.wesl` reads every case as the plain pane and
