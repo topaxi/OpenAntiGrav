@@ -138,8 +138,10 @@ its own; `Title::water.enhanced` empty keeps it unoffered there).
 - Pulse's caustic pass is read on the PSP code only (PS2 executable checked, ported; a PCSX2 frame open) and reached only by PS2
   disc data or the PSP download pack.
 - Pure's `sea` node: whether a borrowed HD law should replace it on Vineta K is not decided
-  (`enhanced` draws it since 2026-11-30). Open on the `enhanced` picture: pale reflected-sky patches
-  near the track, and no sun streak toward the horizon.
+  (`enhanced` draws it since 2026-11-30). Open on the `enhanced` picture: no sun streak toward the
+  horizon. Pulse's `enhanced` seas keep the full glint (water.md, "The pale patches", toned Pure's open sea
+  alone). Moa Therma shows white speckle clusters near the camera, possibly the same glint; not knocked
+  out on Pulse.
 - **An `enhanced` look from below is built and not merged** (maintainer, 2026-12-01), on the
   local branch `water-enhanced-underside`: Snell's window, a ring at the critical angle and a
   darker mirrored surround (`water.wesl`, `refraction.wesl`), seen in Vineta K's glass tunnel
