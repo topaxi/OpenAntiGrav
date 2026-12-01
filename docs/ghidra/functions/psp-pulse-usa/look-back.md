@@ -119,21 +119,34 @@ centre; the literal puts it 5 units over the tail.
 ## The simulation never reads the button
 
 - `lbu`/`lb` with operand `0x5c(`: one hit on the input controller, `PlayerStatus_Update`
-  `0x0883b430`. (`Ai_PlanLane` `0x0885568c` and `Node_TestSectionVisible` read `+0x5c` of
-  other structures.)
+  `0x0883b430`. `Ai_PlanLane` `0x0885568c` reads `+0x5c`/`+0x5d` of `(s0+4)->+0x1e4` and
+  divides both by `127.0` (`0x42ff`): signed lane bytes of a track record, not the input.
+  `Node_TestSectionVisible` and `FUN_0892b7cc` read a scene node's.
 - `lbu`/`lb` with operand `0x18(` (the record field, through `craft+0x78`): no hit on the
   input record. `0x08842270` in `Ship_UpdateEntity` reads `s4+0x18` where `s4` is the
   object whose `+0xb8` it compares with `0x11` (not the `0x28`-byte record); `Ship_Damage`
-  `0x08843a68` reads the global at `0x08b30f90`.
+  `0x08843a68` reads the global at `0x08b30f90`; `AI_ResolveSkillScale` `0x08834eb0` a skill
+  table. `FUN_088abaf4` (`0x088abaf8`), `FUN_088ad998` (`0x088adb54`) and `FUN_088ae914`
+  (`0x088ae99c`) are front-end code: the first is a vtable method that ends in
+  `FrontEnd_TransitionTo(..., "GameLobby")`.
 - `craft+0x6e`, the second byte the branch writes: no `lbu` reader; the one `lb 0x6e(`
   (`0x088315b4`, `FUN_0883158c`) reads a signed byte of a 16-byte-vector track record.
 - The record is copied whole (`0x28` bytes) into the autopilot blend buffer by
   `Ship_UpdateCraft`; that is a copy, not a read of the field.
 
+On Omega, `+ 0xa5]` (the held byte) has three writers, all in `PlayerInput_Update`
+(`0x012e93e7`, `0x012e94b5`, `0x012e94c0`), and one reader in game code, the status update
+(`0x012e56f4`); `FUN_010ead80` and `FUN_0113ed20` read `+0xa5` of a pooled object
+(`+0x10` id, `+0x14` count, an index into `+0x30`).
+
 Confidence **85** that the button is camera-only. So ours keeps it view-side, outside
 `InputSnapshot`, with no determinism or replay consequence.
 
 ## Pure PSP: the same code
+
+Pure's `0x0028a28c` and `0x002889d4` below are Ghidra's unrelocated reads of two globals
+(Pure's image is based at `0x08804000`); the roles are read from the code, the addresses are
+not the globals'.
 
 | Pulse | Pure | |
 | --- | --- | --- |
@@ -166,10 +179,18 @@ a team badge 19.2/16 units off it. HD's `0x0008fb18` swaps the same two groups
 rear-view opponent layer. **Not wired**: ours keeps the HD-family HUD up
 (`oag_title::RaceDefaults::look_back_hides_hud` is `false` there) and draws no rear layer.
 
+**The button on the HD family.** Omega's `PlayerInput_Update` sets the held byte from the
+player's binding slot at `+0x5c` of a `0x144`-byte per-player table (the virtual `+0x58`
+"is held" test, `0x012e93c5`/`0x012e94aa`), or from an analog value at `r14+0xcd8` past the
+constant at `0x018016d8` (`0x012e93d8`). Which pad button that slot defaults to was not
+read; ours binds TRIANGLE on every title. 2048 and Omega also carry a `-lookback` string
+(`0x8141a72c`, `0x0182d881`), not followed.
+
 **The rig on the HD family is not read.** The tripods exist and are selected the same way,
 and the team files author `<BackwardCamera>`; the function that poses the backward tripod was
-not located in any of the three (the PPC TOC trap on HD; on Omega the tripod block near
-`craft+0x66b0` was not followed to its update). Ours poses it with the PSP law on every title,
+not located in any of the three (the PPC TOC trap on HD). On Omega the `<BackwardCamera>`
+parser (`FUN_012d8e30`, branch `0x012df9ee`) stores four floats at stats `+0x20`, `+0x24`,
+`+0x28`, `+0x2c`; their reader was not traced. Ours poses it with the PSP law on every title,
 **inherited, not read** there.
 
 ## Ours
