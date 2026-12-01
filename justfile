@@ -416,6 +416,10 @@ crate-graph out="target/deps.svg":
 unpack *ARGS:
     cargo run -q -p oag-tools --bin oag-unpack -- "$@"
 
+# Place an Omega package's pictures beside its unpacked folder (data/extracted/ps4/sce_sys/), so the launcher card needs no .pkg
+omega-art *FOLDER:
+    cargo run -q -p oag-tools --bin oag-unpack -- omega-art {{FOLDER}}
+
 # Report platform + serial for every image present in data/images/
 unpack-info:
     #!/usr/bin/env bash
