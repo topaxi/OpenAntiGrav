@@ -8001,6 +8001,13 @@ shows (`docs/rendering/hd-track-tone.md`, "Decide the adaptation law" and "The d
 section's static read is unchanged and still says the console takes the linear mean; which one a real PS3 does is open. The test
 it names is now `the_adaptation_is_the_encoded_mean`.
 
+**Qualified 2026-12-01 (`hd-srgb-adapt`).** Reproduced on the original's own scene bytes, RPCS3's ladder averages the stored
+bytes with no curve, one bilinear tap per texel at 960x540, 480x270, 240x135, 120x67, 60x34, 30x18, 16x10, 8x6, 4x4, 2x2,
+1x1 (read off the draws' `c466`/`c467` at 1920x1080; 135 to 67 is not the halving this section's loop describes). The same
+ladder with a decode on fetch, which is what this static read expects of the console, reads 43 to 63 % high on six frames.
+Ours now re-encodes with the sRGB curve on a scene storing encoded values
+([`hd-track-tone.md`](../../../rendering/hd-track-tone.md), "The adaptation averages the stored bytes").
+
 **Qualified 2026-10-21 (`hd-track-tone`, [`hd-track-tone.md`](../../../rendering/hd-track-tone.md)).** The PPU's readback was read live
 (`FunkLayer + 0x25c`, `0xc50ee0`) on three circuits at `Resolution Scale 100`: 0.224, 0.266 and 0.382, the mean of the *encoded*
 per-pixel luma of the scene target (0.227, 0.271, 0.379), not this section's encode of the linear mean (0.322, 0.329, 0.449). At
