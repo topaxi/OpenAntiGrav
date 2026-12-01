@@ -284,7 +284,7 @@ section. The two material colours and the fog are the "layered water plane"
   sampled inside the tunnel is unchanged.** A Pulse PSP frame (`03_Track`) is identical. Two
   distant free-camera views with the visibility sets off show no depth speckle between the sea
   and the sheet just under it.
-- **From below: the sea is not drawn** (2026-12-01, "Pure: from below").
+- **From below: culled on Vineta K** (2026-12-01, "Pure: from below").
 
 **Photo mode** draws with the visibility sets off, which also draws the `AAdc_Water` sheets of
 section 33 (`UnderwaterB_`) and the `AAdc_WaterDark` sheets of section 55 (`WaterBackA_`) that the
@@ -305,11 +305,25 @@ neither of which this engine draws.
 the save `time-trial-vineta-vector-feisar-sea-straight.ppst`, the Autopilot flying the lap to get
 there, the camera tripod rewritten at `Camera_CopyTripodToView` (`0x08849970`) to look up.
 
-- **The `sea` node is not seen from below.** No GE list of sections 7, 9, 12, 14, 16, 18 or 22 holds
-  a `sea` PRIM. The one that does (section 15) has the camera above the water. In the open city
-  below sea level (sections 14 and 16, craft at `y` -66 and -50) the frame shows the sky.
-  **Ours agrees**: with the `sea` removed, frames at nine cameras there and in the tunnel are
-  unchanged (a control above water differs).
+- **The original culls Vineta K's `sea` from below** (confidence 85). The GE list of section 15,
+  camera above the water, has cull enable on at all 96 `sea` PRIMs, all four passes (heights -49.56
+  and -47.53); the earlier lane's register read had it **on at Vineta K and off at Blue Ridge**
+  (confidence 80). The face register is not written in the list before those PRIMs, so which face
+  is culled is not read off it; ours takes the batches' own convention, which leaves the view from
+  above unchanged. The batch flag does not predict it: Blue Ridge's four sea draws carry it too.
+- No GE list of sections 7, 9, 12, 14, 16, 18 or 22 holds a `sea` PRIM at all, and in the open
+  city below sea level (section 14, craft at `y` -66) the frame shows the sky.
+- **Ours drew it two-sided until this lane**: Pure's batch cull rule is unread
+  ([batch-cull.md](batch-cull.md)), so no `.vex` bit was honoured. An eye under the sea with
+  nothing between saw the four passes from below, sun streak included. Sheets and walls hid it
+  from the cameras first tried. **Now culled** on the circuits `Title::water.culled_seas` lists
+  (Vineta K), under every WATER value but `enhanced`, which has its own look from below; Blue
+  Ridge stays two-sided. The other solid draws of the circuit stay two-sided. Tests:
+  `vineta_ks_open_sea_is_seen_from_below_only_under_enhanced`
+  (`crates/game/tests/caustic_pass_ground_truth.rs`) and the culled-draw counts in
+  `crates/raceplay/tests/enhanced_water_ground_truth.rs`. At the test's camera the band above the
+  horizon reads green 133 with the sea drawn, 212 (the sky) culled, 39 under `enhanced`.
+  Reversed Vineta K takes the same rule; the original's state there is not read.
 - **What is overhead in the tunnel is two authored sheets**, `AAdc_WaterDark` (`y` about -48,
   sections 7 to 14) and `AAdc_Water` (about -50, sections 18 to 22), each with its caustic pass.
   Ours drew both already.
@@ -317,7 +331,8 @@ there, the camera tripod rewritten at `Camera_CopyTripodToView` (`0x08849970`) t
 
 ### Pure: the underwater fog
 
-Batches whose header byte 3 has bit `0x08` are fogged with colour `(0, 0, 0.125)` over a linear
+Batches whose header byte 3 has bit `0x08` are fogged with colour `(0, 0, 0.125)` (`(0, 0, 31)`
+in 8 bits) over a linear
 ramp from 60 to 370 units, not with the circuit's `fogCube`; their caustic pass takes the same
 ramp towards black. The bit, the constants, the functions and the census:
 [underwater-fog.md](../ghidra/functions/psp-pure-usa/underwater-fog.md) (confidence 88). Only
@@ -1434,7 +1449,8 @@ class (their seas are `.rcsmodel` materials).
 below beyond the authored sheets ("Pure: from below"). Until this date `enhanced` drew its law from
 above on the two underwater sheets too, so the tunnel's ceiling was a pale mirror of the sky.
 
-Where the eye is under an `enhanced` surface (`refraction.wesl`'s `underside`):
+Where the eye is under an `enhanced` surface (`refraction.wesl`'s `underside`), the open sea
+included, which `enhanced` alone leaves two-sided:
 
 | Part | What it is |
 | --- | --- |

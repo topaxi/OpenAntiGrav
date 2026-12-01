@@ -98,7 +98,9 @@ than "better" pixels in a 100 by 70 region, and the frames show a stray speckle 
 - **Pure**: off (`Rule::UNREAD`), checked and not wired. With the rule on, the four Pure race pairs move
   10, 34, 167 and 401 pixels and nothing vanishes, but vineta's rmse worsens 0.0699 to 0.0724 (a yellow `eur`
   sign, 333 pixels worse, 68 better) and nothing of Pure's draw state was read (`Mesh_InitBatch` is unread
-  there). Open: a Pure circuit with a back-to-back board, and `Mesh_InitBatch` on Pure.
+  there). Open: a Pure circuit with a back-to-back board, and `Mesh_InitBatch` on Pure. The one
+  exception is Vineta K's open sea, culled on its own reading ([water.md](water.md), "Pure: from
+  below").
 - **HD, 2048, Omega**: not applicable. They cull per material (`STATE_CULL`, `Model::honour_cull`), which is
   already wired; the circuit's boards there are not batch copies.
 
