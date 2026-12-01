@@ -247,8 +247,8 @@ pub const PROGRAM_LIGHTMAPPED_KEYED: f32 = 33.0;
 pub const PROGRAM_PLASMA_RIBBON: f32 = 34.0;
 
 /// [`Emissive::program`]'s mode for HD's `nr_crowd_bustle`: the sprite is read at
-/// `uv + n * program[1]`, `n` the third binding's green at `uv * offset + scale * time`.
-/// 35 is taken. See `super::rcs::crowd_bustle`.
+/// `uv + n * program[1]`, `n` the third binding's decoded green at `uv * offset + scale *
+/// time`. See `super::rcs::crowd_bustle`.
 pub const PROGRAM_CROWD_BUSTLE: f32 = 36.0;
 
 /// The second entry of an [`PROGRAM_ELECTRICITY`] material: tint `(PitchVolume, BassHit,

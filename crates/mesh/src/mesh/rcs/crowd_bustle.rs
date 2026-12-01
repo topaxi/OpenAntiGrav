@@ -2,14 +2,16 @@
 //! on the clock (`docs/formats/rcsmaterial.md`, "The crowd").
 //!
 //! ```text
-//! n      = noise(uv * k + rate time).g
-//! sprite = avatars(uv + n s)             colour and alpha, so the cutout moves too
+//! n      = noise(uv * lodScale + rate time).g
+//! sprite = avatars(uv + n noiseScale)     colour and alpha, so the cutout moves too
 //! ```
 //!
-//! `k` and `s` are the material's own parameters, `rate` a literal of its vertex block.
+//! `lodScale` and `noiseScale` are the material's own parameters, `rate` a literal of its
+//! vertex block.
 //! The depth-only and Zone variants sample the same shifted coordinate, so the branch is on
 //! for every program. The noise rides the third binding; the entry is
-//! [`PROGRAM_CROWD_BUSTLE`]: offset `k`, scale `rate`, the program's second lane `s`.
+//! [`PROGRAM_CROWD_BUSTLE`]: offset `lodScale`, scale `rate`, the program's second lane
+//! `noiseScale`.
 //! Its `rate` stays zero, which the Zone exemption and the water family read bands of.
 //!
 //! The original's noise unit decodes sRGB (`SET_TEXTURE_ADDRESS` `0x60710101`, gamma
@@ -33,13 +35,13 @@ const FAMILY: &str = "nr_crowd_bustle";
 const NOISE: u32 = 0x0379_ee32;
 /// The spectator sprites (no preimage).
 const SPRITE: u32 = 0x11cb_4f74;
-/// The vertex block's noise coordinate scale, `k`.
-const NOISE_SCALE: u32 = 0x18a7_19bf;
-/// The fragment block's shift strength, `s` (`noiseScale`).
-const STRENGTH: u32 = 0xf139_ff6d;
+/// `~crc32("lodScale")`, the vertex block's noise coordinate scale.
+const LOD_SCALE: u32 = 0x18a7_19bf;
+/// `~crc32("noiseScale")`, the fragment block's shift strength.
+const NOISE_SCALE: u32 = 0xf139_ff6d;
 /// `~crc32("time")`.
 const TIME: u32 = 0x906b_67ba;
-/// The texture coordinate attribute both coordinates start from (no preimage).
+/// `~crc32("DiffuseUvs")`, the attribute both coordinates start from.
 const UV: u32 = 0xb67d_c4be;
 /// The `y` write mask: the noise is read from green.
 const MASK_Y: u8 = 2;
@@ -79,7 +81,7 @@ fn is_crowd_shape(declared: &rcsmaterial::Declared, program: &Program) -> bool {
         i.name() == Some("MUL")
             && reads(i, tap)
             && i.const_slot
-                .is_some_and(|slot| program.patches(STRENGTH).any(|s| s == slot))
+                .is_some_and(|slot| program.patches(NOISE_SCALE).any(|s| s == slot))
     }) else {
         return false;
     };
@@ -94,7 +96,7 @@ fn is_crowd_shape(declared: &rcsmaterial::Declared, program: &Program) -> bool {
         })
 }
 
-/// The vertex block's clock rate, where it scales `uv` by `k` and adds `rate * time`.
+/// The vertex block's clock rate, where it scales `uv` by `lodScale` and adds `rate * time`.
 fn vertex_rate(blob: &[u8], variant: rcsmaterial::Variant) -> Option<f32> {
     let declared = rcsmaterial::Declared::parse(blob, variant.vertex.offset)?;
     let register = |hash: u32| {
@@ -106,7 +108,7 @@ fn vertex_rate(blob: &[u8], variant: rcsmaterial::Variant) -> Option<f32> {
     };
     vertex::Program::of(blob, variant.vertex)?.scrolled_product(
         register(TIME)?,
-        register(NOISE_SCALE)?,
+        register(LOD_SCALE)?,
         UV,
     )
 }
@@ -164,7 +166,7 @@ pub(super) fn crowd_bustle(
             });
         // Any other family's glow index is kept.
         let free = |word: &u32| slots::material_index(*word) == 0 || *word & slots::ADD_SECOND != 0;
-        let read = (rate, parameter(NOISE_SCALE), parameter(STRENGTH), noise);
+        let read = (rate, parameter(LOD_SCALE), parameter(NOISE_SCALE), noise);
         let ((Some(rate), Some(scale), Some(strength), Some(noise)), Some(word)) =
             (read, packed.get_mut(slot).filter(|w| free(w)))
         else {
