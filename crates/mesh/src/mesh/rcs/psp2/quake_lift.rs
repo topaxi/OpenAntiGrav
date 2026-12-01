@@ -6,6 +6,11 @@
 //! the same four uniforms (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "2048 and Omega").
 //!
 //! **Read per material file, off its own programs, never by name.**
+//!
+//! Every circuit material ships the program, the ground under the road included, and which
+//! chunks the original draws under that class is unread. So only a road shape lifts
+//! ([`is_road_shape`], **chosen, not measured**): a lifted ground sheet cuts up through the
+//! road (the same page, "2048 and Omega").
 
 use oag_rcs::gcn::Stage;
 use oag_rcs::rcsmodel::psp2;
@@ -21,6 +26,14 @@ const WAVE: &str = "quakePointA";
 #[derive(Default)]
 pub(super) struct Plan {
     lifted: Vec<bool>,
+}
+
+/// Whether a Maya shape name says the road: authored in the `tracksurface` namespace, or named
+/// for the `wohdtrack` road and the pads laid on it. Not [`super::is_track_shape`], which every
+/// scenery namespace (`trackpart01:`, `trackcrowd:`) passes.
+fn is_road_shape(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    name.starts_with("tracksurface:") || name.contains("wohdtrack")
 }
 
 fn reads_the_wave(file: &[u8], ps4: bool) -> bool {
@@ -64,9 +77,10 @@ pub(super) fn plan(
 }
 
 impl Plan {
-    /// `GpuVertex::quake` of a vertex of `material`.
-    pub(super) fn flag(&self, material: Option<usize>) -> f32 {
-        let lifted = material.is_some_and(|m| self.lifted.get(m).copied().unwrap_or(false));
+    /// `GpuVertex::quake` of a vertex of `material` on the mesh shape named `shape`.
+    pub(super) fn flag(&self, material: Option<usize>, shape: Option<&str>) -> f32 {
+        let lifted = shape.is_some_and(is_road_shape)
+            && material.is_some_and(|m| self.lifted.get(m).copied().unwrap_or(false));
         f32::from(u8::from(lifted))
     }
 }
