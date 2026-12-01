@@ -38,6 +38,14 @@ const PERFECT_LAP: u32 = 5;
 const WEAPON_PAD: u32 = 8;
 /// The perfect launch.
 const BOOST_START: u32 = 11;
+/// A completed barrel roll.
+const BARREL_ROLL: u32 = 4;
+/// A speed pad taken facing forward.
+const SPEED_PAD: u32 = 7;
+/// A landing after more than [`AIR_TIME_SECONDS`] in the air.
+const AIR_TIME: u32 = 58;
+/// How long a flight must last for [`AIR_TIME`] (`0x3fc00000`).
+const AIR_TIME_SECONDS: f32 = 1.5;
 /// `Cross Start/Finish Line with full health`.
 const FULL_HEALTH: u32 = 44;
 /// `Taken 1st!` is award 21, `2nd` 22, `3rd` 23.
@@ -99,6 +107,8 @@ pub struct XpTally {
     lines: [PaidLine; LINES_KEPT],
     pushed: u32,
     earned: u32,
+    roll_payout: f32,
+    airborne: f32,
 }
 
 impl XpTally {
@@ -122,6 +132,8 @@ impl XpTally {
             lines: [PaidLine::default(); LINES_KEPT],
             pushed: 0,
             earned: 0,
+            roll_payout: 0.0,
+            airborne: 0.0,
         }
     }
 
@@ -307,6 +319,29 @@ impl XpTally {
         }
     }
 
+    /// The player's barrel-roll landing boost left this tick: `Barrel roll` when a landing has
+    /// just armed it (a rise), where the original pays on writing `+0x6104`.
+    pub fn observe_roll(&mut self, payout: f32) {
+        if payout > self.roll_payout {
+            self.award(BARREL_ROLL);
+        }
+        self.roll_payout = payout;
+    }
+
+    /// The player's airborne clock this tick: `Air Time` on the first grounded tick after more
+    /// than 1.5 s in the air.
+    pub fn observe_flight(&mut self, airborne: f32, grounded: bool) {
+        if grounded && self.airborne > AIR_TIME_SECONDS {
+            self.award(AIR_TIME);
+        }
+        self.airborne = airborne;
+    }
+
+    /// A speed pad was entered facing forward.
+    pub fn speed_pad_taken(&mut self) {
+        self.award(SPEED_PAD);
+    }
+
     /// A weapon pickup was handed over by a pad.
     pub fn weapon_pad_taken(&mut self) {
         self.award(WEAPON_PAD);
@@ -467,18 +502,32 @@ impl crate::SimRace {
         let launched = self.sim.world.controllers[slot].is_human()
             && self.sim.world.ships[slot].physics.launch.grade
                 == oag_physics::launch::Grade::Perfect;
+        // Air time has no racing gate either (`docs/ghidra/functions/vita-2048-eu-v104/xp-award.md`,
+        // "Barrel roll, speed pad and air time").
+        let human = self.sim.world.controllers[slot].is_human();
+        let (airborne, grounded) = {
+            let physics = &self.sim.world.ships[slot].physics;
+            (physics.time_airborne, physics.grounded > 0.0)
+        };
         if let Some(xp) = self.sim.xp.as_mut() {
             xp.observe_launch(launched);
+            if human {
+                xp.observe_flight(airborne, grounded);
+            }
         }
         if !self.xp_racing() {
             return;
         }
         let ship = &self.sim.world.ships[slot];
         let (kills, shield) = (ship.standing.kills, ship.physics.shield);
+        let payout = ship.physics.roll_payout_timer;
         let crossed = ship.standing.lap_start_tick.is_some();
         let place = self.sim.places()[slot];
         let field = usize::from(self.sim.world.ship_count);
         if let Some(xp) = self.sim.xp.as_mut() {
+            if human {
+                xp.observe_roll(payout);
+            }
             xp.observe_kills(kills);
             xp.observe_place(place, field);
             xp.observe_health(shield);
@@ -494,6 +543,19 @@ impl crate::SimRace {
         let (shield, max) = (ship.physics.shield, ship.handling.dimensions.shield);
         if let Some(xp) = self.sim.xp.as_mut() {
             xp.lap_completed(shield, max);
+        }
+    }
+
+    /// `slot` entered a speed pad: `Speed pad hit`, unless the craft faces back down the track
+    /// (the original's `+0x6128`).
+    pub(super) fn xp_speed_pad(&mut self, slot: usize) {
+        if slot == self.player_slot()
+            && self.sim.world.controllers[slot].is_human()
+            && self.xp_racing()
+            && !self.sim.facing_back(slot)
+            && let Some(xp) = self.sim.xp.as_mut()
+        {
+            xp.speed_pad_taken();
         }
     }
 
