@@ -842,6 +842,10 @@ differs are the ones above. `15` of 128 is the `0x1f` of [the dim `skin` arrows]
 change lands in one frame with no fade (screenshots a frame apart). Confidence **90** (a runtime reading in one
 binary, repeated over two boots and both pads).
 
+To rerun: `pcsx2-drive.py boot --two-pads`, load the saved split page (below), confirm with `press --pad 1 cross`,
+`pcsx2-drive.py gsdump`, `zstd -d` the dump, then `scripts/pcsx2-gsdump.py frame.gs --draw N`. State group 13 holds
+the upper half's arrows, 14 its counter, 37 and 38 the lower half's; each repeats 80 groups later per pass.
+
 Ours draws the same three at `0x1f` (`picker::body`, `DIM_ALPHA`), on the PS2 page and on the borrowed PSP one,
 and no `READY`. Peak grey on the live page against the original's frame, both at 1280x720: arrows 31 against 29,
 counter 32 against 27. Pinned by
@@ -857,7 +861,7 @@ counter 32 against 27. Pinned by
 | down on a held half | nothing | nothing |
 
 Confidence **75** (screenshots, one boot). The state used for these loads, two ports connected on the split
-page, is `data/saves/pulse-ps2/menu/split-ship-select-two-pads.p2s`.
+page, is `data/saves/pulse-ps2/menu/split-ship-select-two-pads-pcsx2-2.9.148.p2s`.
 
 **Cross-title.** HD: **checked, applies, wired, untested** - the authored sequence is what
 the one-per-seat flow follows. The split entry is the MULTIPLAYER row now (2026-10-14; it was a SPLIT SCREEN row revealed under RACEBOX on HD),
