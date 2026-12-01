@@ -71,6 +71,7 @@ mod controls;
 pub mod launcher;
 mod music_profile;
 mod online;
+mod quake_fx;
 pub mod platform;
 pub mod player;
 mod race;
@@ -84,6 +85,7 @@ pub use player::Player;
 pub use race::Race;
 pub mod mod_settings;
 use music_profile::migrate_music_profiles;
+use quake_fx::migrate_quake_fx;
 pub use render_profile::{RenderProfile, SCREEN_FILTER_OFF, profile_key};
 use render_profile::{
     ensure_known_titles, migrate_platform_split, migrate_reconstruction_keys,
@@ -697,9 +699,9 @@ pub struct Graphics {
 
     /// Draw Wipeout HD's Quake on Pulse and Pure: the road lifts and the cameras and hull
     /// ride it. **Ours, off by default, and drawn only**: the race is the title's own either
-    /// way. Read when a race loads. See `oag_raceplay::Options::modern_quake`.
+    /// way. Read when a race loads. See `oag_raceplay::Options::quake_fx`.
     #[serde(default)]
-    pub modern_quake: bool,
+    pub quake_fx: bool,
 
     /// Let the CPU governor turn this project's own CPU-heavy extras down at runtime while the
     /// frame thread is over its frame budget and the GPU is not (`oag_present::governor`).
@@ -754,7 +756,7 @@ impl Default for Graphics {
             boost_zoom: false,
             wingtip_contrails: false,
             own_shield: false,
-            modern_quake: false,
+            quake_fx: false,
             cpu_governor: default_cpu_governor(),
             camera_view: default_camera_view(),
         }
@@ -1258,8 +1260,8 @@ pub fn menu_seeds(
             }),
         ),
         (
-            "graphics.modern_quake",
-            text(if settings.graphics.modern_quake {
+            "graphics.quake_fx",
+            text(if settings.graphics.quake_fx {
                 "on"
             } else {
                 "off"

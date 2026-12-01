@@ -324,12 +324,12 @@ pub(super) fn build(
     }
 }
 
-/// MODERN QUAKE (`Options::modern_quake`), drawn only, over a loaded race: HD's lift
+/// QUAKE LIFTS SHIPS (`Options::quake_fx`), drawn only, over a loaded race: HD's lift
 /// of the circuit's own road spans in place of the title's road ripple, and
 /// the view flag for the cameras and hulls that ride it. A road that cannot be marked
 /// keeps its ripple.
-pub(super) fn dress_modern(loaded: &mut super::Loaded, track_blob: &[u8]) {
-    loaded.view.scenery_fx.modern_quake = true;
+pub(super) fn dress_quake_fx(loaded: &mut super::Loaded, track_blob: &[u8]) {
+    loaded.view.scenery_fx.quake_fx = true;
     // A foreign track has no `.vex` to read a table from.
     if track_blob.is_empty() {
         return;
@@ -348,7 +348,7 @@ pub(super) fn dress_modern(loaded: &mut super::Loaded, track_blob: &[u8]) {
     }
 }
 
-/// MODERN QUAKE: marks the road vertices the circuit's own span table can move
+/// QUAKE LIFTS SHIPS: marks the road vertices the circuit's own span table can move
 /// with [`oag_mesh::mesh::GpuVertex::quake`], so HD's lift program
 /// (`quake.wesl`) raises them, in the three models a span can land in. Pinned
 /// vertices and everything the table does not name stay unmarked, as the
@@ -364,7 +364,7 @@ fn mark_lifted(
     let batches = match read_lift_batches(track_blob) {
         Ok(batches) => batches,
         Err(why) => {
-            report.push(format!("modern quake: {why}; the road will not lift"));
+            report.push(format!("quake fx: {why}; the road will not lift"));
             return 0;
         }
     };
@@ -378,7 +378,7 @@ fn mark_lifted(
         let placements: Vec<BatchPlacement> = match mesh::batch_placements(track_blob, pick) {
             Ok(p) => p,
             Err(why) => {
-                report.push(format!("modern quake: {why:#}"));
+                report.push(format!("quake fx: {why:#}"));
                 continue;
             }
         };
@@ -388,7 +388,7 @@ fn mark_lifted(
         let walked = placements.last().map_or(0, |p| p.vertices.end as usize);
         if walked > model.vertices.len() {
             report.push(format!(
-                "modern quake: {} holds {} vertices where its batches walk to {walked}; not lifted",
+                "quake fx: {} holds {} vertices where its batches walk to {walked}; not lifted",
                 model.label,
                 model.vertices.len()
             ));
@@ -415,7 +415,7 @@ fn mark_lifted(
         }
     }
     report.push(format!(
-        "modern quake: HD's road lift drawn over {} road span(s), {marked} vertex marks",
+        "quake fx: HD's road lift drawn over {} road span(s), {marked} vertex marks",
         batches.len()
     ));
     marked
