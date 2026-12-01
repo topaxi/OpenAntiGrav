@@ -824,6 +824,7 @@ impl Race {
                     contact_impulse: [crate::cues::ContactImpulse::default();
                         oag_gameplay::MAX_SHIPS],
                     wall_contact: [None; oag_gameplay::MAX_SHIPS],
+                    on_magstrip: [false; oag_gameplay::MAX_SHIPS],
                     // Every pad starts due for a real test. `Pad_Bind` zeroes the same
                     // cache at load, so the first tick measures rather than trusting a
                     // distance nothing has computed yet.

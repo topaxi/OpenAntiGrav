@@ -11,7 +11,7 @@
 //!   tick (`Ship_IsOverMagStrip` reads `controller+0x5d0`, a bool of "the probe
 //!   hit surface type 3"). The simulation keeps only the blend that probe drives
 //!   and a *sticky* last contact, so it is read back off the blend with
-//!   [`super::mag_floor_fx::contact_this_tick`] - exact, and pinned by
+//!   [`crate::cues::contact_this_tick`] - exact, and pinned by
 //!   `the_ramp_reads_back_as_the_probe_it_was_given`. Not the blend itself: that
 //!   ramps and lingers five ticks.
 //! - **Every craft has one**, the player's included (`ship[0xe18]` is built for
@@ -244,7 +244,7 @@ impl RaceView {
         for slot in 0..usize::from(core.sim.world.ship_count).min(MAX_SHIPS) {
             let blend = core.sim.world.ships[slot].physics.mag_lock_blend;
             let was_over = wakes.over[slot];
-            let over = super::mag_floor_fx::contact_this_tick(wakes.previous_blend[slot], blend);
+            let over = crate::cues::contact_this_tick(wakes.previous_blend[slot], blend);
             wakes.previous_blend[slot] = blend;
             wakes.over[slot] = over;
             let (edge, armed) = sound_edge(wakes.armed[slot], was_over, over);
