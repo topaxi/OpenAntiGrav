@@ -343,11 +343,12 @@ fn hd_2048_and_omega_list_the_trail_hit_burst_for_the_far_bar_draw_and_hd_its_pl
         ]
     );
     // The head's and the wind-up's sprite templates play, and the Rocket's two blasts' (the
-    // craft blast's screen wash, the track blast's flare); the Plasma release's and blast's
-    // flashes stay muted.
+    // craft blast's screen wash, the track blast's flare) and the absorb burst's glow; the Plasma
+    // release's and blast's flashes stay muted.
     assert_eq!(
         oag_hd::TITLE.effects.templates,
         [
+            n::ABSORB_EFFECT,
             n::PLASMA_FLARE_EFFECT,
             n::PLASMA_CHARGING_EFFECT,
             n::CRAFT_BLAST_EFFECT,

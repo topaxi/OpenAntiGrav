@@ -608,8 +608,56 @@ gone; why it read low is not known). Taking the shell out by subtraction (the 1.
 not linear), the original's burst is about +11 to +15 at 0.5 s and +12 to +16 at 0.75 s; ours (culled and decoded) is about +5 at both.
 So ours is about a third to a half as strong, not twice too strong. The frames agree: the original throws large bright blue balls with
 streaks off both wingtips; ours draws smaller white glows at the same places. **No gain is wired**: the capture settles the original's
-level, not the mechanism of ours' deficit. Next: read what writes `kColourScale` (`c467`) per psys draw on a dumped absorb frame (the
+level, not the mechanism of ours' deficit. (Settled by the follow-up below: not a gain, the dropped `glow` template.) Next: read what writes `kColourScale` (`c467`) per psys draw on a dumped absorb frame (the
 `+0xc84` word reads 1.0 on both absorb emitters), and compare the burst's particle count and size per draw. Confidence 80 for the level.
+
+### HD: the burst's glow template (`absorb-hd` follow-up, 2026-12-01)
+
+Claim tried: the burst's deficit is a gain, settled by what writes `kColourScale` (`c467`) per particle draw. **False: `kColourScale`
+is 1.0 and the colour law matches ours; the missing light is a template emitter ours dropped.** Wired.
+
+Captures (one boot, the October state, 0.5 s): an absorb dump, a complete control dump (708 draws) and a frame with a pickup held and
+no press, all with `rpcs3-hd-absorb-film.py --dump-at 0.5`; then one absorb with the particles' vertex arrays dumped too (a scratch hook
+that adds the `DRAW_ARRAYS` vertex spans of quad draws to `rpcs3_draw_hook.py`'s rounds; the stock hook reads indexed draws only).
+
+- **The particle draws.** 10 `BEGIN_END` blocks of primitive 8 (quads) drawn with `DRAW_ARRAYS`, additive (`SrcAlpha`/`One`), program
+  `0x01111001`, absent from the control and from the held-pickup frame. `c[256..259]` is a bare projection (the job builds view-space
+  vertices) and **`c[467].x` = `kColourScale` = 1.0 on every one**. Unit 0 reads gamma nibble 7 on all three textures, so the console
+  computes `enc(dec(colour) * dec(texel))` (`psys_normal_vp`'s 2.2 power on the vertex colour, the sampler's decode on the texel), the
+  law ours' `psys.wesl` applies as `enc(dec(colour * texel))`. No gain.
+- **Count and size.** 79 quads in 4 instance groups at 0.5 s (72 in 6 groups on a second dump). Vertices are half floats (stride 16,
+  colour at `+8`, UV at `+0xc`). Per group three textures: the streak, 0.5 to 1.5 units, colour about `(70, 160, 175)` with alpha 0.2
+  to 0.4; the **rings**, square, growing with age from 0.46 to 2.42 units as their alpha falls from 101 to 4, colour about
+  `(122, 170, 254)`; and **one square quad of 2.72 units, colour `(188..199, 253..255, 255)` at alpha 128**, on a 64x64 texture.
+  Ours' rings grow the same way (size keys read by remaining life, `oag_fx::psys`'s `fresh`).
+- **The third quad is the file's `glow` template.** `WO_WEAPON_ABSORB.pob` carries three emitters, `WO_WEAPON_ABSORB`, `rings` and
+  `glow` (a rolled template, one per emission, size channel `0..2.5`); ours loaded two because HD's `Effects::templates` did not list
+  the burst. Wired 2026-12-01 (`oag_hd`'s `TEMPLATES`); test `tests::hd_absorb_glow::hd_plays_the_absorb_bursts_glow_template` (red
+  without the entry: `["WO_WEAPON_ABSORB", "rings"]`). Confidence 85 (two dumps, one boot).
+
+Re-paired on absorb 1's pose (ours' control on the same pose), luma / blue minus red, original absorbs 1 to 3 and boot 2:
+
+| Age | Original | Ours before | Ours with the glow |
+| --- | --- | --- | --- |
+| 0.3 s | +12.5 to +14.6 / +14.3 to +17.1 | +7.1 / +10.0 | +9.2 / +11.8 |
+| 0.5 s | +18.4 to +22.3 / +16.5 to +20.1 | +10.7 / +12.5 | **+22.8 / +21.8** |
+| 0.75 s | +19.3 to +23.4 / +16.7 to +19.2 | +10.5 / +12.6 | +11.0 / +12.7 |
+| 1.0 s | +5.3 to +7.9 / +11.0 to +12.3 | +5.7 / +9.8 | +5.7 / +9.8 |
+
+As a player (crops at 0.3, 0.5 and 0.75 s): at 0.5 s ours now throws the original's large bright balls at the wingtips; at 0.75 s the
+original still carries blue light over the hull and the floor that ours lacks, and at 0.3 s ours is still dimmer.
+
+**What is still open at 0.3 and 0.75 s.** Besides the shell and the particles, the original's absorb frame holds three more draw groups
+that the control and the held-pickup frame do not: 7 draws of one 318-triangle mesh on a 256x256 texture pair, additive, each with its
+own fade constant (`c[466].x` 0.92, 0.89, 0.99, 0.95, 0.67, 0.23, 0.11); 6 draws of 96 quads sampling a blurred copy of the scene (a
+three-step downsample chain before them is absorb-only too); and 6 small fan draws. No weapon or ribbon model on the disc has a
+954-index submesh, and `Ship_PlayAbsorbFeedback` spawns only `WO_WEAPON_ABSORB`, so their source is unread. Ours draws none of them.
+Whether the glow's lifetime matches is not read either (ours' 0.75 s barely moves).
+
+**2048 and Omega: checked, applies, not wired.** Both titles' own `WO_WEAPON_ABSORB` carries the same three emitters with `glow` a
+template (2048: 3, 1 and 1 per emission, as HD; Omega: 8, 3 and 1), read through `particle_effect` with templates kept. Both play the burst
+with the glow muted (their `Effects::templates` list only the Rocket craft blast). No absorb frame of either original exists to wire it
+against (the section "2048 and Omega" below).
 
 ### The `DAMAGE` and `Absorb` labels are the held-pickup prompt
 
