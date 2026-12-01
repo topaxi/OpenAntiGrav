@@ -992,6 +992,7 @@
 0x08b67610	data	g_small32_bitmap	92	memory.md
 0x08b67660	data	g_small32_pool	92	memory.md
 0x08b04880	data	g_heap_dump_buffer	80	memory.md
+0x08946db8	function	memset	90	memory.md
 0x08943e18	function	Resource_FindLoaded	88	resource-loading.md
 0x08943ce0	function	Resource_Link	85	resource-loading.md
 0x0893e578	function	Vfs_Read	90	resource-loading.md
@@ -1247,6 +1248,8 @@
 0x0885a0e4	function	Missile_ClassSpeed	80	weapon-ai.md
 0x0885d22c	function	Rocket_ClassSpeed	80	weapon-ai.md
 0x0883d3c0	function	Math_FoldSigned	85	weapon-ai.md
+0x08834d58	function	AiManager_AddWeaponAi	85	weapon-ai.md
+0x088502b4	function	WeaponAi_CoinFlip	80	weapon-ai.md
 0x08821bd4	function	RaceSession_DrawAiRoster	85	grid.md
 0x08821dd4	function	RaceSession_IsTeamEligible	80	grid.md
 0x08820d78	function	RaceSession_Construct	75	grid.md
