@@ -120,11 +120,6 @@ it is the crossplay lobby vote.
    Pure's `Class Selection` menu. Do not touch `handling-stats.md`'s
    conclusion. Ten minutes, and it is the highest-value item here because it
    feeds a thread someone is already on.
-2. **Done, 2026-09-10**: captured Pure's `Team Selection` and `Track
-   Selection` under PPSSPP. Settled that both previews are real; did not
-   settle the ordering cap (a fresh-profile walk never needed to prove the
-   chain order beyond what `<Redirect>` already states) or the exact file
-   each preview loads.
 3. Decide whether the localised-path rewrite is worth chasing. It blocks two
    files nobody currently needs, so probably not yet - but it will block the
    language work later, so note it there rather than losing it.

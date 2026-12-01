@@ -35,19 +35,6 @@ layout are in
   and again with `~/.local/share/oag/images/hdfury-ps3-eu-dec.iso`. Record the
   printed tables on the doc page; delete this thread once they land, the
   desktop side of it is done.
-- **The build was 7.2-8.1 s and is now 195-372 ms - 20-38x, measured on Pulse
-  PSP, PS2 and Wipeout HD Fury.** The naga profile named the cause right:
-  `mesh_render::build` called `create_shader_module` on `mesh.wgsl` and built
-  eight-to-thirteen render pipelines once per drawable, re-translating the
-  same shader with the same override constants a sibling drawable had already
-  asked for. `oag_mesh::mesh_render::pipeline_cache` now shares the module
-  and caches a pipeline by everything that can make one differ from another,
-  opened for the one `race::Scene::new` call in `Stage::build_race_stage` - on
-  Pulse PSP that turned 1,197 shader asks and 9,859 pipeline asks into 53
-  distinct pipelines built once each. Byte-identical `--race --screenshot`
-  PNGs before and after on all three titles; see
-  `docs/architecture/race-load-transition.md`'s own "shader module and
-  pipeline cache" section for the full numbers and the mechanism.
 - **`RaceStage::warm_up` warms `Shadows::Blob` and `MotionBlur::Off` only.**
   A player on shadow maps or motion blur compiles those pipelines on the first
   frame that uses them. No spike showed at the default settings; measure with

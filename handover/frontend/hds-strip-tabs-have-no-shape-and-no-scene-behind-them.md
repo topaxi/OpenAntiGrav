@@ -57,7 +57,6 @@ Both consequences are new open items below: the geometry most likely is not what
 
 **One thing this capture also exposed, worth remembering before `<aImage>` ever gets a parser**: `DATA00`'s own `mainmenu_definition.xml` opens with the comment `<?this is the real menu ?>` and carries an `<aImage>` block named "Temporary Colour Check" - four swatches naming `HD_Blue`/`HD_Grey`/`HD_LightGrey`/`HD_White`/`HD_BG` by their live value, clearly a developer debug overlay. `<aImage>` is not a tag anything here recognises today, so it is inert by omission rather than by a considered exclusion - but the retail capture also shows no trace of it on either style, confirming the omission happens to be correct. When `<aImage>` (or any other still-unhandled tag) does get read, this specific instance needs the same treatment `frame.rs` already gives `FE_TRIAL_MODE`/`FE_PURCHASE_NOW`: excluded on purpose, not drawn because it parses.
 
-
 ## 2026-09-05: the strip re-measured at a disc-calibrated ruler
 
 **Two of this thread's own numbers were wrong, and the ruler is why they are now
@@ -305,7 +304,6 @@ resolves to: its own, not a RadioHead.
 - Whether HD's style genuinely draws nothing behind the menu or draws something too subtle/slow to show in one capture (`ScreenSetting name="Main Menu" blur="0"` at least says the screen is meant to be sharp).
 - Which of the seven non-Fury `FEBackgroundAnim*` shader names (if any) the HD style resolves to - open, and now more likely a full-screen effect layered separately from `FrontEndScene_HD_ATG.vex` than a shader that draws that mesh, per the 2026-09-02 material finding above.
 - **New, 2026-09-02: `FrontEndScene_HD_ATG.vex`'s own material asks to be lit like ordinary in-race geometry (sun colour, sun direction, ambient), and a front-end screen has no `.envsettings` to supply any of the three.** Even a resolver that found its `(RigidBody, HalfBrightAmbientSunSpot0SVC0)` row would have nothing authored to feed it. Whether the real engine invents a default light for this case, borrows one from elsewhere, or the geometry draws unlit despite the variant key is unread - open on the executable side.
-- **Resolved 2026-09-13, in [hd-needs-a-per-material-shader-path-and.md](../rendering/hd-needs-a-per-material-shader-path-and.md), not here: `variants()` now tries every `Class`.** `crates/mesh/src/mesh/rcs/skin.rs`'s `variants()` no longer hardcodes `Class::Static` - it tries `Class::ALL` in order, `Static` first - so this scene's `(RigidBody, HalfBrightAmbientSunSpot0SVC0)` row now resolves. **That thread's own measurement found this was never the ship hull's dark-material cause** (a `VertexDecl::vertex_colour()` shape-match was, unrelated to this file), so "53 of 57 ship meshes falling to flat `albedo * ambient`" was a stale number even there - superseded, not a coincidence this thread shared.
 
 ## Next Steps
 

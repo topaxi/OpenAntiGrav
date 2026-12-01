@@ -34,12 +34,6 @@ The capture tool is `scripts/rpcs3-hd-hull-light.py` (`team`, `flare`,
 
 ## Open
 
-- **Closed 2026-10-26 (`hd-sol2-bay`, confidence 90): Metropia's and Sol 2's blue bay is the engine light on the hull.** Attribute 4
-  (the `SVC1` light buffer) of the original's hull chunks reads `0.1 : 0.25 : 1` on both circuits, `(4, 10, 40)`'s ratio, although
-  both author `Enable spu vertex lights = 0`: the switch gates the track's lights, not the craft's. Ours now binds the engine light
-  to the craft whatever the switch says (`Race::hd_craft_engine_lights`); the other eleven HD pairs are byte-identical. Evidence and
-  numbers: [hd-ship-materials.md](../../docs/rendering/hd-ship-materials.md), "The engine bay", "Resolved 2026-10-26". Assegai_c1's
-  Fury orange was fixed 2026-10-21 (case-blind `_c1` test).
 - **New: the bay is about 1.3 times too bright** in ours on every circuit (Talon's Junction box `927,785 13x20`: ours (17.2, 24.7, 45.9),
   original (9.1, 16.0, 33.2); Sol 2 after the change (20.8, 28.8, 46.8) against (11.3, 18.7, 39.8)). Candidates: the light's `D` and
   falloff exponent at the housing, the `256/255` round trip, the hull's vertex-colour multiplier. The original's per-vertex `TC2` at

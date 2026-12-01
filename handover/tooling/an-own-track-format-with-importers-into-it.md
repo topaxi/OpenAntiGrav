@@ -52,16 +52,8 @@ are committed fixtures (`just blender-fixtures`), read by `crates/trackfile/test
 
 ## Open
 
-- **Closed 2026-10-27 (`own-tracks-row`):** RACE REMIX's CUSTOM title lists own-format tracks in every build
-  (one title; the off-by-default `ballisticng` feature only adds the Workshop rows). Test:
-  `custom_tracks::tests::an_own_format_track_is_listed_raceable_and_starts_a_race_whatever_the_features`.
-
 - Add-on follow-ups (`docs/tools/blender.md`, "Open"): banking and per-point width on the curve; multi-path and
   junction authoring beyond the scene property the importer writes.
-- **Landed 2026-10-29 (`track-art`, ADR-0076 landing 1):** the optional art section (meshes, host or image textures,
-  sky, sun, ambient, lens flare), its schema, the loader (`oag_raceplay::foreign::art`) and the disc exporter for Pulse
-  and Pure; proof `trackfile_ground_truth::every_*_circuit_exports_and_reads_back_the_same` (96 circuits, per-draw
-  equality; `docs/formats/track-file.md` says what is not bit for bit and why).
 - **Art for HD, 2048 and Omega: checked, applies, not wired.** Their circuits draw from the `.rcsmodel`; the art
   material has no field for its shader table, lightmaps or blend factors, the exporter writes no art for them, and a
   host reference names only a `.vex` `Texture` node. 2048 and Omega share the material model: one lane for both.

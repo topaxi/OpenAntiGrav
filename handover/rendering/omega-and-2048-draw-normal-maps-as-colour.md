@@ -16,13 +16,6 @@ non-lightmap texture) and so still draw it.
 
 ## Open
 
-- **Done 2026-10-19 (`normal-maps-as-colour`):** 2048 reads each material's own fragment
-  programs (declared interface only, `oag_rcs::gxp::sampler_use`) and binds no picture from a
-  sampler they read for lighting alone, drawing the constant colour instead: 66 -> 41 slots.
-  Omega takes 2048's answer for the three families whose instance record is 2048's exactly
-  (`oag_rcs::rcsmodel::psp2::lighting_only`): 223 -> 149. Evidence and the rule:
-  `docs/formats/gxp.md`, "Which sampler carries the colour"; `docs/formats/rcsmaterial.md`.
-  Ratchets per circuit in `omega_transparency_ground_truth.rs`.
 - **Still drawn as colour, 2048 (41 slots) and Omega (149):** `m_diffuse_normal_constantspecular`
   (and `New`; 82 Omega materials, the biggest) samples its map in the ambient-only
   permutation too, so the programs do not call it lighting-only; reading what it does with

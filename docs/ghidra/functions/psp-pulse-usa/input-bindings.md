@@ -1199,10 +1199,12 @@ rollsign capture above: the sign, `vmmul.q`'s operand order and
 `FUN_088367d8` (the custom-mapping writer) is left unnamed: it was seen only
 through a caller.
 
-`g_turbo_jump` is 82 rather than 90 because only its *name* is read - the
-attribute-to-global mapping in `Xml_ReadGlobalSettings` is as direct as the
-other four's, but unlike them nothing has been traced that reads it, so what
-`turbo_jump` does is unknown. `g_roll_turbotime` is 88 for a milder version of
+`g_turbo_jump` is 82 rather than 90: that score was set when only its *name* had
+been read. Its reader has since been found
+([craft-flags.md](craft-flags.md)): `Ship_UpdateEngine`'s turbo add
+(`0x0884c89c`, taken under craft flag `0x200` or `0x400` with `craft+0x2a4 == 1`)
+adds a boost lift of `g_turbo_jump * T` while d-pad Up is held (`0x0884c990`).
+The score has not been re-judged against that read. `g_roll_turbotime` is 88 for a milder version of
 the same: its consumer is `Ship_UpdateEngine`'s `0x400` arm by elimination
 rather than by a read of the store into `craft+0x898`.
 

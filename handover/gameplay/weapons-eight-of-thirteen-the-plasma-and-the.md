@@ -468,13 +468,6 @@ still open, most player-visible first:
   hardcoded 1.0 s in both PSP titles, `charge_time` is dead data in both, and
   `WO_PLASMA_FLASH` is the detonation. The `+0x1ac` trap still stands and is
   still worth reading before hunting the Mine's round counter.
-- **The Plasma's launch-speed ramp is read and not implemented.**
-  `Plasma_SpeedForClass` blends `entity+0x48` (the craft's own speed plus
-  `launchspeed`) into the class speed over the bolt's first second of flight;
-  this engine flies at `class + launchspeed` throughout, which is
-  `oag_weapons::projectile::launch`'s shared choice. Deliberate, so the Rocket
-  and the Plasma cannot drift apart - worth revisiting only alongside the
-  Rocket's own.
 - ~~**The Plasma blast's three models are recovered and not drawn.**~~
   **Drawn 2026-09-16** - see that date's section: `PlasmaBlast_Update` read
   in full (hardcoded 1.5 s single-stage retire, a dead keyframe-ramp
@@ -650,45 +643,9 @@ still open, most player-visible first:
   `Race::spend_pickup`-side guard needed after all. Confirmed in current
   source; this bullet was never struck through when the fix landed.**
 
-**Fixed 2026-08-26: a laid mine or bomb rode the Rocket's flare from the
-moment it landed.** Reported from play as "the mines are animating the
-explosion when dropped, instead of when detonating (only tested via
-pulse)". `RaceView::advance_projectile_flares` (`crates/raceplay/src/weapons.rs`)
-gated on `projectile.kind.is_none()` - true for *any* live projectile - to
-decide who rides a [`ROCKET_FLARE_EFFECT`] (`WO_ROCKET_FLARE`) instance. That
-effect's emitters are looping (see `mine.md`'s neighbour reading on
-`Rocket_Init`), so a mine or a bomb got it attached the instant
-[`RaceSim::lay_mines`] placed it and kept it burning at that fixed point for the
-charge's whole life - which reads exactly like an explosion that started at
-the drop and never really ended. Invisible to `just test`: the headless
-harness builds `Race` with an empty `psys::Library`
-(`crates/raceplay/src/tests.rs`), so `self.effects.get(ROCKET_FLARE_EFFECT)`
-is always `None` there and the attach never fires - only `just play` against
-the real disc loads the asset. `docs/formats/pob.md` already listed
-`WO_MISSILE_HEAD` as the Missile's own, separate effect, which is what said
-this gate was wrong rather than merely coincidental. Fix: gate on
-`kind == Some(Weapon::Rocket)` instead. A Mine and a Bomb now ride nothing,
-which is the correct "not implemented" state.
-
-**And wired the same day: the Missile rides its own `WO_MISSILE_HEAD`.**
-Asked directly - "does the Missile have its own flare in Pulse, I know HD/
-Fury/2048 do" - and it does: `WO_MISSILE_HEAD` is in the PSP disc's own
-35-file name-hash list (`docs/formats/pob.md`), not an HD-only asset, and
-`missile.md`'s reading of `Missile_Init` (`0x0885a160`, confidence 90) already
-had it - "plays `WO_MISSILE_HEAD` at two anchors" is one of the three
-independent things that settles bit `0x40` as the Missile. The gate above
-generalised to `flare_effect_for(kind) -> Option<&'static str>` (Rocket ->
-`WO_ROCKET_FLARE`, Missile -> `WO_MISSILE_HEAD`, everything else -> `None`),
-unit tested the same way. **One simplification, stated rather than
-discovered later**: the original attaches *two* instances, one per anchor,
-and this engine rides *one*, centred on the projectile's own position - the
-Missile carries no located model or locator set here the way the Rocket's
-`Rocket.vex` does, so there is nowhere read to put a second one. The
-`WO_MISSILE_EXPLO` and `WO_MISSILE_BOUNCE` reasons in
-`crates/raceplay/tests/psys_inventory_ground_truth.rs` were also stale ("the
-Missile fires nothing yet" - it does) and are corrected to name the real gap:
-`RaceView::ignite_blast` reuses the Rocket's own explosion pair for every
-detonating projectile rather than reading which file each weapon authors.
+- The Missile rides one `WO_MISSILE_HEAD` instance where the original attaches two (one per anchor): this engine has no
+  locator set for the Missile. `RaceView::ignite_blast` reuses the Rocket's explosion pair for every detonating
+  projectile rather than the file each weapon authors.
 
 ## 2026-09-08: the LeachBeam built - thirteen of thirteen, less the deferred Repulser
 

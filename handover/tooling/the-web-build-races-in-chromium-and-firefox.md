@@ -27,6 +27,8 @@ Architecture, measurements, hosting and limits:
 
 ## Open
 
+- **Maintainer:** GitHub Pages is gone from the workflows but the repository's Pages site is still configured
+  (`gh api -X DELETE repos/topaxi/OpenAntiGrav/pages`).
 - **Two reports of 2026-11-30 ended without a proven cause** (lane
   `web-movie-av`; docs/tools/web.md "Troubleshooting" and "Sound"). Chromium's
   white canvas on the maintainer's AMD desktop ended with a flags-file edit and
