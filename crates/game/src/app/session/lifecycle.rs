@@ -87,6 +87,15 @@ impl Session {
             && !matches!(self.pause, crate::pause::State::Paused { .. })
     }
 
+    /// Whether a menu has the pad: every screen but a running race, photo mode and the replay
+    /// viewer, whose sticks and directions are their own. The pause menu and the end of a race
+    /// have it. See [`oag_input::repeat`].
+    pub(crate) fn menu_has_the_pad(&self) -> bool {
+        !self.race_running()
+            && self.photo.is_none()
+            && !(self.viewer.is_some() && matches!(self.stack.top(), Stage::Race(_)))
+    }
+
     /// Applies [`decide`] to the live session.
     pub(crate) fn window_away(&mut self, away: Away) {
         if matches!(away, Away::Suspended | Away::Minimized) {

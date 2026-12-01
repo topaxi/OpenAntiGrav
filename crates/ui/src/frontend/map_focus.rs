@@ -13,10 +13,12 @@
 //!   it is. Cones overlap by 40 degrees and there is no sideways penalty.
 //! - **Reach**: only an event that is open or passed can take focus (the pick
 //!   skips a button that is not in state 2, `Canvas_FindButtonInDirection`).
-//! - **Input**: the d-pad only (the left stick never reaches `Button`), polled
-//!   left, right, up, down, first to fire wins. A held direction fires again
-//!   after [`REPEAT_FIRST`] and then every [`REPEAT_EVERY`] (`Pad_UpdateState`'s
-//!   `pad+0x10d0`/`+0x10d4`).
+//! - **Input**: the d-pad only, polled left, right, up, down, first press wins.
+//!   A held direction's auto-repeat (`Pad_UpdateState`'s `pad+0x10d0`/`+0x10d4`)
+//!   is the pad layer's, which every menu shares (`oag_input::repeat`): the map
+//!   sees a repeat as one more press. The original's map takes the d-pad only
+//!   and never the left stick; ours takes the stick as the d-pad like every
+//!   other screen.
 //! - **Look**: the focused event's tile brightens by [`pulse`] on a
 //!   [`PULSE_RATE`] phase, and a ripple runs out over the lattice for
 //!   [`RIPPLE_SECONDS`] ([`ripple_alpha`]).
@@ -33,10 +35,6 @@ use super::campaign_map::CampaignMap;
 use super::canvas_camera;
 use super::*;
 
-/// Seconds a direction is held before it fires again.
-pub const REPEAT_FIRST: f32 = 0.4;
-/// Seconds between the fires that follow.
-pub const REPEAT_EVERY: f32 = 0.12;
 /// Radians a second the pulse's phase advances (`TouchCampaign_Update`).
 pub const PULSE_RATE: f32 = 5.0;
 /// How long the ripple lasts, seconds (`canvas+0x5f8b4`).
@@ -46,43 +44,6 @@ pub const RIPPLE_RADIUS: f32 = 3.5;
 
 /// The directions in the order `TouchCampaign_Update` polls them.
 const POLL: [Button; 4] = [Button::Left, Button::Right, Button::Up, Button::Down];
-
-/// One direction's auto-repeat.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Repeat {
-    held: f32,
-    due: f32,
-}
-
-impl Default for Repeat {
-    fn default() -> Self {
-        Self {
-            held: 0.0,
-            due: REPEAT_FIRST,
-        }
-    }
-}
-
-impl Repeat {
-    /// One tick: whether the direction fires. A press fires at once; a hold
-    /// fires again at [`REPEAT_FIRST`] and every [`REPEAT_EVERY`] after.
-    pub(super) fn step(&mut self, dt: f32, held: bool, pressed: bool) -> bool {
-        if !held {
-            *self = Self::default();
-            return false;
-        }
-        if pressed {
-            *self = Self::default();
-            return true;
-        }
-        self.held += dt;
-        if self.held >= self.due {
-            self.due += REPEAT_EVERY;
-            return true;
-        }
-        false
-    }
-}
 
 /// A ripple running out from a focus change.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -99,7 +60,6 @@ pub(super) struct PadFocus {
     /// The pad moved the focus last, so the focus look replaces the pointer's
     /// marker.
     pub(super) active: bool,
-    repeats: [Repeat; 4],
     /// Radians, wrapped at a full turn.
     pub(super) phase: f32,
     pub(super) ripple: Option<Ripple>,
@@ -164,12 +124,10 @@ pub fn pick(
 impl Frontend {
     /// The d-pad on the map: each direction in turn, first to fire moves the
     /// focus. Returns whether one did.
-    pub(super) fn step_pad_focus(&mut self, dt: f32, input: &mut Input) -> bool {
+    pub(super) fn step_pad_focus(&mut self, input: &mut Input) -> bool {
         let mut moved = false;
-        for (slot, button) in POLL.into_iter().enumerate() {
-            let pressed = input.is_pressed(button);
-            let fires = self.campaign.focus.repeats[slot].step(dt, input.is_held(button), pressed);
-            if moved || !fires {
+        for button in POLL {
+            if moved || !input.is_pressed(button) {
                 continue;
             }
             input.consume_press(button);
