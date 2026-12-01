@@ -460,10 +460,7 @@ fn the_rise_accumulates_to_the_amplitude_and_falls_thirty_units_a_second() {
 
 #[test]
 fn the_rise_s_hit_gate_reads_the_height_after_the_tick_s_fall() {
-    assert_eq!(
-        RISE.gate_height(0.6, DT),
-        0.6 - RISE_FALL_PER_SECOND * DT
-    );
+    assert_eq!(RISE.gate_height(0.6, DT), 0.6 - RISE_FALL_PER_SECOND * DT);
     assert!(RISE.gate_height(0.55, DT) < LIFT_HIT_THRESHOLD);
     assert_eq!(LiftLaw::Smoothed.gate_height(0.55, DT), 0.55);
 }

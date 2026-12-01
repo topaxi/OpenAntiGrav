@@ -124,7 +124,8 @@ frames read at the HUD clock, the wave leaving a craft that stands on the grid.
   [`quake_orientation_ground_truth.rs`](../../../../crates/raceplay/tests/quake_orientation_ground_truth.rs)
   (eye at least 1.5 and hull origin at least 0.9 above the lifted road; before, `-3.4` and `-6.7`).
   **Ours differs:** `d` is course distance with no test of the road's width; **the hull stays
-  drawn** at the top of the lift, where the original stops drawing it.
+  drawn** at the top of the lift, where the original stops drawing it. The bump starts
+  `QuakeHit::RISE_LEAD` (28.1) units ahead of the firer ("The firer's own lift" below).
 
 - **The fire** - `WO_QUAKE`, HD's own file (`DATA02.PSARC:/data/psys/wo_quake.pob`, five emitters:
   `WO_QUAKE`, `molten_debris_colliding`, `debris`, `FIRE_STREAKS`, `SPARKS`), is played with the
@@ -169,11 +170,12 @@ frames read at the HUD clock, the wave leaving a craft that stands on the grid.
   whose span table `oag_vex::quake::spans` cannot read: it is big-endian (`quake span records ends
   at 57985050080 but the file is 3066400 bytes` on Talon's Junction). Whether that CPU write also
   reaches what the RSX draws, in addition to the shader, is unmeasured.
-- **The launch lead.** `Quake_Init` arms the spans `15.0` ahead, and the shader's points are now
-  placed that far ahead of the wave here too.
-- **Our road wave still trails the original's.** The midpoint of our `quake_wave` edge points sat
-  18 to 34 units behind the original's `StaticQuake` registers at the same age; adding the launch
-  lead (2026-12-01) closes 15 of that. The rest is not matched span for span.
+- **The launch lead.** `Quake_Init` arms the spans `15.0` ahead; the firer's own lift measures the
+  wave's start at `28.1` ahead ("The firer's own lift" below), and the shader's points are placed
+  that far ahead of the wave here too. Why the code's `15.0` is not the whole of it is unread.
+- **Our road wave may still trail the original's.** The midpoint of our `quake_wave` edge points sat
+  18 to 34 units behind the original's `StaticQuake` registers at the same age; the lead of 15 closed
+  15 of that and the measured 28.1 closes about 13 more. Not re-read against the registers since.
 - **The same ship and circuit.** The original film is the Fury campaign's first event (a dark delta
   hull no team here matches); ours is the default Assegai. The wave, not the craft, is compared.
 
@@ -361,6 +363,14 @@ firer (`--fit`).
   tick of travel at 117 units/s is `3.9`), so the driving runs bound the law, they do not pin the
   distance; the rest runs do. At 1/60 and a start of `28.1` the law gives, at `117` units/s, a peak of
   `3.1`.
+- **Ours, before and after** (`crates/raceplay/src/tests/quake_lift.rs`, the firer at rest, 1/60 s
+  ticks, the lift the hull and every camera ride): before (start 15), `0.57 1.09 1.94 2.67 3.33 4.00
+  4.13 3.63 ... 0.13` over 15 ticks (peak **5.7 times** HD's), after (start 28.1), `0.383 0.599 0.715
+  0.615 0.115 0`, within `0.013` of rest 1's `0.390 0.608 0.728 0.618 0.118 0`. The start is
+  `oag_title::weapons::QuakeHit::WaveRise::lead` (HD, and 2048 and Omega inherited from it); Pulse and
+  Pure, with MODERN QUAKE (QUAKE LIFTS SHIPS) off, lift the firer by `0` for the wave's first twenty
+  ticks (the firer is `15` from a bump whose reach is `12.5`), and with it on draw HD's lift with
+  HD's start, the same sequence as above.
 - **The chase eye and the drawn hull**: not re-read per tick. The camera pick failed on these frames
   ("no frame-unique value loaded into both register 256 and 260"), so the first ticks' eye is the
   `hd-quake-camera` law above (the rigs add `+0x6a20`, 90) applied to these offsets: **at most 0.73
@@ -424,7 +434,9 @@ treatment: neither lists `WO_QUAKE` in `Effects::extents`.
 
 ## Cross-title
 
-- **Omega and 2048: ported** (the law, the road flag): "2048 and Omega" above.
+- **Omega and 2048: ported** (the law, the road flag): "2048 and Omega" above. The start distance
+  (`28.1`) is **checked, applies, not wired as their own**: both read `Quake_Init`'s lead as HD's
+  does, the extra `13` units are unread on either, and ours inherits HD's figure (`QuakeHit::RISE_LEAD`).
 - **Omega's fire**: `eboot.bin` names `WO_QUAKE.POB` (`0x01816d1c`); `data00.psarc` ships
   `Data/particles/WO_QUAKE.pob` (5.6 MB, a different file from HD's) and
   `quake_shockwaves_512x512_ALPHA*.gnf`. `oag-omega` and `oag-2048` list no `Effects::extents`:

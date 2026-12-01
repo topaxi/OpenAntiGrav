@@ -344,8 +344,9 @@ impl Wave {
                     smooth_lift(*lift, raw, dt)
                 }
                 LiftLaw::Rise { lead } => {
-                    let raw = located
-                        .map_or(0.0, |(wave, progress)| wave.raw_rise(progress, length, lead));
+                    let raw = located.map_or(0.0, |(wave, progress)| {
+                        wave.raw_rise(progress, length, lead)
+                    });
                     let cap = wave.map_or(0.0, |wave| amplitude(wave.age));
                     rise_lift(*lift, raw, cap, dt)
                 }

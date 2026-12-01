@@ -134,7 +134,12 @@ impl SimRace {
         };
         self.sim.world.quake = Some(oag_weapons::projectile::quake::Wave::launch(
             slot as u8,
-            progress - self.sim.quake_hit.rise_lead().unwrap_or(oag_weapons::projectile::quake::LAUNCH_LEAD),
+            progress
+                - self
+                    .sim
+                    .quake_hit
+                    .rise_lead()
+                    .unwrap_or(oag_weapons::projectile::quake::LAUNCH_LEAD),
             1.0,
             &stats,
         ));
