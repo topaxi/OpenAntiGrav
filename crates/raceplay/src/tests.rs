@@ -90,6 +90,7 @@ mod field;
 mod field_sparks;
 mod floor_sparks;
 mod hash;
+mod hd_absorb_glow;
 mod hd_destroyed_cues;
 mod hd_effect_sprites;
 mod hd_plasma_effects;
@@ -119,7 +120,6 @@ mod pickup_roster;
 #[cfg(feature = "extensions")]
 mod portal_view;
 mod pure_absorb_bar;
-mod hd_absorb_glow;
 mod pure_destroyed;
 mod quake_armed;
 mod quake_lift;
