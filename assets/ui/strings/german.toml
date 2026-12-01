@@ -138,7 +138,6 @@ OAG_WINDOW_LAYOUT_HORIZONTAL = { text = "HORIZONTAL", human = false }
 OAG_WINDOW_LAYOUT_VERTICAL = { text = "VERTIKAL", human = false }
 OAG_WINDOW_LAYOUT_WINDOWED = { text = "IM FENSTER", human = false }
 OAG_WINDOW_LAYOUT_FULLSCREEN = { text = "VOLLBILD", human = false }
-OAG_PICK_READY = { text = "BEREIT", human = false }
 OAG_MENU_RECORDS = { text = "REKORDE", human = false }
 OAG_MENU_RECORDS_SUBTITLE = { text = "Deine Bestzeiten und Punktestände nach Strecke und Tempoklasse", human = false }
 OAG_MENU_OPTIONS = { text = "OPTIONEN", human = false }
