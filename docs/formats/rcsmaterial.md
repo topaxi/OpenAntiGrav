@@ -1943,6 +1943,13 @@ Sebenco Climb, write the craft's pose beside the rail posts near
 capture a dozen frames 0.19 s apart, and render ours at each frame's camera and
 `flame_clock_s` fraction. Predicted: each ring lights once a second.
 
+**Other materials on the same fragment programs, still generic:** the shader
+census (`docs/rendering/shader-census.md`) gives `cf_offset_animated_lights`,
+`cf_blimplights_anim` and `jd_landinglights` the ambient cap program
+(`e5a857af3daed20a`, 28 chunks), and `cf_offset_animated_lights` also the
+lightmapped one (`47a6c4ed6fe8cdbe`, 4 chunks). Their vertex programs were not
+read, so they are not admitted.
+
 ### 2048 and Omega: checked, applies, not wired
 
 Both ship `cf_laserrail_cap` for Sebenco Climb and Sol 2.
