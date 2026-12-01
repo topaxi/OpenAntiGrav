@@ -1813,12 +1813,15 @@ each other's pick):
 
 - **PS2 Pulse, two seats: the disc's own page.** `Team SelectionSplit` authors both
   players' Ship Selects on one page, top and bottom; both lists move at once and a
-  confirm holds a seat (its arrows and counter grey) until the other confirms too. Read, drawn and
-  pointed by the same code as the single-player screen
+  confirm holds a seat (its arrows and counter grey) until the other confirms too. What cross and Back
+  do to a hold follows the button Back is on ([selection-screens.md](../ui/selection-screens.md#a-confirmed-half)).
+  Read, drawn and pointed by the same code as the single-player screen
   (`oag_ui_screens::picker::split`). Evidence and the widget inventory:
   [selection-screens.md](../ui/selection-screens.md#the-split-screens-team-selection-2026-10-13).
 - **Everywhere else, and any count above two: one screen per seat, in seat order**,
-  the order HD authors (`Team Selection Player 1`, then `Player 2`). Titled
+  the order HD authors (`Team Selection Player 1`, then `Player 2`); the first seat's Back also leaves a
+  later seat's screen, as HD's and Omega's do (measured,
+  [selection-screens.md](../ui/selection-screens.md#hds-and-omegas-split-ship-select-measured-2026-12-01)). Titled
   `FE_SHIPSEL_P<n>` where the source's string table has it, `SHIP SELECT - PLAYER <n>`
   otherwise. **Chosen, not measured.**
 
