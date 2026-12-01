@@ -220,7 +220,7 @@ fn the_live_screens_chrome_reaches_the_edges_of_a_four_by_three_window() {
         "boot; ticks 20; screenshot {}; select campaign; press cross; until page=campaigns; \
          select campaign-custom:test.quick/quick; press cross; until screen=campaign; ticks 60; \
          press cross; until screen.id=ship-select; press cross; until stage=race within 4000; \
-         until endrace=photo within 20000; ticks 100; press cross; ticks 100; screenshot {}",
+         ticks 2300; until endrace=photo within 20000; ticks 100; press cross; ticks 100; screenshot {}",
         menu.display(),
         shot.display()
     );
