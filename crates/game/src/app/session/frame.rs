@@ -397,6 +397,8 @@ impl Session {
             let roles = self.roles();
             let l1_is_flip = self.l1_is_flip();
             self.controls.set_l1_is_flip(l1_is_flip);
+            let menu_nav = self.menu_has_the_pad();
+            self.controls.set_menu_nav(menu_nav);
             let inputs = self.controls.player_snapshots();
             // Taken every tick so a press made while paused or in a menu is spent there, and
             // acted on only by the unpaused race arm below.
