@@ -155,7 +155,3 @@ Frames are in a scratch directory, not kept (gitignored):
   built; it starts kind 2.
 - The Missile and Shuriken washes were placed, not seen: both detonated past
   `far` in the capture. A close one would show kind 0 beside the Rocket's.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-2026-09-30: every flash kind with a caller is wired and checked live. 2026-09-24: particles draw their own `GU_TFX_MODULATE`d sprites, the sprite offsets are base-relative, and the Quake's `/ 50` is its extent co-factor. Second pass, Pulse PSP only: `ScreenFlash_Update` is read and drawn (`oag_fx::flash`, matched to PPSSPP frame by frame), streaks sample their sprite as `DrawStreak`'s wedge and `DrawCappedStreak`'s bar, and the atlas frame advances. Open: the Rocket and Quake looks against the original.

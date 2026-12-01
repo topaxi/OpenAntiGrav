@@ -147,7 +147,3 @@ every submesh record reachable from exactly one mesh object.
   (`/vita-2048-eu-v104`), starting from the `trackpart_startgridanims` string.
 - Find the skeleton and clip loaders off the `"PSP2/Psp2.Rcs*Loader.cpp"`
   allocator-tag strings `RcsModel_Load` was named from.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-2048's `track.vex` authors no `Anim Transform`; what moves its scenery is a node table in `track.rcsmodel` plus the `.rcsskeleton`/`.rcsanimclip` beside it, played through the same node-matrix table the other titles use (`mesh::Motion`) and checked node by node against Wipeout HD on the twelve shared circuits. 2026-10-05: a Zone race draws `trackZone.rcsmodel`, the material uniform table is solved (names, colours, scroll rates) and the glow-layer and `speed_multipliaer` scrolls play, moving lit meshes under a non-uniform scale shade off the inverse transpose. Open: the Zone picture is unjudged (no capture; the road shader `fc01_dummy` is not drawn), scroll rates and the plain scroll's sign are chosen, the start-grid clip is a pit-bot rig with no trigger. See [2048-animation.md](../../docs/formats/2048-animation.md)
