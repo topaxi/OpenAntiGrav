@@ -424,7 +424,99 @@ mean absolute difference of 13.8 is mostly texture detail, not level: putting it
 layer (`oag_game::capture::preview_pass`, `FrontEndTone::adapted_fury`), and Ship Select's backdrop under the model screens' block
 (the frame still runs the track block).
 
+## The adaptation on the front end's own scene (2026-12-01, `hd-frontend-adapt`)
+
+**Claim**: "On HD/Fury front-end pages (Ship Select first, then the campaign's), ours' adapted value is within 3 %
+of the original's `FunkLayer + 0x25c`." **False**: Ship Select reads 0 against 0.0145 with the cloud hidden, and
+`Cell Selection` reads 13.9 % over. Campaign Select is within 3 %, by two errors that cancel.
+
+**Method.** One cold boot of RPCS3 on the compare profile (`OAG_COMPARE_PLATFORM=hd-fury`: 1920x1080, scale 100,
+`Write Color Buffers` on, Safe Area 96 %). Per page, `scripts/rpcs3-hd-fe-adapted.py` reads, one
+`scripts/rpcs3-hd-adapt-probe.py OUT STEM --scene-addr 0xC1920000` dump (three on Ship Select) and
+`scripts/hd-adapt-ladder.py OUT STEM [BIAS]`. The cloud is hidden where stated
+([menu-backdrop.md](menu-backdrop.md), "Hidden for a compare shot"). Ours is `oag-game --menu-page` with
+`--fury-tint 0`, `hud_safe_area = 96` and `unlock_everything = false`, unpinned, its adapted value read by a
+temporary line in `hd_bloom.wesl`'s `fs_encode` that wrote it into a corner of the picture (reverted).
+
+### The craft is in the scene the ladder reads
+
+The front end's scene target is the race's: colour offset `0x01920000`, pitch `0x2000`, 1920x1080. One frame's
+command stream on `Team Selection` (`scripts/hd-draw-dump.py`, `scripts/rsx-pass-events.py`): the cloud's
+particles and the backdrop passes (draws 1 to 7), **the craft's own draws into the same target (8 to 40)**, then the
+first downsample reading that target (41), the quarter copies (42 to 44), the luminance ladder (45 to 54), the blurs
+(55 to 57), the resolve into `0x00880000` (58) and the page's widgets after it. The three dumps hold the craft and
+nothing else of the page: 99.6 to 100 % of the scene's luma lies in the hull box, and with the cloud hidden the rest
+reads 0. **Confidence 90** (command stream and dumps agree; one boot for both).
+
+The ladder's level sizes on the front end are the race's, read off the vertex constants `c466`/`c467` of that frame:
+240x135, 120x67, 60x34, 30x18, 16x10, 8x6, 4x4, 2x2, 1x1, then a 1x1 copy. So the reduction is the same one
+([hd-track-tone.md](../../../rendering/hd-track-tone.md), "The adaptation averages the stored bytes").
+
+Ours puts no model in that scene on `Team Selection` or `Track Creation`: only the campaign's flyer cards go through
+`Renderer::prepare_fury_scene` and `settle_fury_backdrop`'s layer (`oag_game::flyer`, `oag_game::capture`). The
+live picker passes none either, so this is play as well as the still: the backdrop adapts to the cloud alone, under
+the track block, and the craft is drawn after the chain at the constant of "Wired (2026-11-12)".
+
+### The values
+
+Scene luma is the mean stored byte's `0.3, 0.59, 0.11` luma over the whole target.
+
+| Page, cloud hidden | Original `+0x25c` | Original scene luma | Ours adapted | Ours scene luma | Ours against original |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `Team Selection`, classic Feisar | 0.014510, 8 of 8 | 0.01749 | 0.00000 | 0 | -100 % |
+| `Campaign Selection` | 0.1192, mean of 6 (0.1168 to 0.1207) | 0.12136 | 0.12214 | 0.11506 | +2.5 % |
+| `Cell Selection`, `09_blitzed` | 0.042700, 8 of 8 | 0.04749 | 0.04864 | 0.04670 | +13.9 % |
+
+- Cloud showing, the same boot: `Team Selection` reads 0.0157 to 0.0204 over ten reads (mean 0.0173), and 0.0235 on
+  the Fury hull (10 of 10). Ours reads 0.0014 there (0.0028 after 20 s), all of it cloud.
+- These dumps are one boot. The still pages' values repeat earlier boots' ("Hidden for a compare shot": 0.014510
+  classic, 0.0427 cell, 0.1204 campaign), as does the Fury hull's (0.0228 to 0.0244).
+- The campaign card animates; the dump caught a moment without the rocket that ours' still draws, so its 5 % scene
+  gap is partly phase and is not a measured content gap.
+- **A comparison at another Safe Area is not one.** The cards scale with it: at ours' default, `Cell Selection`
+  reads 0.04275, the original's value to the digit, from a scene 13 % darker times the encode's excess.
+
+### What each reduction makes of the original's own bytes
+
+Each against that dump's `+0x25c`; the last two columns are against the dump's own scene luma.
+
+| Dump | Original's ladder, nearest | `floor(v + 0.3)` | Ours, sRGB | Ours, 2.2 | Ours sRGB, against scene | Ours 2.2, against scene |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ship Select, hidden | +27.0 % | 0.0 % | +22.2 % | +26.2 % | +1.4 % | +4.7 % |
+| Ship Select, row restored (2 dumps) | +27.0 % | 0.0 % | +24.1, +27.6 % | +30.4, +37.9 % | +1.5, +1.8 % | +6.6, +10.1 % |
+| Campaign Select | +6.5 % | +1.0 % | +1.3 % | +6.3 % | +0.4 % | +5.4 % |
+| Cell Selection | +2.8 % | -6.4 % | +11.9 % | +15.2 % | +0.7 % | +3.7 % |
+
+A third dump with the row restored came back all black (the pause fell between the clear and the draws).
+
+- **The original's readback is far from its own scene's mean**, 1 to 20 % under it: one bilinear tap a texel and
+  8 bits a level. At Ship Select's brightness one 8-bit step of `+0x240` is about 27 % (`(3, 4, 4)` against
+  `(4, 5, 5)`), so **a 3 % criterion is below the original's own precision there**.
+- `floor(255 v + 0.3)` is a **fit, not a law**: it reproduces all three Ship Select dumps to the byte and misses
+  `Cell Selection` by 6 %. No one offset from 0 to 0.5 fits every dump. The rounding of the original's ladder is
+  unread, and RPCS3's is what these dumps hold.
+- **The encode.** The original averages its stored bytes here as on a race. Ours' sRGB re-encode tracks the stored
+  mean within 1.8 % on every dump, the 2.2 power runs 3.7 to 10 % over. Ours' Fury present decodes with the sRGB
+  curve (the field is read through its sRGB view), so sRGB is the inverse there. **Not wired**: alone it takes
+  `Cell Selection` to 0.04724 (+10.6 %) and Campaign to 0.11609 (-2.6 %), and Ship Select stays at 0, so it closes
+  nothing the claim asks for; Campaign's +2.5 % today is the 2.2 power cancelling a darker scene.
+- **The original's ladder run on ours' own scene bytes** gives 0.04392 on `Cell Selection` (+2.9 %) and 0.12188 on
+  Campaign (+2.3 %): on those two pages the ladder port is what is left.
+
+### What follows, not wired
+
+1. Draw Ship Select's craft (and, inferred, Track Select's model) into the backdrop's scene layer, capture and live, lit with the
+   `0.5` output scale and no constant tone: the chain then exposes it, under the model screens' block. **Predicted**
+   from the dump, if ours' hull matched: ours' exact mean reads 0.0177 (sRGB) or 0.0183 (2.2) against 0.0145, one
+   byte step high; exposure 3.38 or 3.36 against 3.49 (3 to 4 % in linear light).
+2. The original's one-tap ladder ([hd-track-tone.md](../../../rendering/hd-track-tone.md), "Measured, not wired"),
+   for the byte-level agreement.
+
+**Omega: not applicable.** It runs the HD style, whose backdrop has no `FunkLayer` chain here ("Omega" below).
+**2048**: no such front end.
+
 ## Omega
+
 
 **Checked, differs; wired on Omega's own file.** Omega's patch (`data08.psarc`) and base (`data00.psarc`) ship the same
 four `data/fe/fe*.EnvSettings` paths, and the patch's `eboot.bin` carries the four path strings. **Omega always runs the
