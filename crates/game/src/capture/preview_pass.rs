@@ -266,6 +266,12 @@ fn build(
     })
 }
 
+/// Where a preview is drawn: the viewport, the target's full size, the grid and the safe area.
+type Placing = ((f32, f32, f32, f32), (u32, u32), Space, f32);
+
+/// A page's models drawn into the Fury backdrop's scene, whichever page they are.
+pub(super) type BoxedLayer<'a> = Box<dyn FnMut(crate::render::SceneLayer<'_>) + 'a>;
+
 /// Draws a built preview into `view`, placed as `request` says.
 fn draw_built(
     preview: &mut crate::preview::Preview,
@@ -275,12 +281,7 @@ fn draw_built(
         &mut wgpu::CommandEncoder,
         &wgpu::TextureView,
     ),
-    (viewport, target_size, space, safe_area): (
-        (f32, f32, f32, f32),
-        (u32, u32),
-        oag_display::space::Space,
-        f32,
-    ),
+    (viewport, target_size, space, safe_area): Placing,
     request: &PreviewRequest,
 ) {
     if let Some(widget) = &request.track_model {
