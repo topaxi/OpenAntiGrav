@@ -22,6 +22,10 @@ difficulty: medium (30)
   `cf_chenghou_sign_2uv`. HD ships `cf_chenghou_sign` too, with a rate that is a shader literal and not read
   ([hd-animated-textures-still-families.md](hd-animated-textures-still-families.md)).
 
+- **The cyan hoardings' logo layer** on the same pair draws in ours and not in the original (seen on a 2026-12-01 re-render).
+  HD's cause was the `fx350` card's `Constant1` opacity curve, now wired (`docs/formats/rcsmaterial.md`); Omega's board is
+  `cf_fx350_noalpha` with no `Constant1`, so how Omega fades the logo is unread (about 1 h, static).
+
 ## Next Steps
 
 1. Skip `cf_chenghou_sign` (`OAG_SKIP_MATERIAL`) and confirm it is the letters.
