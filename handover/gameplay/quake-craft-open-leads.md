@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, pulse]
 updated: 2026-12-01
-summary: "Quake: HD lifts the chase eye and hull and ours does not (camera goes under the road); read the writer of ship+0x6a24, then wire"
+summary: "Quake: HD's ride is wired; 2048 and Omega still run Pulse's lift (their road is not lifted); hull-hide cause unread"
 difficulty: medium (30)
 ---
 
@@ -30,15 +30,14 @@ not exist", chosen) over the same inherited gate.
 3. **One-frame lag.** The original's rigs read last frame's `h`; ours reads the value after the
    tick, one tick later. Chosen, not measured, and invisible at 60 Hz; reproduce it only if a
    matched capture shows a difference.
-4. **HD lifts the chase eye and the drawn hull, ours does not** (measured 2026-12-01,
-   [quake.md](../../docs/ghidra/functions/ps3-hdfury-eu/quake.md), "The camera and the drawn hull
-   ride the wave"): ours puts the chase eye up to 4 units under the drawn road, which is the
-   "camera sees through the track" report from play. HD's lift is a per-craft float at
-   `ship + 0x6a24` that reaches the amplitude in about 3 ticks, holds, and falls 30 units/s: not
-   Pulse's law that HD inherits today. Its **writer is unread** (find the stores with displacement
-   `0x6a24`). Also unmeasured: the internal view and a rival's hit on HD, and why the original does
-   not draw the hull at the top of the lift. Ours also trails the original's road wave by 18 to 34
-   units at the same age (15 of it the launch lead).
+4. **HD's ride is wired** (2026-12-01,
+   [quake.md](../../docs/ghidra/functions/ps3-hdfury-eu/quake.md), "The lift's law"). Left over:
+   why the original stops drawing the hull at the top of the lift (ours keeps it drawn); our road
+   wave still trails the original's by about 3 to 19 units at the same age; the internal view was
+   never watched live; ours measures the rise by course distance with no road-width test.
+7. **2048 and Omega still run Pulse's lift law**, not HD's: their road is not lifted in ours
+   (`StaticQuake` flags come from the PS3 material reader only), so a riding hull would hop over a
+   flat road. Lift their road first, then give them `QuakeHit::WaveRise`.
 5. ~~**Pure** camera lift~~ - closed 2026-10-26: held level, **chosen**. Pure's own camera path is
    still unread; if it is ever read and rises, flip `crates/pure`'s `quake_hit` back to
    `WaveHeight` with the measured origin.
@@ -48,5 +47,5 @@ not exist", chosen) over the same inherited gate.
 
 ## Next Steps
 
-1. Item 4: read the writer of `ship + 0x6a24`, then wire HD's own lift (chase eye and hull).
+1. Item 7: lift the road on 2048 and Omega, then switch their `quake_hit` to `WaveRise`.
 2. Item 1 waits on a rear-view camera existing at all.
