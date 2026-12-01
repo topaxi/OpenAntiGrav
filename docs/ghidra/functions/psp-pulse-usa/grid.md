@@ -836,11 +836,32 @@ the same way on both paths: the leg 3 grid built in session kept the lower
 racer index first (EG-X before Qirex), the one rebuilt after the reboot
 followed the standings screen (Qirex before EG-X).
 
-**What the port does**: each later leg draws its roster from the finished
-leg's roster seed (`session::tournament`), so the same teams keep the same
-slots and the per-slot standings stay with their teams. **Not ported: the
-re-grid**, so the port's grid keeps leg 1's slot order on every leg. Every
-other title inherits this, since none has a measured rule of its own.
+**What the port does** (2026-12-01): each later leg draws its roster from the
+finished leg's roster seed (`session::tournament`), so every craft keeps its
+slot, team and driver and the per-slot standings stay with their teams. Only
+the grid row moves: `oag_raceplay::tournament::Progress::grid_order` is the
+opposing slots front to back, stably sorted by total points, descending, over
+the order of the leg before (slot order on leg 1), and the person starts last
+(`Options::tournament_grid`, recorded in a replay's `[setup]`). Run 1's legs 2
+and 3 and run 2's leg 2 are reproduced slot for slot
+(`oag-raceplay`, `tests::tournament_grid`). Every other title inherits this,
+since none has a measured rule of its own.
+
+What of that rule is measured and what is inferred:
+
+- **Measured**: the three live grids above, the points order, the player last
+  (the last part static), and one tie in session (EG-X before Qirex).
+- **Inferred**, confidence **45**: that equal totals keep the order of the leg
+  before. The one in-session tie does not separate this from "the lower leg 1
+  racer index first" (EG-X was ahead of Qirex both ways); the two differ only
+  on a tie on a fourth or later leg, which was not seen. The leg-before reading
+  is taken because it matches the swap condition of `FUN_0882e228` and the leg 2
+  cache having been re-indexed into the leg 1 standings, so that "lower racer
+  index" above is by then the leg 2 order. What sorted leg 3's list was not
+  identified. The resumed-from-save order (the standings screen's) is not
+  reproduced: the port has no save between legs.
+- **Chosen, not measured**: with several people in the field they keep the back
+  rows and only the opponents re-grid.
 
 ### RESTART RACE
 

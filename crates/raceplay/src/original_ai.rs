@@ -71,14 +71,11 @@ impl RaceSim {
             return false;
         }
         let count = self.world.ship_count as usize;
-        // The grid position (1 front, 8 back) each craft starts on, which is the row
-        // `rank_from_back` gave it: the player last with the opponents seated from the
-        // back, or - with several people - the people on the last rows.
-        let people = usize::from(self.people);
+        // The grid position (1 front, 8 back) each craft starts on: the row
+        // `grid_ranks` gave it.
         let front_anchored = self.world.mode().field_is_fixed();
         let grid: [u8; MAX_SHIPS] = std::array::from_fn(|slot| {
-            let rank = oag_gameplay::rank_from_back(slot, count, people);
-            grid_row(rank, count, front_anchored).clamp(1, MAX_SHIPS) as u8
+            grid_row(self.grid_ranks[slot], count, front_anchored).clamp(1, MAX_SHIPS) as u8
         });
         self.original_ai = Some(Box::new(OriginalAi {
             field: tables.field(skill, level.min(2), grid, self.race_seed),

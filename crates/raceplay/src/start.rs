@@ -104,6 +104,7 @@ impl Race {
             wall_restitution,
             pose_override,
             field_poses,
+            tournament_grid,
             laid_from_rear,
             grid_frame_from_sample,
             slot_teams,
@@ -397,11 +398,12 @@ impl Race {
         // from the original's eighth craft, all of it lateral). A Head to Head field is
         // anchored at the front instead, see [`grid_row`].
         let front_anchored = mode.field_is_fixed();
-        let player_row = grid_row(
-            oag_gameplay::rank_from_back(0, field_opponents as usize + 1, usize::from(people)),
+        let ranks = grid_ranks(
             field_opponents as usize + 1,
-            front_anchored,
+            usize::from(people),
+            &tournament_grid,
         );
+        let player_row = grid_row(ranks[0], field_opponents as usize + 1, front_anchored);
         let full_grid_slot_eight = full_grid.then_some(base).flatten().map(|base| {
             grid_poses(
                 base,
@@ -487,18 +489,16 @@ impl Race {
             let pose_start = (GRID_SLOTS as usize - 1) - field_opponents as usize;
             for slot_index in pose_start..GRID_SLOTS as usize - 1 {
                 let ship_index = slot_index - pose_start + 1;
-                // **Which grid row this craft starts on.** One person: the row it
-                // always had (`slot_index`). Two or more: the people take the back
-                // rows in order and the opponents the rows ahead of them, in their
-                // own order - `oag_gameplay::rank_from_back`, read off PS2 Pulse and
-                // HD. The craft's driver seed and pilot below stay keyed to
-                // `slot_index`, the craft's own, so nobody's character moves.
-                let rank = oag_gameplay::rank_from_back(
-                    ship_index,
+                // **Which grid row this craft starts on** ([`grid_ranks`]): the row it
+                // always had (`slot_index`) with one person and no Tournament re-grid.
+                // The craft's driver seed and pilot below stay keyed to `slot_index`,
+                // the craft's own, so nobody's character moves with its row.
+                let row = grid_row(
+                    ranks[ship_index],
                     field_opponents as usize + 1,
-                    usize::from(people),
+                    front_anchored,
                 );
-                let pose = &poses[grid_row(rank, field_opponents as usize + 1, front_anchored) - 1];
+                let pose = &poses[row - 1];
                 // Its own team's tuning where the title's variant family gave
                 // it one (`load::family`), the player's otherwise.
                 let handling = opponent_handling
@@ -583,13 +583,8 @@ impl Race {
             // which with more than one person is no longer its own slot number.
             let mut rows: Vec<(usize, &str)> = (1..=field_opponents as usize)
                 .map(|ship| {
-                    let rank = oag_gameplay::rank_from_back(
-                        ship,
-                        field_opponents as usize + 1,
-                        usize::from(people),
-                    );
                     (
-                        grid_row(rank, field_opponents as usize + 1, front_anchored),
+                        grid_row(ranks[ship], field_opponents as usize + 1, front_anchored),
                         pilot_names[pose_start + ship].as_str(),
                     )
                 })
@@ -604,15 +599,10 @@ impl Race {
                 // Where each seat starts, counted from the front (1 to 8): the back rows, in seat order.
                 let seats: Vec<String> = (0..usize::from(people).min(field_opponents as usize + 1))
                     .map(|seat| {
-                        let rank = oag_gameplay::rank_from_back(
-                            seat,
-                            field_opponents as usize + 1,
-                            usize::from(people),
-                        );
                         format!(
                             "{}:{}",
                             seat + 1,
-                            grid_row(rank, field_opponents as usize + 1, front_anchored)
+                            grid_row(ranks[seat], field_opponents as usize + 1, front_anchored)
                         )
                     })
                     .collect();
@@ -730,6 +720,7 @@ impl Race {
                     original_ai: None,
                     race_seed: seed,
                     people,
+                    grid_ranks: ranks,
                     // `--autopilot-skill` sets this after `Self::start` returns - see
                     // `RaceSim::set_autopilot_tuning`. Every race starts with the two
                     // tunings agreeing.

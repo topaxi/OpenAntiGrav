@@ -479,7 +479,7 @@ use effects::exhaust_seed;
 pub(crate) use held_buttons::key_for_button;
 #[cfg(feature = "view")]
 use hud::load_hud;
-use spawn::{grid_poses, grid_row, spawn_pose, start_position_of};
+use spawn::{grid_poses, grid_ranks, grid_row, spawn_pose, start_position_of};
 use spline::{ai_order, racing_line};
 #[cfg(feature = "view")]
 use visibility::{CAMERA_SEARCH_SAMPLES, OFF_TRACK_HALF_WIDTHS, visible};
