@@ -695,6 +695,12 @@ pub struct Graphics {
     #[serde(default)]
     pub own_shield: bool,
 
+    /// Draw Wipeout HD's Quake on Pulse and Pure: the road lifts and the cameras and hull
+    /// ride it. **Ours, off by default, and drawn only**: the race is the title's own either
+    /// way. Read when a race loads. See `oag_raceplay::Options::modern_quake`.
+    #[serde(default)]
+    pub modern_quake: bool,
+
     /// Let the CPU governor turn this project's own CPU-heavy extras down at runtime while the
     /// frame thread is over its frame budget and the GPU is not (`oag_present::governor`).
     /// It overrides in memory only: this value and every render-profile value are never
@@ -748,6 +754,7 @@ impl Default for Graphics {
             boost_zoom: false,
             wingtip_contrails: false,
             own_shield: false,
+            modern_quake: false,
             cpu_governor: default_cpu_governor(),
             camera_view: default_camera_view(),
         }
@@ -1245,6 +1252,14 @@ pub fn menu_seeds(
         (
             "graphics.own_shield",
             text(if settings.graphics.own_shield {
+                "on"
+            } else {
+                "off"
+            }),
+        ),
+        (
+            "graphics.modern_quake",
+            text(if settings.graphics.modern_quake {
                 "on"
             } else {
                 "off"

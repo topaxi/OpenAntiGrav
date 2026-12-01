@@ -3,16 +3,38 @@
 // behind-the-glass target read at the point one unit along the surface normal,
 // projected through `scene.refraction`.
 
-import oag_shaders::target::{target_in};
-import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, material_row, program_in, scene, shadow_sampler};
+import oag_shaders::target::{decode, encode, linear_out, target_in};
+import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, material_row, program_in, scene, shadow_sampler, sky_probe_tex};
 import package::fog::{fogged, plus_after_fog};
 import package::pure_sea::{is_enhanced_pure_sea, is_pure_sea, pure_sea, sea_fogged};
+import package::shade::{env_probe_uv};
 import package::shadow::{shadowed};
+import package::texture_lod::{MATERIAL_ALBEDO, material_sample};
 import package::types::{Lit, VertexOutput};
+import package::water::{is_enhanced_water, underside_colour, underside_normal};
 import package::wet::{is_wet_road, wet_road};
 
 // `slots::REFRACTION`.
 const SLOT_REFRACTION: u32 = 1048576u;
+
+// `enhanced` water seen from below, in the target's domain before fog: the authored picture
+// (the surface's own texture and vertex colour, or the open sea's flat colour) under
+// `water.wesl`'s window. The fetch runs inside a branch the caller takes on a flat property and
+// the eye's height, so its derivative-uniformity diagnostic is off, as `pure_sea`'s is.
+@diagnostic(off, derivative_uniformity)
+fn underside(in: VertexOutput) -> vec3<f32> {
+    let entry = material_row(in.slots);
+    let sheet = material_sample(MATERIAL_ALBEDO, in.texcoord).rgb * in.colour.rgb;
+    let authored = select(sheet, emissive_tint(entry).rgb, is_enhanced_pure_sea(in.slots));
+    let ray = normalize(in.world - scene.fog.camera);
+    let n = underside_normal(entry, in.world);
+    // Water to air bends the ray away from the normal; past the critical angle `refract`
+    // returns zero, where the window's weight is zero too.
+    let out_ray = refract(ray, -n, 1.333);
+    let sky = encode(textureSampleLevel(sky_probe_tex, shadow_sampler, env_probe_uv(normalize(out_ray + vec3<f32>(0.0, 1.0e-3, 0.0))), 0.0).rgb);
+    let colour = underside_colour(authored, sky, dot(ray, n));
+    return mix(colour, decode(colour), linear_out);
+}
 
 // An opaque surface's fogged colour from its lit texel: the glass's equation
 // where the material is one, the ordinary `fog(shadow(C))` everywhere else.
@@ -20,6 +42,10 @@ fn opaque_colour(in: VertexOutput, lit_pixel: Lit) -> vec3<f32> {
     // Pure's open sea takes none of the lit path: its own fog, no shadow.
     if is_pure_sea(in.slots) {
         return pure_sea(in);
+    }
+    // `enhanced` water under the eye has a look of its own: no sky mirror, no glint.
+    if is_enhanced_water(in.slots) && scene.fog.camera.y < in.world.y {
+        return fogged(underside(in), in.world, in.view_depth, in.slots);
     }
     let shaded = lit_pixel.colour;
     let shade_out = shadowed(shaded.rgb, lit_pixel.sun, in.world);

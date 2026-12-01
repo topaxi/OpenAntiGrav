@@ -85,6 +85,8 @@ fn reaches(image: &Path, archive: &str, circuit: &str, expected: usize, beams: &
         "{circuit}: materials scrolled"
     );
     plasma_ribbons(&model, &report, circuit);
+    laser_rail_caps(&model, &report, circuit);
+    crowds(&model, &report, circuit);
     start_beams(&model, &report, circuit, beams);
     // The beam's own track is `start_beams`'s claim; the authored-rate ones are counted here.
     let beam_vertices: std::collections::HashSet<usize> = beams
@@ -164,6 +166,73 @@ fn the_vertex_scroll_moves_pixels_and_the_clock_decides_where() {
         );
     }
     assert!(attributed > 0, "the scroll changed no pixel on any circuit");
+}
+
+/// The crowd (`nr_crowd_bustle`): every slot binds the program, its noise third, and an entry
+/// of the material's own noise scale and strength with the vertex block's literal rate
+/// (`docs/formats/rcsmaterial.md`, "The crowd").
+fn crowds(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str) {
+    // Slots per circuit and the `(k, s)` pairs they author, rate 0.05 on all of them.
+    let (slots, pairs): (usize, &[[f32; 2]]) = match circuit {
+        "tech_de_ra" => (3, &[]),
+        "amphiseum" => (3, &[[0.1, 0.007], [0.07, 0.01]]),
+        "modesto_heights" => (6, &[]),
+        "talons_junction" => (2, &[]),
+        "01_vineta_k" => (3, &[]),
+        "02_track" => (2, &[]),
+        "03_track" => (5, &[]),
+        "04_chenghou_project" => (3, &[]),
+        "10_sebenco_climb" => (2, &[]),
+        "15_anulpha_pass" => (4, &[[0.04, 0.02], [0.1, 0.005]]),
+        _ => (0, &[]),
+    };
+    assert_eq!(
+        (report.crowd_bustle_bound, report.crowd_bustle_unread),
+        (slots, 0),
+        "{circuit}: crowd slots"
+    );
+    let entries: Vec<_> = model
+        .emissive
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.program[0] == mesh::PROGRAM_CROWD_BUSTLE)
+        .collect();
+    assert_eq!(entries.is_empty(), slots == 0, "{circuit}: crowd entries");
+    for (_, e) in &entries {
+        assert_eq!((e.scale, e.rate), (0.05, 0.0), "{circuit}: the clock rate");
+    }
+    let mut read: Vec<[f32; 2]> = entries
+        .iter()
+        .map(|(_, e)| [e.offset, e.program[1]])
+        .collect();
+    read.sort_by(|a, b| a.partial_cmp(b).expect("finite"));
+    if !pairs.is_empty() {
+        let mut want = pairs.to_vec();
+        want.sort_by(|a, b| a.partial_cmp(b).expect("finite"));
+        assert_eq!(read, want, "{circuit}: noise scale and strength");
+    }
+    // Every drawn slot on a crowd entry has its noise bound third, 64 texels square.
+    let mut bound = std::collections::BTreeSet::new();
+    for draw in model
+        .draws
+        .iter()
+        .chain(&model.alpha_tested_draws)
+        .chain(&model.transparent_draws)
+    {
+        let on_crowd = model.indices[draw.range.start as usize..draw.range.end as usize]
+            .iter()
+            .any(|&i| {
+                let row = oag_mesh::mesh::slots::material_index(model.vertices[i as usize].slots);
+                entries.iter().any(|(n, _)| row as usize == n + 1)
+            });
+        if on_crowd {
+            let slot = draw.texture.expect("a crowd draw is textured");
+            let noise = model.pad_masks[slot].as_ref().expect("the noise is bound");
+            assert_eq!((noise.width, noise.height), (64, 64), "{circuit}: {slot}");
+            bound.insert(slot);
+        }
+    }
+    assert_eq!(bound.len(), slots, "{circuit}: crowd slots drawn");
 }
 
 /// The rate of the scroll track `anim` names, if it names one.
@@ -257,5 +326,69 @@ fn plasma_ribbons(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str
         for i in slot_vertices(model, slot) {
             assert_eq!(scrolled(model, model.vertices[i].anim), None, "slot {slot}");
         }
+    }
+}
+
+/// The laser-rail caps: `cf_laserrail_cap`'s glow scrolls `v` of the second UV set by `time`
+/// (`docs/formats/rcsmaterial.md`, "The laser-rail caps"). Only Sebenco Climb and Sol 2 draw the
+/// shader.
+fn laser_rail_caps(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str) {
+    let slots: &[u32] = match circuit {
+        "10_sebenco_climb" => &[84, 323],
+        "12_sol_2" => &[23, 31, 65, 132, 178, 200, 202, 246, 283, 300, 306, 343],
+        _ => &[],
+    };
+    assert_eq!(
+        (report.cap_scroll_bound, report.cap_scroll_unread),
+        (slots.len(), 0),
+        "{circuit}: laser-rail caps"
+    );
+    let entries: Vec<_> = model
+        .emissive
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.program[0] == mesh::PROGRAM_CAP_SCROLL)
+        .collect();
+    assert_eq!(
+        entries.len(),
+        usize::from(!slots.is_empty()),
+        "{circuit}: entries"
+    );
+    let Some(&(index, entry)) = entries.first() else {
+        return;
+    };
+    assert_eq!((entry.scale, entry.rate), (1.0, 0.0), "the vertex rate");
+    for &slot in slots {
+        let draws = model
+            .draws
+            .iter()
+            .chain(&model.transparent_draws)
+            .chain(&model.alpha_tested_draws)
+            .filter(|d| d.texture == Some(slot as usize));
+        let vertices: Vec<_> = draws
+            .flat_map(|d| &model.indices[d.range.start as usize..d.range.end as usize])
+            .map(|&i| model.vertices[i as usize])
+            .collect();
+        assert!(!vertices.is_empty(), "slot {slot} draws");
+        assert!(
+            vertices
+                .iter()
+                .all(|v| { oag_mesh::mesh::slots::material_index(v.slots) as usize == index + 1 }),
+            "slot {slot} draws on the cap entry"
+        );
+        // The glow reads the second UV set, not the first.
+        assert!(
+            vertices
+                .iter()
+                .any(|v| v.texcoord2 != [0.0; 2] && v.texcoord2 != v.texcoord),
+            "slot {slot} carries its second set"
+        );
+        assert!(
+            model
+                .pad_masks
+                .get(slot as usize)
+                .is_some_and(Option::is_some),
+            "slot {slot} has the glow on the third binding"
+        );
     }
 }

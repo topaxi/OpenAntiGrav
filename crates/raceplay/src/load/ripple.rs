@@ -324,6 +324,116 @@ pub(super) fn build(
     }
 }
 
+/// MODERN QUAKE (`Options::modern_quake`), drawn only, over a loaded race: HD's lift
+/// of the circuit's own road spans in place of the title's road ripple, and
+/// the view flag for the cameras and hulls that ride it. A road that cannot be marked
+/// keeps its ripple.
+pub(super) fn dress_modern(loaded: &mut super::Loaded, track_blob: &[u8]) {
+    loaded.view.scenery_fx.modern_quake = true;
+    // A foreign track has no `.vex` to read a table from.
+    if track_blob.is_empty() {
+        return;
+    }
+    let marked = mark_lifted(
+        track_blob,
+        [
+            Some(&mut loaded.track_model),
+            loaded.pad_model.as_mut(),
+            loaded.weapon_pad_model.as_mut(),
+        ],
+        &mut loaded.report,
+    );
+    if marked > 0 {
+        loaded.ripples = Ripples::default();
+    }
+}
+
+/// MODERN QUAKE: marks the road vertices the circuit's own span table can move
+/// with [`oag_mesh::mesh::GpuVertex::quake`], so HD's lift program
+/// (`quake.wesl`) raises them, in the three models a span can land in. Pinned
+/// vertices and everything the table does not name stay unmarked, as the
+/// ripple leaves them.
+///
+/// A circuit with no table, or one that will not read, lifts nothing and says so.
+/// Returns how many vertices were marked.
+fn mark_lifted(
+    track_blob: &[u8],
+    models: [Option<&mut Model>; 3],
+    report: &mut Vec<String>,
+) -> usize {
+    let batches = match read_lift_batches(track_blob) {
+        Ok(batches) => batches,
+        Err(why) => {
+            report.push(format!("modern quake: {why}; the road will not lift"));
+            return 0;
+        }
+    };
+    let picks: [fn(vex::classes::Classes) -> Option<u32>; 3] =
+        [|c| c.mesh, |c| c.speedup_pad, |c| c.weapon_pad];
+    let mut marked = 0usize;
+    for (model, pick) in models.into_iter().zip(picks) {
+        let Some(model) = model else {
+            continue;
+        };
+        let placements: Vec<BatchPlacement> = match mesh::batch_placements(track_blob, pick) {
+            Ok(p) => p,
+            Err(why) => {
+                report.push(format!("modern quake: {why:#}"));
+                continue;
+            }
+        };
+        // Pure's track model carries its open sea behind the mesh batches
+        // (`oag_mesh::mesh::vex_sea`), so the walk is a prefix; fewer vertices than it
+        // walks to is a model it does not describe.
+        let walked = placements.last().map_or(0, |p| p.vertices.end as usize);
+        if walked > model.vertices.len() {
+            report.push(format!(
+                "modern quake: {} holds {} vertices where its batches walk to {walked}; not lifted",
+                model.label,
+                model.vertices.len()
+            ));
+            continue;
+        }
+        for lift in &batches {
+            let Some(placed) = placements.iter().find(|p| p.header == lift.batch) else {
+                continue;
+            };
+            for (k, _) in lift
+                .movable
+                .iter()
+                .enumerate()
+                .filter(|(_, movable)| **movable)
+            {
+                let at = placed.vertices.start as usize + k;
+                if at < placed.vertices.end as usize
+                    && let Some(vertex) = model.vertices.get_mut(at)
+                {
+                    marked += 1;
+                    vertex.quake = 1.0;
+                }
+            }
+        }
+    }
+    report.push(format!(
+        "modern quake: HD's road lift drawn over {} road span(s), {marked} vertex marks",
+        batches.len()
+    ));
+    marked
+}
+
+/// The circuit's lift batches, or why there are none.
+fn read_lift_batches(track_blob: &[u8]) -> Result<Vec<quake::LiftBatch>, String> {
+    let classes = vex::classes_of(track_blob).map_err(|e| e.to_string())?;
+    let class = classes
+        .quake
+        .ok_or("no Quake class id for this .vex version")?;
+    let nodes = vex::nodes(track_blob).map_err(|e| e.to_string())?;
+    let node = vex::nodes_by_class(&nodes, class)
+        .next()
+        .ok_or("the circuit authors no Quake node")?;
+    quake::lift_batches(track_blob, node).map_err(|e| e.to_string())
+}
+
 /// The circuit's span table, or why there is none.
 fn read_spans(track_blob: &[u8]) -> Result<Vec<Span>, String> {
     let classes = vex::classes_of(track_blob).map_err(|e| e.to_string())?;

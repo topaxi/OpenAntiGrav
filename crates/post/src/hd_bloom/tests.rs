@@ -28,6 +28,7 @@ pub(super) fn params() -> Params {
         feedback: 0.0,
         final_half_texel: false,
         eight_bit: false,
+        adapt_srgb: false,
         zoom: None,
         store: oag_gpu::formats::SceneStore::Computed,
     }
@@ -395,16 +396,14 @@ fn the_encode_pass_honours_the_scenes_own_offset() {
     );
 }
 
-/// The luminance reduction is an exact mean of the encoded texels, whatever the
-/// level sizes (the maintainer's choice of 2026-10-27: RPCS3 reads the original
-/// that way; `docs/rendering/hd-track-tone.md`, "Decide the adaptation law").
+/// The ladder averages encoded texels, not light (the maintainer's choice of
+/// 2026-10-27: RPCS3 reads the original that way; `docs/rendering/hd-track-tone.md`,
+/// "Decide the adaptation law"). Which texels it taps is `ladder_tests`'.
 ///
-/// Half of an 80x76 scene is linear 0 and half 0.4, so the ladder's odd levels
-/// (20x19, 10x10, 5x5, 3x3, 2x2) must still return the mean of 0 and
-/// `0.4^(1/2.2)`: `adapted = 0.4^(1/2.2) / 2`. The resolve's exposure
-/// `max - adapted * boost` turns that into the right half's byte. The encode of
-/// the linear mean (`0.2^(1/2.2)`) or a ladder that dropped a row or column
-/// land more than the tolerance away.
+/// Half of an 80x76 scene is linear 0 and half 0.4, split on a line every level of
+/// the ladder halves evenly, so `adapted = 0.4^(1/2.2) / 2`. The resolve's exposure
+/// `max - adapted * boost` turns that into the right half's byte. The encode of the
+/// linear mean (`0.2^(1/2.2)`) lands more than the tolerance away.
 #[test]
 fn the_adaptation_is_the_encoded_mean() {
     let instance = wgpu::Instance::default();

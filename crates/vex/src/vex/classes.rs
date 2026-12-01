@@ -313,7 +313,10 @@ pub const V4: Classes = Classes {
     // name and structure on six of six ships and the live node read, not the registration's id.
     ship_muzzle: Some(0x394),
     absorb: None,
-    quake: None,
+    // **`Quake`**, `0x379`: index 13 of the run, one node on each of Pure's 16 circuits,
+    // whose compact table `crate::quake::lift_batches` reads
+    // (`docs/ghidra/functions/psp-pure-usa/quake.md`, "The road span table").
+    quake: Some(0x379),
     // **`AmbientLight` and `DirectionalLight`**, generic Maya classes outside the
     // run, seven below Pulse's `0x12c`/`0x131` as `Mesh` is (`0x125` -> `0x11e`).
     // Every one of Pure's 16 circuits carries one or two `0x125` and up to five

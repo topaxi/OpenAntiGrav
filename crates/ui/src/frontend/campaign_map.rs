@@ -613,16 +613,11 @@ impl Frontend {
 
     /// The pad on the map: the d-pad moves the focus ([`super::map_focus`]),
     /// cross or start opens the card of the focused event.
-    pub(super) fn update_campaign_map(&mut self, dt: f64, input: &mut Input) {
+    pub(super) fn update_campaign_map(&mut self, input: &mut Input) {
         if self.campaign.events.is_empty() {
             return;
         }
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "a tick is a fraction of a second"
-        )]
-        let dt = dt as f32;
-        if self.step_pad_focus(dt, input) {
+        if self.step_pad_focus(input) {
             return;
         }
         if input.is_pressed(Button::Cross) || input.is_pressed(Button::Start) {
