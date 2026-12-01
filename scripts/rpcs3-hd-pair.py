@@ -439,6 +439,72 @@ def pilot_assist_check(pair, ship, profile_value, live):
     return pair.check_equal("the original's Pilot Assist option is ours'", "off" if byte == 0 else "on", profile_value)
 
 
+#: The craft's pickup slot object and its held state word, mirrored at `+0x208`; `-1` is empty
+#: (`docs/reverse-engineering/rpcs3-capture.md`, "Giving the player a weapon").
+PICKUP_SLOT_OFFSET = 0x5EDC
+PICKUP_STATE = 0x204
+#: The held states named with evidence (the same page) and the weapon type ours' `--hud-pickup` takes for each.
+PICKUP_STATES = {0: "Rocket", 1: "Missile", 2: "Quake", 4: "Turbo", 5: "Shield", 7: "Plasma", 8: "Cannon", 9: "Bomb"}
+
+
+def hold_pickup(args, pair):
+    """Write `args.hold` into the player's pickup slot (`-1` is the control), turn Pilot Assist off (the profile's setting),
+    and run the game `args.hold_seconds` so the backdrop's fade has settled before the frame is taken."""
+    import struct
+    import time
+    import rpcs3_hd_field
+    from rpcs3_debugger import Debugger
+    port = int(os.environ["OAG_RPCS3_GDB"].rsplit(":", 1)[1])
+    with Debugger(port=port) as gdb:
+        gdb.pause()
+        ship, _ = rpcs3_place.find_player(gdb)
+        slot = struct.unpack(">I", gdb.read(ship + PICKUP_SLOT_OFFSET, 4))[0]
+        before = struct.unpack(">ii", gdb.read(slot + PICKUP_STATE, 8))
+        gdb.write(slot + PICKUP_STATE, struct.pack(">ii", args.hold, args.hold))
+        options = struct.unpack(">I", gdb.read(struct.unpack(">I", gdb.read(rpcs3_hd_field.OPTIONS_PP, 4))[0], 4))[0]
+        assist_at = options + rpcs3_hd_field.PILOT_ASSIST_OFFSET
+        assist_before = gdb.read(assist_at, 1)[0]
+        if assist_before:
+            gdb.write(assist_at, b"\x00")
+        gdb.resume()
+        time.sleep(args.hold_seconds)
+        gdb.pause()
+        after = struct.unpack(">ii", gdb.read(slot + PICKUP_STATE, 8))
+        gdb.resume()
+    pair.rec["original"]["pickup_hold"] = {"written": args.hold, "before": list(before), "after_the_wait": list(after),
+                                            "wait_s": args.hold_seconds, "pilot_assist_byte_before": assist_before}
+    pair.check("the original still holds what was written when the frame is taken", after[0] == args.hold,
+               "slot+0x204 reads %d, wrote %d" % (after[0], args.hold))
+
+
+def pickup_control(args, pair, out):
+    """With `--hold`: the control frame, grabbed right after the pair's own capture (the craft rests, so the camera is the
+    same, and an opponent has not had time to push it): the slot emptied, the game run on, then a paused grab."""
+    import importlib.util
+    import struct
+    import time
+    from rpcs3_debugger import Debugger
+    spec = importlib.util.spec_from_file_location("rpcs3_drive", HERE / "rpcs3-drive.py")
+    drive = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(drive)
+    path = out / "control" / "theirs.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with Debugger(port=int(os.environ["OAG_RPCS3_GDB"].rsplit(":", 1)[1])) as gdb:
+        gdb.pause()
+        ship, _ = rpcs3_place.find_player(gdb)
+        slot = struct.unpack(">I", gdb.read(ship + PICKUP_SLOT_OFFSET, 4))[0]
+        gdb.write(slot + PICKUP_STATE, struct.pack(">ii", -1, -1))
+        gdb.resume()
+        time.sleep(args.hold_seconds)
+        gdb.pause()
+        held = struct.unpack(">i", gdb.read(slot + PICKUP_STATE, 4))[0]
+        time.sleep(float(os.environ.get("OAG_CAPTURE_FLUSH", "3")))
+        _, clock = drive.grab_with_clock(str(path), trim=True)
+        gdb.resume()
+    pair.rec["original"]["pickup_control"] = {"held_state": held, "lap_clock_s": clock.get("lap_clock_s")}
+    pair.check("the control frame holds nothing", held == -1, "slot+0x204 reads %d" % held)
+
+
 def capture_command(args, out):
     """The `rpcs3-drive.py capture` this pair takes its frame with."""
     cap = [sys.executable, HERE / "rpcs3-drive.py", "capture", "--out", out / "capture",
@@ -520,6 +586,10 @@ def main():
                          "camera, and runs ours to the picture's tick: fitted from the mines in the frame, else from the static scene "
                          "(`hd_picture_lag.py`); a frame that fits neither is left uncorrected and says so. `static` uses the static scene "
                          "only. `off` leaves ours at the push buffer's frame")
+    ap.add_argument("--hold", type=int, default=None, metavar="STATE",
+                    help="attached to a race: write this held state into the player's pickup slot first (4 Turbo, 0 Rocket, -1 "
+                         "nothing: the control), wait for the fade, and pass ours `--hud-pickup`")
+    ap.add_argument("--hold-seconds", type=float, default=5.0, help="with --hold: wall seconds the game runs after the write")
     ap.add_argument("--press", default="none",
                     help="the button held while the two frames are taken; `cross` is throttle")
     args = ap.parse_args()
@@ -547,6 +617,8 @@ def main():
     if args.state:
         pair.rec["original"]["state"] = {"file": args.state, **ce.state_facts(args.state)}
 
+    if args.hold is not None:
+        hold_pickup(args, pair)
     if args.json:
         record_path = args.json
     else:
@@ -625,6 +697,8 @@ def main():
         pair.rec["ours"]["world_clock_offset_s"] = ours_world_offset
     pair.check("the scenery's animation clock was read", world is not None, "%s" % (world,))
     shutil_copy(record["screenshot"], out / "theirs.png")
+    if args.hold is not None and args.hold in PICKUP_STATES:
+        pickup_control(args, pair, out)
     pair.check_size("original", out / "theirs.png")
     camera_eye = list(camera["eye"])
     total_lag = None
@@ -689,6 +763,13 @@ def main():
     field_flags = []
     if args.zone:
         field_flags = zone_flags(pair, args.zone, args.countdown)
+    if args.hold is not None:
+        # The HUD's other values are not read from the original: only the pickup row is being compared.
+        field_flags = ["--hud-state", "8,1,%.4f,%.4f,0,100" % (clock, clock)]
+        if args.hold in PICKUP_STATES:
+            field_flags += ["--hud-pickup", PICKUP_STATES[args.hold]]
+        pair.caveat("pickup pair: the held state %d was written into the original's pickup slot; ours' place 8, lap 1, speed 0 "
+                    "and full shield are imposed and only the pickup row is compared" % args.hold)
     if args.field:
         rows = [{"slot": r["slot"], "player": r["player"], "team": r["team"], "left": r["rows"][0],
                  "up": r["rows"][1], "fwd": r["rows"][2], "pos": r["pos"], "vel": r["vel"]} for r in ship["field"]]
@@ -767,6 +848,12 @@ def main():
     pair.rec["ours"]["pose_arg"] = "exact, slot 0 of field.csv" if args.field or args.detonator else pose
     pair.rec["ours"]["flags"] = [str(c) for c in cmd[2:]]
     run(cmd + ["--ticks", args.ours_ticks, "--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL)
+    if args.hold is not None and args.hold in PICKUP_STATES:
+        # the same camera, pose and ticks with the pickup row left out
+        control = list(cmd)
+        at = control.index("--hud-pickup")
+        del control[at:at + 2]
+        run(control + ["--ticks", args.ours_ticks, "--screenshot", out / "control" / "ours.png"], stdout=subprocess.DEVNULL)
     run(cmd + ["--ticks", args.ours_ticks, "--trace-out", ours_csv], stdout=subprocess.DEVNULL)
     got, bad = ce.read_back(plat, scratch / "profile", safe_area)
     pair.rec["ours"]["settings_readback"] = got

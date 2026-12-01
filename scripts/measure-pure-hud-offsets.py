@@ -16,8 +16,15 @@ The held-pickup box, from two pairs made by `psp-pure-pair.py --hold ID` and `--
 is the bounding box of the pixels the pickup changed (`|held - control|`, so scenery and camera cancel), and the glyph box
 that of the changed pixels with a saturated colour (`--glyph white`: every channel near white, a title whose icon is white
 on a tinted backdrop; `--connected`: the box is the largest connected component of the changed pixels, and the glyph is
-looked for inside it); `(x, y, w, h)` on the frame's own grid, delta ours less theirs. `--window X0,Y0,X1,Y1` sets where the box can be
+looked for inside it; `--floor N` the white glyph's floor); `(x, y, w, h)` on the frame's own grid, delta ours less theirs. `--window X0,Y0,X1,Y1` sets where the box can be
 (default Pure's top middle).
+
+    uv run ... python3 scripts/measure-pure-hud-offsets.py --rim HELD_PAIR CONTROL_PAIR --window X0,Y0,X1,Y1 \
+        [--channel g-r] [--floors 50,60] [--floor 200] [--glyph-window X0,Y0,X1,Y1]
+
+For a scene that moves between held and control (HD's sky and flyers): the backdrop box is that of the held frame's own
+tinted rim pixels (`channel` over `floors`), the control frame's count of them beside it, and the glyph the near-white
+pixels inside `--glyph-window`.
 """
 
 import math
@@ -199,16 +206,17 @@ def largest_component(mask):
     return out
 
 
-def pickup(held, control, window=PICKUP_WINDOW, glyph="saturated", connected=False):
+def pickup(held, control, window=PICKUP_WINDOW, glyph="saturated", connected=False, floor=WHITE_FLOOR):
     """`glyph`: "saturated" for Pure's coloured glyph, "white" for a white icon on a tinted backdrop (Pulse, HD)."""
     x0, y0, x1, y1 = window
     for threshold in (8, 24):
         found = {}
         for side in ("theirs", "ours"):
             a = picture(held / (side + ".png"))[y0:y1, x0:x1]
-            changed = np.abs(a - picture(control / (side + ".png"))[y0:y1, x0:x1]).max(axis=2) > threshold
+            b = picture(control / (side + ".png"))[y0:y1, x0:x1]
+            changed = np.abs(a - b).max(axis=2) > threshold
             if glyph == "white":
-                inked = a.min(axis=2) > WHITE_FLOOR
+                inked = a.min(axis=2) > floor
             else:
                 inked = a.max(axis=2) - a.min(axis=2) > GLYPH_CHROMA
             ys, xs = np.nonzero(changed)
@@ -228,12 +236,43 @@ def pickup(held, control, window=PICKUP_WINDOW, glyph="saturated", connected=Fal
             print("threshold %2d %-5s theirs %s ours %s delta %s" % (threshold, label, theirs, ours, delta))
 
 
+def rim(held, control, window, channel, floors, glyph_floor, glyph_window):
+    """HD's backdrop box, for a scene that moves between held and control: the box of the held frame's own tinted rim
+    pixels (`channel` "g-r" for green, "r-g" for pink, above each floor), with the control frame's count beside it (the
+    rim must be absent there), and the white glyph inside `glyph_window` (the hexagon's inside, so a white cloud cannot
+    count). No frame difference, so animation cannot leak in."""
+    x0, y0, x1, y1 = window
+    first, second = ("rgb".index(c) for c in channel.split("-"))
+    for floor in floors:
+        found = {}
+        for side in ("theirs", "ours"):
+            a = picture(held / (side + ".png"))[y0:y1, x0:x1]
+            b = picture(control / (side + ".png"))[y0:y1, x0:x1]
+            mask = a[..., first] - a[..., second] > floor
+            gx0, gy0, gx1, gy1 = glyph_window
+            white = picture(held / (side + ".png"))[gy0:gy1, gx0:gx1].min(axis=2) > glyph_floor
+            found[side] = (bounding_box(mask, window), bounding_box(white, glyph_window))
+            stray = int((b[..., first] - b[..., second] > floor).sum())
+            print("floor %2d %-6s rim %d px, control %d px" % (floor, side, int(mask.sum()), stray))
+        for index, label in enumerate(("rim", "glyph")):
+            theirs, ours = found["theirs"][index], found["ours"][index]
+            delta = None if theirs is None or ours is None else tuple(o - t for t, o in zip(theirs, ours))
+            print("floor %2d %-6s theirs %s ours %s delta %s" % (floor, label, theirs, ours, delta))
+
+
 def main():
+    if len(sys.argv) >= 4 and sys.argv[1] == "--rim":
+        rest = dict(zip(sys.argv[4::2], sys.argv[5::2]))
+        rim(Path(sys.argv[2]), Path(sys.argv[3]), tuple(int(v) for v in rest["--window"].split(",")), rest.get("--channel", "g-r"),
+            tuple(int(v) for v in rest.get("--floors", "50,60").split(",")), float(rest.get("--floor", 200)),
+            tuple(int(v) for v in rest.get("--glyph-window", rest["--window"]).split(",")))
+        return
     if len(sys.argv) >= 4 and sys.argv[1] == "--pickup":
         rest = [a for a in sys.argv[4:] if a != "--connected"]
         extra = dict(zip(rest[::2], rest[1::2]))
         window = tuple(int(v) for v in extra["--window"].split(",")) if "--window" in extra else PICKUP_WINDOW
-        pickup(Path(sys.argv[2]), Path(sys.argv[3]), window, extra.get("--glyph", "saturated"), "--connected" in sys.argv)
+        pickup(Path(sys.argv[2]), Path(sys.argv[3]), window, extra.get("--glyph", "saturated"), "--connected" in sys.argv,
+               float(extra.get("--floor", WHITE_FLOOR)))
         return
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if len(args) != 2:
