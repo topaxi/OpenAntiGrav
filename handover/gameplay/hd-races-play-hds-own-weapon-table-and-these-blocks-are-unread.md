@@ -12,7 +12,8 @@ summary: "Authored but unread HD weapon blocks (LightBarrier, EMP, Detonator, Ca
 ## Open
 
 - Three race copies disagree on the LeachBeam and the Bomb's shot count; a race reads `DATA00`'s because that is our mount order. What a PS3 loads is unmeasured (same question as `skin.xml`'s copies).
-- Authored and unread: the Cannon's `recharge_time` and the Detonator Cannon's `round_recharge_time`/`recharge_pause`/`num_rebounds`; the Bomb's `number_of_shots_to_destroy`; the `LightBarrier` block (dropped silently by `Weapon::from_type`, never in `skipped`); the `EMP` block; the whole `weaponstats_detonator.xml`.
+- Authored and unread: the Cannon's `recharge_time`, the Detonator Cannon's `round_recharge_time`/`recharge_pause`, and
+  the `LightBarrier` block (dropped silently by `Weapon::from_type`, never in `skipped`).
 - Omega's HD-named tables add a fifth `SuperPhantom` pickup class nothing reads.
 - The HD weapon behaviour is Pulse's law, inherited, not measured on HD.
 

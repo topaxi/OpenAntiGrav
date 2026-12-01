@@ -468,13 +468,6 @@ still open, most player-visible first:
   hardcoded 1.0 s in both PSP titles, `charge_time` is dead data in both, and
   `WO_PLASMA_FLASH` is the detonation. The `+0x1ac` trap still stands and is
   still worth reading before hunting the Mine's round counter.
-- **The Plasma's launch-speed ramp is read and not implemented.**
-  `Plasma_SpeedForClass` blends `entity+0x48` (the craft's own speed plus
-  `launchspeed`) into the class speed over the bolt's first second of flight;
-  this engine flies at `class + launchspeed` throughout, which is
-  `oag_weapons::projectile::launch`'s shared choice. Deliberate, so the Rocket
-  and the Plasma cannot drift apart - worth revisiting only alongside the
-  Rocket's own.
 - ~~**The Plasma blast's three models are recovered and not drawn.**~~
   **Drawn 2026-09-16** - see that date's section: `PlasmaBlast_Update` read
   in full (hardcoded 1.5 s single-stage retire, a dead keyframe-ramp
