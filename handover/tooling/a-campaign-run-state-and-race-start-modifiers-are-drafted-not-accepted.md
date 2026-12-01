@@ -2,27 +2,20 @@
 status: parked
 titles: [all]
 updated: 2026-11-20
-summary: "ADR-0093 (run, modifiers, pickups, unlocks) and ADR-0094 (choice, stats) reviewed 2026-11-20, all answered; awaiting merge"
+summary: "ADR-0093 is accepted and ADR-0094 proposed; the run state, modifiers, choice screen and stats are unbuilt"
 ---
 
-# A campaign run state and race-start modifiers are drafted, not accepted
+# A campaign run state and race-start modifiers are decided, not built
 
 [ADR-0093](../../docs/architecture/adr/0093-a-custom-campaign-keeps-a-bounded-run-state-and-its-mod-sets-bounded-modifiers-at-race-start.md)
-(*Proposed*, editable until merged), its split-out
+(*Accepted*), its split-out
 [ADR-0094](../../docs/architecture/adr/0094-a-campaign-run-offers-a-choice-between-races-and-shows-the-mods-stats.md)
-(the choice screen and stats, *Proposed*) and
-[progression.md](../../docs/architecture/wasm-extensions/progression.md) describe how a
-mod builds a custom campaign whose races change the craft and the pickups. No crate,
-no ABI revision and no mod author skill text changed. The branch was not merged by the
-lead: the maintainer merges it. The review walked every challenge objection and
-section 12 question with the maintainer on 2026-11-20; each answer is recorded in the
-ADRs, `progression.md` and under its objection in `progression-challenge.md`.
+(the choice screen and stats, *Proposed* while ADR-0080 is) and
+[progression.md](../../docs/architecture/wasm-extensions/progression.md) describe how a mod builds a custom campaign
+whose races change the craft and the pickups. No code of it was found in `crates/`.
 
 ## Open
 
-- ADR-0093 decision 11 names the atomic records write by description: the general ADR
-  is being written by the drive's `profile-atomic-writes` lane. Link its number before
-  the merge, or accept the unlinked reference.
 - The modded records table (personal bests for a modified race): later, outside
   ADR-0093 (maintainer, 2026-11-20); already owed in
   [custom-race-modes-and-campaigns.md](../gameplay/custom-race-modes-and-campaigns.md),
@@ -45,11 +38,8 @@ ADRs, `progression.md` and under its objection in `progression-challenge.md`.
 
 ## Next Steps
 
-1. ADR-0093 is Accepted on the branch (2026-11-20). When the `profile-atomic-writes`
-   lane reports its ADR number, link it in decision 11, then the maintainer merges.
-2. Build in the order of `progression.md` section 11: the ABI (revision 7, SDK, mod
-   author skill), then the run and its lifecycle (the first playable slice), then
-   modifiers (`Launch` and `TopEnd` after their ground truths), pickups, own unlocks;
-   then ADR-0094.
-3. When the ABI changes, update the mod author skill in the same change.
-4. Delete this file once the ADRs are merged and the build steps have their own threads.
+1. Build in the order of `progression.md` section 11: the ABI (revision 7, SDK, mod author skill), then the run and
+   its lifecycle (the first playable slice), then modifiers (`Launch` and `TopEnd` after their ground truths), pickups,
+   own unlocks; then ADR-0094.
+2. When the ABI changes, update the mod author skill in the same change.
+3. Delete this file once the build steps have their own threads.

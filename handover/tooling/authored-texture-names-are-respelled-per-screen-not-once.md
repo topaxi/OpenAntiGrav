@@ -45,8 +45,8 @@ already names.
 
 ## Next Steps
 
-1. One `resolve_texture(archives, authored_name, title)` beside `vita_texture_name`, with the respell rules
-   as `Title` data (ADR-0058), and its unit tests.
+1. `Archives::resolve_texture` / `read_texture` try the name as written, then the platform's spelling
+   (`oag_assets::texture_name`); the per-title `.mip` respells are not covered by it.
 2. The campaign and end-screen loaders collect `image.src` from the screen's own widgets and load those
    through it; delete `HEX_TEXTURES` (both), `OTHER_TEXTURES`, `EXTRA_TEXTURES` where the XML covers them.
 3. Prove no picture changes: the HD campaign, cell, grid and end-race compare pairs and the Pulse campaign

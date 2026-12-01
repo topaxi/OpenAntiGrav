@@ -585,18 +585,6 @@ TITLE entry rather than showing them under 2048 - see
   pass searched for a vertex-declaration/attribute source tag near
   `System/Render/Model.cpp` and found only a texture-mipmap function at its
   one located caller, not vertex setup.
-- ~~**The pixel format almost every 2048 texture is stored in is not
-  decoded.**~~ Closed 2026-08-27 - `oag_texture::pvrtc`, confidence 92, see
-  the section above. ~~What is *not* closed in that module: `UBC1`, `UBC3`
-  and the two uncompressed format bytes~~ - also closed, 2026-09-16:
-  `UBC1`/`UBC3` reuse `UBC2`'s twiddled block walk (confidence 88, no HD
-  twin exists for either so a picture check carries it - see
-  `docs/formats/gxt.md`), and the second uncompressed byte, `U8U8U8`
-  (`0x98`, 13 files, confidence 70 - its channel order is unconfirmable,
-  every shipped file being pure grayscale). Every format byte the corpus
-  carries decodes now, 9,910/9,910. PVRTC-II's
-  local-palette and punch-through modes are reached by no shipped texel
-  ([gxt.md](../../docs/formats/gxt.md), "Two modes no shipped texel reaches").
 - `normal`'s own type nibble is closed: two failed passes (HD's packed word,
   both byte orders; a reordered-fields-plus-derived-z scheme that looked
   confirmed on two hand-picked examples until checked at scale) were followed
@@ -638,10 +626,6 @@ TITLE entry rather than showing them under 2048 - see
 
 - **Engine trail and flare (read 2026-10-05, [2048-status.md](../../docs/formats/2048-status.md#engine-trail-and-flare---2026-10-05)).** Still open: the v1.04 patch archives are never opened by `oag_2048::open`, so the 24 patched flares are not the ones drawn (2048's own v1.04 changelog says only "Various Bug Fixes"; the 3D audio and VR patch is Omega's 1.04, see 2048-status.md); the flame's Vita `.gxp` rim/noise terms are unread; the ribbon, sprite flare and boost reveal are HD's laws, unmeasured on 2048; Omega's 69 flare models are wired since 2026-10-16 on the same laws ([omega-status.md](../../docs/formats/omega-status.md#engine-trail-and-flare-2026-10-16-omega-exhaust)).
 
-1. ~~Nail the `WO Track` tail layout~~ - done, see above. The HD pairing beat
-   the planned statistical sweep outright: a sweep could only have said "this
-   offset is track-width-shaped", where the pairing gives per-field ground
-   truth per point.
 2. ~~`RcsModel_Load`'s sections~~ - done, see above. What is left inside a 2048
    vertex is the **normal, the tangent and the texture coordinates**, plus the
    material and texture binding, which together are the difference between a
@@ -650,14 +634,6 @@ TITLE entry rather than showing them under 2048 - see
    this starts from a known field boundary rather than cold. HD's own reading
    ([rcsmodel.md](../../docs/formats/rcsmodel.md)) placed the same fields in a
    different container and is worth reading first.
-4. ~~The wiring~~ - done, see "The wiring is in" above. What it revealed is
-   that **the k-d tree, not the `.rcsmodel`, is what stands between here and a
-   flyable race**: a craft with no hull is an honest half-picture, a craft with
-   no ground is not a race at all. So step 2's two halves are no longer equal
-   in priority - `KdTreeMeshShape.cpp`'s trailer first, `RcsModel_Load`'s three
-   sections after it.
-5. ~~Section B's vertex declaration~~ - found 2026-08-27, offsets
-   cross-checked, see "What is left" above.
 6. ~~`normal`'s encoding~~ - cracked the same session, see "Open" above:
    three signed bytes, `byte/127.0`, x/y/z in file order, 4th byte padding.
    Implemented in `oag_rcs::rcsmodel::psp2::unpack_normal` and wired into

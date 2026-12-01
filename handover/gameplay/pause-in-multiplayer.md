@@ -23,11 +23,6 @@ up in [`docs/rendering/split-screen.md`](../../docs/rendering/split-screen.md),
 
 Landed 2026-10-14 (`pause-timeout`, all chosen, not measured):
 
-- ~~**A resume countdown**~~: `3`, `2`, `1`, `GO` for 3 s in a race with more than
-  one person, the race frozen through it (hash test), Start during it re-pauses.
-  Multiplayer only, the maintainer's decision (2026-10-14): single-player
-  resume stays instant, not an open question.
-
 ## Open: the local rule's edges
 
 - ~~The countdown on the four titles with no art~~: landed 2026-10-14 as text in the

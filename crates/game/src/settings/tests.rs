@@ -1221,6 +1221,14 @@ fn a_retired_own_rockets_key_loads_and_is_dropped() {
     assert!(!after.contains("own_rockets"), "{after}");
 }
 
+/// `graphics.trail_hits` too (the trail-hit sparks are the Trail Hit Sparks mod).
+#[test]
+fn a_retired_trail_hits_key_loads_and_is_dropped() {
+    let (loaded, after) = load_text("[graphics]\ntrail_hits = true\nanisotropy = \"2x\"\n");
+    assert_eq!(loaded.graphics.anisotropy, Anisotropy::X2);
+    assert!(!after.contains("trail_hits"), "{after}");
+}
+
 /// The wrong type is as unparsable as the wrong spelling.
 #[test]
 fn a_value_of_the_wrong_type_falls_back_alone() {

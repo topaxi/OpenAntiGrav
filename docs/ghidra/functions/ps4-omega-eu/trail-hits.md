@@ -81,9 +81,10 @@ not show. Both of those aliases were followed: the first only feeds the
 creation write and the second is the spawn loop's own clear. Nothing was run
 live (shadPS4 has no memory readout).
 
-**This project's wiring.** Omega's race plays the burst only with
-`graphics.trail_hits` on, from Omega's own `WO_TRAIL_HITSHIP`
-(`oag_title::Effects::trail_hits_native`).
+**This project's wiring.** Our Omega race never plays Omega's own `WO_TRAIL_HITSHIP`
+(`oag_title::Effects::trail_hits_native`). A mod that takes `trail-hitship` or
+`trail-hitship-red` over plays on it; the official `oag.trail-hits` does not claim Omega
+(`docs/formats/pulse-absent-effects.md`, "Trail hits as a mod").
 
 ## Names applied
 

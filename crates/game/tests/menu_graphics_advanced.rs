@@ -41,7 +41,6 @@ fn rows(definition: &Definition, id: &str) -> Vec<String> {
 fn advanced(
     pulse_like: bool,
     weather: bool,
-    trail_hits: bool,
     encoded: bool,
     materials: bool,
     glass_target: bool,
@@ -91,9 +90,6 @@ fn advanced(
     if pulse_like {
         rows.push("graphics.boost_zoom");
     }
-    if trail_hits {
-        rows.push("graphics.trail_hits");
-    }
     if wingtip {
         rows.push("graphics.wingtip_contrails");
         // OWN SHIELD is on the same pair: the titles whose shield is not HD's.
@@ -108,7 +104,6 @@ fn the_graphics_page_keeps_the_original_and_performance_rows_and_opens_advanced(
     for title in [oag_pulse::TITLE, oag_pure::TITLE, oag_hd::TITLE] {
         let mut definition = built_in();
         definition.drop_unavailable_boost_zoom(title);
-        definition.drop_unavailable_trail_hits(title);
         definition.drop_unavailable_scene_precision(title);
         definition.drop_unavailable_circuit_lighting(title);
         definition.drop_unavailable_reflection_resolution(title);
@@ -124,17 +119,15 @@ fn the_graphics_page_keeps_the_original_and_performance_rows_and_opens_advanced(
 
 #[test]
 fn advanced_holds_the_look_extras_and_the_mixed_rows_in_order() {
-    // TRAIL HITS stays on every title whose original never shows the burst: all but HD.
-    for (title, pulse_like, trail_hits) in [
-        (oag_pulse::TITLE, true, true),
-        (oag_pure::TITLE, true, true),
-        (oag_hd::TITLE, false, false),
-        (oag_omega::TITLE, false, true),
-        (oag_2048::TITLE, false, true),
+    for (title, pulse_like) in [
+        (oag_pulse::TITLE, true),
+        (oag_pure::TITLE, true),
+        (oag_hd::TITLE, false),
+        (oag_omega::TITLE, false),
+        (oag_2048::TITLE, false),
     ] {
         let mut definition = built_in();
         definition.drop_unavailable_boost_zoom(title);
-        definition.drop_unavailable_trail_hits(title);
         definition.drop_unavailable_scene_precision(title);
         definition.drop_unavailable_circuit_lighting(title);
         definition.drop_unavailable_reflection_resolution(title);
@@ -149,7 +142,6 @@ fn advanced_holds_the_look_extras_and_the_mixed_rows_in_order() {
             advanced(
                 pulse_like,
                 title.weather.is_played(),
-                trail_hits,
                 title.looks.blends_encoded.applies_everywhere(),
                 title.looks.material_render_state.applies_everywhere(),
                 title.looks.screen_space_target.applies_everywhere(),

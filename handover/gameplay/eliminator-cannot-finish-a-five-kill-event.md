@@ -74,8 +74,6 @@ plus the respawn-keeps-its-place test).
 
 ## Next Steps
 
-1. ~~Credit beam, Cannon and Quake kills~~ done 2026-10-02.
-1b. ~~Leech Beam outlived a kill and drained the respawned craft~~ fixed 2026-10-02 (sweep after: 24 of 24 finish, 63 to 245 s, median 147 s, was 118 s; the tail comes from the beam no longer being OP): `Beam::link_broken` now requires both craft in `CraftState::Racing` (the original's `Ship_State == 1` pair); a broken link never re-forms.
 2. ~~Wall deaths~~ done 2026-10-03: 1 of 393 deaths; not a lever.
 
    Per-step times (parked player, `16_Track`, six game-minutes):
@@ -85,14 +83,6 @@ plus the respawn-keeps-its-place test).
    - step 2 prototypes, seeds 1 to 240, not shipped: off 117 s (13 to 225), the original's
      mode-8 rule 112 s (13 to 239), plus a chosen 10 s absorb 115 s (13 to 223);
    - steps 1 and 3: no code change.
-4. ~~A held-Turbo chase~~ closed 2026-10-03: the Eliminator table authors no Turbo.
-4b. ~~Steer the AI for weapon pads~~ done 2026-10-03: empty-slot opponents only, median 117 to
-   108 s over 240 seeds. Per-step times (parked player, `16_Track`, seeds 1 to 240): off 117 s
-   (13 to 225); empty slot 108 s (17 to 232), shipped; every craft 107 s (17 to 200), not
-   shipped (within noise of empty slot, more wall contact).
-5. ~~Port the fire half of `WeaponAi_DecideFireOrAbsorb`~~ done 2026-10-03: median 108 -> 75 s
-   over seeds 1 to 240 (per-step: old rule 108 s, 17 to 232; original's law 75 s, 17 to 154,
-   shipped; the same law decided four times a second 93 s, 25 to 167, not shipped).
 5b. Live-count the decision cadence: PPSSPP, a Single Race, hits on `0x088518b4` for one
    opponent against frames. Settles the 75 s against 93 s question above.
 5c. Read `+0x44` live (PPSSPP, any race with opponents): if the heap holds non-zero there, the

@@ -13,13 +13,6 @@ summary: "HD rear low-pass wired under `original` (one-pole, per-tick smoothing 
 [audio-3d.md](../../docs/ghidra/functions/ps4-omega-eu/audio-3d.md), "The rear low-pass" and "Wired on HD", which also records the
 measured effect on HD's real voices (a trim, not a thinned mix). Pulse, Pure and Omega stay bit-identical or off; 2048 is not wired.
 
-## What landed
-
-- ~~Data, not a const~~: `Title::rear_occlusion` (HD `Stereo`, `None` elsewhere), the value from `GlobalAudioConfig.xml` through
-  `oag_tables::audio_config` and `hd_mix::Maps`; both on-disc copies (`DATA00`, `DATA01`) carry 14,000; no HD extras pack is under `data/dlc`, so none beyond the disc was checked.
-- ~~The law and the mixer branch~~: `Mixer::set_rear_occlusion`, `spatial::rear_occlusion_cutoff`; the Pulse path is the existing
-  `original_ignores_where_a_voice_is_along_the_forward_axis` and `without_the_law_original_stays_bit_identical_front_and_back`.
-
 ## Open
 
 - **2048.** Same law at 10,000 Hz, but one voice kind's filter setter is an empty stub and the other reaches `FUN_8134bde4`'s flags,

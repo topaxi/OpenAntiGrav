@@ -14,10 +14,6 @@ original's luma ring, read".
 
 ## Open
 
-- **Settled by `omega-luma-read` (native port, eight boots, ring read through `/proc/<pid>/mem`):** the original's whole-frame scene luma
-  (`LAvg`, settled at the grab) is Sebenco 0.2290/0.2299, Moa 0.4720/0.4740, Modesto 0.4197/0.4299, Amphiseum 0.1324/0.1325 against ours'
-  0.1756, 0.3851, 0.2621, 0.1333: ratios 1.30, 1.23, 1.60 to 1.64, 0.99. `E` equals ours on Sebenco, Moa and Amphiseum (pinned) and is
-  0.60 against ours' 0.868 on Modesto. Neither "equal" nor "1.6 times" holds across the four.
 - Inverting the original's frames with its own `E`, `t1` and curve puts the excess in surfaces: Sebenco sky and far building about 2.3 to
   2.5 times ours, floor and wall 1.1 to 1.4; Modesto 1.4 to 2.2 everywhere (sky most); Moa sky and floor 1.0, stands 1.4, stripe road 1.6;
   Amphiseum ceiling and stands 0.67 to 0.73 (ours brighter). Bloom inflates the bright rows (ours draws it on Modesto, Moa and Amphiseum, none on Sebenco; the original's adds 3.5 grey there, below), saturation deflates them.
@@ -40,10 +36,6 @@ original's luma ring, read".
    (`scripts/wipeout-pc-bloom-knockout.py`, `scripts/omega-bloom-knockout-effect.py`) gives the acceptance numbers for any circuit; the `E` write (`cL`) answers late and
    contaminates later grabs, `highthr` wedges the port: do not use them.
 
-1. **DONE 2026-11-20 (`omega-sky-program`)**: the sky dome is `SkyBrightness * texture` and is wired for Omega
-   (`Looks::sky_brightness`; [`omega-status.md`](../../docs/formats/omega-status.md), "The sky dome's pixel program"). Sky-only pixels,
-   ours minus theirs: Moa -36.4 to -2.3, Sebenco -36.8 to -12.8; Modesto -14.5 to +23.1 (+0.2 with `E` pinned to the original's 0.6).
-   Fog's curve is read off `RT_snow1`'s vertex program and is ours'.
 2. **DONE 2026-11-20 (`omega-snow-program`)**: the Sebenco mountain (`RT_snow1`, 84,203 triangles) is drawn by its own program, the vertex-lit
    permutation `@0xaa24` (`NOVAColor`, no lightmap, no shadow map): a drift-plus-detail normal, `F * FresnelStrength * FresnelColour * VertexColour2 * tex * D`
    with a diffuse wrap of 2.62, and a sun lobe ([`omega-status.md`](../../docs/formats/omega-status.md), "The snow program"). Box `1100,40,300,160`

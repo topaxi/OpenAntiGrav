@@ -34,17 +34,6 @@ section below).
 
 ### Worth a lane now (ranked, highest first)
 
-1. ~~**`sprite_draw` is copied byte for byte between two ui-screens files.**~~
-   **Landed (dedupe-ui-screens).** One definition, `oag_ui::screen::Image::sprite_draw`
-   (`crates/ui/src/screen/widgets.rs`, next to `Fill::draw`); the campaign and
-   endrace copies are gone and every call site (campaign, endrace, track
-   panel, HD medal crop) calls the method. No re-export. Covered by a new
-   `oag-ui` test (`screen::tests::sprite_draw_samples_a_sub_rect_and_tiles_past_the_placed_rect`)
-   plus the screens' existing tests (campaign draw/HD medal, endrace draw,
-   track panel `TiledSprite`) and the disc-backed `track_panel`,
-   `hd_endrace` and `selection_screens` ground truths. jscpd no longer
-   reports the 35-line pair.
-
 2. ~~**Cutout and transparent draw loop is copied in four places.**~~
    **Landed** (branch `dedupe-gpu-mesh`). One definition,
    `oag_mesh::mesh_render::draw_cutout_then_transparent`

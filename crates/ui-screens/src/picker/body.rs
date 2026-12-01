@@ -98,12 +98,13 @@ pub(super) fn body(
                 };
                 fraction = Rating::fraction(*value);
             }
+            Some("up arrow" | "down arrow") if picker.is_locked() => color[3] *= DIM_ALPHA,
             Some("skin left arrow" | "skin right arrow") => {
                 if variants == 0 || picker.fixed_livery() {
                     continue;
                 }
                 if variants < 2 {
-                    color[3] *= SINGLE_LIVERY_ARROW_ALPHA;
+                    color[3] *= DIM_ALPHA;
                 }
             }
             _ => {}
@@ -231,10 +232,11 @@ pub(super) fn body(
         {
             continue;
         }
-        out.push(fade(
-            text_draw(text, &content, layout),
-            fade_in(text.transition, picker.seconds()),
-        ));
+        let mut alpha = fade_in(text.transition, picker.seconds());
+        if name == "honey" && picker.is_locked() {
+            alpha *= DIM_ALPHA;
+        }
+        out.push(fade(text_draw(text, &content, layout), alpha));
         let value = text.glow_stamp(picker.text_seconds());
         if value > 0 {
             out.push(Draw::GlowText { value });
@@ -280,27 +282,15 @@ pub(super) fn body(
                 .map(draw_fill),
         );
     }
-    // A seat that has confirmed on the shared split screen says so under its
-    // craft, in the colour of the stat labels.
-    if picker.is_locked() && !layout.ready.is_empty() {
-        out.push(Draw::Text {
-            x: layout.preview[0] + layout.preview[2] / 2.0,
-            y: layout.preview[1] + layout.preview[3] - 18.0 * layout.scale[1],
-            scale: layout.name_scale,
-            color: [0.2, 0.68, 0.76, 1.0],
-            border: None,
-            align: Align::Centre,
-            text: layout.ready.clone(),
-            wrap_width: None,
-        });
-    }
     out
 }
 
-/// The alpha of the `skin` arrows when the team has one livery: the original sets all four vertex
-/// colours of both to `0x1fffffff` (PSP `0x088ea08c`; the PS2 halves it to 15 of 128). See
-/// `docs/ghidra/functions/psp-pulse-usa/race-box-screens.md`.
-const SINGLE_LIVERY_ARROW_ALPHA: f32 = 0x1f as f32 / 255.0;
+/// The original's dimmed widget, vertex colour `0x1fffffff` (the PS2 halves it to 15 of 128):
+/// the `skin` arrows when the team has one livery
+/// (`docs/ghidra/functions/psp-pulse-usa/race-box-screens.md`), and the up and down arrows and
+/// counter of a confirmed half of the shared page (`docs/ui/selection-screens.md`, "A confirmed
+/// half").
+const DIM_ALPHA: f32 = 0x1f as f32 / 255.0;
 
 /// The loyalty bar's drawn width in pixels, `FEScreen_SetStatBar`'s own
 /// `(scale * min(value, max)) / max` in integer arithmetic with `scale` 150

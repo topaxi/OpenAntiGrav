@@ -553,6 +553,9 @@ In short:
 
 ## Open
 
+- `Pulse_Ready_Go.vex`'s gate byte pair (`hud->view+0x58`/`+0x59`) has no recovered writer
+  ([countdown-widgets.md](../../docs/ghidra/functions/psp-pulse-usa/countdown-widgets.md)): finding the `sw` that writes
+  `hud+0x3c` would identify the struct and settle whether `0x08ab2120` is the same object.
 - ~~**What the Pulse gantry does after `GO`, and what drives it (2026-09-30).**~~
   **Answered 2026-10-04 (`pulse-start-leftovers`), read from `BOOT.BIN` at 85**:
   `RaceManager_Update` (`0x08829778`) holds the gantry mesh's time in a window by the
@@ -591,18 +594,6 @@ In short:
   `<aMode3D>`/`<aModel>` - disabled by the same tag-rename convention `hd-hud.md`
   already documents, not repositioned - so it was never a second data point on
   placement to begin with.
-- ~~Whether `Pulse_Ready_Go.vex`'s 0.983 s material loop needs a gate before it can be
-  drawn~~ **Answered 2026-09-06, sixth pass, with a negative: it is not a digit
-  display (settled, confidence 90), but its actual envelope is code-supplied and
-  that code's own trigger - a byte pair at `hud->view+0x58`/`+0x59` - has no
-  recovered writer.** See the sixth-pass account above and
-  [countdown-widgets.md](../../docs/ghidra/functions/psp-pulse-usa/countdown-widgets.md#readygos-gate-not-a-digit-sync-problem-but-a-genuinely-unrecovered-one).
-  **What would close this for good, if anyone returns to it**: find the `sw` that
-  writes `hud+0x3c` (`hud->view`) in the first place - `Hud_BindWidgets` was checked
-  directly and does neither - which would both identify the struct `lock-sight.md`
-  has carried at confidence 50 for its own reasons and settle whether `0x08ab2120` is
-  or is not the same object, on hard evidence rather than the size argument this pass
-  used.
 - **`CountdownTime`/`ReadyText`/`GoText` have no direct code xref** - consistent
   with a hash-resolved HUD-XML attribute rather than a literal string a function
   loads, but not traced to the hash lookup itself, so this is an inference from the
@@ -907,7 +898,3 @@ three names (`RaceMode_UpdateCountdown` 80, `Sound_PlayNamedInSlot` 75,
    "pressed near green" timestamp.
 9. Identify the ~19-entry mode-class value `Ship_SetState` state 7 reads
    (`0x08aae7e3` / global`+0xb8`) and `FUN_0003c7b0`.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-**The gantry-placement blocker's own reframed next step is resolved, with a negative-for-placement result: `Billboard_ConstructResource_q`'s type search at `param_1+0x40` finds `321Go_StartFinish.vex`'s own authored `Camera` node (class id `0xf7`, confirmed against this project's ground-truthed Maya class-ID table and a `Vex_RegisterClass` call site), not a generic placement mount point.** This retires the prior pass's leading candidate rather than confirming it - a Camera node is a poor fit for carrying a circuit's own gantry coordinates. Five functions renamed (`Camera_GetTypeId`/`Construct`/`AttachChild`, `Camera_RegisterClass`, `GridCamera_RegisterClass`), and a wrong-turn Transform/Locator reading this same pass first reached for is retracted in the doc rather than left standing. **Superseded the same day (thread audit note, 2026-09-10): a ninth pass, still 2026-09-06, found the gantry's actual mount and it is placed, drawn and playing the countdown** - `crates/render/src/gantry.rs`, `crates/render/tests/gantry_mount_ground_truth.rs`, [`../../docs/rendering/start-gantry.md`](../../docs/rendering/start-gantry.md) - so the live-breakpoint next step above was never needed. Full account in `../../docs/ghidra/functions/psp-pulse-usa/billboards.md`. Unrelated to this pass: `ReadyGo`'s own gate is closed, negative (see prior entry, still standing) - `Hud_UpdateCountdownFade` gives it a real code-supplied fade envelope gated on a byte pair with no recovered writer, so it stays undrawn rather than shown without its envelope

@@ -36,12 +36,6 @@ per-slot heading, landed; the write-up and every measurement are in
   one control point from it, under 0.1 unit), `25_Track` reversed (its node is 25.9 units under
   the nearest sample, so the node-anchored grid stays there, what the original does was not
   captured), the PS2/Pure/HD layouts (unread, unported), and the EU PSP build (not compared).
-- ~~**Three more state-0 terms**~~ **Tried on top of the boost, none pays, none ported**
-  (2026-10-01): forced airbrakes with the brake held at zero leave the pose at GO and
-  every launch speed unchanged to three decimals; roll damping `-5` and the `rebound`
-  base `1.0` move the pose by 0.002 to 0.004 units either way. The earlier 75.8 against
-  99.8 loss was the brake ramping on the grid and not being zeroed at release. See
-  [launch-boost.md](../../docs/physics/launch-boost.md#the-three-other-state-0-terms-tried-and-left-out).
 - **The AI board moved**: `04_Track` RAPIER `CleanLap` to `Died` (one death at tick
   17714 of 18000 after four clean laps). Regenerated, not tuned; worth a look when
   the AI lane next touches that row.

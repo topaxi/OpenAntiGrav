@@ -44,11 +44,6 @@ claimed "5 bits is where the field closes" outright and was wrong - caught
 by following each dominant group to its own children rather than trusting a
 monotone coverage statistic; see `gxp.md`'s own note on the trap.)
 
-The working notes from the session that did it - the derivation route and the
-four things that were wrong on the way - are in
-[`gxp-decoder-scratch.md`](gxp-decoder-scratch.md) beside this file. Delete
-both together.
-
 ## Open
 
 - ~~**The USSE instruction stream.**~~ **Read 2026-10-27**, see the top. `ldst` (288 words) and `sop2m` (28) in 100 programs are refused by name; `tst`'s sign/zero fields and `branch`'s offset unit are raw. Older text: both programs' extents close on their own
@@ -86,11 +81,6 @@ both together.
   parsed. Parsing it, or reading the ARM `MOVW`/`MOVT` pairs that materialise
   the two addresses in the registration code, is the way to a real binding.
   Untried.
-- ~~**The literal record.**~~ Resolved 2026-10-27 (word index plus value bits, f32 or f16 pair by use; gxp.md). An 8-byte record read as `(u32 index, 4 raw bytes)`
-  with the bytes being `f32` in vertex programs and a pair of `f16` in
-  fragment ones - on three records read by hand. Confidence 45, so the tool
-  exposes a count and a span and no values. `0x3dc6` (log2 e) and `0x3c00`
-  (1.0) sitting next to a fog term in `cf_alpha4glow` is the suggestive case.
 - **Eight header words carry non-constant values and have no recovered
   meaning**: `+0x2c`, `+0x30`, `+0x38`, `+0x5c`, `+0x64`, `+0x68`, `+0x98`,
   `+0xa8`. `+0x64` correlates with a value inside the container records on the
@@ -111,11 +101,6 @@ both together.
    draws for a ship shadow. The container half already narrowed it: it binds
    no parameter whose name contains "shadow", so whatever it does it does not
    sample a named shadow texture.
-3. **Fold `shadowMap` into `docs/rendering/shadows.md`'s 2048 section.** It is
-   a **single-channel sampler at unit 3 on 1,799 programs**, beside `lightmap`
-   (4,467) and `occlusionMap` (1,895) - so the *track* shadow is a one-channel
-   texture sampled per pixel, not a projected depth map, which is a firmer
-   statement than that page currently makes and one it can act on.
 4. **Parse the SCE relocation segment** if the name binding matters. It would
    also serve `handover/tooling/2048s-vita-eboots-are-imported-re-not-started.md`,
    which has the same problem from the Ghidra side.
@@ -142,7 +127,3 @@ both together.
   nothing here for exactly the reason
   `crates/vex/tests/shadow_occluder_ground_truth.rs` says it proves
   nothing there.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-**97,899 of 97,899 Vita shader containers decode** over 22,056 files, header through the named parameter table ([gxp.md](../../docs/formats/gxp.md), `oag_rcs::gxp`), which unblocks the 2048 half of the shadow plan: `shadowMap` is a **single-channel sampler** at unit 3 beside `lightmap`, so the track shadow is a one-channel texture and not a projected depth map. **2026-09-04**: `scripts/vita-gxp.py opcodes` swept both regions' full corpus (323,937 programs, 19.3M instructions) and found the op1 field is a **variable-width prefix**, not a fixed one - 8 of 9 dominant 5-bit groups close cleanly but the largest (10.1% of primary instructions) keeps splitting past 8 bits - plus a corpus-wide (247,049 of 247,049) secondary-code end bit at bit 50, holding even excluding single-instruction blocks. Checked against Vita3K's own GPL-licensed USSE decoder as an oracle only, never transcribed, per this project's license bar. (A same-day advisor check caught a first-pass overclaim that 5 bits closed the field outright - a monotone coverage statistic hid a real 2:1 split; corrected before landing.) Still open: no opcode is *named* - the field's position is found, its meaning is not - and which of `eboot.elf`'s 67 programs carries which `_vp`/`_fp` name (counts and the 32/35 split match, the ordinal correspondence breaks around the twentieth, and the SCE relocation segment that would settle it is unparsed)

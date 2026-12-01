@@ -138,7 +138,6 @@ OAG_WINDOW_LAYOUT_HORIZONTAL = { text = "HORIZONTAL", human = false }
 OAG_WINDOW_LAYOUT_VERTICAL = { text = "VERTIKAL", human = false }
 OAG_WINDOW_LAYOUT_WINDOWED = { text = "IM FENSTER", human = false }
 OAG_WINDOW_LAYOUT_FULLSCREEN = { text = "VOLLBILD", human = false }
-OAG_PICK_READY = { text = "BEREIT", human = false }
 OAG_MENU_RECORDS = { text = "REKORDE", human = false }
 OAG_MENU_RECORDS_SUBTITLE = { text = "Deine Bestzeiten und Punktestände nach Strecke und Tempoklasse", human = false }
 OAG_MENU_OPTIONS = { text = "OPTIONEN", human = false }
@@ -220,7 +219,6 @@ OAG_GRAPHICS_CAMERA_VIEW = { text = "KAMERAANSICHT", human = false }
 OAG_GRAPHICS_FIELD_OF_VIEW = { text = "SICHTFELD", human = false }
 OAG_GRAPHICS_BOOST_FOV_KICK = { text = "SICHTFELD-RUCK BEI BOOST", human = false }
 OAG_GRAPHICS_BOOST_ZOOM = { text = "BOOST-ZOOM", human = false }
-OAG_GRAPHICS_TRAIL_HITS = { text = "TREFFER IN SPUR", human = false }
 OAG_GRAPHICS_WINGTIP_CONTRAILS = { text = "KONDENSSTREIFEN", human = false }
 OAG_GRAPHICS_OWN_SHIELD = { text = "EIGENER SCHILD", human = false }
 OAG_GRAPHICS_CPU_GOVERNOR = { text = "CPU-REGLER", human = false }

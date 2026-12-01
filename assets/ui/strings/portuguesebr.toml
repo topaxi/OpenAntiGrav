@@ -144,7 +144,6 @@ OAG_WINDOW_LAYOUT_HORIZONTAL = { text = "HORIZONTAL", human = false }
 OAG_WINDOW_LAYOUT_VERTICAL = { text = "VERTICAL", human = false }
 OAG_WINDOW_LAYOUT_WINDOWED = { text = "EM JANELA", human = false }
 OAG_WINDOW_LAYOUT_FULLSCREEN = { text = "TELA CHEIA", human = false }
-OAG_PICK_READY = { text = "PRONTO", human = false }
 OAG_MENU_RECORDS = { text = "RECORDES", human = false }
 OAG_MENU_RECORDS_SUBTITLE = { text = "Seus melhores tempos e pontuações, por pista e classe", human = false }
 OAG_MENU_OPTIONS = { text = "OPÇÕES", human = false }
@@ -226,7 +225,6 @@ OAG_GRAPHICS_CAMERA_VIEW = { text = "VISÃO DA CÂMERA", human = false }
 OAG_GRAPHICS_FIELD_OF_VIEW = { text = "CAMPO DE VISÃO", human = false }
 OAG_GRAPHICS_BOOST_FOV_KICK = { text = "IMPULSO DO CAMPO DE VISÃO NO TURBO", human = false }
 OAG_GRAPHICS_BOOST_ZOOM = { text = "ZOOM DO TURBO", human = false }
-OAG_GRAPHICS_TRAIL_HITS = { text = "ACERTOS NO RASTRO", human = false }
 OAG_GRAPHICS_WINGTIP_CONTRAILS = { text = "RASTROS DAS ASAS", human = false }
 OAG_GRAPHICS_OWN_SHIELD = { text = "ESCUDO PRÓPRIO", human = false }
 OAG_GRAPHICS_CPU_GOVERNOR = { text = "REGULADOR DE CPU", human = false }

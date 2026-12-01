@@ -63,6 +63,10 @@ const MAX_SCA_OP: u8 = 0x14;
 const SOURCE_INPUT: u32 = 2;
 /// Source register file: a temporary, `R[n]`.
 const SOURCE_TEMPORARY: u32 = 1;
+/// Source register file: a constant, `c[n]`.
+const SOURCE_CONSTANT: u32 = 3;
+/// The vector opcode `ADD`.
+const VEC_ADD: u8 = 0x03;
 /// The vector opcode `MOV`.
 const VEC_MOV: u8 = 0x01;
 /// The negate bit of a 17-bit source field.
@@ -125,6 +129,50 @@ impl Instruction {
         ((source >> 14) & 3) as usize
     }
 
+    /// Whether the vector half writes exactly one lane of a texture
+    /// coordinate, and reads vertex input `slot` where it reads an input.
+    fn writes_one_texcoord_lane(&self, slot: u32) -> bool {
+        self.dest_is_output
+            && self.dest >= FIRST_TEXCOORD_DEST
+            && u32::from(self.input) == slot
+            && self.write_mask.count_ones() == 1
+    }
+
+    /// The written lane (`0` = `x`) of a one-lane write mask.
+    fn write_lane(&self) -> usize {
+        self.write_mask.leading_zeros() as usize - 4
+    }
+
+    /// The two source fields at `slots` as `(input, constant)`, the input
+    /// source not negated; `None` unless they are one of each.
+    fn input_and_constant(&self, slots: [usize; 2]) -> Option<(u32, u32)> {
+        let [a, b] = slots.map(|n| self.sources[n]);
+        let (input, constant) = match (a & 3, b & 3) {
+            (SOURCE_INPUT, SOURCE_CONSTANT) => (a, b),
+            (SOURCE_CONSTANT, SOURCE_INPUT) => (b, a),
+            _ => return None,
+        };
+        (input & SOURCE_NEGATE == 0).then_some((input, constant))
+    }
+
+    /// `ADD o[TC n].lane, v[slot].from, +/-c[clock]`.
+    fn clock_add(&self, clock: u32, slot: u32) -> Option<ClockRate> {
+        if self.constant != clock || !self.writes_one_texcoord_lane(slot) {
+            return None;
+        }
+        let (input, constant) = self.input_and_constant([0, 2])?;
+        Some(ClockRate {
+            texcoord: self.dest - FIRST_TEXCOORD_DEST,
+            lane: self.write_lane(),
+            from: Instruction::source_lane(input),
+            rate: if constant & SOURCE_NEGATE == 0 {
+                1.0
+            } else {
+                -1.0
+            },
+        })
+    }
+
     /// Whether any source this opcode reads is vertex input `slot`, negated.
     fn negates_input(&self, slot: u32) -> bool {
         self.vec_op != 0
@@ -177,6 +225,19 @@ pub struct Program {
     /// `show_vp_literals`, read off eight `RadioHead`/`FEBackgroundAnim`
     /// blocks there and `nr_twinblend`'s `c[207] = (0, 1.875, 0, 0)` here).
     pub literals: Vec<(u32, [f32; 4])>,
+}
+
+/// What [`Program::literal_product`] reads: `o[TC n].lane = factor * v[k].from`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LiteralProduct {
+    /// The output interpolator, `0` for `o[TC0]`.
+    pub texcoord: u32,
+    /// The lane of that interpolator written (`0` = `x`).
+    pub lane: usize,
+    /// The attribute lane multiplied (`1` = `.y`).
+    pub from: usize,
+    /// The block's own literal.
+    pub factor: f32,
 }
 
 /// What [`Program::clock_rate`] reads: `o[TC n].lane = rate * time + v[k].from`.
@@ -279,22 +340,28 @@ impl Program {
             .map(|&(_, slot)| slot)
     }
 
-    /// The clock scroll this program writes from attribute `attribute`:
-    /// `MAD o[TC n].lane, R.l, c[clock], v[k].from` (either order of the first
-    /// two sources), where the temporary's lane was last written by a `MOV`
-    /// from one of the block's own [`Self::literals`]. `clock` is the `c[]`
-    /// number the vertex block's parameter table gives the engine's `time`
-    /// (its `vreg` less 256).
+    /// The clock scroll this program writes from attribute `attribute`, in
+    /// either of two shapes. `clock` is the `c[]` number the vertex block's
+    /// parameter table gives the engine's `time` (its `vreg` less 256).
     ///
-    /// `None` when no instruction has that shape, or the multiplier is not a
-    /// literal this block carries: a rate that is a material parameter, or
-    /// computed, is not read here.
+    /// - `MAD o[TC n].lane, R.l, c[clock], v[k].from` (either order of the
+    ///   first two sources), where the temporary's lane was last written by a
+    ///   `MOV` from one of the block's own [`Self::literals`], which is the
+    ///   rate.
+    /// - `ADD o[TC n].lane, v[k].from, c[clock]` (either order), the clock
+    ///   added as it is: a rate of 1, or -1 where the clock is negated.
+    ///
+    /// `None` when no instruction has either shape, or the multiplier of the
+    /// first is not a literal this block carries: a rate that is a material
+    /// parameter, or computed, is not read here.
     #[must_use]
     pub fn clock_rate(&self, clock: u32, attribute: u32) -> Option<ClockRate> {
         const VEC_MAD: u8 = 0x04;
-        const SOURCE_CONSTANT: u32 = 3;
         let slot = self.attribute_slot(attribute)?;
         self.instructions.iter().enumerate().find_map(|(n, i)| {
+            if i.vec_op == VEC_ADD {
+                return i.clock_add(clock, slot);
+            }
             if i.vec_op != VEC_MAD
                 || !i.dest_is_output
                 || i.dest < FIRST_TEXCOORD_DEST
@@ -333,6 +400,28 @@ impl Program {
                 lane: i.write_mask.leading_zeros() as usize - 4,
                 from: Instruction::source_lane(i.sources[2]),
                 rate: value[Instruction::source_lane(source)],
+            })
+        })
+    }
+
+    /// `MUL o[TC n].lane, v[k].from, c[literal]` (either order) on attribute
+    /// `attribute`: the interpolator lane one of the block's own
+    /// [`Self::literals`] scales a coordinate into.
+    #[must_use]
+    pub fn literal_product(&self, attribute: u32) -> Option<LiteralProduct> {
+        const VEC_MUL: u8 = 0x02;
+        let slot = self.attribute_slot(attribute)?;
+        self.instructions.iter().find_map(|i| {
+            if i.vec_op != VEC_MUL || !i.writes_one_texcoord_lane(slot) {
+                return None;
+            }
+            let (input, constant) = i.input_and_constant([0, 1])?;
+            let (_, value) = self.literals.iter().find(|(c, _)| *c == i.constant)?;
+            Some(LiteralProduct {
+                texcoord: i.dest - FIRST_TEXCOORD_DEST,
+                lane: i.write_lane(),
+                from: Instruction::source_lane(input),
+                factor: value[Instruction::source_lane(constant)],
             })
         })
     }

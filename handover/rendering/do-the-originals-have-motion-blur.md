@@ -33,13 +33,6 @@ Leads, from strings and docs only, none verified:
 - **Pulse PS2**: [camera.md](../../docs/ghidra/functions/ps2-pulse-eu/camera.md)
   (around line 412) has an unconsumed camera roll angle at `+0x124`, with
   "motion-blur direction" as one guess.
-- ~~**HD/Fury**~~ **Answered 2026-10-08 (`hd-motion-blur`): no motion blur.** No pass of
-  the post chain samples a previous screen buffer or a velocity at rest, at 440 km/h or
-  through a Turbo. What blurs the 529 km/h capture is `FunkLayerZoom`, a boost-start and
-  damage pulse pass, plus the bloom: see
-  [funklayer-zoom.md](../../docs/ghidra/functions/ps3-hdfury-eu/funklayer-zoom.md). The
-  `original` setting value is therefore not offered on HD. The pass itself is ported (2026-10-09)
-  for a pad and a Turbo: its own thread is `hd-zoom-ring-open-triggers.md`.
 - **Omega**: [lightmap-prelit.md](../../docs/ghidra/functions/ps4-omega-eu/lightmap-prelit.md)
   (around line 182) shows a settings registrar naming a `MotionBlur` group
   beside Vignette, DepthOfField and Water. It most likely has one; its keys and

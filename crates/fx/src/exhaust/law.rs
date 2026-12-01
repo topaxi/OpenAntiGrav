@@ -41,7 +41,7 @@ impl TrailLaw {
     /// ([`super::LAYER_WIDTH`]), and summed, since the layers blend additively. Only the hue is
     /// a ribbon's own; its brightness follows the intensity, so this is not a vertex colour. The
     /// PSP's wide deep-blue layer makes it violet; the PS2 leaves that layer out and it is
-    /// pink-magenta (`docs/formats/pulse-absent-effects.md`, "Trail-hit burst colour").
+    /// pink-magenta (`docs/formats/pulse-absent-effects.md`, "The trail's colour").
     #[must_use]
     pub fn ribbon_colour(self, texel: [f32; 3]) -> [f32; 3] {
         let ramps = match self {

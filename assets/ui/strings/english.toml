@@ -188,7 +188,6 @@ OAG_WINDOW_LAYOUT_HORIZONTAL = { text = "HORIZONTAL", human = false }
 OAG_WINDOW_LAYOUT_VERTICAL = { text = "VERTICAL", human = false }
 OAG_WINDOW_LAYOUT_WINDOWED = { text = "WINDOWED", human = false }
 OAG_WINDOW_LAYOUT_FULLSCREEN = { text = "FULLSCREEN", human = false }
-OAG_PICK_READY = { text = "READY", human = false }
 OAG_MENU_RECORDS = { text = "RECORDS", human = false }
 OAG_MENU_RECORDS_SUBTITLE = { text = "Your best times and scores, by track and class", human = false }
 OAG_MENU_OPTIONS = { text = "OPTIONS", human = false }
@@ -299,7 +298,6 @@ OAG_GRAPHICS_CAMERA_VIEW = { text = "CAMERA VIEW", human = false }
 OAG_GRAPHICS_FIELD_OF_VIEW = { text = "FIELD OF VIEW", human = false }
 OAG_GRAPHICS_BOOST_FOV_KICK = { text = "BOOST FOV KICK", human = false }
 OAG_GRAPHICS_BOOST_ZOOM = { text = "BOOST ZOOM", human = false }
-OAG_GRAPHICS_TRAIL_HITS = { text = "TRAIL HITS", human = false }
 OAG_GRAPHICS_WINGTIP_CONTRAILS = { text = "WINGTIP CONTRAILS", human = false }
 OAG_GRAPHICS_OWN_SHIELD = { text = "OWN SHIELD", human = false }
 OAG_GRAPHICS_CPU_GOVERNOR = { text = "CPU GOVERNOR", human = false }

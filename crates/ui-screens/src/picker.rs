@@ -780,13 +780,9 @@ pub struct Layout {
     /// The screen's Help overlay, read off the `Redirect` it authors to it on a face button -
     /// `None` on a layout that authors none ([`help::Help`]).
     pub help: Option<help::Help>,
-    /// What a seat that has confirmed on a split screen's shared Ship Select
-    /// shows under its craft - empty draws nothing. Set by the composition
-    /// root, which owns the string table; see [`Picker::lock`].
-    pub ready: String,
-    /// The scale the team's name and the `READY` line draw at: `1.0`, the menu face as
-    /// authored. A layout borrowed from the PS2 pressing for a smaller grid draws them
-    /// smaller, as its stat rows are ([`borrow`]).
+    /// The scale the team's name draws at: `1.0`, the menu face as authored. A layout
+    /// borrowed from the PS2 pressing for a smaller grid draws it smaller, as its stat
+    /// rows are ([`borrow`]).
     pub name_scale: f32,
     /// How far apart a `<Menu>`'s rows sit, where the title measured it: Pure's
     /// `Main Menu`, chain screens and `Team Selection` all step 18 grid lines
@@ -985,7 +981,6 @@ impl Layout {
             hd: None,
             hd_track: None,
             help: None,
-            ready: String::new(),
             name_scale: 1.0,
             entry_pitch: None,
         })

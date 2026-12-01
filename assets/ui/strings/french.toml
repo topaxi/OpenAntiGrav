@@ -177,7 +177,6 @@ OAG_WINDOW_LAYOUT_HORIZONTAL = { text = "HORIZONTALE", human = false }
 OAG_WINDOW_LAYOUT_VERTICAL = { text = "VERTICALE", human = false }
 OAG_WINDOW_LAYOUT_WINDOWED = { text = "EN FENÊTRE", human = false }
 OAG_WINDOW_LAYOUT_FULLSCREEN = { text = "PLEIN ÉCRAN", human = false }
-OAG_PICK_READY = { text = "PRÊT", human = false }
 OAG_MENU_OPTIONS = { text = "OPTIONS", human = false }
 OAG_MENU_QUIT = { text = "QUITTER", human = false }
 
@@ -508,7 +507,6 @@ ids = [
     "OAG_GRAPHICS_WEATHER",
     "OAG_GRAPHICS_BOOST_FOV_KICK",
     "OAG_GRAPHICS_BOOST_ZOOM",
-    "OAG_GRAPHICS_TRAIL_HITS",
     "OAG_GRAPHICS_WINGTIP_CONTRAILS",
     "OAG_GRAPHICS_OWN_SHIELD",
     "OAG_GRAPHICS_CPU_GOVERNOR",

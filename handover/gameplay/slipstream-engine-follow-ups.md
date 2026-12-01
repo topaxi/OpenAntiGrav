@@ -91,11 +91,6 @@ The engine never names the mod.
    distance reset would fire. Recommended rule for our track format: the author gives the
    island its own spline path that rejoins the circuit, which makes it item 5. An engine
    notion of an off-course stretch is a design question first. Size L if built (30).
-5. ~~**`Distance::Trigger` with a real track file.**~~ Landed:
-   `track_props_ground_truth::a_transit_to_a_trigger_comes_out_where_the_trigger_stands`
-   (Hillside with a trigger pair, a module answering `trigger-enter` with a `transit` to the
-   second; the exit is the course point at the second centre, within 5 units, and the craft
-   comes out on its road).
 
 ## Slipstream mod wired (lane slipstream-mod, 2026-11-03)
 
@@ -166,13 +161,6 @@ are `docs/architecture/wasm-extensions/mod-shaders.md`, "The engine texture". Fo
 
 Open from it, each small:
 
-1. ~~**Omega's particle pool is full of `WO_TRAIL_HITSHIP`**~~ Re-measured 2026-11-09 on
-   Omega EU, `oag.window` on, autopilot from the grid, 480 ticks (a temporary probe on
-   `Stage::claim`, not committed): with `graphics.trail_hits` off (the default since main
-   gated 2048's and Omega's burst) the pool holds the mod's held surface alone, 1 claim in the
-   whole run and 0 `WO_TRAIL_HITSHIP`; with it on, 31 of 32 slots are `WO_TRAIL_HITSHIP` and
-   the 32nd is the held surface (545 claims), so the cap on held slots keeps the surface drawn
-   either way. The burst is a title effect and was not touched.
 2. ~~**A wall between the camera and the portal does not skip the view**~~ Landed: the view is skipped
    where the seat's own visible set leaves out the section of the entrance's spline sample
    (`tests::portal_view::a_portal_behind_a_wall_draws_nothing`, red before: 5 passes for 0;
@@ -311,9 +299,6 @@ right in the smaller hex (the raster itself stays one texel to one pixel; a PNG 
 2. ~~Make `portal-view` route-aware.~~ Landed (exit by trigger). A route-aware entrance, for a firer on a route, is open and small.
 3. Quote `race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round`
    before and after any change that touches racing.
-4. **The next merge of main into this branch will not compile as is.** Main's `give` replay event
-   (`give-outside-tick`, origin/main 373c562d1) stores a single `Weapon::Extension` as index 14
-   (`STORED_WEAPONS` in `crates/raceplay/src/replay/events.rs`); here a mod adds more than one pickup
-   (`Weapon::Extension(kind)`, hashed as `u8::MAX - kind.index()`). Resolve it by storing
-   `Extension(k)` as `14 + k.index()` (the event's `u8` payload holds it), extend the event's unit test
-   to more than one kind, and update `docs/formats/replay-file.md` (v1 in place).
+4. A `give` replay event can name only the first mod pickup (`Weapon::Extension(ModKind::FIRST)`, index 14 of
+   `STORED_WEAPONS` in `crates/raceplay/src/replay/events.rs`; `--give extension` hands out only that one). A second
+   caller that gives another kind would panic in `ordinal`.

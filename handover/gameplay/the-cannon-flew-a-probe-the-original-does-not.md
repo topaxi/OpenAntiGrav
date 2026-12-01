@@ -46,12 +46,6 @@ Banked frames now exist.
   `--give <weapon> --hold cross --press square` fires from there (that is how
   the 2026-10-08 rocket and missile frames were taken); the Cannon needs its
   hold, not captured yet.
-- ~~The Cannon's flight against a live PPSSPP is unchecked.~~ **Checked 2026-11-11
-  (`weapon-bank-follow`)** on Moa Therma's 85 degree bank: 24 of 24 updates of ours land on the
-  original's to 0.000 unit, a floor glance included (`cannon-quake-leachbeam.md`, 2026-11-11
-  section). Two differences found there, neither wired: the round's speed is 2.7 times ours, and
-  the collision cage ends a round; both are in
-  [projectiles-leave-the-track-the-original-cages-them.md](projectiles-leave-the-track-the-original-cages-them.md).
 - **HD inherits Pulse's Cannon flight** (HD authors a Cannon and runs the
   shared code; no HD `Cannon_UpdateRound` read). **Not checked:** whether
   2048's `weaponstats_Race_2048.xml` or Omega's `WeaponStats_Race.xml` carry a

@@ -60,21 +60,8 @@ cue still goes through the `SBlk` loader and is silent. The start is audible: `c
 - **1,450 dangling `Play` targets** ([wwise.md](../../docs/formats/wwise.md#where-the-references-go)) are not
   in the stub banks; where they went is unread. None is on the countdown's or the missile's path.
 
-## Done: the per-cue table (2026-11-12, lane `omega-wwise-cue-table`)
-
-[wwise-cues.md](../../docs/ghidra/functions/ps4-omega-eu/wwise-cues.md) reads the cue string and slot the
-1.07 executable posts for each of this port's 43 race cues (26 posted) and the patch's slot globals.
-`oag_omega::race::WWISE_CUES` carries the table (`oag_title::WwiseCues` on `SoundBanks::wwise`);
-`Banks::load_wwise_cues` loads `<cue>__<slot>` and `<cue>_PC__<slot>` (the player's, played from slot 0
-through `Banks::voices_for`). **10 of 43 play** for every emitter (Message, Absorb, MineLaunch, Plasma,
-Rocket, Missile, CannonHitShip, LeachFail, LeachEnergy, Repulsor) plus `NGP_LEACH` for the player alone.
-Pinned by `omega_countdown_ground_truth::a_race_plays_its_posted_cues_from_their_wwise_events`.
-
 ## Open after the table
 
-- ~~**`VoiceReg__TeamName`**~~ done (2026-11-19): `SetSwitch` (`0x0177fe40`) group 3 by the ship's team;
-  AG Systems' event sets `Team_AG_Systems`. ShieldActive, Engaging, Disengaging play the player's team's
-  line, their media loose `.wem` (`WwiseCues::media_dirs`); 21 -> 24.
 - **Switch containers still block 6 posted cues**, by group (wwise-cues.md, "The groups still refused"):
   `GAME_MODE` (Cannon, CannonHitWall: no `Set_State__`/`Set_Switch__` post names it; find who sets it,
   or show nothing does and play its `None` case), `VoiceReg__HUDTargetingState` (the held LockOn,
@@ -86,12 +73,6 @@ Pinned by `omega_countdown_ground_truth::a_race_plays_its_posted_cues_from_their
   QuakeHit, the death, and QuakeLaunch from before): `oag_music::wem::decode` rejects frame 0 of media
   `144136475`, `483130367`, `573010160`, `845662642`, `504708181`, `405228712`. One decoder fix may unlock
   five cues at once; a lane of its own (oag-music).
-- ~~**Held loops (12 cues)**~~ 5 done (2026-11-12, lane `omega-wwise-held-loops`): property 58 is a sound's
-  loop count and a continuous container loops its pick ([wwise.md](../../docs/formats/wwise.md#loops)); a
-  held post stops with no fade (`FUN_0109c140(id, 0, 4)`, `StopPlayingID`'s shape). Shield, Autopilot,
-  Magstrip, ShurikenTravel and LeachAttach (no loop authored: plays once, held) play through the existing
-  held paths (`Banks::held_voices`), pinned by `omega_held_loops_ground_truth` (red on main, green after)
-  and `a_race_plays_its_posted_cues_from_their_wwise_events`. Evidence: wwise-cues.md, "Held loops".
 - ~~**Six held cues stop at switch group `2068003018`**~~ four travel cues play through `GAME_VR`; the death
   stops at the ATRAC9 decoder, the lock-on at `VoiceReg__HUDTargetingState`. Rocket's flat branch authors no
   loop, and Plasma's and Missile's loops are cut by a `Stop` in their own event (laid out as media): check

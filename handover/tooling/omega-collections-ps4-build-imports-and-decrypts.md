@@ -220,30 +220,6 @@ about a second, decompression-shaped problem on top of it.
   [`docs/formats/psarc.md`](../../docs/formats/psarc.md#block-data-location-and-the-short-read-extraction);
   the patch finding:
   [omega-ps4-patch-adds-four-archives-not-in-the-base-pkg.md](omega-ps4-patch-adds-four-archives-not-in-the-base-pkg.md).
-- **Closed, negative, 2026-09-16 (`lane/omega-rcs`): PS4 `.rcsmodel`/
-  `.rcsmaterial` are not this format stored little-endian.** The byte-order
-  hypothesis this bullet used to carry is withdrawn: every real sample opens
-  a genuine new tag (`0xCA5CADED`/`0xCA5CADE5` little-endian, "cascaded" in
-  hex-speak) rather than the PS3 version word with its bytes reversed, and no
-  field past the tag matches this page's PS3 layout at either byte order.
-  `.vex` **is** the simple byte-order case, confirmed directly this session
-  (`Data/art/published/hdships/auricom/Ship_LOD.vex` decodes to four real,
-  named nodes through `oag_vex::vex` unmodified) - so `.rcsmodel`/
-  `.rcsmaterial` are the exception, not `.vex` the rule. `psarc_oracle` now
-  scores the tag the same way it scores `.vex`'s `VEXX` and `.gnf`'s `GNF `:
-  77 of 250 `.rcsmodel` and 439 of 1,270 `.rcsmaterial` disc entries carry
-  it, and 91%/88% of those still resolve one of this project's own
-  `~crc32` name-hash preimages somewhere in the file - genuine material data
-  in PS3's own hash namespace, wrapped in an unread container. No parser
-  exists for that container: the bytes past the tag include an offset table,
-  an embedded node name (`OutlineShape`) and a 4x4 identity matrix that this
-  format's PS3 shape does not carry at all, which is real reverse-engineering
-  work this session's evidence does not support rushing. Full measurements:
-  [rcsmodel.md](../../docs/formats/rcsmodel.md#the-ps4-omega-collection-a-different-container-not-a-byte-swap-of-this-one),
-  [rcsmaterial.md](../../docs/formats/rcsmaterial.md#the-ps4-omega-collection-wraps-this-in-a-different-unread-container).
-  `oag_rcs::rcsmodel`/`oag_rcs::rcsmaterial` are left untouched: the PS3
-  ground-truth suites stay exactly as they were, and no drawing was
-  attempted on the PS4 side since no parser exists to feed one.
 - `GameModes/*.cpp` (`GameMode_ModeManager`, `GameMode_RaceManager`,
   `GameMode_TournamentModeManager`) has no obvious Vita/PS3 counterpart in
   the `.cpp`-path census - worth checking whether Vita's own
@@ -405,7 +381,3 @@ about a second, decompression-shaped problem on top of it.
   named yet for asset loading of this specific type. See
   [rcsmodel.md](../../docs/formats/rcsmodel.md#the-ps4-omega-collection-a-different-container-not-a-byte-swap-of-this-one)
   for exactly what is and is not measured.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-`eboot.bin` imports clean via GhidraOrbis (20,941 functions; 38 named as of 2026-09-15 - `MagstripWake_Construct`, the ship-collision-fx pair, the boot chain, nine weapon-manager constructors, the full `RaceManager`/`ModeManager` family including all sixteen `_RaceManager` subclasses, two race-family helpers (`RaceManager_ConstructArcadeHud`, `NitroRaceManager_ConstructTuning`), and `Billboard_ConstructResource`/`TrackStartup_Load`, mostly transferred from `vita-2048-eu-v104`/`ps3-hdfury-eu` by `.cpp` debug tag; the HUD-selection function also resolved a `vita-2048-eu-v104` open question about two unreached HUD skins, the billboard match's exact magic-number agreement raised `ps3-hdfury-eu`'s own confidence on the same function past its naming floor, and `TrackStartup_Load` resolved `ps3-hdfury-eu`'s own long-open `mode_descriptor` question) and confirms the same `Backend/...` codebase lineage a third time. The five `dataNN.psarc` asset archives have a NUL-delimited manifest and digest-based (not positional) entry correspondence, both now resolved and landed, along with a corrupt-row bug that left two of the five archives unparseable at all - **not a property of the declared container version** (both fixes first dispatched on `version_minor >= 4`, which broke Vita `2048`'s own `data.psarc` on `main` for one merge, since it also declares 1.4 but is the well-behaved PS3 shape throughout; both functions now read the archive's own bytes instead, caught and fixed same-session). What's still open, and bigger: a resolved entry's declared bytes read as real content roughly a third to two-thirds of the time (30-69%, varying by archive) on the PS4 archives specifically, and zero the rest, with no predictor found yet for which. **The extraction-provenance lead is closed, negative, 2026-09-15**: `PkgTool.Core pkg_extract` has no base/patch merge logic (checked against source), and extracting the patch `.pkg` separately turns up four archives (`data05`/`07`/`08`/`09`, no `data06`) the base `.pkg` doesn't have at all rather than corrected copies of `data00`-`04` - and the same real/zero split reproduces at similar magnitude on those four, freshly extracted. Split into [omega-ps4-patch-adds-four-archives-not-in-the-base-pkg.md](../tooling/omega-ps4-patch-adds-four-archives-not-in-the-base-pkg.md), which found none of the four are DLC

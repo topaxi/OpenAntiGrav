@@ -107,9 +107,6 @@ machinery Pulse's use.
 
 ## Next Steps
 
-1. **Done, 2026-09-27**: the stat bars now read out of the same per-entity
-   `screen.xml` the stills come from - see the Open item above and
-   `docs/formats/race-setup.md`.
 2. Give Pure's `Layout` its own `panel`/`preview` rects off its `<Viewport>`,
    before something starts drawing from the borrowed ones.
 3. Thread a race mode into `oag_game::preview::slideshow` so `screen_m.xml`
@@ -144,7 +141,3 @@ plugin definition activates a second `PI_Skin` at `Data\Skins\Default` whose
 own `Skin.xml` declares all 41 of them. Three of the four sampled values were
 wrong. **Before recording a name as undeclared on a title, check whether that
 title activates a style skin.**
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-the track and craft previews are **rendered 3D meshes** on Pulse PSP, Pulse PS2 and HD, with verified paths rather than inferred ones: `<location>\FE\{forward,reverse}.vex` for a circuit and `<team>\<variant>_FE.vex` for a craft, with HD authoring both as explicit `<Model>` widgets. **Pure is the exception and previews with a pre-rendered 256x128 still**, one of three its own `<location>\screen.xml` names, cycling `Info -> Side -> Top` at two seconds a step - a PPSSPP texture dump matches the drawn pixels to `FEData.wad` entries at RMSE 0 (2026-09-10), correcting nine hours of `Ship.vex`/`track.vex` mesh wiring that was a plausible-looking stand-in. Both of Pure's screens now draw their entry list and their preview off the disc. Open: its stat bars (authored in the same per-entity `screen.xml`, unread), its `Layout` still borrowing Pulse's `panel`/`preview` rects, `screen_m.xml`/`screen_tt.xml` needing a race-mode parameter, and the *camera* the PSP titles frame the mesh previews with. See [race-setup.md](../../docs/formats/race-setup.md)

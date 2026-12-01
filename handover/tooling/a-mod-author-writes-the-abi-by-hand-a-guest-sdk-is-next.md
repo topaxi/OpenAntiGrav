@@ -49,15 +49,6 @@ a `.zip` mod has no path to match (`Scope::Track(None)`), so it never loads.
 Layers 0 and 1 below, and the examples on them; the README's "And the SDK" entry
 has the pieces, sizes and fuel:
 
-- ~~`oag-ext-abi`: the layout moved out of `oag_modhost::abi`, `REVISION` with its
-  folded-layout test, `oag_abi() = (ABI << 8) | REVISION` refused by name, optional
-  `oag_state_len`.~~ `state_bytes` stays **required** in the manifest (the lane's
-  brief over this thread's "optional"); the export, when present, must equal it.
-- ~~`oag-ext`: `Observation`, `Craft`, `Reply`, `blob!`, `Extension`, `export!`,
-  `test::Race`.~~ Deviation: `Observation::craft` returns `Option<Craft<'_>>` by
-  value, a view over the record, not `Option<&Craft>`: decoding every slot up front
-  put Wall Penalty at 2.25x its old fuel; the view brought it under.
-
 Findings 1 to 8 below are closed by it; finding 9 is half closed (a mod's logic runs
 under `cargo test`; no tool runs a built `.wasm` yet).
 
@@ -314,6 +305,8 @@ one generic record, and the documentation table names them per kind.
 
 ## Open
 
+- Deviations kept: `state_bytes` stays required in the manifest (an `oag_state_len` export must equal it), and
+  `Observation::craft` returns `Option<Craft<'_>>` by value (decoding every slot up front cost Wall Penalty 2.25x fuel).
 - **Track properties' Blender side never ran in Blender** (lane `ext-track-props`,
   2026-10-30: this machine's `blender` fails to start, `libsycl.so.9` missing). The
   add-on's pure-Python writer and reader (`trackfile.py`: `[props]`, pad `oag_props`,
