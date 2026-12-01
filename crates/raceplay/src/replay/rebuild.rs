@@ -55,6 +55,7 @@ impl Options {
         self.views = setup.views;
         self.laps_override = setup.laps_override;
         self.weapons_override = setup.weapons_override;
+        self.modern_quake = setup.modern_quake;
         self.eliminator_kill_target = setup.eliminator_kill_target;
         self.eliminator_score_target = setup.eliminator_score_target;
         self.add_on_campaign = setup.add_on_campaign.clone();
@@ -112,6 +113,7 @@ impl Options {
             views: self.views,
             laps_override: self.laps_override,
             weapons_override: self.weapons_override,
+            modern_quake: self.modern_quake,
             eliminator_kill_target: self.eliminator_kill_target,
             eliminator_score_target: self.eliminator_score_target,
             add_on_campaign: self.add_on_campaign.clone(),

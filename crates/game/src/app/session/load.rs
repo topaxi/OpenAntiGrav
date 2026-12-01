@@ -557,6 +557,12 @@ impl Session {
             &self.titles,
         );
         options.own_shield = self.settings.graphics.own_shield;
+        // MODERN QUAKE is ours: original campaign cells, network races and the
+        // attract demo run the title's own Quake.
+        options.modern_quake = self.settings.race.modern_quake
+            && !vanilla_campaign
+            && self.net.is_none()
+            && !options.demo;
         // The join screen's seats, or the seats a restart kept: the load reads a
         // title's authored two-player split HUD, so it needs the view count
         // before `split_screen::seat_for_launch` cuts the screen. See `race::Options::views`.

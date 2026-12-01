@@ -1013,6 +1013,14 @@ impl Session {
             "race.kill_target" => self.settings.race.kill_target = text,
             "race.score_target" => self.settings.race.score_target = text,
             "race.weapons" => self.settings.race.weapons = text,
+            "race.modern_quake" => match text.as_str() {
+                "on" => self.settings.race.modern_quake = true,
+                "off" => self.settings.race.modern_quake = false,
+                _ => {
+                    warn!("ignoring {setting} = {text:?}: not off or on");
+                    return;
+                }
+            },
             "ai.difficulty" => self.settings.ai.difficulty = text,
             _ if setting.starts_with("mod.") => {
                 if !settings::mod_settings::set(&mut self.settings.mod_settings, setting, &text) {

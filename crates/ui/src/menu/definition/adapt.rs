@@ -112,6 +112,17 @@ impl Definition {
         self.drop_setting_row("graphics.wingtip_contrails");
     }
 
+    /// Drops the MODERN QUAKE row on a title whose own Quake already rides the wave
+    /// (`oag_title::weapons::QuakeHit::rides_wave`): HD, 2048 and Omega, where the row
+    /// would change nothing. Pulse and Pure keep it. Same once-before-read timing as
+    /// [`Self::drop_unavailable_boost_zoom`].
+    pub fn drop_unavailable_modern_quake(&mut self, title: &oag_title::Title) {
+        if !title.weapons.quake_hit.rides_wave() {
+            return;
+        }
+        self.drop_setting_row("race.modern_quake");
+    }
+
     /// Drops the OWN SHIELD row on a title whose original draws the HD-style shield itself
     /// (`oag_title::Looks::own_shield` unread): HD, 2048 and Omega. Pulse and Pure keep it. Same
     /// once-before-read timing as [`Self::drop_unavailable_boost_zoom`].

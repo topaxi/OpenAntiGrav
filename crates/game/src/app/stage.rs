@@ -577,13 +577,19 @@ impl Stage {
         // circuit: filed under the disc's default it would take that circuit's
         // best lap and ghost.
         let foreign_key = setup.foreign.as_ref().map(|id| format!("foreign:{id}"));
+        // MODERN QUAKE changes a race that carries weapons: its results are not the
+        // title's own.
+        let modern_quake = setup.weapons_on()
+            && setup.quake_hit.rides_wave()
+            && !title.weapons.quake_hit.rides_wave();
         let result_key = crate::records::Key::raced(
             title.name,
             foreign_key.as_deref().or(track_entry),
             &circuit,
             setup.mode.name(),
             &setup.class,
-        );
+        )
+        .marked(modern_quake.then_some("modern-quake"));
         // What the HUD's `RECORD` readout chases, read once here so the
         // standing best cannot move mid-race: the row this race will save to,
         // as it stood when the race started.

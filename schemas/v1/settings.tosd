@@ -425,6 +425,10 @@ optional = true
 type = "string"
 optional = true
 
+[types.race.modern_quake]
+type = "boolean"
+optional = true
+
 [types.race.window_seats]
 type = "string"
 optional = true

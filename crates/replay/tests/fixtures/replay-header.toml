@@ -34,6 +34,7 @@ people = 1
 views = 1
 laps_override = 3
 weapons_override = true
+modern_quake = true
 eliminator_kill_target = 10
 eliminator_score_target = 500
 add_on_campaign = "DLC1"

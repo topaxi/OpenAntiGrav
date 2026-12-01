@@ -1331,6 +1331,14 @@ pub fn menu_seeds(
         ("race.kill_target", text(&settings.race.kill_target)),
         ("race.score_target", text(&settings.race.score_target)),
         ("race.weapons", text(&settings.race.weapons)),
+        (
+            "race.modern_quake",
+            text(if settings.race.modern_quake {
+                "on"
+            } else {
+                "off"
+            }),
+        ),
         ("ai.difficulty", text(&settings.ai.difficulty)),
     ];
     // Offered only where the ribbon is the PSP preset; elsewhere the row is
