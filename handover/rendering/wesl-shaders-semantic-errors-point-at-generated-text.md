@@ -22,9 +22,6 @@ failure names the module, the declaration and its line - see
   glow, flame and absorb blocks inside it could become functions in their own
   modules. That is a logic-neutral refactor that needs the 18-capture `cmp`
   harness (`capture.sh` in the trial's scratch) run before and after.
-- Closed 2026-10-06 (wesl-port): every other render-crate shader is WESL with a
-  shared module set (ADR-0060), `wesl`'s declaration order is stable, and the
-  screen-filter presets deliberately stay plain WGSL (runtime-concatenated).
 - FSR 3's passes still repeat upstream's per-pass helpers
   (`load_dilated_motion_vector` x4, `spd_reduce4` x2, ...); folding them into
   `common.wesl` would need a bit-exactness check against the FSR 3 captures.

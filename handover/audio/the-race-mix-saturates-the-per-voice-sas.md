@@ -359,17 +359,6 @@ is a stronger check on this exact change than a ground-truth suite would be).
   per-voice fade-in (`sound.md`'s "ramps rather than jumps") are both
   unmodelled and both plausible contributors to the residual 3-6 dB, and
   neither was chased this pass.
-- **Resolved 2026-09-07, third pass (above): the music path's attenuation was
-  `g_music_master_gain` (`0x08ac1e18`), a fixed `0.44` read by
-  `MusicPlayer_ComputeStreamGain`/`MusicPlayer_ComputeCallbackGain` and now
-  ported as `oag_audio::mixer::MUSIC_MASTER_TRIM`.** Kept here, struck rather
-  than deleted, so the "gap is real, still unlocated" language the prior two
-  passes left is not read as still true: it is not still open, and the
-  re-measurement above closes it. What remains genuinely open is the
-  SFX-side summing-headroom saturation this thread's own "Resolved" section
-  already diagnosed (several honestly-scaled voices summing two to six times
-  a single voice's own value, no reserved headroom) - a separate mechanism,
-  not touched by this pass, and not this bullet's subject.
 - **Resolved 2026-09-07, sixth pass: the three `Sas_CommitVoices` wrapper
   functions are named.** `Sas_SetPitch` (`0x08a2ae6c`), `Sas_SetNoise`
   (`0x08a2af18`) and `Sas_SetSL` (`0x08a2b03c`), all confidence 90, all in
@@ -459,14 +448,6 @@ is a stronger check on this exact change than a ground-truth suite would be).
   number has to come from (1) or (2).
 - **Struck 2026-09-07 (above): trace `Scream_PanVolumePair`'s callers.**
   Done - see the top-of-file entry.
-- **Done 2026-09-07 (above): where `g_music_player_ptr+0x40`/`+0x44` reach
-  the decoded audio.** `MusicPlayer_ComputeStreamGain` (`0x08938090`) and
-  `MusicPlayer_ComputeCallbackGain` (`0x0893c208`) turn `+0x40` into the
-  16-bit gain scaled into a decoded `sceAtrac3plus` buffer, both carrying
-  `g_music_master_gain` (`0.44`) as an unconditional extra factor. Nothing
-  left to chase on this specific question; the SFX-side summing-headroom
-  saturation (see "Resolved" above) is the remaining, separate open item on
-  this thread's original subject, not touched by this pass.
 - **New, from this pass: whether a movie's own audio should carry
   `MUSIC_MASTER_TRIM` is unverified.** A movie's sound plays on `Bus::Music`
   in this port (pre-existing design - no separate movie bus on the original
