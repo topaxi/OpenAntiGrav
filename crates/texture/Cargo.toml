@@ -14,7 +14,7 @@ autotests = false
 [dependencies]
 oag-bytes.workspace = true
 oag-formats.workspace = true
-# Reads a texture pack's replacement pictures (`replacer`).
+# Writes every PNG (`png`) and reads a texture pack's replacement pictures (`replacer`).
 png.workspace = true
 # A `.zim` picture's zlib and zstd compression (`zim`).
 flate2.workspace = true

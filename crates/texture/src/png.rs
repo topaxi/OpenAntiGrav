@@ -1,9 +1,9 @@
 //! A PNG writer for what this engine saves: screenshots, photos and decoded assets.
 //!
 //! The picture goes through the `png` crate at its `Fast` deflate level. On 1080p and 4K race
-//! frames that is a quarter to two fifths of the raw RGBA size (Pulse to HD); `Balanced` is up
-//! to a fifth smaller still and ten times slower, which a photo cannot afford
-//! (`docs/formats/shot-png.md`, "Compression").
+//! frames that is a fifth to two fifths of the raw RGBA size. `Balanced` is 8 to 20% smaller
+//! still and ten times slower, which every caller that waits for the file would pay: a command
+//! line screenshot, an asset export, a test capture (`docs/formats/shot-png.md`, "Compression").
 //!
 //! A file can carry **extra chunks** ([`encode_rgba_with`]) and be read back chunk by chunk
 //! ([`chunks`]): a screenshot's metadata travels in an `iTXt` text chunk ([`itxt`]) and a
