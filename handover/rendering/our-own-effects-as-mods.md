@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [pulse, pure, hd, 2048, omega]
 updated: 2026-12-01
-summary: "Rockets landed; trail hits mod is a prototype on branch trail-hits-mod awaiting approval; shield and weather stay settings"
+summary: "Rockets and trail hits are mods; contrails need a ribbon key kind; shield and weather stay settings"
 size: S (30)
 difficulty: medium (40)
 ---
@@ -18,7 +18,7 @@ settings, the way Detonator moved into `official-mods`? Not queued yet ("not now
 
 | Extra | Setting | Made of | Fits a mod? |
 | --- | --- | --- | --- |
-| Trail hits | none: the setting is gone | the official mod `oag.trail-hits` (`assets/mods/official/trail-hits`), our own sparks on `trail-hitship` | done as a **prototype on branch `trail-hits-mod`, look not approved, not gated** |
+| Trail hits | none: the setting is gone | the official mod `oag.trail-hits` (`assets/mods/official/trail-hits`), violet sparks of our own on Pulse, Pure, 2048 and Omega; HD keeps its own | done |
 | Wingtip contrails | `graphics.wingtip_contrails` | HD's ribbon config and texture, borrowed from HD, 2048 or Omega | partly: a ribbon, not a `.pob`/mod effect; would need our own ribbon and a second key kind |
 | Boost zoom ring | `graphics.boost_zoom` | HD's numbers driving our own code (`oag_raceplay::zoom`) | no: code |
 | Own shield | `graphics.own_shield` | procedural shell off the hull (`oag_livery::own_shield`) and `own_shield.wesl` via a pipeline override ([own-shield.md](../../docs/rendering/own-shield.md)) | no: geometry is engine code; a mod would be a switch plus a shader |
@@ -39,13 +39,7 @@ need no second disc, run on the one-disc web build, and need no `needs-titles`.
 
 ## Next Steps
 
-1. **Trail hits: prototype awaiting the maintainer's eye** (branch `trail-hits-mod`). Once the
-   look is approved, harden it: a test that the mod claims `trail-hitship` on all five titles and
-   that `streak`/`inherit-velocity` parse and refuse out of range; docs (`own` effect page,
-   `pulse-absent-effects.md` and `engine-trail.md` sections that still describe the lent burst and
-   `graphics.trail_hits`); delete the now unused `oag_fx::psys::Tint` and
-   `TrailLaw::ribbon_colour`; the full gate.
-2. Later users: Detonator's EMP (borrows the Repulsor's look,
+1. Later users: Detonator's EMP (borrows the Repulsor's look,
    `handover/gameplay/detonator-on-pulse-leftovers.md`), any new effect of ours.
-3. Contrails only with our own ribbon and a ribbon key kind; shield, weather and the zoom ring stay
+2. Contrails only with our own ribbon and a ribbon key kind; shield, weather and the zoom ring stay
    settings unless the maintainer wants them per-mod or replaceable.

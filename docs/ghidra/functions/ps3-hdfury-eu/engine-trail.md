@@ -1060,7 +1060,7 @@ simulation's, and nothing here changes it.
 **Wired.** `StreakDraw::FarBar { aspect }` (`crates/fx/src/psys/streak.rs`): Pulse's pool bar with
 both ends on the **farther** view depth. `Effect::without_pulse_psp_draw_but_far_bars` keeps an
 emitter's class 6 as it where a title lists the effect (`oag_title::Effects::far_bars`,
-`WO_TRAIL_HITSHIP` and `_RED` on HD, 2048, Omega, and on the lent burst); class 7 stays procedural.
+`WO_TRAIL_HITSHIP` and `_RED` on HD, 2048, Omega); class 7 stays procedural.
 Pulse's `Bar` keeps the mean. With no sprite placed the corners are the bar's and the shading is
 the procedural profile (**chosen, not measured**). Tests: `psys::tests::hd_class_6_bar_is_built_at_the_farther_depth_with_no_sprite`
 and four siblings in `oag-fx`; `the_trail_hit_burst_loads_as_far_bars_when_listed_and_procedural_when_not`
@@ -1109,7 +1109,7 @@ So the claim is **partly true**: the scattered purple is gone, the white nose gl
 What is left to read: `CORE_IMPACT`'s frame (spawn frame drawn here), its blend, and the placement,
 which is the simulation's. The HD-length-trail item stays blocked until a pair matches.
 
-**2048 and Omega.** Both already read both emitters' sprites and the bar now samples them: with
+**2048 and Omega (wiring as of that date; their own burst is off now, below).** Both already read both emitters' sprites and the bar now samples them: with
 `graphics.trail_hits` on and `--trail-sparks` the soft lilac haze beside a stationary hull becomes
 small blue specks. Neither original fires the burst, so there is no original frame. Their loader
 reports are identical before and after the HD sprite listing. **Pulse and Pure** with the setting on
@@ -1169,37 +1169,27 @@ craft tucked in a rival's ribbon, which no capture here holds.
 `trailhit_core_4x2_red` (`.gxt`, `.gnf`) and load sprites without a list, so both red emitters
 read 2 sprites on each (loader report, 2026-11-25).
 
-## The burst on every title (`graphics.trail_hits`)
+## The burst on every title
 
-2026-11-09. Which title plays the burst, and from what, read off the loader report of
-a `--race` on each disc (`RUST_LOG=debug`, the `WO_TRAIL_HITSHIP` line):
+2026-11-09, wiring updated 2026-12-01. Which title plays the burst, and from what, read off the
+loader report of a `--race` on each disc (`RUST_LOG=debug`, the `WO_TRAIL_HITSHIP` line):
 
 | Title | Authors its own `WO_TRAIL_HITSHIP` | The original fires it | Ours plays it |
 | --- | --- | --- | --- |
 | HD | yes, `WO_TRAIL_HITSHIP` and `_RED` (2 emitters each: `WO_TRAIL_HITSHIP`, `CORE_IMPACT`) | yes (the `Trails` SPU job) | always, HD's tube |
-| 2048 | yes, same two files, 2 emitters each, 2 sprites read (`Data\Particles2048`) | **no** (static, 65) | its own file, only with `graphics.trail_hits` on |
-| Omega | yes, same two files, 2 emitters each, 2 sprites read | **no** (static, 75) | its own file, only with `graphics.trail_hits` on |
-| Pulse, Pure | no ([pulse-absent-effects.md](../../../formats/pulse-absent-effects.md)) | no | a lent file, only with `graphics.trail_hits` on |
+| 2048 | yes, same two files, 2 emitters each, 2 sprites read (`Data\Particles2048`) | **no** (static, 65) | never its own file; the mod's, when on |
+| Omega | yes, same two files, 2 emitters each, 2 sprites read | **no** (static, 75) | never its own file; the mod's, when on |
+| Pulse, Pure | no ([pulse-absent-effects.md](../../../formats/pulse-absent-effects.md)) | no | the mod's, when on |
 
 **2048 and Omega author the burst, but their originals never spawn it.** Both keep HD's
 spawn and its per-frame caller, which tests a trail slot's hit bit `+0x6d0 & 4`. Both
 replaced HD's `Trails` SPU job with a CPU port that never sets that bit. Evidence:
 [ps4-omega-eu/trail-hits.md](../ps4-omega-eu/trail-hits.md) and
 [vita-2048-eu-v104/trail-hits.md](../vita-2048-eu-v104/trail-hits.md). Players report never
-seeing it on Omega (maintainer, 2026-11-09), which agrees. Until 2026-11-09 ours played it on
-both with no setting, from their tables inheriting the engine's `TrailHitship` and HD's
-tube. Now `oag_title::Effects::trail_hits_on_setting` marks both: with the setting off,
-`load::trail_hits::gate` drops their own handles, and with it on they play their own file.
-The row is dropped on HD alone (`menu::Definition::drop_unavailable_trail_hits`, keyed on
-`Effects::plays_trail_hits_natively`). Both stay eligible to lend their file to Pulse and Pure.
-
-On Pulse and Pure, with the setting on, the race reads HD's `WO_TRAIL_HITSHIP` through
-`oag_raceplay::TrailHits` (HD's source when mounted, else 2048's or Omega's), with the
-lender's own effect directory, colour scale and sprite laws, and places it on the trigger
-the title's table leaves empty (`EffectHandles::lending`). With no such source it plays
-nothing and the loader report says why; with the setting off nothing is read and no
-line is added. The red variant is not lent: it is chosen by HD's Fury skin flag, which a
-Pulse or Pure craft has no analogue of.
+seeing it on Omega (maintainer, 2026-11-09), which agrees. `oag_title::Effects::trail_hits_never_fired`
+marks both, and `load::trail_hits::gate` drops their own handles. The mod `oag.trail-hits`
+([pulse-absent-effects.md](../../../formats/pulse-absent-effects.md), "Trail hits as a mod") then
+takes the trigger over, as it does on Pulse and Pure, whose tables name none.
 
 **The hit test on Pulse and Pure is chosen, not measured.** There is no HD tube there; the
 test runs against the title's own ribbon (`oag_fx::exhaust::Exhaust`, a ring of 10 samples,
@@ -1210,12 +1200,7 @@ thin line (half-width `0.2..0.55`, `Exhaust::trail_half_width`) and Pulse's hull
 test is instead the ribbon's line passing within the hull's own cross-section, the farthest
 an anchor sits from the hull's axis. A short ribbon (10 samples, about 15 units at 100
 units a second against HD's 54) means fewer hits than HD gets; the HD-length trail is a
-separate setting. The burst looks as HD's does today: the purple class-6 streaks above, not
-the original's compact white glow.
-
-Pulse frame, both ways, same posed field (player behind, a Feisar 8 units ahead, both at 100
-units a second, `--field-warmup`, a camera behind the tucked craft): with the setting on the
-tucked craft carries a white glow and purple streaks along its flanks; off, its plume alone.
+separate setting.
 
 ### Is the original's white nose glow a separate effect? No (2026-11-09, `hd-nose-glow-control`)
 

@@ -48,7 +48,7 @@ colour = [[0.0, "#ff6a48"], [1.0, "#600008"]]  # "#rrggbb" or stops over life
 streak = 0.6             # optional: a bar from last tick's position to this one's, reaching this
                          # many half-sizes past each end (0 to 8); none draws a square
 inherit-velocity = 0.5   # share of the velocity the effect is fired with that particles keep (0 to 1);
-                         # only `trail-hitship` carries one today
+                         # only `trail-hitship` and `trail-hitship-red` carry one today
 texture = "fx/glow.png"  # optional: a PNG or `.oagmask` of the mod, or a disc texture by name:
 #   texture = { entry = "Data\\Environments\\16_Track\\track.vex", name = "energy_GLOW.tga" }
 # none draws the soft round default
@@ -96,8 +96,9 @@ of radius 12 is `size = 12`). On a pale circuit an `additive` sprite is nearly i
 
 ## Open
 
-- Only billboard emitters, cone directions and point spawns: no child emitters, streaks,
+- Only billboard and streak emitters, cone directions and point spawns: no child emitters,
   spawn shapes or sprite atlases. A disc `.pob` effect is not yet describable in full.
 - The Blender preview is approximate (`docs/tools/blender.md`).
-- Effects are left where they were emitted: a craft at 500 km/h outruns its own sparks, so a
-  burst reads for a few ticks near the nozzle. Fire often (Energy Turbo fires every 2 ticks).
+- Without `inherit-velocity`, or on a trigger or command that carries no velocity, particles are
+  left where they were emitted: a craft at 500 km/h outruns its own sparks, so a burst reads for a
+  few ticks near the nozzle. Fire often (Energy Turbo fires every 2 ticks).

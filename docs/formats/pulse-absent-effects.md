@@ -19,7 +19,7 @@ them is any of these.
 | --- | --- | --- | --- |
 | `WO_PLASMA_LIGHTNING_EXPAND` | HD's plasma detonation (`WeaponExplosions_Start`) | absent | absent |
 | `WO_PLASMA_LIGHTNING_COLLAPSE` | HD, its other half, 1.3 s later | absent | absent |
-| `WO_TRAIL_HITSHIP`, `_RED` | HD's `Trail_HitShipEffect`; `oag_fx::exhaust::hd` | absent (HD's is lent with `graphics.trail_hits` on) | absent (same) |
+| `WO_TRAIL_HITSHIP`, `_RED` | HD's `Trail_HitShipEffect`; `oag_fx::exhaust::hd` | absent (the mod `oag.trail-hits` plays its own, below) | absent (same) |
 | `WO_LEACHBEAM_ABSORB` | HD's `LeachBall_Advance` | absent | absent |
 | `WO_MAGSTRIP_SPARKS`, `_ZONE` | 2048's ship constructor (`GameMode_IsHdLineage` false) | absent | absent |
 | `WO_SHIP_ENGINEFLARE` | the PS2's own authored flare | absent | **present on the disc, never requested** (`engine-trail.md`, "The engine flare is one quad") |
@@ -154,7 +154,8 @@ is a pool walk this project has not read. HD is not wired.
 
 ## Trail-hit burst budget (2026-11-11)
 
-`graphics.trail_hits` lends HD's `WO_TRAIL_HITSHIP` to Pulse and Pure (above). A burst lives
+When measured, a setting lent HD's `WO_TRAIL_HITSHIP` to Pulse and Pure; the burst there is
+now the mod's ("Trail hits as a mod", below), which the same stage rules bind. HD's burst lives
 about 30 ticks, so a craft inside a rival's trail holds about 30 `oag_fx::psys::Stage`
 instances when it fires every tick (HD's measured rate), and the stage's 32 instances were
 all trail hits: a play with no free slot recycles the instance with the fewest live
@@ -167,10 +168,9 @@ What changed, in `oag-fx` and `oag-raceplay`:
    recycle the oldest other trail hit, never another effect's. Any other play, and `attach`'s
    reserve of six, count them as free. Red-to-green test:
    `tests::trail_hits::a_detonation_started_while_trail_hits_stream_still_plays_to_completion`.
-2. **The lent burst fires every other tick** per owner and intruder pair, on the first tick
+2. **A mod's burst fires every other tick** per owner and intruder pair, on the first tick
    inside and every second one after (a maintainer ruling, "30-50 % fewer", on 2026-11-11).
-   A burst the title authors (HD, and 2048 and Omega with the setting on) keeps the measured
-   every-tick rate.
+   A burst the title authors and fires (HD) keeps the measured every-tick rate.
 3. **`MAX_INSTANCES` is 64**, from a measurement: `oag-game --race --mode single_race --seed
    N --ticks 20000` on Pulse PSP EU, trail hits on (HD mounted as the lender), `OAG_MODS` an
    empty directory, the stage temporarily at 256 instances with a peak counter in
@@ -189,7 +189,7 @@ What changed, in `oag-fx` and `oag-raceplay`:
    14.1 MiB for 32.
 
 Staged look: `--trail-sparks --give rocket --hold cross --press square` at 760 and 820 ticks
-draws the fireball with the lent sparks on the craft at 32 and at 64 instances alike. The
+draws the fireball with the lent sparks (as it then was) on the craft at 32 and at 64 instances alike. The
 staged scene holds one craft's burst, about 15 instances, so it does not exercise the
 eviction; the red-to-green test above does.
 
@@ -197,96 +197,49 @@ Not measured: a rocket volley from several craft at once (the `--give rocket` ai
 about 127 in flight, which no race reaches), and Pure. Checked against HD, 2048 and Omega:
 the stage and the expendable rule are title-blind, and their burst rate is unchanged.
 
-## Trail-hit burst colour
+## Trail hits as a mod
 
-With `graphics.trail_hits` on, the lent `WO_TRAIL_HITSHIP` is redrawn in the hue of the ribbon
-the craft was struck in, at the burst's own brightness (`oag_fx::psys::Effect::recoloured`,
-applied once at load in `load::trail_hits::lend`). **A derivation, not a measurement** of any
-original behaviour: neither Pulse nor Pure has a burst. HD picks its burst by the ribbon's owner,
-`WO_TRAIL_HITSHIP` in a blue ribbon and `_RED` in a red one
-(`docs/ghidra/functions/ps3-hdfury-eu/engine-trail.md`, the call-site table), so this applies
-HD's rule to a ribbon HD never authored a burst for.
+2026-12-01. The official mod `oag.trail-hits` (`assets/mods/official/trail-hits`, off until
+turned on) plays violet sparks of our own on `trail-hitship` for Pulse, Pure, 2048 and Omega, and
+on `trail-hitship-red` for 2048 and Omega, whose Fury-skinned rivals pick that trigger. Wipeout HD
+is not one of its titles and plays its own burst every tick. Nothing is read from another disc and
+there is no setting: without the mod Pulse and Pure test and draw nothing, and 2048 and Omega
+keep their never-fired burst off
+([engine-trail.md](../ghidra/functions/ps3-hdfury-eu/engine-trail.md), "The burst on every
+title"). The effect, its sprite, its colours and its counts are **chosen, not measured**; the
+emitter keys it adds are in [mod-effect.md](mod-effect.md). One file for the PSP and the PS2.
 
-**The hue is the sprites', so the sprites are recoloured.** HD's two systems carry their colour
-in their textures
-([engine-trail.md](../ghidra/functions/ps3-hdfury-eu/engine-trail.md), "The red variant's colour
-is in its sprites"): the quad is `texel x vertex colour`, and `blue_glow2`'s alpha-weighted mean
-is `(14, 78, 129)`, red at 11 % of blue. A first version recoloured the vertex colours only, and
-a violet vertex colour times a blue texel stayed blue: the maintainer reported the burst still
-blue against a purple trail. Measured on the frames below, the burst's own added colour was then
-chroma direction (-0.30, -0.01, 0.95), a cyan-blue, whatever the platform's ribbon.
+Tests: `trail_hits_mod_ground_truth` in `oag-raceplay` (the claims, Pulse with and without the
+mod, HD with it on, 2048's two triggers). 2048 and Omega: **ported** (claimed on both; 2048's load
+is tested; Omega's is not loaded by a test, its claims are).
 
-**The rule.**
+### The ribbon on screen
 
-1. **The hue is the ribbon's as drawn** (`oag_fx::exhaust::TrailLaw::ribbon_colour`, computed
-   from the assets and the layer law, nothing typed in). The ribbon blends additively, so over
-   its footprint it adds, for each layer the platform submits, the layer's authored colour
-   (`LAYER_COLOUR`) times the ribbon texture's own mean colour (`Engine_noise.mip`, read at
-   load, alpha-weighted) times the layer's ramp at full intensity, over the width that layer
-   covers (`LAYER_WIDTH`). The texture is grey (`82.9` in every channel, 64x64, alpha 255), so
-   it adds no hue; the three ramps are equal at full intensity (`0.70`). PSP (all layers):
-   chroma direction (0.345, -0.195, 0.918), HSV hue about 269 degrees, violet. PS2
-   (`PS2_FIRST_LAYER`, the deep blue layer is not submitted): (0.775, -0.287, 0.563), about
-   312 degrees, pink-magenta. Summing the layer colours without their widths gave the PSP
-   276 degrees.
-2. **Chroma swap, luminance kept**, per texel: `Y = 0.2126 R + 0.7152 G + 0.0722 B`, chroma
-   `c = rgb - Y`, the texel becomes `Y + |c| * unit(target chroma)`. A channel that would leave
-   `0..1` shrinks the chroma instead of being clamped. Alpha is untouched.
-3. **The colour table goes grey** (its own luminance) for an emitter that samples its sprite, so
-   the product is the target hue once and not compounded with the table's. An emitter with no
-   sprite takes the hue in its table instead.
-4. **Only a lent burst**, at load. HD, 2048 and Omega play the effect they author, as authored.
-   The Pulse and Pure ribbon is one colour law for every craft, so the owner does not change the
-   hue; the PSP and PS2 laws differ. Render side only: no simulation state.
+The ribbon's added colour, a ribbon pixel minus the road beside it, pixels under 10 levels over
+the road or with a channel at 250 or above dropped, on the compare-page frames under
+`data/reference/compare-page/`. PS2: `pulse-ps2` (`talons-junction-white`, `moa-therma-white`,
+`vertica-white`, `gemini-dam-white`, 1280x720), the nozzle stub, columns 628 to 652 over rows 665
+to 715 against the mean of columns 598 to 613 and 668 to 683. PSP:
+`pulse-psp-race/talons-alongside-airbrakes` (480x272); the rival's trail from (256, 105) to
+(236, 108), 5 pixels wide, road 4 to 6 pixels to each side; the player's from (199, 243) to
+(185, 267), 37 pixels wide, road 26 to 32 pixels to each side, ours read along (205, 243) to
+(200, 267).
 
-**The ribbon on screen.** The ribbon's added colour, a ribbon pixel minus the road beside it,
-pixels under 10 levels over the road or with a channel at 250 or above dropped, on the
-compare-page frames under `data/reference/compare-page/`.
-
-- PS2: `pulse-ps2` (`talons-junction-white`, `moa-therma-white`, `vertica-white`,
-  `gemini-dam-white`, 1280x720), the nozzle stub, columns 628 to 652 over rows 665 to 715
-  against the mean of columns 598 to 613 and 668 to 683.
-- PSP rival: `pulse-psp-race/talons-alongside-airbrakes` (480x272), the rival's trail from
-  (256, 105) to (236, 108), 5 pixels wide, road 4 to 6 pixels to each side.
-- PSP player: the same frame, the player's trail below the nozzle from (199, 243) to
-  (185, 267), 37 pixels wide (blue fringe included), road 26 to 32 pixels to each side; ours is
-  read along (205, 243) to (200, 267), where our ribbon lies.
-
-| ribbon | original: added RGB, hue | ours: added RGB, hue | derived |
-| --- | --- | --- | --- |
-| PSP rival's trail | `(70, 24, 76)`, 293 | `(71, 27, 78)`, 291 | 269 |
-| PSP player's trail, whole width | `(68, 55, 130)`, 250 | `(75, 55, 138)`, 254 | 269 |
-| PS2 nozzle stub, 4 circuits | `(51..58, 24..29, 44..49)`, chroma (0.80..0.84, -0.30..-0.29, 0.45..0.52) | `(65..76, 30..42, 57..68)`, (0.78..0.80, -0.29, 0.52..0.56) | 312, (0.775, -0.287, 0.563) |
-
-**PS2 matches. The PSP ribbon is not one colour**: a deep-blue fringe, a purple band and a
-pink-white core. A far rival's thin trail reads purple (about 293), the near, wide trail with
-its fringe reads blue-violet (250 to 257 with the clipped core counted). The derived 269 lies
-between the two. **Do not read a PSP ribbon hue off the diagonal through the nozzle**: that is
-the engine flare's lens ray, which reads about 250 on every frame and was taken for the ribbon
-here once. **Pure** draws Pulse's ribbon law and the same constants; its stills hold no extended
-ribbon, so it is not measured separately.
-
-**Result**, Pulse PSP EU, PS2 EU and Pure PSP EU, `--race --seed 7 --trail-sparks --hold cross
---ticks 200`, HD as lender. The burst's added colour against the setting-off frame, pixels moved
-by more than 20 levels and not clipped:
-
-| pressing | before: added RGB, direction | after: added RGB, direction |
+| ribbon | original: added RGB, hue | ours: added RGB, hue |
 | --- | --- | --- |
-| Pulse PSP | `(6, 22, 76)`, (-0.30, -0.01, 0.95), 226 degrees | `(44, 25, 65)`, (0.35, -0.20, 0.92), 269 |
-| Pulse PS2 | `(10, 24, 69)`, (-0.30, -0.01, 0.95), 226 degrees | `(61, 23, 53)`, (0.77, -0.29, 0.56), 311 |
-| Pure PSP | `(6, 23, 71)`, (-0.32, 0.00, 0.95), 226 degrees | `(46, 26, 67)`, (0.35, -0.20, 0.92), 269 |
+| PSP rival's trail | `(70, 24, 76)`, 293 | `(71, 27, 78)`, 291 |
+| PSP player's trail, whole width | `(68, 55, 130)`, 250 | `(75, 55, 138)`, 254 |
+| PS2 nozzle stub, 4 circuits | `(51..58, 24..29, 44..49)`, chroma (0.80..0.84, -0.30..-0.29, 0.45..0.52) | `(65..76, 30..42, 57..68)`, (0.78..0.80, -0.29, 0.52..0.56) |
 
-**Tests.** `psys::tint::tests` (white stays white, blue takes the target hue at equal luminance,
-no negative or overflowing channel, an effect takes the hue in its sprite or else its table) and,
-on the discs, `trail_hits_lent_ground_truth` (every emitter of HD's real burst, sprite times
-table, points within 0.99 of the PSP ribbon's direction, and on the PS2 of its own; checking the
-vertex colours alone is what let the blue sprite through).
-
-Checked against HD, 2048 and Omega: not applicable, they author the burst and are never lent it.
+**The PSP ribbon is not one colour**: a deep-blue fringe, a purple band and a pink-white core. A
+far rival's thin trail reads purple (about 293), the near, wide trail with its fringe reads
+blue-violet (250 to 257 with the clipped core counted). **Do not read a PSP ribbon hue off the
+diagonal through the nozzle**: that is the engine flare's lens ray, which reads about 250 on every
+frame. **Pure** draws Pulse's ribbon law and constants; its stills hold no extended ribbon.
 
 ## Trail-hit burst reach
 
-With `graphics.trail_hits` on, the lent burst (Pulse and Pure) fires only where the ribbon is
+With the mod on, its burst (Pulse and Pure) fires only where the ribbon is
 drawn at 10 % or more of its head's brightness. An enhancement of this project's: the original
 fires nothing here, and HD's own test (the whole tube) is unchanged. Before this the burst fired
 along the whole ten-sample ring, including the back half where the ribbon is drawn at under 10 %
@@ -321,7 +274,7 @@ PS2's scale is 1.64, so its head is saturated and the ribbon looks lit slightly 
 `nearest_on_polyline_reports_the_position_along_the_line`) and `tests::trail_hits` in
 `oag-raceplay` (a contact in the faded tail fires nothing and one near the head fires; the cut sits
 at the fade's floor; head, tail, head clears and re-arms; an HD craft deep in the tube still hits).
-Count of lent bursts fired over a fixed race (Pulse PSP EU, `--race --mode single_race --seed N
+Count of bursts (lent from HD, as it then was) fired over a fixed race (Pulse PSP EU, `--race --mode single_race --seed N
 --ticks 6000 --hold cross`, HD mounted as the lender, a temporary counter on the spawn, the cut
 switched off by a temporary environment switch for the "before"): seeds 1 to 8, 8,868 bursts
 before, 5,326 after, 40 % fewer; the per-seed range is 29 % (seed 1) to 60 % (seed 2). The

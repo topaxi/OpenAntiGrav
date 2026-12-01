@@ -14,7 +14,7 @@ effects.
 ## Open
 
 - **The burst's draw: wired; the HD pair is closer, not matched.** `StreakDraw::FarBar` (HD's
-  class-6 bar, farther depth) draws `WO_TRAIL_HITSHIP` on HD, 2048, Omega and the lent burst;
+  class-6 bar, farther depth) draws `WO_TRAIL_HITSHIP` on HD (and listed 2048 and Omega);
   `kColourScale` (`+0xc84`) is applied, inherited from Omega; `psys_normal_vp`'s `pow(rgb, 2.2)`
   was already applied (`engine-trail.md`, "The wire, and the pair re-shot"). HD authors both
   emitters' sprites; ours had not listed them, and listing `WO_TRAIL_HITSHIP` is what moved the
@@ -39,30 +39,15 @@ effects.
   until the burst matches the original. The Pulse and Pure hit test runs against their
   10-sample ribbon through `Exhaust::trail_nearest`, so the length setting must lengthen that
   ring, not add a second one.
-- **Trail hits: `graphics.trail_hits` is being replaced by the mod `oag.trail-hits`** (branch
-  `trail-hits-mod`, prototype; [our-own-effects-as-mods.md](our-own-effects-as-mods.md)). On main today:
-  `graphics.trail_hits` is off by default.
-  - It lends HD's `WO_TRAIL_HITSHIP` to Pulse and Pure.
-  - Since 2026-11-09 it also gates 2048's and Omega's own copy: their originals never fire it
-    (`ps4-omega-eu/trail-hits.md`, `vita-2048-eu-v104/trail-hits.md`).
-  - HD alone plays it always (`oag_title::Effects::trail_hits_native`).
-
+- **Trail hits are the official mod `oag.trail-hits`** (violet, our own; Pulse, Pure, 2048,
+  Omega; HD keeps its own burst; `docs/formats/pulse-absent-effects.md`, "Trail hits as a mod").
   Remaining:
   1. The Pulse/Pure hit test is chosen, not measured.
-  2. The burst's look mends with the draw above.
-  3. A Pulse or Pure race on a machine with no HD, 2048 or Omega source plays nothing, by
-     design.
-  4. The lent burst is the blue variant only, its sprites redrawn in the ribbon's summed-layer hue
-     (`docs/formats/pulse-absent-effects.md`, "Trail-hit burst colour"). On the PSP and Pure that is
-     violet (about 269 degrees), between the original's thin rival trail (293) and its near wide
-     one (250); the maintainer's eye on it is the check left. PS2 matches its original.
-  5. The stage holds 64 effects and a trail hit is expendable, so it no longer evicts a
-     detonation or an absorb burst; the lent burst fires every other tick
-     (`docs/formats/pulse-absent-effects.md`, "Trail-hit burst budget"). Unmeasured: a rocket
-     volley from several craft at once, and Pure's own peak.
+  2. The stage holds 64 effects and a trail hit is expendable; the mod's burst fires every other
+     tick. Unmeasured: a rocket volley from several craft at once, and Pure's own peak.
 
 ## Next Steps
 
-1. Wire/RE lane: `CORE_IMPACT`'s frame and the render state `record+0xca4`
+1. Wire/RE lane (HD's own burst): `CORE_IMPACT`'s frame and the render state `record+0xca4`
    (`PartRender_FlushDraws`), then a re-shot pair against the original's white nose glow.
 2. Then the trail-length setting for Pulse and Pure, once the pair matches.
