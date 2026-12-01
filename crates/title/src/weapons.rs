@@ -226,7 +226,7 @@ impl OpponentFire {
 /// (`docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md`, the section
 /// on what a Quake does to the craft it reaches; `oag_weapons::projectile::quake`).
 /// A title whose gate is read later gets its own variant.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum QuakeHit {
     /// The smoothed wave-height law above.
     WaveHeight {
@@ -238,10 +238,16 @@ pub enum QuakeHit {
     /// capped at the amplitude and falls 30 units a second. The same gate as [`Self::WaveHeight`] reads it after that
     /// fall; the drawn hull and every camera are moved by it along the craft's up
     /// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The lift's law" and
-    /// "2048 and Omega").
+    /// "2048 and Omega"). The wave's bump starts `lead` units ahead of the craft that
+    /// fired it, which is as near the firer as the wave ever gets: a firer is lifted by
+    /// its own wave only as far as that start distance lets the disc reach it
+    /// ("The firer's own lift" on that page).
     WaveRise {
         /// Where this came from.
         origin: crate::Origin,
+        /// How far ahead of the firer the bump starts, in world units
+        /// ([`QuakeHit::RISE_LEAD`] for HD and, inherited, 2048 and Omega).
+        lead: f32,
     },
     /// [`Self::WaveHeight`]'s gate with the cockpit eye held level: hit, mine trip
     /// and smoothed height unchanged, the eye stays where the hull puts it. Pure,
@@ -255,6 +261,21 @@ pub enum QuakeHit {
 }
 
 impl QuakeHit {
+    /// How far ahead of the craft that fired it HD's wave starts, in world units: `28.1`,
+    /// fitted to the firer's own lift tick by tick in three runs from the grid (rms `0.03`
+    /// or less), where `Quake_Init`'s lead is `15.0`
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The firer's own lift"). Confidence 80.
+    pub const RISE_LEAD: f32 = 28.1;
+
+    /// Where the bump starts ahead of the firer under [`Self::WaveRise`], else `None`.
+    #[must_use]
+    pub const fn rise_lead(self) -> Option<f32> {
+        match self {
+            Self::WaveRise { lead, .. } => Some(lead),
+            Self::WaveHeight { .. } | Self::WaveHeightEyeLevel { .. } => None,
+        }
+    }
+
     /// Whether the cockpit eye rises by the craft's smoothed wave height. Read by
     /// the camera alone: the simulation computes the height either way, since the
     /// hit gate and a laid mine's trip read it.

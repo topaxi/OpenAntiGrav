@@ -269,6 +269,9 @@ pub const TITLE: &Title = &Title {
         // Omega"): the craft rides the wave on its drawn hull and cameras over the lifted road.
         quake_hit: oag_title::weapons::QuakeHit::WaveRise {
             origin: oag_title::Origin::Measured,
+            // Where the wave starts: inherited from HD, which measured it
+            // (`ps3-hdfury-eu/quake.md`, "The firer's own lift").
+            lead: oag_title::weapons::QuakeHit::RISE_LEAD,
         },
         // HD's law, inherited: Omega's own Autopilot update and cancel are unread.
         autopilot_absorb_cancels: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
