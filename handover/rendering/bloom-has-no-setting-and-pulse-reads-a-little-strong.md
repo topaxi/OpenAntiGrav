@@ -192,12 +192,6 @@ race pair is not boosting"). So:
    draws (needs per-craft ranges in the exhaust upload); (b) HD's tube, Omega's and 2048's keep the old order, their queue
    keys unread (RPCS3: read `display`'s queue the way `scripts/psp-queue-read.py` does); (c) the rest of the tail-box gap
    (41.6 against 37.1) and the nozzle disc (210.4 against 193.0) is the flare quad, the hull and the bloom of those.
-2. **Done 2026-10-21 (`pose-lean-boost`):** `psp-pulse-pair.py` reads the flare at its own stop and passes `--pose-boost
-   (0.8 - boost_timer)` with the warmed trail kept (`Race::warm_up_field` arms the boost), the load stops at the state's own
-   first frame and `--target-clock` lands re-makes on one instant (docs/tools/compare-page.md, "A deterministic stop").
-   `talons-boost` whole-frame RMSE 0.140 to 0.113, craft crop 0.292 to 0.179 against the same `theirs.png`.
-3. **Done:** the `--trace-out` row of a `--field-warmup` run is written with the warm-up now, so it reads ours' exhaust at
-   the rendered tick.
 
 ## 2026-10-26, `talons-alongside`: "ours is too bright" on the race shot was the craft's light scale, and the geometry was the visible set
 

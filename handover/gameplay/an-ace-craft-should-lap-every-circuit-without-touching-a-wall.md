@@ -744,6 +744,8 @@ the plan's own lap, no dead stop and no trough on either layout
 
 ## Open
 
+- The lone and field numbers for `06`, `14` and `29` were not re-measured after the lower run-up: re-run
+  `ai_speed_plan_sweep.rs` with `OAG_SWEEP=1` (about 30 minutes).
 - **Bumps now cost the field energy, and the field bumps a lot.** Since the pair charge was wired
   (`oag_physics::damage::apply_pair`), the de Konstruct board over seeds 1-23 went 62 -> 121 craft destroyed
   (PHANTOM 33 -> 72, RAPIER 19 -> 34): about 15 pool per craft per race, about 400 contact ticks per craft per
@@ -783,15 +785,7 @@ the plan's own lap, no dead stop and no trough on either layout
 
 1. **`05_Track` forward's 428 pad**: a pad whose push points off the road on a
    crest; read whether the plan should steer across it or avoid it.
-2. ~~**The two rescue cases**~~ Closed 2026-11-11: a lower run-up, which
-   the lowering could not reach because the trace no longer held the road.
-   Re-run `ai_speed_plan_sweep.rs` (`OAG_SWEEP=1`) for the new lone and field
-   numbers on `06`, `14` and `29`. About 30 minutes.
 3. **Short-horizon rollouts** are the next lane's design question: 6,480 steps
    per full-field replan is about 150-175 ms (`examples/physics_step_cost.rs`).
 4. Do **not** re-tune the wall response, `lateral_accel`, `grip_ground` or
    `grip_air` - Outpost 7 steps 1, 2 and 5 close all four.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-the umbrella the narrower AI threads sit under, opened 2026-09-12 against a stated standard: a lone Ace should lap every circuit clean, in every speed class, with **no wall contact**, preferring airbrakes over lifting off. **Carries the 48-row board** - twelve forward circuits by four speed classes on Pulse PSP USA - and **four of the 48 meet the standard**: `03` at VENOM and FLASH, `02` and `10` at VENOM, each with zero wall contact. `07_Track` is the weakest row at every class and `13_Track` the second weakest. Wall contact is now a *measured* quantity (`RaceSim::wall_contact_ticks_of` and friends), counting `WallResponse::contacts` rather than the inbound-only `wall_contact_prev` and charging `damage::contact_damage(impulse_sum)` rather than differencing a pool that barrel rolls and shield pads also move - and **gated on the craft still racing**, because `step_opponents` releases a wreck and keeps integrating it, which read as 7,157 contact ticks on one row and charged another 122.05 against a pool of 95.00. The **team** axis is answered and closed: `I_yy` is a *code literal* shared by every craft (see `oag_physics::forces::YAW_INVERSE_INERTIA`), `<Turning amount>` is per team and **constant across the four classes**, and no craft on the disc can reach `Tuning::max_turn_rate`'s 1.8 - the ceilings span 1.204 to 1.667, so the kinematic corner limit was overstated for every craft by 7 to 33 %. `corner_target` now reads the flown craft's own hull and the permission only caps it, which cuts wall-charged shield 13.5 % board-wide (capped at the pool; 18.5 % uncapped, and the difference is a live craft at zero shield still being charged) and doubles the zero-contact rows, at a cost of 0.5-3.0 s a lap and respawns rising 23 to 35. What is still open: the respawn residual, `07`'s 2,150-2,199 cluster (the curvature *estimator*, not the span), `13`, and Pure/HD at every class. [The Outpost 7 thread](../gameplay/outpost-7-loses-35-shield-a-lap-to-its-own-walls.md) stays scoped to its own circuit and its step 6 names the residual this one inherits.

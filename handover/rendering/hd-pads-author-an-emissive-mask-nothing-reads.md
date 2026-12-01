@@ -118,23 +118,6 @@ is complete and this file is only what it did **not** close.
 
 ## Open
 
-- **Settled 2026-09-16, commit `91071e60` - do NOT re-derive.** The colour
-  question above (2026-09-08) is closed and its "the weapon pad's value is
-  wrong" framing is stale. `crates/render/examples/hd_pad_colour_census.rs`
-  re-derives const slot 58 (`0xce5c4410`, named `W_Cycle`) directly out of
-  `Material::parameters` across all 12 circuits that ship pad geometry, not
-  through the register trace: it is each pad's own **per-instance authored**
-  value, not a shared circuit tint and not a fixed per-type constant. `Weapon
-  Pad` is red (`[1.0, 0.0, 0.0, 0.0]` on `talons_junction`, this project's
-  default circuit) on `talons_junction`, `tech_de_ra`, `modesto_heights` and
-  `15_anulpha_pass`, cyan/blue on the other 8; `Speedup Pad` is cyan (or
-  near-white on `15_anulpha_pass`) everywhere it has geometry at all.
-  Confidence 88. This matches the maintainer's play report on the circuits
-  that are red - the aliasing concern that capped the register trace at 82
-  was a red herring; the value itself was never wrong, only measured on a
-  circuit (`12_sol_2`) where it happens to be cyan for both pad types. See
-  `docs/rendering/pads.md`'s "Corrected 2026-09-16" section for the full
-  table.
 - **Vtable diff done, 2026-09-17 - `docs/ghidra/functions/ps3-hdfury-eu/pads.md`,
   do NOT re-diff.** `WeaponPad_Importer`'s per-frame update
   (`WeaponPad_UpdateRefreshTimer`, `0x002e02b8`, vtable slot 3) *is* a runtime
@@ -392,18 +375,6 @@ whether to spend on wiring it at all, and the two RE leads.
    real formula) is being built, and prove it with pictures at each step** -
    they are not the same feature, and building the first is not a step
    toward the second.
-2. **Done, 2026-09-17 - `docs/ghidra/functions/ps3-hdfury-eu/pads.md`.** The
-   vtable diff is done mechanically rather than assumed, and the "shares
-   fourteen and differs at slots 0, 3 and 5" claim above is wrong: nine of
-   seventeen slots match, eight differ (0, 3, 5, 12, 13, 14, 15, 16), and
-   slot 3 is the class-specific per-frame update. It decompiles as
-   `WeaponPad_UpdateRefreshTimer` (`0x002e02b8`) - PSP's function of the same
-   name, reimplemented almost exactly: a refresh timer at `this+0x160`, the
-   identical flat grey `0x3f3f3f` while cooling down, and a 6-entry keyframe
-   cross-fade once armed, written to `this+0xf0` (packed RGBA) and
-   `this+0x1b0` (float vector). `SpeedupPad_Importer`'s own slot 3 is an
-   unrelated one-argument accessor with no colour logic at all. See that page
-   for the full trace and the four reproducer scripts under `scripts/ghidra/`.
 3. **Partly answered by the same pass.** `WeaponPad_Importer`'s `this+0x1b0`
    vector is not a spatial bounding-box value - `WeaponPad_UpdateRefreshTimer`
    writes the same cycling colour there (as a float vector) that it packs
@@ -450,10 +421,6 @@ around a known pad position (`Data\Environments\Talons_Junction\track.vex`'s
 own pad nodes would give the exact in-lap position/time to target) or accept
 that the Ghidra-side answer above is cheaper than hunting for the right
 frame.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-**What binds the `_ne` file is now answered, asset-side, 2026-09-07**: the pad material is an inline `.rcsmodel` record, not a separate file, and it genuinely names `ds_speedup_ne.gtf`/`ds_weaponup_ne.gtf` as its own `second_texture` - but the record carries a *third* sampler entry (the lightmap), and `skin::picks`'s "the lightmap wins the second binding, wherever it sits" rule grabs that instead, so the `_ne` entry is never bound. Measured off the actual shader too: the `_ne` sampler binds fragment unit 1 and `Program::accumulates(1)` is `true` on 18 of 18 pad chunks on `12_sol_2`, unconditionally - no parameter patch gates it. `speedup_material.rcsmaterial` turned out to be an authored orphan on this circuit; the `Speedup Pad` chunks name a generic material instead. **Wiring it is not cheap**: the renderer has room for only one second texture per material, so the naive fix trades the lightmap away for the glow - a near-black regression the existing pixel-count guard would not catch, since an added glow layer adds lit pixels even while losing more of them to the dropped lightmap. A real fix needs a third texture slot reaching every model's bind group. **Maintainer report from play, 2026-09-07, more specific than before**: HD weapon pads light up red, go dark on grant, relight on refresh - only the light bars, not the whole pad. **Checked asset-side the same day, and it is a negative result**: the `_ne` file's RGB is a tangent-space normal map (whole-texture mean `[127,129,243]`/`[127,128,244]`, confirmed by the shader's own `x*2-1` normal-decode right after the sample), not paint, and neither pad's fragment program carries a tint anywhere - baked or parameter-driven. So nothing measured explains "red" for the light bars; that hypothesis is closed, not open. **Which alpha channel gates the accumulate is now answered too, same day**: `_ne`'s own alpha, not the diffuse's - traced with the fragment program's own swizzles and write masks, which the probe now prints. `_ne`'s raw alpha (untouched from its `TEX` sample to instruction 41/43) gates an additive term identically on both pad classes; the diffuse's alpha only multiplies that already-accumulated sum one step later. Neither channel runs the renderer's generic `mesh.wgsl` shape at all - the pad's own program runs two power-curve chains (one against the lightmap sample directly, one a genuine `N·H` specular exponent) as well as `_cs` and `_ne`; the "second texture" those curves read is unit 2, which is the material's own already-known lightmap (`LIGHTMAP_SAMPLER`), already bound today via `skin::picks` - not a fourth, unbound texture, so the slot count stays three. `Program::output_texels()` independently agrees with the hand trace on both programs' output-alpha lane, and a `Weapon Pad`-only register-aliasing caveat (a `TEX H0` sits between `R0`'s write and its use, unlike `Speedup Pad`'s `TEX H5`) is recorded rather than glossed over. The colour patched into the `_ne`-gated term is now read too: `[0.0, 0.768628, 0.992157, 0.0]`, a light cyan/blue, identical between the `Speedup Pad` and `Weapon Pad` material files - not red, and shared rather than pad-specific, which reads as a circuit rim tint. **Corrected 2026-09-08, from play**: that colour is right for the *speed* pad (cyan, confirmed) but wrong for the *weapon* pad, which the maintainer reports as red - the thread's own confidence-82 cap over a `Weapon Pad`-specific register-aliasing concern was the named suspect and now looks like the actual bug. What is still open is where the red actually comes from, which needs the Ghidra-side vtable diff this thread's Next Steps already named, not another asset probe - and wiring anything is now known to need reproducing that arithmetic, not just a third texture slot, since the disc's own formula is not the generic emissive shape either
 
 ## Update 2026-10-08 (`hd-weapon-pads`): the red is landed, what stays open
 

@@ -24,12 +24,6 @@ shows the chooser's not-found screen with the exact `adb push` path; launcher ic
 mipmaps; an x86_64 library in the APK for Waydroid; `--dry-run --prefetch`, the cache
 manifest and `cache/<image>` rows in `just push-data`.
 
-- ~~**First on-device run.**~~ Done: the game runs on the S24 (maintainer, 2026-10-14).
-  If a later build regresses there, look for failures at Vulkan adapter or surface creation on the Xclipse 940
-  (`adb logcat -s oag`, and `files/state/oag/logs/oag-game.log`). Check in order:
-  the launcher finds `files/data/images/*.chd`; the surface configures; the intro
-  is skipped (or plays, with the pushed cache); Language Selection draws; a touch
-  moves the menu cursor; the audio line reads `using i16` or no refusal at all.
 - **Touch controls and a pad, landed 2026-10-07** (android-controls lane; see
   `docs/tools/android.md`, "Back, touch controls and a gamepad"): system Back is the
   front end's Back and never quits; an on-screen stick and buttons for a running race,

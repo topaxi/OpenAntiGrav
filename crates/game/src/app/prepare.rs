@@ -164,7 +164,6 @@ impl Pending {
                 .graphics
                 .boost_zoom
                 .then(oag_source::title::borrowed_zoom_ring),
-            trail_hits: crate::launcher::trail_hits(self.settings.graphics.trail_hits),
             wingtip_contrails: crate::launcher::wingtip_contrails(
                 self.settings.graphics.wingtip_contrails,
             ),

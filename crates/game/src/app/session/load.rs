@@ -550,8 +550,6 @@ impl Session {
             .graphics
             .boost_zoom
             .then(oag_source::title::borrowed_zoom_ring);
-        options.trail_hits =
-            crate::launcher::trail_hits_from(self.settings.graphics.trail_hits, &self.titles);
         options.wingtip_contrails = crate::launcher::wingtip_contrails_from(
             self.settings.graphics.wingtip_contrails,
             &self.titles,

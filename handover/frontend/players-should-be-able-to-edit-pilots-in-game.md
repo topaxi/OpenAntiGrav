@@ -134,7 +134,6 @@ four landed:
   purely for the page to list and edit, so a save mid-race cannot change
   the race in progress.
 
-
 **Requested by the maintainer 2026-09-06**: an in-game menu offering classic
 CRUD over the pilot `.toml` files, so a player can build and experiment with
 their own AI definitions without leaving the game or opening an editor.
@@ -285,38 +284,6 @@ maintainer call, not one to make here.
   deliberately did not invent, since "describe the numbers that are there,
   do not invent a scale" was the brief for the per-axis line. A whole-pilot
   summary is the next, harder step if the maintainer still wants it.
-- **Landed 2026-09-08: the real layout bug the axis preview's own capture
-  found is fixed, generally, not just worked around.** `menu::visible_rows`'s
-  "clear the 272-pixel screen" budget never accounted for Pulse's own
-  `frame.marks` - the bottom-of-screen mark drawn on every page regardless of
-  content - so a note landed on top of it on any page that scrolled to
-  exactly its own `visible_rows` (AI PILOTS has nine rows, seven showed at
-  once under the old budget). `Frame::content_bottom` (`crates/game/src/menu/frame.rs`)
-  now answers "where does the chrome begin" off the mark itself, and
-  `menu::visible_rows` clears that instead of the screen's own edge; a page
-  reserves one line under its rows for a moment like this by calling it with
-  `reserve_note: true`, decided structurally per page
-  (`pilots::page_reserves_axis_preview` for AI PILOTS, off the page's own
-  `pilot.axis` row) so the window does not resize on a keystroke. AI PILOTS
-  shows six rows now, not seven, with room for its own preview line above the
-  footer instead of on it; every page with nothing reserved still gets seven,
-  matching before. The tuned scale and upward nudge that used to live in
-  `prompt::axis_preview_draw` are gone - it draws in the same slot, at the
-  same scale, `menu::rows::draw`'s own warning/restart message does. See
-  `docs/architecture/menus.md`'s "AI PILOTS: the axis preview" section.
-- **Landed 2026-09-07, and the ratchet it named is now cleared.** Every row
-  on the AI PILOTS page named a `string_id`, the page itself a
-  `title_string_id` (new mechanism, resolved the same way a row's `label`
-  is), and `pilot_choice`'s "(built-in)" suffix was looked up too. `just
-  check-strings` (`scripts/check-strings.py`) gates this: a new `menu.toml`
-  row/page with no id fails the build. At the time every other page in the
-  file still carried none - see
-  [invented-ui-text-has-no-translation-and-the.md](invented-ui-text-has-no-translation-and-the.md)
-  - and as of **2026-09-08** none do any more:
-  `BASELINE_LABELS`/`BASELINE_TITLES` are both empty. That other thread's own
-  description of the ratchet is now stale in the same way; whoever picks it
-  up next should read this file's own "Landed 2026-09-08: the string_id
-  backlog" section above rather than trust its count.
 
 ## Next Steps
 
@@ -324,7 +291,3 @@ maintainer call, not one to make here.
    a profile, a replay, a saved setup. It was built to be reused and
    nothing about it knows what a pilot is; the only thing to decide is
    whether that caller wants a wider character set.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-**requested by the maintainer 2026-09-06**: in-game CRUD over the pilot `.toml` files, and **all five operations have now landed**. List, edit, save and create-from-template first; then rename and delete, once `crate::prompt` gave this project the text entry it had none of. Both traps were paid: `set_axis` goes through `toml_edit` so a hand-written comment survives an edit, and `rename_pilot` is a *move*, so the file arrives at its new name byte for byte. **Deleting `aggressive.toml` restores the built-in rather than removing a pilot**, and the confirm says so by name. What is left in the thread is the axis preview, `string_id` for the remaining rows, and the one-axis-at-a-time silence pinned by a test

@@ -23,7 +23,7 @@ fn image() -> Option<PathBuf> {
     oag_testdata::image(PS3_IMAGE)
 }
 
-fn build(image: &Path, archive: &str, circuit: &str) -> Option<(mesh::Model, usize)> {
+fn build(image: &Path, archive: &str, circuit: &str) -> Option<(mesh::Model, mesh::rcs::Report)> {
     let path = format!("/data/environments/{circuit}/track.vex");
     for a in [archive, "DATA02.PSARC"] {
         let spec = format!("{}:PS3_GAME/USRDIR/{a}", image.display());
@@ -39,7 +39,7 @@ fn build(image: &Path, archive: &str, circuit: &str) -> Option<(mesh::Model, usi
             oag_gpu::formats::SceneStore::default(),
         )
         .expect("the scene builds");
-        return Some((model, report.vertex_scrolls));
+        return Some((model, report));
     }
     None
 }
@@ -76,9 +76,13 @@ reach! {
 }
 
 fn reaches(image: &Path, archive: &str, circuit: &str, expected: usize) {
-    let (model, scrolled) =
+    let (model, report) =
         build(image, archive, circuit).unwrap_or_else(|| panic!("{circuit} builds"));
-    assert_eq!(scrolled, expected, "{circuit}: materials scrolled");
+    assert_eq!(
+        report.vertex_scrolls, expected,
+        "{circuit}: materials scrolled"
+    );
+    plasma_ribbons(&model, &report, circuit);
     let scrolls: Vec<[f32; 2]> = model
         .anim_tracks
         .iter()
@@ -157,4 +161,49 @@ fn the_vertex_scroll_moves_pixels_and_the_clock_decides_where() {
         );
     }
     assert!(attributed > 0, "the scroll changed no pixel on any circuit");
+}
+
+/// The Anulpha tower's ribbons: slots 552 and 583 run `cf_plasma_glow2`, whose literals ride one
+/// glow-table entry (`docs/formats/rcsmaterial.md`, "The Anulpha tower's ribbons"). No other
+/// circuit draws the shader.
+fn plasma_ribbons(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str) {
+    let expected = if circuit == "15_anulpha_pass" { 2 } else { 0 };
+    assert_eq!(
+        (report.plasma_ribbon_bound, report.plasma_ribbon_unread),
+        (expected, 0),
+        "{circuit}: plasma ribbons"
+    );
+    let entries: Vec<_> = model
+        .emissive
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.program[0] == mesh::PROGRAM_PLASMA_RIBBON)
+        .collect();
+    assert_eq!(
+        entries.len(),
+        usize::from(expected > 0),
+        "{circuit}: entries"
+    );
+    let Some(&(index, entry)) = entries.first() else {
+        return;
+    };
+    assert_eq!(
+        (entry.offset, entry.scale, entry.program[1], entry.rate),
+        (0.3, -1.0, 0.75, 0.0),
+        "noise scale, scroll rate, view gate"
+    );
+    assert_eq!(entry.tint, [0.059_631_348, 0.184_326_17, 0.409_912_1]);
+    for slot in [552, 583] {
+        let named = model.draws.iter().chain(&model.transparent_draws).any(|d| {
+            d.texture == Some(slot)
+                && model.indices[d.range.start as usize..d.range.end as usize]
+                    .iter()
+                    .any(|&i| {
+                        oag_mesh::mesh::slots::material_index(model.vertices[i as usize].slots)
+                            as usize
+                            == index + 1
+                    })
+        });
+        assert!(named, "slot {slot} draws on the ribbon entry");
+    }
 }

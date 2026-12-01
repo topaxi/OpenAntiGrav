@@ -241,31 +241,10 @@ screens (`Definition::drop_rows_picked_on_screen`). Docs:
    real gap - see below) are under
    a scratch directory, not kept.
 
-   **New finding from the same walk: `RACEBOX` authors two rows this
-   build's `race` page does not.** The disc's screen (`racebox1.png`) has
-   five - `RACE TYPE`, `SPEED CLASS`, `WEAPONS`, `AI DIFFICULTY`, `KILLS` -
-   against this build's three (`MODE`, `SPEED CLASS`, `AI DIFFICULTY`;
-   `TEAM`/`VARIANT`/`TRACK` are correctly dropped, per "The flow" above).
-   **2026-09-30: `KILLS` now has its row** (`race.kill_target`, values off
-   the disc's `Eliminations` list, greyed outside an Eliminator). **2026-09-30
-   (`pulse-racebox-rows`): `WEAPONS` has its row too** - `race.weapons`, the
-   disc's own `Weapons` list (`On`/`Off`, labels `FE_ON`/`FE_OFF`), editable in a
-   single race and greyed showing the mode's own answer elsewhere (Off in Time
-   Trial/Speed Lap/Zone, On in Eliminator - `FUN_088e715c`, confidence 85,
-   `docs/formats/race-setup.md`), carried into the race as
-   `Options::weapons_override` so Off drops the pads and the damage rules'
-   weapons flag together. The blank SPEED CLASS value in `--menu-page race`
-   was the capture never supplying that list (`capture::menu_page::race_sources`
-   now does). Still open on the page: AI DIFFICULTY shows its stored value
-   greyed where the original swaps in `N/A` (`DifficultyNaText`), Zone's
-   `Zone` text over the SPEED CLASS row is not drawn, and the original's list
-   default for Difficulty is `Easy` of three where this build's is `elite` of
-   four.
+   Still open on the RACE page (`docs/formats/race-setup.md`): AI DIFFICULTY shows its stored value greyed where
+   the original swaps in `N/A` (`DifficultyNaText`), Zone's `Zone` text over the SPEED CLASS row is not drawn, and
+   the original's list default for Difficulty is `Easy` of three where this build's is `elite` of four.
 4. HD's equivalent screen-population code is still unfound - see
    `docs/ghidra/functions/ps3-hdfury-eu/track-selection-screen.md` - and
    solving it there would let the two titles' readings corroborate each
    other the way `race-box-screens.md`'s method could be reused for.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-**2026-09-10: the hexagonal window is a slideshow of the circuit's own stills, authored in a per-circuit `screen.xml` that `TrackDefinition_EnterScreenState` loads - built on both pressings, with the hex grid tiled, the PS2's `0`-suffixed widgets and untextured previews fixed, and the RACE page's TEAM/VARIANT/TRACK rows dropped on a title with these screens.** Open: the cards' transition and the outline's authored `Mode3D` pose, a PS2 capture to read against. Earlier, 2026-09-09: both selection screens are built and drawn off the disc's own XML** (`oag_ui_screens::picker`, `--menu-page track-select`/`ship-select`), measured against a 54-frame scripted PPSSPP walk (`scripts/psp-frontend-capture.py`, [selection-screens.md](../../docs/ui/selection-screens.md)); the `FE\*.vex` file turned out to be the panel's outline ribbon, not the flythrough, and the rating table is `Definition.xml`'s own `<FE>` element. Open: the flythrough, the distance, loyalty, the skin-vs-variant row, and a played run of the live flow. Earlier: the three-page flow is read straight off the disc: `Single Player` (five lists - Mode, Class, Weapons, Difficulty, Eliminations) -> `Track Creation` -> `Team Selection` -> `Launch Game`, with the PS2 pressing identical on the page itself and diverging only around it (`Racebox` bypassed with the file saying so in its own comments, split screen added, `Team Selection` widgets `0`-suffixed as a player index, `Tournament C` widened from four track slots to twelve). Two unlock axes, not one: circuits gate on `<Unlock Grid="Grid0">` - a **name**, not an index, so an unlock stored as an integer will not round-trip - and craft variants gate on per-team loyalty. Exactly three `PI_Track` entries carry no `<Unlock>` at all, which is why Custom Race offers three circuits. **Both previews are now captured live in PPSSPP (2026-09-05)** rather than read only out of `.rodata`: `Track Creation` is an animated first-person flythrough of the circuit corridor in a hexagonal frame, `Team Selection` a turntable-rotating craft on black, the three-entry track list walked all the way round with no locked circuit ever reachable from that screen, and `Black`/`White` confirmed as the two circuit runs off the screen's own Help text. **2026-09-08: both screen classes are now decompiled, fifteen functions named** ([`race-box-screens.md`](../../docs/ghidra/functions/psp-pulse-usa/race-box-screens.md)), unblocked by the 2026-09-07 PSP relocation patch - `TrackSelection_PopulateList` closes "what populates the track list" (the `<Unlock>` filter plus a second, mode-gated per-track flag), `TrackSelection_ApplySelection` closes `Top->Ship` (a node inside each track's own dynamically-created preview scene, not a static widget - which is why the live capture's button probe never found it), and `TeamSelection_Update` traces the stat bars and the Eliminator/Normal variant pick to code. One function (`Definition_IsUnlocked`) cross-checked exactly against `psp-pulse-eu`; the other fourteen had no exact-hash match there, front-end code diverging more between pressings than the physics code an earlier EU-transfer pass covered. Open: the nine unlock-predicate functions behind `Definition_IsUnlocked` are still untraced; `GSDisableEntriesBitField` is undecoded; the locked-circuit info panel needs `Tournament C` or campaign progression, neither tried; six fields in the serialised race record (`Locked`, `damage`, `AICount`, `laps`, `ship`, `ShipChoice`) have no authored row; and none of the newly-decompiled functions are runtime-verified

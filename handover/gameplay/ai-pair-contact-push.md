@@ -16,9 +16,6 @@ the rail only. Pinned by `ai_pair_contact_push_ground_truth`.
 
 ## Open
 
-- ~~The wire (simulation change).~~ Landed: contact summary, `resolve_craft_pairs` noting both slots, one count
-  per pair-tick, the player's driver unchanged. Board on Pulse, VENOM, seeds 1-6, 3 min per opponent: Talon's
-  287.8 -> 188.6 (original 151.3), de Konstruct White 242.3 -> 142.8 (original 120.7).
 - **The second ring record per pair-tick.** The original appends about 1.96 kind-`1` records per (tick, hull);
   what makes the second is unread (`contact-response.md`, Result 5). Read it (recipe there: count `0x0884f630`
   hits for one pair between two `Ship_UpdateCraft` stops); if it is a second resolver pass or manifold point,

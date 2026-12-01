@@ -450,6 +450,14 @@ pub(super) fn material_setup(
         &mut emissive,
         report,
     );
+    super::plasma_ribbon::plasma_ribbon(
+        model,
+        &material_variants,
+        textures,
+        &mut material_slots,
+        &mut emissive,
+        report,
+    );
     // The emissive of a lightmapped slot rides the third binding (the track's, the fourth). Last of
     // the glow-table readers: a full table leaves these dark, never a family that already drew.
     if lit_emissive {

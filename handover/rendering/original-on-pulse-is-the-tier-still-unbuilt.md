@@ -41,18 +41,7 @@ Two things worth carrying forward from doing it:
 
 ## Open
 
-- ~~Step 5, `original` on Pulse~~ **Landed 2026-09-04.** The craft's own hull,
-  its silhouette taken in hull space against `oag_pulse::shadow::AUTHORED_AXIS`,
-  projected through the craft's world matrix onto the surface its downward cast
-  found, fanned from each ring's centroid. Diffed against both other tiers at
-  one camera pose: `blob` against `original` changes 5,720 pixels at a worst
-  delta of 126, which is the check that says they draw different things.
-- ~~`original` on HD~~ **Landed 2026-09-04**, and its mechanism is not Pulse's:
-  the craft render into a **coverage** map from the `.envsettings` sun and the
-  track samples it projectively. That the map holds coverage rather than depth
-  is the microcode's own statement - `TXP R1.x, f[TC0] unit2` then
-  `ADD H0.w, -R1.xxxx, {1}`, with nothing compared anywhere - so there is no
-  depth attachment, no bias and no comparison sampler in the pass.
+- The self-shadow depth half, the chunk draw order and the six white-clear tracks of `oag_render::shadow::occlusion` are open.
 - **`original` on 2048**: the `track_proximity_shadow` pair and the
   precomputed environment shadows, and it needs 2048 to race first.
 - **Two bugs the `mapped` work turned up, both of which shadowed *something***
@@ -146,18 +135,6 @@ Two things worth carrying forward from doing it:
   every triangle's declared normal within **0.028 degrees** of the geometry of
   the vertices it indexes. `Occluder::silhouette` is the edge walk step 5
   needs.
-- ~~The projection direction is what now blocks the draw~~ **Read
-  2026-09-04**: `(1, -10, 2)` normalized (`z / x` bit-exactly `2.0`, and the
-  vector `4.8e-6` short of unit - a fast reciprocal square root, so the shipped
-  bits are what `oag_pulse::shadow::AUTHORED_AXIS` keeps), a *local* axis the
-  node's own world matrix carries into world space. It sits in `.bss` at `g_shadow_direction`
-  (`0x08b62540`), written by `Shadow_RegisterClass` (`0x08923518`) - the same
-  function that registers class `0x3cb`, `shadow`. **The reason it read as
-  unfindable is worth carrying**: both candidate addresses are reached through
-  PRX relocations with `addr_base = 1`, so the obvious reading of the
-  `lui`/`addiu` pair lands in `.text` and decodes as instructions - the
-  `shield-pickup.md` trap, one segment over. Read `.rel.text` before believing
-  an address has no bytes behind it.
 - **`shadow` `0x3cb` is a direction override, not dead weight**, and the census
   line calling it inert now says so: `g_shadow_node_count` is a reference count
   incremented by its constructor and decremented by its destructor, and while
@@ -200,10 +177,3 @@ Two things worth carrying forward from doing it:
 - One shadow map per craft on HD, sized by distance rank (512/512/256/128/64/32),
   each receiver combining `1 - prod(1 - coverage_i)` the way the original's
   successive blends do; the shared 2048 map is the chosen stand-in.
-- ~~A real cascade ladder~~ `mapped` has two cascades since 2026-10-25
-  (`DEPTH_LAYERS` in `crates/render/src/shadow/map.rs`, `shadows.md` tier 7);
-  more would be a choice about where texels go.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-the implementation half of the thread above, and **steps 2 and 3 of [shadows.md](../../docs/rendering/shadows.md)'s plan landed 2026-09-04**: `graphics.shadows` (`off`/`blob`, per title, with a GRAPHICS row and a `--shadows` override) and the `blob` tier itself - a ground-aligned quad per craft, cast along the craft's own down axis against the circuit's collision geometry and filtered to `Floor`/`MagFloor` (a bare `raycast` puts the shadow up the barrier a craft is scraping). HD's own nine `ambient_shadow.gtf` are the silhouette where a source ships them, with the **coverage polarity measured** - corner texel 0, outline to 212 of 255, and the `remap` broadcasts it into red with alpha forced opaque, so reading `.a` draws a full-strength rectangle - and a generated falloff elsewhere, reported per slot. **Diffed `off` against `blob` on four titles** rather than eyeballed: Pulse PSP 8,595 pixels changed at a worst delta of 43, Pulse PS2 4,637 at 75, Pure 16,924 at 166, HD/Fury 25,022 at 77 - though every judgement about how it *looks* is still from a headless capture. **A trap worth the reading time**: the first fade faded from the ground, so a craft resting at its own ride height drew at strength `0.030` - 5,262 pixels changed by a maximum of 2, which reads exactly like a pass that never ran; an `off`-versus-`blob` PNG diff at threshold **zero** is what told them apart. **Step 5 landed the same day**: `original` draws the craft's own `Dynamic Shadow Occluder` hull, silhouette taken in hull space against `oag_pulse::shadow::AUTHORED_AXIS` - `(1, -10, 2)` normalized, carried by all three Pulse builds and neither Pure one - and projected onto the surface its own cast found; `blob` against `original` changes 5,720 pixels at a worst delta of 126, which is what says the two tiers draw different things. **HD's `original` landed the same day and is a different mechanism**: the craft render into a *coverage* map - `TXP R1.x, f[TC0] unit2` then `ADD H0.w, -R1.xxxx, {1}`, nothing compared anywhere, so no depth attachment and no comparison sampler - and the track samples it projectively, 1,289 pixels against `off` at a worst delta of 58. Proved inert where it should be: Pulse's `original` is byte-identical before and after. **`mapped` landed the same day** - a depth map everything casts into and every lit surface reads, this project's own, one cascade then, two since 2026-10-25 - and found two bugs that shadowed *something* and so read as working: the lookup was mirrored vertically (glam's `rh::proj::directx` projections are **Y-down**, and HD's coverage tier had the same bug hidden by a caster near its map's centre), and the shadow term reached one fragment entry point of five, where a race draws through the `_velocity` pair. Open: a craft's own shadow does not appear on the road under `mapped` - five things ruled out by separate runs and the caster shader's missing node transform named as the first thing to check; `original` on 2048 (needs 2048 to race); HD's separate `LiveStencilShadow` path; and three darkness constants that are ours because the compositing pass is unread, nothing shadows anything but the road, nobody has seen either tier in a window, and HD's own `ambientShadowBlendFactor` has never been read. **2026-09-21: HD's hull receives too** - `Job RenderShips` renders the track around each craft from the sun as its own sun-occlusion mask into a second per-ship map and the hull's sun is gated by it ([ship-sun-occlusion.md](../../docs/ghidra/functions/ps3-hdfury-eu/ship-sun-occlusion.md)); `oag_render::shadow::occlusion` draws that half, and the self-shadow depth half, the chunk draw order and the six white-clear tracks stay open on the thread file

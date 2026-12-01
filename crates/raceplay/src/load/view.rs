@@ -681,34 +681,30 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         craft_title,
         &mut report,
     );
-    // Lent before the mods' effects, so no mod sprite moves; a no-op unless `graphics.trail_hits`.
-    // Redrawn in the colour of this race's own ribbon, texture and layer law.
-    let ps2_trail = title.looks.ps2_trail.applies(archives.layout.platform);
-    let ribbon_hue = oag_fx::exhaust::TrailLaw::for_ps2(ps2_trail).ribbon_colour(
-        noise
-            .as_ref()
-            .map_or([1.0; 3], oag_fx::exhaust::FlareTexture::mean_rgb),
-    );
-    let lent_trail_hit =
-        trail_hits::lend(options, craft_title, ribbon_hue, &mut effects, &mut report);
     let mods = mod_assets::ModAssets::new(&extension_sources, title, options);
     let (mod_shaders, mod_effects) =
         mods.shaders_and_effects(&mut archives, &mut effects, &mut report);
+    let ps2_trail = title.looks.ps2_trail.applies(archives.layout.platform);
     let handles = trail_hits::gate(
-        options,
         craft_title,
         super::EffectHandles::resolve(craft_title, &effects)
             .with_own(mod_effects)
-            .with_shaders(mod_shaders)
-            .lending(Trigger::TrailHitship, lent_trail_hit),
+            .with_shaders(mod_shaders),
     );
     // The enabled mods' effects on the disc's triggers, after everything else so no sprite
-    // on the sheet moves, and over a lent or gated trail hit.
+    // on the sheet moves, and over a gated trail hit.
+    let trail_colours = crate::taken_effects::TrailColours::read(
+        craft_title.exhaust,
+        ps2_trail,
+        noise.as_ref(),
+        trail_shape.as_ref(),
+    );
     let handles = crate::taken_effects::load(
         options,
         craft_title,
         craft_of(&mut craft, &mut archives),
         &mut effects,
+        trail_colours,
     )
     .lend(handles, &mut report);
 

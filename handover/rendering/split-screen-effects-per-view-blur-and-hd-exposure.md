@@ -21,11 +21,6 @@ a frame for two views on the NVIDIA card; one view byte-identical.
 
 ## Open
 
-- ~~**Motion blur per view.**~~ **Done, 2026-10-15, `split-blur`** (`docs/rendering/split-screen.md`
-  rule 3 and "Per-view blur"): a later view loads velocity and depth, a camera history per seat,
-  the blur once per view after the last (one submit each), `hd-gpu`'s velocity-gate rule moot (the
-  buffer is always written on `main`; if the gate ever lands, a split's views count as read when the
-  blur is on). Open from it: the Deck reading (below).
 - ~~**The temporal upscaler and camera jitter**~~ **Done, 2026-10-16, `split-followups`**
   (`split-screen.md`, "Per-view FSR 3"): a jitter sequence and record per seat, a chain per seat
   reading at the view's corner. Open: the overlay's FSR 3 rows idle in a split (no timestamps on

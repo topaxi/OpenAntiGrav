@@ -104,8 +104,6 @@ Checked still stale at the time of writing unless marked:
 - `handover/rendering/m6-authored-lighting-no-hardware-light-slot-found.md`
   still calls `DirectionalLight`'s consumer unfound; `scene-light.md`
   (2026-09-23) found it.
-- **Fixed since**: `docs/gameplay/pickups.md`'s "a mine or a bomb draws
-  nothing" (closed by the Bomb blast merge).
 
 ## Ranked gaps, by what a player would notice
 

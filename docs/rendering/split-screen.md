@@ -1813,7 +1813,7 @@ each other's pick):
 
 - **PS2 Pulse, two seats: the disc's own page.** `Team SelectionSplit` authors both
   players' Ship Selects on one page, top and bottom; both lists move at once and a
-  confirm holds a seat (`READY`) until the other confirms too. Read, drawn and
+  confirm holds a seat (its arrows and counter grey) until the other confirms too. Read, drawn and
   pointed by the same code as the single-player screen
   (`oag_ui_screens::picker::split`). Evidence and the widget inventory:
   [selection-screens.md](../ui/selection-screens.md#the-split-screens-team-selection-2026-10-13).

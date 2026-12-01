@@ -107,11 +107,6 @@ shape, not by screen, and would have mis-fired on `Team`'s own
   HD's, unmeasured on 2048; (7) what `CP_TrackGrid` lists in the online game
   setup, the one circuit list the original keeps for a chosen race.
 
-- **Resolved 2026-09-21: the intro plays, picture and sound.**
-  `oag_video::mp4` reads the container ([mp4.md](../../docs/formats/mp4.md)),
-  `movie::open` returns a `Movie` for `ftyp`, and the AAC track plays through
-  `MovieAudioKind::Container`. The screen paces the 99.57 s picture and fires
-  its `AutoRedirect` at the end, or leaves on any of its six buttons.
 - **The campaign map: tile places, lattice and opening view are the original's
   (2026-11-10, lane `2048-campaign-map`); the canvas's own painting is open.**
   An event is six cells of the `Canvas3D` lattice (`col = 55 + 4 M_X + tweak`,
@@ -246,19 +241,6 @@ shape, not by screen, and would have mis-fired on `Team`'s own
   its prompt faded in**: the same cross that reaches it leaves it on the
   next even tick. `--screen TitleScreen` draws it settled instead.
 
-- **Resolved 2026-09-20: `oag_title::MenuSkin` has no shape for a
-  touch-icon front end, and now it does not need one.**
-  [ADR-0054](../../docs/architecture/adr/0054-a-touch-front-end-is-a-second-axis-not-a-menuskin-variant.md)
-  took the first of the two shapes this bullet named: `FrontEnd::menu` is
-  `Option<&'static MenuSkin>`, and a new `oag_title::touch::TouchFrontEnd`
-  fills `FrontEnd::touch` instead, off `GameModeChoice`/`Home`/
-  `Team_Definition.xml`'s real `x`/`y`/`OriginX`/`OriginY` (re-read from the
-  archive for the type, not transcribed from this page's own prose, which
-  never quoted individual button coordinates). `FE3DCanvas`'s own
-  `CanvasLabel`s stayed out of the type, per the drawn-preview finding below:
-  their cluster bounding box is a tool's own measurement over the label set,
-  not a number the disc states, so the type carries the screen name and the
-  atlas entry instead and lets a caller walk the real label list.
 - **Resolved 2026-09-18: the six-vs-four tiles were never a `GameModeChoice`
   fact.** `open_program` on `/2048/eboot-vita-2048-eu-v104.elf` works
   alongside `/hdfury/EBOOT-ps3-hdfury-eu.elf` staying open for the other lane
@@ -287,18 +269,6 @@ shape, not by screen, and would have mis-fired on `Team`'s own
   `docs/reverse-engineering/toolchain.md#vita` has the import recipe, and the
   program is already open in this project as of the pass above, so this no
   longer needs a fresh `analyzeHeadless` run either.
-- **Resolved 2026-09-25: `frontend.bnk` is located, and its cues turned out
-  not to exist rather than merely to be unread.** `oag_formats::sblk::Bank::sound_names()`
-  on the extracted bank is empty (`HAS_NAME_TABLE` clear), so nothing in it
-  can be addressed by name. `oag_title::Music::front_end` is filled from a
-  standalone file instead: `data/audio/music/FEMusic/frontend_stereo.at9`,
-  RIFF-wrapped ATRAC9 - the same `FEMusic`/`frontend` shape Pulse's and
-  HD's own front-end tracks use, confidence 70 (unambiguous by naming and
-  placement, not confirmed against a decompile). New `oag_game::at9`
-  decoder; `MusicDiscs::survey`/`pick` also needed `Platform::Vita` added,
-  which it previously folded into the same arm as `Unknown`. Full account
-  in `docs/formats/2048-frontend.md`'s "frontend.bnk" bullet; pinned by
-  `crates/game/tests/vita_2048_music_ground_truth.rs`.
 - **Resolved 2026-10-05: the race soundtrack plays.** Eleven `PI_Music`
   tracks (`music_stereo.at9`) go through the declared route. Still open: the
   original's order, shuffle and selection rule (ours is sequential from 01,
@@ -400,7 +370,3 @@ shape, not by screen, and would have mis-fired on `Team`'s own
    and `the_played_skins_layouts_author_no_hudsmall_widget_at_all`.
    Full account: `docs/formats/2048-frontend.md`'s "Resolved 2026-09-21: the
    HUD font draws" section and `docs/formats/2048-status.md`'s HUD bullet.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-2026-09-17, updated 2026-09-21. **The boot walks it now**: `just play 2048` runs the five declared screens off their own redirects, draws `GameModeChoice`/`Home`/the campaign map off the disc's own widgets and `SP.xml` (pad and pointer), and a tap on an event races it through `race::load_event`; two tiles the disc does not author (`RACEBOX`, `REMIX`) sit after the authored four as this build's own. Earlier: [ADR-0054](../../docs/architecture/adr/0054-a-touch-front-end-is-a-second-axis-not-a-menuskin-variant.md) made `FrontEnd::menu` `Option` and added the `touch` axis (`menu: None`, `touch: Some`); the HUD's `IG_HUD_*` fallback is a role-name mismatch (`2048HUD` vs `"HUD"`), not a missing plugin; the six-vs-four tiles are DLC-gated `FE3DCanvas` hotspots; the 69 `CanvasLabel`s cluster in one corner. Open: the MP4 intro's length and picture (`lane/2048-intro-mp4`), the map's painted cells (2026-11-13: tile places, lattice, opening view, prism, ring cells and season cards are the original's; the ground relief and the other 45 canvas labels are not drawn), the `BootFlowCanvas` art, `team`'s own icon grid and ship preview, the campaign-event functions' caller, `frontend.bnk`'s cues, the per-title HUD-font-role axis

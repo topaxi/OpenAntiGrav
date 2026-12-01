@@ -1,16 +1,13 @@
-//! A hue swap: [`Tint`], and [`Effect::recoloured`].
+//! A hue swap: [`Tint`], and [`Effect::tinted`].
 //!
-//! A burst authored in one colour (Wipeout HD's blue trail-hit sparks) can be redrawn in another
-//! colour's trail. A plain multiply by the new colour would only darken an additive core, so the
-//! swap keeps each colour's luminance and replaces the hue of its chroma only: a white or grey
-//! stays as it was, a saturated colour keeps its brightness and its strength of colour and takes
-//! the new direction. It is applied to the **sprite texels**, because that is where these effects
-//! carry their colour: the vertex colour only multiplies the texel, so a blue texel stays blue
-//! whatever the vertex colour is turned into.
+//! A mod effect that asks for the colour of what it was fired from (`tint = "trail"`,
+//! `docs/formats/mod-effect.md`) is authored in one hue and redrawn in another. A plain multiply by
+//! the new colour would only darken an additive core, so the swap keeps each colour's luminance and
+//! the strength of its chroma and replaces the chroma's direction: a white or grey stays as it was,
+//! a saturated colour keeps its brightness and takes the new hue. Only the colour table is changed;
+//! a sprite's own colour still multiplies in.
 
-use std::sync::Arc;
-
-use super::{Effect, sprite::Sprite};
+use super::Effect;
 
 /// Rec. 709 luma weights; they sum to 1, so a chroma vector (rgb minus its luma) has none.
 const LUMA: [f32; 3] = [0.2126, 0.7152, 0.0722];
@@ -28,11 +25,6 @@ pub struct Tint {
 }
 
 impl Tint {
-    /// The tint with no hue: every colour becomes the grey of its own luminance.
-    pub const GREY: Self = Self {
-        direction: [0.0; 3],
-    };
-
     /// The tint toward `colour`'s hue. Only the hue is read: its brightness and its strength of
     /// colour are not, so `[0.0, 0.03, 0.5]` and `[0.0, 0.3, 5.0]` are the same tint.
     #[must_use]
@@ -50,11 +42,11 @@ impl Tint {
 
     /// `rgb` with the same luminance and the same chroma magnitude along the tint's direction.
     ///
-    /// A channel that would go negative (a subtraction in an additive blend) or above `ceiling`
-    /// (a texel byte) shrinks the chroma instead of being clamped, which would move the
-    /// luminance.
+    /// A channel that would go negative (a subtraction in an additive blend) shrinks the chroma
+    /// instead of being clamped, which would move the luminance. A palette entry may exceed 1
+    /// (an emitter's gain), so there is no ceiling.
     #[must_use]
-    pub fn apply_within(self, rgb: [f32; 3], ceiling: f32) -> [f32; 3] {
+    pub fn apply(self, rgb: [f32; 3]) -> [f32; 3] {
         let y = luma(rgb);
         let chroma = [rgb[0] - y, rgb[1] - y, rgb[2] - y];
         let mut strength =
@@ -63,73 +55,27 @@ impl Tint {
         if floor < 0.0 && y > 0.0 {
             strength = strength.min(y / -floor);
         }
-        let peak = self.direction.iter().copied().fold(0.0, f32::max);
-        if peak > 0.0 && ceiling.is_finite() {
-            strength = strength.min((ceiling - y).max(0.0) / peak);
-        }
         [
             y + strength * self.direction[0],
             y + strength * self.direction[1],
             y + strength * self.direction[2],
         ]
     }
-
-    /// [`Self::apply_within`] with no ceiling: a palette entry may exceed 1 (an emitter's gain).
-    #[must_use]
-    pub fn apply(self, rgb: [f32; 3]) -> [f32; 3] {
-        self.apply_within(rgb, f32::INFINITY)
-    }
-
-    /// `sprite` with every texel's colour swapped, alpha untouched.
-    #[must_use]
-    pub fn sprite(self, sprite: &Sprite) -> Sprite {
-        Sprite {
-            width: sprite.width,
-            height: sprite.height,
-            rgba: self.texels(&sprite.rgba),
-            chain: sprite
-                .chain
-                .as_ref()
-                .map(|levels| levels.iter().map(|level| self.texels(level)).collect()),
-        }
-    }
-
-    /// RGBA8 texels with every colour swapped, alpha untouched.
-    fn texels(self, source: &[u8]) -> Arc<[u8]> {
-        let mut rgba = source.to_vec();
-        for texel in rgba.as_chunks_mut::<4>().0 {
-            let rgb = [texel[0], texel[1], texel[2]].map(|c| f32::from(c) / 255.0);
-            for (byte, value) in texel.iter_mut().zip(self.apply_within(rgb, 1.0)) {
-                *byte = (value * 255.0).round().clamp(0.0, 255.0) as u8;
-            }
-        }
-        Arc::from(rgba)
-    }
 }
 
 impl Effect {
-    /// A copy of this effect drawn in `tint`'s hue at its own brightness.
-    ///
-    /// An emitter that samples its sprite takes the hue in the sprite's texels, and its colour
-    /// table goes grey (its luminance), so the product of the two is the tint's hue and not that
-    /// hue compounded with the table's. An emitter drawn with the procedural profile has only its
-    /// colour table, which takes the hue.
+    /// A copy of this effect with the colour table of each emitter marked in `emitters` drawn in
+    /// `tint`'s hue at its own brightness. Sprites are left as they are.
     #[must_use]
-    pub fn recoloured(&self, tint: Tint) -> Self {
+    pub fn tinted(&self, emitters: &[bool], tint: Tint) -> Self {
         let mut out = self.clone();
-        for spec in &mut out.emitters {
-            let sprite = spec
-                .sprite
-                .as_ref()
-                .filter(|_| spec.samples_sprite())
-                .map(|sprite| tint.sprite(sprite));
-            let palette = if sprite.is_some() { Tint::GREY } else { tint };
-            for entry in spec.palette.iter_mut() {
-                let [r, g, b] = palette.apply([entry[0], entry[1], entry[2]]);
-                entry[..3].copy_from_slice(&[r, g, b]);
+        for (spec, marked) in out.emitters.iter_mut().zip(emitters) {
+            if !marked {
+                continue;
             }
-            if sprite.is_some() {
-                spec.sprite = sprite;
+            for entry in spec.palette.iter_mut() {
+                let [r, g, b] = tint.apply([entry[0], entry[1], entry[2]]);
+                entry[..3].copy_from_slice(&[r, g, b]);
             }
         }
         out
@@ -142,61 +88,23 @@ mod tests {
 
     const VIOLET: [f32; 3] = [1.432, 0.855, 1.812];
 
-    /// The emitter's sprite carries the hue and its colour table goes grey, so their product is
-    /// the target hue once, not twice; an emitter with no sprite takes the hue in its table.
+    /// Only a marked emitter's table is redrawn, its alpha and the sprite untouched.
     #[test]
-    fn an_effect_takes_the_hue_in_its_sprite_or_else_in_its_table() {
+    fn only_a_marked_emitter_takes_the_hue_in_its_table() {
         let target = Tint::towards(VIOLET);
         let mut effect = (*crate::psys::tests::effect("blue", false, 1.0)).clone();
         effect.emitters.push(effect.emitters[0].clone());
         for spec in &mut effect.emitters {
             *spec.palette = [[0.6, 0.5, 1.0, 0.75]; 256];
         }
-        effect.emitters[0].render = crate::psys::Render::Billboard;
-        effect.emitters[0].sprite = Some(Sprite {
-            width: 1,
-            height: 1,
-            rgba: Arc::from(vec![14, 78, 129, 200]),
-            chain: None,
-        });
-        effect.emitters[1].sprite = None;
 
-        let out = effect.recoloured(target);
+        let out = effect.tinted(&[true, false], target);
 
-        let texel = &out.emitters[0].sprite.as_ref().expect("kept").rgba;
-        let want = target
-            .apply_within([14.0 / 255.0, 78.0 / 255.0, 129.0 / 255.0], 1.0)
-            .map(|c| (c * 255.0).round() as u8);
-        assert_eq!(&texel[..3], &want, "the texel takes the hue");
-        assert!(
-            texel[0] > texel[1],
-            "red above green: purple, not cyan-blue"
-        );
-        assert_eq!(texel[3], 200, "alpha untouched");
-        let table = out.emitters[0].palette[0];
-        let grey = luma([0.6, 0.5, 1.0]);
-        assert!(
-            (0..3).all(|c| (table[c] - grey).abs() < 1e-5),
-            "{table:?} is grey"
-        );
-        assert_eq!(table[3], 0.75);
-        let plain = out.emitters[1].palette[0];
-        assert_eq!(
-            [plain[0], plain[1], plain[2]],
-            target.apply([0.6, 0.5, 1.0]),
-            "no sprite: the table takes the hue"
-        );
-    }
-
-    #[test]
-    fn a_texel_that_would_pass_white_shrinks_its_chroma() {
-        let bright = [0.0, 0.7, 1.0];
-        let out = Tint::towards(VIOLET).apply_within(bright, 1.0);
-        assert!(
-            out.iter().all(|c| (-1e-6..=1.0 + 1e-6).contains(c)),
-            "{out:?}"
-        );
-        assert!((luma(out) - luma(bright)).abs() < 1e-5);
+        let [r, g, b, a] = out.emitters[0].palette[0];
+        assert_eq!([r, g, b], target.apply([0.6, 0.5, 1.0]));
+        assert!(r > g, "red above green: purple, not cyan-blue");
+        assert_eq!(a, 0.75, "alpha untouched");
+        assert_eq!(out.emitters[1].palette[0], [0.6, 0.5, 1.0, 0.75]);
     }
 
     #[test]
