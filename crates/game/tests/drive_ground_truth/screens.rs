@@ -97,7 +97,7 @@ fn pure_single_player_pops_back_to_the_row_that_opened_it() {
 
 /// The LOCAL MULTIPLAYER boot `--players 2 --preseat` makes: the window layout screen with two
 /// people seated, its cursor taken to START, and START opening the seat assignment.
-const TO_THE_SEATS: &str = "boot; until screen=window-layout within 300; ticks 30; \
+pub(super) const TO_THE_SEATS: &str = "boot; until screen=window-layout within 300; ticks 30; \
      press down; ticks 10; press down; ticks 10; press down; ticks 10; \
      expect focus=start; press cross; until screen=seat-assign within 300; ticks 60";
 
@@ -318,16 +318,13 @@ fn hds_campaign_selection_pops_back_to_the_campaign_row() {
     assert_in_and_out(&run, "campaign");
 }
 
-/// Pulse PS2's shared Ship Select (`Team SelectionSplit`), the second seat's half: that seat's
-/// BACK takes its own confirm back first, then pops the page to Track Select on the confirmed
-/// track; the right button pops it too. Track Select's BACK then lands on the RACE page, so
-/// no Ship Select is left underneath.
-///
-/// The right button backs out one seat (the half under the pointer, else the first), so it
-/// asks for the Back sound once.
+/// Pulse PS2's shared Ship Select (`Team SelectionSplit`) leaves for Track Select on the
+/// confirmed track by the first seat's BACK and by the right button, wherever on the page the
+/// right button lands; the second seat's BACK does nothing (`split_ship`). Track Select's BACK
+/// then lands on the RACE page, so no Ship Select is left underneath.
 #[test]
 #[ignore = "needs data/images/pulse-ps2-eu.chd"]
-fn the_second_seat_of_the_shared_ship_select_pops_back_to_track_select() {
+fn the_shared_ship_select_pops_back_to_track_select_by_the_first_seat_alone() {
     let Some(image) = oag_testdata::image("pulse-ps2-eu.chd") else {
         return;
     };
@@ -340,8 +337,8 @@ fn the_second_seat_of_the_shared_ship_select_pops_back_to_track_select() {
             "{TO_THE_SEATS}; press start; until page=race; ticks 30; select launch_race; \
              press cross; until screen=picker; ticks 30; press down; ticks 20; \
              expect focus=32_Track; press cross; until screen.id=ship-select; ticks 30; \
-             press cross@1; ticks 10; press triangle@1; ticks 10; expect screen.id=ship-select; \
-             press triangle@1; until screen.id=track-select; expect focus=32_Track; ticks 10; \
+             press cross@1; ticks 10; press triangle@1; ticks 30; expect screen.id=ship-select; \
+             press triangle; until screen.id=track-select; expect focus=32_Track; ticks 10; \
              press cross; until screen.id=ship-select; ticks 30; click right; \
              until screen.id=track-select; expect focus=32_Track; ticks 10; press triangle; \
              until screen=page; expect page=race; ticks 10"
@@ -351,11 +348,11 @@ fn the_second_seat_of_the_shared_ship_select_pops_back_to_track_select() {
         &["--players", "2", "--preseat"],
     );
     assert!(run.output.status.success(), "{}", run.why_not_success());
-    // The run's four Backs: the second seat's `triangle@1` taking its hold back and then leaving,
-    // the right click and the first seat's `triangle`.
+    // The run's three Backs that act: the first seat's `triangle` leaving, the right click and
+    // Track Select's `triangle`. The second seat's does nothing and asks for no sound.
     let log = std::fs::read_to_string(run.profile.join("state/oag/logs/oag-game.log"))
         .expect("the run wrote its log");
-    assert_eq!(log.matches("menu sound: MenuDecline").count(), 4, "{log}");
+    assert_eq!(log.matches("menu sound: MenuDecline").count(), 3, "{log}");
 }
 
 /// The shared Ship Select as the PS2 original has it (`docs/ui/selection-screens.md`, "What a

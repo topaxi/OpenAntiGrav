@@ -1636,7 +1636,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
             sky_reflection = probe_tint(sky) * (row_tint.x * reflect_clear);
             if glass_fresnel {
                 let numbers = emissive_tint(sky_entry + 1u);
-                let facing = clamp(1.0 - dot(n_lit, to_eye), 0.0, 1.0);
+                // `pow(0, y)` is undefined for `y <= 0` and some drivers answer NaN, so the
+                // base stays above 0 (a head-on pane with `Power` 0).
+                let facing = clamp(1.0 - dot(n_lit, to_eye), 1e-6, 1.0);
                 sky_reflection *= numbers.x + numbers.y * pow(facing, numbers.z);
                 // `_fresnel_nocull` adds its own lobe, weighted by the glass too.
                 let lobe = emissive_tint(sky_entry + 2u);

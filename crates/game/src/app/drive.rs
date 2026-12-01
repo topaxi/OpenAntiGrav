@@ -616,9 +616,10 @@ impl Driver {
         if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
             std::fs::create_dir_all(parent)?;
         }
+        let level = oag_texture::png::Level::Fast;
         match self.session.shot_pending("drive script") {
-            Some(pending) => pending.write(path, width, height, &pixels),
-            None => crate::capture::write_png(path, width, height, &pixels),
+            Some(pending) => pending.write(path, width, height, &pixels, level),
+            None => crate::capture::write_png(path, width, height, &pixels, level),
         }
     }
 }
@@ -915,6 +916,7 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
             crate::app::screen_stage::Screen::Picker(open) => {
                 let picker = &open.picker;
                 let mut screen = picker_screen(&picker.model);
+                screen.title = picker.layout.title.clone();
                 screen.preview = Some(picker.drawn_preview());
                 screen.partner_preview = open.partner.as_deref().map(PickerStage::drawn_preview);
                 if let Some((zoom, turn)) = picker.craft_report() {

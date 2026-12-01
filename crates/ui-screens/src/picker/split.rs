@@ -377,19 +377,62 @@ mod tests {
         assert_eq!(greyed, ["1 / 2", "arrow", "arrow"]);
     }
 
-    /// A confirmed seat holds its pick: nothing moves it, and only back is heard
-    /// (which the session reads as taking the confirm back).
+    /// A confirmed seat holds its pick: nothing moves it, and cross and back are reported for
+    /// the session to decide.
     #[test]
-    fn a_locked_picker_ignores_everything_but_back() {
+    fn a_locked_picker_hears_only_cross_and_back() {
         let mut picker = Picker::new(Kind::Ship, vec![team("a"), team("b")], None, None);
         picker.lock();
         assert!(picker.is_locked());
         assert!(picker.update(&mut press(Button::Down)).is_empty());
         assert_eq!(picker.index(), 0);
-        assert!(picker.update(&mut press(Button::Cross)).is_empty());
+        assert!(picker.update(&mut press(Button::Start)).is_empty());
+        assert_eq!(
+            picker.update(&mut press(Button::Cross)),
+            vec![Event::Confirmed]
+        );
+        assert!(
+            picker.is_locked(),
+            "the model does not take its own hold back"
+        );
         assert_eq!(picker.update(&mut press(Button::Circle)), vec![Event::Back]);
         picker.unlock();
         assert_eq!(picker.update(&mut press(Button::Down)), vec![Event::Moved]);
         assert_eq!(picker.index(), 1);
+    }
+
+    /// A held half still hears the pointer's two equivalents of cross and Back, and nothing else.
+    #[test]
+    fn a_locked_picker_hears_a_confirming_click_and_the_secondary_button() {
+        use crate::picker::pointer::{Target, What};
+        let mut picker = Picker::new(Kind::Ship, vec![team("a"), team("b")], None, None);
+        picker.lock();
+        let targets = [
+            Target {
+                what: What::Confirm,
+                rect: [0.0, 0.0, 10.0, 10.0],
+            },
+            Target {
+                what: What::Next,
+                rect: [20.0, 0.0, 10.0, 10.0],
+            },
+        ];
+        let click = |x| oag_ui::pointer::Pointer {
+            at: Some((x, 5.0)),
+            clicked: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            picker.pointer(&click(5.0), &targets),
+            vec![Event::Confirmed]
+        );
+        assert!(picker.pointer(&click(25.0), &targets).is_empty());
+        assert_eq!(picker.index(), 0);
+        let secondary = oag_ui::pointer::Pointer {
+            back: true,
+            ..Default::default()
+        };
+        assert_eq!(picker.pointer(&secondary, &targets), vec![Event::Back]);
+        assert!(picker.is_locked());
     }
 }
