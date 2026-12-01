@@ -1890,10 +1890,10 @@ Neither is wired.
 `cf_startbeam_glow`, the red laser over the start line: 18 slots, 614
 triangles, on all 16 circuits (one slot each, three on Anulpha Pass; blend
 `SRC_COLOR`/`ONE`). Read off the vertex and fragment blocks the scene resolves,
-every circuit's, with `scripts/ps3-microcode.py` and `scripts/ps3-sho.py`.
-No original frame of the beam was compared.
+every circuit's, with `scripts/ps3-microcode.py` and `scripts/ps3-sho.py`, and
+checked against two original frames (below).
 
-**The ordinary race (confidence 90).** The vertex block adds `time` to `v` and
+**The ordinary race (confidence 92).** The vertex block adds `time` to `v` and
 the fragment block is one tap of the one picture (sampler `0x3bdc0403`,
 `cf_startline.gtf`), fogged:
 
@@ -1942,11 +1942,31 @@ fragments (`cf_laserrail_cap`, `jd_landinglights`, `dc_flashingglow`,
   textures at the unscrolled coordinate; our Zone path reads the animated one,
   so the Zone colour added in the beam's black texels slides with it.
 
-**To compare against the original**: boot HD on RPCS3, Racebox Time Trial,
-START RACE, and grab the grid twice about 0.5 s apart with the HUD byte cleared
-and `OAG_CAPTURE_FLUSH=2` (the ribbon section's capture recipe, without the
-craft write); render ours at each record's camera with `--anim-seconds` set to
-its `flame_clock_s` fraction less 0.06.
+**Checked against the original's frames** (the HD comparison pairs' RPCS3
+grabs, `data/reference/compare-page/hd/`, each at the grid with the beam in
+view and the frame clock `flame_clock_s` recorded). Predicted before measuring:
+ours matches best at `--anim-seconds` fraction `frac(flame_clock_s - 0.06)`,
+the ribbons' presented lag. Each pair's `ours.flags` were rendered at 20
+fractions in steps of 0.05, and the high-passed brightness along the beam,
+less its surroundings, correlated with the original's:
+
+| Pair | `flame_clock_s` | Predicted | Best | r at best / median |
+| --- | ---: | ---: | ---: | --- |
+| `vineta-k` | 96.575 | 0.52 | 0.55 | 0.96 / 0.71 |
+| `sebenco-climb` | 108.726 | 0.67 | 0.70 | 0.99 / 0.93 |
+| `metropia` | 100.308 | 0.25 | no clear peak | 0.95 / 0.93 |
+
+On the first two the bright segments match by eye, shape for shape, at the best
+fraction. Two boots with different clocks both land 0.025 s behind
+`flame_clock_s` (one grid step above the prediction), so the sign (`+time`),
+the 1 texture unit/s and the boot clock hold (confidence 85 for the clock). A
+negated `time` would put the two at 0.45 and 0.30. Metropia's floor behind the
+beam dominates its profile and decides nothing.
+
+Our clock is the scenery clock, not the original's boot clock, so a pair's
+beam phase is arbitrary and its score moves only by that: over the 17 HD race
+pairs re-rendered with and without the beam's track, the largest changes in
+mean grey are +0.007 (`talons-assegai-c1`) and -0.006 (`modesto-heights`).
 
 **2048 and Omega: checked, applies, not wired.** Their start-grid laser is
 `fc01_effects_vscroll_emissive_alpha_glow` (above, "Omega and 2048 blend with
