@@ -11,6 +11,30 @@ Written by photo mode (`~/.local/share/oag/photos/`), `oag-game --race --screens
 script's `screenshot`. The chunks sit between `IDAT` and `IEND`; a decoder that does not know them
 skips them (both are ancillary), and the picture is the ordinary RGBA one.
 
+## Compression
+
+`oag_texture::png` writes through the `png` crate at `Compression::Fast`. The extra chunks follow
+`IDAT`. Measured 2026-12-01 on one race frame each (Pulse PSP EU and HD, `--race --autopilot
+--ticks 900 --render-scale 100`), best of five encodes, desktop, load average about 6, release
+profile; "stored" is the uncompressed writer this replaced. Every case decoded back to the same
+pixels.
+
+| Frame | Stored | `Fastest` | **`Fast`** | `Balanced` | `High` |
+| --- | --- | --- | --- | --- | --- |
+| Pulse 1920x1080 | 8.30 MB, 33 ms | 3.03 MB, 9 ms | **2.24 MB, 11 ms** | 1.88 MB, 117 ms | 1.79 MB, 1,102 ms |
+| HD 1920x1080 | 8.30 MB, 32 ms | 4.15 MB, 10 ms | **3.18 MB, 12 ms** | 2.94 MB, 143 ms | 2.86 MB, 1,130 ms |
+| Pulse 3840x2160 | 33.18 MB, 135 ms | 9.38 MB, 33 ms | **6.92 MB, 42 ms** | 5.55 MB, 415 ms | 5.11 MB, 4,478 ms |
+| HD 3840x2160 | 33.18 MB, 140 ms | 13.83 MB, 39 ms | **10.37 MB, 51 ms** | 9.34 MB, 542 ms | 8.95 MB, 5,353 ms |
+
+`Fast` in the debug builds: 25 to 27 ms (1080p) and 96 to 113 ms (4K) under `dev`, 84 to 104 ms
+and 278 to 385 ms under `quick`, where the stored writer took 0.48 s and 1.9 s. Writing the file
+afterwards fell from 2 to 39 ms to 1 to 4 ms.
+
+A 4K encode is longer than a frame, so **photo mode encodes and writes on a thread of its own**
+(`oag_game::photo::writes`): "PHOTO SAVED" is said when the file is there, leaving the game waits
+for it, and a name still being written is not given to the next shot. `--screenshot` and a drive
+script's `screenshot` write before they go on.
+
 ## The `iTXt` chunk, keyword `oag`
 
 UTF-8, uncompressed, TOML text (`oag-game --png-info FILE` prints it). Sections:
