@@ -456,15 +456,15 @@ places itself. What each is and how ours draws it now:
 | dot at (28.4, 216) | colour-only, `MainAnim4` | drawn | the same |
 | dotted rule | `dotline.mip` (8x1), `x=28.5 y=218 438x1 U=0 V=32 TxtrWidth=432` | 54 dashes | the sub-rect runs past its texture, so the frame draws the texture's repeats, as the GE wraps texture coordinates |
 | `ArrowSelect` | `FETextures.mip` `U=53 V=0` 6x11, `MenuHighLightArrowColor`, at (0, 0) | beside the selected row, at the menu's scale | `Frame::select_arrow`, placed by the Pure picker's list and the chain screens (`Frame::select_arrow_at`) |
-| `ArrowScrollUp`/`Down` | (9, 39) and (9, 209) | absent on all seven frames (no list scrolls) | drawn by a list only while rows sit past that end of its window (`Frame::scroll_arrows_for`; our own `menu.toml` pages and the chain screens) |
+| `ArrowScrollUp`/`Down` | (9, 39) and (9, 209) | absent on all seven frames (no list scrolls) | drawn by a list only while rows sit past that end of its window (`Frame::scroll_arrows_for`; our own `menu.toml` pages, the chain screens and Pure's pickers); measured on the original below, "Pure's lists scroll" |
 
 **The arrow's placement, measured.** On Team Selection with the cursor on rows 1, 2 and 3 (one walk, a fresh profile) the
 arrow's drawn pixels span x 11 to 16 and y 49 to 61, 67 to 79 and 85 to 97: it steps with the row pitch (18), its top 4 grid
 lines below the row's text origin (`Menu y=45`), its left edge 11 left of the row's x (`MenuXOffset` 21; the texture's
 first column is blank, so the sprite starts at x 10), and 13 rows tall, the 6x11 texture at `MenuScale` 1.15. The same
 position on Single Player, Class, League, Track, Tournament and Tournament Class Selection (cursor on row 1). The
-executable's placement code is not read; confidence 70 (three rows, seven screens, one title). That a list which
-scrolls shows its scroll arrows is read off the widgets' names, not measured: no captured Pure screen scrolls. With the
+executable's placement code is not read; confidence 70 (three rows, seven screens, one title). A list which
+scrolls shows its scroll arrows, measured below ("Pure's lists scroll"). With the
 scroll arrow at y 209 gone from the frame's fixed marks, the frame's content bottom moves to the dot at y 216, so our own
 `menu.toml` pages on Pure fit one more row (MAIN shows RECORDS, GRAPHICS shows MSAA), still above the dotted rule.
 
@@ -555,6 +555,41 @@ The finger's velocity is estimated by the model from the screen's own tick
 `dt` and the per-tick drag, not from event timestamps, so it is deterministic
 and unit-tested (`crates/ui/src/kinetic/tests.rs`: fling distance, snap
 target, rubber band, bounce, tap-to-stop, wrap, determinism).
+
+### Pure's lists scroll (2026-12-01)
+
+**The disc packs add enough rows to overflow Team Selection, and the original scrolls it.** Measured on PPSSPP (software
+renderer, `pure-psp-eu.chd`, a fresh profile) with all seven EU packs installed: each pack zip unzipped into the private
+instance's `memstick/PSP/SAVEDATA/` (eight `UCES00001D*` folders). The game loads them itself: League Selection then
+lists Alpha, Delta, Gamma and Omega, and Team Selection lists 16 teams. 18 `down` presses then 18 `up` presses, one frame
+each, confidence 90 (one profile, one pressing, one title).
+
+| Behaviour | Original |
+| --- | --- |
+| rows shown | 9 |
+| source of the 9 | `Selection_Definition.xml`: each long list's `<Menu>` sits in a `<Viewport x="12" y="45" width="220" height="162">` (233 wide on Track Selection); 162 over the 18-line row pitch. Read from the disc by `oag_ui::screen::Menu::rows_height` and `oag_tables::pure_flow::Flow::rows_height` |
+| when the window moves | only when the cursor passes the top or bottom row, then one row a press, no row of lookahead |
+| ends | the cursor stops; no wrap. Also on the 4-row Track Selection (`up` on the first row and 5 `down` both stay) |
+| arrows | `ArrowScrollUp` (9, 39) while rows sit above the window, `ArrowScrollDown` (9, 209) while rows sit below; neither at an end |
+| Track Selection | never overflows: a pack adds its own league of four circuits, it does not lengthen a list |
+| `allocate="16"` | the 16 listed with the packs is the capacity. With Zone and Medievil also unlocked the roster is 18; whether the original then drops rows is not measured |
+
+**What ours does.** `oag_ui_screens::list_window::ListWindow` is the law, used by the race box's selection screens
+(`Picker::fit`, on any layout whose `<Menu>` states a strip and whose title measured a row pitch) and by the chain's
+lists. Our race box's Track Selection lists every circuit flat (20 with the packs) where the original's never exceeds
+four, so it borrows Team Selection's law: the same widget in the same viewport. Ours lists every entry past 16 (all
+unlocked, 18 teams): chosen, not measured. The wheel, a finger drag on the rows and hover/click on a row are ours (a
+disc has none): the wheel and drag move the view and push the cursor only as far as keeps it inside, the rule our own
+long menu pages follow, and a drag coasts (`oag_ui::kinetic`). `drive_ground_truth::pure_lists` walks the whole thing
+with every pack; the unit tests are `picker::listing::tests` and `list_window::tests`.
+
+**Compared** with every pack on at Team Selection, cursor on the last team (16 entries, `unlock_everything = false`):
+the nine rows, Harimau to Haironaut, the up arrow and the absent down arrow match the original's frame. Not matched,
+older than this section: three pack team names read their ids (`123KlanShip`, `CardboyShip`, `TurboWeevil` against
+`Klor`, `CardRacer`, `TurboWeevel`) and a pack team draws no description line.
+
+**Other titles: not checked.** The packs and the `<Menu>` screens are Pure's; no other title's selection screens list
+their entries.
 
 ## The PS2 pressing
 
