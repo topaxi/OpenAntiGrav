@@ -231,7 +231,7 @@ the table above); driving them from the same contact on Pulse is **chosen**, as 
 playing them at all there (PSP has no motors, PS2's own law is unplayed). The
 pattern bytes are the disc's on HD, Omega and 2048 and
 [ours](#our-own-patterns-pulse-psp-pulse-ps2-pure) on Pulse and Pure. Pinned by
-`rumble_magstrip_ground_truth` (Pulse PSP and PS2, 2048, Omega, Pure).
+`rumble_ground_truth::race` (Pulse PSP and PS2, 2048, Omega, Pure).
 
 **2048 against Omega, for the mag strip: ported.** One shared predicate; each has its own
 ground truth on `tower`.

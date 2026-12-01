@@ -403,3 +403,6 @@ impl RaceSim {
         std::mem::take(&mut self.class_announcements)
     }
 }
+
+#[cfg(test)]
+mod tests;
