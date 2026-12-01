@@ -1324,7 +1324,7 @@ equal Chenghou's. `N2` is the program's second normal, built with a doubled bita
 choice the panel-map road makes, **chosen, not measured**). The engine's pass binding of the cube was read on the panel-map road's
 program, not on this one (confidence 85 for the sampler being the same slot by name hash).
 
-**Wired** (`mesh::rcs::psp2::glass_reflect`, PS4 only): the plain families take the scenery-glass entry HD's family takes
+**Wired** (`mesh::rcs::psp2::glass_reflect_opacity`, PS4 only): the plain families take the scenery-glass entry HD's family takes
 (`WINDOW_REFLECTION_RATE`, `tint [1, 0, 1]`), reading `psp2::sky_reflection`'s `skyCube.gnf` map on the scene's sky binding; the two
 Fresnel families add `PROGRAM_OMEGA_GLASS_FRESNEL` (36) and two entries for the Fresnel, the level and the lobe. The draws are
 already blended (state `0x39`, `0x29`, `0x239`) with `SrcAlpha`/`OneMinusSrcAlpha`, **inherited from HD**'s factor pair. Loader

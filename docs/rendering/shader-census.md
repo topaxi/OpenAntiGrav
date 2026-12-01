@@ -64,7 +64,7 @@ row only. The HD PSN download edition (`data/extracted/ps3/hd-psn-eu`) is not ce
 | title | programs | chunks | matcher | generic, reads more | generic, plain | unread |
 |---|---|---|---|---|---|---|
 | HD/Fury | 608 | 61823 | 11768 (19.0%) | 22469 (36.3%) | 26044 (42.1%) | 1542 (2.5%) |
-| Omega | 679 | 188304 | 76613 (40.7%) | 68158 (36.2%) | 43413 (23.1%) | 120 (0.1%) |
+| Omega | 679 | 188304 | 76705 (40.7%) | 68066 (36.1%) | 43413 (23.1%) | 120 (0.1%) |
 | 2048 | 418 | 204666 | 72015 (35.2%) | 42982 (21.0%) | 89668 (43.8%) | 1 (0.0%) |
 
 ## Chunks by matcher
@@ -164,7 +164,7 @@ update this page.
 |---|---|---|---|---|---|
 | `4887736fca031911` | unread:panel_map | 120 | road_alphaspec_normal_emissive_panelmap1_mask | altima 77, tower 27, square 16 | `data08.psarc:data/environments2048/shared/objectlibrary/materials/road_alphaspec_normal_emissive_panelmap1_mask.rcsmaterial` |
 
-## Omega: generic, reading more than the standard inputs (547 programs, top 30)
+## Omega: generic, reading more than the standard inputs (543 programs, top 30)
 
 | program | status | chunks | material families | circuits (chunks) | file | reads beyond the standard inputs |
 |---|---|---|---|---|---|---|

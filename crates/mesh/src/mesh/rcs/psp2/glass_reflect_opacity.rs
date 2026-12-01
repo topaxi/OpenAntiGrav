@@ -191,10 +191,10 @@ pub(super) fn plan(
         } else {
             crate::mesh::rcs::census::Outcome::NotDrawn
         };
-        crate::mesh::rcs::census::claim(index, "glass_reflect", outcome);
-        report.glass_reflect.bound += usize::from(slot.is_some());
-        report.glass_reflect.fresnel += usize::from(slot.is_some() && kind != Kind::Plain);
-        report.glass_reflect.unread += usize::from(slot.is_none());
+        crate::mesh::rcs::census::claim(index, "glass_reflect_opacity", outcome);
+        report.glass_reflect_opacity.bound += usize::from(slot.is_some());
+        report.glass_reflect_opacity.fresnel += usize::from(slot.is_some() && kind != Kind::Plain);
+        report.glass_reflect_opacity.unread += usize::from(slot.is_none());
         out.slots[index] = slot;
     }
     out
