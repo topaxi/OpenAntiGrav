@@ -197,7 +197,10 @@ fn a_craft_contact_tick_is_never_extrapolated() {
     race.tick(&PlayerInputs::none());
     race.set_draw_alpha(0.5);
     let clear = race.view.ship_model_matrix_of(&race.core, 0);
-    assert_ne!(clear, crate::drawable::model_matrix_of(&race.core.sim.world.ships[0]));
+    assert_ne!(
+        clear,
+        crate::drawable::model_matrix_of(&race.core.sim.world.ships[0])
+    );
     race.set_draw_alpha(1.0);
 
     // Craft 1 dropped onto craft 0 and closing: the tick resolves a pair contact.
