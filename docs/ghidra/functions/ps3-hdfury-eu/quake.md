@@ -172,8 +172,8 @@ under the road and sees through the track. RPCS3, `hd-racebox-talons-venom-weapo
 (Talon's Junction, Venom, Feisar, Far view), `scripts/rpcs3-hd-quake-ride.py`: the player fires its
 own Quake from the grid at `(-132.28, -49.60, -175.29)` and is put, at rest, 165 units ahead at
 `(32.55, -49.72, -181.39)`, a pose settled there beforehand; the game is then stepped one lap-clock
-tick at a time. **The player is the shooter, so no hit, damage or slowdown lands**: this is the
-geometry. Three runs (eye and hull clearances agree to 0.05 units on the frames both drew; the lift's
+tick at a time. In the first set **the player is the shooter, so no hit, damage or slowdown
+lands**; a second set has a rival fire from the grid ("A rival's hit" below). Three runs (eye and hull clearances agree to 0.05 units on the frames both drew; the lift's
 onset and release differ by up to one tick) and one control with no Quake (eye stays 6.95 to 7.00
 above the floor).
 
@@ -216,8 +216,9 @@ body's position (`+0x200` of the rigid body) holds `-49.72` through the whole wa
   minimum is `+0.71` to `+0.72` at age 0.35, as the wave reaches it (90, three runs). At that moment the
   presented frames still show the road's near edge cut open along the bottom of the screen (two
   frames), so the original has a brief see-through of its own at the leading edge.
-- **The drawn hull is lifted** by the field (hull `y` = body `y` + `+0x6a24`, to 0.09). Wherever it
-  was drawn it stayed above the lifted road (minimum clearance `+0.04`).
+- **The drawn hull is lifted** by the field (hull `y` = body `y` + `+0x6a24`, to 0.09). On the
+  frames that draw it, its origin never goes under the lifted road, but the minimum is `+0.04`
+  against 4.02 at rest (age 0.35), so there the road does cut through the hull's underside.
 - **The hull is not drawn at the top of the lift** (ages about 0.42 to 0.72): no world matrix for
   the player's craft appears in the ring, the draw count falls from about 900 to about 760, and the
   screenshots show no craft (three runs, 90 that it is not drawn). Why is **unread**; a cull
@@ -237,16 +238,32 @@ shader. Chase eye and body never rise (`quake_lift` reaches only the cockpit rig
 | Close | 4.02 units, 14 ticks | the same |
 | Internal | 1.82 units, 14 ticks (the eye rises by `h`, at most 7.15, against a lift of up to 12) | the same |
 
-Headless frames of ours show the underside of the track and the clear colour below it for those
-ticks, chase and cockpit alike. **The claim is true on the chase view**: ours puts the eye under the
-road, the original keeps it above.
+With a rival's wave (damage lands, craft on the grid, arriving from 60, 150 and 300 units back)
+ours reads the same: eye 0.8 to 3.6 units under, body 5.3 to 7.1 under. Headless `oag-game`
+frames of that setup (grid, a wave from 150 units back) show the underside of the track and the
+clear colour below it, chase and cockpit alike. **The claim is true on the chase view**: ours puts
+the eye under the road, the original keeps it above.
+
+### A rival's hit
+
+`--shooter rival`: a rival is put at the player's grid pose and its slot's Quake state and fire bit
+are written, so the wave leaves from the same point and hits the player. Two runs, agreeing within a
+tick (90 for the hit and the sink):
+
+- Shield `140` to `125` at age about 0.33; the **body sinks** from `-49.72` to `-51.13`, deepest at
+  age about 0.67 (the slowdown's hover sink).
+- `+0x6a24` follows the same rise, hold and fall as under the player's own wave.
+- The eye's clearance is least at age 0.32 to 0.33, before the lift has moved: `+0.28` and `+0.30`.
+  It never goes below the road. The road lift here is the first set's registers matched by wave age
+  (80): these boots' rings walk only 27 draws, so the road registers and the hull draw were not
+  read, and whether the hull is drawn at the top of the lift under a hit is unmeasured.
 
 ### Not measured
 
 - **The internal view on the original.** SELECT does not cycle the view in a race, and writing the
   player's camera mode and the profile's `OPT_FAR` string in memory hid the hull but left the eye on
   the chase rig.
-- **A rival's wave** (a hit, with its slowdown) on HD.
+- **The drawn hull under a rival's hit.**
 - **The writer of `+0x6a24`**: its gate, rise and fall as code. Recipe: find the `EBOOT.elf` stores
   with displacement `0x6a24`.
 

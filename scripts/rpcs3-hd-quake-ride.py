@@ -6,11 +6,11 @@
     OAG_RPCS3_ATTACH=1 OAG_RPCS3_NO_GDB=1 uv run --with evdev python3 scripts/emu-run.py -- \\
         python3 -u scripts/rpcs3-hd-quake-ride.py --out data/scratch/<lane>/run1 [--frames 64] [--control]
 
-The player fires its own Quake (held-weapon state 2) from the grid and is then
+The player (or, with `--shooter rival`, a rival put at its grid pose) fires a
+Quake (held-weapon state 2) from the grid, and the player is
 put at `--settled`, a pose down its own heading that the craft rests at, so the
-wave (270 u/s from 15 ahead) reaches it from behind near its peak. The player is
-the shooter, so the wave lands no hit on it: this reads the geometry, not the
-hit's slowdown. `--control` makes the same move with no Quake. Keep `--frames`
+wave (270 u/s from 15 ahead) reaches it from behind near its peak. The player's
+own wave lands no hit on it; a rival's does (damage and slowdown). `--control` makes the same move with no Quake. Keep `--frames`
 at 64 or less: the attached session is cut off at 240 s. Stop the target only a
 frame at a time; holding it stopped for long stalls the RSX on semaphore timeouts.
 
@@ -51,6 +51,8 @@ import rpcs3_hd_field  # noqa: E402
 
 QUAKE_STATE = 2
 SLOT_STATE = 0x204
+SLOT_FIRE = 0x200
+QUAKE_BIT = 0x8
 G_QUAKE = 0x00AE98C0
 #: The craft struct window scanned for a float that follows the wave's amplitude.
 SHIP_WINDOW = 0x8000
@@ -103,7 +105,8 @@ class Run:
         stem = "f%03d" % n
         pose = self.pose()
         row = {"n": n, "stem": stem, "label": label, "clock": self.clock(), "quake": quake_fields(self.gdb),
-               "pos": list(pose["pos"]), "rows": [list(r) for r in pose["rows"]]}
+               "pos": list(pose["pos"]), "rows": [list(r) for r in pose["rows"]],
+               "shield": self.mem.f32(self.ship + film.SHIELD)}
         candidates, hulls = [], []
         for chain, size in drive.PUSHBUFFER_REGIONS:
             at = drive.resolve_chain(self.gdb, chain)
@@ -120,8 +123,26 @@ class Run:
         (self.out / ("ship-%03d.bin" % n)).write_bytes(self.gdb.read(self.ship, SHIP_WINDOW))
         self.rows.append(row)
         q = row["quake"]
-        print("%s %-8s clock %.3f age %.3f amp %.2f pos %.2f %.2f %.2f"
-              % (stem, label, row["clock"], q["age"], q["amp"], *pose["pos"]), flush=True)
+        print("%s %-8s clock %.3f age %.3f amp %.2f pos %.2f %.2f %.2f shield %.2f"
+              % (stem, label, row["clock"], q["age"], q["amp"], *pose["pos"], row["shield"]), flush=True)
+
+    def rival_fires(self, ship, origin):
+        """Put the rival at the player's grid pose and set its Quake state and fire bit
+        (`quake.md`, "Which held weapon is the Quake"), stepping until the wave leaves."""
+        body = place.u32(self.gdb.read(ship + place.OFF_BODY, 4))
+        slot = place.u32(self.gdb.read(ship + film.AUTOPILOT_SLOT, 4))
+        before = quake_fields(self.gdb)
+        for n in range(30):
+            place.write_pose(self.gdb, body, tuple(origin["pos"]), [tuple(x) for x in origin["rows"]], 0.0)
+            if n % 10 == 0:
+                self.gdb.write(slot + SLOT_STATE, struct.pack(">ii", QUAKE_STATE, QUAKE_STATE))
+                bits = place.u32(self.gdb.read(slot + SLOT_FIRE, 4))
+                self.gdb.write(slot + SLOT_FIRE, struct.pack(">I", bits | QUAKE_BIT))
+            self.step()
+            q = quake_fields(self.gdb)
+            if q["age"] > 0 and abs(q["age"] - before["age"]) > 1e-6:
+                return q
+        sys.exit("the rival's Quake never left: %s" % quake_fields(self.gdb))
 
     def go(self):
         args = self.args
@@ -156,22 +177,29 @@ class Run:
                 self.step()
                 self.record("control")
         else:
-            self.gdb.write(slot + SLOT_STATE, struct.pack(">ii", QUAKE_STATE, QUAKE_STATE))
-            self.session.pad.set("triangle", True)
-            for n in range(90):
-                self.step()
-                q = quake_fields(self.gdb)
-                if q["age"] > 0 and abs(q["age"] - before["age"]) > 1e-6:
-                    break
-                if n == 6:
-                    self.session.pad.set("triangle", False)
-                    self.session.pad.set("triangle", True)
+            if args.shooter == "rival":
+                rival = next(s for s in ships if s and s != self.ship)
+                print("rival %08x" % rival, flush=True)
+                self.teleport(settled)
+                q = self.rival_fires(rival, origin)
             else:
-                sys.exit("no Quake left: %s" % quake_fields(self.gdb))
-            self.session.pad.set("triangle", False)
-            q = quake_fields(self.gdb)
+                self.gdb.write(slot + SLOT_STATE, struct.pack(">ii", QUAKE_STATE, QUAKE_STATE))
+                self.session.pad.set("triangle", True)
+                for n in range(90):
+                    self.step()
+                    q = quake_fields(self.gdb)
+                    if q["age"] > 0 and abs(q["age"] - before["age"]) > 1e-6:
+                        break
+                    if n == 6:
+                        self.session.pad.set("triangle", False)
+                        self.session.pad.set("triangle", True)
+                else:
+                    sys.exit("no Quake left: %s" % quake_fields(self.gdb))
+                self.session.pad.set("triangle", False)
+                q = quake_fields(self.gdb)
             print("fired: %s" % q, flush=True)
-            self.teleport(settled)
+            if args.shooter == "player":
+                self.teleport(settled)
             self.record("fired")
             for _ in range(args.frames):
                 self.step()
@@ -192,6 +220,8 @@ def main():
     ap.add_argument("--settled", default="32.5554,-49.7214,-181.392",
                     help="x,y,z the player is put at after the shot, a pose the craft rests at (the default is "
                          "165 units down Talon's Junction's grid straight)")
+    ap.add_argument("--shooter", choices=["player", "rival"], default="player",
+                    help="rival: a rival fires from the player's grid pose, so the wave is a hit on the player")
     ap.add_argument("--control", action="store_true", help="the same teleport with no Quake fired")
     ap.add_argument("--frames", type=int, default=64)
     ap.add_argument("--fire-after", type=float, default=5.0)
