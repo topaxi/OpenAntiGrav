@@ -94,7 +94,12 @@ fn settle(path: &Path, outcome: Result<String, oag_mobile::export::Error>) -> &'
 /// in the same second does not replace the first. `under_way` holds the names being written, whose
 /// files are not there yet.
 #[must_use]
-pub fn shot_path(dir: &Path, title: &str, unix_seconds: u64, under_way: &writes::Writes) -> PathBuf {
+pub fn shot_path(
+    dir: &Path,
+    title: &str,
+    unix_seconds: u64,
+    under_way: &writes::Writes,
+) -> PathBuf {
     let slug: String = title
         .chars()
         .map(|c| {
