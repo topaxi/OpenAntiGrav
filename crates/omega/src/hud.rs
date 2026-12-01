@@ -151,10 +151,10 @@ pub const LAYOUTS_2048: &oag_title::HudLayouts = &oag_title::HudLayouts {
 ///
 /// **2048's values are inherited, checked against Omega's files** for every widget name they
 /// carry (`omega_2048_mode_hud_names_are_authored_by_its_layouts`); the dialect is selected by
-/// widget names, so Omega's copy of the set runs the same code. **Not carried**: 2048's
-/// `pickup_icon_uv` (the rectangles are in the Vita atlas's pixels; Omega's `.gnf` repaints it)
-/// and its `assist` icon, so a held weapon and Pilot Assist draw nothing yet. **Chosen, not
-/// measured**: `speed_full_kmh` stays at Omega's value.
+/// widget names, so Omega's copy of the set runs the same code. The held icon is Omega's own read
+/// ([`PICKUP_ICON_UV_2048`]). **Not carried**: 2048's state-gated widgets
+/// (`state_widgets_2048`, unread on Omega) and its `assist` icon, so Pilot Assist draws nothing
+/// yet. **Chosen, not measured**: `speed_full_kmh` stays at Omega's value.
 pub const ART_2048: &oag_title::HudArt = &oag_title::HudArt {
     always_on: ALWAYS_ON_2048,
     ink_aligned_text: false,
@@ -164,6 +164,7 @@ pub const ART_2048: &oag_title::HudArt = &oag_title::HudArt {
     text_shadow: None,
     pickup_colours: None,
     pickup_fade: None,
+    pickup_icon_uv: Some(PICKUP_ICON_UV_2048),
     shield_percent: true,
     sub_weapon_line: false,
     // Inherited from 2048, Omega's HUD update unread: its `2048_hud\` damage indicator
@@ -178,6 +179,26 @@ pub const ART_2048: &oag_title::HudArt = &oag_title::HudArt {
     zone_score: oag_title::ZoneScore::Authored,
     ..*ART
 };
+
+/// `PickupIcon`'s per-weapon source rectangle in `2048_hud\texture\HUD_2048.gnf` pixels,
+/// [`oag_title::HudArt::pickup_icon_uv`] for [`ART_2048`].
+///
+/// **Omega's executable carries 2048's own table** (patch `0x018a2e00`, base `0x0183d0b0`, ids
+/// 1..11, byte for byte [`oag_2048::hud::PICKUP_ICON_UV`]) **and doubles each value** before it
+/// writes the widget's rect, onto an atlas twice the Vita's. Confidence 90, read statically;
+/// `docs/ghidra/functions/ps4-omega-eu/omega-pickup-table.md`, "The 2048-mode icon rects".
+pub const PICKUP_ICON_UV_2048: [Option<[u16; 4]>; 14] = doubled(oag_2048::hud::PICKUP_ICON_UV);
+
+const fn doubled(mut table: [Option<[u16; 4]>; 14]) -> [Option<[u16; 4]>; 14] {
+    let mut i = 0;
+    while i < table.len() {
+        if let Some([u, v, w, h]) = table[i] {
+            table[i] = Some([u * 2, v * 2, w * 2, h * 2]);
+        }
+        i += 1;
+    }
+    table
+}
 
 /// The sprite widgets the Vita's 2048 HUD keeps up on every frame of every state captured
 /// (`oag_2048::hud::ALWAYS_ON`, `docs/formats/2048-hud.md`), duplicated here because Omega's
@@ -402,6 +423,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     bar_models: None,
     time_ladder_captions: None,
     pickup_icon_uv: None,
+    state_widgets_2048: false,
     shield_drain_widget: None,
     zone_speed_classes: Some(ZONE_SPEED_CLASSES),
     zone_score: oag_title::ZoneScore::CentredOnThrees,

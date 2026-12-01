@@ -524,9 +524,9 @@ or the icon's box off by more than 2 px, thresholds 8 and 24 on the frame differ
   faint glow (below). It passes at threshold 24 and in place.
 - **Omega's backdrop width and height are not measured** (scenery behind the translucent hexagon), and its glyph's size is
   good to 2 px only.
-- **Omega in 2048 mode is false**: ours draws no held-pickup icon there at all (`--mode single_race --give rocket` on Altima
-  leaves the HUD as it is without the give; [omega-status.md](../formats/omega-status.md), "Not carried over from 2048's
-  art"). The original's frame in that mode was not captured.
+- **Omega in 2048 mode is drawn since 2026-12-01 and not compared**: the pass found no icon there; the rects and size are
+  now read from Omega's own executable ([omega-status.md](../formats/omega-status.md), "Held-pickup icon"). The
+  original's frame in that mode is still not captured.
 
 | title | state | measure | original | ours | ours less original | confidence |
 | --- | --- | --- | --- | --- | --- | ---: |
@@ -568,8 +568,12 @@ start line, frames from 2.4 s to about 10 s after the throttle starts; two boots
 `170, 143, 16`). HD in a Single Race also lights the DAMAGE and Absorb readouts while a weapon is held
 ([hd-hud.md](../formats/hd-hud.md), "The DAMAGE and Absorb pills while a weapon is held"); ours draws the empty pills.
 
-**2048 against Omega:** checked, differs. Omega's HD-mode circuits draw HD's hexagon (measured above); its 2048-era circuits
-use 2048's HUD, where ours draws no held icon.
+**2048 against Omega:** Omega's HD-mode circuits draw HD's hexagon (measured above); its 2048-era circuits draw 2048's
+disc from Omega's own atlas (**ported**, the icon table doubled,
+[omega-pickup-table.md](../ghidra/functions/ps4-omega-eu/omega-pickup-table.md#the-2048-mode-icon-rects-2026-12-01-omega-2048-held-icon)).
+That disc is not paired with the original: the frame needs a held weapon, which the start grid never has. The recipe is
+`scripts/wipeout-pc-omega-pair.py pair --game-mode 2048`'s walk to the race, then driving onto a weapon pad (or a Time
+Trial, if 2048 mode hands out a free Turbo as HD mode does; untried).
 
 ```sh
 # Pulse: source the instance's env.sh (scripts/ppsspp-start.sh, USA image, software); XDG_CONFIG_HOME under data/scratch/<lane>/
