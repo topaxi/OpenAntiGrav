@@ -1957,8 +1957,8 @@ less its surroundings, correlated with the original's:
 | `metropia` | 100.308 | 0.25 | no clear peak | 0.95 / 0.93 |
 
 On the first two the bright segments match by eye, shape for shape, at the best
-fraction. Two boots with different clocks both land 0.025 s behind
-`flame_clock_s` (one grid step above the prediction), so the sign (`+time`),
+fraction. Two grabs with different clocks both land 0.025 s behind
+`flame_clock_s` (within one grid step of the prediction), so the sign (`+time`),
 the 1 texture unit/s and the boot clock hold (confidence 85 for the clock). A
 negated `time` would put the two at 0.45 and 0.30. Metropia's floor behind the
 beam dominates its profile and decides nothing.
