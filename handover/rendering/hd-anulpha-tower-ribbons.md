@@ -26,8 +26,6 @@ ribbons", "Wired"). What is left:
   `(u, v + time)`, in its vertex program (read, doc section "The start beam")
   and draws still in ours: `psp2::glow`'s inherited scroll matches authored
   rate parameters only.
-- HD's start beam was not compared with an original frame (recipe in the doc
-  section).
 - 2048's and Omega's `cf_plasma_glow2` run the same law (read, doc section) and
   are not wired. Omega's literals differ slightly and its coordinate is
   computed per pixel; 2048 doubles the view triple and squares the sample.
