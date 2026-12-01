@@ -119,6 +119,7 @@ mod pickup_roster;
 #[cfg(feature = "extensions")]
 mod portal_view;
 mod pure_absorb_bar;
+mod hd_absorb_glow;
 mod pure_destroyed;
 mod quake_armed;
 mod quake_lift;
