@@ -274,6 +274,12 @@ fn a_held_weapon_prints_its_damage_and_absorb_share_in_the_pills() {
         !has(&empty, "Damage") && !has(&empty, "Absorb") && !has(&empty, "14"),
         "an empty slot lights nothing: {empty:?}"
     );
+    // The LeachBeam's own figure is unread, so its pills stay dark.
+    let leach = pills_with(Some(Weapon::LeachBeam), "feisar");
+    assert!(
+        !has(&leach, "Damage") && !has(&leach, "Absorb"),
+        "a held LeachBeam draws no figures: {leach:?}"
+    );
     // A craft with a bigger pool pays a smaller share of the same absorb: Triakis on Easy is 150.
     let triakis = pills_with(Some(Weapon::Rocket), "triakis");
     assert!(

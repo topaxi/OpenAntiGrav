@@ -903,21 +903,64 @@ before:
   reached them). Nothing in `oag_race::RaceState`/`Standing` tracks a recent
   hit's damage-taken or damage-absorbed total, the same prerequisite gap the
   per-lap history had before 2026-09-07, so both words are `None` outright now
-  rather than a half-wired gate - fixed for `00`/`01`, still open for `03`'s
-  populated state (see below). **The "recent hit" reading is wrong**: see "The DAMAGE and Absorb pills while a weapon
-  is held".
+  rather than a half-wired gate - fixed for `00`/`01`. **The "recent hit" reading is wrong, and `03`'s populated state is
+  wired**: the figures are the held weapon's, see "The DAMAGE and Absorb pills while a weapon is held".
 
-#### The DAMAGE and Absorb pills while a weapon is held (2026-12-01, `hud-pickup-pairs`)
+#### The DAMAGE and Absorb pills while a weapon is held (2026-12-01, `hud-pickup-pairs`, `hud-held-pickup-prompt`)
 
-Observed on RPCS3 (EU, Talon's Junction Single Race, Feisar, at the grid, shield 100 and no hit taken), confidence 85
-for when they light (every held frame of two boots; the numbers below were read off one frame per weapon): with a held id
-written into the pickup slot the HUD lights `DAMAGE` and `Absorb` with a number each, and clears them when the slot is
-emptied. Rocket: `10` and `14`. Turbo: `0` and `17`. The disc's
-`weaponstats_race.xml` authors Rocket `damage="10" absorb="20"` and Turbo `absorb="25"` with no `damage`, so the left
-figure is the held weapon's `damage` (confidence 80, two weapons). The right figure is not `absorb` itself: `14` and `17`
-are both `0.7 x absorb` truncated, and the factor (a share of the craft's shield pool is one candidate) is unread
-(confidence 40). Ours draws the pills' backgrounds only. An Omega Time Trial with a held Turbo showed bare pills with no
-text; whether that is Time Trial or Omega is unread.
+**Settled and wired 2026-12-01 (`hud-held-pickup-prompt`).** The pills light whenever the pickup slot holds a weapon and
+clear when it is emptied (confidence 85: every held frame of two boots, and the same frame again on a third boot with the
+`Rocket` icon up and `10`/`14` printed). Left figure `PickupDamage` is the held weapon's authored `damage`, truncated
+(`weaponstats_race.xml` Rocket `damage="10"`, Turbo authors none and prints `0`; confidence 80, two weapons). Right figure
+`PickupAbsorb` is the weapon's `absorb` **as a whole percent of the craft's maximum shield**:
+`trunc(absorb * 100 / shield_max)`, in `f32`, multiply first (confidence 85).
+
+Evidence, in the order it settled:
+
+- `Hud_UpdatePickupBar` (`0x0008df30`, `0x0008ede4`-`0x0008efc0`): `fdivs f0 = f27 * 100.0 / *(float*)(record + 0x50)` then
+  `fctiwz`, formatted by hand into `+0x530` (`PickupAbsorb`); the `100.0` is the float at TOC `-0x5f14` (`0x008a75c4`). `f27` is
+  the per-state float the 13 stubs at `0x0008f124`-`0x0008f210` load (`record + 0xf8` for the first, and so on), `r22` the
+  per-state word reinterpreted as a float (`stw r22; lfs; fctiwz`) and formatted unscaled into `+0x534` (`PickupDamage`); the
+  three states with no damage (`0x0008f160`, `0x0008f174`, `0x0008f188`) load `0` into `r22`. `record + 0x50` is the craft's
+  **maximum** shield, the pool field beside the live one at `+0x48`
+  ([hud-readouts.md](../ghidra/functions/ps3-hdfury-eu/hud-readouts.md), "What it does, in order"; the record mirrors
+  `ship + 0x5fa0` every tick), so the figure is not a constant factor: `0.7` was `100 / 140`.
+- The disc: Feisar's `<Misc shield="100" easyshield="140">` in `data/ships/feisar/handlingstats.xml`, and the captures were on
+  Easy (the pool the engine picks by `g_skill_level`, `oag_tables::handling::Misc::shield_for`). `trunc(20 * 100 / 140) = 14`
+  and `trunc(25 * 100 / 140) = 17`: both observed figures, and with the bounds the two give together (a pool in 138.9 to
+  142.8) nothing else on the disc fits.
+- Two older frames fit the same law on Feisar, Easy, though the weapon was not recorded with them: `talons-pack`'s
+  `DAMAGE 0`/`Absorb 14` is the Autopilot it flew (absorb 20, no `damage`: `0` and `14`), and `talons-matched/03.png`'s
+  `DAMAGE 15`/`Absorb 17` fits a Bomb (damage 15, absorb 25: `15` and `17`). Inference, not a reading.
+- A third boot of the original (RPCS3 0.0.42-19777 on nobby, Feisar, `rpcs3-hd-pair.py --hold 0`, the weapons-on Talon's grid
+  state, Rocket icon up) reads `10` and `14` again. The prediction for a bigger pool, **not captured**: Triakis on Easy (150)
+  reads `13` for a Rocket and `16` for a Turbo; ours prints `13` there (`hd_pickup_icon_ground_truth`).
+
+Ours (`oag_hud::pickup_figures`, ahead of `text_for`): the two captions (`MSC_DAMAGE`/`MSC_ABSORB`) and both figures draw only
+while `Readout::pickup_figures` is `Some` on a title whose `PickupIdle::held_figures` is set (HD), and the two pills take the
+layout's own colour then instead of the idle dim. `Some` for the weapon whose icon the bar shows (a running Autopilot included) when the disc authors it (not a
+mod's pickup) and not the LeachBeam, whose state computes its second figure from the beam's own fields in 2048's twin and is
+unread on HD. The rule for a weapon other than the two measured is "the authored `damage`, else `0`"
+(`oag_tables::weapons::WeaponStats::damage`): confidence 60 for them, since only Rocket and Turbo were read off the screen.
+
+The pair (RPCS3 EU, `rpcs3-hd-pair.py --hold 0` on the weapons-on Talon's grid, Feisar, Easy, Rocket held, against `oag-game
+--race --mode single_race --team FEISAR --give rocket`, `1920x1080`): both sides print `10` left and `14` right, `DAMAGE`
+and `Absorb` in the same red and blue, the pills the same lit grey. Differences: the original's HUD sits at the Safe Area
+setting (ours at `100 %`, a few pixels' shift), and **the caption reads `DAMAGE` on the original and `Damage` in ours**. The
+disc's `english` table carries `MSC_DAMAGE` as `Damage` in `DATA02` to `DATA05` and `DATA06` carries `DAMAGE`; the console
+loads later archives last, and our first-hit order picks `DATA02`'s, the open question of
+[hd-psn.md](hd-psn.md#open) (and [hd-updates.md](hd-updates.md#order)). Not fixed here: the order moves every string.
+
+**Omega, 2048.** *Omega*: checked, differs or unread. An Omega Time Trial with a held Turbo showed bare pills
+(`PickupIdle::held_figures` is `false` there); whether that is the mode or the port is unread, so nothing is wired. *2048*:
+checked, applies, not wired. 2048's twin `Hud_UpdatePickupBar` (`0x81154172` in v1.04) formats
+`(int)((fVar20 * 100.0) / *(float*)(record + 0x50))` and the damage float the same way, so 2048 shows the same pair; the pills
+there are not wired (the brief covered HD only) and a held-weapon frame of 2048 has not been read for the figures.
+
+**The held icon's alpha (HD, Omega).** Open. The original's brightest icon pixels are 224 to 229 (HD) and about 242
+(Omega) against ours 255 (`docs/gameplay/pickups.md`). The tail of `Hud_UpdatePickupBar` scales the row's colour channels
+by its eased timer (`+0x50 + 4 * (row - 1)`) and writes the result through `Image_SetVertexColours`, so a settled value below
+`1.0` (about 0.88 to 0.90) is the reading to test; the timer's resting value and the easing's settled output are unread.
 
 Fixed by naming both cases explicitly in `text_for` rather than widening or
 narrowing the catch-all, so no other idstring-bearing caption is affected.
