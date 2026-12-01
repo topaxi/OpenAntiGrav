@@ -2,7 +2,7 @@
 
 Every material an ordinary race draws on HD/Fury, Omega and 2048, grouped by the fragment
 program it draws with. Read lanes are drawn from the ranked tables at the end. Measured
-2026-11-27 (`cf_fx350` claimed 2026-12-01) by `crates/mesh/tests/shader_census_ground_truth.rs`; Pulse and Pure are
+2026-11-27 (`cf_fx350` and HD's `cf_laserrail_cap` claimed 2026-12-01) by `crates/mesh/tests/shader_census_ground_truth.rs`; Pulse and Pure are
 fixed-function and out of scope.
 
 ## What each status means
@@ -63,7 +63,7 @@ row only. The HD PSN download edition (`data/extracted/ps3/hd-psn-eu`) is not ce
 
 | title | programs | chunks | matcher | generic, reads more | generic, plain | unread |
 |---|---|---|---|---|---|---|
-| HD/Fury | 608 | 61823 | 11775 (19.0%) | 22469 (36.3%) | 26044 (42.1%) | 1535 (2.5%) |
+| HD/Fury | 608 | 61823 | 11989 (19.4%) | 22255 (36.0%) | 26044 (42.1%) | 1535 (2.5%) |
 | Omega | 679 | 188304 | 76705 (40.7%) | 68066 (36.1%) | 43413 (23.1%) | 120 (0.1%) |
 | 2048 | 418 | 204666 | 72015 (35.2%) | 42982 (21.0%) | 89668 (43.8%) | 1 (0.0%) |
 
@@ -79,7 +79,7 @@ in the authored Zone colour). Without them the matcher share is 10.3% on Omega a
 2048.
 
 Read as a yes or no (generic counting as not modelled), the modelled share by chunks is the
-matcher column: HD 19.0%, Omega 40.7%, 2048 35.2%.
+matcher column: HD 19.4%, Omega 40.7%, 2048 35.2%.
 
 HD's `unread:no-variant` billboards and ribbon effects may draw through another pass
 (billboards are rendered to a texture, ribbons by the effect renderer); whether the original
@@ -122,7 +122,7 @@ update this page.
 | `nokey:hd_waketrail` | unread:no-variant | 1 | hd_waketrail | ribboneffects 1 | `DATA02:data/ribboneffects/materials/hd_waketrail.rcsmaterial` |
 | `nokey:vertexcolourandtexture` | unread:no-variant | 1 | vertexcolourandtexture | billboards 1 | `DATA02:data/materials/billboards/vertexcolourandtexture.rcsmaterial` |
 
-## HD/Fury: generic, reading more than the standard inputs (372 programs, top 30)
+## HD/Fury: generic, reading more than the standard inputs (368 programs, top 30)
 
 | program | status | chunks | material families | circuits (chunks) | file | reads beyond the standard inputs |
 |---|---|---|---|---|---|---|
