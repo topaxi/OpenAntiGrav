@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse, pure, hd, 2048, omega]
-updated: 2026-11-25
+updated: 2026-12-01
 summary: "HD burst wired, lilac gone; white nose glow needs a rival ahead, burst vs rival flare unseparated; HD-length trails blocked"
 ---
 
@@ -39,7 +39,9 @@ effects.
   until the burst matches the original. The Pulse and Pure hit test runs against their
   10-sample ribbon through `Exhaust::trail_nearest`, so the length setting must lengthen that
   ring, not add a second one.
-- **Trail hits: landed.** `graphics.trail_hits` is off by default.
+- **Trail hits: `graphics.trail_hits` is being replaced by the mod `oag.trail-hits`** (branch
+  `trail-hits-mod`, prototype; [our-own-effects-as-mods.md](our-own-effects-as-mods.md)). On main today:
+  `graphics.trail_hits` is off by default.
   - It lends HD's `WO_TRAIL_HITSHIP` to Pulse and Pure.
   - Since 2026-11-09 it also gates 2048's and Omega's own copy: their originals never fire it
     (`ps4-omega-eu/trail-hits.md`, `vita-2048-eu-v104/trail-hits.md`).
