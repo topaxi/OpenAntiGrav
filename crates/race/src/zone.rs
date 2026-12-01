@@ -61,6 +61,15 @@ pub const SCORE_PER_TICK: i32 = 1;
 /// **82**.
 pub const CLEAN_ZONE_BONUS: i32 = 500;
 
+/// Score added for a perfect lap: one completed without a wall scrape nothing absorbed
+/// (`craft+0x860 & 0x20`).
+///
+/// `Zone_Update` (`0x0882f5cc`) adds `0x7d0` to `+0x1a1c` and one to the perfect-lap
+/// tally `+0x1a16` on the tick `craft+0x860 & 0x200000` is set (`0x0882f758`..`0x0882f788`),
+/// which `Craft_UpdateLapProgress` sets on a clean completed lap. Confidence **85**
+/// (`docs/ghidra/functions/psp-pulse-usa/zone-mode.md`, "Laps cleared and perfect laps").
+pub const PERFECT_LAP_BONUS: i32 = 2000;
+
 /// Score added for entering a speed pad that is not the one already under the
 /// ship.
 ///

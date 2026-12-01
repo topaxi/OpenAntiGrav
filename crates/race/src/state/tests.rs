@@ -514,3 +514,81 @@ fn thrust_is_gated_for_exactly_the_measured_span() {
     assert!(!RaceState::thrust_gated(super::COUNTDOWN_TICKS));
     assert!(!RaceState::thrust_gated(super::COUNTDOWN_TICKS + 1));
 }
+
+/// Drives a Zone run of `laps` whole laps from the release, spoiling each lap listed in
+/// `spoiled` (1-based) half-way round, and returns the state with each tick's outcome.
+fn zone_run(laps: u32, spoiled: &[u32]) -> (RaceState, Vec<Outcome>) {
+    let course = course();
+    let mut state = RaceState::new(Mode::Zone, SpeedClass::VENOM);
+    let mut outcomes = Vec::new();
+    let points = course.len();
+    let mut tick = COUNTDOWN;
+    for step in 0..=(laps as usize * points) {
+        let index = step % points;
+        if index == points / 2 && spoiled.contains(&state.lap) {
+            state.spoil_lap();
+        }
+        let position = course.position(index).expect("in range");
+        outcomes.push(state.update(&course, position, tick, DT, false));
+        tick += 1;
+    }
+    (state, outcomes)
+}
+
+/// `Zone_Update`'s `+0x1a14` and `+0x1a16`: every completed lap is cleared, a lap with
+/// no spoiling contact is also perfect and pays 2000, and the two runs differ by exactly
+/// the bonus of the lap one of them spoiled.
+#[test]
+fn a_zone_run_counts_cleared_and_perfect_laps_and_pays_the_perfect_lap_bonus() {
+    let (clean, clean_outcomes) = zone_run(3, &[]);
+    let (spoiled, spoiled_outcomes) = zone_run(3, &[2]);
+
+    assert_eq!(clean.laps_cleared, 3);
+    assert_eq!(clean.perfect_laps, 3);
+    assert_eq!(spoiled.laps_cleared, 3);
+    assert_eq!(
+        spoiled.perfect_laps, 2,
+        "the spoiled lap 2 counted as perfect"
+    );
+    assert_eq!(
+        clean.score - spoiled.score,
+        zone::PERFECT_LAP_BONUS,
+        "the perfect-lap bonus is not the recovered 2000"
+    );
+    assert_eq!(zone::PERFECT_LAP_BONUS, 2000);
+    let edges = |outcomes: &[Outcome]| outcomes.iter().filter(|o| o.perfect_lap).count();
+    assert_eq!(edges(&clean_outcomes), 3);
+    assert_eq!(edges(&spoiled_outcomes), 2);
+    assert!(
+        !spoiled.lap_dirty,
+        "a completed lap leaves the next one clean"
+    );
+}
+
+/// The bonus is Zone's: no other mode keeps the tallies or the dirty flag, so their
+/// state (and hash) is what it always was.
+#[test]
+fn only_a_zone_run_keeps_lap_tallies() {
+    let course = course();
+    for mode in [Mode::TimeTrial, Mode::SpeedLap, Mode::SingleRace] {
+        let mut state = RaceState::new(mode, SpeedClass::VENOM);
+        state.spoil_lap();
+        let mut outcomes = drive_lap(&mut state, &course, COUNTDOWN);
+        let position = course.position(0).expect("in range");
+        outcomes.push(state.update(
+            &course,
+            position,
+            COUNTDOWN + course.len() as u64,
+            DT,
+            false,
+        ));
+        assert!(
+            outcomes.iter().any(|o| o.lap_completed),
+            "{mode:?} drove no lap"
+        );
+        assert!(!state.lap_dirty, "{mode:?} kept a lap-dirty flag");
+        assert_eq!((state.laps_cleared, state.perfect_laps), (0, 0), "{mode:?}");
+        assert_eq!(state.score, 0, "{mode:?} scored");
+        assert!(outcomes.iter().all(|o| !o.perfect_lap), "{mode:?}");
+    }
+}
