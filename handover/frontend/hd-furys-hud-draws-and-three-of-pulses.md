@@ -1,8 +1,8 @@
 ---
 status: re-first
 titles: [hd]
-updated: 2026-11-27
-summary: "HD LeachBeam flash craft unread; dim Lap rows capture; DATA06 HUD copies; 2048 Shield countdown unwired"
+updated: 2026-12-01
+summary: "HD DAMAGE/Absorb pills with a held weapon unwired; LeachBeam flash craft unread; dim Lap rows; DATA06 copies"
 ---
 
 # HD/Fury's HUD draws, and three of Pulse's constants applied to every title were why it did not
@@ -121,6 +121,14 @@ Left: the digits themselves look a little smaller and softer in the original (th
 not measured as a scale, only seen in a 2x crop. 2048 and Omega not captured.
 
 ## Open
+
+- **DAMAGE and Absorb pills with a held weapon (2026-12-01): ready to wire for the left number.** The original lights both with
+  a number while any weapon is held at full shield: left is the weapon's `damage` (Rocket 10, Turbo 0), right is `0.7 x absorb`
+  truncated, factor unread ([hd-hud.md](../../docs/formats/hd-hud.md#the-damage-and-absorb-pills-while-a-weapon-is-held-2026-12-01-hud-pickup-pairs)).
+  Ours draws empty pills (`oag_hud::draw`'s `text_for` returns `None`). Read the factor first (a Ghidra read of the
+  `+0x530`/`+0x534` writer, or a second craft with another shield pool).
+- **HD and Omega held-icon alpha**: the original's brightest icon pixels are 224 to 229 (HD) and about 242 (Omega) against
+  ours 255; the box is within 1 px ([pickups.md](../../docs/gameplay/pickups.md#pulse-hd-2048-and-omega-against-the-original-2026-12-01-hud-pickup-pairs)).
 
 - **`ship+0x6958`** (the flash's other input) is set by
   `LeachBeamManager_Update_q` (`0x0013d7a8`) on `*(beam+0xc94c)`; which of the

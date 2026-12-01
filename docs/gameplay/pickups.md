@@ -514,6 +514,75 @@ done
 uv run --with numpy --with pillow python3 scripts/measure-pure-hud-offsets.py --pickup <dir>/held <dir>/control
 ```
 
+### Pulse, HD, 2048 and Omega against the original (2026-12-01, `hud-pickup-pairs`)
+
+**Ours' held-pickup box is within 1 px of the original's on Pulse PSP, HD/Fury, 2048 and Omega (HD mode)** at the states
+below. Falsifier, written before the captures: any of `x`, `y`, `w`, `h` of the backdrop box or the icon's box off by more
+than 2 px. **Omega in 2048 mode is false**: ours draws no held-pickup icon there at all
+([omega-status.md](../formats/omega-status.md), "Not carried over from 2048's art"); the original's frame in that mode was not
+captured.
+
+| title | state | measure | original | ours | ours less original | confidence |
+| --- | --- | --- | --- | --- | --- | ---: |
+| Pulse PSP | Turbo, Talon's Junction White Time Trial grid | backdrop box | `210, 8, 60, 53` | same | `0, 0, 0, 0` | 90 |
+| Pulse PSP | same | glyph box | `231, 23, 18, 26` | same | `0, 0, 0, 0` | 90 |
+| Pulse PSP | Rocket, Platinum Rush White Single Race grid | backdrop box, threshold 24 | `210, 8, 60, 53` | same | `0, 0, 0, 0` | 85 |
+| Pulse PSP | same | glyph box, threshold 24 | `227, 19, 27, 27` | `227, 19, 26, 27` | `0, 0, -1, 0` | 85 |
+| HD/Fury | Rocket, Talon's Junction, Feisar, after GO | rim box (pink, `R-G > 30`) | `883, 100, 154, 140` | same | `0, 0, 0, 0` | 85 |
+| HD/Fury | same | glyph box | `928, 137, 66, 65` and `66` | `928, 136, 65, 66` | within `0, -1, -1, +1` | 85 |
+| HD/Fury | Turbo, same circuit | glyph box | `939, 144, 42, 59` | `939, 143, 42, 60` | `0, -1, 0, +1` | 85 |
+| 2048 | Missile, Queens Mall, Feisar | icon disc box (`R-B > 60`) | `102, 405 or 406, 85, 85` | `101, 405, 85, 85` | `-1, 0, 0, 0` | 70 |
+| 2048 | same | glyph box | `114, 423, 53, 53` | `114, 423, 52, 53` | `0, 0, -1, 0` | 70 |
+| Omega, HD mode | Turbo, Vineta K Time Trial, Feisar | glyph, correlation offset | n/a | n/a | `(0.0, -0.5)` | 80 |
+| Omega, HD mode | same | hexagon, correlation offset | n/a | n/a | `(0.0, -0.2)` | 80 |
+
+Pulse is `480x272`, 2048 `960x544`, HD and Omega `1920x1080`. A correlation offset gives place only, not width or height:
+Omega's scene behind the translucent hexagon differs between the two sides, so no threshold box of its rim is clean; its glyph
+at floor 220 reads `938, 128, 44, 60` against `938, 127, 44, 62` (the original's top edge is lost under the floor).
+
+**What was held and how.** Pulse (PPSSPP 1.20.4 software, USA): `psp-pulse-pair.py --hold ID` writes `record+0x1bc` (4 Turbo,
+0 Rocket, -1 the control) and checks the HUD's widgets are settled (`66 x 60`, the table word, a white icon). Two boots.
+HD (RPCS3 0.0.43-20574, EU): `rpcs3-hd-pair.py --hold STATE` writes `slot+0x204/+0x208`, turns the Pilot Assist byte off,
+grabs through `grab_with_clock`, and grabs the control right after with the slot emptied. Rocket on two boots. 2048:
+**not recaptured**; the original is a frame of an earlier Vita3K pass (EU v1.04, one boot, held Missile) against
+`--give missile`, so it is seen once. Omega (`wipeout_pc` port): the walk of `wipeout-pc-omega-pair.py` with Race Box's
+RACE TYPE moved to Time Trial (Down, Right), throttle held 2.6 s from about 5 s after the HUD, so the free Turbo arrives on the
+start line, frames from 2.4 s to about 10 s after the throttle starts; two boots.
+
+**Where a figure needs reading with care.**
+
+- Pulse Rocket at threshold 8 the original's box is up to 3 px larger (`h` +3 on two loads, `w` +3 and `h` +2 on another):
+  a faint pink glow of at most 19 levels under the hexagon (rows 61 to 63) on Platinum Rush's bright sky. It is not on
+  the Turbo pair (at most 5 outside the box), ours has none, and its mechanism is unread. The edges at threshold 24 and the
+  glyph are exact, so it is read as a glow and not as placement.
+- HD Turbo's green rim cannot be boxed: Talon's Junction's green scenery passes the same test in the control frame.
+
+**Seen beside the box, not fixed here.** HD and Omega's held icon is not opaque white in the original (brightest pixels about
+224 to 229 on HD and 242 on Omega, ours 255). 2048's disc is about 10 % brighter in ours (`189, 155, 28` against
+`170, 143, 16`). HD in a Single Race also lights the DAMAGE and Absorb readouts while a weapon is held
+([hd-hud.md](../formats/hd-hud.md), "The DAMAGE and Absorb pills while a weapon is held"); ours draws the empty pills.
+
+**2048 against Omega:** checked, differs. Omega's HD-mode circuits draw HD's hexagon (measured above); its 2048-era circuits
+use 2048's HUD, where ours draws no held icon.
+
+```sh
+# Pulse: source the instance's env.sh (scripts/ppsspp-start.sh, USA image, software); XDG_CONFIG_HOME under data/scratch/<lane>/
+for run in "held 4" "control -1"; do set -- $run
+  uv run --with websocket-client python3 scripts/psp-pulse-pair.py --port $OAG_PPSSPP_PORT --home $PP_HOME --out <dir>/$1 \
+    --track 16_Track --state data/saves/pulse-psp/time-trial-talons-venom-grid.ppst --hud-readout --run-ticks 90 --hold $2
+done
+uv run --with numpy --with pillow python3 scripts/measure-pure-hud-offsets.py --pickup <dir>/held <dir>/control \
+  --window 160,0,320,90 --glyph white --connected
+# HD: attached to a serve on the weapons-on Talon's grid state, restarted and past GO
+OAG_RPCS3_ATTACH=1 uv run --with evdev --with numpy --with pillow python3 scripts/rpcs3-hd-pair.py --out <dir>/held \
+  --team feisar --state <state> --hold 0 --hold-seconds 3 --accept-provenance "hd_savestate_scenery=pickup row only"
+uv run --with numpy --with pillow python3 scripts/measure-pure-hud-offsets.py --rim <dir>/held <dir>/held/control \
+  --window 878,96,1045,245 --channel r-g --floors 30 --glyph-window 915,125,1005,215
+# Omega: place only
+uv run --with numpy --with pillow python3 scripts/measure-pure-hud-offsets.py --windows <theirs> <ours> \
+  glyph=932,122,988,194 hex=878,98,1042,246
+```
+
 ## Only what has an effect is handed out
 
 `oag_weapons::pickup::IMPLEMENTED` is the pool a pad draws from, and it holds
