@@ -28,7 +28,14 @@
 //! material draws still (`dc_hologramwithstatic2`, `cf_waterfall`).
 //! `animlights` and `animhexlights` scroll the *second* UV set (`v[8]`) and
 //! are not admitted.
+//!
+//! A second shape adds `time` straight to a coordinate, `ADD o[TC n].lane, v[k].y, time`, so the
+//! rate is 1 and no parameter authors it ([`added_clock`] reads it). Several shaders share that
+//! vertex shape with different fragment programs, so only `cf_startbeam_glow`, whose lit
+//! fragment block is one tap of its one picture, fogged, takes a track from it
+//! (`docs/formats/rcsmaterial.md`, "The start beam").
 
+use oag_rcs::rcsmaterial::{fragment, vertex};
 use oag_rcs::{rcsmaterial, rcsmodel};
 
 use crate::mesh::{ANIM_TRACK_LIMIT, AnimTrack};
@@ -37,6 +44,44 @@ use super::{Report, Textures};
 
 /// `~crc32("time")`.
 const TIME: u32 = 0x906b_67ba;
+/// The first texture coordinate's attribute hash.
+const UV: u32 = 0x4272_14fc;
+/// The shader admitted on the clock-added shape.
+const START_BEAM: &str = "cf_startbeam_glow";
+/// The one sampler its lit program reads, once.
+const BEAM_SAMPLER: u32 = 0x3bdc_0403;
+/// The only parameter its lit fragment block declares.
+const FOG: u32 = 0x3dc3_1258;
+
+/// The vertex block's `ADD o[TC n].lane, v[uv].from, +/-time`, or `None`.
+pub(super) fn added_clock(blob: &[u8], variant: rcsmaterial::Variant) -> Option<vertex::ClockRate> {
+    let declared = rcsmaterial::Declared::parse(blob, variant.vertex.offset)?;
+    let (_, register, _) = declared
+        .parameter_patches
+        .iter()
+        .find(|(h, ..)| *h == TIME)?;
+    let program = vertex::Program::of(blob, variant.vertex)?;
+    program.clock_rate(u32::from(*register).checked_sub(256)?, UV)
+}
+
+/// The start beam's `(u, v)` rate: its lit fragment block is one tap of its one picture with
+/// nothing but the fog parameter, and its vertex block adds `time` to `v`.
+fn beam_rate(blob: &[u8], variant: rcsmaterial::Variant) -> Option<[f32; 2]> {
+    let declared = rcsmaterial::Declared::parse(blob, variant.fragment.offset)?;
+    let taps = fragment::Program::parse(blob, variant.fragment.offset)?
+        .instructions
+        .iter()
+        .filter(|i| i.is_texture())
+        .count();
+    if declared.samplers.iter().map(|s| s.0).collect::<Vec<_>>() != [BEAM_SAMPLER]
+        || declared.parameters.iter().any(|&h| h != FOG)
+        || taps != 1
+    {
+        return None;
+    }
+    let clock = added_clock(blob, variant)?;
+    (clock.from == 1).then_some([0.0, clock.rate])
+}
 
 /// One measured shape: the `u` and `v` rate parameter a vertex block adds
 /// `time` times to the primary coordinate, either half absent.
@@ -129,30 +174,21 @@ pub(super) fn vertex_scroll(
             .entry(material.name.clone())
             .or_insert_with(|| textures(&format!("/{}", material.name)))
             .clone();
-        let Some(blob) = blob else { continue };
-        let Some(declared) = rcsmaterial::Declared::parse(&blob, variant.vertex.offset) else {
+        let beam = super::emissive::family(material) == START_BEAM;
+        let rate = blob.and_then(|blob| {
+            if beam {
+                beam_rate(&blob, variant)
+            } else {
+                authored_rate(&blob, variant, material)
+            }
+        });
+        let Some(rate) = rate else {
+            if beam {
+                super::census::claim(slot, "vertex_scroll", super::census::Outcome::NotDrawn);
+                report.start_beams_unread += 1;
+            }
             continue;
         };
-        if !declared.parameters.contains(&TIME) {
-            continue;
-        }
-        let Some(shape) = SHAPES.iter().map(|(_, s)| s).find(|s| {
-            [s.u, s.v]
-                .into_iter()
-                .flatten()
-                .all(|h| declared.parameters.contains(&h))
-                && (s.u.is_some() || s.v.is_some())
-        }) else {
-            continue;
-        };
-        let rate = |hash: Option<u32>| {
-            hash.and_then(|h| material.parameters.iter().find(|p| p.hash == h))
-                .map_or(0.0, |p| p.value[0])
-        };
-        let rate = [rate(shape.u), rate(shape.v)];
-        if rate.iter().any(|r| !r.is_finite()) || rate == [0.0, 0.0] {
-            continue;
-        }
         let at = tracks
             .iter()
             .position(|seen| matches!(seen, AnimTrack::Scroll(r) if *r == rate))
@@ -165,8 +201,37 @@ pub(super) fn vertex_scroll(
         let Some(at) = at else { continue };
         material_anim[slot] = u32::try_from(at + 1).unwrap_or(0);
         super::census::claim(slot, "vertex_scroll", super::census::Outcome::Drawn);
-        report.vertex_scrolls += 1;
+        if beam {
+            report.start_beams += 1;
+        } else {
+            report.vertex_scrolls += 1;
+        }
     }
+}
+
+/// The rate of a [`SHAPES`] block: the rate parameters the material record authors.
+fn authored_rate(
+    blob: &[u8],
+    variant: rcsmaterial::Variant,
+    material: &rcsmodel::Material,
+) -> Option<[f32; 2]> {
+    let declared = rcsmaterial::Declared::parse(blob, variant.vertex.offset)?;
+    if !declared.parameters.contains(&TIME) {
+        return None;
+    }
+    let shape = SHAPES.iter().map(|(_, s)| s).find(|s| {
+        [s.u, s.v]
+            .into_iter()
+            .flatten()
+            .all(|h| declared.parameters.contains(&h))
+            && (s.u.is_some() || s.v.is_some())
+    })?;
+    let rate = |hash: Option<u32>| {
+        hash.and_then(|h| material.parameters.iter().find(|p| p.hash == h))
+            .map_or(0.0, |p| p.value[0])
+    };
+    let rate = [rate(shape.u), rate(shape.v)];
+    (rate.iter().all(|r| r.is_finite()) && rate != [0.0, 0.0]).then_some(rate)
 }
 
 /// The rate a **Wipeout 2048 or Omega** material inherits from HD's vertex
