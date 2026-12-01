@@ -1141,6 +1141,30 @@ fn a_dropped_screenshot_opens_the_viewer_on_its_tick_and_a_refused_one_says_why(
     assert!(!remade.contains("mods differ"), "{remade}");
     let bytes = std::fs::read(&plain).expect("the shot");
     let found = oag_game::shot_meta::read(&bytes).expect("it reads back");
+    // A headless shot names its pressing and where it was drawn from, which is the race's
+    // own camera: one a redraw places again (the viewer opens on it below, with no photo mode).
+    let meta = found.meta.expect("the text chunk");
+    assert_eq!(meta.title.serial.as_deref(), Some("UCUS-98712"));
+    let camera = meta.camera.expect("a [camera]");
+    assert_eq!(camera.lens, oag_game::shot_meta::RACE_LENS);
+    let craft = meta.craft.expect("a craft").position;
+    let apart = (0..3)
+        .map(|c| (camera.eye[c] - craft[c]).powi(2))
+        .sum::<f32>()
+        .sqrt();
+    let forward = (0..3)
+        .map(|c| camera.forward[c].powi(2))
+        .sum::<f32>()
+        .sqrt();
+    assert!(
+        apart > 1.0 && apart < 60.0,
+        "the eye is {apart} from the craft"
+    );
+    assert!((forward - 1.0).abs() < 1.0e-3, "{:?}", camera.forward);
+    assert!(
+        camera.fov_deg.is_some_and(|fov| fov > 10.0 && fov < 150.0),
+        "{camera:?}"
+    );
     let record = found.record.expect("a --race shot carries its stream");
     assert_eq!(record.tick, 300);
     let wanted_hash = format!("{:016x}", record.hash);

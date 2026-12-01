@@ -14,6 +14,9 @@ pub(super) struct Facts {
     context: crate::shot_meta::Context,
     title: &'static str,
     platform: String,
+    serial: Option<String>,
+    /// Whether the run imposed its camera (`--camera-pose`).
+    posed: bool,
     circuit: String,
     header: oag_replay::Header,
 }
@@ -46,6 +49,8 @@ impl Facts {
             context: options.shot.clone(),
             title: loaded.title.name,
             platform: loaded.platform.to_string(),
+            serial: loaded.serial.clone(),
+            posed: loaded.view.camera_override.is_some(),
             circuit: loaded.circuit.clone(),
             header,
         }
@@ -156,10 +161,11 @@ impl Facts {
             },
             title: shot_meta::Title {
                 name: self.title.to_string(),
-                serial: None,
+                serial: self.serial.clone(),
                 platform: self.platform.clone(),
             },
             race: Some(race_info),
+            camera: Some(shot_meta::Camera::of_race(race, self.posed)),
             picture: self.context.picture.clone(),
             craft: Some(craft),
             render: self.context.render.clone(),

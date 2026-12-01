@@ -1039,7 +1039,8 @@ impl Race {
     /// as it is, else the view the race draws, with the field it authors (the speed widen is
     /// added again by the draw, so it is not part of this). A view that is not a rotation keeps
     /// its [`CameraOverride::shape`]: decomposing it would turn the picture.
-    fn on_screen_camera(&self) -> CameraOverride {
+    #[must_use]
+    pub fn on_screen_camera(&self) -> CameraOverride {
         if let Some(over) = self.view.camera_override {
             return over;
         }
