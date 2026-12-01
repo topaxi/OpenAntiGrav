@@ -315,6 +315,12 @@ pub struct Report {
     /// `cf_plasma_glow2` slots left still: the program did not read, or the glow table was
     /// full or taken.
     pub plasma_ribbon_unread: usize,
+    /// `nr_crowd_bustle` slots drawn with the noise-shifted sprites - see
+    /// `super::crowd_bustle`.
+    pub crowd_bustle_bound: usize,
+    /// `nr_crowd_bustle` slots left still: the program did not read, the noise did not
+    /// decode, or the glow table was full or taken.
+    pub crowd_bustle_unread: usize,
     /// `dc_hologramwithstatic` materials whose three pictures and rates were bound - see
     /// `super::static_hologram`.
     pub static_hologram_bound: usize,
@@ -664,6 +670,14 @@ impl Report {
             0 => String::new(),
             n => format!(
                 ", {n} plasma-ribbon material(s) whose program could not be read (they stand still)"
+            ),
+        } + &match self.crowd_bustle_bound {
+            0 => String::new(),
+            n => format!(", {n} crowd material(s) with the scrolling noise bound"),
+        } + &match self.crowd_bustle_unread {
+            0 => String::new(),
+            n => format!(
+                ", {n} crowd material(s) whose program or noise could not be read (they stand still)"
             ),
         } + &match self.static_hologram_bound {
             0 => String::new(),

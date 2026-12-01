@@ -742,7 +742,21 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     let view_dir = normalize(scene.fog.camera - in.world);
     let ramp_facing = dot(view_dir, n);
     let ramp_uv = vec2<f32>(ramp_facing, ramp_facing);
-    let first_uv = select(in.texcoord, ramp_uv, ramp_sheen);
+    // **HD's `nr_crowd_bustle`** (`Emissive::program` mode 36, `oag_mesh::mesh::rcs::crowd_bustle`):
+    //
+    //     n      = noise(uv k + rate t).g
+    //     sprite = tex(uv + n s)
+    //
+    // `k` the entry's offset, `rate` its scale, `s` the program's second lane, the noise bound
+    // third. The shifted texel is the colour and the cutout alpha, in every program, the Zone
+    // ones included (`docs/formats/rcsmaterial.md`, "The crowd").
+    var crowd_shift = vec2<f32>(0.0);
+    if material_row(in.slots) != 0u && row_scale.z > 35.5 && row_scale.z < 36.5 {
+        let drift = row_scale.x * scene.time.x;
+        let noise = material_sample(MATERIAL_PAD_MASK, in.texcoord * row_tint.w + vec2<f32>(drift)).g;
+        crowd_shift = vec2<f32>(noise * row_scale.w);
+    }
+    let first_uv = select(in.texcoord + crowd_shift, ramp_uv, ramp_sheen);
     // The model's own clock: `UV_offset`, `Shockwave_scalar` and `AlphaAnim` of
     // the weapon programs answered whole below are all `node + 0xc0`, the blast's
     // age, not the scene's `time`.

@@ -45,6 +45,7 @@ use super::{Bounds, DrawCall, GpuVertex, Model, TangentFrame, TextureSlots, anim
 /// differently is judged on its own terms.
 const TOLERANCE_STEPS: f32 = 2.0;
 
+mod crowd_bustle;
 mod report;
 
 pub use report::Report;
