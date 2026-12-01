@@ -364,7 +364,7 @@ picks a known rule wins. The first leg is the title's own grid. The tie order is
 measured**; before the first `advance` it is slot order with the person behind the opponents.
 
 - **Which races.** Only the single-player Tournament, the campaign cells of the disc's campaign
-  and a mod's: a LAN or online race is never a Tournament leg, so the mod is no race mod and
+  and a mod's: no LAN or online race has a later leg, so the mod is no race mod and
   changes no fingerprint or lobby listing.
 - **Replays.** The order is recorded by value in the replay header (`tournament_grid` and
   `tournament_grid_places_people`), so a rebuild needs no mod.
