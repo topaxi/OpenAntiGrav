@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-01
-summary: "Open: Pure templates held off, Pure ground ring, HD burst a third to a half of the original (cause unread), 2048/Omega unpaired, PS2 bar"
+summary: "Open: Pure templates held off, Pure ground ring, HD burst low at 0.3/0.75 s (three absorb-only draw groups unread), 2048/Omega unpaired, PS2 bar"
 ---
 
 # The weapon-absorb effect: built on every title, what a player still sees differently
@@ -39,9 +39,11 @@ Re-paired on a second machine on 2026-11-09 (`absorb-fx-wire`); numbers and comm
      at 1.0 s ours +5.7 / blue minus red +9.8 against the original's +5.3 to +7.9 / +11.0 to +12.3 (before +12.5 / +7.8).
      ~~The mesh~~ (settled): ours reads the right one; the original's 6,692-triangle count is its front faces.
      ~~The alpha~~ (settled): `c[464].x` is the fade, as ported.
-  2. The burst: ~~+7.7 against +21.4~~ (settled: +18.4 to +23.4 at 0.5 to 0.75 s, two boots). Ours is about a third to a half of the
-     original's (about +5 against +11 to +16, by subtracting the shell). No gain wired. Next: read what writes `kColourScale` (`c467`) per
-     psys draw on a dumped absorb frame, and compare the burst's particle count and size per draw.
+  2. The burst: ~~+7.7 against +21.4~~ (settled: +18.4 to +23.4 at 0.5 to 0.75 s, two boots). ~~`kColourScale`~~ (read: 1.0 on every
+     particle draw, colour law as ours, no gain). ~~The `glow` template~~ (landed 2026-12-01: 0.5 s +10.7 to +22.8 against +18.4 to +22.3).
+     Open: 0.3 s (+9.2 against +12.5 to +14.6) and 0.75 s (+11.0 against +19.3 to +23.4). The original's absorb frame holds three
+     absorb-only draw groups ours lacks (7 draws of one 318-triangle mesh with a per-draw fade, 6 draws sampling a blurred scene copy,
+     6 small fans), source unread; and the glow's lifetime is not compared. `weapon-absorb-pairs.md`, "HD: the burst's glow template".
   3. ~~The `DAMAGE` and `Absorb` labels~~ (settled): they are the held-pickup prompt, not the absorb's (a grant with no press shows them).
      Ours prints the held pickup's name there instead: a held-pickup HUD difference, not an absorb one. **Open, for a HUD lane**:
      draw HD's held-pickup prompt (the two labels, their connector bars and fade; sprites in HD's HUD data, timing needs one grant capture).
@@ -64,9 +66,9 @@ Re-paired on a second machine on 2026-11-09 (`absorb-fx-wire`); numbers and comm
    crafts are the same width (ratio 1.00), and the 1.5x was ours' 1920x1080 frame beside the original's 1278x718 unscaled.
 
 2. ~~HD shell tint, mesh and alpha~~ (landed 2026-12-01).
-3. HD burst: ~~re-shoot~~ (done: +18.4 to +23.4). Read what writes `kColourScale` (`c467`) per psys draw on a dumped absorb frame (`rpcs3-hd-absorb-film.py --dump-at 0.5`), and the burst draws' particle count and size against ours. No `/2`, no blanket gain.
+3. HD burst: ~~re-shoot~~, ~~`kColourScale`, count and size~~, ~~the glow template~~ (landed). Next: find who draws the three other absorb-only groups. Read (Ghidra, through the lead): the callers around `Ship_PlayAbsorbFeedback` (`0x000d9398`) and the shell code for a mesh drawn seven times with a per-draw fade and a pass that samples the downsampled scene; capture: dump their vertex data with the `DRAW_ARRAYS` hook extension (`weapon-absorb-pairs.md`) to place them on the craft. Then compare the glow's lifetime at 0.75 s.
 4. Pure templates: the passive RAM scan on the particle-bars page to read how many template particles the original keeps at 0.5 and 0.75 s, then list `WO_WEAPON_ABSORB` in `Effects::templates` and re-pair.
-5. 2048: read `Ship_PlayAbsorbFeedback` and the pickup slot in the 2048 eboot, then the HD recipe with a `/proc` write. Omega, on the
+5. (Both titles' `WO_WEAPON_ABSORB` carry HD's `glow` template, muted in ours: wire it with the first absorb pair of each.) 2048: read `Ship_PlayAbsorbFeedback` and the pickup slot in the 2048 eboot, then the HD recipe with a `/proc` write. Omega, on the
    `wipeout_pc` native port (not shadPS4): (a) read the absorb function and the player's pickup record in the Omega eboot (Ghidra,
    held by the lead; HD's are `0x000d9398` and `ship+0x5edc`, Omega's AI held id is at `+0x44`, `weapon-ai-fire.md`); (b) census
    Omega's archives for an `AbsorbEffect` model per team and its material (does it carry `ShieldColour` and the cull bit?); (c) extend
