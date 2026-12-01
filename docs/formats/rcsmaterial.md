@@ -1901,14 +1901,23 @@ dumped with `scripts/hd-draw-dump.py`, the draws named by
 - both units' `SET_TEXTURE_ADDRESS` is `0x60710101`: wrap, gamma nibble 7, so
   the noise is **sRGB-decoded on fetch**. Omega's copy of the noise is sRGB-typed.
 
+To repeat the read, from a `serve` sitting in a race:
+`scripts/hd-draw-dump.py <dir> t1`, `scripts/rsx_fp_match.py <dir> t1 <dir
+holding the extracted nr_crowd_bustle.rcsmaterial>` to name the crowd's draws,
+then `scripts/rsx-draw-list.py <dir> t1 --from N --to N --samplers --const 460`
+(also `--const 463` and `--const 464`).
+
 **The phase, and the pixel check.** `time` is not the world clock our scene
 uses (`c[463]` read 595.8 where the world clock was under 540). It runs on the
 frame context clock, `flame_clock_s - 0.06` as the tower's ribbons found. Each
 HD pair records that clock, so shifting our world clock to it predicts which
 render should match the original's crowd, and the prediction was computed before
 rendering. Mean absolute error against the original over the pixels the crowd
-change moves (`--world-clock-offset` shifted by the delta, re-rendered with
-`compare-rerender-ours.py`'s `rerender` on copies of the pairs):
+change moves. The shift added to the pair's `--world-clock-offset` is
+`delta = (flame_clock_s - 0.06) - (offset + ticks / 60)`, taken mod 20 into
+-10..10; re-render with `compare-rerender-ours.py`'s `rerender` on copies of
+the pairs, one built before the change (the still column and the mask) and one
+after:
 
 | Circuit | Still crowd | World clock (as shipped) | Predicted phase | -0.5 s | +0.5 s | +5 / +10 / +15 s |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1929,11 +1938,16 @@ is a phase error of over 1 s, and the table already misses at 0.5 s.
 material does, so its phase differs from the original's boot-relative clock; a
 player cannot see that. A pair's crowd pixels can therefore score worse than the
 still crowd did (the "World clock" column), within the spread other phases
-give. Whole-frame rmse over the 14 circuit pairs is unchanged to three decimals
-(Amphiseum 0.052 to 0.053, the rest equal). A frame series of the original at a
-pinned craft pose showed no more motion in the crowd than in static structure
-(the camera never held still), so motion over time is not shown by screen
-capture; the phase fit is the evidence.
+give. Re-rendering the 14 circuit pairs with builds from before and after, the
+whole-frame rmse is identical to three decimals on all of them. The mean grey
+error that moves, before to after: Amphiseum 4.74 to 4.79, Metropia 2.79 to
+2.82, Moa Therma 2.62 to 2.64, Tech de Ra 4.02 to 4.03, Modesto Heights 3.96 to
+3.93, Sebenco Climb 3.93 to 3.92.
+
+A direct two-time capture was inconclusive: a frame series of the original at a
+pinned craft pose showed no more motion in the crowd (0.8 px) than in static
+structure, because the camera never held still. Motion over time is therefore
+not shown by screen capture; the phase fit is the evidence.
 
 Our `--anim-seconds` 0 and 5 now differ (Anulpha grid camera, crowd only: 623
 pixels; the Amphiseum pair camera: 153,623), and a lit-path test
