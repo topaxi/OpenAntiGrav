@@ -2,11 +2,11 @@
 status: re-first
 titles: [omega]
 updated: 2026-12-01
-summary: "Which race selects Omega's 2048_hud set is unread; Zone classes and runtime tables open"
+summary: "2048-mode state widgets off, held icon unpaired; the 2048_hud selector and runtime tables unread"
 categories: [frontend, rendering]
 ---
 
-# Omega's HUD draws off HD's five roots and its own `.gnf`; the 2048 skin set, Zone classes and the runtime tables are open
+# Omega's HUD draws off HD's five roots and its own `.gnf`; the 2048 skin set's state widgets and the runtime tables are open
 
 2026-10-06, `omega-hud`. Evidence and every number: [omega-status.md](../../docs/formats/omega-status.md)
 (the in-race HUD section) and
@@ -20,20 +20,19 @@ composition" claim was a truncated census (NUL-separated PS4 manifest read by `s
 
 ## Open
 
-- **2048-mode circuits draw no held-pickup icon** (checked 2026-12-01, `--mode single_race --give rocket` on Altima: the HUD
-  matches the no-give render; the HD-mode hexagon is within 0.6 px in place of the original,
-  [pickups.md](../../docs/gameplay/pickups.md#pulse-hd-2048-and-omega-against-the-original-2026-12-01-hud-pickup-pairs)).
-  Needs the `.gnf` rectangles for `pickup_icon_uv`
-  ([omega-status.md](../../docs/formats/omega-status.md)) and an original frame in that mode (the `wipeout_pc` walk with GAME
-  MODE 2048; a weapon pad needs steering unless 2048's Time Trial gives a free Turbo, untried).
+- **The 2048-mode held icon has no original frame** (drawn since 2026-12-01, rects read from Omega's executable,
+  [omega-pickup-table.md](../../docs/ghidra/functions/ps4-omega-eu/omega-pickup-table.md#the-2048-mode-icon-rects-2026-12-01-omega-2048-held-icon)).
+  Capture: `wipeout-pc-omega-pair.py`'s `--game-mode 2048` walk, then a weapon pad (steering) or a Time Trial if 2048
+  mode gives a free Turbo (untried); box offset against ours.
+- **2048-mode state widgets are off** (`HudArt::state_widgets_2048`): `SpeedBar0`-`4`, the lit `ThrustBar`,
+  `ZoneLight0`-`9`, and the `PilotAssist` icon. Read Omega's `Hud_UpdateWidgets` counterpart, then flip the flag
+  on `ART_2048`. The frame tint and blink are inherited from 2048, unread; Rocket's tier table is not modelled.
 - **Which race selects the `2048_hud\` set.** It composes on Omega and its atlases resolve, but its
   constructors are reached by virtual dispatch (`FUN_015ae4d0`, `FUN_015ac880`, `FUN_015bc700`) and
   `Title::hud` is one set per title. Likely the `environments2048` circuits, as with particles; not read.
 - **`wo3_hud` and `2097_hud`** are the "HUD Style" values the arcade manager branches on; wired
   2026-10-16 (`oag_omega::hud::SKINS`, all five modes, unlocked; the other managers' branches are read
   off their literals only).
-- **Zone's speed-class text** draws nothing: `zone_speed_classes` is `None` until Omega's class names
-  are read.
 - **`always_on`, sights, `RUNTIME`, `shield_percent`, `message_slots` are HD's readings**, chosen, not
   measured; every name exists in Omega's layouts, the values are unchecked. No PS4 emulator to compare.
 - **The HUD font's half-size layout is an inference (confidence 60)**, shared with the front end.
@@ -51,4 +50,4 @@ composition" claim was a truncated census (NUL-separated PS4 manifest read by `s
 
 1. Read the 2048-lineage manager's selector (xrefs to the vtables near `0x018c2380`) and make
    `Title::hud` choose by circuit lineage if it is measured.
-2. Read Omega's Zone class strings and fill `zone_speed_classes`.
+2. Read Omega's state-widget update, flip `state_widgets_2048` on `ART_2048`, and capture the held icon.
