@@ -1314,3 +1314,4 @@
 0x002d2590	function	Quake_ProximityToCraft	85	quake.md
 0x002d2068	function	Quake_SpanIntensityAt	85	quake.md
 0x002d17d8	function	Quake_CurrentAmplitude	85	quake.md
+0x00075a70	function	SPZone_UpdateScore	75	zone-laps.md
