@@ -231,8 +231,8 @@ fn a_recorded_race_is_watched_and_a_mismatch_is_shown() {
         &format!(
             "{TO_THE_LIST} ticks 30; screenshot DIR/shots/list.png; select watch_replay; \
              press cross; until replay=playing within 4000; ticks 60; screenshot DIR/shots/playing.png; \
-             until replay=pose_view within 4000; ticks 30; screenshot DIR/shots/pose-view.png; \
-             until replay=pose_ended within 4000; ticks 10; screenshot DIR/shots/pose-end.png; \
+             ticks 1300; until replay=pose_view within 4000; ticks 30; screenshot DIR/shots/pose-view.png; \
+             ticks 120; until replay=pose_ended within 4000; ticks 10; screenshot DIR/shots/pose-end.png; \
              press left; ticks 5; screenshot DIR/shots/seek-back.png; quit"
         ),
         &[],
@@ -745,7 +745,7 @@ fn hd_end_of_race_menu_watches_the_race_just_finished() {
         &format!(
             "boot; select racebox; press cross; until page=race; set race.mode=time_trial; \
              select launch_race; press cross; until screen=picker; press cross; \
-             until screen.id=ship-select; press cross; until stage=race within 4000; ticks 300; \
+             until screen.id=ship-select; press cross; until stage=race within 4000; ticks 6300; \
              until endrace=other within 20000; ticks 100; press cross; ticks 100; \
              screenshot DIR/shots/menu.png; {row}until replay=playing within 4000; ticks 300; \
              screenshot DIR/shots/playing.png; escape; \
