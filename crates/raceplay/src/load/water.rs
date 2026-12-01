@@ -14,6 +14,7 @@ pub(super) fn apply(
     track: &str,
     report: &mut Vec<String>,
 ) {
+    underwater_fog(track_model, title, track, report);
     let sea = mesh::vex_sea::draws(track_model);
     if sea > 0 {
         let held = law == Water::Off;
@@ -37,6 +38,34 @@ pub(super) fn apply(
         let what = format!("{} texture(s)", tagged.slots);
         report.push(line(track, &what, &tagged));
     }
+}
+
+/// Hands the model the title's underwater fog where a vertex of it is flagged for one. It is
+/// the circuit's own picture, so the setting does not move it.
+fn underwater_fog(
+    track_model: &mut Model,
+    title: &oag_title::Title,
+    track: &str,
+    report: &mut Vec<String>,
+) {
+    let Some(fog) = title.water.underwater_fog else {
+        return;
+    };
+    let flagged = track_model
+        .vertices
+        .iter()
+        .filter(|v| v.slots & mesh::slots::SECOND_FOG != 0)
+        .count();
+    if flagged == 0 {
+        return;
+    }
+    track_model.caustic.underwater_fog = Some(oag_mesh::mesh_render::TrackFog::linear(
+        fog.colour, fog.near, fog.far,
+    ));
+    report.push(format!(
+        "{track}: underwater fog {:.0}..{:.0} on {flagged} vertex(es)",
+        fog.near, fog.far
+    ));
 }
 
 /// The loader report's line for one tagging.

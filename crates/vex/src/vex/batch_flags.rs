@@ -88,6 +88,14 @@ impl Batch {
         self.header_flags & 0x04 != 0
     }
 
+    /// Whether the batch is fogged with the display's second fog, not the circuit's
+    /// (`Gfx_BuildBatchStateList` takes `header_flags & 0x08` first; on the discs only Vineta
+    /// K's underwater meshes carry it: `docs/rendering/water.md`, "Pure: the underwater fog").
+    #[must_use]
+    pub fn takes_second_fog(&self) -> bool {
+        self.header_flags & 0x08 != 0
+    }
+
     /// Whether this batch is alpha-tested rather than blended.
     #[must_use]
     pub fn is_alpha_tested(&self) -> bool {

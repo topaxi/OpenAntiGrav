@@ -18,13 +18,28 @@ pub struct Circuit {
     pub textures: &'static [&'static str],
 }
 
+/// The fog an underwater circuit's flagged batches take in place of the circuit's own, a linear
+/// ramp over distance to the eye (`docs/rendering/water.md`, "Pure: the underwater fog").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct UnderwaterFog {
+    /// The fog colour, in the target's own domain.
+    pub colour: [f32; 3],
+    /// Distance at which fog starts.
+    pub near: f32,
+    /// Distance at which fog is total.
+    pub far: f32,
+}
+
 /// A title's water.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Water {
     /// Whether the title's own law (`original`) draws something `off` does not.
     pub original_differs: bool,
     /// The circuits `enhanced` is drawn on; empty where it is not offered.
     pub enhanced: &'static [Circuit],
+    /// What the batches flagged for a second fog are fogged with; `None` where no batch of the
+    /// title's carries the flag.
+    pub underwater_fog: Option<UnderwaterFog>,
 }
 
 impl Water {
@@ -32,6 +47,7 @@ impl Water {
     pub const NONE: Self = Self {
         original_differs: false,
         enhanced: &[],
+        underwater_fog: None,
     };
 
     /// Whether `enhanced` is offered on this title.
@@ -65,6 +81,7 @@ mod tests {
             directory: "03_Track",
             textures: &["NewSeaTest"],
         }],
+        underwater_fog: None,
     };
 
     #[test]
