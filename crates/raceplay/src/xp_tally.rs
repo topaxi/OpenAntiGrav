@@ -4,6 +4,7 @@
 //! **Not `World` state and never read back by the simulation.** It is fed from edges the
 //! simulation already reports (a zone step, a kill, the player's place) and is absent from the
 //! state hash, like the cue queue. A rewind restores it with the rest of [`crate::RaceSim`].
+//! Each payment is also kept as a line for the HUD's `+N` popup ([`XpTally::lines_since`]).
 //!
 //! The chain rule is the original's code: an award whose column pays nothing is dropped; one that
 //! lands while the 2.0 s window is open raises the chain counter, and every award reopens the

@@ -50,7 +50,11 @@ fn a_third_line_while_two_wait_is_dropped() {
     assert_eq!(popup.view().line, Some(line("AWARD_GROUP_SPEED", 30)));
     until_gone(&mut popup, 50);
     assert_eq!(popup.view().line, Some(line("AWARD_GROUP_AGILITY", 10)));
-    assert_eq!(popup.view().rise, 0.0, "the next line starts from its place");
+    assert_eq!(
+        popup.view().rise,
+        0.0,
+        "the next line starts from its place"
+    );
     until_gone(&mut popup, 50);
     assert_eq!(popup.view().line, None, "the third was never queued");
     assert_eq!(popup.total(), 50, "the tally still counts it");

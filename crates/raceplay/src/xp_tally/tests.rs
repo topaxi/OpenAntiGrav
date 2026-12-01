@@ -324,5 +324,9 @@ fn each_payment_queues_a_line_and_the_chain_bonus_its_own() {
     assert_eq!(t.lines_since(7).count(), 0);
     assert_eq!(t.lines_since(99).count(), 0);
     t.take();
-    assert_eq!(t.earned(), 6 * kill + 10, "banking does not forget the race");
+    assert_eq!(
+        t.earned(),
+        6 * kill + 10,
+        "banking does not forget the race"
+    );
 }
