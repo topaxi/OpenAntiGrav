@@ -609,7 +609,7 @@ fe2df387c2364aa7	matcher:alpha_emissive
 ff0edbb44af01544	generic
 ff44ef6afe42d46a	generic
 ff89b70034b931c7	generic
-nokey:cf_fx350	unread:no-variant
+nokey:cf_fx350	matcher:layer_opacity
 nokey:constantcolour	unread:no-variant
 nokey:defuse_occulsion_vert_col_tint	unread:no-variant
 nokey:hd_enginetrail	unread:no-variant

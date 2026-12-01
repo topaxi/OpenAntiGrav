@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [hd]
-updated: 2026-11-30
+updated: 2026-12-01
 summary: "HD fidelity queue: bitangent sign and hull/mine/bomb LOD bias wired (pads open), Bomb, weapon taps, Amphiseum scene, exposure"
 difficulty: medium (35)
 ---
@@ -104,10 +104,9 @@ one), or the sky map as a layer beside the probes (different sizes today, 512x25
   block is read, one per commit with all 13 pairs re-judged. Metropia's `glass_2nduv_reflect_glow` resolves to block `@0x18350`,
   assumed Chenghou's law, unread. The glass normal maps are the shared omission. The tint is `ProbeTint::SCENERY` (`{1, 1, 1, 0}`, read on Moa's glass only); a second circuit's
   read would settle whether it is per circuit. The producer program itself is still undecoded.
-- **Chenghou's cyan hoardings** (2026-11-30, hd-track-tone.md, "`glass_reflect_opacity` is a blended window"): ours shows an
-  "FX-350 / Official A-G Racing League" layer the original's frame does not. Left board: slot 63, `sign_emissive_glow`
-  (`billboard7.gtf`, fragment block `@0x3210`); next is reading that block (a scroll or blink on the scenery clock is the
-  candidate, unread). The right board's slot was not identified.
+- ~~**Chenghou's cyan hoardings**~~ **wired 2026-12-01** (`hd-chenghou-hoardings`): the "FX-350" logo is billboard slot 7's card, whose
+  `Constant1` opacity curve fades it out; ours read the wrong clip channel and ignored it (start-gantry.md, "The FX-350 card's logo
+  fades out").
 - **HD bloom deficit on Anulpha** (2026-10-27, `hd-bloom-deficit` then `hd-bloom-gate-read`; hd-track-tone.md, "The deficit is the fade, not a gate constant"): the live gate constants
   are the authored ones (alpha 0.5, exponent 1.0, frame 1.0 times the fade, blur steps 1/270 and 1/480), so there is no constant to wire. The gap is
   ours' fade: `adapted` is the encode of the linear ladder mean (fade about 0.04), the original's is the mean of the encoded values (fade 0.33 to 0.39).

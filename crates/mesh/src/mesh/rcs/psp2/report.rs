@@ -255,6 +255,8 @@ pub struct Report {
     pub refraction_unread: usize,
     /// Meshes whose `.vex` node authors UV keys (`psp2::uv_keys`), a billboard build only.
     pub uv_keyed_meshes: usize,
+    /// Omega's `glass_reflect_opacity` panes (`psp2::glass_reflect_opacity`).
+    pub glass_reflect_opacity: super::glass_reflect_opacity::Census,
     /// Omega's panel-map roads and the sky reflection map (`psp2::panel_map`).
     pub panel: super::panel_map::Census,
 }
@@ -568,10 +570,11 @@ impl Report {
             )
         };
         let panel = self.panel.describe();
+        let panes = self.glass_reflect_opacity.describe();
         let hull_colour = self.hull_colour.describe();
         format!(
             "{} triangle(s) over {} submesh(es), {texture}, {} authored \
-             normal(s) (rest off face normals); {} unaccounted GPU pointer(s){poisoned}{placeholders}{zone_colours}{track_shapes}{scrolls}{twins}{holograms}{electricity}{bolts}{tangents}{flipped}{quake}{lightmaps}{see_through}{nodes}{gnf}{lighting_only}{alpha_product}{flat_constants}{emissive_add}{pad_bars}{tarmac}{crowd}{snow}{rock}{vertex_blend}{alpha_emissive}{lightning}{refraction}{uv_keys}{panel}{hull_colour}",
+             normal(s) (rest off face normals); {} unaccounted GPU pointer(s){poisoned}{placeholders}{zone_colours}{track_shapes}{scrolls}{twins}{holograms}{electricity}{bolts}{tangents}{flipped}{quake}{lightmaps}{see_through}{nodes}{gnf}{lighting_only}{alpha_product}{flat_constants}{emissive_add}{pad_bars}{tarmac}{crowd}{snow}{rock}{vertex_blend}{alpha_emissive}{lightning}{refraction}{uv_keys}{panel}{panes}{hull_colour}",
             self.triangles, self.submeshes, self.authored_normals, self.unpaired
         )
     }
