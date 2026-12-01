@@ -1655,13 +1655,14 @@ as `mesh::AnimTrack::Scroll`, the track 2048's plain scroll already is, through
   rate is a **literal in the shader**, not a record parameter. Readable, not
   read here. (`nr_twinblend`'s literal is read and wired, 2026-10-26: "`nr_twinblend`:
   two pictures, a scrolling wipe and bars" below.)
-- `cf_startbeam_glow`, `cf_laserrail_cap`, `jd_landinglights`,
-  `dc_flashingglow`, `cf_plasma_glow2`: the vertex block **adds `time` straight
+- `cf_startbeam_glow` (read and wired, "The start beam"),
+  `cf_laserrail_cap`, `jd_landinglights`, `dc_flashingglow`,
+  `cf_plasma_glow2`: the vertex block **adds `time` straight
   to a coordinate lane** (`ADD o[TC].lane, v[k].from, time`, negated on
   `cf_plasma_glow2`), so the rate is 1 and there is no multiply-add for the
   sweep to match. A scroll, not a colour drive; each needs its own fragment
-  read ("The Anulpha tower's ribbons" below). `cf_plasma_glow2`'s is read and
-  wired.
+  read ("The Anulpha tower's ribbons" below). `cf_plasma_glow2`'s and
+  `cf_startbeam_glow`'s are read and wired.
 - `loopmaterial`, `cf_constantcolourglow_ramp_*`: `time` is declared by the
   vertex block and only moved into a register; what it drives is unread.
 - `nr_crowd_bustle` (33) reads `time` in its **vertex** block, and is still
@@ -1823,8 +1824,9 @@ rewritten before each sequence):
 
 `cargo run -p oag-render --example hd_time_census -- data/images/hdfury-ps3-eu-dec.iso`
 lists every drawn slot of the 16 circuits whose resolved blocks declare `time`:
-586 slots, 91 material names. **243 slots, 60 names, have no texture track, no
-clocked glow entry, no program mode and no clocked role bit** in our scene.
+586 slots, 91 material names. **243 slots, 60 names, had no texture track, no
+clocked glow entry, no program mode and no clocked role bit** in our scene
+before the start beam's 18 were wired.
 That is a static check: each row is a candidate, and only the crowd below was
 also rendered. None was compared against the original. The largest by
 triangles, then the ones sharing the ribbons' vertex shape (`time` added
@@ -1840,7 +1842,7 @@ straight to a coordinate):
 | `cf_anulpha_glow` | 13 / 5,346 | Vineta K, Ubermall, Anulpha Pass | no (fragment) |
 | `uvdistortion_diff_vertexcol` | 6 / 5,175 | Modesto Heights | no (fragment) |
 | `dc_flashingglow` | 1 / 630 | `03_track` | **yes** |
-| `cf_startbeam_glow` | 18 / 614 | all 16 | **yes** |
+| `cf_startbeam_glow` | 18 / 614 | all 16 | **yes**, wired ("The start beam") |
 | `cf_plasma_glow2` | 2 / 262 | Anulpha Pass (the tower, and slot 583) | **yes**, read above and wired |
 | `cf_waterfall` | 1 / 220 | Vineta K | **yes** |
 | `jd_landinglights` | 2 / 212 | Chenghou Project | **yes** |
@@ -1882,6 +1884,84 @@ both run HD's law.
   The last instruction's scale constant is unread.
 
 Neither is wired.
+
+## The start beam scrolls one texture a second in `v` (2026-12-01, `hd-startbeam-glow`)
+
+`cf_startbeam_glow`, the red laser over the start line: 18 slots, 614
+triangles, on all 16 circuits (one slot each, three on Anulpha Pass; blend
+`SRC_COLOR`/`ONE`). Read off the vertex and fragment blocks the scene resolves,
+every circuit's, with `scripts/ps3-microcode.py` and `scripts/ps3-sho.py`.
+No original frame of the beam was compared.
+
+**The ordinary race (confidence 90).** The vertex block adds `time` to `v` and
+the fragment block is one tap of the one picture (sampler `0x3bdc0403`,
+`cf_startline.gtf`), fogged:
+
+```text
+o[..].u = v[2].x
+o[..].v = v[2].y + time               ; ADD, no multiply: rate 1
+out     = lerp(fogColour, tex(u, v + time), fog) / 2,  alpha = tex.a
+```
+
+The destination lane differs by circuit, every one sampled as the second
+coordinate: `TC1.w` on Vineta K, `02_track`, `03_track`, Chenghou, Ubermall,
+Sebenco, Sol 2 and Anulpha Pass; `TC4.y` on Modesto Heights, Talon's Junction,
+Tech de Ra and `zone_1` to `zone_4`; `TC5.w` on Amphiseum. The `TC4.y` and
+`TC5.w` programs also add an interpolator to the fogged sample; the vertex
+block fills it from a literal `(0, 0, 0, 0)`, so it adds nothing.
+`time` is the engine clock in seconds, so the picture repeats every 1 s.
+
+**A Zone race (confidence 85).** The material's `HalfBrightZoneMode*` variants
+move the clock from the vertex block, which copies `uv` unchanged, into the
+fragment block:
+
+| Circuits | ZoneMode fragment | What a player sees |
+| --- | --- | --- |
+| 12 race circuits | `ADD R2.w, v, time` then `TEX H0.w`: only the picture's alpha is sampled; the colour is the Zone surface | the colour holds still (the blend ignores the alpha) |
+| `zone_1` to `zone_4` | `ADD R3.y, v, time` then `TEX H6, R3`: the whole picture at `(u, v + time)`, with the Zone colour added where it is black | the beam scrolls as in an ordinary race |
+
+**Wired** as an `AnimTrack::Scroll([0, 1])`, rate read off the block
+(`oag_mesh::mesh::rcs::vertex_scroll`, the path the authored-rate scrolls
+already take; no shader change). Admission is the shader name with the
+fragment shape above: the same vertex `ADD` is shared by programs with unread
+fragments (`cf_laserrail_cap`, `jd_landinglights`, `dc_flashingglow`,
+`cf_waterfall`), and `cf_plasma_glow2` scrolls in its own fragment program.
+`hd_vertex_scroll_ground_truth` pins every slot on every circuit.
+
+- `hd_time_census` before and after: exactly the 18 beam rows gain a track; one
+  other row (`jd_uvanim_emissivealphamultiply`, Sebenco) changes its track index
+  only.
+- Renders (1280x720, Anulpha Pass grid, only the beam's material,
+  `OAG_ONLY_MATERIAL=startbeam`): `--anim-seconds` 0 against 1.0 differ in no
+  pixel (the period), 0.25 against 0.5 in 8,395 pixels. The full frame shows
+  the bright dashes travelling along the beam.
+- Zone renders of the same: 0 pixels differ between 0.25 and 0.5 on Talon's
+  Junction and Anulpha Pass, 1,650 to 4,964 pixels on `zone_1`, `zone_2` and
+  `zone_4`, matching the table above.
+- **Known small difference**: on the arenas the original samples its Zone
+  textures at the unscrolled coordinate; our Zone path reads the animated one,
+  so the Zone colour added in the beam's black texels slides with it.
+
+**To compare against the original**: boot HD on RPCS3, Racebox Time Trial,
+START RACE, and grab the grid twice about 0.5 s apart with the HUD byte cleared
+and `OAG_CAPTURE_FLUSH=2` (the ribbon section's capture recipe, without the
+craft write); render ours at each record's camera with `--anim-seconds` set to
+its `flame_clock_s` fraction less 0.06.
+
+**2048 and Omega: checked, applies, not wired.** Their start-grid laser is
+`fc01_effects_vscroll_emissive_alpha_glow` (above, "Omega and 2048 blend with
+HD's own factors"), whose vertex programs run the same law:
+
+- **2048** (Altima's copy, GXP vertex program 0, `scripts/vita-usse.py disasm`;
+  75, the register naming is read through the disassembler's operand rules):
+  the output `v` is `uv1.y + time`.
+- **Omega** (Altima's copy in `omega-eu-patch/data08.psarc`, GCN vertex program
+  `@0x2a44`, `cargo run -p oag-rcs --example gcn_dump`; 85):
+  `v_add_f32 v9, s1, v9` with `s1` the `time` at constant dword 36 and `v9`
+  `uv1.y`.
+
+Ours draws both still: the material authors no rate parameter, and
+`inherited_rate` matches authored rates only. Their Zone variants are unread.
 
 ## The ship hull's dark materials: a wrong colour-set match, not a wrong vertex class (2026-09-13)
 
