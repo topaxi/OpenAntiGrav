@@ -989,7 +989,7 @@ impl Race {
                 rumble,
                 stage: psys::Stage::new(),
                 surfaces: Vec::new(),
-                modern_quake: scenery_fx.modern_quake.then(Default::default),
+                quake_fx: scenery_fx.quake_fx.then(Default::default),
                 scenery_fx: super::scenery_fx::SceneryFx::new(scenery_fx),
                 engine_flare: [None; MAX_SHIPS],
                 projectile_flare: [None; oag_weapons::projectile::MAX_PROJECTILES],

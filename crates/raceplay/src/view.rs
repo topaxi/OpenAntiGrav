@@ -337,8 +337,8 @@ pub struct RaceView {
     /// The circuit's own placed effects, in a pool of their own - see
     /// `race::scenery_fx`.
     pub(super) scenery_fx: super::scenery_fx::SceneryFx,
-    /// MODERN QUAKE's drawn lift; `None` off. View-only: see [`super::weapons::ModernQuake`].
-    pub(super) modern_quake: Option<super::weapons::ModernQuake>,
+    /// QUAKE LIFTS SHIPS's drawn lift; `None` off. View-only: see [`super::weapons::QuakeFx`].
+    pub(super) quake_fx: Option<super::weapons::QuakeFx>,
     /// The [`Trigger::EngineFlare`] instance riding each craft's nozzle, on a
     /// source that authors one. All `None` on a PSP-sourced race.
     pub(super) engine_flare: [Option<psys::Playing>; MAX_SHIPS],
