@@ -134,6 +134,20 @@ fn the_2048_pad_rumbles_on_towers_magstrip() {
     the_pad_follows_the_strip(&image, Some(TOWER), oag_2048::TITLE.rumble);
 }
 
+/// Omega ships 2048's tower under its own `environments2048` directory.
+#[test]
+#[ignore = "needs the extracted PS4 packages in data/extracted/ps4"]
+fn the_omega_pad_rumbles_on_towers_magstrip() {
+    let Some(image) = oag_testdata::exact("data/extracted/ps4") else {
+        return;
+    };
+    the_pad_follows_the_strip(
+        &image,
+        Some(r"Data\Environments2048\tower\track.vex"),
+        oag_omega::TITLE.rumble,
+    );
+}
+
 /// Pure authors no magstrip collision, so its probe never hits and the pad
 /// never plays the strip's patterns.
 #[test]
