@@ -2531,6 +2531,8 @@ rises. Every 2048-vita pair is unchanged (2048: checked, differs, above).
 sRGB curve instead of the 2.2 power, and with that change ours' adapted value is within the original's
 (`FunkLayer + 0x25c`) to 3 %." **True on the race scene, over six frames** (as RPCS3 shows the original, confidence 80:
 one circuit, one emulator). Per frame it is not: the original's own readback scatters more than the tolerance.
+**The 3 % was stated per frame before the capture; applying it to the mean of frames was chosen after seeing
+frame 1**, which alone misses it (-4.2 %).
 
 **Capture.** Cold boot of Anulpha Pass Time Trial (classic Harimau) on the compare profile (1920x1080, Resolution
 Scale 100, `Write Color Buffers` on), car at rest on the grid. Each probe (`scripts/rpcs3-hd-adapt-probe.py`) pauses once

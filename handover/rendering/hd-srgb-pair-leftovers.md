@@ -2,7 +2,7 @@
 status: measure
 titles: [hd]
 updated: 2026-12-01
-summary: "HD's front-end adaptation encode is unmeasured, Ship Select adapts 10x low, and per-circuit spread is left"
+summary: "HD: port the one-tap adaptation ladder and check the front-end encode; Ship Select adapts 10x low; per-circuit spread"
 difficulty: medium (40)
 ---
 
@@ -28,11 +28,18 @@ stored bytes". The race scene's adaptation encode is wired.
    channel. Not tuned to.
 4. **The Anulpha pair's lane and floor under the craft read 2 to 4 grey over** since the adaptation encode moved (more
    glow). The original's readback on that frame's moment (GO board lit) sits high, but the term is not read.
-5. **The original's one-tap ladder is not ported, and on this data is not worth porting.** 1080p sizes: 960x540,
-   480x270, 240x135, 120x67, 60x34, 30x18, 16x10, 8x6, 4x4, 2x2, 1x1. Over six frames it would take the per-frame error
-   against `+0x25c` from -4.2..+5.9 % to -0.3..+3.7 % but the mean from +2.0 % to +2.4 %. Half a day to a day (re-read
-   the size loop of `FUN_003b4690` for other resolutions, new passes, split-screen rectangles, one verification capture).
+5. **The original's one-tap ladder is not ported.** 1080p sizes: 960x540, 480x270, 240x135, 120x67, 60x34, 30x18,
+   16x10, 8x6, 4x4, 2x2, 1x1. Over six frames the exact ladder takes the per-frame error against `+0x25c` from
+   -4.2..+5.9 % to -0.3..+3.7 %; the mean goes from +2.0 % to +2.4 %, so judge the port on the per-frame spread, not
+   on the mean. 135 to 67 does not fit the halving rule renderer.md reads off `FUN_003b4690`.
 
 ## Next Steps
 
-1. Item 1: dump one front-end page (Campaign Selection is the brightest, so the least quantised).
+One follow-up lane, `hd-srgb-ladder`, takes both:
+
+1. **Port the original's ladder taps** (item 5), half a day to a day: re-read the size loop of `FUN_003b4690` for other
+   resolutions, one bilinear tap per texel, split-screen rectangles, then verify with `scripts/rpcs3-hd-adapt-probe.py`
+   over several frames (one frame cannot decide: `docs/rendering/hd-track-tone.md`, "The adaptation averages the stored
+   bytes").
+2. **Check the front end** (item 1), 1 to 2 hours: dump one front-end page (Campaign Selection is the brightest, so the
+   least quantised), run `scripts/hd-adapt-ladder.py` on it, then change the `Computed` re-encode or record why not.
