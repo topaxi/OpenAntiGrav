@@ -207,6 +207,39 @@ pub(crate) fn grid_row(rank: usize, field: usize, front_anchored: bool) -> usize
     span.saturating_sub(rank).max(1)
 }
 
+/// Each ship's [`oag_gameplay::rank_from_back`] of a field of `ships` with `people` people.
+///
+/// `opponent_order` lists opponent ships front to back, as a Tournament's later leg re-grids
+/// them (`docs/ghidra/functions/psp-pulse-usa/grid.md`, "A Tournament keeps its field"): the
+/// `n`-th of them takes the row the `n`-th opponent otherwise would. Empty is ship order. A
+/// person, a ship past the field and a repeat are skipped, and an opponent the list does not
+/// name follows those it does. People keep the back rows whatever the list says (**chosen,
+/// not measured**: the original's read is of one person).
+#[must_use]
+pub(crate) fn grid_ranks(
+    ships: usize,
+    people: usize,
+    opponent_order: &[u8],
+) -> [usize; oag_gameplay::MAX_SHIPS] {
+    let rank = |ship| oag_gameplay::rank_from_back(ship, ships, people);
+    let mut ranks: [usize; oag_gameplay::MAX_SHIPS] = std::array::from_fn(rank);
+    let first = people.clamp(1, ships.max(1));
+    let mut front_to_back: Vec<usize> = Vec::new();
+    for ship in opponent_order
+        .iter()
+        .map(|&ship| usize::from(ship))
+        .chain(first..ships.min(ranks.len()))
+    {
+        if (first..ships.min(ranks.len())).contains(&ship) && !front_to_back.contains(&ship) {
+            front_to_back.push(ship);
+        }
+    }
+    for (place, &ship) in front_to_back.iter().enumerate() {
+        ranks[ship] = rank(first + place);
+    }
+    ranks
+}
+
 /// Every grid slot's pose, front to back, re-dropped onto the track under each.
 ///
 /// `base` is slot 8 - the authored `Start Position` node, which
