@@ -482,6 +482,11 @@ impl Race {
         if self.core.sim.detonator_ending(self.core.player_slot()) {
             return false;
         }
+        // Looking back clears the HUD's visible bit where the title's `PlayerStatus_Update`
+        // does (`oag_title::RaceDefaults::look_back_hides_hud`).
+        if self.view.look_back_hides_hud && self.looks_back() {
+            return false;
+        }
         if self.view.hud_waits_for_go
             && self.view.capture_hud.is_none()
             && oag_race::RaceState::thrust_gated(self.core.sim.world.tick)

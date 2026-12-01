@@ -343,6 +343,38 @@ impl Race {
     pub fn camera_view(&self) -> oag_display::display::CameraView {
         self.view.camera_view
     }
+
+    #[cfg(feature = "view")]
+    /// Holds or releases the look-back button for the player's view, this frame.
+    ///
+    /// The original reads the held state every frame and swaps the published camera to the
+    /// backward rig while it is held (`PlayerStatus_Update`, `0x0883b3b8`); nothing in its
+    /// simulation reads the button, so neither does ours
+    /// (`docs/ghidra/functions/psp-pulse-usa/look-back.md`).
+    pub fn set_look_back(&mut self, held: bool) {
+        if self.view.look_back != held {
+            self.view.look_back = held;
+            self.view.look_back_cuts = self.view.look_back_cuts.wrapping_add(1);
+        }
+    }
+
+    #[cfg(feature = "view")]
+    /// Whether the picture is the look-back view this frame: the button is held and nothing
+    /// that takes the camera over (an intro, the finish director, photo mode, the destroy
+    /// camera) is running. See [`crate::RaceView::looking_back`].
+    #[must_use]
+    pub fn looks_back(&self) -> bool {
+        self.view.looking_back(&self.core)
+    }
+
+    #[cfg(feature = "view")]
+    /// Whether the player's own hull is left out of the picture: in the cockpit and while
+    /// looking back, whose eye sits inside the hull (`PlayerStatus_Update` sets the craft's
+    /// hide byte `+0x6d` and clears its model node's visible bit).
+    #[must_use]
+    pub fn hides_own_hull(&self) -> bool {
+        !self.view.draws_own_ship(&self.core)
+    }
 }
 
 impl RaceSim {
@@ -820,7 +852,8 @@ pub(super) fn chase_block_for(
 impl RaceView {
     /// Whether the player's own hull should be drawn this frame.
     ///
-    /// False in the cockpit view alone. Read by [`Scene::render`], which skips
+    /// False in the cockpit view and while looking back ([`Self::looking_back`]), whose eye
+    /// the original puts inside the hull and hides it for. Read by [`Scene::render`], which skips
     /// the draw call rather than moving the model: see
     /// [`oag_display::display::CameraView::draws_own_ship`] for the evidence and its
     /// confidence.
@@ -831,16 +864,17 @@ impl RaceView {
     /// cockpit at the nose the nozzle is behind the eye, so the plume is normally
     /// off screen anyway rather than visibly wrong.
     #[must_use]
-    pub fn draws_own_ship(&self) -> bool {
+    pub fn draws_own_ship(&self, core: &SimRace) -> bool {
         // The flyby is nobody's cockpit: a player who saved the internal view still sees their
         // own craft on the grid from the circuit's camera ([`super::intro_camera`]).
-        self.in_intro() || self.camera_view.draws_own_ship()
+        self.in_intro() || (self.camera_view.draws_own_ship() && !self.looking_back(core))
     }
 
     /// How many times the player's picture has jumped to a different shot: each
     /// of their respawns, and the destroy camera taking over and letting go
     /// ([`super::destroy_camera`]), and the spectator camera's take-over and cuts
-    /// ([`super::finish_camera`]), and a viewer's seek ([`crate::Race::restore_for_viewing`]).
+    /// ([`super::finish_camera`]), and a viewer's seek ([`crate::Race::restore_for_viewing`]),
+    /// and each press and release of the look-back button ([`crate::Race::set_look_back`]).
     /// What the temporal upscaler's history reset
     /// watches, so a cut throws the history away the way a respawn does.
     #[must_use]
@@ -861,6 +895,7 @@ impl RaceView {
             .wrapping_add(intro)
             .wrapping_add(photo)
             .wrapping_add(self.restores)
+            .wrapping_add(self.look_back_cuts)
     }
 }
 

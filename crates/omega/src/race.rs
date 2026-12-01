@@ -103,6 +103,9 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     countdown_voice: Some(COUNTDOWN_VOICE),
     // Read in Omega's own Zone update (`0x012b3400`): `hud+0x189` cleared in phases 0 and 1,
     // set in phase 2 (`docs/ghidra/functions/ps3-hdfury-eu/hud-start-gate.md`, "Omega and 2048").
+    // The look-back hands the HUD a layer of its own and leaves it up
+    // (`docs/ghidra/functions/psp-pulse-usa/look-back.md`, "Other titles").
+    look_back_hides_hud: oag_title::pre_race::Sourced::measured(false),
     hud_waits_for_go: oag_title::pre_race::Sourced::measured(&["zone"]),
     // The same grid clamp as HD's, read in Omega's own craft update; see `LAUNCH_HOVER`.
     launch_hover: Some(&LAUNCH_HOVER),

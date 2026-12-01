@@ -722,6 +722,22 @@ impl RaceView {
         }
     }
 
+    /// Whether the look-back view is live: the button is held, the player's craft has not
+    /// finished, and no camera that takes the view over is running.
+    ///
+    /// `PlayerStatus_Update` (`0x0883b3b8`) swaps to the backward rig only while
+    /// `Ship_State` is 0 or 1 (before the start and racing), and refuses it while the
+    /// object at `0x08ab10d8` is active (`+0x2c & 2`), which the intro and photo mode read;
+    /// ours takes every override (intro, finish director, photo mode) and the destroy camera
+    /// as that refusal. See `docs/ghidra/functions/psp-pulse-usa/look-back.md`.
+    #[must_use]
+    pub fn looking_back(&self, core: &SimRace) -> bool {
+        self.look_back
+            && self.camera_override.is_none()
+            && self.destroy_camera_now().is_none()
+            && !core.sim.world.race[core.player_slot()].finished
+    }
+
     /// [`Self::view`] as this tick leaves it, never blended.
     pub(super) fn tick_view(&self, core: &SimRace) -> Mat4 {
         let base = self.tick_view_unshaken(core);
@@ -744,6 +760,19 @@ impl RaceView {
             return destroyed.view();
         }
         let target = self.camera_target(core);
+        if self.looking_back(core) {
+            // Rigid and snapped, as the original swaps the published tripod: see
+            // `oag_render::camera::backward`. The chase eye below keeps advancing while held,
+            // so letting go snaps back to a live chase view.
+            let ship = core.ship();
+            return oag_render::camera::backward::view(
+                target,
+                &self.backward_params,
+                ship.physics.roll_phase,
+                ship.physics.steer_lean,
+                ship.quake_lift,
+            );
+        }
         if self.camera_view == oag_display::display::CameraView::Internal {
             // Rigid, so there is no per-tick state to advance and nothing to
             // snap: the cockpit is bolted to the hull. The roll phase rides
@@ -878,7 +907,9 @@ impl RaceView {
         // the live one is whichever perspective is being rendered - a cockpit
         // framed with the chase view's field would be the wrong picture with the
         // right camera.
-        let view_fov = if self.camera_view == oag_display::display::CameraView::Internal {
+        let view_fov = if self.looking_back(core) {
+            self.backward_params.fov
+        } else if self.camera_view == oag_display::display::CameraView::Internal {
             self.internal_params.fov
         } else {
             self.chase_params.fov
