@@ -29,6 +29,10 @@ ribbons", "Wired"). What is left:
   `time`, `hd_time_census` shape `other`) draws still: 0 pixels differ between
   `--anim-seconds` 0 and 0.5 in the caps' view. Blocks `0x13a0`/`0x1550`
   unread.
+- `cf_offset_animated_lights`, `cf_blimplights_anim` and `jd_landinglights`
+  share the caps' fragment programs (shader census keys `e5a857af3daed20a`,
+  `47a6c4ed6fe8cdbe`); only their vertex blocks need reading before
+  `cap_scroll` could admit them. Likely cheap.
 - 2048's and Omega's `cf_plasma_glow2` run the same law (read, doc section) and
   are not wired. Omega's literals differ slightly and its coordinate is
   computed per pixel; 2048 doubles the view triple and squares the sample.
