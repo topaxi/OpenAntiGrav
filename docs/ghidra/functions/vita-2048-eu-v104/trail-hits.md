@@ -33,9 +33,9 @@ So 2048's CPU port of HD's `Trails` SPU job writes the hit bit as 0 every frame,
 and the burst never spawns. Why 65: the reset functions' zero source is read at
 one of the four, and nothing was run on Vita3K.
 
-**This project's wiring.** Like Omega, 2048 plays the burst only with
-`graphics.trail_hits` on, from its own `WO_TRAIL_HITSHIP`
-(`oag_title::Effects::trail_hits_native`).
+**This project's wiring.** Our 2048 race never plays its own `WO_TRAIL_HITSHIP`
+(`oag_title::Effects::trail_hits_native`); the mod `oag.trail-hits`, when on, plays its own sparks
+on both triggers (`docs/formats/pulse-absent-effects.md`, "Trail hits as a mod").
 
 ## Names applied
 

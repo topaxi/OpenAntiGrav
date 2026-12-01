@@ -1042,7 +1042,7 @@ impl RaceView {
     ///
     /// Everything but the *placement* and the *rate* is the real path - the same
     /// effect and the same [`hd_trail_red`](RaceView::hd_trail_red) colour select.
-    /// The rate is HD's every tick, also on a title whose lent burst fires every
+    /// The rate is HD's every tick, also where a mod's burst fires every
     /// other tick for a real hit ([`crate::RaceView::trail_hit_due`]).
     /// The placement is the one thing chosen rather than derived: two units
     /// above the player's nozzle, which is on screen and clear of the exhaust
