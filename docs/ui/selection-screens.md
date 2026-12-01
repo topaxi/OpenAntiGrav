@@ -910,7 +910,8 @@ page, is `data/saves/pulse-ps2/menu/split-ship-select-two-pads-pcsx2-2.9.148.p2s
 | first seat's Back | leaves to Track Select, held or not | takes a hold back, whoever's it is; with none, leaves |
 | second seat's Back | nothing | takes a hold back, whoever's it is; with none, nothing |
 
-`original` resolves to the triangle on Pulse PS2 and to the **circle on the PSP's borrowed page**. The circle
+`original` resolves to the triangle on Pulse PS2 and to the **circle on the PSP's borrowed page**, so the PSP takes the circle column under
+`original` (**maintainer's decision, 2026-12-01**). The circle
 column is **derived, not measured on a shared page**: no original has a circle-back shared page. A hold maps to
 HD's "Player 1 has confirmed and Player 2's screen is up". Nothing here plays a sound for a press that does
 nothing, and Start does not take a hold back (**chosen**). The pointer's secondary button on the shared page is
