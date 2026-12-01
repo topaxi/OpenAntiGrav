@@ -158,7 +158,6 @@ explains *why* the branch went unused.
 - The `m` 16-byte records' vertex order/winding within a face's index list is undecoded beyond "vertex data": `Shadow_RenderOccluderVolume` reads them positionally but the face-to-vertex index mapping's exact byte layout was not worked out this pass
 - ~~The static class-id link is still open.~~ **Traced 2026-09-03**: `DynamicShadowOccluder_RegisterClass` (`0x0890446c`) registers `0x3c3` and installs the method table whose `+0x44` holds `Shadow_RenderOccluderVolume`'s address, byte for byte - see above. What's left is only a runtime trace, per `shadow-occluder.md`'s own Open section
 - ~~The padded `vec4` bbox copy at `+0x30`/`+0x40` matches the packed one at `+0x0c`/`+0x18` on **97 of 129**. What the other 32 carry there is unread.~~ **Read 2026-09-03, corrected same day**: quantified, not a clean rule - see the paragraph above. **File/build-version checked 2026-09-04 and ruled out**: no such field exists in the WAD directory, and sibling nodes in the same file entries disagree regardless. The repeated exact vertex-derived value predicts kept-vs-hard-zero on 14 of 17 groups, not 3 - closer than "no discriminator" but still not a rule; what actually decides those 3 (and the 2-of-14 `min.y` exceptions) is unknown. **The 10 unnamed/track-side nodes are confirmed to behave differently, same pass**: two of them diverge on `x` (one also `z`) where every local/named node only ever diverges on `y` - see `shadow-occluder.md`
-- ~~Where the light direction for a Pulse shadow comes from.~~ **Answered 2026-09-03**: nowhere. `Shadow_RenderOccluderVolume` derives it from the occluder's own local axis, transformed by its own world matrix - Pulse never reads a light for this, consistent with the disc having no light rig to read one from
 - Whether the 10 world-space occluders are a track feature at all, or authored-and-inert the way `DirectionalLight` turned out to be. Their bbox extents run to 882 units, so they are not craft
 - Whether `original` should be the default once it exists, on a title where the tier is not obviously better-looking than `blob`
 - ~~HD's stencil-volume draw call is still unfound.~~ **Found 2026-09-04**: `Shadow_DrawOccluderStencilVolumes` (`0x003e6918`) walks the model-instance array for the flagged ones and runs a two-sided depth-fail stencil test, colour-mask bracketed - `Shadow_AccumulateStencilVolume`, a colour-on/blend-on submit (`FUN_004053e0`) whose geometry is unconfirmed, then `Shadow_ClearStencilVolume` (a stencil reset, not a "resolve") - RSX register identities cross-checked against a local `rpcs3`'s own `gcm_enums.h`, not assumed. **Later found (below) to be a test over a rigidly-shifted box proxy, not a true silhouette-derived volume.** **`FUN_004053e0` turns out not to draw immediately at all**: it compiles a small command stream and hands it to a shared, seven-caller SPU-job-submission primitive matching this project's own already-documented job pattern (`engine-trail.md`) - generic infrastructure, but through a path that would need SPU-job-level tracing to say what geometry it actually carries. See `shadow-stencilvolume.md`
@@ -185,30 +184,6 @@ not a reverse-engineering one, and lives in its own thread:
 What's left here is the RE work that thread doesn't need and isn't
 unblocked by it:
 
-- ~~HD's `LiveStencilShadow`/`shadow.stencilvolume` path needs the same kind
-  of Ghidra pass this thread just gave Pulse's `0x3c3`, done on the HD binary
-  specifically - not attempted here.~~ **Traced 2026-09-04**: the shader
-  technique (`Shader_ResolveLiveStencilShadowConstants`,
-  `Shader_SetLiveStencilShadowTechniqueActive`) and the per-model trigger (a
-  flag bit builds a fixed-named `shadow.stencilvolume` sibling path, loaded
-  through a hashed resource cache into a record array plus a computed
-  bounding box) are both found - see
-  [shadow-stencilvolume.md](../../docs/ghidra/functions/ps3-hdfury-eu/shadow-stencilvolume.md).
-  **The draw call is traced too, same day**: `Shadow_DrawOccluderStencilVolumes`
-  runs a two-sided depth-fail stencil test, colour-mask bracketed, RSX
-  register identities cross-checked against a local `rpcs3`'s own source
-  (later found to be over a rigidly-shifted box proxy, not a true
-  silhouette-derived volume - see below). **The record format is closed and byte-verified, same day**: an
-  `n`-vertex, `m`-index (`u32`) buffer pair, settled first by an exact
-  arithmetic invariant between two independently-read functions, then
-  confirmed against all 39 real `shadow.stencilvolume` files disc-wide -
-  every one an identical fixed sealed-box topology, only vertex positions
-  varying per ship - see above (confidence 92). **The vertex shader is
-  disassembled too, same day**: a uniform rigid-body shift along
-  `lightDirection * extrusionDistance`, not a per-vertex silhouette
-  extrusion - the normal is read but its dot product is never used
-  (confidence 84). **What's left, not attempted this pass**: what
-  `FUN_004053e0` (the actual visible-effect candidate) draws
 - **Deck, for the per-craft shadow maps** (`craft-shadows`): `just bench-render hd --size 1280x800` and `just bench-render hd --views 2h --size 1280x800` on the branch and on `main`'s binary (`--binary`), three interleaved rounds each, then `just bench-compare A B`; the questions are the scene pass (the road's loop over eight craft records, `gpu_scene_us`) and the frame at the Deck's 800p. A still for the eye: `OAG_DUMP_SHADOW_MAP=/tmp/atlas.png oag-game <hd iso> --race --opponents --ticks 560 --shadows original --screenshot /tmp/grid.png` writes the picture and the atlas that drew it; the player's shadow should be the craft's outline, not a blurred patch.
 - **Write a GXP fragment-program decoder** (`scripts/vita-gxp.py`, on the model of `scripts/ps3-microcode.py`). It unblocks `track_proximity_shadow_fp` and `NovaShipOcclusion`, and beyond shadow it is the only way to read any of 2048's 67 shader programs
 - Once the GXP decoder exists: **what `track_proximity_shadow_vp`/`_fp` actually does**, **where `Lighting.ShadowLight direction` is authored** (`.envsettings` is the leading guess), and **whether 2048's directional bake is a radiosity-normal basis or a single dominant direction**

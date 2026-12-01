@@ -32,11 +32,6 @@ nothing on the title axis; the gameplay determinism reference did not move.
 - **A segment landing keeps its speed here**; `Rocket_Update` writes
   `(next - prev) / dt` and rescales on the next probe. One tick of difference
   in the original, none here, chosen and recorded.
-- ~~Rockets fired up a ramp that ends in the air still sail off it; whether the original's do is
-  a PPSSPP play-test on 07's ramp.~~ **Run 2026-11-11 (`weapon-bank-follow`): the original's do
-  not.** All three rockets of a volley fired up Outpost 7's first ramp ended on the collision cage
-  within 0.37 s; ours fly on. The missing law and its wire are
-  [projectiles-leave-the-track-the-original-cages-them.md](projectiles-leave-the-track-the-original-cages-them.md).
 - **Omega, Ubermall as Phantoms misses more often with the track's up.** Green unperturbed, but
   over `perturb::GATE` x `perturb::BOUND_OFFSETS` plus the four other `perturb::SCALES` it breaks
   its bounds in 10 of 49 runs against 3 of 49 with the craft's up (Amphiseum reversed: 11 and 8).

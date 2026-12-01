@@ -86,11 +86,6 @@ both together.
   parsed. Parsing it, or reading the ARM `MOVW`/`MOVT` pairs that materialise
   the two addresses in the registration code, is the way to a real binding.
   Untried.
-- ~~**The literal record.**~~ Resolved 2026-10-27 (word index plus value bits, f32 or f16 pair by use; gxp.md). An 8-byte record read as `(u32 index, 4 raw bytes)`
-  with the bytes being `f32` in vertex programs and a pair of `f16` in
-  fragment ones - on three records read by hand. Confidence 45, so the tool
-  exposes a count and a span and no values. `0x3dc6` (log2 e) and `0x3c00`
-  (1.0) sitting next to a fog term in `cf_alpha4glow` is the suggestive case.
 - **Eight header words carry non-constant values and have no recovered
   meaning**: `+0x2c`, `+0x30`, `+0x38`, `+0x5c`, `+0x64`, `+0x68`, `+0x98`,
   `+0xa8`. `+0x64` correlates with a value inside the container records on the

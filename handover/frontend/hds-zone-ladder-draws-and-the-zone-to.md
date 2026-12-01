@@ -236,28 +236,6 @@ twenty-fourth/twenty-fifth passes with this question in mind. The mechanism
 it the new stage's colours apply, outside the old stage's. Three of its inputs
 are specifically unrecovered, not just "the rate":
 
-1. ~~**`zoneOrigin` (`0x00c81550`) has no writer at all**, confidence 82~~
-   **Stale as written - this was only ever true of
-   `Environment_UpdateStageBlend` itself.** The writer was found on 2026-09-03
-   one call frame up, in `Scene_PrepareFrame` at `0x003ad8d0`-`0x003ad8dc`,
-   and re-confirmed on the complete (post-`lvlx`) image on 2026-09-15: `attrib
-   0x00c81550` names exactly that function. The source is the float4 at
-   `+0xb0` of the entity `session[id]->+0x6adc` names (the twenty-seventh pass
-   dropped a `li r0,0x30` and wrote `+0x80`; corrected in the thirtieth pass).
-   See [zone-effectsettings-loader.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-effectsettings-loader.md),
-   passes twenty-seven and thirty.
-2. ~~**The radius itself, `H[e].f32@0x08`, has an unchased writer.**~~
-   **Found, 2026-09-15**: `Environment_UpdateStageBlend` advances it itself,
-   on the `+0x04 == +0x00` arm nobody had read past - `radius += speed`
-   (`+0x10`) while under `20000`, `speed += accel` (`+0x14`), and the colour
-   weight `+0x18 += 0.01f` to a clamp at `1.0`, all per call. Thirtieth pass,
-   confidence 85.
-3. ~~**The two schema keys ... are flag-2, developer-only fields.**~~ True,
-   and now placed: `Transition start speed` registers to `H[idx]+0x0c` (the
-   value the commit copies into `speed`) and `Transition acceleration` to
-   `H[idx]+0x14`. Unauthored on the shipped disc, so the `.data` defaults
-   `0.5f` and `0.1f` are what the game ran with. Same pass, confidence 85.
-
 All three unknowns are now read. What is still not a measured number is the
 *unit* of the radius against the world (the shader's `zoneColourTint.w`
 compares it to a world-space distance; whether `oag_render`'s units match is a

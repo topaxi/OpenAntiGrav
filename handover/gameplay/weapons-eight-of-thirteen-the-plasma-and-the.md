@@ -468,10 +468,6 @@ still open, most player-visible first:
   hardcoded 1.0 s in both PSP titles, `charge_time` is dead data in both, and
   `WO_PLASMA_FLASH` is the detonation. The `+0x1ac` trap still stands and is
   still worth reading before hunting the Mine's round counter.
-- ~~**`0x0885c5a4`, the Plasma's speed lookup, is deliberately unnamed.**~~
-  **Decompiled and named 2026-09-09** (`Plasma_SpeedForClass`, 88). Its twin
-  `FUN_0885c650` - the same four offsets, no ramp - inherits the old state and
-  stays unnamed for the same reason.
 - **The Plasma's launch-speed ramp is read and not implemented.**
   `Plasma_SpeedForClass` blends `entity+0x48` (the craft's own speed plus
   `launchspeed`) into the class speed over the bolt's first second of flight;
@@ -505,32 +501,6 @@ still open, most player-visible first:
   `blast: true` is now a known conflict, not an oversight** - the same reading
   says the original spends nothing there either, and it is deliberately not
   touched by this port; see the dated section for why.
-- ~~**The Plasma's wall-hit branch in `Projectiles::advance`
-  (`crates/weapons/src/projectile/flight.rs`) still credits `blast: true`,
-  which the 2026-09-16 reading below says the original never does either -
-  wall or timeout, `Plasmas_Update`'s teardown is identical and spends no
-  blast on a Plasma.**~~ **Closed 2026-09-16, later the same day** - see the
-  dated section at the bottom of this file and
-  [plasma.md](../../docs/ghidra/functions/psp-pulse-usa/plasma.md#a-craft-hit-is-the-third-ending-and-it-does-spend-a-blast).
-  Short version: a direct craft hit is a **third** ending the earlier pass had
-  not enumerated, and it does spend a blast - `Plasma_HitCraft` credits the
-  struck craft directly, `Plasma_ApplyBlastForce` pushes everyone else in
-  radius but the firer. The wall-hit branch now emits `blast: false` and the
-  craft-hit branch routes to a new direct-hit rule; both are ported.
-- ~~**What `Rocket_HitCraft`'s identical split-shape means for the Rocket's own
-  `blast()` routing is a new lead, not fixed.**~~ **Read and ported
-  2026-09-16**: `RocketPool_Update` runs `Rocket_SweepCraftHit`
-  (`0x0886e7ac`, a 6-unit hull-cylinder sweep) whose hit calls
-  `Rocket_HitCraft` - direct damage/slowdown credit to the struck craft - and
-  then `Rocket_ApplyBlastForce` (`0x0886ee88`), the Plasma's force sweep
-  twin; the pool's wall/expiry teardown touches no craft. The Rocket now
-  takes the Plasma's two arms in `flight.rs`/`blast.rs`, and
-  `crates/gameplay/tests/determinism.rs` moved its constants for it (with its
-  target moved into the rocket's arc). See
-  [rocket-visuals.md](../../docs/ghidra/functions/psp-pulse-usa/rocket-visuals.md)'s
-  "What a rocket hit spends" section. The 5.0 s lifetime and
-  `Rocket_SweepProjectiles` (a rocket clearing mines and bombs it flies into,
-  quietly) followed the same day.
 - **A player mashing fire lays plasma bolts the same way they lay mines**, and
   the array fills: `--give plasma --press square` puts **128** bolts in the
   air inside 260 ticks and holds there, and in `single_race` the craft is dead
@@ -565,26 +535,11 @@ still open, most player-visible first:
   1 s wind-up; see
   [`PLASMA_FLARE_EFFECT`](../../crates/title/src/engine_effects.rs)'s
   doc comment.
-- ~~**`Data\Weapons\Bomb_Shockwave.vex` is a located string with no read call
-  site.** It sits immediately before the plasma blast's own models in the same
-  `.rodata` run (`0x08a7c190`), found while reading `PlasmaBlast_Construct`. A
-  neighbour reading and nothing more - but it is the first concrete thing
-  anyone opening the Bomb's unread teardown has to go on.~~ **Read 2026-09-15**:
-  `BombBlast_Construct` (`0x08872078`) loads a second copy of that string
-  (`0x08a7cbdc`) alongside `explosion_hemisphere.vex` and `WO_BOMB_SMOKERING`
-  - see [mine.md](../../docs/ghidra/functions/psp-pulse-usa/mine.md#2026-09-15-the-bombs-teardown-read---its-own-blast-not-the-mines).
 - **That a mine does not move once laid** is the conservative reading, not a
   read. `Mine_Init` copies the firing craft's velocity into the entity at
   `+0xa0` and nothing found integrates it.
 - **That `trigger_radius` is what trips a mine** is this engine's reading of an
   authored attribute; the code path that spends it was not found.
-- ~~**`MinePool_Update` is deliberately unnamed.**~~ **Named 2026-09-16**
-  (`MinePool_Update` 85, `Mine_SweepCraftTrigger` 88), both read in full: the
-  fuse raises only the destroy bit and the teardown spawns the explosion, so a
-  mine that times out hurts nobody; the trip credits the *one* craft that
-  tripped it, and only inside `blastradius`. The port follows both. See
-  [mine.md](../../docs/ghidra/functions/psp-pulse-usa/mine.md)'s 2026-09-16
-  section.
 - ~~Two weapons are still unbuilt outright~~. **The Cannon landed
   2026-09-07** - see the entry below. ~~**One weapon is still unbuilt
   outright** (Repulser, deferred as Eliminator-only)~~ (built 2026-10-04), **and two more are
@@ -604,11 +559,6 @@ still open, most player-visible first:
   are spent - a glancing hit off a craft is the obvious guess. There is
   currently no moment in this engine where they *could* be spent: a hull hit
   ends a blade and only geometry bounces it.
-- ~~**The Repulser's handler is read and it is not an instantaneous blast.**
-  ... "the field is a state the craft is in".~~ **Wrong, and closed
-  2026-10-04**: the four copies are never read; the weapon is a blast, then two
-  track-following waves. Built - see the 2026-10-04 section under Open and
-  [repulser.md](../../docs/ghidra/functions/psp-pulse-usa/repulser.md).
 - **The Bomb's `damageradius` is authored and spent nowhere.** It is the only
   second radius any weapon has, and the one blast path read at instruction level
   spends `blastradius` for both damage and impulse. Left undecoded rather than
@@ -1129,22 +1079,6 @@ suite (931 passed).
   the same three `.vex` names. Also `0x00126d80`'s `(1, 0xffff)` gate on
   HD, which is what writes two of the three explosion windows.
 
-- ~~**Draw the two rear weapons' models.**~~ **Done 2026-09-05.**
-  `MINE_MODEL_ENTRY`/`BOMB_MODEL_ENTRY` (`oag_raceplay`) load
-  `Data\Weapons\Pulse_Mine.vex`/`Pulse_Bomb.vex` through the existing `.vex`
-  path, drawn translation-only (a laid charge carries zero velocity - see
-  `oag_weapons::projectile::mine::at_rest`). `Mine_Init`/`Mine_Construct`
-  were read live first, per this item's own instruction: no call in
-  `Mine_Init` resolves to `Psys_Spawn_q`, so there is no drop-time particle
-  effect to wire, checked rather than assumed - see `mine.md`'s
-  2026-09-05 section. Two real pre-existing bugs came out of adding a second
-  and third model to the same code path: `Race::rocket_model_matrices`
-  filtered `kind.is_some()` rather than `kind == Some(Weapon::Rocket)`, so
-  any live projectile drew as a Rocket mesh whenever one was airborne
-  alongside a loaded `Rocket.vex`; and `Race::projectile_sprites` gated its
-  billboard fallback on one `bool` for every kind, so a live Missile,
-  Plasma or Shuriken drew nothing at all (no mesh, and no billboard either)
-  whenever `Rocket.vex` had loaded. Both fixed, both with a regression test.
 - ~~**Their own cues are still unwired**~~ **One of six landed, 2026-09-06;
   five stay open and here is exactly why.** `Cue::MineLaunch` now fires
   `MINELAUNCH` off the firing craft's own emitter (`Placement::Craft`) every
@@ -1597,11 +1531,6 @@ On a hit it calls two more newly-named functions:
 This corrects two things the previous section said, both for the reason
 every such correction on this thread has had: `search_functions("Blast")`
 cannot find a function that has not been renamed yet.
-
-- ~~"the only function in the binary that reads a weapon's
-  `damage`/`blastradius`/`blastforce` and posts an impulse"~~ - true only of
-  `Weapon_PostBlastImpulse`'s own address; `Plasma_ApplyBlastForce` is a
-  second, Plasma-owned copy of the same arithmetic.
 
 **Ported.** `flight.rs`'s two Plasma/Rocket-shared branches (the floor-probe
 wall and the travel-sweep hit) now split by `kind` and, for the sweep branch,

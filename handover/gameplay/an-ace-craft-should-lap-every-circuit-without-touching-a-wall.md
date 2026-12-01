@@ -783,10 +783,6 @@ the plan's own lap, no dead stop and no trough on either layout
 
 1. **`05_Track` forward's 428 pad**: a pad whose push points off the road on a
    crest; read whether the plan should steer across it or avoid it.
-2. ~~**The two rescue cases**~~ Closed 2026-11-11: a lower run-up, which
-   the lowering could not reach because the trace no longer held the road.
-   Re-run `ai_speed_plan_sweep.rs` (`OAG_SWEEP=1`) for the new lone and field
-   numbers on `06`, `14` and `29`. About 30 minutes.
 3. **Short-horizon rollouts** are the next lane's design question: 6,480 steps
    per full-field replan is about 150-175 ms (`examples/physics_step_cost.rs`).
 4. Do **not** re-tune the wall response, `lateral_accel`, `grip_ground` or

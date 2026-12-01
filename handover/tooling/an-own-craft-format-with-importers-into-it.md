@@ -105,10 +105,6 @@ it yields is plain `Handling` data.
   authors beside the team tables (`docs/formats/handling-stats.md`), with every craft
   then needing a table for it or a `based_on`.
 - Engine sound: borrow the host title's, or ship an audio file in the craft?
-- ~~Whether a custom craft is offered in the campaign~~ **Decided 2026-10-12 (maintainer):
-  the original campaigns stay vanilla** (their own craft, tracks and the original AI).
-  A custom campaign, this project's own or a mod's, is where custom craft, tracks and
-  controllers belong, with more freedom.
 
 ## 2026-11-27: the hull-geometry slice landed (Pulse Detonator)
 

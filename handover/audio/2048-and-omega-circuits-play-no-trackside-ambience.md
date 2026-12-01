@@ -17,11 +17,6 @@ measured with a throwaway probe over `oag_2048::open` / `oag_omega::open`.
 Struck lines below landed 2026-10-06 (audio-2048); see
 [2048-audio.md](../../docs/formats/2048-audio.md).
 
-1. ~~**The circuit bank is not beside the track.**~~ Done for 2048:
-   `TrackBanks::circuit_directory`, HD proven beside the track. Omega keeps its
-   circuit banks under `Data\audio\sound\` too (ported, location only:
-   `oag_omega::race::SOUND_BANKS` carries it, so its log names the Wwise cause
-   as one WARN line; nothing resolves until the Wwise lane maps cues).
 2. ~~**2048's banks are `SBlk` version 5.**~~ Done: the FNV-1 rule is proven on 33
    banks and 1,603 spelled names, the track path uses it, and the eight `env_*`
    banks that "did not span the blob" carry a stale waveform size (declared

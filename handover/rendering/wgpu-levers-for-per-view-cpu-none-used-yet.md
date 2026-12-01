@@ -75,6 +75,5 @@ per-view mutable state.
 
 ## Next Steps
 
-2. ~~Render bundles for the circuit and static scenery~~: measured and dropped (Open item 1).
 3. Push constants for per-draw matrices on native, with the web path unchanged.
 4. Measure each on the Deck (the notebook's hybrid CPU needs pinned, interleaved A/B runs).

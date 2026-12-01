@@ -171,10 +171,6 @@ fixed 2026-09-10 - `docs/ghidra/functions/psp-pulse-usa/contact-response.md`.
   personality-independent collision-avoidance floor - which was deliberately
   left out of scope this pass (a bigger design decision than "read a channel
   this term already had access to").
-- ~~The Ghidra/PPSSPP item above.~~ Done 2026-09-10. ~~The wall-path point
-  velocity is the follow-up it left.~~ Also done 2026-09-10, with a negative
-  result that reopened the *pair* path instead - ~~and that is fixed too, same
-  day~~, see the last Open bullet for its numbers.
 
 ## 2026-09-09: a correctness fix reopened the sticking question
 

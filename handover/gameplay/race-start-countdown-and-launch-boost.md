@@ -591,18 +591,6 @@ In short:
   `<aMode3D>`/`<aModel>` - disabled by the same tag-rename convention `hd-hud.md`
   already documents, not repositioned - so it was never a second data point on
   placement to begin with.
-- ~~Whether `Pulse_Ready_Go.vex`'s 0.983 s material loop needs a gate before it can be
-  drawn~~ **Answered 2026-09-06, sixth pass, with a negative: it is not a digit
-  display (settled, confidence 90), but its actual envelope is code-supplied and
-  that code's own trigger - a byte pair at `hud->view+0x58`/`+0x59` - has no
-  recovered writer.** See the sixth-pass account above and
-  [countdown-widgets.md](../../docs/ghidra/functions/psp-pulse-usa/countdown-widgets.md#readygos-gate-not-a-digit-sync-problem-but-a-genuinely-unrecovered-one).
-  **What would close this for good, if anyone returns to it**: find the `sw` that
-  writes `hud+0x3c` (`hud->view`) in the first place - `Hud_BindWidgets` was checked
-  directly and does neither - which would both identify the struct `lock-sight.md`
-  has carried at confidence 50 for its own reasons and settle whether `0x08ab2120` is
-  or is not the same object, on hard evidence rather than the size argument this pass
-  used.
 - **`CountdownTime`/`ReadyText`/`GoText` have no direct code xref** - consistent
   with a hash-resolved HUD-XML attribute rather than a literal string a function
   loads, but not traced to the hash lookup itself, so this is an inference from the

@@ -220,12 +220,5 @@ than overlapping it).
    career system attaches"), `RecordGrid_Definition.xml`'s Time Trial/Race/
    Zone sub-screens are the shape to draw *those* rows in - not authored
    yet because the data to fill them is not either.
-5. ~~If `campaign`'s cell-selection thread lands, feed a real
-   `campaign_medal` into `RaceStage::observation` and the `BEST MEDAL` line
-   starts drawing in a real session with no further change to
-   `records.rs`/`scoreboard.rs` - both already carry the value end to end.~~
-   **Done, 2026-09-14** - see
-   `handover/frontend/campaign-screens-what-is-left.md`;
-   `BEST MEDAL` now draws for a race launched through `Cell Selection`.
 6. Runtime-verify `Session::escape`'s capture site on a real desktop, per
    "Still open" above - this sandbox cannot deliver the keypress.

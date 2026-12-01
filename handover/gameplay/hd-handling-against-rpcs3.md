@@ -52,15 +52,6 @@ HD `-11.3` at 0.5 s, steering `-46.28` against `-46.2` at 0.8 s, yaw rate within
   (`FUN_01309e90`, `FUN_0130e540`) store the folded mass-`1.0` tensor and 2048 calls the box
   builder with `1.0` (`docs/ghidra/functions/ps4-omega-eu/craft-laws.md`); both titles carry
   `CRAFT_LAWS` now. The steering ramp is still unread on both.
-- ~~Speed past 2 s is about 1% low on HD~~: closed 2026-11-10 (`hd-late-speed`). HD's
-  `Body_Integrate` takes `0.01` per second off the linear and angular velocity after the forces
-  (`0x000f6fd8`, `0x000f70f8`; `Body_Init` `0x000f5878` writes the pair), Pulse's law, read on
-  Pulse long ago and never flown. Measured: one step of ours from 203 HD frames lands
-  `0.0100 x dt x speed` fast without it and `0.00005` units/s off with it; open loop, ours is
-  within `0.04` of HD on every frame from 2.0 to 3.5 s (was `+0.61`..`+0.86`). Flown on HD,
-  Omega (read off its own executable) and 2048 (inherited) as `oag_physics::laws::BodyDamping`;
-  Pulse and Pure have the law and do not fly it yet (`handover/gameplay/pulse-body-damping.md`).
-  Evidence: `docs/ghidra/functions/ps3-hdfury-eu/body-damping.md`.
 - **2048's integrator is not read for the body damping** (`hd-late-speed`, 2026-11-10): it
   flies HD's `0.01` by lineage. Omega's was found by the packed `0.01, 0.01` store
   (`mov rcx, 0x3c23d70a3c23d70a`) into the body and the reader beside the speed store; the same
@@ -71,11 +62,6 @@ HD `-11.3` at 0.5 s, steering `-46.28` against `-46.2` at 0.8 s, yaw rate within
   wall 3.1 s into a held-throttle run that HD flies clean past 3.5 s.
 - **Omega**: `Craft_UpdateSurfaceProbes` (`0x0131b510`) marches HD's four hull segments; its
   spring share and offsets are unread, so Omega keeps `hover_rig: None`. 2048 not checked.
-- ~~**A forward residual in the pose walk**~~ closed 2026-10-21 (`hd-throttle-and-flags`): the
-  captures ran with Pilot Assist on, so `craft+0x30c` reads `88` against a held `100`, and the
-  walk stepped with `100`. Stepping with the row's throttle, the median forward residual per
-  frame is `+0.02..+0.03` airborne and `+0.02..+0.04` grounded on PHANTOM and Venom (was
-  `+0.13..+0.14` and `+0.15..+0.45`). It was the walk, not a law, and not the late-speed item.
 - **Not measured**: barrel roll, weapon slowdown, sideshift's gesture timing (as before).
 - HD's hover pieces not ported: the trailing 10-unit ray (`0x000ee510`), the escape's class
   gates (material type `2` skips a probe, a full magnet lock skips the escape), `craft+0x358`.
