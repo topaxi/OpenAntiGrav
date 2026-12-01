@@ -833,6 +833,34 @@ fn a_dark_encoded_scene_value_resolves_to_itself() {
     );
 }
 
+/// On a scene storing encoded values the adaptation averages the stored bytes, so a flat
+/// stored value adapts to itself
+/// (`docs/rendering/hd-track-tone.md`, "The adaptation averages the stored bytes").
+/// Byte 26 is `adapted = 0.102`, below the exposure's `0.15` floor, so the exposure
+/// `4 - 0.102 * 20 = 1.96` resolves it to 39. A `2.2` power on the re-encode adapts to
+/// `0.125`, exposes by `1.50` and resolves to 33.
+#[test]
+fn a_dark_encoded_scene_adapts_to_its_stored_byte() {
+    let authored = Params {
+        alpha_contribution: 0.0,
+        frame_contribution: 0.0,
+        adaption_rate: 1.0,
+        tone_adaption_boost: 20.0,
+        tone_darkening_clamp: 3.0,
+        tone_maximum_brightness: 4.0,
+        feedback: 0.0,
+        ..params()
+    };
+    let Some(resolved) = resolve_flat_with(authored, SceneStore::Encoded, 26.0 / 255.0) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    assert!(
+        resolved.abs_diff(39) <= 1,
+        "stored byte 26 resolved {resolved}"
+    );
+}
+
 /// The resolve's feedback term, `lerp(scene, 2 * feedbackBuffer, scaleFeedback)`: on a flat
 /// scene the feedback buffer (the quarter-res scene) is the scene, so a Zone race's `-0.4`
 /// resolves a surface to `1.4 - 0.8 = 0.6` of its light, and `0.0` to itself
