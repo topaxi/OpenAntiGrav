@@ -83,6 +83,7 @@ fn reaches(image: &Path, archive: &str, circuit: &str, expected: usize) {
         "{circuit}: materials scrolled"
     );
     plasma_ribbons(&model, &report, circuit);
+    crowds(&model, &report, circuit);
     let scrolls: Vec<[f32; 2]> = model
         .anim_tracks
         .iter()
@@ -161,6 +162,73 @@ fn the_vertex_scroll_moves_pixels_and_the_clock_decides_where() {
         );
     }
     assert!(attributed > 0, "the scroll changed no pixel on any circuit");
+}
+
+/// The crowd (`nr_crowd_bustle`): every slot binds the program, its noise third, and an entry
+/// of the material's own noise scale and strength with the vertex block's literal rate
+/// (`docs/formats/rcsmaterial.md`, "The crowd").
+fn crowds(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str) {
+    // Slots per circuit and the `(k, s)` pairs they author, rate 0.05 on all of them.
+    let (slots, pairs): (usize, &[[f32; 2]]) = match circuit {
+        "tech_de_ra" => (3, &[]),
+        "amphiseum" => (3, &[[0.1, 0.007], [0.07, 0.01]]),
+        "modesto_heights" => (6, &[]),
+        "talons_junction" => (2, &[]),
+        "01_vineta_k" => (3, &[]),
+        "02_track" => (2, &[]),
+        "03_track" => (5, &[]),
+        "04_chenghou_project" => (3, &[]),
+        "10_sebenco_climb" => (2, &[]),
+        "15_anulpha_pass" => (4, &[[0.04, 0.02], [0.1, 0.005]]),
+        _ => (0, &[]),
+    };
+    assert_eq!(
+        (report.crowd_bustle_bound, report.crowd_bustle_unread),
+        (slots, 0),
+        "{circuit}: crowd slots"
+    );
+    let entries: Vec<_> = model
+        .emissive
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.program[0] == mesh::PROGRAM_CROWD_BUSTLE)
+        .collect();
+    assert_eq!(entries.is_empty(), slots == 0, "{circuit}: crowd entries");
+    for (_, e) in &entries {
+        assert_eq!((e.scale, e.rate), (0.05, 0.0), "{circuit}: the clock rate");
+    }
+    let mut read: Vec<[f32; 2]> = entries
+        .iter()
+        .map(|(_, e)| [e.offset, e.program[1]])
+        .collect();
+    read.sort_by(|a, b| a.partial_cmp(b).expect("finite"));
+    if !pairs.is_empty() {
+        let mut want = pairs.to_vec();
+        want.sort_by(|a, b| a.partial_cmp(b).expect("finite"));
+        assert_eq!(read, want, "{circuit}: noise scale and strength");
+    }
+    // Every drawn slot on a crowd entry has its noise bound third, 64 texels square.
+    let mut bound = std::collections::BTreeSet::new();
+    for draw in model
+        .draws
+        .iter()
+        .chain(&model.alpha_tested_draws)
+        .chain(&model.transparent_draws)
+    {
+        let on_crowd = model.indices[draw.range.start as usize..draw.range.end as usize]
+            .iter()
+            .any(|&i| {
+                let row = oag_mesh::mesh::slots::material_index(model.vertices[i as usize].slots);
+                entries.iter().any(|(n, _)| row as usize == n + 1)
+            });
+        if on_crowd {
+            let slot = draw.texture.expect("a crowd draw is textured");
+            let noise = model.pad_masks[slot].as_ref().expect("the noise is bound");
+            assert_eq!((noise.width, noise.height), (64, 64), "{circuit}: {slot}");
+            bound.insert(slot);
+        }
+    }
+    assert_eq!(bound.len(), slots, "{circuit}: crowd slots drawn");
 }
 
 /// The Anulpha tower's ribbons: slots 552 and 583 run `cf_plasma_glow2`, whose literals ride one
