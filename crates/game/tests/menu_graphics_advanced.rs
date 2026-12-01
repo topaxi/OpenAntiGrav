@@ -98,6 +98,8 @@ fn advanced(
         rows.push("graphics.wingtip_contrails");
         // OWN SHIELD is on the same pair: the titles whose shield is not HD's.
         rows.push("graphics.own_shield");
+        // MODERN QUAKE too: the titles whose Quake does not ride its wave.
+        rows.push("graphics.modern_quake");
     }
     rows.extend(["graphics.cpu_governor", "graphics.perf_overlay", "back"]);
     rows
