@@ -243,6 +243,18 @@ impl SlotHud {
 }
 
 impl RaceSim {
+    /// The held weapon's `damage` and `absorb` for the pickup bar's pills: the disc's own
+    /// weapon in the slot, not a mod's pickup or an Autopilot that is only running.
+    pub(super) fn pickup_figures(&self, slot: usize) -> Option<oag_hud::PickupFigures> {
+        let weapon = self.world.ships[slot].pickup.weapon?;
+        let stats = self.weapon_stats()?;
+        let absorb = stats.absorb(weapon)?;
+        Some(oag_hud::PickupFigures {
+            damage: stats.damage(weapon),
+            absorb,
+        })
+    }
+
     /// The weapon `slot`'s pickup icon shows: the one held, or a running Autopilot's when
     /// nothing is held (`PlayerStatus_Update` forces the icon id to the Autopilot's while its
     /// running bit is set and the held id maps to none).

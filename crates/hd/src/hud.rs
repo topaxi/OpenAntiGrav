@@ -493,10 +493,13 @@ pub const RUNTIME: &oag_title::hud::RuntimeHud = &oag_title::hud::RuntimeHud {
     // `Hud_UpdatePickup` (`0x0008df30`) resets `PickupBackground`, `PickupDamageBG` and
     // `PickupAbsorbBG` to white each tick and writes `0x5affffff` over them with nothing to
     // show (hud-readouts.md, "The pickup bar's idle dim"). Omega inherits HD's.
+    // A held weapon lights the two pills with its `damage` and `absorb` as a percent of the pool
+    // (`held_figures`; hud-readouts.md, "The pickup bar's idle dim", hd-hud.md).
     pickup_idle: Some(oag_title::hud::PickupIdle {
         backdrop: "PickupBackground",
         hit_pills: &["PickupDamageBG", "PickupAbsorbBG"],
         argb: 0x5aff_ffff,
+        held_figures: true,
     }),
     // `Hud_Update`'s proximity block, nothing near behind: `Prox0`..`Prox4` hidden,
     // `ProxBackground` 20 above its authored `y` (hud-readouts.md, "The proximity

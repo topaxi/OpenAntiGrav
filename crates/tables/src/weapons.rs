@@ -470,6 +470,28 @@ impl WeaponStats {
             .map(|(_, a)| *a)
     }
 
+    /// One weapon's authored `damage` attribute, `0` for a weapon whose `<Stats>` has none
+    /// (Turbo, Shield, Autopilot, the Cannon's `damage_per_bullet`, the Shuriken's
+    /// `blastdamage`).
+    ///
+    /// The figure HD's `DAMAGE` pill prints beside a held weapon
+    /// (`docs/formats/hd-hud.md`, "The DAMAGE and Absorb pills while a weapon is held").
+    #[must_use]
+    pub fn damage(&self, weapon: Weapon) -> f32 {
+        match weapon {
+            Weapon::Rocket => self.rocket().map(|s| s.damage),
+            Weapon::Missile => self.missile().map(|s| s.damage),
+            Weapon::Plasma => self.plasma().map(|s| s.damage),
+            Weapon::Mine => self.mine().map(|s| s.damage),
+            Weapon::Bomb => self.bomb().map(|s| s.damage),
+            Weapon::Quake => self.quake().map(|s| s.damage),
+            Weapon::Repulser => self.repulser().map(|s| s.damage),
+            Weapon::LeachBeam => self.leach_beam().map(|s| s.damage),
+            _ => None,
+        }
+        .unwrap_or(0.0)
+    }
+
     /// One class's pickup table, matched on the `class` attribute.
     ///
     /// Matched case-insensitively: `HandlingStats.xml` authors

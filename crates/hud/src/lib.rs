@@ -65,6 +65,7 @@ pub mod messages;
 pub mod now_playing;
 mod pickup;
 pub mod pickup_fade;
+mod pickup_figures;
 mod placement;
 pub mod player_tags;
 pub mod race_line;
@@ -97,6 +98,7 @@ pub use draw::{Context, Frame, Span, draw_list, draw_list_without_sight, sprite_
 pub use head_to_head::HeadToHead;
 pub use kill_tags::KillTag;
 pub use pickup::{IconFrame, mod_icon_size, pickup_icon_name};
+pub use pickup_figures::PickupFigures;
 pub use placement::{Placement, place};
 pub use player_tags::PlayerTag;
 pub use race_line::RaceLine;
@@ -698,6 +700,10 @@ pub struct Readout {
     /// `None` on every tick of a race with weapons off, which is every mode but
     /// the single race - see `oag_race::Mode::weapons_enabled`.
     pub pickup: Option<oag_tables::weapons::Weapon>,
+    /// The held weapon's authored `damage` and `absorb`, the two figures HD's pickup bar prints
+    /// ([`PickupFigures`]). `None` with nothing held, and for a mod's pickup or a Autopilot
+    /// that is only running, which the bar does not show them for.
+    pub pickup_figures: Option<PickupFigures>,
     /// What a simulation mod does to this slot's HUD this tick: recolours, shakes, a
     /// bar's added share, text and icons ([`ext_draws`]). `Default` changes nothing, and
     /// the draw list is then byte-identical to a race with no mod.
