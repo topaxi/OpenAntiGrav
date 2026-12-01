@@ -1,6 +1,6 @@
 // HD's scrolled-tap water (`Emissive::program` mode 17, `oag_mesh::mesh::rcs::water`).
 
-import package::bindings::{emissive_scale, emissive_tint, material_row, program_in, scene};
+import package::bindings::{emissive_scale, emissive_tint, program_in, scene};
 import package::hull_normal::{hull_normal};
 import package::texture_lod::{MATERIAL_PAD_MASK, material_sample};
 
@@ -99,45 +99,6 @@ fn enhanced_water(
     return tint.rgb * vertex_colour * (ENHANCED_DARK + ENHANCED_LIT * ndl)
         + glint
         + sky * (tint.w * fresnel);
-}
-
-// Whether the vertex's entry is `enhanced` water (kind 5), a sheet's or the open sea's.
-fn is_enhanced_water(slots: u32) -> bool {
-    let entry = material_row(slots);
-    let row = emissive_scale(entry);
-    return entry != 0u && program_in(row.z, 17u, 17u) && row.w > 4.5 && row.w < 5.5;
-}
-
-// **`enhanced` water from below** (`docs/rendering/water.md`, "Enhanced: from below"): chosen,
-// not measured. The authored picture stays and takes no sky reflection and no sun glint.
-// Inside Snell's window (the critical angle of water to air, 48.6 degrees off the vertical) the
-// sky above is seen through the surface; outside it the surface mirrors the deep (total internal
-// reflection) and darkens; a thin bright ring sits on the edge.
-const CRITICAL_COS: f32 = 0.661;
-const WINDOW_SOFT: f32 = 0.17;
-// The window: the authored picture lifted by the sky's brightness, in the water's colour.
-const THROUGH_TINT: vec3<f32> = vec3<f32>(0.18, 0.40, 0.42);
-const MIRROR_TINT: vec3<f32> = vec3<f32>(0.34, 0.56, 0.66);
-const RING: vec3<f32> = vec3<f32>(0.06, 0.12, 0.12);
-const RING_WIDTH: f32 = 0.07;
-// How much the wave normal's tilt is exaggerated, so the window's edge wobbles.
-const BELOW_RIPPLE: f32 = 1.4;
-
-// The surface normal, up, as the viewer below sees the ripples.
-fn underside_normal(entry: u32, world: vec3<f32>) -> vec3<f32> {
-    let up = vec3<f32>(0.0, 1.0, 0.0);
-    let wave = water_normal(entry, 5.0, world.xz, up, vec4<f32>(1.0, 0.0, 0.0, 1.0));
-    return normalize(up + (wave - up) * BELOW_RIPPLE);
-}
-
-// The colour seen from below: `authored` is the surface's own picture, `sky` the sky along the
-// refracted ray, `cos_i` the ray's cosine against the surface's normal.
-fn underside_colour(authored: vec3<f32>, sky: vec3<f32>, cos_i: f32) -> vec3<f32> {
-    let window = smoothstep(CRITICAL_COS - WINDOW_SOFT, CRITICAL_COS + WINDOW_SOFT, cos_i);
-    let through = authored + THROUGH_TINT * dot(sky, vec3<f32>(0.299, 0.587, 0.114));
-    let mirror = authored * MIRROR_TINT;
-    let off = (cos_i - CRITICAL_COS) / RING_WIDTH;
-    return mix(mirror, through, window) + RING * exp(-off * off);
 }
 
 // **Omega's reflective sea** (kinds 9 and 10): the weight of its reflection,
