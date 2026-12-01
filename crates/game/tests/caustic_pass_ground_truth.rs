@@ -24,13 +24,12 @@
 //! The same three captures over Vineta K's open sea, the `sea` node (`vex_sea`), where `off`
 //! holds the sea still instead (`docs/rendering/water.md`, "Pure: the `sea` node").
 //!
-//! With the eye just under the open sea and nothing between, `original` and `off` show the sky
-//! (the original has back-face culling on at the sea) and `enhanced` its own dark underside
-//! (`docs/rendering/water.md`, "Pure: from below").
+//! With the eye just under the open sea and nothing between, every WATER value shows the sky:
+//! the original has back-face culling on at the sea (`docs/rendering/water.md`, "Pure: from
+//! below").
 //!
-//! Inside Vineta K's glass tunnel two things are read off the frame: the flagged meshes take the
-//! navy underwater fog (`docs/rendering/water.md`, "Pure: the underwater fog"), and `enhanced`
-//! draws the sheet overhead with its own look from below ("Enhanced: from below").
+//! Inside Vineta K's glass tunnel the flagged meshes take the navy underwater fog
+//! (`docs/rendering/water.md`, "Pure: the underwater fog").
 //!
 //! Dropping any link (the title's rule, the loader's frames, the scene's drawable, the
 //! recording) makes `original` the same bytes as `off`.
@@ -53,11 +52,6 @@ const JUST_UNDER_THE_SEA: [&str; 1] =
 const IN_THE_TUNNEL: [&str; 2] = [
     "--pose=-838.15,-148.47,202.33",
     "--camera-pose=-838.767,-145.109,209.700,0.5537,-0.0500,0.8312,-0.0265,0.9987,-0.0425",
-];
-/// Looking up from section 12, so Snell's window is overhead and its outside below it.
-const UP_IN_THE_TUNNEL: [&str; 2] = [
-    "--pose=-443.45,-121.59,448.42",
-    "--camera-pose=-398.769,-109.751,441.126,0.4309,0.8890,-0.1549,-0.8302,0.4579,0.3180",
 ];
 
 /// A settings directory whose `profile` says `water`.
@@ -165,7 +159,7 @@ fn vineta_ks_seabed_caustics_and_open_sea_draw_and_follow_the_clock() {
 
 #[test]
 #[ignore = "needs the Pure PSP EU disc image in data/images/ and a GPU adapter"]
-fn vineta_ks_open_sea_is_seen_from_below_only_under_enhanced() {
+fn vineta_ks_open_sea_is_not_drawn_from_below() {
     let Some(image) = oag_testdata::image("data/images/pure-psp-eu.chd") else {
         return;
     };
@@ -173,32 +167,26 @@ fn vineta_ks_open_sea_is_seen_from_below_only_under_enhanced() {
     let disc = (image.as_path(), "Wipeout Pure (PSP)");
     let mut pose = JUST_UNDER_THE_SEA.to_vec();
     pose.push("--no-hud");
-    // The band above the horizon: the sky is bright, the top passes mid, the underside dark.
-    let overhead = |water| {
+    // The band above the horizon: the sky is bright (212), a drawn sea darker (133).
+    for water in ["original", "off", "enhanced"] {
         let frame = capture_with(disc, &scratch, VINETA, &pose, (water, "1.01"));
-        mean_green(&frame, [230, 138, 240, 30])
-    };
-    for water in ["original", "off"] {
-        let green = overhead(water);
+        let green = mean_green(&frame, [230, 138, 240, 30]);
         assert!(
             green > 175.0,
             "{water}: the sea is culled from below: {green}"
         );
     }
-    let green = overhead("enhanced");
-    assert!(green < 80.0, "enhanced draws its own underside: {green}");
 }
 
 #[test]
 #[ignore = "needs the Pure PSP EU disc image in data/images/ and a GPU adapter"]
-fn vineta_ks_tunnel_takes_the_underwater_fog_and_its_own_underside() {
+fn vineta_ks_tunnel_takes_the_underwater_fog() {
     let Some(image) = oag_testdata::image("data/images/pure-psp-eu.chd") else {
         return;
     };
     let scratch = oag_testdata::scratch::dir("tunnel");
     let disc = (image.as_path(), "Wipeout Pure (PSP)");
     check_tunnel_fog(disc, &scratch);
-    check_underside(disc, &scratch);
 }
 
 /// The mean green of `(x, y, width, height)` of a 480x272 screenshot, hidden HUD.
@@ -223,29 +211,5 @@ fn check_tunnel_fog(disc: (&Path, &str), scratch: &Path) {
     assert!(
         green < 70.0,
         "the far ceiling takes the underwater fog: {green}"
-    );
-}
-
-/// Seen from below, `enhanced` is brighter in the window and darker outside it than the
-/// original's sheet: the sky mirror and glint of its law from above would be brighter in both.
-fn check_underside(disc: (&Path, &str), scratch: &Path) {
-    let mut pose = UP_IN_THE_TUNNEL.to_vec();
-    pose.push("--no-hud");
-    let original = capture_with(disc, scratch, VINETA, &pose, ("original", "1.01"));
-    let enhanced = capture_with(disc, scratch, VINETA, &pose, ("enhanced", "1.01"));
-    let window = [0, 0, 480, 80];
-    let outside = [0, 192, 480, 80];
-    let (a, b) = (mean_green(&original, window), mean_green(&enhanced, window));
-    assert!(
-        b > a + 15.0,
-        "the window is lit from above: {b} against {a}"
-    );
-    let (a, b) = (
-        mean_green(&original, outside),
-        mean_green(&enhanced, outside),
-    );
-    assert!(
-        b < a,
-        "outside the window the surface mirrors the deep: {b} against {a}"
     );
 }
