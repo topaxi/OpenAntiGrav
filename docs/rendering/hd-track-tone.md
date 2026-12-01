@@ -1287,9 +1287,12 @@ and `constantAmbientColour` and no reflection sampler, so there is no sky term t
 declares `Texture1`, `cubeReflectionTex` and `reflectiveBlurCoeffs`, a cube capture rather than HD's paraboloid sky, through a program
 whose combine was not decoded, and Omega's `psp2` route does not run `window_glass`.
 
-**Not this family: the cyan hoardings.** The see-through boards over the same start straight show an "FX-350 / Official A-G Racing League"
-layer in ours that the original's frame does not. The left board is slot 63, `sign_emissive_glow.rcsmaterial` (`billboard7.gtf`, state
-`0x7c`, fragment block `@0x3210`), unread; the text is identical before and after this change.
+**Not this family: the cyan hoardings** (closed 2026-12-01, `hd-chenghou-hoardings`, confidence 92). The boards over the same start
+straight showed an "FX-350 / Official A-G Racing League" layer in ours that the original's frame does not. Both side boards are one
+slot, 63 (`sign_emissive_glow`, two quads, `OAG_SKIP_SLOT=63` removes both). Its program, block `@0x3210`
+(`HalfBrightAmbientSunSpot0SVC0`), is `fog(tex(billboard7)) / 2`, alpha 1, with no time input in it or its vertex block `@0x30c0`;
+`billboard7.gtf` is the advert system's placeholder, so the picture is billboard slot 7's card. The logo is that card's own layer, whose
+opacity curve ours dropped: [start-gantry.md](start-gantry.md#the-fx-350-cards-logo-fades-out-2026-12-01-hd-chenghou-hoardings-confidence-92).
 
 ## The chevron panel draws black: the emask and its swept outline are unbound (2026-10-22, `hd-scenery-materials`)
 
