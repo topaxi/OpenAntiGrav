@@ -110,6 +110,19 @@ pub(crate) fn decide_contact_cues(
     heard
 }
 
+/// Whether this tick's mag-floor probe hit, read back off the blend it drove.
+///
+/// The simulation keeps `craft+0x240` only as the input to
+/// [`oag_physics::maglock::ramp`], which moves the blend `0.2` toward `1.0`
+/// on a hit and toward `0.0` on a miss, clamped. So a hit is a blend that
+/// rose, or one that is pinned at `1.0` (a miss from `1.0` leaves `0.8`); a
+/// miss is one that fell or stayed at `0.0`. Exact for every pair the ramp can
+/// produce, which `the_ramp_reads_back_as_the_probe_it_was_given` pins.
+#[must_use]
+pub(crate) fn contact_this_tick(previous: f32, now: f32) -> bool {
+    now > previous || now == 1.0
+}
+
 impl RaceSim {
     /// Raises `.COLLISIONS` for one craft, on that craft's own re-arm.
     ///
@@ -222,6 +235,22 @@ impl RaceSim {
                 self.cues.push(CueEvent::contact(cue, slot, contact));
             }
         }
+    }
+
+    /// Records which craft the magstrip probe hit this tick, from each blend
+    /// before the craft were stepped.
+    pub(crate) fn note_magstrip(&mut self, before: [f32; oag_gameplay::MAX_SHIPS]) {
+        self.on_magstrip = std::array::from_fn(|slot| {
+            slot < usize::from(self.world.ship_count)
+                && contact_this_tick(before[slot], self.world.ships[slot].physics.mag_lock_blend)
+        });
+    }
+
+    /// Whether `slot`'s mag-floor probe hit a magstrip on the last tick, on any
+    /// title, whether or not an effect is built for it.
+    #[must_use]
+    pub fn on_magstrip(&self, slot: usize) -> bool {
+        self.on_magstrip.get(slot).copied().unwrap_or(false)
     }
 
     /// Records `slot`'s wall contact for the pad: its size and which side the
@@ -374,3 +403,6 @@ impl RaceSim {
         std::mem::take(&mut self.class_announcements)
     }
 }
+
+#[cfg(test)]
+mod tests;

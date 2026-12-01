@@ -650,6 +650,9 @@ pub struct RaceSim {
     /// its side, `None` with no contact. A per-tick output beside
     /// [`Self::cues`], out of the hash; see [`RaceSim::wall_contact_of`].
     pub(super) wall_contact: [Option<WallContactReading>; oag_gameplay::MAX_SHIPS],
+    /// Whether each craft was on a magstrip this tick, for the pad. Per-tick
+    /// output like [`Self::wall_contact`]; see [`RaceSim::on_magstrip`].
+    pub(super) on_magstrip: [bool; oag_gameplay::MAX_SHIPS],
 }
 
 /// One craft's wall contact this tick, as the pad reads it.

@@ -283,7 +283,7 @@ impl Rumbler {
 fn levels_of(race: &Race, slot: usize) -> Levels {
     let world = &race.core.sim.world;
     Levels {
-        mag_strip: race.over_magstrip(slot),
+        mag_strip: race.core.sim.on_magstrip(slot),
         autopilot: world
             .ships
             .get(slot)

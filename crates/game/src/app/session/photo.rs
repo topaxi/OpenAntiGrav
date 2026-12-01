@@ -644,9 +644,8 @@ impl super::Session {
         (width, height): (u32, u32),
         pixels: Vec<u8>,
     ) {
-        self.photo_writes.start(path, move |path| match pending {
-            Some(pending) => pending.write(path, width, height, &pixels),
-            None => crate::capture::write_png(path, width, height, &pixels),
+        self.photo_writes.start(path, move |path| {
+            super::photo_meta::write_photo_file(path, pending, (width, height), &pixels)
         });
     }
 

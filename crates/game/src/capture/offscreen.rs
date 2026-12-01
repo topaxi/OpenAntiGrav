@@ -91,13 +91,19 @@ pub fn read_back(
     Ok(pixels)
 }
 
-pub fn write_png(path: &std::path::Path, width: u32, height: u32, pixels: &[u8]) -> Result<()> {
+pub fn write_png(
+    path: &std::path::Path,
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+    level: oag_texture::png::Level,
+) -> Result<()> {
     // A screenshot is opaque. The frame's alpha channel is the bloom mask and
     // not coverage - see `oag_mesh::capture::make_opaque` - so encoding it
     // straight from the readback writes a fully transparent PNG.
     let mut pixels = pixels.to_vec();
     oag_mesh::capture::make_opaque(&mut pixels);
-    let png = oag_texture::png::encode_rgba(width, height, &pixels);
+    let png = oag_texture::png::encode_rgba_at(width, height, &pixels, &[], level);
     std::fs::write(path, png).with_context(|| format!("writing {}", path.display()))?;
     println!("wrote {} ({width}x{height})", path.display());
     Ok(())
@@ -112,8 +118,9 @@ pub fn write_png_with(
     pixels: &[u8],
     meta: &crate::shot_meta::Meta,
     record: Option<&oag_replay::ShotRecord>,
+    level: oag_texture::png::Level,
 ) -> Result<()> {
-    let png = crate::shot_meta::encode(width, height, pixels, meta, record);
+    let png = crate::shot_meta::encode(width, height, pixels, meta, record, level);
     std::fs::write(path, png).with_context(|| format!("writing {}", path.display()))?;
     println!("wrote {} ({width}x{height})", path.display());
     Ok(())
