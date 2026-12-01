@@ -204,6 +204,7 @@ OAG_RACE_MODE = { text = "MODE", human = false }
 OAG_RACE_SPEED_CLASS = { text = "SPEED CLASS", human = false }
 OAG_RACE_CLASS_ZONE = { text = "ZONE", human = false }
 OAG_RACE_WEAPONS = { text = "WEAPONS", human = false }
+OAG_RACE_MODERN_QUAKE = { text = "MODERN QUAKE", human = false }
 OAG_RACE_AI_DIFFICULTY = { text = "AI DIFFICULTY", human = false }
 OAG_RACE_KILLS = { text = "KILLS", human = false }
 OAG_RACE_TARGET = { text = "TARGET", human = false }

@@ -197,6 +197,17 @@ impl Key {
     ) -> Self {
         Self::new(title, requested.or(Some(circuit)), mode, class)
     }
+
+    /// This key marked as raced under an `option` of ours that changes the race, so its
+    /// results have rows of their own beside the title's.
+    #[must_use]
+    pub fn marked(mut self, option: Option<&str>) -> Self {
+        if let Some(option) = option {
+            self.class.push('+');
+            self.class.push_str(option);
+        }
+        self
+    }
 }
 
 /// One race's outcome, read off [`oag_raceplay::Race`]'s already-public state

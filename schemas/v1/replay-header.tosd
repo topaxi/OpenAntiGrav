@@ -99,6 +99,10 @@ optional = true
 type = "boolean"
 optional = true
 
+[types.setup.modern_quake]
+type = "boolean"
+optional = true
+
 [types.setup.eliminator_kill_target]
 type = "integer"
 optional = true
