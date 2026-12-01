@@ -119,7 +119,8 @@ pub struct Race {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Camera {
-    /// Which camera: the photo lens, or `race` for the one the race draws from.
+    /// Which camera: the photo lens, `pose` for one imposed on a screenshot, or
+    /// [`RACE_LENS`] for the one the race draws from.
     pub lens: String,
     /// The eye, world space.
     pub eye: [f32; 3],
@@ -138,6 +139,26 @@ pub struct Camera {
     /// each of its frames.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mount: Option<Mount>,
+}
+
+/// The lens of a camera the race itself places (chase, cockpit, a circuit camera): a rebuild
+/// of the race places it again, so a redraw does not impose it.
+pub const RACE_LENS: &str = "race";
+
+impl Camera {
+    /// The camera of a screenshot taken outside photo mode: `race`'s own, or `pose` when
+    /// `imposed` put it where it is.
+    #[must_use]
+    pub fn of_race(race: &oag_raceplay::Race, imposed: bool) -> Self {
+        let lens = if imposed { "pose" } else { RACE_LENS };
+        camera_of(lens, &race.on_screen_camera())
+    }
+
+    /// The camera to draw the shot again from, or `None` where the race places it itself.
+    #[must_use]
+    pub fn imposed(&self) -> Option<&Self> {
+        (self.lens != RACE_LENS).then_some(self)
+    }
 }
 
 /// A camera bound to the craft it frames (`oag_raceplay::photo::mount::Mount`), in the text of a

@@ -18,7 +18,7 @@ use std::sync::Arc;
 use oag_net::race_mods::{missing, overall_hash};
 use oag_net::wire::RaceParams;
 use oag_net::wire::online::Edition;
-use oag_replay::{ContentHash, Header, RaceMod};
+use oag_replay::{ActiveMod, ContentHash, Header, RaceMod};
 use oag_source::layers::{Layering, overrides_search_path, slug_of};
 use sha2::{Digest, Sha256};
 
@@ -270,13 +270,28 @@ impl Mods {
 
 impl Mods {
     /// The layers a rebuild of a replay listing `listed` mounts ([`Self::replay_set`]); a
-    /// room's recording mounts them as the room did (`Layering::for_network`).
+    /// room's recording mounts them as the room did (`Layering::for_network`). They are mounted
+    /// in the order of `recorded`, the recording's own load order
+    /// ([`oag_replay::Header::active_mods`]): of two mods setting one value the first wins, so
+    /// another order can be another race. A mod `recorded` does not name goes last, in id order.
     ///
     /// # Errors
     ///
     /// [`Missing`], naming each listed mod that is not installed.
-    pub fn replay_layering(&self, listed: &[RaceMod], network: bool) -> Result<Layering, Missing> {
-        let layering = layering_of(&self.replay_set(listed)?);
+    pub fn replay_layering(
+        &self,
+        listed: &[RaceMod],
+        recorded: &[ActiveMod],
+        network: bool,
+    ) -> Result<Layering, Missing> {
+        let mut mounted = self.replay_set(listed)?;
+        mounted.sort_by_key(|m| {
+            recorded
+                .iter()
+                .position(|on| on.id == m.manifest.id)
+                .unwrap_or(recorded.len())
+        });
+        let layering = layering_of(&mounted);
         Ok(if network {
             layering.for_network()
         } else {
@@ -313,7 +328,8 @@ pub fn mount_for_replay(
     picks: &ModSettings,
 ) -> anyhow::Result<()> {
     let mods = Mods::load(switches)?;
-    options.race_layering = Some(mods.replay_layering(&header.race_mods, options.network)?);
+    options.race_layering =
+        Some(mods.replay_layering(&header.race_mods, &header.active_mods, options.network)?);
     #[cfg(feature = "extensions")]
     crate::mod_extensions::attach_listed(options, switches, picks, &header.race_mods);
     #[cfg(not(feature = "extensions"))]

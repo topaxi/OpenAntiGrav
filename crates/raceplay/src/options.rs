@@ -844,6 +844,9 @@ pub struct Loaded {
     /// `plan_ahead`).
     /// `None` from [`crate::load`]; the scene build starts one itself then.
     pub started: Option<Box<crate::Race>>,
+    /// The disc's serial (`UCES-00465`), which names the pressing; `None` where the source
+    /// carries none.
+    pub serial: Option<String>,
     /// Which title the source turned out to be.
     ///
     /// **Carried out of [`load`] because `--race` has no other way to know**,
