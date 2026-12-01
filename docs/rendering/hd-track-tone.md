@@ -2558,22 +2558,32 @@ which renderer.md's static read expects of the console, would read the decode-on
 
 **Which re-encode ours needs.** Ours decodes the scene's bytes with the sRGB curve before it downsamples, so averaging
 bytes means re-encoding with the same curve. Ours' reduction on the same dumps (frame 1 also through the real GPU chain:
-0.2251 and 0.2399, within 0.4 % of the model):
+0.2251 and 0.2399, within 0.4 % of the model). All six are Anulpha Pass; frame 1 is one race, frames 2 to 6 follow a
+Restart Race. The race clock is the HUD's; frames 5 and 6 were not recorded and are estimated from the probe times.
 
-| frame | original / scene's mean byte luma | ours sRGB vs `+0x25c` | ours 2.2 vs `+0x25c` |
-| --- | ---: | ---: | ---: |
-| 1 | +5.9 % | -4.2 % | +2.1 % |
-| 2 | -0.3 % | +1.9 % | +9.0 % |
-| 3 | -0.8 % | +2.4 % | +9.1 % |
-| 4 | -2.8 % | +4.5 % | +15.1 % |
-| 5 | -4.0 % | +5.9 % | +16.5 % |
-| 6 | -0.1 % | +1.6 % | +12.7 % |
-| mean | -0.4 % | **+2.0 %** | **+10.7 %** |
+| frame | race clock | original `+0x25c` (`+0x254`) | scene mean byte luma | ours sRGB | ours 2.2 |
+| --- | --- | --- | ---: | --- | --- |
+| 1 | 0:58.0 | 0.2357 (0.2218) | 0.2226 | 0.2258, -4.2 % | 0.2406, +2.1 % |
+| 2 | 2:50.6 | 0.2127 (0.2160) | 0.2134 | 0.2166, +1.9 % | 0.2318, +9.0 % |
+| 3 | 3:10.6 | 0.2185 (0.2158) | 0.2202 | 0.2238, +2.4 % | 0.2384, +9.1 % |
+| 4 | 7:54.2 | 0.1695 (0.1693) | 0.1743 | 0.1771, +4.5 % | 0.1952, +15.1 % |
+| 5 | about 8:10 | 0.1691 (0.1672) | 0.1762 | 0.1790, +5.9 % | 0.1969, +16.5 % |
+| 6 | past the 10:00 limit | 0.1656 (0.1672) | 0.1658 | 0.1682, +1.6 % | 0.1866, +12.7 % |
+| mean | | | | **+2.0 %** | **+10.7 %** |
 
-- Ours with sRGB sits a steady +1.5 % over the scene's mean byte luma (the linear half and quarter copies before the
-  re-encode); the 2.2 power sits 8 to 13 % over it.
-- The original's readback is one point sample per texel, and scatters from -4 to +6 % around the mean byte luma. Frame 1
-  is the high end, and on it alone the 2.2 power looks closer. A single pause cannot decide this.
+No frame was picked or dropped by its values: these are every pause that returned scene bytes, at whatever moment the
+script reached it. One earlier pause returned none (its read went through `/proc` mem) and is not in the table; its
+`+0x25c` was 0.2444 against `+0x254` 0.2223, another high reading.
+
+**Why one frame misled.** Frame 1 alone says the 2.2 power is right (+2.1 % against -4.2 %), and this page's claim was
+first judged false on it. The original takes one bilinear tap per texel down to 1x1, so its readback is a sample of the
+frame, not its mean: here it ran from 5.9 % over the scene's mean byte luma to 4.0 % under it. That scatter is as large
+as the gap between the two curves (6 to 12 %), and on frame 1 it happened to cancel the 2.2 power's excess. Judged
+against the same frame's mean byte luma, which takes the scatter out, ours with sRGB is +1.5 to +1.6 % on every frame
+and the 2.2 power +8.1 to +12.6 %.
+
+- Ours with sRGB sits that steady +1.5 % over the scene's mean byte luma because of the linear half and quarter copies
+  before the re-encode.
 - Unpaused on the grid, `+0x25c` averaged 0.213, 0.217 and 0.219 over three series of 40 to 45 reads
   (`scripts/rpcs3-hd-fe-adapted.py`), ranging 0.206 to 0.237 as the boards animate.
 
@@ -2617,5 +2627,7 @@ byte-identical.
 no encode step ([tonemap.md](../ghidra/functions/ps4-omega-eu/tonemap.md), "The shader side"), and `omega_tonemap`'s
 `fs_luma` matches it. Nothing to change.
 
-**Measured, not wired.** The original's one-tap-per-texel sizes. On five of the six frames the exact ladder tracked
-`+0x25c` worse than the scene's plain mean did, so there is no case for porting it from this data.
+**Measured, not wired.** The original's one-tap-per-texel sizes. Over the six frames the exact ladder is -0.3 to +3.7 %
+off `+0x25c` (mean +2.4 %) and ours with sRGB -4.2 to +5.9 % (mean +2.0 %): porting the taps would narrow the frame to
+frame spread and would not move the mean closer, and the mean is what the adaptation's lerp (0.025 a frame) follows. The
+sizes at other resolutions are unread (135 to 67 does not fit the halving rule read in renderer.md).

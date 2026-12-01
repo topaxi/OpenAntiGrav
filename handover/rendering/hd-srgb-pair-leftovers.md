@@ -28,6 +28,10 @@ stored bytes". The race scene's adaptation encode is wired.
    channel. Not tuned to.
 4. **The Anulpha pair's lane and floor under the craft read 2 to 4 grey over** since the adaptation encode moved (more
    glow). The original's readback on that frame's moment (GO board lit) sits high, but the term is not read.
+5. **The original's one-tap ladder is not ported, and on this data is not worth porting.** 1080p sizes: 960x540,
+   480x270, 240x135, 120x67, 60x34, 30x18, 16x10, 8x6, 4x4, 2x2, 1x1. Over six frames it would take the per-frame error
+   against `+0x25c` from -4.2..+5.9 % to -0.3..+3.7 % but the mean from +2.0 % to +2.4 %. Half a day to a day (re-read
+   the size loop of `FUN_003b4690` for other resolutions, new passes, split-screen rectangles, one verification capture).
 
 ## Next Steps
 
