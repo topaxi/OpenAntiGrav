@@ -473,8 +473,9 @@ pub struct HudArt {
     /// A per-weapon source-rectangle rewrite for a title whose pickup slot is
     /// *one* icon widget rather than a named widget per weapon, or `None`.
     ///
-    /// **2048's dialect.** `HUD_pickups.xml`'s `PickupIcon` is the one widget
-    /// every weapon draws through; the runtime rewrites its source rectangle.
+    /// **2048's dialect, and Omega's copy of it.** `HUD_pickups.xml`'s `PickupIcon` is the one
+    /// widget every weapon draws through; the runtime rewrites its source rectangle and sizes the
+    /// quad from the widget's authored `width`/`height`.
     /// Confirmed from `Hud_UpdatePickupIcon`
     /// (`docs/ghidra/functions/vita-2048-eu-v104/pickup-icon-uv-table.md`): the
     /// XML authors no per-weapon anything to select between.
@@ -486,6 +487,9 @@ pub struct HudArt {
     /// (`Repulser`/`Shuriken`, unimplemented on 2048 per
     /// `docs/gameplay/pickups.md`); every weapon 2048 grants has an entry.
     pub pickup_icon_uv: Option<[Option<[u16; 4]>; 14]>,
+    /// Whether the HUD drives 2048's other state-gated widgets off the race: `SpeedBar0`-`4`,
+    /// `ThrustBar`, `PilotAssist` and `ZoneLight0`-`9` (`oag_hud::dialect_2048::state_sprites`).
+    pub state_widgets_2048: bool,
     /// The image widget a running Shield drains: drawn cropped from the top to the fraction of
     /// its duration left, bottom edge fixed, and not at all with none up. `None` draws nothing.
     ///

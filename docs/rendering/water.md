@@ -284,9 +284,7 @@ section. The two material colours and the fog are the "layered water plane"
   sampled inside the tunnel is unchanged.** A Pulse PSP frame (`03_Track`) is identical. Two
   distant free-camera views with the visibility sets off show no depth speckle between the sea
   and the sheet just under it.
-- **From below: not measured.** No sampled frame shows the sea from underneath, and the one dump
-  recorded deep in the tunnel holds no sea PRIM. The original's cull enable on pass 1 reads on at
-  Vineta K and off at Blue Ridge; ours culls by the batch's own flag.
+- **From below: culled on Vineta K** (2026-12-01, "Pure: from below").
 
 **Photo mode** draws with the visibility sets off, which also draws the `AAdc_Water` sheets of
 section 33 (`UnderwaterB_`) and the `AAdc_WaterDark` sheets of section 55 (`WaterBackA_`) that the
@@ -300,6 +298,76 @@ and fog colour `0xedfcff`; Vineta K's world scale is `2293.69`, Blue Ridge's `35
 matrix is GE ops `0x40`/`0x41`. Unread: the code that builds the passes (the `sea` class's importer
 and submit in `BOOT.BIN`), `seareflect` (Blue Ridge, 5 nodes) and `seaweed` (Vineta K, 18 nodes),
 neither of which this engine draws.
+
+### Pure: from below
+
+2026-12-01, lane `water-from-below`. PPSSPP v1.20.4 software renderer, USA disc,
+the save `time-trial-vineta-vector-feisar-sea-straight.ppst`, the Autopilot flying the lap to get
+there, the camera tripod rewritten at `Camera_CopyTripodToView` (`0x08849970`) to look up.
+
+- **The original draws Vineta K's `sea` with back-face culling on, so its underside is culled**
+  (confidence 65). The GE list of section 15, camera above the water, has cull enable on at all 96
+  `sea` PRIMs, all four passes (heights -49.56 and -47.53). **The state is inherited**: the sea's
+  block writes neither `CULLFACEENABLE` (`0x1D`) nor the face register (`0x9B`); the enable was
+  written for the non-`sea` PRIM drawn just before it. The earlier lane's register read had it on
+  in its Vineta K frames and **off at Blue Ridge**, which fits inheritance. The face register is
+  not written before the `sea` in the list; the sea being seen from above with culling on makes
+  the culled side the downward one. The batch flag does not predict the state: Blue Ridge's four
+  sea draws carry it too. No frame of the original with the eye under the `sea` and nothing between
+  has been taken, and what a draw before the `sea` would leave in such a view is not read.
+- No GE list of sections 7, 9, 12, 14, 16, 18 or 22 holds a `sea` PRIM at all, and in the open
+  city below sea level (section 14, craft at `y` -66) the frame shows the sky.
+- **Ours drew it two-sided until this lane**: Pure's batch cull rule is unread
+  ([batch-cull.md](batch-cull.md)), so no `.vex` bit was honoured. An eye under the sea with
+  nothing between saw the four passes from below, sun streak included. Sheets and walls hid it
+  from the cameras first tried. **Now culled** on the circuits `Title::water.culled_seas` lists
+  (Vineta K), under every WATER value; Blue Ridge stays two-sided. The other solid draws of the
+  circuit stay two-sided. Tests: `vineta_ks_open_sea_is_not_drawn_from_below`
+  (`crates/game/tests/caustic_pass_ground_truth.rs`) and the culled-draw counts in
+  `crates/raceplay/tests/enhanced_water_ground_truth.rs`. At the test's camera the band above the
+  horizon reads green 133 with the sea drawn and 212 (the sky) culled. Reversed Vineta K takes the
+  same rule; the original's state there is not read.
+- **What is overhead in the tunnel is two authored sheets**, `AAdc_WaterDark` (`y` about -48,
+  sections 7 to 14) and `AAdc_Water` (about -50, sections 18 to 22), each with its caustic pass
+  (confidence 85). Ours drew both already. `enhanced` lists both textures, so its law from above
+  also shows on their underside.
+- **They, and the whole underwater world, take a second fog ours did not have** (next section).
+
+**Pulse:** no `sea` node, so the cull is Pure only. No listed water surface lies above any sample
+of any racing line on `03_Track`, `06_Track`, `14_Track` or `16_Track` (near-horizontal triangles
+only; the same test finds Vineta K's sheets in sections 7 to 13 and 18 to 22), so no Pulse water
+is seen from below in a race. Vostok Reef on the PS2 disc: checked, does not apply (`enhanced`
+tags no draw on `08_Track`; the same run tags 12 draws on `03_Track`). The PSP download is not
+held: not checkable.
+
+### Pure: the underwater fog
+
+Batches whose header byte 3 has bit `0x08` are fogged with colour `(0, 0, 0.125)` (`(0, 0, 31)`
+in 8 bits) over a linear
+ramp from 60 to 370 units, not with the circuit's `fogCube`; their caustic pass takes the same
+ramp towards black. The bit, the constants, the functions and the census:
+[underwater-fog.md](../ghidra/functions/psp-pure-usa/underwater-fog.md) (confidence 88). Only
+Vineta K carries it, on 383 of 1,335 batches: tunnel, seabed, struts and the two sheets.
+
+**Drawn** under every WATER value (it is the circuit's picture, not water's):
+`Title::water.underwater_fog`, the vertex bit `slots::SECOND_FOG`, `Scene::track_fog` as a linear
+ramp, and the shine block towards black. Test:
+`vineta_ks_tunnel_takes_the_underwater_fog`
+(`crates/game/tests/caustic_pass_ground_truth.rs`). Our linear ramp measures distance to the eye
+where the GE measures view depth, as all our fog does (`fog.wesl`).
+
+**Check against the original** (480x272, ours at the original's camera, grey mean difference over
+rows 60 to 160, before and after): looking along the tunnel at sections 9, 12 and 18, 44.7 to
+32.0, 40.4 to 26.4 and 38.5 to 29.9; section 22, which looks out of the mouth, 52.6 to 52.0; the
+four looking-up frames move by 1.7 or less (the fog starts past them). Not matched: ours has no
+seaweed (`seaweed` is not drawn), and the caustic web reads sharper than the original's.
+
+**Not read:** the batch bit `0x01`, which the same function takes as fog off (93 batches on Vineta
+K); ours fogs those with the circuit's fog.
+
+**Cross-title:** Pulse PSP and PS2 `.vex` carry the bit on no batch, so Vostok Reef has no such
+fog (checked, differs). 2048 and Omega read `.rcsmodel`, which has no such field (checked,
+differs).
 
 ### HD/Fury: `reflectplane_dc_seawater`
 
@@ -1269,7 +1337,7 @@ glint, the sky's reflection and no planar term, as Amphiseum's), drawn by our sh
 | Pulse | `06_Track` | `sea` | 10 / 1,788 | the teal sea |
 | Pulse | `14_Track` (Fort Gale) | `NewSeaTest` | 3 / 468 | the sea |
 | Pulse | `16_Track` | `water` | 1 / 75 | the river, a narrow strip: it changes, little |
-| Pure | `01_Vineta_K` | `AAdc_Water`, `AAdc_WaterDark` | 21 / 5,795 | the section 33 and 55 sheets, from a free camera |
+| Pure | `01_Vineta_K` | `AAdc_Water`, `AAdc_WaterDark` | 21 / 5,795 | the section 33 and 55 sheets, which are the tunnel's ceiling seen from below |
 | Pure | `01_Vineta_K` open sea, `07_Blue_Ridge` lake | the `sea` node's own slot, no list | 24 / 6,910 and 1 / 185 | "Pure's open sea" below |
 
 **Not listed, and why.** `SeaRock`, `Seats`, `rich_Seagull`, `WaveBuilding_*` (a substring match

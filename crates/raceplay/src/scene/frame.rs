@@ -524,7 +524,7 @@ impl Scene {
             track_fog: self
                 .zone_grade
                 .as_ref()
-                .map_or(mesh_render::TrackFog::NONE, |grade| grade.track_fog()),
+                .map_or(self.underwater_fog, |grade| grade.track_fog()),
         };
         // The visualiser's own tints - the stage's `EQ colour tint` for the bars and its
         // `EQ analogue colour tint` for the smooth slots, or `None` where the file authors

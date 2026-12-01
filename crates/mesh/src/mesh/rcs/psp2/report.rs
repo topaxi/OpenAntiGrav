@@ -27,6 +27,8 @@ pub struct Report {
     /// Material slots whose vertex programs write `1 - v` into the diffuse coordinate
     /// ([`super::uv_flip`]).
     pub flipped_v_materials: usize,
+    /// Material slots whose vertex programs read the Quake's wave ([`super::quake_lift`]).
+    pub quake_lifted_materials: usize,
     /// Vertices whose submesh's declaration named a `tangent` attribute for
     /// this stride, so [`psp2::SubMesh::tangents`] carries one - **not** a
     /// count of non-zero/well-formed tangents the way [`Self::authored_normals`]
@@ -356,6 +358,14 @@ impl Report {
                 self.flipped_v_materials
             )
         };
+        let quake = if self.quake_lifted_materials == 0 {
+            String::new()
+        } else {
+            format!(
+                "; {} material(s) lift under a Quake wave (read off their vertex programs)",
+                self.quake_lifted_materials
+            )
+        };
         let tangents = (if self.decoded_tangents == 0 {
             String::new()
         } else if self.normal_maps.submeshes == 0 {
@@ -561,7 +571,7 @@ impl Report {
         let hull_colour = self.hull_colour.describe();
         format!(
             "{} triangle(s) over {} submesh(es), {texture}, {} authored \
-             normal(s) (rest off face normals); {} unaccounted GPU pointer(s){poisoned}{placeholders}{zone_colours}{track_shapes}{scrolls}{twins}{holograms}{electricity}{bolts}{tangents}{flipped}{lightmaps}{see_through}{nodes}{gnf}{lighting_only}{alpha_product}{flat_constants}{emissive_add}{pad_bars}{tarmac}{crowd}{snow}{rock}{vertex_blend}{alpha_emissive}{lightning}{refraction}{uv_keys}{panel}{hull_colour}",
+             normal(s) (rest off face normals); {} unaccounted GPU pointer(s){poisoned}{placeholders}{zone_colours}{track_shapes}{scrolls}{twins}{holograms}{electricity}{bolts}{tangents}{flipped}{quake}{lightmaps}{see_through}{nodes}{gnf}{lighting_only}{alpha_product}{flat_constants}{emissive_add}{pad_bars}{tarmac}{crowd}{snow}{rock}{vertex_blend}{alpha_emissive}{lightning}{refraction}{uv_keys}{panel}{hull_colour}",
             self.triangles, self.submeshes, self.authored_normals, self.unpaired
         )
     }

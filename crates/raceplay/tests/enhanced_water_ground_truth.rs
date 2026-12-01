@@ -193,6 +193,22 @@ fn check_open_sea(loaded: &oag_raceplay::Loaded, image: &str, track: &str) {
     assert_eq!(open_sea_sections(&model, &blob, 3.533_293), [2]);
 }
 
+/// Whether the model's draws' cull bits are honoured, and how many solid draws carry one on the
+/// open sea and elsewhere.
+fn culling(model: &Model) -> (bool, usize, usize) {
+    let sea = model
+        .textures
+        .iter()
+        .position(|t| t.as_ref().is_some_and(|t| t.label == "sea.blob"));
+    let culled = model
+        .draws
+        .iter()
+        .chain(&model.alpha_tested_draws)
+        .filter(|draw| draw.culled);
+    let (on_sea, elsewhere): (Vec<_>, Vec<_>) = culled.partition(|draw| draw.texture == sea);
+    (model.per_batch_cull, on_sea.len(), elsewhere.len())
+}
+
 /// The glow entry of every vertex the open sea draws, as `(program, tint, rate)`.
 fn sea_vertex_entries(model: &Model) -> Vec<([f32; 2], [f32; 3], f32)> {
     let sea = model
@@ -338,7 +354,17 @@ fn vineta_k_s_two_seas_are_drawn_enhanced_and_its_open_sea_in_any_case() {
     // The listed sheets and the open sea.
     if let Some(original) = check(PURE, "VECTOR", "01_Vineta_K", track, 5795 + VINETA_SEA) {
         check_open_sea(&original, PURE, track);
+        assert_eq!(
+            culling(&original.track_model),
+            (true, 24, 0),
+            "the sea alone is culled from below: the circuit's own draws stay two-sided"
+        );
         let enhanced = load(PURE, "VECTOR", track, Water::Enhanced).expect("loaded above");
+        assert_eq!(
+            culling(&enhanced.track_model),
+            (true, 24, 0),
+            "enhanced culls the sea from below too"
+        );
         let sea = check_sea_routing(PURE, "VECTOR", track, &enhanced, &original);
         assert_eq!(
             sea, VINETA_SEA,
@@ -366,6 +392,10 @@ fn blue_ridge_s_lake_is_drawn_enhanced() {
         let enhanced = load(PURE, "VECTOR", track, Water::Enhanced).expect("loaded above");
         let sea = check_sea_routing(PURE, "VECTOR", track, &enhanced, &original);
         assert_eq!(sea, BLUE_RIDGE_SEA);
+        assert!(
+            !culling(&original.track_model).0,
+            "the original draws Blue Ridge's lake two-sided"
+        );
     }
 }
 

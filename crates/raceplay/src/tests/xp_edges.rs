@@ -1,6 +1,6 @@
 //! The race feeds the tally the in-race awards beyond the zone step, the kill and the held
-//! place: laps, the launch, a weapon pad, the player's place and the weapon hits, each from the
-//! edge the simulation already reports.
+//! place: laps, the launch, the pads, the barrel roll and air time, the player's place and the
+//! weapon hits, each from the edge the simulation already reports.
 
 use super::*;
 use crate::xp_tally::XpTally;
@@ -11,7 +11,7 @@ use oag_tables::xp::{Awards, Column};
 /// Every award these edges pay, at its own index as the value so a swapped pair reads as a
 /// wrong total.
 fn table() -> Awards {
-    let rows: String = [5, 8, 11, 12, 13, 17, 21, 22, 23, 32, 33, 44]
+    let rows: String = [4, 5, 7, 8, 11, 12, 13, 17, 21, 22, 23, 32, 33, 44, 58]
         .iter()
         .map(|i| {
             format!(r#"<Award index="{i}" name="a{i}" zone="{i}" elim="{i}" zombie="{i}" race="{i}" speed="{i}"/>"#)
@@ -81,6 +81,115 @@ fn a_pad_pickup_pays_once_the_race_is_on_and_not_on_the_grid() {
         "sanity: the pad granted again"
     );
     assert_eq!(paid(&race, 8), 1);
+}
+
+/// One speed pad entry: forgets the entry edge and ticks.
+fn enter_the_speed_pad(race: &mut Race) {
+    race.core.sim.pad_current[0] = None;
+    race.core.sim.pad_distance[0].fill(0.0);
+    race.tick(&PlayerInputs::none());
+}
+
+/// Fails if the speed pad's entry stops feeding the tally, or a craft facing back down the track
+/// starts being paid.
+#[test]
+fn a_speed_pad_pays_facing_forward_and_not_facing_back() {
+    let mut setup = setup(hulled_handling());
+    setup.mode = Mode::SingleRace;
+    setup.speedup_pads = enveloping_pad();
+    let mut race = armed(Race::start(
+        setup,
+        crate::tests::fixture_view(),
+        crate::extensions::Prepared::default(),
+    ));
+    past_the_countdown(&mut race, 2);
+    let before = paid(&race, 7);
+    enter_the_speed_pad(&mut race);
+    assert_eq!(paid(&race, 7), before + 1);
+
+    let body = &mut race.core.sim.world.ships[0].physics.body;
+    body.orientation = Quat::from_axis_angle(body.up(), core::f32::consts::PI) * body.orientation;
+    assert!(race.core.sim.facing_back(0), "sanity: turned round");
+    enter_the_speed_pad(&mut race);
+    assert_eq!(paid(&race, 7), before + 1);
+}
+
+/// A race over a floor, past the countdown.
+fn over_a_floor() -> Race {
+    let mut handling = hulled_handling();
+    handling.roll_turbotime = 0.5;
+    let mut race = armed(Race::start(
+        setup_with(
+            handling,
+            vec![upward_plane(0.0, oag_physics::Surface::Floor)],
+        ),
+        crate::tests::fixture_view(),
+        crate::extensions::Prepared::default(),
+    ));
+    past_the_countdown(&mut race, 2);
+    race
+}
+
+/// Puts the player's craft in the air `height` up, falling at `speed`. The fixture pulls
+/// nothing down, so the speed is what lands it.
+fn launch_from(race: &mut Race, height: f32, speed: f32) {
+    let ship = &mut race.core.sim.world.ships[0].physics;
+    ship.body.position.y += height;
+    ship.body.linear_velocity = Vec3::new(0.0, -speed, 0.0);
+    ship.grounded = 0.0;
+    ship.grounded_prev = 0.0;
+}
+
+/// Ticks until the craft has been in the air and is down again, then a little longer,
+/// returning the longest airborne clock seen, in seconds.
+fn until_landed(race: &mut Race) -> f32 {
+    let mut longest = 0.0_f32;
+    for _ in 0..1200 {
+        race.tick(&PlayerInputs::none());
+        let physics = &race.core.sim.world.ships[0].physics;
+        longest = longest.max(physics.time_airborne);
+        if longest > 0.0 && physics.grounded > 0.0 {
+            for _ in 0..10 {
+                race.tick(&PlayerInputs::none());
+            }
+            return longest;
+        }
+    }
+    panic!("never landed");
+}
+
+/// A completed roll landing pays `Barrel roll` once. Fails if the landing payout stops feeding
+/// the tally, or one payout pays twice.
+#[test]
+fn a_landed_barrel_roll_pays_once() {
+    let mut race = over_a_floor();
+    launch_from(&mut race, 40.0, 40.0);
+    let ship = &mut race.core.sim.world.ships[0].physics;
+    ship.roll_armed = true;
+    ship.roll_phase = 1.0;
+    ship.roll_target = 1.0;
+    until_landed(&mut race);
+    assert!(
+        race.core.sim.world.ships[0].physics.roll_payout_timer > 0.0,
+        "sanity: the payout was armed"
+    );
+    assert_eq!(paid(&race, 4), 1);
+}
+
+/// Fails if the airborne clock stops feeding the tally, or a short hop starts paying.
+#[test]
+fn a_long_flight_pays_air_time_and_a_hop_does_not() {
+    let mut race = over_a_floor();
+    launch_from(&mut race, 8.0, 40.0);
+    let hop = until_landed(&mut race);
+    assert!(hop < 1.5, "sanity: a short hop, {hop}");
+    assert_eq!(paid(&race, 58), 0);
+    // A fresh race: a flight much over three seconds is rescued before it lands.
+    let mut race = over_a_floor();
+    launch_from(&mut race, 30.0, 20.0);
+    let flight = until_landed(&mut race);
+    assert!(flight > 1.5, "sanity: a long flight, {flight}");
+    assert_eq!(paid(&race, 58), 1);
 }
 
 /// The player's best place is paid once per first reach of 1st to 3rd, and only after the

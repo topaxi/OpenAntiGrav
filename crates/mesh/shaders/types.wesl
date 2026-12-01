@@ -250,9 +250,9 @@ struct TrackFog {
     colour: vec3<f32>,
     density: f32,
     authored: f32,
-    pad0: f32,
-    pad1: f32,
-    pad2: f32,
+    linear: f32,
+    near: f32,
+    far: f32,
 };
 
 // One craft's map on the road: world to its orthographic sun view, and where

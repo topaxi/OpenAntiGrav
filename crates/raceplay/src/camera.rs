@@ -308,13 +308,18 @@ impl Race {
     /// [`Self::watch_laps`] from what it reads of the HUD assets, kept by a race stage to arm a
     /// second race of the same load (a replay watched from the end menu).
     pub fn watch_laps_by(&mut self, laps: LapArt, stored_best_ticks: Option<u32>) {
-        let LapArt { art, lines } = laps;
+        let LapArt {
+            art,
+            lines,
+            xp_travel,
+        } = laps;
         let fade_rate = art
             .pickup_fade
             .map_or(0.0, |fade| f32::from(fade.rate_percent) * 0.01);
         for slot_hud in &mut self.view.huds {
             slot_hud.pickup_fade_rate = fade_rate;
             slot_hud.incoming_enabled = art.incoming_warnings;
+            slot_hud.xp.travel = xp_travel;
         }
         for hud in &mut self.view.huds {
             hud.lap_watch = None;
@@ -1029,6 +1034,8 @@ mod tests {
 pub struct LapArt {
     art: &'static oag_title::HudArt,
     lines: bool,
+    /// How far 2048's `+N` line rises on this layout ([`oag_hud::xp_popup::travel`]).
+    xp_travel: Option<f32>,
 }
 
 #[cfg(feature = "view")]
@@ -1047,9 +1054,13 @@ impl LapArt {
                 .all(|id| cx.strings.get(id).is_some())
             })
         });
+        let xp_travel = hud
+            .context()
+            .and_then(|cx| oag_hud::xp_popup::travel(cx.layout, cx.hud_line_height));
         Self {
             art: hud.art,
             lines,
+            xp_travel,
         }
     }
 }

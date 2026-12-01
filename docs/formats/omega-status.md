@@ -324,11 +324,16 @@ with the same count.
   phantom is the ladder's order, assumed.
 - **Sway.** `ART_2048` inherits Omega's `sway` (`x_per_lean: -15`, itself HD's literal), which now acts on the 960-wide grid, so the slide on screen is twice HD's; 2048's own art records the same caveat. Unread.
 - **Sight.** The lock-on grid is simulation state: a 2048-era circuit locks in the Vita's 960x544 (the HUD's authored grid), in the view build and in `Sighting::without_view` (the `oag-server` build) alike, asserted in the ground-truth test.
-- **Not carried over from 2048's art**: `pickup_icon_uv` (the rectangles are in the Vita atlas's pixels and
-  Omega's `.gnf` is repainted) and the Pilot Assist icon, so a held weapon's icon and the assist plate draw
-  nothing in 2048 mode yet. The Zone and Time Trial roots are wired by name, not looked at.
+- **Held-pickup icon (2026-12-01).** Omega's executable carries 2048's icon table in Vita pixels and doubles it
+  onto its own repainted `HUD_2048.gnf`; the quad takes `PickupIcon`'s authored `63.75 x 64.50`
+  ([omega-pickup-table.md](../ghidra/functions/ps4-omega-eu/omega-pickup-table.md#the-2048-mode-icon-rects-2026-12-01-omega-2048-held-icon),
+  confidence 90). The grant announcement, fly, pop-in and release run 2048's code. **Ported** from 2048.
+  No original frame with a held pickup in this mode exists.
+- **Not carried over from 2048's art**: the state-gated widgets (`SpeedBar0`-`4`, the lit `ThrustBar`,
+  `ZoneLight0`-`9`, `HudArt::state_widgets_2048`) and the Pilot Assist icon, unread on Omega. The Zone and Time
+  Trial roots are wired by name, not looked at.
 - **Frame** (`--race --track Data\Environments2048\altima\track.vex --ticks 100/400`, 1920x1080, Venom): `LAP 1/4`,
-  `TOTAL`, `CURRENT`, `POS 8/8`, the `100%` shield silhouette and the thrust bar are all drawn where the
+  `TOTAL`, `CURRENT`, `POS 8/8`, the `100%` shield silhouette and the thrust bar's dim background are all drawn where the
   original has them; ours sits about 8 px right of the original's labels (not explained; a candidate is the
   shared safe-area slider's 1:1 inset).
 - **Tests**: `omega_hud_ground_truth::a_2048_era_circuit_draws_2048s_hud_and_an_hd_era_one_keeps_hds`,

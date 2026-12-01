@@ -18,13 +18,32 @@ pub struct Circuit {
     pub textures: &'static [&'static str],
 }
 
+/// The fog an underwater circuit's flagged batches take in place of the circuit's own, a linear
+/// ramp over distance to the eye (`docs/rendering/water.md`, "Pure: the underwater fog").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct UnderwaterFog {
+    /// The fog colour, in the target's own domain.
+    pub colour: [f32; 3],
+    /// Distance at which fog starts.
+    pub near: f32,
+    /// Distance at which fog is total.
+    pub far: f32,
+}
+
 /// A title's water.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Water {
     /// Whether the title's own law (`original`) draws something `off` does not.
     pub original_differs: bool,
     /// The circuits `enhanced` is drawn on; empty where it is not offered.
     pub enhanced: &'static [Circuit],
+    /// What the batches flagged for a second fog are fogged with; `None` where no batch of the
+    /// title's carries the flag.
+    pub underwater_fog: Option<UnderwaterFog>,
+    /// The circuits, by directory name, whose open sea the original draws with back-face
+    /// culling on, so it is not seen from below. The sea's passes inherit that state from the
+    /// draw before them (`docs/rendering/water.md`, "Pure: from below").
+    pub culled_seas: &'static [&'static str],
 }
 
 impl Water {
@@ -32,7 +51,18 @@ impl Water {
     pub const NONE: Self = Self {
         original_differs: false,
         enhanced: &[],
+        underwater_fog: None,
+        culled_seas: &[],
     };
+
+    /// Whether the open sea is drawn back-face culled on the circuit of `track` (a
+    /// `track.vex` entry name, either path separator).
+    #[must_use]
+    pub fn culls_sea(self, track: &str) -> bool {
+        self.culled_seas
+            .iter()
+            .any(|directory| in_directory(track, directory))
+    }
 
     /// Whether `enhanced` is offered on this title.
     #[must_use]
@@ -46,13 +76,16 @@ impl Water {
     pub fn textures_of(self, track: &str) -> Option<&'static [&'static str]> {
         self.enhanced
             .iter()
-            .find(|circuit| {
-                track
-                    .split(['\\', '/'])
-                    .any(|part| part.eq_ignore_ascii_case(circuit.directory))
-            })
+            .find(|circuit| in_directory(track, circuit.directory))
             .map(|circuit| circuit.textures)
     }
+}
+
+/// Whether `directory` is a path component of `track`, in either separator and any case.
+fn in_directory(track: &str, directory: &str) -> bool {
+    track
+        .split(['\\', '/'])
+        .any(|part| part.eq_ignore_ascii_case(directory))
 }
 
 #[cfg(test)]
@@ -65,6 +98,8 @@ mod tests {
             directory: "03_Track",
             textures: &["NewSeaTest"],
         }],
+        underwater_fog: None,
+        culled_seas: &["01_Vineta_K"],
     };
 
     #[test]
@@ -83,6 +118,13 @@ mod tests {
             None
         );
         assert_eq!(Water::NONE.textures_of("03_Track"), None);
+    }
+
+    #[test]
+    fn only_a_listed_circuits_sea_is_culled() {
+        assert!(WATER.culls_sea(r"Data\Environments\01_Vineta_K\track_reversed.vex"));
+        assert!(!WATER.culls_sea(r"Data\Environments\07_Blue_Ridge\track.vex"));
+        assert!(!Water::NONE.culls_sea("01_Vineta_K"));
     }
 
     #[test]

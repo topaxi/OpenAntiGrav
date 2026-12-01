@@ -42,6 +42,24 @@ pub struct Award {
     pub group: Option<String>,
 }
 
+impl Award {
+    /// The string id the HUD's `+N` line names this award's group by: `XPAwards_ParseAward`
+    /// (`0x81012c80`) matches `group` without regard to case against `Agility`, `Combat` and
+    /// `Speed`, and leaves any other value unnamed
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/race-hud-selection.md`, "The `+N` line").
+    #[must_use]
+    pub fn group_string_id(&self) -> Option<&'static str> {
+        let group = self.group.as_deref()?;
+        [
+            ("Agility", "AWARD_GROUP_AGILITY"),
+            ("Combat", "AWARD_GROUP_COMBAT"),
+            ("Speed", "AWARD_GROUP_SPEED"),
+        ]
+        .into_iter()
+        .find_map(|(name, id)| group.eq_ignore_ascii_case(name).then_some(id))
+    }
+}
+
 /// `XPAwards.xml`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Awards {
