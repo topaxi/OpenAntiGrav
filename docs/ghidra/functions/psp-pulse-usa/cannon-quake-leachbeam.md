@@ -3531,8 +3531,8 @@ complete field sweep, not a live read of the chase eye).
   `Quake_Impact_Rumble.xml` and `Quake_Incoming_Rumble.xml` (strings at
   `0x007a51e8`, `0x007a53a8`, `0x007a5548` in the EU `EBOOT.elf`). A player who
   remembers the craft reacting physically may be remembering HD's rumble and camera.
-  Since measured (2026-12-01): HD lifts the chase eye and the drawn hull by a per-craft field on a
-  law of its own, [quake.md](../ps3-hdfury-eu/quake.md#the-camera-and-the-drawn-hull-ride-the-wave-the-body-does-not-2026-12-01).
+  Since read and wired (2026-12-01): HD lifts every camera and the drawn hull, and gates the hit,
+  on a law of its own, [quake.md](../ps3-hdfury-eu/quake.md#the-lifts-law-2026-12-01).
 - **Pure: checked, differs (chosen, 2026-10-26, lane `pure-no-quake-lift`).** The maintainer: "in
   Pure this does not exist" ([psp-pure-usa/quake.md](../psp-pure-usa/quake.md) has no road lift,
   so a camera lift there would have nothing to follow). Pure's own camera path is **unread**, so
