@@ -168,7 +168,7 @@ bytes (leading floats, links, path and `t` range) are not decoded.
    its own table (`oag_render::ripple`); Pure's ripple is **unread** and ours draws none
    by default. The frames captured here show no obvious lift, but nobody compared them
    frame for frame. With the opt-in `graphics.quake_fx` (ours, drawn only) the
-   table's batches are lifted under HD's program.
+   table's batches are lifted under HD's program, the road at HD's amplitude and the hulls and cameras riding 1.2 times HD's lift (ours, chosen).
 2. **Pure's `ScreenFlash_Update` and its draw** (the consumer of the kind-3 numbers) are
    unread; the wash is Pulse's law, inherited. The other nine kinds are unread too, so no
    Pure detonation washes the screen.

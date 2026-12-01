@@ -248,7 +248,7 @@ fn the_simulation_does_not_notice(label: &str, mut off: race::Race, mut on: race
         if hd_height > 4.0 {
             taller = taller.max(ridden / hd_height);
             assert!(
-                (ridden - hd_height * 1.0).abs() < 0.02 * hd_height,
+                (ridden - hd_height * 1.2).abs() < 0.02 * hd_height,
                 "{label}: tick {tick}: drawn ride {ridden} against HD's {hd_height}"
             );
         }
