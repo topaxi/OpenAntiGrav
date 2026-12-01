@@ -8,6 +8,7 @@
 //! oag-unpack extract   <image> -o <dir>     extract files
 //! oag-unpack hexdump   <image> <file>       dump bytes from a file on the disc
 //! oag-unpack sniff     <image> [pattern]    magic + entropy triage
+//! oag-unpack omega-art [folder]             place an Omega package's pictures beside its unpacked folder
 //! ```
 
 use std::collections::BTreeMap;
@@ -97,6 +98,21 @@ enum Command {
         length: u64,
     },
 
+    /// Place the pictures an Omega `.pkg` keeps in its header (`pic0.png`,
+    /// `pic1.png`) at `<folder>/sce_sys/`, so the unpacked folder shows its
+    /// launcher card without the `.pkg` beside it.
+    ///
+    /// The folder is the one holding `omega-eu/` (and `omega-eu-patch/`),
+    /// usually `data/extracted/ps4`; none given, every such folder on the
+    /// search path. The package is looked for on the same search path as the
+    /// game's own (`data/images/`). Safe to run again: a file already holding
+    /// the package's bytes is left alone. The pictures are yours; they go
+    /// nowhere but into your own data folder.
+    OmegaArt {
+        /// The unpacked Omega folder (the one holding `omega-eu/`).
+        folder: Option<PathBuf>,
+    },
+
     /// Report magic bytes and entropy for each file, to triage unknown formats.
     Sniff {
         /// Disc image (`.chd` or `.iso`).
@@ -138,7 +154,44 @@ fn main() -> Result<()> {
             pattern,
             summary,
         } => sniff(&image, pattern.as_deref(), summary),
+        Command::OmegaArt { folder } => omega_art(folder),
     }
+}
+
+fn omega_art(folder: Option<PathBuf>) -> Result<()> {
+    let packages = oag_source::source::ps4_base_packages();
+    let folders = match folder {
+        Some(folder) => vec![folder],
+        None => oag_source::source::ps4_search_path()
+            .into_iter()
+            .filter(|root| oag_source::title::ps4_folder_content_id(root).is_some())
+            .collect(),
+    };
+    anyhow::ensure!(
+        !folders.is_empty(),
+        "no unpacked Omega folder found; name the one holding omega-eu/"
+    );
+    anyhow::ensure!(
+        !packages.is_empty(),
+        "no Omega base .pkg found on the search path (data/images/)"
+    );
+    for folder in folders {
+        let written = oag_source::art::write_ps4_folder_art(&folder, &packages)
+            .with_context(|| format!("placing the art in {}", folder.display()))?;
+        anyhow::ensure!(
+            !written.is_empty(),
+            "no Omega package on the search path keeps a picture for {}",
+            folder.display()
+        );
+        for (path, state) in written {
+            let state = match state {
+                oag_source::art::Written::Placed => "wrote",
+                oag_source::art::Written::Unchanged => "already there",
+            };
+            println!("{state:<13} {}", path.display());
+        }
+    }
+    Ok(())
 }
 
 fn open(path: &Path) -> Result<DiscImage> {
