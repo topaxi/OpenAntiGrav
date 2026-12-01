@@ -184,15 +184,18 @@ fn a_seats_look_back_turns_its_own_view_and_no_other() {
 fn the_look_back_hud_marks_the_craft_behind() {
     let mut race = super::local_seat_fx::local_people(2, false);
     assert!(race.core.sim.course.is_some(), "the fixture lays a course");
-    let place = |race: &mut Race, slot: usize, x: f32| {
+    let place = |race: &mut Race, slot: usize, x: f32, progress: f32| {
         let ship = &mut race.core.sim.world.ships[slot];
         ship.physics.body.position = Vec3::new(x, 0.0, 0.0);
-        ship.physics.body.orientation = oag_core::math::Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2);
-        ship.standing.progress = Some(x);
+        ship.physics.body.orientation =
+            oag_core::math::Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2);
+        ship.standing.progress = Some(progress);
     };
-    place(&mut race, 0, 100.0);
-    place(&mut race, 1, 60.0);
-    place(&mut race, 2, 140.0);
+    place(&mut race, 0, 100.0, 100.0);
+    place(&mut race, 1, 60.0, 60.0);
+    // In the look-back camera's sight but ahead on the lap (a stretch that passes under
+    // another): the lap decides, not where the camera happens to see it.
+    place(&mut race, 2, 70.0, 140.0);
     assert!(race.rear_markers_for(0).is_empty(), "looking forward");
     race.set_look_back(true);
     let markers = race.rear_markers_for(0);
