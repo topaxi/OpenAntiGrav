@@ -77,16 +77,16 @@ fn the_hd_quake_frame_is_built_from_the_track() {
 const VITA_PACKAGE: &str = "data/extracted/vita/PCSF00007";
 const OMEGA_IMAGE: &str = "data/images/omega-ps4-eu.pkg";
 
-/// 2048 and Omega lift their road by their own material files and carry the
-/// craft by their own executable's copy of HD's law (`quake.md`, "2048 and
-/// Omega"). Dropping the flag from `psp2::quake_lift` marks no road under the
-/// player; switching a title back to `QuakeHit::WaveHeight` leaves the eye and
-/// the hull under the lifted road.
+/// 2048 and Omega lift their road shapes where the material ships the wave's
+/// program, and carry the craft by their own executable's copy of HD's law
+/// (`quake.md`, "2048 and Omega"). Dropping the flag from `psp2::quake_lift`
+/// marks no road; switching a title back to `QuakeHit::WaveHeight` leaves the
+/// eye and the hull under the lifted road.
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn a_2048_quake_lifts_the_road_and_carries_the_camera_and_hull() {
     if let Some(path) = oag_testdata::exact(VITA_PACKAGE) {
-        a_lifted_road_and_a_riding_craft("2048", &path);
+        a_lifted_road_and_a_riding_craft("2048", &path, 400..800);
     }
 }
 
@@ -94,7 +94,7 @@ fn a_2048_quake_lifts_the_road_and_carries_the_camera_and_hull() {
 #[ignore = "needs a disc image in data/images/"]
 fn an_omega_quake_lifts_the_road_and_carries_the_camera_and_hull() {
     if let Some(path) = oag_testdata::image(OMEGA_IMAGE) {
-        a_lifted_road_and_a_riding_craft("Omega", &path);
+        a_lifted_road_and_a_riding_craft("Omega", &path, 100..400);
     }
 }
 
@@ -103,7 +103,13 @@ fn marked_vertices(model: &oag_mesh::mesh::Model) -> usize {
     model.vertices.iter().filter(|v| v.quake > 0.5).count()
 }
 
-fn a_lifted_road_and_a_riding_craft(title: &str, source: &std::path::Path) {
+/// `road_draws` brackets the draws the road shapes make up: every circuit material ships the
+/// program, so without the road scope nearly every draw carries `quake`.
+fn a_lifted_road_and_a_riding_craft(
+    title: &str,
+    source: &std::path::Path,
+    road_draws: std::ops::Range<usize>,
+) {
     let loaded = race::load(&race::Options {
         source: source.display().to_string(),
         mode: oag_race::Mode::SingleRace,
@@ -116,7 +122,10 @@ fn a_lifted_road_and_a_riding_craft(title: &str, source: &std::path::Path) {
         marked_vertices(&loaded.track_model),
         loaded.track_model.vertices.len()
     );
-    assert!(flagged > 0, "{title}: no track surface lifts under a Quake");
+    assert!(
+        road_draws.contains(&flagged),
+        "{title}: {flagged} of {all} draws lift under a Quake, expected the road's {road_draws:?}"
+    );
     // A craft rides on its own drawn hull; a marked hull would be lifted a
     // second time by the vertex program.
     for livery in &loaded.liveries {

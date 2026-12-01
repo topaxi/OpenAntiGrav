@@ -544,10 +544,8 @@ fn build_scanned(
         } else {
             role
         };
-        let on_track = submesh
-            .mesh
-            .and_then(|m| decoded.scene.meshes.get(m))
-            .is_some_and(|m| is_track_shape(&m.name));
+        let shape = submesh.mesh.and_then(|m| decoded.scene.meshes.get(m));
+        let on_track = shape.is_some_and(|m| is_track_shape(&m.name));
         report.track_shape_submeshes += usize::from(on_track && !place.hidden);
         let role = if on_track {
             role | crate::mesh::slots::ZONE_TRACK
@@ -828,7 +826,7 @@ fn build_scanned(
                 _ => colour,
             };
             model.vertices.push(GpuVertex {
-                quake: wave.flag(submesh.material),
+                quake: wave.flag(submesh.material, shape.map(|m| m.name.as_str())),
                 position,
                 normal,
                 colour,
