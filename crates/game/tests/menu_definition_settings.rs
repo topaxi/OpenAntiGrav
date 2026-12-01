@@ -261,33 +261,6 @@ fn the_boost_zoom_row_is_dropped_where_the_ring_cannot_be_borrowed() {
     }
 }
 
-/// The TRAIL HITS row is offered where the original never shows the trail-hit burst - Pulse and
-/// Pure, which author none, and 2048 and Omega, which author it but never fire it - and absent on
-/// HD, which plays it whatever the row holds.
-#[test]
-fn the_trail_hits_row_is_dropped_only_where_the_original_plays_the_burst() {
-    let rows = |definition: &Definition| {
-        definition
-            .pages
-            .iter()
-            .flat_map(|page| page.entries.iter())
-            .filter(|entry| entry.setting() == Some("graphics.trail_hits"))
-            .count()
-    };
-    for (title, offered) in [
-        (oag_pulse::TITLE, 1),
-        (oag_pure::TITLE, 1),
-        (oag_hd::TITLE, 0),
-        (oag_omega::TITLE, 1),
-        (oag_2048::TITLE, 1),
-    ] {
-        let mut definition = built_in();
-        assert_eq!(rows(&definition), 1, "the definition ships the row");
-        definition.drop_unavailable_trail_hits(title);
-        assert_eq!(rows(&definition), offered, "{}", title.name);
-    }
-}
-
 /// The WINGTIP CONTRAILS row is offered on the titles with no contrails of their own (Pulse,
 /// Pure) and dropped on those that lay them (HD, 2048, Omega).
 #[test]

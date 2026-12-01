@@ -1018,9 +1018,8 @@ impl RaceView {
 
     /// Whether the burst for the craft `bit` names, inside `owner`'s trail, fires this tick.
     ///
-    /// Every tick when the title plays its own burst (HD, 2048, Omega). A burst
-    /// lent to a title that authors none (`load::trail_hits`) is an enhancement of this
-    /// project's and fires every other tick, starting with the first tick inside: half HD's
+    /// Every tick when the title plays its own burst. A mod's burst on the trigger
+    /// is an enhancement of this project's and fires every other tick, starting with the first tick inside: half HD's
     /// rate still reads as a stream and keeps the stage's instances for the effects the
     /// original does draw.
     fn trail_hit_due(&mut self, owner: usize, bit: u8) -> bool {
@@ -1087,10 +1086,8 @@ impl RaceView {
             .play_carried_expendable(&effect, probe, 1.0, body.linear_velocity);
     }
 
-    /// Whether this race tests for trail hits: HD's tube (HD, 2048 and Omega), or a burst lent to
-    /// a title that authors none (`graphics.trail_hits`, see `load::trail_hits`). With the setting
-    /// off a Pulse or Pure race has neither, so the whole path is inert. 2048 and Omega keep the
-    /// test but, with the setting off, have no handle to play (`load::trail_hits::gate`).
+    /// Whether this race tests for trail hits: HD's tube (HD, 2048 and Omega), or a mod's burst
+    /// on the trigger. Without either a Pulse or Pure race leaves the whole path inert.
     fn trail_hits_on(&self) -> bool {
         self.hd_trail_active || self.handles.get(Trigger::TrailHitship).is_some()
     }

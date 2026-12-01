@@ -673,19 +673,6 @@ pub struct Graphics {
     #[serde(default)]
     pub boost_zoom: bool,
 
-    /// Play the trail-hit burst for a craft flying in a rival's engine trail on a title whose
-    /// original never shows it: Pulse and Pure, which author none and borrow Wipeout HD's, and
-    /// 2048 and Omega, which author it but never fire it and play their own
-    /// (`oag_title::Effects::trail_hits_native`). **Off by default**, and ignored on Wipeout HD,
-    /// which always plays it.
-    ///
-    /// **An enhancement of this project's, not the original's.** A borrowed effect is read off
-    /// another source that authors it, and drawn with nothing substituted when this machine has
-    /// none. Baked into the race at load, so a change applies from the next race. See
-    /// `oag_raceplay::TrailHits`.
-    #[serde(default)]
-    pub trail_hits: bool,
-
     /// Lay HD's wingtip contrails after a speed pad on a title whose original has none: Pulse and
     /// Pure. **Off by default**, and ignored on Wipeout HD, 2048 and Omega, which carry them.
     ///
@@ -759,7 +746,6 @@ impl Default for Graphics {
             pvs_culling: default_pvs_culling(),
             boost_fov_kick: default_boost_fov_kick(),
             boost_zoom: false,
-            trail_hits: false,
             wingtip_contrails: false,
             own_shield: false,
             cpu_governor: default_cpu_governor(),
@@ -1243,14 +1229,6 @@ pub fn menu_seeds(
         (
             "graphics.boost_zoom",
             text(if settings.graphics.boost_zoom {
-                "on"
-            } else {
-                "off"
-            }),
-        ),
-        (
-            "graphics.trail_hits",
-            text(if settings.graphics.trail_hits {
                 "on"
             } else {
                 "off"
