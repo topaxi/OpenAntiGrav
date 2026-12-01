@@ -191,7 +191,6 @@ impl Facts {
                 exact: "oag-game --from-png <this file>".to_string(),
                 flags: shot_meta::own_flags(std::env::args().skip(1)),
             },
-            ..Meta::default()
         };
         let png = shot_meta::encode(size.0, size.1, pixels, &meta, record.as_ref());
         std::fs::write(path, png).with_context(|| format!("writing {}", path.display()))?;
