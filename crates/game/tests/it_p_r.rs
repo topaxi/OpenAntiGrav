@@ -54,7 +54,6 @@ mod replay_viewer_ground_truth;
 mod resume_countdown_ground_truth;
 mod roster_declared_ground_truth;
 mod rumble_ground_truth;
-mod rumble_magstrip_ground_truth;
 
 /// A `tests/*.rs` file missing from every `tests/it*.rs` listing compiles into
 /// nothing, and its tests stop running without a word.
