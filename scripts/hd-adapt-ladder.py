@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Candidate reductions of a dumped HD scene target, against the original's own adaptation readback.
 
-    uv run --with numpy python3 scripts/hd-adapt-ladder.py OUT STEM
+    uv run --with numpy python3 scripts/hd-adapt-ladder.py OUT STEM [BIAS]
 
 Reads `OUT/STEM-scene.bin` and `STEM-probe.json` (`scripts/rpcs3-hd-adapt-probe.py`). Prints two tables against
 `FunkLayer + 0x25c`:
@@ -13,7 +13,10 @@ Reads `OUT/STEM-scene.bin` and `STEM-probe.json` (`scripts/rpcs3-hd-adapt-probe.
   step that re-encodes, coverage-weighted means) with the sRGB curve and with the 2.2 power, and the scene's own
   mean byte luma.
 
-`docs/rendering/hd-track-tone.md`, "The adaptation averages the stored bytes".
+`BIAS` is the original ladder's rounding, `floor(255 v + BIAS)` at every level (default 0.5, nearest).
+
+`docs/rendering/hd-track-tone.md`, "The adaptation averages the stored bytes", and
+`docs/ghidra/functions/ps3-hdfury-eu/front-end-model-lighting.md`, "The adaptation on the front end's own scene".
 """
 
 import json
@@ -58,13 +61,13 @@ def tap(src, width, height):
     return top * (1 - fy) + bottom * fy
 
 
-def original_ladder(rgba, fetch, store):
+def original_ladder(rgba, fetch, store, bias=0.5):
     level = rgba
     for width, height in SIZES:
         read = np.concatenate([fetch(level[..., :3]), level[..., 3:]], axis=-1)
         out = tap(read, width, height)
         out = np.concatenate([store(out[..., :3]), out[..., 3:]], axis=-1)
-        level = np.floor(np.clip(out, 0, 1) * 255 + 0.5) / 255
+        level = np.floor(np.clip(out, 0, 1) * 255 + bias) / 255
     return level[0, 0]
 
 
@@ -88,6 +91,7 @@ def our_ladder(quarter, encode):
 
 def main():
     directory, stem = Path(sys.argv[1]), sys.argv[2]
+    bias = float(sys.argv[3]) if len(sys.argv) > 3 else 0.5
     raw = np.frombuffer((directory / f"{stem}-scene.bin").read_bytes(), dtype=np.uint8)
     raw = raw.reshape(1080, 2048, 4)[:, :1920]
     byte = raw[..., 1:4].astype(np.float64) / 255.0
@@ -95,6 +99,8 @@ def main():
     probe = json.loads((directory / f"{stem}-probe.json").read_text())["at_pause"]
     original = probe["luma_25c"]
     mean = float(byte.reshape(-1, 3).mean(0) @ LUMA)
+    if mean == 0.0:
+        sys.exit("%s: the scene is all black: the pause fell between the clear and the draws, retake it" % stem)
     print("original +0x240 bytes %s, +0x25c %.5f, +0x254 %.5f" % (
         [round(v * 255, 2) for v in probe["mean_240"]], original, probe["adapted_254"]))
     print("scene mean byte luma %.5f (original %+.2f %% over it)" % (mean, 100 * (original / mean - 1)))
@@ -106,7 +112,7 @@ def main():
         ("decode on fetch, sRGB write", decode, encode_srgb),
         ("decode on fetch, 2.2 write", decode, encode_power),
     ):
-        texel = original_ladder(rgba, fetch, store)
+        texel = original_ladder(rgba, fetch, store, bias)
         luma = float(texel[:3] @ LUMA)
         print("  %-30s bytes %s alpha %d luma %.5f %+.2f %%" % (
             name, [int(round(v * 255)) for v in texel[:3]], round(texel[3] * 255), luma, 100 * (luma / original - 1)))

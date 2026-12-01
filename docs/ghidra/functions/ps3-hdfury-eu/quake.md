@@ -134,7 +134,8 @@ frames read at the HUD clock, the wave leaving a craft that stands on the grid.
   road, as bright, at the same speed; HD's own `ParticleSystem_EmitLine` is not read, so the law is
   not a measurement of HD. No confidence score.
 - **The road** - `GpuVertex::quake`, `Scene::quake` and `crates/mesh/shaders/quake.wesl`: the
-  program above, for the surfaces of materials that ship a `StaticQuake` row, fed the two edge
+  program above, for the surfaces of materials that ship a `StaticQuake` row (2048 and Omega:
+  road shapes only, "2048 and Omega"), fed the two edge
   points the particle wave already rides, the track's up there, `oag_render::ripple::amplitude(age)`
   and `A.w = 60`. Ground truth: `crates/mesh/tests/hd_quake_lift.rs` (the GPU against the
   program's own arithmetic, one marked and one unmarked triangle, amplitude zero the identity) and
@@ -142,7 +143,7 @@ frames read at the HUD clock, the wave leaving a craft that stands on the grid.
   none of Pulse's).
 - **Pulse, Pure and the PS2 are pixel-identical** to `9d95d3936` with a Quake in flight (AE `0` at
   six, four and two ticks), and HD with no wave is too: nothing but a `StaticQuake` material
-  carries the flag.
+  carried the flag then.
 
 ## Open
 
@@ -309,21 +310,68 @@ tick (90 for the hit and the sink):
 - **The drawn hull under a rival's hit.**
 - **Why the hull is not drawn at the top of the lift.**
 
+## 2048 and Omega (2026-12-01)
+
+Lane `quake-2048-omega`. Read statically with headless Ghidra over
+`/2048/eboot-vita-2048-eu-v104.elf` and `/omega/eboot-ps4-omega-eu.bin`; neither was run. Nothing
+renamed.
+
+### The lift's law is HD's on both
+
+| What | 2048 | Omega |
+| --- | --- | --- |
+| The raw height, `amp - amp * (d / 50)^2` for `d < 50` between the line's ends | `0x812934f2` (wrapped by `0x81293950`) | `0x0171cb00` (`50.0` at `0x018056d4`, `0.02` at `0x018056e8`) |
+| `y = clamp(y + raw, 0, amp)` for a nonzero raw; `offset = normalize(up) * y`; then `y = clamp(y - 30 * dt, 0, amp)` for a nonzero `y` | per craft, `y` at `+0x60b4`, offset at `+0x6060` (`0x811c1246`..`0x811c1342`, `0x811c1e70`) | `y` at `+0x7204`, offset at `+0x71b0` (`0x012ec0d9`..`0x012ec27c`; `-30.0` at `0x01801790`) |
+| `y > 0.1`, the craft not the shooter, a running Shield clearing the latch | `0x811c13bc`..`0x811c1408` | `0x012ec330`..`0x012ec38e` (`0.1` at `0x0180179c`) |
+| The offset added to the translation of the craft's matrix | `0x811c15a4`..`0x811c15d4` | `0x012ec90b` |
+| The offset added to camera rig points | **not read** | `0x012f42d0` (two points, `+0x7130`/`+0x7140`) and `0x012f35d0` (`+0x7120`) |
+
+Confidence **85** for the law and the gate on both (static, instruction level, the same constants
+and order as HD's measured one). The matrix: **75** (the craft's own 4x4 at its start on 2048;
+not confirmed live to be the drawn one). Omega's rig points: **65**, read as the external rigs'
+eye and look-at by their shape and HD's. 2048's camera ride is **inherited from Omega**.
+
+### The road program and which chunks lift
+
+- Both titles' `.rcsmaterial` files ship the vertex program: 465 of the 693 in 2048's
+  `data.psarc` and 1,097 of the 2,993 in Omega's `data00.psarc` name `quakePointA`; billboard,
+  weapon and sky materials among those that do not. 2048 registers `wo.VBE.StaticQuake` as a
+  vertex class at `0x812020d8`.
+- The uniforms are HD's: `0x81032b92` writes the two edge points, `60.0` into `A.w`, the amplitude
+  into `B.w` and `B - A` with its length (confidence 80). The program's **arithmetic is not
+  decoded** on either, so `quake.wesl` runs HD's: **inherited from HD**, no confidence.
+- **Which chunks each original draws as `StaticQuake` is unread**, as on HD. The material alone
+  does not select it here: every material of a 2048 circuit ships the program (2,817 of 2,817
+  draws on Altima), the ground under the road included. Lifting by material alone raised
+  `rift_grass_d_01`, a sheet about 3.7 units under the road with edges over 100 units long,
+  through the road in front of the craft.
+- So ours lifts only a **road shape**: Maya's `tracksurface:` namespace, or a name containing
+  `wohdtrack` (the road and the pads on it). **Chosen, not measured**
+  (`oag_mesh`'s `psp2::quake_lift`). Altima: 562 of 2,817 draws; Omega's default circuit: 197 of
+  4,720. Over every race circuit of both that loads (both directions; Zone circuits included), at
+  least 80 % of the AI line's samples have a lifting vertex within 25 units (Omega's `park`, the
+  lowest; most are 98 to 100 %).
+
+### What ours draws, and the check
+
+Ground truth
+[`quake_orientation_ground_truth.rs`](../../../../crates/raceplay/tests/quake_orientation_ground_truth.rs):
+on 2048's and Omega's default circuits, over every tick of a wave from 150 units back, the eye
+stays at least `1.49` and the hull's origin at least `0.86` above the lifted road in the far,
+close and internal views, and the road's lifting draw count stays in the road's range. With the
+lift law at Pulse's (the road lifted) the same test reads the eye `-3.5` and the hull `-6.5` to `-6.7`.
+Headless frames of that wave show the road and the camera rising together on both.
+
+**Ours differs:** scenery beside the road does not move (HD's original leans walls and pipes), so
+the raised camera sees overhead structure it passes near. The fire is not 2048's or Omega's own
+treatment: neither lists `WO_QUAKE` in `Effects::extents`.
+
 ## Cross-title
 
-- **Omega: checked, applies, not wired.** `eboot.bin` names `quakePointA`, `quakePointB`,
-  `quakeOffset` and `quakeTrackUpNormal` (`0x0182a592..0x0182a5b6`) and `WO_QUAKE.POB`
-  (`0x01816d1c`); `data00.psarc` ships `Data/particles/WO_QUAKE.pob` (5.6 MB, a different file) and
-  `quake_shockwaves_512x512_ALPHA*.gnf`. Its materials are PS4 shaders `ps3-microcode.py` cannot read
-  and no PS4 emulator is in the toolchain, so the program itself is **not checkable**; `oag-omega`
-  lists no `Effects::extents`.
-- **2048: checked, applies, not wired.** The Vita executable names `wo.VBE.StaticQuake` 547 times
-  (one per material variant), the same vertex class under another prefix.
-- **The ride on Omega and 2048: checked, applies, not wired** (2026-12-01). Both originals ship
-  the lifting vertex program (the two bullets above), but ours lifts neither road: only the PS3
-  builder (`oag_mesh::mesh::rcs`) fills `material_quake`, and `rcs/psp2.rs` writes `quake: 0.0`.
-  A temporary print in `material_setup` fired for HD (99 of Talon's Junction's 442 materials
-  flagged) and never for a 2048 or an Omega race. Their per-craft law is **unread** in either
-  executable. Both stay on Pulse's law: a riding hull over a flat road would be a hop.
+- **Omega and 2048: ported** (the law, the road flag): "2048 and Omega" above.
+- **Omega's fire**: `eboot.bin` names `WO_QUAKE.POB` (`0x01816d1c`); `data00.psarc` ships
+  `Data/particles/WO_QUAKE.pob` (5.6 MB, a different file from HD's) and
+  `quake_shockwaves_512x512_ALPHA*.gnf`. `oag-omega` and `oag-2048` list no `Effects::extents`:
+  **checked, applies, not wired**.
 - **Pulse and Pure**: unchanged; Pulse moves its road on the CPU
   (`oag_render::ripple`), Pure has no road lift.

@@ -143,6 +143,8 @@ fn no_other_title_draws_these() {
         ..Readout::blank()
     };
     assert!(names(&layout, &loud, oag_pulse::hud::ART).is_empty());
+    // Omega's 2048 mode draws the held icon but its state-gated widgets are unread.
+    assert!(names(&layout, &loud, oag_omega::hud::ART_2048).is_empty());
 }
 
 const ZONE_SCORE: &str = r#"

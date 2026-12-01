@@ -125,7 +125,7 @@ is a cold boot, so the claim "the HD and Fury Campaigns draw neither" is 75, not
 `oag_hud::draw::text_for` draws `RaceXPTxt` (and `RaceXP`, `AwardXP`) only with it and never draws `ObjectiveTxt`.
 Tests: `crates/hud/src/campaign_event_tests.rs` (fixture), `crates/raceplay/src/tests/campaign_event.rs`
 (`Setup` to readout), `crates/raceplay/tests/vita_2048_hud_event_ground_truth.rs` (the disc's own
-`Arcade_HUD.xml`, an event against the DLC's Vineta K). The XP **value** is the running `XpTally::total` as a plain integer (`"%d"`, `Readout::race_xp`, armed per event by `arm_event_xp`, also on the `--race --screenshot` path), so `2048 - Event 1` shows `XP 0` as the original's frame does and `XP 40` once the tally has paid (a `--autopilot` run holding first). Tests: `crates/hud/src/campaign_event_tests.rs` (`the_xp_value_is_the_running_tally`) and `crates/raceplay/src/tests/xp_feed.rs` (`a_kill_raises_the_readouts_xp_by_the_authored_amount`, the award read from the parsed XML). Outside an event (no tally armed) `RaceXP` draws nothing and the caption is gated as before. Zone events' layout (`Zone_HUD_HD.xml`) authors no `RaceXPTxt`, so none shows there. The `+N` `AwardXP` popup (`"%s +%d"`) is still not drawn.
+`Arcade_HUD.xml`, an event against the DLC's Vineta K). The XP **value** is the running `XpTally::total` as a plain integer (`"%d"`, `Readout::race_xp`, armed per event by `arm_event_xp`, also on the `--race --screenshot` path), so `2048 - Event 1` shows `XP 0` as the original's frame does and `XP 40` once the tally has paid (a `--autopilot` run holding first). Tests: `crates/hud/src/campaign_event_tests.rs` (`the_xp_value_is_the_running_tally`) and `crates/raceplay/src/tests/xp_feed.rs` (`a_kill_raises_the_readouts_xp_by_the_authored_amount`, the award read from the parsed XML). Outside an event (no tally armed) `RaceXP` draws nothing and the caption is gated as before. Zone events' layout (`Zone_HUD_HD.xml`) authors no `RaceXPTxt`, so none shows there. The `+N` `AwardXP` line is drawn since 2026-12-01 ("The `+N` line", below), and the value then prints the tally as of the last line to arrive.
 
 ### Omega: checked, differs
 
@@ -138,6 +138,72 @@ outright (`0x012bb8a7`, no event test) and no direct code reference to `RaceXPTx
 Nothing to hide on Omega, nothing wired:
 `crates/raceplay/tests/omega_hud_ground_truth.rs::omega_plays_no_xp_or_objective_line` pins it and an Omega
 headless still shows the HD hexagon HUD with neither line.
+
+## The `+N` line (2026-12-01, `2048-profile-xp`)
+
+Ghidra `/2048/eboot-vita-2048-eu-v104.elf`, headless decompile and disassembly (read only), no live
+run: confidence 75 for the queue and the motion, 70 for the end point (below). The original's own
+frame of it is `data/reference/2048-hud/35-w-2.png` (Queens Mall): `XP 20` with `AGILITY +10`
+under it, partway through its rise.
+
+| Address | Name | Conf |
+| --- | --- | ---: |
+| `0x8119451c` | `Hud_UpdateXpLines` | 78 |
+| `0x81196280` | `Hud_QueueXpLine` | 75 |
+| `0x812b3a3c` | `GameMode_AddRaceXp` | 75 |
+| `0x81012c80` | `XPAwards_ParseAward` | 80 |
+
+**Where a line comes from.** `GameMode_AddRaceXp(event, xp, group)` (`0x812b3a3c`, called by
+`Profile_AwardXP` for the award and again for the chain bonus) adds `xp` to the event's `+0x1e8`
+tally and, when the event has a HUD (`+0x2b258` off the object at `+4`), calls
+`Hud_QueueXpLine(hud, xp, group)` (`0x81196280`; `FUN_81196280` has this one caller). So the
+chain bonus is a line of its own (`CHAIN BONUS +10`), queued after the award that completed it.
+`group` is the award row's string id: `XPAwards_ParseAward` (`0x81012c80`) compares the XML's
+`group` attribute without regard to case with `Agility`, `Combat` and `Speed` and stores
+`AWARD_GROUP_AGILITY`/`_COMBAT`/`_SPEED` (the disc's rows write them lower case: 17 agility, 27
+combat, 21 speed); the chain bonus passes the literal `AWARD_GROUP_CHAIN`. `Hud_QueueXpLine`
+localises it and keeps the text.
+
+**The queue.** Eight entries of `0x88` bytes from `hud+0x274` (text, `+0x80` value, `+0x84` taken),
+read index `hud+0x270`. A push shows `AwardXP` (`+0x30 | 4`), puts its `y` back at the start
+(`hud+0x24c` into `hud+0x248`) and then writes the read entry if free, **else the next one only**,
+else nothing: a third award while two wait is never shown (the tally still counts it).
+
+**The motion**, `Hud_UpdateXpLines`, per frame of `dt` seconds:
+
+- `RaceXP` prints `"%d"` of `hud+0x254`, **not** the event's live tally.
+- `AwardXP` prints `"%s +%d"` of the read entry while shown, and its `y` is
+  `max(y - 50 dt, end)`.
+- `end` is `RaceXP`'s `y` plus half its height, written at bind time (`hud+0x250`); the start is
+  `AwardXP`'s authored `y` (`hud+0x24c`).
+- Once `y <= end + 0.25 (start - end)` the swell is armed (its phase restarts at 0 only if it was
+  not running).
+- On `y <= end`: `hud+0x254 = event+0x1e8`, the entry is freed, the index advances mod 8, and
+  either the next entry restarts from `start` or `AwardXP` is hidden.
+- The swell: phase `+= 6 dt` up to `pi/2`, `10 dt` after it, running while `<= pi`; `RaceXP`'s two
+  scales are `(1 + sin(phase)) * base` (base `hud+0x258`, its authored scale), and `base` again
+  once it ends. `SceLibm` NID `0x4A496BC0` is `_FSin` (Vita3K's `nids.inc`), and the call passes
+  quadrant 0, so it is the sine.
+
+**Ours.** `oag_hud::xp_popup` is the queue and motion; `XpTally` keeps the last eight lines it paid
+(`lines_since`) and `SlotHud` feeds the primary slot's popup each tick, with the rise taken from the
+loaded layout (`xp_popup::travel`, set by `Race::watch_laps`): `AwardXP.y - RaceXP.y -
+line_height * scale / 2`. **The height in that formula is read as the text's own**: the widget's
+height virtual (`+0x54`) was not decompiled, which is why the end point scores 70. On 2048's
+`HUD_award_xp.xml` (`RaceXP` y 10, `AwardXP` y 45) a line is up for 29 ticks. `RaceXP` prints the
+tally as of the last arrival; a layout with no such pair keeps the live tally. Tests:
+`crates/hud/src/xp_popup/tests.rs`, `crates/raceplay/src/xp_tally/tests.rs`
+(`each_payment_queues_a_line_and_the_chain_bonus_its_own`) and the disc's own layout and strings
+in `crates/raceplay/tests/vita_2048_hud_event_ground_truth.rs`
+(`a_paid_award_raises_the_authored_plus_line`, a check run by
+`a_campaign_event_draws_xp_and_no_objective`). `Finished Nth` and the completion awards queue
+lines at our finish too, where our own end-of-race screens cover them.
+
+**Omega: checked, applies, not wired.** `FUN_012bba20` is the same updater: `"%s +%d"` out of
+entries `0x88` apart with the index kept below 8, and the same constants (rise `-50` at
+`0x01801164`, `0.25` at `0x01801168`, swell rates `10` and `6` at `0x0180e090`, `pi/2`, `pi`, `1.0`),
+with `_FSin`. Its push function was not traced. Nothing of ours draws it there: none of the
+layouts an Omega race reads authors `RaceXP` or `AwardXP` ("Omega: checked, differs" above).
 
 ## The race managers, and which layout each loads (2026-10-26, `2048-dlc-hud`)
 

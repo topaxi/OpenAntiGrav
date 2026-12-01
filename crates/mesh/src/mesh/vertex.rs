@@ -139,10 +139,11 @@ pub struct GpuVertex {
     /// reads it only when the scene's `Fog::wet` is above zero, which is Pulse
     /// with the weather setting at `enhanced`, so no other draw looks at it.
     pub texcoord2: [f32; 2],
-    /// `1.0` where this surface's material ships a `StaticQuake` vertex
-    /// program, so the Quake's travelling displacement reaches it
-    /// (`mesh.wesl`'s `quake::lifted`), and `0.0` everywhere else, which is every
-    /// vertex of every other title.
+    /// `1.0` where the Quake's travelling displacement reaches this surface
+    /// (`mesh.wesl`'s `quake::lifted`), and `0.0` everywhere else. HD marks the
+    /// materials shipping a `StaticQuake` vertex program; 2048 and Omega mark
+    /// only the road shapes of the materials that ship it
+    /// (`rcs::psp2::quake_lift`). Every vertex of every other title is `0.0`.
     ///
     /// **Per material, read off the disc**: Wipeout HD builds a `Static` and a
     /// `StaticQuake` permutation of the vertex program for the materials the
@@ -346,6 +347,12 @@ pub mod slots {
     /// decodes it; see `mesh_render::Zone` for the two publications.
     pub const ZONE_TRACK: u32 = 1 << 9;
 
+    /// A vertex of a `.vex` batch that takes the scene's second fog
+    /// ([`crate::mesh_render::Scene::track_fog`]) in place of the circuit's:
+    /// `oag_vex::vex::Batch::takes_second_fog`. The bit is [`ZONE_TRACK`]'s, which no
+    /// `.vex` vertex otherwise carries; `fog.wesl` picks the fog by it.
+    pub const SECOND_FOG: u32 = ZONE_TRACK;
+
     /// This material's resolved fragment program is the glass family's
     /// facing-ramp combine - `mesh::rcs::glass_sheen`'s own fact-based
     /// classifier, matched once at load. Where this is set, `albedo` is the
@@ -537,6 +544,19 @@ pub mod slots {
     /// The mask covering every role bit - the bits below [`MATERIAL_SHIFT`] plus
     /// [`LIT_ALPHA`], with the index excluded.
     pub const ROLE_MASK: u32 = ((1 << MATERIAL_SHIFT) - 1) | LIT_ALPHA;
+
+    /// The word every vertex of a `.vex` batch starts with.
+    #[must_use]
+    pub fn batch(batch: &oag_vex::vex::Batch) -> u32 {
+        let mut word = DEFAULT;
+        if batch.pass_mask & crate::mesh::glow::STAMP_BITS != 0 {
+            word |= GLOW_BATCH;
+        }
+        if batch.takes_second_fog() {
+            word |= SECOND_FOG;
+        }
+        word
+    }
 
     /// This material's [`Model::emissive`](super::Model::emissive) index plus
     /// one, or `0` where it has no entry.

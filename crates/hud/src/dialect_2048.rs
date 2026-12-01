@@ -202,7 +202,8 @@ const PICKUP_BLINK_HZ: f32 = 8.0;
 
 /// The grant's look beyond its position, on the sprites [`pickup_sprites_uv_rewrite`] returned
 /// (`docs/ghidra/functions/vita-2048-eu-v104/pickup-icon-uv-table.md`, "The grant announcement"):
-/// the icon is `uv w x h` scaled by [`Readout::pickup_pop`] about its centre, and the frame wears
+/// the icon is its authored `width` x `height` scaled by [`Readout::pickup_pop`] about its centre
+/// (2048's table `w x h` equals them; Omega's UV rect is twice its quad), and the frame wears
 /// [`PICKUP_FRAME_TINT`], blinking [`PICKUP_FRAME_BLINK`] after arrival. The arrival time is read
 /// off [`Readout::pickup_fly`] (the fly runs at 1800 px a second), so the blink phase is
 /// quantised to the frame the icon lands on, at most one tick off the original's counter.
@@ -215,8 +216,11 @@ pub(super) fn grant_look(sprites: &mut [Sprite], layout: &Layout, readout: &Read
                         sprite.rect[0] + sprite.rect[2] * 0.5,
                         sprite.rect[1] + sprite.rect[3] * 0.5,
                     ];
-                    sprite.rect[2] = sprite.uv[2] * wide;
-                    sprite.rect[3] = sprite.uv[3] * high;
+                    let authored = layout
+                        .sprite(PICKUP_ICON_2048)
+                        .map_or([0.0; 4], |icon| icon.rect);
+                    sprite.rect[2] = authored[2] * wide;
+                    sprite.rect[3] = authored[3] * high;
                     sprite.rect[0] = centre[0] - sprite.rect[2] * 0.5;
                     sprite.rect[1] = centre[1] - sprite.rect[3] * 0.5;
                 }
@@ -380,7 +384,7 @@ pub(super) fn state_sprites(
     art: &oag_title::HudArt,
     readout: &Readout,
 ) -> Vec<Sprite> {
-    if art.pickup_icon_uv.is_none() {
+    if !art.state_widgets_2048 {
         return Vec::new();
     }
     let mut out = Vec::new();

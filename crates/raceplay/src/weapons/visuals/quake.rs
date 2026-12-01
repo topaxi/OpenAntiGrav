@@ -107,7 +107,7 @@ impl RaceView {
         let Some(course) = core.sim.course.as_deref() else {
             return;
         };
-        // HD's road and fire sit on the line its craft's rise is measured from,
+        // The road and fire sit on the line a riding craft's rise is measured from,
         // the launch lead ahead of the wave (`oag_title::weapons::QuakeHit::WaveRise`).
         let along = if core.sim.quake_hit.rides_wave() {
             (wave.progress + wave.direction * oag_weapons::projectile::quake::LAUNCH_LEAD)
@@ -134,8 +134,8 @@ impl RaceView {
             .try_normalize()
             .unwrap_or(Vec3::Y);
         // The road itself: lifted wherever a surface carries
-        // `GpuVertex::quake`, which is where the disc ships a `StaticQuake`
-        // program, so only Wipeout HD's (`Race::quake_wave`).
+        // `GpuVertex::quake`, which is where the disc ships a program reading the
+        // wave: HD's, 2048's and Omega's (`Race::quake_wave`).
         self.quake_surface = Some(surface_wave(left, right, track_up, wave.age));
         let scale = (right - left).length() / 50.0;
         // The frame's `X` runs edge to edge: `Quake_Update`'s basis starts

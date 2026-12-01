@@ -238,6 +238,8 @@ pub const TITLE: &Title = &Title {
     water: oag_title::water::Water {
         original_differs: true,
         enhanced: &[],
+        underwater_fog: None,
+        culled_seas: &[],
     },
     // Measured, confidence 84: any non-zero small byte is full on (`docs/gameplay/rumble.md`).
     rumble: oag_title::rumble::Rumble::Patterns(

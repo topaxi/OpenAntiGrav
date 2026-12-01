@@ -54,8 +54,13 @@ fn options(source: &Path) -> oag_raceplay::Options {
 /// the two widgets at all.
 fn first_frame(loaded: oag_raceplay::Loaded) -> (Vec<String>, bool, bool) {
     let race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+    frame_of(&race, &loaded.hud)
+}
+
+/// [`first_frame`] of a race already started, as it stands now.
+fn frame_of(race: &oag_raceplay::Race, hud: &oag_hud::Assets) -> (Vec<String>, bool, bool) {
     let readout = race.readout();
-    let context = loaded.hud.context().expect("the layout parses");
+    let context = hud.context().expect("the layout parses");
     let authored = (
         context.layout.label("RaceXPTxt").is_some(),
         context.layout.label("ObjectiveTxt").is_some(),
@@ -72,7 +77,8 @@ fn first_frame(loaded: oag_raceplay::Loaded) -> (Vec<String>, bool, bool) {
 }
 
 /// `2048 - Event 1` authors a pass objective and no `m_options`: the original draws `XP` and no
-/// `OBJECTIVE`, and so do we, because `load_event` says an event exists.
+/// `OBJECTIVE`, and so do we, because `load_event` says an event exists. The same load serves
+/// [`a_paid_award_raises_the_authored_plus_line`].
 #[test]
 #[ignore = "needs the extracted package under data/extracted/vita/"]
 fn a_campaign_event_draws_xp_and_no_objective() {
@@ -80,13 +86,20 @@ fn a_campaign_event_draws_xp_and_no_objective() {
     let loaded = oag_raceplay::load_event(&options(&source), "2048 - Event 1").expect("it loads");
     assert!(loaded.campaign_2048_event.is_some());
     assert!(loaded.view.campaign_event);
-    let (text, xp_authored, objective_authored) = first_frame(loaded);
+    let progress = loaded
+        .campaign_2048_event
+        .clone()
+        .expect("the event carries progress");
+    let hud = loaded.hud;
+    let race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+    let (text, xp_authored, objective_authored) = frame_of(&race, &hud);
     assert!(xp_authored && objective_authored, "the layout authors both");
     assert!(text.iter().any(|text| text == "XP"), "{text:?}");
     assert!(
         !text.iter().any(|text| text.contains("OBJECTIVE")),
         "{text:?}"
     );
+    a_paid_award_raises_the_authored_plus_line(race, &hud, &progress);
 }
 
 /// The DLC's Vineta K raced as the HD Campaign's Race is: no event object. Neither line draws,
@@ -465,4 +478,54 @@ fn a_grant_flies_the_missile_icon_to_the_slot_and_widens_the_frame(
     let (_, (icon, frame)) = flight.last().expect("it settled");
     assert_eq!(icon[..2], [101.5, 404.5], "the slot");
     assert_eq!(frame.expect("the frame stays")[2..], [110.0, 95.0]);
+}
+
+/// A paid award raises the disc's own `+N` line: the group's localised name and the value under
+/// `XP`, which rises toward it while `XP` still prints the tally of before, and takes the tally
+/// when the line arrives. Fails if the tally stops queueing lines, `Race` stops advancing them,
+/// the layout's travel is not handed over by `watch_laps`, or `AwardXP` stops drawing. Runs on
+/// the load [`a_campaign_event_draws_xp_and_no_objective`] already made.
+fn a_paid_award_raises_the_authored_plus_line(
+    mut race: oag_raceplay::Race,
+    hud: &oag_hud::Assets,
+    progress: &oag_raceplay::Campaign2048Progress,
+) {
+    race.watch_laps(hud, None);
+    race.core.sim.arm_event_xp(progress);
+    let context = hud.context().expect("the layout parses");
+    let drawn = |race: &oag_raceplay::Race| -> Vec<(String, f32)> {
+        oag_hud::draw_list(&context, &race.readout())
+            .hud_text
+            .iter()
+            .filter_map(|draw| match draw.unstretched() {
+                Draw::Text { text, y, .. } => Some((text.clone(), *y)),
+                _ => None,
+            })
+            .collect()
+    };
+    let line = |race: &oag_raceplay::Race| {
+        drawn(race)
+            .into_iter()
+            .find(|(text, _)| text.ends_with(" +30"))
+    };
+    let tick = |race: &mut oag_raceplay::Race, count: u32| {
+        for _ in 0..count {
+            race.tick(&oag_gameplay::PlayerInputs::none());
+        }
+    };
+
+    tick(&mut race, 2);
+    assert_eq!(line(&race), None, "nothing paid yet");
+    // Perfect lap, 30 in the race column, `group="agility"`.
+    race.core.sim.xp_tally_mut().expect("armed").award(5);
+    tick(&mut race, 2);
+    let (text, early) = line(&race).expect("the line is up");
+    assert_eq!(text, "AGILITY +30");
+    assert!(drawn(&race).iter().any(|(text, _)| text == "0"), "XP waits");
+    tick(&mut race, 8);
+    let (_, later) = line(&race).expect("still rising");
+    assert!(later < early, "it rises: {early} then {later}");
+    tick(&mut race, 60);
+    assert_eq!(line(&race), None, "it arrived");
+    assert!(drawn(&race).iter().any(|(text, _)| text == "30"), "XP 30");
 }

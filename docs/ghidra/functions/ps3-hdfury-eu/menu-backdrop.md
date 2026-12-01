@@ -620,6 +620,11 @@ mode 11's mip chain, which needs morph paths to draw at all. RPCS3's `sampleText
 
 ## The final composite adapts
 
+**At 1920x1080 the field is the race's scene target** (colour offset `0x01920000`, pitch `0x2000`), and `Team Selection`
+draws its craft into that field before the first downsample
+([front-end-model-lighting.md](front-end-model-lighting.md), "The adaptation on the front end's own scene",
+2026-12-01).
+
 The menu's draw 25 is the race's resolve, `FunkLayer`'s chain run by the same every-frame present path
 ([renderer.md](renderer.md), "The exposure is read"), and its constants move with the picture:
 
