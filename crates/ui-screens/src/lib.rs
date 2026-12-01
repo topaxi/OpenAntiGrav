@@ -13,6 +13,7 @@ pub mod campaign;
 pub mod endrace;
 pub mod join;
 pub mod licences;
+pub mod list_window;
 pub mod marquee;
 pub mod news;
 pub mod pause;

@@ -504,6 +504,8 @@ impl PickerStage {
         previews: Previews,
         opening: Option<OpeningRead>,
     ) -> Self {
+        let mut model = model;
+        model.fit(&layout);
         Self {
             model,
             layout,
