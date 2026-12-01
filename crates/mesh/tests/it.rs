@@ -9,6 +9,7 @@
 //! `every_test_file_is_listed` below fails until it is.
 
 mod archive_cache;
+mod hd_cap_scroll_lit_path;
 mod hd_picture_tint_ground_truth;
 mod hd_sky_reflection_ground_truth;
 mod track_albedo;
@@ -24,6 +25,7 @@ mod hd_behind_glass_ground_truth;
 mod hd_billboard_glass_ground_truth;
 mod hd_chevron_pulse_ground_truth;
 mod hd_chevron_pulse_lit_path;
+mod hd_crowd_bustle_lit_path;
 mod hd_emissive_glow_ground_truth;
 mod hd_emissive_lit_path;
 mod hd_flame_encoded_tap;
@@ -77,6 +79,7 @@ mod msaa_resolve_viewport;
 mod node_anim_pipeline;
 mod omega_crowd_lit_path;
 mod omega_crowd_shadowed_check;
+mod omega_glass_reflect_check;
 mod omega_hull_vertex_colour_ground_truth;
 mod omega_normal_map_ground_truth;
 mod omega_nova_prelit;

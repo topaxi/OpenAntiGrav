@@ -20,6 +20,7 @@ pub mod music;
 pub mod pad;
 pub mod probe;
 pub mod prompt;
+pub mod repeat;
 pub mod rumble;
 pub mod touch;
 pub mod view;
@@ -307,6 +308,10 @@ pub struct Controls {
     /// A pad that is not there, for a run with no device (`--drive`, a test): read like a real
     /// one, its triggers raising their buttons in the snapshot as a trigger does.
     injected: view::ViewRaw,
+    /// A menu has the input this tick, so the keyboard slot's pad gets [`repeat::MenuNav`]. See
+    /// [`Self::set_menu_nav`].
+    menu_nav: bool,
+    nav: repeat::MenuNav,
 }
 
 /// What a keyboard seat after the first holds.
@@ -351,7 +356,16 @@ impl Controls {
             view_buttons: Input::new(),
             view: view::ViewReading::default(),
             injected: view::ViewRaw::default(),
+            menu_nav: false,
+            nav: repeat::MenuNav::default(),
         }
+    }
+
+    /// Whether a menu has the input from the next [`Self::player_snapshots`] on. Then the left
+    /// stick presses the directions and a held pad direction fires again ([`repeat`]); in a race
+    /// and in the photo and replay views neither happens.
+    pub fn set_menu_nav(&mut self, on: bool) {
+        self.menu_nav = on;
     }
 
     /// Which slot each device drives. See [`pad::Assignment`].
@@ -900,6 +914,19 @@ impl Controls {
             });
         }
         let mut pads = pads;
+        let mut repeats = 0;
+        if self.menu_nav {
+            let pad = &mut pads[keyboard_slot];
+            let step = self.nav.step(
+                oag_core::tick::TickRate::DEFAULT.dt(),
+                pad.held,
+                (pad.stick_x, pad.stick_y),
+            );
+            pad.held |= step.held;
+            repeats = step.fires;
+        } else {
+            self.nav.reset();
+        }
         if self.touch != Reading::default() {
             let touch = pad::resolve(self.touch, self.pad.triggers());
             pads[keyboard_slot] = pad::merge_states(pads[keyboard_slot], touch);
@@ -924,6 +951,11 @@ impl Controls {
                 self.view_buttons.begin_frame(keys | pad.digital);
             }
             inputs.set(slot, self.merge(slot, keys, pad));
+            if slot == keyboard_slot && repeats != 0 {
+                let mut masks = self.buttons[slot].masks();
+                masks[3] |= repeats;
+                self.buttons[slot] = Input::from_masks(masks);
+            }
         }
         inputs
     }

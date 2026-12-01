@@ -301,7 +301,7 @@ neither of which this engine draws.
 
 ### Pure: from below
 
-2026-12-01, lane `water-from-below`. PPSSPP v1.20.4 software renderer, USA disc,
+2026-12-01, lane `water-from-below` (confidence 85). PPSSPP v1.20.4 software renderer, USA disc,
 the save `time-trial-vineta-vector-feisar-sea-straight.ppst`, the Autopilot flying the lap to get
 there, the camera tripod rewritten at `Camera_CopyTripodToView` (`0x08849970`) to look up.
 
@@ -321,24 +321,17 @@ there, the camera tripod rewritten at `Camera_CopyTripodToView` (`0x08849970`) t
   ([batch-cull.md](batch-cull.md)), so no `.vex` bit was honoured. An eye under the sea with
   nothing between saw the four passes from below, sun streak included. Sheets and walls hid it
   from the cameras first tried. **Now culled** on the circuits `Title::water.culled_seas` lists
-  (Vineta K), under every WATER value; Blue Ridge stays two-sided. The other solid draws of the
-  circuit stay two-sided. Tests: `vineta_ks_open_sea_is_not_drawn_from_below`
+  (Vineta K), under every WATER value but `enhanced`, which has its own look from below; Blue
+  Ridge stays two-sided. The other solid draws of the circuit stay two-sided. Tests:
+  `vineta_ks_open_sea_is_seen_from_below_only_under_enhanced`
   (`crates/game/tests/caustic_pass_ground_truth.rs`) and the culled-draw counts in
   `crates/raceplay/tests/enhanced_water_ground_truth.rs`. At the test's camera the band above the
-  horizon reads green 133 with the sea drawn and 212 (the sky) culled. Reversed Vineta K takes the
-  same rule; the original's state there is not read.
+  horizon reads green 133 with the sea drawn, 212 (the sky) culled, 39 under `enhanced`.
+  Reversed Vineta K takes the same rule; the original's state there is not read.
 - **What is overhead in the tunnel is two authored sheets**, `AAdc_WaterDark` (`y` about -48,
-  sections 7 to 14) and `AAdc_Water` (about -50, sections 18 to 22), each with its caustic pass
-  (confidence 85). Ours drew both already. `enhanced` lists both textures, so its law from above
-  also shows on their underside.
+  sections 7 to 14) and `AAdc_Water` (about -50, sections 18 to 22), each with its caustic pass.
+  Ours drew both already.
 - **They, and the whole underwater world, take a second fog ours did not have** (next section).
-
-**Pulse:** no `sea` node, so the cull is Pure only. No listed water surface lies above any sample
-of any racing line on `03_Track`, `06_Track`, `14_Track` or `16_Track` (near-horizontal triangles
-only; the same test finds Vineta K's sheets in sections 7 to 13 and 18 to 22), so no Pulse water
-is seen from below in a race. Vostok Reef on the PS2 disc: checked, does not apply (`enhanced`
-tags no draw on `08_Track`; the same run tags 12 draws on `03_Track`). The PSP download is not
-held: not checkable.
 
 ### Pure: the underwater fog
 
@@ -352,7 +345,7 @@ Vineta K carries it, on 383 of 1,335 batches: tunnel, seabed, struts and the two
 **Drawn** under every WATER value (it is the circuit's picture, not water's):
 `Title::water.underwater_fog`, the vertex bit `slots::SECOND_FOG`, `Scene::track_fog` as a linear
 ramp, and the shine block towards black. Test:
-`vineta_ks_tunnel_takes_the_underwater_fog`
+`vineta_ks_tunnel_takes_the_underwater_fog_and_its_own_underside`
 (`crates/game/tests/caustic_pass_ground_truth.rs`). Our linear ramp measures distance to the eye
 where the GE measures view depth, as all our fog does (`fog.wesl`).
 
@@ -1337,7 +1330,7 @@ glint, the sky's reflection and no planar term, as Amphiseum's), drawn by our sh
 | Pulse | `06_Track` | `sea` | 10 / 1,788 | the teal sea |
 | Pulse | `14_Track` (Fort Gale) | `NewSeaTest` | 3 / 468 | the sea |
 | Pulse | `16_Track` | `water` | 1 / 75 | the river, a narrow strip: it changes, little |
-| Pure | `01_Vineta_K` | `AAdc_Water`, `AAdc_WaterDark` | 21 / 5,795 | the section 33 and 55 sheets, which are the tunnel's ceiling seen from below |
+| Pure | `01_Vineta_K` | `AAdc_Water`, `AAdc_WaterDark` | 21 / 5,795 | the section 33 and 55 sheets, the tunnel's ceiling from below ("Enhanced: from below") |
 | Pure | `01_Vineta_K` open sea, `07_Blue_Ridge` lake | the `sea` node's own slot, no list | 24 / 6,910 and 1 / 185 | "Pure's open sea" below |
 
 **Not listed, and why.** `SeaRock`, `Seats`, `rich_Seagull`, `WaveBuilding_*` (a substring match
@@ -1484,6 +1477,33 @@ sheets').
 **Cross-title:** Pulse PSP and PS2 track files hold no `sea` node (Census, "Pulse (PSP EU disc, PS2 EU
 disc)"), so no Pulse path changes. HD's `.vex` files were not checked; 2048 and Omega ship no `.vex` sea of this
 class (their seas are `.rcsmodel` materials).
+
+### Enhanced: from below
+
+2026-12-01, lane `water-from-below`. The original has no water law from
+below beyond the authored sheets ("Pure: from below"). Until this date `enhanced` drew its law from
+above on the two underwater sheets too, so the tunnel's ceiling was a pale mirror of the sky.
+
+Where the eye is under an `enhanced` surface (`refraction.wesl`'s `underside`), the open sea
+included, which `enhanced` alone leaves two-sided:
+
+| Part | What it is |
+| --- | --- |
+| Base | The surface's own texture at its own coordinates times its vertex colour, as `original` draws it; the open sea its flat colour. No sky mirror, no sun glint. |
+| Snell's window | Within the critical angle of water to air (cosine 0.661 off the vertical, softened by 0.17), the base plus the sky's brightness along the refracted ray in a water tint. |
+| Outside it | The base times `(0.34, 0.56, 0.66)`: total internal reflection of the deep. |
+| Edge | A thin bright ring at the critical angle; the wave normal, tilted 1.4 times, makes the edge wobble. |
+
+The caustic pass and the underwater fog draw over it as over the original's sheet. From above,
+frames are unchanged (Vineta K's open sea under all three values, Pulse Moa Therma under
+`enhanced`: 0 differing pixels). **Pulse:** no listed water surface lies above any sample of any
+racing line on `03_Track`, `06_Track`, `14_Track` or `16_Track` (near-horizontal triangles only;
+the same test finds Vineta K's sheets in sections 7 to 13 and 18 to 22), so nothing there is seen
+from below in a race.
+
+**Pulse, Vostok Reef:** on the PS2 disc, checked, does not apply: `enhanced` tags no draw on
+`08_Track` (the same run tags 12 draws on `03_Track`), so the underside cannot fire. The PSP
+download is not held: not checkable.
 
 ## Lineage, per finding
 

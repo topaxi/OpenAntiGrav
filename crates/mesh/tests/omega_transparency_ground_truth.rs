@@ -681,7 +681,7 @@ omega_circuit_test!(omega_subway_binds_no_more_lookups_than_known, "subway", 1);
 /// "`diffuse_normal_specular_emmissivenew`"): Chenghou's start gantry admits its slots.
 #[test]
 #[ignore = "needs data/extracted/ps4/omega-eu"]
-fn omega_chenghous_start_gantry_adds_its_emissive() {
+fn omega_chenghous_start_gantry_adds_its_emissive_and_its_panes_reflect() {
     let Some(root) = root() else { return };
     let mut archives: Vec<_> = ARCHIVES
         .iter()
@@ -692,10 +692,23 @@ fn omega_chenghous_start_gantry_adds_its_emissive() {
         .iter_mut()
         .find_map(|a| a.read_path(path).ok())
         .expect("chenghou's model is in a base archive");
-    let (_, report) = psp2::build("chenghou", &blob, None, &mut |p| {
+    let (model, report) = psp2::build("chenghou", &blob, None, &mut |p| {
         archives.iter_mut().find_map(|a| a.read_path(p).ok())
     })
     .expect("builds");
+    let decoded = oag_rcs::rcsmodel::psp2::parse(&blob).expect("parses");
+    super::omega_glass_reflect_check::check(&decoded, &model, &report);
+    // The cube the panes reflect: the circuit's own `skyCube.gnf`, beside its `skycube`.
+    let sky = "Data/environments/04_chenghou_project/skycube.rcsmodel";
+    let sky_blob = archives
+        .iter_mut()
+        .find_map(|a| a.read_path(sky).ok())
+        .expect("chenghou's skycube");
+    let (sky_model, _) = psp2::build(sky, &sky_blob, None, &mut |p| {
+        archives.iter_mut().find_map(|a| a.read_path(p).ok())
+    })
+    .expect("builds the sky");
+    assert!(sky_model.sky_reflection.is_some(), "no skyCube.gnf map");
     assert!(
         report.emissive_add_materials >= 6 && report.emissive_add_unread == 0,
         "{}",

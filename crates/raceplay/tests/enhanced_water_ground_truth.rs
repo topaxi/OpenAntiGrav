@@ -389,10 +389,9 @@ fn vineta_k_s_two_seas_are_drawn_enhanced_and_its_open_sea_in_any_case() {
             "the sea alone is culled from below: the circuit's own draws stay two-sided"
         );
         let enhanced = load(PURE, "VECTOR", track, Water::Enhanced).expect("loaded above");
-        assert_eq!(
-            culling(&enhanced.track_model),
-            (true, 24, 0),
-            "enhanced culls the sea from below too"
+        assert!(
+            !culling(&enhanced.track_model).0,
+            "enhanced keeps the sea two-sided for its own look from below"
         );
         let sea = check_sea_routing(PURE, "VECTOR", track, &enhanced, &original);
         assert_eq!(

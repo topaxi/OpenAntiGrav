@@ -162,7 +162,7 @@
 64291f3e0c7d43e9	generic
 64e3f00eb4ac589f	generic
 666c2ff2829edd30	generic
-66c1c4a64ef7c98e	generic
+66c1c4a64ef7c98e	matcher:glass_reflect_opacity
 687006813963632c	generic
 68d45884c081bf19	generic
 692340895650061a	generic
@@ -182,7 +182,7 @@
 71c97d3e8ac54bb7	generic
 72f8ba34a943bd3a	generic
 7366acc988f9d36e	generic
-74a3f67a48a368fd	generic
+74a3f67a48a368fd	matcher:glass_reflect_opacity
 74c7c4f7b32babb0	generic
 7526956753f7956d	matcher:crowd
 752b4108a6ecba8a	generic
@@ -300,7 +300,7 @@ c6948e350b6a70ed	generic
 c6d8d16a953e2c38	generic
 c747f7b6cb2a6bfa	generic
 c777fdcf7b5dc3cc	generic
-c7bd7bb1755802bf	generic
+c7bd7bb1755802bf	matcher:glass_reflect_opacity
 c8b2448ef7392bce	generic
 ca07111b2e501668	generic
 cacf1d532a3c0985	generic
@@ -370,7 +370,7 @@ f53b6928888dd5e3	generic
 f5b60a978a30e0a8	generic
 f5b9eb9ddff72d09	generic
 f5e7f398e8743f89	generic
-f61ba187cc9c2c51	generic
+f61ba187cc9c2c51	matcher:glass_reflect_opacity
 f6b781c3d19b5089	generic
 f735cc30c3ce192b	generic
 f83a30bf86536320	generic
