@@ -97,6 +97,7 @@ const TITLE: &Title = &Title {
         zone_announcer: None,
         eliminator_skin: None,
         countdown_voice: None,
+        look_back_hides_hud: oag_title::pre_race::Sourced::chosen(true),
         hud_waits_for_go: oag_title::pre_race::Sourced::chosen(&[]),
         launch_hover: None,
         hover_rig: None,

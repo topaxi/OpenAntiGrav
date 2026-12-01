@@ -461,3 +461,5 @@
 0x811f5ef6	function	Missile_Update	85	../ps3-hdfury-eu/projectile-floor-arms.md
 0x81196280	function	Hud_QueueXpLine	75	race-hud-selection.md
 0x812b3a3c	function	GameMode_AddRaceXp	75	race-hud-selection.md
+# 2026-12-01 look-back-camera: the look-back HUD layer switch (../psp-pulse-usa/look-back.md)
+0x8115e04a	function	Hud_SetLookBackLayer	60	../psp-pulse-usa/look-back.md

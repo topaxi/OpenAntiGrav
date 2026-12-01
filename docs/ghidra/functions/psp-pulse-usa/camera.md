@@ -187,7 +187,8 @@ So the answer to "is there a third parameter block for the cockpit view" is that
 there are three more, and one of them - `<InternalCamera>` - is what `OPT_INT`
 uses. `<BonnetCamera>` and `<BackwardCamera>` are **not** reachable from the
 SELECT cycle, which has only three entries; what does reach them is not
-determined.
+determined. (`<BackwardCamera>` is reached by the look-back button,
+2026-12-01: [look-back.md](look-back.md).)
 
 **`<BackwardCamera headtilt>` is a dead attribute.** Its parser tests `fov`,
 `height`, `length` and `pitch` and nothing else, so the authored `headtilt` on
@@ -846,6 +847,10 @@ what joins the SELECT cycle to the rigs.
 cycle "never reaches" it left open. What binds it is still not determined; that it
 exists as a live tripod rather than as parsed-and-discarded data is new. No fifth
 rig is built, so `<BonnetCamera>` genuinely has none.
+
+**2026-12-01: what binds it is determined.** The look-back button, held:
+`PlayerStatus_Update` selects `player backward tripod` while action 3 is held, and
+`Ship_UpdateBackwardCamera` poses it. See [look-back.md](look-back.md).
 
 Also read at construction, and useful: `craft+0x6d` (the hide-own-ship flag) is
 initialised to `0` and mirrored to `craft+0x6f` immediately, which is weak

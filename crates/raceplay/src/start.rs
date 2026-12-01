@@ -124,6 +124,7 @@ impl Race {
             score_pass,
             chase_close,
             internal,
+            backward,
             nozzles,
             nozzle_axes,
             engine_lights,
@@ -146,6 +147,7 @@ impl Race {
             mine_blast_colours,
             capture_hud,
             hud_waits_for_go,
+            look_back_hides_hud,
             now_playing,
             world_clock_offset,
             gantry_seconds,
@@ -885,6 +887,9 @@ impl Race {
                 chase_close,
                 viewpoints: Default::default(),
                 internal_params: internal,
+                backward_params: backward,
+                look_back: [false; oag_gameplay::MAX_SHIPS],
+                look_back_cuts: [0; oag_gameplay::MAX_SHIPS],
                 // The default rather than the settings file's value, for the reason
                 // `set_boost_fov_kick` gives: a display preference must not be in front of a caller
                 // with no screen. `set_camera_view` is what applies the player's.
@@ -915,6 +920,7 @@ impl Race {
                 fov_override,
                 capture_hud,
                 hud_waits_for_go,
+                look_back_hides_hud,
                 now_playing,
                 world_clock_offset,
                 gantry_seconds,
