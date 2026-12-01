@@ -1660,7 +1660,8 @@ as `mesh::AnimTrack::Scroll`, the track 2048's plain scroll already is, through
   to a coordinate lane** (`ADD o[TC].lane, v[k].from, time`, negated on
   `cf_plasma_glow2`), so the rate is 1 and there is no multiply-add for the
   sweep to match. A scroll, not a colour drive; each needs its own fragment
-  read ("The Anulpha tower's ribbons" below).
+  read ("The Anulpha tower's ribbons" below). `cf_plasma_glow2`'s is read and
+  wired.
 - `loopmaterial`, `cf_constantcolourglow_ramp_*`: `time` is declared by the
   vertex block and only moved into a register; what it drives is unread.
 - `nr_crowd_bustle` (33) reads `time` in its **vertex** block, and is still
@@ -1691,7 +1692,7 @@ on the same shader names and play them through the same track, labelled inherite
 
 ## The Anulpha tower's ribbons are a `time`-scrolled, noise-warped helix (2026-11-30, `anulpha-tower-anim`)
 
-The tower on Anulpha Pass (axis x = -646.2, z = -183.4, y 18 to 90) shows
+The tower on Anulpha Pass (axis x = -646.2, z = -183.4, y 18 to 90) showed
 smooth blue double helices here and **crackling electric arcs that change every
 frame** in the original. Measured against RPCS3 (build 0.0.43-20574, two cold
 boots, Racebox Time Trial, craft parked at x -400 facing the tower, HUD byte
@@ -1705,7 +1706,7 @@ path.
 
 | Motion | Authored source | Rate | Ours | Confidence |
 | --- | --- | --- | --- | --- |
-| Ribbons crawl and change shape (two cylinders, radius 13.05 and 9.25, each drawn twice; slot 552, `cf_plasma_glow2`) | vertex program `time` | 1.000 texture units/s, period 1 s | **missing: drawn still and unwarped** | 92 |
+| Ribbons crawl and change shape (two cylinders, radius 13.05 and 9.25, each drawn twice; slot 552, `cf_plasma_glow2`) | vertex program `time` | 1.000 texture units/s, period 1 s | drawn (2026-12-01, "Wired" below) | 92 |
 | White rings spin | `Anim Transform` `Disk_0`, `_3`, `_6`, `_9` (rotation keys) | 360 degrees per 8.333 s (500 keys at 1/60 s) | drawn | 90 |
 | White rings rise and fall | the same nodes' translation keys | per node, 8.333 s loop; y 19.6 to 46.0, 47.0 to 61.0, 57.0 to 84.0, 22.6 to 87.0 | drawn, in place at the same clock | 85 |
 | Outline rings turn slightly against their ring | `Disk_2`, `_5`, `_8`, `_11` (children, rotation keys) | a few degrees | sampled with the parent | 75 (authored; not resolved in the frames) |
@@ -1742,8 +1743,8 @@ height (radius 13.05: 0.895 at the bottom to -1.279 at the top; radius 9.25:
 -0.002 to 1.452), so one pattern flows down at 32.7 units/s and the other up at
 49.0 units/s (85, arithmetic on the authored coordinates).
 
-`oag_rcs::rcsmaterial::vertex::Program::clock_rate` returns `None` on this
-block: it matches only `MAD o, literal, time, v`.
+`oag_rcs::rcsmaterial::vertex::Program::clock_rate` reads this block's `ADD`
+(rate -1) beside the `MAD` shape, and `literal_product` the `0.3`.
 
 ### Checked against the running game
 
@@ -1777,14 +1778,46 @@ then `rpcs3-drive.py capture --shots 12 --interval 0.19 --press none` attached,
   correlation 0.64, against 0.29 for the other frames' clocks); the other three
   match by eye.
 
-### What still differs after the law, not a motion
+### Wired (2026-12-01, `anulpha-ribbons-wire`)
 
-The original's column reads bright blue-white and its arcs softer than the test
-shader's. The view-dependent term above lands on the cylinders where they face
-the camera, over the column, and in the test it moved the column toward blue
-without reaching the original's. The material's blend state and the space that
-term is added in were not checked (confidence 50 that they account for the
-rest).
+Slots 552 and 583 are glow-table mode `PROGRAM_PLASMA_RIBBON`
+(`oag_mesh::mesh::rcs::plasma_ribbon`). Admission is the shader name
+`cf_plasma_glow2` with this fragment shape (one sampler read twice, the first
+tap's alpha added into the second's coordinate) and the vertex `ADD`; the rate,
+the noise scale, the view gate and the view triple are read off the blocks
+(pinned by `hd_vertex_scroll_ground_truth`). The clock is `scene.time` (the
+world clock, `--anim-seconds`), so our phase differs from the original's boot
+clock, which a player cannot see.
+
+**Not in a Zone race**: all eight Zone variants of the material (blocks #7-#14,
+`HalfBrightZoneMode*` and `ZoneTrans*`) declare no `time` and do not sample the
+ribbon picture (`ps3-sho.py variants`, `ps3-microcode.py`; 90), so the branch is
+off on a Zone program. No original Zone frame of the tower was compared.
+
+Checked live on RPCS3 (0.0.43-20574, one cold boot, same craft pose as above,
+`OAG_CAPTURE_FLUSH=2`; the craft drifts down after about 4 s, so the pose is
+rewritten before each sequence):
+
+- **State**: the plasma draws blend `0x300`/`0x1` (`SRC_COLOR`/`ONE`, as we
+  already did) and unit 0 carries gamma nibble 7 (`0x60710101`), so the sample
+  is decoded and the view term is added in linear light.
+- **Picture**: 8 frames rendered at each record's own camera with
+  `--anim-seconds` set to the value nearest the scenery clock whose fraction is
+  `flame_clock_s - 0.06` (rings then up to 0.36 s off). The smooth helices are
+  gone and the arcs match shape for shape by eye; ours are brighter and crisper
+  than the original's. The original's scene was 1300 px wide that boot
+  (throttle level 31), which may account for it (not measured, 40).
+- **Numbers**, tower crop, 5 frames, white ring pixels excluded: mean grey
+  original 73.6, before 63.1, after 73.9; mean per-pixel grey error 35.1 before,
+  25.1 after. Correlation of the high-passed blue-minus-red arc structure with
+  the original's own frame 0.08 to 0.41, against -0.02 to 0.06 for the other
+  frames' phases, and 0.08 to 0.18 for the still helix before (above ours on one
+  frame, so the figure alone is weak there; our render sits 7 px right of the
+  grab and was shifted).
+- **The column's colour is the view term** (88): median RGB of a column strip,
+  frame at lap clock 12.9 s: original 74/112/188, ours 70/121/201, ours with the
+  view term zeroed 57/82/119. A second frame: 104/153/249, 99/154/255,
+  83/104/187. The earlier test shader's shortfall is closed.
 
 ### Other `time` materials HD draws still
 
@@ -1808,11 +1841,11 @@ straight to a coordinate):
 | `uvdistortion_diff_vertexcol` | 6 / 5,175 | Modesto Heights | no (fragment) |
 | `dc_flashingglow` | 1 / 630 | `03_track` | **yes** |
 | `cf_startbeam_glow` | 18 / 614 | all 16 | **yes** |
-| `cf_plasma_glow2` | 2 / 262 | Anulpha Pass (the tower, and slot 583) | **yes**, read above |
+| `cf_plasma_glow2` | 2 / 262 | Anulpha Pass (the tower, and slot 583) | **yes**, read above and wired |
 | `cf_waterfall` | 1 / 220 | Vineta K | **yes** |
 | `jd_landinglights` | 2 / 212 | Chenghou Project | **yes** |
 
-Wiring the ribbons covers none of the others by itself: only `cf_plasma_glow2`
+The ribbons' wiring covers none of the others by itself: only `cf_plasma_glow2`
 runs this fragment program. The shared part is the vertex reader.
 `cf_plasma_glow` (`02_track`, Sol 2) and `cf_plasma_glow3` (Anulpha Pass slot
 550) read `time` in the fragment program.
@@ -1832,12 +1865,23 @@ still: the crowd alone (`OAG_ONLY_MATERIAL=crowd`) from the Anulpha grid camera
 at `--anim-seconds` 0 and 5 differs in no pixel. How it looks in the original
 was not measured.
 
-**2048 and Omega: checked, applies, not wired.** 2048's DLC1 `Anulpha_Pass` and
-Omega's `15_anulpha_pass` both ship `cf_plasma_glow2`, and both containers name
-a `time` parameter. Their GXP and GCN programs are unread, so the formula is
-inherited from HD by name there. Their own shield `Lightning` layer uses the
-same idiom (`uv + time + noise.a`), already wired
-([shield.md](../ghidra/functions/ps4-omega-eu/shield.md)).
+**2048 and Omega: checked, applies, not wired** (2026-12-01). 2048's DLC1
+`Anulpha_Pass` and Omega's `15_anulpha_pass` both ship `cf_plasma_glow2`, and
+both run HD's law.
+
+- **Omega** (GCN pixel program `Shdr @0x3224` of
+  `data01.psarc`'s copy, `cargo run -p oag-rcs --example gcn_dump`; 80): the
+  tap at `(u, 0.3 v)` for alpha, the second at `v + n - time`, `sat(4 N.V - 3)`
+  times (0.059632, 0.184296, 0.409982) added, fog lerp, alpha 1. The coordinate
+  is computed per pixel, and no `/2` closes it.
+- **2048** (GXP fragment program 1, `scripts/vita-usse.py disasm` and the
+  literal records; 70, the listing's register operands are partly unread):
+  the same two taps and `time` subtraction, `0.3`, `-3` and `4` in its
+  literals, the view triple **doubled** (0.119, 0.369, 0.820 as half floats),
+  and the sample squared (the Vita's gamma-2 decode) before the term is added.
+  The last instruction's scale constant is unread.
+
+Neither is wired.
 
 ## The ship hull's dark materials: a wrong colour-set match, not a wrong vertex class (2026-09-13)
 
