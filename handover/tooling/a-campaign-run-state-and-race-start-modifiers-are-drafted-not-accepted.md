@@ -38,11 +38,8 @@ whose races change the craft and the pickups. No code of it was found in `crates
 
 ## Next Steps
 
-1. ADR-0093 is Accepted on the branch (2026-11-20). When the `profile-atomic-writes`
-   lane reports its ADR number, link it in decision 11, then the maintainer merges.
-2. Build in the order of `progression.md` section 11: the ABI (revision 7, SDK, mod
-   author skill), then the run and its lifecycle (the first playable slice), then
-   modifiers (`Launch` and `TopEnd` after their ground truths), pickups, own unlocks;
-   then ADR-0094.
-3. When the ABI changes, update the mod author skill in the same change.
-4. Delete this file once the ADRs are merged and the build steps have their own threads.
+1. Build in the order of `progression.md` section 11: the ABI (revision 7, SDK, mod author skill), then the run and
+   its lifecycle (the first playable slice), then modifiers (`Launch` and `TopEnd` after their ground truths), pickups,
+   own unlocks; then ADR-0094.
+2. When the ABI changes, update the mod author skill in the same change.
+3. Delete this file once the build steps have their own threads.
