@@ -586,9 +586,11 @@ long menu pages follow, and a drag coasts (`oag_ui::kinetic`). `drive_ground_tru
 with every pack; the unit tests are `picker::listing::tests` and `list_window::tests`.
 
 **Compared** with every pack on at Team Selection, cursor on the last team (16 entries, `unlock_everything = false`):
-the nine rows, Harimau to Haironaut, the up arrow and the absent down arrow match the original's frame. Not matched,
-older than this section: three pack team names read their ids (`123KlanShip`, `CardboyShip`, `TurboWeevil` against
-`Klor`, `CardRacer`, `TurboWeevel`) and a pack team draws no description line.
+the nine rows, Harimau to Haironaut, the up arrow and the absent down arrow match the original's frame. The craft is the
+same hull at another turntable phase: ours at later ticks shows the original's three-quarter, top and side views of it.
+Not matched, older than this section: three pack team names read their ids (`123KlanShip`, `CardboyShip`, `TurboWeevil`
+against `Klor`, `CardRacer`, `TurboWeevel`), a pack team draws no description line, and ours shows a stray row of glyph
+bottoms under the header rule at the top right.
 
 **Other titles: not checked.** The packs and the `<Menu>` screens are Pure's; no other title's selection screens list
 their entries.
