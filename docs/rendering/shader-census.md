@@ -2,7 +2,7 @@
 
 Every material an ordinary race draws on HD/Fury, Omega and 2048, grouped by the fragment
 program it draws with. Read lanes are drawn from the ranked tables at the end. Measured
-2026-11-27 (`cf_fx350` claimed 2026-12-01) by `crates/mesh/tests/shader_census_ground_truth.rs`; Pulse and Pure are
+2026-11-27 (`cf_fx350`, `cf_startbeam_glow` and `nr_crowd_bustle` claimed 2026-12-01) by `crates/mesh/tests/shader_census_ground_truth.rs`; Pulse and Pure are
 fixed-function and out of scope.
 
 ## What each status means
@@ -63,13 +63,13 @@ row only. The HD PSN download edition (`data/extracted/ps3/hd-psn-eu`) is not ce
 
 | title | programs | chunks | matcher | generic, reads more | generic, plain | unread |
 |---|---|---|---|---|---|---|
-| HD/Fury | 608 | 61823 | 14021 (22.7%) | 20223 (32.7%) | 26044 (42.1%) | 1535 (2.5%) |
+| HD/Fury | 608 | 61823 | 14061 (22.7%) | 20372 (33.0%) | 25855 (41.8%) | 1535 (2.5%) |
 | Omega | 679 | 188304 | 76705 (40.7%) | 68066 (36.1%) | 43413 (23.1%) | 120 (0.1%) |
 | 2048 | 418 | 204666 | 72015 (35.2%) | 42982 (21.0%) | 89668 (43.8%) | 1 (0.0%) |
 
 ## Chunks by matcher
 
-- **HD/Fury**: hull_normal 5642, crowd_bustle 2246, alpha_emissive 1175, vertex_scroll 1105, window_glass 895, lightmapped_emissive 742, mag_wave 390, holo_billboard 301
+- **HD/Fury**: hull_normal 5642, crowd_bustle 2246, alpha_emissive 1175, vertex_scroll 1145, window_glass 895, lightmapped_emissive 742, mag_wave 390, holo_billboard 301
 - **Omega**: fc01_placeholder 35498, zone_colour 28337, crowd 3372, hull_colour 2604, emissive_add+pad_bars 1832, alpha_emissive 1333, glow_layer 1057, emissive_add 874
 - **2048**: fc01_placeholder 35498, zone_colour 28337, emissive_add 1964, emissive_add+pad_bars 1852, alpha_emissive 1849, glow_layer 1101, vertex_blend 882, lit_alpha 158
 
@@ -122,7 +122,7 @@ update this page.
 | `nokey:hd_waketrail` | unread:no-variant | 1 | hd_waketrail | ribboneffects 1 | `DATA02:data/ribboneffects/materials/hd_waketrail.rcsmaterial` |
 | `nokey:vertexcolourandtexture` | unread:no-variant | 1 | vertexcolourandtexture | billboards 1 | `DATA02:data/materials/billboards/vertexcolourandtexture.rcsmaterial` |
 
-## HD/Fury: generic, reading more than the standard inputs (365 programs, top 30)
+## HD/Fury: generic, reading more than the standard inputs (366 programs, top 30)
 
 | program | status | chunks | material families | circuits (chunks) | file | reads beyond the standard inputs |
 |---|---|---|---|---|---|---|
@@ -155,7 +155,7 @@ update this page.
 | `2f8e696ff2472fb1` | generic | 162 | j_diffuse_colour_tint_spec, wes_diffuse_colourtint_specular | amphiseum 140, modesto_heights 22 | `DATA00:data/environments/amphiseum/materials/j_diffuse_colour_tint_spec.rcsmaterial @0x2b60` | ColourTint, SpecularTexture, spec_power |
 | `92e988b24fad6691` | generic | 158 | cf_constantcolourglow, dc_constantglow | 03_track 114, 02_track 34, 05_ubermall 8, +1 | `DATA02:data/environments/01_vineta_k/materials/cf_constantcolourglow.rcsmaterial @0x6360` | 7611a2d8 |
 | `e5a857af3daed20a` | generic | 150 | cf_blimplights_anim, cf_laserrail_cap, cf_offset_animated_lights, +1 | 12_sol_2 106, 04_chenghou_project 22, 10_sebenco_climb 16, +2 | `DATA02:data/environments/01_vineta_k/materials/cf_offset_animated_lights.rcsmaterial @0x13c0` | Texture2 |
-| `4c1e21011d7700fa` | generic | 145 | pb_diffusealpha4spec | 02_track 112, 12_sol_2 33 | `DATA02:data/environments/02_track/materials/pb_diffusealpha4spec.rcsmaterial @0x6680` | 7611a2d8, tex:6e1426b8 |
+| `0d6c3d149c84cc82` | generic | 149 | alpha_emissive, dc_hologramsigns, mr_uvanim_em_alpha, +3 | 03_track 63, 15_anulpha_pass 38, 04_chenghou_project 24, +2 | `DATA02:data/environments/03_track/materials/dc_hologramsigns.rcsmaterial @0x18c0` | EmissiveTexture |
 
 ## Omega: unread (1 programs)
 

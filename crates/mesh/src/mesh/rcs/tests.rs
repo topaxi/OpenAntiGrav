@@ -159,6 +159,8 @@ fn the_report_names_both_kinds_of_absence() {
         damage_lights_bound: 0,
         damage_lights_unread: 0,
         vertex_scrolls: 0,
+        start_beams: 0,
+        start_beams_unread: 0,
         light_cone_bound: 0,
         billboard_multiplied: 0,
         glass_bw_multiplied: 0,
