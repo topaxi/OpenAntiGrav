@@ -84,6 +84,7 @@ mod sway;
 pub mod time_gap;
 mod time_trial_pace;
 mod widget;
+pub mod xp_popup;
 mod zone_score;
 
 pub use assets::{Assets, SplitAssets, split_family};
@@ -837,6 +838,8 @@ pub struct Readout {
     /// The running XP of the race's event (the `"%d"` `Hud_UpdateXpLines` writes into `RaceXP`),
     /// or `None` when no tally is armed: outside a campaign event the caption draws alone.
     pub race_xp: Option<u32>,
+    /// 2048's `+N` award line and the swell of the value it feeds ([`xp_popup::Popup`]).
+    pub xp_popup: xp_popup::View,
     /// The held pickup's backdrop and icon fade, on a title whose art carries
     /// [`oag_title::HudArt::pickup_fade`]: advanced per rendered tick by
     /// `oag_raceplay`'s `SlotHud` and read by the draw. Its idle default draws

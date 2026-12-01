@@ -150,6 +150,7 @@ impl Race {
                 self.core.sim.extensions.pad_entered(slot, index, false);
             }
             if entered.is_some() && factor > 0.0 {
+                self.core.xp_speed_pad(slot);
                 // The lap table's third column: `Ship_ApplySpeedupPad` adds one to the
                 // human craft's own per-lap counter on this same edge (`craft+0x900 +
                 // lap * 0x10 + 0x94`, its only writer). See [`RunStats`].
