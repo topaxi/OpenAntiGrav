@@ -125,6 +125,7 @@ pub const TITLE: &Title = &Title {
         original_differs: true,
         enhanced: race::WATER_CIRCUITS,
         underwater_fog: Some(race::UNDERWATER_FOG),
+        culled_seas: race::CULLED_SEAS,
     },
     // No motors on a PSP (`docs/gameplay/rumble.md`, "Provenance per title").
     rumble: oag_title::rumble::Rumble::Absent,

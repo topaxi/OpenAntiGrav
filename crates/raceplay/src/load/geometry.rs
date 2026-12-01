@@ -51,14 +51,20 @@ pub(super) fn sibling_model(
 }
 
 /// A `.vex` circuit's model with its batches' own cull bit honoured where the title's rule says
-/// so (`oag_title::Looks::batch_back_face_cull`, `docs/rendering/batch-cull.md`).
+/// so (`oag_title::Looks::batch_back_face_cull`, `docs/rendering/batch-cull.md`). Where it does
+/// not and the model already asks for culling, that is for the open sea alone
+/// (`load::water`), so every other solid draw's bit is dropped.
 pub(super) fn with_batch_cull(
     mut model: Model,
     looks: &oag_title::Looks,
     platform: oag_title::Platform,
 ) -> Model {
-    model.per_batch_cull = looks.batch_back_face_cull.applies(platform)
+    let rule = looks.batch_back_face_cull.applies(platform)
         || looks.batch_back_face_cull_carried.applies(platform);
+    if !rule && model.per_batch_cull {
+        mesh::vex_sea::keep_only_its_culling(&mut model);
+    }
+    model.per_batch_cull |= rule;
     model
 }
 

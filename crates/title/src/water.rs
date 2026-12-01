@@ -40,6 +40,9 @@ pub struct Water {
     /// What the batches flagged for a second fog are fogged with; `None` where no batch of the
     /// title's carries the flag.
     pub underwater_fog: Option<UnderwaterFog>,
+    /// The circuits, by directory name, whose open sea the original draws with back faces
+    /// culled, so it is not seen from below (`docs/rendering/water.md`, "Pure: from below").
+    pub culled_seas: &'static [&'static str],
 }
 
 impl Water {
@@ -48,7 +51,17 @@ impl Water {
         original_differs: false,
         enhanced: &[],
         underwater_fog: None,
+        culled_seas: &[],
     };
+
+    /// Whether the original culls the back faces of the open sea of the circuit `track` (a
+    /// `track.vex` entry name, either path separator).
+    #[must_use]
+    pub fn culls_sea(self, track: &str) -> bool {
+        self.culled_seas
+            .iter()
+            .any(|directory| in_directory(track, directory))
+    }
 
     /// Whether `enhanced` is offered on this title.
     #[must_use]
@@ -62,13 +75,16 @@ impl Water {
     pub fn textures_of(self, track: &str) -> Option<&'static [&'static str]> {
         self.enhanced
             .iter()
-            .find(|circuit| {
-                track
-                    .split(['\\', '/'])
-                    .any(|part| part.eq_ignore_ascii_case(circuit.directory))
-            })
+            .find(|circuit| in_directory(track, circuit.directory))
             .map(|circuit| circuit.textures)
     }
+}
+
+/// Whether `directory` is a path component of `track`, in either separator and any case.
+fn in_directory(track: &str, directory: &str) -> bool {
+    track
+        .split(['\\', '/'])
+        .any(|part| part.eq_ignore_ascii_case(directory))
 }
 
 #[cfg(test)]
@@ -82,6 +98,7 @@ mod tests {
             textures: &["NewSeaTest"],
         }],
         underwater_fog: None,
+        culled_seas: &["01_Vineta_K"],
     };
 
     #[test]
@@ -100,6 +117,13 @@ mod tests {
             None
         );
         assert_eq!(Water::NONE.textures_of("03_Track"), None);
+    }
+
+    #[test]
+    fn only_a_listed_circuits_sea_is_culled() {
+        assert!(WATER.culls_sea(r"Data\Environments\01_Vineta_K\track_reversed.vex"));
+        assert!(!WATER.culls_sea(r"Data\Environments\07_Blue_Ridge\track.vex"));
+        assert!(!Water::NONE.culls_sea("01_Vineta_K"));
     }
 
     #[test]

@@ -483,6 +483,10 @@ pub const UNDERWATER_FOG: oag_title::water::UnderwaterFog = oag_title::water::Un
     far: 370.0,
 };
 
+/// The circuits whose open sea the original draws with back faces culled: Vineta K's. Blue
+/// Ridge's is drawn two-sided (`docs/rendering/water.md`, "Pure: from below").
+pub const CULLED_SEAS: &[&str] = &["01_Vineta_K"];
+
 /// The circuits whose sea `enhanced` water draws on, and the embedded textures it is drawn on
 /// (`oag_title::water`): Vineta K's two seas. Blue Ridge embeds a texture named `Water` that no
 /// batch binds, so it is not listed (`docs/rendering/water.md`, "Enhanced").

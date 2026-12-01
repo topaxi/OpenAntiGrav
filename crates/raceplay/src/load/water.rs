@@ -25,6 +25,13 @@ pub(super) fn apply(
             "{track}: open sea, {sea} draw(s){}",
             if held { ", held still" } else { "" }
         ));
+        // `enhanced` has its own look from below, so its sea stays two-sided.
+        if law != Water::Enhanced && title.water.culls_sea(track) {
+            // `geometry::with_batch_cull` keeps only the sea's cull flags where the title's
+            // batch rule does not ask for all of them.
+            track_model.per_batch_cull = true;
+            report.push(format!("{track}: open sea, back faces culled"));
+        }
     }
     if law != Water::Enhanced {
         return;

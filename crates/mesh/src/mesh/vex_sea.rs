@@ -121,6 +121,15 @@ pub(super) fn append(model: &mut Model, label: &str, data: &[u8]) {
     model.sort_by_layer();
 }
 
+/// Drops the cull bit of every solid draw of `model` but the open sea's, so that honouring the
+/// bits culls the sea alone.
+pub fn keep_only_its_culling(model: &mut Model) {
+    let sea = slot_of(model);
+    for draw in model.draws.iter_mut().chain(&mut model.alpha_tested_draws) {
+        draw.culled &= draw.texture == sea && sea.is_some();
+    }
+}
+
 /// The texture slot [`append`] gave the sea of `model`.
 pub(super) fn slot_of(model: &Model) -> Option<usize> {
     model

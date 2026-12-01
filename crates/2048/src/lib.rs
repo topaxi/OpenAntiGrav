@@ -229,6 +229,7 @@ pub const TITLE: &Title = &Title {
         original_differs: true,
         enhanced: &[],
         underwater_fog: None,
+        culled_seas: &[],
     },
     // Ships the 69 files and reads none (`docs/gameplay/rumble.md`).
     rumble: oag_title::rumble::Rumble::Absent,

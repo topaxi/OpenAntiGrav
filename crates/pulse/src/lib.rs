@@ -134,6 +134,7 @@ pub const TITLE: &Title = &Title {
         // No batch on either pressing carries the flag (`docs/rendering/water.md`,
         // "Pure: the underwater fog").
         underwater_fog: None,
+        culled_seas: &[],
     },
     // PSP: no motors; the PS2 level-and-timer law is documented and not played (`docs/gameplay/rumble.md`).
     rumble: oag_title::rumble::Rumble::Absent,
