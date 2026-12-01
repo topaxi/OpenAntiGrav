@@ -740,17 +740,16 @@ were all confirmed correct against the same functions.
 
 The check also went the other way - not just "does every row say the truth"
 but "does every recovered action have a row". `docs/ghidra/functions/psp-pulse-usa/input-bindings.md`
-(confidence 90) names eight original actions; **seven have a row here and
-one does not.** Action 3, `OPT_CTRL_LBACK` ("look back"), is bound to
-`TRIANGLE`, and `Button::Triangle` genuinely reaches nothing beyond the
-button-name tables, the pad mapping and its default keyboard key (`V`) -
-grepped directly, no consumer anywhere in `oag_gameplay`, `oag_physics` or
-`oag_ai`. So there is no row for it because there is nothing yet for a row
-to name; a LOOK BACK row bound to a button nothing reads would be exactly
-the "plausible-looking stand-in" this project's own root doc warns against,
-not a fix. `steer`/`pitch` are not among the eight actions at all (they are
+(confidence 90) names eight original actions, and **each has a row here**.
+Action 3, `OPT_CTRL_LBACK` ("look back"), bound to `TRIANGLE` (`V` on a
+keyboard), was the last: it had no row while `Button::Triangle` reached
+nothing in a race. It now holds the look-back view while pressed
+(`oag_raceplay::Race::set_look_back`), read off the original's
+`PlayerStatus_Update` and `Ship_UpdateBackwardCamera`
+([look-back.md](../ghidra/functions/psp-pulse-usa/look-back.md)), so the
+LOOK BACK row names something real. `steer`/`pitch` are not among the eight actions at all (they are
 the original's analog axes, not action-table entries), which is why this
-page carries ten `binding` rows against eight recovered actions rather than
+page carries more `binding` rows than recovered actions rather than
 a one-to-one count.
 
 Two rows this page deliberately does not add:

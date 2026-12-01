@@ -1,0 +1,237 @@
+# Look back: the held button, the backward rig, the HUD
+
+Lane `look-back-camera`, 2026-12-01. Static read of Pulse PSP (USA) as the reference,
+corroborated instruction for instruction by Pure PSP (USA), and the button's consumer read on
+HD/Fury (PS3 EU), Omega (PS4 EU) and 2048 (Vita EU v1.04). No live capture was taken; the
+recipe is under "Open".
+
+**The law in one paragraph.** While the look-back action (action 3, `OPT_CTRL_LBACK`,
+TRIANGLE: [input-bindings.md](input-bindings.md)) is held, the player's per-frame status
+update swaps the published camera to the craft's `player backward tripod`, hides the
+player's own hull, and (on Pulse and Pure) hides the HUD. Releasing it hands the frame back
+to the normal view cycle, which re-selects the saved view's tripod. Both changes are a
+tripod pointer swap: a **snap**, not a blend. The backward rig is rigid: its eye sits
+`<BackwardCamera length>` behind the craft and a code literal `5.0` up, and it looks `10.0`
+units further back. **Nothing in the simulation reads the button**: it is a camera input
+only.
+
+## `PlayerStatus_Update` (`0x0883b3b8`): the look-back branch
+
+Already named at 92 on [race-progress.md](race-progress.md). The look-back branch, read at
+instruction level (`s0` the player-status object, `s0+0x40` the craft entity, `s0+0x44`
+the player-input controller):
+
+```c
+if (Ship_State(craft) == 1 || Ship_State(craft) == 0) {        // 0x0883b3d8..0x0883b424
+    if (controller->look_back /* +0x5c */ == 0                 // 0x0883b430 lbu 0x5c(a0)
+        || (g_scripted_camera_q && (g_scripted_camera_q->flags /* +0x2c */ & 2))) {  // 0x0883b43c..0x0883b45c
+        craft[0x6e] = 0;                                        // 0x0883b4c0
+        Camera_UpdatePlayerView(status, 1);                     // 0x0883b4c4: the SELECT cycle and the saved view
+    } else {
+        if (status->tripod_index /* +0x3c */ != 3) {           // 0x0883b46c
+            FUN_08885e84(g_camera_controller /* 0x08ab10ec */, "player backward tripod");  // 0x0883b480
+            status->tripod_index = 3;                           // 0x0883b488
+        }
+        craft[0x6d] = 1;                                        // 0x0883b490: the hide-own-hull byte
+        craft[0x6e] = 1;                                        // 0x0883b49c
+        craft->model_node /* +0x8b0 */->flags &= ~4;            // 0x0883b4a4..0x0883b4b4: the hull's visible bit
+    }
+}
+if (!(g_hud->flags & 2))         g_hud->flags &= ~4;            // 0x0883b4cc..
+else if (status->tripod_index == 3) g_hud->flags &= ~4;         // 0x0883b4e8..0x0883b50c: HUD hidden while looking back
+else if (!g_force_fixed_30_hide_hud) g_hud->flags |= 4;         // 0x0883b510..0x0883b52c
+```
+
+- `controller+0x5c` is the record field `+0x18` that `PlayerInput_Update` fills with
+  `Input_IsHeld(Options_ButtonForAction(3))` ([cannon-quake-leachbeam.md](cannon-quake-leachbeam.md),
+  the input record table, 90). Held, not pressed: the view lasts exactly as long as the button.
+- `tripod_index` (`+0x3c`) is the same field `Camera_UpdatePlayerView` keeps for its three
+  rigs (`0` internal, `1` close, `2` far; [camera.md](camera.md)); `3` is the backward rig.
+  On release `Camera_UpdatePlayerView` finds `+0x3c` no longer matches the saved setting and
+  re-selects that rig with the same `FUN_08885e84`, which only swaps the pointer the
+  publisher reads ([camera.md](camera.md), "`FUN_08885e84` selects a rig and does nothing
+  geometric"). So both directions are cuts.
+- `Ship_State` 0 and 1 are before the start and racing; at 2 (finished) the branch does not
+  run.
+- `craft+0x6d` is the byte [camera.md](camera.md) reads as hide-own-ship (the cockpit view
+  sets it): the hull, and everything else keyed on `+0x6d` (the cockpit shield sphere, the
+  cockpit-owned flares), goes as in the cockpit.
+- `g_hud` (`0x08ab0838`) `+0x2c` bit 4 is the visible bit the HUD widgets use
+  ([hud-incoming-warnings.md](../psp-pulse-usa/hud-incoming-warnings.md)); bit 2 is its
+  enabled bit. On Pulse the HUD is off while looking back.
+
+Confidence **88** for the branch (every store read as an instruction; Pure's copy below is
+the same code), **75** for "the HUD is hidden" (the bit's meaning is read off the widgets
+and HD's sibling, not off `g_hud` itself).
+
+### The refusal: `0x08ab10d8`
+
+The look-back is refused while the object at `0x08ab10d8` exists and has `+0x2c & 2` set.
+Its constructor `FUN_08882bfc` stores itself there and its destructor `FUN_08882c58` clears
+it; `RaceMode_UpdateIntro` (seven reads) and `PhotoMode_Update` (`FUN_08814014`, two reads)
+read it. It is a camera that takes the frame over during the intro and photo mode; which
+class it is was not read. Named `g_scripted_camera` at **55** (so `_q`). Ours treats every
+camera that takes the frame over (the intro flyby, the finish director, photo mode, an
+imposed pose, the destroy camera) as that refusal.
+
+## `Ship_UpdateBackwardCamera` (`0x0883f7b8`): the rig
+
+Named at 80 on [cannon-quake-leachbeam.md](cannon-quake-leachbeam.md) for its Quake lift;
+read here in full; the law below is **88**. Called once a frame from `Ship_UpdateEntity`
+(`0x088418e0`), so the rig is posed every frame whether or not it is published. `fwd` is
+`*craft[0x374]` and `up` `*craft[0x378]` (the same two rows `Ship_UpdateCameraRigs` scales
+`lookat_length` and `lookat_height` by), `params` the team's stats block, whose
+`<BackwardCamera>` fields are `+0x24` fov, `+0x28` height, `+0x2c` length, `+0x30` pitch
+([camera.md](camera.md), the five parameter blocks, 92).
+
+```c
+eye    = shipPos - fwd * params[0x2c /* length */];  // 0x0883f7f8 lwc1 0x2c, 0x0883f83c vsub.q
+eye.y += craft[0x870];                               // 0x0883f858..0x0883f864: the Quake lift, world y
+eye   += up * 5.0;                                   // 0x0883f8ac lui 0x40a0, 0x0883f8fc vadd.q
+tgt    = eye - fwd * 10.0;                           // 0x0883f920 lui 0x4120, 0x0883f968 vsub.q
+tgt   += up * params[0x30 /* pitch */];              // 0x0883f990 lwc1 0x30, 0x0883f9d4 vadd.q
+craft[0x7a0] = eye;                                  // 0x0883f9f4
+fov = (craft[0x860] & 4) ? lerp(params[0x24], craft[0x868], craft[0x86c]) : params[0x24];  // 0x0883f9f8..0x0883fa5c
+craft[0x838] = fov + craft[0x790];                   // 0x0883fa60..0x0883fa80: the speed widen
+Tripod_LookAt_q(craft + 0x150, &eye, &tgt, hullNode->world + 0x10);  // 0x0883fa7c: up is the drawn hull's
+craft[0x1a0] = craft[0x838];                         // tripod fov
+```
+
+- **`<BackwardCamera height>` is never read.** No load of `params+0x28` exists in the
+  function; the rise is the literal `5.0`. With `headtilt` already parsed and dropped
+  ([camera.md](camera.md)), two of the element's five attributes are dead.
+- **Up is the hull display node's** (`craft+0x8b0`, its world matrix refreshed at
+  `0x0883f88c` when dirty, row `+0x10`): the matrix `Ship_UpdateEntity` rolls by
+  `steer_lean * 0.5 + roll * 6.28`, so the view rolls with the barrel roll and the
+  steering lean. The eye and the aim stay on the unrolled body rows.
+- **The fov chain is the chase rigs'**: the same `+0x860 & 4` override lerp and the same
+  `+0x790` speed term ([camera.md](camera.md), the fov chain).
+- [cannon-quake-leachbeam.md](cannon-quake-leachbeam.md)'s table writes this eye as
+  `shipPos - up * params+0x2c`: the row is `craft+0x374`, the **forward** row, as above.
+  That page stays as written.
+
+The default team (Assegai) authors `fov 65, height 0, length 3, pitch 0` on Pulse PSP,
+Pure PSP and HD/Fury alike (`oag-game <image> --race --dry-run` with `RUST_LOG=debug`
+prints `<BackwardCamera> (look back): fov 65, eye 3 back and 5 up, pitch 0 over 10 units;
+the authored height 0 is not read`). With `height` read the eye would sit on the craft's
+centre; the literal puts it 5 units over the tail.
+
+## The simulation never reads the button
+
+- `lbu`/`lb` with operand `0x5c(`: one hit on the input controller, `PlayerStatus_Update`
+  `0x0883b430`. (`Ai_PlanLane` `0x0885568c` and `Node_TestSectionVisible` read `+0x5c` of
+  other structures.)
+- `lbu`/`lb` with operand `0x18(` (the record field, through `craft+0x78`): no hit on the
+  input record. `0x08842270` in `Ship_UpdateEntity` reads `s4+0x18` where `s4` is the
+  object whose `+0xb8` it compares with `0x11` (not the `0x28`-byte record); `Ship_Damage`
+  `0x08843a68` reads the global at `0x08b30f90`.
+- `craft+0x6e`, the second byte the branch writes: no `lbu` reader; the one `lb 0x6e(`
+  (`0x088315b4`, `FUN_0883158c`) reads a signed byte of a 16-byte-vector track record.
+- The record is copied whole (`0x28` bytes) into the autopilot blend buffer by
+  `Ship_UpdateCraft`; that is a copy, not a read of the field.
+
+Confidence **85** that the button is camera-only. So ours keeps it view-side, outside
+`InputSnapshot`, with no determinism or replay consequence.
+
+## Pure PSP: the same code
+
+| Pulse | Pure | |
+| --- | --- | --- |
+| `PlayerStatus_Update` `0x0883b3b8` | `FUN_0892195c` | controller `+0x48`->`+0x5f`, the same refusal (`0x0028a28c` `+0x2c & 2`), `"player backward tripod"` (`0x08a7a210`), `+0x40 = 3`, craft `+0xe5 = 1`, hull node `+0x9ec` bit 4 cleared, HUD (`0x002889d4`) bit 4 cleared while `+0x40 == 3` |
+| `Ship_UpdateBackwardCamera` `0x0883f7b8` | `FUN_08924e1c` | `- fwd * stats+0x2c`, `eye.y += craft[0x9a0]`, `+ up * 5.0` (`0x08924f04`), `- fwd * 10.0` (`0x08924f3c`), `+ up * stats+0x30`, fov `stats+0x24` with the override lerp plus `craft[0x8b0]`, tripod `craft+0x270` |
+
+Pure ships the same law: two independent binaries agree at instruction level, which is what
+lifts the rig to 88 without a live run.
+
+## Other titles: HD/Fury, Omega, 2048
+
+Each has `<BackwardCamera>`, a `"%s backward tripod"` per craft and a
+`"local player%d backward tripod"` the status update selects (split screen picks the seat's
+own), with `OPT_CTRL_LBACK` in its options:
+
+| Title | Status update | Held byte | Refusal | Hull | HUD while looking back |
+| --- | --- | --- | --- | --- | --- |
+| HD/Fury | `PlayerStatus_Update` `0x000cb928` (72, [autopilot.md](../ps3-hdfury-eu/autopilot.md)) | controller `+0x69` | `+0x34 & 2` | `+0x5f43 = 1`, two nodes' bit 4 cleared | kept; `Hud_SetLookBackLayer_q` `0x0008fb18` |
+| Omega | `FUN_012e5470` | controller `+0xa5` | `0x01a16a68` `+0x60 & 2` | `+0x648b = 0x0101`, two nodes' bit 4 cleared | kept; `Hud_ShowLookBackLayer` `0x01276d20` |
+| 2048 (v1.04) | `Player_UpdateHudData` `0x811b2674` | controller `+0x69` | `0x8152032c` `+0x30 & 2` | `+0x55e7 = +0x55e8 = 1`, two nodes' bit 4 cleared | kept; `FUN_8115e04a(hud, 1)` |
+
+**The HUD differs.** Where Pulse and Pure clear the HUD's visible bit, the HD-family titles
+leave the HUD up and call a per-player HUD function with `1`. Omega's
+(`0x01276d20`, read in full) sets `hud+0xac4`, hides the group at `hud+0x868`, shows the
+group at `hud+0x870`, and for every craft **behind** the player on the circuit (progress
+difference of the other sign) projects its position to the screen and draws a marker with
+its distance as `"NNN M"` text, faded by distance (`alpha = 1 - min(d * 0.0013333, 1)`) and
+a team badge 19.2/16 units off it. HD's `0x0008fb18` swaps the same two groups
+(`+0x4ec`/`+0x4f0`) through `FUN_0008bef0`. So HD's look-back keeps the HUD and adds a
+rear-view opponent layer. **Not wired**: ours keeps the HD-family HUD up
+(`oag_title::RaceDefaults::look_back_hides_hud` is `false` there) and draws no rear layer.
+
+**The rig on the HD family is not read.** The tripods exist and are selected the same way,
+and the team files author `<BackwardCamera>`; the function that poses the backward tripod was
+not located in any of the three (the PPC TOC trap on HD; on Omega the tripod block near
+`craft+0x66b0` was not followed to its update). Ours poses it with the PSP law on every title,
+**inherited, not read** there.
+
+## Ours
+
+- `oag_render::camera::backward`: the rig, `EYE_RISE = 5.0`, the aim `AIM_DISTANCE` behind.
+- `oag_raceplay::Race::set_look_back`, `looks_back`, `hides_own_hull`;
+  `RaceView::looking_back` gates it on no imposed camera, no destroy camera and the
+  player's craft not finished. Each press and release counts in `camera_cuts`, so the
+  between-ticks blend, the motion blur and a temporal upscaler cut instead of sweeping.
+- `oag_raceplay::load::cameras` reads `<BackwardCamera>` and prints it in the load report.
+- `oag_title::RaceDefaults::look_back_hides_hud`: Pulse and Pure `true`, HD, Omega and
+  2048 `false`.
+- `oag-game` reads TRIANGLE held each frame (`session::frame`), refuses it in photo mode, a
+  demo and a benchmark; `--look-back` holds it for a headless `--screenshot`.
+- The CONTROLS page has a LOOK BACK binding row (`assets/ui/menu.toml`, `OAG_CONTROLS_LOOK_BACK`).
+
+Chosen, not measured: the split-screen extra views do not look back (the original's seat
+selects its own `local player%d backward tripod` on the HD family; ours wires the primary
+view); the Quake lift the rig reads is this tick's where the original's is the previous
+frame's, as the cockpit's.
+
+## Names
+
+| Address | Name | Confidence |
+| --- | --- | --- |
+| `0x08ab10d8` | `g_scripted_camera` | 55 |
+
+`Ship_UpdateBackwardCamera` (`0x0883f7b8`) keeps its row at 80 from
+[cannon-quake-leachbeam.md](cannon-quake-leachbeam.md); the rig's law on this page is 88.
+
+Pure PSP (USA), recorded in `psp-pure-usa/names.tsv`:
+
+| Address | Name | Confidence |
+| --- | --- | --- |
+| `0x0892195c` | `PlayerStatus_Update` | 85 |
+| `0x08924e1c` | `Ship_UpdateBackwardCamera` | 85 |
+
+Omega (PS4 EU), recorded in `ps4-omega-eu/names.tsv`:
+
+| Address | Name | Confidence |
+| --- | --- | --- |
+| `0x012e5470` | `PlayerStatus_Update` | 80 |
+| `0x01276d20` | `Hud_ShowLookBackLayer` | 75 |
+
+HD/Fury (PS3 EU), recorded in `ps3-hdfury-eu/names.tsv`:
+
+| Address | Name | Confidence |
+| --- | --- | --- |
+| `0x0008fb18` | `Hud_SetLookBackLayer` | 65 |
+
+2048 (Vita EU v1.04), recorded in `vita-2048-eu-v104/names.tsv`:
+
+| Address | Name | Confidence |
+| --- | --- | --- |
+| `0x8115e04a` | `Hud_SetLookBackLayer` | 60 |
+
+## Open
+
+- **A live check on PPSSPP** (Pulse PSP USA): in a race hold TRIANGLE and (1) screenshot it
+  (HUD and hull gone, the view backwards), (2) read `g_camera_fov_degrees` (`0x08b34310`)
+  against `<BackwardCamera fov> + 0.075 * forward speed`, (3) break at `0x0883fa7c` and read
+  the eye at `a1` against `shipPos - fwd * length + up * 5`. That would take the rig from
+  88 (static, two binaries) to measured.
+- The HD-family rear-view layer (opponent markers with distances): read, not wired.
+- The HD-family backward rig's own update: not located.
