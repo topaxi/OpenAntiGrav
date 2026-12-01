@@ -42,7 +42,8 @@ fn wave_on_the_player(race: &Race, age: f32) -> Wave {
         .standing
         .progress
         .expect("the first tick locates the craft");
-    let mut wave = Wave::launch(1, progress - LAUNCH_LEAD, 1.0, &Default::default());
+    let lead = race.core.sim.quake_hit.rise_lead().unwrap_or(LAUNCH_LEAD);
+    let mut wave = Wave::launch(1, progress - lead, 1.0, &Default::default());
     wave.damage = 5.0;
     wave.slowdown_time = 2.0;
     wave.age = age;
@@ -168,4 +169,55 @@ fn a_title_that_holds_the_eye_level_keeps_the_hit_and_not_the_lift() {
     assert_ne!(flown.level, flown.lifted, "the lift must move the eye");
     assert_eq!(flown.view, flown.level, "the eye rode a wave it should not");
     assert_eq!(flown.hits, 1, "the hit gate must survive a level eye");
+}
+
+/// The firer's own lift, tick by tick, from a Quake it launches at rest.
+fn firers_lift_at_rest(law: QuakeHit, ticks: usize) -> Vec<f32> {
+    let mut race = quake_race();
+    race.core.sim.quake_hit = law;
+    assert!(race.core.sim.launch_quake(0), "the Quake would not launch");
+    (0..ticks)
+        .map(|_| {
+            race.tick(&PlayerInputs::default());
+            race.core.sim.world.ships[0].quake_lift
+        })
+        .collect()
+}
+
+/// The firer's `|ship + 0x6a20|` on RPCS3 after Wipeout HD's player fired its own Quake from
+/// the grid, one 1/60 s tick at a time, the first tick with a wave onward
+/// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The firer's own lift", run rest 1).
+const HD_FIRER_LIFT_AT_REST: [f32; 6] = [0.390, 0.608, 0.728, 0.618, 0.118, 0.0];
+
+#[test]
+fn a_rising_wave_lifts_its_own_firer_as_much_as_hd_does() {
+    let lifts = firers_lift_at_rest(
+        QuakeHit::WaveRise {
+            origin: Origin::Measured,
+            lead: QuakeHit::RISE_LEAD,
+        },
+        // The fixture's course is a short ring: a longer run sees the wave come round again.
+        12,
+    );
+    for (tick, (ours, original)) in lifts.iter().zip(HD_FIRER_LIFT_AT_REST).enumerate() {
+        assert!(
+            (ours - original).abs() < 0.03,
+            "tick {tick}: ours {ours}, HD {original} (all {lifts:?})"
+        );
+    }
+    assert!(
+        lifts[HD_FIRER_LIFT_AT_REST.len()..].iter().all(|&h| h == 0.0),
+        "the firer is lifted past the tick HD drops it: {lifts:?}"
+    );
+}
+
+#[test]
+fn a_firer_is_not_lifted_by_the_wave_pulse_starts_ahead_of_it() {
+    let lifts = firers_lift_at_rest(
+        QuakeHit::WaveHeight {
+            origin: Origin::Chosen,
+        },
+        20,
+    );
+    assert!(lifts.iter().all(|&h| h == 0.0), "{lifts:?}");
 }
