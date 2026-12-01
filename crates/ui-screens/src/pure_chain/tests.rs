@@ -35,21 +35,16 @@ fn list(events: usize) -> Choice {
 }
 
 #[test]
-fn the_cursor_starts_on_the_first_row_and_wraps_at_both_ends() {
+fn the_cursor_starts_on_the_first_row_and_stops_at_both_ends() {
     let mut list = list(4);
     assert_eq!(list.selected_row().map(|r| r.tag), Some(0));
-    list.update(&mut tick(&[Button::Down]));
-    assert_eq!(list.selected_row().map(|r| r.tag), Some(1));
-    list.update(&mut tick(&[Button::Down]));
-    assert_eq!(list.selected_row().map(|r| r.tag), Some(2));
-    list.update(&mut tick(&[Button::Up]));
-    list.update(&mut tick(&[Button::Up]));
-    list.update(&mut tick(&[Button::Up]));
-    assert_eq!(
-        list.selected_row().map(|r| r.tag),
-        Some(3),
-        "up from the first wraps to the last"
-    );
+    assert!(list.update(&mut tick(&[Button::Up])).is_empty());
+    assert_eq!(list.selected_row().map(|r| r.tag), Some(0), "no wrap");
+    for _ in 0..5 {
+        list.update(&mut tick(&[Button::Down]));
+    }
+    assert_eq!(list.selected_row().map(|r| r.tag), Some(3));
+    assert!(list.update(&mut tick(&[Button::Down])).is_empty());
 }
 
 #[test]
@@ -87,7 +82,7 @@ fn replacing_the_rows_keeps_the_cursor_on_the_same_event() {
 fn a_click_on_a_row_selects_and_confirms_it_and_a_click_past_the_rows_does_nothing() {
     let skin = skin();
     let mut list = list(3);
-    let layout = Layout::new(&skin, PITCH);
+    let layout = Layout::new(&skin, PITCH, None);
     let at = |slot: usize| {
         (
             layout.text_x + 20.0,
@@ -114,7 +109,7 @@ fn a_click_on_a_row_selects_and_confirms_it_and_a_click_past_the_rows_does_nothi
 }
 
 #[test]
-fn the_wheel_moves_the_cursor_and_a_long_list_scrolls_to_keep_it_in_view() {
+fn the_wheel_scrolls_a_long_list_and_keeps_the_cursor_in_view() {
     let skin = skin();
     let mut list = list(40);
     let wheel = Pointer {
@@ -123,7 +118,7 @@ fn the_wheel_moves_the_cursor_and_a_long_list_scrolls_to_keep_it_in_view() {
     };
     for _ in 0..30 {
         list.pointer(&wheel, &skin);
-        list.follow(&skin);
+        list.follow(&skin, 1.0 / 60.0);
     }
     let drawn: Vec<String> = list
         .body(&skin)
@@ -213,7 +208,7 @@ fn the_chain_backs_out_on_the_button_it_is_handed() {
 fn hovering_an_edge_row_of_a_long_list_never_scrolls_it() {
     let skin = skin();
     let mut list = list(40);
-    let layout = Layout::new(&skin, PITCH);
+    let layout = Layout::new(&skin, PITCH, None);
     let at = |slot: usize| {
         Some((
             layout.text_x + 20.0,
@@ -232,7 +227,7 @@ fn hovering_an_edge_row_of_a_long_list_never_scrolls_it() {
     };
     let bottom = layout.visible - 1;
     list.pointer(&hover(bottom), &skin);
-    list.follow(&skin);
+    list.follow(&skin, 1.0 / 60.0);
     assert_eq!(list.window_start(&layout), 0, "the bottom edge");
     assert_eq!(
         list.pointer(&click(bottom), &skin),
@@ -247,12 +242,55 @@ fn hovering_an_edge_row_of_a_long_list_never_scrolls_it() {
             },
             &skin,
         );
-        list.follow(&skin);
+        list.follow(&skin, 1.0 / 60.0);
     }
     let first = list.window_start(&layout);
     assert!(first > 0, "the wheel still scrolls");
     list.pointer(&hover(0), &skin);
-    list.follow(&skin);
+    list.follow(&skin, 1.0 / 60.0);
     assert_eq!(list.window_start(&layout), first, "the top edge");
     assert_eq!(list.pointer(&click(0), &skin), [Event::Confirmed(first)]);
+}
+
+/// The disc's strip: 162 lines over 18 is the nine rows the original shows, and a finger on a row
+/// drags the view, the cursor staying inside it.
+#[test]
+fn the_authored_strip_shows_nine_rows_and_a_finger_drags_them() {
+    let skin = skin();
+    let mut list = list(40).with_strip(Some(162));
+    let layout = Layout::new(&skin, PITCH, Some(162));
+    assert_eq!(layout.visible, 9);
+    let labels = |list: &Choice| -> Vec<String> {
+        list.body(&skin)
+            .into_iter()
+            .filter_map(|d| match d {
+                Draw::Text { text, .. } if text.starts_with("EVENT") => Some(text),
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(labels(&list).len(), 9);
+
+    let start = (layout.text_x + 20.0, layout.rows_y + 8.5 * layout.line);
+    list.pointer(
+        &Pointer {
+            pressed: true,
+            press_at: Some(start),
+            ..Pointer::default()
+        },
+        &skin,
+    );
+    for _ in 0..30 {
+        list.pointer(
+            &Pointer {
+                drag: (0.0, -layout.line / 10.0),
+                drag_at: Some(start),
+                ..Pointer::default()
+            },
+            &skin,
+        );
+        list.follow(&skin, 1.0 / 60.0);
+    }
+    assert_eq!(labels(&list).first().map(String::as_str), Some("EVENT 3"));
+    assert_eq!(list.selected_row().map(|r| r.tag), Some(3), "pushed inside");
 }

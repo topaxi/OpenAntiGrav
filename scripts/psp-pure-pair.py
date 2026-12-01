@@ -69,6 +69,16 @@ PRESENTED_LAG = ce.PURE_PRESENTED_LAG
 #: `.json` sidecar, `psp-pure-zone-state.py`; `--autopilot-record` overrides); a load restores it.
 #: The HUD's km/h is the body's speed in units a second times this (Pulse's factor, `psp-pulse-pair.py`; checked here against the HUD).
 SPEED_TO_KMH = 3.6
+#: `Ship_UpdateWeapons`, `a0` the ship object whose pickup record is `*(ship + 0xd0)`; not `Ship_UpdateCraft`'s `a0`.
+SHIP_UPDATE_WEAPONS = 0x0892935C
+#: The pickup record `*(ship + 0xd0)` and its held id `+0x1d8` (docs/ghidra/functions/psp-pure-usa/weapons.md), and the weapon
+#: type ours' `--give` takes for each id.
+PICKUP_RECORD = 0xD0
+HELD_ID = 0x1D8
+HELD_TYPES = {1: "Rocket", 2: "Missile", 3: "Quake", 4: "Disruptor", 5: "Turbo", 6: "Shield", 7: "Autopilot", 8: "Plasma",
+              9: "Mine", 10: "Bomb"}
+#: Updates run after the held id is written, so the icon's grant scroll has settled (it is settled by 30).
+HOLD_UPDATES = 40
 
 
 def track_vex(track):
@@ -214,6 +224,18 @@ def read_clock(dbg):
     return dbg.read_f32(g["a0"] + CLOCK_OFFSET), g["a0"] + CLOCK_OFFSET
 
 
+def hold_pickup(dbg, held):
+    """Write `held` into the player's pickup record (`held` 0 writes nothing, the control) and run `HOLD_UPDATES` updates,
+    leaving the CPU stopped at the last one's `Ship_UpdateWeapons`. Returns the id the record holds there."""
+    ship = stop_at(dbg, SHIP_UPDATE_WEAPONS)["a0"]
+    record = dbg.read_u32(ship + PICKUP_RECORD)
+    if held:
+        dbg.write_u32(record + HELD_ID, held)
+    for _ in range(HOLD_UPDATES):
+        stop_at(dbg, SHIP_UPDATE_WEAPONS)
+    return dbg.read_u32(record + HELD_ID)
+
+
 def body_frame(vec, pose):
     """`vec` (world) in the craft's right, up, forward axes."""
     return [sum(a * b for a, b in zip(vec, axis)) for axis in (pose["right"], pose["up"], pose["fwd"])]
@@ -242,6 +264,10 @@ def main():
     ap.add_argument("--autopilot-record", type=lambda v: int(v, 0), default=None,
                     help="with --zone: the Autopilot pickup record's address (default: the state's sidecar `autopilot_record`)")
     ap.add_argument("--zone-kmh", type=float, default=None, help="with --zone: the km/h the original's HUD shows (default: body speed * 3.6)")
+    ap.add_argument("--hold", type=int, choices=[0, *HELD_TYPES], default=None,
+                    help="write this pickup id into the original's held slot, run %d updates and shoot; ours takes `--give`. 0 runs "
+                         "the same updates and writes nothing, the control of a held pair (docs/gameplay/pickups.md). For a Time Trial state: "
+                         "with rivals the first weapon update hit may not be the player's" % HOLD_UPDATES)
     cp.add_arguments(ap)
     args = ap.parse_args()
     if "OAG_SHOT_DISPLAY" not in os.environ or "DISPLAY" not in os.environ:
@@ -290,6 +316,7 @@ def main():
     dbg = Debugger(args.port)
     time.sleep(args.toast_wait)
     pose1 = read_pose(dbg)
+    held_now = None if args.hold is None else hold_pickup(dbg, args.hold)
     clock = 0.0 if zone else dbg.read_f32(clock_at)
     dt = dbg.read_f32(pose1["craft"] + 0x1C8)
     world_state = dbg.read_u32(WORLD_STATE_POINTER)
@@ -327,6 +354,13 @@ def main():
         pair.rec["original"].update({"race_clock_s": clock, "frame_dt_s": dt, "race_clock_address": "%#x" % clock_at,
                                      "presented_lag_ticks": PRESENTED_LAG})
     cp.build(pair, args, "scenery", "savestate_restore", args.state, ce.pure_lag_provenance(bool(zone)))
+    if args.hold is not None:
+        pair.check_equal("the original's held pickup id at the grab", held_now, args.hold)
+        pair.rec["original"]["held_pickup"] = {"held_word": held_now, "type": HELD_TYPES.get(held_now), "updates": HOLD_UPDATES}
+        if args.hold:
+            pair.rec["original"]["provenance"]["pair_script_ram_writes"].append(
+                {"target": "*(ship+%#x)+%#x" % (PICKUP_RECORD, HELD_ID), "value": args.hold,
+                 "why": "the held pickup the pair compares", "when": "%d updates before the grab" % HOLD_UPDATES})
     drift = math.dist(pose0["pos"], pose1["pos"])
     pair.check("the state loads to the same pose twice (a load is bit-identical)", drift < 0.001,
                "%.5f units between the two loads' first stops" % drift)
@@ -399,6 +433,8 @@ def main():
         pair.caveat("Zone state imposed on ours: zone %d and score %d read off the original's HUD by eye (Pure's Zone counters are not "
                     "located in RAM), %.1f km/h; the zone clock is written as 0, ours runs no ticks (no exhaust or trail history), and the "
                     "shield is drawn full" % (zone["zone"], zone["score"], kmh))
+    if args.hold:
+        base += ["--give", HELD_TYPES[args.hold]]
     if world_shown is not None and world_shown > 0.0:
         # ours' animation clock is ticks / 60 plus the offset, so the offset puts ours' clock on the original's at the tick ours renders
         ours_offset = world_shown - ticks / 60

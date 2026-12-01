@@ -287,9 +287,9 @@ pub const TITLE: &Title = &Title {
         // **Chosen, not measured**: HD measures one (`LeachBeamManager_Fire`, `weapon-instance-limits.md`);
         // it takes 2048's and Omega's eight as an intended divergence (maintainer, 2026-10-31).
         leach_beams: oag_title::pre_race::Sourced::chosen(8),
-        // Pulse's law, inherited: HD's `Quake_UpdateSpan` uses Pulse's span record and constants; its gate is unread.
-        quake_hit: oag_title::weapons::QuakeHit::WaveHeight {
-            origin: oag_title::Origin::InheritedFrom("Wipeout Pulse"),
+        // Read off HD's executable and matched live: `ps3-hdfury-eu/quake.md`, "The lift's law".
+        quake_hit: oag_title::weapons::QuakeHit::WaveRise {
+            origin: oag_title::Origin::Measured,
         },
         // Read statically off HD's own `Ship_UpdatePickup_q` (`0x000e9160`), confidence 80:
         // `ps3-hdfury-eu/autopilot.md`, "Absorb cancels it here too".

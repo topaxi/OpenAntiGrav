@@ -1311,3 +1311,6 @@
 0x0091e2d0	data	g_ScreamLfoCosineTable	90	cue-variables.md
 0x0091e6d4	data	g_ScreamLfoPeriod	88	cue-variables.md
 0x000d1940	function	Ship_Shield	75	weapon-ai-fire.md
+0x002d2590	function	Quake_ProximityToCraft	85	quake.md
+0x002d2068	function	Quake_SpanIntensityAt	85	quake.md
+0x002d17d8	function	Quake_CurrentAmplitude	85	quake.md

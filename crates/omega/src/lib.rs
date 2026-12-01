@@ -263,9 +263,10 @@ pub const TITLE: &Title = &Title {
         blast_push: oag_title::pre_race::Sourced::chosen(oag_title::weapons::BlastPush::Immediate),
         // Measured: eight entries in `LeachBeamManager_Update`'s pool (`weapon-instance-limits.md`).
         leach_beams: oag_title::pre_race::Sourced::measured(8),
-        // HD's law, inherited: Omega's own executable is not checkable here.
+        // Pulse's law, **not** HD's read one (`ps3-hdfury-eu/quake.md`, "The lift's law"): HD's rides the
+        // hull and cameras over a lifted road, and this title's road is not lifted here yet.
         quake_hit: oag_title::weapons::QuakeHit::WaveHeight {
-            origin: oag_title::Origin::InheritedFrom("Wipeout HD"),
+            origin: oag_title::Origin::InheritedFrom("Wipeout Pulse"),
         },
         // HD's law, inherited: Omega's own Autopilot update and cancel are unread.
         autopilot_absorb_cancels: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),

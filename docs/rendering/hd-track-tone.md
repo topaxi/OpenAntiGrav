@@ -2456,12 +2456,8 @@ lift of the deepest shadows, nothing else.
 
 **Left, named.**
 
-- **The adaptation's encode is still the `2.2` power** (`fs_reduce_first`). The bytes the
-  original averages are sRGB-encoded, so the same curve belongs there; tried, it raises the bloom
-  on the circuits whose fade is not saturated: Anulpha Pass mean bias -0.13, -0.66, -1.43 to
-  +0.43, -0.04, -0.83 with mean grey 3.79 to 4.09, Chenghou 2.57 to 2.61, Metropia 5.68 to 5.79,
-  the other eleven within 0.05. Not shipped: the mean bias and the mean grey disagree, and the
-  adapted value was not read off the original in this lane.
+- ~~**The adaptation's encode is still the `2.2` power**~~ **wired 2026-12-01** on the race scene: "The adaptation
+  averages the stored bytes", below.
 - **The three CPU-side encodes use the scene's own curve** (2026-11-13, `hd-srgb-leftovers`):
   `sky_cube::tint_in_texel_domain`, `rcs::picture_tint::tinted`, `rcs::skin::raw_to_texel`. Each
   writes a value the shader's `decode` reads back, so each takes the race's `SceneStore`
@@ -2528,3 +2524,112 @@ Queen's Mall 50.62 to 50.22, Sebenco Climb 40.20 to 39.72, Sol 2 33.17 to 33.05,
 32.57 to 32.26, Amphiseum 56.55 to 56.03, Ubermall 21.14 to 21.14, Vineta K 29.22 to 28.84: none
 rises. Every 2048-vita pair is unchanged (2048: checked, differs, above).
 
+
+## The adaptation averages the stored bytes (2026-12-01, `hd-srgb-adapt`)
+
+**Claim**: "HD's eye adaptation averages sRGB-encoded bytes, so ours' `fs_reduce_first` encode should be the piecewise
+sRGB curve instead of the 2.2 power, and with that change ours' adapted value is within the original's
+(`FunkLayer + 0x25c`) to 3 %." **True on the race scene, over six frames** (as RPCS3 shows the original, confidence 80:
+one circuit, one emulator). Per frame it is not: the original's own readback scatters more than the tolerance.
+**The 3 % was stated per frame before the capture; applying it to the mean of frames was chosen after seeing
+frame 1**, which alone misses it (-4.2 %).
+
+**Capture.** Cold boot of Anulpha Pass Time Trial (classic Harimau) on the compare profile (1920x1080, Resolution
+Scale 100, `Write Color Buffers` on), car at rest on the grid. Each probe (`scripts/rpcs3-hd-adapt-probe.py`) pauses once
+and reads `+0x25c`, `+0x254`, the reduction's last texel `+0x240` and the whole `A8R8G8B8` scene target (`0xC1920000`,
+read through the GDB stub). The scene was 1920 wide on every probe (the first with the byte at `0x00c81da4` cleared, a
+RAM write; the others at level 0 on their own). The idle camera orbits, so the six frames are different views.
+`scripts/hd-adapt-ladder.py` runs candidate reductions on each dump.
+
+**The original's ladder.** The vertex constants (`c466`, `c467`) of one dumped frame's draws give its sizes: 1920x1080
+to 960x540, 480x270, 240x135, 120x67, 60x34, 30x18, 16x10, 8x6, 4x4, 2x2, 1x1, one bilinear tap per texel, every fetch
+with gamma nibble 7 (address word `0x60730303`) and 8 bits a level. Run on the dumped bytes:
+
+| frame | original `+0x25c` | ladder, bytes averaged | ladder, decode on fetch + sRGB write |
+| --- | ---: | ---: | ---: |
+| 1 | 0.2357 (texel 46, 66, 67, a 24) | 0.2350 (47, 65, 68, a 25), -0.3 % | +43 % |
+| 2 | 0.2127 | +3.7 % | +50 % |
+| 3 | 0.2185 | +1.8 % | +47 % |
+| 4 | 0.1695 | +3.0 % | +63 % |
+| 5 | 0.1691 | +3.7 % | +63 % |
+| 6 | 0.1656 | +2.4 % | +59 % |
+
+So under RPCS3 the ladder **averages the stored bytes, with no curve**. A texture unit that decodes before it filters,
+which renderer.md's static read expects of the console, would read the decode-on-fetch column. That is the open
+"which does a PS3 do" question and this does not close it.
+
+**Which re-encode ours needs.** Ours decodes the scene's bytes with the sRGB curve before it downsamples, so averaging
+bytes means re-encoding with the same curve. Ours' reduction on the same dumps (frame 1 also through the real GPU chain:
+0.2251 and 0.2399, within 0.4 % of the model). All six are Anulpha Pass; frame 1 is one race, frames 2 to 6 follow a
+Restart Race. The race clock is the HUD's; frames 5 and 6 were not recorded and are estimated from the probe times.
+
+| frame | race clock | original `+0x25c` (`+0x254`) | scene mean byte luma | ours sRGB | ours 2.2 |
+| --- | --- | --- | ---: | --- | --- |
+| 1 | 0:58.0 | 0.2357 (0.2218) | 0.2226 | 0.2258, -4.2 % | 0.2406, +2.1 % |
+| 2 | 2:50.6 | 0.2127 (0.2160) | 0.2134 | 0.2166, +1.9 % | 0.2318, +9.0 % |
+| 3 | 3:10.6 | 0.2185 (0.2158) | 0.2202 | 0.2238, +2.4 % | 0.2384, +9.1 % |
+| 4 | 7:54.2 | 0.1695 (0.1693) | 0.1743 | 0.1771, +4.5 % | 0.1952, +15.1 % |
+| 5 | about 8:10 | 0.1691 (0.1672) | 0.1762 | 0.1790, +5.9 % | 0.1969, +16.5 % |
+| 6 | past the 10:00 limit | 0.1656 (0.1672) | 0.1658 | 0.1682, +1.6 % | 0.1866, +12.7 % |
+| mean | | | | **+2.0 %** | **+10.7 %** |
+
+No frame was picked or dropped by its values: these are every pause that returned scene bytes, at whatever moment the
+script reached it. One earlier pause returned none (its read went through `/proc` mem) and is not in the table; its
+`+0x25c` was 0.2444 against `+0x254` 0.2223, another high reading.
+
+**Why one frame misled.** Frame 1 alone says the 2.2 power is right (+2.1 % against -4.2 %), and this page's claim was
+first judged false on it. The original takes one bilinear tap per texel down to 1x1, so its readback is a sample of the
+frame, not its mean: here it ran from 5.9 % over the scene's mean byte luma to 4.0 % under it. That scatter is as large
+as the gap between the two curves (6 to 12 %), and on frame 1 it happened to cancel the 2.2 power's excess. Judged
+against the same frame's mean byte luma, which takes the scatter out, ours with sRGB is +1.5 to +1.6 % on every frame
+and the 2.2 power +8.1 to +12.6 %.
+
+- Ours with sRGB sits that steady +1.5 % over the scene's mean byte luma because of the linear half and quarter copies
+  before the re-encode.
+- Unpaused on the grid, `+0x25c` averaged 0.213, 0.217 and 0.219 over three series of 40 to 45 reads
+  (`scripts/rpcs3-hd-fe-adapted.py`), ranging 0.206 to 0.237 as the boards animate.
+
+**Wired.** `fs_reduce_first` re-encodes with the sRGB curve where the scene stores encoded values (HD's race), the
+inverse of what the first downsample decoded. A scene computed in linear light (the Fury front end's backdrop, a circuit
+with no `.rcsmodel`) keeps the 2.2 power, **chosen, not measured**: its draws decode with that power, and ours' unpinned
+front-end values with the sRGB curve moved away from the original's live ones on all four pages read, though ours' darker
+scene confounds the comparison:
+
+| page | ours 2.2 | ours sRGB | original |
+| --- | ---: | ---: | ---: |
+| Main Menu | 0.0120 | 0.0090 | 0.017 to 0.019 |
+| Ship Select | 0.0014 | 0.0009 | 0.0163 |
+| Campaign Selection | 0.1085 | 0.1027 | 0.120 |
+| Grid Selection | 0.0411 | 0.0394 | 0.045 |
+
+Test: `oag-post hd_bloom::tests::a_dark_encoded_scene_adapts_to_its_stored_byte` (stored byte 26 resolves to 39; the
+2.2 power gives 33).
+
+**Pairs**, re-drawn on copies, before to after. The picture barely moves (indistinguishable by eye at page size), and
+**no pair's grey error falls**:
+
+| pair | grey MAE | grey bias, ours minus theirs |
+| --- | --- | --- |
+| `hd/anulpha-pass` | 4.41 -> 4.69 | -1.57 -> -0.96 |
+| `hd/vineta-k` | 2.49 -> 2.59 | +0.86 -> +1.12 |
+| `hd/metropia` | 2.69 -> 2.76 | +0.52 -> +0.75 |
+| `hd/chenghou-project` | 2.02 -> 2.08 | +0.67 -> +0.85 |
+| `hd/tech-de-ra` | 4.00 -> 4.02 | +0.73 -> +0.77 |
+| `hd/the-amphiseum` | 4.71 -> 4.72 | +1.51 -> +1.85 |
+| `hd/talons-assegai-c1` | 2.62 -> 2.63 | +0.19 -> +0.21 |
+| `hd/talons`, `hd/modesto-heights`, `hd/ubermall`, `hd/moa-therma`, `hd/sol-2`, `hd/sebenco-climb` | unchanged (4 of them byte-identical) | unchanged to 0.02 |
+| `hd-race/talons-pack` | 22.25 -> 22.26 | +2.12 -> +2.14 |
+
+The bloom gate fades with the adapted value, so the lower value is more glow. On Anulpha it lands on the lane and floor
+under the craft, where ours already matched and now reads 2 to 4 grey over; the large deficits elsewhere in that frame do
+not move. That residual is a separate term this exposes, not the adaptation. The menu pair and `omega/anulpha-pass` are
+byte-identical.
+
+**Omega: checked, differs.** Its luminance chain is `pal_LuminanceFilter_fp`, Rec.601 luma of the linear fp16 scene with
+no encode step ([tonemap.md](../ghidra/functions/ps4-omega-eu/tonemap.md), "The shader side"), and `omega_tonemap`'s
+`fs_luma` matches it. Nothing to change.
+
+**Measured, not wired.** The original's one-tap-per-texel sizes. Over the six frames the exact ladder is -0.3 to +3.7 %
+off `+0x25c` (mean +2.4 %) and ours with sRGB -4.2 to +5.9 % (mean +2.0 %): porting the taps would narrow the frame to
+frame spread and would not move the mean closer, and the mean is what the adaptation's lerp (0.025 a frame) follows. The
+sizes at other resolutions are unread (135 to 67 does not fit the halving rule read in renderer.md).

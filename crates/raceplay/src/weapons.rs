@@ -19,7 +19,7 @@ mod single_instance;
 #[cfg(feature = "view")]
 mod visuals;
 #[cfg(feature = "view")]
-pub(crate) use visuals::{CannonAssets, CannonDraw};
+pub(crate) use visuals::{CannonAssets, CannonDraw, ridden_view, wave_ride};
 // `bounced_this_tick` reaches beyond this module now: `crate::tick`'s
 // own sibling loop needs it too, for `Cue::MissileHitWall` and
 // `Cue::ShurikenHit`, the same `bounces_before`/after edge

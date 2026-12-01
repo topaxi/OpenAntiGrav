@@ -1527,7 +1527,9 @@ ours' frame against the original's one glyph at a time over the Time Trial grid 
 second `.` of Vineta K's `0.00.00` over a near-white sky. Its quad is the original's (the draw list), its six
 neighbours in the string are within 0.23 px, and a plain pixel difference over both `.` windows is lowest 1 px up and
 left, so what is left there is at most 1 px of rasterisation on a 3 px dot, not layout. Windows the tool does not score (7 of Sol 2's `CURRENT` block) have the original's animated billboard
-behind them. No pickup is held in any of the twelve frames, so the pickup slot is not measured.
+behind them. No pickup is held in any of the twelve frames; the held box is measured on its own pair, within 1 px
+([pickups.md](../gameplay/pickups.md), "The held box against the original"; Pulse, HD and 2048 are within 1 px and Omega's HD mode within 0.6 px in place,
+with the limits listed under "Pulse, HD, 2048 and Omega against the original").
 
 **The HUD cells.** Mean grey difference over the four 120x48 corner cells of the twelve pairs, before to after: every
 cell of every pair fell, the mean of the means 12.56 to 7.66 (what is left is scenery behind the text and another

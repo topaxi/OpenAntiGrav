@@ -762,3 +762,200 @@ before, a Shield was granted and absorbed inside one tick and never seen by the
 count. An Eliminator does not move at all (8403 ticks to five kills before and
 after; no opponent was granted a Shield in any of the 24). Table:
 [`ai.md`](../../../gameplay/ai.md#opponents-raise-a-held-shield).
+
+## The two heap words, traced to their bytes (2026-12-01)
+
+Lane `ai-heap-words`. What `+0x44` and `+0x4c` hold for each opponent, why, and
+what porting the forward term does. Everything here is PPSSPP 1.20.4 (own
+instance, `pulse-psp-usa.chd`, software renderer, debugger); a real PSP is not read.
+
+| Address | Name | Confidence |
+| --- | --- | --- |
+| `0x08834d58` | `AiManager_AddWeaponAi` | 85 |
+| `0x088502b4` | `WeaponAi_CoinFlip` | 80 |
+
+**`AiManager_AddWeaponAi` (`0x08834d58`)**, read whole: `operator new(0x68)`
+(`jal 0x08946ce4`, `ori a0,zero,0x68`), `WeaponAi_Construct(obj, mgr, a1, a2)` on
+success, then `mgr+0x78[mgr+0x74++] = obj` and `mgr+0xb0 = 1`. Live, a logging
+breakpoint on its return (`0x08834d8c`, `v0`) fires seven times per race load, and
+the seven pointers are `mgr+0x78[0..6]` in the same order. Object `i`'s owner
+(`+0x00`) is the race manager's craft `i` (`*(0x08b317b4)+0x78[i]`), so **object
+index = racer index**, the player racer 7 having none.
+
+**`WeaponAi_CoinFlip` (`0x088502b4`)**, read whole: `rand() * 2^-31 > 0.5` returns
+`1`, else `0` (`rand` is `0x089731c4`, [prng.md](prng.md)).
+
+### Nothing writes them: the census, static and live
+
+- **Static, confidence 85 as a filter.** Every store in `BOOT.BIN`'s `.text`
+  whose byte range covers `+0x44` or `+0x4c` off a register other than `sp`
+  (`sb`/`sh`/`sw`/`swl`/`swr`/`swc1`/`sdc1`, and the VFPU `sv.s`, `sv.q`,
+  `svl.q`/`svr.q`, whose quad at `0x40` covers both): 671 image-wide, six of them
+  `sv.q 0x40(...)` quads. Inside `0x0884c000..0x08853000` one, `0x0884d114`, the
+  same orphan the earlier scan found. None lies in `WeaponAi_Construct`,
+  `WeaponAi_Update` or any of `0x088504f4..0x08851c00`, and none in the direct
+  callees outside that range (`0x08826dc8`, `0x0883dbf4`, `0x0883e68c`,
+  `0x0885a0e4`, `0x0885c650`, `0x0885d22c`, `0x0893c804`, the `Mem_Free` thunk,
+  `0x08972550`, `0x089731c4`, `0x08a6db38`, `0x08a770e4`); the two hits nearest
+  them (`0x0883e884 sw a0,0x4c(s1)`, `0x0885a1a4 sw a3,0x4c(s1)`) sit in later
+  functions. The object pointer is stored only in `mgr+0x78[]`.
+- **Live, session 1, confidence 90.** Logged read and write watches on all
+  fourteen words plus a control (`craft+0x2ec`, written every frame), 240 s of a
+  single race with the player parked: control **96,987** hits, **0 writes** to
+  any word, the fourteen words identical before and after. Every read came from
+  this page's setups: `0x0885096c` (forward), `0x08850994` (the Quake flip), `0x08850ae0`
+  (Bomb), `0x08850b98` (Mine), `0x08850cdc`/`0x08850ce8` (Shield), 17,860 reads
+  in all, so the watched addresses were the live words.
+- **Live, session 3, confidence 90.** A logged write watch over the whole
+  `0x3a0`-byte span the seven objects occupy, armed at boot: from the first
+  allocation through the countdown and about a minute of racing it logged
+  **774,739** writes into the objects (the constructor's and every
+  `WeaponAi_Update`'s), every one a CPU store, and **none** to any `+0x44` or
+  `+0x4c`.
+
+So `+0x44` and `+0x4c` are never written after allocation: confidence **90**
+(up from 70).
+
+### What they hold: the heap's history
+
+`Mem_Alloc` is first-fit and does not clear ([memory.md](memory.md)). The seven
+`0x68`-byte objects come out as seven consecutive `0x80`-byte blocks (header
+`0x101, 0xfeadfead, 0xab12ab34, 0x43658721`), so each word is whatever the hole
+last held. A logged write watch over that hole from a cold boot (session 3)
+reads its history:
+
+1. During the front end, `sceIoRead` puts a 1 MiB chunk of
+   `PSP_GAME/USRDIR/FEData.wad` (LBA `0xe1c0`, size `0x6aeb80`; the chunk at
+   file offset `0x4c0000`) at `0x09cdca00`, which covers the whole hole
+   (PPSSPP logs it as `Write1048576(IoRead/disc0:/sce_lbn0xe1c0_size0x6aeb80
+   offset 0x004c0000) at 09cdca00`, PC `0x0893ec44`). Whether that is the archive's
+   resident image or a read buffer is not read; the bytes are the archive's.
+2. During the race load, a transient `0xd0`-byte block lands at `0x09cf8210`, the
+   front of the hole: `memset(p, 0, 0xd0)` (`0x08946db8`, [memory.md](memory.md))
+   clears `0x09cf8210..0x09cf82df`, `Object_ConstructBase` (`0x08943f08`) and
+   `Mesh_CompileBatchSet` (`0x0892f35c`) fill some of it, it is freed
+   (`Heap_FreeBlock`, `0x0894669c`), and the same happens a second time. Neither
+   fill touches the bytes that become slot 0's and slot 1's `+0x44`/`+0x4c`; the
+   memset is the last writer of all four.
+3. `AiManager_AddWeaponAi` then takes the hole from its front: objects 0 and 1
+   sit on the zeroed span, objects 2 to 6 on untouched `FEData.wad` bytes.
+
+So for racer `i >= 2` the word is `FEData.wad[0x4c0000 + (obj + off - 0x09cdca00)]`,
+and the prediction matches the live read byte for byte in both heap layouts seen:
+
+| Racer | Session 1 (objects at `0x09cf9120`): live = predicted `+0x44`, `+0x4c` | Sessions 2 and 3 (objects at `0x09cf8210`): live = predicted |
+| --- | --- | --- |
+| 0 | `0`, `0` (file bytes there: `0x08080808`, `0x06060606`) | `0`, `0` (file: `0x1010100f`, `0x15151515`) |
+| 1 | `0`, `0` (file: `0xfffffffb`, `0xffffffff`) | `0`, `0` (file: `0x38383838`, `0x38383838`) |
+| 2 | `0x07070808`, `0x06060606` | `0x0f0f0f0f`, `0x0f0f0f0f` |
+| 3 | `0xffffffff`, `0xffffffff` | `0x38383838`, `0x38383838` |
+| 4 | `0x06070707`, `0x03030606` | `0x0f0f0f0f`, `0x0f0f0f0f` |
+| 5 | `0xffffffff`, `0xffffffff` | `0x38383838`, `0x38383838` |
+| 6 | `0x06070709`, `0x27100303` | `0x0f0f0f0f`, `0x0f0f0f0f` |
+
+Session 1 was the memory stick's first boot (the profile created on the way),
+sessions 2 and 3 later cold boots off the saved profile; all three walked
+RACEBOX, CUSTOM RACE, SINGLE RACE, Talon's Junction (`psp-drive.py menu
+--single-race`). Sessions 2 and 3 are the same path and reproduce each other
+exactly, so they are one independent layout, not two. Session 3 watched steps
+1 to 3; in session 1 only the outcome is read (byte-exact for racers 2 to 6, zero
+for 0 and 1), so its history is inferred at confidence 75.
+
+The mechanism, confidence **85**: first-fit reuse of a hole that last held a read of the
+front-end archive, with racers 0 and 1 under a transient zero-filled block. It is
+heap history, not allocation order alone: another route into the race (a second
+race, a campaign event, a save state from elsewhere) can leave other bytes. The
+earlier lane's three save states (Gemini Dam, Platinum Rush, Talon's Junction,
+[above](#the-shield-setup-read-live-2026-11-30)) agree on the zero/non-zero
+split and not on the values.
+
+### What each setup sees, per racer
+
+The setups read the words three different ways, at instruction level:
+
+- **Forward, the `+2`** (`0x0885096c`): `+0x38 += 2` when `+0x44 != 0` and no
+  craft is inside 100 ahead (`+0x3c == 0` or `>= 100`); the `+3` for a craft
+  inside 100 ahead takes precedence. Only zero against non-zero matters.
+- **Quake, the coin flip** (`0x08850994`): for row 2 only, when `+0x44` read as a
+  **signed** integer is `>= 3`, `+0x38 += WeaponAi_CoinFlip()`.
+- **Bomb and Mine** (`WeaponAi_ScoreBomb`, `WeaponAi_ScoreMine`, the same code):
+  `+0x38 = 1`; `+1` when `+0x4c == 1`; then `+2` when `+0x4c`, **signed**, is
+  `>= 2`, else `+2` only for a craft inside 100 behind; then `+1` for a craft
+  inside 300 ahead.
+- **Shield** ([above](#the-shield-setup-read-live-2026-11-30)): `2` when either
+  word is non-zero.
+
+| Term | Racers 0, 1 | Racers 2 to 6 |
+| --- | --- | --- |
+| Forward `+2` (non-zero test) | off, in all six sessions | on, in all six sessions |
+| Shield index `2` (non-zero test) | `0`: never raised outside an Eliminator | `2` |
+| Quake flip (signed `>= 3`) | off | session-dependent: on for 2, 4, 6 and off for 3, 5 (`0xffffffff`) in session 1; on for all in sessions 2 and 3 |
+| Bomb, Mine (signed integer) | as `0` | session-dependent: `>= 2` (the `+2` always) for 2, 4, 6 in session 1 and all in sessions 2 and 3; as `0` for 3, 5 in session 1; the earlier Talon's Junction state held a `1` among its words |
+
+So the zero/non-zero split per racer is stateable, confidence **75** on PPSSPP
+(six sessions, two of them fresh cold-boot layouts, one mechanism) and **60**
+for a real PSP (same code and the same archive bytes, so the same relative
+layout is expected; not read). The values the Quake and the Bomb and Mine read
+are not stateable per racer: they follow the boot path.
+
+**Our slots.** `RaceSession_DrawAiRoster` gives racer `i` the shuffled pool's
+entry `i` and the player racer 7 ([grid.md](grid.md#where-the-per-racer-team-names-come-from));
+`oag_race::roster::teams_for_slots` gives our slot `k` the same shuffle's entry
+`k - 1` and the player slot 0. So the original's racer `i` is our slot `i + 1`,
+and racers 0 and 1 are our slots 1 and 2. Confidence 80 (both read, not
+compared live).
+
+### Measured: the forward term ported in a scratch build
+
+Not committed. `Situation` gained a flag that adds the `+2` as above, set per
+slot from an environment variable: **all** (every opponent, as the Shield port
+chose) or **racers 2 to 6** (our slots 3 to 7). The Quake flip and Bomb/Mine
+terms were left out. `opponent_fire_ground_truth::sweep_opponent_shields`
+(parked player, the original driver, Venom) over seeds 1 to 96, plus two
+counters added for the run: forward weapons spent and craft-ticks holding one.
+
+| Single race, two minutes | Main | All | Racers 2 to 6 |
+| --- | --- | --- | --- |
+| Forward weapons spent a race (mean) | 13.0 | 13.4 | 13.4 |
+| Seconds a forward weapon is held a spend | 8.18 | 6.84 | 6.96 |
+| Forward-held craft-ticks, paired median change | | -498 (69 seeds lower, 10 higher) | -350 (62 lower, 8 higher) |
+| Shields raised a race (mean) | 4.89 | 5.08 | 5.10 |
+| Opponent shield, mean at lap crossings | 78.7 | 78.6 | 78.7 |
+| Opponent shield, mean at the end of the run | 69.7 | 68.5 | 69.2 |
+
+| Eliminator, five kills | Main | All | Racers 2 to 6 |
+| --- | --- | --- | --- |
+| Ticks to five kills, median (quartiles) | 6943 (5668, 8339) | 6486 (5410, 8040) | 6534 (5510, 8147) |
+| Paired change | | median 0, mean -193; 33 faster, 23 slower, 40 equal | median 0, mean -104; 29 faster, 23 slower, 44 equal |
+| Opponent shield, mean at lap crossings | 60.3 | 59.8 | 60.7 |
+| Opponent shield, mean at the end | 48.0 | 47.4 | 48.2 |
+
+`the_original_law_spends_a_forward_weapon_sooner` (one minute, Eliminator)
+passes under both: seed 1 held 3.0 s a spend (24 spent) on main, 2.6 s (26) with
+all, 3.0 s (24) with racers 2 to 6; seed 2 1.9 s (21), 2.3 s (21), 2.3 s (21).
+
+**`ai_clean_lap_gate` (48 rows) and
+`race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round`
+do not move**: all rows pass under main and all, and the lone-craft gate prints
+the same twelve lines (all twelve clean, `01_Track` respawns 0, lost at `[]`).
+Both race a lone Ace in slot 1 with pads armed, so it does reach the decision
+under all; what the gates assert (finishing, deaths, wall contact, the clean
+lap) is not something a forward weapon fired into an empty track changes.
+Under racers 2 to 6 slot 1 is racer 0 and reads zero: those gates cannot see
+the term at all.
+
+**Verdict: port with the per-racer split, ready to wire.** The forward `+2` for
+our slots 3 to 7 only, and `SHIELD_FIRE_INDEX` re-scoped the same way (racers 0
+and 1 read zero in every session, so the Shield port's "every opponent" is now
+against the evidence). The effect is small (a forward weapon goes about 15 %
+sooner in a race; the Eliminator moves within its noise). Do not port the Quake
+flip or the Bomb and Mine terms: their values follow the boot path.
+
+Reproduce: `scripts/ppsspp-start.sh <lane> <display> <port> <usa image>`; on a
+cold boot `scripts/psp-weapon-ai-heap.py --port <port> arm --range 0x09cf8200
+0x3a0` (the range of a second-or-later cold boot; a first boot puts the objects
+at `0x09cf9120`), then `scripts/psp-drive.py --port <port> menu --single-race
+--any-track`; then `psp-weapon-ai-heap.py read` and `watch 240 <craft+0x2ec>`
+(the craft from the menu walk's last line). The `WAI_NEW` lines and the writes
+are in PPSSPP's stdout. Remove the range watch before `watch`: with both armed,
+the word watches counted nothing in one run.
