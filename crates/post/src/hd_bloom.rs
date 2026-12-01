@@ -12,8 +12,8 @@
 //! original runs, in its own order:
 //!
 //! 1. downsample the frame to half, then to quarter;
-//! 2. keep halving a copy down to a handful of pixels, read the mean colour
-//!    back and update the **adapted average luminance**:
+//! 2. reduce the scene down to a handful of pixels (`ladder`), read the mean
+//!    colour back and update the **adapted average luminance**:
 //!    `adapted += rate * (luma(mean) - adapted)`, luma weights
 //!    `(0.3, 0.59, 0.11)`;
 //! 3. the **gate** over the quarter-res scene - glow-mask term plus the
@@ -52,14 +52,12 @@
 //!   sRGB encode (`SET_SHADER_PACKER` is 1 on the scene and ladder draws,
 //!   0 on the swap buffer). `fs_encode` applies the sRGB curve (2026-10-27,
 //!   `hd-srgb-encode`).
-//! - **The adaptation averages encoded texels.** The first reduce encodes each
-//!   texel and the ladder averages those values, so `adapted` is the luma of
-//!   the mean of the stored bytes, as RPCS3 runs the original's ladder
+//! - **The adaptation reads the original's own ladder over the stored bytes**
+//!   (`ladder`: one bilinear tap per texel, 8 bits a level), as RPCS3 runs it
 //!   (`docs/rendering/hd-track-tone.md`, "The adaptation averages the stored
-//!   bytes"). The curve is the sRGB one on a scene that stores encoded values,
-//!   the 2.2 power on one computed in linear light. The static read in
-//!   renderer.md, "The adaptation is the encoded linear mean", says the console
-//!   averages linear values; open.
+//!   bytes"). A scene of linear light is encoded texel by texel first
+//!   ([`Params::adapt_srgb`]). The static read in renderer.md, "The adaptation
+//!   is the encoded linear mean", says the console averages linear values; open.
 //!
 //! # Why the chain owns the scene target
 //!
@@ -126,7 +124,7 @@ pub const BLUR_DIVISOR: f32 = 4.2;
 ///
 /// The same shape as `oag_post::motion_blur::ChainTimestamps`, for
 /// the same reason: [`Chain::run`] is a fixed sequence of render passes -
-/// two downsamples, a reduction ladder, adapt, gate, two blurs and the
+/// two downsamples, the luminance ladder, adapt, gate, two blurs and the
 /// encode - and wgpu writes a timestamp per *pass*, not per encoder span. The
 /// opening index rides the first downsample and the closing one rides the
 /// encode, covering the whole chain with one claimed
@@ -198,6 +196,11 @@ pub struct Params {
     /// unless [`Self::store`] is [`SceneStore::Encoded`]: see
     /// [`oag_gpu::formats::scene_format`].
     pub eight_bit: bool,
+    /// The curve the luminance ladder encodes a scene of linear light with: sRGB where
+    /// the frame that scene ends in decodes with it (HD Fury's front-end backdrop, whose
+    /// original stores those bytes), otherwise the 2.2 power the draws decode with.
+    /// Ignored where [`Self::store`] already holds encoded values.
+    pub adapt_srgb: bool,
 }
 
 impl Params {
@@ -278,6 +281,16 @@ impl SceneRead {
                 &[("scene_encoded", 1.0)]
             }
         }
+    }
+
+    /// The pipeline constants of the ladder's first level, which taps the target as
+    /// stored too.
+    fn ladder_constants(self, adapt_srgb: bool) -> Vec<(&'static str, f64)> {
+        let mut constants = self.downsample_constants().to_vec();
+        if adapt_srgb {
+            constants.push(("adapt_srgb", 1.0));
+        }
+        constants
     }
 
     /// The pipeline constants of the resolve.
@@ -472,9 +485,11 @@ struct Pass {
 #[derive(Debug)]
 struct Sized {
     scene: Target,
-    /// Downsample scene -> half -> quarter, then the luminance reduction
-    /// halvings, all on the copy pipeline, in order.
+    /// Downsample scene -> half -> quarter, on the copy pipeline, in order: the gate's
+    /// and the blur's quarter-res scene.
     downsamples: Vec<Pass>,
+    /// The luminance ladder from the scene to its last level, which the adaptation reads.
+    ladder: Vec<Pass>,
     /// The window's own picture: its adaptation and the passes bound to it.
     window: Lane,
     blur_vertical: Pass,
@@ -506,11 +521,10 @@ pub struct Chain {
     copy: wgpu::RenderPipeline,
     /// `copy` for the first downsample, the one that reads the scene target.
     copy_scene: wgpu::RenderPipeline,
-    /// The first luminance-reduction step: an exact 2x2 mean of the quarter-res
-    /// scene, every texel weighing 1.
-    reduce_first: wgpu::RenderPipeline,
-    /// The later reduction steps: the same mean, weighted by coverage.
-    reduce: wgpu::RenderPipeline,
+    /// The luminance ladder's first level, which taps the scene target.
+    ladder_first: wgpu::RenderPipeline,
+    /// Its later levels, each one tap of the level before.
+    ladder: wgpu::RenderPipeline,
     adapt: wgpu::RenderPipeline,
     /// The adapt pipeline with the lerp rate forced to 1, run once: the
     /// state starts at zero and a single captured frame would otherwise
@@ -632,14 +646,14 @@ impl Chain {
             None,
             read.downsample_constants(),
         );
-        let reduce_first = pipeline(
-            "hd bloom reduce first",
-            "fs_reduce_first",
-            SCENE_FORMAT,
+        let ladder_first = pipeline(
+            "hd bloom ladder first",
+            "fs_ladder_first",
+            ladder::FORMAT,
             None,
-            read.downsample_constants(),
+            &read.ladder_constants(params.adapt_srgb),
         );
-        let reduce = pipeline("hd bloom reduce", "fs_reduce", SCENE_FORMAT, None, &[]);
+        let ladder = pipeline("hd bloom ladder", "fs_ladder", ladder::FORMAT, None, &[]);
         let adapt = pipeline("hd bloom adapt", "fs_adapt", SCENE_FORMAT, None, &[]);
         let adapt_jump = pipeline(
             "hd bloom adapt jump",
@@ -668,8 +682,8 @@ impl Chain {
             glow,
             copy,
             copy_scene,
-            reduce_first,
-            reduce,
+            ladder_first,
+            ladder,
             adapt,
             adapt_jump,
             gate,
@@ -696,6 +710,7 @@ impl Chain {
             zoom: self.params.zoom,
             store: self.params.store,
             eight_bit: self.params.eight_bit,
+            adapt_srgb: self.params.adapt_srgb,
             ..params
         };
         self.written.set(None);
@@ -808,16 +823,14 @@ impl Chain {
         // The vertical blur's own target, so `quarter_a` still holds the quarter-res
         // scene when the resolve reads it as its feedback buffer.
         let quarter_c = Target::new(device, "hd bloom quarter c", quarter);
-        // The luminance reduction: keep halving from the quarter buffer to a
-        // single pixel, the same iterated halving FUN_003b4690 runs before
-        // its readback.
-        let mut reductions = Vec::new();
-        let (mut w, mut h) = quarter;
-        while (w > 1 && h > 1) || reductions.is_empty() {
-            w = w.div_ceil(2);
-            h = h.div_ceil(2);
-            reductions.push((Target::new(device, "hd bloom reduce", (w, h)), (w, h)));
-        }
+        let levels: Vec<(Target, (u32, u32))> = ladder::sizes((width, height))
+            .into_iter()
+            .map(|level| {
+                let target =
+                    Target::with_format(device, "hd bloom ladder", level, ladder::FORMAT, &[]);
+                (target, level)
+            })
+            .collect();
 
         let constants = |label: &str| {
             oag_gpu::init_buffer::init(
@@ -852,7 +865,7 @@ impl Chain {
             level,
         };
 
-        let mut downsamples = vec![
+        let downsamples = vec![
             pass(
                 "hd bloom to-half",
                 &scene.view,
@@ -868,18 +881,19 @@ impl Chain {
                 quarter,
             ),
         ];
-        let mut previous = &quarter_a.view;
-        for (reduction, level) in &reductions {
-            downsamples.push(pass(
-                "hd bloom reduce",
+        let mut ladder = Vec::with_capacity(levels.len());
+        let (mut previous, mut buffer) = (&scene.view, &scene_read);
+        for (target, level) in &levels {
+            ladder.push(pass(
+                "hd bloom ladder",
                 previous,
-                &still,
-                &reduction.view,
+                buffer,
+                &target.view,
                 *level,
             ));
-            previous = &reduction.view;
+            (previous, buffer) = (&target.view, &still);
         }
-        let mean = reductions.last().map_or(&quarter_a.view, |(r, _)| &r.view);
+        let mean = previous;
         let inputs = LaneInputs {
             scene: scene_sampled,
             quarter_a: quarter_a.view.clone(),
@@ -906,13 +920,14 @@ impl Chain {
             quarter,
         );
         let mut scratch = vec![half_target, quarter_a, quarter_b, quarter_c];
-        scratch.extend(reductions.into_iter().map(|(target, _)| target));
+        scratch.extend(levels.into_iter().map(|(target, _)| target));
         Sized {
             scene,
             scene_size: (width, height),
             quarter,
             buffers: [still, vertical, horizontal, scene_read],
             downsamples,
+            ladder,
             window,
             blur_vertical,
             blur_horizontal,
@@ -921,14 +936,14 @@ impl Chain {
         }
     }
 
-    /// Runs the chain: the downsample ladder, the adaptation update, the
+    /// Runs the chain: the downsamples, the luminance ladder, the adaptation update, the
     /// gate, the two blurs, and the read resolve into `view`. The pass
     /// order is `FUN_003b4690`'s own, the resolve `FUN_003e3268`'s.
     ///
     /// `viewport` is the rectangle of the scene target that was drawn this
     /// frame. **Every level of the ladder follows it by the same fraction**,
     /// which is what lets one UV scale cover the chain - and what keeps the
-    /// luminance reduction averaging the picture rather than the cleared
+    /// luminance ladder reading the picture rather than the cleared
     /// region beside it. The blur's tap spacing follows it too: the
     /// executable measures `Bloom vertical size` against its quarter *frame*,
     /// and under a short extent the frame is the extent, so leaving the
@@ -1100,21 +1115,27 @@ impl Chain {
                 oag_gpu::perfprobe::marks::close(&mut pass);
             };
         let clear = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
-        // `self.sized.downsamples` always has at least two entries - see its
-        // own construction - so the opening write always lands on a real pass
-        // and `opening` never survives this loop unconsumed.
-        for (index, stage) in self.sized.downsamples.iter().enumerate() {
-            // The two halvings are the gate's and the blur's quarter-res
-            // scene; what follows is the luminance reduction.
-            let pipeline = match index {
-                0 => &self.copy_scene,
-                1 => &self.copy,
-                2 => &self.reduce_first,
-                _ => &self.reduce,
+        // `self.sized.downsamples` always has two entries - see its own
+        // construction - so the opening write always lands on a real pass and
+        // `opening` never survives these loops unconsumed.
+        let copies = self
+            .sized
+            .downsamples
+            .iter()
+            .zip([&self.copy_scene, &self.copy])
+            .map(|(stage, pipeline)| ("hd bloom downsample", pipeline, stage));
+        let levels = self.sized.ladder.iter().enumerate().map(|(index, stage)| {
+            let pipeline = if index == 0 {
+                &self.ladder_first
+            } else {
+                &self.ladder
             };
+            ("hd bloom ladder", pipeline, stage)
+        });
+        for (label, pipeline, stage) in copies.chain(levels) {
             pass(
                 encoder,
-                "hd bloom downsample",
+                label,
                 Some(pipeline),
                 stage,
                 None,
@@ -1276,7 +1297,7 @@ fn bind_group(
 /// rectangle.
 ///
 /// The same fraction at every level, rounded and floored at one texel: the
-/// ladder ends at a 1x1 mean, and a level that rounded to zero would be a pass
+/// ladder ends at a strip one texel across, and a level that rounded to zero would be a pass
 /// that drew nothing into the texture the next one reads.
 fn level_viewport(level: (u32, u32), viewport: (u32, u32), scene: (u32, u32)) -> (u32, u32) {
     let axis = |size: u32, drawn: u32, whole: u32| {
@@ -1292,11 +1313,14 @@ fn level_viewport(level: (u32, u32), viewport: (u32, u32), scene: (u32, u32)) ->
     )
 }
 
+mod ladder;
 mod lanes;
 mod zoom;
 
 #[cfg(test)]
 mod half_texel_tests;
+#[cfg(test)]
+mod ladder_tests;
 #[cfg(test)]
 mod split_tests;
 #[cfg(test)]
