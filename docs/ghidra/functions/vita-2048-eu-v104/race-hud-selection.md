@@ -195,7 +195,8 @@ tally as of the last arrival; a layout with no such pair keeps the live tally. T
 `crates/hud/src/xp_popup/tests.rs`, `crates/raceplay/src/xp_tally/tests.rs`
 (`each_payment_queues_a_line_and_the_chain_bonus_its_own`) and the disc's own layout and strings
 in `crates/raceplay/tests/vita_2048_hud_event_ground_truth.rs`
-(`a_paid_award_raises_the_authored_plus_line`). `Finished Nth` and the completion awards queue
+(`a_paid_award_raises_the_authored_plus_line`, a check run by
+`a_campaign_event_draws_xp_and_no_objective`). `Finished Nth` and the completion awards queue
 lines at our finish too, where our own end-of-race screens cover them.
 
 **Omega: checked, applies, not wired.** `FUN_012bba20` is the same updater: `"%s +%d"` out of
