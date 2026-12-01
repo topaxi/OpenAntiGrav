@@ -297,6 +297,16 @@ resource-loading page that will own the VFS proper is still to be written.
   on to the next device in the list and tries again. The file object is
   0x110 bytes, filled by `FUN_0893e3e0`. Confidence 85.
 
+## `memset` (`0x08946db8`), read 2026-12-01
+
+Lane `ai-heap-words`, confidence **90**: read whole. `memset(dst, byte, n)`:
+the byte replicated into a word, a word loop while four or more bytes remain on
+an aligned `dst`, a byte loop for the rest (and for an unaligned `dst`), `dst`
+returned. Live on PPSSPP it is the writer that zero-fills a transient `0xd0`-byte
+block during a race load, the block whose zeroes the weapon AI's never-written
+words inherit ([weapon-ai.md](weapon-ai.md#the-two-heap-words-traced-to-their-bytes-2026-12-01)).
+`Mem_Alloc` itself still clears nothing; a caller that wants zeroes calls this.
+
 ## Cross-platform
 
 | Platform | Notes |
