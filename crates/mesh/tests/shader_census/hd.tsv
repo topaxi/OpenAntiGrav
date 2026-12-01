@@ -161,6 +161,7 @@
 470278d78e81d2a1	generic
 4750eb3804826b7a	generic
 47a6c4ed6fe8cdbe	generic
+47a6c4ed6fe8cdbe	matcher:cap_scroll
 47bed95aed13239c	matcher:hull_normal
 48929cc84561b734	generic
 48ba28926d7625be	generic
@@ -545,6 +546,7 @@ e3c894cb60f31d95	generic
 e3cc99b031c923b0	generic
 e5550a4702f14c96	generic
 e5a857af3daed20a	generic
+e5a857af3daed20a	matcher:cap_scroll
 e61211b496e49fa0	generic
 e626bbaf58ca57f1	matcher:rim_glow
 e630e892203e6869	matcher:hull_normal
@@ -586,7 +588,7 @@ f5dbb93ebe7b87d9	matcher:chevron_pulse+hull_normal
 f5dbb93ebe7b87d9	matcher:mag_wave
 f6e8caad2a566995	generic
 f702127c261588a8	generic
-f71e7deae2bf5a55	generic
+f71e7deae2bf5a55	matcher:cap_scroll
 f7f32ff0a0c7d244	matcher:probe_lit
 f8032a28a06b15c4	generic
 f81941b0cbd66c88	matcher:water
