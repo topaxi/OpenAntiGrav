@@ -760,7 +760,11 @@ impl RaceView {
                 quake_lift,
             )
         } else {
-            self.camera.view(target, &self.chase_params)
+            crate::weapons::ridden_view(
+                self.camera.view(target, &self.chase_params),
+                core,
+                core.player_slot(),
+            )
         }
     }
 

@@ -6,6 +6,13 @@
 //! `docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md`; the single
 //! instance lives in `oag_gameplay::World::quake`.
 //!
+//! # Two lift laws
+//!
+//! The hit gate below is Pulse's. HD keeps the same gate, latch and shield rule
+//! but moves the height by another law ([`LiftLaw::Rise`],
+//! `docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The lift's law") and lifts
+//! the drawn hull and every camera by it.
+//!
 //! # What is recovered and what is ours
 //!
 //! **Recovered.** The wave advances at a fixed, unauthored `270.0` units a second
@@ -120,6 +127,56 @@ pub const LIFT_RATE: f32 = 8.0;
 /// Confidence 88, same page.
 pub const LIFT_HIT_THRESHOLD: f32 = 0.1;
 
+/// How far from the wave's cross-line HD's rise reaches a craft, in world units.
+///
+/// The `d < 50` test and the `1 / 50` of `(d / 50)^2` in HD's wave query
+/// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The lift's law").
+pub const RISE_RADIUS: f32 = 50.0;
+
+/// How fast HD's rise falls once the wave has gone by, in world units a second.
+pub const RISE_FALL_PER_SECOND: f32 = 30.0;
+
+/// Which law moves a craft's wave height, `Ship::quake_lift`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LiftLaw {
+    /// Pulse's: `h` chases the flat raw height ([`smooth_lift`]).
+    Smoothed,
+    /// HD's: `h` accumulates a parabola of the distance, capped at the
+    /// amplitude, and falls linearly ([`rise_lift`]).
+    Rise,
+}
+
+impl LiftLaw {
+    /// The height the hit gate reads out of a craft's stored `h`.
+    ///
+    /// HD tests its value after the tick's fall has been taken off
+    /// (`ship + 0x6a74`), where the view reads it before
+    /// (`ship + 0x6a24`, what [`rise_lift`] stores).
+    #[must_use]
+    pub fn gate_height(self, h: f32, dt: f32) -> f32 {
+        match self {
+            Self::Smoothed => h,
+            Self::Rise => (h - RISE_FALL_PER_SECOND * dt).max(0.0),
+        }
+    }
+}
+
+/// One tick of HD's rise: last tick's `h` falls by [`RISE_FALL_PER_SECOND`], the
+/// tick's `raw` is added on top, and the result is held within `0..=cap`, the
+/// wave's amplitude (`0.0` with no wave, which drops the craft at once).
+///
+/// `docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The lift's law". The float
+/// operations are written in a fixed order for the determinism rules.
+#[must_use]
+pub fn rise_lift(h: f32, raw: f32, cap: f32, dt: f32) -> f32 {
+    let fallen = (h - RISE_FALL_PER_SECOND * dt).clamp(0.0, cap);
+    if raw == 0.0 {
+        fallen
+    } else {
+        (fallen + raw).clamp(0.0, cap)
+    }
+}
+
 /// One tick of a craft's smoothed wave height towards `raw`.
 ///
 /// Written out as the original does, `h + (raw - h) * 8 * dt`, so the float
@@ -214,23 +271,46 @@ impl Wave {
     #[must_use]
     pub fn raw_lift(&self, progress: f32, length: f32, dt: f32) -> f32 {
         let lagged = self.age + dt;
-        let centre = self.progress + self.direction * LAUNCH_LEAD;
-        let raw = (progress - centre).abs();
-        let distance = if length > 0.0 {
-            let wrapped = raw.rem_euclid(length);
-            wrapped.min(length - wrapped)
-        } else {
-            raw
-        };
-        if distance < half_width(lagged) * 0.5 {
+        if self.distance_to_bump(progress, length) < half_width(lagged) * 0.5 {
             amplitude(lagged)
         } else {
             0.0
         }
     }
 
-    /// One tick of every craft's smoothed wave height, `wave` being the wave in
-    /// flight if there is one.
+    /// How far a point `progress` along the course is from the bump's centre,
+    /// [`LAUNCH_LEAD`] ahead of [`Self::progress`], the shortest way round.
+    fn distance_to_bump(&self, progress: f32, length: f32) -> f32 {
+        let centre = self.progress + self.direction * LAUNCH_LEAD;
+        let raw = (progress - centre).abs();
+        if length > 0.0 {
+            let wrapped = raw.rem_euclid(length);
+            wrapped.min(length - wrapped)
+        } else {
+            raw
+        }
+    }
+
+    /// HD's raw height at a point `progress` along the course: the wave's
+    /// [`amplitude`] times `1 - (d / RISE_RADIUS)^2` for a point `d` closer than
+    /// [`RISE_RADIUS`] to the bump's centre, otherwise `0.0`.
+    ///
+    /// **Ours:** `d` is course distance, where the original measures from the
+    /// line across the road at the wave and also tests that the craft is between
+    /// that line's two ends.
+    #[must_use]
+    pub fn raw_rise(&self, progress: f32, length: f32) -> f32 {
+        let distance = self.distance_to_bump(progress, length);
+        if distance < RISE_RADIUS {
+            let part = distance / RISE_RADIUS;
+            amplitude(self.age) * (1.0 - part * part)
+        } else {
+            0.0
+        }
+    }
+
+    /// One tick of every craft's wave height under `law`, `wave` being the wave
+    /// in flight if there is one.
     ///
     /// Runs for every craft every tick, **wave or none**: with no wave the raw
     /// height is `0.0` and `h` decays at [`LIFT_RATE`], which is how it keeps
@@ -241,17 +321,28 @@ impl Wave {
         ships: &mut [S; MAX_SHIPS],
         ship_count: u8,
         length: f32,
+        law: LiftLaw,
         dt: f32,
     ) {
         for ship in ships.iter_mut().take(ship_count as usize) {
-            let raw = match (wave, ship.progress()) {
-                (Some(wave), Some(progress)) if ship.active() => {
-                    wave.raw_lift(progress, length, dt)
-                }
-                _ => 0.0,
+            let located = match (wave, ship.progress()) {
+                (Some(wave), Some(progress)) if ship.active() => Some((wave, progress)),
+                _ => None,
             };
             let lift = ship.quake_lift_mut();
-            *lift = smooth_lift(*lift, raw, dt);
+            *lift = match law {
+                LiftLaw::Smoothed => {
+                    let raw =
+                        located.map_or(0.0, |(wave, progress)| wave.raw_lift(progress, length, dt));
+                    smooth_lift(*lift, raw, dt)
+                }
+                LiftLaw::Rise => {
+                    let raw =
+                        located.map_or(0.0, |(wave, progress)| wave.raw_rise(progress, length));
+                    let cap = wave.map_or(0.0, |wave| amplitude(wave.age));
+                    rise_lift(*lift, raw, cap, dt)
+                }
+            };
         }
     }
 
@@ -260,8 +351,8 @@ impl Wave {
     ///
     /// The owner is excluded outright, as the original's `craft_is_shooter`
     /// short-circuit (what `FUN_088418e0`'s block branches on), and so is a craft
-    /// whose smoothed height has not passed [`LIFT_HIT_THRESHOLD`]: both clear the
-    /// latch. Shielded craft take no hit and their latch clears, as the original's
+    /// whose [`LiftLaw::gate_height`] has not passed [`LIFT_HIT_THRESHOLD`]: both
+    /// clear the latch. Shielded craft take no hit and their latch clears, as the original's
     /// shield branch (`entity+0x1b8 & 0x10`) clears the bit. `hits[slot]` records
     /// absorbed or landed, see [`super::WeaponHit`], as for [`super::blast::blast`]
     /// and [`super::cannon::direct_hit`].
@@ -270,6 +361,8 @@ impl Wave {
         ships: &mut [S; MAX_SHIPS],
         ship_count: u8,
         rules: oag_physics::DamageRules,
+        law: LiftLaw,
+        dt: f32,
         hits: &mut [super::WeaponHit],
     ) {
         for (slot, ship) in ships.iter_mut().enumerate().take(ship_count as usize) {
@@ -281,7 +374,7 @@ impl Wave {
                 continue;
             }
             let shielded = ship.physics().shield_pickup_timer > 0.0;
-            let lifted = ship.quake_lift() > LIFT_HIT_THRESHOLD;
+            let lifted = law.gate_height(ship.quake_lift(), dt) > LIFT_HIT_THRESHOLD;
             if lifted && !shielded {
                 if !self.hit[slot] {
                     *ship.pending_slowdown_mut() += self.slowdown_time;

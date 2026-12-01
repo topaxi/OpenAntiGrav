@@ -1325,6 +1325,23 @@ arm, `OAG_SWEEP_AI_FROM` (`data/images/hdfury-ps3-eu-dec.iso`) for HD's whole ro
 `OAG_SWEEP_SEEDS`; "before" is the same sweep on the tree without the change. The score-scale-only
 arm is the same with the sweep's table substitution removed, leaving its `opponent_scale` one.
 
+**The Novice pin samples 48 seeds (2026-12-01, `hd-quake-camera`).** Wiring HD's own Quake lift
+law ([quake.md](../ghidra/functions/ps3-hdfury-eu/quake.md#the-lifts-law-2026-12-01)) turned the
+pin red: median 13 on seeds 1 to 24. Same tree, old law against new, Novice medians:
+
+| Seeds | Pulse's law (before) | HD's law |
+| --- | ---: | ---: |
+| 1-24 | 12 | 13 |
+| 25-48 | 9 | 9 |
+| 49-72 | 10 | 9 |
+| 73-96 | 10 | 10 |
+| 1-48 | 11 | 11 |
+| 49-96 | 10 | 10 |
+
+The law does not move the pace (hits per launch 1.98 before, 2.09 after, over seeds 1 to 96).
+Seeds 1 to 24 already sat on the window's edge before it (12, where the terms below measured 9
+when they were tuned), so the pin takes the median over seeds 1 to 48. The window is unchanged.
+
 ### Firing on the original's law (2026-10-03)
 
 **Read, then ported.** An opponent now decides when to fire its Rocket, Missile, Plasma,

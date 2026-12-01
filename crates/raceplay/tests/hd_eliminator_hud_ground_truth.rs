@@ -541,10 +541,10 @@ fn race_variant(
 /// the pace is made on the median over all twelve.
 const PACE_SEEDS: std::ops::RangeInclusive<u64> = 1..=12;
 
-/// Novice's seeds: twice `PACE_SEEDS`, because with HD's LeachBeam drain on its measured trip
-/// law Novice's median moved four laps between seeds 1 to 12 (10) and 13 to 24 (6), more than
-/// one set of twelve can pin (`docs/gameplay/race-modes.md`, "The pace of a score Eliminator").
-const NOVICE_PACE_SEEDS: std::ops::RangeInclusive<u64> = 1..=24;
+/// Novice's seeds: four times `PACE_SEEDS`. A set of twelve moves the median by four laps and a
+/// set of twenty-four by three, more than the pin's window can take
+/// (`docs/gameplay/race-modes.md`, "The pace of a score Eliminator").
+const NOVICE_PACE_SEEDS: std::ops::RangeInclusive<u64> = 1..=48;
 
 /// Runs `seeds` on eight workers that each take the next unclaimed seed, and answers their
 /// outcomes, sorted by laps. A race that runs to the cap does not hold three others idle.
@@ -585,17 +585,15 @@ fn median_laps(sorted: &[Outcome]) -> u32 {
 }
 
 /// A Novice score Eliminator lasts about as long as the original's (nine laps to 200 on Vineta K,
-/// n = 1), a third either way, as the median over `NOVICE_PACE_SEEDS`: nine measured on HD's own
-/// Eliminator roster and its score-pace terms, and nine on each of seeds 25 to 48 and 49 to 72.
-/// The median is more than six laps, which it was not (one to three) while opponents steered for
+/// n = 1), a third either way, as the median over `NOVICE_PACE_SEEDS`: eleven measured there, and
+/// ten on seeds 49 to 96. The median is more than six laps, which it was not (one to three) while opponents steered for
 /// pads and bunched.
 ///
 /// **A race still running at 1,000 s counts at the laps it had** (`docs/gameplay/race-modes.md`,
 /// "The pace of a score Eliminator"), and the median must not depend on it: every such race has
 /// already run at least the median's laps, so however long it would have run, the median is
 /// the same. A Novice opponent that holds a Mine for good still fails it: seven of twelve ran
-/// past 1,000 s that way, and more than half unended puts the median into the cap. None of the 24
-/// runs past it.
+/// past 1,000 s that way, and more than half unended puts the median into the cap.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn a_novice_score_eliminator_reaches_its_target_at_about_the_originals_pace() {
