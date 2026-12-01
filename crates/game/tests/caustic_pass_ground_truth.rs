@@ -25,7 +25,7 @@
 //! holds the sea still instead (`docs/rendering/water.md`, "Pure: the `sea` node").
 //!
 //! With the eye just under the open sea and nothing between, `original` and `off` show the sky
-//! (the original culls the sea's back faces) and `enhanced` its own dark underside
+//! (the original has back-face culling on at the sea) and `enhanced` its own dark underside
 //! (`docs/rendering/water.md`, "Pure: from below").
 //!
 //! Inside Vineta K's glass tunnel two things are read off the frame: the flagged meshes take the

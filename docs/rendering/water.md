@@ -305,12 +305,16 @@ neither of which this engine draws.
 the save `time-trial-vineta-vector-feisar-sea-straight.ppst`, the Autopilot flying the lap to get
 there, the camera tripod rewritten at `Camera_CopyTripodToView` (`0x08849970`) to look up.
 
-- **The original culls Vineta K's `sea` from below** (confidence 85). The GE list of section 15,
-  camera above the water, has cull enable on at all 96 `sea` PRIMs, all four passes (heights -49.56
-  and -47.53); the earlier lane's register read had it **on at Vineta K and off at Blue Ridge**
-  (confidence 80). The face register is not written in the list before those PRIMs, so which face
-  is culled is not read off it; ours takes the batches' own convention, which leaves the view from
-  above unchanged. The batch flag does not predict it: Blue Ridge's four sea draws carry it too.
+- **The original draws Vineta K's `sea` with back-face culling on, so its underside is culled**
+  (confidence 65). The GE list of section 15, camera above the water, has cull enable on at all 96
+  `sea` PRIMs, all four passes (heights -49.56 and -47.53). **The state is inherited**: the sea's
+  block writes neither `CULLFACEENABLE` (`0x1D`) nor the face register (`0x9B`); the enable was
+  written for the non-`sea` PRIM drawn just before it. The earlier lane's register read had it on
+  in its Vineta K frames and **off at Blue Ridge**, which fits inheritance. The face register is
+  not written before the `sea` in the list; the sea being seen from above with culling on makes
+  the culled side the downward one. The batch flag does not predict the state: Blue Ridge's four
+  sea draws carry it too. No frame of the original with the eye under the `sea` and nothing between
+  has been taken, and what a draw before the `sea` would leave in such a view is not read.
 - No GE list of sections 7, 9, 12, 14, 16, 18 or 22 holds a `sea` PRIM at all, and in the open
   city below sea level (section 14, craft at `y` -66) the frame shows the sky.
 - **Ours drew it two-sided until this lane**: Pure's batch cull rule is unread

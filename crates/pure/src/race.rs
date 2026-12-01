@@ -483,8 +483,9 @@ pub const UNDERWATER_FOG: oag_title::water::UnderwaterFog = oag_title::water::Un
     far: 370.0,
 };
 
-/// The circuits whose open sea the original draws with back faces culled: Vineta K's. Blue
-/// Ridge's is drawn two-sided (`docs/rendering/water.md`, "Pure: from below").
+/// The circuits whose open sea the original draws with back-face culling on: Vineta K's. Blue
+/// Ridge's is drawn two-sided. The state is inherited from the preceding draw, read on frames
+/// and not in code (`docs/rendering/water.md`, "Pure: from below").
 pub const CULLED_SEAS: &[&str] = &["01_Vineta_K"];
 
 /// The circuits whose sea `enhanced` water draws on, and the embedded textures it is drawn on
