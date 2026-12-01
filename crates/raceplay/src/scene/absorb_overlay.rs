@@ -36,7 +36,9 @@ impl Scene {
             .take(drawn)
             .filter_map(move |(slot, overlay)| {
                 let overlay = overlay.as_ref()?;
-                if !race.core.sim.ship_active(slot) || (slot == 0 && !race.view.draws_own_ship(&race.core)) {
+                if !race.core.sim.ship_active(slot)
+                    || (slot == 0 && !race.view.draws_own_ship(&race.core))
+                {
                     return None;
                 }
                 let pulse = match which {

@@ -31,7 +31,9 @@ pub(super) fn shell_visible(race: &Race, slot: usize) -> bool {
 /// Whether the cockpit sphere is drawn this frame: the player's shield is up
 /// and the camera is inside the hull.
 pub(super) fn cockpit_shield_visible(race: &Race) -> bool {
-    !race.view.draws_own_ship(&race.core) && race.shield_of(0).visible() && race.core.sim.ship_active(0)
+    !race.view.draws_own_ship(&race.core)
+        && race.shield_of(0).visible()
+        && race.core.sim.ship_active(0)
 }
 
 /// The scale HD's flame groups breathe with, about the origin the group is

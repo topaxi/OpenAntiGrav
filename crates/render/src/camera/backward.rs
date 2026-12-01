@@ -55,9 +55,7 @@ pub struct BackwardParams {
 /// and by [`EYE_RISE`] along the ship's up.
 #[must_use]
 pub fn eye(target: Target, params: &BackwardParams, lift: f32) -> Vec3 {
-    target.position - target.forward * params.length
-        + Vec3::Y * lift
-        + target.up * EYE_RISE
+    target.position - target.forward * params.length + Vec3::Y * lift + target.up * EYE_RISE
 }
 
 /// The point the camera aims at: [`AIM_DISTANCE`] behind the eye, raised by
