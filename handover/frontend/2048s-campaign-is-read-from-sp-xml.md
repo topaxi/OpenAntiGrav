@@ -144,8 +144,8 @@ the unlock graph - also carry `M_RankRequired`, unread and unenforced.
    finding. Still open: the card's own *layout* (photo backdrop, per-event
    art, pagination dots) was not decompiled past its three buttons' own hit
    rects, so building that screen for real is still its own, separate piece
-   of work - see `campaign-event-card.md`'s own "not chased" note on the
-   `M_X`/`M_Y` projection its draw call also computes.
+   of work (the `M_X`/`M_Y` projection its draw call also computes is
+   `campaign-map-projection.md`).
    **Card pages finished 2026-09-29** (branch `2048-card-pages`): the
    `BEAT_VALUE` wording is read (per-mode `vtable+0x6c` slot: SpeedLapRace
    `BEAT M:SS`, Zone `ZONE TARGET : n`, the rest `SCORE n POINTS`, which is

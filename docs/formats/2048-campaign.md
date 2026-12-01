@@ -390,24 +390,21 @@ non-empty value up in the parsed `SP.xml` `Document`. The other 21
 `CanvasLabel`s carry no `linkedevent` at all - other UI text, not event
 tiles.
 
-## What `M_X`/`M_Y` project to on screen is not in `SP.xml`, and is left open
+## What `M_X`/`M_Y` project to on screen is the executable's, not `SP.xml`'s
 
-`docs/ghidra/functions/vita-2048-eu-v104/frontend-campaign-map.md` recovered a
-scale/bias/offset table (`X scale 3.0, Y scale 2.0, X bias 55.0, Y bias
-25.0`, plus an 8-entry per-type pixel offset, into a 401x120 bounded area) -
-but that table belongs to the **DLC** `HD CAMPAIGN`/`FURY CAMPAIGN` tiers'
-own `FE3DCanvas` hotspots (`TouchCampaignHD_Item`/`TouchCampaignFury_Item`),
-an explicitly different node set from this campaign's native events. Neither
-`MjolnirData.xml`, `NEWGUI/Definition.xml` nor anything else checked this
-pass authors an equivalent projection for a native `M_X`/`M_Y` pair - the
-`CanvasLabel`'s own `Values x=".." y=".."` (front-end pixel-ish coordinates)
-and the linked event's own `M_X`/`M_Y` (campaign-grid coordinates, e.g.
-`"2048 - Event 3"` is `x="5" y="5"`) are visibly different number spaces with
-no authored formula connecting them found in the data. Left open rather than
-fitted; per this lane's own scope, no Ghidra session was opened to chase it
-further.
+`SP.xml` and the front-end XML author no formula from `M_X`/`M_Y` to a screen
+position: the `CanvasLabel`'s own `Values x=".." y=".."` (front-end pixel-ish
+coordinates) and the linked event's `M_X`/`M_Y` (campaign-grid coordinates,
+e.g. `"2048 - Event 3"` is `x="5" y="5"`) are different number spaces. The
+executable does the projection, and it is recovered:
+[campaign-map-projection.md](../ghidra/functions/vita-2048-eu-v104/campaign-map-projection.md),
+"The law". An event is a block of `Canvas3D` lattice cells at
+`col = uint(55 + 4 * m_x + tweak_x)`, `row = uint(25 + 2 * m_y + tweak_y)`
+(confidence 92), and the screen position falls out of the canvas camera
+(confidence 90).
 
-The DLC campaigns' nodes are the exception, and are placed with that table:
+The DLC campaigns' nodes take a different quad (`3, 2, 55, 25`) plus a per-grid
+offset ([frontend-campaign-map.md](../ghidra/functions/vita-2048-eu-v104/frontend-campaign-map.md));
 [2048-dlc.md](2048-dlc.md) has how their maps are built from HD's own grids and
 which tile opens each.
 
@@ -906,8 +903,6 @@ excluded `Shield` and still does, since none of them set bit 4.
 - **2026-09-28: closed** - `GameModeBase_IsShipTypeAllowed`, called from the
   campaign map's own event card. See "Craft choice" above and
   `docs/ghidra/functions/vita-2048-eu-v104/campaign-event-card.md`.
-- **The `M_X`/`M_Y` -> screen projection for a native event.** See
-  [above](#what-m_xm_y-project-to-on-screen-is-not-in-spxml-and-is-left-open).
 - **`MP.xml`'s season/level ladder.** See [above](#dataxmlmpxml-is-not-spxmls-schema).
 - **2026-09-28: closed** - `M_PGRIDSHIPMODELDATA` is wired into the AI grid
   assignment. See "Craft choice" above.
