@@ -113,6 +113,8 @@ struct Redirect {
 struct Screen {
     name: String,
     redirects: Vec<Redirect>,
+    /// The `height` of the `<Viewport>` holding the screen's `<Menu>`.
+    rows_height: Option<u16>,
 }
 
 /// The authored flow.
@@ -146,6 +148,14 @@ fn menu_entries(screen: &Node, menu: &str) -> Option<Vec<String>> {
             .filter_map(|entry| entry.attr("idstring").map(str::to_string))
             .collect(),
     )
+}
+
+fn rows_height(screen: &Node) -> Option<u16> {
+    screen
+        .children_named("Viewport")
+        .find(|viewport| viewport.children_named("Menu").next().is_some())
+        .and_then(|viewport| viewport.value("height"))
+        .and_then(|height| height.parse().ok())
 }
 
 fn read_redirect(node: &Node) -> Redirect {
@@ -201,6 +211,7 @@ pub fn parse(skin: &str, selection: &str) -> Result<Flow> {
         .map(|node| Screen {
             name: node.attr("name").unwrap_or_default().to_string(),
             redirects: node.children_named("Redirect").map(read_redirect).collect(),
+            rows_height: rows_height(node),
         })
         .collect();
     Ok(Flow {
@@ -248,6 +259,16 @@ impl Flow {
             Some(inner) => self.target(screen, inner, mode),
             None => Some(goto),
         }
+    }
+
+    /// The height of the strip `step`'s list is shown in, from its `<Viewport>`; `None` where
+    /// the screen states none (`Single Player` and `Class Selection`, whose lists are fixed).
+    #[must_use]
+    pub fn rows_height(&self, step: Step) -> Option<u16> {
+        self.screens
+            .iter()
+            .find(|screen| screen.name == step.screen())
+            .and_then(|screen| screen.rows_height)
     }
 
     /// The screen after `from` for `mode`.

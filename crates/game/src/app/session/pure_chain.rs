@@ -126,7 +126,7 @@ impl Session {
         open.choice_mut().set_roles(roles);
         let mut events = open.choice_mut().update(self.controls.buttons_mut());
         events.extend(open.choice_mut().pointer(pointer, &stage.skin));
-        open.choice_mut().follow(&stage.skin);
+        open.choice_mut().follow(&stage.skin, 1.0 / 60.0);
         open.follow_art();
         open.art_mut().advance(1.0 / 60.0);
         open.advance_description(1.0 / 60.0);

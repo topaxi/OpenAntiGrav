@@ -34,7 +34,9 @@
 //!   [`Picker::pan`]. **Chosen, not measured**: the original is a pad-only
 //!   PS3 game.
 //! - **The secondary button** backs out, as circle does; **the wheel** steps
-//!   the entry, up for previous.
+//!   the entry, up for previous. Over a listed column longer than its window
+//!   it moves the view instead, and a **finger drag** that started on a row
+//!   scrolls it too ([`crate::list_window`]).
 
 use oag_ui::frontend::Placed;
 use oag_ui::kinetic::Extent;
@@ -160,10 +162,12 @@ pub fn targets(
         // Centred on the face's capitals rather than laid from the pen, for
         // the reason `RowInk` gives: the face keeps room above its cap line.
         let top = skin.row_band_top(menu.y, scale);
-        for index in 0..picker.entries().len() {
+        // Only the rows on screen are targets: a listing picker shows a window of them.
+        let shown = picker.list_window().unwrap_or(0..picker.entries().len());
+        for (slot, index) in shown.enumerate() {
             out.push(Target {
                 what: What::Entry(index),
-                rect: [menu.x, top + index as f32 * pitch, width, pitch],
+                rect: [menu.x, top + slot as f32 * pitch, width, pitch],
             });
         }
     }
@@ -276,7 +280,9 @@ impl Picker {
             }
             return out;
         }
-        if pointer.scroll != 0 {
+        if pointer.scroll != 0 && self.overflows() {
+            out.extend(self.wheel_list(pointer.scroll));
+        } else if pointer.scroll != 0 {
             out.extend(self.step_entry(pointer.scroll.signum()));
             self.scroll.settle(&hex_extent());
         }
@@ -302,6 +308,31 @@ impl Picker {
         // A touch-down catches a coasting grid, and its tap selects nothing.
         let pointer = &self.scroll.gesture(pointer, travel, &hex_extent());
         out.extend(self.fold_pan());
+        // A listed column scrolls with a finger that landed on one of its rows.
+        let row = targets
+            .iter()
+            .find(|target| matches!(target.what, What::Entry(_)));
+        let pointer = &match row {
+            Some(row) if self.overflows() => {
+                let on_row = |at| {
+                    targets.iter().any(|target| {
+                        matches!(target.what, What::Entry(_)) && contains(target.rect, at)
+                    })
+                };
+                if pointer.pressed {
+                    self.listed_grab = pointer.press_at.is_some_and(on_row);
+                }
+                let rows = if self.listed_grab {
+                    pointer.drag.1 / row.rect[3]
+                } else {
+                    0.0
+                };
+                let (seen, moved) = self.drag_list(pointer, rows);
+                out.extend(moved);
+                seen
+            }
+            _ => *pointer,
+        };
         let hit = pointer.at.and_then(|at| hit(targets, at));
         // What was selected before this tick's gesture: a tap is a move and
         // a click in one tick, and the click must not confirm the row the
@@ -398,6 +429,15 @@ impl Picker {
             return None;
         }
         let index = match self.columns {
+            // A listed column stops at its ends, the original's own
+            // (`docs/ui/selection-screens.md`, "Pure's lists scroll").
+            0 if self.listing.is_some() => {
+                let to = (self.index as i64 + i64::from(step)).clamp(0, count as i64 - 1) as usize;
+                if to == self.index {
+                    return None;
+                }
+                to
+            }
             0 => (self.index as i64 + i64::from(step)).rem_euclid(count as i64) as usize,
             columns => {
                 // Along the row, wrapping at its end.
@@ -408,6 +448,7 @@ impl Picker {
             }
         };
         self.land_on(index);
+        self.follow_list();
         Some(Event::Moved)
     }
 
@@ -435,10 +476,11 @@ impl Picker {
             return None;
         }
         self.land_on(index);
+        self.follow_list();
         Some(Event::Moved)
     }
 
-    fn land_on(&mut self, index: usize) {
+    pub(super) fn land_on(&mut self, index: usize) {
         self.index = index;
         // Wipeout HD/Fury's team screen keeps the model row across a team
         // step - measured on RPCS3 2026-09-29: `Right` from `concept1` lands on
