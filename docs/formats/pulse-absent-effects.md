@@ -234,8 +234,8 @@ original: Pulse and Pure have no burst. The colours (`oag_raceplay::taken_effect
 Tests: `trail_hits_mod_ground_truth` in `oag-raceplay` (the claims; Pulse PSP and PS2 and Pure in
 their ribbon's hue; Pulse without the mod; HD unchanged with it on; a fixture mod replacing HD's
 `trail-hitship` and 2048's `trail-hitship-red`, whose red sparks are red), `psys::tint::tests`.
-2048 and Omega: the takeover path and the tube colour are **ported** (2048 tested; Omega shares
-HD's tube code and the claim filter, no Omega load run).
+2048 and Omega: the takeover path and the tube colour are **ported**, each loaded with the
+fixture mod (2048's and Omega's `trail-hitship-red`).
 
 ### The ribbon on screen
 
