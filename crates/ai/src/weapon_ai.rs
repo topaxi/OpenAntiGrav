@@ -287,7 +287,11 @@ impl Situation {
     #[must_use]
     pub fn fire_index(&self) -> usize {
         let index = if self.setup == Setup::Shield {
-            SHIELD_FIRE_INDEX as i32
+            if self.heap_words {
+                SHIELD_FIRE_INDEX as i32
+            } else {
+                0
+            }
         } else {
             let mut index: i32 = 0;
             if self.gap_ahead.is_some_and(|gap| gap > 0.0 && gap < CLOSE) {
