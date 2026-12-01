@@ -548,7 +548,18 @@ data/extracted/vita/PCSF00007/        2048, Europe (PCSA00015 for USA)
 data/extracted/ps4/
     omega-eu/uroot/data00..04.psarc   base package
     omega-eu-patch/uroot/data09.psarc the day-one patch (without it, the base runs as an older build)
+    sce_sys/pic0.png, pic1.png        optional: the launcher card's pictures, see below
 ```
+
+**The launcher card of an unpacked Omega folder.** The two pictures the console
+shows for the game are in the `.pkg`'s header, not in the files you unpack, so
+a folder on its own shows the name instead of a picture. With the `.pkg` on the
+search path (`data/images/`), run `just omega-art` (or
+`oag-unpack omega-art [folder]`) once: it writes `pic0.png` and `pic1.png` into
+`data/extracted/ps4/sce_sys/`, only there and only into your own folder, and
+does nothing if they are already there. The card reads them before it looks for
+a `.pkg`, so the folder keeps its picture when copied to a machine without the
+`.pkg`. `scripts/push-game-data.sh` sends them with the `omega-eu` row.
 
 When a folder holds both a European (`PCSF00007`) and a USA (`PCSA00015`) 2048 extract, the European one is opened; name the other directly to play it.
 

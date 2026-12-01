@@ -292,6 +292,8 @@ pub const TITLE: &Title = &Title {
         // Read off HD's executable and matched live: `ps3-hdfury-eu/quake.md`, "The lift's law".
         quake_hit: oag_title::weapons::QuakeHit::WaveRise {
             origin: oag_title::Origin::Measured,
+            // Fitted to the firer's own lift on RPCS3 (`quake.md`, "The firer's own lift"), 3 runs.
+            lead: oag_title::weapons::QuakeHit::RISE_LEAD,
         },
         // Read statically off HD's own `Ship_UpdatePickup_q` (`0x000e9160`), confidence 80:
         // `ps3-hdfury-eu/autopilot.md`, "Absorb cancels it here too".

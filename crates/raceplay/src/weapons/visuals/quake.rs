@@ -29,17 +29,17 @@ fn surface_wave(left: Vec3, right: Vec3, up: Vec3, age: f32) -> oag_mesh::mesh_r
     }
 }
 
-/// MODERN QUAKE (`Options::modern_quake`): HD's rise of every craft off the wave,
+/// QUAKE LIFTS SHIPS (`Options::quake_fx`): HD's rise of every craft off the wave,
 /// kept by the view alone. The simulation's `quake_lift` still runs the title's own law
 /// and gates its hit; this is only what the cameras and hulls are drawn at.
 #[cfg(feature = "view")]
 #[derive(Debug, Clone, Default)]
-pub(crate) struct ModernQuake {
+pub(crate) struct QuakeFx {
     lift: [f32; MAX_SHIPS],
 }
 
 #[cfg(feature = "view")]
-impl ModernQuake {
+impl QuakeFx {
     /// One tick over the wave as the simulation's tick left it, under HD's law
     /// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The lift's law"), every
     /// craft the shooter included.
@@ -49,7 +49,9 @@ impl ModernQuake {
         let count = usize::from(core.sim.world.ship_count);
         for (lift, ship) in self.lift.iter_mut().zip(&core.sim.world.ships).take(count) {
             let raw = match (wave, ship.standing.progress) {
-                (Some(wave), Some(progress)) if ship.active => wave.raw_rise(progress, length),
+                (Some(wave), Some(progress)) if ship.active => {
+                    wave.raw_rise(progress, length, oag_title::weapons::QuakeHit::RISE_LEAD)
+                }
                 _ => 0.0,
             };
             let cap = wave.map_or(0.0, |w| oag_weapons::projectile::quake::amplitude(w.age));
@@ -70,18 +72,23 @@ pub(crate) fn ridden_view(view: Mat4, ride: Vec3) -> Mat4 {
 
 #[cfg(feature = "view")]
 impl RaceView {
-    /// Moves MODERN QUAKE's drawn lift one tick, when the race has it. Run on every tick,
+    /// Moves QUAKE LIFTS SHIPS's drawn lift one tick, when the race has it. Run on every tick,
     /// drawn or not, so a catch-up does not leave it behind.
-    pub(crate) fn advance_modern_quake(&mut self, core: &SimRace) {
-        if let Some(modern) = &mut self.modern_quake {
+    pub(crate) fn advance_quake_fx(&mut self, core: &SimRace) {
+        if let Some(modern) = &mut self.quake_fx {
             modern.advance(core);
         }
     }
 
-    /// Whether the drawn hulls and cameras ride the wave: the title's own law does, or
-    /// MODERN QUAKE draws HD's.
-    fn rides_wave_drawn(&self, core: &SimRace) -> bool {
-        self.modern_quake.is_some() || core.sim.quake_hit.rides_wave()
+    /// How far ahead of the firer the drawn wave starts, when the hulls ride it (the
+    /// title's own law does, or QUAKE LIFTS SHIPS draws HD's): the title's own, or HD's
+    /// under QUAKE LIFTS SHIPS.
+    fn ridden_lead(&self, core: &SimRace) -> Option<f32> {
+        core.sim.quake_hit.rise_lead().or_else(|| {
+            self.quake_fx
+                .is_some()
+                .then_some(oag_title::weapons::QuakeHit::RISE_LEAD)
+        })
     }
 
     /// How far a Quake carries `slot`'s drawn hull, and the cameras that follow it, up the
@@ -89,7 +96,7 @@ impl RaceView {
     /// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The lift's law").
     pub(crate) fn wave_ride(&self, core: &SimRace, slot: usize) -> Vec3 {
         let ship = &core.sim.world.ships[slot];
-        let height = match &self.modern_quake {
+        let height = match &self.quake_fx {
             Some(modern) => modern.lift[slot],
             None if core.sim.quake_hit.rides_wave() => ship.quake_lift,
             None => 0.0,
@@ -101,10 +108,10 @@ impl RaceView {
         }
     }
 
-    /// The rise of the cockpit eye: MODERN QUAKE's, else the simulation's height on a title
+    /// The rise of the cockpit eye: QUAKE LIFTS SHIPS's, else the simulation's height on a title
     /// whose law lifts it (`oag_title::weapons::QuakeHit::lifts_cockpit_eye`).
     pub(crate) fn cockpit_quake_lift(&self, core: &SimRace) -> f32 {
-        match &self.modern_quake {
+        match &self.quake_fx {
             Some(modern) => modern.lift[core.player_slot()],
             None if core.sim.quake_hit.lifts_cockpit_eye() => core.ship().quake_lift,
             None => 0.0,
@@ -168,12 +175,10 @@ impl RaceView {
             return;
         };
         // The road and fire sit on the line a riding craft's rise is measured from,
-        // the launch lead ahead of the wave (`oag_title::weapons::QuakeHit::WaveRise`).
-        let along = if self.rides_wave_drawn(core) {
-            (wave.progress + wave.direction * oag_weapons::projectile::quake::LAUNCH_LEAD)
-                .rem_euclid(course.length())
-        } else {
-            wave.progress
+        // the title's start distance ahead of the wave (`oag_title::weapons::QuakeHit::WaveRise`).
+        let along = match self.ridden_lead(core) {
+            Some(lead) => (wave.progress + wave.direction * lead).rem_euclid(course.length()),
+            None => wave.progress,
         };
         let Some(index) = course_index_near_progress(course, along) else {
             return;

@@ -34,6 +34,9 @@ scene".
    channel. Not tuned to.
 5. **The Anulpha pair's lane and floor under the craft read 2 to 4 grey over** since the adaptation encode moved (more
    glow). The original's readback on that frame's moment (GO board lit) sits high, but the term is not read.
+6. **Ship Select's craft rotates in 60 Hz steps** on a faster display since it draws into the Fury backdrop's scene, which
+   redraws at the backdrop's fixed 60 Hz (the flyer cards already do). Interpolating the craft's turn between backdrop
+   frames is a few hours.
 
 ## Next Steps
 

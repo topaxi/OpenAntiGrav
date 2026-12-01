@@ -33,8 +33,18 @@ not exist", chosen) over the same inherited gate.
 4. **HD's ride is wired** (2026-12-01,
    [quake.md](../../docs/ghidra/functions/ps3-hdfury-eu/quake.md), "The lift's law"). Left over:
    why the original stops drawing the hull at the top of the lift (ours keeps it drawn); our road
-   wave still trails the original's by about 3 to 19 units at the same age; the internal view was
-   never watched live; ours measures the rise by course distance with no road-width test.
+   wave may still trail the original's (the start distance is now the measured 28.1, which closes
+   about 13 of the 3 to 19 units that were left; not re-read against the registers); the internal
+   view was never watched live; ours measures the rise by course distance with no road-width test.
+   **The firer's own lift is matched** (2026-12-01, `quake-own-lift`): the original lifts its own
+   firer by at most 0.73 units from the grid and the wave starts 28.1 units ahead of it, where ours
+   used 15 (peak 4.1); `QuakeHit::WaveRise::lead` carries it. Still unread: why `Quake_Init`'s
+   `15.0` becomes about 28, Pulse's own start distance (ours 15, the Pulse firer's `h` is 0 in ours
+   and, static, in the original: not read on PPSSPP, 30 minutes with `scripts/psp-fire-weapon.py`),
+   the chase eye's rise in the first ticks at the original (the camera pick failed on those
+   frames; the ring dump per tick of `--shots` is the way), and a driving capture at 60 Hz (the
+   emulator stepped two frames a tick while the craft moved, so the lift's frame-rate dependence is
+   read from the law, not measured).
 7. **Which chunks 2048 and Omega draw as `StaticQuake`** is unread (their ride is wired
    2026-12-01, [quake.md](../../docs/ghidra/functions/ps3-hdfury-eu/quake.md), "2048 and Omega").
    Ours lifts road shapes by name (chosen); scenery beside the road stays still where HD leans
@@ -51,6 +61,12 @@ not exist", chosen) over the same inherited gate.
 5. ~~**Pure** camera lift~~ - closed 2026-10-26: held level, **chosen**. Pure's own camera path is
    still unread; if it is ever read and rises, flip `crates/pure`'s `quake_hit` back to
    `WaveHeight` with the measured origin.
+8. **A taller road wave on QUAKE LIFTS SHIPS (`graphics.quake_fx`, Pulse and Pure)** is not
+   possible yet (maintainer, 2026-12-01: closer to the original is wanted, no taller ride alone).
+   The chase eye already clears the lifted road by about one unit at HD's own height
+   (`quake_orientation_ground_truth`); a uniform 1.2x on road and ride put the Pulse PS2 Far eye
+   0.21 under the road (1.18: -0.09, 1.15: +0.09; clearance falls about 6 units per 1.0 of
+   scale). The chase eye must be lifted by the extra road amplitude first: about an hour.
 6. **`QuakeStats::radius`** is copied by the original into the firing record's `+0x190` at
    fire time and that copy's reader is unidentified (recipe on the evidence page). Nothing in
    ours reads it now.

@@ -3,7 +3,7 @@
 # Pick which game data goes onto a Steam Deck (or any ssh host) or an Android
 # phone, and copy it there. One row per thing the player owns: a disc image,
 # a DLC zip, an unpacked 2048 package, an unpacked Omega package (its .psarc
-# archives only), Pure's DLC key table and a PPSSPP texture pack
+# archives, and the card pictures `just omega-art` placed), Pure's DLC key table and a PPSSPP texture pack
 # (`just fetch-texture-packs`). Each row says whether it is
 # already on the device ("on device"), partly there or changed ("partial"), or
 # not there at all; TAB selects in the fzf picker, Enter copies.
@@ -179,6 +179,11 @@ done
 for d in "$data"/extracted/ps4/*/; do
     d="${d%/}"
     mapfile -t files < <(cd "$data" && find "extracted/ps4/$(basename "$d")" -type f -name '*.psarc' | sort)
+    # The pictures `just omega-art` placed beside the folders travel with the
+    # base package's row, so the card shows without the .pkg on the device.
+    if [[ $(basename "$d") == omega-eu ]]; then
+        mapfile -t -O "${#files[@]}" files < <(cd "$data" && find extracted/ps4/sce_sys -maxdepth 1 -type f -name '*.png' 2>/dev/null | sort)
+    fi
     add_row "extracted/ps4/$(basename "$d")" "${files[@]}"
 done
 # A texture pack is a git checkout; its .git is not game data.

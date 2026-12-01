@@ -172,7 +172,7 @@ optional = true
 type = "boolean"
 optional = true
 
-[types.graphics.modern_quake]
+[types.graphics.quake_fx]
 type = "boolean"
 optional = true
 
