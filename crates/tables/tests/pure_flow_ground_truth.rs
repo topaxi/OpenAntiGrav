@@ -84,3 +84,23 @@ fn each_mode_walks_the_screens_the_redirects_name() {
         );
     }
 }
+
+/// The strips the long lists are shown in: 162 lines over the rows' 18 is the nine the original
+/// shows (`docs/ui/selection-screens.md`, "Pure's lists scroll").
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn the_list_screens_state_the_strip_their_rows_are_shown_in() {
+    for image in IMAGES {
+        let Some(flow) = read(image) else { continue };
+        for step in [
+            Step::League,
+            Step::Tournament,
+            Step::Track,
+            Step::ZoneTrack,
+            Step::Team,
+        ] {
+            assert_eq!(flow.rows_height(step), Some(162), "{image}: {step:?}");
+        }
+        assert_eq!(flow.rows_height(Step::Class), None, "{image}: fixed rows");
+    }
+}

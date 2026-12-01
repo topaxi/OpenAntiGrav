@@ -175,10 +175,8 @@ impl Frame {
     }
 
     /// The scroll arrows a list of `total` rows showing `visible` of them from `first` draws:
-    /// up while rows sit above the window, down while rows sit below it. Pure's seven measured
-    /// screens never scroll and draw neither; that they show on a list that does is read off
-    /// the widgets' names, not measured (`docs/ui/selection-screens.md`, "Pure's cursor arrow
-    /// and footer frame").
+    /// up while rows sit above the window, down while rows sit below it
+    /// (`docs/ui/selection-screens.md`, "Pure's lists scroll").
     #[must_use]
     pub fn scroll_arrows_for(&self, first: usize, visible: usize, total: usize) -> Vec<Draw> {
         let [up, down] = &self.scroll_arrows;

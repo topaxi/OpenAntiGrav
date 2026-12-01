@@ -88,6 +88,8 @@ pub struct View {
     pub context: String,
     /// The distance between two rows ([`oag_title::FlowFiles::row_pitch`]).
     pub pitch: f32,
+    /// The strip the rows are shown in, from the screen's `<Viewport>`.
+    pub rows_height: Option<u16>,
     /// The rows.
     pub rows: Vec<Row>,
 }
@@ -274,6 +276,7 @@ impl Chain {
             title: (names.name_of)(MAIN_MENU),
             context: String::new(),
             pitch: 0.0,
+            rows_height: None,
             rows,
         }
     }
@@ -389,6 +392,7 @@ impl Chain {
             title: say(self.at.screen()),
             context: context.join("  -  "),
             pitch: 0.0,
+            rows_height: None,
             rows,
         }
     }

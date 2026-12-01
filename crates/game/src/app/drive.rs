@@ -1059,6 +1059,9 @@ fn picker_screen(picker: &oag_ui_screens::picker::Picker) -> Screen {
         craft_turn: None,
         preview: None,
         partner_preview: None,
+        window: picker
+            .list_window()
+            .map(|shown| format!("{}-{}", shown.start, shown.end.saturating_sub(1))),
     }
 }
 
@@ -1142,5 +1145,6 @@ fn page_screen(stage: &MenuStage) -> Screen {
         craft_turn: None,
         preview: None,
         partner_preview: None,
+        window: None,
     }
 }

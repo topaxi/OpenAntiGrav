@@ -36,6 +36,7 @@ mod body;
 pub mod borrow;
 pub mod hd;
 pub mod help;
+mod listing;
 pub mod pointer;
 pub mod slideshow;
 mod split;
@@ -226,10 +227,14 @@ pub struct Picker {
     /// HD's hex grid under a finger, in columns off the selected one - see
     /// [`Self::pan`]. At rest on `0.0`.
     scroll: oag_ui::kinetic::Kinetic,
+    /// The window of a screen that lists its entries ([`Self::fit`]); `None` on any other.
+    listing: Option<listing::Listing>,
     /// Whether the finger now down may pan the grid: its press landed on a
     /// hex tile - see [`Self::pointer`]. `true` until a press says
     /// otherwise, so a drag whose touch-down was never seen still pans.
     grabbed: bool,
+    /// Whether the finger down now landed on a listed row, so its drag scrolls the list.
+    listed_grab: bool,
     /// Whether this seat has confirmed on a split screen's shared Ship Select
     /// and is waiting for the others - see [`Self::lock`].
     locked: bool,
@@ -335,7 +340,9 @@ impl Picker {
             across: false,
             columns: 0,
             scroll: oag_ui::kinetic::Kinetic::default(),
+            listing: None,
             grabbed: true,
+            listed_grab: false,
             locked: false,
             fixed_livery: false,
             help_available: false,
@@ -562,6 +569,7 @@ impl Picker {
             .saturating_sub((dt * 60.0).round().max(0.0) as u32);
         self.entry.tick(dt);
         self.scroll.tick(dt, &pointer::hex_extent());
+        self.tick_list(dt);
     }
 
     /// Rewrites one info row of a circuit entry - how a distance measured on
@@ -600,7 +608,8 @@ impl Picker {
     ///
     /// **Up/down wrap**, which is measured: the original's three-entry track
     /// list walked round with `down` alone lands back at `1/3` on the fourth
-    /// press (`race-setup.md`). Left/right move the livery and are inert on
+    /// press (`race-setup.md`). A screen that lists its entries ([`Self::fit`]) stops at the
+    /// ends instead. Left/right move the livery and are inert on
     /// a circuit, where the original opens `Track Help` instead
     /// ([`help::Help`]). Cross or Start confirms; Back backs out; Help opens the overlay.
     pub fn update(&mut self, input: &mut Input) -> Vec<Event> {
@@ -666,6 +675,7 @@ impl Picker {
             self.scroll.settle(&pointer::hex_extent());
         }
         out.extend(self.fold_pan());
+        out.extend(self.settle_list());
         if input.take(Button::Cross) || input.take(Button::Start) {
             out.push(Event::Confirmed);
         }
@@ -1027,6 +1037,13 @@ pub fn draw_list(
         (None, None) => {
             let mut body = body::body(picker, layout, skin, sprites, measure);
             body.extend(selected_arrow(picker, layout, skin, frame));
+            if let Some(shown) = picker.list_window() {
+                body.extend(frame.scroll_arrows_for(
+                    shown.start,
+                    shown.len(),
+                    picker.entries().len(),
+                ));
+            }
             body
         }
     };
@@ -1040,7 +1057,8 @@ fn selected_arrow(picker: &Picker, layout: &Layout, skin: &Skin, frame: &Frame) 
     let menu = layout.screen.menu.as_ref()?;
     picker.entries().get(picker.index())?;
     let (scale, pitch) = entry_geometry(layout, skin, menu);
-    frame.select_arrow_at(menu.x, menu.y + picker.index() as f32 * pitch, scale)
+    let slot = picker.index() - picker.list_window().map_or(0, |shown| shown.start);
+    frame.select_arrow_at(menu.x, menu.y + slot as f32 * pitch, scale)
 }
 
 /// The entry list, on a screen that lists rather than shows one at a time.
@@ -1069,11 +1087,8 @@ fn selected_arrow(picker: &Picker, layout: &Layout, skin: &Skin, frame: &Frame) 
 /// why the PS2 pressing's panel reads `387` where the PSP's reads `290`.
 /// Every other widget in [`body`] follows the same rule.
 ///
-/// **This does not scroll.** The `<Menu>`'s `allocate` is a capacity, not a
-/// count - `16` on both of Pure's screens - and a source that offers more
-/// entries than fit runs off the bottom rather than paging. Pure's disc
-/// offers 12 circuits and 10 teams; **its downloadable packs add more**, and
-/// nothing here has counted a fully-packed roster against that 16.
+/// A list longer than its viewport shows only [`Picker::list_window`]'s rows, the original's way
+/// (`docs/ui/selection-screens.md`, "Pure's lists scroll").
 fn entry_rows(picker: &Picker, layout: &Layout, skin: &Skin) -> Vec<Draw> {
     let Some(menu) = layout.screen.menu.as_ref() else {
         return Vec::new();
@@ -1085,15 +1100,15 @@ fn entry_rows(picker: &Picker, layout: &Layout, skin: &Skin) -> Vec<Draw> {
     // Pure that attribute resolves to `TextColor`, which is the *selected*
     // row's ink, and using it for both loses the selection cue.
     let normal = skin.normal();
-    picker
-        .entries()
+    let shown = picker.list_window().unwrap_or(0..picker.entries().len());
+    picker.entries()[shown.clone()]
         .iter()
         .enumerate()
-        .map(|(index, entry)| Draw::Text {
+        .map(|(slot, entry)| Draw::Text {
             x: menu.x,
-            y: menu.y + index as f32 * pitch,
+            y: menu.y + slot as f32 * pitch,
             scale,
-            color: if index == picker.index() {
+            color: if shown.start + slot == picker.index() {
                 skin.selected()
             } else {
                 normal

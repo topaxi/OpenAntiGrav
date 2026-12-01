@@ -1043,6 +1043,7 @@ pub(super) fn picker_page(
     if layout.hd_track.is_some() {
         picker = picker.with_rows(grid_columns);
     }
+    picker.fit(layout);
     picker.tick(seconds.unwrap_or(SETTLED_SECONDS));
     picker.set_entry(
         entry_seconds.map_or(oag_ui::screen::EntryClock::finished(), |s| {
