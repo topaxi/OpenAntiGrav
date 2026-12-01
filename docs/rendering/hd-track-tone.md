@@ -1282,10 +1282,8 @@ Of the 13 HD race pairs, Chenghou and Vineta K (2.4987 to 2.4971) move; the othe
 `ProbeTint::SCENERY` and the picture unit's gamma nibble was not read live.
 
 **2048: checked, differs.** 2048 ships `glass_reflect_opacity` on its DLC Chenghou Project and Vineta K; both files declare `Texture1`
-and `constantAmbientColour` and no reflection sampler, so there is no sky term to add. **Omega: checked, differs, not wired.** Omega ships
-`Glass_reflect_opacity` (and `_1`, `_2`, `_Fresnel`, `_CastShipShadows`) on Chenghou Project, Vineta K and Moa Therma; the base file
-declares `Texture1`, `cubeReflectionTex` and `reflectiveBlurCoeffs`, a cube capture rather than HD's paraboloid sky, through a program
-whose combine was not decoded, and Omega's `psp2` route does not run `window_glass`.
+and `constantAmbientColour` and no reflection sampler, so there is no sky term to add. **Omega: ported**, below
+("Omega's `glass_reflect_opacity` programs").
 
 **Not this family: the cyan hoardings** (closed 2026-12-01, `hd-chenghou-hoardings`, confidence 92). The boards over the same start
 straight showed an "FX-350 / Official A-G Racing League" layer in ours that the original's frame does not. Both side boards are one
@@ -1293,6 +1291,70 @@ slot, 63 (`sign_emissive_glow`, two quads, `OAG_SKIP_SLOT=63` removes both). Its
 (`HalfBrightAmbientSunSpot0SVC0`), is `fog(tex(billboard7)) / 2`, alpha 1, with no time input in it or its vertex block `@0x30c0`;
 `billboard7.gtf` is the advert system's placeholder, so the picture is billboard slot 7's card. The logo is that card's own layer, whose
 opacity curve ours dropped: [start-gantry.md](start-gantry.md#the-fx-350-cards-logo-fades-out-2026-12-01-hd-chenghou-hoardings-confidence-92).
+
+### Omega's `glass_reflect_opacity` programs: the sky cube through `1 - a` (2026-12-01, `omega-glass-reflect`, confidence 85)
+
+**What a player sees.** On Omega's Chenghou Project start straight the stand's window band, top left, drew dark teal where the
+original shows warm panes with the sky in them. Vineta K's dome panes and Moa Therma's glass tube carry the same family.
+
+**Which materials.** Of the three circuits' race models (forward and reversed), `psp2_material_dump` names
+`glass_reflect_opacity` (Chenghou, Vineta K under `materials_dlc/`, Moa Therma), `_CastShipShadows`, `_Fresnel_N` (two slots) and
+`_Fresnel_Nocull` (one slot), the last three on Chenghou alone. The files also hold `_Fresnel`, which none of those models names, and
+the `_1`/`_2` PS4 Pro compiles ([gcn.md](../formats/gcn.md)), which no model names either. Metropia ships these stems in its
+folder but its race model names only `_normal` ones, which are other programs and are not read.
+
+**The programs** (`gcn_dump` of the patch's `data08.psarc` copies; offsets are `Shdr` bytes). The lit variants differ in their light
+term only:
+
+- base: `@0x48a4` (ambient), `@0xb2c4` (lightmapped, no shadow map), `@0xc384` (vertex-lit);
+- `_Fresnel_N`: `@0xca04` (lightmapped, no shadow map; its unlightmapped slot takes the same law, its own variant not read);
+- `_Fresnel_Nocull`: `@0x4aa4` (ambient, the variant its unlightmapped quads take).
+
+Every one ends `rgb = fog(light * T.rgb + (1 - T.a) * W * cube(R.x, R.y, -R.z) [+ (1 - T.a) * spec])`, `alpha = T.a`, with `T` the
+texture at `Texture1` and `cube` the engine's `cubeReflectionTex`, which the circuit loader binds to the circuit's `skyCube.gnf`
+([panel-displacement.md](../ghidra/functions/ps4-omega-eu/panel-displacement.md), "`skyCube.gnf`"). The cube array level is
+`reflectiveBlurCoeffs.y * (z + B * w)`, and the constant reads `(1.72285, 2, 0, 1)` live (the same page, "Live"), so:
+
+| family | `W` | `R` about | level | `spec` |
+| --- | --- | --- | --- | --- |
+| base, `_CastShipShadows` | 1 | vertex normal | `B = 0`: cube 0 | none of its own (the light term holds a shadow-light lobe) |
+| `_Fresnel_N` | `ReflectivityMin + ReflectivityScale * (1 - N2.V)^ReflectivityPower` | `NormalMap` normal | `2 * ReflectivityBlur` | none of its own |
+| `_Fresnel_Nocull` | `ReflectivityStrength` times the above | `NormalMap` normal | `2 * ReflectivityBlur` | `liveLighting0specular * SpecStrength * lobe`, the panel-map road's lobe at `SpecPower` |
+
+No `iblScalePower`, no weight on the base family and no `/2`: the three places it differs from HD's law above. `_CastShipShadows`'s
+instruction streams equal the base's on all 19 pixel programs but the 4-instruction null one; Vineta K's and Moa Therma's base files
+equal Chenghou's. `N2` is the program's second normal, built with a doubled bitangent; ours takes the mapped normal (the same
+choice the panel-map road makes, **chosen, not measured**). The engine's pass binding of the cube was read on the panel-map road's
+program, not on this one (confidence 85 for the sampler being the same slot by name hash).
+
+**Wired** (`mesh::rcs::psp2::glass_reflect_opacity`, PS4 only): the plain families take the scenery-glass entry HD's family takes
+(`WINDOW_REFLECTION_RATE`, `tint [1, 0, 1]`), reading `psp2::sky_reflection`'s `skyCube.gnf` map on the scene's sky binding; the two
+Fresnel families add `PROGRAM_OMEGA_GLASS_FRESNEL` (37) and two entries for the Fresnel, the level and the lobe. The draws are
+already blended (state `0x39`, `0x29`, `0x239`) by `transparency::route`'s default alpha-over (`SrcAlpha`/`OneMinusSrcAlpha`):
+`lineage_blend` holds no entry for the name, so the pair is **chosen, not measured**, and it equals the pair HD authors. Loader
+report: Chenghou 15 materials (3 with a Fresnel weight), Vineta K 9, Moa Therma 1, none left to the generic reading. Tests:
+`omega_transparency_ground_truth::omega_chenghous_start_gantry_adds_its_emissive_and_its_panes_reflect` (every glass vertex names
+its entry and the authored numbers; the sky carries the map) and
+`hd_shadowed_track_redraw::omegas_fresnel_glass_weights_the_sky_by_its_fresnel_and_adds_its_lobe` (the shader's Fresnel and lobe).
+
+**Measured** against the `wipeout_pc` compare pairs (grid before GO). The two frames sit a few pixels apart, so each 96 px tile of
+the original is shifted by up to 20 px to best match the build without this change on pixels the change leaves alone; the figures
+are over the pixels the change moves by more than 5 grey:
+
+| pair | pixels | mean grey difference, before | after | mean RGB after (original) |
+| --- | ---: | ---: | ---: | --- |
+| `omega/chenghou-project` | 30,999 | 71.4 | 20.9 | 159, 131, 109 (156, 129, 107) |
+| `omega/vineta-k` | 35,081 | 19.2 | 14.2 | 60, 74, 76 (57, 69, 70) |
+
+Unshifted, whole frame: Chenghou 26.28 to 25.91 mean grey (RMSE 0.168 to 0.166), Vineta K 24.28 to 24.33. Moa Therma's pair is
+pixel-identical (its tube is not in the grid view).
+
+**Left out, named**: the base programs' light term is the generic psp2 lit path, so its sun lobe is ours' generic one and not the
+`shadowLightSpecularDiffuse` lobe inside the nova term; the cube is read from the 512x256 map built from mips 2 of the four cubes
+(`sky_reflection`), softer than the original's 1024 faces; the Zone permutations are not read.
+
+**2048: checked, differs.** 2048 ships none of the Fresnel or `CastShipShadows` stems, and its base file declares no reflection
+sampler (above), so nothing is wired for it.
 
 ## The chevron panel draws black: the emask and its swept outline are unbound (2026-10-22, `hd-scenery-materials`)
 
