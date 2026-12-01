@@ -207,7 +207,16 @@ pub fn load(options: &Options) -> Result<Loaded> {
     #[cfg(feature = "view")]
     {
         let mods_differ = sim.mods_differ.clone();
-        load_view(sim, options).map_err(|e| ModsDiffer::over(e, mods_differ.as_deref()))
+        // MODERN QUAKE is drawn only, so it dresses the view the race loaded. The view
+        // phase takes the circuit's bytes with it, so they are copied only when asked.
+        let modern_quake = (options.modern_quake && !sim.setup.quake_hit.rides_wave())
+            .then(|| sim.track_blob.clone());
+        let mut loaded =
+            load_view(sim, options).map_err(|e| ModsDiffer::over(e, mods_differ.as_deref()))?;
+        if let Some(track_blob) = modern_quake {
+            ripple::dress_modern(&mut loaded, &track_blob);
+        }
+        Ok(loaded)
     }
 
     #[cfg(not(feature = "view"))]
