@@ -28,17 +28,58 @@
 //! - The pointer drives whichever seat's screen is open, whatever its device:
 //!   only one screen is up at a time, so a click is unambiguous.
 //! - Back on a later seat returns to the seat before; back on the first goes to
-//!   Track Select, as it always did.
+//!   Track Select, as it always did. A later seat's page hears the first seat's
+//!   Back too, which HD and Omega do (measured); beyond two seats that is chosen.
 //! - A title that authors no `FE_SHIPSEL_P<n>` string reads its Ship Select
 //!   title with `PLAYER <n>` after it.
 
-use oag_gameplay::input::Input;
+use oag_gameplay::input::{Button, Input};
 use oag_input::lobby::{Lobby, Press};
-use oag_ui_screens::picker::{Entry, Kind, Layout};
+use oag_ui_screens::picker::{Entry, Event, Kind, Layout};
 
 use crate::app::picker_stage::PickerStage;
 use crate::app::screen_stage::{Pickers, Screen};
 use crate::app::session::Session;
+
+/// The input of a one-screen-per-seat Ship Select. A later seat's screen also hears the first
+/// seat's Back, as HD's and Omega's `Team Selection Player 2` does
+/// (`docs/ui/selection-screens.md`, "HD's and Omega's split Ship Select, measured"). With three
+/// seats or more this is **chosen, not measured**.
+pub(super) fn page_input<D: Copy + PartialEq>(
+    lobby: Option<&Lobby<D>>,
+    seat: usize,
+    presses: &[Press<D>],
+    back: Button,
+) -> Input {
+    let mut page = input(lobby, seat, presses);
+    if seat > 0 && input(lobby, 0, presses).is_pressed(back) {
+        page.inject_press(back);
+    }
+    page
+}
+
+/// What the shared page's buttons do to a confirmed half, decided by the button Back is on
+/// (`docs/ui/selection-screens.md`, "A confirmed half").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum HeldHalf {
+    /// Back on the triangle, as the PS2 original has it (measured): cross on a held half takes
+    /// the hold back, the first seat's Back leaves held or not, the second's does nothing.
+    CrossReleases,
+    /// Back on the circle, derived from HD's and Omega's Player 1 then Player 2 screens (measured
+    /// there, not on a shared page): cross on a held half does nothing, either seat's Back takes a
+    /// hold back, and with none held only the first seat's leaves.
+    BackReleases,
+}
+
+impl HeldHalf {
+    pub(super) fn of(back: Button) -> Self {
+        if back == Button::Triangle {
+            Self::CrossReleases
+        } else {
+            Self::BackReleases
+        }
+    }
+}
 
 /// One seat's finished pick: what the screen was on, to reopen it there, and
 /// what the race is told.
@@ -299,44 +340,60 @@ impl Session {
         self.launch_race_box(lead.as_ref());
     }
 
-    /// An unconfirmed seat leaves the shared page: both people go back to Track
-    /// Select, as the first seat's back does on a page of its own. Run from the
-    /// second seat directly, because the first seat's back handler would read the
-    /// *first* seat's hold.
-    pub(super) fn leave_shared(&mut self) {
-        if self.stack.pickers().is_some() {
-            self.pop_screen();
+    /// Cross or Back from one half of the shared page (`partner` is the second seat), under the
+    /// [`HeldHalf`] rule. `false` when it is left for the caller: the first seat leaving the page.
+    pub(super) fn shared_button(&mut self, partner: bool, event: Event) -> bool {
+        let rule = HeldHalf::of(self.roles_with_help(Button::Triangle).back);
+        let Some(open) = self.stack.pickers() else {
+            return true;
+        };
+        let Some(second) = open.partner.as_deref() else {
+            return true;
+        };
+        let held = [open.picker.model.is_locked(), second.model.is_locked()];
+        let own = held[usize::from(partner)];
+        match event {
+            Event::Confirmed if !own => {
+                self.play_navs(event.nav());
+                self.confirm_shared(partner);
+            }
+            Event::Confirmed if rule == HeldHalf::CrossReleases => {
+                self.play_navs(event.nav());
+                self.release_halves([!partner, partner]);
+            }
+            Event::Back if rule == HeldHalf::BackReleases && held.contains(&true) => {
+                self.play_navs(event.nav());
+                self.release_halves(held);
+            }
+            Event::Back if !partner => return false,
+            _ => {}
         }
-        self.split_picks.clear();
-        if let Some(run) = self.run.as_mut() {
-            run.campaign_difficulty = None;
-            run.campaign_ai_skill_scale = None;
-            run.tournament = None;
-        }
-        self.open_track_picker();
+        true
     }
 
-    /// Back on a seat that had confirmed on the shared page: take the confirm back.
-    pub(super) fn unlock_shared(&mut self, partner: bool) {
+    /// Takes back the confirm of each half marked, `[first, second]`.
+    fn release_halves(&mut self, halves: [bool; 2]) {
         let Some(open) = self.stack.pickers_mut() else {
             return;
         };
-        let held = if partner {
-            open.partner.as_deref_mut()
-        } else {
-            Some(&mut open.picker)
-        };
-        if let Some(held) = held {
-            held.model.unlock();
+        if halves[0] {
+            open.picker.model.unlock();
+        }
+        if halves[1]
+            && let Some(partner) = open.partner.as_deref_mut()
+        {
+            partner.model.unlock();
         }
     }
 
     /// An event of the second seat on the shared page.
-    pub(crate) fn handle_partner(&mut self, event: oag_ui_screens::picker::Event) {
-        use oag_ui_screens::picker::Event;
-        self.play_navs(event.nav());
+    pub(crate) fn handle_partner(&mut self, event: Event) {
         match event {
+            Event::Confirmed | Event::Back => {
+                self.shared_button(true, event);
+            }
             Event::Moved | Event::VariantChanged => {
+                self.play_navs(event.nav());
                 if let Some(open) = self.stack.pickers_mut()
                     && let Some(partner) = open.partner.as_deref_mut()
                 {
@@ -346,17 +403,6 @@ impl Session {
             }
             // A shared page's halves author no Help.
             Event::Help => {}
-            Event::Confirmed => self.confirm_shared(true),
-            Event::Back => {
-                let locked = self.stack.pickers().is_some_and(|open| {
-                    open.partner.as_deref().is_some_and(|p| p.model.is_locked())
-                });
-                if locked {
-                    self.unlock_shared(true);
-                } else {
-                    self.leave_shared();
-                }
-            }
         }
     }
 
