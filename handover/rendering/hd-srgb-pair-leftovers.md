@@ -43,7 +43,8 @@ scene".
    (`Renderer::prepare_fury_scene`, `settle_fury_backdrop`; today only `oag_game::flyer` uses it) from both
    `capture::preview_pass` and `picker_stage`, with the `0.5` output scale and no `adapted_fury` tone; keep
    `--fury-adapted-luma` pinning the chain. `SceneLayer` hands out no depth buffer, so the preview needs its own. Expected: ours
-   adapts near 0.0177 to 0.0183 against 0.0145, one 8-bit step high. **Accept on the 8-bit mean** (`+0x240`, equal or
-   one step) or exposure within 4 %, not on 3 % of the luma: one step there is 27 %.
+   adapts near 0.0177 to 0.0183 against 0.0145, one 8-bit step high. **Accept** on ours' adapted
+   value within `1 / 255` (0.0039, one 8-bit step) of `+0x25c`, or exposure within 4 %, not on 3 % of the luma:
+   one step there is 27 %. 0.0177 passes, today's 0 fails.
 2. **Then items 2 and 3**, `hd-srgb-ladder` (half a day to a day): one bilinear tap per texel, split-screen
    rectangles, `scripts/rpcs3-hd-adapt-probe.py` and `scripts/hd-adapt-ladder.py` to check, several frames a page.

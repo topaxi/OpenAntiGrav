@@ -451,6 +451,7 @@ reads 0. **Confidence 90** (command stream and dumps agree; one boot for both).
 The ladder's level sizes on the front end are the race's, read off the vertex constants `c466`/`c467` of that frame:
 240x135, 120x67, 60x34, 30x18, 16x10, 8x6, 4x4, 2x2, 1x1, then a 1x1 copy. So the reduction is the same one
 ([hd-track-tone.md](../../../rendering/hd-track-tone.md), "The adaptation averages the stored bytes").
+**Confidence 85** (one frame dump, two identical passes of the ladder in it).
 
 Ours puts no model in that scene on `Team Selection` or `Track Creation`: only the campaign's flyer cards go through
 `Renderer::prepare_fury_scene` and `settle_fury_backdrop`'s layer (`oag_game::flyer`, `oag_game::capture`). The
@@ -459,7 +460,8 @@ the track block, and the craft is drawn after the chain at the constant of "Wire
 
 ### The values
 
-Scene luma is the mean stored byte's `0.3, 0.59, 0.11` luma over the whole target.
+Scene luma is the mean stored byte's `0.3, 0.59, 0.11` luma over the whole target. **Confidence 85** (one boot;
+the still pages' readbacks repeat earlier boots').
 
 | Page, cloud hidden | Original `+0x25c` | Original scene luma | Ours adapted | Ours scene luma | Ours against original |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -468,7 +470,9 @@ Scene luma is the mean stored byte's `0.3, 0.59, 0.11` luma over the whole targe
 | `Cell Selection`, `09_blitzed` | 0.042700, 8 of 8 | 0.04749 | 0.04864 | 0.04670 | +13.9 % |
 
 - Cloud showing, the same boot: `Team Selection` reads 0.0157 to 0.0204 over ten reads (mean 0.0173), and 0.0235 on
-  the Fury hull (10 of 10). Ours reads 0.0014 there (0.0028 after 20 s), all of it cloud.
+  the Fury hull (10 of 10). Ours reads 0.0014 there (0.0028 with the cloud 20 s further along its path), all of it cloud.
+- **Not a value still converging**: ours' chain takes its first frame at rate 1, the pages are still, and the
+  original's readback is the same on 8 of 8 reads.
 - These dumps are one boot. The still pages' values repeat earlier boots' ("Hidden for a compare shot": 0.014510
   classic, 0.0427 cell, 0.1204 campaign), as does the Fury hull's (0.0228 to 0.0244).
 - The campaign card animates; the dump caught a moment without the rocket that ours' still draws, so its 5 % scene
@@ -495,7 +499,8 @@ A third dump with the row restored came back all black (the pause fell between t
 - `floor(255 v + 0.3)` is a **fit, not a law**: it reproduces all three Ship Select dumps to the byte and misses
   `Cell Selection` by 6 %. No one offset from 0 to 0.5 fits every dump. The rounding of the original's ladder is
   unread, and RPCS3's is what these dumps hold.
-- **The encode.** The original averages its stored bytes here as on a race. Ours' sRGB re-encode tracks the stored
+- **The encode** (**confidence 75**: five dumps, three pages, one boot, as RPCS3 runs it). The original averages
+  its stored bytes here as on a race. Ours' sRGB re-encode tracks the stored
   mean within 1.8 % on every dump, the 2.2 power runs 3.7 to 10 % over. Ours' Fury present decodes with the sRGB
   curve (the field is read through its sRGB view), so sRGB is the inverse there. **Not wired**: alone it takes
   `Cell Selection` to 0.04724 (+10.6 %) and Campaign to 0.11609 (-2.6 %), and Ship Select stays at 0, so it closes
@@ -508,11 +513,12 @@ A third dump with the row restored came back all black (the pause fell between t
 1. Draw Ship Select's craft (and, inferred, Track Select's model) into the backdrop's scene layer, capture and live, lit with the
    `0.5` output scale and no constant tone: the chain then exposes it, under the model screens' block. **Predicted**
    from the dump, if ours' hull matched: ours' exact mean reads 0.0177 (sRGB) or 0.0183 (2.2) against 0.0145, one
-   byte step high; exposure 3.38 or 3.36 against 3.49 (3 to 4 % in linear light).
+   byte step high; exposure 3.38 or 3.36 against 3.49 (3 to 4 % in linear light). Accept it on ours' adapted value
+   within `1 / 255` (0.0039, one 8-bit step) of `+0x25c`, or exposure within 4 %: 0.0177 passes, today's 0 fails.
 2. The original's one-tap ladder ([hd-track-tone.md](../../../rendering/hd-track-tone.md), "Measured, not wired"),
    for the byte-level agreement.
 
-**Omega: not applicable.** It runs the HD style, whose backdrop has no `FunkLayer` chain here ("Omega" below).
+**Omega: checked, differs.** It runs the HD style, whose backdrop has no `FunkLayer` chain here ("Omega" below).
 **2048**: no such front end.
 
 ## Omega
