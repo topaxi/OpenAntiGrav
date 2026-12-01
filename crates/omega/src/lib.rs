@@ -226,6 +226,7 @@ pub const TITLE: &Title = &Title {
         original_differs: true,
         enhanced: &[],
         underwater_fog: None,
+        culled_seas: &[],
     },
     // Measured, confidence 80: the small bytes are summed (`docs/gameplay/rumble.md`).
     rumble: oag_title::rumble::Rumble::Patterns(

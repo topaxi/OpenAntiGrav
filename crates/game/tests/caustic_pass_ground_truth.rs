@@ -24,9 +24,9 @@
 //! The same three captures over Vineta K's open sea, the `sea` node (`vex_sea`), where `off`
 //! holds the sea still instead (`docs/rendering/water.md`, "Pure: the `sea` node").
 //!
-//! From the open city below sea level, looking up, there is sky and no `sea` under `original` or
-//! `enhanced` (`docs/rendering/water.md`, "Pure: from below"): a drawn sea would move with the
-//! clock.
+//! With the eye just under the open sea and nothing between, `original` and `off` show the sky
+//! (the original culls the sea's back faces) and `enhanced` its own dark underside
+//! (`docs/rendering/water.md`, "Pure: from below").
 //!
 //! Inside Vineta K's glass tunnel two things are read off the frame: the flagged meshes take the
 //! navy underwater fog (`docs/rendering/water.md`, "Pure: the underwater fog"), and `enhanced`
@@ -45,9 +45,10 @@ const OVER_THE_SEABED: &str = "--camera-pose=-747,-95,330,0,-0.8,0.6,0,0.6,0.8";
 /// Over open water, nothing but `sea_1Shape` below, whose section the grid's row names.
 const OVER_THE_OPEN_SEA: &str = "--camera-pose=900,80,600,0,-0.8,0.6,0,0.6,0.8";
 const OVER_THE_FLOOR: &str = "--camera-pose=-37,80,-640,0,-0.8,0.6,0,0.6,0.8";
-/// Below sea level in the open city (section 16), looking up at where the sea would be.
-const UP_FROM_UNDER_THE_SEA: [&str; 1] =
-    ["--camera-pose=139.279,-46.741,672.289,0.4620,0.7845,0.4136,-0.5845,0.6201,-0.5232"];
+/// A quarter unit under the open sea (`y` -49.56) and above the sheet below it, looking 12
+/// degrees up.
+const JUST_UNDER_THE_SEA: [&str; 1] =
+    ["--camera-pose=900,-49.8,600,0.9781,0.2079,0,-0.2079,0.9781,0"];
 /// Looking along the tunnel at section 9: the far ceiling fills the top left.
 const IN_THE_TUNNEL: [&str; 2] = [
     "--pose=-838.15,-148.47,202.33",
@@ -164,22 +165,28 @@ fn vineta_ks_seabed_caustics_and_open_sea_draw_and_follow_the_clock() {
 
 #[test]
 #[ignore = "needs the Pure PSP EU disc image in data/images/ and a GPU adapter"]
-fn vineta_ks_open_sea_is_not_drawn_from_below() {
+fn vineta_ks_open_sea_is_seen_from_below_only_under_enhanced() {
     let Some(image) = oag_testdata::image("data/images/pure-psp-eu.chd") else {
         return;
     };
     let scratch = oag_testdata::scratch::dir("under-the-sea");
     let disc = (image.as_path(), "Wipeout Pure (PSP)");
-    let mut pose = UP_FROM_UNDER_THE_SEA.to_vec();
+    let mut pose = JUST_UNDER_THE_SEA.to_vec();
     pose.push("--no-hud");
-    for water in ["original", "enhanced"] {
-        let at = |clock| capture_with(disc, &scratch, VINETA, &pose, (water, clock));
-        assert_eq!(
-            at("1.01"),
-            at("1.0767"),
-            "{water}: only sky is overhead, so no sea moves with the clock"
+    // The band above the horizon: the sky is bright, the top passes mid, the underside dark.
+    let overhead = |water| {
+        let frame = capture_with(disc, &scratch, VINETA, &pose, (water, "1.01"));
+        mean_green(&frame, [230, 138, 240, 30])
+    };
+    for water in ["original", "off"] {
+        let green = overhead(water);
+        assert!(
+            green > 175.0,
+            "{water}: the sea is culled from below: {green}"
         );
     }
+    let green = overhead("enhanced");
+    assert!(green < 80.0, "enhanced draws its own underside: {green}");
 }
 
 #[test]
