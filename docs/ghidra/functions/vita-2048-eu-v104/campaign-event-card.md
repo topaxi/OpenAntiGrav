@@ -74,14 +74,11 @@ forced craft) draws the current livery's own class name through
 `FUN_8106b86e` (the string-table lookup every other card label already goes
 through).
 
-**Side finding, not chased this pass**: this function also computes the
-native `M_X`/`M_Y` → screen-pixel projection
-`docs/formats/2048-campaign.md`'s "What is not determined" section lists as
-unfound - `DAT_81880450 + M_X*DAT_81880448 + canvasTweak_x(+0x314)`, the same
-shape for `y` with `+0x2c8`/`+0x318`, projected through the matrix at
-`DAT_8151d3f4+0x5ec90`. Left for whoever picks up that thread; the addresses
-are recorded here so a second pass does not have to re-find this function to
-get them.
+**Side finding**: this function also computes the native `M_X`/`M_Y` to
+screen projection, `DAT_81880450 + M_X*DAT_81880448 + canvasTweak_x(+0x314)`,
+the same shape for `y` with `+0x2c8`/`+0x318`, projected through the matrix at
+`DAT_8151d3f4+0x5ec90`. The whole law is
+[campaign-map-projection.md](campaign-map-projection.md).
 
 ## The card's layout, recovered 2026-09-29
 
