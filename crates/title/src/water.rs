@@ -40,8 +40,9 @@ pub struct Water {
     /// What the batches flagged for a second fog are fogged with; `None` where no batch of the
     /// title's carries the flag.
     pub underwater_fog: Option<UnderwaterFog>,
-    /// The circuits, by directory name, whose open sea the original draws with back faces
-    /// culled, so it is not seen from below (`docs/rendering/water.md`, "Pure: from below").
+    /// The circuits, by directory name, whose open sea the original draws with back-face
+    /// culling on, so it is not seen from below. The sea's passes inherit that state from the
+    /// draw before them (`docs/rendering/water.md`, "Pure: from below").
     pub culled_seas: &'static [&'static str],
 }
 
@@ -54,7 +55,7 @@ impl Water {
         culled_seas: &[],
     };
 
-    /// Whether the original culls the back faces of the open sea of the circuit `track` (a
+    /// Whether the open sea is drawn back-face culled on the circuit of `track` (a
     /// `track.vex` entry name, either path separator).
     #[must_use]
     pub fn culls_sea(self, track: &str) -> bool {
