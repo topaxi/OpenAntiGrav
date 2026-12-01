@@ -108,6 +108,7 @@ pub struct RaceSim {
     /// The race seed, for the original field's own generator.
     pub(super) race_seed: u64,
     /// How many people the grid was laid out for ([`SimSetup::people`](super::SimSetup::people)).
+    #[cfg_attr(not(feature = "view"), allow(dead_code))]
     pub(super) people: u8,
     /// Each craft's rank from the back of the grid (`spawn::grid_ranks`), which the original
     /// field's grid positions follow.
