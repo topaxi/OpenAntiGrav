@@ -591,7 +591,7 @@ fn the_campaign_select_frame_shows_the_2048_banner() {
         .status()
         .expect("running oag-game");
     assert!(status.success(), "oag-game --menu-page campaign-select");
-    let (width, height, rgba) = crate::omega_menu_backdrop_ground_truth::decode_stored_png(
+    let (width, height, rgba) = crate::omega_menu_backdrop_ground_truth::decode_screenshot(
         &std::fs::read(&out).expect("the screenshot"),
     );
     assert_eq!((width, height), (1920, 1080));
@@ -717,7 +717,7 @@ fn omega_track_select_still(omega: &std::path::Path, tag: &str, flags: &[&str]) 
         .status()
         .expect("running oag-game");
     assert!(status.success(), "oag-game --menu-page track-select");
-    let (_, _, rgba) = crate::omega_menu_backdrop_ground_truth::decode_stored_png(
+    let (_, _, rgba) = crate::omega_menu_backdrop_ground_truth::decode_screenshot(
         &std::fs::read(&out).expect("the screenshot"),
     );
     let _ = std::fs::remove_dir_all(&dir);

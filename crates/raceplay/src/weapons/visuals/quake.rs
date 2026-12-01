@@ -29,26 +29,86 @@ fn surface_wave(left: Vec3, right: Vec3, up: Vec3, age: f32) -> oag_mesh::mesh_r
     }
 }
 
-/// How far a Quake carries `slot`'s drawn hull, and the cameras that follow it,
-/// up the craft's own up axis: the craft's wave height where the title's law
-/// rides the wave, zero otherwise. The simulated body does not move
-/// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The lift's law").
+/// MODERN QUAKE (`Options::modern_quake`): HD's rise of every craft off the wave,
+/// kept by the view alone. The simulation's `quake_lift` still runs the title's own law
+/// and gates its hit; this is only what the cameras and hulls are drawn at.
 #[cfg(feature = "view")]
-pub(crate) fn wave_ride(core: &SimRace, slot: usize) -> Vec3 {
-    let ship = &core.sim.world.ships[slot];
-    if core.sim.quake_hit.rides_wave() && ship.quake_lift != 0.0 {
-        ship.physics.body.up() * ship.quake_lift
-    } else {
-        Vec3::ZERO
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ModernQuake {
+    lift: [f32; MAX_SHIPS],
+}
+
+#[cfg(feature = "view")]
+impl ModernQuake {
+    /// One tick over the wave as the simulation's tick left it, under HD's law
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The lift's law"), every
+    /// craft the shooter included.
+    fn advance(&mut self, core: &SimRace) {
+        let wave = core.sim.world.quake;
+        let length = core.sim.course.as_deref().map_or(0.0, |c| c.length());
+        let count = usize::from(core.sim.world.ship_count);
+        for (lift, ship) in self.lift.iter_mut().zip(&core.sim.world.ships).take(count) {
+            let raw = match (wave, ship.standing.progress) {
+                (Some(wave), Some(progress)) if ship.active => wave.raw_rise(progress, length),
+                _ => 0.0,
+            };
+            let cap = wave.map_or(0.0, |w| oag_weapons::projectile::quake::amplitude(w.age));
+            *lift = oag_weapons::projectile::quake::rise_lift(*lift, raw, cap, core.sim.dt);
+        }
     }
 }
 
-/// `view` with the eye and its aim both moved by [`wave_ride`] of `slot`.
+/// `view` with the eye and its aim both moved by `ride`.
 #[cfg(feature = "view")]
-pub(crate) fn ridden_view(view: Mat4, core: &SimRace, slot: usize) -> Mat4 {
-    match wave_ride(core, slot) {
-        ride if ride == Vec3::ZERO => view,
-        ride => view * Mat4::from_translation(-ride),
+pub(crate) fn ridden_view(view: Mat4, ride: Vec3) -> Mat4 {
+    if ride == Vec3::ZERO {
+        view
+    } else {
+        view * Mat4::from_translation(-ride)
+    }
+}
+
+#[cfg(feature = "view")]
+impl RaceView {
+    /// Moves MODERN QUAKE's drawn lift one tick, when the race has it. Run on every tick,
+    /// drawn or not, so a catch-up does not leave it behind.
+    pub(crate) fn advance_modern_quake(&mut self, core: &SimRace) {
+        if let Some(modern) = &mut self.modern_quake {
+            modern.advance(core);
+        }
+    }
+
+    /// Whether the drawn hulls and cameras ride the wave: the title's own law does, or
+    /// MODERN QUAKE draws HD's.
+    fn rides_wave_drawn(&self, core: &SimRace) -> bool {
+        self.modern_quake.is_some() || core.sim.quake_hit.rides_wave()
+    }
+
+    /// How far a Quake carries `slot`'s drawn hull, and the cameras that follow it, up the
+    /// craft's own up axis. The simulated body does not move
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The lift's law").
+    pub(crate) fn wave_ride(&self, core: &SimRace, slot: usize) -> Vec3 {
+        let ship = &core.sim.world.ships[slot];
+        let height = match &self.modern_quake {
+            Some(modern) => modern.lift[slot],
+            None if core.sim.quake_hit.rides_wave() => ship.quake_lift,
+            None => 0.0,
+        };
+        if height == 0.0 {
+            Vec3::ZERO
+        } else {
+            ship.physics.body.up() * height
+        }
+    }
+
+    /// The rise of the cockpit eye: MODERN QUAKE's, else the simulation's height on a title
+    /// whose law lifts it (`oag_title::weapons::QuakeHit::lifts_cockpit_eye`).
+    pub(crate) fn cockpit_quake_lift(&self, core: &SimRace) -> f32 {
+        match &self.modern_quake {
+            Some(modern) => modern.lift[core.player_slot()],
+            None if core.sim.quake_hit.lifts_cockpit_eye() => core.ship().quake_lift,
+            None => 0.0,
+        }
     }
 }
 
@@ -109,7 +169,7 @@ impl RaceView {
         };
         // The road and fire sit on the line a riding craft's rise is measured from,
         // the launch lead ahead of the wave (`oag_title::weapons::QuakeHit::WaveRise`).
-        let along = if core.sim.quake_hit.rides_wave() {
+        let along = if self.rides_wave_drawn(core) {
             (wave.progress + wave.direction * oag_weapons::projectile::quake::LAUNCH_LEAD)
                 .rem_euclid(course.length())
         } else {

@@ -859,6 +859,15 @@ impl Session {
                     return;
                 }
             },
+            // Read when a race loads (`race::Options::modern_quake`), so the next race.
+            "graphics.modern_quake" => match text.as_str() {
+                "on" => self.settings.graphics.modern_quake = true,
+                "off" => self.settings.graphics.modern_quake = false,
+                _ => {
+                    warn!("ignoring {setting} = {text:?}: expected on or off");
+                    return;
+                }
+            },
             "graphics.cpu_governor" => match text.as_str() {
                 "on" => self.settings.graphics.cpu_governor = true,
                 "off" => {

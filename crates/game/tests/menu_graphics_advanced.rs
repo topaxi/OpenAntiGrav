@@ -94,6 +94,8 @@ fn advanced(
         rows.push("graphics.wingtip_contrails");
         // OWN SHIELD is on the same pair: the titles whose shield is not HD's.
         rows.push("graphics.own_shield");
+        // MODERN QUAKE too: the titles whose Quake does not ride its wave.
+        rows.push("graphics.modern_quake");
     }
     rows.extend(["graphics.cpu_governor", "graphics.perf_overlay", "back"]);
     rows
@@ -109,6 +111,7 @@ fn the_graphics_page_keeps_the_original_and_performance_rows_and_opens_advanced(
         definition.drop_unavailable_reflection_resolution(title);
         definition.drop_unavailable_wingtip_contrails(title);
         definition.drop_unavailable_own_shield(title);
+        definition.drop_unavailable_modern_quake(title);
         definition.drop_unavailable_trail_order(title);
         definition.drop_unavailable_scenery_sort(title);
         definition.drop_unavailable_trail_length(title);
@@ -133,6 +136,7 @@ fn advanced_holds_the_look_extras_and_the_mixed_rows_in_order() {
         definition.drop_unavailable_reflection_resolution(title);
         definition.drop_unavailable_wingtip_contrails(title);
         definition.drop_unavailable_own_shield(title);
+        definition.drop_unavailable_modern_quake(title);
         definition.drop_unavailable_trail_order(title);
         definition.drop_unavailable_scenery_sort(title);
         definition.drop_unavailable_trail_length(title);

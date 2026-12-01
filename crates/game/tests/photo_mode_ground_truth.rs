@@ -737,6 +737,12 @@ fn a_saved_picture_is_the_frame_the_player_saw_at_its_full_size() {
     let photos = the_photos(&run);
     assert_eq!(photos.len(), 2, "{photos:?}");
     let (plain, hud) = (decode(&photos[0]), decode(&photos[1]));
+    let bytes = std::fs::metadata(&photos[0]).expect("the photo").len();
+    println!("{}x{} race photo: {bytes} bytes", plain.0, plain.1);
+    assert!(
+        bytes * 3 <= u64::from(plain.0) * u64::from(plain.1) * 4,
+        "a race photo of {bytes} bytes is not a third of its raw size"
+    );
     assert_eq!(
         (plain.0, plain.1),
         (bare.0, bare.1),

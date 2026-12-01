@@ -469,6 +469,16 @@ pub(super) fn material_setup(
         report,
     );
     super::mag_wave::merge(&mut mag_emissive, cap_maps);
+    // The crowd's noise rides the third binding.
+    let crowd_noise = super::crowd_bustle::crowd_bustle(
+        model,
+        &material_variants,
+        textures,
+        &mut material_slots,
+        &mut emissive,
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, crowd_noise);
     // Appends a track of its own (the opacity is the curve's third channel), after every
     // glow-index family, so it only takes a slot none of them did.
     super::layer_opacity::layer_opacity(

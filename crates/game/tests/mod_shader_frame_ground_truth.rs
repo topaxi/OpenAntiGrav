@@ -117,34 +117,16 @@ fn run_with(
     (rgb(&std::fs::read(out).expect("the frame")), log)
 }
 
-/// RGB bytes of a PNG `oag_texture::png::encode_rgba` wrote: stored deflate blocks, filter 0.
+/// RGB bytes of a screenshot.
 fn rgb(png: &[u8]) -> Vec<u8> {
-    let mut at = 8;
-    let mut zlib = Vec::new();
-    while at + 8 <= png.len() {
-        let len = u32::from_be_bytes(png[at..at + 4].try_into().unwrap()) as usize;
-        if &png[at + 4..at + 8] == b"IDAT" {
-            zlib.extend_from_slice(&png[at + 8..at + 8 + len]);
-        }
-        at += 12 + len;
-    }
-    let (mut raw, mut at) = (Vec::new(), 2);
-    loop {
-        let last = zlib[at] & 1 == 1;
-        let len = u16::from_le_bytes([zlib[at + 1], zlib[at + 2]]) as usize;
-        raw.extend_from_slice(&zlib[at + 5..at + 5 + len]);
-        at += 5 + len;
-        if last {
-            break;
-        }
-    }
-    let mut out = Vec::new();
-    for row in raw.chunks(1 + WIDTH as usize * 4) {
-        for px in row[1..].as_chunks::<4>().0 {
-            out.extend_from_slice(&px[..3]);
-        }
-    }
-    out
+    let image = oag_texture::replacer::decode_png(png).expect("the screenshot is a PNG");
+    image
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|p| [p[0], p[1], p[2]])
+        .collect()
 }
 
 /// The share of the texels in a box that two frames disagree on by more than a rounding.

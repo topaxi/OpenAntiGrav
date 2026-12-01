@@ -14,6 +14,9 @@ pub(super) struct Facts {
     context: crate::shot_meta::Context,
     title: &'static str,
     platform: String,
+    serial: Option<String>,
+    /// Whether the run imposed its camera (`--camera-pose`).
+    posed: bool,
     circuit: String,
     header: oag_replay::Header,
 }
@@ -46,6 +49,8 @@ impl Facts {
             context: options.shot.clone(),
             title: loaded.title.name,
             platform: loaded.platform.to_string(),
+            serial: loaded.serial.clone(),
+            posed: loaded.view.camera_override.is_some(),
             circuit: loaded.circuit.clone(),
             header,
         }
@@ -156,10 +161,11 @@ impl Facts {
             },
             title: shot_meta::Title {
                 name: self.title.to_string(),
-                serial: None,
+                serial: self.serial.clone(),
                 platform: self.platform.clone(),
             },
             race: Some(race_info),
+            camera: Some(shot_meta::Camera::of_race(race, self.posed)),
             picture: self.context.picture.clone(),
             craft: Some(craft),
             render: self.context.render.clone(),
@@ -185,7 +191,6 @@ impl Facts {
                 exact: "oag-game --from-png <this file>".to_string(),
                 flags: shot_meta::own_flags(std::env::args().skip(1)),
             },
-            ..Meta::default()
         };
         let png = shot_meta::encode(size.0, size.1, pixels, &meta, record.as_ref());
         std::fs::write(path, png).with_context(|| format!("writing {}", path.display()))?;

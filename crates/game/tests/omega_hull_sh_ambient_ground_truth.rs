@@ -106,7 +106,7 @@ fn the_dark_hull_panels_lose_the_constant_ambient_blue_cast() {
         .status()
         .expect("running oag-game");
     assert!(status.success(), "oag-game --race on Modesto Heights");
-    let (width, height, rgba) = super::omega_menu_backdrop_ground_truth::decode_stored_png(
+    let (width, height, rgba) = super::omega_menu_backdrop_ground_truth::decode_screenshot(
         &std::fs::read(&out).expect("the screenshot"),
     );
     assert_eq!((width, height), (1920, 1080));

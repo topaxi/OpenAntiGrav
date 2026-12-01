@@ -149,6 +149,11 @@ to be faithful.
 
 ## What ours does
 
+**HD's exposure follows the still scene at once** (chosen, not measured): while the mode is open
+each drawn frame takes its own mean luminance as the adapted one instead of easing to it, so a
+shot does not depend on the frames drawn before it and a flown free lens re-exposes instantly.
+Evidence and counts: [shot-png](../formats/shot-png.md#reading-it-back).
+
 One photo mode for every title, on by default (Pure included, which has none in the original).
 Code: `oag_raceplay::photo` (the camera), `oag_game::photo` (the screen and the files),
 `oag-game`'s `session::photo` (the session half). Everything here that is not a number measured
@@ -348,8 +353,9 @@ presentation target: the picture at window size, **before** the display grade an
 over the surface), written as a PNG to `photos/` under the user's data directory
 (`<data dir>/oag/photos/oag-<title>-<unix seconds>-<n>.png`, `n` making the name unique). The
 screen's text is drawn over the surface, so it is not in the file; the race's HUD is, only when
-its row is on, and the end screens and track panel never are. The result message ("PHOTO SAVED")
-shows and the mode stays open on the same camera. `crates/game/tests/photo_mode_ground_truth.rs`
+its row is on, and the end screens and track panel never are. The file is compressed and written
+off the frame ([shot PNG](../formats/shot-png.md#compression)); the result message ("PHOTO SAVED")
+shows when it is there, and the mode stays open on the same camera. `crates/game/tests/photo_mode_ground_truth.rs`
 checks the file is pixel-identical to a `--drive` screenshot of the same tick with the help
 hidden, and of the same size.
 
@@ -762,8 +768,9 @@ frame and is unchanged. **Chosen, not measured.**
   target, its depth, the MSAA target, HD's bloom chain), so the frame that shows the progress bar
   (`TAKING PHOTO 0 / 1`, any button cancels) is drawn first, and the shot begins on the next. Only a
   shot that is redrawn takes that frame. The race does not step between the two. Measured on the
-  discrete GPU (`photo mode: saved ... drawn at the output's size, T from the first frame to the file`,
-  a shot asked for at 50 % through FSR 3): Pulse 67 ms at 1080p and 161 ms at 4K, HD 53 ms and
+  discrete GPU, with the file then written uncompressed on the same thread (the log line now reads
+  `drawn at the output's size, T from the first frame to the pixels`, and the write is
+  [off the frame](../formats/shot-png.md#compression)): a shot asked for at 50 % through FSR 3): Pulse 67 ms at 1080p and 161 ms at 4K, HD 53 ms and
   167 ms; the frame after puts the preview back, a second reallocation. Neither frame is a frame
   time: both are marked `stalled`, which the frame meters and the resolution controller drop, so the
   controller does not learn from the redraw.

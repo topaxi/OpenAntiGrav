@@ -555,6 +555,7 @@ impl Session {
             &self.titles,
         );
         options.own_shield = self.settings.graphics.own_shield;
+        options.modern_quake = self.settings.graphics.modern_quake;
         // The join screen's seats, or the seats a restart kept: the load reads a
         // title's authored two-player split HUD, so it needs the view count
         // before `split_screen::seat_for_launch` cuts the screen. See `race::Options::views`.
