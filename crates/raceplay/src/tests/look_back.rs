@@ -143,3 +143,60 @@ fn looking_back_changes_no_simulation_state() {
         );
     }
 }
+
+/// Split screen: a seat's own button turns its own view round, as the HD family selects each
+/// seat's `local player%d backward tripod`, and leaves the player's view alone.
+#[test]
+fn a_seats_look_back_turns_its_own_view_and_no_other() {
+    let mut race = super::local_seat_fx::local_people(2, false);
+    let mut input = HeldButtons::new(oag_gameplay::input::Button::Cross.bit());
+    for _ in 0..30 {
+        race.tick(&PlayerInputs::single(input.snapshot()));
+    }
+    let player = race.view.view(&race.core);
+    race.view.set_viewpoint(&race.core, 1);
+    let seat = race.view.view(&race.core);
+    let seat_cuts = race.viewed_camera_cuts();
+    race.view.reset_viewpoint();
+
+    race.set_seat_look_back(1, true);
+    assert!(race.looks_back_from(1));
+    assert!(!race.looks_back_from(0));
+    assert_eq!(race.view.view(&race.core), player, "the player's view moved");
+    assert!(race.view.draws_own_ship(&race.core));
+
+    race.view.set_viewpoint(&race.core, 1);
+    let turned = race.view.view(&race.core);
+    assert_ne!(turned, seat);
+    let forward = race.core.sim.world.ships[1].physics.body.forward();
+    let looking = turned.inverse().transform_vector3(-Vec3::Z);
+    assert!(looking.dot(forward) < -0.99, "{looking:?}");
+    assert!(!race.view.draws_own_ship(&race.core));
+    assert!(race.view.hides_hull_of(&race.core, 1));
+    assert!(!race.view.hides_hull_of(&race.core, 0));
+    assert_eq!(race.viewed_camera_cuts(), seat_cuts + 1);
+    race.view.reset_viewpoint();
+}
+
+/// The look-back HUD names the craft behind the view and in its look-back camera's sight, and
+/// no craft ahead; nothing while the view looks forward.
+#[test]
+fn the_look_back_hud_marks_the_craft_behind() {
+    let mut race = super::local_seat_fx::local_people(2, false);
+    assert!(race.core.sim.course.is_some(), "the fixture lays a course");
+    let place = |race: &mut Race, slot: usize, x: f32| {
+        let ship = &mut race.core.sim.world.ships[slot];
+        ship.physics.body.position = Vec3::new(x, 0.0, 0.0);
+        ship.physics.body.orientation = oag_core::math::Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2);
+        ship.standing.progress = Some(x);
+    };
+    place(&mut race, 0, 100.0);
+    place(&mut race, 1, 60.0);
+    place(&mut race, 2, 140.0);
+    assert!(race.rear_markers_for(0).is_empty(), "looking forward");
+    race.set_look_back(true);
+    let markers = race.rear_markers_for(0);
+    let slots: Vec<usize> = markers.iter().map(|marker| marker.slot).collect();
+    assert!(slots.contains(&1), "{slots:?}");
+    assert!(!slots.contains(&2), "{slots:?}");
+}

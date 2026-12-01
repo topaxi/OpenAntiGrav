@@ -888,8 +888,8 @@ impl Race {
                 viewpoints: Default::default(),
                 internal_params: internal,
                 backward_params: backward,
-                look_back: false,
-                look_back_cuts: 0,
+                look_back: [false; oag_gameplay::MAX_SHIPS],
+                look_back_cuts: [0; oag_gameplay::MAX_SHIPS],
                 // The default rather than the settings file's value, for the reason
                 // `set_boost_fov_kick` gives: a display preference must not be in front of a caller
                 // with no screen. `set_camera_view` is what applies the player's.
