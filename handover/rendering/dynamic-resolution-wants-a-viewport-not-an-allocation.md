@@ -53,11 +53,6 @@ are closed.
   pass and both blurs draw at a fixed 240x136. The fourth pass, `bloom composite` in
   `crates/post/src/bloom.rs`, targets the scene view at `viewport` and does fall with the render extent.
   Whether it is material is unmeasured.
-- **FSR 3.1 will want a moving jitter phase count.** `jitter::PHASES` is a
-  fixed sixteen, deliberately: deriving it from the presentation-to-render
-  ratio is the FSR 3.1 port's decision, not this thread's. A moving scale means
-  a moving phase count when that lands, and `oag_post::jitter::PHASES` is the
-  one place it changes.
 - **The scale still steps between two adjacent grid points on a marginal
   load.** `RISE_PATIENCE` took a 4K/144 race from 143 resolution changes a
   minute to 49; the remainder is a closed loop tracking a target the machine
