@@ -688,6 +688,8 @@ impl Race {
             let seat = if steps[seat].is_some() { seat } else { primary };
             if let Some(step) = &steps[seat] {
                 let evaluated = step.evaluated;
+                self.view
+                    .note_seat_tick(&self.core, seat, &evaluated.wall, hits[seat].landed);
                 if let Some(cue) = self.view.shield_up_cue(&self.core, seat) {
                     self.core.sim.cues.push(cue);
                 }
