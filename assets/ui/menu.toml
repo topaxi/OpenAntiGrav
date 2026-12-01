@@ -1804,6 +1804,19 @@ values = ["off", "on"]
 restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
 
 
+# Draws the player's own craft and its chase camera at the tick after the newest one
+# instead of between the last two, which wins back up to one tick (16.7 ms) of the
+# latency the between-ticks draw adds above 60 fps. This project's own: off by
+# default, drawn only (the simulation, replays and net never see it), and a tick that
+# struck the craft is drawn as it is. One-view races only. Applies live. See
+# `docs/rendering/between-ticks.md`, "Drawn past the tick".
+[[page.entry]]
+kind = "choice"
+label = "LOW LATENCY MOTION"
+string_id = "OAG_GRAPHICS_LOW_LATENCY_MOTION"
+setting = "graphics.low_latency_motion"
+values = ["off", "on"]
+
 # `fps` is one line of numbers; `pacing` adds the graph, which is the one that
 # shows uneven frames - an average frame rate is exactly what hides them.
 # `dev` adds a third line of scene counts (draw calls, triangles). Drawn over

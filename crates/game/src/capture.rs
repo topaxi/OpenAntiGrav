@@ -554,6 +554,7 @@ pub fn run(
                 camera_jitter: options.camera_jitter,
                 // The tick exactly, as every capture draws it.
                 draw_alpha: 1.0,
+                extrapolate_local: false,
                 boost_fov_kick: options.settings.graphics.boost_fov_kick,
                 camera_view: options.settings.graphics.camera_view,
                 msaa: render_profile.msaa,

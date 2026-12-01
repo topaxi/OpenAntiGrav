@@ -473,7 +473,7 @@ impl Race {
     /// The alpha to blend by when the latest tick path stepped the world by
     /// exactly one tick, `None` otherwise - a flyby or cosmetic tick holds the
     /// world still, and a reader keyed on [`World::tick`] must hold with it.
-    fn world_alpha(&self) -> Option<f32> {
+    pub(crate) fn world_alpha(&self) -> Option<f32> {
         let poses = &self.view.poses;
         let previous = poses.previous.as_ref()?;
         (poses.alpha < 1.0 && previous.world_tick + 1 == self.core.sim.world.tick)
