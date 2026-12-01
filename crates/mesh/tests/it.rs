@@ -77,6 +77,7 @@ mod msaa_resolve_viewport;
 mod node_anim_pipeline;
 mod omega_crowd_lit_path;
 mod omega_crowd_shadowed_check;
+mod omega_glass_reflect_check;
 mod omega_hull_vertex_colour_ground_truth;
 mod omega_normal_map_ground_truth;
 mod omega_nova_prelit;
