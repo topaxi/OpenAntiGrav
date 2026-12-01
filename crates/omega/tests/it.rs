@@ -11,6 +11,7 @@
 
 mod hd_texture_spelling_ground_truth;
 mod omega_font_scale_ground_truth;
+mod omega_pickup_icon_table_ground_truth;
 mod omega_pkg_source_ground_truth;
 mod omega_title_ground_truth;
 

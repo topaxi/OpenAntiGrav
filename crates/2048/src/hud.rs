@@ -200,6 +200,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     bar_models: None,
     time_ladder_captions: None,
     pickup_icon_uv: Some(PICKUP_ICON_UV),
+    state_widgets_2048: true,
     // See `oag_title::HudArt::shield_drain_widget`.
     shield_drain_widget: Some("ManualShield"),
     // The class name above `ZONE`, off the zone: see [`ZONE_SPEED_CLASSES`].
