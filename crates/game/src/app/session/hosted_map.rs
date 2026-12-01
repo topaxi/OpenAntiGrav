@@ -34,7 +34,7 @@ use super::menus::combine_variant;
 pub(crate) struct ParkedMap {
     frontend: Box<Frontend>,
     /// It stood over the campaign screen (Omega's chooser), which is opened under it again.
-    over_screen: bool,
+    pub(super) over_screen: bool,
 }
 
 impl Session {

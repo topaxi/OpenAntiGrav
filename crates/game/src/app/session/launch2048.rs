@@ -15,6 +15,7 @@ use crate::boot;
 use oag_ui::frontend::Launch;
 
 use crate::app::run_context::Origin;
+use crate::app::stage::Stage;
 
 use super::Session;
 use super::menus::combine_variant;
@@ -40,10 +41,12 @@ impl Session {
                 if let Err(e) = self.launch_race() {
                     log::error!("cannot start the campaign event: {e:#}");
                 }
+                self.return_to_map_if_refused();
             }
             Some(Launch::Cell(name)) => {
                 self.keep_event_cursor(&name);
                 self.launch_tier_cell(&name);
+                self.return_to_map_if_refused();
             }
             // Walked into rather than jumped to, so BACK from either page
             // lands on the menu root the way it does from the root's own
@@ -76,6 +79,22 @@ impl Session {
             run.campaign_add_on = None;
             run.origin = Some(Origin::CampaignMap);
         }
+    }
+
+    /// A launch off the map that was refused before any load started leaves the menus on
+    /// screen: the map comes back on the event or cell that was chosen
+    /// (`docs/ui/endrace-2048.md`, "Back to the campaign map").
+    fn return_to_map_if_refused(&mut self) {
+        if !matches!(self.stack.top(), Stage::Menu(_) | Stage::Screen(_)) {
+            return;
+        }
+        self.end_run();
+        // A campaign screen the launch left standing (Omega's chooser) is not opened again.
+        let chooser_stands = self.stack.campaign_mut().is_some();
+        if let Some(parked) = &mut self.parked_map {
+            parked.over_screen &= !chooser_stands;
+        }
+        self.show_campaign_map();
     }
 
     fn push_page(&mut self, id: &str) {
