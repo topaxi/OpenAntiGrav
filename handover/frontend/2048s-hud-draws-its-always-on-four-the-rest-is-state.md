@@ -47,7 +47,7 @@ PSP's grid, twice the size, right-hand column off screen.
   `Radar`/`PlayerDot` always on since 2026-11-16, `docs/ghidra/functions/ps4-omega-eu/hud-radar.md`; `RadarDot*` drawn since 2026-11-19 by `oag_hud::radar`) and the
   key-shaped icon left of the speed bar (matched as `PilotAssist`, see below); `TOTAL` ~~reads
   `0.00.00` in the original and `0.00.0` in ours~~ is hundredths since 2026-10-29 (`HudArt::total_time_hundredths`, formatter
-  `FUN_8106f784`, `2048-hud.md`). The `XP` value is drawn since 2026-11-13 (`Readout::race_xp`, a plain integer, `race-hud-selection.md`); the `+N` `AwardXP` popup is not.
+  `FUN_8106f784`, `2048-hud.md`). The `XP` value is drawn since 2026-11-13 (`Readout::race_xp`, a plain integer, `race-hud-selection.md`); the `+N` `AwardXP` line is drawn since 2026-12-01 (`oag_hud::xp_popup`).
 - **2048's Cannon rounds line is written by the game and held back here (`cannon-ammo-hud`,
   2026-10-26).** `FUN_811b1ee2` prints the Cannon's rounds (`"%d"` of `pickup+0x154`) and a running
   Autopilot's seconds (`"%1.2f"`) into the `SubWeapon` text every frame, as Pulse, Pure, HD and

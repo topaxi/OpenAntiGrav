@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-11-30
-summary: "2048 XP: tally pays 46 of 78 awards (completion on improvement); Omega's XP dispatch and rank UI open"
+updated: 2026-12-01
+summary: "2048 XP: tally pays 49 of 78 awards, in-race +N line drawn; Omega's XP dispatch and rank UI open"
 ---
 
 # 2048 profile XP and rank
@@ -56,6 +56,9 @@ the query the campaign map calls.
   Open: Omega's front end cannot launch an event (its 2048 map `Campaign2048_Definition.xml` is
   unread, `RACE CAMPAIGN` stays on the chooser), so no Omega map gates a hidden event by rank and
   only `--event` reaches this path.
+- **In-race `+N` line** (landed): `oag_hud::xp_popup`, and `XP` prints the tally as of the last
+  line to arrive (`docs/ghidra/functions/vita-2048-eu-v104/race-hud-selection.md`, "The `+N`
+  line"). The end point's height (`RaceXP`'s own virtual `+0x54`) is not decompiled (70).
 - **In-race awards** (`oag_raceplay::xp_tally`): kills, zone / perfect zone, Hit Zone N, held 1st,
   the race-end awards and now Perfect lap (5), Weapon pad (8), Boost start (11), Hit with
   Rocket/Missile/Plasma/Cannon/Mine/Quake/Bomb (12-18), Taken 1st-3rd (21-23), Shielded against the
@@ -63,25 +66,28 @@ the query the campaign map calls.
   Hit with Leach Beam (19) and Shielded against Leach Beam (39) are unwired (the link drains every
   tick; whether the original pays per tick is unread); Quake's shield award (37) cannot fire (a wave
   meeting a shield reports nothing); Light Barrier (20, 40) is not a weapon this engine has; 45-47 need
-  split checkpoints (three a lap, positions unread). The table on `xp-award.md` ("In-race awards")
-  has every row. Unread: the gate `FUN_8100d2a6`'s mode ids (`DAT_8153fd24 == 2`,
+  split checkpoints (three a lap, positions unread). Barrel roll (4), speed pad (7) and air time
+  (58) pay since 2026-12-01 (`xp-award.md`, "Barrel roll, speed pad and air time"). The table on
+  `xp-award.md` ("In-race awards") has every row. Unread: the gate `FUN_8100d2a6`'s mode ids (`DAT_8153fd24 == 2`,
   `DAT_8151d438`); whether `GameMode`'s vfunc `+0x80` (XP enabled) is true for every campaign event;
   whether our `zone_dirty` is the original's `0x60a4 & 0x1000000`; the elimination test for held 1st
   is our column, not `IsEliminatorFamily`; whether the lap's damage flag is a health drop in every
   case (ours) and where in the tick the original orders the lap test against damage.
 - **Omega**: the in-race feeds hang off the shared simulation, so an Omega `--event` race pays them
-  (ported; only award 8 was checked against Omega's own call sites). Omega's map and rank UI stay open.
+  (ported; awards 4, 7, 8 and 58 were checked against Omega's own call sites). Omega's map and rank UI stay open.
 
 ## Next Steps
 
 
 1. In-race awards still unwired (address and recipe on `xp-award.md`): N seconds ahead (45-47)
    needs split checkpoints (positions unread: read `Race_RecordSplit`'s split table first); Leach
-   Beam hit and shield (19, 39) once the per-tick question is read; barrel roll (4), speed pad (7,
-   `+0x6128`), air time (58), Successful Turbo (71), cannon clip (72), three rockets (73), evades
-   (74-76), mine and bomb destroyed (63-64), no wreck for the entire event (62). Never paid in v1.04,
-   do not wire: 59-61, 65-70, 77. Trophies at rank 25 and 50: this engine has no trophy mechanism.
-2b. The in-race `AwardXP` `+N` popup (HUD, `Hud_UpdateXpLines`), and the two readouts above once a host screen is found.
+   Beam hit and shield (19, 39) once the per-tick question is read; Successful Turbo (71: read the
+   weapon table loader to name `+0xfc`), cannon clip (72) and three rockets (73: read
+   `FUN_811b2ab4`'s count and the `+0xa8`, `+0x4a0` fields), evades (74-76), mine and bomb destroyed
+   (63-64: follow each site back to its first compare), no wreck for the entire event (62: the `+4`
+   field of the results record in `FUN_8100bfba`). Never paid in v1.04, do not wire: 59-61, 65-70,
+   77. Trophies at rank 25 and 50: this engine has no trophy mechanism.
+2b. The two readouts above, once a host screen is found.
 2. Omega: read the map `Campaign2048_Definition.xml` (`FE3DCanvas`/`linkedevent`) into the campaign
    map, launch its events through `load_event`, and call `Store::rank_reveals` against Omega's ranks;
    separately, xref the rank-table global the loader fills to find which Results block pays XP.

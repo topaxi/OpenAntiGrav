@@ -114,17 +114,20 @@ fn a_moa_therma_board_is_a_front_and_a_back_copy_and_one_faces_the_camera() {
 }
 
 /// The title's rule decides: Pulse's circuits cull per batch on both of its discs (the PSP
-/// measured, the PS2 carried), and Pure's, which nothing here measured, stay two-sided.
+/// measured, the PS2 carried), and Pure's, which nothing here measured, stay two-sided. Pure's
+/// circuit here is Blue Ridge: Vineta K's open sea is culled on its own reading
+/// (`enhanced_water_ground_truth`).
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn a_circuit_culls_per_batch_where_its_titles_rule_says_so() {
-    for (name, expected) in [
-        ("data/images/pulse-psp-usa.chd", true),
-        ("data/images/pulse-ps2-eu.chd", true),
-        ("data/images/pure-psp-usa.chd", false),
+    let blue_ridge = r"Data\Environments\07_Blue_Ridge\track.vex";
+    for (name, track, expected) in [
+        ("data/images/pulse-psp-usa.chd", None, true),
+        ("data/images/pulse-ps2-eu.chd", None, true),
+        ("data/images/pure-psp-usa.chd", Some(blue_ridge), false),
     ] {
         let Some(path) = image(name) else { continue };
-        let loaded = load(&path, None);
+        let loaded = load(&path, track);
         assert_eq!(loaded.track_model.per_batch_cull, expected, "{name}");
         let culled = loaded.track_model.draws.iter().filter(|d| d.culled).count();
         assert!(

@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [pure, pulse]
-updated: 2026-11-30
+updated: 2026-12-01
 summary: "Pure render: Sinucit adverts and strip, HUD, scenery detail, and the open sea's grain, reflections and weed open"
 difficulty: medium (30)
 ---
@@ -126,8 +126,15 @@ Ranked by what a player notices: hull and plume, then effects, then track and li
       underside sheets that the original never shows from outside rows 7 to 24. The sea covers them in
       the frame checked (the maintainer's tick 1017 shot); elsewhere they can still show. Photo mode's
       visibility was left as it is on purpose.
-    - From below, the sea is not measured (no view of it from underneath was recorded or found on
-      an autopilot lap); ours culls by the batch's flag.
+    - ~~From below, the sea is not measured~~ measured 2026-12-01 (`water-from-below`): the original
+      has culling on at Vineta K's `sea` (inherited from the draw before; confidence 65, no frame from under it taken) and ours now culls it; the underwater fog
+      landed ([`water.md`](../../docs/rendering/water.md), "Pure: from below"). Left: batch bit
+      `0x01` (fog off, 93 Vineta K batches) is not honoured, so those take the circuit's fog
+      ([`underwater-fog.md`](../../docs/ghidra/functions/psp-pure-usa/underwater-fog.md)). Also
+      left: the caustic pass of a mesh without `+0x0c & 8` has fog off in the original, where ours
+      fades it to black ([`caustic-pass.md`](../../docs/ghidra/functions/psp-pure-usa/caustic-pass.md));
+      and `psp-pure-pair.py` has no mid-lap Time Trial mode, and ours' Close rig does not frame a
+      craft resting mid-lap as the original does, so there is no tunnel pair on the compare page.
     - Sinucit and Sebenco Climb carry one `blob` node each and no `sea`; what draws it is unread.
     - A track file carries no sea, so an exported Pure circuit has none (the export says so).
     - The sheet under the sea on item 5's "Material colour of an uncoloured draw" and "Vineta's second

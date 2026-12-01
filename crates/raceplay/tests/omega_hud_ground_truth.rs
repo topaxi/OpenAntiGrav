@@ -653,6 +653,7 @@ fn a_2048_era_circuit_draws_2048s_hud_and_an_hd_era_one_keeps_hds() {
         "the set is authored for 960x544"
     );
     assert!(lineage.hud.art.total_time_hundredths && lineage.hud.art.shield_percent);
+    a_held_pickup_draws_its_disc_in_the_slot(&lineage);
     // The build without a view (`oag-server`) must lock on in the grid the client does.
     let without_view = |track: &str| {
         oag_raceplay::Sighting::without_view(oag_disc::Platform::Ps4, oag_omega::TITLE, track)
@@ -670,6 +671,83 @@ fn a_2048_era_circuit_draws_2048s_hud_and_an_hd_era_one_keeps_hds() {
         hd.hud.space,
         oag_display::space::Space::of(oag_disc::Platform::Ps4)
     );
+}
+
+/// **Every weapon held in Omega's 2048 mode draws its own disc of `HUD_2048.gnf`** in
+/// `PickupBgFrame`'s slot, at the widget's authored size: during the grant's pop, in the slot, and
+/// at no size taken from the (twice as large) source rect. Dropping `pickup_icon_uv` from
+/// `ART_2048`, sizing the quad from the UV, or any rect off its disc fails this.
+fn a_held_pickup_draws_its_disc_in_the_slot(loaded: &oag_raceplay::Loaded) {
+    use oag_tables::weapons::Weapon;
+    let context = loaded.hud.context().expect("the layout parses");
+    let layout = context.layout;
+    let icon = layout.sprite("PickupIcon").expect("PickupIcon");
+    let frame = layout.sprite("PickupBgFrame").expect("PickupBgFrame");
+    let placed = context.sheet.get(&icon.src).expect("the atlas is loaded");
+    assert_eq!((placed.width, placed.height), (2048, 1024), "HUD_2048.gnf");
+    let blank = oag_hud::draw_list(&context, &oag_hud::Readout::blank());
+    let table = oag_omega::hud::PICKUP_ICON_UV_2048;
+    assert_eq!(
+        [icon.uv[2], icon.uv[3]],
+        [170.0, 172.0],
+        "the layout authors a rect of the doubled size"
+    );
+    let mut seen = BTreeSet::new();
+    for weapon in Weapon::ALL {
+        let Some(uv) = table[weapon.index()] else {
+            continue;
+        };
+        let readout = oag_hud::Readout {
+            pickup: Some(weapon),
+            pickup_fly: Some(f32::MAX),
+            pickup_pop: Some([1.0, 1.0]),
+            ..oag_hud::Readout::blank()
+        };
+        let drawn = oag_hud::draw_list(&context, &readout);
+        let want = placed.sheet_rect(uv.map(f32::from));
+        let rect = drawn
+            .sprites
+            .iter()
+            .filter(|draw| !blank.sprites.contains(draw))
+            .find_map(|draw| match draw {
+                oag_ui::frontend::Draw::Sprite { rect, uv, .. } if *uv == want => Some(*rect),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{weapon:?}: no draw of {uv:?}"));
+        assert_eq!(
+            [rect[2], rect[3]],
+            [icon.rect[2], icon.rect[3]],
+            "{weapon:?}"
+        );
+        let centre = [rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5];
+        let slot = [
+            frame.rect[0] + frame.rect[2] * 0.5 + 2.0,
+            frame.rect[1] + frame.rect[3] * 0.5,
+        ];
+        assert!(
+            (centre[0] - slot[0]).abs() < 1e-3 && (centre[1] - slot[1]).abs() < 1e-3,
+            "{weapon:?}: {centre:?} against {slot:?}"
+        );
+        // The rect is a disc of the atlas: opaque in the middle, clear in the corners and
+        // about pi/4 covered.
+        let [u, v, w, h] = uv.map(u32::from);
+        let alpha = |x: u32, y: u32| {
+            let at = ((placed.y + v + y) * context.sheet.width + placed.x + u + x) * 4 + 3;
+            context.sheet.rgba[at as usize]
+        };
+        assert!(alpha(w / 2, h / 8) > 128, "{weapon:?}: clear above centre");
+        for (x, y) in [(2, 2), (w - 3, 2), (2, h - 3), (w - 3, h - 3)] {
+            assert!(alpha(x, y) < 32, "{weapon:?}: opaque corner ({x}, {y})");
+        }
+        let opaque = (0..h)
+            .flat_map(|y| (0..w).map(move |x| (x, y)))
+            .filter(|(x, y)| alpha(*x, *y) > 128)
+            .count();
+        let share = opaque as f32 / (w * h) as f32;
+        assert!((0.72..0.82).contains(&share), "{weapon:?}: {share}");
+        assert!(seen.insert(uv), "{weapon:?} shares another weapon's rect");
+    }
+    assert_eq!(seen.len(), 11, "every weapon 2048 grants");
 }
 
 /// **The race the Race Box starts on a 2048-era circuit runs 2048's lap counts**: the original

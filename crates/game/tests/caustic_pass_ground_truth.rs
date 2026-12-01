@@ -24,6 +24,13 @@
 //! The same three captures over Vineta K's open sea, the `sea` node (`vex_sea`), where `off`
 //! holds the sea still instead (`docs/rendering/water.md`, "Pure: the `sea` node").
 //!
+//! With the eye just under the open sea and nothing between, every WATER value shows the sky:
+//! the original has back-face culling on at the sea (`docs/rendering/water.md`, "Pure: from
+//! below").
+//!
+//! Inside Vineta K's glass tunnel the flagged meshes take the navy underwater fog
+//! (`docs/rendering/water.md`, "Pure: the underwater fog").
+//!
 //! Dropping any link (the title's rule, the loader's frames, the scene's drawable, the
 //! recording) makes `original` the same bytes as `off`.
 
@@ -37,6 +44,15 @@ const OVER_THE_SEABED: &str = "--camera-pose=-747,-95,330,0,-0.8,0.6,0,0.6,0.8";
 /// Over open water, nothing but `sea_1Shape` below, whose section the grid's row names.
 const OVER_THE_OPEN_SEA: &str = "--camera-pose=900,80,600,0,-0.8,0.6,0,0.6,0.8";
 const OVER_THE_FLOOR: &str = "--camera-pose=-37,80,-640,0,-0.8,0.6,0,0.6,0.8";
+/// A quarter unit under the open sea (`y` -49.56) and above the sheet below it, looking 12
+/// degrees up.
+const JUST_UNDER_THE_SEA: [&str; 1] =
+    ["--camera-pose=900,-49.8,600,0.9781,0.2079,0,-0.2079,0.9781,0"];
+/// Looking along the tunnel at section 9: the far ceiling fills the top left.
+const IN_THE_TUNNEL: [&str; 2] = [
+    "--pose=-838.15,-148.47,202.33",
+    "--camera-pose=-838.767,-145.109,209.700,0.5537,-0.0500,0.8312,-0.0265,0.9987,-0.0425",
+];
 
 /// A settings directory whose `profile` says `water`.
 fn config(scratch: &Path, profile: &str, water: &str) -> PathBuf {
@@ -52,9 +68,20 @@ fn config(scratch: &Path, profile: &str, water: &str) -> PathBuf {
 
 /// One headless capture of `track` under `pose` on a disc whose settings profile is `profile`.
 fn capture(
-    (image, profile): (&Path, &str),
+    disc: (&Path, &str),
     scratch: &Path,
     (track, pose): (&str, &str),
+    at: (&str, &str),
+) -> Vec<u8> {
+    capture_with(disc, scratch, track, &[pose], at)
+}
+
+/// [`capture`] with any number of camera arguments.
+fn capture_with(
+    (image, profile): (&Path, &str),
+    scratch: &Path,
+    track: &str,
+    pose: &[&str],
     (water, clock): (&str, &str),
 ) -> Vec<u8> {
     let out = scratch.join(format!("caustic-{water}-{clock}.png"));
@@ -78,7 +105,8 @@ fn capture(
         ])
         .args(["--screen-filter", "off", "--anisotropy", "off"])
         .args(["--track", track, "--ticks", "3", "--camera-fov", "70"])
-        .args(["--anim-seconds", clock, pose])
+        .args(["--anim-seconds", clock])
+        .args(pose)
         .arg("--screenshot")
         .arg(&out)
         .env("XDG_CONFIG_HOME", config(scratch, profile, water))
@@ -127,4 +155,61 @@ fn vineta_ks_seabed_caustics_and_open_sea_draw_and_follow_the_clock() {
     check_pass(disc, &scratch, (VINETA, OVER_THE_SEABED));
     let scratch = oag_testdata::scratch::dir("open-sea");
     check_pass(disc, &scratch, (VINETA, OVER_THE_OPEN_SEA));
+}
+
+#[test]
+#[ignore = "needs the Pure PSP EU disc image in data/images/ and a GPU adapter"]
+fn vineta_ks_open_sea_is_not_drawn_from_below() {
+    let Some(image) = oag_testdata::image("data/images/pure-psp-eu.chd") else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir("under-the-sea");
+    let disc = (image.as_path(), "Wipeout Pure (PSP)");
+    let mut pose = JUST_UNDER_THE_SEA.to_vec();
+    pose.push("--no-hud");
+    // The band above the horizon: the sky is bright (212), a drawn sea darker (133).
+    for water in ["original", "off", "enhanced"] {
+        let frame = capture_with(disc, &scratch, VINETA, &pose, (water, "1.01"));
+        let green = mean_green(&frame, [230, 138, 240, 30]);
+        assert!(
+            green > 175.0,
+            "{water}: the sea is culled from below: {green}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the Pure PSP EU disc image in data/images/ and a GPU adapter"]
+fn vineta_ks_tunnel_takes_the_underwater_fog() {
+    let Some(image) = oag_testdata::image("data/images/pure-psp-eu.chd") else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir("tunnel");
+    let disc = (image.as_path(), "Wipeout Pure (PSP)");
+    check_tunnel_fog(disc, &scratch);
+}
+
+/// The mean green of `(x, y, width, height)` of a 480x272 screenshot, hidden HUD.
+fn mean_green(png: &[u8], [x, y, width, height]: [u32; 4]) -> f32 {
+    let image = oag_texture::replacer::decode_png(png).expect("the screenshot decodes");
+    assert_eq!((image.width, image.height), (480, 272));
+    let mut sum = 0u64;
+    for row in y..y + height {
+        for column in x..x + width {
+            sum += u64::from(image.rgba[((row * image.width + column) * 4 + 1) as usize]);
+        }
+    }
+    sum as f32 / (width * height) as f32
+}
+
+/// The far tunnel ceiling is navy (a green of 31 against 135 without the second fog).
+fn check_tunnel_fog(disc: (&Path, &str), scratch: &Path) {
+    let mut pose = IN_THE_TUNNEL.to_vec();
+    pose.push("--no-hud");
+    let frame = capture_with(disc, scratch, VINETA, &pose, ("original", "1.01"));
+    let green = mean_green(&frame, [10, 10, 120, 50]);
+    assert!(
+        green < 70.0,
+        "the far ceiling takes the underwater fog: {green}"
+    );
 }

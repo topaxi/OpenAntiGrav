@@ -55,8 +55,13 @@ animated node) are left out, as on Pulse. Test:
 
 - **85** that Pure's pass is Pulse's law: four functions with the same call sequence and the same
   constants, one flagged circuit, the frame table the same sixteen names.
-- **70** on the picture (a decompile and the census, no PPSSPP GE list of Vineta's seabed taken):
-  the look of ours is Pulse's law applied; a recorded list is the check that would raise it.
+- **70** on the picture: the look of ours is Pulse's law applied. GE lists of Vineta K taken
+  2026-12-01 show the passes drawn, with the second fog's range and a black colour on flagged
+  meshes ([underwater-fog.md](underwater-fog.md)); the texture matrix and the tint were not
+  read off them.
+- **The pass's fog is the node's own**: `Mesh_SetCausticNodeState` takes the second fog in black
+  where `byte[mesh+0x0c] & 8`, else turns fog off. Ours fades the pass of the other meshes to
+  black with the circuit's fog instead (open).
 
 ## 2048 and Omega
 

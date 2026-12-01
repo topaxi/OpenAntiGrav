@@ -33,8 +33,8 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     let node = node_anims.transform[in.xform];
     let placed = node * vec4<f32>(in.position, 1.0);
     var world = uniforms.model * placed;
-    // The Quake wave lifts the surfaces whose material ships a `StaticQuake`
-    // vertex program (`GpuVertex::quake`); the identity with no wave in flight.
+    // The Quake wave lifts the surfaces the loader marks (`GpuVertex::quake`);
+    // the identity with no wave in flight.
     if in.quake > 0.5 {
         world = vec4<f32>(quake_lifted(world.xyz), world.w);
     }

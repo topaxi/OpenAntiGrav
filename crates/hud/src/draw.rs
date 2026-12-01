@@ -254,6 +254,7 @@ pub(super) fn text_for(
         // The value: `"%d"` of the event's running tally (`Hud_UpdateXpLines`, `0x8119451c`,
         // `race-hud-selection.md`). No tally armed draws nothing, as the authored empty string did.
         "RaceXP" => readout.race_xp.map(|xp| xp.to_string()),
+        "AwardXP" => super::xp_popup::text(readout, strings),
         // **Drawn nothing, on any race this engine runs.** `ObjectiveParent` (the
         // `OBJECTIVE` caption and the three `ObjectiveName` rows under it) is shown
         // only for an event whose `m_options & 4` is set and which authors a pass
@@ -1235,7 +1236,8 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
         // gets: the player's larger. Everything downstream reads `label`.
         let scaled;
         let factor = super::score_over::scale(cx.layout, readout, label)
-            .or_else(|| super::kill_tags::scale(readout, &label.name));
+            .or_else(|| super::kill_tags::scale(readout, &label.name))
+            .or_else(|| super::xp_popup::scale(readout, &label.name));
         let label = match factor {
             Some(factor) => {
                 scaled = Label {
@@ -1269,7 +1271,8 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
             // The row's `y` is a **top** edge - every `ZonePlus1`-`ZonePlus10`
             // is `vertalign="top"` - and this label rides that line directly,
             // so it takes it unconverted rather than through `top_edge`.
-            y: placed.map_or_else(|| top_edge(label, line_height), |(_, text)| text[1]),
+            y: placed.map_or_else(|| top_edge(label, line_height), |(_, text)| text[1])
+                - super::xp_popup::rise(readout, &label.name),
             scale: label.scale,
             color: super::score_over::colour(cx.layout, readout, &label.name)
                 .or_else(|| super::messages::colour(readout, &label.name))

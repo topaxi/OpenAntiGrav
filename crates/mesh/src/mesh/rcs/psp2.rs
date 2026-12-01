@@ -60,6 +60,7 @@ mod normal_map;
 mod panel_map;
 mod picture_memo;
 pub mod placement;
+mod quake_lift;
 pub mod refraction;
 pub mod refraction_only;
 mod report;
@@ -394,6 +395,7 @@ fn build_scanned(
     let glass = refraction::plan(&decoded.materials, &mut glow.emissive, &mut report);
     // Materials whose vertex programs write `1 - v` into the diffuse coordinate.
     let uv_flip = uv_flip::plan(&decoded, ps4, &mut *textures, &mut report);
+    let wave = quake_lift::plan(&decoded, ps4, &mut *textures, &mut report);
     // A PS4 submesh with a tangent reads a normal map, bound third.
     let mut normals = normal_map::plan(&decoded, ps4, &twin, &mut *textures, &mut report);
     // Omega's `RT_snow1` binds its drift normal third and two detail normals after it.
@@ -542,10 +544,8 @@ fn build_scanned(
         } else {
             role
         };
-        let on_track = submesh
-            .mesh
-            .and_then(|m| decoded.scene.meshes.get(m))
-            .is_some_and(|m| is_track_shape(&m.name));
+        let shape = submesh.mesh.and_then(|m| decoded.scene.meshes.get(m));
+        let on_track = shape.is_some_and(|m| is_track_shape(&m.name));
         report.track_shape_submeshes += usize::from(on_track && !place.hidden);
         let role = if on_track {
             role | crate::mesh::slots::ZONE_TRACK
@@ -826,7 +826,7 @@ fn build_scanned(
                 _ => colour,
             };
             model.vertices.push(GpuVertex {
-                quake: 0.0,
+                quake: wave.flag(submesh.material, shape.map(|m| m.name.as_str())),
                 position,
                 normal,
                 colour,
