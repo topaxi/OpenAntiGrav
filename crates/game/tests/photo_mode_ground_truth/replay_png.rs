@@ -192,3 +192,30 @@ fn a_pure_photo_of_the_sheared_view_opens_photo_mode_on_its_camera() {
     };
     a_photo_reopens(&image, "pure", true);
 }
+
+/// HD adapts its exposure over the frames it draws, and a headless drive draws almost none: the
+/// shot and its redraw are the same picture only because a still shot's exposure is its own.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn an_hd_photo_is_drawn_again_at_the_exposure_it_was_saved_with() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let shots = oag_testdata::scratch::dir("photo-exposure-take-shots");
+    let take = drive_unmodded(
+        &image,
+        "exposure-take",
+        &format!("{TO_THE_RACE} {THREE_PHOTOS}"),
+        &shots,
+        &[],
+    );
+    assert!(take.status.success(), "{}", take.stderr);
+    for (at, photo) in the_photos(&take).iter().enumerate() {
+        let out = take.dir.join(format!("exposure-{at}.png"));
+        let (stdout, redrawn) = from_png(GAME, &image, &take, photo, &out, &[]);
+        assert!(stdout.contains("MATCH"), "{stdout}");
+        let differing = apart(photo, &redrawn);
+        println!("hd photo {at}: {differing} pixels apart from --from-png");
+        assert!(differing < MOST_APART, "photo {at}: {differing}");
+    }
+}

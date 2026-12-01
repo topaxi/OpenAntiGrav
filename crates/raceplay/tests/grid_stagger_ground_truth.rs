@@ -336,3 +336,40 @@ fn player_departures() {
         }
     }
 }
+
+/// A Tournament's later leg loaded off the disc: the loader carries
+/// [`race::Options::tournament_grid`] to the grid, and each craft stands where the craft
+/// whose row it took stands in slot order.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_loaded_tournament_leg_grids_in_the_order_asked() {
+    let Some(image) = image() else {
+        return;
+    };
+    let places = |tournament_grid: Vec<u8>| -> Vec<Vec3> {
+        let loaded = race::load(&race::Options {
+            source: image.display().to_string(),
+            class: "Venom".to_string(),
+            mode: oag_race::Mode::Tournament,
+            tournament_grid,
+            ..race::Options::default()
+        })
+        .expect("the default circuit loads");
+        let race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+        race.core
+            .sim
+            .world
+            .ships
+            .iter()
+            .take(usize::from(race.core.sim.world.ship_count))
+            .map(|ship| ship.physics.body.position)
+            .collect()
+    };
+    let slot_order = places(Vec::new());
+    let reversed = places(vec![7, 6, 5, 4, 3, 2, 1]);
+    assert_eq!(slot_order.len(), 8);
+    assert_eq!(reversed[0], slot_order[0], "the person does not move");
+    for slot in 1..8 {
+        assert_eq!(reversed[slot], slot_order[8 - slot], "slot {slot}");
+    }
+}

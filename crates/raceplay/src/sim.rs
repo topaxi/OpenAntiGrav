@@ -107,9 +107,12 @@ pub struct RaceSim {
     pub(super) original_ai: Option<Box<super::original_ai::OriginalAi>>,
     /// The race seed, for the original field's own generator.
     pub(super) race_seed: u64,
-    /// How many people the grid was laid out for ([`SimSetup::people`](super::SimSetup::people)):
-    /// the rows `rank_from_back` gave the craft, which the original field's grid positions follow.
+    /// How many people the grid was laid out for ([`SimSetup::people`](super::SimSetup::people)).
+    #[cfg_attr(not(feature = "view"), allow(dead_code))]
     pub(super) people: u8,
+    /// Each craft's rank from the back of the grid (`spawn::grid_ranks`), which the original
+    /// field's grid positions follow.
+    pub(super) grid_ranks: [usize; oag_gameplay::MAX_SHIPS],
     pub(super) collision: Arc<CollisionWorld>,
     pub(super) spline: Arc<Spline>,
     /// The authored racing line, as the opponents' drivers want it.

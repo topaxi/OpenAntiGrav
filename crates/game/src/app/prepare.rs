@@ -290,6 +290,7 @@ impl Pending {
             trail_sparks: self.cli.race_debug.trail_sparks,
             seed: self.cli.seed(),
             roster_seed: None,
+            tournament_grid: Vec::new(),
             pose: self.pose,
             field: self.field.iter().map(|craft| craft.pose).collect(),
             hud: self.hud_state.clone(),

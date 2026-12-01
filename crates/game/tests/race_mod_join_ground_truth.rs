@@ -270,7 +270,7 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
         &oag_testdata::scratch::dir("race-mod-join-replay-none"),
         true,
     )
-    .replay_layering(&read.header.race_mods, true)
+    .replay_layering(&read.header.race_mods, &read.header.active_mods, true)
     .expect_err("a watcher without the mod is refused");
     assert!(absent.to_string().contains("(oag.rebalance)"), "{absent}");
 
@@ -299,7 +299,11 @@ fn resimulate(
     if let Some(watcher) = watcher {
         options.race_layering = Some(
             watcher
-                .replay_layering(&replay.header.race_mods, options.network)
+                .replay_layering(
+                    &replay.header.race_mods,
+                    &replay.header.active_mods,
+                    options.network,
+                )
                 .expect("the watcher has the mods"),
         );
     }

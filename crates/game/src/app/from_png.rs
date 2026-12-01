@@ -203,7 +203,7 @@ pub(crate) fn prepare(
     if meta.shot.width > 0 && meta.shot.height > 0 {
         cli.capture.size = format!("{}x{}", meta.shot.width, meta.shot.height);
     }
-    if let Some(camera) = &meta.camera {
+    if let Some(camera) = meta.camera.as_ref().and_then(shot_meta::Camera::imposed) {
         let [ex, ey, ez] = camera.eye;
         let [fx, fy, fz] = camera.forward;
         let [ux, uy, uz] = camera.up;
@@ -447,6 +447,18 @@ mod tests {
             assert!(line.is_some_and(|line| line.contains(said)), "{said}");
         }
         assert_eq!(blurred_of(&meta("photo mode", None)), (None, None));
+    }
+
+    #[test]
+    fn only_a_camera_somebody_imposed_is_imposed_on_the_redraw() {
+        let camera = |lens: &str| shot_meta::Camera {
+            lens: lens.to_string(),
+            ..shot_meta::Camera::default()
+        };
+        assert!(camera(shot_meta::RACE_LENS).imposed().is_none());
+        for lens in ["pose", "chase", "free"] {
+            assert!(camera(lens).imposed().is_some(), "{lens}");
+        }
     }
 
     #[test]

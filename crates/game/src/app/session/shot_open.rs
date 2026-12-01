@@ -64,7 +64,8 @@ pub(crate) struct PhotoShot {
 impl PhotoShot {
     /// `meta`'s photo, or `None` for a shot with no camera, or one that is not a camera.
     fn of(meta: &shot_meta::Meta) -> Option<Self> {
-        let pose = crate::app::pose::camera_of_shot(meta.camera.as_ref()?)
+        let camera = meta.camera.as_ref()?.imposed()?;
+        let pose = crate::app::pose::camera_of_shot(camera)
             .map_err(|why| log::warn!("shot: its [camera] is not used: {why:#}"))
             .ok()?;
         Some(Self {

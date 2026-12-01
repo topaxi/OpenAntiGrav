@@ -51,53 +51,79 @@ impl Session {
         let Some(run) = self.run.as_mut() else {
             return;
         };
-        let Some(progress) = run.tournament.as_mut() else {
-            warn!("ER_NEXT_RACE pressed with no tournament in progress - ignoring");
-            return;
-        };
-        if !progress.advance() {
-            warn!("ER_NEXT_RACE pressed on a tournament's own last leg - ignoring");
-            return;
-        }
-        let Some(track) = progress.current_track().map(str::to_string) else {
-            warn!("the next leg names no track - cannot continue the tournament");
-            return;
-        };
-        if !set_next_leg(run, track) {
+        if !set_next_leg(run) {
             return;
         }
         self.finish_launch();
     }
 }
 
-/// The finished leg's run made the next leg's: its circuit, and the field the finished leg
+/// Advances the finished leg's run to the next leg: its circuit, the field the finished leg
 /// drew, so every leg races leg 1's opponents on the same slots and the standings stay with
-/// their teams (`docs/ghidra/functions/psp-pulse-usa/grid.md`, "A Tournament keeps its field").
-/// `false` for a run with no options to relaunch.
-fn set_next_leg(run: &mut RunContext, track: String) -> bool {
+/// their teams, and the standings' own grid order
+/// (`docs/ghidra/functions/psp-pulse-usa/grid.md`, "A Tournament keeps its field").
+/// `false`, with the reason logged, for a run with no leg to relaunch.
+fn set_next_leg(run: &mut RunContext) -> bool {
     let field = run.drawn.as_ref().map(DrawnFor::roster_seed);
+    let Some(progress) = run.tournament.as_mut() else {
+        warn!("ER_NEXT_RACE pressed with no tournament in progress - ignoring");
+        return false;
+    };
+    if !progress.advance() {
+        warn!("ER_NEXT_RACE pressed on a tournament's own last leg - ignoring");
+        return false;
+    }
+    let Some(track) = progress.current_track().map(str::to_string) else {
+        warn!("the next leg names no track - cannot continue the tournament");
+        return false;
+    };
     let Some(options) = run.options.as_mut() else {
         return false;
     };
     options.track = Some(track);
     options.roster_seed = field.or(options.roster_seed);
+    options.tournament_grid = progress.grid_order().to_vec();
     true
 }
 
 #[cfg(test)]
 mod tests {
+    use oag_raceplay::scoreboard::{Board, Row};
+    use oag_raceplay::tournament::Progress;
+
     use super::*;
 
     #[test]
-    fn the_next_leg_races_the_field_the_finished_leg_drew() {
+    fn the_next_leg_races_the_field_the_finished_leg_drew_on_its_standings_grid() {
+        let mut progress = Progress::new(vec!["first".to_string(), "next".to_string()]);
+        // Slot 2 won the leg and slot 1 was second; the person was last.
+        progress.record_leg(&Board {
+            rows: [(0, 8), (1, 2), (2, 1)]
+                .into_iter()
+                .map(|(slot, place)| Row {
+                    place,
+                    slot,
+                    laps_completed: 1,
+                    finish_tick: Some(1000),
+                    best_lap_ticks: None,
+                    player: slot == 0,
+                    name: None,
+                    points: None,
+                })
+                .collect(),
+            laps_target: Some(1),
+            tick: 1000,
+        });
         let mut run = RunContext {
             options: Some(oag_raceplay::Options::default()),
             drawn: Some(DrawnFor::of_field(0x1234)),
+            tournament: Some(progress),
             ..RunContext::default()
         };
-        assert!(set_next_leg(&mut run, "next".to_string()));
+        assert!(set_next_leg(&mut run));
         let options = run.options.expect("the run keeps its options");
         assert_eq!(options.track.as_deref(), Some("next"));
         assert_eq!(options.roster_seed, Some(0x1234));
+        assert_eq!(options.tournament_grid, [2, 1, 3, 4, 5, 6, 7]);
     }
 }

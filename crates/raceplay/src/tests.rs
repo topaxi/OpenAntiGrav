@@ -159,6 +159,7 @@ mod sub_weapon;
 mod thrust_chase;
 mod timeline;
 mod title_effects;
+mod tournament_grid;
 mod track_stages;
 mod trail_hits;
 mod trail_length;
@@ -416,6 +417,7 @@ fn setup(handling: Handling) -> SimSetup {
         // capture aids with nothing to say here.
         pose_override: None,
         field_poses: Vec::new(),
+        tournament_grid: Vec::new(),
         // The identity, so every assertion below is about the force law and
         // not about a scale. This is also what a race gets when the
         // engine-wide file is unreadable.

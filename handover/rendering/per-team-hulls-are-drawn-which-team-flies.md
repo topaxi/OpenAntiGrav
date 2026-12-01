@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-11-30
-summary: "Pulse roster: seed is the race seed, DLC case static only, later Tournament legs not re-gridded by points"
+updated: 2026-12-01
+summary: "Pulse roster: seed is the race seed, DLC case static only, Tournament tie order read once"
 categories: [rendering, gameplay]
 ---
 
@@ -19,8 +19,7 @@ categories: [rendering, gameplay]
 - **The roster seed is the race seed**, which no real launch varies, so every `--race` without `--seed` flies the same order. The original reseeds from the wall clock every launch. Varying the seed per launch moves every other seeded draw too, so it is a session decision.
 - **The DLC case is static only**: with four packs mounted, seven of eleven eligible teams race, picked by the draw. No live run with packs mounted.
 - **An execution breakpoint on `RaceSession_DrawAiRoster`'s entry never fired** under PPSSPP although the function ran (JIT markers, a fresh draw per launch). Matters only for a capture that must stop inside the draw.
-- **Tournament's later-leg re-grid is not ported.** The field is kept (2026-11-30, `grid.md`, "A Tournament keeps its field"); the original also grids the opponents by total points with the player last. Wiring it means permuting slot to team between legs and keying the standings by team rather than by slot, so the pinned roster seed is not enough on its own.
-- **Equal tournament totals** may order differently from our `Standings::ranks` (seen once, `tournament.md`, "One live tie").
+- **Equal tournament totals** may order differently from our `Standings::ranks` (seen once, `tournament.md`, "One live tie"). The later-leg grid keeps the previous leg's order on a tie, inferred from one tie (`grid.md`, "A Tournament keeps its field").
 - Sparks use slot 0's (the player's) anchors alone, not the full grid.
 
 ## Next Steps
