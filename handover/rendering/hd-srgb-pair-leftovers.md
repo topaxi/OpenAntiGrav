@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd]
 updated: 2026-12-01
-summary: "HD: Ship/Track Select craft is not in the backdrop's bloom scene; port the one-tap adaptation ladder; per-circuit spread"
+summary: "HD: port the one-tap adaptation ladder (Ship Select now the clean check); Track Creation model not in the bloom scene; per-circuit spread"
 difficulty: medium (50)
 ---
 
@@ -15,12 +15,12 @@ scene".
 
 ## Open
 
-1. **The craft is not in the front end's bloom scene** (Ship Select, capture and live; Track Select's circuit model
-   likewise, inferred there: its original reads 0.0041 with the cloud hidden and its scene was not dumped). The
-   original draws the craft into the scene the ladder reads; ours draws it after the chain at a constant exposure, so the backdrop
-   adapts to the cloud alone (0 hidden, 0.0014 shown, against 0.0145 and 0.0163 to 0.017) under the track block, and
-   play exposes the backdrop by about 3.97 where the original does by 3.4 to 3.5 (computed from the read adapted
-   values and the two blocks, not read in play).
+1. **`Track Creation`'s circuit model is not in the front end's bloom scene.** Ship Select's craft is (capture and
+   live, `front-end-model-lighting.md`, "The craft wired into the scene": ours' scene luma 0.01811 against 0.01749,
+   adapted 0.01895 against 0.01451, the rest is item 2). The circuit model is inferred to be in the original's scene
+   (it reads 0.0041 with the cloud hidden) but its scene was not dumped. Dump one frame there
+   (`scripts/rpcs3-hd-adapt-probe.py --scene-addr 0xC1920000`) before wiring it the craft's way
+   (`capture::preview_pass::SceneCraft`, `menu_stage::craft_layer`).
 2. **The original's one-tap ladder is not ported.** 1080p sizes, the same on a race and on the front end: 960x540,
    480x270, 240x135, 120x67, 60x34, 30x18, 16x10, 8x6, 4x4, 2x2, 1x1. Over six race frames the exact ladder takes the
    per-frame error against `+0x25c` from -4.2..+5.9 % to -0.3..+3.7 % (mean +2.0 to +2.4 %). On the front end's dark
@@ -39,12 +39,8 @@ scene".
 
 ## Next Steps
 
-1. **Wire item 1** (half a day to a day): draw the preview into the backdrop's scene layer
-   (`Renderer::prepare_fury_scene`, `settle_fury_backdrop`; today only `oag_game::flyer` uses it) from both
-   `capture::preview_pass` and `picker_stage`, with the `0.5` output scale and no `adapted_fury` tone; keep
-   `--fury-adapted-luma` pinning the chain. `SceneLayer` hands out no depth buffer, so the preview needs its own. Expected: ours
-   adapts near 0.0177 to 0.0183 against 0.0145, one 8-bit step high. **Accept** on ours' adapted
-   value within `1 / 255` (0.0039, one 8-bit step) of `+0x25c`, or exposure within 4 %, not on 3 % of the luma:
-   one step there is 27 %. 0.0177 passes, today's 0 fails.
-2. **Then items 2 and 3**, `hd-srgb-ladder` (half a day to a day): one bilinear tap per texel, split-screen
+1. **Items 2 and 3**, `hd-srgb-ladder` (half a day to a day): one bilinear tap per texel, split-screen
    rectangles, `scripts/rpcs3-hd-adapt-probe.py` and `scripts/hd-adapt-ladder.py` to check, several frames a page.
+   Ship Select is now the clean check: ours' scene is within 3.5 % of the original's, so the ladder alone should take
+   0.01895 to about 0.0145. `menu backdrop: adapted luma` at debug gives ours' value on any `--menu-page` capture.
+2. **Then item 1** (a capture, then half a day of wiring).
