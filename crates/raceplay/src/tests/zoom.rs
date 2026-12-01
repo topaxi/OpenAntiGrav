@@ -158,3 +158,51 @@ fn the_photo_modes_speed_blur_holds_the_ring_at_the_rows_value_on_any_title() {
         assert_eq!(race.borrowed_zoom_tuning().is_some(), ring && borrowed);
     }
 }
+
+/// The pad's zoom, the ring and the field-of-view kick, runs the length of `ticks` on a grid
+/// pad: its peaks. With `director` the spectator director has the picture from the first tick,
+/// as an attract demo's does.
+fn zoom_peaks_on_a_pad(director: bool, ticks: u32) -> (f32, f32) {
+    use crate::finish_camera::{FinishCamera, SPECTATOR_SEED};
+    let mut race = grid_on_a_pad_with(true, true);
+    race.set_boost_fov_kick(oag_display::display::BoostFovKick::DEFAULT);
+    if director {
+        let station = oag_render::camera::destroy::Station {
+            eye: Vec3::new(400.0, 30.0, 0.0),
+            aim: Vec3::new(10.0, 0.0, 0.0),
+        };
+        race.view.finish_camera = Some(FinishCamera::new(vec![station], 0.5, SPECTATOR_SEED));
+        race.view.spectates_from_start = true;
+    }
+    let (mut ring, mut kick) = (0.0_f32, 0.0_f32);
+    for _ in 0..ticks {
+        race.tick(&PlayerInputs::none());
+        ring = ring.max(race.hd_zoom_frame().expect("a ring").boost);
+        kick = kick.max(race.view.boost_kick);
+    }
+    if director {
+        assert!(
+            race.spectator_mode().is_some(),
+            "the director has the picture"
+        );
+    }
+    (ring, kick)
+}
+
+/// A speed pad zooms only a craft's own view: under the chase camera the ring and the kick open,
+/// under the spectator director's station they stay shut, pad and all.
+#[test]
+fn the_pads_zoom_shows_in_a_craft_camera_and_not_a_station_camera() {
+    let (ring, kick) = zoom_peaks_on_a_pad(false, 30);
+    assert!(
+        ring > 0.9,
+        "the ring opened to {ring} under the chase camera"
+    );
+    assert!(
+        kick > 0.1,
+        "the kick opened to {kick} under the chase camera"
+    );
+    let (ring, kick) = zoom_peaks_on_a_pad(true, 30);
+    assert_eq!(ring, 0.0, "no ring under a station camera");
+    assert_eq!(kick, 0.0, "no kick under a station camera");
+}

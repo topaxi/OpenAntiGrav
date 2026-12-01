@@ -357,7 +357,19 @@ mod race_wiring {
         hud: oag_title::lap_hud::LapHud,
         stored: u32,
     ) -> Vec<oag_gameplay::cue::Cue> {
+        voices_after_a_lap_in(hud, stored, None)
+    }
+
+    /// The cues of a clean second lap, in the attract demo of `demo` when one is given.
+    fn voices_after_a_lap_in(
+        hud: oag_title::lap_hud::LapHud,
+        stored: u32,
+        demo: Option<&oag_title::demo::Demo>,
+    ) -> Vec<oag_gameplay::cue::Cue> {
         let (mut race, clean) = watched();
+        if let Some(demo) = demo {
+            race.fly_as_demo(demo);
+        }
         race.view.huds[0].lap_watch = Some(LapWatch::new(hud, Some(stored)));
         race.core.sim.world.race[0].lap = 2;
         race.core.sim.world.race[0].best_lap_ticks = Some(3600);
@@ -397,5 +409,24 @@ mod race_wiring {
         );
         let pure = oag_pure::hud::ART.lap_hud.expect("read");
         assert!(voices_after_a_lap(pure, 4000).is_empty());
+    }
+
+    /// The announcer says nothing of a perfect lap in an attract demo, on every title that has
+    /// the voice; a record's voice is not the demo's to silence, and a race keeps both.
+    #[test]
+    fn a_demo_voices_no_perfect_lap_and_a_race_does() {
+        use oag_gameplay::cue::Cue;
+        let pulse = oag_pulse::hud::ART.lap_hud.expect("read");
+        let hd = oag_hd::hud::ART.lap_hud.expect("read");
+        assert_eq!(voices_after_a_lap(pulse, 4000), [Cue::PerfectLap]);
+        assert!(voices_after_a_lap_in(pulse, 4000, Some(&oag_pulse::TITLE.demo)).is_empty());
+        assert_eq!(
+            voices_after_a_lap(hd, 4000),
+            [Cue::PerfectLap, Cue::NewLapRecord]
+        );
+        assert_eq!(
+            voices_after_a_lap_in(hd, 4000, Some(&oag_hd::TITLE.demo)),
+            [Cue::NewLapRecord]
+        );
     }
 }
