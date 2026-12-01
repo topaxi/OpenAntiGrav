@@ -516,11 +516,17 @@ uv run --with numpy --with pillow python3 scripts/measure-pure-hud-offsets.py --
 
 ### Pulse, HD, 2048 and Omega against the original (2026-12-01, `hud-pickup-pairs`)
 
-**Ours' held-pickup box is within 1 px of the original's on Pulse PSP, HD/Fury, 2048 and Omega (HD mode)** at the states
-below. Falsifier, written before the captures: any of `x`, `y`, `w`, `h` of the backdrop box or the icon's box off by more
-than 2 px. **Omega in 2048 mode is false**: ours draws no held-pickup icon there at all
-([omega-status.md](../formats/omega-status.md), "Not carried over from 2048's art"); the original's frame in that mode was not
-captured.
+**Ours' held pickup sits within 1 px of the original's on Pulse PSP, HD/Fury and 2048, and within 0.6 px in place on
+Omega's HD mode**, at the states below. Falsifier, written before the captures: any of `x`, `y`, `w`, `h` of the backdrop box
+or the icon's box off by more than 2 px, thresholds 8 and 24 on the frame difference. Three limits on that:
+
+- **Pulse Rocket fails the falsifier at threshold 8**: the original's box is up to 3 px larger there, from an unexplained
+  faint glow (below). It passes at threshold 24 and in place.
+- **Omega's backdrop width and height are not measured** (scenery behind the translucent hexagon), and its glyph's size is
+  good to 2 px only.
+- **Omega in 2048 mode is false**: ours draws no held-pickup icon there at all (`--mode single_race --give rocket` on Altima
+  leaves the HUD as it is without the give; [omega-status.md](../formats/omega-status.md), "Not carried over from 2048's
+  art"). The original's frame in that mode was not captured.
 
 | title | state | measure | original | ours | ours less original | confidence |
 | --- | --- | --- | --- | --- | --- | ---: |
@@ -530,7 +536,7 @@ captured.
 | Pulse PSP | same | glyph box, threshold 24 | `227, 19, 27, 27` | `227, 19, 26, 27` | `0, 0, -1, 0` | 85 |
 | HD/Fury | Rocket, Talon's Junction, Feisar, after GO | rim box (pink, `R-G > 30`) | `883, 100, 154, 140` | same | `0, 0, 0, 0` | 85 |
 | HD/Fury | same | glyph box | `928, 137, 66, 65` and `66` | `928, 136, 65, 66` | within `0, -1, -1, +1` | 85 |
-| HD/Fury | Turbo, same circuit | glyph box | `939, 144, 42, 59` | `939, 143, 42, 60` | `0, -1, 0, +1` | 85 |
+| HD/Fury | Turbo, same circuit, one boot | glyph box | `939, 144, 42, 59` | `939, 143, 42, 60` | `0, -1, 0, +1` | 75 |
 | 2048 | Missile, Queens Mall, Feisar | icon disc box (`R-B > 60`) | `102, 405 or 406, 85, 85` | `101, 405, 85, 85` | `-1, 0, 0, 0` | 70 |
 | 2048 | same | glyph box | `114, 423, 53, 53` | `114, 423, 52, 53` | `0, 0, -1, 0` | 70 |
 | Omega, HD mode | Turbo, Vineta K Time Trial, Feisar | glyph, correlation offset | n/a | n/a | `(0.0, -0.5)` | 80 |
@@ -552,9 +558,9 @@ start line, frames from 2.4 s to about 10 s after the throttle starts; two boots
 **Where a figure needs reading with care.**
 
 - Pulse Rocket at threshold 8 the original's box is up to 3 px larger (`h` +3 on two loads, `w` +3 and `h` +2 on another):
-  a faint pink glow of at most 19 levels under the hexagon (rows 61 to 63) on Platinum Rush's bright sky. It is not on
-  the Turbo pair (at most 5 outside the box), ours has none, and its mechanism is unread. The edges at threshold 24 and the
-  glyph are exact, so it is read as a glow and not as placement.
+  a faint pink glow of at most 19 levels just outside the hexagon (rows 61 to 63 under it on two loads) on Platinum Rush's
+  bright sky. It is not on the Turbo pair (at most 5 outside the box), ours has none, and **its mechanism is unread**. The
+  edges at threshold 24 and the glyph are exact, so the placement is not in doubt; the glow is an open render difference.
 - HD Turbo's green rim cannot be boxed: Talon's Junction's green scenery passes the same test in the control frame.
 
 **Seen beside the box, not fixed here.** HD and Omega's held icon is not opaque white in the original (brightest pixels about
