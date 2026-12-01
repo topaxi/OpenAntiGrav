@@ -263,7 +263,7 @@ HD's lineage); Pulse and HD untouched (`pulse_psp` skips the reset, `far_bars` i
 
 ### HD: the shell is halved and reads the craft's block (landed); the tint is open
 
-The player of `hd-racebox-talons-venom-weapons-grid` is **`Feisar_c1`** (read from the craft array: `*(*(craft + 0x6298) + 0x1b4)`
+(On the October state this build loads, the player is the standard Feisar: see "HD on the matched camera and the standard Feisar" below.) The player of `hd-racebox-talons-venom-weapons-grid` is **`Feisar_c1`** (read from the craft array: `*(*(craft + 0x6298) + 0x1b4)`
 is `Data\Ships\Feisar_c1`), the dark concept hull with blue wingtips, not the standard Feisar: ours is run with
 `--team feisar_c1 --variant concept1`. The first page's "blue hull with the gold livery showing" is the standard hull; the numbers
 there were taken against it.
@@ -302,7 +302,7 @@ At 1.0 s the shell is alone (the burst is gone): ours drops from 2.3 times the o
 +10.8, ours +6.7: **the colour is still pale lavender-white where the original is a saturated blue** (seen in the pair, not fixed;
 the texture tap and its transfer are the lead). The first page's "2.7 times" was this factor over a different hull.
 
-**The burst on HD is about twice too strong, not half as strong.** At 0.3 s to 0.75 s ours is +11.8 to +15.9 against the original's
+**Superseded by "HD on the matched camera and the standard Feisar" below: the original reads +18.4 to +23.4 at 0.5 to 0.75 s on two boots, so ours' burst is weaker, not stronger.** As first read: **The burst on HD is about twice too strong, not half as strong.** At 0.3 s to 0.75 s ours is +11.8 to +15.9 against the original's
 +6.9 to +8.3 although the shell is now right, and the shell is about +4 of that. This page first read `renderer.md` item 4 as "particles end on `/2`"; `hd-absorb-burst-half` found that
 reading false (the section "HD burst and shell tint" below), so the factor is not a `/2`.
 
@@ -442,7 +442,7 @@ tint moves toward blue. **False as stated; no code changed.**
 
 ## HD: the shell's unit 0 reads gamma nibble 7; decoding it does not close the tint (`hd-absorb-tint-2`, 2026-11-09)
 
-**Claim, half true: N is 7, and wiring the decode makes the shell bluer and dimmer, which misses the brief's 1.0 s blue-minus-red target because the level falls, not because the hue moves away. Nothing landed in the renderer; landing the decode is the lead's call.**
+**Superseded by "HD: the decoded tap, re-paired on the standard Feisar" below: re-paired on the hull the state flies, the decode moves both numbers toward the original and is wired.** As first read: **Claim, half true: N is 7, and wiring the decode makes the shell bluer and dimmer, which misses the brief's 1.0 s blue-minus-red target because the level falls, not because the hue moves away. Nothing landed in the renderer; landing the decode is the lead's call.**
 
 Falsifier written before the capture: bits 20-23 of unit 0's `SET_TEXTURE_ADDRESS` word on the shell's draw are not 7.
 
@@ -502,6 +502,137 @@ RPCS3 0.0.43-20574 does not load the October save states (`No savestate file fou
 frame, which neither has (no absorb frame exists for either, see the next section). HD's shell program and its nibble are not evidence about theirs: Omega's
 shaders are PS4 bytecode and 2048's Vita GXP.
 
+## HD on the matched camera and the standard Feisar (`absorb-hd`, 2026-11-30)
+
+Four claims, each with what would have falsified it written before its capture. Original: rpcs3-bin 0.0.42-19777, Write Color
+Buffers on, grabs 1278x718 trimmed, scored resized to 1280x720 on the craft box `(400,330)-(880,690)`, absorb minus control,
+Rec. 709 luma and blue minus red. State `hd-racebox-talons-venom-weapons-grid` (the October one; this build loads it).
+
+### The chase camera does not explain the 1.5x: false
+
+Claim tried: "the HD pair's 1.5x craft width comes from the two captures running different chase-camera settings". Falsifier: the
+original's eye offset matches neither rig, or the landmark width ratio on the matched setting falls outside 0.95 to 1.05.
+
+- **The original flies the Far rig.** The RSX camera of five frames over two boots, taken into the craft's body frame, is
+  `(0.0, 3.0, -11.26)` (also `(0.05, 3.03, -11.24)` on a third run), Feisar's Far `(0, 3.0, -11.25)`
+  ([rpcs3-capture.md](../reverse-engineering/rpcs3-capture.md), "the shared profile flies the Far camera"; this tree's autosave
+  reads `CameraP1 = OPT_FAR` too).
+- **Ours' setting does not reach the pair.** `hd-weapon-pair.py` gives ours the original's own camera (`--camera-pose`,
+  `--camera-fov`): rendered with `--camera-view close` and `--camera-view far` the frames are pixel-identical (ImageMagick AE 0).
+- **Matched, the crafts are the same width.** Landmarks at 1280x720 (outer wingtips, 3x crops on a 10 px grid): original x 59 to
+  361, ours x 42 to 343, both 302 px, ratio 1.00. Ours sits 17 px left (a pose offset, not scale).
+- **Where 1.5x came from (inference).** `hd-weapon-pair.py` renders ours at the HD profile's 1920x1080 (the profile read so on
+  2026-11-09) and montages it beside the original's 1278x718 grab unscaled; 1920 / 1278 = 1.50. The craft-box scores resize both to
+  1280x720, so they compared the same framing.
+- **The player on this state is the standard Feisar, not `Feisar_c1`.** Ours with `--team feisar` matches the original's hull shape
+  and teal and yellow livery; `--team feisar_c1` draws the dark concept hull, another model. `--variant` does nothing on HD (the load
+  report says "no hull-variant axis at all"; the concept hull came from `--team feisar_c1`). The earlier sections' `Feisar_c1` reading
+  was taken on a state rebuilt on another machine and is not re-read on that state, but its shell draws summed 20,076 indices, more than
+  `Feisar_c1`'s whole shell holds front and back (10,311), and within 2 % of the standard Feisar's front faces measured here (20,409):
+  that dump was of a standard Feisar's shell.
+
+Confidence 85 (two boots, three runs for the eye; one landmark read).
+
+### HD: the shell is the right mesh, drawn front faces only
+
+Claim tried: ours draws the wrong mesh (12,977 triangles against the original's 6,692). Falsifier for the explanation found: the
+original's per-draw counts do not track the camera-facing triangles of the file's submeshes.
+
+- **The files.** Feisar's `AbsorbEffect.vex` (`DATA02`) names `Feisar_LeachEffectShape`: 12 submeshes, 38,931 indices, 12,977
+  triangles. `Feisar_c1`'s (`DATA06`) names `polySurfaceShape2367` (a DLC3 source): 5 submeshes, 10,311 indices, 3,437 triangles. Ours
+  loads each team directory's own pair (the load report reads 12,977 and 3,437).
+- **The original's draw** (`rpcs3-hd-absorb-film.py --dump-at 0.5`, one boot, standard Feisar): 12 `BEGIN_END` blocks of program
+  `0x0111d701`, primitive 5 (triangle list), blend `SrcAlpha`/`One`, RSX cull on with face `0x405` (back), depth test on and write off,
+  one per file submesh, holding 2,076, 2,259, 2,385, 2,829, 2,508, 1,074, 1,398, 885, 834, 1,635, 1,668 and 858 indices (20,409, 6,803
+  triangles): 28 to 67 % of each submesh.
+- **Those are the camera-facing triangles.** Counting each submesh's counter-clockwise triangles toward that frame's eye
+  (body frame `(0.05, 3.03, -11.24)`) gives 2,088, 2,253, 2,394, 2,964, 2,577, 1,191, 1,458, 1,023, 969, 1,659, 1,707 and 861 indices
+  (21,144); the back-facing counts match nothing. So the console submits only front faces (and a few more are dropped, 96.5 % of the
+  count), and the earlier "6,692 against 12,977" was this cull, not a wrong pick.
+- **Ours drew the shell two-sided.** The material's state word is `0x39`, which carries the cull bit (`0x10`,
+  `oag_mesh::mesh::render_state::STATE_CULL`), and the shield shell already honoured it; the absorb shell did not. Wired 2026-12-01:
+  `oag_livery::absorb::shell` calls `Model::honour_cull`. Test: `absorb_ground_truth::hd_fades_the_absorb_shell_in_over_the_timer_and_out_after`
+  (red with the call removed: "Feisar: the absorb shell draws two-sided"). The effect on the box is small (1.0 s: +12.4 to +11.6 luma): the
+  hull's depth already hid most back faces.
+
+Confidence 85 for the cull reading (one dump, the facing count matching per submesh), 90 for the file counts.
+
+### The shell's alpha matches
+
+The shell draws' vertex constant `c[464]` reads `(0.948, 1.0, 0.1, 0.5)` at age 0.5 s: `.x` is the fade at `craft+0x7a50` (0.948
+there, read live) and `.w` the timer, so the program's alpha is `VertexColour1.w * fade`, which is what ours computes (the authored ramp
+in the vertex alpha times the fade through the drawable's tint). No change. Confidence 80 (one dump).
+
+### HD: the decoded tap, re-paired on the standard Feisar
+
+Claim tried: decoding the shell's colour tap (unit 0, gamma nibble 7) moves both the craft box's luma and its blue minus red toward
+the original. Falsifier: either moves away at 1.0 s, where the shell is alone (the original's rows below y 600 read +0.2, no floor ring).
+
+The original, one boot, poses within 0.4 units (`c1` at lap clock 5.2 s, absorbs at 9.2, 13.1 and 18.7 s, `c2` at 21.3 s), and a
+second boot (one absorb, one control):
+
+| Age | Absorb 1 | Absorb 2 | Absorb 3 | Boot 2 | Control 2 minus control 1 |
+| --- | --- | --- | --- | --- | --- |
+| 0.3 s | +12.5 / +14.3 | +13.4 / +15.3 | +14.6 / +17.1 | +14.1 / +15.4 | -0.1 / +1.1 |
+| 0.5 s | +18.6 / +16.5 | +18.7 / +16.8 | +22.3 / +20.1 | +19.0 / +17.3 | +0.2 / +2.0 |
+| 0.75 s | +22.7 / +18.6 | +23.2 / +19.2 | +19.3 / +16.7 | +23.4 / +19.2 | -0.1 / +1.0 |
+| 1.0 s | **+7.9 / +12.1** | **+7.4 / +12.3** | **+5.3 / +11.0** | **+7.6 / +11.8** | +0.3 / +2.0 |
+
+(luma / blue minus red, against control 1; against control 2 every cell moves by under 0.5 luma.)
+
+Ours on absorb 1's pose and camera, `--team feisar`, against ours' control on the same pose:
+
+| Age | Before (main) | Culled | Culled and decoded (landed) |
+| --- | --- | --- | --- |
+| 0.3 s | +12.0 / +9.4 | +11.7 / +9.6 | +7.1 / +10.0 |
+| 0.5 s | +16.2 / +11.4 | +15.7 / +11.0 | +10.7 / +12.5 |
+| 0.75 s | +16.2 / +11.4 | +15.7 / +11.6 | +10.5 / +12.6 |
+| 1.0 s | **+12.5 / +7.8** | +11.6 / +8.4 | **+5.7 / +9.8** |
+
+At 1.0 s the shell alone moves from 1.6 times the original's luma to inside its four-run spread (+5.3 to +7.9), and blue minus red
+from +7.8 to +9.8 against +11.0 to +12.3; RGB of the box `(+10.4, +12.5, +18.3)` before, `(+3.6, +5.5, +13.5)` after, original
+`(+5.2, +7.8, +17.3)`. Read as a player (crops at 0.5 s and 1.0 s): before, a pale lavender-white hull; after, the saturated blue hull
+of the original. The `hd-absorb-tint-2` re-pair that held the decode back was taken with ours on the concept hull against what this
+section reads as a standard Feisar, the likely reason its level fell short. Wired 2026-12-01 in `shade.wesl`'s absorb branch, gated on HD's
+encoded store as the flame's is; test `hd_absorb_shell_output_scale::on_hds_encoded_store_the_shell_tap_is_decoded_on_fetch` (red without
+the decode: 0.538 stored against 0.362). Confidence 85 (two boots of the original, one pose of ours; the nibble itself seen on two dumps).
+
+At 0.5 to 0.75 s ours' box falls further below the original's after the change (+16 to +10.6 against +18.6 to +23.4): the shell no
+longer hides how weak ours' burst is, below.
+
+### The burst: the original's level is settled, ours is about a third to a half
+
+Claim tried: settle +7.7 against +21.4 at 0.5 s. The four runs above read +18.4 to +22.3 at 0.5 s and +19.3 to +23.4 at 0.75 s over two
+boots, with controls within 0.5 of each other: **the first capture's +21.4 stands and the `absorb-fx-wire` +7.7 does not** (its frames are
+gone; why it read low is not known). Taking the shell out by subtraction (the 1.0 s row, which assumes the two add, and the bloom is
+not linear), the original's burst is about +11 to +15 at 0.5 s and +12 to +16 at 0.75 s; ours (culled and decoded) is about +5 at both.
+So ours is about a third to a half as strong, not twice too strong. The frames agree: the original throws large bright blue balls with
+streaks off both wingtips; ours draws smaller white glows at the same places. **No gain is wired**: the capture settles the original's
+level, not the mechanism of ours' deficit. Next: read what writes `kColourScale` (`c467`) per psys draw on a dumped absorb frame (the
+`+0xc84` word reads 1.0 on both absorb emitters), and compare the burst's particle count and size per draw. Confidence 80 for the level.
+
+### The `DAMAGE` and `Absorb` labels are the held-pickup prompt
+
+With a pickup granted (state 1) and no press, the original draws the red `DAMAGE` and blue `Absorb` labels with their connector bars
+beside the shield hex by +0.47 s, with the pickup's icon in the hex; a control with no pickup draws neither. In the absorb runs they are
+present at 0.1 and 0.5 s and gone by 1.0 s. So they belong to holding a pickup, not to the absorb. Ours prints the held pickup's name
+there; that is a held-pickup HUD difference, outside this page. Confidence 75 (one boot, one grant).
+
+### 2048 and Omega
+
+Not checkable, as above: neither draws a shell (their effects tables are the unread one), so neither the cull nor the decode reaches
+them; the shell's draw state and sampler nibble are runtime values with no live frame on either.
+
+### Reproducing
+
+`scripts/emu-restore-state.sh <lane> data/saves/hd-fury/hd-racebox-talons-venom-weapons-grid.SAVESTAT.zst --pause`, then for each run
+`OAG_RPCS3_ATTACH=1 uv run --with evdev python3 scripts/rpcs3-hd-absorb-film.py --image data/images/hdfury-ps3-eu-dec.iso --out DIR
+--fire-after S [--control]` with S = 5 (control), 9, 13, 17 (absorbs) and 21 (control) back to back on one restore; `--dump-at 0.5
+--ages 0.5,1.0` for the draw dump, read with `scripts/rsx-draw-list.py DIR d00 --samplers --const 464`. Fill each `NN.json`'s `track`
+with `/data/environments/talons_junction/track.vex`, then `scripts/hd-weapon-pair.py --capture DIR --weapon mine --team feisar --button
+circle|none --camera-from 00`, and score with `scripts/absorb-score.py --size 1280x720 --box 400,330,880,690`. Ours' control is the
+absorb run's own record with `--button none`.
+
 ## 2048 and Omega
 
 Not paired. Exactly where it stopped:
@@ -534,7 +665,7 @@ emulator boot (Pulse, Pure) or three restores of one state on one boot (HD), so 
 Pulse's bar finding 75 (both runs show the same two phases and period); Pulse's overlay match 75; Pure's missing hull
 overlay and burst look 75; Pure's held-id and consume reading 80 (live on two runs, decompile read); Pure's `+0x98` HUD
 write 60 (read, effect not seen); HD's shell ratio and tint 70 (controls equal, run to run spread of the original
-small, ours seen once); HD's burst ratio 60 (derived by subtracting the shell). Pose and lag: one frame of lag
+small, ours seen once); HD's burst ratio 60 (derived by subtracting the shell). The `absorb-hd` section's numbers carry their own scores (85 for the decode and cull, 80 for the burst level). Pose and lag: one frame of lag
 uncertainty on every age.
 
 ## Reference set
