@@ -1012,6 +1012,7 @@ fn load_from(path: &std::path::Path) -> Result<Settings> {
             check_header(path, &table);
             migrate(&mut table);
             migrate_music_profiles(&mut table);
+            migrate_quake_fx(&mut table);
             migrate_render_profiles(&mut table);
             // After it, not before - see `migrate_reconstruction_keys`.
             migrate_reconstruction_keys(&mut table);
