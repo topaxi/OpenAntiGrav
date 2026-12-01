@@ -503,7 +503,8 @@ A third dump with the row restored came back all black (the pause fell between t
   mean within 1.8 % on every dump, the 2.2 power runs 3.7 to 10 % over. Ours' Fury present decodes with the sRGB
   curve (the field is read through its sRGB view), so sRGB is the inverse there. **Not wired**: alone it takes
   `Cell Selection` to 0.04724 (+10.6 %) and Campaign to 0.11609 (-2.6 %), and Ship Select stays at 0, so it closes
-  nothing the claim asks for; Campaign's +2.5 % today is the 2.2 power cancelling a darker scene.
+  nothing the claim asks for; Campaign's +2.5 % today is the 2.2 power cancelling a darker scene. Wired with the
+  ladder: "The one-tap ladder, ported" below.
 - **The original's ladder run on ours' own scene bytes** gives 0.04392 on `Cell Selection` (+2.9 %) and 0.12188 on
   Campaign (+2.3 %): on those two pages the ladder port is what is left.
 
@@ -514,8 +515,7 @@ A third dump with the row restored came back all black (the pause fell between t
    from the dump, if ours' hull matched: ours' exact mean reads 0.0177 (sRGB) or 0.0183 (2.2) against 0.0145, one
    byte step high; exposure 3.38 or 3.36 against 3.49 (3 to 4 % in linear light). Accept it on ours' adapted value
    within `1 / 255` (0.0039, one 8-bit step) of `+0x25c`, or exposure within 4 %: 0.0177 passes, today's 0 fails.
-2. The original's one-tap ladder ([hd-track-tone.md](../../../rendering/hd-track-tone.md), "Measured, not wired"),
-   for the byte-level agreement.
+2. The original's one-tap ladder, for the byte-level agreement. **Wired**: "The one-tap ladder, ported" below.
 
 **Omega: checked, differs.** It runs the HD style, whose backdrop has no `FunkLayer` chain here ("Omega" below).
 **2048**: no such front end.
@@ -562,7 +562,7 @@ committed: the mean stored byte's `0.3, 0.59, 0.11` luma, as the original's colu
   `1 / 255` steps ours is 0.0044 over, just past the one step asked.
 - **Why 30 % and not the 22 to 26 % predicted**: ours' reduction runs over its own scene (`0.01895 / 0.01811` =
   +4.6 %, the 2.2 power of item 3), and the original's ladder reads 17 % under its own (`0.01451 / 0.01749`).
-  Neither is this lane's; both are `hd-srgb-ladder`'s.
+  Both are closed by "The one-tap ladder, ported" below.
 
 **The picture**, pair `hd/menu-ship-select` (hull box `716,150 1012x650`, sigma 7, mean absolute, bias R, G, B, ours
 minus theirs):
@@ -585,6 +585,59 @@ dumped. The race view needs nothing: its hulls already draw into the chain's sce
 **Test**: `hd_fury_ship_select_ground_truth::the_chain_adapts_to_the_craft_on_ship_select` runs the binary on the
 hidden-cloud page and holds the logged adapted luma within `0.8x` to `1.5x` of 0.01451. With the craft back over the
 page it reads 0 and fails.
+
+## The one-tap ladder, ported (2026-12-01, `hd-srgb-ladder`)
+
+**Claim**: "Ours reduces the scene with the original's one-tap ladder, so Ship Select's adapted value moves from 0.01895
+to within 10 % of the original's 0.01451, and `Cell Selection` from +13.9 % to within 5 %." **True on an AMD Radeon
+(RADV, RX 7800 XT); on llvmpipe true for `Cell Selection` and false for Ship Select** (+18.8 %, one 8-bit step).
+
+**Ported**, on a race and on the front end alike:
+
+- the level sizes of [renderer.md](renderer.md), "The adaptation ladder's sizes and taps", one bilinear tap per texel,
+  `Rgba8Unorm` a level, averaging the stored bytes with no curve; the adaptation averages the texels of the last level;
+- the half and quarter copies the gate and the blur read are unchanged (they average light);
+- a scene of linear light is encoded texel by texel before the first level averages it: the sRGB curve on the Fury
+  backdrop's chain, whose present decodes with it (`hd_bloom::Params::adapt_srgb`), the 2.2 power elsewhere (a circuit
+  with no `.rcsmodel`, **chosen, not measured**);
+- **at other resolutions** the size rule is the one read; a split view or a short render extent draws that fraction of
+  each level (**chosen, not measured**: the original has no split screen).
+
+**Values**, `oag-game --menu-page`, 1920x1080, cloud hidden, Safe Area 96, classic Feisar. Each page is still: 120 of
+120 settle frames after the first log one value. Ours before is the exact coverage mean (2.2 re-encode).
+
+| Page | Original `+0x25c` | Ours before | Ours now, RADV | Ours now, llvmpipe | Ours now with the 2.2 power, RADV |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `Team Selection` | 0.014510 | 0.01878 (+29.4 %) | **0.01450** (-0.1 %) | 0.01724 (+18.8 %) | 0.01450 |
+| `Cell Selection`, `09_blitzed` | 0.042700 | 0.04865 (+13.9 %) | **0.04272** (+0.0 %) | 0.04391 (+2.8 %) | 0.04391 (+2.8 %) |
+| `Campaign Selection` | 0.1192 | 0.12213 (+2.5 %) | **0.11835** (-0.7 %) | 0.11957 (+0.3 %) | 0.12457 (+4.5 %) |
+| `Grid Selection` | 0.044945 (one read, the pair's boot) | 0.04626 (+2.9 %) | **0.04468** (-0.6 %) | | 0.04587 (+2.1 %) |
+
+"Ours before" on Ship Select is 0.01878 where "The craft wired into the scene" read 0.01895, on a later `main`. With the
+cloud showing, Ship Select's 120 settle frames run 0.01450 to 0.01701 over five captures at different points of the
+cloud's path, against the original's 0.0157 to 0.0204 live (ten reads). The cloud is a new roll on every boot, so these
+are not matched frames.
+
+**The rounding is the GPU's, and it decides Ship Select.** The original's own dumped scene bytes (above), written into
+ours' scene target and run through the chain (a temporary test, not committed):
+
+| Dump | Original `+0x25c` | RADV | llvmpipe | `scripts/hd-adapt-ladder.py`, rounding to nearest |
+| --- | ---: | ---: | ---: | ---: |
+| Ship Select, three dumps | 0.01451 | 0.01450 each | 0.01724, 0.01842, 0.01842 | 0.01843 |
+| Cell Selection | 0.04275 | **0.04272** | 0.04391 | 0.04392 |
+| Campaign Selection | 0.12031 | 0.12421 (+3.2 %) | 0.12769 (+6.1 %) | 0.12816 (+6.5 %) |
+
+llvmpipe agrees with the nearest-rounding model. RADV reproduces the emulated original's readback to the printed digits
+on four of five dumps. The original here is RPCS3 drawing on this machine, so its ladder is this GPU's filter too
+(**inferred**: which GPU that boot used was not logged). Nothing here says what a PS3's filter rounds to. **Confidence
+80** that the taps and sizes are the original's; none that another GPU lands on Ship Select's byte.
+
+**Tests.** `oag-post` `hd_bloom::ladder_tests` (a tap skips a row an exact mean reads: an exact mean gives byte 134 for
+102; the encode curve; a short extent), `hd_bloom::ladder::tests` (the sizes). Disc-backed,
+`hd_fury_ship_select_ground_truth`: `cell_selection_adapts_through_the_originals_ladder` (an exact mean reads 0.0478)
+and `campaign_selection_adapts_with_the_curve_its_present_decodes_with` (the 2.2 power reads 0.1246).
+
+**Omega: checked, differs** ("Omega" below). **2048**: no such front end.
 
 ## Omega
 
