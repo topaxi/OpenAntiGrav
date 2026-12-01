@@ -431,7 +431,7 @@ impl Frontend {
                     return;
                 }
             }
-            self.update_campaign_map(dt, input);
+            self.update_campaign_map(input);
             return;
         }
         let tiles = self.tiles(&current);
