@@ -112,8 +112,8 @@ impl Race {
             | oag_title::weapons::QuakeHit::WaveHeightEyeLevel { .. } => {
                 oag_weapons::projectile::quake::LiftLaw::Smoothed
             }
-            oag_title::weapons::QuakeHit::WaveRise { .. } => {
-                oag_weapons::projectile::quake::LiftLaw::Rise
+            oag_title::weapons::QuakeHit::WaveRise { lead, .. } => {
+                oag_weapons::projectile::quake::LiftLaw::Rise { lead }
             }
         };
         let dt = self.core.sim.dt;

@@ -574,7 +574,7 @@ impl Race {
         // tick's. See `Race::advance_quake`'s own doc comment.
         self.advance_quake();
         #[cfg(feature = "view")]
-        self.view.advance_modern_quake(&self.core);
+        self.view.advance_quake_fx(&self.core);
         #[cfg(feature = "view")]
         if self.draws() {
             self.view.advance_quake_visual(&self.core);

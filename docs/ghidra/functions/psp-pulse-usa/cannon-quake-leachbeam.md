@@ -3450,6 +3450,23 @@ camera.md's tripod table already assigns to `<BackwardCamera>`, and its eye move
 by `h` live. The `_q`-free name rests on those three; its stats offsets
 `+0x2c`/`+0x30` are not matched to `<BackwardCamera>`'s attributes.
 
+### The firer's own `h` (2026-12-01, lane `quake-own-lift`)
+
+Read from the passages above, no new capture. `entity+0x870` is written for **every** craft with
+`entity+0x368` of `0` or `2`, the firer included: the shooter test (`entity+0x360 == quake owner`)
+sits only on the latch's clear (`0x08841f80`..`0x08841f9c`), so the owner is **not exempt from the
+lift**, only from the hit. Whether the firer's `h` is ever above zero depends on where the span's
+window starts: `Quake_SpanIntensityAt` returns the amplitude only while the craft is within `w / 2`
+of the span's centre, `12.5` at launch (`w = 25`, `Quake_SpanHalfWidth`), and the span is
+armed `15.0` ahead of the firer (`g_quake_launch_lead`, `Quake_Init`), moving away at `270` u/s while
+the window widens by `5` u/s; so from the grid or at speed (a craft cannot close `270` u/s) the firer
+stays outside it and its `h` is `0`. Wipeout HD's same machinery starts its wave about `13` units
+farther ahead than its own `15.0` ([quake.md](../ps3-hdfury-eu/quake.md), "The firer's own lift"), so
+the firer is, if anything, farther out here. **Not measured on PPSSPP** (confidence 75 that the
+firer's `h` is `0` through a whole wave); the check is `+0x870` of the shooter's entity read per frame
+from a fired Quake with `scripts/psp-fire-weapon.py`'s method, about 30 minutes. Ours: `Ship::quake_lift`
+of the firer is `0` for the wave's first twenty ticks (`a_firer_is_not_lifted_by_the_wave_pulse_starts_ahead_of_it`).
+
 ### No kick: every store the hit reaches
 
 - **The wave block** (`0x08841e9c`..`0x08842110`) stores `+0x870` (`0x08841ed0`),

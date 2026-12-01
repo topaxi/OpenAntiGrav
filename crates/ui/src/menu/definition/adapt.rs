@@ -101,15 +101,15 @@ impl Definition {
         self.drop_setting_row("graphics.wingtip_contrails");
     }
 
-    /// Drops the MODERN QUAKE row on a title whose own Quake already rides the wave
+    /// Drops the QUAKE LIFTS SHIPS row on a title whose own Quake already rides the wave
     /// (`oag_title::weapons::QuakeHit::rides_wave`): HD, 2048 and Omega, where the row
     /// would change nothing. Pulse and Pure keep it. Same once-before-read timing as
     /// [`Self::drop_unavailable_boost_zoom`].
-    pub fn drop_unavailable_modern_quake(&mut self, title: &oag_title::Title) {
+    pub fn drop_unavailable_quake_fx(&mut self, title: &oag_title::Title) {
         if !title.weapons.quake_hit.rides_wave() {
             return;
         }
-        self.drop_setting_row("graphics.modern_quake");
+        self.drop_setting_row("graphics.quake_fx");
     }
 
     /// Drops the OWN SHIELD row on a title whose original draws the HD-style shield itself

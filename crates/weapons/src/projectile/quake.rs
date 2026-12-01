@@ -137,13 +137,17 @@ pub const RISE_RADIUS: f32 = 50.0;
 pub const RISE_FALL_PER_SECOND: f32 = 30.0;
 
 /// Which law moves a craft's wave height, `Ship::quake_lift`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum LiftLaw {
     /// Pulse's: `h` chases the flat raw height ([`smooth_lift`]).
     Smoothed,
     /// HD's: `h` accumulates a parabola of the distance, capped at the
     /// amplitude, and falls linearly ([`rise_lift`]).
-    Rise,
+    Rise {
+        /// How far ahead of the firer the bump starts, in world units
+        /// (`oag_title::weapons::QuakeHit::RISE_LEAD`).
+        lead: f32,
+    },
 }
 
 impl LiftLaw {
@@ -156,7 +160,7 @@ impl LiftLaw {
     pub fn gate_height(self, h: f32, dt: f32) -> f32 {
         match self {
             Self::Smoothed => h,
-            Self::Rise => (h - RISE_FALL_PER_SECOND * dt).max(0.0),
+            Self::Rise { .. } => (h - RISE_FALL_PER_SECOND * dt).max(0.0),
         }
     }
 }
@@ -271,7 +275,7 @@ impl Wave {
     #[must_use]
     pub fn raw_lift(&self, progress: f32, length: f32, dt: f32) -> f32 {
         let lagged = self.age + dt;
-        if self.distance_to_bump(progress, length) < half_width(lagged) * 0.5 {
+        if self.distance_to_bump(progress, length, LAUNCH_LEAD) < half_width(lagged) * 0.5 {
             amplitude(lagged)
         } else {
             0.0
@@ -279,9 +283,9 @@ impl Wave {
     }
 
     /// How far a point `progress` along the course is from the bump's centre,
-    /// [`LAUNCH_LEAD`] ahead of [`Self::progress`], the shortest way round.
-    fn distance_to_bump(&self, progress: f32, length: f32) -> f32 {
-        let centre = self.progress + self.direction * LAUNCH_LEAD;
+    /// `lead` ahead of [`Self::progress`], the shortest way round.
+    fn distance_to_bump(&self, progress: f32, length: f32, lead: f32) -> f32 {
+        let centre = self.progress + self.direction * lead;
         let raw = (progress - centre).abs();
         if length > 0.0 {
             let wrapped = raw.rem_euclid(length);
@@ -295,12 +299,15 @@ impl Wave {
     /// [`amplitude`] times `1 - (d / RISE_RADIUS)^2` for a point `d` closer than
     /// [`RISE_RADIUS`] to the bump's centre, otherwise `0.0`.
     ///
+    /// The bump starts `lead` ahead of [`Self::progress`]
+    /// (`oag_title::weapons::QuakeHit::RISE_LEAD`).
+    ///
     /// **Ours:** `d` is course distance, where the original measures from the
     /// line across the road at the wave and also tests that the craft is between
     /// that line's two ends.
     #[must_use]
-    pub fn raw_rise(&self, progress: f32, length: f32) -> f32 {
-        let distance = self.distance_to_bump(progress, length);
+    pub fn raw_rise(&self, progress: f32, length: f32, lead: f32) -> f32 {
+        let distance = self.distance_to_bump(progress, length, lead);
         if distance < RISE_RADIUS {
             let part = distance / RISE_RADIUS;
             amplitude(self.age) * (1.0 - part * part)
@@ -336,9 +343,10 @@ impl Wave {
                         located.map_or(0.0, |(wave, progress)| wave.raw_lift(progress, length, dt));
                     smooth_lift(*lift, raw, dt)
                 }
-                LiftLaw::Rise => {
-                    let raw =
-                        located.map_or(0.0, |(wave, progress)| wave.raw_rise(progress, length));
+                LiftLaw::Rise { lead } => {
+                    let raw = located.map_or(0.0, |(wave, progress)| {
+                        wave.raw_rise(progress, length, lead)
+                    });
                     let cap = wave.map_or(0.0, |wave| amplitude(wave.age));
                     rise_lift(*lift, raw, cap, dt)
                 }

@@ -71,7 +71,9 @@ extract folder has it only when it is linked beside the archive
 ([installing](../overview/installing.md)).
 
 Omega: *checked, differs*: its pictures are entries of the PS4 package's header,
-outside the file tree ([PS4 packages](ps4-package.md#system-art)).
+outside the file tree; `just omega-art` writes them to the same `sce_sys/pic0.png`
+name beside the unpacked folder, which the card then reads like this one
+([PS4 packages](ps4-package.md#system-art)).
 
 ## `.pkg`: the outer layer reads, the PFS layer does not
 

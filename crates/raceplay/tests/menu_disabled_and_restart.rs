@@ -346,8 +346,8 @@ fn the_renderer_row_says_a_restart_is_needed() {
     //
     // `graphics.own_shield` is the eighth, on the same terms (`race::Options::own_shield`).
     //
-    // `graphics.modern_quake` is the ninth: the road spans are marked when the race loads
-    // (`race::Options::modern_quake`).
+    // `graphics.quake_fx` is the ninth: the road spans are marked when the race loads
+    // (`race::Options::quake_fx`).
     let deferred: Vec<&str> = definition
         .pages
         .iter()
@@ -365,7 +365,7 @@ fn the_renderer_row_says_a_restart_is_needed() {
             "graphics.boost_zoom",
             "graphics.wingtip_contrails",
             "graphics.own_shield",
-            "graphics.modern_quake"
+            "graphics.quake_fx"
         ]
     );
 }
