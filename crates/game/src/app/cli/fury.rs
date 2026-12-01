@@ -22,12 +22,11 @@ pub(crate) struct FuryArgs {
     pub(crate) fury_tint: Option<f32>,
 
     /// States the adapted luma the Fury front end's exposure is taken at on a
-    /// `--menu-page` capture, in place of `FrontEndTone::adapted_fury`.
-    /// With the backdrop's cloud hidden (`--fury-tint 0`) the original's
-    /// exposure adapts to a darker page than the cloud-showing read the
-    /// craft's light carries, and a pair records its own read.
-    /// It sets the craft's light (`preview::model_light`) and pins the
-    /// backdrop chain's adapted luma, which is what the cards' level follows.
+    /// `--menu-page` capture, in place of the chain's own adaptation: a pair
+    /// records the original's read at the grab. It pins the backdrop chain's
+    /// adapted luma, which is what the level of the models in its scene (Ship
+    /// Select's craft, a campaign card) follows; a craft drawn over the page
+    /// (`preview::Tone::Page`) takes it in place of `FrontEndTone::adapted_fury`.
     #[arg(long, value_name = "LUMA")]
     pub(crate) fury_adapted_luma: Option<f32>,
 }

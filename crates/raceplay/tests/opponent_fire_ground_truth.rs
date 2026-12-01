@@ -48,25 +48,27 @@ fn a_pulse_race_fires_on_the_original_law() {
     }
 }
 
+/// A weapon the forward setup scores, as these counts take it.
+fn forward(weapon: Option<Weapon>) -> bool {
+    matches!(
+        weapon,
+        Some(
+            Weapon::Rocket
+                | Weapon::Missile
+                | Weapon::Plasma
+                | Weapon::Shuriken
+                | Weapon::LeachBeam
+                | Weapon::Quake
+        )
+    )
+}
+
 /// Ticks a forward weapon was held, over how many were spent, across the
 /// field, for one game-minute of a parked-player Eliminator.
 fn forward_hold(seed: u64, law: FireLaw) -> Option<(u64, u64)> {
     let mut race = loaded(oag_race::Mode::Eliminator, seed)?;
     race.core.sim.set_fire_law(law);
     let parked = PlayerInputs::single(oag_gameplay::InputSnapshot::new());
-    let forward = |w: Option<Weapon>| {
-        matches!(
-            w,
-            Some(
-                Weapon::Rocket
-                    | Weapon::Missile
-                    | Weapon::Plasma
-                    | Weapon::Shuriken
-                    | Weapon::LeachBeam
-                    | Weapon::Quake
-            )
-        )
-    };
     let count = race.core.sim.world.ship_count as usize;
     let mut before: Vec<Option<Weapon>> = vec![None; count];
     let (mut held, mut spent) = (0u64, 0u64);
@@ -122,16 +124,29 @@ fn the_original_law_spends_a_forward_weapon_sooner_seed_2() {
     the_original_law_spends_a_forward_weapon_sooner(2);
 }
 
-/// One seed of [`sweep_opponent_shields`]: ticks to the result (`None` past
-/// the cap), pickups opponents were granted, Shields they raised, Shields they
-/// were granted, craft-ticks spent holding one, and the opponents' mean shield
-/// at their lap crossings and at the end, apart.
-fn shield_run(
-    source: &str,
-    mode: oag_race::Mode,
-    seed: u64,
-    cap: u64,
-) -> (Option<u64>, u32, u32, u32, u64, f32, f32) {
+/// One seed of [`sweep_opponent_shields`].
+struct ShieldRun {
+    /// Ticks to the result, `None` past the cap.
+    ended: Option<u64>,
+    /// Pickups opponents were granted.
+    granted: u32,
+    /// Shields they raised.
+    shields: u32,
+    /// Shields they were granted.
+    shield_grants: u32,
+    /// Craft-ticks spent holding a Shield.
+    shield_held: u64,
+    /// Craft-ticks spent holding a forward weapon.
+    forward_held: u64,
+    /// Forward weapons spent.
+    forward_spent: u32,
+    /// The opponents' mean shield at their lap crossings.
+    per_lap: f32,
+    /// The opponents' mean shield at the end of the run.
+    end: f32,
+}
+
+fn shield_run(source: &str, mode: oag_race::Mode, seed: u64, cap: u64) -> ShieldRun {
     let loaded = race::load_sim(&race::Options {
         source: source.to_string(),
         class: "VENOM".to_string(),
@@ -152,11 +167,17 @@ fn shield_run(
     let mut ended = None;
     let (mut holding, mut shielded) = (vec![false; count], vec![false; count]);
     let (mut granted, mut shields, mut shield_grants, mut shield_held) = (0, 0, 0, 0);
+    let mut held_weapon: Vec<Option<Weapon>> = vec![None; count];
+    let (mut forward_held, mut forward_spent) = (0u64, 0u32);
     for tick in 0..cap {
         race.tick_sim_only(&PlayerInputs::none());
         for slot in 1..count {
             let ship = &race.core.sim.world.ships[slot];
-            let full = ship.pickup.weapon.is_some();
+            let now = ship.pickup.weapon;
+            forward_held += u64::from(forward(now));
+            forward_spent += u32::from(forward(held_weapon[slot]) && now != held_weapon[slot]);
+            held_weapon[slot] = now;
+            let full = now.is_some();
             let up = ship.physics.shield_pickup_timer > 0.0;
             granted += u32::from(full && !holding[slot]);
             let shield = ship.pickup.weapon == Some(Weapon::Shield);
@@ -178,20 +199,23 @@ fn shield_run(
     let ships = &race.core.sim.world.ships[1..count];
     let end = ships.iter().map(|ship| ship.physics.shield).sum::<f32>() / ships.len() as f32;
     let per_lap = lap_sum / lap_n.max(1) as f32;
-    (
+    ShieldRun {
         ended,
         granted,
         shields,
         shield_grants,
         shield_held,
+        forward_held,
+        forward_spent,
         per_lap,
         end,
-    )
+    }
 }
 
 /// What opponents raising a held Shield does to a race: per seed, ticks to the
 /// result, opponent pickups granted and Shields raised, Shields granted,
-/// craft-ticks holding one, and the opponents' mean per-lap and end-of-run
+/// craft-ticks holding one, craft-ticks holding a forward weapon and forward
+/// weapons spent, and the opponents' mean per-lap and end-of-run
 /// shield, with the player parked and the original driver flying the field. `OAG_SWEEP_SOURCE` the image (default Pulse USA), `OAG_SWEEP_MODE`
 /// `eliminator` (five kills, capped at 60,000 ticks) or `single` (two
 /// minutes), `OAG_SWEEP_SEEDS` `first-last` (default `1-24`), `OAG_SWEEP_OUT`
@@ -225,25 +249,36 @@ fn sweep_opponent_shields() {
     let path = std::env::var("OAG_SWEEP_OUT").expect("OAG_SWEEP_OUT");
     let next = std::sync::atomic::AtomicUsize::new(0);
     let mut lines: Vec<(u64, String)> = std::thread::scope(|scope| {
-        let workers: Vec<_> =
-            (0..8)
-                .map(|_| {
-                    scope.spawn(|| {
-                        let mut done = Vec::new();
-                        while let Some(&seed) =
-                            seeds.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
-                        {
-                            let (ended, granted, shields, shield_grants, shield_held, per_lap, end) =
-                                shield_run(&source, mode, seed, cap);
-                            let ended = ended.map_or("never".to_string(), |tick| tick.to_string());
-                            done.push((seed, format!(
-                                "{seed} {ended} {granted} {shields} {shield_grants} {shield_held} {per_lap:.1} {end:.1}\n"
-                            )));
-                        }
-                        done
-                    })
+        let workers: Vec<_> = (0..8)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    while let Some(&seed) =
+                        seeds.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                    {
+                        let run = shield_run(&source, mode, seed, cap);
+                        let ended = run
+                            .ended
+                            .map_or("never".to_string(), |tick| tick.to_string());
+                        done.push((
+                            seed,
+                            format!(
+                                "{seed} {ended} {} {} {} {} {} {} {:.1} {:.1}\n",
+                                run.granted,
+                                run.shields,
+                                run.shield_grants,
+                                run.shield_held,
+                                run.forward_held,
+                                run.forward_spent,
+                                run.per_lap,
+                                run.end,
+                            ),
+                        ));
+                    }
+                    done
                 })
-                .collect();
+            })
+            .collect();
         workers
             .into_iter()
             .flat_map(|worker| worker.join().expect("a race thread"))

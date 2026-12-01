@@ -76,8 +76,8 @@ impl Lane {
             Some(kept) => (kept.adapted, kept.current, kept.fresh),
             None => (
                 [
-                    Target::new(device, "hd bloom adapted a", (1, 1)),
-                    Target::new(device, "hd bloom adapted b", (1, 1)),
+                    Target::state(device, "hd bloom adapted a"),
+                    Target::state(device, "hd bloom adapted b"),
                 ],
                 0,
                 true,
@@ -176,6 +176,46 @@ impl Lane {
             current: Cell::new(current),
             fresh: Cell::new(fresh),
         }
+    }
+
+    /// The adapted luma the last run wrote, read back (a blocking wait on the device):
+    /// zero before the first run.
+    pub(super) fn read_adapted(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> f32 {
+        let written = &self.adapted[1 - self.current.get()].texture;
+        let row = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("hd bloom adapted readback"),
+            size: u64::from(row),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = device.create_command_encoder(&Default::default());
+        encoder.copy_texture_to_buffer(
+            written.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: Some(1),
+                },
+            },
+            wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+        );
+        queue.submit(Some(encoder.finish()));
+        let slice = buffer.slice(..);
+        slice.map_async(wgpu::MapMode::Read, |_| {});
+        if device.poll(wgpu::PollType::wait_indefinitely()).is_err() {
+            return 0.0;
+        }
+        let Ok(bytes) = slice.get_mapped_range() else {
+            return 0.0;
+        };
+        half_to_f32(u16::from_le_bytes([bytes[0], bytes[1]]))
     }
 
     /// The adaptation as it stands.
@@ -291,5 +331,28 @@ impl Chain {
     #[must_use]
     pub fn seat_lane_builds(&self) -> u64 {
         self.seats.builds()
+    }
+}
+
+/// An IEEE half's bits as an `f32` (the adapted state is [`oag_gpu::formats::SCENE_FORMAT`]).
+fn half_to_f32(bits: u16) -> f32 {
+    let sign = if bits & 0x8000 == 0 { 1.0 } else { -1.0 };
+    let exponent = i32::from((bits >> 10) & 0x1f);
+    let mantissa = f32::from(bits & 0x3ff);
+    sign * match exponent {
+        0 => mantissa * 2f32.powi(-24),
+        31 => f32::INFINITY,
+        _ => (1.0 + mantissa / 1024.0) * 2f32.powi(exponent - 15),
+    }
+}
+
+#[cfg(test)]
+mod half_tests {
+    #[test]
+    fn halves_read_as_their_values() {
+        assert_eq!(super::half_to_f32(0x3c00), 1.0);
+        assert_eq!(super::half_to_f32(0x0000), 0.0);
+        assert_eq!(super::half_to_f32(0xc000), -2.0);
+        assert!((super::half_to_f32(0x236e) - 0.01451).abs() < 1e-5);
     }
 }
