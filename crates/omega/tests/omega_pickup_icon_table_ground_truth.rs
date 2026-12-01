@@ -29,7 +29,10 @@ const IDS: [Weapon; 11] = [
 /// "The 2048-mode icon rects").
 const TABLES: [(&str, usize); 2] = [
     ("data/extracted/ps4/omega-eu/uroot/eboot.bin", 0x84_21a0),
-    ("data/extracted/ps4/omega-eu-patch/uroot/eboot.bin", 0x8a_8230),
+    (
+        "data/extracted/ps4/omega-eu-patch/uroot/eboot.bin",
+        0x8a_8230,
+    ),
 ];
 
 /// Both executables hold, at half the atlas's scale, the rects the HUD draws. Fails if a row of
