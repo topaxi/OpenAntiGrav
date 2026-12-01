@@ -24,7 +24,14 @@ fn rewritten(photo: &Path, to: &Path, edit: impl FnOnce(&mut oag_game::shot_meta
     let mut meta = found.meta.expect("the text chunk");
     edit(&mut meta);
     let (width, height, pixels) = decode(photo);
-    let png = oag_game::shot_meta::encode(width, height, &pixels, &meta, found.record.as_ref());
+    let png = oag_game::shot_meta::encode(
+        width,
+        height,
+        &pixels,
+        &meta,
+        found.record.as_ref(),
+        oag_texture::png::Level::Fast,
+    );
     std::fs::write(to, png).expect("writing the rewritten photo");
 }
 
