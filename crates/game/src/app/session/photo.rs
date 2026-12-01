@@ -495,7 +495,7 @@ impl super::Session {
             self.photo_message(strings::FAILED);
             return;
         }
-        let path = photo::shot_path(&dir, title, now);
+        let path = photo::shot_path(&dir, title, now, &self.photo_writes);
         // The description is taken now: an accumulated shot moves the race and puts it back
         // before it writes.
         let pending = self.shot_pending("photo mode");
@@ -605,6 +605,7 @@ impl super::Session {
         if let Some(waiting) = self.photo.as_mut().and_then(|open| open.announced.as_mut()) {
             waiting.shown = true;
         }
+        self.collect_photo_writes();
         // The average a job set aside on an earlier frame is written first: the frame that set
         // it aside has not drawn the HUD over it yet.
         self.photo_finish_averaged();
@@ -612,32 +613,48 @@ impl super::Session {
         let Some((path, pending)) = self.photo.as_mut().and_then(|open| open.shot.take()) else {
             return;
         };
-        let result = self
-            .read_photo_output()
-            .and_then(|(pixels, width, height)| match pending {
-                Some(pending) => pending.write(&path, width, height, &pixels),
-                None => crate::capture::write_png(&path, width, height, &pixels),
-            });
         let redrawn = self
             .photo
             .as_mut()
-            .and_then(|open| open.redraw_began.take())
-            .map(|began| began.elapsed());
-        match result {
-            Ok(()) => {
-                debug!(
-                    "photo mode: saved {}{}",
-                    path.display(),
-                    redrawn.map_or_else(String::new, |took| format!(
-                        " (drawn at the output's size, {took:?} from the first frame to the file)"
-                    ))
-                );
-                self.photo_message(photo::saved_word(&path));
+            .and_then(|open| open.redraw_began.take());
+        match self.read_photo_output() {
+            Ok((pixels, width, height)) => {
+                if let Some(began) = redrawn {
+                    debug!(
+                        "photo mode: drawn at the output's size, {:?} from the first frame to the \
+                         pixels",
+                        began.elapsed()
+                    );
+                }
+                self.write_photo(path, pending, (width, height), pixels);
             }
             Err(why) => {
                 warn!("photo mode: cannot save {}: {why:#}", path.display());
                 self.photo_message(strings::FAILED);
             }
+        }
+    }
+
+    /// Encodes and writes a shot's pixels off this thread; [`Self::collect_photo_writes`] says
+    /// how it went.
+    pub(super) fn write_photo(
+        &mut self,
+        path: std::path::PathBuf,
+        pending: Option<super::photo_meta::Pending>,
+        (width, height): (u32, u32),
+        pixels: Vec<u8>,
+    ) {
+        self.photo_writes.start(path, move |path| match pending {
+            Some(pending) => pending.write(path, width, height, &pixels),
+            None => crate::capture::write_png(path, width, height, &pixels),
+        });
+    }
+
+    /// Says how each write that has ended went.
+    fn collect_photo_writes(&mut self) {
+        for written in self.photo_writes.finished() {
+            let word = written.report();
+            self.photo_message(word);
         }
     }
 

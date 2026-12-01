@@ -127,7 +127,7 @@ Ranked by what a player notices: hull and plume, then effects, then track and li
       the frame checked (the maintainer's tick 1017 shot); elsewhere they can still show. Photo mode's
       visibility was left as it is on purpose.
     - ~~From below, the sea is not measured~~ measured 2026-12-01 (`water-from-below`): the original
-      has culling on at Vineta K's `sea` (inherited from the draw before; confidence 65, no frame from under it taken) and ours now culls it; the underwater fog
+      has culling on at Vineta K's `sea` (inherited from the draw before; confidence 65, no frame from under it taken) and ours now culls it (except `enhanced`); the underwater fog and `enhanced`'s underside
       landed ([`water.md`](../../docs/rendering/water.md), "Pure: from below"). Left: batch bit
       `0x01` (fog off, 93 Vineta K batches) is not honoured, so those take the circuit's fog
       ([`underwater-fog.md`](../../docs/ghidra/functions/psp-pure-usa/underwater-fog.md)). Also

@@ -31,42 +31,14 @@ use std::path::{Path, PathBuf};
 
 const MOD: &str = "assets/mods/examples/hillside";
 
-/// RGB texels of a PNG `oag_texture::png::encode_rgba` wrote: stored deflate blocks, filter 0.
+/// A screenshot's width and RGB texels.
 fn decode(png: &[u8]) -> (usize, Vec<[u8; 3]>) {
-    let mut at = 8;
-    let (mut width, mut zlib) = (0usize, Vec::new());
-    while at + 8 <= png.len() {
-        let len = u32::from_be_bytes(png[at..at + 4].try_into().unwrap()) as usize;
-        let body = &png[at + 8..at + 8 + len];
-        match &png[at + 4..at + 8] {
-            b"IHDR" => width = u32::from_be_bytes(body[..4].try_into().unwrap()) as usize,
-            b"IDAT" => zlib.extend_from_slice(body),
-            _ => {}
-        }
-        at += 12 + len;
-    }
-    let (mut raw, mut at) = (Vec::new(), 2);
-    loop {
-        let last = zlib[at] & 1 == 1;
-        let len = u16::from_le_bytes([zlib[at + 1], zlib[at + 2]]) as usize;
-        raw.extend_from_slice(&zlib[at + 5..at + 5 + len]);
-        at += 5 + len;
-        if last {
-            break;
-        }
-    }
-    let texels = raw
-        .chunks_exact(1 + width * 4)
-        .flat_map(|row| {
-            row[1..]
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .map(|px| [px[0], px[1], px[2]])
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    (width, texels)
+    let image = oag_texture::replacer::decode_png(png).expect("the screenshot is a PNG");
+    let texels = image.rgba.as_chunks::<4>().0.iter();
+    (
+        image.width as usize,
+        texels.map(|p| [p[0], p[1], p[2]]).collect(),
+    )
 }
 
 fn copy_dir(from: &Path, to: &Path) {

@@ -112,9 +112,13 @@ impl Session {
                 body.orientation.w,
             ],
         };
-        let camera = race.photo().zip(race.photo_camera()).map(|(photo, pose)| {
-            shot_meta::camera_of(&format!("{:?}", photo.lens()).to_lowercase(), &pose)
-        });
+        let camera = race
+            .photo()
+            .zip(race.photo_camera())
+            .map(|(photo, pose)| {
+                shot_meta::camera_of(&format!("{:?}", photo.lens()).to_lowercase(), &pose)
+            })
+            .or_else(|| Some(shot_meta::Camera::of_race(race, false)));
         let picture = race
             .photo()
             .map(|photo| shot_meta::Picture::of(photo.effects(), None));

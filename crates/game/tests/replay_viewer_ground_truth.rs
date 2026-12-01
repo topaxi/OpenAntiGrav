@@ -1049,6 +1049,37 @@ impl Profile {
         );
         shot
     }
+
+    /// `--from-png` of `shot` with the checkout's default mods on: what it printed and logged.
+    fn remake(&self, image: &Path, shot: &Path) -> String {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
+            .arg(image)
+            .args([
+                "--no-audio",
+                "--no-soundtrack",
+                "--no-effects",
+                "--from-png",
+            ])
+            .arg(shot)
+            .arg("--screenshot")
+            .arg(self.dir.join("remade.png"))
+            .env("XDG_CONFIG_HOME", self.dir.join("config"))
+            .env("XDG_DATA_HOME", self.dir.join("data"))
+            .env("XDG_STATE_HOME", self.dir.join("state"))
+            .env("OAG_TRACKS", self.dir.join("no-tracks"))
+            .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+            .env_remove("WAYLAND_DISPLAY")
+            .env_remove("DISPLAY")
+            .output()
+            .expect("running oag-game");
+        let said = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(output.status.success(), "{said}");
+        said
+    }
 }
 
 /// `png` without its `oaGs` chunk: the text says there is a stream, the file has none.
@@ -1104,8 +1135,36 @@ fn a_dropped_screenshot_opens_the_viewer_on_its_tick_and_a_refused_one_says_why(
         .chain(["--give", "extension"])
         .collect();
     let modded = profile.shoot(&image, &modded_args, true, "modded");
+    // Remade with the same mods on, it warns of no difference: neither a mod nor their order.
+    let remade = profile.remake(&image, &modded);
+    assert!(remade.contains("MATCH"), "{remade}");
+    assert!(!remade.contains("mods differ"), "{remade}");
     let bytes = std::fs::read(&plain).expect("the shot");
     let found = oag_game::shot_meta::read(&bytes).expect("it reads back");
+    // A headless shot names its pressing and where it was drawn from, which is the race's
+    // own camera: one a redraw places again (the viewer opens on it below, with no photo mode).
+    let meta = found.meta.expect("the text chunk");
+    assert_eq!(meta.title.serial.as_deref(), Some("UCUS-98712"));
+    let camera = meta.camera.expect("a [camera]");
+    assert_eq!(camera.lens, oag_game::shot_meta::RACE_LENS);
+    let craft = meta.craft.expect("a craft").position;
+    let apart = (0..3)
+        .map(|c| (camera.eye[c] - craft[c]).powi(2))
+        .sum::<f32>()
+        .sqrt();
+    let forward = (0..3)
+        .map(|c| camera.forward[c].powi(2))
+        .sum::<f32>()
+        .sqrt();
+    assert!(
+        apart > 1.0 && apart < 60.0,
+        "the eye is {apart} from the craft"
+    );
+    assert!((forward - 1.0).abs() < 1.0e-3, "{:?}", camera.forward);
+    assert!(
+        camera.fov_deg.is_some_and(|fov| fov > 10.0 && fov < 150.0),
+        "{camera:?}"
+    );
     let record = found.record.expect("a --race shot carries its stream");
     assert_eq!(record.tick, 300);
     let wanted_hash = format!("{:016x}", record.hash);

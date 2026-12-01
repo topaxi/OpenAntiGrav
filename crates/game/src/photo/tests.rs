@@ -38,15 +38,44 @@ fn the_race_does_not_tick_while_the_mode_is_open() {
 #[test]
 fn a_second_shot_in_the_same_second_gets_a_name_of_its_own() {
     let dir = oag_testdata::scratch::dir("photo-name");
-    let first = shot_path(&dir, "Wipeout Pulse", 1_700_000_000);
+    let first = shot_path(&dir, "Wipeout Pulse", 1_700_000_000, &Default::default());
     assert_eq!(
         first.file_name().unwrap().to_str().unwrap(),
         "oag-wipeout-pulse-1700000000-1.png"
     );
     std::fs::write(&first, b"x").unwrap();
-    let second = shot_path(&dir, "Wipeout Pulse", 1_700_000_000);
+    let second = shot_path(&dir, "Wipeout Pulse", 1_700_000_000, &Default::default());
     assert_ne!(first, second);
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A job that takes a while, then writes its file.
+fn slow_write(writes: &mut writes::Writes, path: &std::path::Path) {
+    writes.start(path.to_path_buf(), |path| {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        Ok(std::fs::write(path, b"x")?)
+    });
+}
+
+#[test]
+fn a_name_still_being_written_is_not_given_to_the_next_shot() {
+    let dir = oag_testdata::scratch::dir("photo-name-held");
+    let mut under_way = writes::Writes::default();
+    let first = shot_path(&dir, "x", 1, &under_way);
+    slow_write(&mut under_way, &first);
+    assert!(!first.exists(), "the write is still under way");
+    assert_ne!(shot_path(&dir, "x", 1, &under_way), first);
+}
+
+#[test]
+fn leaving_the_game_waits_for_the_photos_being_written() {
+    let dir = oag_testdata::scratch::dir("photo-drop");
+    let path = dir.join("shot.png");
+    let mut under_way = writes::Writes::default();
+    slow_write(&mut under_way, &path);
+    assert!(under_way.finished().is_empty(), "it has not ended yet");
+    drop(under_way);
+    assert!(path.exists(), "dropping the writes lost a photo");
 }
 
 #[test]

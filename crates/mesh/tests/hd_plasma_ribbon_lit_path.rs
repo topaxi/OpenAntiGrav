@@ -157,7 +157,7 @@ fn the_picture_is_warped_by_its_alpha_scrolled_by_the_clock_and_rimmed_by_the_vi
         scene.light.direction = [0.0, 0.0, 1.0];
         scene.fog.camera = [0.0, 0.0, 100.5];
         scene.time = [seconds; 4];
-        draw(&device, &queue, model, scene)
+        draw(&device, &queue, model, scene, Pass::Blend)
     };
     let none = [0.0; 3];
     let head_on = [0.0, 0.0, 1.0];
@@ -201,7 +201,7 @@ fn the_picture_is_warped_by_its_alpha_scrolled_by_the_clock_and_rimmed_by_the_vi
         scene.zone.enabled = 1.0;
         // The arena shape keeps the surface's own picture under the grade.
         scene.zone.shape[0] = 1.0;
-        draw(&device, &queue, model, scene)
+        draw(&device, &queue, model, scene, Pass::Blend)
     };
     assert_eq!(
         zone(&model(PROGRAM_PLASMA_RIBBON, tint, head_on), 0.25),
@@ -216,7 +216,7 @@ fn the_picture_is_warped_by_its_alpha_scrolled_by_the_clock_and_rimmed_by_the_vi
 }
 
 /// Identity camera and model, so clip space is model space.
-fn uniforms() -> Vec<u8> {
+pub(crate) fn uniforms() -> Vec<u8> {
     let identity: [[f32; 4]; 4] = [
         [1.0, 0.0, 0.0, 0.0],
         [0.0, 1.0, 0.0, 0.0],
@@ -233,8 +233,22 @@ fn uniforms() -> Vec<u8> {
     bytes
 }
 
+/// The pipeline a lit-path test draws its triangle through.
+#[derive(Clone, Copy)]
+pub(crate) enum Pass {
+    Blend,
+    Opaque,
+    AlphaTest,
+}
+
 /// Draws the model once into a `SIZE`x`SIZE` target and reads the centre back.
-fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene) -> [u8; 4] {
+pub(crate) fn draw(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    model: &Model,
+    scene: Scene,
+    through: Pass,
+) -> [u8; 4] {
     let built = mesh_render::build(
         device,
         queue,
@@ -325,7 +339,11 @@ fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene)
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(&built.blend_pipeline[0]);
+        pass.set_pipeline(match through {
+            Pass::Blend => &built.blend_pipeline[0],
+            Pass::Opaque => &built.pipeline,
+            Pass::AlphaTest => &built.alpha_test_pipeline,
+        });
         pass.set_bind_group(0, &bind_group, &[0]);
         // Slot 1: the model's own textures. Slot 0 is `build`'s white 1x1.
         pass.set_bind_group(1, &built.texture_binds[1], &[]);

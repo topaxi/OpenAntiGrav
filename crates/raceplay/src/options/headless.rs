@@ -125,6 +125,7 @@ impl SimSetup {
             weapon_pad_refresh: 0.0,
             pose_override: None,
             field_poses: Vec::new(),
+            tournament_grid: Vec::new(),
             capture_zone: None,
         }
     }

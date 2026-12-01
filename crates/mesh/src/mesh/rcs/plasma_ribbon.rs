@@ -30,8 +30,6 @@ const FAMILY: &str = "cf_plasma_glow2";
 const SAMPLER: u32 = 0x3bdc_0403;
 /// The only parameter its fragment block declares.
 const FOG: u32 = 0x3dc3_1258;
-/// `~crc32("time")`.
-const TIME: u32 = 0x906b_67ba;
 /// The first texture coordinate's attribute hash.
 const UV: u32 = 0x4272_14fc;
 /// The `x4` output scale code.
@@ -102,13 +100,8 @@ fn fragment_law(declared: &rcsmaterial::Declared, program: &Program) -> Option<(
 /// The vertex block's `(noise_scale, rate)`: `v * k` into one lane and `v + rate * time` into
 /// another of the same interpolator.
 fn vertex_law(blob: &[u8], variant: rcsmaterial::Variant) -> Option<(f32, f32)> {
-    let declared = rcsmaterial::Declared::parse(blob, variant.vertex.offset)?;
-    let (_, register, _) = declared
-        .parameter_patches
-        .iter()
-        .find(|(h, ..)| *h == TIME)?;
+    let scroll = super::vertex_scroll::added_clock(blob, variant)?;
     let program = vertex::Program::of(blob, variant.vertex)?;
-    let scroll = program.clock_rate(u32::from(*register).checked_sub(256)?, UV)?;
     let noise = program.literal_product(UV)?;
     (scroll.from == 1 && noise.from == 1 && scroll.texcoord == noise.texcoord)
         .then_some((noise.factor, scroll.rate))

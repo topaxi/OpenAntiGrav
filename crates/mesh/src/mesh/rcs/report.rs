@@ -320,6 +320,12 @@ pub struct Report {
     /// `cf_laserrail_cap` slots left still: the program did not read, the picture did not decode,
     /// or the glow table or third binding was full or taken.
     pub cap_scroll_unread: usize,
+    /// `nr_crowd_bustle` slots drawn with the noise-shifted sprites - see
+    /// `super::crowd_bustle`.
+    pub crowd_bustle_bound: usize,
+    /// `nr_crowd_bustle` slots left still: the program did not read, the noise did not
+    /// decode, or the glow table was full or taken.
+    pub crowd_bustle_unread: usize,
     /// `cf_fx350` slots whose opacity curve was bound - see `super::layer_opacity`.
     pub layer_opacity_bound: usize,
     /// `cf_fx350` slots left at full opacity: no curve channel drives `Constant1`, or the glow or
@@ -350,6 +356,10 @@ pub struct Report {
     /// Materials whose vertex program scrolls their one texture off `time`
     /// and an authored rate - see `super::vertex_scroll`.
     pub vertex_scrolls: usize,
+    /// `cf_startbeam_glow` materials scrolled by the clock their vertex block adds to `v`.
+    pub start_beams: usize,
+    /// `cf_startbeam_glow` materials whose blocks did not read (drawn still).
+    pub start_beams_unread: usize,
     /// HD light-cone materials whose noise and ramp were bound - see
     /// `super::light_cone`.
     pub light_cone_bound: usize,
@@ -681,6 +691,14 @@ impl Report {
         } + &match self.cap_scroll_unread {
             0 => String::new(),
             n => format!(", {n} laser-rail cap material(s) whose glow could not be bound"),
+        } + &match self.crowd_bustle_bound {
+            0 => String::new(),
+            n => format!(", {n} crowd material(s) with the scrolling noise bound"),
+        } + &match self.crowd_bustle_unread {
+            0 => String::new(),
+            n => format!(
+                ", {n} crowd material(s) whose program or noise could not be read (they stand still)"
+            ),
         } + &match self.layer_opacity_bound {
             0 => String::new(),
             n => format!(", {n} billboard layer(s) with their opacity curve bound"),
@@ -720,6 +738,12 @@ impl Report {
         } + &match self.vertex_scrolls {
             0 => String::new(),
             n => format!(", {n} material(s) scrolling their texture off an authored rate"),
+        } + &match self.start_beams {
+            0 => String::new(),
+            n => format!(", {n} start beam material(s) scrolling with the clock"),
+        } + &match self.start_beams_unread {
+            0 => String::new(),
+            n => format!(", {n} start beam material(s) whose program did not read (drawn still)"),
         } + &match self.holo_billboard_bound {
             0 => String::new(),
             n => format!(", {n} holographic billboard material(s) drawn by their overlay combine"),

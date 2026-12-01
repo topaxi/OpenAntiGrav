@@ -404,6 +404,64 @@ impl Program {
         })
     }
 
+    /// The rate of a coordinate this program scales and then scrolls:
+    /// `v[attribute] * c[scale] + rate * c[clock]`, the rate a literal of this block
+    /// moved into a temporary before the clock multiplies it.
+    ///
+    /// The three instructions, in any of the temporary layouts the blocks use:
+    /// `MOV R.l, c[literal]`, `MUL P, R.l, c[clock]`, then `ADD _, P, Q` where `Q`
+    /// was written by `MUL Q, v[attribute], c[scale]`. `clock` and `scale` are the
+    /// `c[]` numbers the block's parameter table gives them (`vreg` less 256).
+    /// `docs/formats/rcsmaterial.md`, "The crowd".
+    #[must_use]
+    pub fn scrolled_product(&self, clock: u32, scale: u32, attribute: u32) -> Option<f32> {
+        const VEC_MUL: u8 = 0x02;
+        let slot = self.attribute_slot(attribute)?;
+        let temp = |source: u32| (source & 3 == SOURCE_TEMPORARY).then_some((source >> 2) & 0x1f);
+        let writes = |i: &Instruction, register: u32| {
+            i.vec_op != 0 && !i.dest_is_output && i.dest_temp == register
+        };
+        self.instructions.iter().enumerate().find_map(|(n, add)| {
+            if add.vec_op != VEC_ADD {
+                return None;
+            }
+            let [a, b] = [0, 2].map(|k| temp(add.sources[k]));
+            let (a, b) = (a?, b?);
+            [(a, b), (b, a)].into_iter().find_map(|(product, scaled)| {
+                let before = &self.instructions[..n];
+                before.iter().rev().find(|i| {
+                    writes(i, scaled)
+                        && i.vec_op == VEC_MUL
+                        && u32::from(i.input) == slot
+                        && i.constant == scale
+                        && i.input_and_constant([0, 1]).is_some()
+                })?;
+                let (m, mul) = before.iter().enumerate().rev().find(|(_, i)| {
+                    writes(i, product) && i.vec_op == VEC_MUL && i.constant == clock
+                })?;
+                let source = [0, 1]
+                    .map(|k| mul.sources[k])
+                    .into_iter()
+                    .find(|&s| temp(s).is_some())?;
+                let (register, lane) = (temp(source)?, Instruction::source_lane(source));
+                let writer = before[..m]
+                    .iter()
+                    .rev()
+                    .find(|w| writes(w, register) && w.write_mask & (8 >> lane) != 0)?;
+                let literal = writer.sources[0];
+                if writer.vec_op != VEC_MOV
+                    || literal & 3 != SOURCE_CONSTANT
+                    || literal & SOURCE_NEGATE != 0
+                    || source & SOURCE_NEGATE != 0
+                {
+                    return None;
+                }
+                let (_, value) = self.literals.iter().find(|(c, _)| *c == writer.constant)?;
+                Some(value[Instruction::source_lane(literal)])
+            })
+        })
+    }
+
     /// `MUL o[TC n].lane, v[k].from, c[literal]` (either order) on attribute
     /// `attribute`: the interpolator lane one of the block's own
     /// [`Self::literals`] scales a coordinate into.

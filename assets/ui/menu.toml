@@ -1791,6 +1791,19 @@ values = ["off", "on"]
 restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
 
 
+# HD's Quake drawn on Pulse and Pure: the circuit's own road spans lift under the wave and the
+# cameras and hull ride it. **Ours, off by default, and a picture only**: the race, its hits and
+# its replays are the title's own either way. Dropped on HD, 2048 and Omega, whose Quake is this
+# one, by `menu::Definition::drop_unavailable_modern_quake`. Read when a race loads.
+[[page.entry]]
+kind = "choice"
+label = "MODERN QUAKE"
+string_id = "OAG_GRAPHICS_MODERN_QUAKE"
+setting = "graphics.modern_quake"
+values = ["off", "on"]
+restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
+
+
 # `fps` is one line of numbers; `pacing` adds the graph, which is the one that
 # shows uneven frames - an average frame rate is exactly what hides them.
 # `dev` adds a third line of scene counts (draw calls, triangles). Drawn over

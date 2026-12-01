@@ -224,6 +224,7 @@ OAG_DISPLAY_MULTIPLAYER_TAGS = { text = "ÉTIQUETTES MULTIJOUEUR", human = false
 # GRAPHICS's own rows. The PC-rendering jargon block (`RENDERER`,
 # `RENDER_SCALE`, `TARGET_FPS`, `RECONSTRUCTION`, `UPSCALER_SHARPNESS`,
 # `MSAA`, `BOOST_FOV_KICK`, `PERFORMANCE_OVERLAY`) is under [untranslated].
+OAG_GRAPHICS_MODERN_QUAKE = { text = "SÉISME MODERNE", human = false }
 OAG_GRAPHICS_MINIMUM_RESOLUTION = { text = "RÉSOLUTION MINIMALE", human = false }
 OAG_GRAPHICS_MOTION_BLUR = { text = "FLOU DE MOUVEMENT", human = false }
 OAG_GRAPHICS_SHADOWS = { text = "OMBRES", human = false }

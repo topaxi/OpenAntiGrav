@@ -202,6 +202,78 @@ pub fn spans(file: &[u8], node: &Node) -> Result<Vec<Span>> {
         .collect()
 }
 
+/// A road batch a `Quake` node's table names, and which of its vertices the
+/// wave may move.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiftBatch {
+    /// File offset of the GE batch header.
+    pub batch: usize,
+    /// One per vertex of the batch; `false` is a pinned vertex.
+    pub movable: Vec<bool>,
+}
+
+/// Bytes of payload header and per record in a table older than version 6.
+const COMPACT_HEADER: usize = 8;
+const COMPACT_RECORD: usize = 0x60;
+
+/// The batches and movable vertices of a `Quake` node, in either table layout:
+/// version 6's [`spans`] or Pure's compact version 4 record.
+///
+/// The compact record is only read as far as these two fields: `+0x20` u16
+/// parameter stride, `+0x28` self-relative parameters, `+0x2c` self-relative
+/// batch header, `+0x30` u16 vertex count
+/// (`docs/ghidra/functions/psp-pure-usa/quake.md`, "The road span table").
+pub fn lift_batches(file: &[u8], node: &Node) -> Result<Vec<LiftBatch>> {
+    if crate::vex::version(file)? >= 6 {
+        return Ok(spans(file, node)?
+            .into_iter()
+            .map(|span| LiftBatch {
+                batch: span.batch,
+                movable: span.parameters.iter().map(Option::is_some).collect(),
+            })
+            .collect());
+    }
+    let payload = node.payload();
+    if payload.end > file.len() || payload.len() < COMPACT_HEADER {
+        return Err(Error::TooShort { got: payload.len() });
+    }
+    let le = ByteOrder::Little;
+    let count = le.u32(file, payload.start) as usize;
+    let records = payload.start + COMPACT_HEADER;
+    let end = records + count * COMPACT_RECORD;
+    if end > file.len() {
+        return Err(Error::OutOfBounds {
+            what: "compact quake span records",
+            end,
+            len: file.len(),
+        });
+    }
+    let out_of_bounds = |what| Error::OutOfBounds {
+        what,
+        end: file.len() + 1,
+        len: file.len(),
+    };
+    let relative = |at: usize| at.checked_add_signed(le.u32(file, at) as i32 as isize);
+    (0..count)
+        .map(|i| {
+            let r = records + i * COMPACT_RECORD;
+            let batch = relative(r + 0x2c).ok_or(out_of_bounds("compact quake span batch"))?;
+            let at = relative(r + 0x28).ok_or(out_of_bounds("compact quake span parameters"))?;
+            let stride = usize::from(le.u16(file, r + 0x20));
+            let vertex_count = usize::from(le.u16(file, r + 0x30));
+            if vertex_count > 0 && at + (vertex_count - 1) * stride + 4 > file.len() {
+                return Err(out_of_bounds("compact quake span parameters"));
+            }
+            Ok(LiftBatch {
+                batch,
+                movable: (0..vertex_count)
+                    .map(|k| le.u32(file, at + k * stride) != u32::MAX)
+                    .collect(),
+            })
+        })
+        .collect()
+}
+
 /// Which console wrote the table: a first record whose batch is a VIF packet is
 /// the PS2's. Keyed on the data, never on a title.
 fn parameter_layout(file: &[u8], records: usize, count: usize) -> Parameters {

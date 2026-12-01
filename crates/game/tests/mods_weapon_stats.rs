@@ -152,7 +152,7 @@ fn a_replay_lists_and_mounts_single_player_mods_a_room_leaves_out() {
     );
 
     let mounts = |mods: &Mods, listed: &[oag_replay::RaceMod], network: bool| {
-        let layering = mods.replay_layering(listed, network).unwrap();
+        let layering = mods.replay_layering(listed, &[], network).unwrap();
         layering.enabled.iter().any(|m| m.id == "oag.rebalance")
     };
     assert!(
@@ -164,7 +164,7 @@ fn a_replay_lists_and_mounts_single_player_mods_a_room_leaves_out() {
         !mounts(&load(&alone, false), &entries, true),
         "a room never mounts it"
     );
-    let shipped = load(&dir, false).replay_layering(&entries, false);
+    let shipped = load(&dir, false).replay_layering(&entries, &[], false);
     assert!(
         shipped.is_ok(),
         "the files are the same: the identity ignores the flag"
@@ -221,7 +221,7 @@ fn a_replay_of_another_build_of_a_mod_is_refused_by_name() {
         load(&dir, true).replay_entries(&["oag.rebalance".to_string()], &[], &Default::default());
     let other = edited("replay-build", "time = 2.5", "time = 3.0").unwrap();
     let why = load(&other, true)
-        .replay_layering(&entries, false)
+        .replay_layering(&entries, &[], false)
         .unwrap_err()
         .to_string();
     assert!(why.contains("Rebalance (oag.rebalance) 1.0.0"), "{why}");
@@ -248,4 +248,59 @@ fn its_adds_line_says_weapon_tuning_on_pulse_and_hd_does_not_list_it() {
     );
     assert_eq!(adds(oag_pulse::TITLE, false), Some(Vec::new()));
     assert_eq!(adds(oag_hd::TITLE, true), None, "not a mod for HD");
+}
+
+/// Two mods patching one attribute: of the two the first mounted wins, so a rebuild mounts them
+/// in the order the recording names, here the search order, which is not the id order.
+#[test]
+fn a_replay_mounts_its_mods_in_the_order_the_recording_lists_them() {
+    let dir = oag_testdata::scratch::dir("mods-weapon-stats-order");
+    for (folder, id, damage) in [
+        ("a-first", "test.zeta", "0.2"),
+        ("b-second", "test.alpha", "0.4"),
+    ] {
+        std::fs::create_dir_all(dir.join(folder)).unwrap();
+        std::fs::write(
+            dir.join(folder).join("oag-mod.toml"),
+            format!(
+                r#"
+toml-schema = {{ location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }}
+
+[mod]
+id = "{id}"
+name = "{id}"
+version = "1.0.0"
+authors = ["A. Modder"]
+license = "MIT"
+description = "One patch."
+titles = ["wipeout-pulse"]
+
+[weapon-stats.elimination.leachbeam]
+damage = {damage}
+"#
+            ),
+        )
+        .unwrap();
+    }
+    let mods = Mods::load_from(&[dir.to_path_buf()], &settings::Mods::default()).unwrap();
+    let enabled = |enabled: &[oag_source::layers::EnabledMod]| {
+        enabled
+            .iter()
+            .map(|m| oag_replay::ActiveMod::new(&m.id, &m.version))
+            .collect::<Vec<_>>()
+    };
+    let recorded = enabled(&mods.for_loads().enabled);
+    assert_eq!(
+        recorded[0].id, "test.zeta",
+        "the search order, not the id order"
+    );
+    let ids: Vec<String> = recorded.iter().map(|m| m.id.clone()).collect();
+    let listed = mods.replay_entries(&ids, &[], &Default::default());
+    assert_eq!(listed.len(), 2);
+
+    let rebuilt = mods.replay_layering(&listed, &recorded, false).unwrap();
+    assert_eq!(
+        oag_replay::ActiveMod::differences(&recorded, &enabled(&rebuilt.enabled)),
+        None
+    );
 }
