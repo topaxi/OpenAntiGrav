@@ -153,7 +153,16 @@ fn vineta_ks_seabed_caustics_and_open_sea_draw_and_follow_the_clock() {
     check_pass(disc, &scratch, (VINETA, OVER_THE_SEABED));
     let scratch = oag_testdata::scratch::dir("open-sea");
     check_pass(disc, &scratch, (VINETA, OVER_THE_OPEN_SEA));
+}
+
+#[test]
+#[ignore = "needs the Pure PSP EU disc image in data/images/ and a GPU adapter"]
+fn vineta_ks_tunnel_takes_the_underwater_fog_and_its_own_underside() {
+    let Some(image) = oag_testdata::image("data/images/pure-psp-eu.chd") else {
+        return;
+    };
     let scratch = oag_testdata::scratch::dir("tunnel");
+    let disc = (image.as_path(), "Wipeout Pure (PSP)");
     check_tunnel_fog(disc, &scratch);
     check_underside(disc, &scratch);
 }
