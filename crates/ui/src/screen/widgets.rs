@@ -254,6 +254,7 @@ impl Screens {
                 .children_named("Entry")
                 .filter_map(|entry| entry.value("idstring").map(str::to_string))
                 .collect(),
+            rows_height: None,
         }
     }
 

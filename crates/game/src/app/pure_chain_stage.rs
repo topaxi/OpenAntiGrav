@@ -40,7 +40,8 @@ impl PureChainStage {
     ) -> Self {
         let view = pure_chain::present(&chain, &strings, title, records);
         let mut open = Self {
-            choice: Choice::new(view.title, view.context, view.pitch, view.rows),
+            choice: Choice::new(view.title, view.context, view.pitch, view.rows)
+                .with_strip(view.rows_height),
             chain,
             strings,
             title,
@@ -94,7 +95,8 @@ impl PureChainStage {
             self.follow_art();
             return;
         }
-        let mut choice = Choice::new(view.title, view.context, view.pitch, view.rows);
+        let mut choice = Choice::new(view.title, view.context, view.pitch, view.rows)
+            .with_strip(view.rows_height);
         if self.chain.at() == Step::Class
             && let Some(tag) = self.chain.class_tag()
         {
