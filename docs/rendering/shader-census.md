@@ -2,7 +2,7 @@
 
 Every material an ordinary race draws on HD/Fury, Omega and 2048, grouped by the fragment
 program it draws with. Read lanes are drawn from the ranked tables at the end. Measured
-2026-11-27 by `crates/mesh/tests/shader_census_ground_truth.rs`; Pulse and Pure are
+2026-11-27 (`cf_fx350` claimed 2026-12-01) by `crates/mesh/tests/shader_census_ground_truth.rs`; Pulse and Pure are
 fixed-function and out of scope.
 
 ## What each status means
@@ -63,7 +63,7 @@ row only. The HD PSN download edition (`data/extracted/ps3/hd-psn-eu`) is not ce
 
 | title | programs | chunks | matcher | generic, reads more | generic, plain | unread |
 |---|---|---|---|---|---|---|
-| HD/Fury | 608 | 61823 | 11768 (19.0%) | 22469 (36.3%) | 26044 (42.1%) | 1542 (2.5%) |
+| HD/Fury | 608 | 61823 | 11775 (19.0%) | 22469 (36.3%) | 26044 (42.1%) | 1535 (2.5%) |
 | Omega | 679 | 188304 | 76613 (40.7%) | 68158 (36.2%) | 43413 (23.1%) | 120 (0.1%) |
 | 2048 | 418 | 204666 | 72015 (35.2%) | 42982 (21.0%) | 89668 (43.8%) | 1 (0.0%) |
 
@@ -101,7 +101,7 @@ A change that moves a program's status fails the test naming the key; copy the n
 `<dir>/<name>.tsv` over `crates/mesh/tests/shader_census/` once the change is intended, and
 update this page.
 
-## HD/Fury: unread (17 programs)
+## HD/Fury: unread (16 programs)
 
 | program | status | chunks | material families | circuits (chunks) | file |
 |---|---|---|---|---|---|
@@ -112,7 +112,6 @@ update this page.
 | `nokey:simpletextureuvoffsetscale` | unread:no-variant | 50 | simpletextureuvoffsetscale | billboards 50 | `DATA02:data/materials/billboards/simpletextureuvoffsetscale.rcsmaterial` |
 | `nokey:simpletextureandtexturealpha` | unread:no-variant | 47 | simpletextureandtexturealpha | billboards 47 | `DATA00:data/materials/billboards/simpletextureandtexturealpha.rcsmaterial` |
 | `nokey:constantcolour` | unread:no-variant | 45 | constantcolour | billboards 45 | `DATA02:data/materials/billboards/constantcolour.rcsmaterial` |
-| `nokey:cf_fx350` | unread:no-variant | 7 | cf_fx350 | billboards 7 | `DATA02:data/materials/billboards/cf_fx350.rcsmaterial` |
 | `nokey:vertexcolourandtexturealpha` | unread:no-variant | 4 | vertexcolourandtexturealpha | billboards 4 | `DATA02:data/materials/billboards/vertexcolourandtexturealpha.rcsmaterial` |
 | `8c9534915b807d6d` | unread:probe_lit | 1 | glass_colour_spec_trans | craft 1 | `DATA02:data/materials/ships/glass_colour_spec_trans.rcsmaterial @0x3bf0` |
 | `nokey:hd_enginetrail` | unread:no-variant | 1 | hd_enginetrail | ribboneffects 1 | `DATA02:data/ribboneffects/materials/hd_enginetrail.rcsmaterial` |

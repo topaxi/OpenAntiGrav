@@ -43,14 +43,14 @@ fn raw_parameter_hash(data: &[u8], material_at: usize, target_index: u32) -> u32
 const GANTRY_MODEL: &str = "/data/billboards/hd_adverts/321go/321go_startfinish.rcsmodel";
 
 fn model() -> Option<Vec<u8>> {
+    read_model(GANTRY_MODEL)
+}
+
+fn read_model(entry: &str) -> Option<Vec<u8>> {
     let path = image()?;
     let spec = format!("{}:PS3_GAME/USRDIR/DATA02.PSARC", path.display());
     let mut archive = oag_assets::psarc::Archive::open(&spec).expect("the archive opens");
-    Some(
-        archive
-            .read_path(GANTRY_MODEL)
-            .expect("the digit board's model reads"),
-    )
+    Some(archive.read_path(entry).expect("the model reads"))
 }
 
 /// **Four of five materials carry a curve, and they are exactly the four
@@ -284,4 +284,42 @@ fn material_one_s_y_channel_ramps_smoothly_across_its_frameset_boundary() {
         (after - before).abs() < 0.01,
         "no jump across the frameset boundary: {before:.4} then {after:.4}"
     );
+}
+
+/// **A curve's channels read the clip's channels in order, not by component**
+/// (`AnimCurve_EvaluateChannels` passes its loop counter). `fx350`'s curve is
+/// `uvOffset.x`, `uvOffset.y`, `Constant1.x`, so its third channel reads the clip's third
+/// track, the logo's opacity: 1 until 3.3 s of the 4.5 s loop and 0 from 3.7 s. Read by
+/// component it would be `uvOffset.x`'s, 0.3 at 4.0 s.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn fx350_s_third_channel_is_its_opacity_and_it_ends_at_zero() {
+    let Some(data) = read_model("/data/billboards/hd_adverts/321go/fx350.rcsmodel") else {
+        return;
+    };
+    let parsed = rcsmodel::Model::parse(&data).expect("the model parses");
+    let curves: Vec<_> = parsed
+        .materials
+        .iter()
+        .filter_map(|m| m.curve.as_ref())
+        .collect();
+    let [curve] = curves.as_slice() else {
+        panic!("one material carries a curve, found {}", curves.len());
+    };
+    let constant1 = oag_rcs::rcsmaterial::name_hash("Constant1");
+    let opacity = |seconds: f32| {
+        curve
+            .sample(&data, seconds)
+            .into_iter()
+            .find(|(c, _)| c.name_hash == constant1 && c.component == 0)
+            .expect("the curve drives Constant1.x")
+            .1
+    };
+    for (seconds, expected) in [(1.0, 1.0), (3.0, 1.0), (3.5, 0.6), (4.0, 0.0), (4.4, 0.0)] {
+        let got = opacity(seconds);
+        assert!(
+            (got - expected).abs() < 0.02,
+            "Constant1.x at {seconds} s: {got}, expected {expected}"
+        );
+    }
 }
