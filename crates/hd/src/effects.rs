@@ -212,8 +212,12 @@ const FAR_BARS: &[&str] = &[
 /// removed from the original's frame by zeroing their gate
 /// (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`, "The screen wash"). The
 /// Rocket's track blast: the original draws its `dc_flare_d` quads on a wall hit
-/// (`docs/rendering/particle-fill.md`, "A Rocket on the wall paired").
+/// (`docs/rendering/particle-fill.md`, "A Rocket on the wall paired"). The absorb burst's
+/// `glow`: the original draws one white-cyan quad per burst instance, absent from a control and
+/// from a held-pickup frame (`docs/rendering/weapon-absorb-pairs.md`, "HD: the burst's glow
+/// template").
 const TEMPLATES: &[&str] = &[
+    engine_effects::ABSORB_EFFECT,
     engine_effects::PLASMA_FLARE_EFFECT,
     engine_effects::PLASMA_CHARGING_EFFECT,
     engine_effects::CRAFT_BLAST_EFFECT,
