@@ -25,13 +25,16 @@ use crate::Race;
 /// player alone, and an opponent's shell is drawn from outside whatever the
 /// player's camera is doing.
 pub(super) fn shell_visible(race: &Race, slot: usize) -> bool {
-    race.shield_of(slot).visible() && (slot != 0 || race.view.draws_own_ship(&race.core))
+    race.shield_of(slot).visible() && !race.view.hides_hull_of(&race.core, slot)
 }
 
 /// Whether the cockpit sphere is drawn this frame: the player's shield is up
 /// and the camera is inside the hull.
 pub(super) fn cockpit_shield_visible(race: &Race) -> bool {
-    !race.view.draws_own_ship(&race.core)
+    // The player's own view alone: an extra seat looking back drops its shell and draws no
+    // sphere (chosen, not measured).
+    race.view.viewed_slot(&race.core) == race.core.player_slot()
+        && !race.view.draws_own_ship(&race.core)
         && race.shield_of(0).visible()
         && race.core.sim.ship_active(0)
 }

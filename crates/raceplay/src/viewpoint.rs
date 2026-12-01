@@ -381,7 +381,8 @@ impl Race {
                 .core
                 .sim
                 .placements_of(slot)
-                .wrapping_add(self.view.restores),
+                .wrapping_add(self.view.restores)
+                .wrapping_add(self.view.look_back_cuts[slot]),
             None => self.view.camera_cuts(&self.core),
         }
     }
@@ -397,9 +398,11 @@ impl Race {
         if let Some(view) = self.view.viewpoints.portal.get() {
             return Some(view);
         }
-        self.view
-            .extra_viewpoint()
-            .map(|slot| self.view.viewpoints.view(slot, self.view.draw_alpha()))
+        self.view.extra_viewpoint().map(|slot| {
+            self.view
+                .seat_look_back_view(&self.core, slot)
+                .unwrap_or_else(|| self.view.viewpoints.view(slot, self.view.draw_alpha()))
+        })
     }
 }
 
@@ -411,6 +414,33 @@ impl RaceView {
         self.viewpoints.count.max(1)
     }
 
+    /// Whether the extra seat in `slot` is looking back: its button held, its craft not
+    /// finished, and a camera of its own to swap. The player's own view is
+    /// [`Self::looking_back`].
+    #[must_use]
+    pub fn seat_looking_back(&self, core: &SimRace, slot: usize) -> bool {
+        slot != core.player_slot()
+            && self.look_back.get(slot).copied().unwrap_or(false)
+            && self.viewpoints.cams.get(slot).is_some_and(Option::is_some)
+            && !core.sim.world.race[slot].finished
+    }
+
+    /// The backward rig on the extra seat in `slot`'s craft while it looks back, rigid and
+    /// at this tick, as the player's is ([`oag_render::camera::backward`]).
+    pub(super) fn seat_look_back_view(&self, core: &SimRace, slot: usize) -> Option<Mat4> {
+        if !self.seat_looking_back(core, slot) {
+            return None;
+        }
+        let ship = &core.sim.world.ships[slot];
+        Some(oag_render::camera::backward::view(
+            self.followed(core, slot),
+            &self.backward_params,
+            ship.physics.roll_phase,
+            ship.physics.steer_lean,
+            ship.quake_lift,
+        ))
+    }
+
     /// The extra slot being drawn, `None` for the player's own view.
     pub(super) fn extra_viewpoint(&self) -> Option<usize> {
         self.viewpoints.drawing.get().map(usize::from)
@@ -419,12 +449,14 @@ impl RaceView {
     /// An extra view's blended camera with its seat's impact shake, `None` for the player's
     /// own. The shake is the seat's state this tick, turned about the blended view as the
     /// player's is ([`oag_render::camera::shake::Shake::apply`]).
-    pub(super) fn extra_view(&self) -> Option<Mat4> {
+    pub(super) fn extra_view(&self, core: &SimRace) -> Option<Mat4> {
         if let Some(view) = self.viewpoints.portal.get() {
             return Some(view);
         }
         let slot = self.extra_viewpoint()?;
-        let base = self.viewpoints.view(slot, self.draw_alpha());
+        let base = self
+            .seat_look_back_view(core, slot)
+            .unwrap_or_else(|| self.viewpoints.view(slot, self.draw_alpha()));
         Some(match self.viewpoints.shake_of(slot) {
             Some(shake) => shake.apply(base),
             None => base,
@@ -442,7 +474,12 @@ impl RaceView {
         let slot = self.extra_viewpoint()?;
         let body = &core.sim.world.ships[slot].physics.body;
         let speed = body.forward().dot(body.linear_velocity);
-        let degrees = (self.chase_far.fov + SPEED_FOV_GAIN_DEG * speed)
+        let authored = if self.seat_looking_back(core, slot) {
+            self.backward_params.fov
+        } else {
+            self.chase_far.fov
+        };
+        let degrees = (authored + SPEED_FOV_GAIN_DEG * speed)
             .clamp(FOV_GUARD_DEG.0, FOV_GUARD_DEG.1);
         let authored = setting.apply(degrees.to_radians());
         // The player's order and its zero case (`finish_vertical_fov`).

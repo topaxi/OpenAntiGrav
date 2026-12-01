@@ -142,14 +142,15 @@ pub struct RaceView {
     pub(super) internal_params: InternalParams,
     /// `<BackwardCamera>`: the look-back view, rigid like the cockpit.
     pub(super) backward_params: oag_render::camera::backward::BackwardParams,
-    /// Whether the player is holding the look-back button this frame. Render-only, like
-    /// [`Self::camera_view`]: the original's simulation never reads the button
-    /// (`docs/ghidra/functions/psp-pulse-usa/look-back.md`). See
-    /// [`Self::looking_back`].
-    pub(super) look_back: bool,
-    /// Each press and release of [`Self::look_back`]: a cut, like a respawn. See
+    /// Whether each seat, by slot, is holding the look-back button this frame. Render-only,
+    /// like [`Self::camera_view`]: the original's simulation never reads the button
+    /// (`docs/ghidra/functions/psp-pulse-usa/look-back.md`). The player's own view reads its
+    /// slot, a split screen's extra views theirs, as the HD family selects each seat's own
+    /// `local player%d backward tripod`. See [`Self::looking_back`].
+    pub(super) look_back: [bool; MAX_SHIPS],
+    /// Each press and release of [`Self::look_back`], by slot: a cut, like a respawn. See
     /// [`Self::camera_cuts`].
-    pub(super) look_back_cuts: u32,
+    pub(super) look_back_cuts: [u32; MAX_SHIPS],
     /// Each craft's exhaust animation state, advanced on the simulation tick.
     ///
     /// **One per racer, slot 0 the player's**, because the original runs

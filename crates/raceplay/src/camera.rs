@@ -703,7 +703,7 @@ impl RaceView {
     /// else it is this tick's camera exactly.
     #[must_use]
     pub fn view(&self, core: &SimRace) -> Mat4 {
-        if let Some(view) = self.extra_view() {
+        if let Some(view) = self.extra_view(core) {
             return view;
         }
         self.lens_sampled(self.view_between(core, self.tick_view(core), |previous| previous.view))
@@ -732,7 +732,7 @@ impl RaceView {
     /// as that refusal. See `docs/ghidra/functions/psp-pulse-usa/look-back.md`.
     #[must_use]
     pub fn looking_back(&self, core: &SimRace) -> bool {
-        self.look_back
+        self.look_back[core.player_slot()]
             && self.camera_override.is_none()
             && self.destroy_camera_now().is_none()
             && !core.sim.world.race[core.player_slot()].finished

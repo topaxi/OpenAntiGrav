@@ -37,7 +37,7 @@ impl Scene {
             .filter_map(move |(slot, overlay)| {
                 let overlay = overlay.as_ref()?;
                 if !race.core.sim.ship_active(slot)
-                    || (slot == 0 && !race.view.draws_own_ship(&race.core))
+                    || race.view.hides_hull_of(&race.core, slot)
                 {
                     return None;
                 }

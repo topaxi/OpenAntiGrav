@@ -352,9 +352,22 @@ impl Race {
     /// simulation reads the button, so neither does ours
     /// (`docs/ghidra/functions/psp-pulse-usa/look-back.md`).
     pub fn set_look_back(&mut self, held: bool) {
-        if self.view.look_back != held {
-            self.view.look_back = held;
-            self.view.look_back_cuts = self.view.look_back_cuts.wrapping_add(1);
+        self.set_seat_look_back(self.core.player_slot(), held);
+    }
+
+    #[cfg(feature = "view")]
+    /// [`Self::set_look_back`] for the seat in `slot`: the player's own view for the
+    /// player's slot, that seat's own view of a split screen for another. A slot past the
+    /// grid is ignored.
+    pub fn set_seat_look_back(&mut self, slot: usize, held: bool) {
+        let view = &mut *self.view;
+        let (Some(flag), Some(cuts)) = (view.look_back.get_mut(slot), view.look_back_cuts.get_mut(slot))
+        else {
+            return;
+        };
+        if *flag != held {
+            *flag = held;
+            *cuts = cuts.wrapping_add(1);
         }
     }
 
@@ -865,6 +878,23 @@ impl RaceView {
     /// off screen anyway rather than visibly wrong.
     #[must_use]
     pub fn draws_own_ship(&self, core: &SimRace) -> bool {
+        self.draws_viewed_ship(core)
+    }
+
+    /// Whether the craft in `slot` is the viewed seat's own and left out of this view: the
+    /// player's in the cockpit or looking back, an extra seat's while it looks back. The
+    /// test every per-craft draw that follows the hull makes ([`Self::draws_own_ship`]).
+    #[must_use]
+    pub fn hides_hull_of(&self, core: &SimRace, slot: usize) -> bool {
+        slot == self.viewed_slot(core) && !self.draws_viewed_ship(core)
+    }
+
+    fn draws_viewed_ship(&self, core: &SimRace) -> bool {
+        // An extra seat's view: its own craft goes while it looks back, and only then (its
+        // camera is always a chase rig).
+        if let Some(slot) = self.extra_viewpoint() {
+            return !self.seat_looking_back(core, slot);
+        }
         // The flyby is nobody's cockpit: a player who saved the internal view still sees their
         // own craft on the grid from the circuit's camera ([`super::intro_camera`]).
         self.in_intro() || (self.camera_view.draws_own_ship() && !self.looking_back(core))
@@ -895,7 +925,7 @@ impl RaceView {
             .wrapping_add(intro)
             .wrapping_add(photo)
             .wrapping_add(self.restores)
-            .wrapping_add(self.look_back_cuts)
+            .wrapping_add(self.look_back_cuts[core.player_slot()])
     }
 }
 
