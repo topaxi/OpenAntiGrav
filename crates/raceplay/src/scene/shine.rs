@@ -262,4 +262,24 @@ mod tests {
             (450.0, 1850.0, 1.0)
         );
     }
+
+    /// The caustic pass adds, so its underwater fog goes to black over the same range; HD's
+    /// Zone Track fog keeps its colour.
+    #[test]
+    fn the_shine_pass_takes_the_underwater_ramp_to_black() {
+        let mut ship = mesh_render::Scene::off();
+        ship.track_fog = mesh_render::TrackFog::linear([0.0, 0.0, 0.125], 60.0, 370.0);
+        let shine = shine_scene(&ship);
+        assert_eq!(shine.track_fog.colour, [0.0; 3]);
+        assert_eq!(
+            (
+                shine.track_fog.near,
+                shine.track_fog.far,
+                shine.track_fog.linear
+            ),
+            (60.0, 370.0, 1.0)
+        );
+        ship.track_fog = mesh_render::TrackFog::authored([0.2, 0.3, 0.4], 0.001);
+        assert_eq!(shine_scene(&ship).track_fog, ship.track_fog);
+    }
 }
