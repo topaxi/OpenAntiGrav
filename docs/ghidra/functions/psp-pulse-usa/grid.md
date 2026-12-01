@@ -851,12 +851,15 @@ What of that rule is measured and what is inferred:
 
 - **Measured**: the three live grids above, the points order, the player last
   (the last part static), and one tie in session (EG-X before Qirex).
-- **Inferred**, from that one tie: that equal totals keep the order of the leg
-  before. It matches the swap condition of `FUN_0882e228` and the leg 2 cache
-  having been re-indexed into the leg 1 standings, but what sorted leg 3's list
-  was not identified, and a tie on a fourth or later leg was not seen. The
-  resumed-from-save order (the standings screen's) is not reproduced: the port
-  has no save between legs.
+- **Inferred**, confidence **45**: that equal totals keep the order of the leg
+  before. The one in-session tie does not separate this from "the lower leg 1
+  racer index first" (EG-X was ahead of Qirex both ways); the two differ only
+  on a tie on a fourth or later leg, which was not seen. The leg-before reading
+  is taken because it matches the swap condition of `FUN_0882e228` and the leg 2
+  cache having been re-indexed into the leg 1 standings, so that "lower racer
+  index" above is by then the leg 2 order. What sorted leg 3's list was not
+  identified. The resumed-from-save order (the standings screen's) is not
+  reproduced: the port has no save between legs.
 - **Chosen, not measured**: with several people in the field they keep the back
   rows and only the opponents re-grid.
 
