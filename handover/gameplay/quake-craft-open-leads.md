@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [hd, pulse]
-updated: 2026-10-26
-summary: "Quake: HD's own cockpit camera path has a recipe and a visible payoff; rear-view camera lift waits on a camera"
+updated: 2026-12-01
+summary: "Quake: HD lifts the chase eye and hull and ours does not (camera goes under the road); read the writer of ship+0x6a24, then wire"
 difficulty: medium (30)
 ---
 
@@ -30,11 +30,15 @@ not exist", chosen) over the same inherited gate.
 3. **One-frame lag.** The original's rigs read last frame's `h`; ours reads the value after the
    tick, one tick later. Chosen, not measured, and invisible at 60 Hz; reproduce it only if a
    matched capture shows a difference.
-4. **HD's per-craft camera path** was not traced; HD's film shows the camera rising with the
-   road, and HD ships `Quake_Fired/Impact/Incoming_Rumble.xml`. Whether HD's lift is the same
-   smoothed flat amplitude is unread. Recipe: in the EU `EBOOT.elf`, find the `QUAKEHIT` cue's
-   caller (string at `0x00782678`) and look beside it for a per-craft `+= (x - y) * 8.0 * dt`;
-   then find that field's camera readers. Until then HD inherits Pulse's law.
+4. **HD lifts the chase eye and the drawn hull, ours does not** (measured 2026-12-01,
+   [quake.md](../../docs/ghidra/functions/ps3-hdfury-eu/quake.md), "The camera and the drawn hull
+   ride the wave"): ours puts the chase eye up to 4 units under the drawn road, which is the
+   "camera sees through the track" report from play. HD's lift is a per-craft float at
+   `ship + 0x6a24` that reaches the amplitude in about 3 ticks, holds, and falls 30 units/s: not
+   Pulse's law that HD inherits today. Its **writer is unread** (find the stores with displacement
+   `0x6a24`). Also unmeasured: the internal view and a rival's hit on HD, and why the original does
+   not draw the hull at the top of the lift. Ours also trails the original's road wave by 18 to 34
+   units at the same age (15 of it the launch lead).
 5. ~~**Pure** camera lift~~ - closed 2026-10-26: held level, **chosen**. Pure's own camera path is
    still unread; if it is ever read and rises, flip `crates/pure`'s `quake_hit` back to
    `WaveHeight` with the measured origin.
@@ -44,5 +48,5 @@ not exist", chosen) over the same inherited gate.
 
 ## Next Steps
 
-1. Item 4 is the one with a recipe and a player-visible payoff (HD's cockpit view).
+1. Item 4: read the writer of `ship + 0x6a24`, then wire HD's own lift (chase eye and hull).
 2. Item 1 waits on a rear-view camera existing at all.
