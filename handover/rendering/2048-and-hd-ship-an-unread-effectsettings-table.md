@@ -869,16 +869,6 @@ no longer disagree.
   ~~**Nothing in it changes what a port binds** - `oag_render` keeps binding
   the Track set, because the per-chunk bit still has no located writer.~~
   **It does change it - see the next item.**
-- ~~**Find the writer of `block->0x06`**~~ **Found, 2026-09-15, and it is not
-  an instruction: the halfword is authored in the `.rcsmodel`.** The chunk
-  header's `+0x08` is a relocated file offset to a 0x40-byte per-chunk record
-  (the "render block"); `+0x06` of that record carries the bits as shipped,
-  bit 0 set = Track. Surveyed over all 643 models: 15 distinct values, and the
-  sorter's routing bits 2-4 are authored on only three circuits (Vineta K,
-  `03_track`, Ubermall). Full table in the thirtieth pass of
-  [zone-effectsettings-loader.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-effectsettings-loader.md).
-  One correction on the way: `+0x74` is not on this record but on the object
-  its `+0x00` points at.
 - ~~**Port it** (renderer lane, not done here): have `oag_rcs::rcsmodel` expose
   the record's `+0x06` per chunk (`Mesh`-level; the header's `+0x08` word,
   resolved as a file offset) and bind `zoneModeTrack*` when bit 0 is set and
@@ -926,13 +916,6 @@ no longer disagree.
   walks and who consumes bucket B1 (`g+0x311e8`), and what `material+0x10`
   bit 7 means - it is tested before the transparency mode and short-circuits
   it, and nothing on either page names it.
-- ~~Settle whether the two Zone publications are sequential or
-  alternative~~ **Answered, 2026-09-03, and it was neither.** Both readings
-  assumed `FUN_003ff860` is entered once per draw and chooses a path. It
-  isn't - it loops over a per-context draw-entry table, and each entry's
-  own flag bit independently picks Scene or Track, cached so the
-  underlying parameter block writes at most once per group per call. See
-  the corresponding item in `## Open` above.
 - ~~Find `zoneOrigin`'s writer, or establish it has none~~ **Found,
   2026-09-03** - one call frame above `Environment_UpdateStageBlend`, in
   `Scene_PrepareFrame`. See the corresponding item in `## Open` above.
@@ -942,11 +925,6 @@ no longer disagree.
   whose last row that is (offered at 60 - two other callers of the same
   accessor split that row into x/y/z scalars) and which entity
   `session[id]->+0x6adc` selects.
-- ~~Close `zoneTexVis`'s build loop~~ **Done, 2026-09-01** - see the
-  corresponding item in `## Open` above. The address named here
-  (`0x003d8b40`) turned out to build an unrelated field; `zoneTexVis` itself
-  is the audio-spectrum visualiser, and `oag_audio::spectrum` +
-  `mesh.wgsl` already implement it.
 
 - ~~Find the tint consumer for `0x00c49110`/`0x00c49120`/`0x00c49130`~~
   **Done, 2026-08-31 - it is the shader parameter `fogColour`.** Both halves

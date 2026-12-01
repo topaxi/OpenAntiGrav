@@ -21,7 +21,11 @@ of rings runs from the centre toward the bright point in the skybox (the sun).
 A classic lens flare: sun anchor plus a ring set laid along the line through
 screen centre. The compare pair `pure-psp/vineta` shows it only faintly.
 
-Pointers for the RE lane, not yet checked:
+The draw path, law and class id (`0x390`) are recovered and wired: [lens-flare.md](../../docs/rendering/lens-flare.md)
+and [lensflare.md](../../docs/ghidra/functions/psp-pure-usa/lensflare.md). Where the 2026-10-26 census below differs
+from those pages, they win.
+
+The census lane's first pointers:
 - Sun position: Vineta K's `Skycube` (`oag-view --sky`) and the
   `DirectionalLight` nodes (`0x12a` on Pure,
   `docs/ghidra/functions/psp-pure-usa/scene-light.md`).
@@ -164,22 +168,6 @@ Strings that matched the flare search but are not this effect: `WO_ROCKET_FLARE`
 
 Pure draws the flare (below). No other title does; `Lighting.Use Lens Flare` is still parsed and dropped
 (`crates/tables/src/envsettings.rs`).
-
-## Done 2026-10-26 (`pure-lens-flare-re`)
-
-The draw path, payloads, law, texture and class id are recovered and written up:
-[`docs/rendering/lens-flare.md`](../../docs/rendering/lens-flare.md) (the law, with the
-numbers) and [`docs/ghidra/functions/psp-pure-usa/lensflare.md`](../../docs/ghidra/functions/psp-pure-usa/lensflare.md)
-(the functions). `lensflare` is `0x390` in V4, `oag_vex::lensflare` reads the node, and the
-census is in `class_table_ground_truth.rs`. Where this page's census above and those differ,
-those win (the Vineta K anchor is `(-51.826, 12.774, 23.323)`; the sun is a direction, not a point).
-
-## Done 2026-10-26 (`pure-lens-flare-wire`)
-
-Wired: `oag_fx::lens_flare` (law and pass), the load step, `Looks::lens_flare` on Pure/PSP. Vineta K at the grid and
-at a wall shows the original's wash and its double ring at the same place; the "ours is darker" gap on Pure circuits
-with a `lensflare` node was mostly this halo. What is chosen is listed in `docs/rendering/lens-flare.md`
-("What our code has").
 
 ## Open
 

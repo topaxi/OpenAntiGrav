@@ -284,10 +284,6 @@ state 7, Talon's Junction, Feisar Venom); 4, 5 and 6 need RE.
    own Rocket/Mine/Bomb per-tick placement (the `Rocket` vtable off
    `Rocket_Construct` `0x001254c8`) so the HD poses stop borrowing Pulse's.
 
-## From the HANDOVER.md index (moved 2026-09-25)
-
-every weapon model entry is a Pulse PSP name; HD authors its own `.rcsmodel` set per weapon, Plasma's triggers already read; 2026-09-24: placement a rotation, HD bodies culled as authored, HD's own placements unread
-
 ## 2026-10-06 (hd-weapons): re-check
 
 Every HD weapon that has a model draws it now and takes the circuit's scene

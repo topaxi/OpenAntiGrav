@@ -400,7 +400,3 @@ shape, not by screen, and would have mis-fired on `Team`'s own
    and `the_played_skins_layouts_author_no_hudsmall_widget_at_all`.
    Full account: `docs/formats/2048-frontend.md`'s "Resolved 2026-09-21: the
    HUD font draws" section and `docs/formats/2048-status.md`'s HUD bullet.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-2026-09-17, updated 2026-09-21. **The boot walks it now**: `just play 2048` runs the five declared screens off their own redirects, draws `GameModeChoice`/`Home`/the campaign map off the disc's own widgets and `SP.xml` (pad and pointer), and a tap on an event races it through `race::load_event`; two tiles the disc does not author (`RACEBOX`, `REMIX`) sit after the authored four as this build's own. Earlier: [ADR-0054](../../docs/architecture/adr/0054-a-touch-front-end-is-a-second-axis-not-a-menuskin-variant.md) made `FrontEnd::menu` `Option` and added the `touch` axis (`menu: None`, `touch: Some`); the HUD's `IG_HUD_*` fallback is a role-name mismatch (`2048HUD` vs `"HUD"`), not a missing plugin; the six-vs-four tiles are DLC-gated `FE3DCanvas` hotspots; the 69 `CanvasLabel`s cluster in one corner. Open: the MP4 intro's length and picture (`lane/2048-intro-mp4`), the map's painted cells (2026-11-13: tile places, lattice, opening view, prism, ring cells and season cards are the original's; the ground relief and the other 45 canvas labels are not drawn), the `BootFlowCanvas` art, `team`'s own icon grid and ship preview, the campaign-event functions' caller, `frontend.bnk`'s cues, the per-title HUD-font-role axis

@@ -113,34 +113,9 @@ PSP's grid, twice the size, right-hand column off screen.
 
 ## Next Steps
 
-2. ~~Give `oag_hud::text_for` the four 2048 arms (`Laps`, `Position` as
-   `place/ships`, `EnergyText`, `TotalTime` beside a place)~~ - done
-   2026-09-25: `Laps`/`Position` are new `dialect_2048::laps_text`/
-   `position_text` arms (a `position_combined` flag, `speed_unit`'s own
-   layout-absence pattern, tells 2048's one-widget `8/8` apart from
-   Pulse/HD's split three); `EnergyText` joins `ShieldBarText`'s existing
-   arm; `TotalTime`/`TotalTimeTxt`/`PositionTxt` needed
-   `place_owns_the_anchor` itself fixed to check the anchors actually
-   coincide (2048's `TotalTime` and `Position` sit in different corners and
-   both draw at once, where the presence-only version read this as Pulse's
-   own coincident-anchor rule and hid `TotalTime` on every 2048 race with a
-   field). Checked: `just play 2048 --race --mode single_race --no-audio
-   --ticks 60 --screenshot` reads `LAP 1/3`, `TOTAL`/`CURRENT`, `POS 8/8`
-   and the shield `%` together, matching `11-load-8.png`. The title's own
-   font/strings were already found 2026-09-21 (see the "Open" bullet this
-   pass corrected).
 3. ~~Read the per-weapon UV table for `PickupIcon` off `eboot.elf`~~ - done
    2026-09-20: `g_pickup_icon_uv_table` (`0x81489070`), all eleven weapons,
    see [pickup-icon-uv-table.md](../../docs/ghidra/functions/vita-2048-eu-v104/pickup-icon-uv-table.md).
    `pickup_sprites` wired and checked against five weapons live
    (`just play 2048 --race --give <weapon>`). Left open by that pass: the
    grant announcement and the `EnergyBg`/`EnergyBarDelay` corrections above.
-4. ~~Write `scripts/vita3k-drive.py` from the recipe page~~ - written
-   2026-09-20. `display`/`boot`/`stop`/`tap`/`key`/`hold`/`shot` are checked
-   end to end; `race`'s own fixed menu walk is not - see the bullet above.
-   Re-running `race` against a genuinely fresh save (or fixing the Game Mode
-   tile's select-then-confirm timing some other way) is the open half.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-**the first time this project drove the Vita title** (2026-09-16, `../../docs/reverse-engineering/vita3k-capture.md`), extended 2026-09-20: `EnergyBar` crops vertically from the bottom keyed to shield fraction, and the held pickup icon's UV rewrite table is read straight off `eboot.elf` (`g_pickup_icon_uv_table`, all eleven weapons, `pickup-icon-uv-table.md`) and wired, checked live against five weapons. `scripts/vita3k-drive.py` replaces the manual shell scripts for the next capture; its `display`/`boot`/`stop`/`tap`/`key`/`hold`/`shot` are checked end to end, its fixed `race` menu walk is not (save-state dependent, measured). Extended again 2026-09-25, off the full decompile of `Hud_UpdateEnergyBar`: `EnergyBg` (not `EnergyBar`) tints red at or under 20% shield or during the shared post-hit flash, `EnergyBarDelay` is wired as the lagging trail it actually is, and `text_for` gained 2048's `Laps`/`Position`/`EnergyText` arms plus a `place_owns_the_anchor` fix so `TotalTime` no longer hides on a title whose anchors never coincide. Extended 2026-10-05: the speed segments, `ThrustBar`, `PilotAssist`'s draw and `ZoneLight0`-`9` are wired off `Hud_UpdateWidgets` (`0x81195cdc`). Open: `EnergyBar`/`EnergyBarDelay`'s own runtime colour (still no located write), the pickup grant announcement (needs new `Readout` state), `ThrustBar`'s true target, the `SpeedPad*` tint, `PilotAssist`'s source, and Zone's `SCORE`/ladder text (positioned by something the composed layout does not carry)

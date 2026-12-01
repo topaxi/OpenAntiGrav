@@ -120,6 +120,12 @@ every value accounted for).
   [body-damping.md](../ghidra/functions/ps3-hdfury-eu/body-damping.md); flown on HD, Omega and 2048 (Pulse and Pure have
   the same law and do not fly it yet, same page).
 
+- **The forward residual in the pose walk was the walk, not a law (2026-10-21,
+  `hd-throttle-and-flags`).** Those captures ran with Pilot Assist on, so `craft+0x30c` read
+  `88` against a held `100` while the walk stepped with `100`. Stepping with the row's throttle,
+  the median forward residual per frame is `+0.02..+0.03` airborne and `+0.02..+0.04` grounded on
+  PHANTOM and Venom (was `+0.13..+0.14` and `+0.15..+0.45`).
+
 | t since the first thrust frame (s) | HD (4 runs) | ours before | ours after |
 | ---: | ---: | ---: | ---: |
 | 1.0 | `53.81`..`53.82` | `53.96` | `53.74` |

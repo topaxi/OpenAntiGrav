@@ -134,7 +134,6 @@ Pulse PSP Zone pairs exist, HD's do not. `psp-pulse-pair.py --zone` reads `g_gam
 ## Next Steps
 
 1. ~~Recover the PS2 camera~~ **Done 2026-10-21** (see the PS2 bullet above). Open: more PS2 states (a menu route for `pcsx2-drive.py`), a race shot with the field.
-2. ~~Re-make the pairs~~ **Done 2026-10-21 by `just compare-rerender-all`** (`rerender-all`): every pair re-made on the current binary into a copy, adopt commands in that lane's report; the lead adopts into `data/reference/compare-page`.
 3. HD's 0.5 to 0.7 degree heading residual on pairs where ours does not turn: read the original's heading at GO after `Restart Race`.
 4. ~~Make a Pure PSP grid state~~ **Done 2026-10-22** (4 pairs, Alpha league). Open on Pure: the hull is darker in ours, our HUD lacks the speed gauge and prints `TOTAL` for `BRONZE TIME`, a race shot (the field) and the other leagues (no dev unlock found). 2048 and Omega need a race reached first.
 5. ~~Pulse PS2 in widescreen~~ **Done 2026-10-21**: the option was switched on by writing `DAT_00284fe8`, not walked through the menu (the menu route, and a PCSX2 boot on a fresh profile reading the default, are open). The 7.1 % horizontal difference between the original's `40/21` projection at `16:9` and our true `16:9` is the whole remaining overlap gap on this pair; it is the maintainer's decision, not a defect.

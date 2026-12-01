@@ -80,6 +80,8 @@ a diagnosed one.
 
 ## Open
 
+- Tap recipe if a skip is heard again: `cargo run --release -p oag-game -- data/images/pulse-psp-eu.chd --race
+  --autopilot --tap-audio <file>.wav --tap-seconds 30`, windowed (the headless loop runs faster than real time).
 **The reported skip was never reproduced under an instrument.** What was ruled out, on a 60 s deterministic `--dump-audio` capture of
 a Talon's Junction race (`--race --autopilot --ticks 3600`):
 
@@ -119,11 +121,6 @@ fidelity gap rather than an audible one.
 
 ## Next Steps
 
-1. ~~Get the artifact into a file.~~ Done 2026-09-15, twice, with no artifact
-   in either; the recipe stays here because it is the one that works:
-   `cargo run --release -p oag-game -- data/images/pulse-psp-eu.chd --race
-   --autopilot --tap-audio /tmp/skip.wav --tap-seconds 30`, windowed - the
-   headless capture loop runs 3-5x real time and its tap would be meaningless.
 2. ~~Tighten the late check.~~ Done 2026-09-15, `owed * 3 / 2`. The running
    expectation variant was not taken: a sound card's clock and the wall clock
    drift, and an expectation that is never re-anchored turns that into a
@@ -138,7 +135,3 @@ fidelity gap rather than an audible one.
    wrap in `Mixer::render` (including its interpolation partner, currently
    `sound.frame(0)`) and the same treatment in `Mixer::seek`. Worth doing for
    the fidelity, not for the fault.
-
-## From the HANDOVER.md index (moved 2026-09-25)
-
-the PS-ADPCM run-out block was played once per loop and is now trimmed; the reporter can no longer hear the skip, and 2026-09-15's two `--tap-audio` runs (Pulse and HD, windowed) found no gap, no held sample and a clean 512-frame chunk seam, with the recurring `frame 136` shown to be a cue's own attack on the 1,024-frame trigger grid. The `audio:` line is a `warn` only for a fault (dropped, late, refused) now and `trace` for content-only windows, and the late check is `owed * 3 / 2`. Open only for the loop-start fidelity gap and the "if it ever comes back" recipe

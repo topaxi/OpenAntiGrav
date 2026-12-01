@@ -18,9 +18,6 @@ Candidate lanes, ranked by what a player notices:
 1. **Firefox runs the web build at 9-14 fps** (sonnet or opus). Measured by
    `web-load` before and after threads (12.2 vs 12.4 fps), so threads are not
    the cause. Profile it. Evidence: [the web thread](the-web-build-races-in-chromium-and-firefox.md).
-2. ~~**The web build's remaining freezes**~~ taken and done 2026-10-10 (lane
-   `web-freezes`); what is left (pipeline compiles, the boot's MP3 decode, the
-   Cell Selection previews) is in [the web thread](the-web-build-races-in-chromium-and-firefox.md).
 3. **HD's AI field scrapes Talon's Junction** (opus): 808 wall-contact ticks over
    five seeds against a target of 642 or less; the lone Ace is fixed. Evidence:
    [the HD handling thread](../gameplay/hd-handling-against-rpcs3.md) and

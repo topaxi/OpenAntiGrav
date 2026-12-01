@@ -42,12 +42,6 @@ original's orange textured fireball frame for frame at 480x272 (the opponent wre
   `Race End Photo` state (`after-the-finish.md`: about a second of clean view, then the legend, then the panels on X), which the
   EndRace lane owns. **2026-10-02 (pulse-end-photo): not that state after all** - the original's front end stays on `InGame` after a player wreck for 17,800+ frames with no panel and no legend (the field races on), so the line's `Race End Photo` does not help here. **Resolved by the maintainer's "hold, then results" (2026-10-02, pulse-end-photo)**: a Single Race wreck now runs the world on, shows no panel for 61 ticks and then the legend, so the explosion (at 90 ticks) plays under the legend alone, not a panel; Zone still shows its panels at once. **Chosen, not measured:** only the player's wreck was looked at, so the opponents, shots in flight and trails stay
   frozen under it (the original goes on running them).
-- ~~**The Eliminator respawns the craft at the same tick the big explosion goes off**~~ **Closed 2026-10-02 (pulse-wreck-3).** State 8's
-  update is `Ship_UpdateRespawn` (`FUN_088418e0`'s per-state jump table at `0x08a7bb88`: state 8 goes to the call at `0x08841e44`),
-  so the Eliminator waits state 5's `1.5` s and then state 8's `1.0` s (the player) or `0.8` s (anyone else; was `2.0`, corrected by a live run 2026-10-02):
-  `eliminator::eliminator_respawn_delay`. The destroy camera is on the wreck as the explosion goes off and lets go with the respawn
-  (`sheet_e.png`: the fireball seen from the circuit's camera, then the RESET wash and the chase
-  camera). Confidence 88: the table and the call read, no live run of an Eliminator wreck.
 - ~~**State 6 is `FUN_08840500`, a bare `+0x874` countdown; does a single race's wrecked AI craft ever come back?**~~ **Closed
   2026-10-02 (pulse-state6): no.** Live on PPSSPP, two runs (`Ship_SetState(4)` on slot 1, `Ship_Damage` on slot 2), the craft goes
   4 (0.5 s), 5 (1.5 s), 6 and stays in 6 with the destroyed bit set and the wreck at rest for 13 s past the 0.8 s timer; a write
@@ -116,4 +110,3 @@ original's orange textured fireball frame for frame at 480x272 (the opponent wre
    (`scripts/psp-wreck-capture.py --pools/--templates/--hits/--ge-dump-k`). ~~Why the first five frames read white~~ done
    (the `Glow` template's own sprite). Next: the mode-2 spawn spread, and what delays the explosion's particles by about 2.7 frames
    behind the ring (`particle-system.md`, measured once, mechanism unread).
-5. ~~Settle state 6~~ Done 2026-10-02: it never comes back (see the Open item above).
