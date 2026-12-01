@@ -127,10 +127,11 @@ pub const HEAP_WORD_FIRE_STEP: i32 = 2;
 /// racers 0 and 1 sit on a block the race load zero-fills and racers 2 to 6
 /// on stale `FEData.wad` bytes, in every session read (75; a real PSP's heap
 /// is not read, 60). Racer `i` is our slot `i + 1`, so slots 1 and 2 read zero
-/// and slots 3 on read non-zero; slot 0 is the player racer, which has no
-/// weapon-AI object, so an AI-flown slot 0 reads zero
-/// (`docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`, "What each setup sees,
-/// per racer"). The Quake's coin flip and the Bomb and Mine terms read the
+/// and slots 3 on read non-zero. Slot 0 is the player racer, which has no
+/// weapon-AI object in a single race; an AI-flown slot 0 (the attract demo)
+/// reading zero is chosen, the demo's heap not read. With several people the
+/// split stays by slot index, also chosen
+/// (`docs/ghidra/functions/psp-pulse-usa/weapon-ai.md`, "Wired per slot"). The Quake's coin flip and the Bomb and Mine terms read the
 /// words' values, which follow the boot path, and are not ported.
 pub const HEAP_WORDS_FROM_SLOT: usize = 3;
 

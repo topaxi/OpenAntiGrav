@@ -968,7 +968,10 @@ nobody inside 100 ahead (the `+3` taking precedence, the `-1` for a craft behind
 after it) and the Shield's index `2`; slots 1 and 2 get neither, so outside an
 Eliminator they never raise a held Shield, and in an Eliminator its zero index
 takes the floor of one like any other. An AI-flown slot 0 (the attract demo) reads
-zero: the original's player racer has no weapon-AI object. The Quake flip and the
+zero, **chosen**: the player racer has no weapon-AI object in a single race, and the
+demo's allocations and heap are not read. With more than one person on the grid the
+split stays by slot index, also **chosen** (the original's racer numbering there is
+not read). The Quake flip and the
 Bomb and Mine terms stay unported. Tests:
 `weapon_ai::tests::the_heap_words_add_two_to_a_forward_weapon_with_nobody_close_ahead`,
 `a_shield_without_the_heap_words_is_never_raised_outside_an_eliminator`,
