@@ -149,7 +149,7 @@ impl Race {
     /// Whether the views are dealt across OS windows. See [`Viewpoints::windows`].
     #[must_use]
     pub fn windowed(&self) -> bool {
-        !self.view.viewpoints.windows.is_empty()
+        self.view.windowed()
     }
 
     /// The windows the views are dealt across, window 1 first.
@@ -405,6 +405,11 @@ impl Race {
 
 #[cfg(feature = "view")]
 impl RaceView {
+    /// Whether the views are dealt across OS windows. See [`Viewpoints::windows`].
+    pub(super) fn windowed(&self) -> bool {
+        !self.viewpoints.windows.is_empty()
+    }
+
     /// How many views this race draws. `1` is no split.
     #[must_use]
     pub fn viewport_count(&self) -> usize {
