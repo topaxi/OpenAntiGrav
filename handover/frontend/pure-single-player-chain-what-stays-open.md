@@ -2,7 +2,7 @@
 status: measure
 titles: [pure]
 updated: 2026-12-01
-summary: "What opens Flash, Rapier, Phantom; DLC leagues missing from the chain and pack team names; capture a medal profile"
+summary: "What opens Flash, Rapier, Phantom; DLC packs lack chain leagues, team names and blurbs; capture a medal profile"
 ---
 
 # Pure's SINGLE PLAYER is the disc's chain; what stays open
@@ -21,26 +21,27 @@ summary: "What opens Flash, Rapier, Phantom; DLC leagues missing from the chain 
 - **The tournament medal is judged on the last leg only**, as `Medal_Evaluate` does; Esc after any leg abandons the series. The last leg's medal through the window is unwalked (the headless `pure_chain_walk_ground_truth` covers all four legs and the rank).
 - **Time trial laps.** `RaceTimes` is a whole-race figure; the chain races the mode's default (three). A Pure capture of a time trial's lap counter would settle it.
 - **No sound on the chain's own events beyond the menu cues**; Pure's `FE` name voices are not wired.
-
-## Long lists with the DLC packs (2026-12-01)
-
-Team Selection and the race box's Track Selection scroll the original's way, and the chain's lists share the law
-(`docs/ui/selection-screens.md`, "Pure's lists scroll"). Seen while measuring, none of it scrolling, none wired:
-
-- **The chain offers no pack content.** With the packs the original's League Selection lists Alpha, Delta, Gamma, Omega
-  (a fresh profile); ours lists the disc's leagues only, so pack circuits are reachable from the race box alone. The
-  packs' `Definition` rows and their tournaments were not read for the chain. Read, then wire.
-- **Pack team names and descriptions.** Ours shows `123KlanShip`, `CardboyShip`, `TurboWeevil` where the original has
-  `Klor`, `CardRacer`, `TurboWeevel`, and a pack team draws no description line: the pack's string table is not read
-  into the picker (not traced further).
+- **DLC packs (2026-12-01): the chain offers no pack content.** With the packs the original's League Selection lists
+  Alpha, Delta, Gamma, Omega (a fresh profile); ours lists the disc's leagues only, so pack circuits are reachable from
+  the race box alone. The packs' `Definition` rows and their tournaments were not read for the chain. (The lists
+  themselves scroll: `docs/ui/selection-screens.md`, "Pure's lists scroll".)
+- **A pack team draws no blurb on Team Selection.** The original types the amber description under the list for every
+  pack team (Haironaut: "SO WELL TUNED ..."); ours draws it for disc teams (Auricom and Harimau checked) and not for
+  pack teams (Puma 1, Haironaut checked). Older than the scrolling work by the code: the description lookup was not
+  changed (no frame of a pack team from before it exists, the row was off screen). The pack's string table is the
+  suspect; not traced.
+- **Pack team names read their ids.** Ours shows `123KlanShip`, `CardboyShip`, `TurboWeevil` where the original has
+  `Klor`, `CardRacer`, `TurboWeevel`. Older than the scrolling work by the code (`team.label` was not changed). Not
+  traced.
+- **A stray row of glyph bottoms under the header rule** on Team Selection, top right above the preview, ours only,
+  around grid (300-380, 40). Older than the scrolling work: it is in a still drawn by the unchanged build. Not traced.
 - **`allocate="16"` past 16.** Ours lists all 18 teams when everything is unlocked; whether the original drops rows is
   not measured (needs a profile with Zone and Medievil unlocked and the packs, one PPSSPP walk).
-- **Text clipped under the header rule** on Team Selection, above the preview at the right (a few glyph bottoms showing
-  below the rule at grid (300-380, 40)); older than this lane, the original's frame has none. Not traced.
 
 ## Next Steps
 
-1. Capture Pure's screens on a profile with a medal (PPSSPP): does `Tournament Selection` or `Track Selection` draw it? Then drop the "chosen" label on the medal word. Capture `Zone Track Selection`. `Team Selection`'s own description line (the original types `Text->Team Selection->Team->Feisar` along the bottom) is not drawn: that screen is the race box's picker.
+1. Capture Pure's screens on a profile with a medal (PPSSPP): does `Tournament Selection` or `Track Selection` draw it? Then drop the "chosen" label on the medal word. Capture `Zone Track Selection`.
 2. Find what opens Flash, Rapier and Phantom (see the class gate above) and replace `Chain::classes_offered`'s chosen rule with it as data.
 3. Give Pure its `Scroll`/`Stats` face (`LTe50325.fnt`, third glyph slot, `Draw::FacedText`): it fixes the panel labels, the legend's `Back`, `Team Selection`'s stat labels and is what the help line needs; the help strings are found and drawn (2026-10-29), so the face is what is left.
 4. Decide whether Pure's race box should gate circuits and classes like the original (`oag_game::unlock::Gate`); the unlock evaluation is `oag_tables::pure_campaign::Unlock::met`, reusable.
+5. Read the Pure packs' team strings and leagues (names, Team Selection blurbs, the chain's pack leagues and tournaments), then wire them.
