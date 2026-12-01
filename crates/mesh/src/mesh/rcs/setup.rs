@@ -458,6 +458,16 @@ pub(super) fn material_setup(
         &mut emissive,
         report,
     );
+    // The crowd's noise rides the third binding.
+    let crowd_noise = super::crowd_bustle::crowd_bustle(
+        model,
+        &material_variants,
+        textures,
+        &mut material_slots,
+        &mut emissive,
+        report,
+    );
+    super::mag_wave::merge(&mut mag_emissive, crowd_noise);
     // The emissive of a lightmapped slot rides the third binding (the track's, the fourth). Last of
     // the glow-table readers: a full table leaves these dark, never a family that already drew.
     if lit_emissive {
