@@ -210,32 +210,13 @@ fn the_season_2048_card_is_drawn_on_the_map() {
     assert!(inked > 8000, "the card's ink: {inked} pixels");
 }
 
-/// The frame's RGBA pixels: the capture writes stored (uncompressed) deflate
-/// blocks, so a reader needs only the chunk and block framing.
+/// The RGBA bytes of a screenshot, `960 x 544`.
 fn pixels_of(png: &[u8]) -> Vec<u8> {
-    let mut at = 8;
-    let mut zlib = Vec::new();
-    while at + 8 <= png.len() {
-        let len = u32::from_be_bytes(png[at..at + 4].try_into().unwrap()) as usize;
-        if &png[at + 4..at + 8] == b"IDAT" {
-            zlib.extend_from_slice(&png[at + 8..at + 8 + len]);
-        }
-        at += 12 + len;
-    }
-    let mut raw = Vec::new();
-    let mut at = 2;
-    loop {
-        let last = zlib[at] & 1 == 1;
-        let len = usize::from(u16::from_le_bytes([zlib[at + 1], zlib[at + 2]]));
-        raw.extend_from_slice(&zlib[at + 5..at + 5 + len]);
-        at += 5 + len;
-        if last {
-            break;
-        }
-    }
-    let stride = 1 + 960 * 4;
-    assert_eq!(raw.len(), stride * 544, "an RGBA PNG of the frame's size");
-    raw.chunks_exact(stride)
-        .flat_map(|row| row[1..].iter().copied())
-        .collect()
+    let image = oag_texture::replacer::decode_png(png).expect("the screenshot is a PNG");
+    assert_eq!(
+        (image.width as usize, image.height as usize),
+        (960, 544),
+        "the frame's size"
+    );
+    image.rgba
 }

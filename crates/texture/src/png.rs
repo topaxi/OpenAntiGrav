@@ -1,15 +1,13 @@
-//! A minimal PNG writer, for looking at decoded assets.
+//! A PNG writer for what this engine saves: screenshots, photos and decoded assets.
 //!
-//! Dependency-free: zlib permits **stored** deflate blocks, so a valid file
-//! needs only CRC-32 and Adler-32. Output is around 5% larger than a real
-//! encoder's. This makes assets *visible*; it is not an image library.
+//! The picture goes through the `png` crate at its `Fast` deflate level. On 1080p and 4K race
+//! frames that is a quarter to two fifths of the raw RGBA size (Pulse to HD); `Balanced` is up
+//! to a fifth smaller still and ten times slower, which a photo cannot afford
+//! (`docs/formats/shot-png.md`, "Compression").
 //!
 //! A file can carry **extra chunks** ([`encode_rgba_with`]) and be read back chunk by chunk
 //! ([`chunks`]): a screenshot's metadata travels in an `iTXt` text chunk ([`itxt`]) and a
 //! private ancillary one.
-
-/// Largest payload in one stored deflate block.
-const MAX_STORED_BLOCK: usize = 0xFFFF;
 
 /// Encodes RGBA8888 pixels as a PNG.
 ///
@@ -46,38 +44,33 @@ pub fn encode_rgba_with(
         "pixel buffer does not match the given dimensions"
     );
 
-    let mut out = Vec::with_capacity(pixels.len() + 1024);
-    out.extend(b"\x89PNG\r\n\x1a\n");
-
-    let mut ihdr = Vec::with_capacity(13);
-    ihdr.extend(width.to_be_bytes());
-    ihdr.extend(height.to_be_bytes());
-    ihdr.extend([
-        8, // bit depth
-        6, // colour type: RGBA
-        0, // deflate
-        0, // adaptive filtering
-        0, // no interlace
-    ]);
-    chunk(&mut out, b"IHDR", &ihdr);
-
-    // Each scanline is prefixed with its filter type; 0 (none) keeps the writer trivial.
-    let mut raw = Vec::with_capacity(pixels.len() + height as usize);
-    for row in pixels.chunks_exact(width as usize * 4) {
-        raw.push(0);
-        raw.extend_from_slice(row);
-    }
-
-    chunk(&mut out, b"IDAT", &zlib_stored(&raw));
-    for (kind, data) in extra {
+    for (kind, _) in extra {
         assert!(
             kind[0].is_ascii_lowercase(),
             "an extra chunk must be ancillary"
         );
-        chunk(&mut out, kind, data);
     }
-    chunk(&mut out, b"IEND", &[]);
-    out
+    write(width, height, pixels, extra).expect("writing a PNG into memory cannot fail")
+}
+
+fn write(
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+    extra: &[([u8; 4], Vec<u8>)],
+) -> Result<Vec<u8>, ::png::EncodingError> {
+    let mut out = Vec::new();
+    let mut encoder = ::png::Encoder::new(&mut out, width, height);
+    encoder.set_color(::png::ColorType::Rgba);
+    encoder.set_depth(::png::BitDepth::Eight);
+    encoder.set_compression(::png::Compression::Fast);
+    let mut writer = encoder.write_header()?;
+    writer.write_image_data(pixels)?;
+    for (kind, data) in extra {
+        writer.write_chunk(::png::chunk::ChunkType(*kind), data)?;
+    }
+    writer.finish()?;
+    Ok(out)
 }
 
 /// The `iTXt` chunk's type.
@@ -204,28 +197,6 @@ fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
     out.extend(crc.finish().to_be_bytes());
 }
 
-/// Wraps `data` in a zlib stream of stored deflate blocks.
-fn zlib_stored(data: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(data.len() + data.len() / MAX_STORED_BLOCK * 5 + 16);
-    out.extend([0x78, 0x01]); // deflate, 32 KiB window, no preset dictionary
-
-    if data.is_empty() {
-        out.extend([0x01, 0x00, 0x00, 0xff, 0xff]);
-    } else {
-        for (i, block) in data.chunks(MAX_STORED_BLOCK).enumerate() {
-            let last = (i + 1) * MAX_STORED_BLOCK >= data.len();
-            out.push(u8::from(last));
-            let len = block.len() as u16;
-            out.extend(len.to_le_bytes());
-            out.extend((!len).to_le_bytes());
-            out.extend(block);
-        }
-    }
-
-    out.extend(adler32(data).to_be_bytes());
-    out
-}
-
 /// CRC-32 as PNG uses it: reflected, polynomial `0xEDB88320`, initialised to
 /// all ones.
 ///
@@ -256,16 +227,6 @@ impl Crc32 {
     }
 }
 
-/// Adler-32, as the zlib stream trailer.
-fn adler32(data: &[u8]) -> u32 {
-    let (mut a, mut b) = (1u32, 0u32);
-    for &byte in data {
-        a = (a + u32::from(byte)) % 65521;
-        b = (b + a) % 65521;
-    }
-    (b << 16) | a
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -288,26 +249,38 @@ mod tests {
         assert_eq!(c.finish(), 0xCBF4_3926);
     }
 
-    #[test]
-    fn matches_the_known_adler32_test_vector() {
-        assert_eq!(adler32(b"Wikipedia"), 0x11E6_0398);
-        assert_eq!(adler32(b""), 1);
+    /// A picture like a race frame in kind: gradients under a repeated texture with hard
+    /// edges. Neither noise (nothing compresses it) nor a flat fill (anything does).
+    fn textured(width: u32, height: u32) -> Vec<u8> {
+        let mut pixels = Vec::new();
+        for y in 0..height {
+            for x in 0..width {
+                let tile = u8::from((x / 16 + y / 16) % 2 == 0) * 40;
+                let grain = ((x / 3 + y / 2) % 3) as u8;
+                pixels.extend([
+                    (x * 200 / width) as u8 + tile,
+                    (y * 200 / height) as u8 + grain,
+                    tile + grain,
+                    255,
+                ]);
+            }
+        }
+        pixels
     }
 
     #[test]
-    fn stored_blocks_split_at_the_deflate_limit() {
-        // Just over one block, so the stream must contain two.
-        let data = vec![0u8; MAX_STORED_BLOCK + 10];
-        let z = zlib_stored(&data);
-        assert_eq!(z[2], 0x00, "first block is not final");
-        let second = 2 + 5 + MAX_STORED_BLOCK;
-        assert_eq!(z[second], 0x01, "second block is final");
-    }
-
-    #[test]
-    fn a_single_block_is_marked_final() {
-        let z = zlib_stored(&[1, 2, 3]);
-        assert_eq!(z[2], 0x01);
+    fn a_textured_picture_is_a_third_of_its_raw_size_and_decodes_to_the_same_pixels() {
+        let pixels = textured(640, 360);
+        let png = encode_rgba(640, 360, &pixels);
+        assert!(
+            png.len() * 3 <= pixels.len(),
+            "{} bytes for {} of pixels",
+            png.len(),
+            pixels.len()
+        );
+        let image = crate::replacer::decode_png(&png).expect("an ordinary decoder takes it");
+        assert_eq!((image.width, image.height), (640, 360));
+        assert_eq!(image.rgba, pixels);
     }
 
     #[test]

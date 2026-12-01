@@ -23,38 +23,15 @@
 
 use std::path::Path;
 
-/// The greyscale values of a PNG this project's own writer made - see
-/// `glow_stamp_ground_truth.rs` for why this needs no decoder.
+/// The greyscale values of a screenshot.
 fn grey_of(png: &[u8], width: usize, height: usize) -> Vec<u8> {
-    let mut at = 8;
-    let mut zlib = Vec::new();
-    while at + 8 <= png.len() {
-        let len = u32::from_be_bytes(png[at..at + 4].try_into().unwrap()) as usize;
-        if &png[at + 4..at + 8] == b"IDAT" {
-            zlib.extend_from_slice(&png[at + 8..at + 8 + len]);
-        }
-        at += 12 + len;
-    }
-    let mut raw = Vec::new();
-    let mut at = 2;
-    loop {
-        let last = zlib[at] & 1 == 1;
-        let len = usize::from(u16::from_le_bytes([zlib[at + 1], zlib[at + 2]]));
-        raw.extend_from_slice(&zlib[at + 5..at + 5 + len]);
-        at += 5 + len;
-        if last {
-            break;
-        }
-    }
-    let stride = 1 + width * 4;
+    let image = oag_texture::replacer::decode_png(png).expect("the screenshot is a PNG");
     assert_eq!(
-        raw.len(),
-        stride * height,
-        "an RGBA PNG of the frame's size"
+        (image.width as usize, image.height as usize),
+        (width, height),
+        "the frame's size"
     );
-    raw.chunks_exact(stride)
-        .flat_map(|row| row[1..].as_chunks::<4>().0.iter().map(|p| p[0]))
-        .collect()
+    image.rgba.as_chunks::<4>().0.iter().map(|p| p[0]).collect()
 }
 
 fn mask_of(image: &Path, scratch: &Path) -> Vec<u8> {

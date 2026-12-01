@@ -25,38 +25,15 @@ use std::path::Path;
 
 const SIZE: (usize, usize) = (720, 408);
 
-/// Decodes a PNG written by `oag_texture::png::encode_rgba`: filter 0, stored
-/// deflate blocks, RGBA8.
+/// The RGBA bytes of a screenshot.
 fn decode(png: &[u8]) -> Vec<u8> {
-    let mut at = 8;
-    let mut idat = Vec::new();
-    while at + 8 <= png.len() {
-        let len = u32::from_be_bytes(png[at..at + 4].try_into().unwrap()) as usize;
-        if &png[at + 4..at + 8] == b"IDAT" {
-            idat.extend_from_slice(&png[at + 8..at + 8 + len]);
-        }
-        at += 12 + len;
-    }
-    let mut raw = Vec::new();
-    let mut at = 2;
-    loop {
-        let last = idat[at] & 1 == 1;
-        assert_eq!(idat[at] >> 1, 0, "not a stored deflate block");
-        let len = u16::from_le_bytes([idat[at + 1], idat[at + 2]]) as usize;
-        raw.extend_from_slice(&idat[at + 5..at + 5 + len]);
-        at += 5 + len;
-        if last {
-            break;
-        }
-    }
-    let stride = SIZE.0 * 4 + 1;
-    assert_eq!(raw.len(), stride * SIZE.1, "unexpected image size");
-    raw.chunks_exact(stride)
-        .flat_map(|row| {
-            assert_eq!(row[0], 0, "filtered row");
-            row[1..].to_vec()
-        })
-        .collect()
+    let image = oag_texture::replacer::decode_png(png).expect("the screenshot is a PNG");
+    assert_eq!(
+        (image.width as usize, image.height as usize),
+        (SIZE.0, SIZE.1),
+        "the frame's size"
+    );
+    image.rgba
 }
 
 fn frame(source: &Path, scratch: &Path, name: &str, mode: &str, stowed: bool) -> Vec<u8> {
