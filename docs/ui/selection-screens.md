@@ -635,9 +635,10 @@ module, `oag_ui_screens::picker::split`):
   and the shared `Infogradient`/`Infohexgrid`; the lone `Suggest` line is the
   second half's and the online lobby's status line is neither's. Each half
   draws, points and picks like the single-player screen, on its own seat's
-  device. A seat confirms to **hold** its pick (`READY`, new string
-  `OAG_PICK_READY`) and the race starts when both hold; back takes a hold back,
-  and back on a seat that holds nothing returns both to Track Select. The footer
+  device. A seat confirms to **hold** its pick (its arrows and counter grey, as the
+  original's, [below](#a-confirmed-half)) and the race starts when both hold. **Chosen,
+  and unlike the original:** back takes a hold back, and back on a seat that holds nothing
+  returns both to Track Select. The footer
   follows the page's `NavigationButtons` (`Back` alone, [below](#the-footer)), and
   each half keeps its own row apart from the single-player pick
   ([below](#what-a-seat-opens-on)).
@@ -766,12 +767,24 @@ to the Main Menu and entered again; a confirmed pick was raced, paused and quit.
 So the shared page keeps its own two rows, **apart from the single-player pick in both directions**: the first
 row until a half is moved, then whatever it was left on, confirmed or not, for both split orientations.
 Confidence **90** (a runtime reading in one binary; one walk per row). Both XML pages bind a list to the global
-`Team0`, so the file does not say this; the running game does. **Not measured:** what survives a reboot (the
-walk never saved the profile to a card), whether a half also keeps a livery (a fresh profile has one), and
-anything on the PSP, which authors no such page and takes the PS2's rule.
+`Team0`, so the file does not say this; the running game does. **Not measured:** whether a half also keeps a
+livery (a fresh profile has one), and anything on the PSP, which authors no such page and takes the PS2's rule.
 
-Ours: `Session::shared_rows`, one per half, written on every move and confirm. **Kept for the run of the game
-only, chosen** (persistence is not measured). The first half's pick reaches the race through a copy of the
+**A reboot drops both rows (2026-12-01).** PCSX2 2.9.148, a private memory card formatted on first run,
+`boot --two-pads`. Each time the profile was saved by hand (Profile, Manage Profiles, Save, overwrite) after the
+step, the emulator was restarted cold, the game autoloaded the profile, and the split page was opened:
+
+| Saved after | Split page after the reboot (upper / lower) | Single-player Team Selection |
+| --- | --- | --- |
+| split moved to Feisar / EG-X, not confirmed | Assegai / Assegai | not changed before the save |
+| single player moved to Feisar and split to AG Systems / EG-X, neither confirmed | Assegai / Assegai | Assegai |
+| split confirmed AG Systems / EG-X, raced, quit | Assegai / Assegai | not read |
+
+Confidence **85** (a runtime reading in one binary, one run per row). Whether a **confirmed** single-player pick
+survives a reboot was not tried.
+
+Ours: `Session::shared_rows`, one per half, written on every move and confirm, and kept for the run of the game
+only, as the original does. The first half's pick reaches the race through a copy of the
 settings, so `race.team` stays the single-player pick. The one-screen-per-seat flow is unchanged. Pinned by
 `drive_ground_truth::screens::the_ps2s_shared_ship_select_keeps_its_own_rows_and_shows_back_alone` and its PSP
 twin (a stored Feisar, both halves on Assegai, rows kept over a leave, both picks in the race, the setting
@@ -811,10 +824,44 @@ panel's gradient is authored first and shades nothing. Pinned by
 `selection_screens_ground_truth::pulses_psp_pressings_borrow_the_split_ship_page_and_pure_does_not`, on both
 pressings.
 
-#### A confirmed half (open)
+#### A confirmed half
 
-When pad 1 confirms, the original greys that half's up and down arrows and its counter and prints nothing; ours
-draws `READY` under the craft and leaves the arrows white. Seen on one frame, not measured, **not wired**.
+Measured 2026-12-01 on PCSX2 2.9.148 (GS hardware renderer, upscale 2, 16:9), `pulse-ps2-eu`, both ports bound,
+with single-frame GS dumps of the split page: neither half confirmed, pad 1 confirmed (twice on one boot, once
+more on a second), and pad 2 confirmed.
+
+| Widget of a half | Unconfirmed, vertex RGBA | Confirmed, vertex RGBA |
+| --- | --- | --- |
+| `up arrow` (`pulse_assets`, 512x128) | `(127, 127, 127, 127)` | `(127, 127, 127, 15)` |
+| `down arrow` | `(127, 127, 127, 127)` | `(127, 127, 127, 15)` |
+| `honey` counter glyphs | `(127, 127, 127, 127)` | `(127, 127, 127, 15)` |
+
+All under `ALPHA 0x44`. Only the confirming half changes. Comparing the 2D quads above the ticker, dumps with
+and without a hold have the same count at the same positions, so **no text is added**; the only quads whose state
+differs are the ones above. `15` of 128 is the `0x1f` of [the dim `skin` arrows](#the-dim-skin-arrows). The
+change lands in one frame with no fade (screenshots a frame apart). Confidence **90** (a runtime reading in one
+binary, repeated over two boots and both pads).
+
+To rerun: `pcsx2-drive.py boot --two-pads`, load the saved split page (below), confirm with `press --pad 1 cross`,
+`pcsx2-drive.py gsdump`, `zstd -d` the dump, then `scripts/pcsx2-gsdump.py frame.gs --draw N`. State group 13 holds
+the upper half's arrows, 14 its counter, 37 and 38 the lower half's; each repeats 80 groups later per pass.
+
+Ours draws the same three at `0x1f` (`picker::body`, `DIM_ALPHA`), on the PS2 page and on the borrowed PSP one,
+and no `READY`. Peak grey on the live page against the original's frame, both at 1280x720: arrows 31 against 29,
+counter 32 against 27. Pinned by
+`oag_ui_screens::picker::split::tests::a_confirmed_half_greys_its_arrows_and_counter_and_writes_nothing`.
+
+**What the buttons did to a hold (one boot, not wired):**
+
+| Press | Original | Ours |
+| --- | --- | --- |
+| cross again on a held half, either pad | un-holds it, arrows white | nothing |
+| triangle on pad 1, its half held or not | leaves to Track Select | takes a hold back; leaves if there is none |
+| triangle on pad 2, its half held or not | nothing (the game's pad block reads the press) | the same as pad 1, for its own half |
+| down on a held half | nothing | nothing |
+
+Confidence **75** (screenshots, one boot). The state used for these loads, two ports connected on the split
+page, is `data/saves/pulse-ps2/menu/split-ship-select-two-pads-pcsx2-2.9.148.p2s`.
 
 **Cross-title.** HD: **checked, applies, wired, untested** - the authored sequence is what
 the one-per-seat flow follows. The split entry is the MULTIPLAYER row now (2026-10-14; it was a SPLIT SCREEN row revealed under RACEBOX on HD),

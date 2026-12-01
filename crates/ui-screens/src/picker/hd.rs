@@ -258,7 +258,6 @@ pub fn read(
         hd: Some(Box::new(extra)),
         hd_track: None,
         help: None,
-        ready: String::new(),
         name_scale: 1.0,
         entry_pitch: None,
     })
