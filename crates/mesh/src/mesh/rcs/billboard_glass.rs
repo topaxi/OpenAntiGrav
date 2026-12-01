@@ -226,7 +226,9 @@ pub(super) fn second_uv(
         let window = layer.is_some_and(|layer| {
             layer.rate == crate::mesh::WINDOW_REFLECTION_RATE && layer.offset > 0.5
         });
-        (glass || window || program == PROGRAM_SNOW)
+        // The laser-rail cap's scrolling glow (`super::cap_scroll`).
+        let cap = super::cap_scroll::is_cap(roles, table);
+        (glass || window || cap || program == PROGRAM_SNOW)
             .then(|| mesh.second_texcoords(model_blob, submesh, stride).ok())
             .flatten()
     })

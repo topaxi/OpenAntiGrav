@@ -315,6 +315,11 @@ pub struct Report {
     /// `cf_plasma_glow2` slots left still: the program did not read, or the glow table was
     /// full or taken.
     pub plasma_ribbon_unread: usize,
+    /// `cf_laserrail_cap` slots whose second-UV glow scroll was bound - see `super::cap_scroll`.
+    pub cap_scroll_bound: usize,
+    /// `cf_laserrail_cap` slots left still: the program did not read, the picture did not decode,
+    /// or the glow table or third binding was full or taken.
+    pub cap_scroll_unread: usize,
     /// `cf_fx350` slots whose opacity curve was bound - see `super::layer_opacity`.
     pub layer_opacity_bound: usize,
     /// `cf_fx350` slots left at full opacity: no curve channel drives `Constant1`, or the glow or
@@ -670,6 +675,12 @@ impl Report {
             n => format!(
                 ", {n} plasma-ribbon material(s) whose program could not be read (they stand still)"
             ),
+        } + &match self.cap_scroll_bound {
+            0 => String::new(),
+            n => format!(", {n} laser-rail cap material(s) with the glow scroll bound"),
+        } + &match self.cap_scroll_unread {
+            0 => String::new(),
+            n => format!(", {n} laser-rail cap material(s) whose glow could not be bound"),
         } + &match self.layer_opacity_bound {
             0 => String::new(),
             n => format!(", {n} billboard layer(s) with their opacity curve bound"),

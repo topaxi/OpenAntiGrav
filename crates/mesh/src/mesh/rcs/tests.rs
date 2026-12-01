@@ -146,6 +146,8 @@ fn the_report_names_both_kinds_of_absence() {
         shield_scroll_unread: 0,
         plasma_ribbon_bound: 0,
         plasma_ribbon_unread: 0,
+        cap_scroll_bound: 0,
+        cap_scroll_unread: 0,
         layer_opacity_bound: 0,
         layer_opacity_unread: 0,
         static_hologram_bound: 0,

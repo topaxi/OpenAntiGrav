@@ -1883,6 +1883,33 @@ both run HD's law.
 
 Neither is wired.
 
+## The laser-rail caps scroll their glow through the second UV set (2026-12-01, `hd-laserrail-cap`)
+
+`cf_laserrail_cap` (14 slots / 5,469 triangles: Sebenco Climb 84 and 323, Sol 2
+23, 31, 65, 132, 178, 200, 202, 246, 283, 300, 306 and 343). The resolved race
+programs were read on both circuits (`scripts/ps3-microcode.py`; the variant
+keys are from `scripts/ps3-sho.py variants`): Sebenco vertex `0x1770`/`0x1f70`
+with fragment `0x18e0`/`0x2100`, Sol 2 `0x1cd0`/`0x24d0`/`0x8760` with fragment
+`0x1e40`/`0x2660`/`0x8980` (the ambient, the lightmapped and the vertex-lit
+variants). All agree:
+
+```text
+colour = D(uv1).rgb * light + D(uv1).a * E(uv2.x, uv2.y + time).rgb
+```
+
+then fog and `/2` like every `HalfBright` program. `D` is sampler `0x3bdc0403`,
+`E` is `0xa2d555b9` (`cf_laserrail_grad.gtf` or `cf_laserrail_grad_red.gtf`), and
+`light` is each variant's own lambert, ambient or lightmap term. The vertex
+block writes `ADD o[TC1].w, v[8].wwww, c[time]` (the vertex-lit block writes it
+into `o[TC3].y`), and `v[8]` is the packed attribute `0x1aefe524` = `(Uv1.xy,
+Uv2.zw)`, so the rate is 1 texture unit per second and the coordinate is the
+**second** UV set, not the first. Confidence 88 for the law, from the programs;
+no frame of the original was compared.
+
+The Zone variants run the timed vertex blocks with their own fragment programs
+(`0x31c0`, `0x3a60`, ...), which do not sample `E` (their samplers are
+`0x00e5b679`, `0x1f6f85a3`, `0xd5e000d1`), so a Zone race adds nothing (90).
+
 ## The ship hull's dark materials: a wrong colour-set match, not a wrong vertex class (2026-09-13)
 
 **The diagnosed lead - `skin::variants()` always asking for `Class::Static`
