@@ -448,6 +448,11 @@ pub struct Options {
     /// the same field (`docs/ui/endrace-screens.md`, "RACE AGAIN without a load"), and so does
     /// a Tournament's later leg.
     pub roster_seed: Option<u64>,
+    /// The opposing craft by slot, front of the grid first, for a Tournament's later leg
+    /// (`crate::tournament::Progress::grid_order`): each keeps its slot, team and driver and
+    /// starts on another row. Empty for every other race, which grids in slot order
+    /// (`docs/ghidra/functions/psp-pulse-usa/grid.md`, "A Tournament keeps its field").
+    pub tournament_grid: Vec<u8>,
     /// Put the craft here instead of on its grid slot.
     ///
     /// **A capture aid, not a spawn.** The point is that two circuits, or a
@@ -818,6 +823,8 @@ pub struct SimSetup {
     pub pose_override: Option<Pose>,
     /// [`Options::field`], carried to [`Race::start`].
     pub field_poses: Vec<Pose>,
+    /// [`Options::tournament_grid`], carried to [`Race::start`].
+    pub tournament_grid: Vec<u8>,
     /// The Zone counters of [`Options::hud`], which [`Race::start`] writes into the
     /// player's race state so a Zone capture starts on the original's zone. `None`
     /// for every race but a capture's.

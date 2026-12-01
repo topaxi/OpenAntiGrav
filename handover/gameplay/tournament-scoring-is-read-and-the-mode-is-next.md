@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [pulse]
-updated: 2026-11-30
+updated: 2026-12-01
 summary: "Tournament and Head2Head are built; open: four unread globals, live checks, HUD leftovers, quit walk for other modes"
 ---
 
@@ -20,6 +20,11 @@ The modes are documented in [race-modes.md](../../docs/gameplay/race-modes.md#to
   `teams_for_slots` (the original flew Qirex on `grid4_5_2` and Goteki 45 on a custom race), and its
   grid slot is extrapolated.
 - **No save/resume between legs**: `Tournament_SaveProgress`/`_LoadProgress` are read, not reproduced.
+  A resumed original grids a tie by its standings screen instead
+  ([grid.md](../../docs/ghidra/functions/psp-pulse-usa/grid.md#a-tournament-keeps-its-field-measured-2026-11-30)).
+- **The later-leg grid's tie order** is inferred from one in-session tie, and what sorted the
+  original's list before leg 3 is unidentified (same section). A fourth-leg read with a tie would
+  settle it.
 - **`DAT_08b30fa0`'s write site**: narrowed to the `Team Selection` confirm to `Launch Game` window.
 - **`DAT_08b31158+0xdc`'s meaning**: "a live tournament in progress" fits every write seen, unconfirmed.
 - **The leg-name hash to `PI_Track` pointer resolution** `Tournament_AdvanceLeg` appears to read from a

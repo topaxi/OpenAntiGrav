@@ -77,6 +77,7 @@ impl Default for Options {
             trail_sparks: false,
             seed: None,
             roster_seed: None,
+            tournament_grid: Vec::new(),
             pose: None,
             field: Vec::new(),
             hud: None,

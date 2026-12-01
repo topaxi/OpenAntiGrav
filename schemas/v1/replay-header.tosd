@@ -122,6 +122,11 @@ optional = true
 type = "integer"
 optional = true
 
+[types.setup.tournament_grid]
+type = "array"
+itemtype = "integer"
+optional = true
+
 [types.fork]
 type = "table"
 

@@ -64,6 +64,7 @@ impl Options {
         self.skill_level = launch.skill_level;
         self.seed = Some(header.seed);
         self.roster_seed = setup.roster_seed;
+        self.tournament_grid = setup.tournament_grid.clone();
         self.recorded_mods = Some(header.mods.clone());
         self.recorded_active_mods = Some(header.active_mods.clone());
         // An online room's race mounted a network race's layers, so its rebuild does too.
@@ -117,6 +118,7 @@ impl Options {
             add_on_campaign: self.add_on_campaign.clone(),
             zone_model: self.zone_model,
             roster_seed: Some(self.roster_seed()),
+            tournament_grid: self.tournament_grid.clone(),
         }
     }
 }
@@ -192,4 +194,24 @@ pub fn apply_recorded(race: &mut Race, header: &Header) -> Result<()> {
 pub fn rebuild(header: &Header, source: &str) -> Result<Race> {
     let loaded = load_recorded(header, source)?;
     start_recorded(loaded.setup, loaded.view, loaded.modules, header)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A recording of a Tournament's later leg rebuilds on that leg's grid.
+    #[test]
+    fn a_tournaments_grid_survives_the_recorded_request() {
+        let recorded = Options {
+            tournament_grid: vec![2, 1, 3],
+            ..Options::default()
+        };
+        assert_eq!(recorded.replay_setup().tournament_grid, [2, 1, 3]);
+        let mut header = oag_replay::Header::new("pulse", "t", "tournament", "venom", "d", 7);
+        header.setup = Some(recorded.replay_setup());
+        let mut rebuilt = Options::default();
+        rebuilt.apply_replay(&header).expect("the header applies");
+        assert_eq!(rebuilt.tournament_grid, [2, 1, 3]);
+    }
 }
