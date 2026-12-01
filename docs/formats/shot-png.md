@@ -17,7 +17,8 @@ skips them (both are ancillary), and the picture is the ordinary RGBA one.
 `IDAT`. Measured 2026-12-01 on one race frame each (Pulse PSP EU and HD, `--race --autopilot
 --ticks 900 --render-scale 100`), best of five encodes, desktop, load average about 6, release
 profile; "stored" is the uncompressed writer this replaced. Every case decoded back to the same
-pixels.
+pixels. `optipng -o2` (7.9.1) takes the two 1080p frames to 1.60 MB (Pulse) and 2.53 MB (HD):
+a third of raw size is out of this writer's reach on HD (3.18 MB, 2.6 times smaller).
 
 | Frame | Stored | `Fastest` | **`Fast`** | `Balanced` | `High` |
 | --- | --- | --- | --- | --- | --- |
