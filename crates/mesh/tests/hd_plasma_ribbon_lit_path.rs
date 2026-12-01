@@ -190,6 +190,29 @@ fn the_picture_is_warped_by_its_alpha_scrolled_by_the_clock_and_rimmed_by_the_vi
     );
     let edge = at(&model(PROGRAM_PLASMA_RIBBON, tint, [0.8, 0.0, 0.6]), 0.25);
     assert!(edge[2] < 8, "N.V of 0.6 is under the gate: {edge:?}");
+
+    // A Zone frame runs the material's Zone variant instead: neither the scroll nor the view term.
+    let zone = |model: &Model, seconds: f32| {
+        let mut scene = Scene::off();
+        scene.light.enabled = 1.0;
+        scene.light.direction = [0.0, 0.0, 1.0];
+        scene.fog.camera = [0.0, 0.0, 100.5];
+        scene.time = [seconds; 4];
+        scene.zone.enabled = 1.0;
+        // The arena shape keeps the surface's own picture under the grade.
+        scene.zone.shape[0] = 1.0;
+        draw(&device, &queue, model, scene)
+    };
+    assert_eq!(
+        zone(&model(PROGRAM_PLASMA_RIBBON, tint, head_on), 0.25),
+        zone(&model(0.0, tint, head_on), 0.25),
+        "a Zone frame draws the surface as if the entry had no mode"
+    );
+    assert_eq!(
+        zone(&model(PROGRAM_PLASMA_RIBBON, tint, head_on), 0.0),
+        zone(&model(PROGRAM_PLASMA_RIBBON, none, head_on), 0.0),
+        "a Zone frame adds no view term"
+    );
 }
 
 /// Identity camera and model, so clip space is model space.

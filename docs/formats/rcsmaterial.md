@@ -1789,6 +1789,11 @@ the noise scale, the view gate and the view triple are read off the blocks
 world clock, `--anim-seconds`), so our phase differs from the original's boot
 clock, which a player cannot see.
 
+**Not in a Zone race**: all eight Zone variants of the material (blocks #7-#14,
+`HalfBrightZoneMode*` and `ZoneTrans*`) declare no `time` and do not sample the
+ribbon picture (`ps3-sho.py variants`, `ps3-microcode.py`; 90), so the branch is
+off on a Zone program. No original Zone frame of the tower was compared.
+
 Checked live on RPCS3 (0.0.43-20574, one cold boot, same craft pose as above,
 `OAG_CAPTURE_FLUSH=2`; the craft drifts down after about 4 s, so the pose is
 rewritten before each sequence):
@@ -1806,7 +1811,9 @@ rewritten before each sequence):
   original 73.6, before 63.1, after 73.9; mean per-pixel grey error 35.1 before,
   25.1 after. Correlation of the high-passed blue-minus-red arc structure with
   the original's own frame 0.08 to 0.41, against -0.02 to 0.06 for the other
-  frames' phases (our render sits 7 px right of the grab and was shifted).
+  frames' phases, and 0.08 to 0.18 for the still helix before (above ours on one
+  frame, so the figure alone is weak there; our render sits 7 px right of the
+  grab and was shifted).
 - **The column's colour is the view term** (88): median RGB of a column strip,
   frame at lap clock 12.9 s: original 74/112/188, ours 70/121/201, ours with the
   view term zeroed 57/82/119. A second frame: 104/153/249, 99/154/255,
