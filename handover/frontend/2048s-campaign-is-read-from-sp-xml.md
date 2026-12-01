@@ -95,32 +95,6 @@ the unlock graph - also carry `M_RankRequired`, unread and unenforced.
   opens the next event - `SP.xml` does not say, and this build reads
   `Store::campaign_medal`'s own `best_medal` (any earned tier) as the
   gating signal.
-- **The `M_X`/`M_Y` -> screen-pixel projection for a native event is not in
-  the data anywhere this pass checked.** The DLC tiers' own scale/bias
-  table (`docs/ghidra/functions/vita-2048-eu-v104/frontend-campaign-map.md`)
-  is a different, explicitly separate node set (`FE3DCanvas`'s
-  `TouchCampaignHD_Item`/`TouchCampaignFury_Item`) and does not apply here -
-  see `2048-campaign.md`'s own section on this. If the projection exists at
-  all, it is compiled into the executable, not authored in any XML this
-  pass opened. **2026-09-25: still true, but the map's own *scale* (not this
-  per-event formula) is now measured off the reference captures rather than
-  chosen** - see
-  [2048s-front-end-is-read-and-not-wired.md](2048s-front-end-is-read-and-not-wired.md)'s
-  own 2026-09-25 note and `docs/formats/2048-frontend.md`'s campaign-map
-  row. That pass also ruled out one plausible shortcut: fitting the 47
-  `linkedevent`-carrying `<CanvasLabel>`s' own `x`/`y` against this file's
-  `M_X`/`M_Y` looks like it could be the projection, but the same label set's
-  twenty `MPSeason01`-`20` entries carry no `linkedevent` and no relation to
-  `SP.xml` at all, yet sit in the identical small coordinate range - so the
-  fit is spurious, not a real one, and is not worth re-attempting without a
-  decompile. **2026-09-25: the per-event detail screen (real game's tap
-  target, not this build's now-removed bottom bar) was also searched for as
-  an authored `NEWGUI` screen and is not one** - see
-  [2048s-front-end-is-read-and-not-wired.md](2048s-front-end-is-read-and-not-wired.md)'s
-  own 2026-09-25 note. `MapEvent::detail` (built from this file's own
-  `M_TRACKDEF`/engine-mode/laps/weapon-set fields, `crates/game/src/boot/
-  campaign2048.rs`) is still correct, real data - only where the front end
-  draws it changed, not how it is derived here.
 - **`Data\xml\MP.xml`'s own 230-instance season/level schema
   (`1114956821`/`425681076`) is unread beyond its field census.** Not
   `SP.xml`'s shape at all - see `2048-campaign.md`'s own section.
@@ -159,10 +133,6 @@ the unlock graph - also carry `M_RankRequired`, unread and unenforced.
    `2048s-front-end-is-read-and-not-wired.md`'s own count, if the exact
    number ever matters for something (e.g. asserting a full front-end/data
    parity in a ground-truth test).
-5. If a native `M_X`/`M_Y` -> pixel formula is ever wanted (e.g. drawing 2048's
-   own campaign map the way the DLC tiers' `FE3DCanvas` hotspots are already
-   understood to place), a Ghidra pass over the base-campaign refresh path is
-   the way in - out of this lane's own scope entirely this time.
 6. **Superseded 2026-09-28, in the other direction from the 2026-09-28 entry
    above**: `M_bPrevent*Ships` *is* enforced by the original, at
    `GameModeBase_IsShipTypeAllowed` (`0x812b41da`), called from a
