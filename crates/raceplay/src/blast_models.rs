@@ -309,7 +309,7 @@ impl Race {
     pub(crate) fn disruptor_craft_draws(&self) -> [Option<(Mat4, f32)>; MAX_SHIPS] {
         std::array::from_fn(|slot| {
             let live = self.view.disruptor_craft[slot]?;
-            if slot == 0 && !self.view.draws_own_ship() {
+            if self.view.hides_hull_of(&self.core, slot) {
                 return None;
             }
             Some((

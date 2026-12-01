@@ -88,6 +88,9 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     eliminator_skin: None,
     // Measured on PSP USA, Time Trial (2026-10-19): see `COUNTDOWN_VOICE`.
     countdown_voice: Some(COUNTDOWN_VOICE),
+    // `PlayerStatus_Update` hides the HUD while the backward rig is live
+    // (`docs/ghidra/functions/psp-pulse-usa/look-back.md`).
+    look_back_hides_hud: oag_title::pre_race::Sourced::measured(true),
     hud_waits_for_go: oag_title::pre_race::Sourced::chosen(&[]),
     launch_hover: None,
     hover_rig: None,

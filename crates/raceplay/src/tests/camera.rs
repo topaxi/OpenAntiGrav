@@ -320,10 +320,10 @@ fn each_view_frames_the_craft_from_its_own_block() {
     // states, which is the one thing `Scene::render` branches on.
     for view in [CameraView::Close, CameraView::Far] {
         race.set_camera_view(view);
-        assert!(race.view.draws_own_ship(), "{view}");
+        assert!(race.view.draws_own_ship(&race.core), "{view}");
     }
     race.set_camera_view(CameraView::Internal);
-    assert!(!race.view.draws_own_ship());
+    assert!(!race.view.draws_own_ship(&race.core));
 }
 
 /// A race starts on the nearer chase block, as a fresh profile of the original

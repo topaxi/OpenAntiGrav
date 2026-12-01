@@ -70,6 +70,7 @@ mod placement;
 pub mod player_tags;
 pub mod race_line;
 pub mod radar;
+pub mod reverse_view;
 mod runtime;
 mod score_over;
 pub mod score_popup;
@@ -912,6 +913,11 @@ pub struct Readout {
     /// at the law's alpha; empty when there are none or the option is off. Drawn with the
     /// reticle's placement, not the layout's. See [`player_tags`].
     pub player_tags: Vec<PlayerTag>,
+    /// Whether this view is looking back: the ordinary HUD is off and only
+    /// [`Self::rear_markers`] are drawn, on a layout that authors them. See [`reverse_view`].
+    pub looking_back: bool,
+    /// The craft behind this view's, projected, while it looks back. See [`reverse_view`].
+    pub rear_markers: Vec<reverse_view::RearMarker>,
     /// The message slots this frame - `Info1` to `Info4`. See [`messages`].
     pub messages: messages::Lines,
     /// The lap-line time gap this frame - `TimeDiffText` and `TimeDiffIcon`.

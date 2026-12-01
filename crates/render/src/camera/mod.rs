@@ -9,6 +9,7 @@
 //! - [`chase`], the external view the game flies behind a ship, whose parameters
 //!   come from the ship's own `handlingstats.xml`.
 //! - [`internal`], the cockpit view, whose parameters come from the same file.
+//! - [`backward`], the look-back view held on a button, from the same file.
 //! - [`destroy`], the fixed camera the original cuts to when the player's own craft
 //!   is destroyed, placed at one of the circuit's authored `Camera` nodes.
 //! - [`craft_view`], the post-finish director's two views that ride on a craft: a rigid
@@ -29,6 +30,7 @@
 //! from here - see the dependency rules in
 //! `docs/architecture/workspace-layout.md`.
 
+pub mod backward;
 pub mod chase;
 pub mod craft_view;
 pub mod destroy;
