@@ -14,6 +14,8 @@ The weapon-drawable scene work landed (`docs/rendering/hd-unlit-programs.md`,
 
 ## Open
 
+- A held LeachBeam is reachable on RPCS3 (`rpcs3-hd-whiteout.py --leach`, about one shot in five holds); pair it
+  against ours with `--camera-view far`, or the strip alone with `--leach-path` at the dump's camera.
 - ~~**LeachBeam body.**~~ **Drawn since `hd-leach-draw`** (below). HD's beam is two `0x63d0`-byte strip objects at
   `LeachBeam+0x50`/`+0x6420` (`0x00115770`, constructors `0x001153c0`,
   `0x00115cc0`; 300 samples of `0x50` bytes, colour `0xffffff00`), built by

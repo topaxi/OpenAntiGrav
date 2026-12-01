@@ -14,6 +14,7 @@ measured with a throwaway probe over `oag_2048::open` / `oag_omega::open`.
 
 ## Open
 
+- Omega: the circuit banks are located (`oag_omega::race::SOUND_BANKS`) but resolve nothing; its cues are Wwise.
 Struck lines below landed 2026-10-06 (audio-2048); see
 [2048-audio.md](../../docs/formats/2048-audio.md).
 

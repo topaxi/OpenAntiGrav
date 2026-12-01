@@ -80,6 +80,8 @@ a diagnosed one.
 
 ## Open
 
+- Tap recipe if a skip is heard again: `cargo run --release -p oag-game -- data/images/pulse-psp-eu.chd --race
+  --autopilot --tap-audio <file>.wav --tap-seconds 30`, windowed (the headless loop runs faster than real time).
 **The reported skip was never reproduced under an instrument.** What was ruled out, on a 60 s deterministic `--dump-audio` capture of
 a Talon's Junction race (`--race --autopilot --ticks 3600`):
 
