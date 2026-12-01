@@ -116,7 +116,9 @@ Code: `crates/raceplay/src/between_ticks.rs`. Tests: its unit tests in
   tick's and the frame is unchanged. The sign is the particles' one (every other item here is drawn up to a
   tick behind the newest); `age + alpha / 60` would put the splashes a tick ahead of the craft they fall
   beside and move a capture, which is drawn at alpha `1.0`. Unit test:
-  `scenery_fx::splash::tests::a_draw_behind_the_tick_shows_the_splash_a_tick_younger_and_never_before_it_landed`.
+  `scenery_fx::splash::tests::a_draw_behind_the_tick_shows_the_splash_a_tick_younger_and_never_before_it_landed`;
+  disc-backed (Fort Gale, enhanced against original at the same alpha, so nothing else that moves with the alpha
+  can pass it; passing `0.0` for `behind` turns it red): `weather_splash_ground_truth::splashes_are_drawn_at_their_age_between_ticks`.
 - **Stays stepped**, because it is discrete in the originals too: HUD numbers,
   message lines, sprite frames, particle spawns, flashes and washes, the
   shield's flicker, the cannon muzzle flash. Also stepped, by choice: the
