@@ -378,8 +378,40 @@ fn the_pickup_bar_is_dim_while_idle() {
             Some(argb(0x80BE_1E69)),
             "a held weapon takes its table word, not the dim"
         );
-        assert_eq!(colour(cx, &held, "PickupDamageBG"), Some(idle));
+        assert_eq!(
+            colour(cx, &held, "PickupDamageBG"),
+            Some(idle),
+            "a readout with no figures keeps the pills dim"
+        );
         assert_eq!(colour(cx, &none, "PickupFarBackground"), None);
+    });
+}
+
+/// HD lights the two pills (the layout's own white, not the dim) once the readout carries the
+/// held weapon's figures; Omega's art, which has not measured them, keeps them dim.
+#[test]
+fn a_held_weapon_lights_the_pills_on_hd_only() {
+    let held = Readout {
+        pickup: Some(oag_tables::weapons::Weapon::ALL[0]),
+        pickup_figures: Some(crate::PickupFigures {
+            damage: 10.0,
+            absorb: 20.0,
+        }),
+        ..readout(98.0)
+    };
+    with_hd(oag_hd::hud::ART, |cx| {
+        for name in ["PickupDamageBG", "PickupAbsorbBG"] {
+            assert_eq!(colour(cx, &held, name), None, "{name} draws as authored");
+        }
+    });
+    with_hd(oag_omega::hud::ART, |cx| {
+        for name in ["PickupDamageBG", "PickupAbsorbBG"] {
+            assert_eq!(
+                colour(cx, &held, name),
+                Some(argb(0x5aff_ffff)),
+                "{name} stays dim on Omega"
+            );
+        }
     });
 }
 
