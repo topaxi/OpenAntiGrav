@@ -98,8 +98,8 @@ fn advanced(
         rows.push("graphics.quake_fx");
     }
     rows.extend([
-        "graphics.cpu_governor",
         "graphics.low_latency_motion",
+        "graphics.cpu_governor",
         "graphics.perf_overlay",
         "back",
     ]);
