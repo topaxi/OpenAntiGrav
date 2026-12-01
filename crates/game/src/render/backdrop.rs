@@ -989,6 +989,13 @@ impl super::Renderer {
             return;
         };
         for frame in frames {
+            if log::log_enabled!(log::Level::Trace) {
+                log::trace!(
+                    "menu backdrop: adapted luma {:.5} before frame {}",
+                    fury.chain.adapted(device, queue),
+                    frame.clock
+                );
+            }
             let mut encoder = device.create_command_encoder(&Default::default());
             fury.prepare(
                 device,
@@ -1002,6 +1009,16 @@ impl super::Renderer {
             );
             queue.submit(Some(encoder.finish()));
         }
+    }
+
+    /// The Fury backdrop chain's adapted luma as its last frame left it, read back from the
+    /// GPU (a wait on the device): what a capture reports its exposure followed. `None`
+    /// with no Fury backdrop installed.
+    #[must_use]
+    pub fn fury_adapted_luma(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> Option<f32> {
+        self.fury
+            .as_ref()
+            .map(|fury| fury.chain.adapted(device, queue))
     }
 
     /// Whether a list drawn now would put its models through the Fury backdrop's

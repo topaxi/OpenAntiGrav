@@ -302,6 +302,29 @@ impl Target {
         Self::with_format(device, label, size, SCENE_FORMAT, &[])
     }
 
+    /// A 1x1 adaptation state, which [`Chain::adapted`] copies out.
+    fn state(device: &wgpu::Device, label: &str) -> Self {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some(label),
+            size: wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: SCENE_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        Self { texture, view }
+    }
+
     fn with_format(
         device: &wgpu::Device,
         label: &str,
@@ -684,6 +707,13 @@ impl Chain {
     pub fn pin_adapted(&mut self, luma: Option<f32>) {
         self.pinned = luma;
         self.written.set(None);
+    }
+
+    /// The window's adapted luma as the last run left it, read back from the GPU: a
+    /// capture's report of what its exposure followed. Waits on the device.
+    #[must_use]
+    pub fn adapted(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> f32 {
+        self.sized.window.read_adapted(device, queue)
     }
 
     /// What the scene target holds, which every pipeline drawing into it is

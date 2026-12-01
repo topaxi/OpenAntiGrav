@@ -695,6 +695,7 @@ fn boot_archives(source: &std::path::Path) -> (oag_assets::Archives, &'static oa
 #[test]
 #[ignore = "needs hdfury-ps3-eu-dec.iso under data/images"]
 fn the_craft_is_lit_by_the_front_ends_envsettings_and_its_tone_stage() {
+    use oag_game::preview::Tone;
     use oag_tables::envsettings::{
         AMBIENT_COLOUR, EnvSettings, SUN_COLOUR, SUN_DIRECTION, SUN_SPECULAR_SCALE,
         TONE_ADAPTION_BOOST, TONE_DARKENING_CLAMP, TONE_MAXIMUM_BRIGHTNESS,
@@ -718,8 +719,9 @@ fn the_craft_is_lit_by_the_front_ends_envsettings_and_its_tone_stage() {
     assert_eq!(file.scalar(TONE_MAXIMUM_BRIGHTNESS), Some(tone.maximum));
 
     let mut report = Vec::new();
-    let light = oag_game::preview::model_light(&mut archives, title, true, None, &mut report)
-        .unwrap_or_else(|| panic!("no light: {report:?}"));
+    let light =
+        oag_game::preview::model_light(&mut archives, title, true, Tone::Page(None), &mut report)
+            .unwrap_or_else(|| panic!("no light: {report:?}"));
     assert_eq!(light.enabled, 1.0, "an authored rig, not the stand-in");
     assert_eq!(Some(light.sun), file.vec3(SUN_COLOUR));
     assert_eq!(Some(light.ambient), file.vec3(AMBIENT_COLOUR));
@@ -738,9 +740,14 @@ fn the_craft_is_lit_by_the_front_ends_envsettings_and_its_tone_stage() {
     );
 
     // A capture that states the adapted luma (a hidden backdrop adapts darker) replaces the read.
-    let stated =
-        oag_game::preview::model_light(&mut archives, title, true, Some(0.01451), &mut report)
-            .expect("the stated luma still lights the rig");
+    let stated = oag_game::preview::model_light(
+        &mut archives,
+        title,
+        true,
+        Tone::Page(Some(0.01451)),
+        &mut report,
+    )
+    .expect("the stated luma still lights the rig");
     let stated_exposure = tone.maximum - (0.01451 * tone.boost).min(tone.clamp);
     assert!(
         (stated.output_scale - 0.5 * stated_exposure).abs() < 1e-5
@@ -750,8 +757,15 @@ fn the_craft_is_lit_by_the_front_ends_envsettings_and_its_tone_stage() {
         light.output_scale
     );
 
-    let hd_style = oag_game::preview::model_light(&mut archives, title, false, None, &mut report)
-        .expect("the HD style's file reads");
+    // Drawn into the Fury backdrop's scene, the chain's exposure is the craft's: none is folded in.
+    let in_scene =
+        oag_game::preview::model_light(&mut archives, title, true, Tone::Scene, &mut report)
+            .expect("the scene's light reads");
+    assert_eq!(in_scene.output_scale, 0.5, "HD's halved lit output alone");
+
+    let hd_style =
+        oag_game::preview::model_light(&mut archives, title, false, Tone::Page(None), &mut report)
+            .expect("the HD style's file reads");
     assert_ne!(hd_style.sun, light.sun, "the two styles are two files");
     assert!(
         (hd_style.output_scale - 0.5 * (tone.maximum - tone.clamp)).abs() < 1e-6,
@@ -897,8 +911,14 @@ fn omega_lights_its_craft_from_its_own_front_end_file() {
     let file = EnvSettings::parse(&String::from_utf8(blob).expect("text")).expect("parses");
 
     let mut report = Vec::new();
-    let light = oag_game::preview::model_light(&mut archives, title, false, None, &mut report)
-        .unwrap_or_else(|| panic!("no light: {report:?}"));
+    let light = oag_game::preview::model_light(
+        &mut archives,
+        title,
+        false,
+        oag_game::preview::Tone::Page(None),
+        &mut report,
+    )
+    .unwrap_or_else(|| panic!("no light: {report:?}"));
     assert_eq!(light.enabled, 1.0);
     assert_eq!(Some(light.ambient), file.vec3(PSP2_AMBIENT_COLOUR));
     assert_eq!(light.ambient, [0.2, 0.3, 0.32]);
