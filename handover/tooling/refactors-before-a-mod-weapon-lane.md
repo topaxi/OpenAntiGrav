@@ -272,6 +272,7 @@ the original's loop for a count below three (the 1 and 2 fans are chosen, not me
 
 ## Open
 
+- The `locate`/`nearest` merge was not attempted: it is a determinism change.
 - For the mod lane: reset triggers are per race, not per craft (no per-craft hold/arm), and `RESPAWN_GIVE_UP` is
   still a const.
 - Whether item 1's airborne cooldown gap is reachable through any path other than the

@@ -96,6 +96,8 @@ it yields is plain `Handling` data.
 
 ## Open questions (the maintainer's)
 
+- Maintainer, 2026-10-12: the original campaigns stay vanilla (own craft, tracks and the original AI). Custom craft, tracks and
+  controllers belong in a custom campaign, this project's own or a mod's.
 - **Blocker CLEARED 2026-10-12 (`speed-class` lane)**: `SpeedClass` is data now (a name on `SpeedClass::KNOWN`; extending that list is the hook for an own class; four-wide census tables answer `None` for it). It was: `oag_physics::SpeedClass` a four-variant enum, so
   Pure's Vector is raceable only through RACE REMIX's name route and 2048's Super
   Phantom not at all (`2048s-original-opponent-flies-its-campaign.md`). A class as
