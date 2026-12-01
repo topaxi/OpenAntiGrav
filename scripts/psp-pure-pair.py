@@ -266,7 +266,8 @@ def main():
     ap.add_argument("--zone-kmh", type=float, default=None, help="with --zone: the km/h the original's HUD shows (default: body speed * 3.6)")
     ap.add_argument("--hold", type=int, choices=[0, *HELD_TYPES], default=None,
                     help="write this pickup id into the original's held slot, run %d updates and shoot; ours takes `--give`. 0 runs "
-                         "the same updates and writes nothing, the control of a held pair (docs/gameplay/pickups.md)" % HOLD_UPDATES)
+                         "the same updates and writes nothing, the control of a held pair (docs/gameplay/pickups.md). For a Time Trial state: "
+                         "with rivals the first weapon update hit may not be the player's" % HOLD_UPDATES)
     cp.add_arguments(ap)
     args = ap.parse_args()
     if "OAG_SHOT_DISPLAY" not in os.environ or "DISPLAY" not in os.environ:
