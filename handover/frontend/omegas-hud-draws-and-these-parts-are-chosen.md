@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [omega]
-updated: 2026-10-16
+updated: 2026-12-01
 summary: "Which race selects Omega's 2048_hud set is unread; Zone classes and runtime tables open"
 categories: [frontend, rendering]
 ---
@@ -20,6 +20,12 @@ composition" claim was a truncated census (NUL-separated PS4 manifest read by `s
 
 ## Open
 
+- **2048-mode circuits draw no held-pickup icon** (checked 2026-12-01, `--mode single_race --give rocket` on Altima: the HUD
+  matches the no-give render; the HD-mode hexagon is within 0.6 px in place of the original,
+  [pickups.md](../../docs/gameplay/pickups.md#pulse-hd-2048-and-omega-against-the-original-2026-12-01-hud-pickup-pairs)).
+  Needs the `.gnf` rectangles for `pickup_icon_uv`
+  ([omega-status.md](../../docs/formats/omega-status.md)) and an original frame in that mode (the `wipeout_pc` walk with GAME
+  MODE 2048; a weapon pad needs steering unless 2048's Time Trial gives a free Turbo, untried).
 - **Which race selects the `2048_hud\` set.** It composes on Omega and its atlases resolve, but its
   constructors are reached by virtual dispatch (`FUN_015ae4d0`, `FUN_015ac880`, `FUN_015bc700`) and
   `Title::hud` is one set per title. Likely the `environments2048` circuits, as with particles; not read.

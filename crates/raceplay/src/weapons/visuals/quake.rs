@@ -29,6 +29,29 @@ fn surface_wave(left: Vec3, right: Vec3, up: Vec3, age: f32) -> oag_mesh::mesh_r
     }
 }
 
+/// How far a Quake carries `slot`'s drawn hull, and the cameras that follow it,
+/// up the craft's own up axis: the craft's wave height where the title's law
+/// rides the wave, zero otherwise. The simulated body does not move
+/// (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "The lift's law").
+#[cfg(feature = "view")]
+pub(crate) fn wave_ride(core: &SimRace, slot: usize) -> Vec3 {
+    let ship = &core.sim.world.ships[slot];
+    if core.sim.quake_hit.rides_wave() && ship.quake_lift != 0.0 {
+        ship.physics.body.up() * ship.quake_lift
+    } else {
+        Vec3::ZERO
+    }
+}
+
+/// `view` with the eye and its aim both moved by [`wave_ride`] of `slot`.
+#[cfg(feature = "view")]
+pub(crate) fn ridden_view(view: Mat4, core: &SimRace, slot: usize) -> Mat4 {
+    match wave_ride(core, slot) {
+        ride if ride == Vec3::ZERO => view,
+        ride => view * Mat4::from_translation(-ride),
+    }
+}
+
 #[cfg(feature = "view")]
 impl RaceView {
     /// Keeps [`Trigger::Quake`] and its own transform riding the travelling
@@ -84,7 +107,15 @@ impl RaceView {
         let Some(course) = core.sim.course.as_deref() else {
             return;
         };
-        let Some(index) = course_index_near_progress(course, wave.progress) else {
+        // HD's road and fire sit on the line its craft's rise is measured from,
+        // the launch lead ahead of the wave (`oag_title::weapons::QuakeHit::WaveRise`).
+        let along = if core.sim.quake_hit.rides_wave() {
+            (wave.progress + wave.direction * oag_weapons::projectile::quake::LAUNCH_LEAD)
+                .rem_euclid(course.length())
+        } else {
+            wave.progress
+        };
+        let Some(index) = course_index_near_progress(course, along) else {
             return;
         };
         let Some(position) = course.position(index) else {

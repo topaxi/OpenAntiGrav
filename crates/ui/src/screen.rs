@@ -396,6 +396,9 @@ pub struct Menu {
     /// The `<Entry idstring>`s, in document order. Empty on the language picker, whose rows
     /// `DisplayLanguages` fills in.
     pub entries: Vec<String>,
+    /// The `height` of the nearest enclosing `<Viewport>`: the strip the rows are shown in,
+    /// which is what a list longer than it scrolls inside. `None` where no viewport states one.
+    pub rows_height: Option<f32>,
 }
 
 /// One screen, flattened out of the tree.
@@ -996,6 +999,7 @@ impl Screens {
             "viewport" => {
                 let width = self.number(child.value("width"));
                 let first = screen.images.len();
+                let had_menu = screen.menu.is_some();
                 for grandchild in &child.children {
                     self.collect_widgets(
                         screen,
@@ -1007,6 +1011,12 @@ impl Screens {
                     );
                 }
                 self.clip_images_to_viewport(&mut screen.images[first..], child, offset);
+                if !had_menu
+                    && let Some(menu) = screen.menu.as_mut()
+                    && menu.rows_height.is_none()
+                {
+                    menu.rows_height = self.number(child.value("height"));
+                }
             }
             // None carries a `width` of its own to pass down - whatever the
             // enclosing `Viewport` gave keeps applying inside. `BackgroundController`

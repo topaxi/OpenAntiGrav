@@ -140,6 +140,56 @@ AUTOPILOT_TIMER_SANE_S = 600.0
 AUTOPILOT_AUTHORED_S = 5.0
 
 
+#: `g_hud_pickup_widget_table`: 14 rows of 24 bytes (row 0 the backdrop, rows 1-13 the icons), word 1 the bound widget; the held
+#: backdrop word at the widget's `+0xac`, its size at `+0x9c`/`+0xa0` (docs/ghidra/functions/psp-pulse-usa/pickup-colour.md).
+PICKUP_WIDGET_TABLE = 0x08AB0844
+#: Held id to the table row (`PlayerStatus_Update`'s switch): the icon index, which is also the row.
+HELD_ID_ROW = {0: 1, 1: 2, 2: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 3: 10, 10: 11, 11: 12, 12: 13}
+#: Rows 0's settled size, the layout's own `PickupBackground`.
+PICKUP_SETTLED = (66.0, 60.0)
+
+
+def hold_pickup(port, held, pair):
+    """Write `held` (a held id, or -1 for the control) into the player's pickup record (`record+0x1bc`), which is all the HUD's
+    pickup update reads; the caller then runs `--run-ticks` so the fade (0.5 s) settles."""
+    from ppsspp_debugger import Debugger
+    rail = race_field_module().rail
+    dbg = Debugger(port)
+    p = rail.player(dbg)
+    if p is None:
+        sys.exit("--hold: rail.player() found no player")
+    before = dbg.read_u32(p["record"] + rail.HELD_WORD)
+    dbg.write_u32(p["record"] + rail.HELD_WORD, held & 0xFFFFFFFF)
+    pair.rec["original"]["pickup_hold"] = {"written": held, "held_word_before": before - (1 << 32) if before >= 1 << 31 else before}
+
+
+def pickup_widget_state(port, held, pair):
+    """The HUD's own backdrop and icon widgets at the stop: a held id must draw settled (size 66 x 60, icon white) and the
+    control must draw neither (backdrop word 0)."""
+    import struct
+    from ppsspp_debugger import Debugger
+    dbg = Debugger(port)
+
+    def widget(row):
+        return dbg.read_u32(PICKUP_WIDGET_TABLE + 24 * row + 4)
+
+    def word(address):
+        return dbg.read_u32(address)
+
+    back = widget(0)
+    state = {"backdrop_word": word(back + 0xAC), "size": list(struct.unpack("<2f", dbg.read(back + 0x9C, 8)))}
+    if held >= 0:
+        row = HELD_ID_ROW[held]
+        state["table_word"] = word(PICKUP_WIDGET_TABLE + 24 * row + 12)
+        state["icon_word"] = word(widget(row) + 0xAC)
+        settled = (abs(state["size"][0] - PICKUP_SETTLED[0]) < 0.05 and abs(state["size"][1] - PICKUP_SETTLED[1]) < 0.05
+                   and state["backdrop_word"] == state["table_word"] and state["icon_word"] == 0xFFFFFFFF)
+        pair.check("the original's pickup backdrop and icon are settled at the stop", settled, "%s" % state)
+    else:
+        pair.check("the control draws no pickup backdrop", state["backdrop_word"] == 0, "%s" % state)
+    pair.rec["original"]["pickup_widgets"] = state
+
+
 def lean_and_boost_flags(pair, theirs_row):
     """`--pose-lean` and `--pose-boost` for the frame, from the pose row's own columns (`psp-trace.py --flare`): the drawn
     lean (`steer_lean`) and barrel-roll phase the original's per-tick update had written, and the exhaust flare's boost
@@ -568,6 +618,10 @@ def main():
                     help="a scenery shot whose HUD shows the race's own state (speed, shield, a held pickup): read the readout "
                          "from the player's record at the stop and pass ours `--hud-state` and `--hud-pickup`, so a posed craft "
                          "at rest does not print speed 0, a full shield and no pickup row")
+    ap.add_argument("--hold", type=int, default=None, metavar="ID",
+                    help="after the load, write this held id into the player's pickup record (4 Turbo, 0 Rocket, -1 nothing: the "
+                         "control) and check at the frame's stop that the HUD's pickup widgets are settled; pass --run-ticks 90 "
+                         "and --hud-readout so ours draws `--hud-pickup`")
     ap.add_argument("--meta", default="", help="JSON object for the manifest: id, title, track, craft, state, note")
     cp.add_arguments(ap)
     args = ap.parse_args()
@@ -610,6 +664,11 @@ def main():
     freeze(args.port)
     time.sleep(args.toast_wait)
     from ppsspp_debugger import Debugger
+    if args.hold is not None:
+        if not args.hud_readout or (args.run_ticks < 60 and args.target_clock is None):
+            sys.exit("--hold needs --hud-readout and --run-ticks of at least 60 (the fade is 0.5 s) or a --target-clock past it")
+        hold_pickup(args.port, args.hold, pair)
+        args.ram_write.append("record+0x1bc=%d:the held pickup id of a HUD pair (-1 is the control)" % args.hold)
     if args.target_clock is not None:
         reached = run_to_clock(args.port, args.target_clock)
         pair.rec["original"]["target_clock_s"] = args.target_clock
@@ -621,6 +680,8 @@ def main():
         # After the run to the frame's moment: the timer is written at the stop the frame is taken at (CPU not run
         # after it), so the HUD prints the pickup's own `5.00`, not a countdown the run itself already spent.
         restore_autopilot_timer(args.port, pair)
+    if args.hold is not None:
+        pickup_widget_state(args.port, args.hold, pair)
     clock = Debugger(args.port).read_f32(CLOCK_ADDRESS)
     ram_fov = Debugger(args.port).read_f32(CAMERA_FOV_ADDRESS)
     if not 0.0 <= clock <= 3600.0:

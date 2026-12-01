@@ -642,9 +642,8 @@ which it gets.
 The widget states no row pitch, so the step is one line of its own font at its
 own scale - the rule `oag_ui::frontend::draw`'s `DisplayLanguages` block
 already used for this same widget on this title. **`allocate` is a capacity,
-not a count, and nothing pages**: a source offering more entries than fit runs
-off the bottom. The base disc's 8 circuits and 10 teams are inside 16; its DLC
-packs are uncounted.
+not a count.** A list longer than its viewport scrolls: nine rows, the cursor
+stopping at the ends (`docs/ui/selection-screens.md`, "Pure's lists scroll").
 
 One trap the style skin exposed: **the `<Menu>`'s own `color` attribute is the
 *selected* row's ink on Pure, not the unselected one.** It resolves to

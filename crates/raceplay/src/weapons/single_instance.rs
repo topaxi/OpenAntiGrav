@@ -107,8 +107,15 @@ impl Race {
     /// the same "this tick, not last tick's stale reading" rule every other
     /// per-craft weapon update in this module follows.
     pub(crate) fn advance_quake(&mut self) {
-        let (oag_title::weapons::QuakeHit::WaveHeight { .. }
-        | oag_title::weapons::QuakeHit::WaveHeightEyeLevel { .. }) = self.core.sim.quake_hit;
+        let law = match self.core.sim.quake_hit {
+            oag_title::weapons::QuakeHit::WaveHeight { .. }
+            | oag_title::weapons::QuakeHit::WaveHeightEyeLevel { .. } => {
+                oag_weapons::projectile::quake::LiftLaw::Smoothed
+            }
+            oag_title::weapons::QuakeHit::WaveRise { .. } => {
+                oag_weapons::projectile::quake::LiftLaw::Rise
+            }
+        };
         let dt = self.core.sim.dt;
         let length = self
             .core
@@ -133,6 +140,7 @@ impl Race {
             &mut self.core.sim.world.ships,
             self.core.sim.world.ship_count,
             length,
+            law,
             dt,
         );
         let Some(course) = self.core.sim.course.as_deref() else {
@@ -151,6 +159,8 @@ impl Race {
             &mut self.core.sim.world.ships,
             self.core.sim.world.ship_count,
             rules,
+            law,
+            dt,
             &mut hits,
         );
         self.core.sim.extensions.weapon_hits(&hits);

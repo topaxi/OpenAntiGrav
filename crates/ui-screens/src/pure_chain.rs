@@ -20,6 +20,7 @@
 //! [`Event`]s out, the same shape [`crate::prompt::Confirm`] is, and the
 //! composition root owns what a confirmed row does.
 
+use crate::list_window::ListWindow;
 use oag_gameplay::input::{Button, Input};
 use oag_tables::race_campaign::Medal;
 use oag_ui::frontend::{Align, Draw};
@@ -102,7 +103,11 @@ pub struct Choice {
     context: String,
     rows: Vec<Row>,
     selected: usize,
-    scroll: usize,
+    window: ListWindow,
+    /// The height of the strip the screen's `<Viewport>` states, in PSP lines.
+    strip: Option<u16>,
+    /// Whether the finger down now landed on a row, so its drag scrolls the list.
+    grabbed: bool,
 }
 
 /// The grid height a [`Choice::new`] pitch is measured in.
@@ -139,7 +144,7 @@ struct Layout {
 }
 
 impl Layout {
-    fn new(skin: &Skin, pitch: f32) -> Self {
+    fn new(skin: &Skin, pitch: f32, strip: Option<u16>) -> Self {
         let (width, height) = skin.space().size;
         let line = pitch * height / PSP_LINES;
         let rows_y = skin.first_row_y();
@@ -151,7 +156,14 @@ impl Layout {
             line,
             scale: skin.row_scale(),
             rows_y,
-            visible: ((room / line).floor() as usize).max(1),
+            // The disc's strip where the screen states one (162 over 18 is nine rows, the
+            // margin keeping the float quotient whole), else the room above the footer.
+            visible: strip
+                .map_or_else(
+                    || (room / line).floor() as usize,
+                    |strip| (f32::from(strip) / pitch + 1e-3).floor() as usize,
+                )
+                .max(1),
             width,
         }
     }
@@ -173,8 +185,17 @@ impl Choice {
             context,
             rows,
             selected: 0,
-            scroll: 0,
+            window: ListWindow::default(),
+            strip: None,
+            grabbed: false,
         }
+    }
+
+    /// Shows the rows inside a strip `height` PSP lines high, the screen's authored viewport.
+    #[must_use]
+    pub fn with_strip(mut self, height: Option<u16>) -> Self {
+        self.strip = height;
+        self
     }
 
     /// The same screen with other rows, or after a medal changed a gate. The
@@ -185,6 +206,7 @@ impl Choice {
         self.selected = tag
             .and_then(|tag| self.rows.iter().position(|r| r.tag == tag))
             .unwrap_or(0);
+        self.window = ListWindow::default();
     }
 
     /// Puts the cursor on the event row with this tag, if there is one.
@@ -217,9 +239,13 @@ impl Choice {
         if count == 0 {
             return false;
         }
-        let to = (self.selected as i64 + i64::from(direction)).rem_euclid(count as i64) as usize;
+        // The list stops at its ends (`docs/ui/selection-screens.md`, "Pure's lists scroll").
+        let to = (self.selected as i64 + i64::from(direction)).clamp(0, count as i64 - 1) as usize;
         let moved = to != self.selected;
         self.selected = to;
+        if moved {
+            self.window.stop();
+        }
         moved
     }
 
@@ -245,8 +271,9 @@ impl Choice {
     }
 
     /// Consumes a tick of pointer input: hover moves the cursor, a click on a
-    /// row is a confirm of it, the wheel scrolls the cursor and the secondary
-    /// button backs out. Targets are where [`Self::draw`] puts them.
+    /// row is a confirm of it, the wheel scrolls (the view when the list is longer
+    /// than it, else the cursor), a finger on a row drags the view and the
+    /// secondary button backs out. Targets are where [`Self::draw`] puts them.
     pub fn pointer(&mut self, pointer: &Pointer, skin: &Skin) -> Vec<Event> {
         let mut out = Vec::new();
         if pointer.is_idle() {
@@ -255,15 +282,52 @@ impl Choice {
         if pointer.back {
             out.push(Event::Back);
         }
-        for _ in 0..pointer.scroll.unsigned_abs() {
-            if self.move_by(pointer.scroll.signum()) {
-                out.push(Event::Moved);
+        let layout = Layout::new(skin, self.pitch, self.strip);
+        let total = self.rows.len();
+        let overflows = total > layout.visible;
+        let was = self.selected;
+        if pointer.scroll != 0 && overflows {
+            self.selected = self.window.scroll_by(
+                i64::from(pointer.scroll),
+                self.selected,
+                layout.visible,
+                total,
+            );
+        } else {
+            for _ in 0..pointer.scroll.unsigned_abs() {
+                self.move_by(pointer.scroll.signum());
             }
         }
+        let mut dragged = *pointer;
+        if overflows {
+            if pointer.pressed {
+                self.grabbed = pointer.press_at.is_some_and(|at| {
+                    row_at(
+                        at,
+                        0.0,
+                        layout.width,
+                        layout.rows_y,
+                        layout.line,
+                        layout.visible,
+                    )
+                    .is_some()
+                });
+            }
+            let travel = if self.grabbed {
+                pointer.drag.1 / layout.line
+            } else {
+                0.0
+            };
+            dragged = self.window.gesture(pointer, travel, layout.visible, total);
+            self.selected = self.window.settle(self.selected, layout.visible, total);
+        }
+        if self.selected != was {
+            out.push(Event::Moved);
+        }
+        let pointer = &dragged;
         let Some(at) = pointer.at else {
             return out;
         };
-        let layout = Layout::new(skin, self.pitch);
         let first = self.window_start(&layout);
         let over = row_at(
             at,
@@ -278,6 +342,7 @@ impl Choice {
         if let Some(index) = over {
             if (pointer.moved || pointer.clicked) && index != self.selected {
                 self.selected = index;
+                self.window.follow(index, layout.visible, total);
                 out.push(Event::Moved);
             }
             if pointer.clicked {
@@ -287,29 +352,28 @@ impl Choice {
         out
     }
 
-    /// The first row of the visible window: the scroll offset moved the least
-    /// that keeps the cursor inside it.
     fn window_start(&self, layout: &Layout) -> usize {
-        let visible = layout.visible;
-        let mut start = self.scroll.min(self.rows.len().saturating_sub(visible));
-        if self.selected < start {
-            start = self.selected;
-        } else if self.selected >= start + visible {
-            start = self.selected + 1 - visible;
-        }
-        start
+        self.window
+            .first(self.selected, layout.visible, self.rows.len())
     }
 
-    /// Advances the window to follow the cursor. Call once a frame with the
-    /// skin the list is drawn with; [`Self::draw`] needs it to be current.
-    pub fn follow(&mut self, skin: &Skin) {
-        self.scroll = self.window_start(&Layout::new(skin, self.pitch));
+    /// Advances the window to follow the cursor and a coasting drag by `dt` seconds.
+    /// Call once a frame with the skin the list is drawn with.
+    pub fn follow(&mut self, skin: &Skin, dt: f32) {
+        let layout = Layout::new(skin, self.pitch, self.strip);
+        let total = self.rows.len();
+        if self.window.is_moving() {
+            self.window.tick(dt, layout.visible, total);
+            self.selected = self.window.settle(self.selected, layout.visible, total);
+        } else {
+            self.window.follow(self.selected, layout.visible, total);
+        }
     }
 
     /// The frame's scroll arrows for this list's window ([`Frame::scroll_arrows_for`]).
     #[must_use]
     pub fn scroll_arrows(&self, skin: &Skin, frame: &Frame) -> Vec<Draw> {
-        let layout = Layout::new(skin, self.pitch);
+        let layout = Layout::new(skin, self.pitch, self.strip);
         frame.scroll_arrows_for(self.window_start(&layout), layout.visible, self.rows.len())
     }
 
@@ -317,7 +381,7 @@ impl Choice {
     /// [`Frame::select_arrow_at`].
     #[must_use]
     pub fn selected_arrow(&self, skin: &Skin, frame: &Frame) -> Option<Draw> {
-        let layout = Layout::new(skin, self.pitch);
+        let layout = Layout::new(skin, self.pitch, self.strip);
         let first = self.window_start(&layout);
         let slot = self.selected.checked_sub(first)?;
         (slot < layout.visible && self.selected < self.rows.len()).then_some(())?;
@@ -331,7 +395,7 @@ impl Choice {
     /// The rows and the context line, drawn on the skin's grid.
     #[must_use]
     pub fn body(&self, skin: &Skin) -> Vec<Draw> {
-        let layout = Layout::new(skin, self.pitch);
+        let layout = Layout::new(skin, self.pitch, self.strip);
         let mut out = Vec::new();
         if !self.context.is_empty() {
             out.push(Draw::plain(

@@ -525,7 +525,7 @@ impl RaceView {
                 cam.boost_kick = crate::stage::hooks::step_boost_kick(cam.boost_kick, boosting, dt);
             }
             cam.previous = cam.current;
-            cam.current = cam.chase.view(target, &params);
+            cam.current = crate::weapons::ridden_view(cam.chase.view(target, &params), core, slot);
         }
     }
 
