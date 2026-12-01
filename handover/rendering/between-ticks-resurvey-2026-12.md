@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-02
-summary: "Menu craft turn and flyer swing now blend; still stepped: menu change tween, ticker, pure chain, tournament table, Quake bump, start clocks, shield colour."
+summary: "Menu craft turn and flyer swing blend now; still stepped: menu tween, ticker, pure chain, tournament table, Quake bump, start clocks, shield colour."
 size: S (30)
 difficulty: medium (30)
 ---
