@@ -263,7 +263,13 @@ impl Race {
             pickup_releasing: hud
                 .pickup_last
                 .filter(|_| held.is_none() && hud.pickup_pop[1] > 0.0),
-            race_xp: self.core.sim.xp_tally().map(|tally| hud.xp.value(tally)),
+            race_xp: self.core.sim.xp_tally().map(|tally| {
+                if primary {
+                    hud.xp.value(tally)
+                } else {
+                    tally.total()
+                }
+            }),
             xp_popup: hud.xp.view(),
             pickup_fade: hud.pickup_fade,
             thrust_chase_percent: hud.thrust_chase_percent,
