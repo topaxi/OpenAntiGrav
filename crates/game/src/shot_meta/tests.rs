@@ -1,5 +1,6 @@
 use super::*;
 use oag_raceplay::photo::effects::{Effects, Row};
+use oag_texture::png::Level;
 
 fn meta() -> Meta {
     let race = Race {
@@ -105,7 +106,7 @@ fn a_sheared_cameras_shape_is_recorded_and_flagged() {
 #[test]
 fn a_png_carries_both_chunks_and_still_decodes() {
     let pixels = [10, 20, 30, 0, 40, 50, 60, 7, 70, 80, 90, 255, 1, 2, 3, 4];
-    let png = encode(2, 2, &pixels, &meta(), None);
+    let png = encode(2, 2, &pixels, &meta(), None, Level::Fast);
     let found = read(&png).expect("reads");
     assert_eq!(found.meta, Some(meta()));
     assert!(found.record.is_none());
@@ -126,7 +127,7 @@ fn a_photos_description_and_replay_record_survive_the_png() {
     }
     let record = oag_replay::ShotRecord::new(recorder.finish(), 200, 0xABCD);
     let pixels: Vec<u8> = (0..64 * 64 * 4).map(|at| (at / 256) as u8).collect();
-    let png = encode(64, 64, &pixels, &meta(), Some(&record));
+    let png = encode(64, 64, &pixels, &meta(), Some(&record), Level::Fast);
     let found = read(&png).expect("reads");
     assert_eq!(found.meta, Some(meta()));
     assert_eq!(found.record, Some(record));

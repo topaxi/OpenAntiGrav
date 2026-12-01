@@ -616,9 +616,10 @@ impl Driver {
         if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
             std::fs::create_dir_all(parent)?;
         }
+        let level = oag_texture::png::Level::Fast;
         match self.session.shot_pending("drive script") {
-            Some(pending) => pending.write(path, width, height, &pixels),
-            None => crate::capture::write_png(path, width, height, &pixels),
+            Some(pending) => pending.write(path, width, height, &pixels, level),
+            None => crate::capture::write_png(path, width, height, &pixels, level),
         }
     }
 }
