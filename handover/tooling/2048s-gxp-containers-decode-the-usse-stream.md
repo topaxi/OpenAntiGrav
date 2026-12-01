@@ -44,10 +44,6 @@ claimed "5 bits is where the field closes" outright and was wrong - caught
 by following each dominant group to its own children rather than trusting a
 monotone coverage statistic; see `gxp.md`'s own note on the trap.)
 
-The working notes from the session that did it - the derivation route and the
-four things that were wrong on the way - are in
-[`gxp-decoder-scratch.md`](gxp-decoder-scratch.md) beside this file. Delete
-both together.
 
 ## Open
 

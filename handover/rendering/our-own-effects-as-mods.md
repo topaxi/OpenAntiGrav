@@ -18,20 +18,15 @@ settings, the way Detonator moved into `official-mods`? Not queued yet ("not now
 
 | Extra | Setting | Made of | Fits a mod? |
 | --- | --- | --- | --- |
-| Trail hits | none: the setting is gone | the official mod `oag.trail-hits` (`assets/mods/official/trail-hits`), sparks of our own on Pulse and Pure, in the ribbon's hue (`tint = "trail"`); HD, 2048 and Omega keep their own | done |
 | Wingtip contrails | `graphics.wingtip_contrails` | HD's ribbon config and texture, borrowed from HD, 2048 or Omega | partly: a ribbon, not a `.pob`/mod effect; would need our own ribbon and a second key kind |
 | Boost zoom ring | `graphics.boost_zoom` | HD's numbers driving our own code (`oag_raceplay::zoom`) | no: code |
 | Own shield | `graphics.own_shield` | procedural shell off the hull (`oag_livery::own_shield`) and `own_shield.wesl` via a pipeline override ([own-shield.md](../../docs/rendering/own-shield.md)) | no: geometry is engine code; a mod would be a switch plus a shader |
 | Enhanced weather | `graphics.weather = enhanced` (Pulse) | wet road, splashes, spray, lens drift in `oag_raceplay::scenery_fx::weather` and `oag_fx`, one fallback splash sheet | no: mod shaders reach no road surface and no weather state |
 
-Own rockets landed 2026-11-30 as the official mod `oag.rocket-fx`
-([own-rockets.md](../../docs/rendering/own-rockets.md)), on the `[effects]` `as` field designed
-here ([mods.md](../../docs/tools/mods.md#effects-that-take-over-a-trigger-effects-with-as)). Its
-puff sprites are ordinary files of the mod, not `fallback/` entries, so it stays out of the LAN
-and replay identity; a later mod that needs `fallback/` takes that identity with it (ADR-0100).
-
-`EffectHandles::lending` (`crates/raceplay/src/handles.rs`) has one shipping caller, mod
-takeovers (`oag_raceplay::taken_effects`).
+Trail hits and rockets are official mods (`oag.trail-hits`, `oag.rocket-fx`) on the `[effects]` `as` field
+([mods.md](../../docs/tools/mods.md#effects-that-take-over-a-trigger-effects-with-as)). A mod that needs `fallback/`
+entries takes the LAN and replay identity with it (ADR-0100); `oag.rocket-fx`'s puff sprites are ordinary files and
+stay out of it.
 
 **No borrowing from another disc** (maintainer, 2026-11-28): where an extra is another title's
 effect today (trail hits, contrails), the mod ships our own close match instead. So these mods
