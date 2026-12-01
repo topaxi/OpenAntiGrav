@@ -128,11 +128,10 @@ pub struct Options {
     /// The player's `graphics.own_shield`: whether a title offered it (`oag_title::Looks::own_shield`:
     /// Pulse and Pure) draws our own HD/Fury-style shield in place of the disc's. Off by default.
     pub own_shield: bool,
-    /// The player's `race.modern_quake`: a Pulse or Pure race runs HD's Quake
-    /// (`oag_title::weapons::QuakeHit::modernised`): its lift law, the craft and
-    /// cameras riding the wave and HD's road lift. Off by default; no effect on a
-    /// title that rides already, nor on a network race. Simulation state, so it is
-    /// in a replay's header.
+    /// The player's `graphics.modern_quake`: a Pulse or Pure race draws HD's Quake, the
+    /// road lifting and the cameras and hull riding it. Off by default, and no effect on a
+    /// title whose own Quake rides (`oag_title::weapons::QuakeHit::rides_wave`). **Drawn
+    /// only**: the simulation, its hits and its replays are the same either way.
     pub modern_quake: bool,
     /// The law the circuit's classified water slots are drawn under: the player's
     /// `graphics.water`, already resolved against the discs this machine has

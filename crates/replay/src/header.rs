@@ -231,9 +231,6 @@ pub struct Setup {
     /// The weapons switch, over the mode's own answer.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub weapons_override: Option<bool>,
-    /// The race ran HD's Quake on a title with its own (`race.modern_quake`).
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub modern_quake: bool,
     /// The Eliminator kill count.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub eliminator_kill_target: Option<u32>,

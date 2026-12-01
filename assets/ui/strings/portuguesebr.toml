@@ -155,7 +155,6 @@ OAG_RACE_PAGE_TITLE = { text = "CORRIDA", human = false }
 OAG_RACE_MODE = { text = "MODO", human = false }
 OAG_RACE_SPEED_CLASS = { text = "CLASSE", human = false }
 OAG_RACE_CLASS_ZONE = { text = "ZONA", human = false }
-OAG_RACE_MODERN_QUAKE = { text = "TERREMOTO MODERNO", human = false }
 OAG_RACE_WEAPONS = { text = "ARMAS", human = false }
 OAG_RACE_AI_DIFFICULTY = { text = "DIFICULDADE DA IA", human = false }
 OAG_RACE_KILLS = { text = "ABATES", human = false }
@@ -230,6 +229,7 @@ OAG_GRAPHICS_BOOST_ZOOM = { text = "ZOOM DO TURBO", human = false }
 OAG_GRAPHICS_TRAIL_HITS = { text = "ACERTOS NO RASTRO", human = false }
 OAG_GRAPHICS_WINGTIP_CONTRAILS = { text = "RASTROS DAS ASAS", human = false }
 OAG_GRAPHICS_OWN_SHIELD = { text = "ESCUDO PRÓPRIO", human = false }
+OAG_GRAPHICS_MODERN_QUAKE = { text = "TERREMOTO MODERNO", human = false }
 OAG_GRAPHICS_CPU_GOVERNOR = { text = "REGULADOR DE CPU", human = false }
 OAG_GRAPHICS_PERFORMANCE_OVERLAY = { text = "INDICADOR DE DESEMPENHO", human = false }
 OAG_GRAPHICS_ADVANCED = { text = "AVANÇADO", human = false }

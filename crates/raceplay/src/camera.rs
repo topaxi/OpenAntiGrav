@@ -748,15 +748,10 @@ impl RaceView {
             // Rigid, so there is no per-tick state to advance and nothing to
             // snap: the cockpit is bolted to the hull. The roll phase rides
             // along so the cockpit view rolls with the manoeuvre too - see
-            // `oag_render::camera::internal::view`. A Quake's smoothed wave
-            // height lifts the eye only where the title's law says it does -
-            // see `oag_title::weapons::QuakeHit::lifts_cockpit_eye`; the
-            // height itself is computed either way, for the hit gate.
-            let quake_lift = if core.sim.quake_hit.lifts_cockpit_eye() {
-                core.ship().quake_lift
-            } else {
-                0.0
-            };
+            // `oag_render::camera::internal::view`. A Quake's wave lifts the eye
+            // where `RaceView::cockpit_quake_lift` says; the simulation's height is
+            // computed either way, for the hit gate.
+            let quake_lift = self.cockpit_quake_lift(core);
             oag_render::camera::internal::view(
                 target,
                 &self.internal_params,
@@ -767,8 +762,7 @@ impl RaceView {
         } else {
             crate::weapons::ridden_view(
                 self.camera.view(target, &self.chase_params),
-                core,
-                core.player_slot(),
+                self.wave_ride(core, core.player_slot()),
             )
         }
     }

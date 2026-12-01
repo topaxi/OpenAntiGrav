@@ -269,21 +269,6 @@ impl QuakeHit {
     pub const fn rides_wave(self) -> bool {
         matches!(self, Self::WaveRise { .. })
     }
-
-    /// The law a race runs when the player asks for MODERN QUAKE: HD's
-    /// [`Self::WaveRise`] on a title whose own law does not ride the wave
-    /// (Pulse, Pure), `self` everywhere else and with `on` false. Our option,
-    /// not either original's.
-    #[must_use]
-    pub const fn modernised(self, on: bool) -> Self {
-        if on && !self.rides_wave() {
-            Self::WaveRise {
-                origin: crate::Origin::InheritedFrom("Wipeout HD"),
-            }
-        } else {
-            self
-        }
-    }
 }
 
 /// When a locked LeachBeam transfers `damage` and `repair`.

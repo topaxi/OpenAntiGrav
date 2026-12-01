@@ -20,10 +20,6 @@ use serde::{Deserialize, Serialize};
 /// place to configure a race from.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Race {
-    /// MODERN QUAKE: Pulse and Pure race with HD's Quake. **Our option**, off by
-    /// default; see `oag_raceplay::Options::modern_quake`.
-    #[serde(default)]
-    pub modern_quake: bool,
     /// Which mode's rules run: `time_trial`, `speed_lap` or `zone`.
     ///
     /// One of `oag_race::Mode::ALL`'s tokens. A file carrying anything else
@@ -145,7 +141,6 @@ impl Default for Race {
             kill_target: String::new(),
             score_target: String::new(),
             weapons: String::new(),
-            modern_quake: false,
             window_seats: String::new(),
             window_monitors: Vec::new(),
             window_panes: Vec::new(),

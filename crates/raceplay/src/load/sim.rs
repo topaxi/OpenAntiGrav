@@ -618,10 +618,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         leach_drain: title.weapons.leach_drain,
         blast_push: title.weapons.blast_push.value,
         leach_beams: title.weapons.leach_beams.value,
-        quake_hit: title
-            .weapons
-            .quake_hit
-            .modernised(options.modern_quake && !options.network),
+        quake_hit: title.weapons.quake_hit,
         autopilot_absorb_cancels: title.weapons.autopilot_absorb_cancels.value,
         autopilot_pad_grants: title.weapons.autopilot_pad_grants.value,
         launch_normal_is_track_up: title.weapons.launch_normal_is_track_up.value,

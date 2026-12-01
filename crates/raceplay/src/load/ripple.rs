@@ -324,6 +324,30 @@ pub(super) fn build(
     }
 }
 
+/// MODERN QUAKE (`Options::modern_quake`), drawn only, over a loaded race: HD's lift
+/// of the circuit's own road spans in place of the title's road ripple, and
+/// the view flag for the cameras and hulls that ride it. A road that cannot be marked
+/// keeps its ripple.
+pub(super) fn dress_modern(loaded: &mut super::Loaded, track_blob: &[u8]) {
+    loaded.view.scenery_fx.modern_quake = true;
+    // A foreign track has no `.vex` to read a table from.
+    if track_blob.is_empty() {
+        return;
+    }
+    let marked = mark_lifted(
+        track_blob,
+        [
+            Some(&mut loaded.track_model),
+            loaded.pad_model.as_mut(),
+            loaded.weapon_pad_model.as_mut(),
+        ],
+        &mut loaded.report,
+    );
+    if marked > 0 {
+        loaded.ripples = Ripples::default();
+    }
+}
+
 /// MODERN QUAKE: marks the road vertices the circuit's own span table can move
 /// with [`oag_mesh::mesh::GpuVertex::quake`], so HD's lift program
 /// (`quake.wesl`) raises them, in the three models a span can land in. Pinned
@@ -331,16 +355,17 @@ pub(super) fn build(
 /// ripple leaves them.
 ///
 /// A circuit with no table, or one that will not read, lifts nothing and says so.
-pub(super) fn mark_lifted(
+/// Returns how many vertices were marked.
+fn mark_lifted(
     track_blob: &[u8],
     models: [Option<&mut Model>; 3],
     report: &mut Vec<String>,
-) {
+) -> usize {
     let batches = match read_lift_batches(track_blob) {
         Ok(batches) => batches,
         Err(why) => {
             report.push(format!("modern quake: {why}; the road will not lift"));
-            return;
+            return 0;
         }
     };
     let picks: [fn(vex::classes::Classes) -> Option<u32>; 3] =
@@ -357,8 +382,11 @@ pub(super) fn mark_lifted(
                 continue;
             }
         };
+        // Pure's track model carries its open sea behind the mesh batches
+        // (`oag_mesh::mesh::vex_sea`), so the walk is a prefix; fewer vertices than it
+        // walks to is a model it does not describe.
         let walked = placements.last().map_or(0, |p| p.vertices.end as usize);
-        if walked != model.vertices.len() {
+        if walked > model.vertices.len() {
             report.push(format!(
                 "modern quake: {} holds {} vertices where its batches walk to {walked}; not lifted",
                 model.label,
@@ -387,9 +415,10 @@ pub(super) fn mark_lifted(
         }
     }
     report.push(format!(
-        "modern quake: HD's lift law and road lift; {} road span(s), {marked} vertex marks",
+        "modern quake: HD's road lift drawn over {} road span(s), {marked} vertex marks",
         batches.len()
     ));
+    marked
 }
 
 /// The circuit's lift batches, or why there are none.
