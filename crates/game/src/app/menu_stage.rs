@@ -683,7 +683,12 @@ impl MenuStage {
             // The craft goes into the scene the Fury backdrop's chain reads, as the original
             // draws it, so its exposure and bloom are the chain's; anything else over the page.
             let scene_frame = self.renderer.fury_scene_frame(&list);
-            let in_scene = picker.craft_in_scene() && scene_frame.is_some();
+            let any_craft = picker.craft_in_scene()
+                || open
+                    .partner
+                    .as_ref()
+                    .is_some_and(|partner| partner.craft_in_scene());
+            let in_scene = any_craft && scene_frame.is_some();
             if let Some(frame) = scene_frame.filter(|_| in_scene) {
                 let partner = open.partner.as_deref_mut();
                 self.renderer.prepare_fury_scene(
