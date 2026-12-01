@@ -122,7 +122,11 @@ what is mounted). A rebuild
 (`Options::apply_replay`, so the viewer, WATCH, a dropped or named file and `--from-png`) compares
 the list with the mods it mounts, and `oag_replay::ActiveMod::differences` names each difference,
 mod first. With the race mods mounted from the header, what differs is a mod that changes no race
-(`oag.remix` turned off since):
+(`oag.remix` turned off since). The mods are mounted in the list's own order, not in id order
+(`Mods::replay_layering`): a live single-player race mounts in search order, where of two mods
+setting one value the first wins ([ADR-0100](../architecture/adr/0100-a-mod-carries-fallback-entries.md)),
+so the rebuild's order is the race's. A mod the list does not name goes last, in id order. What
+can still differ:
 
 - `missing <id> <version>`: in the recording, not on now;
 - `extra <id> <version>`: on now, not in the recording;
