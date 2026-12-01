@@ -2700,7 +2700,71 @@ byte-identical.
 no encode step ([tonemap.md](../ghidra/functions/ps4-omega-eu/tonemap.md), "The shader side"), and `omega_tonemap`'s
 `fs_luma` matches it. Nothing to change.
 
-**Measured, not wired.** The original's one-tap-per-texel sizes. Over the six frames the exact ladder is -0.3 to +3.7 %
-off `+0x25c` (mean +2.4 %) and ours with sRGB -4.2 to +5.9 % (mean +2.0 %): porting the taps would narrow the frame to
-frame spread and would not move the mean closer, and the mean is what the adaptation's lerp (0.025 a frame) follows. The
-sizes at other resolutions are unread (135 to 67 does not fit the halving rule read in renderer.md).
+**Ported 2026-12-01 (`hd-srgb-ladder`)**, below.
+
+### The one-tap ladder, ported (2026-12-01, `hd-srgb-ladder`)
+
+**Claim**: "Ours' adaptation reduces the scene with the original's one-tap ladder (one bilinear tap per texel, the same
+sizes on a race and on the front end, split-screen rectangles honoured), so Fury Ship Select's adapted value moves from
+0.01895 to within 10 % of the original's 0.01451 and `Cell Selection` from +13.9 % to within 5 %." **True on an AMD
+Radeon (RADV)**: Ship Select 0.01450, `Cell Selection` 0.04272 against 0.04270; on llvmpipe Cell is +2.8 % and Ship
+Select +18.8 %, one 8-bit step. The front end's table, the sizes at other resolutions and the GPU dependence:
+[front-end-model-lighting.md](../ghidra/functions/ps3-hdfury-eu/front-end-model-lighting.md), "The one-tap ladder,
+ported", and [renderer.md](../ghidra/functions/ps3-hdfury-eu/renderer.md), "The adaptation ladder's sizes and taps".
+
+**What changed**: the luminance reduction is its own list of levels (`oag_post::hd_bloom::ladder`), one bilinear tap
+per texel into an `Rgba8Unorm` level, starting from the scene target's stored bytes. It no longer reads the linear half
+and quarter copies, which the gate and the blur keep.
+
+**The race side, on six fresh frames.** The six frames of the table above were deleted with their dumps, so the claim's
+race half was re-taken: a cold boot of Anulpha Pass Time Trial, classic Harimau, 1920x1080 at Resolution Scale 100,
+`Write Color Buffers` on, the scene 1920 wide on every probe, six pauses of `scripts/rpcs3-hd-adapt-probe.py` over one
+boot (f1 to f4 before a Restart Race, f5 and f6 after it; lap clocks 5.7, 30.1, 50.2, 102.5, 37.1 and 127.1 s). No
+frame was dropped. "Before" is `scripts/hd-adapt-ladder.py`'s model of ours' exact-mean reduction with the sRGB
+re-encode (the earlier lane checked it against the real GPU chain to 0.4 %); "after" is the real chain on RADV with the
+dumped bytes written into its scene target (a temporary test, not committed):
+
+| frame | original `+0x25c` | before, exact mean | after, one-tap ladder (RADV) | after, llvmpipe |
+| --- | ---: | ---: | ---: | ---: |
+| f1 | 0.22722 | 0.22150 (-2.52 %) | 0.22717 (-0.02 %) | 0.22986 (+1.2 %) |
+| f2 | 0.21353 | 0.21486 (+0.63 %) | 0.21350 (-0.01 %) | 0.21460 (+0.5 %) |
+| f3 | 0.22486 | 0.22016 (-2.09 %) | 0.22485 (-0.00 %) | 0.22876 (+1.7 %) |
+| f4 | 0.20961 | 0.21593 (+3.02 %) | 0.20959 (-0.01 %) | 0.21228 (+1.3 %) |
+| f5 | 0.22373 | 0.21941 (-1.93 %) | 0.22363 (-0.04 %) | 0.22644 (+1.2 %) |
+| f6 | 0.21427 | 0.22102 (+3.15 %) | 0.21423 (-0.02 %) | 0.21851 (+2.0 %) |
+| mean | | **+0.04 %**, spread -2.52 to +3.15 | **-0.02 %**, spread -0.04 to 0.00 | +1.3 %, +0.5 to +2.0 |
+
+The original's readback sits from 4.2 % over the frame's mean byte luma to 1.6 % under it (f1 to f6: +4.2, +1.0, +3.7,
+-1.5, +3.6, -1.6); an exact mean cannot follow that scatter, and the ladder follows it to the byte. **The six-frame table above expected the exact ladder at
+-0.3 to +3.7 % (mean +2.4 %), a model that rounds to nearest; RADV reads the original's value to four digits.** The
+earlier lane's "not worth it" rested on that model's mean; the real filter's reading is the original's.
+
+**Why the mean moved by nothing and the spread by a great deal**: the exact mean was already within 0.1 % of the
+original on average (this boot's frames sit around 0.21 to 0.23); what it lacked was the per-frame scatter.
+
+**Pairs**, 41 pairs of `hd` and `hd-race` re-drawn on copies (the three `gap-*` pages carry no render), before to after (grey MAE, ours against the original;
+15 byte-identical: `hd-race/talons-pack`, the five menu pairs (pinned to the original's adapted value),
+`moa-therma`, `sol-2`, `sebenco-climb`, `ubermall`, `loading-loading`, `bomb-craft-hit-0167`,
+`missile-craft-hit-0167`, `missile-craft-hit-0233` and `rocket-craft-hit-0100`). The other 22 move by 0.05 or less
+except the four below:
+
+| pair | grey MAE | grey bias | ours' adapted value, before to after |
+| --- | --- | --- | --- |
+| `hd/zone-vineta-k-z5` | 5.349 -> 5.069 | +0.03 -> +0.65 | 0.3789 -> 0.3606 |
+| `hd/anulpha-pass` | 4.606 -> 4.459 | -1.04 -> -1.24 | 0.2131 -> 0.2181 |
+| `hd/vineta-k` | 2.484 -> **2.630** | +1.04 -> +1.25 | 0.2810 -> 0.2717 |
+| `hd/metropia` | 2.756 -> **2.860** | +0.67 -> +0.83 | 0.2338 -> 0.2247 |
+| `hd/talons` (a control) | 2.805 -> 2.812 | -0.73 -> -0.71 | 0.3567 -> 0.3513 |
+
+**Two pairs read worse by more than 0.1 grey MAE, and why**: Vineta K and Metropia. The ladder
+reads ours' frame 3 to 4 % lower there (the adapted value was read by a temporary corner write in `fs_encode`, not
+committed), so the gate's fade `1 - min(adapted * boost * 0.25, 1)` falls and ours draws more glow on frames where it
+already read brighter than the original (bias +1.04 to +1.25, +0.67 to +0.83). The original's `+0x25c` on those two
+circuits was not read, so whether the ladder or the glow is the residual is open. Anulpha improves in error and its bias goes more negative, where the
+exact mean had read the lane and floor under the craft 2 to 4 grey over: the same lever pulled the other way
+(0.2131 to 0.2181 there).
+
+**Cost**: the whole HD chain at 1920x1080 on the RX 7800 XT, median of 20 timestamped frames: 0.172 ms with the
+ladder's levels, 0.093 ms with them left out. Other GPUs not measured.
+
+**Omega: checked, differs** (no `FunkLayer` chain). **2048**: no such chain.
