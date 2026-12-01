@@ -624,7 +624,7 @@ impl Race {
     /// The road's lift under the Quake wave this frame, or
     /// [`QuakeWave::off`](oag_mesh::mesh_render::QuakeWave::off) with none in flight:
     /// what `Scene::quake` carries. It displaces only the surfaces whose vertex
-    /// carries `quake`, which no title but Wipeout HD marks.
+    /// carries `quake`, which Wipeout HD's, 2048's and Omega's material readers mark.
     #[must_use]
     pub fn quake_wave(&self) -> oag_mesh::mesh_render::QuakeWave {
         self.view
