@@ -456,3 +456,43 @@ fn the_craft_throws_spray_on_wet_open_road_only() {
         "spray on {sprayed} ticks, peak {peak}, {covered_ticks} covered ticks, {open_emitting} open emitting"
     );
 }
+
+/// A splash is a function of its age, so a draw between two ticks shows it a part of a tick
+/// younger than the newest: the rings and droplets move at the draw alpha, and at alpha `1.0` the
+/// geometry is the tick's. Drop the `behind` the draw hook hands `extend_splash_vertices` and
+/// every alpha draws the same bytes.
+#[test]
+#[ignore = "needs data/images/pulse-psp-usa.chd"]
+fn splashes_are_drawn_at_their_age_between_ticks() {
+    let Some(mut race) = started(r"14_Track\track.vex") else {
+        return;
+    };
+    race.set_weather(Weather::Enhanced);
+    let mut checked = 0;
+    for _ in 0..900 {
+        race.tick(&PlayerInputs::none());
+        if race.scenery_fx().weather().splashes().is_empty() {
+            continue;
+        }
+        race.set_draw_alpha(1.0);
+        let (tick_add, tick_alpha) = lists(&race);
+        race.set_draw_alpha(0.5);
+        let (half_add, half_alpha) = lists(&race);
+        race.set_draw_alpha(0.0);
+        let (start_add, start_alpha) = lists(&race);
+        race.set_draw_alpha(1.0);
+        let (again_add, again_alpha) = lists(&race);
+        assert_eq!(bytes(&tick_add), bytes(&again_add));
+        assert_eq!(bytes(&tick_alpha), bytes(&again_alpha));
+        // A splash the tick did not land is drawn younger between ticks (rings and droplets
+        // differ); one the tick landed draws the same, so a few ticks of splashes decide it.
+        if bytes(&tick_add) != bytes(&half_add)
+            && bytes(&half_add) != bytes(&start_add)
+            && bytes(&tick_alpha) != bytes(&start_alpha)
+        {
+            checked += 1;
+        }
+        let _ = half_alpha;
+    }
+    assert!(checked > 20, "only {checked} ticks drew a splash between ticks");
+}
