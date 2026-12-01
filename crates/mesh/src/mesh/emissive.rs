@@ -241,6 +241,11 @@ pub const PROGRAM_LIGHTMAPPED_SCROLL: f32 = 32.0;
 /// (`docs/rendering/hd-zone-recolour.md`, "The other lightmapped emissive families").
 pub const PROGRAM_LIGHTMAPPED_KEYED: f32 = 33.0;
 
+/// [`Emissive::program`]'s mode for HD's `cf_plasma_glow2` ribbons (Anulpha Pass tower): the
+/// picture read at `v + scale * time + n`, `n` its own alpha at `(u, offset * v)`, plus
+/// `sat(4 (N.V - program[1])) * tint` after the light. See `super::rcs::plasma_ribbon`.
+pub const PROGRAM_PLASMA_RIBBON: f32 = 34.0;
+
 /// The second entry of an [`PROGRAM_ELECTRICITY`] material: tint `(PitchVolume, BassHit,
 /// TrebleHit)`, offset `PitchOffset`.
 pub const PROGRAM_ELECTRICITY_AUDIO: f32 = 26.0;

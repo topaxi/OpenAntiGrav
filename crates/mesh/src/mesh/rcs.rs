@@ -199,6 +199,7 @@ mod glass_sheen;
 mod glow;
 mod hull_overlay;
 mod ice;
+mod plasma_ribbon;
 mod probe_lit;
 pub mod psp2;
 mod rim_glow;
