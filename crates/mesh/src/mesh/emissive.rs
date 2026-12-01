@@ -246,6 +246,11 @@ pub const PROGRAM_LIGHTMAPPED_KEYED: f32 = 33.0;
 /// `sat(4 (N.V - program[1])) * tint` after the light. See `super::rcs::plasma_ribbon`.
 pub const PROGRAM_PLASMA_RIBBON: f32 = 34.0;
 
+/// [`Emissive::program`]'s mode on Omega's Fresnel scenery glass, an entry of
+/// [`WINDOW_REFLECTION_RATE`] whose next two entries hold the Fresnel's numbers, the cube's
+/// level and the specular lobe's. See `super::rcs::psp2::glass_reflect`.
+pub const PROGRAM_OMEGA_GLASS_FRESNEL: f32 = 36.0;
+
 /// The second entry of an [`PROGRAM_ELECTRICITY`] material: tint `(PitchVolume, BassHit,
 /// TrebleHit)`, offset `PitchOffset`.
 pub const PROGRAM_ELECTRICITY_AUDIO: f32 = 26.0;
