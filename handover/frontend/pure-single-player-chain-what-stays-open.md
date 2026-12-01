@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [pure]
-updated: 2026-10-29
-summary: "What opens Flash, Rapier, Phantom, Vector on Pure; capture a medal profile, Zone Track Selection, Team Selection"
+updated: 2026-12-01
+summary: "What opens Flash, Rapier, Phantom; DLC leagues missing from the chain and pack team names; capture a medal profile"
 ---
 
 # Pure's SINGLE PLAYER is the disc's chain; what stays open
@@ -21,6 +21,22 @@ summary: "What opens Flash, Rapier, Phantom, Vector on Pure; capture a medal pro
 - **The tournament medal is judged on the last leg only**, as `Medal_Evaluate` does; Esc after any leg abandons the series. The last leg's medal through the window is unwalked (the headless `pure_chain_walk_ground_truth` covers all four legs and the rank).
 - **Time trial laps.** `RaceTimes` is a whole-race figure; the chain races the mode's default (three). A Pure capture of a time trial's lap counter would settle it.
 - **No sound on the chain's own events beyond the menu cues**; Pure's `FE` name voices are not wired.
+
+## Long lists with the DLC packs (2026-12-01)
+
+Team Selection and the race box's Track Selection scroll the original's way, and the chain's lists share the law
+(`docs/ui/selection-screens.md`, "Pure's lists scroll"). Seen while measuring, none of it scrolling, none wired:
+
+- **The chain offers no pack content.** With the packs the original's League Selection lists Alpha, Delta, Gamma, Omega
+  (a fresh profile); ours lists the disc's leagues only, so pack circuits are reachable from the race box alone. The
+  packs' `Definition` rows and their tournaments were not read for the chain. Read, then wire.
+- **Pack team names and descriptions.** Ours shows `123KlanShip`, `CardboyShip`, `TurboWeevil` where the original has
+  `Klor`, `CardRacer`, `TurboWeevel`, and a pack team draws no description line: the pack's string table is not read
+  into the picker (not traced further).
+- **`allocate="16"` past 16.** Ours lists all 18 teams when everything is unlocked; whether the original drops rows is
+  not measured (needs a profile with Zone and Medievil unlocked and the packs, one PPSSPP walk).
+- **Text clipped under the header rule** on Team Selection, above the preview at the right (a few glyph bottoms showing
+  below the rule at grid (300-380, 40)); older than this lane, the original's frame has none. Not traced.
 
 ## Next Steps
 
