@@ -12,7 +12,7 @@
 //! - **Shown exactly while this tick's mag-floor probe hits.**
 //!   `Ship_CastHoverProbes` writes `craft+0x240` from a probe restricted to
 //!   surface type 3 and calls `Show` on its rising edge and `Hide` on its
-//!   falling edge - see [`contact_this_tick`] for how that bool is read back
+//!   falling edge - see [`crate::cues::contact_this_tick`] for how that bool is read back
 //!   off the simulation here.
 //! - **Both sit at `(0, -2.5, 0)` in the craft's own frame** - identity with
 //!   row 3's `y` overwritten by `[0x08ab0ef0] = -2.5`.
@@ -50,19 +50,6 @@ pub(super) const OFFSET: Vec3 = Vec3::new(0.0, -2.5, 0.0);
 /// has no strip. Read on the view side only (the simulation never sees it),
 /// and absent from a normal run.
 pub(super) const FORCE_ENV: &str = "OAG_MAGFX";
-
-/// Whether this tick's mag-floor probe hit, read back off the blend it drove.
-///
-/// The simulation keeps `craft+0x240` only as the input to
-/// [`oag_physics::maglock::ramp`], which moves the blend `0.2` toward `1.0`
-/// on a hit and toward `0.0` on a miss, clamped. So a hit is a blend that
-/// rose, or one that is pinned at `1.0` (a miss from `1.0` leaves `0.8`); a
-/// miss is one that fell or stayed at `0.0`. Exact for every pair the ramp can
-/// produce, which `the_ramp_reads_back_as_the_probe_it_was_given` pins.
-#[must_use]
-pub(super) fn contact_this_tick(previous: f32, now: f32) -> bool {
-    now > previous || now == 1.0
-}
 
 /// MagEffect1's model matrix: the craft's own `model` matrix with [`OFFSET`]
 /// added in its frame. `Vex_UpdateNodeWorldMatrix`'s translate-only branch
@@ -138,7 +125,7 @@ impl RaceView {
     pub(crate) fn advance_mag_floor_fx(&mut self, core: &SimRace) {
         for (slot, shown) in self.mag_floor_fx.iter_mut().enumerate() {
             let blend = core.sim.world.ships[slot].physics.mag_lock_blend;
-            shown.on = contact_this_tick(shown.previous_blend, blend);
+            shown.on = crate::cues::contact_this_tick(shown.previous_blend, blend);
             shown.previous_blend = blend;
         }
     }

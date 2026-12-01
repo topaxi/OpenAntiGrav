@@ -109,6 +109,8 @@ impl Race {
         let released = !RaceState::thrust_gated(self.core.sim.world.tick + 1);
         // Zone's hover is the four-corner variant for every craft in the field.
         let four_corner = self.core.sim.world.mode() == Mode::Zone;
+        let mag_before: [f32; oag_gameplay::MAX_SHIPS] =
+            std::array::from_fn(|slot| self.core.sim.world.ships[slot].physics.mag_lock_blend);
         for ship in &mut self.core.sim.world.ships {
             ship.physics.on_grid = on_grid;
             ship.physics.released = released;
@@ -668,6 +670,7 @@ impl Race {
                 .raise_wall_cue(slot, &evaluated.wall, shielded);
             self.core.sim.note_wall_contact(slot, &evaluated.wall);
         }
+        self.core.sim.note_magstrip(mag_before);
         // After every contact of the tick is noted: the opponents' walls
         // (`step_opponents`), the craft pairs (`resolve_craft_pairs`) and the walls above.
         self.core.sim.raise_impulse_cues();
