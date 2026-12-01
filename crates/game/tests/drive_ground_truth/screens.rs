@@ -324,7 +324,7 @@ fn hds_campaign_selection_pops_back_to_the_campaign_row() {
 /// then lands on the RACE page, so no Ship Select is left underneath.
 #[test]
 #[ignore = "needs data/images/pulse-ps2-eu.chd"]
-fn the_second_seat_of_the_shared_ship_select_pops_back_to_track_select() {
+fn the_shared_ship_select_pops_back_to_track_select_by_the_first_seat_alone() {
     let Some(image) = oag_testdata::image("pulse-ps2-eu.chd") else {
         return;
     };
