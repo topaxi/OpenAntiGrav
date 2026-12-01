@@ -481,8 +481,8 @@ the flat quad never applied; checked, differs.
 
 ### The held box against the original (2026-12-01, `pure-hud-pickup`)
 
-**Ours' held-pickup box is within 1 px of the original's, and the glyph's box is exact** (confidence 90; one
-circuit, ship and screen size). Falsifier, written before the captures: any of `x`, `y`, `w`, `h` off by more than
+**Ours' held-pickup box is within 1 px of the original's, and the glyph's box is exact** (confidence 90:
+read off the running original on two boots; not higher, as it is one circuit, state, ship and screen size). Falsifier, written before the captures: any of `x`, `y`, `w`, `h` off by more than
 2 px on the backdrop's box or the glyph's.
 
 Pure USA, PPSSPP v1.20.4 software renderer, 480x272, Vineta K Time Trial, Feisar, Vector, state
