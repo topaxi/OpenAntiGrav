@@ -51,6 +51,12 @@ not exist", chosen) over the same inherited gate.
 5. ~~**Pure** camera lift~~ - closed 2026-10-26: held level, **chosen**. Pure's own camera path is
    still unread; if it is ever read and rises, flip `crates/pure`'s `quake_hit` back to
    `WaveHeight` with the measured origin.
+8. **A taller road wave on QUAKE LIFTS SHIPS (`graphics.quake_fx`, Pulse and Pure)** is not
+   possible yet (maintainer, 2026-12-01: closer to the original is wanted, no taller ride alone).
+   The chase eye already clears the lifted road by about one unit at HD's own height
+   (`quake_orientation_ground_truth`); a uniform 1.2x on road and ride put the Pulse PS2 Far eye
+   0.21 under the road (1.18: -0.09, 1.15: +0.09; clearance falls about 6 units per 1.0 of
+   scale). The chase eye must be lifted by the extra road amplitude first: about an hour.
 6. **`QuakeStats::radius`** is copied by the original into the firing record's `+0x190` at
    fire time and that copy's reader is unidentified (recipe on the evidence page). Nothing in
    ours reads it now.
