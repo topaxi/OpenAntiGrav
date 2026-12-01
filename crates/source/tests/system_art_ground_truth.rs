@@ -95,22 +95,59 @@ fn a_vpk_offers_its_pic0() {
     assert_eq!(offered(&vpk, Vec::new()), vec![("pic0", 960, 544, None)]);
 }
 
+/// The unpacked folder is read through a scratch root that links only its
+/// `omega-eu/`, so the real `data/extracted/ps4` (which a player-run command
+/// may have given `sce_sys/`) is never what the claim rests on.
+#[cfg(unix)]
 #[test]
-#[ignore = "needs the Omega packages under data/images/"]
+#[ignore = "needs the Omega packages under data/images/ and data/extracted/ps4/omega-eu"]
 fn the_omega_package_and_its_unpacked_folder_offer_its_pic0() {
     let pic0: Found = vec![("pic0", 1920, 1080, None)];
     let Some(package) = oag_testdata::exact("omega-ps4-eu.pkg") else {
         return;
     };
     assert_eq!(offered(&package, Vec::new()), pic0, "the package");
-    let Some(folder) = oag_testdata::exact("data/extracted/ps4") else {
+    let Some(base) = oag_testdata::exact("data/extracted/ps4/omega-eu") else {
         return;
     };
+    let scratch = oag_testdata::scratch::dir("omega-folder-art");
+    let root = scratch.path();
+    std::os::unix::fs::symlink(base.canonicalize().unwrap(), root.join("omega-eu")).unwrap();
+
     assert_eq!(
-        offered(&folder, vec![package]),
+        offered(root, vec![package.clone()]),
         pic0,
         "the folder, art out of the package"
     );
-    // With no package left, the folder has no art and the card shows the name.
-    assert!(offered(&folder, Vec::new()).is_empty());
+    // With no package left and no art beside the folder, the card shows the name.
+    assert!(offered(root, Vec::new()).is_empty());
+
+    // The command places the package's pictures; the folder then stands alone.
+    let written = art::write_ps4_folder_art(root, std::slice::from_ref(&package)).unwrap();
+    assert!(
+        written
+            .iter()
+            .all(|(_, state)| *state == art::Written::Placed),
+        "{written:?}"
+    );
+    let names: Vec<_> = written
+        .iter()
+        .map(|(path, _)| path.strip_prefix(root).unwrap().to_owned())
+        .collect();
+    assert!(
+        names.contains(&PathBuf::from("sce_sys/pic0.png")),
+        "{names:?}"
+    );
+    assert_eq!(
+        offered(root, Vec::new()),
+        pic0,
+        "the folder's own copy, no package on the search path"
+    );
+    let again = art::write_ps4_folder_art(root, &[package]).unwrap();
+    assert!(
+        again
+            .iter()
+            .all(|(_, state)| *state == art::Written::Unchanged),
+        "idempotent: {again:?}"
+    );
 }

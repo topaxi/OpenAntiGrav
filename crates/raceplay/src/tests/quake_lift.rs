@@ -223,3 +223,44 @@ fn a_firer_is_not_lifted_by_the_wave_pulse_starts_ahead_of_it() {
     );
     assert!(lifts.iter().all(|&h| h == 0.0), "{lifts:?}");
 }
+
+/// The drawn ride of the firer's hull and cameras, tick by tick, on a title whose own law does
+/// not lift it, with QUAKE LIFTS SHIPS on.
+fn firers_drawn_ride_with_quake_fx(law: QuakeHit, ticks: usize) -> Vec<f32> {
+    let mut race = quake_race();
+    race.core.sim.quake_hit = law;
+    race.view.quake_fx = Some(Default::default());
+    assert!(race.core.sim.launch_quake(0), "the Quake would not launch");
+    (0..ticks)
+        .map(|_| {
+            race.tick(&PlayerInputs::default());
+            race.view.wave_ride(&race.core, 0).length()
+        })
+        .collect()
+}
+
+#[test]
+fn quake_lifts_ships_lifts_its_own_firer_as_much_as_hd_does_on_pulse_and_pure() {
+    let pulse = QuakeHit::WaveHeight {
+        origin: Origin::Chosen,
+    };
+    let pure = QuakeHit::WaveHeightEyeLevel {
+        origin: Origin::Chosen,
+        eye_origin: Origin::Chosen,
+    };
+    for law in [pulse, pure] {
+        let rides = firers_drawn_ride_with_quake_fx(law, 12);
+        for (tick, (ours, original)) in rides.iter().zip(HD_FIRER_LIFT_AT_REST).enumerate() {
+            assert!(
+                (ours - original).abs() < 0.03,
+                "{law:?} tick {tick}: ours {ours}, HD {original} (all {rides:?})"
+            );
+        }
+        assert!(
+            rides[HD_FIRER_LIFT_AT_REST.len()..]
+                .iter()
+                .all(|&h| h == 0.0),
+            "{rides:?}"
+        );
+    }
+}

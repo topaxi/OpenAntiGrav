@@ -79,7 +79,7 @@ it turns out to be:
 | installed PSN folder (HD) | `PIC1.PNG` | `ICON0.PNG` | 1920x1080, 320x176 | [HD PSN](../formats/hd-psn.md#system-art) |
 | Vita folder or `.vpk` (2048) | `sce_sys/pic0.png`, wordmark included | | 960x544 | [Vita packages](../formats/vita-package.md#system-art) |
 | PS4 `.pkg` (Omega) | header entry `pic0.png`, else `pic1.png` | | 1920x1080 | [PS4 packages](../formats/ps4-package.md#system-art) |
-| unpacked PS4 folder | the same, read out of the title's `.pkg` if one is still on the search path | | | |
+| unpacked PS4 folder | `sce_sys/pic0.png`, else `pic1.png`, at the folder's root (placed by `just omega-art`); else the same read out of the title's `.pkg` if one is still on the search path | | 1920x1080 | [PS4 packages](../formats/ps4-package.md#system-art) |
 | PS2 disc (Pulse) | none; composed, below | | 480x272 | |
 
 ### The PS2 card
@@ -100,9 +100,13 @@ a build that links none leaves the logo on black.
   dump.
 - The 2048 demo's extract folder has a picture only when `sce_sys/pic0.png` is
   linked beside its archive ([installing](../overview/installing.md)).
-- An unpacked Omega folder keeps no system art (the extraction is the package's
-  file system, and the pictures are header entries outside it). With the `.pkg`
-  deleted the card shows the name.
+- An unpacked Omega folder keeps no system art of its own (the extraction is the
+  package's file system, and the pictures are header entries outside it). Run
+  `just omega-art` once, with the `.pkg` on the search path: it writes
+  `pic0.png` and `pic1.png` into the folder's `sce_sys/`, which the card reads
+  first, so the folder shows its card on a machine that never had the `.pkg`
+  (a Steam Deck that was sent the unpacked folders only). Without either, the
+  card shows the name.
 
 ## How it loads
 
@@ -120,7 +124,7 @@ while the art is being read.
 
 | claim | test |
 | --- | --- |
-| each source shape offers its picture, at this size | `crates/source/tests/system_art_ground_truth.rs` |
+| each source shape offers its picture, at this size; an Omega folder's own `sce_sys/` is read before a package and the command places it | `crates/source/tests/system_art_ground_truth.rs`, `crates/source/src/art/tests.rs` |
 | the art reaches the screen, a switched picture survives a restart, the flag and the setting bring back the list | `crates/game/tests/launcher_cards_ground_truth.rs` |
 | grouping, input, the name fallback, layout | `crates/game/src/launcher/cards/tests.rs` |
 

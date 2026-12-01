@@ -71,9 +71,9 @@ pub struct Plan {
     pub sun_turn: Option<crate::foreign::art::motion::SunTurn>,
     /// The flare follows the turning sun.
     pub flare_turns: bool,
-    /// The load dressed the road for MODERN QUAKE, so the view rides the wave
-    /// ([`crate::weapons::ModernQuake`]). Carried here to the race's start.
-    pub modern_quake: bool,
+    /// The load dressed the road for QUAKE LIFTS SHIPS, so the view rides the wave
+    /// ([`crate::weapons::QuakeFx`]). Carried here to the race's start.
+    pub quake_fx: bool,
 }
 
 /// Seed for the scenery effects' own spawn parameters. Any constant: render
@@ -119,7 +119,7 @@ impl SceneryFx {
             sun,
             sun_turn,
             flare_turns,
-            modern_quake: _,
+            quake_fx: _,
         } = plan;
         Self {
             lens_flare,

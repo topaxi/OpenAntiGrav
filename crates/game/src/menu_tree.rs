@@ -108,7 +108,7 @@ pub fn finish_definition(
     definition.drop_unavailable_wingtip_contrails(title);
     // And the OWN SHIELD row, where the original draws a shield of its own look: HD, 2048, Omega.
     definition.drop_unavailable_own_shield(title);
-    definition.drop_unavailable_modern_quake(title);
+    definition.drop_unavailable_quake_fx(title);
     // And the OWN ROCKETS row, on the same titles.
     // And the HUD STYLE row, where the disc authors the list: HD and Omega.
     definition.drop_unavailable_hud_style(title);
