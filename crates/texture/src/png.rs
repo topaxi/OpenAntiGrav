@@ -1,15 +1,25 @@
 //! A PNG writer for what this engine saves: screenshots, photos and decoded assets.
 //!
-//! The picture goes through the `png` crate at its `Fast` deflate level. On 1080p and 4K race
-//! frames that is a fifth to two fifths of the raw RGBA size. `Balanced` is 8 to 20% smaller
-//! still and ten times slower, which every caller that waits for the file would pay: a command
-//! line screenshot, an asset export, a test capture (`docs/formats/shot-png.md`, "Compression").
+//! The picture goes through the `png` crate. [`Level::Fast`] gives a fifth to two fifths of the
+//! raw RGBA size on 1080p and 4K race frames and is what [`encode_rgba`] and
+//! [`encode_rgba_with`] use. [`Level::Balanced`] is 8 to 20% smaller still and ten times slower,
+//! for a caller that does not wait for the file ([`encode_rgba_at`];
+//! `docs/formats/shot-png.md`, "Compression").
 //!
 //! A file can carry **extra chunks** ([`encode_rgba_with`]) and be read back chunk by chunk
 //! ([`chunks`]): a screenshot's metadata travels in an `iTXt` text chunk ([`itxt`]) and a
 //! private ancillary one.
 
-/// Encodes RGBA8888 pixels as a PNG.
+/// How hard the picture is deflated. Both are lossless.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Level {
+    /// For a caller that waits for the file.
+    Fast,
+    /// Smaller and about ten times slower, for a write off the caller's thread.
+    Balanced,
+}
+
+/// Encodes RGBA8888 pixels as a PNG at [`Level::Fast`].
 ///
 /// `pixels` must be `width * height * 4` bytes, row-major from the top left.
 ///
@@ -37,6 +47,22 @@ pub fn encode_rgba_with(
     pixels: &[u8],
     extra: &[([u8; 4], Vec<u8>)],
 ) -> Vec<u8> {
+    encode_rgba_at(width, height, pixels, extra, Level::Fast)
+}
+
+/// [`encode_rgba_with`] at the given [`Level`].
+///
+/// # Panics
+///
+/// As [`encode_rgba_with`].
+#[must_use]
+pub fn encode_rgba_at(
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+    extra: &[([u8; 4], Vec<u8>)],
+    level: Level,
+) -> Vec<u8> {
     assert!(width > 0 && height > 0, "zero-sized image");
     assert_eq!(
         pixels.len(),
@@ -50,7 +76,7 @@ pub fn encode_rgba_with(
             "an extra chunk must be ancillary"
         );
     }
-    write(width, height, pixels, extra).expect("writing a PNG into memory cannot fail")
+    write(width, height, pixels, extra, level).expect("writing a PNG into memory cannot fail")
 }
 
 fn write(
@@ -58,12 +84,16 @@ fn write(
     height: u32,
     pixels: &[u8],
     extra: &[([u8; 4], Vec<u8>)],
+    level: Level,
 ) -> Result<Vec<u8>, ::png::EncodingError> {
     let mut out = Vec::new();
     let mut encoder = ::png::Encoder::new(&mut out, width, height);
     encoder.set_color(::png::ColorType::Rgba);
     encoder.set_depth(::png::BitDepth::Eight);
-    encoder.set_compression(::png::Compression::Fast);
+    encoder.set_compression(match level {
+        Level::Fast => ::png::Compression::Fast,
+        Level::Balanced => ::png::Compression::Balanced,
+    });
     let mut writer = encoder.write_header()?;
     writer.write_image_data(pixels)?;
     for (kind, data) in extra {

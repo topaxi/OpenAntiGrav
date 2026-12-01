@@ -192,7 +192,14 @@ impl Facts {
                 flags: shot_meta::own_flags(std::env::args().skip(1)),
             },
         };
-        let png = shot_meta::encode(size.0, size.1, pixels, &meta, record.as_ref());
+        let png = shot_meta::encode(
+            size.0,
+            size.1,
+            pixels,
+            &meta,
+            record.as_ref(),
+            oag_texture::png::Level::Fast,
+        );
         std::fs::write(path, png).with_context(|| format!("writing {}", path.display()))?;
         println!("wrote {} ({}x{})", path.display(), size.0, size.1);
         Ok(())
