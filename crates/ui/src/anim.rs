@@ -89,6 +89,18 @@ impl Tween {
         t * t
     }
 
+    /// [`Self::eased`] as it stood `back` seconds ago, never before the start: what a draw that
+    /// lands between two fixed steps shows, `back` being the part of a step it is short of the
+    /// next one.
+    #[must_use]
+    pub fn eased_back(&self, back: f32) -> f32 {
+        let earlier = Self {
+            elapsed: (self.elapsed - back.max(0.0)).max(0.0),
+            duration: self.duration,
+        };
+        earlier.eased()
+    }
+
     /// `from` to `to`, along [`Self::eased`].
     #[must_use]
     pub fn between(&self, from: f32, to: f32) -> f32 {
@@ -173,6 +185,26 @@ mod tests {
         tween.advance(10.0);
         assert!((tween.progress() - 1.0).abs() < f32::EPSILON);
         assert!((tween.between(1.0, 2.0) - 2.0).abs() < f32::EPSILON);
+    }
+
+    /// A draw between two steps reads the tween part-way back from the last step: strictly
+    /// before it while it is moving, the step itself at no distance, never before the start.
+    #[test]
+    fn a_draw_between_steps_reads_the_tween_part_way_back() {
+        let mut tween = Tween::new(0.5);
+        for _ in 0..10 {
+            tween.advance(1.0 / 60.0);
+        }
+        let mut before = tween;
+        before.advance(-1.0);
+        let mut earlier = Tween::new(0.5);
+        for _ in 0..9 {
+            earlier.advance(1.0 / 60.0);
+        }
+        let half = tween.eased_back(0.5 / 60.0);
+        assert!(half > earlier.eased() && half < tween.eased(), "{half}");
+        assert_eq!(tween.eased_back(0.0), tween.eased());
+        assert_eq!(Tween::new(0.5).eased_back(1.0), 0.0);
     }
 
     /// The endpoints are exact. An eased curve that misses them by a rounding

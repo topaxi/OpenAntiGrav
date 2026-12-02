@@ -121,7 +121,7 @@ pub(super) fn capture(
     }
     let mut list =
         oag_ui_screens::pure_chain::draw_list(&choice, skin, frame, backdrop, false).flatten();
-    list.extend(art.draws());
+    list.extend(art.draws(0.0));
     let (legend, ticker, font, stats_font, pens) = footer;
     let clip = menu_page::picker_footer(
         &mut list,
