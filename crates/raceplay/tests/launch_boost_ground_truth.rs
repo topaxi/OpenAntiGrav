@@ -361,3 +361,97 @@ fn only_a_perfect_start_fires_the_flare_and_turbo() {
         }
     }
 }
+
+/// One launch in `mode` on `image`: the forward speed `ticks` after the release frame, the
+/// `TURBO` cues raised, and whether the player's flare was armed by a perfect start. Thrust first
+/// lands `edge` ticks after the release frame, or never.
+fn launch_in(
+    image: &std::path::Path,
+    mode: oag_race::Mode,
+    edge: Option<u64>,
+    ticks: u64,
+) -> (f32, usize, bool) {
+    let loaded = race::load(&race::Options {
+        source: image.display().to_string(),
+        class: "VENOM".to_string(),
+        mode,
+        ..race::Options::default()
+    })
+    .expect("loading the race");
+    let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    for _ in 0..COUNTDOWN_TICKS - 1 {
+        race.tick(&PlayerInputs::single(held(false)));
+    }
+    race.core.sim.drain_cues();
+    let (mut turbos, mut plume) = (0, false);
+    for frame in 0..ticks {
+        race.tick(&PlayerInputs::single(held(
+            edge.is_some_and(|e| frame >= e),
+        )));
+        turbos += race
+            .core
+            .sim
+            .drain_cues()
+            .iter()
+            .filter(|c| c.cue == oag_gameplay::cue::Cue::Turbo)
+            .count();
+        plume |= race.exhaust().boost_timer() > 0.7;
+    }
+    let body = &race.core.ship().physics.body;
+    let speed = body
+        .linear_velocity
+        .dot(body.orientation * oag_core::math::Vec3::NEG_Z);
+    (speed, turbos, plume)
+}
+
+/// A Zone race has no start boost on any title: the original's Zone race manager calls the
+/// shared racing update with its grade flag cleared (Pulse `Zone_UpdateRacing`, `0x0882f37c`,
+/// `a1 = 0`; HD `SPZone_UpdateRacing`, `0x00076548`, `r5 = 0`), so the launch grader never runs.
+/// A press inside the perfect window plays no `TURBO`, arms no plume and moves no speed, while
+/// the same press on an ordinary race does all three. Fails if the grader runs in Zone again
+/// (`Mode::grades_launch`) or stops running in a race that has it.
+#[test]
+#[ignore = "needs disc images in data/images/"]
+fn a_zone_start_has_no_perfect_start_and_an_ordinary_race_does() {
+    for (image, ordinary) in [
+        ("data/images/pulse-psp-usa.chd", oag_race::Mode::TimeTrial),
+        (
+            "data/images/hdfury-ps3-eu-dec.iso",
+            oag_race::Mode::SingleRace,
+        ),
+    ] {
+        let Some(path) = oag_testdata::image(image) else {
+            continue;
+        };
+        // Tick 42 is 30 ticks after a press at 12, the perfect window's middle.
+        let (pressed, turbos, plume) = launch_in(&path, oag_race::Mode::Zone, Some(12), 42);
+        let (coasting, coast_turbos, coast_plume) =
+            launch_in(&path, oag_race::Mode::Zone, None, 42);
+        println!(
+            "{image} Zone: pressed {pressed:.3} ({turbos} TURBO, plume {plume}), coasting {coasting:.3}"
+        );
+        assert_eq!(turbos, 0, "{image}: a Zone press played TURBO");
+        assert!(!plume, "{image}: a Zone press armed the plume");
+        assert_eq!((coast_turbos, coast_plume), (0, false));
+        assert!(
+            (pressed - coasting).abs() <= coasting * 0.001,
+            "{image}: a Zone press moved the speed: {pressed} against {coasting} coasting"
+        );
+
+        let (perfect, turbos, plume) = launch_in(&path, ordinary, Some(12), 42);
+        let (late, late_turbos, _) = launch_in(&path, ordinary, Some(32), 62);
+        println!(
+            "{image} {ordinary:?}: perfect {perfect:.3} ({turbos} TURBO, plume {plume}), late {late:.3}"
+        );
+        assert_eq!(
+            turbos, 1,
+            "{image}: an ordinary perfect press plays TURBO once"
+        );
+        assert!(plume, "{image}: an ordinary perfect press arms the plume");
+        assert_eq!(late_turbos, 0);
+        assert!(
+            perfect > late * 1.15,
+            "{image}: perfect {perfect} against late {late}"
+        );
+    }
+}

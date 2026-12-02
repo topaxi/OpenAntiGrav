@@ -14,6 +14,7 @@ const P: StartBoost = StartBoost {
     stall_mul: 1.25,
     normal_mul: 1.5,
     boost_mul: 1.75,
+    graded: true,
 };
 
 /// The last tick whose engine read is boosted: `overall_duration` of 75 ticks,
@@ -25,13 +26,17 @@ const WINDOW: usize = 75;
 /// frame, tick 1 the first racing frame; thrust first lands at `press`.
 /// Returns the multiplier the engine read on every tick.
 fn run(press: Option<usize>, ticks: usize) -> Vec<f32> {
+    run_with(&P, press, ticks)
+}
+
+fn run_with(params: &StartBoost, press: Option<usize>, ticks: usize) -> Vec<f32> {
     let mut launch = LaunchState::default();
     (0..ticks)
         .map(|tick| {
             let read = launch.multiplier;
             advance(
                 &mut launch,
-                Some(&P),
+                Some(params),
                 true,
                 press.is_some_and(|p| tick >= p),
                 DT,
@@ -238,4 +243,19 @@ mod wired {
              tick: ratio {ratio}"
         );
     }
+}
+
+#[test]
+fn an_ungraded_launch_reads_normal_whatever_thrust_does() {
+    let ungraded = StartBoost { graded: false, ..P };
+    let coasting = run_with(&ungraded, None, 100);
+    for press in [1, 20, 28, 40] {
+        let reads = run_with(&ungraded, Some(press), 100);
+        assert_eq!(
+            reads, coasting,
+            "a press at tick {press} changed the multiplier"
+        );
+    }
+    assert_eq!(count(&coasting[1..=WINDOW], P.normal_mul), WINDOW);
+    assert_eq!(count(&run_with(&ungraded, Some(20), 100), P.boost_mul), 0);
 }

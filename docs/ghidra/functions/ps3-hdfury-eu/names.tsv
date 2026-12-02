@@ -1314,4 +1314,5 @@
 # 2026-12-01 look-back-camera: the look-back HUD layer switch (../psp-pulse-usa/look-back.md)
 0x0008fb18	function	Hud_SetLookBackLayer	65	../psp-pulse-usa/look-back.md
 
-
+# 2026-12-02 zone-boost: which race managers grade the launch (launch-grade-modes.md)
+0x00055160	function	Race_UpdateLaunchGrade	80	launch-grade-modes.md
