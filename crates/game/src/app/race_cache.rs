@@ -2,16 +2,16 @@
 //! modules, and the archive entries its load decoded (`docs/architecture/memory.md`, "Kept across
 //! races").
 //!
-//! **The budget follows the machine, not the platform.** Before each race load it is derived
-//! from the memory the system has available and its installed memory ([`budget`]), so a desktop
-//! keeps a few hundred megabytes, a Steam Deck less, and a phone or a laptop short of memory
-//! nothing; a system whose memory cannot be read (the web, where wasm memory is never handed
-//! back, and a platform with no reader here) keeps no archive entries. The pipelines are kept on
-//! every device that builds a race scene off the frame thread; at a byte budget of 0 they are
-//! trimmed to the set the last race used, so they never hold more than a race already held.
+//! **The budget is a function of the memory the machine reports**, never of what kind of machine
+//! it is: before each race load, of the memory available and the memory installed ([`budget`]),
+//! under one ceiling ([`CEILING`]) for both stores together. The pipelines come first, each
+//! counted at its measured resident cost ([`PIPELINE_BYTES`]); the archive entries get the rest.
+//! Where the memory cannot be read the budget is 0, and so it is on the web, where wasm memory
+//! once grown is never handed back to the system. At a budget of 0 the pipelines are trimmed to
+//! the set the last race used, so they never hold more than a race already held.
 //!
-//! Nothing here is dropped mid-race: the budget is applied before a load starts, and the stores
-//! change only while a load reads or a scene builds.
+//! The budget is applied before a load starts and the stores change only while a load reads or a
+//! scene builds, except on the system's memory warning ([`memory_warning`]).
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -19,10 +19,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 use log::debug;
 use oag_mesh::mesh_render::KeptBuildCache;
 
-/// The most race pipelines kept, least recently used dropped first. An HD race builds about 90
-/// distinct pipelines and two circuits about 110 (`docs/architecture/load-time.md`, "Twelfth
-/// round").
-pub(crate) const PIPELINE_CAP: usize = 512;
+/// What one kept race pipeline holds resident: 1,200 pipelines of `mesh.wesl` added 87 MB to
+/// the resident set on RADV (`docs/architecture/memory.md`, "Kept across races"). An HD race
+/// keeps about 90, two circuits about 110.
+pub(crate) const PIPELINE_BYTES: u64 = 71 * 1024;
+
+/// The most both stores hold together, whatever the machine reports.
+pub(crate) const CEILING: u64 = 512 * MIB;
 
 /// The race scene's pipelines, kept for the life of the device that built them.
 pub(crate) type RacePipelines = Arc<Mutex<KeptBuildCache>>;
@@ -30,6 +33,9 @@ pub(crate) type RacePipelines = Arc<Mutex<KeptBuildCache>>;
 /// How many pipelines [`RacePipelines`] held after the last build, for the overlay (which must
 /// not wait on the lock a scene build holds).
 static PIPELINES_HELD: AtomicUsize = AtomicUsize::new(0);
+
+/// The budget [`before_load`] last derived, both stores together, for the overlay.
+static BUDGET: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 const MIB: u64 = 1 << 20;
 const GIB: u64 = 1 << 30;
@@ -77,21 +83,14 @@ pub(crate) fn parse_meminfo(text: &str) -> Option<MemInfo> {
     })
 }
 
-/// The most the archive entry store may hold on a system with `total` installed memory.
-fn cap(total: u64) -> u64 {
-    match total {
-        t if t >= 24 * GIB => 512 * MIB,
-        t if t >= 12 * GIB => 256 * MIB,
-        t if t >= 6 * GIB => 128 * MIB,
-        _ => 0,
-    }
-}
-
-/// The archive entry store's budget: a quarter of what is available beyond a reserve of half
-/// the installed memory (at least 3 GiB), within [`cap`]. `held` is what the store holds now,
-/// counted as available since it is the store's to give back. A 64 GiB desktop with 51 GiB free
-/// gets 512 MiB, a 16 GiB Steam Deck 256 MiB, an 8 GiB laptop at most 128 MiB and nothing under
-/// 3 GiB free, a phone whose free memory stays under half its installed memory nothing.
+/// What both stores may hold for the next load: a quarter of the memory available beyond a
+/// reserve of half the installed memory (at least 3 GiB), within [`CEILING`]. `held` is what the
+/// stores hold now, counted as available since it is theirs to give back. Worked examples are in
+/// `docs/architecture/memory.md`, "Kept across races".
+///
+/// The memory is the system's: on an adapter that shares it, the GPU's own allocations are
+/// already out of what is available. wgpu reports no adapter memory size, and these stores hold
+/// no GPU memory, so no adapter figure enters.
 pub(crate) fn budget(info: Option<MemInfo>, held: u64) -> u64 {
     let Some(MemInfo { total, available }) = info else {
         return 0;
@@ -99,18 +98,32 @@ pub(crate) fn budget(info: Option<MemInfo>, held: u64) -> u64 {
     let reserve = (total / 2).max(3 * GIB);
     let spare = (available + held).saturating_sub(reserve) / 4;
     // Whole mebibytes, so the overlay's budget does not move with every page the system frees.
-    (spare.min(cap(total)) / MIB) * MIB
+    (spare.min(CEILING) / MIB) * MIB
 }
 
-/// Applies this load's budget to both stores before a race load starts: the archive entries
-/// are trimmed to it, and the pipelines to [`PIPELINE_CAP`], or to the last race's set when the
-/// budget is 0.
+/// How `bytes` is split: the most pipelines kept (`None`: the last race's set, whatever its
+/// size, at a budget of 0), and what is left for the archive entries once `pipelines` are held.
+pub(crate) fn split(bytes: u64, pipelines: usize) -> (Option<usize>, u64) {
+    if bytes == 0 {
+        return (None, 0);
+    }
+    let most = usize::try_from(bytes / PIPELINE_BYTES).unwrap_or(usize::MAX);
+    let held = pipelines.min(most) as u64 * PIPELINE_BYTES;
+    (Some(most), bytes - held)
+}
+
+/// Applies this load's budget to both stores before a race load starts: the pipelines first,
+/// then the archive entries in what is left.
 pub(crate) fn before_load(pipelines: Option<&RacePipelines>) {
     let info = meminfo();
-    let held = oag_assets::kept_reads::stats().held_bytes as u64;
+    let pipes = PIPELINES_HELD.load(Ordering::Relaxed);
+    let held = oag_assets::kept_reads::stats().held_bytes as u64 + pipes as u64 * PIPELINE_BYTES;
     let bytes = budget(info, held);
-    oag_assets::kept_reads::set_budget(usize::try_from(bytes).unwrap_or(usize::MAX));
-    trim_pipelines(pipelines, bytes == 0);
+    let (most, _) = split(bytes, pipes);
+    trim_pipelines(pipelines, most);
+    let (_, entries) = split(bytes, PIPELINES_HELD.load(Ordering::Relaxed));
+    oag_assets::kept_reads::set_budget(usize::try_from(entries).unwrap_or(usize::MAX));
+    BUDGET.store(bytes, Ordering::Relaxed);
     let stats = oag_assets::kept_reads::stats();
     debug!(
         "race cache: {} MiB budget ({}), {} entries {} KiB held, {} pipelines held",
@@ -129,9 +142,9 @@ pub(crate) fn before_load(pipelines: Option<&RacePipelines>) {
     );
 }
 
-/// Trims the kept pipelines to [`PIPELINE_CAP`], or to the last race's set, unless a scene build
-/// holds them (the frame thread never waits on one; the next load trims).
-fn trim_pipelines(pipelines: Option<&RacePipelines>, latest_only: bool) {
+/// Trims the kept pipelines to `most`, or to the last race's set with `None`, unless a scene
+/// build holds them (the frame thread never waits on one; the next load trims).
+fn trim_pipelines(pipelines: Option<&RacePipelines>, most: Option<usize>) {
     let Some(pipelines) = pipelines else {
         return;
     };
@@ -140,7 +153,7 @@ fn trim_pipelines(pipelines: Option<&RacePipelines>, latest_only: bool) {
         Err(std::sync::TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
         Err(std::sync::TryLockError::WouldBlock) => return,
     };
-    kept.trim(PIPELINE_CAP, latest_only);
+    kept.trim(most.unwrap_or(usize::MAX), most.is_none());
     PIPELINES_HELD.store(kept.pipelines(), Ordering::Relaxed);
 }
 
@@ -151,7 +164,8 @@ fn trim_pipelines(pipelines: Option<&RacePipelines>, latest_only: bool) {
 pub(crate) fn memory_warning(pipelines: Option<&RacePipelines>) {
     let held = oag_assets::kept_reads::stats().held_bytes;
     oag_assets::kept_reads::set_budget(0);
-    trim_pipelines(pipelines, true);
+    BUDGET.store(0, Ordering::Relaxed);
+    trim_pipelines(pipelines, None);
     debug!(
         "race cache: memory warning, {} KiB of entries dropped, {} pipelines held",
         held / 1024,
@@ -174,10 +188,11 @@ pub(crate) fn build_with<R>(pipelines: Option<&RacePipelines>, build: impl FnOnc
 /// What the caches hold now, for the dev overlay.
 pub(crate) fn caches() -> oag_present::perf::Caches {
     let kept = oag_assets::kept_reads::stats();
+    let pipelines = PIPELINES_HELD.load(Ordering::Relaxed);
     oag_present::perf::Caches {
-        kept: kept.held_bytes as u64,
-        budget: kept.budget as u64,
-        pipelines: PIPELINES_HELD.load(Ordering::Relaxed),
+        kept: kept.held_bytes as u64 + pipelines as u64 * PIPELINE_BYTES,
+        budget: BUDGET.load(Ordering::Relaxed),
+        pipelines,
         memo: oag_assets::read_memo::held_bytes() as u64,
         ahead: oag_assets::read_ahead::held_bytes() as u64,
     }
@@ -196,25 +211,39 @@ mod tests {
     }
 
     #[test]
-    fn the_budget_follows_the_machines_memory() {
-        // This desktop: 62 GiB installed, 51 GiB available.
-        assert_eq!(budget(info(62.0, 51.0), 0), 512 * MIB);
-        // A Steam Deck: 14.5 GiB the system manages, 10 GiB available in the menus.
-        assert_eq!(budget(info(14.5, 10.0), 0), 256 * MIB);
-        // An 8 GiB laptop: 7.6 GiB managed.
-        assert_eq!(budget(info(7.6, 4.5), 0), 128 * MIB);
-        assert_eq!(
-            budget(info(7.6, 2.9), 0),
-            0,
-            "nothing under 3 GiB available"
-        );
-        // A Galaxy S21: 7.2 GiB managed, under half of it free while the game runs.
+    fn the_budget_follows_the_memory_the_machine_reports() {
+        // 62 GiB installed, 51 GiB available: (51 - 31) / 4, at the ceiling.
+        assert_eq!(budget(info(62.0, 51.0), 0), CEILING);
+        // 14.5 GiB, 10 available: (10 - 7.25) / 4 is over the ceiling too.
+        assert_eq!(budget(info(14.5, 10.0), 0), CEILING);
+        // 14.5 GiB, 8 available: (8 - 7.25) / 4 = 192 MiB.
+        assert_eq!(budget(info(14.5, 8.0), 0), 192 * MIB);
+        // 7.6 GiB, 4.5 available: (4.5 - 3.8) / 4 = 179.2 MiB, whole mebibytes.
+        assert_eq!(budget(info(7.6, 4.5), 0), 179 * MIB);
+        // Under the reserve: nothing.
+        assert_eq!(budget(info(7.6, 2.9), 0), 0);
         assert_eq!(budget(info(7.2, 3.4), 0), 0);
         assert_eq!(budget(None, 0), 0, "no reading keeps nothing");
-        // A 32 GiB desktop with 20 GiB free: (20 - 16) / 4 = 1 GiB, capped.
-        assert_eq!(budget(info(32.0, 20.0), 0), 512 * MIB);
-        // Under pressure the same desktop shrinks: (17 - 16) / 4.
+        // 32 GiB with 17 available: (17 - 16) / 4.
         assert_eq!(budget(info(32.0, 17.0), 0), 256 * MIB);
+    }
+
+    #[test]
+    fn the_pipelines_come_first_and_the_entries_get_the_rest() {
+        assert_eq!(
+            split(0, 90),
+            (None, 0),
+            "0 keeps the last race's set, no entries"
+        );
+        let (most, entries) = split(256 * MIB, 90);
+        assert_eq!(most, Some((256 * MIB / PIPELINE_BYTES) as usize));
+        assert_eq!(entries, 256 * MIB - 90 * PIPELINE_BYTES);
+        let (most, entries) = split(PIPELINE_BYTES * 10, 90);
+        assert_eq!(
+            (most, entries),
+            (Some(10), 0),
+            "a small budget holds fewer pipelines"
+        );
     }
 
     #[test]
