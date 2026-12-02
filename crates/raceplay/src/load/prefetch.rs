@@ -14,13 +14,11 @@
 //! bytes are the same whenever they are read, and every seeded step (the roster, the sim seed)
 //! stays in the load, after the press.
 //!
-//! **What it reads**: the circuit's own file, the collision container a 2048 circuit authors
-//! beside it, HD's baked probes and its sky, through the functions the load reads them with.
-//! **Not the model container beside the track file** (HD's 19 MiB, Omega's 31 MiB): a buffer
-//! that size freed on the prefetch's thread raises the allocator's mmap threshold for the
-//! whole process, and the load's texture buffers then fragment the heap
-//! (`docs/architecture/load-time.md`, "Tenth round"). Nor the craft, the team's files,
-//! handling or weapons, a few KiB.
+//! **What it reads**: the circuit's own file, the model container beside it where the track
+//! file points outside itself, the collision container a 2048 circuit authors beside it, the
+//! baked probes and HD's sky, through the functions the load reads them with. It does not read
+//! the craft, the team's files, handling or weapons (a few KiB;
+//! `docs/architecture/load-time.md`, "The circuit's reads before LAUNCH").
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -131,11 +129,17 @@ fn read_circuit(options: &Options, ahead: &Arc<ReadAhead>) {
     let Ok(blob) = archives.read_name(track) else {
         return;
     };
+    let geometry = if oag_vex::vex::geometry_is_external(&blob) && !options.ribbon {
+        super::geometry::sibling_model(&mut archives, track, false, &mut report).0
+    } else {
+        None
+    };
     if !ahead.is_stopped() {
         let _ = super::surfaces::of_track(&mut archives, track, &blob, &mut report);
     }
     if !ahead.is_stopped() {
-        let _ = super::environment::read_probes(&mut archives, track, None, &mut report);
+        let _ =
+            super::environment::read_probes(&mut archives, track, geometry.as_deref(), &mut report);
     }
     if !ahead.is_stopped()
         && let Some(sky) = super::environment::sky_gtf_name(track)
