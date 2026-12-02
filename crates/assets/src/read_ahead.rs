@@ -127,6 +127,14 @@ impl ReadAhead {
         Some(held.blob)
     }
 
+    /// Bytes still free under [`BUDGET`]: a reader that reads in priority order stops when what it
+    /// is about to read no longer fits.
+    #[must_use]
+    pub fn room(&self) -> usize {
+        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        BUDGET.saturating_sub(state.bytes)
+    }
+
     /// What it holds and has handed over, for a `debug` line.
     #[must_use]
     pub fn stats(&self) -> Stats {
@@ -170,6 +178,16 @@ mod tests {
             ahead.put(&n.to_string(), "a", &vec![0; MAX_ENTRY]);
         }
         assert_eq!(ahead.stats().held_bytes, BUDGET / MAX_ENTRY * MAX_ENTRY);
+    }
+
+    #[test]
+    fn room_is_what_the_budget_leaves() {
+        let ahead = ReadAhead::new();
+        assert_eq!(ahead.room(), BUDGET);
+        ahead.put("a", "x", &[0; 1000]);
+        assert_eq!(ahead.room(), BUDGET - 1000);
+        let _ = ahead.take("a", "x");
+        assert_eq!(ahead.room(), BUDGET);
     }
 
     #[test]
