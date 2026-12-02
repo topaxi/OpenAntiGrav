@@ -97,7 +97,12 @@ fn advanced(
         // QUAKE LIFTS SHIPS too: the titles whose Quake does not ride its wave.
         rows.push("graphics.quake_fx");
     }
-    rows.extend(["graphics.cpu_governor", "graphics.perf_overlay", "back"]);
+    rows.extend([
+        "graphics.low_latency_motion",
+        "graphics.cpu_governor",
+        "graphics.perf_overlay",
+        "back",
+    ]);
     rows
 }
 

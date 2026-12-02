@@ -868,6 +868,15 @@ impl Session {
                     return;
                 }
             },
+            // Read fresh every frame (`Race::set_extrapolate_local`), so it applies live.
+            "graphics.low_latency_motion" => match text.as_str() {
+                "on" => self.settings.graphics.low_latency_motion = true,
+                "off" => self.settings.graphics.low_latency_motion = false,
+                _ => {
+                    warn!("ignoring {setting} = {text:?}: expected on or off");
+                    return;
+                }
+            },
             "graphics.cpu_governor" => match text.as_str() {
                 "on" => self.settings.graphics.cpu_governor = true,
                 "off" => {

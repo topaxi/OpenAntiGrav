@@ -103,10 +103,13 @@ impl Race {
             .weather()
             .extend_vertices(additive, alpha_over, camera, right, up, near);
         if self.view.enhanced_weather() {
+            // Drawn at the age the draw is between ticks at: a tick's worth short of the newest
+            // when the draw is at the tick's start, none at the tick.
+            let behind = (1.0 - self.world_alpha().unwrap_or(1.0)) * self.core.sim.dt;
             self.view
                 .scenery_fx
                 .weather()
-                .extend_splash_vertices(additive, alpha_over, right, up);
+                .extend_splash_vertices(additive, alpha_over, right, up, behind);
         }
     }
 
