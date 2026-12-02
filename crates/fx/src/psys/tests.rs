@@ -621,6 +621,50 @@ fn only_the_pool_bar_reset_keeps_class_6_as_the_mean_depth_bar() {
     );
 }
 
+/// The capped bar is its own opt-in: `Kept::capped` keeps class 7 and nothing else, with or without a class-6 bar
+/// beside it, and the wedge still goes procedural.
+#[test]
+fn only_the_capped_reset_keeps_class_7() {
+    let base = || {
+        let mut effect = (*effect("hd", false, 10.0)).clone();
+        let spec = effect.emitters[0].clone();
+        effect.emitters = vec![spec.clone(), spec.clone(), spec];
+        effect.emitters[0].streak = StreakDraw::Bar { aspect: 1.0 };
+        effect.emitters[1].streak = StreakDraw::Capped;
+        effect.emitters[2].streak = StreakDraw::Wedge;
+        effect
+    };
+    let mut capped = base();
+    capped.without_pulse_psp_draw_but(streak::Kept {
+        capped: true,
+        ..streak::Kept::NONE
+    });
+    let draws: Vec<StreakDraw> = capped.emitters.iter().map(|e| e.streak).collect();
+    assert_eq!(
+        draws,
+        [
+            StreakDraw::Procedural,
+            StreakDraw::Capped,
+            StreakDraw::Procedural
+        ]
+    );
+    let mut both = base();
+    both.without_pulse_psp_draw_but(streak::Kept {
+        bar: streak::KeptBar::Far,
+        capped: true,
+        ..streak::Kept::NONE
+    });
+    let draws: Vec<StreakDraw> = both.emitters.iter().map(|e| e.streak).collect();
+    assert_eq!(
+        draws,
+        [
+            StreakDraw::FarBar { aspect: 1.0 },
+            StreakDraw::Capped,
+            StreakDraw::Procedural
+        ]
+    );
+}
+
 /// The templates are the third opt-in: a listed effect keeps a template emitting and rolling, an unlisted
 /// one mutes it and takes its rotation, and the listing never reaches an emitter's own rotation.
 #[test]
