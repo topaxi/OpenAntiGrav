@@ -117,6 +117,12 @@ pub fn current() -> Option<(wgpu::Device, wgpu::Queue)> {
     })
 }
 
+/// Whether a [`Scope`] is open on this thread.
+#[must_use]
+pub fn is_open() -> bool {
+    SINK.with(|cell| cell.borrow().is_some())
+}
+
 /// Runs `f` with this thread's [`Scope`] set aside, so a texture it decodes
 /// stays on the CPU, and puts the scope back afterwards.
 ///

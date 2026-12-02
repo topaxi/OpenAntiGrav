@@ -262,6 +262,9 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // that is not HD's, and that used to stop the race. The report says which.
     // The pads read the same geometry as the track model and nothing the model builds, so they
     // go beside it; whether the model built decides below whether their result is used.
+    // The track model and the pads name the same floor and pad textures: each decodes once
+    // between them (`mesh::rcs::shared_pictures`).
+    let pictures = mesh::rcs::shared_pictures::SharedPictures::default();
     let pads_job = match &ps3_geometry {
         Some(geometry) if !mesh::rcs::psp2::is_psp2(geometry) => Some(pads::PadsJob::start(
             options,
@@ -269,23 +272,26 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             &track_blob,
             geometry,
             store,
+            &pictures,
         )),
         _ => None,
     };
     let model_build = oag_assets::load_trace::span("track model build");
-    let (rcs_model, mut behind_glass) = geometry::track_model(
-        &mut archives,
-        &track,
-        &track_blob,
-        &ps3_geometry,
-        geometry_name.as_deref(),
-        title.looks,
-        options.mode == Mode::Zone,
-        store,
-        options.water,
-        geometry::hidden_pads(hides_circuit_pads, options.weapons_on()),
-        &mut report,
-    );
+    let (rcs_model, mut behind_glass) = pictures.scoped(|| {
+        geometry::track_model(
+            &mut archives,
+            &track,
+            &track_blob,
+            &ps3_geometry,
+            geometry_name.as_deref(),
+            title.looks,
+            options.mode == Mode::Zone,
+            store,
+            options.water,
+            geometry::hidden_pads(hides_circuit_pads, options.weapons_on()),
+            &mut report,
+        )
+    });
     drop(model_build);
     // The target's size is the original's, or a fraction of it
     // (`graphics.reflection_resolution`); a circuit with no target has nothing to resize.
@@ -338,13 +344,15 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // source stays `(None, None)`, as `sky_model`'s own HD/2048 split just past it.
     let pad_models = oag_assets::load_trace::span("pad models: wait");
     let (ps3_pad_model, ps3_weapon_pad_model) = match (&ps3_geometry, pads_job) {
-        (Some(geometry), Some(job)) if rcs_drawn => job.finish(
-            &mut archives,
-            &track,
-            &track_blob,
-            (geometry, store),
-            &mut report,
-        )?,
+        (Some(geometry), Some(job)) if rcs_drawn => pictures.scoped(|| {
+            job.finish(
+                &mut archives,
+                &track,
+                &track_blob,
+                (geometry, store),
+                &mut report,
+            )
+        })?,
         _ => (None, None),
     };
     drop(pad_models);

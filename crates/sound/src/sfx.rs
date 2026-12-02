@@ -89,6 +89,7 @@ mod leach;
 mod menu;
 mod mod_sound;
 mod name_voice;
+pub mod pcm_memo;
 mod repeating;
 mod slot_held;
 mod track;
