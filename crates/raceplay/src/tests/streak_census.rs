@@ -619,6 +619,7 @@ fn streak_census_archives() {
     if std::env::var_os("OAG_SWEEP").is_none() {
         return;
     }
+    let mut seen: BTreeMap<&str, std::collections::BTreeSet<String>> = BTreeMap::new();
     for (group, files) in ARCHIVES {
         let (mut total, mut not_sysp) = (0usize, 0usize);
         let mut stems = std::collections::BTreeSet::new();
@@ -661,5 +662,21 @@ fn streak_census_archives() {
              by directory {dirs:?}",
             stems.len()
         );
+        // A group the title's own first group does not already hold: what a patch, a DLC or a
+        // second region adds.
+        let reference = match *group {
+            "HD updates, Fury (BCES00664) and PSN (NPEA00057)" => Some("HD base"),
+            "2048 USA PCSA00015: base, patch, DLC" | "2048 PCSF00110" => {
+                Some("2048 EU PCSF00007: base, patch, DLC")
+            }
+            _ => None,
+        };
+        if let Some(reference) = reference
+            && let Some(base) = seen.get(reference)
+        {
+            let new: Vec<&String> = stems.difference(base).collect();
+            println!("{group}: {} path(s) not in {reference}: {new:?}", new.len());
+        }
+        seen.insert(group, stems);
     }
 }
