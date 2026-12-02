@@ -248,6 +248,9 @@ After the five changes, on the headless path:
 | Omega | `race::load` 27% (track model 12%: GNF untile and BC7), plus ATRAC9 music decode on ten threads |
 | Pulse PS2 | race music 58%, before the CHD split; `race::load` 21% |
 
+These shares are the 2026-10-07 figures; the stage log's own, and what the seventh round moved,
+are under "Seventh round".
+
 Inflate of distinct data is still 42% of HD's samples and 36% of 2048's.
 HD's race music start used to inflate all fifteen MP3 tracks whole to measure
 their lengths (`oag_music::measure`). It reads each track's first PSARC block
@@ -745,6 +748,91 @@ is drawn. That is a patch to
 The prototype above is the cheaper half: 6 % of a race walk and 8.6 % of a bare race launch,
 no `unsafe`, byte-identical in the one frame compared, about 150 lines in `oag-mesh`'s
 `pipeline_cache`, and it is what a later `wgpu-hal` cache would sit on top of.
+
+### Seventh round (2026-12-02): the sound banks and the HD pads read beside the track model
+
+**Question.** The `race-load` thread read a circuit's files in order on one `&mut Archives`
+(`race-load-transition.md`, "The rule"). Which of those reads share nothing with the rest, so
+that a handle of their own runs them beside it? The shares below are re-taken off the stage log
+("Reading a load from the log"), not the 2026-10-07 figures in "Where the rest goes".
+
+**Shares, headless `--race --screenshot --ticks 1`, release build, one run each, before the change.**
+The track model stage is split by three spans this round added (`track geometry read`,
+`track model build`, `pad models`).
+
+| Stage | HD Fury, Vineta K (2,697 ms) | Pulse PSP, `04_Track` (788 ms) |
+| --- | ---: | ---: |
+| `track model` | 878 ms (33 %): geometry read 50, build 372, **pad models 440** | 11 ms |
+| `sound banks` | **350 ms (13 %)**, 46 MiB stored, 30 ms of it in the source | **58 ms (7 %)**, 1.7 MiB, 44 ms in the source |
+| `livery and grid` | 155 ms (6 %) | 12 ms |
+| `effects library` | 182 ms (7 %) | 14 ms |
+| `track inputs` | 11 ms | 66 ms (8 %): the 4.9 MiB `track.vex` |
+| the scene build (`race-build`, headless: same thread) | 700 ms | 551 ms |
+
+The pads are 16 % of HD's load and the banks 13 %, against the old 17 % and 6 %: the banks
+grew in share because the other cuts shrank everything else. Both are mostly decode, not disc
+(`io` is a tenth of the pads' and the banks' time), so a second handle on a disc image of its own
+pays, and a CHD's lock over its hunk decode is not what the thread waits on. The banks need no
+texture, model or pad; the pads need the track model's geometry bytes and build nothing it uses.
+
+**What changed** (`crates/raceplay/src/load/second_handle.rs`, `audio.rs`, `pads.rs`):
+
+- `BanksJob` starts at the top of `load_view` and is collected where the serial load read the
+  banks, so the report lines and the layer answers land at the same place in the same order. Its
+  thread opens the same source, DLC packs and layers on a disc image of its own (`open_source_in`
+  with `Options::layering()`, 1 ms on HD, 4 ms on a CHD), reads, and hands back the banks, the
+  announcers, its report lines and the layer answers its reads recorded (merged into the load's
+  handle once each, as a read there would have).
+- `PadsJob` starts before `geometry::track_model` on an HD-shaped `.rcsmodel` and is collected
+  where the pads were built; its result is dropped when the track model did not build, where the
+  serial load never built the pads. The thread opens a texture sink of its own on the device the
+  load's is open on (`oag_mesh::mesh_render::current_texture_sink`), so the textures go up as they
+  decode exactly as before, and it holds an `oag_thread::gpu_workers` guard until it ends.
+- Neither runs on the web (the load runs on a worker there that spawns none) or for a server
+  extraction: `finish` then reads on the load's own handle, as it also does when the second one
+  will not open.
+- Two threads, not more: the Steam Deck is 4 cores and 8 threads, a CHD's long read already splits
+  across all 8, and `race-music` and the scene build run beside the load. **Assumed, not
+  measured on the Deck** (nothing here reaches it): HD's raw ISO takes no CHD lock, and a
+  threaded read on a 4-core Zen 2 gains less than on this 24-thread desktop.
+
+**Measured.** The player's path, `--drive` through the menus (no window, `--no-audio`, first
+picker row), "race load (menus)" wall from the press to the build landing (the confirm to first
+race frame) and the start of "race-load landed", median of 5 interleaved triples (base, banks,
+banks plus pads), load average 4.7 to 7.0:
+
+| Title | | Confirm to first frame | `race-load` done | Peak RSS |
+| --- | --- | ---: | ---: | ---: |
+| HD Fury | before | 2,286 ms | 1,596 ms | 1,325 MiB |
+| | banks | 1,943 ms (-15 %) | 1,255 ms | 1,332 MiB |
+| | banks and pads | **1,696 ms (-26 %)** | **1,007 ms (-37 %)** | 1,339 MiB |
+| Pulse PSP, `16_Track` | before | 791 ms | 228 ms | 270 MiB |
+| | banks (pads: none on PSP) | **742 ms (-6 %)** | **188 ms (-17 %)** | 267 MiB |
+
+Headless `--race --screenshot`, `04_Track` and Vineta K, median of 5 interleaved pairs (load 8
+to 11, noisier): Pulse PSP `04_Track` 235 to 198 ms at the start of `race start`, 769 to 747 ms
+wall; HD Vineta K, banks alone 1,901 to 1,549 ms and 2,697 to 2,318 ms, then adding the pads
+1,725 to 1,408 ms and 2,611 to 2,300 ms (measured against the banks-alone binary in the same
+interleaved run). HD headless peak RSS 1,156 to 1,130 MiB (banks alone) and 1,173 MiB (with the
+pads). The pad thread decodes the track model's textures again (`pad models: read` 358 reads,
+57 MiB, against 78 reads before, where the rest were memo hits), so the pads cost 510 ms on
+their own thread against 440 ms in line, and 163 ms of the wait is still on the path.
+
+**Why it is safe.** `load_sim` is untouched, so `SimSetup` is read exactly as before; the two
+threads read bytes and build drawn models, both pure functions of the source. A 600-tick
+autopilot `--trace-out` of HD Vineta K and of PSP `04_Track` is byte-identical before and after
+(`cmp`), `race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round` prints
+the same twelve rows (4 laps, 0 respawns each) before and after, the 1-tick screenshots compare
+pixel for pixel (the PNG's own metadata carries the commit), and the loader report (every `sfx:`
+line, 858 lines on HD) diffs clean with the player's override layer answering two banks.
+Exiting during the loading screen on HD at 30, 120, 300 and 600 ticks waits for `race-load` and
+`race-pads` and returns 0 (`drive_ground_truth` tests for the exit pass).
+
+**Dropped or left.** Nothing was dropped. The pad thread is slower than the pads in line because it
+re-reads and re-decodes what the track model's reads left in the first handle's memo; handing the
+two handles one read memo would remove the second inflate of those 57 MiB, at the cost of a lock
+and a decision on whose bytes a memo hit may be. `effects library` (188 ms) and `livery and grid`
+(135 ms) are the next independent HD stages on the one thread.
 
 ## Reading a load from the log
 

@@ -2,7 +2,7 @@
 status: measure
 titles: [pulse, pure, hd, 2048, omega]
 updated: 2026-12-02
-summary: "Race load: banks and pads could split off the one race-load thread, and track reads could start at the picker; nothing measured"
+summary: "Race load: banks and HD pads now read beside the track model (HD -26 %, PSP -6 %); effects, livery and the picker-time reads are open"
 size: M (30)
 difficulty: hard (35)
 ---
@@ -146,39 +146,21 @@ path. Each option costs RAM the menu runs beside.
   bytes are the same whenever they are read. Simulation: the bytes feed it, the
   timing does not. Memory: keep the bytes, not a built `Loaded`.
 
-**P1. Audio banks and announcers on their own thread** (`view.rs:714`,
-`load/audio.rs:11`-`50`). They read the sound banks chosen by the title, the mode
-and `vr_fx` (`sfx::circuit_manifest`, `712`), none of which needs a texture or the
-track model. Start them on a thread with their own `Archives` handle at the top of
-`load_view`, or earlier in `load_sim` once `mode` and `track` are known.
-- Share: **headless 2026-10-07, HD 6%**; 2048 and Omega not given (unmeasured).
-- Estimated win: up to that share of the serial load (estimate: about 0.1 s on
-  the desktop for HD, more on the Deck).
-- Simulation: no. The view phase only; cues are per-tick output (ADR-0018).
-- Ordering: `Seams` marks and the report lines keep their order because they are
-  written where the step runs, not where it finishes. Check the load report line
-  for line (`load-time.md`, "Proof that nothing changed").
-- Measure: `cargo build --release -p oag-game`, then
-  `./target/release/oag-game data/images/hdfury-ps3-eu-dec.iso --no-audio --measure-race-load 2`
-  (Deck: the same flags after `just deploy deck`). Read the view-phase spans.
-  Expected: the view phase shortens by the banks' share.
+**P1. Audio banks and announcers on their own thread**: landed, see
+[load-time.md](../../docs/architecture/load-time.md) "Seventh round". HD confirm to first frame
+2,286 to 1,943 ms with the banks alone, Pulse PSP `16_Track` 791 to 742 ms.
 
-**P2. Pads beside the track model** (`view.rs:306`, `pads.rs:17`-`43`). The pad
-models read the geometry bytes (`view.rs:227`) and their own textures through
-`crate::stages::reader(archives)`. Run them on a thread with their own handle,
-started once the geometry is read, and join before `Loaded` (`1041`).
-- Share: **headless 2026-10-07, HD 17%** (pads). The split between their reads and
-  their decodes is unmeasured. If most of it is decode, P2 is a decode split and
-  overlaps the open item in the "not re-reported" list.
-- Estimated win: up to the pads' share, shared with the track model on the same
-  core budget (estimate: 0.2-0.3 s on HD's desktop path).
-- Simulation: the pad *models* are drawn. The speed pads' placement is `setup`
-  (sim input, read only). Not a simulation change.
-- Risk: two threads inside the texture sink. The upload order must stay the same
-  for the report's `reused` counts (`load-time.md`, item 4); decode order does not
-  change pixels.
-- Measure: as P1, plus the pads' own report line (`speedup pads: ...`,
-  `view.rs` via `pads.rs:31`) before and after.
+**P2. Pads beside the track model**: landed with P1 (HD only; Pulse PSP has no pad models).
+HD 1,943 to 1,696 ms. The pad thread decodes the track model's textures a second time (57 MiB
+re-read, its own memo), 510 ms against 347 ms for the model build, so 163 ms of the wait is
+still on the path: a read memo the two handles share, or the pads' textures taken from the
+model's decode, is the follow-up (measure: the `pad models: wait` row of the stage table, HD).
+
+**P6. `effects library` and `livery and grid` beside the track model** (HD 188 ms and 135 ms
+on the `race-load` thread, 14 ms and 12 ms on PSP). Neither was split out here; both read
+through `craft_of(&mut craft, &mut archives)`, so the craft handle comes along. Measure the
+same way (the table's `race-load landed` row, HD menu path). A third load thread on the Steam
+Deck (4 cores, 8 threads) is the cost; measure there first.
 
 ## Later
 
@@ -303,26 +285,28 @@ spans; use it once merged.
 
 ## Open
 
-- **No share is measured on the player's path.** Every phase share above is the
-  2026-10-07 headless figure, before later cuts. Re-take them with `load-trace`'s
-  stage spans on Pulse PSP, Pulse PS2, HD Fury and 2048.
+- **Shares re-taken for HD Fury and Pulse PSP only** (load-time.md "Seventh round").
+  Pulse PS2, Pure, 2048 and Omega still carry the 2026-10-07 figures; re-take them with
+  `--race --screenshot` and the stage log (`RUST_LOG=warn,oag=debug`).
 - **E1 and E3 are unmeasured**, and the recorder gap under `--drive` is open (see
   Measuring).
 - **E1's byte cache is undecided.** The memo's 1 MiB entry cap does not reach the
   big entries. Their sizes are unchecked (see E1).
 - **P1-P2 are unmeasured on the Deck**, the machine where the load matters most
-  (`load-time.md`: HD 15.2 s to 3.5 s there).
+  (`load-time.md`: HD 15.2 s to 3.5 s there). They add two threads beside `race-music` and
+  the scene build; the desktop win may shrink on 4 cores.
+- **A cancel flag still does not exist** for E1/E2: the banks and pads threads end on their
+  own (the pads' reader checks `gpu_workers::stopping`, the banks run to their end, tens of ms).
 - **A cancel flag does not exist.** E1 and E2 need one.
 - **The shared pipeline cache** blocks P5 and any pipeline built off the frame
   thread (`race-load-transition.md`, "The shader module and pipeline cache").
 
 ## Next Steps
 
-1. Re-take the view-phase spans with `--measure-race-load 2` on Pulse PSP and
-   HD Fury, and write the new shares into `load-time.md`. About 20 minutes.
-2. Prototype P1 (banks on their own `Archives` handle): one function, one extra
-   handle, the load report diffed. About an hour if the handle opens cheaply;
-   half a day if it does not.
+1. Measure P1/P2 on the Steam Deck (`just deploy deck`, then `--measure-race-load 2`
+   or the `--drive` walk; 1080p and 4K per the standing rule). About an hour.
+2. Share one read memo between the two handles, or take the pads' textures from the model's
+   decode (P2's 163 ms wait). About half a day; byte-identical pixels is the check.
 3. Before any E lane: make confirm-to-first-frame visible under `--drive`
    (recorder or a line at `session/load.rs:430`). About an hour.
-4. Decide E2 only after P1 and P2 show whether a second handle pays on the Deck.
+4. Decide E2 only after the Deck shows whether a second handle pays there.
