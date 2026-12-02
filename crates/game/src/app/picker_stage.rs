@@ -182,6 +182,17 @@ struct Read {
 impl ReadJob {
     /// The disc half of a selection: its stills (on a sheet) and its mesh, parsed.
     fn run(self) -> Read {
+        let (began, kind) = (web_time::Instant::now(), self.facts.kind);
+        let read = self.read();
+        debug!(
+            "{kind:?} preview {}: the worker's read took {:.1} ms",
+            read.key.0,
+            began.elapsed().as_secs_f64() * 1000.0
+        );
+        read
+    }
+
+    fn read(self) -> Read {
         let ReadJob {
             facts,
             previews,
@@ -441,6 +452,8 @@ pub(crate) struct PickerStage {
     built_for: Option<(usize, Option<String>)>,
     /// The latest entry and livery asked for; `built_for` catches up when the read lands.
     requested: Option<(usize, Option<String>)>,
+    /// When `requested` was asked, for the `debug` line a landing prints.
+    requested_at: Option<web_time::Instant>,
     /// The worker reading `requested` (or the request before it) off the disc.
     pending: Option<Pending>,
     /// A read started before this screen opened, for its first request to adopt.
@@ -522,6 +535,7 @@ impl PickerStage {
             preview: None,
             built_for: None,
             requested: None,
+            requested_at: None,
             pending: None,
             opening,
             distances,
@@ -598,6 +612,7 @@ impl PickerStage {
             return;
         }
         self.requested = Some(key);
+        self.requested_at = Some(web_time::Instant::now());
         self.poll_preview(gpu);
         // The screen's first picture has no earlier one to stay up: a screen that opens on
         // nothing where the original shows its stills is a hole, so the opening frame takes the
@@ -673,6 +688,14 @@ impl PickerStage {
 
     fn land(&mut self, gpu: &Gpu, read: Read) {
         let Read { key, show, preview } = read;
+        if let Some(asked) = self.requested_at.take_if(|_| self.requested.as_ref() == Some(&key)) {
+            debug!(
+                "{:?} preview {} landed {:.1} ms after it was asked",
+                self.model.kind(),
+                key.0,
+                asked.elapsed().as_secs_f64() * 1000.0
+            );
+        }
         self.built_for = Some(key);
         match show {
             ShowRead::Unchanged => {}
