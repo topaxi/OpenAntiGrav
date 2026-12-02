@@ -845,6 +845,102 @@ two handles one read memo would remove the second inflate of those 57 MiB, at th
 and a decision on whose bytes a memo hit may be. `effects library` (188 ms) and `livery and grid`
 (135 ms) are the next independent HD stages on the one thread.
 
+### Eighth round (2026-12-02): the circuit's reads before LAUNCH
+
+LAUNCH RACE starts the load, but the circuit is fixed when Track Select confirms, with Ship
+Select in between. `oag_raceplay::Prefetch` (`crates/raceplay/src/load/prefetch.rs`) starts
+there: a thread (`race-prefetch`) opens a disc image of its own (`second_handle::open_plain`),
+reads what the circuit alone fixes through the functions the load reads it with, and leaves each
+entry in a `oag_assets::read_ahead::ReadAhead` store. The launch hands the prefetch to the load
+(`LoadWorker::spawn_ahead`); the load's `Archives` answers its first read of each name from the
+store instead of the disc (`Archives::taking_read_ahead`).
+
+**What it reads**: the circuit's `.vex`, a 2048 circuit's collision container, HD's baked
+`.probes` and its `sky.gtf`. Per title that is `track.vex` (4.9 MiB) on Pulse and Pure, the
+`.vex` (1.5 MiB), the probes (6.3 MiB) and the sky (12 MiB) on HD. **Not the team's files,
+handling, weapons or the craft** (the stage table: `craft handling`, `global tunables`, `weapon
+tables` and `roster` read 0.1 to 0.6 ms on HD and 0.3 to 1.8 ms on PSP, nothing to hide), and
+**not the model container beside the track file** (see below).
+
+**What can go stale, and why nothing can.** A taken entry is the entry the load would have read:
+the store keeps the archive each entry came out of and answers a name only for that archive, and
+never for a name a layer (override, mod, fallback) answers, so a changed source, pack or layer
+is a miss and the disc is read as before (`a_read_ahead_answers_the_load_only_from_the_archive_it_was_read_out_of`).
+What the prefetch was read for is checked besides (source, craft source, DLC folders, circuit):
+a launch for another race ignores it. The prefetch is dropped on Back from either picker, and
+by a new pick (a drop stops it between reads). **The reader is told to stop when the load
+starts**: it never competes with the load for the disc or the cores, and LAUNCH never waits on
+it; what it holds stays for the load. Nothing the simulation reads depends on it: the bytes are
+the same whenever they are read, and every seeded step (the roster, the sim seed) stays in the
+load after the press.
+
+**The read memo's 1 MiB entry cap.** A taken entry goes through the memo as a disc read does
+(kept up to 1 MiB, counted a miss) and, when it is over the cap and at most 8 MiB, is also held
+apart (`ReadMemo::keep_taken`) and answered to a repeat read as a miss, outside `summary()`. So
+the load's own report line (`archive reads: N of M answered from the read memo ...`) is the same
+whether or not the prefetch finished first (`a_pause_on_ship_select_hands_the_circuit_to_the_load_and_changes_nothing_it_reads`
+compares it, and the race's state hash tick by tick). The `.vex` on PSP is read twice by the
+load (in `track inputs`, then again under `effects library`) and was never memoised, being
+4.9 MiB; with the prefetch the second read is the held copy. Without a prefetch it is still read
+twice (open, below).
+
+**Measured.** `--drive` through the menus (no window, `--no-audio`, a fresh profile per run), the
+new `wait N` step dwelling on Ship Select (ticks are unpaced in a drive and cannot dwell), the new
+`race load: confirm to first race frame` debug line, median of 5 to 7 interleaved runs of the
+binary without the prefetch ("base": the same tree one commit earlier) and with it, peak RSS from
+`/usr/bin/time`; load average 3 to 7 for the figures below. "Dwell 1" is no wait (the walk's own
+frames leave 200 to 300 ms between Track Select and the press); "dwell 2000" is 2 s on Ship Select.
+Default circuit of each title (Pulse PSP `16_Track`, HD `15_Anulpha_Pass`).
+
+| Title | Dwell | Base: confirm to first frame | Read-ahead | `race-load` landed, base to read-ahead | Peak RSS, base to read-ahead |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Pulse PSP | 1 ms | 917 ms (909-923) | 863 ms (851-893), **-6 %** | 302 to 249 ms | 335 to 344 MiB |
+| Pulse PSP | 2,000 ms | 931 ms (908-973) | **808 ms (788-861), -13 %** | 318 to 182 ms | 316 to 324 MiB (+3 %) |
+| HD Fury | 1 ms | 1,836 ms (1,811-1,868) | 1,818 ms (1,782-1,859), -1 % | 1,067 to 1,064 ms | 1,403 to 1,426 MiB |
+| HD Fury | 2,000 ms | 1,827 ms (1,818-1,859) | 1,818 ms (1,743-1,844), **-0.5 %, inside the spread** | 1,092 to 1,068 ms | 1,349 to 1,371 MiB (+1.6 %) |
+| Omega | 2,000 ms | 5,811 ms | 5,844 ms, no change | no change | 1,536 to 1,524 MiB (3 runs each) |
+
+**Pulse PSP gains 13 % with a 2 s dwell, and the two ranges do not overlap. HD gains nothing
+measurable, and Omega nothing**: the cost of the circuit's reads on HD is inflate and texture
+decode, not the disc, and the entries the prefetch may hold are the small ones (the stage table
+below: `track inputs` 5.0 to 2.7 ms, `circuit staging` 18.5 to 3.3 ms, `sky and pad models` 64.9
+to 46.4 ms). The decode is a later change (starting the textures at circuit select), not this one.
+
+Per stage, 2 s dwell, one run each, load 2:
+
+| Stage (`race-load`) | PSP base | PSP read-ahead | HD base | HD read-ahead |
+| --- | ---: | ---: | ---: | ---: |
+| `track inputs` | 59.9 ms, 1 read, 4,987 KiB | **1.0 ms, 0 reads** | 5.0 ms | 2.7 ms, 0 reads |
+| `effects library` | 76.1 ms, 71 in the source | **21.2 ms** (the second `track.vex` read) | 189 ms | 200 ms |
+| `circuit staging` | 0.2 ms | 0.2 ms | 18.5 ms, 5 reads | **3.3 ms, 4 reads** |
+| `sky and pad models` | 4.4 ms | 7.9 ms | 64.9 ms | **46.4 ms** |
+| the prefetch itself | | 81 ms, 1 entry | | 49 ms, 3 entries, 20 MiB |
+
+**The model container is left to the load, and why.** The first version also read the model
+container beside the track file (HD's `track_reversed.rcsmodel`, 19 MiB; Omega's 31 MiB) in the
+prefetch: Omega's peak RSS rose 1,525 to 1,825 MiB (+20 %, three runs each) for no time gained.
+The cause is glibc's dynamic mmap threshold: freeing a buffer that size on the prefetch's thread
+raises it to that size for the whole process, so the load's texture buffers then come from the
+heap and fragment it. With `MALLOC_MMAP_THRESHOLD_=4194304` the same binary peaks at 1,397 MiB,
+and **the base binary at 1,403 MiB, against its default 1,525**: a fixed threshold is an 8 %
+peak-RSS cut on Omega by itself, not taken here (a process-wide allocator setting, its own lane).
+Reading the container only buys 34 ms on HD (`track geometry read` 41 to 33 ms is the disc's share).
+
+**Why it is safe.** The race's state hash is identical tick by tick with the read-ahead, without
+it (`OAG_NO_READ_AHEAD=1`) and after a back-out to another circuit; the 1-tick screenshots are
+pixel for pixel equal (PNG data compared, the file's metadata carries the commit) on Pulse PSP
+with the read-ahead, without it, after a back-out and against the base binary, and on HD against
+the base binary; the loader's memo line is equal in all of them. Reverting the load's take turns
+the dwell test red (nothing taken); keeping every taken entry in the memo's own counters turns it
+red on the memo line (`46 of 556 ... 162 entries, 7693 KiB` against `45 ... 161 entries, 2706 KiB`).
+`race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round` is all twelve
+clean (4 laps, 0 respawns) with identical lap times and tick counts before and after, and prints no
+shield figures.
+
+**Open.** The Deck is unmeasured (the prefetch is one more thread on a 4-core machine for the
+length of a dwell). Pulse PS2, Pure and 2048 run the same code and were not timed. The reads the
+ship fixes are too small to matter on PSP and HD and are not prefetched.
+
 ## Reading a load from the log
 
 A race load prints where its wall clock went, so a number in this page can be
