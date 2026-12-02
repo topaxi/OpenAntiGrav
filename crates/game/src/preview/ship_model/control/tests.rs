@@ -300,3 +300,40 @@ fn stick_drift_inside_the_dead_band_does_not_hold_the_return_off() {
     run(&mut control, &pushed((0.15, -0.15), (0.0, 0.0), 0.0), 400);
     assert!(control.pose().turn[1].abs() < 0.07, "{:?}", control.pose());
 }
+
+/// Pulse's law has the turn and no zoom or pan: the stick turns and the craft returns to rest on
+/// the idle count, while the zoom button, the wheel, the left stick and a held zoom's drag do
+/// nothing, and nothing in the pose is not a number.
+#[test]
+fn pulses_law_turns_the_craft_and_does_not_zoom_or_pan_it() {
+    let law = oag_pulse::SHIP_CONTROL;
+    assert!(!law.zooms());
+    let mut control = CraftControl::default();
+    let advance = |control: &mut CraftControl, input: &CraftInput, frames: usize| {
+        for _ in 0..frames {
+            control.advance(Some(&law), input, FRAME_SECONDS, |_| {});
+        }
+    };
+    advance(&mut control, &pushed((1.0, 0.0), (0.0, 0.0), 0.0), 20);
+    assert!(control.pose().turn[1].abs() > 0.1, "{:?}", control.pose());
+
+    let hands = CraftInput {
+        left: (1.0, 1.0),
+        zoom: 1.0,
+        wheel: -5,
+        drag: Some((200.0, 100.0)),
+        ..CraftInput::default()
+    };
+    advance(&mut control, &hands, 30);
+    let pose = control.pose();
+    assert_eq!((pose.zoom, pose.pan), (0.0, [0.0; 2]), "{pose:?}");
+    assert!(!control.zoomed(&law));
+    assert!(pose.turn.iter().all(|t| t.is_finite()), "{pose:?}");
+
+    advance(&mut control, &CraftInput::default(), 181 + 200);
+    assert!(
+        control.pose().turn.iter().all(|t| t.abs() <= law.idle_step),
+        "{:?}",
+        control.pose()
+    );
+}

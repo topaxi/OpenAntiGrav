@@ -122,7 +122,7 @@ impl CraftControl {
     /// are then the pan's and not the list's.
     #[must_use]
     pub fn zoomed(&self, law: &ShipControl) -> bool {
-        self.wheel_pull > 0.0 || self.pose.zoom > law.zoom_active
+        law.zooms() && (self.wheel_pull > 0.0 || self.pose.zoom > law.zoom_active)
     }
 
     /// Places the drawn turn, for a test of what a draw does across the wrap.
@@ -180,7 +180,7 @@ impl CraftControl {
         ];
         let mut touched = right_x != 0.0 || right_y != 0.0;
         if spend {
-            if input.wheel != 0 {
+            if input.wheel != 0 && law.zooms() {
                 // A wheel detent toward the player zooms out.
                 self.wheel_pull =
                     (self.wheel_pull - input.wheel as f32 * WHEEL_PULL).clamp(0.0, 1.0);
@@ -189,7 +189,7 @@ impl CraftControl {
             if let Some((across, down)) = input.drag
                 && (across != 0.0 || down != 0.0)
             {
-                if self.pose.zoom > law.zoom_active {
+                if law.zooms() && self.pose.zoom > law.zoom_active {
                     self.grab_pan(law, across, down);
                 } else {
                     turn_push[0] += TURN_SIGN[0] * -down * DRAG_TURN;
@@ -201,7 +201,11 @@ impl CraftControl {
         for axis in 0..2 {
             self.accumulated[axis] += turn_push[axis];
         }
-        let pull = input.zoom.clamp(0.0, 1.0).max(self.wheel_pull);
+        let pull = if law.zooms() {
+            input.zoom.clamp(0.0, 1.0).max(self.wheel_pull)
+        } else {
+            0.0
+        };
         let target = pull * law.zoom_scale;
         // Only the button holds the idle count off: a wheel's pull is a touch once, and is then
         // let go on the idle count like the turn.
@@ -236,7 +240,11 @@ impl CraftControl {
         ];
         for axis in 0..2 {
             // A pointer's pan is the zoomed craft's: it lets go as the zoom does.
-            let zoomed = (self.pose.zoom / law.zoom_scale).clamp(0.0, 1.0);
+            let zoomed = if law.zooms() {
+                (self.pose.zoom / law.zoom_scale).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
             let aim = stick[axis] + self.grabbed_pan[axis] * zoomed;
             self.pose.pan[axis] += (aim - self.pose.pan[axis]) * law.pan_ease;
         }
