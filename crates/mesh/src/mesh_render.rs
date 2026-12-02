@@ -35,6 +35,7 @@ use uniforms::Uniforms;
 mod prepass;
 mod shells;
 mod specialise;
+mod depth;
 mod velocity;
 mod vertex_layout;
 pub use prepass::Prepass;
@@ -43,6 +44,7 @@ pub use uniforms::{
     ShadowMaps, ShadowReceiver, TrackFog, UNIFORMS_SIZE, UNIFORMS_STRIDE, Zone, ZoneRamp, ZoneSet,
     write_uniforms, write_uniforms_raw,
 };
+pub use depth::Depth;
 pub use velocity::Velocity;
 pub(crate) use velocity::velocity_targets;
 pub use vertex_layout::Texcoords;
@@ -236,46 +238,6 @@ pub struct Built {
     /// The [`Emissives`] buffer, **binding 2 of the same group 3**. Written once
     /// from the model's glow table; rewrite it to retint an entry per frame.
     pub emissive_buffer: wgpu::Buffer,
-}
-
-/// Which depth state [`build`] gives a model's pipelines.
-///
-/// The race pass clears depth to 1.0 and everything else compares `Less`, so a
-/// sky drawn at the far plane would fail the test and be invisible. Rather than
-/// place it in depth by its geometry, [`Depth::Sky`] writes nothing and
-/// compares `LessEqual`, and the race draws it after the solid circuit with its
-/// viewport's depth range pinned to 1.0 - so it passes on exactly the samples
-/// still at the clear value, the ones no solid geometry covers. See
-/// `race::Scene::draw_track`. Drawn first instead, it passes everywhere (its
-/// cube sits well short of the far plane) and every later draw covers it,
-/// which is how it was drawn until 2026-10-03 and costs a full frame of
-/// shading. Either way the sky needs no far plane large enough to contain it,
-/// which matters because its authored cube is tens of units across while a
-/// track is thousands.
-///
-/// **The one size constraint that remains: a sky's half-extent must exceed the
-/// near plane.** Taking depth out of the question does not take *clipping* out
-/// of it, and a cube centred on the eye whose faces fall inside the near plane is
-/// clipped away entirely. Pulse's shipped skies have radii of 18.4 to 61.7
-/// against a near plane of 1.0, so the margin is wide - but that is a property of
-/// the data rather than of this code, and it is why the sky is never scaled down
-/// to fit anything.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Depth {
-    /// Scene geometry: test `Less`, write depth.
-    #[default]
-    Scene,
-    /// The sky: occludes nothing and is occluded by everything.
-    Sky,
-    /// A second pass over geometry already drawn - the absorb hull overlay,
-    /// `crate::hull_overlay`: test `LessEqual` so a coplanar redraw passes,
-    /// write nothing. The original tests `EQUAL`; this is the chosen stand-in.
-    ///
-    /// **An overlay draws every list through [`Built::blend_pipeline`] and nothing else**
-    /// (the hull overlays, the hull and track shine, the caustic pass), so [`build_with`]
-    /// builds that pair alone and every other pipeline of the `Built` holds its two-sided
-    /// half: drawing one with [`Built::pipeline`] or a stamp would draw it blended.
-    Overlay,
 }
 
 /// Builds the pipeline, geometry and texture bindings for `model`.
