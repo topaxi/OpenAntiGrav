@@ -133,17 +133,11 @@ fn fits(stage: &crate::app::race_stage::RaceStage) -> bool {
 }
 
 impl super::Session {
-    /// Whether PHOTO MODE is on the pause menu now: a race with one view that has not finished
-    /// is on screen or parked behind the menus, and this build can write a shot.
+    /// Whether PHOTO MODE is on the pause menu now: a race with one view is held behind the
+    /// menus (one a demo, a benchmark, a watched recording or a finished race is not), and this
+    /// build can write a shot.
     pub(crate) fn photo_available(&self) -> bool {
-        let race = match self.stack.top() {
-            // A benchmark's race is never held, so it offers no PHOTO MODE.
-            Stage::Race(stage) if !stage.race.core.sim.finished() && stage.benchmark.is_none() => {
-                Some(&**stage)
-            }
-            _ => self.stack.paused_race(),
-        };
-        self.net.is_none() && race.is_some_and(fits)
+        self.net.is_none() && self.held_race().is_some_and(fits)
     }
 
     /// The PHOTO MODE row: back to the parked race, with the mode open on it.

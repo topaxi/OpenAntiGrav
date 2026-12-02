@@ -545,6 +545,21 @@ fn leaving_a_recording_never_lands_on_the_pause_screen() {
         landed, 4,
         "the front end, then each of three ways out: {pages:?}"
     );
+    // The main page is not a pause screen, so it lists no PHOTO MODE row.
+    let photo_rows = states
+        .iter()
+        .filter(|state| text(state, "stage") == Some("menu") && text(state, "page") == Some("main"))
+        .filter(|state| {
+            state["screen"]["rows"].as_array().is_some_and(|rows| {
+                rows.iter()
+                    .any(|row| row["action"].as_str() == Some("photo_mode"))
+            })
+        })
+        .count();
+    assert_eq!(
+        photo_rows, 0,
+        "a main page after a recording lists PHOTO MODE"
+    );
 }
 
 /// Two people seated and a split Single Race on the grid, from a `--players 2 --preseat` boot.

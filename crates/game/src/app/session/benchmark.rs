@@ -114,9 +114,7 @@ impl Session {
     /// Whether the menus being opened (or open) sit over a race that is kept: a benchmark
     /// replaces the race it is started over, so its rows are not offered then.
     pub(crate) fn race_is_parked_behind_menus(&self) -> bool {
-        self.stack.paused_race().is_some()
-            || matches!(self.stack.top(), Stage::Race(stage)
-                if stage.benchmark.is_none() && !stage.race.core.sim.finished())
+        self.held_race().is_some()
     }
 
     /// Whether the stage on screen is a benchmark's: its race or its stats screen.
