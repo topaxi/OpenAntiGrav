@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-02
-summary: "Menu craft turn and flyer swing blend now; still stepped: menu tween, ticker, pure chain, tournament table, Quake bump, start clocks, shield colour."
+summary: "Front-end tweens now blend; still stepped: Quake bump, race-start clocks, shield colour, flyby clock, splashes."
 size: S (30)
 difficulty: medium (30)
 ---
@@ -56,7 +56,7 @@ estimates, not measured. Size and difficulty: carry, confidence 30 (scout).
 | --- | --- | --- | --- | --- | --- | --- |
 | ~~1~~ | **Done** (`menu-tweens`, `docs/rendering/between-ticks.md`, "The front end"). Front end: craft turn (Ship Select and the craft picker) | `crates/game/src/app/picker_stage/craft.rs:86-100` (`tick_craft(aspect, dt)`, called per step from `crates/game/src/app/menu_stage.rs:424` with the fixed `dt`); `crates/game/src/preview/ship_model.rs:292-322` (`ShipPlayer::tick`) | the picker's craft draw, `crates/game/src/app/picker_stage/craft.rs:93-116` (`pose()` each frame) | no | **high** (the turn holds two or three frames on a 144 Hz panel) | **Not** a free alpha: `dt` is one tick, so the owed-time remainder in `crates/game/src/preview/ship_model/control.rs:136-160` is about zero on every call. Plumb the clock's `interpolation_alpha()` to the menu draw, keep the previous step's pose, and blend (as `hd-srgb-pair-leftovers.md` item 6 already sketches: "a few hours"). Captures: `FitMotion::stepped` (`menu_page.rs:1109-1131`) is a separate path. |
 | ~~2~~ | **Done** (`menu-tweens`). Front end: flyer cards (the swing) | `crates/game/src/app/campaign_stage.rs:481-493` (`tick_cards(dt)`, called per step from `menu_stage.rs:372-373`) | the flyer draw, per frame (not traced in full) | no | **high** on the campaign's flyer row | As item 1: the same alpha plumbing. The swing's previous yaw is a few fields. |
-| 3 | Front end: campaign footer ticker, the menu change tween, the pure chain's choice and art, the tournament table | `campaign_stage.rs:496` (`tick_ticker`); `crates/game/src/app/menu_stage.rs:343-349` (`change.tween.advance(dt)`); `crates/game/src/app/session/pure_chain.rs:118-132`; `crates/game/src/app/race_stage/endrace.rs:405-414` (via `session/endrace.rs:488`) | each screen's draw, per frame (not traced in full) | no | med-low (stepped art and text fades) | The same family. One change covers all: pass the frame alpha to the menu draw, blend the previous step's state, snap on a screen change. A few days across the family. Track previews and loading screens were not traced; any tween advanced in `MenuStage::tick` steps. |
+| ~~3~~ | **Done** (`menu-tweens`; the tournament table and the Pure chain's list and description are discrete by design, `docs/rendering/between-ticks.md`, "The front end"). Front end: campaign footer ticker, the menu change tween, the pure chain's choice and art, the tournament table | `campaign_stage.rs:496` (`tick_ticker`); `crates/game/src/app/menu_stage.rs:343-349` (`change.tween.advance(dt)`); `crates/game/src/app/session/pure_chain.rs:118-132`; `crates/game/src/app/race_stage/endrace.rs:405-414` (via `session/endrace.rs:488`) | each screen's draw, per frame (not traced in full) | no | med-low (stepped art and text fades) | The same family. One change covers all: pass the frame alpha to the menu draw, blend the previous step's state, snap on a screen change. A few days across the family. Track previews and loading screens were not traced; any tween advanced in `MenuStage::tick` steps. |
 | 4 | Quake road bump, Pulse (CPU ripple) | the wave is the sim's `world.quake` (`crates/weapons/src/projectile/quake.rs:60`, `SPEED_UNITS_PER_SECOND = 270`, 4.5 units a tick); Pulse builds the ripple at `crates/raceplay/src/load/pulse_psp.rs:45`; QUAKE LIFTS SHIPS dresses Pulse/Pure's road with HD's law at `crates/raceplay/src/load/ripple.rs:327-331` | `crates/raceplay/src/scene/frame/road.rs:40-49` (`Wave::at(wave.progress, wave.direction, wave.age)` from `race.core.sim.world.quake`) into `crates/render/src/ripple.rs:255-300` (`Ripple::update`, every frame) | no | **med** (a 4.5-unit step a tick on a bump up to 12 units high; the front edge judders) | Keep the previous `Wave` (centre, amplitude, half-width) in `RaceView` as the poses are kept; blend by alpha; snap on a wave's start or end. `Ripple::update` already runs per frame, so the cost does not change. 2-4 hours, with a continuity test. View side only. |
 | 5 | Quake road bump, HD, 2048, Omega (uniform) | `crates/raceplay/src/weapons/visuals/quake.rs:165-204` (`advance_quake_visual`, run from `crates/raceplay/src/tick.rs:579-581` under `draws()`), into `view.quake_surface` | `crates/raceplay/src/effects.rs:629-633` (`quake_wave`) into `crates/raceplay/src/scene/frame.rs:522` (`QuakeWave`, per frame). 2048 and Omega take the same path: `crates/2048/src/lib.rs:271`, `crates/omega/src/lib.rs:268` | no | med (the same bump, on HD and the 2048 and Omega road) | Blend the `QuakeWave` fields (`point_a`, `point_b`, `offset`, `up`) between the previous and current tick, snap when either side is off. About two hours. |
 | 6 | Gantry (race start and finish) | `crates/raceplay/src/gantry.rs:855-865` (`race_clock`: the raw tick, through `BoardTracker`) | `crates/raceplay/src/scene/frame.rs:643-646` (`gantry.write(..., clock)`, per frame) | no | med, **unverified**: if the gantry's animation tables move during the countdown, they step | Sample `race_clock` at `tick + alpha` the way `clock_seconds` does (`between_ticks.rs:568-572`). Trace the gantry's animation continuity first (one capture, two alphas). Half a day. |
@@ -133,8 +133,8 @@ estimates, not measured. Size and difficulty: carry, confidence 30 (scout).
 
 ## Open
 
-- Items 1 and 2 are done: the menu draw gets the frame alpha (`MenuStage::draw_alpha`) and each
-  state keeps its previous step. Item 3's four tweens are the same fix and are still open.
+- Items 1-3 are done: the menu draw gets the frame alpha (`MenuStage::draw_alpha`) and each
+  state keeps its previous step or is read part of a step back.
 - The front-end census is partial. Track previews and loading screens were
   not traced; any tween advanced in `MenuStage::tick` steps.
 - Item 6 (the gantry) and item 8 (the flyby term) are not in
@@ -142,10 +142,9 @@ estimates, not measured. Size and difficulty: carry, confidence 30 (scout).
 
 ## Next Steps
 
-1. **Front end item 3** (the menu change tween, the campaign footer ticker, the pure chain,
-   the tournament table): items 1 and 2 landed (`menu_stage::draw_alpha` is the alpha, each
-   state keeps its previous step, a screen change snaps); each of these is one more
-   `previous` field and a blend at its draw. `oag-wire`, sonnet; half a day.
+1. ~~Front end (items 1-3)~~ **Done**: craft turn, flyer swing, page-change tween, footer ticker and the
+   Pure chain's picture draw between steps; the tournament table, the Pure list and description are
+   discrete in the original. Track previews and loading screens were not traced.
 2. **Pulse road bump (item 4)**, then **HD and 2048/Omega (item 5)**, in one lane:
    `oag-wire`, two to four hours.
 3. **Race-start clocks (items 6-8)**: a capture to see whether the gantry and the

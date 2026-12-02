@@ -240,12 +240,36 @@ step, where the stepped draw repeats the frame; the campaign selection's swing b
 over the page each frame, with Omega's own `ship_control` law and no fit) moves 9.9k pixels
 per in-step frame in the same box.
 
-A mouse drag on the craft (`mouse X Y; drag 150 0`) turns it and the blend follows it. The
-extra chain run per in-step frame (Fury menus only) is not timed.
+A mouse drag on the craft (`mouse X Y; drag 150 0`) turns it and the blend follows it.
 
-Still stepped, not yet wired: the menu page-change tween, the campaign footer ticker, the pure
-chain's choice and art, and the tournament table. Every other front-end tween advanced in
-`MenuStage::tick` also steps, the track previews and loading screens untraced.
+The other front-end clocks that move continuously are drawn the same way, each by the part of
+a step the frame is short of the next one (`MenuStage::step_dt`, the last step's seconds):
+
+- **The page-change tween** (`Tween::eased_back`). The step on which the tween finishes is kept
+  as `MenuStage::change_tail` and drawn blended into the arrived page, then dropped on the next
+  step; `change` itself (what a drive's `busy` reads) ends exactly where it did.
+- **The footer ticker** (`MenuStage::drawn_ticker_elapsed`, and the campaign stage's own
+  clock): the text's scroll is one pixel of the PSP's grid a step.
+- **The Pure chain's picture** (`Player::draws(back)`): its half-second fade-in, and the
+  sprite state's own clock. Levels move by at most 10 of 255 a frame inside a step, so the
+  drive test counts any difference over 2 rather than 30.
+
+**Stepped by choice, because the original's value is discrete:** the Tournament table's
+legs/standings toggle (`TournamentResults::tick`, a flip every 3 seconds with nothing between),
+the Pure chain's description (typed a character at a time) and its list window (whole rows:
+`ListWindow::first` is an index even while a drag coasts), a menu row's pulse and the marquee
+(not traced; their steps are a fraction of a pixel or a level).
+
+Tests: `drive_ground_truth::between_steps` (the page change, the footer ticker on Pulse's Ship
+Select, the Pure chain's picture), each red when its blend is dropped.
+
+**Cost of the Fury redraw** (release build, HD Ship Select, a quarter-tick per frame, 80 frames,
+machine load average about 58 so only the order counts): the CPU time of
+`prepare_fury_scene` is a median of 0.32 ms on a frame redrawn over the kept backdrop field
+(mean 0.39 to 0.58 ms with the frames that step the backdrop), against 0.003 ms when the
+frame was left as it was (`again` off), so the redraw adds about 0.3 ms of CPU per extra
+display frame, the copy, the craft's encode and the chain's passes. The GPU time was not
+measured (the machine was loaded).
 
 ## Captures stay byte-identical
 
