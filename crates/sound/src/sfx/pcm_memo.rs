@@ -8,16 +8,46 @@
 //! one `Arc` of its samples.
 //!
 //! The key is the waveform's own bytes and its codec, so an answer is the decode of exactly those
-//! bytes: a bank read twice, or two banks that ship one waveform, share it too.
+//! bytes: a bank read twice, or two banks that ship one waveform, share it too. The hash reads a
+//! few bytes of the waveform ([`Sampled`]); the map still compares every byte before it answers.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::Arc;
+
+/// Hashes a byte string by its length and three 16-byte windows (start, middle, end), so a lookup
+/// costs the same for a 4 KiB waveform and a 4 MiB one. Hashing every byte with the standard
+/// hasher costs a bank load whose waveforms are all distinct (Pure's) 0.1 %.
+#[derive(Default)]
+struct Sampled(u64);
+
+impl Hasher for Sampled {
+    fn write(&mut self, bytes: &[u8]) {
+        const WINDOW: usize = 16;
+        let mut mix = |byte: u8| self.0 = (self.0 ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+        for byte in bytes.len().to_le_bytes() {
+            mix(byte);
+        }
+        let middle = bytes.len().saturating_sub(WINDOW) / 2;
+        for start in [0, middle, bytes.len().saturating_sub(WINDOW)] {
+            for &byte in bytes.iter().skip(start).take(WINDOW) {
+                mix(byte);
+            }
+        }
+    }
+
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
+type Waveforms = HashMap<Box<[u8]>, Arc<Vec<i16>>, BuildHasherDefault<Sampled>>;
 
 #[derive(Default)]
 struct Memo {
-    adpcm: HashMap<Box<[u8]>, Arc<[i16]>>,
-    pcm16: HashMap<Box<[u8]>, Arc<[i16]>>,
+    adpcm: Waveforms,
+    pcm16: Waveforms,
 }
 
 thread_local! {
@@ -50,7 +80,7 @@ pub(super) fn decoded(
     adpcm: bool,
     data: &[u8],
     decode: impl FnOnce(&[u8]) -> Vec<i16>,
-) -> Arc<[i16]> {
+) -> Arc<Vec<i16>> {
     let known = MEMO.with_borrow(|memo| {
         let memo = memo.as_ref()?;
         let map = if adpcm { &memo.adpcm } else { &memo.pcm16 };
@@ -59,7 +89,7 @@ pub(super) fn decoded(
     match known {
         Some(Some(samples)) => samples,
         Some(None) => {
-            let samples: Arc<[i16]> = decode(data).into();
+            let samples = Arc::new(decode(data));
             MEMO.with_borrow_mut(|memo| {
                 if let Some(memo) = memo.as_mut() {
                     let map = if adpcm {
@@ -72,7 +102,7 @@ pub(super) fn decoded(
             });
             samples
         }
-        None => decode(data).into(),
+        None => Arc::new(decode(data)),
     }
 }
 
@@ -100,5 +130,19 @@ mod tests {
         // Closed: every ask decodes.
         decoded(true, &[1, 2], decode);
         assert_eq!(decodes.get(), 3);
+    }
+
+    #[test]
+    fn waveforms_that_differ_only_outside_the_hashed_windows_are_two_waveforms() {
+        let a = vec![0_u8; 256];
+        let mut b = a.clone();
+        b[40] = 1;
+        let (first, second) = scoped(|| {
+            (
+                decoded(true, &a, |d| d.iter().map(|&x| i16::from(x)).collect()),
+                decoded(true, &b, |d| d.iter().map(|&x| i16::from(x)).collect()),
+            )
+        });
+        assert_eq!((first[40], second[40]), (0, 1));
     }
 }

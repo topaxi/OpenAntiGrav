@@ -376,7 +376,7 @@ pub(super) fn guarded(
 struct Decoder {
     /// Stamped on every [`Layer`] built.
     rear: RearPan,
-    pcm: BTreeMap<u32, Arc<[i16]>>,
+    pcm: BTreeMap<u32, Arc<Vec<i16>>>,
     sounds: BTreeMap<(u32, u32), Arc<Sound>>,
 }
 

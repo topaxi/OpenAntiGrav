@@ -84,7 +84,7 @@ pub(super) fn compose_sequence(
         pans.push(pan);
     }
 
-    let mut decoded: BTreeMap<u32, Arc<[i16]>> = BTreeMap::new();
+    let mut decoded: BTreeMap<u32, Arc<Vec<i16>>> = BTreeMap::new();
     for grain in &timeline.grains {
         if let Entry::Vacant(slot) = decoded.entry(grain.sound.offset) {
             slot.insert(decode_waveform(bank, &grain.sound, name)?);
