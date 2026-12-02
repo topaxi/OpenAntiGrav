@@ -125,6 +125,87 @@ constructor blocks `SIGUSR1`/`SIGUSR2` and starts a thread in `sigwait`; on
 `mallinfo2()` to a file, on `SIGUSR2` it calls `malloc_trim(0)` first (a handler
 doing the same can deadlock inside a `malloc`). Send `SIGUSR1` from the poller.
 
+## The mmap threshold (glibc Linux)
+
+**What it is.** glibc serves an allocation of at least the *mmap threshold* with a mapping of
+its own, which goes back to the kernel when it is freed; smaller ones come from the arenas and
+stay resident until a trim. The threshold is dynamic: **freeing a mapped chunk raises it to that
+chunk's size** (up to 32 MiB) and moves the trim threshold to twice that. One large buffer freed
+on a load thread (a decoded archive entry, a texture) therefore sends every later buffer up to
+that size to the arenas, where it fragments the heap and stays in the peak. The read-ahead found
+it: reading Omega's 31 MiB model container on the `race-prefetch` thread raised Omega's peak
+1,525 to 1,825 MiB (`docs/architecture/load-time.md`, "Tenth round").
+
+**The fix.** `crate::heap::pin_mmap_threshold` (called once from `app::main` after logging, before
+any load thread) `mallopt`s `M_MMAP_THRESHOLD` to 4 MiB and `M_TRIM_THRESHOLD` to 8 MiB
+(`MMAP_THRESHOLD`, `TRIM_THRESHOLD` in `crates/game/src/heap.rs`; one `#[allow(unsafe_code)]`
+with its SAFETY comment). Setting an `M_*` option also switches glibc's dynamic adjustment off.
+A user's `MALLOC_MMAP_THRESHOLD_` or a `glibc.malloc.mmap_threshold` in `GLIBC_TUNABLES` wins and
+nothing is set (the trim threshold likewise for `MALLOC_TRIM_THRESHOLD_` /
+`glibc.malloc.trim_threshold`). A no-op on Android (bionic), musl, macOS, Windows and the web.
+`debug` line: `glibc mmap threshold pinned at 4194304 bytes` (or `left to the environment`).
+`a_big_free_does_not_move_the_threshold_once_it_is_pinned` frees a 16 MiB buffer and checks that
+a 5 MiB one is still its own mapping (`mallinfo2().hblkhd`); with the `mallopt` call left out it
+fails.
+
+**The trim threshold has to come with it.** Pinning only the mmap threshold freezes glibc's
+trim threshold at its 128 KiB default, and every heap then shrinks and regrows through the load:
+HD's launch from the menus went from 130,000 to 2,000,000 minor faults (sys time 0.6 to 2.3 s,
+confirm to first frame 2.2 to 4.0 s). Raising the trim threshold to 8 MiB brought it back to
+2.2 s and 210,000 faults.
+
+**Measured.** Debug build (`target/debug`), headless, `--no-audio --seed 7`, a fresh profile per
+run, `perf stat -e instructions:u` and `/usr/bin/time` around `oag-game`, median of 3 interleaved
+runs per cell (5 for the dwell table), load average 5 to 70 (other lanes' gates ran on the
+machine; instructions, peak RSS and fault counts do not depend on it, the times do and the
+dwell table below was taken at load 6 to 20). "race" is `--race --screenshot --ticks 1`; "menu"
+is the `--drive` walk of the Tenth round (Track Select, 2 s dwell on Ship Select, press,
+`until stage=race`; 2048's own front end has no such walk, so race only). Peak RSS in MiB, `base`
+is `main`; the minor faults are the price (kernel work for mappings that used to be reused).
+
+| Title, path | Peak RSS base | pinned 4 MiB | Minor faults base to pinned | Instructions (user) |
+| --- | ---: | ---: | ---: | --- |
+| Omega, menu | 1,519 | **1,411 (-7.1 %)** | 300k to 499k | 244.5 G, 244.4 G |
+| Omega, race | 1,603 | **1,543 (-3.7 %)** | 204k to 374k | 166.7 G, 166.6 G |
+| HD Fury, menu | 1,143 | **1,111 (-2.8 %)** | 134k to 214k | 56.8 G, 56.9 G |
+| HD Fury, race | 763 | 754 (-1.2 %) | 107k to 155k | 34.3 G, 34.3 G |
+| Pulse PS2, menu | 509 | **470 (-7.7 %)** | 79k to 88k | 53.6 G, 53.6 G |
+| Pulse PS2, race | 393 | 377 (-4.1 %) | 56k to 64k | 29.3 G, 29.3 G |
+| Pulse PSP, menu | 330 | 321 (-2.7 %) | 53k to 65k | 22.0 G, 22.0 G |
+| Pulse PSP, race | 272 | 274 (+0.7 %, noise) | 36k to 41k | 13.1 G, 13.1 G |
+| Pure, menu | 337 | 327 (-3.0 %) | 47k to 62k | 22.1 G, 22.1 G |
+| Pure, race | 287 | 291 (+1.4 %, noise) | 39k to 40k | 12.1 G, 12.1 G |
+| 2048, race | 512 | 497 (-2.9 %) | 70k to 108k | 35.5 G, 35.5 G |
+
+The Tenth round measured Omega's menu path at 1,525 on `main` and 1,403 with
+`MALLOC_MMAP_THRESHOLD_=4194304` in the environment; the call reaches 1,411. The user-mode
+instruction counts do not move in any cell (kernel work is not counted by `:u`; the fault and
+sys columns are the cost). Confirm to first frame with a 2 s dwell, base to pinned: Pulse PSP 926
+to 954 ms, Pure 960 to 850, PS2 1,302 to 1,249, HD 2,232 to 2,198, Omega 7,470 to 6,958 ms
+(load 5 to 70: inside the spread everywhere).
+
+**Choosing 4 MiB.** Omega's menu peak at 1 / 4 / 8 MiB (trim twice that): 1,354 / 1,406 / 1,421;
+HD 1,093 / 1,103 / 1,115; PSP 311 / 319 / 338; minor faults on HD's menu path 393k / 213k / 160k
+and on Omega's 662k / 487k / 491k, sys time 0.94 / 0.77 / 0.65 s on HD. 1 MiB cuts the peak most
+and doubles the faults (every 1 to 4 MiB texture buffer becomes a mapping); 8 MiB keeps almost no
+RSS on PSP. 4 MiB keeps most of the cut at about half of 1 MiB's faults.
+
+**With it, the read-ahead takes the model container.** HD's 19 MiB and Omega's 31 MiB container
+is read by the prefetch again (`crates/raceplay/src/load/prefetch.rs`). `--drive` menu path, 2 s
+dwell, median of 5 interleaved runs at load 6 to 20, `main` / pinned without the container /
+pinned with it: Omega peak 1,535 / 1,414 / 1,414 MiB, confirm to first frame 6,688 / 6,786 / 6,572
+ms; HD 1,173 / 1,102 / 1,115 MiB, 2,226 / 2,252 / 2,226 ms; Pulse PSP 330 / 319 / 320 MiB,
+903 / 917 / 908 ms (PSP's `track.vex` is not external, so the container does not apply). The
+container buys 0 to 3 % of the time (inside the spread on HD and PSP), and Omega's peak stays
+below `main`'s instead of rising 300 MiB.
+
+**Reproducing.** The method of the Tenth round (`docs/architecture/load-time.md`) under a
+scratch profile, `/usr/bin/time -f '%M %S %R'` (peak RSS in KiB, sys seconds, minor faults) and
+`perf stat -e instructions:u` around `oag-game`. The unpinned side is a build of `main` (the
+`mallopt` call is the only difference); a user-set `MALLOC_MMAP_THRESHOLD_=4194304
+MALLOC_TRIM_THRESHOLD_=8388608` gives the pinned side on that build. Not measured: the Steam Deck, Windows, macOS (their allocators are
+not glibc's), a release build.
+
 ## A finished race held under its replay (ADR-0099 step 5)
 
 **Verdict: HD/Fury fits on the S21 since the held race sheds its scene.** With
@@ -521,6 +602,9 @@ python3 scripts/memwalk/tables.py <out>/1 <out>/2 <out>/3
   dependencies) and the load peaks at 1.3 to 1.4 GB: the first race is not
   smaller for the fix. About 450 MB of the in-race live heap is gone as soon as
   the race is parked behind the pause menu; what it is has not been attributed.
+- The mmap threshold pin costs 30 to 90 % more minor faults on the load path
+  (user instructions equal, confirm to first frame inside the spread on the
+  desktop); a Steam Deck or Android measurement of the time is open.
 - Windows and macOS were not measured; their allocators return memory
   differently and `release_freed` does nothing there.
 - Not yet checked: the Steam Deck itself, the campaign Time Trial path (the
