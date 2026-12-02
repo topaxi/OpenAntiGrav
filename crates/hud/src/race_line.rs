@@ -8,7 +8,8 @@
 //! `Hud_UpdateRaceLine` (`0x00089fa8`, called from `Hud_Update` when `hud+0x44 & 0x4000`) places
 //! the markers; `docs/ui/hud.md` ("HD's Eliminator race line") has the decompile and the frames.
 //!
-//! - **Marker.** Each craft sits at `bar_x + fraction * bar_width`, `fraction` being its
+//! - **Marker.** Each craft sits at `bar_x + fraction * bar_width` (or, on a bar that stands on
+//!   its end, `bar_y + (1 - fraction) * bar_height`: the lap's end at the top), `fraction` being its
 //!   distance into the lap measured from the grid's start offset, wrapped into `[0, 1)`: a
 //!   craft still behind the line on the grid reads just under 1, so the whole pack starts at
 //!   the bar's right end. The player is `ShipLinePos7` (the red one); the others take
@@ -78,10 +79,18 @@ pub fn sprites(layout: &Layout, line: &RaceLine) -> Vec<Sprite> {
     }
     let bar_rect = layout.sprites[bar].rect;
     let mut drawn: Vec<Sprite> = layout.sprites[bar..markers].to_vec();
+    // A bar taller than it is wide stands on its end (this project's field strip), the lap's
+    // end at its top; HD's runs left to right.
+    let vertical = bar_rect[3] > bar_rect[2];
     let place = |slot: usize, fraction: f32, turned: bool| -> Option<Sprite> {
         let mut marker = layout.sprite(&format!("{MARKER_PREFIX}{slot}"))?.clone();
-        let centre = bar_rect[0] + fraction * bar_rect[2];
-        marker.rect[0] = centre - marker.rect[2] / 2.0;
+        if vertical {
+            let centre = bar_rect[1] + (1.0 - fraction) * bar_rect[3];
+            marker.rect[1] = centre - marker.rect[3] / 2.0;
+        } else {
+            let centre = bar_rect[0] + fraction * bar_rect[2];
+            marker.rect[0] = centre - marker.rect[2] / 2.0;
+        }
         if turned {
             let [u, v, width, height] = marker.uv;
             marker.uv = [u + width, v + height, -width, -height];
@@ -150,6 +159,30 @@ mod tests {
             assert_eq!(turned.rect, upright.rect);
         }
         assert_eq!(upright[..2], turned[..2], "the bar and panels stay");
+    }
+
+    /// The field strip: a bar taller than it is wide places the markers up it, the lap's end at
+    /// the top, and leaves their x where the layout put it.
+    #[test]
+    fn a_vertical_bar_places_markers_up_it() {
+        let atlas = oag_pulse::hud::ATLAS;
+        let xml = format!(
+            r#"<Screen>
+<Image name="EliminatorPositions" x="9" y="56" width="4" height="150" src="{atlas}" U="0" V="0" TxtrWidth="8" TxtrHeight="8"/>
+<Image name="ShipLinePos0" x="11" y="130" width="12" height="12" centred="true" src="{atlas}" U="0" V="0" TxtrWidth="16" TxtrHeight="16"/>
+<Image name="ShipLinePos7" x="11" y="130" width="16" height="16" centred="true" src="{atlas}" U="0" V="0" TxtrWidth="24" TxtrHeight="24"/>
+</Screen>"#
+        );
+        let layout = Layout::from_xml(&xml);
+        let drawn = sprites(&layout, &line());
+        assert_eq!(drawn.len(), 3, "{drawn:?}");
+        let (opponent, player) = (&drawn[1], &drawn[2]);
+        let centre = |sprite: &Sprite| sprite.rect[1] + sprite.rect[3] / 2.0;
+        assert_eq!(centre(opponent), 56.0 + 0.25 * 150.0);
+        assert_eq!(centre(player), 56.0 + 0.5 * 150.0);
+        assert!(centre(opponent) < centre(player), "the leader is higher up");
+        let laid = layout.sprite("ShipLinePos0").unwrap().rect;
+        assert_eq!(opponent.rect[0], laid[0]);
     }
 
     #[test]
