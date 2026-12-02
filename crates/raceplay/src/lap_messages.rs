@@ -172,9 +172,7 @@ impl RaceView {
                 .lap_watch
                 .as_ref()
                 .and_then(|w| w.voice(id))
-                .filter(|cue| {
-                    self.perfect_lap_voice_on || *cue != oag_gameplay::cue::Cue::PerfectLap
-                })
+                .filter(|_| self.lap_voices_on)
             {
                 cues.push(oag_gameplay::cue::CueEvent::new(cue, slot));
             }

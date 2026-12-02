@@ -1207,6 +1207,39 @@ fn the_demo_flag_chains_demos_until_somebody_takes_over() {
     );
 }
 
+/// A demo leaves nothing in the profile: where a race left mid-way (here by a lost device, as
+/// `a_device_lost_mid_race_saves_the_replay_and_ends_without_a_panic` leaves one) writes its
+/// result into the records and a replay, a demo writes neither, and no ghost. Held by two gates
+/// (`result_saved` set at the demo's start, `Session::race_is_unofficial`); dropping both fails it.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_demo_left_mid_way_writes_nothing_to_the_profile() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    let run = drive_args(
+        &image,
+        "demo-writes-nothing",
+        "until stage=race within 3000; expect demo=running; ticks 400; lose-device; ticks 30",
+        None,
+        &[],
+        &["--demo"],
+    );
+    assert!(!run.output.status.success(), "the script must not finish");
+    assert_eq!(text(run.last(), &["demo"]), Some("running"));
+    let scratch = &run.profile;
+    let records =
+        std::fs::read_to_string(scratch.join("config/oag/records.toml")).unwrap_or_default();
+    assert!(
+        !records.contains("[[records]]"),
+        "the demo wrote into the records:\n{records}"
+    );
+    for dir in ["data/oag/replays/auto", "config/oag/ghosts"] {
+        let kept = std::fs::read_dir(scratch.join(dir)).map_or(0, Iterator::count);
+        assert_eq!(kept, 0, "the demo left {kept} file(s) under {dir}");
+    }
+}
+
 /// `--wallpaper`: input is ignored (a pad button, a key, the mouse, a click all leave the demo
 /// running), Escape quits, and the HUD is not drawn.
 #[test]
