@@ -884,6 +884,7 @@ impl Editor {
                 .flatten(),
             laps: None,
             weapons: None,
+            rules: None,
             craft: draft
                 .team
                 .checked_sub(1)

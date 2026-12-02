@@ -1,0 +1,33 @@
+---
+status: wired
+titles: [pulse]
+updated: 2026-12-02
+summary: "Pulse's RULES row plays HD's Eliminator (score, L1 flip, field strip); pace, online and a Pulse measurement are open"
+---
+
+# Pulse's FURY Eliminator: what is left
+
+2026-12-02, lane `pulse-elim-rules`. Landed: the Racebox's `RULES` row (Eliminator only, Pulse only), HD's
+score law, the L1 half turn and no wrong-way kill under FURY, the field strip down the left of the HUD (fallback
+layer), a custom campaign event's `rules` key. Law and wiring: `docs/gameplay/race-modes.md`, "Pulse's FURY rule
+set"; strip: `docs/ui/hud.md`, "The Eliminator field strip".
+
+## Open
+
+- **Pace is HD's, not Pulse's.** `ScorePaceTerms::WITH_REPULSER_AND_SHURIKEN` was tuned for a draw holding the
+  Repulser and Shuriken, which Pulse's roster has; the length of a Pulse FURY race to 200 points has not been
+  compared with HD's (median ten laps at Novice on Vineta K).
+- **Online is PULSE rules only.** `oag_net` carries no rule set; a lobby that wanted FURY would add it to the
+  race-start message and the lobby settings.
+- **The strip has no original.** Ours, chosen: placement (left, clear of the lap panel and the kill column), art
+  and colours. The count labels HD writes at its ends (`ShipsBehind`, `ShipsInFront`) are not drawn.
+- **FURY's target is fixed at 200** on Pulse (HD's Racebox minimum); no `TARGET` row, because nothing of Pulse's
+  ships the slider.
+- **Pure** has a kill Eliminator, no flip and no strip fragment; it was left out (`FuryRules::field_strip`
+  is the hook).
+
+## Next Steps
+
+1. Run a parked-player FURY race on the four Pulse seeds `eliminator_finish_ground_truth` uses and compare the
+   finish time with the kill race's.
+2. Only if the maintainer wants it: the in-game campaign editor's field for `rules` (an elimination cell).
