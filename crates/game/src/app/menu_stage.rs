@@ -88,6 +88,11 @@ pub(crate) struct MenuStage {
     /// clock (advanced by [`Self::tick`]). See `footer::ticker_overlay`.
     pub(crate) ticker: Option<oag_ui_screens::campaign::footer::TickerLayout>,
     pub(crate) ticker_elapsed: f32,
+    /// How far between the last two 60 Hz steps the next draw is, `1.0` being the last step
+    /// exactly: set by the window per frame, and what every capture draws. The pickers' crafts
+    /// and the campaign's cards are blended by it (`docs/rendering/between-ticks.md`, "The
+    /// front end").
+    pub(crate) draw_alpha: f32,
     /// The tint a title's own pause screen draws over the parked race, `None` on every other
     /// menu: the screen authors it and no footer ticker (`oag_title::PauseMenu`).
     pub(crate) pause_scrim: Option<[f32; 4]>,
@@ -369,6 +374,7 @@ impl MenuStage {
             reason = "a tick is milliseconds; f32 holds it exactly"
         )]
         if let Some(Screen::Campaign(campaign)) = screen.as_deref_mut() {
+            campaign.set_draw_alpha(1.0);
             campaign.tick_ticker(dt as f32);
             campaign.tick_cards(dt as f32);
             if let Some(editor) = campaign.editor.as_mut() {
@@ -420,9 +426,9 @@ impl MenuStage {
             .into_iter()
             .flatten()
         {
+            picker.set_draw_alpha(1.0);
             picker.model.tick(dt);
-            picker.tick_craft(aspect, dt);
-            picker.tick_turntable(dt);
+            picker.tick_step(aspect, dt);
             picker.tick_fly_by(dt);
         }
     }
@@ -616,6 +622,11 @@ impl MenuStage {
             .unwrap_or_default();
         if let Some(open) = pickers {
             let picker = &mut open.picker;
+            picker.set_draw_alpha(self.draw_alpha);
+            if let Some(partner) = open.partner.as_deref_mut() {
+                partner.set_draw_alpha(self.draw_alpha);
+            }
+            let picker = &mut open.picker;
             if let Some(sheet) = picker.take_sheet() {
                 self.renderer.set_sprites(&gpu.device, &gpu.queue, sheet);
             }
@@ -696,6 +707,7 @@ impl MenuStage {
                     frame,
                     (viewport.2 as u32, viewport.3 as u32),
                     &mut craft_layer(picker, partner, placing),
+                    self.draw_alpha < 1.0,
                 );
             }
             self.renderer.render_with(
@@ -805,6 +817,7 @@ impl MenuStage {
         // both are plain 2D widget draws off `CellMode_Definition.xml`, the
         // same pass a picker's own body uses without the 3D tail.
         if let Some(Screen::Campaign(campaign)) = screen {
+            campaign.set_draw_alpha(self.draw_alpha);
             // Set by the non-HD arm below, when this frame draws one at
             // all - what the clip lookup after `flatten` searches for.
             // HD/Fury draws no ticker of its own yet, so this stays `None`
@@ -1038,6 +1051,7 @@ impl MenuStage {
                 (viewport, target_size, self.skin.space()),
                 cards.filter(|_| !frozen_race),
                 clip,
+                self.draw_alpha < 1.0,
             );
             return Ok(());
         }

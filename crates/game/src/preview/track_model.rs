@@ -137,6 +137,22 @@ impl Turntable {
         table
     }
 
+    /// The table as drawn `alpha` of the way from `before` (one step earlier) to now, the wrap
+    /// at the law's limit carried across.
+    #[must_use]
+    pub fn between(&self, before: &Self, alpha: f32, law: &oag_title::CircuitTurntable) -> Self {
+        let mut delta = self.angle - before.angle;
+        if delta > law.limit {
+            delta -= 2.0 * law.limit;
+        } else if delta < -law.limit {
+            delta += 2.0 * law.limit;
+        }
+        Self {
+            angle: self.angle - delta * (1.0 - alpha.clamp(0.0, 1.0)),
+            carry: self.carry,
+        }
+    }
+
     /// The angle, radians in `-limit..=limit`: the widget's `RotY`.
     #[must_use]
     pub fn angle(&self) -> f32 {

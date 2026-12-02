@@ -119,6 +119,9 @@ impl Stage<'_> {
             return;
         }
         let pulse = if slot == core.player_slot() {
+            if !self.view.on_a_craft_camera() {
+                return;
+            }
             self.view.zoom.as_mut()
         } else if core.sim.world.person_flown(slot) {
             self.view.viewpoints.zoom[slot].as_mut()
@@ -133,6 +136,19 @@ impl Stage<'_> {
 
 #[cfg(feature = "view")]
 impl RaceView {
+    /// Whether the player's picture is a craft's own view, the chase or the cockpit camera, and
+    /// not a flyby, a station of the spectator director or of the destroy camera. The speed pad's
+    /// zoom (the ring and the field-of-view kick) shows only in a craft's own view
+    /// (`docs/ui/attract-demo.md`, "Speed-pad zoom").
+    pub(super) fn on_a_craft_camera(&self) -> bool {
+        !self.in_intro()
+            && self.destroy_camera_now().is_none()
+            && !self
+                .finish_camera
+                .as_ref()
+                .is_some_and(|director| self.spectates_from_start || director.is_imposed())
+    }
+
     /// One tick of the pulses.
     pub(super) fn advance_zoom(&mut self, core: &SimRace) {
         let dt = core.sim.dt;

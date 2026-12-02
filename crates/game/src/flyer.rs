@@ -380,6 +380,24 @@ pub struct CardSwing {
     rate: Vec<[f32; 2]>,
 }
 
+impl CardSwing {
+    /// The swing as drawn `alpha` of the way from `before` (one 60 Hz step earlier) to now:
+    /// each card's yaw and pivot between the two, `self` itself at `1.0`.
+    #[must_use]
+    pub fn between(&self, before: &Self, alpha: f32) -> Self {
+        let mut drawn = self.clone();
+        if alpha >= 1.0 || before.state.len() != self.state.len() {
+            return drawn;
+        }
+        for (value, then) in drawn.state.iter_mut().zip(&before.state) {
+            for (value, then) in value.iter_mut().zip(then) {
+                *value = then + (*value - then) * alpha;
+            }
+        }
+        drawn
+    }
+}
+
 /// One campaign's card on `Campaign Selection`: the flyer folder it is drawn
 /// from and the `<Flyer>` widget that places it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1011,7 +1029,8 @@ impl Flyers {
 /// `list` is the draws and the backdrop's length; `frame` the viewport, the
 /// target's full size and the grid; `gpu` the device, queue and target format.
 /// `clip` belongs to the un-split list and is handed through only on that
-/// path; a split frame is HD's, which draws no ticker.
+/// path; a split frame is HD's, which draws no ticker. `again` draws the cards into a backdrop
+/// frame already drawn rather than waiting for the next ([`Renderer::prepare_fury_scene`]).
 #[allow(clippy::too_many_arguments)]
 pub fn render_list(
     renderer: &mut Renderer,
@@ -1023,6 +1042,7 @@ pub fn render_list(
     frame: ((f32, f32, f32, f32), (u32, u32), Space),
     cards: Option<(&Flyers, &[Show])>,
     clip: Option<(usize, f32, f32)>,
+    again: bool,
 ) {
     let (device, queue, format) = gpu;
     let ((list, split), (viewport, target_size, space)) = (list, frame);
@@ -1043,6 +1063,7 @@ pub fn render_list(
                 frame,
                 (viewport.2 as u32, viewport.3 as u32),
                 &mut flyers.scene_layer(&shows, space, inset),
+                again,
             );
             true
         }
@@ -1188,6 +1209,44 @@ mod tests {
         assert!(pose.offset[0].abs() < 1e-4, "{pose:?}");
     }
 
+    /// The two campaign cards of `Campaign Selection`, with no card decoded.
+    fn campaign_flyers() -> Flyers {
+        let widgets = [
+            ("FuryCampaignFlyerModel", 0.6, -30.0),
+            ("HDCampaignFlyerModel", -0.6, 30.0),
+        ]
+        .map(|(name, turn, pivot)| FlyerWidget {
+            name: name.to_string(),
+            position: [0.0, -33.3, -70.0],
+            rotation: [0.0, turn],
+            rotation_centre_offset_x: pivot,
+            ortho_scale: Some([0.75; 3]),
+            ..widget()
+        });
+        Flyers {
+            widgets: widgets.into_iter().map(|w| (w.name.clone(), w)).collect(),
+            waiting: RefCell::new(HashMap::new()),
+            cards: RefCell::new(HashMap::new()),
+            placed: HashMap::new(),
+            campaigns: vec![
+                CampaignCard {
+                    flyer: "fury_campaign".to_string(),
+                    widget: "FuryCampaignFlyerModel".to_string(),
+                },
+                CampaignCard {
+                    flyer: "hd_campaign".to_string(),
+                    widget: "HDCampaignFlyerModel".to_string(),
+                },
+            ],
+            campaign_scale: 1.0,
+            grid_pose: GRID_POSE,
+            anisotropy: Anisotropy::default(),
+            card_seconds: SETTLED_SECONDS,
+            report: Vec::new(),
+            builds: std::cell::Cell::new(0),
+        }
+    }
+
     /// The unselected card turns by `RotY` about its pivot, which moves its
     /// centre: `HD`'s (pivot on the right, `RotY` negative) swings back and
     /// toward its pivot, and Fury's mirrors it.
@@ -1223,40 +1282,7 @@ mod tests {
     #[test]
     fn a_change_of_selection_swings_the_cards_in_a_fifth_of_a_second() {
         use oag_ui_screens::campaign::selection::Campaign;
-        let widgets = [
-            ("FuryCampaignFlyerModel", 0.6, -30.0),
-            ("HDCampaignFlyerModel", -0.6, 30.0),
-        ]
-        .map(|(name, turn, pivot)| FlyerWidget {
-            name: name.to_string(),
-            position: [0.0, -33.3, -70.0],
-            rotation: [0.0, turn],
-            rotation_centre_offset_x: pivot,
-            ortho_scale: Some([0.75; 3]),
-            ..widget()
-        });
-        let flyers = Flyers {
-            widgets: widgets.into_iter().map(|w| (w.name.clone(), w)).collect(),
-            waiting: RefCell::new(HashMap::new()),
-            cards: RefCell::new(HashMap::new()),
-            placed: HashMap::new(),
-            campaigns: vec![
-                CampaignCard {
-                    flyer: "fury_campaign".to_string(),
-                    widget: "FuryCampaignFlyerModel".to_string(),
-                },
-                CampaignCard {
-                    flyer: "hd_campaign".to_string(),
-                    widget: "HDCampaignFlyerModel".to_string(),
-                },
-            ],
-            campaign_scale: 1.0,
-            grid_pose: GRID_POSE,
-            anisotropy: Anisotropy::default(),
-            card_seconds: SETTLED_SECONDS,
-            report: Vec::new(),
-            builds: std::cell::Cell::new(0),
-        };
+        let flyers = campaign_flyers();
         let (fury, hd) = (Campaign::new(0), Campaign::new(1));
         let mut swing = flyers.swing_settled(fury);
         let yaw = |swing: &CardSwing| {
@@ -1276,5 +1302,37 @@ mod tests {
         }
         assert!((10..=14).contains(&frames), "{frames} frames");
         assert_eq!(flyers.swing_shows(&swing), flyers.selection_shows(hd));
+    }
+
+    /// The card yaws a frame draws between two steps lie strictly between the two steps' yaws,
+    /// and are the current step's at alpha 1: a display faster than 60 Hz sees the swing move on
+    /// every frame.
+    #[test]
+    fn a_card_swing_is_drawn_between_the_last_two_steps() {
+        use oag_ui_screens::campaign::selection::Campaign;
+        let flyers = campaign_flyers();
+        let mut swing = flyers.swing_settled(Campaign::new(0));
+        let hd = Campaign::new(1);
+        flyers.step_swing(&mut swing, hd, 1.0 / 60.0);
+        let before = swing.clone();
+        flyers.step_swing(&mut swing, hd, 1.0 / 60.0);
+        let yaws = |swing: &CardSwing| {
+            let shows = flyers.swing_shows(swing);
+            [shows[0].pose.yaw, shows[1].pose.yaw]
+        };
+        let (then, now) = (yaws(&before), yaws(&swing));
+        for alpha in [0.25, 0.5, 0.75] {
+            let drawn = yaws(&swing.between(&before, alpha));
+            for card in 0..2 {
+                let (low, high) = (then[card].min(now[card]), then[card].max(now[card]));
+                assert!(high - low > 1e-4, "card {card} moves each step");
+                assert!(
+                    drawn[card] > low && drawn[card] < high,
+                    "alpha {alpha} card {card}: {} outside {low}..{high}",
+                    drawn[card]
+                );
+            }
+        }
+        assert_eq!(yaws(&swing.between(&before, 1.0)), now);
     }
 }

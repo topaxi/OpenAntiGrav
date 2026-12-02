@@ -1888,12 +1888,6 @@ class (`oag_title::Title::wingtip`: HD, 2048, Omega), leaving it on Pulse and Pu
 and the texture off an HD-lineage source (`oag_game::launcher::wingtip_lender`) and lays the ribbon from the
 craft's wing-tip `Ship Collision Fx` locators; with no source, nothing is drawn and the loader report says so.
 
-LOW LATENCY MOTION (GRAPHICS ADVANCED, `graphics.low_latency_motion`, `off`/`on`, default `off`, applies
-live, every title) draws the player's own craft and chase camera past the newest simulation tick instead
-of between the last two ([`between-ticks.md`](../rendering/between-ticks.md), "Drawn past the tick"). It is a
-flat `[graphics]` boolean the window hands to `Race::set_extrapolate_local` every frame and a headless
-capture hands over only for `--draw-alpha` below `1.0`; the simulation, replays and net never see it.
-
 OWN SHIELD (GRAPHICS ADVANCED, `graphics.own_shield`, `off`/`on`, default `off`, restart required) draws our
 own HD/Fury-style shield shell in place of the disc's ([`own-shield.md`](../rendering/own-shield.md)). It reads
 nothing from another disc, so it has no lender: `menu::Definition::drop_unavailable_own_shield` removes the row

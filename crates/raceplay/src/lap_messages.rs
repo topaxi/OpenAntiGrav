@@ -168,7 +168,12 @@ impl RaceView {
             // The voice is queued on the crossing tick, not when the slot gate
             // lets the line show: both originals play it where the bit is read
             // (Pulse `FUN_08829778`, HD's drain), chosen per seat.
-            if let Some(cue) = self.huds[slot].lap_watch.as_ref().and_then(|w| w.voice(id)) {
+            if let Some(cue) = self.huds[slot]
+                .lap_watch
+                .as_ref()
+                .and_then(|w| w.voice(id))
+                .filter(|_| self.lap_voices_on)
+            {
                 cues.push(oag_gameplay::cue::CueEvent::new(cue, slot));
             }
             self.huds[slot].messages.push(id, true);

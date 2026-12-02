@@ -66,6 +66,10 @@ pub struct Rules {
     pub camera_shake: Sourced<bool>,
     /// Whether the race writes statistics to the player's profile.
     pub records_profile: Sourced<bool>,
+    /// Whether the announcer voices a perfect lap or a new lap record. The lap lines' text is the
+    /// HUD's, which a demo hides whole; a record is the player's own profile row and a demo
+    /// compares against it for nobody.
+    pub lap_voices: Sourced<bool>,
 }
 
 impl Rules {
@@ -80,6 +84,7 @@ impl Rules {
         intro: Sourced::measured(false),
         camera_shake: Sourced::measured(false),
         records_profile: Sourced::measured(false),
+        lap_voices: Sourced::chosen(false),
     };
 
     /// `from`'s rules, not re-measured on this title.
@@ -95,6 +100,7 @@ impl Rules {
             intro: Sourced::inherited(false, from),
             camera_shake: Sourced::inherited(false, from),
             records_profile: Sourced::inherited(false, from),
+            lap_voices: Sourced::chosen(false),
         }
     }
 }

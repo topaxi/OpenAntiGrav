@@ -1248,3 +1248,83 @@ fn the_track_grids_ring_and_slide_follow_their_clocks() {
         "three frames into a step the lattice has moved: {moved} pixels"
     );
 }
+
+/// A display faster than 60 Hz: `frames 0.25` makes each frame a quarter of a tick, so three
+/// shots in a row land inside one 60 Hz step of the live Ship Select, the craft turning under
+/// the right stick. The craft's frame differs between each pair (the turn is drawn between the
+/// steps, over the backdrop's kept field), and the rest of the picture does not move more than
+/// the bloom reading the moved craft (the backdrop's feedback and the chain's adaptation step
+/// once per backdrop frame, not once per display frame). Dropping the session's draw alpha, the
+/// picker's blend or the Fury scene's redraw leaves the three shots identical.
+#[test]
+#[ignore = "needs hdfury-ps3-eu-dec.iso under data/images and a GPU adapter"]
+fn the_live_craft_turns_between_the_60_hz_steps() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let dir = oag_testdata::scratch::dir("hd-ship-between-steps");
+    std::fs::create_dir_all(dir.join("mods")).expect("a scratch directory");
+    let shot = |index: usize| dir.join(format!("between{index}.png"));
+    let script = format!(
+        "boot; select racebox; press cross; until page=race; select launch_race; \
+         press cross; until screen=picker; press cross; until screen.id=ship-select; \
+         until opening_reads=landed; ticks 200; rstick 1 0 20; frames 0.25; \
+         screenshot {}; screenshot {}; screenshot {}; quit",
+        shot(0).display(),
+        shot(1).display(),
+        shot(2).display(),
+    );
+    let status = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
+        .arg(&image)
+        .args([
+            "--no-audio",
+            "--no-soundtrack",
+            "--no-effects",
+            "--no-intro",
+            "--drive",
+            &script,
+        ])
+        .env("XDG_CONFIG_HOME", dir.join("config"))
+        .env("XDG_STATE_HOME", dir.join("state"))
+        .env("XDG_DATA_HOME", dir.join("data"))
+        .env("OAG_MODS", dir.join("mods"))
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("DISPLAY")
+        .status()
+        .expect("running oag-game");
+    assert!(status.success(), "oag-game --drive");
+    let read = |index: usize| {
+        oag_texture::replacer::decode_png(&std::fs::read(shot(index)).expect("a screenshot"))
+            .expect("a PNG")
+    };
+    let frames = [read(0), read(1), read(2)];
+    // `SHIP MODEL`'s frame, 740..1660 by 200..740 of the 1920 by 1080 grid.
+    let scale = frames[0].width as f32 / 1920.0;
+    let craft = [740.0, 200.0, 1660.0, 740.0].map(|edge| (edge * scale) as u32);
+    for pair in frames.windows(2) {
+        let moved = differing(&pair[0], &pair[1], craft);
+        assert!(
+            moved > 3000,
+            "the craft turns inside a step: {moved} pixels"
+        );
+        let (width, height) = (pair[0].width, pair[0].height);
+        let mut elsewhere = 0u32;
+        for y in 0..height {
+            for x in 0..width {
+                if x >= craft[0] && x < craft[2] && y >= craft[1] && y < craft[3] {
+                    continue;
+                }
+                let at = ((y * width + x) * 4) as usize;
+                let worst = (0..3)
+                    .map(|c| pair[0].rgba[at + c].abs_diff(pair[1].rgba[at + c]))
+                    .max()
+                    .unwrap_or(0);
+                elsewhere = elsewhere.max(u32::from(worst));
+            }
+        }
+        assert!(
+            elsewhere <= 4,
+            "the page outside the craft's frame moved {elsewhere} of 255 inside a step"
+        );
+    }
+}

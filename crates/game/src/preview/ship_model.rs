@@ -319,6 +319,52 @@ impl ShipPlayer {
             .as_ref()
             .map_or_else(Craft::default, |law| self.control.pose().of(law))
     }
+
+    /// The craft and the framing as drawn `alpha` of the way from `before` (this player one step
+    /// earlier) to now, for a display that draws between the screen's 60 Hz steps. `alpha` 1 is
+    /// now exactly; the turn is carried across the law's wrap rather than back through it.
+    #[must_use]
+    pub fn between(&self, before: &Self, alpha: f32) -> (Craft, Option<Framing>) {
+        let (now, then) = (self.craft(), before.craft());
+        if alpha >= 1.0 {
+            return (now, self.framing());
+        }
+        let wrap = self.law.as_ref().map(|law| law.wrap);
+        let mut turn = now.turn;
+        for axis in 0..2 {
+            let mut delta = now.turn[axis] - then.turn[axis];
+            if let Some(wrap) = wrap {
+                if delta > wrap {
+                    delta -= 2.0 * wrap;
+                } else if delta < -wrap {
+                    delta += 2.0 * wrap;
+                }
+            }
+            turn[axis] = now.turn[axis] - delta * (1.0 - alpha);
+        }
+        let craft = Craft {
+            turn,
+            pan: lerp2(then.pan, now.pan, alpha),
+            fov_delta: lerp(then.fov_delta, now.fov_delta, alpha),
+            push: lerp(then.push, now.push, alpha),
+        };
+        let framing = self.framing().map(|now| match before.framing() {
+            Some(then) => Framing {
+                depth: lerp(then.depth, now.depth, alpha),
+                slide: lerp2(then.slide, now.slide, alpha),
+            },
+            None => now,
+        });
+        (craft, framing)
+    }
+}
+
+fn lerp(from: f32, to: f32, alpha: f32) -> f32 {
+    from + (to - from) * alpha
+}
+
+fn lerp2(from: [f32; 2], to: [f32; 2], alpha: f32) -> [f32; 2] {
+    [lerp(from[0], to[0], alpha), lerp(from[1], to[1], alpha)]
 }
 
 /// The fore and aft extent of the fit's box: the mode's box where the screen

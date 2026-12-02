@@ -467,6 +467,9 @@ impl Driver {
                     self.frame(None)?;
                 }
             }
+            Step::Frames(fraction) => {
+                self.session.dev.lockstep_fraction = (*fraction < 1.0).then_some(*fraction);
+            }
             Step::Screenshot(path) => self.screenshot(path)?,
             Step::Drop(path) => {
                 self.session.file_dropped(path);
