@@ -34,7 +34,7 @@ nothing left in the profile is a loop it would pay for.
   presenting GPU. The Deck's headless loads are measured (HD 15.2 to 3.5 s,
   `load-time.md`); its windowed loading screen is not.
 
-- **A Pulse PSP race launch after the Seventh round** (`load-time.md`, 9.06 G user
+- **A Pulse PSP race launch after the Eighth round** (`load-time.md`, 9.06 G user
   instructions): pipeline creation 41 % (the declined `wgpu-hal` stage cache), CHD LZMA
   20 %, the soundtrack threads' first opens 17 %. Two small cuts are unmeasured: the race
   disc's CHD map decoded twice (main thread by absolute path, `music-survey` by a relative

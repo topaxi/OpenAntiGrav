@@ -952,7 +952,7 @@ totals, same build and machine: Pulse PS2 1,017 ms, Pure 765 ms, HD Fury 2,293 m
 headless path the phases are contiguous, so that share is a property of the
 method there, and the menu path's 99.6 % is the measured one.
 
-### Seventh round (2026-12-02): a Pulse PSP race launch builds fewer pipelines, 13 % fewer instructions
+### Eighth round (2026-12-02): a Pulse PSP race launch builds fewer pipelines, 13 % fewer instructions
 
 **Question.** Cut at least 10 % of the user instructions of a Pulse PSP race launch
 (`--race --screenshot --ticks 1`, `pulse-psp-eu.chd`, `04_Track`), the screenshot unchanged
