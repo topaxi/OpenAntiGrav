@@ -341,6 +341,8 @@ fn hd_2048_and_omega_list_the_trail_hit_burst_for_the_far_bar_draw_and_hd_its_pl
             n::BOMB_RAYS_EFFECT,
             n::ROCKET_FLARE_EFFECT,
             n::TRACK_BLAST_EFFECT,
+            n::DAMAGE_MODERATE_EFFECT,
+            n::DAMAGE_CRITICAL_EFFECT,
         ]
     );
     // The head's and the wind-up's sprite templates play, and the Rocket's two blasts' (the
@@ -539,6 +541,66 @@ fn the_collision_spark_streaks_load_as_sprite_bars_where_the_title_lists_them() 
             .all(|(_, draw, _)| *draw == StreakDraw::Procedural),
         "without the lists the streaks are the procedural profile, which samples no sprite"
     );
+}
+
+/// `WO_DAMAGE_MODERATE`'s `sparks` and `WO_DAMAGE_CRITICAL`'s one emitter are class 6. HD lists both
+/// for the bar draw and the critical effect for its sprite, so the white block of the procedural
+/// profile at the nozzle is a sprite quad; without the lists every streak is the procedural strip
+/// (`docs/formats/pob.md`, "The HD hit fire").
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn the_damage_state_streaks_load_as_sprite_bars_where_the_title_lists_them() {
+    use oag_fx::psys::streak::StreakDraw;
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let mut archives = oag_hd::open(&image.display().to_string()).expect("HD opens");
+    let title: &Title = oag_hd::TITLE;
+    let dir = title.race.effect_dir_for("track");
+    let mut load = |name: &'static str, effects: &oag_title::Effects| {
+        crate::assets::listed_particle_effect(
+            &mut archives,
+            dir,
+            effects,
+            name,
+            false,
+            title.effects.colour_walk,
+            title.effects,
+        )
+        .expect("the effect loads")
+        .0
+    };
+    let streaks = |effect: &oag_fx::psys::Effect| -> Vec<(StreakDraw, bool)> {
+        effect
+            .emitters
+            .iter()
+            .filter(|e| e.render != oag_fx::psys::Render::Billboard)
+            .map(|e| (e.streak, e.sprite.is_some()))
+            .collect()
+    };
+    let mut bare = *title.effects;
+    bare.far_bars = &[];
+    bare.capped_bars = &[];
+    bare.sprites = &[];
+    for name in [
+        oag_title::engine_effects::DAMAGE_MODERATE_EFFECT,
+        oag_title::engine_effects::DAMAGE_CRITICAL_EFFECT,
+    ] {
+        let listed = streaks(&load(name, title.effects));
+        assert!(!listed.is_empty(), "{name} holds a streak emitter");
+        assert!(
+            listed
+                .iter()
+                .all(|(draw, sprite)| matches!(draw, StreakDraw::FarBar { .. }) && *sprite),
+            "{name}: {listed:?}"
+        );
+        assert!(
+            streaks(&load(name, &bare))
+                .iter()
+                .all(|(draw, sprite)| *draw == StreakDraw::Procedural && !*sprite),
+            "{name}: without the lists the streaks are the procedural profile"
+        );
+    }
 }
 
 /// The EMP's `SPARKS` author no speed and move only by their noise force (modifier type
