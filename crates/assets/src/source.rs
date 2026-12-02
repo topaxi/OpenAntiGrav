@@ -821,9 +821,7 @@ impl Archives {
 
     /// `name` out of [`crate::kept_reads`], for a load's read of an archive entry (not a layer's).
     fn kept(&self, name: &str, holder: Option<Held>) -> Option<Vec<u8>> {
-        if self.read_memo.is_none() {
-            return None;
-        }
+        self.read_memo.as_ref()?;
         crate::kept_reads::get(self.ahead_archive(holder)?, name)
     }
 
