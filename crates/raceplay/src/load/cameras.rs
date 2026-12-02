@@ -6,6 +6,7 @@
 //! the lines describing them, and nothing else in the loader touches it.
 
 use super::*;
+use oag_render::camera::backward::BackwardParams;
 
 /// The far chase rig, the close one, and the cockpit, with their report lines.
 #[allow(clippy::too_many_arguments)]
@@ -18,7 +19,7 @@ pub(super) fn resolve(
     team: &str,
     zone_file_read: bool,
     report: &mut Vec<String>,
-) -> (ChaseParams, ChaseParams, InternalParams) {
+) -> (ChaseParams, ChaseParams, InternalParams, BackwardParams) {
     let far = stats.external_camera_far;
     let chase = crate::camera::chase_params_for(far, title, options.mode);
     // The other two views the player can cycle to, read from the same document
@@ -33,6 +34,13 @@ pub(super) fn resolve(
         height: stats.internal_camera.height,
         length: stats.internal_camera.length,
         pitch: stats.internal_camera.pitch,
+    };
+    // `height` is parsed and not read: the rig rises by a literal instead
+    // (`oag_render::camera::backward::EYE_RISE`).
+    let backward = BackwardParams {
+        fov: stats.backward_camera.fov,
+        length: stats.backward_camera.length,
+        pitch: stats.backward_camera.pitch,
     };
     report.push(format!(
         "{stats_name}: team {:?}, {:?} class, mass {}, ride_height {}",
@@ -71,5 +79,16 @@ pub(super) fn resolve(
         oag_render::camera::internal::AIM_DISTANCE,
     ));
 
-    (chase, chase_close, internal)
+    report.push(format!(
+        "<BackwardCamera> (look back): fov {}, eye {} back and {} up, pitch {} over {} units; \
+         the authored height {} is not read",
+        backward.fov,
+        backward.length,
+        oag_render::camera::backward::EYE_RISE,
+        backward.pitch,
+        oag_render::camera::internal::AIM_DISTANCE,
+        stats.backward_camera.height,
+    ));
+
+    (chase, chase_close, internal, backward)
 }

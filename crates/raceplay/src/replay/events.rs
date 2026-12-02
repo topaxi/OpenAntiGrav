@@ -33,18 +33,30 @@ pub enum ApplyError {
     },
 }
 
-/// The weapons a `give` event can name, by the index it stores: [`Weapon::ALL`] in order, then
-/// the pickup a simulation mod owns, which `--give extension` can hand out (inert without
-/// such a mod).
-const STORED_WEAPONS: [Weapon; 15] = {
-    let mut stored = [Weapon::Extension(ModKind::FIRST); 15];
-    let mut at = 0;
-    while at < Weapon::ALL.len() {
-        stored[at] = Weapon::ALL[at];
-        at += 1;
+/// A weapon's stored index in a `give` event: [`Weapon::ALL`] in order, then one index per mod
+/// pickup kind, so a mod's kind `k` is `MOD_BASE + k` and index 14 stays the first kind.
+const MOD_BASE: usize = Weapon::ALL.len();
+
+/// The weapon a `give` event's index names, if it names one.
+fn stored_weapon(index: usize) -> Option<Weapon> {
+    match index.checked_sub(MOD_BASE) {
+        None => Weapon::ALL.get(index).copied(),
+        Some(kind) => ModKind::new(kind).map(Weapon::Extension),
     }
-    stored
-};
+}
+
+#[cfg(feature = "view")]
+/// The index a `give` event stores `weapon` by; the inverse of [`stored_weapon`].
+fn stored_index(weapon: Weapon) -> u32 {
+    let at = match weapon {
+        Weapon::Extension(kind) => MOD_BASE + kind.index(),
+        other => Weapon::ALL
+            .iter()
+            .position(|candidate| *candidate == other)
+            .expect("every built-in weapon is in Weapon::ALL"),
+    };
+    u32::try_from(at).expect("an index of a few dozen fits")
+}
 
 impl Race {
     #[cfg(feature = "view")]
@@ -66,7 +78,7 @@ impl Race {
         if !self.core.sim.write_weapon(slot, weapon) {
             return false;
         }
-        self.record_event(slot, Kind::Give, ordinal(&STORED_WEAPONS, weapon));
+        self.record_event(slot, Kind::Give, stored_index(weapon));
         true
     }
 
@@ -197,9 +209,9 @@ impl RaceSim {
             Some(Kind::Give) => {
                 let weapon = usize::try_from(event.value)
                     .ok()
-                    .and_then(|at| STORED_WEAPONS.get(at))
+                    .and_then(stored_weapon)
                     .ok_or(bad)?;
-                self.write_weapon(seat, *weapon);
+                self.write_weapon(seat, weapon);
             }
             Some(Kind::Controller) => {
                 let controller = match event.value {
@@ -264,16 +276,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_weapon_a_session_can_give_has_an_index_and_the_pool_keeps_its_place() {
-        assert_eq!(STORED_WEAPONS[..Weapon::ALL.len()], Weapon::ALL);
+    fn index_14_still_names_the_first_mod_kind_and_the_pool_keeps_its_place() {
+        assert_eq!(stored_weapon(0), Some(Weapon::Rocket));
         assert_eq!(
-            STORED_WEAPONS[Weapon::ALL.len()],
-            Weapon::Extension(ModKind::FIRST)
+            stored_weapon(Weapon::ALL.len() - 1),
+            Weapon::ALL.last().copied()
         );
-        assert_eq!(
-            ordinal(&STORED_WEAPONS, Weapon::Extension(ModKind::FIRST)),
-            14
-        );
-        assert_eq!(ordinal(&STORED_WEAPONS, Weapon::Rocket), 0);
+        assert_eq!(stored_weapon(14), Some(Weapon::Extension(ModKind::FIRST)));
+        assert_eq!(stored_weapon(14 + ModKind::MAX), None);
+    }
+
+    #[cfg(feature = "view")]
+    #[test]
+    fn every_weapon_a_give_can_name_round_trips_through_its_index() {
+        for weapon in Weapon::ALL {
+            assert_eq!(stored_weapon(stored_index(weapon) as usize), Some(weapon));
+        }
+        assert_eq!(stored_index(Weapon::Rocket), 0);
+        assert_eq!(stored_index(Weapon::Extension(ModKind::FIRST)), 14);
+        for k in 0..ModKind::MAX {
+            let weapon = Weapon::Extension(ModKind::new(k).unwrap());
+            assert_eq!(stored_weapon(stored_index(weapon) as usize), Some(weapon));
+        }
     }
 }

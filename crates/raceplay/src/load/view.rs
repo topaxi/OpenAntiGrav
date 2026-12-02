@@ -81,7 +81,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     let airbrake_graphics = oag_gameplay::airbrake_graphics_for(&stats);
 
     seams.mark(Seam::Cameras, &report);
-    let (chase, chase_close, internal) = cameras::resolve(
+    let (chase, chase_close, internal, backward) = cameras::resolve(
         title,
         &stats,
         &stats_name,
@@ -994,6 +994,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         airbrake_graphics,
         chase_close,
         internal,
+        backward,
         nozzles: liveries.iter().map(|livery| livery.nozzle).collect(),
         nozzle_axes: liveries.iter().map(|livery| livery.nozzle_axis).collect(),
         engine_lights: engine_light::per_slot(&liveries, title, &track),
@@ -1026,6 +1027,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             .hud_waits_for_go
             .value
             .contains(&options.mode.name()),
+        look_back_hides_hud: title.race.look_back_hides_hud.value,
         hull_shake: title.race.hull_shake.map(|shake| shake.value),
         hull_draw_factor: crate::camera::hull_draw_factor(title, options.mode),
         now_playing,

@@ -376,6 +376,7 @@ const DEFAULTS: RaceDefaults = RaceDefaults {
     zone_announcer: None,
     eliminator_skin: None,
     countdown_voice: None,
+    look_back_hides_hud: crate::pre_race::Sourced::chosen(true),
     hud_waits_for_go: crate::pre_race::Sourced::chosen(&[]),
     launch_hover: None,
     hover_rig: None,
