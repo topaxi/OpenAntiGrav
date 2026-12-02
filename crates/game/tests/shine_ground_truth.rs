@@ -218,3 +218,69 @@ fn the_circuits_extra_pass_changes_the_grid_frame() {
     std::fs::remove_dir_all(&scratch).ok();
     assert_ne!(with, without, "the circuit's extra pass drew nothing");
 }
+
+fn ship_select_frame(
+    image: &std::path::Path,
+    scratch: &std::path::Path,
+    name: &str,
+    flag: &[&str],
+) -> Vec<u8> {
+    let out = scratch.join(format!("{name}.png"));
+    let status = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
+        .arg(image)
+        .args([
+            "--menu-page",
+            "ship-select",
+            "--no-audio",
+            "--size",
+            "480x272",
+        ])
+        .args(["--render-scale", "100", "--msaa", "off"])
+        .args(["--screen-filter", "off", "--anisotropy", "off"])
+        .args(["--motion-blur", "off", "--no-hull-shake"])
+        .args([
+            "--menu-picker-seconds",
+            "20.403",
+            "--menu-model-seconds",
+            "0.082",
+        ])
+        .args(flag)
+        .arg("--screenshot")
+        .arg(&out)
+        .env("XDG_CONFIG_HOME", scratch.join("config"))
+        .env("XDG_DATA_HOME", scratch.join("data"))
+        .env("XDG_STATE_HOME", scratch.join("state"))
+        .status()
+        .expect("running oag-game");
+    assert!(status.success(), "oag-game {name}");
+    std::fs::read(&out).expect("reading the screenshot")
+}
+
+/// The PSP's Ship Select draws the hull's extra pass, as the recorded GE list of the screen
+/// does (six `TEXMAPMODE` 2 PRIMs): the page differs with and without it. Dropping the pass
+/// from the draw, the build or the rule leaves the two equal.
+#[test]
+#[ignore = "needs data/images/pulse-psp-usa.chd and a GPU adapter"]
+fn the_psps_ship_select_draws_the_extra_pass() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-usa.chd") else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir("shine-menu-psp");
+    let with = ship_select_frame(&image, &scratch, "with", &[]);
+    let without = ship_select_frame(&image, &scratch, "without", &["--no-hull-shine"]);
+    assert_ne!(with, without, "the menu's extra pass drew nothing");
+}
+
+/// The PS2's Ship Select does not: its screen is unrecorded and a PCSX2 frame of it carries no
+/// gloss, so the PSP's measured pass is not carried over to it.
+#[test]
+#[ignore = "needs data/images/pulse-ps2-eu.chd and a GPU adapter"]
+fn the_ps2s_ship_select_draws_no_extra_pass() {
+    let Some(image) = oag_testdata::image("data/images/pulse-ps2-eu.chd") else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir("shine-menu-ps2");
+    let with = ship_select_frame(&image, &scratch, "with", &[]);
+    let without = ship_select_frame(&image, &scratch, "without", &["--no-hull-shine"]);
+    assert_eq!(with, without, "the PS2's menu drew the extra pass");
+}

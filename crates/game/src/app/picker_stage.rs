@@ -977,6 +977,9 @@ pub(crate) struct PreviewData {
     /// The craft is drawn into the Fury backdrop's scene ([`Previews::fury_scene`]), so it is
     /// built for that layer's format.
     in_scene: bool,
+    /// The craft's model authors an extra pass the title draws on a hull
+    /// ([`Preview::with_hull_shine`]).
+    hull_shine: bool,
 }
 
 /// The disc half of [`build_preview`].
@@ -1082,12 +1085,20 @@ pub(crate) fn read_preview(
         }
         None => None,
     };
+    let hull_shine = matches!(source, PreviewSource::Ship { .. })
+        && previews.title.is_some_and(|title| {
+            title
+                .looks
+                .menu_hull_shine
+                .applies(archives.layout.platform)
+        });
     Ok(PreviewData {
         name,
         model,
         ramp,
         light,
         in_scene,
+        hull_shine,
     })
 }
 
@@ -1103,6 +1114,7 @@ pub(crate) fn finish_preview(
         ramp,
         light,
         in_scene,
+        hull_shine,
     } = data;
     let format = if in_scene {
         crate::render::SCENE_LAYER_FORMAT
@@ -1111,13 +1123,18 @@ pub(crate) fn finish_preview(
     };
     let preview = pipelines
         .build(|| {
-            Preview::new(
+            let preview = Preview::new(
                 target.device,
                 target.queue,
                 format,
                 target.anisotropy,
                 model,
-            )
+            )?;
+            if hull_shine {
+                preview.with_hull_shine(target.device, target.queue, format, target.anisotropy)
+            } else {
+                Ok(preview)
+            }
         })
         .with_context(|| format!("building the preview for {name}"))?;
     let preview = match light {
