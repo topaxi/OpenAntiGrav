@@ -434,28 +434,7 @@ pub fn write(
     flaps: [f32; 2],
     colour: [f32; 3],
 ) {
-    write_with(
-        model,
-        out,
-        ship,
-        flaps,
-        colour,
-        [texgen::ENV_BASIS_0, texgen::ENV_BASIS_1],
-    );
-}
-
-/// [`write`] under another light pair `basis` (`u` then `v`), which is what a menu's pass takes:
-/// there the pair is the camera's own axes and not the race's fixed one
-/// (`docs/ui/selection-screens.md`, "The craft's glass and gloss").
-pub fn write_with(
-    model: &Model,
-    out: &mut Vec<GpuVertex>,
-    ship: Mat4,
-    flaps: [f32; 2],
-    colour: [f32; 3],
-    basis: [Vec3; 2],
-) {
-    let [light0, light1] = basis;
+    let [light0, light1] = [texgen::ENV_BASIS_0, texgen::ENV_BASIS_1];
     texgen::environment_map(&model.vertices, out, ship, light0, light1);
     let mut moved = Vec::new();
     let mut mapped = Vec::new();

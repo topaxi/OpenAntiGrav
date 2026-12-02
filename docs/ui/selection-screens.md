@@ -447,7 +447,7 @@ Select, came out false for the glass batch and true for the gloss over it.** Evi
 
 **Wired** (`oag_game::preview::hull_shine`, reached through `Preview::with_hull_shine` from
 `capture::preview_pass::build` and `picker_stage::finish_preview`): `oag_mesh::mesh::shine_pass::build`
-picks the batches and `oag_render::shine::write_with` generates the coordinates, drawn in the
+picks the batches and `hull_shine::coordinates` generates the coordinates, drawn in the
 hull's own render pass after it so the depth test is against the hull's. Two things differ
 from the race and are read off the same list: the pass's light pair is **the camera's own
 axes**, light 0 `(1, 0, 0)` and light 1 `(0, 1, 0)` under an identity view matrix (the race's
@@ -460,13 +460,8 @@ Measured against the pair after (blurred RMSE, sigma 2, whole craft box `x 60..2
 2.28 before, 1.99 after; mean (22.7, 31.2, 37.5) against the original's (22.6, 31.0, 37.2).
 The canopy box: 8.68 before, 8.41 after. Small, and it is not the whole gloss:
 
-- **The original's white glints are not reproduced** (a short bright line along the left inner
-  wing's upper edge and a few specks). The six PRIMs also carry `TEXOFFSET` v = -0.2028 (the
-  race's carry none). Tried, and not wired: that offset added to the generated coordinates
-  washes the craft out (box mean 35.1, 44.4, 50.8 against 22.6, 31.0, 37.2); +0.2028 changes
-  nothing; the normals scaled by the world matrix's 36.96 (no renormalise) read worse (3.34
-  against 1.94 mean absolute difference). Open: which of the GE's texture-offset or
-  wrap rules the original's glints come from (still open).
+- **The original's white glints are explained, not reproduced**: see "The glints ride the sway"
+  and "Where the glints come from" below. The six PRIMs' `TEXOFFSET` v = -0.2028 plays no part.
 - **The PS2 does not draw it.** The one PCSX2 frame of the PS2's screen
   (`pulse-ps2/menu-team`, a hardware GS capture, not a software pair) carries no gloss and
   ours with the pass drew a long white streak along the wing the original lacks; the PS2's
@@ -479,6 +474,71 @@ Other titles: HD, Omega and 2048 author no `0x2000` batch on their craft, so
 `shine_pass::build` returns `None` there and the rule is unread (checked, differs).
 Tests: `shine_ground_truth::the_psps_ship_select_draws_the_extra_pass` and
 `the_ps2s_ship_select_draws_no_extra_pass`.
+
+#### The glints ride the sway (2026-12-02, `ship-glints`)
+
+**The pass's normals are turned by the PRIM's whole world matrix, the `<Mode3D>` placement times
+the hull's `Anim Transform` sway node, and renormalised; the generated coordinates take no
+`TEXSCALE` or `TEXOFFSET`.** Confidence 90. Evidence, the same `Team Selection` GE list
+(PPSSPP v1.20.4, Assegai):
+
+- The six mode-2 PRIMs' world matrices are `placed * sway(t)` with `t` = 1.365 s of the
+  5.983 s loop: every entry of the normalised 3x3 within 0.0002 of ours, the translation
+  `(0, 0.44, -14.814)` exact, uniform scale 36.964. Every vertex of the six batches rides the
+  sway node (`xform` 1); the airbrakes' two PRIMs carry their own worlds under it.
+- Under that matrix, PPSSPP's rule (`GPU/Software/TransformUnit.cpp` and `Lighting.cpp` at
+  `v1.20.4`: the world normal `Norm3ByMatrix43(normal, worldMatrix)` normalised,
+  `(1 + dot(normalize(lpos), n)) / 2` per light, the light position read raw whatever the
+  light's type, and no UV scale or offset in this mode) gives the dump's own vertices
+  coordinates that ours match within 0.0001 on all 352 vertices (normals matched by position,
+  then direction, dot 1.0). With the placement alone, as the pass was wired before, they are off
+  by up to 0.127 (8 texels) and 0.08 to 0.12 on average.
+- `TEXOFFSET` v = -0.2028 and `TEXSCALE` 1.0 are in force on the PRIMs and unused by the
+  reference renderer in this mode; the texture is `envtest4bit` (CLUT4, swizzled, 16 greys
+  ending `0xe8`, repeat, linear), `TEXFUNC` `0x100` (modulate, RGBA, no doubling), and the
+  vertex colours are the hull file's own (per-vertex agreement 0.99 to 1.0 with ours).
+
+Wired: `hull_shine::coordinates`, which `HullShine::write` calls with the hull's nodes at the
+preview clock. Tests: `preview::hull_shine::tests` (a node's quarter turn moves `u`/`v`; the
+node turns inside the placement; slot 0 is placed alone). Against the pair, flags as the
+`pulse-psp/menu-team` pair (blurred RMSE, sigma 2): whole craft `x 60..220, y 70..200` 1.99 to
+1.92, canopy `x 92..110, y 89..107` 8.41 to 8.19, the glint line's box `x 93..107, y 115..125`
+7.45 to 7.06.
+
+#### Where the glints come from (2026-12-02, `ship-glints`)
+
+**The white line along the left inner wing's upper edge is a depth-precision effect of the
+original's draw order, not a texture or coordinate rule.** The line's pixels in the pair are
+exactly 255, one per step of a one-pixel diagonal: a saturated double add. The state, read off
+the same GE list (confidence 90, a direct read):
+
+| PRIMs | What | Blend | Depth |
+| --- | --- | --- | --- |
+| 64..68 | the extra pass, `TEXMAPMODE` 2 | `FIXA` white, `FIXB` black: replaces | function 6 (greater), writes |
+| 69..73 | the hull's other batches | off | function 6, writes |
+| 74..78 | the five `0x2000` batches' ordinary pass | `FIXA` and `FIXB` white: `src + dst` | function 2 (**equal**), no write |
+| 80, 81 | the canopy's extra pass, then its glass | additive | function 6, no write |
+
+and the craft's viewport depth is `zscale -240`, `zcenter 65241`, `minz 65001`, `maxz 65481`:
+**the whole craft lands in 480 of the 65,536 depth steps.** Where two of the five batches meet
+at the same quantised depth, one batch's ordinary pass passes `EQUAL` on a pixel another's
+extra pass wrote, and adds its texture on top: the pixel saturates.
+
+An offline replay of PRIMs 63..80 from the dump (vertices re-posed to the pair's sway, 0.082 s,
+by `placed * sway(0.082) * (placed * sway(1.365))^-1`; strips rasterised at pixel centres; the
+depth `zscale * z/w + zcenter` truncated to an integer and tested with each PRIM's function)
+marks a double add on 6 of the pair's 8 saturated pixels in the craft box and within one pixel
+of all 8 (rounding the depth instead: 5 exact, 8 within one pixel). The control, the same
+replay with the depth range 100 times finer, marks one pixel in the box and none of the 8.
+Confidence in the mechanism 80. The exact pixel set depends on how the depth is interpolated
+(truncation and rounding already differ), and the replay over-predicts away from the line: on
+the 49 other pixels it marks, the pair is not brighter than ours (mean difference -11, median 0,
+against -1.5 on unmarked hull pixels), so the replay is not yet a model to paint from.
+
+Not wired. Reproducing it means drawing the Pulse PSP craft in the original's order with its
+depth quantised to the 480 steps (the extra pass replacing and writing depth, the other batches
+strictly greater, the five batches' ordinary pass added at equal depth), which this build's
+hull pass does in one opaque draw.
 
 ### The player's turn of the craft on Pulse (2026-12-02, `ship-select`)
 
