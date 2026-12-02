@@ -666,7 +666,7 @@ the pipelines, inside the 512 MiB budget.
 **The dev overlay** (`graphics.perf_overlay = dev`) shows them under `MEM`:
 `CACHE 195.6/512 MB  86 PIPES` (both stores' bytes, the pipelines at 71 KiB each, against the
 budget, and the pipelines kept) and
-`MEMO 61.0 MB  AHEAD 0.0 MB` (the read memos and read-ahead stores alive now, both zero
+`MEMO 61.0 MB  PREFETCH 0.0 MB` (the read memos and read-ahead stores alive now, both zero
 outside a load: `oag_assets::read_memo::held_bytes`, `oag_assets::read_ahead::held_bytes`).
 The pipeline count is the one the last build or trim left; the overlay never waits on a
 build.

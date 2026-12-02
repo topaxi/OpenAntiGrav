@@ -809,7 +809,7 @@ impl Caches {
                 self.pipelines
             ),
             format!(
-                "MEMO {:.1} MB  AHEAD {:.1} MB",
+                "MEMO {:.1} MB  PREFETCH {:.1} MB",
                 mb(self.memo),
                 mb(self.ahead)
             ),
