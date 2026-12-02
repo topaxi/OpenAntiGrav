@@ -48,6 +48,7 @@ mod pulse_psp;
 pub(super) mod ripple;
 pub(crate) mod roster;
 mod seams;
+#[cfg(feature = "view")]
 mod second_handle;
 pub(crate) mod sim;
 pub use sim::{ModsDiffer, SimLoad, load_sim};
