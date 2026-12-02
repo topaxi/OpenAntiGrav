@@ -836,7 +836,7 @@ impl Archives {
             None => &self.data,
         };
         if container.costs_decode(name) {
-            crate::kept_reads::put(container.label(), name, blob);
+            crate::kept_reads::want(container.label(), name, blob.len());
         }
     }
 

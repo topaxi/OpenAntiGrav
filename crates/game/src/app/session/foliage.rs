@@ -46,15 +46,18 @@ impl Session {
             // (`oag_thread::gpu_workers`). Its name is what the dev overlay's thread column shows,
             // so it is short (`oag_present::perf::load`).
             let guard = oag_thread::gpu_workers::Guard::enter("foliage");
+            let pipelines = self.gpu.race_pipelines.clone();
             self.foliage_builds
                 .push(oag_thread::Task::spawn("foliage", move || {
                     guard.hold_to_thread_end();
                     let _watch = oag_assets::load_trace::watch();
                     oag_assets::load_trace::phase("foliage pipelines");
                     let started = std::time::Instant::now();
-                    for recipe in &recipes {
-                        recipe.build(&device);
-                    }
+                    crate::app::race_cache::build_more_with(&pipelines, || {
+                        for recipe in &recipes {
+                            recipe.build(&device);
+                        }
+                    });
                     debug!(
                         "foliage pipelines: {} built in {} ms on a worker",
                         recipes.len(),

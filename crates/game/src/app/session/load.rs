@@ -883,6 +883,7 @@ impl Session {
             self.race_ready_at = Some(web_time::Instant::now());
             oag_assets::load_trace::end_phase();
             oag_assets::load_trace::finish();
+            crate::app::race_cache::after_load();
             return;
         }
         let Some(worker) = stage.race.as_mut() else {

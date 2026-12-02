@@ -579,3 +579,43 @@ fn trimming_a_kept_cache_drops_the_least_recently_asked_for_pipelines() {
     capped.trim(0, false);
     assert_eq!(capped.pipelines(), 0);
 }
+
+/// What a scene compiles later through [`Kept::build_more`] (its foliage, on a worker) reuses the
+/// kept pipelines and counts as that scene's, so `latest_only` keeps it with the rest.
+#[test]
+fn a_later_build_for_the_same_scene_is_kept_with_its_set() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let model = triangle_model();
+    let mut kept = Kept::default();
+    let (_, _, zoned) = kept_scene(&mut kept, &device, &queue, &model, true);
+    let reused = kept.build_more(|| {
+        build_once(&device, &queue, &model);
+        kept_built()
+    });
+    assert_eq!(
+        reused,
+        Some(0),
+        "the scene's pipelines are reused, none compiled"
+    );
+    let plain = kept.build_more(|| {
+        let scope = Scope::open();
+        scope.zoned(false);
+        build_once(&device, &queue, &model);
+        scope.pipeline_counts().2
+    });
+    assert!(plain > 0, "other constants compile pipelines of their own");
+    kept.trim(usize::MAX, true);
+    assert_eq!(
+        kept.pipelines(),
+        zoned + plain,
+        "latest_only keeps the later build's pipelines with the scene's"
+    );
+}
+
+/// What the cache open on this thread compiled itself, outside any [`Scope`].
+fn kept_built() -> Option<u32> {
+    super::CACHE.with(|cell| cell.borrow().as_ref().map(|cache| cache.built))
+}
