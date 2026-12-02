@@ -413,7 +413,7 @@ fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
     assert_eq!(laps, Some(2), "two one-lap legs, each recorded once");
 }
 
-const SAME_CIRCUIT_CAMPAIGN: &str = r#"
+const TWO_CIRCUIT_CAMPAIGN: &str = r#"
 toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/campaign.tosd", version = "1.0.0" }
 
 [campaign]
@@ -429,7 +429,7 @@ slot = [2, 1]
 id = "tour"
 name = "Tour"
 mode = "tournament"
-tracks = ["03_Track", "03_Track"]
+tracks = ["03_Track", "16_Track"]
 laps = 1
 class = "venom"
 unlock = { open = true }
@@ -437,11 +437,17 @@ medals = { gold = 1, silver = 2, bronze = 3 }
 "#;
 
 /// A tournament's next leg loads straight from the finished leg's end screens, with no menu
-/// between, so the race cache fills there (`docs/architecture/memory.md`, "Kept across races"):
-/// the fill runs before the next leg's load starts, and that load reads entries kept from the
-/// first. Fails on a build that fills only on the way back to the menus. The end menu is held
-/// 1.5 s of wall time, as a player reads it: the drive's ticks are unpaced, and a load that
-/// starts first stops the fill (it is named again for the next).
+/// between, and two things are read there for it, on workers, while the end menu is up:
+/// - the race cache fills (`docs/architecture/memory.md`, "Kept across races"): the fill runs
+///   before the next leg's load starts, and that load reads entries kept from the first. Fails on
+///   a build that fills only on the way back to the menus;
+/// - the next leg's circuit is read ahead (`Session::start_next_leg_read_ahead`, the Tenth round
+///   and "The next leg's circuit" of `docs/architecture/load-time.md`) and the leg's load takes it.
+///   The two legs race different circuits, so a read for the finished leg's own would not count.
+///   Fails on a build that starts no read-ahead there.
+///
+/// The end menu is held 1.5 s of wall time, as a player reads it: the drive's ticks are unpaced,
+/// and a load that starts first stops both (the fill is named again for the next).
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn a_tournaments_next_leg_reads_what_the_finished_leg_left_in_the_race_cache() {
@@ -456,7 +462,7 @@ fn a_tournaments_next_leg_reads_what_the_finished_leg_left_in_the_race_cache() {
     );
     write(
         &mods.join("twice/campaigns/twice.toml"),
-        SAME_CIRCUIT_CAMPAIGN,
+        TWO_CIRCUIT_CAMPAIGN,
     );
     let run = drive_in(
         oag_testdata::scratch::dir("drive-twice-leg"),
@@ -476,7 +482,8 @@ fn a_tournaments_next_leg_reads_what_the_finished_leg_left_in_the_race_cache() {
             ("OAG_MODS", mods.to_str().expect("a path")),
             (
                 "RUST_LOG",
-                "warn,oag_game::app::race_cache=debug,oag_assets::load_trace=trace",
+                "warn,oag_game::app::race_cache=debug,oag_assets::load_trace=trace,\
+                 oag_raceplay::load::prefetch=debug",
             ),
         ],
         &["--autopilot"],
@@ -509,85 +516,20 @@ fn a_tournaments_next_leg_reads_what_the_finished_leg_left_in_the_race_cache() {
         lines[budgets[1]]
     );
     println!("{}\n{} reads kept from the first leg", lines[fill], kept);
+    next_legs_circuit_was_read_ahead_and_taken(&lines);
 }
 
-const OTHER_CIRCUIT_CAMPAIGN: &str = r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/campaign.tosd", version = "1.0.0" }
-
-[campaign]
-id = "other"
-name = "OTHER"
-
-[[grid]]
-id = "only"
-name = "Only"
-
-[[grid.event]]
-slot = [2, 1]
-id = "tour"
-name = "Tour"
-mode = "tournament"
-tracks = ["03_Track", "16_Track"]
-laps = 1
-class = "venom"
-unlock = { open = true }
-medals = { gold = 1, silver = 2, bronze = 3 }
-"#;
-
-/// The next leg's circuit is read while the finished leg's end screens are up
-/// (`Session::start_next_leg_read_ahead`), and the next leg's load takes those entries
-/// (`docs/architecture/load-time.md`, "The next leg's circuit"). The end menu is held 1.5 s of
-/// wall time, as a player reads it: the drive's ticks are unpaced, and a load that starts first
-/// stops the read. Fails on a build that starts no read-ahead there: the leg's load takes nothing.
-#[test]
-#[ignore = "needs a disc image in data/images/"]
-fn a_tournaments_next_leg_takes_the_circuit_read_while_the_end_screens_were_up() {
-    let Some(image) = pulse() else {
-        return;
-    };
-    let fixture = oag_testdata::scratch::dir("drive-other-leg-fixture");
-    let mods = fixture.join("mods");
-    write(
-        &mods.join("other/oag-mod.toml"),
-        &WATCH_MOD.replace("test.watched-leg", "test.other"),
-    );
-    write(
-        &mods.join("other/campaigns/other.toml"),
-        OTHER_CIRCUIT_CAMPAIGN,
-    );
-    let run = drive_in(
-        oag_testdata::scratch::dir("drive-other-leg"),
-        "state.jsonl",
-        &image,
-        &format!(
-            "boot; select campaign; press cross; until page=campaigns; \
-             select campaign-custom:test.other/other; press cross; until screen=campaign; \
-             ticks 60; press cross; until screen.id=ship-select; press cross; \
-             until stage=race within 4000; {TO_THE_END_MENU}; \
-             until endrace_options=ER_NEXT_RACE within 600; wait 1500; \
-             expect endrace_option=ER_NEXT_RACE; press cross; \
-             until stage=loading within 600; until stage=race within 4000; ticks 5"
-        ),
-        None,
-        &[
-            ("OAG_MODS", mods.to_str().expect("a path")),
-            ("RUST_LOG", "warn,oag_raceplay::load::prefetch=debug"),
-        ],
-        &["--autopilot"],
-        &["--no-audio", "--no-effects", "--no-intro"],
-        false,
-    );
-    assert!(run.output.status.success(), "{}", run.why_not_success());
-    let stderr = run.stderr();
-    let read = stderr
-        .lines()
+/// The read for `16_Track` ran, and the next leg's load took its entries.
+fn next_legs_circuit_was_read_ahead_and_taken(lines: &[&str]) {
+    let read = lines
+        .iter()
         .find(|line| line.contains("race read-ahead:") && line.contains("read for"))
-        .unwrap_or_else(|| panic!("no read-ahead ran:\n{stderr}"));
+        .unwrap_or_else(|| panic!("no read-ahead ran:\n{}", lines.join("\n")));
     assert!(read.contains("16_Track"), "read for the next leg: {read}");
-    let took = stderr
-        .lines()
+    let took = lines
+        .iter()
         .find(|line| line.contains("race read-ahead: the load took"))
-        .unwrap_or_else(|| panic!("the next leg's load took nothing:\n{stderr}"));
+        .unwrap_or_else(|| panic!("the next leg's load took nothing:\n{}", lines.join("\n")));
     let entries: usize = took
         .split("the load took ")
         .nth(1)
