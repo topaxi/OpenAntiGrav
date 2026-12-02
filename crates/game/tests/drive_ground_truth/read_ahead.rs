@@ -1,5 +1,5 @@
-//! The circuit's bytes read while Ship Select is up (`oag_raceplay::Prefetch`) change when a
-//! race loads, never what it loads: the race's state hash, tick by tick, and the load's report
+//! The circuit's bytes and the grid's hulls read while Ship Select is up
+//! (`oag_raceplay::Prefetch`) change when a race loads, never what it loads: the race's state hash, tick by tick, and the load's report
 //! line about its reads are the same with the read-ahead, without it, and after a back-out to
 //! another circuit.
 
@@ -75,7 +75,8 @@ fn a_pause_on_ship_select_hands_the_circuit_to_the_load_and_changes_nothing_it_r
     let (entries, kib) = taken(&ahead).unwrap_or_else(|| {
         panic!("the load took nothing:\n{}", ahead.stderr());
     });
-    assert!(entries >= 1 && kib >= 1024, "{entries} entries, {kib} KiB");
+    // The circuit's file and, with the team Ship Select opened on, the grid's eight hulls.
+    assert!(entries >= 9 && kib >= 1024, "{entries} entries, {kib} KiB");
     assert!(
         !ahead.stderr().contains("(the launch came first)"),
         "{}",

@@ -19,6 +19,14 @@ pub(super) fn open(options: &Options) -> Option<oag_assets::Archives> {
 /// [`open`] without the read memo: for a reader that hands each entry on instead of keeping it.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn open_plain(options: &Options) -> Option<oag_assets::Archives> {
+    open_plain_titled(options).map(|(_, archives)| archives)
+}
+
+/// [`open_plain`], with the title the source turned out to be.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn open_plain_titled(
+    options: &Options,
+) -> Option<(&'static oag_title::Title, oag_assets::Archives)> {
     if options.server_source {
         return None;
     }
@@ -28,7 +36,7 @@ pub(super) fn open_plain(options: &Options) -> Option<oag_assets::Archives> {
     );
     match oag_source::title::open_source_in(&options.source, packs, pure_packs, &options.layering())
     {
-        Ok(opened) => Some(opened.archives),
+        Ok(opened) => Some((opened.title, opened.archives)),
         Err(why) => {
             log::debug!("no second archive handle, reading on the load's own: {why:#}");
             None
