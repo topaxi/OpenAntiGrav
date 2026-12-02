@@ -510,6 +510,9 @@ impl Race {
         // The same flag the collision sparks fire on, so "the HUD says that
         // zone was not clean" and "sparks came off the hull" cannot disagree.
         let contact = evaluated.wall.impact;
+        if lap_spoiling_contact(evaluated) {
+            self.core.sim.world.race[slot].spoil_lap();
+        }
         let tick = self.core.sim.world.tick;
         let outcome = self.core.sim.world.race[slot].update(
             course,
@@ -613,7 +616,6 @@ impl SimRace {
     }
 }
 
-#[cfg(feature = "view")]
 /// Whether this tick's contact sets the original's `0x20` bit of `craft+0x860`
 /// (`contact-response.md`, reaction #2): the hull-damage branch of
 /// `FUN_088418e0`'s loop, taken for **every** contact record whose combined

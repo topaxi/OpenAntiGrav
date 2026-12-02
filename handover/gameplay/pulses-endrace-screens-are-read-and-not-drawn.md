@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-11-30
-summary: "Pulse end-of-race leftovers: boost column on lap 1, Zone rows, loyalty branches, Default face, still trophy"
+updated: 2026-12-02
+summary: "Pulse end-of-race leftovers: boost column on lap 1, Eliminator DNF word, loyalty branches, Default face, still trophy"
 categories: [frontend]
 ---
 
@@ -103,15 +103,17 @@ The screens draw ([endrace-screens.md](../../docs/ui/endrace-screens.md)).
 - Lap 1 of the lap table's boost column reads `6` against `9`-`10` on later laps in both captures,
   unexplained (how `craft+0xac8` moves at the start line is not pinned), and our per-lap counts have not
   been compared with the original's on the same circuit.
-- Zone's `Laps cleared` and `Perfect laps` (what steps `craft+0x911` bit 0 and `craft+0x860 & 0x200000`;
-  both draw a label and no value); who writes the `+0x140` word that would print `DNF` on the Eliminator
-  table; a Zone live frame (Zone is greyed on a fresh profile and a forced `g_game_mode = 6` hangs the
-  loader, so that table is decompile only).
+- ~~Zone's `Laps cleared` and `Perfect laps`~~ read and wired 2026-12-02
+  ([zone-mode.md](../../docs/ghidra/functions/psp-pulse-usa/zone-mode.md), "Laps cleared and perfect
+  laps"). Still open: who writes the `+0x140` word that would print `DNF` on the Eliminator table; a Zone
+  live frame of the original (Zone is greyed on a fresh profile and a forced `g_game_mode = 6` hangs the
+  loader, so the original's table is decompile only).
 - The confirm-swallow on a locked tile: the gate is upstream of `ConfirmButton_Update` (`0x088c8e88`),
   in input consumption; owned by
   [the race campaign thread](the-race-campaign-is-authored-shape-not-content.md).
 - The Race-family, Zone and Elimination loyalty branches are decompiled only. "Perfect lap" and
-  "perfect zone" counts and the campaign's difficulty multiplier are always `0` or unapplied here.
+  "perfect zone" counts are `0` outside Zone (Zone pays its own since 2026-12-02), and the campaign's
+  difficulty multiplier is unapplied.
 - The tournament tables and the Rewards loyalty row draw upper-case where the original draws the
   mixed-case `Default` face (`endrace-screens.md`, `tournament.md`).
 - A PPSSPP poke of the team loyalty total to `50000` to pin the bar's slope past the near-zero point;

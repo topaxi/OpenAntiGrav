@@ -154,6 +154,60 @@ agree, which is what identifies `+0x1a1c` as the score in the first place.
 
 See [pads.md](pads.md) and [engine.md](engine.md).
 
+## Laps cleared and perfect laps
+
+Read 2026-12-02 (`pulse-zone-laps` lane), instruction level. Confidence **85**: two functions
+agree on each bit (writer and reader below), and a sibling binary has the same law (Pure's
+[zone-laps.md](../psp-pure-usa/zone-laps.md), HD's
+[zone-laps.md](../ps3-hdfury-eu/zone-laps.md)); no live watch.
+
+`Zone_Update` (`0x0882f5cc`), after the zone step:
+
+```c
+craft = mode->0x2c0;
+if ((craft->0x911 & 1) & (craft->0xacc >= 3)) mode->0x1a14 += 1;   // 0x0882f724..0x0882f754
+if (craft->0x860 & 0x200000) { mode->0x1a1c += 2000; mode->0x1a16 += 1; }   // 0x0882f758..0x0882f788
+```
+
+(`lbu a2,0x11(a2)` off `craft+0x900` is `+0x911`; `lw a1,0x1cc(a1)` off the same is `+0xacc`;
+`sltiu a1,a1,0x3; xori a1,a1,0x1` is `>= 3`; the bonus is `addiu a1,a1,0x7d0`.)
+
+Both bits are [`Craft_UpdateLapProgress`](race-progress.md)'s (`0x08842a18`), which clears
+`+0x860 & 0x200000` and `+0x911` at its first lines every tick:
+
+- `+0x911 = 1` on the first crossing (where `+0xacc` becomes `2`) and on every completed lap
+  (where `+0xacc` becomes `crossings + 1 >= 3`). The `>= 3` test therefore excludes the
+  start-line crossing: **row 3 counts completed laps.**
+- `+0x860 |= 0x200000` on a completed lap when the craft is the player's (`+0x368 == 0`), the
+  lap had no `+0x860 & 0x20` contact (the hull-damage path, [shield-pickup.md](shield-pickup.md))
+  and the race did not finish on it (`+0x912 == 0`). It is the same bit that raises
+  `IG_HUD_PLAP` and the `PERFECT_LAP` voice ([hud-message-triggers.md](hud-message-triggers.md)).
+  **Row 4 counts perfect laps, each worth 2000 points.** `0x20` is cleared at each completed
+  lap, not at the first crossing, so lap 1's verdict includes the drive from the grid.
+
+Each bit lives one tick, so each fires once per crossing whatever the order of the two updates.
+`Race_BuildEndRaceResult` copies both to `g_endrace_result + 0x1140`/`+0x1144`, which
+`Race_ComputeLoyaltyAward` (`0x0880ac50`) pays at 10 and 20 a lap in Zone
+([endrace-screens.md](endrace-screens.md)).
+
+**Implemented:** `oag_race::RaceState::{laps_cleared, perfect_laps, lap_dirty}` with
+`zone::PERFECT_LAP_BONUS`, Zone mode only and hashed only once set, so no other mode's state
+hash moves. `RaceState::spoil_lap` takes the `0x20` contact from the player step (a wall
+contact no shield absorbed) and the craft-to-craft pass (racing, unshielded), the same two
+the HUD's lap lines read. The `EndRace Results` Zone table and the Zone loyalty award read the
+counts. Live: a headless `--drive` Zone run on `16_Track` (autopilot, ended by a temporary
+uncommitted wreck after the fifth lap) closed laps at ticks 2548, 4462, 6189, 7785 and 9286 with
+`laps_cleared == perfect_laps`, and its results page read `Laps cleared: 5`,
+`Perfect laps: 5`, `Zone score: 29544`. The run's score cannot isolate the 2000 (pads and zones
+land in the same intervals); `oag-race`'s
+`a_zone_run_counts_cleared_and_perfect_laps_and_pays_the_perfect_lap_bonus` is the evidence for it.
+
+**Found on the way, not fixed:** each lap interval of that run rose by exactly `ticks + 4100`
+for three zones and one perfect lap, where the law gives at least `ticks + 3 * 1000 + 2000`. This
+build's `RaceState::advance_zone` pays only `zone::CLEAN_ZONE_BONUS`, not the unconditional
+`+500` per step at `0x0882f6bc` (`addiu a0,a0,0x1f4`, before the dirty test at `0x0882f6c4`), so
+the score is 500 short per zone (about six 100-point pads a lap make up the rest).
+
 ## Named here
 
 | Address | Kind | Name | Confidence |
@@ -212,8 +266,8 @@ list plus consistent use in `Zone_Update`. Confidence **80**.
 | --- | --- | --- |
 | `+0x1a10` | `u16` | zone number |
 | `+0x1a12` | `u16` | perfect-zone count |
-| `+0x1a14` | `u16` | a counter stepped on a lap-like condition |
-| `+0x1a16` | `u16` | laps completed |
+| `+0x1a14` | `u16` | laps cleared (below, "Laps cleared and perfect laps") |
+| `+0x1a16` | `u16` | perfect laps, each worth 2000 (same section) |
 | `+0x1a18` | `u16` | written at run end |
 | `+0x1a1a` | `u16` | best speed seen, `speed * 100` |
 | `+0x1a1c` | `s32` | score |
