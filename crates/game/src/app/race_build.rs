@@ -54,6 +54,9 @@ pub(crate) struct Request {
     pub(crate) track_entry: Option<String>,
     pub(crate) pvs_culling: bool,
     pub(crate) anim_seconds: Option<f32>,
+    /// The pipelines kept from the last race on this device, which the scene builds from and
+    /// leaves its own in (`crate::app::race_cache`); `None` builds every one afresh.
+    pub(crate) pipelines: Option<crate::app::race_cache::RacePipelines>,
 }
 
 /// What comes back: the stage, what it was built against, and how long the
@@ -233,21 +236,24 @@ fn build_stage(request: Request, loaded: race::Loaded) -> Staged {
         track_entry,
         pvs_culling,
         anim_seconds,
+        pipelines,
     } = request;
     let start = Instant::now();
-    let built = Stage::build_race_stage(
-        &gpu,
-        loaded,
-        allocation,
-        anisotropy,
-        &settings,
-        &render_profile,
-        scheme,
-        autopilot,
-        autopilot_pilot,
-        autopilot_skill,
-        track_entry.as_deref(),
-    );
+    let built = crate::app::race_cache::build_with(pipelines.as_ref(), || {
+        Stage::build_race_stage(
+            &gpu,
+            loaded,
+            allocation,
+            anisotropy,
+            &settings,
+            &render_profile,
+            scheme,
+            autopilot,
+            autopilot_pilot,
+            autopilot_skill,
+            track_entry.as_deref(),
+        )
+    });
     let build = start.elapsed();
     debug!("race scene built in {build:?}, off the frame thread");
     Staged {

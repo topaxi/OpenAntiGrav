@@ -170,6 +170,15 @@ impl Archive {
         self.read(index)
     }
 
+    /// Whether reading `name` costs a decode: the entry is stored compressed, or the archive
+    /// sits on a compressed disc image (a CHD's hunks). `false` for a name it does not hold.
+    #[must_use]
+    pub fn costs_decode(&self, name: &str) -> bool {
+        self.index_of_name(name)
+            .and_then(|index| self.directory.entries.get(index))
+            .is_some_and(|entry| entry.is_compressed() || self.source.compressed_image())
+    }
+
     /// [`Archive::peek`] by name.
     ///
     /// # Errors

@@ -14,7 +14,16 @@
 //! costs nothing but the read it would have made anyway.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+/// The bytes every live store holds, for the dev overlay's memory line ([`held_bytes`]).
+static HELD: AtomicUsize = AtomicUsize::new(0);
+
+/// What every read-ahead store alive in the process holds now.
+#[must_use]
+pub fn held_bytes() -> usize {
+    HELD.load(Ordering::Relaxed)
+}
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// The largest entry held: a circuit's model container is the biggest thing a circuit fixes
@@ -92,6 +101,7 @@ impl ReadAhead {
             return;
         }
         state.bytes += blob.len();
+        HELD.fetch_add(blob.len(), Ordering::Relaxed);
         state.entries.insert(
             name.to_string(),
             Held {
@@ -111,6 +121,7 @@ impl ReadAhead {
         }
         let held = state.entries.remove(name)?;
         state.bytes -= held.blob.len();
+        HELD.fetch_sub(held.blob.len(), Ordering::Relaxed);
         state.taken += 1;
         state.taken_bytes += held.blob.len();
         Some(held.blob)
@@ -126,6 +137,12 @@ impl ReadAhead {
             taken: state.taken,
             taken_bytes: state.taken_bytes,
         }
+    }
+}
+
+impl Drop for State {
+    fn drop(&mut self) {
+        HELD.fetch_sub(self.bytes, Ordering::Relaxed);
     }
 }
 

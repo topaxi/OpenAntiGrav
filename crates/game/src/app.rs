@@ -34,6 +34,7 @@ mod pose;
 mod prepare;
 mod pure_chain_stage;
 mod race_build;
+mod race_cache;
 mod race_stage;
 mod rebind;
 mod records_page;
