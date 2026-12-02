@@ -110,6 +110,13 @@ impl Progress {
         self.legs.get(self.current_leg).map(String::as_str)
     }
 
+    /// The track the leg after this one races, `None` on the last leg: what
+    /// [`Self::advance`] would make current.
+    #[must_use]
+    pub fn next_track(&self) -> Option<&str> {
+        self.legs.get(self.current_leg + 1).map(String::as_str)
+    }
+
     /// Whether the leg currently racing is the last one - the exact guard
     /// `Tournament_AdvanceLeg` reads (`DAT_08b30fa4 < DAT_08b30fa0 - 1`) to
     /// decide whether `EndRace Menu` offers `ER_NEXT_RACE` at all.

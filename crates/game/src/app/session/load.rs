@@ -454,7 +454,7 @@ impl Session {
     /// (`oag_raceplay::Prefetch`).
     pub(crate) fn start_read_ahead(&mut self) {
         self.read_ahead = None;
-        if std::env::var_os("OAG_NO_READ_AHEAD").is_some() {
+        if read_ahead_is_off() {
             return;
         }
         let (Some(shell), Some(mut options)) = (self.shell.as_ref(), self.race_options.clone())
@@ -1131,6 +1131,12 @@ pub(super) fn campaign_skill_level(
     rung: Option<oag_tables::race_campaign::Difficulty>,
 ) -> Option<u8> {
     campaign.then(|| u8::try_from(campaign_level(custom, rung)).unwrap_or(u8::MAX))
+}
+
+/// `OAG_NO_READ_AHEAD` set: no circuit is read before its load starts (the run to measure the
+/// read-ahead against).
+pub(super) fn read_ahead_is_off() -> bool {
+    std::env::var_os("OAG_NO_READ_AHEAD").is_some()
 }
 
 /// A campaign rung as the original's integer `g_skill_level`: Easy `0`,
