@@ -47,10 +47,12 @@ fn render(
     queue.submit([encoder.finish()]);
 }
 
-/// The race switches to `Depth` with the pairs unbuilt, as the pause menu's row does: frames
-/// drawn before the worker is done ask for no foliage depth, so none counts a missed pair;
-/// once the worker's clones have built, the scene is ready and the next frame sorts by depth.
-/// Drop the `foliage_ready` term from `Scene::render`'s pass and the first frame counts a miss.
+/// The race switches to `Depth` with the pairs unbuilt, as the pause menu's row does: a frame
+/// drawn before the worker is done wants no foliage depth, so no draw counts a missed pair; the
+/// worker's clones fill the scene's own slots, and the scene is then ready for the depth pass
+/// (that the frame after it draws by depth is read off pixels in the load-time page, the pass
+/// being invisible to the frame's draw statistics). Drop the `foliage_ready` term from
+/// `Scene::render`'s pass and the first frame counts a miss.
 #[test]
 fn a_scene_keeps_its_sort_until_its_last_foliage_pair_is_built() {
     let Some((device, queue)) = test_gpu() else {

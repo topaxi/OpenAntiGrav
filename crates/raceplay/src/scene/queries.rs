@@ -45,23 +45,12 @@ impl Scene {
         self.build_cache
     }
 
-    /// Compiles every foliage pair the build left as a recipe and returns how many it built:
-    /// the race started under a sort other than `ScenerySort::Depth`, and the player has
-    /// switched to it. The caller that cannot block a frame takes [`Self::pending_foliage`]
-    /// to a worker instead; either way the scene draws by depth only once
-    /// [`Self::foliage_ready`].
-    pub fn build_foliage(&self, device: &wgpu::Device) -> usize {
-        let mut built = 0;
-        for recipe in self.foliage_recipes.iter().filter(|r| r.get().is_none()) {
-            recipe.build(device);
-            built += 1;
-        }
-        built
-    }
-
-    /// The foliage recipes not yet built. A clone shares the pair it builds with this scene's
-    /// drawables, so a worker that calls `build` on these fills the slots the scene reads, and
-    /// the scene notices on its next frame ([`Self::foliage_ready`]).
+    /// The foliage recipes not yet built: the race started under a sort other than
+    /// `ScenerySort::Depth`, and the player has switched to it. The caller takes them to a
+    /// worker (`oag-game`'s `Session::build_race_foliage`), so no frame waits on the compile. A
+    /// clone shares the pair it builds with this scene's drawables, so a worker that calls
+    /// `build` on these fills the slots the scene reads, and the scene notices on its next
+    /// frame ([`Self::foliage_ready`]).
     #[must_use]
     pub fn pending_foliage(&self) -> Vec<oag_mesh::mesh_render::FoliageRecipe> {
         self.foliage_recipes

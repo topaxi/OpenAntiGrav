@@ -61,7 +61,7 @@ impl Foliage {
 
 /// What [`pipelines`] reads, owned, for a build that leaves the pair until it is asked for:
 /// a race that starts under `ScenerySort::Original` builds it when the player switches to
-/// `Depth`, from a menu (`oag_raceplay`'s `Scene::build_foliage`).
+/// `Depth`, from a menu (`oag_raceplay`'s `Scene::pending_foliage`, built on a worker).
 ///
 /// The pair it builds is the one the race build would have made: the same module, layout,
 /// constants (the open scope's included) and states. A clone shares the built pair, and the
