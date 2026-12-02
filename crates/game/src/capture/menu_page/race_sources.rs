@@ -97,6 +97,10 @@ mod tests {
     /// title's own trims, the disc's own lists (Pulse's authored `Eliminations`
     /// and `Weapons`), a strings table with `FE_ON`/`FE_OFF`.
     fn pulse_page() -> oag_ui::menu::Menu {
+        pulse_page_in(oag_race::Mode::SingleRace)
+    }
+
+    fn pulse_page_in(mode: oag_race::Mode) -> oag_ui::menu::Menu {
         let mut strings = oag_ui::language::StringTable::default();
         strings.merge(
             [("FE_ON", "ON"), ("FE_OFF", "OFF")]
@@ -125,7 +129,7 @@ mod tests {
             &setup,
             &strings,
             "Assegai",
-            oag_race::Mode::SingleRace,
+            mode,
         );
         model.open("race");
         model
@@ -246,5 +250,62 @@ mod tests {
                 title.name
             );
         }
+    }
+
+    fn setting_rows(model: &oag_ui::menu::Menu) -> Vec<&str> {
+        model
+            .page()
+            .entries
+            .iter()
+            .filter_map(oag_ui::menu::Entry::setting)
+            .collect()
+    }
+
+    /// RULES is on the page only for an Eliminator and stands directly under RACE TYPE; in every
+    /// other mode the row is not there at all (not greyed).
+    #[test]
+    fn the_rules_row_stands_under_the_mode_in_an_eliminator_and_nowhere_else() {
+        let rows = |mode| setting_rows(&pulse_page_in(mode)).iter().map(ToString::to_string).collect::<Vec<_>>();
+        let eliminator = rows(oag_race::Mode::Eliminator);
+        let at = eliminator.iter().position(|row| row == "race.mode").unwrap();
+        assert_eq!(eliminator[at + 1], "race.eliminator_rules", "{eliminator:?}");
+        for mode in oag_race::Mode::ALL {
+            if mode != oag_race::Mode::Eliminator {
+                assert!(
+                    !rows(mode).iter().any(|row| row == "race.eliminator_rules"),
+                    "{mode:?}"
+                );
+            }
+        }
+        let model = pulse_page_in(oag_race::Mode::Eliminator);
+        assert_eq!(shown(&model, "race.eliminator_rules"), "PULSE");
+    }
+
+    /// A click on the row's forward arrow steps it to FURY, and the stored value is the one the
+    /// launch reads; the KILLS row it replaces is pinned to the word SCORE meanwhile.
+    #[test]
+    fn a_pointer_steps_the_rules_row_and_fury_pins_the_kills_row() {
+        let mut model = pulse_page_in(oag_race::Mode::Eliminator);
+        model.seed("race.mode", &oag_ui::menu::Value::Text("eliminator".into()));
+        let row = model
+            .page()
+            .entries
+            .iter()
+            .position(|entry| entry.setting() == Some("race.eliminator_rules"))
+            .unwrap();
+        let region = oag_ui::menu::pointer::Region {
+            row,
+            part: oag_ui::menu::pointer::Part::StepForward,
+            rect: [0.0, 0.0, 10.0, 10.0],
+        };
+        let click = oag_ui::pointer::Pointer {
+            at: Some((5.0, 5.0)),
+            moved: true,
+            clicked: true,
+            ..oag_ui::pointer::Pointer::default()
+        };
+        model.pointer(&click, &[region]);
+        assert_eq!(shown(&model, "race.eliminator_rules"), "FURY");
+        assert_eq!(shown(&model, "race.kill_target"), "SCORE");
     }
 }
