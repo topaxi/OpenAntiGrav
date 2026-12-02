@@ -621,9 +621,10 @@ starts in a fraction of the first's time ([load time](load-time.md), "Twelfth ro
   runs stops it, and what it had not read is named again. Not on "no race on the stage
   stack": a race's loading screen is not a race stage, so that fired during the load itself. Copying each entry as the load read it put a second copy in
   fresh pages on the critical path: about 42,000 more minor faults and +3.4 % on HD's first
-  race ([load time](load-time.md), "Twelfth round"). A race started straight from another
-  (RACE AGAIN, the next tournament leg) passes no menu: what both named is read at the next
-  menu, least recently used first under the budget.
+  race ([load time](load-time.md), "Twelfth round"). A tournament's next leg loads a new
+  circuit straight from the finished leg's end screens, so the fill also starts when those come
+  up for a leg with one to follow (`Session::build_endrace`; the race is finished and stopped).
+  RACE AGAIN reuses the whole scene and needs none.
 
 **The budget is a function of the memory the machine reports**, never of what kind of machine
 it is (`race_cache::budget`). Before each race load (`Session::start_race_loading`) it is a
