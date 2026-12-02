@@ -1794,27 +1794,30 @@ inventory (`psys_inventory_ground_truth.rs`).
 
 ### Ranked by exposure (HD/Fury)
 
-Tier 0 is every race whatever the player does; tier 1 a destroyed craft; tier 2 a weapon or circuit
-scenery; tier 3 no trigger wired. `c6`/`c7` are the streak emitters still white.
+The rank is how often the trigger fires in a race a player has not set up, not how many white
+emitters an effect has. Tier 0 is a contact or a circuit's own placement, in every mode with no
+weapon or pickup needed (Time Trial and Zone included); tier 1 is what a weapon hit or a pickup leaves
+on a craft; tier 2 a weapon in flight or detonating, fired many times a race; tier 3 a wreck, which a
+race has rarely and a weapon-free mode never; tier 4 no trigger wired. Within a tier the order is the
+frequency of the trigger. `c6`/`c7` are the streak emitters still white.
 
-| Tier | Effect | Trigger | Origin | White | What a player sees it on |
-| --- | --- | --- | --- | --- | --- |
-| 0 | `WO_SHIP_SPARK_DAMAGE_WEAPON` | `WeaponSpark` | measured | c6 3 | the sparks off a craft a Cannon round hits |
-| 0 | `WO_SHIP_COLL_SPARK_NODAMAGE` | `CollisionSparkNoDamage` | inherited from Pulse | c6 1, c7 1 | the collision cage's contact spark, and a floor or reset contact |
-| 0 | `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` | `LeachHitSpark` | measured | c6 2 | a LeachBeam drain landing on a hull |
-| 0 | `WO_DAMAGE_CRITICAL` | `DamageCritical` | measured | c6 1 (the whole effect) | a craft at 40 shield or less after a weapon hit |
-| 0 | `WO_DAMAGE_MILD` | `DamageMild` | measured | c6 1 (`sparks`) | a craft above 70 shield after a weapon hit |
-| 0 | `WO_DAMAGE_MODERATE` | `DamageModerate` | measured | c6 1 (`sparks`) | 40 to 70 shield, and under 40 beside CRITICAL |
-| 0 | `WO_WEAPON_ABSORB` | `ShieldAbsorb` | measured | c6 1 | absorbing a pickup (the burst's own streak; the `glow` template is wired) |
-| 1 | `WO_SHIP_EXPLOSION` | `WreckExplosion` | measured | c6 3 | a craft destroyed |
-| 1 | `WO_DEBRIS_FIRE` | `DebrisFire` | measured | c6 1 (`WO_ROCKET_FIRE`), c7 1 (`sparks`) | the fire on the last two pieces of a wreck |
-| 1 | `WO_SHIP_DEATH_DAMAGE_PLUME` | `WreckPlume` | measured | c6 2 (`sparks`, `WO_ROCKET_FIRE`) | the plume of a destroyed craft |
-| 2 | `WO_BOMB_EXPLO_DETONATOR`, `WO_MINE_EXPLO`, `WO_MINE_EXPLO_DETONATOR`, `WO_MINE_EXPLO_DETONATOR_DEAD` | the Mine and Detonator Bomb blasts | measured or inherited | c6 2 to 3 each | mines and the Detonator's bomb |
-| 2 | `WO_ROCKET_EXPLO` | `CraftBlast` | inherited from Pulse | c6 3 | a Rocket on a craft; **decided procedural**, paired (`rocket-craft-blast.md`) |
-| 2 | `WO_CANNON_SPARKS`, `WO_MISSILE_BOUNCE`, `WO_MISSILE_HEAD`, `WO_QUAKE`, `WO_BOMB_SMOKERING`, `WO_SHURIKEN_BOUNCE`, `WO_SHURIKEN_EXPIRE`, `WO_REPULSER`, `WO_LEACHBEAM_CHARGING`, `WO_LEACHBEAM_ABSORB`, `WO_LEACHBEAM_ENERGY` | their weapon triggers | inherited from Pulse | c6 1 to 2 each | a weapon in flight or detonating; the Bomb's smoke ring `sparks` are **decided procedural** (`particle-fill.md`, "The Bomb's and the Missile's explosions paired") |
-| 2 | `WO_PLASMA_CHARGING` | `PlasmaCharging` | measured | **c7 1** (`sparks`) | the one class 7 emitter inside an effect already on the far bar: `capped_bars` names only the collision spark |
-| 2 | `WO_BLUE_WELDER` | circuit scenery | not a trigger | c7 1 | the welder sparks a circuit places |
-| 3 | 29 effects with no trigger | | | 1 to 6 each | nothing today: `WO_ENGINE_FLARE`, `WO_ENGINE_JETFLARE`, `WO_DAMAGE_ELECTRIC` (Zone), `WO_DAMAGE_PLUME`, `WO_PLAYER_DAMAGE_PLUME`, `WO_DEBRIS_SPARKS`, the LeachBeam's seven others, the three Zone sparks, `wo_ship_explosion_lightshafts`, `stesparkstest` (a second `WO_SHIP_COLL_SPARK_DAMAGE` file), `wo_quake_detonator_trails`, `WO_MAGSTRIP_LIGHTNING`, `WO_UNDERWATER_GODRAYS`, `WO_DustMotes`, `TEST_BOMBSPIKES` and the rest |
+| # | Tier | Effect | Trigger | Origin | White | What a player sees it on, and why it ranks here |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 0 | `WO_SHIP_COLL_SPARK_NODAMAGE` | `CollisionSparkNoDamage` | inherited from Pulse | c6 1, c7 1 | every cage, floor or reset contact: no weapon needed |
+| 2 | 0 | `WO_BLUE_WELDER` | circuit scenery | not a trigger | c7 1 | the welder sparks a circuit places, every lap of the circuits that have one |
+| 3 | 1 | `WO_DAMAGE_MODERATE` | `DamageModerate` | measured | c6 1 (`sparks`) | plays in two of the three damage states (40 to 70 shield, and beside CRITICAL under 40) |
+| 4 | 1 | `WO_DAMAGE_MILD`, `WO_DAMAGE_CRITICAL` | `DamageMild`, `DamageCritical` | measured | c6 1 each (CRITICAL's whole effect) | a craft above 70, and one at 40 or under, after a weapon hit |
+| 5 | 1 | `WO_WEAPON_ABSORB` | `ShieldAbsorb` | measured | c6 1 | every pickup absorbed (the burst's own streak; its `glow` template is wired) |
+| 6 | 1 | `WO_SHIP_SPARK_DAMAGE_WEAPON` | `WeaponSpark` | measured | c6 3 | a Cannon round hitting a craft: one weapon only |
+| 7 | 1 | `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` | `LeachHitSpark` | measured | c6 2 | a LeachBeam drain landing: one weapon only |
+| 8 | 2 | `WO_BOMB_EXPLO_DETONATOR`, `WO_MINE_EXPLO`, `WO_MINE_EXPLO_DETONATOR`, `WO_MINE_EXPLO_DETONATOR_DEAD` | the Mine and Detonator Bomb blasts | measured or inherited | c6 2 to 3 each | mines and the Detonator's bomb |
+| 9 | 2 | `WO_ROCKET_EXPLO` | `CraftBlast` | inherited from Pulse | c6 3 | a Rocket on a craft; **decided procedural**, paired (`rocket-craft-blast.md`) |
+| 10 | 2 | `WO_CANNON_SPARKS`, `WO_MISSILE_BOUNCE`, `WO_MISSILE_HEAD`, `WO_QUAKE`, `WO_BOMB_SMOKERING`, `WO_SHURIKEN_BOUNCE`, `WO_SHURIKEN_EXPIRE`, `WO_REPULSER`, `WO_LEACHBEAM_CHARGING`, `WO_LEACHBEAM_ABSORB`, `WO_LEACHBEAM_ENERGY` | their weapon triggers | inherited from Pulse | c6 1 to 2 each | a weapon in flight or detonating; the Bomb's smoke ring `sparks` are **decided procedural** (`particle-fill.md`, "The Bomb's and the Missile's explosions paired") |
+| 11 | 2 | `WO_PLASMA_CHARGING` | `PlasmaCharging` | measured | **c7 1** (`sparks`) | the one class 7 emitter inside an effect already on the far bar: `capped_bars` names only the collision spark |
+| 12 | 3 | `WO_SHIP_EXPLOSION` | `WreckExplosion` | measured | c6 3 | a craft destroyed |
+| 13 | 3 | `WO_SHIP_DEATH_DAMAGE_PLUME` | `WreckPlume` | measured | c6 2 (`sparks`, `WO_ROCKET_FIRE`) | the plume of a destroyed craft |
+| 14 | 3 | `WO_DEBRIS_FIRE` | `DebrisFire` | measured | c6 1 (`WO_ROCKET_FIRE`), c7 1 (`sparks`) | the fire on the last two pieces of a wreck |
+| 15 | 4 | 29 effects with no trigger | | | 1 to 6 each | nothing today: `WO_ENGINE_FLARE`, `WO_ENGINE_JETFLARE`, `WO_DAMAGE_ELECTRIC` (Zone), `WO_DAMAGE_PLUME`, `WO_PLAYER_DAMAGE_PLUME`, `WO_DEBRIS_SPARKS`, the LeachBeam's seven others, the three Zone sparks, `wo_ship_explosion_lightshafts`, `stesparkstest` (a second `WO_SHIP_COLL_SPARK_DAMAGE` file), `wo_quake_detonator_trails`, `WO_MAGSTRIP_LIGHTNING`, `WO_UNDERWATER_GODRAYS`, `WO_DustMotes`, `TEST_BOMBSPIKES` and the rest |
 
 The `SPRITES` doc comment (`crates/hd/src/effects.rs`) names nine all-streak effects in no list; the
 sweep finds all nine on the profile and asserts it (`WO_REPULSER`, the LeachBeam's four, the weapon
@@ -1828,24 +1831,36 @@ spark, the no-damage collision spark, `WO_DAMAGE_CRITICAL`, `WO_BLUE_WELDER`).
   (c6 1). `pool_bars` names `WO_WEAPON_ABSORB` alone, because the pool-bar law was paired on that effect
   alone; Pure's `FUN_088746c8` is the same strip law for every class 6, so the rest are the cheapest to
   settle (PPSSPP runs Pure). Four more white effects have no trigger.
-- **2048** (15 wired): tier 0 `WO_SHIP_COLL_SPARK_DAMAGE` (c6 2, c7 1), `WO_SHIP_COLL_SPARK_NODAMAGE`,
-  `WO_SHIP_SPARK_DAMAGE_WEAPON`; tier 1 the wreck plume and explosion; tier 2 the Missile, Cannon, Mine,
-  Rocket (flare, track, craft), Plasma collapse, Repulser and Shuriken effects. 32 more with no trigger,
-  among them the three `WO_DAMAGE_*` and `WO_DEBRIS_FIRE`.
-- **Omega** (41 wired rows over the two directories; 66 unwired): the same tier 0 (the collision spark
-  pair, `WO_SHIP_SPARK_DAMAGE_WEAPON`, `WO_WEAPON_ABSORB`), the wreck explosion and plume, and the
-  weapon list above, each once per directory. `particles` and `particles2048` carry the same names;
-  the race reads `particles2048` only for a 2048 circuit (`effect_dir_by_circuit`).
+- **2048** (15 wired): tier 0 `WO_SHIP_COLL_SPARK_DAMAGE` (c6 2, c7 1) and `WO_SHIP_COLL_SPARK_NODAMAGE`;
+  tier 1 `WO_SHIP_SPARK_DAMAGE_WEAPON`; tier 2 the Missile, Cannon, Mine, Rocket (flare, track, craft),
+  Plasma collapse, Repulser and Shuriken effects; tier 3 the wreck plume and explosion. 32 more with no
+  trigger, among them the three `WO_DAMAGE_*` and `WO_DEBRIS_FIRE`.
+- **Omega** (41 wired rows over the two directories; 66 unwired): the same order: tier 0 the collision
+  spark pair, tier 1 `WO_SHIP_SPARK_DAMAGE_WEAPON` and `WO_WEAPON_ABSORB`, tier 2 the weapon list above,
+  tier 3 the wreck explosion and plume, each once per directory. `particles` and `particles2048` carry
+  the same names; the race reads `particles2048` only for a 2048 circuit (`effect_dir_by_circuit`).
 
 ### The 2048 and Omega check
 
-Every HD far-bar entry names a file 2048 and Omega ship (`WO_SHIP_COLL_SPARK_DAMAGE`,
-`WO_ROCKET_FLARE`, `WO_ROCKET_EXPLO_TRACK`, the Plasma's two lightning effects, `WO_BOMB_RAYS`).
-**Checked, applies, not wired** (as `ship-collision-fx.md` records for the collision spark): the file
-and its draw classes are the same, the original's draw (render mode 5) is the same HD renderer on 2048
-and Omega, and neither title has had a frame of those effects paired. Where a title lacks the HD
-effect (2048 and Omega name no `WO_DAMAGE_*` trigger), the effect is on the white profile and unwired.
-Pure and Pulse are the PSP engine's pool bar, a different law (`particle-bars.md`).
+All 13 names in HD's `FAR_BARS` (the collision spark, the Detonator cannon spark `WO_CANNON_SPARKS_DETONATOR`,
+the two trail hits, the EMP's `WO_QUAKE_DETONATOR`, the Plasma's five, `WO_BOMB_RAYS`, `WO_ROCKET_FLARE`,
+`WO_ROCKET_EXPLO_TRACK`) are authored in 2048's `Particles2048` and in both of Omega's directories: none is
+absent. **Checked, applies, not wired**, with what differs:
+
+- Streak emitters present, listed on 2048 and Omega too (their `far_bars` hold the trail hits, the
+  Detonator cannon spark and the EMP): drawn by the bar, nothing open.
+- Present and **white on both** because only HD lists them: `WO_SHIP_COLL_SPARK_DAMAGE` (2048 c6 2 and c7 1;
+  Omega c6 1 and c7 1), `WO_PLASMA_LIGHTNING_COLLAPSE`, `WO_BOMB_RAYS`, `WO_ROCKET_FLARE` (2048 c6 1, Omega 3)
+  and `WO_ROCKET_EXPLO_TRACK` (2048 c6 1, Omega 3).
+- **Differs:** 2048's files for `WO_PLASMA_HEAD`, `_CHARGING`, `_LAUNCH` and `_LIGHTNING_EXPAND` hold no
+  class 6 or 7 emitter, and nor do Omega's `Data\particles2048` copies; Omega's HD-layout `Data\particles` copies
+  do (1, 2, 2 and 1 white).
+- The draw law itself: render mode 5 is read in HD's `PartRender` SPU job and in Omega's CPU twin (they
+  agree instruction for instruction); **2048's own executable is unread**, its application is HD's law
+  inherited (`engine-trail.md`, "The class-6 draw law" and its lineage note).
+
+2048 and Omega name no `WO_DAMAGE_*` trigger (HD-gated), so those are white and unwired there. Pure and
+Pulse run the PSP engine's pool bar, a different law (`particle-bars.md`).
 
 ### The HD hit fire
 
@@ -1854,14 +1869,20 @@ Pure and Pulse are the PSP engine's pool bar, a different law (`particle-bars.md
 above 70, `WO_DAMAGE_MODERATE` from 40 to 70, `WO_DAMAGE_CRITICAL` and `WO_DAMAGE_MODERATE` at 40 or
 less (`oag_raceplay::damage_fx`, confidence 72 on the thresholds). On destruction the craft throws
 `WO_SHIP_EXPLOSION`, `WO_SHIP_DEATH_DAMAGE_PLUME` and, on the last two pieces, `WO_DEBRIS_FIRE`.
-**All of these are on the procedural profile**: each damage state's `sparks` (MODERATE, MILD) is class
+**All of these are on the procedural profile**: each damage state's `sparks` (MILD, MODERATE) is class
 6, `WO_DAMAGE_CRITICAL` is one class 6 emitter and nothing else, the plume and the debris fire carry
-`WO_ROCKET_FIRE` (class 6) and `sparks` (class 6 on the plume, class 7 on the debris fire). A frame of
-ours (headless, a moving craft at 30 shield with a forced hit, 1280x720, zoomed on the hull) shows
-short white and yellow dashes trailing off the hull beside the grey smoke: that is the draw of these
-emitters, and not separable from the frame which emitter a dash is (confidence 65 that these are the
-lines the maintainer saw; the isolating test is to list one effect and re-render). It is a
-**`FAR_BARS`** matter for the class 6 emitters, and **`CAPPED_BARS`** for the debris fire's class 7
+`WO_ROCKET_FIRE` (class 6) and `sparks` (class 6 on the plume, class 7 on the debris fire).
+
+**Controls, ours, headless, a moving craft, tick 680, 1280x720, the hull cropped 2x** (the same build,
+one flag changed each): shield 30 with **no hit** shows only short white and yellow dashes beside the
+hull, the wall's contact sparks (the first dashes seen near a left wall were these, not the fire); shield
+90 with the hit (MILD alone) adds a few smooth orange streaks; 55 (MODERATE) adds grey smoke and orange
+blobs; 30 (CRITICAL and MODERATE) adds the same smoke and, at the nozzle, **a white blown-out block
+with horizontal bands**, which is `WO_DAMAGE_CRITICAL`'s one class 6 emitter on the procedural
+profile (confidence 75 that this is the white the maintainer means; which dash of the wreck effects is
+white was not isolated, and the wreck frames show orange fireballs, not white lines).
+
+It is a **`FAR_BARS`** matter for the class 6 emitters, **`CAPPED_BARS`** for the debris fire's class 7
 `sparks`; `WO_DAMAGE_CRITICAL` also needs a `SPRITES` entry (a far bar of an effect outside it reads
 no sprite; MILD, MODERATE, the plume and the debris fire are already in it). What decides it, per
 effect, is a matched capture of the original: a rival struck below 40 shield (the shield poked before
