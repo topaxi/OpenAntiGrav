@@ -814,22 +814,22 @@ impl Audio {
     }
 
     /// Parks the race's sound for a pause screen that keeps the race: the continuous voices
-    /// (engines, shield, ambience) end, to be rebuilt from the state on resume, and every voice
-    /// in flight (the countdown's `ready` and `go`, the flyby's voice-over, a weapon cue, an
-    /// announcer line) freezes where it is, music excepted. A sound started after this call,
+    /// (engines, shield, ambience) end, to be rebuilt from the state on resume, a cue's words
+    /// that have not begun (the countdown's `ready` and `go`, an announcer line) wait with their
+    /// delays, and the word already sounding plays out, as in the original. The flyby's
+    /// voice-over, which belongs to the music player, freezes. A sound started after this call,
     /// such as the pause screen's own, plays (`docs/ui/pause-menu.md`, "Sound").
     pub fn park_race_sfx(&mut self) {
         self.stop_continuous_race_sfx();
         self.hold_race_voices();
     }
 
-    /// Freezes every voice in flight as [`Self::park_race_sfx`] does, and leaves the continuous
-    /// ones sounding in place: for a pause that stops the race's ticks, where they stand still
-    /// with it.
+    /// Holds what [`Self::park_race_sfx`] holds and ends nothing: for a pause that stops the
+    /// race's ticks and leaves the continuous voices sounding.
     pub fn hold_race_voices(&mut self) {
         let flyby = self.pre_race_voice_id();
         self.output.with_mixer(|mixer| {
-            mixer.hold_all_but(Bus::Music);
+            mixer.hold_unstarted();
             if let Some(id) = flyby {
                 mixer.hold(id);
             }

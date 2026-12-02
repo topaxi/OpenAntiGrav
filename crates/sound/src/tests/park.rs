@@ -34,36 +34,54 @@ fn ticks(audio: &mut Audio, count: usize) {
     }
 }
 
-/// The countdown's voice, a pause during it, and the resume: the playhead stands where the pause
-/// found it, the pause screen's own sound plays through it, and the voice goes on after.
+fn word_after(audio: &Audio, bus: Bus, seconds: f64) -> oag_audio::VoiceId {
+    let id = voice(audio, bus);
+    audio
+        .output()
+        .with_mixer(|mixer| mixer.delay_start(id, seconds));
+    id
+}
+
+/// The countdown's `ready` is words on delays: a pause during it holds the words that have not
+/// begun, so the next one starts the same time after the resume as it would have without the
+/// pause, and lets the word already sounding play out, as the original does
+/// (`docs/ui/pause-menu.md`, "Sound").
 #[test]
-fn a_countdown_voice_waits_out_a_pause_and_goes_on_after_it() {
+fn a_countdown_voice_holds_its_later_words_through_a_pause() {
     let mut audio = audio();
-    let ready = voice(&audio, Bus::Speech);
+    let sounding = voice(&audio, Bus::Speech);
+    let later = word_after(&audio, Bus::Speech, 1.0);
     ticks(&mut audio, 30);
-    let before = at(&audio, ready);
-    assert!(before > 0.4, "the voice is under way: {before}");
+    assert_eq!(at(&audio, later), 0.0, "half a second of its delay is left");
+    let word = at(&audio, sounding);
 
     audio.park_race_sfx();
     let accept = voice(&audio, Bus::Sfx);
     ticks(&mut audio, 60);
     assert_eq!(
-        at(&audio, ready),
-        before,
-        "the playhead holds through the pause"
+        at(&audio, later),
+        0.0,
+        "the later word does not start in the pause"
+    );
+    assert!(
+        (at(&audio, sounding) - word - 1.0).abs() < 0.02,
+        "the sounding word is not cut: {word} then {}",
+        at(&audio, sounding)
     );
     assert!(
         at(&audio, accept) > 0.9,
-        "the pause screen's own sound is not held"
+        "the pause screen's own sound plays"
     );
     assert_eq!(audio.held_race_voices(), 1);
 
     audio.resume_race_voices();
-    ticks(&mut audio, 30);
-    let after = at(&audio, ready);
+    ticks(&mut audio, 25);
+    assert_eq!(at(&audio, later), 0.0, "still inside the delay it had left");
+    ticks(&mut audio, 10);
+    let started = at(&audio, later);
     assert!(
-        (after - before - 0.5).abs() < 0.02,
-        "it goes on from where it stood: {before} then {after}"
+        (started - 5.0 / 60.0).abs() < 0.02,
+        "it started half a second after the resume, 30 ticks: {started}"
     );
     assert_eq!(audio.held_race_voices(), 0);
 }
@@ -84,7 +102,7 @@ fn a_pause_leaves_the_music_voice_alone() {
 #[test]
 fn leaving_the_race_from_a_pause_ends_the_held_voices() {
     let mut audio = audio();
-    let ready = voice(&audio, Bus::Speech);
+    let ready = word_after(&audio, Bus::Speech, 1.0);
     audio.park_race_sfx();
     assert_eq!(audio.held_race_voices(), 1);
     audio.stop_race_sfx();
