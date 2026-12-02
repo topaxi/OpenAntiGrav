@@ -397,6 +397,7 @@ fn setup(handling: Handling) -> SimSetup {
         score_law: None,
         score_pace_terms: oag_title::eliminator::ScorePaceTerms::WITH_REPULSER_AND_SHURIKEN,
         flip_law: None,
+        wrong_way_kill_off: false,
         // A synthetic track authors no pads, which is also what every Pure
         // track does: an empty set is an ordinary state, not a stub.
         speedup_pads: Vec::new(),
