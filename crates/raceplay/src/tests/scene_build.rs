@@ -542,7 +542,10 @@ fn v2048_biases_every_race_pipeline_and_its_circuit() {
     assert!(built.speed_pad_pictures > 0, "no speed pad on the circuit");
     let (biased, all) = built.lod_biased;
     assert!(biased > 0, "no pipeline carries the bias");
-    assert_eq!(biased, all, "{biased} of {all} distinct pipelines biased");
+    assert_eq!(
+        biased, all,
+        "{biased} of the {all} pipelines that read the bias carry it"
+    );
     // The effect textures `oag_fx` draws take the same bias over their files' own chains.
     assert_eq!(
         built.effect_textures.len(),
