@@ -269,14 +269,15 @@ on):
 | 3 `ER_LAPSC` | label and `RaceState::laps_cleared` | `+0x1a14`, every completed lap (`craft+0x911` with `craft+0xacc >= 3`, so not the start-line crossing); [zone-mode.md](../ghidra/functions/psp-pulse-usa/zone-mode.md#laps-cleared-and-perfect-laps) |
 | 4 `MSC_DATA_PLAP` | label and `RaceState::perfect_laps` | `+0x1a16`, every completed lap with no `0x20` contact (a wall scrape or bump no shield absorbed), each also worth 2000 in `RaceState::score`; same page |
 | 5 `ER_TOP_SPEED` | label and `"<n> KM/H"` | `RunStats`' running maximum of the player's `\|dot(velocity, forward)\|`, kept as `Zone_Update` keeps it (`u16(speed * 100)`, printed `* 3600 / 100000`). **Chosen, not measured**: sampled per tick rather than on the original's frame, and the maximum is taken over the whole run, not only while the mode was racing |
-| 6 `ER_ZONE_SCORE` | label and `RaceState::score` | `+0x1a1c`, the 2000-point row-4 bonus included |
+| 6 `ER_ZONE_SCORE` | label and `RaceState::score` | `+0x1a1c`, the 2000-point row-4 bonus included. **Reads low**: this build's zone step pays only the clean-zone 500, not `Zone_Update`'s unconditional 500 per step (`0x0882f6bc`, `addiu a0,a0,0x1f4` before the dirty test), so it is 500 short per zone |
 | `tablehighlight` | No | `OnEnter` hides it after the populate |
 
 **Live, 2026-12-02** (headless `--drive` through the real front end, `pulse-psp-usa.chd`,
 `RACEBOX`, Zone, first circuit and team, `--autopilot`; the run was ended by a **temporary local
 `force_destroy` after the fifth lap**, reverted and not committed, because the autopilot does not
 wreck): `Total zones cleared: 15`, `Perfect zones: 15`, `Laps cleared: 5`, `Perfect laps: 5`,
-`Top speed: 867 KM/H`, `Zone score: 29544`. The autopilot touched nothing, so every lap was
+`Top speed: 867 KM/H`, `Zone score: 29544` (the 500-per-step shortfall of row 6 included). A
+second frame 60 ticks on reads the same. The autopilot touched nothing, so every lap was
 perfect; a spoiled lap is covered by `oag-race`'s
 `a_zone_run_counts_cleared_and_perfect_laps_and_pays_the_perfect_lap_bonus`.
 

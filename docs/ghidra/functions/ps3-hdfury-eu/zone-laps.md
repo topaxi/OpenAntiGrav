@@ -27,3 +27,16 @@ if (ship->0x6a64 & 0x4000000) { score += 100; ship->0x6a64 &= ~0x4000000; }   //
 `oag_race::RaceState`, so the counts and the bonus apply there too. **Not wired on screen:**
 HD's Zone results stay `Headline::Unresolved` (`docs/ui/endrace-screens.md`), so the counts
 show nowhere on HD yet. The `0x800000` bonus of 1200 is not read and not implemented.
+
+## Omega and 2048 (checked the same day)
+
+- **Omega** (`/omega/eboot-ps4-omega-eu.bin`), `FUN_012b3400` at `0x012b3fac..0x012b3fe4`: `INC word
+  [R15+0x30074]` when `ship+0x77e1` and `ship+0x7ff4 > 2`; on `ship+0x71f4 & 0x200000`, `ADD dword
+  [R15+0x3007c], 0x7d0` and `INC word [R15+0x30076]`; `0x800000` adds `0x4b0`, `0x4000000` adds 100.
+  **Checked, applies**: HD's law byte for byte.
+- **2048** (`/2048/eboot-vita-2048-eu-v104.elf`), `FUN_81186862` at `0x81186cdc..0x81186d28`:
+  `+0x2b1f4 += 1` when the crossed byte and `ship+0x6e54 > 2`; on `ship+0x60a4 & 0x200000`, the
+  score `+0x2b1fc += 0x7d0` and `+0x2b1f6 += 1`; `0x800000` adds `0x4b0`. **Checked, applies.**
+
+Both run the shared `RaceState`, so the counts and the bonus apply on them as built; neither
+shows the counts on an end screen.
