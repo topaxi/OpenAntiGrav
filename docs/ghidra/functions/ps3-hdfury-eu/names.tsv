@@ -1314,5 +1314,4 @@
 # 2026-12-01 look-back-camera: the look-back HUD layer switch (../psp-pulse-usa/look-back.md)
 0x0008fb18	function	Hud_SetLookBackLayer	65	../psp-pulse-usa/look-back.md
 
-0x00075a70	function	SPZone_UpdateScore	75	zone-laps.md
 
