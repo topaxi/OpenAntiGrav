@@ -89,6 +89,16 @@ wired** (the header is the front end's frame bar, static). GAME MANUAL is drawn 
   is kept and resumes, `Audio::hold_race_music`); the front end's menu loop does not start
   (measured on the original, `photo-mode.md`, "What entering stops"). A window losing focus,
   minimising and Android's `Suspended` open it the way ESCAPE does.
+- **The race's cue sequence waits with it, as the original's** (`Audio::park_race_sfx`,
+  `Mixer::hold_unstarted`). A cue's words that have not begun - the countdown's `ready` and `go`
+  are words on delays - stop their delays and start the same time after CONTINUE as they would
+  have without the pause; the word already sounding plays out and is not cut (measured, under
+  "Sound" below); the flyby's voice-over, which belongs to the music player, freezes with the
+  music. The pause screen's own `ACCEPT` is started after the hold and plays. Leaving instead of
+  resuming (QUIT, RESTART, a new race) ends the held voices (`Audio::stop_race_sfx`). A
+  split-screen race, which has no pause screen, holds the same words on its START freeze
+  (`Session::step_pause`; a network race has no pause). PHOTO MODE from the pause screen keeps
+  them held until it closes (`Session::leave_photo`).
 - **Not animated:** the header bar slides in from `Y = -24` on the original (`delay="1"`); ours
   is there from the first frame.
 - **Pulse's pause rows bloom (2026-11-24, `fe-worst-residuals`, confidence 85).** The original's pause screen ends its frame in the
@@ -184,6 +194,49 @@ Tests: the disc's lists per screen and the default, both pressings and PS2
 (`oag_pulse::pause_menu::tests`); the page, its words, Start and the pointer
 (`oag_ui::menu::tests::pause`); the game driving a real race: the rows per mode, ESCAPE and
 START, RESTART, QUIT, PHOTO and OPTIONS (`pause_menu_ground_truth`).
+
+### Sound
+
+**Measured, PPSSPP v1.20.4, Pulse USA, confidence 80.** `scripts/psp-pause-voices.py` restarts a
+Time Trial from the pause menu, waits for `ready` (`Scream_StartSound`, bank `SPEECH`, cue 11),
+presses START 94 frames later (the countdown's "2"), stays in `InGame Pause SP Time Trial` for 190
+frames, presses CROSS (CONTINUE) and logs every call of one `sceSas` stub with the frame (60 Hz,
+the time of `ready` as zero):
+
+| stub | calls in the run |
+| --- | --- |
+| `__sceSasSetKeyOn` (`0x08a76c4c`) | `ready`'s words at 24.7, 27.5, 38.8, 72.2, 75.0; the pause's `ACCEPT` (voice 5) at 94.2; **none for 190 frames**; voice 9 at the resume (283.5); `ready`'s next words (voices 6, 7) at 300.3 and 300.6; `go` at 372.6 |
+| `__sceSasSetKeyOff` (`0x08a76c6c`) | voice 5 (the pause's `ACCEPT`) at the pause; **voices 6 and 7, the words sounding when it opened, are not keyed off** until the sequencer reaches them at 292 to 298, after the resume |
+| `__sceSasSetPause` (`0x08a76c54`) | none in the whole run |
+
+So the original **holds the cue sequencer, not the voices**: no word is keyed on for the 190
+frames of the pause, `ready`'s next words are keyed on at 300.3, which is 111.0 frames after
+`ready` once the 189.3 frames of pause are taken off (no unpaused control run was made, so that
+figure is not compared), `go` follows 183.3 frames after `ready` on the same terms against the 180.0
+`countdown-voice.md` measured (the pause's own entry and exit frames are not taken off), and the
+word that was already sounding when START was pressed is neither keyed off nor paused, so it plays
+out in hardware (`ready` is six waveforms in 3.73 s, so a word is about 0.6 s on average). Nothing
+is cut. `Scream_TickHandlers` skips a handler with `+0x16 & 2` set and `Scream_StepCommandList`
+takes no hit in the pause (`photo-mode.md`, "What entering stops"), which is the same fact from
+the code. Run twice (pause at frame 94.2 and 97.2 of `ready`), the second logging `SetKeyOff`.
+
+**Ours is the same** (maintainer's choice): `Mixer::hold_unstarted` holds the voices whose start
+delay has not run out and leaves the sounding word. `pause_menu_ground_truth::a_pause_during_the_countdown_holds_its_voice_until_the_resume`
+(Pulse), `hd_pauses_its_countdown_voice_too` and the oag-sound `park` tests (a later word does not
+start in the pause, starts the remaining delay after the resume, the sounding word is not cut) pin it.
+
+**Not checked: the engine.** No `SetKeyOff` or `SetPause` of an engine voice (0 to 4) was seen at
+the pause either, so the original's looping engine voice may keep sounding in hardware at its
+last pitch through the pause, against `photo-mode.md`'s "Audio stops" (read off the sequencer's
+hit counts, not heard). Ours stops it (`Audio::stop_race_sfx`). Open: `psp-pause-voices.py --bp
+0x08a76c6c` with `--paused 600` and an audio dump, or a read of the SAS voice's `endx` bit.
+
+**HD and the others: not checked live** (RPCS3 was held by another lane). Statically
+`Scream_TickHandlers` (`0x0062e098`) skips a handler with `+0x22 & 2` set
+(`docs/ghidra/functions/ps3-hdfury-eu/sound.md`), the same law at a shifted offset, so the sequencer
+hold is expected there too (confidence 50). Recipe: `rpcs3-drive.py` on a grid state, break on
+the `Scream` key-on, pause 1.5 s into the countdown, count key-ons during the pause. Pure and
+PS2 inherit from the PSP measurement, Omega and 2048 from HD.
 
 ### PS2
 
