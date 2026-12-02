@@ -145,6 +145,7 @@ pub const EFFECTS: &Effects = &{
     effects.sprites = SPRITES;
     effects.extents = EXTENTS;
     effects.far_bars = FAR_BARS;
+    effects.capped_bars = CAPPED_BARS;
     effects.templates = TEMPLATES;
     effects.turbulence = TURBULENCE;
     // The `PartRender` SPU job, image `0x0080bb80`;
@@ -188,8 +189,11 @@ const TURBULENCE: &[&str] = &[engine_effects::DETONATOR_EMP_EFFECT];
 /// And the Rocket's flare, whose launch streaks the bar turns from one white beam at the camera
 /// into small flames, and its track blast, whose streaks the original draws as sprite quads
 /// (`docs/rendering/particle-fill.md`, "A Rocket on the wall paired"). The craft blast's
-/// streaks stay procedural.
+/// streaks stay procedural. And the collision spark, whose class-6 `WO_SHIP_COLL_SPARK` and
+/// `_TRAIL` the original draws as one sprite quad each, long and orange
+/// (`docs/ghidra/functions/ps3-hdfury-eu/ship-collision-fx.md`, "The spark's look against ours").
 const FAR_BARS: &[&str] = &[
+    engine_effects::COLLISION_SPARK_EFFECT,
     engine_effects::DETONATOR_CANNON_SPARKS_EFFECT,
     engine_effects::TRAIL_HITSHIP_EFFECT,
     engine_effects::TRAIL_HITSHIP_RED_EFFECT,
@@ -203,6 +207,13 @@ const FAR_BARS: &[&str] = &[
     engine_effects::ROCKET_FLARE_EFFECT,
     engine_effects::TRACK_BLAST_EFFECT,
 ];
+
+/// The effects whose class-7 particles draw as the capped bar: the collision spark's `bits`, which
+/// the original builds as twelve vertices, a head cap, a body and a tail cap (`PartRender_ModeGeometry`
+/// row 6, `docs/ghidra/functions/ps3-hdfury-eu/engine-trail.md`, "Class 6 is render mode 5"; the
+/// ring of a wall scrape holds three quads per `bits` particle, `v` `1` to `0.5`, `0.5`, `0.5` to
+/// `0`).
+const CAPPED_BARS: &[&str] = &[engine_effects::COLLISION_SPARK_EFFECT];
 
 /// The effects whose sprite templates play: the Plasma head's ring and glow and the
 /// wind-up's glow. The release's `FLASH` and the blast's `START_FLASH` stay muted: with
