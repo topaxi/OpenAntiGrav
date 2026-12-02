@@ -209,6 +209,37 @@ pub(super) fn scene_with_billboards(
     billboards: crate::adverts::Billboards,
     weapon_pads: Option<Model>,
 ) -> Scene {
+    scene_with_billboards_sorted(
+        device,
+        queue,
+        track,
+        liveries,
+        msaa,
+        (hd_bloom, omega_tonemap, wo_composite),
+        billboards,
+        weapon_pads,
+        oag_display::display::ScenerySort::Depth,
+    )
+}
+
+/// [`scene_with_billboards`] built under `scenery_sort`: anything but `Depth` leaves the
+/// circuit's foliage pairs as recipes.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn scene_with_billboards_sorted(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    track: Model,
+    liveries: &[Livery],
+    msaa: oag_display::display::Msaa,
+    (hd_bloom, omega_tonemap, wo_composite): (
+        Option<oag_post::hd_bloom::Params>,
+        Option<oag_post::omega_tonemap::Params>,
+        Option<oag_post::wo_composite::Params>,
+    ),
+    billboards: crate::adverts::Billboards,
+    weapon_pads: Option<Model>,
+    scenery_sort: oag_display::display::ScenerySort,
+) -> Scene {
     Scene::new(
         device,
         queue,
@@ -241,7 +272,7 @@ pub(super) fn scene_with_billboards(
         Anisotropy::Off,
         None,
         msaa,
-        oag_display::display::ScenerySort::Depth,
+        scenery_sort,
         Vec::new(),
         mesh_render::Light::stand_in(),
         oag_display::display::CircuitLighting::Original,
