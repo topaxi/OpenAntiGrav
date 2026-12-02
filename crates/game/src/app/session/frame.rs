@@ -520,6 +520,23 @@ impl Session {
             if photo_tick {
                 self.tick_photo(&pointer, inputs.get(0));
             }
+            // The look-back button, held, each seat's on its own view: the simulation never
+            // reads it, the view does every frame (`Race::set_seat_look_back`). A networked
+            // race has this machine's devices on slot 0 and one view, the player's seat's. A
+            // demo and a benchmark are nobody's to look back from.
+            let may_look_back = self.photo.is_none() && !self.in_demo() && !self.on_benchmark();
+            if let Stage::Race(stage) = self.stack.top_mut() {
+                let held = |slot: usize| {
+                    may_look_back && inputs.get(slot).buttons.is_held(Button::Triangle)
+                };
+                if stage.race.core.player_slot() == 0 {
+                    for slot in 0..oag_gameplay::MAX_PLAYERS {
+                        stage.race.set_seat_look_back(slot, held(slot));
+                    }
+                } else {
+                    stage.race.set_look_back(held(0));
+                }
+            }
             // SELECT on `Race End Photo` opens photo mode, once that screen takes input; on
             // any other race tick it is the camera cycle.
             let at_the_finish = matches!(self.stack.top(), Stage::Race(stage)

@@ -290,6 +290,8 @@ impl Race {
                 && self.core.sim.world.mode() == oag_race::Mode::Eliminator,
             race_line: self.core.sim.race_line(slot),
             player_tags: self.player_tags_for(slot),
+            looking_back: self.looks_back_from(slot),
+            rear_markers: self.rear_markers_for(slot),
             kill_target: if self.core.sim.world.mode() == oag_race::Mode::Eliminator {
                 let score = self.core.sim.world.ships[slot].standing.whole_score();
                 self.view

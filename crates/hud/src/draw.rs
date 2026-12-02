@@ -862,6 +862,9 @@ enum Sight {
 }
 
 fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
+    if readout.looking_back {
+        return super::reverse_view::frame(cx, readout);
+    }
     // The kill column is Pulse's alone - see [`oag_title::HudArt::kill_column`] -
     // and so are the message lines, [`oag_title::HudArt::message_slots`].
     let ungated;
