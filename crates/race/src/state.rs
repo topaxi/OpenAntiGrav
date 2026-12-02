@@ -554,7 +554,7 @@ impl RaceState {
         }
     }
 
-    /// Steps the zone counter, and pays out a zone that ended clean.
+    /// Steps the zone counter, pays every step and a zone that ended clean once more.
     fn advance_zone(&mut self, dt: f32, outcome: &mut Outcome) {
         self.score = self.score.saturating_add(zone::SCORE_PER_TICK);
         self.zone_timer += dt;
@@ -562,6 +562,7 @@ impl RaceState {
             return;
         }
 
+        self.score = self.score.saturating_add(zone::ZONE_STEP_SCORE);
         if self.zone_dirty {
             self.zone_dirty = false;
         } else {

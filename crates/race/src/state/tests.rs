@@ -590,3 +590,29 @@ fn only_a_zone_run_keeps_lap_tallies() {
         assert!(outcomes.iter().all(|o| !o.perfect_lap), "{mode:?}");
     }
 }
+
+/// `Zone_Update` pays 500 on every zone step (`0x0882f6bc`, before the dirty test) and 500
+/// more for a clean one: a dirty zone is worth its ticks and 500, a clean one its ticks and 1000.
+#[test]
+fn every_zone_step_pays_500_and_a_clean_one_500_more() {
+    let course = course();
+    let position = course.position(0).expect("in range");
+    let mut clean = RaceState::new(Mode::Zone, SpeedClass::VENOM);
+    let mut dirty = RaceState::new(Mode::Zone, SpeedClass::VENOM);
+    let mut ticks = 0;
+    let mut tick = COUNTDOWN;
+    while clean.zone == 0 {
+        clean.update(&course, position, tick, DT, false);
+        dirty.update(&course, position, tick, DT, tick == COUNTDOWN);
+        ticks += 1;
+        tick += 1;
+    }
+    assert_eq!(dirty.zone, 1);
+    assert_eq!(zone::ZONE_STEP_SCORE, 500);
+    assert_eq!(dirty.score, ticks + zone::ZONE_STEP_SCORE, "a dirty zone");
+    assert_eq!(
+        clean.score,
+        ticks + zone::ZONE_STEP_SCORE + zone::CLEAN_ZONE_BONUS,
+        "a clean zone"
+    );
+}

@@ -9,8 +9,8 @@
 | `0x0881c7e4` | function | `Zone_Update` | 78 |
 
 `Zone_Update` (`0x0881c7e4`, its one caller `FUN_0881c12c`) is Pulse's `Zone_Update` in Pure's
-layout: `+1` score per call (`+0x21d0`), a zone step each 10 s of `+0x21d8` worth 500 and 500 more
-for a clean zone (`+0x21dc` clear; `+0x21c6` the perfect-zone count), 100 for a new speedup pad,
+layout: `+1` score per call (`+0x21d0`), a zone step each 10 s of `+0x21d8` worth 500 unconditionally (the
+same as Pulse's `0x0882f6bc`, wired as `zone::ZONE_STEP_SCORE`) and 500 more for a clean zone (`+0x21dc` clear; `+0x21c6` the perfect-zone count), 100 for a new speedup pad,
 the top speed `u16(speed * 100)` in `+0x21ce`. Two differences from Pulse inside it: the zone
 timer **subtracts** 10.0 where Pulse stores 0.0, and the step test is `10.0 < t` where Pulse's is
 `10.0 <= t`.
