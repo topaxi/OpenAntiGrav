@@ -408,6 +408,8 @@ pub use load::authored_length;
 #[cfg(feature = "view")]
 pub use load::load_view;
 #[cfg(feature = "view")]
+pub use load::prefetch::Prefetch;
+#[cfg(feature = "view")]
 pub use load::ripple::{Ripples, SpanPlaces};
 pub use load::{ModsDiffer, SimLoad, export_track, load, load_sim};
 #[cfg(feature = "view")]

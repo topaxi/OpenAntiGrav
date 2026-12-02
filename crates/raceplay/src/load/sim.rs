@@ -168,7 +168,14 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         )?
     };
     let (opened, craft_opened, title, craft_title) = pair.into_parts();
+    #[cfg_attr(not(feature = "view"), allow(unused_mut))]
     let mut archives = opened.archives.memoising_reads();
+    // The circuit's reads a prefetch made while the player chose a ship, if this launch is the
+    // race it was made for.
+    #[cfg(feature = "view")]
+    {
+        archives = super::prefetch::taking(archives, options);
+    }
     let mut craft = craft_opened.map(|opened| opened.archives.memoising_reads());
     report.push(format!("racing on {}", title.name));
     if craft.is_some() {

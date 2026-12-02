@@ -215,6 +215,10 @@ sound otherwise go on. A test that reads now-playing, the MUSIC page or an `sfx:
 leaves its switch off. Both are restart-safe arguments (`restartable_args`). The same switch on
 `oag_raceplay::Options` is `no_effects`, and on `oag_sound::Audio` `set_soundtrack`.
 
+`OAG_NO_READ_AHEAD=1` stops the menus reading the confirmed circuit's bytes while Ship Select is up
+([load time](../architecture/load-time.md), "Eighth round"), for a run that measures the difference
+or compares what a race loads with and without it.
+
 A drive counts ticks, but a step that waits (`until`, `select` on a row not there yet, a page
 transition) spends a number of them that depends on how fast the machine ran. The menus'
 backdrop (the movie and the Fury cloud's clip) does not advance on those waiting frames, so
@@ -246,6 +250,7 @@ by 0.04 of the width against a 0.01 tolerance.
 | `drag [left\|right\|middle] <dx> <dy>` | A button held at the pointer, moved this far in window pixels in steps and released. |
 | `fxrow <name>` | The pointer moved to the centre of a named EFFECTS panel row (`exposure`, `saturation`, `speed_blur`, `depth`, `aperture`, `focus`, `rewind`, `play`, `motion_blur`, `shutter`); fails unless photo mode's panel is up. |
 | `ticks N` | Let N ticks pass. |
+| `wait N` | Let N milliseconds of wall time pass, drawing frames at the pace a waiting step does: a dwell on a screen, which a tick count (unpaced here) is not. |
 | `frames <fraction>` | From here each frame is this fraction of a tick (above 0, at most 1; `frames 1` is whole ticks again), so a `screenshot` lands between two 60 Hz steps as a display faster than 60 Hz draws it: the craft turn and the campaign's cards are blended there, and the simulation steps a tick every `1/fraction` frames. A button tap or hold is counted in frames, so navigate in whole ticks and set it for the shots. |
 | `drop <path>` | A file dropped on the window: what the window's own drop event calls. A screenshot of ours on the main menu or in an attract demo opens in the replay viewer; anywhere else it is ignored. |
 | `draw` | Draw the next frame (nothing is written). Hints on screen are collected from drawn frames only, so a script `draw`s before it reads `hints`. |

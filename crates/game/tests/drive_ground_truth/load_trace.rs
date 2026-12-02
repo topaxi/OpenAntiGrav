@@ -18,7 +18,7 @@ fn a_menu_launched_race_logs_its_load_stages_and_one_summary() {
          set race.mode=speed_lap; select launch_race; press cross; \
          until screen=picker; select 03_Track; press cross; \
          until screen.id=ship-select; select Feisar; press cross; \
-         until stage=race within 4000",
+         until stage=race within 4000; draw; quit",
         None,
         &[("RUST_LOG", "warn,oag=debug,oag_assets=trace")],
     );
@@ -60,6 +60,13 @@ fn a_menu_launched_race_logs_its_load_stages_and_one_summary() {
     assert!(
         stderr.contains("  unaccounted: "),
         "the table says nothing of the remainder:\n{stderr}"
+    );
+
+    // The wait a player sees, from the press to the first race frame, as one line a window-less
+    // run can read.
+    assert!(
+        stderr.contains("race load: confirm to first race frame "),
+        "no confirm-to-first-frame line:\n{stderr}"
     );
 
     assert!(

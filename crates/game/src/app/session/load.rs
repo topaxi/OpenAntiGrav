@@ -428,12 +428,36 @@ impl Session {
     /// here** any more; it arrives at [`Self::finish_loading`], where the
     /// player is put back in the menus rather than dropped out of the game.
     pub(crate) fn launch_race(&mut self) -> Result<()> {
+        self.launch_began = Some(web_time::Instant::now());
         self.stalled = true;
         // The LAUNCH RACE row means a fresh race even when one is paused under
         // the menus (`Session::resume_race` is the way back to that one).
         self.drop_paused_race();
         let planned = self.plan_launch()?;
         self.load_planned(planned)
+    }
+
+    /// Starts reading the circuit Track Select just confirmed, so a race launched after a
+    /// pause on Ship Select finds its bytes held. The options are the RACE page's as they
+    /// stand; what a launch refreshes afterwards (settings, mods, seats, the network) only
+    /// decides whether the prefetch is still for that race, never what a taken entry holds
+    /// (`oag_raceplay::Prefetch`).
+    pub(crate) fn start_read_ahead(&mut self) {
+        self.read_ahead = None;
+        if std::env::var_os("OAG_NO_READ_AHEAD").is_some() {
+            return;
+        }
+        let (Some(shell), Some(mut options)) = (self.shell.as_ref(), self.race_options.clone())
+        else {
+            return;
+        };
+        if let Some(mode) = oag_race::Mode::from_name(&self.settings.race.mode) {
+            options.mode = mode;
+        }
+        options.track = shell
+            .track(options.mode, &self.settings.race.track)
+            .map(oag_raceplay::catalogue::Track::entry_name);
+        self.read_ahead = oag_raceplay::Prefetch::start(&options);
     }
 
     /// Loads the race `planned` describes behind the loading screen.
@@ -702,9 +726,10 @@ impl Session {
             (run.pending_card.take(), run.pending_event.take())
         });
         let backdrop = crate::loading::LoadBackdrop::of(options.demo, card);
+        let read_ahead = self.read_ahead.take();
         let worker = match event {
             Some(event) => race::LoadWorker::spawn_event(options, event, label, sink, plan_ahead),
-            None => race::LoadWorker::spawn(options, label, sink, plan_ahead),
+            None => race::LoadWorker::spawn_ahead(options, label, sink, plan_ahead, read_ahead),
         };
         // Spawned alongside the circuit read, for the same reason: fetching
         // this synchronously at the hand-off used to decode a full track on
