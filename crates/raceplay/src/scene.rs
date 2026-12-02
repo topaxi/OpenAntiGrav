@@ -1244,7 +1244,7 @@ impl Scene {
         let lod_biased = cache_scope.lod_biased_pipeline_counts();
         if disc_lod_bias != 0.0 {
             debug!(
-                "race scene texture LOD bias {disc_lod_bias}: {} of {} distinct pipelines",
+                "race scene texture LOD bias {disc_lod_bias}: {} of {} distinct pipelines that read it",
                 lod_biased.0, lod_biased.1
             );
         }

@@ -223,20 +223,25 @@ impl Scope {
         });
     }
 
-    /// `(distinct pipelines built with the scope's bias, all distinct pipelines)` so far.
+    /// `(distinct pipelines built with the scope's bias, distinct pipelines whose stages read
+    /// it)` so far. A pipeline whose stages never sample with the bias has it left out of its
+    /// key ([`Key::constants_of`]) and is in neither count.
     #[must_use]
     pub fn lod_biased_pipeline_counts(&self) -> (usize, usize) {
+        const BIAS: &str = "effect_lod_bias";
         with_open_cache(|cache| {
-            let biased = cache
+            let readers = cache
                 .pipelines
                 .keys()
-                .filter(|key| {
-                    key.constants
-                        .iter()
-                        .any(|(name, _)| *name == "effect_lod_bias")
-                })
-                .count();
-            (biased, cache.pipelines.len())
+                .filter(|key| read_by(key.vertex_entry, BIAS) || read_by(key.fragment_entry, BIAS));
+            let (mut biased, mut all) = (0, 0);
+            for key in readers {
+                all += 1;
+                if key.constants.iter().any(|(name, _)| *name == BIAS) {
+                    biased += 1;
+                }
+            }
+            (biased, all)
         })
     }
 
