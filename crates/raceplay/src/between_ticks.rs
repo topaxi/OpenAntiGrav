@@ -93,6 +93,9 @@ pub(super) struct Poses {
     /// How far between [`Self::previous`] and the current tick a draw is:
     /// `1.0` is the current tick exactly, and is the value outside a draw.
     alpha: f32,
+    /// The flyby's ticks as they stood before the latest tick path, for
+    /// [`Race::flyby_seconds`] to read back from.
+    intro_ticks: u32,
     /// Which tick path last moved the poses, and which one before it: a draw-side
     /// cache of anything gathered from a tick's poses keys on these. See
     /// [`Race::pose_generations`].
@@ -126,6 +129,7 @@ impl Default for Poses {
             previous: None,
             projectiles: Vec::new(),
             alpha: 1.0,
+            intro_ticks: 0,
             generations: PoseGenerations {
                 current: next_generation(),
                 previous: 0,
@@ -582,13 +586,23 @@ impl Race {
     /// over. The world is held at tick 0 under it, but the original's scenery clock runs through
     /// it (`docs/gameplay/race-intro.md`), so the world meshes add this to the race clock. The
     /// gantry's clock does not: the original starts it at the flyby's end, so it reads
-    /// [`Self::clock_seconds`]. Steps at the 60 Hz tick (no draw alpha of its own).
+    /// [`Self::clock_seconds`]. A draw between ticks reads it a share of the tick the flyby
+    /// last stepped back, as [`Self::clock_seconds`] does the world's; a tick path that did not
+    /// step the flyby leaves it as it was.
     #[must_use]
     pub fn flyby_seconds(&self) -> f32 {
-        self.view
-            .intro
-            .as_ref()
-            .map_or(0.0, |intro| intro.ticks() as f32 / 60.0)
+        let Some(intro) = &self.view.intro else {
+            return 0.0;
+        };
+        let ticks = intro.ticks();
+        let poses = &self.view.poses;
+        let behind = match poses.previous {
+            Some(_) if poses.alpha < 1.0 => {
+                (1.0 - poses.alpha) * ticks.saturating_sub(poses.intro_ticks) as f32
+            }
+            _ => 0.0,
+        };
+        (ticks as f32 - behind) / 60.0
     }
 
     /// The clock the world meshes' texture and node animation run on: [`Self::clock_seconds`] plus
@@ -719,6 +733,7 @@ impl RaceView {
     /// moves them: the first thing every tick path does.
     pub(super) fn capture_poses(&mut self, core: &SimRace) {
         self.poses.alpha = 1.0;
+        self.poses.intro_ticks = self.intro.as_ref().map_or(0, |intro| intro.ticks());
         self.hold_particles_still();
         self.poses.generations = PoseGenerations {
             current: next_generation(),

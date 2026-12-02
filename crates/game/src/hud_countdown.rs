@@ -293,8 +293,9 @@ impl Countdown {
     }
 
     /// Draws one frame at `seconds` into the authored `Anim Transform` and
-    /// `TEXOFFSET` tracks - `world.tick as f32 / 60.0` (the raw tick, not the
-    /// HUD's racing clock), the same clock
+    /// `TEXOFFSET` tracks - `oag_raceplay::Race::clock_seconds` (the raw tick
+    /// over 60 at a tick, not the HUD's racing clock, a share of a tick back
+    /// in a draw between ticks), the same clock
     /// [`oag_race::RaceState::thrust_gated`] gates on, so a caller shows this
     /// for exactly the measured countdown span and no other window. Composites
     /// over whatever `view` already holds (`LoadOp::Load`), the same
