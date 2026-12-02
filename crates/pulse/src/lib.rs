@@ -69,9 +69,9 @@ pub const TITLE: &Title = &Title {
     eliminator_fury: Some(oag_title::pre_race::Sourced::inherited(
         oag_title::eliminator::FuryRules {
             rule: oag_title::eliminator::EliminatorRule::Score(
-                oag_title::eliminator::ScoreRule::fury(
-                    oag_title::eliminator::ScoreTarget::Fixed(200),
-                ),
+                oag_title::eliminator::ScoreRule::fury(oag_title::eliminator::ScoreTarget::Fixed(
+                    200,
+                )),
             ),
             flip: Some(oag_title::eliminator::FlipRule::FURY),
             score_pace: oag_title::eliminator::ScorePaceTerms::WITH_REPULSER_AND_SHURIKEN,

@@ -303,9 +303,8 @@ pub(super) fn load_hud(
             .unwrap_or(archives.layout.platform),
     );
     let layout = layout.map(|layout| splice_assist_indicator(archives, title, layout, space, mode));
-    let layout = layout.map(|layout| {
-        splice_field_strip(archives, title, layout, space, options, mode, report)
-    });
+    let layout = layout
+        .map(|layout| splice_field_strip(archives, title, layout, space, options, mode, report));
 
     let (split, split_columns) = split_assets(archives, hud, mode, views, space, report);
     // The sheet packs the textures of every layout this race can draw, the

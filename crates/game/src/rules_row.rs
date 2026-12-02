@@ -38,11 +38,23 @@ mod tests {
         };
         assert_eq!(
             values(oag_pulse::TITLE, oag_race::Mode::Eliminator),
-            [("native".into(), "PULSE".into()), ("fury".into(), "FURY".into())]
+            [
+                ("native".into(), "PULSE".into()),
+                ("fury".into(), "FURY".into())
+            ]
         );
         assert!(values(oag_pulse::TITLE, oag_race::Mode::SingleRace).is_empty());
-        for title in [oag_pure::TITLE, oag_hd::TITLE, oag_omega::TITLE, oag_2048::TITLE] {
-            assert!(values(title, oag_race::Mode::Eliminator).is_empty(), "{}", title.name);
+        for title in [
+            oag_pure::TITLE,
+            oag_hd::TITLE,
+            oag_omega::TITLE,
+            oag_2048::TITLE,
+        ] {
+            assert!(
+                values(title, oag_race::Mode::Eliminator).is_empty(),
+                "{}",
+                title.name
+            );
         }
     }
 }

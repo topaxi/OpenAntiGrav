@@ -194,12 +194,9 @@ fn a_rank_digit_draws_only_for_a_score_row_that_has_a_craft() {
 fn a_score_race_heads_the_kills_widget_with_its_target() {
     let mut strings = oag_ui::language::StringTable::default();
     strings.merge(
-        [
-            ("IG_HUD_KILLS", "KILLS"),
-            ("OAG_RACE_TARGET", "TARGET"),
-        ]
-        .map(|(id, text)| (id.to_string(), text.to_string()))
-        .into(),
+        [("IG_HUD_KILLS", "KILLS"), ("OAG_RACE_TARGET", "TARGET")]
+            .map(|(id, text)| (id.to_string(), text.to_string()))
+            .into(),
     );
     let label = super::super::Label {
         idstring: Some("IG_HUD_KILLS".to_string()),
@@ -214,10 +211,16 @@ fn a_score_race_heads_the_kills_widget_with_its_target() {
         score_rows: true,
         ..Readout::default()
     };
-    assert_eq!(super::header(&scored, &label, &strings).unwrap(), "TARGET ( 200 )");
+    assert_eq!(
+        super::header(&scored, &label, &strings).unwrap(),
+        "TARGET ( 200 )"
+    );
     let kills = Readout {
         kill_target: 5,
         ..Readout::default()
     };
-    assert_eq!(super::header(&kills, &label, &strings).unwrap(), "KILLS (5)");
+    assert_eq!(
+        super::header(&kills, &label, &strings).unwrap(),
+        "KILLS (5)"
+    );
 }

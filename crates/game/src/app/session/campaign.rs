@@ -941,10 +941,7 @@ impl Session {
         if event.eliminator_rules == Some(oag_title::eliminator::RuleSet::Fury)
             && shell.title.eliminator_fury.is_none()
         {
-            return Err(format!(
-                "{} offers no FURY Eliminator",
-                shell.title.name
-            ));
+            return Err(format!("{} offers no FURY Eliminator", shell.title.name));
         }
         Ok(Extras {
             other_disc,
