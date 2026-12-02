@@ -444,6 +444,9 @@ impl Session {
     /// (`oag_raceplay::Prefetch`).
     pub(crate) fn start_read_ahead(&mut self) {
         self.read_ahead = None;
+        if std::env::var_os("OAG_NO_READ_AHEAD").is_some() {
+            return;
+        }
         let (Some(shell), Some(mut options)) = (self.shell.as_ref(), self.race_options.clone())
         else {
             return;

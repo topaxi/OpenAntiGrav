@@ -492,8 +492,9 @@ impl Archives {
     }
 
     /// These archives, answering [`Self::read_name`] from `ahead` where it holds the entry as
-    /// the archive that holds it here read it, and keeping what it hands over in the memo up
-    /// to [`crate::read_ahead::KEEP_ENTRY`]. For the load; see [`crate::read_ahead`].
+    /// the archive that holds it here read it, and keeping what it hands over as the memo keeps
+    /// a read of the disc (and, for a large entry, held apart:
+    /// [`crate::read_memo::ReadMemo::keep_taken`]). For the load; see [`crate::read_ahead`].
     #[must_use]
     pub fn taking_read_ahead(mut self, ahead: Arc<ReadAhead>) -> Self {
         self.read_ahead = Some(ReadAheadRole::Take(ahead));
@@ -858,7 +859,7 @@ impl Archives {
                 timing.ahead(self.holder_label(name), name, blob.len());
             }
             if let Some(memo) = self.read_memo.as_mut() {
-                memo.keep_up_to(name, &blob, crate::read_ahead::KEEP_ENTRY);
+                memo.keep_taken(name, &blob);
             }
             return Ok(blob);
         }

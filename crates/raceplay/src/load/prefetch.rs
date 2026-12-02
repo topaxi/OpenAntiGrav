@@ -15,10 +15,10 @@
 //! stays in the load, after the press.
 //!
 //! **What it reads**: the circuit's own file, the model container beside it where the track
-//! file points outside itself, and the collision container a 2048 circuit authors beside it,
-//! each through the function the load reads it with. It does not read the craft, the team's
-//! files, handling or weapons (a few KiB; `docs/architecture/load-time.md`, "The circuit's
-//! reads before LAUNCH").
+//! file points outside itself, the collision container a 2048 circuit authors beside it, the
+//! baked probes and HD's sky, through the functions the load reads them with. It does not read
+//! the craft, the team's files, handling or weapons (a few KiB;
+//! `docs/architecture/load-time.md`, "The circuit's reads before LAUNCH").
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -129,11 +129,22 @@ fn read_circuit(options: &Options, ahead: &Arc<ReadAhead>) {
     let Ok(blob) = archives.read_name(track) else {
         return;
     };
-    if !ahead.is_stopped() && oag_vex::vex::geometry_is_external(&blob) && !options.ribbon {
-        super::geometry::sibling_model(&mut archives, track, false, &mut report);
-    }
+    let geometry = if oag_vex::vex::geometry_is_external(&blob) && !options.ribbon {
+        super::geometry::sibling_model(&mut archives, track, false, &mut report).0
+    } else {
+        None
+    };
     if !ahead.is_stopped() {
         let _ = super::surfaces::of_track(&mut archives, track, &blob, &mut report);
+    }
+    if !ahead.is_stopped() {
+        let _ =
+            super::environment::read_probes(&mut archives, track, geometry.as_deref(), &mut report);
+    }
+    if !ahead.is_stopped()
+        && let Some(sky) = super::environment::sky_gtf_name(track)
+    {
+        let _ = archives.read_name(&sky);
     }
     let held = ahead.stats();
     log::debug!(

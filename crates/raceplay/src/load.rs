@@ -42,14 +42,14 @@ mod original_laws;
 mod pads;
 mod pose;
 #[cfg(feature = "view")]
+pub(crate) mod prefetch;
+#[cfg(feature = "view")]
 mod pulse_ps2;
 mod pulse_psp;
 #[cfg(feature = "view")]
 pub(super) mod ripple;
 pub(crate) mod roster;
 mod seams;
-#[cfg(feature = "view")]
-pub(crate) mod prefetch;
 #[cfg(feature = "view")]
 mod second_handle;
 pub(crate) mod sim;
