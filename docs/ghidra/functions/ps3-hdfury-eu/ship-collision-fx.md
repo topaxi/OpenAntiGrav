@@ -478,7 +478,7 @@ lineage: not a weapon change.
 | `0x002869b0` | `ParticleInstance_UpdateEmission` | 72 | the emission loop reading `+0x40`/`+0x44` against the record's interval and count ranges, the live cap and the spawn call; named from the loop, the caller chain not walked |
 | `0x0028c570` | `Random_RangeInt` | 78 | uniform integer in `[lo, hi]` off the system's generator, called twice per emission with the record's `+0x64/+0x68` and `+0x6c/+0x70` |
 
-## 2026-12-02: the spark's look against ours
+## The spark's look against ours (2026-12-02)
 
 Lane `hd-sparks`. The maintainer's report: HD's contact sparks draw white and their shape and
 texture look wrong. RPCS3 0.0.44-20683, Talon's Junction, the Fury Feisar, one wall scrape and one
@@ -531,7 +531,7 @@ particle share one depth in the ring). Probe, quad long and mid sides at strengt
   speed. Which mechanism stretches them (a velocity the instance adds regardless of `+0x4d0`, or the
   local-space frame carrying the position while the origin stays) is unread; both flags
   (`0x82000011`, `0x84000211`) leave `0x2` clear, so the frame ride is not the obvious one.
-- **The pair contact** was filmed (`pairfilm`: the same three textures, 33 white, 6 orange and 2 smoke
+- **The pair contact** was filmed (`rpcs3-hd-contact-film.py --mode pair --back 3`: the same three textures, 33 white, 6 orange and 2 smoke
   quads two frames after the contact at 490 km/h) but ours has no scenario that makes a pair contact at
   a chosen tick, so there is no pair.
 
@@ -540,6 +540,6 @@ same draw classes (modes 2, 5 aspect 3.0, 6; 2048 also the `_TRAIL` embers, Omeg
 `hd_2048_and_omega_ship_the_collision_spark_with_the_same_draw_classes`. Their
 `far_bars` and `capped_bars` do not list it and no frame of their spark has been paired.
 
-**RPCS3**: build 0.0.44-20683 (the binary dated 2026-12-02) refuses every saved HD state
+**RPCS3**: build 0.0.44-20683 (the binary dated 2026-12-02) refused the `hd-race-talons-venom-pack` state (the others were not tried)
 (`No savestate file found or savestate not compatible`); a cold walk (`emu-hd-race-walk.sh <lane> 8 0 0`,
 262 s) replaces a restore. The attach needs `OAG_RPCS3_GDB` unset (`emu-env.sh`'s `env.sh` sets it).
