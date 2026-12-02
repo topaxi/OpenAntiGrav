@@ -188,6 +188,8 @@ pub struct ViewSetup {
     pub chase_close: ChaseParams,
     /// The cockpit view's five values, from `<InternalCamera>`.
     pub internal: InternalParams,
+    /// The look-back view's three read values, from `<BackwardCamera>`.
+    pub backward: oag_render::camera::backward::BackwardParams,
     /// Each grid slot's `engine_flare` locator, in **that slot's own hull's**
     /// model space. Slot 0 is the player's.
     ///
@@ -304,6 +306,8 @@ pub struct ViewSetup {
     /// Whether this race's HUD stays hidden until the race is released:
     /// `oag_title::RaceDefaults::hud_waits_for_go` naming the race's mode.
     pub hud_waits_for_go: bool,
+    /// `oag_title::RaceDefaults::look_back_hides_hud`.
+    pub look_back_hides_hud: bool,
     /// The song-name marquee, read at load for a title that authors one.
     pub now_playing: Option<crate::now_playing::View>,
     /// [`Options::world_clock_offset`], carried to the scene's animation clock.
@@ -427,6 +431,11 @@ impl ViewSetup {
                 length: 0.0,
                 pitch: 0.0,
             },
+            backward: oag_render::camera::backward::BackwardParams {
+                fov: 0.0,
+                length: 0.0,
+                pitch: 0.0,
+            },
             nozzles: Vec::new(),
             nozzle_axes: Vec::new(),
             engine_lights: Vec::new(),
@@ -449,6 +458,7 @@ impl ViewSetup {
             mine_blast_colours: Vec::new(),
             capture_hud: None,
             hud_waits_for_go: false,
+            look_back_hides_hud: true,
             now_playing: None,
             world_clock_offset: 0.0,
             gantry_seconds: None,

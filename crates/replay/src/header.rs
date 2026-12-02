@@ -247,10 +247,14 @@ pub struct Setup {
     /// fresh seed.
     #[serde(skip_serializing_if = "Option::is_none", with = "optional_seed_bits")]
     pub roster_seed: Option<u64>,
-    /// The opposing craft by slot, front of the grid first, where a Tournament's later leg
-    /// re-gridded them; empty for slot order.
+    /// The craft by slot, front of the grid first, where a Tournament's later leg re-gridded
+    /// them; empty for slot order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tournament_grid: Vec<u8>,
+    /// [`Self::tournament_grid`] places the people's craft too, rather than leaving them the
+    /// back rows.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub tournament_grid_places_people: bool,
 }
 
 /// What marks a replay as a fork of another (ADR-0087, decision 9): the tick the live pad first

@@ -368,6 +368,7 @@ impl NetPlay {
             seed: server.seed,
             roster_seed: None,
             tournament_grid: Vec::new(),
+            tournament_grid_places_people: false,
             people: server.people,
             views: 1,
             opponents: server.opponents,

@@ -604,6 +604,15 @@ impl Session {
         }
         let mode = plan.mode;
         let is_tournament = mode == oag_race::Mode::Tournament;
+        let grid_rule = if is_tournament {
+            crate::mods::tournament_grid::rule_or_original(
+                &self.settings.mods,
+                shell.title,
+                &self.settings.mod_settings,
+            )
+        } else {
+            Default::default()
+        };
         let first_track = if is_tournament {
             cell.tournament_tracks.first()
         } else {
@@ -716,8 +725,8 @@ impl Session {
                 });
         run.campaign_difficulty = difficulty;
         run.campaign_ai_skill_scale = ai_skill_scale;
-        run.tournament =
-            is_tournament.then(|| oag_raceplay::tournament::Progress::new(leg_entries));
+        run.tournament = is_tournament
+            .then(|| oag_raceplay::tournament::Progress::new(leg_entries).with_rule(grid_rule));
         if matches!(
             self.stack.screen(),
             Some(crate::app::screen_stage::Screen::PureChain(_))

@@ -227,6 +227,7 @@ impl Race {
             // running bit is set and the held id maps to none. The timer under it is
             // `RaceSim::sub_weapon`.
             pickup: held,
+            pickup_figures: self.core.sim.pickup_figures(slot),
             ext: oag_hud::ext_draws::Outputs {
                 pickup_look: hud.pickup_look.clone(),
                 ..self.core.sim.extensions.hud(slot, self.core.sim.world.tick)
@@ -289,6 +290,8 @@ impl Race {
                 && self.core.sim.world.mode() == oag_race::Mode::Eliminator,
             race_line: self.core.sim.race_line(slot),
             player_tags: self.player_tags_for(slot),
+            looking_back: self.looks_back_from(slot),
+            rear_markers: self.rear_markers_for(slot),
             kill_target: if self.core.sim.world.mode() == oag_race::Mode::Eliminator {
                 let score = self.core.sim.world.ships[slot].standing.whole_score();
                 self.view

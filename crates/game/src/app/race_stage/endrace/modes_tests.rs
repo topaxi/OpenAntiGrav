@@ -1,6 +1,6 @@
 //! The Zone and Eliminator tables' builders: what a finished race hands the screens.
 
-use super::{elimination_results, tournament_results, zone_results};
+use super::{elimination_results, loyalty_lap_terms, tournament_results, zone_results};
 use oag_raceplay::scoreboard::{Board, Row};
 use oag_raceplay::tournament::Progress;
 
@@ -46,13 +46,15 @@ fn a_launch_with_no_team_leaves_the_team_cells_absent() {
     assert_eq!(table.place(), Some(2));
 }
 
-/// The two numbers the world keeps come through as they are, the two the view tallies
-/// come from it, and the two the original steps by an unrecovered rule stay off.
+/// The four numbers the world keeps come through as they are, and the two the view
+/// tallies come from it: `Laps cleared` and `Perfect laps` are the race state's own.
 #[test]
-fn the_zone_table_blanks_the_two_rows_it_cannot_count() {
+fn the_zone_table_fills_every_row_from_the_run() {
     let state = oag_race::RaceState {
         zone: 9,
         score: 12_345,
+        laps_cleared: 3,
+        perfect_laps: 2,
         ..oag_race::RaceState::default()
     };
     let table = zone_results(&state, oag_raceplay::RunStats::default());
@@ -60,8 +62,26 @@ fn the_zone_table_blanks_the_two_rows_it_cannot_count() {
     assert_eq!(table.score, 12_345);
     assert_eq!(table.perfect_zones, Some(0));
     assert_eq!(table.top_speed_kmh, Some(0));
-    assert_eq!(table.laps_cleared, None);
-    assert_eq!(table.perfect_laps, None);
+    assert_eq!(table.laps_cleared, Some(3));
+    assert_eq!(table.perfect_laps, Some(2));
+}
+
+/// A Zone run pays loyalty on its own tallies (`Race_ComputeLoyaltyAward`'s `+0x1140`,
+/// `+0x1144`, `+0x1138`); another mode on the laps it flew and no perfect-lap term.
+#[test]
+fn zone_loyalty_pays_its_cleared_and_perfect_laps() {
+    let zone = oag_race::RaceState {
+        mode: oag_race::Mode::Zone,
+        laps_cleared: 4,
+        perfect_laps: 3,
+        ..oag_race::RaceState::default()
+    };
+    assert_eq!(loyalty_lap_terms(&zone, 9, 7), (4, 3, 7));
+    let trial = oag_race::RaceState {
+        mode: oag_race::Mode::TimeTrial,
+        ..oag_race::RaceState::default()
+    };
+    assert_eq!(loyalty_lap_terms(&trial, 3, 7), (3, 0, 0));
 }
 
 /// A mid-Tournament menu opens on `ER_NEXT_RACE`, so a plain confirm

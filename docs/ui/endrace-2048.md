@@ -126,6 +126,7 @@ change made in the pause menu since is not overwritten by the next launch.
 | Pause menu: QUIT RACE | the same | **chosen, not measured**: not walked on the original |
 | RACE AGAIN (restart tile), RESTART RACE | the race; the run keeps its origin, so the next exit still lands on the map | - |
 | A downloadable (HD, Fury) cell, same exits | its own tier map | inherited from the base map |
+| A launch refused before any load (a cell whose circuit the source does not offer) | the map it came from, on that event or cell | ours: the original never refuses a tile it drew open |
 
 A RACEBOX or MULTIPLAYER race is not marked and still leaves to the menus.
 
@@ -134,18 +135,46 @@ chooser; the return opens the chooser again with the map over it, so Back still
 goes to the chooser. Driven by QUIT RACE (`omegas_2048_event_returns_to_the_map_over_its_chooser`)
 and, once by hand, by finishing Event 1 and dismissing the built-in results table
 (Omega has no end pages). What Omega's original does after a 2048 event is not
-observed. **HD: not affected**: its end menu's RETURN TO GRID already reopens
-Cell Selection on the raced cell (driven once, `grid8_3_1`).
+observed. A refused launch uses the same code on Omega (`follow_launch`), which has
+no downloadable add-ons (`oag_omega`'s `add_ons` is empty), so only its event arm
+and the chooser handling apply and neither is driven there. **HD: not affected**:
+its end menu's RETURN TO GRID already reopens Cell Selection on the raced cell
+(`drive_ground_truth::hd_campaign_return`, `grid8_4_1`). On Omega the end menu is
+unwired (`endrace_entry: None`), so RETURN TO GRID is unreachable there: **checked,
+differs**.
 
 A race off the map whose load fails goes back to the map too (the run's origin is
 what the failed-load arm opens the menus from; read, not driven).
 
-**Open:** a launch refused or failing before any load starts (`follow_launch`'s
-error, a tier cell this build cannot race) still lands on the menus, as before. The
-HD and Fury tier maps draw no focus mark under the cursor, before a race as after it.
+### The focus mark on the tier maps
+
+The HD and Fury tier maps draw the base map's focus marks, since they are the same
+`CampaignMap` draw. Which one depends on the last input:
+
+- **Pointer, or no d-pad press yet**: the orange `hex_select` ring.
+- **After a d-pad press**: no ring; the focused tile's grey pulses (the law Omega's
+  pad handler gives, `../ghidra/functions/ps4-omega-eu/campaign-map-pad.md`, "How
+  focus is drawn"), with the ripple.
+
+The pulse's low point is the neighbours' own grey, so a still taken there shows no
+mark. Face brightness of one tile over eight stills 10 ticks apart, pad state
+(`oag-game --drive`, 2026-12-01):
+
+| Map | Focused tile | Other tiles |
+| --- | --- | --- |
+| Base (`2048 - Event 2`) | 189, 200, 217, 227, 223, 208, 192, 189 | constant |
+| HD (`grid0_3_2`) | 192, 197, 214, 228, 230, 218, 201, 192 | constant |
+
+**Inherited, not measured** on the tiers: the original's tier button class
+(`TouchCampaignHD_Item`) was never read
+([campaign-map-projection.md](../ghidra/functions/vita-2048-eu-v104/campaign-map-projection.md)),
+and the Vita original draws no pad focus at all
+([pad-focus.md](../ghidra/functions/vita-2048-eu-v104/pad-focus.md)).
 
 Tests: `campaign_return_2048_ground_truth` (each exit above through `oag-game
---drive`, all red without the wiring), `a_race_off_the_campaign_map_leaves_to_the_map`.
+--drive`, all red without the wiring; `a_refused_tier_cell_returns_to_its_own_map`
+overrides one grid file so its cell names a circuit no source has),
+`a_race_off_the_campaign_map_leaves_to_the_map`.
 
 ## Verification
 

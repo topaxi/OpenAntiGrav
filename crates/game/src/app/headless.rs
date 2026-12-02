@@ -899,6 +899,7 @@ pub(crate) fn race_launch(
                 anim_seconds: cli.anim_seconds,
                 boost_fov_kick: settings.graphics.boost_fov_kick,
                 camera_view: cli.camera_view.unwrap_or(settings.graphics.camera_view),
+                look_back: cli.look_back,
                 msaa: render_profile.msaa,
                 motion_blur: render_profile.motion_blur,
                 motion_blur_resolution: render_profile.motion_blur_resolution,

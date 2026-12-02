@@ -79,6 +79,7 @@ impl Default for Options {
             seed: None,
             roster_seed: None,
             tournament_grid: Vec::new(),
+            tournament_grid_places_people: false,
             pose: None,
             field: Vec::new(),
             hud: None,

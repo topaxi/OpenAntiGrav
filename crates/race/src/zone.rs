@@ -54,12 +54,29 @@ pub const STEP_SECONDS: f32 = 10.0;
 /// Confidence **84**.
 pub const SCORE_PER_TICK: i32 = 1;
 
+/// Score added on every zone step, clean or not.
+///
+/// `Zone_Update` (`0x0882f5cc`) adds `0x1f4` to `+0x1a1c` at `0x0882f6bc`, before the dirty test
+/// at `0x0882f6c4`; the clean branch adds [`CLEAN_ZONE_BONUS`] on top. Pure (`0x0881c7e4`) and
+/// HD (`0x00075a70`) pay the same unconditional 500. Confidence **85**
+/// (`docs/ghidra/functions/psp-pulse-usa/zone-mode.md`, "Laps cleared and perfect laps").
+pub const ZONE_STEP_SCORE: i32 = 500;
+
 /// Score added for a zone completed without touching anything.
 ///
 /// `*(int *)(obj + 0x1a1c) += 500` under the clean-zone branch, which also
 /// increments the perfect-zone tally and grants the shield recharge. Confidence
 /// **82**.
 pub const CLEAN_ZONE_BONUS: i32 = 500;
+
+/// Score added for a perfect lap: one completed without a wall scrape nothing absorbed
+/// (`craft+0x860 & 0x20`).
+///
+/// `Zone_Update` (`0x0882f5cc`) adds `0x7d0` to `+0x1a1c` and one to the perfect-lap
+/// tally `+0x1a16` on the tick `craft+0x860 & 0x200000` is set (`0x0882f758`..`0x0882f788`),
+/// which `Craft_UpdateLapProgress` sets on a clean completed lap. Confidence **85**
+/// (`docs/ghidra/functions/psp-pulse-usa/zone-mode.md`, "Laps cleared and perfect laps").
+pub const PERFECT_LAP_BONUS: i32 = 2000;
 
 /// Score added for entering a speed pad that is not the one already under the
 /// ship.

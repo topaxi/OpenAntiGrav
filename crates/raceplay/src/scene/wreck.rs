@@ -135,7 +135,7 @@ impl Scene {
     /// Whether the hull is left undrawn for `slot`: the player's own in the
     /// cockpit view (`RaceView::draws_own_ship`), or any craft whose wreck is live.
     pub(super) fn hull_skipped(&self, race: &Race, slot: usize) -> bool {
-        (slot == 0 && !race.view.draws_own_ship()) || self.is_wrecked(race, slot)
+        race.view.hides_hull_of(&race.core, slot) || self.is_wrecked(race, slot)
     }
 
     /// Writes every live wreck's pose, as the hull's own is written.
@@ -196,7 +196,7 @@ impl Scene {
         for slot in 0..usize::from(race.core.sim.ship_count()) {
             if !self.is_wrecked(race, slot)
                 || self.wreck_hidden(race, slot)
-                || (slot == 0 && !race.view.draws_own_ship())
+                || race.view.hides_hull_of(&race.core, slot)
             {
                 continue;
             }

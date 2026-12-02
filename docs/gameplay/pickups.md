@@ -565,8 +565,8 @@ start line, frames from 2.4 s to about 10 s after the throttle starts; two boots
 
 **Seen beside the box, not fixed here.** HD and Omega's held icon is not opaque white in the original (brightest pixels about
 224 to 229 on HD and 242 on Omega, ours 255). 2048's disc is about 10 % brighter in ours (`189, 155, 28` against
-`170, 143, 16`). HD in a Single Race also lights the DAMAGE and Absorb readouts while a weapon is held
-([hd-hud.md](../formats/hd-hud.md), "The DAMAGE and Absorb pills while a weapon is held"); ours draws the empty pills.
+`170, 143, 16`). HD in a Single Race also lights the DAMAGE and Absorb readouts while a weapon is held; ours draws them
+(`oag_hud::pickup_figures`, [hd-hud.md](../formats/hd-hud.md), "The DAMAGE and Absorb pills while a weapon is held").
 
 **2048 against Omega:** Omega's HD-mode circuits draw HD's hexagon (measured above); its 2048-era circuits draw 2048's
 disc from Omega's own atlas (**ported**, the icon table doubled,

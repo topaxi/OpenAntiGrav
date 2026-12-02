@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [hd]
-updated: 2026-10-26
+updated: 2026-12-01
 summary: "HD medal law per mode partly measured; archive-precedence and RPCS3 questions on the campaign screens open"
 ---
 
@@ -124,7 +124,8 @@ including the `~50` confidence still open on `up`/`l1`/`r1`.
 - ~~**A live, interactive walk was not completed**~~ **Closed 2026-09-28**:
   walked live on Xvfb, `Main Menu` -> `Campaign Selection` (HD and Fury) ->
   `Grid Selection` -> `Cell Selection` -> race -> `EndRace Results` ->
-  `EndRace Menu` -> `RETURN TO GRID` -> `Cell Selection`. See
+  `EndRace Menu` -> `RETURN TO GRID` -> `Cell Selection` (now pinned by
+  `drive_ground_truth::hd_campaign_return`). See
   `docs/ui/campaign-screens.md`'s "Wipeout HD/Fury: walked live, end to
   end, 2026-09-28". Found on that walk and still open: ~~no `Team Selection`
   on HD~~ (**closed 2026-09-29**, see the section at the end of this file),

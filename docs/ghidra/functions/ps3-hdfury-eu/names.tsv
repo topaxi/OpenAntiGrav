@@ -611,7 +611,6 @@
 0x00123de8	function	Rocket_SubmitLight	85	weapons.md
 0x00155420	function	MissileExplosion_Draw	70	weapons.md
 
-
 # 2026-10-08 hd-leach-beam: the LeachBeam strip draw and path
 0x00153288	function	LeachBeam_DrawStrip	80	leach-beam-strips.md
 0x001164e0	function	LeachBeamStrip_BuildRibbon	82	leach-beam-strips.md
@@ -624,7 +623,6 @@
 0x0013ccd0	function	LeachBeamManager_Fire	80	leach-beam-strips.md
 0x001535f8	function	LeachBeam_Update	80	leach-beam-strips.md
 0x002a3f70	function	RibbonNode_FromDirection	80	leach-beam-strips.md
-
 
 # 2026-10-08 hd-ai-nnt: the dormant AI neural network and its per-craft driver (ai-net.md)
 0x0010a368	function	AiNet_SetInputs	85	ai-net.md
@@ -665,7 +663,6 @@
 # 2026-10-08 hd-menu-sfx lane (menu-sounds.md)
 0x002ffa58	function	Sound_PlayBankCue	75	menu-sounds.md
 0x001f5478	function	RedirectController_Update	72	menu-sounds.md
-
 
 # 2026-10-08 hd-flyby-hover lane (hover-target.md)
 0x000f0630	function	Craft_SetState	85	hover-target.md
@@ -829,7 +826,6 @@
 0x0043e838	function	Str_CompareNoCase	80	zone-palette-select.md
 0x008b8104	data	g_ZoneCircuitTrackIds	88	zone-palette-select.md
 0x008b8114	data	g_ZonePalettePaths	88	zone-palette-select.md
-
 
 # 2026-11-03 hd-fire-law: HD's opponent weapon decision (weapon-ai-fire.md)
 0x000f9a18	function	WeaponAi_DecideFireOrAbsorb	80	weapon-ai-fire.md
@@ -1139,7 +1135,6 @@
 0x0007e5a8	function	DetonatorHud_ShowBankedScore	62	detonator-hud.md
 0x00083318	function	Hud_RaiseWarning	65	detonator-hud.md
 
-
 # 2026-11-22 det-speed-emp-re: Detonator auto-speed, pads, EMP (detonator-speed.md, detonator-emp.md)
 0x0002bbc8	function	WeaponStats_ParseEmp	85	detonator-emp.md
 0x000d4078	function	Ship_TestWeaponPad	72	detonator-emp.md
@@ -1314,3 +1309,9 @@
 0x002d2590	function	Quake_ProximityToCraft	85	quake.md
 0x002d2068	function	Quake_SpanIntensityAt	85	quake.md
 0x002d17d8	function	Quake_CurrentAmplitude	85	quake.md
+0x00075a70	function	SPZone_UpdateScore	75	zone-laps.md
+
+# 2026-12-01 look-back-camera: the look-back HUD layer switch (../psp-pulse-usa/look-back.md)
+0x0008fb18	function	Hud_SetLookBackLayer	65	../psp-pulse-usa/look-back.md
+
+
