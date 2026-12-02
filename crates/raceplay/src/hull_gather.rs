@@ -160,9 +160,7 @@ impl HullGather {
             if before.len() != now.len() {
                 return false;
             }
-            // The local craft's hull is extrapolated with its model, so its shadow stays under it.
-            let t = race.ship_extrapolated_t(*slot).unwrap_or(alpha);
-            out.extend(before.iter().zip(now).map(|(a, b)| lerp(a, b, t)));
+            out.extend(before.iter().zip(now).map(|(a, b)| lerp(a, b, alpha)));
         }
         true
     }
@@ -179,10 +177,7 @@ fn lerp(a: &GpuVertex, b: &GpuVertex, alpha: f32) -> GpuVertex {
     GpuVertex {
         position: std::array::from_fn(|i| mix(a.position[i], b.position[i])),
         normal: normal.to_array(),
-        // The strength is not geometry: it stops at the tick when the hull goes past it.
-        colour: std::array::from_fn(|i| {
-            oag_core::math::lerp(a.colour[i], b.colour[i], alpha.min(1.0))
-        }),
+        colour: std::array::from_fn(|i| mix(a.colour[i], b.colour[i])),
         ..*b
     }
 }

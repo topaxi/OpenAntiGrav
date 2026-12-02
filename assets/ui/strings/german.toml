@@ -223,7 +223,6 @@ OAG_GRAPHICS_WINGTIP_CONTRAILS = { text = "KONDENSSTREIFEN", human = false }
 OAG_GRAPHICS_OWN_SHIELD = { text = "EIGENER SCHILD", human = false }
 OAG_GRAPHICS_QUAKE_FX = { text = "BEBEN HEBT SCHIFFE", human = false }
 OAG_GRAPHICS_CPU_GOVERNOR = { text = "CPU-REGLER", human = false }
-OAG_GRAPHICS_LOW_LATENCY_MOTION = { text = "BEWEGUNG MIT GERINGER LATENZ", human = false }
 OAG_GRAPHICS_PERFORMANCE_OVERLAY = { text = "LEISTUNGSANZEIGE", human = false }
 OAG_GRAPHICS_ADVANCED = { text = "ERWEITERT", human = false }
 OAG_AUDIO_MUSIC_VOLUME = { text = "MUSIKLAUTSTÄRKE", human = false }

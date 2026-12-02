@@ -4,7 +4,7 @@ const CELL: [f32; 4] = [0.0, 0.0, 0.5, 0.25];
 
 fn draw(splashes: &Splashes) -> (usize, usize) {
     let (mut additive, mut alpha) = (Vec::new(), Vec::new());
-    splashes.extend_vertices(&mut additive, &mut alpha, Vec3::X, Vec3::Y, CELL, 0.0);
+    splashes.extend_vertices(&mut additive, &mut alpha, Vec3::X, Vec3::Y, CELL);
     (additive.len(), alpha.len())
 }
 
@@ -24,7 +24,7 @@ fn a_rain_hit_draws_a_ring_and_its_droplets_then_ends() {
 /// The first quad's alpha and half-width of the one flake drawn.
 fn flake_now(splashes: &Splashes) -> (f32, f32) {
     let (mut additive, mut alpha) = (Vec::new(), Vec::new());
-    splashes.extend_vertices(&mut additive, &mut alpha, Vec3::X, Vec3::Y, CELL, 0.0);
+    splashes.extend_vertices(&mut additive, &mut alpha, Vec3::X, Vec3::Y, CELL);
     assert!(alpha.is_empty());
     assert_eq!(additive.len(), 6);
     let xs = additive.iter().map(|v| v.position[0]);
@@ -74,7 +74,7 @@ fn the_ring_lies_flat_on_the_surface_it_hit() {
     let normal = Vec3::new(0.0, 0.6, 0.8);
     splashes.spawn(Vec3::new(5.0, 0.0, 0.0), normal, false);
     let (mut additive, mut alpha) = (Vec::new(), Vec::new());
-    splashes.extend_vertices(&mut additive, &mut alpha, Vec3::X, Vec3::Y, CELL, 0.0);
+    splashes.extend_vertices(&mut additive, &mut alpha, Vec3::X, Vec3::Y, CELL);
     for corner in &additive {
         let offset = Vec3::from(corner.position) - Vec3::new(5.0, 0.0, 0.0);
         assert!((offset.dot(normal) - LIFT).abs() < 1e-4, "{offset:?}");
@@ -86,41 +86,10 @@ fn the_sprite_cells_stay_inside_the_placed_rectangle() {
     let mut splashes = Splashes::default();
     splashes.spawn(Vec3::ZERO, Vec3::Y, false);
     let (mut additive, mut alpha) = (Vec::new(), Vec::new());
-    splashes.extend_vertices(&mut additive, &mut alpha, Vec3::X, Vec3::Y, CELL, 0.0);
+    splashes.extend_vertices(&mut additive, &mut alpha, Vec3::X, Vec3::Y, CELL);
     for vertex in additive.iter().chain(&alpha) {
         let [u, v] = vertex.texcoord;
         assert!((CELL[0]..=CELL[2]).contains(&u) && (CELL[1]..=CELL[3]).contains(&v));
         assert_eq!(vertex.normal[0], 1.0, "marked as sampled from the sheet");
     }
-}
-
-/// The widest the first ring drawn is, from its corners.
-fn ring_width(splashes: &Splashes, behind: f32) -> f32 {
-    let (mut additive, mut alpha) = (Vec::new(), Vec::new());
-    splashes.extend_vertices(&mut additive, &mut alpha, Vec3::X, Vec3::Y, CELL, behind);
-    let xs = additive[..6].iter().map(|v| v.position[0]);
-    xs.clone().fold(f32::MIN, f32::max) - xs.fold(f32::MAX, f32::min)
-}
-
-#[test]
-fn a_draw_behind_the_tick_shows_the_splash_a_tick_younger_and_never_before_it_landed() {
-    let dt = 1.0 / 60.0;
-    let mut splashes = Splashes::default();
-    splashes.spawn(Vec3::ZERO, Vec3::Y, false);
-    let landed = ring_width(&splashes, 0.0);
-    splashes.advance(dt);
-    splashes.advance(dt);
-    let now = ring_width(&splashes, 0.0);
-    assert!(now > landed, "the ring did not grow");
-
-    let mut older = Splashes::default();
-    older.spawn(Vec3::ZERO, Vec3::Y, false);
-    older.advance(dt);
-    assert_eq!(ring_width(&splashes, dt), ring_width(&older, 0.0));
-    let halfway = ring_width(&splashes, dt * 0.5);
-    assert!(now > halfway && halfway > ring_width(&splashes, dt));
-
-    let mut fresh = Splashes::default();
-    fresh.spawn(Vec3::ZERO, Vec3::Y, false);
-    assert_eq!(ring_width(&fresh, dt), landed, "drawn before it landed");
 }

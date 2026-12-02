@@ -1266,16 +1266,6 @@ fn the_cpu_governor_is_on_by_default_and_for_a_file_that_omits_it() {
     assert!(loaded.graphics.cpu_governor);
 }
 
-/// LOW LATENCY MOTION is off by default and on when a file says so.
-#[test]
-fn low_latency_motion_is_off_by_default_and_read_from_the_file() {
-    assert!(!Settings::default().graphics.low_latency_motion);
-    let (omitted, _) = load_text("[graphics]\nanisotropy = \"4x\"\n");
-    assert!(!omitted.graphics.low_latency_motion);
-    let (on, _) = load_text("[graphics]\nlow_latency_motion = true\n");
-    assert!(on.graphics.low_latency_motion);
-}
-
 /// What a row's reset goes back to is what a first run writes: the menus' defaults are read
 /// off the loader's own fresh settings, per `(title, platform)`, never a table kept beside it.
 #[test]

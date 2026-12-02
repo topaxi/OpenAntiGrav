@@ -402,11 +402,10 @@ impl Weather {
         alpha_over: &mut Vec<GpuVertex>,
         right: Vec3,
         up: Vec3,
-        behind: f32,
     ) {
         if let Some(cell) = self.splash_cell().filter(|_| self.is_active()) {
             self.splashes
-                .extend_vertices(additive, alpha_over, right, up, cell, behind);
+                .extend_vertices(additive, alpha_over, right, up, cell);
             self.spray.extend_vertices(alpha_over, right, up, cell);
         }
     }

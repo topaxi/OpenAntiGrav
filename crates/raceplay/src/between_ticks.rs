@@ -90,14 +90,6 @@ pub(super) struct Poses {
     /// How far between [`Self::previous`] and the current tick a draw is:
     /// `1.0` is the current tick exactly, and is the value outside a draw.
     alpha: f32,
-    /// The player's `graphics.low_latency_motion`: the local craft and its chase camera are
-    /// drawn past the current tick instead of behind it. Set by the window each frame, never
-    /// by a tick path. See [`Race::set_extrapolate_local`].
-    extrapolate: bool,
-    /// Whether the latest tick moved the local craft by something other than its own flight
-    /// (a wall or a craft contact, a weapon hit): an extrapolation along the tick before
-    /// would overshoot it, so the tick is drawn as it is. Cleared by every tick path.
-    seat_contact: bool,
     /// Which tick path last moved the poses, and which one before it: a draw-side
     /// cache of anything gathered from a tick's poses keys on these. See
     /// [`Race::pose_generations`].
@@ -131,8 +123,6 @@ impl Default for Poses {
             previous: None,
             projectiles: Vec::new(),
             alpha: 1.0,
-            extrapolate: false,
-            seat_contact: false,
             generations: PoseGenerations {
                 current: next_generation(),
                 previous: 0,
@@ -241,32 +231,6 @@ pub fn blend_transform(previous: Mat4, current: Mat4, alpha: f32) -> Mat4 {
     between(previous, current, alpha).unwrap_or(current)
 }
 
-/// `previous` carried toward and past `current` along the same line: `t` is `0.0` at
-/// `previous` and `1.0` at `current`, which is returned untouched, and `t > 1.0`
-/// continues the motion (the slerp keeps its angular speed) for a draw that shows the
-/// local craft ahead of the newest tick. `current` too when the translation jumps past
-/// [`SNAP_DISTANCE`], and for a `t` that is NaN.
-#[must_use]
-pub fn sweep_transform(previous: Mat4, current: Mat4, t: f32) -> Mat4 {
-    if t == 1.0 || t.is_nan() {
-        return current;
-    }
-    sweep(previous, current, t).unwrap_or(current)
-}
-
-/// [`sweep_transform`] for views, split the way [`blend_view`] splits them.
-#[must_use]
-pub fn sweep_view(previous: Mat4, current: Mat4, t: f32) -> Mat4 {
-    if t == 1.0 || t.is_nan() {
-        return current;
-    }
-    if is_rotation(previous) && is_rotation(current) {
-        return sweep(previous.inverse(), current.inverse(), t)
-            .map_or(current, |camera| camera.inverse());
-    }
-    sweep_sheared(previous, current, t).unwrap_or(current)
-}
-
 /// Two view matrices blended as the cameras they are the inverse of, so the
 /// eye moves in a straight line and turns about itself. `current` itself,
 /// untouched, wherever [`blend_transform`] would return its own.
@@ -278,10 +242,11 @@ pub fn sweep_view(previous: Mat4, current: Mat4, t: f32) -> Mat4 {
 /// (`docs/rendering/between-ticks.md`, "A view that is not a rotation").
 #[must_use]
 pub fn blend_view(previous: Mat4, current: Mat4, alpha: f32) -> Mat4 {
-    if alpha >= 1.0 || alpha.is_nan() {
-        return current;
+    if is_rotation(previous) && is_rotation(current) {
+        return between(previous.inverse(), current.inverse(), alpha)
+            .map_or(current, |camera| camera.inverse());
     }
-    sweep_view(previous, current, alpha.max(0.0))
+    between_sheared(previous, current, alpha).unwrap_or(current)
 }
 
 /// Whether `view`'s linear part is orthonormal, within rounding.
@@ -304,17 +269,21 @@ pub(crate) fn split_view(view: Mat4) -> (Mat3, Quat, Vec3) {
     (shape, Quat::from_mat3(&rotation).normalize(), eye)
 }
 
-/// [`sweep`] for views: the eye lerped, the rotation slerped, the shape lerped.
-fn sweep_sheared(previous: Mat4, current: Mat4, t: f32) -> Option<Mat4> {
+/// [`between`] for views: the eye lerped, the rotation slerped, the shape lerped.
+fn between_sheared(previous: Mat4, current: Mat4, alpha: f32) -> Option<Mat4> {
+    if alpha >= 1.0 || alpha.is_nan() {
+        return None;
+    }
     let (k0, r0, e0) = split_view(previous);
     let (k1, r1, e1) = split_view(current);
     if !e0.is_finite() || !e1.is_finite() || e0.distance(e1) > SNAP_DISTANCE {
         return None;
     }
-    let shape = k0 * (1.0 - t) + k1 * t;
-    let linear = shape * Mat3::from_quat(r0.slerp(r1, t));
+    let alpha = alpha.max(0.0);
+    let shape = k0 * (1.0 - alpha) + k1 * alpha;
+    let linear = shape * Mat3::from_quat(r0.slerp(r1, alpha));
     let mut view = Mat4::from_mat3(linear);
-    view.w_axis = (-(linear * e0.lerp(e1, t))).extend(1.0);
+    view.w_axis = (-(linear * e0.lerp(e1, alpha))).extend(1.0);
     Some(view)
 }
 
@@ -323,20 +292,16 @@ fn between(previous: Mat4, current: Mat4, alpha: f32) -> Option<Mat4> {
     if alpha >= 1.0 || alpha.is_nan() {
         return None;
     }
-    sweep(previous, current, alpha.max(0.0))
-}
-
-/// `previous` toward `current` at `t`, which may pass `1.0`; `None` across a snap.
-fn sweep(previous: Mat4, current: Mat4, t: f32) -> Option<Mat4> {
     let (s0, r0, t0) = previous.to_scale_rotation_translation();
     let (s1, r1, t1) = current.to_scale_rotation_translation();
     if !t0.is_finite() || !t1.is_finite() || t0.distance(t1) > SNAP_DISTANCE {
         return None;
     }
+    let alpha = alpha.max(0.0);
     Some(Mat4::from_scale_rotation_translation(
-        s0.lerp(s1, t),
-        r0.normalize().slerp(r1.normalize(), t),
-        t0.lerp(t1, t),
+        s0.lerp(s1, alpha),
+        r0.normalize().slerp(r1.normalize(), alpha),
+        t0.lerp(t1, alpha),
     ))
 }
 
@@ -363,16 +328,6 @@ impl Race {
         } else {
             alpha.clamp(0.0, 1.0)
         };
-    }
-
-    /// Whether the local craft and its chase camera are drawn past the current tick
-    /// (`graphics.low_latency_motion`) rather than between the last two. A draw-side choice the
-    /// window sets every frame from the player's setting: no tick reads it, the state hash does
-    /// not hold it, and a draw at alpha `1.0` is the tick either way. It applies to a race of
-    /// one view only: a split or a multi-window race draws between ticks as ever.
-    /// See `docs/rendering/between-ticks.md`, "Drawn past the tick".
-    pub fn set_extrapolate_local(&mut self, on: bool) {
-        self.view.poses.extrapolate = on;
     }
 
     /// Forgets the previous tick, so draws show the current one exactly until
@@ -406,8 +361,7 @@ impl Race {
     /// The craft in `slot`'s model matrix on the previous tick, when a draw
     /// between ticks would sweep from it to this one: `None` where the draw shows
     /// this tick as it is (no previous tick, a respawn or a change of whether it
-    /// is racing, a move past [`SNAP_DISTANCE`] in the model or the body, or a tick
-    /// the extrapolated local craft was struck in).
+    /// is racing, or a move past [`SNAP_DISTANCE`] in the model or the body).
     /// The same cases [`crate::RaceView::ship_model_matrix_of`] and [`crate::RaceView::body_between`]
     /// skip a blend on.
     #[must_use]
@@ -419,18 +373,8 @@ impl Race {
         let model = self.view.drawn_model(&self.core, slot);
         (from.key == self.core.sim.ship_key(slot)
             && !moved(from.model.w_axis.truncate(), model.w_axis.truncate())
-            && !moved(from.position, self.view.drawn_position(&self.core, slot))
-            && !self.view.contact_holds(&self.core, slot))
+            && !moved(from.position, self.view.drawn_position(&self.core, slot)))
         .then_some(from.model)
-    }
-
-    /// How far along the previous tick's pose to this one the craft in `slot` is drawn when
-    /// that is past this tick (`1 + alpha`: the local craft, extrapolated), `None` where a
-    /// draw sweeps by the plain alpha. See [`Self::set_extrapolate_local`].
-    #[must_use]
-    pub fn ship_extrapolated_t(&self, slot: usize) -> Option<f32> {
-        let t = self.view.ship_sweep(&self.core, slot)?;
-        (t > 1.0).then_some(t)
     }
 }
 
@@ -473,7 +417,7 @@ impl Race {
     /// The alpha to blend by when the latest tick path stepped the world by
     /// exactly one tick, `None` otherwise - a flyby or cosmetic tick holds the
     /// world still, and a reader keyed on [`World::tick`] must hold with it.
-    pub(crate) fn world_alpha(&self) -> Option<f32> {
+    fn world_alpha(&self) -> Option<f32> {
         let poses = &self.view.poses;
         let previous = poses.previous.as_ref()?;
         (poses.alpha < 1.0 && previous.world_tick + 1 == self.core.sim.world.tick)
@@ -712,10 +656,7 @@ impl RaceView {
         previous: impl Fn(&CameraPose) -> Mat4,
     ) -> Mat4 {
         match self.camera_between(core) {
-            Some((camera, alpha)) => match self.local_sweep(true, alpha) {
-                Some(t) => sweep_view(previous(camera), current, t),
-                None => current,
-            },
+            Some((camera, alpha)) => blend_view(previous(camera), current, alpha),
             None => current,
         }
     }
@@ -740,41 +681,12 @@ impl RaceView {
     /// The craft in `slot`'s model matrix at the draw alpha, `current` being
     /// this tick's.
     pub(super) fn ship_between(&self, core: &SimRace, slot: usize, current: Mat4) -> Mat4 {
-        match (self.ship_sweep(core, slot), &self.poses.previous) {
-            (Some(t), Some(previous)) => sweep_transform(previous.ships[slot].model, current, t),
+        match (self.ship_alpha(core, slot), &self.poses.previous) {
+            (Some(alpha), Some(previous)) => {
+                blend_transform(previous.ships[slot].model, current, alpha)
+            }
             _ => current,
         }
-    }
-
-    /// How far along the previous tick's pose to the current one the craft in `slot` is drawn,
-    /// `None` when it is drawn at this tick: [`Self::ship_alpha`], and for the local craft past
-    /// `1.0` while it is extrapolated.
-    pub(super) fn ship_sweep(&self, core: &SimRace, slot: usize) -> Option<f32> {
-        let alpha = self.ship_alpha(core, slot)?;
-        self.local_sweep(slot == core.player_slot(), alpha)
-    }
-
-    /// Whether the local craft and camera are drawn past the tick: the player asked for it, and
-    /// this is the one view of a race (a split seat's own pose is blended by `viewpoint`, and
-    /// the others are drawn behind it).
-    fn extrapolating(&self) -> bool {
-        self.poses.extrapolate && self.viewport_count() == 1 && !self.windowed()
-    }
-
-    /// `alpha` as the sweep `t` of a pose that is the local one (`local`) or not. Past the tick
-    /// (`1 + alpha`) for the local one while [`Self::extrapolating`], and `None` (drawn at the
-    /// tick, where the previous frame already was) when the latest tick moved it by contact.
-    fn local_sweep(&self, local: bool, alpha: f32) -> Option<f32> {
-        if !(local && self.extrapolating()) {
-            return Some(alpha);
-        }
-        (!self.poses.seat_contact).then_some(1.0 + alpha)
-    }
-
-    /// Whether the craft in `slot` is the local one, extrapolated, on a tick it was struck in:
-    /// drawn at the tick, not swept.
-    pub(super) fn contact_holds(&self, core: &SimRace, slot: usize) -> bool {
-        slot == core.player_slot() && self.extrapolating() && self.poses.seat_contact
     }
 
     /// The alpha to blend by when the craft in `slot` is swept this draw,
@@ -798,29 +710,10 @@ impl RaceView {
         body
     }
 
-    /// Notes what the latest tick did to the local craft `seat` beyond flying it: a wall contact
-    /// (the inbound `wall.impact` edge, or a scrape), a craft-to-craft contact, or a weapon hit
-    /// that landed. Any of those moves it along a line the tick before did not predict, so a draw
-    /// past the tick would overshoot it ([`Race::set_extrapolate_local`]).
-    pub(super) fn note_seat_tick(
-        &mut self,
-        core: &SimRace,
-        seat: usize,
-        wall: &oag_physics::wall::WallResponse,
-        weapon_hit: bool,
-    ) {
-        self.poses.seat_contact = wall.impact
-            || wall.contacts > wall.floor_contacts
-            || self.pair_contacts[seat].is_some()
-            || weapon_hit
-            || !core.sim.world.ships[seat].in_world();
-    }
-
     /// Keeps this tick's draw poses as the previous ones, before the tick
     /// moves them: the first thing every tick path does.
     pub(super) fn capture_poses(&mut self, core: &SimRace) {
         self.poses.alpha = 1.0;
-        self.poses.seat_contact = false;
         self.hold_particles_still();
         self.poses.generations = PoseGenerations {
             current: next_generation(),
@@ -876,14 +769,14 @@ impl RaceView {
     /// outside a draw.
     pub(super) fn body_between(&self, core: &SimRace, slot: usize) -> oag_physics::Body {
         let mut body = self.ship_tick_body(core, slot);
-        if let (Some(t), Some(previous)) = (self.ship_sweep(core, slot), &self.poses.previous) {
+        if let (Some(alpha), Some(previous)) = (self.ship_alpha(core, slot), &self.poses.previous) {
             let from = previous.ships[slot];
             if from.position.distance(body.position) <= SNAP_DISTANCE {
-                body.position = from.position.lerp(body.position, t);
+                body.position = from.position.lerp(body.position, alpha);
                 body.orientation = from
                     .orientation
                     .normalize()
-                    .slerp(body.orientation.normalize(), t);
+                    .slerp(body.orientation.normalize(), alpha);
             }
         }
         body
