@@ -141,6 +141,7 @@ impl LoadWorker {
         let task = oag_thread::Task::spawn("race-load", {
             let stages = stages.clone();
             move || {
+                let _trace = oag_assets::load_trace::join();
                 let loaded = {
                     let _scope = stages.open();
                     load()

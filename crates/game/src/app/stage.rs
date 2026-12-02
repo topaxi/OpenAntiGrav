@@ -577,6 +577,7 @@ impl Stage {
         // circuit: filed under the disc's default it would take that circuit's
         // best lap and ghost.
         let foreign_key = setup.foreign.as_ref().map(|id| format!("foreign:{id}"));
+        oag_assets::load_trace::phase("records and targets");
         let result_key = crate::records::Key::raced(
             title.name,
             foreign_key.as_deref().or(track_entry),
@@ -596,6 +597,7 @@ impl Stage {
             standing.and_then(|record| record.best_total_ticks),
             standing.and_then(|record| record.best_lap_ticks),
         );
+        oag_assets::load_trace::phase("scene arguments");
         let mut scene = Box::new(race::Scene::new(
             gpu.device(),
             gpu.queue(),
@@ -641,6 +643,7 @@ impl Stage {
             behind_glass,
             title.looks.every_texture_lod_levels(),
         )?);
+        oag_assets::load_trace::phase("scene attachments");
         scene.attach_ripples(ripples);
         scene.attach_mist(
             gpu.device(),
@@ -684,6 +687,7 @@ impl Stage {
         });
         let track_panel = track_panel_overlay(gpu, track_panel)?;
         let demo_overlay = demo_screen_overlay(gpu, demo_overlay)?;
+        oag_assets::load_trace::phase("race start (simulation)");
         // Read before `Race::start` takes `setup` - `--autopilot-skill`'s
         // fallback when the flag was not given.
         let difficulty = setup.difficulty;
@@ -701,6 +705,7 @@ impl Stage {
         };
         race.watch_laps(&hud, standing.and_then(|record| record.best_lap_ticks));
         let team = liveries.first().map_or("", |l| l.team.as_str());
+        oag_assets::load_trace::phase("replay arming");
         let replay_header = crate::app::race_stage::drawn_half::arm(
             &mut race,
             &crate::app::race_stage::drawn_half::Arm {

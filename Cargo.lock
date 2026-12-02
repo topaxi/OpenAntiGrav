@@ -3033,6 +3033,7 @@ dependencies = [
  "oag-vex",
  "oag-video",
  "thiserror 2.0.21",
+ "web-time",
 ]
 
 [[package]]

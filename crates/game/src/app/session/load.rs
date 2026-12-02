@@ -652,6 +652,9 @@ impl Session {
         plan_ahead: bool,
         over: bool,
     ) -> Result<()> {
+        oag_assets::load_trace::begin("race load (menus)");
+        let _trace = oag_assets::load_trace::join();
+        oag_assets::load_trace::phase("launch: loading screen, worker spawn");
         // The RACE page's own row for this circuit, which is the disc's
         // localised name rather than the `PI_Track` id - see
         // `oag_raceplay::catalogue::label`. `None` on a run whose source offered
@@ -803,6 +806,8 @@ impl Session {
             let Some(built) = build.take() else {
                 return;
             };
+            let _trace = oag_assets::load_trace::join();
+            oag_assets::load_trace::phase("race-build landed: arrange the race");
             stage.build = None;
             let mut result = built.stage;
             let mut join_error = None;
@@ -837,6 +842,8 @@ impl Session {
             // The reference point the other two diagnostic timestamps are read
             // against - see `Session::race_ready_at`.
             self.race_ready_at = Some(web_time::Instant::now());
+            oag_assets::load_trace::end_phase();
+            oag_assets::load_trace::finish();
             return;
         }
         let Some(worker) = stage.race.as_mut() else {
@@ -845,6 +852,8 @@ impl Session {
         if !worker.is_finished() {
             return;
         }
+        let _trace = oag_assets::load_trace::join();
+        oag_assets::load_trace::phase("race-load landed: spawn race-build");
         // Finished, so this join returns at once - see `LoadWorker::join`.
         let loaded = worker
             .join()
@@ -887,6 +896,8 @@ impl Session {
                 stage.build = Some(crate::app::race_build::BuildWorker::spawn(request, loaded));
             }
             Err(e) => {
+                oag_assets::load_trace::end_phase();
+                oag_assets::load_trace::finish();
                 stage.built_race = Some(Err(RaceBuildError::Load(e)));
                 self.race_ready_at = Some(web_time::Instant::now());
             }

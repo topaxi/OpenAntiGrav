@@ -22,6 +22,7 @@ use serde_json::Value;
 mod between_steps;
 mod hd_campaign_return;
 mod licences;
+mod load_trace;
 mod mod_fallback_switch;
 mod mod_list;
 mod music;
