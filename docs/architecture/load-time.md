@@ -1423,7 +1423,8 @@ Race 2's critical path (`race-load` + `race-build`), instructions:
 | HD, same circuit, other ship | 16.36 G | 8.54 G | **-48 %** |
 
 Race 2's wall, median of four interleaved pairs at load 5 to 22 (three earlier pairs at load 20
-to 55 ordered the same way and are left out):
+to 55 are left out; 17 of their 18 pairs ordered the same way, the exception HD other ship's
+first, 2,768 before against 3,010 ms after):
 
 | Case | Before | After | Change |
 | --- | ---: | ---: | ---: |

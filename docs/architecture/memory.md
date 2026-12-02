@@ -542,10 +542,16 @@ store holds as available, within a cap by installed memory (24 GiB and more 512 
 128 MiB, nothing under 3 GiB available; a Galaxy S21, whose free memory stays under half of
 its 7 GiB while the game runs, nothing. Where the memory cannot be read (Windows, macOS, iOS,
 the web) the budget is 0. At a budget of 0 the pipelines are trimmed to the set the last race
-used, so they never hold more than that race already held. Nothing is dropped while a race
-runs: the stores change only while a load reads or a scene builds, and the budget is applied
-before the load. Chosen with the maintainer (the budget formula, the caps, the 512 and the
-32 MiB), not measured.
+used, so they never hold more than that race already held (about 6.5 MiB on HD, under the
+32 MiB the maintainer set for the S21's pipelines; the 71 KiB per pipeline is RADV's, Mali's is
+not measured). The budget is applied before a load and the stores change only while a load
+reads or a scene builds, with one exception: the system's memory warning (winit's
+`memory_warning`: Android's `onLowMemory`, iOS's warning) empties the entry store and sets its
+budget to 0 until the next load, and trims the pipelines to the last race's set, at whatever
+frame it arrives (nothing a running race reads is in either store). The maintainer set the caps,
+the 512 pipelines and the 32 MiB entries; the reserve of half the installed memory is this
+lane's, so that a phone gets nothing by its memory rather than by its platform (the approved
+form, a 3 GiB reserve alone, would give an S21 with 3.5 GiB free 128 MiB).
 
 **Peak RSS.** Two races in one process (the `--drive` walk of the Twelfth round), three runs
 each at load 20 to 50: Pulse PSP 329 to 357 MB before, 345 to 380 after; HD Fury 1,115 to
