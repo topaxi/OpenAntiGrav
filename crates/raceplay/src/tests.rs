@@ -157,6 +157,7 @@ mod split_frames;
 mod split_shadows;
 mod split_temporal;
 mod split_windows;
+mod streak_census;
 mod sub_weapon;
 mod thrust_chase;
 mod timeline;

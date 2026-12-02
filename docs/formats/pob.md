@@ -1730,3 +1730,163 @@ fireball, debris and sparks) against `omega-strip.png` (before). Pulse's own roc
 (`pulse-150.png`) is orange the same way. Effect on other titles: a sheet that held their
 sprites at 1024 places them identically (rects scale with the size); a title whose sprites
 did not fit now places them (not measured per title).
+
+## Streak emitters on the procedural profile - 2026-12-02
+
+A class 6 or class 7 emitter (a streak: a two-point particle drawn as a strip) is drawn by a title's
+own law only for an effect that title lists: `oag_title::Effects::{far_bars, pool_bars, capped_bars}`
+(`crates/title/src/effects.rs`), set by HD, Omega and 2048 (`far_bars`; HD also `capped_bars`) and
+Pure (`pool_bars`). Every other streak draws the procedural white profile, a fixed shader strip that
+samples no sprite. A far bar whose effect is not in `SPRITES` (HD) reads no sprite either, so the
+sweep counts it too (`far6_no_sprite`; none exists today). Pulse draws every streak by the PSP's
+pool-bar law on both discs (`looks.particle_laws` applies to the PSP and the PS2), so neither Pulse
+disc has a white streak. **Pulse on the PS2 is therefore exempt by its own `Title`, not by an
+omission**: there is no Pulse-PS2 table of its own (confidence 90, read off `crates/pulse/src/effects.rs`).
+
+### Reproducing
+
+```sh
+OAG_SWEEP=1 OAG_SWEEP_OUT=<file.tsv> cargo nextest run -p oag-raceplay --cargo-profile quick \
+    --run-ignored only --no-capture -E 'test(=tests::streak_census::streak_census)'
+OAG_SWEEP=1 cargo nextest run -p oag-raceplay --cargo-profile quick --run-ignored only \
+    --no-capture -E 'test(streak_census_archives)'
+```
+
+`crates/raceplay/src/tests/streak_census.rs`. The first walks every effect of every archive a title
+mounts under its race's effect directory and loads it twice through `assets::particle_effect` and
+`assets::listed_particle_effect` (the race loader's own entry points): once with every Pulse PSP law
+kept, to read each emitter's authored class, and once as the title loads it, to read what the class
+comes to. It writes one row per effect (class counts, list membership, the triggers that play it, the
+origin of each trigger entry, a per-emitter note) and pins the counts below. The second counts every
+`.pob` in every archive the packages ship, patches, DLC and update archives included, and checks the
+magic. The sweep is a no-op without `OAG_SWEEP`.
+
+### The census
+
+| Source | Effects | Refused by name | With class 6 or 7 | Still on the white profile | Wired and white | Unwired and white | White emitters |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| HD/Fury | 84 | 1 | 69 | 57 | 28 | 29 | 100 |
+| 2048 | 100 | 2 | 51 | 47 | 15 | 32 | 77 |
+| Omega (`particles` and `particles2048`, 97 and 112 distinct) | 209 | 4 | 115 | 107 | 41 | 66 | 194 |
+| Pure (EU and USA, identical) | 37 | 0 | 13 | 11 | 7 | 4 | 16 |
+| Pulse PS2 | 44 | 0 | 24 | 0 (every streak by the PSP law) | 0 | 0 | 0 |
+| Pulse PSP | 35 | 0 | 22 | 0 (exempt) | 0 | 0 | 0 |
+
+"Wired" is a `Trigger` entry in the title's table that this engine fires (HD's, 2048's and Omega's
+`TrailHitship` entries do not count on the last two: `trail_hits_native` is off, the original never
+spawns the burst). "Refused by name" is the reader's own named error, not a guess:
+`WO_NITRO_SHIP_DEATH` (blend class 4) on HD, 2048 and Omega, `WO_BARRIER_COLLISION` (render mode 3) on
+2048 and Omega. An effect that is one file under two directories (Omega) is counted once per directory,
+which is how the race picks it (`effect_dir_for`).
+
+**Where the counts come from** (`streak_census_archives`, every `.pob` entry opened and its magic
+checked, 0 without `SYSP`): HD base `DATA00`..`DATA06` 88 blobs, 84 distinct paths (`DATA00` 12,
+`DATA02` 71, `DATA03` 1, `DATA06` 4; the 88 matches `HD_SYSTEMS` in `pob_ground_truth.rs`); the HD
+update and PSN archives hold 92 more entries over 45 distinct paths, **none a path the base lacks**
+(paths, not bytes: their contents were not diffed). 2048 EU `PCSF00007`: `data.psarc` 151, `data2.psarc`
+23 (served over the base), `data1.psarc`, `dlc1`, `dlc2` none; by directory `Data/particles2048` 100
+(the race's) and `Data/particles` 70 (an HD-layout set the 2048 race never loads, not swept), plus 2
+under each `Get`. 2048 USA `PCSA00015` and `PCSF00110` add no path. Omega: `data00` 213 and the
+patch's `data05` 209, none elsewhere; `Data/particles` 194 and `Data/particles2048` 224 entries (each
+112 or 97 distinct, once in the base and once in the patch), plus 2 under each `Get` that no race loads.
+Pure EU and USA `Data.wad`: 37 each, identical rows. Pulse PSP 35 and PS2 44 match the existing
+inventory (`psys_inventory_ground_truth.rs`).
+
+### Ranked by exposure (HD/Fury)
+
+The rank is how often the trigger fires in a race a player has not set up, not how many white
+emitters an effect has. Tier 0 is a contact or a circuit's own placement, in every mode with no
+weapon or pickup needed (Time Trial and Zone included); tier 1 is what a weapon hit or a pickup leaves
+on a craft; tier 2 a weapon in flight or detonating, fired many times a race; tier 3 a wreck, which a
+race has rarely and a weapon-free mode never; tier 4 no trigger wired. Within a tier the order is the
+frequency of the trigger. `c6`/`c7` are the streak emitters still white.
+
+| # | Tier | Effect | Trigger | Origin | White | What a player sees it on, and why it ranks here |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 0 | `WO_SHIP_COLL_SPARK_NODAMAGE` | `CollisionSparkNoDamage` | inherited from Pulse | c6 1, c7 1 | every cage, floor or reset contact: no weapon needed |
+| 2 | 0 | `WO_BLUE_WELDER` | circuit scenery | not a trigger | c7 1 | the welder sparks a circuit places, every lap of the circuits that have one |
+| 3 | 1 | `WO_DAMAGE_MODERATE` | `DamageModerate` | measured | c6 1 (`sparks`) | plays in two of the three damage states (40 to 70 shield, and beside CRITICAL under 40) |
+| 4 | 1 | `WO_DAMAGE_MILD`, `WO_DAMAGE_CRITICAL` | `DamageMild`, `DamageCritical` | measured | c6 1 each (CRITICAL's whole effect) | a craft above 70, and one at 40 or under, after a weapon hit |
+| 5 | 1 | `WO_WEAPON_ABSORB` | `ShieldAbsorb` | measured | c6 1 | every pickup absorbed (the burst's own streak; its `glow` template is wired) |
+| 6 | 1 | `WO_SHIP_SPARK_DAMAGE_WEAPON` | `WeaponSpark` | measured | c6 3 | a Cannon round hitting a craft: one weapon only |
+| 7 | 1 | `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` | `LeachHitSpark` | measured | c6 2 | a LeachBeam drain landing: one weapon only |
+| 8 | 2 | `WO_BOMB_EXPLO_DETONATOR`, `WO_MINE_EXPLO`, `WO_MINE_EXPLO_DETONATOR`, `WO_MINE_EXPLO_DETONATOR_DEAD` | the Mine and Detonator Bomb blasts | measured or inherited | c6 2 to 3 each | mines and the Detonator's bomb |
+| 9 | 2 | `WO_ROCKET_EXPLO` | `CraftBlast` | inherited from Pulse | c6 3 | a Rocket on a craft; **decided procedural**, paired (`rocket-craft-blast.md`) |
+| 10 | 2 | `WO_CANNON_SPARKS`, `WO_MISSILE_BOUNCE`, `WO_MISSILE_HEAD`, `WO_QUAKE`, `WO_BOMB_SMOKERING`, `WO_SHURIKEN_BOUNCE`, `WO_SHURIKEN_EXPIRE`, `WO_REPULSER`, `WO_LEACHBEAM_CHARGING`, `WO_LEACHBEAM_ABSORB`, `WO_LEACHBEAM_ENERGY` | their weapon triggers | inherited from Pulse | c6 1 to 2 each | a weapon in flight or detonating; the Bomb's smoke ring `sparks` are **decided procedural** (`particle-fill.md`, "The Bomb's and the Missile's explosions paired") |
+| 11 | 2 | `WO_PLASMA_CHARGING` | `PlasmaCharging` | measured | **c7 1** (`sparks`) | the one class 7 emitter inside an effect already on the far bar: `capped_bars` names only the collision spark |
+| 12 | 3 | `WO_SHIP_EXPLOSION` | `WreckExplosion` | measured | c6 3 | a craft destroyed |
+| 13 | 3 | `WO_SHIP_DEATH_DAMAGE_PLUME` | `WreckPlume` | measured | c6 2 (`sparks`, `WO_ROCKET_FIRE`) | the plume of a destroyed craft |
+| 14 | 3 | `WO_DEBRIS_FIRE` | `DebrisFire` | measured | c6 1 (`WO_ROCKET_FIRE`), c7 1 (`sparks`) | the fire on the last two pieces of a wreck |
+| 15 | 4 | 29 effects with no trigger | | | 1 to 6 each | nothing today: `WO_ENGINE_FLARE`, `WO_ENGINE_JETFLARE`, `WO_DAMAGE_ELECTRIC` (Zone), `WO_DAMAGE_PLUME`, `WO_PLAYER_DAMAGE_PLUME`, `WO_DEBRIS_SPARKS`, the LeachBeam's seven others, the three Zone sparks, `wo_ship_explosion_lightshafts`, `stesparkstest` (a second `WO_SHIP_COLL_SPARK_DAMAGE` file), `wo_quake_detonator_trails`, `WO_MAGSTRIP_LIGHTNING`, `WO_UNDERWATER_GODRAYS`, `WO_DustMotes`, `TEST_BOMBSPIKES` and the rest |
+
+The `SPRITES` doc comment (`crates/hd/src/effects.rs`) names nine all-streak effects in no list; the
+sweep finds all nine on the profile and asserts it (`WO_REPULSER`, the LeachBeam's four, the weapon
+spark, the no-damage collision spark, `WO_DAMAGE_CRITICAL`, `WO_BLUE_WELDER`).
+
+### Ranked by exposure (the other titles)
+
+- **Pure** (7 wired effects white, 4 unwired): `WO_SHIP_COLL_SPARK_DAMAGE` (c6 2, c7 1; the
+  contact and hit spark, every race), `WO_SHIP_COLL_SPARK_NODAMAGE` (c6 2), `WO_SHIP_DEATH_SPARKS`
+  (c7 1, a wreck), then `WO_QUAKE`, `WO_MISSILE_BOUNCE`, `WO_MISSILE_EXPLO` (c7 1 each), `WO_PLASMA_HEAD`
+  (c6 1). `pool_bars` names `WO_WEAPON_ABSORB` alone, because the pool-bar law was paired on that effect
+  alone; Pure's `FUN_088746c8` is the same strip law for every class 6, so the rest are the cheapest to
+  settle (PPSSPP runs Pure). Four more white effects have no trigger.
+- **2048** (15 wired): tier 0 `WO_SHIP_COLL_SPARK_DAMAGE` (c6 2, c7 1) and `WO_SHIP_COLL_SPARK_NODAMAGE`;
+  tier 1 `WO_SHIP_SPARK_DAMAGE_WEAPON`; tier 2 the Missile, Cannon, Mine, Rocket (flare, track, craft),
+  Plasma collapse, Repulser and Shuriken effects; tier 3 the wreck plume and explosion. 32 more with no
+  trigger, among them the three `WO_DAMAGE_*` and `WO_DEBRIS_FIRE`.
+- **Omega** (41 wired rows over the two directories; 66 unwired): the same order: tier 0 the collision
+  spark pair, tier 1 `WO_SHIP_SPARK_DAMAGE_WEAPON` and `WO_WEAPON_ABSORB`, tier 2 the weapon list above,
+  tier 3 the wreck explosion and plume, each once per directory. `particles` and `particles2048` carry
+  the same names; the race reads `particles2048` only for a 2048 circuit (`effect_dir_by_circuit`).
+
+### The 2048 and Omega check
+
+All 13 names in HD's `FAR_BARS` (the collision spark, the Detonator cannon spark `WO_CANNON_SPARKS_DETONATOR`,
+the two trail hits, the EMP's `WO_QUAKE_DETONATOR`, the Plasma's five, `WO_BOMB_RAYS`, `WO_ROCKET_FLARE`,
+`WO_ROCKET_EXPLO_TRACK`) are authored in 2048's `Particles2048` and in both of Omega's directories: none is
+absent. **Checked, applies, not wired**, with what differs:
+
+- Streak emitters present, listed on 2048 and Omega too (their `far_bars` hold the trail hits, the
+  Detonator cannon spark and the EMP): drawn by the bar, nothing open.
+- Present and **white on both** because only HD lists them: `WO_SHIP_COLL_SPARK_DAMAGE` (2048 c6 2 and c7 1;
+  Omega c6 1 and c7 1), `WO_PLASMA_LIGHTNING_COLLAPSE`, `WO_BOMB_RAYS`, `WO_ROCKET_FLARE` (2048 c6 1, Omega 3)
+  and `WO_ROCKET_EXPLO_TRACK` (2048 c6 1, Omega 3).
+- **Differs:** 2048's files for `WO_PLASMA_HEAD`, `_CHARGING`, `_LAUNCH` and `_LIGHTNING_EXPAND` hold no
+  class 6 or 7 emitter, and nor do Omega's `Data\particles2048` copies; Omega's HD-layout `Data\particles` copies
+  do (1, 2, 2 and 1 white).
+- The draw law itself: render mode 5 is read in HD's `PartRender` SPU job and in Omega's CPU twin (they
+  agree instruction for instruction); **2048's own executable is unread**, its application is HD's law
+  inherited (`engine-trail.md`, "The class-6 draw law" and its lineage note).
+
+2048 and Omega name no `WO_DAMAGE_*` trigger (HD-gated), so those are white and unwired there. Pure and
+Pulse run the PSP engine's pool bar, a different law (`particle-bars.md`).
+
+### The HD hit fire
+
+"Catching fire when hit" is not one effect on HD. What a weapon hit leaves a craft with is the
+**damage state**: `ShipDamageFx_Update` (`0x002a17e8`) picks by the shield left, `WO_DAMAGE_MILD`
+above 70, `WO_DAMAGE_MODERATE` from 40 to 70, `WO_DAMAGE_CRITICAL` and `WO_DAMAGE_MODERATE` at 40 or
+less (`oag_raceplay::damage_fx`, confidence 72 on the thresholds). On destruction the craft throws
+`WO_SHIP_EXPLOSION`, `WO_SHIP_DEATH_DAMAGE_PLUME` and, on the last two pieces, `WO_DEBRIS_FIRE`.
+**All of these are on the procedural profile**: each damage state's `sparks` (MILD, MODERATE) is class
+6, `WO_DAMAGE_CRITICAL` is one class 6 emitter and nothing else, the plume and the debris fire carry
+`WO_ROCKET_FIRE` (class 6) and `sparks` (class 6 on the plume, class 7 on the debris fire).
+
+**Controls, ours, headless, a moving craft, tick 680, 1280x720, the hull cropped 2x** (the same build,
+one flag changed each): shield 30 with **no hit** shows only short white and yellow dashes beside the
+hull, the wall's contact sparks (the first dashes seen near a left wall were these, not the fire); shield
+90 with the hit (MILD alone) adds a few smooth orange streaks; 55 (MODERATE) adds grey smoke and orange
+blobs; 30 (CRITICAL and MODERATE) adds the same smoke and, at the nozzle, **a white blown-out block
+with horizontal bands**, which is `WO_DAMAGE_CRITICAL`'s one class 6 emitter on the procedural
+profile (confidence 75 that this is the white the maintainer means; which dash of the wreck effects is
+white was not isolated, and the wreck frames show orange fireballs, not white lines).
+
+It is a **`FAR_BARS`** matter for the class 6 emitters, **`CAPPED_BARS`** for the debris fire's class 7
+`sparks`; `WO_DAMAGE_CRITICAL` also needs a `SPRITES` entry (a far bar of an effect outside it reads
+no sprite; MILD, MODERATE, the plume and the debris fire are already in it). What decides it, per
+effect, is a matched capture of the original: a rival struck below 40 shield (the shield poked before
+the hit, `scripts/rpcs3-hd-missile-film.py --back 3`, the hulls held a width apart; the 2026-11-25
+attempt could not frame CRITICAL, `particle-triggers.md`), paired against ours with
+`scripts/hd-hit-posed-pair.py --shield-percent 30`; and the existing rival-wreck capture for the
+plume and the debris fire (`ship-destroy.md`). Not wired.
