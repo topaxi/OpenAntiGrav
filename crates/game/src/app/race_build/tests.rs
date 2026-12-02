@@ -95,6 +95,7 @@ fn race_build_polls_never_wait_on_the_build() {
         track_entry: None,
         pvs_culling: true,
         anim_seconds: None,
+        pipelines: None,
     };
 
     let releases_before = crate::heap::releases();

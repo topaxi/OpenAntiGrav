@@ -240,6 +240,20 @@ impl Archive {
     ///
     /// [`Error::NoSuchPath`] naming the archive when nothing matches, plus
     /// everything [`Archive::read`] can raise.
+    /// Whether reading `path` costs a decode: its blocks are stored compressed, or the archive
+    /// sits on a compressed disc image. `false` for a path it does not hold.
+    #[must_use]
+    pub fn costs_decode(&self, path: &str) -> bool {
+        let Some(index) = self.index_of_path(path) else {
+            return false;
+        };
+        let directory = &self.parsed.directory;
+        let stored = directory.entry_range(index).map(|(_, len)| len);
+        let size = directory.entries.get(index).map(|entry| entry.size);
+        matches!((stored, size), (Ok(stored), Some(size)) if stored < size)
+            || self.source.compressed_image()
+    }
+
     pub fn read_path(&mut self, path: &str) -> Result<Vec<u8>> {
         let index = self.index_of_path(path).ok_or_else(|| Error::NoSuchPath {
             archive: self.label.clone(),

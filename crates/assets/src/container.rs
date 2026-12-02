@@ -125,6 +125,16 @@ impl Container {
         }
     }
 
+    /// Whether reading `name` costs a decode (an inflate, an LZSS stream, a CHD hunk), which is
+    /// what [`crate::kept_reads`] keeps across loads. `false` for a name it does not hold.
+    #[must_use]
+    pub fn costs_decode(&self, name: &str) -> bool {
+        match self {
+            Self::Wad(a) => a.costs_decode(name),
+            Self::Psarc(a) => a.costs_decode(name),
+        }
+    }
+
     /// This container as a WAD, or [`Error::NotAWad`](crate::Error::NotAWad).
     ///
     /// For the reads that are WAD-shaped rather than archive-shaped - by hash,

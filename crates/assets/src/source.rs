@@ -695,6 +695,20 @@ impl Archives {
         }
     }
 
+    /// [`Self::held`], to look at.
+    fn held_ref(&self, at: Held) -> &Container {
+        match at {
+            Held::Override | Held::Mod(_) | Held::Fallback => {
+                unreachable!("a loose layer is read through read_at, never held")
+            }
+            Held::Patch(index) => &self.patch[index],
+            Held::Data => &self.data,
+            Held::Fe => self.fe.as_ref().expect("holder_of found it here"),
+            Held::Extra(index) => &self.extra[index],
+            Held::Pack(index) => &self.packs[index],
+        }
+    }
+
     /// The specifier of the archive holding `name`, searching the bulk archive
     /// first.
     ///
@@ -805,6 +819,29 @@ impl Archives {
         ahead.take(name, self.ahead_archive(holder)?)
     }
 
+    /// `name` out of [`crate::kept_reads`], for a load's read of an archive entry (not a layer's).
+    fn kept(&self, name: &str, holder: Option<Held>) -> Option<Vec<u8>> {
+        if self.read_memo.is_none() {
+            return None;
+        }
+        crate::kept_reads::get(self.ahead_archive(holder)?, name)
+    }
+
+    /// Leaves a load's read of an archive entry in [`crate::kept_reads`], when it cost a decode.
+    fn left_kept(&self, name: &str, holder: Option<Held>, blob: &[u8]) {
+        if self.read_memo.is_none() || crate::kept_reads::stats().budget == 0 {
+            return;
+        }
+        let container = match holder {
+            Some(Held::Override | Held::Mod(_) | Held::Fallback) => return,
+            Some(at) => self.held_ref(at),
+            None => &self.data,
+        };
+        if container.costs_decode(name) {
+            crate::kept_reads::put(container.label(), name, blob);
+        }
+    }
+
     /// Leaves `blob` in the store this handle fills.
     fn left_ahead(&self, name: &str, holder: Option<Held>, blob: &[u8]) {
         if let (Some(ReadAheadRole::Fill(ahead)), Some(archive)) =
@@ -861,12 +898,23 @@ impl Archives {
             if let Some(memo) = self.read_memo.as_mut() {
                 memo.keep_taken(name, &blob);
             }
+            self.left_kept(name, holder, &blob);
+            return Ok(blob);
+        }
+        if let Some(blob) = self.kept(name, holder) {
+            if timing.on() {
+                timing.kept(self.holder_label(name), name, blob.len());
+            }
+            if let Some(memo) = self.read_memo.as_mut() {
+                memo.keep(name, &blob);
+            }
             return Ok(blob);
         }
         let blob = match holder {
             Some(at) => self.read_at(at, name),
             None => self.data.read_entry(name),
         }?;
+        self.left_kept(name, holder, &blob);
         crate::load_trace::note_inflated(blob.len() as u64);
         if timing.on() {
             let archive = holder.map_or(self.data.label(), |at| self.label_at(at));

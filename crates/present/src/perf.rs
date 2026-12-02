@@ -763,6 +763,60 @@ impl RenderSize {
     }
 }
 
+/// The dev overlay's memory block: the process's resident set and what the caches a race load
+/// keeps hold of within it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Memory {
+    /// The resident set size in bytes ([`memory::Probe::sample`]).
+    pub resident: u64,
+    /// The caches, where the caller keeps any.
+    pub caches: Option<Caches>,
+}
+
+impl Memory {
+    /// The resident set alone.
+    #[must_use]
+    pub fn resident(bytes: u64) -> Self {
+        Self {
+            resident: bytes,
+            caches: None,
+        }
+    }
+}
+
+/// What the caches a race load fills hold now, in bytes (`docs/architecture/memory.md`, "Kept
+/// across races").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Caches {
+    /// Archive entries kept across race loads, and the budget they are held under.
+    pub kept: u64,
+    pub budget: u64,
+    /// Race scene pipelines kept across races.
+    pub pipelines: usize,
+    /// The per-load read memos and the read-ahead stores alive now (zero outside a load).
+    pub memo: u64,
+    pub ahead: u64,
+}
+
+impl Caches {
+    fn lines(&self) -> [String; 2] {
+        let mb = |bytes: u64| bytes as f32 / (1024.0 * 1024.0);
+        [
+            format!(
+                "CACHE {:.1}/{:.0} MB  {} PIPES",
+                mb(self.kept),
+                mb(self.budget),
+                self.pipelines
+            ),
+            format!(
+                "MEMO {:.1} MB  AHEAD {:.1} MB",
+                mb(self.memo),
+                mb(self.ahead)
+            ),
+        ]
+    }
+}
+
 /// The overlay, as plain data.
 ///
 /// The same [`Draw`] vocabulary the front end and the menus emit, so the
@@ -776,9 +830,9 @@ impl RenderSize {
 /// column is a green sliver at the floor.
 ///
 /// `memory` is the process's resident set size in bytes, from
-/// [`memory::Probe::sample`] - `None` when the platform has no reader or the
-/// probe has not sampled yet, in which case the line is left out the same way
-/// an absent `scene` or `video` already is.
+/// [`memory::Probe::sample`], with the caches the caller keeps ([`Memory`]) - `None` when the
+/// platform has no reader or the probe has not sampled yet, in which case the lines are left out
+/// the same way an absent `scene` or `video` already is.
 ///
 /// `render` is what the scene was drawn at, and is `None` on a stage that has
 /// no scene - the launcher, the loading screen, the front end and the menus
@@ -801,7 +855,7 @@ pub fn draw_list(
     target_hz: u32,
     scene: Option<SceneStats>,
     video: Option<&str>,
-    memory: Option<u64>,
+    memory: Option<Memory>,
     render: Option<RenderSize>,
     gpu: GpuCost,
     cpu: CpuCost,
@@ -858,9 +912,15 @@ pub fn draw_list(
     // left out rather than shown as zero, which would read as "no memory in
     // use" instead of "not measured".
     if mode == Overlay::Dev
-        && let Some(bytes) = memory
+        && let Some(memory) = memory
     {
-        lines.push(format!("MEM {:.1} MB", bytes as f32 / (1024.0 * 1024.0)));
+        lines.push(format!(
+            "MEM {:.1} MB",
+            memory.resident as f32 / (1024.0 * 1024.0)
+        ));
+        if let Some(caches) = memory.caches {
+            lines.extend(caches.lines());
+        }
     }
     // Which decoder is actually serving the movie on screen right now - the
     // front end and the menu backdrop are the only stages with one, and a
