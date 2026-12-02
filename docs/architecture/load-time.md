@@ -1420,6 +1420,94 @@ read and inflate counts of the stages. No audio path changed. No simulation crat
 
 **What is left**: the `race-pads` thread's own reads, the pipelines, the race music.
 
+### Twelfth round (2026-12-02): a second race reuses the first's pipelines and decoded entries
+
+**Question.** A second race after a first, in one session, at least 30 % faster from confirm to
+the first race frame on Pulse PSP and HD Fury, in three cases: the same circuit in another
+mode, another circuit with the same ship, the same circuit with another ship. Pixels identical,
+peak RSS within the budget, the first race no slower, the simulation untouched.
+
+**Method.** Frame-pointer release builds of main (`7b69ade4c`) and of the change, one process
+per run racing twice down the player's path (`--drive`: RACEBOX, LAUNCH RACE, the circuit, a
+1.5 s dwell on Ship Select so the read-ahead store gets the window a player gives it
+(`wait 1500`), 30 ticks of race, pause, QUIT RACE, then the second race), `--no-audio
+--no-intro`, a scratch profile. Pulse: `16_Track` then `03_Track`, Assegai then Qirex. HD:
+Anulpha Pass reversed then Sebenco Climb reversed, Assegai then Qirex. Wall is the `race load
+(menus)` line (`load_trace`, confirm to the race-build landing). Instructions per thread:
+`perf record -e instructions:u -c 2000000 --user-callchains --call-graph fp`, grouped by
+thread id (the second race's `race-load` and `race-build` are the later threads of each name).
+
+**What a second race did again.** Everything. Before the change race 2 cost what race 1 did
+in every case (Pulse 6.8 to 7.5 G on its critical path, `race-load` then `race-build`; HD 14.9
+to 16.7 G). `race-build` was 83 % (Pulse) and 68 % (HD) `create_render_pipeline` (naga's
+override processing, revalidation and SPIR-V writing, 98 % of it from
+`oag_mesh::mesh_render::pipeline_cache`). HD's `race-load` was inflate 35 to 41 %, RCS model
+decode 15 to 23 %, GTF decode 18 %; Pulse's was CHD hunk decode, `.vex` decode and the
+simulation's setup. A whole HD race reads 220 MiB inflated, Pulse 4 MiB (its cost is the
+CHD), Omega 2.17 GB stored uncompressed.
+
+**The cut.** Both kept stores of [Memory](memory.md), "Kept across races": the race scene's
+pipeline cache starts from the pipelines the last race built on the device
+(`Gpu::race_pipelines`), and a race load answers an entry whose read costs a decode from
+`oag_assets::kept_reads` before it reads the archive. The budget follows the machine (512 MiB
+here).
+
+Race 2's critical path (`race-load` + `race-build`), instructions:
+
+| Case | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Pulse, same circuit, other mode | 6.80 G | 2.08 G | **-69 %** |
+| Pulse, other circuit | 7.52 G | 2.02 G | **-73 %** |
+| Pulse, same circuit, other ship | 6.81 G | 1.88 G | **-72 %** |
+| HD, same circuit, other mode | 16.71 G | 8.69 G | **-48 %** |
+| HD, other circuit | 14.89 G | 9.94 G | **-33 %** |
+| HD, same circuit, other ship | 16.36 G | 8.54 G | **-48 %** |
+
+Race 2's wall, median of four interleaved pairs at load 5 to 22 (three earlier pairs at load 20
+to 55 are left out; 17 of their 18 pairs ordered the same way, the exception HD other ship's
+first, 2,768 before against 3,010 ms after):
+
+| Case | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Pulse, other mode | 650 ms | 234 ms | **-64 %** |
+| Pulse, other circuit | 738 ms | 236 ms | **-68 %** |
+| Pulse, other ship | 660 ms | 239 ms | **-64 %** |
+| HD, other mode | 1,612 ms | 914 ms | **-43 %** |
+| HD, other circuit | 1,453 ms | 1,056 ms | **-27 %** |
+| HD, other ship | 1,646 ms | 917 ms | **-44 %** |
+
+HD on another circuit misses 30 %: the circuit's model, textures and pads are not in the store
+(25 of its 552 pipeline asks are new too), only the liveries, effects, HUD and the shared
+pipelines are. What is left of an HD second race on the same circuit is RCS and GTF decode
+(34 and 27 % of `race-load`) and the texture mip chains (half of `race-build`): decoded
+pictures and models are not kept (the maintainer chose the byte store over a decoded one).
+
+**The first race.** Instructions unchanged (Pulse 6.65 to 6.78 G against 6.76 to 6.81; HD
+15.42 to 16.19 against 15.96 to 16.27). Wall: Pulse 655 against 654 ms (median of 12), HD
+**1,658 against 1,603 ms (+3.4 %)**: the store's copies of about 190 MB land in fresh pages,
+about 40,000 more minor faults and 0.03 to 0.11 s more system time
+(`/usr/bin/time` `%R`/`%S`, three pairs of a one-race run), which a user-mode instruction
+count does not see.
+
+**Peak RSS** of the two-race process (median of 12): Pulse 336 to 351 MB, HD 1,169 to 1,407 MB,
+the store's 190 MiB plus the pipelines, inside the 512 MiB budget. A pipeline holds about
+71 KiB resident ([Memory](memory.md), "Kept across races").
+
+**Why it is safe.** A kept pipeline is the one the same `Key` built (`pipeline_cache`, whose
+key carries every descriptor input and constant), on the same device; a kept entry is the
+bytes the same archive's same entry decoded to. With `--seed 7` the second race's state hash at
+tick 30 and its frame are identical before and after in four cases (Pulse other mode, other
+circuit; HD other mode, other ship); unseeded runs draw a random field, so their frames are not
+comparable. `race_load_read_memo_ground_truth::a_second_race_load_reads_what_the_first_decoded_from_the_kept_entries`
+loads Pulse twice in one process and requires the same loader report.
+`race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round` prints the
+same twelve of twelve `clean lap ... laps 4 respawns 0` lines before and after. No simulation
+crate changed.
+
+**Outside the claim.** The picker's distance worker (`circuit-lengths`) re-decodes every
+circuit each time the picker opens: 3.4 G, 10 % of a Pulse two-race process, not on the
+confirm-to-frame path.
+
 ## Reproducing
 
 The scripts that produced every table are under the lane's scratch directory

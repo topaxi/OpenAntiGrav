@@ -97,7 +97,15 @@ fn read_by(entry: &str, name: &str) -> bool {
 struct Cache {
     /// `[default, bindless]`.
     shader: [Option<wgpu::ShaderModule>; 2],
-    pipelines: HashMap<Key, wgpu::RenderPipeline>,
+    /// Each pipeline with the [`Kept`] generation that last asked for it.
+    pipelines: HashMap<Key, (wgpu::RenderPipeline, u64)>,
+    /// The generation a hit or a build stamps on its pipeline (see [`Kept::trim`]).
+    generation: u64,
+    /// Whether [`Kept::build`] installed this cache: a [`Scope`] opened inside it builds on the
+    /// kept shader and pipelines and hands them back when it drops.
+    kept_outer: bool,
+    /// Pipelines this cache's scope compiled itself.
+    built: u32,
     /// One upload per distinct decoded texture across the whole scene, keyed
     /// by the `Arc`'s address. The `Weak` is what makes the address a safe
     /// key: it keeps the allocation reserved after every strong owner lets go
@@ -159,8 +167,25 @@ pub struct Scope {
 
 impl Scope {
     #[must_use]
+    ///
+    /// Inside [`Kept::build`] the scope starts from the kept shader and pipelines and hands
+    /// them back when it drops; everything else (the constants, the textures, the counters)
+    /// starts empty as in any other scope.
     pub fn open() -> Self {
-        CACHE.with(|cell| *cell.borrow_mut() = Some(Cache::default()));
+        CACHE.with(|cell| {
+            let mut slot = cell.borrow_mut();
+            let cache = match slot.take() {
+                Some(outer) if outer.kept_outer => Cache {
+                    shader: outer.shader,
+                    pipelines: outer.pipelines,
+                    generation: outer.generation,
+                    kept_outer: true,
+                    ..Cache::default()
+                },
+                _ => Cache::default(),
+            };
+            *slot = Some(cache);
+        });
         Self { _private: () }
     }
 
@@ -317,22 +342,40 @@ impl Scope {
     }
 
     /// `(render pipeline: calls, reused, distinct pipelines built)` over this
-    /// scope's life so far.
+    /// scope's life so far. A pipeline a [`Kept`] cache brought in is reused, not built.
     #[must_use]
     pub fn pipeline_counts(&self) -> (u32, u32, usize) {
         with_open_cache(|cache| {
             (
                 cache.pipeline_calls,
                 cache.pipeline_hits,
-                cache.pipelines.len(),
+                cache.built as usize,
             )
         })
+    }
+
+    /// How many pipelines the scope holds, those a [`Kept`] cache brought in included.
+    #[must_use]
+    pub fn pipelines_held(&self) -> usize {
+        with_open_cache(|cache| cache.pipelines.len())
     }
 }
 
 impl Drop for Scope {
     fn drop(&mut self) {
-        CACHE.with(|cell| *cell.borrow_mut() = None);
+        CACHE.with(|cell| {
+            let mut slot = cell.borrow_mut();
+            *slot = match slot.take() {
+                Some(cache) if cache.kept_outer => Some(Cache {
+                    shader: cache.shader,
+                    pipelines: cache.pipelines,
+                    generation: cache.generation,
+                    kept_outer: true,
+                    ..Cache::default()
+                }),
+                _ => None,
+            };
+        });
     }
 }
 
@@ -344,13 +387,19 @@ impl Drop for Scope {
 /// cold driver cache (`docs/rendering/frame-thread-cpu.md`, 2026-10-31). [`Self::build`] opens a
 /// scope on what this holds for one call and takes the shader and pipelines back afterwards.
 ///
+/// The race scenes keep one too, across races (`docs/architecture/load-time.md`, "Twelfth
+/// round"): a [`Scope`] opened inside [`Self::build`] starts from what this holds.
+///
 /// **Textures are not kept**: a texture view stays resident while the cache names it, and a menu
 /// that kept every preview's textures would keep every preview it ever showed. Every pipeline was
 /// built for one `device`; build with no other.
 #[derive(Default)]
 pub struct Kept {
     shader: [Option<wgpu::ShaderModule>; 2],
-    pipelines: HashMap<Key, wgpu::RenderPipeline>,
+    /// Each pipeline with the generation of the last [`Self::build`] that asked for it.
+    pipelines: HashMap<Key, (wgpu::RenderPipeline, u64)>,
+    /// Bumped by each [`Self::build`].
+    generation: u64,
 }
 
 impl std::fmt::Debug for Kept {
@@ -372,9 +421,12 @@ impl Kept {
             if slot.is_some() {
                 return false;
             }
+            self.generation += 1;
             *slot = Some(Cache {
                 shader: std::mem::take(&mut self.shader),
                 pipelines: std::mem::take(&mut self.pipelines),
+                generation: self.generation,
+                kept_outer: true,
                 ..Cache::default()
             });
             true
@@ -400,6 +452,39 @@ impl Kept {
     #[must_use]
     pub fn pipelines(&self) -> usize {
         self.pipelines.len()
+    }
+
+    /// Drops pipelines until at most `most` are held, those the latest [`Self::build`] asked for
+    /// last, least recently asked for first; with `latest_only`, also every pipeline the latest
+    /// build did not ask for, so what is held is never more than that build itself held. The
+    /// shader modules go once no pipeline is left.
+    pub fn trim(&mut self, most: usize, latest_only: bool) {
+        let latest = self.generation;
+        if latest_only {
+            self.pipelines.retain(|_, (_, used)| *used == latest);
+        }
+        if most == 0 {
+            self.pipelines.clear();
+        } else if self.pipelines.len() > most {
+            let mut used: Vec<u64> = self.pipelines.values().map(|(_, used)| *used).collect();
+            used.sort_unstable();
+            // The oldest generation that survives: pipelines asked for before it go, then as
+            // many of that generation as are still over.
+            let cut = used[used.len() - most];
+            self.pipelines.retain(|_, (_, used)| *used >= cut);
+            let mut over = self.pipelines.len().saturating_sub(most);
+            self.pipelines.retain(|_, (_, used)| {
+                if over > 0 && *used == cut {
+                    over -= 1;
+                    false
+                } else {
+                    true
+                }
+            });
+        }
+        if self.pipelines.is_empty() {
+            self.shader = [None, None];
+        }
     }
 }
 
@@ -564,12 +649,15 @@ pub(crate) fn cached_pipeline(
                 constants: Key::constants_of(constants, vertex_entry, fragment_entry),
             };
             cache.pipeline_calls += 1;
-            if let Some(pipeline) = cache.pipelines.get(&key) {
+            let generation = cache.generation;
+            if let Some((pipeline, used)) = cache.pipelines.get_mut(&key) {
                 cache.pipeline_hits += 1;
+                *used = generation;
                 return pipeline.clone();
             }
             let pipeline = create();
-            cache.pipelines.insert(key, pipeline.clone());
+            cache.built += 1;
+            cache.pipelines.insert(key, (pipeline.clone(), generation));
             pipeline
         }
     })

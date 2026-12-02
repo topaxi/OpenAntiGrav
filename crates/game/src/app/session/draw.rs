@@ -725,7 +725,10 @@ impl Session {
         // at the four-figure rates `Vsync::Off` can reach, paid on every
         // stage for a line nobody but `Dev` draws. See `perf::memory::Probe`.
         let memory = match self.settings.graphics.perf_overlay {
-            perf::Overlay::Dev => self.memory.sample(now),
+            perf::Overlay::Dev => self.memory.sample(now).map(|resident| perf::Memory {
+                resident,
+                caches: Some(crate::app::race_cache::caches()),
+            }),
             _ => None,
         };
         // The same tier shows the loading block, and it is the only one that makes a thread

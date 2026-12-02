@@ -324,6 +324,9 @@ pub(crate) struct Gpu {
     /// step in a picker compiles nothing it compiled before - see
     /// `oag_mesh::mesh_render::KeptBuildCache`. Built for [`Self::device`] and gone with it.
     pub(crate) preview_pipelines: std::cell::RefCell<oag_mesh::mesh_render::KeptBuildCache>,
+    /// The race scenes' shader and pipelines, kept from one race to the next on this device
+    /// (`crate::app::race_cache`). Gone with the device.
+    pub(crate) race_pipelines: crate::app::race_cache::RacePipelines,
 }
 
 impl Gpu {
@@ -638,6 +641,7 @@ impl Gpu {
         Ok(Self {
             temporal,
             preview_pipelines: std::cell::RefCell::default(),
+            race_pipelines: crate::app::race_cache::RacePipelines::default(),
             reaper: oag_gpu::reaper::Reaper::begin(&device),
             output: Output {
                 window: host,
@@ -691,6 +695,7 @@ impl Gpu {
         let mut gpu = Self {
             temporal,
             preview_pipelines: std::cell::RefCell::default(),
+            race_pipelines: crate::app::race_cache::RacePipelines::default(),
             reaper: oag_gpu::reaper::Reaper::begin(&device),
             output: Output {
                 window: Host::headless(size),
