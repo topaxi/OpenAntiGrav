@@ -1269,6 +1269,51 @@ twelve `clean lap ... laps 4 respawns 0`, as on main. No simulation crate change
 rings texture is read four times); the `race-pads` thread 9 % (its own material reads on a handle
 with no shared memo); the race music's MP3 decode 10 % on its own thread.
 
+### Tenth round (2026-12-02): a particle sprite decodes once per load, HD Fury launch 6.3 % fewer instructions
+
+**Question.** At least 5 % fewer user instructions for an HD Fury Vineta K launch
+(`--race --screenshot --ticks 1`) from decoding each particle sprite once per load
+(left open by the Ninth round: `plasmarings_1024x1024.gtf` read and decoded four times,
+`explosion_fijets_8x8.gtf` three, each over the read memo's 1 MiB cap).
+
+**Method.** As the Ninth round: frame-pointer release build of main (`40ce19e54`) and of the
+change, `perf stat -x, -e instructions:u`, interleaved, a scratch profile emptied before every
+run, the first pair of each title discarded (HD five kept, the other titles three), peak RSS from
+`/usr/bin/time`. Load average 23 to 98 over the session (instruction counts do not move with
+load).
+
+**The cut.** `oag_raceplay::assets::sprite_memo`: `particle_effect` asks the memo for each sprite
+by its archive entry before it reads and decodes it, and the effects loop of `load::view` opens
+the memo around itself, so one scope is one load's one archive set. A sprite is `Arc` pixels, so
+every effect's clone shares the one decode; a sprite that did not decode is remembered too. The
+per-effect `sprite(s) read` and `not read and drawn procedurally` report lines are unchanged.
+
+| Title | Instructions before / after (median) | Peak RSS before / after |
+| --- | ---: | ---: |
+| HD Fury, Vineta K | 29.102 G / **27.255 G (-6.3 %)** | 1,013 / **945 MB** |
+| 2048, default circuit | 28.533 G / 28.153 G (-1.3 %) | 485 / 477 MB |
+| Omega, default circuit | 79.076 G / 78.199 G (-1.1 %) | 1,530 / 1,546 MB |
+| Pulse PS2 | 26.324 G / 26.317 G (-0.03 %) | 392 / 392 MB |
+| Pulse PSP | 10.238 G / 10.238 G (0) | 272 / 271 MB |
+| Pure | 9.169 G / 9.169 G (0) | 287 / 287 MB |
+
+Spread of the five HD runs per binary under 20 M. Pulse PSP and Pure embed their sprites in the
+`.pob` and never reach the memo; Pulse PS2's `.pct` sprites repeat little. Omega's peak is 16 MB
+higher: the memo keeps every distinct sprite until the effects loop ends, where the old loop let
+each go once the sheet had packed it. HD's `effects library` stage reads 106 to 101 entries and
+inflates 22,046 to 15,219 KiB (`RUST_LOG=warn,oag=debug`, the stage line); its wall time at load
+44 read 422 to 340 ms (median of three, noise at that load; the instruction count is the figure).
+This round's main reads 29.10 G where the Ninth round recorded 27.55 G for the same commit, on
+a machine then and now at other loads and with another scratch profile; only same-session pairs
+are compared here.
+
+**Why it is safe.** The memo answers with the decode of exactly the entry asked for. The 1-tick
+screenshots of the six titles compare equal (`cmp`), and so do HD Vineta K frames at 300 ticks
+(`--autopilot`) and 900 ticks (`--autopilot --give rocket`). The loader report differs only in the
+read and inflate counts of the stages. No audio path changed. No simulation crate changed.
+
+**What is left**: the `race-pads` thread's own reads, the pipelines, the race music.
+
 ## Reproducing
 
 The scripts that produced every table are under the lane's scratch directory
