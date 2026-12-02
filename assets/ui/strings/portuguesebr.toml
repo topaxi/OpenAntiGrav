@@ -157,6 +157,8 @@ OAG_RACE_CLASS_ZONE = { text = "ZONA", human = false }
 OAG_RACE_WEAPONS = { text = "ARMAS", human = false }
 OAG_RACE_AI_DIFFICULTY = { text = "DIFICULDADE DA IA", human = false }
 OAG_RACE_KILLS = { text = "ABATES", human = false }
+OAG_RACE_KILLS_SCORE = { text = "PONTOS", human = false }
+OAG_RACE_ELIMINATOR_RULES = { text = "REGRAS", human = false }
 OAG_RACE_TARGET = { text = "ALVO", human = false }
 OAG_RACE_TEAM = { text = "EQUIPE", human = false }
 OAG_RACE_VARIANT = { text = "VARIANTE", human = false }
