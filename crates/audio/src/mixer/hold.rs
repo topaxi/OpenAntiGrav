@@ -50,6 +50,15 @@ impl Mixer {
         }
     }
 
+    /// How many voices are sounding on `bus`, held ones included, fading ones not.
+    #[must_use]
+    pub fn voices_on(&self, bus: Bus) -> usize {
+        self.voices
+            .iter()
+            .filter(|voice| !voice.is_free() && voice.release.is_none() && voice.bus == Some(bus))
+            .count()
+    }
+
     /// How many voices are held.
     #[must_use]
     pub fn held_voices(&self) -> usize {

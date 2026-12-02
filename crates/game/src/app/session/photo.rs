@@ -151,8 +151,11 @@ impl super::Session {
         if !self.photo_available() || self.stack.paused_race().is_none() {
             return;
         }
-        self.resume_race();
+        self.resume_race_holding(true);
         self.begin_photo(Origin::Menu);
+        if self.photo.is_none() {
+            self.audio.resume_race_voices();
+        }
     }
 
     /// The viewer's PHOTO chip: photo mode over the viewer's race at the tick on screen. The
@@ -691,6 +694,7 @@ impl super::Session {
         let Some(mut open) = self.photo.take() else {
             return;
         };
+        self.audio.resume_race_voices();
         let stage = if matches!(self.stack.top(), Stage::Race(_)) {
             match self.stack.top_mut() {
                 Stage::Race(stage) => Some(&mut **stage),

@@ -804,7 +804,9 @@ impl Audio {
     /// itself raised, and plays). The engines' notes are the ones the first race tick drew
     /// (`SFX_SEED`), so a rebuild is the engines the race had.
     pub fn rebuild_race_sfx(&mut self, frame: RaceFrame<'_>, tick: u64) {
-        self.stop_race_sfx();
+        // The voices a pause holds are not the seek's to end.
+        self.stop_pre_race_voice();
+        self.stop_continuous_race_sfx();
         self.sfx = None;
         self.engine_warm_ticks = tick;
         self.race_tick(frame);

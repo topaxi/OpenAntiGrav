@@ -355,7 +355,7 @@ fn a_pause_during_the_countdown_holds_its_voice_until_the_resume() {
          until screen.id=ship-select; press cross; until stage=race within 4000; \
          until sim_tick=150 within 2000; press start; until stage=menu; expect page=pause; \
          expect race_voices_held!=0; ticks 120; press cross; until stage=race within 200; \
-         expect race_voices_held=0; ticks 5",
+         expect race_voices_held=0; expect speech_voices!=0; ticks 5; expect speech_voices!=0",
         &oag_testdata::scratch::dir("pause-shots"),
         &[],
     );
@@ -386,6 +386,31 @@ fn a_pause_during_the_countdown_holds_its_voice_until_the_resume() {
         !after.is_empty() && after.iter().all(|count| *count == 0),
         "released once the race runs: {after:?}"
     );
+}
+
+/// PHOTO MODE is a pause of its own: the countdown's voice stays held through it and goes on when
+/// the mode closes.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn photo_mode_keeps_the_countdown_voice_held_until_it_closes() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    let run = drive_binary_with_effects(
+        env!("CARGO_BIN_EXE_oag-game"),
+        &image,
+        "pause-countdown-photo",
+        "boot; select racebox; press cross; until page=race; set race.mode=time_trial; \
+         select launch_race; press cross; until screen=picker; press cross; \
+         until screen.id=ship-select; press cross; until stage=race within 4000; \
+         until sim_tick=150 within 2000; press start; until stage=menu; expect page=pause; \
+         select photo_mode; press cross; until photo=free within 200; expect race_voices_held!=0; \
+         ticks 90; expect race_voices_held!=0; press circle; until photo=none within 50; \
+         expect race_voices_held=0; expect speech_voices!=0; ticks 5",
+        &oag_testdata::scratch::dir("pause-shots"),
+        &[],
+    );
+    assert!(run.status.success(), "{}", run.stderr);
 }
 
 /// The disc's pause screen authors `backward="none"`: CIRCLE on the root does nothing.
