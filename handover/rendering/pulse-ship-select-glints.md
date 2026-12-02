@@ -1,5 +1,5 @@
 ---
-status: blocked-maintainer
+status: ready-to-wire
 titles: [pulse]
 updated: 2026-12-02
 summary: "Pulse PSP Ship Select glints: a double add at equal depth in a 480-step range, explained, not reproduced; PS2 unrecorded"
