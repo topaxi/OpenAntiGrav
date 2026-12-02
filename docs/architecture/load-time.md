@@ -1356,7 +1356,7 @@ the S21 Pulse PSP is -23 %, Pure -32 %, Pulse PS2 -19 %, HD Fury -17 %, and **20
 with a longer press-to-loading-screen stage (+195 ms)**. The slowest remaining stage is **`livery
 and grid` on the Deck's Pulse launches (0.5 to 1.1 s, `own_shield`'s hull shells on one thread)
 and Omega's `race-load` path**, and **the Mali driver's shader compiler on the S21 (78 % of
-`race-build`, which is 90 % of the load)**. Ranked cuts at the end of the section.
+`race-build`, which is 83 to 97 % of the load by title)**. Ranked cuts at the end of the section.
 
 **The two builds.** Both are the dist profile (`just appimage-portable` for the Deck, so the
 same build the earlier Deck table used; `OAG_APK_DEV_CLI=1 OAG_APK_PROFILEABLE=1 scripts/build-apk.sh
@@ -1369,6 +1369,8 @@ same build the earlier Deck table used; `OAG_APK_DEV_CLI=1 OAG_APK_PROFILEABLE=1
   `a93ab1a40` (the drive's `wait N` step and the confirm line, whose parent code it does not
   touch). Built as branch `device-load-base` (`23b6d5ab3`). `--measure-race-load` itself exists on
   both sides.
+
+**Which race.** The profile's own selection, the same on both sides in every cell (the `racing on` log line): Pulse PSP and PS2 `16_Track`, Pure `01_Vineta_K`, HD Fury `talons_junction`, 2048 Altima, Omega Tech De Ra; a single race with the solo grid. (The earlier HD tables on this page raced Vineta K, so an HD figure here is not comparable with them.)
 
 **Steam Deck method.** LCD Deck, Zen 2, 8 threads, 14.8 GiB, SteamOS in Game Mode (Steam's
 client left running, AC, `powersave` governor, EPP `balance_performance`, `perf_event_paranoid`
@@ -1391,7 +1393,7 @@ Median of three; min to max in brackets.
 | Pulse PSP `16_Track` | 3,481 (3,440-3,505) | **3,189** (3,166-3,358) | -8.4 % | 3,525 / 3,307 | -6.2 % | 3,833 / 3,568 | -6.9 % |
 | Pulse PS2 | 3,956 (3,947-4,013) | **3,905** (3,837-3,909) | -1.3 % | 4,079 / 3,978 | -2.5 % | 4,335 / 4,178 | -3.6 % |
 | Pure | 3,096 (3,079-3,128) | **2,865** (2,846-2,964) | -7.5 % | 3,238 / 2,986 | -7.8 % | 3,444 / 3,142 | -8.7 % |
-| HD Fury Vineta K | 4,894 (4,875-4,926) | **3,450** (3,450-3,496) | -29.5 % | 4,951 / 3,600 | -27.3 % | 5,379 / 3,910 | -27.3 % |
+| HD Fury Talon's Junction | 4,894 (4,875-4,926) | **3,450** (3,450-3,496) | -29.5 % | 4,951 / 3,600 | -27.3 % | 5,379 / 3,910 | -27.3 % |
 | 2048 | 3,394 (3,363-3,408) | **3,176** (3,138-3,178) | -6.4 % | 3,491 / 3,228 | -7.5 % | 3,794 / 3,490 | -8.0 % |
 | Omega Tech De Ra | 9,304 (9,192-9,490) | **7,592** (6,860-7,653) | -18.4 % | 8,773 / 6,862 | -21.8 % | 8,749 / 7,062 | -19.3 % |
 
@@ -1400,7 +1402,7 @@ Run 2 (the second race of the process) moves the same way (PSP -8.3 %, PS2 -4.0 
 log's window line says 1920x1080): Pulse PSP 3,867 to 3,600 ms (-6.9 %), HD 5,408 to 3,937 ms
 (-27.2 %), three runs each. **No title is slower, at any of the three resolutions.**
 
-Against the desktop (Seventh round `--drive` route: HD 2,428 to 1,832 ms, Pulse PSP 790 to 753 ms;
+Against the desktop (the Seventh round's table, HD Vineta K 2,428 to 1,832 ms and Pulse PSP 790 to 753 ms;
 Tenth round: Pulse PSP -13 % after a 2 s dwell), the Deck's gains are of the same order on HD (-29 %)
 and smaller on Pulse PSP (-8 %): the Deck's Pulse launch is not the desktop's disc-bound one (below).
 The resolution adds 0.04 to 0.15 s at 1080p and 0.3 to 0.5 s at 4K to the Pulse, Pure, PS2, 2048
@@ -1442,8 +1444,13 @@ after, at 1280x800 (1080p and 4K match):
 | 2048 | 392 / 364 | 1 / 1 | frame 0 only, 77 ms |
 | Omega | 978 / 718 | 16 / 17 | 133 / 120 ms |
 
-The extra load threads (`race-banks`, `race-pads`, `race-prefetch`, the CHD split) on 8 threads
-add no frame over budget on any title, and the loading screen draws at 400 to 700 frames. What
+The threads the load itself starts (`race-banks`, `race-pads`, the CHD split) add no frame over
+budget on any title on 8 threads, and the loading screen draws at 400 to 700 frames. **`race-prefetch`
+is not covered by this table**: `--measure-race-load` presses LAUNCH on the first menu frame, so
+the prefetch never runs in it, and it is told to stop when the load starts anyway; its own window
+(Ship Select) was not frame-timed on the Deck, only the `--drive` route's confirm time above. A
+windowed timed-tap walk with `--frame-log` and `OAG_PHASE_SPIKE_MS=0` dwelling on Ship Select
+(`frame-thread-cpu.md`'s method) would settle it. What
 stutters is already there: **Omega's loading screen has 16 to 17 main-thread frames of 20 to 60 ms
 of work** (run 1: 39 frames) over its seven seconds, and **frame 0 costs 27 to 116 ms** (`span
 launch_race (loading screen built)`: Pulse PSP 9 ms, HD 27 to 54 ms, 2048 75 ms, Omega 74 to 116
@@ -1522,7 +1529,7 @@ launches (ps2: four before, three after).
 | Pulse PSP | 17.8 s (17.6-18.7) | **13.7 s** (13.7-13.9) | -22.9 % | 19.0 / 13.7 s | 851 / 850 | 85 / 62 |
 | Pure | 17.9 s (17.8-18.2) | **12.2 s** (12.0-12.5) | -31.9 % | 20.2 / 13.3 s | 850 / 830 | 92 / 63 |
 | Pulse PS2 | 17.2 s (16.9-17.6) | **13.9 s** (13.9-14.2) | -18.9 % | 16.9 / 13.7 s | 949 / 940 | 79 / 60 |
-| HD Fury Vineta K | 39.0 s (38.5-42.9) | **32.3 s** (31.6-32.6) | -17.2 % | throttled (see below) | 3,391 / **2,944** (-13 %) | 85 / 81 |
+| HD Fury Talon's Junction | 39.0 s (38.5-42.9) | **32.3 s** (31.6-32.6) | -17.2 % | throttled (see below) | 3,391 / **2,944** (-13 %) | 85 / 81 |
 | 2048 | 16.3 s (16.3-16.5) | 16.4 s (16.2-16.9) | **+0.7 %** | 20.1 / 18.2 s | 2,274 / 2,349 | 47 / 47 |
 | Omega | not measured: its 46 GB of packages do not fit the 13 GB the phone has free | | | | | |
 
@@ -1535,9 +1542,21 @@ desktop. HD's pipelines went 85 to 81, and its gain is the Seventh and Ninth rou
 cannot be read**: the phone throttles inside the load (AP 50 degrees C at the end, 39.0 / 52.2 s
 before / after, 33.7 to 53.9 s inside the after launches).
 
+**Top stages per title, S21, run 1, seconds, median of three launches (PS2 four before), before / after:**
+
+| Title | Load wall | `race-load` lands at | `scene: track drawable` | `shields, wrecks, plumes` | `sky, track shine, caustics` | `track model` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pulse PSP | 17.6 / 13.5 | 0.5 / 0.5 | 6.7 / 5.6 | 2.7 / 1.5 | 2.2 / 1.1 | 0.0 / 0.0 |
+| Pure | 17.6 / 11.9 | 0.5 / 0.4 | 6.6 / 5.7 | 3.4 / 1.4 | 2.4 / 0.9 | 0.0 / 0.0 |
+| Pulse PS2 | 16.9 / 13.7 | 1.6 / 1.5 | 6.6 / 5.3 | 2.3 / 1.6 | 0.6 / 0.7 | 0.3 / 0.2 |
+| HD Fury | 38.6 / 32.0 | 7.3 / 3.5 | 14.6 / 13.8 | 5.6 / 5.4 | 0.7 / 0.7 | 4.5 / 1.9 |
+| 2048 | 16.1 / 16.2 | 2.9 / 2.7 | 7.8 / 8.1 | 2.2 / 2.3 | 0.6 / 0.6 | 1.5 / 1.6 |
+
+(Wall here is the stage table's, 0.1 s under the confirm time above.)
+
 **What the S21 spends a load on.** `race-load` lands at 0.45 s on Pulse PSP and Pure and, on HD, at 7.3 s before and 3.6 s after;
-`race-build` is 13.0 s of Pulse PSP's 13.5 s (96 %), 11.6 s of Pure's 11.9 s, 28.6 s of HD's 32.0
-s: `scene: track drawable` alone is 5.6 s on Pulse PSP, 5.7 s on Pure, 13.8 s on HD. `simpleperf record
+`race-build` is 13.0 s of Pulse PSP's 13.5 s (96 %), 11.6 s of Pure's 11.9 s (97 %), 12.2 s of PS2's
+13.7 s (89 %), 28.6 s of HD's 32.0 s (89 %), 13.5 s of 2048's 16.2 s (83 %): `scene: track drawable` alone is 5.6 s on Pulse PSP, 5.7 s on Pure, 13.8 s on HD. `simpleperf record
 --app org.openantigrav.game -e cpu-clock -f 1000 -g --duration 20` on a Pulse PSP launch of the
 after APK (`OAG_APK_PROFILEABLE=1`, 23,255 samples, the unstripped `liboag_android.so` as
 `--symfs`): by thread `race-build` 49.5 %, `android_main` 15.9 %, **`mali-compiler` 15.2 %**,
@@ -1614,7 +1633,7 @@ named):
 5. **HD's 2.9 GiB `VmHWM`** and Omega's absence from the phone: the phone has 13 GB free, Omega
    is 46 GB.
 
-**What was not measured, and why.** Omega on the S21 (46 GB of packages, 13 GB free); Pulse PS2 and
+**What was not measured, and why.** `race-prefetch`'s own window (above). Omega on the S21 (46 GB of packages, 13 GB free); Pulse PS2 and
 2048 were pushed to the phone for this (3.7 and 2.2 GB) and removed after. Pure and 2048 on the Deck's `--drive` route (no confirm line printed;
 the recipe is for Pulse, HD and Omega). Audio on: every run is `--no-audio`; the Deck's earlier table
 ran audio on and the music fetch is a `race-music` thread of 0.1 to 0.8 s beside the load, off the
