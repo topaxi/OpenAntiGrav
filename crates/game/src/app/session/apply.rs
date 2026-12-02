@@ -188,21 +188,21 @@ impl Session {
             .unwrap_or_default()
     }
 
-    /// Compiles the foliage pairs the race under the menus (or, from a script, the race on
-    /// screen) left as recipes because it started under another sort: here, where the
-    /// switch to `ScenerySort::Depth` is made, so the next frame that sorts by depth finds
-    /// them and no racing frame pays the compile (`race::Scene::build_foliage`).
+    /// Compiles the foliage pairs every race on the stack left as recipes because it started
+    /// under another sort: the one paused under the menus, one held under a replay watch and,
+    /// from a script's `config`, the race on screen. It runs where the switch to
+    /// `ScenerySort::Depth` is made, so the next frame that sorts by depth finds them and no
+    /// racing frame pays the compile (`race::Scene::build_foliage`).
     fn build_race_foliage(&mut self) {
-        let device = self.gpu.device.clone();
-        let scene = match self.stack.paused_race_mut() {
-            Some(stage) => stage.scene.as_deref(),
-            None => match self.stack.top() {
-                Stage::Race(stage) => stage.scene.as_deref(),
-                _ => None,
-            },
+        let device = &self.gpu.device;
+        let top = match self.stack.top() {
+            Stage::Race(stage) => Some(&**stage),
+            _ => None,
         };
-        if let Some(scene) = scene {
-            scene.build_foliage(&device);
+        for stage in self.stack.races_under_top().chain(top) {
+            if let Some(scene) = stage.scene.as_deref() {
+                scene.build_foliage(device);
+            }
         }
     }
 
