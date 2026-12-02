@@ -7,7 +7,7 @@
 //! environment texture, one per batch the hull marks `0x2000`
 //! (`docs/ui/selection-screens.md`, "The craft's glass and gloss"). It is the race's
 //! mechanism, not a second one: [`oag_mesh::mesh::shine_pass::build`] picks the batches and
-//! [`oag_render::shine::write`] generates the coordinates from the craft's rotation.
+//! [`coordinates`] generates the coordinates from the craft's rotation and its sway.
 
 use anyhow::Result;
 use oag_core::math::Mat4;
@@ -16,7 +16,7 @@ use oag_mesh::mesh_render::{
     Anisotropy, Built, Depth, GlowMask, NodeAnims, ShadowReceiver, Velocity, build,
 };
 
-use oag_core::math::Vec3;
+use oag_core::math::{Mat3, Vec3};
 
 /// The extra pass of one hull, built beside the hull's own pass.
 pub(super) struct HullShine {
@@ -81,16 +81,14 @@ impl HullShine {
     }
 
     /// Uploads the pass for a craft placed by `placed` at `seconds`: its coordinates follow the
-    /// craft's rotation and nothing of the camera, its animated nodes the hull's clock. The
-    /// airbrakes are stowed.
+    /// craft's rotation, the node it rides included, and nothing of the camera; its animated nodes
+    /// the hull's clock. The airbrakes are stowed.
     pub(super) fn write(&mut self, queue: &wgpu::Queue, placed: Mat4, seconds: f32) {
-        oag_render::shine::write_with(
-            &self.model,
+        coordinates(
+            &self.model.vertices,
             &mut self.scratch,
             placed,
-            [0.0; 2],
-            [1.0; 3],
-            [Vec3::X, Vec3::Y],
+            &self.model.sample_anim_nodes(seconds),
         );
         self.built.geometry.write_all(queue, &self.scratch);
         queue.write_buffer(
@@ -115,5 +113,93 @@ impl HullShine {
             pass.set_bind_group(1, &binds[if slot < binds.len() { slot } else { 0 }], &[]);
             cursor.draw(pass, &draw.range);
         }
+    }
+}
+
+/// The extra pass's generated coordinates for `vertices` under the placement `placed` and the
+/// animated nodes `nodes` (column-major, slot `xform - 1`, as [`Model::sample_anim_nodes`]
+/// returns them): the GE's `TEXMAPMODE` 2 rule with the camera's axes as the two lights, the
+/// normal turned by the **whole** world matrix of its PRIM, the placement times the node the
+/// vertex rides (on a Pulse craft, the `Anim Transform` sway) and renormalised
+/// (`docs/ui/selection-screens.md`, "The glints ride the sway").
+fn coordinates(
+    vertices: &[GpuVertex],
+    out: &mut Vec<GpuVertex>,
+    placed: Mat4,
+    nodes: &[[f32; 16]],
+) {
+    let placed = Mat3::from_mat4(placed);
+    let turns: Vec<Mat3> = nodes
+        .iter()
+        .map(|m| placed * Mat3::from_mat4(Mat4::from_cols_array(m)))
+        .collect();
+    oag_render::texgen::environment_map_by(vertices, out, Vec3::X, Vec3::Y, |v| {
+        let turn = (v.xform as usize)
+            .checked_sub(1)
+            .and_then(|i| turns.get(i))
+            .unwrap_or(&placed);
+        *turn * Vec3::from_array(v.normal)
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn riding(xform: u32, normal: [f32; 3]) -> GpuVertex {
+        GpuVertex {
+            normal,
+            xform,
+            ..bytemuck::Zeroable::zeroed()
+        }
+    }
+
+    /// A node turned a quarter about Z takes a `+X` normal to `+Y`: `u` falls to the middle and
+    /// `v` rises to the top. Placed alone, the normal would stay on `+X`.
+    #[test]
+    fn a_vertex_riding_a_node_is_mapped_by_the_node_too() {
+        let node = Mat4::from_rotation_z(std::f32::consts::FRAC_PI_2).to_cols_array();
+        let mut out = Vec::new();
+        coordinates(
+            &[riding(1, [1.0, 0.0, 0.0])],
+            &mut out,
+            Mat4::IDENTITY,
+            &[node],
+        );
+        let [u, v] = out[0].texcoord;
+        assert!(
+            (u - 0.5).abs() < 1e-6 && (v - 1.0).abs() < 1e-6,
+            "({u}, {v})"
+        );
+    }
+
+    /// The node turns inside the placement, as the GE's world matrix is the placement times the
+    /// node: a `+Y` normal goes to `-X` under the node, then to `+Z` under the placement. The other
+    /// order would give `-X` (`u` 0) and the placement alone `+Y` (`v` 1).
+    #[test]
+    fn the_node_turns_inside_the_placement() {
+        let node = Mat4::from_rotation_z(std::f32::consts::FRAC_PI_2).to_cols_array();
+        let placed = Mat4::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        let mut out = Vec::new();
+        coordinates(&[riding(1, [0.0, 1.0, 0.0])], &mut out, placed, &[node]);
+        let [u, v] = out[0].texcoord;
+        assert!(
+            (u - 0.5).abs() < 1e-6 && (v - 0.5).abs() < 1e-6,
+            "({u}, {v})"
+        );
+    }
+
+    /// A vertex on no node (slot 0) is turned by the placement alone.
+    #[test]
+    fn a_vertex_on_no_node_is_placed_alone() {
+        let node = Mat4::from_rotation_z(std::f32::consts::FRAC_PI_2).to_cols_array();
+        let mut out = Vec::new();
+        coordinates(
+            &[riding(0, [1.0, 0.0, 0.0])],
+            &mut out,
+            Mat4::IDENTITY,
+            &[node],
+        );
+        assert_eq!(out[0].texcoord, [1.0, 0.5]);
     }
 }
