@@ -197,8 +197,16 @@ contact no shield absorbed) and the craft-to-craft pass (racing, unshielded), th
 the HUD's lap lines read. The `EndRace Results` Zone table and the Zone loyalty award read the
 counts. Live: a headless `--drive` Zone run on `16_Track` (autopilot, ended by a temporary
 uncommitted wreck after the fifth lap) closed laps at ticks 2548, 4462, 6189, 7785 and 9286 with
-`laps_cleared == perfect_laps` and the score up 2000 at each, and its results page read
-`Laps cleared: 5`, `Perfect laps: 5`, `Zone score: 29544`.
+`laps_cleared == perfect_laps`, and its results page read `Laps cleared: 5`,
+`Perfect laps: 5`, `Zone score: 29544`. The run's score cannot isolate the 2000 (pads and zones
+land in the same intervals); `oag-race`'s
+`a_zone_run_counts_cleared_and_perfect_laps_and_pays_the_perfect_lap_bonus` is the evidence for it.
+
+**Found on the way, not fixed:** each lap interval of that run rose by exactly `ticks + 4100`
+for three zones and one perfect lap, where the law gives at least `ticks + 3 * 1000 + 2000`. This
+build's `RaceState::advance_zone` pays only `zone::CLEAN_ZONE_BONUS`, not the unconditional
+`+500` per step at `0x0882f6bc` (`addiu a0,a0,0x1f4`, before the dirty test at `0x0882f6c4`), so
+the score is 500 short per zone (about six 100-point pads a lap make up the rest).
 
 ## Named here
 
