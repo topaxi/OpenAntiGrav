@@ -637,6 +637,7 @@ impl App {
             // A two-title race's title pickers - see the field's own doc comment
             // for why this is a fresh survey rather than the chooser's.
             titles: launcher::distinct_titles(&launcher::survey(&source::candidates())),
+            foliage_builds: Vec::new(),
             // The search path's tracks, then the mods' that are on (`docs/tools/mods.md`).
             custom_tracks: {
                 let mut scan = crate::custom_tracks::Scan::discover();

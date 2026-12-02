@@ -182,9 +182,11 @@ fn depth_puts_the_nearer_tree_on_top_whichever_order_the_list_draws_in() {
 }
 
 /// A race started under `original` leaves its foliage pipelines unbuilt, and switching to
-/// `depth` in the pause menu builds every one there: once the race resumes, no draw that sorts
-/// trees by depth finds its pipelines missing (`race::Scene::build_foliage`,
-/// `docs/architecture/load-time.md`, "Foliage pipelines at the switch to depth").
+/// `depth` in the pause menu compiles every one on a worker, which the script does not wait for:
+/// the race resumes at once, draws in its previous sort until the last pair lands, and no draw
+/// that sorts trees by depth finds its pipelines missing (`Session::build_race_foliage`,
+/// `Scene::foliage_ready`, `docs/architecture/load-time.md`, "Foliage pipelines at the switch to
+/// depth").
 #[test]
 #[ignore = "needs a Pulse disc image in data/images/"]
 fn switching_to_depth_in_the_pause_menu_builds_the_foliage_before_a_frame_needs_it() {
@@ -197,8 +199,9 @@ fn switching_to_depth_in_the_pause_menu_builds_the_foliage_before_a_frame_needs_
          press cross; until screen.id=ship-select; press cross; until stage=race within 4000; \
          ticks 60; expect foliage_pending!=0; expect foliage_missed=0; \
          press start; until stage=menu; expect page=pause; \
-         config graphics.scenery_sort=depth; expect foliage_pending=0; \
+         config graphics.scenery_sort=depth; \
          select continue; press cross; until stage=race within 300; \
+         expect foliage_missed=0; until foliage_pending=0 within 1200; \
          ticks 120; expect foliage_missed=0; quit";
     let run = Command::new(env!("CARGO_BIN_EXE_oag-game"))
         .arg(&image)

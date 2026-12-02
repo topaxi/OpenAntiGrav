@@ -1422,7 +1422,7 @@ impl Scene {
             viewport,
             eye: race.view.camera_position(&race.core),
             depth_plane: plane.map(|row| row * list_b_depth_scale),
-            foliage_depth: race.writes_foliage_depth(),
+            foliage_depth: race.writes_foliage_depth() && self.foliage_ready(),
             flare_keys,
             frustum,
             visible_set,
