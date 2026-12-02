@@ -523,35 +523,47 @@ starts in a fraction of the first's time ([load time](load-time.md), "Twelfth ro
 - **The race scene's pipelines and shader modules**, for the life of the GPU device
   (`Gpu::race_pipelines`, an `oag_mesh::mesh_render::KeptBuildCache`). The scene's build
   cache (`pipeline_cache::Scope`) starts from the kept set and hands it back when the scene
-  is built. At most 512 are kept, the least recently asked for dropped first. A pipeline
-  holds about **71 KiB** resident (RADV on the RX 7800 XT: 1,200 pipelines of `mesh.wesl`
-  added 87 MB to `VmRSS`), so a Pulse race's 63 are about 4.5 MiB, an HD race's 86 to 91
-  about 6.5 MiB and the cap 36 MiB. Not kept on the web.
+  is built; the least recently asked for go first. A pipeline holds about **71 KiB** resident
+  (RADV on the RX 7800 XT: 1,200 pipelines of `mesh.wesl` added 87 MB to `VmRSS`), so a Pulse
+  race's 63 are about 4.5 MiB and an HD race's 86 to 91 about 6.5 MiB. Not kept on the web.
 - **Archive entries whose read costs a decode** (an inflated PSARC block, an LZSS WAD entry,
   any entry of a CHD image), across race loads (`oag_assets::kept_reads`): whole entries up
   to 32 MiB, least recently used dropped first, keyed by the archive and the entry name. A
   layer's file (an override, a mod, the fallback) is never kept. An HD race leaves about
   190 MiB, a Pulse race about 9 MiB.
 
-**The budget follows the machine.** Before each race load (`Session::start_race_loading`)
-the budget is read off `/proc/meminfo` (Linux, SteamOS, Android): a quarter of what is
-available beyond a reserve of half the installed memory (at least 3 GiB), counting what the
-store holds as available, within a cap by installed memory (24 GiB and more 512 MiB, 12 GiB
-256 MiB, 6 GiB 128 MiB, less nothing). The store is trimmed to it at once. This desktop
-(62 GiB, about 43 GiB available) gets 512 MiB; a 16 GiB Steam Deck 256 MiB; an 8 GiB laptop
-128 MiB, nothing under 3 GiB available; a Galaxy S21, whose free memory stays under half of
-its 7 GiB while the game runs, nothing. Where the memory cannot be read (Windows, macOS, iOS,
-the web) the budget is 0. At a budget of 0 the pipelines are trimmed to the set the last race
-used, so they never hold more than that race already held (about 6.5 MiB on HD, under the
-32 MiB the maintainer set for the S21's pipelines; the 71 KiB per pipeline is RADV's, Mali's is
-not measured). The budget is applied before a load and the stores change only while a load
+**The budget is a function of the memory the machine reports**, never of what kind of machine
+it is (`race_cache::budget`). Before each race load (`Session::start_race_loading`) it is a
+quarter of the memory available beyond a reserve of half the installed memory (at least
+3 GiB), counting what the two stores hold as available, under one ceiling of 512 MiB for both
+together. The pipelines come first, each counted at its measured 71 KiB; the archive entries
+get the rest (`race_cache::split`). On an adapter that shares system memory the GPU's
+allocations are already out of what is available; wgpu reports no adapter memory size, and the
+stores hold no GPU memory, so no adapter figure enters. The memory is read from `/proc/meminfo`
+(`MemAvailable`, `MemTotal`) on Linux and Android; where it cannot be read the budget is 0. On
+the web it is 0 because wasm memory, once grown, is never handed back to the system: a cache
+there would keep its high-water mark for the session.
+
+Worked examples of the formula (`race_cache::tests`):
+
+| Installed | Available | Budget |
+| ---: | ---: | ---: |
+| 62 GiB (this desktop) | 43 to 51 GiB | 512 MiB (the ceiling) |
+| 14.5 GiB (a 16 GiB Steam Deck's managed memory) | 10 GiB | 512 MiB |
+| 14.5 GiB | 8 GiB | 192 MiB |
+| 7.6 GiB (an 8 GiB laptop) | 4.5 GiB | 179 MiB |
+| 7.6 GiB | 2.9 GiB | 0 |
+| 7.2 GiB (a Galaxy S21) | 3.4 GiB | 0 |
+
+At a budget of 0 the pipelines are trimmed to the set the last race used, so they never hold
+more than that race already held (about 6.5 MiB on HD; the 71 KiB per pipeline is RADV's, Mali's
+is not measured). The budget is applied before a load and the stores change only while a load
 reads or a scene builds, with one exception: the system's memory warning (winit's
-`memory_warning`: Android's `onLowMemory`, iOS's warning) empties the entry store and sets its
+`memory_warning`: Android's `onLowMemory`, iOS's warning) empties the entry store, sets the
 budget to 0 until the next load, and trims the pipelines to the last race's set, at whatever
-frame it arrives (nothing a running race reads is in either store). The maintainer set the caps,
-the 512 pipelines and the 32 MiB entries; the reserve of half the installed memory is this
-lane's, so that a phone gets nothing by its memory rather than by its platform (the approved
-form, a 3 GiB reserve alone, would give an S21 with 3.5 GiB free 128 MiB).
+frame it arrives (nothing a running race reads is in either store). The ceiling and the 32 MiB
+entry limit are the maintainer's; the reserve of half the installed memory is what keeps a
+machine whose free memory is under half its installed memory (a phone running the game) at 0.
 
 **Peak RSS.** Two races in one process (the `--drive` walk of the Twelfth round), three runs
 each at load 20 to 50: Pulse PSP 329 to 357 MB before, 345 to 380 after; HD Fury 1,115 to
@@ -559,7 +571,8 @@ each at load 20 to 50: Pulse PSP 329 to 357 MB before, 345 to 380 after; HD Fury
 the pipelines, inside the 512 MiB budget.
 
 **The dev overlay** (`graphics.perf_overlay = dev`) shows them under `MEM`:
-`CACHE 189.9/512 MB  86 PIPES` (the store's bytes and budget, the pipelines kept) and
+`CACHE 195.6/512 MB  86 PIPES` (both stores' bytes, the pipelines at 71 KiB each, against the
+budget, and the pipelines kept) and
 `MEMO 61.0 MB  AHEAD 0.0 MB` (the read memos and read-ahead stores alive now, both zero
 outside a load: `oag_assets::read_memo::held_bytes`, `oag_assets::read_ahead::held_bytes`).
 The pipeline count is the one the last build or trim left; the overlay never waits on a
@@ -573,7 +586,7 @@ build.
   the race is parked behind the pause menu; what it is has not been attributed.
 - Windows and macOS were not measured; their allocators return memory
   differently and `release_freed` does nothing there. They have no available-memory
-  reader either, so they keep no archive entries across races ("Kept across races").
+  reader either, so their budget is 0 ("Kept across races").
 - Not yet checked: the Steam Deck itself, the campaign Time Trial path (the
   walk used Race Box) and the second race's lag on a presented frame.
 - A race that ends by finishing is dropped in place on the frame thread
