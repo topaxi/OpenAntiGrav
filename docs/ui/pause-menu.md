@@ -89,15 +89,16 @@ wired** (the header is the front end's frame bar, static). GAME MANUAL is drawn 
   is kept and resumes, `Audio::hold_race_music`); the front end's menu loop does not start
   (measured on the original, `photo-mode.md`, "What entering stops"). A window losing focus,
   minimising and Android's `Suspended` open it the way ESCAPE does.
-- **The race's voices wait with it** (`Audio::park_race_sfx`, `Mixer::hold_all_but`). A voice
-  in flight when the pause opens - the countdown's `ready` or `go`, the flyby's voice-over, a
-  weapon cue, an announcer line - stands still, its start delays with it, and goes on from the
-  same sample at CONTINUE; the pause screen's own `ACCEPT` is started after the hold and plays.
-  Music is not held (it has its own pause, above). Leaving instead of resuming (QUIT, RESTART,
-  a new race) ends the held voices (`Audio::stop_race_sfx`). A split-screen race, which has no pause screen, holds the same voices on its START freeze
-  (`Session::step_pause`; a network race has no pause). PHOTO MODE from the pause screen keeps them
-  held until it closes (`Session::leave_photo`). **Chosen, not measured:** the freeze mid-sample;
-  the original's measured behaviour is under "Sound" below.
+- **The race's cue sequence waits with it, as the original's** (`Audio::park_race_sfx`,
+  `Mixer::hold_unstarted`). A cue's words that have not begun - the countdown's `ready` and `go`
+  are words on delays - stop their delays and start the same time after CONTINUE as they would
+  have without the pause; the word already sounding plays out and is not cut (measured, under
+  "Sound" below); the flyby's voice-over, which belongs to the music player, freezes with the
+  music. The pause screen's own `ACCEPT` is started after the hold and plays. Leaving instead of
+  resuming (QUIT, RESTART, a new race) ends the held voices (`Audio::stop_race_sfx`). A
+  split-screen race, which has no pause screen, holds the same words on its START freeze
+  (`Session::step_pause`; a network race has no pause). PHOTO MODE from the pause screen keeps
+  them held until it closes (`Session::leave_photo`).
 - **Not animated:** the header bar slides in from `Y = -24` on the original (`delay="1"`); ours
   is there from the first frame.
 - **Pulse's pause rows bloom (2026-11-24, `fe-worst-residuals`, confidence 85).** The original's pause screen ends its frame in the
@@ -219,10 +220,10 @@ is cut. `Scream_TickHandlers` skips a handler with `+0x16 & 2` set and `Scream_S
 takes no hit in the pause (`photo-mode.md`, "What entering stops"), which is the same fact from
 the code. Run twice (pause at frame 94.2 and 97.2 of `ready`), the second logging `SetKeyOff`.
 
-**Ours holds the whole voice mid-sample (chosen, not measured)**, the maintainer's wording ("the cue paused / unpaused")
-and the brief's: the difference from the original is the tail of the word that was sounding, about 0.6 s,
-played out through the pause there and held here. `Mixer::hold_all_but` is the switch: holding
-only a voice that has not begun (`delay > 0`) is the original's behaviour exactly.
+**Ours is the same** (maintainer's choice): `Mixer::hold_unstarted` holds the voices whose start
+delay has not run out and leaves the sounding word. `pause_menu_ground_truth::a_pause_during_the_countdown_holds_its_voice_until_the_resume`
+(Pulse), `hd_pauses_its_countdown_voice_too` and the oag-sound `park` tests (a later word does not
+start in the pause, starts the remaining delay after the resume, the sounding word is not cut) pin it.
 
 **Not checked: the engine.** No `SetKeyOff` or `SetPause` of an engine voice (0 to 4) was seen at
 the pause either, so the original's looping engine voice may keep sounding in hardware at its
