@@ -1087,37 +1087,10 @@ unchanged.
 On Pulse PSP EU the loading screen shows `race-load` through `open sources` to `cockpit, intro
 and clouds`, `race-banks` (`sound banks: read`, with its megabytes) beside it for a few frames,
 then `race-build` on `scene: sky, track shine, caustics`, where the shader compile sits. `race-build` is
-spawned when `race-load` lands, so those two never share a frame. Work done on the frame thread
-itself (the pause menu's foliage build) cannot appear: the overlay is drawn by the thread that
-is blocked doing it. `just test-data` runs `load_overlay_ground_truth`, which reads the corner
-of a real loading-screen frame under `dev` and under `fps`.
-
-An idle frame costs one atomic read in `live::rows` (17 ns, opt-level 0) and an empty-slice
-check in `perf::load::draw_list` (16 ns); six rows cost 0.4 µs to read and 5 µs to lay out.
-
-### Watching a load on the overlay
-
-With `graphics.perf_overlay = dev` the bottom-left corner lists what is loading now: one row
-per thread with a stage open, its name, the innermost open stage, how long that has been going
-on, and the bytes the thread has taken from the disc source since the stage began (blank where
-it has read none). A row goes when the thread's stage ends. Any other mode draws nothing and
-records nothing: the view is off until `oag_assets::load_trace::live::set(true)` (the frame
-loop sets it from the setting every frame, and a race launch sets it before it starts the
-load).
-
-It reads the same stages as the log, so it needs neither a trace nor `debug`:
-`load_trace::live` keeps, per thread that joined while the view was on, the stack of open stages
-and a counter the archive reads bump, and `oag_present::perf::load` draws the rows. A thread
-that has no load to join takes `load_trace::watch()` (the menus' `menu-source` and `menu-spare`
-workers do), which shows on the overlay and never enters a trace table. What the log prints is
-unchanged.
-
-On Pulse PSP EU the loading screen shows `race-load` through `open sources` to `cockpit, intro
-and clouds`, `race-banks` (`sound banks: read`, with its megabytes) beside it for a few frames,
-then `race-build` on `scene: sky, track shine, caustics`, where the shader compile sits. `race-build` is
-spawned when `race-load` lands, so those two never share a frame. Work done on the frame thread
-itself (the pause menu's foliage build) cannot appear: the overlay is drawn by the thread that
-is blocked doing it. `just test-data` runs `load_overlay_ground_truth`, which reads the corner
+spawned when `race-load` lands, so those two never share a frame. The pause menu's foliage
+build (below, "Foliage pipelines at the switch to depth") runs on a `foliage` worker and shows
+as `foliage pipelines` while it compiles; work done on the frame thread itself cannot appear,
+because the overlay is drawn by the thread that is blocked doing it. `just test-data` runs `load_overlay_ground_truth`, which reads the corner
 of a real loading-screen frame under `dev` and under `fps`.
 
 An idle frame costs one atomic read in `live::rows` (17 ns, opt-level 0) and an empty-slice
@@ -1178,16 +1151,28 @@ the `race-music` thread's `PS2MUSIC` is most) and pipelines (18 %).
 3. *Foliage pipelines at the switch to depth.* The foliage pair (`mesh_render::Foliage`,
    8 pipelines on a Pulse circuit: two distinct sets) is drawn only under
    `ScenerySort::Depth`. A race that starts under another sort keeps each distinct pair as a
-   `FoliageRecipe`, one per set of pipelines, and `Session::apply_setting` builds them for
-   every race on the stack (`race::Scene::build_foliage`) when the setting changes to `depth`,
-   on the frame the menu row is changed, so in the pause menu and never on a racing frame (a
-   drive script's `config` step is the one caller that can change it with a race on screen;
-   neither the in-game benchmark nor the window layout sets the sort). A draw that asks for
-   foliage depth before its pair exists is counted (`foliage_missed` in a drive's state) and
-   warned about once, not skipped silently. **That pause-menu frame pays 116 to 135 ms** for
-   6 or 7 pairs (the count differs between runs of one walk, not explained; the circuit's
-   advert billboards, which carry a foliage pair, are the first suspect) (Pulse PSP, three runs, load 5 to 8, release build, headless `--drive` on the workstation's GPU); a race
-   started under `depth` builds them at load as before.
+   `FoliageRecipe`, one per set of pipelines, and `Session::apply_setting` hands every race on
+   the stack's unbuilt recipes (`race::Scene::pending_foliage`) to a `foliage` worker
+   (`Session::build_race_foliage`) when the setting changes to `depth`; a race started under
+   `depth` builds them at load as before. **That switch no longer stalls the frame**: the build is
+   6 or 7 pairs and 116 to 139 ms (the count differs between runs of one walk, not explained; the
+   circuit's advert billboards, which carry a foliage pair, are the first suspect) and used to run
+   inside the frame the menu row changed on (Pulse PSP, release build, headless `--drive`); the
+   frame now spends 3 to 5 ms in `apply_setting` and the pause menu draws on while the worker
+   compiles. **A scene sorts by depth only once every pair it has is built**
+   (`race::Scene::foliage_ready`, read where the frame's view pass takes its `foliage_depth`):
+   resuming before the worker is done draws the race in the sort it had, whole, and the first
+   frame after the last pair lands draws by depth. The alternative, resuming only when the build
+   is done, moves the stall to the resume frame; drawing each foliage mesh by depth as its pair
+   happens to finish mixes two sorts in one frame. `foliage_missed` (a draw that wanted foliage
+   depth before its pair existed, counted and warned about once) stays the safety net and reads
+   0. The worker takes `load_trace::watch()` (the `foliage pipelines` row on the dev overlay) and
+   is a GPU worker (`oag_thread::gpu_workers`). It calls `Recipe::build` on a thread with no
+   `pipeline_cache` scope open, the state the main thread's build was in, so the pipelines are
+   the uncached ones the frame thread made and the pixels match; the cache is a `thread_local` and
+   this change does not touch it. A recipe builds once (`OnceLock`), so a second switch while the
+   worker runs only waits on it. A script's `config graphics.scenery_sort=depth` returns at once
+   as the menu row does: `until foliage_pending=0` waits for the worker.
 
 **Pulse PS2** (5 runs each, interleaved): 25.966 G to 24.905 G (**-4.1 %**), wall 1.11 s to
 1.01 s. **Pure**: 10.53 G to 8.93 G (-15.3 %). **Omega**: 78.80 G to 78.70 G (-0.1 %).
@@ -1211,10 +1196,31 @@ PS2 and Pure under both sorts, and Platinum Rush White's fly-by of
 under `depth`, one started under `original` and switched in the pause menu, and main's
 `depth` race give the same frame 240 ticks after resuming (11,693 pixels apart from
 `original`'s). `scenery_sort_ground_truth::switching_to_depth_in_the_pause_menu_builds_the_foliage_before_a_frame_needs_it`
-fails with the `apply_setting` call removed.
+fails with the `build_race_foliage` call removed (`until foliage_pending=0` never holds), and
+`raceplay`'s `a_scene_keeps_its_sort_until_its_last_foliage_pair_is_built` fails with the
+`foliage_ready` term dropped from the view pass (the first frame counts a missed pair).
 
-**Threading.** No thread was added. The foliage build runs on the main thread inside the
-menu frame; on a Steam Deck (4 cores) that frame is the one to watch, not measured there.
+**The foliage worker** (release build, headless `--drive`, Pulse PSP, three runs each,
+interleaved with main's binary, load average 47 to 52, so every figure is inflated):
+
+| | `apply_setting` on the frame the row changed | Worst of the next 14 pause-menu frames |
+| --- | ---: | ---: |
+| main | 320 / 170 / 123 ms | 7.6 / 1.7 / 1.6 ms |
+| worker | 4.9 / 3.1 / 2.9 ms | 5.1 / 1.7 / 1.3 ms |
+
+The worker builds 6 or 7 pairs in 120 to 139 ms at load 5 to 10 (208 to 329 ms at load 50) and
+its `foliage pipelines` row is on the dev overlay while it does. Resuming at once (the
+`scenery_sort_ground_truth` script) reaches `sim_tick` 700 with the race drawn in the previous sort
+until `foliage_pending=0`, `foliage_missed=0` throughout, and that frame is identical (decoded
+RGBA) to main's, which built before the menu returned, and 1,386 pixels apart from `original`'s.
+The drive draws a frame only when one is asked for, so the pause menu's frame times above are of
+the drive's own frames on the workstation's GPU, not of a presenting window; a window's worst frame
+during the switch was not measured (an Xvfb window runs on lavapipe, where a pipeline compile and a
+frame are both far dearer and the comparison means nothing).
+
+**Threading.** The foliage build runs on its own worker (item 3), so on a Steam Deck (4 cores)
+the thing to watch is the worker competing with the race's and the menu's threads, not a frame
+that stalls; not measured there.
 
 **Dropped.**
 

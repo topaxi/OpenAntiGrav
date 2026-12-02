@@ -42,9 +42,10 @@ nothing left in the profile is a loop it would pay for.
   about 0.7 %). Measure: `perf stat -x, -e instructions:u` on the frame-pointer build of
   `load-time.md`'s "Method", `--race --screenshot <png> --ticks 1 --no-audio`, interleaved
   five runs.
-- **The foliage build's pause-menu frame** (116 to 135 ms on the workstation) is not
-  measured on a Steam Deck: switch SCENERY SORT to depth in a paused race there and time
-  the frame.
+- **The foliage worker** (`load-time.md`, Eighth round item 3: the switch to depth no longer
+  stalls the frame; the pipelines compile on a worker, 120 to 139 ms on the workstation) is not
+  measured on a Steam Deck (4 cores): switch SCENERY SORT to depth in a paused race there, resume
+  at once and read the frame times while the worker runs.
 
 ## Next Steps
 
