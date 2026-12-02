@@ -11,15 +11,15 @@ use oag_ui::frontend::{Align, Draw};
 use super::{EDGE, LINE, Overlay, PAD, PANEL, TEXT};
 
 /// The panel's width in grid units. Chosen.
-pub const WIDTH: f32 = 400.0;
+pub const WIDTH: f32 = 478.0;
 /// Where the stage name starts, from the panel's left edge.
-const STAGE_X: f32 = 72.0;
+const STAGE_X: f32 = 76.0;
 /// The right edge of the elapsed time column.
-const TIME_RIGHT: f32 = 322.0;
+const TIME_RIGHT: f32 = 400.0;
 /// The right edge of the bytes column.
-const BYTES_RIGHT: f32 = 392.0;
+const BYTES_RIGHT: f32 = 470.0;
 /// Longest stage name drawn, in glyphs; a longer one is cut.
-const STAGE_GLYPHS: usize = 30;
+const STAGE_GLYPHS: usize = 44;
 
 /// One thread's innermost open stage.
 #[derive(Debug, Clone, PartialEq)]
