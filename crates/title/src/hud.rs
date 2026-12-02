@@ -1079,11 +1079,15 @@ pub struct PickupFade {
 pub struct PickupIdle {
     /// The hexagon behind a held pickup's icon: dim while nothing is held.
     pub backdrop: &'static str,
-    /// The two pills beside it that carry the recent damage and absorb
-    /// readouts: dim while no hit is showing.
+    /// The two pills beside it that carry the held weapon's damage and absorb
+    /// figures: dim while nothing is held.
     pub hit_pills: &'static [&'static str],
     /// The dim, as `0xAARRGGBB`.
     pub argb: u32,
+    /// Whether the two pills light with the held weapon's `DAMAGE` and `Absorb` figures
+    /// instead of staying dim (HD only; `docs/formats/hd-hud.md`, "The DAMAGE and Absorb pills
+    /// while a weapon is held").
+    pub held_figures: bool,
 }
 
 /// Pilot Assist's four indicator widgets; an arrow lists its child images too, which

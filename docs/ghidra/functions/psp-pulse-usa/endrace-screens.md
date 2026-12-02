@@ -252,12 +252,13 @@ populate `OnEnter` hides `tablehighlight`. Six label/value rows; the label goes 
 `Race_BuildEndRaceResult` copies the block through the mode object's virtual at
 `vtable+0x74` into `g_endrace_result + 0x1134` (zones), `+0x1138` (perfect zones),
 `+0x1140` (row 3), `+0x1144` (row 4), `+0x1150` (top speed) and `+0x113c` (score).
-The Zone page's older table called `+0x1a16` "laps completed" and `+0x1a14` "a
-counter stepped on a lap-like condition"; the end screen's own labels say row 3 is
-*laps cleared* and row 4 *perfect laps*, and the `0x200000` flag that feeds row 4 is
-also worth 2000 points, so that is a bonus event and not a plain lap count.
-What `craft+0x911` bit 0 and `craft+0x860 & 0x200000` are is **not determined**, which
-is why this build cannot honestly fill rows 3 and 4.
+Rows 3 and 4 are **read** (2026-12-02, confidence 85): `craft+0x911` is
+`Craft_UpdateLapProgress`'s crossed-this-tick byte and `craft+0xacc >= 3` excludes the
+start-line crossing, so row 3 counts completed laps; `craft+0x860 & 0x200000` is its
+perfect-lap bit (a completed lap with no `0x20` contact that did not finish the race), so
+row 4 counts perfect laps, each worth 2000. Law and instructions:
+[zone-mode.md](zone-mode.md), "Laps cleared and perfect laps". `Race_ComputeLoyaltyAward`
+reads the copies at `+0x1140`/`+0x1144` (above).
 
 ### `EndRaceResults_PopulateMultiplayerTable` - `0x088d9588`
 
@@ -631,9 +632,8 @@ understood and cleared.
   table is confirmed on a live frame; the Zone table is decompile-only (no Zone
   frame is reachable) and the multiplayer table is not runnable here. `boostimg` is
   shown on the ordinary lap table only, and `Line2`..`Line8` are never filled.
-  Still unknown inside them: what `craft+0x911` bit 0 and `craft+0x860 & 0x200000`
-  are (Zone's "Laps cleared" and "Perfect laps"), and who writes the `+0x140`
-  word on the Eliminator path (it reads `0`, and `-1` would print `DNF`).
+  Zone's "Laps cleared" and "Perfect laps" were read on 2026-12-02 (above). Still
+  unknown inside them: who writes the `+0x140` word on the Eliminator path (it reads `0`, and `-1` would print `DNF`).
 - **`EndRaceResults_OnExit` and `EndRaceMenu`'s `Update`/`OnExit`** (`0x088d92e0`,
   `0x088d8338`, `0x088d8248`) remain undecompiled; `EndRaceResults_Update`
   (`0x088da530`) is read.

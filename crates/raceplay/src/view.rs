@@ -99,6 +99,8 @@ pub struct RaceView {
     /// Whether the HUD stays hidden until the race is released
     /// (`oag_title::RaceDefaults::hud_waits_for_go`).
     pub(super) hud_waits_for_go: bool,
+    /// Whether looking back takes the HUD off (`oag_title::RaceDefaults::look_back_hides_hud`).
+    pub(super) look_back_hides_hud: bool,
     /// The song-name marquee ([`crate::now_playing`]), when the title authors one.
     pub(super) now_playing: Option<crate::now_playing::View>,
     /// Seconds added to the world meshes' animation clock. See [`crate::Options::world_clock_offset`].
@@ -140,6 +142,17 @@ pub struct RaceView {
     /// `<InternalCamera>`: the cockpit view, which has no spring and so no state
     /// of its own beside these five numbers.
     pub(super) internal_params: InternalParams,
+    /// `<BackwardCamera>`: the look-back view, rigid like the cockpit.
+    pub(super) backward_params: oag_render::camera::backward::BackwardParams,
+    /// Whether each seat, by slot, is holding the look-back button this frame. Render-only,
+    /// like [`Self::camera_view`]: the original's simulation never reads the button
+    /// (`docs/ghidra/functions/psp-pulse-usa/look-back.md`). The player's own view reads its
+    /// slot, a split screen's extra views theirs, as the HD family selects each seat's own
+    /// `local player%d backward tripod`. See [`Self::looking_back`].
+    pub(super) look_back: [bool; MAX_SHIPS],
+    /// Each press and release of [`Self::look_back`], by slot: a cut, like a respawn. See
+    /// [`Self::camera_cuts`].
+    pub(super) look_back_cuts: [u32; MAX_SHIPS],
     /// Each craft's exhaust animation state, advanced on the simulation tick.
     ///
     /// **One per racer, slot 0 the player's**, because the original runs

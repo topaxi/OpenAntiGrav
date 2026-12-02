@@ -17,6 +17,7 @@ use oag_ui::strings;
 
 pub mod build_limits;
 pub mod race_mods;
+pub mod tournament_grid;
 use build_limits::BuildLimits;
 
 /// The title a texture pack's `[games]` serial belongs to, as a mod's `titles` spells it.

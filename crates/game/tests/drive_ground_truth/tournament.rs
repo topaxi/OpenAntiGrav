@@ -5,7 +5,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use super::{drive_args, drive_with, pulse, text};
+use super::{drive_in, drive_with, pulse, text};
 
 const MOD: &str = r#"
 toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
@@ -151,7 +151,7 @@ medals = { gold = 1, silver = 2, bronze = 3 }
 "#;
 
 /// Through a finished leg's end screens to `EndRace Menu`.
-const TO_THE_END_MENU: &str = "until endrace=photo within 20000; ticks 100; press cross; ticks 100; \
+const TO_THE_END_MENU: &str = "ticks 2300; until endrace=photo within 20000; ticks 100; press cross; ticks 100; \
      press cross; ticks 100; press cross; until endrace_options=ER_RETURN_GRID within 600; ticks 10";
 
 /// Down from the first row to WATCH REPLAY, the last, and confirmed.
@@ -163,6 +163,48 @@ const CONTINUE: &str = "ticks 300; escape; \
      until endrace_option=OAG_ENDRACE_CONTINUE_REPLAY within 600; ticks 10; press cross; \
      until replay=playing within 4000; ticks 20; escape";
 
+/// The pick of the example mod `oag.grid-order` the profile holds, with the mod turned on.
+const GRID_ORDER_ON: &str = "[mods]\nenabled = [\"oag.grid-order\"]\n\
+     [mod_settings.\"oag.grid-order\"]\norder = \"previous leg\"\n";
+
+/// Copies the example mod `oag.grid-order` into `mods`: `OAG_MODS` names directories of mods, and
+/// the other examples would come with its parent. `false` where the submodule is not checked out.
+fn with_grid_order(mods: &Path) -> bool {
+    let example = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(oag_mod::EXAMPLES)
+        .join("grid-order");
+    if !example.join("oag-mod.toml").is_file() {
+        eprintln!("no grid check: the mod examples submodule is not checked out");
+        return false;
+    }
+    for file in ["oag-mod.toml", "menu.toml", "strings/english.toml"] {
+        let contents = std::fs::read_to_string(example.join(file)).expect("an example file");
+        write(&mods.join("grid-order").join(file), &contents);
+    }
+    true
+}
+
+/// Leg 2 of a tournament launched with `oag.grid-order` on is gridded with the person among the
+/// others (the campaign launch read the rule), and its recording opens as a replay that agrees,
+/// not as the pose view a rebuild that differs falls back to.
+fn check_the_mods_grid(states: &[Value], leg_two: usize, watch: usize) {
+    let grid = states[leg_two..]
+        .iter()
+        .find_map(|state| text(state, &["tournament_grid"]))
+        .expect("leg 2 was gridded");
+    let all = grid.strip_prefix("all:").expect("the person is placed");
+    assert_eq!(all.split(',').count(), 8, "{grid}");
+    assert!(all.split(',').any(|slot| slot == "0"), "{grid}");
+    assert_eq!(text(&states[watch], &["replay"]), Some("playing"));
+    assert!(
+        states[leg_two..]
+            .iter()
+            .all(|state| !text(state, &["replay"]).is_some_and(|word| word.starts_with("pose"))),
+        "leg 2's replay did not rebuild the leg it recorded"
+    );
+}
+
 /// A Tournament leg watched again from its end menu (WATCH REPLAY) comes back to that end menu
 /// with NEXT RACE, which races the next leg on the same standings (ADR-0099, migration step 4).
 /// The watch is pushed over the finished leg and popped back to it; a build whose watch replaces
@@ -170,6 +212,9 @@ const CONTINUE: &str = "ticks 300; escape; \
 /// reads CONTINUE REPLAY and plays on from the tick the viewer was left on, from the recording
 /// already written and the leg's held scene. On the last leg a new row reads WATCH REPLAY, the
 /// same watch comes back to its end menu, and leaving that ends the tournament.
+///
+/// The example mod `oag.grid-order` is on throughout, so leg 2 is a re-gridded one
+/// ([`check_the_mods_grid`]).
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
@@ -183,10 +228,16 @@ fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
         &mods.join("watched-leg/campaigns/watched.toml"),
         WATCH_CAMPAIGN,
     );
+    let gridded = with_grid_order(&mods);
+    let scratch = oag_testdata::scratch::dir("drive-watched-leg");
+    if gridded {
+        write(&scratch.join("config/oag/settings.toml"), GRID_ORDER_ON);
+    }
 
-    let run = drive_args(
+    let run = drive_in(
+        scratch,
+        "state.jsonl",
         &image,
-        "watched-leg",
         &format!(
             "boot; select campaign; press cross; until page=campaigns; \
              select campaign-custom:test.watched-leg/watched; press cross; until screen=campaign; \
@@ -203,6 +254,8 @@ fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
         None,
         &[("OAG_MODS", mods.to_str().expect("a path"))],
         &["--autopilot"],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
     );
     assert!(run.output.status.success(), "{}", run.why_not_success());
     let stage = |state: &Value| text(state, &["stage"]).map(str::to_string);
@@ -231,6 +284,9 @@ fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
         .position(|state| tournament(state).as_deref() == Some("2/2"))
         .expect("the tournament reached its second leg");
     assert!(watches[1] < leg_two && leg_two < watches[2]);
+    if gridded {
+        check_the_mods_grid(&run.states, leg_two, watches[2]);
+    }
     assert!(
         !run.stderr().contains("left no recording"),
         "{}",

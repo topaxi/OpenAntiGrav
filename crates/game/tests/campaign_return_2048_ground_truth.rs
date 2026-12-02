@@ -50,6 +50,44 @@ fn from_pause(row: &str) -> String {
     )
 }
 
+/// `$OAG_OVERRIDES` holding the disc's own grid with `grid0_4_2`'s circuit renamed to one no
+/// source has, so that cell's launch is refused before any load.
+fn unraceable_tier_cell(source: &Path) -> TempDir {
+    let mut archives = oag_assets::Archives::open(&source.display().to_string(), oag_2048::TITLE)
+        .expect("the 2048 archives");
+    let text = |archives: &mut oag_assets::Archives, name: &str| {
+        let blob = archives.read_name(name).expect(name);
+        oag_tables::fexml::text(&blob).expect(name)
+    };
+    let definition = text(&mut archives, r"Data\Plugins\grids\Definition.xml");
+    let (name, grid) = oag_tables::race_campaign::definition_entries(&definition)
+        .into_iter()
+        .map(|name| {
+            let grid = text(&mut archives, &name);
+            (name, grid)
+        })
+        .find(|(_, grid)| grid.contains("grid0_4_2"))
+        .expect("the grid holding grid0_4_2");
+    let cell = oag_tables::race_campaign::from_blob(grid.as_bytes())
+        .expect("the grid parses")
+        .cells
+        .into_iter()
+        .find(|cell| cell.name == "grid0_4_2")
+        .expect("grid0_4_2");
+    let track = cell.track.expect("a circuit");
+    let dir = scratch::dir("campaign-return-unraceable");
+    let file = dir
+        .join("wipeout-2048")
+        .join(name.replace('\\', "/").trim_start_matches('/'));
+    std::fs::create_dir_all(file.parent().expect("a parent")).expect("the override directory");
+    std::fs::write(
+        &file,
+        grid.replace(&format!("\"{track}\""), "\"No_Such_Track\""),
+    )
+    .expect("the override");
+    dir
+}
+
 struct Profile(TempDir);
 
 impl Profile {
@@ -67,6 +105,17 @@ impl Profile {
 
     /// Runs `script` against `source`; the drive's own `expect`s are the assertions.
     fn drive(&self, source: &Path, autopilot: bool, script: &str) {
+        self.drive_overridden(source, None, autopilot, script);
+    }
+
+    /// [`Self::drive`] with the player's override directory at `overrides`.
+    fn drive_overridden(
+        &self,
+        source: &Path,
+        overrides: Option<&Path>,
+        autopilot: bool,
+        script: &str,
+    ) {
         let mut command = Command::new(env!("CARGO_BIN_EXE_oag-game"));
         command
             .arg(source)
@@ -85,6 +134,10 @@ impl Profile {
             .env("XDG_STATE_HOME", self.0.join("state"))
             .env("OAG_TRACKS", self.0.join("no-tracks"))
             .env("OAG_MODS", self.0.join("no-mods"))
+            .env(
+                "OAG_OVERRIDES",
+                overrides.map_or_else(|| self.0.join("no-overrides"), Path::to_path_buf),
+            )
             .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
             .env_remove("WAYLAND_DISPLAY")
             .env_remove("DISPLAY");
@@ -183,6 +236,30 @@ fn a_downloadable_campaigns_cell_returns_to_its_own_map() {
              {quit}
              until stage=frontend within 600
              expect frontend=newFEshell map_event=grid0_4_2"
+        ),
+    );
+}
+
+/// A launch refused before any load (here a cell whose circuit the source does not offer)
+/// comes back to the tier map on that cell, not to the menus under it.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_refused_tier_cell_returns_to_its_own_map() {
+    let Some(source) = vita() else { return };
+    let overrides = unraceable_tier_cell(&source);
+    Profile::new("campaign-return-refused").drive_overridden(
+        &source,
+        Some(overrides.as_ref()),
+        false,
+        &format!(
+            "{TO_MAP}
+             press circle; until frontend=GameModeChoice within 300
+             press right; ticks 5; press cross; ticks 90
+             press right; ticks 40
+             expect frontend=newFEshell map_event=grid0_4_2
+             press cross; ticks 30; press cross; ticks 60
+             expect stage=frontend frontend=newFEshell map_event=grid0_4_2
+             ticks 30; press circle; until frontend=GameModeChoice within 300"
         ),
     );
 }

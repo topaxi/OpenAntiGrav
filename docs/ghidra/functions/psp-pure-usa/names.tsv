@@ -178,8 +178,6 @@
 0x088081d8	function	Medal_Evaluate	88	campaign.md
 0x088b4568	function	Unlock_ParseElement	80	campaign.md
 
-
-
 # 2026-10-12 (wreck-faithful): the collider enable byte, static only. See wreck-collision.md.
 0x08824fbc	function	Collision_BoxAgainstBox	80	wreck-collision.md
 0x08928824	function	Ship_SetState	75	wreck-collision.md
@@ -357,3 +355,10 @@
 0x08820464	function	Hud_UpdateTimeCluster	90	hud-time-ladder.md
 0x08865bb8	function	Display_ApplySecondFog	88	underwater-fog.md
 0x08865c64	function	Display_ApplySecondFogBlack	88	underwater-fog.md
+0x0881c7e4	function	Zone_Update	78	zone-laps.md
+
+# 2026-12-01 look-back-camera: the look-back branch and the backward rig, Pulse's code (../psp-pulse-usa/look-back.md)
+0x0892195c	function	PlayerStatus_Update	85	../psp-pulse-usa/look-back.md
+0x08924e1c	function	Ship_UpdateBackwardCamera	85	../psp-pulse-usa/look-back.md
+
+

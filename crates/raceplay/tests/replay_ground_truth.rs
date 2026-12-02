@@ -752,3 +752,47 @@ event_tests! {
     pulse_records_a_mid_race_pilot_assist_change_and_reproduces: "pulse";
     hd_records_a_mid_race_pilot_assist_change_and_reproduces: "hd";
 }
+
+/// A Tournament leg a mod's rule re-gridded, the person placed among the others, rebuilds from
+/// its header to the same state hashes, and the same header with the placement forgotten does
+/// not: the person's craft would start on the back row.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pulse_re_gridded_tournament_leg_rebuilds_on_its_grid() {
+    let Some(source) = source("pulse") else {
+        return;
+    };
+    let mut asked = options(&source, oag_race::Mode::Tournament);
+    asked.tournament_grid = vec![1, 2, 0, 3, 4, 5, 6, 7];
+    asked.tournament_grid_places_people = true;
+    let loaded = sim_load(&asked).unwrap_or_else(|e| panic!("loading pulse: {e:#}"));
+    let seed = loaded.setup.seed;
+    let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    race.start_recording(Header::new(
+        "pulse",
+        "default",
+        "tournament",
+        "venom",
+        "default",
+        seed,
+    ));
+    let mut pad = Pad::new("pulse");
+    let ticks = oag_race::state::COUNTDOWN_TICKS + 200;
+    for _ in 0..ticks {
+        let inputs = pad.inputs(&mut race);
+        race.tick(&inputs);
+        race.core.sim.drain_cues();
+    }
+    let replay = race.recorded().expect("recording");
+    let read = Replay::from_bytes(&replay.to_bytes()).expect("reads back");
+    let setup = read.header.setup.as_ref().expect("the request");
+    assert_eq!(setup.tournament_grid, asked.tournament_grid);
+    assert!(setup.tournament_grid_places_people);
+    assert_eq!(verify_on("pulse", &read, false), Ok(ticks));
+
+    let mut forgotten = read;
+    if let Some(setup) = forgotten.header.setup.as_mut() {
+        setup.tournament_grid_places_people = false;
+    }
+    desyncs("pulse", &forgotten).expect_err("a person gridded at the back is another race");
+}

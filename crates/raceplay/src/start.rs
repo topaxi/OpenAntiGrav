@@ -105,6 +105,7 @@ impl Race {
             pose_override,
             field_poses,
             tournament_grid,
+            tournament_grid_places_people,
             laid_from_rear,
             grid_frame_from_sample,
             slot_teams,
@@ -123,6 +124,7 @@ impl Race {
             score_pass,
             chase_close,
             internal,
+            backward,
             nozzles,
             nozzle_axes,
             engine_lights,
@@ -145,6 +147,7 @@ impl Race {
             mine_blast_colours,
             capture_hud,
             hud_waits_for_go,
+            look_back_hides_hud,
             now_playing,
             world_clock_offset,
             gantry_seconds,
@@ -402,9 +405,10 @@ impl Race {
             field_opponents as usize + 1,
             usize::from(people),
             &tournament_grid,
+            tournament_grid_places_people,
         );
         let player_row = grid_row(ranks[0], field_opponents as usize + 1, front_anchored);
-        let full_grid_slot_eight = full_grid.then_some(base).flatten().map(|base| {
+        let full_grid_player = full_grid.then_some(base).flatten().map(|base| {
             grid_poses(
                 base,
                 &spline,
@@ -416,7 +420,7 @@ impl Race {
         });
         if let Some(pose) = pose_override
             .or(solo_slot_one)
-            .or(full_grid_slot_eight)
+            .or(full_grid_player)
             .or(base)
         {
             ship.place_at(pose);
@@ -883,6 +887,9 @@ impl Race {
                 chase_close,
                 viewpoints: Default::default(),
                 internal_params: internal,
+                backward_params: backward,
+                look_back: [false; oag_gameplay::MAX_SHIPS],
+                look_back_cuts: [0; oag_gameplay::MAX_SHIPS],
                 // The default rather than the settings file's value, for the reason
                 // `set_boost_fov_kick` gives: a display preference must not be in front of a caller
                 // with no screen. `set_camera_view` is what applies the player's.
@@ -914,6 +921,7 @@ impl Race {
                 fov_override,
                 capture_hud,
                 hud_waits_for_go,
+                look_back_hides_hud,
                 now_playing,
                 world_clock_offset,
                 gantry_seconds,

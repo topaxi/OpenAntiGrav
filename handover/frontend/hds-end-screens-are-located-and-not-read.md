@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [hd]
-updated: 2026-11-27
+updated: 2026-12-01
 summary: "Detonator results match in size, marker, timing, camera and FE style; open: destruction burst, served copy, badge, Omega on built-in scoreboard"
 ---
 
@@ -122,7 +122,8 @@ real `Board`, the real disc's `EndRace_Definition.xml`, and
   pointer; see `docs/ui/endrace-screens.md`'s HD section. **Open**: the
   original's default focus on HD is unmeasured (this build keeps
   `RETURN TO GRID`); the `Endrace Difficulty` `<List>` at the same `y` as
-  `race_again` is still undriven.
+  `race_again` is still undriven. RETURN TO GRID back to Cell Selection is
+  pinned by `drive_ground_truth::hd_campaign_return`.
 
 ## Next Steps
 

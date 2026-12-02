@@ -1430,6 +1430,9 @@ impl Race {
                             rules,
                         );
                         self.core.sim.pair_damage[slot] += report.lost;
+                        if racing && !shielded {
+                            self.core.sim.world.race[slot].spoil_lap();
+                        }
                         #[cfg(feature = "view")]
                         {
                             self.view.spoil_lap(slot, racing && !shielded);
@@ -1437,8 +1440,6 @@ impl Race {
                                 crate::stage::stage!(self).shield_hit(&self.core, slot);
                             }
                         }
-                        #[cfg(not(feature = "view"))]
-                        let _ = (racing, shielded);
                     }
                     #[cfg(test)]
                     {

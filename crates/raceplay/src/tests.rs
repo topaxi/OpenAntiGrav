@@ -70,6 +70,7 @@ mod extension_odds;
 mod extension_replay;
 mod grid_flaps;
 mod hand_back;
+mod look_back;
 mod mine_branch;
 
 mod craft_blast_carry;
@@ -418,6 +419,7 @@ fn setup(handling: Handling) -> SimSetup {
         pose_override: None,
         field_poses: Vec::new(),
         tournament_grid: Vec::new(),
+        tournament_grid_places_people: false,
         // The identity, so every assertion below is about the force law and
         // not about a scale. This is also what a race gets when the
         // engine-wide file is unreadable.
@@ -517,6 +519,12 @@ pub(crate) fn fixture_view() -> ViewSetup {
             length: 5.0,
             pitch: 0.0,
         },
+        // The look-back view: three units behind the origin, no pitch.
+        backward: oag_render::camera::backward::BackwardParams {
+            fov: 65.0,
+            length: 3.0,
+            pitch: 0.0,
+        },
         // A synthetic setup has no ship model, so no locators either. The
         // exhaust still ticks; it just has nowhere to be drawn, which is the
         // same path a model with no `Engine Flare` node takes. Sparks
@@ -551,6 +559,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         mine_blast_colours: Vec::new(),
         capture_hud: None,
         hud_waits_for_go: false,
+        look_back_hides_hud: true,
         now_playing: None,
         world_clock_offset: 0.0,
         gantry_seconds: None,

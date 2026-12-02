@@ -209,33 +209,44 @@ pub(crate) fn grid_row(rank: usize, field: usize, front_anchored: bool) -> usize
 
 /// Each ship's [`oag_gameplay::rank_from_back`] of a field of `ships` with `people` people.
 ///
-/// `opponent_order` lists opponent ships front to back, as a Tournament's later leg re-grids
-/// them (`docs/ghidra/functions/psp-pulse-usa/grid.md`, "A Tournament keeps its field"): the
-/// `n`-th of them takes the row the `n`-th opponent otherwise would. Empty is ship order. A
-/// person, a ship past the field and a repeat are skipped, and an opponent the list does not
-/// name follows those it does. People keep the back rows whatever the list says (**chosen,
-/// not measured**: the original's read is of one person).
+/// `order` lists ships front to back, as a Tournament's later leg re-grids them
+/// (`docs/ghidra/functions/psp-pulse-usa/grid.md`, "A Tournament keeps its field"): the
+/// `n`-th of them takes the row the `n`-th listed ship otherwise would. Empty is ship order. A
+/// ship past the field and a repeat are skipped, and a ship the list does not name follows
+/// those it does. Without `places_people` only the opponents are listed and the people keep the
+/// back rows whatever the list says (**chosen, not measured**: the original's read is of one
+/// person); with it (a mod's rule, `docs/tools/mods.md`, "Tournament grid") every craft
+/// takes the row its place in the list gives.
 #[must_use]
 pub(crate) fn grid_ranks(
     ships: usize,
     people: usize,
-    opponent_order: &[u8],
+    order: &[u8],
+    places_people: bool,
 ) -> [usize; oag_gameplay::MAX_SHIPS] {
     let rank = |ship| oag_gameplay::rank_from_back(ship, ships, people);
     let mut ranks: [usize; oag_gameplay::MAX_SHIPS] = std::array::from_fn(rank);
     let first = people.clamp(1, ships.max(1));
+    let field = ships.min(ranks.len());
+    // Front to back as the field grids unasked: the opponents, then the people, ship 0 last.
+    let (listed, unasked): (std::ops::Range<usize>, Vec<usize>) = if places_people {
+        (0..field, (first..field).chain((0..first).rev()).collect())
+    } else {
+        (first..field, (first..field).collect())
+    };
+    let rows: Vec<usize> = unasked.iter().map(|&ship| rank(ship)).collect();
     let mut front_to_back: Vec<usize> = Vec::new();
-    for ship in opponent_order
+    for ship in order
         .iter()
         .map(|&ship| usize::from(ship))
-        .chain(first..ships.min(ranks.len()))
+        .chain(unasked.iter().copied())
     {
-        if (first..ships.min(ranks.len())).contains(&ship) && !front_to_back.contains(&ship) {
+        if listed.contains(&ship) && !front_to_back.contains(&ship) {
             front_to_back.push(ship);
         }
     }
-    for (place, &ship) in front_to_back.iter().enumerate() {
-        ranks[ship] = rank(first + place);
+    for (&ship, &row) in front_to_back.iter().zip(&rows) {
+        ranks[ship] = row;
     }
     ranks
 }

@@ -218,6 +218,19 @@ pub struct RaceState {
     /// Clears at every zone step. A zone that ends with this still clear is a
     /// "perfect zone" and pays a bonus.
     pub zone_dirty: bool,
+    /// Whether the current lap has had a contact that spoils it, Zone mode only: the
+    /// original's `craft+0x860 & 0x20`, a wall scrape or craft bump nothing absorbed.
+    ///
+    /// Not [`Self::zone_dirty`]: that is the perfect-zone bit (`0x400000`), set on a
+    /// different edge. Cleared only by a completed lap, so lap 1's verdict includes the
+    /// drive from the grid to the line. Kept only in Zone, the one mode whose simulation
+    /// reads it ([`Self::spoil_lap`]).
+    pub lap_dirty: bool,
+    /// Laps completed in a Zone run, `Zone_Update`'s `+0x1a14` (`ER_LAPSC`). Zero outside Zone.
+    pub laps_cleared: u16,
+    /// Laps completed clean in a Zone run, `Zone_Update`'s `+0x1a16` (`MSC_DATA_PLAP`), each
+    /// worth [`zone::PERFECT_LAP_BONUS`]. Zero outside Zone.
+    pub perfect_laps: u16,
     /// Whether the race has reached its finish condition.
     ///
     /// Only a time trial ever sets this today. Speed lap has no end. **Zone's
@@ -279,6 +292,9 @@ impl RaceState {
             lap_gate: LapGate::NeedsNearHalf,
             reversed: 0,
             zone_dirty: false,
+            lap_dirty: false,
+            laps_cleared: 0,
+            perfect_laps: 0,
             finished: false,
             course_index: None,
         }
@@ -305,6 +321,17 @@ impl RaceState {
     #[must_use]
     pub fn laps_completed(&self) -> u32 {
         self.lap.saturating_sub(1)
+    }
+
+    /// This tick's contact spoils the current lap: the original's `craft+0x860 |= 0x20`, a
+    /// wall scrape or craft bump that no shield absorbed. A no-op outside Zone, the one mode
+    /// whose simulation reads the verdict ([`Self::perfect_laps`]); the lap lines on the HUD
+    /// keep their own. Call it before [`Self::update`] on the same tick, so a contact on the
+    /// crossing tick spoils the lap it ends, as the lap lines fold it in.
+    pub fn spoil_lap(&mut self) {
+        if self.mode == Mode::Zone {
+            self.lap_dirty = true;
+        }
     }
 
     /// Advances the race by one tick.
@@ -527,7 +554,7 @@ impl RaceState {
         }
     }
 
-    /// Steps the zone counter, and pays out a zone that ended clean.
+    /// Steps the zone counter, pays every step and a zone that ended clean once more.
     fn advance_zone(&mut self, dt: f32, outcome: &mut Outcome) {
         self.score = self.score.saturating_add(zone::SCORE_PER_TICK);
         self.zone_timer += dt;
@@ -535,6 +562,7 @@ impl RaceState {
             return;
         }
 
+        self.score = self.score.saturating_add(zone::ZONE_STEP_SCORE);
         if self.zone_dirty {
             self.zone_dirty = false;
         } else {
@@ -571,6 +599,25 @@ impl RaceState {
             self.finished = true;
             outcome.finished = true;
         }
+        if self.mode == Mode::Zone {
+            self.count_zone_lap(outcome);
+        }
+    }
+
+    /// Zone's two lap tallies on a completed lap. `Zone_Update` steps `+0x1a14` on the
+    /// crossed-this-tick byte once a lap is complete (`craft+0x911` with `craft+0xacc >= 3`,
+    /// so never the first crossing), and `+0x1a16` with 2000 points on the perfect-lap bit,
+    /// which `Craft_UpdateLapProgress` sets when the lap had no `0x20` contact and did not
+    /// finish the race (`docs/ghidra/functions/psp-pulse-usa/zone-mode.md`, "Laps cleared
+    /// and perfect laps").
+    fn count_zone_lap(&mut self, outcome: &mut Outcome) {
+        self.laps_cleared = self.laps_cleared.saturating_add(1);
+        if !self.lap_dirty && !outcome.finished {
+            self.perfect_laps = self.perfect_laps.saturating_add(1);
+            self.score = self.score.saturating_add(zone::PERFECT_LAP_BONUS);
+            outcome.perfect_lap = true;
+        }
+        self.lap_dirty = false;
     }
 
     /// Crosses the line backwards.
@@ -635,6 +682,8 @@ pub struct Outcome {
     pub zone_advanced: bool,
     /// That zone was completed without touching anything.
     pub perfect_zone: bool,
+    /// A Zone lap completed this tick without a spoiling contact, and paid its bonus.
+    pub perfect_lap: bool,
 }
 
 #[cfg(test)]

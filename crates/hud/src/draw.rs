@@ -212,22 +212,12 @@ pub(super) fn text_for(
             true => format!("{:.0}%", readout.shield_fraction() * 100.0),
             false => super::runtime::shield_digits(readout),
         }),
-        // **Drawn nothing, not always-on.** `HUD_pickups.xml`'s
-        // `PickupDamageTxt`/`PickupAbsorbTxt` (idstring `MSC_DAMAGE`/
-        // `MSC_ABSORB`) and the numbers beside them, `PickupDamage`/
-        // `PickupAbsorb`, are the "recent damage taken" / "recent damage
-        // absorbed" readout: `talons-matched/03.png` (mid-race, after a hit)
-        // shows `DAMAGE 15` and `Absorb 17` on them, and `00.png`/`01.png`
-        // (full shield, no recent hit) show neither word - the pill
-        // backgrounds (`PickupDamageBG`/`PickupAbsorbBG`, both already
-        // `ALWAYS_ON`) are up in all three frames with nothing drawn on top.
-        // Falling through to the catch-all's idstring lookup below drew the
-        // captions unconditionally, which is the "on in this state" for "on
-        // whenever the HUD is" confusion this module's own allow-list rule
-        // exists to prevent. Nothing here tracks a recent hit's damage/absorb
-        // total - that is a new `RaceState`/`Standing` field, the same
-        // prerequisite the per-lap history needed - so this is `None` outright
-        // rather than a half-wired gate, until that exists.
+        // **Drawn nothing unless a weapon is held.** `HUD_pickups.xml`'s `PickupDamageTxt`/
+        // `PickupAbsorbTxt` (idstring `MSC_DAMAGE`/`MSC_ABSORB`) and the numbers beside them,
+        // `PickupDamage`/`PickupAbsorb`, light only for a held weapon on a title that measured it
+        // ([`super::pickup_figures`], tried before this arm); `talons-matched/00.png` (nothing
+        // held) shows the pill backgrounds with neither word. Falling through to the catch-all's
+        // idstring lookup drew the captions unconditionally.
         "PickupDamageTxt" | "PickupAbsorbTxt" | "PickupDamage" | "PickupAbsorb" => None,
         // **Drawn nothing but a score Eliminator's `TARGET` header**, which the
         // executable writes into it. `HUD_positions.xml`'s `PositionTxt2` is the
@@ -872,6 +862,9 @@ enum Sight {
 }
 
 fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
+    if readout.looking_back {
+        return super::reverse_view::frame(cx, readout);
+    }
     // The kill column is Pulse's alone - see [`oag_title::HudArt::kill_column`] -
     // and so are the message lines, [`oag_title::HudArt::message_slots`].
     let ungated;
@@ -1204,7 +1197,8 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
             .or_else(|| super::runtime::countdown_text(cx, readout, &label.name))
             .or_else(|| {
                 super::time_trial_pace::ladder_caption(cx.art, readout, &label.name, cx.strings)
-            });
+            })
+            .or_else(|| super::pickup_figures::text(cx.art, readout, label, cx.strings));
         // A score-over-target layout writes its own widgets over every other rule.
         let ruled = super::score_over::text(cx.layout, readout, &label.name, cx.strings);
         let generic = || {

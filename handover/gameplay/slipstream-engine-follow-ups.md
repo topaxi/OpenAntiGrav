@@ -299,6 +299,4 @@ right in the smaller hex (the raster itself stays one texel to one pixel; a PNG 
 2. ~~Make `portal-view` route-aware.~~ Landed (exit by trigger). A route-aware entrance, for a firer on a route, is open and small.
 3. Quote `race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round`
    before and after any change that touches racing.
-4. A `give` replay event can name only the first mod pickup (`Weapon::Extension(ModKind::FIRST)`, index 14 of
-   `STORED_WEAPONS` in `crates/raceplay/src/replay/events.rs`; `--give extension` hands out only that one). A second
-   caller that gives another kind would panic in `ordinal`.
+4. ~~A `give` replay event can name only the first mod pickup.~~ Landed: index 14 + the kind's number; 14 still means the first kind.

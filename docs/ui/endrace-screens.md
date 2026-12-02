@@ -256,8 +256,9 @@ on):
 | `ER_DNF` | **No** | printed in place of both numbers when a record's `+0x140` is `-1`; nothing writes that word on this path and it read `0` on all eight live records |
 | `boostimg`, `perfectlap{n}` | No | the lap table's |
 
-**Zone - decompile only** (no Zone frame is reachable; `--menu-page
-endrace-results-zone` draws **chosen** numbers):
+**Zone - decompile only for the original** (no Zone frame of the original is reachable;
+`--menu-page endrace-results-zone` draws **chosen** numbers; ours is checked on a real run,
+"Live, 2026-12-02" below):
 
 | Row | Draws | Why |
 | --- | --- | --- |
@@ -265,11 +266,20 @@ endrace-results-zone` draws **chosen** numbers):
 | header row and `topbarcenter` | **Hidden**, as in the original | Zone has no header |
 | 1 `ER_ZONE_CLEAR` | label and `RaceState::zone` | `+0x1a10`, the zone number |
 | 2 `ER_PERF_ZONE` | label and a running count | `RunStats::perfect_zones`, ticked on the `perfect_zone` edge - on the view side of `Race`, so no hash moves |
-| 3 `ER_LAPSC` | label, **value blank** | what steps `+0x1a14` (`craft+0x911` bit 0) is not recovered |
-| 4 `MSC_DATA_PLAP` | label, **value blank** | what steps `+0x1a16` (`craft+0x860 & 0x200000`, also worth 2000 points) is not recovered |
+| 3 `ER_LAPSC` | label and `RaceState::laps_cleared` | `+0x1a14`, every completed lap (`craft+0x911` with `craft+0xacc >= 3`, so not the start-line crossing); [zone-mode.md](../ghidra/functions/psp-pulse-usa/zone-mode.md#laps-cleared-and-perfect-laps) |
+| 4 `MSC_DATA_PLAP` | label and `RaceState::perfect_laps` | `+0x1a16`, every completed lap with no `0x20` contact (a wall scrape or bump no shield absorbed), each also worth 2000 in `RaceState::score`; same page |
 | 5 `ER_TOP_SPEED` | label and `"<n> KM/H"` | `RunStats`' running maximum of the player's `\|dot(velocity, forward)\|`, kept as `Zone_Update` keeps it (`u16(speed * 100)`, printed `* 3600 / 100000`). **Chosen, not measured**: sampled per tick rather than on the original's frame, and the maximum is taken over the whole run, not only while the mode was racing |
-| 6 `ER_ZONE_SCORE` | label and `RaceState::score` | `+0x1a1c`. This build's own score omits the 2000-point row-4 bonus, so it can read low |
+| 6 `ER_ZONE_SCORE` | label and `RaceState::score` | `+0x1a1c`: 1 a tick, 500 a zone step (`0x0882f6bc`) and 500 more for a clean one, 2000 per row-4 lap, 100 per new speedup pad |
 | `tablehighlight` | No | `OnEnter` hides it after the populate |
+
+**Live, 2026-12-02** (headless `--drive` through the real front end, `pulse-psp-usa.chd`,
+`RACEBOX`, Zone, first circuit and team, `--autopilot`; the run was ended by a **temporary local
+`force_destroy` after the fifth lap**, reverted and not committed, because the autopilot does not
+wreck): `Total zones cleared: 15`, `Perfect zones: 15`, `Laps cleared: 5`, `Perfect laps: 5`,
+`Top speed: 867 KM/H`, `Zone score: 29544` (taken before the zone step's unconditional 500 was paid; that run would now read 7500 more). A
+second frame 60 ticks on reads the same. The autopilot touched nothing, so every lap was
+perfect; a spoiled lap is covered by `oag-race`'s
+`a_zone_run_counts_cleared_and_perfect_laps_and_pays_the_perfect_lap_bonus`.
 
 **Live, 2026-09-30** (Xvfb `:92`, software Vulkan, `pulse-psp-usa.chd`, isolated
 `XDG_CONFIG_HOME`, keyboard and pointer through the real front end - `RACEBOX`, a mode
@@ -430,7 +440,7 @@ leg; a Zone or Speed Lap campaign cell run again after leaving the race for its 
 | Loyalty award/total (the numbers) | Measured, confidence 95/90 | `Race_ComputeLoyaltyAward`/`Loyalty_AccumulateTotal`, confirmed on two live Time Trial races - `docs/ghidra/functions/psp-pulse-usa/endrace-screens.md` |
 | Loyalty award/total, `SingleRace`/`Zone`/`Eliminator` branches | Decompiled, **not independently live-verified** | same page's own "Still open"; drawn under the same law regardless |
 | `SingleRace`'s own difficulty multiplier | **Never applied** (`multiplier` fixed at `1`) | this project's `[ai] difficulty` (4 tiers) has no honest mapping to the original's campaign-cell `easy`/`medium`/`hard` (3 tiers, `AI_ResolveSkillScale`, unimplemented) - see `crate::race_stage::endrace::loyalty_award`'s own doc |
-| "Perfect lap"/"perfect zone" counts feeding the award | **Always `0`** | this project keeps no running tally for either - see [Open](#open) |
+| "Perfect lap"/"perfect zone" counts feeding the award | Zone: `RaceState::perfect_laps`, `RaceState::laps_cleared` (the lap term) and `RunStats::perfect_zones`, the copies `Race_ComputeLoyaltyAward` reads (`+0x1144`, `+0x1140`, `+0x1138`); **every other mode: `0`**, no running tally | [zone-mode.md](../ghidra/functions/psp-pulse-usa/zone-mode.md#laps-cleared-and-perfect-laps); see [Open](#open) |
 | `loyaltybar`'s own fill width | Measured, confidence 93: `total * 0.00124` pixels, cropped (width and U extent together); live points at 90, 20080 and 50080 | [The loyalty bar](#the-loyalty-bar-is-pixels-not-a-fraction) |
 | A confirm anywhere on `Results`/`Rewards` advances | Matches the disc's own `ContinueButton`/cross-or-start reading | `docs/formats/endrace-screens.md` |
 | `RETURN TO GRID` re-launches through the existing campaign session flow, not a parallel path | Chosen, reusing `oag_game::campaign`/`Session::open_campaign`/`CellSelection::select_by_name` | this project's own "don't fork it" convention |

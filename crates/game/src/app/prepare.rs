@@ -292,6 +292,7 @@ impl Pending {
             seed: self.cli.seed(),
             roster_seed: None,
             tournament_grid: Vec::new(),
+            tournament_grid_places_people: false,
             pose: self.pose,
             field: self.field.iter().map(|craft| craft.pose).collect(),
             hud: self.hud_state.clone(),

@@ -122,6 +122,35 @@ fn check(
     Some(original)
 }
 
+/// The sun glint's colour of every enhanced entry of `model`, split into the open sea's (the
+/// ones with the sea fog flag) and the sheets'. The colour sits in the `program` lanes of the two
+/// tap entries after the header.
+fn glints(model: &Model) -> (Vec<[f32; 3]>, Vec<[f32; 3]>) {
+    let mut out = (Vec::new(), Vec::new());
+    for (at, head) in model.emissive.iter().enumerate() {
+        if head.program != [PROGRAM_WATER, vex_water::ENHANCED_KIND] {
+            continue;
+        }
+        let [r, g] = model.emissive[at + 1].program;
+        let colour = [r, g, model.emissive[at + 2].program[0]];
+        if head.rate == 1.0 {
+            out.0.push(colour);
+        } else {
+            out.1.push(colour);
+        }
+    }
+    out
+}
+
+/// The open sea keeps a quarter of the glint, so it does not wash out in pale patches near the
+/// track; a sheet keeps all of it.
+fn check_glint(model: &Model, sheets: usize) {
+    let (sea, other) = glints(model);
+    let full = [0.9f32, 0.95, 1.0];
+    assert_eq!(sea, [full.map(|c| c * 0.25)], "the open sea's glint");
+    assert_eq!(other, vec![full; sheets], "the sheets' glint");
+}
+
 /// The sea draws of `model`, each as the `section` that governs its node, after checking every
 /// one is laid as the open sea: its entry, its glow mask value and its three pictures.
 fn open_sea_sections(model: &Model, blob: &[u8], floor: f32) -> Vec<u8> {
@@ -369,6 +398,7 @@ fn vineta_k_s_two_seas_are_drawn_enhanced_and_its_open_sea_in_any_case() {
             sea, VINETA_SEA,
             "the sheets are the other 5795, as they were"
         );
+        check_glint(&enhanced.track_model, 2);
         let fogged_as_sea =
             enhanced.track_model.emissive.iter().filter(|e| {
                 e.program == [PROGRAM_WATER, vex_water::ENHANCED_KIND] && e.rate == 1.0
@@ -391,6 +421,7 @@ fn blue_ridge_s_lake_is_drawn_enhanced() {
         let enhanced = load(PURE, "VECTOR", track, Water::Enhanced).expect("loaded above");
         let sea = check_sea_routing(PURE, "VECTOR", track, &enhanced, &original);
         assert_eq!(sea, BLUE_RIDGE_SEA);
+        check_glint(&enhanced.track_model, 0);
         assert!(
             !culling(&original.track_model).0,
             "the original draws Blue Ridge's lake two-sided"

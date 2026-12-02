@@ -346,12 +346,13 @@ fn a_loaded_tournament_leg_grids_in_the_order_asked() {
     let Some(image) = image() else {
         return;
     };
-    let places = |tournament_grid: Vec<u8>| -> Vec<Vec3> {
+    let places = |tournament_grid: Vec<u8>, tournament_grid_places_people: bool| -> Vec<Vec3> {
         let loaded = race::load(&race::Options {
             source: image.display().to_string(),
             class: "Venom".to_string(),
             mode: oag_race::Mode::Tournament,
             tournament_grid,
+            tournament_grid_places_people,
             ..race::Options::default()
         })
         .expect("the default circuit loads");
@@ -365,11 +366,18 @@ fn a_loaded_tournament_leg_grids_in_the_order_asked() {
             .map(|ship| ship.physics.body.position)
             .collect()
     };
-    let slot_order = places(Vec::new());
-    let reversed = places(vec![7, 6, 5, 4, 3, 2, 1]);
+    let slot_order = places(Vec::new(), false);
+    let reversed = places(vec![7, 6, 5, 4, 3, 2, 1], false);
     assert_eq!(slot_order.len(), 8);
     assert_eq!(reversed[0], slot_order[0], "the person does not move");
     for slot in 1..8 {
         assert_eq!(reversed[slot], slot_order[8 - slot], "slot {slot}");
+    }
+    // A list that places the person puts them on the row their place in it gives: the pole.
+    let person_first = places(vec![0, 7, 6, 5, 4, 3, 2, 1], true);
+    assert_eq!(person_first[0], slot_order[1], "the person on the pole");
+    for slot in 1..8 {
+        let took = if slot == 1 { 0 } else { 9 - slot };
+        assert_eq!(person_first[slot], slot_order[took], "slot {slot}");
     }
 }

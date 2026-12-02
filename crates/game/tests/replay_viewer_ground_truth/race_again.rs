@@ -244,7 +244,7 @@ fn race_again_from_the_end_menu_ticks_as_a_loaded_race_does_on_pulse() {
     let fixture = one_lap_campaign("wipeout-pulse", "03_Track");
     let script = race_again_script(
         "ticks 60; press cross; until screen.id=ship-select; press cross",
-        "until endrace=photo within 20000; ticks 100; press cross; ticks 100; press cross; \
+        "ticks 2300; until endrace=photo within 20000; ticks 100; press cross; ticks 100; press cross; \
          ticks 100; press cross; until endrace_options=ER_RETURN_GRID within 600; ticks 10; \
          press down",
     );
@@ -280,7 +280,7 @@ fn a_campaign_cell_raced_again_twice_keeps_its_cell_on_pulse() {
         return;
     };
     let fixture = one_lap_campaign("wipeout-pulse", "03_Track");
-    let end_menu = "until endrace=photo within 20000; ticks 100; press cross; ticks 100; \
+    let end_menu = "ticks 2300; until endrace=photo within 20000; ticks 100; press cross; ticks 100; \
          press cross; ticks 100; press cross; until endrace_options=ER_RETURN_GRID within 600; \
          ticks 10";
     let again = "press down; ticks 10; expect endrace_option=ER_RACE_AGAIN; press cross; \
@@ -339,7 +339,7 @@ fn race_again_from_the_end_menu_ticks_as_a_loaded_race_does_on_hd() {
     // HD's cell is confirmed on a screen of its own, and its event starts from there.
     let script = race_again_script(
         "ticks 60; press cross; ticks 60; press cross; ticks 60; press cross",
-        "until endrace=other within 20000; ticks 100; press cross; ticks 100; \
+        "ticks 2300; until endrace=other within 20000; ticks 100; press cross; ticks 100; \
          until endrace_options=ER_RACE_AGAIN within 600; ticks 10; press up",
     );
     same_ticks_over_the_half_and_loaded("again-hd", &image, &script, Some(&fixture.join("mods")));

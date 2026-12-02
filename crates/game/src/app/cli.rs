@@ -205,6 +205,12 @@ pub(crate) struct Cli {
     #[arg(long, value_name = "VIEW", requires = "screenshot")]
     pub(crate) camera_view: Option<display::CameraView>,
 
+    /// Hold the look-back button for the whole capture: the frame is the look-back view
+    /// (TRIANGLE in a window). Gated on `--screenshot` like `--camera-view`, the one way to
+    /// get that frame without a window.
+    #[arg(long, requires = "screenshot")]
+    pub(crate) look_back: bool,
+
     /// With `--race`: write our per-tick state to a CSV in the capture's own
     /// columns, so it can be differenced against one from
     /// `scripts/psp-trace.py`.
