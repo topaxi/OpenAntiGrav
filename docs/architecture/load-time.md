@@ -1546,6 +1546,78 @@ crate changed.
 circuit each time the picker opens: 3.4 G, 10 % of a Pulse two-race process, not on the
 confirm-to-frame path.
 
+### Thirteenth round (2026-12-02): the grid's hulls before LAUNCH, and what Ship Select costs
+
+**Question** (maintainer): at Track Select, read the ships Ship Select and the race will want, the
+preselected team first. Acceptance: Ship Select's open and its team steps faster, the race's
+`livery and grid` stage shorter, pixels and state hash unchanged.
+
+**Ship Select's open is already free.** `session::opening_reads` reads the screen's first picture
+on a worker while the menus run, and the screen opens on it (`Ship opens on a read that has
+landed`, both titles; the new `Ship preview N landed X ms after it was asked` line prints 0.0 ms).
+Nothing at Track Select's confirm can shorten it.
+
+**A team step is bounded by the frame, not by the read.** The preview worker's own read (the new
+`Ship preview N: the worker's read took` line) is 2.6 to 3.8 ms on Pulse PSP and 19 to 28 ms on
+HD Fury, three runs each at load 15 to 22; the picture lands on the frame after the read, 17 ms on
+PSP (one 60 Hz frame) and 67 ms on HD (one headless software frame). The Ship Select preview does
+not read the entries the race does either: HD's preview reads `Data\Ships\Feisar\ship.rcsmodel`, the
+race `Feisar_c1\Ship.rcsmodel` (its variant), and a taken entry leaves the store, so a preview that
+took from it could cost the race its entry. Preview and race share no decode on either title, and
+the preview reads each team's `ship.vex` and `ship.rcsmodel` twice (the front end's handle keeps
+no memo), about 2.5 ms of an HD step's 19 to 28. A decoded neighbour cache could take an HD step from
+two frames to one at 60 Hz, 17 ms; that is not built here.
+
+**What the race reads.** HD's `livery and grid` is 130 to 160 ms on `race-load`, 214 reads and
+38 MiB inflated; the hull `Ship.rcsmodel` of the eight teams is 6.2 MiB inflated (0.2 ms source,
+1.5 ms inflate each) and the rest is RCS and GTF decode, which a byte store does not touch (the
+Tenth round's finding for the circuit holds for the ship). On Pulse PSP the hull `.vex` files are
+read in `assemble sim setup` (the Plasma's muzzle, `muzzle::per_slot`), 7.7 ms of its 8 reads, and
+`livery and grid` is 10 ms.
+
+**The cut** (`oag_raceplay::load::prefetch::hulls`). After the circuit's entries the prefetch
+thread reads the grid's hulls through the race's own entry function (`muzzle::hull_entry`, which
+is `ShipPaths::hull_entry_name` with the player's hull variant and the circuit's forced hull): the
+team Ship Select opened on first, then the other teams in the title's order, with the variant
+family applied (`family::pool`, `family::follow_player`). The field is the player's team and every
+other team once, so the set is fixed by the player's team and only the slot order is seeded (it
+stays in the load). It reads the `.rcsmodel` beside a hull whose file points outside itself. It
+stops when the store has less than 2 MiB of its 48 MiB left (the circuit's entries were read first
+and keep their room), and it is not run for a race with a craft source of its own or when the
+cross-load store holds entries already (a second race). A team the player then leaves on Ship
+Select leaves its hulls untaken; they are dropped with the store.
+
+**Measured**, release build, `--drive` through the menus, 1.5 s dwell on Ship Select, one fresh
+profile per run, `base` the binary one commit earlier (instrumentation only) against `new`, 12
+interleaved pairs, medians:
+
+| Title | Load | `livery and grid` | `assemble sim setup` | `race load (menus)` wall | Peak RSS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pulse PSP | 15.7 | 9.9 to 9.3 ms | **7.7 to 0.2 ms** | 739 to 712 ms (spreads 680 to 818 and 677 to 928) | 308 to 308 MiB |
+| HD Fury | 9.6 | **129.5 to 115.8 ms** (source 11.8 to 9.7) | 0.6 to 0.3 ms | 1,612 to 1,614 ms | 1,042 to 1,049 MiB |
+
+The stage cuts are 8 ms (PSP) and 14 ms (HD) of `race-load`, which runs serially, so the wall should
+drop by as much: 1.1 % and 0.9 %, and the walls spread 40 to 250 ms, so the walls above do not
+resolve it (a second set at load 32 gave HD 2,216 to 1,818 ms, which is load, not the change). The
+work moved: the prefetch thread executes about 160 M more user instructions (`perf record -e
+instructions:u`, `race-prefetch` 938 to 1,100 M) and the load takes 8 hulls (HD 2.9 MiB stored,
+6.2 MiB inflated fewer in the stage; 20 of 24 held entries taken). Per-thread instruction counts of
+`race-load` do not resolve 110 M either: the same binary varied 7.5 to 8.0 G between runs.
+
+**Why it is safe.** Race state hashes are identical tick by tick (62 race ticks, PSP and HD) with
+the read-ahead, without it (`OAG_NO_READ_AHEAD=1`) and on the base binary, and the frame after 60
+ticks is pixel for pixel equal (PNG data) in all three on both titles. The dwell test now asserts
+the load took the circuit and eight hulls (`drive_ground_truth::read_ahead::a_pause_on_ship_select_hands_the_circuit_to_the_load_and_changes_nothing_it_reads`:
+state hashes and the memo line equal); with the hull call removed it fails on `1 entries, 4987
+KiB`. `race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round` is quoted
+in the lane's report.
+
+**Open.** The livery's other entries (shield, wreck, absorb, flare, locators) are 0.1 to 0.7 ms
+each and are not read ahead; the decode behind them is. A decoded preview for the neighbouring
+teams, and a decode of the hulls on the prefetch thread (HD 100+ ms of RCS and GTF decode in
+`livery and grid`), are the levers that would move the numbers above. The second race's
+skip is read off `kept_reads::stats()` and untimed. The Deck is unmeasured.
+
 ## Reproducing
 
 The scripts that produced every table are under the lane's scratch directory
