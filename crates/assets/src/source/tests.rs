@@ -362,6 +362,7 @@ pub(super) fn mounted(
         manifests,
         add_ons: Vec::new(),
         read_memo: None,
+        read_ahead: None,
         overrides: None,
         mods: Vec::new(),
         fallback: None,
@@ -814,6 +815,42 @@ fn a_memoised_read_answers_the_second_ask_with_the_same_bytes() {
     assert!(archives.read_name("missing.bin").is_err());
     let memo = archives.read_memo.as_ref().expect("asked for");
     assert_eq!((memo.hits, memo.misses), (1, 3));
+}
+
+/// [`Archives::filling_read_ahead`] and [`Archives::taking_read_ahead`]: what one handle read
+/// is the other's first read, once, from the archive it came out of and no other, so a source
+/// whose bytes differ is read off its own disc.
+#[test]
+fn a_read_ahead_answers_the_load_only_from_the_archive_it_was_read_out_of() {
+    let dir = testing::temp_dir("mount-read-ahead");
+    let ahead = crate::read_ahead::ReadAhead::new();
+    let mut filling = mounted(&dir, &[("a.bin", b"disc bytes")], Vec::new())
+        .filling_read_ahead(ahead.clone());
+    assert_eq!(filling.read_name("a.bin").unwrap(), b"disc bytes");
+    assert!(filling.read_name("missing.bin").is_err());
+    assert_eq!(ahead.stats().held, 1);
+
+    let mut taking = mounted(&dir, &[("a.bin", b"disc bytes")], Vec::new())
+        .taking_read_ahead(ahead.clone())
+        .memoising_reads();
+    assert_eq!(taking.read_name("a.bin").unwrap(), b"disc bytes");
+    let stats = ahead.stats();
+    assert_eq!((stats.held, stats.taken), (0, 1));
+    // The memo kept what the store handed over, so a repeat read is its own.
+    assert_eq!(taking.read_name("a.bin").unwrap(), b"disc bytes");
+    let memo = taking.read_memo.as_ref().expect("asked for");
+    assert_eq!((memo.hits, memo.misses), (1, 1));
+
+    // Another disc image under the same entry name: the store holds the first one's bytes, and
+    // the handle on the second reads its own.
+    let other = testing::temp_dir("mount-read-ahead-other");
+    let mut filling = mounted(&dir, &[("a.bin", b"first disc")], Vec::new())
+        .filling_read_ahead(ahead.clone());
+    filling.read_name("a.bin").unwrap();
+    let mut taking = mounted(&other, &[("a.bin", b"other disc")], Vec::new())
+        .taking_read_ahead(ahead.clone());
+    assert_eq!(taking.read_name("a.bin").unwrap(), b"other disc");
+    assert_eq!(ahead.stats().taken, 1);
 }
 
 /// A memoised archive answers the second ask for a neighbour with the same bytes,

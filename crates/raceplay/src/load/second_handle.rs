@@ -13,6 +13,12 @@ use super::Options;
 /// where there is no second one to open (a server extraction has its own opener).
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn open(options: &Options) -> Option<oag_assets::Archives> {
+    open_plain(options).map(oag_assets::Archives::memoising_reads)
+}
+
+/// [`open`] without the read memo: for a reader that hands each entry on instead of keeping it.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn open_plain(options: &Options) -> Option<oag_assets::Archives> {
     if options.server_source {
         return None;
     }
@@ -22,7 +28,7 @@ pub(super) fn open(options: &Options) -> Option<oag_assets::Archives> {
     );
     match oag_source::title::open_source_in(&options.source, packs, pure_packs, &options.layering())
     {
-        Ok(opened) => Some(opened.archives.memoising_reads()),
+        Ok(opened) => Some(opened.archives),
         Err(why) => {
             log::debug!("no second archive handle, reading on the load's own: {why:#}");
             None

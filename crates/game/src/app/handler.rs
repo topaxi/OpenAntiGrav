@@ -670,6 +670,7 @@ impl App {
             pick_language: self.pick_language,
             race_ready_at: None,
             launch_began: None,
+            read_ahead: None,
             load_probe: self
                 .measure_race_load
                 .and_then(crate::app::session::LoadProbe::new),

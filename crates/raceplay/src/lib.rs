@@ -411,6 +411,8 @@ pub use load::load_view;
 pub use load::ripple::{Ripples, SpanPlaces};
 pub use load::{ModsDiffer, SimLoad, export_track, load, load_sim};
 #[cfg(feature = "view")]
+pub use load::prefetch::Prefetch;
+#[cfg(feature = "view")]
 pub use load::{authored_light, hd_bloom_params};
 #[cfg(feature = "view")]
 pub use load::{export_host_textures, export_named_host_textures, list_host_textures};
