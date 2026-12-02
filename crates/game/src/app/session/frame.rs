@@ -594,9 +594,10 @@ impl Session {
                     && !paused
                     && self.pause_screen_applies(stage)
                 {
-                    // START plays `ACCEPT` on pausing, measured.
-                    self.play_navs([oag_ui::menu::nav::Nav::Accept]);
+                    // START plays `ACCEPT` on pausing, measured. After `escape`, which
+                    // holds the race's voices still sounding: this one is the pause screen's.
                     self.escape();
+                    self.play_navs([oag_ui::menu::nav::Nav::Accept]);
                 } else {
                     self.step_pause(presses);
                 }

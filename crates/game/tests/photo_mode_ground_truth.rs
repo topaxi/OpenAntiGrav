@@ -94,11 +94,25 @@ pub(crate) fn drive_binary_with_soundtrack(
     drive_binary_in(binary, image, tag, script, shots, args, Launch::Soundtrack)
 }
 
+/// [`drive_binary`] with the race's sound banks read, for what shows the effect voices.
+pub(crate) fn drive_binary_with_effects(
+    binary: &str,
+    image: &Path,
+    tag: &str,
+    script: &str,
+    shots: &Path,
+    args: &[&str],
+) -> Run {
+    drive_binary_in(binary, image, tag, script, shots, args, Launch::Effects)
+}
+
 /// What [`drive_binary_in`] starts the game with.
 #[derive(PartialEq)]
 enum Launch {
     /// No soundtrack: the quickest.
     Quiet,
+    /// As [`Launch::Quiet`] with the race's effect and voice banks read.
+    Effects,
     /// As [`Launch::Quiet`] with an empty mods directory.
     Unmodded,
     /// As [`Launch::Unmodded`] with the debug lines on stderr.
@@ -146,7 +160,7 @@ fn drive_binary_in(
                 .env("RUST_LOG", "oag_game=debug,oag_video=debug")
                 .arg("--no-soundtrack");
         }
-        Launch::Quiet => {
+        Launch::Quiet | Launch::Effects => {
             command.arg("--no-soundtrack");
         }
         Launch::Soundtrack => {
@@ -155,15 +169,9 @@ fn drive_binary_in(
     }
     let output = command
         .arg(image)
+        .args((launch != Launch::Effects).then_some("--no-effects"))
         // One seed, or each launch deals its own weapons and the two races differ from tick 1.
-        .args([
-            "--no-audio",
-            "--no-effects",
-            "--no-intro",
-            "--seed",
-            "7",
-            "--drive",
-        ])
+        .args(["--no-audio", "--no-intro", "--seed", "7", "--drive"])
         .arg(script.replace("SHOTS", &shots.display().to_string()))
         .args(args)
         .arg("--state-log")

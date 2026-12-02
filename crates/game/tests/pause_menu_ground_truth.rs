@@ -15,7 +15,9 @@
 
 use serde_json::Value;
 
-use super::photo_mode_ground_truth::{Run, drive_binary, drive_binary_with_soundtrack, pulse};
+use super::photo_mode_ground_truth::{
+    Run, drive_binary, drive_binary_with_effects, drive_binary_with_soundtrack, pulse,
+};
 
 /// To a race of `mode` on the RACE page, 400 ticks in.
 fn to_the_race(mode: &str) -> String {
@@ -332,6 +334,108 @@ fn escape_opens_the_same_screen_and_start_or_continue_resumes() {
     assert!(
         ticks.last().copied().unwrap_or(0) > 430,
         "it ran on: {ticks:?}"
+    );
+}
+
+/// The race, 150 ticks into its countdown (`ready` is sounding), with the effect banks read.
+const TO_THE_COUNTDOWN: &str = "boot; select racebox; press cross; until page=race; \
+     set race.mode=time_trial; select launch_race; press cross; until screen=picker; \
+     press cross; until screen.id=ship-select; press cross; until stage=race within 4000; \
+     until sim_tick=150 within 2000; ";
+
+fn countdown_run(image: &std::path::Path, tag: &str, then: &str) -> Run {
+    let run = drive_binary_with_effects(
+        env!("CARGO_BIN_EXE_oag-game"),
+        image,
+        tag,
+        &format!("{TO_THE_COUNTDOWN}{then}"),
+        &oag_testdata::scratch::dir("pause-shots"),
+        &[],
+    );
+    assert!(run.status.success(), "{tag}: {}", run.stderr);
+    run
+}
+
+/// Pausing while the countdown's `ready` is sounding holds that voice for the whole pause and
+/// lets it go on at the resume (`docs/ui/pause-menu.md`, "Sound"): the held count is on while the
+/// pause screen is up, the same number for its whole stay, and off once the race runs, with the
+/// voice still sounding (a stopped voice would not be).
+fn the_countdown_voice_waits_out_the_pause(image: &std::path::Path, tag: &str, speech_bus: bool) {
+    let voice_after = if speech_bus {
+        "expect speech_voices!=0; ticks 5; expect speech_voices!=0"
+    } else {
+        "ticks 5"
+    };
+    let run = countdown_run(
+        image,
+        tag,
+        &format!(
+            "press start; until stage=menu; expect page=pause; expect race_voices_held!=0; \
+             ticks 120; press cross; until stage=race within 200; expect race_voices_held=0; \
+             {voice_after}"
+        ),
+    );
+    let held = |state: &Value| state["race_voices_held"].as_u64().unwrap_or(0);
+    let paused: Vec<u64> = run
+        .states
+        .iter()
+        .filter(|state| state["screen"]["id"].as_str() == Some("pause"))
+        .map(held)
+        .collect();
+    assert!(
+        !paused.is_empty() && paused[0] > 0,
+        "held on the pause screen: {paused:?}"
+    );
+    assert!(
+        paused.iter().all(|count| *count == paused[0]),
+        "the same voices all the pause long: {paused:?}"
+    );
+    let after = run
+        .states
+        .iter()
+        .rev()
+        .take_while(|state| state.get("stage").and_then(Value::as_str) == Some("race"))
+        .map(held)
+        .collect::<Vec<_>>();
+    assert!(
+        !after.is_empty() && after.iter().all(|count| *count == 0),
+        "released once the race runs: {after:?}"
+    );
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_pause_during_the_countdown_holds_its_voice_until_the_resume() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    the_countdown_voice_waits_out_the_pause(&image, "pause-countdown-voice", true);
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn hd_pauses_its_countdown_voice_too() {
+    let Some(image) = hd() else {
+        return;
+    };
+    the_countdown_voice_waits_out_the_pause(&image, "pause-countdown-voice-hd", false);
+}
+
+/// PHOTO MODE is a pause of its own: the countdown's voice stays held through it and goes on when
+/// the mode closes.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn photo_mode_keeps_the_countdown_voice_held_until_it_closes() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    countdown_run(
+        &image,
+        "pause-countdown-photo",
+        "press start; until stage=menu; expect page=pause; select photo_mode; press cross; \
+         until photo=free within 200; expect race_voices_held!=0; ticks 90; \
+         expect race_voices_held!=0; press circle; until photo=none within 50; \
+         expect race_voices_held=0; expect speech_voices!=0; ticks 5",
     );
 }
 

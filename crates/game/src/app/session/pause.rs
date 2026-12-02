@@ -122,6 +122,13 @@ impl super::Session {
         self.pause = after;
         debug!("pause: {before:?} -> {after:?}");
         self.controls.silence_motors();
+        // The race's voices in flight stand still with it, ahead of the press's own sound.
+        match (before, after) {
+            (State::Paused { .. }, State::Paused { .. }) => {}
+            (_, State::Paused { .. }) => self.audio.hold_race_voices(),
+            (State::Paused { .. }, _) => self.audio.resume_race_voices(),
+            _ => {}
+        }
         // Measured on Pulse (USA): START plays `ACCEPT` both on pausing a race
         // and on resuming it (`ConfirmButton_Update`). Only a press: the
         // countdown running out is not one.
