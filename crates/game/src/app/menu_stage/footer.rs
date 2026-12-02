@@ -99,7 +99,7 @@ impl MenuStage {
         let measure = crate::boot::fonts::text_ink(&self.default_atlas, self.pens);
         let draw = oag_ui_screens::campaign::footer::ticker_draw(
             layout,
-            self.ticker_elapsed,
+            self.drawn_ticker_elapsed(),
             tips,
             &picker::FaceScales::default(),
             &measure,
