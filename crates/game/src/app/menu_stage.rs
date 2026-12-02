@@ -447,6 +447,12 @@ impl MenuStage {
         }
     }
 
+    /// The footer ticker's clock as the next draw shows it: the last step's, less the part of a
+    /// step the frame is short of the next one.
+    pub(crate) fn drawn_ticker_elapsed(&self) -> f32 {
+        (self.ticker_elapsed - (1.0 - self.draw_alpha) * self.step_dt).max(0.0)
+    }
+
     /// Starts a page change, snapshotting the page being left.
     ///
     /// Called after the model has already moved, so `leaving` is passed in

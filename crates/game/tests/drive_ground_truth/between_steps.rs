@@ -54,3 +54,58 @@ fn a_page_change_moves_between_the_60_hz_steps() {
         );
     }
 }
+
+/// Pixels of `a` and `b` that differ within `band`, `[left, top, right, bottom]` of the picture.
+fn differing_in(
+    a: &oag_texture::replacer::Image,
+    b: &oag_texture::replacer::Image,
+    band: [u32; 4],
+) -> usize {
+    let mut count = 0;
+    for y in band[1]..band[3] {
+        for x in band[0]..band[2] {
+            let at = ((y * a.width + x) * 4) as usize;
+            if (0..3)
+                .map(|c| a.rgba[at + c].abs_diff(b.rgba[at + c]) as u32)
+                .sum::<u32>()
+                > 30
+            {
+                count += 1;
+            }
+        }
+    }
+    count
+}
+
+/// The footer's tip ticker scrolls a pixel of the PSP's grid a step: three shots inside one
+/// step of Pulse's Ship Select each have the text somewhere else, in the band the ticker runs
+/// in and nowhere that is not stepping (the craft there is fixed).
+#[test]
+#[ignore = "needs pulse-psp-eu.chd under data/images and a GPU adapter"]
+fn the_footer_ticker_scrolls_between_the_60_hz_steps() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    let dir = oag_testdata::scratch::dir("drive-between-ticker");
+    let shot = |name: &str| dir.join(format!("{name}.png")).display().to_string();
+    let script = format!(
+        "boot; select racebox; press cross; until page=race; select launch_race; press cross; \
+         until screen=picker; select 03_Track; press cross; until screen.id=ship-select; \
+         ticks 200; frames 0.25; screenshot {}; screenshot {}; screenshot {}",
+        shot("a"),
+        shot("b"),
+        shot("c")
+    );
+    let run = drive(&image, "between-ticker", &script, None);
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let frames = shots(&dir, &["a", "b", "c"]);
+    // The ticker's strip of the 1440 by 816 picture.
+    let band = [240, 715, 1380, 745];
+    for pair in frames.windows(2) {
+        let moved = differing_in(&pair[0], &pair[1], band);
+        assert!(
+            moved > 50,
+            "the ticker text moves inside a step: {moved} pixels"
+        );
+    }
+}

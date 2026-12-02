@@ -206,6 +206,8 @@ pub(crate) struct CampaignStage {
     /// the last step exactly, which every capture draws.
     card_swing_before: Option<crate::flyer::CardSwing>,
     draw_alpha: f32,
+    /// The seconds of the last step, which a draw between steps blends over.
+    step_dt: f32,
     /// Kept for the render pass, which needs to resolve a per-cell idstring
     /// (`MSC_EVENT_SR` and friends) that neither screen's own `Layout::read`
     /// pass can, since which one applies depends on the selected cell's
@@ -387,6 +389,7 @@ impl CampaignStage {
             card_swing: None,
             card_swing_before: None,
             draw_alpha: 1.0,
+            step_dt: 0.0,
             strings,
             sprites,
             screen,
@@ -514,6 +517,7 @@ impl CampaignStage {
     /// sibling clock for a menu row's overflowing value) is driven from.
     pub(crate) fn tick_ticker(&mut self, dt: f32) {
         self.ticker_elapsed += dt.max(0.0);
+        self.step_dt = dt.max(0.0);
         match &mut self.screen {
             Screen::Grid(model) => {
                 model.tick(dt);
@@ -605,7 +609,7 @@ impl CampaignStage {
     ) -> Option<oag_ui::frontend::Draw> {
         oag_ui_screens::campaign::footer::ticker_draw(
             self.ticker.as_ref()?,
-            self.ticker_elapsed,
+            (self.ticker_elapsed - (1.0 - self.draw_alpha) * self.step_dt).max(0.0),
             &self.ticker_tips,
             faces,
             measure,
