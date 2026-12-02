@@ -35,31 +35,20 @@ pub(super) struct BanksLoaded {
 pub(super) struct BanksJob {
     inputs: BanksInputs,
     #[cfg(not(target_arch = "wasm32"))]
-    task: Option<oag_thread::Task<Option<BanksLoaded>>>,
+    task: oag_thread::Task<Option<BanksLoaded>>,
 }
 
 impl BanksJob {
     /// Starts reading. `options` is what the load was given.
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn start(options: &Options, inputs: BanksInputs) -> Self {
-        // A server extraction is opened by its own opener, which this does not repeat.
-        let task = (!options.server_source).then(|| {
-            let (options, inputs) = (options.clone(), inputs.clone_for_thread());
-            oag_thread::Task::spawn("race-banks", move || {
-                let _trace = oag_assets::load_trace::join();
-                oag_assets::load_trace::phase("sound banks: open handle");
-                let mut archives = match open_second_handle(&options) {
-                    Ok(archives) => archives,
-                    Err(why) => {
-                        log::debug!(
-                            "sound banks: no second handle, read on the load's own: {why:#}"
-                        );
-                        return None;
-                    }
-                };
-                oag_assets::load_trace::phase("sound banks: read");
-                Some(read_banks(&mut archives, &inputs))
-            })
+        let (options, thread_inputs) = (options.clone(), inputs.clone_for_thread());
+        let task = oag_thread::Task::spawn("race-banks", move || {
+            let _trace = oag_assets::load_trace::join();
+            oag_assets::load_trace::phase("sound banks: open handle");
+            let mut archives = super::second_handle::open(&options)?;
+            oag_assets::load_trace::phase("sound banks: read");
+            Some(read_banks(&mut archives, &thread_inputs))
         });
         Self { inputs, task }
     }
@@ -73,7 +62,7 @@ impl BanksJob {
     /// handle: it takes the layer answers the second one recorded, and reads the banks itself when
     /// there was no second handle.
     pub(super) fn finish(
-        self,
+        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))] mut self,
         archives: &mut oag_assets::Archives,
         report: &mut Vec<String>,
     ) -> (
@@ -82,19 +71,11 @@ impl BanksJob {
         oag_sound::sfx::ClassAnnouncer,
     ) {
         #[cfg(not(target_arch = "wasm32"))]
-        let read = self
-            .task
-            .and_then(|mut task| task.join())
-            .and_then(Result::ok)
-            .flatten();
+        let read = self.task.join().and_then(Result::ok).flatten();
         #[cfg(target_arch = "wasm32")]
         let read = None;
         let loaded = read.unwrap_or_else(|| read_banks(archives, &self.inputs));
-        for hit in loaded.layer_hits {
-            if !archives.layer_hits.contains(&hit) {
-                archives.layer_hits.push(hit);
-            }
-        }
+        super::second_handle::take_layer_hits(archives, loaded.layer_hits);
         report.extend(loaded.report);
         (loaded.sounds, loaded.announcer, loaded.class_announcer)
     }
@@ -110,18 +91,6 @@ impl BanksInputs {
             no_effects: self.no_effects,
         }
     }
-}
-
-/// The same source, packs and layers [`super::sim`] opened the load's own handle on.
-#[cfg(not(target_arch = "wasm32"))]
-fn open_second_handle(options: &Options) -> Result<oag_assets::Archives> {
-    let (packs, pure_packs, _problems) = oag_source::dlc::packs_from_defaults(
-        &options.dlc,
-        &oag_source::cache::default_dlc_cache_dir(),
-    );
-    let opened =
-        oag_source::title::open_source_in(&options.source, packs, pure_packs, &options.layering())?;
-    Ok(opened.archives.memoising_reads())
 }
 
 fn read_banks(archives: &mut oag_assets::Archives, inputs: &BanksInputs) -> BanksLoaded {

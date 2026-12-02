@@ -106,6 +106,17 @@ impl Drop for Scope {
     }
 }
 
+/// The device and queue this thread's [`Scope`] uploads through, for another thread that works
+/// for the same load to open a scope of its own on. `None` with no scope open here.
+#[must_use]
+pub fn current() -> Option<(wgpu::Device, wgpu::Queue)> {
+    SINK.with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .map(|sink| (sink.device.clone(), sink.queue.clone()))
+    })
+}
+
 /// Runs `f` with this thread's [`Scope`] set aside, so a texture it decodes
 /// stays on the CPU, and puts the scope back afterwards.
 ///
