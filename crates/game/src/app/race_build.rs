@@ -123,6 +123,7 @@ impl BuildWorker {
             .stack_size(oag_thread::BIG_STACK)
             .spawn(move || {
                 guard.hold_to_thread_end();
+                let _trace = oag_assets::load_trace::join();
                 build(request, *loaded)
             })
             .ok();
@@ -276,6 +277,7 @@ fn warm(staged: Staged) -> Built {
         anim_seconds,
         build,
     } = staged;
+    oag_assets::load_trace::phase("warm up");
     let warm_start = Instant::now();
     // **Building the pipeline objects is not the same as the driver having
     // compiled them.** Several backends defer that to the first real draw, so

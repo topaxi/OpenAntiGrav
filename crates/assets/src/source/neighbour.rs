@@ -106,10 +106,13 @@ impl Archives {
             Neighbour::Before => format!("before\0{name}"),
             Neighbour::After => format!("after\0{name}"),
         };
+        let timing = crate::load_trace::EntryRead::start();
         if let Some(blob) = self.read_memo.as_mut().and_then(|memo| memo.get(&key)) {
+            timing.hit(&key, blob.len());
             return Ok(blob);
         }
         let blob = self.read_neighbour_uncached(name, which)?;
+        timing.done("neighbour", &key, blob.len());
         if let Some(memo) = self.read_memo.as_mut() {
             memo.keep_up_to(&key, &blob, crate::read_memo::MAX_NEIGHBOUR);
         }

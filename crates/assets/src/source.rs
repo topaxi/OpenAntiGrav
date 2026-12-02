@@ -788,13 +788,17 @@ impl Archives {
     /// [`Error::NoSuchEntry`] against the bulk archive when nothing has it, so
     /// the message names the archive a reader would look in first.
     pub fn read_name(&mut self, name: &str) -> Result<Vec<u8>> {
+        let timing = crate::load_trace::EntryRead::start();
         if let Some(blob) = self.read_memo.as_mut().and_then(|memo| memo.get(name)) {
+            timing.hit(name, blob.len());
             return Ok(blob);
         }
-        let blob = match self.holder_of(name) {
+        let holder = self.holder_of(name);
+        let blob = match holder {
             Some(at) => self.read_at(at, name),
             None => self.data.read_entry(name),
         }?;
+        timing.done(holder.map_or(self.data.label(), |at| self.label_at(at)), name, blob.len());
         if let Some(memo) = self.read_memo.as_mut() {
             memo.keep(name, &blob);
         }

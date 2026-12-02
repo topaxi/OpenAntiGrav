@@ -643,6 +643,7 @@ impl Scene {
             zone_equaliser,
             zone_equaliser_bars,
         } = billboards;
+        oag_assets::load_trace::phase("scene: targets and shadow maps");
         let cache_scope = mesh_render::BuildCacheScope::open();
         cache_scope.lit_by(&light);
         cache_scope.every_texture_lod_bias(disc_lod_bias);
@@ -763,6 +764,7 @@ impl Scene {
             shadow_maps,
         )?;
         crate::stages::checkpoint()?;
+        oag_assets::load_trace::phase("scene: sky, track shine, caustics");
         let sky_dome = sky_model
             .as_ref()
             .is_some_and(|model| model.label == mesh::sky_cube::ZONE_DOME_LABEL)
@@ -831,6 +833,7 @@ impl Scene {
             .caustic
             .underwater_fog
             .unwrap_or(mesh_render::TrackFog::NONE);
+        oag_assets::load_trace::phase("scene: track drawable");
         let mut track = Drawable::new_with(
             device,
             queue,
@@ -882,6 +885,7 @@ impl Scene {
         // liveries repeats the last one rather than panicking - `livery::load`
         // returns one per slot, so that is a defensive floor and not a path
         // any caller takes.
+        oag_assets::load_trace::phase("scene: craft");
         let mut ships = Vec::with_capacity(GRID_SLOTS as usize);
         // Drawn under `ship_scene` (`scene/frame.rs`): the scope's light, no Zone.
         cache_scope.craft(true);
@@ -907,6 +911,7 @@ impl Scene {
         }
         cache_scope.craft(false);
         crate::stages::checkpoint()?;
+        oag_assets::load_trace::phase("scene: collision, pads, gantry");
         let collision = collision_model
             .map(|model| {
                 Drawable::new(
@@ -1029,6 +1034,7 @@ impl Scene {
         // Other sources keep it in the mask, as a shield is one of the frame's
         // brightest things; the shell's own GE state has not been read.
         crate::stages::checkpoint()?;
+        oag_assets::load_trace::phase("scene: shields, wrecks, plumes");
         let slots = per_slot::Build {
             device,
             queue,
@@ -1083,6 +1089,7 @@ impl Scene {
         // built the same way, see `weapon_models::build_all`. A laid mine's
         // hull is opaque too, so every one takes the ordinary transparent
         // blend and protected glow mask the ships take.
+        oag_assets::load_trace::phase("scene: weapon models");
         let (rockets, mines, bombs, cannon_rounds, plasma_blast, bomb_blast) =
             weapon_models::build_all(
                 device,
@@ -1130,6 +1137,7 @@ impl Scene {
         // 64 is a stand-in size only, and only when the disc's own texture did not
         // decode; `load` has already reported that when it happens.
         crate::stages::checkpoint()?;
+        oag_assets::load_trace::phase("scene: exhaust, sparks, beams, shadow, post");
         let flare = flare.unwrap_or_else(|| FlareTexture::placeholder(64));
         let noise = noise.unwrap_or_else(|| FlareTexture::placeholder(64));
         // The ribbon's own blend where the title authors one, and the recovered

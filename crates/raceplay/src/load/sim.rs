@@ -145,6 +145,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     // actually gets mounted** is `oag_source::title::open_source`'s decision, not this
     // call site's - see [`oag_source::dlc::pure_packs`] for why a Pure source needs
     // its own list rather than reusing Pulse's.
+    oag_assets::load_trace::phase("open sources");
     let (packs, pure_packs, problems) = oag_source::dlc::packs_from_defaults(
         &options.dlc,
         &oag_source::cache::default_dlc_cache_dir(),
@@ -187,6 +188,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             log::warn!("replay: {}", ModsDiffer(differ.to_string()));
         }
     }
+    oag_assets::load_trace::phase("layers and packs");
     refuse_a_mode_without_its_data(options.mode, title, &archives)?;
     let finder = options.find_texture_packs.as_ref();
     let texture_pack = crate::texture_pack::engage(finder, title, &archives, &mut report);
@@ -195,6 +197,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     }
     report.extend(crate::loader_log::dlc_problems(problems));
 
+    oag_assets::load_trace::phase("track inputs");
     // `label`, `track_classes` and `nodes` build only what is drawn.
     let track_inputs::Inputs {
         track,
@@ -211,6 +214,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         art: foreign_art,
     } = track_inputs::resolve(options, &mut archives, title, craft_title, &mut report)?;
     seams.mark(Seam::TrackArt, &report);
+    oag_assets::load_trace::phase("craft handling");
     let read = |archives: &mut oag_assets::Archives, name: &str| -> Result<Vec<u8>> {
         archives
             .read_name(name)
@@ -288,6 +292,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             unauthored.join(", ")
         ));
     }
+    oag_assets::load_trace::phase("global tunables");
     // The engine-wide block, out of `Data\XML\HandlingStats.xml` rather than this
     // team's file - see `handling::GLOBAL_ENTRY`. Read on **every** mode now, not
     // only Zone: the speed-pad tunables live here too and every mode has pads.
@@ -330,6 +335,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     // the one mode that needs it.
     //
     // Two failures, two lines, for the reason `<Global>` above gives at length.
+    oag_assets::load_trace::phase("weapon tables");
     let weapons = assets::load_weapons(
         &mut archives,
         title,
@@ -360,6 +366,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     };
 
     stages::checkpoint()?;
+    oag_assets::load_trace::phase("roster and opponent tuning");
     // The grid's roster - see `roster::available`.
     let available = roster::available(
         craft_of(&mut craft, &mut archives),
@@ -391,6 +398,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     // builds and one that does not both leave it false, so only the request,
     // a foreign track and the file's own export decide it. `pulse_psp` below
     // reads it, and through `track_stats` the finished thrust does.
+    oag_assets::load_trace::phase("spline, cage, course");
     let vex_geometry = !options.ribbon
         && !track.starts_with("foreign:")
         && !oag_vex::vex::geometry_is_external(&track_blob);
@@ -484,6 +492,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     let pulse_psp = vex_geometry && pulse_psp::is_pulse_psp(title, &archives);
     let pulse_ps2_data =
         vex_geometry && title.looks.ps2_glow_mask.applies(archives.layout.platform);
+    oag_assets::load_trace::phase("track stats and laws");
     let track_stats = track_stats::read(
         &options.source,
         &mut archives,
@@ -515,6 +524,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         original_laws,
         &mut report,
     );
+    oag_assets::load_trace::phase("extension modules");
     let modules = crate::extensions::prepare(
         &extension_sources,
         &title.slug(),
@@ -535,6 +545,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     let race_mods =
         crate::race_mods::gather(options.find_race_mods.as_ref(), &mounted, &ran, &mut report);
     seams.mark(Seam::Flyby, &report);
+    oag_assets::load_trace::phase("assemble sim setup");
     let setup = SimSetup {
         mode: options.mode,
         eliminator_kill_target: rule.target,
