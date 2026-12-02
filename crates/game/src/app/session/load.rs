@@ -467,14 +467,6 @@ impl Session {
         options.track = shell
             .track(options.mode, &self.settings.race.track)
             .map(oag_raceplay::catalogue::Track::entry_name);
-        // The team Ship Select opens on: the grid's hulls are read for it, and for the field
-        // that follows it. A team picked afterwards only leaves some of them unread.
-        let _ = super::menus::team::apply_race_team(
-            shell.title,
-            &shell.teams,
-            &self.settings.race,
-            &mut options,
-        );
         self.read_ahead = oag_raceplay::Prefetch::start(&options);
     }
 

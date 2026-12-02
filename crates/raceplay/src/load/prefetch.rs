@@ -16,8 +16,8 @@
 //!
 //! **What it reads**: the circuit's own file, the model container beside it where the track
 //! file points outside itself, the collision container a 2048 circuit authors beside it, the
-//! baked probes and HD's sky, through the functions the load reads them with; then the grid's
-//! hulls ([`hulls`]). It does not read the team's other files, handling or weapons (a few KiB;
+//! baked probes and HD's sky, through the functions the load reads them with. It does not read
+//! the craft, the team's files, handling or weapons (a few KiB;
 //! `docs/architecture/load-time.md`, "The circuit's reads before LAUNCH").
 
 use std::cell::RefCell;
@@ -28,8 +28,6 @@ use oag_assets::read_ahead::ReadAhead;
 use oag_race::Mode;
 
 use super::Options;
-
-mod hulls;
 
 /// What a prefetch was read for. Bytes are read by name out of an archive, so this is not what
 /// makes an entry valid; it is what decides the prefetch is still about this race.
@@ -120,7 +118,7 @@ fn read_circuit(options: &Options, ahead: &Arc<ReadAhead>) {
     let _trace = oag_assets::load_trace::join_concurrent();
     oag_assets::load_trace::phase("read ahead: the circuit");
     let began = web_time::Instant::now();
-    let Some((title, archives)) = super::second_handle::open_plain_titled(options) else {
+    let Some(archives) = super::second_handle::open_plain(options) else {
         return;
     };
     let mut archives = archives.filling_read_ahead(Arc::clone(ahead));
@@ -147,9 +145,6 @@ fn read_circuit(options: &Options, ahead: &Arc<ReadAhead>) {
         && let Some(sky) = super::environment::sky_gtf_name(track)
     {
         let _ = archives.read_name(&sky);
-    }
-    if !ahead.is_stopped() {
-        hulls::read(options, title, &mut archives, ahead);
     }
     let held = ahead.stats();
     log::debug!(
