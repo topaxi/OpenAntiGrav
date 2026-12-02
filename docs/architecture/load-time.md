@@ -1103,18 +1103,18 @@ thread asking for a path in flight waits for the first decode (`OnceLock`). It i
 around the track model and the pads, which read through `stages::reader` on one source; the
 livery's reader rewrites paths, so it does not share one.
 
-**Results**, median of five interleaved (Omega and the four smaller titles three), load average
-7 to 30 (instruction counts do not move with load; RSS is `/usr/bin/time`'s peak):
+**Results**, the final build, median of five interleaved (Omega and the four smaller titles
+three), load average 7 to 55 (instruction counts do not move with load; RSS is `/usr/bin/time`'s peak):
 
 | Title | Instructions before / after | Peak RSS before / after |
 | --- | ---: | ---: |
-| HD Fury, Vineta K | 33.858 G / **27.552 G (-18.6 %)** | 1,199 / **980 MB** |
+| HD Fury, Vineta K | 33.862 G / **27.551 G (-18.6 %)** | 1,198 / **958 MB** |
 | HD PSN, Vineta K | 32.176 G / **25.881 G (-19.6 %)** | 1,178 / 942 MB |
-| Omega, Tech De Ra | 78.359 G / 78.279 G (-0.1 %) | 1,549 / 1,550 MB |
+| Omega, Tech De Ra | 78.359 G / 78.245 G (-0.1 %) | 1,550 / 1,548 MB |
 | Pulse PSP | 7.619 G / 7.546 G (-1.0 %) | 220 / 213 MB |
-| Pulse PS2 | 23.464 G / 23.451 G (-0.1 %) | 318 / 314 MB |
+| Pulse PS2 | 23.465 G / 23.437 G (-0.1 %) | 319 / 315 MB |
 | Pure | 7.435 G / 7.443 G (+0.1 %) | 237 / 236 MB |
-| 2048, Altima | 27.139 G / 27.142 G (0.0 %) | 445 / 437 MB |
+| 2048, Altima | 27.139 G / 27.115 G (-0.1 %) | 447 / 441 MB |
 
 Pure's +0.1 % is the memo copying the key bytes of waveforms its banks bind once each. The
 first version of the memo held `Arc<[i16]>`, which made `Sound::new` copy every `Vec` it was
@@ -1142,8 +1142,9 @@ whole headless load 2,045 to 1,880 ms. Nothing else moved by more than the sprea
 **Why it is safe.** Both memos answer with the decode of exactly the bytes asked for (the
 texture memo by path on one source, the waveform memo by the bytes themselves). The 1-tick
 screenshots of all seven titles compare equal pixel for pixel (`magick compare -metric AE`: 0),
-and so does a 900-tick autopilot HD frame; a 900-tick `--dump-audio` WAV of that race with
-`--no-soundtrack` (peak 0.94) is byte-identical (`cmp`). The loader report diffs in two debug
+and so do 900-tick autopilot frames of HD and Pulse PSP; a 900-tick `--dump-audio` WAV of each
+of those two races with `--no-soundtrack` (peaks 0.94 and 0.95) is byte-identical (`cmp`), Pulse
+PSP's because the waveform memo runs on every title's banks. The loader report diffs in two debug
 lines only: the read memo's counts and the scene build's `texture upload 148/1048 reused`
 becoming `475/1039` (textures shared by `Arc` dedupe at upload, as in the 2048 case above).
 `race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round`: twelve of
