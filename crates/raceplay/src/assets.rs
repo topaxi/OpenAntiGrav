@@ -8,6 +8,9 @@
 use super::*;
 
 #[cfg(feature = "view")]
+pub(super) mod sprite_memo;
+
+#[cfg(feature = "view")]
 /// The exhaust sprite's texture, named as a literal string in the executable.
 ///
 /// At `0x08a84c80`, loaded by `Texture_LoadEngineFlare`. Being a literal means the
@@ -201,16 +204,18 @@ pub(super) fn particle_effect(
         } else {
             format!(r"{dir}\Tex\{stem}.{ext}")
         };
-        let sprite = archives.read_name(&entry).ok().and_then(|blob| {
-            if ext == "gnf" {
-                psys::sprite::Sprite::from_gnf(&blob)
-            } else if ext == "gtf" {
-                psys::sprite::Sprite::from_gtf(&blob)
-            } else if ext == "pct" {
-                psys::sprite::Sprite::from_ps2(&blob)
-            } else {
-                psys::sprite::Sprite::from_gxt(&blob)
-            }
+        let sprite = sprite_memo::sprite(&entry, || {
+            archives.read_name(&entry).ok().and_then(|blob| {
+                if ext == "gnf" {
+                    psys::sprite::Sprite::from_gnf(&blob)
+                } else if ext == "gtf" {
+                    psys::sprite::Sprite::from_gtf(&blob)
+                } else if ext == "pct" {
+                    psys::sprite::Sprite::from_ps2(&blob)
+                } else {
+                    psys::sprite::Sprite::from_gxt(&blob)
+                }
+            })
         });
         match sprite {
             Some(sprite) => {
