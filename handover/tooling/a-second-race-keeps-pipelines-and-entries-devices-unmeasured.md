@@ -43,7 +43,11 @@ before the cache (the store fills as a race is left).
 - **Pure's finished tournament leg** has no EndRace flow: a press on its finished race goes
   straight to the next leg (`Session::frame`, `advance_tournament_leg`), so no fill runs
   between its legs; the leg after reads from the disc. A fill when Pure's race finishes (where
-  it waits for that press) would cover it.
+  it waits for that press) would cover it, and so would starting the next leg's circuit read-ahead
+  there (`Session::start_next_leg_read_ahead`, which Pulse's end screens start from
+  `build_endrace`; `docs/architecture/load-time.md`, "The next leg's circuit"). Reach: the
+  `take_endrace_prep` failure branch of `build_endrace` runs once per finished race on Pure.
+  Measure with a Pure tournament drive and `OAG_NO_READ_AHEAD=1` against it.
 - **The fill's cost on a frame**, if one ever runs under a drawn screen (the menus), is
   unmeasured: about 450 ms of one core on HD. Measure on the Deck with `--frame-log` on the
   menus right after a quit.
