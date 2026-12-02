@@ -1,5 +1,5 @@
 ---
-status: open
+status: measure
 titles: [hd]
 updated: 2026-12-02
 summary: "HD race launch after the ninth load round (27.6 G instructions): particle sprites decoded per effect, the pads thread's own reads, pipelines"
