@@ -323,6 +323,8 @@ impl MusicFetchWorker {
         label: &str,
     ) -> Self {
         let task = oag_thread::Task::spawn(label, move || {
+            let _trace = oag_assets::load_trace::join_concurrent();
+            oag_assets::load_trace::phase("fetch the race music");
             discs.wait_surveyed();
             let len = Audio::booted_soundtrack_len(&discs);
             let resolved = pick.resolve(&discs, Audio::playlist_len(&discs, len));

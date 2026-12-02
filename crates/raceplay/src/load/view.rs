@@ -58,6 +58,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     );
 
     seams.mark(Seam::TrackArt, &report);
+    oag_assets::load_trace::phase("foreign track art");
     let (mut drawn, mut foreign_art) = match &options.foreign_track {
         Some(path) => {
             let (model, extras) = track_art::foreign_drawn(
@@ -81,6 +82,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     let airbrake_graphics = oag_gameplay::airbrake_graphics_for(&stats);
 
     seams.mark(Seam::Cameras, &report);
+    oag_assets::load_trace::phase("cameras");
     let (chase, chase_close, internal, backward) = cameras::resolve(
         title,
         &stats,
@@ -118,6 +120,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     let store = environment::scene_store(title, &track_blob, options.ribbon);
 
     seams.mark(Seam::Looks, &report);
+    oag_assets::load_trace::phase("livery and grid");
     let looks = roster::looks(
         craft_of(&mut craft, &mut archives),
         craft_title,
@@ -140,6 +143,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     )?;
 
     seams.mark(Seam::Scene, &report);
+    oag_assets::load_trace::phase("shadow and weapon models");
     let shadows = super::shadow::assets(
         craft_of(&mut craft, &mut archives),
         slot_teams,
@@ -224,6 +228,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // Omega Collection's `track.final.rcsmodel`.** No circuit ships both (see
     // `mesh::rcs::siblings`), so the order only decides which title's
     // lookup pays a second, failing read - every other title's pays none.
+    oag_assets::load_trace::phase("track model");
     let (ps3_geometry, geometry_name) =
         if oag_vex::vex::geometry_is_external(&track_blob) && !options.ribbon {
             geometry::sibling_model(
@@ -343,6 +348,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // `graphics.boost_zoom`, honoured only where the title offers it. Chosen, not
     // measured - see `crate::zoom`.
     let borrowed_zoom = options.boost_zoom.filter(|_| title.race.borrows_zoom_ring);
+    oag_assets::load_trace::phase("circuit staging");
     // The circuit's staging, all four readers at once: its light rig, its
     // distance fog, its bloom block and the Zone stage grade laid over the
     // first two. Every one of them reports what it found and substitutes
@@ -409,6 +415,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     };
 
     stages::checkpoint()?;
+    oag_assets::load_trace::phase("sky and pad models");
     // The ribbon build draws an invented surface rather than the disc's art, so
     // it gets no sky either: the two belong to the same "show what shipped" mode.
     let sky_scene = (title, options.mode, store);
@@ -572,6 +579,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         }
     }
 
+    oag_assets::load_trace::phase("gantry and visibility");
     let (gantry, visibility, adverts, zone_equaliser) = gantry_visibility::build(
         &mut archives,
         &track,
@@ -599,6 +607,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     stages::reach(stages::Stage::TrackBuilt)?;
 
     seams.mark(Seam::CollisionModel, &report);
+    oag_assets::load_trace::phase("collision model");
     let collision_model = if options.collision {
         let soup = render_collision::build_model(
             &label,
@@ -619,6 +628,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // read off. Sparks are slot 0's today - `oag_fx::sparks` triggers off
     // the player's contacts alone - so this takes slot 0's locators rather than
     // carrying eight sets nothing reads.
+    oag_assets::load_trace::phase("effects library");
     let collision_fx = liveries[0].collision_fx.clone();
     let absorb_burst = super::absorb::absorb_burst_for(craft_title);
     let absorb_anchors = super::absorb::anchors(absorb_burst, &liveries);
@@ -709,6 +719,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     .lend(handles, &mut report);
 
     stages::checkpoint()?;
+    oag_assets::load_trace::phase("sound banks");
     let vr_fx = oag_sound::sfx::circuit_manifest(&mut archives, &track)
         .is_some_and(|manifest| manifest.vr_fx_on());
     let (mut sounds, announcer, class_announcer) = audio::banks_and_announcers(
@@ -759,6 +770,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         );
     }
 
+    oag_assets::load_trace::phase("trail, flare and wake textures");
     // The flare is a title axis too, and a second one rather than a variant of
     // the ribbon's: Pulse and Pure name a sprite texture, HD authors a
     // per-team model - craft content too. See `oag_title::flare::Flare`.
@@ -785,6 +797,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         &mut report,
     );
 
+    oag_assets::load_trace::phase("hud");
     // The plugin list is the craft's title's, and an empty one is a real
     // answer: a title whose front end is unrecovered declares no languages, so
     // the HUD draws its captions as their own `idstring` keys and says so, as
@@ -820,6 +833,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     let countdown_model = countdown::model(&hud, &mut archives, &mut report);
     let medal_models = countdown::medal_models(&hud, &mut archives, &mut report);
     stages::reach(stages::Stage::CraftsBuilt)?;
+    oag_assets::load_trace::phase("cockpit, intro and clouds");
     let circuit_fx = vex_geometry
         && title
             .looks

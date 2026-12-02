@@ -746,6 +746,113 @@ The prototype above is the cheaper half: 6 % of a race walk and 8.6 % of a bare 
 no `unsafe`, byte-identical in the one frame compared, about 150 lines in `oag-mesh`'s
 `pipeline_cache`, and it is what a later `wgpu-hal` cache would sit on top of.
 
+## Reading a load from the log
+
+A race load prints where its wall clock went, so a number in this page can be
+re-read off a launch instead of re-profiled. The helper is
+`oag_assets::load_trace` (`crates/assets/src/load_trace.rs`): the lowest crate
+that `oag-raceplay`, `oag-sound`, `oag-mesh` and `oag-game` all reach and that is
+not a simulation crate, and the one that reads an archive, so the per-entry
+line has no other home. It is a span helper and call sites, not a profiler: a
+`phase("name")` ends the thread's previous top-level stage and starts the next,
+a `span("name")` nests inside it, and a thread that works for the load
+`join()`s it (`race-load`, `race-build`, and `join_concurrent()` for
+`race-music`). With no load open every call is a thread-local read.
+
+```sh
+RUST_LOG=warn,oag=debug oag-game data/images/pulse-psp-eu.chd --no-audio --race \
+    --screenshot out.png --ticks 1                  # headless: load, then the scene build
+RUST_LOG=warn,oag=debug oag-game data/images/pulse-psp-eu.chd --no-audio --no-intro \
+    --drive 'boot; select racebox; press cross; until page=race; select launch_race;
+             press cross; until screen=picker; press cross; until screen.id=ship-select;
+             press cross; until stage=race within 4000; ticks 1; quit'   # the player's path
+```
+
+- **`debug`: one line per stage as it closes**, `load stage: <name> on <thread>:
+  <ms> ms`, plus `<n> read(s), <KiB> stored, <KiB> inflated, <ms> ms in the
+  source` for a stage that read an archive. A stage's reads are its thread's
+  totals between its start and end, so a call site names a stage and nothing
+  more. Then **one table at the end of the load**: start, took, thread, reads,
+  stored bytes, time in the source, the stage (nested stages indented), and
+  `unaccounted`.
+- **`trace` (`RUST_LOG=warn,oag_assets=trace`): one line per archive entry**,
+  `load read: <archive file> <entry>: <n> B stored, <n> B inflated, source <ms>
+  ms, decode <ms> ms, memo miss` (`no memo` for archives that keep none: the boot,
+  the front end), or `<archive file> <entry>: <n> B, memo hit`. A neighbour read
+  (`read_preceding`, `read_following`) names `entry before <name>`. "Source" is the
+  time inside the disc source's `read`, which on a CHD **includes the CHD's own
+  hunk decode**; "decode" is the rest of the call (LZSS, inflate, the layer
+  lookup). A PSP WAD entry is stored, so its decode is 0.
+- **The `reads` column counts reads of the disc source**, a directory or a manifest
+  included, not entries, and `stored` is what those reads returned (the compressed
+  bytes where an entry is compressed). A memo hit adds nothing to either.
+- **What "accounted" means.** The share of the wall clock from `begin` to
+  `finish` that some top-level stage was running for, the union of their
+  intervals, so two threads busy at once explain that moment once. Threads that
+  run beside the load (`race-music`) are listed under "concurrent" and are not
+  in it. What is left is the poll between `race-load` finishing and the frame
+  loop noticing, and the frame the build lands on.
+- **Where it begins and ends.** The menu path begins in
+  `Session::start_race_loading` and ends where `advance_race_build` takes the
+  finished scene; the `--race --screenshot` path begins before `race::load` and
+  ends once `Scene::new` and its attachments are built, on the main thread. The
+  loader report (`race::Loaded::report`) is untouched: tests and `--dry-run`
+  compare it line for line. The terminal's default filter shows none of this; the
+  log file's default (`oag=debug`) writes the stage lines and the table on every
+  race, about fifty lines (`logging.md`, "The log file").
+- **Adding a stage** is one line, `oag_assets::load_trace::phase("name")` where
+  the work starts (or a `span` bound to a variable). The drive test
+  `drive_ground_truth::load_trace` fails when `race-build` stops reporting.
+
+Pulse PSP, the player's path (`--drive` above), measured 2026-12-02 on the
+branch that added the helper (`ee8061b1d`, release build), the development desktop
+at load average 13, `--no-audio`, 790 ms wall and 99.6 % in stages:
+
+```
+race load (menus): 789.6 wall, 786.7 in stages (99.6 %)
+   start     took  thread         reads    stored       io  stage
+     0.0      4.7  main               0     0 KiB      0.0  launch: loading screen, worker spawn
+     0.2     13.3  race-load          6    18 KiB      0.6  open sources
+    13.6     60.8  race-load          1  4987 KiB     60.1  track inputs
+    74.4      0.2  race-load          1     2 KiB      0.1  craft handling
+    ...
+    77.6      8.4  race-load          8   602 KiB      8.1  assemble sim setup
+    86.1     11.4  race-load         26   254 KiB      5.3  livery and grid
+   100.9     10.2  race-load          0     0 KiB      0.0  track model
+   117.7     22.8  race-load          6   103 KiB      1.4  gantry and visibility
+   140.5     13.3  race-load         33   736 KiB     11.5  effects library
+   153.9     53.5  race-load          8  1707 KiB     40.6  sound banks
+   207.7      6.9  race-load         11   290 KiB      3.4  hud
+   214.6     14.7  race-load         10   128 KiB      1.9  cockpit, intro and clouds
+   230.5      1.1  main               0     0 KiB      0.0  race-load landed: spawn race-build
+   231.9      0.8  race-build         0     0 KiB      0.0  scene: targets and shadow maps
+   232.7     65.8  race-build         0     0 KiB      0.0  scene: sky, track shine, caustics
+   298.5    204.5  race-build         0     0 KiB      0.0  scene: track drawable
+   503.0     54.2  race-build         0     0 KiB      0.0  scene: craft
+   557.2     24.3  race-build         0     0 KiB      0.0  scene: collision, pads, gantry
+   581.5     89.9  race-build         0     0 KiB      0.0  scene: shields, wrecks, plumes
+   671.4     42.6  race-build         0     0 KiB      0.0  scene: weapon models
+   714.0      8.7  race-build         0     0 KiB      0.0  scene: exhaust, sparks, beams, shadow, post
+   722.7     55.2  race-build         0     0 KiB      0.0  scene attachments
+   777.9      4.6  race-build         0     0 KiB      0.0  race start (simulation)
+   782.8      5.5  race-build         0     0 KiB      0.0  warm up
+   789.6      0.0  main               0     0 KiB      0.0  race-build landed: arrange the race
+concurrent with the load, not counted above:
+     0.2     20.5  race-music         7  2228 KiB      3.1  fetch the race music
+unaccounted: 2.9
+```
+
+(Rows with nothing to say are dropped from the excerpt; the log has every one.)
+`race-load` is 231 ms and `race-build` 558 ms, so on this machine the scene build,
+not the disc, is the load: `scene: track drawable` alone is 204 ms. The same run
+on the headless path (`--race --screenshot`, where one thread does both and the
+race music is waited on) is 729 ms, 100 % in stages. The other titles' headless
+totals, same build and machine: Pulse PS2 1,017 ms, Pure 765 ms, HD Fury 2,293 ms
+(`track model` 714 ms of it), 2048 1,504 ms (`track model` 515 ms), Omega 3,162 ms
+(`track model` 949 ms, `sound banks` 874 ms). All are 100.0 % in stages: on the
+headless path the phases are contiguous, so that share is a property of the
+method there, and the menu path's 99.6 % is the measured one.
+
 ## Reproducing
 
 The scripts that produced every table are under the lane's scratch directory
