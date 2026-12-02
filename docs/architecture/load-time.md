@@ -952,6 +952,117 @@ totals, same build and machine: Pulse PS2 1,017 ms, Pure 765 ms, HD Fury 2,293 m
 headless path the phases are contiguous, so that share is a property of the
 method there, and the menu path's 99.6 % is the measured one.
 
+### Seventh round (2026-12-02): a Pulse PSP race launch builds fewer pipelines, 13 % fewer instructions
+
+**Question.** Cut at least 10 % of the user instructions of a Pulse PSP race launch
+(`--race --screenshot --ticks 1`, `pulse-psp-eu.chd`, `04_Track`), the screenshot unchanged
+and Pulse PS2 not worse, without touching `wgpu`, `naga` or `wgpu-hal` (the Sixth round's
+stage cache stays declined).
+
+**Method.** The frame-pointer release build of "Method", `perf stat -x, -e instructions:u`,
+the old binary and the new interleaved, five runs each for PSP and PS2 and three for the
+others, `XDG_*` on a scratch profile whose log directory is emptied before every run (a log
+directory that keeps growing adds about 8 M instructions per run, which reads as drift).
+Ranked with `perf record -e instructions:u -c 2000000 --user-callchains --call-graph fp`.
+
+**Baseline** on main at the start of the round (fbc7005f3; wall clock and peak RSS from
+`/usr/bin/time` on the frame-pointer build, load average 5 to 9):
+
+| Title (circuit) | User instructions | Wall | Peak RSS |
+| --- | ---: | ---: | ---: |
+| Pulse PSP (`04_Track`) | 10.43 G | 0.81 to 0.84 s | 268 MB |
+| Pulse PS2 | 25.97 G | 1.09 to 1.11 s | 365 MB |
+| Pure | 10.53 G | 0.83 to 0.85 s | 288 MB |
+| HD Fury (Vineta K) | 34.56 G | 2.69 to 2.76 s | 1,208 MB |
+| 2048 (Altima) | 28.48 G | 1.61 to 1.66 s | 487 MB |
+| Omega (Tech De Ra) | 78.80 G | 3.40 to 3.48 s | 1,415 MB |
+
+**Where the PSP launch went** (inclusive, of 10.43 G): creating render pipelines 48.8 %
+(`process_overrides` alone 35 %), CHD LZMA 17.6 % (about 9.6 MB of hunks, all of it read),
+the soundtrack threads 14.5 % (`music-discs` 10.5 %, `music-survey` 4 %), CHD map decode
+5.9 %, shader modules 2.9 %, `SwapConflicts::find` 2.1 %. A census of a 400-tick race found
+85 mesh pipelines created and 31 ever bound. The PS2 launch is CHD LZMA (54.8 %, of which
+the `race-music` thread's `PS2MUSIC` is most) and pipelines (18 %).
+
+**Cuts**, each measured alone against the one before (spread 2 M instructions):
+
+| Commit | PSP launch | Change |
+| --- | ---: | ---: |
+| main | 10.430 G | |
+| An overlay drawable builds only its blended pair (`mesh_render::build`, `Depth::Overlay`) | 9.76 G | -6.5 % |
+| The pipeline cache keys a stage on the overrides its entry points read (`pipeline_cache::Key`, `oag_shader_check::override_reads`) | 9.52 G | -2.4 % |
+| Foliage pipelines only when the race sorts by depth (below) | 9.058 G | -4.8 % |
+| **All three** | **9.058 G** | **-13.2 %** |
+
+1. *Overlay pairs.* An overlay (`Depth::Overlay`) draws only through `blend_pipeline`, yet
+   it built every slot of the solid set, the cutouts, the culled and unwritten variants, the
+   additive twins, the stamp and the foliage pair. It now builds the blended pair and points
+   every other slot at it: 11 of the 85 pipelines.
+2. *Override reads in the cache key.* Two pipelines that differ only in an override their
+   stages never read compile to the same code, but the cache keyed every constant. The build
+   script walks each linked shader's naga IR (each entry point and every function it calls,
+   for `Expression::Override`) and writes a table per artifact; the key keeps only the
+   constants either entry point reads. An override used at global scope or an array size
+   still pending makes the table empty, which the key reads as "every constant".
+3. *Foliage pipelines at the switch to depth.* The foliage pair (`mesh_render::Foliage`,
+   8 pipelines on a Pulse circuit: two distinct sets) is drawn only under
+   `ScenerySort::Depth`. A race that starts under another sort keeps each distinct pair as a
+   `FoliageRecipe`, one per set of pipelines, and `Session::apply_setting` builds them for
+   every race on the stack (`race::Scene::build_foliage`) when the setting changes to `depth`,
+   on the frame the menu row is changed, so in the pause menu and never on a racing frame (a
+   drive script's `config` step is the one caller that can change it with a race on screen;
+   neither the in-game benchmark nor the window layout sets the sort). A draw that asks for
+   foliage depth before its pair exists is counted (`foliage_missed` in a drive's state) and
+   warned about once, not skipped silently. **That pause-menu frame pays 116 to 135 ms** for
+   6 or 7 pairs (the count differs between runs of one walk, not explained; the circuit's
+   advert billboards, which carry a foliage pair, are the first suspect) (Pulse PSP, three runs, load 5 to 8, release build, headless `--drive` on the workstation's GPU); a race
+   started under `depth` builds them at load as before.
+
+**Pulse PS2** (5 runs each, interleaved): 25.966 G to 24.905 G (**-4.1 %**), wall 1.11 s to
+1.01 s. **Pure**: 10.53 G to 8.93 G (-15.3 %). **Omega**: 78.80 G to 78.70 G (-0.1 %).
+**HD** 34.56 G to 34.69 G (+0.4 %) and **2048** 28.48 G to 28.67 G (+0.7 %): the same 2048
+count appears with only the first cut and disappears with the second (28.481 G, base level),
+and `perf record` puts the difference in `oag-mesh` code none of the cuts touch (the PVRTC
+decode, `gxt::Texture::level_rgba`, `mip_chain`, the RCS scan), whose inlining moves when the
+crate is rebuilt. It is code layout, not work added.
+
+**Wall clock on the player's path.** `--measure-race-load 2` on Pulse PSP in an Xvfb display
+with lavapipe (software Vulkan, where a pipeline compile is far dearer than on a GPU), three
+runs each, load 9 to 13: run 2's confirm to first race frame 10,110 / 10,221 / 12,376 ms
+before, 6,967 / 6,988 / 7,347 ms after (median **-32 %**). On a real GPU the share is the
+launch's 48.8 % pipeline cost, not this.
+
+**Pixels.** The 1-tick screenshot is identical (decoded RGBA) on all six titles; the PNG's
+`iTXt` names the commit, so the files differ in those bytes only. 300-tick captures of PSP,
+PS2 and Pure under both sorts, and Platinum Rush White's fly-by of
+`scenery_sort_ground_truth` under both sorts (tinted and reversed, where `depth` and
+`original` differ by 125,606 pixels), are identical to main's. A race walked from the menus
+under `depth`, one started under `original` and switched in the pause menu, and main's
+`depth` race give the same frame 240 ticks after resuming (11,693 pixels apart from
+`original`'s). `scenery_sort_ground_truth::switching_to_depth_in_the_pause_menu_builds_the_foliage_before_a_frame_needs_it`
+fails with the `apply_setting` call removed.
+
+**Threading.** No thread was added. The foliage build runs on the main thread inside the
+menu frame; on a Steam Deck (4 cores) that frame is the one to watch, not measured there.
+
+**Dropped.**
+
+- `SwapConflicts::find` (`oag_render::pvs`) on a sorted `Vec` instead of a `BTreeMap`:
+  9.519 G to 9.589 G (+0.7 %), reverted.
+- Deduplicating foliage recipes on the constants their entry points read rather than on
+  every constant: the same 6 or 7 pairs and the same 116 to 135 ms, reverted.
+- The soundtrack threads are the first open of every other disc on the search path (its
+  PSARC index, its CHD map), not a repeat; a memo has nothing to hit within one launch.
+- Weapon model pipelines (`build_all`, about 8 unbound in a 400-tick race) are bound the
+  first time a weapon fires; building them later would be a hitch in play.
+
+**What is left** in the PSP launch at 9.06 G (inclusive): pipeline creation 41 %
+(`process_overrides` 30 %, `compile_stage` 23 %, overlapping: the declined `wgpu-hal` stage
+cache), CHD LZMA 20 % (data the race reads), the soundtrack threads 17 %. Smaller and
+unmeasured as cuts: the race disc's CHD map decoded twice (the main thread opens it by an
+absolute path, `music-survey` by a relative one, about 1 %) and 226 hunks the main thread
+decompresses more than once (about 0.7 %).
+
 ## Reproducing
 
 The scripts that produced every table are under the lane's scratch directory

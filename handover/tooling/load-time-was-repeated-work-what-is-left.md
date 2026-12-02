@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [all]
-updated: 2026-10-19
+updated: 2026-12-02
 summary: "Inflate is 42 percent of HD's load; zlib-rs gives 9 percent and was not taken; run --measure-race-load on the Deck"
 ---
 
@@ -33,6 +33,18 @@ nothing left in the profile is a loop it would pay for.
   where frame times mean nothing, and per-frame CPU was not profiled on a
   presenting GPU. The Deck's headless loads are measured (HD 15.2 to 3.5 s,
   `load-time.md`); its windowed loading screen is not.
+
+- **A Pulse PSP race launch after the Seventh round** (`load-time.md`, 9.06 G user
+  instructions): pipeline creation 41 % (the declined `wgpu-hal` stage cache), CHD LZMA
+  20 %, the soundtrack threads' first opens 17 %. Two small cuts are unmeasured: the race
+  disc's CHD map decoded twice (main thread by absolute path, `music-survey` by a relative
+  one, about 1 %) and 226 hunks decompressed more than once on the main thread (a hunk LRU,
+  about 0.7 %). Measure: `perf stat -x, -e instructions:u` on the frame-pointer build of
+  `load-time.md`'s "Method", `--race --screenshot <png> --ticks 1 --no-audio`, interleaved
+  five runs.
+- **The foliage build's pause-menu frame** (116 to 135 ms on the workstation) is not
+  measured on a Steam Deck: switch SCENERY SORT to depth in a paused race there and time
+  the frame.
 
 ## Next Steps
 

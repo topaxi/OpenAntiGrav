@@ -181,6 +181,7 @@ impl Drawable {
             plain_blend: self.plain_blend.clone(),
             stamp_pipeline: self.stamp_pipeline.clone(),
             foliage: self.foliage.clone(),
+            foliage_later: self.foliage_later.clone(),
             prepass: self.prepass.clone(),
             plain_draws: self.plain_draws.clone(),
             hidden: std::sync::Mutex::default(),

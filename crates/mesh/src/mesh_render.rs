@@ -20,7 +20,7 @@ mod uniforms;
 
 pub mod texlod;
 pub use blend::{ADDITIVE_BLEND, PlainBlend, TRANSPARENT_BLEND, TransparentPipelines};
-pub use foliage::Foliage;
+pub use foliage::{Foliage, Recipe as FoliageRecipe};
 pub use glow_mask::GlowMask;
 pub use hull_lights::{
     HULL_LIGHTS, HullLights, HullPassColour, ge_byte, ge_channel, mark_rig_vertices,
@@ -32,11 +32,13 @@ pub use stamp::Stamp;
 pub use tables::{EMISSIVES_SIZE, Emissives, NODE_ANIMS_SIZE, NodeAnims, TEX_ANIMS_SIZE, TexAnims};
 pub use texlod::{PSP_TEXLOD_BIAS, PSP_TEXLOD_SLOPE, TextureDetail};
 use uniforms::Uniforms;
+mod depth;
 mod prepass;
 mod shells;
 mod specialise;
 mod velocity;
 mod vertex_layout;
+pub use depth::Depth;
 pub use prepass::Prepass;
 pub use uniforms::{
     CraftShadow, DEPTH_FORMAT, Fog, Light, QuakeWave, SCENE_SIZE, SCENE_STRIDE, Scene, ShadowMap,
@@ -198,6 +200,9 @@ pub struct Built {
     /// `ScenerySort::Depth` - see [`foliage`]. `Some` only for a model with a draw that
     /// [`Foliage::takes_part`], which is a Pulse or Pure circuit.
     pub foliage: Option<Foliage>,
+    /// What builds [`Self::foliage`] later, where the build's scope deferred it
+    /// ([`pipeline_cache::Scope::defer_foliage`]); `None` once built or never needed.
+    pub foliage_later: Option<foliage::Recipe>,
     pub bind_group: wgpu::BindGroup,
     /// The vertex buffers: one for a model that fits the device's `max_buffer_size`,
     /// several cut by [`chunks::VertexChunks`] for one that does not.
@@ -237,41 +242,6 @@ pub struct Built {
     /// The [`Emissives`] buffer, **binding 2 of the same group 3**. Written once
     /// from the model's glow table; rewrite it to retint an entry per frame.
     pub emissive_buffer: wgpu::Buffer,
-}
-
-/// Which depth state [`build`] gives a model's pipelines.
-///
-/// The race pass clears depth to 1.0 and everything else compares `Less`, so a
-/// sky drawn at the far plane would fail the test and be invisible. Rather than
-/// place it in depth by its geometry, [`Depth::Sky`] writes nothing and
-/// compares `LessEqual`, and the race draws it after the solid circuit with its
-/// viewport's depth range pinned to 1.0 - so it passes on exactly the samples
-/// still at the clear value, the ones no solid geometry covers. See
-/// `race::Scene::draw_track`. Drawn first instead, it passes everywhere (its
-/// cube sits well short of the far plane) and every later draw covers it,
-/// which is how it was drawn until 2026-10-03 and costs a full frame of
-/// shading. Either way the sky needs no far plane large enough to contain it,
-/// which matters because its authored cube is tens of units across while a
-/// track is thousands.
-///
-/// **The one size constraint that remains: a sky's half-extent must exceed the
-/// near plane.** Taking depth out of the question does not take *clipping* out
-/// of it, and a cube centred on the eye whose faces fall inside the near plane is
-/// clipped away entirely. Pulse's shipped skies have radii of 18.4 to 61.7
-/// against a near plane of 1.0, so the margin is wide - but that is a property of
-/// the data rather than of this code, and it is why the sky is never scaled down
-/// to fit anything.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Depth {
-    /// Scene geometry: test `Less`, write depth.
-    #[default]
-    Scene,
-    /// The sky: occludes nothing and is occluded by everything.
-    Sky,
-    /// A second pass over geometry already drawn - the absorb hull overlay,
-    /// `crate::hull_overlay`: test `LessEqual` so a coplanar redraw passes,
-    /// write nothing. The original tests `EQUAL`; this is the chosen stand-in.
-    Overlay,
 }
 
 /// Builds the pipeline, geometry and texture bindings for `model`.
@@ -386,6 +356,9 @@ pub fn build_with(
         Depth::Sky => (false, wgpu::CompareFunction::LessEqual),
         Depth::Overlay => (false, wgpu::CompareFunction::LessEqual),
     };
+    // An overlay draws every list through the blended pair alone ([`Depth::Overlay`]), so
+    // that pair is all it builds; every other pipeline holds it.
+    let overlay = depth == Depth::Overlay;
 
     // Shared across every drawable an open `pipeline_cache::Scope` covers -
     // `race::Scene::new`'s whole build - rather than parsed fresh per model;
@@ -901,24 +874,6 @@ pub fn build_with(
             .iter()
             .chain(&model.alpha_tested_draws)
             .any(|draw| draw.culled);
-    let SolidSet {
-        pipeline,
-        prepass,
-        alpha_test_pipeline,
-        cutout_pipelines,
-    } = solid_set(primitive, false);
-    crate::not_exiting()?;
-    let culling = wgpu::PrimitiveState {
-        cull_mode: Some(wgpu::Face::Back),
-        ..primitive
-    };
-    let culled = per_draw_cull.then(|| solid_set(culling, false));
-    crate::not_exiting()?;
-    let unwritten = (velocity == Velocity::Gated).then(|| Unwritten {
-        base: solid_set(primitive, true),
-        culled: per_draw_cull.then(|| solid_set(culling, true)),
-    });
-    crate::not_exiting()?;
 
     // Third pipeline for `Model::transparent_draws` (list B): same shader
     // module, bind group layouts and vertex layout, blended instead of
@@ -1058,7 +1013,11 @@ pub fn build_with(
             .chain(&model.alpha_tested_draws)
             .chain(&model.transparent_draws),
     );
-    let main_reach = reach::Blended::of(in_set(false), &transparent_keys);
+    let main_reach = if overlay {
+        reach::Blended::default()
+    } else {
+        reach::Blended::of(in_set(false), &transparent_keys)
+    };
     let blend_pipeline = main_reach.alpha_over.union(every_list).pair(
         |cull| {
             make_pipeline(
@@ -1077,7 +1036,39 @@ pub fn build_with(
     // not a draw picks it.
     let blend_stand_in = || blend_pipeline[0].clone();
     crate::not_exiting()?;
-    let additive_pipeline = main_reach.additive.union(every_list).pair(
+    let SolidSet {
+        pipeline,
+        prepass,
+        alpha_test_pipeline,
+        cutout_pipelines,
+    } = if overlay {
+        SolidSet {
+            pipeline: blend_stand_in(),
+            prepass: None,
+            alpha_test_pipeline: blend_stand_in(),
+            cutout_pipelines: cutout::pipelines(&model.alpha_tested_draws, |_, _| blend_stand_in()),
+        }
+    } else {
+        solid_set(primitive, false)
+    };
+    crate::not_exiting()?;
+    let culling = wgpu::PrimitiveState {
+        cull_mode: Some(wgpu::Face::Back),
+        ..primitive
+    };
+    let culled = (per_draw_cull && !overlay).then(|| solid_set(culling, false));
+    crate::not_exiting()?;
+    let unwritten = (velocity == Velocity::Gated && !overlay).then(|| Unwritten {
+        base: solid_set(primitive, true),
+        culled: per_draw_cull.then(|| solid_set(culling, true)),
+    });
+    crate::not_exiting()?;
+    let additive_reach = if overlay {
+        reach::Twins::default()
+    } else {
+        main_reach.additive.union(every_list)
+    };
+    let additive_pipeline = additive_reach.pair(
         |cull| {
             make_pipeline(
                 if cull {
@@ -1214,8 +1205,8 @@ pub fn build_with(
         _ => None,
     };
 
-    let stamp_pipeline =
-        (glow.stamps_blended() && !model.transparent_draws.is_empty()).then(|| {
+    let stamp_pipeline = (glow.stamps_blended() && !model.transparent_draws.is_empty() && !overlay)
+        .then(|| {
             stamp::pipelines(&stamp::Shared {
                 device,
                 shader,
@@ -1230,10 +1221,12 @@ pub fn build_with(
             })
         });
 
-    let foliage = (blend_entry == "fs_main_blend"
-        && model.transparent_draws.iter().any(Foliage::takes_part))
-    .then(|| {
-        foliage::pipelines(&foliage::Shared {
+    // Built now unless the open scope leaves it for later ([`Built::foliage_later`]).
+    let (foliage, foliage_later) = if blend_entry == "fs_main_blend"
+        && !overlay
+        && model.transparent_draws.iter().any(Foliage::takes_part)
+    {
+        let shared = foliage::Shared {
             device,
             shader,
             layout: &pipeline_layout,
@@ -1245,8 +1238,20 @@ pub fn build_with(
             write_mask: glow.blend_writes(),
             velocity_target: velocity_target.clone(),
             depth_compare,
-        })
-    });
+        };
+        if pipeline_cache::scope_defers_foliage() {
+            (
+                None,
+                Some(pipeline_cache::deferred_foliage(foliage::Recipe::of(
+                    &shared, texcoords,
+                ))),
+            )
+        } else {
+            (Some(foliage::pipelines(&shared)), None)
+        }
+    } else {
+        (None, None)
+    };
 
     let geometry = Geometry::new(device, model, device.limits().max_buffer_size)?;
     if !geometry.is_whole() {
@@ -1476,6 +1481,7 @@ pub fn build_with(
         plain_blend,
         stamp_pipeline,
         foliage,
+        foliage_later,
         bind_group,
         geometry,
         index_buffer,

@@ -45,6 +45,35 @@ impl Scene {
         self.build_cache
     }
 
+    /// Compiles every foliage pair the build left as a recipe and returns how many it built:
+    /// the race started under a sort other than `ScenerySort::Depth`, and the player has
+    /// switched to it. **Call it where the switch is made**, while a menu is up
+    /// (`oag-game`'s `apply_setting`), so no racing frame pays the compile; a draw that asks
+    /// for foliage depth before it is counted ([`Self::foliage_state`]) and drawn without it.
+    pub fn build_foliage(&self, device: &wgpu::Device) -> usize {
+        let mut built = 0;
+        for recipe in self.foliage_recipes.iter().filter(|r| r.get().is_none()) {
+            recipe.build(device);
+            built += 1;
+        }
+        built
+    }
+
+    /// `(foliage pairs still recipes, draws that wanted one before it was built)`.
+    #[must_use]
+    pub fn foliage_state(&self) -> (usize, u32) {
+        (
+            self.foliage_recipes
+                .iter()
+                .filter(|recipe| recipe.get().is_none())
+                .count(),
+            self.foliage_recipes
+                .iter()
+                .map(oag_mesh::mesh_render::FoliageRecipe::missed)
+                .sum(),
+        )
+    }
+
     /// `(distinct pipelines carrying the title's every-texture LOD bias, all distinct)`.
     #[must_use]
     pub fn lod_biased_pipelines(&self) -> (usize, usize) {

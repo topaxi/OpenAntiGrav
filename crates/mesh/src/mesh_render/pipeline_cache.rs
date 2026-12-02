@@ -59,12 +59,38 @@ struct Key {
 }
 
 impl Key {
-    fn constants_of(constants: &[(&'static str, f64)]) -> Vec<(&'static str, u64)> {
+    /// `constants` less those neither entry point reads: two pipelines that differ only
+    /// there compile to the same code, so they share one. The vertex stage is counted
+    /// although `build` hands it no constants, so a stage that gains some stays keyed.
+    fn constants_of(
+        constants: &[(&'static str, f64)],
+        vertex_entry: &str,
+        fragment_entry: &str,
+    ) -> Vec<(&'static str, u64)> {
         constants
             .iter()
+            .filter(|(name, _)| read_by(vertex_entry, name) || read_by(fragment_entry, name))
             .map(|(name, value)| (*name, value.to_bits()))
             .collect()
     }
+}
+
+/// Entry point and the overrides it reads, per variant of `mesh.wesl`, traced at build time
+/// by `oag_shader_check::override_reads`; an empty table traces nothing.
+const OVERRIDE_READS: [&[(&str, &[&str])]; 2] = [
+    include!(concat!(env!("OUT_DIR"), "/mesh_override_reads.rs")),
+    include!(concat!(env!("OUT_DIR"), "/mesh_bindless_override_reads.rs")),
+];
+
+/// Whether `entry` may read the override `name` in either variant: `true` for an entry
+/// point or a variant the table does not list.
+fn read_by(entry: &str, name: &str) -> bool {
+    OVERRIDE_READS.iter().any(|table| {
+        table
+            .iter()
+            .find(|(listed, _)| *listed == entry)
+            .is_none_or(|(_, reads)| reads.contains(&name))
+    })
 }
 
 #[derive(Default)]
@@ -93,6 +119,10 @@ struct Cache {
     simplified_lighting: bool,
     /// [`Scope::craft`]'s state.
     craft: bool,
+    /// [`Scope::defer_foliage`]'s choice.
+    defer_foliage: bool,
+    /// One recipe per distinct foliage pair the scope deferred - see [`deferred_foliage`].
+    foliage: Vec<super::foliage::Recipe>,
     /// [`Scope::zone_stage_light`]'s choice.
     zone_stage_light: bool,
     /// [`Scope::every_texture_lod_bias`]'s levels.
@@ -193,20 +223,25 @@ impl Scope {
         });
     }
 
-    /// `(distinct pipelines built with the scope's bias, all distinct pipelines)` so far.
+    /// `(distinct pipelines built with the scope's bias, distinct pipelines whose stages read
+    /// it)` so far. A pipeline whose stages never sample with the bias has it left out of its
+    /// key ([`Key::constants_of`]) and is in neither count.
     #[must_use]
     pub fn lod_biased_pipeline_counts(&self) -> (usize, usize) {
+        const BIAS: &str = "effect_lod_bias";
         with_open_cache(|cache| {
-            let biased = cache
+            let readers = cache
                 .pipelines
                 .keys()
-                .filter(|key| {
-                    key.constants
-                        .iter()
-                        .any(|(name, _)| *name == "effect_lod_bias")
-                })
-                .count();
-            (biased, cache.pipelines.len())
+                .filter(|key| read_by(key.vertex_entry, BIAS) || read_by(key.fragment_entry, BIAS));
+            let (mut biased, mut all) = (0, 0);
+            for key in readers {
+                all += 1;
+                if key.constants.iter().any(|(name, _)| *name == BIAS) {
+                    biased += 1;
+                }
+            }
+            (biased, all)
         })
     }
 
@@ -240,6 +275,24 @@ impl Scope {
                 cache.craft = on;
             }
         });
+    }
+
+    /// Every model built while `on` keeps its foliage pair as a recipe rather than compiling
+    /// it (`super::Built::foliage_later`): a race that does not start under
+    /// `ScenerySort::Depth` builds the pair only if the player switches to it.
+    pub fn defer_foliage(&self, on: bool) {
+        CACHE.with(|cell| {
+            if let Some(cache) = cell.borrow_mut().as_mut() {
+                cache.defer_foliage = on;
+            }
+        });
+    }
+
+    /// The distinct foliage pairs [`Self::defer_foliage`] left as recipes, for the scene to
+    /// build when it is asked for.
+    #[must_use]
+    pub fn deferred_foliage(&self) -> Vec<super::foliage::Recipe> {
+        with_open_cache(|cache| cache.foliage.clone())
     }
 
     /// Pins the override `name` to `0.0` on every pipeline this scope builds.
@@ -383,6 +436,34 @@ pub(crate) fn scope_craft() -> bool {
     CACHE.with(|cell| cell.borrow().as_ref().is_some_and(|cache| cache.craft))
 }
 
+/// Whether the open scope asked for [`Scope::defer_foliage`]; `false` with no scope open.
+pub(crate) fn scope_defers_foliage() -> bool {
+    CACHE.with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .is_some_and(|cache| cache.defer_foliage)
+    })
+}
+
+/// The open scope's recipe for the same pipelines as `recipe`, or `recipe` itself, kept, if it
+/// is the first: every model whose pair would be one set of pipelines shares one build.
+pub(crate) fn deferred_foliage(recipe: super::foliage::Recipe) -> super::foliage::Recipe {
+    CACHE.with(|cell| match cell.borrow_mut().as_mut() {
+        None => recipe,
+        Some(cache) => {
+            if let Some(kept) = cache
+                .foliage
+                .iter()
+                .find(|kept| kept.same_pipelines(&recipe))
+            {
+                return kept.clone();
+            }
+            cache.foliage.push(recipe.clone());
+            recipe
+        }
+    })
+}
+
 /// Whether the open scope asked for [`Scope::zone_stage_light`]; `false` with no scope open.
 pub(crate) fn scope_zone_stage_light() -> bool {
     CACHE.with(|cell| {
@@ -480,7 +561,7 @@ pub(crate) fn cached_pipeline(
                 primitive,
                 depth_stencil,
                 multisample,
-                constants: Key::constants_of(constants),
+                constants: Key::constants_of(constants, vertex_entry, fragment_entry),
             };
             cache.pipeline_calls += 1;
             if let Some(pipeline) = cache.pipelines.get(&key) {

@@ -10,6 +10,9 @@
 //! alpha-over blend against that depth with `LessEqual` and no write, so a
 //! texel is shown only where nothing nearer is solid.
 
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, OnceLock};
+
 use super::{pipeline_cache, velocity_targets};
 
 /// What [`pipelines`] shares with the pipelines [`super::build`] has already
@@ -53,6 +56,111 @@ impl Foliage {
         draw.depth_point.is_some()
             && draw.blend_state.is_none()
             && matches!(draw.blend, Some(oag_vex::vex::BlendClass::AlphaOver) | None)
+    }
+}
+
+/// What [`pipelines`] reads, owned, for a build that leaves the pair until it is asked for:
+/// a race that starts under `ScenerySort::Original` builds it when the player switches to
+/// `Depth`, from a menu (`oag_raceplay`'s `Scene::build_foliage`).
+///
+/// The pair it builds is the one the race build would have made: the same module, layout,
+/// constants (the open scope's included) and states. A clone shares the built pair, and the
+/// build scope hands one recipe to every model whose pair would be the same pipelines
+/// (`pipeline_cache::deferred_foliage`), so a scene compiles each distinct pair once.
+#[derive(Debug, Clone)]
+pub struct Recipe {
+    shader: wgpu::ShaderModule,
+    layout: wgpu::PipelineLayout,
+    texcoords: super::Texcoords,
+    constants: Vec<(&'static str, f64)>,
+    format: wgpu::TextureFormat,
+    multisample: wgpu::MultisampleState,
+    blend: wgpu::BlendState,
+    write_mask: wgpu::ColorWrites,
+    velocity_target: Option<Option<wgpu::ColorTargetState>>,
+    depth_compare: wgpu::CompareFunction,
+    built: Arc<OnceLock<Foliage>>,
+    missed: Arc<AtomicU32>,
+}
+
+impl Recipe {
+    /// Keeps what `shared` holds; `texcoords` is what its vertex buffers were made from.
+    pub(super) fn of(shared: &Shared<'_>, texcoords: super::Texcoords) -> Self {
+        Self {
+            shader: shared.shader.clone(),
+            layout: shared.layout.clone(),
+            texcoords,
+            constants: shared.constants.to_vec(),
+            format: shared.format,
+            multisample: shared.multisample,
+            blend: shared.blend,
+            write_mask: shared.write_mask,
+            velocity_target: shared.velocity_target.clone(),
+            depth_compare: shared.depth_compare,
+            built: Arc::default(),
+            missed: Arc::default(),
+        }
+    }
+
+    /// Whether `self` and `other` build the same four pipelines.
+    pub(super) fn same_pipelines(&self, other: &Self) -> bool {
+        let bits = |constants: &[(&'static str, f64)]| {
+            constants
+                .iter()
+                .map(|(name, value)| (*name, value.to_bits()))
+                .collect::<Vec<_>>()
+        };
+        self.shader == other.shader
+            && self.layout == other.layout
+            && self.texcoords == other.texcoords
+            && bits(&self.constants) == bits(&other.constants)
+            && self.format == other.format
+            && self.multisample == other.multisample
+            && self.blend == other.blend
+            && self.write_mask == other.write_mask
+            && self.velocity_target == other.velocity_target
+            && self.depth_compare == other.depth_compare
+    }
+
+    /// The four pipelines, compiled now unless they already are.
+    pub fn build(&self, device: &wgpu::Device) -> &Foliage {
+        self.built.get_or_init(|| {
+            let streamed = super::vertex_layout::streamed_attributes();
+            let vertex_buffers = super::vertex_layout::buffers(self.texcoords, &streamed);
+            pipelines(&Shared {
+                device,
+                shader: &self.shader,
+                layout: &self.layout,
+                vertex_buffers: &vertex_buffers,
+                constants: &self.constants,
+                format: self.format,
+                multisample: self.multisample,
+                blend: self.blend,
+                write_mask: self.write_mask,
+                velocity_target: self.velocity_target.clone(),
+                depth_compare: self.depth_compare,
+            })
+        })
+    }
+
+    /// The pair, once [`Self::build`] made it.
+    #[must_use]
+    pub fn get(&self) -> Option<&Foliage> {
+        self.built.get()
+    }
+
+    /// Counts a draw that wanted the pair before it was built (it draws the list without
+    /// it); says so the first time.
+    pub fn miss(&self, label: &str) {
+        if self.missed.fetch_add(1, Ordering::Relaxed) == 0 {
+            log::warn!("{label}: foliage depth asked for before its pipelines were built");
+        }
+    }
+
+    /// How many draws [`Self::miss`] counted.
+    #[must_use]
+    pub fn missed(&self) -> u32 {
+        self.missed.load(Ordering::Relaxed)
     }
 }
 
