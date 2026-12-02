@@ -245,8 +245,7 @@ pub(super) fn menu_page(
         teams,
         race_setup,
         strings,
-        &settings.race.team,
-        oag_race::Mode::from_name(&settings.race.mode).unwrap_or_default(),
+        &settings.race,
     );
     query_sources::supply(&mut model, title, tracks, teams, settings, strings);
     model.supply(

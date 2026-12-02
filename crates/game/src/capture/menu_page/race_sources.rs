@@ -15,9 +15,12 @@ pub(super) fn supply(
     teams: &[oag_raceplay::catalogue::Team],
     race_setup: &crate::boot::RaceSetup,
     strings: &oag_ui::language::StringTable,
-    team: &str,
-    mode: oag_race::Mode,
+    race: &crate::settings::Race,
 ) {
+    let (team, mode) = (
+        race.team.as_str(),
+        oag_race::Mode::from_name(&race.mode).unwrap_or_default(),
+    );
     model.supply(
         oag_ui::menu::ValueSource::Tracks,
         &tracks
@@ -121,16 +124,12 @@ mod tests {
             mode_data_held: Vec::new(),
         };
         let mut model = oag_ui::menu::Menu::new(definition);
-        supply(
-            &mut model,
-            title,
-            &[],
-            &[],
-            &setup,
-            &strings,
-            "Assegai",
-            mode,
-        );
+        let race = crate::settings::Race {
+            team: "Assegai".to_string(),
+            mode: mode.name().to_string(),
+            ..crate::settings::Race::default()
+        };
+        supply(&mut model, title, &[], &[], &setup, &strings, &race);
         model.open("race");
         model
     }
