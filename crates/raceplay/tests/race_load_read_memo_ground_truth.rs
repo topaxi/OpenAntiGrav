@@ -72,7 +72,7 @@ fn a_second_race_load_reads_what_the_first_decoded_from_the_kept_entries() {
         0,
         "and copies none of it on its own path"
     );
-    let filled = oag_assets::kept_reads::fill();
+    let filled = oag_assets::kept_reads::fill(|| false);
     let kept = oag_assets::kept_reads::stats();
     assert!(
         filled == named && kept.entries == named,
