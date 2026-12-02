@@ -24,6 +24,16 @@ pub(crate) struct Planned {
 }
 
 impl Session {
+    /// The race pipelines this device keeps across races, where a race scene keeps any: not on
+    /// the web (`crate::app::race_cache`).
+    fn race_pipelines(&self) -> Option<crate::app::race_cache::RacePipelines> {
+        if cfg!(target_arch = "wasm32") {
+            None
+        } else {
+            Some(self.gpu.race_pipelines.clone())
+        }
+    }
+
     /// Writes the card picture a player changed on the chooser to settings.
     pub(crate) fn keep_launcher_choice(&mut self) {
         let Stage::Launcher(stage) = self.stack.top_mut() else {
@@ -679,6 +689,7 @@ impl Session {
         oag_assets::load_trace::live::set(
             self.settings.graphics.perf_overlay == oag_present::perf::Overlay::Dev,
         );
+        crate::app::race_cache::before_load(self.race_pipelines().as_ref());
         oag_assets::load_trace::begin("race load (menus)");
         let _trace = oag_assets::load_trace::join();
         oag_assets::load_trace::phase("launch: loading screen, worker spawn");
@@ -920,6 +931,8 @@ impl Session {
                         .and_then(|options| options.track.clone()),
                     pvs_culling,
                     anim_seconds: self.anim_seconds,
+                    pipelines: (!cfg!(target_arch = "wasm32"))
+                        .then(|| self.gpu.race_pipelines.clone()),
                 };
                 stage.build = Some(crate::app::race_build::BuildWorker::spawn(request, loaded));
             }

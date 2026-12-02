@@ -78,6 +78,17 @@ impl BlobSource {
         }
     }
 
+    /// Whether this is an entry of a compressed disc image (a CHD), whose every read decodes
+    /// hunks.
+    pub(crate) fn compressed_image(&self) -> bool {
+        match self {
+            Self::File { .. } | Self::Sparse { .. } => false,
+            Self::Disc { disc, .. } => disc
+                .lock()
+                .is_ok_and(|image| image.container() == oag_disc::image::Container::Chd),
+        }
+    }
+
     pub(crate) fn read(&mut self, offset: u64, len: u64) -> Result<Vec<u8>> {
         let at = web_time::Instant::now();
         let read = self.read_range(offset, len);

@@ -249,7 +249,7 @@ fn dev_adds_a_line_for_whichever_of_scene_memory_and_video_it_is_given() {
         60,
         None,
         None,
-        Some(64 * 1024 * 1024),
+        Some(Memory::resident(64 * 1024 * 1024)),
         None,
         GpuCost::default(),
         CpuCost::default(),
@@ -262,6 +262,47 @@ fn dev_adds_a_line_for_whichever_of_scene_memory_and_video_it_is_given() {
             .iter()
             .any(|d| matches!(d, Draw::Text { text, .. } if text == "MEM 64.0 MB"))
     );
+    assert!(
+        !with_memory
+            .iter()
+            .any(|d| matches!(d, Draw::Text { text, .. } if text.starts_with("CACHE"))),
+        "no caches given, no cache line"
+    );
+
+    let mib = 1024 * 1024;
+    let with_caches = draw_list(
+        &meter,
+        Overlay::Dev,
+        60,
+        None,
+        None,
+        Some(Memory {
+            resident: 64 * mib,
+            caches: Some(Caches {
+                kept: 140 * mib + mib / 2,
+                budget: 512 * mib,
+                pipelines: 91,
+                memo: 52 * mib,
+                ahead: 0,
+            }),
+        }),
+        None,
+        GpuCost::default(),
+        CpuCost::default(),
+        None,
+        None,
+        480.0,
+    );
+    let texts: Vec<&str> = with_caches
+        .iter()
+        .filter_map(|d| match d {
+            Draw::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    for line in ["CACHE 140.5/512 MB  91 PIPES", "MEMO 52.0 MB  AHEAD 0.0 MB"] {
+        assert!(texts.contains(&line), "{line} in {texts:?}");
+    }
 
     let with_video = draw_list(
         &meter,
@@ -289,7 +330,7 @@ fn dev_adds_a_line_for_whichever_of_scene_memory_and_video_it_is_given() {
         60,
         Some(scene),
         Some("ffmpeg"),
-        Some(64 * 1024 * 1024),
+        Some(Memory::resident(64 * 1024 * 1024)),
         Some(RenderSize {
             extent: (1440, 816),
             allocation: (1440, 816),
@@ -464,7 +505,16 @@ fn nothing_is_drawn_outside_the_panel() {
             60,
             Some(scene),
             Some("ffmpeg"),
-            Some(64 * 1024 * 1024),
+            Some(Memory {
+                resident: 64 * 1024 * 1024 * 1024,
+                caches: Some(Caches {
+                    kept: 511 * 1024 * 1024,
+                    budget: 512 * 1024 * 1024,
+                    pipelines: 512,
+                    memo: 64 * 1024 * 1024,
+                    ahead: 48 * 1024 * 1024,
+                }),
+            }),
             // The longest form of the row, which is the one that has to fit:
             // a sub-extent names both sizes and the percentage between them.
             Some(RenderSize {

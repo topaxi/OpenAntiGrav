@@ -15,6 +15,16 @@
 //! read twice than to pin for the rest of the load.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// The bytes every live memo holds, for the dev overlay's memory line ([`held_bytes`]).
+static HELD: AtomicUsize = AtomicUsize::new(0);
+
+/// What every memo alive in the process holds now, the entries handed over apart included.
+#[must_use]
+pub fn held_bytes() -> usize {
+    HELD.load(Ordering::Relaxed)
+}
 
 /// The largest entry kept. The largest `.rcsmaterial` read by the HD Vineta
 /// K, 2048 Altima and Omega default race loads is 0.6 MB; nothing wider was
@@ -60,7 +70,10 @@ impl ReadMemo {
     pub fn keep_taken(&mut self, name: &str, blob: &[u8]) {
         self.keep(name, blob);
         if blob.len() > MAX_ENTRY && blob.len() <= crate::read_ahead::KEEP_ENTRY {
-            self.ahead.insert(name.to_string(), blob.to_vec());
+            HELD.fetch_add(blob.len(), Ordering::Relaxed);
+            if let Some(old) = self.ahead.insert(name.to_string(), blob.to_vec()) {
+                HELD.fetch_sub(old.len(), Ordering::Relaxed);
+            }
         }
     }
 
@@ -75,7 +88,11 @@ impl ReadMemo {
             return;
         }
         self.bytes += blob.len();
-        self.entries.insert(name.to_string(), blob.to_vec());
+        HELD.fetch_add(blob.len(), Ordering::Relaxed);
+        if let Some(old) = self.entries.insert(name.to_string(), blob.to_vec()) {
+            self.bytes -= old.len();
+            HELD.fetch_sub(old.len(), Ordering::Relaxed);
+        }
     }
 
     /// One line for a load report.
@@ -88,6 +105,13 @@ impl ReadMemo {
             self.entries.len(),
             self.bytes / 1024
         )
+    }
+}
+
+impl Drop for ReadMemo {
+    fn drop(&mut self) {
+        let ahead: usize = self.ahead.values().map(Vec::len).sum();
+        HELD.fetch_sub(self.bytes + ahead, Ordering::Relaxed);
     }
 }
 

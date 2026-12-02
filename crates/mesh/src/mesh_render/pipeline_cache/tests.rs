@@ -502,3 +502,80 @@ fn a_build_ends_between_pipeline_sets_once_the_process_is_exiting() {
     .expect_err("a build in a process that is exiting ends early");
     assert!(error.to_string().contains("exiting"), "{error:#}");
 }
+
+/// One scene's build inside a [`Kept::build`], with its scope pinned to a Zone race or not.
+fn kept_scene(
+    kept: &mut Kept,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    model: &Model,
+    zone: bool,
+) -> (u32, u32, usize) {
+    kept.build(|| {
+        let scope = Scope::open();
+        scope.zoned(zone);
+        build_once(device, queue, model);
+        scope.pipeline_counts()
+    })
+}
+
+/// A scope opened inside a kept build starts from the kept pipelines, compiles none of them
+/// again, and hands them back when it drops (the race scenes across races).
+#[test]
+fn a_scope_inside_a_kept_build_reuses_the_last_scenes_pipelines() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let model = triangle_model();
+    let mut kept = Kept::default();
+
+    let (_, _, first_built) = kept_scene(&mut kept, &device, &queue, &model, false);
+    assert!(first_built > 0, "the first scene compiles");
+    assert_eq!(
+        kept.pipelines(),
+        first_built,
+        "and hands its pipelines back"
+    );
+    let (calls, hits, second_built) = kept_scene(&mut kept, &device, &queue, &model, false);
+    assert_eq!(second_built, 0, "the second scene compiles nothing");
+    assert_eq!(calls, hits, "every ask is answered from the kept cache");
+    assert!(
+        super::CACHE.with(|cell| cell.borrow().is_none()),
+        "no scope stays open between scenes"
+    );
+}
+
+/// `trim` keeps the latest build's pipelines first, and with `latest_only` nothing else.
+#[test]
+fn trimming_a_kept_cache_drops_the_least_recently_asked_for_pipelines() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let model = triangle_model();
+    let mut kept = Kept::default();
+    let (_, _, zoned) = kept_scene(&mut kept, &device, &queue, &model, true);
+    let (_, _, plain) = kept_scene(&mut kept, &device, &queue, &model, false);
+    assert!(
+        plain > 0,
+        "the second scene's constants make pipelines of its own"
+    );
+    assert_eq!(kept.pipelines(), zoned + plain);
+
+    let mut capped = std::mem::take(&mut kept);
+    capped.trim(plain, false);
+    assert_eq!(capped.pipelines(), plain, "the cap drops the older scene's");
+    let (_, _, again) = kept_scene(&mut capped, &device, &queue, &model, false);
+    assert_eq!(again, 0, "and keeps the latest scene's");
+
+    let (_, _, _) = kept_scene(&mut capped, &device, &queue, &model, true);
+    capped.trim(usize::MAX, true);
+    assert_eq!(
+        capped.pipelines(),
+        zoned,
+        "latest_only keeps what the last build asked for"
+    );
+    capped.trim(0, false);
+    assert_eq!(capped.pipelines(), 0);
+}

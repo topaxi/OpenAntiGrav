@@ -31,6 +31,7 @@ pub mod archive;
 mod blob_source;
 pub mod container;
 pub mod dlc;
+pub mod kept_reads;
 pub mod layers;
 pub mod load_trace;
 pub mod psarc;

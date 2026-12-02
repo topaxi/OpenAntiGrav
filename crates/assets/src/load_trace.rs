@@ -502,6 +502,15 @@ impl EntryRead {
     }
 
     /// A read the read-ahead store answered, which the disc never saw.
+    pub(crate) fn kept(self, archive: &str, name: &str, bytes: usize) {
+        if self.on() {
+            log::trace!(
+                "load read: {} {name}: {bytes} B, kept from an earlier load",
+                file_name(archive)
+            );
+        }
+    }
+
     pub(crate) fn ahead(self, archive: &str, name: &str, bytes: usize) {
         if self.on() {
             log::trace!(
