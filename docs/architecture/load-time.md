@@ -1269,7 +1269,7 @@ twelve `clean lap ... laps 4 respawns 0`, as on main. No simulation crate change
 rings texture is read four times); the `race-pads` thread 9 % (its own material reads on a handle
 with no shared memo); the race music's MP3 decode 10 % on its own thread.
 
-### Tenth round (2026-12-02): a particle sprite decodes once per load, HD Fury launch 6.3 % fewer instructions
+### Eleventh round (2026-12-02): a particle sprite decodes once per load, HD Fury launch 6.3 % fewer instructions
 
 **Question.** At least 5 % fewer user instructions for an HD Fury Vineta K launch
 (`--race --screenshot --ticks 1`) from decoding each particle sprite once per load
