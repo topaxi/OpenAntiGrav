@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   The Eliminator field strip: a vertical bar down the left of the HUD with one marker per craft
-  at its place round the lap, leaders at the top, the player's marker larger and red. It is
+  at its place round the lap, the lap's end at the top, the player's marker larger and red. It is
   HD/Fury's race line (`Hud_UpdateRaceLine`) stood on its end, in the names `oag_hud::race_line`
   reads, for a title whose Eliminator is played by FURY's rules. Pulse and Pure author no such
   widgets; this project's layout, in the dialect the HUD reader parses, authored in the PSP's

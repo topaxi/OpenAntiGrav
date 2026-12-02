@@ -523,6 +523,7 @@ OAG_EDITOR_MODE_TIME_TRIAL = { text = "TIME TRIAL", human = false }
 OAG_EDITOR_MODE_SPEED_LAP = { text = "SPEED LAP", human = false }
 OAG_EDITOR_MODE_ZONE = { text = "ZONE", human = false }
 OAG_EDITOR_MODE_ELIMINATOR = { text = "ELIMINATOR", human = false }
+OAG_EDITOR_MODE_ELIMINATOR_FURY = { text = "ELIMINATOR FURY", human = false }
 OAG_EDITOR_MODE_HEAD_TO_HEAD = { text = "HEAD TO HEAD", human = false }
 OAG_EDITOR_AI_ORIGINAL = { text = "ORIGINAL", human = false }
 OAG_EDITOR_AI_OURS = { text = "OURS", human = false }
