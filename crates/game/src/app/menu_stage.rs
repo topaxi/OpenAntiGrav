@@ -374,6 +374,7 @@ impl MenuStage {
             reason = "a tick is milliseconds; f32 holds it exactly"
         )]
         if let Some(Screen::Campaign(campaign)) = screen.as_deref_mut() {
+            campaign.set_draw_alpha(1.0);
             campaign.tick_ticker(dt as f32);
             campaign.tick_cards(dt as f32);
             if let Some(editor) = campaign.editor.as_mut() {
@@ -425,6 +426,7 @@ impl MenuStage {
             .into_iter()
             .flatten()
         {
+            picker.set_draw_alpha(1.0);
             picker.model.tick(dt);
             picker.tick_step(aspect, dt);
             picker.tick_fly_by(dt);

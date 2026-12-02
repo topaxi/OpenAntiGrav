@@ -575,3 +575,28 @@ fn the_drawn_turn_crosses_the_wrap_without_spinning_back() {
         "half a step across the wrap stays at the wrap, got {drawn}"
     );
 }
+
+/// Omega's Ship Select has HD's turn law and no depth fit: the drawn turn is still blended
+/// between the steps, and there is no framing to blend.
+#[test]
+fn the_drawn_turn_follows_omegas_law_with_no_fit() {
+    let law = oag_omega::TITLE
+        .front_end
+        .and_then(|front_end| front_end.ship_control)
+        .expect("Omega's craft control");
+    let mut player = ShipPlayer::open(None, Some(law));
+    let held = control::CraftInput {
+        right: (1.0, 0.0),
+        ..control::CraftInput::default()
+    };
+    let mut before = player;
+    for _ in 0..20 {
+        before = player;
+        player.tick(None, &held, FRAME_SECONDS);
+    }
+    let (then, now) = (before.craft().turn[1], player.craft().turn[1]);
+    assert!((now - then).abs() > 1e-4);
+    let (craft, framing) = player.between(&before, 0.5);
+    assert!(framing.is_none());
+    assert!(craft.turn[1] > then.min(now) && craft.turn[1] < then.max(now));
+}
