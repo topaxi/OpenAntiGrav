@@ -53,6 +53,13 @@ fn trim() {
 /// kernel when freed (`docs/architecture/memory.md`, "The mmap threshold").
 pub const MMAP_THRESHOLD: usize = 4 * 1024 * 1024;
 
+/// How much free memory glibc leaves at the top of a heap before it shrinks it: twice the mmap
+/// threshold, the pair glibc itself keeps while it adjusts them. Fixing the mmap threshold alone
+/// freezes this one at 128 KiB, and the heaps then shrink and regrow all through a load (HD's
+/// launch from the menus: 130,000 to 2,000,000 minor faults, 2.3 to 4.0 s from confirm to first
+/// frame; `docs/architecture/memory.md`, "The mmap threshold").
+pub const TRIM_THRESHOLD: usize = 2 * MMAP_THRESHOLD;
+
 /// What [`pin_mmap_threshold`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pin {
@@ -72,10 +79,12 @@ pub enum Pin {
 pub fn pin_mmap_threshold() -> Pin {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     {
-        let environment_set = std::env::var_os("MALLOC_MMAP_THRESHOLD_").is_some()
-            || std::env::var("GLIBC_TUNABLES")
-                .is_ok_and(|tunables| tunables.contains("glibc.malloc.mmap_threshold"));
-        let pin = set_mmap_threshold(environment_set, MMAP_THRESHOLD);
+        let tunables = std::env::var("GLIBC_TUNABLES").unwrap_or_default();
+        let mmap_set = std::env::var_os("MALLOC_MMAP_THRESHOLD_").is_some()
+            || tunables.contains("glibc.malloc.mmap_threshold");
+        let trim_set = std::env::var_os("MALLOC_TRIM_THRESHOLD_").is_some()
+            || tunables.contains("glibc.malloc.trim_threshold");
+        let pin = set_mmap_threshold(mmap_set, trim_set, MMAP_THRESHOLD, TRIM_THRESHOLD);
         match pin {
             Pin::Set(bytes) => log::debug!("glibc mmap threshold pinned at {bytes} bytes"),
             Pin::EnvironmentKept => {
@@ -91,16 +100,20 @@ pub fn pin_mmap_threshold() -> Pin {
 
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 #[allow(unsafe_code)]
-fn set_mmap_threshold(environment_set: bool, bytes: usize) -> Pin {
-    if environment_set {
+fn set_mmap_threshold(mmap_set: bool, trim_set: bool, bytes: usize, trim: usize) -> Pin {
+    if mmap_set {
         return Pin::EnvironmentKept;
     }
-    let Ok(value) = libc::c_int::try_from(bytes) else {
+    let (Ok(value), Ok(trim)) = (libc::c_int::try_from(bytes), libc::c_int::try_from(trim)) else {
         return Pin::NotGlibc;
     };
     // SAFETY: `mallopt` takes two integers, may be called from any thread at any time and
     // touches nothing the program owns; it only changes the allocator's own tuning.
-    let accepted = unsafe { libc::mallopt(libc::M_MMAP_THRESHOLD, value) };
+    let accepted = unsafe {
+        let mapped = libc::mallopt(libc::M_MMAP_THRESHOLD, value);
+        let trimmed = trim_set || libc::mallopt(libc::M_TRIM_THRESHOLD, trim) == 1;
+        i32::from(mapped == 1 && trimmed)
+    };
     if accepted == 1 {
         Pin::Set(bytes)
     } else {
@@ -124,7 +137,7 @@ mod tests {
     #[test]
     fn an_environment_threshold_is_not_overridden() {
         assert_eq!(
-            set_mmap_threshold(true, MMAP_THRESHOLD),
+            set_mmap_threshold(true, false, MMAP_THRESHOLD, TRIM_THRESHOLD),
             Pin::EnvironmentKept
         );
     }
@@ -135,7 +148,7 @@ mod tests {
     #[test]
     fn a_big_free_does_not_move_the_threshold_once_it_is_pinned() {
         assert_eq!(
-            set_mmap_threshold(false, MMAP_THRESHOLD),
+            set_mmap_threshold(false, false, MMAP_THRESHOLD, TRIM_THRESHOLD),
             Pin::Set(MMAP_THRESHOLD)
         );
         drop(black_box(vec![1_u8; 16 << 20]));
