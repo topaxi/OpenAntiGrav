@@ -303,9 +303,10 @@ pub fn engine(
     }
 
     // The launch multiplier and the doubling are the shared tail too (`craft+0x294`,
-    // `0x0884c918`; the mode is read nowhere after the branch). Live on a Zone engine
-    // 2026-10-02: GO read `34.0 * 1.4 * 2` = `95.2` coasting (grade 0) and `1.2` held
-    // (grade 1), then `1.0` after 60 frames.
+    // `0x0884c918`; the mode is read nowhere after the branch). Zone's race manager never runs
+    // the launch grader, so the multiplier is the grade-0 `normalMul` for the window whatever
+    // the thrust does (`docs/physics/launch-boost.md`, "Zone carries the multiplier but grades
+    // nothing").
     thrust = one_shot_scale(
         thrust * state.launch.multiplier * ENGINE_OUTPUT_DOUBLE,
         thrust_scale,

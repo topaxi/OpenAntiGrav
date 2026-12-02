@@ -100,3 +100,8 @@ player's way, by timing its first thrust into the perfect window; see
 | Address | Name | Confidence |
 | --- | --- | ---: |
 | `0x0890514c` | `ExhaustFlare_OnTurbo` | 85 |
+
+## Zone never reaches it
+
+`Race_UpdateLaunchGrade` is behind a flag the Zone race manager clears, so no perfect start
+fires in Zone: [zone-start.md](zone-start.md), "Zone never calls the launch grader" (confidence 85).

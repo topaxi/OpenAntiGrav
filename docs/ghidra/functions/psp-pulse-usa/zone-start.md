@@ -35,6 +35,29 @@ Caveat: the mode was patched on a Single Race grid, not a native Zone race (a fr
 restart that loads under mode 6 never finished loading). `Race_UpdateLaunchGrade` (`0x0882773c`) and
 `Ship_UpdateStartBoost` (`0x0883fdec`) read no game mode, so the grades should hold in a native race.
 
+## Zone never calls the launch grader (2026-12-02)
+
+Lane `zone-boost`. The caveat above ("the grades should hold in a native race") is **wrong**:
+`Race_UpdateLaunchGrade` (`0x0882773c`) reads no game mode, but it is not called in Zone.
+It sits behind `FUN_0882798c(race, flag)`, the shared racing update, which runs it only when
+`a1 != 0` (`0x088279a4`: `beq a1, zero, 0x088279b4`). The call sites load `a1` in the branch
+delay slot:
+
+| Call | Caller | `a1` |
+| --- | --- | --- |
+| `0x0882c5d8` | `ArcadeRace_UpdateRacing` (`0x0882c5c4`) | 1 |
+| `0x0882ce38` | `Eliminator_UpdateKillTarget` (`0x0882ce18`) | 1 |
+| `0x0882d588`, `0x0882ddec`, `0x0882ea3c`, `0x088335e4` | `FUN_0882d578`, `FUN_0882ddd8`, `FUN_0882ea28`, `FUN_08833548` | 1 (`0x0882d58c`, `0x088335e8` read; the other two not read) |
+| **`0x0882f3a0`** | **`Zone_UpdateRacing` (`0x0882f37c`)** | **0** (`0x0882f3a4: li a1, 0`) |
+
+So a Zone craft's first thrust is never graded: no grade 2, no `ExhaustFlare_OnPerfectStart`
+(the plume and `TURBO`), no `Boost start` award, and the multiplier is the grade-0
+`normalMul` for `overallDuration` whatever the thrust does. The live table above stands for
+what it measured (the grader forced on in a patched Single Race grid); a native Zone race does
+not run it. Confidence **85**: disassembly of the flag and its seven call sites, not watched in
+a native Zone race (greyed on a fresh profile). HD's counterpart:
+[`launch-grade-modes.md`](../ps3-hdfury-eu/launch-grade-modes.md).
+
 ## `0x088c3f7c` (`FUN_088c3f7c`): `TrackDefinition_ReadXml`
 
 Reads a `<Track>` element of `Data\Plugins\PI001\Definition.xml` into a definition object: `Location` to `+0x94`,

@@ -194,6 +194,24 @@ What runs:
   perfect lap and 100 for a new speedup pad
   ([zone-mode.md](../ghidra/functions/psp-pulse-usa/zone-mode.md), "Laps cleared and perfect laps").
 
+### Zone and the launch grade
+
+**A Zone race has no start boost on any title, in the sense that matters to a player: a timed
+accelerate press at GO plays no `TURBO`, arms no engine-flare plume, pays no `Boost start` and
+moves no speed.** Both originals' Zone race managers call the shared racing update with its
+grade flag cleared (Pulse `Zone_UpdateRacing` `a1 = 0`, `0x0882f3a4`; HD `SPZone_UpdateRacing`
+`r5 = 0`, `0x000765bc` and `0x0007666c`), so `Race_UpdateLaunchGrade` never runs; confidence
+**85** Pulse, **80** HD, both read statically
+([zone-start.md](../ghidra/functions/psp-pulse-usa/zone-start.md),
+[launch-grade-modes.md](../ghidra/functions/ps3-hdfury-eu/launch-grade-modes.md)); 2048 has the same
+flag with three zero call sites, tied to Zone only by position (55). What stays is the grade-0
+`normalMul` multiplier every craft's launch window opens at, which the original's Zone engine
+carries too, so a Zone craft still leaves the line at 1.4x for a second whatever its thrust does;
+it is not a boost a player triggers. Ours: `Mode::grades_launch` (`false` for Zone and
+Detonator) sets `StartBoost::graded`, and the same press on an ordinary race still grades.
+Zone Battle is not a mode of this engine's race layer, so nothing is wired for it. Test:
+`launch_boost_ground_truth::a_zone_start_has_no_perfect_start_and_an_ordinary_race_does`.
+
 ### The colour grade escalates too, on the two HD-lineage titles
 
 Wipeout HD/Fury and 2048 ship a `.effectSettings` table naming one full

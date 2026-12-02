@@ -113,16 +113,17 @@ falsifier.
   `ShipState::on_grid` falls one tick earlier than it did
   (`thrust_gated(tick + 1)`); the yaw coupling gains the same tick and its first-30-tick
   drift is `0.1027` degrees against the original's `0.102`.
-- **Zone is left at `1.0`.** Its four-corner branch reaches the same multiply in the
-  original (the shared tail, `0x0884c918`), so a Zone launch is graded too: a coasting
-  craft `normalMul`, one holding accelerate `stallMul`. That was not watched (Zone is
-  greyed on a fresh profile), and applying it makes the speed 28 ticks after GO depend on
-  whether accelerate was held (127.6 against 114.9 km/h on `16_Track`), which
-  `zone_ground_truth::zone_speed_is_automatic_and_exhaust_intensity_now_follows_it_too`
-  asserts it does not. The assertion is itself a decompile-based expectation, not a
-  measurement, so this is a finding for whoever measures Zone: the clock already starts
-  at the right tick in Zone (`ShipState::released`), and the multiply is one line in
-  `engine::engine`.
+- **Zone carries the multiplier but grades nothing.** Its four-corner branch reaches the same
+  multiply in the original (the shared tail, `0x0884c918`), so every Zone craft flies
+  `normalMul` for `overallDuration`; but Zone's race manager calls the shared racing update
+  with the grade flag cleared, so the grader never runs and a first thrust is never graded
+  stall or perfect: no perfect-start cue, plume or award, and holding accelerate through the
+  countdown flies the same as coasting. Pulse `Zone_UpdateRacing` passes `a1 = 0`, HD's
+  `SPZone_UpdateRacing` `r5 = 0` ([zone-start.md](../ghidra/functions/psp-pulse-usa/zone-start.md),
+  "Zone never calls the launch grader"; [launch-grade-modes.md](../ghidra/functions/ps3-hdfury-eu/launch-grade-modes.md)).
+  Read, not watched in a native Zone race. `oag_race::Mode::grades_launch` is `false` for Zone and
+  Detonator (Detonator's HD manager passes `0` too) and `StartBoost::graded` carries it to the
+  grader (`a_zone_start_has_no_perfect_start_and_an_ordinary_race_does`).
 
 ## A respawn does not replay the window
 
