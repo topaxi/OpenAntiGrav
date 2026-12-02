@@ -253,10 +253,6 @@ pub struct CaptureOptions {
     /// `--draw-alpha`: how far between the last two ticks the captured frame
     /// is drawn, `1.0` the tick itself. See `oag_raceplay::between_ticks`.
     pub draw_alpha: f32,
-    /// `graphics.low_latency_motion`: the captured frame at `--draw-alpha` below `1.0` shows the
-    /// local craft and chase camera past the tick, as the window draws them. The frame at `1.0`
-    /// is the tick either way, and so is every capture that sets no alpha.
-    pub extrapolate_local: bool,
     /// Force the exhaust into the state it holds this many seconds after a
     /// speed pad entry, at saturated intensity, before the frame is drawn.
     ///
@@ -1074,7 +1070,6 @@ pub fn capture(
     }
     let spectrum = spectrum::feed(options, audio, &scene);
     // The captured frame alone at `--draw-alpha`, default 1.0.
-    race.set_extrapolate_local(options.extrapolate_local);
     race.set_draw_alpha(options.draw_alpha);
     oag_gpu::perfprobe::reset();
     oag_gpu::perfprobe::mark("frame-start");

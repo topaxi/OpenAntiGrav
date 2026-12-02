@@ -537,10 +537,6 @@ impl Session {
                 stage.race.set_scenery_sort(render_profile.scenery_sort);
                 stage.race.set_trail_length(render_profile.trail_length);
                 stage.race.set_weather(render_profile.weather);
-                // And LOW LATENCY MOTION: window 2 onward share this race.
-                stage
-                    .race
-                    .set_extrapolate_local(self.settings.graphics.low_latency_motion);
                 // And the DYNAMIC HUD row, for the same reason.
                 stage
                     .race

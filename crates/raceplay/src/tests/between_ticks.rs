@@ -6,8 +6,6 @@ use crate::CannonDraw;
 use crate::between_ticks::{SNAP_DISTANCE, blend_transform, blend_view, frame_alpha};
 use oag_gameplay::PlayerInputs;
 
-mod extrapolation;
-
 fn pose(yaw_degrees: f32, at: Vec3) -> Mat4 {
     Mat4::from_rotation_translation(Quat::from_rotation_y(yaw_degrees.to_radians()), at)
 }
