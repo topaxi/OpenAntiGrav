@@ -24,18 +24,21 @@ use oag_fx::psys::streak::{Kept, StreakDraw};
 use oag_title::{Title, Trigger};
 
 /// What a player sees an effect on, and how often: the rank the sweep sorts by (lower first).
+/// 0 is a contact or a circuit's own placement, in every race and mode; 1 is what a weapon hit or
+/// a pickup leaves on a craft; 2 a weapon in flight or detonating, fired many times a race; 3 a
+/// wreck, which a race has rarely; 4 an effect no trigger plays.
 fn exposure(trigger: Trigger) -> (u8, &'static str) {
     use Trigger as T;
     match trigger {
         T::CollisionSpark | T::CollisionSparkNoDamage => (0, "a wall or ship contact"),
-        T::HitSpark | T::WeaponSpark | T::LeachHitSpark => (0, "a weapon hit on a craft"),
-        T::DamageMild | T::DamageModerate | T::DamageCritical => {
-            (0, "a struck craft's damage smoke and fire")
-        }
         T::TrailHitship | T::TrailHitshipRed => (0, "flying through an engine trail"),
         T::EngineFlare => (0, "a craft's engine flare"),
-        T::ShieldAbsorb => (0, "absorbing a pickup"),
-        T::MagstripSparks | T::MagstripZone => (1, "a craft over a magstrip"),
+        T::MagstripSparks | T::MagstripZone => (0, "a craft over a magstrip"),
+        T::HitSpark | T::WeaponSpark | T::LeachHitSpark => (1, "a weapon hit on a craft"),
+        T::DamageMild | T::DamageModerate | T::DamageCritical => {
+            (1, "a struck craft's damage smoke and fire")
+        }
+        T::ShieldAbsorb => (1, "absorbing a pickup"),
         T::WreckNode
         | T::WreckSparks
         | T::WreckExplosion
@@ -43,7 +46,7 @@ fn exposure(trigger: Trigger) -> (u8, &'static str) {
         | T::WreckDebris
         | T::WreckSmoke
         | T::WreckPlume
-        | T::DebrisFire => (1, "a craft being destroyed"),
+        | T::DebrisFire => (3, "a craft being destroyed"),
         T::RocketFlare
         | T::MissileFlare
         | T::PlasmaFlare
@@ -206,7 +209,7 @@ fn census_one(
         exempt: title.looks.particle_laws.applies(platform)
             || (title.looks.circuit_weather.applies(platform)
                 && oag_title::engine_effects::WEATHER_EFFECTS.contains(&name)),
-        tier: 3,
+        tier: 4,
         sees: "nothing: no trigger wired".to_string(),
         ..Row::default()
     };
@@ -229,7 +232,7 @@ fn census_one(
         row.tier = tier;
         row.sees = sees.to_string();
     } else if row.scenery {
-        row.tier = 2;
+        row.tier = 0;
         row.sees = "circuit scenery or weather".to_string();
     }
     // The authored classes: every Pulse PSP law kept.
