@@ -78,7 +78,8 @@ fn the_main_menu_after_a_demo_has_no_photo_mode_row() {
     assert_main_page_has_no_photo_row(&run, "pulse demo");
 }
 
-/// [`the_main_menu_after_a_demo_has_no_photo_mode_row`] on HD, started by `--demo`.
+/// [`the_main_menu_after_a_demo_has_no_photo_mode_row`] on HD, started by `--demo`. Its main
+/// page lists BENCHMARK in every frame: no race is held for it to replace.
 #[test]
 #[ignore = "needs an HD disc image in data/images/"]
 fn the_hd_main_menu_after_a_demo_has_no_photo_mode_row() {
@@ -96,6 +97,23 @@ fn the_hd_main_menu_after_a_demo_has_no_photo_mode_row() {
     );
     assert!(run.output.status.success(), "{}", run.why_not_success());
     assert_main_page_has_no_photo_row(&run, "hd demo");
+    let without_benchmark = run
+        .states
+        .iter()
+        .filter(|state| {
+            text(state, &["stage"]) == Some("menu") && text(state, &["page"]) == Some("main")
+        })
+        .filter(|state| {
+            !state["screen"]["rows"].as_array().is_some_and(|rows| {
+                rows.iter()
+                    .any(|row| text(row, &["id"]) == Some("benchmark"))
+            })
+        })
+        .count();
+    assert_eq!(
+        without_benchmark, 0,
+        "main-page states without BENCHMARK after a demo"
+    );
 }
 
 /// QUIT RACE on the pause screen lands on a main page with no PHOTO MODE row, and so does the
