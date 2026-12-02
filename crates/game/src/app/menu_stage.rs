@@ -119,6 +119,12 @@ pub(crate) struct MenuStage {
     /// already on screen, so a snapshot is both cheaper and more honest than a
     /// second model that would keep answering input.
     pub(crate) change: Option<PageChange>,
+    /// The change that finished on the last step, kept for the one step a draw between steps
+    /// still blends it into the page that arrived. Not a change in flight: nothing but that
+    /// draw reads it, and the next step drops it.
+    pub(crate) change_tail: Option<PageChange>,
+    /// The seconds of the last step, which a draw between steps blends over.
+    pub(crate) step_dt: f32,
     /// Where the disc's looping backdrop has got to, and where it goes on
     /// screen. `None` when this source has no backdrop, and then the rows are
     /// drawn on black exactly as they were before it existed.
@@ -345,6 +351,14 @@ impl MenuStage {
         // The same fixed `dt` the backdrop is stepped with, and for the same
         // reason: nothing on this stage reads the wall clock, so two runs of
         // the same `--ticks` produce the same picture. See `oag_ui::anim`.
+        self.change_tail = None;
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a tick is milliseconds; f32 holds it exactly"
+        )]
+        {
+            self.step_dt = dt as f32;
+        }
         if let Some(change) = &mut self.change {
             #[expect(
                 clippy::cast_possible_truncation,
@@ -352,7 +366,7 @@ impl MenuStage {
             )]
             change.tween.advance(dt as f32);
             if change.tween.done() {
-                self.change = None;
+                self.change_tail = self.change.take();
             }
         }
         // This stage's own footer ticker clock, free-running alongside the marquee's.
@@ -444,6 +458,7 @@ impl MenuStage {
     /// would run the menus behind the input by however long the player kept
     /// going.
     pub(crate) fn begin_change(&mut self, leaving: menu::Layers) {
+        self.change_tail = None;
         self.change = Some(PageChange {
             leaving,
             tween: oag_ui::anim::Tween::new(self.skin.transition_secs()),
@@ -1087,13 +1102,17 @@ impl MenuStage {
             arriving.chrome = drawn.chrome;
             arriving.body = drawn.body;
         }
-        let (list, clip) = match &self.change {
+        // The last step of a change is blended into the page that arrived too, where the draw
+        // is between steps; at the step itself the page has arrived and nothing is held.
+        let tail = self.change_tail.as_ref().filter(|_| self.draw_alpha < 1.0);
+        let back = (1.0 - self.draw_alpha) * self.step_dt;
+        let (list, clip) = match self.change.as_ref().or(tail) {
             // The page being left grows and fades out; the one arriving grows
             // into place from smaller and fades in. Both run off one tween, so
             // they cannot drift apart. The backdrop is drawn once, by the page
             // arriving, because it is the same looping movie either way.
             Some(change) => {
-                let t = change.tween.eased();
+                let t = change.tween.eased_back(back);
                 let shape = &change.shape;
                 let going = change.leaving.clone().zoomed(
                     shape.origin,
