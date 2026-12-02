@@ -376,7 +376,7 @@ pub(super) fn guarded(
 struct Decoder {
     /// Stamped on every [`Layer`] built.
     rear: RearPan,
-    pcm: BTreeMap<u32, Vec<i16>>,
+    pcm: BTreeMap<u32, Arc<Vec<i16>>>,
     sounds: BTreeMap<(u32, u32), Arc<Sound>>,
 }
 
@@ -405,7 +405,7 @@ impl Decoder {
             Some(sound) => Arc::clone(sound),
             None => {
                 let sound = Arc::new(
-                    Sound::new(samples.clone(), 1, grain.sound.sample_rate())?
+                    Sound::shared(Arc::clone(samples), 1, grain.sound.sample_rate())?
                         .with_pan_volume_gain(gain),
                 );
                 self.sounds.insert(key, Arc::clone(&sound));

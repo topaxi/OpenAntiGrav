@@ -190,6 +190,7 @@ mod pad_ne;
 mod pads;
 mod picture_tint;
 mod refraction;
+pub mod shared_pictures;
 mod shield_scroll;
 mod snow_rock;
 mod static_hologram;

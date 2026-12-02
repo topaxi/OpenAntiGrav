@@ -1295,7 +1295,7 @@ pub(super) fn load_cue_record(
                 // Each waveform at the rate its descriptor keys it on with:
                 // `Sound::pitch` is the `sceSasSetPitch` word for an unmodulated
                 // play (`oag_formats::sblk::pitch`).
-                Sound::new(pcm, 1, sound.sample_rate())?.with_pan_volume_gain(pan_volume_gain),
+                Sound::shared(pcm, 1, sound.sample_rate())?.with_pan_volume_gain(pan_volume_gain),
             ),
             sound.is_looping(),
         ));
@@ -1314,7 +1314,7 @@ pub(super) fn decode_waveform(
     bank: &sblk::Bank,
     sound: &sblk::Sound,
     name: &str,
-) -> anyhow::Result<Vec<i16>> {
+) -> anyhow::Result<Arc<Vec<i16>>> {
     let data = bank
         .waveform(sound)
         .ok_or_else(|| anyhow::anyhow!("{name} reaches outside the waveform section"))?;
@@ -1325,9 +1325,9 @@ pub(super) fn decode_waveform(
         // The span's run-out block is not played: the encoder appends one past
         // the flagged end block and the hardware stops at the flag, so decoding the
         // whole span would replay it each loop (`oag_formats::sblk::adpcm_played`).
-        sblk::decode_adpcm(sblk::adpcm_played(data))
+        super::pcm_memo::decoded(true, sblk::adpcm_played(data), sblk::decode_adpcm)
     } else {
-        sblk::decode_pcm16(data)
+        super::pcm_memo::decoded(false, data, sblk::decode_pcm16)
     })
 }
 

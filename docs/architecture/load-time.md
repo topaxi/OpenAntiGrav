@@ -1063,6 +1063,98 @@ unmeasured as cuts: the race disc's CHD map decoded twice (the main thread opens
 absolute path, `music-survey` by a relative one, about 1 %) and 226 hunks the main thread
 decompresses more than once (about 0.7 %).
 
+### Ninth round (2026-12-02): an HD launch decodes each texture and each waveform once, 18 % fewer instructions
+
+**Question.** Cut at least 10 % of the user instructions of an HD Fury race launch
+(`hdfury-ps3-eu-dec.iso`, Vineta K, `--race --screenshot --ticks 1`), the screenshot unchanged,
+plain HD (`hd-psn-eu`) checked too, the menu path's confirm to first race frame not worse.
+
+**Method.** As the Eighth round: frame-pointer release build, `perf stat -x, -e instructions:u`,
+old and new binaries interleaved, five runs each, a scratch profile emptied before every run.
+The duplicate census groups the `memo miss` lines of a `RUST_LOG=warn,oag=debug,oag_assets=trace`
+run by lower-cased path with the leading `/` stripped. A first PSN run read 76.5 G: a cold Mesa
+shader cache counts as user instructions, so the first run of every binary is discarded.
+
+**Where it went** (main at 3788977c2, of 33.86 G): inflate 24 %, of which 165 MB of the 378 MB a
+launch inflates is an entry inflated again; the `race-banks` thread 16 %, of which the PS-ADPCM
+decode alone is 12 % of the launch; pipelines 18 %; the `race-pads` thread 13 %.
+
+- *Textures.* `skin`, `pad_ne` and `hull_normal` each kept a picture memo per model build, so
+  the track model and every pad class (on the `race-pads` thread since the Seventh round)
+  read and decoded the floor, pit and pad textures again: `ds_sf_ne.gtf` and `ds_pit_ne.gtf` six
+  times each. They inflate to 1,398,272 B, just over the read memo's 1 MiB cap, and the memo's
+  64 MiB was full anyway; raising the cap would pin about 134 MB more per load.
+- *Waveforms.* A cue record, a layer timeline and a crossfade table each decode the waveforms
+  they bind, per cue: 90 MB of waveform data decoded for 14 MB of distinct waveforms (the four
+  `~ABRes` loops 42 times each).
+
+**Cuts**, each measured alone against the one before (spread under 30 M):
+
+| Commit | HD Fury launch | Change |
+| --- | ---: | ---: |
+| main | 33.858 G | |
+| `oag_mesh::mesh::rcs::shared_pictures`: one memo per load for the track model and the pads, shared with the `race-pads` thread; `skin`'s pictures | 31.524 G | -6.9 % |
+| the same for `pad_ne` and `hull_normal` (a packed normal map is its own decode in the key) | 30.831 G | -2.2 % |
+| `oag_sound::sfx::pcm_memo`: a waveform decoded once per bank load, keyed on its exact bytes and codec; `oag_audio::Sound` holds `Arc<Vec<i16>>`, so the cues share one copy | **27.552 G** | **-10.6 %** |
+
+The memo's key carries the decode and whether a texture sink was open, because a picture decoded
+under a sink holds a view and no texels (`without_texture_sink`'s caller reads texels). A second
+thread asking for a path in flight waits for the first decode (`OnceLock`). It is opened only
+around the track model and the pads, which read through `stages::reader` on one source; the
+livery's reader rewrites paths, so it does not share one.
+
+**Results**, the final build, median of five interleaved (Omega and the four smaller titles
+three), load average 7 to 55 (instruction counts do not move with load; RSS is `/usr/bin/time`'s peak):
+
+| Title | Instructions before / after | Peak RSS before / after |
+| --- | ---: | ---: |
+| HD Fury, Vineta K | 33.862 G / **27.551 G (-18.6 %)** | 1,198 / **958 MB** |
+| HD PSN, Vineta K | 32.176 G / **25.881 G (-19.6 %)** | 1,178 / 942 MB |
+| Omega, Tech De Ra | 78.359 G / 78.245 G (-0.1 %) | 1,550 / 1,548 MB |
+| Pulse PSP | 7.619 G / 7.546 G (-1.0 %) | 220 / 213 MB |
+| Pulse PS2 | 23.465 G / 23.437 G (-0.1 %) | 319 / 315 MB |
+| Pure | 7.435 G / 7.443 G (+0.1 %) | 237 / 236 MB |
+| 2048, Altima | 27.139 G / 27.115 G (-0.1 %) | 447 / 441 MB |
+
+Pure's +0.1 % is the memo copying the key bytes of waveforms its banks bind once each. The
+first version of the memo held `Arc<[i16]>`, which made `Sound::new` copy every `Vec` it was
+given: a PS2 race song (35 MiB of PCM) was held twice for a moment, PS2 peak RSS 318 to 350 MB,
+Pure 237 to 264, 2048 447 to 467. `Arc::new(Vec)` moves instead. Hashing every waveform byte
+with the standard hasher cost Pure 0.1 % more; the memo hashes the length and three 16-byte
+windows and still compares every byte before it answers.
+
+**The player's path**, `--drive` through the menus (headless, `--no-audio`, Vineta K reversed,
+one press left of the picker's default, fresh profile per run), five interleaved pairs, load 5
+to 13 (PSN: a second set of five at load 3 to 8, the first set at the same load had one slow
+outlier per binary):
+
+| Title | | Confirm to first frame | `race-load` done |
+| --- | --- | ---: | ---: |
+| HD Fury | before | 1,866 ms | 1,064 ms |
+| | after | **1,784 ms (-4 %)** | **941 ms (-12 %)** |
+| HD PSN | before | 1,686 ms | 968 ms |
+| | after | **1,591 ms (-6 %)** | **880 ms (-9 %)** |
+
+The headless stage table (HD Fury, median of three, ms): `sound banks: read` 352 to 160,
+`pad models: read` 530 to 390, `pad models: wait` 145 to 23, `track model` 585 to 446; the
+whole headless load 2,045 to 1,880 ms. Nothing else moved by more than the spread.
+
+**Why it is safe.** Both memos answer with the decode of exactly the bytes asked for (the
+texture memo by path on one source, the waveform memo by the bytes themselves). The 1-tick
+screenshots of all seven titles compare equal pixel for pixel (`magick compare -metric AE`: 0),
+and so do 900-tick autopilot frames of HD and Pulse PSP; a 900-tick `--dump-audio` WAV of each
+of those two races with `--no-soundtrack` (peaks 0.94 and 0.95) is byte-identical (`cmp`), Pulse
+PSP's because the waveform memo runs on every title's banks. The loader report diffs in two debug
+lines only: the read memo's counts and the scene build's `texture upload 148/1048 reused`
+becoming `475/1039` (textures shared by `Arc` dedupe at upload, as in the 2048 case above).
+`race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round`: twelve of
+twelve `clean lap ... laps 4 respawns 0`, as on main. No simulation crate changed.
+
+**What is left** (final build, inclusive, of 27.55 G): pipeline creation 22 %
+(`process_overrides` 16 %); particle sprites 11 % (`Sprite::from_gtf` per effect: the plasma
+rings texture is read four times); the `race-pads` thread 9 % (its own material reads on a handle
+with no shared memo); the race music's MP3 decode 10 % on its own thread.
+
 ## Reproducing
 
 The scripts that produced every table are under the lane's scratch directory

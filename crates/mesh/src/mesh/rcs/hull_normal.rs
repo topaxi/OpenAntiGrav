@@ -120,12 +120,18 @@ pub(super) fn hull_normal(
         let texture = decoded
             .entry((path.clone(), packed))
             .or_insert_with(|| {
-                let bytes = textures(&format!("/{path}"))?;
+                use super::shared_pictures::{Decode, picture};
                 if packed {
                     // Decoded here, not through the sink: the unpacking reads the texels.
-                    unpacked(&ModelTexture::from_gtf(&path, &bytes)?).map(Arc::new)
+                    picture(Decode::UnpackedNormal, &path, || {
+                        let bytes = textures(&format!("/{path}"))?;
+                        unpacked(&ModelTexture::from_gtf(&path, &bytes)?)
+                    })
                 } else {
-                    decode_texture(&path, &bytes).map(Arc::new)
+                    picture(Decode::Texture, &path, || {
+                        let bytes = textures(&format!("/{path}"))?;
+                        decode_texture(&path, &bytes)
+                    })
                 }
             })
             .clone();
