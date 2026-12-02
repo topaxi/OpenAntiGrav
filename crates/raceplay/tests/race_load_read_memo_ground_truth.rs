@@ -46,3 +46,33 @@ fn an_hd_race_load_answers_most_reads_from_the_read_memo() {
         "only {hits} of {reads} reads came from the memo"
     );
 }
+
+/// A second race load in the same process answers what the first decoded from the entries kept
+/// across loads (`oag_assets::kept_reads`), and loads the same race: the loader report is the
+/// same line for line. Pulse PSP, whose every read decodes CHD hunks.
+#[test]
+#[ignore = "needs a Pulse PSP disc image in data/images"]
+fn a_second_race_load_reads_what_the_first_decoded_from_the_kept_entries() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    oag_assets::kept_reads::set_budget(256 << 20);
+    let load = || {
+        race::load(&race::Options {
+            source: image.display().to_string(),
+            ..race::Options::default()
+        })
+        .expect("loading the race")
+    };
+    let first = load();
+    let kept = oag_assets::kept_reads::stats();
+    assert!(kept.entries > 0, "the first load leaves what it decoded: {kept:?}");
+    let second = load();
+    let after = oag_assets::kept_reads::stats();
+    println!("{after:?}");
+    assert!(
+        after.hit_bytes - kept.hit_bytes >= kept.held_bytes as u64 / 2,
+        "the second load reads most of it from the store: {after:?} after {kept:?}"
+    );
+    assert_eq!(first.report, second.report, "the same race, reported the same");
+}
