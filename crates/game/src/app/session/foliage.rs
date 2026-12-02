@@ -43,7 +43,8 @@ impl Session {
         #[cfg(not(target_arch = "wasm32"))]
         {
             // The worker creates pipelines on this device, so it is a GPU worker until it ends
-            // (`oag_thread::gpu_workers`).
+            // (`oag_thread::gpu_workers`). Its name is what the dev overlay's thread column shows,
+            // so it is short (`oag_present::perf::load`).
             let guard = oag_thread::gpu_workers::Guard::enter("foliage");
             self.foliage_builds
                 .push(oag_thread::Task::spawn("foliage", move || {
