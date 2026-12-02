@@ -1,0 +1,48 @@
+//! What the RACE page's `RULES` row offers: the Eliminator rule sets the booted title plays.
+//!
+//! The row is on `ValueSource::EliminatorRules`, one of the sources whose row is left out while it
+//! offers fewer than two values (`ValueSource::hidden_unless_chooseable`), so it shows only in an
+//! Eliminator and only on a title with [`oag_title::Title::eliminator_fury`]: nothing else hides
+//! it. The live menus and the `--menu-page` still read it here.
+
+use oag_title::eliminator::RuleSet;
+use oag_ui::menu::Choice;
+
+/// The row's values for a race in `mode` on `title`: the title's own rule set and FURY, or none.
+///
+/// Both are proper names and so not translated: the title's own is its name without
+/// "Wipeout ".
+#[must_use]
+pub fn choices(title: &oag_title::Title, mode: oag_race::Mode) -> Vec<Choice> {
+    if mode != oag_race::Mode::Eliminator || title.eliminator_fury.is_none() {
+        return Vec::new();
+    }
+    let own = title.name.strip_prefix("Wipeout ").unwrap_or(title.name);
+    vec![
+        Choice::labelled(RuleSet::Native.name(), own.to_uppercase()),
+        Choice::labelled(RuleSet::Fury.name(), "FURY"),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_an_eliminator_on_a_title_with_fury_rules_offers_two() {
+        let values = |title, mode| {
+            choices(title, mode)
+                .into_iter()
+                .map(|choice| (choice.value, choice.label))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            values(oag_pulse::TITLE, oag_race::Mode::Eliminator),
+            [("native".into(), "PULSE".into()), ("fury".into(), "FURY".into())]
+        );
+        assert!(values(oag_pulse::TITLE, oag_race::Mode::SingleRace).is_empty());
+        for title in [oag_pure::TITLE, oag_hd::TITLE, oag_omega::TITLE, oag_2048::TITLE] {
+            assert!(values(title, oag_race::Mode::Eliminator).is_empty(), "{}", title.name);
+        }
+    }
+}

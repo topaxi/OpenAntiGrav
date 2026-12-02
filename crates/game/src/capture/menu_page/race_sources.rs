@@ -16,6 +16,7 @@ pub(super) fn supply(
     race_setup: &crate::boot::RaceSetup,
     strings: &oag_ui::language::StringTable,
     team: &str,
+    mode: oag_race::Mode,
 ) {
     model.supply(
         oag_ui::menu::ValueSource::Tracks,
@@ -68,6 +69,10 @@ pub(super) fn supply(
             .collect::<Vec<_>>(),
     );
     model.supply(
+        oag_ui::menu::ValueSource::EliminatorRules,
+        &crate::rules_row::choices(title, mode),
+    );
+    model.supply(
         oag_ui::menu::ValueSource::Weapons,
         &race_setup.weapon_choices(strings),
     );
@@ -112,7 +117,16 @@ mod tests {
             mode_data_held: Vec::new(),
         };
         let mut model = oag_ui::menu::Menu::new(definition);
-        supply(&mut model, title, &[], &[], &setup, &strings, "Assegai");
+        supply(
+            &mut model,
+            title,
+            &[],
+            &[],
+            &setup,
+            &strings,
+            "Assegai",
+            oag_race::Mode::SingleRace,
+        );
         model.open("race");
         model
     }

@@ -407,6 +407,17 @@ string_id = "OAG_RACE_MODE"
 setting = "race.mode"
 values_from = "race_modes"
 
+# The Eliminator's rule set: the title's own or HD/Fury's score Eliminator (`oag_title::eliminator`).
+# Left out of the page unless RACE TYPE is Eliminator on a title that plays both
+# (`ValueSource::EliminatorRules`, `oag_game::rules_row`), so it stands under the row it follows
+# and is absent where it offers no choice.
+[[page.entry]]
+kind = "choice"
+label = "RULES"
+string_id = "OAG_RACE_ELIMINATOR_RULES"
+setting = "race.eliminator_rules"
+values_from = "eliminator_rules"
+
 # Speed class, team and track are the three things `race::Options` actually
 # carries, so all three are live rather than decorative.
 #
@@ -492,6 +503,10 @@ string_id = "OAG_RACE_KILLS"
 setting = "race.kill_target"
 values_from = "kill_targets"
 disabled_by = { setting = "race.mode", values = ["time_trial", "speed_lap", "zone", "single_race", "head_to_head", "detonator"] }
+# FURY's Eliminator ends on a score, so the kill count it would read is not the player's to pick.
+pinned = [
+    { setting = "race.eliminator_rules", value = "fury", label = "SCORE", string_id = "OAG_RACE_KILLS_SCORE" },
+]
 
 # The race box's `TARGET` row, HD's Eliminator score target: the values are the steps of the
 # disc's own `Eliminations` slider (`oag_game::boot::RaceSetup::score_targets`, `200` to `600`

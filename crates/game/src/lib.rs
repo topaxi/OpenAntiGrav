@@ -73,6 +73,7 @@ pub mod identity;
 pub mod lan_list;
 pub mod launcher;
 pub mod livery_row;
+pub mod rules_row;
 pub mod loading;
 pub mod logfile;
 pub mod medal_watch;

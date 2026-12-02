@@ -529,6 +529,17 @@ impl Session {
         }
     }
 
+    /// Re-supplies the RACE page's `RULES` row for the mode now picked: it is there in an
+    /// Eliminator and gone in every other mode, like [`Self::resupply_tracks_for_mode`].
+    pub(crate) fn resupply_eliminator_rules(&mut self) {
+        let mode = self.race_mode();
+        let Some(shell) = &self.shell else { return };
+        let choices = crate::rules_row::choices(shell.title, mode);
+        if let Some(stage) = self.stack.menus_mut() {
+            stage.menu.supply(menu::ValueSource::EliminatorRules, &choices);
+        }
+    }
+
     /// Re-supplies the RACE page's own VARIANT row from the booted title's
     /// [`oag_title::RaceDefaults::team_variants`], scoped to whichever team
     /// `race.team` currently names. A no-op when the menus are not open or
@@ -1213,6 +1224,10 @@ impl Session {
         model.supply(menu::ValueSource::RaceModes, &shell.modes);
         model.supply(menu::ValueSource::KillTargets, &shell.kill_targets);
         model.supply(menu::ValueSource::ScoreTargets, &shell.score_targets);
+        model.supply(
+            menu::ValueSource::EliminatorRules,
+            &crate::rules_row::choices(shell.title, self.race_mode()),
+        );
         model.supply(menu::ValueSource::Weapons, &shell.weapons);
         model.supply(
             menu::ValueSource::HudStyles,
