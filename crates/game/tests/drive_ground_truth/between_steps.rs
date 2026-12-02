@@ -19,8 +19,10 @@ fn shots(dir: &std::path::Path, names: &[&str]) -> Vec<oag_texture::replacer::Im
 /// Pixels whose colour differs by more than 30 summed levels.
 fn differing(a: &oag_texture::replacer::Image, b: &oag_texture::replacer::Image) -> usize {
     a.rgba
-        .chunks_exact(4)
-        .zip(b.rgba.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(b.rgba.as_chunks::<4>().0)
         .filter(|(a, b)| (0..3).map(|c| a[c].abs_diff(b[c]) as u32).sum::<u32>() > 30)
         .count()
 }
