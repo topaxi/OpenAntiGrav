@@ -6,7 +6,8 @@
 //! put in the load report and the layer answers. Not on the web, where the load's worker
 //! spawns none.
 
-use super::*;
+#[cfg(not(target_arch = "wasm32"))]
+use super::Options;
 
 /// The same source, packs and layers [`super::sim`] opened the load's own handle on, or `None`
 /// where there is no second one to open (a server extraction has its own opener).
