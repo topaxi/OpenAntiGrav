@@ -350,6 +350,9 @@ struct Voice {
     /// Output frames of silence left before the voice starts. See
     /// [`Mixer::delay_start`].
     delay: u32,
+    /// The voice stands still: no playhead, delay or fade moves and nothing is mixed. See
+    /// [`Mixer::hold_all_but`].
+    held: bool,
 }
 
 impl Default for Voice {
@@ -373,6 +376,7 @@ impl Default for Voice {
             generation: 0,
             release: None,
             delay: 0,
+            held: false,
         }
     }
 }
@@ -394,6 +398,7 @@ impl Voice {
             return;
         }
         self.generation = 0;
+        self.held = false;
         self.release.get_or_insert(RELEASE_FRAMES);
     }
 }
@@ -712,6 +717,7 @@ impl Mixer {
             generation,
             release: None,
             delay: 0,
+            held: false,
         };
         Some(VoiceId {
             slot: slot as u16,
@@ -883,7 +889,7 @@ impl Mixer {
         rank.clear();
         for (slot, voice) in self.voices.iter_mut().enumerate() {
             voice.hrtf_wanted = false;
-            if voice.sound.is_none() || voice.pan.is_none() {
+            if voice.sound.is_none() || voice.pan.is_none() || voice.held {
                 continue;
             }
             let Some(bus) = voice.bus else { continue };
@@ -1049,6 +1055,9 @@ impl Mixer {
         let music_tap = &mut self.music_tap;
 
         for voice in &mut self.voices {
+            if voice.held {
+                continue;
+            }
             let Some(sound) = voice.sound.clone() else {
                 continue;
             };
@@ -1270,6 +1279,9 @@ impl Mixer {
     fn advance_voices(&mut self, frames: usize) {
         let rate = f64::from(self.sample_rate);
         for voice in &mut self.voices {
+            if voice.held {
+                continue;
+            }
             let (Some(sound), Some(_)) = (&voice.sound, voice.bus) else {
                 continue;
             };
@@ -1439,5 +1451,6 @@ pub const REAR_CUTOFF_HZ: f32 = 2_500.0;
 /// Gain of a voice dead behind the listener under the rear cue.
 pub const REAR_GAIN: f32 = 0.8;
 
+mod hold;
 #[cfg(test)]
 mod tests;

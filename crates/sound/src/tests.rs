@@ -12,6 +12,7 @@
 use super::*;
 
 mod no_audio;
+mod park;
 mod pool;
 mod race_pick;
 mod race_song;

@@ -74,6 +74,11 @@ impl Audio {
         }
     }
 
+    /// The voice playing the clip, if any.
+    pub(super) fn pre_race_voice_id(&self) -> Option<VoiceId> {
+        self.pre_race_voice.playing
+    }
+
     /// Whether the clip is sounding.
     #[must_use]
     pub fn pre_race_voice_playing(&self) -> bool {
