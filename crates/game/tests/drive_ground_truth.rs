@@ -26,6 +26,7 @@ mod load_trace;
 mod mod_fallback_switch;
 mod mod_list;
 mod music;
+mod photo_row;
 mod pure_lists;
 mod read_ahead;
 mod screens;
@@ -1153,6 +1154,7 @@ fn any_input_in_a_demo_returns_to_the_main_menu() {
             "{tag}: back on the main menu, not paused"
         );
         assert_eq!(text(last, &["demo"]), None, "{tag}");
+        photo_row::assert_main_page_has_no_photo_row(&run, tag);
     }
 }
 
