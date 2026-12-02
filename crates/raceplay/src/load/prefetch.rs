@@ -19,7 +19,7 @@
 //! **Not the model container beside the track file** (HD's 19 MiB, Omega's 31 MiB): a buffer
 //! that size freed on the prefetch's thread raises the allocator's mmap threshold for the
 //! whole process, and the load's texture buffers then fragment the heap
-//! (`docs/architecture/load-time.md`, "Eighth round"). Nor the craft, the team's files,
+//! (`docs/architecture/load-time.md`, "Tenth round"). Nor the craft, the team's files,
 //! handling or weapons, a few KiB.
 
 use std::cell::RefCell;

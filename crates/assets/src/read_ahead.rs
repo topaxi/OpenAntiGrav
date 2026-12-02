@@ -5,7 +5,7 @@
 //! is still choosing a ship ([`crate::Archives::filling_read_ahead`]) and leaves each entry
 //! here; the load's handle ([`crate::Archives::taking_read_ahead`]) answers a read from it
 //! instead of the disc, once, then keeps it as its own memo would
-//! (`docs/architecture/load-time.md`, "Eighth round").
+//! (`docs/architecture/load-time.md`, "Tenth round").
 //!
 //! **What makes a taken entry the entry the load would have read** is the archive it came
 //! out of: the store answers a name only for the archive that held it, and never for a name a

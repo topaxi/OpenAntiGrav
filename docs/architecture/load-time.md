@@ -845,7 +845,7 @@ two handles one read memo would remove the second inflate of those 57 MiB, at th
 and a decision on whose bytes a memo hit may be. `effects library` (188 ms) and `livery and grid`
 (135 ms) are the next independent HD stages on the one thread.
 
-### Eighth round (2026-12-02): the circuit's reads before LAUNCH
+### Tenth round (2026-12-02): the circuit's reads before LAUNCH
 
 LAUNCH RACE starts the load, but the circuit is fixed when Track Select confirms, with Ship
 Select in between. `oag_raceplay::Prefetch` (`crates/raceplay/src/load/prefetch.rs`) starts
