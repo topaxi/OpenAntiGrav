@@ -456,3 +456,51 @@ fn the_craft_throws_spray_on_wet_open_road_only() {
         "spray on {sprayed} ticks, peak {peak}, {covered_ticks} covered ticks, {open_emitting} open emitting"
     );
 }
+
+/// A splash is a function of its age, so a draw between two ticks shows it a part of a tick
+/// younger than the newest: the rings move at the draw alpha, and at alpha `1.0` the geometry is
+/// the tick's. Drop the `behind` the draw hook hands `extend_splash_vertices` and every alpha
+/// draws the same rings. Read as what `enhanced` appends to the `original`'s additive list at the
+/// same alpha, so nothing else that moves with the alpha can pass it.
+#[test]
+#[ignore = "needs data/images/pulse-psp-usa.chd"]
+fn splashes_are_drawn_at_their_age_between_ticks() {
+    let (Some(mut original), Some(mut enhanced)) = (
+        started(r"14_Track\track.vex"),
+        started(r"14_Track\track.vex"),
+    ) else {
+        return;
+    };
+    original.set_weather(Weather::Original);
+    enhanced.set_weather(Weather::Enhanced);
+    let rings = |original: &mut race::Race, enhanced: &mut race::Race, alpha: f32| {
+        original.set_draw_alpha(alpha);
+        enhanced.set_draw_alpha(alpha);
+        let (o_add, _) = lists(original);
+        let (e_add, _) = lists(enhanced);
+        original.set_draw_alpha(1.0);
+        enhanced.set_draw_alpha(1.0);
+        e_add[o_add.len().min(e_add.len())..].to_vec()
+    };
+    let mut checked = 0;
+    for _ in 0..900 {
+        original.tick(&PlayerInputs::none());
+        enhanced.tick(&PlayerInputs::none());
+        if enhanced.scenery_fx().weather().splashes().is_empty() {
+            continue;
+        }
+        let at_tick = rings(&mut original, &mut enhanced, 1.0);
+        let half = rings(&mut original, &mut enhanced, 0.5);
+        let start = rings(&mut original, &mut enhanced, 0.0);
+        let again = rings(&mut original, &mut enhanced, 1.0);
+        assert_eq!(bytes(&at_tick), bytes(&again), "alpha 1.0 is the tick");
+        // Only a splash older than a tick moves; one the tick landed draws at its landing.
+        if bytes(&at_tick) != bytes(&half) && bytes(&half) != bytes(&start) {
+            checked += 1;
+        }
+    }
+    assert!(
+        checked > 20,
+        "only {checked} ticks drew a splash between ticks"
+    );
+}
