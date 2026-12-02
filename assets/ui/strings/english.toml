@@ -302,6 +302,7 @@ OAG_GRAPHICS_WINGTIP_CONTRAILS = { text = "WINGTIP CONTRAILS", human = false }
 OAG_GRAPHICS_OWN_SHIELD = { text = "OWN SHIELD", human = false }
 OAG_GRAPHICS_QUAKE_FX = { text = "QUAKE LIFTS SHIPS", human = false }
 OAG_GRAPHICS_CPU_GOVERNOR = { text = "CPU GOVERNOR", human = false }
+OAG_GRAPHICS_LOW_LATENCY_MOTION = { text = "LOW LATENCY MOTION", human = false }
 OAG_GRAPHICS_PERFORMANCE_OVERLAY = { text = "PERFORMANCE OVERLAY", human = false }
 OAG_GRAPHICS_ADVANCED = { text = "ADVANCED", human = false }
 

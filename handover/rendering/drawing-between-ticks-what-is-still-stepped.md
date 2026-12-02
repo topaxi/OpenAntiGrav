@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-10-29
-summary: "Trails, particles, reticle, flaps, swell, flare axis, mist landed 2026-10-27; Deck CPU re-measured, no rise; open: a 240 Hz look, extrapolation"
+updated: 2026-12-02
+summary: "Between-ticks items and local-craft extrapolation landed; open: a 240 Hz look, Deck frame-phases for LOW LATENCY MOTION"
 ---
 
 # Drawing between ticks: what is still stepped
@@ -18,9 +18,13 @@ motion blur measures per drawn frame now, see
 
 ## Open
 
-- **Enhanced weather splashes** (`weather-enhanced` branch, ours) are placed and aged per tick, so
-  the ring and droplets step at 60 Hz like the particles they come from; their motion is
-  analytic (age and gravity), so drawing at `age + draw_alpha / 60` is a few lines when wanted.
+- **Frame-phases on the Steam Deck for LOW LATENCY MOTION** (`graphics.low_latency_motion`, landed 2026-12-02, item 5
+  below, and the weather splash age): the Deck is unreachable from the lanes, so the CPU check is owed by the
+  maintainer. It is one model matrix and one view blended with `t > 1`, plus a few splash ages: a handful of
+  blends, not measured. The recipe is in `the-decks-60-fps-is-anulpha-pass-submit-cost.md`, in this directory.
+- **Extrapolation across a split or multi-window race** is off by design: `viewpoint`'s per-seat blend would need
+  its own `t`, and every seat's own craft would need the one-view rule per seat. Only if someone plays split at 144 Hz
+  and asks for it.
 
 Landed 2026-10-27 (`between-ticks` lane; how each works is on
 `docs/rendering/between-ticks.md`): trail ribbon bodies at fractional ages
@@ -41,24 +45,11 @@ Pulse PSP and HD Anulpha Pass, rockets and cannon included).
    size, colour, sprite frame and roll; the weather's rain and snow (field
    coordinates placed with the drawn camera); the reticle's own chase while
    it seeks (it steps per tick; a locked reticle sits on the drawn target).
-5. **Optional, off by default: extrapolate the local craft and chase camera**
-   (maintainer, 2026-10-13). Interpolation draws up to one tick (16.7 ms)
-   late; drawing the player's own craft and the chase camera *past* the
-   current tick by the same alpha wins that back. It overshoots on contact, so
-   a tick with a wall hit (`Evaluated::wall.impact` in `Race::tick`) or a
-   craft-to-craft contact must not extrapolate: the snap keys in
-   `between_ticks` gain a contact flag for those two poses. Remote craft,
-   projectiles and everything else stay interpolated. **Convention:** in this
-   code alpha `1.0` is the current tick, where captures, pauses and parked
-   races draw; the maintainer's "capture at alpha 0" is that same tick.
-   Extrapolation would draw at `t = 1 + alpha` along `previous -> current`
-   (`blend_transform` with `t > 1`), so a capture still draws `t = 1`.
-   **Pairs with the swapchain-acquire hoist**, which landed 2026-10-13
-   (`vk-amd-anti-lag-is-the-next-latency-lever.md` in this directory): the
-   frame acquires its image before it reads the clock, so the alpha an
-   extrapolation would draw at already describes the moment after the
-   acquire's wait. The particle shift, trail ages and reticle offset would
-   need the same `t > 1` treatment.
+5. **Landed 2026-12-02: LOW LATENCY MOTION** (`graphics.low_latency_motion`, off by default): the local
+   craft and the chase camera are drawn at `t = 1 + alpha` along previous -> current, never across a tick
+   that struck the craft; `docs/rendering/between-ticks.md`, "Drawn past the tick". The trail rings,
+   particle shift and reticle were not extended to `t > 1`: they stay interpolated, a tick behind the head.
+   The trail head follows the extrapolated hull.
 
 ## Cost on a CPU-bound target (2026-10-27, the Steam Deck)
 
@@ -76,7 +67,7 @@ The open items, by where they should run (estimates, not measured):
 - Particles (item 2): **GPU**. Keep a velocity per particle and pass one alpha uniform; the vertex shader draws
   at `position + velocity * (alpha - 1) * dt`. Moving each particle on the CPU and re-uploading per frame is
   the one way this lane could cost real time on the Deck: do not build it that way.
-- Extrapolation (item 6): the same blend with `t > 1`; negligible.
+- Extrapolation (item 5, landed): the same blend with `t > 1`; negligible, Deck number owed.
 
 Acceptance for any of it: a before/after `frame-phases` total on the Deck (HD Anulpha Pass, moving race, the
 recipe in `the-decks-60-fps-is-anulpha-pass-submit-cost.md` in this directory) with no measurable rise.
@@ -85,9 +76,7 @@ recipe in `the-decks-60-fps-is-anulpha-pass-submit-cost.md` in this directory) w
 
 1. Watch a windowed race at the 240 limit on a high-refresh panel (item 2).
    Ten minutes, maintainer.
-2. Local-craft and chase-camera extrapolation (item 5), behind an off-by-default
-   setting, with a test that a contact tick never extrapolates. Half a day to
-   a day.
+2. Frame-phases on the Deck with LOW LATENCY MOTION on and off (Open, first entry). Maintainer, fifteen minutes.
 
 ## Survey (2026-10-13), for reference
 

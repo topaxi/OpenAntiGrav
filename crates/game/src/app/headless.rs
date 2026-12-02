@@ -918,6 +918,7 @@ pub(crate) fn race_launch(
                 hull_shake: !cli.render.no_hull_shake,
                 camera_jitter: cli.render.camera_jitter,
                 draw_alpha: cli.render.draw_alpha,
+                extrapolate_local: settings.graphics.low_latency_motion,
                 pose_boost: cli.pose_draw.pose_boost,
                 pose_intensity: cli.pose_draw.pose_intensity,
                 pose_speed: cli.pose_draw.pose_speed,
