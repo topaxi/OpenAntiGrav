@@ -857,10 +857,10 @@ store instead of the disc (`Archives::taking_read_ahead`).
 
 **What it reads**: the circuit's `.vex`, a 2048 circuit's collision container, HD's baked
 `.probes` and its `sky.gtf`. Per title that is `track.vex` (4.9 MiB) on Pulse and Pure, the
-`.vex` (1.5 MiB), the probes (6.3 MiB) and the sky (12 MiB) on HD. **Not the team's files,
+`.vex` (1.5 MiB), the probes (6.3 MiB) and the sky (12 MiB) on HD, and the model container beside
+the track file where the track file points outside itself (HD's 19 MiB, Omega's 31 MiB). **Not the team's files,
 handling, weapons or the craft** (the stage table: `craft handling`, `global tunables`, `weapon
-tables` and `roster` read 0.1 to 0.6 ms on HD and 0.3 to 1.8 ms on PSP, nothing to hide), and
-**not the model container beside the track file** (see below).
+tables` and `roster` read 0.1 to 0.6 ms on HD and 0.3 to 1.8 ms on PSP, nothing to hide).
 
 **What can go stale, and why nothing can.** A taken entry is the entry the load would have read:
 the store keeps the archive each entry came out of and answers a name only for that archive, and
@@ -932,17 +932,18 @@ Per stage, 2 s dwell, one run each, load 2:
 | `sky and pad models` | 4.4 ms | 7.9 ms | 64.9 ms | **46.4 ms** |
 | the prefetch itself | | 81 ms, 1 entry | | 49 ms, 3 entries, 20 MiB |
 
-**The model container is left to the load, and why.** The first version also read the model
-container beside the track file (HD's `track_reversed.rcsmodel`, 19 MiB; Omega's 31 MiB) in the
-prefetch: Omega's peak RSS rose 1,525 to 1,825 MiB (+20 %, three runs each) for no time gained.
-The cause is glibc's dynamic mmap threshold: freeing a buffer that size on the prefetch's thread
-raises it to that size for the whole process, so the load's texture buffers then come from the
-heap and fragment it. With `MALLOC_MMAP_THRESHOLD_=4194304` the same binary peaks at 1,397 MiB,
-and **the base binary at 1,403 MiB, against its default 1,525**: a fixed threshold is an 8 %
-peak-RSS cut on Omega by itself, not taken here (a process-wide allocator setting, its own lane).
-Reading the container only buys 34 ms on HD (`track geometry read` 41 to 33 ms is the disc's share),
-and HD with it in (load 13, 5 runs) was no better: 1,883 ms (1,815-2,117) to 1,839 ms (1,735-4,188), inside
-the spread, against 1,827 to 1,818 ms without it.
+**The model container, and the allocator behind its first removal.** The first version read the
+model container beside the track file (HD's `track_reversed.rcsmodel`, 19 MiB; Omega's 31 MiB) in
+the prefetch: Omega's peak RSS rose 1,525 to 1,825 MiB (+20 %, three runs each) for no time gained,
+and the read was taken out. The cause is glibc's dynamic mmap threshold: freeing a buffer that size
+on the prefetch's thread raises it to that size for the whole process, so the load's texture buffers
+then come from the heap and fragment it. `oag-game` now pins the threshold at start-up
+(`docs/architecture/memory.md`, "The mmap threshold": Omega's menu-path peak 1,535 to 1,414 MiB on
+its own), and the container is read by the prefetch again: with the pin, Omega's peak is 1,414 MiB
+with and without it (below `main`'s 1,535), confirm to first frame after a 2 s dwell 6,786 to 6,572
+ms (inside the spread), HD 2,252 to 2,226 ms, 1,102 to 1,115 MiB. The container buys little
+(`track geometry read` 41 to 33 ms is the disc's share on HD); it is read here because it costs
+nothing now.
 
 **Why it is safe.** The race's state hash is identical tick by tick with the read-ahead, without
 it (`OAG_NO_READ_AHEAD=1`) and after a back-out to another circuit; the 1-tick screenshots are
@@ -1065,6 +1066,34 @@ totals, same build and machine: Pulse PS2 1,017 ms, Pure 765 ms, HD Fury 2,293 m
 (`track model` 949 ms, `sound banks` 874 ms). All are 100.0 % in stages: on the
 headless path the phases are contiguous, so that share is a property of the
 method there, and the menu path's 99.6 % is the measured one.
+
+### Watching a load on the overlay
+
+With `graphics.perf_overlay = dev` the bottom-left corner lists what is loading now: one row
+per thread with a stage open, its name, the innermost open stage, how long that has been going
+on, and the bytes the thread has taken from the disc source since the stage began (blank where
+it has read none). A row goes when the thread's stage ends. Any other mode draws nothing and
+records nothing: the view is off until `oag_assets::load_trace::live::set(true)` (the frame
+loop sets it from the setting every frame, and a race launch sets it before it starts the
+load).
+
+It reads the same stages as the log, so it needs neither a trace nor `debug`:
+`load_trace::live` keeps, per thread that joined while the view was on, the stack of open stages
+and a counter the archive reads bump, and `oag_present::perf::load` draws the rows. A thread
+that has no load to join takes `load_trace::watch()` (the menus' `menu-source` and `menu-spare`
+workers do), which shows on the overlay and never enters a trace table. What the log prints is
+unchanged.
+
+On Pulse PSP EU the loading screen shows `race-load` through `open sources` to `cockpit, intro
+and clouds`, `race-banks` (`sound banks: read`, with its megabytes) beside it for a few frames,
+then `race-build` on `scene: sky, track shine, caustics`, where the shader compile sits. `race-build` is
+spawned when `race-load` lands, so those two never share a frame. Work done on the frame thread
+itself (the pause menu's foliage build) cannot appear: the overlay is drawn by the thread that
+is blocked doing it. `just test-data` runs `load_overlay_ground_truth`, which reads the corner
+of a real loading-screen frame under `dev` and under `fps`.
+
+An idle frame costs one atomic read in `live::rows` (17 ns, opt-level 0) and an empty-slice
+check in `perf::load::draw_list` (16 ns); six rows cost 0.4 µs to read and 5 µs to lay out.
 
 ### Watching a load on the overlay
 
