@@ -37,24 +37,32 @@ impl Session {
                 .is_some_and(|shell| shell.title.pause_menu.is_some())
     }
 
+    /// Whether the menus opened over `stage` keep it parked to resume. A race that has finished
+    /// is left, not paused. A demo is not paused into: leaving it is the main menu. Nor is a
+    /// recording being watched: the viewer's exit lands on REPLAYS and nothing is parked to
+    /// resume or quit. Nor is a benchmark: leaving it ends the run, and the menus opened over it
+    /// are the main menu's.
+    pub(super) fn race_parks(stage: &RaceStage) -> bool {
+        !stage.race.core.sim.finished()
+            && stage.demo.is_none()
+            && stage.benchmark.is_none()
+            && !stage.watching
+    }
+
+    /// The race the menus are over: the live one when they open over it and it parks, or the one
+    /// already parked behind them. The one answer to "is a race held behind these menus", for
+    /// the rows only a held race has (PHOTO MODE) and the ones it hides (BENCHMARK).
+    pub(super) fn held_race(&self) -> Option<&RaceStage> {
+        match self.stack.top() {
+            Stage::Race(stage) if Self::race_parks(stage) => Some(&**stage),
+            _ => self.stack.paused_race(),
+        }
+    }
+
     /// The race the pause screen is for: the live one, or the one parked behind the menus.
     fn pausing_race(&self) -> Option<&RaceStage> {
-        let race = match self.stack.top() {
-            // A demo is not paused into: leaving it is the main menu. Nor is a recording being
-            // watched: the viewer's exit lands on REPLAYS and nothing is parked to resume or quit.
-            // Nor is a benchmark: leaving it ends the run, and the menus opened over it are the
-            // main menu's.
-            Stage::Race(stage)
-                if !stage.race.core.sim.finished()
-                    && stage.demo.is_none()
-                    && stage.benchmark.is_none()
-                    && !stage.watching =>
-            {
-                Some(&**stage)
-            }
-            _ => self.stack.paused_race(),
-        };
-        race.filter(|stage| self.pause_screen_applies(stage))
+        self.held_race()
+            .filter(|stage| self.pause_screen_applies(stage))
     }
 
     /// The disc's own layout of the pause screen for the race held, when the title carries it.
