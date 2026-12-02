@@ -13,6 +13,9 @@
 //! union of the top-level stages' intervals on every thread that is not [`join_concurrent`]
 //! (music, speed plans), over the wall clock from [`begin`] to [`finish`]. What is left is
 //! printed as "unaccounted". See `docs/architecture/load-time.md`, "Reading a load from the log".
+//!
+//! [`live`] is the other half for the dev overlay: the stages open now, per thread. It needs no
+//! trace and no `debug` log, only [`live::set`].
 
 use std::cell::{Cell, RefCell};
 use std::fmt::Write as _;
@@ -21,6 +24,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use web_time::Instant;
+
+pub mod live;
 
 /// The load being traced, if any: the one [`begin`] opened.
 static CURRENT: Mutex<Option<Arc<Shared>>> = Mutex::new(None);
@@ -80,10 +85,14 @@ struct Open {
     at: Instant,
     reads: Reads,
     depth: usize,
+    /// The token of this stage in the thread's [`live`] slot.
+    live: Option<u64>,
 }
 
 struct Local {
-    shared: Arc<Shared>,
+    /// The trace the thread works for; `None` for a thread that joined for the live view alone.
+    shared: Option<Arc<Shared>>,
+    slot: Option<Arc<live::Slot>>,
     thread: String,
     concurrent: bool,
     /// The [`Span`]s open on this thread.
@@ -111,6 +120,7 @@ pub(crate) fn note_source_read(stored: u64, io: Duration) {
         total.io += io;
         reads.set(total);
     });
+    live::note_stored(stored);
 }
 
 /// Notes `inflated` bytes handed to the caller of a read.
@@ -157,38 +167,58 @@ pub struct Scope {
 
 /// Puts the calling thread to work for the open trace, if there is one.
 pub fn join() -> Scope {
-    attach(false)
+    attach(false, true)
 }
 
 /// [`join`] for a thread that runs beside the load (race music, the speed plans): its stages
 /// are listed apart and do not count towards the share of the wall clock the load explains.
 pub fn join_concurrent() -> Scope {
-    attach(true)
+    attach(true, true)
 }
 
-fn attach(concurrent: bool) -> Scope {
-    let shared = CURRENT
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .clone();
-    let attached = shared.is_some();
-    if let Some(shared) = shared {
-        let thread = std::thread::current()
-            .name()
-            .unwrap_or("unnamed")
-            .to_string();
-        LOCAL.with(|local| {
-            *local.borrow_mut() = Some(Local {
-                shared,
-                thread,
-                concurrent,
-                spans: 0,
-                phase: None,
-            });
-        });
+/// [`join`] for the live view alone: the thread's stages show on the dev overlay and are never
+/// part of a trace, for work that has no load to belong to (the menus' background workers).
+pub fn watch() -> Scope {
+    attach(true, false)
+}
+
+fn attach(concurrent: bool, traced: bool) -> Scope {
+    let inert = Scope {
+        attached: false,
+        _not_send: PhantomData,
+    };
+    if LOCAL.with(|local| local.borrow().is_some()) {
+        return inert;
     }
+    let shared = if traced {
+        CURRENT
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    } else {
+        None
+    };
+    let watched = live::enabled();
+    if shared.is_none() && !watched {
+        return inert;
+    }
+    let thread = std::thread::current()
+        .name()
+        .unwrap_or("unnamed")
+        .to_string();
+    let slot = watched.then(|| live::Slot::attach(&thread));
+    LOCAL.with(|local| {
+        *local.borrow_mut() = Some(Local {
+            shared,
+            slot,
+            thread,
+            concurrent,
+            spans: 0,
+            phase: None,
+        });
+    });
     Scope {
-        attached,
+        attached: true,
         _not_send: PhantomData,
     }
 }
@@ -197,34 +227,44 @@ impl Drop for Scope {
     fn drop(&mut self) {
         if self.attached {
             end_phase();
-            LOCAL.with(|local| *local.borrow_mut() = None);
+            let gone = LOCAL.with(|local| local.borrow_mut().take());
+            if let Some(slot) = gone.and_then(|local| local.slot) {
+                slot.detach();
+            }
         }
     }
 }
 
 fn open_here(name: &'static str, local: &Local) -> Open {
+    let at = Instant::now();
     Open {
         name,
-        at: Instant::now(),
+        at,
         reads: reads(),
         depth: local.spans + usize::from(local.phase.is_some()),
+        live: local.slot.as_ref().map(|slot| slot.open(name, at)),
     }
 }
 
 fn close(open: &Open, local: &Local) {
+    if let (Some(slot), Some(token)) = (&local.slot, open.live) {
+        slot.close(token);
+    }
+    let Some(shared) = &local.shared else {
+        return;
+    };
     let took = open.at.elapsed();
     let done = Done {
         name: open.name,
         thread: local.thread.clone(),
         depth: open.depth,
         concurrent: local.concurrent,
-        start: open.at.saturating_duration_since(local.shared.began),
+        start: open.at.saturating_duration_since(shared.began),
         took,
         reads: reads().since(open.reads),
     };
     log::debug!("load stage: {}", line(&done));
-    local
-        .shared
+    shared
         .done
         .lock()
         .unwrap_or_else(PoisonError::into_inner)

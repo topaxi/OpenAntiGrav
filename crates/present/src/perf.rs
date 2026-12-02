@@ -70,6 +70,7 @@ use oag_ui::frontend::{Align, Draw};
 
 pub mod chain;
 pub mod cost;
+pub mod load;
 pub mod memory;
 pub mod mods;
 pub mod net;
@@ -118,6 +119,9 @@ pub enum Overlay {
     /// [`RenderSize`]), a line of resident memory (see [`memory::Probe`]), and
     /// a line naming the video decoder, each present only when the caller
     /// actually has one to give it.
+    ///
+    /// Bottom left it also lists each thread that is loading something (see
+    /// [`load`]).
     ///
     /// Its own tier rather than folded into `Pacing`, since the extra lines
     /// name renderer- and process-internal things (`--lod`, frustum

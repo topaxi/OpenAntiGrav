@@ -102,6 +102,8 @@ fn open_key((source, dlc): &Key) -> Option<oag_assets::Archives> {
 impl Job {
     fn run(self) -> Option<Opened> {
         let started = web_time::Instant::now();
+        let _watch = oag_assets::load_trace::watch();
+        oag_assets::load_trace::phase("menu source: open archives");
         let mut archives = open_key(&self.key)?;
         let gate = crate::unlock::Gate::read(self.title, &mut archives);
         // Before the previews' pipelines (0.8 s on a cold driver cache): the campaign screens
@@ -112,6 +114,7 @@ impl Job {
             .ok()
             .map(|archive| Arc::new(Mutex::new(archive)));
         let opened_in = started.elapsed();
+        oag_assets::load_trace::phase("menu source: compile preview pipelines");
         let mut pipelines = KeptBuildCache::default();
         let target = PreviewTarget {
             device: &self.device,
@@ -282,6 +285,8 @@ impl Session {
         if taken.is_some() {
             let key = opened.key.clone();
             opened.spare = Spare::Opening(oag_thread::Task::spawn("menu-spare", move || {
+                let _watch = oag_assets::load_trace::watch();
+                oag_assets::load_trace::phase("menu source: open a spare handle");
                 open_key(&key)
             }));
         }

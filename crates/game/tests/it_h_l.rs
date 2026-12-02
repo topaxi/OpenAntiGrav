@@ -50,6 +50,7 @@ mod language_reload_ground_truth;
 mod lap_messages_ground_truth;
 mod launcher_cards_ground_truth;
 mod launcher_ground_truth;
+mod load_overlay_ground_truth;
 mod loading_screen_ground_truth;
 
 /// A `tests/*.rs` file missing from every `tests/it*.rs` listing compiles into
