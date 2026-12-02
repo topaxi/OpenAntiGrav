@@ -1210,7 +1210,7 @@ impl Session {
                 &art,
                 overlay_space,
                 &self.settings.controls,
-                stage.ticker_elapsed,
+                stage.drawn_ticker_elapsed(),
             ));
         }
         // The pointer, last of all, so it is over the overlay's own text

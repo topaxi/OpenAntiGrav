@@ -312,9 +312,11 @@ impl Player {
     }
 
     /// The picture on screen now, faded in over its own authored `transition`
-    /// (the longest one its images carry), else [`FADE_SECONDS`].
+    /// (the longest one its images carry), else [`FADE_SECONDS`]. `back` is the part of a
+    /// 60 Hz step a draw between steps is short of the next one, taken off its clock; `0.0` is
+    /// the step itself.
     #[must_use]
-    pub fn draws(&self) -> Vec<oag_ui::frontend::Draw> {
+    pub fn draws(&self, back: f32) -> Vec<oag_ui::frontend::Draw> {
         let Some(show) = &self.shown else {
             return Vec::new();
         };
@@ -329,8 +331,9 @@ impl Player {
         } else {
             FADE_SECONDS
         };
-        let alpha = (self.since / over).clamp(0.0, 1.0);
-        show.draws(self.since, &|src| self.placed(src))
+        let since = (self.since - back.max(0.0)).max(0.0);
+        let alpha = (since / over).clamp(0.0, 1.0);
+        show.draws(since, &|src| self.placed(src))
             .into_iter()
             .map(|draw| crate::preview::fade_draw(draw, alpha))
             .collect()
