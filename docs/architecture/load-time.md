@@ -1156,14 +1156,27 @@ The trigger itself is 24 us on the frame thread (21 to 26, six runs, timed aroun
 open, and `PREFETCH 4.9 MB` for as long as the end menu is up (screenshots of one run; the first is
 the finish frame, the second the end menu).
 
-**Not reached.** HD/Fury and Omega author `ER_NEXT_RACE` but this engine has no tournament run on
-either (`docs/formats/hd-endrace-screens.md`), so there is no next leg to read ahead: the trigger is
-title-agnostic and untimed there. Pure has no EndRace flow between legs: a press on the finished race
-goes straight to the next leg (`Session::frame`, `advance_tournament_leg`), `build_endrace` never
-reaches the trigger, and its leg still loads from the disc. 2048's touch flow returns from
-`build_endrace` before it. Pulse PS2 runs the same code and was not timed.
+**HD/Fury** reaches the same flow through a mod campaign whose cell is a Tournament (the disc's own
+campaign has none, and the original's `ER_NEXT_RACE` row is read on the end menu all the same:
+`docs/formats/hd-endrace-screens.md`). A two-leg one-lap campaign (`16_Track`, `09_Track`),
+`hdfury-ps3-eu-dec.iso`, release build, 16 interleaved pairs at load average 44 to 85 (the machine was
+never quiet while this was measured): the read-ahead reads 4 entries, 48,768 KiB in 228 ms and the
+load takes all 4; `track geometry read` on `race-load` goes from 72 ms (61-80) to 0 (8 pairs, load 54
+to 64). **The wall is inconclusive**: confirm to first race frame 3,161 ms (2,299-12,349) without,
+3,137 ms (2,165-7,986) with, the paired difference's median +156 ms, faster in 7 of 16 pairs. The
+Tenth round found the same on HD (the circuit's cost is inflate and texture decode, not the disc), so
+the next leg gains what one disc read is worth and nothing a quiet machine would show beyond it. The
+frame thread's busy time on the end screens (the table above, 16 pairs, about 200 frames each): the
+build frame 1.73 ms (0.93-13.9) without, 2.06 ms (0.98-15.7) with; the mean of frames 2 to end 0.53
+and 0.62 ms; p99 of a run 4.7 and 4.5 ms: inside the spread. Not measured: peak RSS on HD (the
+Tenth round: +1.6 %).
 
-**Reproducing.** The test `a_tournaments_next_leg_takes_the_circuit_read_while_the_end_screens_were_up`
+**Not reached.** Omega: no tournament run was tried. Pure has no EndRace flow between legs: a press on
+the finished race goes straight to the next leg (`Session::frame`, `advance_tournament_leg`),
+`build_endrace` never reaches the trigger, and its leg still loads from the disc. 2048's touch flow
+returns from `build_endrace` before it. Pulse PS2 runs the same code and was not timed.
+
+**Reproducing.** The test `a_tournaments_next_leg_reads_what_the_finished_leg_left_in_the_race_cache`
 (`drive_ground_truth::tournament`) checks the read and the take; reverting the call in
 `build_endrace` turns it red. The timing: the Tenth round's drive line with a mod campaign of two
 circuits, `until endrace_options=ER_NEXT_RACE; wait 1500; press cross`, `draw` after each

@@ -58,11 +58,7 @@ impl Session {
             return;
         };
         let (Some(track), Some(mut options)) = (
-            stage
-                .run
-                .tournament
-                .as_ref()
-                .and_then(Progress::next_track),
+            stage.run.tournament.as_ref().and_then(Progress::next_track),
             stage.run.options.clone(),
         ) else {
             return;
