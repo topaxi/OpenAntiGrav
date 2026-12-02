@@ -801,12 +801,15 @@ the `race-music` thread's `PS2MUSIC` is most) and pipelines (18 %).
 3. *Foliage pipelines at the switch to depth.* The foliage pair (`mesh_render::Foliage`,
    8 pipelines on a Pulse circuit: two distinct sets) is drawn only under
    `ScenerySort::Depth`. A race that starts under another sort keeps each distinct pair as a
-   `FoliageRecipe`, one per set of pipelines, and `Session::apply_setting` builds them
-   (`race::Scene::build_foliage`) when the setting changes to `depth`, on the frame the menu
-   row is changed, so in the pause menu and never on a racing frame. A draw that asks for
+   `FoliageRecipe`, one per set of pipelines, and `Session::apply_setting` builds them for
+   every race on the stack (`race::Scene::build_foliage`) when the setting changes to `depth`,
+   on the frame the menu row is changed, so in the pause menu and never on a racing frame (a
+   drive script's `config` step is the one caller that can change it with a race on screen;
+   neither the in-game benchmark nor the window layout sets the sort). A draw that asks for
    foliage depth before its pair exists is counted (`foliage_missed` in a drive's state) and
    warned about once, not skipped silently. **That pause-menu frame pays 116 to 135 ms** for
-   6 or 7 pairs (Pulse PSP, three runs, load 5 to 8, release build, headless `--drive` on the workstation's GPU); a race
+   6 or 7 pairs (the count differs between runs of one walk, not explained; the circuit's
+   advert billboards, which carry a foliage pair, are the first suspect) (Pulse PSP, three runs, load 5 to 8, release build, headless `--drive` on the workstation's GPU); a race
    started under `depth` builds them at load as before.
 
 **Pulse PS2** (5 runs each, interleaved): 25.966 G to 24.905 G (**-4.1 %**), wall 1.11 s to
