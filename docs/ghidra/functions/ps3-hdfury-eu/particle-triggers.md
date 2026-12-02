@@ -411,6 +411,29 @@ rival at 1.0 s are the rival's damage and the red tiles on its hull the shield-h
 contact spark (row 1 has no frame yet). To photograph a contact the player must be held at a hull
 width or less (`--back 3`), which this lane did not run.
 
+### An AI craft is destroyed under a shield floor, and CRITICAL on a rival (2026-12-03, `damage-fire`)
+
+`Ship_ApplyDamage_q` (`0x000e7760`), decompile read, the disassembly of the branch not re-read, confidence
+**68**. After the shield is reduced (only for craft state 1 or 3), a craft whose `+0x628c` is `2` (the local
+player's is `0`; the struck rival here read as 2, so it is the opponent role) in a game mode under `0x10` takes this branch: `percent = shield_after / pool_max * 100`
+(`pool_max` `+0x90` of the class table, `100.0` the literal at TOC `-0x4848`); if `percent <
+*(float *)(*(TOC - 0x4a00) + 0x24)` (the pointer is `0x00936fe8`, so the float is at `0x0093700c`) the
+shield is replaced by the smaller of itself and the float at TOC `-0x47c4`, which is `-1.0`
+(`0x008a8d14`, read from the image), and the floor is lowered by a table entry
+(`*(TOC - 0x4448) + mode_row * 4`). A shield at or under zero is the destruction (`Ship_SetState(4)`
+below it), so **an AI craft whose hit leaves it under the floor is destroyed rather than left damaged**.
+Live (RPCS3 0.0.44-20683): the float reads 40 on a fresh race; a rival with a 140 pool, poked, survived
+a contact at 56.5 and 57 and died at 55.2, 55 and 54 (the contact itself costs 0.03), the 40 percent
+of 140 being 56. A Missile takes 15 off the pool. With the float written to 0 the same hit leaves the
+rival at 34.2: `WO_DAMAGE_CRITICAL` and `_MODERATE` play on it.
+
+Consequence for the effect table: on a 140 pool the AI **never shows CRITICAL** (the hit that would
+take it under 40 takes it under 56 first and destroys it); CRITICAL is the player's own craft or
+a title's other roles. This engine's AI is not under this rule (ours' AI obeys the player's physics and
+has no floor): not wired, a gameplay law of the original for the lead to rank. The rule also explains
+the 2026-11-25 film, which destroyed the rival at shield 30, 50 and 54 and left it MODERATE at 75.
+`scripts/rpcs3-hd-missile-film.py --ai-floor 0 --rival-shield-at-launch 50` is the capture recipe.
+
 ### A posed pair for the hit, built and scored, not adopted
 
 `scripts/hd-hit-posed-pair.py --film DIR --team T` renders ours on the film's frames: craft 0 is
