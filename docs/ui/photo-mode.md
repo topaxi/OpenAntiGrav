@@ -136,7 +136,7 @@ pad. Read, not run. Omega: same blocks, same screens. 2048: not checked in a spl
 runs. The same holds for `InGame Pause`, so photo mode is the pause plus a camera. The race resumes
 where it stopped. Numbers: [Pulse EU, Live](../ghidra/functions/psp-pulse-eu/photo-mode.md#live-ppsspp-pulse-usa).
 **Audio stops with it.** The engine note, the cue sequencer and the music callback take no hits in pause or
-photo mode and the SAS voices stand still, while the mixer keeps ticking (80). The voice already sounding when the pause opens is not keyed off, though: `pause-menu.md`, "Sound: what the original does to the countdown voice".
+photo mode and the SAS voices stand still, while the mixer keeps ticking (80). The voice already sounding when the pause opens is not keyed off, though: `pause-menu.md`, "Sound".
 
 **HD, measured (RPCS3, 90).** Same: the craft stands to the bit, Continue resumes. Audio not measured.
 [HD, Live](../ghidra/functions/ps3-hdfury-eu/photo-mode.md#live-rpcs3).
