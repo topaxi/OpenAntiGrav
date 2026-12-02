@@ -1314,7 +1314,7 @@ pub(super) fn decode_waveform(
     bank: &sblk::Bank,
     sound: &sblk::Sound,
     name: &str,
-) -> anyhow::Result<Arc<[i16]>> {
+) -> anyhow::Result<Arc<Vec<i16>>> {
     let data = bank
         .waveform(sound)
         .ok_or_else(|| anyhow::anyhow!("{name} reaches outside the waveform section"))?;
