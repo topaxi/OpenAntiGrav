@@ -117,6 +117,13 @@ pub const LOOKS: &Looks = &Looks {
         origin: Origin::Measured,
     },
     absorb_shell: Rule::UNREAD,
+    // The same pass on `Team Selection`'s `ship_FE.vex`: a recorded GE list of the PSP screen
+    // carries its six `TEXMAPMODE` 2 PRIMs; the PS2's screen is unrecorded and a PCSX2 frame of
+    // it shows no gloss; `docs/ui/selection-screens.md`, "The craft's glass and gloss".
+    menu_hull_shine: Rule {
+        on: Platforms::Only(&[Platform::Psp]),
+        origin: Origin::Measured,
+    },
     // `Mine_PoseNode` and `Bomb_Init`; `docs/ghidra/functions/psp-pulse-usa/mine.md`.
     laid_pose: Rule {
         on: Platforms::Any,

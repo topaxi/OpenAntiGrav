@@ -111,12 +111,12 @@ impl PickerStage {
     /// makes of the left stick, so a pan does not also step the team. A split-screen seat reads
     /// its own device, which is not the pad read here.
     pub(crate) fn read_craft_pad(&mut self, controls: &mut Controls) {
-        let held = self.craft_law().is_some() && self.seat.is_none() && !self.craft_blocked();
-        if !held {
+        let Some(law) = self.craft_law() else { return };
+        if self.seat.is_some() || self.craft_blocked() {
             return;
         }
         let view = controls.view();
-        let zoom = f32::from(u8::from(controls.view_held(Button::R)));
+        let zoom = f32::from(u8::from(law.zooms() && controls.view_held(Button::R)));
         self.craft_input.right = view.right_raw;
         self.craft_input.left = view.left;
         self.craft_input.zoom = zoom;
@@ -136,7 +136,8 @@ impl PickerStage {
     /// zooms instead of stepping the list, and a drag that began on the frame turns (or, zoomed,
     /// pans) it instead of the grid beneath.
     pub(crate) fn take_craft_pointer(&mut self, pointer: &mut Pointer) {
-        if self.craft_law().is_none() || self.craft_blocked() {
+        let Some(law) = self.craft_law() else { return };
+        if self.craft_blocked() {
             return;
         }
         let frame = self.layout.preview;
@@ -150,7 +151,7 @@ impl PickerStage {
         if pointer.released {
             self.craft_grab = false;
         }
-        if pointer.scroll != 0 && pointer.at.is_some_and(|at| contains(frame, at)) {
+        if law.zooms() && pointer.scroll != 0 && pointer.at.is_some_and(|at| contains(frame, at)) {
             self.craft_input.wheel += pointer.scroll;
             pointer.scroll = 0;
         }

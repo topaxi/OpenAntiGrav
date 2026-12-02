@@ -212,9 +212,10 @@ fn the_front_end_names_each_circuits_model_scene() {
     assert_eq!(front_end.circuit_model(r"Data\Environments\Zone_1"), None);
 }
 
-/// HD's `Team Selection` lets the player turn, zoom and pan the craft; the PSP titles' do not.
+/// HD's `Team Selection` lets the player turn, zoom and pan the craft; Pulse mirrors its turn
+/// alone (ours), and Pure draws no craft mesh to control.
 #[test]
-fn hd_has_the_craft_control_law_and_pulse_does_not() {
+fn hd_has_the_whole_craft_control_law_pulse_the_turn_and_pure_none() {
     let law = TITLE
         .front_end
         .and_then(|front_end| front_end.ship_control)
@@ -223,8 +224,24 @@ fn hd_has_the_craft_control_law_and_pulse_does_not() {
         (law.idle_frames, law.push_scale, law.deadzone),
         (181, 4.0, 0.2)
     );
+    assert!(law.zooms());
+    let pulse = oag_pulse::TITLE
+        .front_end
+        .and_then(|f| f.ship_control)
+        .expect("Pulse's turn");
+    assert!(!pulse.zooms());
+    assert_eq!(
+        (
+            pulse.deadzone,
+            pulse.turn_rate,
+            pulse.turn_ease,
+            pulse.idle_frames
+        ),
+        (law.deadzone, law.turn_rate, law.turn_ease, law.idle_frames),
+        "Pulse's turn is HD's"
+    );
     assert!(
-        oag_pulse::TITLE
+        oag_pure::TITLE
             .front_end
             .is_some_and(|f| f.ship_control.is_none())
     );
