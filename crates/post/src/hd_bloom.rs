@@ -993,6 +993,24 @@ impl Chain {
         );
     }
 
+    /// [`Self::run`] over a scene that changed since the last run, which is still the same
+    /// frame: the adaptation is stepped from the state that run started from, not from the one
+    /// it left, so redrawing a frame twice adapts once. Only after a [`Self::run`].
+    pub fn run_again(
+        &self,
+        queue: &dyn oag_gpu::writes::Writes,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        origin: (f32, f32),
+        viewport: (u32, u32),
+        timestamps: Option<ChainTimestamps<'_>>,
+    ) {
+        let lane = &self.sized.window;
+        lane.current.set(1 - lane.current.get());
+        lane.fresh.set(lane.jumped.get());
+        self.run(queue, encoder, view, origin, viewport, timestamps);
+    }
+
     /// [`Chain::run`] for a rectangle that need not start at the corner, with the lane it
     /// adapts in. A whole picture is `source` `(0, 0)`, `reference` its own size and a
     /// reach of `(1, 1)`, which is every bit the chain ever drew.
@@ -1150,7 +1168,9 @@ impl Chain {
             self.zoom_history(queue, encoder, viewport);
         }
         let current = lane.current.get();
-        let adapt_pipeline = if lane.fresh.replace(false) {
+        let jumped = lane.fresh.replace(false);
+        lane.jumped.set(jumped);
+        let adapt_pipeline = if jumped {
             &self.adapt_jump
         } else {
             &self.adapt

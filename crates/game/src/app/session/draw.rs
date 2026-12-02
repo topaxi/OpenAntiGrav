@@ -411,6 +411,14 @@ impl Session {
         let resume_art = crate::pause::art_seconds(self.pause, self.go_at, self.wall);
         // Read before the match, which borrows `self.stack` mutably.
         let stepping = self.race_stepping();
+        // The menus step on every tick too, and a `--drive` frame is exactly one of them: the
+        // drive's picture is the step itself (`docs/rendering/between-ticks.md`, "The front end").
+        let menu_alpha =
+            if (self.dev.lockstep && self.dev.lockstep_fraction.is_none()) || self.dev.waiting {
+                1.0
+            } else {
+                self.clock.interpolation_alpha()
+            };
         self.phases.mark(super::phases::Phase::Setup);
         let (scene_stats, video_label) = match self.stack.top_mut() {
             Stage::Launcher(stage) => {
@@ -1025,6 +1033,7 @@ impl Session {
                 .ticker_tips
                 .as_ref()
                 .map_or(&[][..], |(_, tips)| tips.as_slice());
+            stage.draw_alpha = menu_alpha;
             stage.render(
                 &self.gpu,
                 &mut encoder,

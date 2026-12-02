@@ -125,6 +125,12 @@ impl CraftControl {
         self.wheel_pull > 0.0 || self.pose.zoom > law.zoom_active
     }
 
+    /// Places the drawn turn, for a test of what a draw does across the wrap.
+    #[cfg(test)]
+    pub(super) fn set_turn(&mut self, turn: [f32; 2]) {
+        self.pose.turn = turn;
+    }
+
     /// The terms as they stand.
     #[must_use]
     pub fn pose(&self) -> CraftPose {

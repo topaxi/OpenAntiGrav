@@ -198,6 +198,55 @@ A blend is skipped, and the current tick drawn as it is, across:
   the menus (drawn at `1.0`), and a race just resumed from there
   (`Race::settle_poses` forgets its last tick).
 
+## The front end
+
+The menus step at 60 Hz as the race does: `MenuStage::tick` runs inside the session's
+fixed-step loop with the tick's `dt`. A display faster than 60 Hz used to redraw the last
+step's state until the next one. Two things a player watches move are now drawn between the
+last two steps, by the frame clock's `TickClock::interpolation_alpha`
+(`MenuStage::draw_alpha`, set by the session before it draws the menus and `1.0` for every
+capture):
+
+- **The craft on a picker** (every title's Ship Select, Track Select's circuit model).
+  `PickerStage::tick_step` keeps the previous step's `ShipPlayer` (the player's turn, pan and
+  zoom, and the depth fit's framing) and the circuit turntable; the draw blends them
+  (`ShipPlayer::between`, `Turntable::between`). The turn is carried across the law's wrap
+  (HD's `3.1459`) rather than swept back through it. A Pulse/Pure orbit (`orbit_for`) and the
+  model's animation clock are drawn at the step's seconds less the part of a step the frame
+  is short of the next one. A step to another selection keeps no previous pose and draws
+  as it stands (a snap).
+- **The campaign flyer cards' swing** (`CardSwing::between`, `CampaignStage`): each card's
+  yaw and pivot between the last two steps; leaving `Campaign Selection` forgets the swing.
+
+**Fury Ship Select and the flyer cards draw into the backdrop's scene**
+(`FuryBackdrop::prepare`), which steps its cloud, feedback and the bloom chain's adaptation
+once per backdrop clock frame. Redrawing the whole scene per display frame would step all
+three 2.4 times too fast at 144 Hz. So a frame the backdrop already drew is not stepped
+again: `FuryBackdrop::redraw_models` copies the backdrop-only field it kept
+(`Targets::base`), draws the models over it with the new pose, presents it to the chain and
+runs the chain with `Chain::run_again`, which steps the adaptation from the state the frame's
+first run started from, not the one it left. The craft therefore keeps the chain's exposure
+and bloom, and its luma still feeds the adaptation, once per backdrop frame. Only the live
+menus ask for it (draw alpha below `1.0`); `settle_fury_backdrop` and captures never do, so
+every menu capture (`--menu-page`, `preview_pass`, `FitMotion::stepped`) hashes as before.
+Outside the craft's box a redrawn frame differs from the first by at most 2 of 255 (the bloom
+reading the moved craft).
+
+`--drive` reads this with `frames F` (a fraction of a tick per frame) and `screenshot`:
+`frames 0.25` then eight shots of HD's Ship Select after `rstick 1 0 20` moved the craft's
+box changes by 22.4k to 23.1k pixels (over 30 levels of 765) between frames inside one
+step, where the stepped draw repeats the frame; the campaign selection's swing by 23.5k to
+23.9k. Omega's Ship Select (**ported**, with its own unit test `the_drawn_turn_follows_omegas_law_with_no_fit`; HD's front end, no Fury backdrop: the craft is drawn straight
+over the page each frame, with Omega's own `ship_control` law and no fit) moves 9.9k pixels
+per in-step frame in the same box.
+
+A mouse drag on the craft (`mouse X Y; drag 150 0`) turns it and the blend follows it. The
+extra chain run per in-step frame (Fury menus only) is not timed.
+
+Still stepped, not yet wired: the menu page-change tween, the campaign footer ticker, the pure
+chain's choice and art, and the tournament table. Every other front-end tween advanced in
+`MenuStage::tick` also steps, the track previews and loading screens untraced.
+
 ## Captures stay byte-identical
 
 A capture, a trace, `--screenshot` and the headless paths advance one tick per
