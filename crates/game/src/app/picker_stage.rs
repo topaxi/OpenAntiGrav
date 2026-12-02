@@ -796,11 +796,15 @@ impl PickerStage {
         // selected model's box is known.
         let (craft, framing) = self.drawn_craft();
         // `Ship Select`'s `<Mode3D>` craft takes the player's turn on top of its authored
-        // rotation, as the widget screens take it on top of theirs.
+        // rotation; where the title keeps a turned craft in its frame ([`oag_title::ShipControl::keeps_in_frame`])
+        // that is [`crate::preview::craft_frame::refit`], else the rotation alone.
+        let keeps_in_frame = self.craft_law().is_some_and(|law| law.keeps_in_frame);
         let mode3d_model = self.mode3d_model().map(|model| {
             let mut placed = crate::preview::placed_mode3d(&model, self.model.kind(), space);
-            placed.rotation[0] += craft.turn[0];
-            placed.rotation[1] += craft.turn[1];
+            if !keeps_in_frame {
+                placed.rotation[0] += craft.turn[0];
+                placed.rotation[1] += craft.turn[1];
+            }
             placed
         });
         let ship_fit = self.ship_fit().and_then(|(fit, _)| Some((*fit, framing?)));
@@ -840,6 +844,26 @@ impl PickerStage {
                 space,
                 safe_area,
             );
+            preview.draw_matrices(
+                device,
+                queue,
+                encoder,
+                view,
+                viewport,
+                target_size,
+                space,
+                view_projection,
+                model,
+                seconds,
+            );
+        } else if let Some((view_projection, model)) = mode3d_model
+            .as_ref()
+            .filter(|_| keeps_in_frame && craft.turn != [0.0; 2])
+            .and_then(|rest| {
+                let bounds = crate::preview::craft_frame::Bounds::of(preview.model())?;
+                crate::preview::craft_frame::refit(&bounds, rest, space, craft.turn)
+            })
+        {
             preview.draw_matrices(
                 device,
                 queue,

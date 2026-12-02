@@ -591,3 +591,42 @@ fn the_right_stick_turns_pulses_ship_select_craft_and_it_returns_to_rest() {
         "the craft did not return to rest: {last:?}"
     );
 }
+
+/// A craft the right stick has turned side-on stays inside its frame: the screen's left edge
+/// beside it is as bare as it is at rest. Without the refit the long hull, turned across the
+/// camera, runs off the edge.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd and a GPU adapter"]
+fn a_side_on_pulse_craft_does_not_run_off_the_screen() {
+    let Some(image) = super::pulse() else {
+        return;
+    };
+    let shots = oag_testdata::scratch::dir("ship-turn-frame");
+    let shot = |name: &str| shots.join(format!("{name}.png"));
+    let script = format!(
+        "boot; until stage=menu within 3000; select racebox; press cross; until page=race; \
+         select launch_race; press cross; until screen.id=track-select; ticks 30; \
+         press cross; until screen.id=ship-select; ticks 400; screenshot {}; \
+         rstick 1 0 80; ticks 30; screenshot {}",
+        shot("rest").display(),
+        shot("side").display(),
+    );
+    without_mods(&image, "screens-ship-frame", &script);
+    let read = |name: &str| {
+        oag_texture::replacer::decode_png(&std::fs::read(shot(name)).expect("a screenshot"))
+            .expect("a PNG")
+    };
+    let (rest, side) = (read("rest"), read("side"));
+    assert_eq!((rest.width, rest.height), (side.width, side.height));
+    let (width, height) = (rest.width as usize, rest.height as usize);
+    let mut moved = 0;
+    for y in height / 5..height * 4 / 5 {
+        for x in 0..width / 100 {
+            let at = (y * width + x) * 4;
+            if (0..3).any(|c| rest.rgba[at + c].abs_diff(side.rgba[at + c]) > 8) {
+                moved += 1;
+            }
+        }
+    }
+    assert_eq!(moved, 0, "the turned craft ran off the screen's left edge");
+}

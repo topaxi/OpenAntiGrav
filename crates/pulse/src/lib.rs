@@ -342,6 +342,7 @@ pub const SHIP_CONTROL: oag_title::ShipControl = oag_title::ShipControl {
     push_scale: 0.0,
     idle_frames: 181,
     idle_step: 0.05,
+    keeps_in_frame: true,
 };
 
 /// Pulse's front end: the layout its `Skin.xml` authors and the boot chain a

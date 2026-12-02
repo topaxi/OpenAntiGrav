@@ -32,6 +32,7 @@ use oag_ui_screens::picker::slideshow::Slideshow;
 
 use crate::render::letterbox_in;
 
+pub mod craft_frame;
 pub mod hull_shine;
 pub mod hull_swap;
 pub mod psp2_scene;
