@@ -494,10 +494,20 @@ d-pad is never taken from the list. Reason: the craft sits in the left half of a
 `<Mode3D>` camera beside the stat panel; HD's zoom narrows the lens by up to 30 degrees and
 would run the craft into the panel, and the pan has nothing to move. The turn adds to the
 authored `<Mode3D>` rotation (`picker_stage::draw_preview`), about X and Y as HD's does.
-Known consequence, not fixed: HD refits the craft's box as it turns (`ship_preview_fit`);
-Pulse has no fit, so a craft turned side-on is wider than the left half and runs off the
-screen's left edge. Test: `drive_ground_truth::screens::the_right_stick_turns_pulses_ship_select_craft_and_it_returns_to_rest`
-and `ship_model::control::tests::pulses_law_turns_the_craft_and_does_not_zoom_or_pan_it`.
+**The turned craft is refitted to the frame it rests in** (`oag_game::preview::craft_frame`,
+`ShipControl::keeps_in_frame`, Pulse's data; HD and Omega keep their own fit). HD refits its
+craft every frame to a box in a window (`ship_preview_fit`); Pulse has no fit, so a craft
+turned side-on, being longer across the camera than at rest, ran off the frame and over the
+screen's left edge. The refit makes HD's two moves on the craft's vertex bounding box: the
+depth moves away until the turned box's projected size is no larger than the box's own at rest
+(the window), and the picture slides until the box is centred where the rest box is. At rest
+(turn zero) the authored `<Mode3D>` pose is drawn untouched: the craft region is pixel-identical
+with the refit off and on (live frames, 0 differing pixels in the craft's frame; only the footer
+ticker moves). Chosen, not measured: the window is the rest box, and the fit is solved each
+frame from the eased turn rather than stepped as HD's depth is. Turned right, side-on, up and
+down all stay in the left frame clear of the stat panel (read in a six-frame sheet). Tests: `drive_ground_truth::screens::the_right_stick_turns_pulses_ship_select_craft_and_it_returns_to_rest`,
+`a_side_on_pulse_craft_does_not_run_off_the_screen`, `ship_model::control::tests::pulses_law_turns_the_craft_and_does_not_zoom_or_pan_it`
+and `craft_frame::tests`.
 HD and Omega are unchanged (their laws have a non-zero `zoom_scale`).
 
 ### The row a fresh profile opens on (2026-11-23)

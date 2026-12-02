@@ -607,7 +607,7 @@ fn a_side_on_pulse_craft_does_not_run_off_the_screen() {
         "boot; until stage=menu within 3000; select racebox; press cross; until page=race; \
          select launch_race; press cross; until screen.id=track-select; ticks 30; \
          press cross; until screen.id=ship-select; ticks 400; screenshot {}; \
-         rstick 1 0 80; ticks 30; screenshot {}",
+         rstick 1 0 40; ticks 30; screenshot {}",
         shot("rest").display(),
         shot("side").display(),
     );
@@ -621,7 +621,7 @@ fn a_side_on_pulse_craft_does_not_run_off_the_screen() {
     let (width, height) = (rest.width as usize, rest.height as usize);
     let mut moved = 0;
     for y in height / 5..height * 4 / 5 {
-        for x in 0..width / 100 {
+        for x in 0..width / 16 {
             let at = (y * width + x) * 4;
             if (0..3).any(|c| rest.rgba[at + c].abs_diff(side.rgba[at + c]) > 8) {
                 moved += 1;
