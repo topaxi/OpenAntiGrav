@@ -19,7 +19,8 @@ impl Race {
     /// The title's demo rules that reach the simulation are laid over the race too: the
     /// opponents' weapon-use odds are multiplied by [`oag_title::demo::Rules::ai_weapon_use`]
     /// (`oag_ai::weapon_ai::Law::use_scale`), and an impact shakes the camera only if
-    /// [`oag_title::demo::Rules::camera_shake`] says so. A title whose demo watches through the
+    /// [`oag_title::demo::Rules::camera_shake`] says so; the announcer voices a perfect lap or a new lap record only if
+    /// [`oag_title::demo::Rules::lap_voices`] says so. A title whose demo watches through the
     /// spectator director gets it from the first tick when the circuit authors stations for it
     /// ([`crate::finish_camera`]); without, the chase camera stays.
     ///
@@ -32,6 +33,7 @@ impl Race {
         #[cfg(feature = "view")]
         {
             self.view.camera_shake_on = demo.rules.camera_shake.value;
+            self.view.lap_voices_on = demo.rules.lap_voices.value;
         }
         #[cfg(feature = "view")]
         if demo.camera.value == oag_title::demo::Camera::Spectator

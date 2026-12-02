@@ -120,7 +120,8 @@ impl RaceView {
         // is a `max` that other things may one day also arm and this must follow
         // the pad specifically.
         if self.boost_fov_kick != oag_display::display::BoostFovKick::OFF {
-            let boosting = core.sim.world.ships[core.player_slot()].physics.pad_timer > 0.0;
+            let boosting = core.sim.world.ships[core.player_slot()].physics.pad_timer > 0.0
+                && self.on_a_craft_camera();
             self.boost_kick = step_boost_kick(self.boost_kick, boosting, core.sim.dt);
         }
 

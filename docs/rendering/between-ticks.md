@@ -145,78 +145,12 @@ Code: `crates/raceplay/src/between_ticks.rs`. Tests: its unit tests in
   accessor tests alone. **Checked against 2048 and Omega: ported**, one code path (`Race::quake_wave` is their
   road's reader, `crates/2048/src/lib.rs:271`, `crates/omega/src/lib.rs:268`), tested title-agnostically; no
   disc run of either title.
-  **LOW LATENCY MOTION with QUAKE LIFTS SHIPS (no float or sink seen):** the craft and camera are drawn a tick
-  ahead of the interpolated road and carry the tick's wave lift swept with them, so a lifted craft is up to one
-  tick of the wave's own motion ahead of its bump. Bound, from the profile: slope `12 * pi / (2 * half_width)`
-  per unit, 0.75 at launch (`half_width` 25) and 0.29 at the end (65), times the 4.5 units the wave moves a
-  tick plus the craft's own 2 or so: up to about 5 units at the steepest flank early in a wave, about 2 later.
-  A frame of the Quake reaching the local craft on Pulse (`--force-quake 302:1 --ticks 310`, alpha 0, 0.5, 1, with
-  and without the option) shows the hull riding the road with no gap either way, but the wave's own wash covers
-  the road around the hull, so it does not settle the bound above. The road under this option takes the
-  uniform path, whose wave position is the course sample nearest the wave (`advance_quake_visual`), a coarser
-  step than the craft's own lift, which reads the wave's progress; that gap is older than this change.
 - **Stays stepped**, because it is discrete in the originals too: HUD numbers,
   message lines, sprite frames, particle spawns, flashes and washes, the
   shield's flicker (the colour fade under it blends), the cannon muzzle flash. Also stepped, by choice: the
   weather's rain and snow fields (field coordinates placed with the drawn
   camera, so they draw with no move), and the cloud sprites, which never move (only their roll phase
   steps, by at most 0.002 rad a tick, invisible).
-
-## Drawn past the tick (LOW LATENCY MOTION)
-
-Interpolation shows the world up to one tick (16.7 ms) behind the newest. `graphics.low_latency_motion`
-(GRAPHICS ADVANCED, off by default, ours, applies live, every title) wins that back for the two things a
-player steers by: **the local craft's model matrix and the chase camera's view** are drawn at
-`t = 1 + alpha` along previous -> current (`between_ticks::sweep_transform` and `sweep_view`, the same
-decompositions as the blend with `t` allowed past `1`: positions and scales continue along their line and
-the slerp keeps its angular speed). The cockpit view follows the craft's pose, so it extrapolates with it. The
-pose at alpha `0` is then the newest tick and the pose at alpha `1` the one after it, so the frame is a tick
-nearer the newest than interpolation, at the price of guessing the next tick from the last.
-
-- **A tick that struck the craft is drawn as it is.** `RaceView::note_seat_tick` sets a contact flag at
-  the end of every tick path (cleared first by `capture_poses`) when the local craft met a wall
-  (`Evaluated::wall.impact`, or any non-floor wall contact such as a scrape), another craft
-  (`RaceView::pair_contacts`), a landed weapon hit, or went out of the world. While it is set the craft
-  and camera are drawn at `t = 1`, the newest tick untouched, not interpolated: the frame before was
-  already drawn near that tick, so falling back to `t = alpha` would jump a whole tick backwards. The
-  next clean tick extrapolates again; the flag is draw state, outside `RaceSim::state_hash`.
-- **The snap keys apply as before** (a cut, a view cycle, a respawn, `SNAP_DISTANCE`): a snapped pose
-  is drawn at the tick, never swept. Pure's sheared chase view extrapolates through the same
-  `shape * rotation` split `blend_view` uses ("A view that is not a rotation").
-- **Only the local craft and its camera.** Remote craft, projectiles, the ghost, the trail rings, particle shifts
-  and the reticle stay interpolated (a tick behind): the trail head is the nozzle as drawn, so it follows the
-  extrapolated hull and the ring behind it is up to one tick older than the head. The head's stretch
-  between its newest sample and the nozzle grows by up to a tick of travel; in the captures read for this change
-  (Pulse PSP and Pure, autopilot, alpha 0.5) the plume is longer, not detached. The camera's speed terms (field
-  of view widen, boost kick) stay interpolated: a linear extrapolation of a clamped quantity is not worth a
-  tick of lag in a few degrees. The `original` shadow tier's hull lerp takes the same `t` for the local craft
-  (`HullGather::blend_into`; its colour strength stops at the tick), and the blob shadow's ray reads
-  `RaceView::body_between`, which sweeps the same way.
-- **One view only.** A split-screen race (`viewport_count() > 1`) and a multi-window race
-  (`Race::windowed`) are drawn between the ticks as before: each seat's pose there is blended by
-  `viewpoint`'s own per-seat path, and extrapolating one seat beside another's interpolated craft
-  was not worth a second mechanism. The setting stays offered; it applies when the race is one view.
-- **Captures, pauses and parked races are the tick.** The extrapolation is gated on a draw alpha below
-  `1.0`: a capture, `--screenshot`, a trace, a paused race (the window passes `1.0`) and a race parked
-  behind the menus draw `t = 1` exactly, with the setting on or off. A headless capture hands the setting over only
-  for `--draw-alpha` below `1.0`, so no capture without it moves.
-- **It enters no state.** The flag lives on `RaceView`; `the_setting_leaves_the_simulation_alone`
-  (`crates/raceplay/src/tests/between_ticks/extrapolation.rs`) holds the state hash equal across thirty ticks drawn
-  at alpha `0.5` with the setting on and off, and nothing here is in a replay, a net message or a bench or record key.
-- **The cost** is the same blend with `t > 1`: one model matrix and one view per frame. Frame-phases on the
-  Steam Deck (the recipe in the thread this came from) is owed by the maintainer; it is a handful of blends.
-
-Evidence (Pulse PSP first circuit, EU disc, autopilot, 960x540, `--ticks 700 --draw-alpha A`, the same settings
-file but for `[graphics] low_latency_motion`): at `A = 1.0` the capture hashes identically on and off on Pulse PSP,
-Pure, Pulse PS2 and HD (internal view too on Pulse PSP). The mean absolute pixel difference from the real tick 701
-(`--ticks 701`) of the frame drawn at `A = 0.5` after tick 700 is 12.4 off and 6.6 on for Pulse PSP, 19.6 off and
-10.2 on for Pure: the extrapolated frame is the nearer to the next tick, where the interpolated one is half a tick
-behind the one before. 2048 and Omega are Vita and PS4 packages with encrypted contents, so no capture was taken there; they
-share the code path (nothing in the draw is per title).
-Unit tests (same file): a sweep past one carries the motion on, rigid and sheared; the local craft and its camera
-sit `1.25` of the way along at alpha `0.25` while a remote craft is at `0.25`; a wall-impact tick and a craft-contact
-tick are drawn at the tick at every alpha (reverting `note_seat_tick` turns both red) and the next clean tick extrapolates
-again; a split race draws between the ticks (dropping the one-view gate turns it red).
 
 ## A view that is not a rotation
 
@@ -290,6 +224,55 @@ A blend is skipped, and the current tick drawn as it is, across:
   the menus (drawn at `1.0`), and a race just resumed from there
   (`Race::settle_poses` forgets its last tick).
 
+## The front end
+
+The menus step at 60 Hz as the race does: `MenuStage::tick` runs inside the session's
+fixed-step loop with the tick's `dt`. A display faster than 60 Hz used to redraw the last
+step's state until the next one. Two things a player watches move are now drawn between the
+last two steps, by the frame clock's `TickClock::interpolation_alpha`
+(`MenuStage::draw_alpha`, set by the session before it draws the menus and `1.0` for every
+capture):
+
+- **The craft on a picker** (every title's Ship Select, Track Select's circuit model).
+  `PickerStage::tick_step` keeps the previous step's `ShipPlayer` (the player's turn, pan and
+  zoom, and the depth fit's framing) and the circuit turntable; the draw blends them
+  (`ShipPlayer::between`, `Turntable::between`). The turn is carried across the law's wrap
+  (HD's `3.1459`) rather than swept back through it. A Pulse/Pure orbit (`orbit_for`) and the
+  model's animation clock are drawn at the step's seconds less the part of a step the frame
+  is short of the next one. A step to another selection keeps no previous pose and draws
+  as it stands (a snap).
+- **The campaign flyer cards' swing** (`CardSwing::between`, `CampaignStage`): each card's
+  yaw and pivot between the last two steps; leaving `Campaign Selection` forgets the swing.
+
+**Fury Ship Select and the flyer cards draw into the backdrop's scene**
+(`FuryBackdrop::prepare`), which steps its cloud, feedback and the bloom chain's adaptation
+once per backdrop clock frame. Redrawing the whole scene per display frame would step all
+three 2.4 times too fast at 144 Hz. So a frame the backdrop already drew is not stepped
+again: `FuryBackdrop::redraw_models` copies the backdrop-only field it kept
+(`Targets::base`), draws the models over it with the new pose, presents it to the chain and
+runs the chain with `Chain::run_again`, which steps the adaptation from the state the frame's
+first run started from, not the one it left. The craft therefore keeps the chain's exposure
+and bloom, and its luma still feeds the adaptation, once per backdrop frame. Only the live
+menus ask for it (draw alpha below `1.0`); `settle_fury_backdrop` and captures never do, so
+every menu capture (`--menu-page`, `preview_pass`, `FitMotion::stepped`) hashes as before.
+Outside the craft's box a redrawn frame differs from the first by at most 2 of 255 (the bloom
+reading the moved craft).
+
+`--drive` reads this with `frames F` (a fraction of a tick per frame) and `screenshot`:
+`frames 0.25` then eight shots of HD's Ship Select after `rstick 1 0 20` moved the craft's
+box changes by 22.4k to 23.1k pixels (over 30 levels of 765) between frames inside one
+step, where the stepped draw repeats the frame; the campaign selection's swing by 23.5k to
+23.9k. Omega's Ship Select (**ported**, with its own unit test `the_drawn_turn_follows_omegas_law_with_no_fit`; HD's front end, no Fury backdrop: the craft is drawn straight
+over the page each frame, with Omega's own `ship_control` law and no fit) moves 9.9k pixels
+per in-step frame in the same box.
+
+A mouse drag on the craft (`mouse X Y; drag 150 0`) turns it and the blend follows it. The
+extra chain run per in-step frame (Fury menus only) is not timed.
+
+Still stepped, not yet wired: the menu page-change tween, the campaign footer ticker, the pure
+chain's choice and art, and the tournament table. Every other front-end tween advanced in
+`MenuStage::tick` also steps, the track previews and loading screens untraced.
+
 ## Captures stay byte-identical
 
 A capture, a trace, `--screenshot` and the headless paths advance one tick per
@@ -324,11 +307,7 @@ alpha `1.0` the accessor returned the tick's body position bit for bit.
 
 - **Interpolation, one tick late.** Drawing between the last two ticks shows
   the state up to one tick (16.7 ms) behind the newest. Extrapolating past the
-  newest tick avoids the latency but overshoots a wall hit by up to a tick:
-  the local craft and camera do it behind an off-by-default setting, and not
-  across a tick that struck the craft ("Drawn past the tick"). A craft that
-  is about to hit a wall is still drawn up to a tick into it on the frames
-  before the tick that lands the hit: nothing can know the hit is coming.
+  newest tick avoids the latency but overshoots a wall hit by up to a tick.
 - **Slerp, not nlerp.** A handful of matrices a frame; slerp keeps the angular
   speed even across the tick.
 - **The shadow hulls lerp between two ticks' projections** rather than projecting from the

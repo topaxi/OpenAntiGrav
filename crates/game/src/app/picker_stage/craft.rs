@@ -8,6 +8,83 @@ use oag_ui::pointer::{Pointer, contains};
 
 use super::PickerStage;
 use crate::preview::ship_model::control::Craft;
+use crate::preview::ship_model::{Framing, ShipPlayer};
+use crate::preview::track_model::Turntable;
+
+/// What a draw between two 60 Hz steps of the screen needs of the step before: the poses the
+/// previous step left, and how far into the next one the frame is. Draw-side only, as the
+/// race's `RaceView` history is (`docs/rendering/between-ticks.md`, "The front end").
+#[derive(Debug, Clone, Copy)]
+pub(super) struct StepBlend {
+    /// How far the frame is from the last step to the next, 1 being the last step exactly.
+    alpha: f32,
+    /// The seconds a step makes.
+    dt: f32,
+    /// The selection the poses below belong to: a step to another one draws without a blend.
+    selection: Option<usize>,
+    ship: Option<ShipPlayer>,
+    turntable: Turntable,
+}
+
+impl StepBlend {
+    /// A step to `selection` took place, `dt` seconds long, from the poses `before` to the ones
+    /// `now`.
+    fn stepped(
+        &mut self,
+        selection: usize,
+        dt: f32,
+        before: (Option<ShipPlayer>, Turntable),
+        now: Turntable,
+    ) {
+        let same = self.selection == Some(selection);
+        *self = Self {
+            dt,
+            selection: Some(selection),
+            ship: before.0.filter(|_| same),
+            turntable: if same { before.1 } else { now },
+            alpha: self.alpha,
+        };
+    }
+
+    fn craft(&self, now: Option<&ShipPlayer>) -> (Craft, Option<Framing>) {
+        let Some(now) = now else {
+            return (Craft::default(), None);
+        };
+        match self.ship.as_ref() {
+            Some(before) => now.between(before, self.alpha),
+            None => (now.craft(), now.framing()),
+        }
+    }
+
+    /// `seconds`, the screen's clock at the last step, less the part of a step the frame is
+    /// short of the next one.
+    fn seconds(&self, seconds: f32) -> f32 {
+        if self.selection.is_some() {
+            (seconds - (1.0 - self.alpha) * self.dt).max(0.0)
+        } else {
+            seconds
+        }
+    }
+
+    fn turntable(&self, now: &Turntable, law: Option<&oag_title::CircuitTurntable>) -> Turntable {
+        match law {
+            Some(law) if self.selection.is_some() => now.between(&self.turntable, self.alpha, law),
+            _ => *now,
+        }
+    }
+}
+
+impl Default for StepBlend {
+    fn default() -> Self {
+        Self {
+            alpha: 1.0,
+            dt: 0.0,
+            selection: None,
+            ship: None,
+            turntable: Turntable::default(),
+        }
+    }
+}
 
 impl PickerStage {
     /// The law the player's control follows on this screen, where the title has one and the
@@ -101,6 +178,38 @@ impl PickerStage {
             );
     }
 
+    /// One fixed step of everything the screen draws a pose of: the craft's fit and turn and the
+    /// circuit's turntable, keeping the poses the step before left for [`Self::set_draw_alpha`]'s
+    /// blend. A step to another selection keeps none, so it is drawn as it stands.
+    pub(crate) fn tick_step(&mut self, aspect: f32, dt: f32) {
+        let (ship, table) = (self.ship_player, self.turntable);
+        self.tick_craft(aspect, dt);
+        self.tick_turntable(dt);
+        self.blend
+            .stepped(self.model.index(), dt, (ship, table), self.turntable);
+    }
+
+    /// Sets how far between the last two steps the next draw is: `1.0` is the last step
+    /// exactly, which is what every capture draws.
+    pub(crate) fn set_draw_alpha(&mut self, alpha: f32) {
+        self.blend.alpha = alpha.clamp(0.0, 1.0);
+    }
+
+    /// The craft's pose and the fit's framing as the next draw shows them.
+    pub(super) fn drawn_craft(&self) -> (Craft, Option<Framing>) {
+        self.blend.craft(self.ship_player.as_ref())
+    }
+
+    /// The screen's clock as the next draw shows it.
+    pub(super) fn drawn_seconds(&self) -> f32 {
+        self.blend.seconds(self.model.seconds())
+    }
+
+    /// The circuit turntable as the next draw shows it.
+    pub(super) fn drawn_turntable(&self, law: Option<&oag_title::CircuitTurntable>) -> Turntable {
+        self.blend.turntable(&self.turntable, law)
+    }
+
     /// The zoom and turn terms as text, for a drive script to read.
     pub(crate) fn craft_report(&self) -> Option<(String, String)> {
         let player = self.ship_player.as_ref()?;
@@ -110,11 +219,7 @@ impl PickerStage {
             format!("{:.2},{:.2}", craft.turn[0], craft.turn[1]),
         ))
     }
-
-    /// What the player has done to the craft, for the draw.
-    pub(crate) fn craft(&self) -> Craft {
-        self.ship_player
-            .as_ref()
-            .map_or_else(Craft::default, |player| player.craft())
-    }
 }
+
+#[cfg(test)]
+mod tests;
