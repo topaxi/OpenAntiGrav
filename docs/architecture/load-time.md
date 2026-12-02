@@ -857,10 +857,10 @@ store instead of the disc (`Archives::taking_read_ahead`).
 
 **What it reads**: the circuit's `.vex`, a 2048 circuit's collision container, HD's baked
 `.probes` and its `sky.gtf`. Per title that is `track.vex` (4.9 MiB) on Pulse and Pure, the
-`.vex` (1.5 MiB), the probes (6.3 MiB) and the sky (12 MiB) on HD. **Not the team's files,
+`.vex` (1.5 MiB), the probes (6.3 MiB) and the sky (12 MiB) on HD, and the model container beside
+the track file where the track file points outside itself (HD's 19 MiB, Omega's 31 MiB). **Not the team's files,
 handling, weapons or the craft** (the stage table: `craft handling`, `global tunables`, `weapon
-tables` and `roster` read 0.1 to 0.6 ms on HD and 0.3 to 1.8 ms on PSP, nothing to hide), and
-**not the model container beside the track file** (see below).
+tables` and `roster` read 0.1 to 0.6 ms on HD and 0.3 to 1.8 ms on PSP, nothing to hide).
 
 **What can go stale, and why nothing can.** A taken entry is the entry the load would have read:
 the store keeps the archive each entry came out of and answers a name only for that archive, and
@@ -932,17 +932,18 @@ Per stage, 2 s dwell, one run each, load 2:
 | `sky and pad models` | 4.4 ms | 7.9 ms | 64.9 ms | **46.4 ms** |
 | the prefetch itself | | 81 ms, 1 entry | | 49 ms, 3 entries, 20 MiB |
 
-**The model container is left to the load, and why.** The first version also read the model
-container beside the track file (HD's `track_reversed.rcsmodel`, 19 MiB; Omega's 31 MiB) in the
-prefetch: Omega's peak RSS rose 1,525 to 1,825 MiB (+20 %, three runs each) for no time gained.
-The cause is glibc's dynamic mmap threshold: freeing a buffer that size on the prefetch's thread
-raises it to that size for the whole process, so the load's texture buffers then come from the
-heap and fragment it. With `MALLOC_MMAP_THRESHOLD_=4194304` the same binary peaks at 1,397 MiB,
-and **the base binary at 1,403 MiB, against its default 1,525**: a fixed threshold is an 8 %
-peak-RSS cut on Omega by itself, not taken here (a process-wide allocator setting, its own lane).
-Reading the container only buys 34 ms on HD (`track geometry read` 41 to 33 ms is the disc's share),
-and HD with it in (load 13, 5 runs) was no better: 1,883 ms (1,815-2,117) to 1,839 ms (1,735-4,188), inside
-the spread, against 1,827 to 1,818 ms without it.
+**The model container, and the allocator behind its first removal.** The first version read the
+model container beside the track file (HD's `track_reversed.rcsmodel`, 19 MiB; Omega's 31 MiB) in
+the prefetch: Omega's peak RSS rose 1,525 to 1,825 MiB (+20 %, three runs each) for no time gained,
+and the read was taken out. The cause is glibc's dynamic mmap threshold: freeing a buffer that size
+on the prefetch's thread raises it to that size for the whole process, so the load's texture buffers
+then come from the heap and fragment it. `oag-game` now pins the threshold at start-up
+(`docs/architecture/memory.md`, "The mmap threshold": Omega's menu-path peak 1,535 to 1,414 MiB on
+its own), and the container is read by the prefetch again: with the pin, Omega's peak is 1,414 MiB
+with and without it (below `main`'s 1,535), confirm to first frame after a 2 s dwell 6,786 to 6,572
+ms (inside the spread), HD 2,252 to 2,226 ms, 1,102 to 1,115 MiB. The container buys little
+(`track geometry read` 41 to 33 ms is the disc's share on HD); it is read here because it costs
+nothing now.
 
 **Why it is safe.** The race's state hash is identical tick by tick with the read-ahead, without
 it (`OAG_NO_READ_AHEAD=1`) and after a back-out to another circuit; the 1-tick screenshots are
@@ -1065,6 +1066,34 @@ totals, same build and machine: Pulse PS2 1,017 ms, Pure 765 ms, HD Fury 2,293 m
 (`track model` 949 ms, `sound banks` 874 ms). All are 100.0 % in stages: on the
 headless path the phases are contiguous, so that share is a property of the
 method there, and the menu path's 99.6 % is the measured one.
+
+### Watching a load on the overlay
+
+With `graphics.perf_overlay = dev` the bottom-left corner lists what is loading now: one row
+per thread with a stage open, its name, the innermost open stage, how long that has been going
+on, and the bytes the thread has taken from the disc source since the stage began (blank where
+it has read none). A row goes when the thread's stage ends. Any other mode draws nothing and
+records nothing: the view is off until `oag_assets::load_trace::live::set(true)` (the frame
+loop sets it from the setting every frame, and a race launch sets it before it starts the
+load).
+
+It reads the same stages as the log, so it needs neither a trace nor `debug`:
+`load_trace::live` keeps, per thread that joined while the view was on, the stack of open stages
+and a counter the archive reads bump, and `oag_present::perf::load` draws the rows. A thread
+that has no load to join takes `load_trace::watch()` (the menus' `menu-source` and `menu-spare`
+workers do), which shows on the overlay and never enters a trace table. What the log prints is
+unchanged.
+
+On Pulse PSP EU the loading screen shows `race-load` through `open sources` to `cockpit, intro
+and clouds`, `race-banks` (`sound banks: read`, with its megabytes) beside it for a few frames,
+then `race-build` on `scene: sky, track shine, caustics`, where the shader compile sits. `race-build` is
+spawned when `race-load` lands, so those two never share a frame. Work done on the frame thread
+itself (the pause menu's foliage build) cannot appear: the overlay is drawn by the thread that
+is blocked doing it. `just test-data` runs `load_overlay_ground_truth`, which reads the corner
+of a real loading-screen frame under `dev` and under `fps`.
+
+An idle frame costs one atomic read in `live::rows` (17 ns, opt-level 0) and an empty-slice
+check in `perf::load::draw_list` (16 ns); six rows cost 0.4 µs to read and 5 µs to lay out.
 
 ### Eighth round (2026-12-02): a Pulse PSP race launch builds fewer pipelines, 13 % fewer instructions
 
@@ -1268,6 +1297,88 @@ twelve `clean lap ... laps 4 respawns 0`, as on main. No simulation crate change
 (`process_overrides` 16 %); particle sprites 11 % (`Sprite::from_gtf` per effect: the plasma
 rings texture is read four times); the `race-pads` thread 9 % (its own material reads on a handle
 with no shared memo); the race music's MP3 decode 10 % on its own thread.
+
+### Eleventh round (2026-12-02): a particle sprite decodes once per load, HD Fury launch 6.3 % fewer instructions
+
+**Question.** At least 5 % fewer user instructions for an HD Fury Vineta K launch
+(`--race --screenshot --ticks 1`) from decoding each particle sprite once per load
+(left open by the Ninth round: `plasmarings_1024x1024.gtf` read and decoded four times,
+`explosion_fijets_8x8.gtf` three, each over the read memo's 1 MiB cap).
+
+**Method.** As the Ninth round: frame-pointer release build of main (`40ce19e54`) and of the
+change, `perf stat -x, -e instructions:u`, interleaved, a scratch profile emptied before every
+run, the first pair of each title discarded (HD five kept, the other titles three), peak RSS from
+`/usr/bin/time`. Load average 23 to 98 over the session (instruction counts do not move with
+load).
+
+**The cut.** `oag_raceplay::assets::sprite_memo`: `particle_effect` asks the memo for each sprite
+by its archive entry before it reads and decodes it, and the effects loop of `load::view` opens
+the memo around itself, so one scope is one load's one archive set. A sprite is `Arc` pixels, so
+every effect's clone shares the one decode; a sprite that did not decode is remembered too. The
+per-effect `sprite(s) read` and `not read and drawn procedurally` report lines are unchanged.
+
+| Title | Instructions before / after (median) | Peak RSS before / after |
+| --- | ---: | ---: |
+| HD Fury, Vineta K | 29.102 G / **27.255 G (-6.3 %)** | 1,013 / **945 MB** |
+| 2048, default circuit | 28.533 G / 28.153 G (-1.3 %) | 485 / 477 MB |
+| Omega, default circuit | 79.076 G / 78.199 G (-1.1 %) | 1,530 / 1,546 MB |
+| Pulse PS2 | 26.324 G / 26.317 G (-0.03 %) | 392 / 392 MB |
+| Pulse PSP | 10.238 G / 10.238 G (0) | 272 / 271 MB |
+| Pure | 9.169 G / 9.169 G (0) | 287 / 287 MB |
+
+Spread of the five HD runs per binary under 20 M. Pulse PSP and Pure embed their sprites in the
+`.pob` and never reach the memo; Pulse PS2's `.pct` sprites repeat little. Omega's peak is 16 MB
+higher: the memo keeps every distinct sprite until the effects loop ends, where the old loop let
+each go once the sheet had packed it. HD's `effects library` stage reads 106 to 101 entries and
+inflates 22,046 to 15,219 KiB (`RUST_LOG=warn,oag=debug`, the stage line); its wall time at load
+44 read 422 to 340 ms (median of three, noise at that load; the instruction count is the figure).
+
+**Where the 1.87 G went** (`perf record -e instructions:u -c 2000000 --user-callchains --call-graph fp`,
+HD Fury Vineta K, main before and after the merge, both built non-incremental; shares of 29.12 G
+and 27.26 G turned back into instructions):
+
+| Symbol (self) | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| `Vec<u8>` collect of `rchunks_exact(row).flatten().copied()` (the bottom-up flip in `Sprite::from_container`) | 1,864 M | 818 M | -1,046 M |
+| `oag_texture::gtf::decode::level` | 1,503 M | 949 M | -554 M |
+| everything else, small items (`<[usize; 16]>::try_map` -90 M, `inflate_fast` -39 M, ...) | | | about -270 M |
+
+Inclusive, `Sprite::from_gtf` went from 3,095 M (10.6 %) to 1,358 M (5.0 %) and
+`listed_particle_effect` from 3,483 M to 1,625 M. `inflate` barely moved (-39 M): a sprite's file
+is small beside the circuit's, so the saving is decode work, not inflate.
+
+**What is left in the new profile** (of 27.26 G, inclusive unless marked self): inflate 19.2 %
+(self `inflate_fast_help_avx2` 16.6 %); pipeline creation 22.6 % (`process_overrides` 16.3 %,
+SPIR-V write 5.4 %, `naga` validation 9.3 %); race music MP3 decode 8.0 %; sound banks 7.8 %;
+the pad models 5.8 %; `gtf::decode::level` 5.8 %; texture upload 4.8 % (self `mip_chain` 4.3 %);
+the distinct sprites, still `Sprite::from_gtf` 5.0 %, of which the row flip alone is 818 M self
+(3.0 %): a byte-wise `flatten().copied().collect()` where a copy of whole rows would do.
+
+**The 27.55 G against 29.10 G.** The same code reads higher on this machine today. Built and
+measured here on the Ninth round's own commits (HD Fury Vineta K, `--ticks 1`, three runs each,
+spread under 20 M): `3788977c2` (the Ninth round's "before") 35.55 G against its recorded 33.86 G
+(+5.0 %), `31e3810ac` (its final build) 29.12 G against 27.55 G (+5.7 %), the merge `40ce19e54`
+29.11 G and the early-reads merge `d31d6bccc` 29.12 G, so no commit since the Ninth round moved the
+launch. Not the cause, each measured: an incremental against a non-incremental release build (both
+29.11 G), the official mods (an empty `OAG_MODS` reads 28.89 G, -0.2 G), a cold against a warm
+scratch profile (29.11 G both), a package update (`mesa`, `vulkan-radeon` last upgraded on
+2026-11-23). The offset is the same on both ends, so every before/after pair in a session
+compares, and the cause stays open: the Ninth round's machine state is not recoverable.
+
+**Heap.** `heaptrack` on the same two builds (HD Fury Vineta K, `--ticks 1`, memory cap 16 GiB):
+peak heap 1.01 G to 940.8 M (-70 MB, the `/usr/bin/time` peak RSS fell 66 MB), allocation calls
+8,131,265 to 8,130,253, temporary allocations 1,154,708 to 1,154,098, leaked 46.87 M both. So the
+memo removes about a thousand allocation calls and 70 MB held at the peak, and adds
+none. The peak's call sites were not attributed to a function: the 70 MB is more than the sprites
+the effects hold twice (the four 1024x1024 plasma rings are 16 MiB), and which other copies it is
+was not read off the tree. The RSS numbers above are what the table rests on.
+
+**Why it is safe.** The memo answers with the decode of exactly the entry asked for. The 1-tick
+screenshots of the six titles compare equal (`cmp`), and so do HD Vineta K frames at 300 ticks
+(`--autopilot`) and 900 ticks (`--autopilot --give rocket`). The loader report differs only in the
+read and inflate counts of the stages. No audio path changed. No simulation crate changed.
+
+**What is left**: the `race-pads` thread's own reads, the pipelines, the race music.
 
 ## Reproducing
 
