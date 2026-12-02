@@ -44,6 +44,107 @@ pub(super) fn ps3_pad_models(
     Ok((pad_model, weapon_pad_model))
 }
 
+/// What [`ps3_pad_models`] returns.
+pub(super) type PadModels = (Option<mesh::Model>, Option<mesh::Model>);
+
+/// What [`PadsJob`]'s thread read: the models, the report lines and the layer answers of its
+/// reads.
+#[cfg(not(target_arch = "wasm32"))]
+struct PadsRead {
+    models: Result<PadModels>,
+    report: Vec<String>,
+    layer_hits: Vec<oag_assets::layers::Hit>,
+}
+
+/// [`ps3_pad_models`] read on a thread of its own, on a second [`oag_assets::Archives`] handle,
+/// beside the track model it shares the geometry bytes with, and handed back where the serial
+/// load built them. Their textures go up through a sink of the thread's own, on the device the
+/// load's is open on, so a model is bound to the same device either way.
+///
+/// Where there is no second handle, or on the web, [`Self::finish`] builds them on the load's own.
+pub(super) struct PadsJob {
+    #[cfg(not(target_arch = "wasm32"))]
+    task: oag_thread::Task<Option<PadsRead>>,
+}
+
+impl PadsJob {
+    /// Starts reading the pads of the circuit whose `.rcsmodel` is `geometry`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn start(
+        options: &Options,
+        track: &str,
+        track_blob: &[u8],
+        geometry: &[u8],
+        store: oag_gpu::formats::SceneStore,
+    ) -> Self {
+        let options = options.clone();
+        let (track, track_blob, geometry) =
+            (track.to_string(), track_blob.to_vec(), geometry.to_vec());
+        // The sink's uploads reach the driver from this thread: it is a GPU worker until it ends
+        // (`oag_thread::gpu_workers`).
+        let sink = oag_mesh::mesh_render::current_texture_sink();
+        let guard = sink
+            .as_ref()
+            .map(|_| oag_thread::gpu_workers::Guard::enter("race-pads"));
+        let task = oag_thread::Task::spawn("race-pads", move || {
+            if let Some(guard) = guard {
+                guard.hold_to_thread_end();
+            }
+            let _trace = oag_assets::load_trace::join();
+            oag_assets::load_trace::phase("pad models: open handle");
+            let mut archives = super::second_handle::open(&options)?;
+            oag_assets::load_trace::phase("pad models: read");
+            let _scope = sink.as_ref().map(|(device, queue)| {
+                oag_mesh::mesh_render::TextureSinkScope::open(device, queue)
+            });
+            let mut report = Vec::new();
+            let models = ps3_pad_models(
+                &mut archives,
+                &track,
+                &track_blob,
+                (&geometry, store),
+                &mut report,
+            );
+            Some(PadsRead {
+                models,
+                report,
+                layer_hits: std::mem::take(&mut archives.layer_hits),
+            })
+        });
+        Self { task }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn start(
+        _options: &Options,
+        _track: &str,
+        _track_blob: &[u8],
+        _geometry: &[u8],
+        _store: oag_gpu::formats::SceneStore,
+    ) -> Self {
+        Self {}
+    }
+
+    /// The pad models, waiting for the thread if it is still reading; `archives`, `track`,
+    /// `track_blob`, `geometry` and `store` are the load's own, for the serial read.
+    pub(super) fn finish(
+        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))] mut self,
+        archives: &mut oag_assets::Archives,
+        track: &str,
+        track_blob: &[u8],
+        geometry: (&[u8], oag_gpu::formats::SceneStore),
+        report: &mut Vec<String>,
+    ) -> Result<PadModels> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(read) = self.task.join().and_then(Result::ok).flatten() {
+            super::second_handle::take_layer_hits(archives, read.layer_hits);
+            report.extend(read.report);
+            return read.models;
+        }
+        ps3_pad_models(archives, track, track_blob, geometry, report)
+    }
+}
+
 /// A Detonator race's pads on a title that ships no Detonator pad model
 /// (`oag_title::DetonatorPads::circuit_weapon_pad_key`): the race circuit's own first
 /// `Weapon Pad`, drawn once at each of `places` and held at key `key` of the weapon pad's
