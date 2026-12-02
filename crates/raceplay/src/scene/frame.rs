@@ -826,7 +826,6 @@ impl Scene {
             if !race.core.sim.ship_active(slot) || !shell_visible(race, slot) {
                 continue;
             }
-            let state = race.shield_of(slot);
             // The swell at the draw alpha (`Race::shield_scale_of`).
             let scale = Mat4::from_scale(Vec3::splat(race.shield_scale_of(slot)));
             // The previous pose composed with *this* frame's swell: the
@@ -838,7 +837,11 @@ impl Scene {
                 race.view.ship_model_matrix_of(&race.core, slot) * scale,
                 prev_vp * prev.ship(slot, race) * scale,
             );
-            shell.tint(queue, state.shell_colour(), recoloured);
+            shell.tint(
+                queue,
+                race.view.shell_colour_of(&race.core, slot),
+                recoloured,
+            );
             // The authored `u` scroll, on the global clock (shield-pickup.md).
             shell.write_anims(queue, seconds);
         }

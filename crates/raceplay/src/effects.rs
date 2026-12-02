@@ -621,15 +621,14 @@ impl Race {
         self.view.quake_point
     }
 
-    /// The road's lift under the Quake wave this frame, or
+    /// The road's lift under the Quake wave this frame (at the draw alpha, see
+    /// `between_ticks::road`), or
     /// [`QuakeWave::off`](oag_mesh::mesh_render::QuakeWave::off) with none in flight:
     /// what `Scene::quake` carries. It displaces only the surfaces whose vertex
     /// carries `quake`, which Wipeout HD's, 2048's and Omega's material readers mark.
     #[must_use]
     pub fn quake_wave(&self) -> oag_mesh::mesh_render::QuakeWave {
-        self.view
-            .quake_surface
-            .unwrap_or_else(oag_mesh::mesh_render::QuakeWave::off)
+        self.view.quake_surface_drawn(&self.core)
     }
 
     /// The `+Y` of the Quake wave's effect frame, while one travels.
