@@ -260,6 +260,18 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // race as none at all - the derived ribbon - and Wipeout 2048 made the
     // distinction matter: it ships one beside every circuit, in a container
     // that is not HD's, and that used to stop the race. The report says which.
+    // The pads read the same geometry as the track model and nothing the model builds, so they
+    // go beside it; whether the model built decides below whether their result is used.
+    let pads_job = match &ps3_geometry {
+        Some(geometry) if !mesh::rcs::psp2::is_psp2(geometry) => Some(pads::PadsJob::start(
+            options,
+            &track,
+            &track_blob,
+            geometry,
+            store,
+        )),
+        _ => None,
+    };
     let model_build = oag_assets::load_trace::span("track model build");
     let (rcs_model, mut behind_glass) = geometry::track_model(
         &mut archives,
@@ -324,9 +336,9 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // Both pad classes, decoded once and shared between the two blocks below. Only
     // HD's node tree has a recovered `Speedup Pad`/`Weapon Pad` class id; a 2048
     // source stays `(None, None)`, as `sky_model`'s own HD/2048 split just past it.
-    let pad_models = oag_assets::load_trace::span("pad models");
-    let (ps3_pad_model, ps3_weapon_pad_model) = match &ps3_geometry {
-        Some(geometry) if rcs_drawn && !mesh::rcs::psp2::is_psp2(geometry) => pads::ps3_pad_models(
+    let pad_models = oag_assets::load_trace::span("pad models: wait");
+    let (ps3_pad_model, ps3_weapon_pad_model) = match (&ps3_geometry, pads_job) {
+        (Some(geometry), Some(job)) if rcs_drawn => job.finish(
             &mut archives,
             &track,
             &track_blob,
