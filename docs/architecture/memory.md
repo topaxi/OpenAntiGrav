@@ -604,14 +604,26 @@ starts in a fraction of the first's time ([load time](load-time.md), "Twelfth ro
 - **The race scene's pipelines and shader modules**, for the life of the GPU device
   (`Gpu::race_pipelines`, an `oag_mesh::mesh_render::KeptBuildCache`). The scene's build
   cache (`pipeline_cache::Scope`) starts from the kept set and hands it back when the scene
-  is built; the least recently asked for go first. A pipeline holds about **71 KiB** resident
+  is built; the least recently asked for go first. The foliage pipelines a race compiles later on a worker
+  (the switch to depth sort) build through the same set (`Kept::build_more`), counted as
+  that race's. A pipeline holds about **71 KiB** resident
   (RADV on the RX 7800 XT: 1,200 pipelines of `mesh.wesl` added 87 MB to `VmRSS`), so a Pulse
   race's 63 are about 4.5 MiB and an HD race's 86 to 91 about 6.5 MiB. Not kept on the web.
 - **Archive entries whose read costs a decode** (an inflated PSARC block, an LZSS WAD entry,
   any entry of a CHD image), across race loads (`oag_assets::kept_reads`): whole entries up
   to 32 MiB, least recently used dropped first, keyed by the archive and the entry name. A
   layer's file (an override, a mod, the fallback) is never kept. An HD race leaves about
-  190 MiB, a Pulse race about 9 MiB.
+  190 MiB, a Pulse race about 9 MiB. **The store is filled off the load's path**: a load
+  only names what it decoded (`kept_reads::want`), and as a race is left for the menus
+  (`Session::leave_race`: its results, or QUIT from its pause menu) a worker reads those
+  entries again into the store (`race_cache::between_races`, `kept_reads::fill`: about 869
+  entries, 194 MB in 450 ms on HD Fury's default circuit). A race load that starts while it
+  runs stops it, and what it had not read is named again. Not on "no race on the stage
+  stack": a race's loading screen is not a race stage, so that fired during the load itself. Copying each entry as the load read it put a second copy in
+  fresh pages on the critical path: about 42,000 more minor faults and +3.4 % on HD's first
+  race ([load time](load-time.md), "Twelfth round"). A race started straight from another
+  (RACE AGAIN, the next tournament leg) passes no menu: what both named is read at the next
+  menu, least recently used first under the budget.
 
 **The budget is a function of the memory the machine reports**, never of what kind of machine
 it is (`race_cache::budget`). Before each race load (`Session::start_race_loading`) it is a
@@ -638,8 +650,8 @@ Worked examples of the formula (`race_cache::tests`):
 
 At a budget of 0 the pipelines are trimmed to the set the last race used, so they never hold
 more than that race already held (about 6.5 MiB on HD; the 71 KiB per pipeline is RADV's, Mali's
-is not measured). The budget is applied before a load and the stores change only while a load
-reads or a scene builds, with one exception: the system's memory warning (winit's
+is not measured). The budget is applied before a load; the entries change only in the menus
+between races and the pipelines only while a scene builds, with one exception: the system's memory warning (winit's
 `memory_warning`: Android's `onLowMemory`, iOS's warning) empties the entry store, sets the
 budget to 0 until the next load, and trims the pipelines to the last race's set, at whatever
 frame it arrives (nothing a running race reads is in either store). The ceiling and the 32 MiB

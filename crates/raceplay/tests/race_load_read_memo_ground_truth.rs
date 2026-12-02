@@ -65,10 +65,18 @@ fn a_second_race_load_reads_what_the_first_decoded_from_the_kept_entries() {
         .expect("loading the race")
     };
     let first = load();
+    let named = oag_assets::kept_reads::wanted();
+    assert!(named > 0, "the first load names what it decoded");
+    assert_eq!(
+        oag_assets::kept_reads::stats().entries,
+        0,
+        "and copies none of it on its own path"
+    );
+    let filled = oag_assets::kept_reads::fill(|| false);
     let kept = oag_assets::kept_reads::stats();
     assert!(
-        kept.entries > 0,
-        "the first load leaves what it decoded: {kept:?}"
+        filled == named && kept.entries == named,
+        "the fill reads every named entry into the store: {filled} of {named}, {kept:?}"
     );
     let second = load();
     let after = oag_assets::kept_reads::stats();

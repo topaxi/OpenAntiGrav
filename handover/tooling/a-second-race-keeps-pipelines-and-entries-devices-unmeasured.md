@@ -2,7 +2,7 @@
 status: blocked-hardware
 titles: [all]
 updated: 2026-12-02
-summary: "Race cache landed (Linux); Deck/S21 unmeasured, no Windows/macOS memory reader, HD other circuit -27 %, HD first race +3 %"
+summary: "Race cache landed (Linux); Deck/S21 unmeasured, no Windows/macOS memory reader, first race now level"
 size: S (60)
 difficulty: easy (70)
 ---
@@ -11,7 +11,8 @@ difficulty: easy (70)
 
 What landed: `docs/architecture/memory.md` ("Kept across races") and
 `docs/architecture/load-time.md` ("Twelfth round"). Pulse second races are 64 to 68 % faster,
-HD 43/44 % on the same circuit and 27 % on another.
+HD 41/42 % on the same circuit and 31 % on another; the first race is level with
+before the cache (the store fills as a race is left).
 
 ## Open
 
@@ -35,13 +36,17 @@ HD 43/44 % on the same circuit and 27 % on another.
     available, through `libc` (MIT OR Apache-2.0, already a Linux dependency of `oag-game`) or
     `mach2` (BSD-2-Clause OR MIT OR Apache-2.0, in `Cargo.lock`). Not checkable on this
     workstation: it needs a Mac or the macOS CI runner.
-- **HD on another circuit is -27 %**, under the 30 % bar: the circuit's model, textures and pads
-  are new. The decoded tier (RCS models, GTF pictures, `shared_pictures` across loads) was
+- **HD on another circuit is -27 to -31 %** (two rounds of four pairs), at the 30 % bar: the
+  circuit's model, textures and pads are new. The decoded tier (RCS models, GTF pictures, `shared_pictures` across loads) was
   declined for now; it would also cut a same-circuit race's remaining RCS/GTF decode (61 % of
   its `race-load`) and the texture mip chains (half of its `race-build`).
-- **HD's first race is about 50 ms slower (+3.4 %, wall, median of 12)**: filling the store
-  touches about 190 MB of fresh pages (about 40,000 more minor faults). Instructions do not
-  move. Whether the `mmap-threshold` lane's heap settings change it is not measured.
+- **A race started straight from another passes no menu** (RACE AGAIN, the next tournament
+  leg): `Session::leave_race` is not called, so nothing is filled until the next exit to the
+  menus. Whether to fill there too (at the results screen, before RACE AGAIN is pressed) is
+  open; it is the same `race_cache::between_races` call.
+- **The fill's cost on a frame**, if one ever runs under a drawn screen (the menus), is
+  unmeasured: about 450 ms of one core on HD. Measure on the Deck with `--frame-log` on the
+  menus right after a quit.
 - **The picker's `circuit-lengths` worker** re-decodes every circuit on each picker open
   (3.4 G, 10 % of a Pulse two-race process). A memo of its result across opens would remove it.
 

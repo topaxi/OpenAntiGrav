@@ -1489,6 +1489,44 @@ about 40,000 more minor faults and 0.03 to 0.11 s more system time
 (`/usr/bin/time` `%R`/`%S`, three pairs of a one-race run), which a user-mode instruction
 count does not see.
 
+**The first race, filled off the path (same day).** The store is no longer filled by copying
+each entry as the load reads it: the load names the entries, and a worker reads them again as
+the race is left for the menus (`race_cache::between_races` from `Session::leave_race`;
+[Memory](memory.md), "Kept across races"). HD Fury, default circuit, one-race runs, 12
+interleaved pairs at load 6.8 to 15.3, `/usr/bin/time -f %M:%R:%S:%U`:
+
+| Build | `race load (menus)` median | Minor faults | Peak RSS | sys |
+| --- | ---: | ---: | ---: | ---: |
+| Before the cache | 1,567.8 ms | 180,671 | 1,034,630 KiB | 0.46 s |
+| Copy as read | 1,821 ms (load 17, 6 pairs) | 235,104 (load 35) | 1,256,768 KiB | |
+| Filled on leaving | 1,579.0 ms | 181,407 | 1,035,736 KiB | 0.46 s |
+
+The paired difference against before the cache is +0.7 ms (median of the 12 pairs, -113 to
++55): within noise. The copy-as-read build was measured at load 17 to 35 only, where walls
+are noise; its 42,000 extra faults (+22 %) are what the fill moved off the path. The fill
+itself: 869 entries, 194 MB in about 450 ms on its own thread, before the menus are
+navigated. Race 2 after it, four interleaved pairs at load 5.4 to 9.1:
+
+| Case | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Pulse PSP, other mode | 787 ms | 287 ms | -63 % |
+| Pulse PSP, other circuit | 781 ms | 292 ms | -63 % |
+| Pulse PSP, other ship | 739 ms | 283 ms | -62 % |
+| HD Fury, other mode | 1,693 ms | 996 ms | -41 % |
+| HD Fury, other circuit | 1,661 ms | 1,146 ms | -31 % |
+| HD Fury, other ship | 1,715 ms | 989 ms | -42 % |
+
+On HD's same circuit race 2 read 834 entries (153.7 MiB) from the store and 123 from the
+disc (an `oag_assets=trace` run). Seeded race-2 frames (`--seed 7`) are pixel-identical to the
+build before the cache and state hashes equal in four cases (HD other mode and other ship,
+Pulse other mode and other circuit).
+
+A first trigger, the first frame with no race on the stage stack, fired during the race's
+own load: a race's loading screen is not a race stage. The frame times of a race with a fill
+running during it were not measured (on Xvfb a frame costs about 100 ms of software present,
+and `--race` takes the headless load path, which never fills); the fill on leaving keeps the
+store unchanged while a race loads, runs or pauses instead.
+
 **Peak RSS** of the two-race process (median of 12): Pulse 336 to 351 MB, HD 1,169 to 1,407 MB,
 the store's 190 MiB plus the pipelines, inside the 512 MiB budget. A pipeline holds about
 71 KiB resident ([Memory](memory.md), "Kept across races").
