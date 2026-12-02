@@ -139,6 +139,8 @@ impl Session {
         // A finished race popped back to keeps it set: its result was saved when it finished.
         // Its effect voices are rebuilt from where it stands instead, as a replay seek does: the
         // watch over it played its own through the same voices.
+        // Before the rebuild: it stops the race's voices, and the held ones are not its to end.
+        self.audio.resume_race_voices();
         if crate::app::activity_stack::rearms_on_resume(stage.race.core.sim.finished()) {
             stage.result_saved = false;
         } else {
@@ -374,7 +376,9 @@ impl Session {
             // to be sounding by the time the menus themselves draw. See
             // `Audio::pause_race_music`. A title's own pause screen is silent
             // instead (`Audio::hold_race_music`).
-            if matches!(self.stack.top(), Stage::Race(stage) if self.pause_screen_applies(stage)) {
+            let pause_screen =
+                matches!(self.stack.top(), Stage::Race(stage) if self.pause_screen_applies(stage));
+            if pause_screen {
                 self.audio.hold_race_music();
             } else {
                 self.audio.pause_race_music();
@@ -382,7 +386,18 @@ impl Session {
             self.save_race_music();
             // The engine is a *held* voice - `~ENGINE` - so leaving the race
             // has to release it. Without this the menus hum.
-            self.audio.stop_race_sfx();
+            // A pause screen keeps the race: the cues still sounding (the countdown's
+            // voice, the flyby's, a weapon, the announcer) wait with it and go on when it
+            // resumes.
+            if pause_screen {
+                self.audio.park_race_sfx();
+                debug!(
+                    "pause: {} race voice(s) held",
+                    self.audio.held_race_voices()
+                );
+            } else {
+                self.audio.stop_race_sfx();
+            }
             match self.open_menus() {
                 Ok(()) => println!("\n{}", self.shell_keys_hint()),
                 // Reported rather than fatal, and then it quits: a race whose

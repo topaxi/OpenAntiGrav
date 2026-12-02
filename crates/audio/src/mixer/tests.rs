@@ -1049,3 +1049,118 @@ fn advancing_a_silent_mixer_without_a_buffer_moves_the_voices_like_a_rendered_ti
         }
     }
 }
+
+fn render_frames(mixer: &mut Mixer, frames: usize) -> Vec<f32> {
+    let mut out = vec![0.0f32; frames * CHANNELS];
+    mixer.render(&mut out);
+    out
+}
+
+/// A held voice stands still under `render` and under the silent `advance` path, mixes nothing,
+/// and goes on from the same sample when released.
+#[test]
+fn a_held_voice_stands_still_and_resumes_where_it_stopped() {
+    for silent in [false, true] {
+        let mut mixer = bare(1_000);
+        mixer.set_silent(silent);
+        let id = mixer
+            .play(Play::once(tone(1_000, 1, 1_000), Bus::Speech))
+            .expect("a free slot");
+        render_frames(&mut mixer, 100);
+        let before = mixer.position(id).expect("sounding");
+        assert!((before - 0.1).abs() < 1e-9, "silent {silent}: {before}");
+
+        assert_eq!(mixer.hold_all_but(Bus::Music), 1);
+        let out = render_frames(&mut mixer, 300);
+        assert!(
+            out.iter().all(|s| *s == 0.0),
+            "silent {silent}: a held voice mixes nothing"
+        );
+        assert_eq!(
+            mixer.position(id),
+            Some(before),
+            "silent {silent}: the playhead holds"
+        );
+        assert!(mixer.is_playing(id), "silent {silent}: still addressable");
+
+        mixer.release_held();
+        render_frames(&mut mixer, 100);
+        let after = mixer.position(id).expect("sounding");
+        assert!((after - 0.2).abs() < 1e-9, "silent {silent}: {after}");
+    }
+}
+
+/// Music is left alone and a voice started after the hold plays, which is the pause screen's own
+/// sounds.
+#[test]
+fn a_hold_keeps_the_kept_bus_and_voices_started_after_it() {
+    let mut mixer = bare(1_000);
+    let music = mixer
+        .play(Play::looping(tone(1_000, 1, 1_000), Bus::Music))
+        .expect("slot");
+    let cue = mixer
+        .play(Play::once(tone(1_000, 1, 1_000), Bus::Sfx))
+        .expect("slot");
+    assert_eq!(mixer.hold_all_but(Bus::Music), 1);
+    let nav = mixer
+        .play(Play::once(tone(1_000, 1, 1_000), Bus::Sfx))
+        .expect("slot");
+    render_frames(&mut mixer, 100);
+    assert!((mixer.position(music).expect("music") - 0.1).abs() < 1e-9);
+    assert!((mixer.position(nav).expect("nav") - 0.1).abs() < 1e-9);
+    assert_eq!(mixer.position(cue), Some(0.0));
+}
+
+/// A held start delay does not run down, so a later word of a timeline starts after the pause
+/// as late as it was going to.
+#[test]
+fn a_held_start_delay_waits_too() {
+    let mut mixer = bare(1_000);
+    let id = mixer
+        .play(Play::once(tone(1_000, 1, 1_000), Bus::Speech))
+        .expect("slot");
+    mixer.delay_start(id, 0.2);
+    render_frames(&mut mixer, 100);
+    mixer.hold_all_but(Bus::Music);
+    render_frames(&mut mixer, 500);
+    mixer.release_held();
+    render_frames(&mut mixer, 100);
+    assert_eq!(
+        mixer.position(id),
+        Some(0.0),
+        "100 of the 200 delay frames are left"
+    );
+    render_frames(&mut mixer, 150);
+    assert!((mixer.position(id).expect("sounding") - 0.15).abs() < 1e-9);
+}
+
+/// A held voice that is stopped fades out and frees its slot, and a voice already fading is not
+/// held in the first place.
+#[test]
+fn a_stopped_held_voice_frees_its_slot() {
+    let mut mixer = bare(44_100);
+    let id = mixer
+        .play(Play::looping(tone(44_100, 1, 44_100), Bus::Sfx))
+        .expect("slot");
+    let fading = mixer
+        .play(Play::looping(tone(44_100, 1, 44_100), Bus::Sfx))
+        .expect("slot");
+    mixer.stop(fading);
+    assert_eq!(
+        mixer.hold_all_but(Bus::Music),
+        1,
+        "the fading one is not held"
+    );
+    assert_eq!(mixer.held_voices(), 1);
+    mixer.stop_held();
+    assert_eq!(mixer.held_voices(), 0);
+    assert!(!mixer.is_playing(id));
+    render_frames(&mut mixer, 1_024);
+    assert_eq!(mixer.active_voices(), 0);
+    assert!(
+        mixer
+            .play(Play::once(tone(4, 1, 44_100), Bus::Sfx))
+            .is_some(),
+        "the slot is free again"
+    );
+}

@@ -702,6 +702,7 @@ fn state_of(session: &mut Session) -> State {
     )
     .filter(|names| !names.is_empty());
     state.cursor = Some(session.cursor_report().to_string());
+    state.race_voices_held = Some(session.audio.held_race_voices()).filter(|held| *held > 0);
     state.stored_team.clone_from(&session.settings.race.team);
     state.held_races = session
         .stack

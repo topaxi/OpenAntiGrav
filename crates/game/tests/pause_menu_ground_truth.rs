@@ -15,7 +15,9 @@
 
 use serde_json::Value;
 
-use super::photo_mode_ground_truth::{Run, drive_binary, drive_binary_with_soundtrack, pulse};
+use super::photo_mode_ground_truth::{
+    Run, drive_binary, drive_binary_with_effects, drive_binary_with_soundtrack, pulse,
+};
 
 /// To a race of `mode` on the RACE page, 400 ticks in.
 fn to_the_race(mode: &str) -> String {
@@ -332,6 +334,57 @@ fn escape_opens_the_same_screen_and_start_or_continue_resumes() {
     assert!(
         ticks.last().copied().unwrap_or(0) > 430,
         "it ran on: {ticks:?}"
+    );
+}
+
+/// Pausing while the countdown's `ready` is sounding holds that voice for the whole pause and
+/// lets it go on at the resume (`docs/ui/pause-menu.md`, "Sound"): the held count is on while the
+/// pause screen is up, the same number for its whole stay, and off once the race runs.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_pause_during_the_countdown_holds_its_voice_until_the_resume() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    let run = drive_binary_with_effects(
+        env!("CARGO_BIN_EXE_oag-game"),
+        &image,
+        "pause-countdown-voice",
+        "boot; select racebox; press cross; until page=race; set race.mode=time_trial; \
+         select launch_race; press cross; until screen=picker; press cross; \
+         until screen.id=ship-select; press cross; until stage=race within 4000; \
+         until sim_tick=150 within 2000; press start; until stage=menu; expect page=pause; \
+         expect race_voices_held!=0; ticks 120; press cross; until stage=race within 200; \
+         expect race_voices_held=0; ticks 5",
+        &oag_testdata::scratch::dir("pause-shots"),
+        &[],
+    );
+    assert!(run.status.success(), "{}", run.stderr);
+    let held = |state: &Value| state["race_voices_held"].as_u64().unwrap_or(0);
+    let paused: Vec<u64> = run
+        .states
+        .iter()
+        .filter(|state| state["screen"]["id"].as_str() == Some("pause"))
+        .map(held)
+        .collect();
+    assert!(
+        !paused.is_empty() && paused[0] > 0,
+        "held on the pause screen: {paused:?}"
+    );
+    assert!(
+        paused.iter().all(|count| *count == paused[0]),
+        "the same voices all the pause long: {paused:?}"
+    );
+    let after = run
+        .states
+        .iter()
+        .rev()
+        .take_while(|state| state.get("stage").and_then(Value::as_str) == Some("race"))
+        .map(held)
+        .collect::<Vec<_>>();
+    assert!(
+        !after.is_empty() && after.iter().all(|count| *count == 0),
+        "released once the race runs: {after:?}"
     );
 }
 

@@ -67,7 +67,7 @@
 //! which emitter it belongs on ([`Cue::placement`]), where each craft is this
 //! tick. Not placed: [`Cue::ShieldActive`] (full volume, pan zero) and music.
 
-use oag_audio::{Bus, Play, VoiceId};
+use oag_audio::{Bus, Mixer, Play, VoiceId};
 use oag_core::Rng;
 use oag_core::math::Vec3;
 use oag_gameplay::cue::{ContactCue, ContactSurface, Cue, CueEvent};
@@ -811,15 +811,60 @@ impl Audio {
         self.engine_warm_ticks = 0;
     }
 
+    /// Parks the race's sound for a pause screen that keeps the race: the continuous voices
+    /// (engines, shield, ambience) end, to be rebuilt from the state on resume, and every voice
+    /// in flight (the countdown's `ready` and `go`, the flyby's voice-over, a weapon cue, an
+    /// announcer line) freezes where it is, music excepted. A sound started after this call,
+    /// such as the pause screen's own, plays (`docs/ui/pause-menu.md`, "Sound").
+    pub fn park_race_sfx(&mut self) {
+        self.stop_continuous_race_sfx();
+        self.hold_race_voices();
+    }
+
+    /// Freezes every voice in flight as [`Self::park_race_sfx`] does, and leaves the continuous
+    /// ones sounding in place: for a pause that stops the race's ticks, where they stand still
+    /// with it.
+    pub fn hold_race_voices(&mut self) {
+        let flyby = self.pre_race_voice_id();
+        self.output.with_mixer(|mixer| {
+            mixer.hold_all_but(Bus::Music);
+            if let Some(id) = flyby {
+                mixer.hold(id);
+            }
+        });
+    }
+
+    /// Lets the voices [`Self::park_race_sfx`] froze run on from where they stood.
+    pub fn resume_race_voices(&mut self) {
+        self.output.with_mixer(Mixer::release_held);
+    }
+
+    /// Ends the voices [`Self::park_race_sfx`] froze, for a pause that is not resumed.
+    pub fn stop_held_race_voices(&mut self) {
+        self.output.with_mixer(Mixer::stop_held);
+    }
+
+    /// How many voices a pause holds.
+    #[must_use]
+    pub fn held_race_voices(&self) -> usize {
+        self.output.with_mixer(|mixer| mixer.held_voices())
+    }
+
     /// Releases the held race voices, on leaving a race and on launching one: a
     /// relaunch replaces the `RaceStage` without the back-out path, and a
     /// carried-over [`SfxVoices`] would hold a `VoiceId` into a reused pool and
     /// an engine past its rising-edge snap.
     pub fn stop_race_sfx(&mut self) {
-        self.set_circuit_low_pass_off(false);
+        self.stop_held_race_voices();
         // The flyby's voice-over is a race voice too: quitting from the pause menu mid-flyby
         // must not leave it over the front end.
         self.stop_pre_race_voice();
+        self.stop_continuous_race_sfx();
+    }
+
+    /// [`Self::stop_race_sfx`] without the voices a pause holds and the flyby's voice-over.
+    fn stop_continuous_race_sfx(&mut self) {
+        self.set_circuit_low_pass_off(false);
         self.release_sfx_fade();
         if let Some(voices) = &mut self.sfx {
             self.output.with_mixer(|mixer| {
