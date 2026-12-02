@@ -772,7 +772,10 @@ impl Session {
                     .shell
                     .as_ref()
                     .is_some_and(|shell| skips_team_step(shell.title, self.race_mode()));
-                if skipped || !self.open_ship_picker() {
+                if !skipped && self.open_ship_picker() {
+                    // The circuit is fixed; the load starts when Ship Select confirms.
+                    self.start_read_ahead();
+                } else {
                     self.launch_from_settings();
                 }
             }
@@ -800,6 +803,7 @@ impl Session {
                 }
             }
             (Kind::Track, Event::Back) => {
+                self.read_ahead = None;
                 self.pop_screen();
                 // Back on the RACE page: the multiplayer flow keeps its people there
                 // (`Session::sync_multiplayer` ends it when the page is left), any other
@@ -809,6 +813,7 @@ impl Session {
                 }
             }
             (Kind::Ship, Event::Back) => {
+                self.read_ahead = None;
                 self.pop_screen();
                 // Backing out of `Team Selection` on a campaign launch has
                 // no `Track Select` to return to - a cell picks its own

@@ -25,6 +25,7 @@ pub use oag_disc::Platform;
 
 use crate::blob_source::POISONED;
 use crate::layers::{Hit as LayerHit, Kind as LayerKind, Layer};
+use crate::read_ahead::ReadAhead;
 use crate::{Container, Error, Result};
 
 /// `Err(Error::WrongTitle)` when `serial` is positively known to belong to some
@@ -290,6 +291,9 @@ pub struct Archives {
     /// What [`Self::read_name`] has already read, once
     /// [`Self::memoising_reads`] asked for it. `None` reads every time.
     pub read_memo: Option<crate::read_memo::ReadMemo>,
+    /// The store [`Self::read_name`] leaves what it reads in, or answers a read from, once
+    /// [`Self::filling_read_ahead`] or [`Self::taking_read_ahead`] asked. `None` reads the disc.
+    read_ahead: Option<ReadAheadRole>,
     /// The player's override, searched before everything above. `None` unless
     /// [`Self::with_override`] mounted one. See [`crate::layers`].
     pub overrides: Option<Layer>,
@@ -461,6 +465,7 @@ impl Archives {
             manifests,
             add_ons,
             read_memo: None,
+            read_ahead: None,
             overrides: None,
             mods: Vec::new(),
             fallback: None,
@@ -474,6 +479,24 @@ impl Archives {
     #[must_use]
     pub fn memoising_reads(mut self) -> Self {
         self.read_memo = Some(crate::read_memo::ReadMemo::default());
+        self
+    }
+
+    /// These archives, leaving every entry [`Self::read_name`] reads from an archive of the
+    /// source in `ahead` (a layer's entry is not left: a loose file is cheap to read again and
+    /// can change). For the reader that runs before the load; see [`crate::read_ahead`].
+    #[must_use]
+    pub fn filling_read_ahead(mut self, ahead: Arc<ReadAhead>) -> Self {
+        self.read_ahead = Some(ReadAheadRole::Fill(ahead));
+        self
+    }
+
+    /// These archives, answering [`Self::read_name`] from `ahead` where it holds the entry as
+    /// the archive that holds it here read it, and keeping what it hands over in the memo up
+    /// to [`crate::read_ahead::KEEP_ENTRY`]. For the load; see [`crate::read_ahead`].
+    #[must_use]
+    pub fn taking_read_ahead(mut self, ahead: Arc<ReadAhead>) -> Self {
+        self.read_ahead = Some(ReadAheadRole::Take(ahead));
         self
     }
 
@@ -762,6 +785,34 @@ impl Archives {
             .collect()
     }
 
+    /// The archive that holds `name` here, unless a layer does: the one answer a read-ahead
+    /// entry is checked against.
+    fn ahead_archive(&self, holder: Option<Held>) -> Option<&str> {
+        match holder {
+            Some(Held::Override | Held::Mod(_) | Held::Fallback) => None,
+            Some(at) => Some(self.label_at(at)),
+            None => Some(self.data.label()),
+        }
+    }
+
+    /// `name` out of the store this handle takes from, when the store read it out of the
+    /// archive that holds it here.
+    fn taken_ahead(&self, name: &str, holder: Option<Held>) -> Option<Vec<u8>> {
+        let Some(ReadAheadRole::Take(ahead)) = &self.read_ahead else {
+            return None;
+        };
+        ahead.take(name, self.ahead_archive(holder)?)
+    }
+
+    /// Leaves `blob` in the store this handle fills.
+    fn left_ahead(&self, name: &str, holder: Option<Held>, blob: &[u8]) {
+        if let (Some(ReadAheadRole::Fill(ahead)), Some(archive)) =
+            (&self.read_ahead, self.ahead_archive(holder))
+        {
+            ahead.put(name, archive, blob);
+        }
+    }
+
     /// Reads `name` out of the archive or layer `at` names, recording a layer's
     /// answer for [`Self::take_layer_report`].
     fn read_at(&mut self, at: Held, name: &str) -> Result<Vec<u8>> {
@@ -802,6 +853,15 @@ impl Archives {
             return Ok(blob);
         }
         let holder = self.holder_of(name);
+        if let Some(blob) = self.taken_ahead(name, holder) {
+            if timing.on() {
+                timing.ahead(self.holder_label(name), name, blob.len());
+            }
+            if let Some(memo) = self.read_memo.as_mut() {
+                memo.keep_up_to(name, &blob, crate::read_ahead::KEEP_ENTRY);
+            }
+            return Ok(blob);
+        }
         let blob = match holder {
             Some(at) => self.read_at(at, name),
             None => self.data.read_entry(name),
@@ -814,6 +874,7 @@ impl Archives {
         if let Some(memo) = self.read_memo.as_mut() {
             memo.keep(name, &blob);
         }
+        self.left_ahead(name, holder, &blob);
         Ok(blob)
     }
 
@@ -949,6 +1010,15 @@ enum Held {
     Fe,
     Extra(usize),
     Pack(usize),
+}
+
+/// Which end of a [`ReadAhead`] an [`Archives`] is.
+#[derive(Debug, Clone)]
+enum ReadAheadRole {
+    /// Reads from the disc and leaves what it read in the store.
+    Fill(Arc<ReadAhead>),
+    /// Answers from the store where it can.
+    Take(Arc<ReadAhead>),
 }
 
 /// Which side of an entry [`Archives::read_neighbour`] wants.
