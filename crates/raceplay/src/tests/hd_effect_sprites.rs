@@ -72,6 +72,7 @@ fn only_hd_lists_effects_whose_gtf_sprites_play() {
             oag_title::engine_effects::DEBRIS_FIRE_EFFECT,
             oag_title::engine_effects::DAMAGE_MILD_EFFECT,
             oag_title::engine_effects::DAMAGE_MODERATE_EFFECT,
+            oag_title::engine_effects::DAMAGE_CRITICAL_EFFECT,
             oag_title::engine_effects::MODESTO_STEAM_EFFECT,
         ]
     );
