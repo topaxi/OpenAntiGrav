@@ -809,6 +809,14 @@ impl ApplicationHandler for App {
         }
     }
 
+    fn memory_warning(&mut self, _: &ActiveEventLoop) {
+        crate::app::race_cache::memory_warning(
+            self.state
+                .as_ref()
+                .map(|session| &session.gpu.race_pipelines),
+        );
+    }
+
     fn suspended(&mut self, _: &ActiveEventLoop) {
         self.suspended = true;
         if let Some(session) = self.state.as_mut() {

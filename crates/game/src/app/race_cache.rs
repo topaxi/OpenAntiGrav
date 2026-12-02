@@ -57,6 +57,13 @@ pub(crate) fn meminfo() -> Option<MemInfo> {
 }
 
 /// `MemTotal` and `MemAvailable` out of `/proc/meminfo`'s text (kB values).
+#[cfg_attr(
+    not(any(target_os = "linux", target_os = "android")),
+    allow(
+        dead_code,
+        reason = "read on Linux and Android only; tested everywhere"
+    )
+)]
 pub(crate) fn parse_meminfo(text: &str) -> Option<MemInfo> {
     let field = |name: &str| {
         text.lines()
@@ -103,11 +110,7 @@ pub(crate) fn before_load(pipelines: Option<&RacePipelines>) {
     let held = oag_assets::kept_reads::stats().held_bytes as u64;
     let bytes = budget(info, held);
     oag_assets::kept_reads::set_budget(usize::try_from(bytes).unwrap_or(usize::MAX));
-    if let Some(pipelines) = pipelines {
-        let mut kept = pipelines.lock().unwrap_or_else(PoisonError::into_inner);
-        kept.trim(PIPELINE_CAP, bytes == 0);
-        PIPELINES_HELD.store(kept.pipelines(), Ordering::Relaxed);
-    }
+    trim_pipelines(pipelines, bytes == 0);
     let stats = oag_assets::kept_reads::stats();
     debug!(
         "race cache: {} MiB budget ({}), {} entries {} KiB held, {} pipelines held",
@@ -123,6 +126,36 @@ pub(crate) fn before_load(pipelines: Option<&RacePipelines>) {
         stats.entries,
         stats.held_bytes / 1024,
         PIPELINES_HELD.load(Ordering::Relaxed),
+    );
+}
+
+/// Trims the kept pipelines to [`PIPELINE_CAP`], or to the last race's set, unless a scene build
+/// holds them (the frame thread never waits on one; the next load trims).
+fn trim_pipelines(pipelines: Option<&RacePipelines>, latest_only: bool) {
+    let Some(pipelines) = pipelines else {
+        return;
+    };
+    let mut kept = match pipelines.try_lock() {
+        Ok(kept) => kept,
+        Err(std::sync::TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+        Err(std::sync::TryLockError::WouldBlock) => return,
+    };
+    kept.trim(PIPELINE_CAP, latest_only);
+    PIPELINES_HELD.store(kept.pipelines(), Ordering::Relaxed);
+}
+
+/// The system asked for memory back (Android's `onLowMemory`, iOS's memory warning: winit's
+/// `memory_warning`): the archive entry store is emptied and its budget set to 0 until the next
+/// load derives one, and the pipelines are trimmed to the last race's set. Nothing a running
+/// race reads is in either store, so this is safe at any frame.
+pub(crate) fn memory_warning(pipelines: Option<&RacePipelines>) {
+    let held = oag_assets::kept_reads::stats().held_bytes;
+    oag_assets::kept_reads::set_budget(0);
+    trim_pipelines(pipelines, true);
+    debug!(
+        "race cache: memory warning, {} KiB of entries dropped, {} pipelines held",
+        held / 1024,
+        PIPELINES_HELD.load(Ordering::Relaxed)
     );
 }
 
@@ -191,6 +224,16 @@ mod tests {
             budget(info(32.0, 17.0), held),
             budget(info(32.0, 17.0 + 200.0 / 1024.0), 0)
         );
+    }
+
+    #[test]
+    fn a_memory_warning_empties_the_entry_store() {
+        oag_assets::kept_reads::set_budget(1 << 20);
+        oag_assets::kept_reads::put("a.wad", "x", b"bytes");
+        assert_eq!(oag_assets::kept_reads::stats().held_bytes, 5);
+        memory_warning(None);
+        let stats = oag_assets::kept_reads::stats();
+        assert_eq!((stats.held_bytes, stats.budget), (0, 0));
     }
 
     #[test]
