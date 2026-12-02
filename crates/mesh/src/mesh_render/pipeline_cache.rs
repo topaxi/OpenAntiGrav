@@ -119,6 +119,10 @@ struct Cache {
     simplified_lighting: bool,
     /// [`Scope::craft`]'s state.
     craft: bool,
+    /// [`Scope::defer_foliage`]'s choice.
+    defer_foliage: bool,
+    /// One recipe per distinct foliage pair the scope deferred - see [`deferred_foliage`].
+    foliage: Vec<super::foliage::Recipe>,
     /// [`Scope::zone_stage_light`]'s choice.
     zone_stage_light: bool,
     /// [`Scope::every_texture_lod_bias`]'s levels.
@@ -268,6 +272,24 @@ impl Scope {
         });
     }
 
+    /// Every model built while `on` keeps its foliage pair as a recipe rather than compiling
+    /// it (`super::Built::foliage_later`): a race that does not start under
+    /// `ScenerySort::Depth` builds the pair only if the player switches to it.
+    pub fn defer_foliage(&self, on: bool) {
+        CACHE.with(|cell| {
+            if let Some(cache) = cell.borrow_mut().as_mut() {
+                cache.defer_foliage = on;
+            }
+        });
+    }
+
+    /// The distinct foliage pairs [`Self::defer_foliage`] left as recipes, for the scene to
+    /// build when it is asked for.
+    #[must_use]
+    pub fn deferred_foliage(&self) -> Vec<super::foliage::Recipe> {
+        with_open_cache(|cache| cache.foliage.clone())
+    }
+
     /// Pins the override `name` to `0.0` on every pipeline this scope builds.
     fn constant(&self, name: &'static str) {
         CACHE.with(|cell| {
@@ -407,6 +429,34 @@ pub(crate) fn scope_simplified_lighting() -> bool {
 /// Whether the open scope is building craft hulls ([`Scope::craft`]); `false` with no scope open.
 pub(crate) fn scope_craft() -> bool {
     CACHE.with(|cell| cell.borrow().as_ref().is_some_and(|cache| cache.craft))
+}
+
+/// Whether the open scope asked for [`Scope::defer_foliage`]; `false` with no scope open.
+pub(crate) fn scope_defers_foliage() -> bool {
+    CACHE.with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .is_some_and(|cache| cache.defer_foliage)
+    })
+}
+
+/// The open scope's recipe for the same pipelines as `recipe`, or `recipe` itself, kept, if it
+/// is the first: every model whose pair would be one set of pipelines shares one build.
+pub(crate) fn deferred_foliage(recipe: super::foliage::Recipe) -> super::foliage::Recipe {
+    CACHE.with(|cell| match cell.borrow_mut().as_mut() {
+        None => recipe,
+        Some(cache) => {
+            if let Some(kept) = cache
+                .foliage
+                .iter()
+                .find(|kept| kept.same_pipelines(&recipe))
+            {
+                return kept.clone();
+            }
+            cache.foliage.push(recipe.clone());
+            recipe
+        }
+    })
 }
 
 /// Whether the open scope asked for [`Scope::zone_stage_light`]; `false` with no scope open.

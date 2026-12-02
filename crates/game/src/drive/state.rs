@@ -237,6 +237,13 @@ pub struct State {
     /// Whether the race draws its ghost ship, on `stage=race`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ghost_visible: Option<bool>,
+    /// The foliage pairs the race scene (on screen or paused under the menus) still holds as
+    /// recipes, and the draws that asked for foliage depth before one was built
+    /// (`race::Scene::foliage_state`); absent without a race scene.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub foliage_pending: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub foliage_missed: Option<u32>,
     /// How many out-of-tick changes (a Pilot Assist switch, a handed-over weapon) the race's
     /// recording holds, on `stage=race`; absent when the race records nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -313,7 +320,7 @@ impl State {
     /// focused row's id, setting and label, so `focus=launch` and `focus="LAUNCH RACE"` both hold.
     ///
     /// Keys: `stage`, `frontend`, `map_event`, `page`, `screen` (the overlay kind, `page` when none),
-    /// `screen.id`, `screen.help` (`open` or `closed`, where the screen has a Help), `screen.window` (the listed rows on screen), `screen.preview` and `screen.partner_preview` (the entry whose mesh each half of a selection screen draws), `title`, `focus` (on a licence text, `id` is the first line on screen), `opening_reads`, `demo`, `tournament` (`leg/legs`), `tournament_points`, `tournament_grid`, `endrace_options` and `endrace_option` (`EndRace Menu`'s rows and cursor, by idstring), `benchmark`, `root` (the menu tree's root page, on `stage=menu`), `rows` (the label, id and action of every row on screen, so `rows!=photo_mode` asserts an absent row), `sim_tick` (the world's tick, on `stage=race`), `humans`, `stored_team`, `hints` (the buttons the hints on screen depict), and `race.title|track|track_file|team|variant|seat_teams|mode|source|craft_source|target`.
+    /// `screen.id`, `screen.help` (`open` or `closed`, where the screen has a Help), `screen.window` (the listed rows on screen), `screen.preview` and `screen.partner_preview` (the entry whose mesh each half of a selection screen draws), `title`, `focus` (on a licence text, `id` is the first line on screen), `opening_reads`, `demo`, `tournament` (`leg/legs`), `tournament_points`, `tournament_grid`, `endrace_options` and `endrace_option` (`EndRace Menu`'s rows and cursor, by idstring), `benchmark`, `root` (the menu tree's root page, on `stage=menu`), `rows` (the label, id and action of every row on screen, so `rows!=photo_mode` asserts an absent row), `sim_tick` (the world's tick, on `stage=race`), `humans`, `foliage_pending` and `foliage_missed` (the race scene's, paused or not), `stored_team`, `hints` (the buttons the hints on screen depict), and `race.title|track|track_file|team|variant|seat_teams|mode|source|craft_source|target`.
     #[must_use]
     pub fn get(&self, key: &str) -> Vec<String> {
         let screen = self.screen.as_ref();
@@ -355,6 +362,8 @@ impl State {
             "sim_tick" => one(self.sim_tick.map(|tick| tick.to_string())),
             "hud" => one(self.hud.clone()),
             "humans" => one(self.humans.map(|humans| humans.to_string())),
+            "foliage_pending" => one(self.foliage_pending.map(|n| n.to_string())),
+            "foliage_missed" => one(self.foliage_missed.map(|n| n.to_string())),
             "stored_team" => vec![self.stored_team.clone()],
             "hints" => self
                 .hints
@@ -447,6 +456,8 @@ impl State {
                 | "sim_tick"
                 | "hud"
                 | "humans"
+                | "foliage_pending"
+                | "foliage_missed"
                 | "stored_team"
                 | "hints"
                 | "cursor"

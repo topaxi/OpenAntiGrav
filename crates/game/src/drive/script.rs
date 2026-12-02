@@ -49,8 +49,10 @@ pub const DEFAULT_WITHIN: u32 = 1800;
 /// race (`graphics.msaa`, `controls.scheme`, `controls.pilot_assist`) and the window's
 /// (`display.window_mode`, `display.monitor`: a drive has no window) would pass a script that
 /// changed nothing.
-pub const CONFIG_SETTINGS: &[(&str, &[&str])] =
-    &[("controls.menu_back", &["original", "circle", "triangle"])];
+pub const CONFIG_SETTINGS: &[(&str, &[&str])] = &[
+    ("controls.menu_back", &["original", "circle", "triangle"]),
+    ("graphics.scenery_sort", &["original", "depth"]),
+];
 
 /// One `key=value` (or `key!=value`) test on the reported state. See [`State::get`](crate::drive::State::get).
 #[derive(Debug, Clone, PartialEq, Eq)]

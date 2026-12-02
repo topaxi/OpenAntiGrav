@@ -5,6 +5,7 @@
 //! `scripts/check-file-size.py`; a move, with no behaviour change.
 
 use super::*;
+mod foliage;
 mod instance;
 mod moving;
 mod pad_glow;
@@ -65,6 +66,9 @@ pub(super) struct Drawable {
     /// The foliage depth and colour pair, for a circuit with list-B foliage - see
     /// `mesh_render::Built::foliage`.
     foliage: Option<mesh_render::Foliage>,
+    /// The pair's recipe when the race build deferred it: it is built once for the whole
+    /// scene (`Scene::build_foliage`) and read through [`Self::foliage`].
+    foliage_later: Option<mesh_render::FoliageRecipe>,
     /// The vertex buffers (one unless the model outgrew the device's buffer ceiling), and
     /// the streamed coordinates' buffers, for a drawable built
     /// [`mesh_render::Texcoords::Streamed`]. See [`Self::geometry`].
@@ -264,6 +268,7 @@ impl Drawable {
             plain_blend,
             stamp_pipeline,
             foliage,
+            foliage_later,
             bind_group: _placeholder,
             geometry,
             index_buffer: indices,
@@ -388,6 +393,7 @@ impl Drawable {
             plain_blend,
             stamp_pipeline,
             foliage,
+            foliage_later,
             prepass,
             plain_draws,
             hidden: std::sync::Mutex::default(),

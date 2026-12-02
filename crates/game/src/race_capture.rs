@@ -750,6 +750,7 @@ pub fn capture(
         options.anisotropy,
         visibility,
         options.msaa,
+        options.scenery_sort,
         fog_volumes,
         light,
         circuit_lighting,

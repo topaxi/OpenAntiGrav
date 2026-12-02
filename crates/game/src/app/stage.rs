@@ -628,6 +628,7 @@ impl Stage {
             anisotropy,
             visibility,
             render_profile.msaa,
+            render_profile.scenery_sort,
             fog_volumes,
             light,
             circuit_lighting,
