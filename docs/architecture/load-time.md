@@ -777,10 +777,15 @@ RUST_LOG=warn,oag=debug oag-game data/images/pulse-psp-eu.chd --no-audio --no-in
   `unaccounted`.
 - **`trace` (`RUST_LOG=warn,oag_assets=trace`): one line per archive entry**,
   `load read: <archive file> <entry>: <n> B stored, <n> B inflated, source <ms>
-  ms, decode <ms> ms, memo miss`, or `<entry> <n> B, memo hit`. "Source" is the
+  ms, decode <ms> ms, memo miss` (`no memo` for archives that keep none: the boot,
+  the front end), or `<archive file> <entry>: <n> B, memo hit`. A neighbour read
+  (`read_preceding`, `read_following`) names `entry before <name>`. "Source" is the
   time inside the disc source's `read`, which on a CHD **includes the CHD's own
   hunk decode**; "decode" is the rest of the call (LZSS, inflate, the layer
   lookup). A PSP WAD entry is stored, so its decode is 0.
+- **The `reads` column counts reads of the disc source**, a directory or a manifest
+  included, not entries, and `stored` is what those reads returned (the compressed
+  bytes where an entry is compressed). A memo hit adds nothing to either.
 - **What "accounted" means.** The share of the wall clock from `begin` to
   `finish` that some top-level stage was running for, the union of their
   intervals, so two threads busy at once explain that moment once. Threads that
@@ -792,13 +797,16 @@ RUST_LOG=warn,oag=debug oag-game data/images/pulse-psp-eu.chd --no-audio --no-in
   finished scene; the `--race --screenshot` path begins before `race::load` and
   ends once `Scene::new` and its attachments are built, on the main thread. The
   loader report (`race::Loaded::report`) is untouched: tests and `--dry-run`
-  compare it line for line.
+  compare it line for line. The terminal's default filter shows none of this; the
+  log file's default (`oag=debug`) writes the stage lines and the table on every
+  race, about fifty lines (`logging.md`, "The log file").
 - **Adding a stage** is one line, `oag_assets::load_trace::phase("name")` where
   the work starts (or a `span` bound to a variable). The drive test
   `drive_ground_truth::load_trace` fails when `race-build` stops reporting.
 
-Pulse PSP, the player's path (`--drive` above), release build, the development
-desktop at load average 13, `--no-audio`, 790 ms wall and 99.6 % in stages:
+Pulse PSP, the player's path (`--drive` above), measured 2026-12-02 on the
+branch that added the helper (`ee8061b1d`, release build), the development desktop
+at load average 13, `--no-audio`, 790 ms wall and 99.6 % in stages:
 
 ```
 race load (menus): 789.6 wall, 786.7 in stages (99.6 %)

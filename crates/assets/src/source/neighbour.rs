@@ -107,12 +107,29 @@ impl Archives {
             Neighbour::After => format!("after\0{name}"),
         };
         let timing = crate::load_trace::EntryRead::start();
+        let traced = |this: &Self| {
+            let side = match which {
+                Neighbour::Before => "entry before",
+                Neighbour::After => "entry after",
+            };
+            let archive = this
+                .holder_of_archive(name)
+                .map_or(this.data.label(), |at| this.label_at(at));
+            (archive.to_string(), format!("{side} {name}"))
+        };
         if let Some(blob) = self.read_memo.as_mut().and_then(|memo| memo.get(&key)) {
-            timing.hit(&key, blob.len());
+            if timing.on() {
+                let (archive, what) = traced(self);
+                timing.hit(&archive, &what, blob.len());
+            }
             return Ok(blob);
         }
         let blob = self.read_neighbour_uncached(name, which)?;
-        timing.done("neighbour", &key, blob.len());
+        crate::load_trace::note_inflated(blob.len() as u64);
+        if timing.on() {
+            let (archive, what) = traced(self);
+            timing.done(&archive, &what, blob.len(), self.read_memo.is_some());
+        }
         if let Some(memo) = self.read_memo.as_mut() {
             memo.keep_up_to(&key, &blob, crate::read_memo::MAX_NEIGHBOUR);
         }

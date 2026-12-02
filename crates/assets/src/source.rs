@@ -599,6 +599,12 @@ impl Archives {
         out
     }
 
+    /// The specifier of the archive or layer that answers `name`, the bulk archive's when none does.
+    fn holder_label(&self, name: &str) -> &str {
+        self.holder_of(name)
+            .map_or(self.data.label(), |at| self.label_at(at))
+    }
+
     /// The specifier of the archive a [`Held`] names.
     fn label_at(&self, at: Held) -> &str {
         match at {
@@ -790,7 +796,9 @@ impl Archives {
     pub fn read_name(&mut self, name: &str) -> Result<Vec<u8>> {
         let timing = crate::load_trace::EntryRead::start();
         if let Some(blob) = self.read_memo.as_mut().and_then(|memo| memo.get(name)) {
-            timing.hit(name, blob.len());
+            if timing.on() {
+                timing.hit(self.holder_label(name), name, blob.len());
+            }
             return Ok(blob);
         }
         let holder = self.holder_of(name);
@@ -798,11 +806,11 @@ impl Archives {
             Some(at) => self.read_at(at, name),
             None => self.data.read_entry(name),
         }?;
-        timing.done(
-            holder.map_or(self.data.label(), |at| self.label_at(at)),
-            name,
-            blob.len(),
-        );
+        crate::load_trace::note_inflated(blob.len() as u64);
+        if timing.on() {
+            let archive = holder.map_or(self.data.label(), |at| self.label_at(at));
+            timing.done(archive, name, blob.len(), self.read_memo.is_some());
+        }
         if let Some(memo) = self.read_memo.as_mut() {
             memo.keep(name, &blob);
         }
