@@ -445,6 +445,7 @@ pub fn capture(
     options: &CaptureOptions,
     audio: &mut oag_sound::Audio,
 ) -> Result<()> {
+    oag_assets::load_trace::phase("race start");
     let (width, height) = options.size;
     let title_name = loaded.title.name;
     let mut shot_facts = shot::Facts::of(&loaded, options);
@@ -669,6 +670,7 @@ pub fn capture(
         deferred_tick.unwrap_or(options.ticks)
     };
     let mut finished_early = false;
+    oag_assets::load_trace::phase("simulation ticks");
     for tick in 0..driven {
         advance_one_tick(&mut race, &mut held, audio, options, tick);
         // The race ended inside the requested tick count, so the rest is not
@@ -690,6 +692,7 @@ pub fn capture(
         }
     }
 
+    oag_assets::load_trace::phase("gpu device");
     let gpu::CaptureGpu {
         adapter,
         device,
@@ -718,6 +721,7 @@ pub fn capture(
     // What the scene - and so its depth buffer - is actually drawn at. A depth
     // attachment of another size than the colour one is a validation error.
     let scene_size = presented.map_or((width, height), |state| state.scene_size);
+    oag_assets::load_trace::phase("scene arguments");
     let mut scene = Scene::new(
         &device,
         &queue,
@@ -783,6 +787,8 @@ pub fn capture(
         ghost_static.as_ref(),
     );
 
+    oag_assets::load_trace::end_phase();
+    oag_assets::load_trace::finish();
     let target = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("race capture"),
         size: wgpu::Extent3d {

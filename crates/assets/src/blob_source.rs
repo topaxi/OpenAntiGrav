@@ -79,6 +79,15 @@ impl BlobSource {
     }
 
     pub(crate) fn read(&mut self, offset: u64, len: u64) -> Result<Vec<u8>> {
+        let at = web_time::Instant::now();
+        let read = self.read_range(offset, len);
+        if let Ok(bytes) = &read {
+            crate::load_trace::note_source_read(bytes.len() as u64, at.elapsed());
+        }
+        read
+    }
+
+    fn read_range(&mut self, offset: u64, len: u64) -> Result<Vec<u8>> {
         let len = len.min(self.len().saturating_sub(offset));
         if crate::record::active() {
             let total = self.len();

@@ -688,6 +688,8 @@ pub(crate) fn race_launch(
     let gpu = (cli.screenshot.is_some() && cli.trace_out.is_none() && !cli.diagnostics.dry_run)
         .then(|| crate::race_capture::gpu::CaptureGpu::request(&settings.graphics.renderer))
         .transpose()?;
+    oag_assets::load_trace::begin("race load (headless)");
+    let _trace = oag_assets::load_trace::join();
     let loaded = {
         let sink = gpu
             .as_ref()
@@ -699,6 +701,10 @@ pub(crate) fn race_launch(
         }
     };
     oag_raceplay::loader_log::lines(&loaded.report);
+    oag_assets::load_trace::end_phase();
+    if gpu.is_none() {
+        oag_assets::load_trace::finish();
+    }
 
     if cli.diagnostics.dry_run {
         return Ok(crate::app::Launch::Done);
@@ -718,6 +724,7 @@ pub(crate) fn race_launch(
         // `start_music`, so `--race` plays the same music a race launched from
         // the menus does - there is no menu voice here to switch away from,
         // so this simply starts the list at its first (or resumed) track.
+        oag_assets::load_trace::phase("race music");
         crate::sound::hold_race_song(&mut audio, loaded.title);
         audio.start_race_music(
             &music_discs,
