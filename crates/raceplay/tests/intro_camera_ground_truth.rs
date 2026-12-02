@@ -157,6 +157,38 @@ fn the_scenery_clock_runs_through_the_flyby_and_its_end_washes_white() {
     );
 }
 
+/// The flyby term of the scenery clock is drawn a share of a tick back between flyby ticks, as the
+/// world's term is between race ticks, and holds still on a path that steps no flyby. Fails if
+/// `flyby_seconds` steps at the tick.
+#[test]
+#[ignore = "needs data/images/pulse-psp-usa.chd"]
+fn the_flyby_term_of_the_scenery_clock_runs_between_ticks() {
+    let Some(mut race) = started() else { return };
+    assert!(race.begin_intro());
+    for _ in 0..300 {
+        race.tick_intro(&PlayerInputs::none());
+    }
+    let whole = race.world_clock_seconds();
+    race.set_draw_alpha(0.25);
+    assert!(
+        (race.world_clock_seconds() - (whole - 0.75 / 60.0)).abs() < 1e-5,
+        "a quarter into the last flyby tick"
+    );
+    race.set_draw_alpha(1.0);
+    assert_eq!(
+        race.world_clock_seconds(),
+        whole,
+        "a capture draws the tick"
+    );
+    race.tick_cosmetics();
+    race.set_draw_alpha(0.25);
+    assert_eq!(
+        race.world_clock_seconds(),
+        whole,
+        "a path that steps no flyby leaves its clock where it was"
+    );
+}
+
 /// Collects the flyby's audio calls with the tick index each was raised on.
 fn intro_calls(race: &mut Race, held: bool) -> Vec<(u32, race::intro_camera::IntroCue)> {
     let mut calls = Vec::new();

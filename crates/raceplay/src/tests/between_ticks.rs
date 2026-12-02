@@ -511,3 +511,42 @@ fn forced_flaps_draw_at_their_levels_at_every_alpha() {
         "clamped to 0..=100"
     );
 }
+
+#[test]
+fn the_gantry_clock_runs_between_ticks_while_it_runs_straight_on() {
+    use crate::gantry::{Clock, drawn_clock};
+    let mut race = race_with_a_grid();
+    for _ in 0..150 {
+        race.tick(&PlayerInputs::none());
+    }
+    let tick = race.core.sim.world.tick;
+    let whole = Clock::PULSE.seconds(tick);
+    assert_eq!(drawn_clock(&Clock::PULSE, None, &race, tick), whole);
+    race.set_draw_alpha(0.25);
+    let drawn = drawn_clock(&Clock::PULSE, None, &race, tick);
+    assert!(
+        (drawn - (whole - 0.75 / 60.0)).abs() < 1e-6,
+        "a quarter of the way into the tick: {drawn} against {whole}"
+    );
+    race.set_draw_alpha(1.0);
+    assert_eq!(drawn_clock(&Clock::PULSE, None, &race, tick), whole);
+}
+
+#[test]
+fn the_gantry_clock_snaps_where_it_is_not_a_step_of_one_tick() {
+    use crate::gantry::{Clock, drawn_clock};
+    let reset = (oag_race::COUNTDOWN_TICKS + 2..2_000)
+        .find(|&tick| Clock::PULSE.seconds(tick) < Clock::PULSE.seconds(tick - 1))
+        .expect("the release window loops inside 2000 ticks");
+    let mut race = race_with_a_grid();
+    for _ in 0..reset {
+        race.tick(&PlayerInputs::none());
+    }
+    assert_eq!(race.core.sim.world.tick, reset);
+    race.set_draw_alpha(0.5);
+    assert_eq!(
+        drawn_clock(&Clock::PULSE, None, &race, reset),
+        Clock::PULSE.seconds(reset),
+        "the loop's reset is drawn as it is, not run backwards across the tick"
+    );
+}
