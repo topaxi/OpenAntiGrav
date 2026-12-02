@@ -920,6 +920,9 @@ pub struct Looks {
     pub hull_overlay: Rule,
     /// The hull's specular shine.
     pub hull_shine: Rule,
+    /// The same extra pass on the craft a selection screen draws, under the camera's own axes
+    /// where a race's are fixed ones.
+    pub menu_hull_shine: Rule,
     /// The hull swapping to its `shipwreck.vex` on destruction. Keyed on the
     /// craft's archive.
     pub hull_wreck: Rule,
@@ -1159,6 +1162,7 @@ impl Looks {
         Self {
             hull_overlay: Rule::UNREAD,
             hull_shine: Rule::UNREAD,
+            menu_hull_shine: Rule::UNREAD,
             hull_wreck: Rule::UNREAD,
             absorb_shell: Rule::UNREAD,
             laid_pose: Rule::UNREAD,

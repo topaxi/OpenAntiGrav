@@ -255,7 +255,19 @@ fn build(
     } else {
         None
     };
+    let shine = race.hull_shine
+        && request.kind == oag_ui_screens::picker::Kind::Ship
+        && request.track_model.is_none()
+        && title
+            .looks
+            .menu_hull_shine
+            .applies(archives.layout.platform);
     let preview = crate::preview::Preview::new(device, queue, format, anisotropy, model)?;
+    let preview = if shine {
+        preview.with_hull_shine(device, queue, format, anisotropy)?
+    } else {
+        preview
+    };
     let preview = match light {
         Some(light) => preview.lit_by(queue, light),
         None => preview,
