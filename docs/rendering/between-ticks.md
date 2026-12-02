@@ -127,7 +127,8 @@ Code: `crates/raceplay/src/between_ticks.rs`. Tests: its unit tests in
   `progress` the shorter way round the lap and `age`, and reads the profile off them (`Wave::at`), so a fixed
   vertex rises and falls as the crest passes it; HD, 2048 and Omega's surface uniform (`Race::quake_wave`) blends
   `point_a`, `point_b` (`w` included) and `up`, and rebuilds `offset` from the blended points. QUAKE LIFTS SHIPS
-  dresses Pulse and Pure with HD's law but keeps the ripple, so it takes the first path. The shell's colour
+  dresses Pulse and Pure with HD's lift program in place of the ripple (`load/ripple.rs`, `dress_quake_fx` clears
+  `Ripples` once it marks the road), so a race with it on takes the second path. The shell's colour
   (`RaceView::shell_colour_of`) blends the fade by the craft's own `ship_alpha` and puts this tick's flicker
   and the palette's flags back on through `ShipShield::shell_colour_from`. All three draw the tick as it is at
   alpha `1.0` and on a snap: a wave with no wave a tick ago (its first tick), a wave that is not the same one
@@ -144,12 +145,16 @@ Code: `crates/raceplay/src/between_ticks.rs`. Tests: its unit tests in
   accessor tests alone. **Checked against 2048 and Omega: ported**, one code path (`Race::quake_wave` is their
   road's reader, `crates/2048/src/lib.rs:271`, `crates/omega/src/lib.rs:268`), tested title-agnostically; no
   disc run of either title.
-  **LOW LATENCY MOTION with QUAKE LIFTS SHIPS (not seen on a frame):** the craft and camera are drawn a tick
+  **LOW LATENCY MOTION with QUAKE LIFTS SHIPS (no float or sink seen):** the craft and camera are drawn a tick
   ahead of the interpolated road and carry the tick's wave lift swept with them, so a lifted craft is up to one
   tick of the wave's own motion ahead of its bump. Bound, from the profile: slope `12 * pi / (2 * half_width)`
   per unit, 0.75 at launch (`half_width` 25) and 0.29 at the end (65), times the 4.5 units the wave moves a
   tick plus the craft's own 2 or so: up to about 5 units at the steepest flank early in a wave, about 2 later.
-  No capture placed a wave under the craft to see it float or sink.
+  A frame of the Quake reaching the local craft on Pulse (`--force-quake 302:1 --ticks 310`, alpha 0, 0.5, 1, with
+  and without the option) shows the hull riding the road with no gap either way, but the wave's own wash covers
+  the road around the hull, so it does not settle the bound above. The road under this option takes the
+  uniform path, whose wave position is the course sample nearest the wave (`advance_quake_visual`), a coarser
+  step than the craft's own lift, which reads the wave's progress; that gap is older than this change.
 - **Stays stepped**, because it is discrete in the originals too: HUD numbers,
   message lines, sprite frames, particle spawns, flashes and washes, the
   shield's flicker (the colour fade under it blends), the cannon muzzle flash. Also stepped, by choice: the
