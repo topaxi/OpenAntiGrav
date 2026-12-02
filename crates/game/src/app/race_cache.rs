@@ -173,6 +173,32 @@ pub(crate) fn memory_warning(pipelines: Option<&RacePipelines>) {
     );
 }
 
+/// Reads the archive entries the race load just named into the store, on a worker, once the race
+/// is built: the decode is repeated there rather than the load copying what it read
+/// (`docs/architecture/memory.md`, "Kept across races"). Nothing on the web, whose budget is 0.
+pub(crate) fn after_load() {
+    if oag_assets::kept_reads::wanted() == 0 {
+        return;
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let spawned = std::thread::Builder::new()
+            .name("race-cache fill".into())
+            .spawn(|| {
+                let started = std::time::Instant::now();
+                let kept = oag_assets::kept_reads::fill();
+                debug!(
+                    "race cache: {kept} entries read into the store in {} ms, {} KiB held",
+                    started.elapsed().as_millis(),
+                    oag_assets::kept_reads::stats().held_bytes / 1024
+                );
+            });
+        if let Err(error) = spawned {
+            debug!("race cache: no fill worker ({error}); the entries are read again next race");
+        }
+    }
+}
+
 /// Runs a race scene's `build` with `pipelines` open on the thread, so its pipelines come from
 /// and go back to the kept set.
 pub(crate) fn build_with<R>(pipelines: Option<&RacePipelines>, build: impl FnOnce() -> R) -> R {
@@ -181,6 +207,16 @@ pub(crate) fn build_with<R>(pipelines: Option<&RacePipelines>, build: impl FnOnc
     };
     let mut kept = pipelines.lock().unwrap_or_else(PoisonError::into_inner);
     let built = kept.build(build);
+    PIPELINES_HELD.store(kept.pipelines(), Ordering::Relaxed);
+    built
+}
+
+/// Runs `build`, more pipelines for the race scene last built (its foliage, compiled on a worker
+/// when the player switches to depth sort), with the kept pipelines open: what the scene
+/// compiled before is reused, and what `build` compiles is kept as part of that race's set.
+pub(crate) fn build_more_with<R>(pipelines: &RacePipelines, build: impl FnOnce() -> R) -> R {
+    let mut kept = pipelines.lock().unwrap_or_else(PoisonError::into_inner);
+    let built = kept.build_more(build);
     PIPELINES_HELD.store(kept.pipelines(), Ordering::Relaxed);
     built
 }
@@ -258,7 +294,7 @@ mod tests {
     #[test]
     fn a_memory_warning_empties_the_entry_store() {
         oag_assets::kept_reads::set_budget(1 << 20);
-        oag_assets::kept_reads::put("a.wad", "x", b"bytes");
+        oag_assets::kept_reads::put("a.wad", "x", b"bytes".to_vec());
         assert_eq!(oag_assets::kept_reads::stats().held_bytes, 5);
         memory_warning(None);
         let stats = oag_assets::kept_reads::stats();
