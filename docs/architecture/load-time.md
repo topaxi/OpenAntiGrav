@@ -952,6 +952,34 @@ totals, same build and machine: Pulse PS2 1,017 ms, Pure 765 ms, HD Fury 2,293 m
 headless path the phases are contiguous, so that share is a property of the
 method there, and the menu path's 99.6 % is the measured one.
 
+### Watching a load on the overlay
+
+With `graphics.perf_overlay = dev` the bottom-left corner lists what is loading now: one row
+per thread with a stage open, its name, the innermost open stage, how long that has been going
+on, and the bytes the thread has taken from the disc source since the stage began (blank where
+it has read none). A row goes when the thread's stage ends. Any other mode draws nothing and
+records nothing: the view is off until `oag_assets::load_trace::live::set(true)` (the frame
+loop sets it from the setting every frame, and a race launch sets it before it starts the
+load).
+
+It reads the same stages as the log, so it needs neither a trace nor `debug`:
+`load_trace::live` keeps, per thread that joined while the view was on, the stack of open stages
+and a counter the archive reads bump, and `oag_present::perf::load` draws the rows. A thread
+that has no load to join takes `load_trace::watch()` (the menus' `menu-source` and `menu-spare`
+workers do), which shows on the overlay and never enters a trace table. What the log prints is
+unchanged.
+
+On Pulse PSP EU the loading screen shows `race-load` through `open sources` to `cockpit, intro
+and clouds`, `race-banks` (`sound banks: read`, with its megabytes) beside it for a few frames,
+then `race-build` on `scene: sky, track shine, caustics`, where the shader compile sits. `race-build` is
+spawned when `race-load` lands, so those two never share a frame. Work done on the frame thread
+itself (the pause menu's foliage build) cannot appear: the overlay is drawn by the thread that
+is blocked doing it. `just test-data` runs `load_overlay_ground_truth`, which reads the corner
+of a real loading-screen frame under `dev` and under `fps`.
+
+An idle frame costs one atomic read in `live::rows` (17 ns, opt-level 0) and an empty-slice
+check in `perf::load::draw_list` (16 ns); six rows cost 0.4 µs to read and 5 µs to lay out.
+
 ### Eighth round (2026-12-02): a Pulse PSP race launch builds fewer pipelines, 13 % fewer instructions
 
 **Question.** Cut at least 10 % of the user instructions of a Pulse PSP race launch

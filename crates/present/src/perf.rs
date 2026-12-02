@@ -120,6 +120,9 @@ pub enum Overlay {
     /// a line naming the video decoder, each present only when the caller
     /// actually has one to give it.
     ///
+    /// Bottom left it also lists each thread that is loading something (see
+    /// [`load`]).
+    ///
     /// Its own tier rather than folded into `Pacing`, since the extra lines
     /// name renderer- and process-internal things (`--lod`, frustum
     /// culling, resident memory) most players reaching for `pacing` are not
