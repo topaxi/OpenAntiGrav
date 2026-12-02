@@ -45,7 +45,7 @@ Code: `crates/raceplay/src/between_ticks.rs`. Tests: its unit tests in
   | `Race::projectile_between` (inside the weapon model matrices) and the billboard fallback | every live projectile body, HD's rocket point lights |
   | `Race::ghost_draw_matrix` | the replay ghost |
   | `Race::trail_head_of` | the PSP ribbon and the HD tube: the nozzle as drawn at age 0, every older sample at its fractional age (below) |
-  | `Race::clock_seconds` | texture scroll, `Anim Transform` nodes, the flame surface's scroll |
+  | `Race::clock_seconds` | texture scroll, `Anim Transform` nodes, the flame surface's scroll, the countdown art and the Detonator medal; with `Race::flyby_seconds` and the gantry's `drawn_clock` (below) |
 
   Positions lerp, rotations slerp along the shorter arc (glam's `Quat::slerp`),
   scales lerp; a view matrix is blended as the camera transform it inverts, so
@@ -326,6 +326,61 @@ two seconds past the countdown:
 At the tick every moving frame jumped a whole tick's travel, 1.78 to 2.02
 units. Every step between ticks went forward along the craft's travel, and at
 alpha `1.0` the accessor returned the tick's body position bit for bit.
+
+## The race-start clocks
+
+Measured 2026-12-02 (`race-start-clocks`), Pulse PSP EU (Talon's Junction, and Zone for the
+overlay) and HD/Fury EU (Talon's Junction), `--race --screenshot` at 960x540, debug build. Three
+readers sat on the whole-tick clock while everything around them was blended:
+
+| Item | Read | Now |
+| --- | --- | --- |
+| The start gantry's timeline (Pulse PSP, HD; a card too) | `gantry::race_clock` | `gantry::drawn_clock`: the clock's value a share of the last tick back while it runs straight on |
+| The countdown art on a circuit with no gantry (Pulse's Zone) and Detonator's medal | `RaceStage::draw_hud`, `race_capture::overlays` | `Race::clock_seconds` |
+| The flyby's share of the world clock (texture scroll, animated scenery) | `Race::flyby_seconds` | a share of the last flyby tick back (`Poses::intro_ticks` keeps the tick before) |
+
+**How it was measured.** A fixed box per item; "changed" counts pixels whose RGB differs, "mean" is
+the mean of the summed absolute channel difference (255 x 3 at most). Every step is one tick of the
+item's own clock with the camera held (alpha 1): the gantry through `--gantry-seconds` (`s` against
+`s + 1/60`; the clock is `(tick - 92) / 60` on Pulse and `(tick - 93) / 60` on HD, and the capture
+aid at that value is byte-identical to the default), the flyby through `--world-clock-offset`, the
+countdown art as the HUD pass alone (a frame with the HUD minus the same frame under `--no-hud`).
+The alpha sweep is `--draw-alpha` 0, 0.25, 0.5, 0.75 against 1 at one `--ticks`.
+
+Before the change (zero change between alphas means stepped):
+
+| Item, box | One tick of its clock | Alpha 0 to 0.75 against 1 |
+| --- | --- | --- |
+| Pulse PSP gantry panel (520x100 px), at the digit changes (clock 0.4-0.7, 1.2-1.4, 1.9-2.2, 3.0-3.4 s) | 16 000 to 40 000 px changed, mean 1.5 to 47.7 (the `GO` burst at 3.0 s: 26 413 px, mean 47.7, max 125) | at ticks 122, 170, 212, 266, 272: 1 to 610 px changed, max 3: noise, zero |
+| Pulse PSP gantry, between digit changes | 1 300 to 5 000 px, mean 0.07 to 0.4 | the same noise |
+| HD gantry panel (470x120 px), at the digit changes (clock 0.6, 1.3, 2.2, 3.3 s) | 7 600 to 19 100 px changed, mean 4.4 to 5.5, max 173 | the chase camera moves in HD's countdown, so the frame moves with the alpha (mean 1.2 to 4.1); against the same frame with the gantry clock blended: 5 314 to 9 770 px, mean 1.9 to 6.3 |
+| Pulse Zone countdown art (160x80 px, `GO` at ticks 220-260) | 2 088 px, mean 14.6, max 520 (tick 222); 5 033 px, mean 9.8 (tick 232) | 47 to 223 px, max 7 (a few ticks reach 196): zero |
+| Flyby term, Pulse intro tick 300 / 700 (whole frame) | 18 736 px (3.6 %), mean 0.23 / 302 632 px (58 %), mean 9.5 | not separable: the flyby camera is blended; against the same frame with the term blended 15 215 to 19 853 px (tick 300) |
+| Flyby term, HD intro tick 300 / 700 | 37 792 px (7.3 %), mean 2.1 / 18 532 px (3.6 %), mean 1.2 | the same; HD's flyby camera is the same at every alpha in a capture |
+
+So all three stepped, visibly where the art moves (a digit change, the `GO` burst, a scrolling
+surface) and not between them.
+
+After: the whole 960x540 frame at alpha 0 and 0.5 is byte-identical to the previous build drawn
+with the capture aid set to the blended value (`--gantry-seconds` on Pulse tick 200, the saved
+ideal on HD tick 129, `--world-clock-offset` on Pulse and HD intro tick 300); a frame at alpha 1
+is byte-identical to the previous build (Pulse tick 200, HD tick 171, Zone ticks 140 and 240, Pulse
+intro tick 300). One exception: Pulse intro tick 700 at alpha 0 differs in 420 px (max 102), where
+the cause was not isolated (probably a second reader of `flyby_seconds`, a scenery effect or ribbon, which moves
+with the term now where the capture aid moves only the meshes). The countdown art at alpha 0.5 sits half way between its alpha 0 and
+alpha 1 frames (mean 8.5 against 16.7 at tick 222; 5.9 against 11.5 at tick 232).
+
+**Not blended.** The gantry's clock snaps on a loop's reset of a release window and on a window
+entered on the line crossing (`drawn_clock` blends only a step of one tick forward), and holds
+where the clock holds. The countdown art stays on `world.tick / 60`'s axis, which is 92 ticks
+ahead of the original's widget clock (`docs/ghidra/functions/psp-pulse-usa/gantry-clock.md`); only
+its stepping changed. Detonator's medal reads the same clock; no capture of it was taken.
+2048 and Omega place no gantry (`docs/rendering/start-gantry.md`); the flyby term is the same code
+for every title with a flyby and was measured on Pulse PSP and HD only.
+
+Tests: `between_ticks::the_gantry_clock_runs_between_ticks_while_it_runs_straight_on`, `..._snaps_where_it_is_not_a_step_of_one_tick`
+(oag-raceplay unit), and the disc-backed `intro_camera_ground_truth::the_flyby_term_of_the_scenery_clock_runs_between_ticks`.
+Removing the blend turns the first and the third red; removing the one-tick guard turns the second red.
 
 ## Chosen, not measured
 

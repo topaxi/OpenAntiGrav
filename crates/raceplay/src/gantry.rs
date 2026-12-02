@@ -851,18 +851,43 @@ fn matrix(mount: &Mount, forward: Vec3) -> Mat4 {
 
 /// `clock`'s time at this tick of `race`: [`Clock::seconds`] before the player's
 /// first line crossing, then the race-manager window the lap picks
-/// ([`BoardWindow::of`]), entered on the crossing that picked it.
+/// ([`BoardWindow::of`]), entered on the crossing that picked it. A draw between
+/// ticks reads it a share of the last tick's step back ([`drawn_clock`]).
 fn race_clock(clock: &Clock, tracker: &std::cell::Cell<BoardTracker>, race: &Race) -> f32 {
     let tick = race.core.sim.world.tick;
     let standing = race.core.player_standing();
     let Some(laps) = clock.laps else {
-        return clock.seconds(tick);
+        return drawn_clock(clock, None, race, tick);
     };
     let window = BoardWindow::of(standing, race.core.sim.world.laps_target(), &laps);
     let mut state = tracker.get();
     let entry = state.observe(tick, window, standing.lap_start_tick);
     tracker.set(state);
-    clock.seconds_in(tick, entry)
+    drawn_clock(clock, entry, race, tick)
+}
+
+/// The clock at `tick`, drawn `alpha` of the way from the tick before it: the clock's
+/// whole-tick value, unless a draw sits between two ticks and the clock ran straight on
+/// across them. A reset of a window's loop, a window entered on the crossing, and a held
+/// clock are no step of one tick, so they draw the tick's value (`1.0`, a capture and a
+/// paused frame draw it too).
+pub(crate) fn drawn_clock(
+    clock: &Clock,
+    entry: Option<WindowEntry>,
+    race: &Race,
+    tick: u64,
+) -> f32 {
+    let now = clock.seconds_in(tick, entry);
+    let Some(alpha) = race.world_alpha() else {
+        return now;
+    };
+    let before = clock.seconds_in(tick - 1, entry);
+    let step = now - before;
+    if step > 0.0 && step <= 1.5 / 60.0 {
+        now - step * (1.0 - alpha)
+    } else {
+        now
+    }
 }
 
 /// What drives a gantry drawn as a card ([`place_card`]): the same clock, the
