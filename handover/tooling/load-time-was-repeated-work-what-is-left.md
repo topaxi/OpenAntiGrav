@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-02
-summary: "Inflate is 42 percent of HD's load; zlib-rs gives 9 percent, not taken; run --measure-race-load and the foliage worker's switch on the Deck"
+summary: "Deck and S21 measured; next: own-shield shells on threads, Mali pipeline cache, threaded pipelines, Omega path, foliage switch on the Deck"
 ---
 
 # Load time was repeated work; what is left
@@ -29,10 +29,12 @@ nothing left in the profile is a loop it would pay for.
   uploads kept on the loading thread in order.
 - **A read memo hit copies its bytes** (about 3% of HD), because
   `oag_mesh::mesh::rcs::Textures` returns an owned `Vec<u8>`.
-- **The player's path (`--measure-race-load`) was only run under lavapipe**,
-  where frame times mean nothing, and per-frame CPU was not profiled on a
-  presenting GPU. The Deck's headless loads are measured (HD 15.2 to 3.5 s,
-  `load-time.md`); its windowed loading screen is not.
+- **The slow devices are measured** (`load-time.md`, "On a Steam Deck and a Galaxy S21"): the
+  Deck's slowest Pulse stage is `own_shield`'s hull shells on the one `race-load` thread (0.5 to
+  1.1 s), Omega's is its `race-load` path (5.1 of 6.1 s), and the S21's is the Mali driver's shader
+  compile (78 % of `race-build`, 13 of 13.7 s on Pulse PSP; 2048's press-to-loading-screen stage is
+  215 ms before and 410 ms after on it, unexplained). The section ends in ranked cuts for each
+  device with the command that measures each.
 
 - **A Pulse PSP race launch after the Eighth round** (`load-time.md`, 9.06 G user
   instructions): pipeline creation 41 % (the declined `wgpu-hal` stage cache), CHD LZMA
@@ -49,7 +51,8 @@ nothing left in the profile is a loop it would pay for.
 
 ## Next Steps
 
-- Run `--measure-race-load 2` on the Deck (it presents on a real GPU) for
-  Pulse PS2 and HD Fury and record the named spans in `load-time.md`.
+- Take the ranked cuts of `load-time.md`'s "Ranked next cuts": on the Deck the own-shield shells on
+  threads, then `race-build` overlapping `race-load`; on the S21 a persisted pipeline cache
+  (`dependency-upgrade-benefits-not-yet-applied.md`) and pipelines created on several threads.
 - If a load-time budget is ever set, `zlib-rs` is the next cut to take; the
   identity test that proved it is described in `load-time.md`.
