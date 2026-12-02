@@ -17,7 +17,6 @@ difficulty: medium (45)
   hardware's `Team Selection` list), then wire it in `oag_game::preview::hull_shine`.
 - The PS2's `Team Selection` GE (GS) list is unrecorded; the pass is off there
   (`Looks::menu_hull_shine`, PSP only) because a PCSX2 frame shows no gloss.
-- A craft turned side-on by the right stick runs off the left screen edge (no fit on Pulse).
 
 ## Next Steps
 
