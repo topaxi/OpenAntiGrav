@@ -234,7 +234,7 @@ section.
 | --- | --- | --- |
 | (unnamed title text) | `idstring="FE_MENU"`, `font="Title"` | 95 |
 | `Endrace Difficulty` | `<List>`, `IDstring="ER_RACE_AGAIN"`(!), entries `Easy`/`Medium`/`Hard`, same `x="375" y="235"` as the `race_again`/`next_race` Blocks | 55 - untraced binding, same confidence Pulse's own `endrace-screens.md` gives its counterpart |
-| `next_race` | `<Block>`, `IDString="ER_NEXT_RACE"`, `x="375" y="235" width="520"` | 95 - Tournament-only, unreachable by this engine |
+| `next_race` | `<Block>`, `IDString="ER_NEXT_RACE"`, `x="375" y="235" width="520"` | 95 - Tournament-only; reached by a mod campaign whose cell is a Tournament (the disc's own campaign has none) |
 | `race_again` | `<Block>`, `IDString="ER_RACE_AGAIN"`, `x="375" y="235" width="520"` | 95 |
 | `return_to_grid` | `<Block>`, `IDString="ER_RETURN_GRID"`, `x="375" y="285" width="520"` | 95 |
 | `return_to_menu` | `<Block>`, `IDString="ER_RETURN_MENU"`, `x="375" y="285" width="520"` | 95 |

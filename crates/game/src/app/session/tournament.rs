@@ -7,6 +7,8 @@ use log::warn;
 
 use crate::app::race_stage::RaceStage;
 use crate::app::run_context::RunContext;
+use crate::app::stage::Stage;
+use oag_raceplay::tournament::Progress;
 
 use super::Session;
 use super::race_again::DrawnFor;
@@ -39,6 +41,30 @@ impl Session {
         self.current_run()
             .and_then(|run| run.tournament.as_ref())
             .is_some_and(|progress| !progress.is_last_leg())
+    }
+
+    /// Starts reading the next leg's circuit while the finished leg's end screens are up, so
+    /// NEXT RACE finds its bytes held (`oag_raceplay::Prefetch`, the one Track Select starts).
+    /// The options are the run's own with the next leg's circuit: what `ER_NEXT_RACE` launches
+    /// (`set_next_leg`) differs only by what a launch refreshes, which decides whether the
+    /// prefetch is still for that race and never what a taken entry holds. Dropped when the
+    /// player leaves the race, and by the load that takes it.
+    pub(crate) fn start_next_leg_read_ahead(&mut self) {
+        self.read_ahead = None;
+        if super::load::read_ahead_is_off() {
+            return;
+        }
+        let Stage::Race(stage) = self.stack.top() else {
+            return;
+        };
+        let (Some(track), Some(mut options)) = (
+            stage.run.tournament.as_ref().and_then(Progress::next_track),
+            stage.run.options.clone(),
+        ) else {
+            return;
+        };
+        options.track = Some(track.to_string());
+        self.read_ahead = oag_raceplay::Prefetch::start(&options);
     }
 
     /// `ER_NEXT_RACE`: advances the finished leg's run to its next leg and

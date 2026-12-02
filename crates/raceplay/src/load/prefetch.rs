@@ -1,4 +1,5 @@
-//! A circuit's bytes, read while the player is still choosing a ship.
+//! A circuit's bytes, read while the player is still choosing a ship, or reading a tournament
+//! leg's end screens.
 //!
 //! The circuit is fixed when Track Select confirms; the load starts when LAUNCH RACE does, with
 //! the whole of Ship Select between. [`Prefetch::start`] reads what the circuit alone fixes on a

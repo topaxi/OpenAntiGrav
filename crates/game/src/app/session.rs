@@ -744,8 +744,9 @@ pub(crate) struct Session {
     /// that frame logs.
     pub(crate) launch_began: Option<web_time::Instant>,
     /// The confirmed circuit's bytes, read while Ship Select is up and handed to the load the
-    /// launch starts (`Session::start_read_ahead`). Dropped on Back, on a new pick, and when a
-    /// launch takes it.
+    /// launch starts (`Session::start_read_ahead`), or the next tournament leg's, read while the
+    /// finished leg's end screens are up (`Session::start_next_leg_read_ahead`). Dropped on Back,
+    /// on a new pick, on leaving the race, and when a launch takes it.
     pub(crate) read_ahead: Option<oag_raceplay::Prefetch>,
     /// `--measure-race-load`, when this run was asked to time its race
     /// loads. See `session::load_probe`.
