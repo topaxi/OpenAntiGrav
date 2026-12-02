@@ -82,6 +82,7 @@ impl BanksJob {
 }
 
 impl BanksInputs {
+    #[cfg(not(target_arch = "wasm32"))]
     fn clone_for_thread(&self) -> Self {
         Self {
             title: self.title,
