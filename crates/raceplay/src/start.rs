@@ -898,7 +898,7 @@ impl Race {
                 hull_draw_factor,
                 hull_shake_on: true,
                 camera_shake_on: true,
-                perfect_lap_voice_on: true,
+                lap_voices_on: true,
                 player_tags_on: false,
                 track_sections,
                 contact: super::contact_fx::ContactFx::new(),
