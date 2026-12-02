@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-02
-summary: "Inflate is 42 percent of HD's load; zlib-rs gives 9 percent and was not taken; run --measure-race-load and the foliage worker's depth switch on the Deck"
+summary: "Inflate is 42 percent of HD's load; zlib-rs gives 9 percent, not taken; run --measure-race-load and the foliage worker's switch on the Deck"
 ---
 
 # Load time was repeated work; what is left
