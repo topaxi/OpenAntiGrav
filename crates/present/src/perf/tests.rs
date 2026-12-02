@@ -300,7 +300,10 @@ fn dev_adds_a_line_for_whichever_of_scene_memory_and_video_it_is_given() {
             _ => None,
         })
         .collect();
-    for line in ["CACHE 140.5/512 MB  91 PIPES", "MEMO 52.0 MB  PREFETCH 0.0 MB"] {
+    for line in [
+        "CACHE 140.5/512 MB  91 PIPES",
+        "MEMO 52.0 MB  PREFETCH 0.0 MB",
+    ] {
         assert!(texts.contains(&line), "{line} in {texts:?}");
     }
 
