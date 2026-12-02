@@ -441,6 +441,7 @@ impl Session {
         // (`race_cache::between_races`); the race is finished, so nothing it draws reads the store.
         if tournament_next_leg {
             crate::app::race_cache::between_races();
+            self.start_next_leg_read_ahead();
         }
         let watch_replay = WatchReplayOffer {
             recorded: matches!(self.stack.top(), Stage::Race(stage) if stage.auto_replay),
@@ -684,6 +685,8 @@ impl Session {
     /// [`Self::leave_finished_race`] with where to land, for a race already off the stack
     /// (the pause menu's QUIT).
     pub(super) fn leave_race(&mut self, origin: Option<Origin>) {
+        // A next leg's circuit read for NEXT RACE is for nothing once the race is left.
+        self.read_ahead = None;
         // A multiplayer race that was not the campaign's lands back on the RACE page with the
         // same people seated (`Session::reenter_multiplayer`): change the track, race again.
         let multiplayer = matches!(

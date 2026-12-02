@@ -510,3 +510,90 @@ fn a_tournaments_next_leg_reads_what_the_finished_leg_left_in_the_race_cache() {
     );
     println!("{}\n{} reads kept from the first leg", lines[fill], kept);
 }
+
+const OTHER_CIRCUIT_CAMPAIGN: &str = r#"
+toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/campaign.tosd", version = "1.0.0" }
+
+[campaign]
+id = "other"
+name = "OTHER"
+
+[[grid]]
+id = "only"
+name = "Only"
+
+[[grid.event]]
+slot = [2, 1]
+id = "tour"
+name = "Tour"
+mode = "tournament"
+tracks = ["03_Track", "16_Track"]
+laps = 1
+class = "venom"
+unlock = { open = true }
+medals = { gold = 1, silver = 2, bronze = 3 }
+"#;
+
+/// The next leg's circuit is read while the finished leg's end screens are up
+/// (`Session::start_next_leg_read_ahead`), and the next leg's load takes those entries
+/// (`docs/architecture/load-time.md`, "The next leg's circuit"). The end menu is held 1.5 s of
+/// wall time, as a player reads it: the drive's ticks are unpaced, and a load that starts first
+/// stops the read. Fails on a build that starts no read-ahead there: the leg's load takes nothing.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_tournaments_next_leg_takes_the_circuit_read_while_the_end_screens_were_up() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    let fixture = oag_testdata::scratch::dir("drive-other-leg-fixture");
+    let mods = fixture.join("mods");
+    write(
+        &mods.join("other/oag-mod.toml"),
+        &WATCH_MOD.replace("test.watched-leg", "test.other"),
+    );
+    write(
+        &mods.join("other/campaigns/other.toml"),
+        OTHER_CIRCUIT_CAMPAIGN,
+    );
+    let run = drive_in(
+        oag_testdata::scratch::dir("drive-other-leg"),
+        "state.jsonl",
+        &image,
+        &format!(
+            "boot; select campaign; press cross; until page=campaigns; \
+             select campaign-custom:test.other/other; press cross; until screen=campaign; \
+             ticks 60; press cross; until screen.id=ship-select; press cross; \
+             until stage=race within 4000; {TO_THE_END_MENU}; \
+             until endrace_options=ER_NEXT_RACE within 600; wait 1500; \
+             expect endrace_option=ER_NEXT_RACE; press cross; \
+             until stage=loading within 600; until stage=race within 4000; ticks 5"
+        ),
+        None,
+        &[
+            ("OAG_MODS", mods.to_str().expect("a path")),
+            ("RUST_LOG", "warn,oag_raceplay::load::prefetch=debug"),
+        ],
+        &["--autopilot"],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let stderr = run.stderr();
+    let read = stderr
+        .lines()
+        .find(|line| line.contains("race read-ahead:") && line.contains("read for"))
+        .unwrap_or_else(|| panic!("no read-ahead ran:\n{stderr}"));
+    assert!(read.contains("16_Track"), "read for the next leg: {read}");
+    let took = stderr
+        .lines()
+        .find(|line| line.contains("race read-ahead: the load took"))
+        .unwrap_or_else(|| panic!("the next leg's load took nothing:\n{stderr}"));
+    let entries: usize = took
+        .split("the load took ")
+        .nth(1)
+        .and_then(|rest| rest.split(' ').next())
+        .and_then(|count| count.parse().ok())
+        .unwrap_or_else(|| panic!("an entry count in {took}"));
+    assert!(entries > 0, "{took}");
+    println!("{read}\n{took}");
+}
