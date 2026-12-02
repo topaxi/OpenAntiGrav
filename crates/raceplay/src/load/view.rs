@@ -57,6 +57,18 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         &setup.weapons,
     );
 
+    // Read beside everything below and collected where the serial load read them.
+    let banks = audio::BanksJob::start(
+        options,
+        audio::BanksInputs {
+            title,
+            mode: options.mode,
+            track: track.clone(),
+            slot_teams: slot_teams.clone(),
+            no_effects: options.no_effects,
+        },
+    );
+
     seams.mark(Seam::TrackArt, &report);
     oag_assets::load_trace::phase("foreign track art");
     let (mut drawn, mut foreign_art) = match &options.foreign_track {
@@ -229,6 +241,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // `mesh::rcs::siblings`), so the order only decides which title's
     // lookup pays a second, failing read - every other title's pays none.
     oag_assets::load_trace::phase("track model");
+    let geometry_read = oag_assets::load_trace::span("track geometry read");
     let (ps3_geometry, geometry_name) =
         if oag_vex::vex::geometry_is_external(&track_blob) && !options.ribbon {
             geometry::sibling_model(
@@ -240,12 +253,14 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         } else {
             (None, None)
         };
+    drop(geometry_read);
     stages::checkpoint()?;
     // **Built here rather than below, because whether it built decides the
     // fallback.** A `.rcsmodel` that will not decode is the same outcome for a
     // race as none at all - the derived ribbon - and Wipeout 2048 made the
     // distinction matter: it ships one beside every circuit, in a container
     // that is not HD's, and that used to stop the race. The report says which.
+    let model_build = oag_assets::load_trace::span("track model build");
     let (rcs_model, mut behind_glass) = geometry::track_model(
         &mut archives,
         &track,
@@ -259,6 +274,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         geometry::hidden_pads(hides_circuit_pads, options.weapons_on()),
         &mut report,
     );
+    drop(model_build);
     // The target's size is the original's, or a fraction of it
     // (`graphics.reflection_resolution`); a circuit with no target has nothing to resize.
     if !behind_glass.groups.is_empty() || behind_glass.mirror.is_some() {
@@ -308,6 +324,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // Both pad classes, decoded once and shared between the two blocks below. Only
     // HD's node tree has a recovered `Speedup Pad`/`Weapon Pad` class id; a 2048
     // source stays `(None, None)`, as `sky_model`'s own HD/2048 split just past it.
+    let pad_models = oag_assets::load_trace::span("pad models");
     let (ps3_pad_model, ps3_weapon_pad_model) = match &ps3_geometry {
         Some(geometry) if rcs_drawn && !mesh::rcs::psp2::is_psp2(geometry) => pads::ps3_pad_models(
             &mut archives,
@@ -318,6 +335,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         )?,
         _ => (None, None),
     };
+    drop(pad_models);
 
     let mut track_model = if let Some(model) = rcs_model {
         model
@@ -719,20 +737,11 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     .lend(handles, &mut report);
 
     stages::checkpoint()?;
-    oag_assets::load_trace::phase("sound banks");
-    let vr_fx = oag_sound::sfx::circuit_manifest(&mut archives, &track)
-        .is_some_and(|manifest| manifest.vr_fx_on());
-    let (mut sounds, announcer, class_announcer) = audio::banks_and_announcers(
-        &mut archives,
-        title,
-        options.mode,
-        vr_fx,
-        slot_teams,
-        options.no_effects,
-        &mut report,
-    );
+    oag_assets::load_trace::phase("sound banks: wait");
+    let (mut sounds, announcer, class_announcer) = banks.finish(&mut archives, &mut report);
     mods.sounds(&mut sounds, &mut report);
     stages::checkpoint()?;
+    oag_assets::load_trace::phase("rumble and track emitters");
     let rumble = crate::rumble_library::load(&mut archives, &mut report);
     let track_emitters = audio::track_emitters(
         &mut archives,
