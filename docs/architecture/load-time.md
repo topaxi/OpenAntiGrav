@@ -1107,6 +1107,68 @@ wall for a second reader.
 **Reproducing.** `RUST_LOG=warn,oag=debug,oag_assets=trace` on the Tenth round's drive line; the
 `load stage: livery and grid` line and the `load read:` lines of the race-load thread give the split.
 
+### The next leg's circuit (2026-12-02)
+
+A tournament leg loads straight from the finished leg's end screens (NEXT RACE), with no Track
+Select in between, so the Tenth round's read-ahead never ran for it: the leg's `track.vex` was read
+from the disc inside the load. `Session::build_endrace` now starts the same
+`oag_raceplay::Prefetch` for the next leg's circuit (`Progress::next_track`, the run's own options)
+on the frame the end screens are built, beside the cross-load store's fill
+(`race_cache::between_races`). The two read different things and coexist: the store's fill re-reads
+what the finished leg's load named, the read-ahead reads what the next circuit fixes. A load that
+starts first stops both (the store's load counter, `Prefetch::attach`), and what the read-ahead had
+read stays for the load. It is dropped when the player leaves the race (`Session::leave_race`) and
+by `OAG_NO_READ_AHEAD=1`. A leg that names the same circuit again reads `track.vex` twice (the
+fill's copy is not consulted first); a real tournament never does.
+
+**Measured.** Pulse PSP, a two-leg mod campaign (`03_Track`, `16_Track`, one lap, `--autopilot`),
+release build, the end menu held 1.5 s before NEXT RACE, the second leg's load, `RUST_LOG=warn,oag=debug`,
+same binary with and without `OAG_NO_READ_AHEAD=1`, 26 interleaved pairs at load average 15 to 52
+(other lanes' builds), no state shared between runs (a fresh profile each):
+
+| Second leg | Without | With |
+| --- | ---: | ---: |
+| `track inputs` stage (`race-load`), 12 pairs | 66 ms (62-244) | **2.9 ms (1.3-20)**, 1 entry taken, 4,987 KiB |
+| confirm to first race frame, all 26 pairs | 373 ms (329-1,126) | 307 ms (271-1,465); the paired difference's median is -50 ms, faster in 17 of 26 pairs |
+| confirm to first race frame, the 13 pairs where both runs stayed under 500 ms | 357 ms (329-394) | **296 ms (280-321), -64 ms (-18 %)**, faster in 13 of 13 |
+
+The ranges of the quiet pairs do not overlap; the all-pairs ranges do, because a burst of another
+process's load (900 to 1,450 ms on either arm) lands on whichever run is under it, so the paired
+difference is the fair figure. The saving is the disc read the Tenth round measured on PSP (60 ms);
+`track model` and `sky and pad models` did not move.
+
+**The end screens' frame time is unchanged.** `--drive` draws no window frame (`presented=false` on
+all of them, also on Xvfb), so what it measures is the frame thread's own work per frame
+(`Session::frame`: ticks, the end flow, `build_endrace`), timed by a throwaway line after `draw`
+(not kept): 20 interleaved pairs, about 407 frames per run, medians and ranges of a run's values:
+
+| Frame-thread busy time | Without | With |
+| --- | ---: | ---: |
+| the frame `build_endrace` runs on | 2.14 ms (1.65-26.1) | 2.16 ms (1.72-27.8) |
+| mean of frames 2 to 30 | 0.105 ms (0.084-1.54) | 0.110 ms (0.089-0.88) |
+| mean of frames 2 to end | 0.119 ms | 0.121 ms |
+| p99 of a run | 0.350 ms | 0.321 ms |
+
+The trigger itself is 24 us on the frame thread (21 to 26, six runs, timed around
+`start_next_leg_read_ahead`): a thread spawn and an options clone. The read runs on the
+`race-prefetch` thread for 70 to 190 ms and touches no GPU resource. The dev overlay shows it: a
+`LOADING` row `race-prefetch  read ahead: the circuit` with its size on the frame the end screens
+open, and `PREFETCH 4.9 MB` for as long as the end menu is up (screenshots of one run; the first is
+the finish frame, the second the end menu).
+
+**Not reached.** HD/Fury and Omega author `ER_NEXT_RACE` but this engine has no tournament run on
+either (`docs/formats/hd-endrace-screens.md`), so there is no next leg to read ahead: the trigger is
+title-agnostic and untimed there. Pure has no EndRace flow between legs: a press on the finished race
+goes straight to the next leg (`Session::frame`, `advance_tournament_leg`), `build_endrace` never
+reaches the trigger, and its leg still loads from the disc. 2048's touch flow returns from
+`build_endrace` before it. Pulse PS2 runs the same code and was not timed.
+
+**Reproducing.** The test `a_tournaments_next_leg_takes_the_circuit_read_while_the_end_screens_were_up`
+(`drive_ground_truth::tournament`) checks the read and the take; reverting the call in
+`build_endrace` turns it red. The timing: the Tenth round's drive line with a mod campaign of two
+circuits, `until endrace_options=ER_NEXT_RACE; wait 1500; press cross`, `draw` after each
+`until stage=race`, the second `race load: confirm to first race frame` line.
+
 ### Watching a load on the overlay
 
 With `graphics.perf_overlay = dev` the bottom-left corner lists what is loading now: one row
