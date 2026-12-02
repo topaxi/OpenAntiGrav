@@ -94,9 +94,10 @@ wired** (the header is the front end's frame bar, static). GAME MANUAL is drawn 
   weapon cue, an announcer line - stands still, its start delays with it, and goes on from the
   same sample at CONTINUE; the pause screen's own `ACCEPT` is started after the hold and plays.
   Music is not held (it has its own pause, above). Leaving instead of resuming (QUIT, RESTART,
-  a new race) ends the held voices (`Audio::stop_race_sfx`). A title with no pause screen (a
-  split-screen or network race) holds the same voices on its START freeze
-  (`Session::step_pause`). See "Sound" below for what the original does.
+  a new race) ends the held voices (`Audio::stop_race_sfx`). A split-screen race, which has no pause screen, holds the same voices on its START freeze
+  (`Session::step_pause`; a network race has no pause). PHOTO MODE from the pause screen keeps them
+  held until it closes (`Session::leave_photo`). **Chosen, not measured:** the freeze mid-sample;
+  the original's measured behaviour is under "Sound" below.
 - **Not animated:** the header bar slides in from `Y = -24` on the original (`delay="1"`); ours
   is there from the first frame.
 - **Pulse's pause rows bloom (2026-11-24, `fe-worst-residuals`, confidence 85).** The original's pause screen ends its frame in the
@@ -193,7 +194,7 @@ Tests: the disc's lists per screen and the default, both pressings and PS2
 (`oag_ui::menu::tests::pause`); the game driving a real race: the rows per mode, ESCAPE and
 START, RESTART, QUIT, PHOTO and OPTIONS (`pause_menu_ground_truth`).
 
-### Sound: what the original does to the countdown voice
+### Sound
 
 **Measured, PPSSPP v1.20.4, Pulse USA, confidence 80.** `scripts/psp-pause-voices.py` restarts a
 Time Trial from the pause menu, waits for `ready` (`Scream_StartSound`, bank `SPEECH`, cue 11),
@@ -218,7 +219,7 @@ is cut. `Scream_TickHandlers` skips a handler with `+0x16 & 2` set and `Scream_S
 takes no hit in the pause (`photo-mode.md`, "What entering stops"), which is the same fact from
 the code. Run twice (pause at frame 94.2 and 97.2 of `ready`), the second logging `SetKeyOff`.
 
-**Ours holds the whole voice mid-sample**, the maintainer's wording ("the cue paused / unpaused")
+**Ours holds the whole voice mid-sample (chosen, not measured)**, the maintainer's wording ("the cue paused / unpaused")
 and the brief's: the difference from the original is the tail of the word that was sounding, about 0.6 s,
 played out through the pause there and held here. `Mixer::hold_all_but` is the switch: holding
 only a voice that has not begun (`delay > 0`) is the original's behaviour exactly.
