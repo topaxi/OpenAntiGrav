@@ -660,15 +660,25 @@ saturation 0.48. **These are not a pair**: the camera, craft angle and ribbon ag
 filmed from the side four ticks after the throw, the original a chase view down a ribbon six frames after contact),
 and `--force-wall-slide` throws the craft sideways and the slide scrubs speed.
 
-A same-camera attempt (`pairfilm1` frame 7's camera and player pose through `--field-from`, `--field-warmup`,
-`--pose`, `--pose-hold`, `--pose-hold-ticks`, `--camera-pose`, 300 ticks, past the countdown) put the scene on the
-original's camera but not the craft: the hull sits farther from the camera and at another angle, no rival is
-drawn, and the ribbon is out of view. The likely cause is the ring-to-picture lag (the ring is the frame being built,
-the picture the last one presented; `hd-blast-film-pair.py` rewinds the field with `--lag` and the camera with
-`--camera-back`), not tried here. So the comparison half is **open**: ours' ribbon exists and is long at speed (a
-free run at 491 km/h draws a rival's ribbon across the frame), and whether it is too pale, too wide or missing its
-white-hot core is not settled. What a pair has to score: the core's brightness (the white end of the ramp,
-`tint_at`), the fin width at the camera, and the red texture's streak contrast.
+**The same-camera pair** (2026-12-03): `pairfilm1` frame 7's pushbuffer camera and every craft's pose, put through
+`--field-from` (rewound `--lag 4` ticks along each craft's velocity), `--camera-pose` (moved back 3 ticks),
+`--field-warmup`, `--pose`, `--pose-hold`, **`--ticks 0`**, HD's comparison profile, against the original's picture of
+frame 8 (the picture lags the ring). With that lag the scene and the hull land on the original's. The original is a
+pair contact at 488 km/h on a straight (no drift, no wall), so the nozzle's ribbon is the only exhaust in the box.
+Box `(250, 880, 450 x 200)` under the nozzle: original warm 4.8 %, core 4.5 %, bright-warm hue 16, saturation 0.42;
+ours warm 2.9 %, core 5.2 %, hue 14, saturation 0.40, and the pictures agree on the look: a white-hot core, orange
+to pink body, violet edge. **So ours' ribbon matches the original's at 488 km/h on a chase-like view and is not
+missing or pale there; no wiring is owed.** Two traps for the next pair: `--ticks` above 0 runs the posed craft's own
+sim after the warm-up, whose speed is 0, so the speed ramp fades the ribbon (ticks 1: warm 1.4 %, core 0.7 %; ticks
+300 with `--pose-hold-ticks`: warm 0.6 %, core 0.7 %), and a countdown tick count (200 < go tick 272) draws a frozen field.
+
+What stays open is the **scrape frame itself**: ours' `--force-wall-slide` renders (a glancing side view four ticks
+after the throw) show a wide pale wash with blue-purple noise where the original's `c006` (six frames after contact,
+a chase view down the ribbon) shows a white core inside a red fan. Those are different views of a sideways, kinked
+ribbon (boxes: original `c006` `(1150, 440, 770 x 640)`: warm 11.7 %, core 13.3 %, hue 18, saturation 0.59; ours tick
+474 `(1330, 580, 590 x 500)`: warm 3.8 %, core 1.2 %, hue 15, saturation 0.48), not a pair; the pair above says the
+ribbon itself is right at speed, so a difference in the scrape would come from the path (the slide's throw) or the
+camera, and needs the original's own scrape film with the ribbon buffer dumped to place it.
 
 **The post chain does not desaturate the spark** (confidence 80). `OAG_DEBUG_HD_GLOW_OFF`
 (`oag_raceplay`'s `scene::hd_chain`) draws HD's chain with `Glow::Suppressed` (the exposure still
