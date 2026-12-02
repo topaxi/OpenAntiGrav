@@ -110,7 +110,11 @@ fn backing_out_to_another_circuit_reads_that_circuit_and_nothing_of_the_first() 
         );
     }
     // Both runs raced 16_Track: what the load took is that circuit's bytes, not 03_Track's.
-    assert!(taken(&clean).is_some(), "{}", clean.stderr());
+    assert!(
+        taken(&clean).is_some_and(|(entries, _)| entries >= 1),
+        "{}",
+        clean.stderr()
+    );
     assert_eq!(taken(&after_back_out), taken(&clean), "{stderr}");
     assert_eq!(race_hashes(&after_back_out), race_hashes(&clean));
     assert_eq!(memo_line(&after_back_out), memo_line(&clean));
