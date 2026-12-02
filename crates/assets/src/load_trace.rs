@@ -462,6 +462,7 @@ impl EntryRead {
         };
         let read = reads().since(before);
         let total = at.elapsed();
+        let archive = archive.rsplit(['/', '\\']).next().unwrap_or(archive);
         log::trace!(
             "load read: {archive} {name}: {} B stored, {bytes} B inflated, source {} ms, decode {} ms, memo miss",
             read.stored,

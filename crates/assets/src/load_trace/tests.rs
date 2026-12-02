@@ -110,3 +110,20 @@ fn nothing_is_recorded_without_a_trace_or_a_joined_thread() {
     end_phase();
     finish();
 }
+
+#[test]
+fn an_archive_read_is_noted_in_the_threads_totals() {
+    let dir = crate::testing::temp_dir("load-trace-reads");
+    let spec = crate::testing::write_wad(
+        dir.path(),
+        "Data.wad",
+        &[("first", b"0123456789"), ("second", b"abc")],
+    );
+    let mut archive = crate::Archive::open(&spec).expect("the archive opens");
+    let before = reads();
+    let blob = archive.read_name("first").expect("the entry reads");
+    let after = reads().since(before);
+    assert_eq!(blob, b"0123456789");
+    assert_eq!(after.count, 1);
+    assert_eq!(after.stored, 10);
+}
