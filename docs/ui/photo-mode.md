@@ -165,7 +165,10 @@ taken, and a value one title measured is used on the rest unchanged.
 does not; [the pause menu](pause-menu.md)), opened by START or Escape. **On the other titles it is
 the front end's main page over the race parked behind it** (Escape, or Back on a phone): the row is
 parked off the page unless a race with
-one view is held, as a choice with nothing to offer is (`Menu::offer`). The built-in mod
+one view is held, as a choice with nothing to offer is (`Menu::offer`). A race is held when the menus
+open over it and it parks, or one is already parked behind them (`Session::held_race`, the same answer
+the park decision, the pause screen and BENCHMARK's row use); an attract demo, a benchmark, a watched
+recording and a finished race are not held, so the main menu after a demo never lists the row. The built-in mod
 `oag-extras` attaches it, so it is on every title's main page (after OPTIONS' own rows; on HD and
 Omega's strip it is the tab right of OPTIONS). On Pulse's `Race End Photo`, SELECT opens it once
 the screen takes input (61 ticks after the finish), and leaving returns to the screen. Left out:
