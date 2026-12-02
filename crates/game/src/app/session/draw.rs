@@ -1324,6 +1324,14 @@ impl Session {
         // Taken rather than read, so this fires once: the first frame drawn
         // with the new scene, not every frame after it.
         if matches!(self.stack.top(), Stage::Race(_))
+            && let Some(began) = self.launch_began.take()
+        {
+            debug!(
+                "race load: confirm to first race frame {:.1} ms",
+                began.elapsed().as_secs_f64() * 1000.0
+            );
+        }
+        if matches!(self.stack.top(), Stage::Race(_))
             && let Some(ready_at) = self.race_ready_at.take()
         {
             debug!(
