@@ -367,6 +367,8 @@ impl Session {
             // from instead.
             ticker_elapsed: 0.0,
             draw_alpha: 1.0,
+            change_tail: None,
+            step_dt: 0.0,
             pause_scrim: pause_scrim.map(oag_ui::screen::argb_to_rgba),
             pause_view,
             pad_cursor: true,
