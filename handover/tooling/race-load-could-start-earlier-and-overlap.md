@@ -115,9 +115,9 @@ one is a miss. Measured with a 2 s dwell: **Pulse PSP confirm to first frame 931
 - **Decided, the byte cache**: a store of its own (`oag_assets::read_ahead`, 32 MiB per entry, 48 MiB in
   all), not a raised memo cap; a taken entry over the memo's 1 MiB cap is held apart up to 8 MiB for the
   load's repeat reads and reported as a disc read would be.
-- **Left out on purpose**: the model container beside the track file (HD 19 MiB, Omega 31 MiB). Read in
-  the prefetch it raised Omega's peak RSS by 300 MiB (glibc's dynamic mmap threshold, see the doc) for
-  no time. The ship-select group (team, hull, handling, weapons) is under 3 ms on PSP and HD.
+- **The model container beside the track file** (HD 19 MiB, Omega 31 MiB) is read by the prefetch since
+  the process pins glibc's mmap threshold (`docs/architecture/memory.md`, "The mmap threshold"); without
+  the pin it raised Omega's peak RSS by 300 MiB. The ship-select group (team, hull, handling, weapons) is under 3 ms on PSP and HD.
 - **Not measured**: the Deck, Pulse PS2, Pure, 2048 (same code, not timed).
 
 **P1. Audio banks and announcers on their own thread**: landed, see
@@ -274,8 +274,6 @@ spans; use it once merged.
 - **E1 has its stop flag** (`ReadAhead::stop`, checked between the prefetch's reads); the banks and
   pads threads still end on their own (the pads' reader checks `gpu_workers::stopping`, the banks run
   to their end, tens of ms), and E2 would need a flag in the sink's decode.
-- **A fixed `MALLOC_MMAP_THRESHOLD_` (4 MiB) cuts Omega's peak RSS 1,525 to 1,403 MiB** with no code
-  change (one binary, one run each of three): a process-wide allocator setting, not taken, its own lane.
 - **The shared pipeline cache** blocks P5 and any pipeline built off the frame
   thread (`race-load-transition.md`, "The shader module and pipeline cache").
 
@@ -289,5 +287,5 @@ spans; use it once merged.
    `race load: confirm to first race frame` line.
 4. Decide E2 only after the Deck shows whether a second handle pays there. HD's cost is decode, not
    the disc (the prefetch moved its `race-load` 1,092 to 1,068 ms), so E2 is where an HD dwell would pay.
-5. Fix the process's mmap threshold (`mallopt`, or a fixed `MALLOC_MMAP_THRESHOLD_`) and re-offer the
-   model container to the prefetch; about half a day with the Omega peak as the check.
+5. ~~Fix the process's mmap threshold and re-offer the model container to the prefetch~~ done
+   (`heap::pin_mmap_threshold`, `docs/architecture/memory.md`, "The mmap threshold").

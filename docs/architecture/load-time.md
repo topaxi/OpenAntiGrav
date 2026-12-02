@@ -857,10 +857,10 @@ store instead of the disc (`Archives::taking_read_ahead`).
 
 **What it reads**: the circuit's `.vex`, a 2048 circuit's collision container, HD's baked
 `.probes` and its `sky.gtf`. Per title that is `track.vex` (4.9 MiB) on Pulse and Pure, the
-`.vex` (1.5 MiB), the probes (6.3 MiB) and the sky (12 MiB) on HD. **Not the team's files,
+`.vex` (1.5 MiB), the probes (6.3 MiB) and the sky (12 MiB) on HD, and the model container beside
+the track file where the track file points outside itself (HD's 19 MiB, Omega's 31 MiB). **Not the team's files,
 handling, weapons or the craft** (the stage table: `craft handling`, `global tunables`, `weapon
-tables` and `roster` read 0.1 to 0.6 ms on HD and 0.3 to 1.8 ms on PSP, nothing to hide), and
-**not the model container beside the track file** (see below).
+tables` and `roster` read 0.1 to 0.6 ms on HD and 0.3 to 1.8 ms on PSP, nothing to hide).
 
 **What can go stale, and why nothing can.** A taken entry is the entry the load would have read:
 the store keeps the archive each entry came out of and answers a name only for that archive, and
@@ -932,17 +932,18 @@ Per stage, 2 s dwell, one run each, load 2:
 | `sky and pad models` | 4.4 ms | 7.9 ms | 64.9 ms | **46.4 ms** |
 | the prefetch itself | | 81 ms, 1 entry | | 49 ms, 3 entries, 20 MiB |
 
-**The model container is left to the load, and why.** The first version also read the model
-container beside the track file (HD's `track_reversed.rcsmodel`, 19 MiB; Omega's 31 MiB) in the
-prefetch: Omega's peak RSS rose 1,525 to 1,825 MiB (+20 %, three runs each) for no time gained.
-The cause is glibc's dynamic mmap threshold: freeing a buffer that size on the prefetch's thread
-raises it to that size for the whole process, so the load's texture buffers then come from the
-heap and fragment it. With `MALLOC_MMAP_THRESHOLD_=4194304` the same binary peaks at 1,397 MiB,
-and **the base binary at 1,403 MiB, against its default 1,525**: a fixed threshold is an 8 %
-peak-RSS cut on Omega by itself, not taken here (a process-wide allocator setting, its own lane).
-Reading the container only buys 34 ms on HD (`track geometry read` 41 to 33 ms is the disc's share),
-and HD with it in (load 13, 5 runs) was no better: 1,883 ms (1,815-2,117) to 1,839 ms (1,735-4,188), inside
-the spread, against 1,827 to 1,818 ms without it.
+**The model container, and the allocator behind its first removal.** The first version read the
+model container beside the track file (HD's `track_reversed.rcsmodel`, 19 MiB; Omega's 31 MiB) in
+the prefetch: Omega's peak RSS rose 1,525 to 1,825 MiB (+20 %, three runs each) for no time gained,
+and the read was taken out. The cause is glibc's dynamic mmap threshold: freeing a buffer that size
+on the prefetch's thread raises it to that size for the whole process, so the load's texture buffers
+then come from the heap and fragment it. `oag-game` now pins the threshold at start-up
+(`docs/architecture/memory.md`, "The mmap threshold": Omega's menu-path peak 1,535 to 1,414 MiB on
+its own), and the container is read by the prefetch again: with the pin, Omega's peak is 1,414 MiB
+with and without it (below `main`'s 1,535), confirm to first frame after a 2 s dwell 6,786 to 6,572
+ms (inside the spread), HD 2,252 to 2,226 ms, 1,102 to 1,115 MiB. The container buys little
+(`track geometry read` 41 to 33 ms is the disc's share on HD); it is read here because it costs
+nothing now.
 
 **Why it is safe.** The race's state hash is identical tick by tick with the read-ahead, without
 it (`OAG_NO_READ_AHEAD=1`) and after a back-out to another circuit; the 1-tick screenshots are
@@ -1086,9 +1087,10 @@ unchanged.
 On Pulse PSP EU the loading screen shows `race-load` through `open sources` to `cockpit, intro
 and clouds`, `race-banks` (`sound banks: read`, with its megabytes) beside it for a few frames,
 then `race-build` on `scene: sky, track shine, caustics`, where the shader compile sits. `race-build` is
-spawned when `race-load` lands, so those two never share a frame. Work done on the frame thread
-itself (the pause menu's foliage build) cannot appear: the overlay is drawn by the thread that
-is blocked doing it. `just test-data` runs `load_overlay_ground_truth`, which reads the corner
+spawned when `race-load` lands, so those two never share a frame. The pause menu's foliage
+build (below, "Foliage pipelines at the switch to depth") runs on a `foliage` worker and shows
+as `foliage pipelines` while it compiles; work done on the frame thread itself cannot appear,
+because the overlay is drawn by the thread that is blocked doing it. `just test-data` runs `load_overlay_ground_truth`, which reads the corner
 of a real loading-screen frame under `dev` and under `fps`.
 
 An idle frame costs one atomic read in `live::rows` (17 ns, opt-level 0) and an empty-slice
@@ -1149,16 +1151,28 @@ the `race-music` thread's `PS2MUSIC` is most) and pipelines (18 %).
 3. *Foliage pipelines at the switch to depth.* The foliage pair (`mesh_render::Foliage`,
    8 pipelines on a Pulse circuit: two distinct sets) is drawn only under
    `ScenerySort::Depth`. A race that starts under another sort keeps each distinct pair as a
-   `FoliageRecipe`, one per set of pipelines, and `Session::apply_setting` builds them for
-   every race on the stack (`race::Scene::build_foliage`) when the setting changes to `depth`,
-   on the frame the menu row is changed, so in the pause menu and never on a racing frame (a
-   drive script's `config` step is the one caller that can change it with a race on screen;
-   neither the in-game benchmark nor the window layout sets the sort). A draw that asks for
-   foliage depth before its pair exists is counted (`foliage_missed` in a drive's state) and
-   warned about once, not skipped silently. **That pause-menu frame pays 116 to 135 ms** for
-   6 or 7 pairs (the count differs between runs of one walk, not explained; the circuit's
-   advert billboards, which carry a foliage pair, are the first suspect) (Pulse PSP, three runs, load 5 to 8, release build, headless `--drive` on the workstation's GPU); a race
-   started under `depth` builds them at load as before.
+   `FoliageRecipe`, one per set of pipelines, and `Session::apply_setting` hands every race on
+   the stack's unbuilt recipes (`race::Scene::pending_foliage`) to a `foliage` worker
+   (`Session::build_race_foliage`) when the setting changes to `depth`; a race started under
+   `depth` builds them at load as before. **That switch no longer stalls the frame**: the build is
+   6 or 7 pairs and 116 to 139 ms (the count differs between runs of one walk, not explained; the
+   circuit's advert billboards, which carry a foliage pair, are the first suspect) and used to run
+   inside the frame the menu row changed on (Pulse PSP, release build, headless `--drive`); the
+   frame now spends 3 to 5 ms in `apply_setting` and the pause menu draws on while the worker
+   compiles. **A scene sorts by depth only once every pair it has is built**
+   (`race::Scene::foliage_ready`, read where the frame's view pass takes its `foliage_depth`):
+   resuming before the worker is done draws the race in the sort it had, whole, and the first
+   frame after the last pair lands draws by depth. The alternative, resuming only when the build
+   is done, moves the stall to the resume frame; drawing each foliage mesh by depth as its pair
+   happens to finish mixes two sorts in one frame. `foliage_missed` (a draw that wanted foliage
+   depth before its pair existed, counted and warned about once) stays the safety net and reads
+   0. The worker takes `load_trace::watch()` (the `foliage pipelines` row on the dev overlay) and
+   is a GPU worker (`oag_thread::gpu_workers`). It calls `Recipe::build` on a thread with no
+   `pipeline_cache` scope open, the state the main thread's build was in, so the pipelines are
+   the uncached ones the frame thread made and the pixels match; the cache is a `thread_local` and
+   this change does not touch it. A recipe builds once (`OnceLock`), so a second switch while the
+   worker runs only waits on it. A script's `config graphics.scenery_sort=depth` returns at once
+   as the menu row does: `until foliage_pending=0` waits for the worker.
 
 **Pulse PS2** (5 runs each, interleaved): 25.966 G to 24.905 G (**-4.1 %**), wall 1.11 s to
 1.01 s. **Pure**: 10.53 G to 8.93 G (-15.3 %). **Omega**: 78.80 G to 78.70 G (-0.1 %).
@@ -1182,10 +1196,37 @@ PS2 and Pure under both sorts, and Platinum Rush White's fly-by of
 under `depth`, one started under `original` and switched in the pause menu, and main's
 `depth` race give the same frame 240 ticks after resuming (11,693 pixels apart from
 `original`'s). `scenery_sort_ground_truth::switching_to_depth_in_the_pause_menu_builds_the_foliage_before_a_frame_needs_it`
-fails with the `apply_setting` call removed.
+fails with the `build_race_foliage` call removed (`until foliage_pending=0` never holds), and
+`raceplay`'s `a_scene_keeps_its_sort_until_its_last_foliage_pair_is_built` fails with the
+`foliage_ready` term dropped from the view pass (the first frame counts a missed pair).
 
-**Threading.** No thread was added. The foliage build runs on the main thread inside the
-menu frame; on a Steam Deck (4 cores) that frame is the one to watch, not measured there.
+**The foliage worker** (release build, headless `--drive`, Pulse PSP, three runs each,
+interleaved with main's binary, load average 47 to 52, so every figure is inflated):
+
+| | `apply_setting` on the frame the row changed | Worst of the next 14 pause-menu frames |
+| --- | ---: | ---: |
+| main | 320 / 170 / 123 ms | 7.6 / 1.7 / 1.6 ms |
+| worker | 4.9 / 3.1 / 2.9 ms | 5.1 / 1.7 / 1.3 ms |
+
+The worker builds 6 or 7 pairs in 120 to 139 ms at load 5 to 10 (208 to 329 ms at load 50) and
+its `foliage pipelines` row is on the dev overlay while it does. Resuming at once (the
+`scenery_sort_ground_truth` script) reaches `sim_tick` 700 with the race drawn in the previous sort
+until `foliage_pending=0`, `foliage_missed=0` throughout, and that frame is identical (decoded
+RGBA) to main's, which built before the menu returned, and 1,386 pixels apart from `original`'s.
+The figures come from a throwaway timing patch applied to both binaries: `apply_setting` timed
+inside the drive's `config` step, `Session::frame` timed per drive frame, and a draw forced on
+every drive frame (a drive otherwise draws only the frames it is asked for, so the frame times are
+the drive's own on the workstation's GPU, not a presenting window's). A window's worst frame during
+the switch was not measured: `--frame-log` needs a window, and an Xvfb window runs on lavapipe,
+where a pipeline compile and a frame are both far dearer and the comparison means nothing.
+**Resuming mid-build draws the previous sort, shown:** `config graphics.scenery_sort=depth; select
+continue; press cross; until stage=race; expect foliage_pending!=0; screenshot` (6 of 7 pairs still
+unbuilt at `sim_tick` 63) is identical in decoded RGBA to the same script without the `config`, the
+race on `original`.
+
+**Threading.** The foliage build runs on its own worker (item 3), so on a Steam Deck (4 cores)
+the thing to watch is the worker competing with the race's and the menu's threads, not a frame
+that stalls; not measured there.
 
 **Dropped.**
 

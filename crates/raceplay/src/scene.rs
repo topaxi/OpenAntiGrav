@@ -565,7 +565,7 @@ pub struct Scene {
     /// pool of 128 drawables sharing one pipeline set from one that compiled
     /// 128 of them.
     build_cache: BuildCacheCounts,
-    /// The foliage pairs the build left as recipes - see [`Self::build_foliage`].
+    /// The foliage pairs the build left as recipes - see [`Self::pending_foliage`].
     foliage_recipes: Vec<mesh_render::FoliageRecipe>,
     /// `(distinct pipelines carrying the title's every-texture LOD bias, all distinct)`.
     lod_biased: (usize, usize),
@@ -619,7 +619,7 @@ impl Scene {
         visibility: Option<TrackVisibility>,
         msaa: oag_display::display::Msaa,
         // The sort the race starts under: anything but `Depth` leaves the foliage pairs as
-        // recipes, built by [`Self::build_foliage`] if the player switches.
+        // recipes, built from [`Self::pending_foliage`] if the player switches.
         scenery_sort: oag_display::display::ScenerySort,
         fog_volumes: Vec<oag_vex::fog::FogVolume>,
         light: mesh_render::Light,

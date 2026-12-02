@@ -35,6 +35,7 @@ pub(crate) mod endrace;
 // under the 1,000-line rule; see `escape.rs`'s own doc for why this pair is
 // the seam.
 mod escape;
+mod foliage;
 mod frame;
 pub(crate) mod frame_timing;
 mod hints;
@@ -657,6 +658,9 @@ pub(crate) struct Session {
     pub(crate) titles: Vec<crate::launcher::Candidate>,
     /// A two-title race page's CUSTOM tracks. See [`crate::custom_tracks`].
     pub(crate) custom_tracks: crate::custom_tracks::Scan,
+    /// Workers compiling the foliage pipelines of a race the player switched to
+    /// `ScenerySort::Depth` - see `foliage.rs`.
+    pub(crate) foliage_builds: Vec<oag_thread::Task<()>>,
     /// What the loading screen draws, kept for the *second* time it goes up.
     ///
     /// The boot's own screen used to consume these on the way past, which was

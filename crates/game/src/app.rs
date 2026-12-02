@@ -149,6 +149,7 @@ pub fn main() -> Result<()> {
     #[cfg(target_os = "ios")]
     oag_mobile::ios::prepare();
     init_logging();
+    crate::heap::pin_mmap_threshold();
     #[cfg(target_os = "ios")]
     let cli = Cli::parse_from(["oag-game"]);
     #[cfg(not(target_os = "ios"))]
