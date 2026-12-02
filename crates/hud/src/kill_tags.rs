@@ -101,7 +101,12 @@ pub(super) fn target_header(
     strings: &oag_ui::language::StringTable,
 ) -> Option<String> {
     (readout.score_rows && readout.kill_target > 0).then(|| {
-        let caption = strings.get_or_id("IG_HUD_TARGET");
+        // HD's own caption; a title whose disc has none (Pulse, playing FURY's rules) reads this
+        // project's TARGET word.
+        let caption = strings
+            .get("IG_HUD_TARGET")
+            .or_else(|| strings.get("OAG_RACE_TARGET"))
+            .unwrap_or("IG_HUD_TARGET");
         format!("{caption} ( {} )", readout.kill_target)
     })
 }
@@ -112,12 +117,16 @@ pub(super) fn target_header(
 /// `"%s (%d)"` (`0x08a7a0c8`) of the `IG_HUD_KILLS` string and the target - a
 /// campaign cell's gold, else the race box's kill row. Read on the live frame
 /// as `KILLS (5)`. Without a target (`Readout::kill_target` zero) it is the
-/// caption alone.
+/// caption alone. A score Eliminator on a layout that authors this widget (Pulse's, under
+/// FURY's rules) writes [`target_header`]'s line in it: the race ends on a score, not a count.
 pub(super) fn header(
     readout: &Readout,
     label: &super::Label,
     strings: &oag_ui::language::StringTable,
 ) -> Option<String> {
+    if let Some(target) = target_header(readout, strings) {
+        return Some(target);
+    }
     let caption = super::draw::caption(label, strings)?;
     Some(match readout.kill_target {
         0 => caption,
