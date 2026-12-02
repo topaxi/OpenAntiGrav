@@ -22,7 +22,8 @@
 //! ([`Race::ghost_draw_matrix`]), each engine trail ([`Race::trail_head_of`]:
 //! the nozzle as drawn, the older samples at fractional ages), and the
 //! animation clock texture scroll and `Anim Transform` nodes ride
-//! ([`Race::clock_seconds`]). What the originals step - HUD numbers, sprite
+//! ([`Race::clock_seconds`]), the Quake's road bump and the shield shell's colour fade
+//! (`road`). What the originals step - HUD numbers, sprite
 //! frames, particle spawns - stays stepped. Particles move on the GPU
 //! (`oag_fx::psys`'s `between_ticks`).
 //!
