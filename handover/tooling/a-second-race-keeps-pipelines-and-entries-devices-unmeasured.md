@@ -2,7 +2,7 @@
 status: blocked-hardware
 titles: [all]
 updated: 2026-12-02
-summary: "Race cache landed on desktop Linux; Deck/S21 budgets unmeasured, no Windows/macOS memory reader, HD other circuit -27 %, HD first race +3 %"
+summary: "Race cache landed (Linux); Deck/S21 unmeasured, no Windows/macOS memory reader, HD other circuit -27 %, HD first race +3 %"
 size: S (60)
 difficulty: easy (70)
 ---
@@ -15,16 +15,26 @@ HD 43/44 % on the same circuit and 27 % on another.
 
 ## Open
 
-- **Steam Deck and Galaxy S21 not measured.** The budget formula predicts 256 MiB on the
-  Deck and 0 on the S21 (pipelines only, trimmed to the last race's set, about 71 KiB each on
-  RADV, not measured on Mali). Measure the `race cache:` debug line (budget, available, held)
-  and race 2's `race load (menus)` on each, before and after, and the peak RSS: the
-  `--drive` two-race walk of the Twelfth round with `wait 1500` on Ship Select. Ask the lead
-  for the device first.
+- **Not measured on the Steam Deck or the Galaxy S21.** The formula's worked examples
+  (`docs/architecture/memory.md`, "Kept across races") predict the ceiling on a Deck with
+  10 GiB free and 0 on an S21 with 3.4 GiB free (pipelines only, trimmed to the last race's
+  set; 71 KiB per pipeline is RADV's, Mali's is not measured). Read the `race cache:` debug
+  line (budget, available, held), race 2's `race load (menus)` and the peak RSS, before and
+  after, with the `--drive` two-race walk of the Twelfth round (`wait 1500` on Ship Select).
+  Ask the lead for the device first.
 - **Windows and macOS have no available-memory reader** (`race_cache::meminfo` returns `None`),
-  so they keep no archive entries, only pipelines. `GlobalMemoryStatusEx` (`windows-sys`) and
-  `host_statistics64` (`mach2`) are the readers; both crates are in `Cargo.lock` but are no
-  direct dependency (`just check-licences` after adding).
+  so their budget is 0 and only the pipelines are kept (the last race's set). How to add them,
+  in `race_cache::meminfo`:
+  - Windows: `GlobalMemoryStatusEx` (`ullAvailPhys`, `ullTotalPhys` of `MEMORYSTATUSEX`) from
+    `windows-sys` (MIT OR Apache-2.0, already in `Cargo.lock` through wgpu and winit) with the
+    `Win32_System_SystemInformation` feature, as a direct `cfg(windows)` dependency of
+    `oag-game`. Check with the MinGW cross-check (`cargo check --target x86_64-pc-windows-gnu
+    -p oag-game`), then `just gen-licences` and `just check-licences`.
+  - macOS (and iOS): `sysctlbyname("hw.memsize")` for the total and `host_statistics64`
+    (`HOST_VM_INFO64`: free plus inactive plus purgeable pages times the page size) for what is
+    available, through `libc` (MIT OR Apache-2.0, already a Linux dependency of `oag-game`) or
+    `mach2` (BSD-2-Clause OR MIT OR Apache-2.0, in `Cargo.lock`). Not checkable on this
+    workstation: it needs a Mac or the macOS CI runner.
 - **HD on another circuit is -27 %**, under the 30 % bar: the circuit's model, textures and pads
   are new. The decoded tier (RCS models, GTF pictures, `shared_pictures` across loads) was
   declined for now; it would also cut a same-circuit race's remaining RCS/GTF decode (61 % of

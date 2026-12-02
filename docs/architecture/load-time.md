@@ -1449,8 +1449,8 @@ CHD), Omega 2.17 GB stored uncompressed.
 **The cut.** Both kept stores of [Memory](memory.md), "Kept across races": the race scene's
 pipeline cache starts from the pipelines the last race built on the device
 (`Gpu::race_pipelines`), and a race load answers an entry whose read costs a decode from
-`oag_assets::kept_reads` before it reads the archive. The budget follows the machine (512 MiB
-here).
+`oag_assets::kept_reads` before it reads the archive. The budget is derived from the memory the machine
+reports (512 MiB here).
 
 Race 2's critical path (`race-load` + `race-build`), instructions:
 
