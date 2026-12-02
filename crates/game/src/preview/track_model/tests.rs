@@ -261,3 +261,27 @@ fn a_capture_poses_the_selected_circuit_by_its_entry() {
     );
     assert_eq!(Posing::after(hd, &track_picker(false, None), 1.0), standin);
 }
+
+/// The turntable drawn between two steps lies between their angles, is the current step's at 1,
+/// and crosses the law's wrap without spinning back.
+#[test]
+fn the_turntable_is_drawn_between_the_last_two_steps() {
+    let law = law();
+    let mut now = Turntable::default();
+    let mut before = now;
+    for _ in 0..30 {
+        before = now;
+        now.advance(&law, 1.0 / 60.0, false);
+    }
+    let (then, here) = (before.angle(), now.angle());
+    assert!(here > then);
+    let drawn = now.between(&before, 0.5, &law).angle();
+    assert!(drawn > then && drawn < here, "{then} {drawn} {here}");
+    assert_eq!(now.between(&before, 1.0, &law).angle(), here);
+    let near_wrap = |angle| Turntable { angle, carry: 0.0 };
+    let across = near_wrap(-law.limit + 0.01).between(&near_wrap(law.limit - 0.01), 0.5, &law);
+    assert!(
+        (across.angle().abs() - law.limit).abs() < 0.02,
+        "{across:?}"
+    );
+}

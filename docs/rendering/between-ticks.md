@@ -225,9 +225,12 @@ reading the moved craft).
 `frames 0.25` then eight shots of HD's Ship Select after `rstick 1 0 20` moved the craft's
 box changes by 22.4k to 23.1k pixels (over 30 levels of 765) between frames inside one
 step, where the stepped draw repeats the frame; the campaign selection's swing by 23.5k to
-23.9k. Omega's Ship Select (HD's front end, no Fury backdrop: the craft is drawn straight
+23.9k. Omega's Ship Select (**ported**, with its own unit test `the_drawn_turn_follows_omegas_law_with_no_fit`; HD's front end, no Fury backdrop: the craft is drawn straight
 over the page each frame, with Omega's own `ship_control` law and no fit) moves 9.9k pixels
 per in-step frame in the same box.
+
+A mouse drag on the craft (`mouse X Y; drag 150 0`) turns it and the blend follows it. The
+extra chain run per in-step frame (Fury menus only) is not timed.
 
 Still stepped, not yet wired: the menu page-change tween, the campaign footer ticker, the pure
 chain's choice and art, and the tournament table. Every other front-end tween advanced in
