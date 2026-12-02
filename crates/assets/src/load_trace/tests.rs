@@ -130,3 +130,140 @@ fn an_archive_read_is_noted_in_the_threads_totals() {
     assert_eq!(after.count, 1);
     assert_eq!(after.stored, 10);
 }
+
+mod live_view {
+    use std::sync::mpsc;
+
+    use super::*;
+
+    fn mine(thread: &str) -> Vec<live::Row> {
+        live::rows()
+            .into_iter()
+            .filter(|row| row.thread == thread)
+            .collect()
+    }
+
+    fn on_thread<T: Send + 'static>(name: &str, work: impl FnOnce() -> T + Send + 'static) -> T {
+        std::thread::Builder::new()
+            .name(name.to_string())
+            .spawn(work)
+            .unwrap()
+            .join()
+            .unwrap()
+    }
+
+    #[test]
+    fn the_innermost_open_stage_is_the_row_and_it_goes_when_the_work_ends() {
+        on_thread("live-nest", || {
+            live::set(true);
+            assert!(live::rows().is_empty(), "nothing attached yet");
+            let scope = join();
+            assert!(mine("live-nest").is_empty(), "joined, no stage open");
+            phase("outer");
+            assert_eq!(mine("live-nest")[0].stage, "outer");
+            let inner = span("inner");
+            assert_eq!(mine("live-nest").len(), 1, "one row per thread");
+            assert_eq!(mine("live-nest")[0].stage, "inner");
+            drop(inner);
+            assert_eq!(mine("live-nest")[0].stage, "outer");
+            phase("next");
+            assert_eq!(mine("live-nest")[0].stage, "next");
+            end_phase();
+            assert!(mine("live-nest").is_empty());
+            drop(scope);
+            assert!(live::rows().is_empty());
+        });
+    }
+
+    #[test]
+    fn each_thread_has_its_own_row_and_loses_it_alone() {
+        live::set(true);
+        let (opened, opened_rx) = mpsc::channel();
+        let (release, release_rx) = mpsc::channel::<()>();
+        let worker = std::thread::Builder::new()
+            .name("live-worker".to_string())
+            .spawn(move || {
+                let _scope = join();
+                phase("reading");
+                opened.send(()).unwrap();
+                release_rx.recv().unwrap();
+            })
+            .unwrap();
+        opened_rx.recv().unwrap();
+        on_thread("live-other", || {
+            let _scope = join_concurrent();
+            phase("music");
+        });
+        let rows = live::rows();
+        let stages: Vec<_> = rows
+            .iter()
+            .map(|row| (row.thread.as_str(), row.stage))
+            .collect();
+        assert_eq!(stages, [("live-worker", "reading")]);
+        release.send(()).unwrap();
+        worker.join().unwrap();
+        assert!(live::rows().is_empty());
+    }
+
+    #[test]
+    fn bytes_read_count_from_the_stage_that_is_open() {
+        on_thread("live-bytes", || {
+            live::set(true);
+            let _scope = join();
+            note_source_read(7, Duration::ZERO);
+            phase("first");
+            note_source_read(100, Duration::ZERO);
+            note_source_read(24, Duration::ZERO);
+            assert_eq!(mine("live-bytes")[0].stored, 124);
+            let nested = span("nested");
+            assert_eq!(mine("live-bytes")[0].stored, 0);
+            note_source_read(5, Duration::ZERO);
+            assert_eq!(mine("live-bytes")[0].stored, 5);
+            drop(nested);
+            assert_eq!(mine("live-bytes")[0].stored, 129);
+        });
+    }
+
+    #[test]
+    fn with_the_view_off_a_thread_is_never_shown_and_no_trace_is_needed() {
+        on_thread("live-off", || {
+            live::set(false);
+            let _scope = join();
+            phase("quiet");
+            live::set(true);
+            assert!(mine("live-off").is_empty());
+            live::set(false);
+            assert!(live::rows().is_empty());
+        });
+    }
+
+    #[test]
+    fn a_second_join_on_an_attached_thread_leaves_the_first_alone() {
+        on_thread("live-twice", || {
+            live::set(true);
+            let outer = join();
+            phase("outer");
+            drop(join());
+            assert_eq!(mine("live-twice")[0].stage, "outer");
+            drop(outer);
+            assert!(mine("live-twice").is_empty());
+        });
+    }
+
+    #[test]
+    fn a_trace_still_records_what_it_always_did_beside_the_view() {
+        on_thread("live-trace", || {
+            live::set(true);
+            begin_if("trace", true);
+            let scope = join();
+            phase("recorded");
+            assert_eq!(mine("live-trace")[0].stage, "recorded");
+            end_phase();
+            drop(scope);
+            let shared = CURRENT.lock().unwrap().take().unwrap();
+            let done = shared.done.lock().unwrap();
+            assert_eq!(done.len(), 1);
+            assert_eq!(done[0].name, "recorded");
+        });
+    }
+}

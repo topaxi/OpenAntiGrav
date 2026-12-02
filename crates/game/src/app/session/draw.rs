@@ -728,6 +728,10 @@ impl Session {
             perf::Overlay::Dev => self.memory.sample(now),
             _ => None,
         };
+        // The same tier shows the loading block, and it is the only one that makes a thread
+        // register for it (`oag_assets::load_trace::live`).
+        let dev_overlay = self.settings.graphics.perf_overlay == perf::Overlay::Dev;
+        oag_assets::load_trace::live::set(dev_overlay);
 
         // **Only when there was a scene to carry.** A UI-only stage has already
         // drawn straight into the presentation target above, and its own clear
@@ -1184,6 +1188,22 @@ impl Session {
             mods_readout.as_ref(),
             perf::panel_width(overlay_space.size.0),
         );
+        if dev_overlay {
+            let loading: Vec<_> = oag_assets::load_trace::live::rows()
+                .into_iter()
+                .map(|row| perf::load::Row {
+                    thread: row.thread,
+                    stage: row.stage.to_string(),
+                    ms: row.running.as_secs_f32() * 1000.0,
+                    stored: row.stored,
+                })
+                .collect();
+            list.extend(perf::load::draw_list(
+                self.settings.graphics.perf_overlay,
+                &loading,
+                overlay_space.size.1 / perf::PANEL_SCALE,
+            ));
+        }
         perf::shrink(&mut list);
         // The on-screen racing controls, under the pointer. Empty unless this
         // is a touch device mid-race with no pad in use - see `crate::app::touch`.

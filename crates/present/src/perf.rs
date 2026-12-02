@@ -70,6 +70,7 @@ use oag_ui::frontend::{Align, Draw};
 
 pub mod chain;
 pub mod cost;
+pub mod load;
 pub mod memory;
 pub mod mods;
 pub mod net;
