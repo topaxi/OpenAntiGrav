@@ -1213,10 +1213,16 @@ its `foliage pipelines` row is on the dev overlay while it does. Resuming at onc
 `scenery_sort_ground_truth` script) reaches `sim_tick` 700 with the race drawn in the previous sort
 until `foliage_pending=0`, `foliage_missed=0` throughout, and that frame is identical (decoded
 RGBA) to main's, which built before the menu returned, and 1,386 pixels apart from `original`'s.
-The drive draws a frame only when one is asked for, so the pause menu's frame times above are of
-the drive's own frames on the workstation's GPU, not of a presenting window; a window's worst frame
-during the switch was not measured (an Xvfb window runs on lavapipe, where a pipeline compile and a
-frame are both far dearer and the comparison means nothing).
+The figures come from a throwaway timing patch applied to both binaries: `apply_setting` timed
+inside the drive's `config` step, `Session::frame` timed per drive frame, and a draw forced on
+every drive frame (a drive otherwise draws only the frames it is asked for, so the frame times are
+the drive's own on the workstation's GPU, not a presenting window's). A window's worst frame during
+the switch was not measured: `--frame-log` needs a window, and an Xvfb window runs on lavapipe,
+where a pipeline compile and a frame are both far dearer and the comparison means nothing.
+**Resuming mid-build draws the previous sort, shown:** `config graphics.scenery_sort=depth; select
+continue; press cross; until stage=race; expect foliage_pending!=0; screenshot` (6 of 7 pairs still
+unbuilt at `sim_tick` 63) is identical in decoded RGBA to the same script without the `config`, the
+race on `original`.
 
 **Threading.** The foliage build runs on its own worker (item 3), so on a Steam Deck (4 cores)
 the thing to watch is the worker competing with the race's and the menu's threads, not a frame
