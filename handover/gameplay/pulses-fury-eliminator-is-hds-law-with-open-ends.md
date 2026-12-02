@@ -1,5 +1,5 @@
 ---
-status: wired
+status: measure
 titles: [pulse]
 updated: 2026-12-02
 summary: "Pulse's RULES row plays HD's Eliminator (score, L1 flip, field strip); pace, online and a Pulse measurement are open"
