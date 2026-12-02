@@ -119,9 +119,40 @@ Code: `crates/raceplay/src/between_ticks.rs`. Tests: its unit tests in
   `scenery_fx::splash::tests::a_draw_behind_the_tick_shows_the_splash_a_tick_younger_and_never_before_it_landed`;
   disc-backed (Fort Gale, enhanced against original at the same alpha, so nothing else that moves with the alpha
   can pass it; passing `0.0` for `behind` turns it red): `weather_splash_ground_truth::splashes_are_drawn_at_their_age_between_ticks`.
+- **The Quake's road bump and the shield shell's colour blend** (2026-12-02, `crates/raceplay/src/between_ticks/road.rs`).
+  The wave moves 4.5 units a tick under a bump up to 12 high, so its front edge stepped on a fast panel. The
+  captured pose keeps the previous tick's simulation wave (`world.quake`), the previous `quake_surface` and each
+  shell's fade colour (`ShipShield::fade`, before flicker and palette flags). Two readers, one per road path:
+  Pulse and Pure's CPU ripple (`RaceView::ripple_wave`, read by `Scene::write_road`) blends the wave's *inputs*,
+  `progress` the shorter way round the lap and `age`, and reads the profile off them (`Wave::at`), so a fixed
+  vertex rises and falls as the crest passes it; HD, 2048 and Omega's surface uniform (`Race::quake_wave`) blends
+  `point_a`, `point_b` (`w` included) and `up`, and rebuilds `offset` from the blended points. QUAKE LIFTS SHIPS
+  dresses Pulse and Pure with HD's law but keeps the ripple, so it takes the first path. The shell's colour
+  (`RaceView::shell_colour_of`) blends the fade by the craft's own `ship_alpha` and puts this tick's flicker
+  and the palette's flags back on through `ShipShield::shell_colour_from`. All three draw the tick as it is at
+  alpha `1.0` and on a snap: a wave with no wave a tick ago (its first tick), a wave that is not the same one
+  (another shooter or way round, not older: a re-press that replaced it), no wave now (its last tick draws
+  nothing, as before), a surface whose edge jumped past `SNAP_DISTANCE`, and a shell that was not up a tick ago
+  or is not now. Unit tests (`tests::between_ticks::road`): a flank vertex's lift, the uniform's fields and the
+  shell's channels lie strictly between the two ticks at alpha 0.25, 0.5, 0.75, are the tick's to the bit at 1,
+  and snap on each case; reverting the wave gate turns the ripple and uniform tests red, reverting the shell
+  branch turns the shell test red. Pixels (Pulse and HD, `--race --force-quake 100:1 --ticks 118`, 480x272): a
+  build with the blends dropped draws the same frame at alpha 1 and a different one at 0.5 (7,648 pixels on
+  Pulse, 33,727 on HD for the road; 6,170 and 5,609 for the shell at tick 4). That difference is not a test: the
+  quake's sprites and washes move with the alpha too (35,694 pixels differ outside a no-quake control with the
+  blend, 35,254 without it), so a pixel floor cannot tell the road call sites apart, and they stay covered by the
+  accessor tests alone. **Checked against 2048 and Omega: ported**, one code path (`Race::quake_wave` is their
+  road's reader, `crates/2048/src/lib.rs:271`, `crates/omega/src/lib.rs:268`), tested title-agnostically; no
+  disc run of either title.
+  **LOW LATENCY MOTION with QUAKE LIFTS SHIPS (not seen on a frame):** the craft and camera are drawn a tick
+  ahead of the interpolated road and carry the tick's wave lift swept with them, so a lifted craft is up to one
+  tick of the wave's own motion ahead of its bump. Bound, from the profile: slope `12 * pi / (2 * half_width)`
+  per unit, 0.75 at launch (`half_width` 25) and 0.29 at the end (65), times the 4.5 units the wave moves a
+  tick plus the craft's own 2 or so: up to about 5 units at the steepest flank early in a wave, about 2 later.
+  No capture placed a wave under the craft to see it float or sink.
 - **Stays stepped**, because it is discrete in the originals too: HUD numbers,
   message lines, sprite frames, particle spawns, flashes and washes, the
-  shield's flicker, the cannon muzzle flash. Also stepped, by choice: the
+  shield's flicker (the colour fade under it blends), the cannon muzzle flash. Also stepped, by choice: the
   weather's rain and snow fields (field coordinates placed with the drawn
   camera, so they draw with no move), and the cloud sprites, which never move (only their roll phase
   steps, by at most 0.002 rad a tick, invisible).
