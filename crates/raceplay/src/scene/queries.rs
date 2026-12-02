@@ -47,9 +47,9 @@ impl Scene {
 
     /// Compiles every foliage pair the build left as a recipe and returns how many it built:
     /// the race started under a sort other than `ScenerySort::Depth`, and the player has
-    /// switched to it. **Call it where the switch is made**, while a menu is up
-    /// (`oag-game`'s `apply_setting`), so no racing frame pays the compile; a draw that asks
-    /// for foliage depth before it is counted ([`Self::foliage_state`]) and drawn without it.
+    /// switched to it. The caller that cannot block a frame takes [`Self::pending_foliage`]
+    /// to a worker instead; either way the scene draws by depth only once
+    /// [`Self::foliage_ready`].
     pub fn build_foliage(&self, device: &wgpu::Device) -> usize {
         let mut built = 0;
         for recipe in self.foliage_recipes.iter().filter(|r| r.get().is_none()) {
@@ -57,6 +57,29 @@ impl Scene {
             built += 1;
         }
         built
+    }
+
+    /// The foliage recipes not yet built. A clone shares the pair it builds with this scene's
+    /// drawables, so a worker that calls `build` on these fills the slots the scene reads, and
+    /// the scene notices on its next frame ([`Self::foliage_ready`]).
+    #[must_use]
+    pub fn pending_foliage(&self) -> Vec<oag_mesh::mesh_render::FoliageRecipe> {
+        self.foliage_recipes
+            .iter()
+            .filter(|recipe| recipe.get().is_none())
+            .cloned()
+            .collect()
+    }
+
+    /// Whether every foliage pair the scene has is built. **A frame lays foliage depth down only
+    /// while this holds** (`ScenerySort::Depth`): a scene whose pairs are still compiling on a
+    /// worker keeps drawing in the sort it had, as a whole, rather than by depth for the
+    /// drawables that happen to be done.
+    #[must_use]
+    pub fn foliage_ready(&self) -> bool {
+        self.foliage_recipes
+            .iter()
+            .all(|recipe| recipe.get().is_some())
     }
 
     /// `(foliage pairs still recipes, draws that wanted one before it was built)`.
