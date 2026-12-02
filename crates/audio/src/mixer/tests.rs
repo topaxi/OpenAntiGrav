@@ -1070,7 +1070,8 @@ fn a_held_voice_stands_still_and_resumes_where_it_stopped() {
         let before = mixer.position(id).expect("sounding");
         assert!((before - 0.1).abs() < 1e-9, "silent {silent}: {before}");
 
-        assert_eq!(mixer.hold_all_but(Bus::Music), 1);
+        mixer.hold(id);
+        assert_eq!(mixer.held_voices(), 1);
         let out = render_frames(&mut mixer, 300);
         assert!(
             out.iter().all(|s| *s == 0.0),
@@ -1090,25 +1091,31 @@ fn a_held_voice_stands_still_and_resumes_where_it_stopped() {
     }
 }
 
-/// Music is left alone and a voice started after the hold plays, which is the pause screen's own
-/// sounds.
+/// The word already sounding plays out, and so does a voice started after the hold (the pause
+/// screen's own sounds); only the word that has not begun waits.
 #[test]
-fn a_hold_keeps_the_kept_bus_and_voices_started_after_it() {
+fn a_hold_leaves_a_sounding_word_and_voices_started_after_it() {
     let mut mixer = bare(1_000);
-    let music = mixer
-        .play(Play::looping(tone(1_000, 1, 1_000), Bus::Music))
+    let sounding = mixer
+        .play(Play::once(tone(1_000, 1, 1_000), Bus::Speech))
         .expect("slot");
-    let cue = mixer
-        .play(Play::once(tone(1_000, 1, 1_000), Bus::Sfx))
+    let later = mixer
+        .play(Play::once(tone(1_000, 1, 1_000), Bus::Speech))
         .expect("slot");
-    assert_eq!(mixer.hold_all_but(Bus::Music), 1);
+    mixer.delay_start(later, 0.5);
+    render_frames(&mut mixer, 100);
+    assert_eq!(
+        mixer.hold_unstarted(),
+        1,
+        "only the word that has not begun"
+    );
     let nav = mixer
         .play(Play::once(tone(1_000, 1, 1_000), Bus::Sfx))
         .expect("slot");
     render_frames(&mut mixer, 100);
-    assert!((mixer.position(music).expect("music") - 0.1).abs() < 1e-9);
+    assert!((mixer.position(sounding).expect("word") - 0.2).abs() < 1e-9);
     assert!((mixer.position(nav).expect("nav") - 0.1).abs() < 1e-9);
-    assert_eq!(mixer.position(cue), Some(0.0));
+    assert_eq!(mixer.position(later), Some(0.0));
 }
 
 /// A held start delay does not run down, so a later word of a timeline starts after the pause
@@ -1121,7 +1128,7 @@ fn a_held_start_delay_waits_too() {
         .expect("slot");
     mixer.delay_start(id, 0.2);
     render_frames(&mut mixer, 100);
-    mixer.hold_all_but(Bus::Music);
+    assert_eq!(mixer.hold_unstarted(), 1);
     render_frames(&mut mixer, 500);
     mixer.release_held();
     render_frames(&mut mixer, 100);
@@ -1142,20 +1149,18 @@ fn a_stopped_held_voice_frees_its_slot() {
     let id = mixer
         .play(Play::looping(tone(44_100, 1, 44_100), Bus::Sfx))
         .expect("slot");
+    mixer.delay_start(id, 1.0);
     let fading = mixer
         .play(Play::looping(tone(44_100, 1, 44_100), Bus::Sfx))
         .expect("slot");
+    mixer.delay_start(fading, 1.0);
     mixer.stop(fading);
-    assert_eq!(
-        mixer.hold_all_but(Bus::Music),
-        1,
-        "the fading one is not held"
-    );
+    assert_eq!(mixer.hold_unstarted(), 1, "the fading one is not held");
     assert_eq!(mixer.held_voices(), 1);
     mixer.stop_held();
     assert_eq!(mixer.held_voices(), 0);
     assert!(!mixer.is_playing(id));
-    render_frames(&mut mixer, 1_024);
+    render_frames(&mut mixer, 50_000);
     assert_eq!(mixer.active_voices(), 0);
     assert!(
         mixer

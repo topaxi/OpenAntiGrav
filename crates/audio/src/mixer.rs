@@ -351,7 +351,7 @@ struct Voice {
     /// [`Mixer::delay_start`].
     delay: u32,
     /// The voice stands still: no playhead, delay or fade moves and nothing is mixed. See
-    /// [`Mixer::hold_all_but`].
+    /// [`Mixer::hold_unstarted`].
     held: bool,
 }
 

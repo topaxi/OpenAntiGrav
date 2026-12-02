@@ -3,19 +3,19 @@
 use super::{Bus, Mixer, VoiceId};
 
 impl Mixer {
-    /// Freezes every voice sounding now that is not on `kept`: its playhead, its start delay
-    /// and its place in a fade stop, and it mixes nothing, until [`Self::release_held`].
-    /// Returns how many it froze.
+    /// Freezes every voice that has not begun: its start delay stops running, so a cue's later
+    /// words (a timeline's voices, each on its own delay) wait and start the same distance after
+    /// [`Self::release_held`] as they would have without the pause. A voice already sounding is
+    /// left to play out, as the original does (`docs/ui/pause-menu.md`, "Sound"). Returns how many
+    /// it froze.
     ///
-    /// A race's pause calls it with the music bus kept, so a countdown voice in flight, a
-    /// weapon cue or an announcer line waits for the race to run again instead of talking over
-    /// the pause screen. A voice started after the call is not held, which is what lets the
-    /// pause screen's own sounds play. A voice already fading out is left to finish, and
-    /// [`Self::is_playing`] and [`Self::position`] answer for a held voice as for any other.
-    pub fn hold_all_but(&mut self, kept: Bus) -> usize {
+    /// A voice started after the call is not held, which is what lets a pause screen's own sounds
+    /// play. A voice already fading out is left to finish, and [`Self::is_playing`] and
+    /// [`Self::position`] answer for a held voice as for any other.
+    pub fn hold_unstarted(&mut self) -> usize {
         let mut held = 0;
         for voice in &mut self.voices {
-            if !voice.is_free() && voice.release.is_none() && voice.bus != Some(kept) {
+            if !voice.is_free() && voice.release.is_none() && voice.delay > 0 {
                 voice.held = true;
                 held += 1;
             }
@@ -23,8 +23,7 @@ impl Mixer {
         held
     }
 
-    /// Freezes one voice, which may be on the bus [`Self::hold_all_but`] keeps. A stale handle,
-    /// or a voice already fading out, does nothing.
+    /// Freezes one voice, even one already sounding. A stale handle, or a voice already fading out, does nothing.
     pub fn hold(&mut self, id: VoiceId) {
         if let Some(voice) = self.voice_mut(id)
             && voice.release.is_none()
