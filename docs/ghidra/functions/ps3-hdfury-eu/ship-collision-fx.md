@@ -614,13 +614,71 @@ dump the instance's particle pool (instance `+0x80`, `0xd0` bytes a particle, `+
 `+0x30` as world points) beside the ring, and compare each particle's world `B - A` with the
 craft's travel since its spawn.
 
-**What the player sees as the long red trail is not the spark.** The original's frame at
-501 km/h (`wallfilm6` frame 6, the frame whose box gave saturation `0.49`) shows a wide red band
-with a white core leaving the engine nozzle and zigzagging along the craft's path through the
-scrape, fanned by the motion blur, and separately two or three short yellow streaks near the
-lens. The band starts at the nozzle and follows the path the craft took: the engine trail
-ribbon (`engine-trail.md`), not a particle. Confidence 55 (one frame, read by eye; the ring's
-ribbon draw was not isolated).
+**What the player sees as the long red trail is not the spark: it is the engine-trail ribbon**
+(2026-12-03, `engine-trail-check`; confidence 90 for the draw, 60 for the zigzag's cause). The original's frame at
+501 km/h (`wallfilm6` frame 6) shows a white-hot core with a red fan leaving the nozzle, and separately two or three
+short yellow streaks (the spark draws) near the lens.
+
+- **The draw.** `scripts/rsx-draw-prims.py` on the film's ring (`wallfilm6`, stems `c002`, `c004`, `c005`, `c006`,
+  `c008`, `c012`, `c014`) finds in every ring exactly one indexed draw (`0x1824`, primitive 5, TRIANGLES) of **954
+  indices** with three vertex attributes at **stride `0x24`**: float3 at `+0` (`position`), float3 at `+0xc`
+  (`normal`), float2 at `+0x18` (`Uv1`) and u8x4 at `+0x20` (`VertexColour1`). That is the trail manager's own output
+  layout (`engine-trail.md`, "The extruded geometry": 324 vertices, 954 indices, stride `0x24`, those four offsets).
+  State: blend `SRC_ALPHA, ONE` (additive), depth test on and mask off, cull off, colour mask without alpha, first
+  sampler texture `049f0000`, issued after the scene and before the particle draws (`0ba75780`/`0ba76780`, the orange
+  and white spark sprites). No other draw in the ring has that layout or count. Not read: the ribbon's vertex
+  buffer (RSX local `0x04a10d80` in ring `c006`; the film dumps only the particle spans), so the ring's world
+  positions, the fin width and the ring length of that frame are not in hand, and the picture-to-draw tie is the
+  layout fingerprint plus the picture, not a projected overlay.
+- **No post pass makes it.** `FunkLayerZoom` draws one 96-vertex ring of 24 quads after the bloom blurs
+  (`funklayer-zoom.md`); frame `c006` is complete (bloom chain, then the HUD) and holds no such draw (the bloom chain's 96-index draws have
+  stride `0x10` and two attributes); the other six rings were not checked for completeness (`c005` and `c012` span a
+  frame boundary). Confidence 80 for `c006` (the damage pulse `P` itself was not read at these pauses). **HD has no motion
+  blur** (`engine-trail.md`, "Motion blur smeared the engine glow"; `renderer.md`, "Which of the other `FunkLayer*`
+  programs run?"), so the earlier line "fanned by the motion blur" was wrong: the fan is the ribbon's three fins at 0,
+  60 and 120 degrees, each `1.0` wide, seen from a chase camera a few units away (frame `c002`, 589 km/h: a straight
+  white core with a translucent red fan, no zigzag; frame `c012`, 567 km/h: the same).
+- **The zigzag is the path, partly the harness's.** `rpcs3-hd-contact-film.py --mode wall` moves the body `--drift`
+  `1.5` units a game frame along its right row until the contact words report a wall, then lets the game run. The
+  ribbon samples one position a frame (54 of them), so the bend at about a third of its length (frame `c006`, six
+  frames after the first contact) is the drift-then-deflect path of the harness's craft. Frame `c002`, two frames
+  after contact, is straight. A free scrape's ribbon is not measured: **a film with no drift** (the craft flown into
+  the wall by the pad) is the control.
+- **Length.** Both sides push one sample a tick into a 54-sample ring (`exhaust::hd::Tube::push`; the original's ring
+  is 54 samples, one a frame), so at the same speed the ribbons span the same distance
+  (about `54 * 2.7 = 146` units at 163 u/s). Ours at a free run (`--team feisar_c1 --hold cross`, tick 480, 491
+  km/h) draws a long cyan rival ribbon across the frame, so the ring does reach full length in ours at speed.
+
+**Ours against it** (HD's comparison profile, `compare_env.ours_flags`: 1920 x 1080, no motion blur, no reconstruction;
+`--team feisar_c1`, Talon's Junction, seed 1, `--hold cross --force-wall-slide 470:0`, ticks 474 and 478; the
+first renders at 1440 x 816 with default settings looked the same). The craft runs at 489 km/h at tick 474 and the slide
+scrubs it to 430 by 478. The player's red ribbon draws, but as a **wide pale orange wash with blue-purple noise and no
+white-hot core**; the original's is a thin white core inside a saturated red fan. Boxes (warm = `R - (G+B)/2 > 60`,
+core = every channel above 215, shares of the box): original `c006`, box `(1150, 440, 770 x 640)`: warm 11.7 %, core
+13.3 %, bright-warm hue 18, saturation 0.59; ours tick 474, box `(1330, 580, 590 x 500)`: warm 3.8 %, core 1.2 %, hue 15,
+saturation 0.48. **These are not a pair**: the camera, craft angle and ribbon age differ (ours is a glancing slide
+filmed from the side four ticks after the throw, the original a chase view down a ribbon six frames after contact),
+and `--force-wall-slide` throws the craft sideways and the slide scrubs speed.
+
+**The same-camera pair** (2026-12-03): `pairfilm1` frame 7's pushbuffer camera and every craft's pose, put through
+`--field-from` (rewound `--lag 4` ticks along each craft's velocity), `--camera-pose` (moved back 3 ticks),
+`--field-warmup`, `--pose`, `--pose-hold`, **`--ticks 0`**, HD's comparison profile, against the original's picture of
+frame 8 (the picture lags the ring). With that lag the scene and the hull land on the original's. The original is a
+pair contact at 488 km/h on a straight (no drift, no wall), so the nozzle's ribbon is the only exhaust in the box.
+Box `(250, 880, 450 x 200)` under the nozzle: original warm 4.8 %, core 4.5 %, bright-warm hue 16, saturation 0.42;
+ours warm 2.9 %, core 5.2 %, hue 14, saturation 0.40, and the pictures agree on the look: a white-hot core, orange
+to pink body, violet edge. **So ours' ribbon matches the original's at 488 km/h on a chase-like view and is not
+missing or pale there; no wiring is owed.** Two traps for the next pair: `--ticks` above 0 runs the posed craft's own
+sim after the warm-up, whose speed is 0, so the speed ramp fades the ribbon (ticks 1: warm 1.4 %, core 0.7 %; ticks
+300 with `--pose-hold-ticks`: warm 0.6 %, core 0.7 %), and a countdown tick count (200 < go tick 272) draws a frozen field.
+
+What stays open is the **scrape frame itself**: ours' `--force-wall-slide` renders (a glancing side view four ticks
+after the throw) show a wide pale wash with blue-purple noise where the original's `c006` (six frames after contact,
+a chase view down the ribbon) shows a white core inside a red fan. Those are different views of a sideways, kinked
+ribbon (boxes: original `c006` `(1150, 440, 770 x 640)`: warm 11.7 %, core 13.3 %, hue 18, saturation 0.59; ours tick
+474 `(1330, 580, 590 x 500)`: warm 3.8 %, core 1.2 %, hue 15, saturation 0.48), not a pair; the pair above says the
+ribbon itself is right at speed, so a difference in the scrape would come from the path (the slide's throw) or the
+camera, and needs the original's own scrape film with the ribbon buffer dumped to place it.
 
 **The post chain does not desaturate the spark** (confidence 80). `OAG_DEBUG_HD_GLOW_OFF`
 (`oag_raceplay`'s `scene::hd_chain`) draws HD's chain with `Glow::Suppressed` (the exposure still
@@ -635,6 +693,8 @@ runs). Ours at the previous lane's scrape (`--force-wall-slide 60:0`), bright pi
 
 So the gap to `0.49` is the picture, not the glow: ours' box holds the far, pale bars of a
 109 km/h scrape, the original's a near-lens streak at 501 km/h. A speed-matched pair stays open.
+
+**2048 and Omega, the ribbon identification:** not checkable here: the 954-index fingerprint is HD's SPU output layout; Omega ships `HD_EngineTrail_BlueRed` materials (`engine-trail.md`, "The vertex colour ramp is per skin") but no Omega ring was filmed, and the Vita and PS4 builds have no film tool for it.
 
 **2048 and Omega:** the same emitters ship with the same draw classes
 (`hd_2048_and_omega_ship_the_collision_spark_with_the_same_draw_classes`); this reading is of HD's
