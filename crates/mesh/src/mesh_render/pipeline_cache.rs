@@ -160,13 +160,7 @@ pub struct Scope {
 impl Scope {
     #[must_use]
     pub fn open() -> Self {
-        let (shader, pipelines) = if std::env::var_os("OAG_PROTO_KEEP").is_some() {
-            PROTO.lock().unwrap().take().unwrap_or_default()
-        } else {
-            Default::default()
-        };
-        log::debug!("proto kept: {} pipelines in", pipelines.len());
-        CACHE.with(|cell| *cell.borrow_mut() = Some(Cache { shader, pipelines, ..Cache::default() }));
+        CACHE.with(|cell| *cell.borrow_mut() = Some(Cache::default()));
         Self { _private: () }
     }
 
@@ -336,16 +330,9 @@ impl Scope {
     }
 }
 
-type Proto = ([Option<wgpu::ShaderModule>; 2], HashMap<Key, wgpu::RenderPipeline>);
-static PROTO: std::sync::Mutex<Option<Proto>> = std::sync::Mutex::new(None);
-
 impl Drop for Scope {
     fn drop(&mut self) {
-        if let Some(cache) = CACHE.with(|cell| cell.borrow_mut().take())
-            && std::env::var_os("OAG_PROTO_KEEP").is_some()
-        {
-            *PROTO.lock().unwrap() = Some((cache.shader, cache.pipelines));
-        }
+        CACHE.with(|cell| *cell.borrow_mut() = None);
     }
 }
 
