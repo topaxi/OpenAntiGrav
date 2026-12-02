@@ -158,6 +158,11 @@ optional = true
 type = "boolean"
 optional = true
 
+[types.event.rules]
+type = "string"
+allowedvalues = ["native", "fury"]
+optional = true
+
 [types.event.craft]
 type = "types.craft"
 optional = true

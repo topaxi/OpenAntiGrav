@@ -666,6 +666,11 @@ impl Session {
             }
         }
         race_options.eliminator_kill_target = plan.eliminator_kill_target;
+        // A disc cell, and a mod event that names none, race the title's own rules.
+        race_options.eliminator_rules = extras
+            .as_ref()
+            .and_then(|extras| extras.eliminator_rules)
+            .unwrap_or_default();
         // A score Eliminator's cell authors its target per rung, `SPElimination_UpdateTarget`'s
         // `cell+0xd4 + difficulty * 4` (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`).
         race_options.eliminator_score_target = cell
@@ -673,6 +678,14 @@ impl Session {
                 difficulty.unwrap_or(oag_tables::race_campaign::Difficulty::Easy),
             )
             .and_then(|target| u32::try_from(target).ok());
+        // A FURY event of a mod ends on its gold target in points, as a kill event ends on its
+        // gold count; with no gold target the rule's own stands.
+        if race_options.eliminator_rules == oag_title::eliminator::RuleSet::Fury {
+            race_options.eliminator_score_target = u32::try_from(cell.gold)
+                .ok()
+                .filter(|target| *target > 0)
+                .or(race_options.eliminator_score_target);
+        }
         race_options.laps_override = plan.laps_override;
         let leg_entries = plan.leg_entries;
         // `AI_ResolveSkillScale`'s campaign-cell branch
@@ -858,6 +871,8 @@ pub(super) struct Extras {
     /// The opponents' teams, grid slot 1 first.
     grid_teams: Vec<String>,
     weapons: Option<bool>,
+    /// The Eliminator rule set the event asks for.
+    eliminator_rules: Option<oag_title::eliminator::RuleSet>,
     difficulty: Option<oag_ai::Difficulty>,
     ai: crate::campaign::custom::Ai,
     pilot: Option<oag_raceplay::pilots::Entry>,
@@ -923,11 +938,20 @@ impl Session {
             }
             _ => None,
         };
+        if event.eliminator_rules == Some(oag_title::eliminator::RuleSet::Fury)
+            && shell.title.eliminator_fury.is_none()
+        {
+            return Err(format!(
+                "{} offers no FURY Eliminator",
+                shell.title.name
+            ));
+        }
         Ok(Extras {
             other_disc,
             team,
             grid_teams,
             weapons: event.weapons,
+            eliminator_rules: event.eliminator_rules,
             difficulty: event.difficulty,
             ai: event.ai,
             pilot,

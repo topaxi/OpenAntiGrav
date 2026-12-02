@@ -633,7 +633,7 @@ impl RaceStage {
                 self.title.campaign.counting_modes,
                 self.run.campaign_custom.is_some(),
                 finished,
-                self.race.core.player_standing().kills,
+                self.race.core.eliminator_count(),
                 self.race.core.eliminator_place(),
             ),
             CampaignMode::Tournament => self.tournament_final_rank.map(i64::from),
