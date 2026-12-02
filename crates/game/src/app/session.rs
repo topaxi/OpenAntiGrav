@@ -735,6 +735,10 @@ pub(crate) struct Session {
     /// where a driver that defers pipeline compilation to first use would show
     /// up, since building the pipeline object earlier does not force that.
     pub(crate) race_ready_at: Option<web_time::Instant>,
+    /// When the LAUNCH RACE press was handled, kept until the first race frame is presented:
+    /// the wait a player sees, which a window-less `--drive` run reads off the `debug` line
+    /// that frame logs.
+    pub(crate) launch_began: Option<web_time::Instant>,
     /// `--measure-race-load`, when this run was asked to time its race
     /// loads. See `session::load_probe`.
     pub(crate) load_probe: Option<load_probe::LoadProbe>,

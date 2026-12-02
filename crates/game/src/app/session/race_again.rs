@@ -130,6 +130,7 @@ impl Session {
         };
         // The start of the wait a player sees; `first race frame` is its end.
         debug!("race again: asked for");
+        self.launch_began = Some(web_time::Instant::now());
         let run = stage.run.clone();
         let event = stage
             .campaign_2048_event

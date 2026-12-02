@@ -428,6 +428,7 @@ impl Session {
     /// here** any more; it arrives at [`Self::finish_loading`], where the
     /// player is put back in the menus rather than dropped out of the game.
     pub(crate) fn launch_race(&mut self) -> Result<()> {
+        self.launch_began = Some(web_time::Instant::now());
         self.stalled = true;
         // The LAUNCH RACE row means a fresh race even when one is paused under
         // the menus (`Session::resume_race` is the way back to that one).

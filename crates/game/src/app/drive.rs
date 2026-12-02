@@ -467,6 +467,12 @@ impl Driver {
                     self.frame(None)?;
                 }
             }
+            Step::Wait(ms) => {
+                let until = Instant::now() + std::time::Duration::from_millis(u64::from(*ms));
+                while Instant::now() < until {
+                    self.wait_frame()?;
+                }
+            }
             Step::Frames(fraction) => {
                 self.session.dev.lockstep_fraction = (*fraction < 1.0).then_some(*fraction);
             }
