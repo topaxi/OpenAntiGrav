@@ -16,7 +16,8 @@ set"; strip: `docs/ui/hud.md`, "The Eliminator field strip".
 
 - **Pace is HD's, not Pulse's.** `ScorePaceTerms::WITH_REPULSER_AND_SHURIKEN` was tuned for a draw holding the
   Repulser and Shuriken, which Pulse's roster has; the length of a Pulse FURY race to 200 points has not been
-  compared with HD's (median ten laps at Novice on Vineta K).
+  compared with HD's (median ten laps at Novice on Vineta K). With the player parked, seeds 1, 5 and 9 ran eight game-minutes
+  and twelve laps without a craft reaching 200 (best 136, 125, 147), so a FURY race on Pulse is long unless the player scores.
 - **Online is PULSE rules only.** `oag_net` carries no rule set; a lobby that wanted FURY would add it to the
   race-start message and the lobby settings.
 - **The strip has no original.** Ours, chosen: placement (left, clear of the lap panel and the kill column), art

@@ -859,7 +859,7 @@ network wire: an online race is PULSE rules. A custom campaign's elimination eve
 **Checked against the other titles:** 2048 and Omega already play HD's law through their own
 `Title::eliminator` (**ported**); Pure has a kill Eliminator and no flip and was not given the set
 (**checked, applies, not wired**: its executable has no `FE_FLIP` and the HUD would need its own strip
-fragment, `FuryRules::field_strip`). **Open:** the pace has no Pulse measurement; the strip's art
+fragment, `FuryRules::field_strip`). **Pace, measured on ours only:** with the player parked, three seeds (1, 5, 9, Pulse PSP, Venom, default Elite opponents) ran eight game-minutes and twelve laps without a craft reaching 200 (best scores 136, 125 and 147 of 200, no lap earlier than 40 s): a parked player's race is longer than HD's median ten laps at Novice, which the original has no Pulse counterpart for. **Open:** the pace has no Pulse measurement; the strip's art
 is ours and has no original to compare with; online play is PULSE only.
 
 ### The kill target of a non-campaign Eliminator is the race box's `KILLS` row, and it starts on 5 (2026-09-30)
