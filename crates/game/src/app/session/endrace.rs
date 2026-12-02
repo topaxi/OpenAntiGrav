@@ -437,6 +437,11 @@ impl Session {
         )
         .filter(|_| !split);
         let tournament_next_leg = !split && self.tournament_has_next_leg();
+        // The next leg loads a new circuit straight from these screens, with no menu between
+        // (`race_cache::between_races`); the race is finished, so nothing it draws reads the store.
+        if tournament_next_leg {
+            crate::app::race_cache::between_races();
+        }
         let watch_replay = WatchReplayOffer {
             recorded: matches!(self.stack.top(), Stage::Race(stage) if stage.auto_replay),
             original_menu: self.original_menu,
