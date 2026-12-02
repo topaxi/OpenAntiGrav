@@ -1303,9 +1303,46 @@ higher: the memo keeps every distinct sprite until the effects loop ends, where 
 each go once the sheet had packed it. HD's `effects library` stage reads 106 to 101 entries and
 inflates 22,046 to 15,219 KiB (`RUST_LOG=warn,oag=debug`, the stage line); its wall time at load
 44 read 422 to 340 ms (median of three, noise at that load; the instruction count is the figure).
-This round's main reads 29.10 G where the Ninth round recorded 27.55 G for the same commit, on
-a machine then and now at other loads and with another scratch profile; only same-session pairs
-are compared here.
+
+**Where the 1.87 G went** (`perf record -e instructions:u -c 2000000 --user-callchains --call-graph fp`,
+HD Fury Vineta K, main before and after the merge, both built non-incremental; shares of 29.12 G
+and 27.26 G turned back into instructions):
+
+| Symbol (self) | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| `Vec<u8>` collect of `rchunks_exact(row).flatten().copied()` (the bottom-up flip in `Sprite::from_container`) | 1,864 M | 818 M | -1,046 M |
+| `oag_texture::gtf::decode::level` | 1,503 M | 949 M | -554 M |
+| everything else, small items (`<[usize; 16]>::try_map` -90 M, `inflate_fast` -39 M, ...) | | | about -270 M |
+
+Inclusive, `Sprite::from_gtf` went from 3,095 M (10.6 %) to 1,358 M (5.0 %) and
+`listed_particle_effect` from 3,483 M to 1,625 M. `inflate` barely moved (-39 M): a sprite's file
+is small beside the circuit's, so the saving is decode work, not inflate.
+
+**What is left in the new profile** (of 27.26 G, inclusive unless marked self): inflate 19.2 %
+(self `inflate_fast_help_avx2` 16.6 %); pipeline creation 22.6 % (`process_overrides` 16.3 %,
+SPIR-V write 5.4 %, `naga` validation 9.3 %); race music MP3 decode 8.0 %; sound banks 7.8 %;
+the pad models 5.8 %; `gtf::decode::level` 5.8 %; texture upload 4.8 % (self `mip_chain` 4.3 %);
+the distinct sprites, still `Sprite::from_gtf` 5.0 %, of which the row flip alone is 818 M self
+(3.0 %): a byte-wise `flatten().copied().collect()` where a copy of whole rows would do.
+
+**The 27.55 G against 29.10 G.** The same code reads higher on this machine today. Built and
+measured here on the Ninth round's own commits (HD Fury Vineta K, `--ticks 1`, three runs each,
+spread under 20 M): `3788977c2` (the Ninth round's "before") 35.55 G against its recorded 33.86 G
+(+5.0 %), `31e3810ac` (its final build) 29.12 G against 27.55 G (+5.7 %), the merge `40ce19e54`
+29.11 G and the early-reads merge `d31d6bccc` 29.12 G, so no commit since the Ninth round moved the
+launch. Not the cause, each measured: an incremental against a non-incremental release build (both
+29.11 G), the official mods (an empty `OAG_MODS` reads 28.89 G, -0.2 G), a cold against a warm
+scratch profile (29.11 G both), a package update (`mesa`, `vulkan-radeon` last upgraded on
+2026-11-23). The offset is the same on both ends, so every before/after pair in a session
+compares, and the cause stays open: the Ninth round's machine state is not recoverable.
+
+**Heap.** `heaptrack` on the same two builds (HD Fury Vineta K, `--ticks 1`, memory cap 16 GiB):
+peak heap 1.01 G to 940.8 M (-70 MB, the `/usr/bin/time` peak RSS fell 66 MB), allocation calls
+8,131,265 to 8,130,253, temporary allocations 1,154,708 to 1,154,098, leaked 46.87 M both. So the
+memo removes about a thousand allocation calls and 70 MB held at the peak, and adds
+none. The peak's call sites were not attributed to a function: the 70 MB is more than the sprites
+the effects hold twice (the four 1024x1024 plasma rings are 16 MiB), and which other copies it is
+was not read off the tree. The RSS numbers above are what the table rests on.
 
 **Why it is safe.** The memo answers with the decode of exactly the entry asked for. The 1-tick
 screenshots of the six titles compare equal (`cmp`), and so do HD Vineta K frames at 300 ticks
