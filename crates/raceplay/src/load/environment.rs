@@ -13,7 +13,7 @@ use oag_tables::envsettings::EnvSettings;
 /// One per circuit *directory*, not per `.vex`: `track.vex` and
 /// `track_reversed.vex` both resolve to the same file, which is how the disc
 /// ships it (16 environments, 16 `sky.gtf`).
-fn sky_gtf_name(vex_name: &str) -> Option<String> {
+pub(super) fn sky_gtf_name(vex_name: &str) -> Option<String> {
     let at = vex_name.rfind(['/', '\\'])?;
     Some(format!("{}{}sky.gtf", &vex_name[..at], &vex_name[at..=at]))
 }

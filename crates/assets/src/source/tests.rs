@@ -824,8 +824,8 @@ fn a_memoised_read_answers_the_second_ask_with_the_same_bytes() {
 fn a_read_ahead_answers_the_load_only_from_the_archive_it_was_read_out_of() {
     let dir = testing::temp_dir("mount-read-ahead");
     let ahead = crate::read_ahead::ReadAhead::new();
-    let mut filling = mounted(&dir, &[("a.bin", b"disc bytes")], Vec::new())
-        .filling_read_ahead(ahead.clone());
+    let mut filling =
+        mounted(&dir, &[("a.bin", b"disc bytes")], Vec::new()).filling_read_ahead(ahead.clone());
     assert_eq!(filling.read_name("a.bin").unwrap(), b"disc bytes");
     assert!(filling.read_name("missing.bin").is_err());
     assert_eq!(ahead.stats().held, 1);
@@ -844,11 +844,11 @@ fn a_read_ahead_answers_the_load_only_from_the_archive_it_was_read_out_of() {
     // Another disc image under the same entry name: the store holds the first one's bytes, and
     // the handle on the second reads its own.
     let other = testing::temp_dir("mount-read-ahead-other");
-    let mut filling = mounted(&dir, &[("a.bin", b"first disc")], Vec::new())
-        .filling_read_ahead(ahead.clone());
+    let mut filling =
+        mounted(&dir, &[("a.bin", b"first disc")], Vec::new()).filling_read_ahead(ahead.clone());
     filling.read_name("a.bin").unwrap();
-    let mut taking = mounted(&other, &[("a.bin", b"other disc")], Vec::new())
-        .taking_read_ahead(ahead.clone());
+    let mut taking =
+        mounted(&other, &[("a.bin", b"other disc")], Vec::new()).taking_read_ahead(ahead.clone());
     assert_eq!(taking.read_name("a.bin").unwrap(), b"other disc");
     assert_eq!(ahead.stats().taken, 1);
 }

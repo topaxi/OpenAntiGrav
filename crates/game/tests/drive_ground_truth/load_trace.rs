@@ -18,7 +18,7 @@ fn a_menu_launched_race_logs_its_load_stages_and_one_summary() {
          set race.mode=speed_lap; select launch_race; press cross; \
          until screen=picker; select 03_Track; press cross; \
          until screen.id=ship-select; select Feisar; press cross; \
-         until stage=race within 4000; ticks 2; quit",
+         until stage=race within 4000; draw; quit",
         None,
         &[("RUST_LOG", "warn,oag=debug,oag_assets=trace")],
     );

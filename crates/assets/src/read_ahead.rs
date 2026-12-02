@@ -25,9 +25,9 @@ pub const MAX_ENTRY: usize = 32 << 20;
 /// by, never more.
 pub const BUDGET: usize = 48 << 20;
 
-/// The largest taken entry the load's memo then keeps for its own repeat reads
-/// ([`crate::read_memo::ReadMemo::keep_up_to`]); a larger one is handed over and let go, as
-/// the memo's own cap always did.
+/// The largest taken entry the load's memo holds for its own repeat reads beyond its own cap
+/// ([`crate::read_memo::ReadMemo::keep_taken`]); a larger one is handed over and let go, as the
+/// memo's cap always did.
 pub const KEEP_ENTRY: usize = 8 << 20;
 
 #[derive(Debug)]
