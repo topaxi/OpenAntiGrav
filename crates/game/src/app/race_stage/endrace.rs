@@ -834,9 +834,8 @@ pub(crate) fn elimination_results(
     )
 }
 
-/// Pulse's Zone table: the two numbers the world keeps (`zone` and `score`) and
-/// the two the race view tallies. The other two rows the original prints - `Laps
-/// cleared` and `Perfect laps` - are left blank: what steps them is unrecovered.
+/// Pulse's Zone table: the four numbers the world keeps (`zone`, `laps_cleared`,
+/// `perfect_laps` and `score`) and the two the race view tallies.
 #[must_use]
 pub(crate) fn zone_results(
     state: &oag_race::RaceState,
@@ -845,8 +844,8 @@ pub(crate) fn zone_results(
     ZoneResults {
         zones_cleared: u32::from(state.zone),
         perfect_zones: Some(stats.perfect_zones),
-        laps_cleared: None,
-        perfect_laps: None,
+        laps_cleared: Some(u32::from(state.laps_cleared)),
+        perfect_laps: Some(u32::from(state.perfect_laps)),
         top_speed_kmh: Some(stats.top_speed_kmh()),
         score: state.score,
     }
@@ -854,14 +853,34 @@ pub(crate) fn zone_results(
 
 pub(crate) use crate::unlock::to_campaign_medal;
 
+/// The lap, perfect-lap and perfect-zone terms of [`LoyaltyInputs`] for one craft's race: a
+/// Zone run's own tallies (the results block `Race_ComputeLoyaltyAward` reads at `+0x1140`,
+/// `+0x1144` and `+0x1138` is copied from `Zone_Update`'s `+0x1a14`, `+0x1a16` and `+0x1a12`,
+/// `docs/ghidra/functions/psp-pulse-usa/endrace-screens.md`); any other mode pays `laps_flown`
+/// and no perfect-lap or perfect-zone tally, which this build keeps for Zone only.
+#[must_use]
+pub(crate) fn loyalty_lap_terms(
+    state: &oag_race::RaceState,
+    laps_flown: u32,
+    perfect_zones: u32,
+) -> (u32, u32, u32) {
+    if state.mode == oag_race::Mode::Zone {
+        (
+            u32::from(state.laps_cleared),
+            u32::from(state.perfect_laps),
+            perfect_zones,
+        )
+    } else {
+        (laps_flown, 0, 0)
+    }
+}
+
 /// What this race's own outcome feeds `loyalty_award` - one field per term
-/// `Race_ComputeLoyaltyAward` reads. Two of the seven are always `0`/`false`
-/// because this project keeps no running tally for them: `perfect_laps` (no
-/// per-lap "was this one perfect" accumulator exists past the disc's own
-/// unread `perfectlap{n}` flag direction - see
-/// `docs/formats/endrace-screens.md`) and `perfect_zones` (`oag_race::state::Outcome::perfect_zone`
-/// is a per-tick event, not a running count, and `crates/race` is outside
-/// this lane). `suggested_ship` is always `false` - `docs/ui/campaign-screens.md`'s
+/// `Race_ComputeLoyaltyAward` reads. `perfect_laps` and `perfect_zones` are
+/// filled for a Zone run only, from `RaceState::perfect_laps` and
+/// `RunStats::perfect_zones`; outside Zone no per-lap "was this one perfect"
+/// accumulator feeds them yet (`docs/formats/endrace-screens.md`), so they are
+/// `0`. `suggested_ship` is always `false` - `docs/ui/campaign-screens.md`'s
 /// own "Not launched from a cell: the AI difficulty curve" already records
 /// that this project implements no per-cell suggested-ship mechanism at all.
 #[derive(Debug, Clone, Copy)]

@@ -688,6 +688,9 @@ fn write_race(hasher: &mut StateHasher, race: &RaceState) {
         lap_gate,
         reversed,
         zone_dirty,
+        lap_dirty,
+        laps_cleared,
+        perfect_laps,
         finished,
         course_index,
     } = race;
@@ -735,6 +738,12 @@ fn write_race(hasher: &mut StateHasher, race: &RaceState) {
     });
     write_reversed(hasher, *reversed);
     hasher.write_u8(u8::from(*zone_dirty));
+    // Zone's lap tallies, hashed only once one is set (only a Zone run sets them), so
+    // every other mode keeps the bytes it always had.
+    if *lap_dirty || *laps_cleared != 0 || *perfect_laps != 0 {
+        hasher.write_u8(0x80 | u8::from(*lap_dirty));
+        hasher.write_u32(u32::from(*laps_cleared) | u32::from(*perfect_laps) << 16);
+    }
     hasher.write_u8(u8::from(*finished));
     write_option_u32(hasher, *course_index);
 }

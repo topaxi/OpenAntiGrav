@@ -29,10 +29,9 @@ use crate::scoreboard::{self, Board, Craft};
 /// replay. It is fed from events the simulation already emits and reads nothing
 /// back into it.
 ///
-/// Only what this build can honestly count. Zone's `Laps cleared` and `Perfect laps`
-/// (`Zone_Update`'s `+0x1a14`/`+0x1a16`) are the rest of that block and what steps them
-/// is not recovered, so they stay off - see
-/// `docs/ghidra/functions/psp-pulse-usa/endrace-screens.md`.
+/// Zone's `Laps cleared` and `Perfect laps` (`Zone_Update`'s `+0x1a14`/`+0x1a16`) are not
+/// here: the perfect-lap bonus moves the score, so the simulation keeps them
+/// (`oag_race::RaceState::laps_cleared`, `perfect_laps`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RunStats {
     /// Zones that ended without a wall contact - the `outcome.perfect_zone` edge,
