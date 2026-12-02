@@ -688,7 +688,10 @@ impl PickerStage {
 
     fn land(&mut self, gpu: &Gpu, read: Read) {
         let Read { key, show, preview } = read;
-        if let Some(asked) = self.requested_at.take_if(|_| self.requested.as_ref() == Some(&key)) {
+        if let Some(asked) = self
+            .requested_at
+            .take_if(|_| self.requested.as_ref() == Some(&key))
+        {
             debug!(
                 "{:?} preview {} landed {:.1} ms after it was asked",
                 self.model.kind(),
