@@ -54,6 +54,14 @@ pub const STEP_SECONDS: f32 = 10.0;
 /// Confidence **84**.
 pub const SCORE_PER_TICK: i32 = 1;
 
+/// Score added on every zone step, clean or not.
+///
+/// `Zone_Update` (`0x0882f5cc`) adds `0x1f4` to `+0x1a1c` at `0x0882f6bc`, before the dirty test
+/// at `0x0882f6c4`; the clean branch adds [`CLEAN_ZONE_BONUS`] on top. Pure (`0x0881c7e4`) and
+/// HD (`0x00075a70`) pay the same unconditional 500. Confidence **85**
+/// (`docs/ghidra/functions/psp-pulse-usa/zone-mode.md`, "Laps cleared and perfect laps").
+pub const ZONE_STEP_SCORE: i32 = 500;
+
 /// Score added for a zone completed without touching anything.
 ///
 /// `*(int *)(obj + 0x1a1c) += 500` under the clean-zone branch, which also
