@@ -477,3 +477,69 @@ lineage: not a weapon change.
 | `0x002846d0` | `ParticleInstance_SetScaleBlock` | 80 | stores the block to instance `+0x30..+0x4c`, re-derives `+0x64..+0x7c`, recurses over children and siblings (read in full) |
 | `0x002869b0` | `ParticleInstance_UpdateEmission` | 72 | the emission loop reading `+0x40`/`+0x44` against the record's interval and count ranges, the live cap and the spawn call; named from the loop, the caller chain not walked |
 | `0x0028c570` | `Random_RangeInt` | 78 | uniform integer in `[lo, hi]` off the system's generator, called twice per emission with the record's `+0x64/+0x68` and `+0x6c/+0x70` |
+
+## The spark's look against ours (2026-12-02)
+
+Lane `hd-sparks`. The maintainer's report: HD's contact sparks draw white and their shape and
+texture look wrong. RPCS3 0.0.44-20683, Talon's Junction, the Fury Feisar, one wall scrape and one
+craft-to-craft contact filmed with `scripts/rpcs3-hd-contact-film.py` (the command ring of every
+frame, the textures its particle draws bind, the pushbuffer camera).
+
+**What the original draws** (the ring's `QUADS` draws, view-space vertices; wall scrape, one craft in
+contact, strength about 0.67; confidence 85):
+
+| Texture (RSX offset, 64 x 64 DXT5 unless noted) | Emitter | Quads at 4 frames | Quad colour | Shape |
+| --- | --- | --- | --- | --- |
+| `0ba75780` (grey halo, white core) | `WO_SHIP_COLL_SPARK`, `_TRAIL` (class 6, render mode 5) | 8 | `(254, 182, 37)`, alpha 254 | one sprite quad per particle: `0.7` to `1.6` view units long and `0.4` to `1.0` wide at birth, up to `5` long and `0.06` wide (ratio 100 to 300) at 550 km/h |
+| `0ba76780` (white core, yellow halo) | `bits` (class 7, render mode 6) | 72 | `(254, 254, 254)` | **three quads per particle** (twelve vertices): head cap `v` 1 to 0.5, body `v` 0.5, tail cap `v` 0.5 to 0, one depth per particle; `0.4` square at birth, streaks up to `7.8` long at 165 u/s |
+| `0849fa80` (32 x 32) | the smoke root (class 3, alpha over) | 1 to 2 | grey `(161, 123, 86)` to `(70, 68, 68)`, alpha 199 falling to 9 | camera-facing |
+
+The counts follow the law already wired: `bits` throws 10 a tick times the slot-5 strength over a
+10-tick life (24 particles after four frames: 72 quads), the orange emitter 3 a tick over 2 ticks.
+The picture of a scrape at 500 to 600 km/h is a thin gold-yellow streak from the contact (hue 59,
+saturation 0.49 over the streak's bright pixels, `(0.93, 0.93, 0.48)`), a few white dots and grey
+puffs. Never a white blob.
+
+**Why ours was white** (read in code, confirmed by the draw): `COLLISION_SPARK_EFFECT` was in `oag_hd`'s
+`SPRITES` (the smoke samples its sprite) but in neither `FAR_BARS` nor any capped list, so both
+streak emitters took the procedural strip, which samples no sprite
+(`EmitterSpec::samples_sprite`): the bright emitter's orange palette and `bits`' white palette
+stacked additively into one white blob, a few dozen pixels across. Before and after, the same scrape
+(`--force-wall-slide 60:0`, ticks 64 to 76), bright pixels (V >= 0.75) in the spark box: hue
+random and saturation `0.02` to `0.03` (white) before; hue `38` to `56` (yellow) and saturation
+`0.08` to `0.10` after.
+
+**What changed**: `COLLISION_SPARK_EFFECT` joins HD's `FAR_BARS` (the class-6 emitters draw as the far bar
+with their own aspect and sprite), and a new per-effect list `oag_title::Effects::capped_bars`
+(`oag_fx::psys::streak::Kept::capped`) keeps class 7 as the capped bar for it. The capped bar is the
+strip Pulse's PSP builds for class 7 (`particle-system.md`, `ParticleSystem_DrawCappedStreak`); the
+ring's three quads and their `v` ranges are that strip with HD's bottom-up `v`. Whether the
+depth rule for mode 6 is the mean or the farther of the two ends is unread (all twelve vertices of a
+particle share one depth in the ring). Probe, quad long and mid sides at strength 0.67 and
+46 u/s carried: orange `1.2` to `1.7` long, `0.4` to `1.0` wide, the original's `0.78 x 1.58`,
+`0.72 x 0.77`, `1.33 x 0.67`.
+
+**Not closed**:
+
+- **Saturation.** Ours `0.08` to `0.10` against the original's `0.49`. The scenes differ (the original's
+  streak is 550 km/h and near the lens), so this is not a pair; the open cause is the long orange
+  streak below.
+- **The orange streak's length at speed.** The original's `WO_SHIP_COLL_SPARK` and `_TRAIL` quads reach 5
+  to 14 view units at 165 to 190 u/s, which is 2 to 4 ticks of the craft's travel, while the records
+  author `+0x4d0 = 0` and a speed of `0` to `0.002` a tick (only `bits` carries, `0.3`, and its 7.8-unit
+  streaks are exactly what 0.3 of 165 u/s over nine ticks gives). Ours stays under `1.7` at any
+  speed. Which mechanism stretches them (a velocity the instance adds regardless of `+0x4d0`, or the
+  local-space frame carrying the position while the origin stays) is unread; both flags
+  (`0x82000011`, `0x84000211`) leave `0x2` clear, so the frame ride is not the obvious one.
+- **The pair contact** was filmed (`rpcs3-hd-contact-film.py --mode pair --back 3`: the same three textures, 33 white, 6 orange and 2 smoke
+  quads two frames after the contact at 490 km/h) but ours has no scenario that makes a pair contact at
+  a chosen tick, so there is no pair.
+
+**2048 and Omega: checked, applies, not wired.** Both ship `WO_SHIP_COLL_SPARK_DAMAGE` with the
+same draw classes (modes 2, 5 aspect 3.0, 6; 2048 also the `_TRAIL` embers, Omega has none): test
+`hd_2048_and_omega_ship_the_collision_spark_with_the_same_draw_classes`. Their
+`far_bars` and `capped_bars` do not list it and no frame of their spark has been paired.
+
+**RPCS3**: build 0.0.44-20683 (the binary dated 2026-12-02) refused the `hd-race-talons-venom-pack` state (the others were not tried)
+(`No savestate file found or savestate not compatible`); a cold walk (`emu-hd-race-walk.sh <lane> 8 0 0`,
+262 s) replaces a restore. The attach needs `OAG_RPCS3_GDB` unset (`emu-env.sh`'s `env.sh` sets it).
