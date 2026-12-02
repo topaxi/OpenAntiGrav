@@ -631,8 +631,9 @@ short yellow streaks (the spark draws) near the lens.
   positions, the fin width and the ring length of that frame are not in hand, and the picture-to-draw tie is the
   layout fingerprint plus the picture, not a projected overlay.
 - **No post pass makes it.** `FunkLayerZoom` draws one 96-vertex ring of 24 quads after the bloom blurs
-  (`funklayer-zoom.md`); none of the seven rings holds that draw (the bloom chain's 96-index draws have stride `0x10`
-  and two attributes). Confidence 80 (the damage pulse `P` itself was not read at these pauses). **HD has no motion
+  (`funklayer-zoom.md`); frame `c006` is complete (bloom chain, then the HUD) and holds no such draw (the bloom chain's 96-index draws have
+  stride `0x10` and two attributes); the other six rings were not checked for completeness (`c005` and `c012` span a
+  frame boundary). Confidence 80 for `c006` (the damage pulse `P` itself was not read at these pauses). **HD has no motion
   blur** (`engine-trail.md`, "Motion blur smeared the engine glow"; `renderer.md`, "Which of the other `FunkLayer*`
   programs run?"), so the earlier line "fanned by the motion blur" was wrong: the fan is the ribbon's three fins at 0,
   60 and 120 degrees, each `1.0` wide, seen from a chase camera a few units away (frame `c002`, 589 km/h: a straight
@@ -648,20 +649,26 @@ short yellow streaks (the spark draws) near the lens.
   (about `54 * 2.7 = 146` units at 163 u/s). Ours at a free run (`--team feisar_c1 --hold cross`, tick 480, 491
   km/h) draws a long cyan rival ribbon across the frame, so the ring does reach full length in ours at speed.
 
-**Ours against it** (1440 x 816 headless, `--team feisar_c1`, Talon's Junction, `--hold cross --force-wall-slide
-470:0`, ticks 474 to 488, 489 down to 284 km/h as the slide scrubs speed). The player's red ribbon draws, but it is a
-**wide pale orange wash with blue-purple noise and no white-hot core**; the original's is a thin white core inside a
-saturated red fan. Boxes (warm = `R - (G+B)/2 > 60`, core = every channel above 215, over the box area): original
-`c006`, box `(1150, 440, 770, 640)`: warm 11.7 %, core 13.3 %, bright-warm hue 18, saturation 0.59; ours tick 474,
-box `(1000, 440, 440, 376)`: warm 3.9 %, core 1.1 %, hue 15, saturation 0.47. **These are not a pair**: the camera,
-craft angle and ribbon age differ (ours' scrape is a glancing slide filmed from the side, the original's a chase view
-down the ribbon), and `--force-wall-slide` throws the craft sideways at 600 u/s and the slide scrubs speed. A
-posed same-camera attempt (`pairfilm1` frame 7's camera and player pose through `--field-from`, `--field-warmup`,
-`--camera-pose`) put the scene on the original's camera but not the craft (the pose route sets position only, ours
-drew the hull at another angle and no rival), so it proves nothing about the ribbon. What is established for ours
-is that the ribbon exists and is long at speed; whether it is too pale, too wide or missing its white-hot core is
-**not** settled. The look differences listed are what a pair has to score: core brightness (the white end of the
-ramp, `tint_at`), fin width at the camera, and the red texture's streak contrast.
+**Ours against it** (HD's comparison profile, `compare_env.ours_flags`: 1920 x 1080, no motion blur, no reconstruction;
+`--team feisar_c1`, Talon's Junction, seed 1, `--hold cross --force-wall-slide 470:0`, ticks 474 and 478; the
+first renders at 1440 x 816 with default settings looked the same). The craft runs at 489 km/h at tick 474 and the slide
+scrubs it to 430 by 478. The player's red ribbon draws, but as a **wide pale orange wash with blue-purple noise and no
+white-hot core**; the original's is a thin white core inside a saturated red fan. Boxes (warm = `R - (G+B)/2 > 60`,
+core = every channel above 215, shares of the box): original `c006`, box `(1150, 440, 770 x 640)`: warm 11.7 %, core
+13.3 %, bright-warm hue 18, saturation 0.59; ours tick 474, box `(1330, 580, 590 x 500)`: warm 3.8 %, core 1.2 %, hue 15,
+saturation 0.48. **These are not a pair**: the camera, craft angle and ribbon age differ (ours is a glancing slide
+filmed from the side four ticks after the throw, the original a chase view down a ribbon six frames after contact),
+and `--force-wall-slide` throws the craft sideways and the slide scrubs speed.
+
+A same-camera attempt (`pairfilm1` frame 7's camera and player pose through `--field-from`, `--field-warmup`,
+`--pose`, `--pose-hold`, `--pose-hold-ticks`, `--camera-pose`, 300 ticks, past the countdown) put the scene on the
+original's camera but not the craft: the hull sits farther from the camera and at another angle, no rival is
+drawn, and the ribbon is out of view. The likely cause is the ring-to-picture lag (the ring is the frame being built,
+the picture the last one presented; `hd-blast-film-pair.py` rewinds the field with `--lag` and the camera with
+`--camera-back`), not tried here. So the comparison half is **open**: ours' ribbon exists and is long at speed (a
+free run at 491 km/h draws a rival's ribbon across the frame), and whether it is too pale, too wide or missing its
+white-hot core is not settled. What a pair has to score: the core's brightness (the white end of the ramp,
+`tint_at`), the fin width at the camera, and the red texture's streak contrast.
 
 **The post chain does not desaturate the spark** (confidence 80). `OAG_DEBUG_HD_GLOW_OFF`
 (`oag_raceplay`'s `scene::hd_chain`) draws HD's chain with `Glow::Suppressed` (the exposure still
