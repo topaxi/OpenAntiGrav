@@ -696,5 +696,6 @@ impl Session {
         } else if multiplayer {
             self.reenter_multiplayer();
         }
+        crate::app::race_cache::between_races();
     }
 }

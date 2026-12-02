@@ -416,12 +416,25 @@ impl Kept {
     /// Where a [`Scope`] is already open on this thread `build` runs in that one and this cache
     /// is left as it was, since scopes do not nest.
     pub fn build<R>(&mut self, build: impl FnOnce() -> R) -> R {
+        self.run(true, build)
+    }
+
+    /// As [`Self::build`], counting what `build` asks for as the latest build's: for pipelines
+    /// that scene compiles later (its foliage, on a worker), so [`Self::trim`]'s `latest_only`
+    /// keeps them with the rest of that scene's set.
+    pub fn build_more<R>(&mut self, build: impl FnOnce() -> R) -> R {
+        self.run(false, build)
+    }
+
+    fn run<R>(&mut self, new_generation: bool, build: impl FnOnce() -> R) -> R {
         let installed = CACHE.with(|cell| {
             let mut slot = cell.borrow_mut();
             if slot.is_some() {
                 return false;
             }
-            self.generation += 1;
+            if new_generation {
+                self.generation += 1;
+            }
             *slot = Some(Cache {
                 shader: std::mem::take(&mut self.shader),
                 pipelines: std::mem::take(&mut self.pipelines),
