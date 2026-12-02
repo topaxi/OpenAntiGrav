@@ -1342,6 +1342,304 @@ read and inflate counts of the stages. No audio path changed. No simulation crat
 
 **What is left**: the `race-pads` thread's own reads, the pipelines, the race music.
 
+### On a Steam Deck and a Galaxy S21 (2026-12-02)
+
+**Question.** Does this drive's load work (the Seventh to Eleventh rounds) make the player's
+race load faster on the two slow devices, per title, and what is the slowest stage left on each?
+Measured as `--measure-race-load` and the `--drive` menu route's `race load: confirm to first race
+frame` line, plus the `load_trace` table (`Reading a load from the log`).
+
+**Result.** On the Deck every title is faster after the drive's work at all three resolutions: HD Fury
+-27 to -30 %, Omega -18 to -25 %, Pulse PSP -6 to -8 %, Pure -7.5 to -9 %, 2048 -6 to -9 %, Pulse PS2
+-1 to -4 % (its 1.1 s `livery and grid` and 1.5 s `race-build` are what the drive did not touch). On
+the S21 Pulse PSP is -23 %, Pure -32 %, Pulse PS2 -19 %, HD Fury -17 %, and **2048 is unchanged (+0.7 %)
+with a longer press-to-loading-screen stage (+195 ms)**. The slowest remaining stage is **`livery
+and grid` on the Deck's Pulse launches (0.5 to 1.1 s, `own_shield`'s hull shells on one thread)
+and Omega's `race-load` path**, and **the Mali driver's shader compiler on the S21 (78 % of
+`race-build`, which is 90 % of the load)**. Ranked cuts at the end of the section.
+
+**The two builds.** Both are the dist profile (`just appimage-portable` for the Deck, so the
+same build the earlier Deck table used; `OAG_APK_DEV_CLI=1 OAG_APK_PROFILEABLE=1 scripts/build-apk.sh
+--arm64-only` for the S21), made in one worktree, never a second one:
+
+- **after** is main at `912d3e140`.
+- **before** is `fbc7005f3` (the commit before the drive) **plus two measuring-only changes,
+  cherry-picked**: the `load_trace` branch (`b7850030c`..`97bf02d6e`, +0.05 % instructions, nothing
+  else, `Reading a load from the log`) so the before side prints a stage table at all, and
+  `a93ab1a40` (the drive's `wait N` step and the confirm line, whose parent code it does not
+  touch). Built as branch `device-load-base` (`23b6d5ab3`). `--measure-race-load` itself exists on
+  both sides.
+
+**Steam Deck method.** LCD Deck, Zen 2, 8 threads, 14.8 GiB, SteamOS in Game Mode (Steam's
+client left running, AC, `powersave` governor, EPP `balance_performance`, `perf_event_paranoid`
+2), load average 0.5 to 1.2. A private `XDG_*` tree holds a copy of the maintainer's `settings.toml`
+(read, never modified) with `vsync = "off"`, `frame_limit = "unlimited"` and `pause_on_focus_loss =
+false`, and symlinks to the Deck's images, DLC, mods and the extracted 2048 and Omega packages, so
+**the settings are a player's, not defaults**: per-title render profiles (Pulse PSP FSR at 75 %,
+shadows mapped, weather enhanced), `own_shield = true` (below). `--no-audio`, the extracted
+AppImage run directly, `ENABLE_GAMESCOPE_WSI=0`. The three resolutions are `gamescope --backend
+headless -W W -H H -w W -h H` (1280x800, 1920x1080, 3840x2160, on the Deck's real GPU: RADV
+VANGOGH); a fourth check runs natively on Game Mode's `DISPLAY=:1`. Per cell: one warm-up launch of
+each binary, then three launches per side interleaved base, after, base, after, each
+`--measure-race-load 2` (run 1 is a fresh process; run 2 is the second race in the same process).
+Median of three; min to max in brackets.
+
+**Result, Steam Deck, warm shader cache, confirm to first race frame, run 1, ms.**
+
+| Title | 1280x800 before | after | | 1920x1080 | | 3840x2160 | |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pulse PSP `16_Track` | 3,481 (3,440-3,505) | **3,189** (3,166-3,358) | -8.4 % | 3,525 / 3,307 | -6.2 % | 3,833 / 3,568 | -6.9 % |
+| Pulse PS2 | 3,956 (3,947-4,013) | **3,905** (3,837-3,909) | -1.3 % | 4,079 / 3,978 | -2.5 % | 4,335 / 4,178 | -3.6 % |
+| Pure | 3,096 (3,079-3,128) | **2,865** (2,846-2,964) | -7.5 % | 3,238 / 2,986 | -7.8 % | 3,444 / 3,142 | -8.7 % |
+| HD Fury Vineta K | 4,894 (4,875-4,926) | **3,450** (3,450-3,496) | -29.5 % | 4,951 / 3,600 | -27.3 % | 5,379 / 3,910 | -27.3 % |
+| 2048 | 3,394 (3,363-3,408) | **3,176** (3,138-3,178) | -6.4 % | 3,491 / 3,228 | -7.5 % | 3,794 / 3,490 | -8.0 % |
+| Omega Tech De Ra | 9,304 (9,192-9,490) | **7,592** (6,860-7,653) | -18.4 % | 8,773 / 6,862 | -21.8 % | 8,749 / 7,062 | -19.3 % |
+
+Run 2 (the second race of the process) moves the same way (PSP -8.3 %, PS2 -4.0 %, Pure -6.7 %, HD
+-29.9 %, 2048 -8.5 %, Omega -25.2 % at 1280x800). Natively on Game Mode's `:1` (borderless; the
+log's window line says 1920x1080): Pulse PSP 3,867 to 3,600 ms (-6.9 %), HD 5,408 to 3,937 ms
+(-27.2 %), three runs each. **No title is slower, at any of the three resolutions.**
+
+Against the desktop (Seventh round `--drive` route: HD 2,428 to 1,832 ms, Pulse PSP 790 to 753 ms;
+Tenth round: Pulse PSP -13 % after a 2 s dwell), the Deck's gains are of the same order on HD (-29 %)
+and smaller on Pulse PSP (-8 %): the Deck's Pulse launch is not the desktop's disc-bound one (below).
+The resolution adds 0.04 to 0.15 s at 1080p and 0.3 to 0.5 s at 4K to the Pulse, Pure, PS2, 2048
+and HD launches, the same on both sides; Omega's 1280x800 row sits 0.5 s above its larger sizes on
+both sides (the matrix ran 1280x800 first; the cause is not established).
+
+**The `--drive` menu route, with the read-ahead (Tenth round), 1280x800, three runs each.** The
+route walks Racebox, the picker and Ship Select, so `race-prefetch` runs; Pure and 2048 are not
+in the table: their runs printed no confirm line (their first screens differ from the recipe, not
+investigated, so a route per title is the command to write):
+
+| Title, dwell on Ship Select | Before | After | |
+| --- | ---: | ---: | ---: |
+| Pulse PSP, 1 ms | 2,557 (2,551-2,610) | **2,303** (2,274-2,304) | -9.9 % |
+| Pulse PSP, 2,000 ms | 2,611 (2,590-2,641) | **2,254** (2,250-2,259) | -13.7 % |
+| HD Fury, 1 ms | 4,438 (4,433-4,479) | **2,956** (2,939-3,018) | -33.4 % |
+| HD Fury, 2,000 ms | 5,466 (5,454-5,530) | **3,906** (3,904-3,920) | -28.5 % |
+| Omega, 2,000 ms | 8,387 (8,326-8,427) | **6,279** (6,016-6,571) | -25.1 % |
+
+Pulse PSP's 2 s dwell takes the same -13 % the desktop saw (2,611 to 2,254 ms against 917 to 808
+ms), so the one extra thread of `race-prefetch` costs the Deck nothing. **HD is 1.0 s slower after
+a 2 s dwell on both binaries** (4,438 and 5,466 before, 2,956 and 3,906 after, three runs each):
+a clock sample (0.2 s, one run each) shows the Deck's CPU at **2.4 GHz throughout the dwell-2000
+run and at 3.5 GHz for most of the dwell-1 run**. That the clock is the cause is a reading of two
+runs, not a proof; it is a property of the Deck's governor, not of this build, and the same on
+both sides. The `--measure-race-load` route sits mostly at 2.4 GHz with a few boosts (histogram
+of one run each side: 2.0 to 2.5 GHz 71 and 47 samples of 96 and 88, 3.5 GHz 4 and 6), so its
+figures above are base-clock figures.
+
+**The loading screen does not stutter more.** `--measure-race-load` prints every main-thread frame
+of the transition. Frames of the loading screen over 16.7 ms of work, run 2 (frame 0, the one that
+builds the loading screen, excluded in the "worst" column), median of three launches, before /
+after, at 1280x800 (1080p and 4K match):
+
+| Title | Loading frames | Over 16.7 ms | Worst main-thread work after frame 0 |
+| --- | ---: | ---: | ---: |
+| Pulse PSP, PS2, Pure | 336-458 / 336-442 | 0 / 0 | 10-13 ms / 10-13 ms |
+| HD Fury | 574 / 402 | 2 / 1 | 52 / 33 ms |
+| 2048 | 392 / 364 | 1 / 1 | frame 0 only, 77 ms |
+| Omega | 978 / 718 | 16 / 17 | 133 / 120 ms |
+
+The extra load threads (`race-banks`, `race-pads`, `race-prefetch`, the CHD split) on 8 threads
+add no frame over budget on any title, and the loading screen draws at 400 to 700 frames. What
+stutters is already there: **Omega's loading screen has 16 to 17 main-thread frames of 20 to 60 ms
+of work** (run 1: 39 frames) over its seven seconds, and **frame 0 costs 27 to 116 ms** (`span
+launch_race (loading screen built)`: Pulse PSP 9 ms, HD 27 to 54 ms, 2048 75 ms, Omega 74 to 116
+ms).
+
+**Peak memory** (`VmHWM` read at 4 Hz, 1280x800, MiB, before / after): Pulse PSP 257 / 274, PS2
+387 / 384, Pure 251 / 254, **HD 1,145 / 922 (-19 %)**, 2048 704 / 704, **Omega 1,655 / 1,778
+(+7 %)**. The Omega rise is the second archive handle and the banks thread (Seventh round, "Omega
+peak RSS +116 MiB open"), larger here than on the desktop.
+
+**First launch, empty shader cache** (`XDG_CACHE_HOME` fresh, so Mesa's cache is empty, run 1
+only): Pulse PSP 29,767 ms (29,717-29,993) to **27,335 ms** (27,294-27,488), -8.2 %, three each; HD
+26,593 to 25,066 ms (-5.7 %), two each. **A player's first race on a Deck takes 27 s**, of which
+`race-build` is 25 s (`scene: track drawable` 11.7 s, `shields, wrecks, plumes` 5.9 s, `craft`
+3.0 s, `sky, track shine, caustics` 2.9 s in the base run) and every race after the first in the
+Mesa cache's life takes 3 s. `Third round` measured this as the driver's compile that Mesa's own
+cache already skips on a second launch; this is that cost in seconds on the Deck.
+
+#### Where a warm Deck launch goes (after, 1280x800, run 2)
+
+Stage times in ms, median of three, before / after. The before side has no `race-banks`, `race-pads`
+or `race-prefetch` rows (the threads are new): its `sound banks` row on `race-load` is the after
+side's `sound banks: read` on its own thread.
+
+| Title | Load wall, run 2, before / after | The largest stages, after (ms) |
+| --- | ---: | --- |
+| Pulse PSP | 2,960 / 2,685 | `race-load` 1,039 (`livery and grid` 578, `track inputs` 151), `race-build` 1,638 (`scene: track drawable` 488, `targets and shadow maps` 485, `shields, wrecks, plumes` 210) |
+| Pulse PS2 | 3,451 / 3,301 | `livery and grid` 1,098, `scene: track drawable` 435, `targets and shadow maps` 397, `track model` 270 |
+| Pure | 2,712 / 2,512 | `race-load` 998 (`livery and grid` 517), `race-build` 1,500 (`targets and shadow maps` 496, `track drawable` 325, `shields, wrecks, plumes` 224) |
+| HD Fury | 4,540 / 3,102 | `track model` 1,605 to **792** (of which `track model build` 677), `pad models: read` 660 on `race-pads`, `sound banks: read` 401 on `race-banks`, `effects library` 371 to 259, `scene: track drawable` 498 |
+| 2048 | 3,093 / 2,808 | `track model` 1,332 to 1,366 (`track model build` 1,302 of it), `livery and grid` 375, `sound banks: read` 373 on `race-banks`, `scene: track drawable` 323 |
+| Omega | 8,257 / 6,094 | `track model` 3,003 to 2,656 (`track model build` 2,611), `sound banks: read` 2,437 on `race-banks`, `livery and grid` 1,748, `scene: track drawable` 497 |
+
+Omega's path is the `race-load` thread: `livery and grid` 1.8 s, then `track model` 2.7 s, then 0.55
+s, and `race-build` starts at 5.1 s of 6.1 s. The wall is shorter than the sum of the rows because
+the banks and pads read beside it.
+
+**`livery and grid` is the Deck's slowest Pulse stage, and it is a setting.** 580 ms on Pulse PSP
+against 11 to 28 ms on the desktop's fresh profile. `perf record -e cpu-clock:u -F 999 -p <pid>`
+(user mode, the unstripped dist binary; `perf_event_paranoid` 2 allows nothing wider) puts
+`oag_livery::one` at 12.0 % of all samples and `perf report --sort srcline` puts them in
+`crates/livery/src/own_shield/offset_surface.rs` (the surface-nets distance field of the
+`own_shield` shell, built for each of the eight teams' hulls on the one `race-load` thread). The
+maintainer's profile has `own_shield = true` (default `false`; the rule is on for Pulse and Pure).
+Switching it off in a copy of the profile, three launches of the after binary, Pulse PSP:
+`livery and grid` **578 to 28 ms**, confirm to first frame **3,189 to 2,740 ms (-14 %)**
+(2,857, 2,740, 2,724). Pulse PS2's `livery and grid` is 1.1 s and Pure's 0.5 s, the same stage under the same
+setting (not profiled on those two); Omega's 1.8 s is another cost (883 MiB of hull textures read, 741 ms of it in the disc
+source).
+
+`race-build` is 44 % of a Pulse PSP launch's user samples, and inside it naga's validation and
+SPIR-V write dominate (`Scene::new` 12.9 % self with its inlined callees, `naga::valid` 3.5 %,
+`naga::back::spv` 1.5 %): the driver is 0.8 % of the thread's samples (`libvulkan_radeon.so`), as
+`Third round` found on the desktop. `menu-source` takes 8 to 10 % of HD's and Omega's samples
+beside the load, and Omega's `race-banks` thread spends 19 % of all samples in
+`atrac9dec::Atrac9Decoder::decode`.
+
+#### On the Galaxy S21
+
+**Method.** SM-G991B (Exynos 2100, Mali-G78 MP14 driver r38p0, 7 GiB, Android 14, 2320x1080
+at 120 Hz), on USB at 100 % battery, `--no-audio --no-intro --measure-race-load 2` from the launch
+file, a profile that has run before (default settings: `own_shield` off, vsync off, frame limit 240).
+Each launch waits for the AP sensor to read 33.0 degrees C or less (`dumpsys thermalservice`;
+waits of 0 to 270 s), then the app is force-stopped, a fresh `oag-game.log` is started and the
+run's `logcat` and log are kept. **Installs interleave**: install the before APK, one launch per
+title, install the after APK, one launch per title, three rounds (Pulse PS2 needed rounds 2 to 5:
+the first launch after an install sometimes took the app over 2.5 s to appear, and the script
+gave up on it, which lost three PS2 launches; the wait is 30 s now). Peak memory is `VmHWM` of `/proc/<pid>/status` at 1 Hz, which includes the GPU's
+mappings (Perfetto's PSS read 309 MB for Pulse on `d5bfef6`; this is not that figure). The
+AP sensor ends every launch at 47 to 54 degrees C, so run 2 and later launches have a hot
+phone: **run 1 is the figure**, run 2 is quoted only where the two agree. Medians of three
+launches (ps2: four before, three after).
+
+| Title | Before, run 1 | After, run 1 | | Run 2, before / after | `VmHWM` MiB, before / after | Distinct pipelines built, before / after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pulse PSP | 17.8 s (17.6-18.7) | **13.7 s** (13.7-13.9) | -22.9 % | 19.0 / 13.7 s | 851 / 850 | 85 / 62 |
+| Pure | 17.9 s (17.8-18.2) | **12.2 s** (12.0-12.5) | -31.9 % | 20.2 / 13.3 s | 850 / 830 | 92 / 63 |
+| Pulse PS2 | 17.2 s (16.9-17.6) | **13.9 s** (13.9-14.2) | -18.9 % | 16.9 / 13.7 s | 949 / 940 | 79 / 60 |
+| HD Fury Vineta K | 39.0 s (38.5-42.9) | **32.3 s** (31.6-32.6) | -17.2 % | throttled (see below) | 3,391 / **2,944** (-13 %) | 85 / 81 |
+| 2048 | 16.3 s (16.3-16.5) | 16.4 s (16.2-16.9) | **+0.7 %** | 20.1 / 18.2 s | 2,274 / 2,349 | 47 / 47 |
+| Omega | not measured: its 46 GB of packages do not fit the 13 GB the phone has free | | | | | |
+
+**The gain follows the pipelines, and 2048 gains nothing.** A pipeline costs the S21 0.2 s (Pulse
+PSP: 13.7 s over 62 built) to 0.35 s (HD Fury: 32 s over 81), and the Eighth round's cut (85 to 62
+distinct pipelines on Pulse PSP, 92 to 63 on Pure, 79 to 60 on PS2) is the whole gain on those
+three: -23 %, -32 %, -19 % of the wall clock, against -13 %, -15 % and -4 % instructions on the
+desktop. HD's pipelines went 85 to 81, and its gain is the Seventh and Ninth rounds' reads (the
+`track model` stage 4.5 to 1.9 s). 2048's 47 did not move, so it stays at 16 s. **HD's run 2
+cannot be read**: the phone throttles inside the load (AP 50 degrees C at the end, 39.0 / 52.2 s
+before / after, 33.7 to 53.9 s inside the after launches).
+
+**What the S21 spends a load on.** `race-load` lands at 0.45 s on Pulse PSP and Pure and, on HD, at 7.3 s before and 3.6 s after;
+`race-build` is 13.0 s of Pulse PSP's 13.5 s (96 %), 11.6 s of Pure's 11.9 s, 28.6 s of HD's 32.0
+s: `scene: track drawable` alone is 5.6 s on Pulse PSP, 5.7 s on Pure, 13.8 s on HD. `simpleperf record
+--app org.openantigrav.game -e cpu-clock -f 1000 -g --duration 20` on a Pulse PSP launch of the
+after APK (`OAG_APK_PROFILEABLE=1`, 23,255 samples, the unstripped `liboag_android.so` as
+`--symfs`): by thread `race-build` 49.5 %, `android_main` 15.9 %, **`mali-compiler` 15.2 %**,
+`menu-source` 8.9 %, `mali-cmar-backe` 7.5 %; by library, inside `race-build`, **`libGLES_mali.so`
+78.3 %** (`cmpbep_node_iter_init`, `mem2reg`, `cmpbep_do_inline_functions`,
+`_essl_graph_get_in_post_order`: the driver's shader compiler), `libc` 13.3 %, our code 6.0 %.
+**The Mali driver compiles every pipeline on every launch**: the launches of rounds 1 to 5 agree
+within a second, and run 2 of a process takes as long as run 1 (Pulse PSP 17.8 and 19.0 s before, 13.7
+and 13.7 s after; the hot phone adds the difference), so the driver keeps nothing across launches
+that this app can use. Unlike RADV (`Third round`: the driver is under 1 % of `race-build`), the
+driver is the load.
+
+#### What a Pulse launch costs on each device, side by side (after, warm)
+
+| | Steam Deck, 1280x800 | Galaxy S21 | Desktop (Eleventh round's machine) |
+| --- | ---: | ---: | ---: |
+| Pulse PSP, confirm to first race frame | 3.2 s | 13.7 s | 0.8 s (Tenth round, `--drive`) |
+| `race-load` / `race-build` | 1.0 / 1.6 s | 0.45 / 13.0 s | 0.23 / 0.56 s (before the Eighth round) |
+| Driver share of `race-build` | 0.8 % | 78 % | under 1 % |
+
+### Ranked next cuts
+
+**Steam Deck** (each is a cut of one measured stage; the saving is of the Pulse PSP launch unless
+named):
+
+1. **`own_shield`'s hull shells on other threads** (`crates/livery/src/own_shield/offset_surface.rs`):
+   0.55 s of 3.2 s on Pulse PSP, 1.1 s on PS2, 0.5 s on Pure, measured as `own_shield = false`
+   (3,189 to 2,740 ms). Eight independent hulls on the one `race-load` thread while seven threads
+   idle; per-team threads would take it to about 0.1 s. Measure with
+   a copy of the profile with `graphics.own_shield` on and off: `--measure-race-load 2`, `livery and grid` stage. Size S,
+   confidence 80 that it pays 0.4 s or more; it is an opt-in setting, so it reaches the players who
+   turned it on.
+2. **Start `race-build`'s stages that do not need the circuit while `race-load` runs**
+   (`race-load-transition.md`, "The shader module and pipeline cache", is what ties the build to one thread): the Deck's two threads run one
+   after the other (1.0 s then 1.6 s on Pulse PSP; Omega 5.1 s then 1.0 s) with six idle threads.
+   Which `race-build` stages need the loaded circuit is the first thing to read: `scene:
+   targets and shadow maps` (0.49 s) and the craft's pipelines are the candidates (confidence 40
+   that they do not). Measure: the stage table's start column.
+3. **Omega's `race-load` path**: `livery and grid` 1.8 s reads 883 MiB (741 ms in the source) one
+   team after another, and `track model` 2.7 s (`gnf::decode::untile_level` 4.9 %, `psp2::build_scanned`
+   3.6 % of all samples). Reading the eight teams' hulls on threads, or at Ship Select as the
+   circuit is read (Tenth round), is the largest single saving left on Omega (about 1 s).
+4. **Omega's loading screen**: 16 to 17 main-thread frames of 20 to 60 ms, and frame 0
+   (`launch_race`) 74 to 116 ms on Omega, 75 ms on 2048. Not a regression, but the only loading
+   screen that visibly hitches on the Deck.
+5. **A first launch costs 27 s** (empty Mesa cache, `race-build` 25 s): a player sees it once. A
+   pipeline warm-up while the menus idle would move it off the press of LAUNCH; the menu's own
+   preview pipelines (`menu-source`, 6 built in 2 s) already do that for the menus.
+
+**Galaxy S21**:
+
+1. **A `VkPipelineCache` kept in the app's files directory** (wgpu `Device::create_pipeline_cache`,
+   `docs/architecture/dependency-upgrades.md`, the `PipelineCache` bullet; its one `unsafe` call is the
+   exception `Third round` allowed only for a large benefit). On Mali the driver is **78 % of
+   `race-build`**, so the ceiling is about 10 s of Pulse PSP's 13.7 s and 25 s of HD's 32 s, against the
+   10 % bar the desktop's 1 % ceiling failed. This is a ceiling, not a measurement: it assumes Mali's
+   driver persists its compiled shaders in a pipeline cache blob, which the profile does not show.
+   Measure: build it and run the same `--measure-race-load 2` launch twice on one install. Size M
+   (the unsafe call, the file, invalidation by driver version), confidence 70 that it saves 5 s or
+   more.
+2. **Create the pipelines on several threads.** `race-build` makes 62 to 85 pipelines one after the
+   other (0.2 to 0.35 s each) and the Exynos 2100 has eight cores, three of them big; the driver's
+   own `mali-compiler` thread is only 15 % of the samples. The pipeline cache is thread-local
+   (`race-load-transition.md`, "The shader module and pipeline cache"), which is what stops this.
+   Independent of 1.
+3. **Fewer distinct pipelines on HD (81) and 2048 (47)**: the Eighth round's cut (the stages a draw
+   can pick) took Pulse PSP from 85 to 62 and the S21 from 17.8 s to 13.7 s; HD and 2048 were not
+   touched by it. At 0.35 s a pipeline on HD, ten fewer is 3.5 s.
+4. **2048's `launch: loading screen, worker spawn` on the main thread is 215 ms before and 410 ms
+   after** (five of six after launches 345 to 457 ms, one 186; the Deck's is 75 and 78 ms): a
+   regression on one title of one device, cause not found. The stage is the loading screen build
+   and the worker spawn in `Session::start_race_loading`. Measure: five launches of each APK,
+   the `launch:` stage line. Not seen on the S21's Pulse, Pure, PS2 or HD (25 to 115 ms both sides).
+5. **HD's 2.9 GiB `VmHWM`** and Omega's absence from the phone: the phone has 13 GB free, Omega
+   is 46 GB.
+
+**What was not measured, and why.** Omega on the S21 (46 GB of packages, 13 GB free); Pulse PS2 and
+2048 were pushed to the phone for this (3.7 and 2.2 GB) and removed after. Pure and 2048 on the Deck's `--drive` route (no confirm line printed;
+the recipe is for Pulse, HD and Omega). Audio on: every run is `--no-audio`; the Deck's earlier table
+ran audio on and the music fetch is a `race-music` thread of 0.1 to 0.8 s beside the load, off the
+path in every table above. A Deck run with a different thermal state or on battery. The S21's
+frame time past the first race frame. `perf` call graphs on the Deck (the dist build has no frame
+pointers and `--call-graph dwarf` unwinds nothing here, so every Deck profile above is
+by thread and by symbol of the sampled frame, not inclusive).
+
+**Reproducing.** The Deck runs: the AppImage extracted with `--appimage-extract`, then per cell
+`gamescope --backend headless -W W -H H -w W -h H -- env XDG_CONFIG_HOME=<copy of ~/.config/oag>
+XDG_DATA_HOME=<dir of symlinks to ~/.local/share/oag/{images,dlc,extracted,keys,mods}>
+XDG_CACHE_HOME=<own> XDG_STATE_HOME=<own> RUST_LOG=warn,oag=debug ENABLE_GAMESCOPE_WSI=0
+oag-game <image> --no-audio --measure-race-load 2` (grep `race load run [12]: confirm to first
+race frame`), the route runs with `--no-intro --drive '<Reading a load from the log's script>;
+wait 2000'`, the profile with `perf record -e cpu-clock:u -F 999 -p <pid of oag-game>` on the
+unstripped binary (`target/dist/oag-game` of the container build) and `perf report --sort comm` /
+`--comm race-load --sort sym`. The S21: the launch file of `docs/tools/android.md` with the
+image, `--no-audio --no-intro --measure-race-load 2`, `adb logcat -d` for the `race load run`
+lines and `files/state/oag/logs/oag-game.log` for the stage tables, the profile with
+`simpleperf record --app org.openantigrav.game -e cpu-clock -f 1000 -g --duration 20` and
+`simpleperf report --sort comm|dso,symbol --symfs <dir holding liboag_android.so>`.
+
+Safe for determinism: this section changes no code. The before build is `fbc7005f3` with the
+`load_trace` branch and the drive's `wait` step on top, which change no simulation crate.
+
 ## Reproducing
 
 The scripts that produced every table are under the lane's scratch directory
