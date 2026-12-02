@@ -517,13 +517,28 @@ impl ShipShield {
     /// or the identity where [`Palette::tints_shell`] is `false`.
     #[must_use]
     pub fn shell_colour(&self) -> [f32; 4] {
+        self.shell_colour_from(self.rgba)
+    }
+
+    /// [`Self::shell_colour`] for a colour `rgba` the shell is drawn at in place of its own:
+    /// this tick's flicker and the palette's flags, on a fade state a frame between two ticks
+    /// has blended. At [`Self::fade`] it is [`Self::shell_colour`] exactly.
+    #[must_use]
+    pub fn shell_colour_from(&self, rgba: [f32; 4]) -> [f32; 4] {
         if !self.palette.tints_shell {
             [1.0; 4]
         } else if self.palette.flickers_shell_alpha {
-            self.colour()
+            self.flickered(rgba)
         } else {
-            self.rgba
+            rgba
         }
+    }
+
+    /// The colour the shell has faded to, before any flicker and before the palette's flags:
+    /// the part a frame drawn between two ticks blends (see [`Self::shell_colour_from`]).
+    #[must_use]
+    pub const fn fade(&self) -> [f32; 4] {
+        self.rgba
     }
 
     /// The colour the shell multiplies its authored vertices by, `0..=1`.
@@ -532,8 +547,12 @@ impl ShipShield {
     /// byte alone and passes the other three straight through.
     #[must_use]
     pub fn colour(&self) -> [f32; 4] {
-        let alpha = self.rgba[3] * (flicker(self.time) * ALPHA_FLICKER + ALPHA_MID);
-        [self.rgba[0], self.rgba[1], self.rgba[2], alpha]
+        self.flickered(self.rgba)
+    }
+
+    fn flickered(&self, rgba: [f32; 4]) -> [f32; 4] {
+        let alpha = rgba[3] * (flicker(self.time) * ALPHA_FLICKER + ALPHA_MID);
+        [rgba[0], rgba[1], rgba[2], alpha]
     }
 }
 

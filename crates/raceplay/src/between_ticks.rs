@@ -22,7 +22,8 @@
 //! ([`Race::ghost_draw_matrix`]), each engine trail ([`Race::trail_head_of`]:
 //! the nozzle as drawn, the older samples at fractional ages), and the
 //! animation clock texture scroll and `Anim Transform` nodes ride
-//! ([`Race::clock_seconds`]). What the originals step - HUD numbers, sprite
+//! ([`Race::clock_seconds`]), the Quake's road bump and the shield shell's colour fade
+//! (`road`). What the originals step - HUD numbers, sprite
 //! frames, particle spawns - stays stepped. Particles move on the GPU
 //! (`oag_fx::psys`'s `between_ticks`).
 //!
@@ -70,6 +71,8 @@
 
 use super::*;
 use oag_core::math::Mat3;
+
+pub(crate) mod road;
 
 /// The furthest a pose may move in one tick and still be swept rather than
 /// drawn where it lands, in world units. Chosen, not measured: about ten times
@@ -140,6 +143,8 @@ struct TickPose {
     world_tick: u64,
     camera: CameraPose,
     ships: [ShipPose; MAX_SHIPS],
+    /// The Quake's wave and the road's surface uniform.
+    road: road::RoadPose,
 }
 
 /// One projectile slot's draw pose, and what says it is still the same shot
@@ -200,6 +205,9 @@ struct ShipPose {
     /// the shield shell's swell.
     flaps: [f32; 2],
     shield_swell: f32,
+    /// The colour the shield shell had faded to, and whether it was up at all.
+    shield_fade: [f32; 4],
+    shield_up: bool,
     key: ShipKey,
 }
 
@@ -418,10 +426,7 @@ impl Race {
     /// exactly one tick, `None` otherwise - a flyby or cosmetic tick holds the
     /// world still, and a reader keyed on [`World::tick`] must hold with it.
     pub(crate) fn world_alpha(&self) -> Option<f32> {
-        let poses = &self.view.poses;
-        let previous = poses.previous.as_ref()?;
-        (poses.alpha < 1.0 && previous.world_tick + 1 == self.core.sim.world.tick)
-            .then_some(poses.alpha)
+        self.view.world_alpha(&self.core)
     }
 
     /// Where the newest sample of the engine trail in `slot` is drawn: the
@@ -729,6 +734,7 @@ impl RaceView {
                 fov_offset: core.sim.extension_fov_offset(core.player_slot()),
                 key: self.camera_key(core),
             },
+            road: road::RoadPose::of(core, self),
             ships: std::array::from_fn(|slot| {
                 let ship = &core.sim.world.ships[slot];
                 ShipPose {
@@ -737,6 +743,8 @@ impl RaceView {
                     orientation: ship.physics.body.orientation,
                     flaps: self.flaps[slot],
                     shield_swell: self.shield[slot].swell(),
+                    shield_fade: self.shield[slot].fade(),
+                    shield_up: self.shield[slot].visible(),
                     key: core.sim.ship_key(slot),
                 }
             }),
