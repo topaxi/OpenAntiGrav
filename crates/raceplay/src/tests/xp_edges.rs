@@ -55,6 +55,26 @@ fn a_perfect_launch_pays_boost_start() {
     assert_eq!(paid(&race, 11), 1);
 }
 
+/// Zone grades no launch, so the same press pays no `Boost start`. Fails if the grader runs in Zone.
+#[test]
+fn a_zone_launch_pays_no_boost_start() {
+    let mut race = armed(Race::start(
+        perfect_start::launch_setup_in(oag_race::Mode::Zone),
+        crate::tests::fixture_view(),
+        crate::extensions::Prepared::default(),
+    ));
+    let mut buttons = Buttons::new();
+    for tick in 0..oag_race::COUNTDOWN_TICKS + 40 {
+        let press = tick >= oag_race::COUNTDOWN_TICKS + 12;
+        race.tick(&PlayerInputs::single(buttons.tick(if press {
+            CROSS
+        } else {
+            0
+        })));
+    }
+    assert_eq!(paid(&race, 11), 0);
+}
+
 /// Fails if the grant stops feeding the tally, or the countdown stops gating it.
 #[test]
 fn a_pad_pickup_pays_once_the_race_is_on_and_not_on_the_grid() {

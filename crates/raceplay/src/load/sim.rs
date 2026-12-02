@@ -466,6 +466,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             stall_mul: b.value.stall_mul,
             normal_mul: b.value.normal_mul,
             boost_mul: b.value.boost_mul,
+            graded: options.mode.grades_launch(),
         });
     if code_start_boost.is_some() && start_boost.is_none() {
         report.push(
