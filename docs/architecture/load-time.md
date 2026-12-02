@@ -884,6 +884,22 @@ load (in `track inputs`, then again under `effects library`) and was never memoi
 4.9 MiB; with the prefetch the second read is the held copy. Without a prefetch it is still read
 twice (open, below).
 
+**Reproducing.** Under a scratch profile (`XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`), once
+per binary and per dwell, reading the `race load: confirm to first race frame` line and the peak
+RSS (`/usr/bin/time -f %M`):
+
+```sh
+RUST_LOG=warn,oag=debug oag-game data/images/pulse-psp-eu.chd --no-audio --no-intro --seed 7 \
+  --drive 'boot; select racebox; press cross; until page=race; select launch_race; press cross;
+           until screen=picker; press cross; until screen.id=ship-select; wait 2000; press cross;
+           until stage=race within 8000; draw; quit'
+```
+
+`OAG_NO_READ_AHEAD=1` in front is the run without the read-ahead; `wait 1` is no dwell; the
+base binary is this change's first commit (the `wait` step and the confirm line, no prefetch),
+which stands in for `main`. HD is the same line on `hdfury-ps3-eu-dec.iso`, Omega on
+`omega-ps4-eu.pkg`.
+
 **Measured.** `--drive` through the menus (no window, `--no-audio`, a fresh profile per run), the
 new `wait N` step dwelling on Ship Select (ticks are unpaced in a drive and cannot dwell), the new
 `race load: confirm to first race frame` debug line, median of 5 to 7 interleaved runs of the
@@ -924,7 +940,9 @@ raises it to that size for the whole process, so the load's texture buffers then
 heap and fragment it. With `MALLOC_MMAP_THRESHOLD_=4194304` the same binary peaks at 1,397 MiB,
 and **the base binary at 1,403 MiB, against its default 1,525**: a fixed threshold is an 8 %
 peak-RSS cut on Omega by itself, not taken here (a process-wide allocator setting, its own lane).
-Reading the container only buys 34 ms on HD (`track geometry read` 41 to 33 ms is the disc's share).
+Reading the container only buys 34 ms on HD (`track geometry read` 41 to 33 ms is the disc's share),
+and HD with it in (load 13, 5 runs) was no better: 1,883 ms (1,815-2,117) to 1,839 ms (1,735-4,188), inside
+the spread, against 1,827 to 1,818 ms without it.
 
 **Why it is safe.** The race's state hash is identical tick by tick with the read-ahead, without
 it (`OAG_NO_READ_AHEAD=1`) and after a back-out to another circuit; the 1-tick screenshots are

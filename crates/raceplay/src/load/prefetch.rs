@@ -18,9 +18,9 @@
 //! beside it, HD's baked probes and its sky, through the functions the load reads them with.
 //! **Not the model container beside the track file** (HD's 19 MiB, Omega's 31 MiB): a buffer
 //! that size freed on the prefetch's thread raises the allocator's mmap threshold for the
-//! whole process, and the load's texture buffers then fragment the heap (Omega's peak rose
-//! 1,525 to 1,825 MiB for no time gained). Nor the craft, the team's files, handling or
-//! weapons, a few KiB (`docs/architecture/load-time.md`, "The circuit's reads before LAUNCH").
+//! whole process, and the load's texture buffers then fragment the heap
+//! (`docs/architecture/load-time.md`, "Eighth round"). Nor the craft, the team's files,
+//! handling or weapons, a few KiB.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
