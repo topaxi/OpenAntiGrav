@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [hd, 2048, omega, pure]
-updated: 2026-12-02
-summary: "57 HD, 47 2048, 107 Omega and 11 Pure effects draw streaks on the white profile; each wiring needs a matched capture, HD's hit fire first."
+updated: 2026-12-03
+summary: "55 HD, 47 2048, 107 Omega and 11 Pure effects draw streaks on the white profile; each wiring needs a matched capture, HD's hit fire first."
 categories: [rendering]
 size: L (60)
 difficulty: medium (55)
@@ -20,7 +20,7 @@ runs on both).
 
 ## Open
 
-Counts: HD 57 effects (28 wired), 2048 47 (15), Omega 107 (41), Pure 11 (7). **Nothing here is
+Counts: HD 55 effects (26 wired), 2048 47 (15), Omega 107 (41), Pure 11 (7). **Nothing here is
 `ready-to-wire`: wiring is per effect against a matched capture of the original** (the list fields' own
 rule), and no frame of these has been paired. Rows are ranked by how often the trigger fires in an
 ordinary race (contacts, then hit and pickup effects, then weapons, then wrecks; the basis per effect
@@ -29,7 +29,7 @@ is in `pob.md`, "Ranked by exposure"):
 | Row | Title | Effects | Status | The capture that decides |
 | --- | --- | --- | --- | --- |
 | 1 | HD | contacts: `WO_SHIP_COLL_SPARK_NODAMAGE` (c6 1, c7 1), the circuits' `WO_BLUE_WELDER` (c7 1) | measure | a cage or floor contact and a welder, each on the original |
-| 2 | HD | the damage states `WO_DAMAGE_MODERATE`, `_MILD`, `_CRITICAL` (class 6; CRITICAL's one emitter is the white block at the nozzle and also needs `SPRITES`) | measure | RPCS3 rival struck below 40 shield, hulls a width apart, against `hd-hit-posed-pair.py --shield-percent 30` |
+| 2 | HD | the damage states: `WO_DAMAGE_MODERATE` and `_CRITICAL` **wired** 2026-12-03 (far bar, CRITICAL also `SPRITES`; CRITICAL captured on the original, `pob.md`, "The HD hit fire"); `_MILD` open: no original frame shows its nozzle | measure | MILD: a rival struck above 70 with the nozzle in view (blast off the frame): `rpcs3-hd-missile-film.py --back 12 --ai-floor 0 --rival-shield-at-launch 100`, ages 0.35 to 0.75 |
 | 3 | HD | `WO_WEAPON_ABSORB` (c6 1), `WO_SHIP_SPARK_DAMAGE_WEAPON` (c6 3), `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` (c6 2) | measure | an absorb, a Cannon hit, a LeachBeam drain, each on the original |
 | 4 | HD | `WO_PLASMA_CHARGING`'s class 7 `sparks`: the only streak inside an effect already on the far bar that no list reaches | measure | the Plasma pairing of `plasma.md`, capped bar on this emitter |
 | 5 | HD | weapons: Mine and Detonator blasts, Cannon, Missile, Quake, Shuriken, Repulser, LeachBeam (class 6, 1 to 3 each); `WO_ROCKET_EXPLO` and the Bomb smoke ring are **decided procedural** | measure | per weapon, the pairs `particle-fill.md` already holds |
@@ -40,9 +40,7 @@ is in `pob.md`, "Ranked by exposure"):
 
 ## Next Steps
 
-1. HD row 2: pair a CRITICAL rival (2026-11-25's attempt could not frame it: `particle-triggers.md`,
-   "A second Missile film"), then list the three damage effects and `WO_DAMAGE_CRITICAL` in `SPRITES`.
-   Kind: capture, then wire. 2 to 3 hours with the RPCS3 setup running.
+1. HD row 2, MILD: a frame with the rival's nozzle in view (see the row). Kind: capture, then wire one line. 1 hour with the RPCS3 setup running (cold walk 4 min, state `hd-racebox-talons-venom-weapons-grid-rpcs3-20683`).
 2. Isolate the wreck effects: the hit-state controls are done (`pob.md`, "The HD hit fire"); the wreck
    frames show orange fireballs, so which wreck dash is white is open. Render with one effect listed at
    a time, locally, and compare. 30 minutes.

@@ -77,8 +77,6 @@ Rows 1 to 8 landed (2026-11-17 and 2026-11-25). What is open, in order:
    `--force-hit`, `--camera-pose` from the film's pushbuffer camera (frames with a camera only) and
    score a box over the struck rival. Ours cannot throw the attached spark or the damage smoke in
    a posed capture (no ticks run), so the pair needs a scenario that ticks.
-2. **A CRITICAL rival frame**: `rpcs3-hd-missile-film.py --rival-shield S` destroyed the rival at
-   S = 30, 50, 54 and left it MODERATE at 75; try the shield written after the hit, or a weaker
-   weapon.
+2. **A CRITICAL rival frame: taken 2026-12-03** (`damage-fire`; `particle-triggers.md`, "An AI craft is destroyed under a shield floor"): the AI is destroyed under 40 percent of its pool, so write the floor to 0 (`rpcs3-hd-missile-film.py --ai-floor 0 --rival-shield-at-launch 50 --back 12`). The frames show a small orange nozzle flame and **no grey smoke**, where ours draws a tall grey column at CRITICAL and MODERATE: open, a smoke emitter or its gate (`ShipDamageFx_Update`'s per-viewport mask `craft + 0x7a3c[i]`, `0x7a24`) differs. Kind: read then wire, 1 hour. The Z sign of the anchor (row 8) is still not separable: the rival is seen from behind with the nozzle flame, the smoke absent.
 3. **Lineage**: locate 2048's `Ship_SpawnContactFx` twin and read Omega's stack arguments at
    `0x01723ae0`; the slot 5 count consumer on both.

@@ -1765,7 +1765,7 @@ magic. The sweep is a no-op without `OAG_SWEEP`.
 
 | Source | Effects | Refused by name | With class 6 or 7 | Still on the white profile | Wired and white | Unwired and white | White emitters |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| HD/Fury | 84 | 1 | 69 | 57 | 28 | 29 | 100 |
+| HD/Fury | 84 | 1 | 69 | 55 | 26 | 29 | 98 |
 | 2048 | 100 | 2 | 51 | 47 | 15 | 32 | 77 |
 | Omega (`particles` and `particles2048`, 97 and 112 distinct) | 209 | 4 | 115 | 107 | 41 | 66 | 194 |
 | Pure (EU and USA, identical) | 37 | 0 | 13 | 11 | 7 | 4 | 16 |
@@ -1889,4 +1889,49 @@ effect, is a matched capture of the original: a rival struck below 40 shield (th
 the hit, `scripts/rpcs3-hd-missile-film.py --back 3`, the hulls held a width apart; the 2026-11-25
 attempt could not frame CRITICAL, `particle-triggers.md`), paired against ours with
 `scripts/hd-hit-posed-pair.py --shield-percent 30`; and the existing rival-wreck capture for the
-plume and the debris fire (`ship-destroy.md`). Not wired.
+plume and the debris fire (`ship-destroy.md`). Wired in part, below.
+
+#### Against the original, 2026-12-03 (`damage-fire`)
+
+**Capture.** RPCS3 0.0.44-20683, Racebox Single Race on Talon's Junction (cold walk with WEAPONS On,
+state saved at START RACE), `scripts/rpcs3-hd-missile-film.py --back 12 --ai-floor 0
+--rival-shield-at-launch S` (the player's Missile into the rival 12 units ahead; hulls never within 5
+units; every frame through `rpcs3-drive.py`'s clock-checked grab). The earlier attempts could not leave
+a rival CRITICAL because an **AI craft is destroyed by any damage event once its shield falls under a
+percent floor**: `Ship_ApplyDamage` (`0x000e7760`, confidence 70, decompile read; the disassembly of the
+clamp was not re-read) clamps the shield of a craft with `+0x628c == 2` to `-1.0` (the float at
+TOC `-0x47c4`) when, in a mode under `0x10`, its shield percent after the hit is under
+`*(0x00936fe8 + 0x24)`, then lowers that floor by a table entry. Live it reads 40 percent: a rival with a 140 pool survived a 56.5 poke plus a contact and died at 55.2, 55 and 54 (a
+contact that costs 0.03). A Missile takes 15 off the pool (100 to 85, 50 to 34.2). So **CRITICAL
+(shield at or under 40) is unreachable on an AI craft under the floor of 40 percent of 140, which is
+56**: only a craft the rule does not cover reaches it, and writing the floor to 0 is what lets a rival
+show it. Rival shield 50 written on the frame the Missile appears, floor 0: the hit leaves 34.2,
+`WO_DAMAGE_CRITICAL` and `_MODERATE` play. Controls on the same geometry: 60 (MODERATE, 44.4 left)
+and 100 (MILD, 85 left).
+
+**What the original draws.** At 0.35, 0.5 and 0.75 s after the hit the CRITICAL rival's nozzle shows a
+small orange-pink flame and the pink engine trail; **no white block**, no horizontal bands, and no
+visible grey smoke. The MODERATE control shows the same small orange nozzle flame. The MILD control has
+no frame with the nozzle in view (the blast whites out 0.2 s, the rival is side on at 1.0 s). The
+first CRITICAL film (player held 8 units behind) shows long yellow-white streak bundles at the nozzle
+at 0.5 s; the hulls were 5 units apart and the rival's shield kept falling (34.2, 29.4, 28.3), so
+those are the hull-to-hull contact spark, not the damage fire, and are not used.
+
+**What ours drew and draws.** Ours, moving (`--hold cross`, shield 30, hit 35 ticks before tick 680,
+1280x720): before, a white blown-out column at the nozzle (the procedural strip, as the maintainer
+saw) with grey smoke; after listing `WO_DAMAGE_MODERATE` and `WO_DAMAGE_CRITICAL` in `far_bars` and
+`WO_DAMAGE_CRITICAL` in `sprites`, the column is an orange-yellow flame and MODERATE's `sparks` are
+orange streaks (shield 55). **Not wired: `WO_DAMAGE_MILD`.** No original frame shows its nozzle, so it
+stays on the profile (`HD_ALL_STREAK_UNLISTED` no longer names CRITICAL; the census reads 55 white
+effects, from 57).
+
+**Tolerance and result: not met as stated.** The tolerance written before the after-render was: bright
+(luma over 230) area within 0.5x to 2x of the original's over a box of one hull width on the nozzle,
+mean saturation of the luma-over-180 pixels within 0.15, hue within 20 degrees. It could not be
+measured: the posed pair (`hd-hit-posed-pair.py`, Mirage as the rival's team, a guess from the green
+and white hull) puts ours' rival at rest and rotated so the nozzle faces away from the film's camera,
+and the rival's flight differs between two films, so no nozzle box lines up. The judgement is the
+frames read side by side (`pair12-ba-grid`, `final-grid` in the lane's scratch, not kept): the white
+block is gone, the flame is orange and about 0.6 of a hull width long in both. Ours draws a large
+grey smoke column over the nozzle that the original does not show at all at this view: open.
+
