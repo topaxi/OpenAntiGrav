@@ -264,13 +264,26 @@ fn touch_steps_parse_and_name_what_is_wrong() {
 
 #[test]
 fn config_takes_every_value_of_the_settings_it_applies_and_no_other() {
+    use oag_display::display::ScenerySort;
     for (setting, values) in crate::drive::script::CONFIG_SETTINGS {
-        assert_eq!(*setting, "controls.menu_back");
-        let named: Vec<&str> = oag_title::prompts::MenuBack::ALL
-            .iter()
-            .map(|choice| choice.name())
-            .collect();
+        let named: Vec<&str> = match *setting {
+            "controls.menu_back" => oag_title::prompts::MenuBack::ALL
+                .iter()
+                .map(|choice| choice.name())
+                .collect(),
+            "graphics.scenery_sort" => [ScenerySort::Original, ScenerySort::Depth]
+                .iter()
+                .map(|sort| sort.name())
+                .collect(),
+            other => panic!("{other}: a setting this test does not know"),
+        };
         assert_eq!(&named[..], *values);
+        for value in *values {
+            assert!(
+                crate::drive::Script::parse(&format!("config {setting}={value}")).is_ok(),
+                "{setting}={value}"
+            );
+        }
     }
 }
 
