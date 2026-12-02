@@ -714,6 +714,17 @@ fn state_of(session: &mut Session) -> State {
             format!("{ended}:{scene}")
         })
         .collect();
+    let race_scene = match session.stack.top() {
+        Stage::Race(stage) => stage.scene.as_deref(),
+        _ => session
+            .stack
+            .paused_race()
+            .and_then(|stage| stage.scene.as_deref()),
+    };
+    if let Some((pending, missed)) = race_scene.map(oag_raceplay::Scene::foliage_state) {
+        state.foliage_pending = Some(pending);
+        state.foliage_missed = Some(missed);
+    }
     (state.replay, state.replay_at) = session.replay_names();
     (state.replay_follow, state.replay_hud) = session.replay_view_names();
     state.notice = session

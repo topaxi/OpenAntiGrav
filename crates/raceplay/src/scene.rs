@@ -565,6 +565,8 @@ pub struct Scene {
     /// pool of 128 drawables sharing one pipeline set from one that compiled
     /// 128 of them.
     build_cache: BuildCacheCounts,
+    /// The foliage pairs the build left as recipes - see [`Self::build_foliage`].
+    foliage_recipes: Vec<mesh_render::FoliageRecipe>,
     /// `(distinct pipelines carrying the title's every-texture LOD bias, all distinct)`.
     lod_biased: (usize, usize),
     /// The title's every-texture LOD bias, for the pipelines built after [`Self::new`].
@@ -616,6 +618,9 @@ impl Scene {
         anisotropy: Anisotropy,
         visibility: Option<TrackVisibility>,
         msaa: oag_display::display::Msaa,
+        // The sort the race starts under: anything but `Depth` leaves the foliage pairs as
+        // recipes, built by [`Self::build_foliage`] if the player switches.
+        scenery_sort: oag_display::display::ScenerySort,
         fog_volumes: Vec<oag_vex::fog::FogVolume>,
         light: mesh_render::Light,
         circuit_lighting: oag_display::display::CircuitLighting,
@@ -645,6 +650,7 @@ impl Scene {
         } = billboards;
         let cache_scope = mesh_render::BuildCacheScope::open();
         cache_scope.lit_by(&light);
+        cache_scope.defer_foliage(!scenery_sort.writes_foliage_depth());
         cache_scope.every_texture_lod_bias(disc_lod_bias);
         cache_scope.simplified_lighting(circuit_lighting.is_simplified());
         cache_scope.zoned(zone_grade.is_some());
@@ -1234,6 +1240,7 @@ impl Scene {
         let (shader_calls, shader_hits) = cache_scope.shader_counts();
         let (texture_calls, texture_hits) = cache_scope.texture_counts();
         let build_cache = cache_scope.pipeline_counts();
+        let foliage_recipes = cache_scope.deferred_foliage();
         let lod_biased = cache_scope.lod_biased_pipeline_counts();
         if disc_lod_bias != 0.0 {
             debug!(
@@ -1251,6 +1258,7 @@ impl Scene {
             uniform_blocks: UniformBlocks::new(device),
             upload_staging: std::cell::RefCell::default(),
             build_cache,
+            foliage_recipes,
             lod_biased,
             disc_lod_bias,
             bloom,

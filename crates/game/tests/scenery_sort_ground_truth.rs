@@ -180,3 +180,47 @@ fn depth_puts_the_nearer_tree_on_top_whichever_order_the_list_draws_in() {
         "`depth`: reversing the list recoloured {depth} pixels"
     );
 }
+
+/// A race started under `original` leaves its foliage pipelines unbuilt, and switching to
+/// `depth` in the pause menu builds every one there: once the race resumes, no draw that sorts
+/// trees by depth finds its pipelines missing (`race::Scene::build_foliage`,
+/// `docs/architecture/load-time.md`, "Foliage pipelines at the switch to depth").
+#[test]
+#[ignore = "needs a Pulse disc image in data/images/"]
+fn switching_to_depth_in_the_pause_menu_builds_the_foliage_before_a_frame_needs_it() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let dir = scratch();
+    let script = "boot; select racebox; press cross; until page=race; \
+         set race.mode=time_trial; select launch_race; press cross; until screen=picker; \
+         press cross; until screen.id=ship-select; press cross; until stage=race within 4000; \
+         ticks 60; expect foliage_pending!=0; expect foliage_missed=0; \
+         press start; until stage=menu; expect page=pause; \
+         config graphics.scenery_sort=depth; expect foliage_pending=0; \
+         select continue; press cross; until stage=race within 300; \
+         ticks 120; expect foliage_missed=0; quit";
+    let run = Command::new(env!("CARGO_BIN_EXE_oag-game"))
+        .arg(&image)
+        .args([
+            "--no-audio",
+            "--no-soundtrack",
+            "--no-effects",
+            "--no-intro",
+        ])
+        .args(["--drive", script])
+        .env("XDG_CONFIG_HOME", dir.join("config"))
+        .env("XDG_STATE_HOME", dir.join("state"))
+        .env("XDG_DATA_HOME", dir.join("data"))
+        .env("OAG_TRACKS", dir.join("no-tracks"))
+        .env("OAG_MODS", dir.join("no-mods"))
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("DISPLAY")
+        .output()
+        .expect("running oag-game");
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+}

@@ -20,7 +20,7 @@ mod uniforms;
 
 pub mod texlod;
 pub use blend::{ADDITIVE_BLEND, PlainBlend, TRANSPARENT_BLEND, TransparentPipelines};
-pub use foliage::Foliage;
+pub use foliage::{Foliage, Recipe as FoliageRecipe};
 pub use glow_mask::GlowMask;
 pub use hull_lights::{
     HULL_LIGHTS, HullLights, HullPassColour, ge_byte, ge_channel, mark_rig_vertices,
@@ -32,19 +32,19 @@ pub use stamp::Stamp;
 pub use tables::{EMISSIVES_SIZE, Emissives, NODE_ANIMS_SIZE, NodeAnims, TEX_ANIMS_SIZE, TexAnims};
 pub use texlod::{PSP_TEXLOD_BIAS, PSP_TEXLOD_SLOPE, TextureDetail};
 use uniforms::Uniforms;
+mod depth;
 mod prepass;
 mod shells;
 mod specialise;
-mod depth;
 mod velocity;
 mod vertex_layout;
+pub use depth::Depth;
 pub use prepass::Prepass;
 pub use uniforms::{
     CraftShadow, DEPTH_FORMAT, Fog, Light, QuakeWave, SCENE_SIZE, SCENE_STRIDE, Scene, ShadowMap,
     ShadowMaps, ShadowReceiver, TrackFog, UNIFORMS_SIZE, UNIFORMS_STRIDE, Zone, ZoneRamp, ZoneSet,
     write_uniforms, write_uniforms_raw,
 };
-pub use depth::Depth;
 pub use velocity::Velocity;
 pub(crate) use velocity::velocity_targets;
 pub use vertex_layout::Texcoords;
@@ -199,6 +199,9 @@ pub struct Built {
     /// `ScenerySort::Depth` - see [`foliage`]. `Some` only for a model with a draw that
     /// [`Foliage::takes_part`], which is a Pulse or Pure circuit.
     pub foliage: Option<Foliage>,
+    /// What builds [`Self::foliage`] later, where the build's scope deferred it
+    /// ([`pipeline_cache::Scope::defer_foliage`]); `None` once built or never needed.
+    pub foliage_later: Option<foliage::Recipe>,
     pub bind_group: wgpu::BindGroup,
     /// The vertex buffers: one for a model that fits the device's `max_buffer_size`,
     /// several cut by [`chunks::VertexChunks`] for one that does not.
@@ -1217,11 +1220,12 @@ pub fn build_with(
             })
         });
 
-    let foliage = (blend_entry == "fs_main_blend"
+    // Built now unless the open scope leaves it for later ([`Built::foliage_later`]).
+    let (foliage, foliage_later) = if blend_entry == "fs_main_blend"
         && !overlay
-        && model.transparent_draws.iter().any(Foliage::takes_part))
-    .then(|| {
-        foliage::pipelines(&foliage::Shared {
+        && model.transparent_draws.iter().any(Foliage::takes_part)
+    {
+        let shared = foliage::Shared {
             device,
             shader,
             layout: &pipeline_layout,
@@ -1233,8 +1237,20 @@ pub fn build_with(
             write_mask: glow.blend_writes(),
             velocity_target: velocity_target.clone(),
             depth_compare,
-        })
-    });
+        };
+        if pipeline_cache::scope_defers_foliage() {
+            (
+                None,
+                Some(pipeline_cache::deferred_foliage(foliage::Recipe::of(
+                    &shared, texcoords,
+                ))),
+            )
+        } else {
+            (Some(foliage::pipelines(&shared)), None)
+        }
+    } else {
+        (None, None)
+    };
 
     let geometry = Geometry::new(device, model, device.limits().max_buffer_size)?;
     if !geometry.is_whole() {
@@ -1464,6 +1480,7 @@ pub fn build_with(
         plain_blend,
         stamp_pipeline,
         foliage,
+        foliage_later,
         bind_group,
         geometry,
         index_buffer,

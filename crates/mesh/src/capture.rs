@@ -237,6 +237,7 @@ fn capture_pixels(
         emissive_buffer: _,
         stamp_pipeline: _,
         foliage: _,
+        foliage_later: _,
         plain_draws: _,
         plain_blend: _,
         prepass: _,
