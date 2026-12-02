@@ -412,3 +412,101 @@ fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
         .and_then(|row| row["laps"].as_integer());
     assert_eq!(laps, Some(2), "two one-lap legs, each recorded once");
 }
+
+const SAME_CIRCUIT_CAMPAIGN: &str = r#"
+toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/campaign.tosd", version = "1.0.0" }
+
+[campaign]
+id = "twice"
+name = "TWICE"
+
+[[grid]]
+id = "only"
+name = "Only"
+
+[[grid.event]]
+slot = [2, 1]
+id = "tour"
+name = "Tour"
+mode = "tournament"
+tracks = ["03_Track", "03_Track"]
+laps = 1
+class = "venom"
+unlock = { open = true }
+medals = { gold = 1, silver = 2, bronze = 3 }
+"#;
+
+/// A tournament's next leg loads straight from the finished leg's end screens, with no menu
+/// between, so the race cache fills there (`docs/architecture/memory.md`, "Kept across races"):
+/// the fill runs before the next leg's load starts, and that load reads entries kept from the
+/// first. Fails on a build that fills only on the way back to the menus. The end menu is held
+/// 1.5 s of wall time, as a player reads it: the drive's ticks are unpaced, and a load that
+/// starts first stops the fill (it is named again for the next).
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_tournaments_next_leg_reads_what_the_finished_leg_left_in_the_race_cache() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    let fixture = oag_testdata::scratch::dir("drive-twice-leg-fixture");
+    let mods = fixture.join("mods");
+    write(
+        &mods.join("twice/oag-mod.toml"),
+        &WATCH_MOD.replace("test.watched-leg", "test.twice"),
+    );
+    write(
+        &mods.join("twice/campaigns/twice.toml"),
+        SAME_CIRCUIT_CAMPAIGN,
+    );
+    let run = drive_in(
+        oag_testdata::scratch::dir("drive-twice-leg"),
+        "state.jsonl",
+        &image,
+        &format!(
+            "boot; select campaign; press cross; until page=campaigns; \
+             select campaign-custom:test.twice/twice; press cross; until screen=campaign; \
+             ticks 60; press cross; until screen.id=ship-select; press cross; \
+             until stage=race within 4000; {TO_THE_END_MENU}; \
+             until endrace_options=ER_NEXT_RACE within 600; wait 1500; \
+             expect endrace_option=ER_NEXT_RACE; press cross; \
+             until stage=loading within 600; until stage=race within 4000; ticks 5"
+        ),
+        None,
+        &[
+            ("OAG_MODS", mods.to_str().expect("a path")),
+            (
+                "RUST_LOG",
+                "warn,oag_game::app::race_cache=debug,oag_assets::load_trace=trace",
+            ),
+        ],
+        &["--autopilot"],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let stderr = run.stderr();
+    let lines: Vec<&str> = stderr.lines().collect();
+    let budgets: Vec<usize> = (0..lines.len())
+        .filter(|&at| lines[at].contains("race cache:") && lines[at].contains("MiB budget"))
+        .collect();
+    assert_eq!(budgets.len(), 2, "two legs loaded:\n{stderr}");
+    let fill = lines
+        .iter()
+        .position(|line| line.contains("entries read into the store"))
+        .expect("the finished leg's entries were read into the store");
+    assert!(
+        budgets[0] < fill && fill < budgets[1],
+        "the fill runs between the legs, before the next leg's load: fill at {fill}, loads at \
+         {budgets:?}"
+    );
+    let kept = lines[budgets[1]..]
+        .iter()
+        .filter(|line| line.contains("kept from an earlier load"))
+        .count();
+    assert!(
+        kept > 0,
+        "the next leg reads entries kept from the first:\n{}",
+        lines[budgets[1]]
+    );
+    println!("{}\n{} reads kept from the first leg", lines[fill], kept);
+}

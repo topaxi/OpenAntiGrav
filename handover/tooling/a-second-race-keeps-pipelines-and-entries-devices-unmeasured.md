@@ -40,10 +40,10 @@ before the cache (the store fills as a race is left).
   circuit's model, textures and pads are new. The decoded tier (RCS models, GTF pictures, `shared_pictures` across loads) was
   declined for now; it would also cut a same-circuit race's remaining RCS/GTF decode (61 % of
   its `race-load`) and the texture mip chains (half of its `race-build`).
-- **A race started straight from another passes no menu** (RACE AGAIN, the next tournament
-  leg): `Session::leave_race` is not called, so nothing is filled until the next exit to the
-  menus. Whether to fill there too (at the results screen, before RACE AGAIN is pressed) is
-  open; it is the same `race_cache::between_races` call.
+- **Pure's finished tournament leg** has no EndRace flow: a press on its finished race goes
+  straight to the next leg (`Session::frame`, `advance_tournament_leg`), so no fill runs
+  between its legs; the leg after reads from the disc. A fill when Pure's race finishes (where
+  it waits for that press) would cover it.
 - **The fill's cost on a frame**, if one ever runs under a drawn screen (the menus), is
   unmeasured: about 450 ms of one core on HD. Measure on the Deck with `--frame-log` on the
   menus right after a quit.
