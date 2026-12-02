@@ -316,12 +316,8 @@ impl Session {
         // A LAN race is the server's and cannot be parked: leaving it leaves the game.
         // Nor is a benchmark's: leaving it ends the run, whether or not its race had
         // finished (`docs/tools/in-game-benchmark.md`).
-        let pauses = matches!(self.stack.top(), Stage::Race(stage)
-            if !stage.race.core.sim.finished()
-                && self.net.is_none()
-                && !stage.watching
-                && stage.demo.is_none()
-                && stage.benchmark.is_none());
+        let pauses = self.net.is_none()
+            && matches!(self.stack.top(), Stage::Race(stage) if Self::race_parks(stage));
         // Anything over menus already on the stack (a hosted campaign map, a replay watch) ends,
         // and those menus are the ones replaced; with no menus on it the stack is replaced whole.
         if !pauses {
