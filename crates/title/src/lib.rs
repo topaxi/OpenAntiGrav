@@ -926,6 +926,10 @@ pub struct ShipControl {
     pub idle_frames: u32,
     /// Radians an accumulator walks each idle frame.
     pub idle_step: f32,
+    /// The craft is refitted to the frame it rests in as it turns, nearer or farther and slid
+    /// back to the middle of that frame, because the screen has no fit of its own
+    /// ([`FrontEnd::ship_preview_fit`]) to do it (Pulse's).
+    pub keeps_in_frame: bool,
 }
 
 impl ShipControl {

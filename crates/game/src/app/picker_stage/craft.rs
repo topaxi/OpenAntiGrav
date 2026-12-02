@@ -89,7 +89,7 @@ impl Default for StepBlend {
 impl PickerStage {
     /// The law the player's control follows on this screen, where the title has one and the
     /// screen is a craft's.
-    fn craft_law(&self) -> Option<oag_title::ShipControl> {
+    pub(super) fn craft_law(&self) -> Option<oag_title::ShipControl> {
         if self.model.kind() != oag_ui_screens::picker::Kind::Ship {
             return None;
         }
