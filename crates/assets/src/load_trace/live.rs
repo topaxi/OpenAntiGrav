@@ -121,6 +121,12 @@ pub(super) fn note_stored(bytes: u64) {
     });
 }
 
+/// How many threads are registered.
+#[cfg(test)]
+pub(super) fn attached() -> usize {
+    SLOTS.lock().unwrap_or_else(PoisonError::into_inner).len()
+}
+
 /// One row per attached thread with a stage open, in the order the threads attached. Empty with
 /// the live view off.
 #[must_use]

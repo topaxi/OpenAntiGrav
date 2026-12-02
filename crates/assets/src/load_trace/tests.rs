@@ -170,8 +170,10 @@ mod live_view {
             assert_eq!(mine("live-nest")[0].stage, "next");
             end_phase();
             assert!(mine("live-nest").is_empty());
+            assert_eq!(live::attached(), 1);
             drop(scope);
             assert!(live::rows().is_empty());
+            assert_eq!(live::attached(), 0, "the thread's slot is released");
         });
     }
 
