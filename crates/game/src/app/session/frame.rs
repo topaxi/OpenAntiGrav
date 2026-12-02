@@ -141,6 +141,7 @@ impl Session {
         self.dev_frame();
         self.refresh_prompts();
         self.poll_custom_tracks();
+        self.poll_foliage_builds();
         // Whatever the audio callback could not render while this thread held
         // the mixer lock, said out loud from a thread that can afford to
         // allocate a sentence. Here rather than in the tick loop because a
