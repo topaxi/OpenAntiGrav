@@ -770,10 +770,11 @@ The track model stage is split by three spans this round added (`track geometry 
 | the scene build (`race-build`, headless: same thread) | 700 ms | 551 ms |
 
 The pads are 16 % of HD's load and the banks 13 %, against the old 17 % and 6 %: the banks
-grew in share because the other cuts shrank everything else. Both are mostly decode, not disc
-(`io` is a tenth of the pads' and the banks' time), so a second handle on a disc image of its own
-pays, and a CHD's lock over its hunk decode is not what the thread waits on. The banks need no
-texture, model or pad; the pads need the track model's geometry bytes and build nothing it uses.
+grew in share because the other cuts shrank everything else. On HD both are mostly decode, not
+disc (`io` is a tenth of their time). On PSP the banks are mostly the source (44 of 58 ms, a
+CHD's hunk decode under its lock), so the PSP gain comes from the thread's disc image of its own,
+which is why a handle is opened rather than shared. The banks need no texture, model or pad; the
+pads need the track model's geometry bytes and build nothing it uses.
 
 **What changed** (`crates/raceplay/src/load/second_handle.rs`, `audio.rs`, `pads.rs`):
 
@@ -796,34 +797,44 @@ texture, model or pad; the pads need the track model's geometry bytes and build 
   measured on the Deck** (nothing here reaches it): HD's raw ISO takes no CHD lock, and a
   threaded read on a 4-core Zen 2 gains less than on this 24-thread desktop.
 
-**Measured.** The player's path, `--drive` through the menus (no window, `--no-audio`, first
-picker row), "race load (menus)" wall from the press to the build landing (the confirm to first
-race frame) and the start of "race-load landed", median of 5 interleaved triples (base, banks,
-banks plus pads), load average 4.7 to 7.0:
+**Measured.** The player's path, `--drive` through the menus (no window, `--no-audio`, a fresh
+profile each run so the picker starts on the same row), "race load (menus)" wall from the press
+to the build landing (the confirm to first race frame) and the start of "race-load landed";
+median of 5 interleaved triples (before, banks, banks and pads), load average 4 to 8. HD is
+Vineta K (its reversed layout, one press left of the picker's default), Pulse PSP `16_Track`:
 
 | Title | | Confirm to first frame | `race-load` done | Peak RSS |
 | --- | --- | ---: | ---: | ---: |
-| HD Fury | before | 2,286 ms | 1,596 ms | 1,325 MiB |
-| | banks | 1,943 ms (-15 %) | 1,255 ms | 1,332 MiB |
-| | banks and pads | **1,696 ms (-26 %)** | **1,007 ms (-37 %)** | 1,339 MiB |
-| Pulse PSP, `16_Track` | before | 791 ms | 228 ms | 270 MiB |
-| | banks (pads: none on PSP) | **742 ms (-6 %)** | **188 ms (-17 %)** | 267 MiB |
+| HD Fury, Vineta K | before | 2,428 ms | 1,648 ms | 1,399 MiB |
+| | banks | 2,088 ms (-14 %) | 1,309 ms | 1,411 MiB |
+| | banks and pads | **1,832 ms (-25 %)** | **1,032 ms (-37 %)** | 1,397 MiB |
+| Pulse PSP, `16_Track` | before | 790 ms | 231 ms | 273 MiB |
+| | banks (PSP has no pad models) | 746 ms (-6 %) | 188 ms (-19 %) | 273 MiB |
+| | banks and pads (same path) | **753 ms (-5 %)** | **192 ms (-17 %)** | 275 MiB |
 
-Headless `--race --screenshot`, `04_Track` and Vineta K, median of 5 interleaved pairs (load 8
-to 11, noisier): Pulse PSP `04_Track` 235 to 198 ms at the start of `race start`, 769 to 747 ms
-wall; HD Vineta K, banks alone 1,901 to 1,549 ms and 2,697 to 2,318 ms, then adding the pads
-1,725 to 1,408 ms and 2,611 to 2,300 ms (measured against the banks-alone binary in the same
-interleaved run). HD headless peak RSS 1,156 to 1,130 MiB (banks alone) and 1,173 MiB (with the
-pads). The pad thread decodes the track model's textures again (`pad models: read` 358 reads,
-57 MiB, against 78 reads before, where the rest were memo hits), so the pads cost 510 ms on
-their own thread against 440 ms in line, and 163 ms of the wait is still on the path.
+The two PSP rows run the same code; their gap is the run-to-run spread.
+
+Headless `--race --screenshot --ticks 1`, median of 3 to 5 interleaved runs, the whole load
+(`race load (headless)` wall, the banks thread alone for the first two titles, then the final
+binary): Pulse PSP `04_Track` 769 to 747 ms (5 pairs, load 8 to 11), HD Vineta K 2,697 to 2,318
+ms (banks) to roughly 2,300 ms (banks and pads, measured against the banks binary at 2,611 to
+2,300 ms in one run); and the other four titles' default circuit, final binary, 3 pairs each at
+load 4: Pulse PS2 993 to 959 ms (-3 %), Pure 768 to 713 ms (-7 %), 2048 1,530 to 1,356 ms
+(-11 %), Omega 3,427 to 2,559 ms (-25 %). **Omega's peak RSS rises 1,348 to 1,464 MiB (+9 %)**:
+its banks are 146 MiB stored, read while the track model's 1.2 GiB of textures decode, where the
+serial load read them after. A handle with no read memo made no difference. HD headless peak RSS
+1,156 to 1,130 MiB (banks) to 1,173 MiB (with the pads); 2048, Pure, PS2 within 1 %.
+The pad thread decodes the track model's textures again (`pad models: read` 358 reads, 57 MiB,
+against 78 reads in line, where the rest were memo hits), so the pads cost 510 ms on their own
+thread against 440 ms in line, and 163 ms of the wait is still on the path. 2048 and Omega build
+no pad models here (their `.rcsmodel` is the Vita/PS4 layout), so there is no `race-pads` thread.
 
 **Why it is safe.** `load_sim` is untouched, so `SimSetup` is read exactly as before; the two
 threads read bytes and build drawn models, both pure functions of the source. A 600-tick
 autopilot `--trace-out` of HD Vineta K and of PSP `04_Track` is byte-identical before and after
 (`cmp`), `race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round` prints
 the same twelve rows (4 laps, 0 respawns each) before and after, the 1-tick screenshots compare
-pixel for pixel (the PNG's own metadata carries the commit), and the loader report (every `sfx:`
+pixel for pixel (on HD, Pulse PSP and PS2, Pure, 2048 and Omega, and on Pulse PSP with the DLC packs mounted) (the PNG's own metadata carries the commit), and the loader report (every `sfx:`
 line, 858 lines on HD) diffs clean with the player's override layer answering two banks.
 Exiting during the loading screen on HD at 30, 120, 300 and 600 ticks waits for `race-load` and
 `race-pads` and returns 0 (`drive_ground_truth` tests for the exit pass).

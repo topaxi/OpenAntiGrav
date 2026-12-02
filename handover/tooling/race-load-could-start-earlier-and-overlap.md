@@ -2,7 +2,7 @@
 status: measure
 titles: [pulse, pure, hd, 2048, omega]
 updated: 2026-12-02
-summary: "Race load: banks and HD pads now read beside the track model (HD -26 %, PSP -6 %); effects, livery and the picker-time reads are open"
+summary: "Race load: banks and HD pads now read beside the track model (HD -25 %, PSP -5 %, Omega +9 % RSS); effects, livery and the picker-time reads are open"
 size: M (30)
 difficulty: hard (35)
 ---
@@ -147,11 +147,11 @@ path. Each option costs RAM the menu runs beside.
   timing does not. Memory: keep the bytes, not a built `Loaded`.
 
 **P1. Audio banks and announcers on their own thread**: landed, see
-[load-time.md](../../docs/architecture/load-time.md) "Seventh round". HD confirm to first frame
-2,286 to 1,943 ms with the banks alone, Pulse PSP `16_Track` 791 to 742 ms.
+[load-time.md](../../docs/architecture/load-time.md) "Seventh round". HD Vineta K confirm to first frame
+2,428 to 2,088 ms with the banks alone, Pulse PSP `16_Track` 790 to 746 ms.
 
 **P2. Pads beside the track model**: landed with P1 (HD only; Pulse PSP has no pad models).
-HD 1,943 to 1,696 ms. The pad thread decodes the track model's textures a second time (57 MiB
+HD 2,088 to 1,832 ms. The pad thread decodes the track model's textures a second time (57 MiB
 re-read, its own memo), 510 ms against 347 ms for the model build, so 163 ms of the wait is
 still on the path: a read memo the two handles share, or the pads' textures taken from the
 model's decode, is the follow-up (measure: the `pad models: wait` row of the stage table, HD).
@@ -295,6 +295,9 @@ spans; use it once merged.
 - **P1-P2 are unmeasured on the Deck**, the machine where the load matters most
   (`load-time.md`: HD 15.2 s to 3.5 s there). They add two threads beside `race-music` and
   the scene build; the desktop win may shrink on 4 cores.
+- **Omega's peak RSS is +116 MiB** (1,348 to 1,464 MiB headless) with the banks beside the
+  track model's decode; no pad thread there. A lane that wants it back could read Omega's banks
+  after the model decode (serial) or cap the thread by the title's `Wwise` size.
 - **A cancel flag still does not exist** for E1/E2: the banks and pads threads end on their
   own (the pads' reader checks `gpu_workers::stopping`, the banks run to their end, tens of ms).
 - **A cancel flag does not exist.** E1 and E2 need one.
