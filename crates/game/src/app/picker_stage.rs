@@ -778,9 +778,7 @@ impl PickerStage {
             return;
         }
         // `Track Creation`'s own `<Mode3D>` camera, when authored.
-        let mode3d_model = self
-            .mode3d_model()
-            .map(|model| crate::preview::placed_mode3d(&model, self.model.kind(), space));
+
         let track_model = self
             .layout
             .hd_track
@@ -797,6 +795,14 @@ impl PickerStage {
         // The screen's own fit of the craft's depth, where the title has one and the
         // selected model's box is known.
         let (craft, framing) = self.drawn_craft();
+        // `Ship Select`'s `<Mode3D>` craft takes the player's turn on top of its authored
+        // rotation, as the widget screens take it on top of theirs.
+        let mode3d_model = self.mode3d_model().map(|model| {
+            let mut placed = crate::preview::placed_mode3d(&model, self.model.kind(), space);
+            placed.rotation[0] += craft.turn[0];
+            placed.rotation[1] += craft.turn[1];
+            placed
+        });
         let ship_fit = self.ship_fit().and_then(|(fit, _)| Some((*fit, framing?)));
         let circuit_law = self
             .previews

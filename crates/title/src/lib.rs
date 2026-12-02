@@ -892,6 +892,9 @@ pub struct ShipFit {
 /// zoom (`pan_scale` across and down), eased at `pan_ease`, so it is dead until the craft is
 /// zoomed. Anything that moves one resets an idle counter, and `idle_frames` frames later the
 /// accumulators walk back to rest `idle_step` a frame.
+///
+/// **A `zoom_scale` of zero is a screen whose craft has no zoom and no pan** (Pulse's): the
+/// zoom button, the wheel and the left stick then do nothing to it, and only the turn is read.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ShipControl {
     /// The right stick's dead band; outside it the stick counts as the distance past it.
@@ -923,6 +926,14 @@ pub struct ShipControl {
     pub idle_frames: u32,
     /// Radians an accumulator walks each idle frame.
     pub idle_step: f32,
+}
+
+impl ShipControl {
+    /// Whether the craft zooms and pans, which is every law but one with a zero `zoom_scale`.
+    #[must_use]
+    pub fn zooms(&self) -> bool {
+        self.zoom_scale > 0.0
+    }
 }
 
 /// One circuit's front-end model, see [`FrontEnd::circuit_models`].

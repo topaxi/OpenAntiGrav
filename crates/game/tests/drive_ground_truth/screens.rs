@@ -552,3 +552,42 @@ fn each_half_of_the_ps2s_shared_ship_select_draws_its_own_hull() {
 fn each_half_of_the_psps_borrowed_shared_ship_select_draws_its_own_hull() {
     each_half_draws_its_own_hull("pulse-psp-eu.chd");
 }
+
+/// Pulse's Ship Select: the right stick turns the craft (about Y with a push to the side, about
+/// X with a push up), and it eases back to rest on the idle count. Without the title's law the
+/// craft's turn never leaves `0.00,0.00`.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn the_right_stick_turns_pulses_ship_select_craft_and_it_returns_to_rest() {
+    let Some(image) = super::pulse() else {
+        return;
+    };
+    let run = without_mods(
+        &image,
+        "screens-ship-turn",
+        "boot; until stage=menu within 3000; select racebox; press cross; until page=race; \
+         select launch_race; press cross; until screen.id=track-select; ticks 30; \
+         press cross; until screen.id=ship-select; ticks 400; \
+         expect screen.craft_turn=0.00,0.00; rstick 1 0 40; ticks 30; \
+         rstick 0 1 40; ticks 30; ticks 400",
+    );
+    let turns: Vec<(f32, f32)> = run
+        .states
+        .iter()
+        .filter_map(|s| text(s, &["screen", "craft_turn"]))
+        .filter_map(|t| t.split_once(','))
+        .filter_map(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?)))
+        .collect();
+    let most =
+        |axis: fn(&(f32, f32)) -> f32| turns.iter().map(|t| axis(t).abs()).fold(0.0, f32::max);
+    assert!(
+        most(|t| t.1) > 0.5,
+        "a push to the side turned nothing: {turns:?}"
+    );
+    assert!(most(|t| t.0) > 0.5, "a push up turned nothing: {turns:?}");
+    let last = turns.last().expect("the screen reported a turn");
+    assert!(
+        last.0.abs() <= 0.06 && last.1.abs() <= 0.06,
+        "the craft did not return to rest: {last:?}"
+    );
+}
