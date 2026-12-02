@@ -98,15 +98,18 @@ fn read_banks(archives: &mut oag_assets::Archives, inputs: &BanksInputs) -> Bank
     let vr_fx = oag_sound::sfx::circuit_manifest(archives, &inputs.track)
         .is_some_and(|manifest| manifest.vr_fx_on());
     let mut report = Vec::new();
-    let (sounds, announcer, class_announcer) = banks_and_announcers(
-        archives,
-        inputs.title,
-        inputs.mode,
-        vr_fx,
-        &inputs.slot_teams,
-        inputs.no_effects,
-        &mut report,
-    );
+    // A waveform many cues bind decodes once (`oag_sound::sfx::pcm_memo`).
+    let (sounds, announcer, class_announcer) = oag_sound::sfx::pcm_memo::scoped(|| {
+        banks_and_announcers(
+            archives,
+            inputs.title,
+            inputs.mode,
+            vr_fx,
+            &inputs.slot_teams,
+            inputs.no_effects,
+            &mut report,
+        )
+    });
     BanksLoaded {
         sounds,
         announcer,

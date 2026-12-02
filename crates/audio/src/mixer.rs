@@ -179,7 +179,7 @@ const RELEASE_FRAMES: u32 = 256;
 /// rather than `PartialEq` (checked before this change landed).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sound {
-    samples: Vec<i16>,
+    samples: Arc<[i16]>,
     channels: u16,
     sample_rate: u32,
     pan_volume_gain: f32,
@@ -197,6 +197,16 @@ impl Sound {
     /// If `channels` is zero, `sample_rate` is zero, or the sample count is not
     /// a whole number of frames.
     pub fn new(samples: Vec<i16>, channels: u16, sample_rate: u32) -> anyhow::Result<Self> {
+        Self::shared(samples.into(), channels, sample_rate)
+    }
+
+    /// As [`Sound::new`], over samples other sounds may share: a waveform several cues bind is
+    /// decoded once and held once.
+    ///
+    /// # Errors
+    ///
+    /// As [`Sound::new`].
+    pub fn shared(samples: Arc<[i16]>, channels: u16, sample_rate: u32) -> anyhow::Result<Self> {
         anyhow::ensure!(channels > 0, "a sound needs at least one channel");
         anyhow::ensure!(sample_rate > 0, "a sound needs a non-zero sample rate");
         anyhow::ensure!(
