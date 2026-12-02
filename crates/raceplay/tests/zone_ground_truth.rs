@@ -940,10 +940,10 @@ fn every_titles_zone_handling_is_one_classless_block() {
 /// This test is the regression: intensity has to come up substantially with
 /// nothing held, on the same order the accelerate-held control case reaches,
 /// while the craft's speed is driven by `auto_speed`. It was identical either
-/// way until 2026-10-02: Zone's auto-speed now carries the launch multiplier, so
-/// 28 ticks after GO a craft that coasted (`normalMul`, 1.4) is ahead of one
-/// that held accelerate (`stallMul`, 1.2) by the original's ratio, 1.159 read
-/// live at the same age on a Zone engine.
+/// way until Zone's auto-speed carried the launch multiplier. It carries it at `normalMul`
+/// for everyone: Zone's race manager never calls the launch grader, so a craft that held
+/// accelerate through the countdown is not graded a stall and flies the same as one that
+/// coasted (`docs/gameplay/race-modes.md`, "Zone and the launch grade").
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn zone_speed_is_automatic_and_exhaust_intensity_now_follows_it_too() {
@@ -1006,10 +1006,9 @@ fn zone_speed_is_automatic_and_exhaust_intensity_now_follows_it_too() {
     );
     let ratio = coasting_speed / held_speed;
     assert!(
-        (ratio - 1.159).abs() < 0.03,
-        "28 ticks after GO the coasting craft should lead the held one by the launch \
-         grades' ratio, 1.159 on the original: held {held_speed} km/h, coasting \
-         {coasting_speed} km/h, ratio {ratio}"
+        (ratio - 1.0).abs() < 0.005,
+        "Zone grades no launch, so holding accelerate through the countdown changes nothing: \
+         held {held_speed} km/h, coasting {coasting_speed} km/h, ratio {ratio}"
     );
     assert!(
         coasting_intensity > 0.3,

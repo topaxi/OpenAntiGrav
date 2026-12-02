@@ -200,6 +200,7 @@ pub(super) fn resolve(
             stall_mul: b.stall_mul,
             normal_mul: b.normal_mul,
             boost_mul: b.boost_mul,
+            graded: options.mode.grades_launch(),
         });
     report.push(match start_boost {
         Some(b) => format!(

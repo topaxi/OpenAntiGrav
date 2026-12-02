@@ -78,7 +78,7 @@ BASELINE: dict[str, int] = {
     "mesh": 29,
     "net": 1,
     "omega": 10,
-    "physics": 37,
+    "physics": 36,
     "pob": 9,
     "post": 8,
     "present": 4,
