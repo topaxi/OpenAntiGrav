@@ -59,12 +59,38 @@ struct Key {
 }
 
 impl Key {
-    fn constants_of(constants: &[(&'static str, f64)]) -> Vec<(&'static str, u64)> {
+    /// `constants` less those neither entry point reads: two pipelines that differ only
+    /// there compile to the same code, so they share one. The vertex stage is counted
+    /// although `build` hands it no constants, so a stage that gains some stays keyed.
+    fn constants_of(
+        constants: &[(&'static str, f64)],
+        vertex_entry: &str,
+        fragment_entry: &str,
+    ) -> Vec<(&'static str, u64)> {
         constants
             .iter()
+            .filter(|(name, _)| read_by(vertex_entry, name) || read_by(fragment_entry, name))
             .map(|(name, value)| (*name, value.to_bits()))
             .collect()
     }
+}
+
+/// Entry point and the overrides it reads, per variant of `mesh.wesl`, traced at build time
+/// by `oag_shader_check::override_reads`; an empty table traces nothing.
+const OVERRIDE_READS: [&[(&str, &[&str])]; 2] = [
+    include!(concat!(env!("OUT_DIR"), "/mesh_override_reads.rs")),
+    include!(concat!(env!("OUT_DIR"), "/mesh_bindless_override_reads.rs")),
+];
+
+/// Whether `entry` may read the override `name` in either variant: `true` for an entry
+/// point or a variant the table does not list.
+fn read_by(entry: &str, name: &str) -> bool {
+    OVERRIDE_READS.iter().any(|table| {
+        table
+            .iter()
+            .find(|(listed, _)| *listed == entry)
+            .is_none_or(|(_, reads)| reads.contains(&name))
+    })
 }
 
 #[derive(Default)]
@@ -480,7 +506,7 @@ pub(crate) fn cached_pipeline(
                 primitive,
                 depth_stencil,
                 multisample,
-                constants: Key::constants_of(constants),
+                constants: Key::constants_of(constants, vertex_entry, fragment_entry),
             };
             cache.pipeline_calls += 1;
             if let Some(pipeline) = cache.pipelines.get(&key) {

@@ -1080,9 +1080,7 @@ pub fn build_with(
             pipeline: blend_stand_in(),
             prepass: None,
             alpha_test_pipeline: blend_stand_in(),
-            cutout_pipelines: cutout::pipelines(&model.alpha_tested_draws, |_, _| {
-                blend_stand_in()
-            }),
+            cutout_pipelines: cutout::pipelines(&model.alpha_tested_draws, |_, _| blend_stand_in()),
         }
     } else {
         solid_set(primitive, false)
@@ -1241,8 +1239,8 @@ pub fn build_with(
         _ => None,
     };
 
-    let stamp_pipeline =
-        (glow.stamps_blended() && !model.transparent_draws.is_empty() && !overlay).then(|| {
+    let stamp_pipeline = (glow.stamps_blended() && !model.transparent_draws.is_empty() && !overlay)
+        .then(|| {
             stamp::pipelines(&stamp::Shared {
                 device,
                 shader,
