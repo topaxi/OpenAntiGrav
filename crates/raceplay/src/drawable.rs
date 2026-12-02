@@ -67,7 +67,7 @@ pub(super) struct Drawable {
     /// `mesh_render::Built::foliage`.
     foliage: Option<mesh_render::Foliage>,
     /// The pair's recipe when the race build deferred it: it is built once for the whole
-    /// scene (`Scene::build_foliage`) and read through [`Self::foliage`].
+    /// scene (`Scene::pending_foliage`) and read through [`Self::foliage`].
     foliage_later: Option<mesh_render::FoliageRecipe>,
     /// The vertex buffers (one unless the model outgrew the device's buffer ceiling), and
     /// the streamed coordinates' buffers, for a drawable built
