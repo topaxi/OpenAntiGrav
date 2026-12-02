@@ -2,7 +2,7 @@
 status: measure
 titles: [pulse, pure, hd, 2048, omega]
 updated: 2026-12-02
-summary: "Race load: banks and HD pads now read beside the track model (HD -25 %, PSP -5 %, Omega +9 % RSS); effects, livery and the picker-time reads are open"
+summary: "Race load: banks and HD pads beside the track model; circuit bytes read on Ship Select (PSP -13 %, HD 0); decode, effects, livery open"
 size: M (30)
 difficulty: hard (35)
 ---
@@ -103,48 +103,22 @@ inflate.
 
 Ordered by expected win per unit of work. None is measured.
 
-**E1. Read the circuit's bytes before LAUNCH, split by screen.** Two groups of
-`load_sim` reads depend on different choices, so they can start at different
-screens:
+**E1. Read the circuit's bytes before LAUNCH: landed for the circuit's own entries** (`oag_raceplay::Prefetch`,
+[load-time.md](../../docs/architecture/load-time.md) "Eighth round"). Track Select's confirm starts a
+`race-prefetch` thread on a disc image of its own that reads the circuit's `.vex`, a 2048 circuit's
+collision container, HD's probes and sky into a `ReadAhead` store; the launch hands it to the load, whose
+`Archives` takes them instead of reading the disc. A flag stops the reader when the load starts and when the
+player backs out or picks again; a taken entry is checked against the archive that holds it, so a stale
+one is a miss. Measured with a 2 s dwell: **Pulse PSP confirm to first frame 931 to 808 ms (-13 %)**, HD
+1,827 to 1,818 ms (inside the spread), Omega no change, peak RSS +3 % PSP, +1.6 % HD, 0 % Omega.
 
-- At the **picker** (circuit chosen): the track's own reads, `track_inputs::resolve`
-  (`sim.rs:212`: the `.vex`, the collision source, start, pads) and the track-only
-  parts of `load_view`. Depends on the source, DLC set, mods and the circuit.
-- At **ship select** (team, class, mode chosen): the team and hull files, handling,
-  `<Global>`, weapons (`sim.rs:223`-`342`), and `variant::circuit_hull`
-  (`sim.rs:227`, which also needs the track). Depends on the craft, team, class
-  and mode.
-- Stays **after LAUNCH**: the roster (`roster.rs:329`, `433`), the family
-  opponents (`sim.rs:376`) and the sim seed (`sim.rs:550`). They draw on the seed
-  drawn at `load.rs:481`. The bytes they read can be fetched early; the selection
-  cannot.
-
-The read memo does not carry the big entries. `read_memo.rs:22` keeps an entry
-only up to `MAX_ENTRY = 1 << 20` (1 MiB), with neighbour reads up to 16 MiB and
-64 MiB in all (`load-time.md`, item 2). A track `.vex` or an HD `.rcsmodel` above
-1 MiB is not kept by the memo as it stands. **Not checked in this lane**: the
-`data/extracted` paths I tried (`ps3`, `psp`) returned no track file, so the
-sizes are unknown. Either E1 gets its own byte cache, keyed by entry name, handed
-to `load_sim` with the opened archives, or the memo budget is raised for this
-path. Each option costs RAM the menu runs beside.
-
-- Measured share: **unmeasured**. The sim phase is not split out in `load-time.md`.
-- Estimated win: the sim-phase part of the wait, plausibly 0.1-0.5 s on the
-  desktop (estimate). The picker's dwell is the real budget: a player who spends
-  seconds on the ship select hides most of the track reads.
-- Invalidated by: a changed source, DLC set, mods, circuit, team, class or mode,
-  and by everything `plan_launch` refreshes (`load.rs:504`-`632`: language, HUD
-  style, render profile, water, boost zoom, wingtip, quake, mods and extensions,
-  seats, net, custom-track routing at `510`-`524`, the campaign skill at `485`).
-  A speculative read is keyed on those fields and dropped when one changes.
-- Cancel: `stages::checkpoint` (`crates/raceplay/src/stages.rs:141`-`155`) and
-  `stages::reader` (`163`-`172`) stop only on `gpu_workers::stopping()`, which is
-  process exit and one-way. A per-load cancel flag is new. Dropping a
-  `LoadWorker` detaches the thread (`worker.rs:30`-`34`), so a cancelled
-  speculative read has to be stopped by that flag, not by the drop.
-- Risk: determinism is safe if the seeded steps stay after LAUNCH, since the
-  bytes are the same whenever they are read. Simulation: the bytes feed it, the
-  timing does not. Memory: keep the bytes, not a built `Loaded`.
+- **Decided, the byte cache**: a store of its own (`oag_assets::read_ahead`, 32 MiB per entry, 48 MiB in
+  all), not a raised memo cap; a taken entry over the memo's 1 MiB cap is held apart up to 8 MiB for the
+  load's repeat reads and reported as a disc read would be.
+- **Left out on purpose**: the model container beside the track file (HD 19 MiB, Omega 31 MiB). Read in
+  the prefetch it raised Omega's peak RSS by 300 MiB (glibc's dynamic mmap threshold, see the doc) for
+  no time. The ship-select group (team, hull, handling, weapons) is under 3 ms on PSP and HD.
+- **Not measured**: the Deck, Pulse PS2, Pure, 2048 (same code, not timed).
 
 **P1. Audio banks and announcers on their own thread**: landed, see
 [load-time.md](../../docs/architecture/load-time.md) "Seventh round". HD Vineta K confirm to first frame
@@ -256,9 +230,10 @@ worst loading frame. Expected: the view phase shorter by the moved step's share,
 and the report's lines identical (`RUST_LOG=oag_raceplay=debug,oag_game=debug`,
 diffed before and after).
 
-**Earlier items (E1, E3).** Confirm-to-first-frame exists only under
+**Earlier items (E1, E3).** Confirm-to-first-frame exists under
 `--measure-race-load`, through the `load_probe` recorder (`session::load_probe`,
-`perf::transition::Recorder`). **`--drive` has no line that gives it.** The debug
+`perf::transition::Recorder`), and under `--drive` as the `race load: confirm to first race frame` debug
+line (a drive draws only what it is asked to: end the walk with `draw`). The debug
 lines are not enough: `race load reached ... after N ms` (`stages.rs:104`) counts
 from the worker's scope open, which is the press today and the select under E1; and
 `race hand-off: ... since the scene was ready` (`session/load.rs:996`) counts from
@@ -288,19 +263,19 @@ spans; use it once merged.
 - **Shares re-taken for HD Fury and Pulse PSP only** (load-time.md "Seventh round").
   Pulse PS2, Pure, 2048 and Omega still carry the 2026-10-07 figures; re-take them with
   `--race --screenshot` and the stage log (`RUST_LOG=warn,oag=debug`).
-- **E1 and E3 are unmeasured**, and the recorder gap under `--drive` is open (see
-  Measuring).
-- **E1's byte cache is undecided.** The memo's 1 MiB entry cap does not reach the
-  big entries. Their sizes are unchecked (see E1).
+- **E3 is unmeasured.** E1 is measured under `--drive` with `wait N` (a wall-clock dwell; `ticks` are
+  unpaced) and the `race load: confirm to first race frame` debug line.
 - **P1-P2 are unmeasured on the Deck**, the machine where the load matters most
   (`load-time.md`: HD 15.2 s to 3.5 s there). They add two threads beside `race-music` and
   the scene build; the desktop win may shrink on 4 cores.
 - **Omega's peak RSS is +116 MiB** (1,348 to 1,464 MiB headless) with the banks beside the
   track model's decode; no pad thread there. A lane that wants it back could read Omega's banks
   after the model decode (serial) or cap the thread by the title's `Wwise` size.
-- **A cancel flag still does not exist** for E1/E2: the banks and pads threads end on their
-  own (the pads' reader checks `gpu_workers::stopping`, the banks run to their end, tens of ms).
-- **A cancel flag does not exist.** E1 and E2 need one.
+- **E1 has its stop flag** (`ReadAhead::stop`, checked between the prefetch's reads); the banks and
+  pads threads still end on their own (the pads' reader checks `gpu_workers::stopping`, the banks run
+  to their end, tens of ms), and E2 would need a flag in the sink's decode.
+- **A fixed `MALLOC_MMAP_THRESHOLD_` (4 MiB) cuts Omega's peak RSS 1,525 to 1,403 MiB** with no code
+  change (one binary, one run each of three): a process-wide allocator setting, not taken, its own lane.
 - **The shared pipeline cache** blocks P5 and any pipeline built off the frame
   thread (`race-load-transition.md`, "The shader module and pipeline cache").
 
@@ -310,6 +285,9 @@ spans; use it once merged.
    or the `--drive` walk; 1080p and 4K per the standing rule). About an hour.
 2. Share one read memo between the two handles, or take the pads' textures from the model's
    decode (P2's 163 ms wait). About half a day; byte-identical pixels is the check.
-3. Before any E lane: make confirm-to-first-frame visible under `--drive`
-   (recorder or a line at `session/load.rs:430`). About an hour.
-4. Decide E2 only after the Deck shows whether a second handle pays there.
+3. ~~Make confirm-to-first-frame visible under `--drive`~~ done: `wait N` and the
+   `race load: confirm to first race frame` line.
+4. Decide E2 only after the Deck shows whether a second handle pays there. HD's cost is decode, not
+   the disc (the prefetch moved its `race-load` 1,092 to 1,068 ms), so E2 is where an HD dwell would pay.
+5. Fix the process's mmap threshold (`mallopt`, or a fixed `MALLOC_MMAP_THRESHOLD_`) and re-offer the
+   model container to the prefetch; about half a day with the Omega peak as the check.
