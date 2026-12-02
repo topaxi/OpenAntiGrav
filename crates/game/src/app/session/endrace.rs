@@ -9,7 +9,8 @@ use oag_ui_screens::endrace::{Event, MenuOption};
 
 use crate::app::race_stage::endrace::{
     EndRaceRuntime, LoyaltyInputs, ResultsModel, WatchReplayOffer, elimination_results, headline,
-    loyalty_award, menu_options, to_campaign_medal, tournament_results, voice_for, zone_results,
+    loyalty_award, loyalty_lap_terms, menu_options, to_campaign_medal, tournament_results,
+    voice_for, zone_results,
 };
 use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::race_stage::hd_loyalty::{HdRace, hd_award};
@@ -164,19 +165,11 @@ impl Session {
         // doc for why `perfect_laps`/`perfect_zones` are `0` outside Zone,
         // `suggested_ship` is `false` and `difficulty` is `None` in this build.
         let zone_race = stage.race.core.sim.world.primary_race();
-        // A Zone run's lap and perfect-zone terms are its own tallies: the results block
-        // `Race_ComputeLoyaltyAward` reads (`+0x1140`, `+0x1144`, `+0x1138`) is copied from
-        // `Zone_Update`'s `+0x1a14`, `+0x1a16` and `+0x1a12`
-        // (`docs/ghidra/functions/psp-pulse-usa/endrace-screens.md`).
-        let (loyalty_laps, perfect_laps, perfect_zones) = if mode == oag_race::Mode::Zone {
-            (
-                u32::from(zone_race.laps_cleared),
-                u32::from(zone_race.perfect_laps),
-                stage.race.core.run_stats().perfect_zones,
-            )
-        } else {
-            (laps_flown, 0, 0)
-        };
+        let (loyalty_laps, perfect_laps, perfect_zones) = loyalty_lap_terms(
+            zone_race,
+            laps_flown,
+            stage.race.core.run_stats().perfect_zones,
+        );
         let award = loyalty_award(LoyaltyInputs {
             mode,
             laps: loyalty_laps,
@@ -311,13 +304,20 @@ impl Session {
                         // shows a loyalty row and bar per person, which has nothing to
                         // show unless it was earned.
                         let loyalty = stage.race.core.slot_teams().get(person.slot).map(|team| {
+                            // Perfect zones are counted for the primary seat only
+                            // (`RunStats`), so a split seat's are `0`.
+                            let (laps, perfect_laps, perfect_zones) = loyalty_lap_terms(
+                                &stage.race.core.sim.world.race[person.slot],
+                                person.laps_completed,
+                                0,
+                            );
                             let award = loyalty_award(LoyaltyInputs {
                                 mode,
-                                laps: person.laps_completed,
-                                perfect_laps: 0,
+                                laps,
+                                perfect_laps,
                                 kills: person.kills,
                                 zones: u32::from(person.zone),
-                                perfect_zones: 0,
+                                perfect_zones,
                                 difficulty: None,
                                 suggested_ship: false,
                             });

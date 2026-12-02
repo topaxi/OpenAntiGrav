@@ -1,6 +1,6 @@
 //! The Zone and Eliminator tables' builders: what a finished race hands the screens.
 
-use super::{elimination_results, tournament_results, zone_results};
+use super::{elimination_results, loyalty_lap_terms, tournament_results, zone_results};
 use oag_raceplay::scoreboard::{Board, Row};
 use oag_raceplay::tournament::Progress;
 
@@ -64,6 +64,24 @@ fn the_zone_table_fills_every_row_from_the_run() {
     assert_eq!(table.top_speed_kmh, Some(0));
     assert_eq!(table.laps_cleared, Some(3));
     assert_eq!(table.perfect_laps, Some(2));
+}
+
+/// A Zone run pays loyalty on its own tallies (`Race_ComputeLoyaltyAward`'s `+0x1140`,
+/// `+0x1144`, `+0x1138`); another mode on the laps it flew and no perfect-lap term.
+#[test]
+fn zone_loyalty_pays_its_cleared_and_perfect_laps() {
+    let zone = oag_race::RaceState {
+        mode: oag_race::Mode::Zone,
+        laps_cleared: 4,
+        perfect_laps: 3,
+        ..oag_race::RaceState::default()
+    };
+    assert_eq!(loyalty_lap_terms(&zone, 9, 7), (4, 3, 7));
+    let trial = oag_race::RaceState {
+        mode: oag_race::Mode::TimeTrial,
+        ..oag_race::RaceState::default()
+    };
+    assert_eq!(loyalty_lap_terms(&trial, 3, 7), (3, 0, 0));
 }
 
 /// A mid-Tournament menu opens on `ER_NEXT_RACE`, so a plain confirm
