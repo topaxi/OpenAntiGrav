@@ -172,4 +172,58 @@ mod tests {
         let law = resolve(EliminatorRule::Score(RULE), None, oag_ai::Difficulty::Elite);
         assert_eq!(law.map(|law| law.opponent_scale), Some(1.0));
     }
+
+    fn options(rules: RuleSet, mode: oag_race::Mode) -> crate::Options {
+        crate::Options {
+            eliminator_rules: rules,
+            mode,
+            ..crate::Options::default()
+        }
+    }
+
+    #[test]
+    fn fury_on_pulse_is_hds_awards_flip_and_no_wrong_way_kill() {
+        let mut report = Vec::new();
+        let own = chosen(
+            &options(RuleSet::Native, oag_race::Mode::Eliminator),
+            oag_pulse::TITLE,
+            &mut report,
+        );
+        assert_eq!(own.rule, EliminatorRule::Kills);
+        assert_eq!(own.flip, None);
+        assert!(own.wrong_way_kill);
+
+        let fury = chosen(
+            &options(RuleSet::Fury, oag_race::Mode::Eliminator),
+            oag_pulse::TITLE,
+            &mut report,
+        );
+        let EliminatorRule::Score(rule) = fury.rule else {
+            panic!("FURY is won on points");
+        };
+        assert_eq!((rule.damage, rule.kill, rule.lap, rule.death), (0.1, 20.0, 5.0, 5.0));
+        assert_eq!(rule.target, ScoreTarget::Fixed(200));
+        assert_eq!(fury.flip, Some(FlipRule::FURY));
+        assert!(!fury.wrong_way_kill);
+        assert_eq!(report, ["Eliminator: FURY rules"]);
+    }
+
+    #[test]
+    fn fury_outside_an_eliminator_or_on_a_title_without_it_is_the_titles_own() {
+        let mut report = Vec::new();
+        let race = chosen(
+            &options(RuleSet::Fury, oag_race::Mode::SingleRace),
+            oag_pulse::TITLE,
+            &mut report,
+        );
+        assert_eq!(race.rule, EliminatorRule::Kills);
+        assert!(report.is_empty());
+        let pure = chosen(
+            &options(RuleSet::Fury, oag_race::Mode::Eliminator),
+            oag_pure::TITLE,
+            &mut report,
+        );
+        assert_eq!(pure.rule, EliminatorRule::Kills);
+        assert_eq!(report.len(), 1, "{report:?}");
+    }
 }
