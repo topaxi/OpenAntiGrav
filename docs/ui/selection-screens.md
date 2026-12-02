@@ -425,6 +425,81 @@ as `TeamSelection_Update` calls it; `crates/ui-screens/src/picker/body.rs`). It 
 read-out with no pointer behaviour. A title with no loyalty counter
 (`Details::Ship::loyalty` is `None`) still leaves the block out whole.
 
+### The craft's glass and gloss (2026-12-02, `ship-select`)
+
+**The maintainer's report, "the cockpit glass does not seem to render" on Pulse's Ship
+Select, came out false for the glass batch and true for the gloss over it.** Evidence, PSP
+(PPSSPP v1.20.4 software renderer, 480x272, Assegai, the pair `pulse-psp/menu-team` of
+2026-11-19, ours re-rendered at the pair's own flags, confidence 85):
+
+- Not a regression. `fbc7005f3` (before the load-time drive) and the main it was branched from
+  render the page to identical pixels (`compare -metric AE` 0), live (`--drive`) and `--menu-page`.
+- The `Glass_ADD` batch draws. `ship_FE.vex` carries it (`transparent_draws` 1, range
+  3390..3501, the same range as the sixth of its six `0x2000` batches); skipping the blended
+  draws takes the canopy box (`x 92..110, y 89..107`) from means (63.9, 82.7, 80.8) to
+  (44.8, 50.9, 48.8) against the original's (61.6, 77.6, 76.3), and its blurred RMSE (sigma 2)
+  from 8.7 to 26.1. Glass in, ours is within 2 to 6 of 255 of the original's mean.
+- **What was missing is the extra pass over it.** A GE list of the original at `Team Selection`
+  (`scripts/psp-ge-dump.py dump` then `census`, 88 PRIMs) carries exactly six `TEXMAPMODE` 2
+  PRIMs, lighting off, `BLENDMODE` `0xaa`, `texsize0` 64x64, with the vertex counts 133, 123,
+  47, 5, 5 and 39 of the six batches `shipShape`, the airbrakes and the canopy: the hull's
+  extra pass, which the race draws (`oag_render::shine`) and the preview did not.
+
+**Wired** (`oag_game::preview::hull_shine`, reached through `Preview::with_hull_shine` from
+`capture::preview_pass::build` and `picker_stage::finish_preview`): `oag_mesh::mesh::shine_pass::build`
+picks the batches and `oag_render::shine::write_with` generates the coordinates, drawn in the
+hull's own render pass after it so the depth test is against the hull's. Two things differ
+from the race and are read off the same list: the pass's light pair is **the camera's own
+axes**, light 0 `(1, 0, 0)` and light 1 `(0, 1, 0)` under an identity view matrix (the race's
+fixed `ENV_BASIS_0`/`_1` pair is the `+0x1a8 == 1` branch; here it is the view-rows branch the
+circuits use), and the PRIMs carry the same vertex colours as their ordinary twins. Rule:
+`Looks::menu_hull_shine`, Pulse **PSP only**; `--no-hull-shine` leaves it out of a `--menu-page`
+capture.
+
+Measured against the pair after (blurred RMSE, sigma 2, whole craft box `x 60..220, y 70..200`):
+2.28 before, 1.99 after; mean (22.7, 31.2, 37.5) against the original's (22.6, 31.0, 37.2).
+The canopy box: 8.68 before, 8.41 after. Small, and it is not the whole gloss:
+
+- **The original's white glints are not reproduced** (a short bright line along the left inner
+  wing's upper edge and a few specks). The six PRIMs also carry `TEXOFFSET` v = -0.2028 (the
+  race's carry none). Tried, and not wired: that offset added to the generated coordinates
+  washes the craft out (box mean 35.1, 44.4, 50.8 against 22.6, 31.0, 37.2); +0.2028 changes
+  nothing; the normals scaled by the world matrix's 36.96 (no renormalise) read worse (3.34
+  against 1.94 mean absolute difference). Open: which of the GE's texture-offset or
+  wrap rules the original's glints come from (still open).
+- **The PS2 does not draw it.** The one PCSX2 frame of the PS2's screen
+  (`pulse-ps2/menu-team`, a hardware GS capture, not a software pair) carries no gloss and
+  ours with the pass drew a long white streak along the wing the original lacks; the PS2's
+  screen is unrecorded. So the PSP's measured pass is **not** carried over (checked, differs).
+  `the_ps2s_ship_select_draws_no_extra_pass` holds it.
+- The pass is white-modulated by the vertex colours only; the race's `HullPassColour` light
+  is not read on the menu.
+
+Other titles: HD, Omega and 2048 author no `0x2000` batch on their craft, so
+`shine_pass::build` returns `None` there and the rule is unread (checked, differs).
+Tests: `shine_ground_truth::the_psps_ship_select_draws_the_extra_pass` and
+`the_ps2s_ship_select_draws_no_extra_pass`.
+
+### The player's turn of the craft on Pulse (2026-12-02, `ship-select`)
+
+Pulse's own `Ship Select` has no player control of the craft (its update drives the
+`Anim Transform` sway alone); the **right stick turns it here, ours, mirrored from the closest
+relative**: HD's law ([team-selection-model.md](../ghidra/functions/ps3-hdfury-eu/team-selection-model.md),
+"The player's own turn, pan and zoom": dead band 0.2, `1/30` rad a frame, an eighth of the way
+a frame, wrap at `3.1459`, 181 idle frames then `0.05` a frame back to rest), as
+`oag_pulse::SHIP_CONTROL`, `FrontEnd::ship_control`, PSP and PS2 identically (a pointer drag
+turns it too, as it does on HD). **Turn only**: `zoom_scale` is zero
+(`ShipControl::zooms()`), so the zoom button, the wheel and the left stick do nothing, and the
+d-pad is never taken from the list. Reason: the craft sits in the left half of a fixed
+`<Mode3D>` camera beside the stat panel; HD's zoom narrows the lens by up to 30 degrees and
+would run the craft into the panel, and the pan has nothing to move. The turn adds to the
+authored `<Mode3D>` rotation (`picker_stage::draw_preview`), about X and Y as HD's does.
+Known consequence, not fixed: HD refits the craft's box as it turns (`ship_preview_fit`);
+Pulse has no fit, so a craft turned side-on is wider than the left half and runs off the
+screen's left edge. Test: `drive_ground_truth::screens::the_right_stick_turns_pulses_ship_select_craft_and_it_returns_to_rest`
+and `ship_model::control::tests::pulses_law_turns_the_craft_and_does_not_zoom_or_pan_it`.
+HD and Omega are unchanged (their laws have a non-zero `zoom_scale`).
+
 ### The row a fresh profile opens on (2026-11-23)
 
 A profile that has never picked a team opens Team Selection on the list's **first row** on both PSP titles, which is
