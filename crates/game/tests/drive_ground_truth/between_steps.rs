@@ -3,7 +3,7 @@
 //! (`docs/rendering/between-ticks.md`, "The front end"). Each test reads the picture that
 //! moves while a step is held; with the blend dropped the shots of one step are identical.
 
-use super::{drive, pulse};
+use super::{drive, drive_with, pulse};
 
 /// The shots a script wrote, decoded.
 fn shots(dir: &std::path::Path, names: &[&str]) -> Vec<oag_texture::replacer::Image> {
@@ -55,11 +55,13 @@ fn a_page_change_moves_between_the_60_hz_steps() {
     }
 }
 
-/// Pixels of `a` and `b` that differ within `band`, `[left, top, right, bottom]` of the picture.
+/// Pixels of `a` and `b` whose summed levels differ by more than `over` within `band`,
+/// `[left, top, right, bottom]` of the picture.
 fn differing_in(
     a: &oag_texture::replacer::Image,
     b: &oag_texture::replacer::Image,
     band: [u32; 4],
+    over: u32,
 ) -> usize {
     let mut count = 0;
     for y in band[1]..band[3] {
@@ -68,7 +70,7 @@ fn differing_in(
             if (0..3)
                 .map(|c| a.rgba[at + c].abs_diff(b.rgba[at + c]) as u32)
                 .sum::<u32>()
-                > 30
+                > over
             {
                 count += 1;
             }
@@ -102,10 +104,50 @@ fn the_footer_ticker_scrolls_between_the_60_hz_steps() {
     // The ticker's strip of the 1440 by 816 picture.
     let band = [240, 715, 1380, 745];
     for pair in frames.windows(2) {
-        let moved = differing_in(&pair[0], &pair[1], band);
+        let moved = differing_in(&pair[0], &pair[1], band, 30);
         assert!(
             moved > 50,
             "the ticker text moves inside a step: {moved} pixels"
+        );
+    }
+}
+
+/// Wipeout Pure's picture beside the rows fades in over half a second as the selection moves:
+/// three shots inside one step of the fade each differ, by levels too small to pass a larger
+/// threshold, in the picture's half of the screen.
+#[test]
+#[ignore = "needs pure-psp-eu.chd under data/images and a GPU adapter"]
+fn the_pure_chains_picture_fades_between_the_60_hz_steps() {
+    let Some(image) = oag_testdata::image("pure-psp-eu.chd") else {
+        return;
+    };
+    let dir = oag_testdata::scratch::dir("drive-between-pure-art");
+    let shot = |name: &str| dir.join(format!("{name}.png")).display().to_string();
+    let script = format!(
+        "boot; select campaign; press cross; ticks 60; press up; press cross; ticks 60; \
+         press down; frames 0.25; ticks 8; screenshot {}; screenshot {}; screenshot {}",
+        shot("a"),
+        shot("b"),
+        shot("c")
+    );
+    let none = oag_testdata::scratch::dir("drive-between-pure-art-mods");
+    let mods = none.to_string_lossy().into_owned();
+    let run = drive_with(
+        &image,
+        "between-pure-art",
+        &script,
+        None,
+        &[("OAG_MODS", &mods)],
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let frames = shots(&dir, &["a", "b", "c"]);
+    // The picture's half of the 1440 by 816 screen.
+    let art = [700, 150, 1440, 640];
+    for pair in frames.windows(2) {
+        let moved = differing_in(&pair[0], &pair[1], art, 2);
+        assert!(
+            moved > 1000,
+            "the picture fades inside a step: {moved} pixels"
         );
     }
 }

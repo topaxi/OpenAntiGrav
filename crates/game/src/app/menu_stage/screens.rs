@@ -47,7 +47,7 @@ impl MenuStage {
         if let Some(sheet) = open.art_mut().take_sheet() {
             self.renderer.set_sprites(&gpu.device, &gpu.queue, sheet);
         }
-        let art = open.art().draws();
+        let art = open.art().draws((1.0 - self.draw_alpha) * self.step_dt);
         let mut layers = oag_ui_screens::pure_chain::draw_list(
             open.choice(),
             &self.skin,
