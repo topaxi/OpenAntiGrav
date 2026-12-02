@@ -61,6 +61,10 @@ pub struct StartBoost {
     pub normal_mul: f32,
     /// The multiplier for [`Grade::Perfect`].
     pub boost_mul: f32,
+    /// Whether the grader runs. `false` in a mode whose race update never calls it (Zone): the
+    /// grade stays [`Grade::Normal`], so the window opens at `normalMul` for every craft
+    /// whatever its thrust does, and no perfect start is ever seen.
+    pub graded: bool,
 }
 
 impl StartBoost {
@@ -180,7 +184,7 @@ pub fn advance(
 
     // The grader runs on racing frames only: the release frame is the countdown handler's, which
     // zeroes the clock and does not read the edge.
-    if edge && launch.ticks > 0 {
+    if edge && launch.ticks > 0 && p.graded {
         let clock = (launch.ticks - 1) as f32 * dt;
         if let Some(grade) = grade_at(clock, p) {
             launch.grade = grade;

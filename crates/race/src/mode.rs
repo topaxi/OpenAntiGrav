@@ -196,6 +196,16 @@ impl Mode {
         matches!(self, Self::Zone | Self::Detonator)
     }
 
+    /// Whether the launch grader runs in this mode: a first thrust inside the perfect window is
+    /// graded, plays the perfect-start cue and plume and pays the `Boost start` award.
+    /// `false` in Zone and Detonator: their race managers call the shared racing update with its
+    /// grade flag cleared, so a craft's first thrust is never graded and only the base
+    /// multiplier opens (`docs/gameplay/race-modes.md`, "Zone and the launch grade").
+    #[must_use]
+    pub const fn grades_launch(self) -> bool {
+        !matches!(self, Self::Zone | Self::Detonator)
+    }
+
     /// The Detonator stage after `laps_completed` laps: one per completed lap from
     /// [`Self::DETONATOR_FIRST_STAGE`], held at [`Self::DETONATOR_END_STAGE`].
     #[must_use]
