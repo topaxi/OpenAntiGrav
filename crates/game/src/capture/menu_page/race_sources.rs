@@ -265,10 +265,22 @@ mod tests {
     /// other mode the row is not there at all (not greyed).
     #[test]
     fn the_rules_row_stands_under_the_mode_in_an_eliminator_and_nowhere_else() {
-        let rows = |mode| setting_rows(&pulse_page_in(mode)).iter().map(ToString::to_string).collect::<Vec<_>>();
+        let rows = |mode| {
+            setting_rows(&pulse_page_in(mode))
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+        };
         let eliminator = rows(oag_race::Mode::Eliminator);
-        let at = eliminator.iter().position(|row| row == "race.mode").unwrap();
-        assert_eq!(eliminator[at + 1], "race.eliminator_rules", "{eliminator:?}");
+        let at = eliminator
+            .iter()
+            .position(|row| row == "race.mode")
+            .unwrap();
+        assert_eq!(
+            eliminator[at + 1],
+            "race.eliminator_rules",
+            "{eliminator:?}"
+        );
         for mode in oag_race::Mode::ALL {
             if mode != oag_race::Mode::Eliminator {
                 assert!(

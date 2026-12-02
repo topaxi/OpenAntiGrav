@@ -201,7 +201,10 @@ mod tests {
         let EliminatorRule::Score(rule) = fury.rule else {
             panic!("FURY is won on points");
         };
-        assert_eq!((rule.damage, rule.kill, rule.lap, rule.death), (0.1, 20.0, 5.0, 5.0));
+        assert_eq!(
+            (rule.damage, rule.kill, rule.lap, rule.death),
+            (0.1, 20.0, 5.0, 5.0)
+        );
         assert_eq!(rule.target, ScoreTarget::Fixed(200));
         assert_eq!(fury.flip, Some(FlipRule::FURY));
         assert!(!fury.wrong_way_kill);

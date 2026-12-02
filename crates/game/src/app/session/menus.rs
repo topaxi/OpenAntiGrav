@@ -536,7 +536,9 @@ impl Session {
         let Some(shell) = &self.shell else { return };
         let choices = crate::rules_row::choices(shell.title, mode);
         if let Some(stage) = self.stack.menus_mut() {
-            stage.menu.supply(menu::ValueSource::EliminatorRules, &choices);
+            stage
+                .menu
+                .supply(menu::ValueSource::EliminatorRules, &choices);
         }
     }
 

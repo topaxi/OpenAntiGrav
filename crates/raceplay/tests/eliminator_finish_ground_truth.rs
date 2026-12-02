@@ -263,7 +263,11 @@ mod rule_sets {
         let readout = fury.readout();
         assert!(readout.score_rows, "FURY's Eliminator is won on points");
         assert_eq!(readout.kill_target, 200, "HD's Racebox minimum");
-        assert_eq!(with - without, STRIP_PIECES, "the strip reaches the draw list");
+        assert_eq!(
+            with - without,
+            STRIP_PIECES,
+            "the strip reaches the draw list"
+        );
 
         fury.tick(&press(Button::Flip));
         assert!(

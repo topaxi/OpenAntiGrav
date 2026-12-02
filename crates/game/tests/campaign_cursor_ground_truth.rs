@@ -1342,7 +1342,11 @@ bronze = 10
         states
             .iter()
             .rev()
-            .find_map(|state| state.get("race").filter(|race| race["mode"] == "eliminator"))
+            .find_map(|state| {
+                state
+                    .get("race")
+                    .filter(|race| race["mode"] == "eliminator")
+            })
             .unwrap_or_else(|| panic!("{name}: an Eliminator started"))
             .clone()
     };
