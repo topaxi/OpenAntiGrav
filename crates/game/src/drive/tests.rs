@@ -57,6 +57,16 @@ fn a_script_parses_every_step_with_its_line() {
 }
 
 #[test]
+fn a_wait_is_milliseconds_of_wall_time_and_prints_back() {
+    let script = Script::parse("wait 2000\nticks 5").unwrap();
+    assert!(matches!(script.steps[0].1, Step::Wait(2000)));
+    assert_eq!(script.steps[0].1.to_string(), "wait 2000");
+    for text in ["wait", "wait soon", "wait 1 2"] {
+        assert!(Script::parse(text).is_err(), "{text:?}");
+    }
+}
+
+#[test]
 fn a_bad_script_names_its_line_and_the_fault() {
     for (text, fragment) in [
         ("press cross\nfly away", "line 2"),

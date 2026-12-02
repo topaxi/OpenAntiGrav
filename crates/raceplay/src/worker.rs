@@ -88,18 +88,35 @@ impl LoadWorker {
         sink: Option<TextureSink>,
         plan_ahead: bool,
     ) -> Self {
+        Self::spawn_ahead(options, label, sink, plan_ahead, None)
+    }
+
+    /// [`Self::spawn`] for a launch whose circuit was read while the player chose a ship
+    /// ([`crate::Prefetch`]): the load's reads of those names are answered from what it holds,
+    /// when the race is the one it was read for, and the prefetch is dropped with the load.
+    #[must_use]
+    pub fn spawn_ahead(
+        options: Options,
+        label: Option<String>,
+        sink: Option<TextureSink>,
+        plan_ahead: bool,
+        prefetch: Option<crate::Prefetch>,
+    ) -> Self {
         // No sink on the web: the load runs on a worker there, and wgpu's web
         // types stay on the page's thread (docs/tools/web.md, "Threads").
         #[cfg(target_arch = "wasm32")]
         return {
-            drop(sink);
+            drop((sink, prefetch));
             Self::spawn_with(label, plan_ahead, move || super::load(&options))
         };
         #[cfg(not(target_arch = "wasm32"))]
         Self::spawn_with(
             label,
             plan_ahead,
-            sinking(sink, move || super::load(&options)),
+            sinking(sink, move || {
+                let _attached = prefetch.as_ref().map(crate::Prefetch::attach);
+                super::load(&options)
+            }),
         )
     }
 

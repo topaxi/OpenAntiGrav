@@ -461,6 +461,16 @@ impl EntryRead {
         }
     }
 
+    /// A read the read-ahead store answered, which the disc never saw.
+    pub(crate) fn ahead(self, archive: &str, name: &str, bytes: usize) {
+        if self.on() {
+            log::trace!(
+                "load read: {} {name}: {bytes} B, read ahead",
+                file_name(archive)
+            );
+        }
+    }
+
     /// A read that went to `archive`: the disc source's share of it and the rest, which is
     /// decoding. A source read on a CHD includes the CHD's own hunk decode. `memoised` says
     /// whether the archives keep a memo at all.

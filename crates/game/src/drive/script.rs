@@ -240,6 +240,9 @@ pub enum Step {
     Draw,
     /// Let this many ticks pass.
     Ticks(u32),
+    /// Let this many milliseconds of wall time pass, a frame at a time at the pace a waiting
+    /// step draws: a player's dwell on a screen, which a tick count cannot be.
+    Wait(u32),
     /// Each frame from here is this fraction of a tick.
     Frames(f64),
     /// Write the next frame to this PNG.
@@ -333,6 +336,7 @@ impl std::fmt::Display for Step {
             Self::ClickHint(press) => write!(f, "click hint {press:?}"),
             Self::Draw => f.write_str("draw"),
             Self::Ticks(n) => write!(f, "ticks {n}"),
+            Self::Wait(ms) => write!(f, "wait {ms}"),
             Self::Frames(fraction) => write!(f, "frames {fraction}"),
             Self::Screenshot(path) => write!(f, "screenshot {}", path.display()),
             Self::Drop(path) => write!(f, "drop {}", path.display()),
@@ -610,6 +614,13 @@ impl Script {
             "ticks" => match words.as_slice() {
                 [n] => Step::Ticks(n.parse().map_err(|_| format!("{n:?} is not a number"))?),
                 _ => return Err("ticks takes one number".into()),
+            },
+            "wait" => match words.as_slice() {
+                [ms] => Step::Wait(
+                    ms.parse()
+                        .map_err(|_| format!("{ms:?} is not a number of milliseconds"))?,
+                ),
+                _ => return Err("wait takes one number of milliseconds".into()),
             },
             "frames" => match words.as_slice() {
                 [fraction] => {

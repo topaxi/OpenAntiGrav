@@ -34,6 +34,7 @@ pub mod dlc;
 pub mod layers;
 pub mod load_trace;
 pub mod psarc;
+pub mod read_ahead;
 pub mod read_memo;
 pub mod record;
 pub mod source;

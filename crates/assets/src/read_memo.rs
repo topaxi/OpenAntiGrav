@@ -33,6 +33,10 @@ pub const BUDGET: usize = 64 << 20;
 pub struct ReadMemo {
     entries: HashMap<String, Vec<u8>>,
     bytes: usize,
+    /// Entries a read-ahead store handed over that the memo's own caps would not keep: held for
+    /// the load's repeat reads, answered as a miss and left out of [`Self::summary`], so a load
+    /// reports the same whether or not a prefetch finished first.
+    ahead: HashMap<String, Vec<u8>>,
     /// Reads answered from the memo.
     pub hits: usize,
     /// Reads that went to an archive.
@@ -45,10 +49,19 @@ impl ReadMemo {
         let found = self.entries.get(name).cloned();
         if found.is_some() {
             self.hits += 1;
-        } else {
-            self.misses += 1;
+            return found;
         }
-        found
+        self.misses += 1;
+        self.ahead.get(name).cloned()
+    }
+
+    /// What [`Self::keep`] does for a read the disc would have made, and for an entry too large
+    /// for it, a copy held apart up to [`crate::read_ahead::KEEP_ENTRY`] (see [`Self::ahead`]).
+    pub fn keep_taken(&mut self, name: &str, blob: &[u8]) {
+        self.keep(name, blob);
+        if blob.len() > MAX_ENTRY && blob.len() <= crate::read_ahead::KEEP_ENTRY {
+            self.ahead.insert(name.to_string(), blob.to_vec());
+        }
     }
 
     /// Keeps `blob` as `name`'s bytes, if it fits.
@@ -91,6 +104,29 @@ mod tests {
         memo.keep("big", &vec![0; MAX_ENTRY + 1]);
         assert_eq!(memo.get("big"), None);
         assert_eq!((memo.hits, memo.misses), (1, 2));
+    }
+
+    #[test]
+    fn a_taken_entry_over_the_cap_is_answered_again_but_reported_as_a_disc_read_would_be() {
+        let mut memo = ReadMemo::default();
+        let big = vec![7; MAX_ENTRY + 1];
+        assert_eq!(memo.get("big"), None);
+        let before = memo.summary();
+        memo.keep_taken("big", &big);
+        memo.keep_taken("small", b"abc");
+        memo.keep_taken("huge", &vec![0; crate::read_ahead::KEEP_ENTRY + 1]);
+        assert_eq!(memo.get("big").as_deref(), Some(&big[..]));
+        assert_eq!(memo.get("huge"), None);
+        // The repeat read counts as a miss, as it did against the disc, and the summary line
+        // names only what the memo's own cap kept: the small entry, counted as a disc read's.
+        assert_eq!((memo.hits, memo.misses), (0, 3));
+        assert_ne!(memo.summary(), before);
+        assert!(
+            memo.summary().contains("1 entries, 0 KiB kept"),
+            "{}",
+            memo.summary()
+        );
+        assert_eq!(memo.get("small").as_deref(), Some(&b"abc"[..]));
     }
 
     #[test]

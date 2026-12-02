@@ -27,6 +27,7 @@ mod mod_fallback_switch;
 mod mod_list;
 mod music;
 mod pure_lists;
+mod read_ahead;
 mod screens;
 mod split_ship;
 mod tournament;
