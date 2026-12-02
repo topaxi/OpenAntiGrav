@@ -206,6 +206,8 @@ const FAR_BARS: &[&str] = &[
     engine_effects::BOMB_RAYS_EFFECT,
     engine_effects::ROCKET_FLARE_EFFECT,
     engine_effects::TRACK_BLAST_EFFECT,
+    engine_effects::DAMAGE_MODERATE_EFFECT,
+    engine_effects::DAMAGE_CRITICAL_EFFECT,
 ];
 
 /// The effects whose class-7 particles draw as the capped bar: the collision spark's `bits`, which
@@ -294,6 +296,7 @@ const SPRITES: &[&str] = &[
     engine_effects::DEBRIS_FIRE_EFFECT,
     engine_effects::DAMAGE_MILD_EFFECT,
     engine_effects::DAMAGE_MODERATE_EFFECT,
+    engine_effects::DAMAGE_CRITICAL_EFFECT,
     engine_effects::MODESTO_STEAM_EFFECT,
 ];
 
