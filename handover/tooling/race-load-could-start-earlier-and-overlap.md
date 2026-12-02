@@ -104,7 +104,7 @@ inflate.
 Ordered by expected win per unit of work. None is measured.
 
 **E1. Read the circuit's bytes before LAUNCH: landed for the circuit's own entries** (`oag_raceplay::Prefetch`,
-[load-time.md](../../docs/architecture/load-time.md) "Eighth round"). Track Select's confirm starts a
+[load-time.md](../../docs/architecture/load-time.md) "Tenth round"). Track Select's confirm starts a
 `race-prefetch` thread on a disc image of its own that reads the circuit's `.vex`, a 2048 circuit's
 collision container, HD's probes and sky into a `ReadAhead` store; the launch hands it to the load, whose
 `Archives` takes them instead of reading the disc. A flag stops the reader when the load starts and when the

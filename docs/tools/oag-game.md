@@ -216,7 +216,7 @@ leaves its switch off. Both are restart-safe arguments (`restartable_args`). The
 `oag_raceplay::Options` is `no_effects`, and on `oag_sound::Audio` `set_soundtrack`.
 
 `OAG_NO_READ_AHEAD=1` stops the menus reading the confirmed circuit's bytes while Ship Select is up
-([load time](../architecture/load-time.md), "Eighth round"), for a run that measures the difference
+([load time](../architecture/load-time.md), "Tenth round"), for a run that measures the difference
 or compares what a race loads with and without it.
 
 A drive counts ticks, but a step that waits (`until`, `select` on a row not there yet, a page
