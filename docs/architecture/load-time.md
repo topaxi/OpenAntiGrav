@@ -1067,6 +1067,46 @@ totals, same build and machine: Pulse PS2 1,017 ms, Pure 765 ms, HD Fury 2,293 m
 headless path the phases are contiguous, so that share is a property of the
 method there, and the menu path's 99.6 % is the measured one.
 
+#### The ship's reads: a negative result (2026-12-02)
+
+**Question** (maintainer): at Track Select, prefetch the ships Ship Select and the race will want,
+the preselected team first. Measured and dropped: a byte read-ahead of the ships cannot pay.
+
+**Ship Select's open is already free.** `session::opening_reads` reads the screen's first picture
+on a worker while the menus run (`Ship opens on a read that has landed`, Pulse PSP and HD Fury;
+a debug line timing a preview from request to landing printed 0.0 ms). A team step is bounded by
+the frame, not the read: the preview worker's read was 2.6 to 3.8 ms on PSP and 19 to 28 ms on
+HD (three runs, load 15 to 22), and the picture landed one frame later (17 ms PSP, 67 ms HD
+headless).
+
+**The preview and the race read different entries.** HD's preview reads
+`Data\Ships\Feisar\ship.rcsmodel` (the base livery), the race `Feisar_c1\Ship.rcsmodel`; a taken
+read-ahead entry leaves the store, so a preview taking from it could cost the race its entry. They
+share no decode on either title. The preview reads each team's `ship.vex` and `ship.rcsmodel`
+twice (the front end's handle keeps no memo), about 2.5 ms of an HD step.
+
+**The race's ship reads split into bytes and decode.** HD's `livery and grid` is 130 to 160 ms on
+`race-load` (214 reads, 38 MiB inflated). What a byte store reaches is the source and inflate: the
+eight hull `Ship.rcsmodel` files are 6.2 MiB inflated, 0.2 ms source and 1.5 ms inflate each, and
+the Ships-path reads in the stage sum to about 3 ms source and 19 ms inflate. The other ~140 ms is
+RCS and GTF decode after `read_name`, which no byte store touches (the Tenth round's finding for
+the circuit holds for the ship). On PSP `livery and grid` is 10 ms (5 ms in the source) and the
+hull `.vex` files are read in `assemble sim setup` (7.7 ms, `muzzle::per_slot`). So the ceiling is
+about 22 ms of a 1.8 s HD load and about 8 ms of 0.7 s on PSP; only a decoded-asset prefetch could
+reach the rest, and a decoded cache was declined for the cross-load store.
+
+**A prototype, dropped.** It read the grid's hulls (the player's team first, then the field, by the
+race's own `hull_entry_name`) after the circuit's entries, under the store's cap. Twelve interleaved
+pairs, 1.5 s dwell, medians: PSP `assemble sim setup` 7.7 to 0.2 ms, `livery and grid` 9.9 to 9.3 ms;
+HD `livery and grid` 129.5 to 115.8 ms; `race load (menus)` wall PSP 739 to 712 ms and HD 1,612 to
+1,614 ms, inside spreads of 40 to 250 ms. The work moved to the prefetch thread (about +160 M user
+instructions); state hashes and the frame after 60 ticks were identical. Per-thread instruction
+counts do not resolve it either (`race-load` varied 7.5 to 8.0 G on one binary). Not kept: 1 % of
+wall for a second reader.
+
+**Reproducing.** `RUST_LOG=warn,oag=debug,oag_assets=trace` on the Tenth round's drive line; the
+`load stage: livery and grid` line and the `load read:` lines of the race-load thread give the split.
+
 ### Watching a load on the overlay
 
 With `graphics.perf_overlay = dev` the bottom-left corner lists what is loading now: one row
