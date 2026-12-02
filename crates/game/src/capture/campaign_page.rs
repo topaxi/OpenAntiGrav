@@ -147,6 +147,7 @@ impl FlyerShot {
             (viewport, target_size, space),
             Some((&self.flyers, &self.shows)),
             None,
+            false,
         );
     }
 }

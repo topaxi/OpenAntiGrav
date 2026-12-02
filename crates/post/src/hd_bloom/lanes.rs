@@ -62,6 +62,8 @@ pub(super) struct Lane {
     /// Whether the adaptation still holds its zero-initialised value, so the next frame
     /// jumps to its own luminance instead of lerping toward it from black.
     pub fresh: Cell<bool>,
+    /// Whether the last run took the jump, for [`Chain::run_again`] to take it again.
+    pub jumped: Cell<bool>,
 }
 
 impl Lane {
@@ -175,6 +177,7 @@ impl Lane {
             encode,
             current: Cell::new(current),
             fresh: Cell::new(fresh),
+            jumped: Cell::new(false),
         }
     }
 

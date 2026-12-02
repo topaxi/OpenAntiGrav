@@ -245,6 +245,9 @@ pub struct Dev {
     /// says, so a script counts ticks rather than milliseconds and a slow machine cannot change
     /// what it does. A window never sets it.
     pub lockstep: bool,
+    /// `--drive-frame`: each lockstep frame is this fraction of a tick instead of one, so a
+    /// frame lands between two steps and a drive can read what a faster display draws there.
+    pub lockstep_fraction: Option<f64>,
     /// Set by `--drive` for a frame it spends waiting on something (`until`, a page
     /// transition): the menus' backdrop does not advance on it, so its picture at a script's
     /// shot depends on the ticks the script counted and not on how many a slow machine spent

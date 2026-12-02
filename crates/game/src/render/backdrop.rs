@@ -157,6 +157,9 @@ struct Targets {
     size: (u32, u32),
     field: Target,
     finished: Target,
+    /// `finished` as the passes before the page's models left it, which a redraw of the models
+    /// starts from.
+    base: Target,
     accumulation: [Target; 2],
     half: [Target; 2],
     /// By `last`: `(field, accumulation[last])`.
@@ -574,14 +577,11 @@ impl FuryBackdrop {
             return;
         };
         self.drawn = Some(frame.clock);
-        let models = layer.is_some() && self.model_settings.is_some();
-        if models != self.on_model_settings {
-            self.on_model_settings = models;
-            self.chain.set_settings(match self.model_settings {
-                Some(settings) if models => settings,
-                _ => self.settings,
-            });
-        }
+        use_model_settings(
+            (&mut self.chain, &mut self.on_model_settings),
+            (self.settings, self.model_settings),
+            layer.is_some(),
+        );
         queue.write_buffer(
             &self.point_uniforms,
             0,
@@ -689,6 +689,15 @@ impl FuryBackdrop {
             pass.set_pipeline(&self.scanline_pipeline);
             pass.draw(0..3, 0..1);
         }
+        encoder.copy_texture_to_texture(
+            targets.finished.texture.as_image_copy(),
+            targets.base.texture.as_image_copy(),
+            wgpu::Extent3d {
+                width: size.0,
+                height: size.1,
+                depth_or_array_layers: 1,
+            },
+        );
         if let Some(layer) = layer {
             layer(SceneLayer {
                 device,
@@ -707,6 +716,55 @@ impl FuryBackdrop {
         self.chain
             .run(queue, encoder, &targets.field.write, (0.0, 0.0), size, None);
         self.last = next;
+    }
+
+    /// The page's models drawn again over the backdrop [`Self::prepare`] left for `frame`, for a
+    /// display faster than the frame rate: the clouds, the feedback and the adaptation are the
+    /// frame's own and are not stepped again, only the models move. `false`, with nothing
+    /// drawn, where there is no such frame to draw over.
+    pub fn redraw_models(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: &Frame,
+        viewport: (u32, u32),
+        layer: DrawSceneLayer<'_>,
+    ) -> bool {
+        let size = (viewport.0.max(1), viewport.1.max(1));
+        let held = self.targets.as_ref().is_some_and(|t| t.size == size)
+            && self.drawn == Some(frame.clock)
+            && self.on_model_settings
+            && self.model_settings.is_some();
+        if !held {
+            return false;
+        }
+        let targets = self.targets.as_ref().expect("checked above");
+        encoder.copy_texture_to_texture(
+            targets.base.texture.as_image_copy(),
+            targets.finished.texture.as_image_copy(),
+            wgpu::Extent3d {
+                width: size.0,
+                height: size.1,
+                depth_or_array_layers: 1,
+            },
+        );
+        layer(SceneLayer {
+            device,
+            queue,
+            encoder,
+            view: &targets.finished.write,
+            size,
+        });
+        {
+            let mut pass = full_pass(encoder, "fury present", self.chain.scene_view(), true);
+            pass.set_pipeline(&self.present_pipeline);
+            pass.set_bind_group(0, &targets.present, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        self.chain
+            .run_again(queue, encoder, &targets.field.write, (0.0, 0.0), size, None);
+        true
     }
 
     /// The finished picture onto the page, inside the page's own pass.
@@ -757,6 +815,7 @@ impl FuryBackdrop {
         let half_size = ((size.0 / 2).max(1), (size.1 / 2).max(1));
         let field = target("fury field", size);
         let finished = target("fury finished field", size);
+        let base = target("fury finished base", size);
         let accumulation = [
             target("fury accumulation", size),
             target("fury accumulation", size),
@@ -811,6 +870,7 @@ impl FuryBackdrop {
             size,
             field,
             finished,
+            base,
             accumulation,
             half,
             blend,
@@ -821,6 +881,23 @@ impl FuryBackdrop {
             present,
             page,
         }
+    }
+}
+
+/// Puts the chain under the block a screen with models loads (`settings.1`) while `models`,
+/// and the front end's own otherwise.
+fn use_model_settings(
+    (chain, on): (&mut hd_bloom::Chain, &mut bool),
+    settings: (hd_bloom::Params, Option<hd_bloom::Params>),
+    models: bool,
+) {
+    let models = models && settings.1.is_some();
+    if models != *on {
+        *on = models;
+        chain.set_settings(match settings.1 {
+            Some(settings) if models => settings,
+            _ => settings.0,
+        });
     }
 }
 
@@ -1036,16 +1113,24 @@ impl super::Renderer {
     /// The Fury backdrop's passes for `frame`, ahead of the page's own pass, with
     /// `layer` drawn into its finished field. The page's pass then finds the frame
     /// already prepared and composites it where the list puts the backdrop.
+    ///
+    /// A frame already drawn is not stepped again: `again` draws its models once more over it
+    /// ([`FuryBackdrop::redraw_models`]), for a page whose models moved since.
     pub fn prepare_fury_scene(
         &mut self,
         (device, queue, encoder): (&wgpu::Device, &wgpu::Queue, &mut wgpu::CommandEncoder),
         frame: &Frame,
         viewport: (u32, u32),
         layer: DrawSceneLayer<'_>,
+        again: bool,
     ) {
-        if let Some(fury) = &mut self.fury {
-            fury.prepare(device, queue, encoder, frame, viewport, Some(layer));
+        let Some(fury) = &mut self.fury else {
+            return;
+        };
+        if again && fury.redraw_models(device, queue, encoder, frame, viewport, &mut *layer) {
+            return;
         }
+        fury.prepare(device, queue, encoder, frame, viewport, Some(layer));
     }
 
     /// Puts the HD-style backdrop's scene on the GPU; from then on a

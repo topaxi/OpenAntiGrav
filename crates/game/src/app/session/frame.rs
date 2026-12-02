@@ -344,7 +344,10 @@ impl Session {
         }
         // `--drive` steps exactly one tick a frame, so a script counts ticks, not milliseconds.
         let nanos = if self.dev.lockstep {
-            self.clock.rate().dt_nanos()
+            let tick = self.clock.rate().dt_nanos();
+            self.dev
+                .lockstep_fraction
+                .map_or(tick, |fraction| (tick as f64 * fraction) as u64)
         } else {
             u64::try_from(elapsed.as_nanos()).unwrap_or(u64::MAX)
         };
