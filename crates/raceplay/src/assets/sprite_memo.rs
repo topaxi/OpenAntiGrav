@@ -3,7 +3,7 @@
 //! Several effects name one picture (HD Fury's `plasmarings_1024x1024.gtf` is four effects'
 //! and `explosion_fijets_8x8.gtf` three), and each is over the read memo's per-entry cap, so
 //! without this every effect inflates and decodes it again (`docs/architecture/load-time.md`,
-//! "Tenth round"). The key is the archive entry the sprite is read from; one scope is one
+//! "Eleventh round"). The key is the archive entry the sprite is read from; one scope is one
 //! load's one archive set. A sprite that did not decode is remembered too, so an absent
 //! entry is looked up once.
 //!
