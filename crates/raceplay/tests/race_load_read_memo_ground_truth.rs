@@ -66,7 +66,10 @@ fn a_second_race_load_reads_what_the_first_decoded_from_the_kept_entries() {
     };
     let first = load();
     let kept = oag_assets::kept_reads::stats();
-    assert!(kept.entries > 0, "the first load leaves what it decoded: {kept:?}");
+    assert!(
+        kept.entries > 0,
+        "the first load leaves what it decoded: {kept:?}"
+    );
     let second = load();
     let after = oag_assets::kept_reads::stats();
     println!("{after:?}");
@@ -74,5 +77,8 @@ fn a_second_race_load_reads_what_the_first_decoded_from_the_kept_entries() {
         after.hit_bytes - kept.hit_bytes >= kept.held_bytes as u64 / 2,
         "the second load reads most of it from the store: {after:?} after {kept:?}"
     );
-    assert_eq!(first.report, second.report, "the same race, reported the same");
+    assert_eq!(
+        first.report, second.report,
+        "the same race, reported the same"
+    );
 }
