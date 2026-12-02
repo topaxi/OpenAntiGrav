@@ -421,6 +421,12 @@ pub struct Effects {
     /// matched capture, never by extension to the title. An effect in both this list and
     /// [`Self::far_bars`] draws the far bar.
     pub pool_bars: &'static [&'static str],
+    /// Effects whose emitters' own class-7 particles are drawn as the capped bar
+    /// (`oag_fx::psys::streak::StreakDraw::Capped`: a head cap, a body and a tail cap, the
+    /// sprite's rows `0` to `0.5`, `0.5`, `0.5` to `1`) on a source that is not Pulse on the PSP.
+    /// An effect not listed keeps the procedural profile for every class-7 streak; wiring one is a
+    /// decision made per effect against a matched capture, never by extension to the title.
+    pub capped_bars: &'static [&'static str],
     /// Effects whose sprite templates (`oag_fx::psys::Effect::add_templates`) play on a source
     /// that is not Pulse on the PSP. An effect not listed keeps its templates muted; wiring one is a
     /// decision made per effect against a matched capture, never by extension to the title.
@@ -567,6 +573,7 @@ impl Effects {
         extents: &[],
         far_bars: &[],
         pool_bars: &[],
+        capped_bars: &[],
         templates: &[],
         turbulence: &[],
         colour_walk: ColourWalk::Forward,

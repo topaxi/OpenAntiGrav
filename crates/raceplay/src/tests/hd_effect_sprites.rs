@@ -328,6 +328,7 @@ fn hd_2048_and_omega_list_the_trail_hit_burst_for_the_far_bar_draw_and_hd_its_pl
     assert_eq!(
         oag_hd::TITLE.effects.far_bars,
         [
+            n::COLLISION_SPARK_EFFECT,
             n::DETONATOR_CANNON_SPARKS_EFFECT,
             n::TRAIL_HITSHIP_EFFECT,
             n::TRAIL_HITSHIP_RED_EFFECT,
@@ -472,6 +473,71 @@ fn the_trail_hit_burst_loads_as_far_bars_when_listed_and_procedural_when_not() {
             .emitters
             .iter()
             .all(|e| e.streak == StreakDraw::Procedural && e.sprite.is_none())
+    );
+}
+
+/// `WO_SHIP_COLL_SPARK_DAMAGE`'s streaks: `WO_SHIP_COLL_SPARK` and `_TRAIL` are class 6 (aspect
+/// 3.0 and 1.0), `bits` class 7. Listed, the class-6 pair loads as HD's bar and `bits` as the
+/// capped bar, each with its sprite, where unlisted every streak is the procedural profile, which
+/// samples no sprite, and the burst reads as a white blob (`ps3-hdfury-eu/ship-collision-fx.md`, "The spark's
+/// look against ours").
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn the_collision_spark_streaks_load_as_sprite_bars_where_the_title_lists_them() {
+    use oag_fx::psys::streak::StreakDraw;
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let mut archives = oag_hd::open(&image.display().to_string()).expect("HD opens");
+    let title: &Title = oag_hd::TITLE;
+    let dir = title.race.effect_dir_for("track");
+    let name = oag_title::engine_effects::COLLISION_SPARK_EFFECT;
+    let mut load = |effects: &oag_title::Effects| {
+        crate::assets::listed_particle_effect(
+            &mut archives,
+            dir,
+            effects,
+            name,
+            false,
+            title.effects.colour_walk,
+            title.effects,
+        )
+        .expect("the effect loads")
+        .0
+    };
+    let streaks = |effect: &oag_fx::psys::Effect| -> Vec<(String, StreakDraw, bool)> {
+        effect
+            .emitters
+            .iter()
+            .filter(|e| e.render != oag_fx::psys::Render::Billboard)
+            .map(|e| (e.name.clone(), e.streak, e.sprite.is_some()))
+            .collect()
+    };
+    let listed = streaks(&load(title.effects));
+    assert_eq!(
+        listed,
+        [
+            (
+                "WO_SHIP_COLL_SPARK".to_string(),
+                StreakDraw::FarBar { aspect: 3.0 },
+                true
+            ),
+            ("bits".to_string(), StreakDraw::Capped, true),
+            (
+                "WO_SHIP_COLL_SPARK_TRAIL".to_string(),
+                StreakDraw::FarBar { aspect: 1.0 },
+                true
+            ),
+        ]
+    );
+    let mut bare = *title.effects;
+    bare.far_bars = &[];
+    bare.capped_bars = &[];
+    assert!(
+        streaks(&load(&bare))
+            .iter()
+            .all(|(_, draw, _)| *draw == StreakDraw::Procedural),
+        "without the lists the streaks are the procedural profile, which samples no sprite"
     );
 }
 
@@ -657,4 +723,64 @@ fn check_hds_flipbooks_walk(race: &crate::Race, craft: &oag_fx::psys::Effect) {
         root.frame_range.map(|range| (range.spawn, range.hold)),
         Some(((0, 10), (31, 31)))
     );
+}
+
+/// HD, 2048 and Omega ship `WO_SHIP_COLL_SPARK_DAMAGE` with the same draw classes: the smoke
+/// puffs a camera-facing quad (render mode 2), the bright spark class 6 (mode 5, aspect 3.0), `bits`
+/// class 7 (mode 6) and, on HD and 2048 only, the `_TRAIL` embers class 6 (aspect 1.0). HD lists the effect for the bar draws; 2048 and Omega
+/// do not (checked, applies, not wired: neither has had a frame of its spark paired).
+#[test]
+#[ignore = "needs the HD disc image and the unpacked 2048 and Omega packages in data/"]
+fn hd_2048_and_omega_ship_the_collision_spark_with_the_same_draw_classes() {
+    let name = oag_title::engine_effects::COLLISION_SPARK_EFFECT;
+    let sources = [
+        (
+            "HD",
+            oag_testdata::exact("data/images/hdfury-ps3-eu-dec.iso"),
+            oag_hd::TITLE,
+        ),
+        (
+            "2048",
+            oag_testdata::exact("data/extracted/vita/PCSF00007"),
+            oag_2048::TITLE,
+        ),
+        (
+            "Omega",
+            oag_testdata::exact("data/extracted/ps4"),
+            oag_omega::TITLE,
+        ),
+    ];
+    for (label, source, title) in sources {
+        let Some(source) = source else {
+            continue;
+        };
+        let source = source.display().to_string();
+        let mut archives = match label {
+            "HD" => oag_hd::open(&source),
+            "2048" => oag_2048::open(&source),
+            _ => oag_omega::open(&source),
+        }
+        .expect("the source opens");
+        let dir = title.race.effect_dir_for("track");
+        let path = oag_fx::psys::effect_path_in(dir, name);
+        let blob = archives
+            .read_name(&path)
+            .unwrap_or_else(|why| panic!("{label}: {path}: {why}"));
+        let system = oag_pob::ParticleSystem::parse(&blob).expect("parses");
+        let emitters = system.emitters(&blob).expect("walks");
+        let modes: Vec<(String, u32, f32)> = emitters
+            .iter()
+            .map(|e| (e.name.clone(), e.render_mode, e.aspect))
+            .collect();
+        let mut want = vec![
+            ("WO_SHIP_COLL_SPARK_DAMAGE".to_string(), 2, 1.0),
+            ("WO_SHIP_COLL_SPARK".to_string(), 5, 3.0),
+            ("bits".to_string(), 6, 1.0),
+        ];
+        // Omega's file has no `_TRAIL` ember emitter.
+        if label != "Omega" {
+            want.push(("WO_SHIP_COLL_SPARK_TRAIL".to_string(), 5, 1.0));
+        }
+        assert_eq!(modes, want, "{label}");
+    }
 }

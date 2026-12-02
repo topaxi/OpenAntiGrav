@@ -70,6 +70,7 @@ fn absorb_burst(title: &Title, load: Load) -> Option<oag_fx::psys::Effect> {
             templates: true,
             flipbooks: false,
             size_ramps: false,
+            capped: false,
         }),
     }
     .expect("the burst loads");
