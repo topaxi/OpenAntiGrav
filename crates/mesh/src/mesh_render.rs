@@ -270,6 +270,11 @@ pub enum Depth {
     /// A second pass over geometry already drawn - the absorb hull overlay,
     /// `crate::hull_overlay`: test `LessEqual` so a coplanar redraw passes,
     /// write nothing. The original tests `EQUAL`; this is the chosen stand-in.
+    ///
+    /// **An overlay draws every list through [`Built::blend_pipeline`] and nothing else**
+    /// (the hull overlays, the hull and track shine, the caustic pass), so [`build_with`]
+    /// builds that pair alone and every other pipeline of the `Built` holds its two-sided
+    /// half: drawing one with [`Built::pipeline`] or a stamp would draw it blended.
     Overlay,
 }
 
@@ -385,6 +390,9 @@ pub fn build_with(
         Depth::Sky => (false, wgpu::CompareFunction::LessEqual),
         Depth::Overlay => (false, wgpu::CompareFunction::LessEqual),
     };
+    // An overlay draws every list through the blended pair alone ([`Depth::Overlay`]), so
+    // that pair is all it builds; every other pipeline holds it.
+    let overlay = depth == Depth::Overlay;
 
     // Shared across every drawable an open `pipeline_cache::Scope` covers -
     // `race::Scene::new`'s whole build - rather than parsed fresh per model;
@@ -900,24 +908,6 @@ pub fn build_with(
             .iter()
             .chain(&model.alpha_tested_draws)
             .any(|draw| draw.culled);
-    let SolidSet {
-        pipeline,
-        prepass,
-        alpha_test_pipeline,
-        cutout_pipelines,
-    } = solid_set(primitive, false);
-    crate::not_exiting()?;
-    let culling = wgpu::PrimitiveState {
-        cull_mode: Some(wgpu::Face::Back),
-        ..primitive
-    };
-    let culled = per_draw_cull.then(|| solid_set(culling, false));
-    crate::not_exiting()?;
-    let unwritten = (velocity == Velocity::Gated).then(|| Unwritten {
-        base: solid_set(primitive, true),
-        culled: per_draw_cull.then(|| solid_set(culling, true)),
-    });
-    crate::not_exiting()?;
 
     // Third pipeline for `Model::transparent_draws` (list B): same shader
     // module, bind group layouts and vertex layout, blended instead of
@@ -1057,7 +1047,11 @@ pub fn build_with(
             .chain(&model.alpha_tested_draws)
             .chain(&model.transparent_draws),
     );
-    let main_reach = reach::Blended::of(in_set(false), &transparent_keys);
+    let main_reach = if overlay {
+        reach::Blended::default()
+    } else {
+        reach::Blended::of(in_set(false), &transparent_keys)
+    };
     let blend_pipeline = main_reach.alpha_over.union(every_list).pair(
         |cull| {
             make_pipeline(
@@ -1076,7 +1070,41 @@ pub fn build_with(
     // not a draw picks it.
     let blend_stand_in = || blend_pipeline[0].clone();
     crate::not_exiting()?;
-    let additive_pipeline = main_reach.additive.union(every_list).pair(
+    let SolidSet {
+        pipeline,
+        prepass,
+        alpha_test_pipeline,
+        cutout_pipelines,
+    } = if overlay {
+        SolidSet {
+            pipeline: blend_stand_in(),
+            prepass: None,
+            alpha_test_pipeline: blend_stand_in(),
+            cutout_pipelines: cutout::pipelines(&model.alpha_tested_draws, |_, _| {
+                blend_stand_in()
+            }),
+        }
+    } else {
+        solid_set(primitive, false)
+    };
+    crate::not_exiting()?;
+    let culling = wgpu::PrimitiveState {
+        cull_mode: Some(wgpu::Face::Back),
+        ..primitive
+    };
+    let culled = (per_draw_cull && !overlay).then(|| solid_set(culling, false));
+    crate::not_exiting()?;
+    let unwritten = (velocity == Velocity::Gated && !overlay).then(|| Unwritten {
+        base: solid_set(primitive, true),
+        culled: per_draw_cull.then(|| solid_set(culling, true)),
+    });
+    crate::not_exiting()?;
+    let additive_reach = if overlay {
+        reach::Twins::default()
+    } else {
+        main_reach.additive.union(every_list)
+    };
+    let additive_pipeline = additive_reach.pair(
         |cull| {
             make_pipeline(
                 if cull {
@@ -1214,7 +1242,7 @@ pub fn build_with(
     };
 
     let stamp_pipeline =
-        (glow.stamps_blended() && !model.transparent_draws.is_empty()).then(|| {
+        (glow.stamps_blended() && !model.transparent_draws.is_empty() && !overlay).then(|| {
             stamp::pipelines(&stamp::Shared {
                 device,
                 shader,
@@ -1230,6 +1258,7 @@ pub fn build_with(
         });
 
     let foliage = (blend_entry == "fs_main_blend"
+        && !overlay
         && model.transparent_draws.iter().any(Foliage::takes_part))
     .then(|| {
         foliage::pipelines(&foliage::Shared {
