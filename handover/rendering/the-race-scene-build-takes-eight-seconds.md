@@ -1,8 +1,8 @@
 ---
-status: blocked-hardware
+status: measure
 titles: [all]
-updated: 2026-09-25
-summary: "Run the Deck command for the race scene build and put its tables on the doc page, then delete this thread"
+updated: 2026-12-02
+summary: "The Deck is measured (load-time.md); open: pipeline cache key omits layouts, warm_up covers Blob and MotionBlur::Off, a menu escape costs 80 ms"
 categories: [rendering, tooling]
 ---
 
@@ -28,13 +28,6 @@ layout are in
   compatible. A change that gives some drawables a different bind group set or
   vertex format must add it to `pipeline_cache::Key` in the same change, or a
   cached pipeline is handed to a drawable it does not fit.
-- **The Steam Deck is unmeasured.** It is where the report came from, and it
-  is the only thing left open on this thread - the desktop build time below
-  is fixed. After `just deploy deck`, from a Desktop Mode terminal:
-  `~/Desktop/OpenAntiGrav-x86_64-portable.AppImage ~/.local/share/oag/images/pulse-psp-eu.chd --no-audio --measure-race-load 2`,
-  and again with `~/.local/share/oag/images/hdfury-ps3-eu-dec.iso`. Record the
-  printed tables on the doc page; delete this thread once they land, the
-  desktop side of it is done.
 - **`RaceStage::warm_up` warms `Shadows::Blob` and `MotionBlur::Off` only.**
   A player on shadow maps or motion blur compiles those pipelines on the first
   frame that uses them. No spike showed at the default settings; measure with
@@ -46,5 +39,7 @@ layout are in
 
 ## Next Steps
 
-1. Run the Deck command above and put its tables on the doc page, then delete
-   this thread - everything else on it is done.
+1. Measure `RaceStage::warm_up` with shadow maps and motion blur on, on the Steam Deck (the Deck's
+   `--measure-race-load 2` is in `docs/architecture/load-time.md`, "On a Steam Deck and a Galaxy
+   S21"): `warm up` is 39 ms there with the defaults it warms, so a first-frame spike from a
+   pipeline it does not warm shows in the probe's race-frame rows.
