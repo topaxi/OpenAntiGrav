@@ -434,13 +434,29 @@ pub fn write(
     flaps: [f32; 2],
     colour: [f32; 3],
 ) {
-    texgen::environment_map(
-        &model.vertices,
+    write_with(
+        model,
         out,
         ship,
-        texgen::ENV_BASIS_0,
-        texgen::ENV_BASIS_1,
+        flaps,
+        colour,
+        [texgen::ENV_BASIS_0, texgen::ENV_BASIS_1],
     );
+}
+
+/// [`write`] under another light pair `basis` (`u` then `v`), which is what a menu's pass takes:
+/// there the pair is the camera's own axes and not the race's fixed one
+/// (`docs/ui/selection-screens.md`, "The craft's glass and gloss").
+pub fn write_with(
+    model: &Model,
+    out: &mut Vec<GpuVertex>,
+    ship: Mat4,
+    flaps: [f32; 2],
+    colour: [f32; 3],
+    basis: [Vec3; 2],
+) {
+    let [light0, light1] = basis;
+    texgen::environment_map(&model.vertices, out, ship, light0, light1);
     let mut moved = Vec::new();
     let mut mapped = Vec::new();
     for (flap, angle) in model.airbrakes.iter().zip(flaps) {
@@ -451,13 +467,7 @@ pub fn write(
         let Some(span) = flap.swung(&model.vertices, angle, &mut moved) else {
             continue;
         };
-        texgen::environment_map(
-            &moved,
-            &mut mapped,
-            ship,
-            texgen::ENV_BASIS_0,
-            texgen::ENV_BASIS_1,
-        );
+        texgen::environment_map(&moved, &mut mapped, ship, light0, light1);
         out[span].copy_from_slice(&mapped);
     }
     if colour != [1.0; 3] {

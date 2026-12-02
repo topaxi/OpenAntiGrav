@@ -32,6 +32,7 @@ use oag_ui_screens::picker::slideshow::Slideshow;
 
 use crate::render::letterbox_in;
 
+pub mod hull_shine;
 pub mod hull_swap;
 pub mod psp2_scene;
 pub mod ship_model;
@@ -774,6 +775,11 @@ pub struct Preview {
     /// over them - see [`Self::set_tint`].
     base_colours: Vec<[f32; 3]>,
     tint: CardTint,
+    /// The hull's extra pass, on a craft that authors one ([`Self::with_hull_shine`]).
+    shine: Option<hull_shine::HullShine>,
+    /// Whether the pass was posed for the draw in hand: only a draw that places the craft with
+    /// a model matrix has the rotation its coordinates need.
+    shine_posed: bool,
 }
 
 impl std::fmt::Debug for Preview {
@@ -886,7 +892,34 @@ impl Preview {
             ramp: None,
             base_colours,
             tint: CardTint::NONE,
+            shine: None,
+            shine_posed: false,
         })
+    }
+
+    /// Gives a craft its extra pass, where its model authors one: the glass and the gloss the
+    /// original's `Team Selection` draws over it ([`hull_shine`]). Built for the format this
+    /// preview was.
+    ///
+    /// # Errors
+    ///
+    /// Propagates pipeline creation.
+    pub fn with_hull_shine(
+        mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
+        anisotropy: Anisotropy,
+    ) -> Result<Self> {
+        self.shine = hull_shine::HullShine::build(
+            device,
+            queue,
+            format,
+            anisotropy,
+            &self.model,
+            &self.uniform_buffer,
+        )?;
+        Ok(self)
     }
 
     /// Multiplies every vertex's colour (alpha untouched) by `tint` over the
@@ -1020,6 +1053,7 @@ impl Preview {
             width / height,
             orbit,
         );
+        self.shine_posed = false;
         self.render(
             device,
             queue,
@@ -1158,6 +1192,10 @@ impl Preview {
         }
 
         write_uniforms_raw(queue, &self.uniform_buffer, view_projection, model_matrix);
+        self.shine_posed = self.shine.is_some();
+        if let Some(shine) = &mut self.shine {
+            shine.write(queue, model_matrix, seconds);
+        }
         if let Some(ramp) = &self.ramp {
             ramp.shade(&mut self.model.vertices, model_matrix);
             self.built.geometry.write_all(queue, &self.model.vertices);
@@ -1266,6 +1304,9 @@ impl Preview {
             self.built.transparent_set(),
             bind,
         );
+        if let (true, Some(shine)) = (self.shine_posed, &self.shine) {
+            shine.draw(&mut pass);
+        }
     }
 }
 

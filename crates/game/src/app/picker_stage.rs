@@ -778,9 +778,7 @@ impl PickerStage {
             return;
         }
         // `Track Creation`'s own `<Mode3D>` camera, when authored.
-        let mode3d_model = self
-            .mode3d_model()
-            .map(|model| crate::preview::placed_mode3d(&model, self.model.kind(), space));
+
         let track_model = self
             .layout
             .hd_track
@@ -797,6 +795,14 @@ impl PickerStage {
         // The screen's own fit of the craft's depth, where the title has one and the
         // selected model's box is known.
         let (craft, framing) = self.drawn_craft();
+        // `Ship Select`'s `<Mode3D>` craft takes the player's turn on top of its authored
+        // rotation, as the widget screens take it on top of theirs.
+        let mode3d_model = self.mode3d_model().map(|model| {
+            let mut placed = crate::preview::placed_mode3d(&model, self.model.kind(), space);
+            placed.rotation[0] += craft.turn[0];
+            placed.rotation[1] += craft.turn[1];
+            placed
+        });
         let ship_fit = self.ship_fit().and_then(|(fit, _)| Some((*fit, framing?)));
         let circuit_law = self
             .previews
@@ -977,6 +983,9 @@ pub(crate) struct PreviewData {
     /// The craft is drawn into the Fury backdrop's scene ([`Previews::fury_scene`]), so it is
     /// built for that layer's format.
     in_scene: bool,
+    /// The craft's model authors an extra pass the title draws on a hull
+    /// ([`Preview::with_hull_shine`]).
+    hull_shine: bool,
 }
 
 /// The disc half of [`build_preview`].
@@ -1082,12 +1091,20 @@ pub(crate) fn read_preview(
         }
         None => None,
     };
+    let hull_shine = matches!(source, PreviewSource::Ship { .. })
+        && previews.title.is_some_and(|title| {
+            title
+                .looks
+                .menu_hull_shine
+                .applies(archives.layout.platform)
+        });
     Ok(PreviewData {
         name,
         model,
         ramp,
         light,
         in_scene,
+        hull_shine,
     })
 }
 
@@ -1103,6 +1120,7 @@ pub(crate) fn finish_preview(
         ramp,
         light,
         in_scene,
+        hull_shine,
     } = data;
     let format = if in_scene {
         crate::render::SCENE_LAYER_FORMAT
@@ -1111,13 +1129,18 @@ pub(crate) fn finish_preview(
     };
     let preview = pipelines
         .build(|| {
-            Preview::new(
+            let preview = Preview::new(
                 target.device,
                 target.queue,
                 format,
                 target.anisotropy,
                 model,
-            )
+            )?;
+            if hull_shine {
+                preview.with_hull_shine(target.device, target.queue, format, target.anisotropy)
+            } else {
+                Ok(preview)
+            }
         })
         .with_context(|| format!("building the preview for {name}"))?;
     let preview = match light {

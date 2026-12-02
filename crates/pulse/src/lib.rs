@@ -319,6 +319,31 @@ pub const NOW_PLAYING: oag_title::now_playing::NowPlaying = oag_title::now_playi
     origin: oag_title::effects::Origin::Measured,
 };
 
+/// The right stick's turn of the craft on `Ship Select`: HD's law
+/// (`docs/ghidra/functions/ps3-hdfury-eu/team-selection-model.md`, "The player's own turn, pan
+/// and zoom") with its turn, ease, wrap and return to rest; Pulse's own screen has no such
+/// control (`docs/ui/selection-screens.md`, "The player's turn of the craft"), so this is
+/// **ours, mirrored from the closest relative**, on PSP and PS2 alike. The zoom and the pan are
+/// left out (`zoom_scale` zero): the craft sits in the left half of a fixed camera beside the
+/// stat panel, so a zoom that narrows the lens would run it into the panel, and the pan has
+/// nothing to move.
+pub const SHIP_CONTROL: oag_title::ShipControl = oag_title::ShipControl {
+    deadzone: 0.2,
+    turn_rate: 1.0 / 30.0,
+    turn_ease: 0.125,
+    wrap: 3.1459,
+    zoom_scale: 0.0,
+    zoom_ease: 0.0,
+    zoom_active: 0.1,
+    fov_per_zoom: 0.0,
+    pan_scale: [0.0, 0.0],
+    pan_ease: 0.0,
+    push_decay: 0.875,
+    push_scale: 0.0,
+    idle_frames: 181,
+    idle_step: 0.05,
+};
+
 /// Pulse's front end: the layout its `Skin.xml` authors and the boot chain a
 /// cold boot was measured to walk.
 ///
@@ -417,7 +442,7 @@ pub const FRONT_END: &oag_title::FrontEnd = &oag_title::FrontEnd {
     ship_preview_hull: None,
     ship_preview_pose: None,
     ship_preview_fit: None,
-    ship_control: None,
+    ship_control: Some(SHIP_CONTROL),
     circuit_models: &[],
     circuit_turntable: None,
     circuit_fly_by: None,
