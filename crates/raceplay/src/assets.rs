@@ -130,6 +130,7 @@ pub(super) fn listed_particle_effect(
             templates: effects.templates.contains(&name),
             flipbooks: owner.flipbooks.is_some(),
             size_ramps: owner.size_ramps.is_some(),
+            capped: effects.capped_bars.contains(&name),
         },
     )?;
     if effects.turbulence.contains(&name) {

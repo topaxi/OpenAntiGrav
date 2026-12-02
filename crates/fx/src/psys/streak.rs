@@ -90,7 +90,7 @@ impl Effect {
     /// class-6 draw law"; or the pool bar Pulse's and Pure's PSP executables build,
     /// [`StreakDraw::Bar`], [`KeptBar::Mean`], Pure's `FUN_088746c8` reading
     /// `ParticleSystem_DrawPoolBars`'s strip law,
-    /// `docs/ghidra/functions/psp-pure-usa/particle-bars.md`), and the sprite templates play when
+    /// `docs/ghidra/functions/psp-pure-usa/particle-bars.md`), the class-7 capped bar when [`Kept::capped`] is set, and the sprite templates play when
     /// [`Kept::templates`] is set. Per effect, for the ones a title lists
     /// (`oag_title::Effects::{far_bars, pool_bars, templates}`): each law was read on a named
     /// effect alone. [`Kept::flipbooks`] is the title's rather than an effect's
@@ -107,6 +107,7 @@ impl Effect {
             spec.streak = match (spec.streak, kept.bar) {
                 (StreakDraw::Bar { aspect }, KeptBar::Far) => StreakDraw::FarBar { aspect },
                 (StreakDraw::Bar { aspect }, KeptBar::Mean) => StreakDraw::Bar { aspect },
+                (StreakDraw::Capped, _) if kept.capped => StreakDraw::Capped,
                 _ => StreakDraw::Procedural,
             };
             if kept.flipbooks {
@@ -138,6 +139,9 @@ pub struct Kept {
     pub flipbooks: bool,
     /// The size multiplier ramped over the emitter's run: `oag_title::Effects::size_ramps`.
     pub size_ramps: bool,
+    /// The class-7 capped bar ([`StreakDraw::Capped`]), where an effect's own emitters author
+    /// it: `oag_title::Effects::capped_bars`.
+    pub capped: bool,
 }
 
 impl Kept {
@@ -147,6 +151,7 @@ impl Kept {
         templates: false,
         flipbooks: false,
         size_ramps: false,
+        capped: false,
     };
 
     /// Only the class-6 bar `bar` names.
@@ -157,6 +162,7 @@ impl Kept {
             templates: false,
             flipbooks: false,
             size_ramps: false,
+            capped: false,
         }
     }
 }

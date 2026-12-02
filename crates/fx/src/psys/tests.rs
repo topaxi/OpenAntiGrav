@@ -646,6 +646,7 @@ fn only_the_kept_templates_reset_keeps_templates_emitting_and_rolling() {
         size_ramps: false,
         bar: streak::KeptBar::No,
         templates: true,
+        capped: false,
     });
     assert_eq!(kept.emitters[1].per_emission, (3, 3));
     assert!(kept.emitters[1].rotation.is_some());
