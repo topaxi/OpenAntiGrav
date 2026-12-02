@@ -1,15 +1,14 @@
 //! A `.gtf` picture decoded once for every build of one load that reads it through the same
 //! source, on any thread.
 //!
-//! [`super::skin`] keeps a memo per model build, and on HD a circuit's textures are asked for by
-//! several builds: the track model, then each pad class of the speed and weapon pads on their own
-//! thread, which name the same floor, pit and pad textures. Each build read and decoded them again:
-//! on Vineta K 165 MB of the 378 MB a launch inflates is a second inflate of an entry already
-//! inflated (`docs/architecture/load-time.md`, "Ninth round"). The textures are just over the
-//! read memo's per-entry cap, so it keeps none of them.
+//! [`super::skin`], `pad_ne` and `hull_normal` keep a memo per model build, and on HD a circuit's
+//! textures are asked for by several builds: the track model, then each pad class of the speed and
+//! weapon pads on their own thread, which name the same floor, pit and pad textures. Without this
+//! memo each build reads and decodes them again (`docs/architecture/load-time.md`, "Ninth
+//! round"); the textures are just over the read memo's per-entry cap, so it keeps none of them.
 //!
-//! **Open it only around builds whose `textures` read the same source.** The key is the path
-//! alone, so a reader that rewrites paths (a livery folder) must not share one.
+//! **Open it only around builds whose `textures` read the same source.** The key names the path,
+//! not the bytes, so a reader that rewrites paths (a livery folder) must not share one.
 //!
 //! **Uploaded and CPU textures are kept apart**: the key also carries whether a texture sink was
 //! open when the picture decoded, because a picture decoded under a sink holds a view and no

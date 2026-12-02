@@ -44,6 +44,12 @@ pub fn current() -> Option<(wgpu::Device, wgpu::Queue)> {
     None
 }
 
+/// Always `false`: there is no scope.
+#[must_use]
+pub fn is_open() -> bool {
+    false
+}
+
 /// Runs `f`: there is no scope to set aside.
 pub fn without_scope<T>(f: impl FnOnce() -> T) -> T {
     f()

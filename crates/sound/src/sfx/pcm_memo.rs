@@ -1,8 +1,8 @@
 //! A waveform decoded once per bank load, whatever number of cues bind it.
 //!
 //! HD's banks bind one waveform from many cues: the four `~ABRes` loops are reached 42 times
-//! each through the cue records, layer timelines and crossfade tables a race walks, and on Vineta
-//! K 90 MB of waveform data decoded to PCM for 14 MB of distinct waveforms
+//! each through the cue records, layer timelines and crossfade tables a race walks, and a decode
+//! per cue turns 14 MB of distinct waveforms into 90 MB of decoding on Vineta K
 //! (`docs/architecture/load-time.md`, "Ninth round"). [`scoped`] opens one memo for a load and
 //! [`super::banks::decode_waveform`] answers from it; every cue that binds a waveform then shares
 //! one `Arc` of its samples.
