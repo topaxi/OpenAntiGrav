@@ -543,3 +543,100 @@ same draw classes (modes 2, 5 aspect 3.0, 6; 2048 also the `_TRAIL` embers, Omeg
 **RPCS3**: build 0.0.44-20683 (the binary dated 2026-12-02) refused the `hd-race-talons-venom-pack` state (the others were not tried)
 (`No savestate file found or savestate not compatible`); a cold walk (`emu-hd-race-walk.sh <lane> 8 0 0`,
 262 s) replaces a restore. The attach needs `OAG_RPCS3_GDB` unset (`emu-env.sh`'s `env.sh` sets it).
+
+## What stretches the orange streak: not the particle code (2026-12-02, `spark-trail`)
+
+The open item above ("The orange streak's length at speed") asked where `Psys_UpdateParticles`
+gives a class-6 particle its two ends and what the craft's carried velocity (instance `+0x160`)
+does for an emitter with `+0x4d0 = 0`. Both are answered statically, and **nothing in the
+particle code stretches either orange emitter with the craft's speed**. Read headless
+(`analyzeHeadless -readOnly`, `/hdfury/EBOOT-ps3-hdfury-eu.elf`) and the SPU job with
+`scripts/ps3-spu-disasm.py 0x0080a000 0x1b80`.
+
+**The records** (parsed by `oag_pob`, `DATA02`'s `/data/psys/wo_ship_coll_spark_damage.pob`):
+
+| Emitter | Flags | Shape | Speed (ticks) | Life | Per tick | Aspect `+0x4c8` | `+0x4d0` | Roll channel | Children |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `WO_SHIP_COLL_SPARK` | `0x82000011` | 1 (line, extent 0) | 0 +- 0.002 | 2 | 3 | 3.0 | 0 | 0 | none |
+| `bits` | `0x80000201` | 1 | 0.06 +- 0.071 | 10 +- 10 | 10 | 1.0 | 0.3 | 0 | none |
+| `WO_SHIP_COLL_SPARK_TRAIL` | `0x84000211` | 3 | 0 +- 0.098 | 29 +- 2 | 1 | 1.0 | 0 | 0 | none |
+
+**The two ends** (confidence 84, static, the PPU update and the SPU job agree instruction for
+instruction):
+
+- `Psys_InitParticle` (`0x00289890`) sets the position `+0x20`, the streak's other end `+0x30`
+  and `+0x40` to the spawn point; for a world-space emitter (record `+0x20 & 2` clear, both orange
+  emitters) the streak end is taken through the instance matrix with the position
+  (`lbz +0xc1d` at `0x00289988`, the `vmaddfp` chain to `0x00289e68`).
+- The per-instance prologues (`0x00281060`, `0x00286698`, `0x00288d98`) store
+  `(record +0x20 >> 25) & 1` to the render state's `+0xc1e`; `Psys_BuildUpdateContext`
+  (`0x00281ec0`) writes `ctx+0x8 = (+0xc1d != 0) && (+0xc1e == 0)`.
+- `Psys_UpdateParticles` (`0x0028cc10`): `ctx+0x8` set copies the position into `+0x30` before
+  the step (`0x0028cd64`..`0x0028cd78`), then `position += velocity * ctx+0x10`
+  (`0x0028cdd0`..`0x0028cde8`). The SPU job: `0xad4`..`0xaf4` the same copy, `0xf50` the branch
+  that skips it, `0xb3c` the step.
+- So **`WO_SHIP_COLL_SPARK` (bit 25 set) keeps its spawn point as the far end** and
+  **`_TRAIL` (bit 25 clear) drags it to last tick's position**. This is
+  `pob::flags::STREAK_FROM_SPAWN` (`0x200_0000`), already wired as `Render::Streak { from_spawn }`.
+- Either way the streak is the particle's own travel: `WO_SHIP_COLL_SPARK` moves at most
+  `0.002` a tick for two ticks, so it is a zero-length bar of `2 * aspect * size` by `2 * size`.
+
+**The carried velocity is read once, and multiplied by `+0x4d0`** (confidence 85): particle
+velocity `+= instance +0x160 * record +0x4d0` (`lfs f0,0x4d0(r10)` at `0x002899f4`, `vmaddfp` at
+`0x00289a10`); the second read, `0x0028a330`..`0x0028a354`, gives a child system `+0x160` = the
+parent particle's velocity times the child's `+0x4d0` (no emitter here has a child). A scan for
+the displacement `0x160` over `0x0027c000`..`0x002d0000` finds no other reader in the particle
+code: the rest are the instance constructors (`0x002818a8`, `0x00281ab0`, cleared),
+`0x00283b40` (writes it down the instance tree) and stack slots. With `+0x4d0 = 0` both orange
+emitters ignore the craft's speed; `bits`' 0.3 is the only carry, which matches its 7.8-unit
+streaks. Ours scales the carry by `child_velocity_inherit` the same way (`psys::carried`).
+
+**Other places a stretch could hide, each read and empty:**
+
+- The spawn functions' sub-frame spread (`0x00292ad8`'s two paths, `0x00293170`..`0x002931c0`
+  and `0x002931c8`..`0x00293214`): when `*(TOC+0x5714)` is set, the `i`-th of `n` particles
+  is moved by `instance +0xd0 * i / n`, **both** `+0x20` and `+0x30` by the same vector.
+- The roll step (`ctx+0x6b0`, `0x0028d0xx`; SPU `0xd34`..`0xd60`, `0x1018`, `0x1080`) writes
+  word 0 of `+0x30`, which on a class-6 particle is the far end's `x`; both orange emitters
+  author a constant roll of `0`.
+- `0x00281cb8` (the trigger's "start") only ORs the instance flags down its child chain.
+- `Psys_DrawInstance` (`0x002c9248`) hands the job the plain view matrix for a world-space
+  emitter (`record +0x20 & 2` clear), so both ends go through the same matrix.
+
+**The film agrees at the first frame.** Splitting the ring's orange-texture quads by draw (both
+emitters bind `0ba75780`): `wallfilm2` frame 4 (the HUD reads 165 km/h at frame 10) has one draw of four quads at depth
+`-5.7`, long/short `2.99` to `3.01`: exactly `aspect 3`, zero length. The later frames' longer
+quads (`|B - A|` 0.2 to 1.2 at frames 7 and 10 of that film; up to 4 units at 550 km/h, always
+at depth `-1.3` to `-3`) are near the lens, where the farther-depth rule (`engine-trail.md`, "The
+class-6 draw law") scales the nearer end out. What moves those ends apart is **not read**: the
+particle code above cannot. The live read that settles it: on RPCS3, at one scrape frame,
+dump the instance's particle pool (instance `+0x80`, `0xd0` bytes a particle, `+0x20` and
+`+0x30` as world points) beside the ring, and compare each particle's world `B - A` with the
+craft's travel since its spawn.
+
+**What the player sees as the long red trail is not the spark.** The original's frame at
+501 km/h (`wallfilm6` frame 6, the frame whose box gave saturation `0.49`) shows a wide red band
+with a white core leaving the engine nozzle and zigzagging along the craft's path through the
+scrape, fanned by the motion blur, and separately two or three short yellow streaks near the
+lens. The band starts at the nozzle and follows the path the craft took: the engine trail
+ribbon (`engine-trail.md`), not a particle. Confidence 55 (one frame, read by eye; the ring's
+ribbon draw was not isolated).
+
+**The post chain does not desaturate the spark** (confidence 80). `OAG_DEBUG_HD_GLOW_OFF`
+(`oag_raceplay`'s `scene::hd_chain`) draws HD's chain with `Glow::Suppressed` (the exposure still
+runs). Ours at the previous lane's scrape (`--force-wall-slide 60:0`), bright pixels
+(V >= 0.75) in the box `(730, 430, 120, 80)` of the 1440 x 816 frame:
+
+| Tick | Glow drawn: n, hue, saturation | Glow off: n, hue, saturation |
+| --- | --- | --- |
+| 68 | 919, 38.3, 0.097 | 764, 43.0, 0.135 |
+| 70 | 512, 48.4, 0.087 | 487, 49.8, 0.088 |
+| 72 | 123, 54.6, 0.095 | 121, 54.5, 0.092 |
+
+So the gap to `0.49` is the picture, not the glow: ours' box holds the far, pale bars of a
+109 km/h scrape, the original's a near-lens streak at 501 km/h. A speed-matched pair stays open.
+
+**2048 and Omega:** the same emitters ship with the same draw classes
+(`hd_2048_and_omega_ship_the_collision_spark_with_the_same_draw_classes`); this reading is of HD's
+particle code only. **Not checkable here** for the stretch: there is no stretch law to port, and
+Omega's particle update twin was not read for the `+0x30` rule.
