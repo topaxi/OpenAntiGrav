@@ -245,7 +245,8 @@ was built and reverted: the overlay is drawn only while `thrust_gated` (tick < 2
 which would put 3.0 s on the first undrawn tick and drop `GO` altogether. What
 blocks it is when the original stops drawing the widget after the release:
 `Hud_UpdateCountdownFade` (`0x0881f624`)'s visibility clear, unread. Unmeasured
-on the widget itself (75).
+on the widget itself (75). The overlay's clock is drawn between ticks since 2026-12-02
+(`Race::clock_seconds`, `docs/rendering/between-ticks.md`, "The race-start clocks"); its axis is unchanged.
 
 ## The free Turbo: granted on the line crossing, not on the release
 
