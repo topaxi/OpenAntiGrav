@@ -5,7 +5,7 @@
 
 use super::super::super::*;
 use super::super::Scene;
-use oag_render::ripple::{Ripple, Wave};
+use oag_render::ripple::Ripple;
 
 impl Scene {
     /// Hands each model the road spans a Quake ripples through it - see
@@ -37,15 +37,10 @@ impl Scene {
         pads_ready: &mut Vec<bool>,
         recoloured: &mut Vec<oag_mesh::mesh::GpuVertex>,
     ) {
-        // The simulation's own wave, drawn - `Race::advance_quake` retires it
+        // The simulation's own wave, drawn between ticks - `Race::advance_quake` retires it
         // at five seconds, which is also where the bump's envelope reaches
         // nothing, so the road is flat again by the tick it goes.
-        let wave = race
-            .core
-            .sim
-            .world
-            .quake
-            .map(|wave| Wave::at(wave.progress, wave.direction, wave.age));
+        let wave = race.view.ripple_wave(&race.core);
         for drawable in [
             Some(&self.track),
             self.pads.as_ref(),
