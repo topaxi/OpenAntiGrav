@@ -446,30 +446,43 @@ impl EntryRead {
         }
     }
 
+    /// Whether this read will be logged, so a caller looks up the archive's name only then.
+    pub(crate) fn on(&self) -> bool {
+        self.at.is_some()
+    }
+
     /// A read the memo answered.
-    pub(crate) fn hit(self, name: &str, bytes: usize) {
-        if self.at.is_some() {
-            log::trace!("load read: {name} {bytes} B, memo hit");
+    pub(crate) fn hit(self, archive: &str, name: &str, bytes: usize) {
+        if self.on() {
+            log::trace!(
+                "load read: {} {name}: {bytes} B, memo hit",
+                file_name(archive)
+            );
         }
     }
 
     /// A read that went to `archive`: the disc source's share of it and the rest, which is
-    /// decoding. A source read on a CHD includes the CHD's own hunk decode.
-    pub(crate) fn done(self, archive: &str, name: &str, bytes: usize) {
-        note_inflated(bytes as u64);
+    /// decoding. A source read on a CHD includes the CHD's own hunk decode. `memoised` says
+    /// whether the archives keep a memo at all.
+    pub(crate) fn done(self, archive: &str, name: &str, bytes: usize, memoised: bool) {
         let Some((at, before)) = self.at else {
             return;
         };
         let read = reads().since(before);
         let total = at.elapsed();
-        let archive = archive.rsplit(['/', '\\']).next().unwrap_or(archive);
         log::trace!(
-            "load read: {archive} {name}: {} B stored, {bytes} B inflated, source {} ms, decode {} ms, memo miss",
+            "load read: {} {name}: {} B stored, {bytes} B inflated, source {} ms, decode {} ms, {}",
+            file_name(archive),
             read.stored,
             ms(read.io),
             ms(total.saturating_sub(read.io)),
+            if memoised { "memo miss" } else { "no memo" },
         );
     }
+}
+
+fn file_name(archive: &str) -> &str {
+    archive.rsplit(['/', '\\']).next().unwrap_or(archive)
 }
 
 #[cfg(test)]
