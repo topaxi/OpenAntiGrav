@@ -931,7 +931,7 @@ impl RaceStage {
             // wherever on the track the race was paused.**
             let start_line = (!scene.draws_gantry()
                 && oag_race::RaceState::thrust_gated(self.race.core.sim.world.tick))
-            .then_some(self.race.core.sim.world.tick as f32 / 60.0);
+            .then(|| self.race.clock_seconds());
             // The start's is one picture over the whole screen; a resume's is
             // one per view of a split, each centred as it would be alone
             // (chosen: a split's seam is no place for a digit). **In a multi-window
@@ -961,7 +961,7 @@ impl RaceStage {
             // the HUD's safe area puts it. One view only: a split screen has no Detonator.
             if let Some(medals) = &mut self.medals {
                 let medal = self.race.detonator_medal();
-                let seconds = self.race.core.sim.world.tick as f32 / 60.0;
+                let seconds = self.race.clock_seconds();
                 medals.draw(
                     gpu.device(),
                     gpu.queue(),
