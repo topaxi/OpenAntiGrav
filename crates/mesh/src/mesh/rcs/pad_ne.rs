@@ -109,9 +109,14 @@ pub(super) fn pad_ne(
         let texture = decoded
             .entry(path.clone())
             .or_insert_with(|| {
-                textures(&format!("/{path}"))
-                    .and_then(|bytes| decode_texture(&path, &bytes))
-                    .map(Arc::new)
+                super::shared_pictures::picture(
+                    super::shared_pictures::Decode::Texture,
+                    &path,
+                    || {
+                        textures(&format!("/{path}"))
+                            .and_then(|bytes| decode_texture(&path, &bytes))
+                    },
+                )
             })
             .clone();
         let (Some(colour), Some(texture)) = (colour, texture) else {

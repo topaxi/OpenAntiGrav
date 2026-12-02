@@ -64,10 +64,15 @@ pub(super) fn skin(
         cache
             .entry(path.to_string())
             .or_insert_with(|| {
-                textures(path)
-                    .as_deref()
-                    .and_then(|blob| decode_texture(path, blob))
-                    .map(Arc::new)
+                super::shared_pictures::picture(
+                    super::shared_pictures::Decode::Texture,
+                    path,
+                    || {
+                        textures(path)
+                            .as_deref()
+                            .and_then(|blob| decode_texture(path, blob))
+                    },
+                )
             })
             .clone()
     };
