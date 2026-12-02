@@ -44,9 +44,9 @@ impl Session {
         {
             // The worker creates pipelines on this device, so it is a GPU worker until it ends
             // (`oag_thread::gpu_workers`).
-            let guard = oag_thread::gpu_workers::Guard::enter("foliage-build");
+            let guard = oag_thread::gpu_workers::Guard::enter("foliage");
             self.foliage_builds
-                .push(oag_thread::Task::spawn("foliage-build", move || {
+                .push(oag_thread::Task::spawn("foliage", move || {
                     guard.hold_to_thread_end();
                     let _watch = oag_assets::load_trace::watch();
                     oag_assets::load_trace::phase("foliage pipelines");
