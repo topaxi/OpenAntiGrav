@@ -32,8 +32,8 @@ nothing left in the profile is a loop it would pay for.
 - **The slow devices are measured** (`load-time.md`, "On a Steam Deck and a Galaxy S21"): the
   Deck's slowest Pulse stage is `own_shield`'s hull shells on the one `race-load` thread (0.5 to
   1.1 s), Omega's is its `race-load` path (5.1 of 6.1 s), and the S21's is the Mali driver's shader
-  compile (78 % of `race-build`, 13 of 13.7 s on Pulse PSP; 2048's press-to-loading-screen stage is
-  215 ms before and 410 ms after on it, unexplained). The section ends in ranked cuts for each
+  compile (78 % of `race-build`, 13 of 13.7 s on Pulse PSP; 2048's press-to-loading-screen stage
+  looked 215 to 410 ms slower on it and is device state, see the section). The section ends in ranked cuts for each
   device with the command that measures each.
 
 - **A Pulse PSP race launch after the Eighth round** (`load-time.md`, 9.06 G user

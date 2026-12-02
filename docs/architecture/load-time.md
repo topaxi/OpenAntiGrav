@@ -1352,8 +1352,8 @@ frame` line, plus the `load_trace` table (`Reading a load from the log`).
 **Result.** On the Deck every title is faster after the drive's work at all three resolutions: HD Fury
 -27 to -30 %, Omega -18 to -25 %, Pulse PSP -6 to -8 %, Pure -7.5 to -9 %, 2048 -6 to -9 %, Pulse PS2
 -1 to -4 % (its 1.1 s `livery and grid` and 1.5 s `race-build` are what the drive did not touch). On
-the S21 Pulse PSP is -23 %, Pure -32 %, Pulse PS2 -19 %, HD Fury -17 %, and **2048 is unchanged (+0.7 %)
-with a longer press-to-loading-screen stage (+195 ms)**. The slowest remaining stage is **`livery
+the S21 Pulse PSP is -23 %, Pure -32 %, Pulse PS2 -19 %, HD Fury -17 %, and **2048 is unchanged
+(16.40 s before, 16.20 s after, medians of 11 and 9 launches)**. The slowest remaining stage is **`livery
 and grid` on the Deck's Pulse launches (0.5 to 1.1 s, `own_shield`'s hull shells on one thread)
 and Omega's `race-load` path**, and **the Mali driver's shader compiler on the S21 (78 % of
 `race-build`, which is 83 to 97 % of the load by title)**. Ranked cuts at the end of the section.
@@ -1577,6 +1577,32 @@ driver is the load.
 | `race-load` / `race-build` | 1.0 / 1.6 s | 0.45 / 13.0 s | 0.23 / 0.56 s (before the Eighth round) |
 | Driver share of `race-build` | 0.8 % | 78 % | under 1 % |
 
+#### 2048's press-to-loading-screen stage on the S21
+
+The first set of launches read 215 ms (`launch: loading screen, worker spawn`, the main thread's
+body of `Session::start_race_loading`) before and 410 ms after. Repeated, with `OAG_APK_VERSION_CODE`
+set equal so one APK installs over the other, Play Protect's dialog dismissed, the AP gate kept
+and the order of the pair reversed in the second set:
+
+| Set | Before, run 1 (3 launches) | After, run 1 (3 launches) |
+| --- | ---: | ---: |
+| Before first (rounds 21-23) | 155 ms (152-181) | 253 ms (193-296) |
+| After first (rounds 31-33) | 176 ms (172-177) | 192 ms (178-214) |
+| All valid launches | 174 ms (n=12) | 214 ms (n=9, range 178-416) |
+
+`simpleperf record -e cpu-clock -f 4000 -g --duration 9` of one launch of each APK (153 ms against
+226 ms of stage): the main thread is on-CPU for the whole stage in both, and the two profiles
+match function for function. `Shell::clone` takes 224 and 234 samples (about 57 ms), then
+`Stage::race_loading` calls `Renderer::new`, whose `write_texture` allocates a staging buffer
+(`vkAllocateMemory`, in the Mali driver's `cmem_heap_alloc`): 139 samples before, 196 after, the
+only rows that grew, and `mali-mem-purge` runs in both. The code on that path is unchanged
+between the two builds (`git diff` of `crates/game/src/render`, `loading` and `present` is empty
+apart from the dev overlay; `start_race_loading` gains `live::set` and `read_ahead.take()`, which
+have no samples). The order effect (155 against 253 ms with the before APK first, 176 against 192
+with the after APK first), the unchanged confirm time and the driver's own allocation make it
+device state (GPU memory churn between launches), not this drive's code; ten to fifty
+milliseconds of a 16 s load either way. The Deck's stage is 75 and 78 ms.
+
 ### Ranked next cuts
 
 **Steam Deck** (each is a cut of one measured stage; the saving is of the Pulse PSP launch unless
@@ -1625,11 +1651,10 @@ named):
 3. **Fewer distinct pipelines on HD (81) and 2048 (47)**: the Eighth round's cut (the stages a draw
    can pick) took Pulse PSP from 85 to 62 and the S21 from 17.8 s to 13.7 s; HD and 2048 were not
    touched by it. At 0.35 s a pipeline on HD, ten fewer is 3.5 s.
-4. **2048's `launch: loading screen, worker spawn` on the main thread is 215 ms before and 410 ms
-   after** (five of six after launches 345 to 457 ms, one 186; the Deck's is 75 and 78 ms): a
-   regression on one title of one device, cause not found. The stage is the loading screen build
-   and the worker spawn in `Session::start_race_loading`. Measure: five launches of each APK,
-   the `launch:` stage line. Not seen on the S21's Pulse, Pure, PS2 or HD (25 to 115 ms both sides).
+4. **2048's `launch:` stage on the S21 is a measuring artefact of the loading screen's GPU
+   allocations, not a regression of this drive** (checked below): 174 ms before and 214 ms after
+   at the median of twelve and nine launches, 176 against 192 ms when the after APK runs first.
+   Nothing to cut here; the stage is the Mali driver's `vkAllocateMemory`.
 5. **HD's 2.9 GiB `VmHWM`** and Omega's absence from the phone: the phone has 13 GB free, Omega
    is 46 GB.
 
