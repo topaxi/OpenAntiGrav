@@ -45,7 +45,7 @@ pub(super) fn per_slot(
 }
 
 /// The hull entry `slot`'s livery is built from.
-pub(super) fn hull_entry(
+fn hull_entry(
     title: &oag_title::Title,
     team: &str,
     slot: usize,

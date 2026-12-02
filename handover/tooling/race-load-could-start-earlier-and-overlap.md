@@ -118,7 +118,7 @@ one is a miss. Measured with a 2 s dwell: **Pulse PSP confirm to first frame 931
 - **The model container beside the track file** (HD 19 MiB, Omega 31 MiB) is read by the prefetch since
   the process pins glibc's mmap threshold (`docs/architecture/memory.md`, "The mmap threshold"); without
   the pin it raised Omega's peak RSS by 300 MiB. The ship-select group (team, hull, handling, weapons) is under 3 ms on PSP and HD.
-- **The grid's hulls** are read after the circuit's entries since the Thirteenth round: HD `livery and grid` 129.5 to 115.8 ms, PSP `assemble sim setup` 7.7 to 0.2 ms, wall not resolved. Ship Select's open and team steps gain nothing from a byte store (open already lands; a step is one frame).
+- **The ship's reads were measured and not prefetched** ([load-time.md](../../docs/architecture/load-time.md), "The ship's reads: a negative result"): Ship Select's open already lands, a step is one frame, the preview and the race read different entries, and the ceiling is about 22 ms of an HD load (8 ms of PSP's) because the rest of `livery and grid` is RCS and GTF decode. Only a decoded-asset prefetch reaches it.
 - **Not measured**: the Deck, Pulse PS2, Pure, 2048 (same code, not timed).
 
 **P1. Audio banks and announcers on their own thread**: landed, see
