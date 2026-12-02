@@ -165,7 +165,11 @@ impl Splashes {
 
     /// Appends the geometry: rings flat on the track and snow into `additive`
     /// and the droplets into `alpha_over`, camera-facing. `cell` is the art's
-    /// rectangle on the particle sheet.
+    /// rectangle on the particle sheet. `behind` is how many seconds short of the latest tick
+    /// the draw is (`(1 - draw alpha)` of a tick between ticks, `0.0` at the tick): every
+    /// splash is drawn at its age less that, to no younger than its landing, as a particle is
+    /// drawn between its two ticks (`docs/rendering/between-ticks.md`). Age and gravity are the
+    /// whole of a splash's motion, so the position needs no history.
     pub fn extend_vertices(
         &self,
         additive: &mut Vec<GpuVertex>,
@@ -173,6 +177,7 @@ impl Splashes {
         right: Vec3,
         up: Vec3,
         cell: [f32; 4],
+        behind: f32,
     ) {
         let part = |range: (f32, f32)| {
             let width = cell[2] - cell[0];
@@ -186,9 +191,10 @@ impl Splashes {
         let ring = part(RING_CELL);
         let dot = part(DOT_CELL);
         for splash in &self.live {
-            let t = splash.age / splash.life();
+            let seconds = (splash.age - behind).max(0.0);
+            let t = seconds / splash.life();
             if splash.snow {
-                let (alpha, size) = flake(splash.age);
+                let (alpha, size) = flake(seconds);
                 let lifted = splash.at + splash.normal * (LIFT + size * 0.5);
                 additive.extend(quad(lifted, right * size, up * size, [1.0; 3], alpha, dot));
                 continue;
@@ -204,7 +210,6 @@ impl Splashes {
                 0.55 * fade * fade,
                 ring,
             ));
-            let seconds = splash.age;
             for spray in &splash.sprays {
                 let height = seconds * seconds * -0.5 * GRAVITY;
                 let at = splash.at + *spray * seconds + splash.normal * (height + LIFT);

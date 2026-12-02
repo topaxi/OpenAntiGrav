@@ -108,6 +108,17 @@ Code: `crates/raceplay/src/between_ticks.rs`. Tests: its unit tests in
   stale move. A move past 64 units draws where it lands. A `from_spawn` streak's
   tail stays on its spawn point. Size, colour, sprite frame and roll still step
   per tick.
+- **Weather splashes are drawn at their age between ticks** (enhanced weather, ours,
+  `crates/raceplay/src/scenery_fx/splash.rs`). A splash's ring, droplets and flake are a function of its
+  age (age and gravity are the whole of their motion), so a draw `behind = (1 - alpha) * dt` short of the
+  newest tick draws each at `age - behind`, to no younger than its landing: a splash that landed this tick
+  draws at its spawn point at every alpha, as a particle born this tick does. At alpha `1.0` the age is the
+  tick's and the frame is unchanged. The sign is the particles' one (every other item here is drawn up to a
+  tick behind the newest); `age + alpha / 60` would put the splashes a tick ahead of the craft they fall
+  beside and move a capture, which is drawn at alpha `1.0`. Unit test:
+  `scenery_fx::splash::tests::a_draw_behind_the_tick_shows_the_splash_a_tick_younger_and_never_before_it_landed`;
+  disc-backed (Fort Gale, enhanced against original at the same alpha, so nothing else that moves with the alpha
+  can pass it; passing `0.0` for `behind` turns it red): `weather_splash_ground_truth::splashes_are_drawn_at_their_age_between_ticks`.
 - **Stays stepped**, because it is discrete in the originals too: HUD numbers,
   message lines, sprite frames, particle spawns, flashes and washes, the
   shield's flicker, the cannon muzzle flash. Also stepped, by choice: the
