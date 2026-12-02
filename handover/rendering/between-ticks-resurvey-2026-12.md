@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-02
-summary: "Front end, Quake bump and shield colour blend now; open: race-start clocks and the flyby clock (measuring)."
+summary: "Items 1-10 blend now; open: track previews and loading screens untraced, Detonator medal and 2048/Omega flyby unmeasured."
 size: S (30)
 difficulty: medium (30)
 ---
