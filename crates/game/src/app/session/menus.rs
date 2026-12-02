@@ -735,6 +735,7 @@ impl Session {
         // the KILLS and TARGET rows below.
         race_options.eliminator_kill_target = None;
         race_options.eliminator_score_target = None;
+        race_options.eliminator_rules = oag_title::eliminator::RuleSet::Native;
         race_options.laps_override = None;
         // Resolved before the circuit below, and out of its usual
         // order beneath the class and difficulty rows: which list a
@@ -790,6 +791,8 @@ impl Session {
                         .any(|choice| choice.value == target.to_string())
                 })
             });
+        // The RULES row's pick, for an Eliminator on a title that offers one.
+        race_options.eliminator_rules = self.settings.race.eliminator_rules(race_options.mode);
         let chosen = self.shell.as_ref().and_then(|shell| {
             shell
                 .track(race_options.mode, &self.settings.race.track)

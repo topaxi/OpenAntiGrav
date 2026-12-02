@@ -114,6 +114,7 @@ impl SimSetup {
             score_law: None,
             score_pace_terms: oag_title::eliminator::ScorePaceTerms::WITH_REPULSER_AND_SHURIKEN,
             flip_law: None,
+            wrong_way_kill_off: false,
             speedup_pads: Vec::new(),
             weapon_pads: Vec::new(),
             weapons: None,
