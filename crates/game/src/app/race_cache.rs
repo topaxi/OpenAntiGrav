@@ -182,7 +182,8 @@ static FILLING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::n
 static LOADS: AtomicUsize = AtomicUsize::new(0);
 
 /// Reads the archive entries the last race loads named into the store, on a worker, as a race is
-/// left for the menus (finished, or quit from its pause menu: `Session::leave_race`), so the
+/// left for the menus (finished, or quit from its pause menu: `Session::leave_race`) or a
+/// finished tournament leg's end screens come up (`Session::build_endrace`), so the
 /// entries never change while a race loads, runs or pauses, and the decode a load repeats there
 /// is off every race's frames (`docs/architecture/memory.md`, "Kept across races"). A load that
 /// starts while it runs stops it, and what it had not read is named again for the next.
