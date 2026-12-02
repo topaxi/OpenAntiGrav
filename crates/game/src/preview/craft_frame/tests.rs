@@ -21,8 +21,7 @@ fn authored() -> oag_ui::screen::Model {
 fn reach(model: &oag_ui::screen::Model, turn: [f32; 2]) -> ([f32; 2], [f32; 2]) {
     let space = Space::PSP;
     let (vp, placed) = refit(&bounds(), model, space, turn).unwrap();
-    let turned = extents(&bounds(), vp, placed).unwrap();
-    turned
+    extents(&bounds(), vp, placed).unwrap()
 }
 
 /// A craft at rest is drawn exactly as the authored pose draws it.
