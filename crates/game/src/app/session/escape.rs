@@ -71,6 +71,13 @@ impl Session {
     /// `handle_menu`'s own guard but is cheap to make true unconditionally
     /// rather than only where it is currently checked.
     pub(crate) fn resume_race(&mut self) {
+        self.resume_race_holding(false);
+    }
+
+    /// [`Self::resume_race`], leaving the voices the pause held where they stand when
+    /// `holding_voices`: the PHOTO MODE row, whose mode is a pause of its own and lets them go on
+    /// when it closes ([`Self::leave_photo`]).
+    pub(crate) fn resume_race_holding(&mut self, holding_voices: bool) {
         if self.stack.paused_race_depth() != Some(1) {
             return;
         }
@@ -87,7 +94,7 @@ impl Session {
                 .and_then(|backdrop| backdrop.held.take()),
             _ => None,
         };
-        self.resumed();
+        self.resumed_holding(holding_voices);
     }
 
     /// A race paused under the menus is dropped, on a thread of its own: releasing a whole race
@@ -121,6 +128,12 @@ impl Session {
     /// the session comes back (ADR-0099, decision 4). A race gets its music, sound, rumble and
     /// window title back; it is not rebuilt.
     pub(crate) fn resumed(&mut self) {
+        self.resumed_holding(false);
+    }
+
+    /// [`Self::resumed`], with the race's voices that a pause held kept held when
+    /// `holding_voices`.
+    fn resumed_holding(&mut self, holding_voices: bool) {
         let Stage::Race(stage) = self.stack.top_mut() else {
             return;
         };
@@ -139,8 +152,9 @@ impl Session {
         // A finished race popped back to keeps it set: its result was saved when it finished.
         // Its effect voices are rebuilt from where it stands instead, as a replay seek does: the
         // watch over it played its own through the same voices.
-        // Before the rebuild: it stops the race's voices, and the held ones are not its to end.
-        self.audio.resume_race_voices();
+        if !holding_voices {
+            self.audio.resume_race_voices();
+        }
         if crate::app::activity_stack::rearms_on_resume(stage.race.core.sim.finished()) {
             stage.result_saved = false;
         } else {
