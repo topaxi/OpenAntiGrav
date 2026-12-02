@@ -798,7 +798,11 @@ impl Archives {
             Some(at) => self.read_at(at, name),
             None => self.data.read_entry(name),
         }?;
-        timing.done(holder.map_or(self.data.label(), |at| self.label_at(at)), name, blob.len());
+        timing.done(
+            holder.map_or(self.data.label(), |at| self.label_at(at)),
+            name,
+            blob.len(),
+        );
         if let Some(memo) = self.read_memo.as_mut() {
             memo.keep(name, &blob);
         }

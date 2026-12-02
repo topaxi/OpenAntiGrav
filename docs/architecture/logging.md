@@ -75,8 +75,8 @@ One question sorts a message: **what does a player lose, or want to know?**
 | `error` | Something the player loses. | An asset the race needs failed to load; the device was lost; a save could not be written. |
 | `warn` | A degraded but working path. | A fallback is in use, an optional asset is absent, a texture was trimmed to a smaller mip, and every loader line that says something **draws or plays nothing**. |
 | `info` | A lifecycle line a user would want to read. | The disc image, the audio device, the renderer, a race starting (`racing on <title>: <circuit>`), the grid, a ghost saved, leaving the race, a pilot saved or deleted, a conversion that explains a wait ("decoding ... once; cached after this"). |
-| `debug` | What a load did. | Counts, sizes, timings, loader reports, screen transitions, which language was picked. |
-| `trace` | One line per item. | One line per sound cue, per ship, per frame or tick. |
+| `debug` | What a load did. | Counts, sizes, timings, loader reports, screen transitions, which language was picked, one line per race-load stage and its summary table ([`load-time.md`](load-time.md#reading-a-load-from-the-log)). |
+| `trace` | One line per item. | One line per sound cue, per ship, per frame or tick, per archive entry a load reads (`oag_assets`). |
 
 Three things that are not obvious from the table:
 

@@ -37,7 +37,10 @@ fn a_gap_between_stages_is_the_unaccounted_remainder() {
     let summary = Summary::of("load", &stages, Duration::from_millis(100));
     assert_eq!(summary.accounted, Duration::from_millis(50));
     let table = summary.table();
-    assert!(table.starts_with("load: 100.0 wall, 50.0 in stages (50.0 %)"), "{table}");
+    assert!(
+        table.starts_with("load: 100.0 wall, 50.0 in stages (50.0 %)"),
+        "{table}"
+    );
     assert!(table.ends_with("unaccounted: 50.0"), "{table}");
 }
 
@@ -58,7 +61,11 @@ fn the_table_lists_nested_stages_indented_and_concurrent_ones_apart() {
         music,
     ];
     let table = Summary::of("load", &stages, Duration::from_millis(50)).table();
-    let at = |needle: &str| table.find(needle).unwrap_or_else(|| panic!("{needle} in\n{table}"));
+    let at = |needle: &str| {
+        table
+            .find(needle)
+            .unwrap_or_else(|| panic!("{needle} in\n{table}"))
+    };
     assert!(table.contains("  outer"), "{table}");
     assert!(table.contains("    inner"), "{table}");
     assert!(at("outer") < at("inner"));
@@ -69,11 +76,7 @@ fn the_table_lists_nested_stages_indented_and_concurrent_ones_apart() {
 #[test]
 fn phases_and_spans_nest_per_thread_and_carry_their_reads() {
     begin_if("test load", true);
-    let shared = CURRENT
-        .lock()
-        .unwrap()
-        .clone()
-        .expect("the trace opened");
+    let shared = CURRENT.lock().unwrap().clone().expect("the trace opened");
     {
         let _scope = join();
         phase("first");
