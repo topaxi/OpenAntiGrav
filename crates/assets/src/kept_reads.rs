@@ -13,13 +13,13 @@
 //! **The store is filled off the load's path.** Copying what a load decodes as it reads it puts
 //! a second copy of every entry in fresh pages on the critical path (about 190 MB and 40,000
 //! page faults on an HD race, +3 % on its first load); so a load only names the entries, and
-//! [`fill`] reads them again into the store on a worker once the race is built, when nothing
-//! waits on it.
+//! [`fill`] reads them again into the store on a worker between races, when nothing waits on it
+//! and no race is drawing.
 //!
 //! **The budget is the caller's** ([`set_budget`]); it starts at 0, which keeps nothing, so a
 //! tool or a test that never sets one reads as it always did. Whole entries only, keyed by the
-//! archive that holds the entry and its name. Nothing is dropped while a race runs: the store
-//! only changes when a load reads or the budget is set again.
+//! archive that holds the entry and its name. The store changes only when [`fill`] runs or the
+//! budget is set again.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -178,15 +178,27 @@ pub fn put(archive: &str, name: &str, blob: Vec<u8>) {
 /// Reads every entry [`want`] named into the store, opening each archive again by its label,
 /// and returns how many it kept. Run on a worker: it decodes what the load decoded. An archive
 /// that does not open again by its label is skipped; so is everything once the budget is 0.
-pub fn fill() -> usize {
+/// Once `stop` says so it stops, and names again what it had not read.
+pub fn fill(stop: impl Fn() -> bool) -> usize {
     let wanted = with(|store| {
         store.wanted_keys.clear();
         std::mem::take(&mut store.wanted)
     });
     let mut kept = 0;
     let mut open: Option<(String, Option<crate::container::Container>)> = None;
-    for (archive, name) in wanted {
+    let mut wanted = wanted.into_iter();
+    while let Some((archive, name)) = wanted.next() {
         if stats().budget == 0 {
+            break;
+        }
+        if stop() {
+            with(|store| {
+                for key in std::iter::once((archive, name)).chain(wanted) {
+                    if !store.entries.contains_key(&key) && store.wanted_keys.insert(key.clone()) {
+                        store.wanted.push(key);
+                    }
+                }
+            });
             break;
         }
         if open.as_ref().is_none_or(|(label, _)| *label != archive) {
@@ -243,6 +255,17 @@ mod tests {
         set_budget(4);
         assert_eq!(stats().held_bytes, 4, "a smaller budget trims at once");
         assert_eq!(get("a.wad", "x").as_deref(), Some(&b"1234"[..]));
+        want("missing.wad", "a", 1);
+        want("missing.wad", "b", 1);
+        assert_eq!(fill(|| true), 0, "a stopped fill reads nothing");
+        assert_eq!(wanted(), 2, "and names it all again");
+        assert_eq!(
+            fill(|| false),
+            0,
+            "an archive that does not open is skipped"
+        );
+        assert_eq!(wanted(), 0);
+
         set_budget(0);
         assert_eq!(wanted(), 0, "a budget of 0 forgets what was named");
         assert_eq!(
