@@ -341,6 +341,41 @@ fn the_race_box_target_row_sets_what_an_hd_eliminator_ends_on() {
     assert_eq!(race["target"].as_u64(), Some(400), "{race}");
 }
 
+/// Pulse's Racebox RULES row reaches the race: an Eliminator launched with FURY races HD's score
+/// Eliminator to 200 points, and PULSE races kills to five. Fails on a build that drops the row's
+/// pick on the way from the RACE page to the loader.
+#[test]
+#[ignore = "needs a Pulse disc image in data/images/"]
+fn the_race_box_rules_row_sets_the_eliminator_rule_set_on_pulse() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    for (rules, want_rules, want_target) in [("fury", Some("fury"), 200), ("native", None, 5)] {
+        let run = drive(
+            &image,
+            &format!("pulse-rules-{rules}"),
+            &format!(
+                "boot; select racebox; press cross; until page=race; \
+                 set race.mode=eliminator; set race.eliminator_rules={rules}; \
+                 select launch_race; press cross; \
+                 until screen=picker; press cross; \
+                 until screen.id=ship-select; press cross; \
+                 until stage=race within 3000; ticks 5"
+            ),
+            None,
+        );
+        assert!(run.output.status.success(), "{}", run.why_not_success());
+        let race = &run.last()["race"];
+        assert_eq!(text(run.last(), &["race", "mode"]), Some("eliminator"));
+        assert_eq!(text(race, &["rules"]), want_rules, "{rules}: {race}");
+        assert_eq!(
+            race["target"].as_u64(),
+            Some(want_target),
+            "{rules}: {race}"
+        );
+    }
+}
+
 /// A Race Box race runs the example simulation mods in a build with the `extensions`
 /// feature, and none without it: the launch through the menus attaches what `--race` does.
 /// With the feature, the energy turbo `--give extension` hands over is held and not spent.

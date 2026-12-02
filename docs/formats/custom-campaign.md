@@ -117,7 +117,7 @@ says so, and no other team or pilot is substituted.
   speed and so on), a pilot per slot: later minors, compatible additions to `field`.
 - A flyer card shipped in the mod: only the disc's own cards are named.
 - The in-game editor on **HD/Fury and Omega**, and the editor's own limits (tournaments,
-  editing a saved campaign, several tiers, unlock rules, laps, weapons, pilots, an elimination event's `rules`): see below.
+  editing a saved campaign, several tiers, unlock rules, laps, weapons, pilots): see below.
 - A track file in a zipped mod: the track reader takes a path on disk.
 - A track file as a tournament leg (a Zone `file` event is supported).
 
@@ -175,8 +175,7 @@ and class when it has one (seconds on a timed mode); for a finishing place (race
 head) 1, 2, 3 when it has none; none for a timed event with no cell of its own (its screen
 reads `0:00.00` and it is never awarded, since a time exists per circuit and one invented
 would be a guess), and none for Zone and Eliminator without a same-class cell. Laps and
-weapons are the mode's own, and an elimination event writes no `rules` (the title's own; a sixth field row does not fit the panel's
-fixed five, `oag_ui_screens::campaign::editor::FIELD_ROWS`, so the key is for a file written by hand).
+weapons are the mode's own, and FURY's Eliminator is the **last value of the MODE field**, `ELIMINATOR FURY`, offered where the title plays it (Pulse): it writes an `elimination` event with `rules = "fury"` and **no medals** (the disc's cells' kill counts are not points; a sixth field row would not fit the panel's fixed five, `oag_ui_screens::campaign::editor::FIELD_ROWS`). A grid filled from a seed never draws it.
 
 The compile path is ADR-0077's. The difficulty setting is a `[campaign]` addition to v1.0 (nothing is released, so
 the format was edited in place), and the mod author skill (`oag-mod-author`) documents it. The editor cannot write

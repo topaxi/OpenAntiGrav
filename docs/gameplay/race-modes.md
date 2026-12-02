@@ -845,7 +845,7 @@ HD** (`oag_title::Title::eliminator_fury`, `oag_title::eliminator::FuryRules`):
 | Flip | L1, `0.2 s`, velocity kept, free (`FlipRule::FURY`); a craft's own `eliminator_flip_time` wins | [eliminator-flip.md](../ghidra/functions/ps3-hdfury-eu/eliminator-flip.md) |
 | Wrong-way kill | **off**: Pulse's own Eliminator kills the engine of a craft facing back down the track (`wrong_way_kill.rs`); HD has none, and with it on the flip would wreck the craft it turns | HD `CRAFT_LAWS.eliminator_wrong_way_kill` |
 | Pace | `ScorePaceTerms::WITH_REPULSER_AND_SHURIKEN`: Pulse's roster holds the Repulser and Shuriken that term was tuned on | "The pace of a score Eliminator" below; not re-tuned on Pulse (open) |
-| HUD | Pulse's `Elimination_HUD.xml` with `KillsText` reading `TARGET ( 200 )` and the rows printing points, plus the **field strip**: HD's race line stood on its end down the left, leaders at the top, the player's marker larger and red | `docs/ui/hud.md`, "The Eliminator field strip" |
+| HUD | Pulse's `Elimination_HUD.xml` with `KillsText` reading `TARGET ( 200 )` and the rows printing points, plus the **field strip**: HD's race line stood on its end down the left, the lap's end at the top, the player's marker larger and red | `docs/ui/hud.md`, "The Eliminator field strip" |
 
 FURY is on a title only through `Title::eliminator_fury` (`Some` on Pulse, `None` elsewhere), so the
 row is absent on every other title and a request for it there races the title's own rules, said in
@@ -853,7 +853,7 @@ the loader report. One `Options::eliminator_rules` carries the pick; `oag_racepl
 resolves it once at load, so no race reads a title. It is not in any hashed struct (the golden
 hashes did not move), is in the replay header (`[setup] eliminator_rules`) and is **not** on the
 network wire: an online race is PULSE rules. A custom campaign's elimination event names it with
-`rules` (`docs/formats/custom-campaign.md`). Medal targets of a FURY event are points
+`rules` (`docs/formats/custom-campaign.md`), or by the editor's `ELIMINATOR FURY` mode. Medal targets of a FURY event are points
 (`SimRace::eliminator_count`).
 
 **Checked against the other titles:** 2048 and Omega already play HD's law through their own
