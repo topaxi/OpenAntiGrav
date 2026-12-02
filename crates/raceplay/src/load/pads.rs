@@ -76,8 +76,10 @@ impl PadsJob {
         track_blob: &[u8],
         geometry: &[u8],
         store: oag_gpu::formats::SceneStore,
+        pictures: &mesh::rcs::shared_pictures::SharedPictures,
     ) -> Self {
         let options = options.clone();
+        let pictures = pictures.clone();
         let (track, track_blob, geometry) =
             (track.to_string(), track_blob.to_vec(), geometry.to_vec());
         // The sink's uploads reach the driver from this thread: it is a GPU worker until it ends
@@ -98,13 +100,15 @@ impl PadsJob {
                 oag_mesh::mesh_render::TextureSinkScope::open(device, queue)
             });
             let mut report = Vec::new();
-            let models = ps3_pad_models(
-                &mut archives,
-                &track,
-                &track_blob,
-                (&geometry, store),
-                &mut report,
-            );
+            let models = pictures.scoped(|| {
+                ps3_pad_models(
+                    &mut archives,
+                    &track,
+                    &track_blob,
+                    (&geometry, store),
+                    &mut report,
+                )
+            });
             Some(PadsRead {
                 models,
                 report,
@@ -121,6 +125,7 @@ impl PadsJob {
         _track_blob: &[u8],
         _geometry: &[u8],
         _store: oag_gpu::formats::SceneStore,
+        _pictures: &mesh::rcs::shared_pictures::SharedPictures,
     ) -> Self {
         Self {}
     }
