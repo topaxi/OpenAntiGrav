@@ -202,11 +202,14 @@ uncommitted wreck after the fifth lap) closed laps at ticks 2548, 4462, 6189, 77
 land in the same intervals); `oag-race`'s
 `a_zone_run_counts_cleared_and_perfect_laps_and_pays_the_perfect_lap_bonus` is the evidence for it.
 
-**Found on the way, not fixed:** each lap interval of that run rose by exactly `ticks + 4100`
-for three zones and one perfect lap, where the law gives at least `ticks + 3 * 1000 + 2000`. This
-build's `RaceState::advance_zone` pays only `zone::CLEAN_ZONE_BONUS`, not the unconditional
-`+500` per step at `0x0882f6bc` (`addiu a0,a0,0x1f4`, before the dirty test at `0x0882f6c4`), so
-the score is 500 short per zone (about six 100-point pads a lap make up the rest).
+**The zone step's own 500, fixed the same day.** Each lap interval of that run rose by exactly
+`ticks + 4100` for three clean zones and one perfect lap, where the law gives at least
+`ticks + 3 * 1000 + 2000`: `RaceState::advance_zone` paid only `zone::CLEAN_ZONE_BONUS`, not the
+unconditional `+500` per step at `0x0882f6bc` (`addiu a0,a0,0x1f4`, before the dirty test at
+`0x0882f6c4`). It now pays `zone::ZONE_STEP_SCORE` on every step and the clean bonus on top, so a
+dirty zone is worth 500 and a clean one 1000 (`every_zone_step_pays_500_and_a_clean_one_500_more`).
+The 29544 above predates the fix. Pure (`0x0881c7e4`) and HD (`0x00075a70`) pay the same
+unconditional 500 ([Pure](../psp-pure-usa/zone-laps.md), [HD](../ps3-hdfury-eu/zone-laps.md)).
 
 ## Named here
 

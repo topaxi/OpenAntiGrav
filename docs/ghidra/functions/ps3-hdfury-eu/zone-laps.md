@@ -10,8 +10,9 @@
 
 `SPZone_UpdateScore` (`0x00075a70`) is called by `SPZone_UpdateRacing` (`0x00076548`) only. It is
 Pulse's `Zone_Update` in HD's layout: `+1` score per call (`+0x2de4`), a zone step when the timer
-`+0x2e00` reaches the step constant, worth 500 and 500 more when the craft's `+0x6a64 & 0x1000000`
-is clear (`+0x2dda` the perfect-zone count), the stage announcer cues, the top speed in
+`+0x2e00` reaches the step constant, worth 500 unconditionally (as Pulse's `0x0882f6bc`, wired as `zone::ZONE_STEP_SCORE`) and
+500 more when the craft's `+0x6a64 & 0x1000000` is clear (the decompile writes it as
+`score = before + 1000`) (`+0x2dda` the perfect-zone count), the stage announcer cues, the top speed in
 `+0x2de2`. The lap rows, with `ship = mode->0x13e8`:
 
 ```c

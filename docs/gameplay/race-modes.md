@@ -189,8 +189,10 @@ What runs:
 - **Thrust is `start + increment * zone`**, replacing the throttle entirely: a
   Zone craft accelerates with nothing held down. Uncapped - the ordinary engine
   branch clamps against `0.5 * speed + accelcap` and this one does not.
-- **Score** rises by one every tick, plus 500 for a zone completed without
-  touching anything, which also restores shield.
+- **Score** rises by one every tick, plus 500 on every zone step and 500 more for a
+  zone completed without touching anything (which also restores shield), 2000 for a
+  perfect lap and 100 for a new speedup pad
+  ([zone-mode.md](../ghidra/functions/psp-pulse-usa/zone-mode.md), "Laps cleared and perfect laps").
 
 ### The colour grade escalates too, on the two HD-lineage titles
 
