@@ -676,6 +676,9 @@ impl Session {
         plan_ahead: bool,
         over: bool,
     ) -> Result<()> {
+        oag_assets::load_trace::live::set(
+            self.settings.graphics.perf_overlay == oag_present::perf::Overlay::Dev,
+        );
         oag_assets::load_trace::begin("race load (menus)");
         let _trace = oag_assets::load_trace::join();
         oag_assets::load_trace::phase("launch: loading screen, worker spawn");
