@@ -188,6 +188,24 @@ impl Session {
             .unwrap_or_default()
     }
 
+    /// Compiles the foliage pairs every race on the stack left as recipes because it started
+    /// under another sort: the one paused under the menus, one held under a replay watch and,
+    /// from a script's `config`, the race on screen. It runs where the switch to
+    /// `ScenerySort::Depth` is made, so the next frame that sorts by depth finds them and no
+    /// racing frame pays the compile (`race::Scene::build_foliage`).
+    fn build_race_foliage(&mut self) {
+        let device = &self.gpu.device;
+        let top = match self.stack.top() {
+            Stage::Race(stage) => Some(&**stage),
+            _ => None,
+        };
+        for stage in self.stack.races_under_top().chain(top) {
+            if let Some(scene) = stage.scene.as_deref() {
+                scene.build_foliage(device);
+            }
+        }
+    }
+
     /// Applies a changed setting and writes it back.
     ///
     /// Persisted on every keypress rather than on the way out, because there is
@@ -579,6 +597,9 @@ impl Session {
                 Ok(sort) => {
                     if let Some(profile) = self.render_profile_mut() {
                         profile.scenery_sort = sort;
+                    }
+                    if sort.writes_foliage_depth() {
+                        self.build_race_foliage();
                     }
                 }
                 Err(e) => {

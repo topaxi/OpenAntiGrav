@@ -21,6 +21,10 @@
 //! `ManglerKind::None`), with the declaration's line in that module and the
 //! first line of it that spells the offending text.
 
+mod override_reads;
+
+pub use override_reads::{override_reads, write_override_reads};
+
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 

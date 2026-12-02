@@ -561,7 +561,13 @@ impl Drawable {
         // `ScenerySort::Depth`: every foliage draw lays its solid texels' depth down before any
         // of the list is coloured, so the colour pass below shows a texel only where nothing
         // nearer is solid, whatever order the list draws in.
-        let foliage = self.foliage.as_ref().filter(|_| foliage_depth);
+        let foliage = self.foliage().filter(|_| foliage_depth);
+        if foliage_depth
+            && foliage.is_none()
+            && let Some(later) = &self.foliage_later
+        {
+            later.miss(&self.model.label);
+        }
         if let Some(foliage) = foliage {
             for (index, draw) in self.model.transparent_draws.iter().enumerate() {
                 if !mesh_render::Foliage::takes_part(draw)

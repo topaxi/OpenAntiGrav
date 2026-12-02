@@ -478,6 +478,7 @@ impl Scene {
             culled: _,
             unwritten: _,
             foliage: _,
+            foliage_later: _,
         } = mesh_render::build(
             device,
             queue,
