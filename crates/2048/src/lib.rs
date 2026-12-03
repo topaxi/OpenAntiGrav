@@ -505,7 +505,7 @@ pub const TITLE: &Title = &Title {
 /// hidden absence. See `docs/formats/pob.md`, "Effects Pulse names that
 /// Wipeout 2048 never authors".
 const EFFECTS: oag_title::Effects = {
-    use oag_title::{Burst, EffectSpec, Origin, Trigger, engine_effects};
+    use oag_title::{Burst, EffectSpec, Origin, ParticlePool, Trigger, engine_effects};
     let mut effects = oag_title::Effects::engine(oag_title::Origin::InheritedFrom("Wipeout Pulse"))
         // The original never spawns its own `WO_TRAIL_HITSHIP`
         // (`docs/ghidra/functions/vita-2048-eu-v104/trail-hits.md`).
@@ -605,6 +605,13 @@ const EFFECTS: oag_title::Effects = {
     effects.templates = &[engine_effects::CRAFT_BLAST_EFFECT];
     // The Rocket's craft-hit spawn, `0x81206928` (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`).
     effects.craft_blast_carry = Some(Origin::Measured);
+    // `ParticleManager_Construct` (`0x812a60a0`): 256 blocks of 32, shared by every effect, and
+    // a particle with no block is not emitted
+    // (`docs/ghidra/functions/ps3-hdfury-eu/particle-pool.md`, "The other titles").
+    effects.particle_pool = Some(ParticlePool {
+        particles: 256 * 32,
+        origin: Origin::Measured,
+    });
     effects
 };
 
