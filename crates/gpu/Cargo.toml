@@ -9,11 +9,11 @@ rust-version.workspace = true
 
 [dependencies]
 wgpu.workspace = true
-pollster.workspace = true
 # `shader_file::validate`: see that module for why not `wgpu::naga`. The same version and
 # feature `oag-shader-check` pins.
 naga = { workspace = true, features = ["wgsl-in"] }
 bytemuck = { workspace = true, features = ["derive"] }
+log.workspace = true
 
 [features]
 # Off by default. Turns on `oag_gpu::perfprobe`'s counters, its `mark` and
@@ -28,3 +28,14 @@ perf-probe = []
 
 [lints]
 workspace = true
+
+# Neither is used in a browser: it cannot block, and WebGPU has no pipeline cache.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster.workspace = true
+# The atomic write of `driver_cache`, and the registry its threads are waited for in.
+oag-io.workspace = true
+oag-thread.workspace = true
+
+[dev-dependencies]
+# `scratch`, for the cache files the tests write.
+oag-testdata.workspace = true

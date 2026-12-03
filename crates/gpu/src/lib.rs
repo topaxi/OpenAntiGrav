@@ -15,6 +15,7 @@
 //!   by mapping on native and through the queue in a browser.
 //! - [`texture`] is a single-level texture born holding its pixels, and the clamped
 //!   bilinear sampler a sprite is read through.
+//! - [`driver_cache`] is the driver's compiled pipelines, persisted between launches.
 //! - [`timing`] is whether the GPU can be asked how long it took.
 //! - [`writes`] is where a frame's writes go: the queue, or a log of them a split
 //!   screen replays before each view's submission.
@@ -25,6 +26,8 @@
 //! - [`test_adapter`] is which adapter a GPU test runs on (native only).
 
 pub mod deferred_upload;
+#[cfg_attr(target_arch = "wasm32", path = "driver_cache/web.rs")]
+pub mod driver_cache;
 pub mod formats;
 pub mod init_buffer;
 pub mod perfprobe;

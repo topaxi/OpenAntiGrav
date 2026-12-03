@@ -617,7 +617,7 @@ impl Map {
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
-            cache: None,
+            cache: oag_gpu::driver_cache::handle(device).as_ref(),
         });
 
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
@@ -729,7 +729,7 @@ impl Map {
             }),
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
-            cache: None,
+            cache: oag_gpu::driver_cache::handle(device).as_ref(),
         });
 
         Self {

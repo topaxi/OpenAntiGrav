@@ -358,7 +358,7 @@ impl Chain {
                 module: &shader,
                 entry_point: Some(entry),
                 compilation_options: Default::default(),
-                cache: None,
+                cache: oag_gpu::driver_cache::handle(device).as_ref(),
             })
         };
         let gate = render("wo composite gate", "fs_gate", &exposed, QUARTER_FORMAT);

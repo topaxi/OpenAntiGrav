@@ -3284,7 +3284,11 @@ name = "oag-gpu"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "log",
  "naga",
+ "oag-io",
+ "oag-testdata",
+ "oag-thread",
  "pollster",
  "wgpu",
 ]

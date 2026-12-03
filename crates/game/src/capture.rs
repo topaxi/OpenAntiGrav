@@ -1287,6 +1287,7 @@ pub fn run(
         &oag_mesh::mesh_render::device_descriptor("oag-game offscreen", &adapter),
     ))
     .context("requesting the device")?;
+    let _pipeline_cache = crate::pipeline_cache::install(&device, &adapter, false);
 
     // Rgba8Unorm rather than the surface's sRGB format: the readback is written
     // straight into a PNG, so a second gamma encode would double-correct.

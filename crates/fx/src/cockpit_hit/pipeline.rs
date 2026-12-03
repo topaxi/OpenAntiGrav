@@ -124,7 +124,7 @@ impl Pipeline {
                 ..Default::default()
             },
             multiview_mask: None,
-            cache: None,
+            cache: oag_gpu::driver_cache::handle(device).as_ref(),
         });
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("cockpit hit noise"),

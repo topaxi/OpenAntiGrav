@@ -128,7 +128,7 @@ impl Distort {
                 ..Default::default()
             },
             multiview_mask: None,
-            cache: None,
+            cache: oag_gpu::driver_cache::handle(device).as_ref(),
         });
         let vertices = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("psys distort vertices"),

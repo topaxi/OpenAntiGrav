@@ -898,6 +898,8 @@ adb shell /data/local/tmp/simpleperf record --app org.openantigrav.game -e cpu-c
 `simpleperf` is `$ANDROID_HOME/ndk/<ver>/simpleperf/bin/android/arm64/simpleperf`; `report --symfs` over a directory holding the unstripped
 `target/aarch64-linux-android/dist/examples/liboag_android.so` at the on-device path names the Rust frames.
 The `--frame-log` lines reach logcat as tag `oag`; `--measure-race-load`'s lines come out under `RustStdoutStderr`.
+The game keeps a pipeline cache between launches, so a cold load needs `adb shell rm -rf <files>/cache/oag/pipelines`
+first, or the line `OAG_PIPELINE_CACHE=0` in the launch file (`../architecture/load-time.md`, "The persisted pipeline cache").
 
 ### Where an HD frame goes on the S21
 

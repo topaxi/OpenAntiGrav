@@ -372,7 +372,7 @@ impl Screen {
                     depth_stencil: None,
                     multisample: wgpu::MultisampleState::default(),
                     multiview_mask: None,
-                    cache: None,
+                    cache: oag_gpu::driver_cache::handle(device).as_ref(),
                 });
                 (layout, linear, nearest, pipeline, target_format)
             })

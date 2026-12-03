@@ -34,6 +34,9 @@
 /// `SHADER_F16` likewise, for the passes FSR 3.1 computes in halves where upstream does
 /// (`Formats::probe`); the shaders that use it say `enable f16;`.
 ///
+/// `PIPELINE_CACHE` (Vulkan alone) lets [`oag_gpu::driver_cache`] keep the driver's compiled
+/// pipelines between launches. Asking for it changes nothing on a device no cache is installed on.
+///
 /// This reaches **every** `request_device` in the workspace, the captures and
 /// the viewer included, which is why it is one line here rather than a
 /// per-site decision: a device descriptor that differs between the window and
@@ -56,6 +59,7 @@ pub fn optional_features(adapter: &wgpu::Adapter) -> wgpu::Features {
             | wgpu::Features::TIMESTAMP_QUERY
             | wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES
             | wgpu::Features::SHADER_F16
+            | wgpu::Features::PIPELINE_CACHE
             | probe)
         | arrays
 }
