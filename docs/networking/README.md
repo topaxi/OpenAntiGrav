@@ -1160,8 +1160,9 @@ the welcome's `RaceParams.teams` lists every seat's team in seat order (an empty
 default), and `oag_net::race::options` maps seat 0 to `Options::team` and seats 1 and up to `Options::seat_picks`,
 on both ends, so the tick-0 hash still agrees. A joiner picks in Ship Select **before** the host list (JOIN GAME opens
 it first); the host picks in its own Ship Select. `oag-server --team a --team b` fills the seats in order (a seat past the
-list flies the last one); `--team a` alone is the old behaviour. Held fixed as in any network race:
-weapons on (ADR-0071), our AI flies the opponents, pilot assist off, no ghost, no record. The host's race is the RACE
+list flies the last one); `--team a` alone is the old behaviour. A LAN host's weapons follow the mode (on in a Single
+Race and an Eliminator, off in Time Trial, Speed Lap and Zone, as the RACE page shows; ADR-0071 for how they are
+simulated). Held fixed as in any network race: our AI flies the opponents, pilot assist off, no ghost, no record. The host's race is the RACE
 page's mode (2026-12-03; every mode `oag_net::race::network_mode` keeps, an Eliminator with its `RULES`, `TARGET`
 and `KILLS` picks), a Single Race for Head to Head and Detonator. Race again is not offered on a network race (the end screen's RACE AGAIN returns
 to the menus; a LAN rematch is a new lobby; an online race has one, `online-lobby.md` part 11).

@@ -23,6 +23,8 @@ set"; strip: `docs/ui/hud.md`, "The Eliminator field strip".
 - **HD's and Omega's own score `TARGET` pick is not carried over the network** (their room races the slider's
   minimum). The trap for whoever wires it: `score_law::picked_target` drops a network target that is not one of
   `ScoreTarget::steps()`, and a `Slider` target has no steps, so it must first be taught the slider's.
+- **An online room defaults WEAPONS on for every mode**, Time Trial, Speed Lap and Zone included (its row can turn
+  them off). A LAN host, with no such row, follows the mode's own rule. Whether the room should too is unasked.
 - **The strip has no original.** Ours, chosen: placement (left, clear of the lap panel and the kill column), art
   and colours. The count labels HD writes at its ends (`ShipsBehind`, `ShipsInFront`) are not drawn.
 - **FURY's TARGET steps are HD's** (200 to 600 by 20, `ScoreTarget::Range`); Pulse authors no slider of its own,
