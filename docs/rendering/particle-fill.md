@@ -510,6 +510,21 @@ HD, 1280x720 and the three Detonator comparison pairs: the pairs, a forced Missi
 Detonator Quake frame (no wave in it) have identical pixels; two frames of a Detonator EMP
 wave differ by 1 or 2 levels of 255 on 246 and 63 pixels, the same on every rerun.
 
+**2026-12-03, a sheet that fits is not enough: the order it fills in.** Listing the Quake's and
+the Mine blast's streaks on Omega
+([pob.md](../formats/pob.md#the-2048-and-omega-check)) put three more sprites on its sheet (the
+largest 1024x512), and the wreck's 1024x1024 `FIREBALL_ADDITIVE` was left unplaced: no hole that
+size remained, with the sprites covering 0.758 of the sheet (0.719 before). A sprite is placed as it
+arrives, so the late large one loses. Simulated on the default circuit's own sprite order, other
+online rules trade one title's miss for another's: best short side fit places everything on Omega
+and drops HD's `WO_QUAKE` `FIRE_STREAKS` and the LeachBeam hit spark's `vandergraf_balls` (run, not
+simulated); best area fit and left-most-first fail on Omega. `psys::Library::repack_if_unplaced`
+therefore leaves a sheet that fits alone, and on a miss packs every sprite again largest first,
+before any rectangle is read. A race on each forward circuit Omega's catalogue lists then loads with
+no miss, 25 of 26 (`Zone_3` decodes no triangles and does not load);
+[particle_sheet_ground_truth.rs](../../crates/raceplay/tests/particle_sheet_ground_truth.rs) holds
+the default and one 2048-era circuit.
+
 ### Against the capture
 
 `--force-rocket-hit TICK:SLOT` puts a craft on a Rocket in flight, as `--force-missile-hit`

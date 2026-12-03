@@ -41,7 +41,8 @@
 //! [`SHEET_SIZE`]-square RGBA8 texture, so the pipeline keeps one bind group
 //! and the two batched draws it always had. The packing is this project's
 //! ([`packing`], sprites [`PAD`] texels apart), not anything the original does;
-//! a sprite that does not fit is left unplaced and its emitter keeps the procedural
+//! where one does not fit, [`super::Library::repack_if_unplaced`] packs the lot again
+//! largest first, and a sprite that still does not fit is left unplaced and its emitter keeps the procedural
 //! profile, which [`Sheet::place`] reports by returning `None`.
 //!
 //! A sprite that carries its file's mip chain ([`Sprite::chain`]) is laid out for it and
@@ -339,6 +340,15 @@ impl Sheet {
     /// before the first [`Self::place`].
     pub fn chain_every_sprite(&mut self) {
         self.chain_every = true;
+    }
+
+    /// A sheet with nothing on it that places the way this one does, one generation on.
+    pub(super) fn emptied(&self) -> Self {
+        Self {
+            chain_every: self.chain_every,
+            generation: self.generation + 1,
+            ..Self::default()
+        }
     }
 
     /// Places `sprite` - or finds it, when an identical one is already

@@ -722,12 +722,15 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
                     }
                     report.push(note);
                     effects.insert(name, effect);
-                    report.extend(super::assets::sheet_note(name, &effects));
                 }
                 Err(why) => report.push(format!("{why} - {name} will not be drawn")),
             }
         }
     });
+    effects.repack_if_unplaced();
+    for name in craft_title.effects.names_on(archives.layout.platform) {
+        report.extend(super::assets::sheet_note(name, &effects));
+    }
     // The ribbon's texture is a title axis, not a constant: Pulse and Pure name
     // one, HD authors a template whose material names its own - craft content,
     // hence `craft_title`. See `oag_title::exhaust::Exhaust`.

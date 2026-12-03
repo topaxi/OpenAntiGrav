@@ -69,6 +69,8 @@ unnamed rather than forced.
   2048's 17-record one; the hue gap is not the ladder
 - [zone-craft.md](zone-craft.md) - Zone loads one shared `hdships\Zone` hull for
   every craft; the pick selects a livery.
+- [particle-channels.md](particle-channels.md) - the particle update steps the size block one baked
+  segment per update, HD's law term for term; wired.
 - [particle-paths.md](particle-paths.md) - the `Data/Particles` versus
   `Data/Particles2048` choice and its runtime flag; no names applied.
 - [ships-effects.md](ships-effects.md) - `MagstripWake_Construct`, the first

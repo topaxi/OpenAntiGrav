@@ -281,3 +281,6 @@
 # 2026-12-01 look-back-camera: the look-back branch and its HUD layer (../psp-pulse-usa/look-back.md)
 0x012e5470	function	PlayerStatus_Update	80	../psp-pulse-usa/look-back.md
 0x01276d20	function	Hud_ShowLookBackLayer	75	../psp-pulse-usa/look-back.md
+0x016d6f40	function	Psys_BakeChannels	90	particle-channels.md
+0x016da7e0	function	Psys_InitParticle	75	particle-channels.md
+0x016ddf70	function	Psys_UpdateParticles	85	particle-channels.md
