@@ -3,7 +3,7 @@
 # One headless `--drive` run of BIN under the census layer, cold: a fresh Mesa shader cache in
 # OUT_DIR (set MESA_SHADER_CACHE_DIR in the environment to reuse one, for a warm run), a profile of
 # its own in OUT_DIR, no display, no audio. Writes OUT_DIR/stderr (the layer's VKC lines and the
-# load trace) and OUT_DIR/time. OUT_DIR is the caller's: use a directory under data/scratch.
+# load trace) and OUT_DIR/time. OUT_DIR is the caller's: a scratch directory of your own.
 set -u
 out=$1; bin=$2; image=$3; drive=$4; shift 4
 here=$(cd "$(dirname "$0")" && pwd)

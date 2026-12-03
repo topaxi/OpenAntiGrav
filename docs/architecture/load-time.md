@@ -1691,8 +1691,11 @@ to the stage the second line closes (`census.py steps`). The mesh pipeline reque
 constants come from a throwaway patch (`census-asks.patch`, not merged), which also marks each
 phase in the stream. The tables are three runs each at load 6 to 8, `[min..max]`; runs at load 20
 to 70 (the first matrix of the lane) give the same counts and the same instructions, and stage
-times 1.1 to 2 times longer with a spread of 1.5 to 4. Driver CPU is the number to compare
-across loads; stage ms are the wall clock.
+times 1.1 to 2 times longer with a spread of 1.5 to 4. User instructions are the load-independent
+figure; the driver's thread CPU time inflates 1.1 to 2 times under load too (Pulse's cold race-build
+driver CPU was 8.8 s [6.0..10.7] at load 29 to 69 and 5.4 s at load 6 to 8), which is why the tables are the
+quiet runs. The whole-process instruction counts include the layer's and the patch's own work (negligible)
+and are not comparable with the launch counts of the earlier rounds (another path and length).
 
 **Pulse PSP, per step, cold** (`16_Track`; `03_Track` is the same in every count and its stage
 times are within the spread):
@@ -1847,9 +1850,11 @@ cheaper, for +52 to +72 % of the race pass. The driver-side numbers of the varia
   buffers, 20,200 buffers, `taskset` on one core, five interleaved runs of three builds of
   `mixer.rs` (`Vec<i16>` before the memo, `Arc<[i16]>` at its first commit, `Arc<Vec<i16>>` today).
   User instructions **64.40 G (`Vec`), 64.41 G (`Arc<[i16]>`), 64.07 G (`Arc<Vec>`, -0.5 %)**,
-  spread 0.003 G, identical output checksums. Cycles were 14.8 to 22.7 G at load 42 to 51 in every
-  build, which says only that the machine was busy; the instruction count shows no extra per-sample
-  cost of the second indirection.
+  spread 0.003 G, identical output checksums. The second indirection is a dependent load, a latency an
+  instruction count does not see, so the quiet run (load 5.6 to 7.8, `perf stat -e cycles:u`, one pinned
+  core): **ns per 512-frame buffer 192.1 [188.4..206.3] (`Vec`), 191.2 [183.1..192.3] (`Arc<[i16]>`),
+  191.1 [182.2..193.9] (`Arc<Vec>`); cycles per 20,000 buffers 14.20 G, 14.18 G, 14.08 G.** No cost beyond the
+  run-to-run spread, the shared build nominally the cheapest.
 - **Menu frame times while the cross-race cache fills on leaving a race** (`Session::leave_race`):
   HD Fury, RACEBOX, one race, QUIT RACE from its pause menu, then 2.5 s on the main page, `--frame-log`
   with `OAG_PHASE_SPIKE_MS=0.001` (one `frame-spike` line, the frame thread's phases, per frame),
@@ -1866,7 +1871,9 @@ cheaper, for +52 to +72 % of the race pass. The driver-side numbers of the varia
 tables above; no Deck or phone number is measured):
 
 1. **Create the pipelines on several threads.** The driver's compile is independent per pipeline
-   (the calls' wall time is 1.005 to 1.007 times their thread CPU time at load 6), the 108 to 144 pipelines are known as the
+   (each call's wall time is 1.005 to 1.007 times its thread CPU time at load 6: RADV compiles on the
+   calling thread, so the machine's other cores sit idle today; that says nothing about lock contention
+   between two compiling threads), the 108 to 144 pipelines are known as the
    build asks for them, and 35 of them carry 70 % of the cost. Scheduling the measured per-pipeline CPU
    times on K workers in creation order (the rest of the stage, 13 %, kept serial; this is arithmetic on
    the layer's numbers, not a prototype): **K=2 -44 %, K=4 -65 %, K=7 -74 %** of Pulse's 6.17 s
@@ -1887,8 +1894,10 @@ tables above; no Deck or phone number is measured):
    race-build, -87 % of HD's, already free on the second launch), and it is empty on the first
    launch, which is the one this lane is about. It pays where the driver keeps nothing between runs:
    the S21's Mali (78 % driver, `Galaxy S21` above; whether Mali persists a blob is the open
-   question there), and after a driver update on Linux. Rank 2, for the phone only.
-3. **Uniforms for the per-material constants: no.** -7 % to -13 % of the pipelines at most
+   question there), and a cache the driver or the user wipes. A blob is rejected when the driver changes (its header
+   carries the driver's pipeline cache UUID), so it is invalidated exactly when Mesa's cache is. Rank 2, for
+   the phone only.
+3. **Uniforms for the per-material constants: no.** -11 % (Pulse) to -20 % (HD) of the mesh pipelines at most
    (counterfactual above), -9.9 % of a cold Pulse launch and **+8.9 % of an HD one** for the one
    constant measured, and +46 to +72 % of the race pass's GPU time on every frame of every race. That
    is the trade the maintainer ruled out (run time over load time), and the Deck figure that put the
@@ -1908,8 +1917,8 @@ of threaded creation (the brief asked for an estimate), a Windows or NVIDIA run,
 other than the two named (the picker's `select` could not reach `06_Track` in release; `press left`
 reaches `09_Track`).
 
-**Reproducing.** `scripts/vk-census/README.md`; one cold run: `scripts/vk-census/run.sh <dir under
-data/scratch> <oag-game> <image> '<drive script of the Fourth round>'`, then
+**Reproducing.** `scripts/vk-census/README.md`; one cold run: `scripts/vk-census/run.sh <a scratch
+directory of your own> <oag-game> <image> '<drive script of the Fourth round>'`, then
 `scripts/vk-census/census.py steps <dir>/stderr` (the layer alone). With the patch applied
 (`git apply scripts/vk-census/census-asks.patch`, `OAG_CENSUS=1`) `census.py asks` prints the constants
 and the counterfactual. The GPU rows: a `--features perf-probe` build of main and of the variant,
