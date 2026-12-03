@@ -1933,5 +1933,31 @@ and white hull) puts ours' rival at rest and rotated so the nozzle faces away fr
 and the rival's flight differs between two films, so no nozzle box lines up. The judgement is the
 frames read side by side (`pair12-ba-grid`, `final-grid` in the lane's scratch, not kept): the white
 block is gone, the flame is orange and about 0.6 of a hull width long in both. Ours draws a large
-grey smoke column over the nozzle that the original does not show at all at this view: open.
+grey smoke column over the nozzle that the original does not show as such at this view: see below.
+
+**MILD, decided: stays procedural.** `f12-mild100` / `g12-mild100` (floor 0, shield 100 written at the
+launch, hit leaves 84.4; hulls 10 to 12 units apart): at 0.5 and 0.6 s the rival's nozzle is in view and
+shows a small orange flame over the pink engine exhaust, no streaks and no smoke; at 0.35 and 0.4 s a few
+short orange dashes sit beside the hull. Ours, moving (shield 90, hit 35 ticks before tick 685),
+with `WO_DAMAGE_MILD` unlisted (procedural strips) and listed (sprite bars): both draw a few short orange
+dashes round the hull, the listed ones a little smaller and dimmer, and neither can be told from the
+original's at the size a player sees. Nothing decides the entry, so it stays out of `far_bars`.
+
+**The grey smoke is the original's too, and dark.** An RPCS3 ring dump of the same hit
+(`rpcs3-hd-particle-ring.py --state 1 --back 12 --rival-shield 60 --window 0.3,0.75`, MODERATE, against
+`--rival-shield 140` for MILD, 0.3 to 0.75 s after the press, every `QUADS` draw with its bound texture;
+the per-draw reader is `scripts/hd-particle-draws.py`) shows MODERATE binds **one texture MILD does
+not**, `0x0bbb7f80`, a 1024x512 DXT5 sprite sheet, in **one alpha-over draw of 8, 20, 30, 46 and 54
+quads at 0.34, 0.43, 0.51, 0.63 and 0.71 s** (`smoke`: 2 particles a tick, life 49 +- 15 ticks), at
+depth 17 to 23 from the eye, half-size up to 2.2. Their vertex colour is **dark blue, not white**:
+`(50, 74, 100)`, `(36, 55, 75)`, `(24, 44, 59)`, `(22, 48, 66)`, `(22, 48, 66)` at those ages (one RGB per
+instance and update, entry 0 of the emitter's table is white and every table weight is 1, so RGB is
+exactly the light `L` of `colour_mode` 3), alpha 0 to 116 of 255 (the authored `128` peak times the
+size and fade keys). The original therefore does not suppress the smoke (trigger, life, count and alpha
+all play); it draws it at a fraction of the visible weight of ours because `L` is the lighting volume's
+sample at the rival, dark in this tunnel, and ours uses the chosen white `oag_fx::psys::LIGHT`. The fix is
+the lighting volume behind `RibbonEffects_SampleLighting` (`ps3-hdfury-eu/rocket-trail.md`, "Open"),
+which also tints every other `colour_mode` 3 effect (the ship explosion's root and more): an RE item,
+not a list entry, and the five samples are measured values of it on Talon's Junction near the
+start. **Not wired**: a fitted constant would be a guess.
 
