@@ -2094,11 +2094,11 @@ constants on the worker's copy alone turns it red; the pixel test cannot see tha
 `pipeline_cache::tests::queued_compiles_are_skipped_once_the_process_is_exiting` (removing the exit
 check turns it red).
 
-**Not done: the Steam Deck and phones are unmeasured.** The Deck (the maintainer's) and the S21 get
-4 workers (half their hardware threads; the default follows the hardware, not the platform). Their 4
-cores and 3 big ones are where the +23 % instructions and the build's peak memory (about 55 to 80 MB
-more per worker on the desktop) weigh most, and the phone's driver (Mali) and allocator (Android's)
-are not the desktop's, so no figure here carries over. The pipelines `oag-post`, `oag-fx` and `oag-render` create (38 on Pulse, 48 on HD, 1 to 2 %
+**Not done: the Steam Deck is unmeasured.** The Deck (the maintainer's) and the S21 get 4 workers
+(half their hardware threads; the default follows the hardware, not the platform). The S21 is measured
+("The S21: pipeline workers at 0, 2 and 4, and a persisted pipeline cache" below): 4 beats 2 there. The
+Deck's 4 cores are where the +23 % instructions and the build's peak memory (about 55 to 80 MB more per
+worker on the desktop) would weigh most, so no figure here carries over to it. The pipelines `oag-post`, `oag-fx` and `oag-render` create (38 on Pulse, 48 on HD, 1 to 2 %
 of a cold build's driver time) and the `scene attachments` built after `Scene::new` (18 on Pulse,
 0.25 s) stay inline. The duplicate stage compiles are inferred from the instruction count, not read
 in the driver.
@@ -2368,6 +2368,94 @@ with the after APK first), the unchanged confirm time and the driver's own alloc
 device state (GPU memory churn between launches), not this drive's code; ten to fifty
 milliseconds of a 16 s load either way. The Deck's stage is 75 and 78 ms.
 
+### The S21: pipeline workers at 0, 2 and 4, and a persisted pipeline cache (2026-12-03)
+
+**Question.** Which pipeline-worker count should a phone use (the hardware rule gives the S21 4), what
+does it cost in memory and frame time, and would a persisted `wgpu::PipelineCache` cut the second
+launch's cold build? **Result: keep 4** (Pulse PSP confirm-to-first-race-frame 14.4 s inline, 10.2 s at
+2, **9.1 s at 4**; HD Fury 33.1, 22.6, **18.6 s**), at +119 MiB peak resident memory on Pulse and no
+change in the race. **A persisted cache cuts the second launch to 1.8 s (Pulse) and 5.0 s (HD)**,
+-81 % and -73 % on top of the 4 workers; measured with a throwaway prototype, **not wired**.
+
+**Method.** SM-G991B (Mali-G78 r38p0), `OAG_APK_DEV_CLI=1 OAG_APK_PROFILEABLE=1 scripts/build-apk.sh
+--arm64-only` of main `60fd6a990`, USB, `--no-audio --no-intro --measure-race-load 2` from the launch
+file with `OAG_PIPELINE_WORKERS=N` as its own line and `OAG_LOG_FILE_FILTER=warn,oag=debug` for the
+stage table. Each launch waits for the AP sensor to read 33.0 degrees C or less, so the loads all start
+at AP 32 to 33 and skin 29 to 32 and end at AP 41 to 57. Three launches per count and title, the order
+rotated by round (0 2 4, then 2 4 0, then 4 0 2) so thermal drift falls on every count alike. Memory is
+`VmHWM` of `/proc/<pid>/status` polled every 0.2 s (it includes the GPU's mappings), with the count of
+`pipeline-compil` threads beside it, which read 0, 2 and 4 as asked. The unset default read 4 threads on
+this phone, so `available_parallelism` is the 8 the rule expects. **Run 1 is a cold launch** (the driver
+keeps nothing across launches, "On the Galaxy S21" below); **run 2 is the second race of the process**,
+which reuses the first's pipelines (the Twelfth round) and builds none.
+
+| Median [min..max] of three | 0 (inline) | 2 | 4 (default) |
+| --- | ---: | ---: | ---: |
+| Pulse PSP, run 1, confirm to first race frame, s | 14.42 [14.15..14.55] | 10.15 [10.04..10.51] | **9.12** [9.01..9.15] |
+| Pulse PSP, run 1, `race-build`, s | 13.60 [13.45..13.84] | 9.52 [9.33..9.62] | **8.42** [8.20..8.43] |
+| Pulse PSP, run 2, s | 1.55 [1.35..1.69] | 1.38 [1.33..1.38] | 1.36 [1.34..1.39] |
+| Pulse PSP, `VmHWM`, MiB | 852 [847..857] | 895 [886..896] | 971 [970..976] |
+| HD Fury, run 1, confirm to first race frame, s | 33.05 [32.08..36.17] | 22.61 [21.44..22.66] | **18.62** [17.25..21.10] |
+| HD Fury, run 1, `race-build`, s | 29.43 [28.58..31.06] | 18.49 [18.02..18.82] | **14.54** [13.90..17.04] |
+| HD Fury, run 2, s | 5.06 [4.73..5.99] | 6.32 [5.00..6.87] | 5.82 [5.63..6.26] |
+| HD Fury, `VmHWM`, MiB | 2,921 [2,869..2,931] | 2,881 [2,854..2,986] | 2,851 [2,734..2,950] |
+
+**Reading it.** 4 beats 2 by 1.0 s on Pulse and by 4.0 s on HD, with no overlap between the two
+counts' ranges on either. The memory price is Pulse only: +43 MiB at 2 workers, +119 MiB at 4; HD's
+peak is set elsewhere (probably its textures) and does not move with the count. None of our launches
+was killed: `lmkd` logged kills of other processes during HD loads at every count, and `MemAvailable`
+was 3.0 to 3.7 GB at launch. HD's run 2 builds no pipeline and its spread (4.7 to 6.9 s) is not ordered by the
+count; it is read as the phone's heat, which this does not prove. The default therefore stays: half the
+hardware threads, at most 6, none below 4.
+
+**Frame time in the race is unchanged.** `--race --autopilot --seed 1 --frame-log --script 110:quit`
+(Pulse PSP, 85 racing seconds from the 21st line, each run from AP 33.0), median frame time: **inline
+11.57 and 11.68 ms, 4 workers 11.48 and 11.74 ms** (p99 14.5 to 14.7 ms, GPU 5.5 to 6.0 ms, all four).
+The compile threads are gone before the first race frame (the poll reads 0 after the join).
+
+**One baseline moved, open.** 0 workers read 14.4 s on Pulse against the 13.7 s of the same phone on
+`912d3e140` below (HD 33.1 against 32.3). Both builds compile inline, so the difference is not the
+workers; nothing here separates the commits between them. Settle it by interleaving an APK of each at
+`OAG_PIPELINE_WORKERS=0` with the AP gate.
+
+**The persisted cache (prototype, not wired).** A `wgpu::PipelineCache` created from
+`$XDG_CACHE_HOME/oag/vk-pipeline-cache.bin`, passed to the mesh pipelines' `Request::create`
+(`pipeline_cache/compile.rs`), its `get_data` written after the race build's warm-up, with
+`Features::PIPELINE_CACHE` requested. One launch per cell except two warm launches per row, all with the
+AP gate; the control is the prototype APK with the cache off, which reads like the base build.
+
+| Confirm to first race frame, run 1, s | no cache | cache object, no blob | blob from the last launch (two runs) |
+| --- | ---: | ---: | ---: |
+| Pulse PSP, 4 workers | 9.05, 8.81 (control); 9.12 base | 5.96 (and 5.48 in a later seeding run) | **1.79, 1.72** |
+| Pulse PSP, inline | 14.42 base | 6.92 | **2.44, 2.35** |
+| HD Fury, 4 workers | 17.68 (control); 18.62 base | 13.51 | **5.09, 4.93** |
+| HD Fury, inline | 33.05 base | 15.86 | **6.59, 5.88** |
+
+- With the blob, `scene: pipeline compiles` falls from about 5 s to 4 to 9 ms and `scene attachments`
+  from 1.7 to 0.3 s (Pulse). A Mali driver does keep its compiled shaders in the blob.
+- **A cache object with no blob already cuts a first launch** (Pulse 9.1 to 5.5 to 6.0 s at 4 workers,
+  14.4 to 6.9 s inline). The likely reason, not read in the driver, is that Mali shares a compiled stage
+  between pipelines only through a cache object. This half needs no file and no stale-blob story.
+- The blob is 1.13 MB (Pulse) and 1.82 MB (HD), written in 2 to 10 ms. Peak memory on Pulse with a blob
+  is 821 to 837 MiB, below the inline build's 852 and the 4-worker build's 971: the compile peak goes
+  with the compiling. HD's does not move.
+- **Same pixels and same frame time.** `--race --screenshot --seed 7 --ticks 300 --size 1920x1080` on
+  the phone, cache off twice and cache on twice with a warm blob: one `sha256` for all four (the cached
+  runs took 2.1 s against 6.3 s, so the blob was hit). Race frame time with the blob 11.55 and 11.54 ms
+  against 12.03 and 11.57 ms without.
+
+**What a real implementation still needs** (the prototype is none of these): the `unsafe`
+`create_pipeline_cache` call under the maintainer's allowance for a large benefit, with its
+`// SAFETY:` line; the cache on every pipeline of a race, not the mesh ones alone; a file keyed per
+adapter (`wgpu::util::pipeline_cache_key`; wgpu-core's header already rejects another device or driver
+version, and the driver keys entries on the shader, so a changed shader misses); an atomic write off the
+frame thread (`oag_io`); and a clean no-op where the backend has no cache. The Deck and the desktop
+are not measured with it (RADV keeps its own disk cache; "Third round" put a pipeline cache at 1 % over
+it), and the S24's driver is not measured.
+
+Safe for determinism: no code changed. The prototype is a measurement throwaway outside the simulation
+crates.
+
 ### Ranked next cuts
 
 **Steam Deck** (each is a cut of one measured stage; the saving is of the Pulse PSP launch unless
@@ -2399,21 +2487,12 @@ named):
 
 **Galaxy S21**:
 
-1. **A `VkPipelineCache` kept in the app's files directory** (wgpu `Device::create_pipeline_cache`,
-   `docs/architecture/dependency-upgrades.md`, the `PipelineCache` bullet; its one `unsafe` call is the
-   exception `Third round` allowed only for a large benefit). On Mali the driver is **78 % of
-   `race-build`**, so the ceiling is about 10 s of Pulse PSP's 13.7 s and 25 s of HD's 32 s, against the
-   10 % bar the desktop's 1 % ceiling failed. This is a ceiling, not a measurement: it assumes Mali's
-   driver persists its compiled shaders in a pipeline cache blob, which the profile does not show.
-   Measure: build it and run the same `--measure-race-load 2` launch twice on one install. Size M
-   (the unsafe call, the file, invalidation by driver version), confidence 70 that it saves 5 s or
-   more.
-2. **Create the pipelines on several threads** (done on the desktop in the Fourteenth round; the
-   phone is not measured). `race-build` makes 62 to 85 pipelines one after the
-   other (0.2 to 0.35 s each) and the Exynos 2100 has eight cores, three of them big; the driver's
-   own `mali-compiler` thread is only 15 % of the samples. The pipeline cache is thread-local
-   (`race-load-transition.md`, "The shader module and pipeline cache"), which is what stops this.
-   Independent of 1.
+1. **A `VkPipelineCache` kept in the app's files directory** (wgpu `Device::create_pipeline_cache`).
+   Measured with a prototype, not wired: second launch 9.1 to 1.8 s on Pulse PSP and 18.6 to 5.0 s on
+   HD at 4 workers ("The S21: pipeline workers at 0, 2 and 4, and a persisted pipeline cache" above).
+   Size M. The largest cut left on the phone.
+2. **Create the pipelines on several threads**: done (the Fourteenth round); on the phone 4 workers
+   beat 2 and inline (the same section).
 3. **Fewer distinct pipelines on HD (81) and 2048 (47)**: the Eighth round's cut (the stages a draw
    can pick) took Pulse PSP from 85 to 62 and the S21 from 17.8 s to 13.7 s; HD and 2048 were not
    touched by it. At 0.35 s a pipeline on HD, ten fewer is 3.5 s.
