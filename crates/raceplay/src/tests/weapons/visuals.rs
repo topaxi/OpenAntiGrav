@@ -631,11 +631,12 @@ fn pulses_missile_bounce_streak_caps_at_its_aspect() {
 /// rather than world up (`missile.md`, "The bounce burst's frame").
 fn the_burst_leans_off_the_wall_it_hit(effect: &std::sync::Arc<oag_fx::psys::Effect>) {
     use oag_core::math::Vec3;
-    let projectile = oag_weapons::projectile::Projectile {
+    let mut projectile = oag_weapons::projectile::Projectile {
         kind: Some(oag_tables::weapons::Weapon::Missile),
-        bounce_normal: Vec3::X,
+        bounces: 1,
         ..Default::default()
     };
+    projectile.set_bounce_normal(Vec3::X);
     let mut stage = oag_fx::psys::Stage::new();
     let mut rng = oag_core::Rng::new(11);
     crate::weapons::play_bounce_burst(&mut stage, effect, &projectile);

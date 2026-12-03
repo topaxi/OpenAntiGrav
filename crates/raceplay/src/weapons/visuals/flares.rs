@@ -352,9 +352,9 @@ pub(crate) fn play_bounce_burst(
         return;
     };
     if projectile.kind == Some(oag_tables::weapons::Weapon::Missile)
-        && projectile.bounce_normal != Vec3::ZERO
+        && let Some(normal) = projectile.bounce_normal()
     {
-        stage.orient_surface(playing, missile_bounce_up(projectile.bounce_normal));
+        stage.orient_surface(playing, missile_bounce_up(normal));
     }
 }
 
