@@ -54,6 +54,9 @@ is in `pob.md`, "Ranked by exposure"):
    open: the same step on the alpha, roll-rate and frame-rate lanes (ours still reads their keys at the age), and Pure,
    whose update steps the same way (`0x0893e2f4`) and has no pair. Kind: pair, then wire. 2 hours for alpha on HD
    (re-run the bounce/absorb films' alpha), 1 to 2 hours for Pure (probe a short segment's particle on PPSSPP).
+   Also from that read, unmeasured: on Pulse a constant or random size block looks unscaled by the severity
+   (`particle-channels.md`, "Not read or not wired"); read `ParticleSystem_DrawParticle` for it, then probe `+0x70` on a
+   hit spark. Kind: read, then capture. 1 hour.
 6. The particle pool (`oag_fx::psys::MAX_PARTICLES`, 256 per instance, evicts the nearest death) drops the Detonator bomb's
    `streaks_fat` entirely and thins a long Quake's `FIRE_STREAKS`: read what HD's own limit is, then size ours.
    Kind: read, then wire. 1 to 2 hours.

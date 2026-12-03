@@ -113,10 +113,15 @@ which this update does not walk (`WO_BLUE_WELDER` `GLOW`, `WO_MISSILE_HEAD` `red
   `1/60` s skips segments a `1/60` step would not; ours runs a fixed step
   ([ADR-0007](../../../architecture/adr/0007-fixed-timestep-vs-original.md)).
 
+- **Severity on a size block that is not keyframed.** `ParticleSystem_InitParticle` writes `+0x70`
+  without `inst+0x34` and this update never rewrites it, so read statically a constant or random
+  size is not scaled by the severity, where ours scales every mode. The draw was not read for
+  it and nothing was measured live.
+
 ## The other titles
 
 | Title | Outcome |
 | --- | --- |
 | Pulse PS2 | Wired, inherited from the PSP |
-| Pure PSP | **Checked, applies, not wired.** The update at `0x0893e2f4` has the same single test and advance (`0x0893e734`..`0x0893e78c`) and draws `+0x70 = vec[1] * inst+0x34` before integrating; no pair yet |
+| Pure PSP | **Checked, applies, not wired.** The update at `0x0893e2f4` has the same single test and advance (`0x0893e734`..`0x0893e78c`) and draws `+0x70 = vec[1] * inst+0x34`, then adds the rate (`0x0893e998`..`0x0893e9b4`); no pair yet |
 | HD, 2048, Omega | [HD's page](../ps3-hdfury-eu/particle-channels.md#the-other-titles) |
