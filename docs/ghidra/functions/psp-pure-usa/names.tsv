@@ -362,3 +362,10 @@
 0x08924e1c	function	Ship_UpdateBackwardCamera	85	../psp-pulse-usa/look-back.md
 
 
+0x0893b57c	function	ParticleSystem_PrepareResource	65	particle-channels.md
+0x0893cea8	function	ParticleSystem_CacheModeFlags	80	particle-channels.md
+0x0893db48	function	ParticleSystem_Update	85	particle-channels.md
+0x0893e2f4	function	ParticleSystem_UpdateParticles	95	particle-channels.md
+0x0893ed8c	function	ParticleSystem_InitParticle	85	particle-channels.md
+0x08940e88	function	ParticleSystem_BakeChannels	92	particle-channels.md
+0x08a3fbfc	function	ParticleSystem_EvalChannel	85	particle-channels.md
