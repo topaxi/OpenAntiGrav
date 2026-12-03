@@ -628,3 +628,42 @@ fn a_single_race_room_made_with_weapons_off_launches_without_them() {
     }
     assert!(walk.contains("weapons off"), "{walk}");
 }
+
+/// An Omega room made with the TARGET row untouched says the 200 Omega's slider opens on.
+#[test]
+#[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
+fn an_omega_room_made_with_target_untouched_says_its_authored_default() {
+    let Some(source) = oag_testdata::exact("data/extracted/ps4") else {
+        return;
+    };
+    let lab = Lab::with_lobby_args("omega-target", source, 300, &["--min-players", "1"]);
+    lab.remember_lobby("c");
+    // Omega's main page is columns, which `select` does not cross: MULTIPLAYER is two RIGHTs.
+    let script = "boot; until stage=menu within 3000; ticks 60; press right; ticks 30; \
+         press right; ticks 30; expect focus=multiplayer; press cross; \
+         select multiplayer_online; press cross; \
+         ticks 10; press start; ticks 10; press start; ticks 10; press start; \
+         until screen.id=online within 600; ticks 20; select online_create; press cross; \
+         until page=race; ticks 20; set race.mode=eliminator; ticks 30; select launch_race; press cross; \
+         until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
+         press cross; until screen=join within 900; ticks 3000; press up; ticks 10; \
+         press up; ticks 10; expect focus=start; press cross; \
+         until stage=race within 100000; ticks 5";
+    let mut game = lab.game("c", "c-again", &["--drive", script]);
+    let status = game.finish(300);
+    let walk = lab.read("c-again");
+    assert!(
+        status.is_some_and(|s| s.success()),
+        "the walk ran:\n{}",
+        &walk[walk.len().saturating_sub(3000)..]
+    );
+    let log = lab.read("lobby");
+    let launched = log
+        .lines()
+        .find(|line| line.contains(" races: "))
+        .unwrap_or_default();
+    assert!(
+        launched.contains("eliminator_score_target: 200"),
+        "{launched:?}\n{walk}"
+    );
+}
