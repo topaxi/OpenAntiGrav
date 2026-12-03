@@ -478,7 +478,8 @@ pub struct Effects {
     /// per update rather than reading the keys at the particle's age: the segment index moves
     /// at most once an update and the value grows by the segment's rate times the age step
     /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`). `None` on a title whose
-    /// update reads the keys (2048) or is not played (Pulse, whose update steps the same way).
+    /// update reads the keys (2048) or has not been paired (Pure, whose update steps the same
+    /// way).
     pub stepped_size: Option<Origin>,
     /// Whether a live Detonator mine's blast ([`Trigger::DetonatorMineExplo`]) is drawn in one
     /// colour from the stage's `Detonator Mine Colour`: `DetonatorMine_Explode` overwrites the

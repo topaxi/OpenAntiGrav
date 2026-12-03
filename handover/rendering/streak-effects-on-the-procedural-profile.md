@@ -50,10 +50,13 @@ is in `pob.md`, "Ranked by exposure"):
    `HitSpark` and the floor and craft-contact callers. Kind: read, then wire. 1 hour.
 4. Ours lacks the original's large purple charge disc and violet glow around the Plasma head (the head's other emitters are muted on Pure; the
    pair frames show a dark disc about 40 px across and a glow). No work taken here.
-5. HD's stepped size is wired (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`); left open: the same step on the
-   alpha, roll-rate and frame-rate lanes (ours still reads their keys at the age); Pulse's update steps the same way, so a
-   PPSSPP software-renderer pair of a short-lived Pulse spark decides whether Pulse takes it; Pure's update is unread
-   (Omega's is read and wired, `ps4-omega-eu/particle-channels.md`). Kind: pair, then wire. 2 hours for alpha on HD (re-run the bounce/absorb films' alpha).
+5. The stepped size is wired for HD, Omega and Pulse (`docs/ghidra/functions/psp-pulse-usa/particle-channels.md`); left
+   open: the same step on the alpha, roll-rate and frame-rate lanes (ours still reads their keys at the age), and Pure,
+   whose update steps the same way (`0x0893e2f4`) and has no pair. Kind: pair, then wire. 2 hours for alpha on HD
+   (re-run the bounce/absorb films' alpha), 1 to 2 hours for Pure (probe a short segment's particle on PPSSPP).
+   Also from that read, unmeasured: on Pulse a constant or random size block looks unscaled by the severity
+   (`particle-channels.md`, "Not read or not wired"); read `ParticleSystem_DrawParticle` for it, then probe `+0x70` on a
+   hit spark. Kind: read, then capture. 1 hour.
 6. The particle pool (`oag_fx::psys::MAX_PARTICLES`, 256 per instance, evicts the nearest death) drops the Detonator bomb's
    `streaks_fat` entirely and thins a long Quake's `FIRE_STREAKS`: read what HD's own limit is, then size ours.
    Kind: read, then wire. 1 to 2 hours.

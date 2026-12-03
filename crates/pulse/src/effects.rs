@@ -23,7 +23,16 @@ pub const ABSORB_BURST: Burst = Burst::Sequential {
 
 /// Pulse's tables: the engine's own names, and the four triggers a title
 /// answers for itself. Measured; pages cited per entry.
-pub const EFFECTS: &Effects = &Effects::engine(Origin::Measured)
+pub const EFFECTS: &Effects = &{
+    let mut effects = BASE_EFFECTS;
+    // `ParticleSystem_UpdateParticles` (`0x088f635c`) steps the baked size one segment per
+    // update, read live on PPSSPP; the PS2 takes the PSP's law
+    // (`docs/ghidra/functions/psp-pulse-usa/particle-channels.md`).
+    effects.stepped_size = Some(Origin::Measured);
+    effects
+};
+
+const BASE_EFFECTS: Effects = Effects::engine(Origin::Measured)
     // Names the shared engine table carries from HD and 2048 that no Pulse
     // archive holds and no Pulse executable requests - the by-design absence is
     // proven in `docs/formats/pulse-absent-effects.md`.

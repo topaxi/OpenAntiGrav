@@ -122,6 +122,7 @@ mod photo_rewind;
 mod pickup_roster;
 #[cfg(feature = "extensions")]
 mod portal_view;
+mod pulse_stepped_size;
 mod pure_absorb_bar;
 mod pure_destroyed;
 mod quake_armed;
