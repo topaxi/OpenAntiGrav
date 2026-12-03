@@ -65,7 +65,9 @@ nothing left in the profile is a loop it would pay for.
   launch 9.1 to 1.8 s (Pulse PSP) and 18.6 to 5.0 s (HD) at 4 workers, same pixels, same frame time;
   an empty cache object alone cuts a first launch (Pulse 9.1 to 5.5 to 6.0 s). Needs the `unsafe`
   `create_pipeline_cache` call (allowed for a large benefit), all race pipelines on it, a per-adapter
-  file written atomically off the frame thread, and a no-op fallback. The S24 and the Deck are not
+  file written atomically off the frame thread, a no-op fallback, and a `--presented` byte-identity
+  re-check (the feature request reaches every device). Start with interleaved repeats of the
+  empty-cache-object result (one run inline, two at 4 workers so far). The S24 and the Deck are not
   measured with it. Measure: `--measure-race-load 2` twice on one install, the AP gate.
 - **The S21's inline baseline moved** (Pulse PSP 13.7 s on `912d3e140`, 14.4 s on `60fd6a990`, both
   inline). Interleave an APK of each at `OAG_PIPELINE_WORKERS=0`.

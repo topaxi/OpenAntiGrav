@@ -2386,7 +2386,7 @@ rotated by round (0 2 4, then 2 4 0, then 4 0 2) so thermal drift falls on every
 `VmHWM` of `/proc/<pid>/status` polled every 0.2 s (it includes the GPU's mappings), with the count of
 `pipeline-compil` threads beside it, which read 0, 2 and 4 as asked. The unset default read 4 threads on
 this phone, so `available_parallelism` is the 8 the rule expects. **Run 1 is a cold launch** (the driver
-keeps nothing across launches, "On the Galaxy S21" below); **run 2 is the second race of the process**,
+keeps nothing across launches, "On the Galaxy S21" above); **run 2 is the second race of the process**,
 which reuses the first's pipelines (the Twelfth round) and builds none.
 
 | Median [min..max] of three | 0 (inline) | 2 | 4 (default) |
@@ -2411,10 +2411,11 @@ hardware threads, at most 6, none below 4.
 **Frame time in the race is unchanged.** `--race --autopilot --seed 1 --frame-log --script 110:quit`
 (Pulse PSP, 85 racing seconds from the 21st line, each run from AP 33.0), median frame time: **inline
 11.57 and 11.68 ms, 4 workers 11.48 and 11.74 ms** (p99 14.5 to 14.7 ms, GPU 5.5 to 6.0 ms, all four).
-The compile threads are gone before the first race frame (the poll reads 0 after the join).
+In the load-timing runs above the `pipeline-compil` count is above 0 only during run 1's build and reads
+0 from there to the end of the process (both races and run 2's load).
 
 **One baseline moved, open.** 0 workers read 14.4 s on Pulse against the 13.7 s of the same phone on
-`912d3e140` below (HD 33.1 against 32.3). Both builds compile inline, so the difference is not the
+`912d3e140` above (HD 33.1 against 32.3). Both builds compile inline, so the difference is not the
 workers; nothing here separates the commits between them. Settle it by interleaving an APK of each at
 `OAG_PIPELINE_WORKERS=0` with the AP gate.
 
@@ -2449,12 +2450,34 @@ AP gate; the control is the prototype APK with the cache off, which reads like t
 `// SAFETY:` line; the cache on every pipeline of a race, not the mesh ones alone; a file keyed per
 adapter (`wgpu::util::pipeline_cache_key`; wgpu-core's header already rejects another device or driver
 version, and the driver keys entries on the shader, so a changed shader misses); an atomic write off the
-frame thread (`oag_io`); and a clean no-op where the backend has no cache. The Deck and the desktop
+frame thread (`oag_io`); a clean no-op where the backend has no cache; and a re-check that the
+`--presented` captures are byte-identical, because the prototype requested `Features::PIPELINE_CACHE`
+through `mesh_render::device::optional_features`, which reaches every `request_device` in the workspace. The Deck and the desktop
 are not measured with it (RADV keeps its own disk cache; "Third round" put a pipeline cache at 1 % over
 it), and the S24's driver is not measured.
 
 Safe for determinism: no code changed. The prototype is a measurement throwaway outside the simulation
 crates.
+
+**Reproducing.** The launch file (`docs/tools/android.md`), pushed to `files/oag-args.txt`, one argument
+a line: the image path, `--no-audio`, `--no-intro`, `--measure-race-load`, `2`,
+`OAG_LOG_FILE_FILTER=warn,oag=debug`, `OAG_PIPELINE_WORKERS=N` (leave the line out for the default; the
+prototype's cache arm adds `OAG_PIPELINE_CACHE=1`). Before each `am start`: `am force-stop`, delete
+`files/state/oag/logs/oag-game.log`, and wait until `dumpsys thermalservice` ("Current temperatures from
+HAL") reads `mName=AP` at 33.0 or less. Memory and threads, on the device, started before the app:
+
+```sh
+p=; while [ -z "$p" ]; do p=$(pidof org.openantigrav.game); sleep 0.1; done
+while [ -r /proc/$p/status ]; do
+  grep -E '^Vm(HWM|RSS)' /proc/$p/status; cat /proc/$p/task/*/comm | grep -c pipeline-compil; sleep 0.2
+done
+```
+
+The confirm lines are in `logcat` (`race load run N: confirm to first race frame`), the stage tables in
+`oag-game.log`. Frame time: the image path, `--race --no-audio --no-intro --autopilot --seed 1
+--frame-log --script 110:quit`, medians over the 21st to 105th `frame-log stage=race` lines. Pixels:
+the image path, `--race --no-audio --no-intro --seed 7 --ticks 300 --size 1920x1080 --screenshot
+<files dir>/shot.png`, then `adb pull` and `sha256sum`.
 
 ### Ranked next cuts
 
