@@ -780,7 +780,7 @@ fn seed() -> u64 {
 /// The race a LAN host offers, from the pages' options: the title's own name (what a joiner's
 /// disc is checked against), the circuit, ship and mode picked (a Single Race for a mode a
 /// network race cannot run), with an Eliminator's RULES and TARGET picks, the mode's own weapons
-/// rule (a LAN lobby has no WEAPONS row to say otherwise), the host
+/// rule (the RACE page's `WEAPONS` row is not read: `docs/networking/README.md`, "LAN play"), the host
 /// alone until START fixes the head count.
 pub(super) fn lan_params(
     title: &str,
