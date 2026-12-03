@@ -369,3 +369,8 @@
 0x0893ed8c	function	ParticleSystem_InitParticle	85	particle-channels.md
 0x08940e88	function	ParticleSystem_BakeChannels	92	particle-channels.md
 0x08a3fbfc	function	ParticleSystem_EvalChannel	85	particle-channels.md
+
+# 2026-12-03 hd-particle-pool: the particle block pool
+0x0893b784	function	ParticleManager_AllocParticle	82	../ps3-hdfury-eu/particle-pool.md
+0x0893ad24	function	ParticleManager_Construct	82	../ps3-hdfury-eu/particle-pool.md
+

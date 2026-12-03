@@ -57,6 +57,7 @@ mod near;
 pub mod parametric;
 mod path;
 pub mod playback;
+mod pool;
 mod pre_age;
 pub mod spawn;
 pub mod sprite;
@@ -83,13 +84,14 @@ const LIFE_EPSILON: f32 = 1e-5;
 /// ticks; this is the one conversion constant between them and seconds.
 pub const TICK_HZ: f32 = 60.0;
 
-/// Particles one [`System`] can hold at once.
+/// Particles one [`System`] can hold at once, unless its effect draws from a shared pool
+/// ([`Effect::share_pool`]).
 ///
 /// Sized from the corpus rather than tuned: the heaviest tree on the disc,
 /// `WO_ROCKET_EXPLO`, schedules about 100 concurrent particles across its
 /// seven emitters, and the collision sparks about 57 across four. An
 /// emission that would overflow replaces the particle nearest death (see
-/// [`expendable_slot`]) rather than being dropped.
+/// [`particle::expendable_slot`]) rather than being dropped.
 pub const MAX_PARTICLES: usize = 256;
 
 /// Sprite template particles one [`System`] holds beside [`MAX_PARTICLES`]. The original
@@ -414,6 +416,9 @@ pub struct Effect {
     /// The PSP's near tests and screen-range drop, set by the load for a source that has
     /// them ([`guard`]).
     pub psp_clip: bool,
+    /// The size of the particle pool this effect shares, set by the load for a title that has
+    /// one ([`pool`]).
+    pub pool: Option<usize>,
     /// Which emitters start on [`System::ignite`]: the root and its sibling
     /// chain, but not a child, which starts when its parent's particle does.
     roots: Vec<usize>,
@@ -490,6 +495,7 @@ impl Effect {
                 .unwrap_or(0.0),
             near: None,
             psp_clip: false,
+            pool: None,
             roots,
             rides_owner_frame: true,
             skipped_templates: 0,
@@ -520,11 +526,16 @@ impl Effect {
 ///
 /// Render-only state with no `wgpu` in it and no reference to the effect it
 /// plays, so a caller can keep one per ship or per projectile and reset it
-/// by assignment. Fixed arrays rather than `Vec`s, for the same reason the
-/// simulation uses them (ADR-0003), though nothing here is hashed.
+/// by assignment. Emitter states are a fixed array, as in the simulation (ADR-0003); particles
+/// are a `Vec` only so a shared pool's effect can grow it ([`pool`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct System {
-    particles: [Particle; PARTICLE_SLOTS],
+    /// Empty until the first ignition, then [`PARTICLE_SLOTS`] or more ([`pool`]).
+    particles: Vec<Particle>,
+    /// How many more newborns a shared pool will take this tick ([`Stage::advance`]).
+    room: usize,
+    /// The first slot a shared pool's next newborn may take, this tick.
+    cursor: usize,
     emitters: [EmitterState; MAX_EMITTER_STATES],
     /// The original's severity: multiplies ejection speed and drawn size,
     /// never particle counts.
@@ -575,7 +586,9 @@ impl System {
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            particles: [Particle::DEAD; PARTICLE_SLOTS],
+            particles: Vec::new(),
+            room: usize::MAX,
+            cursor: 0,
             emitters: [EmitterState::IDLE; MAX_EMITTER_STATES],
             scale: 1.0,
             count_scale: 1.0,
@@ -606,6 +619,8 @@ impl System {
     /// update. Unconditional - a caller wanting one burst per contact owns
     /// that discipline.
     pub fn ignite(&mut self, effect: &Effect, point: Vec3, scale: f32) {
+        self.prepare_slots();
+        self.cursor = 0;
         self.scale = scale;
         self.count_scale = 1.0;
         self.anchor = point;
@@ -693,6 +708,7 @@ impl System {
         self.up = up.try_normalize().unwrap_or(Vec3::Y);
         self.across = spawn::frame_x(self.across, self.up);
         self.ride(effect);
+        self.cursor = 0;
         self.emit(effect, dt_ticks, moved, rng);
         self.clock += dt;
         self.integrate(effect, dt, dt_ticks, rng);
@@ -929,11 +945,7 @@ impl System {
         if let Some(rotation) = &spec.rotation {
             rotation.start(&mut particle, rng);
         }
-        let slot = if spec.template {
-            MAX_PARTICLES + expendable_slot(&self.particles[MAX_PARTICLES..])
-        } else {
-            expendable_slot(&self.particles[..MAX_PARTICLES])
-        };
+        let slot = self.slot_for(effect, spec.template)?;
         self.particles[slot] = particle;
 
         spec.particle_child
@@ -1068,7 +1080,7 @@ impl System {
 /// two wrecks and the reserve put the need near 55, and a run with two mods
 /// loaded reached 56. Trail hits are [`Stage::play_expendable`] and take what is
 /// left (up to 112 at once in those runs). The pool is 26,784 bytes an
-/// instance, 1.7 MB in all, and [`pipeline::MAX_VERTICES`] sizes three
+/// instance, 1.7 MB in all (a shared-pool effect grows its own past that), and [`pipeline::MAX_VERTICES`] sizes three
 /// 100-byte-vertex buffers at `MAX_INSTANCES * PARTICLE_SLOTS * 6`, 29.0 MiB on
 /// the GPU. `docs/formats/pulse-absent-effects.md`, "Trail-hit burst budget".
 pub const MAX_INSTANCES: usize = 64;
@@ -1175,8 +1187,12 @@ impl Stage {
     /// kilobytes and the owner of a stage is itself often moved.
     #[must_use]
     pub fn new() -> Self {
+        let mut instances = vec![Instance::IDLE; MAX_INSTANCES].into_boxed_slice();
+        for instance in &mut instances {
+            instance.system.particles.reserve_exact(PARTICLE_SLOTS);
+        }
         Self {
-            instances: vec![Instance::IDLE; MAX_INSTANCES].into_boxed_slice(),
+            instances,
             claims: 0,
         }
     }
@@ -1312,16 +1328,25 @@ impl Stage {
     /// `+Y` runs down the flight path. See [`System::advance`]'s own `up`
     /// parameter for what it steers.
     pub fn advance(&mut self, dt: f32, rng: &mut Rng) {
+        let mut room = self.pool_room();
         for instance in &mut self.instances {
             let Some(effect) = instance.effect.as_deref() else {
                 continue;
             };
             if !instance.attached && !instance.system.is_running() {
+                instance.system.release_slots();
                 continue;
+            }
+            let shared = room.filter(|_| effect.pool.is_some());
+            if let Some(room) = shared {
+                instance.system.room = room;
             }
             instance
                 .system
                 .advance(effect, dt, instance.anchor, instance.up, rng);
+            if shared.is_some() {
+                room = Some(instance.system.room);
+            }
         }
     }
 
@@ -1383,7 +1408,7 @@ impl Stage {
         instance.claimed = self.claims;
         instance.generation = instance.generation.wrapping_add(1);
         instance.effect = Some(effect.clone());
-        instance.system = System::new();
+        instance.system.reset();
         instance.anchor = point;
         instance.attached = attached;
         instance.held = false;
@@ -1427,7 +1452,7 @@ mod record;
 mod release;
 mod riding;
 mod tint;
-use particle::{Particle, expendable_slot};
+use particle::Particle;
 pub use tint::Tint;
 mod quad;
 use quad::{billboard, quad};

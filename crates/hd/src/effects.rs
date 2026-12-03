@@ -7,8 +7,8 @@
 //! the wreck are unread, so `None`.
 
 use oag_title::{
-    Burst, EffectSpec, Effects, Looks, NearLaw, Origin, Platforms, Rule, ShieldPalette,
-    ShieldPalettes, Trigger, engine_effects,
+    Burst, EffectSpec, Effects, Looks, NearLaw, Origin, ParticlePool, Platforms, Rule,
+    ShieldPalette, ShieldPalettes, Trigger, engine_effects,
 };
 
 /// `FUN_000d9398`: six `absorb` locators, three mirrored pairs at `0.0`, `0.2`
@@ -168,6 +168,13 @@ pub const EFFECTS: &Effects = &{
     // `0x0028cfc8`-`0x0028d010` and `0x0028d1c0`-`0x0028d1e8`;
     // `docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`.
     effects.stepped_size = Some(Origin::Measured);
+    // `ParticleManager_Construct` (`0x0027ff58`, `0x00280290`) links 256 blocks of 32 slots, and
+    // `ParticleManager_AllocParticle` (`0x0027fac8`) returns nothing when all are taken;
+    // `docs/ghidra/functions/ps3-hdfury-eu/particle-pool.md`.
+    effects.particle_pool = Some(ParticlePool {
+        particles: 256 * 32,
+        origin: Origin::Measured,
+    });
     // `DetonatorMine_Explode` (`0x00138e58`), `0x00139028`-`0x00139194`;
     // `docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "The blast's colour".
     effects.mine_blast_recolour = Some(Origin::Measured);

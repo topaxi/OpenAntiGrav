@@ -284,3 +284,5 @@
 0x016d6f40	function	Psys_BakeChannels	90	particle-channels.md
 0x016da7e0	function	Psys_InitParticle	75	particle-channels.md
 0x016ddf70	function	Psys_UpdateParticles	85	particle-channels.md
+# 2026-12-03 hd-particle-pool: the particle block pool
+0x016d6a40	function	ParticleManager_AllocParticle	80	../ps3-hdfury-eu/particle-pool.md

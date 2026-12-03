@@ -868,7 +868,8 @@ Omega's CPU twin of the same code agrees with it instruction for instruction.
   is the `RadioHead*` GPU-animated effect family (`renderer.md`, the shader
   groups), not the particle renderer.
 - **`FUN_0027ff58` and `FUN_00280290` are ParticleManager constructors.** They
-  allocate 256 `0x1a80`-byte instance slots, register `MaintainParticles`, and
+  allocate 256 `0x1a80`-byte particle blocks of 32 slots each ([particle-pool.md](particle-pool.md);
+  first read here as instance slots), register `MaintainParticles`, and
   create the renderer object (`0x201240` bytes) through `FUN_002c5300`. They
   draw nothing.
 

@@ -290,6 +290,7 @@ pub fn parse(
             view_depth: 0.0,
             near: None,
             psp_clip: false,
+            pool: None,
             roots,
             rides_owner_frame: true,
             skipped_templates: 0,
