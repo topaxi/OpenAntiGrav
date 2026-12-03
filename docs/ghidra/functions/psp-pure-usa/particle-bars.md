@@ -135,7 +135,7 @@ particle** (`0x140`, the buffer is `n * 0x140`): `A - a - n` twice (a degenerate
 `0x1fe`, **`10n - 2`** vertices (the decompile's `FUN_088ee51c(4, 0x1fe, (iVar28 / 0x140) * 10 - 2, 0, ...)`; the disassembly of this routine's tail was
 not read). Pulse draws the same eight positions as one 8-vertex strip per particle through
 `Gu_DrawArray`; the atlas rows come from the cell record (`+0x10..+0x24`) where Pulse's constants are `0`, `0.5`, `0.5`, `1`, the same on a one-cell
-sprite (not checked on a flipbook). `oag_fx::psys::StreakDraw::Capped` is that law.
+sprite (not checked on a flipbook). `oag_fx::psys::StreakDraw::Capped { aspect }` is that law.
 
 Class 6 (`FUN_088746c8`), read here in full again: `n = bytes / 0xc0`, `a2 = 6n - 2` (`addiu a2, a2, -2` at `0x08874b90`), vertex type `0x1fe`, strip.
 
