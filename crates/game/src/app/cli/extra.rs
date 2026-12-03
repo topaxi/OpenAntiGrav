@@ -823,7 +823,8 @@ pub(crate) struct NetArgs {
     #[arg(long, requires = "online")]
     pub(crate) online_no_pilot_assist: bool,
 
-    /// A room made with `--online-create` switches weapons off (Eliminator keeps them).
+    /// A Single Race room made with `--online-create` switches weapons off; every other mode keeps
+    /// its own weapons rule.
     #[arg(long, requires = "online")]
     pub(crate) online_no_weapons: bool,
 

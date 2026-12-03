@@ -151,6 +151,26 @@ pub fn network_mode(mode: oag_race::Mode) -> oag_race::Mode {
     }
 }
 
+/// Whether a network race of `mode` has weapons, `pick` being the host's `WEAPONS` pick: only a
+/// Single Race has the choice, every other mode keeps its own rule (ADR-0109).
+#[must_use]
+pub fn room_weapons(mode: oag_race::Mode, pick: bool) -> bool {
+    if mode == oag_race::Mode::SingleRace {
+        pick
+    } else {
+        mode.weapons_enabled()
+    }
+}
+
+/// [`room_weapons`] for the race the RACE page holds in `options`; an untouched row is on.
+#[must_use]
+pub fn network_weapons(options: &Options) -> bool {
+    room_weapons(
+        network_mode(options.mode),
+        options.weapons_override.unwrap_or(true),
+    )
+}
+
 /// Whether `mode` ends on a lap count, so a room may set one. `Options::laps_override` must
 /// not be set for the rest: Speed Lap and Zone never end on their own, and Eliminator ends on
 /// kills.

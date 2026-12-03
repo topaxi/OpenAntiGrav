@@ -497,8 +497,7 @@ impl Session {
             // own default zone target in Zone.
             no_barrel_rolls: false,
             pilot_assist: true,
-            // Omega's `Weapons` row defaults to On.
-            weapons: true,
+            weapons: oag_net::race::network_weapons(options),
             zone_target: if options.mode == oag_race::Mode::Zone {
                 crate::online_screen::DEFAULT_ZONE_TARGET
             } else {
@@ -536,7 +535,8 @@ impl Session {
             return;
         };
         // The RACE page has none of the room-only rows (laps, barrel rolls, Pilot Assist, the
-        // zone target): an edit keeps the room's own, which the room screen's rows set.
+        // zone target): an edit keeps the room's own, which the room screen's rows set. WEAPONS
+        // is on both, so the page is seeded with the room's (`open_online_edit`).
         if editing
             && let Some(room) = self
                 .online
@@ -547,7 +547,6 @@ impl Session {
             settings.laps = room.settings.laps;
             settings.no_barrel_rolls = room.settings.no_barrel_rolls;
             settings.pilot_assist = room.settings.pilot_assist;
-            settings.weapons = room.settings.weapons;
             // Changing the mode to Zone starts from Omega's default; Zone to Zone keeps the
             // room's choice, including none.
             if room.settings.mode == settings.mode {
@@ -618,23 +617,25 @@ impl Session {
                 .find(|(track, _)| track.entry_name() == room.settings.track)
                 .map(|(track, _)| track.id.clone())
         });
-        self.settings.race.mode = room.settings.mode.clone();
-        self.settings.race.class = room.settings.class.clone();
+        let seeded = self.settings.race.take_room(&room.settings);
         if let Some(id) = &track_id {
             self.settings.race.track = id.clone();
         }
         self.close_lan_screen();
+        if !self
+            .stack
+            .menus_mut()
+            .is_some_and(|stage| stage.menu.push("race"))
+        {
+            return;
+        }
+        // The rows first: which of RULES, KILLS and TARGET stand follows the room's picks.
+        self.resupply_eliminator_rules();
         if let Some(stage) = self.stack.menus_mut() {
-            if !stage.menu.push("race") {
-                return;
-            }
             use oag_ui::menu::Value;
-            stage
-                .menu
-                .seed("race.mode", &Value::Text(room.settings.mode.clone()));
-            stage
-                .menu
-                .seed("race.class", &Value::Text(room.settings.class.clone()));
+            for (key, value) in seeded {
+                stage.menu.seed(key, &Value::Text(value));
+            }
             if let Some(id) = track_id {
                 stage.menu.seed("race.track", &Value::Text(id));
             }

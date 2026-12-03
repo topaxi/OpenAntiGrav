@@ -384,14 +384,14 @@ fn the_settings_rows_follow_the_mode_and_the_owner() {
     fill_room(&mut screen, &room, false, &strings(), &|_| None);
     assert!(!has(&screen, Setting::Laps), "a guest has none");
     assert!(!has(&screen, Setting::BarrelRolls));
-    room.settings.mode = "eliminator".into();
-    fill_room(&mut screen, &room, true, &strings(), &|_| None);
-    assert!(
-        !has(&screen, Setting::Weapons),
-        "Eliminator always has them"
-    );
+    for mode in ["eliminator", "time_trial", "speed_lap"] {
+        room.settings.mode = mode.into();
+        fill_room(&mut screen, &room, true, &strings(), &|_| None);
+        assert!(!has(&screen, Setting::Weapons), "{mode} has its own rule");
+    }
     room.settings.mode = "zone".into();
     fill_room(&mut screen, &room, true, &strings(), &|_| None);
+    assert!(!has(&screen, Setting::Weapons), "Zone has none");
     assert!(!has(&screen, Setting::Laps), "Zone does not end on laps");
     assert!(has(&screen, Setting::ZoneTarget));
 }

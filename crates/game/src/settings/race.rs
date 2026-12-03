@@ -194,6 +194,57 @@ impl Race {
             .flatten()
     }
 
+    /// Takes an online room's race into the RACE page's picks, so ROOM SETTINGS shows what the
+    /// room has and START sends no pick the owner did not make. Returns each row and its new
+    /// value. A row the room's mode does not read keeps the stored pick.
+    pub fn take_room(
+        &mut self,
+        room: &oag_net::wire::online::RoomSettings,
+    ) -> Vec<(&'static str, String)> {
+        let mode = oag_race::Mode::from_name(&room.mode);
+        let mut rows = vec![
+            ("race.mode", room.mode.clone(), &mut self.mode),
+            ("race.class", room.class.clone(), &mut self.class),
+        ];
+        if mode == Some(oag_race::Mode::SingleRace) {
+            let weapons = if room.weapons { "On" } else { "Off" };
+            rows.push(("race.weapons", weapons.to_string(), &mut self.weapons));
+        }
+        if mode == Some(oag_race::Mode::Eliminator) {
+            let rules = if room.eliminator_rules.is_empty() {
+                oag_title::eliminator::RuleSet::Native.name()
+            } else {
+                &room.eliminator_rules
+            };
+            rows.push((
+                "race.eliminator_rules",
+                rules.to_string(),
+                &mut self.eliminator_rules,
+            ));
+            // A target of `0` names no row value: the stored pick stays.
+            if room.eliminator_score_target > 0 {
+                rows.push((
+                    "race.score_target",
+                    room.eliminator_score_target.to_string(),
+                    &mut self.score_target,
+                ));
+            }
+            if room.eliminator_kill_target > 0 {
+                rows.push((
+                    "race.kill_target",
+                    room.eliminator_kill_target.to_string(),
+                    &mut self.kill_target,
+                ));
+            }
+        }
+        rows.into_iter()
+            .map(|(key, value, stored)| {
+                stored.clone_from(&value);
+                (key, value)
+            })
+            .collect()
+    }
+
     /// The Eliminator rule set a launch in `mode` carries: the `RULES` row's pick in an Eliminator,
     /// the title's own in every other mode or while the row is untouched.
     #[must_use]
@@ -296,6 +347,42 @@ mod tests {
     }
 
     /// The TARGET row reaches a launch only in an Eliminator, and only once touched.
+    /// ROOM SETTINGS shows the room's own picks: a row the mode reads takes the room's value,
+    /// every other row keeps the stored one.
+    #[test]
+    fn an_edited_rooms_picks_replace_the_stored_ones_where_the_mode_reads_them() {
+        let mut race = Race {
+            weapons: "On".to_string(),
+            kill_target: "15".to_string(),
+            ..Race::default()
+        };
+        let mut room = oag_net::wire::online::RoomSettings {
+            mode: "single_race".to_string(),
+            weapons: false,
+            ..Default::default()
+        };
+        let rows = race.take_room(&room);
+        assert!(
+            rows.contains(&("race.weapons", "Off".to_string())),
+            "{rows:?}"
+        );
+        assert_eq!(
+            (race.weapons.as_str(), race.kill_target.as_str()),
+            ("Off", "15")
+        );
+        room.mode = "eliminator".to_string();
+        room.weapons = true;
+        room.eliminator_rules = "fury".to_string();
+        room.eliminator_score_target = 300;
+        race.take_room(&room);
+        assert_eq!(race.weapons, "Off", "no WEAPONS choice in an Eliminator");
+        assert_eq!(
+            (race.eliminator_rules.as_str(), race.score_target.as_str()),
+            ("fury", "300")
+        );
+        assert_eq!(race.kill_target, "15", "the room names no kill target");
+    }
+
     #[test]
     fn the_target_pick_is_an_eliminator_launch_option_only() {
         let untouched = Race::default();
