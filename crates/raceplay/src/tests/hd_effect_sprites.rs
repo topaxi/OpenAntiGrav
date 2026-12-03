@@ -13,6 +13,7 @@ fn only_hd_walks_its_flipbooks_and_ramps_its_sizes() {
     let measured = Some(oag_title::Origin::Measured);
     assert_eq!(oag_hd::TITLE.effects.flipbooks, measured);
     assert_eq!(oag_hd::TITLE.effects.size_ramps, measured);
+    assert_eq!(oag_hd::TITLE.effects.stepped_size, measured);
     for title in [
         oag_pulse::TITLE,
         oag_pure::TITLE,
@@ -21,6 +22,7 @@ fn only_hd_walks_its_flipbooks_and_ramps_its_sizes() {
     ] {
         assert_eq!(title.effects.flipbooks, None, "{}", title.name);
         assert_eq!(title.effects.size_ramps, None, "{}", title.name);
+        assert_eq!(title.effects.stepped_size, None, "{}", title.name);
     }
 }
 
@@ -68,6 +70,7 @@ fn only_hd_lists_effects_whose_gtf_sprites_play() {
             oag_title::engine_effects::REPULSER_BLAST_EFFECT,
             oag_title::engine_effects::ABSORB_EFFECT,
             oag_title::engine_effects::LEACHBEAM_HIT_SPARK_EFFECT,
+            oag_title::engine_effects::LEACHBEAM_ABSORB_EFFECT,
             oag_title::engine_effects::COLLISION_SPARK_EFFECT,
             oag_title::engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
             oag_title::engine_effects::DEATH_PLUME_EFFECT,
@@ -381,6 +384,8 @@ fn hd_2048_and_omega_list_their_streak_effects_for_the_bar_draws() {
             n::QUAKE_EFFECT,
             n::MINE_EXPLO_EFFECT,
             n::MISSILE_FLARE_EFFECT,
+            n::MISSILE_BOUNCE_EFFECT,
+            n::LEACHBEAM_ABSORB_EFFECT,
         ]
     );
     // The floor spark's and the contact spark's class-7 `bits` and the Plasma wind-up's `sparks`
@@ -728,17 +733,18 @@ fn the_absorb_burst_streak_loads_as_the_sheet_bar_where_the_title_lists_it() {
     );
 }
 
-/// The Quake's two, the Mine blast's three and the Missile head's two class-6 emitters all load as
-/// HD's bar with a sprite where HD lists them, and as the procedural profile where it does not.
-/// The Detonator's blasts and the Missile bounce stay procedural
-/// (`docs/rendering/particle-fill.md`, "The weapon effects' streaks against the original").
+/// The Quake's two, the Mine blast's three, the Missile head's two, the Missile bounce's two and the
+/// absorb's one class-6 emitters all load as HD's bar with a sprite where HD lists them, and as the
+/// procedural profile where it does not. The Detonator's blasts stay procedural
+/// (`docs/rendering/particle-fill.md`, "The weapon effects' streaks against the original";
+/// `docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`, "The pairs").
 #[test]
 #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
 fn the_weapon_effect_streaks_load_as_sprite_bars_where_the_title_lists_them() {
     use oag_fx::psys::streak::StreakDraw;
     use oag_title::engine_effects::{
-        DETONATOR_BOMB_EXPLO_EFFECT, DETONATOR_MINE_EXPLO_EFFECT, MINE_EXPLO_EFFECT,
-        MISSILE_BOUNCE_EFFECT, MISSILE_FLARE_EFFECT, QUAKE_EFFECT,
+        DETONATOR_BOMB_EXPLO_EFFECT, DETONATOR_MINE_EXPLO_EFFECT, LEACHBEAM_ABSORB_EFFECT,
+        MINE_EXPLO_EFFECT, MISSILE_BOUNCE_EFFECT, MISSILE_FLARE_EFFECT, QUAKE_EFFECT,
     };
     let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
         return;
@@ -775,6 +781,8 @@ fn the_weapon_effect_streaks_load_as_sprite_bars_where_the_title_lists_them() {
         (QUAKE_EFFECT, 2),
         (MINE_EXPLO_EFFECT, 3),
         (MISSILE_FLARE_EFFECT, 2),
+        (MISSILE_BOUNCE_EFFECT, 2),
+        (LEACHBEAM_ABSORB_EFFECT, 1),
     ] {
         assert_eq!(
             load(title.effects, name),
@@ -786,11 +794,7 @@ fn the_weapon_effect_streaks_load_as_sprite_bars_where_the_title_lists_them() {
             "{name}: without the list the streaks are the procedural profile"
         );
     }
-    for name in [
-        MISSILE_BOUNCE_EFFECT,
-        DETONATOR_MINE_EXPLO_EFFECT,
-        DETONATOR_BOMB_EXPLO_EFFECT,
-    ] {
+    for name in [DETONATOR_MINE_EXPLO_EFFECT, DETONATOR_BOMB_EXPLO_EFFECT] {
         assert!(
             load(title.effects, name).iter().all(|(bar, _)| !bar),
             "{name} stays procedural"
