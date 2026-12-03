@@ -79,3 +79,39 @@ fn a_fury_pick_left_in_the_profile_does_not_play_on_hd() {
     assert_eq!(text(run.last(), &["race", "mode"]), Some("eliminator"));
     assert_eq!(text(race, &["rules"]), None, "{race}");
 }
+
+/// A kill target the booted disc's `KILLS` row does not step through, left in the profile, does
+/// not launch: the race ends on the list's first entry, as the row shows.
+#[test]
+#[ignore = "needs a Pulse disc image in data/images/"]
+fn a_kill_target_the_row_does_not_offer_does_not_launch() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    let profile = oag_testdata::scratch::dir("drive-stale-kills");
+    let config = profile.join("config/oag");
+    std::fs::create_dir_all(&config).expect("a profile");
+    std::fs::write(
+        config.join("settings.toml"),
+        "[race]\nkill_target = \"7\"\n",
+    )
+    .expect("a settings file");
+    let run = drive_in(
+        profile,
+        "state.jsonl",
+        &image,
+        "boot; select racebox; press cross; until page=race; set race.mode=eliminator; \
+         select launch_race; press cross; \
+         until screen=picker; press cross; \
+         until screen.id=ship-select; press cross; \
+         until stage=race within 3000; ticks 5",
+        None,
+        &[],
+        &[],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let race = &run.last()["race"];
+    assert_eq!(race["target"].as_u64(), Some(5), "{race}");
+}

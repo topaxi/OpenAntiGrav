@@ -40,6 +40,24 @@ pub fn kill_targets(
     }
 }
 
+/// The `KILLS` pick a launch takes: `stored` only where the row offers it, so a value left in the
+/// profile by another title, which has no `KILLS` row to clear it, does not travel.
+#[must_use]
+pub fn kill_pick(
+    title: &oag_title::Title,
+    mode: oag_race::Mode,
+    rules: RuleSet,
+    disc: &[Choice],
+    stored: Option<u32>,
+) -> Option<u32> {
+    let offered = kill_targets(title, mode, rules, disc);
+    stored.filter(|target| {
+        offered
+            .iter()
+            .any(|choice| choice.value == target.to_string())
+    })
+}
+
 /// The `TARGET` row's values: `disc`'s slider steps where the title's own Eliminator is a score
 /// (HD, Omega), and, on a title that plays FURY (Pulse), HD's steps while FURY is picked in an
 /// Eliminator and none otherwise (the row is then left out).
@@ -83,6 +101,20 @@ fn fury_in_play(title: &oag_title::Title, mode: oag_race::Mode, rules: RuleSet) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_kills_pick_counts_only_where_the_row_offers_it() {
+        let mode = oag_race::Mode::Eliminator;
+        let list: Vec<_> = ["5", "10", "15"].map(Choice::plain).to_vec();
+        let pick = |title, rules, disc: &[Choice], stored| {
+            kill_pick(title, mode, rules, disc, Some(stored))
+        };
+        assert_eq!(pick(oag_pulse::TITLE, RuleSet::Native, &list, 15), Some(15));
+        assert_eq!(pick(oag_pulse::TITLE, RuleSet::Native, &list, 7), None);
+        assert_eq!(pick(oag_pulse::TITLE, RuleSet::Fury, &list, 15), None);
+        // HD authors no `Eliminations` list: Pulse's stored pick stays behind.
+        assert_eq!(pick(oag_hd::TITLE, RuleSet::Native, &[], 15), None);
+    }
 
     #[test]
     fn a_fury_pick_left_by_pulse_does_not_play_on_a_title_without_it() {
