@@ -37,6 +37,23 @@ streak's other point `B`), `+0x70` (size), `+0x74` (RGBA bytes) and `+0x78`
 That is Pulse's pool bar (`crates/fx/src/psys/streak.rs`, `StreakDraw::Bar`),
 except for the depth: Pulse's uses the mean, this uses the farther end.
 
+**Mode 6 (draw class 7), jump-table entry `0x017155c4`, setup `0x01715892`,
+loop `0x017163bf`-`0x01716a2a` (2026-12-03, `streak-lineage`, disassembly,
+confidence 85).** The switch is a six-entry relative table at `0x018106e4`
+indexed by `mode - 1`. The loop reads the same particle fields as mode 5 (`A`
+at `+0x20`, `B` at `+0x30`, size `+0x70`, RGBA `+0x74`, frame `+0x78`), culls on
+`z > -1.0` for either end, and differs in two things:
+
+1. The depth is the **mean**: `z = 0.5 * (zA + zB)` (`VADDSS` then `VMULSS` by
+   `0x01805660`, which reads `0x3f000000`), and both ends are scaled along their
+   eye rays onto it.
+2. Twelve vertices (`ADD R13, 0x120` at 24 bytes each), a head cap, a body and a
+   tail cap: `perp = (n.y, -n.x) * size`, `cap = n * size * emitter+0x4c8`, and
+   the middle row of the atlas cell is `0.5 * (v0 + v1)`.
+
+That is HD's SPU mode 6 and Pulse's class 7
+([engine-trail.md](../ps3-hdfury-eu/engine-trail.md), "The law").
+
 ## The trail-hit burst never fires (confidence 75)
 
 The spawn chain is intact:

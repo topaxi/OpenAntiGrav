@@ -368,6 +368,13 @@ rest are unpaired but the Rocket flare and track blast, whose streaks draw as HD
 ([particle-fill.md](../rendering/particle-fill.md#a-rocket-on-the-wall-paired)). Their other streaks, and the all-streak Repulser field, LeachBeam, weapon spark,
 no-damage spark, critical damage and welder effects, draw the procedural strip.
 
+**2048 and Omega streaks.** Both draw HD's bar on the streak emitters of the effects HD lists, where
+the title ships the same effect with a trigger: 2048 the collision spark pair (I:HD, one Vita3K pair
+of the contact spark), the Plasma's collapse and the Rocket's flare (I:HD, unpaired); Omega those,
+the absorb, the Plasma's head and expand and the Rocket's track blast (M: its own executable's
+mode 5 and 6, no live capture). The field-by-field comparison and what stays procedural are in
+[pob.md](../formats/pob.md#the-2048-and-omega-check).
+
 **Flipbooks.** Cell 0 is the authored top-left. HD and Fury advance them over life or at the
 emitter's rate, spawn inside an authored range and hold on an authored frame (M, executable and
 films; wired, `oag_title::Effects::flipbooks`,

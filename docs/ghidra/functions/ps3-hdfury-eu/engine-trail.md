@@ -1070,7 +1070,8 @@ than 1: Pulse PSP and PS2 `WO_MISSILE_BOUNCE` (aspect 2, in the Missile's
 explosion and bounce), HD `WO_PLASMA_CHARGING`. Pure's `WO_MISSILE_BOUNCE` (2) is
 not listed in `capped_bars`, so it still draws the procedural profile. Omega's
 `Data/particles` copy of `wo_plasma_charging` authors the same `sparks`:
-**checked, applies, not wired** (Omega's CPU mode 6 is not read). 2048's and
+**checked, applies, not wired** (Omega names no Plasma wind-up trigger; its CPU
+mode 6 agrees, [trail-hits.md](../ps4-omega-eu/trail-hits.md), "Mode 6"). 2048's and
 Omega's `particles2048` copies hold no streak: **checked, differs**.
 
 Why 85: HD's own code read statically, and a second binary on another ISA
