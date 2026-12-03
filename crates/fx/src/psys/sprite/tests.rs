@@ -160,3 +160,30 @@ fn a_mix_of_large_and_small_sprites_all_fit_and_none_overlap() {
         taken.push([x, y, w, h]);
     }
 }
+
+#[test]
+fn reversing_rows_puts_the_last_row_first_and_keeps_each_row_in_order() {
+    let rows: Vec<u8> = (0..24).collect();
+    let expected: Vec<u8> = [16..24, 8..16, 0..8].into_iter().flatten().collect();
+    assert_eq!(rows_reversed(&rows, 8), expected);
+}
+
+#[test]
+fn reversing_rows_matches_the_byte_iterator_on_odd_sizes() {
+    for width in [0_usize, 1, 3, 5, 7, 255] {
+        for height in [0_usize, 1, 2, 3, 9] {
+            for extra in [0_usize, 1, 3] {
+                let row = width.max(1) * 4;
+                let rgba: Vec<u8> = (0..width * height * 4 + extra)
+                    .map(|i| (i % 251) as u8)
+                    .collect();
+                let bytewise: Vec<u8> = rgba.rchunks_exact(row).flatten().copied().collect();
+                assert_eq!(
+                    rows_reversed(&rgba, row),
+                    bytewise,
+                    "{width}x{height} with {extra} spare bytes"
+                );
+            }
+        }
+    }
+}
