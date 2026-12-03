@@ -34,7 +34,7 @@ is in `pob.md`, "Ranked by exposure"):
 | 4 | HD | `WO_PLASMA_CHARGING`'s class 7 `sparks`: the only streak inside an effect already on the far bar that no list reaches | measure | the Plasma pairing of `plasma.md`, capped bar on this emitter |
 | 5 | HD | weapons: Mine and Detonator blasts, Cannon, Missile, Quake, Shuriken, Repulser, LeachBeam (class 6, 1 to 3 each); `WO_ROCKET_EXPLO` and the Bomb smoke ring are **decided procedural** | measure | per weapon, the pairs `particle-fill.md` already holds |
 | 6 | HD | the wreck: `WO_SHIP_EXPLOSION` (c6 3), `WO_SHIP_DEATH_DAMAGE_PLUME` (c6 2), `WO_DEBRIS_FIRE` (c6 1, c7 1, `CAPPED_BARS`) | measure | the rival-wreck capture of `ship-destroy.md`, paired per effect |
-| 7 | Pure | 5 wired effects: the wreck sparks (c7 1), Quake (c6 2), Missile bounce and explosion (c7 1 each), Plasma head (c6 1). **Done 2026-12-03**: the two collision sparks (damage c6 2 + c7 1, no-damage c6 2), `pool_bars` and `capped_bars` | measure | the original's GE list already holds each one's strips (`particle-bars.md`, "Live"); what is missing is a frame ours draws the effect at, paired: a wreck frame where the sparks are not inside the fireball, a Quake wave in ours (none at a held pose in 36 ticks), a Missile that explodes within the compared window, a Plasma head whose arcs draw on Pure |
+| 7 | Pure | 5 wired effects: the wreck sparks (c7 1), Quake (c6 2), Missile bounce and explosion (c7 1 each), Plasma head (c6 1). **Done 2026-12-03**: the two collision sparks (damage c6 2 + c7 1, no-damage c6 2), `pool_bars` and `capped_bars` | measure | the original's GE list holds each one's strips (`particle-bars.md`, "Live"); Plasma head: ours with the bar draws arcs like the original's and white draws beams it does not have (wire next, one `POOL_BARS` entry); Quake: bar nearer on count, level on hue, ours too strong either way; Missile: ours' missile must reach a wall; wreck sparks: the rival's wreck is too small and far in ours' frame |
 | 8 | 2048, Omega | the collision spark pair, the weapon spark, the wreck explosion and plume, the weapons. All 13 of HD's far-bar files ship in both; five are white on both because only HD lists them, four Plasma files hold no streak on 2048 | measure | **checked, applies, not wired**: an HD pairing carries by lineage; own frames need Vita3K (2048); shadPS4 race shots are untrusted (Omega) |
 | 9 | all | effects with no trigger (HD 29, 2048 32, Omega 66, Pure 4) | measure | none until a trigger is recovered: they draw nothing today |
 
@@ -46,11 +46,12 @@ is in `pob.md`, "Ranked by exposure"):
 2. Isolate the wreck effects: the hit-state controls are done (`pob.md`, "The HD hit fire"); the wreck
    frames show orange fireballs, so which wreck dash is white is open. Render with one effect listed at
    a time, locally, and compare. 30 minutes.
-3. Pure row 7: ours must draw the effect where the original is paired, and today it does not for the four open ones
-   (`particle-bars.md`, "The collision spark pair", "Open"): the Plasma head's arcs on Pure (`rides_owner_frame` is Pulse's file alone), a Quake
-   wave from a posed craft, a Missile that reaches its wall. Then one entry in `POOL_BARS` or `CAPPED_BARS` per effect and a pair at the same moment.
-   Kind: read, then wire. 3 to 4 hours (the capture recipes are `scripts/psp-pure-contact-frames.py`, `psp-pure-weapon-fire.py --dump-at`,
-   `psp-pure-contact-ours.py --weapon`).
+3. Pure row 7: wire `WO_PLASMA_HEAD` (`engine_effects::PLASMA_FLARE_EFFECT` into `POOL_BARS`, a test beside `pure_absorb_bar.rs`'s),
+   then settle Quake's strength, a Missile that reaches its wall, and the wreck sparks on a near wreck (`particle-bars.md`, "Not wired").
+   Kind: wire, then capture. 2 hours for the Plasma head, 3 to 4 for the rest (recipes: `scripts/psp-pure-contact-frames.py --spawn`,
+   `psp-pure-weapon-fire.py --dump-at`, `psp-pure-contact-ours.py`; weapon pairs press **square**).
+4. Pure's no-damage collision spark takes no severity scale (`rocket-and-collision-fx.md`, "The severity scale"): ours scales every
+   `HitSpark` and the floor and craft-contact callers. Kind: read, then wire. 1 hour.
 
 The stretch law (particles elongating with age and speed) is a separate lane (`spark-trail`); this thread
 changes no draw code.

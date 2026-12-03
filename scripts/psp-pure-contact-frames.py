@@ -15,7 +15,7 @@ taken with the CPU stopped (the picture on screen lags the stop by about two upd
         --display $DISPLAY --state data/saves/pure-psp/<state>.ppst --home $PP_HOME --out data/scratch/<lane>/cap/contact --stick 1.0
 
 `frames.jsonl` holds, per frame, its index (0 is the first trigger call), the update count, the pose and the speed; `trigger.json`
-the first call's registers (and what `--damaged` and `--intensity` wrote: the original's own call has `a2` 1 on a wall scrape, so the
+the first call's registers (with `--spawn`, the effect spawned: its name) (and what `--damaged` and `--intensity` wrote: the original's own call has `a2` 1 on a wall scrape, so the
 no-damage spark is forced, a probe write, not a contact that was observed).
 """
 
@@ -40,6 +40,8 @@ spec.loader.exec_module(frames)
 
 SHIP_UPDATE_CRAFT = 0x0892D214
 SHIP_COLLISION_FX_TRIGGER = 0x0888E340
+#: `FUN_08871e1c`, the effect spawn (`a1` the effect name's address): what `ShipCollisionFx_Trigger` calls once its 0.8 s gate lets a spark through.
+EFFECT_SPAWN = 0x08871E1C
 BODY_VELOCITY = 0x180
 
 
@@ -61,6 +63,9 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--stick", type=float, default=1.0, help="left stick x while cross is held (-1 left, 1 right)")
     ap.add_argument("--frames", type=int, default=45, help="updates photographed after the first trigger call")
+    ap.add_argument("--spawn", action="store_true",
+                    help="frame 0 is the update the spark is spawned in (the effect spawn, `FUN_08871e1c`, named `WO_SHIP_COLL_SPARK_*`), not the first trigger call: "
+                         "the trigger's own gate swallows the first calls of a slow scrape, so the first call is not always the spawn")
     ap.add_argument("--damaged", type=int, default=None, help="write this into the trigger's damaged argument (a2) at the first call: 0 spawns the no-damage spark")
     ap.add_argument("--intensity", type=float, default=None, help="write this into the trigger's intensity argument (f12) at the first call")
     ap.add_argument("--dump-at", default="", help="frame indices at which to ask for a GE dump (`gpu.record.dump`, census with psp-ge-dump.py); -1 is the control, taken at the first update, before any contact")
@@ -109,13 +114,19 @@ def main():
         for _ in dbg.each_hit(SHIP_UPDATE_CRAFT, 1, timeout=60.0):
             body = frames.a0(dbg, "a1")
             ask(-1)
-        for _ in dbg.each_hit(SHIP_COLLISION_FX_TRIGGER, 1, timeout=90.0):
+        stops = EFFECT_SPAWN if args.spawn else SHIP_COLLISION_FX_TRIGGER
+        for _ in dbg.each_hit(stops, 400 if args.spawn else 1, timeout=90.0):
             regs = {}
             floats = {}
             for c in dbg.call("cpu.getAllRegs")["categories"]:
                 regs.update(zip(c["registerNames"], c["uintValues"]))
                 floats.update(zip(c["registerNames"], c["floatValues"]))
             trigger = {"a0": regs["a0"], "a1": regs["a1"], "a2": regs["a2"], "f12": float(floats["f12"])}
+            if args.spawn:
+                name = dbg.read_cstring(regs["a1"], 40) if 0x08800000 <= regs["a1"] < 0x0A000000 else ""
+                if not name.startswith("WO_SHIP_COLL_SPARK"):
+                    continue
+                trigger = {"spawned": name, "a1": regs["a1"]}
             if args.damaged is not None:
                 dbg.call("cpu.setReg", name="a2", value=args.damaged)
                 trigger["a2_written"] = args.damaged
@@ -125,6 +136,7 @@ def main():
             log.append({"frame": 0, "hit": 0, **pose(dbg, body)})
             frames.shot(args.display, origin, args.out / "f+00.png")
             ask(0)
+            break
         for hit, _ in dbg.each_hit(SHIP_UPDATE_CRAFT, args.frames, timeout=60.0):
             index = hit + 1
             log.append({"frame": index, "hit": hit + 1, **pose(dbg, body)})

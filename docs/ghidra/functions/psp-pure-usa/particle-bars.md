@@ -150,7 +150,7 @@ is used by several emitters at once (ambient ones too), so a count on it alone s
 | --- | --- | --- |
 | wall scrape, no-damage spark forced (`a2 = 0`) | two `6n - 2` draws on `0xdbc600`: 10 and 16, then 22 and 52, then 22 and 108 (n = 2, 3, 4, 9, ...) at the frames the spark lives; none in the control dump | the file's two class-6 emitters, drawn as the pool bar (confidence 90) |
 | wall scrape, damage spark | the same two, plus a `10n - 2` draw on `0xdbc600` (178 = 18 particles at update 4, 78 at 9) | the `bits` class-7 emitter as the capped bar; the control for this run was not dumped, and the shared sprite makes the attribution **75** |
-| Plasma charging (weapon 8) | one `6n - 2` draw on its own texture `0xe17aa0`: 88, 100, 124 (n = 15, 17, 21) | `WO_PLASMA_HEAD`'s one class-6 emitter is drawn as the bar |
+| Plasma charging (weapon 8, fired by the fire byte) | one `6n - 2` draw on its own texture `0xe17aa0`: 88, 100, 124 (n = 15, 17, 21) | `WO_PLASMA_HEAD`'s one class-6 emitter is drawn as the bar |
 | Quake (weapon 3) | two `6n - 2` draws on their own textures `0xe1f590` (364, then 574) and `0xe20510` (40, 112, 148), and a `6n` draw on `0xe21e90` | `WO_QUAKE`'s two class-6 emitters are drawn as the bar; the `6n` draw is a square emitter |
 | Missile (weapon 2) into a wall | a `10n - 2` draw on its own texture `0xdfadf0` (278, 168, 318, 38, 178, 58: n = 28, 17, 32, 4, 18, 6), a `6n` draw on `0xdfd0f0` | `WO_MISSILE_EXPLO`'s class-7 emitter as the capped bar (80); `WO_MISSILE_BOUNCE`'s is not told apart from the other `10n - 2` draws on `0xe11e50` |
 | wreck, `Ship_SetState(entity, 5)` (`psp-pure-wreck-blast.py --from-injection`) | six `10n - 2` draws, one a node, all the same count (68, then 128, then 138 to 158) on `0xdc2df0`, and six `6n` draws on `0xdd9f70` | `WO_SHIP_DEATH_SPARKS`'s class-7 emitter at the six wreck nodes as the capped bar (confidence 85) |
@@ -183,12 +183,35 @@ original frame. (At severity `1.66`, as the damage branch scales, ours' bar was 
 0.19x, the original's frame holding the glow of another emitter; no-damage: ours 154 against 48, 3.2x). Whether ours' streaks live longer or the age
 lag is one update off is untested; the spark's glow and smoke are other emitters (the original's big flash at k 4 is not the streak).
 
-**Open (each needs a frame ours can pair)**: `WO_SHIP_DEATH_SPARKS` (a rival's wreck at `--force-wreck 40:7` is one fireball at the compared ages: white and
-capped frames cannot be told apart), `WO_QUAKE` (ours draws no wave at the held pose in 36 ticks: white and bar are byte-identical), `WO_MISSILE_EXPLO` and
-`WO_MISSILE_BOUNCE` (ours' missile has not exploded by tick 48 from the same pose: byte-identical), `WO_PLASMA_HEAD` (ours draws no class-6 arcs there:
-byte-identical at four ages; the original's head draws the arcs and a dark disc, and `rides_owner_frame` is Pulse's file alone). For all four the original's
-GE list above already shows the law; wiring one is adding its name to `POOL_BARS` or `CAPPED_BARS` in `crates/pure/src/effects.rs` and a pair that shows
-ours drawing it.
+**Not wired (each decided against its own frame; a first set of weapon pairs of 2026-12-03 pressed circle, which is the absorb, and is withdrawn)**.
+Fire is square (`input-bindings.md`, `OPT_CTRL_FIRE`); the original fires by writing the held id and the fire byte (`psp-pure-weapon-fire.py`), ours by
+`--give <weapon>` and square at tick 520 on the original's pose (`psp-pure-contact-ours.py --weapon` presses circle and is **not** the recipe: use
+`--input-script` with `square`):
+
+- `WO_QUAKE` (c6 2): ours now draws the wave and the original's wash at the held pose (k 12, 24, 36) and white and bar differ. Warm-bright pixels
+  right of x 230 with the pre-fire frame as control: original 2856, 1213, 28; white 5260, 3059, 251; bar 4550, 2086, 121 (pooled 4097, 8570, 6757: white
+  2.09x, bar 1.65x); mean hue 24.1, 23.9, 24.2; saturation 0.56, 0.53, 0.55. The bar is nearer on count and extent at two of three frames and level on
+  hue (white nearer by 0.01 degrees), which is **not** "nearer on hue and count"; and both draw tall pink and yellow streak columns at k 36 that the
+  original's debris-and-glow frame does not hold, so ours' Quake streaks are too strong by a cause that is not the draw law. Left unwired; wiring it
+  is `engine_effects::QUAKE_EFFECT` in `POOL_BARS`.
+- `WO_PLASMA_HEAD` (c6 1): a valid pair (square, charge 0.4 to 1.0 s): ours white draws two long straight white-blue beams about 200 px across the nose
+  where the original draws thin jagged violet arcs about 100 px; ours with the bar draws thin jagged blue-white arcs. The box metric cannot score it:
+  the original's dark disc and violet glow (the head's other emitters, muted on Pure) hold 3100 to 8900 pixels of the violet band against ours' 130 to 630.
+  **The strongest candidate to wire next** (`engine_effects::PLASMA_FLARE_EFFECT` in `POOL_BARS`); the GE list agrees (one new `6n - 2` draw on its own texture).
+- `WO_MISSILE_EXPLO`, `WO_MISSILE_BOUNCE` (c7 1 each): from the held pose ours' missile has not exploded by tick 700 (byte-identical white and capped frames
+  at ticks 556 to 700). A frame needs a natural flight into a wall.
+- `WO_SHIP_DEATH_SPARKS` (c7 1): `--force-wreck 40:7` shows the rival's wreck from tick about 70, a small fireball far down the road; white and
+  capped differ by 0.2 px at tick 76. (An earlier comparison at tick 166, 2.1 s after the edge, was past the 1.5 s blast and is withdrawn.)
+
+For all four the original's GE list above shows the law; wiring one is adding its name to `POOL_BARS` or `CAPPED_BARS` in `crates/pure/src/effects.rs`
+and a pair that shows ours drawing it.
+
+**A held-out scrape could not be scored.** Four further scrapes (the same state, cross held, stick pushed) gave `f12 = 0.0016`, `0.0226`, `0.0077`,
+`0.0020` (a near-stationary craft at the wall), whose first trigger call is gated and the spark appears at k 8 to 10, and one aligned on the effect
+spawn (`--spawn`) whose spark sat at the craft's left front where none of ours' four locators (nodes 0 to 3; 4 and 5 do not exist on the Feisar hull)
+reproduces it with ours' own chase camera. So the wiring of the collision sparks rests on the first scrape, the forced no-damage scrape, and the GE
+census, not on a second scored pair.
+
 
 2048 and Omega: **checked, differs** - their templates are HD's lineage (`ps3-hdfury-eu` `PartRender`), not this PSP routine, and are left muted. HD: not this engine.
 

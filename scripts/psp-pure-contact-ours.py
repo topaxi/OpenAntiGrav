@@ -42,8 +42,8 @@ def main():
     ap.add_argument("--oag-game", default=str(HERE.parent / "target/debug/oag-game"))
     ap.add_argument("--mode", default="time_trial")
     ap.add_argument("--nodamage", action="store_true", help="throw the no-damage spark (the original's call with the damaged flag clear)")
-    ap.add_argument("--weapon", help="instead of a spark: give this weapon (`--give`) and press circle at tick 4, the craft held on the pose of frame `--contact` "
-                    "(`psp-pure-weapon-fire.py`'s poses.jsonl); frame k is shot at tick 4 + 2 * (k - 2), the original's 30 Hz updates in ours' ticks")
+    ap.add_argument("--weapon", help="instead of a spark: give this weapon (`--give`) and press square (fire) at tick 520, the craft held on the pose of frame `--contact` "
+                    "(`psp-pure-weapon-fire.py`'s poses.jsonl); frame k is shot at tick 520 + 2 * (k - 2), the original's 30 Hz updates in ours' ticks")
     ap.add_argument("--control", action="store_true", help="throw no spark: the same posed scene, for the metric's control")
     ap.add_argument("--extra", nargs="*", default=[])
     args = ap.parse_args()
@@ -73,8 +73,8 @@ def main():
                                     "up": r["up"], "fwd": r["fwd"], "pos": r["pos"], "vel": r["vel"]}], with_player=True)
         if args.weapon:
             script = args.out / "press.inputs"
-            script.write_text("4 none\n1 circle\n600 none\n")
-            posed = ["--ticks", str(4 + 2 * max(k - LAG_UPDATES, 0)), "--give", args.weapon, "--input-script", str(script)]
+            script.write_text("520 none\n1 square\n600 none\n")
+            posed = ["--ticks", str(520 + 2 * max(k - LAG_UPDATES, 0)), "--give", args.weapon, "--input-script", str(script)]
         else:
             posed = ["--ticks", "0", "--field-from", field, "--field-warmup",
                      *([] if args.control else ["--pose-spark", "0:%d:%.4f:%.3f%s" % (args.node, age, args.severity, ":nodamage" if args.nodamage else "")])]
