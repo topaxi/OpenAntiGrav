@@ -1062,8 +1062,7 @@ ours 1.65 / 1.65 / 1.61 (0.96 to 1.01x), where aspect 1 gave 0.82 / 0.82 / 0.80
 (0.48 to 0.50x). Ours is `System::vertices` on the effect with a placed sheet
 rect, at the matching ticks; the original is the RPCS3 command ring. A class-7
 template keeps a cap of one size: Pulse's template routine (`FUN_08916d00`) takes
-its ratio from its own descriptor, unread, and no shipped template authors a
-class-7 aspect other than 1.
+its ratio from its own descriptor, unread.
 
 Which files change, from a census of every class-7 emitter with an aspect other
 than 1: Pulse PSP and PS2 `WO_MISSILE_BOUNCE` (aspect 2, in the Missile's

@@ -596,9 +596,12 @@ a float that only ever multiplies `param_1`.
 
    All eight take the same flat colour.
 
-The pool's class 7 goes through `FUN_08918160` and not this routine: it scales the
-along vector by particle `+0x70` and then by `res+0x4c8` (static, 2026-12-03,
-confidence 85), so there `cap_ratio` is the record's aspect. This routine's own
+The pool's class 7 goes through `FUN_08918160` and not this routine
+(`ParticleSystem_DrawEmitterPool` calls it at `0x08919468`): it writes ten vertices a
+particle into one `10n - 2` strip, as Pure's `FUN_08874bc4` does
+([particle-bars.md](../psp-pure-usa/particle-bars.md)), and scales the along vector by
+particle `+0x70` and then by `res+0x4c8` (static, 2026-12-03, confidence 85), so there
+`cap_ratio` is the record's aspect. This routine's own
 caller (`ParticleSystem_DrawParticle`, `0x08918b9c`) passes `0x64` of its
 descriptor, a field that is unread.
 
