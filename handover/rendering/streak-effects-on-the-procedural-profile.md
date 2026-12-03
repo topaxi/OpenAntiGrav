@@ -61,7 +61,8 @@ is in `pob.md`, "Ranked by exposure"):
    hit spark. Kind: read, then capture. 1 hour.
 6. The particle pool is HD's for HD (`docs/ghidra/functions/ps3-hdfury-eu/particle-pool.md`, 8192 shared, newborn dropped). Open:
    Pulse PSP (2048), Pure (4096), 2048 and Omega (8192) share the law and are not wired (set `Effects::particle_pool`; Pulse
-   needs a PSP capture, Pure and the PS2 an emit-path read); a block of 32 per instance, per-instance authored caps, per-instance
+   is the reference title and wiring it moves every Pulse pair, so re-score them; Pure's and Omega's emit callers and the
+   whole PS2 are unread); a block of 32 per instance, per-instance authored caps, per-instance
    draw order and the 64 child emitter states against HD's 1024 handles are not modelled (the Detonator bomb's `Trail_Ribbon`
    hits the 64). Kind: wire (Omega, 2048), then capture (Pulse). 1 to 2 hours each; child emitter states 2 hours.
 7. The Quake's fire is 26 % saturated pixels in the original against 0.2 to 2 % in ours at the same age: pose a pair

@@ -94,15 +94,39 @@ Not modelled, and where ours differs from the original:
 - **Draw order.** HD walks each instance's chain from the newest block; ours draws in slot order.
 - **The authored cap** is counted across every live instance of an emitter, stricter than the
   original's per-instance count (`System::live_for`).
+- **`Stage::pre_age`** on a freshly claimed instance runs before `Stage::advance` has handed it the
+  stage's remaining room, so it is bounded by the pool size alone.
 - **Child emitter states** stay capped at `MAX_EMITTER_STATES` (64) per instance, against 1024
   handles over the whole manager. With 200 debris each starting a trail child, the Detonator bomb
   reaches it.
 
+## What it changes
+
+Quads a seed, four seeds, one instance, the named emitter alone drawn (the others still emit),
+256 slots against the pool:
+
+| Effect, emitter | Ticks | 256 slots | Pool |
+| --- | --- | --- | --- |
+| `WO_BOMB_EXPLO_DETONATOR` `streaks_fat` | 1, 4, 6, 8, 10, 12 | 0 at every tick | 10, 10, 10, 10, 9, 6.5 |
+| `WO_QUAKE` `FIRE_STREAKS` | 60, 200, 344, 365, 385 | 0 at every tick | 27.5, 24.25, 23.75, 27.5, 24.75 |
+| `WO_SHIP_EXPLOSION` `FIRESPIKES` | 4, 6, 8, 10 | 34.25, 15.75, 3.5, 0 | 40, 35.75, 25.5, 18.75 |
+| `WO_SHIP_EXPLOSION` `FIRE_TRAILS_ONEQUAD` | 4, 6, 8, 10 | 4, 3, 1, 0 | 4, 4, 4, 4 |
+
+The original's films hold 11 `FIRESPIKES` and 3 `FIRE_TRAILS_ONEQUAD` quads at tick 10
+([pob.md](../../../formats/pob.md), "The wreck against the original"). The film frames themselves are
+not a picture comparison: they are whited out and flown at 480 km/h, ours is posed on the grid.
+
 ## Cost
 
-Particle storage is 100 bytes a particle, allocated on growth and reused: a full 8192 is about
-0.8 MiB against 1.7 MiB of fixed arrays before. Measured on a Radeon RX 7800 XT at 1920x1080,
-Talon's Junction, `--race --opponents --force-wreck 40:7`:
+**Memory.** A particle is 100 bytes. Each of a `Stage`'s 64 instances keeps the 264 slots it had
+(1.7 MiB); a pooled effect grows its own in steps of 256 and gives them back when it finishes or its
+instance is reclaimed. In the pile-up below the stage held at most 20,992 slots against 16,896 before
+(2.0 MiB against 1.7), with 4,199 particles live, and 17,664 once only a looping effect was left. The
+bound in theory is higher, 64 instances each keeping a pool's worth while still running (about 52 MB);
+nothing measured comes near it.
+
+**GPU.** Radeon RX 7800 XT, 1920x1080, Talon's Junction,
+`--race --opponents --force-wreck 40:7`:
 
 | Tick | `exhaust, sparks, clouds, ghost` GPU span, before / after | Fragments |
 | --- | --- | --- |
@@ -110,11 +134,15 @@ Talon's Junction, `--race --opponents --force-wreck 40:7`:
 | 50 (10 after the blast) | 44.5 / 68 us | 1.72 M / 2.81 M |
 | 58 | 20.4 / 29.3 us | 0.68 M / 1.12 M |
 
-(`--features perf-probe`, `OAG_RENDER_GPU_BENCH=200`, two runs each, spread under 1 us.) The CPU
-side, `Stage::advance` plus `extend_vertices` per tick, lowest of 25 runs on a loaded machine: one
-collision spark unchanged (17 us), one wreck and its plume 43 to 73 us, a synthetic pile-up (two
-wrecks, a Detonator bomb, a Quake, four rocket hits; 2,162 to 4,199 particles) 263 to 479 us, 1.3 %
-of a 60 Hz tick. Not measured: an integrated GPU, where the extra fill costs more, and a Steam Deck.
+(`--features perf-probe`, `OAG_RENDER_GPU_BENCH=200`, two runs each, spread under 1 us.) The race
+pass total was 933 to 1,009 us in every run.
+
+**CPU.** `Stage::advance` plus `extend_vertices` a tick, lowest of 25 runs on a loaded machine (before
+the storage release above, which acts only on a finished instance): one collision spark unchanged
+(17 us either way); a wreck and its plume 43 us to 73 us; a synthetic pile-up (two wrecks, a Detonator
+bomb, a Quake, four rocket hits; 2,162 to 4,199 particles live) 263 us to 479 us. The pile-up's
+**increase** of 216 us is 1.3 % of a 60 Hz tick, its total 2.9 %. Not measured: an integrated GPU,
+where the extra fill costs more, and a Steam Deck.
 
 Peak live particles per effect over 900 ticks and three seeds, one instance, authored caps alone:
 `WO_SHIP_EXPLOSION` 696, `WO_QUAKE` 806, `WO_BOMB_EXPLO_DETONATOR` 1,270,
