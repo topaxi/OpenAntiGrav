@@ -122,15 +122,23 @@ impl Effect {
                 spec.frame_range = None;
             }
             spec.size_ramp = spec.authored_size_ramp.filter(|_| kept.size_ramps);
-            spec.size_steps = (kept.stepped_size && !spec.template)
-                .then(|| spec.authored_size_steps.clone())
-                .flatten();
             spec.short_run = false;
         }
         if !kept.templates {
             self.mute_templates();
         }
         self.mute_rotation(kept.templates);
+        self.play_size_steps(kept.stepped_size);
+    }
+
+    /// [`Kept::stepped_size`] on every emitter but a sprite template. A load that keeps every
+    /// Pulse PSP draw law calls it itself, because no reset runs on it.
+    pub fn play_size_steps(&mut self, on: bool) {
+        for spec in &mut self.emitters {
+            spec.size_steps = (on && !spec.template)
+                .then(|| spec.authored_size_steps.clone())
+                .flatten();
+        }
     }
 }
 
