@@ -2674,7 +2674,19 @@ Therma's cube, hashed before and after). Race frames (`--race --seed 7 --ticks 3
 enhanced water, Pulse PSP, HD (both water settings), Omega and 2048; only the commit in the PNG
 metadata differs. Peak resident set of a headless one-tick race (five runs each, medians, MiB):
 Pulse PSP water 283 / 287, Pure 293 / 296, PS2 368 / 367, PSP default 284 / 284, HD 708 / 709,
-Omega 1,564 / 1,565, 2048 497 / 497. No per-frame code changed. `just check-web` passes.
+Omega 1,564 / 1,565, 2048 497 / 497. `just check-web` passes.
+
+**Frame time.** No per-frame code changed. `--features perf-probe` builds of both
+(`CARGO_INCREMENTAL=0`), headless PSP race, `taskset -c 4`: `Scene::render` CPU median 267 and
+304 us before, 197 and 297 us after (load 30 to 50, so only "not slower"); the same pipeline sets
+(176), buffer writes (10, 62 KiB) and array binds per frame; allocations 1,103 before, 1,086
+after at frame 300. The race pass GPU time reads 0.18 to 0.19 ms on both (`--frame-log`, windowed
+in headless gamescope). **User instructions per recorded frame are 0.7 to 0.8 % higher** (three
+runs each: 5.91 to 5.92 M before, 5.96 to 5.97 M after), by the same amount on the default
+profile, where no map is built. On the main thread the difference sits in code the change does
+not touch (the shadow conform's inlining moved, the LOD switch, the counting allocator), so it is
+read as codegen placement, **which is not proven**. Wall-clock frame time could not be compared:
+both binaries ran 0.83 ms at load 8 and 5 to 8 ms at load 30 to 85.
 
 **Tests.** `sky_paraboloid::tests::a_cast_map_is_the_same_whatever_the_row_split` (a wrong
 band offset turns it red) and `a_cube_map_is_the_same_whatever_the_row_split`;
