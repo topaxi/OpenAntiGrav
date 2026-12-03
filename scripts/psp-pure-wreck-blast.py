@@ -64,12 +64,16 @@ def main():
     ap.add_argument("--mode", choices=("frames", "spawns"), default="frames")
     ap.add_argument("--inject-frame", type=int, default=5)
     ap.add_argument("--dump-after", default="-1,3,6", help="GE dumps at these frames relative to the blast frame")
+    ap.add_argument("--from-injection", action="store_true",
+                    help="photograph every update from the injection (the state 5 edge, where `WO_SHIP_DEATH_SPARKS` and the node blast fire), named `i<since>_f<frame>.png`")
+    ap.add_argument("--dump-since", default="", help="with --from-injection: GE dumps at these updates after the injection")
     ap.add_argument("--shot-from", type=int, default=-3)
     ap.add_argument("--shot-to", type=int, default=24)
     ap.add_argument("--timeout", type=float, default=60.0)
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     dumps_at = [int(v) for v in args.dump_after.split(",")]
+    since_dumps = [int(v) for v in args.dump_since.split(",") if v]
     dbg = Debugger(args.port)
     log = []
     replies = []
@@ -111,6 +115,13 @@ def main():
                 if blast is None and row["state"] == 6:
                     blast = frame
                     print("blast frame %d (since %d)" % (frame, frame - injected), file=sys.stderr)
+                if args.from_injection and blast is None:
+                    since = frame - injected
+                    if since in since_dumps:
+                        tickets["since%+d" % since] = dbg.send("gpu.record.dump")
+                        row["dump"] = "since%d" % since
+                    name = "i%03d_f%04d.png" % (since, frame)
+                    row["shot"] = name if pair.shoot(args.display, args.out / name) else None
                 if blast is None and row["timer"] <= 0.05 and "pre_dump" not in tickets and -1 in dumps_at:
                     tickets["pre_dump"] = dbg.send("gpu.record.dump")
                     row["dump"] = "pre"
