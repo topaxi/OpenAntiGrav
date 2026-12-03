@@ -24,12 +24,16 @@ pub(crate) use scene_block::{SceneBlocks, SceneKind, Staging, UniformBlocks, Upl
 /// validation error waiting to happen.
 pub(super) struct Drawable {
     model: std::sync::Arc<Model>,
-    pipeline: wgpu::RenderPipeline,
-    alpha_test_pipeline: wgpu::RenderPipeline,
+    pipeline: oag_mesh::mesh_render::Pipeline,
+    /// `pipeline`'s groups 0 and 3, the uniforms and the animation blocks, read without
+    /// waiting for a pipeline still compiling.
+    uniform_layout: wgpu::BindGroupLayout,
+    anim_layout: wgpu::BindGroupLayout,
+    alpha_test_pipeline: oag_mesh::mesh_render::Pipeline,
     /// One per alpha-test reference this model's own batches ask for - see
     /// `oag_vex::vex::Batch::alpha_test_reference`. Empty on anything but a
     /// `.vex` model.
-    cutout_pipelines: Vec<(f32, wgpu::RenderPipeline)>,
+    cutout_pipelines: Vec<(f32, oag_mesh::mesh_render::Pipeline)>,
     /// The same four with back faces culled, for the draws that ask - see
     /// `mesh_render::Built::culled`.
     culled: Option<mesh_render::SolidSet>,
@@ -40,15 +44,18 @@ pub(super) struct Drawable {
     /// [`Self::set_velocity_read`]. `true` until told otherwise, so a drawable nobody
     /// gates writes velocity as it always did.
     velocity_read: std::sync::atomic::AtomicBool,
-    blend_pipeline: [wgpu::RenderPipeline; 2],
+    blend_pipeline: [oag_mesh::mesh_render::Pipeline; 2],
     /// The other two recovered transparent blend classes. Selected per draw
     /// call, because a single model mixes them - see
     /// `oag_vex::vex::Batch::blend_class`.
-    additive_pipeline: [wgpu::RenderPipeline; 2],
-    unblended_pipeline: [wgpu::RenderPipeline; 2],
+    additive_pipeline: [oag_mesh::mesh_render::Pipeline; 2],
+    unblended_pipeline: [oag_mesh::mesh_render::Pipeline; 2],
     /// One pair per equation this model's own file authors - see
     /// `mesh_render::Built::authored_pipelines`. Empty on a Pulse model.
-    authored_pipelines: Vec<((wgpu::BlendState, bool), [wgpu::RenderPipeline; 2])>,
+    authored_pipelines: Vec<(
+        (wgpu::BlendState, bool),
+        [oag_mesh::mesh_render::Pipeline; 2],
+    )>,
     /// `mesh_render::Built::plain_blend`.
     plain_blend: Option<mesh_render::PlainBlend>,
     /// The depth prepass pair, for the one drawable built with it - Wipeout
@@ -282,6 +289,8 @@ impl Drawable {
             anim_buffer,
             node_anim_buffer,
             emissive_buffer,
+            uniform_layout,
+            anim_layout,
         } = mesh_render::build_with(
             device,
             queue,
@@ -341,7 +350,7 @@ impl Drawable {
         });
         let uniform_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("race uniforms"),
-            layout: &pipeline.get_bind_group_layout(0),
+            layout: &uniform_layout,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
                 resource: uniforms.as_entire_binding(),
@@ -381,6 +390,8 @@ impl Drawable {
             bound: std::sync::OnceLock::new(),
             model,
             pipeline,
+            uniform_layout,
+            anim_layout,
             alpha_test_pipeline,
             cutout_pipelines,
             culled,

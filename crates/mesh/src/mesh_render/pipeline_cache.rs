@@ -21,6 +21,11 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+mod compile;
+
+pub use compile::Pipeline;
+pub(crate) use compile::Request;
+
 /// Everything that distinguishes one render pipeline `build` creates from
 /// another, **except the bind group layouts it was built against**, which
 /// the shader module stands for: the default module's group 1 is
@@ -44,7 +49,7 @@ struct Key {
     /// optional: two pipelines differing only by where `texcoord` comes from
     /// (`super::Texcoords`) are otherwise one key, and the second caller got
     /// the first's pipeline reading a buffer it never bound.
-    vertex_buffers: Vec<Option<(u64, wgpu::VertexStepMode, Vec<wgpu::VertexAttribute>)>>,
+    vertex_buffers: Vec<Option<compile::OwnedLayout>>,
     fragment_entry: &'static str,
     targets: Vec<Option<wgpu::ColorTargetState>>,
     primitive: wgpu::PrimitiveState,
@@ -98,7 +103,9 @@ struct Cache {
     /// `[default, bindless]`.
     shader: [Option<wgpu::ShaderModule>; 2],
     /// Each pipeline with the [`Kept`] generation that last asked for it.
-    pipelines: HashMap<Key, (wgpu::RenderPipeline, u64)>,
+    pipelines: HashMap<Key, (Pipeline, u64)>,
+    /// Where a miss compiles, with [`Scope::compile_on_workers`]; inline without.
+    pool: Option<compile::Pool>,
     /// The generation a hit or a build stamps on its pipeline (see [`Kept::trim`]).
     generation: u64,
     /// Whether [`Kept::build`] installed this cache: a [`Scope`] opened inside it builds on the
@@ -329,6 +336,39 @@ impl Scope {
         });
     }
 
+    /// Every pipeline this scope compiles from now on is created on one of `workers` threads
+    /// while the build goes on, and read where it is first used ([`Pipeline`]); with 0 (or where
+    /// no thread starts, the browser among them) each is created where it is asked for, as
+    /// without this call. Call [`Self::finish_compiles`] before the scene draws.
+    pub fn compile_on_workers(&self, workers: usize) {
+        CACHE.with(|cell| {
+            if let Some(cache) = cell.borrow_mut().as_mut() {
+                cache.pool = compile::Pool::start(workers);
+            }
+        });
+    }
+
+    /// The workers [`Self::compile_on_workers`] would start for a scene build on this system.
+    #[must_use]
+    pub fn default_workers() -> usize {
+        compile::default_workers()
+    }
+
+    /// Waits for every pipeline [`Self::compile_on_workers`] handed out and stops the workers;
+    /// later misses compile inline. Returns `(pipelines compiled on the workers, reads that
+    /// waited for one before this call)`.
+    pub fn finish_compiles(&self) -> (u32, u32) {
+        let pool = CACHE.with(|cell| {
+            cell.borrow_mut()
+                .as_mut()
+                .and_then(|cache| cache.pool.take())
+        });
+        pool.map_or((0, 0), |mut pool| {
+            let waited = pool.finish();
+            (pool.queued, waited)
+        })
+    }
+
     /// `(shader module: calls, reused)` over this scope's life so far.
     #[must_use]
     pub fn shader_counts(&self) -> (u32, u32) {
@@ -397,7 +437,7 @@ impl Drop for Scope {
 pub struct Kept {
     shader: [Option<wgpu::ShaderModule>; 2],
     /// Each pipeline with the generation of the last [`Self::build`] that asked for it.
-    pipelines: HashMap<Key, (wgpu::RenderPipeline, u64)>,
+    pipelines: HashMap<Key, (Pipeline, u64)>,
     /// Bumped by each [`Self::build`].
     generation: u64,
 }
@@ -625,41 +665,26 @@ fn create_shader_module(device: &wgpu::Device, bindless: bool) -> wgpu::ShaderMo
 
 /// One of `build`'s render pipelines: shared for the life of an open
 /// [`Scope`] with every earlier call whose descriptor-affecting state was the
-/// same, freshly created and uncached with none open. `create` runs only on a
-/// cache miss.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn cached_pipeline(
-    shader: &wgpu::ShaderModule,
-    vertex_entry: &'static str,
-    vertex_buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
-    fragment_entry: &'static str,
-    targets: &[Option<wgpu::ColorTargetState>],
-    primitive: wgpu::PrimitiveState,
-    depth_stencil: Option<wgpu::DepthStencilState>,
-    multisample: wgpu::MultisampleState,
-    constants: &[(&'static str, f64)],
-    create: impl FnOnce() -> wgpu::RenderPipeline,
-) -> wgpu::RenderPipeline {
+/// same, freshly created and uncached with none open. A miss is created here,
+/// or on a worker after [`Scope::compile_on_workers`].
+pub(crate) fn cached_pipeline(request: &Request<'_>) -> Pipeline {
     CACHE.with(|cell| match cell.borrow_mut().as_mut() {
-        None => create(),
+        None => Pipeline::ready(request.create()),
         Some(cache) => {
             let key = Key {
-                shader: shader.clone(),
-                vertex_entry,
-                vertex_buffers: vertex_buffers
-                    .iter()
-                    .map(|layout| {
-                        layout
-                            .as_ref()
-                            .map(|l| (l.array_stride, l.step_mode, l.attributes.to_vec()))
-                    })
-                    .collect(),
-                fragment_entry,
-                targets: targets.to_vec(),
-                primitive,
-                depth_stencil,
-                multisample,
-                constants: Key::constants_of(constants, vertex_entry, fragment_entry),
+                shader: request.shader.clone(),
+                vertex_entry: request.vertex_entry,
+                vertex_buffers: request.owned_vertex_buffers(),
+                fragment_entry: request.fragment_entry,
+                targets: request.targets.to_vec(),
+                primitive: request.primitive,
+                depth_stencil: request.depth_stencil.clone(),
+                multisample: request.multisample,
+                constants: Key::constants_of(
+                    request.constants,
+                    request.vertex_entry,
+                    request.fragment_entry,
+                ),
             };
             cache.pipeline_calls += 1;
             let generation = cache.generation;
@@ -668,7 +693,10 @@ pub(crate) fn cached_pipeline(
                 *used = generation;
                 return pipeline.clone();
             }
-            let pipeline = create();
+            let pipeline = match cache.pool.as_mut() {
+                Some(pool) => pool.submit(request),
+                None => Pipeline::ready(request.create()),
+            };
             cache.built += 1;
             cache.pipelines.insert(key, (pipeline.clone(), generation));
             pipeline

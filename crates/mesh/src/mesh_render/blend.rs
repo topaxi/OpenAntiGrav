@@ -74,13 +74,13 @@ pub const ADDITIVE_BLEND: wgpu::BlendState = wgpu::BlendState {
 #[derive(Debug, Clone, Copy)]
 pub struct TransparentPipelines<'a> {
     /// [`super::Built::blend_pipeline`].
-    pub alpha_over: &'a [wgpu::RenderPipeline; 2],
+    pub alpha_over: &'a [super::Pipeline; 2],
     /// [`super::Built::additive_pipeline`].
-    pub additive: &'a [wgpu::RenderPipeline; 2],
+    pub additive: &'a [super::Pipeline; 2],
     /// [`super::Built::unblended_pipeline`].
-    pub unblended: &'a [wgpu::RenderPipeline; 2],
+    pub unblended: &'a [super::Pipeline; 2],
     /// [`super::Built::authored_pipelines`].
-    pub authored: &'a [((wgpu::BlendState, bool), [wgpu::RenderPipeline; 2])],
+    pub authored: &'a [((wgpu::BlendState, bool), [super::Pipeline; 2])],
 }
 
 impl<'a> TransparentPipelines<'a> {
@@ -98,7 +98,7 @@ impl<'a> TransparentPipelines<'a> {
     /// to [`Self::alpha_over`] rather than panicking, for the caller that pairs
     /// a `Built` with a different model.
     #[must_use]
-    pub fn select(&self, draw: &crate::mesh::DrawCall) -> &'a wgpu::RenderPipeline {
+    pub fn select(&self, draw: &crate::mesh::DrawCall) -> &'a super::Pipeline {
         let set = match Pick::of(draw) {
             Pick::Authored(key) => self
                 .authored
@@ -146,10 +146,10 @@ impl Pick {
 pub struct PlainBlend {
     /// Per entry of `Model::transparent_draws`, whether it draws through these.
     pub draws: Vec<bool>,
-    pub alpha_over: [wgpu::RenderPipeline; 2],
-    pub additive: [wgpu::RenderPipeline; 2],
-    pub unblended: [wgpu::RenderPipeline; 2],
-    pub authored: Vec<((wgpu::BlendState, bool), [wgpu::RenderPipeline; 2])>,
+    pub alpha_over: [super::Pipeline; 2],
+    pub additive: [super::Pipeline; 2],
+    pub unblended: [super::Pipeline; 2],
+    pub authored: Vec<((wgpu::BlendState, bool), [super::Pipeline; 2])>,
 }
 
 impl PlainBlend {

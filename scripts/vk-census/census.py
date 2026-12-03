@@ -85,6 +85,8 @@ def print_steps(path):
         total["stage"] += s["stage_ms"]
         seen |= s["mods"]
     print(f"{'race-build total (stages with pipelines)':48s} {total['stage']:9.1f} {total['pipes']:9d} {len(seen):6d} {total['cpu'] / 1000:13.1f} {total['wall'] / 1000:14.1f}")
+    every = sum(s["stage_ms"] for name, s in stages.items() if name.startswith("scene"))
+    print(f"{'race-build, every scene stage':48s} {every:9.1f}")
     for thread, s in other.items():
         print(f"  other thread {thread}: {s['pipes']} pipelines, {len(s['mods'])} SPIR-V, driver cpu {s['cpu'] / 1000:.1f} ms")
 

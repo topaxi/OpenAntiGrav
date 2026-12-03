@@ -33,14 +33,14 @@ pub(super) struct Shared<'a> {
 /// rule for its mask as for its colour.
 #[derive(Debug, Clone)]
 pub struct Stamp {
-    pub alpha_over: [wgpu::RenderPipeline; 2],
-    pub additive: [wgpu::RenderPipeline; 2],
+    pub alpha_over: [super::Pipeline; 2],
+    pub additive: [super::Pipeline; 2],
 }
 
 impl Stamp {
     /// The pipeline one transparent draw stamps through.
     #[must_use]
-    pub fn select(&self, draw: &crate::mesh::DrawCall) -> &wgpu::RenderPipeline {
+    pub fn select(&self, draw: &crate::mesh::DrawCall) -> &super::Pipeline {
         let set = if Self::is_additive(draw) {
             &self.additive
         } else {
@@ -85,45 +85,20 @@ pub(super) fn pipelines(shared: &Shared<'_>) -> Stamp {
             cull_mode: cull.then_some(wgpu::Face::Back),
             ..Default::default()
         };
-        pipeline_cache::cached_pipeline(
-            shared.shader,
-            "vs_main",
-            shared.vertex_buffers,
-            entry,
-            &targets,
+        pipeline_cache::cached_pipeline(&pipeline_cache::Request {
+            device: shared.device,
+            layout: shared.layout,
+            label,
+            shader: shared.shader,
+            vertex_entry: "vs_main",
+            vertex_buffers: shared.vertex_buffers,
+            fragment_entry: entry,
+            targets: &targets,
             primitive,
-            Some(shared.depth_stencil.clone()),
-            shared.multisample,
+            depth_stencil: Some(shared.depth_stencil.clone()),
+            multisample: shared.multisample,
             constants,
-            || {
-                shared
-                    .device
-                    .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                        label: Some(label),
-                        layout: Some(shared.layout),
-                        vertex: wgpu::VertexState {
-                            module: shared.shader,
-                            entry_point: Some("vs_main"),
-                            buffers: shared.vertex_buffers,
-                            compilation_options: Default::default(),
-                        },
-                        fragment: Some(wgpu::FragmentState {
-                            module: shared.shader,
-                            entry_point: Some(entry),
-                            targets: &targets,
-                            compilation_options: wgpu::PipelineCompilationOptions {
-                                constants,
-                                ..Default::default()
-                            },
-                        }),
-                        primitive,
-                        depth_stencil: Some(shared.depth_stencil.clone()),
-                        multisample: shared.multisample,
-                        multiview_mask: None,
-                        cache: None,
-                    })
-            },
-        )
+        })
     };
     let alpha_over = shared.reach.alpha_over.pair(
         |cull| {

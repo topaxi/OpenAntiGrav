@@ -21,19 +21,19 @@ use super::pipeline_cache;
 #[derive(Debug, Clone)]
 pub struct Prepass {
     /// Depth only: `Less`, depth written, every colour target masked.
-    pub depth: wgpu::RenderPipeline,
+    pub depth: super::Pipeline,
     /// The opaque pipeline's own shading, `LessEqual` against the prepass's
     /// depth, depth not written.
-    pub shade: wgpu::RenderPipeline,
+    pub shade: super::Pipeline,
     /// [`Self::shade`] specialised to the draws of [`super::Built::plain_draws`], which name no
     /// emissive row. `None` on a model the split does not help.
-    pub plain: Option<wgpu::RenderPipeline>,
+    pub plain: Option<super::Pipeline>,
 }
 
 impl Prepass {
     /// The shading pipeline for a draw of the plain half (`plain`) or the rest.
     #[must_use]
-    pub fn shading(&self, plain: bool) -> &wgpu::RenderPipeline {
+    pub fn shading(&self, plain: bool) -> &super::Pipeline {
         self.plain.as_ref().filter(|_| plain).unwrap_or(&self.shade)
     }
 }
@@ -78,45 +78,20 @@ pub(super) fn pipelines(shared: &Shared<'_>) -> Prepass {
                 targets: &[Option<wgpu::ColorTargetState>],
                 depth: wgpu::DepthStencilState,
                 constants: &[(&'static str, f64)]| {
-        pipeline_cache::cached_pipeline(
-            shared.shader,
-            "vs_main",
-            shared.vertex_buffers,
-            entry,
+        pipeline_cache::cached_pipeline(&pipeline_cache::Request {
+            device: shared.device,
+            layout: shared.layout,
+            label,
+            shader: shared.shader,
+            vertex_entry: "vs_main",
+            vertex_buffers: shared.vertex_buffers,
+            fragment_entry: entry,
             targets,
-            shared.primitive,
-            Some(depth.clone()),
-            shared.multisample,
+            primitive: shared.primitive,
+            depth_stencil: Some(depth.clone()),
+            multisample: shared.multisample,
             constants,
-            || {
-                shared
-                    .device
-                    .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                        label: Some(label),
-                        layout: Some(shared.layout),
-                        vertex: wgpu::VertexState {
-                            module: shared.shader,
-                            entry_point: Some("vs_main"),
-                            buffers: shared.vertex_buffers,
-                            compilation_options: Default::default(),
-                        },
-                        fragment: Some(wgpu::FragmentState {
-                            module: shared.shader,
-                            entry_point: Some(entry),
-                            targets,
-                            compilation_options: wgpu::PipelineCompilationOptions {
-                                constants,
-                                ..Default::default()
-                            },
-                        }),
-                        primitive: shared.primitive,
-                        depth_stencil: Some(depth),
-                        multisample: shared.multisample,
-                        multiview_mask: None,
-                        cache: None,
-                    })
-            },
-        )
+        })
     };
     Prepass {
         depth: make(
