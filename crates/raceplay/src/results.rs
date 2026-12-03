@@ -187,7 +187,7 @@ impl Race {
         self.view.advance_seat_shakes(dt);
         self.view.advance_bomb_blast_models(dt);
         self.view.advance_wreck_fx(&self.core);
-        self.view.stage.advance(dt, &mut self.view.stage_rng);
+        self.view.advance_stage(dt);
         self.view.advance_scenery_fx(&self.core, dt);
         if self.core.sim.destroyed.sound == oag_title::destroyed::DestroyedSound::BlowupAndBlasts {
             // The sim stands still, so the blasts' cues are raised from here (outside the hash).

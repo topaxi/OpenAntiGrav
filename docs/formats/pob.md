@@ -798,7 +798,9 @@ draws a black ball. Each title reads mode 3 differently:
   instruction. Its HD-layout reader (`FUN_016ddf70`) has only the plain walk (confidence 55).
 
 Wired: `oag_title::Effects::colour_walk` and `oag_fx::psys::Effect::with_colour_law` (HD blends toward
-`oag_fx::psys::LIGHT`, a white stand-in **chosen, not measured**; 2048 and Omega's `Data\particles2048` walk reversed, Omega's `Data\particles` forward; Pulse and Pure
+the scene light sampled from the circuit's `.probes` per instance and update, read 2026-12-03,
+[env-probes.md](../ghidra/functions/ps3-hdfury-eu/env-probes.md), "The scene light"; the white
+`oag_fx::psys::LIGHT` only where a race has no probes; 2048 and Omega's `Data\particles2048` walk reversed, Omega's `Data\particles` forward; Pulse and Pure
 unchanged). 2048 and Omega author no mode-1 emitter, so only mode 3 changes there (`psys_2048_ground_truth.rs`,
 `psys_omega_ground_truth.rs`).
 
@@ -1959,5 +1961,10 @@ sample at the rival, dark in this tunnel, and ours uses the chosen white `oag_fx
 the lighting volume behind `RibbonEffects_SampleLighting` (`ps3-hdfury-eu/rocket-trail.md`, "Open"),
 which also tints every other `colour_mode` 3 effect (the ship explosion's root and more): an RE item,
 not a list entry, and the five samples are measured values of it on Talon's Junction near the
-start. **Not wired**: a fitted constant would be a guess.
+start. **Not wired**: a fitted constant would be a guess. **Read and wired 2026-12-03**: the
+volume is the circuit's `.probes` tail, and the five samples are its sections 44 to 47
+([env-probes.md](../ghidra/functions/ps3-hdfury-eu/env-probes.md), "The scene light"). Ours'
+smoke now draws dark blue-grey and translucent where it drew a white column (Talon's Junction,
+MODERATE, 35 ticks after the hit: the smoke box's mean RGB went from `(188, 194, 197)` to
+`(111, 134, 136)`).
 

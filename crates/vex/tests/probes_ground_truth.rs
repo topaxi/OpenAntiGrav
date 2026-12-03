@@ -12,6 +12,9 @@
 //!   better of lags 0, 1 and 2 is held to a small RMS. A reader that mis-decoded the
 //!   blocks, swapped the channels or located the wrong probes cannot get near it:
 //!   the nearest wrong probe sits at an RMS of 20-40 of 255.
+//! - The scene light HD's lit particles take ([`Probes::scene_lights`]) reproduces the five
+//!   vertex colours of `WO_DAMAGE_MODERATE`'s smoke a ring dump of the original recorded on
+//!   Talon's Junction, at the damaged rival's engine.
 
 use oag_assets::psarc::Archive;
 use oag_vex::probes::{IRRADIANCE_SIZE, Probes, REFLECTION_SIZE};
@@ -80,9 +83,57 @@ fn every_probes_file_on_the_disc_closes_its_layout() {
                 (5.0..60.0).contains(&across),
                 "{path}: pairs {across} apart on average"
             );
+            light_records_are_gains_in_range(&path, &probes);
         }
     }
     assert_eq!(seen, 28, "one per circuit direction");
+}
+
+/// Every gain is a finite `0..=1`, and both probes of a section carry one light record: the
+/// sample reads the left probe's only.
+fn light_records_are_gains_in_range(path: &str, probes: &Probes) {
+    for i in 0..probes.len() {
+        let (_, gain) = probes.light_record(i);
+        assert!((0.0..=1.0).contains(&gain), "{path}: probe {i} gain {gain}");
+    }
+    let shared = (0..probes.len() / 2)
+        .filter(|&s| probes.light_record(2 * s).0 == probes.light_record(2 * s + 1).0)
+        .count();
+    assert_eq!(
+        shared,
+        probes.len() / 2,
+        "{path}: pairs sharing a light colour"
+    );
+}
+
+/// The smoke's live vertex RGB, 0.34, 0.43, 0.51, 0.63 and 0.71 s after the Missile hit, and the
+/// instance's position then: the rival's centre from the same dump's craft table, five units back
+/// along its forward axis, where its engine sits
+/// (`docs/ghidra/functions/ps3-hdfury-eu/env-probes.md`, "The scene light").
+const LIVE_SMOKE: [([f32; 3], [u8; 3]); 5] = [
+    ([536.4, -22.3, -5.5], [50, 74, 100]),
+    ([542.2, -21.5, 0.9], [36, 55, 75]),
+    ([547.7, -20.9, 6.9], [24, 44, 59]),
+    ([554.9, -19.8, 15.0], [22, 48, 66]),
+    ([559.5, -18.9, 20.3], [22, 48, 66]),
+];
+
+/// The live vertex sits one below the light on every channel. No table-walked HD particle vertex
+/// reaches above `254` where its table authors `255` either, consistent with a step in the vertex
+/// write rather than the sample; its cause is unread
+/// (`docs/ghidra/functions/ps3-hdfury-eu/env-probes.md`, "The scene light").
+const VERTEX_STEP: u8 = 1;
+
+#[test]
+#[ignore = "needs the decrypted HD disc image"]
+fn the_scene_light_reproduces_the_live_damage_smoke() {
+    let Some(mut archive) = archive() else { return };
+    let probes = Probes::parse(&archive.read_path(TALONS).expect("reads")).expect("parses");
+    for (n, (at, live)) in LIVE_SMOKE.iter().enumerate() {
+        let light = probes.scene_lights().at(*at);
+        let drawn = light.map(|c| c.saturating_sub(VERTEX_STEP));
+        assert_eq!(drawn, *live, "sample {n} at {at:?}: light {light:?}");
+    }
 }
 
 fn pair(text: &str, key: &str) -> [f32; 3] {

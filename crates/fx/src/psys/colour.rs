@@ -38,26 +38,31 @@ impl ColourMode {
     }
 
     /// The particle's palette colour at `age` (`0..=1`); the alpha byte comes from the channel
-    /// either way.
+    /// either way. `light` is the instance's scene light, which only [`Self::LightBlend`] reads.
     #[must_use]
-    pub fn colour(self, palette: &[[f32; 4]; 256], age: f32, random_entry: u8) -> [f32; 4] {
+    pub fn colour(
+        self,
+        palette: &[[f32; 4]; 256],
+        age: f32,
+        random_entry: u8,
+        light: [f32; 3],
+    ) -> [f32; 4] {
         match self {
             Self::RandomEntry => palette[usize::from(random_entry)],
             // `palette[(int)(age * 255.999)]`, the original's own index.
             Self::OverLife => palette[(age * 255.999) as usize & 0xff],
             Self::ReverseLife => palette[((1.0 - age) * INDEX_SCALE) as usize & 0xff],
-            Self::LightBlend => light_blend(palette, age, LIGHT),
+            Self::LightBlend => light_blend(palette, age, light),
         }
     }
 }
 
-/// The scene light `L` HD's mode 3 blends toward: `RibbonEffects_SampleLighting`'s sample, which
-/// this project has not read, so the colour our lit ribbons already use.
+/// The scene light an instance blends toward until its caller samples one ([`Stage::relight`]):
+/// HD's comes from the circuit's `.probes` (`oag_vex::probes::Probes::scene_light`,
+/// `docs/ghidra/functions/ps3-hdfury-eu/env-probes.md`, "The scene light"). This white stands in
+/// only where a race has no probes to sample.
 ///
-/// **Chosen, not measured.** It is [`UNLIT_RGB`], the bright end of what the original's lighting
-/// volume returns for the rocket's ribbon; the live word of `Psys_BuildUpdateContext`'s `ctx+0xb04`
-/// is the unread value (`docs/ghidra/functions/ps3-hdfury-eu/ship-destroy.md`, "`colour_mode` 3 is a
-/// blend toward the scene light", read recipe).
+/// [`Stage::relight`]: super::Stage::relight
 pub const LIGHT: [f32; 3] = UNLIT_RGB;
 
 /// HD's mode 3 colour (`Psys_UpdateParticles`, `0x0028ce10`-`0x0028cf60`): per byte
@@ -90,6 +95,15 @@ pub enum ColourLaw {
 }
 
 impl Effect {
+    /// Whether any emitter blends toward the scene light, so an instance of it needs one
+    /// ([`super::Stage::relight`]).
+    #[must_use]
+    pub fn is_lit(&self) -> bool {
+        self.emitters
+            .iter()
+            .any(|spec| spec.colour_mode == ColourMode::LightBlend)
+    }
+
     /// Applies a source's colour-table law to every emitter that walks its table over life.
     pub fn with_colour_law(&mut self, law: ColourLaw) {
         for spec in &mut self.emitters {

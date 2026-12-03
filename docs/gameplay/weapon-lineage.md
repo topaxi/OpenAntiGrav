@@ -407,6 +407,16 @@ init carries it (applies, not wired).
 | Hit sparks | M: `Ship_Damage` branch | I:Pulse: the same sparks and `.COLLISIONS` cue (`Ship_Damage` unread; its `ShipCollisionFx_Trigger` is Pulse's) | M: `WO_SHIP_SPARK_DAMAGE_WEAPON` (the Cannon's craft hit) | I:HD: the Cannon's craft-hit spark; the other weapons' trigger unread | I:HD: the same; `ShipCollisionFx_Trigger` `kind 1` located, the event that raises it unread |
 | Disruptor | A | M: `WO_DISRUPTOR_HEAD` on the bolt, `WO_DISRUPTOR_EXPLO` and the camera-facing `electric_halo2.vex` (eased to 16 at 0.05, grey `1 - age`, 1.0 s) at its end ([weapon-effects.md](../ghidra/functions/psp-pure-usa/weapon-effects.md)); `WO_DISRUPTOR_LAUNCH` at the hull's `Ship Muzzle` node (the gate is the hull authoring one, class `0x394`, 85); on a disrupted craft `disruptor_effect.vex` eased `1 - 0.9^n` for the effect's `time` and faded under 0.05 (85), `disruptor_cockpit.vex` not wired | A | A | A |
 
+**HD's lit weapon particles take the circuit's light (2026-12-03, `particle-lighting`).** The
+`colour_mode` 3 emitters of `WO_ROCKET_FLARE`, `WO_ROCKET_EXPLO`, `WO_ROCKET_EXPLO_TRACK`,
+`WO_MINE_EXPLO` and `WO_CANNON_SPARKS` blend toward the scene light `RibbonEffects_SampleLighting`
+returns, now read from the circuit's `.probes` and sampled per instance and update (**M**, 88,
+[env-probes.md](../ghidra/functions/ps3-hdfury-eu/env-probes.md), "The scene light"), where they
+blended toward a chosen white. No weapon cell moves: the cells name the effects, not their
+colour source. 2048 and Omega: checked, differs (no light term in their walk). Pulse and Pure
+author no light blend. The Rocket's smoke ribbon, the same sample's other consumer, still
+pushes white (open).
+
 **HD's blends are encoded (2026-10-22, `hd-blend-space`).** Every HD weapon visual drawn into
 the race scene (models, psys, beams, flashes, the weapon quads) now combines with the scene in
 display values, as the console's shader packer makes it: the blend law is **M**
