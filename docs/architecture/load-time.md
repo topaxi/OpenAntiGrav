@@ -1217,7 +1217,7 @@ then `race-build` on `scene: sky, track shine, caustics`, where the shader compi
 spawned when `race-load` lands, so those two never share a frame. The pause menu's foliage
 build (below, "Foliage pipelines at the switch to depth") runs on a `foliage` worker and shows
 as `foliage pipelines` while it compiles. Speed plans being learned ahead show as
-`speed-plans  speed plans`: beside `race-load` and `race-build` on a circuit with a fork
+`speed-plans  speed plans`: beside `race-build` on a circuit with a fork
 (Pulse PSP EU `07_Track`), after the build lands where only this project's driver reads them.
 Work done on the frame thread itself cannot appear,
 because the overlay is drawn by the thread that is blocked doing it. `just test-data` runs `load_overlay_ground_truth`, which reads the corner
