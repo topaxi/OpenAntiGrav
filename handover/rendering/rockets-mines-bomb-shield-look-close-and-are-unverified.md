@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-10-31
+updated: 2026-12-03
 summary: "Rocket flare/smoke read from GE dumps 2026-10-31 (haze cause found, smoke alpha table); Mine, Bomb, shield looks unverified"
 ---
 
@@ -48,6 +48,14 @@ checks these first rather than rediscovering them:
   the PS2 source renders it solid and static (its own thread).
 
 ## Open
+
+**A hand-set fire bit is not a press (2026-12-03).** `psp-weapon-pair.py` without `--press` skips
+`Weapon_RequestFire`'s store of the vector at `record+0x10`
+([missile.md](../../docs/ghidra/functions/psp-pulse-usa/missile.md#a-real-press-the-launch-and-the-first-wall)).
+It moved the Missile; `mine.md` and `shuriken.md` read the same offset, so the Mine pairs below
+want one re-fire with `--press` (30 minutes) before their offsets are trusted. Also open: our
+Missile's first update leaves unscaled (the original's at `0.75`), and the bounce frame of HD,
+2048, Omega and of the Shuriken is unread.
 
 **2026-10-01 pass (Pulse PSP only), matched state.** Method, numbers and
 evidence are in `rocket-visuals.md`, `mine.md` and `shield-pickup.md` (each has a

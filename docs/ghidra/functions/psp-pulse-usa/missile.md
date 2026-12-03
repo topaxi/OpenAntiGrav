@@ -128,15 +128,24 @@ world->flags     |= 2;
 craft->held       = -1;          // craft + 0x1bc
 craft->fire_flags &= ~0x40;      // craft + 0x1b8
 if (world->live < 0x2e) {
-    // one spawn, from the craft's velocity when it is moving and from a pose
-    // row when it is not
-    dir = craft->velocity;                          // craft + 0x10
+    // one spawn, from the vector the press stored when it is long enough and
+    // from a pose row when it is not
+    dir = craft->velocity;                          // record + 0x10, see below
     if (vdot_t(dir, dir) < 0.1) dir = craft->pose.row2;
     Missile_Init(slot, &craft->pose, &dir, craft_index,
                  craft->target,                     // craft + 0x160
                  ...);
 }
 ```
+
+**`craft` here is the weapon record** (the one whose `+0x1b8` and `+0x1bc` the
+handler clears), so `+0x10` is not a body field. `Weapon_RequestFire`
+(`0x08862d9c`) ends by copying its second argument there, and
+`Ship_FireHeldWeapon` passes `*(entity+0x794)+0x140`, which reads as the craft's
+velocity (see [A real press](#a-real-press-the-launch-and-the-first-wall)). A fire
+bit written by hand skips that store and leaves the vector at zero, so the
+`< 0.1` fallback runs and the shot is not the one a player gets. Confidence **90**
+(decompile, and the two runs of that section).
 
 **The target is passed through unchecked**, and that settles a question this
 page used to leave open. `craft+0x160` is whatever `Ship_FireHeldWeapon` put
@@ -355,7 +364,8 @@ wires them together.
 *(float *)(self + 0x48) = vsqrt_s(vdot_t(dir, dir)) * 3.6 + stats[+0x44];
 ```
 
-that is, **the firing craft's own speed in km/h plus `launchSpeed`**, with a
+that is, **the firing craft's own speed in km/h plus `launchSpeed`** on a real
+press ([below](#a-real-press-the-launch-and-the-first-wall)), with a
 `vmax_s(_, 14.4)` floor applied to the value that becomes the initial velocity
 but *not* to the stored ramp base.
 
@@ -609,6 +619,62 @@ below.
   position. This reading is instruction-level plus a from-play description,
   not a frame-to-frame comparison.
 
+## A real press: the launch and the first wall
+
+PPSSPP v1.20.4, software renderer, USA disc, `time-trial-talons-venom-grid.ppst`, Talon's
+Junction, Venom, Assegai. `scripts/psp-weapon-pair.py --press --probe missile missile` (the held
+id written, `square` pressed 120 frames after GO, craft speed 106.21), twice, and the same without
+`--press` (the fire bit set by hand), twice. A record is the state at an update's entry.
+
+| | real press (2 runs) | fire bit set by hand (2 runs) |
+| --- | ---: | ---: |
+| `self+0x48`, km/h | 586.85, 586.85 | 202.70, 202.70 |
+| first update's speed, u/s (`0.75 x launch / 3.6`) | 122.26 | 42.23 |
+| first record with `+0x6c = 1` (update, age) | 71, 1.185 | 98, 1.635 |
+
+Ours (`oag_weapons::projectile`, `weapon-after-go-matched.inputs`) bounces on the same wall during
+the tick at age 1.200, from `(363.8, -33.9, -163.0)` against the original's `(361.4, -34.2,
+-164.3)` at its first record after: one tick, about the distance our craft is behind at the press.
+So the launch law above is what a player's shot does. A comparison that set the fire bit by hand
+saw the original's burst some 25 updates late. Confidence **90** for the table (two boots-worth of
+restarts of one state, one track, one craft). Not measured: an opponent's shot.
+
+The first update flies at `0.75` of the launch velocity (the pose's rows carry the craft's display
+scale); ours leaves unscaled for that one update, 0.7 unit. Not wired. The first update's position
+read `4.87` ahead of the craft's, where ours spawns at the hull's nose, about `4.7`.
+
+## The bounce burst's frame
+
+`Missile_Update`'s bounce arm hands `Psys_Spawn_q` a matrix built from the wall normal, not the
+identity. With `n` the reflection impulse's direction (the wall normal on the side the missile came
+from) and `Z` world `+Z`:
+
+```text
+if -0.99 < n.Z < 0.99:                 # branches at 0x0885af30 and 0x0885af48
+    Zp = normalize(Z - n * (n.Z))
+    rows = (n x Zp, n, Zp)             # X, Y, Z
+    FUN_08a6b6b4(pi/3, rows, rows)     # 0x0885b020, 0x3f860a92: a turn about X
+else:
+    rows = (1,0,0), n, (0,0,1)
+row 3 = the position after the push-off
+```
+
+So the burst's `+Y` is `n * cos(pi/3) - Zp * sin(pi/3)`. Read at `Psys_Spawn_q` on two restarts
+(fire bit set by hand), rows `(-0.3804, 0.9248, 0)`, `(-0.9215, -0.3790, -0.0852)`,
+`(-0.0788, -0.0324, 0.9964)`: rows 1 and 2 put `n` at `(-0.5289, -0.2175, 0.8203)`, the direction
+of the velocity change across the bounce record. A real press gave `+Y = (-0.880, -0.474, -0.041)`
+at its own wall point, the same law. Confidence **95** for the frame.
+
+Wired (`oag_raceplay`, `missile_bounce_up`; `Projectile::bounce_normal` carries `n`, presentation
+only and not hashed). Only `+Y` is passed on: the stage derives its own `X`. Before, the burst
+played on world up and its capped streaks rose into the sky (topmost lit pixel row 3 of 272 at
+press + 86 and + 90, against none above row 72 after; ours against ours, same pose). The Shuriken's
+burst frame is unread.
+
+**Cross-title:** Pure's `Missile_Update` turns its basis by `0x3f85f92d` (1.0467 rad) under the
+same kind of guard ([weapon-effects.md](../psp-pure-usa/weapon-effects.md), 70, static): applies,
+wired by the same code, not paired. HD, 2048 and Omega: unread, inherited.
+
 ## The lock-on sight, and the lock flag's writer
 
 By-catch of the same pass, chased to the end on its own page:
@@ -808,7 +874,9 @@ whole lane is on [rocket-visuals.md](rocket-visuals.md#2026-11-11-code-4-is-the-
   over 63 to 179, where the speed is the class's 222.22 on both sides, so it is not only the ramp's
   one-update age offset); the wall bounce at update 67 agrees to 0.000. Confidence **84** for the
   read; the error was not split between the arm and the unguided steer.
-- `self+0x50` is the age the ramp reads and `self+0x48` the launch km/h (202.70 on this shot).
+- `self+0x50` is the age the ramp reads and `self+0x48` the launch km/h (202.70 on this shot,
+  which is `0.75 * 3.6 + 200`: the zero-vector fallback, as a hand-set fire bit or a parked craft
+  gives; see [A real press](#a-real-press-the-launch-and-the-first-wall)).
 - The carried normal at launch is the track's up at the craft's located point (within 0.04 degrees
   of the nearest spline sample's `-down`), not the craft's up (0.22 degrees off here, 5.24 on
   Outpost 7's ramp for the Rocket).
