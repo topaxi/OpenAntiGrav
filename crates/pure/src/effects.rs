@@ -9,8 +9,8 @@
 //! restated here and labelled as inherited.
 
 use oag_title::{
-    Burst, EffectSpec, Effects, Looks, Origin, Platform, Platforms, QuakeLook, QuakeUp, Rule,
-    ShieldPalette, ShieldPalettes, Trigger, engine_effects,
+    Burst, EffectSpec, Effects, Looks, Origin, ParticlePool, Platform, Platforms, QuakeLook,
+    QuakeUp, Rule, ShieldPalette, ShieldPalettes, Trigger, engine_effects,
 };
 
 /// Pure's `FUN_08925e20`: the same loop over the same `Ship Collision Fx` class
@@ -148,6 +148,13 @@ pub const EFFECTS: &Effects = &{
     // `ParticleSystem_UpdateParticles` (`0x0893e2f4`) takes the one-segment step, read live
     // on PPSSPP (`docs/ghidra/functions/psp-pure-usa/particle-channels.md`).
     effects.stepped_size = Some(Origin::Measured);
+    // `ParticleManager_Construct` (`0x0893ad24`): 128 blocks of 32, shared by every effect, and
+    // a particle with no block is not emitted
+    // (`docs/ghidra/functions/ps3-hdfury-eu/particle-pool.md`, "The other titles").
+    effects.particle_pool = Some(ParticlePool {
+        particles: 128 * 32,
+        origin: Origin::Measured,
+    });
     effects
 };
 

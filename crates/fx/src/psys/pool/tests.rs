@@ -92,3 +92,27 @@ fn a_finished_instance_gives_its_grown_slots_back() {
     assert_eq!(stage.alive_count(), 0);
     assert!(stage.instances[0].system.particles.capacity() <= PARTICLE_SLOTS);
 }
+
+/// The counter a stage reads its pool room from stays the number of live slots through births,
+/// deaths, an unpooled instance's replacements and a finished instance's release.
+#[test]
+fn the_live_counter_follows_every_birth_and_death() {
+    for pool in [Some(300), None] {
+        let mut dying = spray(100, pool);
+        dying.emitters[0].lifetime_ticks = (6.0, 3.0);
+        dying.emitters[0].looping = false;
+        dying.emitters[0].duration_ticks = 12.0;
+        let dying = Arc::new(dying);
+        let (mut stage, mut rng) = (Stage::new(), Rng::new(1));
+        stage.play(&dying, Vec3::ZERO, 1.0);
+        let mut most = 0;
+        for tick in 0..40 {
+            stage.advance(DT, &mut rng);
+            let system = &stage.instances[0].system;
+            assert_eq!(system.live, system.alive_count(), "{pool:?} tick {tick}");
+            most = most.max(system.live);
+        }
+        assert!(most > 0, "{pool:?}");
+        assert_eq!(stage.instances[0].system.live, 0, "{pool:?}");
+    }
+}

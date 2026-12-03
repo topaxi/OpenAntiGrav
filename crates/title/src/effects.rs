@@ -480,8 +480,8 @@ pub struct Effects {
     /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`). `None` on a title whose
     /// update reads the keys (2048).
     pub stepped_size: Option<Origin>,
-    /// The original's particle pool, shared by every effect it plays. `None` on a title whose
-    /// pool is not wired: each instance holds `oag_fx::psys::MAX_PARTICLES` of its own.
+    /// The original's particle pool, shared by every effect it plays. `None` where no pool is
+    /// read: each instance holds `oag_fx::psys::MAX_PARTICLES` of its own.
     pub particle_pool: Option<ParticlePool>,
     /// Whether a live Detonator mine's blast ([`Trigger::DetonatorMineExplo`]) is drawn in one
     /// colour from the stage's `Detonator Mine Colour`: `DetonatorMine_Explode` overwrites the

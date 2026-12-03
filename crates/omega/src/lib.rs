@@ -494,7 +494,7 @@ pub const TITLE: &Title = &Title {
 /// `magstrip_pob`; the arc wake, HD's mechanism, is [`weapons::WEAPON_MODELS`]'s
 /// `magstrip_wake`). Unread, not absent.
 const EFFECTS: oag_title::Effects = {
-    use oag_title::{Burst, EffectSpec, Origin, Trigger, engine_effects};
+    use oag_title::{Burst, EffectSpec, Origin, ParticlePool, Trigger, engine_effects};
     let mut effects = oag_title::Effects::engine(oag_title::Origin::InheritedFrom("Wipeout Pulse"))
         // The original never spawns its own `WO_TRAIL_HITSHIP`
         // (`docs/ghidra/functions/ps4-omega-eu/trail-hits.md`).
@@ -608,6 +608,12 @@ const EFFECTS: oag_title::Effects = {
     effects.templates = &[engine_effects::CRAFT_BLAST_EFFECT];
     // The Rocket's craft-hit spawn, `0x0139a6b0` (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`).
     effects.craft_blast_carry = Some(Origin::Measured);
+    // `0x016d3bf0`: 256 blocks of 32, shared by every effect, and a particle with no block is
+    // not emitted (`docs/ghidra/functions/ps3-hdfury-eu/particle-pool.md`, "The other titles").
+    effects.particle_pool = Some(ParticlePool {
+        particles: 256 * 32,
+        origin: Origin::Measured,
+    });
     effects
 };
 

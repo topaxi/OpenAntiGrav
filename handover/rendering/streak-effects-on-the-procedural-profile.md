@@ -1,6 +1,6 @@
 ---
 status: measure
-titles: [hd, 2048, omega, pure]
+titles: [hd, pulse, 2048, omega, pure]
 updated: 2026-12-03
 summary: "42 HD, 43 2048, 91 Omega, 8 Pure effects streak on the white profile; each needs a capture, a trigger or a size read."
 categories: [rendering]
@@ -65,12 +65,11 @@ is in `pob.md`, "Ranked by exposure"):
    Also from that read, unmeasured: on Pulse a constant or random size block looks unscaled by the severity
    (`particle-channels.md`, "Not read or not wired"); read `ParticleSystem_DrawParticle` for it, then probe `+0x70` on a
    hit spark. Kind: read, then capture. 1 hour.
-6. The particle pool is HD's for HD (`docs/ghidra/functions/ps3-hdfury-eu/particle-pool.md`, 8192 shared, newborn dropped). Open:
-   Pulse PSP (2048), Pure (4096), 2048 and Omega (8192) share the law and are not wired (set `Effects::particle_pool`; Pulse
-   is the reference title and wiring it moves every Pulse pair, so re-score them; Pure's and Omega's emit callers and the
-   whole PS2 are unread); a block of 32 per instance, per-instance authored caps, per-instance
-   draw order and the 64 child emitter states against HD's 1024 handles are not modelled (the Detonator bomb's `Trail_Ribbon`
-   hits the 64). Kind: wire (Omega, 2048), then capture (Pulse). 1 to 2 hours each; child emitter states 2 hours.
+6. Every title plays out of its original's shared particle pool (`docs/ghidra/functions/ps3-hdfury-eu/particle-pool.md`).
+   Open: a block of 32 per instance, per-instance authored caps, per-instance draw order and the 64 child emitter states
+   against HD's 1024 handles are not modelled (the Detonator bomb's `Trail_Ribbon` hits the 64); the Pulse PS2 allocator is
+   unread; the 2048 and Omega EMP's longer-lived sparks have no frame of either original, and their GPU cost on an
+   integrated GPU is unmeasured. Kind: wire (child states), capture (2048 EMP on Vita3K). 2 hours each.
 7. The Quake's fire is 26 % saturated pixels in the original against 0.2 to 2 % in ours at the same age: pose a pair
    (`rpcs3-hd-particle-ring.py` records no camera; take one with `rpcs3-hd-rocket-film.py`'s camera read) and isolate bloom,
    additive gain and draw order. Kind: capture, then read. 2 hours.
