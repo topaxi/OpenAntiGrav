@@ -1,6 +1,6 @@
 //! Pulse's FURY Eliminator over the wire: a server and two clients in one process on a real
-//! circuit, flown by the player's own driver, both ends having resolved the rule set from the
-//! race message alone. The score law, the target and the L1 half turn are what they resolve
+//! circuit, flown by the player's own driver, the clients having resolved the rule set from the
+//! decoded race message. The score law, the target and the L1 half turn are what they resolve
 //! (`docs/gameplay/race-modes.md`, "Pulse's FURY rule set").
 //!
 //! **`#[ignore]`d and never run in CI**: it needs a disc image (ADR-0006).
@@ -9,7 +9,7 @@ use oag_gameplay::input::{Button, Input};
 use oag_net::client::Client;
 use oag_net::host::Host;
 use oag_net::link::{Clock, Conditions, Link, Loopback, Shim};
-use oag_net::wire::RaceParams;
+use oag_net::wire::{Control, RaceParams};
 
 use crate::loopback::{Pace, Pilot, drive_observed};
 
@@ -55,8 +55,17 @@ fn race(params: &RaceParams, source: &str, ticks: u32) -> Raced {
         one_way: web_time::Duration::from_millis(50),
         ..Conditions::default()
     };
+    // What a client loads is the welcome as it comes off the wire, never the host's own value.
+    let welcome = Control::Welcome {
+        seat: 0,
+        params: params.clone(),
+        fingerprint: 0,
+    };
+    let Ok(Control::Welcome { params: heard, .. }) = Control::decode(&welcome.encode()) else {
+        panic!("not a welcome");
+    };
     let races: Vec<_> = (0..params.people)
-        .map(|_| oag_net::race::load(&params, source).expect("loads").0)
+        .map(|_| oag_net::race::load(&heard, source).expect("loads").0)
         .collect();
     let mut clients: Vec<_> = races
         .into_iter()
@@ -209,4 +218,3 @@ fn every_network_mode_agrees_over_the_wire() {
         race(&params, &source, 900);
     }
 }
-
