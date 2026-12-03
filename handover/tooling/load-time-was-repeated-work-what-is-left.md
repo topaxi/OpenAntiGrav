@@ -65,7 +65,8 @@ nothing left in the profile is a loop it would pay for.
   measured on the Deck (RADV, expected to change nothing while Mesa's cache is warm), the S24's Xclipse
   driver or Windows; one of three HD second launches on the S21 still compiled for 490 ms and grew the
   file 1.95 to 2.04 MB (which pipelines: unknown); pipelines compiled after a race build's save reach
-  the file only at the next one. Measure: `--measure-race-load 2` twice on one install with
+  the file only at the next one; where an HD first launch's transient memory peak comes from inside
+  the driver is not shown (`heapprofd` on the profileable APK would). Measure: `--measure-race-load 2` twice on one install with
   `OAG_LOG_FILE_FILTER=warn,oag=debug`, then read the `oag_gpu::driver_cache` lines.
 - **The S21's inline baseline moved** (Pulse PSP 13.7 s on `912d3e140`, 14.4 s on `60fd6a990`, both
   inline). Interleave an APK of each at `OAG_PIPELINE_WORKERS=0`.
