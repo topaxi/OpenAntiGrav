@@ -52,10 +52,13 @@ is in `pob.md`, "Ranked by exposure"):
    `HitSpark` and the floor and craft-contact callers. Kind: read, then wire. 1 hour.
 4. Ours lacks the original's large purple charge disc and violet glow around the Plasma head (the head's other emitters are muted on Pure; the
    pair frames show a dark disc about 40 px across and a glow). No work taken here.
-5. The stepped size is wired for HD, Omega and Pulse (`docs/ghidra/functions/psp-pulse-usa/particle-channels.md`); left
-   open: the same step on the alpha, roll-rate and frame-rate lanes (ours still reads their keys at the age), and Pure,
-   whose update steps the same way (`0x0893e2f4`) and has no pair. Kind: pair, then wire. 2 hours for alpha on HD
-   (re-run the bounce/absorb films' alpha), 1 to 2 hours for Pure (probe a short segment's particle on PPSSPP).
+5. The stepped size is wired for HD, Omega, Pulse and Pure (`docs/ghidra/functions/psp-pure-usa/particle-channels.md`); left
+   open: the same step on the alpha, roll-rate and frame-rate lanes (ours still reads their keys at the age). Kind: pair,
+   then wire. 2 hours for alpha on HD (re-run the bounce/absorb films' alpha).
+   Pure updates its particles about 30 times a second (`0.03337` s a step) and ours 60: stepped at the original's length
+   ours matches to `0.004` on one boot, at 60 Hz it is off by up to `0.41` just past a short segment. Decide whether Pure's
+   particles step at 1/30, its own game rate (a departure from the fixed 60 Hz step of ADR-0007), and check the step on HD
+   and Omega films too. Kind: decision, then wire. 2 to 3 hours.
    Also from that read, unmeasured: on Pulse a constant or random size block looks unscaled by the severity
    (`particle-channels.md`, "Not read or not wired"); read `ParticleSystem_DrawParticle` for it, then probe `+0x70` on a
    hit spark. Kind: read, then capture. 1 hour.

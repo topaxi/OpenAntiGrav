@@ -123,5 +123,5 @@ which this update does not walk (`WO_BLUE_WELDER` `GLOW`, `WO_MISSILE_HEAD` `red
 | Title | Outcome |
 | --- | --- |
 | Pulse PS2 | Wired, inherited from the PSP |
-| Pure PSP | **Checked, applies, not wired.** The update at `0x0893e2f4` has the same single test and advance (`0x0893e734`..`0x0893e78c`) and draws `+0x70 = vec[1] * inst+0x34`, then adds the rate (`0x0893e998`..`0x0893e9b4`); no pair yet |
+| Pure PSP | **Ported.** The update at `0x0893e2f4` takes the same one-segment step, read live on PPSSPP at about 30 updates a second ([particle-channels.md](../psp-pure-usa/particle-channels.md), 95) |
 | HD, 2048, Omega | [HD's page](../ps3-hdfury-eu/particle-channels.md#the-other-titles) |
