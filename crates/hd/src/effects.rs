@@ -176,7 +176,10 @@ pub const EFFECTS: &Effects = &{
 /// never moved").
 const TURBULENCE: &[&str] = &[engine_effects::DETONATOR_EMP_EFFECT];
 
-/// The effects whose class-6 particles draw as HD's view-space bar: the Detonator cannon's
+/// The effects whose class-6 particles draw as HD's view-space bar: `WO_DAMAGE_MODERATE`'s sparks and
+/// `WO_DAMAGE_CRITICAL`'s one emitter, whose white block at the nozzle the original does not draw
+/// (`docs/formats/pob.md`, "The HD hit fire"; `WO_DAMAGE_MILD` stays procedural, no original frame
+/// shows its nozzle), the Detonator cannon's
 /// wall spark's three streaks
 /// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-cannon.md`, "The spark's matrix, read
 /// live"), the engine's two trail hits, the Detonator EMP's sparks (`docs/ghidra/functions/ps3-hdfury-eu/detonator-emp.md`,
@@ -206,6 +209,8 @@ const FAR_BARS: &[&str] = &[
     engine_effects::BOMB_RAYS_EFFECT,
     engine_effects::ROCKET_FLARE_EFFECT,
     engine_effects::TRACK_BLAST_EFFECT,
+    engine_effects::DAMAGE_MODERATE_EFFECT,
+    engine_effects::DAMAGE_CRITICAL_EFFECT,
 ];
 
 /// The effects whose class-7 particles draw as the capped bar: the collision spark's `bits`, which
@@ -242,7 +247,7 @@ const TEMPLATES: &[&str] = &[
 /// **Not listed: the effects whose every emitter is a streak that [`FAR_BARS`] does not
 /// name.** A procedural strip samples nothing, so listing one changes no pixel:
 /// `WO_REPULSER`, the three LeachBeam effects and its hit spark, the weapon spark, the
-/// no-damage collision spark, `WO_DAMAGE_CRITICAL` and `WO_BLUE_WELDER`. The streak
+/// no-damage collision spark and `WO_BLUE_WELDER`. The streak
 /// emitters of a listed effect stay procedural for the same reason.
 ///
 /// Paired against the original: the Detonator cannon's wall spark
@@ -294,6 +299,7 @@ const SPRITES: &[&str] = &[
     engine_effects::DEBRIS_FIRE_EFFECT,
     engine_effects::DAMAGE_MILD_EFFECT,
     engine_effects::DAMAGE_MODERATE_EFFECT,
+    engine_effects::DAMAGE_CRITICAL_EFFECT,
     engine_effects::MODESTO_STEAM_EFFECT,
 ];
 
