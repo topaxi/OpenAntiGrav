@@ -154,6 +154,7 @@ impl RaceSim {
 /// written back in route and hull order as then. See `docs/gameplay/ai.md`, "The
 /// speed plan".
 pub(super) fn learn_speed_plans(sim: &mut RaceSim) {
+    let _stage = oag_assets::load_trace::span("speed plans");
     sim.plans_built = true;
     sim.speed_plan = RaceSim::field_speed_plan(sim).map(Arc::new);
     let hulls = RaceSim::other_hulls(sim);
@@ -763,7 +764,11 @@ impl SimRace {
             }
             let inputs = PlanInputs::of(&self.sim);
             let mut copy = self.sim.clone();
+            // Taken here, not on the new thread: the load that starts this job may finish
+            // before the thread first runs.
+            let trace = oag_assets::load_trace::handoff();
             let task = oag_thread::Task::spawn("speed-plans", move || {
+                let _trace = trace.join();
                 learn_speed_plans(&mut copy);
                 LearnedPlans::of(copy)
             });
