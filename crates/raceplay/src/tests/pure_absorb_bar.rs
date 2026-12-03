@@ -17,7 +17,7 @@ use oag_title::engine_effects::{
 use crate::assets::{listed_particle_effect, particle_effect};
 
 #[test]
-fn only_pure_lists_effects_for_the_pool_bar_and_only_the_absorb_burst() {
+fn only_pure_lists_effects_for_the_pool_and_capped_bars() {
     for title in [
         oag_pulse::TITLE,
         oag_hd::TITLE,

@@ -1829,8 +1829,10 @@ spark, the no-damage collision spark, `WO_DAMAGE_CRITICAL`, `WO_BLUE_WELDER`).
   now draw the pool bar (class 6) and the damage file's `bits` the capped bar (class 7), decided on a wall scrape
   against PPSSPP (`particle-bars.md`, "The collision spark pair"); `pool_bars` and `capped_bars` list them with `WO_WEAPON_ABSORB`.
   Still white: `WO_SHIP_DEATH_SPARKS` (c7 1, a wreck), `WO_QUAKE` (c6 2), `WO_MISSILE_BOUNCE`, `WO_MISSILE_EXPLO` (c7 1 each),
-  `WO_PLASMA_HEAD` (c6 1): the original's GE list holds their strips (`particle-bars.md`, "Live"), but ours draws nothing of them at a
-  frame the original can be paired at, so no pair decides them. Four more white effects have no trigger.
+  `WO_PLASMA_HEAD` (c6 1): the original's GE list holds their strips (`particle-bars.md`, "Live"). The Plasma head's pair favours the bar
+  (ours white draws beams the original has not) but the box metric cannot score it, Quake's bar is nearer on count and level on hue, ours'
+  missile does not reach a wall and the rival's wreck is too small to show the sparks (`particle-bars.md`, "Not wired"). Four more white
+  effects have no trigger.
 - **2048** (15 wired): tier 0 `WO_SHIP_COLL_SPARK_DAMAGE` (c6 2, c7 1) and `WO_SHIP_COLL_SPARK_NODAMAGE`;
   tier 1 `WO_SHIP_SPARK_DAMAGE_WEAPON`; tier 2 the Missile, Cannon, Mine, Rocket (flare, track, craft),
   Plasma collapse, Repulser and Shuriken effects; tier 3 the wreck plume and explosion. 32 more with no
