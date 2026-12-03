@@ -417,6 +417,10 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     });
     let probes =
         environment::read_probes(&mut archives, &track, ps3_geometry.as_deref(), &mut report);
+    let scene_lights = probes
+        .hd
+        .as_ref()
+        .map(oag_vex::probes::Probes::scene_lights);
     // `fc01_dummy`'s pixel is the circuit's fog colour, which only the staging
     // knows: write it into the vertices that carry the placeholder.
     environment::fill_flat_fog(
@@ -1052,6 +1056,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             .collect(),
         collision_fx,
         scenery_fx: Default::default(),
+        scene_lights,
         effects,
         handles,
         sounds,

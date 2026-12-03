@@ -72,7 +72,7 @@ impl System {
         let alpha = channel_sample(&spec.alpha, age, particle.alpha_sample) / spec.colour_divisor;
         let colour = spec
             .colour_mode
-            .colour(&spec.palette, age, particle.colour_index);
+            .colour(&spec.palette, age, particle.colour_index, self.light);
         (age, half, alpha, colour)
     }
 

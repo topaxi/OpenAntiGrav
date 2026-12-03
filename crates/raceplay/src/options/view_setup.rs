@@ -236,6 +236,10 @@ pub struct ViewSetup {
     pub collision_fx: Vec<oag_livery::SparkAnchor>,
     /// The circuit's own placed effects - see `race::scenery_fx`. Empty off Pulse PSP.
     pub scenery_fx: super::scenery_fx::Plan,
+    /// The scene light a lit particle instance takes at its position (HD's `.probes`,
+    /// [`oag_vex::probes::SceneLights`]); `None` where the circuit ships no probes, and the
+    /// instance keeps [`oag_fx::psys::LIGHT`].
+    pub scene_lights: Option<oag_vex::probes::SceneLights>,
     /// Every [`RACE_EFFECTS`] entry that loaded, parsed from the disc's own
     /// `Data\Psys\*.POB`.
     ///
@@ -444,6 +448,7 @@ impl ViewSetup {
             spark_anchors: Vec::new(),
             collision_fx: Vec::new(),
             scenery_fx: Default::default(),
+            scene_lights: None,
             effects: psys::Library::default(),
             handles: Default::default(),
             sounds: oag_sound::sfx::Banks::default(),
