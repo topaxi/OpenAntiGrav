@@ -1034,6 +1034,45 @@ modes 1-4 path (`brsl 0x3bb8` at `0x5884`), never in mode 5.
 goes to the farther depth and class 7 to the mean; a class-7 wire needs exactly
 that split.
 
+**Mode 6's cap is `size * aspect`, as mode 5's is (confidence 90).** In the
+per-particle body (`0x0ae8` onward):
+
+```text
+565c  stqr  $41,0x5b50        param block +0x44, the record's +0x4c8 (aspect)
+0bec  lqr   $97,0x5b50        mode 6 loads it
+0c94  lqd   $25,112($18)      particle +0x70, the size (mode 5's offset)
+0cb0  fm    $7,$25,$97        size * aspect, then splatted to $73
+0d08  fm    $102,$72,$73      cap = n * (size * aspect), n = d / |d| in $72
+0d14  fm    $92,$65,$64       perp = (n.y, -n.x) * size
+0d88  fs    $83,$100,$102     A' - cap
+0da4  fs    $90,$83,$92       A' - cap - perp
+```
+
+Two other executables agree, Pulse's also live
+([particle-system.md](../psp-pulse-usa/particle-system.md), the capped streak). Pulse's PSP pool routine for class 7
+(`FUN_08918160`) scales the along vector by particle `+0x70` and then by
+`res+0x4c8`; Pure's `FUN_08874bc4` is `a = d * size * aspect`
+([particle-bars.md](../psp-pure-usa/particle-bars.md)). The RPCS3 ring of
+`WO_PLASMA_CHARGING`'s `sparks` (aspect 4, size about 0.15) has head caps 0.58
+to 0.63 long and 0.29 to 0.32 across.
+
+**Wired (2026-12-03).** `StreakDraw::Capped { aspect }` on every title; HD lists
+`WO_PLASMA_CHARGING` in `capped_bars`. End-to-end diagonal of the three quads,
+median, at 0.235 / 0.403 / 0.548 s of the wind-up: original 1.71 / 1.64 / 1.65,
+ours 1.65 / 1.65 / 1.61 (0.96 to 1.01x), where aspect 1 gave 0.82 / 0.82 / 0.80
+(0.48 to 0.50x). Ours is `System::vertices` on the effect with a placed sheet
+rect, at the matching ticks; the original is the RPCS3 command ring. A class-7
+template keeps a cap of one size: Pulse's template routine (`FUN_08916d00`) takes
+its ratio from its own descriptor, unread.
+
+Which files change, from a census of every class-7 emitter with an aspect other
+than 1: Pulse PSP and PS2 `WO_MISSILE_BOUNCE` (aspect 2, in the Missile's
+explosion and bounce), HD `WO_PLASMA_CHARGING`. Pure's `WO_MISSILE_BOUNCE` (2) is
+not listed in `capped_bars`, so it still draws the procedural profile. Omega's
+`Data/particles` copy of `wo_plasma_charging` authors the same `sparks`:
+**checked, applies, not wired** (Omega's CPU mode 6 is not read). 2048's and
+Omega's `particles2048` copies hold no streak: **checked, differs**.
+
 Why 85: HD's own code read statically, and a second binary on another ISA
 (Omega's CPU code) agrees. No live HD capture of a vertex buffer, so not higher.
 The texture a sprite-less emitter binds is `record+0xca4`'s render state, set at

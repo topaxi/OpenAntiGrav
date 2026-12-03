@@ -351,12 +351,14 @@ fn hd_2048_and_omega_list_the_trail_hit_burst_for_the_far_bar_draw_and_hd_its_pl
             n::DAMAGE_CRITICAL_EFFECT,
         ]
     );
-    // The floor spark's and the contact spark's class-7 `bits` are the capped bar.
+    // The floor spark's and the contact spark's class-7 `bits` and the Plasma wind-up's `sparks`
+    // are the capped bar.
     assert_eq!(
         oag_hd::TITLE.effects.capped_bars,
         [
             n::COLLISION_SPARK_EFFECT,
-            n::NO_DAMAGE_COLLISION_SPARK_EFFECT
+            n::NO_DAMAGE_COLLISION_SPARK_EFFECT,
+            n::PLASMA_CHARGING_EFFECT
         ]
     );
     // The head's and the wind-up's sprite templates play, and the Rocket's two blasts' (the
@@ -538,7 +540,7 @@ fn the_collision_spark_streaks_load_as_sprite_bars_where_the_title_lists_them() 
                 StreakDraw::FarBar { aspect: 3.0 },
                 true
             ),
-            ("bits".to_string(), StreakDraw::Capped, true),
+            ("bits".to_string(), StreakDraw::Capped { aspect: 1.0 }, true),
             (
                 "WO_SHIP_COLL_SPARK_TRAIL".to_string(),
                 StreakDraw::FarBar { aspect: 1.0 },
@@ -596,7 +598,7 @@ fn the_no_damage_spark_streaks_load_as_sprite_bars_where_the_title_lists_them() 
         streaks(&load(title.effects)),
         [
             (name.to_string(), StreakDraw::FarBar { aspect: 1.0 }, true),
-            ("bits".to_string(), StreakDraw::Capped, true),
+            ("bits".to_string(), StreakDraw::Capped { aspect: 1.0 }, true),
         ]
     );
     let mut bare = *title.effects;
@@ -608,6 +610,43 @@ fn the_no_damage_spark_streaks_load_as_sprite_bars_where_the_title_lists_them() 
             .all(|(_, draw, _)| *draw == StreakDraw::Procedural),
         "without the lists the streaks are the procedural profile, which samples no sprite"
     );
+}
+
+/// `WO_PLASMA_CHARGING`'s `sparks` is class 7 with aspect 4. Listed, it is the capped bar with caps
+/// of four sizes and a sprite; unlisted it is the procedural profile
+/// (`ps3-hdfury-eu/engine-trail.md`, "The law").
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn the_plasma_wind_up_sparks_load_as_capped_bars_of_four_sizes() {
+    use oag_fx::psys::streak::StreakDraw;
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let mut archives = oag_hd::open(&image.display().to_string()).expect("HD opens");
+    let title: &Title = oag_hd::TITLE;
+    let dir = title.race.effect_dir_for("track");
+    let mut load = |effects: &oag_title::Effects| {
+        let (effect, _) = crate::assets::listed_particle_effect(
+            &mut archives,
+            dir,
+            effects,
+            oag_title::engine_effects::PLASMA_CHARGING_EFFECT,
+            false,
+            title.effects.colour_walk,
+            title.effects,
+        )
+        .expect("the effect loads");
+        let sparks = effect.emitters.iter().find(|e| e.name == "sparks");
+        let sparks = sparks.expect("the file authors `sparks`");
+        (sparks.streak, sparks.sprite.is_some())
+    };
+    assert_eq!(
+        load(title.effects),
+        (StreakDraw::Capped { aspect: 4.0 }, true)
+    );
+    let mut bare = *title.effects;
+    bare.capped_bars = &[];
+    assert_eq!(load(&bare).0, StreakDraw::Procedural);
 }
 
 /// `WO_WEAPON_ABSORB`'s root is class 6 (aspect 1.0) off its own sheet; its other two emitters are

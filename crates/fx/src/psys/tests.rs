@@ -574,7 +574,7 @@ fn only_the_far_bar_reset_keeps_class_6_and_never_class_7() {
         let spec = effect.emitters[0].clone();
         effect.emitters = vec![spec.clone(), spec.clone(), spec];
         effect.emitters[0].streak = StreakDraw::Bar { aspect: 1.0 };
-        effect.emitters[1].streak = StreakDraw::Capped;
+        effect.emitters[1].streak = StreakDraw::Capped { aspect: 4.0 };
         effect.emitters[2].streak = StreakDraw::Wedge;
         effect
     };
@@ -607,7 +607,7 @@ fn only_the_pool_bar_reset_keeps_class_6_as_the_mean_depth_bar() {
     let spec = effect.emitters[0].clone();
     effect.emitters = vec![spec.clone(), spec.clone(), spec];
     effect.emitters[0].streak = StreakDraw::Bar { aspect: 0.5 };
-    effect.emitters[1].streak = StreakDraw::Capped;
+    effect.emitters[1].streak = StreakDraw::Capped { aspect: 4.0 };
     effect.emitters[2].streak = StreakDraw::Wedge;
     effect.without_pulse_psp_draw_but(streak::Kept::bar(streak::KeptBar::Mean));
     let draws: Vec<StreakDraw> = effect.emitters.iter().map(|e| e.streak).collect();
@@ -630,7 +630,7 @@ fn only_the_capped_reset_keeps_class_7() {
         let spec = effect.emitters[0].clone();
         effect.emitters = vec![spec.clone(), spec.clone(), spec];
         effect.emitters[0].streak = StreakDraw::Bar { aspect: 1.0 };
-        effect.emitters[1].streak = StreakDraw::Capped;
+        effect.emitters[1].streak = StreakDraw::Capped { aspect: 4.0 };
         effect.emitters[2].streak = StreakDraw::Wedge;
         effect
     };
@@ -644,7 +644,7 @@ fn only_the_capped_reset_keeps_class_7() {
         draws,
         [
             StreakDraw::Procedural,
-            StreakDraw::Capped,
+            StreakDraw::Capped { aspect: 4.0 },
             StreakDraw::Procedural
         ]
     );
@@ -659,7 +659,7 @@ fn only_the_capped_reset_keeps_class_7() {
         draws,
         [
             StreakDraw::FarBar { aspect: 1.0 },
-            StreakDraw::Capped,
+            StreakDraw::Capped { aspect: 4.0 },
             StreakDraw::Procedural
         ]
     );
@@ -711,7 +711,7 @@ fn only_the_far_bar_takes_the_colour_scale() {
         StreakDraw::Procedural,
         StreakDraw::Bar { aspect: 1.0 },
         StreakDraw::Wedge,
-        StreakDraw::Capped,
+        StreakDraw::Capped { aspect: 4.0 },
     ] {
         assert_eq!(draw.colour_gain(0.7), 1.0);
     }
@@ -802,7 +802,10 @@ fn a_template_class_6_is_the_wedge() {
 /// it rides one quad whose along-coordinate the shader folds into `v`.
 #[test]
 fn a_class_7_streak_is_one_bar_with_its_cap_share() {
-    let spec = streak_spec(StreakDraw::Capped, Some([0.0, 0.0, 1.0, 1.0]));
+    let spec = streak_spec(
+        StreakDraw::Capped { aspect: 1.0 },
+        Some([0.0, 0.0, 1.0, 1.0]),
+    );
     let out = streak_vertices(&spec, &streak_particle(Vec3::ZERO, Vec3::X * 8.0));
     assert_eq!(out.len(), 6);
     for vertex in &out {
@@ -812,6 +815,42 @@ fn a_class_7_streak_is_one_bar_with_its_cap_share() {
         let (x, s) = (vertex.position[0], vertex.texcoord[1]);
         assert!((x == -1.0 && s == 0.0) || (x == 9.0 && s == 1.0), "{x} {s}");
     }
+}
+
+/// Each cap is `size * aspect` long (`engine-trail.md`, "The law"), and the
+/// shader's fold gets the cap's share of that longer span.
+#[test]
+fn a_class_7_cap_is_aspect_times_size_long() {
+    let spec = streak_spec(
+        StreakDraw::Capped { aspect: 4.0 },
+        Some([0.0, 0.0, 1.0, 1.0]),
+    );
+    let out = streak_vertices(&spec, &streak_particle(Vec3::ZERO, Vec3::X * 8.0));
+    for vertex in &out {
+        assert!((vertex.lit - 0.25).abs() < 1e-6, "{}", vertex.lit);
+        let (x, s) = (vertex.position[0], vertex.texcoord[1]);
+        assert!(
+            (x == -4.0 && s == 0.0) || (x == 12.0 && s == 1.0),
+            "{x} {s}"
+        );
+        assert!((vertex.position[1].abs() - 1.0).abs() < 1e-6);
+    }
+}
+
+/// A template's class 7 does not take the record's aspect, and an aspect of 0
+/// still leaves the shader a share to divide by.
+#[test]
+fn a_capped_template_keeps_a_cap_of_one_size_and_a_flat_cap_has_a_share() {
+    assert_eq!(
+        StreakDraw::of(Some(7), 4.0).for_template(),
+        StreakDraw::Capped { aspect: 1.0 }
+    );
+    let spec = streak_spec(
+        StreakDraw::Capped { aspect: 0.0 },
+        Some([0.0, 0.0, 1.0, 1.0]),
+    );
+    let out = streak_vertices(&spec, &streak_particle(Vec3::ZERO, Vec3::X * 8.0));
+    assert!(out.iter().all(|v| v.lit > 0.0));
 }
 
 /// Every source but Pulse on the PSP keeps the procedural rectangle, byte

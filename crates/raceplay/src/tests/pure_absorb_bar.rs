@@ -183,7 +183,7 @@ fn pure_loads_its_collision_spark_streaks_as_the_pool_and_capped_bars() {
         .count();
     let capped = draws
         .iter()
-        .filter(|draw| **draw == StreakDraw::Capped)
+        .filter(|draw| matches!(draw, StreakDraw::Capped { .. }))
         .count();
     assert_eq!((bars, capped), (2, 1), "{draws:?}");
 
@@ -212,7 +212,7 @@ fn pure_loads_its_collision_spark_streaks_as_the_pool_and_capped_bars() {
         undamaged
             .emitters
             .iter()
-            .all(|e| e.streak != StreakDraw::Capped)
+            .all(|e| !matches!(e.streak, StreakDraw::Capped { .. }))
     );
 }
 

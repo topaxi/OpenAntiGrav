@@ -228,10 +228,12 @@ const FAR_BARS: &[&str] = &[
 /// row 6, `docs/ghidra/functions/ps3-hdfury-eu/engine-trail.md`, "Class 6 is render mode 5"; the
 /// ring of a wall scrape holds three quads per `bits` particle, `v` `1` to `0.5`, `0.5`, `0.5` to
 /// `0`). And the no-damage floor spark's `bits`, the same three quads per particle (same page,
-/// "The no-damage spark against the original").
+/// "The no-damage spark against the original"). And the Plasma wind-up's `sparks`, three quads per
+/// particle with caps of `aspect` 4 (same page of `engine-trail.md`, "The law").
 const CAPPED_BARS: &[&str] = &[
     engine_effects::COLLISION_SPARK_EFFECT,
     engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
+    engine_effects::PLASMA_CHARGING_EFFECT,
 ];
 
 /// The effects whose sprite templates play: the Plasma head's ring and glow and the

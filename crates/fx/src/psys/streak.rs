@@ -38,7 +38,12 @@
 //!   bar.** Eight vertices, `u` 1 on the `-perp` edge and 0 on the `+perp`
 //!   one, and `v` `0 -> 0.5` over the cap beyond the position, a constant
 //!   `0.5` along the body and `0.5 -> 1` over the cap beyond the origin.
-//!   The body samples one texture row, stretched.
+//!   The body samples one texture row, stretched. Each cap is
+//!   `size * aspect` (`res+0x4c8`) long: Pulse's pool routine
+//!   (`FUN_08918160`), Pure's and HD's `PartRender` mode 6 all multiply
+//!   (`docs/ghidra/functions/ps3-hdfury-eu/engine-trail.md`, "The law").
+//!   A template's ratio comes from its own descriptor and is unread; it
+//!   keeps 1.
 //!
 //! Both sample the emitter's own sprite and atlas cell the way a billboard
 //! does ([`super::sprite`]). Class 7's eight vertices are drawn here as one
@@ -107,7 +112,7 @@ impl Effect {
             spec.streak = match (spec.streak, kept.bar) {
                 (StreakDraw::Bar { aspect }, KeptBar::Far) => StreakDraw::FarBar { aspect },
                 (StreakDraw::Bar { aspect }, KeptBar::Mean) => StreakDraw::Bar { aspect },
-                (StreakDraw::Capped, _) if kept.capped => StreakDraw::Capped,
+                (StreakDraw::Capped { aspect }, _) if kept.capped => StreakDraw::Capped { aspect },
                 _ => StreakDraw::Procedural,
             };
             if kept.flipbooks {
@@ -215,7 +220,10 @@ pub enum StreakDraw {
         aspect: f32,
     },
     /// Class 7, the capped bar.
-    Capped,
+    Capped {
+        /// `res+0x4c8`: each cap's length as a share of the size.
+        aspect: f32,
+    },
 }
 
 impl StreakDraw {
@@ -226,7 +234,7 @@ impl StreakDraw {
     pub fn of(class: Option<u32>, aspect: f32) -> Self {
         match class {
             Some(6) => Self::Bar { aspect },
-            Some(7) => Self::Capped,
+            Some(7) => Self::Capped { aspect },
             _ => Self::Procedural,
         }
     }
@@ -249,11 +257,13 @@ impl StreakDraw {
     }
 
     /// The same class drawn as a template (`ParticleSystem_DrawParticle`), whose
-    /// class 6 is the wedge.
+    /// class 6 is the wedge and whose class-7 cap ratio is not the record's
+    /// aspect (unread, so 1).
     #[must_use]
     pub fn for_template(self) -> Self {
         match self {
             Self::Bar { .. } => Self::Wedge,
+            Self::Capped { .. } => Self::Capped { aspect: 1.0 },
             other => other,
         }
     }
@@ -284,6 +294,10 @@ fn at_one_depth(view: &GuardBand, draw: StreakDraw, particle: &Particle) -> (Vec
 /// `psys.wesl`'s `normal.x` for a class-7 bar: sample the sheet, and fold
 /// the along-coordinate into the capped `v`.
 const CAPPED: f32 = 2.0;
+
+/// The least share of a capped bar a cap may claim: `psys.wesl` divides by it,
+/// and a record may author aspect 0.
+const MIN_CAP_SHARE: f32 = 1e-4;
 
 /// Appends one streak particle's six vertices to `out`, each carrying its
 /// tick move for the vertex shader ([`super::between_ticks`]).
@@ -398,9 +412,20 @@ fn extend_at_tick(
     }
     // Class 7: `u` is final, `v` carries the along-coordinate `0..1` from
     // the cap past the position to the cap past the origin, and the cell's
-    // `v` range and the caps' share of the length ride along for the shader.
-    let total = length + 2.0 * half;
-    let share = if total > 0.0 { half / total } else { 0.5 };
+    // `v` range and the caps' share of the length ride along for the shader,
+    // which divides by it.
+    let aspect = match spec.streak {
+        StreakDraw::Capped { aspect } => aspect,
+        _ => 1.0,
+    };
+    let cap = cap * aspect;
+    let cap_length = half * aspect;
+    let total = length + 2.0 * cap_length;
+    let share = if total > 0.0 {
+        (cap_length / total).max(MIN_CAP_SHARE)
+    } else {
+        0.5
+    };
     let bar = |at: Vec3, u: f32, s: f32| GpuVertex {
         normal: [CAPPED, cell[1], cell[3]],
         lit: share,
