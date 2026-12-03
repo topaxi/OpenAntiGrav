@@ -2,7 +2,7 @@
 status: measure
 titles: [pulse]
 updated: 2026-12-03
-summary: "Pulse's RULES row plays HD's Eliminator (score, L1 flip, field strip), online and LAN included; pace, KILLS over the network and a Pulse measurement are open"
+summary: "Pulse's RULES row plays HD's Eliminator, online and LAN too; pace, KILLS over the network and a Pulse measurement are open"
 ---
 
 # Pulse's FURY Eliminator: what is left
