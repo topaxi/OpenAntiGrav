@@ -127,8 +127,8 @@ fn target(
     if options.mode != oag_race::Mode::Eliminator {
         return None;
     }
-    if options.eliminator_score_target.is_some() {
-        return options.eliminator_score_target;
+    if let Some(picked) = picked_target(options, rule) {
+        return Some(picked);
     }
     let path = match rule.target {
         ScoreTarget::Fixed(target) | ScoreTarget::Range { min: target, .. } => return Some(target),
@@ -146,6 +146,14 @@ fn target(
         ));
     }
     Some(authored.unwrap_or(u32::MAX))
+}
+
+/// The target the race was handed, if it counts. A network race's is another machine's word, so
+/// only a step the rules offer does: anything else races their minimum, on both ends alike.
+fn picked_target(options: &crate::Options, rule: oag_title::eliminator::ScoreRule) -> Option<u32> {
+    options
+        .eliminator_score_target
+        .filter(|picked| !options.network || rule.target.steps().contains(picked))
 }
 
 #[cfg(test)]
@@ -209,6 +217,31 @@ mod tests {
         assert_eq!(fury.flip, Some(FlipRule::FURY));
         assert!(!fury.wrong_way_kill);
         assert_eq!(report, ["Eliminator: FURY rules"]);
+    }
+
+    #[test]
+    fn a_network_race_takes_only_a_target_the_rules_offer() {
+        let rule = ScoreRule {
+            target: ScoreTarget::Range {
+                min: 200,
+                max: 600,
+                step: 20,
+            },
+            ..RULE
+        };
+        let taken = |network: bool, target: u32| {
+            let options = crate::Options {
+                eliminator_score_target: Some(target),
+                network,
+                ..crate::Options::default()
+            };
+            picked_target(&options, rule)
+        };
+        assert_eq!(taken(true, 400), Some(400));
+        assert_eq!(taken(true, 1), None);
+        assert_eq!(taken(true, 610), None);
+        // A campaign's own gold target is not a step and is not a stranger's word.
+        assert_eq!(taken(false, 1), Some(1));
     }
 
     #[test]

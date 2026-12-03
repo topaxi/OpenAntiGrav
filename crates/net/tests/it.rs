@@ -13,6 +13,7 @@
 #![allow(clippy::needless_range_loop)]
 
 mod anticheat;
+mod eliminator_rules_ground_truth;
 mod extract_ground_truth;
 mod lobby;
 mod loopback;

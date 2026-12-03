@@ -85,7 +85,15 @@ struct Room {
 
 /// Two bot clients seated on the host by token, joined and started.
 fn room(files: [&std::path::Path; 2], dialers: [Option<Box<dyn Dialer>>; 2]) -> Room {
-    let params = params();
+    room_of(params(), files, dialers)
+}
+
+/// [`room`] for a race `params` describes.
+fn room_of(
+    params: RaceParams,
+    files: [&std::path::Path; 2],
+    dialers: [Option<Box<dyn Dialer>>; 2],
+) -> Room {
     let mut host = Host::new(race(&params), params.clone());
     host.expect_seats(vec![
         ("client 0".into(), "token-0".into()),
@@ -141,6 +149,48 @@ fn room(files: [&std::path::Path; 2], dialers: [Option<Box<dyn Dialer>>; 2]) -> 
 
 fn scratch(name: &str) -> oag_testdata::scratch::TempDir {
     oag_testdata::scratch::dir(&format!("net-play-rejoin-{name}"))
+}
+
+/// The race a client loads from the welcome is the server's Eliminator: the rules and the target
+/// reach the game's own race options.
+#[test]
+fn the_welcomes_eliminator_picks_reach_the_clients_race_options() {
+    use oag_title::eliminator::RuleSet;
+    let dir = scratch("fury-options");
+    let fury = RaceParams {
+        mode: "eliminator".into(),
+        eliminator_rules: "fury".into(),
+        eliminator_score_target: 400,
+        ..params()
+    };
+    let room = room_of(
+        fury,
+        [&dir.join("a.toml"), &dir.join("b.toml")],
+        [None, None],
+    );
+    let mods = oag_game::mods::Mods::extras_only().expect("the built-in extras");
+    let options = room.nets[0]
+        .0
+        .race_options(oag_raceplay::Options::default(), &mods)
+        .expect("the race's options");
+    assert_eq!(options.eliminator_rules, RuleSet::Fury);
+    assert_eq!(options.eliminator_score_target, Some(400));
+
+    let kills = RaceParams {
+        mode: "eliminator".into(),
+        eliminator_kill_target: 15,
+        ..params()
+    };
+    let room = room_of(
+        kills,
+        [&dir.join("c.toml"), &dir.join("d.toml")],
+        [None, None],
+    );
+    let options = room.nets[0]
+        .0
+        .race_options(oag_raceplay::Options::default(), &mods)
+        .expect("the race's options");
+    assert_eq!(options.eliminator_kill_target, Some(15));
 }
 
 /// One round: the host ticks, every client takes its step. `dead` is a client that is not

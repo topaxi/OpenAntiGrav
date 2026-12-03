@@ -72,6 +72,15 @@ pub struct RoomSettings {
     /// Zone's ending in zones: `0` for none, else `15..=55` in fives (Omega's `NitroTarget`
     /// slider, default 30). Zeroed outside Zone.
     pub zone_target: u8,
+    /// The Eliminator rule set (`oag_title::eliminator::RuleSet::name`), empty for the title's
+    /// own. Emptied outside Eliminator and for the title's own.
+    pub eliminator_rules: String,
+    /// The score a FURY Eliminator ends on, `0` for the rule set's own minimum. Zeroed
+    /// without FURY.
+    pub eliminator_score_target: u16,
+    /// The kills a kill-count Eliminator ends on, `0` for the mode's own. Zeroed outside an
+    /// Eliminator and under FURY.
+    pub eliminator_kill_target: u8,
 }
 
 /// One person in a room.
@@ -585,6 +594,9 @@ fn put_settings(out: &mut Vec<u8>, s: &RoomSettings) {
     out.push(u8::from(s.pilot_assist));
     out.push(u8::from(s.weapons));
     out.push(s.zone_target);
+    put_string(out, &s.eliminator_rules);
+    out.extend_from_slice(&s.eliminator_score_target.to_le_bytes());
+    out.push(s.eliminator_kill_target);
 }
 
 fn take_settings(r: &mut Reader<'_, Le>) -> Result<RoomSettings, Malformed> {
@@ -600,6 +612,9 @@ fn take_settings(r: &mut Reader<'_, Le>) -> Result<RoomSettings, Malformed> {
         pilot_assist: r.u8()? != 0,
         weapons: r.u8()? != 0,
         zone_target: r.u8()?,
+        eliminator_rules: r.string()?,
+        eliminator_score_target: r.u16()?,
+        eliminator_kill_target: r.u8()?,
     })
 }
 
@@ -986,6 +1001,9 @@ mod tests {
             pilot_assist: true,
             weapons: true,
             zone_target: 30,
+            eliminator_rules: "fury".into(),
+            eliminator_score_target: 400,
+            eliminator_kill_target: 15,
         }
     }
 
@@ -1161,6 +1179,9 @@ mod tests {
                 no_barrel_rolls: true,
                 assists: vec![0, 2],
                 zone_target: 30,
+                eliminator_rules: String::new(),
+                eliminator_score_target: 0,
+                eliminator_kill_target: 0,
             },
             seats: vec![("ann".into(), "t0".into()), ("bob".into(), "t1".into())],
             keys: vec![[1; 32], [0; 32]],

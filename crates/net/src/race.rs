@@ -26,6 +26,7 @@
 
 use anyhow::{Context, Result, anyhow};
 use oag_raceplay::{Options, Race};
+use oag_title::eliminator::RuleSet;
 
 use crate::wire::RaceParams;
 use crate::wire::board::{Board, BoardRow};
@@ -46,6 +47,13 @@ pub fn options(params: &RaceParams, source: &str) -> Result<Options> {
         )
     })?;
     scheme(params)?;
+    let rules = rule_set(&params.eliminator_rules).ok_or_else(|| {
+        anyhow!(
+            "the server's Eliminator rules {:?} are unknown here",
+            params.eliminator_rules
+        )
+    })?;
+    let fury = mode == oag_race::Mode::Eliminator && rules == RuleSet::Fury;
     Ok(Options {
         source: source.to_string(),
         track: Some(params.track.clone()).filter(|t| !t.is_empty()),
@@ -67,6 +75,14 @@ pub fn options(params: &RaceParams, source: &str) -> Result<Options> {
         opponents: params.opponents,
         weapons_override: Some(params.weapons),
         laps_override: lap_count(mode, params.laps),
+        eliminator_rules: if fury { RuleSet::Fury } else { RuleSet::Native },
+        // `score_law` takes only a step the rule set offers in a network race.
+        eliminator_score_target: (fury && params.eliminator_score_target > 0)
+            .then_some(u32::from(params.eliminator_score_target)),
+        eliminator_kill_target: (mode == oag_race::Mode::Eliminator
+            && !fury
+            && params.eliminator_kill_target > 0)
+            .then_some(u32::from(params.eliminator_kill_target)),
         no_driver_for_class: !oag_ai::coverage::project_driver_covers(&params.class),
         server_source: true,
         // A network race: it mounts the room's mods and nothing else that changes a race
@@ -74,6 +90,65 @@ pub fn options(params: &RaceParams, source: &str) -> Result<Options> {
         network: true,
         ..Options::default()
     })
+}
+
+/// The Eliminator rule set a wire name spells: empty is the title's own, `None` a name this
+/// build does not know.
+#[must_use]
+pub fn rule_set(name: &str) -> Option<RuleSet> {
+    if name.is_empty() {
+        return Some(RuleSet::Native);
+    }
+    RuleSet::from_name(name)
+}
+
+/// What a race message or a room says of the Eliminator picks.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EliminatorPicks {
+    /// The rule set's name, empty for the title's own.
+    pub rules: String,
+    /// The FURY score target, `0` for the rules' own minimum.
+    pub score_target: u16,
+    /// The kill-count target, `0` for the mode's own.
+    pub kill_target: u8,
+}
+
+/// The picks `options` holds, the inverse of [`options`]: nothing outside an Eliminator, the
+/// score target under FURY, the kill target under the title's own rules.
+#[must_use]
+pub fn eliminator_picks(options: &Options) -> EliminatorPicks {
+    if options.mode != oag_race::Mode::Eliminator {
+        return EliminatorPicks::default();
+    }
+    if options.eliminator_rules == RuleSet::Fury {
+        return EliminatorPicks {
+            rules: options.eliminator_rules.name().to_string(),
+            score_target: options
+                .eliminator_score_target
+                .and_then(|target| u16::try_from(target).ok())
+                .unwrap_or(0),
+            kill_target: 0,
+        };
+    }
+    EliminatorPicks {
+        kill_target: options
+            .eliminator_kill_target
+            .and_then(|target| u8::try_from(target).ok())
+            .unwrap_or(0),
+        ..EliminatorPicks::default()
+    }
+}
+
+/// The mode a network race of a pick of `mode` runs, on a LAN host and in an online room alike:
+/// `mode` itself where it seats any number of people, else a Single Race (Head to Head seats
+/// exactly two, Detonator one: `Mode::max_people`).
+#[must_use]
+pub fn network_mode(mode: oag_race::Mode) -> oag_race::Mode {
+    if mode.max_people().is_some() {
+        oag_race::Mode::SingleRace
+    } else {
+        mode
+    }
 }
 
 /// Whether `mode` ends on a lap count, so a room may set one. `Options::laps_override` must

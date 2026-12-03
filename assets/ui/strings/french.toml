@@ -123,7 +123,6 @@ OAG_ONLINE_HOST_CHECKING = { text = "VÉRIFICATION : LE SALON PEUT-IL JOINDRE CE
 OAG_MP_LAN_SUBTITLE = { text = "Héberger une course sur votre réseau ou en rejoindre une", human = false }
 OAG_LAN_HOST = { text = "HÉBERGER", human = false }
 OAG_LAN_HOST_SUBTITLE = { text = "Choisir la course, puis attendre les autres", human = false }
-OAG_LAN_MODE_ONLY = { text = "Une course en réseau est une course simple", human = false }
 OAG_LAN_JOIN = { text = "REJOINDRE", human = false }
 OAG_LAN_JOIN_SUBTITLE = { text = "Trouver une partie sur votre réseau", human = false }
 OAG_LAN_LOBBY_TITLE = { text = "SALON LAN", human = false }

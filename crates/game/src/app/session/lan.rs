@@ -16,9 +16,9 @@
 //! that plays another title is refused by name before anything connects.
 //!
 //! **One local person per machine** in this cut: no split screen on a LAN client, and every
-//! person flies the host's ship (the wire carries one team per race). Weapons are off, our AI
-//! flies the opponents and the host's race is a Single Race, whatever the RACE page said
-//! (`docs/networking/README.md`). Everything runs on the same [`oag_ui_screens::join`]
+//! person flies the host's ship (the wire carries one team per race). Weapons are on, our AI
+//! flies the opponents and the host's race is the RACE page's mode where a network race can run
+//! it, else a Single Race (`docs/networking/README.md`, "LAN play"). Everything runs on the same [`oag_ui_screens::join`]
 //! screen the LOCAL MULTIPLAYER join step uses, in its list form.
 
 use crate::net_play::Pending;
@@ -205,9 +205,9 @@ impl Session {
                     .map(|(_, name)| name.clone())
             })
             .unwrap_or_default();
-        if options.mode != oag_race::Mode::SingleRace {
+        if oag_net::race::network_mode(options.mode) != options.mode {
             warn!(
-                "lan: a hosted race is a Single Race; {} becomes one",
+                "lan: a hosted race cannot be a {}; it is a Single Race",
                 options.mode.name()
             );
         }
@@ -778,21 +778,24 @@ fn seed() -> u64 {
 }
 
 /// The race a LAN host offers, from the pages' options: the title's own name (what a joiner's
-/// disc is checked against), the circuit and ship picked, a Single Race whatever the mode row
-/// said, weapons on, the host alone until START fixes the head count.
+/// disc is checked against), the circuit, ship and mode picked (a Single Race for a mode a
+/// network race cannot run), with an Eliminator's RULES and TARGET picks, weapons on, the host
+/// alone until START fixes the head count.
 fn lan_params(
     title: &str,
     options: &oag_raceplay::Options,
     scheme: oag_gameplay::ControlScheme,
     seed: u64,
 ) -> oag_net::wire::RaceParams {
+    let mode = oag_net::race::network_mode(options.mode);
+    let picks = oag_net::race::eliminator_picks(options);
     oag_net::wire::RaceParams {
         title: title.to_string(),
         track: options.track.clone().unwrap_or_default(),
         team: options.team.clone().unwrap_or_default(),
         teams: Vec::new(),
         class: options.class.clone(),
-        mode: oag_race::Mode::SingleRace.name().to_string(),
+        mode: mode.name().to_string(),
         difficulty: options.difficulty.name().to_string(),
         scheme: scheme.name().to_string(),
         seed,
@@ -806,6 +809,9 @@ fn lan_params(
         no_barrel_rolls: false,
         assists: Vec::new(),
         zone_target: 0,
+        eliminator_rules: picks.rules,
+        eliminator_score_target: picks.score_target,
+        eliminator_kill_target: picks.kill_target,
         // Filled with the host's race mods when the lobby opens.
         mods: Vec::new(),
     }
@@ -816,7 +822,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_hosted_race_is_a_single_race_with_weapons_on_named_for_the_title() {
+    fn a_hosted_race_has_weapons_on_and_is_named_for_the_title() {
         let options = oag_raceplay::Options {
             mode: oag_race::Mode::TimeTrial,
             track: Some("circuit".into()),
@@ -830,15 +836,60 @@ mod tests {
             9,
         );
         assert_eq!(params.title, "Wipeout Pulse");
-        assert_eq!(
-            params.mode, "single_race",
-            "the pages' Time Trial becomes a Single Race"
-        );
+        assert_eq!(params.mode, "time_trial", "the pages' mode is the race's");
         assert!(params.weapons);
         assert_eq!(
             (params.track.as_str(), params.team.as_str()),
             ("circuit", "assegai")
         );
         assert_eq!((params.people, params.seed), (1, 9));
+        assert_eq!(params.eliminator_rules, "");
+    }
+
+    /// Every mode online play offers is a LAN host's too, and only an Eliminator carries the
+    /// RULES and TARGET picks.
+    #[test]
+    fn a_hosted_race_runs_every_network_mode_and_only_an_eliminator_carries_the_picks() {
+        for mode in oag_race::Mode::ALL {
+            let options = oag_raceplay::Options {
+                mode,
+                eliminator_rules: oag_title::eliminator::RuleSet::Fury,
+                eliminator_score_target: Some(400),
+                eliminator_kill_target: Some(15),
+                ..oag_raceplay::Options::default()
+            };
+            let params = lan_params("t", &options, oag_gameplay::ControlScheme::Veteran, 1);
+            let runs = match mode {
+                oag_race::Mode::Head2Head | oag_race::Mode::Detonator => oag_race::Mode::SingleRace,
+                mode => mode,
+            };
+            assert_eq!(params.mode, runs.name(), "{mode:?}");
+            let carried = (
+                params.eliminator_rules.as_str(),
+                params.eliminator_score_target,
+            );
+            let want = if mode == oag_race::Mode::Eliminator {
+                ("fury", 400)
+            } else {
+                ("", 0)
+            };
+            assert_eq!(carried, want, "{mode:?}");
+            assert_eq!(
+                params.eliminator_kill_target, 0,
+                "FURY ends on points: {mode:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_hosted_kill_eliminator_carries_the_kills_pick() {
+        let options = oag_raceplay::Options {
+            mode: oag_race::Mode::Eliminator,
+            eliminator_kill_target: Some(15),
+            ..oag_raceplay::Options::default()
+        };
+        let params = lan_params("t", &options, oag_gameplay::ControlScheme::Veteran, 1);
+        assert_eq!(params.eliminator_kill_target, 15);
+        assert_eq!(params.eliminator_rules, "");
     }
 }
