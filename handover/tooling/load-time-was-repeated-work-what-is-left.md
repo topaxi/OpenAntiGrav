@@ -30,12 +30,15 @@ nothing left in the profile is a loop it would pay for.
 - **A read memo hit copies its bytes** (about 3% of HD), because
   `oag_mesh::mesh::rcs::Textures` returns an owned `Vec<u8>`.
 - **The slow devices are measured** (`load-time.md`, "On a Steam Deck and a Galaxy S21"): the
-  Deck's slowest Pulse stage is `own_shield`'s hull shells on the one `race-load` thread (0.5 to
-  1.1 s), Omega's is its `race-load` path (5.1 of 6.1 s), and the S21's is the Mali driver's shader
+  Deck's slowest Pulse stage was `own_shield`'s hull shells (0.5 to 1.1 s; built on threads since,
+  the Deck not re-measured), Omega's is its `race-load` path (5.1 of 6.1 s), and the S21's is the Mali driver's shader
   compile (78 % of `race-build`, 13 of 13.7 s on Pulse PSP; 2048's press-to-loading-screen stage
   looked 215 to 410 ms slower on it and is device state, see the section). The section ends in ranked cuts for each
   device with the command that measures each.
 
+- **The own-shield shells on threads are not measured on the Deck or on an idle machine** (`load-time.md`,
+  "Fifteenth round": workstation at load 40, `livery and grid` 339 to 126 ms on Pulse PSP). Run that
+  section's Deck command.
 - **A Pulse PSP race launch after the Eighth round** (`load-time.md`, 9.06 G user
   instructions): pipeline creation 41 % (the declined `wgpu-hal` stage cache), CHD LZMA
   20 %, the soundtrack threads' first opens 17 %. Two small cuts are unmeasured: the race
@@ -98,8 +101,8 @@ nothing left in the profile is a loop it would pay for.
 ## Next Steps
 
 - Build the persisted pipeline cache for the phone (the bullet above); measure the Deck's worker count.
-- Take the ranked cuts of `load-time.md`'s "Ranked next cuts": on the Deck the own-shield shells on
-  threads, then `race-build` overlapping `race-load`; on the S21 a persisted pipeline cache
+- Take the ranked cuts of `load-time.md`'s "Ranked next cuts": on the Deck `race-build` overlapping
+  `race-load`; on the S21 a persisted pipeline cache
   (`dependency-upgrade-benefits-not-yet-applied.md`).
 - If a load-time budget is ever set, `zlib-rs` is the next cut to take; the
   identity test that proved it is described in `load-time.md`.

@@ -2484,13 +2484,8 @@ the image path, `--race --no-audio --no-intro --seed 7 --ticks 300 --size 1920x1
 **Steam Deck** (each is a cut of one measured stage; the saving is of the Pulse PSP launch unless
 named):
 
-1. **`own_shield`'s hull shells on other threads** (`crates/livery/src/own_shield/offset_surface.rs`):
-   0.55 s of 3.2 s on Pulse PSP, 1.1 s on PS2, 0.5 s on Pure, measured as `own_shield = false`
-   (3,189 to 2,740 ms). Eight independent hulls on the one `race-load` thread while seven threads
-   idle; per-team threads would take it to about 0.1 s. Measure with
-   a copy of the profile with `graphics.own_shield` on and off: `--measure-race-load 2`, `livery and grid` stage. Size S,
-   confidence 80 that it pays 0.4 s or more; it is an opt-in setting, so it reaches the players who
-   turned it on.
+1. **`own_shield`'s hull shells on other threads**: done ("Fifteenth round" below). The Deck has
+   not been re-measured; the command is in that section.
 2. **Start `race-build`'s stages that do not need the circuit while `race-load` runs**
    (`race-load-transition.md`, "The shader module and pipeline cache", is what ties the build to one thread): the Deck's two threads run one
    after the other (1.0 s then 1.6 s on Pulse PSP; Omega 5.1 s then 1.0 s) with six idle threads.
@@ -2551,6 +2546,62 @@ lines and `files/state/oag/logs/oag-game.log` for the stage tables, the profile 
 
 Safe for determinism: this section changes no code. The before build is `fbc7005f3` with the
 `load_trace` branch and the drive's `wait` step on top, which change no simulation crate.
+
+### Fifteenth round (2026-12-03): the own-shield hull shells are built on a thread each
+
+**Question.** With `graphics.own_shield` on, how much of `livery and grid` does building the grid's
+shells at once, in place of one after another on `race-load`, give back?
+
+**Cause.** `perf record -e cpu-clock:u` of a headless `--race --screenshot --ticks 1` (Pulse PSP,
+release, own shield on) puts 16.2 % of all user samples (about 0.2 of 1.2 s) in self time of
+`oag_livery::own_shield::offset_surface::around`. Each hull's shell reads that hull and nothing
+else, while the hull reads before it need `&mut Archives` and stay in order.
+
+**Change.** `oag_livery::load` keeps each hull's `.vex` and, after the grid, builds the shells with
+`oag_thread::par_map` (`own_shield::raise`): one thread per hull built (eight on these grids, at
+most the grid's size), joined before the load returns, no pool, and one after another in the browser
+as before. A slot that wears another slot's craft takes its shell afterwards. The shells' report
+lines now follow the grid's other lines.
+
+**Method.** Workstation (24 threads, other builds running: load average 18 to 65, median about 42,
+**never idle**), release builds of `cad3fd9c8` and of the change, `gamescope --backend headless -W
+1280 -H 720` on the real GPU, a fresh profile with only `graphics.own_shield = true`, `--no-audio
+--no-intro --measure-race-load 2`, `RUST_LOG=warn,oag=debug`. Fourteen rounds per title (two sets
+of seven), the two binaries interleaved with their order alternating. Medians, min to max, ms.
+
+| | `livery and grid`, run 1 | | `livery and grid`, run 2 | | confirm to first frame, run 1 | |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| | before | after | before | after | before | after |
+| Pulse PSP | 339 (231-1,089) | **126** (47-217) | 364 | **120** | 1,749 | 1,501 |
+| Pulse PS2 | 728 (410-1,594) | **360** (140-560) | 767 | **340** | 2,371 | 2,165 |
+| Pure | 326 (192-1,115) | **114** (42-300) | 444 | **103** | 1,588 | 1,178 |
+
+Every one of the 42 paired rounds had a shorter `livery and grid` after (run 1). The confirm-to-frame
+columns spread over 2 to 3 s at this load, so read the stage, not the total. With the setting off the
+stage is 14 to 16 ms (PSP), 91 to 196 (PS2) and 9 to 29 (Pure) at load 44 to 60, three rounds. **On
+this machine the stage is not 0.3 s long on every title**: Pulse PSP gains 0.21 s at this load, and
+an idle machine, not measured, has less to give back. The Deck's 0.55 s is the figure the cut was
+ranked on.
+
+**Cost.** Peak resident set of a headless `--ticks 1` race (`/usr/bin/time -f %M`, five runs each,
+medians): Pulse PSP +4.4 MiB, PS2 +7.3 MiB, Pure +7.6 MiB (the grid buffers of eight shells alive at
+once). Frame time cannot move: the shells are byte-identical
+(`crates/livery/tests/own_shield_ground_truth.rs`, Pulse PSP, PS2 and Pure) and `--race --give
+shield --hold cross --press square --size 960x544 --ticks 400` is pixel-identical before and after
+on all three. `just check-web` passes.
+
+**Owed: the Steam Deck.** Two dist AppImages (`just appimage-portable` of `cad3fd9c8` and of the
+change), a copy of the maintainer's profile with `graphics.own_shield` on, per title three launches
+each, interleaved:
+
+```sh
+gamescope --backend headless -W 1280 -H 800 -w 1280 -h 800 -- env XDG_CONFIG_HOME=<copy> \
+  XDG_DATA_HOME=<symlinks> XDG_CACHE_HOME=<own> XDG_STATE_HOME=<own> ENABLE_GAMESCOPE_WSI=0 \
+  RUST_LOG=warn,oag=debug oag-game <image> --no-audio --measure-race-load 2
+# grep: 'load stage: livery and grid' and 'race load run [12]: confirm to first race frame'
+```
+
+Safe for determinism: `oag-livery` is not a simulation crate and no simulation crate changes.
 
 ## Reproducing
 
