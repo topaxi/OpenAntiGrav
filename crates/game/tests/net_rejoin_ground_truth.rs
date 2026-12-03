@@ -516,7 +516,7 @@ fn a_room_made_on_the_race_page_with_fury_rules_launches_them() {
             "ticks 10; press start; ticks 10; press start; ticks 10; press start; \
              until screen.id=online within 600; ticks 20; select online_create; press cross; \
              until page=race; ticks 20; set race.mode=eliminator; set race.eliminator_rules=fury; \
-             set race.score_target=300; ticks 30; screenshot {}; select launch_race; press cross; \
+             set race.score_target=300; ticks 30; screenshot {}; ticks 20; select launch_race; press cross; \
              until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
              press cross; until screen=join within 900; ticks 3000; press up; ticks 10; \
              screenshot {}; press up; ticks 10; expect focus=start; press cross; \
