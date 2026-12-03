@@ -94,41 +94,30 @@ impl Session {
             .get("OAG_MP_MODE_CAPPED")
             .unwrap_or("For %d people at most")
             .to_string();
-        let modes = if self.lan_hosting_settings() {
-            // A hosted race is a Single Race (`session::lan`): the other modes show why not.
-            let only = shell
+        let modes = if self.lan_hosting_settings() || self.online_creating() {
+            // A network race, on a LAN host or in an online room, offers the same modes
+            // (`oag_net::race::network_mode`): Head to Head seats exactly two in a race of up to
+            // eight.
+            let two = shell
                 .strings
-                .get("OAG_LAN_MODE_ONLY")
-                .unwrap_or("A network race is a Single Race")
-                .to_string();
-            shell
-                .modes
-                .iter()
-                .map(|choice| {
-                    if choice.value == oag_race::Mode::SingleRace.name() {
-                        choice.clone()
-                    } else {
-                        choice.clone().unusable(only.clone())
-                    }
-                })
-                .collect()
-        } else if self.online_creating() {
-            // Head to Head seats exactly two in a room of up to eight.
-            let off = self
-                .shell
-                .as_ref()
-                .and_then(|shell| shell.strings.get("OAG_ONLINE_MODE_TWO_ONLY"))
+                .get("OAG_ONLINE_MODE_TWO_ONLY")
                 .unwrap_or("Head to Head is for two people")
                 .to_string();
             shell
                 .modes
                 .iter()
-                .map(|choice| {
-                    if oag_race::Mode::Head2Head.name() == choice.value {
-                        choice.clone().unusable(off.clone())
-                    } else {
-                        choice.clone()
+                .map(|choice| match oag_race::Mode::from_name(&choice.value) {
+                    Some(mode @ oag_race::Mode::Head2Head)
+                        if oag_net::race::network_mode(mode) != mode =>
+                    {
+                        choice.clone().unusable(two.clone())
                     }
+                    Some(mode) if oag_net::race::network_mode(mode) != mode => {
+                        choice.clone().unusable(
+                            reason.replace("%d", &mode.max_people().unwrap_or(1).to_string()),
+                        )
+                    }
+                    _ => choice.clone(),
                 })
                 .collect()
         } else {

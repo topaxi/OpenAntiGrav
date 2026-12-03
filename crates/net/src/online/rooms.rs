@@ -15,6 +15,7 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use oag_replay::RaceMod;
+use oag_title::eliminator::RuleSet;
 
 use crate::discovery::{Compat, Local, differs, mountable};
 use crate::race_mods::missing;
@@ -499,6 +500,16 @@ impl Rooms {
         };
         // Eliminator is about weapons: a room cannot take them away.
         settings.weapons |= mode == Some(oag_race::Mode::Eliminator);
+        let Some(rules) = crate::race::rule_set(&settings.eliminator_rules) else {
+            return Err(refuse(Refusal::BadSettings, "unknown Eliminator rules"));
+        };
+        let fury = mode == Some(oag_race::Mode::Eliminator) && rules == RuleSet::Fury;
+        if fury {
+            settings.eliminator_rules = rules.name().to_string();
+        } else {
+            settings.eliminator_rules.clear();
+            settings.eliminator_score_target = 0;
+        }
         settings.zone_target = if mode == Some(oag_race::Mode::Zone) && settings.zone_target > 0 {
             settings.zone_target.clamp(MIN_ZONE_TARGET, MAX_ZONE_TARGET)
         } else {
@@ -1221,6 +1232,8 @@ impl Rooms {
                 })
                 .collect(),
             zone_target: room.settings.zone_target,
+            eliminator_rules: room.settings.eliminator_rules.clone(),
+            eliminator_score_target: room.settings.eliminator_score_target,
             // A player host's race mounts the mods it has on; a server's room has none.
             mods: Self::host_of(room)
                 .and_then(|host| self.edition_of(host, &room.settings.title))

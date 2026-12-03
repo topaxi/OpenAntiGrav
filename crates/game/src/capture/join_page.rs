@@ -101,6 +101,8 @@ pub(super) fn capture_online(
         pilot_assist: true,
         weapons: true,
         zone_target: 0,
+        eliminator_rules: String::new(),
+        eliminator_score_target: 0,
     };
     let screen = if room {
         let mut screen = Join::new(Labels::read_online_room(strings), oag_gameplay::MAX_PLAYERS);
