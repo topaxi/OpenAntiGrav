@@ -1767,7 +1767,7 @@ magic. The sweep is a no-op without `OAG_SWEEP`.
 
 | Source | Effects | Refused by name | With class 6 or 7 | Still on the white profile | Wired and white | Unwired and white | White emitters |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| HD/Fury | 84 | 1 | 69 | 43 | 13 | 30 | 75 |
+| HD/Fury | 84 | 1 | 69 | 42 | 12 | 30 | 72 |
 | 2048 | 100 | 2 | 51 | 43 | 11 | 32 | 70 |
 | Omega (`particles` and `particles2048`, 97 and 112 distinct) | 209 | 4 | 115 | 91 | 25 | 66 | 161 |
 | Pure (EU and USA, identical) | 37 | 0 | 13 | 8 | 4 | 4 | 10 |
@@ -1810,7 +1810,7 @@ frequency of the trigger. `c6`/`c7` are the streak emitters still white.
 | 3 | 1 | `WO_DAMAGE_MODERATE` | `DamageModerate` | measured | c6 1 (`sparks`) | plays in two of the three damage states (40 to 70 shield, and beside CRITICAL under 40) |
 | 4 | 1 | `WO_DAMAGE_MILD`, `WO_DAMAGE_CRITICAL` | `DamageMild`, `DamageCritical` | measured | c6 1 each (CRITICAL's whole effect) | a craft above 70, and one at 40 or under, after a weapon hit |
 | 5 | 1 | `WO_WEAPON_ABSORB` | `ShieldAbsorb` | measured | **wired** 2026-12-03 | every pickup absorbed (`weapon-absorb-pairs.md`, "HD: the burst's streak is a sheet bar") |
-| 6 | 1 | `WO_SHIP_SPARK_DAMAGE_WEAPON` | `WeaponSpark` | measured | c6 3 | a Cannon round hitting a craft: one weapon only; **not decided**: the held-behind film binds nothing a no-fire control lacks and no hit was confirmed (`particle-triggers.md`, "The LeachBeam hit spark against the original") |
+| 6 | 1 | `WO_SHIP_SPARK_DAMAGE_WEAPON` | `WeaponSpark` | measured | **wired** 2026-12-03 | a Cannon round hitting a craft: one weapon only (`ps3-hdfury-eu/ship-collision-fx.md`, "The Cannon's craft hit against the original") |
 | 7 | 1 | `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` | `LeachHitSpark` | measured | **wired** 2026-12-03 | a LeachBeam drain landing: one weapon only |
 | 8 | 2 | `WO_BOMB_EXPLO_DETONATOR`, `WO_MINE_EXPLO`, `WO_MINE_EXPLO_DETONATOR`, `WO_MINE_EXPLO_DETONATOR_DEAD` | the Mine and Detonator Bomb blasts | measured or inherited | c6 2 to 3 each; `WO_MINE_EXPLO` **wired** 2026-12-03 | mines and the Detonator's bomb; the Detonator three stay procedural (`particle-fill.md`, "The weapon effects' streaks against the original") |
 | 9 | 2 | `WO_ROCKET_EXPLO` | `CraftBlast` | inherited from Pulse | c6 3 | a Rocket on a craft; **decided procedural**, paired (`rocket-craft-blast.md`) |
@@ -1822,7 +1822,7 @@ frequency of the trigger. `c6`/`c7` are the streak emitters still white.
 | 15 | 4 | 29 effects with no trigger | | | 1 to 6 each | nothing today: `WO_ENGINE_FLARE`, `WO_ENGINE_JETFLARE`, `WO_DAMAGE_ELECTRIC` (Zone), `WO_DAMAGE_PLUME`, `WO_PLAYER_DAMAGE_PLUME`, `WO_DEBRIS_SPARKS`, the LeachBeam's seven others, the three Zone sparks, `wo_ship_explosion_lightshafts`, `stesparkstest` (a second `WO_SHIP_COLL_SPARK_DAMAGE` file), `wo_quake_detonator_trails`, `WO_MAGSTRIP_LIGHTNING`, `WO_UNDERWATER_GODRAYS`, `WO_DustMotes`, `TEST_BOMBSPIKES` and the rest |
 
 The `SPRITES` doc comment (`crates/hd/src/effects.rs`) names the all-streak effects in no list; the
-sweep finds them on the profile and asserts it (`WO_REPULSER`, the LeachBeam's three, the weapon spark,
+sweep finds them on the profile and asserts it (`WO_REPULSER`, the LeachBeam's three and
 `WO_BLUE_WELDER`).
 
 ### Ranked by exposure (the other titles)
