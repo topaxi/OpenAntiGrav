@@ -59,6 +59,37 @@ impl Library {
         }
     }
 
+    /// Packs every sprite again, largest first, where one did not fit as it arrived, and
+    /// moves each emitter's rectangle with it. Arrival order leaves no hole for a large
+    /// late sprite on a sheet that is large enough for all of them; a sheet that fits as
+    /// it stands is left alone.
+    ///
+    /// Only sprites an effect holds are carried over, so call it before
+    /// [`Self::place_sprite`] and before taking an [`Self::get`] handle.
+    pub fn repack_if_unplaced(&mut self) {
+        let missing = |effect: &Effect| effect.unplaced_sprites().next().is_some();
+        if !self.effects.iter().any(|(_, effect)| missing(effect)) {
+            return;
+        }
+        let mut wanted: Vec<(usize, usize, super::Sprite)> = Vec::new();
+        for (at, (_, effect)) in self.effects.iter().enumerate() {
+            for (index, spec) in effect.emitters.iter().enumerate() {
+                if let (true, Some(sprite)) = (spec.samples_sprite(), &spec.sprite) {
+                    wanted.push((at, index, sprite.clone()));
+                }
+            }
+        }
+        wanted.sort_by_key(|(_, _, sprite)| {
+            std::cmp::Reverse(u32::from(sprite.width) * u32::from(sprite.height))
+        });
+        let mut sheet = self.sheet.emptied();
+        for (at, index, sprite) in wanted {
+            std::sync::Arc::make_mut(&mut self.effects[at].1).emitters[index].sheet_rect =
+                sheet.place(&sprite);
+        }
+        self.sheet = sheet;
+    }
+
     /// Places a sprite of this project's own on the sheet, after every effect's, and
     /// returns its rectangle as [`Sheet::place`] does. Appended last so no
     /// effect's own rectangle moves.
