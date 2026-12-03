@@ -318,6 +318,15 @@ So, by life fraction:
 white-hot fire for its first eighth, then the same flipbook in the scene's light colour. It is
 never the table's black. How dark it gets later depends on `L`, which is unread.
 
+**Live samples of `L`, 2026-12-03 (`damage-fire`).** Not by breakpoint: the vertex colour of a
+`WO_DAMAGE_MODERATE` `smoke` particle, whose table is white at entry 0 with every weight 1, is `L`
+itself, and a ring dump (`scripts/rpcs3-hd-particle-ring.py`) holds it per quad. On Talon's Junction,
+the rival about 12 units ahead of the player after the start, `L` was `(50, 74, 100)`, `(36, 55, 75)`,
+`(24, 44, 59)`, `(22, 48, 66)` and `(22, 48, 66)` at 0.34, 0.43, 0.51, 0.63 and 0.71 s after a Missile
+hit, one value per update, falling as the instance moves (the rival flies on at 480 km/h). Dark and
+bluish, inside the `0x2b5d7b` end of the span above. Confidence 80 that these are `L` (the table read, not a
+breakpoint). Ours draws white. Pair data in `docs/formats/pob.md`, "The HD hit fire".
+
 **Read recipe for `L`** (raises the 84): RPCS3 with the patched build, a breakpoint at
 `0x002821d4` (just after the `SampleLighting` call, `bl` at `0x002821cc`, in
 `Psys_BuildUpdateContext`), and `--force-wreck` on a known circuit. Read the word at
