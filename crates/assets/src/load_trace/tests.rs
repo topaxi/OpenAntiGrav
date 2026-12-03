@@ -131,6 +131,60 @@ fn an_archive_read_is_noted_in_the_threads_totals() {
     assert_eq!(after.stored, 10);
 }
 
+/// Every `debug` record of the process, for what [`finish`] prints. Nextest gives each test a
+/// process of its own.
+struct Captured(Mutex<Vec<String>>);
+
+impl log::Log for Captured {
+    fn enabled(&self, _: &log::Metadata<'_>) -> bool {
+        true
+    }
+
+    fn log(&self, record: &log::Record<'_>) {
+        self.0.lock().unwrap().push(record.args().to_string());
+    }
+
+    fn flush(&self) {}
+}
+
+static CAPTURED: Captured = Captured(Mutex::new(Vec::new()));
+
+#[test]
+fn a_handed_off_thread_that_starts_after_the_finish_is_still_in_the_table() {
+    log::set_logger(&CAPTURED).expect("this test's own process");
+    log::set_max_level(log::LevelFilter::Debug);
+    let tables = || -> Vec<String> {
+        let lines = CAPTURED.0.lock().unwrap();
+        lines
+            .iter()
+            .filter(|line| line.starts_with("late load: "))
+            .cloned()
+            .collect()
+    };
+    begin_if("late load", true);
+    let handoff = handoff();
+    finish();
+    assert!(!is_open());
+    assert_eq!(tables(), Vec::<String>::new(), "the table waits");
+    std::thread::Builder::new()
+        .name("late-worker".to_string())
+        .spawn(move || {
+            let _trace = handoff.join();
+            drop(span("late stage"));
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    let tables = tables();
+    assert_eq!(tables.len(), 1, "{tables:?}");
+    let table = &tables[0];
+    let apart = table
+        .find("concurrent with the load")
+        .expect("listed apart");
+    let row = table.find("late stage").expect("the late stage's row");
+    assert!(apart < row && table.contains("late-worker"), "{table}");
+}
+
 mod live_view {
     use std::sync::mpsc;
 
