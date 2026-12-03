@@ -196,10 +196,13 @@ const TURBULENCE: &[&str] = &[engine_effects::DETONATOR_EMP_EFFECT];
 /// `_TRAIL` the original draws as one sprite quad each, long and orange
 /// (`docs/ghidra/functions/ps3-hdfury-eu/ship-collision-fx.md`, "The spark's look against ours").
 /// And the no-damage floor spark, whose class-6 root the original draws as one orange sprite quad
-/// per particle (same page, "The no-damage spark against the original").
+/// per particle (same page, "The no-damage spark against the original"). And the absorb burst,
+/// whose class-6 root the original draws as one quad per particle off its 8x8 sheet
+/// (`docs/rendering/weapon-absorb-pairs.md`, "HD: the burst's streak is a sheet bar").
 const FAR_BARS: &[&str] = &[
     engine_effects::COLLISION_SPARK_EFFECT,
     engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
+    engine_effects::ABSORB_EFFECT,
     engine_effects::DETONATOR_CANNON_SPARKS_EFFECT,
     engine_effects::TRAIL_HITSHIP_EFFECT,
     engine_effects::TRAIL_HITSHIP_RED_EFFECT,
