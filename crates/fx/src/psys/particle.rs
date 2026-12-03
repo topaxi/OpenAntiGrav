@@ -57,6 +57,9 @@ pub(super) struct Particle {
     /// The once-drawn sample of a random roll channel - see
     /// [`super::roll::Rotation::start`].
     pub(super) spin_sample: f32,
+    /// The size block's value and baked segment under [`super::EmitterSpec::size_steps`].
+    pub(super) stepped_size: f32,
+    pub(super) size_segment: u8,
 }
 
 impl Particle {
@@ -79,6 +82,8 @@ impl Particle {
         roll: 0.0,
         turn: 1.0,
         spin_sample: 0.0,
+        stepped_size: 0.0,
+        size_segment: 0,
     };
 
     pub(super) fn alive(self) -> bool {
