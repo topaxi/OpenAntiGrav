@@ -1,7 +1,7 @@
 //! The circuit's sky reflection map, built on a thread of its own while the rest of the load
 //! reads, so `race-build` finds it ready.
 
-use oag_mesh::mesh::{self, Model};
+use oag_mesh::mesh::Model;
 
 /// Builds the map `race::Scene` binds for `sky` and leaves it on the model
 /// ([`Model::sky_reflection`]), where the scene reads it first.
@@ -25,9 +25,9 @@ impl SkyMapJob {
                 oag_thread::Task::spawn("race-sky-map", move || {
                     let _trace = oag_assets::load_trace::join();
                     oag_assets::load_trace::phase("sky reflection map");
-                    mesh::sky_paraboloid::from_sky(&sky).or_else(|| {
+                    oag_mesh::mesh::sky_paraboloid::from_sky(&sky).or_else(|| {
                         water
-                            .then(|| mesh::sky_paraboloid::from_mesh(&sky))
+                            .then(|| oag_mesh::mesh::sky_paraboloid::from_mesh(&sky))
                             .flatten()
                     })
                 })
@@ -57,7 +57,7 @@ impl SkyMapJob {
     }
 }
 
-/// Whether `sky` is six faces, the shape [`mesh::sky_paraboloid::from_sky`] resamples.
+/// Whether `sky` is six faces, the shape [`oag_mesh::mesh::sky_paraboloid::from_sky`] resamples.
 #[cfg(not(target_arch = "wasm32"))]
 fn has_faces(sky: &Model) -> bool {
     sky.textures.len() == 6
