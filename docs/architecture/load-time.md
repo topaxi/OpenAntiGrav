@@ -1870,7 +1870,8 @@ cheaper, for +52 to +72 % of the race pass. The driver-side numbers of the varia
 **Ranked recommendation** (savings are of a cold first race's `race-build` on this desktop, from the
 tables above; no Deck or phone number is measured):
 
-1. **Create the pipelines on several threads.** The driver's compile is independent per pipeline
+1. **Create the pipelines on several threads** (done in the Fourteenth round: -69 to -70 % at six
+   threads). The driver's compile is independent per pipeline
    (each call's wall time is 1.005 to 1.007 times its thread CPU time at load 6: RADV compiles on the
    calling thread, so the machine's other cores sit idle today; that says nothing about lock contention
    between two compiling threads), the 108 to 144 pipelines are known as the
@@ -1925,6 +1926,107 @@ and the counterfactual. The GPU rows: a `--features perf-probe` build of main an
 `OAG_RENDER_GPU_BENCH=400 oag-game <image> --race --screenshot f.png --ticks 300 --size 1920x1080
 --seed 7 --no-audio`, `bench race pass` on stdout. The scripts do not record the load average:
 read `/proc/loadavg` beside each run.
+
+### Fourteenth round (2026-12-03): a race scene's pipelines compile on worker threads
+
+**Question** (the Thirteenth round's rank 1): does creating the race scene's pipelines on several
+threads cut a cold first race's `race-build`, with the frame and the picture unchanged? **Result:
+yes, by 69 % on Pulse PSP and 70 % on HD Anulpha on the workstation, and by 62 to 66 % with a warm
+driver; the race pass's GPU time and the frame's pixels are the same. The price is CPU and memory:
+the driver does 23 % more work when it compiles concurrently, and the peak resident set grows by
+260 to 325 MB.**
+
+**What changed.** Every mesh pipeline (`oag_mesh::mesh_render`, 63 of Pulse's 108 race-build pipelines and
+most of HD's) is described by one `pipeline_cache::Request`; inside `race::Scene::new`'s
+`BuildCacheScope` a cache miss is handed to a pool of worker threads (`pipeline_cache/compile.rs`) and
+the build gets a `mesh_render::Pipeline` back at once, a handle that reads as the
+`wgpu::RenderPipeline` and waits for its worker only if it is read before it is done. The scene build
+goes on (decoding, uploads, the next drawable's requests) while the workers compile, and a new stage,
+`scene: pipeline compiles`, waits for all of them before `Scene::new` returns, so no frame ever draws
+with a pipeline still compiling. `Built` carries its group 0 and group 3 bind group layouts, which the
+race drawables used to read off the pipeline (`get_bind_group_layout`) and which made the build
+wait on its own pipelines (10 such reads per Pulse build before; 0 now, logged as
+`race scene pipelines: N compiled on workers, M read before they were done`). The workers are half
+the hardware threads the system reports, at most 6, none below 4 threads (6 here, 4 on a Deck or an
+S21); `OAG_PIPELINE_WORKERS` sets the number, 0 builds inline. Outside that one scope (the viewer,
+the menu previews' `KeptBuildCache`, the foliage worker, the `scene attachments` built after
+`Scene::new`, every test) and on the web every pipeline is created inline as before
+(`just check-web` checks the wasm32 build). wgpu holds no device-wide lock across
+`vkCreateGraphicsPipelines` at this revision (read in `wgpu-core` and `wgpu-hal/src/vulkan`), and
+its error scopes are per thread, so a validation error on a worker goes to the uncaptured-error
+handler; no race-build code pushes a scope around a scene build.
+
+**Method.** Release builds (`debug = line-tables-only`) of main `4f5e9094d` and of the branch, the
+Thirteenth round's `--drive` route and layer (`scripts/vk-census/run.sh`, a fresh
+`MESA_SHADER_CACHE_DIR` per cold run), base and branch interleaved, three runs each, load 8.1 to
+10.1, a lead gate holding the lock throughout (the machine was never idle tonight). `census.py steps`
+now prints the sum of every `scene` stage and the workers' pipelines as their own thread
+(`pipeline-compil`).
+
+**Cold, per step, ms** (median [min..max] of three; the branch's mesh compiles move into the new stage):
+
+| Step (stage) | Pulse base | Pulse threaded | HD Anulpha base | HD Anulpha threaded |
+| --- | ---: | ---: | ---: | ---: |
+| targets and shadow maps | 4 [4..4] | 5 [4..5] | 78 [74..79] | 76 [72..80] |
+| sky, track shine, caustics | 539 [538..539] | 26 [23..36] | 404 [402..412] | 126 [121..129] |
+| track drawable | 2,469 [2,369..2,616] | 12 [12..15] | 3,866 [3,739..4,314] | 54 [54..57] |
+| craft | 976 [974..1,018] | 5 [4..6] | 516 [472..550] | 18 [16..20] |
+| collision, pads, gantry | 428 [426..456] | 8 [5..8] | 772 [638..799] | 28 [27..31] |
+| shields, wrecks, plumes | 827 [754..861] | 15 [14..17] | 2,064 [2,061..2,124] | 12 [12..14] |
+| weapon models | 283 [256..300] | 20 [18..21] | 1,799 [1,788..1,857] | 24 [24..28] |
+| exhaust, sparks, beams, shadow, post | 54 [52..56] | 53 [52..62] | 69 [69..73] | 76 [70..88] |
+| **pipeline compiles** (new) | - | **1,395 [1,383..1,672]** | - | **2,393 [2,303..2,603]** |
+| scene attachments | 248 [239..258] | 279 [269..286] | 38 [38..48] | 36 [36..39] |
+| **every scene stage** | **5,834 [5,645..6,070]** | **1,830 [1,790..2,112] (-69 %)** | **9,592 [9,488..10,065]** | **2,862 [2,756..3,053] (-70 %)** |
+| whole 30-tick process, wall s | 8.11 to 8.51 | 4.15 to 4.84 | 13.00 to 13.54 | 6.24 to 6.55 |
+| peak resident set, MB | 388 to 391 | 713 to 716 | 1,033 to 1,047 | 1,294 to 1,308 |
+
+The same at load 22 to 58 (the first matrix, three pairs each, a lead gate running): Pulse 7.0 to 14.8 s
+against 1.9 to 6.0 s, HD 9.3 to 19.1 s against 3.0 to 5.7 s. The estimate was -65 % at four threads and
+-74 % at seven: six threads measure -69 to -70 %.
+
+**Warm driver** (the cache directory filled by one run, then three interleaved runs, load 9 to 17):
+Pulse 638 to 640 ms against 214 to 228 ms, HD 961 to 1,002 ms against 353 to 399 ms. Not slower: the naga
+work of a warm build runs on the workers too. Peak resident set +20 MB (Pulse), +0 to 4 MB (HD).
+
+**What the driver pays for concurrency.** Each call's wall time is still its thread CPU time (1.006
+at six workers, 1.076 at two: no lock waits), but the CPU time per pipeline grows: 14.3 to 15.7 s of
+driver CPU on the workers for HD's mesh pipelines against 8.4 to 8.9 s on one thread. User
+instructions of the whole HD cold process (`perf stat -e instructions:u,cycles:u`, load 15 to 16):
+base 77.19 and 77.20 G, one worker 77.33 G (the worker path adds nothing), six workers 95.19 and
+95.26 G (**+23 %**), cycles 46.7 to 47.4 G against 70.8 to 77.7 G. So part is work the driver does
+twice (most likely a shader stage two pipelines share, compiled by both before its in-memory cache
+holds it; 131 pipelines are 91 SPIR-V modules) and part is lower instructions per cycle with six
+compiles in flight. One cold HD run per worker count (load 9 to 15): 1 worker 8,768 ms, 2 7,169, 3
+6,691, 4 3,911, 6 2,756 to 3,053 (above), 8 3,486 ms; peak resident set 1,039, 1,092, 1,145, 1,154,
+1,294 to 1,308 and 1,449 MB, about 50 MB per worker (each compile's working memory, kept by the
+allocator's per-thread arenas).
+
+**Frame time and pictures.** The pipelines are the same objects: the 300-tick race frame
+(`--race --screenshot --ticks 300 --seed 7 --size 1920x1080`) is **byte-identical** between base and
+branch on Pulse PSP and HD Anulpha (`sha256` equal). A `--features perf-probe` build of each,
+`OAG_RENDER_BENCH=300 OAG_RENDER_GPU_BENCH=300`, `taskset -c 4`, three interleaved pairs, load 22 to 28:
+race pass GPU median Pulse 245.8 to 248.7 us against 246.9 to 247.5 us, HD 672.0 to 678.4 us against
+670.6 to 676.1 us; `Scene::render` CPU median Pulse 198.7 to 267.0 us against 199.1 to 264.2 us, HD
+186.9 to 211.5 us against 184.3 to 299.1 us (the CPU figure spreads 30 % run to run at that load; the
+handle adds one pointer read per `set_pipeline`). No change beyond the spread.
+
+**Tests.** `pipeline_cache::tests::pipelines_compiled_on_workers_are_the_ones_built_inline` (the same
+pipeline set by key, every one created after the wait, and the same frame pixel for pixel through
+`capture_pixels_from`; making `compile_on_workers` start no worker turns it red) and
+`pipeline_cache::compile::tests::a_request_made_owned_for_a_worker_keeps_every_field` (dropping the
+constants on the worker's copy alone turns it red; the pixel test cannot see that on its triangle).
+
+**Not done.** The Steam Deck (the maintainer's) and the S21: the worker count there is 4, and the
+Deck's 4 cores and the phone's 3 big ones are where the +23 % instructions and the 50 MB per worker
+weigh most. The pipelines `oag-post`, `oag-fx` and `oag-render` create (38 on Pulse, 48 on HD, 1 to 2 %
+of a cold build's driver time) and the `scene attachments` built after `Scene::new` (18 on Pulse,
+0.25 s) stay inline. The duplicate stage compiles are inferred from the instruction count, not read
+in the driver.
+
+**Reproducing.** `scripts/vk-census/run.sh <dir> <oag-game> <image> '<the Thirteenth round's drive
+script>'` with `OAG_PIPELINE_WORKERS=0` for the inline path, `census.py steps <dir>/stderr`; the debug
+line `race scene pipelines:` in the same stderr gives the worker count and the early reads.
 
 ### On a Steam Deck and a Galaxy S21 (2026-12-02)
 
@@ -2227,7 +2329,8 @@ named):
    Measure: build it and run the same `--measure-race-load 2` launch twice on one install. Size M
    (the unsafe call, the file, invalidation by driver version), confidence 70 that it saves 5 s or
    more.
-2. **Create the pipelines on several threads.** `race-build` makes 62 to 85 pipelines one after the
+2. **Create the pipelines on several threads** (done on the desktop in the Fourteenth round; the
+   phone is not measured). `race-build` makes 62 to 85 pipelines one after the
    other (0.2 to 0.35 s each) and the Exynos 2100 has eight cores, three of them big; the driver's
    own `mali-compiler` thread is only 15 % of the samples. The pipeline cache is thread-local
    (`race-load-transition.md`, "The shader module and pipeline cache"), which is what stops this.
