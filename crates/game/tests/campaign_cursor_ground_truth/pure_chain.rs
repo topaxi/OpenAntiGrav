@@ -31,10 +31,10 @@ fn to_tournament_team() -> String {
         .to_string()
 }
 
-/// SINGLE PLAYER opened again from `Main Menu` rests on its first row.
+/// `Main Menu` with no screen over it, and SINGLE PLAYER opened again from it on its first row.
 fn reopens_on_the_first_row() -> String {
     format!(
-        "ticks 30; expect page=main; press cross; until screen=pure-chain; {}",
+        "ticks 30; expect screen=page; expect page=main; press cross; until screen=pure-chain; {}",
         at("mode", "SINGLE RACE")
     )
 }
