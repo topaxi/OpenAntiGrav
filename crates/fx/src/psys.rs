@@ -554,6 +554,9 @@ pub struct System {
     ignitions: u32,
     /// Seconds advanced, the clock a [`turbulence`] force drifts with.
     clock: f32,
+    /// The scene light a [`ColourMode::LightBlend`] emitter blends toward: [`LIGHT`] until a
+    /// caller samples one ([`Stage::relight`]).
+    light: [f32; 3],
 }
 
 impl Default for System {
@@ -582,6 +585,7 @@ impl System {
             live_severity: false,
             ignitions: 0,
             clock: 0.0,
+            light: LIGHT,
         }
     }
 
@@ -605,6 +609,13 @@ impl System {
             self.start(root, spec.run_ticks(), point, Vec3::ZERO, Vec3::ZERO);
         }
         self.ignitions += 1;
+    }
+
+    /// Sets the scene light this instance's [`ColourMode::LightBlend`] emitters blend toward,
+    /// once per update the way HD's `Psys_BuildUpdateContext` samples it: every live particle
+    /// takes the current light, not the one it spawned under.
+    pub fn set_light(&mut self, light: [f32; 3]) {
+        self.light = light;
     }
 
     /// The severity the system plays at - see [`Self::ignite`]'s `scale`.
@@ -1298,6 +1309,21 @@ impl Stage {
             instance
                 .system
                 .advance(effect, dt, instance.anchor, instance.up, rng);
+        }
+    }
+
+    /// Samples `light` at every playing instance whose effect has a [`ColourMode::LightBlend`]
+    /// emitter, at its position, and hands it to the instance ([`System::set_light`]). The
+    /// caller owns the scene's lighting; an instance it never relights keeps [`LIGHT`].
+    pub fn relight(&mut self, mut light: impl FnMut(Vec3) -> [f32; 3]) {
+        for instance in &mut self.instances {
+            let Some(effect) = instance.effect.as_deref() else {
+                continue;
+            };
+            if !instance.busy() || !effect.is_lit() {
+                continue;
+            }
+            instance.system.set_light(light(instance.anchor));
         }
     }
 

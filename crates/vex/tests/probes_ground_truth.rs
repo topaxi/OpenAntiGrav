@@ -12,7 +12,7 @@
 //!   better of lags 0, 1 and 2 is held to a small RMS. A reader that mis-decoded the
 //!   blocks, swapped the channels or located the wrong probes cannot get near it:
 //!   the nearest wrong probe sits at an RMS of 20-40 of 255.
-//! - The scene light HD's lit particles take ([`Probes::scene_light`]) reproduces the five
+//! - The scene light HD's lit particles take ([`Probes::scene_lights`]) reproduces the five
 //!   vertex colours of `WO_DAMAGE_MODERATE`'s smoke a ring dump of the original recorded on
 //!   Talon's Junction, at the damaged rival's engine.
 
@@ -128,7 +128,7 @@ fn the_scene_light_reproduces_the_live_damage_smoke() {
     let Some(mut archive) = archive() else { return };
     let probes = Probes::parse(&archive.read_path(TALONS).expect("reads")).expect("parses");
     for (n, (at, live)) in LIVE_SMOKE.iter().enumerate() {
-        let light = probes.scene_light(*at);
+        let light = probes.scene_lights().at(*at);
         let drawn = light.map(|c| c.saturating_sub(VERTEX_STEP));
         assert_eq!(drawn, *live, "sample {n} at {at:?}: light {light:?}");
     }

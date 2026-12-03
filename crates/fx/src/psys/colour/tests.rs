@@ -2,7 +2,9 @@
 //! ("`colour_mode` 3 is a blend toward the scene light"): HD's `WO_SHIP_EXPLOSION` root table.
 
 use super::*;
+use crate::psys::Stage;
 use crate::psys::tests::effect;
+use oag_core::math::Vec3;
 
 /// The root's table: entry 0 white, entries 1 to 31 black (red 0), 32 to 40 a grey ramp whose
 /// red is `0.10 .. 0.90`, then white.
@@ -58,13 +60,22 @@ fn light_blend_truncates_a_partial_weight() {
 fn the_reversed_walk_reads_the_table_from_its_end() {
     let table = hd_root_table();
     // Age 0 is entry 255 (white), age 0.9 entry 25 (black), the last eighth is black.
-    assert_eq!(ColourMode::ReverseLife.colour(&table, 0.0, 0), table[255]);
-    assert_eq!(ColourMode::ReverseLife.colour(&table, 0.9, 0), table[25]);
     assert_eq!(
-        ColourMode::ReverseLife.colour(&table, 0.9, 0),
+        ColourMode::ReverseLife.colour(&table, 0.0, 0, LIGHT),
+        table[255]
+    );
+    assert_eq!(
+        ColourMode::ReverseLife.colour(&table, 0.9, 0, LIGHT),
+        table[25]
+    );
+    assert_eq!(
+        ColourMode::ReverseLife.colour(&table, 0.9, 0, LIGHT),
         [0.0, 0.0, 0.0, 1.0]
     );
-    assert_eq!(ColourMode::OverLife.colour(&table, 0.9, 0), table[230]);
+    assert_eq!(
+        ColourMode::OverLife.colour(&table, 0.9, 0, LIGHT),
+        table[230]
+    );
 }
 
 fn with_word(word: u32, law: ColourLaw) -> ColourMode {
@@ -139,4 +150,59 @@ fn one_colour_fills_every_emitters_whole_table() {
             spec.name
         );
     }
+}
+
+/// One lit emitter, table white with every weight 1, so a particle's RGB is the light itself.
+fn lit_effect() -> std::sync::Arc<Effect> {
+    let mut effect = (*effect("lit", true, 10.0)).clone();
+    effect.emitters[0].colour_mode = ColourMode::LightBlend;
+    effect.emitters[0].authored_colour_mode = 3;
+    std::sync::Arc::new(effect)
+}
+
+fn drawn_rgb(stage: &Stage) -> Vec<[f32; 3]> {
+    let (additive, alpha_over) = stage.vertices(Vec3::X, Vec3::Y);
+    additive
+        .iter()
+        .chain(&alpha_over)
+        .map(|v| [v.colour[0], v.colour[1], v.colour[2]])
+        .collect()
+}
+
+#[test]
+fn relight_paints_a_lit_instance_with_the_light_sampled_at_its_position() {
+    let dark = [50.0 / 255.0, 74.0 / 255.0, 100.0 / 255.0];
+    let mut stage = Stage::new();
+    let mut rng = oag_core::rng::Rng::new(4);
+    let lit = lit_effect();
+    stage.play(&lit, Vec3::new(536.0, -22.0, -5.0), 1.0);
+    stage.play(&effect("unlit", true, 10.0), Vec3::ZERO, 1.0);
+    let mut asked = Vec::new();
+    for _ in 0..3 {
+        stage.advance(1.0 / 60.0, &mut rng);
+        stage.relight(|at| {
+            asked.push(at);
+            dark
+        });
+    }
+    assert!(
+        asked.iter().all(|at| *at == Vec3::new(536.0, -22.0, -5.0)),
+        "only the lit instance is sampled, at its own position: {asked:?}"
+    );
+    assert_eq!(asked.len(), 3, "once per update");
+    let rgb = drawn_rgb(&stage);
+    let lit_rgb: Vec<_> = rgb.iter().filter(|c| **c != [1.0; 3]).collect();
+    assert!(!lit_rgb.is_empty(), "{rgb:?}");
+    assert!(lit_rgb.iter().all(|c| **c == dark), "{lit_rgb:?}");
+}
+
+#[test]
+fn an_instance_nothing_relights_keeps_the_stand_in() {
+    let mut stage = Stage::new();
+    let mut rng = oag_core::rng::Rng::new(5);
+    stage.play(&lit_effect(), Vec3::ZERO, 1.0);
+    stage.advance(1.0 / 60.0, &mut rng);
+    let rgb = drawn_rgb(&stage);
+    assert!(!rgb.is_empty());
+    assert!(rgb.iter().all(|c| *c == LIGHT), "{rgb:?}");
 }

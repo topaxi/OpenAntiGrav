@@ -298,7 +298,7 @@ impl Race {
             }
             self.view.advance_hit_sparks(&self.core);
             if behind > 0 {
-                self.view.stage.advance(dt, &mut self.view.stage_rng);
+                self.view.advance_stage(dt);
             }
         }
         for (slot, at) in at.into_iter().enumerate() {

@@ -464,6 +464,7 @@ fn every_hd_effect_translates_or_is_refused_by_name() {
     let dt = 1.0 / TICK_HZ;
     let (mut seen, mut played) = (0usize, 0usize);
     let mut refused = Vec::new();
+    let mut lit = std::collections::BTreeSet::new();
 
     for name in HD_ARCHIVES {
         let spec = format!("{}:PS3_GAME/USRDIR/{name}.PSARC", path.display());
@@ -491,6 +492,13 @@ fn every_hd_effect_translates_or_is_refused_by_name() {
                 }
             };
 
+            if effect
+                .emitters
+                .iter()
+                .any(|spec| spec.authored_colour_mode == 3)
+            {
+                lit.insert(effect.name.to_ascii_uppercase());
+            }
             let mut rng = Rng::new(seen as u64);
             let mut system = System::new();
             system.ignite(&effect, Vec3::ZERO, 1.0);
@@ -504,6 +512,10 @@ fn every_hd_effect_translates_or_is_refused_by_name() {
         }
     }
 
+    // The effects whose instances take the scene light (`ColourMode::LightBlend`): every one
+    // plays on the race's shared `psys::Stage`, which `oag_raceplay` relights each update
+    // (`docs/ghidra/functions/ps3-hdfury-eu/env-probes.md`, "The scene light").
+    println!("HD mode-3 effects: {lit:?}");
     assert_eq!(seen, HD_SYSTEMS, "entries found across {HD_ARCHIVES:?}");
     assert_eq!(refused.len(), 1, "refusals: {refused:?}");
     assert!(
@@ -901,7 +913,9 @@ fn hd_ship_explosion_root_draws_entry_zero_through_its_black_run_under_the_light
     assert_eq!(word, 3, "the root authors mode 3");
     let before = &effect.emitters[0];
     assert_eq!(before.colour_mode, ColourMode::OverLife);
-    let black = before.colour_mode.colour(&before.palette, 0.125, 0);
+    let black = before
+        .colour_mode
+        .colour(&before.palette, 0.125, 0, oag_fx::psys::LIGHT);
     assert_eq!(
         black[..3],
         [0.0, 0.0, 0.0],
@@ -911,7 +925,10 @@ fn hd_ship_explosion_root_draws_entry_zero_through_its_black_run_under_the_light
     effect.with_colour_law(ColourLaw::LightBlend);
     let root = &effect.emitters[0];
     assert_eq!(root.colour_mode, ColourMode::LightBlend);
-    let at = |age| root.colour_mode.colour(&root.palette, age, 0);
+    let at = |age| {
+        root.colour_mode
+            .colour(&root.palette, age, 0, oag_fx::psys::LIGHT)
+    };
     let light = oag_fx::psys::LIGHT;
     assert_eq!(at(0.125)[..3], [1.0, 1.0, 1.0], "an eighth: entry 0, white");
     assert_eq!(at(0.0)[..3], light, "life 0: the light");
