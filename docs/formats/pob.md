@@ -1890,7 +1890,8 @@ Climb), Pilot Assist Off, the game window recorded at 30 fps with `ffmpeg -f x11
 zigzags with R1 held. At a wall contact the craft sheds **a burst of about a dozen thin, straight,
 pale-yellow lines with a soft glow** from the contact point on the nose, which fly back past the camera
 over about 6 frames (0.2 s). The HUD flashes the shield bar; the damage and no-damage variants were not
-told apart.
+told apart. Seen on one boot, in two separate recordings of it (two further boots hung before a race,
+at 99 % load and on the publisher splash), so the count and the duration are single-boot figures.
 
 **Ours.** The same event, headless, `--input-script` of `360 cross` then six pairs of `80 cross left`,
 `80 cross right`, `--screenshot` at ticks 411 and 420 (`--trace-out` of the same script puts the first
