@@ -700,3 +700,40 @@ So the gap to `0.49` is the picture, not the glow: ours' box holds the far, pale
 (`hd_2048_and_omega_ship_the_collision_spark_with_the_same_draw_classes`); this reading is of HD's
 particle code only. **Not checkable here** for the stretch: there is no stretch law to port, and
 Omega's particle update twin was not read for the `+0x30` rule.
+
+## The no-damage spark against the original
+
+2026-12-03, `hd-hit-fx`. RPCS3 0.0.44-20683, cold Racebox walk (Talon's Junction, the Fury Feisar,
+weapons on). `WO_SHIP_COLL_SPARK_NODAMAGE` is thrown by a frictionless record (floor, mag floor, reset
+plane), so the film slams the player's body down:
+`rpcs3-hd-contact-film.py --mode floor --drift 0 --slam 150 --hold 1 --run-up 3 --frames 12`. The slam
+passes the road and meets the reset plane (the body's ring reads three records of class 2), which
+throws the spark; the craft is re-placed and the spark rides it for a few frames before the reset fade
+blacks the picture. The command ring of those frames binds three textures, all streak sprites:
+
+| Texture (RSX, 64 x 64 DXT5) | Emitter | Quads | Quad colour | Shape |
+| --- | --- | --- | --- | --- |
+| `0ba7ed00` (grey halo) | root `WO_SHIP_COLL_SPARK_NODAMAGE`, class 6, aspect 1.0, 3 a tick, life 6 +- 3 | 3 to 25 | `(254, 202, 46)` fading to `(254, 178, 40)` | one quad a particle, long 1.21 to 1.54, short 0.80 to 1.08 view units |
+| `0ba7fd00` (white core) | `bits`, class 7, 32 a tick for 4 ticks | 96, 288, 768 | white | **three quads a particle**, the head cap `v` 1 to 0.5, the body `v` 0.5, the tail cap `v` 0.5 to 0; the cap 0.40 wide and 0.20 long |
+| `0ba80d00` | the root's sprite template | 1 | white then `(254, 170, 35)` | camera-facing; **not wired** (templates are muted for this effect) |
+
+The tolerance was written before the capture: hue within 20 degrees, saturation within 0.15, quad long
+side and long to short ratio within 0.5x to 2x, count per tick within 0.5x to 2x, never white where
+the original is saturated. Ours, quads read off `System::vertices` with both lists on, against the above:
+root `(255, 178, 41)` (hue 38 against 39 to 45), long 1.63, 1.58 and 2.11 at 2, 4 and 8 ticks (1.07 to
+1.37x), long to short 1.4, 1.8 and 2.4 (1.1 to 1.4x), 3 quads a tick; `bits` white, width 0.30 to 0.40
+against 0.40, one quad a particle (this renderer folds the three spans into one,
+`oag_fx::psys::streak`). All within. A wider screen box was not scored: the original frame is the
+reset-plane fall and ours is a Chenghou Project landing (the one place ours meets a floor, seat 0, tick
+3748), so the pictures judge shape and colour only: before, soft white-yellow blobs; after, thin
+yellow-orange streaks.
+
+So `COLLISION_SPARK_NODAMAGE` joins HD's `far_bars`, `capped_bars` and `sprites`
+(`the_no_damage_spark_streaks_load_as_sprite_bars_where_the_title_lists_them`).
+
+**2048 and Omega: checked, applies, not wired.** Both author `WO_SHIP_COLL_SPARK_NODAMAGE`; their
+lists do not name it and no frame of theirs has been paired.
+
+**Open:** the root's template quad (`0ba80d00`), the Zone variant `WO_SHIP_SPARK_NODAMAGE_ZONE`, and
+how often HD's box meets a floor at all (ours: seven sparks in 6000 ticks on Chenghou Project).
+

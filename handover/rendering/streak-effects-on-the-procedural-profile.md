@@ -2,7 +2,7 @@
 status: measure
 titles: [hd, 2048, omega, pure]
 updated: 2026-12-03
-summary: "55 HD, 47 2048, 107 Omega and 8 Pure effects draw streaks on the white profile; each needs a matched capture; Pure's collision sparks are done."
+summary: "52 HD, 47 2048, 107 Omega, 8 Pure effects streak on the white profile; HD floor spark, absorb, LeachBeam hit done; the rest need captures."
 categories: [rendering]
 size: L (60)
 difficulty: medium (55)
@@ -20,7 +20,7 @@ runs on both).
 
 ## Open
 
-Counts: HD 55 effects (26 wired), 2048 47 (15), Omega 107 (41), Pure 8 (4; the two collision sparks drew the bar on 2026-12-03). **Nothing here is
+Counts: HD 52 effects (23 wired), 2048 47 (15), Omega 107 (41), Pure 8 (4; the two collision sparks drew the bar on 2026-12-03). **Nothing here is
 `ready-to-wire`: wiring is per effect against a matched capture of the original** (the list fields' own
 rule), and no frame of these has been paired. Rows are ranked by how often the trigger fires in an
 ordinary race (contacts, then hit and pickup effects, then weapons, then wrecks; the basis per effect
@@ -28,10 +28,10 @@ is in `pob.md`, "Ranked by exposure"):
 
 | Row | Title | Effects | Status | The capture that decides |
 | --- | --- | --- | --- | --- |
-| 1 | HD | contacts: `WO_SHIP_COLL_SPARK_NODAMAGE` (c6 1, c7 1), the circuits' `WO_BLUE_WELDER` (c7 1) | measure | a cage or floor contact and a welder, each on the original |
+| 1 | HD | contacts: `WO_SHIP_COLL_SPARK_NODAMAGE` **wired** 2026-12-03 (`ship-collision-fx.md`, "The no-damage spark against the original"; its root template quad is open); `WO_BLUE_WELDER` draws nothing on HD (`circuit_effects` unread) | closed for the spark | the welder waits on HD placed-effect loading (not a streak question) |
 | 2 | HD | the damage states: `WO_DAMAGE_MODERATE` and `_CRITICAL` **wired** 2026-12-03 (far bar, CRITICAL also `SPRITES`; CRITICAL captured on the original, `pob.md`, "The HD hit fire"); `_MILD` **decided, stays procedural** (the original's nozzle shows no distinguishable difference, `pob.md`) | closed | - |
-| 3 | HD | `WO_WEAPON_ABSORB` (c6 1), `WO_SHIP_SPARK_DAMAGE_WEAPON` (c6 3), `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` (c6 2) | measure | an absorb, a Cannon hit, a LeachBeam drain, each on the original |
-| 4 | HD | `WO_PLASMA_CHARGING`'s class 7 `sparks`: the only streak inside an effect already on the far bar that no list reaches | measure | the Plasma pairing of `plasma.md`, capped bar on this emitter |
+| 3 | HD | `WO_WEAPON_ABSORB` and `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` **wired** 2026-12-03; `WO_SHIP_SPARK_DAMAGE_WEAPON` (c6 3) undecided | measure | a Cannon hit with no hull contact in the ring: the held-behind film's contact spark swamps it (`particle-triggers.md`, "The LeachBeam hit spark against the original") |
+| 4 | HD | `WO_PLASMA_CHARGING`'s class 7 `sparks`: the original draws the capped bar (`0d799e80`, 3 quads a particle, 40 to 64 live), ours listed is 0.32 wide against 0.60 (long 0.47x) | measure | what makes the original's twice as wide (an instance scale, a size law); `rpcs3-hd-particle-ring.py --state 7 --press-frames 90`, then list it |
 | 5 | HD | weapons: Mine and Detonator blasts, Cannon, Missile, Quake, Shuriken, Repulser, LeachBeam (class 6, 1 to 3 each); `WO_ROCKET_EXPLO` and the Bomb smoke ring are **decided procedural** | measure | per weapon, the pairs `particle-fill.md` already holds |
 | 6 | HD | the wreck: `WO_SHIP_EXPLOSION` (c6 3), `WO_SHIP_DEATH_DAMAGE_PLUME` (c6 2), `WO_DEBRIS_FIRE` (c6 1, c7 1, `CAPPED_BARS`) | measure | the rival-wreck capture of `ship-destroy.md`, paired per effect |
 | 7 | Pure | 4 wired effects: the wreck sparks (c7 1), Quake (c6 2), Missile bounce and explosion (c7 1 each). **Done 2026-12-03**: the two collision sparks (damage c6 2 + c7 1, no-damage c6 2) and the Plasma head (c6 1), `pool_bars` and `capped_bars` | measure | the original's GE list holds each one's strips (`particle-bars.md`, "Live"); Plasma head: wired on the picture 2026-12-03 (the arc-length metric did not separate it); Quake: bar nearer on count, level on hue, ours too strong either way; Missile: ours' missile must reach a wall; wreck sparks: the rival's wreck is too small and far in ours' frame |
@@ -40,6 +40,7 @@ is in `pob.md`, "Ranked by exposure"):
 
 ## Next Steps
 
+0. Cannon hit: film it with the player far enough back that the hulls never touch (control: `--button l2`). Plasma sparks: find the factor of two in the size. Kind: capture, read. 1 to 2 hours.
 1. Isolate the wreck effects: the hit-state controls are done (`pob.md`, "The HD hit fire"); the wreck
    frames show orange fireballs, so which wreck dash is white is open. Render with one effect listed at
    a time, locally, and compare. 30 minutes.
