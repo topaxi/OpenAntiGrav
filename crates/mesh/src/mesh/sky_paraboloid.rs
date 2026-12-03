@@ -50,7 +50,7 @@ fn row_bands() -> u32 {
 /// `band` over the rows of a map `height` rows tall, in row order, one thread per band (one after
 /// another in the browser). Each texel reads only the sky, so the split changes no byte. A race
 /// build waits for the map, which is why it is worth the threads
-/// (`docs/architecture/load-time.md`, "Sixteenth round").
+/// (`docs/architecture/load-time.md`, "The sky reflection map is built during `race-load`").
 fn by_rows<R: Send>(height: u32, bands: u32, band: impl Fn(Range<u32>) -> R + Sync) -> Vec<R> {
     let each = height.div_ceil(bands.clamp(1, height.max(1))).max(1);
     let rows: Vec<Range<u32>> = (0..height)

@@ -2486,12 +2486,11 @@ named):
 
 1. **`own_shield`'s hull shells on other threads**: done ("Fifteenth round" below). The Deck has
    not been re-measured; the command is in that section.
-2. **Start `race-build`'s stages that do not need the circuit while `race-load` runs**
-   (`race-load-transition.md`, "The shader module and pipeline cache", is what ties the build to one thread): the Deck's two threads run one
-   after the other (1.0 s then 1.6 s on Pulse PSP; Omega 5.1 s then 1.0 s) with six idle threads.
-   Which `race-build` stages need the loaded circuit is the first thing to read: `scene:
-   targets and shadow maps` (0.49 s) and the craft's pipelines are the candidates (confidence 40
-   that they do not). Measure: the stage table's start column.
+2. **Start `race-build`'s stages that do not need the circuit while `race-load` runs**: read, and
+   almost none exist ("The sky reflection map is built during `race-load`" below). Both candidates
+   need the circuit. `scene: targets and shadow maps` was slow for one input of it, the sky map,
+   which is now built beside `race-load`. The Deck has not been re-measured; the command is in that
+   section.
 3. **Omega's `race-load` path**: `livery and grid` 1.8 s reads 883 MiB (741 ms in the source) one
    team after another, and `track model` 2.7 s (`gnf::decode::untile_level` 4.9 %, `psp2::build_scanned`
    3.6 % of all samples). Reading the eight teams' hulls on threads, or at Ship Select as the
@@ -2602,6 +2601,103 @@ gamescope --backend headless -W 1280 -H 800 -w 1280 -h 800 -- env XDG_CONFIG_HOM
 ```
 
 Safe for determinism: `oag-livery` is not a simulation crate and no simulation crate changes.
+
+### The sky reflection map is built during `race-load` (2026-12-03)
+
+**Question** (Ranked next cuts, Steam Deck 2): which `race-build` stages need no loaded circuit
+and could start while `race-load` still runs? **Result: no whole stage. The one slow candidate,
+`scene: targets and shadow maps`, was slow because of the sky's reflection map, which needs only
+the sky and the water tag. That map is now built in row bands on a thread beside `race-load`:
+with enhanced water, press to first race frame is 18 to 23 % shorter on Pulse PSP, Pulse PS2 and
+Pure on the workstation, and pictures, `race-load` and peak memory are the same.**
+
+**The Deck's table above predates the pipeline workers** (it is `912d3e140`), so its `race-build`
+stage mix is stale; do not rank cuts off it.
+
+**What each stage needs** (read in `Stage::build_race_stage` and `race::Scene::new`, not
+measured):
+
+| `race-build` stage | Needs from the load | When `race-load` has it |
+| --- | --- | --- |
+| records and targets, race start, replay arming | `setup`, `circuit`, `track_stats` | with the circuit |
+| targets and shadow maps | the circuit's probes, behind-glass models, Zone art, post-chain parameters, sky and water tag | after the circuit |
+| sky, track shine, caustics; track drawable; collision, pads, gantry | the circuit's models | after the circuit |
+| craft; shields, wrecks, plumes; weapon models | the craft and weapon models are read early, but every pipeline and bind group takes the circuit's light (`BuildCacheScope::lit_by` sets override constants from it), Zone art and probe views | after the circuit |
+| exhaust, sparks, beams, shadow, post | the flare, noise and ribbon textures, and the chain's scene format | end of `race-load` |
+| pipeline compiles | everything above | after them |
+| scene attachments | the HUD, countdown and medal art | end of `race-load` |
+
+The craft's pipelines, the other candidate, therefore depend on the circuit.
+
+**The cause.** With `water = enhanced` a mesh sky (Pulse's, Pure's) has no reflection map, so
+`mesh::sky_paraboloid::from_mesh` casts 512x256 rays into the dome's triangles on one thread
+(18.6 % of the user samples of a headless one-tick Pulse race, `perf record -e cpu-clock:u`).
+Setting `weather` or `shadows` instead leaves the stage at 3 to 7 ms. A cube sky (HD's) resamples
+its faces on the same thread, whatever the water setting (50 ms of HD's stage). The Deck's
+profile had a 397 to 496 ms stage on the three mesh-sky titles and not on HD, 2048 or Omega; that
+this was the cast is a reading of that pattern and of the workstation reproduction, **not verified
+on the Deck**.
+
+**Change.** Both builders work in up to eight row bands, one thread each
+(`oag_thread::par_map`; one after another in the browser), and `race-load` starts the build once
+the sky and pads are read (`oag_raceplay::load::sky_map`, thread `race-sky-map`), leaving the map
+on `Model::sky_reflection`, which the scene already reads first. A circuit with no map to build
+starts no thread. In a Pulse PSP table the map runs from 286 to 323 ms of a `race-load` that
+lands at 490 ms, and `targets and shadow maps` reads 1.5 ms.
+
+**Method.** Workstation (24 threads, RX 7800 XT, RADV), release builds of `ff3953faf` and of the
+change, `gamescope --backend headless -W 1280 -H 720`, a private profile (defaults, or `water =
+enhanced` in the title's render profile), warm driver cache, `--no-audio --no-intro
+--measure-race-load 2`, `RUST_LOG=warn,oag=debug`, six rounds, the binaries interleaved with
+their order alternating. Load average 4 to 9 for five rounds and 64 in the sixth. Medians, ms,
+run 1.
+
+| | confirm to first race frame, before / after | | `targets and shadow maps` | `race-load` lands at |
+| --- | ---: | ---: | ---: | ---: |
+| Pulse PSP `16_Track`, enhanced water | 1,245 / **990** | -20 % | 269 / 1 | 482 / 485 |
+| Pulse PS2, enhanced water | 1,477 / **1,210** | -18 % | 275 / 1 | 711 / 726 |
+| Pure `01_Vineta_K`, enhanced water | 970 / **746** | -23 % | 233 / 1 | 341 / 338 |
+| Pulse PSP, defaults | 968 / 969 | none | 1 / 1 | 471 / 477 |
+| HD Fury, defaults | 1,653 / 1,597 | -3 % | 50 / 6 | 1,037 / 1,041 |
+| Omega, defaults (its loader already has the map) | 3,799 / 3,628 | noise | 4 / 4 | 3,229 / 3,084 |
+
+Run 2 moves the same way (1,072 / 802, 1,335 / 1,069, 902 / 676 on the three water rows).
+
+**The two halves apart** (seven rounds each, load 6 to 23): the row bands alone took the water
+stage from 270 to 390 ms down to 36 to 49 ms at that load; starting the map during `race-load`
+took the rest (PSP 1,018 to 993 ms, PS2 1,261 to 1,217, Pure 763 to 735). HD over twelve rounds:
+1,576 / 1,560, no different.
+
+**Unchanged.** The maps are byte-identical to the serial ones (eight mesh skies and HD Moa
+Therma's cube, hashed before and after). Race frames (`--race --seed 7 --ticks 300 --size 960x544
+--screenshot`) are pixel-identical (`magick compare -metric AE` 0) on Pulse PSP, PS2 and Pure with
+enhanced water, Pulse PSP, HD (both water settings), Omega and 2048; only the commit in the PNG
+metadata differs. Peak resident set of a headless one-tick race (five runs each, medians, MiB):
+Pulse PSP water 283 / 287, Pure 293 / 296, PS2 368 / 367, PSP default 284 / 284, HD 708 / 709,
+Omega 1,564 / 1,565, 2048 497 / 497. No per-frame code changed. `just check-web` passes.
+
+**Tests.** `sky_paraboloid::tests::a_cast_map_is_the_same_whatever_the_row_split` (a wrong
+band offset turns it red) and `a_cube_map_is_the_same_whatever_the_row_split`;
+`enhanced_water_ground_truth` asserts the load leaves the cast map on the sky model (dropping the
+hand-over turns the water circuits red).
+
+**Not done.** The Deck is not measured. The rest of `race-build` still waits for the whole load:
+overlapping it means handing the build the circuit before `race-load`'s tail (effects, HUD,
+textures) has run, which `Loaded` as one value does not allow.
+
+**Owed: the Steam Deck.** Two dist AppImages (`just appimage-portable` of `ff3953faf` and of the
+change), a copy of the maintainer's profile, per title three launches each, interleaved:
+
+```sh
+grep -n 'water' <copy>/oag/settings.toml        # the Deck's own setting decides whether Pulse and Pure cast
+gamescope --backend headless -W 1280 -H 800 -w 1280 -h 800 -- env XDG_CONFIG_HOME=<copy> \
+  XDG_DATA_HOME=<symlinks> XDG_CACHE_HOME=<own> XDG_STATE_HOME=<own> ENABLE_GAMESCOPE_WSI=0 \
+  RUST_LOG=warn,oag=debug oag-game <image> --no-audio --measure-race-load 2
+# grep: 'scene: targets and shadow maps', 'sky reflection map', 'race load run [12]: confirm to first race frame'
+```
+
+Safe for determinism: `oag-mesh` and `oag-raceplay`'s load are outside the simulation crates and
+none of those changes.
 
 ## Reproducing
 
