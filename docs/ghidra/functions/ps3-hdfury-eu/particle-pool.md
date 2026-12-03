@@ -162,6 +162,18 @@ and after. On 2048 and Omega the Detonator EMP (`--race --mode detonator --deton
 --press flip`, 8 and 24 and 45 ticks after the launch) keeps its far wall and more lingering sparks
 than before; there is no frame of either original to compare against.
 
+A real three-Rocket blast (`--force-rocket-hit-at 290:<point>:3`, ticks 296 and 310) is
+pixel-identical before and after on the PS2 disc and on Omega.
+
+**The pool does fill under a volley that never stops.** `--race --give rocket --press square`
+rearms and fires on every other tick, which no race does: on the PS2 disc about 30
+`WO_ROCKET_EXPLO` instances (1,790 particles) were alive at tick 310, the stage stood at the pool's
+2048 and the newest blast's fire was not emitted, a dark cloud where the picture without a pool
+showed a bright fire column. That is the original's rule for a full pool, but the number is ours:
+the PS2's own pool is unread. Eight-craft PS2 races (default circuit and `14_Track`, single race
+and Eliminator, 10,800 ticks, autopilot) peaked at 1,062 particles and never came within 64 of
+2048. A scripted comparison that floods one weapon this way will differ from one made before.
+
 The standalone pools (weather, lens, contact sparks) draw from the title's pool each on its own,
 not from the stage's, where the original has one manager. Fort Gale's rain (32), Outpost 7's snow
 (64) and every contact spark seen stayed far below 256, so nothing there moved.
