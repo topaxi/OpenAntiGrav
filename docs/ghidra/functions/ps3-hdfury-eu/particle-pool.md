@@ -242,10 +242,12 @@ CPU, `Stage::advance` plus `extend_vertices` a tick, lowest of 25 runs of 120 ti
 | 2048 or Omega, one EMP | 44 us | 108 us | 256 to 1,178 |
 | Omega, 2 EMPs, 2 wrecks, 4 missile blasts, 4 rocket flares | 297 us | 464 us | 3,040 to 4,766 |
 
-The stage counts its pool room each tick by walking every instance slot that has been used. On a
-Pulse stage with all 64 used and nothing alive, a tick went from 14.4 to 26.0 us. Only the
-synthetic Omega pile-up costs more than 0.1 ms more a tick; an integrated GPU, a phone and the
-Deck were not measured.
+The stage reads its pool room each tick off each instance's own live counter
+(`System::live`, kept by every birth and death). On a Pulse stage with all 64 slots used and
+nothing alive, a tick took 11.80 to 11.85 us with the pool and 11.08 to 11.75 us without it (three
+rounds, lowest of 400 runs of 100 ticks, load about 25); counting by walking the slots had cost
+22.3 us. Only the synthetic Omega pile-up costs more than 0.1 ms more a tick; an integrated GPU, a
+phone and the Deck were not measured.
 
 ## Names
 
