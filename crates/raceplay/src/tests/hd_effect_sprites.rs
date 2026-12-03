@@ -378,6 +378,9 @@ fn hd_2048_and_omega_list_their_streak_effects_for_the_bar_draws() {
             n::TRACK_BLAST_EFFECT,
             n::DAMAGE_MODERATE_EFFECT,
             n::DAMAGE_CRITICAL_EFFECT,
+            n::QUAKE_EFFECT,
+            n::MINE_EXPLO_EFFECT,
+            n::MISSILE_FLARE_EFFECT,
         ]
     );
     // The floor spark's and the contact spark's class-7 `bits` and the Plasma wind-up's `sparks`
@@ -723,6 +726,76 @@ fn the_absorb_burst_streak_loads_as_the_sheet_bar_where_the_title_lists_it() {
         [(StreakDraw::Procedural, true)],
         "without the list the streak is the procedural profile"
     );
+}
+
+/// The Quake's two, the Mine blast's three and the Missile head's two class-6 emitters all load as
+/// HD's bar with a sprite where HD lists them, and as the procedural profile where it does not.
+/// The Detonator's blasts and the Missile bounce stay procedural
+/// (`docs/rendering/particle-fill.md`, "The weapon effects' streaks against the original").
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn the_weapon_effect_streaks_load_as_sprite_bars_where_the_title_lists_them() {
+    use oag_fx::psys::streak::StreakDraw;
+    use oag_title::engine_effects::{
+        DETONATOR_BOMB_EXPLO_EFFECT, DETONATOR_MINE_EXPLO_EFFECT, MINE_EXPLO_EFFECT,
+        MISSILE_BOUNCE_EFFECT, MISSILE_FLARE_EFFECT, QUAKE_EFFECT,
+    };
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let mut archives = oag_hd::open(&image.display().to_string()).expect("HD opens");
+    let title: &Title = oag_hd::TITLE;
+    let dir = title.race.effect_dir_for("track");
+    let mut load = |effects: &oag_title::Effects, name: &'static str| {
+        let (effect, _) = crate::assets::listed_particle_effect(
+            &mut archives,
+            dir,
+            effects,
+            name,
+            false,
+            title.effects.colour_walk,
+            title.effects,
+        )
+        .expect("the effect loads");
+        effect
+            .emitters
+            .iter()
+            .filter(|e| e.render != oag_fx::psys::Render::Billboard)
+            .map(|e| {
+                (
+                    matches!(e.streak, StreakDraw::FarBar { .. }),
+                    e.sprite.is_some(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut bare = *title.effects;
+    bare.far_bars = &[];
+    for (name, streaks) in [
+        (QUAKE_EFFECT, 2),
+        (MINE_EXPLO_EFFECT, 3),
+        (MISSILE_FLARE_EFFECT, 2),
+    ] {
+        assert_eq!(
+            load(title.effects, name),
+            vec![(true, true); streaks],
+            "{name}"
+        );
+        assert!(
+            load(&bare, name).iter().all(|(bar, _)| !bar),
+            "{name}: without the list the streaks are the procedural profile"
+        );
+    }
+    for name in [
+        MISSILE_BOUNCE_EFFECT,
+        DETONATOR_MINE_EXPLO_EFFECT,
+        DETONATOR_BOMB_EXPLO_EFFECT,
+    ] {
+        assert!(
+            load(title.effects, name).iter().all(|(bar, _)| !bar),
+            "{name} stays procedural"
+        );
+    }
 }
 
 /// `WO_SHIP_SPARK_DAMAGE_LEACHBEAM`'s two emitters are class 6, `vandergraf_balls` off an 8x4

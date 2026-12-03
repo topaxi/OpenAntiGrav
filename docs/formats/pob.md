@@ -1767,7 +1767,7 @@ magic. The sweep is a no-op without `OAG_SWEEP`.
 
 | Source | Effects | Refused by name | With class 6 or 7 | Still on the white profile | Wired and white | Unwired and white | White emitters |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| HD/Fury | 84 | 1 | 69 | 51 | 22 | 29 | 92 |
+| HD/Fury | 84 | 1 | 69 | 48 | 19 | 29 | 85 |
 | 2048 | 100 | 2 | 51 | 43 | 11 | 32 | 70 |
 | Omega (`particles` and `particles2048`, 97 and 112 distinct) | 209 | 4 | 115 | 94 | 28 | 66 | 169 |
 | Pure (EU and USA, identical) | 37 | 0 | 13 | 8 | 4 | 4 | 10 |
@@ -1812,9 +1812,9 @@ frequency of the trigger. `c6`/`c7` are the streak emitters still white.
 | 5 | 1 | `WO_WEAPON_ABSORB` | `ShieldAbsorb` | measured | **wired** 2026-12-03 | every pickup absorbed (`weapon-absorb-pairs.md`, "HD: the burst's streak is a sheet bar") |
 | 6 | 1 | `WO_SHIP_SPARK_DAMAGE_WEAPON` | `WeaponSpark` | measured | c6 3 | a Cannon round hitting a craft: one weapon only; **not decided**: the held-behind film binds nothing a no-fire control lacks and no hit was confirmed (`particle-triggers.md`, "The LeachBeam hit spark against the original") |
 | 7 | 1 | `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` | `LeachHitSpark` | measured | **wired** 2026-12-03 | a LeachBeam drain landing: one weapon only |
-| 8 | 2 | `WO_BOMB_EXPLO_DETONATOR`, `WO_MINE_EXPLO`, `WO_MINE_EXPLO_DETONATOR`, `WO_MINE_EXPLO_DETONATOR_DEAD` | the Mine and Detonator Bomb blasts | measured or inherited | c6 2 to 3 each | mines and the Detonator's bomb |
+| 8 | 2 | `WO_BOMB_EXPLO_DETONATOR`, `WO_MINE_EXPLO`, `WO_MINE_EXPLO_DETONATOR`, `WO_MINE_EXPLO_DETONATOR_DEAD` | the Mine and Detonator Bomb blasts | measured or inherited | c6 2 to 3 each; `WO_MINE_EXPLO` **wired** 2026-12-03 | mines and the Detonator's bomb; the Detonator three stay procedural (`particle-fill.md`, "The weapon effects' streaks against the original") |
 | 9 | 2 | `WO_ROCKET_EXPLO` | `CraftBlast` | inherited from Pulse | c6 3 | a Rocket on a craft; **decided procedural**, paired (`rocket-craft-blast.md`) |
-| 10 | 2 | `WO_CANNON_SPARKS`, `WO_MISSILE_BOUNCE`, `WO_MISSILE_HEAD`, `WO_QUAKE`, `WO_BOMB_SMOKERING`, `WO_SHURIKEN_BOUNCE`, `WO_SHURIKEN_EXPIRE`, `WO_REPULSER`, `WO_LEACHBEAM_CHARGING`, `WO_LEACHBEAM_ABSORB`, `WO_LEACHBEAM_ENERGY` | their weapon triggers | inherited from Pulse | c6 1 to 2 each | a weapon in flight or detonating; the Bomb's smoke ring `sparks` are **decided procedural** (`particle-fill.md`, "The Bomb's and the Missile's explosions paired") |
+| 10 | 2 | `WO_CANNON_SPARKS`, `WO_MISSILE_BOUNCE`, `WO_MISSILE_HEAD`, `WO_QUAKE`, `WO_BOMB_SMOKERING`, `WO_SHURIKEN_BOUNCE`, `WO_SHURIKEN_EXPIRE`, `WO_REPULSER`, `WO_LEACHBEAM_CHARGING`, `WO_LEACHBEAM_ABSORB`, `WO_LEACHBEAM_ENERGY` | their weapon triggers | inherited from Pulse | c6 1 to 2 each | a weapon in flight or detonating; `WO_QUAKE` and `WO_MISSILE_HEAD` **wired** 2026-12-03, the others not (`particle-fill.md`, "The weapon effects' streaks against the original"); the Bomb's smoke ring `sparks` are **decided procedural** ("The Bomb's and the Missile's explosions paired") |
 | 11 | 2 | `WO_PLASMA_CHARGING` | `PlasmaCharging` | measured | **wired** 2026-12-03 | `sparks`, the one class 7 emitter, is the capped bar with caps of `aspect` (4) x size (`ps3-hdfury-eu/engine-trail.md`, "The law") |
 | 12 | 3 | `WO_SHIP_EXPLOSION` | `WreckExplosion` | measured | c6 3 | a craft destroyed |
 | 13 | 3 | `WO_SHIP_DEATH_DAMAGE_PLUME` | `WreckPlume` | measured | c6 2 (`sparks`, `WO_ROCKET_FIRE`) | the plume of a destroyed craft |
@@ -1868,6 +1868,9 @@ left out below. `live_cap`, `per_emission`, `lifetime_ticks` and `duration_ticks
 | `WO_CANNON_SPARKS_DETONATOR`, `WO_QUAKE_DETONATOR`, the two trail hits | listed before | listed before | **ported** already |
 | `WO_PLASMA_CHARGING`, `_LAUNCH`, `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` | no streak | streaks in `particles`, but **no trigger** | **checked, differs**: nothing plays them |
 | `WO_BOMB_RAYS`, `WO_DAMAGE_MODERATE`, `WO_DAMAGE_CRITICAL` | a streak each, but **no trigger** (HD adds `BombRays` and the damage states with its own `Title` rows; neither of these two does) | the same | **checked, differs**: listing them would draw nothing; the triggers are unread |
+| `WO_QUAKE` | no streak (`FIRE_STREAKS` and `SPARKS` absent) | `particles`: both streaks differ in schedule, `size`, `colour_scale` (`FIRE_STREAKS` `colours` too); `particles2048` holds neither | 2048 **checked, differs**; Omega **checked, applies, not wired** |
+| `WO_MINE_EXPLO` | another file: one streak of its own, `SPARKS` | both directories carry `streaks_fat`, `plasma_core` and `sparks`, differing in `shape`, `colours`, `size`, `colour_scale`, schedule | 2048 **checked, differs**; Omega **checked, applies, not wired** |
+| `WO_MISSILE_HEAD` | no streak | `sparks_out` is HD only in both; `particles` keeps `plasma_goo` | **checked, differs** (the matched emitter is `sparks_out`) |
 
 The census moves from 47 to **43** white effects on 2048 and from 107 to **94** on Omega: 4 and 13
 rows, each with `white` 0 and no missing sprite. The gated sweep asserts those counts; the disc-backed
