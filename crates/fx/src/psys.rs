@@ -536,6 +536,9 @@ pub struct System {
     room: usize,
     /// The first slot a shared pool's next newborn may take, this tick.
     cursor: usize,
+    /// [`System::alive_count`], kept by every write that starts or ends a particle so a shared
+    /// pool's room costs no walk over the slots.
+    live: usize,
     emitters: [EmitterState; MAX_EMITTER_STATES],
     /// The original's severity: multiplies ejection speed and drawn size,
     /// never particle counts.
@@ -589,6 +592,7 @@ impl System {
             particles: Vec::new(),
             room: usize::MAX,
             cursor: 0,
+            live: 0,
             emitters: [EmitterState::IDLE; MAX_EMITTER_STATES],
             scale: 1.0,
             count_scale: 1.0,
@@ -859,6 +863,7 @@ impl System {
             if particle.life <= LIFE_EPSILON + last_tick {
                 let (position, velocity) = (particle.position, particle.velocity);
                 *particle = Particle::DEAD;
+                self.live -= 1;
                 if let Some(child) = spec.death_child {
                     deaths.push((child, position, velocity));
                 }
@@ -946,7 +951,7 @@ impl System {
             rotation.start(&mut particle, rng);
         }
         let slot = self.slot_for(effect, spec.template)?;
-        self.particles[slot] = particle;
+        self.put(slot, particle);
 
         spec.particle_child
             .map(|child| (child, particle.position, particle.velocity))
