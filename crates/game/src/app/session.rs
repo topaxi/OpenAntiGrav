@@ -988,6 +988,8 @@ pub(crate) struct Shell {
     pub(crate) kill_targets: Vec<menu::Choice>,
     /// The `TARGET` row's values, off the disc's own `Eliminations` slider.
     pub(crate) score_targets: Vec<menu::Choice>,
+    /// Where the `TARGET` row stands untouched ([`crate::boot::RaceSetup::score_target_default`]).
+    pub(crate) score_target_default: Option<String>,
     /// The `WEAPONS` row's two states, valued by the disc's `On`/`Off` and
     /// labelled by its own `FE_ON`/`FE_OFF` strings.
     pub(crate) weapons: Vec<menu::Choice>,
@@ -1140,6 +1142,7 @@ impl Shell {
             score_targets: (boot_shell.race_setup.score_targets.iter())
                 .map(menu::Choice::plain)
                 .collect(),
+            score_target_default: boot_shell.race_setup.score_target_default.clone(),
             weapons: boot_shell.race_setup.weapon_choices(&boot_shell.strings),
             // The disc's own names for its stylings, so the row offers what the
             // source has rather than a list this build holds.

@@ -213,6 +213,7 @@ impl Session {
             mode_data_held,
             kill_targets: Vec::new(),
             score_targets: Vec::new(),
+            score_target_default: None,
             weapons: Vec::new(),
             entries: None,
             front_end_styles: Vec::new(),

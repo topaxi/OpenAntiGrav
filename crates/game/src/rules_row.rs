@@ -101,18 +101,27 @@ pub fn score_targets(
         .collect()
 }
 
-/// The score target a network race carries for `stored`: the pick where the `TARGET` row offers
-/// it, else on a network race the row's first step, so that a room says the target an untouched
-/// row races on. A local race with no pick resolves its own.
+/// The score target a race is handed for `stored`: the pick where the `TARGET` row offers it,
+/// else on a network race where the untouched row stands (`authored`, the disc's own opening
+/// value, or the row's first step), so that a room says the target it races on. A local race
+/// with no pick resolves its own.
 #[must_use]
-pub fn score_pick(offered: &[Choice], stored: Option<u32>, network: bool) -> Option<u32> {
+pub fn score_pick(
+    offered: &[Choice],
+    stored: Option<u32>,
+    authored: Option<&str>,
+    network: bool,
+) -> Option<u32> {
     let offers = |target: &u32| offered.iter().any(|c| c.value == target.to_string());
-    stored.filter(offers).or_else(|| {
-        offered
-            .first()
-            .filter(|_| network)
-            .and_then(|choice| choice.value.parse().ok())
-    })
+    let untouched = || {
+        authored
+            .and_then(|value| value.parse().ok())
+            .filter(offers)
+            .or_else(|| offered.first().and_then(|choice| choice.value.parse().ok()))
+    };
+    stored
+        .filter(offers)
+        .or_else(|| untouched().filter(|_| network))
 }
 
 /// The rule set a race in `mode` on `title` really plays when `rules` is picked: FURY only where
@@ -148,11 +157,18 @@ mod tests {
     #[test]
     fn a_network_race_says_the_target_an_untouched_row_races_on() {
         let row: Vec<_> = ["200", "220"].map(Choice::plain).to_vec();
-        assert_eq!(score_pick(&row, None, true), Some(200));
-        assert_eq!(score_pick(&row, Some(999), true), Some(200));
-        assert_eq!(score_pick(&row, Some(220), true), Some(220));
-        assert_eq!(score_pick(&row, None, false), None);
-        assert_eq!(score_pick(&[], None, true), None, "no row, no target");
+        assert_eq!(score_pick(&row, None, None, true), Some(200));
+        assert_eq!(score_pick(&row, Some(999), None, true), Some(200));
+        assert_eq!(score_pick(&row, Some(220), None, true), Some(220));
+        assert_eq!(score_pick(&row, None, None, false), None);
+        assert_eq!(
+            score_pick(&[], None, Some("220"), true),
+            None,
+            "no row, no target"
+        );
+        // Omega's slider opens above its first step.
+        assert_eq!(score_pick(&row, None, Some("220"), true), Some(220));
+        assert_eq!(score_pick(&row, Some(200), Some("220"), true), Some(200));
     }
 
     #[test]

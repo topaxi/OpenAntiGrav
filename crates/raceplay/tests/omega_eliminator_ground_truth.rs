@@ -44,8 +44,9 @@ fn an_omega_eliminator_is_won_on_a_score_off_its_own_slider() {
             opponent_scale: 1.0,
         })
     );
-    // `Eliminations` slider's `minSlide` in `DATA09`'s `racebox_definition.xml`.
-    assert_eq!(loaded.setup.eliminator_kill_target, Some(50));
+    // `Eliminations` slider's `default` in `DATA09`'s `racebox_definition.xml`; its `minSlide`
+    // is 50.
+    assert_eq!(loaded.setup.eliminator_kill_target, Some(200));
 
     // The pads cycle by class: yellow, green and red.
     assert_eq!(
@@ -71,7 +72,7 @@ fn an_omega_eliminator_is_won_on_a_score_off_its_own_slider() {
         .collect();
     assert!(
         text.iter()
-            .any(|t| t.contains("TARGET") && t.contains("( 50 )")),
+            .any(|t| t.contains("TARGET") && t.contains("( 200 )")),
         "the header: {text:?}"
     );
     let rows = text.iter().filter(|t| t.ends_with("( 0 )")).count();
