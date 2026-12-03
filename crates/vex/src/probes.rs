@@ -39,7 +39,7 @@
 //! corners, blend a section pair this law does not: `tests/probes_ground_truth.rs`).
 //!
 //! The last two arrays are the scene light HD's lit particles take
-//! ([`Probes::scene_light`]); the `24n` before them is not read here.
+//! ([`Probes::scene_lights`]); the `24n` before them is not read here.
 
 use std::fmt;
 
@@ -228,38 +228,28 @@ impl Probes {
         (self.ambient[i], self.gain[i])
     }
 
-    /// The scene light at `p`, as HD's `RibbonEffects_SampleLighting` (`0x002a4280`) returns it
-    /// for a lit particle instance or a rocket ribbon: the section whose centre (the midpoint of
-    /// its left/right pair) is nearest in three dimensions, with no radius, and its left probe's
-    /// record, `trunc(clamp(rgb * BYTE_SCALE * 0.95 * (1 + gain), 0, 1) * 255)` per channel.
-    /// Ties go to the lower section where the original's kd-tree order is not reproduced.
-    /// Confidence 88 (`docs/ghidra/functions/ps3-hdfury-eu/env-probes.md`, "The scene light").
-    ///
-    /// An empty set is black.
+    /// The scene light HD's lit particles and rocket ribbons take, one per section
+    /// ([`SceneLights`]).
     #[must_use]
-    pub fn scene_light(&self, p: [f32; 3]) -> [u8; 3] {
-        if self.sections() == 0 {
-            return [0; 3];
+    pub fn scene_lights(&self) -> SceneLights {
+        let sections = self.sections();
+        SceneLights {
+            centres: (0..sections).map(|s| self.centre(s)).collect(),
+            lights: (0..sections)
+                .map(|s| {
+                    let probe = 2 * s;
+                    let scale = self.gain[probe] * LIGHT_GAIN + LIGHT_GAIN;
+                    self.ambient[probe].map(|byte| {
+                        let unit = (f32::from(byte) * BYTE_SCALE * scale).clamp(0.0, 1.0);
+                        (unit * 255.0) as u8
+                    })
+                })
+                .collect(),
         }
-        let probe = 2 * self.nearest_section(p);
-        let scale = self.gain[probe] * LIGHT_GAIN + LIGHT_GAIN;
-        self.ambient[probe].map(|byte| {
-            let unit = (f32::from(byte) * BYTE_SCALE * scale).clamp(0.0, 1.0);
-            (unit * 255.0) as u8
-        })
     }
 
     fn nearest_section(&self, p: [f32; 3]) -> usize {
-        (0..self.sections())
-            .map(|s| {
-                let d = sub(self.centre(s), p);
-                (s, dot(d, d))
-            })
-            .fold(
-                (0, f32::INFINITY),
-                |best, c| if c.1 < best.1 { c } else { best },
-            )
-            .0
+        nearest((0..self.sections()).map(|s| self.centre(s)), p)
     }
 
     fn sections(&self) -> usize {
@@ -338,6 +328,45 @@ impl Probes {
             &self.reflection[i * REFLECTION_BYTES..][..REFLECTION_BYTES],
             REFLECTION_SIZE.0,
         )
+    }
+}
+
+/// The index of the point of `points` nearest `p` in three dimensions, the lower on a tie.
+fn nearest(points: impl Iterator<Item = [f32; 3]>, p: [f32; 3]) -> usize {
+    points
+        .enumerate()
+        .map(|(i, at)| {
+            let d = sub(at, p);
+            (i, dot(d, d))
+        })
+        .fold(
+            (0, f32::INFINITY),
+            |best, c| if c.1 < best.1 { c } else { best },
+        )
+        .0
+}
+
+/// The scene light of a circuit's sections, as HD's `RibbonEffects_SampleLighting` (`0x002a4280`)
+/// returns it for a lit particle instance or a rocket ribbon. A position takes the section whose
+/// centre (the midpoint of its left/right pair) is nearest in three dimensions, with no radius,
+/// and that section's left probe's record: `trunc(clamp(rgb * BYTE_SCALE * 0.95 * (1 + gain),
+/// 0, 1) * 255)` per channel. Ties go to the lower section, where the original's kd-tree order is
+/// not reproduced. Confidence 88 (`docs/ghidra/functions/ps3-hdfury-eu/env-probes.md`, "The scene
+/// light").
+#[derive(Debug, Clone, Default)]
+pub struct SceneLights {
+    centres: Vec<[f32; 3]>,
+    lights: Vec<[u8; 3]>,
+}
+
+impl SceneLights {
+    /// The light at `p`, RGB bytes; black where the circuit has no sections.
+    #[must_use]
+    pub fn at(&self, p: [f32; 3]) -> [u8; 3] {
+        if self.lights.is_empty() {
+            return [0; 3];
+        }
+        self.lights[nearest(self.centres.iter().copied(), p)]
     }
 }
 

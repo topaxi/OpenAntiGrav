@@ -180,10 +180,10 @@ fn the_scene_light_is_the_nearest_sections_left_probe_record_times_its_gain() {
     let probes = Probes::parse(&lit_file(&quad(), &shade, &lights)).expect("parses");
     assert_eq!(probes.light_record(2), ([200, 100, 50], 0.5));
     // Near section 0, even on its right probe: the left probe's record, times 0.95.
-    assert_eq!(probes.scene_light([1.0, 3.0, 9.0]), [51, 75, 101]);
+    assert_eq!(probes.scene_lights().at([1.0, 3.0, 9.0]), [51, 75, 101]);
     // Past the end, no radius: still the nearest section. 0.95 * 1.5 = 1.425: 200 clamps.
-    assert_eq!(probes.scene_light([90.0, -40.0, 0.0]), [255, 142, 71]);
+    assert_eq!(probes.scene_lights().at([90.0, -40.0, 0.0]), [255, 142, 71]);
     // The midpoint decides, not the probes: (5.9, 0, 0) is nearer section 0's centre.
-    assert_eq!(probes.scene_light([5.9, 0.0, 0.0]), [51, 75, 101]);
-    assert_eq!(probes.scene_light([6.1, 0.0, 0.0]), [255, 142, 71]);
+    assert_eq!(probes.scene_lights().at([5.9, 0.0, 0.0]), [51, 75, 101]);
+    assert_eq!(probes.scene_lights().at([6.1, 0.0, 0.0]), [255, 142, 71]);
 }

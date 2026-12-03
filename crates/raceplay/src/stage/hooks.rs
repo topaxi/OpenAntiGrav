@@ -72,7 +72,21 @@ impl RaceView {
 
     /// The particle pool's tick, after every effect this tick started is in it.
     pub(crate) fn advance_particles(&mut self, core: &SimRace) {
-        self.stage.advance(core.sim.dt, &mut self.stage_rng);
+        self.advance_stage(core.sim.dt);
+    }
+
+    /// [`Self::stage`] advanced by `dt`, then every lit instance relit at where it now is: HD
+    /// samples its scene light once per instance per update
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/env-probes.md`, "The scene light").
+    pub(crate) fn advance_stage(&mut self, dt: f32) {
+        self.stage.advance(dt, &mut self.stage_rng);
+        if let Some(lights) = &self.scene_lights {
+            self.stage.relight(|at| {
+                lights
+                    .at([at.x, at.y, at.z])
+                    .map(|byte| f32::from(byte) / 255.0)
+            });
+        }
     }
 
     /// The chase camera's tick and what is measured from it: the transit seats, the jump cut, the

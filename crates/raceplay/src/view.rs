@@ -352,6 +352,9 @@ pub struct RaceView {
     /// The circuit's own placed effects, in a pool of their own - see
     /// `race::scenery_fx`.
     pub(super) scenery_fx: super::scenery_fx::SceneryFx,
+    /// What [`Self::stage`]'s lit instances are relit from each update - see
+    /// [`ViewSetup::scene_lights`] and [`Self::advance_stage`].
+    pub(super) scene_lights: Option<oag_vex::probes::SceneLights>,
     /// QUAKE LIFTS SHIPS's drawn lift; `None` off. View-only: see [`super::weapons::QuakeFx`].
     pub(super) quake_fx: Option<super::weapons::QuakeFx>,
     /// The [`Trigger::EngineFlare`] instance riding each craft's nozzle, on a

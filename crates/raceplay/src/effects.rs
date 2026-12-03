@@ -492,9 +492,7 @@ impl Race {
                 ship.thrust = Self::FULL_THRUST;
             }
             if self.view.trail_hits_on() {
-                self.view
-                    .stage
-                    .advance(self.core.sim.dt, &mut self.view.stage_rng);
+                self.view.advance_stage(self.core.sim.dt);
             }
             self.view.advance_exhausts(&self.core);
             self.view.advance_trail_hits(&self.core);

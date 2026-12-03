@@ -538,6 +538,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         hull_points: oag_mesh::mesh_render::HullPointLights::none(),
         collision_fx: Vec::new(),
         scenery_fx: Default::default(),
+        scene_lights: None,
         // No disc, so no `.pob` at all: every effect trigger runs and
         // draws nothing, which is the same path a missing entry takes.
         // A headless test that wants real particles parses a blob itself
