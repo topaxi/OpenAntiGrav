@@ -536,7 +536,7 @@ impl Session {
         };
         // The RACE page has none of the room-only rows (laps, barrel rolls, Pilot Assist, the
         // zone target): an edit keeps the room's own, which the room screen's rows set. WEAPONS
-        // is on both, so the page is seeded with the room's (`open_online_edit`).
+        // is on both where the page has the row, seeded with the room's (`open_online_edit`).
         if editing
             && let Some(room) = self
                 .online
@@ -547,6 +547,14 @@ impl Session {
             settings.laps = room.settings.laps;
             settings.no_barrel_rolls = room.settings.no_barrel_rolls;
             settings.pilot_assist = room.settings.pilot_assist;
+            if let Some(shell) = &self.shell {
+                settings.weapons = crate::rules_row::edited_weapons(
+                    &shell.weapons,
+                    room.settings.mode == settings.mode,
+                    room.settings.weapons,
+                    settings.weapons,
+                );
+            }
             // Changing the mode to Zone starts from Omega's default; Zone to Zone keeps the
             // room's choice, including none.
             if room.settings.mode == settings.mode {
