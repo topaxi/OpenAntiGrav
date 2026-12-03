@@ -84,6 +84,21 @@ fn the_pointer_back_goes_one_screen_and_rests_on_the_first_row() {
     run(&profile, &script, "a.jsonl", &[]);
 }
 
+/// The footer's `Back` is drawn on every chain screen, and clicking or tapping it is one screen.
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd"]
+fn the_footers_back_hint_steps_one_screen() {
+    let profile = Profile::fresh("pure-hint");
+    let back = "draw; click hint triangle";
+    let script = format!(
+        "{OPEN}; press cross; until screen.id=class; press cross; until screen.id=league; \
+         {back}; {}; {back}; {}; {back}; ticks 3; expect screen=page; expect page=main",
+        at("class", "VECTOR"),
+        at("mode", "SINGLE RACE"),
+    );
+    run(&profile, &script, "a.jsonl", &[]);
+}
+
 /// Zone has no class and no team: its Back from the circuit is the mode screen.
 #[test]
 #[ignore = "needs data/images/pure-psp-eu.chd"]

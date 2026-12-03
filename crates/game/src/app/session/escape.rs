@@ -236,7 +236,11 @@ impl Session {
             .shell
             .as_ref()
             .is_some_and(|shell| shell.title.campaign.list_entry.is_some());
-        info!("leaving the campaign race");
+        if chain {
+            info!("leaving the chain's race for the main menu");
+        } else {
+            info!("leaving the campaign race for Cell Selection");
+        }
         self.leave_finished_race();
         drop(self.stack.take_paused_race());
         if !chain {
