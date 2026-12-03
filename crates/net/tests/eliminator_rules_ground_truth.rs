@@ -244,3 +244,38 @@ fn a_single_race_with_weapons_off_hands_nobody_a_weapon() {
     assert!(!race(&single(false), &source, 3600).armed);
     assert!(race(&single(true), &source, 3600).armed);
 }
+
+/// HD's and Omega's own `TARGET` travels with no rule set named: each end takes a step of its
+/// own disc's slider (HD 200 to 600 by 20, Omega 50 to 600 by 25) and any other word races the
+/// slider's minimum.
+#[test]
+#[ignore = "needs the HD disc image and the extracted Omega package"]
+fn an_hd_and_an_omega_network_race_take_a_target_off_their_own_slider() {
+    let hd = oag_testdata::image("hdfury-ps3-eu-dec.iso");
+    let omega = oag_testdata::exact("data/extracted/ps4");
+    for (source, minimum) in [(hd, 200), (omega, 50)] {
+        let Some(source) = source else {
+            continue;
+        };
+        let source = source.display().to_string();
+        let target = |wire| {
+            let params = RaceParams {
+                track: String::new(),
+                ..params("", wire)
+            };
+            let welcome = Control::Welcome {
+                seat: 0,
+                params,
+                fingerprint: 0,
+            };
+            let Ok(Control::Welcome { params, .. }) = Control::decode(&welcome.encode()) else {
+                panic!("not a welcome");
+            };
+            let (race, _) = oag_net::race::load(&params, &source).expect("loads");
+            race.core.sim.eliminator_target()
+        };
+        assert_eq!(target(300), 300, "{source}");
+        assert_eq!(target(310), minimum, "{source}");
+        assert_eq!(target(0), minimum, "{source}");
+    }
+}

@@ -440,6 +440,9 @@ fn the_room_line_says_fury_and_the_target_the_owner_picked() {
     assert!(room_line(&r, &strings(), &|_| None).ends_with("/ ELIMINATOR / FURY"));
     r.settings.eliminator_score_target = 400;
     assert!(room_line(&r, &strings(), &|_| None).ends_with("/ ELIMINATOR / FURY / TARGET 400"));
+    // HD and Omega: their own score Eliminator, no rule set to name.
+    r.settings.eliminator_rules.clear();
+    assert!(room_line(&r, &strings(), &|_| None).ends_with("/ ELIMINATOR / TARGET 400"));
 }
 
 #[test]

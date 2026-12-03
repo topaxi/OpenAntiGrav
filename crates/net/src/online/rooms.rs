@@ -519,6 +519,8 @@ impl Rooms {
             settings.eliminator_rules = rules.name().to_string();
         } else {
             settings.eliminator_rules.clear();
+        }
+        if !eliminator {
             settings.eliminator_score_target = 0;
         }
         settings.zone_target = if mode == Some(oag_race::Mode::Zone) && settings.zone_target > 0 {
