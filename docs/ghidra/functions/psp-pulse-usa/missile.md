@@ -665,8 +665,8 @@ So the burst's `+Y` is `n * cos(pi/3) - Zp * sin(pi/3)`. Read at `Psys_Spawn_q` 
 of the velocity change across the bounce record. A real press gave `+Y = (-0.880, -0.474, -0.041)`
 at its own wall point, the same law. Confidence **95** for the frame.
 
-Wired (`oag_raceplay`, `missile_bounce_up`; `Projectile::bounce_normal` carries `n`, presentation
-only and not hashed). Only `+Y` is passed on: the stage derives its own `X`. Before, the burst
+Wired (`oag_raceplay`, `missile_bounce_up`; `Projectile::bounce_normal` carries `n` in the unhashed
+`orientation`, so `World` does not grow). Only `+Y` is passed on: the stage derives its own `X`. Before, the burst
 played on world up and its capped streaks rose into the sky (topmost lit pixel row 3 of 272 at
 press + 86 and + 90, against none above row 72 after; ours against ours, same pose). The Shuriken's
 burst frame is unread.

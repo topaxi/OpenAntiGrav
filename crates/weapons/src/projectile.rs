@@ -166,14 +166,11 @@ pub struct Projectile {
     /// it carries the firing craft's speed at launch (for the Plasma, when the
     /// charge ends). `0.0` for every other weapon.
     pub launch_speed_kmh: f32,
-    /// The pose a laid charge is drawn with, frozen at landing. Presentation only,
-    /// so excluded from `oag_gameplay::hash`'s reference; `Quat::IDENTITY` for a
-    /// flying projectile. See [`mine::frozen_pose`].
+    /// The pose a laid charge is drawn with, frozen at landing (see
+    /// [`mine::frozen_pose`]). A flying projectile is drawn from its velocity, so
+    /// here it is `Quat::IDENTITY` until a wall glance, then [`Self::bounce_normal`]'s
+    /// half turn. Presentation only, so excluded from `oag_gameplay::hash`'s reference.
     pub orientation: Quat,
-    /// The unit normal of the wall last glanced off, on the side the projectile came from;
-    /// `Vec3::ZERO` before any bounce. Presentation only (a bounce burst is turned by it),
-    /// so excluded from `oag_gameplay::hash`'s reference, as [`Self::orientation`] is.
-    pub bounce_normal: Vec3,
     /// Seconds of wind-up left before this one leaves the craft, `0.0` once
     /// flying.
     ///
@@ -263,6 +260,23 @@ pub struct Impact {
 }
 
 impl Projectile {
+    /// The normal of the wall last glanced off, on the side the projectile came from;
+    /// `None` before any glance. What a bounce burst is turned by: nothing in the
+    /// simulation reads it.
+    ///
+    /// Carried in [`Self::orientation`] as a half turn about the normal, so a slot,
+    /// 128 of which are copied with every `World`, does not grow for it.
+    #[must_use]
+    pub fn bounce_normal(&self) -> Option<Vec3> {
+        let o = self.orientation;
+        (self.bounces > 0).then(|| Vec3::new(o.x, o.y, o.z))
+    }
+
+    /// Records a wall glance's `normal` (unit) for [`Self::bounce_normal`].
+    pub fn set_bounce_normal(&mut self, normal: Vec3) {
+        self.orientation = Quat::from_xyzw(normal.x, normal.y, normal.z, 0.0);
+    }
+
     /// Seconds since this one was fired or laid, where the shot itself says: what a laid
     /// Mine or Bomb has sat ([`Self::age`]), and for a shot that starts with
     /// [`MAX_FLIGHT_SECONDS`] what it has used of them. `None` for the Shuriken, which starts
@@ -310,7 +324,6 @@ impl Projectiles {
                 bounces: 0,
                 launch_speed_kmh: 0.0,
                 orientation: Quat::IDENTITY,
-                bounce_normal: Vec3::ZERO,
                 charge: 0.0,
                 effect: None,
             }; MAX_PROJECTILES],
@@ -497,7 +510,6 @@ impl Projectiles {
             lifetime,
             age: 0.0,
             orientation: Quat::IDENTITY,
-            bounce_normal: Vec3::ZERO,
             surface: Vec3::Y,
             target,
             bounces: 0,
