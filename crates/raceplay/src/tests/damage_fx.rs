@@ -292,3 +292,64 @@ fn the_smoke_leaves_the_flare_node_and_follows_it() {
         .transform_point3(crate::damage_fx::anchor(nozzle, axis, true));
     assert!((dead[0] - want_dead).length() < 1e-3, "{dead:?}");
 }
+
+/// A `.probes` file of one section whose left probe carries `rgb` and gain 0: the scene light
+/// is `rgb * 0.95` everywhere.
+fn one_section_lights(rgb: [u8; 3]) -> oag_vex::probes::SceneLights {
+    let mut file = Vec::new();
+    file.extend_from_slice(&2u32.to_be_bytes());
+    file.extend_from_slice(&16u32.to_be_bytes());
+    for z in [-10.0f32, 10.0] {
+        for c in [0.0, 0.0, z, z] {
+            file.extend_from_slice(&c.to_be_bytes());
+        }
+    }
+    file.resize(file.len() + 2 * (1536 + 6144 + 24), 0);
+    file.resize(file.len() + 2 * 4, 0);
+    file.extend_from_slice(&rgb);
+    file.extend_from_slice(&rgb);
+    oag_vex::probes::Probes::parse(&file)
+        .expect("the hand-laid probes parse")
+        .scene_lights()
+}
+
+/// **HD's moderate smoke takes the circuit's light**, not a white: its emitter blends toward the
+/// scene light (`colour_mode` 3), sampled at the instance once per update from the `.probes`
+/// (`docs/ghidra/functions/ps3-hdfury-eu/env-probes.md`, "The scene light"). The original's live
+/// smoke on Talon's Junction is `(50, 74, 100)`, dark blue; a white sample is the bright column a
+/// player saw.
+#[test]
+fn the_moderate_smoke_is_drawn_in_the_scene_light_at_the_craft() {
+    let mut handling = hulled_handling();
+    handling.dimensions.shield = 100.0;
+    let mut view = crate::tests::fixture_view();
+    let blob = super::respawn::one_emitter_pob(super::respawn::trigger_name(DamageModerate), 0);
+    let mut effect = oag_fx::psys::Effect::parse(&blob, oag_fx::psys::ColourScale::Full)
+        .expect("the hand-laid effect parses");
+    effect.emitters[0].authored_colour_mode = 3;
+    effect.emitters[0].palette = Box::new([[1.0; 4]; 256]);
+    effect.with_colour_law(oag_fx::psys::ColourLaw::LightBlend);
+    view.handles.insert(DamageModerate, effect);
+    view.scene_lights = Some(one_section_lights([54, 79, 107]));
+    let mut race = Race::start(
+        setup(handling),
+        view,
+        crate::extensions::Prepared::default(),
+    );
+    hit_leaving(&mut race, 55.0, false);
+    for _ in 0..6 {
+        race.tick(&PlayerInputs::none());
+    }
+    let (additive, alpha_over) = race.view.stage.vertices(Vec3::X, Vec3::Y);
+    let drawn: Vec<[u8; 3]> = additive
+        .iter()
+        .chain(&alpha_over)
+        .map(|v| [0, 1, 2].map(|c| (v.colour[c] * 255.0).round() as u8))
+        .collect();
+    assert!(!drawn.is_empty(), "the smoke plays");
+    assert!(
+        drawn.iter().all(|rgb| *rgb == [51, 75, 101]),
+        "every smoke vertex in the scene light: {:?}",
+        &drawn[..drawn.len().min(4)]
+    );
+}
