@@ -2490,11 +2490,11 @@ the image path, `--race --no-audio --no-intro --seed 7 --ticks 300 --size 1920x1
 Android; Metal, Dx12, GL and WebGPU have none and run as before). Every pipeline of `oag-mesh`,
 `oag-post`, `oag-fx`, `oag-render`, `oag-present` and the game's UI passes it. A windowed game
 installs it before the first pipeline and writes it after each race build, on the race-build
-thread, and when the device is dropped. No file work is on the thread that draws: `install` only
-registers the device and reads the file and makes the cache on a thread of its own, which the first
-pipeline waits for, and the drop hands the save to another. Both threads are registered in
+thread, and when the device is dropped. No file work is on the thread that draws: `install`
+registers the device and returns, a thread of its own reads the file and makes the cache, which the
+first pipeline waits for, and the drop hands the save to another. Both threads are registered in
 `oag_thread::gpu_workers`, so the process waits for them (60 s at most) before it exits. On the
-S21 the load had ended before the first pipeline asked in all four launches that logged it. The file is
+S21 the load had ended before the first pipeline asked in all ten launches that read one. The file is
 `<cache dir>/oag/pipelines/wgpu_pipeline_cache_vulkan_<vendor>_<device>.bin` (`data/cache/pipelines`
 in a checkout), written atomically (`oag_io::write_shared`). A headless capture has no cache unless
 `OAG_PIPELINE_CACHE=1`; `OAG_PIPELINE_CACHE=0` turns it off everywhere.
