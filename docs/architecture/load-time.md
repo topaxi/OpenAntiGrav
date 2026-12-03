@@ -1934,7 +1934,7 @@ threads cut a cold first race's `race-build`, with the frame and the picture unc
 yes, by 69 % on Pulse PSP and 70 % on HD Anulpha on the workstation, and by 62 to 66 % with a warm
 driver; the frame's instructions, the race pass's GPU time and the frame's pixels are the same. The
 price is CPU and memory: the driver does 23 % more work when it compiles concurrently, and the
-resident set grows by 260 to 365 MB, which stays for the whole race.**
+peak resident set during the build grows by 260 to 365 MB, given back once the race runs.**
 
 **What changed.** Every mesh pipeline (`oag_mesh::mesh_render`, 63 of Pulse's 108 race-build pipelines and
 most of HD's) is described by one `pipeline_cache::Request`; inside `race::Scene::new`'s
@@ -2019,13 +2019,16 @@ sides (`CARGO_INCREMENTAL=0`): two incremental release builds of the same commit
 scale, the shadow conform, the collision tree), which is codegen placement and not this change; compare
 frame instruction counts only between non-incremental builds.
 
-**Memory through the race.** `VmRSS` polled every 0.25 to 0.5 s through cold `--race --screenshot`
-runs of 1,500 to 6,000 ticks: Pulse 337 MB (base) against 671 MB (six workers), HD 788 MB against
-1,153 MB, flat to the end of the race, so the peak is not a transient. Not the allocator's arenas
-(`MALLOC_ARENA_MAX=1`: 655 MB) and not free heap (a preloaded thread calling `malloc_trim(0)` every
-second: 672 MB against 342 MB base); two workers keep 414 MB. About 55 MB per worker stays live,
-most likely state the driver keeps per compiling thread; which allocation holds it is not read
-(heaptrack or massif on the cold route would say).
+**Memory through the race.** `VmRSS` and the count of `pipeline-compil` threads polled every 0.5 s
+through a cold driven race (the census route's `--drive` script with `ticks 12000`, no layer), at
+`OAG_PIPELINE_WORKERS=0, 2, 4, 6`, load 22 to 65. During the build the peak grows with the workers:
+Pulse 384 (inline), 443, 634 and 700 MB; HD 1,031, 999, 1,137 and 1,269 MB. The workers have exited
+at the join (no `pipeline-compil` thread in any race sample), and within a second of the race
+starting every count is back at the same level: **Pulse 243 to 279 MB, HD 744 to 780 MB, inline or
+threaded**. The extra is a load-time peak, freed once the race runs, not state the workers keep.
+(A `--race --screenshot` run exits right after the build and samples only that peak: 337 against
+671 MB on Pulse, 788 against 1,153 MB on HD; neither `MALLOC_ARENA_MAX=1` nor a periodic
+`malloc_trim(0)` changes it.)
 
 **The build after the workers.** `scene attachments`, built inline after `Scene::new`, takes 248 to 279 ms
 on Pulse at load 8 to 10 (base, branch) and 407 to 471 ms (branch with no workers) against 821 to 824 ms
@@ -2046,10 +2049,11 @@ constants on the worker's copy alone turns it red; the pixel test cannot see tha
 `pipeline_cache::tests::queued_compiles_are_skipped_once_the_process_is_exiting` (removing the exit
 check turns it red).
 
-**Not done.** The Steam Deck (the maintainer's) and the S21: the worker count there is 4, and the
-Deck's 4 cores and the phone's 3 big ones are where the +23 % instructions and the 55 MB per worker
-weigh most, and the phone's driver (Mali) and allocator (Android's) are not the desktop's, so neither
-figure carries over. The pipelines `oag-post`, `oag-fx` and `oag-render` create (38 on Pulse, 48 on HD, 1 to 2 %
+**Not done: the Steam Deck and phones are unmeasured.** The Deck (the maintainer's) and the S21 get
+4 workers (half their hardware threads; the default follows the hardware, not the platform). Their 4
+cores and 3 big ones are where the +23 % instructions and the build's peak memory (about 55 to 80 MB
+more per worker on the desktop) weigh most, and the phone's driver (Mali) and allocator (Android's)
+are not the desktop's, so no figure here carries over. The pipelines `oag-post`, `oag-fx` and `oag-render` create (38 on Pulse, 48 on HD, 1 to 2 %
 of a cold build's driver time) and the `scene attachments` built after `Scene::new` (18 on Pulse,
 0.25 s) stay inline. The duplicate stage compiles are inferred from the instruction count, not read
 in the driver.
