@@ -386,16 +386,20 @@ fn hd_2048_and_omega_list_their_streak_effects_for_the_bar_draws() {
             n::MISSILE_FLARE_EFFECT,
             n::MISSILE_BOUNCE_EFFECT,
             n::LEACHBEAM_ABSORB_EFFECT,
+            n::EXPLOSION_EFFECT,
+            n::DEATH_PLUME_EFFECT,
+            n::DEBRIS_FIRE_EFFECT,
         ]
     );
-    // The floor spark's and the contact spark's class-7 `bits` and the Plasma wind-up's `sparks`
-    // are the capped bar.
+    // The floor spark's and the contact spark's class-7 `bits`, the Plasma wind-up's and the
+    // debris fire's `sparks` are the capped bar.
     assert_eq!(
         oag_hd::TITLE.effects.capped_bars,
         [
             n::COLLISION_SPARK_EFFECT,
             n::NO_DAMAGE_COLLISION_SPARK_EFFECT,
-            n::PLASMA_CHARGING_EFFECT
+            n::PLASMA_CHARGING_EFFECT,
+            n::DEBRIS_FIRE_EFFECT
         ]
     );
     // The head's and the wind-up's sprite templates play, and the Rocket's two blasts' (the
@@ -798,6 +802,58 @@ fn the_weapon_effect_streaks_load_as_sprite_bars_where_the_title_lists_them() {
         assert!(
             load(title.effects, name).iter().all(|(bar, _)| !bar),
             "{name} stays procedural"
+        );
+    }
+}
+
+/// The wreck's three effects as HD's lists load them: every class-6 emitter as the far bar with its
+/// sprite and the debris fire's class-7 `sparks` as the capped bar, and procedural without the lists
+/// (`docs/formats/pob.md`, "The wreck against the original").
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn the_wreck_effect_streaks_load_as_sprite_bars_where_the_title_lists_them() {
+    use oag_fx::psys::streak::StreakDraw;
+    use oag_title::engine_effects::{DEATH_PLUME_EFFECT, DEBRIS_FIRE_EFFECT, EXPLOSION_EFFECT};
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let mut archives = oag_hd::open(&image.display().to_string()).expect("HD opens");
+    let title: &Title = oag_hd::TITLE;
+    let dir = title.race.effect_dir_for("track");
+    let mut load = |effects: &oag_title::Effects, name: &'static str| {
+        let (effect, _) = crate::assets::listed_particle_effect(
+            &mut archives,
+            dir,
+            effects,
+            name,
+            false,
+            title.effects.colour_walk,
+            title.effects,
+        )
+        .expect("the effect loads");
+        effect
+            .emitters
+            .iter()
+            .filter(|e| e.render != oag_fx::psys::Render::Billboard)
+            .map(|e| (e.streak != StreakDraw::Procedural, e.sprite.is_some()))
+            .collect::<Vec<_>>()
+    };
+    let mut bare = *title.effects;
+    bare.far_bars = &[];
+    bare.capped_bars = &[];
+    for (name, streaks) in [
+        (EXPLOSION_EFFECT, 3),
+        (DEATH_PLUME_EFFECT, 2),
+        (DEBRIS_FIRE_EFFECT, 2),
+    ] {
+        assert_eq!(
+            load(title.effects, name),
+            vec![(true, true); streaks],
+            "{name}"
+        );
+        assert!(
+            load(&bare, name).iter().all(|(bar, _)| !bar),
+            "{name}: without the lists the streaks are the procedural profile"
         );
     }
 }

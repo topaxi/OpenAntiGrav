@@ -210,7 +210,9 @@ const TURBULENCE: &[&str] = &[engine_effects::DETONATOR_EMP_EFFECT];
 /// sparks (`docs/rendering/particle-fill.md`, "The weapon effects' streaks against the
 /// original"). And the Missile's bounce and the LeachBeam's absorb, whose quads keep the original's
 /// size late in life once the size block is stepped as HD's update steps it
-/// (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`, "The pairs").
+/// (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`, "The pairs"). And the wreck's
+/// three: the blast's streaks, the death plume's and the debris fire's, which the original draws as
+/// sprite quads on a destroyed rival (`docs/formats/pob.md`, "The wreck against the original").
 const FAR_BARS: &[&str] = &[
     engine_effects::COLLISION_SPARK_EFFECT,
     engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
@@ -235,6 +237,9 @@ const FAR_BARS: &[&str] = &[
     engine_effects::MISSILE_FLARE_EFFECT,
     engine_effects::MISSILE_BOUNCE_EFFECT,
     engine_effects::LEACHBEAM_ABSORB_EFFECT,
+    engine_effects::EXPLOSION_EFFECT,
+    engine_effects::DEATH_PLUME_EFFECT,
+    engine_effects::DEBRIS_FIRE_EFFECT,
 ];
 
 /// The effects whose class-7 particles draw as the capped bar: the collision spark's `bits`, which
@@ -243,11 +248,14 @@ const FAR_BARS: &[&str] = &[
 /// ring of a wall scrape holds three quads per `bits` particle, `v` `1` to `0.5`, `0.5`, `0.5` to
 /// `0`). And the no-damage floor spark's `bits`, the same three quads per particle (same page,
 /// "The no-damage spark against the original"). And the Plasma wind-up's `sparks`, three quads per
-/// particle with caps of `aspect` 4 (same page of `engine-trail.md`, "The law").
+/// particle with caps of `aspect` 4 (same page of `engine-trail.md`, "The law"). And the debris
+/// fire's `sparks`, three quads per particle on the burning pieces (`docs/formats/pob.md`, "The wreck
+/// against the original").
 const CAPPED_BARS: &[&str] = &[
     engine_effects::COLLISION_SPARK_EFFECT,
     engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
     engine_effects::PLASMA_CHARGING_EFFECT,
+    engine_effects::DEBRIS_FIRE_EFFECT,
 ];
 
 /// The effects whose sprite templates play: the Plasma head's ring and glow and the
