@@ -98,6 +98,15 @@ impl HullShine {
         );
     }
 
+    /// The pass as [`super::stepped_hull::Order`] draws it.
+    pub(super) fn side(&self) -> super::stepped_hull::Side<'_> {
+        super::stepped_hull::Side {
+            model: &self.model,
+            built: &self.built,
+            uniforms: &self.bind_group,
+        }
+    }
+
     /// The pass's draws, into the pass that has just drawn the hull (the depth test is against
     /// the hull's own).
     pub(super) fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {

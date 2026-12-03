@@ -482,6 +482,7 @@ impl Scene {
             unwritten: _,
             foliage: _,
             foliage_later: _,
+            stepped: _,
             uniform_layout: _,
             anim_layout: _,
         } = mesh_render::build(

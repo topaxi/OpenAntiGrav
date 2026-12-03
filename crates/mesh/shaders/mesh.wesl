@@ -24,6 +24,10 @@ import oag_shaders::target::{target_out};
 
 @vertex
 fn vs_main(in: VertexInput) -> VertexOutput {
+    return vertex(in);
+}
+
+fn vertex(in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
     // The `Anim Transform` above this vertex, if any. Slot 0 is the identity,
     // so static geometry passes through unchanged. Applied *before* the model
@@ -169,6 +173,10 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    return opaque_out(in);
+}
+
+fn opaque_out(in: VertexOutput) -> vec4<f32> {
     let lit = lit_texel(in);
     let shaded = lit.colour;
     // This pipeline is opaque (`blend: None`), so the alpha channel is never
@@ -188,6 +196,10 @@ const FOLIAGE_DEPTH_ALPHA: f32 = 0.5;
 // point actually blend rather than replace.
 @fragment
 fn fs_main_blend(in: VertexOutput) -> @location(0) vec4<f32> {
+    return blend_out(in);
+}
+
+fn blend_out(in: VertexOutput) -> vec4<f32> {
     let lit = lit_texel(in);
     let shaded = lit.colour;
     let shade_out = shadowed(shaded.rgb, lit.sun, in.world);
@@ -243,6 +255,10 @@ fn fs_blend_cutout_depth(in: VertexOutput) -> @location(0) vec4<f32> {
 // track data.
 @fragment
 fn fs_main_alpha_test(in: VertexOutput) -> @location(0) vec4<f32> {
+    return alpha_test_out(in);
+}
+
+fn alpha_test_out(in: VertexOutput) -> vec4<f32> {
     let lit = lit_texel(in);
     let shaded = lit.colour;
     if shaded.a <= alpha_test_ref {
@@ -321,4 +337,57 @@ fn fs_depth_only() -> @location(0) vec4<f32> {
 @fragment
 fn fs_depth_only_velocity() -> MrtOutput {
     return MrtOutput(vec4<f32>(0.0), vec2<f32>(0.0));
+}
+
+// The original's coarse depth, for the craft a selection screen draws where its glints are
+// reproduced (`mesh_render::stepped`; `docs/ui/selection-screens.md`, "Where the glints come
+// from"). The GE's screen depth is `scale * z_ndc + centre` (an OpenGL `z_ndc` in -1..1, from this
+// renderer's 0..1) truncated to an integer at each vertex, interpolated across the triangle and
+// truncated again per fragment, so every batch on one step compares equal. A negative
+// `depth_step_scale`, as the PSP's, puts the near plane on the larger step.
+override depth_step_scale: f32 = -240.0;
+override depth_step_centre: f32 = 65241.0;
+
+// A step's distance below the next integer still taken as that integer: the interpolation of
+// three equal integer steps comes back a rounding error short of it.
+const STEP_SLACK: f32 = 1.0 / 256.0;
+
+fn step_of(z: f32) -> f32 {
+    return depth_step_scale * (2.0 * z - 1.0) + depth_step_centre;
+}
+
+// `vs_main` with the vertex's depth moved onto its integer step.
+@vertex
+fn vs_main_stepped(in: VertexInput) -> VertexOutput {
+    var out = vertex(in);
+    let step = floor(step_of(out.clip.z / out.clip.w) + STEP_SLACK);
+    let z = ((step - depth_step_centre) / depth_step_scale + 1.0) * 0.5;
+    out.clip.z = z * out.clip.w;
+    return out;
+}
+
+struct SteppedOutput {
+    @location(0) colour: vec4<f32>,
+    @builtin(frag_depth) depth: f32,
+}
+
+// The fragment's step, written back in an order-keeping 0..1 form.
+fn stepped_depth(z: f32) -> f32 {
+    let step = floor(step_of(z) + STEP_SLACK);
+    return (65535.0 - step) / 65536.0;
+}
+
+@fragment
+fn fs_main_stepped(in: VertexOutput) -> SteppedOutput {
+    return SteppedOutput(opaque_out(in), stepped_depth(in.clip.z));
+}
+
+@fragment
+fn fs_main_alpha_test_stepped(in: VertexOutput) -> SteppedOutput {
+    return SteppedOutput(alpha_test_out(in), stepped_depth(in.clip.z));
+}
+
+@fragment
+fn fs_main_blend_stepped(in: VertexOutput) -> SteppedOutput {
+    return SteppedOutput(blend_out(in), stepped_depth(in.clip.z));
 }
