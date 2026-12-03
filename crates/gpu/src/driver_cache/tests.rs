@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use super::*;
 
 const KEY: u64 = 0x1234;
@@ -101,6 +103,11 @@ fn only_file(directory: &Path) -> PathBuf {
     files.remove(0)
 }
 
+/// Waits for the load and save threads, as the process does before it exits.
+fn settle() {
+    assert!(gpu_workers::finish_within(Duration::from_secs(60)));
+}
+
 /// Installs, compiles and drops, which saves.
 fn launch(
     device: &wgpu::Device,
@@ -111,10 +118,70 @@ fn launch(
     let installed = install(device, info, shaders, directory).expect("a cache");
     assert!(handle(device).is_some());
     compile(device);
-    let loaded = installed.loaded;
+    let loaded = installed.loaded().expect("a cache");
     drop(installed);
     assert!(handle(device).is_none(), "a dropped cache is forgotten");
+    settle();
     loaded
+}
+
+/// The load is on another thread, so the first pipeline can be asked for before it ends. With no
+/// file it still gets a cache, and with one it gets the file's.
+#[test]
+fn a_pipeline_asked_for_before_the_load_ends_waits_for_it() {
+    let Some((device, info)) = device(true) else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir("pipeline-cache-early");
+    let directory = scratch.path().join("pipelines");
+    LOAD_DELAY.set(Duration::from_millis(300));
+    for expected in [false, true] {
+        let start = Instant::now();
+        let installed = install(&device, &info, 1, &directory).expect("a cache");
+        assert!(
+            start.elapsed() < Duration::from_millis(300),
+            "install returns before the load"
+        );
+        assert!(handle(&device).is_some(), "the first pipeline has a cache");
+        compile(&device);
+        assert_eq!(
+            matches!(installed.loaded(), Some(Loaded::Bytes(_))),
+            expected
+        );
+        drop(installed);
+        settle();
+    }
+}
+
+#[test]
+fn dropping_the_cache_does_not_wait_for_the_write() {
+    let Some((device, info)) = device(true) else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir("pipeline-cache-drop");
+    let directory = scratch.path().join("pipelines");
+    let installed = install(&device, &info, 1, &directory).expect("a cache");
+    compile(&device);
+    SAVE_DELAY.set(Duration::ZERO);
+    assert!(installed.loaded().is_some());
+    drop(installed);
+    settle();
+    std::fs::remove_file(only_file(&directory)).expect("removing it");
+
+    let installed = install(&device, &info, 1, &directory).expect("a cache");
+    compile(&device);
+    assert!(installed.loaded().is_some());
+    SAVE_DELAY.set(Duration::from_millis(300));
+    drop(installed);
+    assert_eq!(
+        std::fs::read_dir(&directory)
+            .expect("the directory")
+            .count(),
+        0,
+        "the drop returned before the write"
+    );
+    settle();
+    only_file(&directory);
 }
 
 #[test]
