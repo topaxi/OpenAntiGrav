@@ -1856,6 +1856,17 @@ in `f12`). Every frame row also carries `clock`, `g_ingame->0x40`, the one anima
 0x1ac=5` arms the Mine's round counter, `--camera` records the camera node's eye.
 The matching `oag-game` side is `verification/scenarios/weapon-after-go.inputs`.
 
+**Fire with `--press` when the shot's own motion is what is compared.** The default ORs the fire
+bit into the record, which skips `Ship_FireHeldWeapon` and `Weapon_RequestFire`, and the latter
+stores the vector at `record+0x10` that some launches read. The Missile then leaves at 202.7 km/h
+instead of 586.85 and reaches its wall some 25 updates late
+([missile.md](../ghidra/functions/psp-pulse-usa/missile.md#a-real-press-the-launch-and-the-first-wall)).
+The Mine's and the Shuriken's pages read the same offset, so check them the same way before
+trusting a hand-set bit there. `--press` writes the held id (`+0x1bc`) and presses `square`;
+frames then count from the stop that pressed, with the launch a frame or two later. `--probe
+missile` logs the missile at each `Missile_Update`, `--probe missile_fire` the vector and pose at
+`Weapon_FireMissile`.
+
 Four things it learned the slow way:
 
 - **The race manager's player slot is the ship entity, not the craft.**
