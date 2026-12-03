@@ -85,8 +85,7 @@ impl PureChainStage {
     }
 
     /// Rebuilds the screen from `records`, on the same screen when `same` and
-    /// as a fresh one (cursor at the top, or on the class being played) when
-    /// not.
+    /// as a fresh one (cursor at the top) when not.
     pub(crate) fn refresh(&mut self, records: &Store, same: bool) {
         let view = pure_chain::present(&self.chain, &self.strings, self.title, records);
         self.art_for = None;
@@ -95,14 +94,8 @@ impl PureChainStage {
             self.follow_art();
             return;
         }
-        let mut choice = Choice::new(view.title, view.context, view.pitch, view.rows)
+        self.choice = Choice::new(view.title, view.context, view.pitch, view.rows)
             .with_strip(view.rows_height);
-        if self.chain.at() == Step::Class
-            && let Some(tag) = self.chain.class_tag()
-        {
-            choice.select_tag(tag);
-        }
-        self.choice = choice;
         self.follow_art();
     }
 

@@ -121,8 +121,8 @@ pub struct Chain {
 }
 
 impl Chain {
-    /// A chain on `Single Player`, with `class` as the class it will offer
-    /// first.
+    /// A chain on `Single Player`, with `class` as the class its gates are read
+    /// against until one is chosen.
     #[must_use]
     pub fn new(campaign: PureCampaign, flow: Flow, class: PureClass) -> Self {
         Self {
@@ -152,15 +152,6 @@ impl Chain {
     #[must_use]
     pub fn class(&self) -> PureClass {
         self.class
-    }
-
-    /// The row tag of the class last chosen, on `Class Selection`.
-    #[must_use]
-    pub fn class_tag(&self) -> Option<usize> {
-        self.flow
-            .classes
-            .iter()
-            .position(|name| name == self.class.title())
     }
 
     /// The campaign data behind the rows.
@@ -504,9 +495,8 @@ impl Chain {
         }
     }
 
-    /// Puts the chain on the screen that picked `event` (a race ended, or the
-    /// team screen was backed out of), with the cursor to be put on it by the
-    /// caller.
+    /// Puts the chain on the screen that picked `event` (the team screen was
+    /// backed out of), with the screens before it behind.
     pub fn return_to(&mut self, event: &Event) {
         let kind = match event.kind {
             EventKind::Tournament => Step::Tournament,

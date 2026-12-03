@@ -1,7 +1,7 @@
 ---
 status: re-first
-titles: [pulse, pure]
-updated: 2026-11-24
+titles: [pulse, 2048]
+updated: 2026-12-03
 summary: "Pulse's campaign cursor rules are measured (race, leave, reboot, Grid Selection); only Head2Head QUIT, other modes and a few cursor cases are unread"
 ---
 
@@ -20,7 +20,8 @@ reboot, where `[[campaign_cursor]]` persisting is the maintainer's ask and stays
   glyph, not the `Locked` byte), a slot the new grid lacks, and HD/Fury's cursor (chosen from Pulse's law). The
   `PI_Grid` `Locked` byte (`+0xa0`) read 1 after a reboot while `grid1` still opened: the grid's real unlock test is
   untraced.
-- Pure's and 2048's reboot behaviour is unread; theirs is ours, not measured.
+- 2048's reboot behaviour is unread; its map cursor persisting is ours, not measured. (Pure is read: it keeps
+  nothing, and ours matches, `docs/formats/pure-campaign.md`, "The cursor".)
 
 ## Next Steps
 

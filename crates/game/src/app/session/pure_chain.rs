@@ -42,7 +42,6 @@ impl Session {
                 return;
             }
         };
-        let class = PureClass::ALL[self.pure_chain_class.min(PureClass::ALL.len() - 1)];
         let art = Player::new(
             archives,
             shell.sprites.clone(),
@@ -58,7 +57,9 @@ impl Session {
             Fills::of(&campaign, title.name, self.records.rows()),
         );
         let open = PureChainStage::new(
-            Chain::new(campaign, flow, class),
+            // Every opening is the first screen on its first row, as the original's is
+            // (`docs/formats/pure-campaign.md`, "The cursor").
+            Chain::new(campaign, flow, PureClass::ALL[0]),
             strings,
             title,
             &self.records,
@@ -77,14 +78,6 @@ impl Session {
                     .map(|entry| (track.name.clone(), entry))
             })
             .collect();
-        let mut open = open;
-        // A relaunch reopens on the event last raced, as a session that raced it does.
-        if let Some(name) = self
-            .campaign_title()
-            .and_then(|title| self.records.campaign_cursor(&title).grid)
-        {
-            put_on_event(&mut open, &name, &self.records);
-        }
         self.push_screen(Screen::PureChain(open));
     }
 
@@ -107,13 +100,17 @@ impl Session {
         .unwrap_or_default()
     }
 
-    /// Opens the chain again on the screen that picked the event named `name`,
-    /// with the cursor on it: the race it was launched from has ended or been
-    /// left.
+    /// Opens the chain on the screen that picked the event named `name`, with the
+    /// screens before it behind: `Team Selection`'s Back. The cursor rests on the
+    /// first row (`docs/formats/pure-campaign.md`, "The cursor").
     pub(crate) fn reopen_pure_chain(&mut self, name: &str) {
         self.open_campaign();
-        if let Some(Screen::PureChain(open)) = self.stack.screen_mut() {
-            put_on_event(open, name, &self.records);
+        let Some(Screen::PureChain(open)) = self.stack.screen_mut() else {
+            return;
+        };
+        if let Some(event) = open.chain().campaign().event_named(name) {
+            open.chain_mut().return_to(&event);
+            open.refresh(&self.records, false);
         }
     }
 
@@ -144,7 +141,6 @@ impl Session {
         match event {
             Event::Moved => self.play_navs(Some(Nav::Moved(None))),
             Event::Back => {
-                self.pure_chain_class = class_index(open.chain().class());
                 if open.chain_mut().back() {
                     open.refresh(&self.records, false);
                 } else {
@@ -160,7 +156,6 @@ impl Session {
                     title,
                     &self.records,
                 );
-                self.pure_chain_class = class_index(open.chain().class());
                 match chosen {
                     Chosen::Refused => self.play_navs(Some(Nav::Decline)),
                     Chosen::Advanced => {
@@ -169,31 +164,10 @@ impl Session {
                     }
                     Chosen::Start(event) => {
                         self.play_navs(Some(Nav::Accept));
-                        self.keep_event_cursor(&event.name);
                         self.launch_campaign_cell(event.cell, None);
                     }
                 }
             }
         }
     }
-}
-
-/// Puts `open` on the screen that picked the event named `name`, with the cursor on it; an
-/// event the disc no longer lists leaves the chain where it is.
-fn put_on_event(open: &mut PureChainStage, name: &str, records: &crate::records::Store) {
-    let Some(event) = open.chain().campaign().event_named(name) else {
-        return;
-    };
-    open.chain_mut().return_to(&event);
-    open.refresh(records, false);
-    if let Some(tag) = open.chain().tag_of(&event) {
-        open.choice_mut().select_tag(tag);
-    }
-}
-
-fn class_index(class: PureClass) -> usize {
-    PureClass::ALL
-        .iter()
-        .position(|c| *c == class)
-        .unwrap_or_default()
 }

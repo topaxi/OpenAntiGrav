@@ -56,10 +56,12 @@ impl MenuStage {
             frozen_race,
         );
         layers.body.extend(art);
+        // `Confirm` and `Back` on every chain screen, as the original draws them, though the chain
+        // stands over the root page (`docs/formats/pure-campaign.md`, "The cursor").
         let footer = self
             .ticker
             .is_some()
-            .then(|| self.footer_overlay(Vec::new(), ticker_tips));
+            .then(|| self.masked_footer_overlay(Vec::new(), ticker_tips, Some(0b11)));
         let (mut list, ticker_clip) = footer::append(layers.flatten(), footer);
         if let Some(row) = open.choice().selected_row()
             && !frozen_race
