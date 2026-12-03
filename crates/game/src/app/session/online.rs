@@ -479,15 +479,14 @@ impl Session {
         max_players: u8,
     ) -> Option<RoomSettings> {
         let shell = self.shell.as_ref()?;
+        // The RACE page's RULES and TARGET picks, which the launch path put on `options`.
+        let (eliminator_rules, eliminator_score_target) = oag_net::race::eliminator_picks(options);
         Some(RoomSettings {
             title: shell.title.name.to_string(),
             track: options.track.clone().unwrap_or_default(),
             class: options.class.clone(),
-            // A stored Head to Head (two people) is a Single Race here.
-            mode: match options.mode {
-                oag_race::Mode::Head2Head => oag_race::Mode::SingleRace.name().to_string(),
-                other => other.name().to_string(),
-            },
+            // A stored Head to Head or Detonator is a Single Race here.
+            mode: oag_net::race::network_mode(options.mode).name().to_string(),
             max_players,
             opponents: options.opponents,
             laps: options
@@ -505,6 +504,8 @@ impl Session {
             } else {
                 0
             },
+            eliminator_rules,
+            eliminator_score_target,
         })
     }
 

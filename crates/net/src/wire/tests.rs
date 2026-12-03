@@ -31,6 +31,8 @@ fn params() -> RaceParams {
         no_barrel_rolls: true,
         assists: vec![0, 2],
         zone_target: 30,
+        eliminator_rules: String::new(),
+        eliminator_score_target: 0,
     }
 }
 
@@ -86,6 +88,64 @@ fn every_control_message_round_trips() {
     for message in messages {
         assert_eq!(Control::decode(&message.encode()), Ok(message.clone()));
     }
+}
+
+#[test]
+fn a_fury_race_message_reaches_the_clients_options_with_its_target() {
+    use oag_title::eliminator::RuleSet;
+    let heard = |mode: &str| {
+        let sent = Control::Welcome {
+            seat: 1,
+            params: RaceParams {
+                mode: mode.into(),
+                eliminator_rules: "fury".into(),
+                eliminator_score_target: 400,
+                ..params()
+            },
+            fingerprint: 7,
+        };
+        let Ok(Control::Welcome { params, .. }) = Control::decode(&sent.encode()) else {
+            panic!("not a welcome");
+        };
+        assert_eq!(
+            Control::Welcome {
+                seat: 1,
+                params: params.clone(),
+                fingerprint: 7
+            },
+            sent
+        );
+        crate::race::options(&params, "x").expect("options")
+    };
+    let options = heard("eliminator");
+    assert_eq!(options.eliminator_rules, RuleSet::Fury);
+    assert_eq!(options.eliminator_score_target, Some(400));
+    // Only an Eliminator reads them.
+    let options = heard("single_race");
+    assert_eq!(options.eliminator_rules, RuleSet::Native);
+    assert_eq!(options.eliminator_score_target, None);
+    // What a lobby or LAN host says of its own options is what the other end reads back.
+    let picked = oag_raceplay::Options {
+        mode: oag_race::Mode::Eliminator,
+        eliminator_rules: RuleSet::Fury,
+        eliminator_score_target: Some(520),
+        ..oag_raceplay::Options::default()
+    };
+    assert_eq!(crate::race::eliminator_picks(&picked), ("fury".into(), 520));
+    for mode in [oag_race::Mode::SingleRace, oag_race::Mode::Zone] {
+        let other = oag_raceplay::Options {
+            mode,
+            ..picked.clone()
+        };
+        assert_eq!(crate::race::eliminator_picks(&other), (String::new(), 0));
+    }
+    // A rule set this build does not know is refused by name, like an unknown mode.
+    let unknown = RaceParams {
+        eliminator_rules: "pro".into(),
+        ..params()
+    };
+    let error = crate::race::options(&unknown, "x").expect_err("unknown rules");
+    assert!(error.to_string().contains("\"pro\""), "{error}");
 }
 
 #[test]

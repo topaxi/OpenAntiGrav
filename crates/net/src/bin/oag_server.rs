@@ -105,6 +105,12 @@ struct Cli {
     /// A Zone race ends at this zone; 0 is the original's Zone, which never ends but on destruction.
     #[arg(long, default_value_t = 0)]
     zone_target: u8,
+    /// The Eliminator rule set (`native`, or `fury` on a title that offers it).
+    #[arg(long, default_value = "native")]
+    eliminator_rules: String,
+    /// The score a FURY Eliminator ends on; 0 is the rules' own minimum.
+    #[arg(long, default_value_t = 0)]
+    score_target: u16,
     /// Each person's Pilot Assist level in seat order (`off`, `normal`, `extreme`); a seat
     /// left out flies without it.
     #[arg(long, value_delimiter = ',')]
@@ -167,6 +173,8 @@ fn main() -> Result<()> {
             })
             .collect::<anyhow::Result<_>>()?,
         zone_target: cli.zone_target,
+        eliminator_rules: cli.eliminator_rules.clone(),
+        eliminator_score_target: cli.score_target,
     };
     let (race, title) = oag_net::race::load(&params, &source)?;
     params.title = title.to_string();

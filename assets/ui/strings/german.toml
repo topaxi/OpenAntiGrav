@@ -84,7 +84,6 @@ OAG_ONLINE_HOST_CHECKING = { text = "PRÜFE, OB DIE LOBBY DIESEN RECHNER ERREICH
 OAG_MP_LAN_SUBTITLE = { text = "Ein Rennen im Netzwerk ausrichten oder beitreten", human = false }
 OAG_LAN_HOST = { text = "SPIEL AUSRICHTEN", human = false }
 OAG_LAN_HOST_SUBTITLE = { text = "Das Rennen wählen und auf die anderen warten", human = false }
-OAG_LAN_MODE_ONLY = { text = "Ein Netzwerkrennen ist ein Einzelrennen", human = false }
 OAG_LAN_JOIN = { text = "SPIEL BEITRETEN", human = false }
 OAG_LAN_JOIN_SUBTITLE = { text = "Ein Spiel im Netzwerk finden", human = false }
 OAG_LAN_LOBBY_TITLE = { text = "LAN-LOBBY", human = false }
