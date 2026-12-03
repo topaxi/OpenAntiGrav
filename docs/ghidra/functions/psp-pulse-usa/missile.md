@@ -675,7 +675,8 @@ burst frame is unread.
 
 **Cross-title:** Pure's `Missile_Update` turns its basis by `0x3f85f92d` (1.0467 rad) under the
 same kind of guard ([weapon-effects.md](../psp-pure-usa/weapon-effects.md), 70, static): applies,
-wired by the same code, not paired. HD, 2048 and Omega: unread, inherited.
+wired by the same code, not paired. HD (from Pulse PSP), 2048 and Omega (from HD): spawn matrices unread; the same
+code leans their bursts, **inherited and unpaired**.
 
 ## The lock-on sight, and the lock flag's writer
 
