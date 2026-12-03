@@ -42,6 +42,8 @@ def main():
     ap.add_argument("--oag-game", default=str(HERE.parent / "target/debug/oag-game"))
     ap.add_argument("--mode", default="time_trial")
     ap.add_argument("--nodamage", action="store_true", help="throw the no-damage spark (the original's call with the damaged flag clear)")
+    ap.add_argument("--weapon", help="instead of a spark: give this weapon (`--give`) and press circle at tick 4, the craft held on the pose of frame `--contact` "
+                    "(`psp-pure-weapon-fire.py`'s poses.jsonl); frame k is shot at tick 4 + 2 * (k - 2), the original's 30 Hz updates in ours' ticks")
     ap.add_argument("--control", action="store_true", help="throw no spark: the same posed scene, for the metric's control")
     ap.add_argument("--extra", nargs="*", default=[])
     args = ap.parse_args()
@@ -57,7 +59,7 @@ def main():
     track = "Data\\Environments\\%s\\track.vex" % args.track
     env = {**os.environ, **ce.ours_env(profile_dir)}
     for k in (int(v) for v in args.ks.split(",")):
-        r = rows[args.contact + max(k - LAG_UPDATES, 1)]
+        r = rows[args.contact] if args.weapon else rows[args.contact + max(k - LAG_UPDATES, 1)]
         age = max(k - LAG_UPDATES - 1, 0) * UPDATE_SECONDS
         csv = args.out / ("pose-f%d.csv" % k)
         values = {"tick": 0, "dt": 1 / 60, "pos_x": r["pos"][0], "pos_y": r["pos"][1], "pos_z": r["pos"][2],
@@ -69,9 +71,15 @@ def main():
         field = args.out / ("field-f%d.csv" % k)
         ce.write_field_csv(field, [{"player": True, "slot": 0, "team": args.team, "left": r["right"],
                                     "up": r["up"], "fwd": r["fwd"], "pos": r["pos"], "vel": r["vel"]}], with_player=True)
+        if args.weapon:
+            script = args.out / "press.inputs"
+            script.write_text("4 none\n1 circle\n600 none\n")
+            posed = ["--ticks", str(4 + 2 * max(k - LAG_UPDATES, 0)), "--give", args.weapon, "--input-script", str(script)]
+        else:
+            posed = ["--ticks", "0", "--field-from", field, "--field-warmup",
+                     *([] if args.control else ["--pose-spark", "0:%d:%.4f:%.3f%s" % (args.node, age, args.severity, ":nodamage" if args.nodamage else "")])]
         cmd = [args.oag_game, image, "--race", "--track", track, "--pose-from", csv, "--pose-tick", "0", "--no-camera", "--pose-hold",
-               "--camera-fov", "60", "--camera-view", "close", "--ticks", "0", "--field-from", field, "--field-warmup",
-               *([] if args.control else ["--pose-spark", "0:%d:%.4f:%.3f%s" % (args.node, age, args.severity, ":nodamage" if args.nodamage else "")]),
+               "--camera-fov", "60", "--camera-view", "close", *posed,
                *ce.ours_flags(plat), "--mode", args.mode, "--class", args.klass, "--team", args.team, *args.extra,
                "--screenshot", args.out / ("%s-f%d.png" % ("control" if args.control else "ours", k))]
         print("+", " ".join(str(c) for c in cmd), file=sys.stderr)
