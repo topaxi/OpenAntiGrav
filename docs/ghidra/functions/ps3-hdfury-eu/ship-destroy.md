@@ -12,7 +12,7 @@ TOC-relative load resolved against the function's own TOC (`0x008ad4d8` for ever
 function on this page, `scripts/ps3-toc.py toc`), the jump tables decoded by hand
 because Ghidra ends `Ship_SetState` at its `bctr` (`0x000e1ee8`) and decompiles
 none of the cases. The function really ends at `0x000e2ec4` (the next OPD function
-starts at `0x000e2ec8`). Live check: not run, see "Measured on RPCS3: not run".
+starts at `0x000e2ec8`). Live check: partly run, see "Measured on RPCS3: not run".
 
 **Question.** HD draws no wreck: `Looks::hull_wreck` is unread. What does a
 destroyed HD craft draw, which effects fire where and when, what the camera, HUD
@@ -513,6 +513,11 @@ RPCS3 aborts the load in `ppu_load_prx` (`Verification failed (object: 0x0)`,
 with no screen ever recognised (`screen: ?`). Whether 0.0.42 boots the game at all
 there, or only prints none of the lines the screen tracker reads, was not
 looked at. Everything above is static, cross-checked against the 2048 and Omega twins.
+
+**Partly run, 2026-12-03** (RPCS3 0.0.44-20683): on two films of a rival struck by a Missile with its
+shield written to 10, `ship+0x5fa4` reads 4 and then 5 about 0.31 s later (row 9's 0.3 s, confidence
+90 for the state sequence; the timers and the model and collider swaps below were not polled). The
+effects' picture is in `docs/formats/pob.md`, "The wreck against the original".
 
 **The read recipe**, for a build that boots: attach to a `serve` in a Racebox race
 with weapons on, write each opponent's shield (`ship+0x5fa0`, `ship+0x628c == 2`,

@@ -1767,7 +1767,7 @@ magic. The sweep is a no-op without `OAG_SWEEP`.
 
 | Source | Effects | Refused by name | With class 6 or 7 | Still on the white profile | Wired and white | Unwired and white | White emitters |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| HD/Fury | 84 | 1 | 69 | 48 | 19 | 29 | 85 |
+| HD/Fury | 84 | 1 | 69 | 43 | 13 | 30 | 75 |
 | 2048 | 100 | 2 | 51 | 43 | 11 | 32 | 70 |
 | Omega (`particles` and `particles2048`, 97 and 112 distinct) | 209 | 4 | 115 | 91 | 25 | 66 | 161 |
 | Pure (EU and USA, identical) | 37 | 0 | 13 | 8 | 4 | 4 | 10 |
@@ -1816,9 +1816,9 @@ frequency of the trigger. `c6`/`c7` are the streak emitters still white.
 | 9 | 2 | `WO_ROCKET_EXPLO` | `CraftBlast` | inherited from Pulse | c6 3 | a Rocket on a craft; **decided procedural**, paired (`rocket-craft-blast.md`) |
 | 10 | 2 | `WO_CANNON_SPARKS`, `WO_MISSILE_BOUNCE`, `WO_MISSILE_HEAD`, `WO_QUAKE`, `WO_BOMB_SMOKERING`, `WO_SHURIKEN_BOUNCE`, `WO_SHURIKEN_EXPIRE`, `WO_REPULSER`, `WO_LEACHBEAM_CHARGING`, `WO_LEACHBEAM_ABSORB`, `WO_LEACHBEAM_ENERGY` | their weapon triggers | inherited from Pulse | c6 1 to 2 each | a weapon in flight or detonating; `WO_QUAKE` and `WO_MISSILE_HEAD` **wired** 2026-12-03, the others not (`particle-fill.md`, "The weapon effects' streaks against the original"); the Bomb's smoke ring `sparks` are **decided procedural** ("The Bomb's and the Missile's explosions paired") |
 | 11 | 2 | `WO_PLASMA_CHARGING` | `PlasmaCharging` | measured | **wired** 2026-12-03 | `sparks`, the one class 7 emitter, is the capped bar with caps of `aspect` (4) x size (`ps3-hdfury-eu/engine-trail.md`, "The law") |
-| 12 | 3 | `WO_SHIP_EXPLOSION` | `WreckExplosion` | measured | c6 3 | a craft destroyed |
-| 13 | 3 | `WO_SHIP_DEATH_DAMAGE_PLUME` | `WreckPlume` | measured | c6 2 (`sparks`, `WO_ROCKET_FIRE`) | the plume of a destroyed craft |
-| 14 | 3 | `WO_DEBRIS_FIRE` | `DebrisFire` | measured | c6 1 (`WO_ROCKET_FIRE`), c7 1 (`sparks`) | the fire on the last two pieces of a wreck |
+| 12 | 3 | `WO_SHIP_EXPLOSION` | `WreckExplosion` | measured | **wired** 2026-12-03 | a craft destroyed ("The wreck against the original") |
+| 13 | 3 | `WO_SHIP_DEATH_DAMAGE_PLUME` | `WreckPlume` | measured | **wired** 2026-12-03 | the plume of a destroyed craft |
+| 14 | 3 | `WO_DEBRIS_FIRE` | `DebrisFire` | measured | **wired** 2026-12-03 (`sparks` the capped bar) | the fire on the last two pieces of a wreck |
 | 15 | 4 | 29 effects with no trigger | | | 1 to 6 each | nothing today: `WO_ENGINE_FLARE`, `WO_ENGINE_JETFLARE`, `WO_DAMAGE_ELECTRIC` (Zone), `WO_DAMAGE_PLUME`, `WO_PLAYER_DAMAGE_PLUME`, `WO_DEBRIS_SPARKS`, the LeachBeam's seven others, the three Zone sparks, `wo_ship_explosion_lightshafts`, `stesparkstest` (a second `WO_SHIP_COLL_SPARK_DAMAGE` file), `wo_quake_detonator_trails`, `WO_MAGSTRIP_LIGHTNING`, `WO_UNDERWATER_GODRAYS`, `WO_DustMotes`, `TEST_BOMBSPIKES` and the rest |
 
 The `SPRITES` doc comment (`crates/hd/src/effects.rs`) names the all-streak effects in no list; the
@@ -1933,7 +1933,7 @@ hull, the wall's contact sparks (the first dashes seen near a left wall were the
 blobs; 30 (CRITICAL and MODERATE) adds the same smoke and, at the nozzle, **a white blown-out block
 with horizontal bands**, which is `WO_DAMAGE_CRITICAL`'s one class 6 emitter on the procedural
 profile (confidence 75 that this is the white the maintainer means; which dash of the wreck effects is
-white was not isolated, and the wreck frames show orange fireballs, not white lines).
+white is answered in "The wreck against the original").
 
 It is a **`FAR_BARS`** matter for the class 6 emitters, **`CAPPED_BARS`** for the debris fire's class 7
 `sparks`; `WO_DAMAGE_CRITICAL` also needs a `SPRITES` entry (a far bar of an effect outside it reads
@@ -1943,6 +1943,71 @@ the hit, `scripts/rpcs3-hd-missile-film.py --back 3`, the hulls held a width apa
 attempt could not frame CRITICAL, `particle-triggers.md`), paired against ours with
 `scripts/hd-hit-posed-pair.py --shield-percent 30`; and the existing rival-wreck capture for the
 plume and the debris fire (`ship-destroy.md`). Wired in part, below.
+
+#### The wreck against the original, 2026-12-03 (`hd-wreck-fx`)
+
+**Which wreck dash was white, ours.** `--race --opponents --force-wreck 40:7` on Talon's Junction,
+1280x720, with each effect listed alone against none listed: at tick 54 (14 ticks after the blast)
+the white needles are `WO_SHIP_EXPLOSION`'s; the white glowing blob on the wreck from tick 70 on is
+`WO_SHIP_DEATH_DAMAGE_PLUME`'s `WO_ROCKET_FIRE`; the white dot on a flying piece is `WO_DEBRIS_FIRE`.
+
+**The original.** RPCS3 0.0.44-20683, the weapons-on Talon's Junction grid state, the player's
+Missile into the rival 14 units ahead with its shield written to 10 on the frame of the press
+(`scripts/rpcs3-hd-particle-ring.py --state 1 --back 14 --rival-shield 10 --follow-wreck`). Two
+films (`wreck1`, `wreck2`) and one control with the rival's shield at 100 (`ctl1`), all kept under
+`data/reference/hd-capture/wreck/`. The rival's state word reads 4 (the blast) at 0.285 s and 0.282 s
+after the press and 5 (the wreck) 0.305 and 0.317 s later, which is `ship-destroy.md` row 9's 0.3 s,
+read live for the first time. The screen whites out for about 0.25 s; the control whites out too, so
+that is the Missile's. After it the original shows thin pale-yellow needles, a fireball with orange
+streaks, and black smoke with a small orange flame: no white block.
+
+**Attribution.** The control binds neither explosion streak sprite and no
+`fireball_1024x512_yellow`, so all three are the wreck's. The explosion's `SPARKS`, the plume's
+`sparks` and the debris fire's `sparks` share `spark_mblurred`: the explosion's are the only new ones
+in the first 0.3 s, and afterwards the plume's and debris' are told apart by place (view-space
+clusters on the `fireball` quads) and colour.
+
+**Geometry**, per frame against `streak_quads` at the same age since the effect started (ticks
+matched on `FIRE_TRAILS_ONEQUAD`'s colour walk: ticks 4, 6, 8 and 10, within 10 counts a channel). Long and short
+sides in view units; ours is `streak_quads` with the listed bar. The original's numbers below are
+`wreck1`'s; `wreck2` reads `FIRESPIKES` long 11.4, 18.3, 37.3 (0.47x ours at tick 8), 112 and
+`FIRE_TRAILS_ONEQUAD` 13.0, 17.3, 24.0, 54.5.
+
+| Emitter | Original | Ours | Result |
+| --- | --- | --- | --- |
+| explosion `SPARKS`, ticks 4, 6, 8, 10 (shipped 256 pool) | long 1.40, 1.74, 1.81, 1.69; ratio 1.00, 2.08, 2.30, 2.83; quads 28, 70, 93, 117 | long 1.86, 1.86, 1.81, 1.77; ratio 2.26, 2.59, 2.63, 2.78; quads 63, 84, 92, 97 | within 0.5x..2x but tick 4: ratio 2.3x and quads 2.2x (`wreck2`: 1.3x and 3.1x) |
+| explosion `FIRESPIKES` (pool raised to 2048) | short 6.72; long 12.0, 17.6, 30.2, 99.9; quads 20, 28, 19, 11 | short 6.72; long 10.0, 14.0, 17.4, 19.4; quads 40, 36, 26, 19 | 3 of 4 frames; tick 10 is 0.19x long |
+| explosion `FIRE_TRAILS_ONEQUAD` (pool raised) | short 8.40; long 17.8, 17.3, 26.0, 59.0 | short 8.40; long 14.3, 19.4, 23.3, 26.4 | 3 of 4 frames; tick 10 is 0.45x |
+| plume `WO_ROCKET_FIRE` | long 1.0 to 2.2, short 0.66 to 1.5 (max 2.2), ratio 1.2 to 1.75, about 35 quads | long 1.5 to 1.9, short 1.2 to 1.5 (max 2.0), ratio 1.17 to 1.36, about 27 | within |
+| plume `sparks` | long 0.9 to 4.5, short 0.2 to 0.56, long over short 2.5 and up, single quads | long 0.45 to 0.6, ratio 1.0 to 2.0 (the sweep's emitter is at rest, the wreck moves) | **misses on length**, tiny; whether the wreck's speed accounts for it is not checked |
+| debris `WO_ROCKET_FIRE` | long 0.66 to 0.99, short 0.28 to 0.65 (max 0.75), 7 to 18 quads a piece | long 0.5 to 0.7, short 0.35 to 0.53 (max 0.71), about 8 | within |
+| debris `sparks` (class 7) | three quads a particle (`v` 1 to 0.5, 0.5, 0.5 to 0), long 0.10 to 0.20 | capped bar, three quads, long 0.07 to 0.19 | within |
+
+With the shipped 256-particle pool (`oag_fx::psys::MAX_PARTICLES`, which evicts the particle
+nearest death and which the explosion fills) ours thins the two fat emitters from tick 6 (`FIRESPIKES`
+16 quads against 28) and draws none at tick 10, where the original still has 11 and 3. The pool is
+open in the streak thread.
+
+**What the listing changes.** A far bar changes the fill and not the quad, so every geometry miss
+above is there with or without it: the listed picture is the same strips textured with the disc's
+sprite. The debris fire's `sparks` is the one emitter whose geometry changes: unlisted it is one
+procedural rectangle a particle, listed it is the capped bar's three quads, which is what the
+original's ring holds.
+
+**Wired** (confidence 80 for the plume's and the debris fire's fire, 75 for the explosion, 60 for
+the plume's `sparks` length): `WO_SHIP_EXPLOSION`, `WO_SHIP_DEATH_DAMAGE_PLUME` and `WO_DEBRIS_FIRE`
+in `far_bars`, and `WO_DEBRIS_FIRE` in `capped_bars`; all three were already in `sprites`. Ours after,
+same command: the white needles are thin yellow ones, the white blob on the wreck is an orange flame.
+The two sides are not a posed pair (ours' craft is at rest on the grid, the original's at 480 km/h),
+so the picture is judged by eye. HD's census moves from 46 to 43 white effects. The test is
+`the_wreck_effect_streaks_load_as_sprite_bars_where_the_title_lists_them`.
+
+**2048 and Omega: checked, not wired** (`streak_census`'s `LINEAGE` lines). Both ship the three
+files. 2048 differs: `FIRESPIKES`, `FIRE_TRAILS_ONEQUAD`, `trail`, `SHIP_DEBRIS` and `TRAIL_SMOKE`
+are HD only and its explosion `SPARKS` differs in texture, colour and size; the plume's `sparks`
+differs too; the debris fire differs in schedule only, but no trigger plays it there. Omega's two
+directories carry the same streak emitters with different schedules and sizes: applies, not wired
+(its `WreckExplosion` and `WreckPlume` triggers are wired).
 
 #### Against the original, 2026-12-03 (`damage-fire`)
 
