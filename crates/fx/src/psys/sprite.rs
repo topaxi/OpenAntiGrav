@@ -130,15 +130,11 @@ impl Sprite {
     fn from_container(container: oag_texture::decode::Container, blob: &[u8]) -> Option<Self> {
         let picture = oag_texture::decode::decode_as(container, blob).ok()?;
         let width = u16::try_from(picture.width).ok()?;
-        let rgba = if picture.bottom_up {
-            rows_reversed(&picture.rgba, usize::from(width).max(1) * 4)
-        } else {
-            picture.rgba
-        };
+        let height = u16::try_from(picture.height).ok()?;
         Some(Self {
             width,
-            height: u16::try_from(picture.height).ok()?,
-            rgba: rgba.into(),
+            height,
+            rgba: picture.into_top_down_rgba().into(),
             chain: None,
         })
     }
@@ -211,16 +207,6 @@ impl Sprite {
             chain: None,
         })
     }
-}
-
-/// `rgba`'s rows of `row` bytes in the opposite order, copied a row at a time.
-/// Bytes short of a whole row are the first ones, and are dropped.
-fn rows_reversed(rgba: &[u8], row: usize) -> Vec<u8> {
-    let mut reversed = Vec::with_capacity(rgba.len());
-    for line in rgba.rchunks_exact(row) {
-        reversed.extend_from_slice(line);
-    }
-    reversed
 }
 
 /// How an emitter's sprite divides into frames.

@@ -73,22 +73,11 @@ impl Image {
                 |e| e.to_string(),
             ));
         };
-        let rgba = if picture.bottom_up {
-            picture
-                .rgba
-                .chunks_exact(usize::from(width).max(1) * 4)
-                .rev()
-                .flatten()
-                .copied()
-                .collect()
-        } else {
-            picture.rgba
-        };
         Ok(Self {
             width,
             height,
             bits_per_pixel: picture.bits_per_pixel,
-            rgba,
+            rgba: picture.into_top_down_rgba(),
         })
     }
 
