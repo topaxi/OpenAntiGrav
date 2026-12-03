@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-03
-summary: "Open: worker count and +50 MB/worker on Deck and S21, +23 % duplicate driver work, inline post and attachment pipelines"
+summary: "Open: worker count and +55 MB/worker race-long on Deck, S21, +23 % duplicate driver work, inline post and attachment pipelines"
 ---
 
 # Load time was repeated work; what is left
@@ -56,14 +56,18 @@ nothing left in the profile is a loop it would pay for.
   cold `race-build` 5.8 to 1.8 s on Pulse, 9.6 to 2.9 s on HD Anulpha (-69/-70 %, six workers), warm 0.64 to
   0.22 s and 0.98 to 0.37 s, race pass GPU time and the frame's pixels unchanged.
 - **What the threads cost on a small machine, unmeasured**: the driver does +23 % instructions when it
-  compiles six at once (HD, 77.2 to 95.2 G) and the peak resident set grows about 50 MB per worker
-  (+260 to 325 MB at six). The Deck and the S21 get 4 workers (half their hardware threads). Measure
+  compiles six at once (HD, 77.2 to 95.2 G) and the resident set grows about 55 MB per worker
+  (+330 to 365 MB at six) **for the whole race**, not only the build: not the allocator's arenas, not free
+  heap (`load-time.md`, "Fourteenth round"). Find the holder: `heaptrack` or `valgrind --tool=massif`
+  (under the memory cap) on the cold census route with `OAG_PIPELINE_WORKERS=0` and `=6`. The Deck and the S21 get 4 workers (half their hardware threads). Measure
   on each: the census route with `OAG_PIPELINE_WORKERS=0,2,4` interleaved (`scripts/vk-census/run.sh`),
   stage sum and `maxrss` from the run's `time` file; lower the default if 2 beats 4 there.
 - **The duplicate driver work** is inferred from the instruction count (131 pipelines are 91 SPIR-V
   modules), not read in Mesa. If it is a shared stage compiled twice, compiling the first pipeline of each
   distinct fragment stage before its siblings would recover part of the +23 %. Measure:
   `perf stat -e instructions:u` of the cold census route, base against the change.
+- **`scene attachments` runs slower right after the workers** (Pulse 407 to 471 ms inline against 821 to
+  824 ms after six workers, load 50): probably the driver's cache writes; measure at a quiet load.
 - **Still inline**: the 38 to 48 pipelines of `oag-post`, `oag-fx` and `oag-render` per race (1 to 2 % of
   the driver time) and the `scene attachments` built after `Scene::new` (18 on Pulse, 0.25 s cold: the
   ghost and the mist). Moving `scene attachments` inside the scope is the next 0.25 s.
