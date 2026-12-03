@@ -130,16 +130,11 @@ impl Sprite {
     fn from_container(container: oag_texture::decode::Container, blob: &[u8]) -> Option<Self> {
         let picture = oag_texture::decode::decode_as(container, blob).ok()?;
         let width = u16::try_from(picture.width).ok()?;
-        let rgba = if picture.bottom_up {
-            let row = usize::from(width).max(1) * 4;
-            picture.rgba.rchunks_exact(row).flatten().copied().collect()
-        } else {
-            picture.rgba
-        };
+        let height = u16::try_from(picture.height).ok()?;
         Some(Self {
             width,
-            height: u16::try_from(picture.height).ok()?,
-            rgba: rgba.into(),
+            height,
+            rgba: picture.into_top_down_rgba().into(),
             chain: None,
         })
     }

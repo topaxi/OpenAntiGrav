@@ -20,7 +20,7 @@ pub fn draw_cutout_then_transparent<'a>(
     transparent: TransparentPipelines<'a>,
     bind: impl Fn(&DrawCall) -> &'a wgpu::BindGroup,
 ) {
-    let mut current: Option<&wgpu::RenderPipeline> = None;
+    let mut current: Option<&super::Pipeline> = None;
     for draw in &model.alpha_tested_draws {
         let pipeline = cutouts.select(draw);
         if !current.is_some_and(|set| std::ptr::eq(set, pipeline)) {
@@ -30,7 +30,7 @@ pub fn draw_cutout_then_transparent<'a>(
         pass.set_bind_group(1, bind(draw), &[]);
         cursor.draw(pass, &draw.range);
     }
-    let mut current: Option<&wgpu::RenderPipeline> = None;
+    let mut current: Option<&super::Pipeline> = None;
     for draw in &model.transparent_draws {
         let pipeline = transparent.select(draw);
         if !current.is_some_and(|set| std::ptr::eq(set, pipeline)) {

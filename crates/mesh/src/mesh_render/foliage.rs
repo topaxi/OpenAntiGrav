@@ -40,9 +40,9 @@ pub(super) struct Shared<'a> {
 pub struct Foliage {
     /// Depth only: the texels at or above half alpha, depth written, every
     /// colour target masked.
-    pub depth: [wgpu::RenderPipeline; 2],
+    pub depth: [super::Pipeline; 2],
     /// The alpha-over colour pass: `LessEqual` against [`Self::depth`], none written.
-    pub colour: [wgpu::RenderPipeline; 2],
+    pub colour: [super::Pipeline; 2],
 }
 
 impl Foliage {
@@ -191,45 +191,20 @@ pub(super) fn pipelines(shared: &Shared<'_>) -> Foliage {
             cull_mode: cull.then_some(wgpu::Face::Back),
             ..Default::default()
         };
-        pipeline_cache::cached_pipeline(
-            shared.shader,
-            "vs_main",
-            shared.vertex_buffers,
-            entry,
+        pipeline_cache::cached_pipeline(&pipeline_cache::Request {
+            device: shared.device,
+            layout: shared.layout,
+            label,
+            shader: shared.shader,
+            vertex_entry: "vs_main",
+            vertex_buffers: shared.vertex_buffers,
+            fragment_entry: entry,
             targets,
             primitive,
-            Some(depth.clone()),
-            shared.multisample,
-            shared.constants,
-            || {
-                shared
-                    .device
-                    .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                        label: Some(label),
-                        layout: Some(shared.layout),
-                        vertex: wgpu::VertexState {
-                            module: shared.shader,
-                            entry_point: Some("vs_main"),
-                            buffers: shared.vertex_buffers,
-                            compilation_options: Default::default(),
-                        },
-                        fragment: Some(wgpu::FragmentState {
-                            module: shared.shader,
-                            entry_point: Some(entry),
-                            targets,
-                            compilation_options: wgpu::PipelineCompilationOptions {
-                                constants: shared.constants,
-                                ..Default::default()
-                            },
-                        }),
-                        primitive,
-                        depth_stencil: Some(depth),
-                        multisample: shared.multisample,
-                        multiview_mask: None,
-                        cache: None,
-                    })
-            },
-        )
+            depth_stencil: Some(depth.clone()),
+            multisample: shared.multisample,
+            constants: shared.constants,
+        })
     };
     let masked = colour_target(None, wgpu::ColorWrites::empty());
     let blended = colour_target(Some(shared.blend), shared.write_mask);

@@ -231,6 +231,10 @@ cargo build --release -p oag-game
 cmp /tmp/before.png /tmp/after.png && echo identical
 ```
 
+The scope stays on one thread, but what it compiles need not: inside `race::Scene::new` a miss is
+handed to worker threads and the scope keeps the handle (`mesh_render::Pipeline`), so two requests
+for one key still build it once (`load-time.md`, "Fourteenth round").
+
 ### Measurements
 
 Same machine, same release build, same `--measure-race-load 2` as the table
