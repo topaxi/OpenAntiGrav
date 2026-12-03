@@ -1648,7 +1648,9 @@ blast the 200 `Debris` left no room, and **`streaks_fat` never appeared**; in a 
 the 8-tick `FIRE_STREAKS` were thinned (a 1024-particle build differed by about 1,600 pixels at
 ticks 365 and 385, none at 344). HD's own pool is 8192 particles over every effect and drops the
 newborn when full ([particle-pool.md](../ghidra/functions/ps3-hdfury-eu/particle-pool.md)), now
-ours for HD.
+ours for HD. The pool page's counts find no `FIRE_STREAKS` at all under 256 slots at tick 344, where
+this paragraph found no difference: they come from one stationary instance with the other emitters
+muted, the pixels from an in-race wave, and the two are not reconciled.
 
 **2048 and Omega** (`streak_census`): 2048's own `WO_QUAKE` and `WO_MISSILE_HEAD` hold no class-6
 emitter and its `WO_MINE_EXPLO` is another file: checked, differs. Omega's `particles2048` copies
