@@ -52,7 +52,7 @@ def components(mask):
     return best
 
 
-def warm_mask(path, box, v_min, s_min, hue_lo, hue_hi):
+def warm_mask(path, box, v_min, s_min, hue_lo, hue_hi, s_max=1.0):
     x0, y0, x1, y1 = box
     rgb = np.asarray(Image.open(path).convert("RGB"), dtype=np.float64)[y0:y1, x0:x1] / 255.0
     mx = rgb.max(axis=2)
@@ -68,7 +68,7 @@ def warm_mask(path, box, v_min, s_min, hue_lo, hue_hi):
     hue[rm] = (60.0 * ((g - b)[rm] / d[rm])) % 360.0
     hue[gm] = 60.0 * ((b - r)[gm] / d[gm]) + 120.0
     hue[bm] = 60.0 * ((r - g)[bm] / d[bm]) + 240.0
-    return (mx >= v_min) & (s >= s_min) & (hue >= hue_lo) & (hue <= hue_hi), hue, s
+    return (mx >= v_min) & (s >= s_min) & (s <= s_max) & (hue >= hue_lo) & (hue <= hue_hi), hue, s
 
 
 def grown(mask, pixels):
@@ -78,10 +78,10 @@ def grown(mask, pixels):
     return np.asarray(image) > 0
 
 
-def measure(path, control, box, v_min, s_min, hue_lo, hue_hi, grow):
-    mask, hue, s = warm_mask(path, box, v_min, s_min, hue_lo, hue_hi)
+def measure(path, control, box, v_min, s_min, hue_lo, hue_hi, grow, s_max=1.0):
+    mask, hue, s = warm_mask(path, box, v_min, s_min, hue_lo, hue_hi, s_max)
     if control:
-        held, _, _ = warm_mask(control, box, v_min, s_min, hue_lo, hue_hi)
+        held, _, _ = warm_mask(control, box, v_min, s_min, hue_lo, hue_hi, s_max)
         mask = mask & ~grown(held, grow)
     count = int(mask.sum())
     largest, extent = components(mask)
@@ -95,6 +95,7 @@ def main():
     ap.add_argument("--label", action="append", required=True, metavar="NAME=PNG")
     ap.add_argument("--v", type=float, default=0.75)
     ap.add_argument("--s", type=float, default=0.45)
+    ap.add_argument("--s-max", type=float, default=1.0, help="a pixel's saturation may not exceed this (the white-blue of an arc: 0.45)")
     ap.add_argument("--hue", default="10,65")
     ap.add_argument("--grow", type=int, default=8, help="pixels the control's mask is grown by")
     ap.add_argument("--mask-dir", type=Path)
@@ -104,7 +105,7 @@ def main():
     for item in args.label:
         name, path = item.split("=", 1)
         path, _, control = path.partition(":")
-        row, mask = measure(path, control or None, box, args.v, args.s, lo, hi, args.grow)
+        row, mask = measure(path, control or None, box, args.v, args.s, lo, hi, args.grow, args.s_max)
         print("%-10s count %5d  hue %5.1f  sat %.2f  largest %4d  extent %5.1f" % (name, row["count"], row["hue"], row["sat"], row["largest"], row["extent"]))
         if args.mask_dir:
             args.mask_dir.mkdir(parents=True, exist_ok=True)
