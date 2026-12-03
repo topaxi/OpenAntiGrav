@@ -132,3 +132,32 @@ fn a_block_past_its_last_key_bakes_to_zero() {
     assert_eq!(steps.times, vec![0.0, 0.5, 1.0, f32::MAX]);
     assert_eq!(steps.rates, vec![-2.0, -2.0, 0.0]);
 }
+
+/// A stepped value can overshoot below zero, and nothing clamps it: HD's `PartRender` draws a
+/// negative `+0x70` as the same quad mirrored, never capped (`size / z` is then positive), and so
+/// does ours. Here the second update lands in a `-9` segment: `1 - 9 / 2 = -3.5`.
+#[test]
+fn an_overshot_size_draws_mirrored_at_its_own_extent() {
+    let size = keyframed(0.0, 1.0, &[(0.0, 1.0), (0.1, 0.9), (0.2, 0.0)]);
+    let alpha = keyframed(0.0, 255.0, &[(0.0, 1.0), (1.0, 1.0)]);
+    let mut built = (*effect("probe", false, 1.0)).clone();
+    let spec = &mut built.emitters[0];
+    spec.lifetime_ticks = (2.0, 0.0);
+    spec.size = size.clone();
+    spec.alpha = alpha.clone();
+    spec.size_steps = SizeSteps::from_blocks([&alpha, &size, &still(), &still()]);
+    let effect = std::sync::Arc::new(built);
+    let mut rng = Rng::new(5);
+    let mut system = System::new();
+    system.ignite(&effect, Vec3::ZERO, 1.0);
+    let mut halves = Vec::new();
+    for _ in 0..2 {
+        system.advance(&effect, DT, Vec3::ZERO, Vec3::Y, &mut rng);
+        let (additive, over) = system.vertices(&effect, Vec3::X, Vec3::Y);
+        let xs = additive.iter().chain(&over).map(|v| v.position[0]);
+        let (lo, hi) = xs.fold((f32::MAX, f32::MIN), |(lo, hi), x| (lo.min(x), hi.max(x)));
+        halves.push((hi - lo) / 2.0);
+    }
+    assert!((halves[0] - 1.0).abs() < 1e-3, "{halves:?}");
+    assert!((halves[1] - 3.5).abs() < 1e-3, "{halves:?}");
+}
