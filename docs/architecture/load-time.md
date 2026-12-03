@@ -2388,7 +2388,9 @@ rotated by round (0 2 4, then 2 4 0, then 4 0 2) so thermal drift falls on every
 `pipeline-compil` threads beside it, which read 0, 2 and 4 as asked. The unset default read 4 threads on
 this phone, so `available_parallelism` is the 8 the rule expects. **Run 1 is a cold launch** (the driver
 keeps nothing across launches, "On the Galaxy S21" above); **run 2 is the second race of the process**,
-which reuses the first's pipelines (the Twelfth round) and builds none.
+which reuses the first's pipelines (the Twelfth round) and builds none. A build with "The persisted pipeline cache" below
+keeps one in a windowed run, so a cold launch there also needs the cache directory
+(`<cache dir>/oag/pipelines`) deleted first, or `OAG_PIPELINE_CACHE=0`.
 
 | Median [min..max] of three | 0 (inline) | 2 | 4 (default) |
 | --- | ---: | ---: | ---: |
@@ -2460,7 +2462,8 @@ it), and the S24's driver is not measured.
 Safe for determinism: no code changed. The prototype is a measurement throwaway outside the simulation
 crates.
 
-**Reproducing.** The launch file (`docs/tools/android.md`), pushed to `files/oag-args.txt`, one argument
+**Reproducing.** (A later build keeps a pipeline cache: delete `<files>/cache/oag/pipelines` before each
+launch, or add `OAG_PIPELINE_CACHE=0`.) The launch file (`docs/tools/android.md`), pushed to `files/oag-args.txt`, one argument
 a line: the image path, `--no-audio`, `--no-intro`, `--measure-race-load`, `2`,
 `OAG_LOG_FILE_FILTER=warn,oag=debug`, `OAG_PIPELINE_WORKERS=N` (leave the line out for the default; the
 prototype's cache arm adds `OAG_PIPELINE_CACHE=1`). Before each `am start`: `am force-stop`, delete
@@ -2499,7 +2502,11 @@ driver, driver info and a digest of the build's `.wesl` and `.wgsl` sources and 
 (`crates/game/build.rs`), the length, and a hash of the payload. A file failing any of the three is
 removed and an empty cache made. wgpu refusing the data (an adapter key in its own header that does not
 match is an error even with `fallback: true`, and uncaught it is fatal) is caught by an error scope and
-treated the same. The tests are `crates/gpu/src/driver_cache/tests.rs`; dropping the payload check,
+treated the same. The digest does not cover the screen-filter presets under `assets/`, a mod's
+shaders or override constants: the driver keys each entry on the compiled shader and state, so a
+changed one misses and is compiled. The read and the cache's creation happen on the main thread
+before the first frame (the cache has to exist before the first pipeline), and the save at exit on
+whichever thread drops the device, the main one. The tests are `crates/gpu/src/driver_cache/tests.rs`; dropping the payload check,
 the key check or the error scope turns one of them red. It is no defence against someone who can write
 the player's cache directory.
 
@@ -2564,9 +2571,10 @@ second launch: with it warm, no arm differs (Pulse 0.47 to 0.66 s, HD 1.4 to 2.4
 inside the load's noise). With Mesa's cache deleted before each run, a second launch with our file
 alone takes Pulse from 2.8 to 0.56 s and HD from 5.4 to 2.5 s (three runs each); that state needs
 Mesa to have evicted or lost its cache while the driver stayed the same. First launch, Mesa cold,
-seven interleaved runs, process CPU seconds (median): before this change 9.6 (Pulse) and 18.7 (HD),
-`OAG_PIPELINE_CACHE=0` 9.3 and 15.2, empty cache 10.1 and 16.6, ranges overlapping throughout: no
-first-launch cost, and no gain.
+five interleaved runs, `perf stat -e instructions:u` of the whole route, medians in G: before this
+change 56.46 (Pulse) and 98.86 (HD), `OAG_PIPELINE_CACHE=0` 56.46 and 97.52, empty cache 57.03
+(+1.0 %) and 97.53 (-1.3 %). The runs themselves step by about 1 % within one arm, so no first-launch
+cost or gain beyond that. Wall time did not separate the arms either, at that load.
 
 **Not measured.** The Steam Deck (RADV, not this lane's device), the S24's Xclipse driver, Windows,
 2048, Pure and Omega on any device. Lazily built pipelines that compile after a race build's save are
@@ -2635,7 +2643,9 @@ frame time past the first race frame. `perf` call graphs on the Deck (the dist b
 pointers and `--call-graph dwarf` unwinds nothing here, so every Deck profile above is
 by thread and by symbol of the sampled frame, not inclusive).
 
-**Reproducing.** The Deck runs: the AppImage extracted with `--appimage-extract`, then per cell
+**Reproducing.** (A later build keeps a pipeline cache in a windowed run: delete
+`$XDG_CACHE_HOME/oag/pipelines` or `<files>/cache/oag/pipelines` before each cold launch, or set
+`OAG_PIPELINE_CACHE=0`.) The Deck runs: the AppImage extracted with `--appimage-extract`, then per cell
 `gamescope --backend headless -W W -H H -w W -h H -- env XDG_CONFIG_HOME=<copy of ~/.config/oag>
 XDG_DATA_HOME=<dir of symlinks to ~/.local/share/oag/{images,dlc,extracted,keys,mods}>
 XDG_CACHE_HOME=<own> XDG_STATE_HOME=<own> RUST_LOG=warn,oag=debug ENABLE_GAMESCOPE_WSI=0
