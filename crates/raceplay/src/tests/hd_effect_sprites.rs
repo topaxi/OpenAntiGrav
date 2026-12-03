@@ -345,6 +345,8 @@ fn hd_2048_and_omega_list_their_streak_effects_for_the_bar_draws() {
             n::PLASMA_LIGHTNING_COLLAPSE_EFFECT,
             n::ROCKET_FLARE_EFFECT,
             n::TRACK_BLAST_EFFECT,
+            n::QUAKE_EFFECT,
+            n::MINE_EXPLO_EFFECT,
         ]
     );
     for title in [oag_2048::TITLE, oag_omega::TITLE] {
