@@ -1,7 +1,7 @@
 ---
 status: blocked-maintainer
 titles: [all]
-updated: 2026-11-24
+updated: 2026-12-03
 summary: "Build-time SPIR-V reaches 1.6 %; resolve-once measured 6.2 % (safe, unlanded); a wgpu-hal stage cache (about 19 %) needs a decision"
 size: L (40)
 difficulty: hard (45)
@@ -49,6 +49,13 @@ reach 1.6 %.
   Deck. What a player sees when a native device is lost is not measured. This is a player-safety gap with or
   without passthrough; the brief's recovery step (kill switch, crash-loop marker,
   device-lost callback) was not built because its trigger, passthrough, was not.
+
+- **Every design here acts on the 13 % that is not the driver.** A cold first race is 86 to 87 % thread
+  CPU inside `vkCreateGraphicsPipelines` (`load-time.md`, "Thirteenth round"), and naga plus wgpu is the
+  rest (0.7 s of Pulse's cold 6.2 s race-build, 1.1 s of HD's 8.9 s, which is also the warm-driver
+  race-build). Their case is a launch on a warm driver and a second race on a cold one; for the first
+  launch they are worth at most 13 %, against about -65 % estimated for creating the pipelines on four
+  threads.
 
 ## Next Steps
 

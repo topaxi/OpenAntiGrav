@@ -1661,6 +1661,262 @@ crate changed.
 circuit each time the picker opens: 3.4 G, 10 % of a Pulse two-race process, not on the
 confirm-to-frame path.
 
+### Thirteenth round (2026-12-03): a cold first race is the driver's compile; uniforms would cost frame time
+
+**Question** (maintainer: the per-track drawable, the shadow maps and the targets each take
+seconds on a cold Steam Deck; "measure first"; "run time perf over load time"): for a first race
+with an empty driver shader cache, how many pipelines does each `race-build` step create, how
+many distinct shader binaries reach the driver, what does it cost cold, which override constants
+vary per track, what would turning the per-material constants into uniforms save, and what do
+those constants buy per frame? **Result: the cold race-build is 86 to 87 % the driver's own
+compile (thread CPU time inside `vkCreateGraphicsPipelines`); the constants are worth keeping
+(one of them as a uniform costs 46 to 72 % of the race pass's GPU time and does not make a cold
+launch cheaper on HD); creating the pipelines on several threads is the cut, estimated at
+-65 % of a cold race-build for four threads; a persisted pipeline cache adds nothing on
+a machine whose driver already keeps one.** No product code changed.
+
+**Method.** A release build of main (`ff44ad785`, built once, `debug = 1`), the development
+desktop (24 hardware threads, RX 7800 XT, RADV NAVI32, Mesa 26.3.1), the headless `--drive` route
+of the Fourth round (RACEBOX, LAUNCH RACE, circuit, Ship Select, 30 ticks, `--seed 7 --no-audio
+--no-effects --no-intro`, no mods, a scratch profile). **Cold** is a fresh `MESA_SHADER_CACHE_DIR`
+per process with the disk cache on (a player's first launch); **warm driver** is a second process on
+that directory. What the driver is handed is read by a Vulkan layer (`scripts/vk-census/`,
+`vk_census.c`): it logs every `vkCreateShaderModule` (the SPIR-V's hash) and every
+`vkCreateGraphicsPipelines` and `vkCreateComputePipelines` (the hashes of the modules, the wall
+time and the calling thread's CPU time), with the thread's name. The SPIR-V it sees is what naga
+wrote **after** it resolved the override constants, so two pipelines built from different
+constants are two modules there. The steps are the `race-build` stages of the load trace
+(`Reading a load from the log`): the events a thread logs between two `load stage:` lines belong
+to the stage the second line closes (`census.py steps`). The mesh pipeline requests and their
+constants come from a throwaway patch (`census-asks.patch`, not merged), which also marks each
+phase in the stream. The tables are three runs each at load 6 to 8, `[min..max]`; runs at load 20
+to 70 (the first matrix of the lane) give the same counts and the same instructions, and stage
+times 1.1 to 2 times longer with a spread of 1.5 to 4. Driver CPU is the number to compare
+across loads; stage ms are the wall clock.
+
+**Pulse PSP, per step, cold** (`16_Track`; `03_Track` is the same in every count and its stage
+times are within the spread):
+
+| Step (stage) | Stage ms | Pipelines | SPIR-V modules | Driver CPU ms |
+| --- | ---: | ---: | ---: | ---: |
+| targets and shadow maps | 4 [4..4] | 4 | 4 | 3 |
+| sky, track shine, caustics | 571 [536..580] | 5 | 4 | 502 |
+| track drawable | 2,665 [2,632..2,692] | 32 | 11 | 2,390 |
+| craft | 1,062 [980..1,079] | 11 | 6 | 951 |
+| collision, pads, gantry | 450 [445..487] | 4 | 5 | 406 |
+| shields, wrecks, plumes | 824 [770..830] | 9 | 5 | 716 |
+| weapon models | 286 [268..305] | 2 | 3 | 245 |
+| exhaust, sparks, beams, shadow, post | 52 [51..53] | 23 | 31 | 37 |
+| scene attachments | 249 [234..269] | 18 | 10 | 162 |
+| **race-build** | **6,167 [6,026..6,280]** | **108** | **73** | **5,382 [5,262..5,480]** |
+| the same, warm driver | 723 [721..726] | 108 | 73 | 11 |
+
+The whole 30-tick process: 53.25 G user instructions cold, 16.63 G warm (spread 0.01 G), user time
+8.7 s against 1.8 s. 70 of the 108 pipelines are mesh pipelines (`mesh_render`'s scope), the other
+38 are `oag-post`, `oag-fx` and `oag-render`'s; 73 distinct SPIR-V modules reach the driver for the
+108. The main thread creates 1 pipeline on the first race frames, at 0.1 ms (HD: none). A further 19
+pipelines (1.3 to 1.4 s cold driver CPU) are built by the front end's `menu-source` thread
+while Ship Select is up, before LAUNCH is pressed (HD: 8 pipelines, 0.5 s).
+
+**HD Fury, per step, cold** (`16_Track` Anulpha Pass reversed, the default; `01_Vineta_K`
+reversed, one step left of it in the picker):
+
+| Step (stage) | Anulpha ms | pipes | SPIR-V | driver CPU ms | Vineta K ms | pipes | driver CPU ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| targets and shadow maps | 74 [73..76] | 16 | 19 | 14 | **1,714 [1,649..1,762]** | **29** | **1,412** |
+| sky, track shine, caustics | 368 [358..378] | 3 | 3 | 234 | 2 | 0 | 0 |
+| track drawable | 3,646 [3,437..3,785] | 39 | 11 | 3,261 | 3,559 [3,551..3,697] | 42 | 3,141 |
+| craft | 476 [472..492] | 5 | 3 | 409 | 458 [448..485] | 5 | 393 |
+| collision, pads, gantry | 708 [692..728] | 5 | 5 | 604 | 681 [664..700] | 5 | 579 |
+| shields, wrecks, plumes | 1,860 [1,824..1,933] | 15 | 13 | 1,702 | 1,807 [1,719..1,910] | 15 | 1,647 |
+| weapon models | 1,612 [1,579..1,675] | 16 | 9 | 1,434 | 1,614 [1,494..1,623] | 16 | 1,436 |
+| exhaust, sparks, beams, shadow, post | 63 [62..64] | 25 | 30 | 40 | 64 [63..68] | 25 | 41 |
+| scene attachments | 36 [35..39] | 7 | 5 | 3 | 38 [37..39] | 7 | 3 |
+| **race-build** | **8,922 [8,691..9,102]** | **131** | **91** | **7,716 [7,512..7,881]** | **9,926 [9,759..10,339]** | **144** | **8,576 [8,420..8,977]** |
+| the same, warm driver | 1,122 [1,120..1,134] | 131 | 91 | 14 | 1,230 [1,191..1,260] | 144 | 17 |
+
+Whole process: 77.10 G cold against 29.51 G warm (Anulpha), 85.38 G against 31.24 G (Vineta K).
+Vineta K's sky step builds nothing because its glass pass, built in the first step, already asked for
+those pipelines.
+
+**The step called targets.** It creates pipelines and does compile where the circuit asks for them:
+Pulse 4 pipelines in 4 ms and HD Anulpha 16 (the HD bloom chain) in 74 ms are nothing, but Vineta K
+adds 13 mesh pipelines, those of `behind_glass::Target::build` (the glass pass of the tunnel),
+and takes **1.7 s cold, 1.4 s of it the driver, 0.28 s warm**. A render target's size is not it: the step is
+1.0 to 1.2 ms (Pulse) and 51 to 67 ms (HD Anulpha) at both 1920x1080 and 3840x2160
+(`--race --screenshot --size`). The shadow map is one `Map::new` and costs nothing measurable here. What the Deck takes seconds
+on is not measured (the Deck is the maintainer's); the desktop says the glass pass is the one step of the
+five named that is a compile, and that the compile is the driver's.
+
+**Where the cold time goes.** Driver CPU is 87 % (Pulse) and 86 % (HD, both circuits) of the
+race-build; naga, wgpu's validation, the texture uploads and the rest are the 13 to 14 % that
+a warm driver still pays (723 ms, 1,122 ms). The median pipeline costs 2 to 6 ms and the largest
+148 ms (Pulse) and 212 ms (HD); the 35 most expensive pipelines hold 68 to 74 % of the driver time,
+and 58 of 108 (Pulse), 77 of 131 (HD) cost under 10 ms. Every earlier lever of this page (the
+Fourth to Sixth rounds' naga work, the `wgpu-hal` stage cache) acts on that 13 %. A second launch
+on the same machine already gets the other 87 %: the warm driver rows are what Mesa's disk cache
+gives, which is also what a persisted pipeline cache would give.
+
+**Which constants vary** (every `CENSUS ask` of the four cold runs, from `mesh_render::build_with`,
+`texlod::constants` and `specialise`):
+
+| Constant | Comes from | Pulse `16_Track`, `03_Track` | HD Anulpha, Vineta K |
+| --- | --- | --- | --- |
+| `texlod_slope`, `texlod_bias`, `texlod_frame` | title: the PSP slope law, on a model with the disc's mip chains | one value each, same | not set |
+| `aniso_max` | the player's anisotropy setting | 16, same | not set |
+| `material_lod_bias` | title (HD's bias on its material textures) | not set | -1.5, same |
+| `light_rig`, `rig_specular`, `zone_race`, `nova_prelit`, `lit_by_rig` | title and circuit lighting | one value each, same | same |
+| `packed_out`, `packed_gamma`, `linear_out`, `encoded_out` | the scene target's output chain (title) | same | same |
+| `glow_stamp`, `glow_program`, `stamp_colour_test`, `colour_is_light`, `absorb_shading`, `shield_shading`, `shield_lit` | per model flags the loader reads off the materials | same | same |
+| `receives_shadow` | the caller (a role: 1 or 2) | {1, 2}, same | {1, 2}, same |
+| `alpha_test_ref` | the model's materials (disc) | {0.0627, 0.498}, **same** | {0.5}, same |
+| `flame_*` (7) | HD's flame material (disc) | not set | one set, same |
+| `emissive_rows`, `second_read`, `tangents_present`, `nova_vertices`, `programs_present` | the model's vertices and emissive table (disc) | {0, 1} or one value, **same** | same |
+| `rate_codes` | the model's emissive table (disc) | 1, same | 515, same |
+| `program_codes` | the model's emissive table (disc) | 1, same | **2,147,487,819 against 2,147,618,819** |
+| `slots_present` | the OR of every vertex's `slots` word (disc) | {2,147,483,864; 2,147,492,056; 4,278,190,296}, **same** | **8 values against 9** (two models' words differ: 2,147,484,377 and 2,147,484,413 against 2,147,483,865 and 2,147,484,409, and others) |
+
+So **on Pulse the two circuits ask for the same pipelines in every constant**: nothing varies
+per track, and `03_Track` after `16_Track` creates none (the Twelfth round's -63 %). On HD two
+constants vary with the circuit, `slots_present` and `program_codes`, both read off the disc's
+models, and Vineta K after Anulpha creates 44 new mesh pipelines (the census's key finds 40 distinct) in 4.6 s,
+3.7 s of it the driver (the second race of one `--drive`, kept pipelines on). Inside one race the constants
+that vary between pipelines are `slots_present` (3 values on Pulse, 8 to 9 on HD),
+`alpha_test_ref` (2, Pulse), `emissive_rows`, `receives_shadow`.
+
+**Counterfactual: the pipelines with constants as uniforms** (a count from the census: the
+requests of each race build keyed on everything but the constants named; 70 and 83 are the mesh
+pipelines the build creates today):
+
+| Constants taken out of the key | Pulse race 1 | Pulse `03_Track` after | HD Anulpha race 1 | HD Vineta K after |
+| --- | ---: | ---: | ---: | ---: |
+| none (as built) | 70 | 0 new | 83 | 40 new |
+| `slots_present` | 62 | 0 new | 83 | 40 new |
+| `slots_present`, `emissive_rows`, `alpha_test_ref` (the per-material three) | 62 | 0 new | 77 | 40 new |
+| every model-derived constant (the table above, less title and role) | 62 | 0 new | 66 | 4 new |
+
+That is 8 of Pulse's 70 mesh pipelines (-11 %, 8 of 108 in all) and up to 17 of HD's 83 (-20 %, 17
+of 131). A second circuit's new pipelines on HD go from 40 to 4. The
+`slots_present` row was built and measured, below, and the count matched it (70 to 62).
+
+**What the constants buy per frame.** A throwaway variant of the busiest mesh shader
+(`shade.wesl`, the fragment path of the track, the craft and every weapon): `slots_present` becomes
+a uniform, `emissives.extra.x`, a `u32` the model's emissive table carries (`Emissives::of` writes the
+model's own OR into it), read where the override was (`in.slots = raw.slots & emissives.extra.x`), and
+the override is no longer set on any pipeline. `x & present == x` for every vertex of the model, so
+the picture must not change: the frame at 300 ticks (`--race --screenshot --ticks 300 --seed 7`) is
+byte-identical on Pulse at 1920x1080 and 3840x2160, and on HD differs in one pixel of 2 M by one
+8-bit step (the driver folds a float chain differently). `OAG_RENDER_GPU_BENCH=400`, one captured
+tick, GPU timestamps, five interleaved pairs per cell on Pulse and four on HD, load 4 to 8, spread
+under 2 us in every cell:
+
+| Race pass GPU time, median | Constants (as built) | `slots_present` a uniform | Change |
+| --- | ---: | ---: | ---: |
+| Pulse 1920x1080 | 247.3 us [247.2..247.4] | 377.2 us [376.6..378.1] | **+52.5 %** |
+| Pulse 3840x2160 | 632.0 us [630.0..633.4] | 1,090.2 us [1,089.0..1,091.0] | **+72.5 %** |
+| HD Anulpha 1920x1080 | 668.8 us [666.4..670.7] | 981.6 us [979.4..985.4] | **+46.8 %** |
+| HD Anulpha 3840x2160 | 1,650.4 us [1,649.2..1,653.0] | 2,402.7 us [2,397.0..2,404.3] | **+45.6 %** |
+
+(HD 3840x2160's first uniform run had a p10 of 1,868 us, a clock-state dip; its median is the
+2,397 us in the bracket.) The whole `Scene::render` GPU time, which includes passes nothing times, goes
+550 to 689 us (Pulse 1080p), 941 to 1,424 us (Pulse 4K), 1,420 to 1,786 us (HD 1080p) and 2,614 to 3,447 us (HD 4K). This
+agrees with the Deck measurement that put the specialisation in (`hires-gpu-levers.md`, Pulse's track solid pass 3.38 to 1.64 ms at
+1080p) and says it does on a desktop GPU too. **One constant is a lower bound on the cost of
+converting all of them**, and `slots_present` is the one that folds the most branches, so it is the
+upper end of what one constant costs; the per-material three and the rest would each add some.
+
+And the cold side of the same variant (the whole process, `perf stat -e instructions:u`, three
+cold runs each, base and variant interleaved):
+
+| Cold process, 30 ticks | As built | `slots_present` a uniform |
+| --- | ---: | ---: |
+| Pulse, user instructions | 53.29 G [53.29..53.29] | 48.01 G [47.98..48.13] (**-9.9 %**) |
+| Pulse, mesh pipelines, all pipelines, SPIR-V | 70, 108, 73 | 62, 100, 68 |
+| HD Anulpha, user instructions | 77.15 G [77.15..77.21] | 83.99 G [83.95..84.00] (**+8.9 %**) |
+| HD Anulpha, mesh pipelines, all pipelines, SPIR-V | 83, 131, 91 | 83, 131, 91 |
+
+On HD no pipeline merges (the count above said so) and every compile is of a bigger shader with
+nothing folded, so a cold launch gets slower. On Pulse 8 pipelines go and the launch gets 10 %
+cheaper, for +52 to +72 % of the race pass. The driver-side numbers of the variant's cold runs
+(driver CPU 5.5 against 7.3 s on Pulse) were taken at load 26 to 52 and are not quoted.
+
+**The two owed frame-cost checks** (both clean):
+
+- **The shared waveform samples in the mixer** (`Sound { samples: Arc<Vec<i16>> }`, the Ninth
+  round's memo): a throwaway example mixing 32 looping, pitch-shifted voices over 512-frame
+  buffers, 20,200 buffers, `taskset` on one core, five interleaved runs of three builds of
+  `mixer.rs` (`Vec<i16>` before the memo, `Arc<[i16]>` at its first commit, `Arc<Vec<i16>>` today).
+  User instructions **64.40 G (`Vec`), 64.41 G (`Arc<[i16]>`), 64.07 G (`Arc<Vec>`, -0.5 %)**,
+  spread 0.003 G, identical output checksums. Cycles were 14.8 to 22.7 G at load 42 to 51 in every
+  build, which says only that the machine was busy; the instruction count shows no extra per-sample
+  cost of the second indirection.
+- **Menu frame times while the cross-race cache fills on leaving a race** (`Session::leave_race`):
+  HD Fury, RACEBOX, one race, QUIT RACE from its pause menu, then 2.5 s on the main page, `--frame-log`
+  with `OAG_PHASE_SPIKE_MS=0.001` (one `frame-spike` line, the frame thread's phases, per frame),
+  five interleaved pairs at load 12 to 19, the fill on against off (`OAG_CENSUS_NOFILL`, a throwaway
+  line in `race_cache::between_races`). The fill ran 509 to 680 ms (865 entries, 182 MB) and its
+  window held 54 to 63 frames. Frame-thread CPU per frame over the window, pooled (296 frames each):
+  fill on mean 2.37 ms, p50 0.08, p95 5.04, p99 76, max 91; fill off mean 2.12, p50 0.07, p95 4.08, p99 62, max 100.
+  The two largest frames of each run (48 to 100 ms) are a page build that happens with the fill off too;
+  per pair the fill-on mean is higher in two of five. No difference beyond the pair-to-pair spread.
+  **Not measured: the Deck** (the fill is one more thread on four cores), and a drawn frame (a headless run
+  has no present); both are the command above with `--frame-log` on the device.
+
+**Ranked recommendation** (savings are of a cold first race's `race-build` on this desktop, from the
+tables above; no Deck or phone number is measured):
+
+1. **Create the pipelines on several threads.** The driver's compile is independent per pipeline
+   (the calls' wall time is 1.005 to 1.007 times their thread CPU time at load 6), the 108 to 144 pipelines are known as the
+   build asks for them, and 35 of them carry 70 % of the cost. Scheduling the measured per-pipeline CPU
+   times on K workers in creation order (the rest of the stage, 13 %, kept serial; this is arithmetic on
+   the layer's numbers, not a prototype): **K=2 -44 %, K=4 -65 %, K=7 -74 %** of Pulse's 6.17 s
+   (to 3.5, 2.2, 1.6 s), -43, -64, -74 % of HD Anulpha's 8.9 s (5.1, 3.2, 2.3 s), -43, -64, -73 % of
+   Vineta K's 9.9 s. Frame cost: none (the pipelines are the same ones). It helps the first launch on every
+   platform, which nothing else here does. It needs the thread-local `pipeline_cache` scope
+   (`race-load-transition.md`) to become one shared cache (two threads asking for one key must build it
+   once), and more RAM at peak (71 KiB resident per pipeline is RADV's, the compiles' working memory is
+   not measured). Assumes the driver scales across threads in one process, which the layer cannot show;
+   measure with a prototype that creates the track drawable's 32 pipelines on K threads. The Deck has
+   8 threads on 4 cores, so K=4 is the one to expect there, and the phone's three big cores fewer.
+   Size M, confidence 60 that K=4 reaches -50 % or better. The Deck's ranked cuts below already list "start
+   `race-build`'s circuit-independent stages while `race-load` runs" (craft, shields, weapons and post are
+   2.2 s of Pulse's 6.2 s and 3.9 s of HD's 8.9 s, but their constants come from the team's hull
+   models, so they follow Ship Select, not the circuit): the two combine.
+2. **A persisted pipeline cache** (wgpu `PipelineCache`, the Third round's one `unsafe` exception): **0 on
+   a desktop or Deck whose driver keeps its shader cache** (the warm-driver rows: -88 % of Pulse's
+   race-build, -87 % of HD's, already free on the second launch), and it is empty on the first
+   launch, which is the one this lane is about. It pays where the driver keeps nothing between runs:
+   the S21's Mali (78 % driver, `Galaxy S21` above; whether Mali persists a blob is the open
+   question there), and after a driver update on Linux. Rank 2, for the phone only.
+3. **Uniforms for the per-material constants: no.** -7 % to -13 % of the pipelines at most
+   (counterfactual above), -9.9 % of a cold Pulse launch and **+8.9 % of an HD one** for the one
+   constant measured, and +46 to +72 % of the race pass's GPU time on every frame of every race. That
+   is the trade the maintainer ruled out (run time over load time), and the Deck figure that put the
+   constants in says the same. Keep the constants.
+4. **Drop the naga-side work** (the `wgpu-hal` stage cache, resolve-once, build-time SPIR-V of the Fifth
+   and Sixth rounds): at most the 13 % of a cold race-build that is not the driver (and about the same
+   share of a warm one it is already measured against). It does not touch the cold launch the maintainer
+   describes; its case is unchanged for a second race on a cold driver cache.
+
+**Frame-thread work during the load** is nil: the first race frames create 0 or 1 pipelines
+(0.1 ms) in a cold run. **A second race**: on the same circuit the 70 and 83 mesh pipelines are kept
+(0 created; race 2's race-build 140 ms for Pulse and 424 ms for HD, with 38 and 48 pipelines of `oag-post`,
+`oag-fx` and `oag-render` re-created each race at 2 ms of driver CPU, three runs, load 3 to 7); on
+another circuit Pulse creates none (348 ms, load 8 to 28) and HD creates 44 and spends 4.6 s, 3.7 s of it the
+driver (load 3 to 6). **Not done**: the Deck and the S21 (the maintainer's, and not needed here), a prototype
+of threaded creation (the brief asked for an estimate), a Windows or NVIDIA run, and an HD circuit
+other than the two named (the picker's `select` could not reach `06_Track` in release; `press left`
+reaches `09_Track`).
+
+**Reproducing.** `scripts/vk-census/README.md`; one cold run: `scripts/vk-census/run.sh <dir under
+data/scratch> <oag-game> <image> '<drive script of the Fourth round>'`, then
+`scripts/vk-census/census.py steps <dir>/stderr` (the layer alone). With the patch applied
+(`git apply scripts/vk-census/census-asks.patch`, `OAG_CENSUS=1`) `census.py asks` prints the constants
+and the counterfactual. The GPU rows: a `--features perf-probe` build of main and of the variant,
+`OAG_RENDER_GPU_BENCH=400 oag-game <image> --race --screenshot f.png --ticks 300 --size 1920x1080
+--seed 7 --no-audio`, `bench race pass` on stdout. The scripts do not record the load average:
+read `/proc/loadavg` beside each run.
+
 ### On a Steam Deck and a Galaxy S21 (2026-12-02)
 
 **Question.** Does this drive's load work (the Seventh to Eleventh rounds) make the player's

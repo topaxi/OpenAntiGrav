@@ -1,0 +1,62 @@
+diff --git a/crates/assets/src/load_trace.rs b/crates/assets/src/load_trace.rs
+index e64fb8648..37d88cd4a 100644
+--- a/crates/assets/src/load_trace.rs
++++ b/crates/assets/src/load_trace.rs
+@@ -278,6 +278,9 @@ pub fn phase(name: &'static str) {
+         let Some(local) = local.as_mut() else {
+             return;
+         };
++        if std::env::var_os("OAG_CENSUS").is_some() {
++            eprintln!("CENSUS phase {name}");
++        }
+         if let Some(open) = local.phase.take() {
+             close(&open, local);
+         }
+diff --git a/crates/mesh/src/mesh_render/pipeline_cache.rs b/crates/mesh/src/mesh_render/pipeline_cache.rs
+index 7248fb09a..a12321c96 100644
+--- a/crates/mesh/src/mesh_render/pipeline_cache.rs
++++ b/crates/mesh/src/mesh_render/pipeline_cache.rs
+@@ -663,6 +663,43 @@ pub(crate) fn cached_pipeline(
+             };
+             cache.pipeline_calls += 1;
+             let generation = cache.generation;
++            let census = std::env::var_os("OAG_CENSUS").is_some();
++            if census {
++                let consts: Vec<String> = key
++                    .constants
++                    .iter()
++                    .map(|(n, b)| format!("{n}={}", f64::from_bits(*b)))
++                    .collect();
++                let hit = cache.pipelines.contains_key(&key);
++                let base = {
++                    use std::hash::{Hash, Hasher};
++                    let mut h = std::collections::hash_map::DefaultHasher::new();
++                    key.shader.hash(&mut h);
++                    key.vertex_entry.hash(&mut h);
++                    key.vertex_buffers.hash(&mut h);
++                    key.fragment_entry.hash(&mut h);
++                    key.targets.hash(&mut h);
++                    key.primitive.hash(&mut h);
++                    key.depth_stencil.hash(&mut h);
++                    key.multisample.hash(&mut h);
++                    h.finish()
++                };
++                let full = {
++                    use std::hash::{Hash, Hasher};
++                    let mut h = std::collections::hash_map::DefaultHasher::new();
++                    key.constants.hash(&mut h);
++                    h.finish()
++                };
++                eprintln!(
++                    "CENSUS ask {} base={base:016x} cs={full:016x} v={vertex_entry} f={fragment_entry} bindless={} blend={:?} cull={:?} depth={} c=[{}]",
++                    if hit { "hit" } else { "miss" },
++                    Some(shader) == cache.shader[1].as_ref(),
++                    key.targets.first().and_then(|t| t.as_ref()).and_then(|t| t.blend),
++                    key.primitive.cull_mode,
++                    key.depth_stencil.is_some(),
++                    consts.join(",")
++                );
++            }
+             if let Some((pipeline, used)) = cache.pipelines.get_mut(&key) {
+                 cache.pipeline_hits += 1;
+                 *used = generation;
