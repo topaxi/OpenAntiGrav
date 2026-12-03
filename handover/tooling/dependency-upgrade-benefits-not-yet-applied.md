@@ -1,7 +1,7 @@
 ---
 status: parked
 titles: [all]
-updated: 2026-11-26
+updated: 2026-12-03
 summary: "Dependency benefits left for lanes: wasmtime 51, quinn 0.14 follow-ups, zip zstd-rs, cpal 0.19, wgpu to crates.io at 31, winit 0.31, HDR, mixer bench"
 categories: [rendering, audio]
 size: L (40)
@@ -107,13 +107,10 @@ the numbers below is measured unless it says so.
   PSP race launch from 65.7 G to 24.0 G instructions on the second launch, and a
   pipeline cache adds about 1 % over that; naga's compile runs before it
   (`docs/architecture/load-time.md`, "Third round"). Open only for a driver with
-  no disk cache of its own: **measured on a Galaxy S21 on 2026-12-02 (`docs/architecture/load-time.md`, "On a Steam Deck and a Galaxy S21"): the Mali driver's shader compiler is 78 % of
-  `race-build`'s samples, which is 90 % of a 13.7 s Pulse PSP load, and every launch pays it; a
-  ceiling of about 10 s per launch, unbuilt, and whether Mali persists its binaries in a pipeline
-  cache blob is not shown by the profile**. The S24's Xclipse driver is still unmeasured.
-  Measuring command:
-  `perf stat -e instructions:u` around a race launch on that device with and
-  without the driver's cache warm; under about 10 % keeps it unbuilt.
+  no disk cache of its own: the Galaxy S21's Mali driver is one, and a prototype there cut the second
+  launch from 9.1 to 1.8 s (`docs/architecture/load-time.md`, "The S21: pipeline workers at 0, 2 and 4,
+  and a persisted pipeline cache"). Not wired; the work is tracked in
+  `load-time-was-repeated-work-what-is-left.md`. The S24's Xclipse driver is unmeasured.
 
 ## Next Steps
 

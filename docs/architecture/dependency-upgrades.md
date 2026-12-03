@@ -235,7 +235,9 @@ used:
 - **Surface colour space and `display_hdr_info`**: threaded (the HDR thread).
 - **`PipelineCache`**: `create_pipeline_cache` is `unsafe`
   (`unsafe_code = "deny"`; the maintainer allows this one call only if the
-  benefit is big). Measured at about 1 % of a racing launch over mesa's own cache (`docs/architecture/load-time.md`, "Third round"), so not built.
+  benefit is big). Measured at about 1 % of a racing launch over mesa's own cache (`load-time.md`, "Third round"),
+  so not built there; a Galaxy S21 prototype cut the second launch by 73 to 81 % (`load-time.md`, "The S21:
+  pipeline workers at 0, 2 and 4, and a persisted pipeline cache"), not yet wired.
 - **`Queue::present`, optional vertex buffer slots, `dispatch_workgroups`
   renames, `Buffer::get_mapped_range` returning `Result`**: already migrated
   (the tree builds against 30.0.1).
