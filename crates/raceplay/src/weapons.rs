@@ -35,8 +35,8 @@ pub(super) use visuals::{bounced_this_tick, missile_flare_anchors};
 // path: `visuals.rs` reaches all three directly by their bare names.
 #[cfg(all(test, feature = "view"))]
 pub(super) use visuals::{
-    advance_one_flare, bounce_effect_for, flare_effect_for, flash_for, plasma_flare_scale,
-    plasma_ride_scale,
+    advance_one_flare, bounce_effect_for, flare_effect_for, flash_for, missile_bounce_up,
+    plasma_flare_scale, plasma_ride_scale, play_bounce_burst,
 };
 
 /// How far behind the body a title that lays from the craft's rear anchor

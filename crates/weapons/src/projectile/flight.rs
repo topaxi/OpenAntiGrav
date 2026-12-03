@@ -570,6 +570,11 @@ impl Projectiles {
                         };
                     if may_bounce {
                         projectile.bounces = projectile.bounces.saturating_add(1);
+                        projectile.bounce_normal = if projectile.velocity.dot(normal) > 0.0 {
+                            -normal
+                        } else {
+                            normal
+                        };
                         projectile.velocity -= normal * (2.0 * projectile.velocity.dot(normal));
                         projectile.position = point + normal * push_off;
                         bounced = true;

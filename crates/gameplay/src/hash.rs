@@ -927,6 +927,9 @@ fn write_projectile(hasher: &mut StateHasher, projectile: &Projectile) {
         // determinism check exists to catch divergence *in*, not one that
         // stays the same on every re-run of the same input by construction.
         orientation: _,
+        // Presentation only too: the drawn bounce burst reads it, nothing in the
+        // simulation does.
+        bounce_normal: _,
     } = projectile;
 
     // Every field of every slot, free or not - the same argument the inactive

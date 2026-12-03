@@ -170,6 +170,10 @@ pub struct Projectile {
     /// so excluded from `oag_gameplay::hash`'s reference; `Quat::IDENTITY` for a
     /// flying projectile. See [`mine::frozen_pose`].
     pub orientation: Quat,
+    /// The unit normal of the wall last glanced off, on the side the projectile came from;
+    /// `Vec3::ZERO` before any bounce. Presentation only (a bounce burst is turned by it),
+    /// so excluded from `oag_gameplay::hash`'s reference, as [`Self::orientation`] is.
+    pub bounce_normal: Vec3,
     /// Seconds of wind-up left before this one leaves the craft, `0.0` once
     /// flying.
     ///
@@ -306,6 +310,7 @@ impl Projectiles {
                 bounces: 0,
                 launch_speed_kmh: 0.0,
                 orientation: Quat::IDENTITY,
+                bounce_normal: Vec3::ZERO,
                 charge: 0.0,
                 effect: None,
             }; MAX_PROJECTILES],
@@ -492,6 +497,7 @@ impl Projectiles {
             lifetime,
             age: 0.0,
             orientation: Quat::IDENTITY,
+            bounce_normal: Vec3::ZERO,
             surface: Vec3::Y,
             target,
             bounces: 0,
