@@ -187,3 +187,15 @@ fn a_template_lives_beside_a_full_pool() {
     assert_eq!(emitted, MAX_PARTICLES);
     assert_eq!(system.alive_count(), MAX_PARTICLES + 1);
 }
+
+/// Templates freed all at once come off the live counter.
+#[test]
+fn clearing_templates_keeps_the_live_counter() {
+    let effect = spray(3, true);
+    let mut system = after_ticks(&effect, 10);
+    assert_eq!(system.live, system.alive_count());
+    let before = system.live;
+    system.clear_templates(&effect);
+    assert_eq!(system.live, before - 1);
+    assert_eq!(system.live, system.alive_count());
+}
