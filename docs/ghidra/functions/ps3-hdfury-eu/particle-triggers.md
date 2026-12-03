@@ -242,6 +242,40 @@ blast"). Omega and 2048: **checked, applies,
 not wired** - both author their own `WO_ROCKET_EXPLO` (`psys_omega_ground_truth.rs`)
 and already read their sprites.
 
+### The LeachBeam hit spark against the original
+
+2026-12-03, `hd-hit-fx`. RPCS3 0.0.44-20683, Talon's Junction:
+`rpcs3-hd-particle-ring.py --state 10 --back 20 --press-frames 60` (windows 0.4 to 2.3 s after the
+press, the player held 20 units behind the rival it drains). From 1.5 s the ring binds an 8 x 4 sheet
+of blue electric rings (`0d6ad780`, 1024 x 512), which is `vandergraf_balls`' authored atlas (8 x 4,
+class 6): its texels equal ours' loaded sprite flipped vertically (mean difference 0.1 of 255).
+`wo_leachbeam_launch`'s root authors the same sheet, and its record does not fit: it is mode 2, a square
+camera-facing billboard (3 a tick for 3 ticks, life 5 +- 2, so gone about 10 ticks after it starts), where
+these quads are not square (long to short 1.1 to 1.35, a class-6 bar), number 8, 8, 7 at 1.52 to 1.59 s and
+4, 4 at 2.23 to 2.27 s (`vandergraf_balls`: 4 to 8 a burst, life 16 +- 12) and sit at the rival's depth (27.6
+to 28.3, its engine flare at 26.8). 4 to 8 quads at depth 27.6 to 28.3 (the rival), long 0.84 to
+0.88, short 0.68 to 0.80, colour `(82, 216, 177)`, one quad a particle on a cell of that sheet. Ours,
+listed (`far_bars` and `sprites`): colour `(61, 186, 144)` (hue 160 against 162, saturation 0.67
+against 0.62), long 0.48 to 0.74 (0.55x to 0.85x), long to short 1.04 to 1.1 (1.1 to 1.3 on the
+original). Within the tolerance of the sibling section in `ship-collision-fx.md`. The root emitter's
+own quads were not isolated (its sprite shares small dot textures with other effects in the ring); it is
+the same file, the same class and the same draw law (`engine-trail.md`, "The class-6 draw law"), so it
+is listed with the sheet. Ours, headless, `--give LeachBeam` and a fired shot, a build with these two list entries against one
+without them: 183 pixels differ, a small electric ring beside the locked rival. So
+`WO_SHIP_SPARK_DAMAGE_LEACHBEAM` joins HD's `far_bars` and `sprites`
+(`the_leach_hit_spark_streaks_load_as_sprite_bars_where_the_title_lists_them`). 2048 and Omega:
+2048's `Particles2048` and Omega's `particles2048` copies of `wo_ship_spark_damage_leachbeam`
+hold no class 6 or 7 emitter: checked, differs. Omega's HD-layout `particles` copy holds the same two
+class-6 emitters: checked, applies, not wired. 2048's HD-layout `particles` directory is not swept.
+
+**The Cannon's craft hit (`WO_SHIP_SPARK_DAMAGE_WEAPON`) is not decided.** The same tool with state 8,
+held 8 units behind, binds the same six textures as a control that never fires (button `l2`), and both
+are full of a continuous contact spark (the textures the floor film binds for the no-damage spark).
+Nothing confirmed that a round landed there. A second film 20 units back (triangle held 150 frames,
+`rival_shield` now in each record) bound no contact spark but left the rival's shield at 135 throughout,
+and it bound the absorb's textures, so state 8 landed nothing in that run. A pair needs a hit read off
+the rival's shield. It stays procedural.
+
 ## 2026-11-15: the damage smoke re-read, and a film of a hit
 
 Lane `hd-impact`. Four corrections to "The damage smoke" above, each from the disassembly of

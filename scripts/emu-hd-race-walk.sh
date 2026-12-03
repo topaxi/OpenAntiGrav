@@ -27,8 +27,9 @@ sleep 3
 : > "$W/serve.log"
 (nohup env -u WAYLAND_DISPLAY uv run --with evdev python3 -u scripts/rpcs3-drive.py \
    --image "$main/data/images/hdfury-ps3-eu-dec.iso" --log-dir "$W/serve" serve \
-   > "$W/serve.log" 2>&1 &)
-for _ in $(seq 1 240); do grep -q "^serving\|Error\|Traceback" "$W/serve.log" && break; sleep 2; done
+   --timeout "${OAG_RPCS3_BOOT_TIMEOUT:-240}" > "$W/serve.log" 2>&1 &)
+boot_polls=${OAG_RPCS3_BOOT_TIMEOUT:-240}
+for _ in $(seq 1 "$boot_polls"); do grep -q "^serving\|Error\|Traceback" "$W/serve.log" && break; sleep 2; done
 grep -q "^serving" "$W/serve.log" || { tail -5 "$W/serve.log" >&2; echo "boot failed" >&2; exit 1; }
 export OAG_RPCS3_ATTACH=1
 screen() { $drive status | sed -E 's/.*screen //'; }

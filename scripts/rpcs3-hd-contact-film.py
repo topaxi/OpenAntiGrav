@@ -6,11 +6,14 @@
     OAG_RPCS3_ATTACH=1 uv run --with evdev python3 scripts/emu-run.py -- \\
         python3 scripts/rpcs3-hd-contact-film.py --out DIR --mode wall [--side 1] [--drift 1.5]
     ... --mode pair [--back 3]
+    ... --mode floor [--drift 3] [--hold 3]      # `--drift 0` is the no-push control
 
 An attached RPCS3 in a running race (START RACE is tapped until the lap clock runs). CROSS is held, so the
 player accelerates. `--mode wall` shifts the player's body `--drift` units a game frame along its own right row (`--side` 1 or -1) until
 the contact words report a wall record, then `--hold` frames more; `--mode pair` holds the player `--back`
-units behind the nearest rival ahead, sharing its velocity and basis, as `rpcs3-hd-missile-film.py` does. From the first
+units behind the nearest rival ahead, sharing its velocity and basis, as `rpcs3-hd-missile-film.py` does. `--mode floor`
+pushes the body `--drift` units into the road along its own down axis for the first `--hold` frames (the push of
+`rpcs3-hd-floor-spark-ride.py`, which needs a gdb stub) and keeps every frame from the first push. From the first
 frame the craft's contact words read a contact (`ship + 0x690c` the frame's largest impulse, `ship + 0x6910`
 the record's word 0: zero for a wall, non-zero for a craft; `collision-cues.md`) it keeps every game frame for
 `--frames`: the screenshot, the command ring with the vertex spans of its `QUADS` draws (`ring/`), mip level 0 of
@@ -56,6 +59,13 @@ def contact_words(mem, ship):
     return mem.f32(ship + IMPULSE), mem.u32(ship + RECORD_WORD)
 
 
+def record_classes(mem, body):
+    """The class word of each contact record in the body's ring (`body + 0x220`, `0x50` apart, count at `+0x4a0`):
+    1 floor, 3 mag floor, 2 reset (`collision-cues.md`, "which records carry no friction")."""
+    count = mem.u32(body + 0x4A0)
+    return [count] + [mem.u32(body + 0x264 + 0x50 * i) for i in range(6)]
+
+
 def run(session, gdb, mem, args, out):
     read = gdb.read
     for _ in range(60):
@@ -75,6 +85,12 @@ def run(session, gdb, mem, args, out):
     else:
         sys.exit("the race never reached %.1f s on the lap clock" % args.fire_after)
     session.pad.set("cross", True)
+    if args.mode == "floor" and args.run_up > 0:
+        end = mem.f32(ship + film.LAP_CLOCK) + args.run_up
+        while mem.f32(ship + film.LAP_CLOCK) < end:
+            gdb.resume()
+            time.sleep(0.2)
+            gdb.pause()
     rival_body = None
     if args.mode == "pair":
         for _ in range(600):
@@ -90,7 +106,17 @@ def run(session, gdb, mem, args, out):
     state = {"contact": False, "pushed": 0}
 
     def step():
-        if rival_body is not None:
+        if args.mode == "floor":
+            if state["pushed"] < args.hold:
+                state["pushed"] += 1
+                pose = place.read_pose(gdb, body)
+                down = [-x for x in pose["rows"][1]]
+                pos = tuple(pose["pos"][i] + down[i] * args.drift for i in range(3))
+                place.write_pose(gdb, body, pos, [tuple(x) for x in pose["rows"]],
+                                 sum(v * v for v in pose["vel"]) ** 0.5)
+                vel = [pose["vel"][i] + down[i] * args.slam for i in range(3)]
+                gdb.write(body + place.B_VELOCITY, struct.pack(">3f", *vel))
+        elif rival_body is not None:
             film.place_behind(gdb, body, rival_body, args.back)
         elif not state["contact"] or state["pushed"] < args.hold:
             state["pushed"] += state["contact"]
@@ -139,7 +165,7 @@ def run(session, gdb, mem, args, out):
         pose["race_clock_s"] = mem.f32(ship + film.LAP_CLOCK)
         pose["craft"] = film.craft_poses(gdb)
         frames.append((stem, out / ("%s.png" % stem), candidates, pose))
-        shots[stem] = {"frame": n, "since_contact": n - first, "race_clock_s": mem.f32(ship + film.LAP_CLOCK),
+        shots[stem] = {"classes": record_classes(mem, body), "frame": n, "since_contact": n - first, "race_clock_s": mem.f32(ship + film.LAP_CLOCK),
                        "impulse": impulse, "record_word": word, "player": place.read_pose(gdb, body),
                        "craft": film.craft_poses(gdb), "quads_draws": quads}
         (out / "shots.json").write_text(json.dumps(shots, indent=1) + "\n")
@@ -150,8 +176,9 @@ def run(session, gdb, mem, args, out):
         impulse, word = contact_words(mem, ship)
         wall = args.mode == "wall" and impulse > 0 and word == 0
         pair = args.mode == "pair" and impulse > 0 and word != 0
-        trail.append({"frame": n, "impulse": impulse, "word": word})
-        if first is None and (wall or pair):
+        trail.append({"frame": n, "impulse": impulse, "word": word, "classes": record_classes(mem, body)})
+        floor = args.mode == "floor"
+        if first is None and (wall or pair or floor):
             first = n
             state["contact"] = True
             print("frame %d: %s contact, impulse %.2f" % (n, args.mode, impulse), flush=True)
@@ -172,10 +199,13 @@ def run(session, gdb, mem, args, out):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--mode", choices=("wall", "pair"), required=True)
+    ap.add_argument("--mode", choices=("wall", "pair", "floor"), required=True)
     ap.add_argument("--side", type=float, default=1.0, help="wall mode: 1 shifts along the body's right row, -1 the other way")
-    ap.add_argument("--drift", type=float, default=1.5, help="wall mode: units shifted sideways every game frame before the contact")
-    ap.add_argument("--hold", type=int, default=3, help="wall mode: game frames the shift goes on after the first contact")
+    ap.add_argument("--drift", type=float, default=1.5, help="wall mode: units shifted sideways every game frame before the contact; floor mode: units into the road "
+                             "a frame, 0 is the control")
+    ap.add_argument("--hold", type=int, default=3, help="wall mode: game frames the shift goes on after the first contact; floor mode: game frames pushed")
+    ap.add_argument("--run-up", type=float, default=0.0, help="floor mode: lap clock seconds accelerating before the first push")
+    ap.add_argument("--slam", type=float, default=0.0, help="floor mode: downward speed added to the body on every pushed frame")
     ap.add_argument("--back", type=float, default=3.0, help="pair mode: units behind the rival")
     ap.add_argument("--frames", type=int, default=24, help="game frames kept from the first contact")
     ap.add_argument("--max-frames", type=int, default=400, help="game frames to wait for the contact")
