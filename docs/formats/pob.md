@@ -1769,7 +1769,7 @@ magic. The sweep is a no-op without `OAG_SWEEP`.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | HD/Fury | 84 | 1 | 69 | 48 | 19 | 29 | 85 |
 | 2048 | 100 | 2 | 51 | 43 | 11 | 32 | 70 |
-| Omega (`particles` and `particles2048`, 97 and 112 distinct) | 209 | 4 | 115 | 94 | 28 | 66 | 169 |
+| Omega (`particles` and `particles2048`, 97 and 112 distinct) | 209 | 4 | 115 | 91 | 25 | 66 | 161 |
 | Pure (EU and USA, identical) | 37 | 0 | 13 | 8 | 4 | 4 | 10 |
 | Pulse PS2 | 44 | 0 | 24 | 0 (every streak by the PSP law) | 0 | 0 | 0 |
 | Pulse PSP | 35 | 0 | 22 | 0 (exempt) | 0 | 0 | 0 |
@@ -1839,7 +1839,7 @@ sweep finds them on the profile and asserts it (`WO_REPULSER`, the LeachBeam's t
   Mine, Rocket (track), Repulser and Shuriken effects; tier 3 the wreck plume and explosion. 32 more with
   no trigger, among them the three `WO_DAMAGE_*` and `WO_DEBRIS_FIRE`. The collision spark pair, the
   Plasma collapse and the Rocket flare draw bars ("The 2048 and Omega check").
-- **Omega** (28 wired rows over the two directories; 66 unwired): tier 1 `WO_SHIP_SPARK_DAMAGE_WEAPON`,
+- **Omega** (25 wired rows over the two directories; 66 unwired): tier 1 `WO_SHIP_SPARK_DAMAGE_WEAPON`,
   tier 2 the rest of the weapon list above, tier 3 the wreck explosion and plume, each once per
   directory. `particles` and `particles2048` carry the same names; the race reads `particles2048` only for
   a 2048 circuit (`effect_dir_by_circuit`).
@@ -1868,12 +1868,13 @@ left out below. `live_cap`, `per_emission`, `lifetime_ticks` and `duration_ticks
 | `WO_CANNON_SPARKS_DETONATOR`, `WO_QUAKE_DETONATOR`, the two trail hits | listed before | listed before | **ported** already |
 | `WO_PLASMA_CHARGING`, `_LAUNCH`, `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` | no streak | streaks in `particles`, but **no trigger** | **checked, differs**: nothing plays them |
 | `WO_BOMB_RAYS`, `WO_DAMAGE_MODERATE`, `WO_DAMAGE_CRITICAL` | a streak each, but **no trigger** (HD adds `BombRays` and the damage states with its own `Title` rows; neither of these two does) | the same | **checked, differs**: listing them would draw nothing; the triggers are unread |
-| `WO_QUAKE` | no streak (`FIRE_STREAKS` and `SPARKS` absent) | `particles`: both streaks differ in schedule, `size`, `colour_scale` (`FIRE_STREAKS` `colours` too); `particles2048` holds neither | 2048 **checked, differs**; Omega **checked, applies, not wired** |
-| `WO_MINE_EXPLO` | another file: one streak of its own, `SPARKS` | both directories carry `streaks_fat`, `plasma_core` and `sparks`, differing in `shape`, `colours`, `size`, `colour_scale`, schedule | 2048 **checked, differs**; Omega **checked, applies, not wired** |
+| `WO_QUAKE` | no streak (`FIRE_STREAKS` and `SPARKS` absent) | `particles`: both streaks differ in schedule, `size`, `colour_scale` (`FIRE_STREAKS` `colours` too); `particles2048` holds neither | 2048 **checked, differs**; Omega **ported** (`particles`) |
+| `WO_MINE_EXPLO` | another file: one streak of its own, `SPARKS` | both directories carry `streaks_fat`, `plasma_core` and `sparks`, differing in `shape`, `colours`, `size`, `colour_scale`, schedule | 2048 **checked, differs**; Omega **ported**, both |
 | `WO_MISSILE_HEAD` | no streak | `sparks_out` is HD only in both; `particles` keeps `plasma_goo` | **checked, differs** (the matched emitter is `sparks_out`) |
 
-The census moves from 47 to **43** white effects on 2048 and from 107 to **94** on Omega: 4 and 13
-rows, each with `white` 0 and no missing sprite. The gated sweep asserts those counts; the disc-backed
+The census moves from 47 to **43** white effects on 2048 and from 107 to **91** on Omega: 4 and 16
+rows, each with `white` 0 and no missing sprite (Omega's last three are `WO_QUAKE` in `particles`
+and `WO_MINE_EXPLO` in both directories). The gated sweep asserts those counts; the disc-backed
 Detonator wall-death tests (`crates/raceplay/src/tests/lineage_bars.rs`) assert which effects draw bars.
 
 **The draw law on the two titles.**
