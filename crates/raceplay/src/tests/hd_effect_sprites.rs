@@ -309,20 +309,49 @@ fn trail_hit_burst(listed: bool) -> Option<oag_fx::psys::Effect> {
     Some(effect)
 }
 
-/// HD, 2048 and Omega list the trail-hit burst, the Detonator wall spark's three streaks and the
-/// EMP's sparks for HD's class-6 bar draw, and HD the Plasma's five effects, whose lightning is
-/// that class; a per-effect choice, not a title-wide one.
+/// HD, 2048 and Omega list their streak effects for HD's class-6 bar and class-7 capped bar
+/// draws; a per-effect choice, not a title-wide one.
 #[test]
-fn hd_2048_and_omega_list_the_trail_hit_burst_for_the_far_bar_draw_and_hd_its_plasma() {
+fn hd_2048_and_omega_list_their_streak_effects_for_the_bar_draws() {
     use oag_title::engine_effects as n;
+    // 2048 and Omega: HD's streak effects they ship the same emitters for
+    // (`docs/formats/pob.md`, "The 2048 and Omega check").
+    assert_eq!(
+        oag_2048::TITLE.effects.far_bars,
+        [
+            n::TRAIL_HITSHIP_EFFECT,
+            n::TRAIL_HITSHIP_RED_EFFECT,
+            n::DETONATOR_CANNON_SPARKS_EFFECT,
+            n::DETONATOR_EMP_EFFECT,
+            n::COLLISION_SPARK_EFFECT,
+            n::NO_DAMAGE_COLLISION_SPARK_EFFECT,
+            n::PLASMA_LIGHTNING_COLLAPSE_EFFECT,
+            n::ROCKET_FLARE_EFFECT,
+        ]
+    );
+    assert_eq!(
+        oag_omega::TITLE.effects.far_bars,
+        [
+            n::TRAIL_HITSHIP_EFFECT,
+            n::TRAIL_HITSHIP_RED_EFFECT,
+            n::DETONATOR_CANNON_SPARKS_EFFECT,
+            n::DETONATOR_EMP_EFFECT,
+            n::COLLISION_SPARK_EFFECT,
+            n::NO_DAMAGE_COLLISION_SPARK_EFFECT,
+            n::ABSORB_EFFECT,
+            n::PLASMA_FLARE_EFFECT,
+            n::PLASMA_LIGHTNING_EXPAND_EFFECT,
+            n::PLASMA_LIGHTNING_COLLAPSE_EFFECT,
+            n::ROCKET_FLARE_EFFECT,
+            n::TRACK_BLAST_EFFECT,
+        ]
+    );
     for title in [oag_2048::TITLE, oag_omega::TITLE] {
         assert_eq!(
-            title.effects.far_bars,
+            title.effects.capped_bars,
             [
-                n::TRAIL_HITSHIP_EFFECT,
-                n::TRAIL_HITSHIP_RED_EFFECT,
-                n::DETONATOR_CANNON_SPARKS_EFFECT,
-                n::DETONATOR_EMP_EFFECT,
+                n::COLLISION_SPARK_EFFECT,
+                n::NO_DAMAGE_COLLISION_SPARK_EFFECT
             ],
             "{}",
             title.name
