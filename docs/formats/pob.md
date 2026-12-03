@@ -1768,8 +1768,8 @@ magic. The sweep is a no-op without `OAG_SWEEP`.
 | Source | Effects | Refused by name | With class 6 or 7 | Still on the white profile | Wired and white | Unwired and white | White emitters |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | HD/Fury | 84 | 1 | 69 | 51 | 22 | 29 | 92 |
-| 2048 | 100 | 2 | 51 | 47 | 15 | 32 | 77 |
-| Omega (`particles` and `particles2048`, 97 and 112 distinct) | 209 | 4 | 115 | 107 | 41 | 66 | 194 |
+| 2048 | 100 | 2 | 51 | 43 | 11 | 32 | 70 |
+| Omega (`particles` and `particles2048`, 97 and 112 distinct) | 209 | 4 | 115 | 94 | 28 | 66 | 169 |
 | Pure (EU and USA, identical) | 37 | 0 | 13 | 8 | 4 | 4 | 10 |
 | Pulse PS2 | 44 | 0 | 24 | 0 (every streak by the PSP law) | 0 | 0 | 0 |
 | Pulse PSP | 35 | 0 | 22 | 0 (exempt) | 0 | 0 | 0 |
@@ -1835,40 +1835,81 @@ sweep finds them on the profile and asserts it (`WO_REPULSER`, the LeachBeam's t
   separate white from bar). Quake's bar is nearer on count and level on hue, ours'
   missile does not reach a wall and the rival's wreck is too small to show the sparks (`particle-bars.md`, "Not wired"). Four more white
   effects have no trigger.
-- **2048** (15 wired): tier 0 `WO_SHIP_COLL_SPARK_DAMAGE` (c6 2, c7 1) and `WO_SHIP_COLL_SPARK_NODAMAGE`;
-  tier 1 `WO_SHIP_SPARK_DAMAGE_WEAPON`; tier 2 the Missile, Cannon, Mine, Rocket (flare, track, craft),
-  Plasma collapse, Repulser and Shuriken effects; tier 3 the wreck plume and explosion. 32 more with no
-  trigger, among them the three `WO_DAMAGE_*` and `WO_DEBRIS_FIRE`.
-- **Omega** (41 wired rows over the two directories; 66 unwired): the same order: tier 0 the collision
-  spark pair, tier 1 `WO_SHIP_SPARK_DAMAGE_WEAPON` and `WO_WEAPON_ABSORB`, tier 2 the weapon list above,
-  tier 3 the wreck explosion and plume, each once per directory. `particles` and `particles2048` carry
-  the same names; the race reads `particles2048` only for a 2048 circuit (`effect_dir_by_circuit`).
+- **2048** (11 wired rows white): tier 1 `WO_SHIP_SPARK_DAMAGE_WEAPON`; tier 2 the Missile, Cannon,
+  Mine, Rocket (track), Repulser and Shuriken effects; tier 3 the wreck plume and explosion. 32 more with
+  no trigger, among them the three `WO_DAMAGE_*` and `WO_DEBRIS_FIRE`. The collision spark pair, the
+  Plasma collapse and the Rocket flare draw bars ("The 2048 and Omega check").
+- **Omega** (28 wired rows over the two directories; 66 unwired): tier 1 `WO_SHIP_SPARK_DAMAGE_WEAPON`,
+  tier 2 the rest of the weapon list above, tier 3 the wreck explosion and plume, each once per
+  directory. `particles` and `particles2048` carry the same names; the race reads `particles2048` only for
+  a 2048 circuit (`effect_dir_by_circuit`).
 
 ### The 2048 and Omega check
 
-All 13 names in HD's `FAR_BARS` (the collision spark, the Detonator cannon spark `WO_CANNON_SPARKS_DETONATOR`,
-the two trail hits, the EMP's `WO_QUAKE_DETONATOR`, the Plasma's five, `WO_BOMB_RAYS`, `WO_ROCKET_FLARE`,
-`WO_ROCKET_EXPLO_TRACK`) are authored in 2048's `Particles2048` and in both of Omega's directories: none is
-absent. **Checked, applies, not wired**, with what differs:
+Every effect HD lists in `far_bars` or `capped_bars` was compared emitter by emitter with 2048's
+`Data\Particles2048` copy and Omega's `Data\particles` and `Data\particles2048` copies (the census
+sweep above prints one `LINEAGE` line per title, directory and effect, naming the fields that differ and
+never their values; `emitter_differences` in `crates/raceplay/src/tests/streak_census.rs` is the field list,
+plus the texture path stem and the sprite templates). **Omega's record has 8 more bytes from `+0xc84`**, so
+its `frame_range` and `size_span` differences are the reader looking at HD's offsets, not data, and are
+left out below. `live_cap`, `per_emission`, `lifetime_ticks` and `duration_ticks` are the pool's schedule;
+`render_mode`, `blend_class`, `aspect`, `atlas_grid` and the texture decide what the bar draws.
 
-- HD's `far_bars` also names the no-damage floor spark, `WO_WEAPON_ABSORB` and the LeachBeam hit spark.
-  The floor spark ships with the same classes on 2048 and both Omega directories (applies, not wired);
-  the absorb has a streak only in Omega's HD-layout `particles` (differs elsewhere); the LeachBeam hit
-  spark's streaks are in Omega's HD-layout `particles` copy only.
-- Streak emitters present, listed on 2048 and Omega too (their `far_bars` hold the trail hits, the
-  Detonator cannon spark and the EMP): drawn by the bar, nothing open.
-- Present and **white on both** because only HD lists them: `WO_SHIP_COLL_SPARK_DAMAGE` (2048 c6 2 and c7 1;
-  Omega c6 1 and c7 1), `WO_PLASMA_LIGHTNING_COLLAPSE`, `WO_BOMB_RAYS`, `WO_ROCKET_FLARE` (2048 c6 1, Omega 3)
-  and `WO_ROCKET_EXPLO_TRACK` (2048 c6 1, Omega 3).
-- **Differs:** 2048's files for `WO_PLASMA_HEAD`, `_CHARGING`, `_LAUNCH` and `_LIGHTNING_EXPAND` hold no
-  class 6 or 7 emitter, and nor do Omega's `Data\particles2048` copies; Omega's HD-layout `Data\particles` copies
-  do (1, 2, 2 and 1 white).
-- The draw law itself: render mode 5 is read in HD's `PartRender` SPU job and in Omega's CPU twin (they
-  agree instruction for instruction); **2048's own executable is unread**, its application is HD's law
-  inherited (`engine-trail.md`, "The class-6 draw law" and its lineage note).
+| Effect | 2048 | Omega | Outcome |
+| --- | --- | --- | --- |
+| `WO_SHIP_COLL_SPARK_DAMAGE` (`far_bars`, `capped_bars`) | three streak emitters; the difference from HD is `live_cap` (and `per_emission` on `bits`) | both directories lack HD's `_TRAIL`; `WO_SHIP_COLL_SPARK` differs in `size`, `colour_scale`, `modifiers`, `live_cap`; `bits` in `colours`, schedule | **ported**, both |
+| `WO_SHIP_COLL_SPARK_NODAMAGE` (both lists) | `live_cap`; `bits` also `duration_ticks`, `extent`, `per_emission` | `live_cap`, `size`, `modifiers`, `per_emission` (`particles` only), `bits` schedule (and `duration_ticks`, `extent` in `particles2048`) | **ported**, both |
+| `WO_PLASMA_LIGHTNING_COLLAPSE` | every field identical | `particles`: `per_emission`, `live_cap`, `colours`, `alpha`, `colour_scale`, `modifiers`; `particles2048`: `modifiers` | **ported**, both |
+| `WO_ROCKET_FLARE` | `WO_ROCKET_FIRE` differs in `per_emission`, `live_cap`; `launch_flare` is not a streak here (`render_mode`, `colour_mode`, `colours`, `size`, texture) | `WO_ROCKET_FIRE` and `launch_flare` differ in `colour_scale` and schedule; `sparky` is an extra streak of Omega's own | **ported**, both (2048 draws one bar, HD two) |
+| `WO_ROCKET_EXPLO_TRACK` | the one streak is the root, which HD does not draw as a streak; `render_mode`, `blend_class`, `colours`, texture all differ | three of HD's four streak emitters (`FIRESPIKES`, `FIRE_TRAILS_ONEQUAD`, `SPARKS`; no `FIREBALL_PARENT`), each with different `speed`, `size`, `colours`, `alpha`, schedule, `FIRESPIKES` its own texture | 2048 **checked, differs**; Omega **ported** (its own mode 5 draws its own emitters) |
+| `WO_WEAPON_ABSORB` | no streak (`render_mode`) | streak in `particles` only: `size`, `alpha`, `colour_scale`, `per_emission` | 2048 **checked, differs**; Omega **ported** |
+| `WO_PLASMA_HEAD` | no streak | streak in `particles` only: `colours`, `colour_scale`, `modifiers` | 2048 **checked, differs**; Omega **ported** (HD names `WO_PLASMA_HEAD` its flare) |
+| `WO_PLASMA_LIGHTNING_EXPAND` | no streak | streak in `particles` only: `colours`, `size`, `alpha`, `colour_scale`; `shockdistort` extra | 2048 **checked, differs**; Omega **ported** |
+| `WO_CANNON_SPARKS_DETONATOR`, `WO_QUAKE_DETONATOR`, the two trail hits | listed before | listed before | **ported** already |
+| `WO_PLASMA_CHARGING`, `_LAUNCH`, `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` | no streak | streaks in `particles`, but **no trigger** | **checked, differs**: nothing plays them |
+| `WO_BOMB_RAYS`, `WO_DAMAGE_MODERATE`, `WO_DAMAGE_CRITICAL` | a streak each, but **no trigger** (HD adds `BombRays` and the damage states with its own `Title` rows; neither of these two does) | the same | **checked, differs**: listing them would draw nothing; the triggers are unread |
 
-2048 and Omega name no `WO_DAMAGE_*` trigger (HD-gated), so those are white and unwired there. Pure and
-Pulse run the PSP engine's pool bar, a different law (`particle-bars.md`).
+The census moves from 47 to **43** white effects on 2048 and from 107 to **94** on Omega: 4 and 13
+rows, each with `white` 0 and no missing sprite. The gated sweep asserts those counts; the disc-backed
+Detonator wall-death tests (`crates/raceplay/src/tests/lineage_bars.rs`) assert which effects draw bars.
+
+**The draw law on the two titles.**
+
+- Omega reads both modes in its own code: mode 5 and mode 6 in `Particle_PushBatchByMode`
+  ([trail-hits.md](../ghidra/functions/ps4-omega-eu/trail-hits.md), confidence 75 and 85). Its fields
+  are not checkable live (no guest memory readout, and shadPS4's race frames are not trusted), so its
+  evidence is the code and the field comparison.
+- **2048's own executable is unread** for the particle draw; its lists are HD's law applied by lineage
+  (confidence 65 for the spark, a match by eye against one boot, below; 55 for the collapse and the
+  Rocket flare, which no 2048 frame has judged).
+
+#### 2048 against the original, the contact spark
+
+**Original.** Vita3K `v0.2.1`, Wipeout 2048 EU v1.04, Single Player Campaign "2048 - Event 1" (Empire
+Climb), Pilot Assist Off, the game window recorded at 30 fps with `ffmpeg -f x11grab` while the stick
+zigzags with R1 held. At a wall contact the craft sheds **a burst of about a dozen thin, straight,
+pale-yellow lines with a soft glow** from the contact point on the nose, which fly back past the camera
+over about 6 frames (0.2 s). The HUD flashes the shield bar; the damage and no-damage variants were not
+told apart. Seen on one boot, in two separate recordings of it (two further boots hung before a race,
+at 99 % load and on the publisher splash), so the count and the duration are single-boot figures.
+
+**Where the frames are.** `data/reference/2048-contact-spark/`: `0552.png` to `0556.png` are five
+consecutive frames of the original's recording, `ours-before-411/420.png` and
+`ours-after-411/420.png` ours, `ours.inputs` the input script and `compare.png` the 4x crops side by
+side. To retake the original: a private Vita3K profile
+([vita3k-capture.md](../reverse-engineering/vita3k-capture.md)), `vita3k-drive.py boot`, tap Single
+Player Campaign and the first node, set Pilot Assist Off in the pause menu's options (a Retry after
+that stalled at 56 %, so relaunch), then record `ffmpeg -f x11grab -framerate 30 -video_size 960x544`
+while holding `e` and alternating `a` and `d` every 1.3 s.
+
+**Ours.** The same event, headless, `--input-script` of `360 cross` then six pairs of `80 cross left`,
+`80 cross right`, `--screenshot` at ticks 411 and 420 (`--trace-out` of the same script puts the first
+contact at tick 406). Before the change the contact's streaks are fat white capsules (the procedural
+profile); after, they are thin, tapered, pale-yellow needles, as the original's are, in width and tint.
+Read by eye at 4x on both frames; no width was measured (the track's light strips pass any luminance
+threshold). **Not matched:** pose and place (two different contacts), and the count, ours showing two or
+three streaks in view where the original shows about a dozen. Why is unread: nothing here separates
+the number spawned from the number drawn or in view.
 
 ### The HD hit fire
 

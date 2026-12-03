@@ -105,6 +105,7 @@ mod incoming_warnings;
 mod laid_from_rear;
 mod leach_ball_draw;
 mod leach_beam;
+mod lineage_bars;
 mod load;
 mod local_seat_fx;
 mod lock;
