@@ -204,7 +204,10 @@ the maintainer's choice, 2026-12-03.
 This build matches the rest: every chain screen arrives on its first row, Back is one screen,
 `SINGLE PLAYER` opens on the mode screen with no position kept across openings or launches,
 and `Team Selection`'s Back lands on the screen that picked the event
-(`campaign_cursor_ground_truth::pure_chain`, one test per case).
+(`campaign_cursor_ground_truth::pure_chain`, one test per case). Every chain screen's footer
+draws `Confirm` and `Back`, as the original's does (none authors `NavigationButtons`), though
+here the chain stands over the main page; the `Back` hint is a click and touch target, and
+the secondary button, Escape and a phone's system Back do the same.
 
 ## After a race
 
