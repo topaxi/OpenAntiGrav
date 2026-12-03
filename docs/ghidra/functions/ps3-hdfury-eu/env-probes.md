@@ -246,8 +246,11 @@ above), `probes::tests`, `psys::colour::tests::relight_*` and
 HD's mode-3 effects: `WO_CANNON_SPARKS`, `WO_DAMAGE_MODERATE`, `WO_DEBRIS_SPARKS`,
 `WO_MINE_EXPLO`, `WO_ROCKET_EXPLO`, `WO_ROCKET_EXPLO_TRACK`, `WO_ROCKET_FLARE`,
 `WO_SHIP_DEATH_DAMAGE_PLUME`, `WO_SHIP_EXPLOSION` (`psys_ground_truth.rs` prints them). Every one
-plays on the view's shared stage. **Not wired:** the rocket's ribbon (`oag_fx::rocket_smoke`),
-the other consumer of the same sample, still pushes white. This lane did not pair it.
+plays on the view's shared stage. The rocket's ribbon (`oag_fx::rocket_smoke`), the other
+consumer of the same sample, takes it at the rocket on every push (`oag_raceplay::rocket_smoke`,
+2026-12-03, `rocket-smoke-light`; `raceplay tests::rocket_smoke_light`, and the disc test
+`hd_rocket_smoke_ground_truth::a_volley_lays_three_ribbons_that_age_out_after_the_rockets_in_the_scene_light`); paired in
+[particle-fill.md](../../../rendering/particle-fill.md), "The ribbon's colour is the scene light".
 
 **Lineage.** 2048: **checked, differs**. Its particle update has no light term: mode 3 is the
 reversed walk (`docs/formats/pob.md`, "The colour table is RGB-only", confidence 65). Its
