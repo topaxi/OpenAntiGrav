@@ -332,6 +332,7 @@ fn hd_2048_and_omega_list_the_trail_hit_burst_for_the_far_bar_draw_and_hd_its_pl
         [
             n::COLLISION_SPARK_EFFECT,
             n::NO_DAMAGE_COLLISION_SPARK_EFFECT,
+            n::ABSORB_EFFECT,
             n::DETONATOR_CANNON_SPARKS_EFFECT,
             n::TRAIL_HITSHIP_EFFECT,
             n::TRAIL_HITSHIP_RED_EFFECT,
@@ -604,6 +605,53 @@ fn the_no_damage_spark_streaks_load_as_sprite_bars_where_the_title_lists_them() 
             .iter()
             .all(|(_, draw, _)| *draw == StreakDraw::Procedural),
         "without the lists the streaks are the procedural profile, which samples no sprite"
+    );
+}
+
+/// `WO_WEAPON_ABSORB`'s root is class 6 (aspect 1.0) off its own sheet; its other two emitters are
+/// billboards. Listed, the root is HD's bar, else the procedural profile, which samples nothing
+/// (`docs/rendering/weapon-absorb-pairs.md`, "HD: the burst's streak is a sheet bar").
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn the_absorb_burst_streak_loads_as_the_sheet_bar_where_the_title_lists_it() {
+    use oag_fx::psys::streak::StreakDraw;
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let mut archives = oag_hd::open(&image.display().to_string()).expect("HD opens");
+    let title: &Title = oag_hd::TITLE;
+    let dir = title.race.effect_dir_for("track");
+    let mut load = |effects: &oag_title::Effects| {
+        crate::assets::listed_particle_effect(
+            &mut archives,
+            dir,
+            effects,
+            oag_title::engine_effects::ABSORB_EFFECT,
+            false,
+            title.effects.colour_walk,
+            title.effects,
+        )
+        .expect("the effect loads")
+        .0
+    };
+    let streaks = |effect: &oag_fx::psys::Effect| -> Vec<(StreakDraw, bool)> {
+        effect
+            .emitters
+            .iter()
+            .filter(|e| e.render != oag_fx::psys::Render::Billboard)
+            .map(|e| (e.streak, e.sprite.is_some()))
+            .collect()
+    };
+    assert_eq!(
+        streaks(&load(title.effects)),
+        [(StreakDraw::FarBar { aspect: 1.0 }, true)]
+    );
+    let mut bare = *title.effects;
+    bare.far_bars = &[];
+    assert_eq!(
+        streaks(&load(&bare)),
+        [(StreakDraw::Procedural, true)],
+        "without the list the streak is the procedural profile"
     );
 }
 
