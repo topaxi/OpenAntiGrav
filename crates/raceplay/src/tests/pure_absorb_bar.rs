@@ -10,7 +10,9 @@ use oag_core::math::Vec3;
 use oag_fx::psys::streak::{Kept, KeptBar, StreakDraw};
 use oag_fx::psys::{System, TICK_HZ};
 use oag_title::Title;
-use oag_title::engine_effects::{ABSORB_EFFECT, COLLISION_SPARK_EFFECT};
+use oag_title::engine_effects::{
+    ABSORB_EFFECT, COLLISION_SPARK_EFFECT, NO_DAMAGE_COLLISION_SPARK_EFFECT,
+};
 
 use crate::assets::{listed_particle_effect, particle_effect};
 
@@ -29,9 +31,16 @@ fn only_pure_lists_effects_for_the_pool_bar_and_only_the_absorb_burst() {
     assert!(oag_pulse::TITLE.effects.templates.is_empty());
     assert_eq!(
         oag_pure::TITLE.effects.pool_bars,
-        [ABSORB_EFFECT, COLLISION_SPARK_EFFECT]
+        [
+            ABSORB_EFFECT,
+            COLLISION_SPARK_EFFECT,
+            NO_DAMAGE_COLLISION_SPARK_EFFECT
+        ]
     );
-    assert_eq!(oag_pure::TITLE.effects.capped_bars, [COLLISION_SPARK_EFFECT]);
+    assert_eq!(
+        oag_pure::TITLE.effects.capped_bars,
+        [COLLISION_SPARK_EFFECT]
+    );
     assert!(oag_pure::TITLE.effects.templates.is_empty());
     assert!(oag_pure::TITLE.effects.names().contains(&ABSORB_EFFECT));
     for title in [
@@ -151,9 +160,10 @@ fn pure_loads_its_absorb_burst_as_the_pool_bar_and_can_play_its_templates() {
 }
 
 /// `WO_SHIP_COLL_SPARK_DAMAGE.POB` authors two class-6 emitters (the spark and its trail) and one
-/// class-7 (`bits`). Loaded by Pure's table the class-6 pair is the pool bar and the class-7 the
-/// capped bar, as a wall scrape's GE list draws them (six and ten vertices a particle); the plain
-/// load, and any title that does not list the effect, keeps every one procedural.
+/// class-7 (`bits`); `WO_SHIP_COLL_SPARK_NODAMAGE.POB` the two class-6 alone. Loaded by Pure's table
+/// the class-6 pair is the pool bar and the class-7 the capped bar, as a wall scrape's GE list draws
+/// them (six and ten vertices a particle); the plain load, and any title that does not list the
+/// effect, keeps every one procedural.
 #[test]
 #[ignore = "needs data/images/pure-psp-usa.chd"]
 fn pure_loads_its_collision_spark_streaks_as_the_pool_and_capped_bars() {
@@ -176,12 +186,31 @@ fn pure_loads_its_collision_spark_streaks_as_the_pool_and_capped_bars() {
         .count();
     assert_eq!((bars, capped), (2, 1), "{draws:?}");
 
-    let plain = pure_effect(oag_pure::TITLE, COLLISION_SPARK_EFFECT, Load::Plain)
-        .expect("same image");
+    let plain =
+        pure_effect(oag_pure::TITLE, COLLISION_SPARK_EFFECT, Load::Plain).expect("same image");
     assert!(
         plain
             .emitters
             .iter()
             .all(|e| e.streak == StreakDraw::Procedural)
+    );
+
+    let undamaged = pure_effect(
+        oag_pure::TITLE,
+        NO_DAMAGE_COLLISION_SPARK_EFFECT,
+        Load::Table,
+    )
+    .expect("same image");
+    let bars = undamaged
+        .emitters
+        .iter()
+        .filter(|e| matches!(e.streak, StreakDraw::Bar { .. }))
+        .count();
+    assert_eq!(bars, 2);
+    assert!(
+        undamaged
+            .emitters
+            .iter()
+            .all(|e| e.streak != StreakDraw::Capped)
     );
 }

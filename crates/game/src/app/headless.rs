@@ -579,8 +579,8 @@ fn pose_sparks(cli: &Cli) -> Result<Vec<oag_raceplay::ContactSeed>> {
         .map(|text| {
             let parts: Vec<&str> = text.split(':').collect();
             anyhow::ensure!(
-                (3..=4).contains(&parts.len()),
-                "--pose-spark {text:?} is not SLOT:NODE:AGE[:SEVERITY]"
+                (3..=5).contains(&parts.len()),
+                "--pose-spark {text:?} is not SLOT:NODE:AGE[:SEVERITY[:nodamage]]"
             );
             Ok(oag_raceplay::ContactSeed {
                 slot: parts[0].parse()?,
@@ -589,6 +589,13 @@ fn pose_sparks(cli: &Cli) -> Result<Vec<oag_raceplay::ContactSeed>> {
                 severity: match parts.get(3) {
                     Some(severity) => severity.parse()?,
                     None => oag_raceplay::HIT_SPARK_SEVERITY,
+                },
+                trigger: match parts.get(4) {
+                    Some(&"nodamage") => oag_title::Trigger::CollisionSparkNoDamage,
+                    Some(other) => {
+                        anyhow::bail!("--pose-spark {text:?}: {other:?} is not `nodamage`")
+                    }
+                    None => oag_title::Trigger::HitSpark,
                 },
             })
         })
