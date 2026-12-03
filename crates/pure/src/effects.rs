@@ -145,6 +145,9 @@ pub const EFFECTS: &Effects = &{
     effects.pool_bars = POOL_BARS;
     effects.capped_bars = CAPPED_BARS;
     effects.quake_look = QUAKE_LOOK;
+    // `ParticleSystem_UpdateParticles` (`0x0893e2f4`) takes the one-segment step, read live
+    // on PPSSPP (`docs/ghidra/functions/psp-pure-usa/particle-channels.md`).
+    effects.stepped_size = Some(Origin::Measured);
     effects
 };
 
