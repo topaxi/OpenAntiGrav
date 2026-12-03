@@ -291,7 +291,8 @@ strips before its particles since then; the evidence and the pairs are in
 
 - ~~The lighting volume behind `RibbonEffects_SampleLighting`~~: read 2026-12-03, the
   circuit's `.probes` tail ([env-probes.md](env-probes.md), "The scene light", 88). The
-  ribbon's push still takes `oag_fx::rocket_smoke::UNLIT_RGB`: wiring it is open.
+  ribbon's push takes it at the rocket (`oag_raceplay::rocket_smoke`, wired 2026-12-03);
+  `oag_fx::rocket_smoke::UNLIT_RGB` is the white of a race with no probes.
 - `Libc_Rand`'s range, which decides whether the 0.18 jitter is symmetric.
 - What offset from the rocket's own origin the pushed matrix carries
   (`0x00124880..0x00124888` adds a scaled vector to the position).

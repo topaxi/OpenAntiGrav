@@ -51,13 +51,9 @@ blast the struck craft's velocity, on HD, 2048 and Omega
     `701 none / 1 square / 408 none`, values on the page): faithful, the streams appear, but 0.16 and
     1.11 worse than the two waves alone until the two items below land.
   Left:
-  - **Wire item (RE read 2026-12-03):** the ribbon's vertex colour. `RibbonEffects_SampleLighting`
-    is the circuit's `.probes` light record at the nearest section (`env-probes.md`, "The scene
-    light", 88; `oag_vex::probes::SceneLights`). HD's lit particles take it since `particle-lighting`;
-    the Rocket ribbon's push (`oag_raceplay::rocket_smoke`, `UNLIT_RGB`) still draws white. Wire it
-    and pair the streams;
-    a second consumer and five live values of `L` (dark blue, `(22..50, 44..74, 59..100)` on Talon's
-    Junction) are in `ship-destroy.md`, "Live samples of `L`": the damage smoke is drawn white by ours and dark by the original;
+  - ~~**Wire item (RE read 2026-12-03):** the ribbon's vertex colour~~: wired (`rocket-smoke-light`,
+    `particle-fill.md`, "The ribbon's colour is the scene light"); far 0.233 s with the launch pose
+    35.68 to 34.84. The damage smoke is wired by `particle-lighting`;
   - the fan at the eye is wider than `spread` 0.05 gives: ours are three narrow strips right of
     centre, the original's four wide bands span the frame's bottom. Unread;
   - `trail` still reads as smooth white lobes (not looked at);

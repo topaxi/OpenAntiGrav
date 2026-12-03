@@ -414,8 +414,12 @@ returns, now read from the circuit's `.probes` and sampled per instance and upda
 [env-probes.md](../ghidra/functions/ps3-hdfury-eu/env-probes.md), "The scene light"), where they
 blended toward a chosen white. No weapon cell moves: the cells name the effects, not their
 colour source. 2048 and Omega: checked, differs (no light term in their walk). Pulse and Pure
-author no light blend. The Rocket's smoke ribbon, the same sample's other consumer, still
-pushes white (open).
+author no light blend. The Rocket's smoke ribbon, the same sample's other consumer, takes it
+too (2026-12-03, `rocket-smoke-light`): each node's vertex colour is the light at the rocket when it is
+pushed (`oag_raceplay::rocket_smoke`), times the ribbon draw's own 0.8 ambient, white only on a race
+with no `.probes` (**M**, 88; pinned by `tests::rocket_smoke_light` and the disc test
+`hd_rocket_smoke_ground_truth::the_ribbon_is_drawn_in_the_circuits_scene_light`). Only HD draws the
+ribbon (`WeaponModels::rocket_trail`), so 2048 and Omega: checked, not applicable.
 
 **HD's blends are encoded (2026-10-22, `hd-blend-space`).** Every HD weapon visual drawn into
 the race scene (models, psys, beams, flashes, the weapon quads) now combines with the scene in
