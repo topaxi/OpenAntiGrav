@@ -973,6 +973,17 @@ a `span("name")` nests inside it, and a thread that works for the load
 `join()`s it (`race-load`, `race-build`, and `join_concurrent()` for
 `race-music`). With no load open every call is a thread-local read.
 
+**The speed plans are one stage, `speed plans`** (the field's plan, the other
+hulls' and the routes', `learn_speed_plans`). Where they are learned ahead they
+run on a `speed-plans` thread, listed as concurrent. That thread takes its trace
+from the thread that starts it (`load_trace::handoff`), not by joining on its own:
+on a menu launch it is often started in the load's last statements, before it has
+run at all. The table is then printed when the thread ends, with the wall clock
+still stopped at `finish`, so its row can start at or run past the wall. A race
+that learns them on the first tick instead (a `--race` capture) shows the stage
+nested in the phase that ticked, on `main`. A race nothing reads plans in has no
+row: the default original driver on a circuit with no fork learns none.
+
 ```sh
 RUST_LOG=warn,oag=debug oag-game data/images/pulse-psp-eu.chd --no-audio --race \
     --screenshot out.png --ticks 1                  # headless: load, then the scene build
@@ -1003,8 +1014,8 @@ RUST_LOG=warn,oag=debug oag-game data/images/pulse-psp-eu.chd --no-audio --no-in
 - **What "accounted" means.** The share of the wall clock from `begin` to
   `finish` that some top-level stage was running for, the union of their
   intervals, so two threads busy at once explain that moment once. Threads that
-  run beside the load (`race-music`) are listed under "concurrent" and are not
-  in it. What is left is the poll between `race-load` finishing and the frame
+  run beside the load (`race-music`, `speed-plans`) are listed under "concurrent"
+  and are not in it. What is left is the poll between `race-load` finishing and the frame
   loop noticing, and the frame the build lands on.
 - **Where it begins and ends.** The menu path begins in
   `Session::start_race_loading` and ends where `advance_race_build` takes the
@@ -1016,7 +1027,8 @@ RUST_LOG=warn,oag=debug oag-game data/images/pulse-psp-eu.chd --no-audio --no-in
   race, about fifty lines (`logging.md`, "The log file").
 - **Adding a stage** is one line, `oag_assets::load_trace::phase("name")` where
   the work starts (or a `span` bound to a variable). The drive test
-  `drive_ground_truth::load_trace` fails when `race-build` stops reporting.
+  `drive_ground_truth::load_trace` fails when `race-build` or the `speed plans`
+  row stops reporting.
 
 Pulse PSP, the player's path (`--drive` above), measured 2026-12-02 on the
 branch that added the helper (`ee8061b1d`, release build), the development desktop
@@ -1204,7 +1216,10 @@ and clouds`, `race-banks` (`sound banks: read`, with its megabytes) beside it fo
 then `race-build` on `scene: sky, track shine, caustics`, where the shader compile sits. `race-build` is
 spawned when `race-load` lands, so those two never share a frame. The pause menu's foliage
 build (below, "Foliage pipelines at the switch to depth") runs on a `foliage` worker and shows
-as `foliage pipelines` while it compiles; work done on the frame thread itself cannot appear,
+as `foliage pipelines` while it compiles. Speed plans being learned ahead show as
+`speed-plans  speed plans`: beside `race-load` and `race-build` on a circuit with a fork
+(Pulse PSP EU `07_Track`), after the build lands where only this project's driver reads them.
+Work done on the frame thread itself cannot appear,
 because the overlay is drawn by the thread that is blocked doing it. `just test-data` runs `load_overlay_ground_truth`, which reads the corner
 of a real loading-screen frame under `dev` and under `fps`.
 
