@@ -327,7 +327,7 @@ fn the_moderate_smoke_is_drawn_in_the_scene_light_at_the_craft() {
     let mut effect = oag_fx::psys::Effect::parse(&blob, oag_fx::psys::ColourScale::Full)
         .expect("the hand-laid effect parses");
     effect.emitters[0].authored_colour_mode = 3;
-    effect.emitters[0].palette = Box::new([[1.0; 4]; 256]);
+    *effect.emitters[0].palette = [[1.0; 4]; 256];
     effect.with_colour_law(oag_fx::psys::ColourLaw::LightBlend);
     view.handles.insert(DamageModerate, effect);
     view.scene_lights = Some(one_section_lights([54, 79, 107]));
