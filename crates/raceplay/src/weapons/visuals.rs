@@ -1475,7 +1475,7 @@ impl RaceView {
             else {
                 continue;
             };
-            self.stage.play(&effect, projectile.position, 1.0);
+            play_bounce_burst(&mut self.stage, &effect, projectile);
         }
     }
 }

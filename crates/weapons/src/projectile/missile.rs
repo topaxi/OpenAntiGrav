@@ -23,7 +23,8 @@
 //!   confidence 90).
 //!
 //! **Ours:** the launch offset to the nose by the hull's extent (the original
-//! spawns at the craft's pose, see [`super::launch`]); dropping one lock
+//! spawns at its record's `+0x20` anchor, 4.87 ahead on Venom/Assegai; ours is
+//! about 4.7, `missile.md`, "A real press: the launch and the first wall"); dropping one lock
 //! condition (see [`lock`]); a slot index where the original has a pointer.
 
 use crate::Craft;
@@ -377,7 +378,9 @@ pub fn wrapped_gap(difference: f32, length: f32) -> f32 {
 ///
 /// then `direction * max(speed_kmh, 14.4) / 3.6`. This answers what
 /// [`super::launch`] records as open for the Rocket: for the Missile
-/// `launchSpeed` is an additive muzzle velocity over the launcher's own speed,
+/// `launchSpeed` is an additive muzzle velocity over the launcher's own speed
+/// (`craft velocity` is the vector the press stores; `docs/ghidra/functions/psp-pulse-usa/missile.md`,
+/// "A real press: the launch and the first wall"),
 /// and the class speed is where the ramp ends. **Not propagated to the Rocket**:
 /// `Rocket_Init` is a different function nobody re-read.
 ///

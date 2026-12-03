@@ -1,4 +1,5 @@
-//! Where a charge is laid: Pulse at the body, Pure at the rear anchor.
+//! Where a charge is laid: at the rear anchor for Pure, at the body for a title
+//! that does not.
 
 use super::*;
 use oag_gameplay::PlayerInputs;
@@ -27,15 +28,26 @@ fn laid_back_by(from_rear: bool) -> f32 {
 }
 
 /// Pure's `Mine_Init` and `Bomb_Init` take the rear anchor, measured 4.875
-/// behind the body; Pulse's is the body itself. Dropping the rule puts Pure's
-/// charges back inside the hull, where the original's are not.
+/// behind the body. Dropping the rule puts Pure's charges back inside the hull,
+/// where the original's are not.
 #[test]
 fn a_title_that_lays_from_the_rear_starts_its_charge_behind_the_body() {
     let at_body = laid_back_by(false);
     let at_rear = laid_back_by(true);
-    assert!(at_body.abs() < 0.5, "Pulse lays at the body: {at_body}");
+    assert!(
+        at_body.abs() < 0.5,
+        "without the rule, at the body: {at_body}"
+    );
     assert!(
         (at_rear - 4.875).abs() < 0.5,
-        "Pure lays at the rear anchor: {at_rear}"
+        "with it, at the rear anchor: {at_rear}"
     );
+}
+
+/// Pure says so in its own data. Pulse's anchor is measured the same and not wired
+/// (`docs/ghidra/functions/psp-pulse-usa/mine.md`, "A real press lays at the rear
+/// anchor").
+#[test]
+fn pure_lays_from_the_rear() {
+    assert!(oag_pure::TITLE.looks.laid_from_rear.applies_everywhere());
 }

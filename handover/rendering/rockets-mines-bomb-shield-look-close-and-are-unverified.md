@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-10-31
+updated: 2026-12-03
 summary: "Rocket flare/smoke read from GE dumps 2026-10-31 (haze cause found, smoke alpha table); Mine, Bomb, shield looks unverified"
 ---
 
@@ -48,6 +48,28 @@ checks these first rather than rediscovering them:
   the PS2 source renders it solid and static (its own thread).
 
 ## Open
+
+**A hand-set fire bit is not a press (2026-12-03).** `psp-weapon-pair.py` without `--press` skips
+`Weapon_RequestFire`'s stores of the launch anchor and of the vector at `record+0x10`
+([missile.md](../../docs/ghidra/functions/psp-pulse-usa/missile.md#a-real-press-the-launch-and-the-first-wall),
+[mine.md](../../docs/ghidra/functions/psp-pulse-usa/mine.md#a-real-press-lays-at-the-rear-anchor)).
+Pulse's original lays its Mine and Bomb at the rear anchor; ours still lays at the body. Open, to
+wire (one `Rule` in `crates/pulse/src/effects.rs`, 1 to 2 hours): with it on these fail, and pass
+with it off. `ai_dekonstruct_black_ground_truth::venom_seed_1` ("VENOM seed 1: 2 of 7 destroyed on
+the reversed layout, bound 1"); `arena_beneath_ground_truth::the_pulse_05_track_field_is_still_rescued_from_the_pit_under_its_road`
+("05_Track's pit rescues changed: [\"slot 2 lap 2 Some(ResetZone)@114\"]", left 0, right 1);
+`weapon_stamp_ground_truth::a_laid_bombs_body_and_lamp_stamp_the_mask` ("0 lamp pixels at 0xba: the
+bomb's glow batch did not stamp"); `mine_texture_scroll_ground_truth::a_laid_mines_texture_follows_the_animation_clock`
+("the mines moved by only 0 (floor 200000) between two clocks whose node poses match: their texture
+transform is not being written"). The causes are not looked at. The wire also moves the two
+`mine_ground_truth` lay assertions and the two Pulse cases of `projectile_tilt_ground_truth` to the
+anchor. Also open: the Mine and Bomb picture pairs below
+were taken by hand-set bit, with the charges at the body, and want re-taking with `--press`
+(30 to 45 minutes); HD, 2048 and Omega lay at the body on the withdrawn reading (inherit the
+anchor per lineage with the wire); Rocket, Plasma, Quake,
+LeachBeam, Shuriken and Shield pairs fired the same way are unchecked. Also open: our Missile's
+first update leaves unscaled (the original's at `0.75`), and the bounce frame of HD, 2048, Omega
+and of the Shuriken is unread.
 
 **2026-10-01 pass (Pulse PSP only), matched state.** Method, numbers and
 evidence are in `rocket-visuals.md`, `mine.md` and `shield-pickup.md` (each has a

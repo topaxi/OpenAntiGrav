@@ -318,7 +318,9 @@ rides! {
 }
 
 /// A Mine or Bomb is laid where the craft is, wherever it is tilted, and the
-/// drawn pose has the craft's up where the title poses it from the craft.
+/// drawn pose has the craft's up where the title poses it from the craft. On Pulse
+/// the original lays at the rear anchor, not wired (`mine.md`, "A real press lays
+/// at the rear anchor"); this pins this engine's lay point.
 ///
 /// Pulse's Mine spins on its own axis (`Mine_PoseNode`, measured), so its up
 /// is judged on HD, which keeps the frozen craft pose; Pulse's Bomb is posed once

@@ -35,19 +35,18 @@ pub(super) use visuals::{bounced_this_tick, missile_flare_anchors};
 // path: `visuals.rs` reaches all three directly by their bare names.
 #[cfg(all(test, feature = "view"))]
 pub(super) use visuals::{
-    advance_one_flare, bounce_effect_for, flare_effect_for, flash_for, plasma_flare_scale,
-    plasma_ride_scale,
+    advance_one_flare, bounce_effect_for, flare_effect_for, flash_for, missile_bounce_up,
+    plasma_flare_scale, plasma_ride_scale, play_bounce_burst,
 };
 
 /// How far behind the body a title that lays from the craft's rear anchor
-/// starts its Mine or Bomb, world units. Pure's `Mine_Init` and `Bomb_Init`
-/// take the anchor matrix at `holder+0xa0`; live on PPSSPP (Time
-/// Trial, Feisar, Vineta K and a second circuit) its translation sat
-/// `4.875` and `4.87` behind the body matrix at `ship+0x40` along the craft's
-/// own `-forward`, `6.5` hull units at the `0.75` craft scale, while the
-/// laid Mine's and the Bomb's first position equalled the anchor. Pulse's
-/// anchor is the body itself. **One craft measured** (Feisar): the other
-/// teams' hulls are assumed alike, chosen, not measured.
+/// starts its Mine or Bomb, world units, `6.5` hull units at the `0.75` craft
+/// scale. Pure's `Mine_Init` and `Bomb_Init` take the anchor matrix at
+/// `holder+0xa0` (`docs/ghidra/functions/psp-pure-usa/weapons-gfx.md`). Pulse's
+/// press points its record at the same offset and is not wired to this
+/// (`docs/ghidra/functions/psp-pulse-usa/mine.md`, "A real press lays at the
+/// rear anchor"). **One craft measured** (Pure's Feisar): the other hulls are
+/// assumed alike, chosen, not measured.
 pub(crate) const REAR_ANCHOR_BACK: f32 = 4.875;
 
 /// The far plane the reticle's own projection uses.

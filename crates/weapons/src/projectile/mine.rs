@@ -152,23 +152,13 @@ pub const DROP_INTERVAL: f32 = 0.1;
 /// Simulation state: in the determinism reference, so changing it is a hash move.
 pub const CLUSTER: u8 = crate::counts::MAX_MINES;
 
-/// Where a craft lays its mines and its bomb: **the craft's own position.**
+/// The craft's own position, which a drop is measured from.
 ///
-/// **Measured on the running original, 2026-10-01, confidence 90.** A stationary
-/// craft's five `Mine_PoseNode` matrices carry the body position to the
-/// hundredth (`6.08, -50.07, -196.03`), and `Bomb_Init`'s `a1` (the drop point
-/// `Weapon_FireBomb` hands it) equals the body position to the last bit,
-/// stationary (`6.0764699, -50.0664253, -196.0265045`) and at 106.2 u/s
-/// (`124.4720764, -47.9094696, -196.9474182`, the fire-frame position, not
-/// advanced by velocity). See `docs/ghidra/functions/psp-pulse-usa/mine.md`,
-/// 2026-10-01 section.
-///
-/// This replaced a drop point pushed back by the hull's extent (chosen); the
-/// original's charge starts inside the hull and is left behind. What `craft+0xa0`
-/// feeds is not established.
-///
-/// **Measured on Pulse's PSP build only.** Pure and HD inherit this law, chosen
-/// for those titles.
+/// A title that lays from the rear anchor (Pure) has the caller step back from
+/// it along `-forward` (`oag_raceplay`'s `REAR_ANCHOR_BACK`). Pulse's original
+/// does the same and this engine does not yet: measured, not wired
+/// (`docs/ghidra/functions/psp-pulse-usa/mine.md`, "A real press lays at the
+/// rear anchor"). HD's, 2048's and Omega's anchors are unread.
 #[must_use]
 pub fn drop_point(state: &ShipState) -> Vec3 {
     state.body.position

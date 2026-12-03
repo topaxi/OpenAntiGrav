@@ -321,6 +321,43 @@ pub(crate) fn bounce_effect_for(kind: Option<oag_tables::weapons::Weapon>) -> Op
     }
 }
 
+/// The turn the original's `Missile_Update` gives a bounce burst's frame about its `X` axis,
+/// `0x3f860a92` (`docs/ghidra/functions/psp-pulse-usa/missile.md`, "The bounce burst's frame").
+const BOUNCE_LEAN: f32 = std::f32::consts::FRAC_PI_3;
+
+/// The `+Y` of the frame `WO_MISSILE_BOUNCE` is spawned in, for a wall `normal` (unit, on the
+/// side the Missile came from).
+///
+/// The normal leaned [`BOUNCE_LEAN`] away from world `+Z`'s component perpendicular to it. A
+/// normal within `0.99` of `+-Z` has no such component and keeps the normal as it is, as the
+/// original's guard does. Same page and section.
+pub(crate) fn missile_bounce_up(normal: Vec3) -> Vec3 {
+    let along = normal.dot(Vec3::Z);
+    if along.abs() >= 0.99 {
+        return normal;
+    }
+    let across = (Vec3::Z - normal * along).normalize();
+    let (sin, cos) = BOUNCE_LEAN.sin_cos();
+    normal * cos - across * sin
+}
+
+/// Fires a wall-glance burst where `projectile` is, a Missile's in [`missile_bounce_up`]'s
+/// frame. The Shuriken's burst frame is unread and stays on world up.
+pub(crate) fn play_bounce_burst(
+    stage: &mut oag_fx::psys::Stage,
+    effect: &std::sync::Arc<oag_fx::psys::Effect>,
+    projectile: &oag_weapons::projectile::Projectile,
+) {
+    let Some(playing) = stage.play(effect, projectile.position, 1.0) else {
+        return;
+    };
+    if projectile.kind == Some(oag_tables::weapons::Weapon::Missile)
+        && let Some(normal) = projectile.bounce_normal()
+    {
+        stage.orient_surface(playing, missile_bounce_up(normal));
+    }
+}
+
 /// The course ring point whose own progress is nearest `progress`, by
 /// circular distance.
 ///

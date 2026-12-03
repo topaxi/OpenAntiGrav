@@ -624,4 +624,54 @@ fn pulses_missile_bounce_streak_caps_at_its_aspect() {
         .filter(|draw| matches!(draw, StreakDraw::Capped { .. }))
         .collect();
     assert_eq!(capped, [StreakDraw::Capped { aspect: 2.0 }]);
+    the_burst_leans_off_the_wall_it_hit(&std::sync::Arc::new(effect));
+}
+
+/// Fired for a wall facing `+X`, the burst's particles gather about the leaned frame's `+Y`
+/// rather than world up (`missile.md`, "The bounce burst's frame").
+fn the_burst_leans_off_the_wall_it_hit(effect: &std::sync::Arc<oag_fx::psys::Effect>) {
+    use oag_core::math::Vec3;
+    let mut projectile = oag_weapons::projectile::Projectile {
+        kind: Some(oag_tables::weapons::Weapon::Missile),
+        bounces: 1,
+        ..Default::default()
+    };
+    projectile.set_bounce_normal(Vec3::X);
+    let mut stage = oag_fx::psys::Stage::new();
+    let mut rng = oag_core::Rng::new(11);
+    crate::weapons::play_bounce_burst(&mut stage, effect, &projectile);
+    for _ in 0..8 {
+        stage.advance(1.0 / 60.0, &mut rng);
+    }
+    let centre = stage
+        .centroid_of_effect(effect)
+        .expect("the burst has live particles");
+    let up = crate::weapons::missile_bounce_up(Vec3::X);
+    assert!(
+        centre.dot(up) > centre.y.abs(),
+        "the burst is not about its leaned frame: centre {centre:?}, up {up:?}"
+    );
+}
+
+/// The frame the original spawned a bounce in, read at `Psys_Spawn_q` on two boots: its row 1
+/// for the wall normal that its rows 1 and 2 put at `(-0.5289, -0.2175, 0.8203)`.
+#[test]
+fn a_bounce_burst_frame_is_the_originals() {
+    use oag_core::math::Vec3;
+    let up = crate::weapons::missile_bounce_up(Vec3::new(-0.5289, -0.2175, 0.8203));
+    let measured = Vec3::new(-0.9215, -0.379, -0.0852);
+    assert!(
+        (up - measured).length() < 2e-3,
+        "{up:?} against {measured:?}"
+    );
+    // Another wall: our own sweep's normal there, against the row a real press spawned with.
+    let ours = crate::weapons::missile_bounce_up(Vec3::new(-0.4766, -0.2448, 0.8444));
+    let pressed = Vec3::new(-0.8798, -0.4736, -0.0407);
+    assert!(
+        (ours - pressed).length() < 0.025,
+        "{ours:?} against {pressed:?}"
+    );
+    // Within `0.99` of +-Z there is no perpendicular to lean in: the normal itself.
+    assert_eq!(crate::weapons::missile_bounce_up(Vec3::Z), Vec3::Z);
+    assert_eq!(crate::weapons::missile_bounce_up(Vec3::NEG_Z), Vec3::NEG_Z);
 }
