@@ -16,7 +16,8 @@
 //! that plays another title is refused by name before anything connects.
 //!
 //! **One local person per machine** in this cut: no split screen on a LAN client, and every
-//! person flies the host's ship (the wire carries one team per race). Weapons follow the mode, our AI
+//! person flies the host's ship (the wire carries one team per race). A Single Race takes the RACE
+//! page's WEAPONS pick, every other mode its own rule, our AI
 //! flies the opponents and the host's race is the RACE page's mode where a network race can run
 //! it, else a Single Race (`docs/networking/README.md`, "LAN play"). Everything runs on the same [`oag_ui_screens::join`]
 //! screen the LOCAL MULTIPLAYER join step uses, in its list form.
@@ -779,8 +780,8 @@ fn seed() -> u64 {
 
 /// The race a LAN host offers, from the pages' options: the title's own name (what a joiner's
 /// disc is checked against), the circuit, ship and mode picked (a Single Race for a mode a
-/// network race cannot run), with an Eliminator's RULES and TARGET picks, the mode's own weapons
-/// rule (the RACE page's `WEAPONS` row is not read: `docs/networking/README.md`, "LAN play"), the host
+/// network race cannot run), with an Eliminator's RULES and TARGET picks, a Single Race's WEAPONS
+/// pick and every other mode's own weapons rule, the host
 /// alone until START fixes the head count.
 pub(super) fn lan_params(
     title: &str,
@@ -802,7 +803,7 @@ pub(super) fn lan_params(
         seed,
         people: 1,
         opponents: options.opponents,
-        weapons: mode.weapons_enabled(),
+        weapons: oag_net::race::network_weapons(options),
         laps: options
             .laps_override
             .map_or(0, |laps| u8::try_from(laps).unwrap_or(u8::MAX)),
@@ -887,6 +888,25 @@ mod tests {
         }
     }
 
+    /// A Single Race takes the WEAPONS pick, on while untouched; no other mode does.
+    #[test]
+    fn only_a_hosted_single_race_takes_the_weapons_pick() {
+        let weapons = |mode, weapons_override| {
+            let options = oag_raceplay::Options {
+                mode,
+                weapons_override,
+                ..oag_raceplay::Options::default()
+            };
+            lan_params("t", &options, oag_gameplay::ControlScheme::Veteran, 1).weapons
+        };
+        let single = oag_race::Mode::SingleRace;
+        assert!(weapons(single, None), "on by default");
+        assert!(weapons(single, Some(true)));
+        assert!(!weapons(single, Some(false)));
+        assert!(!weapons(oag_race::Mode::TimeTrial, Some(true)));
+        assert!(weapons(oag_race::Mode::Eliminator, Some(false)));
+    }
+
     #[test]
     fn a_hosted_kill_eliminator_carries_the_kills_pick() {
         let options = oag_raceplay::Options {
@@ -923,22 +943,22 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(5));
             }
         };
-        for (mode, rules, target) in [
+        let native = oag_title::eliminator::RuleSet::Native;
+        for (mode, rules, target, weapons_override) in [
             (
                 oag_race::Mode::Eliminator,
                 oag_title::eliminator::RuleSet::Fury,
                 Some(400),
-            ),
-            (
-                oag_race::Mode::TimeTrial,
-                oag_title::eliminator::RuleSet::Native,
                 None,
             ),
+            (oag_race::Mode::TimeTrial, native, None, None),
+            (oag_race::Mode::SingleRace, native, None, Some(false)),
         ] {
             let options = oag_raceplay::Options {
                 mode,
                 eliminator_rules: rules,
                 eliminator_score_target: target,
+                weapons_override,
                 track: Some("Data\\Environments\\16_Track\\track.vex".into()),
                 class: "VENOM".into(),
                 ..oag_raceplay::Options::default()
@@ -998,6 +1018,8 @@ mod tests {
                     assert_eq!(options.mode, mode);
                     assert_eq!(options.eliminator_rules, rules);
                     assert_eq!(options.eliminator_score_target, target);
+                    let armed = mode == oag_race::Mode::Eliminator;
+                    assert_eq!(options.weapons_override, Some(armed), "{mode:?}");
                     let loaded = oag_raceplay::load_sim(&options).expect("loads");
                     let mut view = oag_raceplay::ViewSetup::headless_on(&options, &loaded.circuit);
                     view.active_mods = loaded.active_mods;

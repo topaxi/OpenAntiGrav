@@ -41,6 +41,8 @@ struct Raced {
     target: u32,
     /// Whether the server's first seat was ever turning.
     flipped: bool,
+    /// Whether any craft on the server was ever holding a weapon.
+    armed: bool,
 }
 
 /// Races `params` for `ticks` and asserts that both clients end on the server's own state,
@@ -90,13 +92,18 @@ fn race(params: &RaceParams, source: &str, ticks: u32) -> Raced {
         })
         .collect();
     let mut flipped = false;
+    let mut armed = false;
     let tick = std::time::Duration::from_micros(16_667);
     let totals = drive_observed(
         &mut host,
         &mut clients,
         ticks,
         &Pace::Virtual(clock.clone(), tick),
-        |host| flipped |= host.race().core.sim.world.ships[0].physics.flip.active,
+        |host| {
+            let ships = &host.race().core.sim.world.ships;
+            flipped |= ships[0].physics.flip.active;
+            armed |= ships.iter().any(|ship| ship.pickup.weapon.is_some());
+        },
     );
     for (n, total) in totals.iter().enumerate() {
         assert_eq!(total.hash_mismatches, 0, "client {n}: {total:?}");
@@ -144,6 +151,7 @@ fn race(params: &RaceParams, source: &str, ticks: u32) -> Raced {
         standings: standings(server),
         target: server.eliminator_target(),
         flipped,
+        armed,
     }
 }
 
@@ -217,4 +225,22 @@ fn every_network_mode_agrees_over_the_wire() {
         };
         race(&params, &source, 900);
     }
+}
+
+/// A Single Race with WEAPONS off travels: nobody on the server picks one up and both clients
+/// agree with it. With the pick left on, the same race does.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_single_race_with_weapons_off_hands_nobody_a_weapon() {
+    let Some(image) = oag_testdata::image(IMAGE) else {
+        return;
+    };
+    let source = image.display().to_string();
+    let single = |weapons| RaceParams {
+        mode: "single_race".into(),
+        weapons,
+        ..params("", 0)
+    };
+    assert!(!race(&single(false), &source, 3600).armed);
+    assert!(race(&single(true), &source, 3600).armed);
 }

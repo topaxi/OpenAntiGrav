@@ -708,9 +708,9 @@ fn only_a_fury_eliminator_room_carries_its_rules_and_target() {
     );
 }
 
-/// The room's weapons switch reaches the race, and an Eliminator room cannot turn weapons off.
+/// A Single Race room's weapons switch reaches the race; no other mode takes it, either way.
 #[test]
-fn a_rooms_weapons_setting_reaches_the_race_and_eliminator_keeps_them() {
+fn only_a_single_race_room_takes_the_weapons_setting() {
     let launched = |mode: &str, weapons: bool| {
         let mut rooms = lobby();
         person(&mut rooms, 1, "ann", &[PULSE]);
@@ -743,6 +743,9 @@ fn a_rooms_weapons_setting_reaches_the_race_and_eliminator_keeps_them() {
     assert!(launched("single_race", true));
     assert!(!launched("single_race", false));
     assert!(launched("eliminator", false), "Eliminator is about weapons");
+    for mode in ["time_trial", "speed_lap", "zone"] {
+        assert!(!launched(mode, true), "{mode} has none");
+    }
 }
 
 mod after_race;

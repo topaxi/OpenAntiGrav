@@ -551,3 +551,42 @@ fn a_room_made_on_the_race_page_with_fury_rules_launches_them() {
     assert_eq!(race["target"].as_u64(), Some(300), "{race}");
     assert!(shot.exists(), "{walk}");
 }
+
+/// CREATE GAME with the RACE page's WEAPONS off makes a Single Race room with none, and the
+/// race this client loads from the welcome has none.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_single_race_room_made_with_weapons_off_launches_without_them() {
+    let Some(image) = image() else {
+        return;
+    };
+    let lab = Lab::with_lobby_args("unarmed-room", image, 300, &["--min-players", "1"]);
+    lab.remember_lobby("c");
+    let mut game = lab.relaunch(
+        "c",
+        "ticks 10; press start; ticks 10; press start; ticks 10; press start; \
+         until screen.id=online within 600; ticks 20; select online_create; press cross; \
+         until page=race; ticks 20; set race.mode=single_race; set race.weapons=Off; ticks 30; \
+         select launch_race; press cross; \
+         until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
+         press cross; until screen=join within 900; ticks 3000; press up; ticks 10; \
+         press up; ticks 10; expect focus=start; press cross; \
+         until stage=race within 100000; ticks 5",
+    );
+    let status = game.finish(200);
+    let walk = lab.read("c-again");
+    assert!(
+        status.is_some_and(|s| s.success()),
+        "the walk ran to the race:\n{}",
+        &walk[walk.len().saturating_sub(3000)..]
+    );
+    let log = lab.read("lobby");
+    let launched = log
+        .lines()
+        .find(|line| line.contains(" races: "))
+        .unwrap_or_default();
+    for part in ["mode: \"single_race\"", "weapons: false"] {
+        assert!(launched.contains(part), "no {part} in {launched:?}");
+    }
+    assert!(walk.contains("weapons off"), "{walk}");
+}
