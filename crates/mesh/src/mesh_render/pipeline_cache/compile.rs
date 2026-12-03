@@ -74,6 +74,23 @@ impl Request<'_> {
             .collect()
     }
 
+    /// Every field but the device, the layout and the module, for comparing two requests.
+    #[cfg(test)]
+    fn described(&self) -> String {
+        format!(
+            "{} {} {:?} {} {:?} {:?} {:?} {:?} {:?}",
+            self.label,
+            self.vertex_entry,
+            self.owned_vertex_buffers(),
+            self.fragment_entry,
+            self.targets,
+            self.primitive,
+            self.depth_stencil,
+            self.multisample,
+            self.constants
+        )
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     fn owned(&self) -> Owned {
         Owned {
@@ -115,7 +132,8 @@ struct Owned {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Owned {
-    fn create(&self) -> wgpu::RenderPipeline {
+    /// `with` given the [`Request`] this was made from.
+    fn as_request<R>(&self, with: impl FnOnce(&Request<'_>) -> R) -> R {
         let vertex_buffers: Vec<Option<wgpu::VertexBufferLayout<'_>>> = self
             .vertex_buffers
             .iter()
@@ -131,7 +149,7 @@ impl Owned {
                     )
             })
             .collect();
-        Request {
+        with(&Request {
             device: &self.device,
             layout: &self.layout,
             label: &self.label,
@@ -144,8 +162,11 @@ impl Owned {
             depth_stencil: self.depth_stencil.clone(),
             multisample: self.multisample,
             constants: &self.constants,
-        }
-        .create()
+        })
+    }
+
+    fn create(&self) -> wgpu::RenderPipeline {
+        self.as_request(|request| request.create())
     }
 }
 
@@ -329,4 +350,78 @@ pub(crate) fn default_workers() -> usize {
     }
     let threads = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
     if threads < 4 { 0 } else { (threads / 2).min(6) }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    /// What a worker creates is the request it was handed, every field of it: the pixel test
+    /// in `pipeline_cache::tests` cannot see a constant or a second vertex buffer lost on the
+    /// way, since its triangle draws the same without them.
+    #[test]
+    fn a_request_made_owned_for_a_worker_keeps_every_field() {
+        let Some((device, _queue)) = super::super::tests::device() else {
+            eprintln!("no GPU adapter: skipping");
+            return;
+        };
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: None,
+            source: wgpu::ShaderSource::Wgsl(
+                "@vertex fn vs() -> @builtin(position) vec4f { return vec4f(); }".into(),
+            ),
+        });
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor::default());
+        let attributes = wgpu::vertex_attr_array![0 => Float32x3, 1 => Uint32];
+        let second = wgpu::vertex_attr_array![2 => Float32x2];
+        let vertex_buffers = [
+            Some(wgpu::VertexBufferLayout {
+                array_stride: 16,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &attributes,
+            }),
+            None,
+            Some(wgpu::VertexBufferLayout {
+                array_stride: 8,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &second,
+            }),
+        ];
+        let targets = [Some(wgpu::ColorTargetState {
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+            write_mask: wgpu::ColorWrites::ALPHA,
+        })];
+        let request = Request {
+            device: &device,
+            layout: &layout,
+            label: "a request",
+            shader: &shader,
+            vertex_entry: "vs",
+            vertex_buffers: &vertex_buffers,
+            fragment_entry: "fs",
+            targets: &targets,
+            primitive: wgpu::PrimitiveState {
+                cull_mode: Some(wgpu::Face::Back),
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: wgpu::TextureFormat::Depth32Float,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: wgpu::MultisampleState {
+                count: 4,
+                ..Default::default()
+            },
+            constants: &[("alpha_test_ref", 0.5), ("slots_present", 2_147_483_864.0)],
+        };
+        let owned = request.owned();
+        assert_eq!(
+            owned.as_request(|again| again.described()),
+            request.described()
+        );
+    }
 }
