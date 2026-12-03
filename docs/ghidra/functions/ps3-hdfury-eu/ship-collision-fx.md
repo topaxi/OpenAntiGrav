@@ -803,14 +803,19 @@ The tolerance was written before the capture: hue within 20 degrees, saturation 
 side and long to short ratio within 0.5x to 2x, count within 0.5x to 2x. Ours, with `WEAPON_SPARK` in
 `far_bars` and `sprites`, four seeds, read off `System::vertices`
 (`streak_quads`, `OAG_STREAK_EFFECTS=WO_SHIP_SPARK_DAMAGE_WEAPON`), pooled over a stream of one burst
-every 3 ticks (the films' hit rate, about 14 hits in 0.7 s) and sampled at ticks 3 to 45:
+every 3 ticks (the films' hit rate, about 14 hits in 0.7 s): for each sampled tick `t = 3, 5, .. 45`,
+the single-burst quads at age `t - b` for every burst `b = 1, 4, 7, ..` up to `t`, over the four seeds
+(counts divided by four):
 
 | Emitters | Long | Short | Long / short | Quads / frame |
 | --- | ---: | ---: | ---: | ---: |
+| root before (procedural strip) | 2.11 (0.32x to 0.34x, **outside**) | 1.17 | 1.76 (0.40x to 0.42x, **outside**) | 14.9 |
 | root (`yellow_glow`) | 4.26 (0.65x to 0.68x) | 1.19 (0.79x to 0.84x) | 3.41 (0.77x to 0.81x) | 14.9 (1.2x to 1.3x) |
 | the two bursts (`spark_mblurred`) | 0.51 (1.18x to 1.22x) | 0.305 (0.98x) | 1.70 (1.16x) | 142 (0.85x to 1.02x) |
 
-A burst every 2 or 4 ticks moves the sides by under 4 % and the counts in proportion (root 21 to 11,
+"Before" is the same pooling with the effect left out of the lists: the root's far-bar cap (`aspect`
+3) is what lengthens it, and the two bursts have the same sides and counts before and after, so for
+them the listing changes the fill alone. A burst every 2 or 4 ticks moves the sides by under 4 % and the counts in proportion (root 21 to 11,
 bursts 205 to 106), which stays inside 2x. The plain single-burst sweep (ticks 2 to 20, step 2) reads
 root 4.32 / 1.24 / 3.45, `spherical` 0.54 / 0.40 / 1.36, `conical` 0.56 / 0.32 / 1.84. Vertex colour
 `(255, 255, 255)` and the same two `.gtf` files. **All within**, so
@@ -825,3 +830,10 @@ reads larger and brighter.
 **2048 and Omega.** See [particle-triggers.md](particle-triggers.md) ("The Cannon's craft-hit spark"):
 the lineage check there is of the file and the trigger; neither title's list names the effect and no
 frame of theirs has been paired.
+
+**Open.** Not accounted for in the original's frames: the faint `engine_flare_rich` quad
+(`data/tex/engineflare/`, about 17 x 4.3, alpha 13, one a frame) at the struck craft's depth in both
+hit films and in neither control, an engine flare's sprite and not this file's. The file's root
+template (`shazam`) is not wired (HD's `templates` list does not name this effect), and no square
+`yellow_glow` quad was found in either hit film (0 of 219 and 0 of 234), so whether the original
+draws it is unread.
