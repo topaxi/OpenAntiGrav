@@ -1,5 +1,5 @@
-//! Where a charge is laid: at the rear anchor for Pulse and Pure, at the body
-//! where a title's anchor is unread.
+//! Where a charge is laid: at the rear anchor for Pure, at the body for a title
+//! that does not.
 
 use super::*;
 use oag_gameplay::PlayerInputs;
@@ -27,9 +27,9 @@ fn laid_back_by(from_rear: bool) -> f32 {
     (body.position - laid).dot(body.forward())
 }
 
-/// Pulse's press and Pure's `Mine_Init` and `Bomb_Init` take the rear anchor,
-/// measured 4.875 behind the body. Dropping the rule puts those charges back
-/// inside the hull, where the original's are not.
+/// Pure's `Mine_Init` and `Bomb_Init` take the rear anchor, measured 4.875
+/// behind the body. Dropping the rule puts Pure's charges back inside the hull,
+/// where the original's are not.
 #[test]
 fn a_title_that_lays_from_the_rear_starts_its_charge_behind_the_body() {
     let at_body = laid_back_by(false);
@@ -44,12 +44,10 @@ fn a_title_that_lays_from_the_rear_starts_its_charge_behind_the_body() {
     );
 }
 
-/// The two titles whose anchor was measured say so in their own data
-/// (`docs/ghidra/functions/psp-pulse-usa/mine.md`, "A real press lays at the
-/// rear anchor"), PSP and PS2 alike.
+/// Pure says so in its own data. Pulse's anchor is measured the same and not wired
+/// (`docs/ghidra/functions/psp-pulse-usa/mine.md`, "A real press lays at the rear
+/// anchor").
 #[test]
-fn pulse_and_pure_lay_from_the_rear() {
-    for (name, title) in [("Pulse", oag_pulse::TITLE), ("Pure", oag_pure::TITLE)] {
-        assert!(title.looks.laid_from_rear.applies_everywhere(), "{name}");
-    }
+fn pure_lays_from_the_rear() {
+    assert!(oag_pure::TITLE.looks.laid_from_rear.applies_everywhere());
 }

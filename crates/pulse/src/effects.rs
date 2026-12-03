@@ -129,12 +129,9 @@ pub const LOOKS: &Looks = &Looks {
         on: Platforms::Any,
         origin: Origin::Measured,
     },
-    // A press points the record's launch anchor at `+0xa0` for the Mine and the Bomb
+    // The original's press lays at the rear anchor here too; measured, not wired
     // (`docs/ghidra/functions/psp-pulse-usa/mine.md`, "A real press lays at the rear anchor").
-    laid_from_rear: Rule {
-        on: Platforms::Any,
-        origin: Origin::Measured,
-    },
+    laid_from_rear: Rule::UNREAD,
     laid_pose_scaled: Rule {
         on: Platforms::Any,
         origin: Origin::Measured,
