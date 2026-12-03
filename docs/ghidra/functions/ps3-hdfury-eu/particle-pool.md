@@ -116,6 +116,28 @@ The original's films hold 11 `FIRESPIKES` and 3 `FIRE_TRAILS_ONEQUAD` quads at t
 ([pob.md](../../../formats/pob.md), "The wreck against the original"). The film frames themselves are
 not a picture comparison: they are whited out and flown at 480 km/h, ours is posed on the grid.
 
+The pool is title-wide, so every effect that passed 256 now draws more. Peak live particles of one
+instance over 900 ticks and three seeds, the pool in place of the 256 (authored caps still apply):
+
+| Effect the title loads | Peak |
+| --- | --- |
+| `WO_QUAKE_DETONATOR` (the Detonator EMP) | 1,372 |
+| `WO_BOMB_EXPLO_DETONATOR` | 1,270 |
+| `WO_QUAKE` | 806 |
+| `WO_SHIP_EXPLOSION` | 696 |
+| `WO_BOMB_SMOKERING` | 660 |
+| `WO_BOMB_RAYS`, `WO_MISSILE_EXPLO` | 600 |
+| `WO_ROCKET_EXPLO_TRACK` | 517 |
+| `WO_ROCKET_EXPLO` | 445 |
+| `WO_MISSILE_BOUNCE` | 280 |
+| `WO_PLASMA_HEAD` | 257 |
+
+On the disc but loaded by no list of ours: `wo_quake_detonator_trails` 3,330,
+`wo_ship_explosion_lightshafts` 1,240, `stesparkstest` 601, `wo_lightbarrier_explo` 510,
+`wo_dustmotes` 324. Only the wreck, the bomb's `streaks_fat` and the Quake's `FIRE_STREAKS` were
+checked above. **The other pictures were not looked at**, and the HD compare pairs that hold one of
+these effects (the Rocket, Missile, Bomb and Detonator blasts) were not re-rendered or scored.
+
 ## Cost
 
 **Memory.** A particle is 100 bytes. Each of a `Stage`'s 64 instances keeps the 264 slots it had
@@ -143,6 +165,18 @@ the storage release above, which acts only on a finished instance): one collisio
 bomb, a Quake, four rocket hits; 2,162 to 4,199 particles live) 263 us to 479 us. The pile-up's
 **increase** of 216 us is 1.3 % of a 60 Hz tick, its total 2.9 %. Not measured: an integrated GPU,
 where the extra fill costs more, and a Steam Deck.
+
+The heavier cases (240 ticks, lowest of 10 runs, machine load about 27), `advance` plus
+`extend_vertices` a tick:
+
+| Scene | 256 slots | Pool | Peak live | Peak vertices |
+| --- | --- | --- | --- | --- |
+| one Detonator EMP | 47 us | 171 us | 256 to 1,363 | 1,536 to 8,178 |
+| two EMPs and a Detonator bomb | 111 us | 396 us | 768 to 3,278 | 4,608 to 19,668 |
+| synthetic worst: also 2 wrecks, Quake, 4 rockets and the two unloaded heavy effects | 346 us | 931 us | 3,439 to 8,143 | 20,634 to 48,858 |
+
+One EMP costs 0.7 % of a 60 Hz tick more, the worst case 3.5 % more (5.6 % in all). The vertex peaks
+stay inside `psys::MAX_VERTICES`. **The EMP's GPU fill, five times the quads, was not measured.**
 
 Peak live particles per effect over 900 ticks and three seeds, one instance, authored caps alone:
 `WO_SHIP_EXPLOSION` 696, `WO_QUAKE` 806, `WO_BOMB_EXPLO_DETONATOR` 1,270,
