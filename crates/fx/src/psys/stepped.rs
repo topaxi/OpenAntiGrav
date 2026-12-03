@@ -1,4 +1,5 @@
-//! The size channel stepped one baked segment per update, as HD's particle update runs it.
+//! The size channel stepped one baked segment per update, as HD's and Pulse's particle updates
+//! run it.
 //!
 //! Read off HD's PS3 `EBOOT.elf` (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`):
 //!
@@ -15,8 +16,9 @@
 //!   skipped when the first update already passes its end: a fast early shrink comes out
 //!   shallower than the keys.
 //!
-//! Omega's CPU update is the same bake and step
-//! (`docs/ghidra/functions/ps4-omega-eu/particle-channels.md`).
+//! Omega's CPU update and Pulse PSP's are the same bake and step
+//! (`docs/ghidra/functions/ps4-omega-eu/particle-channels.md`,
+//! `docs/ghidra/functions/psp-pulse-usa/particle-channels.md`).
 //!
 //! Played only on an effect loaded with [`super::streak::Kept::stepped_size`], for a
 //! keyframed size block; every other block keeps [`super::channel_sample`].
