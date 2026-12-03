@@ -64,7 +64,8 @@ fn each_back_goes_one_screen_and_rests_on_the_first_row() {
     run(&profile, &script, "a.jsonl", &[]);
 }
 
-/// The same by the pointer's secondary button, through `Track Selection` with a lower row chosen.
+/// The same by the pointer's secondary button and a phone's system Back, through
+/// `Track Selection` with a lower row chosen.
 #[test]
 #[ignore = "needs data/images/pure-psp-eu.chd"]
 fn the_pointer_back_goes_one_screen_and_rests_on_the_first_row() {
@@ -73,7 +74,7 @@ fn the_pointer_back_goes_one_screen_and_rests_on_the_first_row() {
         "{OPEN}; press cross; until screen.id=class; press cross; until screen.id=league; \
          press cross; until screen.id=track; press down; press down; press cross; \
          until screen=picker; ticks 3; click right; until screen=pure-chain; {}; click right; {}; \
-         click right; {}; click right; {}; click right; {}",
+         back; {}; click right; {}; click right; {}",
         at("track", "VINETA K"),
         at("league", "ALPHA"),
         at("class", "VECTOR"),
