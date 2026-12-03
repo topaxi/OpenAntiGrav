@@ -20,7 +20,7 @@ RPCS3 0.0.43-20574 at 1920x1080. Omega's CPU twin of the vertex builder was read
 | Near cull | A billboard whose centre is nearer than 1 unit in view depth is not drawn | 92 |
 | Near fade | Alpha is scaled by `(depth - 1) / 3` between depth 1 and 4 | 88 |
 | Size cap | A billboard's size is capped at `depth * cap`, `cap` the emitter's float `+0xc80` | 94 |
-| A particle budget, spawn limit or screen-area cap | None found in the draw path. The pool is 256 instances; each emitter has its authored live cap | 70 |
+| A particle budget, spawn limit or screen-area cap | None found in the draw path. Each emitter has its authored live cap; the global limit is the particle block pool, 8192 particles ([particle-pool.md](particle-pool.md); this row first read "256 instances", the block count) | 70 |
 
 So the PS3 keeps a near blast cheap in three ways, none of them a second target: it draws a
 small frame (1.4 to 2.07 megapixels at 1080p, against 8.3 at 3840x2160), it narrows that frame

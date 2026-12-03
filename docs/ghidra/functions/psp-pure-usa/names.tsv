@@ -362,3 +362,6 @@
 0x08924e1c	function	Ship_UpdateBackwardCamera	85	../psp-pulse-usa/look-back.md
 
 
+# 2026-12-03 hd-particle-pool: the particle block pool
+0x0893b784	function	ParticleManager_AllocParticle	82	../ps3-hdfury-eu/particle-pool.md
+0x0893ad24	function	ParticleManager_Construct	82	../ps3-hdfury-eu/particle-pool.md

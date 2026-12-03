@@ -1324,3 +1324,9 @@
 # 2026-12-03 hd-size-over-life: the channel bake behind the stepped size (particle-channels.md)
 0x0028e958	function	Psys_BakeChannels	88	particle-channels.md
 0x0027f248	function	Psys_PrepareResource	65	particle-channels.md
+# 2026-12-03 hd-particle-pool: the particle block pool
+0x0027ff58	function	ParticleManager_Construct	82	particle-pool.md
+0x00280290	function	ParticleManager_ConstructAlt	70	particle-pool.md
+0x0027fac8	function	ParticleManager_AllocParticle	92	particle-pool.md
+0x0027efe0	function	ParticleManager_FreeParticle	80	particle-pool.md
+0x0027eea0	function	ParticleManager_FreeBlockChain	75	particle-pool.md

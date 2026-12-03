@@ -1642,11 +1642,13 @@ ticks); colour is the vertex colour.
 
 `WO_ROCKET_EXPLO` and the Bomb smoke ring stay as decided above.
 
-**Two gaps in our particle pool, found while measuring** (open): an instance holds
-`oag_fx::psys::MAX_PARTICLES` (256) and evicts the particle nearest death. In the Detonator bomb
-blast the 200 `Debris` leave no room, and **`streaks_fat` never appears**; in a long-running Quake
-the 8-tick `FIRE_STREAKS` are thinned (a 1024-particle build differs by about 1,600 pixels at ticks
-365 and 385, none at 344).
+**Two gaps in our particle pool, found while measuring** (closed 2026-12-03): an instance held
+`oag_fx::psys::MAX_PARTICLES` (256) and evicted the particle nearest death. In the Detonator bomb
+blast the 200 `Debris` left no room, and **`streaks_fat` never appeared**; in a long-running Quake
+the 8-tick `FIRE_STREAKS` were thinned (a 1024-particle build differed by about 1,600 pixels at
+ticks 365 and 385, none at 344). HD's own pool is 8192 particles over every effect and drops the
+newborn when full ([particle-pool.md](../ghidra/functions/ps3-hdfury-eu/particle-pool.md)), now
+ours for HD.
 
 **2048 and Omega** (`streak_census`): 2048's own `WO_QUAKE` and `WO_MISSILE_HEAD` hold no class-6
 emitter and its `WO_MINE_EXPLO` is another file: checked, differs. Omega's `particles2048` copies
@@ -1735,9 +1737,11 @@ What this does not settle:
   original's too; its quads' sizes were not compared with ours one by one).
 - The blast's severity of 1.0 is **chosen, not measured**: nothing on HD's rocket path has been
   read feeding it.
-- Ours caps an instance at 256 particles, and every track blast older than a few ticks sits at
-  or near that cap, almost all `TRAIL_SMOKE` (tiny quads, 0.1 to 0.2 screens a tick). A cap can
-  only make ours draw less.
+- Ours then capped an instance at 256 particles, and every track blast older than a few ticks sat
+  at or near that cap, almost all `TRAIL_SMOKE` (tiny quads, 0.1 to 0.2 screens a tick). A cap can
+  only make ours draw less. HD's shared pool replaced it on 2026-12-03
+  ([particle-pool.md](../ghidra/functions/ps3-hdfury-eu/particle-pool.md)), so these fill figures
+  are a floor.
 
 **Cross-title:** HD only. A measurement; no format, law or asset finding to check on 2048 or
 Omega.
