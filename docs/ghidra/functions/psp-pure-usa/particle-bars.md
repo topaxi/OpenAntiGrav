@@ -115,6 +115,7 @@ laws as a whole, and `capped_bars` those whose class-7 emitters keep the capped 
 | `WO_WEAPON_ABSORB` | yes | no | `weapon-absorb-pairs.md` (the burst pair) |
 | `WO_SHIP_COLL_SPARK_DAMAGE` (c6 2, c7 1) | yes | yes | "The collision spark pair" below |
 | `WO_SHIP_COLL_SPARK_NODAMAGE` (c6 2) | yes | no | the same |
+| `WO_PLASMA_HEAD` (c6 1) | yes | no | the picture, see "Not wired" (wired 2026-12-03 on the lead's reading of the pair) |
 
 Pulse's PSP is unchanged (it takes every law), HD, 2048 and Omega list none (their class-6 draw is HD's render-mode 5 far bar, `far_bars`).
 `oag_title::Effects::templates` lists the effects whose sprite templates play on a source that is not Pulse's PSP (`oag_fx::psys::streak::Kept`); **no
@@ -194,10 +195,11 @@ Fire is square (`input-bindings.md`, `OPT_CTRL_FIRE`); the original fires by wri
   hue (white nearer by 0.01 degrees), which is **not** "nearer on hue and count"; and both draw tall pink and yellow streak columns at k 36 that the
   original's debris-and-glow frame does not hold, so ours' Quake streaks are too strong by a cause that is not the draw law. Left unwired; wiring it
   is `engine_effects::QUAKE_EFFECT` in `POOL_BARS`.
-- `WO_PLASMA_HEAD` (c6 1): a valid pair (square, charge 0.4 to 1.0 s): ours white draws two long straight white-blue beams about 200 px across the nose
-  where the original draws thin jagged violet arcs about 100 px; ours with the bar draws thin jagged blue-white arcs. The box metric cannot score it:
-  the original's dark disc and violet glow (the head's other emitters, muted on Pure) hold 3100 to 8900 pixels of the violet band against ours' 130 to 630.
-  **The strongest candidate to wire next** (`engine_effects::PLASMA_FLARE_EFFECT` in `POOL_BARS`); the GE list agrees (one new `6n - 2` draw on its own texture).
+- `WO_PLASMA_HEAD` (c6 1) - **wired on the picture**: a valid pair (square, charge 0.4 to 1.0 s): ours white draws two long straight white-blue beams about 200 px
+  across the nose where the original draws thin jagged violet arcs about 100 px; ours with the bar draws thin jagged blue-white arcs. **The pre-stated
+  arc-length metric did not separate them** (longest bright-thin component 164 px original, 56 white, 58 bar: the original's arcs touch its glow and merge
+  into one component), and the box counts are dominated by the dark disc and violet glow (3100 to 8900 pixels against ours' 130 to 630); the picture decided.
+  The GE list agrees (one new `6n - 2` draw on its own texture). Ours lacks the original's large purple charge disc around the head (see the handover thread).
 - `WO_MISSILE_EXPLO`, `WO_MISSILE_BOUNCE` (c7 1 each): from the held pose ours' missile has not exploded by tick 700 (byte-identical white and capped frames
   at ticks 556 to 700). A frame needs a natural flight into a wall.
 - `WO_SHIP_DEATH_SPARKS` (c7 1): `--force-wreck 40:7` shows the rival's wreck from tick about 70, a small fireball far down the road; white and

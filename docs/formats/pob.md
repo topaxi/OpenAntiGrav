@@ -1768,7 +1768,7 @@ magic. The sweep is a no-op without `OAG_SWEEP`.
 | HD/Fury | 84 | 1 | 69 | 57 | 28 | 29 | 100 |
 | 2048 | 100 | 2 | 51 | 47 | 15 | 32 | 77 |
 | Omega (`particles` and `particles2048`, 97 and 112 distinct) | 209 | 4 | 115 | 107 | 41 | 66 | 194 |
-| Pure (EU and USA, identical) | 37 | 0 | 13 | 9 | 5 | 4 | 11 |
+| Pure (EU and USA, identical) | 37 | 0 | 13 | 8 | 4 | 4 | 10 |
 | Pulse PS2 | 44 | 0 | 24 | 0 (every streak by the PSP law) | 0 | 0 | 0 |
 | Pulse PSP | 35 | 0 | 22 | 0 (exempt) | 0 | 0 | 0 |
 
@@ -1825,12 +1825,12 @@ spark, the no-damage collision spark, `WO_DAMAGE_CRITICAL`, `WO_BLUE_WELDER`).
 
 ### Ranked by exposure (the other titles)
 
-- **Pure** (5 wired effects white, 4 unwired; 2026-12-03): `WO_SHIP_COLL_SPARK_DAMAGE` and `WO_SHIP_COLL_SPARK_NODAMAGE`
+- **Pure** (4 wired effects white, 4 unwired; 2026-12-03): `WO_SHIP_COLL_SPARK_DAMAGE` and `WO_SHIP_COLL_SPARK_NODAMAGE`
   now draw the pool bar (class 6) and the damage file's `bits` the capped bar (class 7), decided on a wall scrape
   against PPSSPP (`particle-bars.md`, "The collision spark pair"); `pool_bars` and `capped_bars` list them with `WO_WEAPON_ABSORB`.
-  Still white: `WO_SHIP_DEATH_SPARKS` (c7 1, a wreck), `WO_QUAKE` (c6 2), `WO_MISSILE_BOUNCE`, `WO_MISSILE_EXPLO` (c7 1 each),
-  `WO_PLASMA_HEAD` (c6 1): the original's GE list holds their strips (`particle-bars.md`, "Live"). The Plasma head's pair favours the bar
-  (ours white draws beams the original has not) but the box metric cannot score it, Quake's bar is nearer on count and level on hue, ours'
+  Still white: `WO_SHIP_DEATH_SPARKS` (c7 1, a wreck), `WO_QUAKE` (c6 2), `WO_MISSILE_BOUNCE`, `WO_MISSILE_EXPLO` (c7 1 each):
+  the original's GE list holds their strips (`particle-bars.md`, "Live"). `WO_PLASMA_HEAD` (c6 1) draws the bar too, wired on the picture (the arc-length metric did not
+  separate white from bar). Quake's bar is nearer on count and level on hue, ours'
   missile does not reach a wall and the rival's wreck is too small to show the sparks (`particle-bars.md`, "Not wired"). Four more white
   effects have no trigger.
 - **2048** (15 wired): tier 0 `WO_SHIP_COLL_SPARK_DAMAGE` (c6 2, c7 1) and `WO_SHIP_COLL_SPARK_NODAMAGE`;
