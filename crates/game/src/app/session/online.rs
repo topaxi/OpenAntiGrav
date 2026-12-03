@@ -1285,7 +1285,7 @@ impl Session {
             (Step::Room, Some(lobby)) => lobby.room.as_ref().map(|room| {
                 let owner = room.members.first().is_some_and(|m| m.owner)
                     && room.members.first().map(|m| &m.name) == lobby.name.as_ref();
-                Rows::Room(room.clone(), owner)
+                Rows::Room(Box::new(room.clone()), owner)
             }),
             _ => None,
         };
@@ -1462,7 +1462,7 @@ impl Session {
 
 enum Rows {
     Rooms(Vec<oag_net::wire::online::RoomInfo>),
-    Room(oag_net::wire::online::Snapshot, bool),
+    Room(Box<oag_net::wire::online::Snapshot>, bool),
 }
 
 #[cfg(test)]
