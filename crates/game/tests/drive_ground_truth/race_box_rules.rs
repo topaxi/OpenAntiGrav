@@ -1,6 +1,7 @@
-//! Pulse's Racebox `RULES` row, through the real session: the pick reaches the race.
+//! Pulse's Racebox `RULES` row, through the real session: the pick reaches the race, and only on
+//! Pulse.
 
-use super::{drive, pulse, text};
+use super::{drive, drive_in, hd, pulse, text};
 
 /// Pulse's Racebox RULES row reaches the race: an Eliminator launched with FURY races HD's score
 /// Eliminator to 200 points, and PULSE races kills to five. Fails on a build that drops the row's
@@ -40,4 +41,41 @@ fn the_rules_row_sets_the_eliminator_rule_set_on_pulse() {
             "{rules}: {race}"
         );
     }
+}
+
+/// A profile that picked FURY on Pulse and boots HD races HD's own Eliminator: the pick does not
+/// travel with the launch, so a network room made from it names no rule set either.
+#[test]
+#[ignore = "needs an HD disc image in data/images/"]
+fn a_fury_pick_left_in_the_profile_does_not_play_on_hd() {
+    let Some(image) = hd() else {
+        return;
+    };
+    let profile = oag_testdata::scratch::dir("drive-hd-stale-fury");
+    let config = profile.join("config/oag");
+    std::fs::create_dir_all(&config).expect("a profile");
+    std::fs::write(
+        config.join("settings.toml"),
+        "[race]\neliminator_rules = \"fury\"\n",
+    )
+    .expect("a settings file");
+    let run = drive_in(
+        profile,
+        "state.jsonl",
+        &image,
+        "boot; select racebox; press cross; until page=race; set race.mode=eliminator; \
+         select launch_race; press cross; \
+         until screen=picker; press cross; \
+         until screen.id=ship-select; press cross; \
+         until stage=race within 3000; ticks 5",
+        None,
+        &[],
+        &[],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let race = &run.last()["race"];
+    assert_eq!(text(run.last(), &["race", "mode"]), Some("eliminator"));
+    assert_eq!(text(race, &["rules"]), None, "{race}");
 }
