@@ -67,8 +67,7 @@ impl System {
     /// A particle's age, half size, alpha and palette colour this frame.
     fn look(&self, spec: &EmitterSpec, particle: &Particle) -> (f32, f32, f32, [f32; 4]) {
         let age = 1.0 - (particle.life / particle.max_life).clamp(0.0, 1.0);
-        let half = channel_sample(&spec.size, age, particle.size_sample)
-            * self.drawn_scale(spec, particle);
+        let half = spec.size_now(particle, age) * self.drawn_scale(spec, particle);
         let alpha = channel_sample(&spec.alpha, age, particle.alpha_sample) / spec.colour_divisor;
         let colour = spec
             .colour_mode

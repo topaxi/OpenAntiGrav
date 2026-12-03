@@ -20,7 +20,10 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use oag_assets::{Archives, Container};
-use oag_fx::psys::streak::{Kept, StreakDraw};
+use oag_fx::psys::{
+    self,
+    streak::{Kept, StreakDraw},
+};
 use oag_title::{Title, Trigger};
 
 /// What a player sees an effect on, and how often: the rank the sweep sorts by (lower first).
@@ -391,9 +394,9 @@ const SOURCES: &[Source] = &[
 /// procedural profile)`: the counts the sweep found on the user's own images. A moved number is a
 /// new effect or a list edit, and wants the table read again.
 const EXPECTED: &[(&str, usize, usize, usize, usize)] = &[
-    ("HD/Fury", 84, 1, 69, 51),
-    ("2048", 100, 2, 51, 47),
-    ("Omega", 209, 4, 115, 107),
+    ("HD/Fury", 84, 1, 69, 46),
+    ("2048", 100, 2, 51, 43),
+    ("Omega", 209, 4, 115, 94),
     ("Pure EU", 37, 0, 13, 8),
     ("Pure USA", 37, 0, 13, 8),
     ("Pulse PS2", 44, 0, 24, 0),
@@ -406,7 +409,6 @@ const HD_ALL_STREAK_UNLISTED: &[&str] = &[
     "WO_REPULSER",
     "WO_LEACHBEAM_ENERGY",
     "WO_LEACHBEAM_CHARGING",
-    "WO_LEACHBEAM_ABSORB",
     "WO_SHIP_SPARK_DAMAGE_WEAPON",
     "WO_BLUE_WELDER",
 ];
@@ -482,6 +484,7 @@ fn streak_census() {
         return;
     }
     let mut table = vec![header()];
+    let mut blobs: Blobs = BTreeMap::new();
     for source in SOURCES {
         let Some(path) = oag_testdata::exact(source.path) else {
             println!("{}: {} is not here, skipped", source.label, source.path);
@@ -528,17 +531,178 @@ fn streak_census() {
             "{}: effects, refused, with streaks, white",
             source.label
         );
+        if let Some(sides) = compared_dirs(source) {
+            for dir in sides {
+                for name in hd_listed() {
+                    let Ok(blob) = archives.read_name(&psys::effect_path_in(dir, name)) else {
+                        continue;
+                    };
+                    let key = (source.label, dir.to_string(), name);
+                    blobs.insert(key, blob);
+                }
+            }
+        }
         println!(
             "{}: {found} effect(s), {refused} refused by name, {with_streaks} with class 6 or 7 \
              emitters, {white} still on the procedural profile",
             source.label
         );
     }
+    print!("{}", lineage_report(&blobs));
     let text = table.join("\n");
     match std::env::var_os("OAG_SWEEP_OUT") {
         Some(out) => std::fs::write(out, text).expect("the table writes"),
         None => println!("{text}"),
     }
+}
+
+/// `(source label, effect directory, effect name)` to its `.pob` bytes.
+type Blobs = BTreeMap<(&'static str, String, &'static str), Vec<u8>>;
+
+/// Every effect HD draws a streak of, by its own two lists.
+fn hd_listed() -> std::collections::BTreeSet<&'static str> {
+    let effects = oag_hd::TITLE.effects;
+    effects
+        .far_bars
+        .iter()
+        .chain(effects.capped_bars)
+        .copied()
+        .collect()
+}
+
+/// The directories of a source whose copy of an HD effect is compared with HD's.
+fn compared_dirs(source: &Source) -> Option<&'static [&'static str]> {
+    ["HD/Fury", "2048", "Omega"]
+        .contains(&source.label)
+        .then_some(source.dirs)
+}
+
+/// The named fields of two emitter records that differ, never their values.
+fn emitter_differences(
+    ours: (&oag_pob::ParticleSystem, &[u8], &oag_pob::Emitter),
+    theirs: (&oag_pob::ParticleSystem, &[u8], &oag_pob::Emitter),
+) -> Vec<String> {
+    let (a, b) = (ours.2, theirs.2);
+    let mut out = Vec::new();
+    macro_rules! field {
+        ($($name:ident),*) => {
+            $(if a.$name != b.$name {
+                out.push(stringify!($name).to_string());
+            })*
+        };
+    }
+    field!(
+        flags,
+        duration_ticks,
+        shape,
+        extent,
+        radius_mode,
+        velocity_mode,
+        speed_per_tick,
+        elevation,
+        azimuth,
+        cone_degrees,
+        lifetime_ticks,
+        interval_ticks,
+        per_emission,
+        gravity_per_tick2,
+        live_cap,
+        render_mode,
+        colour_mode,
+        blend_class,
+        colours,
+        size,
+        alpha,
+        rotation_speed,
+        stretch,
+        aspect,
+        distort_strength,
+        colour_scale,
+        near_cap,
+        frame_range,
+        size_span,
+        frame_rate,
+        emission_scale,
+        playback_rate,
+        child_velocity_inherit,
+        child_spawn_probability,
+        animated_attributes,
+        attribute_animations,
+        atlas_grid,
+        atlas_frames,
+        modifiers,
+        death_child,
+        particle_child
+    );
+    let stem = |side: &(&oag_pob::ParticleSystem, &[u8], &oag_pob::Emitter)| {
+        side.0.texture_path(side.1, side.2).map(|path| {
+            let name = path.rsplit(['\\', '/']).next().unwrap_or(path);
+            name.rsplit_once('.')
+                .map_or(name, |(stem, _)| stem)
+                .to_ascii_lowercase()
+        })
+    };
+    if stem(&ours) != stem(&theirs) {
+        out.push("texture".to_string());
+    }
+    if a.initial_particles.len() != b.initial_particles.len() {
+        out.push("initial_particles".to_string());
+    } else {
+        for (x, y) in a.initial_particles.iter().zip(&b.initial_particles) {
+            for each in emitter_differences((ours.0, ours.1, x), (theirs.0, theirs.1, y)) {
+                out.push(format!("template {}.{each}", x.name));
+            }
+        }
+    }
+    out
+}
+
+/// One line per `(title, directory, effect)`: how its emitter records compare with HD's.
+fn lineage_report(blobs: &Blobs) -> String {
+    let mut out = String::new();
+    let parse = |blob: &'static [u8]| {
+        let system = oag_pob::ParticleSystem::parse(blob).expect("a blob parses");
+        let emitters = system.emitters(blob).expect("the emitters read");
+        (system, blob, emitters)
+    };
+    for name in hd_listed() {
+        let Some(hd) = blobs
+            .iter()
+            .find(|((label, _, n), _)| *label == "HD/Fury" && *n == name)
+        else {
+            continue;
+        };
+        let hd = parse(Box::leak(hd.1.clone().into_boxed_slice()));
+        for ((label, dir, n), blob) in blobs {
+            if *n != name || *label == "HD/Fury" {
+                continue;
+            }
+            let other = parse(Box::leak(blob.clone().into_boxed_slice()));
+            let mut parts: Vec<String> = Vec::new();
+            for a in &hd.2 {
+                let Some(b) = other.2.iter().find(|e| e.name == a.name) else {
+                    parts.push(format!("{}: HD only", a.name));
+                    continue;
+                };
+                let found = emitter_differences((&hd.0, hd.1, a), (&other.0, other.1, b));
+                parts.push(if found.is_empty() {
+                    format!("{}: identical", a.name)
+                } else {
+                    format!("{}: {}", a.name, found.join(" "))
+                });
+            }
+            parts.extend(
+                other
+                    .2
+                    .iter()
+                    .filter(|b| !hd.2.iter().any(|a| a.name == b.name))
+                    .map(|b| format!("{}: {label} only", b.name)),
+            );
+            let what = parts.join("; ");
+            writeln!(out, "LINEAGE {name} | {label} {dir} | {what}").expect("a string writes");
+        }
+    }
+    out
 }
 
 /// Every `.pob` count a source's own archives carry, per archive, and every archive the title

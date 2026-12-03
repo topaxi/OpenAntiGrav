@@ -2,7 +2,7 @@
 status: measure
 titles: [hd, 2048, omega, pure]
 updated: 2026-12-03
-summary: "51 HD, 47 2048, 107 Omega, 8 Pure effects streak on the white profile; HD floor spark, absorb, LeachBeam hit done; the rest need captures."
+summary: "46 HD, 43 2048, 94 Omega, 8 Pure effects streak on the white profile; each needs a capture, a trigger or a size/pool read."
 categories: [rendering]
 size: L (60)
 difficulty: medium (55)
@@ -20,7 +20,7 @@ runs on both).
 
 ## Open
 
-Counts: HD 51 effects (22 wired), 2048 47 (15), Omega 107 (41), Pure 8 (4; the two collision sparks drew the bar on 2026-12-03). **Nothing here is
+Counts: HD 48 effects (19 wired), 2048 43 (11), Omega 94 (28), Pure 8 (4; the two collision sparks drew the bar on 2026-12-03). **Nothing here is
 `ready-to-wire`: wiring is per effect against a matched capture of the original** (the list fields' own
 rule), and no frame of these has been paired. Rows are ranked by how often the trigger fires in an
 ordinary race (contacts, then hit and pickup effects, then weapons, then wrecks; the basis per effect
@@ -31,10 +31,10 @@ is in `pob.md`, "Ranked by exposure"):
 | 1 | HD | contacts: `WO_SHIP_COLL_SPARK_NODAMAGE` **wired** 2026-12-03 (`ship-collision-fx.md`, "The no-damage spark against the original"; its root template quad is open); `WO_BLUE_WELDER` draws nothing on HD (`circuit_effects` unread) | closed for the spark | the welder waits on HD placed-effect loading (not a streak question) |
 | 2 | HD | the damage states: `WO_DAMAGE_MODERATE` and `_CRITICAL` **wired** 2026-12-03 (far bar, CRITICAL also `SPRITES`; CRITICAL captured on the original, `pob.md`, "The HD hit fire"); `_MILD` **decided, stays procedural** (the original's nozzle shows no distinguishable difference, `pob.md`) | closed | - |
 | 3 | HD | `WO_WEAPON_ABSORB` and `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` **wired** 2026-12-03; `WO_SHIP_SPARK_DAMAGE_WEAPON` (c6 3) undecided | measure | a Cannon hit confirmed off the rival's shield, with no contact spark in the ring (`particle-triggers.md`, "The LeachBeam hit spark against the original") |
-| 5 | HD | weapons: Mine and Detonator blasts, Cannon, Missile, Quake, Shuriken, Repulser, LeachBeam (class 6, 1 to 3 each); `WO_ROCKET_EXPLO` and the Bomb smoke ring are **decided procedural** | measure | per weapon, the pairs `particle-fill.md` already holds |
+| 5 | HD | weapons: `WO_QUAKE`, `WO_MINE_EXPLO`, `WO_MISSILE_HEAD` **wired** 2026-12-03; Missile bounce and LeachBeam absorb **wired** 2026-12-03 (HD's stepped size, `particle-channels.md`); decided or unpaired: Detonator mine and bomb blasts (worse on the pair, or no pair), Cannon, LeachBeam charging and energy (nothing bound), Shuriken and Repulser (HD never fires them); `WO_ROCKET_EXPLO` and the Bomb smoke ring **decided procedural** | measure | `particle-fill.md`, "The weapon effects' streaks against the original"; the Next Steps below |
 | 6 | HD | the wreck: `WO_SHIP_EXPLOSION` (c6 3), `WO_SHIP_DEATH_DAMAGE_PLUME` (c6 2), `WO_DEBRIS_FIRE` (c6 1, c7 1, `CAPPED_BARS`) | measure | the rival-wreck capture of `ship-destroy.md`, paired per effect |
 | 7 | Pure | 4 wired effects: the wreck sparks (c7 1), Quake (c6 2), Missile bounce and explosion (c7 1 each). **Done 2026-12-03**: the two collision sparks (damage c6 2 + c7 1, no-damage c6 2) and the Plasma head (c6 1), `pool_bars` and `capped_bars` | measure | the original's GE list holds each one's strips (`particle-bars.md`, "Live"); Plasma head: wired on the picture 2026-12-03 (the arc-length metric did not separate it); Quake: bar nearer on count, level on hue, ours too strong either way; Missile: ours' missile must reach a wall; wreck sparks: the rival's wreck is too small and far in ours' frame |
-| 8 | 2048, Omega | the collision spark pair, the weapon spark, the wreck explosion and plume, the weapons. HD's first 13 far-bar files ship in both (the floor spark too; the absorb streaks only in Omega's HD-layout set, the LeachBeam hit spark streaks only in Omega's HD-layout set); five are white on both because only HD lists them, four Plasma files hold no streak on 2048 | measure | **checked, applies, not wired**: an HD pairing carries by lineage; own frames need Vita3K (2048); shadPS4 race shots are untrusted (Omega) |
+| 8 | 2048, Omega | **Done 2026-12-03** (`streak-lineage`): HD's streak effects that either title ships with a trigger draw bars: 2048 the collision spark pair, the Plasma collapse and the Rocket flare; Omega those plus the absorb, Plasma head and expand and the Rocket track blast (`pob.md`, "The 2048 and Omega check"). Open: `WO_BOMB_RAYS` and the damage states have no trigger on either; 2048's draw is HD's law by lineage (its executable unread) and only the contact spark was framed; the Quake and Mine blast on Omega are step 10 below; ours shows two or three streaks where the original's contact shows about a dozen (cause unread); `--pose-spark` panics on 2048 (the hull has no hit-spark anchors) | measure | the contact spark's count: matched poses and a count of ours' live particles, or the spawn read in 2048's executable |
 | 9 | all | effects with no trigger (HD 29, 2048 32, Omega 66, Pure 4) | measure | none until a trigger is recovered: they draw nothing today |
 
 ## Next Steps
@@ -50,6 +50,24 @@ is in `pob.md`, "Ranked by exposure"):
    `HitSpark` and the floor and craft-contact callers. Kind: read, then wire. 1 hour.
 4. Ours lacks the original's large purple charge disc and violet glow around the Plasma head (the head's other emitters are muted on Pure; the
    pair frames show a dark disc about 40 px across and a glow). No work taken here.
+5. HD's stepped size is wired (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`); left open: the same step on the
+   alpha, roll-rate and frame-rate lanes (ours still reads their keys at the age); Pulse's update steps the same way, so a
+   PPSSPP software-renderer pair of a short-lived Pulse spark decides whether Pulse takes it; Omega's update's segment test
+   and Pure's update are unread. Kind: pair, then wire. 2 hours for alpha on HD (re-run the bounce/absorb films' alpha).
+6. The particle pool (`oag_fx::psys::MAX_PARTICLES`, 256 per instance, evicts the nearest death) drops the Detonator bomb's
+   `streaks_fat` entirely and thins a long Quake's `FIRE_STREAKS`: read what HD's own limit is, then size ours.
+   Kind: read, then wire. 1 to 2 hours.
+7. The Quake's fire is 26 % saturated pixels in the original against 0.2 to 2 % in ours at the same age: pose a pair
+   (`rpcs3-hd-particle-ring.py` records no camera; take one with `rpcs3-hd-rocket-film.py`'s camera read) and isolate bloom,
+   additive gain and draw order. Kind: capture, then read. 2 hours.
+8. The Missile head's `sparks_out` is 0.35x on one free-flight frame and ours carries no firer velocity into it
+   (`particle-fill.md`, "The weapon effects' streaks against the original"): read the `+0x4d0` inherit on the head's spawn and film
+   a second free flight. Kind: read, then capture. 1 to 2 hours.
+9. The Detonator blasts: find why `hd-detonator-talons-cannon-volley`'s original holds no `Trail_Ribbon` where ours does
+   (the dead mine variant, or the blast's age), then re-score. Kind: capture. 1 hour.
+10. Omega ships `WO_QUAKE` (`Data\particles`) and `WO_MINE_EXPLO` (both directories) with HD's streak emitters, differing in
+    colours, size and schedule (`pob.md`, "The 2048 and Omega check"); HD lists both, Omega does not. Add them to Omega's
+    `far_bars` and `sprites` by lineage, with `EXPECTED` and the list test. Kind: wire. 1 hour.
 
 The stretch law (particles elongating with age and speed) is a separate lane (`spark-trail`); this thread
 changes no draw code.

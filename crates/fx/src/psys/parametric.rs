@@ -437,6 +437,8 @@ fn build(
         frame_range: None,
         authored_size_ramp: None,
         size_ramp: None,
+        authored_size_steps: None,
+        size_steps: None,
         particle_child: None,
         death_child: None,
         spawn_probability: 1.0,

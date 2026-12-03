@@ -335,6 +335,11 @@ pub struct EmitterSpec {
     /// A particle born `a` of the way through the emitter's run is drawn
     /// `lo + (hi - lo) * (1 - a)` times its size channel: [`streak::Kept::size_ramps`].
     pub size_ramp: Option<(f32, f32)>,
+    /// The record's size block baked onto the merged timeline; played only through
+    /// [`Self::size_steps`].
+    pub authored_size_steps: Option<stepped::SizeSteps>,
+    /// The size block stepped one segment per update: [`streak::Kept::stepped_size`].
+    pub size_steps: Option<stepped::SizeSteps>,
     /// A system attached to each particle this emitter spawns, as an index
     /// into [`Effect::emitters`].
     pub particle_child: Option<usize>,
@@ -823,6 +828,9 @@ impl System {
             if let Some(rotation) = &spec.rotation {
                 particle.roll = rotation.advance(particle, before, after, dt_ticks);
             }
+            if let Some(steps) = &spec.size_steps {
+                steps.step(particle, after, dt / particle.max_life);
+            }
             let frames = spec.atlas.frames();
             let hold = spec.frame_range.map(|range| range.hold);
             spec.frames
@@ -911,8 +919,13 @@ impl System {
             roll: 0.0,
             turn: 1.0,
             spin_sample: 0.0,
+            stepped_size: 0.0,
+            size_segment: 0,
         };
         particle.frame_at = f32::from(particle.frame);
+        if let Some(steps) = &spec.size_steps {
+            steps.seed(&mut particle);
+        }
         if let Some(rotation) = &spec.rotation {
             rotation.start(&mut particle, rng);
         }
@@ -1420,6 +1433,7 @@ mod quad;
 use quad::{billboard, quad};
 
 mod roll;
+pub mod stepped;
 mod template;
 pub mod turbulence;
 

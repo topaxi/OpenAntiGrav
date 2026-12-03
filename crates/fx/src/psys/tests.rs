@@ -56,6 +56,8 @@ pub(super) fn effect(name: &str, looping: bool, duration_ticks: f32) -> std::syn
             frame_range: None,
             authored_size_ramp: None,
             size_ramp: None,
+            authored_size_steps: None,
+            size_steps: None,
             particle_child: None,
             death_child: None,
             spawn_probability: 1.0,
@@ -688,6 +690,7 @@ fn only_the_kept_templates_reset_keeps_templates_emitting_and_rolling() {
     kept.without_pulse_psp_draw_but(streak::Kept {
         flipbooks: false,
         size_ramps: false,
+        stepped_size: false,
         bar: streak::KeptBar::No,
         templates: true,
         capped: false,
@@ -1007,6 +1010,7 @@ fn only_kept_size_ramps_scale_a_particle_by_when_it_was_born() {
     assert_eq!(drawn(streak::Kept::NONE), vec![2.0; 10]);
     let ramped = drawn(streak::Kept {
         size_ramps: true,
+        stepped_size: false,
         ..streak::Kept::NONE
     });
     assert_eq!(ramped.len(), 10);
