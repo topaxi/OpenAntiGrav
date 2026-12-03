@@ -131,6 +131,7 @@ mod reconcile_predict;
 mod replay_timeline_cost;
 mod repulser;
 pub(crate) mod respawn;
+mod rocket_smoke_light;
 mod roll_payout;
 mod run_stats;
 mod scene;
