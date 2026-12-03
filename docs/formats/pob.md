@@ -1968,25 +1968,31 @@ in the first 0.3 s, and afterwards the plume's and debris' are told apart by pla
 clusters on the `fireball` quads) and colour.
 
 **Geometry**, per frame against `streak_quads` at the same age since the effect started (ticks
-matched on `FIRE_TRAILS_ONEQUAD`'s colour walk, which agrees within a few counts at ticks 3, 6 and 9). Long and short
+matched on `FIRE_TRAILS_ONEQUAD`'s colour walk: ticks 4, 6, 8 and 10, within 10 counts a channel). Long and short
 sides in view units; ours is `streak_quads` with the listed bar. The original's numbers below are
-`wreck1`'s; `wreck2`'s explosion frames read within the same bands (`FIRESPIKES` long 11.4, 18.3,
-37.3, 112; `FIRE_TRAILS_ONEQUAD` 13.0, 17.3, 24.0, 54.5).
+`wreck1`'s; `wreck2` reads `FIRESPIKES` long 11.4, 18.3, 37.3 (0.47x ours at tick 8), 112 and
+`FIRE_TRAILS_ONEQUAD` 13.0, 17.3, 24.0, 54.5.
 
 | Emitter | Original | Ours | Result |
 | --- | --- | --- | --- |
-| explosion `SPARKS`, ticks 3, 6, 9, 12 | long 1.40, 1.74, 1.81, 1.69; ratio 1.00, 2.08, 2.30, 2.83; quads 28, 70, 93, 117 | long 1.93, 1.86, 1.76, 1.77; ratio 2.07, 2.58, 2.76, 3.08; quads 50, 84, 121, 146 | within 0.5x..2x, tick 3's ratio at 2.07x |
-| explosion `FIRESPIKES` | short 6.72; long 12.0, 17.6, 30.2, 99.9 | short 6.72; long 8.3, 14.0, 19.2, 22.0 (pool raised to 2048) | 3 of 4 frames; tick 12 is 0.22x |
-| explosion `FIRE_TRAILS_ONEQUAD` | short 8.40; long 17.8, 17.3, 26.0, 59.0 | short 8.40; long 11.2, 19.4, 25.0, 28.1 (pool raised) | 3 of 4 frames; tick 12 is 0.48x |
+| explosion `SPARKS`, ticks 4, 6, 8, 10 (shipped 256 pool) | long 1.40, 1.74, 1.81, 1.69; ratio 1.00, 2.08, 2.30, 2.83; quads 28, 70, 93, 117 | long 1.86, 1.86, 1.81, 1.77; ratio 2.26, 2.59, 2.63, 2.78; quads 63, 84, 92, 97 | within 0.5x..2x but tick 4: ratio 2.3x and quads 2.2x (`wreck2`: 1.3x and 3.1x) |
+| explosion `FIRESPIKES` (pool raised to 2048) | short 6.72; long 12.0, 17.6, 30.2, 99.9; quads 20, 28, 19, 11 | short 6.72; long 10.0, 14.0, 17.4, 19.4; quads 40, 36, 26, 19 | 3 of 4 frames; tick 10 is 0.19x long |
+| explosion `FIRE_TRAILS_ONEQUAD` (pool raised) | short 8.40; long 17.8, 17.3, 26.0, 59.0 | short 8.40; long 14.3, 19.4, 23.3, 26.4 | 3 of 4 frames; tick 10 is 0.45x |
 | plume `WO_ROCKET_FIRE` | long 1.0 to 2.2, short 0.66 to 1.5 (max 2.2), ratio 1.2 to 1.75, about 35 quads | long 1.5 to 1.9, short 1.2 to 1.5 (max 2.0), ratio 1.17 to 1.36, about 27 | within |
 | plume `sparks` | long 0.9 to 4.5, short 0.2 to 0.56, long over short 2.5 and up, single quads | long 0.45 to 0.6, ratio 1.0 to 2.0 (the sweep's emitter is at rest, the wreck moves) | **misses on length**, tiny; whether the wreck's speed accounts for it is not checked |
 | debris `WO_ROCKET_FIRE` | long 0.66 to 0.99, short 0.28 to 0.65 (max 0.75), 7 to 18 quads a piece | long 0.5 to 0.7, short 0.35 to 0.53 (max 0.71), about 8 | within |
 | debris `sparks` (class 7) | three quads a particle (`v` 1 to 0.5, 0.5, 0.5 to 0), long 0.10 to 0.20 | capped bar, three quads, long 0.07 to 0.19 | within |
 
-Ours does not draw the explosion's two fat emitters at all from tick 9: our 256-particle pool
-(`oag_fx::psys::MAX_PARTICLES`) evicts the particle nearest death and the explosion fills it. With it
-raised to 2048 for the sweep they live as long as the original's (seen to tick 12). The pool is open
-in the streak thread; the listing changes no size.
+With the shipped 256-particle pool (`oag_fx::psys::MAX_PARTICLES`, which evicts the particle
+nearest death and which the explosion fills) ours thins the two fat emitters from tick 6 (`FIRESPIKES`
+16 quads against 28) and draws none at tick 10, where the original still has 11 and 3. The pool is
+open in the streak thread.
+
+**What the listing changes.** A far bar changes the fill and not the quad, so every geometry miss
+above is there with or without it: the listed picture is the same strips textured with the disc's
+sprite. The debris fire's `sparks` is the one emitter whose geometry changes: unlisted it is one
+procedural rectangle a particle, listed it is the capped bar's three quads, which is what the
+original's ring holds.
 
 **Wired** (confidence 80 for the plume's and the debris fire's fire, 75 for the explosion, 60 for
 the plume's `sparks` length): `WO_SHIP_EXPLOSION`, `WO_SHIP_DEATH_DAMAGE_PLUME` and `WO_DEBRIS_FIRE`
