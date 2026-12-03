@@ -212,7 +212,10 @@ const TURBULENCE: &[&str] = &[engine_effects::DETONATOR_EMP_EFFECT];
 /// (`docs/rendering/weapon-absorb-pairs.md`, "HD: the burst's streak is a sheet bar"). And the
 /// LeachBeam hit spark, whose `vandergraf_balls` the original draws as quads off its 8x4 sheet
 /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-triggers.md`, "The LeachBeam hit spark against
-/// the original"). And three weapon effects whose class-6 emitters the original draws as
+/// the original"). And the Cannon's craft-hit spark, whose `yellow_glow` root and `spark_mblurred`
+/// emitters the original draws as stretched sprite quads on the struck craft
+/// (`docs/ghidra/functions/ps3-hdfury-eu/ship-collision-fx.md`, "The Cannon's craft hit against the
+/// original"). And three weapon effects whose class-6 emitters the original draws as
 /// stretched sprite quads: the Quake's wave, the Mine's blast and the Missile head's launch
 /// sparks (`docs/rendering/particle-fill.md`, "The weapon effects' streaks against the
 /// original"). And the Missile's bounce and the LeachBeam's absorb, whose quads keep the original's
@@ -225,6 +228,7 @@ const FAR_BARS: &[&str] = &[
     engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
     engine_effects::ABSORB_EFFECT,
     engine_effects::LEACHBEAM_HIT_SPARK_EFFECT,
+    engine_effects::WEAPON_SPARK_EFFECT,
     engine_effects::DETONATOR_CANNON_SPARKS_EFFECT,
     engine_effects::TRAIL_HITSHIP_EFFECT,
     engine_effects::TRAIL_HITSHIP_RED_EFFECT,
@@ -291,7 +295,7 @@ const TEMPLATES: &[&str] = &[
 ///
 /// **Not listed: the effects whose every emitter is a streak that [`FAR_BARS`] does not
 /// name.** A procedural strip samples nothing, so listing one changes no pixel:
-/// `WO_REPULSER`, the three LeachBeam effects, the weapon spark and `WO_BLUE_WELDER`. The streak
+/// `WO_REPULSER`, the three LeachBeam effects and `WO_BLUE_WELDER`. The streak
 /// emitters of a listed effect stay procedural for the same reason.
 ///
 /// Paired against the original: the Detonator cannon's wall spark
@@ -309,6 +313,8 @@ const TEMPLATES: &[&str] = &[
 /// Missile head (`particle-fill.md`, "The weapon effects' streaks against the original"), and the
 /// LeachBeam's absorb (`particle-channels.md`, "The pairs"). And the wreck's death plume and
 /// debris fire, on a destroyed rival (`docs/formats/pob.md`, "The wreck against the original").
+/// And the Cannon's craft-hit spark (`ship-collision-fx.md`, "The Cannon's craft hit against the
+/// original").
 /// **Every other entry is unpaired**: it draws the sprite
 /// its own emitter names, and no capture of the original has judged the result.
 const SPRITES: &[&str] = &[
@@ -343,6 +349,7 @@ const SPRITES: &[&str] = &[
     engine_effects::REPULSER_BLAST_EFFECT,
     engine_effects::ABSORB_EFFECT,
     engine_effects::LEACHBEAM_HIT_SPARK_EFFECT,
+    engine_effects::WEAPON_SPARK_EFFECT,
     engine_effects::LEACHBEAM_ABSORB_EFFECT,
     engine_effects::COLLISION_SPARK_EFFECT,
     engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,

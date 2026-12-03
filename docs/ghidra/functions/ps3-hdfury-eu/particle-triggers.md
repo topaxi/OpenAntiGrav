@@ -268,13 +268,9 @@ without them: 183 pixels differ, a small electric ring beside the locked rival. 
 hold no class 6 or 7 emitter: checked, differs. Omega's HD-layout `particles` copy holds the same two
 class-6 emitters: checked, applies, not wired. 2048's HD-layout `particles` directory is not swept.
 
-**The Cannon's craft hit (`WO_SHIP_SPARK_DAMAGE_WEAPON`) is not decided.** The same tool with state 8,
-held 8 units behind, binds the same six textures as a control that never fires (button `l2`), and both
-are full of a continuous contact spark (the textures the floor film binds for the no-damage spark).
-Nothing confirmed that a round landed there. A second film 20 units back (triangle held 150 frames,
-`rival_shield` now in each record) bound no contact spark but left the rival's shield at 135 throughout,
-and it bound the absorb's textures, so state 8 landed nothing in that run. A pair needs a hit read off
-the rival's shield. It stays procedural.
+**The Cannon's craft hit (`WO_SHIP_SPARK_DAMAGE_WEAPON`) is decided and wired**, 2026-12-03:
+the films above used pickup state 8, which is not the Cannon (state 3 is, and needs rounds). See
+[ship-collision-fx.md](ship-collision-fx.md#the-cannons-craft-hit-against-the-original).
 
 ## 2026-11-15: the damage smoke re-read, and a film of a hit
 
@@ -537,6 +533,10 @@ HD Zone race already plays.
 
 - **Omega:** `ps4-omega-eu/ship-collision-fx.md` reads the same `kind` switch, with
   `WO_SHIP_SPARK_DAMAGE_WEAPON` at `kind == 1`. **Checked, applies, not wired.**
+  The streak draw (2026-12-03): Omega's HD-layout `particles` copy holds HD's three class-6
+  emitters (sizes and frame ranges differ): checked, applies, not wired. Its `particles2048` copy and
+  2048's `Particles2048` copy hold two, with no `conical_spark_emission` and a different
+  `spherical_spark_emission`: checked, differs. All three still draw the white strip.
   Omega's disc ships it (re-read 2026-10-13 on all nine archives, 46,005 digest-matched
   entries): `Data/particles/WO_SHIP_SPARK_DAMAGE_WEAPON.pob` (12,560 bytes) and a
   `Data/particles2048/` copy (9,216 bytes), both in `data00.psarc`, among 422 `.pob`

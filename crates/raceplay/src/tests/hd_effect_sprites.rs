@@ -70,6 +70,7 @@ fn only_hd_lists_effects_whose_gtf_sprites_play() {
             oag_title::engine_effects::REPULSER_BLAST_EFFECT,
             oag_title::engine_effects::ABSORB_EFFECT,
             oag_title::engine_effects::LEACHBEAM_HIT_SPARK_EFFECT,
+            oag_title::engine_effects::WEAPON_SPARK_EFFECT,
             oag_title::engine_effects::LEACHBEAM_ABSORB_EFFECT,
             oag_title::engine_effects::COLLISION_SPARK_EFFECT,
             oag_title::engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
@@ -369,6 +370,7 @@ fn hd_2048_and_omega_list_their_streak_effects_for_the_bar_draws() {
             n::NO_DAMAGE_COLLISION_SPARK_EFFECT,
             n::ABSORB_EFFECT,
             n::LEACHBEAM_HIT_SPARK_EFFECT,
+            n::WEAPON_SPARK_EFFECT,
             n::DETONATOR_CANNON_SPARKS_EFFECT,
             n::TRAIL_HITSHIP_EFFECT,
             n::TRAIL_HITSHIP_RED_EFFECT,
@@ -953,6 +955,60 @@ fn the_leach_hit_spark_streaks_load_as_sprite_bars_where_the_title_lists_them() 
     assert_eq!(
         streaks(&load(title.effects)),
         [
+            (StreakDraw::FarBar { aspect: 1.0 }, true),
+            (StreakDraw::FarBar { aspect: 1.0 }, true),
+        ]
+    );
+    let mut bare = *title.effects;
+    bare.far_bars = &[];
+    bare.sprites = &[];
+    assert!(
+        streaks(&load(&bare))
+            .iter()
+            .all(|(draw, sprite)| *draw == StreakDraw::Procedural && !*sprite),
+        "without the lists the streaks are the procedural profile"
+    );
+}
+
+/// `WO_SHIP_SPARK_DAMAGE_WEAPON`'s three emitters are class 6: the `yellow_glow` root (cap `aspect`
+/// 3) and two `spark_mblurred` bursts. Listed, all three load as HD's bar with a sprite; unlisted, as
+/// the procedural profile (`ps3-hdfury-eu/ship-collision-fx.md`, "The Cannon's craft hit against the
+/// original").
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn the_cannon_craft_hit_spark_streaks_load_as_sprite_bars_where_the_title_lists_them() {
+    use oag_fx::psys::streak::StreakDraw;
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let mut archives = oag_hd::open(&image.display().to_string()).expect("HD opens");
+    let title: &Title = oag_hd::TITLE;
+    let dir = title.race.effect_dir_for("track");
+    let mut load = |effects: &oag_title::Effects| {
+        crate::assets::listed_particle_effect(
+            &mut archives,
+            dir,
+            effects,
+            oag_title::engine_effects::WEAPON_SPARK_EFFECT,
+            false,
+            title.effects.colour_walk,
+            title.effects,
+        )
+        .expect("the effect loads")
+        .0
+    };
+    let streaks = |effect: &oag_fx::psys::Effect| -> Vec<(StreakDraw, bool)> {
+        effect
+            .emitters
+            .iter()
+            .filter(|e| e.render != oag_fx::psys::Render::Billboard)
+            .map(|e| (e.streak, e.sprite.is_some()))
+            .collect()
+    };
+    assert_eq!(
+        streaks(&load(title.effects)),
+        [
+            (StreakDraw::FarBar { aspect: 3.0 }, true),
             (StreakDraw::FarBar { aspect: 1.0 }, true),
             (StreakDraw::FarBar { aspect: 1.0 }, true),
         ]

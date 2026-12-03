@@ -296,8 +296,8 @@ was found for the effects listed above.
 
 `scripts/rpcs3-hd-weapon.py --state N` gives the player any weapon and films the
 shot (`docs/reverse-engineering/rpcs3-capture.md`, "Giving the player a weapon").
-State 9 is the Bomb, 7 the Plasma, 8 the Cannon ("Machine Gun"), 0 the Rocket,
-4 the Turbo. Not done from it, in order of ready-ness:
+State 9 is the Bomb, 7 the Plasma, 3 the Cannon (needs rounds: `rpcs3-hd-particle-ring.py --arm-cannon`; 8, once
+read as the Cannon, is unidentified), 0 the Rocket, 4 the Turbo. Not done from it, in order of ready-ness:
 
 - **Plasma ring reference.** State 7 was fired twice on one boot:
   a white flash and violet sparks at the craft within 0.3 game seconds, **no growing violet
@@ -423,7 +423,7 @@ pair (camera from the pushbuffer, ours at the same pose and lap-clock second) ma
 and centroid (`weapons.md`, "The Missile's red rings"). Tools: `scripts/rpcs3-hd-weapon.py --shot-at T,T`
 (paused frames with camera and pose), `scripts/hd-weapon-pair.py` (ours at the same moment),
 `scripts/hd-weapon-region.py` (the box metric). Open, in order:
-- **Bomb, Mine, LeachBeam, Cannon pairs.** Fire ONE weapon per fresh grid: state 8 leaves a green shell around the craft
+- **Bomb, Mine, LeachBeam, Cannon pairs.** (The Cannon is state 3, not 8.) Fire ONE weapon per fresh grid: state 8 leaves a green shell around the craft
   for many seconds, which ruined every shot after it (and the craft is displaced by `--teleport-back`). Restart Race from
   the pause menu between weapons (`press start`, five `down`, `cross`, one press at a time: a host at load 30 drops
   presses). A fire in the first second after GO fires nothing; `--fire-after 3` and `--hold 1.0` are the defaults that fired.

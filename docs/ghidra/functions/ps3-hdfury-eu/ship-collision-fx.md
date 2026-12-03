@@ -738,3 +738,102 @@ it and no frame of theirs has been paired.
 **Open:** the root's template quad (`0ba80d00`), the Zone variant `WO_SHIP_SPARK_NODAMAGE_ZONE`, and
 how often HD's box meets a floor at all (ours: seven sparks in 6000 ticks on Chenghou Project).
 
+
+## The Cannon's craft hit against the original
+
+2026-12-03, `hd-cannon-hit`. RPCS3 0.0.44-20683, Talon's Junction, the weapons-on grid save state.
+
+### Why earlier films landed nothing
+
+**The Cannon is pickup state 3, not 8.** `Ship_UpdateCannonTrigger` (`0x000e9cd0`,
+[detonator-cannon.md](detonator-cannon.md), "Fire") returns unless the pickup slot's `+0x204 == 3`,
+its round count `+0x164` is above 0 and its ready byte `+0x175` is set. `CannonManager_ArmSlot`
+(`0x0010f2e8`, called by the pickup roll among others) writes exactly those, with `+0x208 = 3`. A write
+of the state pair alone leaves no rounds, which is why state 3 "never fired" before, and state 8 never
+reaches this trigger. Confidence **90** (static read, and the films below count the rounds down).
+
+### What was written and what was pressed
+
+`scripts/rpcs3-hd-particle-ring.py --arm-cannon` writes the fields `ArmSlot` writes to the player's slot
+(`*(ship + 0x5edc)`): `+0x174 = 0`, `+0x175 = 1`, `+0x16c = +0x170 = 0`, `+0x180..+0x193 = -1`,
+`+0x164 = 30` (rounds read live from the table `ArmSlot` reads, `0x009389a4`; damage per bullet 1.0),
+`+0x204 = +0x208 = 3`. **The fire is a real press of TRIANGLE on the virtual pad**, held 90 game frames;
+no fire bit is written. The player is also held 20 units behind the nearest rival ahead, re-placed before
+every game frame (so its pose and camera are the script's), with CROSS held. `--side 7` offsets that hold
+along the player's right axis for the miss control. No shield or AI floor was written.
+
+### The films
+
+| Film | Press | Rounds | Rival shield | Rival slot `+0x138` / `+0x13c` |
+| --- | --- | --- | --- | --- |
+| `hit1` | TRIANGLE, 20 back | 30 to 16 in 0.73 s | 140 to 127 | 3 / 7 (the player) |
+| `hit2` | the same, fresh restore | 30 to 15 in 0.75 s | 140 to 126 | 3 / 7 |
+| `miss1` | TRIANGLE, 20 back, 7 to the side | 30 to 16 | 140 throughout | 0 / none |
+| `ctl-l2` | L2 | 30 throughout | 140 throughout | 0 / none |
+
+`+0x138 = 3` and `+0x13c` are `Cannon_ApplyCraftHit`'s own writes (above), so the shield drop is the
+Cannon's and not a contact. Raw frames, rings and textures:
+`data/reference/hd-capture/cannon-hit/`.
+
+### What the ring holds
+
+The effect's file names two sprites: `yellow_glow` (root) and `spark_mblurred` (both
+`spherical_spark_emission` and `conical_spark_emission`). The three emitters are all class 6. Texture
+names are by exact bytes of the disc's `.gtf` (`scripts/hd-particle-geometry.py --gtf DIR FILM`); median
+view-space sides, quads per sampled frame over the whole film:
+
+| Texture | Film | Long | Short | Long / short | Quads / frame | Median depth |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `yellow_glow` | `hit1` | 6.24 | 1.50 | 4.21 | 11.5 | 28.2 |
+| `yellow_glow` | `hit2` | 6.52 | 1.42 | 4.41 | 12.3 | 29.2 |
+| `spark_mblurred` | `hit1` | 0.431 | 0.311 | 1.46 | 139 | 29.6 |
+| `spark_mblurred` | `hit2` | 0.418 | 0.311 | 1.46 | 168 | 30.3 |
+| `spark_mblurred` | `miss1` | 2.51 | 0.80 | 3.14 | 55 | 113.5 |
+
+Both sprites are absent from `ctl-l2`; `yellow_glow` is absent from `miss1` too, whose `spark_mblurred`
+quads are about 100 units out, on the track and its walls. So the quads at the struck craft's depth are
+this effect's. The rows' quad colour is `(254, 254, 254)`; the sprite carries the hue. Both hit films
+also hold one or two square `muzzle_flare_psprite_64x64_add` billboards a frame at the same depth. **Not
+this effect's file**; HD's damage-smoke files name that sprite and the rival's shield was falling, but
+the billboards are not attributed.
+
+### Ours
+
+The tolerance was written before the capture: hue within 20 degrees, saturation within 0.15, quad long
+side and long to short ratio within 0.5x to 2x, count within 0.5x to 2x. Ours, with `WEAPON_SPARK` in
+`far_bars` and `sprites`, four seeds, read off `System::vertices`
+(`streak_quads`, `OAG_STREAK_EFFECTS=WO_SHIP_SPARK_DAMAGE_WEAPON`), pooled over a stream of one burst
+every 3 ticks (the films' hit rate, about 14 hits in 0.7 s): for each sampled tick `t = 3, 5, .. 45`,
+the single-burst quads at age `t - b` for every burst `b = 1, 4, 7, ..` up to `t`, over the four seeds
+(counts divided by four):
+
+| Emitters | Long | Short | Long / short | Quads / frame |
+| --- | ---: | ---: | ---: | ---: |
+| root before (procedural strip) | 2.11 (0.32x to 0.34x, **outside**) | 1.17 | 1.76 (0.40x to 0.42x, **outside**) | 14.9 |
+| root (`yellow_glow`) | 4.26 (0.65x to 0.68x) | 1.19 (0.79x to 0.84x) | 3.41 (0.77x to 0.81x) | 14.9 (1.2x to 1.3x) |
+| the two bursts (`spark_mblurred`) | 0.51 (1.18x to 1.22x) | 0.305 (0.98x) | 1.70 (1.16x) | 142 (0.85x to 1.02x) |
+
+"Before" is the same pooling with the effect left out of the lists: the root's far-bar cap (`aspect`
+3) is what lengthens it, and the two bursts have the same sides and counts before and after, so for
+them the listing changes the fill alone. A burst every 2 or 4 ticks moves the sides by under 4 % and the counts in proportion (root 21 to 11,
+bursts 205 to 106), which stays inside 2x. The plain single-burst sweep (ticks 2 to 20, step 2) reads
+root 4.32 / 1.24 / 3.45, `spherical` 0.54 / 0.40 / 1.36, `conical` 0.56 / 0.32 / 1.84. Vertex colour
+`(255, 255, 255)` and the same two `.gtf` files. **All within**, so
+`WO_SHIP_SPARK_DAMAGE_WEAPON` joins HD's `far_bars` and `sprites`
+(`the_cannon_craft_hit_spark_streaks_load_as_sprite_bars_where_the_title_lists_them`; the streak census
+goes from 43 white HD effects to 42). Headless HD frames of ours before and after
+(`--race --mode single_race --give cannon --hold cross --press square`, ticks 42, 60 and 90) show the
+white strip at the struck craft become a yellow-gold flare and flecks. **Judged by eye, not posed**
+against the original's frames: ours' camera, craft and hit timing differ, and the original's flare
+reads larger and brighter.
+
+**2048 and Omega.** See [particle-triggers.md](particle-triggers.md) ("The Cannon's craft-hit spark"):
+the lineage check there is of the file and the trigger; neither title's list names the effect and no
+frame of theirs has been paired.
+
+**Open.** Not accounted for in the original's frames: the faint `engine_flare_rich` quad
+(`data/tex/engineflare/`, about 17 x 4.3, alpha 13, one a frame) at the struck craft's depth in both
+hit films and in neither control, an engine flare's sprite and not this file's. The file's root
+template (`shazam`) is not wired (HD's `templates` list does not name this effect), and no square
+`yellow_glow` quad was found in either hit film (0 of 219 and 0 of 234), so whether the original
+draws it is unread.
