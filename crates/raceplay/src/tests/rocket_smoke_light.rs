@@ -31,7 +31,7 @@ fn race_with_rocket_trail(lights: Option<oag_vex::probes::SceneLights>, ticks: u
 }
 
 fn flat_ramp() -> OpacityRamp {
-    OpacityRamp::from_tga(&vec![200; RAMP_OFFSET + 256]).expect("a ramp-sized file")
+    OpacityRamp::from_tga(&[200; RAMP_OFFSET + 256]).expect("a ramp-sized file")
 }
 
 fn drawn_rgb(race: &Race) -> Vec<[u8; 3]> {
@@ -62,5 +62,9 @@ fn a_race_with_no_probes_keeps_the_ribbon_white() {
     let race = race_with_rocket_trail(None, 4);
     let drawn = drawn_rgb(&race);
     assert!(!drawn.is_empty(), "the ribbon draws");
-    assert!(drawn.iter().all(|rgb| *rgb == [255; 3]), "{:?}", &drawn[..4]);
+    assert!(
+        drawn.iter().all(|rgb| *rgb == [255; 3]),
+        "{:?}",
+        &drawn[..4]
+    );
 }

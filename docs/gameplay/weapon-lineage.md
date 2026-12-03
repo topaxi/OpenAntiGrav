@@ -418,7 +418,7 @@ author no light blend. The Rocket's smoke ribbon, the same sample's other consum
 too (2026-12-03, `rocket-smoke-light`): each node's vertex colour is the light at the rocket when it is
 pushed (`oag_raceplay::rocket_smoke`), times the ribbon draw's own 0.8 ambient, white only on a race
 with no `.probes` (**M**, 88; pinned by `tests::rocket_smoke_light` and the disc test
-`hd_rocket_smoke_ground_truth::the_ribbon_is_drawn_in_the_circuits_scene_light`). Only HD draws the
+`hd_rocket_smoke_ground_truth::a_volley_lays_three_ribbons_that_age_out_after_the_rockets_in_the_scene_light`). Only HD draws the
 ribbon (`WeaponModels::rocket_trail`), so 2048 and Omega: checked, not applicable.
 
 **HD's blends are encoded (2026-10-22, `hd-blend-space`).** Every HD weapon visual drawn into
