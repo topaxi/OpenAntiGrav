@@ -245,7 +245,7 @@ pub(super) fn menu_page(
         teams,
         race_setup,
         strings,
-        &settings.race.team,
+        &settings.race,
     );
     query_sources::supply(&mut model, title, tracks, teams, settings, strings);
     model.supply(

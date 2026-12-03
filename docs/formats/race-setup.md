@@ -66,6 +66,10 @@ name="Single Player">`. Five `<List>` widgets, read directly. Confidence 92.
 | `RB_AI_DIF` | `Difficulty` | **`SkillLevel`** | Easy, Medium, Hard | Easy |
 | `IG_HUD_KILLS` | `Eliminations` | `Eliminations` | 5, 10, 15, 20, 25 | 10 |
 
+**This build adds a `RULES` row under `MODE`** (`race.eliminator_rules`, `assets/ui/menu.toml`): PULSE or FURY, there only
+while the mode is Eliminator and the title plays both (`oag_game::rules_row`); FURY leaves the `KILLS` row off the page and brings in a `TARGET` row with HD's slider steps (200 to 600 by 20).
+Ours, the disc authors no such list (`docs/gameplay/race-modes.md`, "Pulse's FURY rule set").
+
 **The widget name and the persisted key differ on the difficulty row** -
 `Difficulty` against `SkillLevel` - on all three titles that have it. Code
 keying off the widget name will not find the saved value.

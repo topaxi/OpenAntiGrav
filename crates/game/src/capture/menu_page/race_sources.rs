@@ -15,8 +15,12 @@ pub(super) fn supply(
     teams: &[oag_raceplay::catalogue::Team],
     race_setup: &crate::boot::RaceSetup,
     strings: &oag_ui::language::StringTable,
-    team: &str,
+    race: &crate::settings::Race,
 ) {
+    let (team, mode) = (
+        race.team.as_str(),
+        oag_race::Mode::from_name(&race.mode).unwrap_or_default(),
+    );
     model.supply(
         oag_ui::menu::ValueSource::Tracks,
         &tracks
@@ -51,21 +55,23 @@ pub(super) fn supply(
         oag_ui::menu::ValueSource::SpeedClasses,
         &crate::scoreboard::speed_class_choices(title),
     );
+    let rules = race.eliminator_rules(mode);
+    let plain = |list: &[String]| {
+        list.iter()
+            .map(oag_ui::menu::Choice::plain)
+            .collect::<Vec<_>>()
+    };
     model.supply(
         oag_ui::menu::ValueSource::KillTargets,
-        &race_setup
-            .kill_targets
-            .iter()
-            .map(oag_ui::menu::Choice::plain)
-            .collect::<Vec<_>>(),
+        &crate::rules_row::kill_targets(title, mode, rules, &plain(&race_setup.kill_targets)),
     );
     model.supply(
         oag_ui::menu::ValueSource::ScoreTargets,
-        &race_setup
-            .score_targets
-            .iter()
-            .map(oag_ui::menu::Choice::plain)
-            .collect::<Vec<_>>(),
+        &crate::rules_row::score_targets(title, mode, rules, &plain(&race_setup.score_targets)),
+    );
+    model.supply(
+        oag_ui::menu::ValueSource::EliminatorRules,
+        &crate::rules_row::choices(title, mode),
     );
     model.supply(
         oag_ui::menu::ValueSource::Weapons,
@@ -92,6 +98,10 @@ mod tests {
     /// title's own trims, the disc's own lists (Pulse's authored `Eliminations`
     /// and `Weapons`), a strings table with `FE_ON`/`FE_OFF`.
     fn pulse_page() -> oag_ui::menu::Menu {
+        pulse_page_in(oag_race::Mode::SingleRace)
+    }
+
+    fn pulse_page_in(mode: oag_race::Mode) -> oag_ui::menu::Menu {
         let mut strings = oag_ui::language::StringTable::default();
         strings.merge(
             [("FE_ON", "ON"), ("FE_OFF", "OFF")]
@@ -112,7 +122,12 @@ mod tests {
             mode_data_held: Vec::new(),
         };
         let mut model = oag_ui::menu::Menu::new(definition);
-        supply(&mut model, title, &[], &[], &setup, &strings, "Assegai");
+        let race = crate::settings::Race {
+            team: "Assegai".to_string(),
+            mode: mode.name().to_string(),
+            ..crate::settings::Race::default()
+        };
+        supply(&mut model, title, &[], &[], &setup, &strings, &race);
         model.open("race");
         model
     }
@@ -232,5 +247,101 @@ mod tests {
                 title.name
             );
         }
+    }
+
+    fn setting_rows(model: &oag_ui::menu::Menu) -> Vec<&str> {
+        model
+            .page()
+            .entries
+            .iter()
+            .filter_map(oag_ui::menu::Entry::setting)
+            .collect()
+    }
+
+    /// RULES is on the page only for an Eliminator and stands directly under RACE TYPE; in every
+    /// other mode the row is not there at all (not greyed).
+    #[test]
+    fn the_rules_row_stands_under_the_mode_in_an_eliminator_and_nowhere_else() {
+        let rows = |mode| {
+            setting_rows(&pulse_page_in(mode))
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+        };
+        let eliminator = rows(oag_race::Mode::Eliminator);
+        let at = eliminator
+            .iter()
+            .position(|row| row == "race.mode")
+            .unwrap();
+        assert_eq!(
+            eliminator[at + 1],
+            "race.eliminator_rules",
+            "{eliminator:?}"
+        );
+        for mode in oag_race::Mode::ALL {
+            if mode != oag_race::Mode::Eliminator {
+                assert!(
+                    !rows(mode).iter().any(|row| row == "race.eliminator_rules"),
+                    "{mode:?}"
+                );
+            }
+        }
+        let model = pulse_page_in(oag_race::Mode::Eliminator);
+        assert_eq!(shown(&model, "race.eliminator_rules"), "PULSE");
+    }
+
+    /// A click on the row's forward arrow steps it to FURY; KILLS then leaves the page and TARGET
+    /// comes in with HD's steps (200 to 600 by 20), the first of them showing.
+    #[test]
+    fn a_pointer_steps_the_rules_row_and_fury_swaps_kills_for_target() {
+        let mut model = pulse_page_in(oag_race::Mode::Eliminator);
+        model.seed("race.mode", &oag_ui::menu::Value::Text("eliminator".into()));
+        let row = model
+            .page()
+            .entries
+            .iter()
+            .position(|entry| entry.setting() == Some("race.eliminator_rules"))
+            .unwrap();
+        let region = oag_ui::menu::pointer::Region {
+            row,
+            part: oag_ui::menu::pointer::Part::StepForward,
+            rect: [0.0, 0.0, 10.0, 10.0],
+        };
+        let click = oag_ui::pointer::Pointer {
+            at: Some((5.0, 5.0)),
+            moved: true,
+            clicked: true,
+            ..oag_ui::pointer::Pointer::default()
+        };
+        model.pointer(&click, &[region]);
+        assert_eq!(shown(&model, "race.eliminator_rules"), "FURY");
+        // What the session does when the setting changes (`Session::resupply_eliminator_rules`).
+        let title = oag_pulse::TITLE;
+        let mode = oag_race::Mode::Eliminator;
+        let rules = oag_title::eliminator::RuleSet::Fury;
+        let kills: Vec<_> = ["5", "10"].map(oag_ui::menu::Choice::plain).to_vec();
+        model.supply(
+            oag_ui::menu::ValueSource::KillTargets,
+            &crate::rules_row::kill_targets(title, mode, rules, &kills),
+        );
+        model.supply(
+            oag_ui::menu::ValueSource::ScoreTargets,
+            &crate::rules_row::score_targets(title, mode, rules, &[]),
+        );
+        let rows = setting_rows(&model);
+        assert!(!rows.contains(&"race.kill_target"), "{rows:?}");
+        assert_eq!(shown(&model, "race.score_target"), "200");
+        let target = model
+            .page()
+            .entries
+            .iter()
+            .find_map(|entry| match entry {
+                oag_ui::menu::Entry::Choice {
+                    setting, values, ..
+                } if setting == "race.score_target" => Some(values.len()),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(target, 21, "HD's slider: 200 to 600 by 20");
     }
 }

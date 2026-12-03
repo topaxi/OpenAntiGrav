@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The Eliminator field strip: a vertical bar down the left of the HUD with one marker per craft
+  at its place round the lap, the lap's end at the top, the player's marker larger and red. It is
+  HD/Fury's race line (`Hud_UpdateRaceLine`) stood on its end, in the names `oag_hud::race_line`
+  reads, for a title whose Eliminator is played by FURY's rules. Pulse and Pure author no such
+  widgets; this project's layout, in the dialect the HUD reader parses, authored in the PSP's
+  480x272 grid and scaled onto another source's.
+
+  CHOSEN, NOT MEASURED. Placement is clear of the lap and shield panels and the kill column; the
+  art is geometry drawn by scripts/gen-fallback-strip-art.py. The marker slots are HD's: the
+  player is ShipLinePos7, the others ShipLinePos0 upwards.
+-->
+<Screen>
+  <Image name="EliminatorPositions" x="9" y="56" width="4" height="150"
+         Src="Data\HUD\Textures\FieldStrip.pix" U="0" V="0" TxtrWidth="8" TxtrHeight="8"
+         Color="0x90FFFFFF"/>
+  <Image name="ShipLinePos0" x="11" y="130" width="12" height="12" Centred="true"
+         Src="Data\HUD\Textures\FieldStrip.pix" U="8" V="0" TxtrWidth="16" TxtrHeight="16" Color="0xE0E0E8FF"/>
+  <Image name="ShipLinePos1" x="11" y="130" width="12" height="12" Centred="true"
+         Src="Data\HUD\Textures\FieldStrip.pix" U="8" V="0" TxtrWidth="16" TxtrHeight="16" Color="0xE0E0E8FF"/>
+  <Image name="ShipLinePos2" x="11" y="130" width="12" height="12" Centred="true"
+         Src="Data\HUD\Textures\FieldStrip.pix" U="8" V="0" TxtrWidth="16" TxtrHeight="16" Color="0xE0E0E8FF"/>
+  <Image name="ShipLinePos3" x="11" y="130" width="12" height="12" Centred="true"
+         Src="Data\HUD\Textures\FieldStrip.pix" U="8" V="0" TxtrWidth="16" TxtrHeight="16" Color="0xE0E0E8FF"/>
+  <Image name="ShipLinePos4" x="11" y="130" width="12" height="12" Centred="true"
+         Src="Data\HUD\Textures\FieldStrip.pix" U="8" V="0" TxtrWidth="16" TxtrHeight="16" Color="0xE0E0E8FF"/>
+  <Image name="ShipLinePos5" x="11" y="130" width="12" height="12" Centred="true"
+         Src="Data\HUD\Textures\FieldStrip.pix" U="8" V="0" TxtrWidth="16" TxtrHeight="16" Color="0xE0E0E8FF"/>
+  <Image name="ShipLinePos6" x="11" y="130" width="12" height="12" Centred="true"
+         Src="Data\HUD\Textures\FieldStrip.pix" U="8" V="0" TxtrWidth="16" TxtrHeight="16" Color="0xE0E0E8FF"/>
+  <Image name="ShipLinePos7" x="11" y="130" width="16" height="16" Centred="true"
+         Src="Data\HUD\Textures\FieldStrip.pix" U="24" V="0" TxtrWidth="24" TxtrHeight="24" Color="0xFFFF3030"/>
+</Screen>

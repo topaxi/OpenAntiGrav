@@ -829,6 +829,39 @@ engine stops the craft and sends it back up the circuit at the field. Opponents 
 original only. Law, evidence and the other titles:
 [eliminator-flip.md](../ghidra/functions/ps3-hdfury-eu/eliminator-flip.md).
 
+### Pulse's FURY rule set (2026-12-02)
+
+On Pulse, PSP and PS2 alike, the Racebox's `RULES` row (under `MODE`, there only while `MODE` is
+Eliminator, `oag_game::rules_row`) picks between **PULSE** (this page's kills, the default) and
+**FURY**, HD/Fury's Eliminator played on Pulse's craft, circuits and weapons. Maintainer's request;
+nothing in Pulse's own executable has it, so the whole set is HD's law applied, **inherited from
+HD** (`oag_title::Title::eliminator_fury`, `oag_title::eliminator::FuryRules`):
+
+| Part | FURY | Evidence |
+| --- | --- | --- |
+| Scoring | `0.1` per point of damage, `20` a kill, `5` a lap, `-5` a death (`ScoreRule::fury`, the same constants HD's `Title` uses) | [eliminator-score.md](../ghidra/functions/ps3-hdfury-eu/eliminator-score.md) |
+| Ending | the first craft to a score target; a `TARGET` row appears under `RULES` while FURY is picked, with **HD's Racebox slider** (`minSlide` 200, `maxSlide` 600, `incSlide` 20: `ScoreTarget::Range`, read off HD's `racebox_definition.xml` and held equal to it by `selection_screens_ground_truth::the_target_row_offers_the_steps_of_hds_eliminations_slider`); an untouched row races its minimum, 200; a campaign event's gold target replaces the pick. `KILLS` leaves the page while FURY is picked | same |
+| Opponents' scale | `1.0` where `WeaponAIStats.xml` has no `<EliminatorAIStats>` row (Pulse's table has none) | `score_law::resolve` |
+| Flip | L1, `0.2 s`, velocity kept, free (`FlipRule::FURY`); a craft's own `eliminator_flip_time` wins | [eliminator-flip.md](../ghidra/functions/ps3-hdfury-eu/eliminator-flip.md) |
+| Wrong-way kill | **off**: Pulse's own Eliminator kills the engine of a craft facing back down the track (`wrong_way_kill.rs`); HD has none, and with it on the flip would wreck the craft it turns | HD `CRAFT_LAWS.eliminator_wrong_way_kill` |
+| Pace | `ScorePaceTerms::WITH_REPULSER_AND_SHURIKEN`: Pulse's roster holds the Repulser and Shuriken that term was tuned on | "The pace of a score Eliminator" below; not re-tuned on Pulse (open) |
+| HUD | Pulse's `Elimination_HUD.xml` with `KillsText` reading `TARGET ( 200 )` and the rows printing points, plus the **field strip**: HD's race line stood on its end down the left, the lap's end at the top, the player's marker larger and red | `docs/ui/hud.md`, "The Eliminator field strip" |
+
+FURY is on a title only through `Title::eliminator_fury` (`Some` on Pulse, `None` elsewhere), so the
+row is absent on every other title and a request for it there races the title's own rules, said in
+the loader report. One `Options::eliminator_rules` carries the pick; `oag_raceplay::score_law`
+resolves it once at load, so no race reads a title. It is not in any hashed struct (the golden
+hashes did not move), is in the replay header (`[setup] eliminator_rules`) and is **not** on the
+network wire: an online race is PULSE rules. A custom campaign's elimination event names it with
+`rules` (`docs/formats/custom-campaign.md`), or by the editor's `ELIMINATOR FURY` mode. Medal targets of a FURY event are points
+(`SimRace::eliminator_count`).
+
+**Checked against the other titles:** 2048 and Omega already play HD's law through their own
+`Title::eliminator` (**ported**); Pure has a kill Eliminator and no flip and was not given the set
+(**checked, applies, not wired**: its executable has no `FE_FLIP` and the HUD would need its own strip
+fragment, `FuryRules::field_strip`). **Pace, measured on ours only:** with the player parked, three seeds (1, 5, 9, Pulse PSP, Venom, default Elite opponents) ran eight game-minutes and twelve laps without a craft reaching 200 (best scores 136, 125 and 147 of 200, no lap earlier than 40 s): a parked player's race is longer than HD's median ten laps at Novice, which the original has no Pulse counterpart for. **Open:** the pace has no Pulse measurement; the strip's art
+is ours and has no original to compare with; online play is PULSE only.
+
 ### The kill target of a non-campaign Eliminator is the race box's `KILLS` row, and it starts on 5 (2026-09-30)
 
 `Hud_BindWidgets` (`0x0881fbec`) formats `KillsText` as `"%s (%d)"` of `IG_HUD_KILLS` and

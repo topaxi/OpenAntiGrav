@@ -99,6 +99,7 @@ pub mod render;
 pub mod replay_view;
 pub mod replays;
 pub mod results_tables;
+pub mod rules_row;
 pub mod rumble;
 pub mod scoreboard;
 pub mod screen;
