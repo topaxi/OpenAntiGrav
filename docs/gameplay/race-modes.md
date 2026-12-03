@@ -882,7 +882,8 @@ has no `TARGET` row: its room names none and races its own 200.
   disc's own `Eliminations` slider on HD and Omega: `score_law::picked_target`), else races the minimum, on the server and on every client alike. A title
   with no FURY rules races its own and says so in the loader report, and the launch path does not put a
   FURY pick left in the profile on such a title (`rules_row::rules_in_play`). A stored `KILLS` value counts
-  only where the booted title's `KILLS` row offers it (`rules_row::kill_pick`).
+  only where the booted title's `KILLS` row offers it (`rules_row::kill_pick`), and a stored `WEAPONS` value only
+  where the page has the row, which is Pulse's alone (`rules_row::weapons_pick`).
 - **Hash.** The rule set is not hashed, so a client that ignored it would agree at tick 0 and diverge at
   the first point scored (`Standing::score` is hashed once non-zero).
 - **Evidence** (`crates/net/tests/eliminator_rules_ground_truth.rs`, Pulse PSP EU, server and two

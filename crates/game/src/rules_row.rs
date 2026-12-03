@@ -58,6 +58,24 @@ pub fn kill_pick(
     })
 }
 
+/// The `WEAPONS` pick a launch takes: `stored` only where the page has the row, whose values are
+/// `disc`'s list, so a pick left in the profile by another title does not travel.
+#[must_use]
+pub fn weapons_pick(disc: &[Choice], stored: Option<bool>) -> Option<bool> {
+    stored.filter(|_| !disc.is_empty())
+}
+
+/// The weapons an edit of an online room sends: `page`'s, except on a page with no `WEAPONS`
+/// row, where a room staying in its mode keeps its own (`room`), which only the room screen sets.
+#[must_use]
+pub fn edited_weapons(disc: &[Choice], same_mode: bool, room: bool, page: bool) -> bool {
+    if disc.is_empty() && same_mode {
+        room
+    } else {
+        page
+    }
+}
+
 /// The `TARGET` row's values: `disc`'s slider steps where the title's own Eliminator is a score
 /// (HD, Omega), and, on a title that plays FURY (Pulse), HD's steps while FURY is picked in an
 /// Eliminator and none otherwise (the row is then left out).
@@ -115,6 +133,17 @@ fn fury_in_play(title: &oag_title::Title, mode: oag_race::Mode, rules: RuleSet) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_weapons_pick_counts_only_where_the_page_has_the_row() {
+        let row: Vec<_> = ["On", "Off"].map(Choice::plain).to_vec();
+        assert_eq!(weapons_pick(&row, Some(false)), Some(false));
+        assert_eq!(weapons_pick(&row, None), None);
+        assert_eq!(weapons_pick(&[], Some(false)), None);
+        assert!(!edited_weapons(&[], true, false, true), "the room's own");
+        assert!(edited_weapons(&[], false, false, true), "a new mode");
+        assert!(edited_weapons(&row, true, false, true), "the page's row");
+    }
 
     #[test]
     fn a_network_race_says_the_target_an_untouched_row_races_on() {

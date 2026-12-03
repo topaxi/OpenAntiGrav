@@ -800,8 +800,12 @@ impl Session {
             .as_ref()
             .map_or(1, oag_input::lobby::Lobby::count);
         race_options.mode = mode_for_people(race_options.mode, seated);
-        // The WEAPONS row's pick, for a single race only.
-        race_options.weapons_override = self.settings.race.weapons_override(race_options.mode);
+        // The WEAPONS row's pick, for a single race whose page has the row.
+        let stored = self.settings.race.weapons_override(race_options.mode);
+        race_options.weapons_override = self
+            .shell
+            .as_ref()
+            .and_then(|shell| crate::rules_row::weapons_pick(&shell.weapons, stored));
         // The RULES row's pick, for an Eliminator on a title that offers one.
         let picked = self.settings.race.eliminator_rules(race_options.mode);
         race_options.eliminator_rules = self.shell.as_ref().map_or(picked, |shell| {
