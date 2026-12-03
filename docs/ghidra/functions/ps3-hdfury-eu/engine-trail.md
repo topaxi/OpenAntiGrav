@@ -1048,7 +1048,8 @@ per-particle body (`0x0ae8` onward):
 0da4  fs    $90,$83,$92       A' - cap - perp
 ```
 
-Two other executables agree. Pulse's PSP pool routine for class 7
+Two other executables agree, Pulse's also live
+([particle-system.md](../psp-pulse-usa/particle-system.md), the capped streak). Pulse's PSP pool routine for class 7
 (`FUN_08918160`) scales the along vector by particle `+0x70` and then by
 `res+0x4c8`; Pure's `FUN_08874bc4` is `a = d * size * aspect`
 ([particle-bars.md](../psp-pure-usa/particle-bars.md)). The RPCS3 ring of
