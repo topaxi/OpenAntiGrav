@@ -781,7 +781,7 @@ fn seed() -> u64 {
 /// disc is checked against), the circuit, ship and mode picked (a Single Race for a mode a
 /// network race cannot run), with an Eliminator's RULES and TARGET picks, weapons on, the host
 /// alone until START fixes the head count.
-fn lan_params(
+pub(super) fn lan_params(
     title: &str,
     options: &oag_raceplay::Options,
     scheme: oag_gameplay::ControlScheme,
@@ -891,5 +891,133 @@ mod tests {
         let params = lan_params("t", &options, oag_gameplay::ControlScheme::Veteran, 1);
         assert_eq!(params.eliminator_kill_target, 15);
         assert_eq!(params.eliminator_rules, "");
+    }
+
+    /// What the LAN host builds from a RACE page on Eliminator (FURY, 400) or Time Trial starts a
+    /// race for the host and a joiner over the real transport, both on the picked rules. The
+    /// host and the joiner's loads agreeing at tick 0 is `begin_join`'s own check.
+    #[test]
+    #[ignore = "needs a disc image"]
+    fn a_lan_hosted_eliminator_and_time_trial_start_for_the_host_and_a_joiner() {
+        use crate::net_play::{NetPlay, Pending};
+        use oag_net::lan::{Config, Hosted};
+        use std::time::{Duration, Instant};
+
+        let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+            return;
+        };
+        let source = image.display().to_string();
+        let mods = crate::mods::Mods::extras_only().expect("the built-in extras");
+        let welcome = |pending: &mut Pending, until: Instant| -> NetPlay {
+            loop {
+                if let Some(net) = pending.poll().expect("welcomed") {
+                    return net;
+                }
+                assert!(Instant::now() < until, "no welcome");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        for (mode, rules, target) in [
+            (
+                oag_race::Mode::Eliminator,
+                oag_title::eliminator::RuleSet::Fury,
+                Some(400),
+            ),
+            (
+                oag_race::Mode::TimeTrial,
+                oag_title::eliminator::RuleSet::Native,
+                None,
+            ),
+        ] {
+            let options = oag_raceplay::Options {
+                mode,
+                eliminator_rules: rules,
+                eliminator_score_target: target,
+                track: Some("Data\\Environments\\16_Track\\track.vex".into()),
+                class: "VENOM".into(),
+                ..oag_raceplay::Options::default()
+            };
+            let mut params = lan_params(
+                "Wipeout Pulse",
+                &options,
+                oag_gameplay::ControlScheme::Veteran,
+                0x5EED,
+            );
+            let facts = mods.race_facts("Wipeout Pulse", &Default::default());
+            params.mods = facts.mods.clone();
+            let discovery = std::net::UdpSocket::bind(("127.0.0.1", 0))
+                .expect("a free port")
+                .local_addr()
+                .expect("bound")
+                .port();
+            let (hosted, own_link) = Hosted::spawn(Config {
+                source: source.clone(),
+                layering: Some(
+                    mods.race_layering("Wipeout Pulse", &params.mods)
+                        .expect("the host has its own mods"),
+                ),
+                content: facts.content(),
+                params,
+                name: "ada".into(),
+                track_label: "16".into(),
+                platform: "PSP".into(),
+                build: oag_net::BUILD_VERSION.to_string(),
+                port: 0,
+                discovery_port: discovery,
+            })
+            .expect("hosts");
+            let mut host = Pending::new(Box::new(own_link), "ada", "", "", true, "host", None);
+            let link = oag_net::wt::connect(&format!("127.0.0.1:{}", hosted.port()), hosted.hash())
+                .expect("connects");
+            let mut joiner = Pending::new(Box::new(link), "bob", "", "", true, "joiner", None);
+            let until = Instant::now() + Duration::from_secs(60);
+            while hosted.status().names.len() < 2 {
+                let _ = host.poll();
+                let _ = joiner.poll();
+                assert!(Instant::now() < until, "both in the lobby");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            hosted.start();
+            let until = Instant::now() + Duration::from_secs(180);
+            let nets = [welcome(&mut host, until), welcome(&mut joiner, until)];
+            let races: Vec<_> = nets
+                .iter()
+                .map(|net| {
+                    let options = oag_raceplay::Options {
+                        source: source.clone(),
+                        no_effects: true,
+                        ..oag_raceplay::Options::default()
+                    };
+                    let options = net.race_options(options, &mods).expect("the options");
+                    assert_eq!(options.mode, mode);
+                    assert_eq!(options.eliminator_rules, rules);
+                    assert_eq!(options.eliminator_score_target, target);
+                    let loaded = oag_raceplay::load_sim(&options).expect("loads");
+                    let mut view = oag_raceplay::ViewSetup::headless_on(&options, &loaded.circuit);
+                    view.active_mods = loaded.active_mods;
+                    view.race_mods = loaded.race_mods;
+                    let title = loaded.title.name;
+                    let mut race = Box::new(oag_raceplay::Race::start(
+                        loaded.setup,
+                        view,
+                        loaded.modules,
+                    ));
+                    net.begin_join(&mut race, title).expect("the same race");
+                    race
+                })
+                .collect();
+            let until = Instant::now() + Duration::from_secs(60);
+            for net in &nets {
+                while !net.poll_start().expect("started") {
+                    assert!(Instant::now() < until, "{mode:?} never started");
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            }
+            if let Some(target) = target {
+                for race in &races {
+                    assert_eq!(race.core.sim.eliminator_target(), target);
+                }
+            }
+        }
     }
 }
