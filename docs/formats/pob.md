@@ -1953,7 +1953,10 @@ the white needles are `WO_SHIP_EXPLOSION`'s; the white glowing blob on the wreck
 
 **The original.** RPCS3 0.0.44-20683, the weapons-on Talon's Junction grid state, the player's
 Missile into the rival 14 units ahead with its shield written to 10 on the frame of the press
-(`scripts/rpcs3-hd-particle-ring.py --state 1 --back 14 --rival-shield 10 --follow-wreck`). Two
+(`scripts/rpcs3-hd-particle-ring.py --state 1 --back 14 --rival-shield 10 --follow-wreck`). The
+Missile is fired by a real pad press (triangle), not a written fire bit; also written: the AI shield
+floor to 0, the Missile into the pickup slot, and the player's position every frame (camera and pose
+are scripted, so a film is not a free race). Two
 films (`wreck1`, `wreck2`) and one control with the rival's shield at 100 (`ctl1`), all kept under
 `data/reference/hd-capture/wreck/`. The rival's state word reads 4 (the blast) at 0.285 s and 0.282 s
 after the press and 5 (the wreck) 0.305 and 0.317 s later, which is `ship-destroy.md` row 9's 0.3 s,
