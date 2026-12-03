@@ -82,11 +82,20 @@ fn check(
             .any(|line| line.contains("enhanced water on")),
         "{circuit}: the loader says so"
     );
-    // The sky the sea reflects: a mesh sky has no map of its own, so one is cast out of the dome,
-    // full size, opaque, and more than one colour (a flat black map would reflect nothing).
+    // The sky the sea reflects: a mesh sky has no map of its own, so the load casts one out of
+    // the dome and leaves it on the model for the scene, full size, opaque, and more than one
+    // colour (a flat black map would reflect nothing).
     let sky = enhanced.sky_model.as_ref().expect("the circuit has a sky");
-    assert!(oag_mesh::mesh::sky_paraboloid::from_sky(sky).is_none());
     let map = oag_mesh::mesh::sky_paraboloid::from_mesh(sky).expect("a sky mesh casts a map");
+    assert!(
+        sky.sky_reflection.as_deref() == Some(&map),
+        "{circuit}: the load hands the scene the map it would cast"
+    );
+    let plain = original.sky_model.as_ref().expect("the circuit has a sky");
+    assert!(
+        plain.sky_reflection.is_none(),
+        "{circuit}: no map without enhanced water"
+    );
     let (w, h) = oag_mesh::mesh::sky_paraboloid::SIZE;
     assert_eq!(map.len(), (w * h * 4) as usize, "{circuit}");
     assert!(

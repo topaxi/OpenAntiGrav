@@ -97,11 +97,23 @@ nothing left in the profile is a loop it would pay for.
 - **The cross-race fill's frame cost on a drawn frame** (the Twelfth round's open item) is measured
   headless and clean (no difference over 296 menu frames); a window on the Deck is not.
 
+- **The sky reflection map beside `race-load` is not measured on the Deck** (`load-time.md`, "The sky
+  reflection map is built during `race-load`": -18 to -23 % press to first frame with enhanced water on
+  the workstation). Run that section's Deck command, which first reads the profile's `water` value.
+- **`race-build` cannot start before `race-load` ends** (same section's table): every large stage needs
+  the circuit. Overlapping it needs `Loaded` handed over in two parts (the circuit, then the effects,
+  HUD and textures read after it: 150 to 300 ms on the workstation). Measure: the stage table's start
+  column, `sky and pad models` end against `race-load landed`.
+- **PS2 Pulse `16_Track` with enhanced water casts a map no draw reads** (the loader line says
+  `enhanced water on 1 texture(s), 0 draw(s), 0 vertex(es)`): either the PS2 water entry misses its
+  draws, or the cast should be skipped. Measure: `--race` on `pulse-ps2-eu.chd` with `water =
+  "enhanced"`, grep that line, compare the PSP's `1 draw(s), 75 vertex(es)`.
+
 ## Next Steps
 
 - Measure the persisted pipeline cache on the S24 and the Deck (the bullet above); measure the Deck's worker
   count.
-- Take the ranked cuts of `load-time.md`'s "Ranked next cuts": on the Deck `race-build` overlapping
-  `race-load`; on the S21 fewer distinct pipelines on HD and 2048.
+- Take the ranked cuts of `load-time.md`'s "Ranked next cuts": on the Deck Omega's `race-load` path;
+  on the S21 fewer distinct pipelines on HD and 2048.
 - If a load-time budget is ever set, `zlib-rs` is the next cut to take; the
   identity test that proved it is described in `load-time.md`.
