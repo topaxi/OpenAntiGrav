@@ -3034,12 +3034,11 @@ on persist per campaign in `records.toml`, so the rule holds after a relaunch to
 - Per title: **Pulse (PSP, PS2 inherits), HD/Fury, Omega, 2048** share `CampaignStage`, so all four are wired.
   Pointer/touch: remembering sets the same model selection a hover does; a click on the remembered
   hexagon confirms, a click elsewhere moves (`campaign_pointer_ground_truth::pulse_a_remembered_cell_answers_a_click_like_a_picked_one`).
-- **Pure** (no `CampaignStage`; `pure_chain`): the event started (`Chosen::Start`) is filed in the same
-  `[[campaign_cursor]]` row, its name in `grid` (`Session::keep_event_cursor`), and `open_pure_chain` puts the chain on
-  that event's screen with the cursor on it (the landing a race's return already used, `put_on_event`). A relaunch
-  reopens on the track raced, not on `Mode` (`campaign_cursor_ground_truth::pure_single_player_reopens_on_the_event_last_started`,
-  PSP EU). Backing out of the chain without starting an event files nothing; **ours, not the original's**
-  (Pure's reboot behaviour is unread, see the handover thread).
+- **Pure** (no `CampaignStage`; `pure_chain`): **keeps no position**, as the original does not (walked 2026-12-03,
+  [pure-campaign.md](../formats/pure-campaign.md#the-cursor)): `SINGLE PLAYER` opens the mode screen on its first row in
+  every run, every chain screen arrives on its first row, and a quit or finished race lands on `Main Menu`
+  (`campaign_cursor_ground_truth::pure_chain`). Nothing is filed in `[[campaign_cursor]]`, and a row an earlier build
+  filed is not read. The team is kept, as on every title.
 - **2048** (the touch event map, no `CampaignStage`): `follow_launch` files the event started (`Launch::Event`, and a
   downloadable campaign's `Launch::Cell`) in the same row, and `finish_loading` puts the map's cursor on it
   (`Frontend::select_campaign_event`) after the progress is folded in; a name the map no longer lists leaves the
