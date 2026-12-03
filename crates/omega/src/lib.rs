@@ -575,7 +575,15 @@ const EFFECTS: oag_title::Effects = {
         engine_effects::PLASMA_LIGHTNING_COLLAPSE_EFFECT,
         engine_effects::ROCKET_FLARE_EFFECT,
         engine_effects::TRACK_BLAST_EFFECT,
+        // The Quake's wave (`Data\particles` only: the 2048 set has neither streak) and the
+        // Mine's blast, HD's two, by lineage.
+        engine_effects::QUAKE_EFFECT,
+        engine_effects::MINE_EXPLO_EFFECT,
     ];
+    // `Psys_BakeChannels` (`0x016d6f40`) and `Psys_UpdateParticles` (`0x016ddf70`) are HD's
+    // bake and step term for term, for both effect directories
+    // (`docs/ghidra/functions/ps4-omega-eu/particle-channels.md`, "`Psys_UpdateParticles`").
+    effects.stepped_size = Some(Origin::Measured);
     // The collision sparks' class-7 `bits`: the same pusher's mode 6, three quads on the mean
     // depth with a cap of `size * aspect` (same page).
     effects.capped_bars = &[

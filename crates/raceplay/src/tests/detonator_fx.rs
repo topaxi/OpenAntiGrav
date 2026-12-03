@@ -738,6 +738,7 @@ fn check_the_title_plays_the_wall_spark(
     .expect("loading a Detonator race");
     let mut race = Race::start(loaded.setup, loaded.view, loaded.modules);
     check_the_wall_spark_is_the_discs_pictures(&race);
+    super::lineage_bars::check_the_size_blocks_step_where_the_title_says(&race, title);
     let drawn = super::lineage_bars::check_the_listed_streaks_draw_the_discs_bars(&race, title);
     assert_eq!(
         drawn.into_iter().collect::<Vec<_>>(),
@@ -808,9 +809,11 @@ fn an_omega_wall_death_plays_the_discs_spark() {
         oag_omega::TITLE,
         &[
             "WO_CANNON_SPARKS_DETONATOR",
+            "WO_MINE_EXPLO",
             "WO_PLASMA_HEAD",
             "WO_PLASMA_LIGHTNING_COLLAPSE",
             "WO_PLASMA_LIGHTNING_EXPAND",
+            "WO_QUAKE",
             "WO_QUAKE_DETONATOR",
             "WO_ROCKET_EXPLO_TRACK",
             "WO_ROCKET_FLARE",

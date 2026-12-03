@@ -15,6 +15,9 @@
 //!   skipped when the first update already passes its end: a fast early shrink comes out
 //!   shallower than the keys.
 //!
+//! Omega's CPU update is the same bake and step
+//! (`docs/ghidra/functions/ps4-omega-eu/particle-channels.md`).
+//!
 //! Played only on an effect loaded with [`super::streak::Kept::stepped_size`], for a
 //! keyframed size block; every other block keeps [`super::channel_sample`].
 
