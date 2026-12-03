@@ -14,6 +14,14 @@ use crate::{
 };
 use oag_physics::Evaluated;
 
+/// The circuit's scene light at `at` as the unit RGB a lit particle instance and a Rocket ribbon
+/// node take (`docs/ghidra/functions/ps3-hdfury-eu/env-probes.md`, "The scene light").
+pub(crate) fn scene_light_rgb(lights: &oag_vex::probes::SceneLights, at: Vec3) -> [f32; 3] {
+    lights
+        .at([at.x, at.y, at.z])
+        .map(|byte| f32::from(byte) / 255.0)
+}
+
 /// What the drawn bounce and blast read off the projectile pool before
 /// `oag_weapons::projectile::step` runs ([`RaceView::before_projectile_step`]).
 pub(crate) struct BeforeProjectileStep {
@@ -81,11 +89,7 @@ impl RaceView {
     pub(crate) fn advance_stage(&mut self, dt: f32) {
         self.stage.advance(dt, &mut self.stage_rng);
         if let Some(lights) = &self.scene_lights {
-            self.stage.relight(|at| {
-                lights
-                    .at([at.x, at.y, at.z])
-                    .map(|byte| f32::from(byte) / 255.0)
-            });
+            self.stage.relight(|at| scene_light_rgb(lights, at));
         }
     }
 

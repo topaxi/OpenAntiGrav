@@ -60,13 +60,14 @@ pub const JITTER: f32 = 0.18;
 /// circuit's own ambient never reaches the smoke.
 pub const AMBIENT: f32 = 0.8;
 
-/// The vertex colour's RGB where the original's comes from
-/// `RibbonEffects_SampleLighting` (`0x002a4280`), a lookup into a lighting
-/// volume this project has not read.
+/// The vertex colour's RGB on a race with no `.probes` to sample. The original's comes from
+/// `RibbonEffects_SampleLighting` (`0x002a4280`): the circuit's scene light at the rocket
+/// (`oag_vex::probes::SceneLights`, `docs/ghidra/functions/ps3-hdfury-eu/env-probes.md`, "The
+/// scene light"), which `oag_raceplay::rocket_smoke` pushes where the circuit ships one.
 ///
-/// **Chosen, not measured.** White leaves the texture and [`AMBIENT`] to
-/// decide the colour. The live values were `0xbaffff` near the grid down to
-/// `0x2b5d7b` in shadow, so this is the bright end of what the original draws.
+/// White leaves the texture and [`AMBIENT`] to decide the colour. The live values were
+/// `0xbaffff` near the grid down to `0x2b5d7b` in shadow, so this is the bright end of what the
+/// original draws.
 pub const UNLIT_RGB: [f32; 3] = [1.0, 1.0, 1.0];
 
 /// Byte offset of the opacity table in `smoke_trails_opacity_ramp.tga`.

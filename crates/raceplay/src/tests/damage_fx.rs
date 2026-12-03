@@ -295,7 +295,7 @@ fn the_smoke_leaves_the_flare_node_and_follows_it() {
 
 /// A `.probes` file of one section whose left probe carries `rgb` and gain 0: the scene light
 /// is `rgb * 0.95` everywhere.
-fn one_section_lights(rgb: [u8; 3]) -> oag_vex::probes::SceneLights {
+pub(super) fn one_section_lights(rgb: [u8; 3]) -> oag_vex::probes::SceneLights {
     let mut file = Vec::new();
     file.extend_from_slice(&2u32.to_be_bytes());
     file.extend_from_slice(&16u32.to_be_bytes());

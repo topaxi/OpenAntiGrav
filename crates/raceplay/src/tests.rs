@@ -36,6 +36,7 @@ mod craft_shadows;
 mod cue_endings;
 mod cues;
 mod damage_fx;
+mod rocket_smoke_light;
 mod destroy_camera;
 mod destroy_camera_titles;
 mod destroyed_fire;
