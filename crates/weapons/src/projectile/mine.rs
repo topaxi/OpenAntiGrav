@@ -154,10 +154,11 @@ pub const CLUSTER: u8 = crate::counts::MAX_MINES;
 
 /// The craft's own position, which a drop is measured from.
 ///
-/// A title that lays from the rear anchor (Pulse, Pure) has the caller step
-/// back from it along `-forward`: `oag_raceplay`'s `REAR_ANCHOR_BACK`,
-/// `docs/ghidra/functions/psp-pulse-usa/mine.md`, "A real press lays at the
-/// rear anchor". A title whose anchor is unread lays here, chosen.
+/// A title that lays from the rear anchor (Pure) has the caller step back from
+/// it along `-forward` (`oag_raceplay`'s `REAR_ANCHOR_BACK`). Pulse's original
+/// does the same and this engine does not yet: measured, not wired
+/// (`docs/ghidra/functions/psp-pulse-usa/mine.md`, "A real press lays at the
+/// rear anchor"). HD's, 2048's and Omega's anchors are unread.
 #[must_use]
 pub fn drop_point(state: &ShipState) -> Vec3 {
     state.body.position

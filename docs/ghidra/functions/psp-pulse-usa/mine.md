@@ -1305,8 +1305,14 @@ body. PPSSPP v1.20.4, software renderer, USA disc, Talon's Junction, Time Trial,
 The anchor's rows are `0.75` long either way. So **the original lays a Mine and a Bomb `4.875`
 (`6.5` hull units at the `0.75` craft scale) behind the body along `-forward`**, Pure's number
 ([weapons-gfx.md](../psp-pure-usa/weapons-gfx.md)). Confidence **92** (mine), **88** (bomb, one
-run); one hull. Wired: Pulse's `Looks::laid_from_rear` is `Measured` (PS2 by lineage). HD, 2048
-and Omega still lay at the body: unread, and their old basis was the withdrawn reading.
+run); one hull.
+
+**Not wired.** Setting Pulse's `Looks::laid_from_rear` to `Measured` turns four disc tests red,
+and each passes again with the rule off: `ai_dekonstruct_black_ground_truth::venom_seed_1`,
+`arena_beneath_ground_truth::the_pulse_05_track_field_is_still_rescued_from_the_pit_under_its_road`,
+`weapon_stamp_ground_truth::a_laid_bombs_body_and_lamp_stamp_the_mask` and
+`mine_texture_scroll_ground_truth::a_laid_mines_texture_follows_the_animation_clock`. So Pulse,
+HD, 2048 and Omega still lay at the body.
 
 ### The drop point is the craft's own position, measured
 
