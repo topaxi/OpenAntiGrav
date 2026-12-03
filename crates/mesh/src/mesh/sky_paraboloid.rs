@@ -27,6 +27,8 @@
 //! The cube is this module's input as the six decoded faces a [`super::sky_cube`] model carries,
 //! so nothing is decoded twice and nothing here knows a title.
 
+use std::ops::Range;
+
 use super::{Model, Texels};
 
 /// The map's size in texels: the render target's own.
@@ -35,6 +37,31 @@ pub const SIZE: (u32, u32) = (512, 256);
 /// Sub-samples per texel and axis. The measured map fits a 4x4 box best (0.0104 rms against
 /// 0.0118 for 2x2 on Moa Therma).
 const SUBSAMPLES: u32 = 4;
+
+/// The most row bands a map is built in at once, each on its own thread.
+const MAX_BANDS: u32 = 8;
+
+/// One per hardware thread, at most [`MAX_BANDS`].
+fn row_bands() -> u32 {
+    let threads = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+    u32::try_from(threads).unwrap_or(MAX_BANDS).min(MAX_BANDS)
+}
+
+/// `band` over the rows of a map `height` rows tall, in row order, one thread per band (one after
+/// another in the browser). Each texel reads only the sky, so the split changes no byte. A race
+/// build waits for the map, which is why it is worth the threads
+/// (`docs/architecture/load-time.md`, "Sixteenth round").
+fn by_rows<R: Send>(height: u32, bands: u32, band: impl Fn(Range<u32>) -> R + Sync) -> Vec<R> {
+    let each = height.div_ceil(bands.clamp(1, height.max(1))).max(1);
+    let rows: Vec<Range<u32>> = (0..height)
+        .step_by(each as usize)
+        .map(|start| start..(start + each).min(height))
+        .collect();
+    oag_thread::par_map(&rows, |rows| band(rows.clone()))
+        .into_iter()
+        .map(|done| done.expect("a sky map row band panicked"))
+        .collect()
+}
 
 /// The six faces' texture axes `(s, t)` as functions of a direction, GL's cube addressing and
 /// the table `sky_cube` draws the faces from: `+X, -X, +Y, -Y, +Z, -Z`.
@@ -88,7 +115,7 @@ fn direction(u: f32, v: f32) -> [f32; 3] {
 /// `+X, -X, +Y, -Y, +Z, -Z`. `SIZE.0 * SIZE.1 * 4` bytes, alpha 255.
 #[must_use]
 pub fn build(faces: [&[u8]; 6], face_size: u32) -> Vec<u8> {
-    build_level(faces, face_size, SIZE)
+    build_level(faces, face_size, SIZE, row_bands())
 }
 
 /// Bytes of a map whose levels `0..levels` are `SIZE` halved per level: what
@@ -111,38 +138,42 @@ pub fn from_cubes(cubes: &[[Vec<[u8; 4]>; 6]], face_size: u32) -> Vec<u8> {
     for (level, faces) in cubes.iter().enumerate() {
         let faces: [&[u8]; 6] = std::array::from_fn(|f| faces[f].as_flattened());
         let side = (face_size >> level).max(1);
-        out.extend(build_level(faces, side, (SIZE.0 >> level, SIZE.1 >> level)));
+        let size = (SIZE.0 >> level, SIZE.1 >> level);
+        out.extend(build_level(faces, side, size, row_bands()));
     }
     out
 }
 
-fn build_level(faces: [&[u8]; 6], face_size: u32, size: (u32, u32)) -> Vec<u8> {
+fn build_level(faces: [&[u8]; 6], face_size: u32, size: (u32, u32), bands: u32) -> Vec<u8> {
     let n = face_size as usize;
-    let mut out = Vec::with_capacity((size.0 * size.1 * 4) as usize);
     let samples = (SUBSAMPLES * SUBSAMPLES) as f32;
-    for j in 0..size.1 {
-        for i in 0..size.0 {
-            let mut sum = [0.0f32; 3];
-            for sj in 0..SUBSAMPLES {
-                for si in 0..SUBSAMPLES {
-                    let u = (i as f32 + (si as f32 + 0.5) / SUBSAMPLES as f32) / size.0 as f32;
-                    let v = (j as f32 + (sj as f32 + 0.5) / SUBSAMPLES as f32) / size.1 as f32;
-                    let (face, fu, fv) = face_and_uv(direction(u, v));
-                    let px = ((fu * n as f32) as usize).min(n - 1);
-                    let py = ((fv * n as f32) as usize).min(n - 1);
-                    let at = (py * n + px) * 4;
-                    for (channel, total) in sum.iter_mut().enumerate() {
-                        *total += f32::from(faces[face][at + channel]);
+    by_rows(size.1, bands, |rows| {
+        let mut out = Vec::with_capacity((size.0 * rows.len() as u32 * 4) as usize);
+        for j in rows {
+            for i in 0..size.0 {
+                let mut sum = [0.0f32; 3];
+                for sj in 0..SUBSAMPLES {
+                    for si in 0..SUBSAMPLES {
+                        let u = (i as f32 + (si as f32 + 0.5) / SUBSAMPLES as f32) / size.0 as f32;
+                        let v = (j as f32 + (sj as f32 + 0.5) / SUBSAMPLES as f32) / size.1 as f32;
+                        let (face, fu, fv) = face_and_uv(direction(u, v));
+                        let px = ((fu * n as f32) as usize).min(n - 1);
+                        let py = ((fv * n as f32) as usize).min(n - 1);
+                        let at = (py * n + px) * 4;
+                        for (channel, total) in sum.iter_mut().enumerate() {
+                            *total += f32::from(faces[face][at + channel]);
+                        }
                     }
                 }
+                for total in sum {
+                    out.push((total / samples + 0.5) as u8);
+                }
+                out.push(255);
             }
-            for total in sum {
-                out.push((total / samples + 0.5) as u8);
-            }
-            out.push(255);
         }
-    }
-    out
+        out
+    })
+    .concat()
 }
 
 /// The map of a sky model: the [`Model::sky_reflection`] its loader found, else the one built from
@@ -192,14 +223,6 @@ fn base_level(texture: &super::ModelTexture) -> Option<(&[u8], usize, usize)> {
 /// these titles (`docs/rendering/water.md`, "Enhanced").
 #[must_use]
 pub fn from_mesh(sky: &Model) -> Option<Vec<u8>> {
-    struct Triangle {
-        a: [f32; 3],
-        e1: [f32; 3],
-        e2: [f32; 3],
-        uv: [[f32; 2]; 3],
-        colour: [[f32; 3]; 3],
-        texture: usize,
-    }
     let mut triangles = Vec::new();
     for draw in &sky.draws {
         let Some(texture) = draw.texture else {
@@ -235,6 +258,30 @@ pub fn from_mesh(sky: &Model) -> Option<Vec<u8>> {
     if triangles.is_empty() {
         return None;
     }
+    // The texels apart from the model, whose uploaded textures a browser thread cannot share.
+    let pictures: Vec<Option<Picture<'_>>> = sky
+        .textures
+        .iter()
+        .map(|texture| texture.as_deref().and_then(base_level))
+        .collect();
+    Some(cast_map(&triangles, &pictures, row_bands()))
+}
+
+/// A texture's base level as `RGBA8`, with its width and height.
+type Picture<'a> = (&'a [u8], usize, usize);
+
+/// One triangle of a sky mesh: a corner, its two edges and what the corners carry.
+struct Triangle {
+    a: [f32; 3],
+    e1: [f32; 3],
+    e2: [f32; 3],
+    uv: [[f32; 2]; 3],
+    colour: [[f32; 3]; 3],
+    texture: usize,
+}
+
+/// [`from_mesh`]'s picture of `triangles` seen from the origin.
+fn cast_map(triangles: &[Triangle], pictures: &[Option<Picture<'_>>], bands: u32) -> Vec<u8> {
     let cross = |a: [f32; 3], b: [f32; 3]| {
         [
             a[1] * b[2] - a[2] * b[1],
@@ -243,74 +290,91 @@ pub fn from_mesh(sky: &Model) -> Option<Vec<u8>> {
         ]
     };
     let dot = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    let mut out = vec![0u8; (SIZE.0 * SIZE.1 * 4) as usize];
+    let cast = by_rows(SIZE.1, bands, |rows| {
+        let mut out = vec![0u8; (SIZE.0 * rows.len() as u32 * 4) as usize];
+        let mut missed = Vec::new();
+        // Sums of whole bytes, exact in `f64` in any order.
+        let mut sum = [0.0f64; 3];
+        let mut hits = 0.0f64;
+        let first = rows.start;
+        for j in rows {
+            for i in 0..SIZE.0 {
+                let u = (i as f32 + 0.5) / SIZE.0 as f32;
+                let v = (j as f32 + 0.5) / SIZE.1 as f32;
+                let d = direction(u, v);
+                // The lookup reads the map at `direction`'s mirror in `z` (module doc).
+                let ray = [d[0], d[1], -d[2]];
+                let mut nearest = f32::MAX;
+                let mut colour = None;
+                for t in triangles {
+                    let p = cross(ray, t.e2);
+                    let det = dot(t.e1, p);
+                    if det.abs() < 1.0e-9 {
+                        continue;
+                    }
+                    let inv = 1.0 / det;
+                    let origin = [-t.a[0], -t.a[1], -t.a[2]];
+                    let s = dot(origin, p) * inv;
+                    if !(0.0..=1.0).contains(&s) {
+                        continue;
+                    }
+                    let q = cross(origin, t.e1);
+                    let w = dot(ray, q) * inv;
+                    if w < 0.0 || s + w > 1.0 {
+                        continue;
+                    }
+                    let along = dot(t.e2, q) * inv;
+                    if along <= 0.0 || along >= nearest {
+                        continue;
+                    }
+                    nearest = along;
+                    colour = Some((t, 1.0 - s - w, s, w));
+                }
+                let at = (((j - first) * SIZE.0 + i) * 4) as usize;
+                let Some((t, b0, b1, b2)) = colour else {
+                    missed.push(at);
+                    continue;
+                };
+                let Some((bytes, tw, th)) = pictures[t.texture] else {
+                    missed.push(at);
+                    continue;
+                };
+                let tu = b0 * t.uv[0][0] + b1 * t.uv[1][0] + b2 * t.uv[2][0];
+                let tv = b0 * t.uv[0][1] + b1 * t.uv[1][1] + b2 * t.uv[2][1];
+                let px = ((tu - tu.floor()) * tw as f32) as usize % tw;
+                let py = ((tv - tv.floor()) * th as f32) as usize % th;
+                let texel = &bytes[(py * tw + px) * 4..][..3];
+                for k in 0..3 {
+                    let light = b0 * t.colour[0][k] + b1 * t.colour[1][k] + b2 * t.colour[2][k];
+                    let byte = (f32::from(texel[k]) * light.clamp(0.0, 1.0) + 0.5) as u8;
+                    out[at + k] = byte;
+                    sum[k] += f64::from(byte);
+                }
+                out[at + 3] = 255;
+                hits += 1.0;
+            }
+        }
+        (out, missed, sum, hits)
+    });
+    let mut out = Vec::with_capacity((SIZE.0 * SIZE.1 * 4) as usize);
     let mut missed = Vec::new();
     let mut sum = [0.0f64; 3];
     let mut hits = 0.0f64;
-    for j in 0..SIZE.1 {
-        for i in 0..SIZE.0 {
-            let u = (i as f32 + 0.5) / SIZE.0 as f32;
-            let v = (j as f32 + 0.5) / SIZE.1 as f32;
-            let d = direction(u, v);
-            // The lookup reads the map at `direction`'s mirror in `z` (module doc).
-            let ray = [d[0], d[1], -d[2]];
-            let mut nearest = f32::MAX;
-            let mut colour = None;
-            for t in &triangles {
-                let p = cross(ray, t.e2);
-                let det = dot(t.e1, p);
-                if det.abs() < 1.0e-9 {
-                    continue;
-                }
-                let inv = 1.0 / det;
-                let origin = [-t.a[0], -t.a[1], -t.a[2]];
-                let s = dot(origin, p) * inv;
-                if !(0.0..=1.0).contains(&s) {
-                    continue;
-                }
-                let q = cross(origin, t.e1);
-                let w = dot(ray, q) * inv;
-                if w < 0.0 || s + w > 1.0 {
-                    continue;
-                }
-                let along = dot(t.e2, q) * inv;
-                if along <= 0.0 || along >= nearest {
-                    continue;
-                }
-                nearest = along;
-                colour = Some((t, 1.0 - s - w, s, w));
-            }
-            let at = ((j * SIZE.0 + i) * 4) as usize;
-            let Some((t, b0, b1, b2)) = colour else {
-                missed.push(at);
-                continue;
-            };
-            let Some((bytes, tw, th)) = sky.textures[t.texture].as_deref().and_then(base_level)
-            else {
-                missed.push(at);
-                continue;
-            };
-            let tu = b0 * t.uv[0][0] + b1 * t.uv[1][0] + b2 * t.uv[2][0];
-            let tv = b0 * t.uv[0][1] + b1 * t.uv[1][1] + b2 * t.uv[2][1];
-            let px = ((tu - tu.floor()) * tw as f32) as usize % tw;
-            let py = ((tv - tv.floor()) * th as f32) as usize % th;
-            let texel = &bytes[(py * tw + px) * 4..][..3];
-            for k in 0..3 {
-                let light = b0 * t.colour[0][k] + b1 * t.colour[1][k] + b2 * t.colour[2][k];
-                let byte = (f32::from(texel[k]) * light.clamp(0.0, 1.0) + 0.5) as u8;
-                out[at + k] = byte;
-                sum[k] += f64::from(byte);
-            }
-            out[at + 3] = 255;
-            hits += 1.0;
+    for (band, band_missed, band_sum, band_hits) in cast {
+        let at = out.len();
+        missed.extend(band_missed.into_iter().map(|texel| texel + at));
+        out.extend(band);
+        for k in 0..3 {
+            sum[k] += band_sum[k];
         }
+        hits += band_hits;
     }
     let mean: [u8; 3] = std::array::from_fn(|k| (sum[k] / hits.max(1.0)) as u8);
     for at in missed {
         out[at..at + 3].copy_from_slice(&mean);
         out[at + 3] = 255;
     }
-    Some(out)
+    out
 }
 
 #[cfg(test)]
@@ -333,6 +397,63 @@ mod tests {
         let x = ((u * SIZE.0 as f32) as usize).min(SIZE.0 as usize - 1);
         let y = ((v * SIZE.1 as f32) as usize).min(SIZE.1 as usize - 1);
         map[(y * SIZE.0 as usize + x) * 4]
+    }
+
+    /// A sky of two triangles covering part of the directions, so texels hit and miss in every
+    /// band, with a picture that differs texel to texel.
+    fn partial_sky() -> (Vec<Triangle>, Vec<u8>) {
+        let triangle = |a: [f32; 3], b: [f32; 3], c: [f32; 3]| Triangle {
+            a,
+            e1: std::array::from_fn(|k| b[k] - a[k]),
+            e2: std::array::from_fn(|k| c[k] - a[k]),
+            uv: [[0.0, 0.0], [1.7, 0.2], [0.3, 2.1]],
+            colour: [[1.0, 0.8, 0.6], [0.5, 1.0, 0.7], [0.9, 0.4, 1.0]],
+            texture: 0,
+        };
+        let triangles = vec![
+            triangle([-3.0, 2.0, -3.0], [3.0, 2.0, -3.0], [0.0, 2.0, 4.0]),
+            triangle([2.0, -3.0, -3.0], [2.0, 3.0, -3.0], [2.0, 0.0, 4.0]),
+        ];
+        let picture = (0..8 * 8)
+            .flat_map(|texel: u32| {
+                [
+                    texel as u8 * 3,
+                    texel as u8 ^ 0x5a,
+                    250 - texel as u8 * 2,
+                    255,
+                ]
+            })
+            .collect();
+        (triangles, picture)
+    }
+
+    /// The row split changes no byte, including the mean the missed texels take.
+    #[test]
+    fn a_cast_map_is_the_same_whatever_the_row_split() {
+        let (triangles, picture) = partial_sky();
+        let pictures = [Some((picture.as_slice(), 8, 8))];
+        let whole = cast_map(&triangles, &pictures, 1);
+        assert_eq!(whole.len(), (SIZE.0 * SIZE.1 * 4) as usize);
+        // Some texels are hit and some take the mean.
+        let first = &whole[..4];
+        assert!(whole.chunks_exact(4).any(|texel| texel != first));
+        for bands in [3, MAX_BANDS, SIZE.1] {
+            assert!(
+                cast_map(&triangles, &pictures, bands) == whole,
+                "{bands} bands"
+            );
+        }
+    }
+
+    /// The same for a cube sky's box average.
+    #[test]
+    fn a_cube_map_is_the_same_whatever_the_row_split() {
+        let faces = flat_faces();
+        let faces: [&[u8]; 6] = std::array::from_fn(|i| faces[i].as_slice());
+        let whole = build_level(faces, 2, SIZE, 1);
+        for bands in [3, MAX_BANDS] {
+            assert!(build_level(faces, 2, SIZE, bands) == whole, "{bands} bands");
+        }
     }
 
     /// The two disc centres look straight down `-X` and `+X`, the top of a disc straight up.
