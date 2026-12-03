@@ -415,17 +415,20 @@ impl Session {
 /// it. Nothing here knows a window: [`Session::frame`] hands it a target view,
 /// and a test hands it an offscreen one.
 struct Scene {
-    pipeline: wgpu::RenderPipeline,
-    alpha_test_pipeline: wgpu::RenderPipeline,
+    pipeline: oag_mesh::mesh_render::Pipeline,
+    alpha_test_pipeline: oag_mesh::mesh_render::Pipeline,
     /// One per alpha-test reference this model's own batches ask for - see
     /// `mesh_render::Built::cutout_pipelines`.
-    cutout_pipelines: Vec<(f32, wgpu::RenderPipeline)>,
-    blend_pipeline: [wgpu::RenderPipeline; 2],
-    additive_pipeline: [wgpu::RenderPipeline; 2],
-    unblended_pipeline: [wgpu::RenderPipeline; 2],
+    cutout_pipelines: Vec<(f32, oag_mesh::mesh_render::Pipeline)>,
+    blend_pipeline: [oag_mesh::mesh_render::Pipeline; 2],
+    additive_pipeline: [oag_mesh::mesh_render::Pipeline; 2],
+    unblended_pipeline: [oag_mesh::mesh_render::Pipeline; 2],
     /// One pair per equation this model's own file authors - see
     /// `mesh_render::Built::authored_pipelines`.
-    authored_pipelines: Vec<((wgpu::BlendState, bool), [wgpu::RenderPipeline; 2])>,
+    authored_pipelines: Vec<(
+        (wgpu::BlendState, bool),
+        [oag_mesh::mesh_render::Pipeline; 2],
+    )>,
     uniform_buffer: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
     geometry: mesh_render::Geometry,
@@ -479,6 +482,8 @@ impl Scene {
             unwritten: _,
             foliage: _,
             foliage_later: _,
+            uniform_layout: _,
+            anim_layout: _,
         } = mesh_render::build(
             device,
             queue,

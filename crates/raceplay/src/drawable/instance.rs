@@ -100,7 +100,7 @@ impl Drawable {
                 let range = |buffer, size| range(buffer, at * stride(size), size);
                 let uniform_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("race uniforms"),
-                    layout: &self.pipeline.get_bind_group_layout(0),
+                    layout: &self.uniform_layout,
                     entries: &[wgpu::BindGroupEntry {
                         binding: 0,
                         resource: range(&uniforms, mesh_render::UNIFORMS_SIZE),
@@ -123,7 +123,7 @@ impl Drawable {
                         offsets.emissive = at * stride(mesh_render::EMISSIVES_SIZE);
                         let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
                             label: Some("animation"),
-                            layout: &self.pipeline.get_bind_group_layout(3),
+                            layout: &self.anim_layout,
                             entries: &[
                                 wgpu::BindGroupEntry {
                                     binding: 0,
@@ -169,6 +169,8 @@ impl Drawable {
         Self {
             model: self.model.clone(),
             pipeline: self.pipeline.clone(),
+            uniform_layout: self.uniform_layout.clone(),
+            anim_layout: self.anim_layout.clone(),
             alpha_test_pipeline: self.alpha_test_pipeline.clone(),
             cutout_pipelines: self.cutout_pipelines.clone(),
             culled: self.culled.clone(),

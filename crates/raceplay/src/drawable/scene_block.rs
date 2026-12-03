@@ -547,7 +547,7 @@ impl Drawable {
         };
         self.uniform_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("race uniforms"),
-            layout: &self.pipeline.get_bind_group_layout(0),
+            layout: &self.uniform_layout,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
                 resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {

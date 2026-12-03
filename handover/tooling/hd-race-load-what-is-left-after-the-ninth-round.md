@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [hd]
-updated: 2026-12-02
-summary: "HD race launch after the eleventh load round (27.3 G instructions): the sprite row flip, the pads thread's own reads, pipelines, race music"
+updated: 2026-12-03
+summary: "HD race launch after the sprite memo and the row flip (24.6 G instructions): gtf decode, the pads thread's own reads, pipelines, race music"
 categories: [tooling]
 size: S (40)
 difficulty: medium (40)
@@ -16,12 +16,12 @@ waveform once. What the final build's profile still shows, inclusive, of 27.55 G
 
 ## Open
 
-- **The sprite row flip, 3.0 % (818 M self).** `Sprite::from_container` flips a bottom-up `.gtf`
-  with `rchunks_exact(row).flatten().copied().collect()`, a byte iterator; copying whole rows
-  into a presized `Vec` does the same move. `oag_fx` (a render-side crate, so the float rules do
-  not bind and the bytes are identical); measure with `perf record` as in Next Steps 1 and look
-  for `Vec<u8>` `SpecFromIterNested` self time. Then `gtf::decode::level` (949 M self) is the
-  next sprite cost.
+- **`gtf::decode::level`, 6 % inclusive** (`perf record`, HD Fury Vineta K, 25.5 G on
+  `679f47fbc`) is the next sprite and texture decode cost. The sprite row flip is done
+  (`docs/architecture/load-time.md`, "The row flip, cut").
+- **The 1.7 G baseline gap.** The same launch read 27.26 G at the eleventh round's merge and
+  25.54 G on `679f47fbc`; the cause is not measured. Build `40ce19e54` merged with the sprite
+  memo beside main (Next Steps 1) and compare `perf report --no-children` symbol by symbol.
 - **The pads thread, 9 %.** `race-pads` still inflates its own `.rcsmaterial` and model reads
   on its second handle (no read memo shared with the load's). Its textures now come from the
   shared picture memo.

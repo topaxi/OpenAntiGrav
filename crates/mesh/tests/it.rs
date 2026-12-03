@@ -112,6 +112,7 @@ mod psp_slope_lod;
 mod rcs_siblings_ground_truth;
 mod shader_census_ground_truth;
 mod tangent_guarded_fetches;
+mod threaded_pipelines;
 mod velocity_target;
 mod vertex_buffer_census_ground_truth;
 mod vita_fc17_edge_lit_path;

@@ -107,10 +107,10 @@ impl Drawable {
         &self,
         culled: bool,
     ) -> (
-        &wgpu::RenderPipeline,
+        &oag_mesh::mesh_render::Pipeline,
         Option<&mesh_render::Prepass>,
-        &wgpu::RenderPipeline,
-        &[(f32, wgpu::RenderPipeline)],
+        &oag_mesh::mesh_render::Pipeline,
+        &[(f32, oag_mesh::mesh_render::Pipeline)],
     ) {
         let write_velocity = self.unwritten.is_none()
             || self
@@ -485,7 +485,7 @@ impl Drawable {
             }
         };
         let (plain_cutouts, culled_cutouts) = (cutouts(false), cutouts(true));
-        let mut cutout_set: Option<&wgpu::RenderPipeline> = None;
+        let mut cutout_set: Option<&oag_mesh::mesh_render::Pipeline> = None;
         for (index, draw) in (if solid {
             &self.model.alpha_tested_draws[..]
         } else {
@@ -554,7 +554,7 @@ impl Drawable {
             unblended: &self.unblended_pipeline,
             authored: &self.authored_pipelines,
         };
-        let mut current: Option<&wgpu::RenderPipeline> = None;
+        let mut current: Option<&oag_mesh::mesh_render::Pipeline> = None;
         if !blended {
             return stats;
         }
