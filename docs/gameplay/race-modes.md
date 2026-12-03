@@ -868,18 +868,20 @@ Online rooms and LAN hosts play it. The pick is the RACE page's own `RULES`, `TA
 (CREATE GAME, ROOM SETTINGS and LAN HOST GAME are that page), so there is one control, not two; the room
 and list lines read `/ ELIMINATOR / FURY / TARGET 400`, or `/ ELIMINATOR / KILLS 15` under PULSE. HD's and
 Omega's own score Eliminator carries its `TARGET` the same way and reads `/ ELIMINATOR / TARGET 300`. An
-untouched row sends the first step it offers (`rules_row::score_pick`), so the line names the number. 2048
+untouched row sends where it opens (the slider's authored `default`, 200 on Omega, else the first step:
+`rules_row::score_pick`), so the line names the number. 2048
 has no `TARGET` row: its room names none and races its own 200.
 
 - **Message layout** (nothing is released, so no protocol version moved): `RaceParams` (the welcome and
   the lobby's `RaceJob`) and `RoomSettings` each gained, after `zone_target`, a string (the
-  `RuleSet::name`, empty for the title's own), a `u16` score target (`0`: the rules' minimum) and a `u8`
+  `RuleSet::name`, empty for the title's own), a `u16` score target (`0`: where the rules' own row opens) and a `u8`
   kill target (`0`: the mode's default).
 - **Server authority.** The lobby empties the rules outside a FURY Eliminator, the score target outside an
   Eliminator and the kill target outside a PULSE one, refuses an unknown rules name, and holds a kill target to 25
   (`rooms::MAX_KILL_TARGET`, **chosen, not measured**: the longest entry of Pulse's `KILLS` list). A race
   loaded from the wire takes a score target only if it is one of the rules' own steps (FURY's range, or the
-  disc's own `Eliminations` slider on HD and Omega: `score_law::picked_target`), else races the minimum, on the server and on every client alike. A title
+  disc's own `Eliminations` slider on HD and Omega: `score_law::picked_target`), else races where that row opens (the slider's authored `default`, else its minimum), on the server and on
+  every client alike. A title
   with no FURY rules races its own and says so in the loader report, and the launch path does not put a
   FURY pick left in the profile on such a title (`rules_row::rules_in_play`). A stored `KILLS` value counts
   only where the booted title's `KILLS` row offers it (`rules_row::kill_pick`), and a stored `WEAPONS` value only
@@ -894,8 +896,10 @@ has no `TARGET` row: its room names none and races its own 200.
   2 people plus AI, weapons on, ticked 3600 times with no input, hashes `0xf79e162f070dd968` at tick 0
   and `0x8d70694fd36fee88` at tick 3600, before and after (2026-12-03, not a committed test).
 - **HD and Omega, evidence:** `an_hd_and_an_omega_network_race_take_a_target_off_their_own_slider`: from the
-  decoded welcome a pick of 300 is the race's target on both discs, 310 and 0 race the slider's minimum (200
-  and 50).
+  decoded welcome a pick of 300 is the race's target on both discs, as is each slider's minimum (200 and 50);
+  310 and 0 race where the slider opens (200 on both: HD's minimum, Omega's `default`). Walked on Omega from
+  the menus: `an_untouched_omega_target_row_opens_on_its_authored_default` and
+  `an_omega_room_made_with_target_untouched_says_its_authored_default`.
 
 ### The kill target of a non-campaign Eliminator is the race box's `KILLS` row, and it starts on 5 (2026-09-30)
 
@@ -1343,7 +1347,8 @@ race ends) holds. Pulse PSP and PS2, Pure, 2048 and Omega single races hash iden
 2048 and Omega now draw HD's roster with HD's terms
 ([pickup-draw.md](../ghidra/functions/ps3-hdfury-eu/pickup-draw.md#cross-title)). **Both score
 Eliminators got longer for it, and HD's terms do not win that back.** Venom, the person under
-autopilot, a target of 200 unless named, a race still running at 1,000 s counting as 1,000 s at the
+autopilot, a target of 200 unless named (the 50 rows are the Omega slider's minimum, not what a Racebox
+race starts on, which is its authored 200), a race still running at 1,000 s counting as 1,000 s at the
 laps it had; Novice over seeds 1 to 72, Elite over 1 to 36. "Before" is the old pool with the terms
 tuned on it.
 

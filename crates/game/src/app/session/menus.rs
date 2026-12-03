@@ -446,6 +446,12 @@ impl Session {
                     .loading_assets
                     .style
                     .map_or(value, |style| menu::Value::Text(style.to_string())),
+                // An untouched TARGET reads where the disc's own slider opens it.
+                ("race.score_target", menu::Value::Text(text)) if text.is_empty() => self
+                    .shell
+                    .as_ref()
+                    .and_then(|shell| shell.score_target_default.clone())
+                    .map_or(value, menu::Value::Text),
                 _ => value,
             };
             // Rows this platform drops (`prepare.rs`) are not a gap.
@@ -837,6 +843,7 @@ impl Session {
             crate::rules_row::score_pick(
                 &offered,
                 self.settings.race.eliminator_score_target(mode),
+                shell.score_target_default.as_deref(),
                 network && mode == oag_race::Mode::Eliminator,
             )
         });

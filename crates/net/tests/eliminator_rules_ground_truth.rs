@@ -246,14 +246,14 @@ fn a_single_race_with_weapons_off_hands_nobody_a_weapon() {
 }
 
 /// HD's and Omega's own `TARGET` travels with no rule set named: each end takes a step of its
-/// own disc's slider (HD 200 to 600 by 20, Omega 50 to 600 by 25) and any other word races the
-/// slider's minimum.
+/// own disc's slider (HD 200 to 600 by 20, Omega 50 to 600 by 25) and any other word races where
+/// that slider opens: HD's minimum, Omega's authored `default` of 200.
 #[test]
 #[ignore = "needs the HD disc image and the extracted Omega package"]
 fn an_hd_and_an_omega_network_race_take_a_target_off_their_own_slider() {
     let hd = oag_testdata::image("hdfury-ps3-eu-dec.iso");
     let omega = oag_testdata::exact("data/extracted/ps4");
-    for (source, minimum) in [(hd, 200), (omega, 50)] {
+    for (source, minimum, opens_on) in [(hd, 200, 200), (omega, 50, 200)] {
         let Some(source) = source else {
             continue;
         };
@@ -275,7 +275,8 @@ fn an_hd_and_an_omega_network_race_take_a_target_off_their_own_slider() {
             race.core.sim.eliminator_target()
         };
         assert_eq!(target(300), 300, "{source}");
-        assert_eq!(target(310), minimum, "{source}");
-        assert_eq!(target(0), minimum, "{source}");
+        assert_eq!(target(minimum), u32::from(minimum), "{source}");
+        assert_eq!(target(310), opens_on, "{source}");
+        assert_eq!(target(0), opens_on, "{source}");
     }
 }

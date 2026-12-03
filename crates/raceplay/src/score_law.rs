@@ -138,7 +138,7 @@ fn target(
                 .and_then(|xml| oag_tables::race_setup::slider(&xml, "Eliminations"));
             (
                 slider.as_ref().map(|s| s.values()).unwrap_or_default(),
-                slider.map(|s| s.min),
+                slider.map(|s| s.opens_on()),
             )
         }
     };

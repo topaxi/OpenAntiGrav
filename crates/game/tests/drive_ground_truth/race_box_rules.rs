@@ -148,3 +148,35 @@ fn a_weapons_pick_left_in_the_profile_does_not_disarm_hd() {
     assert!(log.contains("drawing the track's weapon pads"), "{log}");
     assert!(!log.contains("weapons off in this mode"), "{log}");
 }
+
+/// Omega's own slider opens on 200 (`default="200"`, steps from 50): an untouched TARGET row
+/// reads it and the race ends on it.
+#[test]
+#[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
+fn an_untouched_omega_target_row_opens_on_its_authored_default() {
+    let Some(source) = oag_testdata::exact("data/extracted/ps4") else {
+        return;
+    };
+    let run = drive_in(
+        oag_testdata::scratch::dir("drive-omega-target"),
+        "state.jsonl",
+        &source,
+        "boot; select racebox; press cross; until page=race; ticks 20; \
+         set race.mode=eliminator; ticks 20; select launch_race",
+        None,
+        &[],
+        &[],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let state = run.last();
+    let row = state["screen"]["rows"]
+        .as_array()
+        .and_then(|rows| {
+            rows.iter()
+                .find(|row| row["setting"] == "race.score_target")
+        })
+        .unwrap_or_else(|| panic!("no TARGET row: {state}"));
+    assert_eq!(row["value"].as_str(), Some("200"), "{row}");
+}
