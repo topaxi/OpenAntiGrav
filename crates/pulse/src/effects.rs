@@ -8,8 +8,8 @@
 //! carried over, which the [`LOOKS`] platform lists make explicit.
 
 use oag_title::{
-    Burst, EffectSpec, Effects, Looks, Origin, Platform, Platforms, Rule, ShieldPalette,
-    ShieldPalettes, Trigger, engine_effects,
+    Burst, EffectSpec, Effects, Looks, Origin, ParticlePool, Platform, Platforms, Rule,
+    ShieldPalette, ShieldPalettes, Trigger, engine_effects,
 };
 
 /// `Ship_PlayAbsorbFeedback` (`0x08840640`): the effect once per `Ship
@@ -29,6 +29,13 @@ pub const EFFECTS: &Effects = &{
     // update, read live on PPSSPP; the PS2 takes the PSP's law
     // (`docs/ghidra/functions/psp-pulse-usa/particle-channels.md`).
     effects.stepped_size = Some(Origin::Measured);
+    // `ParticleManager_Construct` (`0x088f2f74`): 64 blocks of 32, shared by every effect, and
+    // a particle with no block is not emitted; the PS2 takes the PSP's pool
+    // (`docs/ghidra/functions/ps3-hdfury-eu/particle-pool.md`, "The other titles").
+    effects.particle_pool = Some(ParticlePool {
+        particles: 64 * 32,
+        origin: Origin::Measured,
+    });
     effects
 };
 
