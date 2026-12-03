@@ -4,15 +4,26 @@
 /// A `Slider`'s authored range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Slider {
-    /// `minSlide`: where the row starts, and what an untouched row races on.
+    /// `minSlide`.
     pub min: u32,
     /// `maxSlide`.
     pub max: u32,
     /// `incSlide`: what one press moves it by.
     pub step: u32,
+    /// `default`: where the definition opens the row, where it says.
+    pub default: Option<u32>,
 }
 
 impl Slider {
+    /// Where the row stands untouched, and what an untouched row races on: the authored
+    /// `default` where it is one of the row's steps, else the minimum.
+    #[must_use]
+    pub fn opens_on(&self) -> u32 {
+        self.default
+            .filter(|default| self.values().contains(default))
+            .unwrap_or(self.min)
+    }
+
     /// Every value the row steps through, `min` to `max` inclusive. A zero step offers `min`
     /// alone rather than looping.
     #[must_use]
@@ -42,6 +53,7 @@ pub fn slider(xml: &str, name: &str) -> Option<Slider> {
         min,
         max: number("maxSlide").unwrap_or(min),
         step: number("incSlide").unwrap_or(1),
+        default: number("default"),
     })
 }
 
@@ -61,10 +73,25 @@ mod tests {
             Slider {
                 min: 200,
                 max: 600,
-                step: 20
+                step: 20,
+                default: None,
             }
         );
         assert_eq!(slider(ROW, "NitroTarget").map(|s| s.min), Some(15));
+    }
+
+    #[test]
+    fn a_slider_opens_on_its_authored_default_and_else_its_minimum() {
+        let row = |attributes: &str| {
+            let xml = format!(
+                r#"<Slider name="E"><Values minSlide="50" maxSlide="600" {attributes}></Values></Slider>"#
+            );
+            slider(&xml, "E").unwrap().opens_on()
+        };
+        assert_eq!(row(r#"default="200" incSlide="25""#), 200);
+        assert_eq!(row(r#"incSlide="25""#), 50);
+        // A default the row does not step through is not a place it can stand.
+        assert_eq!(row(r#"default="60" incSlide="25""#), 50);
     }
 
     #[test]

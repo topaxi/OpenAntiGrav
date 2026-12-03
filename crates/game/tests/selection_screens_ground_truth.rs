@@ -1258,6 +1258,7 @@ fn the_target_row_offers_the_steps_of_omegas_own_eliminations_slider() {
     let setup = shell(&path).race_setup;
     let want: Vec<String> = (50..=600).step_by(25).map(|n| n.to_string()).collect();
     assert_eq!(setup.score_targets, want);
+    assert_eq!(setup.score_target_default.as_deref(), Some("200"));
     assert!(
         setup.kill_targets.is_empty(),
         "a slider is not the KILLS list: {:?}",

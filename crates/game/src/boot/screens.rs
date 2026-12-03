@@ -605,6 +605,9 @@ pub struct RaceSetup {
     /// `Eliminations` slider's steps (`200` to `600` by `20` on HD), read off the file the
     /// score rule names ([`oag_title::eliminator::ScoreTarget::Slider`]). Empty elsewhere.
     pub score_targets: Vec<String>,
+    /// Where that slider opens ([`oag_tables::race_setup::Slider::opens_on`]): `200` on Omega
+    /// by its own `default`, the minimum on HD, which authors none.
+    pub score_target_default: Option<String>,
     /// The `Weapons` list as `(string id, value)`: `("FE_ON", "On")` then
     /// `("FE_OFF", "Off")` on Pulse. The value is what the original's
     /// `Race_ReadSetupOptions` compares against `"On"`; the string id is the
@@ -654,7 +657,12 @@ pub(super) fn read_race_setup(
     if let oag_title::eliminator::EliminatorRule::Score(rule) = title.eliminator.value
         && let oag_title::eliminator::ScoreTarget::Slider(path) = rule.target
     {
-        setup.score_targets = read_score_targets(archives, path, report);
+        let slider = read_score_slider(archives, path, report);
+        setup.score_targets = (slider.iter())
+            .flat_map(oag_tables::race_setup::Slider::values)
+            .map(|step| step.to_string())
+            .collect();
+        setup.score_target_default = slider.map(|slider| slider.opens_on().to_string());
     }
     setup
 }
@@ -686,14 +694,14 @@ pub fn mode_data_held(archives: &oag_assets::Archives, title: &oag_title::Title)
         .collect()
 }
 
-/// The steps of the `Eliminations` slider in `name`: HD's `TARGET` row. Empty, and reported, when
-/// the file will not read or authors no such slider, which leaves the row unusable rather than
+/// The `Eliminations` slider in `name`: HD's `TARGET` row. `None`, and reported, when the
+/// file will not read or authors no such slider, which leaves the row unusable rather than
 /// offering numbers nothing authored.
-fn read_score_targets(
+fn read_score_slider(
     archives: &mut oag_assets::Archives,
     name: &str,
     report: &mut Vec<String>,
-) -> Vec<String> {
+) -> Option<oag_tables::race_setup::Slider> {
     let xml = archives
         .read_name(name)
         .map_err(anyhow::Error::from)
@@ -704,16 +712,15 @@ fn read_score_targets(
         Ok(xml) => oag_tables::race_setup::slider(&xml, "Eliminations"),
         Err(error) => {
             report.push(format!("{name}: {error:#} - no TARGET row values"));
-            return Vec::new();
+            return None;
         }
     };
-    let Some(slider) = slider else {
+    if slider.is_none() {
         report.push(format!(
             "{name}: no Eliminations slider - no TARGET row values"
         ));
-        return Vec::new();
-    };
-    slider.values().iter().map(u32::to_string).collect()
+    }
+    slider
 }
 
 /// The `KILLS` and `WEAPONS` lists off `name`.
@@ -738,6 +745,7 @@ fn read_setup_lists(
                 .map(|(string, _)| string)
                 .collect(),
             score_targets: Vec::new(),
+            score_target_default: None,
             weapons: list_entries(&xml, "Weapons")
                 .into_iter()
                 .filter_map(|(string, value)| Some((string, value?)))
