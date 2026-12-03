@@ -237,6 +237,9 @@ pub struct Setup {
     /// The Eliminator score target.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub eliminator_score_target: Option<u32>,
+    /// The Eliminator rule set when it is not the title's own, as the title spells it (`fury`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eliminator_rules: Option<String>,
     /// The `Campaign=` value of a downloadable campaign's event.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub add_on_campaign: Option<String>,

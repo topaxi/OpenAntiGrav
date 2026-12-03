@@ -81,6 +81,11 @@ Besides the Pilot Assist art and the layouts it carries `Data\Psys\Tex\OAGSplash
 (2026-10-29): the ring and dot the enhanced weather's splashes draw, 64 x 32, made by
 `scripts/gen-fallback-splash-art.py`; see `docs/ghidra/functions/psp-pulse-usa/weather.md`.
 
+A second use (2026-12-02): `Data\XML\HUD_field_strip.xml` and `Data\HUD\Textures\FieldStrip.pix`
+(`scripts/gen-fallback-strip-art.py`), the Eliminator field strip a FURY race on Pulse splices into
+`Elimination_HUD.xml` (`oag_raceplay::hud`, `FuryRules::field_strip`; `docs/ui/hud.md`, "The Eliminator field
+strip"). Chosen, not measured.
+
 ### The `OAGMASK` art format
 
 A plain-text alpha mask (`oag_texture::mask`): the header `OAGMASK <w> <h>`, then one

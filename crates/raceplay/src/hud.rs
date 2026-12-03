@@ -303,6 +303,8 @@ pub(super) fn load_hud(
             .unwrap_or(archives.layout.platform),
     );
     let layout = layout.map(|layout| splice_assist_indicator(archives, title, layout, space, mode));
+    let layout = layout
+        .map(|layout| splice_field_strip(archives, title, layout, space, options, mode, report));
 
     let (split, split_columns) = split_assets(archives, hud, mode, views, space, report);
     // The sheet packs the textures of every layout this race can draw, the
@@ -756,6 +758,47 @@ pub fn splice_assist_indicator(
             oag_display::space::SCREEN,
             space.size,
         );
+    }
+    layout
+}
+
+/// Splices the Eliminator's field strip into the layout of a race that plays the title's FURY
+/// rules, on a title whose [`oag_title::eliminator::FuryRules::field_strip`] names a fragment.
+///
+/// Read through the archives like the assist indicator's: the disc's or a pack's own when one
+/// exists, this project's fallback otherwise. A layout that already authors the race line
+/// (HD's) is left alone. A fragment the layers do not answer leaves the layout as it was and
+/// says so.
+fn splice_field_strip(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    mut layout: oag_hud::Layout,
+    space: oag_display::space::Space,
+    options: &Options,
+    mode: Mode,
+    report: &mut Vec<String>,
+) -> oag_hud::Layout {
+    if mode != Mode::Eliminator || options.eliminator_rules != oag_title::eliminator::RuleSet::Fury
+    {
+        return layout;
+    }
+    let Some(fragment) = title
+        .eliminator_fury
+        .and_then(|fury| fury.value.field_strip)
+    else {
+        return layout;
+    };
+    if layout.sprite("EliminatorPositions").is_some() {
+        return layout;
+    }
+    match oag_hud::compose(fragment, |path| archives.read_name(path).ok()) {
+        Some(composed) => oag_hud::assist::splice(
+            &mut layout,
+            composed.layout,
+            oag_display::space::SCREEN,
+            space.size,
+        ),
+        None => report.push(format!("HUD: {fragment} not found; no field strip drawn")),
     }
     layout
 }
