@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-12-02
-summary: "Pulse's RULES row plays HD's Eliminator (score, L1 flip, field strip); pace, online and a Pulse measurement are open"
+updated: 2026-12-03
+summary: "Pulse's RULES row plays HD's Eliminator (score, L1 flip, field strip), online and LAN included; pace, KILLS over the network and a Pulse measurement are open"
 ---
 
 # Pulse's FURY Eliminator: what is left
@@ -20,8 +20,9 @@ set"; strip: `docs/ui/hud.md`, "The Eliminator field strip".
   and twelve laps without a craft reaching 200 (best 136, 125, 147), so a FURY race on Pulse is long unless the player scores.
 - **No strip in a split-screen race.** The split views draw their own layouts (`SplitHud_Pulse.toml`) and
   `splice_field_strip` is not applied to them; a two-player FURY race shows scores and `TARGET ( 200 )` only.
-- **Online is PULSE rules only.** `oag_net` carries no rule set; a lobby that wanted FURY would add it to the
-  race-start message and the lobby settings.
+- **The network carries FURY (landed 2026-12-03), but not `KILLS`.** An online or LAN PULSE Eliminator ends at the
+  mode's default of 5 whatever the RACE page's `KILLS` row says (`RaceParams` has no kill target); HD's and Omega's own
+  score `TARGET` pick is dropped the same way. Both are one more field beside `eliminator_score_target`.
 - **The strip has no original.** Ours, chosen: placement (left, clear of the lap panel and the kill column), art
   and colours. The count labels HD writes at its ends (`ShipsBehind`, `ShipsInFront`) are not drawn.
 - **FURY's TARGET steps are HD's** (200 to 600 by 20, `ScoreTarget::Range`); Pulse authors no slider of its own,
