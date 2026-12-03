@@ -26,6 +26,7 @@
 //! - [`test_adapter`] is which adapter a GPU test runs on (native only).
 
 pub mod deferred_upload;
+#[cfg_attr(target_arch = "wasm32", path = "driver_cache/web.rs")]
 pub mod driver_cache;
 pub mod formats;
 pub mod init_buffer;
