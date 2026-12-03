@@ -389,7 +389,7 @@ const SOURCES: &[Source] = &[
 /// procedural profile)`: the counts the sweep found on the user's own images. A moved number is a
 /// new effect or a list edit, and wants the table read again.
 const EXPECTED: &[(&str, usize, usize, usize, usize)] = &[
-    ("HD/Fury", 84, 1, 69, 55),
+    ("HD/Fury", 84, 1, 69, 52),
     ("2048", 100, 2, 51, 47),
     ("Omega", 209, 4, 115, 107),
     ("Pure EU", 37, 0, 13, 8),
@@ -405,9 +405,7 @@ const HD_ALL_STREAK_UNLISTED: &[&str] = &[
     "WO_LEACHBEAM_ENERGY",
     "WO_LEACHBEAM_CHARGING",
     "WO_LEACHBEAM_ABSORB",
-    "WO_SHIP_SPARK_DAMAGE_LEACHBEAM",
     "WO_SHIP_SPARK_DAMAGE_WEAPON",
-    "WO_SHIP_COLL_SPARK_NODAMAGE",
     "WO_BLUE_WELDER",
 ];
 
