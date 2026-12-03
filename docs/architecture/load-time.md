@@ -2012,10 +2012,11 @@ race pass GPU median Pulse 245.8 to 248.7 us against 246.9 to 247.5 us, HD 672.0
 handle adds one pointer read per `set_pipeline`). No change beyond the spread.
 
 **Tests.** `pipeline_cache::tests::pipelines_compiled_on_workers_are_the_ones_built_inline` (the same
-pipeline set by key, every one created after the wait, and the same frame pixel for pixel through
-`capture_pixels_from`; making `compile_on_workers` start no worker turns it red) and
+pipeline set by key, every one created after the wait), `oag-mesh`'s
+`threaded_pipelines::a_frame_drawn_with_pipelines_from_workers_is_the_inline_frame` (the same frame pixel
+for pixel through `capture_pixels_from`; both turn red when `compile_on_workers` starts no worker) and
 `pipeline_cache::compile::tests::a_request_made_owned_for_a_worker_keeps_every_field` (dropping the
-constants on the worker's copy alone turns it red; the pixel test cannot see that on its triangle).
+constants on the worker's copy alone turns it red; the pixel test cannot see that on its quad).
 
 **Not done.** The Steam Deck (the maintainer's) and the S21: the worker count there is 4, and the
 Deck's 4 cores and the phone's 3 big ones are where the +23 % instructions and the 50 MB per worker
