@@ -143,15 +143,26 @@ pub const EFFECTS: &Effects = &{
         .without(Trigger::MagstripZone);
     effects.extents = EXTENTS;
     effects.pool_bars = POOL_BARS;
+    effects.capped_bars = CAPPED_BARS;
     effects.quake_look = QUAKE_LOOK;
     effects
 };
 
-/// The effects whose class-6 emitters draw as the pool bar on Pure: the absorb burst, whose one
-/// emitter is class 6. `FUN_088746c8`, the handler `FUN_088756bc` (`ParticleSystem_DrawEmitterPool`'s
-/// counterpart) dispatches index 5 to, builds `ParticleSystem_DrawPoolBars`' strip
-/// (`docs/ghidra/functions/psp-pure-usa/particle-bars.md`).
-const POOL_BARS: &[&str] = &[engine_effects::ABSORB_EFFECT];
+/// The effects whose class-6 emitters draw as the pool bar on Pure, each decided against a matched
+/// capture of the original (`docs/ghidra/functions/psp-pure-usa/particle-bars.md`, "Wired").
+/// `FUN_088746c8`, the handler `FUN_088756bc` (`ParticleSystem_DrawEmitterPool`'s counterpart)
+/// dispatches index 5 to, builds `ParticleSystem_DrawPoolBars`' strip: the absorb burst's one
+/// emitter, and the collision spark's two (a wall scrape's GE list holds the six-vertex strips).
+const POOL_BARS: &[&str] = &[
+    engine_effects::ABSORB_EFFECT,
+    engine_effects::COLLISION_SPARK_EFFECT,
+];
+
+/// The effects whose class-7 emitters draw as the capped bar on Pure: `FUN_08874bc4`, index 6 of the
+/// same dispatch, is `ParticleSystem_DrawCappedStreak`'s strip (ten vertices a particle, mean depth,
+/// both caps `aspect * size` long). The collision spark's `bits` emitter is its one
+/// (`docs/ghidra/functions/psp-pure-usa/particle-bars.md`, "The class 7 bar").
+const CAPPED_BARS: &[&str] = &[engine_effects::COLLISION_SPARK_EFFECT];
 
 /// The effects whose emitters spread by the extent law on Pure: the Quake's
 /// wave. `Quake_Update` (`0x08879d54`) writes `edge distance / 50` into slot 1

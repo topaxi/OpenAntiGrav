@@ -392,8 +392,8 @@ const EXPECTED: &[(&str, usize, usize, usize, usize)] = &[
     ("HD/Fury", 84, 1, 69, 57),
     ("2048", 100, 2, 51, 47),
     ("Omega", 209, 4, 115, 107),
-    ("Pure EU", 37, 0, 13, 11),
-    ("Pure USA", 37, 0, 13, 11),
+    ("Pure EU", 37, 0, 13, 10),
+    ("Pure USA", 37, 0, 13, 10),
     ("Pulse PS2", 44, 0, 24, 0),
     ("Pulse PSP", 35, 0, 22, 0),
 ];
