@@ -91,6 +91,30 @@ pub struct Picture {
     pub bottom_up: bool,
 }
 
+impl Picture {
+    /// The texels with the top row first, reversed where the file stores them
+    /// bottom-up.
+    #[must_use]
+    pub fn into_top_down_rgba(self) -> Vec<u8> {
+        if self.bottom_up {
+            rows_reversed(&self.rgba, self.width.max(1) as usize * 4)
+        } else {
+            self.rgba
+        }
+    }
+}
+
+/// `rgba`'s rows of `row` bytes in the opposite order, copied a row at a time.
+/// Bytes short of a whole row are the first ones, and are dropped. `row` must
+/// not be 0.
+fn rows_reversed(rgba: &[u8], row: usize) -> Vec<u8> {
+    let mut reversed = Vec::with_capacity(rgba.len());
+    for line in rgba.rchunks_exact(row) {
+        reversed.extend_from_slice(line);
+    }
+    reversed
+}
+
 /// Why a file produced no picture.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
@@ -274,5 +298,50 @@ mod tests {
             decode_named("unknown.bin", &[0u8; 64]),
             decode_sniffed(&[0u8; 64])
         );
+    }
+
+    fn picture(width: u32, height: u32, rgba: Vec<u8>, bottom_up: bool) -> Picture {
+        Picture {
+            width,
+            height,
+            bits_per_pixel: 32,
+            rgba,
+            container: Container::Gtf,
+            bottom_up,
+        }
+    }
+
+    #[test]
+    fn a_bottom_up_picture_gets_its_last_row_first_and_keeps_each_row_in_order() {
+        let rows: Vec<u8> = (0..24).collect();
+        let expected: Vec<u8> = [16..24, 8..16, 0..8].into_iter().flatten().collect();
+        assert_eq!(
+            picture(2, 3, rows.clone(), true).into_top_down_rgba(),
+            expected
+        );
+        assert_eq!(
+            picture(2, 3, rows.clone(), false).into_top_down_rgba(),
+            rows
+        );
+    }
+
+    #[test]
+    fn reversing_rows_matches_the_byte_iterator_on_odd_sizes() {
+        for width in [0_u32, 1, 3, 5, 7, 255] {
+            for height in [0_u32, 1, 2, 3, 9] {
+                for extra in [0_usize, 1, 3] {
+                    let row = width.max(1) as usize * 4;
+                    let rgba: Vec<u8> = (0..(width * height * 4) as usize + extra)
+                        .map(|i| (i % 251) as u8)
+                        .collect();
+                    let bytewise: Vec<u8> = rgba.rchunks_exact(row).flatten().copied().collect();
+                    assert_eq!(
+                        rows_reversed(&rgba, row),
+                        bytewise,
+                        "{width}x{height} with {extra} spare bytes"
+                    );
+                }
+            }
+        }
     }
 }
