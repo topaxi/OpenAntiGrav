@@ -503,6 +503,48 @@ fn a_build_ends_between_pipeline_sets_once_the_process_is_exiting() {
     assert!(error.to_string().contains("exiting"), "{error:#}");
 }
 
+/// The threaded twin of the test above: what a build had already handed its workers when the
+/// process began to exit is not compiled, so leaving during a load does not wait out the queue.
+#[test]
+fn queued_compiles_are_skipped_once_the_process_is_exiting() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let model = triangle_model();
+    let scope = Scope::open();
+    scope.compile_on_workers(2);
+    let _worker = oag_thread::gpu_workers::Guard::enter("pipeline-cache-test");
+    assert!(!oag_thread::gpu_workers::finish_within(
+        std::time::Duration::ZERO
+    ));
+    let _ = mesh_render::build(
+        &device,
+        &queue,
+        &model,
+        FORMAT,
+        Anisotropy::Off,
+        1,
+        mesh_render::Depth::Scene,
+        mesh_render::TRANSPARENT_BLEND,
+        mesh_render::GlowMask::Protected,
+        mesh_render::Velocity::Write,
+        &mesh_render::zone::StageArt::NONE,
+        mesh_render::ShadowMaps::NONE,
+        mesh_render::ShadowReceiver::Never,
+    );
+    let (on_workers, _) = scope.finish_compiles();
+    let held = scope.described_pipelines();
+    assert!(
+        on_workers > 0,
+        "the build should have handed out its first set"
+    );
+    assert!(
+        held.iter().all(|(_, created)| !created),
+        "nothing compiled once the process is exiting: {held:?}"
+    );
+}
+
 /// One scene's build inside a [`Kept::build`], with its scope pinned to a Zone race or not.
 fn kept_scene(
     kept: &mut Kept,

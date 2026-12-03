@@ -411,14 +411,14 @@ impl Scope {
     }
 
     /// Every pipeline the scope holds, described without its shader module, sorted, and
-    /// whether each has been created.
+    /// whether each exists (created, not skipped).
     #[cfg(test)]
     pub(super) fn described_pipelines(&self) -> Vec<(String, bool)> {
         with_open_cache(|cache| {
             let mut all: Vec<(String, bool)> = cache
                 .pipelines
                 .iter()
-                .map(|(key, (pipeline, _))| (key.described(), pipeline.is_ready()))
+                .map(|(key, (pipeline, _))| (key.described(), pipeline.created()))
                 .collect();
             all.sort();
             all

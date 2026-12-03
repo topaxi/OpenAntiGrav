@@ -193,6 +193,12 @@ impl Pipeline {
     pub fn is_ready(&self) -> bool {
         self.0.get().is_some()
     }
+
+    /// Whether the pipeline exists: created, not given up on.
+    #[cfg(test)]
+    pub(crate) fn created(&self) -> bool {
+        matches!(self.0.get(), Some(Some(_)))
+    }
 }
 
 impl std::ops::Deref for Pipeline {
@@ -276,6 +282,12 @@ impl Pool {
                                 Err(_) => return,
                             };
                             let Ok((request, slot)) = job else { return };
+                            // A process on its way out compiles nothing more for a scene nobody
+                            // will see: the slot is filled empty, and only exit reads it.
+                            if oag_thread::gpu_workers::stopping() {
+                                let _ = slot.set(None);
+                                continue;
+                            }
                             let created =
                                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                                     request.create()
