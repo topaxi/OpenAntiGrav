@@ -11,8 +11,8 @@
 //!
 //! `OAG_STREAK_TICKS` is `FROM,TO,STEP` in simulation ticks after the effect starts (default
 //! `30,240,4`). An instance holds `oag_fx::psys::MAX_PARTICLES` particles and evicts the one nearest
-//! death, so a late window reads a looping effect with its short-lived emitters starved. Each effect is loaded with HD's own lists plus its own name in `far_bars` and
-//! `sprites`, started at the origin at scale 1, stepped over four seeds, and measured as seen by a
+//! death, so a late window reads a looping effect with its short-lived emitters starved. Each effect is loaded with HD's own lists plus its own name in `far_bars`,
+//! `capped_bars` and `sprites`, started at the origin at scale 1, stepped over four seeds, and measured as seen by a
 //! camera looking down -Z. Each streak emitter is measured alone: the others keep emitting, so a
 //! child spawns off its parent, but draw with zero alpha. `docs/rendering/particle-fill.md`,
 //! "The weapon effects' streaks against the original" reads the result.
@@ -91,6 +91,9 @@ fn streak_quads() {
         let mut far_bars = effects.far_bars.to_vec();
         far_bars.push(name);
         effects.far_bars = Box::leak(far_bars.into_boxed_slice());
+        let mut capped_bars = effects.capped_bars.to_vec();
+        capped_bars.push(name);
+        effects.capped_bars = Box::leak(capped_bars.into_boxed_slice());
         let mut sprites = effects.sprites.to_vec();
         sprites.push(name);
         effects.sprites = Box::leak(sprites.into_boxed_slice());
