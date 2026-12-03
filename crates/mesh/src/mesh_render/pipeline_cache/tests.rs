@@ -503,6 +503,48 @@ fn a_build_ends_between_pipeline_sets_once_the_process_is_exiting() {
     assert!(error.to_string().contains("exiting"), "{error:#}");
 }
 
+/// The threaded twin of the test above: what a build had already handed its workers when the
+/// process began to exit is not compiled, so leaving during a load does not wait out the queue.
+#[test]
+fn queued_compiles_are_skipped_once_the_process_is_exiting() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let model = triangle_model();
+    let scope = Scope::open();
+    scope.compile_on_workers(2);
+    let _worker = oag_thread::gpu_workers::Guard::enter("pipeline-cache-test");
+    assert!(!oag_thread::gpu_workers::finish_within(
+        std::time::Duration::ZERO
+    ));
+    let _ = mesh_render::build(
+        &device,
+        &queue,
+        &model,
+        FORMAT,
+        Anisotropy::Off,
+        1,
+        mesh_render::Depth::Scene,
+        mesh_render::TRANSPARENT_BLEND,
+        mesh_render::GlowMask::Protected,
+        mesh_render::Velocity::Write,
+        &mesh_render::zone::StageArt::NONE,
+        mesh_render::ShadowMaps::NONE,
+        mesh_render::ShadowReceiver::Never,
+    );
+    let (on_workers, _) = scope.finish_compiles();
+    let held = scope.described_pipelines();
+    assert!(
+        on_workers > 0,
+        "the build should have handed out its first set"
+    );
+    assert!(
+        held.iter().all(|(_, created)| !created),
+        "nothing compiled once the process is exiting: {held:?}"
+    );
+}
+
 /// One scene's build inside a [`Kept::build`], with its scope pinned to a Zone race or not.
 fn kept_scene(
     kept: &mut Kept,
@@ -618,4 +660,41 @@ fn a_later_build_for_the_same_scene_is_kept_with_its_set() {
 /// What the cache open on this thread compiled itself, outside any [`Scope`].
 fn kept_built() -> Option<u32> {
     super::CACHE.with(|cell| cell.borrow().as_ref().map(|cache| cache.built))
+}
+
+/// The pipelines a scope compiles on workers are the ones it would create inline: the same set
+/// by key, and every one created once the scope has waited. The frame they draw is checked in
+/// `tests/threaded_pipelines.rs`.
+#[test]
+fn pipelines_compiled_on_workers_are_the_ones_built_inline() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let model = triangle_model();
+    let build = |workers: usize| {
+        let scope = Scope::open();
+        scope.compile_on_workers(workers);
+        build_once(&device, &queue, &model);
+        let (on_workers, _) = scope.finish_compiles();
+        let built = scope.pipeline_counts().2;
+        (scope.described_pipelines(), on_workers, built)
+    };
+    let (inline_set, inline_workers, inline_built) = build(0);
+    let (set, on_workers, built) = build(2);
+    assert_eq!(inline_workers, 0, "no workers asked for, none used");
+    assert!(
+        built > 1,
+        "the build should create several pipelines, made {built}"
+    );
+    assert_eq!(
+        on_workers as usize, built,
+        "every pipeline the threaded scope created came from a worker"
+    );
+    assert_eq!(built, inline_built, "as many pipelines either way");
+    assert_eq!(set, inline_set, "the same pipelines by key");
+    assert!(
+        set.iter().all(|(_, ready)| *ready),
+        "all created once waited for"
+    );
 }

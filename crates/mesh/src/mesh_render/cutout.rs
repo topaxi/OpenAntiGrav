@@ -69,9 +69,9 @@ use crate::mesh::DrawCall;
 /// file byte-identical.
 pub fn pipelines(
     draws: &[DrawCall],
-    make: impl Fn(&str, f32) -> wgpu::RenderPipeline,
-) -> Vec<(f32, wgpu::RenderPipeline)> {
-    let mut out: Vec<(f32, wgpu::RenderPipeline)> = Vec::new();
+    make: impl Fn(&str, f32) -> super::Pipeline,
+) -> Vec<(f32, super::Pipeline)> {
+    let mut out: Vec<(f32, super::Pipeline)> = Vec::new();
     for reference in draws.iter().filter_map(|draw| draw.alpha_test_ref) {
         if out.iter().any(|(seen, _)| *seen == reference) {
             continue;
@@ -124,10 +124,10 @@ pub struct CutoutPipelines<'a> {
     /// [`super::Built::alpha_test_pipeline`] - the model-level reference, which
     /// is Wipeout HD's per-material value where it authors one and
     /// `shaders/alpha_test.wesl`'s `ALPHA_TEST_THRESHOLD` otherwise.
-    pub default: &'a wgpu::RenderPipeline,
+    pub default: &'a super::Pipeline,
     /// [`super::Built::cutout_pipelines`], one per reference a `.vex` batch
     /// asked for.
-    pub by_reference: &'a [(f32, wgpu::RenderPipeline)],
+    pub by_reference: &'a [(f32, super::Pipeline)],
 }
 
 impl<'a> CutoutPipelines<'a> {
@@ -139,7 +139,7 @@ impl<'a> CutoutPipelines<'a> {
     /// model this `Built` was made from, and falls back to the default rather
     /// than panicking, for the caller that pairs a `Built` with another model.
     #[must_use]
-    pub fn select(&self, draw: &DrawCall) -> &'a wgpu::RenderPipeline {
+    pub fn select(&self, draw: &DrawCall) -> &'a super::Pipeline {
         let Some(reference) = draw.alpha_test_ref else {
             return self.default;
         };

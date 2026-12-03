@@ -71,7 +71,7 @@ mod anisotropy;
 pub use anisotropy::Anisotropy;
 
 mod pipeline_cache;
-pub use pipeline_cache::{Kept as KeptBuildCache, Scope as BuildCacheScope};
+pub use pipeline_cache::{Kept as KeptBuildCache, Pipeline, Scope as BuildCacheScope};
 
 mod shadow_map;
 pub use shadow_map::{
@@ -100,13 +100,13 @@ pub use device::{device_descriptor, optional_features, required_limits};
 #[derive(Debug, Clone)]
 pub struct SolidSet {
     /// Opaque pass, as [`Built::pipeline`].
-    pub pipeline: wgpu::RenderPipeline,
+    pub pipeline: Pipeline,
     /// As [`Built::prepass`].
     pub prepass: Option<Prepass>,
     /// As [`Built::alpha_test_pipeline`].
-    pub alpha_test_pipeline: wgpu::RenderPipeline,
+    pub alpha_test_pipeline: Pipeline,
     /// As [`Built::cutout_pipelines`].
-    pub cutout_pipelines: Vec<(f32, wgpu::RenderPipeline)>,
+    pub cutout_pipelines: Vec<(f32, Pipeline)>,
 }
 
 /// The [`SolidSet`]s of a [`Velocity::Gated`] model again with the velocity target's
@@ -126,7 +126,12 @@ pub struct Unwritten {
 #[derive(Debug)]
 pub struct Built {
     /// Opaque pass: depth write on, no blending. Draws [`Model::draws`].
-    pub pipeline: wgpu::RenderPipeline,
+    pub pipeline: Pipeline,
+    /// Group 0 of every pipeline here, the uniforms: what `pipeline.get_bind_group_layout(0)`
+    /// returns, without waiting for a pipeline still compiling ([`Pipeline`]).
+    pub uniform_layout: wgpu::BindGroupLayout,
+    /// Group 3, the animation blocks, as [`Self::uniform_layout`] is group 0.
+    pub anim_layout: wgpu::BindGroupLayout,
     /// The depth prepass pair, when [`build_with`] was asked for it - see
     /// [`Prepass`].
     pub prepass: Option<Prepass>,
@@ -144,12 +149,12 @@ pub struct Built {
     /// pushes it here as a pipeline override. A model that authors none keeps
     /// the shader's default, which is the PSP reference `mesh.wesl`'s own
     /// `ALPHA_TEST_THRESHOLD` carries the evidence for.
-    pub alpha_test_pipeline: wgpu::RenderPipeline,
+    pub alpha_test_pipeline: Pipeline,
     /// One cutout pipeline per alpha-test reference the model's own batches
     /// ask for, in first-seen order - see [`cutout`] for the recovery and the
     /// measured cost, and [`CutoutPipelines::select`] for the pick. Empty for
     /// a model built from anything but a `.vex`.
-    pub cutout_pipelines: Vec<(f32, wgpu::RenderPipeline)>,
+    pub cutout_pipelines: Vec<(f32, Pipeline)>,
     /// The same opaque, prepass and cutout pipelines with back faces culled,
     /// for a draw whose [`crate::mesh::DrawCall::culled`] is set. `Some` only
     /// for a model that records material state (HD's track, whose materials
@@ -169,18 +174,18 @@ pub struct Built {
     /// of pairing an opaque and a blended pipeline this way.
     ///
     /// Indexed by `culled as usize`: `[0]` two-sided, `[1]` back-face culled.
-    pub blend_pipeline: [wgpu::RenderPipeline; 2],
+    pub blend_pipeline: [Pipeline; 2],
     /// Blended pass for [`vex::BlendClass::Additive`] batches
     /// (`pass_mask & 0x200`): [`ADDITIVE_BLEND`], depth write off.
     ///
     /// A second blended pipeline rather than a second pass: the three classes
     /// interleave freely within one model's `transparent_draws`, so they are
     /// selected per draw call by [`Model`]'s own `DrawCall::blend`.
-    pub additive_pipeline: [wgpu::RenderPipeline; 2],
+    pub additive_pipeline: [Pipeline; 2],
     /// Blended pass for [`vex::BlendClass::None`] batches
     /// (`pass_mask & 0x400`): sorted with the transparent list, drawn with
     /// blending **off**, depth write still off.
-    pub unblended_pipeline: [wgpu::RenderPipeline; 2],
+    pub unblended_pipeline: [Pipeline; 2],
     /// One pipeline pair per distinct equation the *model's own file* authors,
     /// for the draws that carry a [`crate::mesh::DrawCall::blend_state`].
     ///
@@ -189,7 +194,7 @@ pub struct Built {
     /// destination factor each drawn from four values, and Talon's Junction
     /// alone uses five of the pairs that makes. A Pulse model authors none and
     /// this is empty, so nothing is created for a title that does not use it.
-    pub authored_pipelines: Vec<((wgpu::BlendState, bool), [wgpu::RenderPipeline; 2])>,
+    pub authored_pipelines: Vec<((wgpu::BlendState, bool), [Pipeline; 2])>,
     /// The blended pipelines for the plain draws of a prepassed model's transparent list.
     pub plain_blend: Option<PlainBlend>,
     /// Alpha-only pass that stamps a blended batch's glow byte into the mask,
@@ -707,43 +712,20 @@ pub fn build_with(
     );
     let solid_set = |primitive: wgpu::PrimitiveState, masked: bool| {
         let targets = if masked { &masked_targets } else { &targets };
-        let pipeline = pipeline_cache::cached_pipeline(
+        let pipeline = pipeline_cache::cached_pipeline(&pipeline_cache::Request {
+            device,
+            layout: &pipeline_layout,
+            label: "mesh",
             shader,
-            "vs_main",
-            &vertex_buffers,
+            vertex_entry: "vs_main",
+            vertex_buffers: &vertex_buffers,
             fragment_entry,
             targets,
             primitive,
-            Some(depth_stencil.clone()),
+            depth_stencil: Some(depth_stencil.clone()),
             multisample,
             constants,
-            || {
-                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some("mesh"),
-                    layout: Some(&pipeline_layout),
-                    vertex: wgpu::VertexState {
-                        module: shader,
-                        entry_point: Some("vs_main"),
-                        buffers: &vertex_buffers,
-                        compilation_options: Default::default(),
-                    },
-                    fragment: Some(wgpu::FragmentState {
-                        module: shader,
-                        entry_point: Some(fragment_entry),
-                        targets,
-                        compilation_options: wgpu::PipelineCompilationOptions {
-                            constants,
-                            ..Default::default()
-                        },
-                    }),
-                    primitive,
-                    depth_stencil: Some(depth_stencil.clone()),
-                    multisample,
-                    multiview_mask: None,
-                    cache: None,
-                })
-            },
-        );
+        });
 
         let prepass = prepass.then(|| {
             prepass::pipelines(&prepass::Shared {
@@ -804,43 +786,20 @@ pub fn build_with(
                 stencil: Default::default(),
                 bias: Default::default(),
             };
-            pipeline_cache::cached_pipeline(
+            pipeline_cache::cached_pipeline(&pipeline_cache::Request {
+                device,
+                layout: &pipeline_layout,
+                label,
                 shader,
-                "vs_main",
-                &vertex_buffers,
-                cutout_fragment_entry,
-                &cutout_targets,
+                vertex_entry: "vs_main",
+                vertex_buffers: &vertex_buffers,
+                fragment_entry: cutout_fragment_entry,
+                targets: &cutout_targets,
                 primitive,
-                Some(depth_stencil.clone()),
+                depth_stencil: Some(depth_stencil.clone()),
                 multisample,
-                &constants,
-                || {
-                    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                        label: Some(label),
-                        layout: Some(&pipeline_layout),
-                        vertex: wgpu::VertexState {
-                            module: shader,
-                            entry_point: Some("vs_main"),
-                            buffers: &vertex_buffers,
-                            compilation_options: Default::default(),
-                        },
-                        fragment: Some(wgpu::FragmentState {
-                            module: shader,
-                            entry_point: Some(cutout_fragment_entry),
-                            targets: &cutout_targets,
-                            compilation_options: wgpu::PipelineCompilationOptions {
-                                constants: &constants,
-                                ..Default::default()
-                            },
-                        }),
-                        primitive,
-                        depth_stencil: Some(depth_stencil.clone()),
-                        multisample,
-                        multiview_mask: None,
-                        cache: None,
-                    })
-                },
-            )
+                constants: &constants,
+            })
         };
         // The model-level reference is picked only by a cutout draw that names none
         // (`CutoutPipelines::select`).
@@ -938,43 +897,20 @@ pub fn build_with(
             cull_mode: cull.then_some(wgpu::Face::Back),
             ..Default::default()
         };
-        pipeline_cache::cached_pipeline(
+        pipeline_cache::cached_pipeline(&pipeline_cache::Request {
+            device,
+            layout: &pipeline_layout,
+            label,
             shader,
-            "vs_main",
-            &vertex_buffers,
-            blend_entry,
-            &targets,
+            vertex_entry: "vs_main",
+            vertex_buffers: &vertex_buffers,
+            fragment_entry: blend_entry,
+            targets: &targets,
             primitive,
-            Some(depth.clone()),
+            depth_stencil: Some(depth.clone()),
             multisample,
             constants,
-            || {
-                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(&pipeline_layout),
-                    vertex: wgpu::VertexState {
-                        module: shader,
-                        entry_point: Some("vs_main"),
-                        buffers: &vertex_buffers,
-                        compilation_options: Default::default(),
-                    },
-                    fragment: Some(wgpu::FragmentState {
-                        module: shader,
-                        entry_point: Some(blend_entry),
-                        targets: &targets,
-                        compilation_options: wgpu::PipelineCompilationOptions {
-                            constants,
-                            ..Default::default()
-                        },
-                    }),
-                    primitive,
-                    depth_stencil: Some(depth.clone()),
-                    multisample,
-                    multiview_mask: None,
-                    cache: None,
-                })
-            },
-        )
+        })
     };
     let make_pipeline_with = |label: &str,
                               blend: Option<wgpu::BlendState>,
@@ -1104,8 +1040,7 @@ pub fn build_with(
     // map: `wgpu::BlendState` is not `Hash`, the count is five on the widest
     // circuit measured, and first-seen order keeps a rebuild of the same file
     // byte-identical - the same reason `Model::anim_tracks` is ordered that way.
-    let mut authored_pipelines: Vec<((wgpu::BlendState, bool), [wgpu::RenderPipeline; 2])> =
-        Vec::new();
+    let mut authored_pipelines: Vec<((wgpu::BlendState, bool), [Pipeline; 2])> = Vec::new();
     // **Keyed on the depth write too**: a Wipeout HD blended draw whose
     // material state carries bit 2 writes depth (`DrawCall::writes_depth`).
     let depth_writing_blend = wgpu::DepthStencilState {
@@ -1460,6 +1395,8 @@ pub fn build_with(
     });
 
     Ok(Built {
+        uniform_layout: layout.clone(),
+        anim_layout: anim_layout.clone(),
         prepass,
         plain_draws: plain.map_or_else(Vec::new, |plain| plain.draws),
         anim_bind,

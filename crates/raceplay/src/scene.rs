@@ -650,6 +650,10 @@ impl Scene {
         } = billboards;
         oag_assets::load_trace::phase("scene: targets and shadow maps");
         let cache_scope = mesh_render::BuildCacheScope::open();
+        // The driver compiles each pipeline on the thread that asks, so the scene's pipelines
+        // compile on workers while the build goes on, and are waited for below
+        // (`docs/architecture/load-time.md`, "Fourteenth round").
+        cache_scope.compile_on_workers(mesh_render::BuildCacheScope::default_workers());
         cache_scope.lit_by(&light);
         cache_scope.defer_foliage(!scenery_sort.writes_foliage_depth());
         cache_scope.every_texture_lod_bias(disc_lod_bias);
@@ -1245,6 +1249,11 @@ impl Scene {
         let velocity = motion::velocity_texture(device, size, sample_count);
         let msaa_color = msaa_color_texture(device, format, size, sample_count);
         let attachment_views = Attachments::new(&depth, &velocity, msaa_color.as_ref());
+        oag_assets::load_trace::phase("scene: pipeline compiles");
+        let (on_workers, waited) = cache_scope.finish_compiles();
+        debug!(
+            "race scene pipelines: {on_workers} compiled on workers, {waited} read before they were done"
+        );
         let (shader_calls, shader_hits) = cache_scope.shader_counts();
         let (texture_calls, texture_hits) = cache_scope.texture_counts();
         let build_cache = cache_scope.pipeline_counts();

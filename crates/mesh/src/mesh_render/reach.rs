@@ -39,9 +39,9 @@ impl Twins {
     /// pair always hold a pipeline of the same layout and targets.
     pub(super) fn pair(
         self,
-        make: impl Fn(bool) -> wgpu::RenderPipeline,
-        fallback: impl FnOnce() -> wgpu::RenderPipeline,
-    ) -> [wgpu::RenderPipeline; 2] {
+        make: impl Fn(bool) -> super::Pipeline,
+        fallback: impl FnOnce() -> super::Pipeline,
+    ) -> [super::Pipeline; 2] {
         match self.0 {
             [true, true] => [make(false), make(true)],
             [true, false] => {
@@ -237,7 +237,7 @@ mod tests {
         built
     }
 
-    fn assert_all_distinct(what: &str, picked: &[&wgpu::RenderPipeline]) {
+    fn assert_all_distinct(what: &str, picked: &[&crate::mesh_render::Pipeline]) {
         for (at, one) in picked.iter().enumerate() {
             for (other_at, other) in picked.iter().enumerate().skip(at + 1) {
                 assert_ne!(
@@ -300,7 +300,7 @@ mod tests {
             .as_ref()
             .expect("a plain half of the list");
         let set = built.transparent_set();
-        let picked: Vec<&wgpu::RenderPipeline> = model
+        let picked: Vec<&crate::mesh_render::Pipeline> = model
             .transparent_draws
             .iter()
             .enumerate()
@@ -316,7 +316,7 @@ mod tests {
         assert_all_distinct("blended draws, plain and rest", &picked);
 
         let stamp = built.stamp_pipeline.as_ref().expect("a stamping model");
-        let stamps: Vec<&wgpu::RenderPipeline> = model
+        let stamps: Vec<&crate::mesh_render::Pipeline> = model
             .transparent_draws
             .iter()
             .filter(|draw| draw.range.start == 0)

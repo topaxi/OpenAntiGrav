@@ -30,7 +30,7 @@ impl Drawable {
         let Some(stamp) = &self.stamp_pipeline else {
             return;
         };
-        let mut current: Option<&wgpu::RenderPipeline> = None;
+        let mut current: Option<&oag_mesh::mesh_render::Pipeline> = None;
         let mut last_bound: Option<usize> = None;
         for index in (0..self.model.transparent_draws.len())
             .map(|at| order.map_or(at, |order| order[at] as usize))
