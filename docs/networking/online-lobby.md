@@ -423,7 +423,7 @@ Room settings (`RoomSettings`): title, track, class, mode, max players (2 to 8),
 weapons, barrel rolls, Pilot Assist allowed and the zone target (part 9). Weapons are Omega's
 `Weapons` row (`RB_WEAP`, default on), a choice in a Single Race alone ([ADR-0109](../architecture/adr/0109-a-network-single-race-takes-the-hosts-weapons-pick.md)),
 and are predicted simulation ([ADR-0071](../architecture/adr/0071-weapons-are-predicted-simulation-with-a-discrete-state-correction-trigger.md)).
-Omega's eliminations target is not carried (part 9).
+A score Eliminator's target travels too (part 9).
 
 A game client that dials the lobby (`--connect`) is refused by name ("this is the online
 lobby, not a race"); a lobby client that dials a race port gets the race host's own malformed
@@ -1000,7 +1000,7 @@ race to measure.
 | Barrel rolls (`MAN_2_BR`, "BARREL ROLL") | On, Off; no default authored | **Carried** as `RoomSettings.no_barrel_rolls`; a new room has rolls on |
 | Pilot assist allowed (`FE_PILOT_ASSIST_ALLOWED`) | On, Off; no default authored | **Carried** as `RoomSettings.pilot_assist`; a new room allows it (chosen: the list names On first) |
 | Zone target (`FE_ZONE_TARGET`, `NumberOfNitroLevels`) | 15 to 55 step 5, default 30 | **Carried** as `RoomSettings.zone_target`, Zone rooms only |
-| Eliminations (`IG_HUD_TARGET`, `NumberOfEliminations`) | 50 to 600 step 25, default 200 | **Omega's own value is not carried (checked, differs)**: its unit is not a kill count (Pulse's kill target is 5 to 10, `Options::eliminator_kill_target`); a PULSE Eliminator room carries the page's `KILLS` pick (`eliminator_kill_target`). A FURY room carries `RoomSettings.eliminator_score_target` (HD's own Racebox steps, 200 to 600 by 20) |
+| Eliminations (`IG_HUD_TARGET`, `NumberOfEliminations`) | 50 to 600 step 25, default 200 | **Omega's own value is not carried (checked, differs)**: its unit is not a kill count (Pulse's kill target is 5 to 10, `Options::eliminator_kill_target`); a PULSE Eliminator room carries the page's `KILLS` pick (`eliminator_kill_target`). A score Eliminator (HD, Omega, Pulse's FURY) carries `RoomSettings.eliminator_score_target`, a step of its own row |
 | Weapons (`RB_WEAP`) | On/Off, default On | **Carried** as `RoomSettings.weapons` (2026-10-19, ADR-0071); only a Single Race shows the row; every other mode keeps its own rule (ADR-0109). Label read from the title's own `RB_WEAP` where its disc has it (Omega, HD), else `OAG_ONLINE_WEAPONS` |
 | Weapon hints, Pure racing | On/Off | Not rows |
 | Availability (PUBLIC, INVITE ONLY) | 0, 1 | Not built (no invite-only, item 6) |
@@ -1077,7 +1077,7 @@ proven absent). A replay of a networked race would need the room's settings in i
 
 **Open.** The room screen's new rows are walked as stills, not clicked live on every title (the
 pointer is covered by the row tests); Omega's remaining sub-pages (kick, friends, invite-only) and
-the Eliminations target is carried only under Pulse's FURY rules (the `KILLS` pick under PULSE rules); LAN keeps the originals' race (rolls on, no assist,
+the Eliminations target is the page's `TARGET`, with no row on the room screen (the `KILLS` pick under PULSE rules); LAN keeps the originals' race (rolls on, no assist,
 Zone's own ending); a Zone room cannot be given a target above 55 or between the fives (the slider's
 own steps).
 
