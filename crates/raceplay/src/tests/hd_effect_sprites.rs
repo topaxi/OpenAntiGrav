@@ -349,6 +349,9 @@ fn hd_2048_and_omega_list_the_trail_hit_burst_for_the_far_bar_draw_and_hd_its_pl
             n::TRACK_BLAST_EFFECT,
             n::DAMAGE_MODERATE_EFFECT,
             n::DAMAGE_CRITICAL_EFFECT,
+            n::QUAKE_EFFECT,
+            n::MINE_EXPLO_EFFECT,
+            n::MISSILE_FLARE_EFFECT,
         ]
     );
     // The floor spark's and the contact spark's class-7 `bits` and the Plasma wind-up's `sparks`
