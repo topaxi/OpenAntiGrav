@@ -435,8 +435,8 @@ mod tests {
         let whole = cast_map(&triangles, &pictures, 1);
         assert_eq!(whole.len(), (SIZE.0 * SIZE.1 * 4) as usize);
         // Some texels are hit and some take the mean.
-        let first = &whole[..4];
-        assert!(whole.chunks_exact(4).any(|texel| texel != first));
+        let first = &whole.as_chunks::<4>().0[0];
+        assert!(whole.as_chunks::<4>().0.iter().any(|texel| texel != first));
         for bands in [3, MAX_BANDS, SIZE.1] {
             assert!(
                 cast_map(&triangles, &pictures, bands) == whole,
