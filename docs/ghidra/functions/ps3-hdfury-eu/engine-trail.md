@@ -1034,6 +1034,27 @@ modes 1-4 path (`brsl 0x3bb8` at `0x5884`), never in mode 5.
 goes to the farther depth and class 7 to the mean; a class-7 wire needs exactly
 that split.
 
+**Mode 6's cap is `size * aspect`, as mode 5's is (confidence 90).** In the
+per-particle body (`0x0ae8` onward):
+
+```text
+565c  stqr  $41,0x5b50        param block +0x44, the record's +0x4c8 (aspect)
+0bec  lqr   $97,0x5b50        mode 6 loads it
+0c94  lqd   $25,112($18)      particle +0x70, the size (mode 5's offset)
+0cb0  fm    $7,$25,$97        size * aspect, then splatted to $73
+0d08  fm    $102,$72,$73      cap = n * (size * aspect), n = d / |d| in $72
+0d14  fm    $92,$65,$64       perp = (n.y, -n.x) * size
+0d88  fs    $83,$100,$102     A' - cap
+0da4  fs    $90,$83,$92       A' - cap - perp
+```
+
+Two other executables agree. Pulse's PSP pool routine for class 7
+(`FUN_08918160`) scales the along vector by particle `+0x70` and then by
+`res+0x4c8`; Pure's `FUN_08874bc4` is `a = d * size * aspect`
+([particle-bars.md](../psp-pure-usa/particle-bars.md)). The RPCS3 ring of
+`WO_PLASMA_CHARGING`'s `sparks` (aspect 4, size about 0.15) has head caps 0.58
+to 0.63 long and 0.29 to 0.32 across.
+
 Why 85: HD's own code read statically, and a second binary on another ISA
 (Omega's CPU code) agrees. No live HD capture of a vertex buffer, so not higher.
 The texture a sprite-less emitter binds is `record+0xca4`'s render state, set at
