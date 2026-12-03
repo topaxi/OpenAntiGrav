@@ -258,8 +258,8 @@ against 0.62), long 0.48 to 0.74 (0.55x to 0.85x), long to short 1.04 to 1.1 (1.
 original). Within the tolerance of the sibling section in `ship-collision-fx.md`. The root emitter's
 own quads were not isolated (its sprite shares small dot textures with other effects in the ring); it is
 the same file, the same class and the same draw law (`engine-trail.md`, "The class-6 draw law"), so it
-is listed with the sheet. Ours, headless, `--give LeachBeam` and a fired shot: the only pixels that
-differ from the procedural build near the locked rival are a small electric ring. So
+is listed with the sheet. Ours, headless, `--give LeachBeam` and a fired shot, a build with these two list entries against one
+without them: 183 pixels differ, a small electric ring beside the locked rival. So
 `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` joins HD's `far_bars` and `sprites`
 (`the_leach_hit_spark_streaks_load_as_sprite_bars_where_the_title_lists_them`). 2048 and Omega:
 checked, differs (neither 2048's `Particles2048` nor either Omega directory authors
