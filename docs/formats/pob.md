@@ -1880,8 +1880,8 @@ Detonator wall-death tests (`crates/raceplay/src/tests/lineage_bars.rs`) assert 
   are not checkable live (no guest memory readout, and shadPS4's race frames are not trusted), so its
   evidence is the code and the field comparison.
 - **2048's own executable is unread** for the particle draw; its lists are HD's law applied by lineage
-  (confidence 70 for the spark, on the pair below; 55 for the collapse and the Rocket flare, which no
-  2048 frame has judged).
+  (confidence 65 for the spark, a match by eye against one boot, below; 55 for the collapse and the
+  Rocket flare, which no 2048 frame has judged).
 
 #### 2048 against the original, the contact spark
 
@@ -1893,13 +1893,23 @@ over about 6 frames (0.2 s). The HUD flashes the shield bar; the damage and no-d
 told apart. Seen on one boot, in two separate recordings of it (two further boots hung before a race,
 at 99 % load and on the publisher splash), so the count and the duration are single-boot figures.
 
+**Where the frames are.** `data/reference/2048-contact-spark/`: `0552.png` to `0556.png` are five
+consecutive frames of the original's recording, `ours-before-411/420.png` and
+`ours-after-411/420.png` ours, `ours.inputs` the input script and `compare.png` the 4x crops side by
+side. To retake the original: a private Vita3K profile
+([vita3k-capture.md](../reverse-engineering/vita3k-capture.md)), `vita3k-drive.py boot`, tap Single
+Player Campaign and the first node, set Pilot Assist Off in the pause menu's options (a Retry after
+that stalled at 56 %, so relaunch), then record `ffmpeg -f x11grab -framerate 30 -video_size 960x544`
+while holding `e` and alternating `a` and `d` every 1.3 s.
+
 **Ours.** The same event, headless, `--input-script` of `360 cross` then six pairs of `80 cross left`,
 `80 cross right`, `--screenshot` at ticks 411 and 420 (`--trace-out` of the same script puts the first
 contact at tick 406). Before the change the contact's streaks are fat white capsules (the procedural
 profile); after, they are thin, tapered, pale-yellow needles, as the original's are, in width and tint.
 Read by eye at 4x on both frames; no width was measured (the track's light strips pass any luminance
 threshold). **Not matched:** pose and place (two different contacts), and the count, ours showing two or
-three streaks in view where the original shows about a dozen. The count is the spawn's, not the draw's.
+three streaks in view where the original shows about a dozen. Why is unread: nothing here separates
+the number spawned from the number drawn or in view.
 
 ### The HD hit fire
 
