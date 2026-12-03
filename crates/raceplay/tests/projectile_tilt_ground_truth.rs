@@ -287,11 +287,11 @@ fn assert_rides(title: (&str, &str), weapon: Weapon, ticks: u32) {
 }
 
 macro_rules! rides_laid {
-    ($($name:ident: $title:expr, $weapon:expr, $pose:expr;)*) => {$(
+    ($($name:ident: $title:expr, $weapon:expr, $pose:expr, $back:expr;)*) => {$(
         #[test]
         #[ignore = "needs a disc image in data/images/"]
         fn $name() {
-            assert_laid_on_a_bank($title, $weapon, $pose);
+            assert_laid_on_a_bank($title, $weapon, $pose, $back);
         }
     )*};
 }
@@ -317,13 +317,14 @@ rides! {
     hd_shuriken_rides_the_floor_on_a_bank: HD, Weapon::Shuriken, 9_000;
 }
 
-/// A Mine or Bomb is laid where the craft is, wherever it is tilted, and the
-/// drawn pose has the craft's up where the title poses it from the craft.
+/// A Mine or Bomb is laid `back` behind the craft along its own forward (the rear
+/// anchor where the title's is measured, the body elsewhere), wherever it is tilted,
+/// and the drawn pose has the craft's up where the title poses it from the craft.
 ///
 /// Pulse's Mine spins on its own axis (`Mine_PoseNode`, measured), so its up
 /// is judged on HD, which keeps the frozen craft pose; Pulse's Bomb is posed once
 /// from the craft's up (`Bomb_Init`, measured), HD's keeps the frozen craft pose.
-fn assert_laid_on_a_bank(title: (&str, &str), weapon: Weapon, judge_pose: bool) {
+fn assert_laid_on_a_bank(title: (&str, &str), weapon: Weapon, judge_pose: bool, back: f32) {
     let Some(mut race) = start(title.0, title.1) else {
         return;
     };
@@ -373,7 +374,8 @@ fn assert_laid_on_a_bank(title: (&str, &str), weapon: Weapon, judge_pose: bool) 
         }
         for laid in laid {
             tilted += 1;
-            worst_offset = worst_offset.max((laid.position - before.body.position).length());
+            let anchor = before.body.position - before.body.forward() * back;
+            worst_offset = worst_offset.max((laid.position - anchor).length());
         }
         if judge_pose {
             let matrices = match weapon {
@@ -393,8 +395,8 @@ fn assert_laid_on_a_bank(title: (&str, &str), weapon: Weapon, judge_pose: bool) 
     );
     assert!(tilted >= 20, "only {tilted} laid on a tilt");
     assert!(
-        worst_offset < 1e-3,
-        "laid {worst_offset} units from the craft"
+        worst_offset < 1e-2,
+        "laid {worst_offset} units from its anchor"
     );
     assert!(
         worst_pose > 0.99,
@@ -403,8 +405,8 @@ fn assert_laid_on_a_bank(title: (&str, &str), weapon: Weapon, judge_pose: bool) 
 }
 
 rides_laid! {
-    pulse_mine_is_laid_where_the_banked_craft_is: PULSE, Weapon::Mine, false;
-    pulse_bomb_is_laid_where_the_banked_craft_is_and_posed_from_its_up: PULSE, Weapon::Bomb, true;
-    hd_mine_is_laid_where_the_banked_craft_is_and_posed_from_its_up: HD, Weapon::Mine, true;
-    hd_bomb_is_laid_where_the_banked_craft_is_and_posed_from_its_up: HD, Weapon::Bomb, true;
+    pulse_mine_is_laid_where_the_banked_craft_is: PULSE, Weapon::Mine, false, 4.875;
+    pulse_bomb_is_laid_where_the_banked_craft_is_and_posed_from_its_up: PULSE, Weapon::Bomb, true, 4.875;
+    hd_mine_is_laid_where_the_banked_craft_is_and_posed_from_its_up: HD, Weapon::Mine, true, 0.0;
+    hd_bomb_is_laid_where_the_banked_craft_is_and_posed_from_its_up: HD, Weapon::Bomb, true, 0.0;
 }

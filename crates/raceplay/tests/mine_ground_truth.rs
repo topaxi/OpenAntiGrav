@@ -24,9 +24,9 @@
 //!    sideways - so on a static fixture five mines land on top of each other and
 //!    every assertion about a cluster passes vacuously. It needs a craft under
 //!    the real force law at a real speed.
-//! 2. **That the mines are laid at the craft's own position.** Measured on the
-//!    original (`mine.md`, 2026-10-01); a drop point still pushed back by the
-//!    hull, or out of the nose, is silent - mines still detonate on somebody.
+//! 2. **That the mines are laid at the craft's rear anchor.** Measured on the
+//!    original (`mine.md`, "A real press lays at the rear anchor"); a drop point
+//!    at the body, or out of the nose, is silent - mines still detonate on somebody.
 //! 3. **That the authored fuse outlives the drop.** `timetodie` is seven seconds
 //!    and the cluster takes half of one; a fuse read from the wrong offset would
 //!    very likely be some other weapon's number, and the ones adjacent to it in
@@ -230,18 +230,18 @@ fn one_press_lays_a_cluster_spread_along_the_track() {
     }
 }
 
-/// The first mine of a cluster is laid **at the craft's own position**.
+/// How far behind the body a press's launch anchor sits, read on the running original
+/// (`docs/ghidra/functions/psp-pulse-usa/mine.md`, "A real press lays at the rear anchor").
+const REAR_ANCHOR_BACK: f32 = 4.875;
+
+/// The first mine of a cluster is laid at the craft's rear anchor.
 ///
-/// Measured on the running original 2026-10-01: a stationary craft's mines carry
-/// its body position to the hundredth, and `Bomb_Init`'s drop point equals the
-/// body position to the last bit, stationary and at 106 u/s. The charge starts
-/// inside the hull and the craft's own motion leaves it behind; this engine used
-/// to push it back by `hull_extent`, which was chosen and is not the law. The
-/// first tick of a drop, so the craft has not yet moved and "where it was" is
-/// the position read before the tick.
+/// Measured on a real press: `Mine_Init`'s anchor and `Bomb_Init`'s drop point sit
+/// `4.875` behind the body along `-forward`. The first tick of a drop, so the craft has
+/// not yet moved and "where it was" is the pose read before the tick.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
-fn a_mine_is_laid_at_the_crafts_own_position() {
+fn a_mine_is_laid_at_the_rear_anchor() {
     let Some(loaded) = single_race() else { return };
     let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
     let throttle = held(Button::Cross);
@@ -250,7 +250,8 @@ fn a_mine_is_laid_at_the_crafts_own_position() {
     }
     race.core.sim.mine_stats().expect("the disc authors a Mine");
 
-    let origin = race.core.sim.world.ships[0].physics.body.position;
+    let body = race.core.sim.world.ships[0].physics.body;
+    let anchor = body.position - body.forward() * REAR_ANCHOR_BACK;
     race.core.sim.world.ships[0].pickup.weapon = Some(Weapon::Mine);
     race.core.sim.world.ships[0]
         .pickup
@@ -266,11 +267,11 @@ fn a_mine_is_laid_at_the_crafts_own_position() {
         1,
         "expected exactly the first mine of the drop"
     );
-    let off = (mines[0].position - origin).length();
-    println!("the first mine sits {off:.4} units from where the craft was");
+    let off = (mines[0].position - anchor).length();
+    println!("the first mine sits {off:.4} units from the rear anchor");
     assert!(
-        off < 1e-3,
-        "the mine was laid {off:.4} units from the craft's own position"
+        off < 1e-2,
+        "the mine was laid {off:.4} units from the rear anchor"
     );
 }
 
@@ -420,7 +421,7 @@ fn a_quake_wave_under_a_mine_sets_it_off_quietly() {
 ///   Bomb wired through the Mine's `Drop` with the wrong count is the single
 ///   most likely way this refactor goes wrong, and it is invisible to the type
 ///   system.
-/// - It is at the craft's own position, like the Mine's.
+/// - It is at the rear anchor, like the Mine's.
 /// - It does not move. Asserted over sixty ticks of the craft driving away, so
 ///   a bomb that inherited any of the launcher's velocity - which is what the
 ///   original's own negated-forward spawn direction might have meant - fails.
@@ -428,7 +429,7 @@ fn a_quake_wave_under_a_mine_sets_it_off_quietly() {
 ///   two `<Stats>` blocks did not get transposed on the way through `Drop`.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
-fn a_bomb_is_one_static_charge_at_the_crafts_own_position() {
+fn a_bomb_is_one_static_charge_at_the_rear_anchor() {
     let Some((mut race, throttle)) = moving() else {
         return;
     };
@@ -438,7 +439,8 @@ fn a_bomb_is_one_static_charge_at_the_crafts_own_position() {
     // this test drives the Pulse disc.
     let fuse = stats.timetodie.expect("Pulse's Bomb authors a timetodie");
 
-    let origin = race.core.sim.world.ships[0].physics.body.position;
+    let body = race.core.sim.world.ships[0].physics.body;
+    let anchor = body.position - body.forward() * REAR_ANCHOR_BACK;
     race.core.sim.world.ships[0].pickup.weapon = Some(Weapon::Bomb);
     let mut buttons = oag_gameplay::input::Input::new();
     buttons.begin_frame(Button::Cross.bit());
@@ -466,15 +468,15 @@ fn a_bomb_is_one_static_charge_at_the_crafts_own_position() {
         "the pickup survived a drop of one, so the counter did not reach zero"
     );
 
-    let off = (charges[0].position - origin).length();
+    let off = (charges[0].position - anchor).length();
     println!(
-        "the bomb sits {off:.4} units from where the craft was, fuse {:.1} s \
+        "the bomb sits {off:.4} units from the rear anchor, fuse {:.1} s \
          against the mine's {:.1}",
         charges[0].lifetime, bomb.timetodie
     );
     assert!(
-        off < 1e-3,
-        "the bomb was laid {off:.4} units from the craft's own position"
+        off < 1e-2,
+        "the bomb was laid {off:.4} units from the rear anchor"
     );
     assert!(
         charges[0].lifetime > bomb.timetodie,

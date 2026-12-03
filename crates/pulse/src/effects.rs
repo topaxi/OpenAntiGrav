@@ -129,8 +129,12 @@ pub const LOOKS: &Looks = &Looks {
         on: Platforms::Any,
         origin: Origin::Measured,
     },
-    // Pulse lays at the body itself (measured 2026-10-01), so the rear anchor does not apply.
-    laid_from_rear: Rule::UNREAD,
+    // A press points the record's launch anchor at `+0xa0` for the Mine and the Bomb
+    // (`docs/ghidra/functions/psp-pulse-usa/mine.md`, "A real press lays at the rear anchor").
+    laid_from_rear: Rule {
+        on: Platforms::Any,
+        origin: Origin::Measured,
+    },
     laid_pose_scaled: Rule {
         on: Platforms::Any,
         origin: Origin::Measured,

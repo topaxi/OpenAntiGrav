@@ -92,6 +92,8 @@ MISSILE_FIRE = 0x088685CC
 ROCKET_PROBE_RESULT = 0x0885D40C
 CYCLES_PER_FRAME = 222_000_000 / 59.940059940059946
 MINE_POSE_NODE = 0x08859CE4
+# `Mine_Init` (entity in `a0`, the anchor matrix it copies in `a1`): where a Mine is laid.
+MINE_INIT = 0x08859AC8
 BOMB_NODE = 0x08863390
 # `g_ingame` (a pointer): its `+0x40` is the one animation clock every `Anim Transform`
 # and texture transform reads (`anim-transform.md`).
@@ -141,6 +143,7 @@ PROBES = {
     "missile_fire": MISSILE_FIRE,
     "sweep": ROCKET_PROBE_RESULT,
     "mine": MINE_POSE_NODE,
+    "mine_init": MINE_INIT,
     "bomb": BOMB_INIT,
     "shield": SHIELD_UPDATE,
     "meshtex": MESH_TEXTURE_UPDATE,
@@ -350,6 +353,10 @@ def _probe_loop(dbg, kind, address, frames, start, out, detonate=None, condition
             entry["craft_10"] = list(struct.unpack("<3f", dbg.read(craft + 0x10, 12)))
             matrix = dbg.read_u32(craft + 4)
             entry["pose"] = list(struct.unpack("<16f", dbg.read(matrix, 64)))
+        elif kind == "mine_init":
+            entry["anchor"] = list(struct.unpack("<16f", dbg.read(regs["a1"], 64)))
+            if PROBE_BODY:
+                entry["body"] = list(struct.unpack("<16f", dbg.read(PROBE_BODY, 64)))
         elif kind == "sweep":
             entry["v0"] = regs["v0"]
             entry["s"] = [regs["s%d" % i] for i in range(8)]

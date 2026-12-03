@@ -64,8 +64,9 @@ a scratch directory, not kept) show the original draws the same thing; ours was 
   both equal the anchor matrix at `holder+0xa0` (`*(ship+0xd0)`), not the body matrix at `ship+0x40`: body
   `38.64, 37.47, -96.69`, anchor and first mine `43.52, 37.45, -96.70` on Vineta K; body `-203.14, 23.82, -84.73`,
   anchor `-198.28, 23.76, -84.42` on the second circuit. That is `4.875` (`6.5` hull units at the `0.75` craft
-  scale) behind the body along `-forward`, level. Pulse's anchor is the body itself (`mine.md`, 2026-10-01),
-  so this is Pure's own. Wired as `Looks::laid_from_rear` (`Measured`, Pure), offset
+  scale) behind the body along `-forward`, level. Pulse's press does the same
+  ([mine.md](../psp-pulse-usa/mine.md#a-real-press-lays-at-the-rear-anchor); an earlier reading that
+  it lays at the body came off a hand-set fire bit). Wired as `Looks::laid_from_rear` (`Measured`), offset
   `REAR_ANCHOR_BACK = 4.875` in `oag_raceplay`. **Only Feisar was measured**; other teams' hulls are assumed
   alike, chosen, not measured. Both callers of `Mine_Init` (`0x088516c8`, `0x088518e4`) pass `*param_3`, the
   anchor, so the Mine and Bomb share it. `Bomb_Init`'s floor probe only stores the normal at `+0x70`; it does

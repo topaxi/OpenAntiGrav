@@ -945,7 +945,7 @@ pub struct Looks {
     /// `0x08858018`).
     pub laid_pose_scaled: Rule,
     /// A Mine or Bomb laid at the craft's rear anchor, a fixed distance
-    /// units behind the body (`oag_raceplay`'s `REAR_ANCHOR_BACK`), rather than at the body itself as Pulse lays it.
+    /// behind the body (`oag_raceplay`'s `REAR_ANCHOR_BACK`), rather than at the body itself.
     pub laid_from_rear: Rule,
     /// The draws measured live on the PSP only: the hull's GE lights, the
     /// bloom's glow mask, the quake, weather and track stats.

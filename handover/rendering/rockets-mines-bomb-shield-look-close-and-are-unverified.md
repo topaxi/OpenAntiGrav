@@ -50,14 +50,16 @@ checks these first rather than rediscovering them:
 ## Open
 
 **A hand-set fire bit is not a press (2026-12-03).** `psp-weapon-pair.py` without `--press` skips
-`Weapon_RequestFire`'s stores of the launch anchor (`record+4`; `+0xa0` for Mine and Bomb) and of
-the vector at `record+0x10`
-([missile.md](../../docs/ghidra/functions/psp-pulse-usa/missile.md#a-real-press-the-launch-and-the-first-wall)).
-It moved the Missile (body instead of 4.87 ahead, 202.7 km/h instead of 586.85), so the Mine and
-Bomb pairs below, and `oag_raceplay`'s "Pulse's anchor is the body itself" for where they are
-laid, want one re-fire with `--press` (30 to 45 minutes) before they are trusted. Also open: our
-Missile's first update leaves unscaled (the original's at `0.75`), and the bounce frame of HD,
-2048, Omega and of the Shuriken is unread.
+`Weapon_RequestFire`'s stores of the launch anchor and of the vector at `record+0x10`
+([missile.md](../../docs/ghidra/functions/psp-pulse-usa/missile.md#a-real-press-the-launch-and-the-first-wall),
+[mine.md](../../docs/ghidra/functions/psp-pulse-usa/mine.md#a-real-press-lays-at-the-rear-anchor)).
+Pulse's Mine and Bomb are now laid at the rear anchor. Open: the Mine and Bomb picture pairs below
+were taken by hand-set bit, with the charges at the body, and want re-taking with `--press`
+(30 to 45 minutes); HD, 2048 and Omega still lay at the body on the withdrawn reading (inherit the
+anchor per lineage, one `Rule` per title, then their ground truth); Rocket, Plasma, Quake,
+LeachBeam, Shuriken and Shield pairs fired the same way are unchecked. Also open: our Missile's
+first update leaves unscaled (the original's at `0.75`), and the bounce frame of HD, 2048, Omega
+and of the Shuriken is unread.
 
 **2026-10-01 pass (Pulse PSP only), matched state.** Method, numbers and
 evidence are in `rocket-visuals.md`, `mine.md` and `shield-pickup.md` (each has a
