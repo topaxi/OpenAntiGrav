@@ -268,8 +268,10 @@ checked, differs (neither 2048's `Particles2048` nor either Omega directory auth
 **The Cannon's craft hit (`WO_SHIP_SPARK_DAMAGE_WEAPON`) is not decided.** The same tool with state 8,
 held 8 units behind, binds the same six textures as a control that never fires (button `l2`), and both
 are full of a continuous contact spark (the textures the floor film binds for the no-damage spark).
-Nothing confirmed that a round landed: no slot word, round or rival shield was read. A pair needs a hit
-read off the rival's shield and a geometry with no contact spark. It stays procedural.
+Nothing confirmed that a round landed there. A second film 20 units back (triangle held 150 frames,
+`rival_shield` now in each record) bound no contact spark but left the rival's shield at 135 throughout,
+and it bound the absorb's textures, so state 8 landed nothing in that run. A pair needs a hit read off
+the rival's shield. It stays procedural.
 
 ## 2026-11-15: the damage smoke re-read, and a film of a hit
 
