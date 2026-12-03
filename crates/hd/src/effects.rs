@@ -164,6 +164,10 @@ pub const EFFECTS: &Effects = &{
     // `docs/ghidra/functions/ps3-hdfury-eu/particle-render.md`, "The per-particle size
     // multiplier".
     effects.size_ramps = Some(Origin::Measured);
+    // `Psys_BakeChannels` (`0x0028e958`) and `Psys_UpdateParticles` (`0x0028cc10`),
+    // `0x0028cfc8`-`0x0028d010` and `0x0028d1c0`-`0x0028d1e8`;
+    // `docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`.
+    effects.stepped_size = Some(Origin::Measured);
     // `DetonatorMine_Explode` (`0x00138e58`), `0x00139028`-`0x00139194`;
     // `docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "The blast's colour".
     effects.mine_blast_recolour = Some(Origin::Measured);
@@ -204,7 +208,9 @@ const TURBULENCE: &[&str] = &[engine_effects::DETONATOR_EMP_EFFECT];
 /// the original"). And three weapon effects whose class-6 emitters the original draws as
 /// stretched sprite quads: the Quake's wave, the Mine's blast and the Missile head's launch
 /// sparks (`docs/rendering/particle-fill.md`, "The weapon effects' streaks against the
-/// original").
+/// original"). And the Missile's bounce and the LeachBeam's absorb, whose quads keep the original's
+/// size late in life once the size block is stepped as HD's update steps it
+/// (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`, "The pairs").
 const FAR_BARS: &[&str] = &[
     engine_effects::COLLISION_SPARK_EFFECT,
     engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
@@ -227,6 +233,8 @@ const FAR_BARS: &[&str] = &[
     engine_effects::QUAKE_EFFECT,
     engine_effects::MINE_EXPLO_EFFECT,
     engine_effects::MISSILE_FLARE_EFFECT,
+    engine_effects::MISSILE_BOUNCE_EFFECT,
+    engine_effects::LEACHBEAM_ABSORB_EFFECT,
 ];
 
 /// The effects whose class-7 particles draw as the capped bar: the collision spark's `bits`, which
@@ -283,7 +291,8 @@ const TEMPLATES: &[&str] = &[
 /// paired"). The Detonator Mine and Bomb
 /// explosions' sheets were seen walking in the original (`particle-render.md`, "The atlas
 /// frame"), their picture not paired. And the streaks of the Quake, the Mine blast and the
-/// Missile head (`particle-fill.md`, "The weapon effects' streaks against the original"). **Every other entry is unpaired**: it draws the sprite
+/// Missile head (`particle-fill.md`, "The weapon effects' streaks against the original"), and the
+/// LeachBeam's absorb (`particle-channels.md`, "The pairs"). **Every other entry is unpaired**: it draws the sprite
 /// its own emitter names, and no capture of the original has judged the result.
 const SPRITES: &[&str] = &[
     engine_effects::DETONATOR_CANNON_SPARKS_EFFECT,
@@ -317,6 +326,7 @@ const SPRITES: &[&str] = &[
     engine_effects::REPULSER_BLAST_EFFECT,
     engine_effects::ABSORB_EFFECT,
     engine_effects::LEACHBEAM_HIT_SPARK_EFFECT,
+    engine_effects::LEACHBEAM_ABSORB_EFFECT,
     engine_effects::COLLISION_SPARK_EFFECT,
     engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
     engine_effects::DEATH_PLUME_EFFECT,

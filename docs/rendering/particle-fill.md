@@ -1603,12 +1603,20 @@ ticks); colour is the vertex colour.
   `hd-detonator-talons-mines-ahead` render to identical pixels with the three effects listed and
   unlisted, so no compare-page score moves.
 
+- **The Missile bounce and the LeachBeam absorb** were held back by their size: ours shrank to
+  0.32x to 0.44x (bounce) and 0.53x (absorb, late) of the original's quads. The cause was not the
+  bar but how HD moves a size over life: it steps one baked segment per update instead of reading
+  the keys at the age ([particle-channels.md](../ghidra/functions/ps3-hdfury-eu/particle-channels.md),
+  confidence 90). With that law, which ours plays for every HD effect, the bounce is 0.75x to
+  1.0x and the absorb 0.98x to 1.2x of the original's films at every aligned frame (the tables
+  are on that page, "The pairs"), and both draw as HD's bar. The Rocket track blast's
+  `FIRESPIKES` came out the original's 6.72 wide (ours drew 14.0); `rocket-wall-0333`'s
+  eight-seed RMSE rises 0.0950 to 0.0960, recorded there.
+
 ### Not wired, with the reason
 
 | Effect | Outcome | Evidence |
 | --- | --- | --- |
-| `WO_MISSILE_BOUNCE` | paired, **fails the size test** | two wall films: the burst's quads are 2.9 to 3.1 long at its first frame (ours 2.4, 0.8x), 1.9 to 2.3 at about tick 8 (ours 0.74) and 1.3 at about tick 16 (ours 0.49, 0.37x). Our size channel drops to 0.13 of its peak at 12 % of life; the original's quads do not |
-| `WO_LEACHBEAM_ABSORB` | paired, **fails the late frames** | two drain films, green quads at the shooter: 0.73x to 0.89x on the first frames of a burst, 0.25x to 0.45x after about tick 10. The same slower shrink as the bounce |
 | `WO_MINE_EXPLO_DETONATOR` | paired, **the picture is worse** | quads agree (`streaks_fat` 20 to 24 long against 18, purple; `sparks` 2.2 to 2.5 x 0.75 against 1.7 x 0.6), and the EMP film shows the dashed `Trail_Ribbon` trails ours draws. But on `hd-detonator-talons-cannon-volley`, whose original frame has no trail, the listing raises the eight-seed RMSE from 0.1500 to 0.1540 (paired standard error 0.0013) |
 | `WO_BOMB_EXPLO_DETONATOR` | unpaired: no screenshot pair, and the same trail emitter | `streaks_fat` white, 88 to 97 long in the EMP film |
 | `WO_MINE_EXPLO_DETONATOR_DEAD` | unpaired | no quad of any film can be told from the live mine's |
