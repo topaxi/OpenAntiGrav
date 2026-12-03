@@ -160,7 +160,8 @@ def run(session, gdb, mem, args, out):
         dump_textures(read, out, stem, index)
         pose = place.read_pose(gdb, body)
         shots[stem] = {"age_since_press_s": age, "race_clock_s": mem.f32(ship + film.LAP_CLOCK),
-                       "player": pose, "craft": film.craft_poses(gdb), "quads_draws": quads}
+                       "player": pose, "craft": film.craft_poses(gdb), "quads_draws": quads,
+                       "rival_shield": mem.f32(rival_ship + film.SHIELD) if rival_ship else None}
         (out / "shots.json").write_text(json.dumps(shots, indent=1) + "\n")
         print("%s: age %.3f, %d QUADS draw(s), %d texture(s)" % (stem, age, quads, len(index)), flush=True)
 
