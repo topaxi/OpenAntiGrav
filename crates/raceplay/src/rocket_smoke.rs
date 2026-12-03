@@ -167,6 +167,7 @@ impl RaceView {
     pub(crate) fn advance_rocket_smoke(&mut self, core: &SimRace) {
         let dt = core.sim.dt;
         let smoke = &mut self.rocket_smoke;
+        let scene_lights = &self.scene_lights;
         for (slot, projectile) in core.sim.world.projectiles.slots.iter().enumerate() {
             if projectile.kind != Some(oag_tables::weapons::Weapon::Rocket) {
                 smoke.owners[slot] = None;
@@ -192,8 +193,11 @@ impl RaceView {
                 continue;
             };
             let (right, up) = rocket_rows(forward, projectile.surface);
+            let rgb = scene_lights.as_ref().map_or(UNLIT_RGB, |lights| {
+                crate::stage::hooks::scene_light_rgb(lights, projectile.position)
+            });
             if let Some(trail) = smoke.trails[index].as_mut() {
-                trail.push(projectile.position, right, up, UNLIT_RGB, &mut smoke.rng);
+                trail.push(projectile.position, right, up, rgb, &mut smoke.rng);
             }
         }
         for trail in &mut smoke.trails {
