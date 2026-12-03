@@ -166,3 +166,6 @@ impl Effect {
         (0..emitters.len()).filter(|&i| !is_child[i]).collect()
     }
 }
+
+#[cfg(test)]
+mod tests;
