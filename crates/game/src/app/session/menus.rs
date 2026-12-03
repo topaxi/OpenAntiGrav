@@ -821,22 +821,21 @@ impl Session {
         // The TARGET row's pick, for an Eliminator only. A stored value this disc's slider does
         // not step through (a hand edit, a pick from another source) races the minimum, as the
         // row shows.
-        race_options.eliminator_score_target = self
-            .settings
-            .race
-            .eliminator_score_target(race_options.mode)
-            .filter(|target| {
-                self.shell.as_ref().is_some_and(|shell| {
-                    crate::rules_row::score_targets(
-                        shell.title,
-                        race_options.mode,
-                        race_options.eliminator_rules,
-                        &shell.score_targets,
-                    )
-                    .iter()
-                    .any(|choice| choice.value == target.to_string())
-                })
-            });
+        let network = self.lan_hosting_settings() || self.online_creating();
+        let mode = race_options.mode;
+        race_options.eliminator_score_target = self.shell.as_ref().and_then(|shell| {
+            let offered = crate::rules_row::score_targets(
+                shell.title,
+                mode,
+                race_options.eliminator_rules,
+                &shell.score_targets,
+            );
+            crate::rules_row::score_pick(
+                &offered,
+                self.settings.race.eliminator_score_target(mode),
+                network && mode == oag_race::Mode::Eliminator,
+            )
+        });
         let chosen = self.shell.as_ref().and_then(|shell| {
             shell
                 .track(race_options.mode, &self.settings.race.track)

@@ -143,7 +143,9 @@ fn a_fury_race_message_reaches_the_clients_options_with_its_target() {
         eliminator_rules: RuleSet::Native,
         ..picked.clone()
     };
+    // HD's and Omega's own score target travels with no rule set named.
     let want = crate::race::EliminatorPicks {
+        score_target: 520,
         kill_target: 15,
         ..Default::default()
     };

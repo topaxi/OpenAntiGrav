@@ -76,8 +76,9 @@ pub fn options(params: &RaceParams, source: &str) -> Result<Options> {
         weapons_override: Some(params.weapons),
         laps_override: lap_count(mode, params.laps),
         eliminator_rules: if fury { RuleSet::Fury } else { RuleSet::Native },
-        // `score_law` takes only a step the rule set offers in a network race.
-        eliminator_score_target: (fury && params.eliminator_score_target > 0)
+        // `score_law` takes only a step the rules offer in a network race.
+        eliminator_score_target: (mode == oag_race::Mode::Eliminator
+            && params.eliminator_score_target > 0)
             .then_some(u32::from(params.eliminator_score_target)),
         eliminator_kill_target: (mode == oag_race::Mode::Eliminator
             && !fury
@@ -114,28 +115,28 @@ pub struct EliminatorPicks {
 }
 
 /// The picks `options` holds, the inverse of [`options`]: nothing outside an Eliminator, the
-/// score target under FURY, the kill target under the title's own rules.
+/// score target under any rules, the kill target under the title's own.
 #[must_use]
 pub fn eliminator_picks(options: &Options) -> EliminatorPicks {
     if options.mode != oag_race::Mode::Eliminator {
         return EliminatorPicks::default();
     }
-    if options.eliminator_rules == RuleSet::Fury {
-        return EliminatorPicks {
-            rules: options.eliminator_rules.name().to_string(),
-            score_target: options
-                .eliminator_score_target
-                .and_then(|target| u16::try_from(target).ok())
-                .unwrap_or(0),
-            kill_target: 0,
-        };
-    }
+    let fury = options.eliminator_rules == RuleSet::Fury;
     EliminatorPicks {
+        rules: if fury {
+            options.eliminator_rules.name().to_string()
+        } else {
+            String::new()
+        },
+        score_target: options
+            .eliminator_score_target
+            .and_then(|target| u16::try_from(target).ok())
+            .unwrap_or(0),
         kill_target: options
             .eliminator_kill_target
+            .filter(|_| !fury)
             .and_then(|target| u8::try_from(target).ok())
             .unwrap_or(0),
-        ..EliminatorPicks::default()
     }
 }
 

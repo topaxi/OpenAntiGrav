@@ -83,6 +83,20 @@ pub fn score_targets(
         .collect()
 }
 
+/// The score target a network race carries for `stored`: the pick where the `TARGET` row offers
+/// it, else on a network race the row's first step, so that a room says the target an untouched
+/// row races on. A local race with no pick resolves its own.
+#[must_use]
+pub fn score_pick(offered: &[Choice], stored: Option<u32>, network: bool) -> Option<u32> {
+    let offers = |target: &u32| offered.iter().any(|c| c.value == target.to_string());
+    stored.filter(offers).or_else(|| {
+        offered
+            .first()
+            .filter(|_| network)
+            .and_then(|choice| choice.value.parse().ok())
+    })
+}
+
 /// The rule set a race in `mode` on `title` really plays when `rules` is picked: FURY only where
 /// the title offers it, so a pick left in the profile by another title does not travel.
 #[must_use]
@@ -101,6 +115,16 @@ fn fury_in_play(title: &oag_title::Title, mode: oag_race::Mode, rules: RuleSet) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_network_race_says_the_target_an_untouched_row_races_on() {
+        let row: Vec<_> = ["200", "220"].map(Choice::plain).to_vec();
+        assert_eq!(score_pick(&row, None, true), Some(200));
+        assert_eq!(score_pick(&row, Some(999), true), Some(200));
+        assert_eq!(score_pick(&row, Some(220), true), Some(220));
+        assert_eq!(score_pick(&row, None, false), None);
+        assert_eq!(score_pick(&[], None, true), None, "no row, no target");
+    }
 
     #[test]
     fn a_kills_pick_counts_only_where_the_row_offers_it() {
