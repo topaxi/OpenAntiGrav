@@ -47,7 +47,9 @@ impl Menu {
             }
             let was = self.cursor[index];
             for row in back {
-                let at = row.at.min(page.entries.len());
+                // `at` counts the parked rows above it too; those still waiting take no place.
+                let above = page.parked.iter().filter(|other| other.at < row.at).count();
+                let at = (row.at - above).min(page.entries.len());
                 page.entries.insert(at, row.entry);
                 page.subtitles.insert(at, row.subtitle);
                 page.meta.insert(at, row.meta);

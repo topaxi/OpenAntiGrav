@@ -71,6 +71,39 @@ fn a_row_returns_to_the_place_it_left() {
     assert_eq!(menu.page().entries, shown.page().entries);
 }
 
+/// A row returns above the rows after it even while another row above it is still away: RACE's
+/// TARGET comes back under FURY with KILLS gone, and used to land past BACK.
+#[test]
+fn a_row_returns_to_its_place_while_a_row_above_it_stays_away() {
+    let mut menu = Menu::new(built_in());
+    assert!(menu.open("race"));
+    let full: Vec<_> = menu.page().entries.clone();
+    let setting_at = |setting: &str| {
+        full.iter()
+            .position(|entry| entry.setting() == Some(setting))
+            .expect("the row")
+    };
+    assert!(setting_at("race.kill_target") < setting_at("race.score_target"));
+
+    menu.supply(ValueSource::KillTargets, &two());
+    menu.supply(ValueSource::ScoreTargets, &[]);
+    menu.supply(ValueSource::KillTargets, &[]);
+    menu.supply(ValueSource::ScoreTargets, &two());
+
+    let want: Vec<_> = full
+        .iter()
+        .filter(|entry| entry.setting() != Some("race.kill_target"))
+        .map(|entry| entry.setting().map(str::to_string))
+        .collect();
+    let got: Vec<_> = menu
+        .page()
+        .entries
+        .iter()
+        .map(|entry| entry.setting().map(str::to_string))
+        .collect();
+    assert_eq!(got, want);
+}
+
 fn index_of_on(menu: &mut Menu, page: &str, setting: &str) -> usize {
     assert!(menu.open(page));
     index_of(menu, setting).expect("the row is shown")
