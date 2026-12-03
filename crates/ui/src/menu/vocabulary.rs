@@ -464,7 +464,11 @@ impl ValueSource {
     pub fn hidden_unless_chooseable(self) -> bool {
         matches!(
             self,
-            Self::MusicSources | Self::RaceVariant | Self::EliminatorRules
+            Self::MusicSources
+                | Self::RaceVariant
+                | Self::EliminatorRules
+                | Self::KillTargets
+                | Self::ScoreTargets
         )
     }
 

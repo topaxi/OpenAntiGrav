@@ -11,13 +11,18 @@ fn the_rules_row_sets_the_eliminator_rule_set_on_pulse() {
     let Some(image) = pulse() else {
         return;
     };
-    for (rules, want_rules, want_target) in [("fury", Some("fury"), 200), ("native", None, 5)] {
+    // FURY's own TARGET row (HD's 200 to 600 by 20) reaches the race too: 400 picked, 400 raced.
+    for (rules, pick, want_rules, want_target) in [
+        ("fury", "set race.score_target=400; ", Some("fury"), 400),
+        ("fury", "", Some("fury"), 200),
+        ("native", "", None, 5),
+    ] {
         let run = drive(
             &image,
-            &format!("pulse-rules-{rules}"),
+            &format!("pulse-rules-{rules}-{want_target}"),
             &format!(
                 "boot; select racebox; press cross; until page=race; \
-                 set race.mode=eliminator; set race.eliminator_rules={rules}; \
+                 set race.mode=eliminator; set race.eliminator_rules={rules}; {pick}\
                  select launch_race; press cross; \
                  until screen=picker; press cross; \
                  until screen.id=ship-select; press cross; \

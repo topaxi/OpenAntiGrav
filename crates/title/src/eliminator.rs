@@ -65,6 +65,31 @@ pub enum ScoreTarget {
     Slider(&'static str),
     /// The executable's own default, for a title with no such slider.
     Fixed(u32),
+    /// A title with no slider of its own that plays another title's: the steps it offers, `min`
+    /// to `max` by `step`, and a race with no pick starts on `min`. Pulse's FURY rule set carries
+    /// HD's Racebox slider (`minSlide` 200, `maxSlide` 600, `incSlide` 20, read off HD's
+    /// `racebox_definition.xml` by `selection_screens_ground_truth`).
+    Range {
+        /// The first step, and what an untouched row races on.
+        min: u32,
+        /// The last step.
+        max: u32,
+        /// What one press moves it by.
+        step: u32,
+    },
+}
+
+impl ScoreTarget {
+    /// The steps a [`Self::Range`] offers, empty for the other sources.
+    #[must_use]
+    pub fn steps(self) -> Vec<u32> {
+        match self {
+            Self::Range { min, max, step } => {
+                (min..=max.max(min)).step_by(step.max(1) as usize).collect()
+            }
+            Self::Slider(_) | Self::Fixed(_) => Vec::new(),
+        }
+    }
 }
 
 /// How a score Eliminator's opponents spend the weapons they hold, so a race reaches its target at
@@ -108,6 +133,18 @@ pub struct FuryRules {
     /// the asset layers answer (this project's fallback when no disc holds it). `None`: the
     /// title's HUD is drawn as it is.
     pub field_strip: Option<&'static str>,
+}
+
+impl FuryRules {
+    /// The steps the Racebox's `TARGET` row offers under these rules, empty where the rule set
+    /// has no [`ScoreTarget::Range`].
+    #[must_use]
+    pub fn score_target_steps(&self) -> Vec<u32> {
+        match self.rule {
+            EliminatorRule::Score(rule) => rule.target.steps(),
+            EliminatorRule::Kills => Vec::new(),
+        }
+    }
 }
 
 /// Which of a title's Eliminator rule sets a race plays.

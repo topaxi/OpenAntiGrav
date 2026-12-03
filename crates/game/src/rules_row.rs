@@ -24,6 +24,51 @@ pub fn choices(title: &oag_title::Title, mode: oag_race::Mode) -> Vec<Choice> {
     ]
 }
 
+/// The `KILLS` row's values for a race in `mode` under `rules`: `disc`'s list, or none while FURY
+/// is picked in an Eliminator (the row is then left out: that Eliminator ends on a score).
+#[must_use]
+pub fn kill_targets(
+    title: &oag_title::Title,
+    mode: oag_race::Mode,
+    rules: RuleSet,
+    disc: &[Choice],
+) -> Vec<Choice> {
+    if fury_in_play(title, mode, rules) {
+        Vec::new()
+    } else {
+        disc.to_vec()
+    }
+}
+
+/// The `TARGET` row's values: `disc`'s slider steps where the title's own Eliminator is a score
+/// (HD, Omega), and, on a title that plays FURY (Pulse), HD's steps while FURY is picked in an
+/// Eliminator and none otherwise (the row is then left out).
+#[must_use]
+pub fn score_targets(
+    title: &oag_title::Title,
+    mode: oag_race::Mode,
+    rules: RuleSet,
+    disc: &[Choice],
+) -> Vec<Choice> {
+    if !disc.is_empty() {
+        return disc.to_vec();
+    }
+    if !fury_in_play(title, mode, rules) {
+        return Vec::new();
+    }
+    title
+        .eliminator_fury
+        .map(|fury| fury.value.score_target_steps())
+        .unwrap_or_default()
+        .iter()
+        .map(|step| Choice::plain(step.to_string()))
+        .collect()
+}
+
+fn fury_in_play(title: &oag_title::Title, mode: oag_race::Mode, rules: RuleSet) -> bool {
+    mode == oag_race::Mode::Eliminator && rules == RuleSet::Fury && title.eliminator_fury.is_some()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
