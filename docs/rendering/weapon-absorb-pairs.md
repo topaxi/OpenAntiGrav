@@ -769,6 +769,7 @@ Talon's Junction, `rpcs3-hd-particle-ring.py --state 1 --button circle --press-f
 position (`--pose --pose-hold`, ours' own chase camera, which sits closer, so no screen box was scored),
 the build before draws sharp white cores at the wingtips and the build after purple electric wisps off
 the sheet, as the original's soft electric cloud does. `WO_WEAPON_ABSORB` joins HD's `far_bars`
-(`the_absorb_burst_streak_loads_as_the_sheet_bar_where_the_title_lists_it`). **2048 and Omega: checked,
-applies, not wired** (their absorb burst is HD's lineage; no frame of theirs). Pure draws its own pool
-bar (above); Pulse runs the PSP law.
+(`the_absorb_burst_streak_loads_as_the_sheet_bar_where_the_title_lists_it`). **2048 and Omega's
+`particles2048`: checked, differs** (their `WO_WEAPON_ABSORB` holds no class 6 or 7 emitter). **Omega's
+HD-layout `particles` directory: checked, applies, not wired** (one class-6 emitter, no frame of theirs).
+Pure draws its own pool bar (above); Pulse runs the PSP law.

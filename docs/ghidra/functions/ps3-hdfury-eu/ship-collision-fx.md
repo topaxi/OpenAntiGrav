@@ -731,8 +731,9 @@ yellow-orange streaks.
 So `COLLISION_SPARK_NODAMAGE` joins HD's `far_bars`, `capped_bars` and `sprites`
 (`the_no_damage_spark_streaks_load_as_sprite_bars_where_the_title_lists_them`).
 
-**2048 and Omega: checked, applies, not wired.** Both author `WO_SHIP_COLL_SPARK_NODAMAGE`; their
-lists do not name it and no frame of theirs has been paired.
+**2048 and Omega: checked, applies, not wired.** 2048's `Particles2048` and both Omega directories
+author `WO_SHIP_COLL_SPARK_NODAMAGE` with the same class 6 and class 7 emitters; their lists do not name
+it and no frame of theirs has been paired.
 
 **Open:** the root's template quad (`0ba80d00`), the Zone variant `WO_SHIP_SPARK_NODAMAGE_ZONE`, and
 how often HD's box meets a floor at all (ours: seven sparks in 6000 ticks on Chenghou Project).
