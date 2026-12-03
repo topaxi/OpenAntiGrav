@@ -15,6 +15,7 @@ mod hull_lights;
 mod hull_points;
 mod spu_light;
 mod stamp;
+pub mod stepped;
 mod tables;
 mod uniforms;
 
@@ -209,6 +210,9 @@ pub struct Built {
     /// What builds [`Self::foliage`] later, where the build's scope deferred it
     /// ([`pipeline_cache::Scope::defer_foliage`]); `None` once built or never needed.
     pub foliage_later: Option<foliage::Recipe>,
+    /// What builds a [`stepped`] pipeline over this model's layout; `None` for a model with a
+    /// velocity target.
+    pub stepped: Option<stepped::Recipe>,
     pub bind_group: wgpu::BindGroup,
     /// The vertex buffers: one for a model that fits the device's `max_buffer_size`,
     /// several cut by [`chunks::VertexChunks`] for one that does not.
@@ -1189,6 +1193,15 @@ pub fn build_with(
         (None, None)
     };
 
+    let stepped = (velocity == Velocity::None).then(|| stepped::Recipe {
+        shader: shader.clone(),
+        layout: pipeline_layout.clone(),
+        texcoords,
+        constants: constants.to_vec(),
+        format,
+        multisample,
+        glow,
+    });
     let geometry = Geometry::new(device, model, device.limits().max_buffer_size)?;
     if !geometry.is_whole() {
         log::debug!(
@@ -1420,6 +1433,7 @@ pub fn build_with(
         stamp_pipeline,
         foliage,
         foliage_later,
+        stepped,
         bind_group,
         geometry,
         index_buffer,

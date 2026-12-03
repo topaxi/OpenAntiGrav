@@ -902,6 +902,29 @@ impl Platforms {
     }
 }
 
+/// The depth a selection screen's craft is drawn into, where the original's coarse range shows:
+/// its viewport's `ZSCALE` and `ZCENTER`, the screen depth being `scale * z_ndc + centre` for an
+/// OpenGL-style `z_ndc` in -1..1, compared as an integer. `2 * |scale|` steps span the whole
+/// near-to-far range, so a craft lands in few of them and batches tie.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MenuHullDepth {
+    /// Where the coarse depth and the original's draw order are reproduced.
+    pub rule: Rule,
+    /// The viewport's `ZSCALE`.
+    pub scale: i32,
+    /// The viewport's `ZCENTER`.
+    pub centre: i32,
+}
+
+impl MenuHullDepth {
+    /// Drawn at the renderer's own depth precision.
+    pub const UNREAD: Self = Self {
+        rule: Rule::UNREAD,
+        scale: 0,
+        centre: 0,
+    };
+}
+
 /// Which shield tint a craft's shell takes. The palettes themselves are the
 /// renderer's; a title only names one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -952,6 +975,9 @@ pub struct Looks {
     /// The same extra pass on the craft a selection screen draws, under the camera's own axes
     /// where a race's are fixed ones.
     pub menu_hull_shine: Rule,
+    /// The depth that craft is drawn into: the original's coarse viewport range and draw order,
+    /// which make its glints.
+    pub menu_hull_depth: MenuHullDepth,
     /// The hull swapping to its `shipwreck.vex` on destruction. Keyed on the
     /// craft's archive.
     pub hull_wreck: Rule,
@@ -1192,6 +1218,7 @@ impl Looks {
             hull_overlay: Rule::UNREAD,
             hull_shine: Rule::UNREAD,
             menu_hull_shine: Rule::UNREAD,
+            menu_hull_depth: MenuHullDepth::UNREAD,
             hull_wreck: Rule::UNREAD,
             absorb_shell: Rule::UNREAD,
             laid_pose: Rule::UNREAD,

@@ -1010,6 +1010,9 @@ pub(crate) struct PreviewData {
     /// The craft's model authors an extra pass the title draws on a hull
     /// ([`Preview::with_hull_shine`]).
     hull_shine: bool,
+    /// The depth steps the title draws that craft into, where it reproduces the original's
+    /// ([`crate::preview::stepped_hull`]).
+    hull_steps: Option<oag_mesh::mesh_render::stepped::Steps>,
 }
 
 /// The disc half of [`build_preview`].
@@ -1122,6 +1125,9 @@ pub(crate) fn read_preview(
                 .menu_hull_shine
                 .applies(archives.layout.platform)
         });
+    let hull_steps = previews.title.and_then(|title| {
+        crate::preview::stepped_hull::steps(&title.looks.menu_hull_depth, archives.layout.platform)
+    });
     Ok(PreviewData {
         name,
         model,
@@ -1129,6 +1135,7 @@ pub(crate) fn read_preview(
         light,
         in_scene,
         hull_shine,
+        hull_steps,
     })
 }
 
@@ -1145,6 +1152,7 @@ pub(crate) fn finish_preview(
         light,
         in_scene,
         hull_shine,
+        hull_steps,
     } = data;
     let format = if in_scene {
         crate::render::SCENE_LAYER_FORMAT
@@ -1161,7 +1169,13 @@ pub(crate) fn finish_preview(
                 model,
             )?;
             if hull_shine {
-                preview.with_hull_shine(target.device, target.queue, format, target.anisotropy)
+                preview.with_hull_shine(
+                    target.device,
+                    target.queue,
+                    format,
+                    target.anisotropy,
+                    hull_steps,
+                )
             } else {
                 Ok(preview)
             }

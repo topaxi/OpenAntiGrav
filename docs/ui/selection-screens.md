@@ -547,10 +547,36 @@ is not the dump's; re-posing the vertices could not stand in for the frame itsel
 is not modelled (PRIM 63 is alpha-tested). Commands: `scripts/psp-ge-depth-ties.py frames` and
 `predict` (`--prims 63:81 --box 70:200,60:220`) on a `Team Selection` dump.
 
-Not wired. Reproducing it means drawing the Pulse PSP craft in the original's order with its
-depth quantised to the 480 steps (the extra pass replacing and writing depth, the other batches
-strictly greater, the five batches' ordinary pass added at equal depth), which this build's
-hull pass does in one opaque draw.
+**Wired (2026-12-04, `glint-wire`).** On Pulse PSP the craft is drawn in the original's order
+into the original's steps (`oag_game::preview::stepped_hull`, over
+`oag_mesh::mesh_render::stepped`; `Looks::menu_hull_depth` carries `ZSCALE` -240 and `ZCENTER`
+65241 as Title data, PSP only): the alpha-tested batches; the extra pass of the opaque `0x2000`
+batches, replacing and writing; every other opaque batch; the `0x2000` batches' ordinary pass,
+added where it ties; the canopy's extra pass; the glass. Every pipeline of it runs a vertex entry
+that moves the vertex's depth onto its integer step, as PPSSPP truncates the vertex depth, and a
+fragment entry that truncates the interpolated depth again and writes it back as
+`(65535 - step) / 65536`, so batches on one step compare equal. The ordinary pass's `EQUAL` is
+drawn `LessEqual`: once a batch's own extra pass has written its steps nothing at its pixels is
+farther, so the two pass the same fragments, and `LessEqual` asks no `@invariant` position.
+Truncating only per fragment instead puts a dark band across the canopy (canopy box RMSE 11.5
+against 9.0, below).
+
+Measured against the original (craft box `y 70..200, x 60..220`, a pixel saturated when every
+channel is at least 250):
+
+| Frame | Original | Ours before | Ours after |
+| --- | --- | --- | --- |
+| the dump's own pose (sway 1.365 s), against the dump's PPSSPP frame | 10 | 0 | 7, all 7 on the original's pixels |
+| the compare pair (Assegai, sway 0.082 s) | 8 | 0 | 9: 6 on the original's, 3 within one pixel |
+
+On the pair, RMSE against the original after a 1.5 px Gaussian blur: whole craft 2.25 before,
+2.19 after; canopy (`y 89..107, x 92..110`) 9.15 and 9.04; the line (`y 115..125, x 93..107`)
+9.54 and 6.08. HD, Omega, Pulse PS2 and Pure's Ship Select, 2048's and Pulse PSP's and HD's grid,
+and Pulse PSP's Ship Select with `--no-hull-shine` are byte-identical before and after.
+Frontend frame time on a windowed run (debug build, a loaded machine): the UI pass's median
+2.61 and 2.95 ms before, 2.93 and 2.61 ms after, no difference past the noise.
+`shine_ground_truth::the_psps_ship_select_draws_the_glints_on_the_inner_wing` holds the
+picture: without the steps the craft has no saturated pixel.
 
 ### The player's turn of the craft on Pulse (2026-12-02, `ship-select`)
 

@@ -284,3 +284,45 @@ fn the_ps2s_ship_select_draws_no_extra_pass() {
     let without = ship_select_frame(&image, &scratch, "without", &["--no-hull-shine"]);
     assert_eq!(with, without, "the PS2's menu drew the extra pass");
 }
+
+/// The pixels of an RGBA or RGB PNG whose every channel is at least 250, as `(y, x)`.
+fn saturated(png_bytes: &[u8]) -> Vec<(usize, usize)> {
+    let decoder = png::Decoder::new(std::io::Cursor::new(png_bytes));
+    let mut reader = decoder.read_info().expect("a PNG");
+    let mut pixels = vec![0; reader.output_buffer_size().expect("a size")];
+    let info = reader.next_frame(&mut pixels).expect("a frame");
+    let channels = info.color_type.samples();
+    let width = info.width as usize;
+    pixels[..info.buffer_size()]
+        .chunks(channels)
+        .enumerate()
+        .filter(|(_, px)| px[..3].iter().all(|&c| c >= 250))
+        .map(|(i, _)| (i / width, i % width))
+        .collect()
+}
+
+/// The PSP's Ship Select draws the white glints along the craft's inner wing where the original
+/// does. They come from the original's draw order and its 480 depth steps, not from a texture:
+/// drawn at float depth, no pixel of the craft saturates. The original's frame of this pose has
+/// eight, at y 117 to 123 and x 95 to 105 (`docs/ui/selection-screens.md`, "Where the glints
+/// come from").
+#[test]
+#[ignore = "needs data/images/pulse-psp-usa.chd and a GPU adapter"]
+fn the_psps_ship_select_draws_the_glints_on_the_inner_wing() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-usa.chd") else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir("shine-menu-glints");
+    let frame = ship_select_frame(&image, &scratch, "glints", &[]);
+    let craft: Vec<_> = saturated(&frame)
+        .into_iter()
+        .filter(|&(y, x)| (70..200).contains(&y) && (60..220).contains(&x))
+        .collect();
+    assert!(craft.len() >= 5, "{} glint pixels: {craft:?}", craft.len());
+    assert!(
+        craft
+            .iter()
+            .all(|&(y, x)| (115..126).contains(&y) && (93..108).contains(&x)),
+        "a glint off the inner wing: {craft:?}"
+    );
+}

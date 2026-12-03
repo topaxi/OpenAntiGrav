@@ -37,6 +37,7 @@ pub mod hull_shine;
 pub mod hull_swap;
 pub mod psp2_scene;
 pub mod ship_model;
+pub mod stepped_hull;
 pub mod track_model;
 pub mod variant;
 
@@ -781,6 +782,9 @@ pub struct Preview {
     /// Whether the pass was posed for the draw in hand: only a draw that places the craft with
     /// a model matrix has the rotation its coordinates need.
     shine_posed: bool,
+    /// The craft's batches in the original's order and depth steps, where the title draws it so
+    /// ([`stepped_hull`]); needs [`Self::shine`].
+    stepped: Option<stepped_hull::Order>,
 }
 
 impl std::fmt::Debug for Preview {
@@ -895,12 +899,14 @@ impl Preview {
             tint: CardTint::NONE,
             shine: None,
             shine_posed: false,
+            stepped: None,
         })
     }
 
     /// Gives a craft its extra pass, where its model authors one: the glass and the gloss the
     /// original's `Team Selection` draws over it ([`hull_shine`]). Built for the format this
-    /// preview was.
+    /// preview was. With `steps`, the craft is drawn in the original's order into those depth
+    /// steps ([`stepped_hull`]).
     ///
     /// # Errors
     ///
@@ -911,6 +917,7 @@ impl Preview {
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
         anisotropy: Anisotropy,
+        steps: Option<oag_mesh::mesh_render::stepped::Steps>,
     ) -> Result<Self> {
         self.shine = hull_shine::HullShine::build(
             device,
@@ -920,6 +927,18 @@ impl Preview {
             &self.model,
             &self.uniform_buffer,
         )?;
+        self.stepped = match (&self.shine, steps) {
+            (Some(shine), Some(steps)) => {
+                let side = shine.side();
+                stepped_hull::Order::build(
+                    device,
+                    (&self.model, &self.built),
+                    (side.model, side.built),
+                    steps,
+                )
+            }
+            _ => None,
+        };
         Ok(self)
     }
 
@@ -1278,6 +1297,15 @@ impl Preview {
         )]
         pass.set_scissor_rect(x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32);
 
+        if let (true, Some(shine), Some(order)) = (self.shine_posed, &self.shine, &self.stepped) {
+            let hull = stepped_hull::Side {
+                model: &self.model,
+                built: &self.built,
+                uniforms: &self.bind_group,
+            };
+            order.draw(&mut pass, &hull, &shine.side());
+            return;
+        }
         pass.set_bind_group(0, &self.bind_group, &[0]);
         pass.set_bind_group(2, &self.built.fog_bind, &[0]);
         pass.set_bind_group(3, &self.built.anim_bind, &[]);
