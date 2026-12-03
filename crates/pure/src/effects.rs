@@ -152,10 +152,12 @@ pub const EFFECTS: &Effects = &{
 /// capture of the original (`docs/ghidra/functions/psp-pure-usa/particle-bars.md`, "Wired").
 /// `FUN_088746c8`, the handler `FUN_088756bc` (`ParticleSystem_DrawEmitterPool`'s counterpart)
 /// dispatches index 5 to, builds `ParticleSystem_DrawPoolBars`' strip: the absorb burst's one
-/// emitter, and the collision spark's two (a wall scrape's GE list holds the six-vertex strips).
+/// emitter, and the collision spark's two, damage and no-damage alike (a wall scrape's GE list holds the
+/// six-vertex strips for both).
 const POOL_BARS: &[&str] = &[
     engine_effects::ABSORB_EFFECT,
     engine_effects::COLLISION_SPARK_EFFECT,
+    engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
 ];
 
 /// The effects whose class-7 emitters draw as the capped bar on Pure: `FUN_08874bc4`, index 6 of the

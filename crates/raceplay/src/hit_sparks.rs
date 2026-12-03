@@ -93,6 +93,9 @@ pub struct ContactSeed {
     pub age: f32,
     /// The spawn scale, `intensity * 2 + 0.4`.
     pub severity: f32,
+    /// The effect fired: [`Trigger::HitSpark`], or [`Trigger::CollisionSparkNoDamage`] for a contact
+    /// whose `ShipCollisionFx_Trigger` call carried no damage.
+    pub trigger: Trigger,
 }
 
 /// The loop bound `Ship_GatherCollisionFxNodes` collects up to.
@@ -290,7 +293,7 @@ impl Race {
                             cues,
                             seed.slot,
                             seed.node,
-                            Trigger::HitSpark,
+                            seed.trigger,
                             seed.severity,
                         )
                     });

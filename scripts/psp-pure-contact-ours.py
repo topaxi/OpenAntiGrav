@@ -41,6 +41,7 @@ def main():
     ap.add_argument("--team", default="Feisar")
     ap.add_argument("--oag-game", default=str(HERE.parent / "target/debug/oag-game"))
     ap.add_argument("--mode", default="time_trial")
+    ap.add_argument("--nodamage", action="store_true", help="throw the no-damage spark (the original's call with the damaged flag clear)")
     ap.add_argument("--control", action="store_true", help="throw no spark: the same posed scene, for the metric's control")
     ap.add_argument("--extra", nargs="*", default=[])
     args = ap.parse_args()
@@ -70,7 +71,7 @@ def main():
                                     "up": r["up"], "fwd": r["fwd"], "pos": r["pos"], "vel": r["vel"]}], with_player=True)
         cmd = [args.oag_game, image, "--race", "--track", track, "--pose-from", csv, "--pose-tick", "0", "--no-camera", "--pose-hold",
                "--camera-fov", "60", "--camera-view", "close", "--ticks", "0", "--field-from", field, "--field-warmup",
-               *([] if args.control else ["--pose-spark", "0:%d:%.4f:%.3f" % (args.node, age, args.severity)]),
+               *([] if args.control else ["--pose-spark", "0:%d:%.4f:%.3f%s" % (args.node, age, args.severity, ":nodamage" if args.nodamage else "")]),
                *ce.ours_flags(plat), "--mode", args.mode, "--class", args.klass, "--team", args.team, *args.extra,
                "--screenshot", args.out / ("%s-f%d.png" % ("control" if args.control else "ours", k))]
         print("+", " ".join(str(c) for c in cmd), file=sys.stderr)
