@@ -1505,7 +1505,7 @@ at the rocket (`env-probes.md`, "The scene light", confidence 88), where ours dr
 and the draw multiplies the colour by its 0.8 ambient; white stays only on a race with no `.probes`.
 Reverting it turns `tests::rocket_smoke_light::the_rocket_ribbon_is_drawn_in_the_scene_light_at_the_rocket`
 red. Disc ground truth: `hd_rocket_smoke_ground_truth::a_volley_lays_three_ribbons_that_age_out_after_the_rockets_in_the_scene_light`
-(on the title's default circuit, 43,560 of 44,280 ribbon vertices equal the light at their own position, 0 white;
+(on the title's default circuit, over 400 ticks of a volley, 627,465 of 633,600 ribbon vertices equal the light at their own position, 0 white;
 the rest sit within the 0.18 jitter of a section boundary).
 
 The far pairs re-rendered with the launch pose and inputs above (`--pose-hold-launch`, `701 none / 1
