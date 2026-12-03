@@ -1174,6 +1174,10 @@ camera is 11.4 behind and 2.6 above the craft (read off the camera node,
 about 6 frames after the drop. Frames: a scratch directory, not kept,
 `bomb-orig-mv1` (not committed); ours `mine-ours-tt480`, `bomb-ours-tt480`.
 
+**Withdrawn 2026-12-03: the position half of this paragraph, and of "The drop point is the
+craft's own position" below, is what a hand-set fire bit does, not a press. See
+[A real press lays at the rear anchor](#a-real-press-lays-at-the-rear-anchor).**
+
 **Measured (a stationary craft, `Mine_PoseNode` probe, 5 mines, fuse 7.00
 each):** every mine's matrix translation equals the craft's body position to the
 hundredth (`6.08, -50.07, -196.03` both), so **the original lays a Mine at the
@@ -1284,7 +1288,29 @@ the mechanism are the original's. Pinned by
 `crates/game/tests/bomb_orbit_ground_truth.rs`: two frames at clocks 0 and 0.75 s differ
 at 18,778 pixels outside the control pair's own difference with the write, 2,201 without it.
 
+### A real press lays at the rear anchor
+
+`Weapon_RequestFire` (`0x08862d9c`) sets `record+4`, the matrix the drop handlers pass on, to
+`record+0xa0` for the Mine (id 8) and the Bomb (id 9), the table [above](#weapon_requestfires-jump-table-read-as-a-table).
+A fire bit ORed in by hand skips that store, so `+4` holds what was last there, which was the
+body. PPSSPP v1.20.4, software renderer, USA disc, Talon's Junction, Time Trial, Venom, Assegai,
+120 frames after GO at 106.2 u/s; `scripts/psp-weapon-pair.py [--press] --probe mine_init
+--set-word 0x1ac=5 mine` and `--probe bomb bomb`:
+
+| anchor (`Mine_Init` / `Bomb_Init` `a1`) minus body, along the body's forward row | real press | hand-set bit |
+| --- | ---: | ---: |
+| Mine, 5 drops a run | -4.875, all 10 of 2 runs | 0.000, all 5 of 1 run |
+| Bomb, 1 drop | -4.875 (length of the offset), 1 run | 0.000, 1 run |
+
+The anchor's rows are `0.75` long either way. So **the original lays a Mine and a Bomb `4.875`
+(`6.5` hull units at the `0.75` craft scale) behind the body along `-forward`**, Pure's number
+([weapons-gfx.md](../psp-pure-usa/weapons-gfx.md)). Confidence **92** (mine), **88** (bomb, one
+run); one hull. Wired: Pulse's `Looks::laid_from_rear` is `Measured` (PS2 by lineage). HD, 2048
+and Omega still lay at the body: unread, and their old basis was the withdrawn reading.
+
 ### The drop point is the craft's own position, measured
+
+**Withdrawn 2026-12-03** (hand-set fire bit; see the section above).
 
 `Bomb_Init` (`0x08863188`) takes the drop point in `a1`. Probed on the running original
 (`--probe bomb`): stationary, `a1 = (6.0764699, -50.0664253, -196.0265045)` and the rigid
