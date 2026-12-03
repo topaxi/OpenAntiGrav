@@ -1932,9 +1932,9 @@ read `/proc/loadavg` beside each run.
 **Question** (the Thirteenth round's rank 1): does creating the race scene's pipelines on several
 threads cut a cold first race's `race-build`, with the frame and the picture unchanged? **Result:
 yes, by 69 % on Pulse PSP and 70 % on HD Anulpha on the workstation, and by 62 to 66 % with a warm
-driver; the race pass's GPU time and the frame's pixels are the same. The price is CPU and memory:
-the driver does 23 % more work when it compiles concurrently, and the peak resident set grows by
-260 to 325 MB.**
+driver; the frame's instructions, the race pass's GPU time and the frame's pixels are the same. The
+price is CPU and memory: the driver does 23 % more work when it compiles concurrently, and the
+resident set grows by 260 to 365 MB, which stays for the whole race.**
 
 **What changed.** Every mesh pipeline (`oag_mesh::mesh_render`, 63 of Pulse's 108 race-build pipelines and
 most of HD's) is described by one `pipeline_cache::Request`; inside `race::Scene::new`'s
@@ -2009,18 +2009,47 @@ branch on Pulse PSP and HD Anulpha (`sha256` equal). A `--features perf-probe` b
 race pass GPU median Pulse 245.8 to 248.7 us against 246.9 to 247.5 us, HD 672.0 to 678.4 us against
 670.6 to 676.1 us; `Scene::render` CPU median Pulse 198.7 to 267.0 us against 199.1 to 264.2 us, HD
 186.9 to 211.5 us against 184.3 to 299.1 us (the CPU figure spreads 30 % run to run at that load; the
-handle adds one pointer read per `set_pipeline`). No change beyond the spread.
+handle adds one pointer read per `set_pipeline`). The load-independent figure: user instructions per
+recorded frame, `(I(OAG_RENDER_BENCH=2001) - I(OAG_RENDER_BENCH=1)) / 2000` under `perf stat -e
+instructions:u`, two runs per cell, `OAG_PIPELINE_WORKERS=0` on the branch so its load does not vary:
+**Pulse 5,939,281 and 5,940,795 against 5,941,412 and 5,938,139; HD 8,997,167 and 8,996,034 against
+8,988,082 and 9,004,411**, the same within the run-to-run spread. Those are non-incremental builds of both
+sides (`CARGO_INCREMENTAL=0`): two incremental release builds of the same commits gave +81 k (Pulse) and
++61 k (HD) instructions per frame, spread over symbols the change does not touch (the course's light
+scale, the shadow conform, the collision tree), which is codegen placement and not this change; compare
+frame instruction counts only between non-incremental builds.
+
+**Memory through the race.** `VmRSS` polled every 0.25 to 0.5 s through cold `--race --screenshot`
+runs of 1,500 to 6,000 ticks: Pulse 337 MB (base) against 671 MB (six workers), HD 788 MB against
+1,153 MB, flat to the end of the race, so the peak is not a transient. Not the allocator's arenas
+(`MALLOC_ARENA_MAX=1`: 655 MB) and not free heap (a preloaded thread calling `malloc_trim(0)` every
+second: 672 MB against 342 MB base); two workers keep 414 MB. About 55 MB per worker stays live,
+most likely state the driver keeps per compiling thread; which allocation holds it is not read
+(heaptrack or massif on the cold route would say).
+
+**The build after the workers.** `scene attachments`, built inline after `Scene::new`, takes 248 to 279 ms
+on Pulse at load 8 to 10 (base, branch) and 407 to 471 ms (branch with no workers) against 821 to 824 ms
+(branch with six) at load 50: something the compile burst leaves running (most likely the driver's
+shader cache writes) slows the next inline compiles. Small against the saving; not read further.
+
+**Leaving during a load.** A worker that finds the process exiting (`oag_thread::gpu_workers::stopping`)
+fills its slot empty instead of compiling, so closing the game during a cold load does not wait out
+the queue; a race left by its own load error (`stages::checkpoint`) still compiles what it had queued,
+which the kept cross-race set then reuses.
 
 **Tests.** `pipeline_cache::tests::pipelines_compiled_on_workers_are_the_ones_built_inline` (the same
 pipeline set by key, every one created after the wait), `oag-mesh`'s
 `threaded_pipelines::a_frame_drawn_with_pipelines_from_workers_is_the_inline_frame` (the same frame pixel
 for pixel through `capture_pixels_from`; both turn red when `compile_on_workers` starts no worker) and
 `pipeline_cache::compile::tests::a_request_made_owned_for_a_worker_keeps_every_field` (dropping the
-constants on the worker's copy alone turns it red; the pixel test cannot see that on its quad).
+constants on the worker's copy alone turns it red; the pixel test cannot see that on its quad), and
+`pipeline_cache::tests::queued_compiles_are_skipped_once_the_process_is_exiting` (removing the exit
+check turns it red).
 
 **Not done.** The Steam Deck (the maintainer's) and the S21: the worker count there is 4, and the
-Deck's 4 cores and the phone's 3 big ones are where the +23 % instructions and the 50 MB per worker
-weigh most. The pipelines `oag-post`, `oag-fx` and `oag-render` create (38 on Pulse, 48 on HD, 1 to 2 %
+Deck's 4 cores and the phone's 3 big ones are where the +23 % instructions and the 55 MB per worker
+weigh most, and the phone's driver (Mali) and allocator (Android's) are not the desktop's, so neither
+figure carries over. The pipelines `oag-post`, `oag-fx` and `oag-render` create (38 on Pulse, 48 on HD, 1 to 2 %
 of a cold build's driver time) and the `scene attachments` built after `Scene::new` (18 on Pulse,
 0.25 s) stay inline. The duplicate stage compiles are inferred from the instruction count, not read
 in the driver.
