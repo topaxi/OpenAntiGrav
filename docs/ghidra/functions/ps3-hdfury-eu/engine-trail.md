@@ -1055,6 +1055,24 @@ Two other executables agree. Pulse's PSP pool routine for class 7
 `WO_PLASMA_CHARGING`'s `sparks` (aspect 4, size about 0.15) has head caps 0.58
 to 0.63 long and 0.29 to 0.32 across.
 
+**Wired (2026-12-03).** `StreakDraw::Capped { aspect }` on every title; HD lists
+`WO_PLASMA_CHARGING` in `capped_bars`. End-to-end diagonal of the three quads,
+median, at 0.235 / 0.403 / 0.548 s of the wind-up: original 1.71 / 1.64 / 1.65,
+ours 1.65 / 1.65 / 1.61 (0.96 to 1.01x), where aspect 1 gave 0.82 / 0.82 / 0.80
+(0.48 to 0.50x). Ours is `System::vertices` on the effect with a placed sheet
+rect, at the matching ticks; the original is the RPCS3 command ring. A class-7
+template keeps a cap of one size: Pulse's template routine (`FUN_08916d00`) takes
+its ratio from its own descriptor, unread, and no shipped template authors a
+class-7 aspect other than 1.
+
+Which files change, from a census of every class-7 emitter with an aspect other
+than 1: Pulse PSP and PS2 `WO_MISSILE_BOUNCE` (aspect 2, in the Missile's
+explosion and bounce), HD `WO_PLASMA_CHARGING`. Pure's `WO_MISSILE_BOUNCE` (2) is
+not listed in `capped_bars`, so it still draws the procedural profile. Omega's
+`Data/particles` copy of `wo_plasma_charging` authors the same `sparks`:
+**checked, applies, not wired** (Omega's CPU mode 6 is not read). 2048's and
+Omega's `particles2048` copies hold no streak: **checked, differs**.
+
 Why 85: HD's own code read statically, and a second binary on another ISA
 (Omega's CPU code) agrees. No live HD capture of a vertex buffer, so not higher.
 The texture a sprite-less emitter binds is `record+0xca4`'s render state, set at

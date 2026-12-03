@@ -596,6 +596,12 @@ a float that only ever multiplies `param_1`.
 
    All eight take the same flat colour.
 
+The pool's class 7 goes through `FUN_08918160` and not this routine: it scales the
+along vector by particle `+0x70` and then by `res+0x4c8` (static, 2026-12-03,
+confidence 85), so there `cap_ratio` is the record's aspect. This routine's own
+caller (`ParticleSystem_DrawParticle`, `0x08918b9c`) passes `0x64` of its
+descriptor, a field that is unread.
+
 **The `v` layout is the finding.** Vertices 2-5 all sit at `v = 0.5`, so the
 streak's *body* - the whole span from `a` to `b`, however long - samples a
 **single texture row**, stretched. Only the two caps, which extend
