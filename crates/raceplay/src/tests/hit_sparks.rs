@@ -493,6 +493,7 @@ fn a_recorded_contact_spark_is_thrown_early_and_aged_to_the_frame() {
         node: 2,
         age: 5.0 / 60.0,
         severity: 0.7,
+        trigger: oag_title::Trigger::HitSpark,
     };
     race.warm_up_contact_sparks(&[Vec3::new(0.0, 0.0, 100.0)], &[seed]);
     assert_eq!(race.hit_sparks_started_for_tests(), 1);

@@ -46,15 +46,16 @@ pub(crate) struct PlacementArgs {
     pub(crate) field_warmup: bool,
 
     /// With `--field-warmup`: a collision spark the original threw before the frame,
-    /// `SLOT:NODE:AGE_SECONDS[:SEVERITY]`, repeatable. `NODE` is the locator's index in the hull's
+    /// `SLOT:NODE:AGE_SECONDS[:SEVERITY[:nodamage]]`, repeatable. `NODE` is the locator's index in the hull's
     /// `Ship Collision Fx` list and `AGE_SECONDS` how long ago its gate stamp (`instance + 100`,
     /// minus `0.8`) says it fired (`scripts/psp-contact-fx-read.py`); the sparks are thrown
     /// that long before the frame and the effects run on to it, which a capture that runs no tick
     /// would otherwise never see. `SEVERITY` is the spawn scale (`intensity * 2 + 0.4`, `2.4`
-    /// when absent: chosen, not measured).
+    /// when absent: chosen, not measured); a fifth field `nodamage` throws the no-damage spark
+    /// (`ShipCollisionFx_Trigger`'s call with its damaged flag clear) instead of the hit spark.
     #[arg(
         long,
-        value_name = "SLOT:NODE:AGE[:SEVERITY]",
+        value_name = "SLOT:NODE:AGE[:SEVERITY[:nodamage]]",
         requires = "field_warmup"
     )]
     pub(crate) pose_spark: Vec<String>,
