@@ -2,7 +2,7 @@
 status: measure
 titles: [hd, 2048, omega, pure]
 updated: 2026-12-03
-summary: "46 HD, 43 2048, 91 Omega, 8 Pure effects streak on the white profile; each needs a capture, a trigger or a size/pool read."
+summary: "43 HD, 43 2048, 91 Omega, 8 Pure effects streak on the white profile; each needs a capture, a trigger or a size/pool read."
 categories: [rendering]
 size: L (60)
 difficulty: medium (55)
@@ -20,7 +20,7 @@ runs on both).
 
 ## Open
 
-Counts: HD 48 effects (19 wired), 2048 43 (11), Omega 91 (25), Pure 8 (4; the two collision sparks drew the bar on 2026-12-03). **Nothing here is
+Counts: HD 43 effects (13 triggered), 2048 43 (11), Omega 91 (25), Pure 8 (4; the two collision sparks drew the bar on 2026-12-03). **Nothing here is
 `ready-to-wire`: wiring is per effect against a matched capture of the original** (the list fields' own
 rule), and no frame of these has been paired. Rows are ranked by how often the trigger fires in an
 ordinary race (contacts, then hit and pickup effects, then weapons, then wrecks; the basis per effect
@@ -32,7 +32,7 @@ is in `pob.md`, "Ranked by exposure"):
 | 2 | HD | the damage states: `WO_DAMAGE_MODERATE` and `_CRITICAL` **wired** 2026-12-03 (far bar, CRITICAL also `SPRITES`; CRITICAL captured on the original, `pob.md`, "The HD hit fire"); `_MILD` **decided, stays procedural** (the original's nozzle shows no distinguishable difference, `pob.md`) | closed | - |
 | 3 | HD | `WO_WEAPON_ABSORB` and `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` **wired** 2026-12-03; `WO_SHIP_SPARK_DAMAGE_WEAPON` (c6 3) undecided | measure | a Cannon hit confirmed off the rival's shield, with no contact spark in the ring (`particle-triggers.md`, "The LeachBeam hit spark against the original") |
 | 5 | HD | weapons: `WO_QUAKE`, `WO_MINE_EXPLO`, `WO_MISSILE_HEAD` **wired** 2026-12-03; Missile bounce and LeachBeam absorb **wired** 2026-12-03 (HD's stepped size, `particle-channels.md`); decided or unpaired: Detonator mine and bomb blasts (worse on the pair, or no pair), Cannon, LeachBeam charging and energy (nothing bound), Shuriken and Repulser (HD never fires them); `WO_ROCKET_EXPLO` and the Bomb smoke ring **decided procedural** | measure | `particle-fill.md`, "The weapon effects' streaks against the original"; the Next Steps below |
-| 6 | HD | the wreck: `WO_SHIP_EXPLOSION` (c6 3), `WO_SHIP_DEATH_DAMAGE_PLUME` (c6 2), `WO_DEBRIS_FIRE` (c6 1, c7 1, `CAPPED_BARS`) | measure | the rival-wreck capture of `ship-destroy.md`, paired per effect |
+| 6 | HD | the wreck: `WO_SHIP_EXPLOSION`, `WO_SHIP_DEATH_DAMAGE_PLUME`, `WO_DEBRIS_FIRE` **wired** 2026-12-03 against two RPCS3 wreck films (`pob.md`, "The wreck against the original") | closed | - |
 | 7 | Pure | 4 wired effects: the wreck sparks (c7 1), Quake (c6 2), Missile bounce and explosion (c7 1 each). **Done 2026-12-03**: the two collision sparks (damage c6 2 + c7 1, no-damage c6 2) and the Plasma head (c6 1), `pool_bars` and `capped_bars` | measure | the original's GE list holds each one's strips (`particle-bars.md`, "Live"); Plasma head: wired on the picture 2026-12-03 (the arc-length metric did not separate it); Quake: bar nearer on count, level on hue, ours too strong either way; Missile: ours' missile must reach a wall; wreck sparks: the rival's wreck is too small and far in ours' frame |
 | 8 | 2048, Omega | **Done 2026-12-03** (`streak-lineage`): HD's streak effects that either title ships with a trigger draw bars: 2048 the collision spark pair, the Plasma collapse and the Rocket flare; Omega those plus the absorb, Plasma head and expand and the Rocket track blast (`pob.md`, "The 2048 and Omega check"). Open: `WO_BOMB_RAYS` and the damage states have no trigger on either; 2048's draw is HD's law by lineage (its executable unread) and only the contact spark was framed; the Quake and Mine blast on Omega are listed too (2026-12-03, `omega-effects-sync`, unpaired); ours shows two or three streaks where the original's contact shows about a dozen (cause unread); `--pose-spark` panics on 2048 (the hull has no hit-spark anchors) | measure | the contact spark's count: matched poses and a count of ours' live particles, or the spawn read in 2048's executable |
 | 9 | all | effects with no trigger (HD 29, 2048 32, Omega 66, Pure 4) | measure | none until a trigger is recovered: they draw nothing today |
@@ -40,9 +40,11 @@ is in `pob.md`, "Ranked by exposure"):
 ## Next Steps
 
 0. Cannon hit: film one confirmed off the rival's shield with no contact spark (control: `--button l2`). Kind: capture. 1 hour.
-1. Isolate the wreck effects: the hit-state controls are done (`pob.md`, "The HD hit fire"); the wreck
-   frames show orange fireballs, so which wreck dash is white is open. Render with one effect listed at
-   a time, locally, and compare. 30 minutes.
+1. The wreck's leftovers (`pob.md`, "The wreck against the original"): the plume's `sparks` are 2x to 8x
+   shorter in ours at rest (re-run `streak_quads` with the wreck's velocity, or pose ours on a moving
+   wreck); our `FIRESPIKES` at tick 10 is a fifth of the original's length; the explosion's `SPARKS` ratio and
+   count are 2.2x at tick 4. Kind: read, then capture. 1 to 2 hours. 2048 and Omega are checked, not wired
+   (Omega ships the same streaks; 2048's blast differs).
 2. Pure row 7: settle Quake's strength, a Missile that reaches its wall, and the wreck sparks on a near wreck (`particle-bars.md`, "Not wired").
    Kind: capture, then wire. 3 to 4 hours (recipes: `scripts/psp-pure-contact-frames.py --spawn`,
    `psp-pure-weapon-fire.py --dump-at`, `psp-pure-contact-ours.py`; weapon pairs press **square**).
@@ -58,7 +60,8 @@ is in `pob.md`, "Ranked by exposure"):
    (`particle-channels.md`, "Not read or not wired"); read `ParticleSystem_DrawParticle` for it, then probe `+0x70` on a
    hit spark. Kind: read, then capture. 1 hour.
 6. The particle pool (`oag_fx::psys::MAX_PARTICLES`, 256 per instance, evicts the nearest death) drops the Detonator bomb's
-   `streaks_fat` entirely and thins a long Quake's `FIRE_STREAKS`: read what HD's own limit is, then size ours.
+   `streaks_fat` entirely, thins a long Quake's `FIRE_STREAKS` and drops the wreck's `FIRESPIKES` and
+   `FIRE_TRAILS_ONEQUAD` by tick 10, thinning from tick 6 (the original still draws them at tick 10): read what HD's own limit is, then size ours.
    Kind: read, then wire. 1 to 2 hours.
 7. The Quake's fire is 26 % saturated pixels in the original against 0.2 to 2 % in ours at the same age: pose a pair
    (`rpcs3-hd-particle-ring.py` records no camera; take one with `rpcs3-hd-rocket-film.py`'s camera read) and isolate bloom,

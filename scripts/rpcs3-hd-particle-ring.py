@@ -48,6 +48,8 @@ import rsx_fifo  # noqa: E402
 RACE_MANAGER = 0x008A6814
 EMP_CHARGE = 0x2DD8
 EMP_GAUGE = 0x7DA0
+#: `ship+SHIP_STATE`: 4 is the blast, 5 the wreck (`ship-destroy.md`, "The state machine").
+SHIP_STATE = 0x5FA4
 
 #: Bytes per 4x4 block (DXT) or per texel (linear 32 bit) by the format byte with the LN/UN bits off.
 BLOCK_BYTES = {0x86: 8, 0x87: 16, 0x88: 16}
@@ -145,8 +147,28 @@ def run(session, gdb, mem, args, out):
         here = place.read_pose(gdb, body)
         parked = turned(here["pos"], here["rows"], args.yaw, args.side)
 
+    wrecked = {}
+
+    def follow_wreck():
+        """Once the rival is destroyed, hold the player behind its position along the heading it had then: a
+        settling wreck has no velocity to hang the camera on."""
+        if rival_ship is None or not args.follow_wreck:
+            return False
+        if not wrecked:
+            if place.u32(read(rival_ship + SHIP_STATE, 4)) < 4:
+                return False
+            here = place.read_pose(gdb, body)
+            wrecked["rows"] = [list(r) for r in here["rows"]]
+            wrecked["state_at"] = mem.f32(ship + film.LAP_CLOCK)
+        there = place.read_pose(gdb, rival_body)
+        forward = wrecked["rows"][2]
+        pos = tuple(there["pos"][i] - forward[i] * args.back for i in range(3))
+        place.write_pose(gdb, body, pos, [tuple(x) for x in wrecked["rows"]], 0.0)
+        gdb.write(body + place.B_VELOCITY, struct.pack(">3f", *there["vel"]))
+        return True
+
     def step():
-        if rival_body is not None:
+        if rival_body is not None and not follow_wreck():
             film.place_behind(gdb, body, rival_body, args.back)
         if parked is not None:
             place.write_pose(gdb, body, tuple(parked[0]), [tuple(x) for x in parked[1]], 0.0)
@@ -182,7 +204,10 @@ def run(session, gdb, mem, args, out):
         pose = place.read_pose(gdb, body)
         shots[stem] = {"age_since_press_s": age, "race_clock_s": mem.f32(ship + film.LAP_CLOCK),
                        "player": pose, "craft": film.craft_poses(gdb), "quads_draws": quads,
-                       "rival_shield": mem.f32(rival_ship + film.SHIELD) if rival_ship else None}
+                       "rival_shield": mem.f32(rival_ship + film.SHIELD) if rival_ship else None,
+                       "rival_ship": "%08x" % rival_ship if rival_ship else None,
+                       "rival_state": place.u32(read(rival_ship + SHIP_STATE, 4)) if rival_ship else None,
+                       "rival_dead_at_clock": wrecked.get("state_at")}
         (out / "shots.json").write_text(json.dumps(shots, indent=1) + "\n")
         print("%s: age %.3f, %d QUADS draw(s), %d texture(s)" % (stem, age, quads, len(index)), flush=True)
 
@@ -230,6 +255,8 @@ def main():
     ap.add_argument("--rival-shield", type=float,
                     help="with --back: write the rival's shield pool at the press and the AI shield floor to 0 "
                          "(`rpcs3-hd-missile-film.py --ai-floor`), so a Missile leaves it MODERATE (60) or CRITICAL (50)")
+    ap.add_argument("--follow-wreck", action="store_true",
+                    help="with --back: once the rival is destroyed, hold the player behind the wreck's position")
     ap.add_argument("--press-frames", type=int, default=4, help="game frames TRIANGLE stays down")
     ap.add_argument("--settle", type=int, default=20)
     ap.add_argument("--flush", type=float, default=0.2)
