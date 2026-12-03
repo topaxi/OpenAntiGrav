@@ -664,6 +664,13 @@ fn a_bounce_burst_frame_is_the_originals() {
         (up - measured).length() < 2e-3,
         "{up:?} against {measured:?}"
     );
+    // Another wall: our own sweep's normal there, against the row a real press spawned with.
+    let ours = crate::weapons::missile_bounce_up(Vec3::new(-0.4766, -0.2448, 0.8444));
+    let pressed = Vec3::new(-0.8798, -0.4736, -0.0407);
+    assert!(
+        (ours - pressed).length() < 0.025,
+        "{ours:?} against {pressed:?}"
+    );
     // Within `0.99` of +-Z there is no perpendicular to lean in: the normal itself.
     assert_eq!(crate::weapons::missile_bounce_up(Vec3::Z), Vec3::Z);
     assert_eq!(crate::weapons::missile_bounce_up(Vec3::NEG_Z), Vec3::NEG_Z);

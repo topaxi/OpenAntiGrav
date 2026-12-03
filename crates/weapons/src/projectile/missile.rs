@@ -23,7 +23,8 @@
 //!   confidence 90).
 //!
 //! **Ours:** the launch offset to the nose by the hull's extent (the original
-//! spawns at the craft's pose, see [`super::launch`]); dropping one lock
+//! spawns at its record's `+0x20` anchor, 4.87 ahead on Venom/Assegai; ours is
+//! about 4.7, `missile.md`, "A real press: the launch and the first wall"); dropping one lock
 //! condition (see [`lock`]); a slot index where the original has a pointer.
 
 use crate::Craft;

@@ -142,9 +142,10 @@ if (world->live < 0x2e) {
 handler clears), so `+0x10` is not a body field. `Weapon_RequestFire`
 (`0x08862d9c`) ends by copying its second argument there, and
 `Ship_FireHeldWeapon` passes `*(entity+0x794)+0x140`, which reads as the craft's
-velocity (see [A real press](#a-real-press-the-launch-and-the-first-wall)). A fire
-bit written by hand skips that store and leaves the vector at zero, so the
-`< 0.1` fallback runs and the shot is not the one a player gets. Confidence **90**
+velocity (see [A real press](#a-real-press-the-launch-and-the-first-wall)). It also
+sets `record+4`, the pose the handler hands `Missile_Init`, to `record+0x20`. A fire
+bit written by hand skips both: the vector is zero, so the `< 0.1` fallback runs,
+the pose is whatever `+4` last held, and the shot is not the one a player gets. Confidence **90**
 (decompile, and the two runs of that section).
 
 **The target is passed through unchecked**, and that settles a question this
@@ -641,7 +642,8 @@ restarts of one state, one track, one craft). Not measured: an opponent's shot.
 
 The first update flies at `0.75` of the launch velocity (the pose's rows carry the craft's display
 scale); ours leaves unscaled for that one update, 0.7 unit. Not wired. The first update's position
-read `4.87` ahead of the craft's, where ours spawns at the hull's nose, about `4.7`.
+read `4.87` ahead of the body's: that is the `record+0x20` anchor the press installs (a hand-set
+bit started at the body's own position). Ours spawns at the hull's nose, about `4.7`.
 
 ## The bounce burst's frame
 
