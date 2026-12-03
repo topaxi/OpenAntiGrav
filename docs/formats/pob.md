@@ -1767,7 +1767,7 @@ magic. The sweep is a no-op without `OAG_SWEEP`.
 
 | Source | Effects | Refused by name | With class 6 or 7 | Still on the white profile | Wired and white | Unwired and white | White emitters |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| HD/Fury | 84 | 1 | 69 | 55 | 26 | 29 | 98 |
+| HD/Fury | 84 | 1 | 69 | 52 | 23 | 29 | 93 |
 | 2048 | 100 | 2 | 51 | 47 | 15 | 32 | 77 |
 | Omega (`particles` and `particles2048`, 97 and 112 distinct) | 209 | 4 | 115 | 107 | 41 | 66 | 194 |
 | Pure (EU and USA, identical) | 37 | 0 | 13 | 8 | 4 | 4 | 10 |
@@ -1805,25 +1805,25 @@ frequency of the trigger. `c6`/`c7` are the streak emitters still white.
 
 | # | Tier | Effect | Trigger | Origin | White | What a player sees it on, and why it ranks here |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 0 | `WO_SHIP_COLL_SPARK_NODAMAGE` | `CollisionSparkNoDamage` | inherited from Pulse | c6 1, c7 1 | every cage, floor or reset contact: no weapon needed |
-| 2 | 0 | `WO_BLUE_WELDER` | circuit scenery | not a trigger | c7 1 | the welder sparks a circuit places, every lap of the circuits that have one |
+| 1 | 0 | `WO_SHIP_COLL_SPARK_NODAMAGE` | `CollisionSparkNoDamage` | inherited from Pulse | **wired** 2026-12-03 | every floor or reset contact: no weapon needed (`ps3-hdfury-eu/ship-collision-fx.md`, "The no-damage spark against the original") |
+| 2 | 0 | `WO_BLUE_WELDER` | circuit scenery | not a trigger | c7 1 | **draws nothing on HD today**: HD's `circuit_effects` rule is unread, so no placed effect plays; the white strip is not exposed |
 | 3 | 1 | `WO_DAMAGE_MODERATE` | `DamageModerate` | measured | c6 1 (`sparks`) | plays in two of the three damage states (40 to 70 shield, and beside CRITICAL under 40) |
 | 4 | 1 | `WO_DAMAGE_MILD`, `WO_DAMAGE_CRITICAL` | `DamageMild`, `DamageCritical` | measured | c6 1 each (CRITICAL's whole effect) | a craft above 70, and one at 40 or under, after a weapon hit |
-| 5 | 1 | `WO_WEAPON_ABSORB` | `ShieldAbsorb` | measured | c6 1 | every pickup absorbed (the burst's own streak; its `glow` template is wired) |
-| 6 | 1 | `WO_SHIP_SPARK_DAMAGE_WEAPON` | `WeaponSpark` | measured | c6 3 | a Cannon round hitting a craft: one weapon only |
-| 7 | 1 | `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` | `LeachHitSpark` | measured | c6 2 | a LeachBeam drain landing: one weapon only |
+| 5 | 1 | `WO_WEAPON_ABSORB` | `ShieldAbsorb` | measured | **wired** 2026-12-03 | every pickup absorbed (`weapon-absorb-pairs.md`, "HD: the burst's streak is a sheet bar") |
+| 6 | 1 | `WO_SHIP_SPARK_DAMAGE_WEAPON` | `WeaponSpark` | measured | c6 3 | a Cannon round hitting a craft: one weapon only; **not decided**, the hull contact spark swamps it (`particle-triggers.md`, "The LeachBeam hit spark against the original") |
+| 7 | 1 | `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` | `LeachHitSpark` | measured | **wired** 2026-12-03 | a LeachBeam drain landing: one weapon only |
 | 8 | 2 | `WO_BOMB_EXPLO_DETONATOR`, `WO_MINE_EXPLO`, `WO_MINE_EXPLO_DETONATOR`, `WO_MINE_EXPLO_DETONATOR_DEAD` | the Mine and Detonator Bomb blasts | measured or inherited | c6 2 to 3 each | mines and the Detonator's bomb |
 | 9 | 2 | `WO_ROCKET_EXPLO` | `CraftBlast` | inherited from Pulse | c6 3 | a Rocket on a craft; **decided procedural**, paired (`rocket-craft-blast.md`) |
 | 10 | 2 | `WO_CANNON_SPARKS`, `WO_MISSILE_BOUNCE`, `WO_MISSILE_HEAD`, `WO_QUAKE`, `WO_BOMB_SMOKERING`, `WO_SHURIKEN_BOUNCE`, `WO_SHURIKEN_EXPIRE`, `WO_REPULSER`, `WO_LEACHBEAM_CHARGING`, `WO_LEACHBEAM_ABSORB`, `WO_LEACHBEAM_ENERGY` | their weapon triggers | inherited from Pulse | c6 1 to 2 each | a weapon in flight or detonating; the Bomb's smoke ring `sparks` are **decided procedural** (`particle-fill.md`, "The Bomb's and the Missile's explosions paired") |
-| 11 | 2 | `WO_PLASMA_CHARGING` | `PlasmaCharging` | measured | **c7 1** (`sparks`) | the one class 7 emitter inside an effect already on the far bar: `capped_bars` names only the collision spark |
+| 11 | 2 | `WO_PLASMA_CHARGING` | `PlasmaCharging` | measured | **c7 1** (`sparks`) | the one class 7 emitter inside an effect already on the far bar; **not wired**: the original draws it as the capped bar (3 textured quads a particle, `0d799e80`, 40 to 64 live, cap 0.60 wide) but ours is 0.32 wide, about half, outside the pairing tolerance |
 | 12 | 3 | `WO_SHIP_EXPLOSION` | `WreckExplosion` | measured | c6 3 | a craft destroyed |
 | 13 | 3 | `WO_SHIP_DEATH_DAMAGE_PLUME` | `WreckPlume` | measured | c6 2 (`sparks`, `WO_ROCKET_FIRE`) | the plume of a destroyed craft |
 | 14 | 3 | `WO_DEBRIS_FIRE` | `DebrisFire` | measured | c6 1 (`WO_ROCKET_FIRE`), c7 1 (`sparks`) | the fire on the last two pieces of a wreck |
 | 15 | 4 | 29 effects with no trigger | | | 1 to 6 each | nothing today: `WO_ENGINE_FLARE`, `WO_ENGINE_JETFLARE`, `WO_DAMAGE_ELECTRIC` (Zone), `WO_DAMAGE_PLUME`, `WO_PLAYER_DAMAGE_PLUME`, `WO_DEBRIS_SPARKS`, the LeachBeam's seven others, the three Zone sparks, `wo_ship_explosion_lightshafts`, `stesparkstest` (a second `WO_SHIP_COLL_SPARK_DAMAGE` file), `wo_quake_detonator_trails`, `WO_MAGSTRIP_LIGHTNING`, `WO_UNDERWATER_GODRAYS`, `WO_DustMotes`, `TEST_BOMBSPIKES` and the rest |
 
-The `SPRITES` doc comment (`crates/hd/src/effects.rs`) names nine all-streak effects in no list; the
-sweep finds all nine on the profile and asserts it (`WO_REPULSER`, the LeachBeam's four, the weapon
-spark, the no-damage collision spark, `WO_DAMAGE_CRITICAL`, `WO_BLUE_WELDER`).
+The `SPRITES` doc comment (`crates/hd/src/effects.rs`) names the all-streak effects in no list; the
+sweep finds them on the profile and asserts it (`WO_REPULSER`, the LeachBeam's three, the weapon spark,
+`WO_BLUE_WELDER`).
 
 ### Ranked by exposure (the other titles)
 

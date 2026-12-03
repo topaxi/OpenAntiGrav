@@ -755,3 +755,20 @@ Pulse: restore the state, `scripts/psp-absorb-frames.py --port P --frames 66 --e
 520 + age - 2. Pure: the same with the entity and held-id reads above (a scratch driver, the Pure addresses are on this
 page). HD: `rpcs3-hd-missile-film.py`'s frame stepping with the grant and the circle press of this page's method table,
 then `scripts/hd-weapon-pair.py --weapon missile --team feisar --button circle` and `--button none`.
+
+## HD: the burst's streak is a sheet bar
+
+2026-12-03, `hd-hit-fx`. `WO_WEAPON_ABSORB`'s root emitter is class 6 (aspect 1.0, 3 a tick, life 5 +- 1,
+an 8 x 8 atlas) and drew the procedural white strip, which samples no sprite. RPCS3 0.0.44-20683,
+Talon's Junction, `rpcs3-hd-particle-ring.py --state 1 --button circle --press-frames 12` (ages 0.2 to
+0.52 s): the ring binds an 8 x 8 sheet of thin wisps (`0def2080`, 512 x 512) at 15 to 18 quads a draw
+(15 live an emitter, 3 a tick over 5 ticks), one quad a particle on a cell of the sheet, long 1.40,
+1.22 and 1.09 view units at 0.2, 0.37 and 0.52 s, long to short 1.1, colour `(75, 131, 168)` and
+`(70, 167, 177)`. Ours listed: long 1.40 and 1.21 at 4 and 8 ticks, ratio 1.04, colour
+`(72, 159, 176)` (hue 190 against 186 to 204), within 5 percent on size. Posed on the original's craft
+position (`--pose --pose-hold`, ours' own chase camera, which sits closer, so no screen box was scored),
+the build before draws sharp white cores at the wingtips and the build after purple electric wisps off
+the sheet, as the original's soft electric cloud does. `WO_WEAPON_ABSORB` joins HD's `far_bars`
+(`the_absorb_burst_streak_loads_as_the_sheet_bar_where_the_title_lists_it`). **2048 and Omega: checked,
+applies, not wired** (their absorb burst is HD's lineage; no frame of theirs). Pure draws its own pool
+bar (above); Pulse runs the PSP law.
