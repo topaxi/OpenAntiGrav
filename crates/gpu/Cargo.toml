@@ -32,8 +32,9 @@ workspace = true
 # Neither is used in a browser: it cannot block, and WebGPU has no pipeline cache.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 pollster.workspace = true
-# The atomic write of `driver_cache`.
+# The atomic write of `driver_cache`, and the registry its threads are waited for in.
 oag-io.workspace = true
+oag-thread.workspace = true
 
 [dev-dependencies]
 # `scratch`, for the cache files the tests write.

@@ -3288,6 +3288,7 @@ dependencies = [
  "naga",
  "oag-io",
  "oag-testdata",
+ "oag-thread",
  "pollster",
  "wgpu",
 ]
