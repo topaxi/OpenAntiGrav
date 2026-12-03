@@ -461,7 +461,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // The ribbon build draws an invented surface rather than the disc's art, so
     // it gets no sky either: the two belong to the same "show what shipped" mode.
     let sky_scene = (title, options.mode, store);
-    let sky_model = if let Some(geometry) = &ps3_geometry {
+    let mut sky_model = if let Some(geometry) = &ps3_geometry {
         environment::ps3_sky_model(&mut archives, &track, geometry, sky_scene, &mut report)
     } else if let Some(sky) = foreign_art.own_sky.take() {
         Some(sky)
@@ -493,6 +493,12 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             Some(sky)
         }
     };
+
+    // The sky's reflection map is built beside the rest of the load, so the scene finds it ready.
+    let sky_map = super::sky_map::SkyMapJob::start(
+        sky_model.as_ref(),
+        mesh::vex_water::is_tagged(&track_model),
+    );
 
     // Same reasoning as the sky: a ribbon build shows an invented surface, so it
     // shows none of the disc's art meshes, pads included. The PS3 path is
@@ -1092,6 +1098,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         fov_override: options.fov_override,
         track_sections: visibility.as_ref().and_then(|v| v.pvs().cloned()),
     };
+    sky_map.finish(&mut sky_model);
     let mut loaded = Loaded {
         started: None,
         title,

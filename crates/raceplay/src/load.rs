@@ -56,6 +56,8 @@ pub(crate) mod sim;
 pub use sim::{ModsDiffer, SimLoad, load_sim};
 #[cfg(feature = "view")]
 mod skin;
+#[cfg(feature = "view")]
+mod sky_map;
 mod start_boost_report;
 mod surfaces;
 mod track_art;
