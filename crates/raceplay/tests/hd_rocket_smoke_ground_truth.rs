@@ -100,3 +100,61 @@ fn a_volley_lays_three_ribbons_that_age_out_after_the_rockets() {
     // Each lives 1.85 s past its last node, about 111 ticks after its rocket.
     assert!(emptied > FIRE + 111, "freed at {emptied}");
 }
+
+/// **The ribbon is drawn in the circuit's scene light, not white**
+/// (`RibbonEffects_SampleLighting`, `docs/ghidra/functions/ps3-hdfury-eu/env-probes.md`, "The
+/// scene light"): every vertex's colour, less the draw's ambient, is the light at where the node
+/// lies, and on a circuit with a dark section the volley is not white. A ribbon pushed with
+/// `UNLIT_RGB` fails the first check.
+#[test]
+#[ignore = "needs a disc image"]
+fn the_ribbon_is_drawn_in_the_circuits_scene_light() {
+    let Some(loaded) = loaded() else {
+        return;
+    };
+    let lights = loaded
+        .view
+        .scene_lights
+        .clone()
+        .expect("HD's circuit ships probes");
+    let ramp = loaded
+        .ribbon_textures
+        .rocket_smoke
+        .as_ref()
+        .expect("assets")
+        .ramp
+        .clone();
+    let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    race.core.sim.world.ships[0].pickup.weapon = Some(oag_tables::weapons::Weapon::Rocket);
+    let mut buttons = oag_core::buttons::Input::new();
+    let (mut drawn, mut matching, mut white) = (0usize, 0usize, 0usize);
+    for tick in 1..=FIRE + 40 {
+        let held = if tick == FIRE {
+            1 << oag_core::buttons::Button::Square as u32
+        } else {
+            0
+        };
+        buttons.begin_frame(held);
+        race.tick(&PlayerInputs::single(InputSnapshot {
+            buttons,
+            ..InputSnapshot::EMPTY
+        }));
+        for vertex in race.rocket_smoke_vertices(&ramp) {
+            let rgb = [0, 1, 2].map(|c| {
+                (vertex.colour[c] / oag_fx::rocket_smoke::AMBIENT * 255.0).round() as u8
+            });
+            drawn += 1;
+            white += usize::from(rgb == [255; 3]);
+            // The node sits within the jitter of the rocket that was sampled: a section
+            // boundary between the two is the only way to differ.
+            matching += usize::from(rgb == lights.at(vertex.position));
+        }
+    }
+    println!("{drawn} ribbon vertices, {matching} in the light at their position, {white} white");
+    assert!(drawn > 0, "the ribbons drew nothing");
+    assert!(
+        matching * 100 >= drawn * 95,
+        "{matching} of {drawn} vertices in the scene light at their position"
+    );
+    assert!(white < drawn, "every vertex white");
+}
