@@ -206,12 +206,22 @@ The clamp vector at `0x00ad7bc0` is filled with `1.0` by the static initialiser 
 - **The colour.** Every channel of every sample is the law's value minus one. That step is not
   in the sample. A plain-walk particle shows it too: in the same ring dumps (the MILD and the
   MODERATE hit, `scripts/hd-particle-draws.py`), no vertex of any table-walked quad reaches `R = 255`, where the tables author
-  `255`. Every such vertex reads `254`, so the vertex write subtracts one (a `* 255 >> 8` or an
-  equivalent), for every HD particle. That is open, not this lane's law. The tolerance was written after
+  `255`; every such vertex reads `254`. Their green and blue match no table entry either, so the
+  dumps are consistent with a one-step drop in the vertex write for every HD particle but do not
+  establish it: cause unread, open, not this lane's law. The tolerance was written after
   the disc-side law had been seen one off and before ours was run: **ours' light within 1 of the
   live vertex per channel**. Ours draws `L` itself, 1 above the live vertex on every channel (the
   vertex step is not modelled): inside
   the tolerance on all 15 channels.
+- **Ours' anchor.** `oag_raceplay::damage_fx::anchor` puts the smoke at the `Engine Flare` locator
+  plus 1.125 world units toward the nose ([particle-triggers.md](particle-triggers.md), "The
+  smoke's anchor against a frame"): 2.6 (Feisar), 4.4 (Qirex) and 4.9 (Piranha) units aft of the
+  centre. Aft 3.5 to 7 units hits the live section at all five ages, aft 2.5 to 3 at four (0.34 s
+  lands on 45, `(37, 56, 76)`, 14 to 24 darker than live), aft 2 at three. The rival's team is not in
+  the dump, and whether its craft table is the same frame as the particle update is unread (2.2
+  units a frame at this speed), so this cannot tell ours' anchor from the original's. It weakly
+  favours the anchor sitting further aft than Feisar's, which is the open Z sign in
+  `damage_fx` taken the other way. Not decided here.
 - **No section fits by chance.** The four section colours run `44 -> 47` in step with the rival's
   travel at about 12 units per section. The next section, 48, is `(28, 63, 88)`, which no
   sample shows.
