@@ -16,7 +16,7 @@
 //! that plays another title is refused by name before anything connects.
 //!
 //! **One local person per machine** in this cut: no split screen on a LAN client, and every
-//! person flies the host's ship (the wire carries one team per race). Weapons are on, our AI
+//! person flies the host's ship (the wire carries one team per race). Weapons follow the mode, our AI
 //! flies the opponents and the host's race is the RACE page's mode where a network race can run
 //! it, else a Single Race (`docs/networking/README.md`, "LAN play"). Everything runs on the same [`oag_ui_screens::join`]
 //! screen the LOCAL MULTIPLAYER join step uses, in its list form.
@@ -779,7 +779,8 @@ fn seed() -> u64 {
 
 /// The race a LAN host offers, from the pages' options: the title's own name (what a joiner's
 /// disc is checked against), the circuit, ship and mode picked (a Single Race for a mode a
-/// network race cannot run), with an Eliminator's RULES and TARGET picks, weapons on, the host
+/// network race cannot run), with an Eliminator's RULES and TARGET picks, the mode's own weapons
+/// rule (a LAN lobby has no WEAPONS row to say otherwise), the host
 /// alone until START fixes the head count.
 pub(super) fn lan_params(
     title: &str,
@@ -801,7 +802,7 @@ pub(super) fn lan_params(
         seed,
         people: 1,
         opponents: options.opponents,
-        weapons: true,
+        weapons: mode.weapons_enabled(),
         laps: options
             .laps_override
             .map_or(0, |laps| u8::try_from(laps).unwrap_or(u8::MAX)),
@@ -822,7 +823,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_hosted_race_has_weapons_on_and_is_named_for_the_title() {
+    fn a_hosted_race_is_named_for_the_title_and_arms_only_a_mode_with_weapons() {
         let options = oag_raceplay::Options {
             mode: oag_race::Mode::TimeTrial,
             track: Some("circuit".into()),
@@ -837,7 +838,7 @@ mod tests {
         );
         assert_eq!(params.title, "Wipeout Pulse");
         assert_eq!(params.mode, "time_trial", "the pages' mode is the race's");
-        assert!(params.weapons);
+        assert!(!params.weapons, "a Time Trial has none");
         assert_eq!(
             (params.track.as_str(), params.team.as_str()),
             ("circuit", "assegai")
@@ -864,6 +865,11 @@ mod tests {
                 mode => mode,
             };
             assert_eq!(params.mode, runs.name(), "{mode:?}");
+            let armed = matches!(
+                runs,
+                oag_race::Mode::SingleRace | oag_race::Mode::Eliminator
+            );
+            assert_eq!(params.weapons, armed, "{mode:?}");
             let carried = (
                 params.eliminator_rules.as_str(),
                 params.eliminator_score_target,
