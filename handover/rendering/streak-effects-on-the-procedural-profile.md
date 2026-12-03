@@ -55,8 +55,8 @@ is in `pob.md`, "Ranked by exposure"):
    then wire. 2 hours for alpha on HD (re-run the bounce/absorb films' alpha).
    Pure updates its particles about 30 times a second (`0.03337` s a step) and ours 60: stepped at the original's length
    ours matches to `0.004` on one boot, at 60 Hz it is off by up to `0.41` just past a short segment. Decide whether Pure's
-   particles step at 1/30 (render-side `oag-fx`; ADR-0007 is about the simulation), and check the step on HD and Omega
-   films too. Kind: decision, then wire. 2 to 3 hours.
+   particles step at 1/30, its own game rate (a departure from the fixed 60 Hz step of ADR-0007), and check the step on HD
+   and Omega films too. Kind: decision, then wire. 2 to 3 hours.
    Also from that read, unmeasured: on Pulse a constant or random size block looks unscaled by the severity
    (`particle-channels.md`, "Not read or not wired"); read `ParticleSystem_DrawParticle` for it, then probe `+0x70` on a
    hit spark. Kind: read, then capture. 1 hour.
