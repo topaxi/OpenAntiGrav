@@ -120,8 +120,8 @@ campaign's own launch plays and records. **Free Play** is the one mode that is n
 medal event: the disc names it and a "Free play session results" string and no medal law
 reaches it, so this build races the chosen circuit and class as a single race whose cell
 cannot award a medal (`oag_tables::pure_campaign::free_play_event`, targets 0/0/0) and is
-never written to `[[campaign]]` (chosen, not measured). `Team Selection`'s Back, and the
-end of any chain race, return to the screen that picked the event with the cursor on it.
+never written to `[[campaign]]` (chosen, not measured). `Team Selection`'s Back returns to the
+screen that picked the event; a race's end is below ("After a race").
 
 ## The art on the right-hand side
 
@@ -183,16 +183,44 @@ menu was not traced). **Chosen, not measured:** a later class opens once the cla
 holds any tournament medal, the shape of the disc's own
 `Tournament="Alpha" class="asSelected" medal="Any"` rows. `--unlock-all` offers all five.
 
-**After a race.** Pure ships no EndRace screens this build reads, so a finished race
-shows the built-in results table, and its Cross, Start or a click leaves it: a single
-event returns to the screen that picked it (circuit, tournament or Zone circuit) with the
-cursor on it and its medal shown; a tournament with a leg to go starts that leg instead
-(the medal is judged after the last). Escape abandons a tournament.
+## The cursor
+
+**The original keeps no position in the chain (confidence 90).** Walked on PPSSPP v1.20.4,
+software renderer, 2026-12-03, screenshots at 960x544, a profile created and saved on the
+stick:
+
+| Case | What was walked | What the original showed |
+| --- | --- | --- |
+| Fresh profile (`pure-psp-eu.chd`) | Tournament, Venom, Alpha, `Team Selection`, Back to `Main Menu`; Single Race, Vector, Alpha, Chenghou Project, `Team Selection`, Back; Zone, `Pro Tozo` | `Main Menu` opens `Single Player` on its first row. Each Back (triangle) goes **one screen**: `Team Selection` to `Track` or `Tournament Selection`, then `League`, `Class`, `Single Player`, `Main Menu`. **Every screen arrives on its first row**, on Back too: after choosing Venom, Back to `Class Selection` shows Vector; after choosing Tournament, Back shows Single Race; after Chenghou Project, Back from `Team Selection` shows Vineta K. Zone goes from its circuit straight into the race (no class, league or team) |
+| After a race, same boot (EU and USA) | Zone and Tournament left by the pause menu's Quit; a Tournament leg finished (the craft destroyed under Autopilot) then `Quit Tournament`; a Single Race finished the same way then `Return To Main Menu` | Every one lands on `Main Menu`; `Single Player` then opens on its first row |
+| After a reboot (EU save from the profile's creation; USA save autosaved after the tournament leg) | `LOAD`, then `Single Player`, then `Class Selection` | First row on both |
+
+`Team Selection` rests on its first row too (read once, USA: Auricom picked and raced, the
+race quit, `Team Selection` reopened on Feisar). **This build keeps the team**, as every other
+title's Ship Select does (`oag_game::settings::Race::opening_team`,
+`settings::race::tests::pure_opens_team_selection_on_feisar_until_a_team_is_picked`); that is
+the maintainer's choice, 2026-12-03.
+
+This build matches the rest: every chain screen arrives on its first row, Back is one screen,
+`SINGLE PLAYER` opens on the mode screen with no position kept across openings or launches,
+and `Team Selection`'s Back lands on the screen that picked the event
+(`campaign_cursor_ground_truth::pure_chain`, one test per case).
+
+## After a race
+
+**The original lands on `Main Menu` (confidence 85)**, whatever ended the race (above). A
+finished Single Race first autosaves and offers `Return To Main Menu` (selected), `Race
+Again` and `Next Race`; a finished Tournament leg shows the leg's table and the standings,
+autosaves, and offers `Next Race` (selected) and `Quit Tournament`. This build reads no
+Pure EndRace screens, so a finished race shows the built-in results table, and its Cross,
+Start or a click leaves it for `Main Menu`; a tournament with a leg to go starts that leg
+instead (the medal is judged after the last), and Escape abandons it. `Race Again`,
+`Next Race` and the two tables are not built.
 
 **Walked windowed, 2026-10-12** (Xvfb, software Vulkan, `--autopilot --autopilot-skill ace`,
 mouse only, Back by the secondary button): SINGLE PLAYER, Time Trial, Venom, Alpha, Vineta K,
 `Team Selection`, a flown race, the built-in results table, a click out of it, and the chain
-back on `Track Selection` with the cursor on Vineta K. Also a Vector time trial and a Vector
+back on `Track Selection` (the landing before 2026-12-03; it is `Main Menu` now, above). Also a Vector time trial and a Vector
 single race, each through the same path. The three runs **earned no medal**, each just short
 (a Venom time trial 111.43 s against the 111 s bronze limit, Vector 130.47 s and 130.75 s
 against 130 s, a single race finished fourth), so each wrote an empty `[[campaign]]` row; the

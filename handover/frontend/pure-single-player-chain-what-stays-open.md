@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pure]
-updated: 2026-12-01
+updated: 2026-12-03
 summary: "What opens Flash, Rapier, Phantom; DLC packs lack chain leagues, team names and blurbs; capture a medal profile"
 ---
 
@@ -17,7 +17,8 @@ summary: "What opens Flash, Rapier, Phantom; DLC packs lack chain leagues, team 
 - **`MedalCount`'s counter.** `Medal_Evaluate` raises gold/silver/bronze counters (`+0x7c`/`+0x78`/`+0x74`) on every award, repeat or not; whether the `MedalCount` check sums them and whether a replay counts again was not traced. The chain counts each event's best medal once (chosen). A live PPSSPP check: earn one medal twice and read `MedalCount`'s operand.
 - **Pure's own opponent in the campaign** is wired by the `pure-orig-driver` lane (`Title::race.original_opponent`); a campaign race is already marked as a campaign cell, so nothing here changes for it.
 - **The race box does not gate.** Pure's Track Selection and Team Selection filter by the same unlock rows in the original in every mode. Only the chain and `Team Selection` (via `pure_locked_teams`) read them here; the race box's circuit list does not drop a Classic or Zone circuit until its medal count is met. `oag_game::unlock::Gate` is the place if the maintainer wants it.
-- **Pure has no EndRace screens here, so a finished race shows the built-in results table.** `endrace_style: None` on Pure; the table's Cross/Start (or a click) is the way out: a single event returns to the chain on the screen that picked it, and a tournament with a leg to go advances to it. Pure's own end-of-race screens (`Race Complete`, rewards, a standings table) are unread.
+- **Pure has no EndRace screens here, so a finished race shows the built-in results table.** `endrace_style: None` on Pure; the table's Cross/Start (or a click) is the way out: a single event lands on `Main Menu` (as the original does), and a tournament with a leg to go advances to it. Pure's own end-of-race screens (`Race Complete`, rewards, a standings table, the `Return To Main Menu` / `Race Again` / `Next Race` and `Next Race` / `Quit Tournament` choices, `docs/formats/pure-campaign.md`, "After a race") are not built.
+- **The chain's footer draws no `Back` hint** (the original's reads Confirm and Back), so a touch player has the system Back but nothing to tap; the pointer's secondary button and Escape work.
 - **The tournament medal is judged on the last leg only**, as `Medal_Evaluate` does; Esc after any leg abandons the series. The last leg's medal through the window is unwalked (the headless `pure_chain_walk_ground_truth` covers all four legs and the rank).
 - **Time trial laps.** `RaceTimes` is a whole-race figure; the chain races the mode's default (three). A Pure capture of a time trial's lap counter would settle it.
 - **No sound on the chain's own events beyond the menu cues**; Pure's `FE` name voices are not wired.
