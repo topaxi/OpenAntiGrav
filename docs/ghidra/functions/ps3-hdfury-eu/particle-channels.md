@@ -158,7 +158,12 @@ Each is above the two-standard-error bar the earlier lanes used and at most 1.1 
 law is kept title-wide: it is the update every HD emitter runs, and on the Rocket wall the quad
 that moves is now the original's size where it was twice it. The posed Rocket volley is narrower
 and tighter than the original's (particle-fill.md, "What else the films show"), so the pixel score
-there does not isolate the size.
+there does not isolate the size. What moves on `rocket-wall-0333` (seed of the pair, 6,245 pixels, one
+patch under the blast's lower edge, x 857 to 1102, y 477 to 742 of 1920 by 1080): the track
+blast's `FIRESPIKES`, now half as wide, no longer saturate that patch, and the wall and smoke show
+through (mean RGB 156, 176, 179 to 140, 163, 162). The original's frame is saturated white there
+(153, 171, 181 in the patch), from a blast it places lower and wider than ours does, not from
+larger spikes. The quads are the original's size; the rise is the placement.
 
 **How many emitters move.** Of HD's 93 emitters with a stepped size block (every effect the title
 loads), 21 differ from the keys at the age by more than 10 % of their peak at some draw, for a
