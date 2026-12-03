@@ -81,7 +81,7 @@ impl Drawable {
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         block: ViewBlock,
-        pipelines: &[wgpu::RenderPipeline; 2],
+        pipelines: &[oag_mesh::mesh_render::Pipeline; 2],
     ) -> SceneStats {
         let mut stats = SceneStats::default();
         let mut binds = oag_gpu::perfprobe::Binds::default();
@@ -95,7 +95,7 @@ impl Drawable {
         self.bind_arrays(pass);
         let mut cursor = self.geometry.cursor(pass);
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
-        let mut current: Option<&wgpu::RenderPipeline> = None;
+        let mut current: Option<&oag_mesh::mesh_render::Pipeline> = None;
         let shows = self.shows(block);
         for draw in self
             .model
@@ -276,7 +276,7 @@ impl Drawable {
         self.bind_arrays(pass);
         let mut cursor = self.geometry.cursor(pass);
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
-        let mut current: Option<&wgpu::RenderPipeline> = None;
+        let mut current: Option<&oag_mesh::mesh_render::Pipeline> = None;
         for index in self.track_shine_shown(block, track, sources, cull) {
             let draw = &self.model.draws[first + index];
             let pipeline = &self.blend_pipeline[usize::from(draw.culled)];

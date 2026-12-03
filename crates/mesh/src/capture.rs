@@ -243,6 +243,8 @@ fn capture_pixels(
         prepass: _,
         culled: _,
         unwritten: _,
+        uniform_layout: _,
+        anim_layout: _,
     } = build(
         &device,
         &queue,
