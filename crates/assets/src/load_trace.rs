@@ -14,6 +14,9 @@
 //! (music, speed plans), over the wall clock from [`begin`] to [`finish`]. What is left is
 //! printed as "unaccounted". See `docs/architecture/load-time.md`, "Reading a load from the log".
 //!
+//! A thread started by the load itself takes its trace with it ([`handoff`]), and the table
+//! is printed once the load has finished and every such thread has ended.
+//!
 //! [`live`] is the other half for the dev overlay: the stages open now, per thread. It needs no
 //! trace and no `debug` log, only [`live::set`].
 
@@ -30,10 +33,70 @@ pub mod live;
 /// The load being traced, if any: the one [`begin`] opened.
 static CURRENT: Mutex<Option<Arc<Shared>>> = Mutex::new(None);
 
+#[derive(Debug)]
 struct Shared {
     label: String,
     began: Instant,
     done: Mutex<Vec<Done>>,
+    pending: Mutex<Pending>,
+}
+
+/// What the table waits for.
+#[derive(Debug, Default)]
+struct Pending {
+    /// The [`Held`]s alive.
+    held: usize,
+    /// The wall clock, set by [`finish`] and taken by whoever prints the table.
+    wall: Option<Duration>,
+}
+
+impl Shared {
+    /// Logs the table, once the load has finished and no [`Held`] is left.
+    fn print_if_due(&self) {
+        let wall = {
+            let mut pending = self.pending.lock().unwrap_or_else(PoisonError::into_inner);
+            if pending.held > 0 {
+                return;
+            }
+            pending.wall.take()
+        };
+        let Some(wall) = wall else {
+            return;
+        };
+        let mut done = self
+            .done
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        done.sort_by_key(|stage| (stage.start, stage.depth));
+        log::debug!("{}", Summary::of(&self.label, &done, wall).table());
+    }
+}
+
+/// A claim on a trace that holds its table back until dropped.
+#[derive(Debug)]
+struct Held(Arc<Shared>);
+
+impl Held {
+    fn new(shared: Arc<Shared>) -> Self {
+        shared
+            .pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .held += 1;
+        Self(shared)
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        self.0
+            .pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .held -= 1;
+        self.0.print_if_due();
+    }
 }
 
 /// What a thread has read since it started, summed. A stage reports the difference.
@@ -143,6 +206,7 @@ fn begin_if(label: &str, enabled: bool) {
             label: label.to_string(),
             began: Instant::now(),
             done: Mutex::new(Vec::new()),
+            pending: Mutex::default(),
         })
     });
     *CURRENT.lock().unwrap_or_else(PoisonError::into_inner) = shared;
@@ -162,42 +226,66 @@ pub fn is_open() -> bool {
 #[must_use = "the thread leaves the trace when this drops"]
 pub struct Scope {
     attached: bool,
+    /// Dropped after the thread has closed its stages, so the table has them.
+    held: Option<Held>,
     _not_send: PhantomData<*const ()>,
+}
+
+/// The trace open when [`handoff`] was called, for a thread about to be started. The thread's
+/// stages are in that trace's table however late it gets to run, which a thread calling
+/// [`join_concurrent`] itself is not: the load may have finished by then.
+#[derive(Debug)]
+#[must_use = "the table waits for this to be joined or dropped"]
+pub struct Handoff(Option<Held>);
+
+/// Takes the open trace, if there is one, for a thread this one is about to start.
+pub fn handoff() -> Handoff {
+    Handoff(open_trace().map(Held::new))
+}
+
+impl Handoff {
+    /// [`join_concurrent`] on the new thread, to the trace [`handoff`] took.
+    pub fn join(self) -> Scope {
+        let shared = self.0.as_ref().map(|held| Arc::clone(&held.0));
+        let mut scope = attach(true, shared);
+        scope.held = self.0;
+        scope
+    }
 }
 
 /// Puts the calling thread to work for the open trace, if there is one.
 pub fn join() -> Scope {
-    attach(false, true)
+    attach(false, open_trace())
 }
 
-/// [`join`] for a thread that runs beside the load (race music, the speed plans): its stages
-/// are listed apart and do not count towards the share of the wall clock the load explains.
+/// [`join`] for a thread that runs beside the load (race music): its stages are listed apart
+/// and do not count towards the share of the wall clock the load explains.
 pub fn join_concurrent() -> Scope {
-    attach(true, true)
+    attach(true, open_trace())
 }
 
 /// [`join`] for the live view alone: the thread's stages show on the dev overlay and are never
 /// part of a trace, for work that has no load to belong to (the menus' background workers).
 pub fn watch() -> Scope {
-    attach(true, false)
+    attach(true, None)
 }
 
-fn attach(concurrent: bool, traced: bool) -> Scope {
+fn open_trace() -> Option<Arc<Shared>> {
+    CURRENT
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+}
+
+fn attach(concurrent: bool, shared: Option<Arc<Shared>>) -> Scope {
     let inert = Scope {
         attached: false,
+        held: None,
         _not_send: PhantomData,
     };
     if LOCAL.with(|local| local.borrow().is_some()) {
         return inert;
     }
-    let shared = if traced {
-        CURRENT
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
-    } else {
-        None
-    };
     let watched = live::enabled();
     if shared.is_none() && !watched {
         return inert;
@@ -219,6 +307,7 @@ fn attach(concurrent: bool, traced: bool) -> Scope {
     });
     Scope {
         attached: true,
+        held: None,
         _not_send: PhantomData,
     }
 }
@@ -336,7 +425,8 @@ impl Drop for Span {
     }
 }
 
-/// Closes the trace and logs its table at `debug`. Nothing when none is open.
+/// Closes the trace and logs its table at `debug`, once every thread a [`handoff`] gave it to
+/// has ended; the wall clock stops here whenever that is. Nothing when none is open.
 pub fn finish() {
     let Some(shared) = CURRENT
         .lock()
@@ -345,14 +435,12 @@ pub fn finish() {
     else {
         return;
     };
-    let wall = shared.began.elapsed();
-    let mut done = shared
-        .done
+    shared
+        .pending
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .clone();
-    done.sort_by_key(|stage| (stage.start, stage.depth));
-    log::debug!("{}", Summary::of(&shared.label, &done, wall).table());
+        .wall = Some(shared.began.elapsed());
+    shared.print_if_due();
 }
 
 /// A load's stages against its wall clock.
