@@ -4,6 +4,7 @@ use oag_pob::{Channel, ChannelMode};
 
 use super::SizeSteps;
 use crate::psys::System;
+use crate::psys::particle::Particle;
 use crate::psys::tests::{DT, effect};
 
 fn keyframed(lo: f32, hi: f32, keys: &[(f32, f32)]) -> Channel {
@@ -160,4 +161,62 @@ fn an_overshot_size_draws_mirrored_at_its_own_extent() {
     }
     assert!((halves[0] - 1.0).abs() < 1e-3, "{halves:?}");
     assert!((halves[1] - 3.5).abs() < 1e-3, "{halves:?}");
+}
+
+/// Wipeout Pulse's `WO_MISSILE_BOUNCE` `drift_down`, baked off the PSP disc, holds what the
+/// original's table does and draws what the original drew: its size keys at `0.4359` and `0.4385`
+/// are one time of the merged timeline, and the first draw past it still holds `0.995` where the
+/// keys give `0.33` (`docs/ghidra/functions/psp-pulse-usa/particle-channels.md`, "Read live").
+#[test]
+#[ignore = "needs data/images/pulse-psp-usa.chd"]
+fn pulses_baked_drift_down_draws_what_the_original_drew() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-usa.chd") else {
+        return;
+    };
+    let mut archive =
+        oag_assets::Archive::open(&format!("{}:PSP_GAME/USRDIR/Data.wad", image.display()))
+            .expect("open Data.wad");
+    let blob = archive
+        .read_name(&crate::sparks::effect_path("WO_MISSILE_BOUNCE"))
+        .expect("the entry reads");
+    let effect = crate::psys::Effect::parse(&blob, crate::psys::ColourScale::Full).expect("parses");
+    let steps = effect
+        .emitters
+        .iter()
+        .find(|e| e.name == "drift_down")
+        .and_then(|e| e.authored_size_steps.clone())
+        .expect("drift_down bakes");
+
+    let close = |got: &[f32], want: &[f32], tolerance: f32| {
+        assert_eq!(got.len(), want.len(), "{got:?}");
+        for (g, w) in got.iter().zip(want) {
+            assert!((g - w).abs() < tolerance, "{got:?} against {want:?}");
+        }
+    };
+    close(
+        &steps.times[..6],
+        &[0.0, 0.4359, 0.5744, 0.7179, 0.8436, 1.0],
+        1e-3,
+    );
+    close(
+        &steps.rates[..5],
+        &[1.595, -2.562, 2.47, -0.038, 0.031],
+        5e-3,
+    );
+
+    // One particle's life, 69.4 updates at the original's age step of `0.4475 / 31`.
+    let d_age = 0.4475 / 31.0;
+    let mut particle = Particle::DEAD;
+    steps.seed(&mut particle);
+    let (mut age, mut drawn) = (0.0, Vec::new());
+    for _ in 0..32 {
+        drawn.push(particle.stepped_size);
+        age += d_age;
+        steps.step(&mut particle, age, d_age);
+    }
+    close(
+        &[drawn[0], drawn[1], drawn[30], drawn[31]],
+        &[0.3048, 0.3283, 0.9955, 0.9585],
+        3e-3,
+    );
 }
