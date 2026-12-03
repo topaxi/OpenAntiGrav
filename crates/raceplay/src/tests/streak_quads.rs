@@ -10,7 +10,8 @@
 //! ```
 //!
 //! `OAG_STREAK_TICKS` is `FROM,TO,STEP` in simulation ticks after the effect starts (default
-//! `30,240,4`). Each effect is loaded with HD's own lists plus its own name in `far_bars` and
+//! `30,240,4`). An instance holds `oag_fx::psys::MAX_PARTICLES` particles and evicts the one nearest
+//! death, so a late window reads a looping effect with its short-lived emitters starved. Each effect is loaded with HD's own lists plus its own name in `far_bars` and
 //! `sprites`, started at the origin at scale 1, stepped over four seeds, and measured as seen by a
 //! camera looking down -Z. Each streak emitter is measured alone: the others keep emitting, so a
 //! child spawns off its parent, but draw with zero alpha. `docs/rendering/particle-fill.md`,
@@ -116,7 +117,10 @@ fn streak_quads() {
             let mut long: Vec<f32> = found.iter().map(|q| q.0).collect();
             let mut short: Vec<f32> = found.iter().map(|q| q.1).collect();
             let mut ratio: Vec<f32> = found.iter().map(|q| q.0 / q.1).collect();
-            let colour = found.get(found.len() / 2).map_or([0.0; 4], |q| q.2);
+            let colour: [f32; 4] = std::array::from_fn(|channel| {
+                let mut values: Vec<f32> = found.iter().map(|q| q.2[channel]).collect();
+                deciles(&mut values).1
+            });
             let (long, short, ratio) =
                 (deciles(&mut long), deciles(&mut short), deciles(&mut ratio));
             println!(

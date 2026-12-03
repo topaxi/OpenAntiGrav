@@ -993,6 +993,11 @@ named, and a row below 80 says why:
 | **2** | **Quake** | readout 15; `Weapon_FireFromSlot`'s state-2 handler (`0x0012daa0`) sets slot `+0x200` bit `0x8`, which `QuakeManager_Fire` (`0x00147d18`) clears, and the live `g_quake` block (`0x00ae98c0`) runs (speed `270`, age, amplitude) the moment it is fired. `scripts/rpcs3-hd-quake.py`, `docs/ghidra/functions/ps3-hdfury-eu/quake.md` | **90** |
 | 3, 6, 10 | unresolved | readouts 1, 0, 1; state 3 never fired (again 2026-11-27, one boot: the pair `[3, 3]` was still in the slot after a four-frame press), so the Mine has no known word and has not been filmed | - |
 
+2026-12-03 (`rpcs3-hd-particle-ring.py`, the weapons-on grid): with the craft held still, states 3
+and 6 drew no particle quad after a 60-frame press, and state 8 drew none in a film into a wall or
+one flying free. A Mine blast (an AI craft's) was caught anyway about 460 units ahead of a
+restored race, so the Mine blast needs no pickup word to be filmed, only luck.
+
 The state is **not** Pulse's craft id: Pulse's Mine is 8 and Bomb 9 by id and 8 and 9 by
 bit (`0x2`, `0x100`); here the same bits sit on the other numbers (state 9 sets `0x2`, state 8
 `0x100`: `0x0012d970`'s sixteen handlers at `0x0012da48..`), and the readout and the
