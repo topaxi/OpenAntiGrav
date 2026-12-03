@@ -806,7 +806,10 @@ impl Session {
         race_options.eliminator_kill_target =
             self.settings.race.eliminator_kill_target(race_options.mode);
         // The RULES row's pick, for an Eliminator on a title that offers one.
-        race_options.eliminator_rules = self.settings.race.eliminator_rules(race_options.mode);
+        let picked = self.settings.race.eliminator_rules(race_options.mode);
+        race_options.eliminator_rules = self.shell.as_ref().map_or(picked, |shell| {
+            crate::rules_row::rules_in_play(shell.title, race_options.mode, picked)
+        });
         // The TARGET row's pick, for an Eliminator only. A stored value this disc's slider does
         // not step through (a hand edit, a pick from another source) races the minimum, as the
         // row shows.

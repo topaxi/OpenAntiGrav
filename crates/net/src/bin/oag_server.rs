@@ -111,6 +111,9 @@ struct Cli {
     /// The score a FURY Eliminator ends on; 0 is the rules' own minimum.
     #[arg(long, default_value_t = 0)]
     score_target: u16,
+    /// The kills an Eliminator ends on under the title's own rules; 0 is the mode's own.
+    #[arg(long, default_value_t = 0)]
+    kill_target: u8,
     /// Each person's Pilot Assist level in seat order (`off`, `normal`, `extreme`); a seat
     /// left out flies without it.
     #[arg(long, value_delimiter = ',')]
@@ -175,6 +178,7 @@ fn main() -> Result<()> {
         zone_target: cli.zone_target,
         eliminator_rules: cli.eliminator_rules.clone(),
         eliminator_score_target: cli.score_target,
+        eliminator_kill_target: cli.kill_target,
     };
     let (race, title) = oag_net::race::load(&params, &source)?;
     params.title = title.to_string();

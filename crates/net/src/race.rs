@@ -79,6 +79,10 @@ pub fn options(params: &RaceParams, source: &str) -> Result<Options> {
         // `score_law` takes only a step the rule set offers in a network race.
         eliminator_score_target: (fury && params.eliminator_score_target > 0)
             .then_some(u32::from(params.eliminator_score_target)),
+        eliminator_kill_target: (mode == oag_race::Mode::Eliminator
+            && !fury
+            && params.eliminator_kill_target > 0)
+            .then_some(u32::from(params.eliminator_kill_target)),
         no_driver_for_class: !oag_ai::coverage::project_driver_covers(&params.class),
         server_source: true,
         // A network race: it mounts the room's mods and nothing else that changes a race
@@ -98,19 +102,41 @@ pub fn rule_set(name: &str) -> Option<RuleSet> {
     RuleSet::from_name(name)
 }
 
-/// What a race message or a room says of the Eliminator picks `options` holds, the inverse of
-/// [`options`]: the rule set's name (empty for the title's own) and the score target (`0` for the
-/// rules' own minimum). Only a FURY Eliminator says anything.
+/// What a race message or a room says of the Eliminator picks.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EliminatorPicks {
+    /// The rule set's name, empty for the title's own.
+    pub rules: String,
+    /// The FURY score target, `0` for the rules' own minimum.
+    pub score_target: u16,
+    /// The kill-count target, `0` for the mode's own.
+    pub kill_target: u8,
+}
+
+/// The picks `options` holds, the inverse of [`options`]: nothing outside an Eliminator, the
+/// score target under FURY, the kill target under the title's own rules.
 #[must_use]
-pub fn eliminator_picks(options: &Options) -> (String, u16) {
-    if options.mode != oag_race::Mode::Eliminator || options.eliminator_rules != RuleSet::Fury {
-        return (String::new(), 0);
+pub fn eliminator_picks(options: &Options) -> EliminatorPicks {
+    if options.mode != oag_race::Mode::Eliminator {
+        return EliminatorPicks::default();
     }
-    let target = options
-        .eliminator_score_target
-        .and_then(|target| u16::try_from(target).ok())
-        .unwrap_or(0);
-    (options.eliminator_rules.name().to_string(), target)
+    if options.eliminator_rules == RuleSet::Fury {
+        return EliminatorPicks {
+            rules: options.eliminator_rules.name().to_string(),
+            score_target: options
+                .eliminator_score_target
+                .and_then(|target| u16::try_from(target).ok())
+                .unwrap_or(0),
+            kill_target: 0,
+        };
+    }
+    EliminatorPicks {
+        kill_target: options
+            .eliminator_kill_target
+            .and_then(|target| u8::try_from(target).ok())
+            .unwrap_or(0),
+        ..EliminatorPicks::default()
+    }
 }
 
 /// The mode a network race of a pick of `mode` runs, on a LAN host and in an online room alike:

@@ -95,31 +95,14 @@ impl Session {
             .unwrap_or("For %d people at most")
             .to_string();
         let modes = if self.lan_hosting_settings() || self.online_creating() {
-            // A network race, on a LAN host or in an online room, offers the same modes
-            // (`oag_net::race::network_mode`): Head to Head seats exactly two in a race of up to
-            // eight.
             let two = shell
                 .strings
                 .get("OAG_ONLINE_MODE_TWO_ONLY")
                 .unwrap_or("Head to Head is for two people")
                 .to_string();
-            shell
-                .modes
-                .iter()
-                .map(|choice| match oag_race::Mode::from_name(&choice.value) {
-                    Some(mode @ oag_race::Mode::Head2Head)
-                        if oag_net::race::network_mode(mode) != mode =>
-                    {
-                        choice.clone().unusable(two.clone())
-                    }
-                    Some(mode) if oag_net::race::network_mode(mode) != mode => {
-                        choice.clone().unusable(
-                            reason.replace("%d", &mode.max_people().unwrap_or(1).to_string()),
-                        )
-                    }
-                    _ => choice.clone(),
-                })
-                .collect()
+            network_modes(&shell.modes, &two, |most| {
+                reason.replace("%d", &most.to_string())
+            })
         } else {
             oag_ui::menu::cap_modes(&shell.modes, people, |most| {
                 reason.replace("%d", &most.to_string())
@@ -173,6 +156,31 @@ impl Session {
     }
 }
 
+/// The MODE row's options for a network race, on a LAN host or in an online room alike: a mode
+/// a network race cannot run (`oag_net::race::network_mode`) stays and says why. `two` is Head to
+/// Head's reason, `capped` any other mode's, given the most people it takes.
+fn network_modes(
+    modes: &[oag_ui::menu::Choice],
+    two: &str,
+    capped: impl Fn(u8) -> String,
+) -> Vec<oag_ui::menu::Choice> {
+    modes
+        .iter()
+        .map(|choice| match oag_race::Mode::from_name(&choice.value) {
+            Some(mode) if oag_net::race::network_mode(mode) != mode => {
+                choice
+                    .clone()
+                    .unusable(if mode == oag_race::Mode::Head2Head {
+                        two.to_string()
+                    } else {
+                        capped(mode.max_people().unwrap_or(1))
+                    })
+            }
+            _ => choice.clone(),
+        })
+        .collect()
+}
+
 /// What RETURN TO MENU does to the menu and the people ([`Session::reenter_multiplayer`]):
 /// the lobby of `devices` still `connected`, and `menu` walked to the RACE page over the
 /// MULTIPLAYER page. `None`, with the menu untouched, when fewer than two are left, which ends
@@ -209,7 +217,7 @@ fn has_left_the_flow(page: &str, picker_open: bool, setup_open: bool) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{has_left_the_flow, reenter};
+    use super::{has_left_the_flow, network_modes, reenter};
     use oag_input::lobby::Device;
     use oag_ui::menu::{Definition, Menu};
 
@@ -269,5 +277,22 @@ mod tests {
         assert!(reenter(&mut menu, &devices, &[]).is_none());
         assert_eq!(menu.page().id, root, "the menu is untouched");
         assert!(has_left_the_flow(&menu.page().id, false, false));
+    }
+
+    /// A LAN host and an online room offer every mode a network race runs, and say why for the
+    /// two they cannot.
+    #[test]
+    fn a_network_race_offers_every_mode_but_head_to_head_and_detonator() {
+        let all: Vec<_> = oag_race::Mode::ALL
+            .iter()
+            .map(|mode| oag_ui::menu::Choice::plain(mode.name()))
+            .collect();
+        let offered = network_modes(&all, "two", |most| format!("most {most}"));
+        let why: Vec<_> = offered
+            .iter()
+            .filter_map(|c| Some((c.value.as_str(), c.unavailable.as_deref()?)))
+            .collect();
+        assert_eq!(offered.len(), all.len(), "no mode is left out");
+        assert_eq!(why, [("head_to_head", "two"), ("detonator", "most 1")]);
     }
 }

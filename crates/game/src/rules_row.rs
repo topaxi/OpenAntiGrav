@@ -65,6 +65,17 @@ pub fn score_targets(
         .collect()
 }
 
+/// The rule set a race in `mode` on `title` really plays when `rules` is picked: FURY only where
+/// the title offers it, so a pick left in the profile by another title does not travel.
+#[must_use]
+pub fn rules_in_play(title: &oag_title::Title, mode: oag_race::Mode, rules: RuleSet) -> RuleSet {
+    if fury_in_play(title, mode, rules) {
+        RuleSet::Fury
+    } else {
+        RuleSet::Native
+    }
+}
+
 fn fury_in_play(title: &oag_title::Title, mode: oag_race::Mode, rules: RuleSet) -> bool {
     mode == oag_race::Mode::Eliminator && rules == RuleSet::Fury && title.eliminator_fury.is_some()
 }
@@ -72,6 +83,20 @@ fn fury_in_play(title: &oag_title::Title, mode: oag_race::Mode, rules: RuleSet) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fury_pick_left_by_pulse_does_not_play_on_a_title_without_it() {
+        let play = |title| rules_in_play(title, oag_race::Mode::Eliminator, RuleSet::Fury);
+        assert_eq!(play(oag_pulse::TITLE), RuleSet::Fury);
+        for title in [
+            oag_pure::TITLE,
+            oag_hd::TITLE,
+            oag_omega::TITLE,
+            oag_2048::TITLE,
+        ] {
+            assert_eq!(play(title), RuleSet::Native, "{}", title.name);
+        }
+    }
 
     #[test]
     fn only_an_eliminator_on_a_title_with_fury_rules_offers_two() {

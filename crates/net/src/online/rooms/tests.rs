@@ -39,6 +39,7 @@ fn settings(title: &str) -> RoomSettings {
         zone_target: 0,
         eliminator_rules: String::new(),
         eliminator_score_target: 0,
+        eliminator_kill_target: 0,
     }
 }
 
@@ -664,6 +665,7 @@ fn only_a_fury_eliminator_room_carries_its_rules_and_target() {
                 mode: mode.into(),
                 eliminator_rules: rules.into(),
                 eliminator_score_target: 400,
+                eliminator_kill_target: 200,
                 max_players: 2,
                 ..settings(PULSE)
             }),
@@ -689,6 +691,14 @@ fn only_a_fury_eliminator_room_carries_its_rules_and_target() {
         (p.eliminator_rules, p.eliminator_score_target)
     };
     assert_eq!(carried("eliminator", "fury"), ("fury".into(), 400));
+    let kills = |mode: &str, rules: &str| {
+        launched(mode, rules)
+            .expect("launched")
+            .eliminator_kill_target
+    };
+    assert_eq!(kills("eliminator", ""), MAX_KILL_TARGET, "clamped");
+    assert_eq!(kills("eliminator", "fury"), 0);
+    assert_eq!(kills("single_race", ""), 0);
     assert_eq!(carried("eliminator", ""), (String::new(), 0));
     assert_eq!(carried("eliminator", "native"), (String::new(), 0));
     assert_eq!(carried("single_race", "fury"), (String::new(), 0));

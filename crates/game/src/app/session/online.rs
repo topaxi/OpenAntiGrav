@@ -479,8 +479,8 @@ impl Session {
         max_players: u8,
     ) -> Option<RoomSettings> {
         let shell = self.shell.as_ref()?;
-        // The RACE page's RULES and TARGET picks, which the launch path put on `options`.
-        let (eliminator_rules, eliminator_score_target) = oag_net::race::eliminator_picks(options);
+        // The RACE page's RULES, TARGET and KILLS picks, which the launch path put on `options`.
+        let picks = oag_net::race::eliminator_picks(options);
         Some(RoomSettings {
             title: shell.title.name.to_string(),
             track: options.track.clone().unwrap_or_default(),
@@ -504,8 +504,9 @@ impl Session {
             } else {
                 0
             },
-            eliminator_rules,
-            eliminator_score_target,
+            eliminator_rules: picks.rules,
+            eliminator_score_target: picks.score_target,
+            eliminator_kill_target: picks.kill_target,
         })
     }
 
