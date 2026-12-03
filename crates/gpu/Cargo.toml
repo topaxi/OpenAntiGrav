@@ -14,6 +14,9 @@ pollster.workspace = true
 # feature `oag-shader-check` pins.
 naga = { workspace = true, features = ["wgsl-in"] }
 bytemuck = { workspace = true, features = ["derive"] }
+log.workspace = true
+# The atomic write of `driver_cache`.
+oag-io.workspace = true
 
 [features]
 # Off by default. Turns on `oag_gpu::perfprobe`'s counters, its `mark` and
@@ -28,3 +31,7 @@ perf-probe = []
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+# `scratch`, for the cache files the tests write.
+oag-testdata.workspace = true
