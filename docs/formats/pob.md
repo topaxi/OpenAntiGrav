@@ -1810,7 +1810,7 @@ frequency of the trigger. `c6`/`c7` are the streak emitters still white.
 | 3 | 1 | `WO_DAMAGE_MODERATE` | `DamageModerate` | measured | c6 1 (`sparks`) | plays in two of the three damage states (40 to 70 shield, and beside CRITICAL under 40) |
 | 4 | 1 | `WO_DAMAGE_MILD`, `WO_DAMAGE_CRITICAL` | `DamageMild`, `DamageCritical` | measured | c6 1 each (CRITICAL's whole effect) | a craft above 70, and one at 40 or under, after a weapon hit |
 | 5 | 1 | `WO_WEAPON_ABSORB` | `ShieldAbsorb` | measured | **wired** 2026-12-03 | every pickup absorbed (`weapon-absorb-pairs.md`, "HD: the burst's streak is a sheet bar") |
-| 6 | 1 | `WO_SHIP_SPARK_DAMAGE_WEAPON` | `WeaponSpark` | measured | c6 3 | a Cannon round hitting a craft: one weapon only; **not decided**, the hull contact spark swamps it (`particle-triggers.md`, "The LeachBeam hit spark against the original") |
+| 6 | 1 | `WO_SHIP_SPARK_DAMAGE_WEAPON` | `WeaponSpark` | measured | c6 3 | a Cannon round hitting a craft: one weapon only; **not decided**: the held-behind film binds nothing a no-fire control lacks and no hit was confirmed (`particle-triggers.md`, "The LeachBeam hit spark against the original") |
 | 7 | 1 | `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` | `LeachHitSpark` | measured | **wired** 2026-12-03 | a LeachBeam drain landing: one weapon only |
 | 8 | 2 | `WO_BOMB_EXPLO_DETONATOR`, `WO_MINE_EXPLO`, `WO_MINE_EXPLO_DETONATOR`, `WO_MINE_EXPLO_DETONATOR_DEAD` | the Mine and Detonator Bomb blasts | measured or inherited | c6 2 to 3 each | mines and the Detonator's bomb |
 | 9 | 2 | `WO_ROCKET_EXPLO` | `CraftBlast` | inherited from Pulse | c6 3 | a Rocket on a craft; **decided procedural**, paired (`rocket-craft-blast.md`) |
@@ -1851,6 +1851,10 @@ the two trail hits, the EMP's `WO_QUAKE_DETONATOR`, the Plasma's five, `WO_BOMB_
 `WO_ROCKET_EXPLO_TRACK`) are authored in 2048's `Particles2048` and in both of Omega's directories: none is
 absent. **Checked, applies, not wired**, with what differs:
 
+- HD's `far_bars` also names the no-damage floor spark, `WO_WEAPON_ABSORB` and the LeachBeam hit spark.
+  The floor spark ships with the same classes on 2048 and both Omega directories (applies, not wired);
+  the absorb has a streak only in Omega's HD-layout `particles` (differs elsewhere); the LeachBeam hit
+  spark is authored by neither.
 - Streak emitters present, listed on 2048 and Omega too (their `far_bars` hold the trail hits, the
   Detonator cannon spark and the EMP): drawn by the bar, nothing open.
 - Present and **white on both** because only HD lists them: `WO_SHIP_COLL_SPARK_DAMAGE` (2048 c6 2 and c7 1;

@@ -248,7 +248,10 @@ and already read their sprites.
 `rpcs3-hd-particle-ring.py --state 10 --back 20 --press-frames 60` (windows 0.4 to 2.3 s after the
 press, the player held 20 units behind the rival it drains). From 1.5 s the ring binds an 8 x 4 sheet
 of blue electric rings (`0d6ad780`, 1024 x 512), which is `vandergraf_balls`' authored atlas (8 x 4,
-class 6) and no other loaded emitter's: 4 to 8 quads at depth 27.6 to 28.3 (the rival), long 0.84 to
+class 6): its texels equal ours' loaded sprite flipped vertically (mean difference 0.1 of 255).
+`wo_leachbeam_launch` authors the same sheet and has no trigger in ours; it would play at the firer from
+the press, where these quads appear only from 1.5 s and sit at the rival's depth (27.6 to 28.3, its engine
+flare at 26.8, the player's engine flames at 16.6). 4 to 8 quads at depth 27.6 to 28.3 (the rival), long 0.84 to
 0.88, short 0.68 to 0.80, colour `(82, 216, 177)`, one quad a particle on a cell of that sheet. Ours,
 listed (`far_bars` and `sprites`): colour `(61, 186, 144)` (hue 160 against 162, saturation 0.67
 against 0.62), long 0.48 to 0.74 (0.55x to 0.85x), long to short 1.04 to 1.1 (1.1 to 1.3 on the
@@ -259,13 +262,14 @@ is listed with the sheet. Ours, headless, `--give LeachBeam` and a fired shot: t
 differ from the procedural build near the locked rival are a small electric ring. So
 `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` joins HD's `far_bars` and `sprites`
 (`the_leach_hit_spark_streaks_load_as_sprite_bars_where_the_title_lists_them`). 2048 and Omega:
-checked, applies, not wired (both author the file; their lists do not name it).
+checked, differs (neither 2048's `Particles2048` nor either Omega directory authors
+`WO_SHIP_SPARK_DAMAGE_LEACHBEAM`).
 
 **The Cannon's craft hit (`WO_SHIP_SPARK_DAMAGE_WEAPON`) is not decided.** The same tool with state 8,
-held 8 units behind, binds the same six textures as a control that never fires (button `l2`): the
-continuous contact spark between the two hulls swamps the Cannon's. A hit needs a clean geometry (the
-player far enough back that the hulls never touch, the Cannon still reaching) before its three class-6
-emitters can be told apart. It stays procedural.
+held 8 units behind, binds the same six textures as a control that never fires (button `l2`), and both
+are full of a continuous contact spark (the textures the floor film binds for the no-damage spark).
+Nothing confirmed that a round landed: no slot word, round or rival shield was read. A pair needs a hit
+read off the rival's shield and a geometry with no contact spark. It stays procedural.
 
 ## 2026-11-15: the damage smoke re-read, and a film of a hit
 
