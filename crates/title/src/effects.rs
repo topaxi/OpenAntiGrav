@@ -474,6 +474,12 @@ pub struct Effects {
     /// `docs/ghidra/functions/ps3-hdfury-eu/particle-render.md`, "The per-particle size
     /// multiplier"). `None` on a title whose init is unread: the size channel alone.
     pub size_ramps: Option<Origin>,
+    /// Whether the original's particle update steps a keyframed size block one baked segment
+    /// per update rather than reading the keys at the particle's age: the segment index moves
+    /// at most once an update and the value grows by the segment's rate times the age step
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`). `None` on a title whose
+    /// update reads the keys (2048) or is not played (Pulse, whose update steps the same way).
+    pub stepped_size: Option<Origin>,
     /// Whether a live Detonator mine's blast ([`Trigger::DetonatorMineExplo`]) is drawn in one
     /// colour from the stage's `Detonator Mine Colour`: `DetonatorMine_Explode` overwrites the
     /// spawned tree's every colour table with one entry
@@ -585,6 +591,7 @@ impl Effects {
         flipbooks: None,
         mine_blast_recolour: None,
         size_ramps: None,
+        stepped_size: None,
     };
 
     /// The entry for `trigger`.

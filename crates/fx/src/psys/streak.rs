@@ -100,7 +100,7 @@ impl Effect {
     /// (`oag_title::Effects::{far_bars, pool_bars, templates}`): each law was read on a named
     /// effect alone. [`Kept::flipbooks`] is the title's rather than an effect's
     /// (`oag_title::Effects::flipbooks`): one update function runs every emitter's. So is
-    /// [`Kept::size_ramps`], which one particle init applies.
+    /// [`Kept::size_ramps`], which one particle init applies, and [`Kept::stepped_size`].
     pub fn without_pulse_psp_draw_but(&mut self, kept: Kept) {
         self.reset_pulse_psp_draw(kept);
     }
@@ -122,6 +122,9 @@ impl Effect {
                 spec.frame_range = None;
             }
             spec.size_ramp = spec.authored_size_ramp.filter(|_| kept.size_ramps);
+            spec.size_steps = (kept.stepped_size && !spec.template)
+                .then(|| spec.authored_size_steps.clone())
+                .flatten();
             spec.short_run = false;
         }
         if !kept.templates {
@@ -144,6 +147,9 @@ pub struct Kept {
     pub flipbooks: bool,
     /// The size multiplier ramped over the emitter's run: `oag_title::Effects::size_ramps`.
     pub size_ramps: bool,
+    /// The size block stepped one baked segment per update ([`super::stepped`]):
+    /// `oag_title::Effects::stepped_size`.
+    pub stepped_size: bool,
     /// The class-7 capped bar ([`StreakDraw::Capped`]), where an effect's own emitters author
     /// it: `oag_title::Effects::capped_bars`.
     pub capped: bool,
@@ -156,6 +162,7 @@ impl Kept {
         templates: false,
         flipbooks: false,
         size_ramps: false,
+        stepped_size: false,
         capped: false,
     };
 
@@ -167,6 +174,7 @@ impl Kept {
             templates: false,
             flipbooks: false,
             size_ramps: false,
+            stepped_size: false,
             capped: false,
         }
     }
