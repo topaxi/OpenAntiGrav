@@ -72,7 +72,7 @@ fn a_row_returns_to_the_place_it_left() {
 }
 
 /// A row returns above the rows after it even while another row above it is still away: RACE's
-/// TARGET comes back under FURY with KILLS gone, and used to land past BACK.
+/// TARGET comes back under FURY with KILLS gone, and stays above START and BACK.
 #[test]
 fn a_row_returns_to_its_place_while_a_row_above_it_stays_away() {
     let mut menu = Menu::new(built_in());
