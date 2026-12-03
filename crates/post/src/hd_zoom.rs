@@ -491,7 +491,7 @@ impl Zoom {
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
-            cache: None,
+            cache: oag_gpu::driver_cache::handle(device).as_ref(),
         });
         // `SRC_ALPHA, ONE_MINUS_SRC_ALPHA` on colour and `ONE, ZERO` on alpha: the
         // ring's own state words, `Rsx_SetBlendFuncSeparate(0x302, 0x303, 1, 0)`.
@@ -536,7 +536,7 @@ impl Zoom {
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
-            cache: None,
+            cache: oag_gpu::driver_cache::handle(device).as_ref(),
         });
 
         let texture = |label: &str| {

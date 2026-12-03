@@ -327,6 +327,9 @@ pub(crate) struct Gpu {
     /// The race scenes' shader and pipelines, kept from one race to the next on this device
     /// (`crate::app::race_cache`). Gone with the device.
     pub(crate) race_pipelines: crate::app::race_cache::RacePipelines,
+    /// The device's persisted driver pipeline cache (`crate::pipeline_cache`), saved when this
+    /// is dropped.
+    _pipeline_cache: Option<oag_gpu::driver_cache::Installed>,
 }
 
 impl Gpu {
@@ -364,6 +367,7 @@ pub(crate) struct BroughtUp {
     in_use: Vec<String>,
     temporal: bool,
     loss: device_loss::DeviceLoss,
+    pipeline_cache: Option<oag_gpu::driver_cache::Installed>,
 }
 
 impl Gpu {
@@ -422,6 +426,9 @@ impl Gpu {
         let loss = device_loss::DeviceLoss::install(&device);
         #[cfg(target_arch = "wasm32")]
         let loss = device_loss::DeviceLoss::default();
+        // Before the first pipeline, so all of them go through it.
+        let pipeline_cache =
+            crate::pipeline_cache::install(&device, &chosen.adapter, surface.is_some());
         let mut config = match surface {
             Some(surface) => surface
                 .get_default_config(&chosen.adapter, size.width.max(1), size.height.max(1))
@@ -477,6 +484,7 @@ impl Gpu {
             },
         );
         Ok(BroughtUp {
+            pipeline_cache,
             loss,
             temporal,
             adapter: chosen.adapter,
@@ -636,6 +644,7 @@ impl Gpu {
             in_use,
             temporal,
             loss,
+            pipeline_cache,
         } = brought;
 
         Ok(Self {
@@ -664,6 +673,7 @@ impl Gpu {
             loss,
             adapters,
             in_use,
+            _pipeline_cache: pipeline_cache,
         })
     }
 
@@ -691,6 +701,7 @@ impl Gpu {
             in_use,
             temporal,
             loss,
+            pipeline_cache,
         } = Self::bring_up(&instance, None, size, renderer)?;
         let mut gpu = Self {
             temporal,
@@ -718,6 +729,7 @@ impl Gpu {
             loss,
             adapters,
             in_use,
+            _pipeline_cache: pipeline_cache,
         };
         gpu.output.configure(&gpu.device);
         Ok(gpu)

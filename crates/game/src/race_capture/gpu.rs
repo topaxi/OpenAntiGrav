@@ -13,6 +13,8 @@ pub struct CaptureGpu {
     pub adapter: wgpu::Adapter,
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
+    /// The persisted pipeline cache, when `OAG_PIPELINE_CACHE=1` asks a capture for one.
+    pub(super) pipeline_cache: Option<std::sync::Arc<oag_gpu::driver_cache::Installed>>,
 }
 
 impl CaptureGpu {
@@ -32,10 +34,13 @@ impl CaptureGpu {
             &oag_mesh::mesh_render::device_descriptor("oag-game race offscreen", &adapter),
         ))
         .context("requesting the device")?;
+        let pipeline_cache =
+            crate::pipeline_cache::install(&device, &adapter, false).map(std::sync::Arc::new);
         Ok(Self {
             adapter,
             device,
             queue,
+            pipeline_cache,
         })
     }
 
