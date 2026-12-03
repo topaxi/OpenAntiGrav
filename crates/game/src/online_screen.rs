@@ -144,19 +144,19 @@ pub fn room_line(
             room.settings.eliminator_kill_target
         ));
     }
-    // A FURY Eliminator is another race from the title's own: it says so, and its target when
-    // the owner picked one. `FURY` is a proper name, not translated.
+    // A FURY Eliminator is another race from the title's own and says so. `FURY` is a proper
+    // name, not translated.
     if oag_title::eliminator::RuleSet::from_name(&room.settings.eliminator_rules)
         == Some(oag_title::eliminator::RuleSet::Fury)
     {
         line.push_str(" / FURY");
-        if room.settings.eliminator_score_target > 0 {
-            line.push_str(&format!(
-                " / {} {}",
-                say(strings, "OAG_RACE_TARGET", "TARGET"),
-                room.settings.eliminator_score_target
-            ));
-        }
+    }
+    if room.settings.eliminator_score_target > 0 {
+        line.push_str(&format!(
+            " / {} {}",
+            say(strings, "OAG_RACE_TARGET", "TARGET"),
+            room.settings.eliminator_score_target
+        ));
     }
     // The owner's lap count, when there is one (`0` is the mode's own).
     if room.settings.laps > 0 {
@@ -329,7 +329,7 @@ pub fn fill_room(
 }
 
 /// The owner's settings rows for `settings`, with the values they say: laps where the mode ends
-/// on them, weapons, barrel rolls, whether Pilot Assist is allowed, and in Zone the zone it ends at.
+/// on them, weapons in a Single Race, barrel rolls, whether Pilot Assist is allowed, and in Zone the zone it ends at.
 /// Omega's `MP Select` has each of them (`docs/networking/online-lobby.md`, part 1).
 #[must_use]
 pub fn setting_rows(settings: &RoomSettings, strings: &StringTable) -> Vec<(Setting, String)> {
@@ -355,8 +355,8 @@ pub fn setting_rows(settings: &RoomSettings, strings: &StringTable) -> Vec<(Sett
             },
         ));
     }
-    // An Eliminator room always has them: no row to turn them off.
-    if mode != Some(oag_race::Mode::Eliminator) {
+    // Only a Single Race has the choice (`oag_net::race::room_weapons`).
+    if mode == Some(oag_race::Mode::SingleRace) {
         rows.push((Setting::Weapons, on_off(settings.weapons)));
     }
     rows.push((Setting::BarrelRolls, on_off(!settings.no_barrel_rolls)));

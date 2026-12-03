@@ -127,33 +127,38 @@ fn target(
     if options.mode != oag_race::Mode::Eliminator {
         return None;
     }
-    if let Some(picked) = picked_target(options, rule) {
+    let (offered, minimum) = match rule.target {
+        ScoreTarget::Fixed(target) => (Vec::new(), Some(target)),
+        ScoreTarget::Range { min, .. } => (rule.target.steps(), Some(min)),
+        ScoreTarget::Slider(path) => {
+            let slider = archives
+                .read_name(path)
+                .ok()
+                .and_then(|blob| oag_tables::fexml::text(&blob).ok())
+                .and_then(|xml| oag_tables::race_setup::slider(&xml, "Eliminations"));
+            (
+                slider.as_ref().map(|s| s.values()).unwrap_or_default(),
+                slider.map(|s| s.min),
+            )
+        }
+    };
+    if let Some(picked) = picked_target(options, &offered) {
         return Some(picked);
     }
-    let path = match rule.target {
-        ScoreTarget::Fixed(target) | ScoreTarget::Range { min: target, .. } => return Some(target),
-        ScoreTarget::Slider(path) => path,
-    };
-    let authored = archives
-        .read_name(path)
-        .ok()
-        .and_then(|blob| oag_tables::fexml::text(&blob).ok())
-        .and_then(|xml| oag_tables::race_setup::slider(&xml, "Eliminations"))
-        .map(|slider| slider.min);
-    if authored.is_none() {
+    if let (None, ScoreTarget::Slider(path)) = (minimum, rule.target) {
         report.push(format!(
             "{path}: no Eliminations slider - this Eliminator has no target"
         ));
     }
-    Some(authored.unwrap_or(u32::MAX))
+    Some(minimum.unwrap_or(u32::MAX))
 }
 
 /// The target the race was handed, if it counts. A network race's is another machine's word, so
 /// only a step the rules offer does: anything else races their minimum, on both ends alike.
-fn picked_target(options: &crate::Options, rule: oag_title::eliminator::ScoreRule) -> Option<u32> {
+fn picked_target(options: &crate::Options, offered: &[u32]) -> Option<u32> {
     options
         .eliminator_score_target
-        .filter(|picked| !options.network || rule.target.steps().contains(picked))
+        .filter(|picked| !options.network || offered.contains(picked))
 }
 
 #[cfg(test)]
@@ -221,21 +226,14 @@ mod tests {
 
     #[test]
     fn a_network_race_takes_only_a_target_the_rules_offer() {
-        let rule = ScoreRule {
-            target: ScoreTarget::Range {
-                min: 200,
-                max: 600,
-                step: 20,
-            },
-            ..RULE
-        };
+        let offered = [200, 400, 600];
         let taken = |network: bool, target: u32| {
             let options = crate::Options {
                 eliminator_score_target: Some(target),
                 network,
                 ..crate::Options::default()
             };
-            picked_target(&options, rule)
+            picked_target(&options, &offered)
         };
         assert_eq!(taken(true, 400), Some(400));
         assert_eq!(taken(true, 1), None);

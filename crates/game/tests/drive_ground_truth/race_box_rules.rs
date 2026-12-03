@@ -115,3 +115,36 @@ fn a_kill_target_the_row_does_not_offer_does_not_launch() {
     let race = &run.last()["race"];
     assert_eq!(race["target"].as_u64(), Some(5), "{race}");
 }
+
+/// HD's page has no WEAPONS row, so an `Off` left in the profile by Pulse disarms nothing.
+#[test]
+#[ignore = "needs the HD disc image in data/images/"]
+fn a_weapons_pick_left_in_the_profile_does_not_disarm_hd() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let profile = oag_testdata::scratch::dir("drive-stale-weapons");
+    let config = profile.join("config/oag");
+    std::fs::create_dir_all(&config).expect("a profile");
+    std::fs::write(config.join("settings.toml"), "[race]\nweapons = \"Off\"\n")
+        .expect("a settings file");
+    let run = drive_in(
+        profile,
+        "state.jsonl",
+        &image,
+        "boot; select racebox; press cross; until page=race; ticks 20; \
+         set race.mode=single_race; select launch_race; press cross; \
+         until screen=picker; press cross; \
+         until screen.id=ship-select; press cross; \
+         until stage=race within 3000; ticks 5",
+        None,
+        &[("RUST_LOG", "info,oag_raceplay=debug")],
+        &[],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let log = String::from_utf8_lossy(&run.output.stderr);
+    assert!(log.contains("drawing the track's weapon pads"), "{log}");
+    assert!(!log.contains("weapons off in this mode"), "{log}");
+}

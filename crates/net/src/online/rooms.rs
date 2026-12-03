@@ -502,8 +502,9 @@ impl Rooms {
         } else {
             0
         };
-        // Eliminator is about weapons: a room cannot take them away.
-        settings.weapons |= mode == Some(oag_race::Mode::Eliminator);
+        if let Some(mode) = mode {
+            settings.weapons = crate::race::room_weapons(mode, settings.weapons);
+        }
         let Some(rules) = crate::race::rule_set(&settings.eliminator_rules) else {
             return Err(refuse(Refusal::BadSettings, "unknown Eliminator rules"));
         };
@@ -518,6 +519,8 @@ impl Rooms {
             settings.eliminator_rules = rules.name().to_string();
         } else {
             settings.eliminator_rules.clear();
+        }
+        if !eliminator {
             settings.eliminator_score_target = 0;
         }
         settings.zone_target = if mode == Some(oag_race::Mode::Zone) && settings.zone_target > 0 {

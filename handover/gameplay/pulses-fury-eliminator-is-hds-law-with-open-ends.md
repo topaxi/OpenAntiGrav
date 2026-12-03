@@ -2,7 +2,7 @@
 status: measure
 titles: [pulse]
 updated: 2026-12-03
-summary: "Pulse's RULES row plays HD's Eliminator, online and LAN too; pace and a Pulse measurement are open; HD's TARGET is not networked"
+summary: "Pulse's RULES row plays HD's Eliminator, online and LAN too; pace and a Pulse measurement are open"
 ---
 
 # Pulse's FURY Eliminator: what is left
@@ -20,9 +20,9 @@ set"; strip: `docs/ui/hud.md`, "The Eliminator field strip".
   and twelve laps without a craft reaching 200 (best 136, 125, 147), so a FURY race on Pulse is long unless the player scores.
 - **No strip in a split-screen race.** The split views draw their own layouts (`SplitHud_Pulse.toml`) and
   `splice_field_strip` is not applied to them; a two-player FURY race shows scores and `TARGET ( 200 )` only.
-- **HD's and Omega's own score `TARGET` pick is not carried over the network** (their room races the slider's
-  minimum). The trap for whoever wires it: `score_law::picked_target` drops a network target that is not one of
-  `ScoreTarget::steps()`, and a `Slider` target has no steps, so it must first be taught the slider's.
+- **Omega's untouched online TARGET is 50, its `MP Select` authors 200** (`docs/networking/online-lobby.md`, part 1).
+  A network room sends the row's first step so that shown equals raced; wiring the authored default would need the
+  RACE page's row to open on it, as the Zone target's 30 does on the room screen.
 - **The strip has no original.** Ours, chosen: placement (left, clear of the lap panel and the kill column), art
   and colours. The count labels HD writes at its ends (`ShipsBehind`, `ShipsInFront`) are not drawn.
 - **FURY's TARGET steps are HD's** (200 to 600 by 20, `ScoreTarget::Range`); Pulse authors no slider of its own,

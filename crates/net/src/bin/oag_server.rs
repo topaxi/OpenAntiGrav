@@ -96,7 +96,7 @@ struct Cli {
     /// Laps the race runs; 0 is the mode's own count.
     #[arg(long, default_value_t = 0)]
     laps: u8,
-    /// Switch weapons off (Eliminator keeps them).
+    /// Switch weapons off in a Single Race; every other mode keeps its own weapons rule.
     #[arg(long)]
     no_weapons: bool,
     /// Switch barrel rolls off for every craft.
@@ -162,8 +162,9 @@ fn main() -> Result<()> {
         seed: cli.seed,
         people: cli.people.clamp(1, 8),
         opponents: !cli.no_opponents,
-        weapons: !cli.no_weapons
-            || oag_race::Mode::from_name(&cli.mode) == Some(oag_race::Mode::Eliminator),
+        weapons: oag_race::Mode::from_name(&cli.mode).map_or(!cli.no_weapons, |mode| {
+            oag_net::race::room_weapons(mode, !cli.no_weapons)
+        }),
         laps: cli.laps,
         no_barrel_rolls: cli.no_barrel_rolls,
         assists: cli

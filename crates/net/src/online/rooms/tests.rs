@@ -654,7 +654,7 @@ fn the_launch_carries_rolls_assist_and_the_zone_target() {
 /// The RULES and TARGET picks reach the race from a FURY Eliminator room alone: another mode, or
 /// the title's own rules, empties them.
 #[test]
-fn only_a_fury_eliminator_room_carries_its_rules_and_target() {
+fn only_an_eliminator_room_carries_its_rules_and_target() {
     let launched = |mode: &str, rules: &str| {
         let mut rooms = lobby();
         person(&mut rooms, 1, "ann", &[PULSE]);
@@ -699,8 +699,9 @@ fn only_a_fury_eliminator_room_carries_its_rules_and_target() {
     assert_eq!(kills("eliminator", ""), MAX_KILL_TARGET, "clamped");
     assert_eq!(kills("eliminator", "fury"), 0);
     assert_eq!(kills("single_race", ""), 0);
-    assert_eq!(carried("eliminator", ""), (String::new(), 0));
-    assert_eq!(carried("eliminator", "native"), (String::new(), 0));
+    // A title whose own Eliminator ends on a score carries its target with no rule set named.
+    assert_eq!(carried("eliminator", ""), (String::new(), 400));
+    assert_eq!(carried("eliminator", "native"), (String::new(), 400));
     assert_eq!(carried("single_race", "fury"), (String::new(), 0));
     assert!(
         launched("eliminator", "pro").is_none(),
@@ -708,9 +709,9 @@ fn only_a_fury_eliminator_room_carries_its_rules_and_target() {
     );
 }
 
-/// The room's weapons switch reaches the race, and an Eliminator room cannot turn weapons off.
+/// A Single Race room's weapons switch reaches the race; no other mode takes it, either way.
 #[test]
-fn a_rooms_weapons_setting_reaches_the_race_and_eliminator_keeps_them() {
+fn only_a_single_race_room_takes_the_weapons_setting() {
     let launched = |mode: &str, weapons: bool| {
         let mut rooms = lobby();
         person(&mut rooms, 1, "ann", &[PULSE]);
@@ -743,6 +744,9 @@ fn a_rooms_weapons_setting_reaches_the_race_and_eliminator_keeps_them() {
     assert!(launched("single_race", true));
     assert!(!launched("single_race", false));
     assert!(launched("eliminator", false), "Eliminator is about weapons");
+    for mode in ["time_trial", "speed_lap", "zone"] {
+        assert!(!launched(mode, true), "{mode} has none");
+    }
 }
 
 mod after_race;
