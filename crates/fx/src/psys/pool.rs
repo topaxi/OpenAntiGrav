@@ -51,6 +51,13 @@ impl System {
         self.particles = particles;
     }
 
+    /// Writes a newborn into `slot`, which a full unpooled instance still holds a particle in.
+    pub(super) fn put(&mut self, slot: usize, particle: Particle) {
+        self.live -= usize::from(self.particles[slot].alive());
+        self.live += usize::from(particle.alive());
+        self.particles[slot] = particle;
+    }
+
     /// The slot a newborn takes, or `None` where a shared pool has no room for it.
     pub(super) fn slot_for(&mut self, effect: &Effect, template: bool) -> Option<usize> {
         if template {
@@ -100,7 +107,8 @@ impl Stage {
                 continue;
             };
             capacity = Some(pool);
-            used += instance.system.alive_count();
+            debug_assert_eq!(instance.system.live, instance.system.alive_count());
+            used += instance.system.live;
         }
         capacity.map(|capacity| capacity.saturating_sub(used))
     }

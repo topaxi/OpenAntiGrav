@@ -151,6 +151,7 @@ impl System {
         for particle in &mut self.particles {
             if particle.alive() && effect.emitters[usize::from(particle.spec)].template {
                 *particle = Particle::DEAD;
+                self.live -= 1;
             }
         }
     }
