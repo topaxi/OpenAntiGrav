@@ -365,8 +365,8 @@ and the Missile's explosions are paired against the original, and the Bomb's ray
 as HD's bar on the shell the file authors
 ([particle-fill.md](../rendering/particle-fill.md#the-bombs-and-the-missiles-explosions-paired)); the
 rest are unpaired but the Rocket flare and track blast, whose streaks draw as HD's bar
-([particle-fill.md](../rendering/particle-fill.md#a-rocket-on-the-wall-paired)), and the Quake, Mine blast and
-Missile head, whose streaks draw as the bar too ([the weapon effects](../rendering/particle-fill.md#the-weapon-effects-streaks-against-the-original)). Their other streaks, and the all-streak Repulser field, LeachBeam, weapon spark,
+([particle-fill.md](../rendering/particle-fill.md#a-rocket-on-the-wall-paired)), and the Quake, Mine blast,
+Missile head, Missile bounce and LeachBeam absorb, whose streaks draw as the bar too ([the weapon effects](../rendering/particle-fill.md#the-weapon-effects-streaks-against-the-original)). Every HD particle's size steps one baked segment per update, as HD's update does (M: [particle-channels.md](../ghidra/functions/ps3-hdfury-eu/particle-channels.md), 90); that is what let the bounce and the absorb shrink at the original's rate. Pulse's update steps the same way (checked, applies, not wired: a PPSSPP pair first), Omega bakes the same tables (checked, applies, not wired), 2048 reads the keys at the age (checked, differs), Pure unread. Their other streaks, and the all-streak Repulser field, LeachBeam, weapon spark,
 no-damage spark, critical damage and welder effects, draw the procedural strip.
 
 **2048 and Omega streaks.** Both draw HD's bar on the streak emitters of the effects HD lists, where

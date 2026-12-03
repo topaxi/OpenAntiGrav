@@ -186,6 +186,11 @@ Two structural facts to expect, both different from every other binary here:
   of the billboard builder: cull under 1 unit, fade to 4, size capped at
   `depth * emitter+0xc80`. Read in the SPU job, in Omega's twin and on live
   vertices.
+- [particle-channels.md](particle-channels.md) - how a particle's size
+  moves over its life: the four channel blocks baked onto one merged timeline at
+  load, and an update that steps at most one segment and integrates its rate, so
+  short steep segments are never caught up on. PPU and SPU agree; three effects'
+  films fit it.
 - [scene-width-throttle.md](scene-width-throttle.md) - the 1080p scene width:
   32 prebuilt targets from 1920 down to 1300, the level at
   `g_RenderGlobals + 0x88`, and the end-of-frame controller that moves it one
