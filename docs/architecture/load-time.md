@@ -1535,6 +1535,36 @@ read and inflate counts of the stages. No audio path changed. No simulation crat
 
 **What is left**: the `race-pads` thread's own reads, the pipelines, the race music.
 
+**The row flip, cut (2026-12-03).** `oag_texture::decode::Picture::into_top_down_rgba` turns a
+bottom-up picture by copying whole rows, and both byte-iterator flips use it: the particle sprite's
+(`Sprite::from_container`) and the HUD sheet's (`oag_hud::sprite`, a second instance the same
+profile showed). Both run only while a race or a screen loads (`oag_raceplay::assets`' effects loop,
+`Sheet::build*`), so no frame time moves. HD Fury Vineta K, `--ticks 1`, frame-pointer
+non-incremental release builds of main (`679f47fbc`) and of the change, scratch `XDG_*`, five
+interleaved `perf stat -e instructions:u` pairs after a discarded first pair, load 6 at the start
+and 4 at the end:
+
+| | Before | After |
+| --- | ---: | ---: |
+| Whole launch, median | 25,541 M | **24,595 M (-945 M, -3.7 %)** |
+| The two `flatten().copied()` collects, self (`perf record`) | 810 M + 132 M | 0 |
+| `Sprite::from_gtf`, inclusive | 1,352 M | 528 M |
+| `Sheet::build_replaced`, inclusive | 227 M | 91 M |
+
+Spread of the five runs was 13 M and 9 M. A `rep movsb` copy retires as few instructions, so the
+count flatters a copy; 200 turns of a 1024x1024 picture in a standalone `rustc -C opt-level=3`
+program of the two bodies took 12.2 M cycles each by bytes and 0.45 M by rows (3.5 to 5.5 ms
+against 0.13 to 0.25 ms, load 47). The 1-tick screenshot and the 300 and 900 tick `--autopilot`
+ones (the last with `--give rocket`) have the same pixels and state hash on both builds; the PNG
+files differ only in the build commit their metadata names. No audio path or simulation crate
+changed.
+
+Not converted: Omega's `boot::sprites::bottom_up_rows`, a per-texel `flat_map` over its eight small
+bottom-up front-end `.gnf`, is 2.7 M of 8,946 M (0.03 %) in a `--menu-page main` profile of Omega.
+
+This baseline is 1.7 G under the 27.26 G above, and why was not measured. Settle it by building the
+Eleventh round's merge beside main and comparing their `perf record` symbols.
+
 ### Twelfth round (2026-12-02): a second race reuses the first's pipelines and decoded entries
 
 **Question.** A second race after a first, in one session, at least 30 % faster from confirm to
