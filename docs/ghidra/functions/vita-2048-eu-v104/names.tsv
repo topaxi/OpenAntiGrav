@@ -463,3 +463,6 @@
 0x812b3a3c	function	GameMode_AddRaceXp	75	race-hud-selection.md
 # 2026-12-01 look-back-camera: the look-back HUD layer switch (../psp-pulse-usa/look-back.md)
 0x8115e04a	function	Hud_SetLookBackLayer	60	../psp-pulse-usa/look-back.md
+# 2026-12-03 hd-particle-pool: the particle block pool
+0x812a6a84	function	ParticleManager_AllocParticle	90	../ps3-hdfury-eu/particle-pool.md
+0x812a60a0	function	ParticleManager_Construct	82	../ps3-hdfury-eu/particle-pool.md
