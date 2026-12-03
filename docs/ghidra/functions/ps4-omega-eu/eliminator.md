@@ -29,7 +29,12 @@ row, so every opponent scales at `1.0`.
 The HUD's target line is `"%s  ( %d )"` (`FUN_0126b030`), HD's two-space form.
 
 The Racebox slider is Omega's own: `<Slider name="Eliminations">` in `DATA09`'s
-`racebox_definition.xml`, `50` to `600` by `25`. HD's is `200` to `600` by `20`.
+`racebox_definition.xml`, `50` to `600` by `25` with `default="200"` (`network_definition.xml`'s
+two copies author the same). HD's is `200` to `600` by `20` with no `default`. **Ours takes the
+authored `default` as the row's untouched value and the race's target** (read off the disc,
+`oag_tables::race_setup::Slider::opens_on`; confidence 85 that the original opens there too: the
+attribute is read from the shipped XML, no live Omega readout). **Checked against HD:** differs, no
+`default`, so HD stays on its minimum. **2048:** differs, no slider; the manager writes 200.
 
 ## The L1 flip
 
@@ -63,7 +68,7 @@ Colour is by the pad's node name, in every mode, and carries no Eliminator test.
 ## What ours does
 
 `oag_omega::TITLE` states the score rule, the flip and the three cycles as measured.
-`crates/raceplay/tests/omega_eliminator_ground_truth.rs` guards the score law, the target of `50`,
+`crates/raceplay/tests/omega_eliminator_ground_truth.rs` guards the score law, the target of `200`,
 the HUD's header and rows on both layouts, the pad cycles and a prototype craft's `0.5 s` turn.
 
 A 2048-era circuit reads Omega's `2048_hud` layout, which authors `SCORE`, an empty `Score` value
