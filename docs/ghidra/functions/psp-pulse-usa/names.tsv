@@ -1549,3 +1549,6 @@
 0x08928174	function	Texture_PrepareForDraw	65	mesh-draw.md
 # 2026-12-01 look-back-camera: the look-back refusal's camera (look-back.md)
 0x08ab10d8	data	g_scripted_camera	55	look-back.md
+# 2026-12-03 hd-particle-pool: the particle block pool
+0x088f3d84	function	ParticleManager_AllocParticle	85	../ps3-hdfury-eu/particle-pool.md
+0x088f2f74	function	ParticleManager_Construct	85	../ps3-hdfury-eu/particle-pool.md

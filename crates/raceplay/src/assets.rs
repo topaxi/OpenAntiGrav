@@ -137,6 +137,9 @@ pub(super) fn listed_particle_effect(
     if effects.turbulence.contains(&name) {
         effect.with_turbulence();
     }
+    if let Some(pool) = owner.particle_pool {
+        effect.share_pool(pool.particles);
+    }
     effect.with_colour_law(match walk {
         oag_title::ColourWalk::Forward => psys::ColourLaw::Forward,
         oag_title::ColourWalk::Reversed => psys::ColourLaw::Reversed,
