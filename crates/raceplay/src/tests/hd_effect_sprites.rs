@@ -859,6 +859,62 @@ fn the_wreck_effect_streaks_load_as_sprite_bars_where_the_title_lists_them() {
             "{name}: without the lists the streaks are the procedural profile"
         );
     }
+    check_the_wrecks_big_streaks_live_to_tick_ten(&mut archives);
+}
+
+/// The original still draws the blast's `FIRESPIKES` and `FIRE_TRAILS_ONEQUAD` ten ticks after it
+/// goes off. A pool of the instance's own 256 replaces both with later smoke by then; HD's shared
+/// pool (`docs/ghidra/functions/ps3-hdfury-eu/particle-pool.md`) keeps them.
+fn check_the_wrecks_big_streaks_live_to_tick_ten(archives: &mut oag_assets::Archives) {
+    use oag_fx::psys::{System, TICK_HZ};
+    let title: &Title = oag_hd::TITLE;
+    let (effect, _) = crate::assets::listed_particle_effect(
+        archives,
+        title.race.effect_dir_for("track"),
+        title.effects,
+        oag_title::engine_effects::EXPLOSION_EFFECT,
+        false,
+        title.effects.colour_walk,
+        title.effects,
+    )
+    .expect("the effect loads");
+    assert_eq!(effect.pool, Some(8192));
+    for name in ["FIRESPIKES", "FIRE_TRAILS_ONEQUAD"] {
+        let alone = |effect: &oag_fx::psys::Effect| {
+            let mut solo = effect.clone();
+            for emitter in &mut solo.emitters {
+                if emitter.name != name {
+                    emitter.colour_divisor = f32::INFINITY;
+                }
+            }
+            let (mut system, mut rng) = (System::new(), oag_core::Rng::new(1));
+            system.ignite(&solo, oag_core::math::Vec3::ZERO, 1.0);
+            for _ in 0..11 {
+                system.advance(
+                    &solo,
+                    1.0 / TICK_HZ,
+                    oag_core::math::Vec3::ZERO,
+                    oag_core::math::Vec3::Y,
+                    &mut rng,
+                );
+            }
+            let (additive, over) =
+                system.vertices(&solo, oag_core::math::Vec3::X, oag_core::math::Vec3::Y);
+            additive
+                .iter()
+                .chain(&over)
+                .filter(|v| v.colour[3] > 0.0)
+                .count()
+        };
+        assert!(alone(&effect) > 0, "{name} is gone by tick ten");
+        let mut own = effect.clone();
+        own.pool = None;
+        assert_eq!(
+            alone(&own),
+            0,
+            "{name}: 256 slots keep it, the pool is no longer needed"
+        );
+    }
 }
 
 /// `WO_SHIP_SPARK_DAMAGE_LEACHBEAM`'s two emitters are class 6, `vandergraf_balls` off an 8x4
