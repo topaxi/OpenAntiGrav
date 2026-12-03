@@ -59,7 +59,10 @@ is in `pob.md`, "Ranked by exposure"):
 7. The Quake's fire is 26 % saturated pixels in the original against 0.2 to 2 % in ours at the same age: pose a pair
    (`rpcs3-hd-particle-ring.py` records no camera; take one with `rpcs3-hd-rocket-film.py`'s camera read) and isolate bloom,
    additive gain and draw order. Kind: capture, then read. 2 hours.
-8. The Detonator blasts: find why `hd-detonator-talons-cannon-volley`'s original holds no `Trail_Ribbon` where ours does
+8. The Missile head's `sparks_out` is 0.35x on one free-flight frame and ours carries no firer velocity into it
+   (`particle-fill.md`, "The weapon effects' streaks against the original"): read the `+0x4d0` inherit on the head's spawn and film
+   a second free flight. Kind: read, then capture. 1 to 2 hours.
+9. The Detonator blasts: find why `hd-detonator-talons-cannon-volley`'s original holds no `Trail_Ribbon` where ours does
    (the dead mine variant, or the blast's age), then re-score. Kind: capture. 1 hour.
 
 The stretch law (particles elongating with age and speed) is a separate lane (`spark-trail`); this thread

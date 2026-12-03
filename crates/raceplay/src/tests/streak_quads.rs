@@ -1,8 +1,8 @@
 //! Ours' streak quads per emitter, in the units `scripts/hd-particle-geometry.py` reads the
 //! original's in: long side, short side, their ratio and the vertex colour.
 //!
-//! **A sweep, not a gate:** `#[ignore]`d and a no-op unless `OAG_SWEEP` is set. It needs the HD disc
-//! image.
+//! **A sweep, not a gate:** `#[ignore]`d and a no-op unless `OAG_SWEEP` and `OAG_STREAK_EFFECTS` are
+//! set. It needs the HD disc image.
 //!
 //! ```sh
 //! OAG_SWEEP=1 OAG_STREAK_EFFECTS=WO_QUAKE,WO_MINE_EXPLO OAG_STREAK_TICKS=30,240,4 cargo nextest run \
@@ -65,10 +65,12 @@ fn quads(solo: &Effect, from: usize, to: usize, step: usize) -> Vec<(f32, f32, [
 #[test]
 #[ignore = "a sweep: set OAG_SWEEP and OAG_STREAK_EFFECTS"]
 fn streak_quads() {
-    if std::env::var_os("OAG_SWEEP").is_none() {
+    let (Some(_), Ok(names)) = (
+        std::env::var_os("OAG_SWEEP"),
+        std::env::var("OAG_STREAK_EFFECTS"),
+    ) else {
         return;
-    }
-    let names = std::env::var("OAG_STREAK_EFFECTS").expect("OAG_STREAK_EFFECTS names effects");
+    };
     let ticks: Vec<usize> = std::env::var("OAG_STREAK_TICKS")
         .unwrap_or_else(|_| "30,240,4".to_string())
         .split(',')

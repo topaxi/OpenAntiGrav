@@ -282,7 +282,8 @@ const TEMPLATES: &[&str] = &[
 /// the Missile's explosion (`particle-fill.md`, "The Bomb's and the Missile's explosions
 /// paired"). The Detonator Mine and Bomb
 /// explosions' sheets were seen walking in the original (`particle-render.md`, "The atlas
-/// frame"), their picture not paired. **Every other entry is unpaired**: it draws the sprite
+/// frame"), their picture not paired. And the streaks of the Quake, the Mine blast and the
+/// Missile head (`particle-fill.md`, "The weapon effects' streaks against the original"). **Every other entry is unpaired**: it draws the sprite
 /// its own emitter names, and no capture of the original has judged the result.
 const SPRITES: &[&str] = &[
     engine_effects::DETONATOR_CANNON_SPARKS_EFFECT,

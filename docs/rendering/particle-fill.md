@@ -1591,10 +1591,17 @@ ticks); colour is the vertex colour.
   particle quad with the craft parked). Picture, ours only (the original's blast is a few dozen
   pixels): the white blow-out becomes a green burst with the authored plasma ring.
 - **Missile head**: `sparks_out`, the launch burst, three films of three restores (two wall films
-  and one free flight; the free flight's last frame, 5.1 long against 1.8, is the one miss, with
-  the emitter moving). `plasma_goo`, the head's other class-6 emitter (life 0), is bound by no
+  from a parked craft, one free flight at about 556 km/h). Every frame of the wall films is inside
+  the threshold. **One frame misses**: the free flight's last, 5.1 long against 1.8 (0.35x), at
+  alpha 34 of 255. Moving our emitter 2.6 units a tick changes none of our quads, so ours carries
+  no velocity of the firer into these sparks; that this is why the original's are longer is
+  untested (the emitter authors `+0x4d0 = 1`, parent velocity inherited). Quad sizes are the same
+  listed or not, so the miss predates the listing. `plasma_goo`, the head's other class-6 emitter (life 0), is bound by no
   quad of any Missile film; ours draws a 0.8 square of it either way, now with its sprite.
   Confidence 80. Picture at the launch: soft white blob to a spiked burst, as the original's.
+- **The posed pairs this page already holds** (`missile-craft-hit-0167`, `-0233`) and
+  `hd-detonator-talons-mines-ahead` render to identical pixels with the three effects listed and
+  unlisted, so no compare-page score moves.
 
 ### Not wired, with the reason
 
