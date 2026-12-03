@@ -333,6 +333,15 @@ breakpoint). Ours draws white. Pair data in `docs/formats/pob.md`, "The HD hit f
 `r28 + 0xb04` (the context).
 It runs on both update paths.
 
+**`L` is read (2026-12-03, `particle-lighting`, 88).** The lighting volume is the circuit's
+`.probes` tail: the nearest section's light record, scaled by `0.95 * (1 + gain)`. The five live
+samples above are sections 44 to 47 of Talon's Junction at the rival's engine, and the law
+reproduces them to within the vertex write's one-step offset. Wired: every lit instance on the race's
+`psys::Stage` is relit from it once per update, so HD's damage smoke, blasts and ship explosion
+draw in the circuit's light. Law, addresses, the table and the wiring:
+[env-probes.md](env-probes.md), "The scene light". The paragraph "`L` is chosen, not measured"
+below is superseded for particles; the rocket's ribbon still draws white.
+
 **Wired (`pob-colour-mode-wire`, 2026-11-23).** `oag_title::Effects::colour_walk` names each title's reading
 (`oag_hd`: `LightBlend`; `oag_2048`, `oag_omega`: `Reversed`; Pulse and Pure keep `Forward`), and
 `oag_fx::psys::Effect::with_colour_law` applies it to the emitters that walk their table, at load. The player's

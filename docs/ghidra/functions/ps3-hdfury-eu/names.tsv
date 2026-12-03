@@ -1316,3 +1316,8 @@
 
 # 2026-12-02 zone-boost: which race managers grade the launch (launch-grade-modes.md)
 0x00055160	function	Race_UpdateLaunchGrade	80	launch-grade-modes.md
+
+# 2026-12-03 particle-lighting: the scene light behind RibbonEffects_SampleLighting (env-probes.md)
+0x003c2488	function	EnvProbes_SampleLightColour	85	env-probes.md
+0x003c2598	function	EnvProbes_SampleLightGain	85	env-probes.md
+0x006d00b0	function	KdTree_FindNearest	78	env-probes.md
