@@ -88,7 +88,6 @@ impl Race {
             score_law,
             score_pace_terms,
             flip_law,
-            wrong_way_kill_off,
             speedup_pads,
             weapon_pads,
             weapons,
@@ -219,8 +218,8 @@ impl Race {
         let pitch_gate = craft_laws.is_none_or(|laws| laws.pitch_gate.value);
         let sideshift_grid_gate = craft_laws.is_none_or(|laws| laws.sideshift_grid_gate.value);
         let turbo_running_laws = craft_laws.is_none_or(|laws| laws.turbo_running_laws.value);
-        let eliminator_wrong_way_kill = !wrong_way_kill_off
-            && craft_laws.is_none_or(|laws| laws.eliminator_wrong_way_kill.value);
+        let eliminator_wrong_way_kill =
+            craft_laws.is_none_or(|laws| laws.eliminator_wrong_way_kill.value);
         let inertia_frame = crate::launch_hover::inertia_frame(craft_laws);
         let mut physics_laws = crate::launch_hover::physics_laws(craft_laws);
         // The disc's own craft-wall restitution where its global handling file authors one

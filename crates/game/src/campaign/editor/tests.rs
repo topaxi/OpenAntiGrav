@@ -13,7 +13,6 @@ fn choices() -> Choices {
             .to_vec(),
         slots,
         title: "wipeout-pulse".to_string(),
-        fury: true,
         authored: vec![Authored {
             mode: "time_trial".to_string(),
             track: "02_Track".to_string(),
@@ -418,52 +417,4 @@ fn confirming_a_hex_from_the_campaign_page_shows_the_event_that_was_placed() {
         "the placed event is on screen, not hidden behind the settings"
     );
     assert!(editor.editing());
-}
-
-/// FURY's Eliminator is the last value of the MODE field, offered only where the title plays it:
-/// it writes an `elimination` event with `rules = "fury"` and no medals, and a seeded fill never
-/// draws it.
-#[test]
-fn the_mode_field_offers_fury_where_the_title_plays_it_and_writes_the_rules_key() {
-    let mut editor = Editor::new(choices(), "Rules");
-    editor.select((0, 0));
-    // Seven values: stepping the whole ring lands back on the first, so walk to the last.
-    editor.confirm();
-    editor.select_field(Field::Mode);
-    for _ in 0..MODES.len() - 1 {
-        editor.cycle(1);
-    }
-    assert_eq!(
-        editor.label((0, 0), Field::Mode).unwrap(),
-        "ELIMINATOR FURY"
-    );
-    let def = editor.to_def().unwrap();
-    let event = &def.grids[0].events[0];
-    assert_eq!(event.mode, "elimination");
-    assert_eq!(event.rules.as_deref(), Some("fury"));
-    assert!(event.medals.is_none(), "its targets would be points");
-
-    let mut plain = Editor::new(
-        Choices {
-            fury: false,
-            ..choices()
-        },
-        "No rules",
-    );
-    plain.select((0, 0));
-    plain.confirm();
-    plain.select_field(Field::Mode);
-    for _ in 0..MODES.len() - 1 {
-        plain.cycle(1);
-    }
-    assert_ne!(plain.label((0, 0), Field::Mode).unwrap(), "ELIMINATOR FURY");
-
-    let mut seeded = Editor::new(wide(), "Filled");
-    seeded.fill();
-    assert!(
-        seeded.to_def().unwrap().grids[0]
-            .events
-            .iter()
-            .all(|event| event.rules.is_none())
-    );
 }

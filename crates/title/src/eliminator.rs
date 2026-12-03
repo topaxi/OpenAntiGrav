@@ -21,12 +21,6 @@ pub struct FlipRule {
     pub seconds: f32,
 }
 
-impl FlipRule {
-    /// HD and Fury's flip, and 2048's and Omega's on the same executable lineage: `0.2 s`
-    /// (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-flip.md`, "Per title").
-    pub const FURY: Self = Self { seconds: 0.2 };
-}
-
 /// The awards of a score Eliminator and where a Racebox race's target comes from.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScoreRule {
@@ -42,21 +36,6 @@ pub struct ScoreRule {
     pub target: ScoreTarget,
 }
 
-impl ScoreRule {
-    /// HD and Fury's awards (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`, "The
-    /// law") with the given target source. One definition for every title that plays them: HD
-    /// itself, the titles on its lineage, and Pulse's FURY rule set ([`FuryRules`]).
-    pub const fn fury(target: ScoreTarget) -> Self {
-        Self {
-            damage: 0.1,
-            kill: 20.0,
-            lap: 5.0,
-            death: 5.0,
-            target,
-        }
-    }
-}
-
 /// Where a score Eliminator's target comes from outside an event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScoreTarget {
@@ -65,31 +44,6 @@ pub enum ScoreTarget {
     Slider(&'static str),
     /// The executable's own default, for a title with no such slider.
     Fixed(u32),
-    /// A title with no slider of its own that plays another title's: the steps it offers, `min`
-    /// to `max` by `step`, and a race with no pick starts on `min`. Pulse's FURY rule set carries
-    /// HD's Racebox slider (`minSlide` 200, `maxSlide` 600, `incSlide` 20, read off HD's
-    /// `racebox_definition.xml` by `selection_screens_ground_truth`).
-    Range {
-        /// The first step, and what an untouched row races on.
-        min: u32,
-        /// The last step.
-        max: u32,
-        /// What one press moves it by.
-        step: u32,
-    },
-}
-
-impl ScoreTarget {
-    /// The steps a [`Self::Range`] offers, empty for the other sources.
-    #[must_use]
-    pub fn steps(self) -> Vec<u32> {
-        match self {
-            Self::Range { min, max, step } => {
-                (min..=max.max(min)).step_by(step.max(1) as usize).collect()
-            }
-            Self::Slider(_) | Self::Fixed(_) => Vec::new(),
-        }
-    }
 }
 
 /// How a score Eliminator's opponents spend the weapons they hold, so a race reaches its target at
@@ -112,68 +66,4 @@ impl ScorePaceTerms {
         trigger_share: 0.2,
         stale_seconds: None,
     };
-}
-
-/// How a title plays HD/Fury's Eliminator beside its own, chosen per race (the Racebox's rule-set
-/// row, a custom campaign event's `rules`). Every field is what the rule set changes: nothing
-/// else of the race differs.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct FuryRules {
-    /// What the race is won on.
-    pub rule: EliminatorRule,
-    /// The flip the rule set gives a craft.
-    pub flip: Option<FlipRule>,
-    /// How its opponents spend weapons, read where [`Self::rule`] is a score.
-    pub score_pace: ScorePaceTerms,
-    /// Whether a craft facing back down the track loses its engine
-    /// (`oag_raceplay`'s `wrong_way_kill`). A rule set with a flip has none: the flip turns the
-    /// craft round on purpose.
-    pub wrong_way_kill: bool,
-    /// The layout fragment that adds the field strip to the title's Eliminator HUD, an entry name
-    /// the asset layers answer (this project's fallback when no disc holds it). `None`: the
-    /// title's HUD is drawn as it is.
-    pub field_strip: Option<&'static str>,
-}
-
-impl FuryRules {
-    /// The steps the Racebox's `TARGET` row offers under these rules, empty where the rule set
-    /// has no [`ScoreTarget::Range`].
-    #[must_use]
-    pub fn score_target_steps(&self) -> Vec<u32> {
-        match self.rule {
-            EliminatorRule::Score(rule) => rule.target.steps(),
-            EliminatorRule::Kills => Vec::new(),
-        }
-    }
-}
-
-/// Which of a title's Eliminator rule sets a race plays.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum RuleSet {
-    /// The title's own: [`crate::Title::eliminator`].
-    #[default]
-    Native,
-    /// HD/Fury's, as the title plays it: [`crate::Title::eliminator_fury`].
-    Fury,
-}
-
-impl RuleSet {
-    /// The spelling a setting, a campaign file and a replay header store.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Native => "native",
-            Self::Fury => "fury",
-        }
-    }
-
-    /// The set a stored name spells, `None` for any other word.
-    #[must_use]
-    pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "native" => Some(Self::Native),
-            "fury" => Some(Self::Fury),
-            _ => None,
-        }
-    }
 }

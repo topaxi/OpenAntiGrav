@@ -91,20 +91,23 @@ pub const TITLE: &Title = &Title {
     hud_art: hud::ART,
     // `docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`.
     eliminator: oag_title::pre_race::Sourced::measured(
-        oag_title::eliminator::EliminatorRule::Score(oag_title::eliminator::ScoreRule::fury(
-            oag_title::eliminator::ScoreTarget::Slider(
+        oag_title::eliminator::EliminatorRule::Score(oag_title::eliminator::ScoreRule {
+            damage: 0.1,
+            kill: 20.0,
+            lap: 5.0,
+            death: 5.0,
+            target: oag_title::eliminator::ScoreTarget::Slider(
                 r"Data\Plugins\Frontend\Gui\racebox_definition.xml",
             ),
-        )),
+        }),
     ),
     // `docs/ghidra/functions/ps3-hdfury-eu/eliminator-flip.md`: `5 pi` rad/s, read live.
     eliminator_flip: oag_title::pre_race::Sourced::measured(Some(
-        oag_title::eliminator::FlipRule::FURY,
+        oag_title::eliminator::FlipRule { seconds: 0.2 },
     )),
     // Tuned on this title's own Eliminator roster, which has no Repulser or Shuriken
     // (`docs/gameplay/race-modes.md`, "The pace of a score Eliminator").
     score_pace: oag_title::pre_race::Sourced::chosen(pickups::SCORE_PACE),
-    eliminator_fury: None,
     teams: race::TEAM_IDENTITIES,
     loyalty: Some(oag_title::loyalty::LoyaltyEarning {
         law: oag_title::loyalty::LoyaltyLaw::Hd,

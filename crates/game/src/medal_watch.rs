@@ -58,9 +58,8 @@ pub fn live_value(mode: &Mode, race: &Race) -> Option<i64> {
 
 /// The value an `Elimination` campaign cell's medal is evaluated on.
 ///
-/// A title that flips Elimination (`counting` names it; Pulse) or a mod campaign's own targets
-/// (`mod_targets`) read the player's count so far, which only grows: kills, or points on a
-/// race under FURY's rules. Every other title (HD,
+/// A title that flips Elimination (`counting` names it; Pulse) or a mod campaign's own kill
+/// targets (`mod_targets`) read the kills so far, which only grow. Every other title (HD,
 /// Omega) reads the player's place on the end-of-race board, and only once the target ended the
 /// race (`finished`): the original records nothing for a quit Eliminator
 /// (`docs/ghidra/functions/ps3-hdfury-eu/cell-medal-award.md`, "End of race").
@@ -69,11 +68,11 @@ pub fn elimination_value(
     counting: &[&str],
     mod_targets: bool,
     finished: bool,
-    count: u32,
+    kills: u32,
     place: u8,
 ) -> Option<i64> {
     if mod_targets || counting.contains(&Mode::Elimination.as_str()) {
-        Some(i64::from(count))
+        Some(i64::from(kills))
     } else {
         finished.then(|| i64::from(place))
     }

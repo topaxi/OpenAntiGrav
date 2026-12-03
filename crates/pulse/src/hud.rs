@@ -396,9 +396,6 @@ pub mod layouts {
     pub const ARCADE: &str = r"Data\XML\Arcade_HUD.xml";
     /// Eliminator: 33 images, 35 texts, 11 models.
     pub const ELIMINATION: &str = r"Data\XML\Elimination_HUD.xml";
-    /// The field strip a FURY Eliminator adds down the left of [`ELIMINATION`]: this project's
-    /// own fragment, answered by the fallback layer (`assets/fallback/Data/XML/`).
-    pub const FIELD_STRIP: &str = r"Data\XML\HUD_field_strip.xml";
     /// Time trial and speed lap: 10 images, 25 texts, 2 models.
     pub const TIME_TRIAL: &str = r"Data\XML\TimeTrial_HUD.xml";
     /// Ours, not the disc's: Pulse ships no Detonator. A whole layout of this project's with an

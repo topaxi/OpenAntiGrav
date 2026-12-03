@@ -596,9 +596,7 @@ impl Definition {
                 target: oag_title::eliminator::ScoreTarget::Slider(_),
                 ..
             })
-        ) || title
-            .eliminator_fury
-            .is_some_and(|fury| !fury.value.score_target_steps().is_empty());
+        );
         if !scores && let Some(page) = self.pages.iter_mut().find(|page| page.id == "race") {
             page.retain_rows(|entry| entry.setting() != Some("race.score_target"));
         }

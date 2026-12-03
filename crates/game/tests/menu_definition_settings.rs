@@ -1263,11 +1263,10 @@ fn the_rows_the_selection_screens_pick_are_dropped_on_a_title_that_has_them() {
             "{gone} stays on Pure, which reads no such list"
         );
     }
-    // The TARGET row is the score Eliminator's: Pure ends on kills and plays no other rule set;
-    // Pulse keeps the row for its FURY rule set, which hides it until FURY is picked
-    // (`oag_game::rules_row::score_targets`).
-    assert!(!settings_on_race(&pure).contains(&"race.score_target".to_string()));
-    assert!(settings_on_race(&pulse).contains(&"race.score_target".to_string()));
+    // The TARGET row is the score Eliminator's: Pulse and Pure end on kills.
+    for kills in [&pulse, &pure] {
+        assert!(!settings_on_race(kills).contains(&"race.score_target".to_string()));
+    }
 
     let mut hd = built_in();
     hd.drop_rows_picked_on_screen(oag_hd::TITLE);

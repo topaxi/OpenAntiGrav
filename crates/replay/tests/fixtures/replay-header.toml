@@ -36,7 +36,6 @@ laps_override = 3
 weapons_override = true
 eliminator_kill_target = 10
 eliminator_score_target = 500
-eliminator_rules = "fury"
 add_on_campaign = "DLC1"
 zone_model = true
 roster_seed = -2

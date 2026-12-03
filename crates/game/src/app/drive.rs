@@ -862,9 +862,6 @@ fn resolved(session: &Session) -> Option<Resolved> {
         target: race
             .filter(|_| options.mode == oag_race::Mode::Eliminator)
             .map(|race| race.core.sim.eliminator_target()),
-        rules: (options.mode == oag_race::Mode::Eliminator
-            && options.eliminator_rules != oag_title::eliminator::RuleSet::Native)
-            .then(|| options.eliminator_rules.name().to_string()),
     })
 }
 

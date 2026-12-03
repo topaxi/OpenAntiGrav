@@ -331,18 +331,6 @@ impl SimRace {
 }
 
 impl SimRace {
-    /// The player's count in an Eliminator: whole points on a score race, kills on a kill race.
-    /// What a mod campaign's medal targets for an Eliminator event are read against.
-    #[must_use]
-    pub fn eliminator_count(&self) -> u32 {
-        let standing = &self.sim.world.ships[self.player_slot()].standing;
-        if self.sim.score_law.is_some() {
-            standing.whole_score()
-        } else {
-            standing.kills
-        }
-    }
-
     /// The player's 1-based place on an Eliminator's end-of-race board, off the standings as
     /// they are now: `oag_race::score::final_places` over each craft's whole points on a score
     /// race, kills on a kill race. The number a campaign cell's medal is read from on a title
