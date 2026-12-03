@@ -61,6 +61,7 @@ MISSILE_COUNT = 0xC4
 AGE = 0x170
 CENTRE = 0xD0
 LAP_CLOCK = 0x7014
+AI_FLOOR = 0x0093700C
 DEFAULT_AGES = "0.02,0.05,0.083,0.1,0.15,0.2,0.25,0.33,0.4,0.5,0.55,0.58,0.6,0.67,0.75,0.83,0.92,1.0,1.08,1.17,1.33,1.5,1.7"
 
 
@@ -137,6 +138,15 @@ def main():
     ap.add_argument("--rival-shield", type=float,
                     help="write the struck rival's shield pool (`ship + 0x5fa0`) before the shot: under 40 the hit leaves it "
                          "CRITICAL (`WO_DAMAGE_CRITICAL` and `_MODERATE`), under 70 MODERATE, above it MILD")
+    ap.add_argument("--rival-shield-at-launch", type=float,
+                    help="write the struck rival's shield pool on the frame the missile appears, one frame before the "
+                         "hit: a craft poked low before the shot is destroyed by the hold's contact (`--back` under "
+                         "about 6) or never reaches the film, and the hit takes 15 off the pool (100 -> 85), so 50 leaves "
+                         "35, which is CRITICAL")
+    ap.add_argument("--ai-floor", type=float,
+                    help="write the percent below which a hit destroys an AI craft (`*(0x936fe8 + 0x24)`, read by "
+                         "`Ship_ApplyDamage` at `0x000e7760`: a craft with `+0x628c == 2` whose shield falls under it "
+                         "after a hit is clamped to -1 and destroyed); 0 lets a hit leave the rival CRITICAL")
     ap.add_argument("--max-frames", type=int, default=900, help="frames to wait for the hit after the press")
     ap.add_argument("--step-timeout", type=float, default=8.0)
     args = ap.parse_args()
@@ -190,6 +200,10 @@ def main():
             sys.exit("no rival ahead of the player")
         _dist, rival, rival_body = best
         print("player ship %#x, rival %#x, clock %.2f" % (ship, rival, mem.f32(ship + LAP_CLOCK)), flush=True)
+        if args.ai_floor is not None:
+            before = struct.unpack(">f", read(AI_FLOOR, 4))[0]
+            gdb.write(AI_FLOOR, struct.pack(">f", args.ai_floor))
+            print("AI shield floor %.1f -> %.1f" % (before, args.ai_floor), flush=True)
         if args.rival_shield is not None:
             before = struct.unpack(">f", read(rival + SHIELD, 4))[0]
             gdb.write(rival + SHIELD, struct.pack(">f", args.rival_shield))
@@ -264,6 +278,7 @@ def main():
 
         session.pad.set("triangle", True)
         hit = None
+        poked = False
         for n in range(args.max_frames):
             dt = step(True)
             count, miss = pool_count(), missiles()
@@ -272,6 +287,10 @@ def main():
                 print("frame %d: dt %.4f missiles %d pool %d" % (n, dt, miss, count), flush=True)
             if miss and not hit:
                 session.pad.set("triangle", False)
+                if args.rival_shield_at_launch is not None and not poked:
+                    gdb.write(rival + SHIELD, struct.pack(">f", args.rival_shield_at_launch))
+                    poked = True
+                    print("rival shield written %.1f at the launch" % args.rival_shield_at_launch, flush=True)
             if count:
                 hit = n
                 break
