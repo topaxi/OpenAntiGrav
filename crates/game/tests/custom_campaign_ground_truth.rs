@@ -231,7 +231,6 @@ fn editor_choices(
         classes: ladder.iter().map(|name| Pick::plain(name)).collect(),
         slots: disc.cell_layout.hex_slots(),
         title: title.slug(),
-        fury: title.eliminator_fury.is_some(),
         authored: disc
             .grids
             .iter()
@@ -265,12 +264,6 @@ fn check_editor(title: &'static oag_title::Title, source: &std::path::Path) {
     editor.confirm();
     editor.select_field(Field::Mode);
     editor.cycle(1);
-    // The last mode is FURY's Eliminator, where the title plays it: one step back from the first.
-    let fury_slot = editor.choices().slots[5];
-    editor.select(fury_slot);
-    editor.confirm();
-    editor.select_field(Field::Mode);
-    editor.cycle(-1);
 
     let root = oag_testdata::repo_root()
         .join("target")
@@ -286,7 +279,7 @@ fn check_editor(title: &'static oag_title::Title, source: &std::path::Path) {
     let [custom]: [Custom; 1] = installed.campaigns.try_into().expect("one campaign");
     assert_eq!(custom.name, "Editor Run");
     let cells: Vec<_> = custom.grids[0].cells.iter().collect();
-    assert_eq!(cells.len(), 3);
+    assert_eq!(cells.len(), 2);
     for cell in cells {
         let at = cell.grid_coords().expect("a slot");
         assert_eq!(cell.name, format!("grid0_{}_{}", at.0, at.1));
@@ -301,21 +294,6 @@ fn check_editor(title: &'static oag_title::Title, source: &std::path::Path) {
     }
     let first = custom.event(&custom.grids[0].cells[0].name).unwrap();
     assert!(first.open && first.team.is_some());
-    // FURY's event reads back as an Eliminator carrying the rule set; the others carry none.
-    let rules: Vec<_> = custom.grids[0]
-        .cells
-        .iter()
-        .map(|cell| custom.event(&cell.name).unwrap().eliminator_rules)
-        .collect();
-    assert_eq!(
-        rules,
-        [None, None, Some(oag_title::eliminator::RuleSet::Fury)],
-        "a Pulse title offers FURY as its last mode"
-    );
-    assert_eq!(
-        custom.grids[0].cells[2].mode,
-        oag_tables::race_campaign::Mode::Elimination
-    );
     std::fs::remove_dir_all(&root).unwrap();
 }
 

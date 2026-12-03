@@ -146,9 +146,6 @@ pub struct Resolved {
     /// The kills or points an Eliminator ends on, on `stage=race` in that mode.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub target: Option<u32>,
-    /// The Eliminator rule set when it is not the title's own (`fury`), on `stage=race`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub rules: Option<String>,
 }
 
 /// Everything reported after one frame.
@@ -412,7 +409,6 @@ impl State {
                     Some("seat_teams") => race.seat_teams.clone(),
                     Some("mode") => vec![race.mode.clone()],
                     Some("target") => race.target.iter().map(u32::to_string).collect(),
-                    Some("rules") => race.rules.iter().cloned().collect(),
                     Some("source") => vec![race.source.clone()],
                     Some("craft_source") => one(race.craft_source.clone()),
                     _ => Vec::new(),
@@ -490,7 +486,6 @@ impl State {
                     | "source"
                     | "craft_source"
                     | "target"
-                    | "rules"
             )
         })
     }

@@ -86,11 +86,6 @@ pub struct Race {
     /// Read only in an Eliminator; see [`Self::eliminator_score_target`].
     #[serde(default)]
     pub score_target: String,
-    /// The Eliminator rule set the `RULES` row holds, as `oag_title::eliminator::RuleSet::name`
-    /// spells it, or empty for "untouched", which races the title's own. Read only in an
-    /// Eliminator; see [`Self::eliminator_rules`].
-    #[serde(default)]
-    pub eliminator_rules: String,
     /// The `WEAPONS` row's pick, as the disc's own `Weapons` list spells it
     /// (`"On"` or `"Off"`), or empty for "untouched", which is the list's
     /// authored default (`On`). Read only in a single race, the one mode whose
@@ -145,7 +140,6 @@ impl Default for Race {
             skin: String::new(),
             kill_target: String::new(),
             score_target: String::new(),
-            eliminator_rules: String::new(),
             weapons: String::new(),
             window_seats: String::new(),
             window_monitors: Vec::new(),
@@ -192,16 +186,6 @@ impl Race {
         (mode == oag_race::Mode::Eliminator)
             .then(|| self.score_target.parse().ok())
             .flatten()
-    }
-
-    /// The Eliminator rule set a launch in `mode` carries: the `RULES` row's pick in an Eliminator,
-    /// the title's own in every other mode or while the row is untouched.
-    #[must_use]
-    pub fn eliminator_rules(&self, mode: oag_race::Mode) -> oag_title::eliminator::RuleSet {
-        if mode != oag_race::Mode::Eliminator {
-            return oag_title::eliminator::RuleSet::Native;
-        }
-        oag_title::eliminator::RuleSet::from_name(&self.eliminator_rules).unwrap_or_default()
     }
 
     /// The team Ship Select opens on: the stored team, or the title's

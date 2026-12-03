@@ -63,7 +63,6 @@ impl Default for Options {
             campaign: false,
             eliminator_kill_target: None,
             eliminator_score_target: None,
-            eliminator_rules: oag_title::eliminator::RuleSet::Native,
             laps_override: None,
             weapons_override: None,
             no_driver_for_class: false,

@@ -419,7 +419,6 @@ ids = [
     "OAG_EDITOR_MODE_SPEED_LAP",
     "OAG_EDITOR_MODE_ZONE",
     "OAG_EDITOR_MODE_ELIMINATOR",
-    "OAG_EDITOR_MODE_ELIMINATOR_FURY",
     "OAG_EDITOR_MODE_HEAD_TO_HEAD",
     "OAG_EDITOR_AI_ORIGINAL",
     "OAG_EDITOR_AI_OURS",
@@ -464,8 +463,6 @@ ids = [
     "OAG_GRAPHICS_MOTION_BLUR_RESOLUTION",
     # The KILLS row, new with the Eliminator kill target; no translation pass yet.
     "OAG_RACE_KILLS",
-    # The RULES row and new with the Eliminator rule set.
-    "OAG_RACE_ELIMINATOR_RULES",
     # The TARGET row, new with HD's score Eliminator; no translation pass yet.
     "OAG_RACE_TARGET",
     # The WEAPONS row, new with the race box's Weapons list; no translation pass yet.

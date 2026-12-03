@@ -525,39 +525,6 @@ impl Session {
         }
     }
 
-    /// Re-supplies the RACE page's `RULES`, `KILLS` and `TARGET` rows for the mode and rule set
-    /// now picked: `RULES` is there in an Eliminator and gone in every other mode, `KILLS` and
-    /// `TARGET` follow the rule set, like [`Self::resupply_tracks_for_mode`].
-    pub(crate) fn resupply_eliminator_rules(&mut self) {
-        let (mode, rules) = (self.race_mode(), self.rules_picked());
-        let Some(shell) = &self.shell else { return };
-        let title = shell.title;
-        let rows = [
-            (
-                menu::ValueSource::EliminatorRules,
-                crate::rules_row::choices(title, mode),
-            ),
-            (
-                menu::ValueSource::KillTargets,
-                crate::rules_row::kill_targets(title, mode, rules, &shell.kill_targets),
-            ),
-            (
-                menu::ValueSource::ScoreTargets,
-                crate::rules_row::score_targets(title, mode, rules, &shell.score_targets),
-            ),
-        ];
-        if let Some(stage) = self.stack.menus_mut() {
-            for (source, choices) in rows {
-                stage.menu.supply(source, &choices);
-            }
-        }
-    }
-
-    /// The Eliminator rule set the RULES row holds for the race now picked.
-    fn rules_picked(&self) -> oag_title::eliminator::RuleSet {
-        self.settings.race.eliminator_rules(self.race_mode())
-    }
-
     /// Re-supplies the RACE page's own VARIANT row from the booted title's
     /// [`oag_title::RaceDefaults::team_variants`], scoped to whichever team
     /// `race.team` currently names. A no-op when the menus are not open or
@@ -764,7 +731,6 @@ impl Session {
         // the KILLS and TARGET rows below.
         race_options.eliminator_kill_target = None;
         race_options.eliminator_score_target = None;
-        race_options.eliminator_rules = oag_title::eliminator::RuleSet::Native;
         race_options.laps_override = None;
         // Resolved before the circuit below, and out of its usual
         // order beneath the class and difficulty rows: which list a
@@ -805,8 +771,6 @@ impl Session {
         // The KILLS row's pick, for an Eliminator only.
         race_options.eliminator_kill_target =
             self.settings.race.eliminator_kill_target(race_options.mode);
-        // The RULES row's pick, for an Eliminator on a title that offers one.
-        race_options.eliminator_rules = self.settings.race.eliminator_rules(race_options.mode);
         // The TARGET row's pick, for an Eliminator only. A stored value this disc's slider does
         // not step through (a hand edit, a pick from another source) races the minimum, as the
         // row shows.
@@ -816,14 +780,10 @@ impl Session {
             .eliminator_score_target(race_options.mode)
             .filter(|target| {
                 self.shell.as_ref().is_some_and(|shell| {
-                    crate::rules_row::score_targets(
-                        shell.title,
-                        race_options.mode,
-                        race_options.eliminator_rules,
-                        &shell.score_targets,
-                    )
-                    .iter()
-                    .any(|choice| choice.value == target.to_string())
+                    shell
+                        .score_targets
+                        .iter()
+                        .any(|choice| choice.value == target.to_string())
                 })
             });
         let chosen = self.shell.as_ref().and_then(|shell| {
@@ -1244,19 +1204,8 @@ impl Session {
         model.supply(menu::ValueSource::AiDifficulties, &self.ai_difficulties());
         model.supply(menu::ValueSource::Languages, &shell.languages);
         model.supply(menu::ValueSource::RaceModes, &shell.modes);
-        let (mode, rules) = (self.race_mode(), self.rules_picked());
-        model.supply(
-            menu::ValueSource::KillTargets,
-            &crate::rules_row::kill_targets(shell.title, mode, rules, &shell.kill_targets),
-        );
-        model.supply(
-            menu::ValueSource::ScoreTargets,
-            &crate::rules_row::score_targets(shell.title, mode, rules, &shell.score_targets),
-        );
-        model.supply(
-            menu::ValueSource::EliminatorRules,
-            &crate::rules_row::choices(shell.title, self.race_mode()),
-        );
+        model.supply(menu::ValueSource::KillTargets, &shell.kill_targets);
+        model.supply(menu::ValueSource::ScoreTargets, &shell.score_targets);
         model.supply(menu::ValueSource::Weapons, &shell.weapons);
         model.supply(
             menu::ValueSource::HudStyles,

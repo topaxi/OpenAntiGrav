@@ -37,26 +37,14 @@ impl Pick {
 
 /// The modes the editor offers: the campaign file's word, and the string id and English
 /// of its label. Tournament names legs of its own and is left to the file.
-///
-/// The last, `elimination_fury`, is an Eliminator event played on FURY's rules
-/// (`rules = "fury"`, `oag_title::eliminator::FuryRules`): it adds no field row to the panel
-/// (a sixth would not fit it) and is offered only where [`Choices::fury`] says the title plays them.
-pub const MODES: [(&str, &str, &str); 7] = [
+pub const MODES: [(&str, &str, &str); 6] = [
     ("race", "OAG_EDITOR_MODE_RACE", "RACE"),
     ("time_trial", "OAG_EDITOR_MODE_TIME_TRIAL", "TIME TRIAL"),
     ("speed_lap", "OAG_EDITOR_MODE_SPEED_LAP", "SPEED LAP"),
     ("zone", "OAG_EDITOR_MODE_ZONE", "ZONE"),
     ("elimination", "OAG_EDITOR_MODE_ELIMINATOR", "ELIMINATOR"),
     ("head2head", "OAG_EDITOR_MODE_HEAD_TO_HEAD", "HEAD TO HEAD"),
-    (
-        "elimination_fury",
-        "OAG_EDITOR_MODE_ELIMINATOR_FURY",
-        "ELIMINATOR FURY",
-    ),
 ];
-
-/// The modes a grid filled from a seed draws from: every one but FURY's, which is picked by hand.
-const FILLED_MODES: usize = MODES.len() - 1;
 
 /// Whose driver flies the opponents: the file's word, then the label's id and English.
 pub const AIS: [(&str, &str, &str); 2] = [
@@ -171,8 +159,6 @@ pub struct Choices {
     pub slots: Vec<(u32, u32)>,
     /// The title's slug, for the mod's `titles`.
     pub title: String,
-    /// Whether the title plays FURY's Eliminator, which adds a mode to the MODE field.
-    pub fury: bool,
     /// The medal targets the disc's own cells author: a placed event takes those of the
     /// cell with its mode, circuit and class.
     pub authored: Vec<Authored>,
@@ -495,11 +481,7 @@ impl Editor {
     pub fn cycle(&mut self, delta: i32) {
         let field = self.field();
         let lens = [
-            if self.choices.fury {
-                MODES.len()
-            } else {
-                FILLED_MODES
-            },
+            MODES.len(),
             self.choices.tracks.len(),
             self.choices.classes.len(),
             self.choices.teams.len() + 1,
@@ -733,7 +715,7 @@ impl Editor {
         let below = |rng: &mut Rng, n: usize| rng.below(n.max(1) as u32) as usize;
         self.events.clear();
         for &slot in &self.choices.slots {
-            let mode = below(&mut rng, FILLED_MODES);
+            let mode = below(&mut rng, MODES.len());
             let track = below(&mut rng, self.choices.tracks.len());
             let class = low + below(&mut rng, high - low + 1);
             self.events.insert(
@@ -878,11 +860,7 @@ impl Editor {
     }
 
     fn event(&self, slot: (u32, u32), draft: &Draft) -> EventDef {
-        let word = MODES[draft.mode].0;
-        // FURY's Eliminator is an elimination event with a rule set; it awards no medal, as an
-        // Eliminator with no cell of the disc's own to copy never did (its targets are points).
-        let fury = word == "elimination_fury";
-        let mode = if fury { "elimination" } else { word };
+        let mode = MODES[draft.mode].0;
         let ours = AIS[draft.ai].0 == "ours";
         EventDef {
             slot: [slot.0, slot.1],
@@ -906,7 +884,6 @@ impl Editor {
                 .flatten(),
             laps: None,
             weapons: None,
-            rules: fury.then(|| "fury".to_string()),
             craft: draft
                 .team
                 .checked_sub(1)
@@ -921,7 +898,7 @@ impl Editor {
                 pilot: None,
                 teams: Vec::new(),
             }),
-            medals: if fury { None } else { self.medals(mode, draft) },
+            medals: self.medals(mode, draft),
             unlock: Some(UnlockDef {
                 open: true,
                 requires: Vec::new(),

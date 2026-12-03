@@ -183,7 +183,6 @@ pub fn apply_rules(options: &mut oag_raceplay::Options, title: &oag_title::Title
     options.weapons_override = Some(rules.weapons.value);
     options.eliminator_kill_target = None;
     options.eliminator_score_target = None;
-    options.eliminator_rules = oag_title::eliminator::RuleSet::Native;
 }
 
 /// What follows a demo that ran out.

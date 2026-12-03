@@ -421,10 +421,6 @@ optional = true
 type = "string"
 optional = true
 
-[types.race.eliminator_rules]
-type = "string"
-optional = true
-
 [types.race.weapons]
 type = "string"
 optional = true

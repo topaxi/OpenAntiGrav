@@ -53,7 +53,6 @@ pub fn pin(options: &mut Options) {
     options.weapons_override = None;
     options.eliminator_kill_target = None;
     options.eliminator_score_target = None;
-    options.eliminator_rules = oag_title::eliminator::RuleSet::Native;
     options.zone_stage = None;
     options.opponents = false;
     options.opponent_teams = Vec::new();

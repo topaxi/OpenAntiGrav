@@ -84,7 +84,6 @@ impl Session {
                 .collect(),
             slots,
             title: shell.title.slug(),
-            fury: shell.title.eliminator_fury.is_some(),
             authored: disc
                 .iter()
                 .flat_map(|grid| &grid.cells)

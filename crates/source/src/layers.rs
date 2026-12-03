@@ -351,7 +351,6 @@ macro_rules! embedded {
 /// to the directory, so a new file is one new line here.
 const EMBEDDED: &[(&str, &[u8])] = embedded![
     "Data/HUD/Textures/AssistIndicator.pix",
-    "Data/HUD/Textures/FieldStrip.pix",
     "Data/Psys/Tex/OAGSplash.oagmask",
     "Data/XML/BenchmarkPresets_2048.toml",
     "Data/XML/BenchmarkPresets_HD.toml",
@@ -359,7 +358,6 @@ const EMBEDDED: &[(&str, &[u8])] = embedded![
     "Data/XML/BenchmarkPresets_Pulse.toml",
     "Data/XML/BenchmarkPresets_Pure.toml",
     "Data/XML/HUD_assist_indicator.xml",
-    "Data/XML/HUD_field_strip.xml",
     "Data/XML/LoadingScreen_2048.toml",
     "Data/XML/LoadingScreen_HD.toml",
     "Data/XML/LoadingScreen_Omega.toml",

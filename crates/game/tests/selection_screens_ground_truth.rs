@@ -1229,16 +1229,6 @@ fn the_target_row_offers_the_steps_of_hds_eliminations_slider() {
     let setup = shell(&path).race_setup;
     let want: Vec<String> = (200..=600).step_by(20).map(|n| n.to_string()).collect();
     assert_eq!(setup.score_targets, want);
-    // Pulse's FURY rule set offers these same steps (`ScoreTarget::Range`), copied from here.
-    let pulse: Vec<String> = oag_pulse::TITLE
-        .eliminator_fury
-        .expect("Pulse plays FURY")
-        .value
-        .score_target_steps()
-        .iter()
-        .map(u32::to_string)
-        .collect();
-    assert_eq!(pulse, want, "Pulse's FURY TARGET steps are HD's slider");
     assert!(
         setup.kill_targets.is_empty(),
         "a slider is not the KILLS list: {:?}",

@@ -319,9 +319,6 @@ pub struct Options {
     /// A campaign cell's score target. A score Eliminator takes this and never the `KILLS`
     /// pick above, which another title's kill count may have stored.
     pub eliminator_score_target: Option<u32>,
-    /// Which Eliminator rule set the race plays, read only in an Eliminator on a title that
-    /// offers [`oag_title::Title::eliminator_fury`].
-    pub eliminator_rules: oag_title::eliminator::RuleSet,
     /// Laps this race ends after, overriding [`Mode::laps_target`]'s own
     /// per-class table - or `None` for that table's own answer, which is
     /// every caller outside the campaign.
@@ -755,14 +752,11 @@ pub struct SimSetup {
     /// opponents' scale resolved for this race's difficulty.
     pub score_law: Option<oag_race::ScoreLaw>,
     /// How a score Eliminator's opponents spend their weapons:
-    /// `oag_title::Title::score_pace`, or the FURY rules'. Read only where [`Self::score_law`] is
-    /// `Some`.
+    /// `oag_title::Title::score_pace`. Read only where [`Self::score_law`] is `Some`.
     pub score_pace_terms: oag_title::eliminator::ScorePaceTerms,
     /// The Eliminator flip, `None` outside an Eliminator and on a title without one:
     /// `oag_title::Title::eliminator_flip`.
     pub flip_law: Option<oag_physics::flip::FlipLaw>,
-    /// The Eliminator's rule set has no wrong-way kill (FURY's), whatever the craft's laws say.
-    pub wrong_way_kill_off: bool,
     /// The track's speedup pads, as trigger volumes.
     ///
     /// The same nodes [`Loaded::pad_model`] draws, decoded for what they *do*

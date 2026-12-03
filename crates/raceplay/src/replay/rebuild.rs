@@ -57,11 +57,6 @@ impl Options {
         self.weapons_override = setup.weapons_override;
         self.eliminator_kill_target = setup.eliminator_kill_target;
         self.eliminator_score_target = setup.eliminator_score_target;
-        self.eliminator_rules = setup
-            .eliminator_rules
-            .as_deref()
-            .and_then(oag_title::eliminator::RuleSet::from_name)
-            .unwrap_or_default();
         self.add_on_campaign = setup.add_on_campaign.clone();
         self.zone_model = setup.zone_model;
         self.class = setup.class.clone();
@@ -121,8 +116,6 @@ impl Options {
             weapons_override: self.weapons_override,
             eliminator_kill_target: self.eliminator_kill_target,
             eliminator_score_target: self.eliminator_score_target,
-            eliminator_rules: (self.eliminator_rules != oag_title::eliminator::RuleSet::Native)
-                .then(|| self.eliminator_rules.name().to_string()),
             add_on_campaign: self.add_on_campaign.clone(),
             zone_model: self.zone_model,
             roster_seed: Some(self.roster_seed()),

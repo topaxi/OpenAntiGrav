@@ -61,7 +61,6 @@ pub const TITLE: &Title = &Title {
     score_pace: oag_title::pre_race::Sourced::chosen(
         oag_title::eliminator::ScorePaceTerms::WITH_REPULSER_AND_SHURIKEN,
     ),
-    eliminator_fury: None,
     teams: race::TEAM_IDENTITIES,
     loyalty: Some(oag_title::loyalty::LoyaltyEarning {
         law: oag_title::loyalty::LoyaltyLaw::Pulse,

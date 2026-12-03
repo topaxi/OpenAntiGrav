@@ -384,7 +384,6 @@ impl NetPlay {
             laps_override: server.laps_override,
             eliminator_kill_target: None,
             eliminator_score_target: None,
-            eliminator_rules: oag_title::eliminator::RuleSet::Native,
             zone_stage: None,
             network: true,
             race_layering: Some(layering),
