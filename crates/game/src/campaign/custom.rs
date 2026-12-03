@@ -128,6 +128,8 @@ pub struct Event {
     pub teams: Vec<String>,
     /// Weapons on or off; `None` is the mode's own.
     pub weapons: Option<bool>,
+    /// An Eliminator event's rule set; `None` is the Racebox's default, the title's own.
+    pub eliminator_rules: Option<oag_title::eliminator::RuleSet>,
     /// Open from the start.
     pub open: bool,
     /// Each event that must have a medal first, by cell name, with the least
@@ -821,6 +823,15 @@ fn compile_event(
         weapons: def.weapons,
         ..Event::default()
     };
+    if let Some(rules) = &def.rules {
+        if mode != Mode::Elimination {
+            return Err("`rules` is for an Eliminator event".to_string());
+        }
+        event.eliminator_rules = Some(
+            oag_title::eliminator::RuleSet::from_name(rules)
+                .ok_or_else(|| format!("rules {rules:?} is not `native` or `fury`"))?,
+        );
+    }
 
     let tournament = mode == Mode::Tournament;
     let mut track_titles = Vec::new();

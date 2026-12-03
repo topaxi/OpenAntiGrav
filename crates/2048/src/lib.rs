@@ -115,6 +115,7 @@ pub const TITLE: &Title = &Title {
     // HD's terms, tuned on HD's roster, which this title takes below
     // (`docs/gameplay/race-modes.md`, "The pace of a score Eliminator").
     score_pace: oag_title::pre_race::Sourced::inherited(oag_hd::pickups::SCORE_PACE, "Wipeout HD"),
+    eliminator_fury: None,
     teams: race::TEAM_IDENTITIES,
     loyalty: Some(oag_title::loyalty::LoyaltyEarning {
         law: oag_title::loyalty::LoyaltyLaw::Hd,

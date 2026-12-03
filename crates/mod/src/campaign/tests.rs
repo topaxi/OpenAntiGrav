@@ -356,6 +356,7 @@ fn a_definition_built_in_code_writes_with_the_header() {
         class: Some("venom".to_string()),
         laps: None,
         weapons: None,
+        rules: None,
         craft: None,
         field: None,
         medals: None,

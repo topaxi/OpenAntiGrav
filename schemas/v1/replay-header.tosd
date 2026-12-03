@@ -107,6 +107,11 @@ optional = true
 type = "integer"
 optional = true
 
+[types.setup.eliminator_rules]
+type = "string"
+allowedvalues = ["fury"]
+optional = true
+
 [types.setup.add_on_campaign]
 type = "string"
 optional = true

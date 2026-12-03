@@ -1326,6 +1326,10 @@ pub fn menu_seeds(
         ("race.variant", text(&settings.race.variant)),
         ("race.kill_target", text(&settings.race.kill_target)),
         ("race.score_target", text(&settings.race.score_target)),
+        (
+            "race.eliminator_rules",
+            text(&settings.race.eliminator_rules),
+        ),
         ("race.weapons", text(&settings.race.weapons)),
         ("ai.difficulty", text(&settings.ai.difficulty)),
     ];

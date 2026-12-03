@@ -155,6 +155,9 @@ pub struct Title {
     pub eliminator: pre_race::Sourced<eliminator::EliminatorRule>,
     /// The Eliminator flip, `None` where the title has none or nobody has wired it.
     pub eliminator_flip: pre_race::Sourced<Option<eliminator::FlipRule>>,
+    /// How this title plays HD/Fury's Eliminator when a race picks it, `None` where the title
+    /// offers one rule set only. See [`eliminator::FuryRules`].
+    pub eliminator_fury: Option<pre_race::Sourced<eliminator::FuryRules>>,
     /// How a score Eliminator's opponents spend their weapons. See
     /// [`eliminator::ScorePaceTerms`].
     pub score_pace: pre_race::Sourced<eliminator::ScorePaceTerms>,
