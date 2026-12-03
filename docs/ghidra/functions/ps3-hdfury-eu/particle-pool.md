@@ -6,7 +6,7 @@ streaks by tick 10 and the Detonator bomb's `streaks_fat` altogether
 ([pob.md](../../../formats/pob.md), "The wreck against the original";
 [particle-fill.md](../../../rendering/particle-fill.md)). What is HD's own limit?
 
-Static read in Ghidra, five executables. No live run.
+Static read in Ghidra, five executables. No live run of any original.
 
 ## Summary
 
@@ -16,7 +16,7 @@ Static read in Ghidra, five executables. No live run.
 | The limit | One pool of particle **blocks** shared by every instance of every effect, 32 particles a block | 92 |
 | HD's size | **256 blocks, 8192 particles** | 92 |
 | A full pool | **The new particle is not emitted.** The emitter returns at once, dropping the rest of its burst; nothing live is replaced | 90 |
-| The same in Pulse PSP, Pure, 2048 and Omega | Yes, same allocator; only the block count differs (table below) | 85 |
+| The same in Pulse PSP, Pure, 2048 and Omega | Yes, same allocator and the same drop on null at every emit site; only the block count differs (table below) | 90 |
 
 ## The block, and the two constructors
 
@@ -65,25 +65,27 @@ instance's own live count (incremented in `Psys_InitParticle`, `0x00289aa0` and 
 ## The other titles
 
 Same structure (32-particle blocks, a global free list, null when empty); only the count and the
-particle stride differ.
+particle stride differ. Each title's emit call sites were read in its own executable
+(2026-12-03, lane `particle-pool-titles`): every one tests the allocator's return and leaves the
+function on null, so a full pool drops the newborn and the rest of its burst everywhere.
 
-| Title | Allocator | Constructor | Blocks | Particles | Outcome |
-| --- | --- | --- | --- | --- | --- |
-| Pulse PSP (USA) | `0x088f3d84` | `0x088f2f74` (`+0x74 = 0x40`, `0x50800` bytes) | 64 | 2048 | **checked, applies, not wired** |
-| Pure PSP (USA) | `0x0893b784` | `0x0893ad24` (`+0x78 = 0x80`, `0xa1000` bytes) | 128 | 4096 | **checked, applies, not wired** |
-| 2048 v1.04 | `0x812a6a84` (same `PARTICLE BLOCK` strings) | `0x812a60a0` (`+0x7c = 0x100`, `0x188000` bytes) | 256 | 8192 | **checked, applies, not wired** |
-| Omega 1.00 | `0x016d6a40` | `0x016d3bf0` (`+0xdc = 0x100`, `0x1c8000` bytes; named `ParticleRenderer_Construct` in [heat-haze.md](../ps4-omega-eu/heat-haze.md), which also builds the manager) | 256 | 8192 | **checked, applies, not wired** |
+| Title | Allocator | Constructor | Blocks | Particles | Emit call sites that drop on null (confidence) | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+| Pulse PSP (USA) | `0x088f3d84` | `0x088f2f74` (`+0x74 = 0x40`, `0x50800` bytes) | 64 | 2048 | 8: `0x088fbaf4`, `0x088fbddc`, `0x088fc120`, `0x088fc764`, `0x088fcc40`, `0x088fd0d0`, `0x088fd4b4`, `0x088fd950` (`beq v0,zero`) (90) | **ported** |
+| Pure PSP (USA) | `0x0893b784` | `0x0893ad24` (`+0x78 = 0x80`, `0xa1000` bytes) | 128 | 4096 | 7: `0x08943864`, `0x08943a20`, `0x08943c4c`, `0x089441cc`, `0x089445c8`, `0x08944878`, `0x08944b80` (90) | **ported** |
+| 2048 v1.04 | `0x812a6a84` (same `PARTICLE BLOCK` strings) | `0x812a60a0` (`+0x7c = 0x100`, `0x188000` bytes) | 256 | 8192 | 8: `0x812a4c0c`, `0x812a4e42`, `0x812a522c`, `0x812a55e4`, `0x812a57c8`, `0x812a5a50`, `0x812a5da4`, `0x812a5f1c` (`beq`) (90) | **ported** |
+| Omega 1.00 | `0x016d6a40` | `0x016d3bf0` (`+0xdc = 0x100`, `0x1c8000` bytes; named `ParticleRenderer_Construct` in [heat-haze.md](../ps4-omega-eu/heat-haze.md), which also builds the manager) | 256 | 8192 | 8: `0x016d26ca`, `0x016d2d6a`, `0x016d88aa`, `0x016d8a7a`, `0x016d8f3a`, `0x016d93da`, `0x016d992a`, `0x016da0da` (`TEST; JZ`) (90) | **ported** |
 
-Pulse's `ParticleSystem_EmitPoint` (`0x088fba30`) and 2048's emit loop at `0x812a4be6` return on null
-as HD's do; Pure's and Omega's emit callers were not read (the allocators themselves never replace a
-live particle). Pulse PS2 was not read. Pulse EU and Pure EU were not read.
+Pulse PS2 was not read: it **takes the PSP's pool, inherited from PSP**, with no PS2 confidence.
+Pulse EU and Pure EU were not read; their builds are played with the USA's numbers.
 
 ## What ours does with it
 
-`oag_title::Effects::particle_pool` (HD only: `256 * 32`) reaches `oag_fx::psys::Effect::pool`
-at load. A pooled effect grows its own particle storage on demand, `psys::Stage` shares the budget
-between its instances, and a particle with no room is not emitted. Every other title keeps 256 slots
-an instance and replaces the one nearest death.
+`oag_title::Effects::particle_pool` (every title: Pulse `64 * 32`, Pure `128 * 32`, HD, 2048 and
+Omega `256 * 32`) reaches `oag_fx::psys::Effect::pool` at load. A pooled effect grows its own
+particle storage on demand, `psys::Stage` shares the budget between its instances, and a particle
+with no room is not emitted. An effect of a title with no pool (a mod's own) keeps 256 slots an
+instance and replaces the one nearest death.
 
 Not modelled, and where ours differs from the original:
 
@@ -138,6 +140,32 @@ On the disc but loaded by no list of ours: `wo_quake_detonator_trails` 3,330,
 checked above. **The other pictures were not looked at**, and the HD compare pairs that hold one of
 these effects (the Rocket, Missile, Bomb and Detonator blasts) were not re-rendered or scored.
 
+### Pulse, Pure, 2048 and Omega
+
+Whether one instance ever passed 256 depends on the title's own files. Peak live particles of one
+instance (900 ticks, three seeds, the loader's effect set):
+
+| Source | Heaviest single instance | Effects past 256 |
+| --- | --- | --- |
+| Pulse PSP (USA) | `WO_MISSILE_HEAD`, 152 | none |
+| Pure PSP (USA and EU) | `WO_QUAKE`, 230 | none |
+| Pulse PS2 (EU) | `WO_ROCKET_EXPLO`, 278 | `WO_ROCKET_EXPLO` |
+| 2048 v1.04 | `WO_QUAKE_DETONATOR`, 1372 | `WO_QUAKE_DETONATOR` |
+| Omega | `WO_QUAKE_DETONATOR`, 1372 | also `WO_ROCKET_FLARE` 374, `WO_MISSILE_EXPLO` 304, `WO_SHIP_EXPLOSION` 259 (`particles2048`) |
+
+So on Pulse's PSP disc and on Pure the pool only bounds a stage's total. Eight headless eight-craft
+autopilot races of 10,800 ticks (Pulse default circuit, `14_Track` and `07_Track`, Pure's default,
+each in single race and Eliminator, one forced wreck) held at most 1,136 particles at once on Pulse
+and 601 on Pure, and no instance ever reached 256: nothing was dropped or replaced either way. Their
+wreck frames (`--force-wreck 40:7`, ticks 50, 58, 66, and Pulse PS2's) are pixel-identical before
+and after. On 2048 and Omega the Detonator EMP (`--race --mode detonator --detonator-emp-charge 12
+--press flip`, 8 and 24 and 45 ticks after the launch) keeps its far wall and more lingering sparks
+than before; there is no frame of either original to compare against.
+
+The standalone pools (weather, lens, contact sparks) draw from the title's pool each on its own,
+not from the stage's, where the original has one manager. Fort Gale's rain (32), Outpost 7's snow
+(64) and every contact spark seen stayed far below 256, so nothing there moved.
+
 ## Cost
 
 **Memory.** A particle is 100 bytes. Each of a `Stage`'s 64 instances keeps the 264 slots it had
@@ -181,6 +209,31 @@ stay inside `psys::MAX_VERTICES`. **The EMP's GPU fill, five times the quads, wa
 Peak live particles per effect over 900 ticks and three seeds, one instance, authored caps alone:
 `WO_SHIP_EXPLOSION` 696, `WO_QUAKE` 806, `WO_BOMB_EXPLO_DETONATOR` 1,270,
 `WO_QUAKE_DETONATOR` 1,372, `wo_quake_detonator_trails` 3,330.
+
+### The other titles' cost
+
+RX 7800 XT, release `perf-probe` build, 1920x1080, `exhaust, sparks, clouds, ghost` GPU span
+(`OAG_RENDER_GPU_BENCH=200`, two runs, before / after), the EMP pose above:
+
+| Title | 8 ticks after launch | 24 ticks | 45 ticks |
+| --- | --- | --- | --- |
+| 2048 | 67.2 / 67.5 us | not measured | 5.8 / 28.5 us |
+| Omega | 81.7 / 81.6 us | 19.5 / 34.1 us | 4.3 / 31.9 us |
+
+CPU, `Stage::advance` plus `extend_vertices` a tick, lowest of 25 runs of 120 ticks, load about 25:
+
+| Scene | Before | After | Peak live |
+| --- | --- | --- | --- |
+| Pulse PSP, 2 wrecks, a Quake, 4 missile heads, 4 rocket blasts | 78.2 us | 78.2 us | 1,052 both |
+| Pulse PS2, 4 rocket blasts, 2 wrecks, a Quake | 118.9 us | 120.4 us | 1,461 to 1,481 |
+| Pure, 2 Quakes, 4 missile blasts | 42.3 us | 42.4 us | 701 both |
+| 2048 or Omega, one EMP | 44 us | 108 us | 256 to 1,178 |
+| Omega, 2 EMPs, 2 wrecks, 4 missile blasts, 4 rocket flares | 297 us | 464 us | 3,040 to 4,766 |
+
+The stage counts its pool room each tick by walking every instance slot that has been used. On a
+Pulse stage with all 64 used and nothing alive, a tick went from 14.4 to 26.0 us. Only the
+synthetic Omega pile-up costs more than 0.1 ms more a tick; an integrated GPU, a phone and the
+Deck were not measured.
 
 ## Names
 
