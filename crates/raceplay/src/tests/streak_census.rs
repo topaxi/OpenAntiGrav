@@ -396,7 +396,7 @@ const SOURCES: &[Source] = &[
 const EXPECTED: &[(&str, usize, usize, usize, usize)] = &[
     ("HD/Fury", 84, 1, 69, 46),
     ("2048", 100, 2, 51, 43),
-    ("Omega", 209, 4, 115, 94),
+    ("Omega", 209, 4, 115, 91),
     ("Pure EU", 37, 0, 13, 8),
     ("Pure USA", 37, 0, 13, 8),
     ("Pulse PS2", 44, 0, 24, 0),

@@ -190,7 +190,7 @@ life at the centre and either end of its spread: the two `FIRESPIKES` and the Mi
 | Pulse PS2 | Inherits Pulse PSP's outcome |
 | Pure PSP | **Not read.** No instruction of its `BOOT.BIN` names `+0xa70` directly; next, find Pure's particle update by its `255.999` colour index constant and read its segment test |
 | 2048 | **Checked, differs.** `Psys_UpdateParticle` (`0x812ab114`) walks the keys to the bracketing pair each update and interpolates at the age: ours' existing law |
-| Omega | **Checked, applies, not wired.** `FUN_016d6f40` bakes the same merged timeline at `+0x9f0` from the four blocks, with the same period give-up; its update's segment step is not read, and Omega's race pictures are not a reference (no wiring without one) |
+| Omega | **Ported.** `Psys_BakeChannels` (`0x016d6f40`) bakes the same merged timeline and `Psys_UpdateParticles` (`0x016ddf70`) takes the same one-segment step ([particle-channels.md](../ps4-omega-eu/particle-channels.md), 88); `Effects::stepped_size` is set, for both effect directories. No live capture |
 
 ## Names
 
