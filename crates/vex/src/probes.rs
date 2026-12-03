@@ -14,7 +14,9 @@
 //! f32 BE  position[count][4]       x y z z (the fourth repeats z)
 //! u8      irradiance[count][1536]  64x32, 12 bytes per 4x4 block
 //! u8      reflection[count][6144]  128x64, same block format
-//! u8      tail[count * 31]         24 + 4 + 3 bytes per probe, unread here
+//! u8      unread[count][24]        read by the loader, meaning unread
+//! f32 BE  gain[count]              the light's gain, 0..1
+//! u8      ambient[count][3]        the light's colour, R G B
 //! ```
 //!
 //! Talon's Junction closes exactly at the tail; a longer circuit can carry more
@@ -36,9 +38,8 @@
 //! 0, 1 or 2 ticks for 4, 41 and 7 of them, 50 land within 10 of 255, and two, at tight
 //! corners, blend a section pair this law does not: `tests/probes_ground_truth.rs`).
 //!
-//! The tail (`24n + 4n + 3n` bytes) is not read: the first `3n` look like an
-//! average colour per probe and the `24n` like twelve half floats. Nothing here
-//! claims what they are.
+//! The last two arrays are the scene light HD's lit particles take
+//! ([`Probes::scene_light`]); the `24n` before them is not read here.
 
 use std::fmt;
 
@@ -49,7 +50,12 @@ pub const REFLECTION_SIZE: (usize, usize) = (128, 64);
 
 const IRRADIANCE_BYTES: usize = 1536;
 const REFLECTION_BYTES: usize = 6144;
-const TAIL_PER_PROBE: usize = 31;
+const UNREAD_PER_PROBE: usize = 24;
+const TAIL_PER_PROBE: usize = UNREAD_PER_PROBE + 4 + 3;
+/// `0x3f733333`, the light's base gain (`RibbonEffects_SampleLighting`'s `lfs 0x5b8c(r2)`).
+const LIGHT_GAIN: f32 = 0.95;
+/// `0x3b808081`, the byte-to-unit scale the sample multiplies by (`*0x0079bfb0`).
+const BYTE_SCALE: f32 = f32::from_bits(0x3b80_8081);
 const HEADER: usize = 8;
 const STRIDE: u32 = 16;
 
@@ -90,6 +96,8 @@ pub struct Probes {
     positions: Vec<[f32; 3]>,
     irradiance: Vec<u8>,
     reflection: Vec<u8>,
+    gain: Vec<f32>,
+    ambient: Vec<[u8; 3]>,
 }
 
 /// Up to four probes and the weights a position blends them with. The weights sum
@@ -181,10 +189,19 @@ impl Probes {
             .collect();
         let irr_at = HEADER + count * STRIDE as usize;
         let refl_at = irr_at + count * IRRADIANCE_BYTES;
+        let gain_at = refl_at + count * (REFLECTION_BYTES + UNREAD_PER_PROBE);
+        let ambient_at = gain_at + count * 4;
         Ok(Self {
             positions,
             irradiance: bytes[irr_at..refl_at].to_vec(),
             reflection: bytes[refl_at..refl_at + count * REFLECTION_BYTES].to_vec(),
+            gain: (0..count).map(|i| be_f32(bytes, gain_at + 4 * i)).collect(),
+            ambient: (0..count)
+                .map(|i| {
+                    let at = ambient_at + 3 * i;
+                    [bytes[at], bytes[at + 1], bytes[at + 2]]
+                })
+                .collect(),
         })
     }
 
@@ -203,6 +220,46 @@ impl Probes {
     #[must_use]
     pub fn position(&self, i: usize) -> [f32; 3] {
         self.positions[i]
+    }
+
+    /// Probe `i`'s light colour and gain, as the file stores them.
+    #[must_use]
+    pub fn light_record(&self, i: usize) -> ([u8; 3], f32) {
+        (self.ambient[i], self.gain[i])
+    }
+
+    /// The scene light at `p`, as HD's `RibbonEffects_SampleLighting` (`0x002a4280`) returns it
+    /// for a lit particle instance or a rocket ribbon: the section whose centre (the midpoint of
+    /// its left/right pair) is nearest in three dimensions, with no radius, and its left probe's
+    /// record, `trunc(clamp(rgb * BYTE_SCALE * 0.95 * (1 + gain), 0, 1) * 255)` per channel.
+    /// Ties go to the lower section where the original's kd-tree order is not reproduced.
+    /// Confidence 88 (`docs/ghidra/functions/ps3-hdfury-eu/env-probes.md`, "The scene light").
+    ///
+    /// An empty set is black.
+    #[must_use]
+    pub fn scene_light(&self, p: [f32; 3]) -> [u8; 3] {
+        if self.sections() == 0 {
+            return [0; 3];
+        }
+        let probe = 2 * self.nearest_section(p);
+        let scale = self.gain[probe] * LIGHT_GAIN + LIGHT_GAIN;
+        self.ambient[probe].map(|byte| {
+            let unit = (f32::from(byte) * BYTE_SCALE * scale).clamp(0.0, 1.0);
+            (unit * 255.0) as u8
+        })
+    }
+
+    fn nearest_section(&self, p: [f32; 3]) -> usize {
+        (0..self.sections())
+            .map(|s| {
+                let d = sub(self.centre(s), p);
+                (s, dot(d, d))
+            })
+            .fold(
+                (0, f32::INFINITY),
+                |best, c| if c.1 < best.1 { c } else { best },
+            )
+            .0
     }
 
     fn sections(&self) -> usize {
@@ -229,16 +286,7 @@ impl Probes {
                 weights: [0.0; 4],
             };
         }
-        let nearest = (0..sections)
-            .map(|s| {
-                let d = sub(self.centre(s), p);
-                (s, dot(d, d))
-            })
-            .fold(
-                (0, f32::INFINITY),
-                |best, c| if c.1 < best.1 { c } else { best },
-            )
-            .0;
+        let nearest = self.nearest_section(p);
         let (a, b) = if sections == 1 {
             (0, 0)
         } else if nearest + 1 == sections
