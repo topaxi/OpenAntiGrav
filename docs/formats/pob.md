@@ -1815,7 +1815,7 @@ frequency of the trigger. `c6`/`c7` are the streak emitters still white.
 | 8 | 2 | `WO_BOMB_EXPLO_DETONATOR`, `WO_MINE_EXPLO`, `WO_MINE_EXPLO_DETONATOR`, `WO_MINE_EXPLO_DETONATOR_DEAD` | the Mine and Detonator Bomb blasts | measured or inherited | c6 2 to 3 each | mines and the Detonator's bomb |
 | 9 | 2 | `WO_ROCKET_EXPLO` | `CraftBlast` | inherited from Pulse | c6 3 | a Rocket on a craft; **decided procedural**, paired (`rocket-craft-blast.md`) |
 | 10 | 2 | `WO_CANNON_SPARKS`, `WO_MISSILE_BOUNCE`, `WO_MISSILE_HEAD`, `WO_QUAKE`, `WO_BOMB_SMOKERING`, `WO_SHURIKEN_BOUNCE`, `WO_SHURIKEN_EXPIRE`, `WO_REPULSER`, `WO_LEACHBEAM_CHARGING`, `WO_LEACHBEAM_ABSORB`, `WO_LEACHBEAM_ENERGY` | their weapon triggers | inherited from Pulse | c6 1 to 2 each | a weapon in flight or detonating; the Bomb's smoke ring `sparks` are **decided procedural** (`particle-fill.md`, "The Bomb's and the Missile's explosions paired") |
-| 11 | 2 | `WO_PLASMA_CHARGING` | `PlasmaCharging` | measured | **c7 1** (`sparks`) | the one class 7 emitter inside an effect already on the far bar; **not wired**: the original draws it as the capped bar (3 textured quads a particle, `0d799e80`, 40 to 64 live, cap 0.60 wide) but ours is 0.32 wide, about half, outside the pairing tolerance |
+| 11 | 2 | `WO_PLASMA_CHARGING` | `PlasmaCharging` | measured | **c7 1** (`sparks`) | the one class 7 emitter inside an effect already on the far bar; **not wired**: the original draws it as the capped bar (3 textured quads a particle, `0d799e80`, 40 to 64 live): width 0.31 and body 0.46 as ours, but each cap 0.61 long (`aspect` 4 x size) where ours caps at `size` (0.15), so ours is 0.47x as long |
 | 12 | 3 | `WO_SHIP_EXPLOSION` | `WreckExplosion` | measured | c6 3 | a craft destroyed |
 | 13 | 3 | `WO_SHIP_DEATH_DAMAGE_PLUME` | `WreckPlume` | measured | c6 2 (`sparks`, `WO_ROCKET_FIRE`) | the plume of a destroyed craft |
 | 14 | 3 | `WO_DEBRIS_FIRE` | `DebrisFire` | measured | c6 1 (`WO_ROCKET_FIRE`), c7 1 (`sparks`) | the fire on the last two pieces of a wreck |
@@ -1854,7 +1854,7 @@ absent. **Checked, applies, not wired**, with what differs:
 - HD's `far_bars` also names the no-damage floor spark, `WO_WEAPON_ABSORB` and the LeachBeam hit spark.
   The floor spark ships with the same classes on 2048 and both Omega directories (applies, not wired);
   the absorb has a streak only in Omega's HD-layout `particles` (differs elsewhere); the LeachBeam hit
-  spark is authored by neither.
+  spark's streaks are in Omega's HD-layout `particles` copy only.
 - Streak emitters present, listed on 2048 and Omega too (their `far_bars` hold the trail hits, the
   Detonator cannon spark and the EMP): drawn by the bar, nothing open.
 - Present and **white on both** because only HD lists them: `WO_SHIP_COLL_SPARK_DAMAGE` (2048 c6 2 and c7 1;
