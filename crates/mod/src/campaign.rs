@@ -216,6 +216,10 @@ pub struct EventDef {
     /// Weapons on or off; the mode's own default when absent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub weapons: Option<bool>,
+    /// An Eliminator event's rule set: `native` (the title's own, the default) or `fury`
+    /// (HD/Fury's score Eliminator, on a title that plays it).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rules: Option<String>,
     /// The player's craft. Absent: the player picks on Team Selection.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub craft: Option<CraftDef>,

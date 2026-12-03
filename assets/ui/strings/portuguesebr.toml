@@ -157,6 +157,7 @@ OAG_RACE_CLASS_ZONE = { text = "ZONA", human = false }
 OAG_RACE_WEAPONS = { text = "ARMAS", human = false }
 OAG_RACE_AI_DIFFICULTY = { text = "DIFICULDADE DA IA", human = false }
 OAG_RACE_KILLS = { text = "ABATES", human = false }
+OAG_RACE_ELIMINATOR_RULES = { text = "REGRAS", human = false }
 OAG_RACE_TARGET = { text = "ALVO", human = false }
 OAG_RACE_TEAM = { text = "EQUIPE", human = false }
 OAG_RACE_VARIANT = { text = "VARIANTE", human = false }
@@ -555,6 +556,7 @@ OAG_EDITOR_MODE_TIME_TRIAL = { text = "CONTRA O RELÓGIO", human = false }
 OAG_EDITOR_MODE_SPEED_LAP = { text = "VOLTA RÁPIDA", human = false }
 OAG_EDITOR_MODE_ZONE = { text = "ZONA", human = false }
 OAG_EDITOR_MODE_ELIMINATOR = { text = "ELIMINADOR", human = false }
+OAG_EDITOR_MODE_ELIMINATOR_FURY = { text = "ELIMINADOR FURY", human = false }
 OAG_EDITOR_MODE_HEAD_TO_HEAD = { text = "FRENTE A FRENTE", human = false }
 OAG_EDITOR_AI_ORIGINAL = { text = "ORIGINAL", human = false }
 OAG_EDITOR_AI_OURS = { text = "NOSSO", human = false }
