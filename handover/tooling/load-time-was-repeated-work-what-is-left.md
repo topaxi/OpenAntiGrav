@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [all]
-updated: 2026-12-02
-summary: "Deck and S21 measured; next: own-shield shells on threads, Mali pipeline cache, threaded pipelines, Omega path, foliage switch on the Deck"
+updated: 2026-12-03
+summary: "Cold first race is 87 % the driver's compile: create pipelines on several threads (est. -65 % at 4); uniforms rejected; Deck, S21 unmeasured"
 ---
 
 # Load time was repeated work; what is left
@@ -49,8 +49,33 @@ nothing left in the profile is a loop it would pay for.
   measured on a Steam Deck (4 cores): switch SCENERY SORT to depth in a paused race there, resume
   at once and read the frame times while the worker runs.
 
+- **A cold first race is the driver's compile** (`load-time.md`, "Thirteenth round"): 108 pipelines and 73
+  SPIR-V modules on Pulse, 131 to 144 and 91 to 97 on HD, 86 to 87 % of the race-build's 6.2 to 9.9 s
+  is thread CPU time inside `vkCreateGraphicsPipelines` on the workstation (warm driver 0.7 to 1.2 s).
+  **Create the pipelines on several threads** is the cut (arithmetic on the measured per-pipeline times:
+  -65 % at four threads, -74 % at seven): not prototyped. Measure: a prototype creating the track
+  drawable's 32 pipelines on K threads, with `scripts/vk-census/` under it for the driver's time; then the
+  same on the Deck (4 cores) and the S21 (the Deck and S21 runs of `load-time.md` give the stage times to beat).
+  The `pipeline_cache` scope is thread-local and has to become shared first.
+- **Per-material override constants as uniforms: measured, rejected.** `slots_present` alone costs +46 to
+  +72 % of the race pass's GPU time and +8.9 % of an HD cold launch's instructions (-9.9 % on Pulse); the
+  counterfactual for all model constants is -11 % (Pulse) and -20 % (HD) of the mesh pipelines. Do not
+  reopen without a frame-cost number on the device in question.
+- **HD Vineta K's `targets and shadow maps` step is a 1.7 s cold compile** (29 pipelines: the bloom chain's 16
+  and the glass pass's 13 mesh ones). Building the glass pass's pipelines on the same threads, or at
+  Ship Select, is where it goes. Whether another circuit's targets step compiles is unread (the picker's
+  `select` could not reach `06_Track`; `press left` reaches `09_Track`).
+- **A second race on another HD circuit creates 44 mesh pipelines (4.6 s cold, 3.7 s the driver)**; 38 to
+  48 pipelines of `oag-post`, `oag-fx` and `oag-render` are re-created every race (2 ms with a warm driver).
+- **A Steam Deck run of the census** (the same `scripts/vk-census/` layer under `--drive`): the Deck's
+  stage times, the driver's share and the thread count it scales over. The Deck is the maintainer's.
+- **The cross-race fill's frame cost on a drawn frame** (the Twelfth round's open item) is measured
+  headless and clean (no difference over 296 menu frames); a window on the Deck is not.
+
 ## Next Steps
 
+- Prototype pipeline creation on several threads (the Thirteenth round's rank 1), measured with
+  `scripts/vk-census/`, before any persisted cache or uniform work.
 - Take the ranked cuts of `load-time.md`'s "Ranked next cuts": on the Deck the own-shield shells on
   threads, then `race-build` overlapping `race-load`; on the S21 a persisted pipeline cache
   (`dependency-upgrade-benefits-not-yet-applied.md`) and pipelines created on several threads.

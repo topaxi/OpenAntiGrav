@@ -1,7 +1,7 @@
 ---
 status: blocked-hardware
 titles: [all]
-updated: 2026-12-02
+updated: 2026-12-03
 summary: "Race cache landed (Linux); Deck/S21 unmeasured, no Windows/macOS memory reader, first race now level"
 size: S (60)
 difficulty: easy (70)
@@ -53,6 +53,12 @@ before the cache (the store fills as a race is left).
   menus right after a quit.
 - **The picker's `circuit-lengths` worker** re-decodes every circuit on each picker open
   (3.4 G, 10 % of a Pulse two-race process). A memo of its result across opens would remove it.
+
+- **HD on another circuit also pays pipelines**: Vineta K after Anulpha Pass creates 44 mesh pipelines the
+  kept set lacks (4.6 s race-build, 3.7 s the driver, three runs at load 3 to 6; `load-time.md`, "Thirteenth
+  round"), the circuit's glass pass among them. Pulse's second circuit creates none. The 38 (Pulse) and 48
+  (HD) pipelines of `oag-post`, `oag-fx` and `oag-render` are created again every race (2 ms of driver CPU
+  with a warm cache) and are not in the kept set.
 
 ## Next Steps
 
