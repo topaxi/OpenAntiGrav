@@ -8,6 +8,7 @@
 
 mod offset_surface;
 
+use crate::Livery;
 use oag_core::math::Vec3;
 use oag_mesh::mesh::{self, Bounds, DrawCall, GpuVertex, Model};
 use oag_vex::vex;
@@ -19,9 +20,40 @@ pub const STAND_OFF: f32 = 0.26;
 /// The size of the cubes the shell is cut from, which is the size of its facets.
 const FACET: f32 = 0.11;
 
+/// Gives each craft named in `waiting` (its index in `liveries`, and its hull's `.vex`) its
+/// [`shell`], one thread per hull natively and one after another in the browser. The geometry of
+/// a hull is the whole input, so the shells are the same as built in turn; their report lines are
+/// appended in `waiting`'s order.
+pub(super) fn raise(
+    liveries: &mut [Livery],
+    waiting: &[(usize, Vec<u8>)],
+    report: &mut Vec<String>,
+) {
+    let hulls: Vec<(&Model, &[u8])> = waiting
+        .iter()
+        .map(|(slot, blob)| (&liveries[*slot].hull, blob.as_slice()))
+        .collect();
+    let built = oag_thread::par_map(&hulls, |&(hull, blob)| {
+        let mut lines = Vec::new();
+        (shell(hull, blob, &mut lines), lines)
+    });
+    for ((slot, _), result) in waiting.iter().zip(built) {
+        match result {
+            Ok((shell, lines)) => {
+                liveries[*slot].shield = shell;
+                report.extend(lines);
+            }
+            Err(oag_thread::Panicked) => report.push(format!(
+                "{}: the shield shell's thread panicked - no shield shell on this craft",
+                liveries[*slot].hull.label
+            )),
+        }
+    }
+}
+
 /// The shell off `hull`, or `None`, reported, when the hull's meshes do not map back to its file
 /// or give no shell: that craft then draws no shield, never the disc's shell under our palette.
-pub(super) fn shell(hull: &Model, blob: &[u8], report: &mut Vec<String>) -> Option<Model> {
+pub fn shell(hull: &Model, blob: &[u8], report: &mut Vec<String>) -> Option<Model> {
     let Some(ranges) = oag_fx::hull_overlay::overlaid_meshes(hull, blob) else {
         report.push(format!(
             "{}: meshes that do not map back to the file - no shield shell on this craft",

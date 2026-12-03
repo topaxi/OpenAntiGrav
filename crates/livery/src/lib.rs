@@ -370,6 +370,10 @@ pub fn load(
         }
     };
     let mut out: Vec<Livery> = Vec::with_capacity(teams.len());
+    // Our own shield's shells are built after the grid, all at once: the slots whose hull is
+    // waiting for one, and the slots that wear another slot's craft and so its shell.
+    let mut waiting: Vec<(usize, Vec<u8>)> = Vec::new();
+    let mut wearing: Vec<(usize, usize)> = Vec::new();
     for (slot, team) in teams.iter().enumerate() {
         let paint = paint_of(slot, team);
         let seated = (1..=seats.len()).contains(&slot);
@@ -420,6 +424,7 @@ pub fn load(
                 "slot {slot}: {team}, the same livery as slot {first} - the source declares \
                  fewer teams than the grid has slots"
             ));
+            wearing.push((slot, first));
             out.push(livery);
             continue;
         }
@@ -440,7 +445,10 @@ pub fn load(
             ),
             report,
         ) {
-            Ok(livery) => out.push(livery),
+            Ok((livery, hull_file)) => {
+                waiting.extend(hull_file.map(|blob| (slot, blob)));
+                out.push(livery);
+            }
             Err(error) if slot == 0 => return Err(error),
             Err(error) => {
                 // Never silent: eight identical ships is what a working feature
@@ -448,6 +456,7 @@ pub fn load(
                 report.push(format!(
                     "slot {slot}: {team} has no usable hull ({error}) - it wears slot 0's instead"
                 ));
+                wearing.push((slot, 0));
                 let player = &out[0];
                 out.push(Livery {
                     zone_end: None,
@@ -479,6 +488,12 @@ pub fn load(
             }
         }
     }
+    own_shield::raise(&mut out, &waiting, report);
+    if ctx.own_shield {
+        for (slot, from) in wearing {
+            out[slot].shield = out[from].shield.clone();
+        }
+    }
     Ok(out)
 }
 
@@ -496,6 +511,9 @@ pub struct FlareOrigins {
 ///
 /// `(hull_variant, team_model)`: the hull stem this slot flies, and the
 /// player's own, which names every craft's shield shell.
+///
+/// The second value is the hull's `.vex` where the craft is waiting for [`own_shield::raise`] to
+/// build its shell.
 fn one(
     archives: &mut oag_assets::Archives,
     team: &str,
@@ -504,7 +522,7 @@ fn one(
     (hull_variant, team_model): (Option<&str>, Option<&str>),
     (skin, livery): (Option<&str>, Option<LiveryFolder>),
     report: &mut Vec<String>,
-) -> Result<Livery> {
+) -> Result<(Livery, Option<Vec<u8>>)> {
     let hull_name = ships.hull_entry_name(
         team,
         entry::own_craft(ships, ctx.mode),
@@ -571,7 +589,7 @@ fn one(
                 report.push(format!(
                     "{why} - nothing draws for this craft, and the race still runs"
                 ));
-                return Ok(Livery {
+                let none = Livery {
                     zone_end: None,
                     ship_debris: None,
                     team: team.to_string(),
@@ -597,7 +615,8 @@ fn one(
                     cannon_flash: [None, None],
                     wingtip: [None, None],
                     arc_anchor: None,
-                });
+                };
+                return Ok((none, None));
             }
         };
         report.push(format!("{hull_name}: {built}"));
@@ -668,7 +687,7 @@ fn one(
                 archives, shell_team, shell_dir, team_model, ctx.store, report,
             )
         };
-        return Ok(Livery {
+        let livery = Livery {
             zone_end: None,
             ship_debris: None,
             team: team.to_string(),
@@ -726,7 +745,8 @@ fn one(
             cannon_flash,
             wingtip,
             arc_anchor,
-        });
+        };
+        return Ok((livery, None));
     }
     let mut hull = mesh::build_with_textures(&hull_name, &blob, None)?;
     // The PS2 signature: `Texture` nodes exist (the model wants textures) but
@@ -791,7 +811,7 @@ fn one(
     // With our own shield on, a hull that cannot give one draws no shield (reported) rather than
     // the disc's shell under our palette.
     let (shield, shield_colour) = if ctx.own_shield {
-        (own_shield::shell(&hull, &blob, report), None)
+        (None, None)
     } else {
         match shell(archives, team, ships.dir, team_model, ctx.store, report) {
             Some((model, colour)) => (Some(model), colour),
@@ -834,14 +854,15 @@ fn one(
     } else {
         None
     };
-    Ok(Livery {
+    let muzzle = vex::ship_muzzle(&blob).map(Vec3::from);
+    let livery = Livery {
         zone_end: None,
         ship_debris: None,
         team: team.to_string(),
         hull,
         nozzle,
         nozzle_axis,
-        muzzle: vex::ship_muzzle(&blob).map(Vec3::from),
+        muzzle,
         collision_fx,
         absorb: Vec::new(),
         absorb_overlay,
@@ -863,7 +884,8 @@ fn one(
         cannon_flash: [None, None],
         wingtip: [None, None],
         arc_anchor: None,
-    })
+    };
+    Ok((livery, ctx.own_shield.then_some(blob)))
 }
 
 /// The flare this title authors as geometry, or nothing at all.
