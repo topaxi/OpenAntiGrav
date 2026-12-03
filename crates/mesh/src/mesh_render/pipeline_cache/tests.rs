@@ -621,26 +621,25 @@ fn kept_built() -> Option<u32> {
 }
 
 /// The pipelines a scope compiles on workers are the ones it would create inline: the same set
-/// by key, every one created once the scope has waited, and a frame drawn with them is the
-/// frame drawn with the inline ones, pixel for pixel.
+/// by key, and every one created once the scope has waited. The frame they draw is checked in
+/// `tests/threaded_pipelines.rs`.
 #[test]
 fn pipelines_compiled_on_workers_are_the_ones_built_inline() {
-    let model = triangle_model();
-    let draw = |workers: usize| {
-        let scope = Scope::open();
-        scope.compile_on_workers(workers);
-        let pixels =
-            crate::capture::capture_pixels_from(&model, 64, 64, 0.3, 0.2, Anisotropy::Off, 0.0)
-                .ok()?;
-        let (on_workers, _) = scope.finish_compiles();
-        let built = scope.pipeline_counts().2;
-        Some((pixels, scope.described_pipelines(), on_workers, built))
-    };
-    let Some((inline_pixels, inline_set, inline_workers, inline_built)) = draw(0) else {
+    let Some((device, queue)) = device() else {
         eprintln!("no GPU adapter: skipping");
         return;
     };
-    let (pixels, set, on_workers, built) = draw(2).expect("the adapter went away");
+    let model = triangle_model();
+    let build = |workers: usize| {
+        let scope = Scope::open();
+        scope.compile_on_workers(workers);
+        build_once(&device, &queue, &model);
+        let (on_workers, _) = scope.finish_compiles();
+        let built = scope.pipeline_counts().2;
+        (scope.described_pipelines(), on_workers, built)
+    };
+    let (inline_set, inline_workers, inline_built) = build(0);
+    let (set, on_workers, built) = build(2);
     assert_eq!(inline_workers, 0, "no workers asked for, none used");
     assert!(
         built > 1,
@@ -656,9 +655,4 @@ fn pipelines_compiled_on_workers_are_the_ones_built_inline() {
         set.iter().all(|(_, ready)| *ready),
         "all created once waited for"
     );
-    assert!(
-        inline_pixels.chunks(4).any(|p| p != &inline_pixels[..4]),
-        "the frame should show the triangle, not only the clear colour"
-    );
-    assert!(pixels == inline_pixels, "the same frame, pixel for pixel");
 }
