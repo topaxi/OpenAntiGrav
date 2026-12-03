@@ -42,8 +42,8 @@ is in `pob.md`, "Ranked by exposure"):
 0. Cannon hit: film one confirmed off the rival's shield with no contact spark (control: `--button l2`). Kind: capture. 1 hour.
 1. The wreck's leftovers (`pob.md`, "The wreck against the original"): the plume's `sparks` are 2x to 8x
    shorter in ours at rest (re-run `streak_quads` with the wreck's velocity, or pose ours on a moving
-   wreck); our `FIRESPIKES` at tick 12 is a fifth of the original's length; the explosion's `SPARKS` ratio
-   is 2.07x at tick 3. Kind: read, then capture. 1 to 2 hours. 2048 and Omega are checked, not wired
+   wreck); our `FIRESPIKES` at tick 10 is a fifth of the original's length; the explosion's `SPARKS` ratio and
+   count are 2.2x at tick 4. Kind: read, then capture. 1 to 2 hours. 2048 and Omega are checked, not wired
    (Omega ships the same streaks; 2048's blast differs).
 2. Pure row 7: settle Quake's strength, a Missile that reaches its wall, and the wreck sparks on a near wreck (`particle-bars.md`, "Not wired").
    Kind: capture, then wire. 3 to 4 hours (recipes: `scripts/psp-pure-contact-frames.py --spawn`,
@@ -58,7 +58,7 @@ is in `pob.md`, "Ranked by exposure"):
    (Omega's is read and wired, `ps4-omega-eu/particle-channels.md`). Kind: pair, then wire. 2 hours for alpha on HD (re-run the bounce/absorb films' alpha).
 6. The particle pool (`oag_fx::psys::MAX_PARTICLES`, 256 per instance, evicts the nearest death) drops the Detonator bomb's
    `streaks_fat` entirely, thins a long Quake's `FIRE_STREAKS` and drops the wreck's `FIRESPIKES` and
-   `FIRE_TRAILS_ONEQUAD` from tick 9 (the original shows them to tick 12; a 2048 pool does too): read what HD's own limit is, then size ours.
+   `FIRE_TRAILS_ONEQUAD` by tick 10, thinning from tick 6 (the original still draws them at tick 10): read what HD's own limit is, then size ours.
    Kind: read, then wire. 1 to 2 hours.
 7. The Quake's fire is 26 % saturated pixels in the original against 0.2 to 2 % in ours at the same age: pose a pair
    (`rpcs3-hd-particle-ring.py` records no camera; take one with `rpcs3-hd-rocket-film.py`'s camera read) and isolate bloom,
