@@ -140,6 +140,8 @@ impl EmitterSpec {
                 record.flags & wanted == wanted && record.flags & pob::flags::LOOPING == 0
             }),
             size_ramp: None,
+            authored_size_steps: super::stepped::SizeSteps::bake(record),
+            size_steps: None,
             particle_child: record.particle_child,
             death_child: record.death_child,
             spawn_probability: record.child_spawn_probability.clamp(0.0, 1.0),

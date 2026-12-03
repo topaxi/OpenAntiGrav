@@ -1532,6 +1532,114 @@ The five live `L` samples ("Live samples of `L`") are at sections 44 to 47 (x 53
 ours' ribbons from the launch pose (x 344 to 395) do not reach, so the stream is not checkable
 against them: the law is pinned on those five by `probes_ground_truth.rs`.
 
+## The weapon effects' streaks against the original
+
+2026-12-03, RPCS3 0.0.44-20683, HD EU, Talon's Junction, `scripts/rpcs3-hd-particle-ring.py` on the
+weapons-on grid state (each film from a fresh restore), and the films of 2026-11-26 above. The
+census of effects still on the procedural white profile ([pob.md](../formats/pob.md#streak-emitters-on-the-procedural-profile---2026-12-02))
+left these class-6 weapon effects.
+
+**Written before the films were read** (thresholds taken from the 2026-12-03 hit-effect
+pairs): an effect is listed in `far_bars` only if the original's ring holds stretched quads bound to
+its emitter's own sprite, in a run that fired it; ours' quads are within 0.5x to 2x of them in long
+side and long/short at the same age, within 20 degrees of hue and 0.15 of saturation; and the
+picture is no worse (no white blob, no shape or brightness the original lacks, and on a posed pair
+no rise of more than two paired standard errors in the eight-seed RMSE).
+
+**What the listing changes.** The quad sizes are the same with and without it (checked on every
+effect here): a listed streak samples its sprite where the procedural profile drew a white strip.
+So the geometry rows test the particle law, and the listing rests on the bound sprite and the
+picture.
+
+Reproducing, original then ours:
+
+```sh
+scripts/rpcs3-hd-particle-ring.py --out FILM --state 2 --window 0.2,1.3          # Quake; 1 Missile, 10 LeachBeam
+scripts/rpcs3-hd-particle-ring.py --out FILM --state 1 --yaw 35 --window 0.05,0.9   # a Missile into the wall
+scripts/hd-particle-geometry.py --gtf GTF --per-frame FILM
+OAG_SWEEP=1 OAG_STREAK_EFFECTS=WO_QUAKE OAG_STREAK_TICKS=8,40,2 cargo nextest run -p oag-raceplay \
+    --run-ignored only --no-capture streak_quads
+```
+
+The Detonator films (`--button l1 --emp-charge 12 --press-frames 18`, a grid walked to from a cold
+boot) are the ones in "Every effect that loads a sprite, read off the command ring".
+
+### Wired: Quake, the Mine blast, the Missile head
+
+Long and short sides in view units, medians (original frame or all frames; ours at the named
+ticks); colour is the vertex colour.
+
+| Emitter | Sprite | Original | Ours | Ours / original, long |
+| --- | --- | --- | --- | --- |
+| `WO_QUAKE` `FIRE_STREAKS` | `fireball_1024x512_yellow_bg` | 22.3 x 14.7, (254,193,110); second film 22.9 x 15.0 | 19.3 x 14.2, (255,206,139), ticks 8 to 40 | 0.86, 0.84 |
+| `WO_QUAKE` `SPARKS` | `spark_mblurred` | 1.16 x 0.71, (253,224,10); 1.26 x 0.69 | 1.33 x 0.93 | 1.14, 1.05 |
+| `WO_MINE_EXPLO` `streaks_fat` | `explosion_01_blurred_yellow_streaks` | 13 to 23 x 3 to 6 per frame, (142,229,142) | 17 to 18 x 5.3, (143,229,142), ticks 3 and 6 | 0.8 to 1.3 |
+| `WO_MINE_EXPLO` `plasma_core` | `dc_circle_rich_anim_4x2` | 2.8 x 1.2 (232,248,233) first frame, 6.2 x 2.7 (130,218,135) 0.1 s later | 2.9 x 1.7 (215,245,217) tick 3, 5.2 x 2.5 (165,233,170) tick 6 | 1.05, 0.84 |
+| `WO_MINE_EXPLO` `sparks` | `spark_mblurred_grey` | 0.75 to 3.5 x 0.75, (188,253,206) to (134,248,145) | 1.4 to 1.8 x 0.6, (186,254,205) to (142,250,154) | 0.5 to 1.9 |
+| `WO_MISSILE_HEAD` `sparks_out` | `spark_mblurred_grey` | wall films: 1.47 x 1.47 (253,220,194), 2.3 x 1.0, 1.9 x 0.75 (211,81,34), 1.9 x 0.25 (180,36,23) | ticks 1, 2, 4: 1.4 x 1.4, 2.4 x 0.8, 1.8 x 0.37 | 0.75 to 1.25 |
+
+- **Quake**: two films of two restores, every stretched quad's long side along the texture's `v`
+  (97 to 100 %). Confidence 90 for the law, 85 for the listing. Picture at about 13 ticks after
+  the shot, craft at rest: the procedural profile drew a white-yellow blow-out; the sprite bars
+  draw orange fire across the road, the original's colour. **Both are far dimmer than the
+  original**: saturated fire-coloured pixels in the road band are 26 % of the original's frame at
+  0.217 s against 0.2 % to 2 % of ours at ticks 336 to 356, listed or not. Open, not the draw law
+  (`kColourScale` is 1.0 on both emitters).
+- **Mine blast**: **seen once**, an AI craft's mine about 460 units ahead of a restored race
+  (the in-film frames before it hold no such quads). All three sprites and the colour walk match
+  per frame. Confidence 70. The Mine's own pickup word is still unknown (states 3 and 6 drew no
+  particle quad with the craft parked). Picture, ours only (the original's blast is a few dozen
+  pixels): the white blow-out becomes a green burst with the authored plasma ring.
+- **Missile head**: `sparks_out`, the launch burst, three films of three restores (two wall films
+  from a parked craft, one free flight at about 556 km/h). Every frame of the wall films is inside
+  the threshold. **One frame misses**: the free flight's last, 5.1 long against 1.8 (0.35x), at
+  alpha 34 of 255. Moving our emitter 2.6 units a tick changes none of our quads, so ours carries
+  no velocity of the firer into these sparks; that this is why the original's are longer is
+  untested (the emitter authors `+0x4d0 = 1`, parent velocity inherited). Quad sizes are the same
+  listed or not, so the miss predates the listing. `plasma_goo`, the head's other class-6 emitter (life 0), is bound by no
+  quad of any Missile film; ours draws a 0.8 square of it either way, now with its sprite.
+  Confidence 80. Picture at the launch: soft white blob to a spiked burst, as the original's.
+- **The posed pairs this page already holds** (`missile-craft-hit-0167`, `-0233`) and
+  `hd-detonator-talons-mines-ahead` render to identical pixels with the three effects listed and
+  unlisted, so no compare-page score moves.
+
+- **The Missile bounce and the LeachBeam absorb** were held back by their size: ours shrank to
+  0.32x to 0.44x (bounce) and 0.53x (absorb, late) of the original's quads. The cause was not the
+  bar but how HD moves a size over life: it steps one baked segment per update instead of reading
+  the keys at the age ([particle-channels.md](../ghidra/functions/ps3-hdfury-eu/particle-channels.md),
+  confidence 90). With that law, which ours plays for every HD effect, the bounce is 0.75x to
+  1.0x and the absorb 0.98x to 1.2x of the original's films at every aligned frame (the tables
+  are on that page, "The pairs"), and both draw as HD's bar. The Rocket track blast's
+  `FIRESPIKES` came out the original's 6.72 wide (ours drew 14.0); `rocket-wall-0333`'s
+  eight-seed RMSE rises 0.0950 to 0.0960, recorded there.
+
+### Not wired, with the reason
+
+| Effect | Outcome | Evidence |
+| --- | --- | --- |
+| `WO_MINE_EXPLO_DETONATOR` | paired, **the picture is worse** | quads agree (`streaks_fat` 20 to 24 long against 18, purple; `sparks` 2.2 to 2.5 x 0.75 against 1.7 x 0.6), and the EMP film shows the dashed `Trail_Ribbon` trails ours draws. But on `hd-detonator-talons-cannon-volley`, whose original frame has no trail, the listing raises the eight-seed RMSE from 0.1500 to 0.1540 (paired standard error 0.0013) |
+| `WO_BOMB_EXPLO_DETONATOR` | unpaired: no screenshot pair, and the same trail emitter | `streaks_fat` white, 88 to 97 long in the EMP film |
+| `WO_MINE_EXPLO_DETONATOR_DEAD` | unpaired | no quad of any film can be told from the live mine's |
+| `WO_CANNON_SPARKS` | unpaired | two films of pickup state 8 (the HUD's "Machine Gun") drew no particle quad, one into a wall |
+| `WO_LEACHBEAM_CHARGING` | unpaired | three films holding a LeachBeam without firing drew no particle quad near the craft |
+| `WO_LEACHBEAM_ENERGY` | unpaired; no HD trigger found | `plasma_glare_ADD` binds in neither drain film, and the name is no string of HD's executable ([particle-triggers.md](../ghidra/functions/ps3-hdfury-eu/particle-triggers.md#the-scan-reproducible-validated)) |
+| `WO_SHURIKEN_BOUNCE`, `_EXPIRE`, `WO_REPULSER` | not exposed | HD builds no Shuriken manager and its draw grants neither ([pickup-draw.md](../ghidra/functions/ps3-hdfury-eu/pickup-draw.md)); `oag_hd`'s roster lists neither |
+
+`WO_ROCKET_EXPLO` and the Bomb smoke ring stay as decided above.
+
+**Two gaps in our particle pool, found while measuring** (open): an instance holds
+`oag_fx::psys::MAX_PARTICLES` (256) and evicts the particle nearest death. In the Detonator bomb
+blast the 200 `Debris` leave no room, and **`streaks_fat` never appears**; in a long-running Quake
+the 8-tick `FIRE_STREAKS` are thinned (a 1024-particle build differs by about 1,600 pixels at ticks
+365 and 385, none at 344).
+
+**2048 and Omega** (`streak_census`): 2048's own `WO_QUAKE` and `WO_MISSILE_HEAD` hold no class-6
+emitter and its `WO_MINE_EXPLO` is another file: checked, differs. Omega's `particles2048` copies
+likewise for the Quake and the head; its `Data\particles` copies of the Quake and the Mine blast
+carry HD's streak emitters (2 and 3), its head one (`plasma_goo`, no `sparks_out`), and its
+`particles2048` Mine blast 3: checked, applies, not wired (no Omega or Vita frame). Field by field:
+[pob.md](../formats/pob.md#the-2048-and-omega-check).
+
 ## Per effect: what fills the heavy frames
 
 2026-11-26, `blast-fill-split`, RX 7800 XT, RADV, 3840x2160. **The heavy frames of the

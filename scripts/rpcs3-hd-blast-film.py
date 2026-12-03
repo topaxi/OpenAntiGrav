@@ -113,16 +113,6 @@ def ring_candidates(out, stem):
     return candidates
 
 
-def turned(pos, rows, yaw_deg, side):
-    """`(pos, rows)` moved `side` units along the first basis row and turned `yaw_deg` about the second:
-    positive `yaw_deg` turns the third row (forward) towards the first."""
-    c, s = math.cos(math.radians(yaw_deg)), math.sin(math.radians(yaw_deg))
-    right, up, forward = rows
-    new_forward = [c * forward[i] + s * right[i] for i in range(3)]
-    new_right = [c * right[i] - s * forward[i] for i in range(3)]
-    return [pos[i] + side * right[i] for i in range(3)], [new_right, list(up), new_forward]
-
-
 def film_blast(session, gdb, mem, args, out):
     read = gdb.read
     ages = sorted(float(a) for a in args.ages.split(","))
@@ -268,7 +258,7 @@ def film_blast(session, gdb, mem, args, out):
         # and fires; nothing is struck, so the ages count from the press.
         here = place.read_pose(gdb, body)
         info["start_pose"] = here
-        pos, rows = turned(here["pos"], here["rows"], args.yaw, args.side)
+        pos, rows = ring.turned(here["pos"], here["rows"], args.yaw, args.side)
         info.update({"yaw": args.yaw, "side": args.side, "stand_pos": pos, "stand_rows": rows})
 
         def hold():
