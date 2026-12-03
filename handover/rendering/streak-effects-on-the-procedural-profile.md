@@ -1,6 +1,6 @@
 ---
 status: measure
-titles: [hd, 2048, omega, pure]
+titles: [hd, pulse, 2048, omega, pure]
 updated: 2026-12-03
 summary: "43 HD, 43 2048, 91 Omega, 8 Pure effects streak on the white profile; each needs a capture, a trigger or a size read."
 categories: [rendering]
@@ -66,7 +66,8 @@ is in `pob.md`, "Ranked by exposure"):
    Open: a block of 32 per instance, per-instance authored caps, per-instance draw order and the 64 child emitter states
    against HD's 1024 handles are not modelled (the Detonator bomb's `Trail_Ribbon` hits the 64); the Pulse PS2 allocator is
    unread; the 2048 and Omega EMP's longer-lived sparks have no frame of either original, and their GPU cost on an
-   integrated GPU is unmeasured. Kind: wire (child states), capture (2048 EMP on Vita3K). 2 hours each.
+   integrated GPU is unmeasured; the stage's pool room is counted by walking every used instance each tick (+12 us a tick on
+   a Pulse stage with all 64 used), which a live counter in `System` would remove. Kind: wire (child states), capture (2048 EMP on Vita3K). 2 hours each.
 7. The Quake's fire is 26 % saturated pixels in the original against 0.2 to 2 % in ours at the same age: pose a pair
    (`rpcs3-hd-particle-ring.py` records no camera; take one with `rpcs3-hd-rocket-film.py`'s camera read) and isolate bloom,
    additive gain and draw order. Kind: capture, then read. 2 hours.
