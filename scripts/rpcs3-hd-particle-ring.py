@@ -48,6 +48,17 @@ import rsx_fifo  # noqa: E402
 RACE_MANAGER = 0x008A6814
 EMP_CHARGE = 0x2DD8
 EMP_GAUGE = 0x7DA0
+#: The weapon stats table pointer array and the field `CannonManager_ArmSlot` loads the round count from
+#: (`ship-collision-fx.md`, "The Cannon's craft hit against the original").
+WEAPON_STATS = 0x009389A4
+CANNON_ROUNDS = 0x84
+CANNON_DAMAGE = 0x90
+CANNON = 3
+#: Pickup-slot words the Cannon's trigger and craft hit read and write.
+SLOT_ROUNDS = 0x164
+SLOT_HIT_DAMAGE = 0x120
+SLOT_HIT_KIND = 0x138
+SLOT_HIT_BY = 0x13C
 #: `ship+SHIP_STATE`: 4 is the blast, 5 the wreck (`ship-destroy.md`, "The state machine").
 SHIP_STATE = 0x5FA4
 
@@ -97,6 +108,26 @@ def dump_textures(read, out, stem, index):
     (out / "tex" / "textures.json").write_text(json.dumps(index, indent=1) + "\n")
 
 
+def cannon_stats(read):
+    """`(rounds, damage per bullet)` from the live table `CannonManager_ArmSlot` reads."""
+    index = place.u32(read(WEAPON_STATS + 0xC, 4))
+    stats = place.u32(read(WEAPON_STATS + index * 4, 4))
+    return (struct.unpack(">i", read(stats + CANNON_ROUNDS, 4))[0],
+            struct.unpack(">f", read(stats + CANNON_DAMAGE, 4))[0])
+
+
+def arm_cannon(read, gdb, slot):
+    """The writes `CannonManager_ArmSlot` makes when the Cannon is rolled; the fire bit stays the game's own."""
+    rounds, damage = cannon_stats(read)
+    writes = [(0x174, b"\x00"), (0x175, b"\x01"), (0x16C, bytes(4)), (0x170, bytes(4)),
+              (0x180, b"\xff" * 16), (0x190, b"\xff" * 4), (SLOT_ROUNDS, struct.pack(">i", rounds)),
+              (rocket.SLOT_STATE, struct.pack(">ii", CANNON, CANNON))]
+    for offset, blob in writes:
+        gdb.write(slot + offset, blob)
+        print("arm: slot %#x +%#x <- %s" % (slot, offset, blob.hex()), flush=True)
+    print("arm: rounds %d, damage per bullet %.3f" % (rounds, damage), flush=True)
+
+
 def turned(pos, rows, yaw_deg, side):
     """`(pos, rows)` moved `side` units along the first basis row and turned `yaw_deg` about the second:
     positive `yaw_deg` turns the third row (forward) towards the first."""
@@ -125,8 +156,11 @@ def run(session, gdb, mem, args, out):
             time.sleep(2)
     else:
         sys.exit("the race never reached %.1f s on the lap clock" % args.fire_after)
-    if args.state is not None:
-        slot = place.u32(read(ship + film.AUTOPILOT_SLOT, 4))
+    slot = place.u32(read(ship + film.AUTOPILOT_SLOT, 4))
+    if args.arm_cannon:
+        arm_cannon(read, gdb, slot)
+        session.pad.set("cross", True)
+    elif args.state is not None:
         gdb.write(slot + rocket.SLOT_STATE, struct.pack(">ii", args.state, args.state))
         session.pad.set("cross", True)
     rival_body = rival_ship = None
@@ -169,7 +203,13 @@ def run(session, gdb, mem, args, out):
 
     def step():
         if rival_body is not None and not follow_wreck():
-            film.place_behind(gdb, body, rival_body, args.back)
+            speed = film.place_behind(gdb, body, rival_body, args.back)
+            if args.side:
+                here = place.read_pose(gdb, body)
+                rows = [tuple(x) for x in here["rows"]]
+                pos = tuple(here["pos"][i] + args.side * rows[0][i] for i in range(3))
+                place.write_pose(gdb, body, pos, rows, speed)
+                gdb.write(body + place.B_VELOCITY, struct.pack(">3f", *place.read_pose(gdb, rival_body)["vel"]))
         if parked is not None:
             place.write_pose(gdb, body, tuple(parked[0]), [tuple(x) for x in parked[1]], 0.0)
             gdb.write(body + place.B_VELOCITY, struct.pack(">3f", 0.0, 0.0, 0.0))
@@ -202,7 +242,14 @@ def run(session, gdb, mem, args, out):
         drive.screenshot(out / ("%s.png" % stem), trim=True)
         dump_textures(read, out, stem, index)
         pose = place.read_pose(gdb, body)
-        shots[stem] = {"age_since_press_s": age, "race_clock_s": mem.f32(ship + film.LAP_CLOCK),
+        hit = {}
+        if rival_ship:
+            theirs = place.u32(read(rival_ship + film.AUTOPILOT_SLOT, 4))
+            hit = {"rival_hit_kind": place.u32(read(theirs + SLOT_HIT_KIND, 4)),
+                   "rival_hit_by": place.u32(read(theirs + SLOT_HIT_BY, 4)),
+                   "rival_hit_damage": mem.f32(theirs + SLOT_HIT_DAMAGE)}
+        shots[stem] = {"cannon_rounds": struct.unpack(">i", read(slot + SLOT_ROUNDS, 4))[0], **hit,
+                       "age_since_press_s": age, "race_clock_s": mem.f32(ship + film.LAP_CLOCK),
                        "player": pose, "craft": film.craft_poses(gdb), "quads_draws": quads,
                        "rival_shield": mem.f32(rival_ship + film.SHIELD) if rival_ship else None,
                        "rival_ship": "%08x" % rival_ship if rival_ship else None,
@@ -244,6 +291,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--state", type=int, help="held-weapon state to fire")
+    ap.add_argument("--arm-cannon", action="store_true",
+                    help="grant the Cannon the way the game does (slot state 3, rounds, ready); use with "
+                         "--press-frames of 60 or more, the Cannon fires one round every 0.1 s while held")
     ap.add_argument("--button", default="triangle", help="the fire button (l1 fires Detonator's EMP)")
     ap.add_argument("--emp-charge", type=int, help="write this Detonator EMP charge and a full gauge before the press")
     ap.add_argument("--window", required=True, action="append",
@@ -251,7 +301,7 @@ def main():
     ap.add_argument("--back", type=float, default=0.0, help="hold the player this far behind a rival; 0 flies free")
     ap.add_argument("--yaw", type=float,
                     help="hold the player still where the race left it, turned this many degrees (a wall hit)")
-    ap.add_argument("--side", type=float, default=0.0, help="with --yaw: units moved along the player's right axis")
+    ap.add_argument("--side", type=float, default=0.0, help="with --yaw or --back: units moved along the player's right axis (a --back miss control)")
     ap.add_argument("--rival-shield", type=float,
                     help="with --back: write the rival's shield pool at the press and the AI shield floor to 0 "
                          "(`rpcs3-hd-missile-film.py --ai-floor`), so a Missile leaves it MODERATE (60) or CRITICAL (50)")
