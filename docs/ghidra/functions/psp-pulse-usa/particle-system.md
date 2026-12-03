@@ -611,7 +611,9 @@ the strip's width (`2 * size`), so `size * 2`: 64 particles in each of three fra
 after the explosion of a Missile fired from the grid (updates 80, 82, 84), and 32 in a
 frame of one fired 120 frames after GO (fire + 107, after its first bounce). Aspect
 ignored would read 0.5. The strip starts one vertex into the routine's buffer
-(`puVar24 + 4`). This routine's own
+(`puVar24 + 4`). Not reconciled: the instance count read at the routine's entry (37
+and 51, on other reloads of the state) against the 64 particles of a dumped strip.
+PS2 was not read or captured. This routine's own
 caller (`ParticleSystem_DrawParticle`, `0x08918b9c`) passes `0x64` of its
 descriptor, a field that is unread.
 
