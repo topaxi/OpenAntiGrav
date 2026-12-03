@@ -72,10 +72,10 @@ def shot(display, origin, path):
                    env={"DISPLAY": display, "PATH": "/usr/bin:/bin"}, check=True)
 
 
-def a0(dbg):
+def a0(dbg, register="a0"):
     for category in dbg.call("cpu.getAllRegs")["categories"]:
         if category["name"] == "GPR":
-            return dict(zip(category["registerNames"], category["uintValues"]))["a0"]
+            return dict(zip(category["registerNames"], category["uintValues"]))[register]
     raise RuntimeError("no GPR category")
 
 
