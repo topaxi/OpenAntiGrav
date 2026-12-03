@@ -141,7 +141,7 @@ fn an_omega_eliminator_on_a_2048_circuit_heads_its_hud_with_the_score() {
             _ => None,
         })
         .collect();
-    assert!(text.contains(&"0/50"), "the header: {text:?}");
+    assert!(text.contains(&"0/200"), "the header: {text:?}");
     let rows = text.iter().filter(|t| t.ends_with(" (0)")).count();
     assert_eq!(rows, 8, "a row per craft: {text:?}");
     assert!(
