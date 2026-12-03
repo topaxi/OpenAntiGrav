@@ -464,9 +464,8 @@ ids = [
     "OAG_GRAPHICS_MOTION_BLUR_RESOLUTION",
     # The KILLS row, new with the Eliminator kill target; no translation pass yet.
     "OAG_RACE_KILLS",
-    # The RULES row and the KILLS row's FURY word, new with the Eliminator rule set.
+    # The RULES row and new with the Eliminator rule set.
     "OAG_RACE_ELIMINATOR_RULES",
-    "OAG_RACE_KILLS_SCORE",
     # The TARGET row, new with HD's score Eliminator; no translation pass yet.
     "OAG_RACE_TARGET",
     # The WEAPONS row, new with the race box's Weapons list; no translation pass yet.

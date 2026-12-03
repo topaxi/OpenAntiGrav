@@ -840,7 +840,7 @@ HD** (`oag_title::Title::eliminator_fury`, `oag_title::eliminator::FuryRules`):
 | Part | FURY | Evidence |
 | --- | --- | --- |
 | Scoring | `0.1` per point of damage, `20` a kill, `5` a lap, `-5` a death (`ScoreRule::fury`, the same constants HD's `Title` uses) | [eliminator-score.md](../ghidra/functions/ps3-hdfury-eu/eliminator-score.md) |
-| Ending | the first craft to a score target; **200**, HD's Racebox slider minimum, with no `TARGET` row on Pulse (nothing of Pulse's ships the slider); a campaign event's gold target replaces it | same |
+| Ending | the first craft to a score target; a `TARGET` row appears under `RULES` while FURY is picked, with **HD's Racebox slider** (`minSlide` 200, `maxSlide` 600, `incSlide` 20: `ScoreTarget::Range`, read off HD's `racebox_definition.xml` and held equal to it by `selection_screens_ground_truth::the_target_row_offers_the_steps_of_hds_eliminations_slider`); an untouched row races its minimum, 200; a campaign event's gold target replaces the pick. `KILLS` leaves the page while FURY is picked | same |
 | Opponents' scale | `1.0` where `WeaponAIStats.xml` has no `<EliminatorAIStats>` row (Pulse's table has none) | `score_law::resolve` |
 | Flip | L1, `0.2 s`, velocity kept, free (`FlipRule::FURY`); a craft's own `eliminator_flip_time` wins | [eliminator-flip.md](../ghidra/functions/ps3-hdfury-eu/eliminator-flip.md) |
 | Wrong-way kill | **off**: Pulse's own Eliminator kills the engine of a craft facing back down the track (`wrong_way_kill.rs`); HD has none, and with it on the flip would wreck the craft it turns | HD `CRAFT_LAWS.eliminator_wrong_way_kill` |

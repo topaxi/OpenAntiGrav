@@ -1016,7 +1016,11 @@ impl Session {
             "race.variant" => self.settings.race.variant = text,
             "race.kill_target" => self.settings.race.kill_target = text,
             "race.score_target" => self.settings.race.score_target = text,
-            "race.eliminator_rules" => self.settings.race.eliminator_rules = text,
+            "race.eliminator_rules" => {
+                self.settings.race.eliminator_rules = text;
+                // KILLS and TARGET follow the rule set.
+                self.resupply_eliminator_rules();
+            }
             "race.weapons" => self.settings.race.weapons = text,
             "ai.difficulty" => self.settings.ai.difficulty = text,
             _ if setting.starts_with("mod.") => {

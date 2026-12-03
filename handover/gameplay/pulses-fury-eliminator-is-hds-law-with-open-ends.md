@@ -24,8 +24,8 @@ set"; strip: `docs/ui/hud.md`, "The Eliminator field strip".
   race-start message and the lobby settings.
 - **The strip has no original.** Ours, chosen: placement (left, clear of the lap panel and the kill column), art
   and colours. The count labels HD writes at its ends (`ShipsBehind`, `ShipsInFront`) are not drawn.
-- **FURY's target is fixed at 200** on Pulse (HD's Racebox minimum); no `TARGET` row, because nothing of Pulse's
-  ships the slider.
+- **FURY's TARGET steps are HD's** (200 to 600 by 20, `ScoreTarget::Range`); Pulse authors no slider of its own,
+  so a Pulse-measured range is not known.
 - **Pure** has a kill Eliminator, no flip and no strip fragment; it was left out (`FuryRules::field_strip`
   is the hook).
 

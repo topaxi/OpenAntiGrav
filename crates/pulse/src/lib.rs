@@ -64,14 +64,16 @@ pub const TITLE: &Title = &Title {
         oag_title::eliminator::ScorePaceTerms::WITH_REPULSER_AND_SHURIKEN,
     ),
     // HD/Fury's Eliminator as an option of the Racebox: its awards, its flip, no wrong-way kill
-    // (HD has none), and the race line down the left of the HUD. The target is HD's Racebox
-    // minimum, where Pulse ships no slider of its own. Both pressings alike.
+    // (HD has none), and the race line down the left of the HUD. The target steps are HD's Racebox
+    // slider, where Pulse ships none of its own. Both pressings alike.
     eliminator_fury: Some(oag_title::pre_race::Sourced::inherited(
         oag_title::eliminator::FuryRules {
             rule: oag_title::eliminator::EliminatorRule::Score(
-                oag_title::eliminator::ScoreRule::fury(oag_title::eliminator::ScoreTarget::Fixed(
-                    200,
-                )),
+                oag_title::eliminator::ScoreRule::fury(oag_title::eliminator::ScoreTarget::Range {
+                    min: 200,
+                    max: 600,
+                    step: 20,
+                }),
             ),
             flip: Some(oag_title::eliminator::FlipRule::FURY),
             score_pace: oag_title::eliminator::ScorePaceTerms::WITH_REPULSER_AND_SHURIKEN,

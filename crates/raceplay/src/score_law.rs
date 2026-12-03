@@ -131,7 +131,7 @@ fn target(
         return options.eliminator_score_target;
     }
     let path = match rule.target {
-        ScoreTarget::Fixed(target) => return Some(target),
+        ScoreTarget::Fixed(target) | ScoreTarget::Range { min: target, .. } => return Some(target),
         ScoreTarget::Slider(path) => path,
     };
     let authored = archives
@@ -205,7 +205,7 @@ mod tests {
             (rule.damage, rule.kill, rule.lap, rule.death),
             (0.1, 20.0, 5.0, 5.0)
         );
-        assert_eq!(rule.target, ScoreTarget::Fixed(200));
+        assert_eq!(rule.target.steps().first(), Some(&200));
         assert_eq!(fury.flip, Some(FlipRule::FURY));
         assert!(!fury.wrong_way_kill);
         assert_eq!(report, ["Eliminator: FURY rules"]);

@@ -55,21 +55,19 @@ pub(super) fn supply(
         oag_ui::menu::ValueSource::SpeedClasses,
         &crate::scoreboard::speed_class_choices(title),
     );
+    let rules = race.eliminator_rules(mode);
+    let plain = |list: &[String]| {
+        list.iter()
+            .map(oag_ui::menu::Choice::plain)
+            .collect::<Vec<_>>()
+    };
     model.supply(
         oag_ui::menu::ValueSource::KillTargets,
-        &race_setup
-            .kill_targets
-            .iter()
-            .map(oag_ui::menu::Choice::plain)
-            .collect::<Vec<_>>(),
+        &crate::rules_row::kill_targets(title, mode, rules, &plain(&race_setup.kill_targets)),
     );
     model.supply(
         oag_ui::menu::ValueSource::ScoreTargets,
-        &race_setup
-            .score_targets
-            .iter()
-            .map(oag_ui::menu::Choice::plain)
-            .collect::<Vec<_>>(),
+        &crate::rules_row::score_targets(title, mode, rules, &plain(&race_setup.score_targets)),
     );
     model.supply(
         oag_ui::menu::ValueSource::EliminatorRules,
@@ -292,10 +290,10 @@ mod tests {
         assert_eq!(shown(&model, "race.eliminator_rules"), "PULSE");
     }
 
-    /// A click on the row's forward arrow steps it to FURY, and the stored value is the one the
-    /// launch reads; the KILLS row it replaces is pinned to the word SCORE meanwhile.
+    /// A click on the row's forward arrow steps it to FURY; KILLS then leaves the page and TARGET
+    /// comes in with HD's steps (200 to 600 by 20), the first of them showing.
     #[test]
-    fn a_pointer_steps_the_rules_row_and_fury_pins_the_kills_row() {
+    fn a_pointer_steps_the_rules_row_and_fury_swaps_kills_for_target() {
         let mut model = pulse_page_in(oag_race::Mode::Eliminator);
         model.seed("race.mode", &oag_ui::menu::Value::Text("eliminator".into()));
         let row = model
@@ -317,6 +315,33 @@ mod tests {
         };
         model.pointer(&click, &[region]);
         assert_eq!(shown(&model, "race.eliminator_rules"), "FURY");
-        assert_eq!(shown(&model, "race.kill_target"), "SCORE");
+        // What the session does when the setting changes (`Session::resupply_eliminator_rules`).
+        let title = oag_pulse::TITLE;
+        let mode = oag_race::Mode::Eliminator;
+        let rules = oag_title::eliminator::RuleSet::Fury;
+        let kills: Vec<_> = ["5", "10"].map(oag_ui::menu::Choice::plain).to_vec();
+        model.supply(
+            oag_ui::menu::ValueSource::KillTargets,
+            &crate::rules_row::kill_targets(title, mode, rules, &kills),
+        );
+        model.supply(
+            oag_ui::menu::ValueSource::ScoreTargets,
+            &crate::rules_row::score_targets(title, mode, rules, &[]),
+        );
+        let rows = setting_rows(&model);
+        assert!(!rows.contains(&"race.kill_target"), "{rows:?}");
+        assert_eq!(shown(&model, "race.score_target"), "200");
+        let target = model
+            .page()
+            .entries
+            .iter()
+            .find_map(|entry| match entry {
+                oag_ui::menu::Entry::Choice {
+                    setting, values, ..
+                } if setting == "race.score_target" => Some(values.len()),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(target, 21, "HD's slider: 200 to 600 by 20");
     }
 }
