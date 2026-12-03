@@ -2490,7 +2490,11 @@ the image path, `--race --no-audio --no-intro --seed 7 --ticks 300 --size 1920x1
 Android; Metal, Dx12, GL and WebGPU have none and run as before). Every pipeline of `oag-mesh`,
 `oag-post`, `oag-fx`, `oag-render`, `oag-present` and the game's UI passes it. A windowed game
 installs it before the first pipeline and writes it after each race build, on the race-build
-thread, and when the device is dropped. The file is
+thread, and when the device is dropped. No file work is on the thread that draws: `install` only
+registers the device and reads the file and makes the cache on a thread of its own, which the first
+pipeline waits for, and the drop hands the save to another. Both threads are registered in
+`oag_thread::gpu_workers`, so the process waits for them (60 s at most) before it exits. On the
+S21 the load had ended before the first pipeline asked in all four launches that logged it. The file is
 `<cache dir>/oag/pipelines/wgpu_pipeline_cache_vulkan_<vendor>_<device>.bin` (`data/cache/pipelines`
 in a checkout), written atomically (`oag_io::write_shared`). A headless capture has no cache unless
 `OAG_PIPELINE_CACHE=1`; `OAG_PIPELINE_CACHE=0` turns it off everywhere.
@@ -2504,10 +2508,8 @@ removed and an empty cache made. wgpu refusing the data (an adapter key in its o
 match is an error even with `fallback: true`, and uncaught it is fatal) is caught by an error scope and
 treated the same. The digest does not cover the screen-filter presets under `assets/`, a mod's
 shaders or override constants: the driver keys each entry on the compiled shader and state, so a
-changed one misses and is compiled. The read and the cache's creation happen on the main thread
-before the first frame (the cache has to exist before the first pipeline), and the save at exit on
-whichever thread drops the device, the main one. The tests are `crates/gpu/src/driver_cache/tests.rs`; dropping the payload check,
-the key check or the error scope turns one of them red. It is no defence against someone who can write
+changed one misses and is compiled. The tests are `crates/gpu/src/driver_cache/tests.rs`; dropping the payload check,
+the key check, the error scope, the wait for the load, or either thread turns one of them red. It is no defence against someone who can write
 the player's cache directory.
 
 **The first launch is faster too**, without any file: the cache *object* alone. Interleaved, order
@@ -2544,12 +2546,28 @@ which keeps its own, an empty object changes nothing (below).
 | Pulse PSP, `VmHWM`, MiB | 972 [967..976] | 966 [964..974] | 844 [840..849] |
 | HD Fury, `VmHWM`, MiB | 2,946 [2,894..2,973] | 3,028 [3,000..3,104] | 2,941 [2,937..2,958] |
 
-HD's first launch peaks about 80 MiB higher, the one cost measured; the ranges do not overlap. The
+HD's first launch has a higher process peak here (the memory paragraph below). The
 file is 1.25 MB (Pulse), 1.9 to 2.0 MB (HD), one per adapter, so it gathers every title and circuit
-raced (2.8 MB after both; a file past 64 MiB is discarded); it is read in 0.1 to 10 ms before the
-first frame and written in 7 to 48 ms on the race-build thread. Mali's data is not byte-stable, so a race build rewrites the
+raced (2.8 MB after both; a file past 64 MiB is discarded); it is read in 0.1 to 10 ms and written in 7 to 48 ms on the race-build thread. Mali's data is not byte-stable, so a race build rewrites the
 file even when nothing was compiled. One of the three HD second launches still compiled for 490 ms and
 grew the file from 1.95 to 2.04 MB; which pipelines those were is not established.
+
+**HD's first launch and memory.** The table's +80 MiB is a transient of the two back-to-back loads
+of `--measure-race-load`, not something the race holds. Split by race in the same samples (medians
+of three, off / first / second): the first race's steady `VmRSS` 2,837 / 2,839 / 2,834 MiB, its
+load's peak 2,894 / 2,931 / 2,894, the second race's steady 2,874 / 2,940 / 2,916 (ranges overlap).
+A driven race of its own (`--race --autopilot --seed 1 --script 60:quit`, build `8598a3b`, three
+per arm, each from AP 33.0): `VmRSS` median of the last 20 s 2,749 [2,722..2,814] off, 2,795
+[2,599..2,858] first, 2,780 [2,693..2,783] second; peak `VmHWM` 2,803 / 2,868 / 2,822, ranges
+overlapping; `dumpsys meminfo` native heap PSS 45 s in 668 [667..676] / 688 [660..706] / 651
+[649..655] MiB. So at most some 20 to 45 MiB more may stay through a first launch's race, which
+these runs do not resolve. Only the launch that compiles into an empty cache shows any of it (a
+loaded one does not), so the reading is the driver's own memory while it fills the cache; that is
+inside the driver and not shown.
+
+**The threaded build** (`8598a3b`), one launch per cell: Pulse PSP 8,951 / 5,505 / 1,461 ms and HD
+18,578 / 12,210 / 4,914 ms (off / first / second), inside the table's spread except HD "off" and
+Pulse "first", which are 1.2 s and 0.2 s above it.
 
 **Same pictures.** Phone, `--race --screenshot --seed 7 --ticks 300 --size 1920x1080`, off, first,
 second, off, second: one `sha256` per title across all five (Pulse PSP and HD), the second launches
