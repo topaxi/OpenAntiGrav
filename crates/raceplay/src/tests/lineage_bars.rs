@@ -52,3 +52,28 @@ pub(super) fn check_the_listed_streaks_draw_the_discs_bars(
     }
     checked
 }
+
+/// Every loaded effect's camera-facing and streak emitters step their size block exactly where
+/// `title` sets `stepped_size` (`docs/ghidra/functions/ps4-omega-eu/particle-channels.md`):
+/// a template stays on the keys. A title that steps has at least one emitter that does.
+pub(super) fn check_the_size_blocks_step_where_the_title_says(race: &Race, title: &Title) {
+    let stepped = title.effects.stepped_size.is_some();
+    let mut seen = 0usize;
+    for trigger in Trigger::ALL {
+        let Some(effect) = race.view.handles.get(trigger) else {
+            continue;
+        };
+        for emitter in &effect.emitters {
+            let want = stepped && !emitter.template && emitter.authored_size_steps.is_some();
+            assert_eq!(
+                emitter.size_steps.is_some(),
+                want,
+                "{}/{}",
+                effect.name,
+                emitter.name
+            );
+            seen += usize::from(want);
+        }
+    }
+    assert_eq!(seen > 0, stepped, "{}: no emitter steps", title.name);
+}
