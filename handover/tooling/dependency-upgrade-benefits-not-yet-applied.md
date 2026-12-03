@@ -101,16 +101,6 @@ the numbers below is measured unless it says so.
   the lock has it. A test feeding a mod manifest thousands of unbalanced `[` and
   `]` would pin it for the mod loader (`crates/mod/src/manifest.rs`). Size XS
   (70), difficulty easy (80).
-- **A `wgpu::PipelineCache` on disk** (Vulkan pipeline cache, feature
-  `PIPELINE_CACHE`; `Device::create_pipeline_cache` is `unsafe`): measured on
-  desktop RADV and not built. Mesa's own shader disk cache already takes a Pulse
-  PSP race launch from 65.7 G to 24.0 G instructions on the second launch, and a
-  pipeline cache adds about 1 % over that; naga's compile runs before it
-  (`docs/architecture/load-time.md`, "Third round"). Open only for a driver with
-  no disk cache of its own: the Galaxy S21's Mali driver is one, and a prototype there cut the second
-  launch from 9.1 to 1.8 s (`docs/architecture/load-time.md`, "The S21: pipeline workers at 0, 2 and 4,
-  and a persisted pipeline cache"). Not wired; the work is tracked in
-  `load-time-was-repeated-work-what-is-left.md`. The S24's Xclipse driver is unmeasured.
 
 ## Next Steps
 

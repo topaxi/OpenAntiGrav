@@ -2,7 +2,7 @@
 status: measure
 titles: [all]
 updated: 2026-12-03
-summary: "Open: S21 persisted pipeline cache (measured -81 %), Deck worker count, +23 % duplicate driver work, inline post pipelines"
+summary: "Open: persisted pipeline cache unmeasured on Deck, S24 and Windows, Deck worker count, +23 % duplicate driver work, inline post pipelines"
 ---
 
 # Load time was repeated work; what is left
@@ -61,14 +61,12 @@ nothing left in the profile is a loop it would pay for.
   (`load-time.md`, "The S21: pipeline workers at 0, 2 and 4, and a persisted pipeline cache"): 4 beats 2,
   +119 MiB peak on Pulse. Measure the Deck: the census route with `OAG_PIPELINE_WORKERS=0,2,4`
   interleaved (`scripts/vk-census/run.sh`), stage sum and `maxrss` from the run's `time` file.
-- **A persisted Vulkan pipeline cache for the phone, measured, not wired** (same section): S21 second
-  launch 9.1 to 1.8 s (Pulse PSP) and 18.6 to 5.0 s (HD) at 4 workers, same pixels, same frame time;
-  an empty cache object alone cuts a first launch (Pulse 9.1 to 5.5 to 6.0 s). Needs the `unsafe`
-  `create_pipeline_cache` call (allowed for a large benefit), all race pipelines on it, a per-adapter
-  file written atomically off the frame thread, a no-op fallback, and a `--presented` byte-identity
-  re-check (the feature request reaches every device). Start with interleaved repeats of the
-  empty-cache-object result (one run inline, two at 4 workers so far). The S24 and the Deck are not
-  measured with it. Measure: `--measure-race-load 2` twice on one install, the AP gate.
+- **The persisted pipeline cache is wired** (`load-time.md`, "The persisted pipeline cache"). Open: it is not
+  measured on the Deck (RADV, expected to change nothing while Mesa's cache is warm), the S24's Xclipse
+  driver or Windows; one of three HD second launches on the S21 still compiled for 490 ms and grew the
+  file 1.95 to 2.04 MB (which pipelines: unknown); pipelines compiled after a race build's save reach
+  the file only at the next one. Measure: `--measure-race-load 2` twice on one install with
+  `OAG_LOG_FILE_FILTER=warn,oag=debug`, then read the `oag_gpu::driver_cache` lines.
 - **The S21's inline baseline moved** (Pulse PSP 13.7 s on `912d3e140`, 14.4 s on `60fd6a990`, both
   inline). Interleave an APK of each at `OAG_PIPELINE_WORKERS=0`.
 - **The duplicate driver work** is inferred from the instruction count (131 pipelines are 91 SPIR-V
@@ -97,9 +95,9 @@ nothing left in the profile is a loop it would pay for.
 
 ## Next Steps
 
-- Build the persisted pipeline cache for the phone (the bullet above); measure the Deck's worker count.
+- Measure the persisted pipeline cache on the S24 and the Deck (the bullet above); measure the Deck's worker
+  count.
 - Take the ranked cuts of `load-time.md`'s "Ranked next cuts": on the Deck the own-shield shells on
-  threads, then `race-build` overlapping `race-load`; on the S21 a persisted pipeline cache
-  (`dependency-upgrade-benefits-not-yet-applied.md`).
+  threads, then `race-build` overlapping `race-load`; on the S21 fewer distinct pipelines on HD and 2048.
 - If a load-time budget is ever set, `zlib-rs` is the next cut to take; the
   identity test that proved it is described in `load-time.md`.

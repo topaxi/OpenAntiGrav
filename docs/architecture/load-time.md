@@ -2375,7 +2375,8 @@ does it cost in memory and frame time, and would a persisted `wgpu::PipelineCach
 launch's cold build? **Result: keep 4** (Pulse PSP confirm-to-first-race-frame 14.4 s inline, 10.2 s at
 2, **9.1 s at 4**; HD Fury 33.1, 22.6, **18.6 s**), at +119 MiB peak resident memory on Pulse and no
 change in the race. **A persisted cache cuts the second launch to 1.8 s (Pulse) and 5.0 s (HD)**,
--81 % and -73 % on top of the 4 workers; measured with a throwaway prototype, **not wired**.
+-81 % and -73 % on top of the 4 workers; measured here with a throwaway prototype, wired in "The
+persisted pipeline cache" below.
 
 **Method.** SM-G991B (Mali-G78 r38p0), `OAG_APK_DEV_CLI=1 OAG_APK_PROFILEABLE=1 scripts/build-apk.sh
 --arm64-only` of main `60fd6a990`, USB, `--no-audio --no-intro --measure-race-load 2` from the launch
@@ -2478,6 +2479,98 @@ The confirm lines are in `logcat` (`race load run N: confirm to first race frame
 --frame-log --script 110:quit`, medians over the 21st to 105th `frame-log stage=race` lines. Pixels:
 the image path, `--race --no-audio --no-intro --seed 7 --ticks 300 --size 1920x1080 --screenshot
 <files dir>/shot.png`, then `adb pull` and `sha256sum`.
+
+### The persisted pipeline cache (2026-12-03)
+
+**What is wired.** `oag_gpu::driver_cache` gives a device a `wgpu::PipelineCache`
+(`Features::PIPELINE_CACHE`, which only wgpu's Vulkan backend advertises: Linux, Windows and
+Android; Metal, Dx12, GL and WebGPU have none and run as before). Every pipeline of `oag-mesh`,
+`oag-post`, `oag-fx`, `oag-render`, `oag-present` and the game's UI passes it. A windowed game
+installs it before the first pipeline and writes it after each race build, on the race-build
+thread, and when the device is dropped. The file is
+`<cache dir>/oag/pipelines/wgpu_pipeline_cache_vulkan_<vendor>_<device>.bin` (`data/cache/pipelines`
+in a checkout), written atomically (`oag_io::write_shared`). A headless capture has no cache unless
+`OAG_PIPELINE_CACHE=1`; `OAG_PIPELINE_CACHE=0` turns it off everywhere.
+
+**The `unsafe`.** `create_pipeline_cache` is the one `unsafe` wgpu call, allowed by the maintainer for
+the size of the gain; no other hatch. wgpu's header names the adapter and the driver version but checks
+no payload (its hash field is reserved), so ours wraps it: a key over vendor, device, adapter name,
+driver, driver info and a digest of the build's `.wesl` and `.wgsl` sources and pinned wgpu and naga
+(`crates/game/build.rs`), the length, and a hash of the payload. A file failing any of the three is
+removed and an empty cache made. wgpu refusing the data (an adapter key in its own header that does not
+match is an error even with `fallback: true`, and uncaught it is fatal) is caught by an error scope and
+treated the same. The tests are `crates/gpu/src/driver_cache/tests.rs`; dropping the payload check,
+the key check or the error scope turns one of them red. It is no defence against someone who can write
+the player's cache directory.
+
+**The first launch is faster too**, without any file: the cache *object* alone. Interleaved, order
+flipped each round, three launches per cell, the prototype APK of "The S21" above, each from AP 33.0
+or less:
+
+| Confirm to first race frame, run 1, median [min..max] | no cache object | empty cache object |
+| --- | ---: | ---: |
+| Pulse PSP, 4 workers, s | 8.80 [8.72..9.58] | **5.53** [5.47..5.59] |
+| Pulse PSP, inline, s | 14.31 [14.13..14.35] | **7.12** [7.08..7.27] |
+| HD Fury, 4 workers, s | 17.72 [16.82..18.71] | **12.79** [12.17..12.90] |
+| Process CPU, Pulse 4 workers, s | 38.5 [38.3..39.6] | 24.7 [24.3..25.3] |
+| Process CPU, Pulse inline, s | 29.4 [29.2..29.4] | 16.3 [16.3..16.6] |
+| Process CPU, HD 4 workers, s | 83.9 [79.7..87.1] | 61.4 [58.2..61.7] |
+
+The CPU time falls with the wall time, inline too, so the driver does less compile work; it is not a
+threading or lock effect. The reading, not read in the driver: Mali reuses a compiled shader stage
+between pipelines only through a cache object the application hands it, and a race's pipelines share
+stages (Pulse's 108 pipelines are 73 SPIR-V modules, "Thirteenth round"). On the workstation's RADV,
+which keeps its own, an empty object changes nothing (below).
+
+**S21, the wired build.** One APK (`f17878b5c`), three launches per cell, interleaved, AP gate;
+"off" is `OAG_PIPELINE_CACHE=0`, "first" has the file deleted, "second" reads what "first" left:
+
+| Median [min..max] of three | off | first launch | second launch |
+| --- | ---: | ---: | ---: |
+| Pulse PSP, run 1, confirm to first race frame, ms | 8,878 [8,811..9,070] | **5,279** [5,181..5,289] (-41 %) | **1,430** [1,399..1,501] (-84 %) |
+| HD Fury, run 1, ms | 17,118 [17,051..17,363] | **11,769** [11,596..12,264] (-31 %) | **4,447** [4,336..5,025] (-74 %) |
+| Pulse PSP, run 2 (second race of the process), ms | 1,330 [1,323..1,459] | 1,020 [1,013..1,024] | 952 [930..967] |
+| HD Fury, run 2, ms | 4,880 [4,775..6,275] | 4,756 [4,366..4,972] | 4,172 [4,074..4,176] |
+| Pulse PSP, `scene: pipeline compiles`, ms | 5,134 | 2,955 | 12 [7..30] |
+| HD Fury, `scene: pipeline compiles`, ms | 11,054 | 6,309 | 126 [6..490] |
+| Pulse PSP, `scene attachments`, ms | 1,811 | 351 | 134 |
+| Pulse PSP, `VmHWM`, MiB | 972 [967..976] | 966 [964..974] | 844 [840..849] |
+| HD Fury, `VmHWM`, MiB | 2,946 [2,894..2,973] | 3,028 [3,000..3,104] | 2,941 [2,937..2,958] |
+
+HD's first launch peaks about 80 MiB higher, the one cost measured; the ranges do not overlap. The
+file is 1.25 MB (Pulse), 1.9 to 2.0 MB (HD), read in 0.1 to 10 ms before the first frame and written
+in 7 to 48 ms on the race-build thread. Mali's data is not byte-stable, so a race build rewrites the
+file even when nothing was compiled. One of the three HD second launches still compiled for 490 ms and
+grew the file from 1.95 to 2.04 MB; which pipelines those were is not established.
+
+**Same pictures.** Phone, `--race --screenshot --seed 7 --ticks 300 --size 1920x1080`, off, first,
+second, off, second: one `sha256` per title across all five (Pulse PSP and HD), the second launches
+taking 2.2 against 6.6 s and 5.2 against 15 s. Workstation RADV, plain and `--presented`, Pulse PSP,
+Pulse PS2 and HD: off, first and second are byte-identical files, and their decoded pixels equal the
+build before this change (`identify -format '%#'`; the PNG's text names the commit, so those files
+differ).
+
+FRAMETIME
+
+**Workstation (RADV, `--drive` menu route, load 12 to 49).** RADV's own disk cache already serves a
+second launch: with it warm, no arm differs (Pulse 0.47 to 0.66 s, HD 1.4 to 2.4 s, medians of three,
+inside the load's noise). With Mesa's cache deleted before each run, a second launch with our file
+alone takes Pulse from 2.8 to 0.56 s and HD from 5.4 to 2.5 s (three runs each); that state needs
+Mesa to have evicted or lost its cache while the driver stayed the same. First launch, Mesa cold,
+seven interleaved runs, process CPU seconds (median): before this change 9.6 (Pulse) and 18.7 (HD),
+`OAG_PIPELINE_CACHE=0` 9.3 and 15.2, empty cache 10.1 and 16.6, ranges overlapping throughout: no
+first-launch cost, and no gain.
+
+**Not measured.** The Steam Deck (RADV, not this lane's device), the S24's Xclipse driver, Windows,
+2048, Pure and Omega on any device. Lazily built pipelines that compile after a race build's save are
+only written at the next one, or at exit, which a phone's app does not reach.
+
+Safe for determinism: no simulation crate changed.
+
+**Reproducing.** The launch file as above. Off is the line `OAG_PIPELINE_CACHE=0`; a first launch is
+`adb shell rm -rf <files>/cache/oag/pipelines` before an unchanged one; the log's
+`oag_gpu::driver_cache` debug lines say what was loaded and written. A headless capture needs
+`OAG_PIPELINE_CACHE=1`.
 
 ### Ranked next cuts
 
