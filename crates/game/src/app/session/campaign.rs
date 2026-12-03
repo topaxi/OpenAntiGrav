@@ -958,8 +958,8 @@ impl Session {
 
 impl Session {
     /// Files the event just started as its campaign's position, off the render thread (modern
-    /// saves: no prompt): Pure's chain and 2048's event map, which have no `CampaignStage`, keep
-    /// the event's name in the cursor row's `grid`. The next launch opens on it.
+    /// saves: no prompt): 2048's event map, which has no `CampaignStage`, keeps the event's name
+    /// in the cursor row's `grid`. The next launch opens on it.
     pub(super) fn keep_event_cursor(&mut self, name: &str) {
         let Some(title) = self.campaign_title() else {
             return;

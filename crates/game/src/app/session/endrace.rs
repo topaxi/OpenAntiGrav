@@ -629,14 +629,6 @@ impl Session {
         difficulty: Option<oag_tables::race_campaign::Difficulty>,
         default_cursor_on_pulse: bool,
     ) {
-        if self
-            .shell
-            .as_ref()
-            .is_some_and(|shell| shell.title.campaign.list_entry.is_some())
-        {
-            self.reopen_pure_chain(cell);
-            return;
-        }
         self.open_campaign();
         let Some(campaign) = self.stack.campaign_mut() else {
             return;

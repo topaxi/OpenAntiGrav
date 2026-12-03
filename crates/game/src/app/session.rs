@@ -760,9 +760,6 @@ pub(crate) struct Session {
     /// `crate::campaign::custom::Custom::key`; `None` is the disc's own. Kept
     /// across a race so RETURN TO GRID reopens the same campaign.
     pub(crate) custom_campaign: Option<String>,
-    /// Wipeout Pure's campaign list: the class it was left on, as an index into
-    /// `PureClass::ALL`, so reopening it lands where the player was.
-    pub(crate) pure_chain_class: usize,
     /// The split-screen lobby Start left, from the join screen's START until the
     /// race it asked for is built (`crate::split_screen::seat_for_launch`, which drains it)
     /// or the player backs out of the race box's screens (which drop it). `None`
