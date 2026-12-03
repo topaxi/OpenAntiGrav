@@ -676,7 +676,6 @@ impl App {
                 .measure_race_load
                 .and_then(crate::app::session::LoadProbe::new),
             custom_campaign: None,
-            pure_chain_class: 0,
             split_lobby: None,
             split_cut: self.split_cut,
             screens: Vec::new(),

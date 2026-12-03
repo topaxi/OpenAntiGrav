@@ -230,10 +230,22 @@ impl Session {
         cell: &str,
         difficulty: Option<oag_tables::race_campaign::Difficulty>,
     ) {
-        info!("leaving the campaign race for Cell Selection");
+        // Wipeout Pure's chain has no screen to come back to: every way out of its race lands
+        // on `Main Menu` (`docs/formats/pure-campaign.md`, "After a race").
+        let chain = self
+            .shell
+            .as_ref()
+            .is_some_and(|shell| shell.title.campaign.list_entry.is_some());
+        if chain {
+            info!("leaving the chain's race for the main menu");
+        } else {
+            info!("leaving the campaign race for Cell Selection");
+        }
         self.leave_finished_race();
         drop(self.stack.take_paused_race());
-        self.reopen_cell_selection(cell, difficulty, true);
+        if !chain {
+            self.reopen_cell_selection(cell, difficulty, true);
+        }
     }
 
     /// The Android system Back (gesture or key): exactly [`Self::escape`],

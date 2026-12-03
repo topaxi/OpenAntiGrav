@@ -174,7 +174,7 @@ impl MenuStage {
     }
 
     /// [`Self::footer_overlay`] with a screen's `NavigationButtons` mask over the legend.
-    fn masked_footer_overlay(
+    pub(super) fn masked_footer_overlay(
         &self,
         list: Vec<Draw>,
         ticker_tips: &[String],
