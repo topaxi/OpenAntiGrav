@@ -831,6 +831,18 @@ pub(crate) struct NetArgs {
     #[arg(long, requires = "online", default_value_t = 0)]
     pub(crate) online_zone_target: u8,
 
+    /// The Eliminator rule set of a room made with `--online-create` (`native` or `fury`).
+    #[arg(long, requires = "online", default_value = "native")]
+    pub(crate) online_eliminator_rules: String,
+
+    /// The score a FURY room made with `--online-create` ends on; 0 is the rules' minimum.
+    #[arg(long, requires = "online", default_value_t = 0)]
+    pub(crate) online_score_target: u16,
+
+    /// The kills a room made with `--online-create` ends on; 0 is the mode's own.
+    #[arg(long, requires = "online", default_value_t = 0)]
+    pub(crate) online_kill_target: u8,
+
     /// The Pilot Assist level this client flies with where the room allows it
     /// (`off`, `normal`, `extreme`).
     #[arg(long, requires = "online", default_value = "off")]
@@ -922,6 +934,9 @@ impl NetArgs {
                 pilot_assist: !self.online_no_pilot_assist,
                 weapons: !self.online_no_weapons,
                 zone_target: self.online_zone_target,
+                eliminator_rules: self.online_eliminator_rules.clone(),
+                eliminator_score_target: self.online_score_target,
+                eliminator_kill_target: self.online_kill_target,
             })
         } else {
             Action::Join(self.online_room)

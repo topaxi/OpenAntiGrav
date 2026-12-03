@@ -802,11 +802,22 @@ impl Session {
         race_options.mode = mode_for_people(race_options.mode, seated);
         // The WEAPONS row's pick, for a single race only.
         race_options.weapons_override = self.settings.race.weapons_override(race_options.mode);
-        // The KILLS row's pick, for an Eliminator only.
-        race_options.eliminator_kill_target =
-            self.settings.race.eliminator_kill_target(race_options.mode);
         // The RULES row's pick, for an Eliminator on a title that offers one.
-        race_options.eliminator_rules = self.settings.race.eliminator_rules(race_options.mode);
+        let picked = self.settings.race.eliminator_rules(race_options.mode);
+        race_options.eliminator_rules = self.shell.as_ref().map_or(picked, |shell| {
+            crate::rules_row::rules_in_play(shell.title, race_options.mode, picked)
+        });
+        // The KILLS row's pick, for an Eliminator whose page offers it.
+        let stored = self.settings.race.eliminator_kill_target(race_options.mode);
+        race_options.eliminator_kill_target = self.shell.as_ref().and_then(|shell| {
+            crate::rules_row::kill_pick(
+                shell.title,
+                race_options.mode,
+                race_options.eliminator_rules,
+                &shell.kill_targets,
+                stored,
+            )
+        });
         // The TARGET row's pick, for an Eliminator only. A stored value this disc's slider does
         // not step through (a hand edit, a pick from another source) races the minimum, as the
         // row shows.

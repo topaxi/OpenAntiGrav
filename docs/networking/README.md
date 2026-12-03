@@ -1107,8 +1107,9 @@ pressing of the same title is refused at the tick-0 hash), on one network where 
 UDP/QUIC on ports 4434 and 4435 reach each other (a host firewall must allow them, **this lane
 changed no firewall**).
 
-1. **Host.** MULTIPLAYER, LAN, HOST GAME. The RACE page opens (the MODE row shows that a
-   network race is a Single Race); pick class, AI difficulty and the rest, START; pick the circuit
+1. **Host.** MULTIPLAYER, LAN, HOST GAME. The RACE page opens (the MODE row offers every mode
+   a network race runs, as an online room does: Head to Head and Detonator are dimmed); pick mode,
+   class, AI difficulty and the rest, START; pick the circuit
    in Track Select and the ship in Ship Select. The LAN LOBBY opens: PLAYER 1 is you.
 2. **Joiner.** MULTIPLAYER, LAN, JOIN GAME. The list shows each host found, its name and circuit and
    how many are in. Choose one and wait; the host's lobby now lists you as the next player.
@@ -1160,8 +1161,9 @@ default), and `oag_net::race::options` maps seat 0 to `Options::team` and seats 
 on both ends, so the tick-0 hash still agrees. A joiner picks in Ship Select **before** the host list (JOIN GAME opens
 it first); the host picks in its own Ship Select. `oag-server --team a --team b` fills the seats in order (a seat past the
 list flies the last one); `--team a` alone is the old behaviour. Held fixed as in any network race:
-weapons on (ADR-0071), our AI flies the opponents, pilot assist off, no ghost, no record. The host's race is a Single Race
-whatever the pages say. Race again is not offered on a network race (the end screen's RACE AGAIN returns
+weapons on (ADR-0071), our AI flies the opponents, pilot assist off, no ghost, no record. The host's race is the RACE
+page's mode (2026-12-03; every mode `oag_net::race::network_mode` keeps, an Eliminator with its `RULES`, `TARGET`
+and `KILLS` picks), a Single Race for Head to Head and Detonator. Race again is not offered on a network race (the end screen's RACE AGAIN returns
 to the menus; a LAN rematch is a new lobby; an online race has one, `online-lobby.md` part 11).
 
 ### The join list says whether you can join (maintainer's requirement)

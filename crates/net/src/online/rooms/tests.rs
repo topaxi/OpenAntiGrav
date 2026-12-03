@@ -37,6 +37,9 @@ fn settings(title: &str) -> RoomSettings {
         pilot_assist: false,
         weapons: false,
         zone_target: 0,
+        eliminator_rules: String::new(),
+        eliminator_score_target: 0,
+        eliminator_kill_target: 0,
     }
 }
 
@@ -646,6 +649,63 @@ fn the_launch_carries_rolls_assist_and_the_zone_target() {
         [0, 0],
     );
     assert_eq!(p.zone_target, 0, "only Zone has one");
+}
+
+/// The RULES and TARGET picks reach the race from a FURY Eliminator room alone: another mode, or
+/// the title's own rules, empties them.
+#[test]
+fn only_a_fury_eliminator_room_carries_its_rules_and_target() {
+    let launched = |mode: &str, rules: &str| {
+        let mut rooms = lobby();
+        person(&mut rooms, 1, "ann", &[PULSE]);
+        person(&mut rooms, 2, "bob", &[PULSE]);
+        rooms.handle(
+            1,
+            Message::CreateRoom(RoomSettings {
+                mode: mode.into(),
+                eliminator_rules: rules.into(),
+                eliminator_score_target: 400,
+                eliminator_kill_target: 200,
+                max_players: 2,
+                ..settings(PULSE)
+            }),
+        );
+        rooms.handle(2, Message::JoinRoom { room: 1 });
+        for (who, team) in [(1, "Feisar"), (2, "Qirex")] {
+            rooms.handle(
+                who,
+                Message::Ready {
+                    team: team.into(),
+                    ready: true,
+                    assist: 0,
+                },
+            );
+        }
+        rooms.handle(1, Message::Start);
+        rooms.tick(0);
+        rooms.tick(1000);
+        rooms.take_launch().map(|launch| launch.params)
+    };
+    let carried = |mode: &str, rules: &str| {
+        let p = launched(mode, rules).expect("launched");
+        (p.eliminator_rules, p.eliminator_score_target)
+    };
+    assert_eq!(carried("eliminator", "fury"), ("fury".into(), 400));
+    let kills = |mode: &str, rules: &str| {
+        launched(mode, rules)
+            .expect("launched")
+            .eliminator_kill_target
+    };
+    assert_eq!(kills("eliminator", ""), MAX_KILL_TARGET, "clamped");
+    assert_eq!(kills("eliminator", "fury"), 0);
+    assert_eq!(kills("single_race", ""), 0);
+    assert_eq!(carried("eliminator", ""), (String::new(), 0));
+    assert_eq!(carried("eliminator", "native"), (String::new(), 0));
+    assert_eq!(carried("single_race", "fury"), (String::new(), 0));
+    assert!(
+        launched("eliminator", "pro").is_none(),
+        "an unknown rule set makes no room"
+    );
 }
 
 /// The room's weapons switch reaches the race, and an Eliminator room cannot turn weapons off.

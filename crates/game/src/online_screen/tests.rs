@@ -23,6 +23,9 @@ fn room(id: u32, owner: &str, members: u8, joinable: bool) -> RoomInfo {
             pilot_assist: true,
             weapons: true,
             zone_target: 0,
+            eliminator_rules: String::new(),
+            eliminator_score_target: 0,
+            eliminator_kill_target: 0,
         },
         members,
         joinable,
@@ -423,6 +426,20 @@ fn the_room_line_says_the_laps_only_when_the_owner_set_some() {
     assert!(!room_line(&r, &strings(), &|_| None).contains("LAPS"));
     r.settings.laps = 5;
     assert!(room_line(&r, &strings(), &|_| None).ends_with("SINGLE RACE / 5 LAPS"));
+}
+
+#[test]
+fn the_room_line_says_fury_and_the_target_the_owner_picked() {
+    let mut r = room(1, "ada", 1, true);
+    r.settings.mode = "eliminator".into();
+    assert!(room_line(&r, &strings(), &|_| None).ends_with("/ ELIMINATOR"));
+    r.settings.eliminator_kill_target = 15;
+    assert!(room_line(&r, &strings(), &|_| None).ends_with("/ ELIMINATOR / KILLS 15"));
+    r.settings.eliminator_kill_target = 0;
+    r.settings.eliminator_rules = "fury".into();
+    assert!(room_line(&r, &strings(), &|_| None).ends_with("/ ELIMINATOR / FURY"));
+    r.settings.eliminator_score_target = 400;
+    assert!(room_line(&r, &strings(), &|_| None).ends_with("/ ELIMINATOR / FURY / TARGET 400"));
 }
 
 #[test]

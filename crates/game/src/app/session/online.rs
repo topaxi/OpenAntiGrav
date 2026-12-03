@@ -479,15 +479,14 @@ impl Session {
         max_players: u8,
     ) -> Option<RoomSettings> {
         let shell = self.shell.as_ref()?;
+        // The RACE page's RULES, TARGET and KILLS picks, which the launch path put on `options`.
+        let picks = oag_net::race::eliminator_picks(options);
         Some(RoomSettings {
             title: shell.title.name.to_string(),
             track: options.track.clone().unwrap_or_default(),
             class: options.class.clone(),
-            // A stored Head to Head (two people) is a Single Race here.
-            mode: match options.mode {
-                oag_race::Mode::Head2Head => oag_race::Mode::SingleRace.name().to_string(),
-                other => other.name().to_string(),
-            },
+            // A stored Head to Head or Detonator is a Single Race here.
+            mode: oag_net::race::network_mode(options.mode).name().to_string(),
             max_players,
             opponents: options.opponents,
             laps: options
@@ -505,6 +504,9 @@ impl Session {
             } else {
                 0
             },
+            eliminator_rules: picks.rules,
+            eliminator_score_target: picks.score_target,
+            eliminator_kill_target: picks.kill_target,
         })
     }
 
@@ -1284,7 +1286,7 @@ impl Session {
             (Step::Room, Some(lobby)) => lobby.room.as_ref().map(|room| {
                 let owner = room.members.first().is_some_and(|m| m.owner)
                     && room.members.first().map(|m| &m.name) == lobby.name.as_ref();
-                Rows::Room(room.clone(), owner)
+                Rows::Room(Box::new(room.clone()), owner)
             }),
             _ => None,
         };
@@ -1461,7 +1463,7 @@ impl Session {
 
 enum Rows {
     Rooms(Vec<oag_net::wire::online::RoomInfo>),
-    Room(oag_net::wire::online::Snapshot, bool),
+    Room(Box<oag_net::wire::online::Snapshot>, bool),
 }
 
 #[cfg(test)]

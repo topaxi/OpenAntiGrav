@@ -134,7 +134,6 @@ OAG_ONLINE_HOST_CHECKING = { text = "CHECKING THAT THE LOBBY CAN REACH THIS MACH
 OAG_MP_LAN_SUBTITLE = { text = "Host a race on your network, or join one", human = false }
 OAG_LAN_HOST = { text = "HOST GAME", human = false }
 OAG_LAN_HOST_SUBTITLE = { text = "Choose the race, then wait for the others to join", human = false }
-OAG_LAN_MODE_ONLY = { text = "A network race is a Single Race", human = false }
 OAG_LAN_JOIN = { text = "JOIN GAME", human = false }
 OAG_LAN_JOIN_SUBTITLE = { text = "Find a game on your network", human = false }
 OAG_LAN_LOBBY_TITLE = { text = "LAN LOBBY", human = false }

@@ -42,25 +42,39 @@ pub(super) fn lan(page: &str) -> Option<(bool, usize, usize)> {
     Some((lobby, people.min(oag_gameplay::MAX_PLAYERS), focus))
 }
 
-/// What `online-room[:N]` or `online-list[:N[:K]]` asks for, as [`lan`] does for LAN: whether
-/// it is the room, the people in it or the rooms listed, and the row the cursor is on.
+/// What a room or room list still shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum OnlineStill {
+    /// The room as it gathers.
+    Room,
+    /// The room after a race: the last race's places on the seats.
+    Raced,
+    /// A FURY Eliminator room with a target picked (`online-room-fury`).
+    Fury,
+    /// The room list.
+    List,
+}
+
+/// What `online-room[-raced|-fury][:N]` or `online-list[:N[:K]]` asks for, as [`lan`] does for
+/// LAN: which still, the people in it or the rooms listed, and the row the cursor is on.
 #[must_use]
-pub(super) fn online(page: &str) -> Option<(bool, usize, usize, bool)> {
-    // `online-room-raced` is the room after a race: the last race's places on the seats.
-    let (room, raced, rest) = if let Some(rest) = page.strip_prefix("online-room-raced") {
-        (true, true, rest)
+pub(super) fn online(page: &str) -> Option<(OnlineStill, usize, usize)> {
+    let (still, rest) = if let Some(rest) = page.strip_prefix("online-room-raced") {
+        (OnlineStill::Raced, rest)
+    } else if let Some(rest) = page.strip_prefix("online-room-fury") {
+        (OnlineStill::Fury, rest)
     } else if let Some(rest) = page.strip_prefix("online-room") {
-        (true, false, rest)
+        (OnlineStill::Room, rest)
     } else {
-        (false, false, page.strip_prefix("online-list")?)
+        (OnlineStill::List, page.strip_prefix("online-list")?)
     };
     if rest.is_empty() {
-        return Some((room, 2, 0, raced));
+        return Some((still, 2, 0));
     }
     let mut parts = rest.strip_prefix(':')?.split(':');
     let people = parts.next()?.parse::<usize>().ok()?;
     let focus = parts.next().map_or(Some(0), |k| k.parse::<usize>().ok())?;
-    Some((room, people.min(oag_gameplay::MAX_PLAYERS), focus, raced))
+    Some((still, people.min(oag_gameplay::MAX_PLAYERS), focus))
 }
 
 /// The online lobby's room (`people` in it, the first the host, the second still picking) or
@@ -71,8 +85,7 @@ pub(super) fn online(page: &str) -> Option<(bool, usize, usize, bool)> {
     reason = "the facts a still needs, each a separate thing the live screen has in hand"
 )]
 pub(super) fn capture_online(
-    room: bool,
-    raced: bool,
+    still: OnlineStill,
     people: usize,
     focus: usize,
     title: &str,
@@ -93,7 +106,11 @@ pub(super) fn capture_online(
         title: title.into(),
         track: String::new(),
         class: "venom".into(),
-        mode: "single_race".into(),
+        mode: if still == OnlineStill::Fury {
+            "eliminator".into()
+        } else {
+            "single_race".into()
+        },
         max_players: 8,
         opponents: false,
         laps: 0,
@@ -101,8 +118,16 @@ pub(super) fn capture_online(
         pilot_assist: true,
         weapons: true,
         zone_target: 0,
+        eliminator_rules: if still == OnlineStill::Fury {
+            "fury".into()
+        } else {
+            String::new()
+        },
+        eliminator_score_target: if still == OnlineStill::Fury { 300 } else { 0 },
+        eliminator_kill_target: 0,
     };
-    let screen = if room {
+    let raced = still == OnlineStill::Raced;
+    let screen = if still != OnlineStill::List {
         let mut screen = Join::new(Labels::read_online_room(strings), oag_gameplay::MAX_PLAYERS);
         let snapshot = Snapshot {
             id: 1,
@@ -141,8 +166,9 @@ pub(super) fn capture_online(
             player_hosted: false,
         };
         crate::online_screen::fill_room(&mut screen, &snapshot, true, strings, &|_| None);
-        // No row is under the cursor unless the page asks for one.
-        if focus > 0 {
+        // No row is under the cursor unless the page asks for one; the FURY still rests on the
+        // host's seat, whose line says what the room races.
+        if focus > 0 || still == OnlineStill::Fury {
             for _ in 0..=focus {
                 screen.step(1);
             }

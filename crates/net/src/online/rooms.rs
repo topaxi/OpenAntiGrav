@@ -15,6 +15,7 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use oag_replay::RaceMod;
+use oag_title::eliminator::RuleSet;
 
 use crate::discovery::{Compat, Local, differs, mountable};
 use crate::race_mods::missing;
@@ -29,6 +30,10 @@ use crate::wire::{PROTOCOL, RaceParams};
 pub const MIN_ZONE_TARGET: u8 = 15;
 /// The most zones a Zone room may ask for (the slider ends at 55).
 pub const MAX_ZONE_TARGET: u8 = 55;
+
+/// The most kills a room's Eliminator asks for. **Chosen, not measured**: the longest entry of
+/// Pulse's `KILLS` list, whose values the lobby does not read.
+pub const MAX_KILL_TARGET: u8 = 25;
 /// The most laps a room may ask for (Omega's slider ends at 20).
 const MAX_LAPS: u8 = 20;
 
@@ -499,6 +504,22 @@ impl Rooms {
         };
         // Eliminator is about weapons: a room cannot take them away.
         settings.weapons |= mode == Some(oag_race::Mode::Eliminator);
+        let Some(rules) = crate::race::rule_set(&settings.eliminator_rules) else {
+            return Err(refuse(Refusal::BadSettings, "unknown Eliminator rules"));
+        };
+        let eliminator = mode == Some(oag_race::Mode::Eliminator);
+        let fury = eliminator && rules == RuleSet::Fury;
+        settings.eliminator_kill_target = if eliminator && !fury {
+            settings.eliminator_kill_target.min(MAX_KILL_TARGET)
+        } else {
+            0
+        };
+        if fury {
+            settings.eliminator_rules = rules.name().to_string();
+        } else {
+            settings.eliminator_rules.clear();
+            settings.eliminator_score_target = 0;
+        }
         settings.zone_target = if mode == Some(oag_race::Mode::Zone) && settings.zone_target > 0 {
             settings.zone_target.clamp(MIN_ZONE_TARGET, MAX_ZONE_TARGET)
         } else {
@@ -1221,6 +1242,9 @@ impl Rooms {
                 })
                 .collect(),
             zone_target: room.settings.zone_target,
+            eliminator_rules: room.settings.eliminator_rules.clone(),
+            eliminator_score_target: room.settings.eliminator_score_target,
+            eliminator_kill_target: room.settings.eliminator_kill_target,
             // A player host's race mounts the mods it has on; a server's room has none.
             mods: Self::host_of(room)
                 .and_then(|host| self.edition_of(host, &room.settings.title))

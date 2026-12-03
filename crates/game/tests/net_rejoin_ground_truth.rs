@@ -496,3 +496,58 @@ fn the_online_room_pops_back_to_the_row_that_opened_it() {
         &log[log.len().saturating_sub(2000)..]
     );
 }
+
+/// CREATE GAME with the RACE page's RULES on FURY and TARGET on 300 makes a room whose race is
+/// that: the lobby launches an Eliminator under FURY with the target, from the menus alone. Stills
+/// of the page and the room go to `OAG_KEEP_SCRATCH`'s directory.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_room_made_on_the_race_page_with_fury_rules_launches_them() {
+    let Some(image) = image() else {
+        return;
+    };
+    let lab = Lab::with_lobby_args("fury-room", image, 300, &["--min-players", "1"]);
+    lab.remember_lobby("c");
+    let create = lab.dir.join("create.png");
+    let shot = lab.dir.join("room.png");
+    let mut game = lab.relaunch(
+        "c",
+        &format!(
+            "ticks 10; press start; ticks 10; press start; ticks 10; press start; \
+             until screen.id=online within 600; ticks 20; select online_create; press cross; \
+             until page=race; ticks 20; set race.mode=eliminator; set race.eliminator_rules=fury; \
+             set race.score_target=300; ticks 30; screenshot {}; ticks 20; select launch_race; press cross; \
+             until screen=picker; ticks 30; press cross; until screen.id=ship-select; ticks 30; \
+             press cross; until screen=join within 900; ticks 3000; press up; ticks 10; \
+             screenshot {}; press up; ticks 10; expect focus=start; press cross; \
+             until stage=race within 100000; ticks 5",
+            create.display(),
+            shot.display()
+        ),
+    );
+    let status = game.finish(200);
+    let walk = lab.read("c-again");
+    assert!(
+        status.is_some_and(|s| s.success()),
+        "the walk ran to the race:\n{}",
+        &walk[walk.len().saturating_sub(3000)..]
+    );
+    let log = lab.read("lobby");
+    let launched = log
+        .lines()
+        .find(|line| line.contains(" races: "))
+        .unwrap_or_default();
+    for part in [
+        "mode: \"eliminator\"",
+        "eliminator_rules: \"fury\"",
+        "eliminator_score_target: 300",
+    ] {
+        assert!(launched.contains(part), "no {part} in {launched:?}");
+    }
+    // The race this client then loaded from the welcome ends on the picked score.
+    let state = states(&lab, "c");
+    let race = &state.last().expect("states")["race"];
+    assert_eq!(race["mode"].as_str(), Some("eliminator"), "{race}");
+    assert_eq!(race["target"].as_u64(), Some(300), "{race}");
+    assert!(shot.exists(), "{walk}");
+}
