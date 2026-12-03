@@ -50,10 +50,12 @@ checks these first rather than rediscovering them:
 ## Open
 
 **A hand-set fire bit is not a press (2026-12-03).** `psp-weapon-pair.py` without `--press` skips
-`Weapon_RequestFire`'s store of the vector at `record+0x10`
+`Weapon_RequestFire`'s stores of the launch anchor (`record+4`; `+0xa0` for Mine and Bomb) and of
+the vector at `record+0x10`
 ([missile.md](../../docs/ghidra/functions/psp-pulse-usa/missile.md#a-real-press-the-launch-and-the-first-wall)).
-It moved the Missile; `mine.md` and `shuriken.md` read the same offset, so the Mine pairs below
-want one re-fire with `--press` (30 minutes) before their offsets are trusted. Also open: our
+It moved the Missile (body instead of 4.87 ahead, 202.7 km/h instead of 586.85), so the Mine and
+Bomb pairs below, and `oag_raceplay`'s "Pulse's anchor is the body itself" for where they are
+laid, want one re-fire with `--press` (30 to 45 minutes) before they are trusted. Also open: our
 Missile's first update leaves unscaled (the original's at `0.75`), and the bounce frame of HD,
 2048, Omega and of the Shuriken is unread.
 

@@ -483,7 +483,7 @@ def main():
                         help="fire through the game's own path: give the weapon (the held id) and "
                         "press square, so `Ship_FireHeldWeapon` and `Weapon_RequestFire` run. A "
                         "hand-set fire bit skips them, and `Weapon_RequestFire` is what writes the "
-                        "record's `+0x10` vector (the Missile's launch speed reads it). Frames then "
+                        "record's `+4` anchor and `+0x10` vector. Frames then "
                         "count from the stop that pressed, a frame or two before the launch")
     parser.add_argument("--set-word", action="append", default=[], metavar="OFFSET=VALUE",
                         help="also write this word into the player's weapon record with the fire "
@@ -590,6 +590,9 @@ def main():
                     else (frame - go >= args.go_offset)
                 if fire_frame is None and due:
                     fire_frame = frame
+                    for item in args.set_word:
+                        offset, value = item.split("=")
+                        dbg.write_u32(rec + int(offset, 0), int(value, 0))
                     if args.press:
                         dbg.write_u32(rec + TARGET_WORD, HELD_IDS[BITS[args.weapon]])
                         dbg.hold(cross=not args.no_hold, square=True)
@@ -603,9 +606,6 @@ def main():
                     else:
                         before = dbg.read_u32(rec + FIRE_WORD)
                         dbg.write_u32(rec + TARGET_WORD, 0xFFFFFFFF)
-                        for item in args.set_word:
-                            offset, value = item.split("=")
-                            dbg.write_u32(rec + int(offset, 0), int(value, 0))
                         dbg.write_u32(rec + FIRE_WORD, before | BITS[args.weapon])
                         row["fired"] = True
                         row["fire_word"] = [before, dbg.read_u32(rec + FIRE_WORD)]
