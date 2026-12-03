@@ -7,11 +7,17 @@
 //! (`docs/ghidra/functions/ps3-hdfury-eu/particle-pool.md`). The original hands blocks of 32
 //! slots to one emitter instance at a time; this counts particles, so it fills a little later.
 //!
+//! Storage grows [`GROWTH`] slots at a time and is given back when the instance finishes
+//! ([`System::release_slots`]).
+//!
 //! Sprite templates sit outside both, in [`MAX_TEMPLATE_PARTICLES`] slots after the first
 //! [`MAX_PARTICLES`].
 
 use super::particle::{Particle, expendable_slot};
 use super::{Effect, MAX_PARTICLES, MAX_TEMPLATE_PARTICLES, PARTICLE_SLOTS, Stage, System};
+
+/// Slots a pooled effect's storage grows by.
+const GROWTH: usize = 256;
 
 impl Effect {
     /// Draws this effect's particles from a pool of `particles` shared with every other effect.
@@ -28,8 +34,17 @@ impl System {
         }
     }
 
-    /// [`System::new`], keeping the particle storage's allocation.
+    /// Drops storage grown past the starting slots. Only for an instance with nothing alive.
+    pub(super) fn release_slots(&mut self) {
+        if self.particles.capacity() > PARTICLE_SLOTS {
+            self.particles.truncate(PARTICLE_SLOTS);
+            self.particles.shrink_to(PARTICLE_SLOTS);
+        }
+    }
+
+    /// [`System::new`], keeping the particle storage's starting allocation.
     pub(super) fn reset(&mut self) {
+        self.release_slots();
         let mut particles = std::mem::take(&mut self.particles);
         particles.clear();
         *self = Self::new();
@@ -62,6 +77,10 @@ impl System {
         if self.cursor == self.particles.len() {
             if self.particles.len() - MAX_TEMPLATE_PARTICLES >= capacity {
                 return None;
+            }
+            if self.particles.len() == self.particles.capacity() {
+                let most = capacity + MAX_TEMPLATE_PARTICLES - self.particles.len();
+                self.particles.reserve_exact(GROWTH.min(most));
             }
             self.particles.push(Particle::DEAD);
         }

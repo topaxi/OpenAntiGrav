@@ -1334,6 +1334,7 @@ impl Stage {
                 continue;
             };
             if !instance.attached && !instance.system.is_running() {
+                instance.system.release_slots();
                 continue;
             }
             let shared = room.filter(|_| effect.pool.is_some());
