@@ -481,12 +481,26 @@ pub struct Effects {
     /// update reads the keys (2048) or has not been paired (Pure, whose update steps the same
     /// way).
     pub stepped_size: Option<Origin>,
+    /// The original's particle pool, shared by every effect it plays. `None` on a title whose
+    /// pool is not wired: each instance holds `oag_fx::psys::MAX_PARTICLES` of its own.
+    pub particle_pool: Option<ParticlePool>,
     /// Whether a live Detonator mine's blast ([`Trigger::DetonatorMineExplo`]) is drawn in one
     /// colour from the stage's `Detonator Mine Colour`: `DetonatorMine_Explode` overwrites the
     /// spawned tree's every colour table with one entry
     /// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "The blast's colour"). `None`
     /// on a title whose explode is unread: the tables as authored.
     pub mine_blast_recolour: Option<Origin>,
+}
+
+/// One free list of particles every effect draws from: a new particle takes a slot or is not
+/// emitted, and nothing live is ever replaced
+/// (`docs/ghidra/functions/ps3-hdfury-eu/particle-pool.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ParticlePool {
+    /// Particles alive at once, over every effect.
+    pub particles: usize,
+    /// Where this came from.
+    pub origin: Origin,
 }
 
 /// A billboard nearer than `cull_depth` world units along the view draws nothing, and one
@@ -593,6 +607,7 @@ impl Effects {
         mine_blast_recolour: None,
         size_ramps: None,
         stepped_size: None,
+        particle_pool: None,
     };
 
     /// The entry for `trigger`.
