@@ -2488,9 +2488,9 @@ named):
    not been re-measured; the command is in that section.
 2. **Start `race-build`'s stages that do not need the circuit while `race-load` runs**: read, and
    almost none exist ("The sky reflection map is built during `race-load`" below). Both candidates
-   need the circuit. `scene: targets and shadow maps` was slow for one input of it, the sky map,
-   which is now built beside `race-load`. The Deck has not been re-measured; the command is in that
-   section.
+   need the circuit. On the workstation, `scene: targets and shadow maps` is slow for one input of
+   it, the sky map, which is now built beside `race-load`; that this was also the Deck's 0.49 s is
+   not verified on the Deck. The command is in that section.
 3. **Omega's `race-load` path**: `livery and grid` 1.8 s reads 883 MiB (741 ms in the source) one
    team after another, and `track model` 2.7 s (`gnf::decode::untile_level` 4.9 %, `psp2::build_scanned`
    3.6 % of all samples). Reading the eight teams' hulls on threads, or at Ship Select as the
@@ -2633,17 +2633,29 @@ The craft's pipelines, the other candidate, therefore depend on the circuit.
 `mesh::sky_paraboloid::from_mesh` casts 512x256 rays into the dome's triangles on one thread
 (18.6 % of the user samples of a headless one-tick Pulse race, `perf record -e cpu-clock:u`).
 Setting `weather` or `shadows` instead leaves the stage at 3 to 7 ms. A cube sky (HD's) resamples
-its faces on the same thread, whatever the water setting (50 ms of HD's stage). The Deck's
-profile had a 397 to 496 ms stage on the three mesh-sky titles and not on HD, 2048 or Omega; that
-this was the cast is a reading of that pattern and of the workstation reproduction, **not verified
-on the Deck**.
+its faces on the same thread, whatever the water setting (50 ms of HD's stage). The Deck table
+lists `targets and shadow maps` at 397 to 496 ms on the three mesh-sky titles, and not among the
+largest stages it lists for HD, 2048 or Omega; that this was the cast is a reading of that
+pattern and of the workstation reproduction, **not verified on the Deck**.
 
 **Change.** Both builders work in up to eight row bands, one thread each
 (`oag_thread::par_map`; one after another in the browser), and `race-load` starts the build once
 the sky and pads are read (`oag_raceplay::load::sky_map`, thread `race-sky-map`), leaving the map
 on `Model::sky_reflection`, which the scene already reads first. A circuit with no map to build
-starts no thread. In a Pulse PSP table the map runs from 286 to 323 ms of a `race-load` that
-lands at 490 ms, and `targets and shadow maps` reads 1.5 ms.
+starts no thread.
+
+**The overlap in the stage table** (Pulse PSP, enhanced water, one launch of each; start and took
+in ms):
+
+```
+                            before                      after
+stage                       start   took  thread        start   took  thread
+sky and pad models          273.3   10.8  race-load     283.5   11.4  race-load
+sky reflection map                                      286.4   37.0  race-sky-map
+effects library             317.6  112.3  race-load     328.5  110.5  race-load
+race-load landed            483.3    2.0  main          489.7    2.2  main
+scene: targets and shadows  485.9  267.2  race-build    492.4    1.5  race-build
+```
 
 **Method.** Workstation (24 threads, RX 7800 XT, RADV), release builds of `ff3953faf` and of the
 change, `gamescope --backend headless -W 1280 -H 720`, a private profile (defaults, or `water =
@@ -2681,11 +2693,14 @@ Omega 1,564 / 1,565, 2048 497 / 497. `just check-web` passes.
 304 us before, 197 and 297 us after (load 30 to 50, so only "not slower"); the same pipeline sets
 (176), buffer writes (10, 62 KiB) and array binds per frame; allocations 1,103 before, 1,086
 after at frame 300. The race pass GPU time reads 0.18 to 0.19 ms on both (`--frame-log`, windowed
-in headless gamescope). **User instructions per recorded frame are 0.7 to 0.8 % higher** (three
-runs each: 5.91 to 5.92 M before, 5.96 to 5.97 M after), by the same amount on the default
-profile, where no map is built. On the main thread the difference sits in code the change does
-not touch (the shadow conform's inlining moved, the LOD switch, the counting allocator), so it is
-read as codegen placement, **which is not proven**. Wall-clock frame time could not be compared:
+in headless gamescope). **User instructions per recorded frame** (`(I(OAG_RENDER_BENCH=2001) -
+I(OAG_RENDER_BENCH=1)) / 2000`, `perf stat -e instructions:u`, three interleaved runs each) first
+read 0.7 to 0.8 % higher (5.91 to 5.92 M against 5.96 to 5.97 M), the same on the default profile
+where no map is built, with untouched code compiled differently
+(`HullGather::at_tick_with` 0x4c8 bytes before, 0x1fc2 after). That is codegen placement: rebuilt
+with `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 CARGO_INCREMENTAL=0`, it is gone, **5.720 M before and
+5.719 M after on the default profile, 5.728 M and 5.731 M with enhanced water** (load 6 to 12).
+Wall-clock frame time could not be compared:
 both binaries ran 0.83 ms at load 8 and 5 to 8 ms at load 30 to 85.
 
 **Tests.** `sky_paraboloid::tests::a_cast_map_is_the_same_whatever_the_row_split` (a wrong
