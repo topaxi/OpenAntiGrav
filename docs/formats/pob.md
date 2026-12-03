@@ -1768,7 +1768,7 @@ magic. The sweep is a no-op without `OAG_SWEEP`.
 | HD/Fury | 84 | 1 | 69 | 57 | 28 | 29 | 100 |
 | 2048 | 100 | 2 | 51 | 47 | 15 | 32 | 77 |
 | Omega (`particles` and `particles2048`, 97 and 112 distinct) | 209 | 4 | 115 | 107 | 41 | 66 | 194 |
-| Pure (EU and USA, identical) | 37 | 0 | 13 | 11 | 7 | 4 | 16 |
+| Pure (EU and USA, identical) | 37 | 0 | 13 | 9 | 5 | 4 | 11 |
 | Pulse PS2 | 44 | 0 | 24 | 0 (every streak by the PSP law) | 0 | 0 | 0 |
 | Pulse PSP | 35 | 0 | 22 | 0 (exempt) | 0 | 0 | 0 |
 
@@ -1825,12 +1825,12 @@ spark, the no-damage collision spark, `WO_DAMAGE_CRITICAL`, `WO_BLUE_WELDER`).
 
 ### Ranked by exposure (the other titles)
 
-- **Pure** (7 wired effects white, 4 unwired): `WO_SHIP_COLL_SPARK_DAMAGE` (c6 2, c7 1; the
-  contact and hit spark, every race), `WO_SHIP_COLL_SPARK_NODAMAGE` (c6 2), `WO_SHIP_DEATH_SPARKS`
-  (c7 1, a wreck), then `WO_QUAKE`, `WO_MISSILE_BOUNCE`, `WO_MISSILE_EXPLO` (c7 1 each), `WO_PLASMA_HEAD`
-  (c6 1). `pool_bars` names `WO_WEAPON_ABSORB` alone, because the pool-bar law was paired on that effect
-  alone; Pure's `FUN_088746c8` is the same strip law for every class 6, so the rest are the cheapest to
-  settle (PPSSPP runs Pure). Four more white effects have no trigger.
+- **Pure** (5 wired effects white, 4 unwired; 2026-12-03): `WO_SHIP_COLL_SPARK_DAMAGE` and `WO_SHIP_COLL_SPARK_NODAMAGE`
+  now draw the pool bar (class 6) and the damage file's `bits` the capped bar (class 7), decided on a wall scrape
+  against PPSSPP (`particle-bars.md`, "The collision spark pair"); `pool_bars` and `capped_bars` list them with `WO_WEAPON_ABSORB`.
+  Still white: `WO_SHIP_DEATH_SPARKS` (c7 1, a wreck), `WO_QUAKE` (c6 2), `WO_MISSILE_BOUNCE`, `WO_MISSILE_EXPLO` (c7 1 each),
+  `WO_PLASMA_HEAD` (c6 1): the original's GE list holds their strips (`particle-bars.md`, "Live"), but ours draws nothing of them at a
+  frame the original can be paired at, so no pair decides them. Four more white effects have no trigger.
 - **2048** (15 wired): tier 0 `WO_SHIP_COLL_SPARK_DAMAGE` (c6 2, c7 1) and `WO_SHIP_COLL_SPARK_NODAMAGE`;
   tier 1 `WO_SHIP_SPARK_DAMAGE_WEAPON`; tier 2 the Missile, Cannon, Mine, Rocket (flare, track, craft),
   Plasma collapse, Repulser and Shuriken effects; tier 3 the wreck plume and explosion. 32 more with no
