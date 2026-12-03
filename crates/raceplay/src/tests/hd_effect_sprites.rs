@@ -68,6 +68,7 @@ fn only_hd_lists_effects_whose_gtf_sprites_play() {
             oag_title::engine_effects::REPULSER_BLAST_EFFECT,
             oag_title::engine_effects::ABSORB_EFFECT,
             oag_title::engine_effects::COLLISION_SPARK_EFFECT,
+            oag_title::engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
             oag_title::engine_effects::DEATH_PLUME_EFFECT,
             oag_title::engine_effects::DEBRIS_FIRE_EFFECT,
             oag_title::engine_effects::DAMAGE_MILD_EFFECT,
@@ -330,6 +331,7 @@ fn hd_2048_and_omega_list_the_trail_hit_burst_for_the_far_bar_draw_and_hd_its_pl
         oag_hd::TITLE.effects.far_bars,
         [
             n::COLLISION_SPARK_EFFECT,
+            n::NO_DAMAGE_COLLISION_SPARK_EFFECT,
             n::DETONATOR_CANNON_SPARKS_EFFECT,
             n::TRAIL_HITSHIP_EFFECT,
             n::TRAIL_HITSHIP_RED_EFFECT,
@@ -344,6 +346,14 @@ fn hd_2048_and_omega_list_the_trail_hit_burst_for_the_far_bar_draw_and_hd_its_pl
             n::TRACK_BLAST_EFFECT,
             n::DAMAGE_MODERATE_EFFECT,
             n::DAMAGE_CRITICAL_EFFECT,
+        ]
+    );
+    // The floor spark's and the contact spark's class-7 `bits` are the capped bar.
+    assert_eq!(
+        oag_hd::TITLE.effects.capped_bars,
+        [
+            n::COLLISION_SPARK_EFFECT,
+            n::NO_DAMAGE_COLLISION_SPARK_EFFECT
         ]
     );
     // The head's and the wind-up's sprite templates play, and the Rocket's two blasts' (the
@@ -531,6 +541,59 @@ fn the_collision_spark_streaks_load_as_sprite_bars_where_the_title_lists_them() 
                 StreakDraw::FarBar { aspect: 1.0 },
                 true
             ),
+        ]
+    );
+    let mut bare = *title.effects;
+    bare.far_bars = &[];
+    bare.capped_bars = &[];
+    assert!(
+        streaks(&load(&bare))
+            .iter()
+            .all(|(_, draw, _)| *draw == StreakDraw::Procedural),
+        "without the lists the streaks are the procedural profile, which samples no sprite"
+    );
+}
+
+/// `WO_SHIP_COLL_SPARK_NODAMAGE`'s two streaks: the root is class 6 (aspect 1.0), `bits` class 7.
+/// Listed, they load as HD's bar and capped bar with their sprites; unlisted both are the procedural
+/// profile (`ps3-hdfury-eu/ship-collision-fx.md`, "The no-damage spark against the original").
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn the_no_damage_spark_streaks_load_as_sprite_bars_where_the_title_lists_them() {
+    use oag_fx::psys::streak::StreakDraw;
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let mut archives = oag_hd::open(&image.display().to_string()).expect("HD opens");
+    let title: &Title = oag_hd::TITLE;
+    let dir = title.race.effect_dir_for("track");
+    let name = oag_title::engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT;
+    let mut load = |effects: &oag_title::Effects| {
+        crate::assets::listed_particle_effect(
+            &mut archives,
+            dir,
+            effects,
+            name,
+            false,
+            title.effects.colour_walk,
+            title.effects,
+        )
+        .expect("the effect loads")
+        .0
+    };
+    let streaks = |effect: &oag_fx::psys::Effect| -> Vec<(String, StreakDraw, bool)> {
+        effect
+            .emitters
+            .iter()
+            .filter(|e| e.render != oag_fx::psys::Render::Billboard)
+            .map(|e| (e.name.clone(), e.streak, e.sprite.is_some()))
+            .collect()
+    };
+    assert_eq!(
+        streaks(&load(title.effects)),
+        [
+            (name.to_string(), StreakDraw::FarBar { aspect: 1.0 }, true),
+            ("bits".to_string(), StreakDraw::Capped, true),
         ]
     );
     let mut bare = *title.effects;
