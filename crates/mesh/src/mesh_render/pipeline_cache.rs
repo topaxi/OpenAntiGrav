@@ -64,6 +64,22 @@ struct Key {
 }
 
 impl Key {
+    /// Everything but the shader module (a scope's own), for comparing two scopes' sets.
+    #[cfg(test)]
+    fn described(&self) -> String {
+        format!(
+            "{} {:?} {} {:?} {:?} {:?} {:?} {:?}",
+            self.vertex_entry,
+            self.vertex_buffers,
+            self.fragment_entry,
+            self.targets,
+            self.primitive,
+            self.depth_stencil,
+            self.multisample,
+            self.constants
+        )
+    }
+
     /// `constants` less those neither entry point reads: two pipelines that differ only
     /// there compile to the same code, so they share one. The vertex stage is counted
     /// although `build` hands it no constants, so a stage that gains some stays keyed.
@@ -391,6 +407,21 @@ impl Scope {
                 cache.pipeline_hits,
                 cache.built as usize,
             )
+        })
+    }
+
+    /// Every pipeline the scope holds, described without its shader module, sorted, and
+    /// whether each has been created.
+    #[cfg(test)]
+    pub(super) fn described_pipelines(&self) -> Vec<(String, bool)> {
+        with_open_cache(|cache| {
+            let mut all: Vec<(String, bool)> = cache
+                .pipelines
+                .iter()
+                .map(|(key, (pipeline, _))| (key.described(), pipeline.is_ready()))
+                .collect();
+            all.sort();
+            all
         })
     }
 

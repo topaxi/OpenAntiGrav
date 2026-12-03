@@ -619,3 +619,46 @@ fn a_later_build_for_the_same_scene_is_kept_with_its_set() {
 fn kept_built() -> Option<u32> {
     super::CACHE.with(|cell| cell.borrow().as_ref().map(|cache| cache.built))
 }
+
+/// The pipelines a scope compiles on workers are the ones it would create inline: the same set
+/// by key, every one created once the scope has waited, and a frame drawn with them is the
+/// frame drawn with the inline ones, pixel for pixel.
+#[test]
+fn pipelines_compiled_on_workers_are_the_ones_built_inline() {
+    let model = triangle_model();
+    let draw = |workers: usize| {
+        let scope = Scope::open();
+        scope.compile_on_workers(workers);
+        let pixels =
+            crate::capture::capture_pixels_from(&model, 64, 64, 0.3, 0.2, Anisotropy::Off, 0.0)
+                .ok()?;
+        let (on_workers, _) = scope.finish_compiles();
+        let built = scope.pipeline_counts().2;
+        Some((pixels, scope.described_pipelines(), on_workers, built))
+    };
+    let Some((inline_pixels, inline_set, inline_workers, inline_built)) = draw(0) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (pixels, set, on_workers, built) = draw(2).expect("the adapter went away");
+    assert_eq!(inline_workers, 0, "no workers asked for, none used");
+    assert!(
+        built > 1,
+        "the build should create several pipelines, made {built}"
+    );
+    assert_eq!(
+        on_workers as usize, built,
+        "every pipeline the threaded scope created came from a worker"
+    );
+    assert_eq!(built, inline_built, "as many pipelines either way");
+    assert_eq!(set, inline_set, "the same pipelines by key");
+    assert!(
+        set.iter().all(|(_, ready)| *ready),
+        "all created once waited for"
+    );
+    assert!(
+        inline_pixels.chunks(4).any(|p| p != &inline_pixels[..4]),
+        "the frame should show the triangle, not only the clear colour"
+    );
+    assert!(pixels == inline_pixels, "the same frame, pixel for pixel");
+}
