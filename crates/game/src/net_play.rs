@@ -382,7 +382,7 @@ impl NetPlay {
             grid_teams: Vec::new(),
             seat_picks: server.seat_picks,
             laps_override: server.laps_override,
-            eliminator_kill_target: None,
+            eliminator_kill_target: server.eliminator_kill_target,
             eliminator_score_target: server.eliminator_score_target,
             eliminator_rules: server.eliminator_rules,
             zone_stage: None,

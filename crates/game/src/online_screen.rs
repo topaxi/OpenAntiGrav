@@ -137,6 +137,13 @@ pub fn room_line(
         room.settings.class.to_uppercase(),
         room.settings.mode.replace('_', " ").to_uppercase()
     );
+    if room.settings.eliminator_kill_target > 0 {
+        line.push_str(&format!(
+            " / {} {}",
+            say(strings, "OAG_RACE_KILLS", "KILLS"),
+            room.settings.eliminator_kill_target
+        ));
+    }
     // A FURY Eliminator is another race from the title's own: it says so, and its target when
     // the owner picked one. `FURY` is a proper name, not translated.
     if oag_title::eliminator::RuleSet::from_name(&room.settings.eliminator_rules)

@@ -149,6 +149,9 @@ pub struct RaceParams {
     /// The score a FURY Eliminator ends on, or `0` for the rule set's own minimum. Only a
     /// FURY Eliminator reads it.
     pub eliminator_score_target: u16,
+    /// The kills a kill-count Eliminator ends on, or `0` for the mode's own. Only an
+    /// Eliminator under the title's own rules reads it.
+    pub eliminator_kill_target: u8,
     /// The race-changing mods this race mounts, and nothing else that changes a race
     /// (`crate::race_mods`). Empty on a server's race.
     pub mods: Vec<oag_replay::RaceMod>,
@@ -412,6 +415,7 @@ impl RaceParams {
         out.push(self.zone_target);
         put_string(out, &self.eliminator_rules);
         out.extend_from_slice(&self.eliminator_score_target.to_le_bytes());
+        out.push(self.eliminator_kill_target);
         crate::race_mods::put(out, &self.mods);
     }
 
@@ -456,6 +460,7 @@ impl RaceParams {
             zone_target: reader.u8()?,
             eliminator_rules: reader.string()?,
             eliminator_score_target: reader.u16()?,
+            eliminator_kill_target: reader.u8()?,
             mods: crate::race_mods::take(reader)?,
         })
     }

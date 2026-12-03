@@ -33,6 +33,7 @@ fn params() -> RaceParams {
         zone_target: 30,
         eliminator_rules: String::new(),
         eliminator_score_target: 0,
+        eliminator_kill_target: 0,
     }
 }
 
@@ -129,16 +130,56 @@ fn a_fury_race_message_reaches_the_clients_options_with_its_target() {
         mode: oag_race::Mode::Eliminator,
         eliminator_rules: RuleSet::Fury,
         eliminator_score_target: Some(520),
+        eliminator_kill_target: Some(15),
         ..oag_raceplay::Options::default()
     };
-    assert_eq!(crate::race::eliminator_picks(&picked), ("fury".into(), 520));
+    let fury = crate::race::EliminatorPicks {
+        rules: "fury".into(),
+        score_target: 520,
+        kill_target: 0,
+    };
+    assert_eq!(crate::race::eliminator_picks(&picked), fury);
+    let kills = oag_raceplay::Options {
+        eliminator_rules: RuleSet::Native,
+        ..picked.clone()
+    };
+    let want = crate::race::EliminatorPicks {
+        kill_target: 15,
+        ..Default::default()
+    };
+    assert_eq!(crate::race::eliminator_picks(&kills), want);
     for mode in [oag_race::Mode::SingleRace, oag_race::Mode::Zone] {
         let other = oag_raceplay::Options {
             mode,
             ..picked.clone()
         };
-        assert_eq!(crate::race::eliminator_picks(&other), (String::new(), 0));
+        assert_eq!(
+            crate::race::eliminator_picks(&other),
+            crate::race::EliminatorPicks::default()
+        );
     }
+    // The KILLS pick reaches the options of a kill-count Eliminator, and no other race.
+    let sent = |mode: &str, rules: &str| {
+        let message = Control::Welcome {
+            seat: 0,
+            params: RaceParams {
+                mode: mode.into(),
+                eliminator_rules: rules.into(),
+                eliminator_kill_target: 15,
+                ..params()
+            },
+            fingerprint: 1,
+        };
+        let Ok(Control::Welcome { params, .. }) = Control::decode(&message.encode()) else {
+            panic!("not a welcome");
+        };
+        crate::race::options(&params, "x")
+            .expect("options")
+            .eliminator_kill_target
+    };
+    assert_eq!(sent("eliminator", ""), Some(15));
+    assert_eq!(sent("eliminator", "fury"), None);
+    assert_eq!(sent("single_race", ""), None);
     // A rule set this build does not know is refused by name, like an unknown mode.
     let unknown = RaceParams {
         eliminator_rules: "pro".into(),

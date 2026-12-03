@@ -38,6 +38,7 @@ fn params() -> RaceParams {
         zone_target: 0,
         eliminator_rules: String::new(),
         eliminator_score_target: 0,
+        eliminator_kill_target: 0,
     }
 }
 
@@ -450,6 +451,7 @@ fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
             zone_target: 0,
             eliminator_rules: String::new(),
             eliminator_score_target: 0,
+            eliminator_kill_target: 0,
         });
         pump(&mut people, &|p| p[0].room.is_some());
         let room = people[0].room.as_ref().expect("room").id;

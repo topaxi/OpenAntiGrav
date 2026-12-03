@@ -124,6 +124,7 @@ pub(super) fn capture_online(
             String::new()
         },
         eliminator_score_target: if still == OnlineStill::Fury { 300 } else { 0 },
+        eliminator_kill_target: 0,
     };
     let raced = still == OnlineStill::Raced;
     let screen = if still != OnlineStill::List {

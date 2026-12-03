@@ -29,6 +29,7 @@ fn params() -> RaceParams {
         zone_target: 0,
         eliminator_rules: String::new(),
         eliminator_score_target: 0,
+        eliminator_kill_target: 0,
     }
 }
 

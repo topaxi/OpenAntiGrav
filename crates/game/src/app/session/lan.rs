@@ -788,7 +788,7 @@ fn lan_params(
     seed: u64,
 ) -> oag_net::wire::RaceParams {
     let mode = oag_net::race::network_mode(options.mode);
-    let (eliminator_rules, eliminator_score_target) = oag_net::race::eliminator_picks(options);
+    let picks = oag_net::race::eliminator_picks(options);
     oag_net::wire::RaceParams {
         title: title.to_string(),
         track: options.track.clone().unwrap_or_default(),
@@ -809,8 +809,9 @@ fn lan_params(
         no_barrel_rolls: false,
         assists: Vec::new(),
         zone_target: 0,
-        eliminator_rules,
-        eliminator_score_target,
+        eliminator_rules: picks.rules,
+        eliminator_score_target: picks.score_target,
+        eliminator_kill_target: picks.kill_target,
         // Filled with the host's race mods when the lobby opens.
         mods: Vec::new(),
     }
@@ -854,6 +855,7 @@ mod tests {
                 mode,
                 eliminator_rules: oag_title::eliminator::RuleSet::Fury,
                 eliminator_score_target: Some(400),
+                eliminator_kill_target: Some(15),
                 ..oag_raceplay::Options::default()
             };
             let params = lan_params("t", &options, oag_gameplay::ControlScheme::Veteran, 1);
@@ -872,6 +874,22 @@ mod tests {
                 ("", 0)
             };
             assert_eq!(carried, want, "{mode:?}");
+            assert_eq!(
+                params.eliminator_kill_target, 0,
+                "FURY ends on points: {mode:?}"
+            );
         }
+    }
+
+    #[test]
+    fn a_hosted_kill_eliminator_carries_the_kills_pick() {
+        let options = oag_raceplay::Options {
+            mode: oag_race::Mode::Eliminator,
+            eliminator_kill_target: Some(15),
+            ..oag_raceplay::Options::default()
+        };
+        let params = lan_params("t", &options, oag_gameplay::ControlScheme::Veteran, 1);
+        assert_eq!(params.eliminator_kill_target, 15);
+        assert_eq!(params.eliminator_rules, "");
     }
 }
