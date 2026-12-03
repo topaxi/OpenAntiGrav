@@ -721,7 +721,12 @@ fn an_omega_emp_wave_carries_the_discs_effect_and_light_on_its_front() {
 /// spawn it on the last wall only, in HD's frame (`detonator-cannon.md`, "The spark on 2048 and
 /// Omega"). A wall death puts the disc's effect on the stage at the spawn point, facing the
 /// rebound.
-fn check_the_title_plays_the_wall_spark(source: String, track: Option<&str>) {
+fn check_the_title_plays_the_wall_spark(
+    source: String,
+    track: Option<&str>,
+    title: &oag_title::Title,
+    bars: &[&str],
+) {
     use oag_weapons::detonator::Event;
     let loaded = crate::load(&crate::Options {
         source,
@@ -733,6 +738,12 @@ fn check_the_title_plays_the_wall_spark(source: String, track: Option<&str>) {
     .expect("loading a Detonator race");
     let mut race = Race::start(loaded.setup, loaded.view, loaded.modules);
     check_the_wall_spark_is_the_discs_pictures(&race);
+    let drawn = super::lineage_bars::check_the_listed_streaks_draw_the_discs_bars(&race, title);
+    assert_eq!(
+        drawn.into_iter().collect::<Vec<_>>(),
+        bars,
+        "the effects whose streaks draw as bars"
+    );
     assert!(
         race.view.score_feedback.is_none(),
         "the floating score is wired on HD only"
@@ -773,6 +784,15 @@ fn a_2048_wall_death_plays_the_discs_spark() {
     check_the_title_plays_the_wall_spark(
         path.display().to_string(),
         Some(r"data\art\published\DLC1\environments\zone_1\track.vex"),
+        oag_2048::TITLE,
+        &[
+            "WO_CANNON_SPARKS_DETONATOR",
+            "WO_PLASMA_LIGHTNING_COLLAPSE",
+            "WO_QUAKE_DETONATOR",
+            "WO_ROCKET_FLARE",
+            "WO_SHIP_COLL_SPARK_DAMAGE",
+            "WO_SHIP_COLL_SPARK_NODAMAGE",
+        ],
     );
 }
 
@@ -782,7 +802,23 @@ fn an_omega_wall_death_plays_the_discs_spark() {
     let Some(path) = oag_testdata::image("data/images/omega-ps4-eu.pkg") else {
         return;
     };
-    check_the_title_plays_the_wall_spark(path.display().to_string(), None);
+    check_the_title_plays_the_wall_spark(
+        path.display().to_string(),
+        None,
+        oag_omega::TITLE,
+        &[
+            "WO_CANNON_SPARKS_DETONATOR",
+            "WO_PLASMA_HEAD",
+            "WO_PLASMA_LIGHTNING_COLLAPSE",
+            "WO_PLASMA_LIGHTNING_EXPAND",
+            "WO_QUAKE_DETONATOR",
+            "WO_ROCKET_EXPLO_TRACK",
+            "WO_ROCKET_FLARE",
+            "WO_SHIP_COLL_SPARK_DAMAGE",
+            "WO_SHIP_COLL_SPARK_NODAMAGE",
+            "WO_WEAPON_ABSORB",
+        ],
+    );
 }
 
 /// Mounts the official mod `oag.detonator-pulse`, which carries Pulse's Detonator data (ADR-0100):
