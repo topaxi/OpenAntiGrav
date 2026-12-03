@@ -879,7 +879,8 @@ and list lines read `/ ELIMINATOR / FURY`, then `/ TARGET 400` when a target was
   loaded from the wire takes a score target only if it is one of the rules' own steps
   (`score_law::picked_target`), else races the minimum, on the server and on every client alike. A title
   with no FURY rules races its own and says so in the loader report, and the launch path does not put a
-  FURY pick left in the profile on such a title (`rules_row::rules_in_play`).
+  FURY pick left in the profile on such a title (`rules_row::rules_in_play`). A stored `KILLS` value counts
+  only where the booted title's `KILLS` row offers it (`rules_row::kill_pick`).
 - **Hash.** The rule set is not hashed, so a client that ignored it would agree at tick 0 and diverge at
   the first point scored (`Standing::score` is hashed once non-zero).
 - **Evidence** (`crates/net/tests/eliminator_rules_ground_truth.rs`, Pulse PSP EU, server and two
