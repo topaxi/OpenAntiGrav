@@ -866,21 +866,24 @@ is ours and has no original to compare with.
 
 Online rooms and LAN hosts play it. The pick is the RACE page's own `RULES`, `TARGET` and `KILLS` rows
 (CREATE GAME, ROOM SETTINGS and LAN HOST GAME are that page), so there is one control, not two; the room
-and list lines read `/ ELIMINATOR / FURY`, then `/ TARGET 400` when a target was picked, or
-`/ ELIMINATOR / KILLS 15` under PULSE.
+and list lines read `/ ELIMINATOR / FURY / TARGET 400`, or `/ ELIMINATOR / KILLS 15` under PULSE. HD's and
+Omega's own score Eliminator carries its `TARGET` the same way and reads `/ ELIMINATOR / TARGET 300`. An
+untouched row sends the first step it offers (`rules_row::score_pick`), so the line names the number. 2048
+has no `TARGET` row: its room names none and races its own 200.
 
 - **Message layout** (nothing is released, so no protocol version moved): `RaceParams` (the welcome and
   the lobby's `RaceJob`) and `RoomSettings` each gained, after `zone_target`, a string (the
   `RuleSet::name`, empty for the title's own), a `u16` score target (`0`: the rules' minimum) and a `u8`
   kill target (`0`: the mode's default).
-- **Server authority.** The lobby empties the rules and score target outside a FURY Eliminator and the
-  kill target outside a PULSE one, refuses an unknown rules name, and holds a kill target to 25
+- **Server authority.** The lobby empties the rules outside a FURY Eliminator, the score target outside an
+  Eliminator and the kill target outside a PULSE one, refuses an unknown rules name, and holds a kill target to 25
   (`rooms::MAX_KILL_TARGET`, **chosen, not measured**: the longest entry of Pulse's `KILLS` list). A race
-  loaded from the wire takes a score target only if it is one of the rules' own steps
-  (`score_law::picked_target`), else races the minimum, on the server and on every client alike. A title
+  loaded from the wire takes a score target only if it is one of the rules' own steps (FURY's range, or the
+  disc's own `Eliminations` slider on HD and Omega: `score_law::picked_target`), else races the minimum, on the server and on every client alike. A title
   with no FURY rules races its own and says so in the loader report, and the launch path does not put a
   FURY pick left in the profile on such a title (`rules_row::rules_in_play`). A stored `KILLS` value counts
-  only where the booted title's `KILLS` row offers it (`rules_row::kill_pick`).
+  only where the booted title's `KILLS` row offers it (`rules_row::kill_pick`), and a stored `WEAPONS` value only
+  where the page has the row, which is Pulse's alone (`rules_row::weapons_pick`).
 - **Hash.** The rule set is not hashed, so a client that ignored it would agree at tick 0 and diverge at
   the first point scored (`Standing::score` is hashed once non-zero).
 - **Evidence** (`crates/net/tests/eliminator_rules_ground_truth.rs`, Pulse PSP EU, server and two
@@ -890,8 +893,9 @@ and list lines read `/ ELIMINATOR / FURY`, then `/ TARGET 400` when a target was
   The PULSE race did not move: `oag_net::race::load` of 01_Track, VENOM, elite, veteran, seed `0x5EED`,
   2 people plus AI, weapons on, ticked 3600 times with no input, hashes `0xf79e162f070dd968` at tick 0
   and `0x8d70694fd36fee88` at tick 3600, before and after (2026-12-03, not a committed test).
-- **Not wired:** HD's and Omega's own score `TARGET` pick is not carried: such a room races the slider's
-  minimum.
+- **HD and Omega, evidence:** `an_hd_and_an_omega_network_race_take_a_target_off_their_own_slider`: from the
+  decoded welcome a pick of 300 is the race's target on both discs, 310 and 0 race the slider's minimum (200
+  and 50).
 
 ### The kill target of a non-campaign Eliminator is the race box's `KILLS` row, and it starts on 5 (2026-09-30)
 

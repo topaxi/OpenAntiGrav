@@ -16,7 +16,8 @@
 //! that plays another title is refused by name before anything connects.
 //!
 //! **One local person per machine** in this cut: no split screen on a LAN client, and every
-//! person flies the host's ship (the wire carries one team per race). Weapons are on, our AI
+//! person flies the host's ship (the wire carries one team per race). A Single Race takes the RACE
+//! page's WEAPONS pick, every other mode its own rule, our AI
 //! flies the opponents and the host's race is the RACE page's mode where a network race can run
 //! it, else a Single Race (`docs/networking/README.md`, "LAN play"). Everything runs on the same [`oag_ui_screens::join`]
 //! screen the LOCAL MULTIPLAYER join step uses, in its list form.
@@ -779,9 +780,10 @@ fn seed() -> u64 {
 
 /// The race a LAN host offers, from the pages' options: the title's own name (what a joiner's
 /// disc is checked against), the circuit, ship and mode picked (a Single Race for a mode a
-/// network race cannot run), with an Eliminator's RULES and TARGET picks, weapons on, the host
+/// network race cannot run), with an Eliminator's RULES and TARGET picks, a Single Race's WEAPONS
+/// pick and every other mode's own weapons rule, the host
 /// alone until START fixes the head count.
-fn lan_params(
+pub(super) fn lan_params(
     title: &str,
     options: &oag_raceplay::Options,
     scheme: oag_gameplay::ControlScheme,
@@ -801,7 +803,7 @@ fn lan_params(
         seed,
         people: 1,
         opponents: options.opponents,
-        weapons: true,
+        weapons: oag_net::race::network_weapons(options),
         laps: options
             .laps_override
             .map_or(0, |laps| u8::try_from(laps).unwrap_or(u8::MAX)),
@@ -822,7 +824,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_hosted_race_has_weapons_on_and_is_named_for_the_title() {
+    fn a_hosted_race_is_named_for_the_title_and_arms_only_a_mode_with_weapons() {
         let options = oag_raceplay::Options {
             mode: oag_race::Mode::TimeTrial,
             track: Some("circuit".into()),
@@ -837,7 +839,7 @@ mod tests {
         );
         assert_eq!(params.title, "Wipeout Pulse");
         assert_eq!(params.mode, "time_trial", "the pages' mode is the race's");
-        assert!(params.weapons);
+        assert!(!params.weapons, "a Time Trial has none");
         assert_eq!(
             (params.track.as_str(), params.team.as_str()),
             ("circuit", "assegai")
@@ -864,6 +866,11 @@ mod tests {
                 mode => mode,
             };
             assert_eq!(params.mode, runs.name(), "{mode:?}");
+            let armed = matches!(
+                runs,
+                oag_race::Mode::SingleRace | oag_race::Mode::Eliminator
+            );
+            assert_eq!(params.weapons, armed, "{mode:?}");
             let carried = (
                 params.eliminator_rules.as_str(),
                 params.eliminator_score_target,
@@ -881,6 +888,25 @@ mod tests {
         }
     }
 
+    /// A Single Race takes the WEAPONS pick, on while untouched; no other mode does.
+    #[test]
+    fn only_a_hosted_single_race_takes_the_weapons_pick() {
+        let weapons = |mode, weapons_override| {
+            let options = oag_raceplay::Options {
+                mode,
+                weapons_override,
+                ..oag_raceplay::Options::default()
+            };
+            lan_params("t", &options, oag_gameplay::ControlScheme::Veteran, 1).weapons
+        };
+        let single = oag_race::Mode::SingleRace;
+        assert!(weapons(single, None), "on by default");
+        assert!(weapons(single, Some(true)));
+        assert!(!weapons(single, Some(false)));
+        assert!(!weapons(oag_race::Mode::TimeTrial, Some(true)));
+        assert!(weapons(oag_race::Mode::Eliminator, Some(false)));
+    }
+
     #[test]
     fn a_hosted_kill_eliminator_carries_the_kills_pick() {
         let options = oag_raceplay::Options {
@@ -891,5 +917,135 @@ mod tests {
         let params = lan_params("t", &options, oag_gameplay::ControlScheme::Veteran, 1);
         assert_eq!(params.eliminator_kill_target, 15);
         assert_eq!(params.eliminator_rules, "");
+    }
+
+    /// What the LAN host builds from a RACE page on Eliminator (FURY, 400) or Time Trial starts a
+    /// race for the host and a joiner over the real transport, both on the picked rules. The
+    /// host and the joiner's loads agreeing at tick 0 is `begin_join`'s own check.
+    #[test]
+    #[ignore = "needs a disc image"]
+    fn a_lan_hosted_eliminator_and_time_trial_start_for_the_host_and_a_joiner() {
+        use crate::net_play::{NetPlay, Pending};
+        use oag_net::lan::{Config, Hosted};
+        use std::time::{Duration, Instant};
+
+        let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+            return;
+        };
+        let source = image.display().to_string();
+        let mods = crate::mods::Mods::extras_only().expect("the built-in extras");
+        let welcome = |pending: &mut Pending, until: Instant| -> NetPlay {
+            loop {
+                if let Some(net) = pending.poll().expect("welcomed") {
+                    return net;
+                }
+                assert!(Instant::now() < until, "no welcome");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        let native = oag_title::eliminator::RuleSet::Native;
+        for (mode, rules, target, weapons_override) in [
+            (
+                oag_race::Mode::Eliminator,
+                oag_title::eliminator::RuleSet::Fury,
+                Some(400),
+                None,
+            ),
+            (oag_race::Mode::TimeTrial, native, None, None),
+            (oag_race::Mode::SingleRace, native, None, Some(false)),
+        ] {
+            let options = oag_raceplay::Options {
+                mode,
+                eliminator_rules: rules,
+                eliminator_score_target: target,
+                weapons_override,
+                track: Some("Data\\Environments\\16_Track\\track.vex".into()),
+                class: "VENOM".into(),
+                ..oag_raceplay::Options::default()
+            };
+            let mut params = lan_params(
+                "Wipeout Pulse",
+                &options,
+                oag_gameplay::ControlScheme::Veteran,
+                0x5EED,
+            );
+            let facts = mods.race_facts("Wipeout Pulse", &Default::default());
+            params.mods = facts.mods.clone();
+            let discovery = std::net::UdpSocket::bind(("127.0.0.1", 0))
+                .expect("a free port")
+                .local_addr()
+                .expect("bound")
+                .port();
+            let (hosted, own_link) = Hosted::spawn(Config {
+                source: source.clone(),
+                layering: Some(
+                    mods.race_layering("Wipeout Pulse", &params.mods)
+                        .expect("the host has its own mods"),
+                ),
+                content: facts.content(),
+                params,
+                name: "ada".into(),
+                track_label: "16".into(),
+                platform: "PSP".into(),
+                build: oag_net::BUILD_VERSION.to_string(),
+                port: 0,
+                discovery_port: discovery,
+            })
+            .expect("hosts");
+            let mut host = Pending::new(Box::new(own_link), "ada", "", "", true, "host", None);
+            let link = oag_net::wt::connect(&format!("127.0.0.1:{}", hosted.port()), hosted.hash())
+                .expect("connects");
+            let mut joiner = Pending::new(Box::new(link), "bob", "", "", true, "joiner", None);
+            let until = Instant::now() + Duration::from_secs(60);
+            while hosted.status().names.len() < 2 {
+                let _ = host.poll();
+                let _ = joiner.poll();
+                assert!(Instant::now() < until, "both in the lobby");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            hosted.start();
+            let until = Instant::now() + Duration::from_secs(180);
+            let nets = [welcome(&mut host, until), welcome(&mut joiner, until)];
+            let races: Vec<_> = nets
+                .iter()
+                .map(|net| {
+                    let options = oag_raceplay::Options {
+                        source: source.clone(),
+                        no_effects: true,
+                        ..oag_raceplay::Options::default()
+                    };
+                    let options = net.race_options(options, &mods).expect("the options");
+                    assert_eq!(options.mode, mode);
+                    assert_eq!(options.eliminator_rules, rules);
+                    assert_eq!(options.eliminator_score_target, target);
+                    let armed = mode == oag_race::Mode::Eliminator;
+                    assert_eq!(options.weapons_override, Some(armed), "{mode:?}");
+                    let loaded = oag_raceplay::load_sim(&options).expect("loads");
+                    let mut view = oag_raceplay::ViewSetup::headless_on(&options, &loaded.circuit);
+                    view.active_mods = loaded.active_mods;
+                    view.race_mods = loaded.race_mods;
+                    let title = loaded.title.name;
+                    let mut race = Box::new(oag_raceplay::Race::start(
+                        loaded.setup,
+                        view,
+                        loaded.modules,
+                    ));
+                    net.begin_join(&mut race, title).expect("the same race");
+                    race
+                })
+                .collect();
+            let until = Instant::now() + Duration::from_secs(60);
+            for net in &nets {
+                while !net.poll_start().expect("started") {
+                    assert!(Instant::now() < until, "{mode:?} never started");
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            }
+            if let Some(target) = target {
+                for race in &races {
+                    assert_eq!(race.core.sim.eliminator_target(), target);
+                }
+            }
+        }
     }
 }

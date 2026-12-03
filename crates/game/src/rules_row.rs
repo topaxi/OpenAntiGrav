@@ -58,6 +58,24 @@ pub fn kill_pick(
     })
 }
 
+/// The `WEAPONS` pick a launch takes: `stored` only where the page has the row, whose values are
+/// `disc`'s list, so a pick left in the profile by another title does not travel.
+#[must_use]
+pub fn weapons_pick(disc: &[Choice], stored: Option<bool>) -> Option<bool> {
+    stored.filter(|_| !disc.is_empty())
+}
+
+/// The weapons an edit of an online room sends: `page`'s, except on a page with no `WEAPONS`
+/// row, where a room staying in its mode keeps its own (`room`), which only the room screen sets.
+#[must_use]
+pub fn edited_weapons(disc: &[Choice], same_mode: bool, room: bool, page: bool) -> bool {
+    if disc.is_empty() && same_mode {
+        room
+    } else {
+        page
+    }
+}
+
 /// The `TARGET` row's values: `disc`'s slider steps where the title's own Eliminator is a score
 /// (HD, Omega), and, on a title that plays FURY (Pulse), HD's steps while FURY is picked in an
 /// Eliminator and none otherwise (the row is then left out).
@@ -83,6 +101,20 @@ pub fn score_targets(
         .collect()
 }
 
+/// The score target a network race carries for `stored`: the pick where the `TARGET` row offers
+/// it, else on a network race the row's first step, so that a room says the target an untouched
+/// row races on. A local race with no pick resolves its own.
+#[must_use]
+pub fn score_pick(offered: &[Choice], stored: Option<u32>, network: bool) -> Option<u32> {
+    let offers = |target: &u32| offered.iter().any(|c| c.value == target.to_string());
+    stored.filter(offers).or_else(|| {
+        offered
+            .first()
+            .filter(|_| network)
+            .and_then(|choice| choice.value.parse().ok())
+    })
+}
+
 /// The rule set a race in `mode` on `title` really plays when `rules` is picked: FURY only where
 /// the title offers it, so a pick left in the profile by another title does not travel.
 #[must_use]
@@ -101,6 +133,27 @@ fn fury_in_play(title: &oag_title::Title, mode: oag_race::Mode, rules: RuleSet) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_weapons_pick_counts_only_where_the_page_has_the_row() {
+        let row: Vec<_> = ["On", "Off"].map(Choice::plain).to_vec();
+        assert_eq!(weapons_pick(&row, Some(false)), Some(false));
+        assert_eq!(weapons_pick(&row, None), None);
+        assert_eq!(weapons_pick(&[], Some(false)), None);
+        assert!(!edited_weapons(&[], true, false, true), "the room's own");
+        assert!(edited_weapons(&[], false, false, true), "a new mode");
+        assert!(edited_weapons(&row, true, false, true), "the page's row");
+    }
+
+    #[test]
+    fn a_network_race_says_the_target_an_untouched_row_races_on() {
+        let row: Vec<_> = ["200", "220"].map(Choice::plain).to_vec();
+        assert_eq!(score_pick(&row, None, true), Some(200));
+        assert_eq!(score_pick(&row, Some(999), true), Some(200));
+        assert_eq!(score_pick(&row, Some(220), true), Some(220));
+        assert_eq!(score_pick(&row, None, false), None);
+        assert_eq!(score_pick(&[], None, true), None, "no row, no target");
+    }
 
     #[test]
     fn a_kills_pick_counts_only_where_the_row_offers_it() {

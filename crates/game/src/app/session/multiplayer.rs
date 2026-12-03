@@ -94,20 +94,21 @@ impl Session {
             .get("OAG_MP_MODE_CAPPED")
             .unwrap_or("For %d people at most")
             .to_string();
-        let modes = if self.lan_hosting_settings() || self.online_creating() {
-            let two = shell
-                .strings
-                .get("OAG_ONLINE_MODE_TWO_ONLY")
-                .unwrap_or("Head to Head is for two people")
-                .to_string();
-            network_modes(&shell.modes, &two, |most| {
-                reason.replace("%d", &most.to_string())
-            })
+        let two = shell
+            .strings
+            .get("OAG_ONLINE_MODE_TWO_ONLY")
+            .unwrap_or("Head to Head is for two people")
+            .to_string();
+        let flow = if self.lan_hosting_settings() {
+            ModeFlow::LanHost
+        } else if self.online_creating() {
+            ModeFlow::OnlineRoom
         } else {
-            oag_ui::menu::cap_modes(&shell.modes, people, |most| {
-                reason.replace("%d", &most.to_string())
-            })
+            ModeFlow::Local(people)
         };
+        let modes = mode_choices(&shell.modes, flow, &two, |most| {
+            reason.replace("%d", &most.to_string())
+        });
         if let Some(stage) = self.stack.menus_mut() {
             stage
                 .menu
@@ -156,29 +157,44 @@ impl Session {
     }
 }
 
-/// The MODE row's options for a network race, on a LAN host or in an online room alike: a mode
-/// a network race cannot run (`oag_net::race::network_mode`) stays and says why. `two` is Head to
-/// Head's reason, `capped` any other mode's, given the most people it takes.
-fn network_modes(
+/// Which RACE page the MODE row is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ModeFlow {
+    /// A local race with this many people seated.
+    Local(usize),
+    /// LAN's HOST GAME.
+    LanHost,
+    /// Online CREATE GAME or ROOM SETTINGS.
+    OnlineRoom,
+}
+
+/// The MODE row's options. A LAN host and an online room offer the same ones: a mode a network
+/// race cannot run (`oag_net::race::network_mode`) stays and says why. `two` is Head to Head's
+/// reason there, `capped` any other mode's, given the most people it takes.
+fn mode_choices(
     modes: &[oag_ui::menu::Choice],
+    flow: ModeFlow,
     two: &str,
-    capped: impl Fn(u8) -> String,
+    capped: impl Fn(usize) -> String,
 ) -> Vec<oag_ui::menu::Choice> {
-    modes
-        .iter()
-        .map(|choice| match oag_race::Mode::from_name(&choice.value) {
-            Some(mode) if oag_net::race::network_mode(mode) != mode => {
-                choice
-                    .clone()
-                    .unusable(if mode == oag_race::Mode::Head2Head {
-                        two.to_string()
-                    } else {
-                        capped(mode.max_people().unwrap_or(1))
-                    })
-            }
-            _ => choice.clone(),
-        })
-        .collect()
+    match flow {
+        ModeFlow::Local(people) => oag_ui::menu::cap_modes(modes, people, capped),
+        ModeFlow::LanHost | ModeFlow::OnlineRoom => {
+            modes
+                .iter()
+                .map(|choice| match oag_race::Mode::from_name(&choice.value) {
+                    Some(mode) if oag_net::race::network_mode(mode) != mode => choice
+                        .clone()
+                        .unusable(if mode == oag_race::Mode::Head2Head {
+                            two.to_string()
+                        } else {
+                            capped(usize::from(mode.max_people().unwrap_or(1)))
+                        }),
+                    _ => choice.clone(),
+                })
+                .collect()
+        }
+    }
 }
 
 /// What RETURN TO MENU does to the menu and the people ([`Session::reenter_multiplayer`]):
@@ -217,7 +233,7 @@ fn has_left_the_flow(page: &str, picker_open: bool, setup_open: bool) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{has_left_the_flow, network_modes, reenter};
+    use super::{ModeFlow, has_left_the_flow, mode_choices, reenter};
     use oag_input::lobby::Device;
     use oag_ui::menu::{Definition, Menu};
 
@@ -279,20 +295,41 @@ mod tests {
         assert!(has_left_the_flow(&menu.page().id, false, false));
     }
 
-    /// A LAN host and an online room offer every mode a network race runs, and say why for the
-    /// two they cannot.
+    /// A LAN host's MODE row is an online room's, mode for mode and reason for reason, and each
+    /// usable mode is the one the LAN host then races; the two it cannot run become a Single Race.
     #[test]
-    fn a_network_race_offers_every_mode_but_head_to_head_and_detonator() {
+    fn a_lan_host_offers_exactly_the_modes_an_online_room_does() {
         let all: Vec<_> = oag_race::Mode::ALL
             .iter()
             .map(|mode| oag_ui::menu::Choice::plain(mode.name()))
             .collect();
-        let offered = network_modes(&all, "two", |most| format!("most {most}"));
-        let why: Vec<_> = offered
+        let list = |flow| mode_choices(&all, flow, "two", |most| format!("most {most}"));
+        let lan = list(ModeFlow::LanHost);
+        assert_eq!(lan, list(ModeFlow::OnlineRoom));
+        let why: Vec<_> = lan
             .iter()
             .filter_map(|c| Some((c.value.as_str(), c.unavailable.as_deref()?)))
             .collect();
-        assert_eq!(offered.len(), all.len(), "no mode is left out");
+        assert_eq!(lan.len(), all.len(), "no mode is left out");
         assert_eq!(why, [("head_to_head", "two"), ("detonator", "most 1")]);
+        for choice in &lan {
+            let mode = oag_race::Mode::from_name(&choice.value).expect("a mode");
+            let options = oag_raceplay::Options {
+                mode,
+                ..oag_raceplay::Options::default()
+            };
+            let raced = crate::app::session::lan::lan_params(
+                "t",
+                &options,
+                oag_gameplay::ControlScheme::Veteran,
+                1,
+            )
+            .mode;
+            assert_eq!(
+                raced == choice.value,
+                choice.unavailable.is_none(),
+                "{mode:?} races as {raced}"
+            );
+        }
     }
 }
