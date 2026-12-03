@@ -2552,18 +2552,16 @@ raced (2.8 MB after both; a file past 64 MiB is discarded); it is read in 0.1 to
 file even when nothing was compiled. One of the three HD second launches still compiled for 490 ms and
 grew the file from 1.95 to 2.04 MB; which pipelines those were is not established.
 
-**HD's first launch and memory.** The table's +80 MiB is a transient of the two back-to-back loads
-of `--measure-race-load`, not something the race holds. Split by race in the same samples (medians
-of three, off / first / second): the first race's steady `VmRSS` 2,837 / 2,839 / 2,834 MiB, its
-load's peak 2,894 / 2,931 / 2,894, the second race's steady 2,874 / 2,940 / 2,916 (ranges overlap).
-A driven race of its own (`--race --autopilot --seed 1 --script 60:quit`, build `8598a3b`, three
-per arm, each from AP 33.0): `VmRSS` median of the last 20 s 2,749 [2,722..2,814] off, 2,795
-[2,599..2,858] first, 2,780 [2,693..2,783] second; peak `VmHWM` 2,803 / 2,868 / 2,822, ranges
-overlapping; `dumpsys meminfo` native heap PSS 45 s in 668 [667..676] / 688 [660..706] / 651
-[649..655] MiB. So at most some 20 to 45 MiB more may stay through a first launch's race, which
-these runs do not resolve. Only the launch that compiles into an empty cache shows any of it (a
-loaded one does not), so the reading is the driver's own memory while it fills the cache; that is
-inside the driver and not shown.
+**HD's first launch and memory.** The first race does not hold the table's +80 MiB. Split by race
+in the same samples (medians of three, off / first / second): the first race's steady `VmRSS`
+2,837 / 2,839 / 2,834 MiB and its load's peak 2,894 / 2,931 / 2,894; the second race of the process
+steady 2,874 / 2,940 / 2,916, ranges overlapping. A driven race of its own (`--race --autopilot
+--seed 1 --script 60:quit`, build `8598a3b`, three per arm, each from AP 33.0): `VmRSS` median of
+the last 20 s 2,749 [2,722..2,814] off, 2,795 [2,599..2,858] first, 2,780 [2,693..2,783] second;
+peak `VmHWM` 2,803 / 2,868 / 2,822; `dumpsys meminfo` native heap PSS 45 s in 668 [667..676] / 688
+[660..706] / 651 [649..655] MiB. Every range of the first launch overlaps the "off" one, so these
+runs resolve no held cost; a held 20 to 45 MiB is not excluded. The cause of the load peak is not
+shown: the reading is the driver's own memory while it compiles into an empty cache.
 
 **The threaded build** (`8598a3b`), one launch per cell: Pulse PSP 8,951 / 5,505 / 1,461 ms and HD
 18,578 / 12,210 / 4,914 ms (off / first / second), inside the table's spread except HD "off" and
