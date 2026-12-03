@@ -595,3 +595,33 @@ fn the_loader_draws_the_pulse_psp_heads_arcs_under_the_alpha_over_layer() {
     assert!(psp[0], "the root emitter is the arcs");
     assert!(under(false, &mut archives).iter().all(|u| !u));
 }
+
+/// `WO_MISSILE_BOUNCE`'s class-7 emitter authors aspect 2, which Pulse's pool routine
+/// (`FUN_08918160`) multiplies into each cap
+/// (`docs/ghidra/functions/ps3-hdfury-eu/engine-trail.md`, "The law").
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pulses_missile_bounce_streak_caps_at_its_aspect() {
+    use oag_fx::psys::streak::StreakDraw;
+    let Some(image) = oag_testdata::image("pulse-psp-usa.chd") else {
+        return;
+    };
+    let mut archives = oag_pulse::open(&image.display().to_string()).expect("archives");
+    let (effect, _) = crate::assets::particle_effect(
+        &mut archives,
+        r"Data\Psys",
+        oag_title::engine_effects::MISSILE_BOUNCE_EFFECT,
+        true,
+        true,
+        false,
+        Kept::NONE,
+    )
+    .expect("the bounce loads");
+    let capped: Vec<StreakDraw> = effect
+        .emitters
+        .iter()
+        .map(|e| e.streak)
+        .filter(|draw| matches!(draw, StreakDraw::Capped { .. }))
+        .collect();
+    assert_eq!(capped, [StreakDraw::Capped { aspect: 2.0 }]);
+}

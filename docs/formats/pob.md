@@ -1767,7 +1767,7 @@ magic. The sweep is a no-op without `OAG_SWEEP`.
 
 | Source | Effects | Refused by name | With class 6 or 7 | Still on the white profile | Wired and white | Unwired and white | White emitters |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| HD/Fury | 84 | 1 | 69 | 52 | 23 | 29 | 93 |
+| HD/Fury | 84 | 1 | 69 | 51 | 22 | 29 | 92 |
 | 2048 | 100 | 2 | 51 | 47 | 15 | 32 | 77 |
 | Omega (`particles` and `particles2048`, 97 and 112 distinct) | 209 | 4 | 115 | 107 | 41 | 66 | 194 |
 | Pure (EU and USA, identical) | 37 | 0 | 13 | 8 | 4 | 4 | 10 |
@@ -1815,7 +1815,7 @@ frequency of the trigger. `c6`/`c7` are the streak emitters still white.
 | 8 | 2 | `WO_BOMB_EXPLO_DETONATOR`, `WO_MINE_EXPLO`, `WO_MINE_EXPLO_DETONATOR`, `WO_MINE_EXPLO_DETONATOR_DEAD` | the Mine and Detonator Bomb blasts | measured or inherited | c6 2 to 3 each | mines and the Detonator's bomb |
 | 9 | 2 | `WO_ROCKET_EXPLO` | `CraftBlast` | inherited from Pulse | c6 3 | a Rocket on a craft; **decided procedural**, paired (`rocket-craft-blast.md`) |
 | 10 | 2 | `WO_CANNON_SPARKS`, `WO_MISSILE_BOUNCE`, `WO_MISSILE_HEAD`, `WO_QUAKE`, `WO_BOMB_SMOKERING`, `WO_SHURIKEN_BOUNCE`, `WO_SHURIKEN_EXPIRE`, `WO_REPULSER`, `WO_LEACHBEAM_CHARGING`, `WO_LEACHBEAM_ABSORB`, `WO_LEACHBEAM_ENERGY` | their weapon triggers | inherited from Pulse | c6 1 to 2 each | a weapon in flight or detonating; the Bomb's smoke ring `sparks` are **decided procedural** (`particle-fill.md`, "The Bomb's and the Missile's explosions paired") |
-| 11 | 2 | `WO_PLASMA_CHARGING` | `PlasmaCharging` | measured | **c7 1** (`sparks`) | the one class 7 emitter inside an effect already on the far bar; **not wired**: the original draws it as the capped bar (3 textured quads a particle, `0d799e80`, 40 to 64 live): width 0.31 and body 0.46 as ours, but each cap 0.61 long (`aspect` 4 x size) where ours caps at `size` (0.15), so ours is 0.47x as long |
+| 11 | 2 | `WO_PLASMA_CHARGING` | `PlasmaCharging` | measured | **wired** 2026-12-03 | `sparks`, the one class 7 emitter, is the capped bar with caps of `aspect` (4) x size (`ps3-hdfury-eu/engine-trail.md`, "The law") |
 | 12 | 3 | `WO_SHIP_EXPLOSION` | `WreckExplosion` | measured | c6 3 | a craft destroyed |
 | 13 | 3 | `WO_SHIP_DEATH_DAMAGE_PLUME` | `WreckPlume` | measured | c6 2 (`sparks`, `WO_ROCKET_FIRE`) | the plume of a destroyed craft |
 | 14 | 3 | `WO_DEBRIS_FIRE` | `DebrisFire` | measured | c6 1 (`WO_ROCKET_FIRE`), c7 1 (`sparks`) | the fire on the last two pieces of a wreck |

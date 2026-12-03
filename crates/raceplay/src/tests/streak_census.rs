@@ -247,7 +247,7 @@ fn census_one(
     for spec in raw.emitters.iter().filter(|e| !e.template) {
         match spec.streak {
             StreakDraw::Bar { .. } => row.own6 += 1,
-            StreakDraw::Capped => row.own7 += 1,
+            StreakDraw::Capped { .. } => row.own7 += 1,
             _ => {}
         }
     }
@@ -285,8 +285,10 @@ fn census_one(
                 format!("{}[c6 pool bar]", authored.name)
             }
             (StreakDraw::Bar { .. }, _) => format!("{}[c6 WHITE]", authored.name),
-            (StreakDraw::Capped, StreakDraw::Capped) => format!("{}[c7 capped]", authored.name),
-            (StreakDraw::Capped, _) => format!("{}[c7 WHITE]", authored.name),
+            (StreakDraw::Capped { .. }, StreakDraw::Capped { .. }) => {
+                format!("{}[c7 capped]", authored.name)
+            }
+            (StreakDraw::Capped { .. }, _) => format!("{}[c7 WHITE]", authored.name),
             _ => authored.name.clone(),
         });
         match (authored.streak, spec.streak) {
@@ -298,8 +300,8 @@ fn census_one(
             }
             (StreakDraw::Bar { .. }, StreakDraw::Bar { .. }) => row.pool6 += 1,
             (StreakDraw::Bar { .. }, _) => row.procedural6 += 1,
-            (StreakDraw::Capped, StreakDraw::Capped) => row.capped7 += 1,
-            (StreakDraw::Capped, _) => row.procedural7 += 1,
+            (StreakDraw::Capped { .. }, StreakDraw::Capped { .. }) => row.capped7 += 1,
+            (StreakDraw::Capped { .. }, _) => row.procedural7 += 1,
             _ => {}
         }
     }
@@ -389,7 +391,7 @@ const SOURCES: &[Source] = &[
 /// procedural profile)`: the counts the sweep found on the user's own images. A moved number is a
 /// new effect or a list edit, and wants the table read again.
 const EXPECTED: &[(&str, usize, usize, usize, usize)] = &[
-    ("HD/Fury", 84, 1, 69, 52),
+    ("HD/Fury", 84, 1, 69, 51),
     ("2048", 100, 2, 51, 47),
     ("Omega", 209, 4, 115, 107),
     ("Pure EU", 37, 0, 13, 8),

@@ -127,15 +127,15 @@ that test, the list test and `streak_census` red).
 
 ## The class 7 bar, `FUN_08874bc4` (2026-12-03, static, confidence 85)
 
-Index 6 of the same dispatch is Pulse's `ParticleSystem_DrawCappedStreak` (`0x08916d00`) and not the plain bar: mean depth of the two ends
+Index 6 of the same dispatch is Pulse's `FUN_08918160`, the capped bar and not the plain bar: mean depth of the two ends
 (`vadd.s` of the two `z`, `vpfxs [1/2]`), both ends scaled to it, `d = normalize(B.xy - A.xy)` with `(0, 1)` at zero length, `n = (d.y, -d.x) * size`
 (`+0x70`) and `a = d * size * aspect` (`res+0x4c8`), the same near test as class 6 (both `z <= -1.0`). It writes **ten vertices of `0x20` bytes a
 particle** (`0x140`, the buffer is `n * 0x140`): `A - a - n` twice (a degenerate join), `A - a + n`, `A - n`, `A + n`, `B - n`, `B + n`, `B + a - n`,
 `B + a + n` twice, so a head cap `a` long beyond one end, the body, and a tail cap beyond the other, and submits `GU_TRIANGLE_STRIP`, vertex type
 `0x1fe`, **`10n - 2`** vertices (the decompile's `FUN_088ee51c(4, 0x1fe, (iVar28 / 0x140) * 10 - 2, 0, ...)`; the disassembly of this routine's tail was
-not read). Pulse draws the same eight positions as one 8-vertex strip per particle through
-`Gu_DrawArray`; the atlas rows come from the cell record (`+0x10..+0x24`) where Pulse's constants are `0`, `0.5`, `0.5`, `1`, the same on a one-cell
-sprite (not checked on a flipbook). `oag_fx::psys::StreakDraw::Capped` is that law.
+not read). Pulse's `FUN_08918160` writes the same ten-vertex, `10n - 2` strip through
+`Gu_DrawArray`; the atlas rows come from the cell record (`+0x10..+0x24`) where Pulse's template routine (`0x08916d00`) has the constants `0`, `0.5`, `0.5`, `1`, the same on a one-cell
+sprite (not checked on a flipbook). `oag_fx::psys::StreakDraw::Capped { aspect }` is that law.
 
 Class 6 (`FUN_088746c8`), read here in full again: `n = bytes / 0xc0`, `a2 = 6n - 2` (`addiu a2, a2, -2` at `0x08874b90`), vertex type `0x1fe`, strip.
 
