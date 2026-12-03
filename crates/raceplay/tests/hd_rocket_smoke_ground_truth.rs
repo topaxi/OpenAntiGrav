@@ -130,8 +130,8 @@ impl ColourCensus {
     /// **The ribbon is drawn in the circuit's scene light, not white**
     /// (`RibbonEffects_SampleLighting`, `docs/ghidra/functions/ps3-hdfury-eu/env-probes.md`,
     /// "The scene light"): a vertex's colour, less the draw's ambient, is the light at where it
-    /// lies. The node sits within the jitter of the rocket that was sampled, so only a section
-    /// boundary between the two can differ. A ribbon pushed with `UNLIT_RGB` fails.
+    /// lies. A vertex is off the sampled rocket by the node's jitter and the fin's half width,
+    /// so a few can fall across a section boundary. A ribbon pushed with `UNLIT_RGB` fails.
     fn assert_in_the_scene_light(&self) {
         let Self {
             drawn,
