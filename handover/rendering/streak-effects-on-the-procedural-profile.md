@@ -78,6 +78,14 @@ is in `pob.md`, "Ranked by exposure"):
    a second free flight. Kind: read, then capture. 1 to 2 hours.
 9. The Detonator blasts: find why `hd-detonator-talons-cannon-volley`'s original holds no `Trail_Ribbon` where ours does
    (the dead mine variant, or the blast's age), then re-score. Kind: capture. 1 hour.
+10. 2048's streak count: on the collision spark pair filmed on Vita3K, ours draws 2 to 3 streaks where the original
+   draws about 12. Unread whether the emit rate, the lifetime or the pool hands out fewer; film the same contact with
+   `Psys` instance state read, then compare. Kind: capture, then wire. Half a day with item 11.
+11. `--pose-spark` panics on 2048: the hit-spark anchor table is empty there, so posing a spark indexes nothing. Make
+   the flag skip or refuse a title with no anchors, then fill 2048's anchors from its ship files. Kind: wire. 1 hour.
+12. The triggers (row 9): HD 29 (opus, half day+), 2048 32 and Omega 66 read together (opus, a day), Pure 4 (sonnet,
+   2 to 3 hours), then one wire lane per title. Omega's 28 and 2048's 11 triggered but white effects are rows 8's
+   continuation: a file comparison plus each executable, half a day each.
 
 The stretch law (particles elongating with age and speed) is a separate lane (`spark-trail`); this thread
 changes no draw code.
