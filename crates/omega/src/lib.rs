@@ -558,12 +558,29 @@ const EFFECTS: oag_title::Effects = {
                 Origin::InheritedFrom("Wipeout HD"),
             ),
         );
-    // Their class-6 streaks draw as HD's view-space bar, as HD's list does.
+    // Their class-6 streaks draw as HD's view-space bar, as HD's list does: this title's CPU
+    // pusher builds render mode 5 as HD's job does
+    // (`docs/ghidra/functions/ps4-omega-eu/trail-hits.md`), and the effects below are HD's,
+    // compared emitter by emitter (`docs/formats/pob.md`, "The 2048 and Omega check").
     effects.far_bars = &[
         engine_effects::TRAIL_HITSHIP_EFFECT,
         engine_effects::TRAIL_HITSHIP_RED_EFFECT,
         engine_effects::DETONATOR_CANNON_SPARKS_EFFECT,
         engine_effects::DETONATOR_EMP_EFFECT,
+        engine_effects::COLLISION_SPARK_EFFECT,
+        engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
+        engine_effects::ABSORB_EFFECT,
+        engine_effects::PLASMA_FLARE_EFFECT,
+        engine_effects::PLASMA_LIGHTNING_EXPAND_EFFECT,
+        engine_effects::PLASMA_LIGHTNING_COLLAPSE_EFFECT,
+        engine_effects::ROCKET_FLARE_EFFECT,
+        engine_effects::TRACK_BLAST_EFFECT,
+    ];
+    // The collision sparks' class-7 `bits`: the same pusher's mode 6, three quads on the mean
+    // depth with a cap of `size * aspect` (same page).
+    effects.capped_bars = &[
+        engine_effects::COLLISION_SPARK_EFFECT,
+        engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
     ];
     // The EMP's wave spreads by the extent law over the road: this title's sweep feeds the
     // edges' distance over `100` into the instance, as HD's does. Its `SPARKS` author no speed
