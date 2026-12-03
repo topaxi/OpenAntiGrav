@@ -118,8 +118,10 @@ const LIVE_SMOKE: [([f32; 3], [u8; 3]); 5] = [
     ([559.5, -18.9, 20.3], [22, 48, 66]),
 ];
 
-/// The live vertex sits one below the light on every channel: the vertex write's own step, which
-/// every HD particle shows (no table's `255` reaches a vertex above `254`), not the sample's.
+/// The live vertex sits one below the light on every channel. No table-walked HD particle vertex
+/// reaches above `254` where its table authors `255` either, consistent with a step in the vertex
+/// write rather than the sample; its cause is unread
+/// (`docs/ghidra/functions/ps3-hdfury-eu/env-probes.md`, "The scene light").
 const VERTEX_STEP: u8 = 1;
 
 #[test]
