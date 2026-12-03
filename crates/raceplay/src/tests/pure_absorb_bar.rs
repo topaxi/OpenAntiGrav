@@ -11,7 +11,7 @@ use oag_fx::psys::streak::{Kept, KeptBar, StreakDraw};
 use oag_fx::psys::{System, TICK_HZ};
 use oag_title::Title;
 use oag_title::engine_effects::{
-    ABSORB_EFFECT, COLLISION_SPARK_EFFECT, NO_DAMAGE_COLLISION_SPARK_EFFECT,
+    ABSORB_EFFECT, COLLISION_SPARK_EFFECT, NO_DAMAGE_COLLISION_SPARK_EFFECT, PLASMA_FLARE_EFFECT,
 };
 
 use crate::assets::{listed_particle_effect, particle_effect};
@@ -34,7 +34,8 @@ fn only_pure_lists_effects_for_the_pool_and_capped_bars() {
         [
             ABSORB_EFFECT,
             COLLISION_SPARK_EFFECT,
-            NO_DAMAGE_COLLISION_SPARK_EFFECT
+            NO_DAMAGE_COLLISION_SPARK_EFFECT,
+            PLASMA_FLARE_EFFECT
         ]
     );
     assert_eq!(
@@ -212,5 +213,28 @@ fn pure_loads_its_collision_spark_streaks_as_the_pool_and_capped_bars() {
             .emitters
             .iter()
             .all(|e| e.streak != StreakDraw::Capped)
+    );
+}
+
+/// `WO_PLASMA_HEAD.POB` authors one class-6 emitter (the head's arcs): Pure's table loads it as the pool
+/// bar; the plain load keeps it procedural.
+#[test]
+#[ignore = "needs data/images/pure-psp-usa.chd"]
+fn pure_loads_its_plasma_head_arcs_as_the_pool_bar() {
+    let Some(table) = pure_effect(oag_pure::TITLE, PLASMA_FLARE_EFFECT, Load::Table) else {
+        return;
+    };
+    let bars = table
+        .emitters
+        .iter()
+        .filter(|e| matches!(e.streak, StreakDraw::Bar { .. }))
+        .count();
+    assert_eq!(bars, 1);
+    let plain = pure_effect(oag_pure::TITLE, PLASMA_FLARE_EFFECT, Load::Plain).expect("same image");
+    assert!(
+        plain
+            .emitters
+            .iter()
+            .all(|e| e.streak == StreakDraw::Procedural)
     );
 }
