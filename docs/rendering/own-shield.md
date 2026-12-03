@@ -20,6 +20,8 @@ HD's own shell is the visual reference only (`weapon-absorb-pairs.md`, `shield.m
   after the hull and depth-tested against it. The disc's own shell (`shipshield.vex`, or `Data\Weapons\shield.vex` on
   Pure) is not loaded for the slot. The cockpit sphere (`vr_shield_cockpit.vex`) keeps the disc's geometry and takes
   the same shader, at its authored size.
+  The grid's shells are built after its hulls, on a thread each (`own_shield::raise`; one after another in the
+  browser; [load time](../architecture/load-time.md), "Fifteenth round"), and are byte-identical to building each alone.
 - **Shader** (`crates/mesh/shaders/own_shield.wesl`): selected by the `own_shield_shading` pipeline override, which
   `oag_mesh::mesh::Model::own_shield` sets; fragment stage only, the vertex stage is untouched. Four terms: facets
   (the flat normal of the triangle under the fragment, from screen-space derivatives), a hexagon lattice in the craft's
@@ -74,7 +76,7 @@ file with `[graphics] own_shield = true` for "on".
   No original has this shield, so there is no reference frame; judged by eye against the HD look named below. No
   comparison pair turns `graphics.own_shield` on.
 - **A hit**: `--force-hit 400:0` on a raised shield flashes the shell amber with the swell, and it settles back to blue. A running Shield swallows the hit, so no hit burst or view wash is thrown, with the setting on or off.
-- Tests: `own_shield::offset_surface::tests` (the surface is closed, the asked distance off every triangle, outside
+- Tests: `crates/livery/tests/own_shield_ground_truth.rs` (every slot of a grid wears the shell its own hull gives alone, repeated and fallback slots included), `own_shield::offset_surface::tests` (the surface is closed, the asked distance off every triangle, outside
   only), `crates/mesh/tests/own_shield_lit_path.rs` (the flag reaches the pipeline, reads no texture and takes its eye from the
   block), `tests::scene_blocks::our_own_shield_reads_each_views_eye` in `oag-raceplay` (each view of a split leaves its
   own eye in the shell's block),
