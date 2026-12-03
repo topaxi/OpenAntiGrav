@@ -1497,6 +1497,36 @@ contrails, which now draw before the particles by HD's order. Their own order is
 of either, and Omega's ribbon render against its particle flush is a static read in its `eboot.bin`
 still to do.
 
+### The ribbon's colour is the scene light
+
+2026-12-03, `rocket-smoke-light`. The Rocket ribbon's vertex colour is `RibbonEffects_SampleLighting`
+at the rocket (`env-probes.md`, "The scene light", confidence 88), where ours drew white
+(`UNLIT_RGB`). Wired: `oag_raceplay::rocket_smoke` samples `SceneLights::at` at the rocket each push
+and the draw multiplies the colour by its 0.8 ambient; white stays only on a race with no `.probes`.
+Reverting it turns `tests::rocket_smoke_light::the_rocket_ribbon_is_drawn_in_the_scene_light_at_the_rocket`
+red. Disc ground truth: `hd_rocket_smoke_ground_truth::the_ribbon_is_drawn_in_the_circuits_scene_light`
+(on the title's default circuit, 43,560 of 44,280 ribbon vertices equal the light at their own position, 0 white;
+the rest sit within the 0.18 jitter of a section boundary).
+
+The far pairs re-rendered with the launch pose and inputs above (`--pose-hold-launch`, `701 none / 1
+square / 408 none`), same tree with only the push colour put back, `overlap.mean_grey`:
+
+| Pair | Before (white) | After (scene light) | Two waves, no launch (unchanged) |
+| --- | --- | --- | --- |
+| far 0.1 s | 9.209 | 9.209 | 9.213 |
+| far 0.233 s | 35.68 (rmse 0.218) | **34.84** (rmse 0.213) | 34.74 |
+
+At 0.1 s the wash covers the ribbons (229 pixels change). At 0.233 s the stream box (x 1100-1380,
+y 580-950 of 1920x1080, the bands right of the craft) has mean RGB: original `(113.8, 128.3, 134.9)`,
+ours before `(135.0, 145.0, 148.7)`, after `(102.2, 116.6, 120.0)`. The streams are bluer and darker
+as the original's, and now 11.6, 11.7 and 14.9 under it where white was 21.2, 16.7 and 13.8 over.
+The remaining gap is the unread fan width, not the colour. The recorded pairs (two waves, no launch)
+still score 9.21 and 34.74 on this tree, against the 9.11 and 34.81 recorded before
+`particle-lighting`'s lit particles moved the cloud; the ribbon change moves them by under 0.001.
+The five live `L` samples ("Live samples of `L`") are at sections 44 to 47 (x 536 to 563), where
+ours' ribbons from the launch pose (x 344 to 395) do not reach, so the stream is not checkable
+against them: the law is pinned on those five by `probes_ground_truth.rs`.
+
 ## Per effect: what fills the heavy frames
 
 2026-11-26, `blast-fill-split`, RX 7800 XT, RADV, 3840x2160. **The heavy frames of the
