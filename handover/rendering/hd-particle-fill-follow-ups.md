@@ -55,6 +55,8 @@ blast the struck craft's velocity, on HD, 2048 and Omega
     (`0x002a4280`) looks the Rocket's position up in a spatial tree (`0x003c2598`/`0x003c2488` over
     `0x006d00b0`, data at `*0x00d43cc4`) and packs an RGB; which file fills it and its layout are
     unread. Ours draws white, the original's streams are grey;
+    a second consumer and five live values of `L` (dark blue, `(22..50, 44..74, 59..100)` on Talon's
+    Junction) are in `ship-destroy.md`, "Live samples of `L`": the damage smoke is drawn white by ours and dark by the original;
   - the fan at the eye is wider than `spread` 0.05 gives: ours are three narrow strips right of
     centre, the original's four wide bands span the frame's bottom. Unread;
   - `trail` still reads as smooth white lobes (not looked at);

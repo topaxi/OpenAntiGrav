@@ -116,12 +116,12 @@ def run(session, gdb, mem, args, out):
         slot = place.u32(read(ship + film.AUTOPILOT_SLOT, 4))
         gdb.write(slot + rocket.SLOT_STATE, struct.pack(">ii", args.state, args.state))
         session.pad.set("cross", True)
-    rival_body = None
+    rival_body = rival_ship = None
     if args.back > 0:
         for _ in range(600):
             best = film.nearest_ahead(gdb, ship, place.read_pose(gdb, body))
             if best:
-                rival_body = best[2]
+                rival_ship, rival_body = best[1], best[2]
                 break
             gdb.resume()
             time.sleep(0.5)
@@ -169,6 +169,11 @@ def run(session, gdb, mem, args, out):
         manager = place.u32(read(place.u32(read(RACE_MANAGER, 4)), 4))
         gdb.write(manager + EMP_CHARGE, struct.pack(">I", args.emp_charge))
         gdb.write(ship + EMP_GAUGE, struct.pack(">f", 1.0))
+    if args.rival_shield is not None:
+        if rival_ship is None:
+            sys.exit("--rival-shield needs --back (the rival is the craft the player is held behind)")
+        gdb.write(film.AI_FLOOR, struct.pack(">f", 0.0))
+        gdb.write(rival_ship + film.SHIELD, struct.pack(">f", args.rival_shield))
     session.pad.set(args.button, True)
     pressed = mem.f32(ship + film.LAP_CLOCK)
     frames = 0
@@ -197,6 +202,9 @@ def main():
     ap.add_argument("--window", required=True, action="append",
                     help="FROM,TO seconds since the press, sampled every game frame; repeatable")
     ap.add_argument("--back", type=float, default=0.0, help="hold the player this far behind a rival; 0 flies free")
+    ap.add_argument("--rival-shield", type=float,
+                    help="with --back: write the rival's shield pool at the press and the AI shield floor to 0 "
+                         "(`rpcs3-hd-missile-film.py --ai-floor`), so a Missile leaves it MODERATE (60) or CRITICAL (50)")
     ap.add_argument("--press-frames", type=int, default=4, help="game frames TRIANGLE stays down")
     ap.add_argument("--settle", type=int, default=20)
     ap.add_argument("--flush", type=float, default=0.2)
