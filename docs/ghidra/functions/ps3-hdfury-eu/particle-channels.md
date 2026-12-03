@@ -186,9 +186,9 @@ life at the centre and either end of its spread: the two `FIRESPIKES` and the Mi
 
 | Title | Outcome |
 | --- | --- |
-| Pulse PSP | **Checked, applies, not wired.** `ParticleSystem_UpdateParticles` (`0x088f635c`) advances one segment with one test (`if (next < age)`, `+0x34` from `res + 0x9f0`, rates from `res + 0xa70`) and the drawn size reads the held channel. Pulse's look needs a PPSSPP software-renderer pair before it moves |
-| Pulse PS2 | Inherits Pulse PSP's outcome |
-| Pure PSP | **Not read.** No instruction of its `BOOT.BIN` names `+0xa70` directly; next, find Pure's particle update by its `255.999` colour index constant and read its segment test |
+| Pulse PSP | **Ported.** `ParticleSystem_UpdateParticles` (`0x088f635c`) takes the same one-segment step, read live on PPSSPP ([particle-channels.md](../psp-pulse-usa/particle-channels.md), 95); `Effects::stepped_size` is set |
+| Pulse PS2 | Inherits Pulse PSP's outcome (not measured on the PS2) |
+| Pure PSP | **Checked, applies, not wired.** The update at `0x0893e2f4` has the same single test and advance ([particle-channels.md](../psp-pulse-usa/particle-channels.md), "The other titles"); no pair |
 | 2048 | **Checked, differs.** `Psys_UpdateParticle` (`0x812ab114`) walks the keys to the bracketing pair each update and interpolates at the age: ours' existing law |
 | Omega | **Ported.** `Psys_BakeChannels` (`0x016d6f40`) bakes the same merged timeline and `Psys_UpdateParticles` (`0x016ddf70`) takes the same one-segment step ([particle-channels.md](../ps4-omega-eu/particle-channels.md), 88); `Effects::stepped_size` is set, for both effect directories. No live capture |
 

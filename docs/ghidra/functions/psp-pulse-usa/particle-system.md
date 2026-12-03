@@ -188,7 +188,8 @@ Confidence **85**. Runs once per new particle:
 
 ## `ParticleSystem_UpdateParticles` (`0x088f635c`)
 
-Confidence **85**. Per live particle, per tick:
+Confidence **95**. The size channel's step is read live and walked instruction by instruction on
+[particle-channels.md](particle-channels.md). Per live particle, per tick:
 
 - **Gravity**: `velocity.y += instance+0x6c * dt` **only under resource
   flag `0x200`** - which every emitter of the collision-spark file leaves
@@ -1041,7 +1042,7 @@ stepping 1/30 a tick.
 | `0x088ef3a4` | `ScreenFlash_Update` | 88 |
 | `0x088efb1c` | `ScreenFlash_Draw` | 88 |
 | `0x088effb8` | `ScreenFlash_DistanceFalloff` | 88 |
-| `0x088f9024` | `ParticleSystem_BakeChannels` | 82 |
+| `0x088f9024` | `ParticleSystem_BakeChannels` | 92 |
 | `0x088f8ec0` | `ParticleSystem_EvalChannel` | 85 |
 | `0x088f3b68` | `ParticleSystem_PrepareResource_q` | 65 |
 
@@ -1049,10 +1050,11 @@ stepping 1/30 a tick.
 read and the kind-0 prediction matches the capture frame by frame.
 `ScreenFlash_Construct` and `_Destroy` stay at 80 because they are named from
 the vtable they install and the global they set and clear, not from a
-behaviour checked against anything. `ParticleSystem_BakeChannels` is 82: the
-merge, the evaluation and the rate division are read, and the baked values
-match the live read of `+0x9f0`/`+0xc70` in "The three live captures", but
-the segment walk was not stepped. `ParticleSystem_PrepareResource_q` bakes the
+behaviour checked against anything. `ParticleSystem_BakeChannels` is 92: the
+merge, the evaluation and the rate division are read, the baked values
+match the live read of `+0x9f0`/`+0xc70` in "The three live captures", and
+the segment walk is stepped live
+([particle-channels.md](particle-channels.md)). `ParticleSystem_PrepareResource_q` bakes the
 channels, prepares the textures, registers the atlas grid in a global list
 and recurses into the child, death and sibling records; the list's reader is
 not traced, hence the `_q`.

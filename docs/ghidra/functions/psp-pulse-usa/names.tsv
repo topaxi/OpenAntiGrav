@@ -316,7 +316,7 @@
 0x088fc37c	function	ParticleSystem_ConeVelocity	80	particle-system.md
 0x088fc490	function	ParticleSystem_AimedVelocity	88	particle-system.md
 0x088f6e6c	function	ParticleSystem_InitParticle	85	particle-system.md
-0x088f635c	function	ParticleSystem_UpdateParticles	85	particle-system.md
+0x088f635c	function	ParticleSystem_UpdateParticles	95	particle-system.md
 0x088f4994	function	ParticleSystem_OnParticleDeath	75	particle-system.md
 0x088f4dcc	function	ParticleSystem_CacheModeFlags	80	particle-system.md
 0x088f8c3c	function	Psys_RandIntRange	90	particle-system.md
@@ -1129,7 +1129,7 @@
 0x088ef3a4	function	ScreenFlash_Update	88	particle-system.md
 0x088efb1c	function	ScreenFlash_Draw	88	particle-system.md
 0x088effb8	function	ScreenFlash_DistanceFalloff	88	particle-system.md
-0x088f9024	function	ParticleSystem_BakeChannels	82	particle-system.md
+0x088f9024	function	ParticleSystem_BakeChannels	92	particle-system.md
 0x088f8ec0	function	ParticleSystem_EvalChannel	85	particle-system.md
 0x088f3b68	function	ParticleSystem_PrepareResource	65	particle-system.md
 0x088920fc	function	Widget_CreateFromElement	72	race-box-screens.md
