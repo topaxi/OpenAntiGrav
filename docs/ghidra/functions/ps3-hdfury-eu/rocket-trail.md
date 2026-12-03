@@ -289,9 +289,9 @@ strips before its particles since then; the evidence and the pairs are in
 
 ## Open
 
-- The lighting volume behind `RibbonEffects_SampleLighting`: what file fills
-  `*0x00d43cc4`, and its tree and colour tables. Until it is read, the vertex
-  colour's RGB has no measured source.
+- ~~The lighting volume behind `RibbonEffects_SampleLighting`~~: read 2026-12-03, the
+  circuit's `.probes` tail ([env-probes.md](env-probes.md), "The scene light", 88). The
+  ribbon's push still takes `oag_fx::rocket_smoke::UNLIT_RGB`: wiring it is open.
 - `Libc_Rand`'s range, which decides whether the 0.18 jitter is symmetric.
 - What offset from the rocket's own origin the pushed matrix carries
   (`0x00124880..0x00124888` adds a scaled vector to the position).

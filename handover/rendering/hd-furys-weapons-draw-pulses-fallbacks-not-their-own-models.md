@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [hd]
-updated: 2026-11-15
+updated: 2026-12-03
 summary: "Missile and Plasma paired and wired; open: Plasma core/glow/flash/haze/lights, streak strip too wide late, bloom boost, Bomb/Mine/Leach pairs"
 difficulty: medium (30)
 ---
@@ -334,7 +334,8 @@ Law (life 1.85 s, half-width 0.4 to 2.0, alpha from `smoke_trails_opacity_ramp.t
 
 Open:
 - **Vertex RGB is white, chosen**: the original samples a lighting volume (`0x002a4280` ->
-  `0x003c2598`/`0x003c2488`, data at `*0x00d43cc4`), unread. Live it ran `0xbaffff` to `0x2b5d7b`
+  `0x003c2598`/`0x003c2488`, data at `*0x00d43cc4`), read 2026-12-03 (the circuit's `.probes`,
+  `env-probes.md`, "The scene light"), not yet wired into the ribbon. Live it ran `0xbaffff` to `0x2b5d7b`
   on the dumped circuit, so ours is the bright end. Matched pair (team and grid view differ from
   the film): `pair_trail.png`; ours reads greyer than the film.
 - **Engine trail facing may be two-sided too**: `hd_enginetrail_bluered.rcsmaterial`'s facing `MIN`

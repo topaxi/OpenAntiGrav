@@ -15,7 +15,7 @@ that `.probes` is a PVS structure and that the hull's environment maps are rende
 runtime. They are disc data: the original blends a few of these probes by the craft's
 position and writes the result, on an SPU, into the two textures the hull samples.
 
-## Layout (confidence 85 for the header, position table and image sets; 85 for the block format; the 24 + 4 + 3 byte tail is unread, no score)
+## Layout (confidence 85 for the header, position table and image sets; 85 for the block format; 88 for the gain and colour arrays; the 24-byte array is unread, no score)
 
 One file per circuit direction, 28 on the disc, big-endian:
 
@@ -25,7 +25,9 @@ u32  16               stride of the position table
 f32  position[count][4]            x y z z   (the fourth repeats z)
 u8   irradiance[count][1536]       64x32, 12 bytes per 4x4 block
 u8   reflection[count][6144]       128x64, same block format
-u8   tail[count * 31]              24 + 4 + 3 bytes per probe, read by the loader, meaning unread
+u8   unread[count][24]             read by the loader, meaning unread
+f32  gain[count]                   the scene light's gain, 0..1
+u8   colour[count][3]              the scene light's colour, R G B; both probes of a pair carry the same
 ```
 
 The length closes exactly on Talon's Junction; longer circuits carry more after the tail
@@ -38,8 +40,18 @@ Blocks run row-major across the image. The `/7` is measured: `/8` leaves a resid
 1.8 RMS against 0.4.
 
 The probes come in left/right pairs (entries `2k`, `2k + 1`, about 20 units apart across the
-track) and a section every 12-23 units along it. The first `3 * count` bytes of the
-24 + 4 + 3 tail look like one average `RGB` per probe; none of it is read here.
+track) and a section every 12-23 units along it. An earlier reading put the colour in the first
+`3 * count` bytes of the tail; the loader stores it last (`obj+0x18`).
+
+## The scene light (2026-12-03, confidence 88)
+
+The gain and colour arrays are the lighting volume HD's lit particles (`colour_mode` 3) and the
+rocket's ribbon take their colour from: `RibbonEffects_SampleLighting` finds the section whose
+pair midpoint is nearest in three dimensions, with no radius, and returns its left probe's record
+as `trunc(clamp(rgb / 255 * 0.95 * (1 + gain), 0, 1) * 255)`. On Talon's Junction it reproduces
+the five live colours of the damage smoke to within the vertex write's one-step offset. Reader
+`oag_vex::probes::Probes::scene_lights`; the executable side, the live table and the wiring:
+[env-probes.md](../ghidra/functions/ps3-hdfury-eu/env-probes.md), "The scene light".
 
 ## What the original does with it (confidence 85 that the maps are this blend; the weights are fitted, not read)
 
