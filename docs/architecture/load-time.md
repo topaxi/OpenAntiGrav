@@ -2538,8 +2538,9 @@ which keeps its own, an empty object changes nothing (below).
 | HD Fury, `VmHWM`, MiB | 2,946 [2,894..2,973] | 3,028 [3,000..3,104] | 2,941 [2,937..2,958] |
 
 HD's first launch peaks about 80 MiB higher, the one cost measured; the ranges do not overlap. The
-file is 1.25 MB (Pulse), 1.9 to 2.0 MB (HD), read in 0.1 to 10 ms before the first frame and written
-in 7 to 48 ms on the race-build thread. Mali's data is not byte-stable, so a race build rewrites the
+file is 1.25 MB (Pulse), 1.9 to 2.0 MB (HD), one per adapter, so it gathers every title and circuit
+raced (2.8 MB after both; a file past 64 MiB is discarded); it is read in 0.1 to 10 ms before the
+first frame and written in 7 to 48 ms on the race-build thread. Mali's data is not byte-stable, so a race build rewrites the
 file even when nothing was compiled. One of the three HD second launches still compiled for 490 ms and
 grew the file from 1.95 to 2.04 MB; which pipelines those were is not established.
 
@@ -2550,7 +2551,13 @@ Pulse PS2 and HD: off, first and second are byte-identical files, and their deco
 build before this change (`identify -format '%#'`; the PNG's text names the commit, so those files
 differ).
 
-FRAMETIME
+**Same frame time.** Phone, the autopilot race of "The S21" above, off and on twice each (order
+mirrored), each from AP 33.0, median frame time: Pulse PSP off 11.71 and 11.90 ms, on 11.97 and
+11.73 ms (GPU 6.2 to 6.3 ms in all four); HD Fury off 73.0 and 72.9 ms, on 70.7 and 71.5 ms (GPU 53
+to 55 ms). Workstation, `bench-render.py run pulse hd`, three runs each, interleaved, load 9 to 60:
+`gpu_us` p50 Pulse 186 and 186, HD 693 and 688; `frame_us` p50 ranges overlap (Pulse off 974 to
+1,276, on 931 to 1,349; HD off 1,608 to 2,214, on 1,584 to 2,460); the final state hash is the same
+in all twelve runs.
 
 **Workstation (RADV, `--drive` menu route, load 12 to 49).** RADV's own disk cache already serves a
 second launch: with it warm, no arm differs (Pulse 0.47 to 0.66 s, HD 1.4 to 2.4 s, medians of three,
