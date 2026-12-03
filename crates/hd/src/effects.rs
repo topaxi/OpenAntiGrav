@@ -195,8 +195,11 @@ const TURBULENCE: &[&str] = &[engine_effects::DETONATOR_EMP_EFFECT];
 /// streaks stay procedural. And the collision spark, whose class-6 `WO_SHIP_COLL_SPARK` and
 /// `_TRAIL` the original draws as one sprite quad each, long and orange
 /// (`docs/ghidra/functions/ps3-hdfury-eu/ship-collision-fx.md`, "The spark's look against ours").
+/// And the no-damage floor spark, whose class-6 root the original draws as one orange sprite quad
+/// per particle (same page, "The no-damage spark against the original").
 const FAR_BARS: &[&str] = &[
     engine_effects::COLLISION_SPARK_EFFECT,
+    engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
     engine_effects::DETONATOR_CANNON_SPARKS_EFFECT,
     engine_effects::TRAIL_HITSHIP_EFFECT,
     engine_effects::TRAIL_HITSHIP_RED_EFFECT,
@@ -217,8 +220,12 @@ const FAR_BARS: &[&str] = &[
 /// the original builds as twelve vertices, a head cap, a body and a tail cap (`PartRender_ModeGeometry`
 /// row 6, `docs/ghidra/functions/ps3-hdfury-eu/engine-trail.md`, "Class 6 is render mode 5"; the
 /// ring of a wall scrape holds three quads per `bits` particle, `v` `1` to `0.5`, `0.5`, `0.5` to
-/// `0`).
-const CAPPED_BARS: &[&str] = &[engine_effects::COLLISION_SPARK_EFFECT];
+/// `0`). And the no-damage floor spark's `bits`, the same three quads per particle (same page,
+/// "The no-damage spark against the original").
+const CAPPED_BARS: &[&str] = &[
+    engine_effects::COLLISION_SPARK_EFFECT,
+    engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
+];
 
 /// The effects whose sprite templates play: the Plasma head's ring and glow and the
 /// wind-up's glow. The release's `FLASH` and the blast's `START_FLASH` stay muted: with
@@ -246,8 +253,8 @@ const TEMPLATES: &[&str] = &[
 ///
 /// **Not listed: the effects whose every emitter is a streak that [`FAR_BARS`] does not
 /// name.** A procedural strip samples nothing, so listing one changes no pixel:
-/// `WO_REPULSER`, the three LeachBeam effects and its hit spark, the weapon spark, the
-/// no-damage collision spark and `WO_BLUE_WELDER`. The streak
+/// `WO_REPULSER`, the three LeachBeam effects and its hit spark, the weapon spark and
+/// `WO_BLUE_WELDER`. The streak
 /// emitters of a listed effect stay procedural for the same reason.
 ///
 /// Paired against the original: the Detonator cannon's wall spark
@@ -295,6 +302,7 @@ const SPRITES: &[&str] = &[
     engine_effects::REPULSER_BLAST_EFFECT,
     engine_effects::ABSORB_EFFECT,
     engine_effects::COLLISION_SPARK_EFFECT,
+    engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
     engine_effects::DEATH_PLUME_EFFECT,
     engine_effects::DEBRIS_FIRE_EFFECT,
     engine_effects::DAMAGE_MILD_EFFECT,
