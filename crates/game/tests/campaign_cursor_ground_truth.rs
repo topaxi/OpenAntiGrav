@@ -14,6 +14,8 @@ use std::path::Path;
 
 use serde_json::Value;
 
+mod pure_chain;
+
 /// A profile directory; the game's config, data and state live under it.
 struct Profile(oag_testdata::scratch::TempDir);
 
@@ -50,6 +52,18 @@ impl Profile {
 
     /// [`Self::drive_on`] with `mods` as the whole mod search path.
     fn drive_with_mods(&self, image: &Path, script: &str, log: &str, mods: &Path) -> Vec<Value> {
+        self.drive_with_args(image, script, log, mods, &[])
+    }
+
+    /// [`Self::drive_with_mods`] with `args` added to the command line.
+    fn drive_with_args(
+        &self,
+        image: &Path,
+        script: &str,
+        log: &str,
+        mods: &Path,
+        args: &[&str],
+    ) -> Vec<Value> {
         let log = self.0.join(log);
         let output = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
             .arg(image)
@@ -61,6 +75,7 @@ impl Profile {
                 "--drive",
                 script,
             ])
+            .args(args)
             .arg("--state-log")
             .arg(&log)
             .env("XDG_CONFIG_HOME", self.0.join("config"))
@@ -269,54 +284,6 @@ fn the_cell_raced_is_the_one_the_campaign_reopens_on() {
         "b.jsonl",
     );
     assert_eq!(last_campaign(&states), ("cell".into(), back));
-}
-
-/// The Single Player chain's screen id and the name under the cursor in the last state it
-/// reported.
-fn last_chain(states: &[Value]) -> (String, String) {
-    let screen = states
-        .iter()
-        .rev()
-        .find_map(|state| state.get("screen").filter(|s| s["kind"] == "pure-chain"))
-        .expect("the chain was open");
-    (
-        screen["id"].as_str().unwrap_or_default().to_string(),
-        screen["focus"]["id"]
-            .as_str()
-            .unwrap_or_default()
-            .to_string(),
-    )
-}
-
-/// Pure's SINGLE PLAYER chain reopens on the event last started, after a relaunch.
-#[test]
-#[ignore = "needs data/images/pure-psp-eu.chd"]
-fn pure_single_player_reopens_on_the_event_last_started() {
-    let Some(image) = oag_testdata::image("pure-psp-eu.chd") else {
-        return;
-    };
-    let profile = Profile::fresh("pure");
-    let open = "boot; until stage=menu within 3000; select campaign; press cross; \
-                until screen=pure-chain";
-    // SINGLE RACE, class, league CLASSIC, the second track, then the ship screen starts it.
-    let states = profile.drive_on(
-        &image,
-        &format!(
-            "{open}; press cross; until screen.id=class; press cross; until screen.id=league; \
-             press down; press down; press cross; until screen.id=track; press down; ticks 3; \
-             press cross; until screen=picker; ticks 5"
-        ),
-        "a.jsonl",
-    );
-    let (level, raced) = last_chain(&states);
-    assert_eq!(level, "track");
-    assert_ne!(raced, "KARBONIS", "the cursor was off the first track");
-    let states = profile.drive_on(&image, &format!("{open}; ticks 10"), "b.jsonl");
-    assert_eq!(
-        last_chain(&states),
-        ("track".into(), raced),
-        "the chain reopens on the track raced after a relaunch"
-    );
 }
 
 /// 2048's campaign map opens with the cursor on the event last started, after a relaunch.
