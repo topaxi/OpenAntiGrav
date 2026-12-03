@@ -2,7 +2,7 @@
 status: measure
 titles: [hd, 2048, omega, pure]
 updated: 2026-12-03
-summary: "51 HD, 47 2048, 107 Omega, 8 Pure effects streak on the white profile; HD floor spark, absorb, LeachBeam hit done; the rest need captures."
+summary: "51 HD, 43 2048, 94 Omega, 8 Pure effects streak on the white profile; HD wirings carried to 2048/Omega; the rest need captures."
 categories: [rendering]
 size: L (60)
 difficulty: medium (55)
@@ -20,7 +20,7 @@ runs on both).
 
 ## Open
 
-Counts: HD 51 effects (22 wired), 2048 47 (15), Omega 107 (41), Pure 8 (4; the two collision sparks drew the bar on 2026-12-03). **Nothing here is
+Counts: HD 51 effects (22 wired), 2048 43 (11), Omega 94 (28), Pure 8 (4; the two collision sparks drew the bar on 2026-12-03). **Nothing here is
 `ready-to-wire`: wiring is per effect against a matched capture of the original** (the list fields' own
 rule), and no frame of these has been paired. Rows are ranked by how often the trigger fires in an
 ordinary race (contacts, then hit and pickup effects, then weapons, then wrecks; the basis per effect
@@ -34,7 +34,7 @@ is in `pob.md`, "Ranked by exposure"):
 | 5 | HD | weapons: Mine and Detonator blasts, Cannon, Missile, Quake, Shuriken, Repulser, LeachBeam (class 6, 1 to 3 each); `WO_ROCKET_EXPLO` and the Bomb smoke ring are **decided procedural** | measure | per weapon, the pairs `particle-fill.md` already holds |
 | 6 | HD | the wreck: `WO_SHIP_EXPLOSION` (c6 3), `WO_SHIP_DEATH_DAMAGE_PLUME` (c6 2), `WO_DEBRIS_FIRE` (c6 1, c7 1, `CAPPED_BARS`) | measure | the rival-wreck capture of `ship-destroy.md`, paired per effect |
 | 7 | Pure | 4 wired effects: the wreck sparks (c7 1), Quake (c6 2), Missile bounce and explosion (c7 1 each). **Done 2026-12-03**: the two collision sparks (damage c6 2 + c7 1, no-damage c6 2) and the Plasma head (c6 1), `pool_bars` and `capped_bars` | measure | the original's GE list holds each one's strips (`particle-bars.md`, "Live"); Plasma head: wired on the picture 2026-12-03 (the arc-length metric did not separate it); Quake: bar nearer on count, level on hue, ours too strong either way; Missile: ours' missile must reach a wall; wreck sparks: the rival's wreck is too small and far in ours' frame |
-| 8 | 2048, Omega | the collision spark pair, the weapon spark, the wreck explosion and plume, the weapons. HD's first 13 far-bar files ship in both (the floor spark too; the absorb streaks only in Omega's HD-layout set, the LeachBeam hit spark streaks only in Omega's HD-layout set); five are white on both because only HD lists them, four Plasma files hold no streak on 2048 | measure | **checked, applies, not wired**: an HD pairing carries by lineage; own frames need Vita3K (2048); shadPS4 race shots are untrusted (Omega) |
+| 8 | 2048, Omega | **Done 2026-12-03** (`streak-lineage`): HD's streak effects that either title ships with a trigger draw bars: 2048 the collision spark pair, the Plasma collapse and the Rocket flare; Omega those plus the absorb, Plasma head and expand and the Rocket track blast (`pob.md`, "The 2048 and Omega check"). Open: `WO_BOMB_RAYS` and the damage states have no trigger on either; 2048's draw is HD's law by lineage (its executable unread) and only the contact spark was framed; ours shows two or three streaks where the original's contact shows about a dozen; `--pose-spark` panics on 2048 (the hull has no hit-spark anchors) | measure | the contact spark's count: matched poses, or the spawn's `per_emission` and rate read in 2048's executable |
 | 9 | all | effects with no trigger (HD 29, 2048 32, Omega 66, Pure 4) | measure | none until a trigger is recovered: they draw nothing today |
 
 ## Next Steps
