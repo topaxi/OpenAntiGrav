@@ -453,7 +453,7 @@ impl Chain {
             module: &shader,
             entry_point: Some("cs_coefficients"),
             compilation_options: Default::default(),
-            cache: None,
+            cache: oag_gpu::driver_cache::handle(device).as_ref(),
         });
 
         let uniform = oag_gpu::init_buffer::init(

@@ -306,6 +306,9 @@ fn warm(staged: Staged) -> Built {
     }
     let warm_up = warm_start.elapsed();
     debug!("race scene warmed up in {warm_up:?}, off the frame thread");
+    // Here, with the race's pipelines made and off the frame thread. A phone's app is killed
+    // rather than closed, so the exit's save is not enough.
+    oag_gpu::driver_cache::save(&gpu.device);
     Built {
         stage,
         allocation,

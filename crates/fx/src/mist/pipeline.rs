@@ -150,7 +150,7 @@ impl Pipeline {
                 ..Default::default()
             },
             multiview_mask: None,
-            cache: None,
+            cache: oag_gpu::driver_cache::handle(device).as_ref(),
         });
         let bind_group = bind_texture(device, queue, &layout, texture);
         let vertices = device.create_buffer(&wgpu::BufferDescriptor {

@@ -697,6 +697,8 @@ pub fn capture(
         adapter,
         device,
         queue,
+        // Kept to the end of the capture, which is when it is saved.
+        pipeline_cache: _pipeline_cache,
     } = options.open_gpu()?;
     // Asked here because this path builds its own adapter; see `upscale::Temporal`.
     let temporal_supported = oag_post::fsr3::supported(&adapter);

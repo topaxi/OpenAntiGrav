@@ -399,7 +399,7 @@ impl FuryBackdrop {
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
-            cache: None,
+            cache: oag_gpu::driver_cache::handle(device).as_ref(),
         });
 
         let post_pipeline = |label: &str, (vertex, fragment): (&str, &str), format, blend| {
@@ -426,7 +426,7 @@ impl FuryBackdrop {
                 depth_stencil: None,
                 multisample: wgpu::MultisampleState::default(),
                 multiview_mask: None,
-                cache: None,
+                cache: oag_gpu::driver_cache::handle(device).as_ref(),
             })
         };
         let opaque = |label: &str, fragment: &str| {

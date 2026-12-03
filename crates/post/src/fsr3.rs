@@ -530,7 +530,7 @@ impl Fsr3 {
                 module: &module,
                 entry_point: Some(entry),
                 compilation_options: Default::default(),
-                cache: None,
+                cache: oag_gpu::driver_cache::handle(device).as_ref(),
             })
         };
 

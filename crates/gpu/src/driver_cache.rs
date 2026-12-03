@@ -90,7 +90,10 @@ pub fn install(
     directory: &Path,
 ) -> Option<Installed> {
     if !device.features().contains(wgpu::Features::PIPELINE_CACHE) {
-        log::debug!("pipeline cache: none on this device ({:?})", adapter.backend);
+        log::debug!(
+            "pipeline cache: none on this device ({:?})",
+            adapter.backend
+        );
         return None;
     }
     let name = wgpu::util::pipeline_cache_key(adapter)?;

@@ -87,6 +87,7 @@ pub mod official;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod online;
 pub mod online_screen;
+mod pipeline_cache;
 pub mod prefetch;
 pub mod preview;
 pub mod profile;
