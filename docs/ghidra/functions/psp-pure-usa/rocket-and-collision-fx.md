@@ -248,6 +248,18 @@ of second-binary corroboration the confidence rubric weighs above a second
 reading of the same file - short of a runtime trace, which neither binary has
 for this function, so it does not clear the rubric's 85+ band.
 
+### The severity scale is applied on the damaged branch only (2026-12-03, `pure-streaks`, confidence 88)
+
+Read again off the decompile of `0x0888e340` (`ShipCollisionFx_Trigger(float intensity, int instance, int kind, char damaged)`): the
+`param_1 * 2.0 + 0.4` severity (`local_44`) and its `ParticleSystem_SetScaleParams` call sit **after the `0x44415053` (`SPAD`) spawn alone**; the
+`0x444e5053` (`SPND`, no-damage) branch spawns, sets the cooldown stamps and returns without scaling, so the no-damage spark runs at the file's
+own scale (Pulse's trigger, `contact-response.md`, scales both, unchecked here). Live on PPSSPP: forcing `a2 = 0` at the first call of a wall
+scrape spawned the no-damage spark at a size ours reproduces at severity `1.0` and not at `1.66` (`particle-bars.md`, "The collision spark
+pair"). Ours' `HitSpark` and the floor-spark and craft-to-craft callers scale the no-damage spark too: open, in `hit_sparks.rs`. The effect spawn
+`FUN_08871e1c` (`a1` the effect name) **does stop** in a wall scrape on this build (it is the stop `scripts/psp-pure-contact-frames.py --spawn` uses,
+and the first stop was `WO_SHIP_COLL_SPARK_DAMAGE`), which `psp-pure-wreck-blast.py --mode spawns` once reported as never hit. A slow scrape's first
+trigger calls are swallowed by the gate (`instance + 0x144 <= now`), so the first call is not always the spawn.
+
 ## `ShipCollisionFx_Trigger` also fires the `.COLLISIONS` sound cue, same as Pulse
 
 Answers, for `oag_gameplay::cue::Cue::Collision`'s own doc comment (see
