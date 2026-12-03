@@ -283,7 +283,7 @@ impl Framebuffer {
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
-            cache: None,
+            cache: oag_gpu::driver_cache::handle(device).as_ref(),
         });
 
         // Neutral to begin with, and moved by `set_grade` from the first frame

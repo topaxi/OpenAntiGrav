@@ -187,7 +187,7 @@ impl ProbeBlend {
             module: &shader,
             entry_point: Some("blend"),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
-            cache: None,
+            cache: oag_gpu::driver_cache::handle(device).as_ref(),
         });
         Self {
             sources,

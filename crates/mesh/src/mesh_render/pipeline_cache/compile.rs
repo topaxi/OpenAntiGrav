@@ -58,7 +58,7 @@ impl Request<'_> {
                 depth_stencil: self.depth_stencil.clone(),
                 multisample: self.multisample,
                 multiview_mask: None,
-                cache: None,
+                cache: oag_gpu::driver_cache::handle(self.device).as_ref(),
             })
     }
 

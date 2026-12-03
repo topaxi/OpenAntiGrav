@@ -124,7 +124,7 @@ impl Formats {
             module: &module,
             entry_point: Some("main"),
             compilation_options: Default::default(),
-            cache: None,
+            cache: oag_gpu::driver_cache::handle(device).as_ref(),
         });
         let invalid = pollster::block_on(scope.pop());
         let failed = pollster::block_on(internal.pop());

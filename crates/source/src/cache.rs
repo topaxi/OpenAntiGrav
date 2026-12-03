@@ -46,6 +46,14 @@ pub fn default_texture_cache_dir() -> std::path::PathBuf {
     cache_dir_named("textures")
 }
 
+/// The default driver pipeline cache directory: `data/cache/pipelines` in a repository
+/// checkout, and `<cache dir>/oag/pipelines` anywhere else. One file per adapter
+/// (`oag_gpu::driver_cache`); deleting it only costs the next race its compiles.
+#[must_use]
+pub fn default_pipeline_cache_dir() -> std::path::PathBuf {
+    cache_dir_named("pipelines")
+}
+
 /// `data/cache/<what>` in a checkout, `<cache dir>/oag/<what>` anywhere else.
 ///
 /// A checkout is a folder with a `justfile` and a `data/` directory, or one

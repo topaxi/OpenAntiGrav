@@ -1267,7 +1267,7 @@ impl Pipeline {
                     ..Default::default()
                 },
                 multiview_mask: None,
-                cache: None,
+                cache: oag_gpu::driver_cache::handle(device).as_ref(),
             })
         };
         // **The flare writes colour only, and that is a deliberate limit on the
