@@ -201,7 +201,10 @@ const TURBULENCE: &[&str] = &[engine_effects::DETONATOR_EMP_EFFECT];
 /// (`docs/rendering/weapon-absorb-pairs.md`, "HD: the burst's streak is a sheet bar"). And the
 /// LeachBeam hit spark, whose `vandergraf_balls` the original draws as quads off its 8x4 sheet
 /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-triggers.md`, "The LeachBeam hit spark against
-/// the original").
+/// the original"). And three weapon effects whose class-6 emitters the original draws as
+/// stretched sprite quads: the Quake's wave, the Mine's blast and the Missile head's launch
+/// sparks (`docs/rendering/particle-fill.md`, "The weapon effects' streaks against the
+/// original").
 const FAR_BARS: &[&str] = &[
     engine_effects::COLLISION_SPARK_EFFECT,
     engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
@@ -221,6 +224,9 @@ const FAR_BARS: &[&str] = &[
     engine_effects::TRACK_BLAST_EFFECT,
     engine_effects::DAMAGE_MODERATE_EFFECT,
     engine_effects::DAMAGE_CRITICAL_EFFECT,
+    engine_effects::QUAKE_EFFECT,
+    engine_effects::MINE_EXPLO_EFFECT,
+    engine_effects::MISSILE_FLARE_EFFECT,
 ];
 
 /// The effects whose class-7 particles draw as the capped bar: the collision spark's `bits`, which
