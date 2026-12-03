@@ -1552,17 +1552,17 @@ and 4 at the end:
 | `Sheet::build_replaced`, inclusive | 227 M | 91 M |
 
 Spread of the five runs was 13 M and 9 M. A `rep movsb` copy retires as few instructions, so the
-count flatters a copy; 200 turns of a 1024x1024 picture in a standalone `rustc -C opt-level=3`
-program of the two bodies took 12.2 M cycles each by bytes and 0.45 M by rows (3.5 to 5.5 ms
-against 0.13 to 0.25 ms, load 47). The 1-tick screenshot and the 300 and 900 tick `--autopilot`
-ones (the last with `--give rocket`) have the same pixels and state hash on both builds; the PNG
-files differ only in the build commit their metadata names. No audio path or simulation crate
-changed.
+count flatters a copy; timed around its loop alone, a standalone `rustc -C opt-level=3` program
+of the two bodies turned a 1024x1024 picture in 3.5 to 5.5 ms by bytes and 0.13 to 0.25 ms by rows
+(200 turns a run, five runs each, load 47). The 1-tick screenshot and the 300 and 900 tick
+`--autopilot` ones (the last with `--give rocket`) have the same pixels and state hash on both
+builds, and the HD main menu (`--menu-page main`) the same pixels; the race PNG files differ only
+in the build commit their metadata names. No audio path or simulation crate changed.
 
 Not converted: Omega's `boot::sprites::bottom_up_rows`, a per-texel `flat_map` over its eight small
 bottom-up front-end `.gnf`, is 2.7 M of 8,946 M (0.03 %) in a `--menu-page main` profile of Omega.
 
-This baseline is 1.7 G under the 27.26 G above, and why was not measured. Settle it by building the
+This baseline (25.54 G) is 1.7 G under the 27.26 G above, and why was not measured. Settle it by building the
 Eleventh round's merge beside main and comparing their `perf record` symbols.
 
 ### Twelfth round (2026-12-02): a second race reuses the first's pipelines and decoded entries

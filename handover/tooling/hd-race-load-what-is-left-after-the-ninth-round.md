@@ -19,6 +19,9 @@ waveform once. What the final build's profile still shows, inclusive, of 27.55 G
 - **`gtf::decode::level`, 6 % inclusive** (`perf record`, HD Fury Vineta K, 25.5 G on
   `679f47fbc`) is the next sprite and texture decode cost. The sprite row flip is done
   (`docs/architecture/load-time.md`, "The row flip, cut").
+- **The 1.7 G baseline gap.** The same launch read 27.26 G at the eleventh round's merge and
+  25.54 G on `679f47fbc`; the cause is not measured. Build `40ce19e54` merged with the sprite
+  memo beside main (Next Steps 1) and compare `perf report --no-children` symbol by symbol.
 - **The pads thread, 9 %.** `race-pads` still inflates its own `.rcsmaterial` and model reads
   on its second handle (no read memo shared with the load's). Its textures now come from the
   shared picture memo.
