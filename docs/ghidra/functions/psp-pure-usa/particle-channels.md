@@ -12,7 +12,7 @@
 | Pure's update steps a size channel one baked segment per update, as Pulse's and HD's do | Yes: one test, no loop, the held value drawn before the rate is added | 95 |
 | The bake is Pulse's | Yes: same merged timeline, `0.01` merge, evaluation, rates and terminator; the table read from memory equals ours | 92 |
 | The original's drawn sizes are the stepped ones, not the keys at the age | Yes: replaying its own steps matches to `4.9e-7` over two boots (600 and 1755 updates); the keys at the age miss by up to `0.78` on a `0.3` to `1.0` range | 95 |
-| The update's time step | `0.03337` s mean (`0.03262` to `0.03375`), about `1/30` s, where Pulse's measured `1/60` s | 90 |
+| The update's time step | `0.03337` s mean (`0.03262` to `0.03375`), about `1/30` s: Pure's own game rate ([craft-physics.md](craft-physics.md), [hull-overlay.md](hull-overlay.md), [wreck-big-blast.md](wreck-big-blast.md)), where Pulse's measured `1/60` s | 90 |
 
 Wired as `oag_title::Effects::stepped_size` for Pure, size only.
 
