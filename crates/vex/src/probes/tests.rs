@@ -5,6 +5,14 @@
 use super::*;
 
 fn file(positions: &[[f32; 3]], shade: &dyn Fn(usize) -> [u8; 3]) -> Vec<u8> {
+    lit_file(positions, shade, &|_| ([0; 3], 0.0))
+}
+
+fn lit_file(
+    positions: &[[f32; 3]],
+    shade: &dyn Fn(usize) -> [u8; 3],
+    light: &dyn Fn(usize) -> ([u8; 3], f32),
+) -> Vec<u8> {
     let n = positions.len();
     let mut out = Vec::new();
     out.extend_from_slice(&(n as u32).to_be_bytes());
@@ -23,7 +31,13 @@ fn file(positions: &[[f32; 3]], shade: &dyn Fn(usize) -> [u8; 3]) -> Vec<u8> {
             }
         }
     }
-    out.extend(std::iter::repeat_n(0u8, n * TAIL_PER_PROBE));
+    out.extend(std::iter::repeat_n(0xeeu8, n * UNREAD_PER_PROBE));
+    for probe in 0..n {
+        out.extend_from_slice(&light(probe).1.to_be_bytes());
+    }
+    for probe in 0..n {
+        out.extend_from_slice(&light(probe).0);
+    }
     out
 }
 
@@ -149,4 +163,27 @@ fn mixing_into_kept_buffers_gives_the_same_bytes() {
     assert_eq!(out, mix(&images));
     mix_into(&[], &mut acc, &mut out);
     assert!(out.is_empty());
+}
+
+/// Section 0 is dark with no gain, section 1 bright with gain 0.5, and the right probes carry a
+/// colour the law never reads.
+fn lights(i: usize) -> ([u8; 3], f32) {
+    match i {
+        0 => ([54, 79, 107], 0.0),
+        2 => ([200, 100, 50], 0.5),
+        _ => ([255, 0, 255], 1.0),
+    }
+}
+
+#[test]
+fn the_scene_light_is_the_nearest_sections_left_probe_record_times_its_gain() {
+    let probes = Probes::parse(&lit_file(&quad(), &shade, &lights)).expect("parses");
+    assert_eq!(probes.light_record(2), ([200, 100, 50], 0.5));
+    // Near section 0, even on its right probe: the left probe's record, times 0.95.
+    assert_eq!(probes.scene_light([1.0, 3.0, 9.0]), [51, 75, 101]);
+    // Past the end, no radius: still the nearest section. 0.95 * 1.5 = 1.425: 200 clamps.
+    assert_eq!(probes.scene_light([90.0, -40.0, 0.0]), [255, 142, 71]);
+    // The midpoint decides, not the probes: (5.9, 0, 0) is nearer section 0's centre.
+    assert_eq!(probes.scene_light([5.9, 0.0, 0.0]), [51, 75, 101]);
+    assert_eq!(probes.scene_light([6.1, 0.0, 0.0]), [255, 142, 71]);
 }
