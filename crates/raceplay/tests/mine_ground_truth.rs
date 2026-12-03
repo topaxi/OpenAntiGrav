@@ -24,9 +24,10 @@
 //!    sideways - so on a static fixture five mines land on top of each other and
 //!    every assertion about a cluster passes vacuously. It needs a craft under
 //!    the real force law at a real speed.
-//! 2. **That the mines are laid at the craft's own position.** Measured on the
-//!    original (`mine.md`, 2026-10-01); a drop point still pushed back by the
-//!    hull, or out of the nose, is silent - mines still detonate on somebody.
+//! 2. **That the mines are laid at the craft's own position**, this engine's lay
+//!    point on Pulse. The original's is the rear anchor, not wired (`mine.md`, "A
+//!    real press lays at the rear anchor"). A drop point out of the nose is
+//!    silent - mines still detonate on somebody.
 //! 3. **That the authored fuse outlives the drop.** `timetodie` is seven seconds
 //!    and the cluster takes half of one; a fuse read from the wrong offset would
 //!    very likely be some other weapon's number, and the ones adjacent to it in
@@ -230,15 +231,12 @@ fn one_press_lays_a_cluster_spread_along_the_track() {
     }
 }
 
-/// The first mine of a cluster is laid **at the craft's own position**.
+/// The first mine of a cluster is laid at the craft's own position.
 ///
-/// Measured on the running original 2026-10-01: a stationary craft's mines carry
-/// its body position to the hundredth, and `Bomb_Init`'s drop point equals the
-/// body position to the last bit, stationary and at 106 u/s. The charge starts
-/// inside the hull and the craft's own motion leaves it behind; this engine used
-/// to push it back by `hull_extent`, which was chosen and is not the law. The
-/// first tick of a drop, so the craft has not yet moved and "where it was" is
-/// the position read before the tick.
+/// This engine's lay point on Pulse; the original's is the rear anchor `4.875`
+/// behind it, not wired (`docs/ghidra/functions/psp-pulse-usa/mine.md`, "A real
+/// press lays at the rear anchor"). The first tick of a drop, so the craft has not
+/// yet moved and "where it was" is the position read before the tick.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn a_mine_is_laid_at_the_crafts_own_position() {

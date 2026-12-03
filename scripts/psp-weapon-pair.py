@@ -71,10 +71,20 @@ BITS = {
     "repulser": 0x10000,
 }
 
+# The held-weapon id `Weapon_RequestFire` (`0x08862d9c`) turns into each fire bit, for `--press`.
+HELD_IDS = {0x0080: 0, 0x0040: 1, 0x0008: 2, 0x0020: 5, 0x0004: 7, 0x0002: 8, 0x0100: 9, 0x10000: 11}
+
 # `Psys_Spawn_q` (name in a1) and `Rocket_Update` (the rocket in a0): the two probes
 # that say what a launch spawns and where each rocket goes, frame by frame.
 PSYS_SPAWN = 0x08915484
 ROCKET_UPDATE = 0x0885D2A8
+# `Missile_Update` (dt in `f12`, the missile in `a0`): once a tick of flight. `+0x50` the age,
+# `+0x6c` the wall hits, `+0x3c` the flags (`0x4` is destroy), `+0xa0`/`+0xb0`/`+0xd0` position,
+# velocity and ridden normal, `+0xe0` the target (`docs/ghidra/functions/psp-pulse-usa/missile.md`).
+MISSILE_UPDATE = 0x0885A918
+# `Weapon_FireMissile` (`a1` the craft): the vector at `craft+0x10` it hands `Missile_Init` and the
+# pose matrix `*(craft+4)`, whose rows carry the craft's display scale.
+MISSILE_FIRE = 0x088685CC
 # The instruction after `Rocket_Update`'s first `Collision_SweepSegment` call (the jal is at
 # `0x0885d404`, its delay slot at `0x0885d408`): `v0` is the surface-probe result - `0x7f`
 # nothing, `0`/`4` detonate, else a surface type to ride. Logged with the s registers, so the
@@ -82,6 +92,8 @@ ROCKET_UPDATE = 0x0885D2A8
 ROCKET_PROBE_RESULT = 0x0885D40C
 CYCLES_PER_FRAME = 222_000_000 / 59.940059940059946
 MINE_POSE_NODE = 0x08859CE4
+# `Mine_Init` (entity in `a0`, the anchor matrix it copies in `a1`): where a Mine is laid.
+MINE_INIT = 0x08859AC8
 BOMB_NODE = 0x08863390
 # `g_ingame` (a pointer): its `+0x40` is the one animation clock every `Anim Transform`
 # and texture transform reads (`anim-transform.md`).
@@ -127,8 +139,11 @@ PROBES = {
     "rolled": ROLLED_DRAW,
     "spawns": PSYS_SPAWN,
     "rocket": ROCKET_UPDATE,
+    "missile": MISSILE_UPDATE,
+    "missile_fire": MISSILE_FIRE,
     "sweep": ROCKET_PROBE_RESULT,
     "mine": MINE_POSE_NODE,
+    "mine_init": MINE_INIT,
     "bomb": BOMB_INIT,
     "shield": SHIELD_UPDATE,
     "meshtex": MESH_TEXTURE_UPDATE,
@@ -319,6 +334,29 @@ def _probe_loop(dbg, kind, address, frames, start, out, detonate=None, condition
                     entry["particles"].append({"pos": pos, "velocity": velocity, "roll": roll,
                                                "size": size, "rgba": rgba, "frame": frame})
                 pool = dbg.read_u32(pool + 0x1410)
+        elif kind == "missile":
+            missile = regs["a0"]
+            entry["missile"] = missile
+            entry["dt"] = struct.unpack("<f", struct.pack("<I", fpu(dbg)["f12"]))[0]
+            blob = dbg.read(missile, 0xE4)
+            entry["flags"] = struct.unpack_from("<I", blob, 0x3C)[0]
+            entry["age"] = struct.unpack_from("<f", blob, 0x50)[0]
+            entry["launch_kmh"] = struct.unpack_from("<f", blob, 0x48)[0]
+            entry["bounces"] = struct.unpack_from("<I", blob, 0x6C)[0]
+            entry["pos"] = list(struct.unpack_from("<3f", blob, 0xA0))
+            entry["vel"] = list(struct.unpack_from("<3f", blob, 0xB0))
+            entry["normal"] = list(struct.unpack_from("<3f", blob, 0xD0))
+            entry["target"] = struct.unpack_from("<I", blob, 0xE0)[0]
+        elif kind == "missile_fire":
+            craft = regs["a1"]
+            entry["craft"] = craft
+            entry["craft_10"] = list(struct.unpack("<3f", dbg.read(craft + 0x10, 12)))
+            matrix = dbg.read_u32(craft + 4)
+            entry["pose"] = list(struct.unpack("<16f", dbg.read(matrix, 64)))
+        elif kind == "mine_init":
+            entry["anchor"] = list(struct.unpack("<16f", dbg.read(regs["a1"], 64)))
+            if PROBE_BODY:
+                entry["body"] = list(struct.unpack("<16f", dbg.read(PROBE_BODY, 64)))
         elif kind == "sweep":
             entry["v0"] = regs["v0"]
             entry["s"] = [regs["s%d" % i] for i in range(8)]
@@ -448,6 +486,12 @@ def main():
                         help="fire at this absolute stop frame instead of --go-offset frames after "
                         "GO. Needed when thrust is not held, so there is no GO to see; GO came at "
                         "stop frame 266-267 on every run, so 300 is about 33 frames after it")
+    parser.add_argument("--press", action="store_true",
+                        help="fire through the game's own path: give the weapon (the held id) and "
+                        "press square, so `Ship_FireHeldWeapon` and `Weapon_RequestFire` run. A "
+                        "hand-set fire bit skips them, and `Weapon_RequestFire` is what writes the "
+                        "record's `+4` anchor and `+0x10` vector. Frames then "
+                        "count from the stop that pressed, a frame or two before the launch")
     parser.add_argument("--set-word", action="append", default=[], metavar="OFFSET=VALUE",
                         help="also write this word into the player's weapon record with the fire "
                         "bit, e.g. 0x1ac=5 for the Mine's round counter, which the pickup's arm "
@@ -553,15 +597,22 @@ def main():
                     else (frame - go >= args.go_offset)
                 if fire_frame is None and due:
                     fire_frame = frame
-                    if args.no_fire:
+                    for item in args.set_word:
+                        offset, value = item.split("=")
+                        dbg.write_u32(rec + int(offset, 0), int(value, 0))
+                    if args.press:
+                        dbg.write_u32(rec + TARGET_WORD, HELD_IDS[BITS[args.weapon]])
+                        dbg.hold(cross=not args.no_hold, square=True)
+                        row["fired"] = True
+                        print("pressed %s at stop frame %d (%s after GO), speed %.2f"
+                              % (args.weapon, frame, frame - go if go is not None else "-", speed),
+                              file=sys.stderr)
+                    elif args.no_fire:
                         print("control: no fire word written at stop frame %d" % frame,
                               file=sys.stderr)
                     else:
                         before = dbg.read_u32(rec + FIRE_WORD)
                         dbg.write_u32(rec + TARGET_WORD, 0xFFFFFFFF)
-                        for item in args.set_word:
-                            offset, value = item.split("=")
-                            dbg.write_u32(rec + int(offset, 0), int(value, 0))
                         dbg.write_u32(rec + FIRE_WORD, before | BITS[args.weapon])
                         row["fired"] = True
                         row["fire_word"] = [before, dbg.read_u32(rec + FIRE_WORD)]
@@ -634,7 +685,7 @@ def main():
             else:
                 print("no GE dump arrived", file=sys.stderr)
     finally:
-        dbg.hold(cross=False)
+        dbg.hold(cross=False, square=False)
         (args.out / "log.json").write_text(json.dumps(log, indent=1))
         dbg.close()
     print("wrote %s" % args.out)

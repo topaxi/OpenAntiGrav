@@ -729,6 +729,13 @@ fn a_missile_mirrors_off_a_wall_where_a_rocket_detonates() {
     let (speed_in, after) = bounced.expect("the missile never bounced off the wall");
     assert_eq!(after.bounces, 1);
     assert!(
+        after
+            .bounce_normal()
+            .is_some_and(|n| n.dot(Vec3::NEG_Z) > 0.999),
+        "the recorded wall normal faces the side the missile came from: {:?}",
+        after.bounce_normal()
+    );
+    assert!(
         after.velocity.z < 0.0,
         "it did not turn around: {:?}",
         after.velocity
