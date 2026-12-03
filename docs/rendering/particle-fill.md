@@ -1629,7 +1629,8 @@ the 8-tick `FIRE_STREAKS` are thinned (a 1024-particle build differs by about 1,
 emitter and its `WO_MINE_EXPLO` is another file: checked, differs. Omega's `particles2048` copies
 likewise for the Quake and the head; its `Data\particles` copies of the Quake and the Mine blast
 carry HD's streak emitters (2 and 3), its head one (`plasma_goo`, no `sparks_out`), and its
-`particles2048` Mine blast 3: checked, applies, not wired (no Omega or Vita frame).
+`particles2048` Mine blast 3: checked, applies, not wired (no Omega or Vita frame). Field by field:
+[pob.md](../formats/pob.md#the-2048-and-omega-check).
 
 ## Per effect: what fills the heavy frames
 
