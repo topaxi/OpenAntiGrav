@@ -9,7 +9,7 @@
 The state is a Racebox race with Weapons On, `START RACE` up (or any running race), or a Detonator grid. The
 script starts the race, writes the pickup `--state` (0 Rocket, 1 Missile, 2 Quake, 7 Plasma, 9 Bomb,
 10 LeachBeam; none in Detonator) to the player's slot, optionally holds the player `--back` units behind the
-nearest rival, writes a full EMP charge (`--emp-charge`), holds `--button` for `--press-frames` game frames and then steps single game frames. At every frame of each `--window` (seconds
+nearest rival (or holds it still, turned `--yaw` degrees, for a wall hit), writes a full EMP charge (`--emp-charge`), holds `--button` for `--press-frames` game frames and then steps single game frames. At every frame of each `--window` (seconds
 since the press) it keeps the frame, the command ring with the vertex spans of its `QUADS` draws (`ring/`) and mip level 0 of every texture
 a particle draw binds (`tex/<offset>.bin` with `tex/textures.json`). `scripts/hd-particle-uv.py` reads them.
 A stop often catches the ring with no particle draw in it, so a frame whose ring holds none is dropped.
@@ -20,6 +20,7 @@ import argparse
 import glob
 import importlib.util
 import json
+import math
 import struct
 import sys
 import time
@@ -94,6 +95,16 @@ def dump_textures(read, out, stem, index):
     (out / "tex" / "textures.json").write_text(json.dumps(index, indent=1) + "\n")
 
 
+def turned(pos, rows, yaw_deg, side):
+    """`(pos, rows)` moved `side` units along the first basis row and turned `yaw_deg` about the second:
+    positive `yaw_deg` turns the third row (forward) towards the first."""
+    c, s = math.cos(math.radians(yaw_deg)), math.sin(math.radians(yaw_deg))
+    right, up, forward = rows
+    new_forward = [c * forward[i] + s * right[i] for i in range(3)]
+    new_right = [c * right[i] - s * forward[i] for i in range(3)]
+    return [pos[i] + side * right[i] for i in range(3)], [new_right, list(up), new_forward]
+
+
 def run(session, gdb, mem, args, out):
     read = gdb.read
     for _ in range(60):
@@ -127,9 +138,19 @@ def run(session, gdb, mem, args, out):
             time.sleep(0.5)
             gdb.pause()
 
+    parked = None
+    if args.yaw is not None:
+        if rival_body is not None:
+            sys.exit("--yaw parks the player where the race left it; it does not combine with --back")
+        here = place.read_pose(gdb, body)
+        parked = turned(here["pos"], here["rows"], args.yaw, args.side)
+
     def step():
         if rival_body is not None:
             film.place_behind(gdb, body, rival_body, args.back)
+        if parked is not None:
+            place.write_pose(gdb, body, tuple(parked[0]), [tuple(x) for x in parked[1]], 0.0)
+            gdb.write(body + place.B_VELOCITY, struct.pack(">3f", 0.0, 0.0, 0.0))
         clock0 = mem.f32(ship + film.LAP_CLOCK)
         gdb.resume()
         deadline = time.time() + 8.0
@@ -203,6 +224,9 @@ def main():
     ap.add_argument("--window", required=True, action="append",
                     help="FROM,TO seconds since the press, sampled every game frame; repeatable")
     ap.add_argument("--back", type=float, default=0.0, help="hold the player this far behind a rival; 0 flies free")
+    ap.add_argument("--yaw", type=float,
+                    help="hold the player still where the race left it, turned this many degrees (a wall hit)")
+    ap.add_argument("--side", type=float, default=0.0, help="with --yaw: units moved along the player's right axis")
     ap.add_argument("--rival-shield", type=float,
                     help="with --back: write the rival's shield pool at the press and the AI shield floor to 0 "
                          "(`rpcs3-hd-missile-film.py --ai-floor`), so a Missile leaves it MODERATE (60) or CRITICAL (50)")
