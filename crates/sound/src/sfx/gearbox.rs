@@ -1,0 +1,621 @@
+//! Wipeout 2048's engine gearbox: the named cues `ShipTeam_UpdateEngineCrossfade`
+//! (`0x812cd154`) plays beside the crossfade ([`super::xfade`]), read at
+//! `docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`.
+//!
+//! [`Machine`] is the state machine alone: it takes the speed field, the pedal and
+//! whether the current plain voice has ended, and says what to start. [`Craft`]
+//! plays it on a [`Mixer`].
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use oag_audio::{Bus, Mixer, VoiceId};
+use oag_core::rng::Rng;
+use oag_formats::sblk;
+use oag_title::SequenceTick;
+
+use super::banks::load_cue_record;
+use super::layers::{self, CueVoice, Where, start as start_voices};
+use super::xfade::{ENGINE_BUS_RATIO, distance_factor, table_name};
+
+/// The speed field below which the pedal does nothing and, released, the box
+/// resets to gear one.
+const ENGAGE_FIELD: f32 = 30.0;
+/// The speed field above which a pedal press plays `xpress` and not `xpress_low`.
+const XPRESS_HIGH_FIELD: f32 = 300.0;
+/// The pedal's full value, which the press sound waits for.
+const PEDAL_FULL: f32 = 100.0;
+/// What the shifted voice and the plain voice move by, per tick the pedal moved.
+const VOICE_STEP: f32 = 0.05;
+/// The gear the box falls back to after the top one ends.
+const AFTER_TOP_GEAR: u8 = 4;
+const TOP_GEAR: u8 = 5;
+/// The alternates a band cue is authored with (`rand() % 3 + 1`).
+const VARIANTS: usize = 3;
+
+/// The band a gear plays: gears three and four share `High`.
+const BANDS: [&str; TOP_GEAR as usize] = ["Low", "Mid", "High", "High", "vHigh"];
+
+/// The names the executable compares the team's record name against, in the
+/// order of the `~Ship<N>_` it formats for each.
+const TEAMS: [(&str, u8); 5] = [
+    ("feisar2048", 1),
+    ("qirex2048", 2),
+    ("piranha2048", 3),
+    ("auricom2048", 4),
+    ("ag_systems2048", 5),
+];
+
+/// The `N` of `~Ship<N>_` for a grid slot's team string, or `None` for a hull
+/// the executable names no cues for (an HD craft on a 2048 grid).
+#[must_use]
+pub fn ship_number(slot_team: &str) -> Option<u8> {
+    let name = table_name(slot_team);
+    TEAMS.iter().find(|(t, _)| *t == name).map(|&(_, n)| n)
+}
+
+/// `~Ship<n>_<band><Acc|Dec>[_G]_<variant>`.
+fn cue_name(ship: u8, gear: u8, accel: bool, shifted: bool, variant: u8) -> String {
+    let band = BANDS[usize::from(gear.clamp(1, TOP_GEAR)) - 1];
+    let way = if accel { "Acc" } else { "Dec" };
+    let voice = if shifted { "_G" } else { "" };
+    format!("~Ship{ship}_{band}{way}{voice}_{variant}")
+}
+
+/// A one-shot the box fires beside the band voices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Shot {
+    /// `Ship_Gear_up`, on every Acc pair the player's box starts.
+    GearUp,
+    /// `Ship_Gear`, on every Dec pair. The bank binds no waveform to it.
+    Gear,
+    /// `INT_gearchange`, before either, from the internal view.
+    GearChange,
+    /// `xpress`, the pedal reaching full above [`XPRESS_HIGH_FIELD`].
+    Press,
+    /// `xpress_low`, the pedal reaching full at or below it.
+    PressLow,
+    /// `xrelease`, the pedal let go.
+    Release,
+}
+
+impl Shot {
+    const ALL: [Self; 6] = [
+        Self::GearUp,
+        Self::Gear,
+        Self::GearChange,
+        Self::Press,
+        Self::PressLow,
+        Self::Release,
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::GearUp => "Ship_Gear_up",
+            Self::Gear => "Ship_Gear",
+            Self::GearChange => "INT_gearchange",
+            Self::Press => "xpress",
+            Self::PressLow => "xpress_low",
+            Self::Release => "xrelease",
+        }
+    }
+
+    /// The gain the call passes: `Ship_Gear` at half.
+    fn gain(self) -> f32 {
+        if self == Self::Gear { 0.5 } else { 1.0 }
+    }
+}
+
+/// Which pair of band voices a step is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Band {
+    /// `true` for the Acc pair, `false` for the Dec pair.
+    pub accel: bool,
+    /// The gear the pair belongs to, `1..=5`.
+    pub gear: u8,
+    /// The alternate, `1..=3`, shared by both voices.
+    pub variant: u8,
+}
+
+/// What one tick asks of the voices, in order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    /// Stop all four band voices.
+    StopAll,
+    /// Start a pair; both voices of the other pair are already stopped.
+    Start(Band),
+    /// Fire a one-shot (the player's box only).
+    Shot(Shot),
+}
+
+/// What the craft feeds the box this tick.
+#[derive(Debug, Clone, Copy)]
+pub struct Inputs {
+    /// The speed field the crossfade reads ([`super::xfade::Inputs::speed_field`]).
+    pub speed_field: f32,
+    /// The pedal, `0..=100`.
+    pub pedal: f32,
+    /// Whether the craft is the local player's, which alone plays the one-shots.
+    pub player: bool,
+    /// Whether the countdown is over and the race still running.
+    pub racing: bool,
+    /// Whether the player's view is the internal one.
+    pub internal: bool,
+    /// Whether the Acc pair's plain voice has ended since it started.
+    pub accel_over: bool,
+    /// Whether the Dec pair's plain voice has ended since it started.
+    pub decel_over: bool,
+}
+
+/// The state of one craft's box. Initial values are the ship constructor's
+/// (`FUN_812c7e2c`).
+#[derive(Debug, Clone)]
+pub struct Machine {
+    gear: u8,
+    /// `+0x1da7`, a `u8` flag: pedal held above [`ENGAGE_FIELD`].
+    accelerating: bool,
+    /// `+0x769d`: the box is not engaged.
+    idle: bool,
+    /// `+0x1dab` and `+0x76ad`: an Acc pair or a Dec pair is due.
+    accel_due: bool,
+    decel_due: bool,
+    /// `+0x76a9`/`+0x76aa`: the press and release sounds are armed.
+    press_armed: bool,
+    release_armed: bool,
+    /// The plain voice's gain (`+0x1d92`) and the `_G_` voice's (`+0x1d93`).
+    plain: f32,
+    shifted: f32,
+    /// The pedal at the last tick it moved.
+    last_pedal: f32,
+}
+
+impl Default for Machine {
+    fn default() -> Self {
+        Self {
+            gear: 0,
+            accelerating: false,
+            idle: true,
+            accel_due: true,
+            decel_due: true,
+            press_armed: true,
+            release_armed: false,
+            plain: 1.0,
+            shifted: 0.0,
+            last_pedal: 0.0,
+        }
+    }
+}
+
+impl Machine {
+    /// The gains the plain and `_G_` voices hold now.
+    #[must_use]
+    pub fn gains(&self) -> (f32, f32) {
+        (self.plain, self.shifted)
+    }
+
+    /// The gear the box is in, `0` until it has first been reset.
+    #[must_use]
+    pub fn gear(&self) -> u8 {
+        self.gear
+    }
+
+    /// A start the mixer refused is due again next tick, so the gear does not
+    /// wait for a voice that never played.
+    pub fn retry(&mut self, accel: bool) {
+        if accel {
+            self.accel_due = true;
+        } else {
+            self.decel_due = true;
+        }
+    }
+
+    /// One tick of the box: `draw` gives the alternate, `1..=3`.
+    pub fn step(&mut self, i: Inputs, mut draw: impl FnMut() -> u8) -> Vec<Action> {
+        let mut out = Vec::new();
+        let held = i.pedal > 0.0;
+        if held && i.speed_field > ENGAGE_FIELD {
+            self.accelerating = true;
+            self.idle = false;
+        } else if held && i.speed_field < ENGAGE_FIELD {
+            out.push(Action::StopAll);
+        } else if !held && i.speed_field < ENGAGE_FIELD {
+            self.accelerating = false;
+            self.idle = true;
+            self.gear = 1;
+            self.accel_due = true;
+            out.push(Action::StopAll);
+        } else if !held {
+            self.accelerating = false;
+            self.idle = false;
+            self.accel_due = true;
+        }
+        if !self.idle {
+            if self.accelerating {
+                self.accel_step(i, &mut draw, &mut out);
+            } else {
+                self.decel_step(i, &mut draw, &mut out);
+            }
+        }
+        self.voice_step(i.pedal);
+        self.pedal_shots(i, &mut out);
+        out
+    }
+
+    fn accel_step(&mut self, i: Inputs, draw: &mut impl FnMut() -> u8, out: &mut Vec<Action>) {
+        self.decel_due = true;
+        self.release_armed = true;
+        let mut started = false;
+        if self.gear != 0 && self.accel_due {
+            self.accel_due = false;
+            self.start(i, true, draw(), out);
+            started = true;
+        }
+        // The pair just started cannot have ended.
+        if !started && i.accel_over {
+            self.gear = if self.gear >= TOP_GEAR {
+                AFTER_TOP_GEAR
+            } else {
+                self.gear + 1
+            };
+            self.accel_due = true;
+        }
+    }
+
+    fn decel_step(&mut self, i: Inputs, draw: &mut impl FnMut() -> u8, out: &mut Vec<Action>) {
+        let mut started = false;
+        if self.gear != 0 && self.decel_due {
+            self.decel_due = false;
+            self.start(i, false, draw(), out);
+            started = true;
+        }
+        if !started && i.decel_over {
+            self.gear = self.gear.saturating_sub(1).max(1);
+            self.decel_due = true;
+        }
+    }
+
+    fn start(&self, i: Inputs, accel: bool, variant: u8, out: &mut Vec<Action>) {
+        out.push(Action::StopAll);
+        if i.player {
+            if i.internal {
+                out.push(Action::Shot(Shot::GearChange));
+            }
+            out.push(Action::Shot(if accel { Shot::GearUp } else { Shot::Gear }));
+        }
+        out.push(Action::Start(Band {
+            accel,
+            gear: self.gear,
+            variant,
+        }));
+    }
+
+    /// The `_G_` voice comes in as the pedal falls and goes as it rises.
+    fn voice_step(&mut self, pedal: f32) {
+        let step = if pedal > self.last_pedal {
+            VOICE_STEP
+        } else if pedal < self.last_pedal {
+            -VOICE_STEP
+        } else {
+            return;
+        };
+        self.last_pedal = pedal;
+        self.plain = (self.plain + step).clamp(0.0, 1.0);
+        self.shifted = (self.shifted - step).clamp(0.0, 1.0);
+    }
+
+    fn pedal_shots(&mut self, i: Inputs, out: &mut Vec<Action>) {
+        if !(i.player && i.racing) {
+            return;
+        }
+        if i.pedal >= PEDAL_FULL && self.press_armed {
+            self.press_armed = false;
+            self.release_armed = true;
+            let shot = if i.speed_field > XPRESS_HIGH_FIELD {
+                Shot::Press
+            } else {
+                Shot::PressLow
+            };
+            out.push(Action::Shot(shot));
+        } else if i.pedal == 0.0 && self.release_armed {
+            self.press_armed = true;
+            self.release_armed = false;
+            out.push(Action::Shot(Shot::Release));
+        }
+    }
+}
+
+/// One ship number's band cues, decoded: `[gear][accel][shifted][variant]`.
+type Bands = BTreeMap<(&'static str, bool, bool, u8), Arc<oag_audio::Sound>>;
+
+/// The decoded gearbox cues of a race's grid.
+#[derive(Debug, Default)]
+pub struct Set {
+    /// By ship number.
+    ships: BTreeMap<u8, Arc<Bands>>,
+    /// The one-shots, as every alternate a play can start.
+    shots: BTreeMap<Shot, Vec<Vec<CueVoice>>>,
+}
+
+impl Set {
+    /// Whether any ship's band cues loaded.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.ships.is_empty()
+    }
+
+    /// How many band cues loaded for ship number `n`.
+    #[must_use]
+    pub fn band_cues(&self, n: u8) -> usize {
+        self.ships.get(&n).map_or(0, |b| b.len())
+    }
+
+    /// Whether `shot` loaded.
+    #[must_use]
+    pub fn has_shot(&self, shot: Shot) -> bool {
+        self.shots.contains_key(&shot)
+    }
+}
+
+/// Reads the grid's gearbox cues out of the ship bank the crossfade reads.
+///
+/// Only a hashed (2048 `SBlk` version 5) bank is looked in, and only by these
+/// names; a bank that authors none of them (the Zone bank) leaves the set empty
+/// and says so once. Never fails.
+pub(super) fn load(
+    bank: &sblk::Bank,
+    entry: &str,
+    slot_teams: &[String],
+    report: &mut Vec<String>,
+) -> Set {
+    let mut set = Set::default();
+    if !bank.is_hashed() {
+        return set;
+    }
+    let mut numbers: Vec<u8> = slot_teams.iter().filter_map(|t| ship_number(t)).collect();
+    numbers.sort_unstable();
+    numbers.dedup();
+    for n in numbers {
+        let mut bands = Bands::new();
+        let mut missing = 0;
+        for gear in 1..=TOP_GEAR {
+            for accel in [true, false] {
+                for shifted in [false, true] {
+                    for variant in 1..=VARIANTS as u8 {
+                        let band = BANDS[usize::from(gear) - 1];
+                        let key = (band, accel, shifted, variant);
+                        if bands.contains_key(&key) {
+                            continue;
+                        }
+                        let name = cue_name(n, gear, accel, shifted, variant);
+                        let sound = bank
+                            .cue_named_or_hashed(&name)
+                            .and_then(|record| load_cue_record(bank, &record, &name).ok())
+                            .and_then(|(loaded, _)| loaded.waveforms.into_iter().next());
+                        match sound {
+                            Some((sound, false)) => {
+                                bands.insert(key, sound);
+                            }
+                            _ => missing += 1,
+                        }
+                    }
+                }
+            }
+        }
+        if bands.is_empty() {
+            report.push(format!(
+                "gearbox: {entry} names no ~Ship{n}_ cue; no gearbox for that ship"
+            ));
+            continue;
+        }
+        report.push(format!(
+            "gearbox: {} band cue(s) for ~Ship{n}_ from {entry}, {missing} not loaded",
+            bands.len()
+        ));
+        set.ships.insert(n, Arc::new(bands));
+    }
+    if set.ships.is_empty() {
+        return set;
+    }
+    for shot in Shot::ALL {
+        match shot_voices(bank, shot) {
+            Ok(alternates) => {
+                set.shots.insert(shot, alternates);
+            }
+            Err(e) => report.push(format!("gearbox: {} not loaded: {e:#}", shot.name())),
+        }
+    }
+    set
+}
+
+/// A one-shot's alternates: its timelines where the walk is complete, else each
+/// waveform alone.
+fn shot_voices(bank: &sblk::Bank, shot: Shot) -> anyhow::Result<Vec<Vec<CueVoice>>> {
+    let name = shot.name();
+    let record = bank
+        .cue_named_or_hashed(name)
+        .ok_or_else(|| anyhow::anyhow!("{name:?} names no cue in {}", bank.name))?;
+    let walking = layers::Walking {
+        hashed: true,
+        ..layers::Walking::default()
+    };
+    if let Some(timelines) = layers::timelines(bank, name, SequenceTick::Vita, walking)? {
+        // The bend draw is made here, once per load, with a fixed generator.
+        let mut rng = Rng::new(u64::from(record.index));
+        return Ok(timelines.iter().map(|t| t.voices(&mut rng)).collect());
+    }
+    let (loaded, _) = load_cue_record(bank, &record, name)?;
+    Ok(loaded
+        .waveforms
+        .into_iter()
+        .map(|(sound, looping)| vec![CueVoice::plain(sound, looping)])
+        .collect())
+}
+
+/// The four band voice slots.
+const ACCEL_PLAIN: usize = 0;
+const ACCEL_SHIFTED: usize = 1;
+const DECEL_PLAIN: usize = 2;
+const DECEL_SHIFTED: usize = 3;
+
+/// One craft's box playing on a mixer.
+#[derive(Debug)]
+pub struct Craft {
+    set: Arc<Set>,
+    ship: u8,
+    machine: Machine,
+    voices: [Option<VoiceId>; 4],
+}
+
+/// Where the craft is, as the box's voices are placed.
+#[derive(Debug, Clone, Copy)]
+pub struct Place {
+    /// World position.
+    pub position: [f32; 3],
+    /// The bus the band voices play on.
+    pub bus: Bus,
+}
+
+impl Craft {
+    /// A craft with ship number `n`, or `None` when `set` holds no cues for it.
+    #[must_use]
+    pub fn new(set: Arc<Set>, n: u8) -> Option<Self> {
+        set.ships.contains_key(&n).then(|| Self {
+            set,
+            ship: n,
+            machine: Machine::default(),
+            voices: [None; 4],
+        })
+    }
+
+    /// The box's state.
+    #[must_use]
+    pub fn machine(&self) -> &Machine {
+        &self.machine
+    }
+
+    /// Band voices open now.
+    #[must_use]
+    pub fn open_voices(&self, mixer: &Mixer) -> usize {
+        self.voices
+            .iter()
+            .flatten()
+            .filter(|&&id| mixer.is_playing(id))
+            .count()
+    }
+
+    /// Releases every band voice.
+    pub fn stop(&mut self, mixer: &mut Mixer) {
+        for slot in &mut self.voices {
+            if let Some(id) = slot.take() {
+                mixer.stop(id);
+            }
+        }
+    }
+
+    /// One tick: runs the machine, starts what it asks, levels what is playing.
+    /// `on` false releases everything, keeping the machine.
+    #[allow(clippy::too_many_arguments)]
+    pub fn tick(
+        &mut self,
+        mixer: &mut Mixer,
+        rng: &mut Rng,
+        mut inputs: Inputs,
+        on: bool,
+        place: Place,
+        listener: &oag_audio::Listener,
+    ) -> Vec<Action> {
+        if !on {
+            self.stop(mixer);
+            return Vec::new();
+        }
+        let ended = |slot: Option<VoiceId>| slot.is_some_and(|id| !mixer.is_playing(id));
+        inputs.accel_over = ended(self.voices[ACCEL_PLAIN]);
+        inputs.decel_over = ended(self.voices[DECEL_PLAIN]);
+        let actions = self
+            .machine
+            .step(inputs, || rng.below(VARIANTS as u32) as u8 + 1);
+        let placed = oag_audio::Emitter {
+            position: place.position,
+            radius: f32::MAX,
+            cone: None,
+        }
+        .place(listener, 1.0);
+        let (distance, pan, front) = placed.map_or((0.0, None, 1.0), |p| {
+            (distance_factor(p.distance), Some(p.pan), p.front)
+        });
+        // The cue's own level, the engine's scale against this port's other
+        // cues, and the original's per-craft factor: chosen, not measured, for
+        // these voices.
+        let level = ENGINE_BUS_RATIO * distance;
+        for action in &actions {
+            match *action {
+                Action::StopAll => self.stop(mixer),
+                Action::Shot(shot) => {
+                    let Some(alternates) = self.set.shots.get(&shot) else {
+                        continue;
+                    };
+                    let pick = rng.below(alternates.len() as u32) as usize;
+                    start_voices(
+                        mixer,
+                        &alternates[pick],
+                        place.bus,
+                        Where {
+                            gain: level * shot.gain(),
+                            pan,
+                            front,
+                        },
+                    );
+                }
+                Action::Start(band) => self.open(mixer, band, level, pan, front, place.bus),
+            }
+        }
+        let (plain, shifted) = self.machine.gains();
+        for (slot, gain) in [
+            (ACCEL_PLAIN, plain),
+            (ACCEL_SHIFTED, shifted),
+            (DECEL_PLAIN, plain),
+            (DECEL_SHIFTED, shifted),
+        ] {
+            if let Some(id) = self.voices[slot] {
+                mixer.set_gain(id, level * gain);
+                mixer.set_pan(id, pan);
+                mixer.set_front(id, front);
+            }
+        }
+        actions
+    }
+
+    fn open(
+        &mut self,
+        mixer: &mut Mixer,
+        band: Band,
+        level: f32,
+        pan: Option<f32>,
+        front: f32,
+        bus: Bus,
+    ) {
+        let Some(bands) = self.set.ships.get(&self.ship) else {
+            return;
+        };
+        let name = BANDS[usize::from(band.gear.clamp(1, TOP_GEAR)) - 1];
+        let (plain, shifted) = self.machine.gains();
+        let first = if band.accel { ACCEL_PLAIN } else { DECEL_PLAIN };
+        for (offset, shift, gain) in [(0, false, plain), (1, true, shifted)] {
+            let Some(sound) = bands.get(&(name, band.accel, shift, band.variant)) else {
+                continue;
+            };
+            self.voices[first + offset] = mixer.play(oag_audio::Play {
+                gain: level * gain,
+                pan,
+                front,
+                ..oag_audio::Play::once(Arc::clone(sound), bus)
+            });
+        }
+        if self.voices[first].is_none() {
+            self.machine.retry(band.accel);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
