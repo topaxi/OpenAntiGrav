@@ -558,7 +558,7 @@ impl Pipeline {
             .quads
             .iter()
             .take(MAX_QUADS)
-            .zip(words.chunks_exact_mut(6 * VERTEX_FLOATS))
+            .zip(words.as_chunks_mut::<{ 6 * VERTEX_FLOATS }>().0)
         {
             // Two triangles: near-left, near-right, far-left; far-left, near-right, far-right.
             for (slot, corner) in [0_usize, 1, 2, 2, 1, 3].into_iter().enumerate() {
