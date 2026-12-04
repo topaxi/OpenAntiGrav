@@ -123,6 +123,8 @@
   scene target's alpha and the programs write it (1 on the neon signs and the lit billboards, 0 on lit surfaces,
   a texture's alpha on the pads, the sky's `Sky colour` fourth byte), opaque draws only; ours stamped none, so
   emissive signs had no halo - see [`hd-glow-mask.md`](hd-glow-mask.md)
+- **BLOOM is a setting** (2026-12-04): `original` by default, `reduced` on HD and `off`, with the
+  Galaxy S21's cost of each - see [`bloom-setting.md`](bloom-setting.md)
 - **Pulse PS2 does bloom** (2026-10-02): five passes per field read off a GS dump, 7-tap blur at
   320x224, half-strength add; the mask is unmeasured - see [`ps2-bloom.md`](ps2-bloom.md)
 - **Pulse's glow mask and hull lights, measured live** (2026-09-23): the

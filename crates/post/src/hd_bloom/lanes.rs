@@ -26,8 +26,15 @@ pub const MAX_SEATS: usize = 8;
 pub(super) struct LaneInputs {
     /// The scene as the resolve reads it: the 8-bit target's sRGB view, or the target.
     pub scene: wgpu::TextureView,
+    /// The quarter-res scene: the resolve's feedback buffer.
     pub quarter_a: wgpu::TextureView,
-    pub quarter_b: wgpu::TextureView,
+    /// What the gate reads: the quarter-res scene, or the scene target itself for a reduced
+    /// glow, with the constants that go with it.
+    pub gate_source: wgpu::TextureView,
+    pub gate_buffer: wgpu::Buffer,
+    /// The gate's target and the resolve's bloom input, and its size.
+    pub glow: wgpu::TextureView,
+    pub glow_level: (u32, u32),
     /// The last reduction level, whose texels the adaptation averages.
     pub mean: wgpu::TextureView,
     /// The constants of every pass that reads scratch alone.
@@ -35,9 +42,8 @@ pub(super) struct LaneInputs {
     /// The constants of the two passes that read the scene target: the first downsample's
     /// and the resolve's.
     pub scene_read: wgpu::Buffer,
-    /// The scene target's size and the quarter level's.
+    /// The scene target's size.
     pub extent: (u32, u32),
-    pub quarter: (u32, u32),
 }
 
 /// A lane's adaptation, to carry across a rebuild of the targets its passes read.
@@ -126,34 +132,24 @@ impl Lane {
                 (1, 1),
             ),
         ];
-        let gate = [
+        let gate = [0, 1].map(|state| {
             pass(
-                "hd bloom gate a",
-                &inputs.quarter_a,
-                &adapted[0].view,
-                &inputs.quarter_a,
-                &inputs.quarter_a,
-                &inputs.still,
-                &inputs.quarter_b,
-                inputs.quarter,
-            ),
-            pass(
-                "hd bloom gate b",
-                &inputs.quarter_a,
-                &adapted[1].view,
-                &inputs.quarter_a,
-                &inputs.quarter_a,
-                &inputs.still,
-                &inputs.quarter_b,
-                inputs.quarter,
-            ),
-        ];
+                ["hd bloom gate a", "hd bloom gate b"][state],
+                &inputs.gate_source,
+                &adapted[state].view,
+                &inputs.gate_source,
+                &inputs.gate_source,
+                &inputs.gate_buffer,
+                &inputs.glow,
+                inputs.glow_level,
+            )
+        });
         let encode = [
             pass(
                 "hd encode a",
                 &inputs.scene,
                 &adapted[0].view,
-                &inputs.quarter_b,
+                &inputs.glow,
                 &inputs.quarter_a,
                 &inputs.scene_read,
                 &inputs.scene,
@@ -163,7 +159,7 @@ impl Lane {
                 "hd encode b",
                 &inputs.scene,
                 &adapted[1].view,
-                &inputs.quarter_b,
+                &inputs.glow,
                 &inputs.quarter_a,
                 &inputs.scene_read,
                 &inputs.scene,

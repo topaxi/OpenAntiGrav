@@ -503,6 +503,7 @@ pub const LOOKS: &Looks = &Looks {
         on: Platforms::Any,
         origin: Origin::InheritedFrom("Wipeout Pulse (PSP)"),
     },
+    reduced_bloom: true,
     ..Looks::unread(SHIELD)
 };
 

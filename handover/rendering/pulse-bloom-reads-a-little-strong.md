@@ -1,12 +1,12 @@
 ---
 status: measure
 titles: [pulse, pure, hd]
-updated: 2026-10-26
+updated: 2026-12-04
 summary: "Pulse PSP bloom 1.2-1.6x on a racing straight unexplained; matched boost-pad pair; HD strength; Zone grid strip"
 categories: [rendering]
 ---
 
-# Bloom has no setting; Pulse PSP's racing strength is read, and the 1.2-1.6x is not reproduced
+# Pulse PSP's racing bloom strength is read, and the 1.2-1.6x is not reproduced
 
 2026-10-02, `bloom-setting` lane and the maintainer's ruling the same day. The
 maintainer, playing Pulse: bloom "was VERY strong". Ours was 4.4-5.7x the
@@ -14,12 +14,14 @@ original over a racing frame, fixed by per-tap byte truncation in `bloom.wgsl`
 (`docs/ghidra/functions/psp-pulse-usa/bloom.md`, "Is ours stronger than the
 original?").
 
-**Decided 2026-10-02: no bloom setting at all, only the original's.** A level
-(`Off/Low/Original/High`) was proposed and declined: the original offers no
-bloom option in any title, so the title's own strength is the only faithful
-one. `Graphics::bloom` is removed; a settings file that still says
-`bloom = false` is ignored on read (serde skips the unknown key) and the key
-disappears on the next save.
+**Superseded 2026-12-04: GRAPHICS has a BLOOM row** (`original`, the default on every device;
+`reduced` on HD and Omega; `off`). The maintainer asked for it after playing HD on the Galaxy
+S21, where the bloom chain cost a measurable share of the frame. It replaces the 2026-10-02
+ruling below. The row, the mechanism and the phone numbers are in
+[bloom-setting.md](../../docs/rendering/bloom-setting.md). `original` is untouched.
+
+The 2026-10-02 ruling, kept for the record: no bloom setting at all, only the original's, because
+the original offers none in any title; a level was proposed and declined.
 
 ## 2026-10-08, `bloom-racing`: the 1.2-1.6x is not reproduced
 
@@ -101,17 +103,8 @@ original's own look (same size in both). The glow-mask value of the pad is a tex
 
 ## What runs today, per title
 
-| Title | Bloom path | Gated by the removed `graphics.bloom` | Original reference |
-| --- | --- | --- | --- |
-| Pulse PSP | `post::bloom`, four passes, constants from `BOOT.BIN` | yes | always runs (121 of 121 frames) |
-| Pulse PS2 | `post::ps2_bloom`, its own three passes (7 integer taps, 320x224, `127/128 * 64/128` add) over its own mask (`GlowMask::StampedByTexel`), both read off replayed GS dumps, `docs/rendering/ps2-bloom.md` | n/a | always runs (every race field) |
-| Pure PSP | `post::bloom` over the same stencil stamps (`Looks::psp_glow_mask`), composited before the HUD (`Looks::bloom_under_hud`), 2026-10-26 | no setting | read: Modesto GE list, [`psp-pure-usa/bloom.md`](../../docs/ghidra/functions/psp-pure-usa/bloom.md) |
-| HD / Fury | `post::hd_bloom`, five stages, per-circuit `HDR and Bloom` values | yes, as `Glow::Drawn` or `Suppressed` (the chain still runs; only the glow term goes) | read, not measured as a player option |
-| Omega | none: the patch carries no `HDR and Bloom` block | n/a | n/a |
-| 2048 | none | n/a | unread |
-
-The original exposes no bloom option in any title. A level is therefore ours by
-definition, and the only faithful value is the title's own.
+The table of chains and what `graphics.bloom` does to each is in
+[bloom-setting.md](../../docs/rendering/bloom-setting.md), "Which titles have a reduced form".
 
 ## Zone (2026-10-02, `zone-bloom` lane)
 

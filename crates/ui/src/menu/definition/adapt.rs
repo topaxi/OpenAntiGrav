@@ -153,6 +153,26 @@ impl Definition {
         }
     }
 
+    /// Narrows the BLOOM row to `original` and `off` on a title whose bloom has no form at
+    /// half size (`oag_title::Looks::reduced_bloom`): Pulse, Pure, 2048 and Omega. Same
+    /// once-before-read timing as [`Self::drop_unavailable_boost_zoom`].
+    pub fn drop_unavailable_reduced_bloom(&mut self, title: &oag_title::Title) {
+        if title.looks.reduced_bloom {
+            return;
+        }
+        for page in &mut self.pages {
+            for entry in &mut page.entries {
+                if let Entry::Choice {
+                    setting, values, ..
+                } = entry
+                    && setting == "graphics.bloom"
+                {
+                    values.retain(|choice| choice.value != "reduced");
+                }
+            }
+        }
+    }
+
     /// Drops the PLAYER NAME and PLAYER TAG rows a title does not use
     /// (`oag_title::profile::Profile`): 2048 and Omega keep neither, HD only the name. Same
     /// once-before-read timing as [`Self::drop_unavailable_boost_zoom`].

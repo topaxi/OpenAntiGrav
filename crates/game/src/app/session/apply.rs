@@ -685,6 +685,19 @@ impl Session {
                     }
                 }
             }
+            // Applied by the next frame of the race on screen
+            // (`oag_raceplay::Scene::set_bloom`).
+            "graphics.bloom" => match text.parse::<display::BloomLevel>() {
+                Ok(bloom) => {
+                    if let Some(profile) = self.render_profile_mut() {
+                        profile.bloom = bloom;
+                    }
+                }
+                Err(e) => {
+                    warn!("ignoring {setting} = {text:?}: {e}");
+                    return;
+                }
+            },
             // Read when the next race loads its circuit: the water families
             // are classified into their material slots there
             // (`oag_mesh::mesh::WaterLaw`).

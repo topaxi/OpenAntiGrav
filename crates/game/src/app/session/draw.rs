@@ -309,6 +309,7 @@ impl Session {
         } else {
             self.drs.blur_resolution(drs_limits)
         };
+        let bloom = self.render_profile().bloom;
 
         // **Two targets, and which one a stage draws into is whether it has a
         // scene**, per [ADR-0038](../../../../../docs/architecture/adr/0038-a-stage-with-no-scene-draws-at-presentation-resolution.md).
@@ -470,6 +471,7 @@ impl Session {
                     if let Some(scene) = parked.scene.as_mut() {
                         scene.set_reflection_resolution(reflection_step);
                         scene.set_blur_resolution(blur_resolution);
+                        scene.set_bloom(&self.gpu.device, bloom);
                         scene.set_squeeze(squeeze);
                         scene.set_band_levels(spectrum);
                         scene.set_music_level(self.audio.output().spectrum().total());
@@ -571,6 +573,7 @@ impl Session {
                 let reflection_drawn = stage.scene.as_mut().is_some_and(|scene| {
                     scene.set_reflection_resolution(reflection_step);
                     scene.set_blur_resolution(blur_resolution);
+                    scene.set_bloom(&self.gpu.device, bloom);
                     scene.set_squeeze(squeeze);
                     scene.set_band_levels(spectrum);
                     scene.set_music_level(self.audio.output().spectrum().total());

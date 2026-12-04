@@ -109,3 +109,24 @@ fn a_photo_draws_the_glass_and_sea_target_at_the_originals_size() {
         );
     }
 }
+
+/// A photo draws the title's own glow whatever the player plays with, so a profile with another
+/// value is redrawn.
+#[test]
+fn a_photo_draws_the_titles_own_bloom() {
+    for bloom in oag_display::display::BloomLevel::ALL {
+        let player = RenderProfile {
+            bloom,
+            ..profile(100, Reconstruction::Off)
+        };
+        assert_eq!(
+            player.for_a_photo().bloom,
+            oag_display::display::BloomLevel::Original
+        );
+        assert_eq!(
+            player.photo_differs(RECT, false, None),
+            bloom != oag_display::display::BloomLevel::Original,
+            "{bloom}"
+        );
+    }
+}

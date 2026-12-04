@@ -196,6 +196,14 @@ pub(crate) struct RenderArgs {
     #[arg(long)]
     pub(crate) reflection_resolution: Option<oag_display::display::ReflectionResolution>,
 
+    /// The title's glow: original, reduced (HD only; elsewhere it draws as
+    /// original) or off.
+    ///
+    /// Overrides `[render_profiles.<title>] bloom` for every title, for this run only. See
+    /// docs/rendering/bloom-setting.md.
+    #[arg(long)]
+    pub(crate) bloom: Option<oag_display::display::BloomLevel>,
+
     /// Which screen filter draws the finished frame: `off`, a built-in such
     /// as `psp-3000` or `crt-interlaced`, or the stem of a `.wgsl` file in
     /// `<config dir>/oag/shaders/`.

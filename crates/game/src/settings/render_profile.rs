@@ -358,6 +358,12 @@ pub struct RenderProfile {
     /// [`oag_display::display::ReflectionResolution`].
     #[serde(default)]
     pub reflection_resolution: oag_display::display::ReflectionResolution,
+    /// The title's glow: `original` (the default on every device), `reduced` (where the
+    /// title's chain has a form at half size, `oag_title::Looks::reduced_bloom`) or `off`.
+    /// Applied to the race on screen from the next frame. See
+    /// [`oag_display::display::BloomLevel`] and `docs/rendering/bloom-setting.md`.
+    #[serde(default)]
+    pub bloom: oag_display::display::BloomLevel,
 }
 
 impl RenderProfile {
@@ -457,12 +463,13 @@ impl RenderProfile {
     /// upscaler, so the picture does not depend on how the player trades quality for speed while
     /// playing. The anti-aliasing the profile asks for stays: MSAA, and FXAA or SMAA where they
     /// are the reconstruction. The glass and sea target is the original's size, whatever
-    /// `reflection_resolution` the player plays with. A profile that already draws that way
-    /// draws the same picture.
+    /// `reflection_resolution` the player plays with, and the glow is the title's own, whatever
+    /// `bloom` says. A profile that already draws that way draws the same picture.
     #[must_use]
     pub fn for_a_photo(&self) -> Self {
         let mut photo = self.clone();
         photo.reflection_resolution = oag_display::display::ReflectionResolution::Original;
+        photo.bloom = oag_display::display::BloomLevel::Original;
         let percent = u32::from(self.render_scale).max(100);
         photo.render_scale = oag_display::display::Scale::try_from(percent).unwrap_or_default();
         photo.render_scale_chosen = true;
@@ -485,6 +492,7 @@ impl RenderProfile {
     ) -> bool {
         u32::from(self.scale_for(rect_pixels, gamescope)) < 100
             || self.reconstruction.is_upscaler()
+            || self.bloom != oag_display::display::BloomLevel::Original
             || glass_step
                 .is_some_and(|step| step != oag_display::display::ReflectionResolution::Original)
     }
@@ -555,6 +563,7 @@ impl Default for RenderProfile {
             scene_precision: oag_display::display::ScenePrecision::default(),
             circuit_lighting: oag_display::display::CircuitLighting::default(),
             reflection_resolution: oag_display::display::ReflectionResolution::default(),
+            bloom: oag_display::display::BloomLevel::default(),
         }
     }
 }
@@ -587,7 +596,7 @@ pub(super) fn ensure_known_titles(settings: &mut Settings) {
 /// hold", because the struct answers that. What needs it is the sweep that
 /// checks every menu seed lands in a table the settings file actually writes.
 #[cfg(test)]
-pub(super) const PROFILE_KEYS: [&str; 23] = [
+pub(super) const PROFILE_KEYS: [&str; 24] = [
     "render_scale",
     "render_scale_chosen",
     "target_fps",
@@ -611,6 +620,7 @@ pub(super) const PROFILE_KEYS: [&str; 23] = [
     "scene_precision",
     "circuit_lighting",
     "reflection_resolution",
+    "bloom",
 ];
 
 /// The keys that used to live flat in `[graphics]` and now live in one

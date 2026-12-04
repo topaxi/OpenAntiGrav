@@ -1184,6 +1184,11 @@ pub struct Looks {
     /// `SkyBrightness` constant and by nothing else (no fog, no vertex colour). Omega's
     /// (`docs/formats/omega-status.md`, "The sky dome's pixel program").
     pub sky_brightness: Rule,
+    /// This title's own bloom has a form drawn at half size
+    /// (`oag_display::display::BloomLevel::Reduced`): Wipeout HD's `FunkLayerBloom` chain.
+    /// Elsewhere the `graphics.bloom` row offers `original` and
+    /// `off` only (`docs/rendering/bloom-setting.md`, "Which titles have a reduced form").
+    pub reduced_bloom: bool,
 }
 
 /// The LOD bias [`Looks::material_lod_bias`] applies, in levels. HD's is the RSX filter
@@ -1275,6 +1280,7 @@ impl Looks {
             screen_space_target: Rule::UNREAD,
             wo_composite: Rule::UNREAD,
             sky_brightness: Rule::UNREAD,
+            reduced_bloom: false,
         }
     }
 }

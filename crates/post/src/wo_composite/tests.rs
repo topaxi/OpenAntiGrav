@@ -605,3 +605,30 @@ mod split {
         assert_eq!(chain.seat_lanes(), 0);
     }
 }
+
+/// `Suppressed` takes the bloom term out of the composite and leaves the exposure what it was:
+/// the gate that meters it still runs. `Reduced` has no form here and draws as `Drawn`.
+#[test]
+fn suppressing_the_glow_keeps_the_exposure_and_drops_the_bloom() {
+    let Some(gpu) = gpu() else {
+        return;
+    };
+    let draw = |glow| {
+        let p = Params {
+            bloom_factor: 1.0,
+            bloom_gate: 0.1,
+            ..mall()
+        };
+        let mut chain = Chain::new(&gpu.device, FORMAT, SIZE, p).expect("the chain builds");
+        chain.set_glow(&gpu.device, glow);
+        frame(&gpu, &chain, [0.8, 0.8, 0.8])
+    };
+    let (drawn, exposure) = draw(Glow::Drawn);
+    let (suppressed, without) = draw(Glow::Suppressed);
+    assert_eq!(draw(Glow::Reduced), (drawn, exposure));
+    assert!(suppressed[0] < drawn[0], "{suppressed:?} against {drawn:?}");
+    assert!(
+        (exposure - without).abs() < 1e-6,
+        "{exposure} against {without}"
+    );
+}

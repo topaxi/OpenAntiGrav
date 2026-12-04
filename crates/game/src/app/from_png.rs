@@ -22,11 +22,12 @@ fn read(path: &Path) -> Result<shot_meta::Found> {
 
 /// What photo mode does to a frame whatever the settings say: it draws every section the
 /// circuit's visibility sets would cull, at the output's size with no upscaler, the glass and
-/// sea target at the original's size, and none of the game's own motion blur (a flag the person
+/// sea target at the original's size, the title's own bloom, and none of the game's own motion blur (a flag the person
 /// gave stands).
 fn draw_as_photo_mode(cli: &mut Cli) {
     cli.render.pvs = Some(false);
     cli.render.reflection_resolution = Some(oag_display::display::ReflectionResolution::Original);
+    cli.render.bloom = Some(oag_display::display::BloomLevel::Original);
     cli.capture_view.photo_profile = true;
     cli.render
         .blur
