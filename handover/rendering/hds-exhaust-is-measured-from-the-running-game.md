@@ -11,6 +11,16 @@ summary: "HD exhaust: flame /2, eye and clock wired; 13 cold-boot flame pairs re
 
 ## Open (trimmed 2026-09-04 - three of the four original items are settled, not just narrowed)
 
+- **Parked branch `speed-field-gain` (local, not merged; it contains `engine-ribbon-dump`).** Two measured laws:
+  HD pushes three engine-ribbon samples a frame (ours pushed one), and HD's speed field is exactly km/h
+  (`SPEED_FIELD_GAIN` 1.0, not 1.5), checked against every consumer; Pulse/Pure `TRAIL LENGTH hd` becomes 18 samples.
+  Parked because together they leave HD's trail core further from the original on the straight pair than `main`
+  (core: original 4.5 %, `main` 5.2 %, branch 7.9 %; warm 4.8 / 2.9 / 3.8 %): the red fringe is wider than every
+  original frame, cause unread (first check: render `straight-416-full` with `OAG_DEBUG_HD_GLOW_OFF`, under
+  30 minutes). The branch also makes HD/2048/Omega hulls shake harder (fading by 288 km/h, not about 192) and
+  carries a maintainer question: a saved photo redrawn from its PNG does not reproduce the hull shake; make the
+  shake tick-based, or draw none in photo mode? Decide merge-as-is, or find the fringe first.
+
 - **2026-11-26 (`hd-flame-colour-gap`): the flame closes on the live program's `/2` and reads the camera eye; both
   wired.** The console runs `flame_test.rcsmaterial`'s block #2 (fogged, ends `MAD /2 H0.xyz`); the flame block was
   `Scene::off` (output scale 1.0), so the rest flame drew twice too strong. `hd/talons`' blue/pink split is the noise
