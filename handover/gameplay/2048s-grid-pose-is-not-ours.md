@@ -39,7 +39,7 @@ on 2048 and Omega: [vita-2048-eu-v104/hull-shake.md](../../docs/ghidra/functions
   and cannot be overwritten). It moves the hull by +-4 px between boots. Ours draws no camera shake on the grid.
 - **Omega**: same law at `0x012f7200` in the base executable; its pair has no pose channel and the patch v1.07 executable is not in Ghidra.
 - **Omega's Empire Climb grid pose: checked, applies, not wired** (2026-12-04, confidence 70, picture only, one boot): ours posed with
-  2048's read lines the Omega original up to 2 px (compare-page.md, "Empire Climb is posed on the page"). Both Empire Climb pairs carry that
+  2048's read lines the Omega original up to 2 px (compare-page.md, "Empire Climb posed for the flare measurement, not on the page"). Both Empire Climb pairs carry that
   pose as `trace.csv`; drop it once ours places the craft there itself.
 
 ## Next Steps
