@@ -8,16 +8,15 @@ use oag_core::Rng;
 use oag_core::math::Vec3;
 use oag_fx::exhaust::{
     Exhaust, LAYERS, LONG_TRAIL_SAMPLES, SUBSTEP_DT, TRAIL_FINS, TRAIL_MAX_VERTICES_PER_CRAFT,
-    TRAIL_SAMPLES, TrailHead, TrailLaw,
+    TRAIL_SAMPLES, TrailHead, TrailLaw, TrailVertex,
 };
-use oag_mesh::mesh::GpuVertex;
 
 /// The vertex count, then the sum of every position, colour and texture coordinate component.
 ///
 /// Sums rather than a byte digest: the ribbon's `exp` and `powf` are the platform's, and the last
 /// bit of them is not the same on every machine. A change to any age, width or fade moves a sum by
 /// far more than [`TOLERANCE`].
-fn fingerprint(vertices: &[GpuVertex]) -> [f64; 10] {
+fn fingerprint(vertices: &[TrailVertex]) -> [f64; 10] {
     let mut out = [0.0; 10];
     out[0] = vertices.len() as f64;
     for v in vertices {
@@ -50,7 +49,7 @@ fn flown(ticks: usize, throttle_until: usize) -> Exhaust {
     exhaust
 }
 
-fn vertices(exhaust: &Exhaust, head: Option<TrailHead>, law: TrailLaw) -> Vec<GpuVertex> {
+fn vertices(exhaust: &Exhaust, head: Option<TrailHead>, law: TrailLaw) -> Vec<TrailVertex> {
     let mut out = Vec::new();
     exhaust.extend_trail_vertices(&mut out, head, Vec3::X, Vec3::Y, law);
     out

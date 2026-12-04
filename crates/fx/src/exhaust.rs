@@ -595,7 +595,7 @@ impl Exhaust {
     /// Each sample is displaced along the direction it was recorded with by
     /// [`trail_stretch`] - about 3.5 world units at the tail.
     #[must_use]
-    pub fn trail_vertices(&self, right: Vec3, up: Vec3, law: TrailLaw) -> Vec<GpuVertex> {
+    pub fn trail_vertices(&self, right: Vec3, up: Vec3, law: TrailLaw) -> Vec<TrailVertex> {
         let mut out = Vec::with_capacity(TRAIL_VERTICES_PER_CRAFT);
         self.extend_trail_vertices(&mut out, None, right, up, law);
         out
@@ -853,24 +853,6 @@ pub fn trail_taper_at(age: f32) -> f32 {
     (TRAIL_HEAD_TAPER + TRAIL_TAPER_RATE * age * SUBSTEP_DT).max(0.0)
 }
 
-/// One ribbon vertex: the rgb already carries `authored colour x ramp x fade`,
-/// and the alpha channel is inert under the ribbon's pure-additive blend
-/// ([`TRAIL_BLEND`]).
-fn rib_vertex(p: Vec3, rgb: [f32; 3], u: f32, v: f32, glow: f32) -> GpuVertex {
-    GpuVertex {
-        position: p.to_array(),
-        normal: [0.0, 0.0, 1.0],
-        // Alpha is the **glow mask**, not an opacity: [`TRAIL_BLEND`]'s colour
-        // factors are both One, so it never reaches the colour result - it is
-        // stamped into the target's alpha for the bloom. See [`TRAIL_GLOW_GAIN`].
-        colour: [rgb[0], rgb[1], rgb[2], glow],
-        texcoord: [u, v],
-        // Emissive, like the flare: no light rig.
-        lit: 0.0,
-        ..bytemuck::Zeroable::zeroed()
-    }
-}
-
 /// The blend the original's display list sets, as `wgpu` spells it.
 ///
 /// `sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_FIX, 0, 0xffffff)` from
@@ -1080,6 +1062,10 @@ pub use texture::FlareTexture;
 mod drawn;
 pub use drawn::Drawn;
 
+mod vertex;
+pub use vertex::TrailVertex;
+use vertex::rib_vertex;
+
 /// What [`Pipeline::draw`] binds: handles no upload replaces, so a view's recording can hold a
 /// clone while a later view's upload runs beside it (a split's overlapped recording).
 #[derive(Clone, Debug)]
@@ -1206,6 +1192,7 @@ impl Pipeline {
             trail_constants.push(("trail_shape", 1.0));
         }
         let build_pipeline = |label: &str,
+                              stride: usize,
                               blend: wgpu::BlendState,
                               write_mask: wgpu::ColorWrites,
                               constants: &[(&str, f64)]| {
@@ -1219,7 +1206,7 @@ impl Pipeline {
                     module: &shader,
                     entry_point: Some("vs_main"),
                     buffers: &[Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<GpuVertex>() as u64,
+                        array_stride: stride as u64,
                         step_mode: wgpu::VertexStepMode::Vertex,
                         attributes: &wgpu::vertex_attr_array![
                             0 => Float32x3, 1 => Float32x3, 2 => Float32x4, 3 => Float32x2,
@@ -1284,7 +1271,13 @@ impl Pipeline {
         // the flare writes no mask.** Its list disables the stencil test, and
         // the GE writes alpha only through a stencil op - see
         // `docs/rendering/glow-mask.md`. Only the ribbon feeds the bloom.
-        let pipeline = build_pipeline("exhaust", BLEND, wgpu::ColorWrites::COLOR, &flare_constants);
+        let pipeline = build_pipeline(
+            "exhaust",
+            std::mem::size_of::<GpuVertex>(),
+            BLEND,
+            wgpu::ColorWrites::COLOR,
+            &flare_constants,
+        );
         // The caller's, not [`TRAIL_BLEND`]: a title that authors its ribbon
         // passes its material's own pair - `race::Loaded::trail_blend`.
         // The PSP's ribbon stamps its ramp, the PS2's is in no mask.
@@ -1293,8 +1286,13 @@ impl Pipeline {
         } else {
             wgpu::ColorWrites::COLOR
         };
-        let trail_pipeline =
-            build_pipeline("exhaust trail", trail_blend, trail_writes, &trail_constants);
+        let trail_pipeline = build_pipeline(
+            "exhaust trail",
+            std::mem::size_of::<TrailVertex>(),
+            trail_blend,
+            trail_writes,
+            &trail_constants,
+        );
 
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("exhaust uniforms"),
@@ -1320,7 +1318,7 @@ impl Pipeline {
 
         let trail_vertices = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("exhaust trail vertices"),
-            size: (MAX_TRAIL_VERTICES * std::mem::size_of::<GpuVertex>()) as u64,
+            size: (MAX_TRAIL_VERTICES * std::mem::size_of::<TrailVertex>()) as u64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -1365,7 +1363,7 @@ impl Pipeline {
         camera: Vec3,
         vertices: &[GpuVertex],
         flares: &[GpuVertex],
-        trail: &[GpuVertex],
+        trail: &[TrailVertex],
     ) {
         // The vertex shader reads only `model`'s fourth column, which carries
         // the camera's world position for the HD ribbon's facing fade - its
