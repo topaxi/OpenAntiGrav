@@ -79,6 +79,9 @@ pub(super) struct History {
     /// This view's sun flare for the frame being drawn, placed in `prepare_view` and drawn
     /// in `finish_view` ([`Scene::encode_lens_flare`]); `None` draws nothing.
     pub(super) lens_flare: std::cell::Cell<Option<oag_fx::lens_flare::Placement>>,
+    /// This view's 2048-lineage sun flare, placed and drawn as [`Self::lens_flare`] is
+    /// ([`Scene::encode_sun_flare`]).
+    pub(super) sun_flare: std::cell::RefCell<Option<oag_fx::sun_flare::Placement>>,
 }
 
 impl History {

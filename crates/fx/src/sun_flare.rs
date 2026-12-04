@@ -19,7 +19,6 @@
 //! - `Lens Flare Flicker` is held at 0 (the ring factor 0.7, no size jitter), as every circuit
 //!   in the census authors it.
 //! - Quads are square on the viewport drawn.
-//! - The three quads of a ring share its size and colour.
 //! - Omega's cone is probed in this frame's depth inside the screen; a sample off the screen
 //!   counts as open sky. 2048's primitive is a disc of radius `size / 2`; samples off the screen
 //!   count in neither total, as a clipped query fragment does not.
@@ -343,10 +342,12 @@ pub fn quads(setup: &Setup, s: [f32; 2], aspect: f32, a: f32) -> Vec<Quad> {
             break;
         }
         let half = size * SIZE_CYCLE[i % 4];
-        let fade_a = if e.fade_a_on {
+        // Fade A cuts the sprite back from its sun side; entries 1 and 3 skip it (the loop's
+        // `(entry | 2) != 3`).
+        let cut = if e.fade_a_on {
             ramp(dist, e.fade_a)
         } else {
-            1.0
+            0.0
         };
         let fade_b = ramp(dist, e.fade_b);
         let lift = ((0.5 * fade_b + 1.0) * near_fade).min(1.0);
@@ -356,16 +357,38 @@ pub fn quads(setup: &Setup, s: [f32; 2], aspect: f32, a: f32) -> Vec<Quad> {
             k * f32::from(e.rgb[1]) / 255.0 * tint[1],
             k * f32::from(e.rgb[2]) / 255.0 * tint[2],
         ];
-        for offset in [0.0, -0.1 - 0.6 * (1.0 - fade_a), -0.9] {
-            let c = [
-                centre[0] + unit[0] * offset * half * to_x,
-                centre[1] + unit[1] * offset * half,
-            ];
-            let (corners, uv) = cell_quad(c, [half * to_x, half], cell_uv(e.cell));
+        // One sprite of half-size `half`, turned to the sun's direction: `along` runs towards
+        // the sun, `across` square to it, and the cell's `v` runs against `along`. It is a strip
+        // of three quads, from `1 - cut` to `0.9 - 0.7 cut`, to `-0.9`, to `-1` along, over `v`
+        // `0.25 cut`, `+ 0.15 cut + 0.025`, `0.475`, `0.5` of the cell.
+        let along = [unit[0] * half * to_x, unit[1] * half];
+        let across = [-unit[1] * half * to_x, unit[0] * half];
+        let u0 = f32::from(e.cell & 1) * 0.5;
+        let row = f32::from(e.cell >> 1) * 0.5;
+        let t = [1.0 - cut, 0.9 - 0.7 * cut, -0.9, -1.0];
+        let v0 = row + 0.25 * cut;
+        let v = [v0, v0 + 0.15 * cut + 0.025, row + 0.475, row + 0.5];
+        for seg in 0..3 {
+            let at = |t: f32, side: f32| {
+                [
+                    centre[0] + along[0] * t + across[0] * side,
+                    centre[1] + along[1] * t + across[1] * side,
+                ]
+            };
             out.push(Quad {
-                corners,
+                corners: [
+                    at(t[seg], 1.0),
+                    at(t[seg], -1.0),
+                    at(t[seg + 1], 1.0),
+                    at(t[seg + 1], -1.0),
+                ],
                 stretch: [0.0; 2],
-                uv,
+                uv: [
+                    [u0, v[seg]],
+                    [u0 + 0.5, v[seg]],
+                    [u0, v[seg + 1]],
+                    [u0 + 0.5, v[seg + 1]],
+                ],
                 split: fade_b * e.split,
                 rgb,
                 kind: Kind::Ring,
