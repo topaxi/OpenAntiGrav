@@ -190,6 +190,9 @@ pub struct Renderer {
     /// Where a draw list's views start, and the pixel rectangle each is clipped to:
     /// see [`Self::set_scissors`]. Empty draws the list unclipped, the common case.
     scissors: Vec<(usize, [u32; 4])>,
+    /// Per-draw horizontal text clips `(index, left, right)`, spent by the next
+    /// draw like [`Self::scissors`].
+    clips: Vec<(usize, f32, f32)>,
     /// The `Dynamic HUD` warp for the next draw, spent by it like [`Self::scissors`].
     warp: Option<Warp>,
     atlas: Atlas,
@@ -495,6 +498,7 @@ impl Renderer {
             quad_buffer,
             quad_capacity: INITIAL_QUADS,
             scissors: Vec::new(),
+            clips: Vec::new(),
             warp: None,
             atlas,
             sprites: (sprites.width, sprites.height),
@@ -689,6 +693,12 @@ impl Renderer {
         self.scissors = scissors;
     }
 
+    /// Clips individual text draws `(index, left, right)` horizontally in
+    /// screen space for the next [`Self::render_with`]. Spent by that draw.
+    pub fn set_clips(&mut self, clips: Vec<(usize, f32, f32)>) {
+        self.clips = clips;
+    }
+
     /// Bends the next [`Self::overlay`] by the `Dynamic HUD` warp (`oag_hud::concave`), or
     /// draws it flat with `None`. Spent by that draw, like [`Self::set_scissors`].
     pub fn set_warp(&mut self, warp: Option<Warp>) {
@@ -769,19 +779,23 @@ impl Renderer {
         let mut last_sprite = 0..0;
         let mut scene_at = None;
         let scissors = std::mem::take(&mut self.scissors);
+        let mut clips = std::mem::take(&mut self.clips);
         let warp = self.warp.take();
         let mut warp_end = None;
         let mut segments: Vec<(u32, [u32; 4])> = Vec::new();
         let inset = inset::placement(self.space, self.inset);
+        let inset_clip = |left: f32, right: f32| match &inset {
+            Some(p) => (left * p.scale + p.offset[0], right * p.scale + p.offset[0]),
+            None => (left, right),
+        };
         // A marquee row's clip is two x positions in the grid, moved with the row.
-        let clip = clip.map(|(at, left, right)| match &inset {
-            Some(p) => (
-                at,
-                left * p.scale + p.offset[0],
-                right * p.scale + p.offset[0],
-            ),
-            None => (at, left, right),
+        let clip = clip.map(|(at, left, right)| {
+            let (left, right) = inset_clip(left, right);
+            (at, left, right)
         });
+        for (_, left, right) in &mut clips {
+            (*left, *right) = inset_clip(*left, *right);
+        }
         let space = self.space;
         // Moved ahead of the loop so a backdrop, which the loop borrows past its own turn, is
         // the list's and not a copy.
@@ -992,7 +1006,10 @@ impl Renderer {
                     // `docs/ui/hud.md` for the fuller reasoning and open question.
                     let border = border.unwrap_or(TRANSPARENT);
                     // By index, not `y` - a label shares its row's `y`.
-                    let bounds = clip.filter(|(at, ..)| *at == index).map(|(_, l, r)| (l, r));
+                    let bounds = clip
+                        .filter(|(at, ..)| *at == index)
+                        .or_else(|| clips.iter().copied().find(|(at, ..)| *at == index))
+                        .map(|(_, l, r)| (l, r));
                     match wrap_width {
                         Some(width) => {
                             self.push_wrapped_text(
@@ -1040,7 +1057,10 @@ impl Renderer {
                     wrap_width,
                 } => {
                     let border = border.unwrap_or(TRANSPARENT);
-                    let bounds = clip.filter(|(at, ..)| *at == index).map(|(_, l, r)| (l, r));
+                    let bounds = clip
+                        .filter(|(at, ..)| *at == index)
+                        .or_else(|| clips.iter().copied().find(|(at, ..)| *at == index))
+                        .map(|(_, l, r)| (l, r));
                     // A `Buttons` draw with the third slot holding another
                     // role's face (Pulse's `Title`) draws nothing: sampling
                     // that face would print the button codepoints as letters.

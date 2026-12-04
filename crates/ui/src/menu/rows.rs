@@ -285,8 +285,10 @@ fn draw_text_rows(
     let visible = menu.visible_rows();
 
     let mut out = Vec::new();
+    let first = menu.scroll();
+    let shown = page.entries.len().saturating_sub(first).min(visible);
     if let Some(layout) = settings {
-        out.extend(layout.rules.iter().cloned());
+        push_settings_rules(layout, shown, &mut out);
     }
 
     // The first noted row's message, shown once under the rows however many
@@ -302,7 +304,6 @@ fn draw_text_rows(
     // belonging to a row that has scrolled away would be a sentence about
     // nothing the player can see.
     let mut noted: Option<String> = None;
-    let first = menu.scroll();
     for (row, entry) in page.entries.iter().enumerate().skip(first).take(visible) {
         let y = first_row_y + (row - first) as f32 * row_height;
         let selected = row == menu.selected();
@@ -541,6 +542,60 @@ fn settings_for<'a>(
 fn face_role(skin: &Skin, layout: &super::frame::settings::Layout) -> Option<&'static str> {
     skin.title_font()
         .filter(|role| role.eq_ignore_ascii_case(layout.spec.font))
+}
+
+fn rule_y(draw: &Draw) -> Option<f32> {
+    match draw {
+        Draw::GradientFill { rect, .. } | Draw::Fill { rect, .. } => Some(rect[1]),
+        _ => None,
+    }
+}
+
+fn shift_rule_y(draw: &Draw, dy: f32) -> Draw {
+    match draw.clone() {
+        Draw::GradientFill {
+            mut rect,
+            left,
+            right,
+        } => {
+            rect[1] += dy;
+            Draw::GradientFill { rect, left, right }
+        }
+        Draw::Fill { mut rect, color } => {
+            rect[1] += dy;
+            Draw::Fill { rect, color }
+        }
+        other => other,
+    }
+}
+
+/// Emits the screen's authored rules and extends them at `layout.pitch` when
+/// `shown` rows reach past the last authored rule.
+fn push_settings_rules(
+    layout: &super::frame::settings::Layout,
+    shown: usize,
+    out: &mut Vec<Draw>,
+) {
+    out.extend(layout.rules.iter().cloned());
+    let Some(first_y) = layout.rules.iter().filter_map(rule_y).reduce(f32::min) else {
+        return;
+    };
+    let Some(last_y) = layout.rules.iter().filter_map(rule_y).reduce(f32::max) else {
+        return;
+    };
+    let template: Vec<&Draw> = layout
+        .rules
+        .iter()
+        .filter(|d| rule_y(d).is_some_and(|y| (y - first_y).abs() < 0.5))
+        .collect();
+    let needed_end = first_y + shown as f32 * layout.pitch;
+    let mut y = last_y + layout.pitch;
+    while y <= needed_end + 0.5 {
+        for draw in &template {
+            out.push(shift_rule_y(draw, y - first_y));
+        }
+        y += layout.pitch;
+    }
 }
 
 /// Whether `entry` draws something in the value column.

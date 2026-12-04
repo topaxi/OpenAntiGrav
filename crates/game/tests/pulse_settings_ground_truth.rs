@@ -101,31 +101,48 @@ fn the_race_page_reads_the_racebox_settings_screen_off_both_pressings() {
         // rules and the title's face up, and nothing else does.
         let skin = Skin::new(shell.menu_skin, shell.space, 22.0);
         let mut menu = Menu::new(Definition::built_in(&shell.strings).expect("the tree parses"));
-        menu.open("race");
-        menu.settle();
-        let list = oag_ui::menu::draw_list(
-            &menu,
-            &skin,
-            &|_| Vec::new(),
-            &|_| 0.0,
-            None,
-            &shell.frame,
-            false,
-        )
-        .flatten();
-        let rules = list
-            .iter()
-            .filter(|d| matches!(d, Draw::GradientFill { .. }))
-            .count();
-        assert!(
-            rules >= 12,
-            "{label}: the race page draws the rules ({rules})"
-        );
-        assert!(
-            list.iter()
-                .any(|d| matches!(d, Draw::FacedText { role: "Title", x, .. } if *x == 50.0)),
-            "{label}: the labels draw in the Title face at the label column"
-        );
+        for page in [
+            "race",
+            "display",
+            "graphics",
+            "graphics_advanced",
+            "audio",
+            "music",
+            "controls",
+            "touch_controls",
+            "pilots",
+            "benchmark_options",
+            "mod_detail",
+        ] {
+            assert!(
+                menu.open(page),
+                "{label}: built-in tree has settings page {page}"
+            );
+            menu.settle();
+            let list = oag_ui::menu::draw_list(
+                &menu,
+                &skin,
+                &|_| Vec::new(),
+                &|_| 0.0,
+                None,
+                &shell.frame,
+                false,
+            )
+            .flatten();
+            let rules = list
+                .iter()
+                .filter(|d| matches!(d, Draw::GradientFill { .. }))
+                .count();
+            assert!(
+                rules >= 12,
+                "{label}: the {page} page draws the rules ({rules})"
+            );
+            assert!(
+                list.iter()
+                    .any(|d| matches!(d, Draw::FacedText { role: "Title", x, .. } if *x == 50.0)),
+                "{label}: the {page} labels draw in the Title face at the label column"
+            );
+        }
         menu.open("options");
         menu.settle();
         let plain = oag_ui::menu::draw_list(

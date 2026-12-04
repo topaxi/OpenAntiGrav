@@ -80,6 +80,20 @@ pub fn focus(menu: &Menu) -> Option<(String, usize, String)> {
     Some((page.id.clone(), row, entry.value()?.to_string()))
 }
 
+/// Focus key for a settings-layout page, where labels as well as values can
+/// marquee when they overflow their column.
+#[must_use]
+pub fn settings_focus(menu: &Menu) -> Option<(String, usize, String)> {
+    let page = menu.page();
+    let row = menu.selected();
+    let entry = page.entries.get(row)?;
+    Some((
+        page.id.clone(),
+        row,
+        entry.value().map(|v| v.to_string()).unwrap_or_default(),
+    ))
+}
+
 /// Fixes up every overflowing value on the page, and says where to clip the
 /// one that is also scrolling - `(y, left, right)`, for `Renderer::render`.
 ///
@@ -153,6 +167,68 @@ pub fn apply(
         }
     }
     (list, clip)
+}
+
+/// Clips every overflowing label and value on a settings-layout page to its
+/// column and scrolls the focused row's overflowing text with [`marquee_offset`].
+#[must_use]
+pub fn apply_settings(
+    mut list: Vec<Draw>,
+    menu: &Menu,
+    skin: &Skin,
+    layout: &oag_ui::menu::SettingsLayout,
+    measure: &dyn Fn(Option<&str>, &str) -> f32,
+    elapsed: f32,
+) -> (Vec<Draw>, Vec<(usize, f32, f32)>) {
+    let selected_row = menu.selected();
+    let focused_y = (menu.scroll()..menu.scroll() + menu.visible_rows())
+        .contains(&selected_row)
+        .then(|| layout.first_y + selected_row.saturating_sub(menu.scroll()) as f32 * layout.pitch);
+    let focused_adjustable = focus(menu).is_some();
+    let label_left = layout.label_x;
+    let label_right = layout.arrow_rects(layout.first_y)[0][0] + layout.spec.glow_inset.0;
+    let value_left = layout.value_x;
+    let value_right = skin.value_right();
+
+    let mut clips = Vec::new();
+    for (index, draw) in list.iter_mut().enumerate() {
+        let Draw::FacedText {
+            role,
+            x,
+            y,
+            scale,
+            align: Align::Left,
+            text,
+            ..
+        } = draw
+        else {
+            continue;
+        };
+        let (left, right, can_scroll) = if (*x - label_left).abs() < 0.5 {
+            (label_left, label_right, focused_y == Some(*y))
+        } else if (*x - value_left).abs() < 0.5 {
+            (
+                value_left,
+                value_right,
+                focused_y == Some(*y) && focused_adjustable,
+            )
+        } else {
+            continue;
+        };
+        let budget = right - left;
+        if budget <= 0.0 {
+            continue;
+        }
+        let overflow = measure(Some(role), text) * *scale - budget;
+        if overflow <= 0.0 {
+            continue;
+        }
+        clips.push((index, left, right));
+        if can_scroll {
+            *x = left - oag_ui::anim::marquee_offset(elapsed, overflow);
+        }
+    }
+    (list, clips)
 }
 
 /// The longest suffix of `text` whose measured width (at `measure`'s scale of
