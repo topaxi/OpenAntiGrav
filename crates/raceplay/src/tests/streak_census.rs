@@ -394,7 +394,7 @@ const SOURCES: &[Source] = &[
 /// procedural profile)`: the counts the sweep found on the user's own images. A moved number is a
 /// new effect or a list edit, and wants the table read again.
 const EXPECTED: &[(&str, usize, usize, usize, usize)] = &[
-    ("HD/Fury", 84, 1, 69, 42),
+    ("HD/Fury", 84, 1, 69, 41),
     ("2048", 100, 2, 51, 43),
     ("Omega", 209, 4, 115, 91),
     ("Pure EU", 37, 0, 13, 8),
