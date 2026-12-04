@@ -131,6 +131,7 @@ impl Race {
             engine_lights,
             spu_vertex_lights,
             hull_points,
+            hull_ambient_fixed,
             spark_anchors,
             collision_fx,
             scenery_fx,
@@ -985,6 +986,7 @@ impl Race {
                 engine_lights,
                 spu_vertex_lights,
                 hull_points,
+                hull_ambient_fixed,
                 hd_weapon_lights: true,
                 engine_light_jitter: [super::engine_light::Jitter::default(); MAX_SHIPS],
                 engine_light_rng: std::array::from_fn(|slot| {

@@ -1,27 +1,24 @@
-# The PS2 hull's lights: the same point light, a rig of its own, and our hull ignoring all of it
+# The PS2 hull's lights: recovered EE/VU1 rig and wired onto PS2 hulls
 
-**Binary:** `SCES_547.48` (Pulse PS2, EU). **Status:** read live on PCSX2 from a saved
-state and a GS dump; **no function named** (the writer of the block below was not found,
-see "Open"). Every address below is instance data of the saved state, not a structural
-fact.
+**Binary:** `SCES_547.48` (Pulse PS2, EU). **Status:** EE functions decompiled in Ghidra
+(`FUN_0013f250`, `FUN_001dd260`, `FUN_0010d438`) and VU1 microcode disassembled from
+`vu1MicroMem.bin` (`0x34f0..0x3718`, `0x3750..0x3a48`).
 
 ## Summary
 
-- **The PS2 lights its hulls**, and the light list holds the circuit's nearest
-  `wopoint` exactly as the PSP's does: the same unit vector, the same colour bytes.
-  Confidence **85** that the PS2 takes `wopoint` lights by the PSP's law (one pose,
-  vector to five digits, colour to the byte).
-- **Our PS2 hull takes none of it, and never did.** `mesh.rs` sets `lit = 0.0` for a
-  vertex that carries a colour, every PS2 hull vertex carries one (`253`, the PS2's
-  `128` rescaled), and the hull rig's branch in `mesh.wesl` needs `lit > 0.5`. The
-  rig is inert on the PS2 - ambient, directionals and points alike - although the
-  `hull_lights` title rule lists the PS2. Rendering the same pose with and without
-  `HullPointLights` is pixel-identical (0 pixels differ). So "the PS2 shares the rule"
-  in `psp-pulse-usa/scene-light.md` was true of the title rule and false of the picture.
-- **The PS2's own composition is not the PSP's** and was not recovered: its hull vertex
-  colours run `63..127` on the GS's `0..128` scale (a floor of `0.5`), and a **second**
-  light slot holds a light no `wopoint` or `wospot` of the circuit explains. So wiring
-  the PSP's rig onto the PS2 hull would be an invention, and was not done.
+- **The PS2 lights its hulls**, and `FUN_0013f250` (`SceneLight_BuildLightingList`) is
+  the PSP's builder: it reads the circuit's ambient, directional, `wopoint`, and
+  `wospot` nodes, transforms them into craft space, and scales them by the four spline
+  light-scale bytes (`param_6..param_9`).
+- **`FUN_001dd260` fixes the hull's ambient at `0.5` (`127/255`).** Immediately after
+  `FUN_00140368` -> `FUN_0013f250`, `FUN_001dd260` overwrites `Gu_Ambient` (`0x002db960`)
+  with `((*(uint *)(param_1 + 0x11c) & 0xfefefefe) >> 1)` (`0x7f7f7f7f` when `+0x11c`
+  is `0xffffffff`). So the spline's ambient scale byte does not scale `Gu_Ambient`, while
+  the directional, `wopoint`, and `wospot` scale bytes still scale the lights.
+- **VU1 (`0x34f0..0x3718` and `0x3750..0x3a48`)** computes
+  `clamp(ambient + C_3 + sum_{i=0..2} C_i * max(dot(N, L_i), 0), 0, 1)` and multiplies by
+  the vertex colour (`127` in GS `RGBAQ`, from `253` in `.vex`), explaining the `63..127`
+  range in the PCSX2 GS dump.
 
 ## Where it was read
 
@@ -92,10 +89,10 @@ strips), so the correspondence needs the draw's transform and was not built.
 ## What ours does
 
 `oag_raceplay::load::pulse_psp::light_hulls` builds `HullLights` and `HullPointLights`
-for the PS2 too (the `hull_lights` rule lists it), and `mesh.wesl` skips both for a
-coloured vertex. Nothing was changed: the PS2 composition (floor, slot count, the second
-light) is unread, and drawing the PSP's would replace a flat hull with an invented one.
-The probe `crates/vex/examples/ship_colour_census.rs` prints the `253` census.
+for the PS2 too, and `oag_raceplay::load::pulse_ps2::finish` wires it onto PS2 ship
+hulls (`lit = 1.0` on hull/wreck vertices, `hull.ambient = [128/255; 3]` with
+`hull_ambient_fixed = true` so `ship_hull_scale` keeps `ambient = 255` -> `127/255`
+while still scaling directionals by the spline).
 
 ## Cross-title: Pure
 

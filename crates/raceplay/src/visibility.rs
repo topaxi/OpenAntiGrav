@@ -166,6 +166,7 @@ impl TrackVisibility {
 
     /// A track whose chunks are partitioned by `pvs`, with no sections.
     #[cfg(test)]
+    #[allow(dead_code)]
     pub(super) fn declaring_chunks(pvs: oag_rcs::hd_pvs::Pvs) -> Self {
         Self {
             chunks: Some(pvs),

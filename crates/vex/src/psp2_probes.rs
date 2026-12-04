@@ -159,7 +159,7 @@ impl Psp2Probes {
 fn decode_bc1(bytes: &[u8], width: usize, height: usize) -> Vec<u8> {
     let blocks_x = width / 4;
     let mut out = vec![255u8; width * height * 4];
-    for (block_idx, block) in bytes.chunks_exact(8).enumerate() {
+    for (block_idx, block) in bytes.as_chunks::<8>().0.iter().enumerate() {
         let bx = block_idx % blocks_x;
         let by = block_idx / blocks_x;
         let c0_raw = u16::from_le_bytes([block[0], block[1]]);

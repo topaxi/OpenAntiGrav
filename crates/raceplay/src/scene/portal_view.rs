@@ -263,6 +263,7 @@ impl Scene {
 
     /// This scene over `visibility` instead of the one it was built with.
     #[cfg(test)]
+    #[allow(dead_code)]
     pub(crate) fn with_visibility(mut self, visibility: crate::TrackVisibility) -> Self {
         self.visibility = Some(visibility);
         self
@@ -270,6 +271,7 @@ impl Scene {
 
     /// Whether a target was ever built.
     #[cfg(test)]
+    #[allow(dead_code)]
     pub(crate) fn has_portal_target(&self) -> bool {
         self.portal.borrow().is_some()
     }
