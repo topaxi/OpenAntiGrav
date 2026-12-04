@@ -2616,3 +2616,64 @@ clears and stores, not their shading, so a card not drawn is nearly its whole co
 Tests: `tests::advert_views::one_view_encodes_only_the_cards_it_shows` (a card behind the camera is not
 encoded; with frustum culling off it is), `a_split_frame_encodes_every_card` and
 `a_frame_with_a_mod_shader_still_encodes_only_the_cards_it_shows`.
+
+## The ribbon's vertex (2026-12-04, `s21-hd-cpu`)
+
+**What changed.** Both exhaust ribbons (the PSP/PS2 one and HD's tube) upload
+`oag_fx::exhaust::TrailVertex`, 52 bytes, instead of `GpuVertex`, 104. The `exhaust trail` pipeline
+reads locations 0 to 4 only (`position`, `normal`, `colour`, `texcoord`, `lit`), which are
+`GpuVertex`'s first five fields; the new type is those fields at the same offsets, held there by
+compile-time assertions, so the shader is handed the same values. Sprites and flares keep `GpuVertex`.
+
+**Why this one.** On the Galaxy S21 (HD Vineta K forward, render scale 25, a 20 s `simpleperf` of the
+racing frame thread, `d` = `android_main`'s own CPU):
+
+- A write census of a live race (desktop, same code) found one write of **808,704 B every frame** into
+  the trail buffer, never repeating (eight craft of 972 vertices), of about 2 MB uploaded a frame.
+- `hd::Tube::extend_vertices` read 220 ms of the 20 s, 140 ms of it on the line that pushes a
+  segment's six vertices; `write_buffer`'s copies read 297 ms (all writes).
+
+**Same picture.** `--screenshot` of both builds at 1280x720, compared with `cmp`, all identical with
+ribbons on screen: HD Vineta K at ticks 420, 700 and 1500, HD two players at 900, Pulse PSP at 400
+and 900, and tick 900 of Pulse PS2, Pure, 2048 and Omega.
+
+**Desktop cost.** User instructions of one redrawn HD frame (Vineta K tick 1500, 1280x720, render
+scale 25), from `perf stat -e instructions:u` over `OAG_RENDER_BENCH=100` and `=1100` of a
+`perf-probe` release build, three rounds each: **17.915 M before, 17.735 M after** (-0.180 M, -1.0 %;
+a build's rounds agree within 0.01 M). Load 12 to 35, so no time was read.
+
+Both titles of the Vita/PS4 pair draw their ribbons through the same pipeline, and their frames are in
+the comparison above (2048 and Omega: **ported**, same code).
+
+**On the S21** the saving is smaller than whole-thread CPU time resolves
+([the S21 table](#the-ribbons-vertex-on-the-s21)).
+
+### The ribbon's vertex on the S21
+
+Galaxy S21 SM-G991B, `dist` APKs with `dev-cli` and profileable, before = main `ff9bca6b8`, after =
+`a1846e0d8`. HD Vineta K forward, Single Race, `--seed 1 --autopilot --render-scale 25
+--reflection-resolution quarter --bloom original --no-audio` through the launch file (the command in
+[bloom-setting.md](bloom-setting.md), "Reproducing"), over the phone's saved profile (FXAA, blob
+shadows, simplified lighting, `perf_overlay = "dev"`, ASTC). Run in the order before, after, after,
+before. Frame and phase figures are medians of the per-second lines over racing seconds 20 to 80; the
+thread columns are `utime + stime` from `/proc/<pid>/task/*/stat` at racing seconds about 20 and 80,
+divided by the frames the `frame-log` lines count in that window.
+
+| Run, build (start battery / AP C) | `frame_ms` | `cpu_ms - present_ms` | `scene` phase | `submit` phase | `android_main` CPU ms a frame | Mali backend thread |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 before (25.6 / 27.3) | 19.83 | 11.87 | 3.27 | 6.12 | 11.96 | 3.47 |
+| 2 after (29.2 / 31.2) | 18.16 | 11.70 | 3.06 | 6.32 | 12.08 | 3.45 |
+| 3 after (29.1 / 30.5) | 18.56 | 11.93 | 3.13 | 6.39 | 12.17 | 3.56 |
+| 4 before (29.2 / 30.4) | 18.91 | 12.13 | 3.41 | 6.32 | 12.51 | 3.58 |
+| **before, mean** | **19.37** | **12.00** | **3.34** | **6.22** | **12.23** | **3.52** |
+| **after, mean** | **18.36** | **11.82** | **3.10** | **6.36** | **12.12** | **3.50** |
+
+- **The `scene` phase (draw-list building, where the vertices are built and uploaded) is 0.24 ms lower.**
+  Both after runs are under both before runs, and under three more before runs of the same APK and
+  command taken the same day (3.31, 3.54, 3.38 ms). Two runs a side: confidence 60.
+- **Whole-thread CPU is not resolved**: -0.11 ms of `android_main`, against 0.55 ms between the two
+  before runs. `submit` did not fall (it was not expected to: no pass or draw changed).
+- The frame did not get worse. Its -1.0 ms is inside the run-to-run spread of this phone and is not
+  claimed.
+- **Not taken**: a `simpleperf` of the after build, which would attribute the saving to
+  `Tube::extend_vertices` and `write_buffer` (the before record's 220 ms and 297 ms of 20 s).
