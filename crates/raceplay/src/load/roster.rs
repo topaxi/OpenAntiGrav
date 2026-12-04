@@ -327,7 +327,7 @@ pub(super) fn teams(
     report: &mut Vec<String>,
 ) -> Vec<String> {
     let seed = options.roster_seed();
-    let pool = super::family::pool(craft_title.race, team, available);
+    let pool = super::family::pool(craft_title.race, team, available, report);
     let mut slot_teams =
         oag_race::roster::teams_for_slots(team, &pool, oag_gameplay::MAX_SHIPS, seed);
     apply_grid_teams(&mut slot_teams, &options.grid_teams, report);
