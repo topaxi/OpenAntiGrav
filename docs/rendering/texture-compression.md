@@ -152,6 +152,33 @@ racing seconds 15 to 140 (the `docs/tools/android.md` protocol), process GPU mem
 **APK size.** astcenc adds 220 symbols, 162 KB, to the 30.5 MB `.text` of `liboag_android.so`, and
 the APK now carries the NDK's `libc++_shared.so` (1.8 MB, about 0.6 MB compressed).
 
+## The default on a fresh profile (S21)
+
+2026-12-04 (`astc-auto`), release arm64 APK of `50365154c` without `dev-cli`, installed over the
+previous build. The phone's profile, replays and texture cache were moved aside, so settings were
+fresh (`texture_compression = "auto"` written, nothing chosen). HD Vineta K, launch file
+`--race --track /data/environments/01_vineta_k/track.vex --autopilot --no-intro --no-audio
+--frame-log`, default render settings. **Load** is the log's `oag run start` line to the first race
+frame (`frame-log size change on race`). The app was force-stopped between runs, so every run
+compiled its 100 pipelines with no persisted pipeline cache. One run each:
+
+| Run | Start, battery C | Load s | `astc:` report |
+| --- | ---: | ---: | --- |
+| 1, `auto`, empty texture cache | 27.9 | 15.3 | 0 from the cache, 499 as RGBA8 and queued |
+| 2, `auto`, cached | 32.0 | 12.3 | 499 from the cache (125.5 MiB), 0 queued |
+| 3, `original` set by hand | 32.0 | 12.5 | no line |
+| 4, `auto`, cached | 31.9 | 13.1 | 499 from the cache (125.5 MiB), 0 queued |
+
+- **The encoder wrote all 417 distinct textures in 227.0 s** on its one thread, while run 1's race
+  played (battery 39 C after it). One race was enough: run 2 missed nothing, so the 128 MiB queue
+  cap dropped nothing here. 417 entries take 108 MiB of storage.
+- **A cached load is no slower than `original`** within the 0.8 s the two cached runs differ by.
+- **Open:** run 1 took 2.2 to 3.0 s longer. It differs in two ways (the encoder running beside
+  the load, and the first launch after an install), so the cause is not isolated. A run with an
+  emptied texture cache that is not the first after an install would separate them.
+- The menu row reads `AUTO (ASTC)` on the phone, and a mid-race capture showed no blocking or
+  banding.
+
 ## Known limits
 
 - **The first race on a circuit is not slowed at load, and is now the default path.** A miss
