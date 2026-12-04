@@ -96,8 +96,7 @@ pub struct Options {
     pub scheme: oag_gameplay::ControlScheme,
     /// Print exits as well as entries.
     pub trace: bool,
-    /// The race `Launch Game` hands off to, if this capture should follow it
-    /// there.
+    /// The race `Launch Game` hands off to, if this capture should follow it there.
     ///
     /// `None` captures the front end and nothing else, which is what a run that
     /// never reaches `Launch Game` does anyway.
