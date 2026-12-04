@@ -51,7 +51,8 @@
 //! eight locators, `WO_SHIP_EXPLOSION_DEBRIS` and `WO_SHIP_EXPLO_SMOKE` at the model matrix, no
 //! `WO_SHIP_EXPLOSION` and no shockwave. HD names neither node effect
 //! (`docs/ghidra/functions/ps3-hdfury-eu/particle-triggers.md`): it throws `WO_SHIP_EXPLOSION` on
-//! entering state 4, at the same offset, with no shockwave, and its death plume on entering
+//! entering state 4, at the same offset, with no shockwave, handed twice the wreck's velocity
+//! (`docs/formats/pob.md`, "The blast carries the wreck's velocity"), and its death plume on entering
 //! state 5 (`ship-destroy.md`, rows 2 and 10; `race::damage_fx`). 2048 and Omega draw no wreck
 //! effect yet.
 
@@ -115,6 +116,9 @@ pub(super) struct WreckFx {
     last_explosion_at: Option<Vec3>,
     /// Whether the title throws the big blast and its shockwave at all.
     shockwave: bool,
+    /// How many times the wreck's velocity the big blast's particles carry, if the title's
+    /// spawn hands it any.
+    blast_carry: Option<f32>,
 }
 
 impl WreckFx {
@@ -125,12 +129,19 @@ impl WreckFx {
             started: 0,
             last_explosion_at: None,
             shockwave: true,
+            blast_carry: None,
         }
     }
 
     /// Whether the big blast is thrown when a wreck's state times out.
     pub(super) fn with_shockwave(mut self, on: bool) -> Self {
         self.shockwave = on;
+        self
+    }
+
+    /// The share of a wreck's velocity its big blast carries.
+    pub(super) fn with_blast_carry(mut self, factor: Option<f32>) -> Self {
+        self.blast_carry = factor;
         self
     }
 }
@@ -226,8 +237,12 @@ impl RaceView {
         if let Some(effect) = self.handles.get(Trigger::WreckExplosion).cloned() {
             let at = model.transform_point3(Vec3::new(0.0, -EXPLOSION_DROP, 0.0));
             // Chosen, not measured: scale `1.0`, as for the node effects.
-            if self.play_wreck_world_effect(&effect, at, up) {
+            if let Some(playing) = self.play_wreck_world_effect(&effect, at, up) {
                 self.wreck_fx.last_explosion_at = Some(at);
+                if let Some(factor) = self.wreck_fx.blast_carry {
+                    let velocity = core.sim.world.ships[slot].physics.body.linear_velocity;
+                    self.stage.carry(playing, &effect, velocity * factor);
+                }
             }
         }
         self.ride_wreck_nodes(core, slot, &[Trigger::WreckBigNode], BIG_BLAST_NODES);
@@ -238,21 +253,19 @@ impl RaceView {
         }
     }
 
-    /// One wreck effect placed in the world and let go; whether it started.
+    /// One wreck effect placed in the world and let go, and the instance if it started.
     fn play_wreck_world_effect(
         &mut self,
         effect: &std::sync::Arc<psys::Effect>,
         at: Vec3,
         up: Vec3,
-    ) -> bool {
-        let Some(playing) = self.stage.play(effect, at, 1.0) else {
-            return false;
-        };
+    ) -> Option<psys::Playing> {
+        let playing = self.stage.play(effect, at, 1.0)?;
         self.stage.orient(playing, up);
         self.stage
             .set_frame_scale(playing, oag_fx::exhaust::CRAFT_ROW_SCALE);
         self.wreck_fx.started += 1;
-        true
+        Some(playing)
     }
 
     /// Keeps every emitting wreck effect on its locator, letting go once it

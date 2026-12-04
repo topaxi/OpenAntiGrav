@@ -8,7 +8,7 @@
 
 use oag_title::{
     Burst, EffectSpec, Effects, Looks, NearLaw, Origin, ParticlePool, Platforms, Rule,
-    ShieldPalette, ShieldPalettes, Trigger, engine_effects,
+    ShieldPalette, ShieldPalettes, Trigger, WreckBlastCarry, engine_effects,
 };
 
 /// `FUN_000d9398`: six `absorb` locators, three mirrored pairs at `0.0`, `0.2`
@@ -157,6 +157,13 @@ pub const EFFECTS: &Effects = &{
     // `Rocket_SpawnCraftBlast` (`0x0014a7d8`), `0x0014a970`-`0x0014a98c`;
     // `docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`.
     effects.craft_blast_carry = Some(Origin::Measured);
+    // `Ship_PlayDestroyExplosion` (`0x000d96c8`), `0x000d9960`-`0x000d99a8`: the body's velocity
+    // times `1/60` times `2.0` into the instance; `docs/formats/pob.md`, "The blast carries the
+    // wreck's velocity".
+    effects.wreck_blast_carry = Some(WreckBlastCarry {
+        factor: 2.0,
+        origin: Origin::Measured,
+    });
     // `Psys_UpdateParticles` (`0x0028cc10`), `0x0028d0f0`-`0x0028d1bc`;
     // `docs/ghidra/functions/ps3-hdfury-eu/particle-render.md`, "The atlas frame".
     effects.flipbooks = Some(Origin::Measured);
@@ -223,6 +230,9 @@ const TURBULENCE: &[&str] = &[engine_effects::DETONATOR_EMP_EFFECT];
 /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`, "The pairs"). And the wreck's
 /// three: the blast's streaks, the death plume's and the debris fire's, which the original draws as
 /// sprite quads on a destroyed rival (`docs/formats/pob.md`, "The wreck against the original").
+/// And the Cannon's wall spark, whose `thin_streaks` and `plasma_goo` the original draws as
+/// stretched sprite quads where its rounds miss (`docs/formats/pob.md`, "The Cannon's wall spark
+/// against the original").
 const FAR_BARS: &[&str] = &[
     engine_effects::COLLISION_SPARK_EFFECT,
     engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
@@ -251,6 +261,7 @@ const FAR_BARS: &[&str] = &[
     engine_effects::EXPLOSION_EFFECT,
     engine_effects::DEATH_PLUME_EFFECT,
     engine_effects::DEBRIS_FIRE_EFFECT,
+    engine_effects::CANNON_SPARKS_EFFECT,
 ];
 
 /// The effects whose class-7 particles draw as the capped bar: the collision spark's `bits`, which
@@ -314,6 +325,8 @@ const TEMPLATES: &[&str] = &[
 /// LeachBeam's absorb (`particle-channels.md`, "The pairs"). And the wreck's death plume and
 /// debris fire, on a destroyed rival (`docs/formats/pob.md`, "The wreck against the original").
 /// And the Cannon's craft-hit spark (`ship-collision-fx.md`, "The Cannon's craft hit against the
+/// original").
+/// And the Cannon's wall spark (`docs/formats/pob.md`, "The Cannon's wall spark against the
 /// original").
 /// **Every other entry is unpaired**: it draws the sprite
 /// its own emitter names, and no capture of the original has judged the result.

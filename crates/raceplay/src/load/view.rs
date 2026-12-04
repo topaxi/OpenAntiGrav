@@ -1041,6 +1041,10 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             .effect_on(oag_title::Trigger::WreckExplosion)
             .is_some()
             && craft_title.destroyed.value.blast_at == oag_title::destroyed::BlastAt::DwellEnd,
+        wreck_blast_carry: craft_title
+            .effects
+            .wreck_blast_carry
+            .map(|carry| carry.factor),
         destroy_stations,
         intro_camera,
         intro_voice,

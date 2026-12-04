@@ -10,7 +10,13 @@
 //! ```
 //!
 //! `OAG_STREAK_TICKS` is `FROM,TO,STEP` in simulation ticks after the effect starts (default
-//! `30,240,4`). Each effect draws from HD's shared particle pool, is loaded with HD's own lists plus
+//! `30,240,4`). `OAG_STREAK_VELOCITY` is `x,y,z` in units a second handed to the effect as its
+//! carried velocity at the start (each emitter takes its own `+0x4d0` share), in the camera's
+//! axes: `x` right, `y` up, `z` towards the viewer. `OAG_STREAK_CAMERA` is
+//! `vx,vy,vz,below,behind`: a camera moving at that velocity, `behind` units back from the effect's
+//! start and `below` units above it, so HD's bar is built at one depth as in a race (the quads whose
+//! corners are all in front of it are the ones measured). `OAG_STREAK_ANCHOR` is `vx,vy,vz`: the
+//! velocity of the point an attached effect rides. Each effect draws from HD's shared particle pool, is loaded with HD's own lists plus
 //! its own name in `far_bars`, `capped_bars` and `sprites`, started at the origin at scale 1,
 //! stepped over four seeds, and measured as seen by a camera looking down -Z. Each streak emitter is measured alone: the others keep emitting, so a
 //! child spawns off its parent, but draw with zero alpha. `docs/rendering/particle-fill.md`,
@@ -18,7 +24,8 @@
 
 use oag_core::math::Vec3;
 use oag_core::rng::Rng;
-use oag_fx::psys::{Effect, Render, System, TICK_HZ};
+use oag_fx::psys::guard::GuardBand;
+use oag_fx::psys::{Cull, Effect, Render, System, TICK_HZ};
 
 /// The tenth, middle and ninth-tenth of `values`.
 fn deciles(values: &mut [f32]) -> (f32, f32, f32) {
@@ -29,22 +36,50 @@ fn deciles(values: &mut [f32]) -> (f32, f32, f32) {
     }
 }
 
-/// `(long, short, colour)` of every visible quad of `solo`'s ticks `from..to` in steps of `step`.
-fn quads(solo: &Effect, from: usize, to: usize, step: usize) -> Vec<(f32, f32, [f32; 4])> {
+/// `(long, short, colour, view depth)` of every visible quad of `solo`'s ticks `from..to` in steps of `step`.
+fn quads(
+    solo: &Effect,
+    from: usize,
+    to: usize,
+    step: usize,
+    carried: Vec3,
+    camera: Option<[f32; 5]>,
+    anchor: Vec3,
+) -> Vec<(f32, f32, [f32; 4], f32)> {
     let mut found = Vec::new();
     for seed in 1..=4u64 {
         let mut system = System::new();
         let mut rng = Rng::new(seed);
         system.ignite(solo, Vec3::ZERO, 1.0);
+        system.carry(solo, carried);
         for tick in 0..to {
-            system.advance(solo, 1.0 / TICK_HZ, Vec3::ZERO, Vec3::Y, &mut rng);
+            let at = anchor * (tick as f32 / TICK_HZ);
+            system.advance(solo, 1.0 / TICK_HZ, at, Vec3::Y, &mut rng);
             if tick < from || tick % step != 0 {
                 continue;
             }
-            let (additive, over) = system.vertices(solo, Vec3::X, Vec3::Y);
+            let band = camera.map(|[x, y, z, below, behind]| GuardBand {
+                eye: Vec3::new(0.0, below, behind) + Vec3::new(x, y, z) * (tick as f32 / TICK_HZ),
+                right: Vec3::X,
+                up: Vec3::Y,
+                forward: Vec3::NEG_Z,
+            });
+            let (mut additive, mut over) = (Vec::new(), Vec::new());
+            let cull = Cull {
+                guard: band.as_ref(),
+                near: None,
+            };
+            system.extend_vertices(&mut additive, &mut over, solo, Vec3::X, Vec3::Y, cull);
             for six in additive.chunks(6).chain(over.chunks(6)) {
                 // The strip's four corners: two across one end, two across the other.
                 let corners = [six[0], six[1], six[4], six[2]];
+                if let Some(band) = &band
+                    && corners
+                        .iter()
+                        .any(|c| (Vec3::from(c.position) - band.eye).dot(band.forward) < 0.5)
+                {
+                    continue;
+                }
                 let side = |a: usize, b: usize| {
                     let (p, q) = (corners[a].position, corners[b].position);
                     ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2)).sqrt()
@@ -53,7 +88,14 @@ fn quads(solo: &Effect, from: usize, to: usize, step: usize) -> Vec<(f32, f32, [
                 let second = (side(1, 2) + side(0, 3)) / 2.0;
                 let (long, short) = (first.max(second), first.min(second));
                 if short > 1e-4 && corners[0].colour[3] > 0.0 {
-                    found.push((long, short, corners[0].colour));
+                    let depth = band.as_ref().map_or(0.0, |band| {
+                        corners
+                            .iter()
+                            .map(|c| (Vec3::from(c.position) - band.eye).dot(band.forward))
+                            .sum::<f32>()
+                            / 4.0
+                    });
+                    found.push((long, short, corners[0].colour, depth));
                 }
             }
         }
@@ -78,6 +120,23 @@ fn streak_quads() {
     let [from, to, step] = ticks[..] else {
         panic!("OAG_STREAK_TICKS is FROM,TO,STEP");
     };
+    let vector = |name: &str| {
+        std::env::var(name).map_or(Vec3::ZERO, |value| {
+            let v: Vec<f32> = value
+                .split(',')
+                .map(|v| v.parse().expect("a velocity component"))
+                .collect();
+            Vec3::new(v[0], v[1], v[2])
+        })
+    };
+    let (carried, anchor) = (vector("OAG_STREAK_VELOCITY"), vector("OAG_STREAK_ANCHOR"));
+    let camera = std::env::var("OAG_STREAK_CAMERA").ok().map(|value| {
+        let v: Vec<f32> = value
+            .split(',')
+            .map(|v| v.parse().expect("a camera number"))
+            .collect();
+        <[f32; 5]>::try_from(v).expect("vx,vy,vz,below,behind")
+    });
     let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
         return;
     };
@@ -117,7 +176,7 @@ fn streak_quads() {
                     emitter.colour_divisor = f32::INFINITY;
                 }
             }
-            let found = quads(&solo, from, to, step);
+            let found = quads(&solo, from, to, step, carried, camera, anchor);
             let mut long: Vec<f32> = found.iter().map(|q| q.0).collect();
             let mut short: Vec<f32> = found.iter().map(|q| q.1).collect();
             let mut ratio: Vec<f32> = found.iter().map(|q| q.0 / q.1).collect();
@@ -127,9 +186,12 @@ fn streak_quads() {
             });
             let (long, short, ratio) =
                 (deciles(&mut long), deciles(&mut short), deciles(&mut ratio));
+            let depth = deciles(&mut found.iter().map(|q| q.3).collect::<Vec<f32>>()).1;
             println!(
-                "{name} {:<24} n={} long {:.3}/{:.3}/{:.3} short {:.3}/{:.3}/{:.3} ratio {:.2}/{:.2}/{:.2} rgba {:?}",
+                "{name} {:<24} inherit {} {:?} n={} long {:.3}/{:.3}/{:.3} short {:.3}/{:.3}/{:.3} ratio {:.2}/{:.2}/{:.2} rgba {:?} depth {depth:.1}",
                 spec.name,
+                spec.velocity_inherit,
+                spec.render,
                 found.len(),
                 long.0,
                 long.1,

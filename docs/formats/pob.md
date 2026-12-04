@@ -1767,7 +1767,7 @@ magic. The sweep is a no-op without `OAG_SWEEP`.
 
 | Source | Effects | Refused by name | With class 6 or 7 | Still on the white profile | Wired and white | Unwired and white | White emitters |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| HD/Fury | 84 | 1 | 69 | 42 | 12 | 30 | 72 |
+| HD/Fury | 84 | 1 | 69 | 41 | 11 | 30 | 70 |
 | 2048 | 100 | 2 | 51 | 43 | 11 | 32 | 70 |
 | Omega (`particles` and `particles2048`, 97 and 112 distinct) | 209 | 4 | 115 | 91 | 25 | 66 | 161 |
 | Pure (EU and USA, identical) | 37 | 0 | 13 | 8 | 4 | 4 | 10 |
@@ -1814,7 +1814,7 @@ frequency of the trigger. `c6`/`c7` are the streak emitters still white.
 | 7 | 1 | `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` | `LeachHitSpark` | measured | **wired** 2026-12-03 | a LeachBeam drain landing: one weapon only |
 | 8 | 2 | `WO_BOMB_EXPLO_DETONATOR`, `WO_MINE_EXPLO`, `WO_MINE_EXPLO_DETONATOR`, `WO_MINE_EXPLO_DETONATOR_DEAD` | the Mine and Detonator Bomb blasts | measured or inherited | c6 2 to 3 each; `WO_MINE_EXPLO` **wired** 2026-12-03 | mines and the Detonator's bomb; the Detonator three stay procedural (`particle-fill.md`, "The weapon effects' streaks against the original") |
 | 9 | 2 | `WO_ROCKET_EXPLO` | `CraftBlast` | inherited from Pulse | c6 3 | a Rocket on a craft; **decided procedural**, paired (`rocket-craft-blast.md`) |
-| 10 | 2 | `WO_CANNON_SPARKS`, `WO_MISSILE_BOUNCE`, `WO_MISSILE_HEAD`, `WO_QUAKE`, `WO_BOMB_SMOKERING`, `WO_SHURIKEN_BOUNCE`, `WO_SHURIKEN_EXPIRE`, `WO_REPULSER`, `WO_LEACHBEAM_CHARGING`, `WO_LEACHBEAM_ABSORB`, `WO_LEACHBEAM_ENERGY` | their weapon triggers | inherited from Pulse | c6 1 to 2 each | a weapon in flight or detonating; `WO_QUAKE` and `WO_MISSILE_HEAD` **wired** 2026-12-03, the others not (`particle-fill.md`, "The weapon effects' streaks against the original"); the Bomb's smoke ring `sparks` are **decided procedural** ("The Bomb's and the Missile's explosions paired") |
+| 10 | 2 | `WO_CANNON_SPARKS` (**wired** 2026-12-04), `WO_MISSILE_BOUNCE`, `WO_MISSILE_HEAD`, `WO_QUAKE`, `WO_BOMB_SMOKERING`, `WO_SHURIKEN_BOUNCE`, `WO_SHURIKEN_EXPIRE`, `WO_REPULSER`, `WO_LEACHBEAM_CHARGING`, `WO_LEACHBEAM_ABSORB`, `WO_LEACHBEAM_ENERGY` | their weapon triggers | inherited from Pulse | c6 1 to 2 each | a weapon in flight or detonating; `WO_QUAKE` and `WO_MISSILE_HEAD` **wired** 2026-12-03, the others not (`particle-fill.md`, "The weapon effects' streaks against the original"); the Bomb's smoke ring `sparks` are **decided procedural** ("The Bomb's and the Missile's explosions paired") |
 | 11 | 2 | `WO_PLASMA_CHARGING` | `PlasmaCharging` | measured | **wired** 2026-12-03 | `sparks`, the one class 7 emitter, is the capped bar with caps of `aspect` (4) x size (`ps3-hdfury-eu/engine-trail.md`, "The law") |
 | 12 | 3 | `WO_SHIP_EXPLOSION` | `WreckExplosion` | measured | **wired** 2026-12-03 | a craft destroyed ("The wreck against the original") |
 | 13 | 3 | `WO_SHIP_DEATH_DAMAGE_PLUME` | `WreckPlume` | measured | **wired** 2026-12-03 | the plume of a destroyed craft |
@@ -2013,6 +2013,106 @@ are HD only and its explosion `SPARKS` differs in texture, colour and size; the 
 differs too; the debris fire differs in schedule only, but no trigger plays it there. Omega's two
 directories carry the same streak emitters with different schedules and sizes: applies, not wired
 (its `WreckExplosion` and `WreckPlume` triggers are wired).
+
+#### The blast carries the wreck's velocity - 2026-12-04
+
+**The write.** `Ship_PlayDestroyExplosion` spawns `WO_SHIP_EXPLOSION`, looks the instance up by its
+handle (`0x0027c288`) and hands `Psys_SetInheritedVelocity` (`0x00283b40`, instance `+0x160`) the
+body's velocity (`*(ship + 0x6944) + 0x190`) times `1/60` and then times `2.0` on x, y and z, the w
+lane left at `1/60` (HD `0x000d9960`-`0x000d99a8`; the `vsel` mask at `0x00769cd0`, `1/60` at
+`0x008a8e90`, `2.0` at `0x008a8c80`). `Psys_InitParticle` adds instance `+0x160` times the
+emitter's `+0x4d0` to each newborn ([engine-trail.md](../ghidra/functions/ps3-hdfury-eu/engine-trail.md)),
+so each particle leaves with twice the wreck's velocity times that share, and `FIRESPIKES` and
+`SPARKS` author `+0x4d0 = 1`. The smoke and the craft blast carry the velocity once; this is the one
+spawn found that doubles it. Confidence 88 (a static read of three executables, below, that the two
+films agree with).
+
+**Against the films.** Ours is `streak_quads` with a camera moving at the wreck's velocity 33 units
+behind it (`OAG_STREAK_VELOCITY=-19,32,-298`, `OAG_STREAK_CAMERA=-9.6,16.1,-149.2,4,33`; the
+velocity in the camera's axes from `wreck1`'s `shots.json`, the 33 units from the first frame's
+spark depth; the model is not a posed pair). Written before reading the depths: no carry would let
+the camera drive through the cloud, once would hold it at one depth, twice would push it away.
+
+| Median view depth at ticks 4, 6, 8, 10 | `FIRESPIKES` | `SPARKS` |
+| --- | --- | --- |
+| original, `wreck1` / `wreck2` | 31, 30, 37, 43 / 33, 37, 43, 60 | 33, 28, 28, 27 / 29, 28, 27, 26 |
+| ours, no carry | 23, 19, 15, 12 | 23, 18, 13, 8 |
+| ours, once | 28, 29, 29, 29 | 27, 25, 22, 18 |
+| ours, twice | 35, 39, 44, 48 | 33, 33, 32, 31 |
+
+| `FIRESPIKES` long side at ticks 4, 6, 8, 10 | quads |
+| --- | --- |
+| original, `wreck1` / `wreck2` | 12.0, 17.6, 30.2, 99.9 / 11.4, 18.3, 37.3, 112 |
+| ours, no carry, same camera | 11.5, 16.5, 23.3, 27.5 |
+| ours, once | 13.0, 19.0, 26.6, 39.0 |
+| ours, twice | 15.0, 23.1, 35.2, 55.5 |
+
+Length alone does not separate once from twice before tick 10; the depth does. With twice every frame is within 0.5x to 2x; the tick-10 miss below (0.19x) came from a
+camera at rest as well as the missing carry. `FIRE_TRAILS_ONEQUAD` is within 0.5x to 2x with the
+carry too (18.0, 26.4, 35.3, 48.7 against 17.8, 17.3, 26.0, 59.0).
+
+**Wired** on HD, Omega and 2048 (`oag_title::Effects::wreck_blast_carry`, factor `2.0`;
+`race::wreck_fx`). Pulse and Pure write no velocity and keep none. The velocity is the craft's own
+at the tick our blast is thrown.
+
+**In a race of ours** (`--race --mode single_race --opponents --hold cross --force-wreck 360:7`,
+`--ticks 366` and `370`, a rival just past GO), the frames differ with the carry switched off and on:
+with it the fireball stays about the moving wreck, without it the cloud trails behind. Ours' fireball
+reads far whiter than the original's in both arms; that is not this change.
+
+**2048 and Omega: ported.** Omega's `Ship_PlayDestroyExplosion` (`0x012f7a60`) multiplies the body's
+velocity (`+0xa0`) by `0.033333335` (`2/60`) on x, y and z and `0.016666668` on w before
+`FUN_016e0350`; 2048's (`0x811bc2bc`) multiplies body `+0x90` by `1/60` and then `2.0` before
+`FUN_812aa644`. Static only: no Vita3K or shadPS4 frame of a wreck was taken.
+
+**What stays open.** The death plume's `sparks` (original long side 0.9 to 4.5, ours 0.42 median):
+a moving anchor leaves ours unchanged, and a carried velocity once or twice reads 0.52 and 0.60, so
+velocity does not account for it; the plume's spawn (`0x002a18ec`, attached) writes no velocity.
+The explosion `SPARKS` 2.2x quad count at tick 4 is unchanged (the carry moves no count).
+
+#### The Cannon's wall spark against the original - 2026-12-04
+
+`WO_CANNON_SPARKS` is what a Cannon round throws as it dies on the track or a wall
+([cannon.md](../ghidra/functions/ps3-hdfury-eu/cannon.md)). Its five emitters name five sprites;
+`thin_streaks` (`explosion_01_blurred_yellow_streaks_128x128`) and `plasma_goo` (`spark_mblurred`)
+are class 6.
+
+**Capture.** RPCS3 0.0.44-20683 on the weapons-on Talon's Junction grid state,
+`scripts/rpcs3-hd-particle-ring.py --arm-cannon --back 20 --side 7 --press-frames 90`, a real
+TRIANGLE press, the writes of [ship-collision-fx.md](../ghidra/functions/ps3-hdfury-eu/ship-collision-fx.md#the-cannons-craft-hit-against-the-original)
+(the Cannon's slot and the player held 20 units behind and 7 to the side of a rival every frame, so
+the rounds miss it and meet the track). Two films from two restores,
+`data/reference/hd-capture/cannon-hit/miss1` and `miss2`; in both the rival's shield stays at 140.
+Written before the second film: the streak sprite is bound in both miss films and in neither
+control. Both films bind all five sprites at 100 to 150 units, and `ctl-l2` binds none, nor do the
+hit films bind the yellow streaks. `plasma_goo`'s quads count 16, 32, 48 and so on, one burst's 16
+each round, which is exactly ours' count per burst. Confidence 85 that the quads are this effect's.
+
+**Geometry**, median view units over all frames (`scripts/hd-particle-geometry.py`), and ours
+(`streak_quads`, one burst pooled over a round every 3 ticks, the films' rate):
+
+| Emitter | Quantity | `miss1` | `miss2` | Ours |
+| --- | --- | --- | --- | --- |
+| `thin_streaks` | long, short | 5.12, 1.18 | 5.10, 1.15 | about 5.2, 0.94 |
+| | long over short | 4.21 | 4.39 | about 6 |
+| | quads a frame | 9 | 16 | 12 |
+| `plasma_goo` | long, short | 2.51, 0.80 | 2.04, 0.80 | about 1.6, 0.80 |
+| | long over short | 3.14 | 2.54 | about 2 |
+
+Everything is within 0.5x to 2x (the tolerance the Cannon's craft hit was held to). Our sweep is a
+stationary burst seen head on, so it is not a posed pair; the picture is judged by eye. Ours,
+`--race --mode time_trial --give cannon --hold cross,left --press square --ticks 70`: the white
+needles and white knot at the wall become yellow sparks and short streaks, as the original's wall
+hits are.
+
+**Wired** (confidence 80): `WO_CANNON_SPARKS` in `far_bars` (its sprites were already listed)
+(`the_cannon_wall_spark_streaks_load_as_sprite_bars_where_the_title_lists_them`). The census moves
+from 42 to 41 white HD effects.
+
+**2048 and Omega.** 2048's and Omega's `particles2048` `WO_CANNON_SPARKS` is another file (one
+`LONGSPARKS` streak and no `thin_streaks` or `plasma_goo`): checked, differs. Omega's `Data\particles`
+copy carries HD's two streak emitters with other sizes and schedules: checked, applies, not wired (no
+Omega frame of a missed round).
 
 #### Against the original, 2026-12-03 (`damage-fire`)
 
