@@ -1582,6 +1582,19 @@ setting = "graphics.water"
 values = ["off", "original", "enhanced", "hd", "2048", "omega"]
 
 
+# The title's own glow. `original` is the default on every device; `off` draws none;
+# `reduced` draws it at half size on each axis with the same radius, on the titles whose
+# chain has such a form (Wipeout HD and the Omega Collection), and is narrowed out of the row
+# elsewhere (`Definition::drop_unavailable_reduced_bloom`). A chain that also drives the
+# exposure keeps doing so. Applied to the race on screen from the next frame. See
+# `docs/rendering/bloom-setting.md`.
+[[page.entry]]
+kind = "choice"
+label = "BLOOM"
+string_id = "OAG_GRAPHICS_BLOOM"
+setting = "graphics.bloom"
+values = ["original", "reduced", "off"]
+
 # How far out an authored `LodGroup` switches to its coarser tiers. `original`
 # is the recovered rule - `LodGroup_SelectChild`'s per-frame switch at the
 # distances the disc authors, 30 units on a Pulse craft - and the default.

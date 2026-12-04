@@ -374,6 +374,7 @@ pub const TITLE: &Title = &Title {
         },
         // HD's shield law with the cockpit-floored target alpha; the colour is each team's own
         // `ShieldColour` (`docs/ghidra/functions/ps4-omega-eu/shield.md`).
+        reduced_bloom: true,
         ..oag_title::Looks::unread(oag_title::ShieldPalettes {
             ps2: oag_title::ShieldPalette::Omega,
             elsewhere: oag_title::ShieldPalette::Omega,

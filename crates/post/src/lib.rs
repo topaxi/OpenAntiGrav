@@ -34,6 +34,7 @@ pub mod bloom;
 pub mod fsr1;
 pub mod fsr3;
 pub mod fxaa;
+mod glow;
 mod group_cache;
 pub mod hd_bloom;
 pub mod hd_zoom;
@@ -50,6 +51,8 @@ pub mod wo_composite;
 
 #[cfg(test)]
 mod split_fixture;
+
+pub use glow::Glow;
 
 /// A sampled 2D colour texture, at `binding`, visible to the fragment stage.
 ///

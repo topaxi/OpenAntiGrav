@@ -2,7 +2,8 @@
 //! against its live CPU mesh, and the pass end to end on a flat scene.
 
 use super::*;
-use crate::hd_bloom::{Chain, Glow, Params};
+use crate::Glow;
+use crate::hd_bloom::{Chain, Params};
 
 /// HD's numbers, as `oag_hd::race::ZOOM_RING` carries them.
 pub(super) fn tuning() -> Tuning {

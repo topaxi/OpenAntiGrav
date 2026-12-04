@@ -667,6 +667,7 @@ pub(crate) fn race_launch(
     let needs_profile = cli.render.shadow_resolution.is_none()
         || cli.render.circuit_lighting.is_none()
         || cli.render.reflection_resolution.is_none()
+        || cli.render.bloom.is_none()
         || cli.render.scene_precision.is_none();
     let source_profile = needs_profile
         .then(|| crate::water_setting::profile_for_source(settings, &options.source))
@@ -680,6 +681,10 @@ pub(crate) fn race_launch(
     options.reflection_resolution = cli.render.reflection_resolution.unwrap_or_else(|| {
         source_profile.map_or_else(Default::default, |profile| profile.reflection_resolution)
     });
+    options.bloom = cli
+        .render
+        .bloom
+        .unwrap_or_else(|| source_profile.map_or_else(Default::default, |profile| profile.bloom));
     options.scene_precision = cli.render.scene_precision.unwrap_or_else(|| {
         source_profile.map_or_else(Default::default, |profile| profile.scene_precision)
     });
@@ -917,6 +922,7 @@ pub(crate) fn race_launch(
                 msaa: render_profile.msaa,
                 motion_blur: render_profile.motion_blur,
                 motion_blur_resolution: render_profile.motion_blur_resolution,
+                bloom: render_profile.bloom,
                 hud_scale: settings.graphics.hud_scale,
                 hud_safe_area: settings.graphics.hud_safe_area,
                 dynamic_hud: settings.display.dynamic_hud,

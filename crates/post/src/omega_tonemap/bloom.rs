@@ -111,11 +111,19 @@ enum Slot {
 #[derive(Debug)]
 pub(super) struct Levels {
     base: (u32, u32),
+    /// How many times smaller than [`law::bloom_base`]'s the levels are on each axis.
+    shrink: u32,
     a: Vec<Target>,
     b: Vec<Target>,
     passes: Vec<Pass>,
     /// The share the constants were last written for.
     written: std::cell::Cell<Option<[f32; 2]>>,
+}
+
+/// Level 0 for a frame of `size`, `shrink` times smaller on each axis than the original's.
+fn shrunk_base(size: (u32, u32), shrink: u32) -> (u32, u32) {
+    let base = law::bloom_base(size);
+    ((base.0 / shrink).max(1), (base.1 / shrink).max(1))
 }
 
 /// The texels of a `size` target a view covering `share` of the frame fills.
@@ -131,8 +139,9 @@ impl Levels {
         sampler: &wgpu::Sampler,
         bloom: &law::Bloom,
         size: (u32, u32),
+        shrink: u32,
     ) -> Self {
-        let base = law::bloom_base(size);
+        let base = shrunk_base(size, shrink);
         let sizes: Vec<_> = (0..law::BLOOM_LEVELS)
             .map(|level| law::bloom_level_size(base, level))
             .collect();
@@ -144,6 +153,10 @@ impl Levels {
                 Slot::A(i) => (&a[i].view, sizes[i]),
                 Slot::B(i) => (&b[i].view, sizes[i]),
             };
+            // A reduced chain's texels are `shrink` of the original's wide, so a tap one of
+            // the original's apart is `1 / shrink` of these: the blur reaches as far on screen.
+            let axis: (f32, f32) = axis;
+            let axis = (axis.0 / shrink as f32, axis.1 / shrink as f32);
             let uniform = oag_gpu::init_buffer::init(
                 device,
                 "omega bloom pass",
@@ -215,6 +228,7 @@ impl Levels {
         }
         Self {
             base,
+            shrink,
             a,
             b,
             passes,
@@ -229,7 +243,7 @@ impl Levels {
 
     /// Whether these targets fit a frame of `size`.
     pub(super) fn fits(&self, size: (u32, u32)) -> bool {
-        self.base == law::bloom_base(size)
+        self.base == shrunk_base(size, self.shrink)
     }
 
     /// What the bright pass writes and the composite reads.

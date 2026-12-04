@@ -251,7 +251,10 @@ impl Scene {
                     (viewport.2 as u32, viewport.3 as u32),
                 );
             }
-        } else if (self.bloom.is_some() || self.ps2_bloom.is_some()) && whole {
+        } else if (self.bloom.is_some() || self.ps2_bloom.is_some())
+            && whole
+            && !self.bloom_off.get()
+        {
             // The recovered post-process, reading the alpha channel the scene
             // stamped (`GlowMask::Stamped`, or the PS2's `StampedByTexel`) and
             // adding a blurred copy of the masked colour back over the frame.

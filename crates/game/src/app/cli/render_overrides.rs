@@ -55,6 +55,9 @@ impl Cli {
         if let Some(resolution) = self.render.reflection_resolution {
             profile.reflection_resolution = resolution;
         }
+        if let Some(bloom) = self.render.bloom {
+            profile.bloom = bloom;
+        }
         if let Some(screen_filter) = &self.render.screen_filter {
             profile.screen_filter = screen_filter.clone();
         }
