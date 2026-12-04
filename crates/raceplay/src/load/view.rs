@@ -1201,6 +1201,10 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         loaded.view.scenery_fx.lens_flare =
             lens_flare::read(&track_blob, &mut loaded.report).map(Box::new);
     }
+    if let Some(flare) = title.sun_flare {
+        loaded.view.scenery_fx.sun_flare =
+            sun_flare::read(&mut archives, &track, flare, &mut loaded.report).map(Box::new);
+    }
     if track_module && loaded.view.scenery_fx.weather.is_none() {
         pulse_psp::place_driven_weather(&mut loaded, title, &mut archives);
     }

@@ -200,6 +200,36 @@ fn only_pure_on_a_psp_draws_the_sun_lens_flare() {
     }
 }
 
+/// The 2048-lineage sun flare (`docs/ghidra/functions/ps4-omega-eu/lens-flare.md`) is 2048's
+/// and Omega's alone: 2048 finds the sun with a smoothed visibility query and draws the H ray or
+/// fan, Omega with a `SunMask`-weighted depth cone and its authored scale keys. Pulse, Pure and HD
+/// have none, so Pure's own law never meets it.
+#[test]
+fn only_2048_and_omega_draw_the_2048_lineage_sun_flare() {
+    use oag_title::sun_flare::Occlusion;
+    for title in ALL {
+        match title.sun_flare {
+            Some(flare) if title.name == oag_2048::TITLE.name => {
+                assert!(matches!(flare.occlusion, Occlusion::Query { .. }));
+                assert!(flare.reads_h_ray && !flare.authored_scale);
+            }
+            Some(flare) if title.name == oag_omega::TITLE.name => {
+                assert!(matches!(
+                    flare.occlusion,
+                    Occlusion::Cone { stale, .. } if stale == 0.0
+                ));
+                assert!(!flare.reads_h_ray && flare.authored_scale);
+            }
+            Some(_) => panic!("{} draws the 2048-lineage sun flare", title.name),
+            None => assert!(
+                title.name != oag_2048::TITLE.name && title.name != oag_omega::TITLE.name,
+                "{} lost its sun flare",
+                title.name
+            ),
+        }
+    }
+}
+
 /// Pure alone steps its front end's text pens up to whole pixels (PPSSPP, `docs/ui/menus-original.md`,
 /// "Pure's text pens step up to whole pixels"): the other titles draw the pen in fractions.
 #[test]

@@ -59,6 +59,9 @@ pub struct Plan {
     /// Boxed: the plan is copied by value through `start` in an unoptimised build, where the
     /// race tests' stacks have no room for a bigger one.
     pub lens_flare: Option<Box<oag_fx::lens_flare::Setup>>,
+    /// Its sun's 2048-lineage lens flare, on a title whose `sun_flare` is set and a circuit
+    /// whose `.EnvSettings` sets `Use Lens Flare`. Boxed for the reason [`Self::lens_flare`] is.
+    pub sun_flare: Option<Box<oag_fx::sun_flare::Setup>>,
     /// The PSP bloom's composite lands before the HUD, on a title whose
     /// `Looks::bloom_under_hud` applies.
     pub bloom_under_hud: bool,
@@ -90,6 +93,7 @@ const SEVERITY: f32 = 1.0;
 pub struct SceneryFx {
     weather: Weather,
     lens_flare: Option<Box<oag_fx::lens_flare::Setup>>,
+    sun_flare: Option<Box<oag_fx::sun_flare::Setup>>,
     bloom_under_hud: bool,
     sun: Option<[f32; 3]>,
     sun_turn: Option<crate::foreign::art::motion::SunTurn>,
@@ -115,6 +119,7 @@ impl SceneryFx {
             placed,
             weather,
             lens_flare,
+            sun_flare,
             bloom_under_hud,
             sun,
             sun_turn,
@@ -123,6 +128,7 @@ impl SceneryFx {
         } = plan;
         Self {
             lens_flare,
+            sun_flare,
             bloom_under_hud,
             sun,
             sun_turn,
@@ -166,6 +172,12 @@ impl SceneryFx {
     #[must_use]
     pub fn lens_flare(&self) -> Option<&oag_fx::lens_flare::Setup> {
         self.lens_flare.as_deref()
+    }
+
+    /// The circuit's 2048-lineage sun flare, when its title draws one and the circuit sets it.
+    #[must_use]
+    pub fn sun_flare(&self) -> Option<&oag_fx::sun_flare::Setup> {
+        self.sun_flare.as_deref()
     }
 
     /// Towards the track's own sun at `seconds` on the animation clock, where

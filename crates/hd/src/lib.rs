@@ -166,6 +166,9 @@ pub const TITLE: &Title = &Title {
         // read live on RPCS3 as well.
         cooling: [0.025, 0.0, 0.01],
     }),
+    // HD ships `LensFlare.cpp` too; its law is unread here
+    // (`docs/ghidra/functions/ps4-omega-eu/lens-flare.md`, "Lineage").
+    sun_flare: None,
     flare: &oag_title::flare::Flare::PerTeam(oag_title::flare::Authored {
         stem: "engineflare",
         always: "EF_Main",
