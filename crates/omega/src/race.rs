@@ -553,7 +553,26 @@ pub const WWISE_CUES: oag_title::WwiseCues = oag_title::WwiseCues {
     // value is the case that event sets, which for AG Systems the bank spells
     // `Team_AG_Systems`: `docs/ghidra/functions/ps4-omega-eu/wwise-cues.md`,
     // "The `TeamName` switch".
-    team_switch: Some(oag_title::WwiseTeamSwitch {
+    // `FUN_01288e10` posts `Set_State__MODE__<name>` on its mode switch
+    // (patch), and each of those events of `frontend.bnk` sets `Game_MODE`:
+    // single race posts `ArcadeRace`, which sets `SingleRace`. Head to head
+    // has no case of its own and takes single race's: chosen, not measured.
+    // `docs/ghidra/functions/ps4-omega-eu/wwise-cues.md`, "The `Game_MODE`
+    // state".
+    mode_switch: Some(oag_title::WwiseKeyedSwitch {
+        group: "Game_MODE",
+        values: &[
+            ("single_race", "SingleRace"),
+            ("head_to_head", "SingleRace"),
+            ("time_trial", "TimeTrial"),
+            ("speed_lap", "SpeedLap"),
+            ("zone", "Zone"),
+            ("eliminator", "Eliminator"),
+            ("detonator", "Detonator"),
+            ("tournament", "Tournament"),
+        ],
+    }),
+    team_switch: Some(oag_title::WwiseKeyedSwitch {
         group: "VoiceReg__TeamName",
         values: &[
             ("Feisar", "Team_Feisar"),
