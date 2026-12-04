@@ -893,3 +893,25 @@ pub const LAUNCH_HOVER: oag_title::launch_hover::LaunchHover =
         // HD skips both on Zone modes; whether Omega's craft update does is not read.
         in_zone: oag_title::pre_race::Sourced::inherited(false, "Wipeout HD"),
     };
+
+/// The sun lens flare (`FUN_0161d3f0`'s three blocks): the scene's depth in a 0.75 degree cone
+/// round the sun, weighted by `SunMask.gnf` and reduced to one term
+/// (`docs/ghidra/functions/ps4-omega-eu/lens-flare.md`, "Occlusion on Omega"). The five keys
+/// Omega adds are read; the H ray keys are authored and never read.
+pub const SUN_FLARE: oag_title::sun_flare::SunFlare = oag_title::sun_flare::SunFlare {
+    atlas: "/data/tex/lensflare/lensflarecomponents_256x256.gnf",
+    rays: "/data/tex/lensflare/lensflarecomponents_rays.gnf",
+    h_ray: "/data/tex/lensflare/lensflarecomponent_ray2.gnf",
+    occlusion: oag_title::sun_flare::Occlusion::Cone {
+        mask: "/data/tex/sunmask.gnf",
+        // `pi/2 - 1.5577063` (`0x017f7f80`).
+        half_angle: 0.013_09,
+        // The `Scale` program's `0x3fa7642a`.
+        scale: 1.307_744_3,
+        // The unbound `Texture1` still holding `SunMask`'s centre texel.
+        stale: 1.0,
+    },
+    authored_scale: true,
+    reads_h_ray: false,
+    origin: oag_title::Origin::Measured,
+};

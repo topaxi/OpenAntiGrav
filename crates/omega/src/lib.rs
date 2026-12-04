@@ -137,6 +137,7 @@ pub const TITLE: &Title = &Title {
     // **Per team, on 2048's shape**: an `EngineFlare.vex` + `.rcsmodel`
     // beside each hull with `EF_Main`/`EF_Boost` groups. The sprite is the
     // executable's own literal `data/Tex/EngineFlare/Engine_Flare_Rich.gnf`.
+    sun_flare: Some(&race::SUN_FLARE),
     flare: &oag_title::flare::Flare::PerTeam(oag_title::flare::Authored {
         stem: "engineflare",
         always: "EF_Main",
