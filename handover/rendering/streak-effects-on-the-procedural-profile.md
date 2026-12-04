@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [hd, pulse, 2048, omega, pure]
-updated: 2026-12-03
-summary: "42 HD, 43 2048, 91 Omega, 8 Pure effects streak on the white profile; each needs a capture, a trigger or a size read."
+updated: 2026-12-04
+summary: "41 HD, 43 2048, 91 Omega, 8 Pure effects streak on the white profile; each needs a capture, a trigger or a size read."
 categories: [rendering]
 size: L (60)
 difficulty: medium (55)
@@ -20,7 +20,7 @@ runs on both).
 
 ## Open
 
-Counts: HD 42 effects (12 triggered), 2048 43 (11), Omega 91 (25), Pure 8 (4; the two collision sparks drew the bar on 2026-12-03). **Nothing here is
+Counts: HD 41 effects (11 triggered), 2048 43 (11), Omega 91 (25), Pure 8 (4; the two collision sparks drew the bar on 2026-12-03). **Nothing here is
 `ready-to-wire`: wiring is per effect against a matched capture of the original** (the list fields' own
 rule), and no frame of these has been paired. Rows are ranked by how often the trigger fires in an
 ordinary race (contacts, then hit and pickup effects, then weapons, then wrecks; the basis per effect
@@ -31,8 +31,8 @@ is in `pob.md`, "Ranked by exposure"):
 | 1 | HD | contacts: `WO_SHIP_COLL_SPARK_NODAMAGE` **wired** 2026-12-03 (`ship-collision-fx.md`, "The no-damage spark against the original"; its root template quad is open); `WO_BLUE_WELDER` draws nothing on HD (`circuit_effects` unread) | closed for the spark | the welder waits on HD placed-effect loading (not a streak question) |
 | 2 | HD | the damage states: `WO_DAMAGE_MODERATE` and `_CRITICAL` **wired** 2026-12-03 (far bar, CRITICAL also `SPRITES`; CRITICAL captured on the original, `pob.md`, "The HD hit fire"); `_MILD` **decided, stays procedural** (the original's nozzle shows no distinguishable difference, `pob.md`) | closed | - |
 | 3 | HD | `WO_WEAPON_ABSORB`, `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` and `WO_SHIP_SPARK_DAMAGE_WEAPON` **wired** 2026-12-03 (`ship-collision-fx.md`, "The Cannon's craft hit against the original") | closed for HD | Omega's HD-layout copy of the Cannon spark has the same three class-6 emitters (checked, applies, not wired); the `particles2048` copies differ; neither is paired (row 8) |
-| 5 | HD | weapons: `WO_QUAKE`, `WO_MINE_EXPLO`, `WO_MISSILE_HEAD` **wired** 2026-12-03; Missile bounce and LeachBeam absorb **wired** 2026-12-03 (HD's stepped size, `particle-channels.md`); decided or unpaired: Detonator mine and bomb blasts (worse on the pair, or no pair), Cannon, LeachBeam charging and energy (nothing bound), Shuriken and Repulser (HD never fires them); `WO_ROCKET_EXPLO` and the Bomb smoke ring **decided procedural** | measure | `particle-fill.md`, "The weapon effects' streaks against the original"; the Next Steps below |
-| 6 | HD | the wreck: `WO_SHIP_EXPLOSION`, `WO_SHIP_DEATH_DAMAGE_PLUME`, `WO_DEBRIS_FIRE` **wired** 2026-12-03 against two RPCS3 wreck films (`pob.md`, "The wreck against the original") | closed | - |
+| 5 | HD | weapons: `WO_QUAKE`, `WO_MINE_EXPLO`, `WO_MISSILE_HEAD` **wired** 2026-12-03; Missile bounce and LeachBeam absorb **wired** 2026-12-03 (HD's stepped size, `particle-channels.md`); decided or unpaired: Detonator mine and bomb blasts (worse on the pair, or no pair), LeachBeam charging and energy (nothing bound), Shuriken and Repulser (HD never fires them); `WO_ROCKET_EXPLO` and the Bomb smoke ring **decided procedural**; `WO_CANNON_SPARKS` **wired** 2026-12-04 | measure | `particle-fill.md`, "The weapon effects' streaks against the original"; the Next Steps below |
+| 6 | HD | the wreck: `WO_SHIP_EXPLOSION`, `WO_SHIP_DEATH_DAMAGE_PLUME`, `WO_DEBRIS_FIRE` **wired** 2026-12-03 against two RPCS3 wreck films (`pob.md`, "The wreck against the original"); the blast carries twice the wreck's velocity since 2026-12-04, on HD, Omega and 2048 | closed except the plume `sparks` length | Next Step 1 |
 | 7 | Pure | 4 wired effects: the wreck sparks (c7 1), Quake (c6 2), Missile bounce and explosion (c7 1 each). **Done 2026-12-03**: the two collision sparks (damage c6 2 + c7 1, no-damage c6 2) and the Plasma head (c6 1), `pool_bars` and `capped_bars` | measure | the original's GE list holds each one's strips (`particle-bars.md`, "Live"); Plasma head: wired on the picture 2026-12-03 (the arc-length metric did not separate it); Quake: bar nearer on count, level on hue, ours too strong either way; Missile: ours' missile must reach a wall; wreck sparks: the rival's wreck is too small and far in ours' frame |
 | 8 | 2048, Omega | **Done 2026-12-03** (`streak-lineage`): HD's streak effects that either title ships with a trigger draw bars: 2048 the collision spark pair, the Plasma collapse and the Rocket flare; Omega those plus the absorb, Plasma head and expand and the Rocket track blast (`pob.md`, "The 2048 and Omega check"). Open: `WO_BOMB_RAYS` and the damage states have no trigger on either; 2048's draw is HD's law by lineage (its executable unread) and only the contact spark was framed; the Quake and Mine blast on Omega are listed too (2026-12-03, `omega-effects-sync`, unpaired); ours shows two or three streaks where the original's contact shows about a dozen (cause unread); `--pose-spark` panics on 2048 (the hull has no hit-spark anchors) | measure | the contact spark's count: matched poses and a count of ours' live particles, or the spawn read in 2048's executable |
 | 9 | all | effects with no trigger (HD 29, 2048 32, Omega 66, Pure 4) | measure | none until a trigger is recovered: they draw nothing today |
@@ -40,14 +40,19 @@ is in `pob.md`, "Ranked by exposure"):
 ## Next Steps
 
 0. Pickup state 8 (HUD "Machine Gun", damage 5, a green shell for seconds) is not the Cannon (state 3 is) and
-   is unidentified; `WO_CANNON_SPARKS` (the round on a wall) is still unpaired, and the armed miss film
-   `data/reference/hd-capture/cannon-hit/miss1` has quads far out on the track to start from
-   (`rpcs3-hd-particle-ring.py --arm-cannon --side 7`). Kind: capture. 1 hour.
-1. The wreck's leftovers (`pob.md`, "The wreck against the original"): the plume's `sparks` are 2x to 8x
-   shorter in ours at rest (re-run `streak_quads` with the wreck's velocity, or pose ours on a moving
-   wreck); our `FIRESPIKES` at tick 10 is a fifth of the original's length; the explosion's `SPARKS` ratio and
-   count are 2.2x at tick 4. Kind: read, then capture. 1 to 2 hours. 2048 and Omega are checked, not wired
-   (Omega ships the same streaks; 2048's blast differs).
+   is unidentified. Kind: capture. 30 minutes.
+1. The wreck's leftovers (`pob.md`, "The blast carries the wreck's velocity"): the death plume's `sparks` are
+   0.42 long in ours against 0.9 to 4.5; a moving anchor changes nothing and a carried velocity of once or twice
+   reads 0.52 and 0.60, so it is not velocity: read how `PartRender` builds its previous point for an attached
+   instance (and whether the attached matrix's motion reaches the instance). The explosion `SPARKS` 2.2x quad
+   count at tick 4 is unexplained. Kind: read, then capture. 1 to 2 hours. 2048 and Omega: the carry is ported,
+   no frame of either taken.
+13. The Rocket wall blast's direction (`particle-fill.md`, "A Rocket on the wall paired"): HD hands the blast the
+   rocket's velocity reflected about the hit normal (`Rocket_Update` `0x001246e0`-`0x00124738`), ours none. Open:
+   the magnitude (read as `1.0` with no `1/60`, which would be 60x the other writers' unit); read `r1+0x84` and
+   the unit of instance `+0x160` for this instance, or probe it live, then carry the hit normal in the track-hit
+   event and pair on `rocketwall1`/`rocketwall2`. The volley's wall placement (ours narrower and tighter) is a
+   separate `oag-weapons` projectile question. Kind: read, then wire. Half a day. Omega and 2048 unread.
 2. Pure row 7: settle Quake's strength, a Missile that reaches its wall, and the wreck sparks on a near wreck (`particle-bars.md`, "Not wired").
    Kind: capture, then wire. 3 to 4 hours (recipes: `scripts/psp-pure-contact-frames.py --spawn`,
    `psp-pure-weapon-fire.py --dump-at`, `psp-pure-contact-ours.py`; weapon pairs press **square**).
