@@ -1,6 +1,6 @@
 # The 2048-lineage sun lens flare (`LensFlare.cpp`), Omega and 2048
 
-Read 2026-12-04 (lane `empire-climb`) from Omega's `eboot.bin` (EU, base build, `/omega/eboot-ps4-omega-eu.bin`) and
+Read 2026-12-04 (lanes `empire-climb`, then `flare-read` for the programs, occlusion and gates) from Omega's `eboot.bin` (EU, base build, `/omega/eboot-ps4-omega-eu.bin`) and
 2048's `eboot.elf` (EU v1.04, `/2048/eboot-vita-2048-eu-v104.elf`). Static read only: no live capture. Confidence per
 claim, rubric in [`confidence-rubric.md`](../../../reverse-engineering/confidence-rubric.md). Pure's flare (a different,
 older law) is [`docs/rendering/lens-flare.md`](../../../rendering/lens-flare.md).
@@ -71,11 +71,15 @@ is this flare: `LensFlare_Draw` and `LensFlare_DrawSunQuad` read `+0x428` (confi
 point in NDC, `a` is the aspect correction both compiles divide x by (`1 / (proj[1][1] / proj[0][0])`-shaped; exact source
 not traced).
 
-1. **Visibility** (Omega `0x0161d404`.., confidence 85): `c = dot(d, -forward)`; nothing when `c <= 0`; else clamp `c` to
-   `+-0.999`, `t = acos(c)^4`; `intensity = 1 - t` when `t <= 1`, else off. Stored at `+0x78`, with `+0x7c = 1.0` (on) or 0.
-   **Pure's law is `1 - acos(c)`, linear; this lineage raises the angle to the fourth power.** 2048's slots are `+0x40` and
-   `+0x44`; its writer was not found in this read (`LensFlare_Draw` reads them, `+0x44 < 0.01` skips the draw).
-2. **Alpha base:** `A = on * intensity * 0.85` (Omega, the `+0x7c * 0.85 * +0x78` product before `0x0161ecbc`; 2048 `local_138`, identical, confidence 85).
+1. **Visibility** (Omega `0x0161d404`.., 2048 `LensFlare_UpdateVisibility` `0x8127e30a`; confidence 88, the second
+   binary agreeing): `c = dot(d, -forward)`; nothing when `c <= 0`; else clamp `c` to `+-0.999`, `t = acos(c)^4` (2048:
+   libm, then `pow(.., 4.0)` with `vmov.f32 s1, 0x40800000` at `0x8127e5b0`); `intensity = 1 - t` when `t <= 1`,
+   else off. Omega stores it at `+0x78`, with `+0x7c = 1.0` (on) or 0; 2048 at `+0x40`.
+   **Pure's law is `1 - acos(c)`, linear; this lineage raises the angle to the fourth power.** 2048's `+0x44` is not a
+   second intensity: it is the smoothed occlusion ("Occlusion on 2048" below); `+0x44 < 0.01` skips 2048's draw.
+2. **Alpha base:** `A = on * intensity * 0.85` on Omega (the `+0x7c * 0.85 * +0x78` product before `0x0161ecbc`,
+   confidence 85); `A = vis * intensity * 0.85` on 2048 (`local_138 = +0x44 * +0x40 * 0.85`, confidence 85), so 2048's
+   occlusion is a CPU factor inside `A` and Omega's is a per-fragment multiply (below).
 3. **Glow quad**, the first quad of `LensFlare_Draw` and of Omega's ring block (both, confidence 80): half-height `s = (sqrt(1 + k) - |S|) * 0.18 + 0.02` in NDC y (`k` is a per-run
    constant both compiles cache once; `|S|` the sun's NDC distance from the centre), half-width `s / a`, atlas cell 0
    (`u, v` in `0..0.5`), colour `Sun color * 0.6 * A^2 * Sun Brightness` on Omega (`0x0161ecbc`); on 2048 `0.6` times a power of `A`
@@ -83,13 +87,21 @@ not traced).
    **A second, different quad:** `LensFlare_DrawSunQuad` (2048, drawn from the scene pass `FUN_8101bc7a`) and Omega's block
    from `0x0161e213` write one quad at the sun, depth 0.9, atlas `u` 0.5..1, `v` 0..0.5, half-height 0.2 on 2048 and
    `Sun Scale * 0.2` on Omega (0 on Empire Climb, so zero area there), coloured `Sun color` (2048) or `Sun color * Sun
-   Brightness` (Omega). Whether this depth-tested quad is what feeds the `occlusion` sampler is open; Omega's zero-area
-   quad against the original's visible glow is the falsifier to test that against (confidence 50 either way).
-4. **H ray, 2048 only** (`LensFlare_Draw`, `+0x481` set, confidence 70): drawn when the alpha factor exceeds 0.2;
-   `w = min((A' - 0.2) * 2.857, 1) * Max Brightness`; a quad of half-height `Height` and half-width
+   Brightness` (Omega). **It does not feed occlusion on either title** (confidence 85): Omega's occlusion is a separate
+   depth-only render of the scene into its own target, and 2048's is a GPU visibility query on its own primitive (both
+   below). On Omega the sun-quad block binds the `occlusion` texture itself (`0x0161e848`, between the block's start
+   `0x0161e213` and the ring block `0x0161e87e`), so occlusion attenuates the sun quad; on 2048 `LensFlare_DrawSunQuad` is
+   gated by `+0x48` (sun behind the camera) only and relies on its depth test. So Empire Climb's `Sun Scale 0` removes
+   Omega's sun quad and leaves the glow and rings, which is what the original shows.
+4. **H ray, 2048 only** (`LensFlare_Draw`, `+0x481` set, confidence 85 on the gate, 70 on the quad): drawn when the
+   **smoothed occlusion `vis` (`+0x44`) exceeds 0.15** (`vcgt.f32 d0, d4, d0` against `0x3e19999a` at `0x8127ffba`;
+   the 0.2 this page gave before is the ring loop's starting `f`, not this gate);
+   `w = min((vis - 0.15) * 2.857143, 1) * Max Brightness` (`0x4036db6e` = 1/0.35 at `0x8127ffd4`, `d8 = 1.0` from
+   `0x8127f08a`, `Max Brightness` `+0x490`); a quad of half-height `Height` and half-width
    `Min Width + (sqrt(1 + k) - |S|) * (Max Width - Min Width)` centred on the sun, texture `Rays`, colour `w` times the
-   sun-tinted `A` terms. **Without** the H ray (`+0x481` clear) 2048 draws six rays fanned at `i * 60 deg + 0.1 rad`
-   instead, when `A' > 0.6`. Which `A'` (the alpha or the intensity alone) is not settled.
+   sun-tinted `A` terms. **Without** the H ray (`+0x481` clear, branch at `0x8127f28a`) 2048 draws six rays fanned at
+   `i * 60 deg + 0.1 rad` instead, when **`vis > 0.6`** (`0x3f19999a`, `0x8127f2a4`), of length
+   `(vis - 0.6) * 2.5 * s * 4.5` (confidence 80). Both gates read the occlusion alone, not the intensity.
 5. **Ten rings** (both, confidence 85 on the structure, 75 on the per-entry fields): ring `i` (0..9) uses table entry
    `e = (i + 1) mod 6`; its centre is `lerp(S, 0, f)` with `f` starting at 0.2 and `* 1.5` per ring; its size starts at
    `0.2 * |S|/k' * cycle[i mod 4]` (Omega times `Lens Flare Scale` and the flicker factor) and grows `* 1.45` per ring;
@@ -99,7 +111,7 @@ not traced).
    `clampB = clamp((dist - fadeB0) / (fadeB1 - fadeB0), 0, 1)`, `nearFade = (|S|/k' - 0.3) * 3.33 + 1` when `|S|/k' < 0.3`
    else 1, 0.7 with flicker off; Omega reads `Sun color` at `0x0161f202` and `Brightness` at `0x0161f437` in the loop
    (2048 has no `Brightness`);
-   `splitOffset.y = clamp((d - fadeB0)/(fadeB1 - fadeB0)) * table.split`.
+   `splitOffset.y = clamp((d - fadeB0)/(fadeB1 - fadeB0)) * table.split`, a chromatic split in the programs (below).
 
 The ring table (both executables):
 
@@ -114,30 +126,167 @@ The ring table (both executables):
 
 Size cycle: `0.2660, 0.5985, 0.1332, 0.4655`.
 
-## What is not read, and blocks wiring
+## The flare programs and `IN.splitOffset`
 
-Wiring the law above as it stands would be a guess in three places, so nothing is wired:
+Read 2026-12-04 (lane `flare-read`), static, both binaries.
 
-- **Occlusion.** Neither CPU path counts covered samples (Pure's 16-sample depth probe is not here). Omega's constructor
-  binds a sampler named `occlusion` on the flare programs, and the `+0x7c` "on" word is only ever 0 or 1 on the CPU: the
-  hiding behind scenery is done by the fragment program. Read `LensFlare_fp` (Omega: loaded by name in `FUN_01703d10`,
-  `0x01703f38`; 2048: `LensFlare_fp` string `0x814d06f8`, bound in `LensFlare_Construct` via `DAT_819474e8`) and find
-  the texture bound to that sampler (Omega's other `g_LensFlare` reader `FUN_015962c0`, `0x01596e03`).
-- **`IN.splitOffset`.** Each ring vertex carries `(0, split)`; what the vertex program does with it (an offset along the
-  sun line, a UV shift into the `_Rays` atlas) is in `LensFlare_vp`.
-- **2048's visibility writer** (`+0x40`, `+0x44`) and the exact `A'` that gates the H ray and the fan.
+**Omega.** Both programs are GCN blobs inside `eboot.bin`, registered by `FUN_01703d10` as `{name, blob, size}`: `LensFlare_vp`
+at `0x0195f290` (0x260 bytes, file offset `0x95d380`), `LensFlare_fp` at `0x0195efb0` (0x2e0 bytes, file `0x95d0a0`).
+Decoded with `cargo run -p oag-rcs --example gcn_dump -- <omega eboot.bin> --at 0x95d3a4` (and `--at 0x95d0c4`;
+[`gcn.md`](../../../formats/gcn.md)):
 
-Read recipe, about half a day: dump both flare programs (Omega's engine shader pack, found by following `FUN_01703d10`'s
-name lookup; 2048 by the container's SHA-256 with `scripts/vita-gxp.py` from a Vita3K shader log), read the `occlusion`
-sampler's source and `splitOffset`'s use, then decompile `FUN_015962c0` (Omega) and the writers of `g_LensFlare + 0x40`
-on 2048 (`get_xrefs_to 0x815247e0` lists `FUN_811466a6` `0x8114679a`, unread). A live check after that: one PPSSPP-style
-watch is not available here, so use `scripts/wipeout-pc-*` on the native Omega port to read `g_LensFlare + 0x78/+0x7c` at
-the pair's pose.
+```text
+LensFlare_vp (14 instructions)                LensFlare_fp (47 instructions)
+exp pos0  IN.position.xyz, 1.0                 occ   = sample(OcclusionTexture, (0.5, 0.5)).r
+param0 = IN.colour                             R     = sample(Texture, texCoord1).r
+param1 = IN.texCoord             (texCoord0)   G, A  = sample(Texture, texCoord0).ga
+param2 = IN.texCoord - splitOffset (texCoord1) B     = sample(Texture, texCoord2).b
+param3 = IN.texCoord + splitOffset (texCoord2) out   = (R*occ*col.r, G*occ*col.g, B*occ*col.b, A*col.a)
+```
+
+So **`IN.splitOffset` is a chromatic split** (confidence 84: exact instruction read, every operand decoded, and 2048's
+program below agrees): positions arrive already in clip space (`w = 1`), and each ring samples red at `uv - split`, green
+and alpha at `uv`, blue at `uv + split`, where `split = (0, splitOffset.y)` from the ring table. Since `splitOffset.x` is
+0, the fringe runs along the atlas `v` axis of the quad. Occlusion is **one scalar per frame** (a single texel at the
+constant `(0.5, 0.5)`), multiplies RGB only and never alpha (confidence 84).
+
+**2048.** The two programs are embedded GXP blobs, registered by `FUN_8128022a`: `LensFlare_vp` at `0x81527770`
+(program `#18` of `patch-v104/eboot.elf`, `python3 scripts/vita-gxp.py list`), `LensFlare_fp` at `0x8152a540` (program
+`#48`, file `0x52b540`; Ghidra's 32 bytes at that address equal the file's). `#48` declares **one** sampler, `tex`, and
+no occlusion sampler (confidence 88, its parameter table). `scripts/vita-usse.py disasm <eboot.elf> 18` gives
+`o10 = pa8 - pa12` and `o12 = pa8 + pa12` (`texCoord -/+ splitOffset`), the same split (confidence 80); `#48` fetches
+`tex` at three interpolants and assembles green and alpha from the first, blue from the third, red from the second
+(`pck` at instructions 1 and 2, confidence 70), then `mul.f16 pa4.xyz, pa4.xyz, pa4.xyz` and multiplies by the vertex
+colour. **That `mul` squares the texel's RGB on 2048; Omega's program has no such step** (confidence 50: it rests on
+`vita-usse.py`'s operand decode, not checked against a run).
+
+## Occlusion on Omega (`occlusion` sampler)
+
+**What is bound** (confidence 85, two consistent bind sites): the constructor stores each program's `texture` and
+`occlusion` sampler slots (`FUN_01796600` lookups, `0x0138f02d`..`0x0138f13c`); the sun-quad block and the ring block
+both bind slot `+0x16c` (program `[7]`'s `occlusion`) to `0x02033bb8`, the view of a **1x1 `R32 float` target**
+(format word `0x204704`: Gnm surface 4 `k32`, channel type 7 `Float`) made in `FUN_016134d0` (`0x016177d7`). It belongs
+to the object `g_SunOcclusion` (`0x02033a40`, vtable `0x01926cb8`, built in `FUN_01634fb0`, torn down by `FUN_01634320`):
+
+| `g_SunOcclusion +` | What |
+| --- | --- |
+| `+0x08`, `+0x18` | the `Threshold` program (`FUN_0178d340`) |
+| `+0x28` | `10000.0`, the sun view's far distance (`0x0161752a`) |
+| `+0x30` | 64x64 depth target (`FUN_017a4ac0(.., 6, 0x40, 0x40, 1)`), its texture view `+0x70` |
+| `+0xa8` | `Data/tex/SunMask.gnf` (`FUN_015fb4c0`, `0x01601d2c`) |
+| `+0xb0`, `+0xf0`/`+0xf8` | 32x32 `R8 unorm` target with a full mip chain, its view |
+| `+0x130`, `+0x170`/`+0x178` | the 1x1 `R32 float` target, its view (the flare's `occlusion`) |
+| `+0x1b0`..`+0x1c0` | the `Scale` program (`FUN_017807a0`) |
+
+**What fills it, per frame** (confidence 75 for the chain, each step read once):
+
+1. `FUN_015c63a0` builds a perspective view from the camera towards `Physical Sun direction` (`0x01e3c260`): the angle
+   constant is `1.5577063` (`0x017f7f80`) = `pi/2 - 0.01309`, so a **half-angle of 0.75 degrees** (a 1.5 degree cone round
+   the sun, confidence 60: the projection was skimmed, not traced term by term), far `+0x28 = 10000`. It opens the pass
+   with `FUN_016304d0(2, &g_SunOcclusion, 0, 0)`; the pass executor `FUN_01629ce0` calls vtable `+0x10`
+   (`SunOcclusion_BeginPass` `0x016345d0`: no colour target, depth target `+0x30`, 64x64 viewport). The scene's drawables
+   are then submitted into it (`FUN_016220d0(2, ..)` and `FUN_01633a20`): **scene geometry, depth only**.
+2. Vtable `+0x18`, `SunOcclusion_Reduce` `0x01634710`, after the pass:
+   - a full-screen quad (`FUN_01784020`) into the 32x32 target with the `Threshold` program
+     (eboot GCN program at file `0x965d74`): `out = sample_c_lz(DepthTexture, uv, Threshold) * sample(MaskTexture, uv).r`,
+     `Threshold = 1.0` (`0x3f800000` written to its constant), so a texel is the mask where the depth is still the clear
+     value and 0 where scenery covers it;
+   - `FUN_01793c50` builds the 32x32's mip chain (a box average down to 1x1);
+   - a full-screen quad into the 1x1 target with the `Scale` program (file `0x966004`):
+     `out = sample(Texture1, uv) + Scale * sample(Texture0, uv)`, `Texture0` = the 32x32's last mip,
+     `Scale.x = 1.3077443` (`0x3fa7642a`).
+
+**`Scale` is the mask's normaliser** (confidence 80: an arithmetic match, not a run). `SunMask.gnf` is 32x32, BC7 with
+number format 9 (sRGB, its `T#` word 1 `0x26900008`), white at the centre and black in the corners. Its red channel
+averages 0.7841 as stored and **0.7665 after the sRGB decode the hardware applies, whose inverse is 1.3046**, within
+0.24 % of the shipped 1.3077; the 8-bit 32x32 target's rounding is enough to account for the rest. So
+`Scale * mean(visible * mask)` is 1.0 with the sun in the clear and falls to 0 as scenery covers the cone.
+
+**`Texture1` is not bound by this pass.** The `Scale` draw sets texture slot 0 only (`+0x6ec`); slot 1 (`+0x70c`) was
+last set to `SunMask` by the `Threshold` draw. The state commit `FUN_01792dc0` uploads only dirty slots, and
+`FUN_01215720` (set pixel shader) swaps the program pointer and clears nothing, so statically slot 1 still holds
+`SunMask`, sampled at the 1x1 target's centre, where the mask is 1.0. **Read that way, Omega's occlusion term is
+`1 + Scale * mean(visible * mask)`: about 2.0 with the sun clear and 1.0 fully covered, never 0**, and the float target
+does not clamp it (confidence 55). The alternative, a null slot that samples 0, gives the normalised `0..1` fraction
+(confidence 40). The two differ by a factor of 2 on every flare fragment with the sun clear, Empire Climb included.
+**Falsifier:** an Omega reference frame with the sun fully behind scenery but inside the view. None of the 24 Omega
+race originals on the compare page qualifies (2026-12-04: all are start-grid poses; only Empire Climb has the sun in
+frame, and it is clear). With the stale binding
+the flare stays at half its clear-sky brightness; with a null slot it vanishes. Read instead of seen: the 1x1 texel on
+`wipeout_pc` (the native port) at the Empire Climb pose, or a GPU capture of the 1x1 target in shadPS4.
+
+## Occlusion on 2048 (GPU visibility queries)
+
+2048 has no occlusion texture. Its flare registers a slot with a small **visibility-query manager**, `g_VisQuery`
+(`0x815249a8`, twelve 0x38-byte slots, shared with `EngineFlare_Importer` `FUN_812700d4`; [`2048 page`](../vita-2048-eu-v104/lens-flare.md)):
+
+- `LensFlare_Construct` registers slot `+0x4c` with `VisQuery_Register` (`0x8129e394`).
+- `LensFlare_Draw` stores the query centre `+0x50 = camera + 2000 * d` (`0x44fa0000`, the multiply-accumulate before
+  `*(+0x50) = ..`); `LensFlare_UpdateVisibility` re-arms the slot every frame with `VisQuery_Set(120.0, slot, +0x50)`
+  (`0x8129e3f0`, `0x42f00000` at `0x8127e620`).
+- In the pass runner's case 6, after the flare is drawn, `VisQuery_DrawAll` (`0x8129e1e4`) draws each live slot's
+  primitive (a debug-draw shape scaled by the slot's `120.0`, `FUN_81297558`) twice into the GXM visibility buffer:
+  query `2i` with depth function `0x1c00000`, query `2i + 1` with `0xc00000`. Those are GXM's
+  `ALWAYS` and `LESS_EQUAL` values by vitasdk's enum (not checked against a header in this read).
+- `VisQuery_Resolve` (`0x8129e104`, from `FUN_811466a6` each frame) rotates the triple-buffered counters and writes
+  `ratio = passed / total` per slot; `VisQuery_GetRatio` (`0x8129e460`) returns it.
+- `LensFlare_UpdateVisibility` (`0x8127e30a`, vtable slot `+0xc`) then sets
+  `+0x44 = ratio < old ? ratio : 0.3 * ratio + 0.7 * old` (`0x8127e5f6`..`0x8127e648`): **the visible fraction drops at
+  once and recovers 30 % of the way each frame**.
+
+Confidence 85 for the ratio and the smoothing (instruction read, two consistent readers), 70 that the two counts are
+total and unoccluded samples (the depth-function mapping above), 60 for the query's position and size (one writer each,
+the primitive's mesh not read: `FUN_81297020` draws kind `*(DAT_81524974 + ..)+0x30`, a sphere, box or quad changes the
+edge fraction). The query is drawn after the flare and its counters are triple-buffered, so the flare reads a result up to two
+frames old; the smoothing and the lag are per rendered frame, not per tick (the original's frame rate is not measured
+here; at 30 fps the recovery's time constant would be about 0.1 s).
+
+## The H Ray flag per circuit
+
+Every `*.EnvSettings` in Omega's `data00`..`data04.psarc` and 2048's `data.psarc`, `dlc1.psarc`, `dlc2.psarc` (the
+patch's `data1`/`data2` carry none). Reproduce with, per archive `A`:
+
+```sh
+python3 scripts/psarc.py list "$A" | awk '{print $3}' | grep -i 'envsettings$' | while read -r e; do
+  printf '%s\t' "$e"
+  python3 scripts/psarc.py cat "$A" "$e" | grep -E '"Lighting\.(Use Lens Flare|Lens Flare)' | tr '\n' ';'
+  echo
+done
+```
+
+| Set | `Use Lens Flare` | `H Ray` | `H Ray Min / Max Width, Height, Max Brightness` |
+| --- | :---: | :---: | --- |
+| 2048 base: altima, arena, cathedral, mall, park, sol, subway, tower | 1 | 1 | 0.2 / 1.2, 0.06, 2 |
+| 2048 base: bridge | 1 | 1 | 0.2 / 1.0, 0.08, 2 |
+| 2048 base: square | 1 | 1 | 0.2 / 1.0, 0.07, 2 |
+| 2048 DLC1 (HD circuits) and DLC2, both directions; Vineta K | 1 | 0 | 0.5 / 1.6, 0.14, 0.275; Vineta K 0.2 / 1.0, 0.08, 2 |
+| 2048 `data.psarc` copies of DLC1 `track_reversed` (Anulpha, Moa Therma, Vineta K) | 1 | absent | |
+| Omega `environments2048/*` (the same ten) and `zone2048.envsettings` | 1 | 1 | as 2048 |
+| Omega `environments/*` (HD circuits, both directions) and `zone.envsettings` | 1 | 0 | as 2048's DLC |
+| Omega `zone_1`..`zone_4`, every front end (`fe*`) | 0 | 0 | |
+
+So on 2048 the H ray is the base circuits' look and the six-ray fan the HD circuits'; Omega authors the same flags but
+never reads them (above).
+
+## What is still open
+
+- **Omega's `Texture1`** in the `Scale` pass (stale `SunMask`, giving `1..2`, or empty, giving `0..1`): the falsifier
+  and the read are in "Occlusion on Omega".
+- **2048's query primitive** (mesh kind) and the GXM depth-function values: decompile `FUN_81297020`'s kind branch;
+  check `0x1c00000`/`0xc00000` against vitasdk's `SceGxmDepthFunc`.
+- **2048's fragment `mul`** squaring RGB (confidence 50): check `vita-usse.py`'s `nmad` source decode against a second
+  program with a known result, or a Vita3K shader log of a flare frame (`scripts/vita-gxp.py`).
+- The sun view's half-angle (0.75 degrees, confidence 60): trace the projection terms in `FUN_015c63a0` before
+  `0x015cd863`.
 
 ## Lineage
 
 - **2048 against Omega: checked, differs in part.** Same file (`LensFlare.cpp`), same textures, byte-identical ring
-  tables and size cycle, same ring loop and glow quad; the `acos^4` visibility is read on Omega only (2048's writer is unread). Omega adds five
+  tables and size cycle, same ring loop and glow quad, the same `acos^4` visibility and the same chromatic split in the
+  vertex program. **Occlusion differs in mechanism and in law:** Omega renders the scene's depth in a 1.5 degree cone
+  round the sun and multiplies every flare fragment's RGB by one reduced texel; 2048 counts a GPU visibility query's
+  samples, smooths the fraction on the CPU and folds it into `A` (squared in the glow) and into the H ray and fan gates.
+  2048's fragment program also squares the texel colour (confidence 50); Omega's does not. Omega adds five
   authored keys (scale, sun scale, brightness, sun brightness, flicker) and has no H ray (confidence 80) and no six-ray fan
   in the code read (confidence 70: only `FUN_0161d3f0`'s three blocks were read); 2048 has both and hardcodes the rest.
   Wiring must take 2048's constants from its own code, never Omega's file values.
