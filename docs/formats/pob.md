@@ -2055,6 +2055,11 @@ carry too (18.0, 26.4, 35.3, 48.7 against 17.8, 17.3, 26.0, 59.0).
 `race::wreck_fx`). Pulse and Pure write no velocity and keep none. The velocity is the craft's own
 at the tick our blast is thrown.
 
+**In a race of ours** (`--race --mode single_race --opponents --hold cross --force-wreck 360:7`,
+`--ticks 366` and `370`, a rival just past GO), the frames differ with the carry switched off and on:
+with it the fireball stays about the moving wreck, without it the cloud trails behind. Ours' fireball
+reads far whiter than the original's in both arms; that is not this change.
+
 **2048 and Omega: ported.** Omega's `Ship_PlayDestroyExplosion` (`0x012f7a60`) multiplies the body's
 velocity (`+0xa0`) by `0.033333335` (`2/60`) on x, y and z and `0.016666668` on w before
 `FUN_016e0350`; 2048's (`0x811bc2bc`) multiplies body `+0x90` by `1/60` and then `2.0` before
