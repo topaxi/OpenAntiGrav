@@ -264,7 +264,11 @@ fn build(
             .applies(archives.layout.platform);
     let preview = crate::preview::Preview::new(device, queue, format, anisotropy, model)?;
     let preview = if shine {
-        preview.with_hull_shine(device, queue, format, anisotropy)?
+        let steps = crate::preview::stepped_hull::steps(
+            &title.looks.menu_hull_depth,
+            archives.layout.platform,
+        );
+        preview.with_hull_shine(device, queue, format, anisotropy, steps)?
     } else {
         preview
     };

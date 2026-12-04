@@ -238,6 +238,7 @@ fn capture_pixels(
         stamp_pipeline: _,
         foliage: _,
         foliage_later: _,
+        stepped: _,
         plain_draws: _,
         plain_blend: _,
         prepass: _,
