@@ -237,3 +237,102 @@ fn changing_the_value_under_an_unmoved_cursor_resets_the_timer() {
          carrying the old row's clock forward"
     );
 }
+
+#[test]
+fn settings_layout_clips_overflowing_labels_and_marquees_focused_one() {
+    use oag_ui::frontend::Placed;
+    use oag_ui::menu::{Frame, SettingsLayout};
+
+    let spec = oag_pulse::FRONT_END
+        .menu
+        .and_then(|s| s.settings)
+        .expect("Pulse settings spec");
+    let screen = r#"
+        <Screen name="Single Player">
+        <LeftLayer>
+        <Text><Values idstring="A" font="small" x="50" y="35"></Values></Text>
+        <List name="A"><Values font="small" x="250" y="35"></Values><Entry idstring="X"></Entry></List>
+        <List name="B"><Values font="small" x="250" y="58"></Values><Entry idstring="X"></Entry></List>
+        </LeftLayer>
+        </Screen>"#;
+    let sheet = (
+        spec.sheet.to_string(),
+        Placed {
+            x: 0,
+            y: 0,
+            width: 512,
+            height: 128,
+            quad_extent: None,
+            quad_centre: None,
+            blend: None,
+            scale: [1.0, 1.0],
+        },
+    );
+    let layout = SettingsLayout::read(screen, &Default::default(), spec, &[sheet]).unwrap();
+    let frame = Frame {
+        settings: Some(layout.clone()),
+        ..Frame::default()
+    };
+    let definition = oag_ui::menu::Definition::parse(
+        r#"
+        toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/menu.tosd", version = "1.0.0" }
+        root = "graphics_advanced"
+        [[page]]
+        id = "graphics_advanced"
+        [[page.entry]]
+        kind = "choice"
+        label = "SCREEN FILTER STRENGTH AND MORE"
+        setting = "graphics.filter"
+        values = ["off"]
+        [[page.entry]]
+        kind = "choice"
+        label = "ANISOTROPIC FILTERING AND MORE"
+        setting = "graphics.af"
+        values = ["16x"]
+        "#,
+        &oag_ui::language::StringTable::default(),
+    )
+    .unwrap();
+    let menu = Menu::new(definition);
+    let list = oag_ui::menu::draw_list(
+        &menu,
+        &skin(),
+        &|_| Vec::new(),
+        &measure,
+        None,
+        &frame,
+        false,
+    )
+    .flatten();
+    let (after, clips) = apply_settings(
+        list,
+        &menu,
+        &skin(),
+        &layout,
+        &|_, text| text.chars().count() as f32 * 8.0,
+        1.5,
+    );
+    assert_eq!(clips.len(), 2, "both overflowing labels are clipped");
+    for &(_, left, right) in &clips {
+        assert_eq!(left, 50.0);
+        assert_eq!(right, 222.0);
+    }
+    let focused_x = after
+        .iter()
+        .find_map(|d| match d {
+            Draw::FacedText { x, text, .. } if text == "SCREEN FILTER STRENGTH AND MORE" => {
+                Some(*x)
+            }
+            _ => None,
+        })
+        .unwrap();
+    let unfocused_x = after
+        .iter()
+        .find_map(|d| match d {
+            Draw::FacedText { x, text, .. } if text == "ANISOTROPIC FILTERING AND MORE" => Some(*x),
+            _ => None,
+        })
+        .unwrap();
+    assert!(focused_x < 50.0, "focused overflowing label scrolls left");
+    assert_eq!(unfocused_x, 50.0, "unfocused overflowing label stays still");
+}

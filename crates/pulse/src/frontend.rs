@@ -208,11 +208,25 @@ pub const MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
     list: None,
     // Racebox's settings page, as the original draws it - see
     // `oag_title::MenuSettings`. `Single Player` is the screen, in
-    // `RaceBox_Definition.xml`; this build's `race` page stands in its place.
+    // `RaceBox_Definition.xml`; this build's `race` page and the other
+    // settings pages with options to change draw with its layout.
     settings: Some(oag_title::MenuSettings {
         file: r"Data\Plugins\PI001\GUI\RaceBox_Definition.xml",
         screen: "Single Player",
-        pages: &["race", "pulse-single"],
+        pages: &[
+            "race",
+            "pulse-single",
+            "display",
+            "graphics",
+            "graphics_advanced",
+            "audio",
+            "music",
+            "controls",
+            "touch_controls",
+            "pilots",
+            "benchmark_options",
+            "mod_detail",
+        ],
         font: "Title",
         sheet: r"Data\FE\Images\pulse_assets.mip",
         arrow: [[289.0, 76.0, 9.0, 10.0], [314.0, 76.0, 9.0, 10.0]],

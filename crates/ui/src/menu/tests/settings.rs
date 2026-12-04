@@ -115,8 +115,8 @@ fn a_page_in_the_list_draws_rules_columns_and_arrows() {
         list.iter()
             .filter(|d| matches!(d, Draw::GradientFill { .. }))
             .count(),
-        3,
-        "the screen's rules"
+        7,
+        "the screen's rules plus extended rules for all 3 rows"
     );
     let label = list.iter().find_map(|d| match d {
         Draw::FacedText {

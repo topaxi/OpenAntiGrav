@@ -375,7 +375,17 @@ impl MenuStage {
             reason = "a tick is milliseconds; f32 holds it exactly"
         )]
         {
-            self.marquee.tick(dt as f32, marquee::focus(&self.menu));
+            let focus = if self
+                .frame
+                .settings
+                .as_ref()
+                .is_some_and(|layout| layout.draws(&self.menu.page().id))
+            {
+                marquee::settings_focus(&self.menu)
+            } else {
+                marquee::focus(&self.menu)
+            };
+            self.marquee.tick(dt as f32, focus);
             self.ticker_elapsed += dt as f32;
         }
         // The campaign footer's own ticker clock - free-running, the same
@@ -1112,7 +1122,7 @@ impl MenuStage {
         // is between steps; at the step itself the page has arrived and nothing is held.
         let tail = self.change_tail.as_ref().filter(|_| self.draw_alpha < 1.0);
         let back = (1.0 - self.draw_alpha) * self.step_dt;
-        let (list, clip) = match self.change.as_ref().or(tail) {
+        let (list, clip, extra_clips) = match self.change.as_ref().or(tail) {
             // The page being left grows and fades out; the one arriving grows
             // into place from smaller and fades in. Both run off one tween, so
             // they cannot drift apart. The backdrop is drawn once, by the page
@@ -1132,20 +1142,41 @@ impl MenuStage {
                 list.extend(going.body);
                 list.extend(coming.chrome);
                 list.extend(coming.body);
-                (list, None)
+                (list, None, Vec::new())
             }
             // No transition in flight, so this is the picture staying on
             // screen rather than one mid-fade - the only time a marquee runs.
             // A fading, scaling row is not where a player is reading, so
             // `change.is_some()` skips this rather than scrolling a row
             // nobody can make out anyway.
-            None => marquee::apply(
-                arriving.flatten(),
-                &self.menu,
-                &self.skin,
-                &crate::boot::fonts::text_ink(&self.text_atlas, self.pens),
-                self.marquee.elapsed(),
-            ),
+            None => match self
+                .frame
+                .settings
+                .as_ref()
+                .filter(|layout| layout.draws(&self.menu.page().id))
+            {
+                Some(layout) => {
+                    let (list, clips) = marquee::apply_settings(
+                        arriving.flatten(),
+                        &self.menu,
+                        &self.skin,
+                        layout,
+                        &|role, text| self.renderer.text_width(role, text),
+                        self.marquee.elapsed(),
+                    );
+                    (list, None, clips)
+                }
+                None => {
+                    let (list, clip) = marquee::apply(
+                        arriving.flatten(),
+                        &self.menu,
+                        &self.skin,
+                        &crate::boot::fonts::text_ink(&self.text_atlas, self.pens),
+                        self.marquee.elapsed(),
+                    );
+                    (list, clip, Vec::new())
+                }
+            },
         };
         // The AI PILOTS page's own live line, off `Session::draw`'s call
         // site. Skipped mid-transition (`self.change.is_some()`), the same
@@ -1249,18 +1280,19 @@ impl MenuStage {
         // neither is being driven while a prompt is open, so what shows
         // through is a still picture of where the player will land back.
         // A prompt that covers the screen replaces the list, and no clip of it survives.
-        let (list, clip, ticker_clip) = match &self.prompt {
+        let (list, clip, extra_clips, ticker_clip) = match &self.prompt {
             Some(prompt) if prompt.covers_screen() => {
-                (self.over_reach(prompt.draw(&self.skin)), None, None)
+                (self.over_reach(prompt.draw(&self.skin)), None, Vec::new(), None)
             }
             Some(prompt) => (
                 list.into_iter()
                     .chain(self.over_reach(prompt.draw(&self.skin)))
                     .collect(),
                 clip,
+                extra_clips,
                 ticker_clip,
             ),
-            None => (list, clip, ticker_clip),
+            None => (list, clip, extra_clips, ticker_clip),
         };
         // The key-capture prompt, last of all - even over a page mid-tween or
         // a pilot-editor prompt, neither of which can be open at the same
@@ -1283,6 +1315,9 @@ impl MenuStage {
         };
         // See [`footer::resolve_clip`] for the marquee/ticker trade-off.
         let clip = footer::resolve_clip(clip, ticker_clip, frozen_race);
+        if !extra_clips.is_empty() {
+            self.renderer.set_clips(extra_clips);
+        }
         // `LoadOp::Load` over a parked race - `Session::draw` already
         // resolved its scene into `view` this frame, and clearing here would
         // erase it. `Renderer::render`'s own black clear is right the rest

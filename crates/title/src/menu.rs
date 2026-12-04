@@ -429,7 +429,7 @@ pub struct MenuSettings {
     pub screen: &'static str,
     /// The pages of this build's own tree drawn this way, **chosen, not
     /// measured**: the original has one such page under Racebox, and this build's
-    /// `race` page stands in its place.
+    /// `race` page and the other settings pages with options to change draw with it.
     pub pages: &'static [&'static str],
     /// The font role the rows draw in. The screen authors `font="small"`; `Small`
     /// and `Title` are the same `.fnt` on Pulse (`menus-original.md`, the role

@@ -130,6 +130,38 @@ impl Renderer {
         }
     }
 
+    fn atlas_width(&self, atlas: &Atlas, text: &str, scale: f32) -> f32 {
+        if let Some(run) = self
+            .hud
+            .snapped_pens
+            .then(|| font::snapped_run(atlas, text, scale))
+        {
+            run.end
+        } else if self.hud.pens() == font::Pens::Bearing {
+            font::ink_width(atlas, text, scale, true)
+        } else if self.hud.whole_advances {
+            text.chars()
+                .filter_map(|c| atlas.cell(c))
+                .map(|cell| self.hud.advance(cell.advance * scale * atlas.texel_scale))
+                .sum()
+        } else {
+            font::measure(atlas, text) * scale
+        }
+    }
+
+    /// Rendered width of `text` at scale 1 in the atlas `role` resolves to.
+    #[must_use]
+    pub(crate) fn text_width(&self, role: Option<&str>, text: &str) -> f32 {
+        let Some(slot) = role.map_or(Some(GlyphSlot::Primary), |r| self.slot_for(r)) else {
+            return 0.0;
+        };
+        let Some(atlas) = self.atlas_for(slot) else {
+            return 0.0;
+        };
+        let scale = self.hud.text_scale(atlas.texel_scale, 1.0);
+        self.atlas_width(atlas, text, scale)
+    }
+
     /// One line of text, optionally clipped to a horizontal window (the
     /// marquee's).
     #[expect(
@@ -183,15 +215,8 @@ impl Renderer {
         let bearing_pens = self.hud.pens() == font::Pens::Bearing;
         let width: f32 = if let Some(run) = snapped_run {
             run.end
-        } else if bearing_pens {
-            font::ink_width(atlas, text, scale, true)
-        } else if self.hud.whole_advances {
-            text.chars()
-                .filter_map(|c| atlas.cell(c))
-                .map(|cell| self.hud.advance(cell.advance * scale * atlas.texel_scale))
-                .sum()
         } else {
-            font::measure(atlas, text) * scale
+            self.atlas_width(atlas, text, scale)
         };
         let texel = atlas.texel_scale;
         // **A right-aligned HUD string (and, for `HudArt::ink_aligned_text`, a centred one) ends on
