@@ -8,17 +8,12 @@ checked against the shipped banks' own Wwise listings (`data/audio/sound/English
 `a_race_plays_its_posted_cues_from_their_wwise_events`). The event-name law and the request layout
 are [wwise-sound.md](wwise-sound.md); this page is the per-cue table that page left open.
 
-**The headline: 26 of this port's 43 race cues (`oag_gameplay::cue::Cue::ALL`) have a cue string the
-executable posts; 15 of them load and play for every emitter today, plus `NGP_LEACH` for the player
-alone.** The other 11 posted cues stop at a switch container on a group whose value is unread (5), an
-ATRAC9 frame the decoder rejects (5: `QUAKELAUNCH` and four hits reached through `GAME_VR`'s `No` case)
-or an event that starts no sound this loader reads (1, `NGP_LEACH` for non-player emitters; why is
-unread). Of the 12 held cues, **9 play and are held** (shield, autopilot, magstrip, shuriken travel,
-leach attach, and the Plasma, Rocket, Missile and Quake travel cues through `GAME_VR`; "Held loops"
-below), the lock-on stops at a switch container, the death at an ATRAC9 frame, and the engine is unread.
-The load report reads `24 of 43 race cues play their Wwise event` (15 before `GAME_VR` was read, 21
-before `TeamName` and loose media). The other 5 cues are 4 legacy events the executable never posts and the collision cue, whose
-choice is unread.
+**The headline: the executable posts a cue string for 26 of this port's 43 race cues
+(`oag_gameplay::cue::Cue::ALL`) as one-shots and 12 as held events, and the load report reads
+`32 of 43 race cues play their Wwise event`.** What does not play: four cues whose switch group is
+unread (`SpeedupPad`, `Turbo`, `ShurikenLaunch`, the lock-on), the engine, four legacy events the
+executable never posts, the collision cue, whose choice is unread, and `NGP_LEACH` for emitters
+other than the player's.
 
 ## How a cue string was read (confidence 80 for the method)
 
@@ -82,13 +77,13 @@ The event is `<cue>__<slot>` from a non-player emitter and `<cue>_PC__<slot>` fr
 | `ShieldActive` | `shieldactive` | `Speech_NGP` | `0x0133e335`, `FUN_0133e2a0` (with `_SHIELD`) | 70 | yes (1), the player's team's line through `VoiceReg__TeamName`, loose media |
 | `Engaging` | `autopilot_eng` | `Speech_NGP` | `0x017ba52a` `FUN_017ba150`; `0x013159fe` `FUN_01315000` | 70 | yes (1), the same way |
 | `Disengaging` | `disengaging` | `Speech_NGP` | `0x013a7888`, `FUN_013a2cd0` | 70 | yes (1), the same way |
-| `PlasmaHitWall` | `NGP_PlasmaHitWall` | `Weapons_NGP` | `0x0138c53b`, `FUN_0138c410` | 80 | no: past `GAME_VR`, media `144136475` fails to decode (player's `573010160`) |
-| `RocketHitWall` | `ROCKEXPLWALL` | `Weapons_NGP` | `0x013825f3` `FUN_01380870`; `0x01399916` `FUN_013986d0` | 75 | no: past `GAME_VR`, media `845662642` fails to decode (player's `504708181`) |
-| `RocketHitShip` | `ROCKEXPLSHIP` | `Weapons_NGP` | `0x01382a6c` `FUN_01380870`; `0x0139994c` `FUN_013986d0` | 75 | no: past `GAME_VR`, media `483130367` fails to decode |
-| `Cannon` | `NGP_Cannonfire` | `Weapons_NGP` | `0x01354994`, `FUN_01353df0` (with `CannonBullet`) | 60 | no: switch container, group `GAME_MODE`; the player's event starts no sound this loader reads |
-| `CannonHitWall` | `CANNONEXPLWALL` | `Weapons_NGP` | `0x01358bb6`, `FUN_01356b20` | 75 | no: switch container, group `GAME_MODE` |
-| `QuakeLaunch` | `QUAKELAUNCH` | `Weapons_NGP` | `0x01368666` `FUN_013684e0`; `0x017babc1` `FUN_017ba150` | 75 | no: media `405228712` fails to decode ("invalid reuse band params", frame 0) |
-| `QuakeHit` | `QUAKEHIT` | `Weapons_NGP` | `0x017b6aae`, `FUN_017b1850` | 75 | no: past `GAME_VR`, media `144136475` fails to decode (player's `483130367`) |
+| `PlasmaHitWall` | `NGP_PlasmaHitWall` | `Weapons_NGP` | `0x0138c53b`, `FUN_0138c410` | 80 | yes, through `GAME_VR` |
+| `RocketHitWall` | `ROCKEXPLWALL` | `Weapons_NGP` | `0x013825f3` `FUN_01380870`; `0x01399916` `FUN_013986d0` | 75 | yes, through `GAME_VR` |
+| `RocketHitShip` | `ROCKEXPLSHIP` | `Weapons_NGP` | `0x01382a6c` `FUN_01380870`; `0x0139994c` `FUN_013986d0` | 75 | yes, through `GAME_VR` |
+| `Cannon` | `NGP_Cannonfire` | `Weapons_NGP` | `0x01354994`, `FUN_01353df0` (with `CannonBullet`) | 60 | yes (6 voices), through `Game_MODE`; the player's event starts no sound this loader reads, so the player hears nothing |
+| `CannonHitWall` | `CANNONEXPLWALL` | `Weapons_NGP` | `0x01358bb6`, `FUN_01356b20` | 75 | yes (2; player 3), through `Game_MODE` |
+| `QuakeLaunch` | `QUAKELAUNCH` | `Weapons_NGP` | `0x01368666` `FUN_013684e0`; `0x017babc1` `FUN_017ba150` | 75 | yes |
+| `QuakeHit` | `QUAKEHIT` | `Weapons_NGP` | `0x017b6aae`, `FUN_017b1850` | 75 | yes, through `GAME_VR` |
 | `ShurikenLaunch` | `SHURIKEN` | `Weapons_NGP` | `0x0139eefd`, `FUN_0139ea70` (with `_SHURIKENTRAVEL`) | 75 | no: switch container, group `814711502` (name not found) |
 
 Notes on single rows:
@@ -156,11 +151,10 @@ Read over the 1.07 banks (`data08`), each with its `_PC` twin; **Plays** is the 
 | `LeachAttach` | `_NGP_LEACHATTACH` (relay) | a layer of sounds and a one-shot pick, **no loop authored** (13.7 s of media) | yes, once: held as the handle, stopped on release, not restarted |
 | `PlasmaTravel`, `RocketTravel`, `MissileTravel`, `QuakeTravel` | `_NGP_Plasmatvl`, `_ROCKETTVL`, `_NGP_MissileTravel`, `_QUAKETRAVEL` | a **switch container** on `GAME_VR` ("The `GAME_VR` state" below), whose `No` case reaches one random pick or layer | yes, through `GAME_VR`: Plasma 1 voice, Rocket 2, Missile 3, Quake 2 (player 1). Rocket's `No` branch authors no loop; Plasma's, Missile's and the player's Quake loops are cut by a `Stop` in the same event and laid out as media (4.45 s, 13.2 to 22.3 s, 7.9 s), so only the non-player Quake loops while held |
 | `LockOn` | `_NGP_MissileLock` | a switch container on `VoiceReg__HUDTargetingState` (`3202746158`; the executable keeps the values `NoTarget`, `Tracking`, `Locked`, `LostLock` beside it) | no: the HUD's targeting value is unread |
-| `Blowup` | `_NGP_ShipDeath` | a switch container on `GAME_VR` on its first `Play` | no: past `GAME_VR`, media `483130367` fails to decode (player's `573010160`) |
+| `Blowup` | `_NGP_ShipDeath` | a switch container on `GAME_VR` on its first `Play` | yes, through `GAME_VR` |
 | `Engine` | `~Ship<n>_<band>` | `FUN_0130b8c0` builds `~Ship1_%s` .. `~Ship5_%s` by team (`Feisar`/`Triakis` 1, `Qirex`/`Goteki_45` 2, `Piranha`/`Mirage`/`Harimau` 3, `Auricom`/`Assegai` 4, `AG_Systems`/`EGX`/`Icaras` 5) over bands `LowAcc_%d`, `MidDec_G_%d`, `vHighAcc_%d`, ... and steers `CONTROLLERID_VELOCITY`, `_THRUST`, `_ACCELERATION`, `_ENGINEON` | no: unread. `xpress`/`xpress_low`/`xrelease` are not the loop: `xpress__Ship_NGP` has no action, `xpress_low_PC` one seek, `xrelease` a one-shot pick |
 
-**9 of 12 held cues play.** `GAME_VR` (`2068003018`) unlocked the four travel cues; the death behind it
-stops at the ATRAC9 decoder.
+**10 of 12 held cues play.** `GAME_VR` (`2068003018`) unlocked the four travel cues and the death.
 
 What the port does with them (`oag_sound::sfx`): the existing held paths (`TravelVoices`, the magstrip's
 per-slot voices, the shield's and autopilot's latches, the leach's per-beam voices) start every voice the event
@@ -266,11 +260,36 @@ directory first.
 
 | Group | Cues | What the value is |
 | --- | --- | --- |
-| `GAME_MODE` (`1071299879`) | `Cannon`, `CannonHitWall` | no `Set_State__` or `Set_Switch__` post names it: the executable's one `GAME_MODE` string is a leaderboard field (`0x012b487c`); the 116 `Set_State__` posts (`0x017c9b60`'s callers) set `GAME`, `MODE`, `SPEEDCLASS`, `Music_Order`, `GAMEPLAY_HEALTH`, ... but not it. Who sets it, or whether anything does (then its `None` case would play), is open |
 | `VoiceReg__HUDTargetingState` (`3202746158`) | `LockOn` | group index 5 of `SetSwitch`, per frame from the HUD; callers not read |
-| `3202674372`, `3167274579`, `814711502` | `SpeedupPad`, `Turbo`, `ShurikenLaunch` | not found by hashing every printable string of the patch eboot |
+| `WPN__BoostPad_Interval` (`3202674372`), `WPN__Turbo_Velocity_Start` (`3167274579`), `SHURIKEN_Register_01` (`814711502`) | `SpeedupPad`, `Turbo`, `ShurikenLaunch` | named by the bank listings (`data08`: `Init.txt` and `English(US)/Weapons_NGP.txt`; `Init.txt` notes of the Turbo group "the start was set at 100, from still to racing"), not by any string of the patch eboot; who sets each is unread |
 
 The names were found by hashing every printable run of the patch eboot with `name_hash`.
+
+## The `Game_MODE` state (lane `sfx-2048-omega`, 2026-12-04; confidence 85)
+
+Group `1071299879` is `name_hash("Game_MODE")` (Wwise hashes lower-cased, so `GAME_MODE` is the same
+group); the bank listings spell it `Game_MODE` under `Done/MENUS`. It is a state group (`group_type` 1)
+with default `None` (`748895195`).
+
+The executable sets it through `MODE`, not by the group's own name. `FUN_01288e10` (patch) switches on
+the mode id (`DAT_0201280c`) and calls `0x017c9b60("MODE", <name>)`, which posts
+`Set_State__MODE__<name>`; the names are `ArcadeRace`, `Zone`, `SpeedLap`, `Detonator`, `Tournament`,
+`TimeTrial`, `Eliminator` and `Nitro` (the string loads at `0x01289281`..`0x01289f41`). Each such event of
+`frontend.bnk` is one `SetState` of `Game_MODE`:
+
+| Event | Sets the state |
+| --- | --- |
+| `Set_State__MODE__ArcadeRace`, `..__SingleRace` | `SingleRace` |
+| `..__TimeTrial`, `..__SpeedLap`, `..__Zone`, `..__ZoneBattle` | the same name |
+| `..__Eliminator`, `..__Detonator`, `..__Tournament` | the same name |
+| `Set_State__INIT__Game` (one of its 12 actions) | `None` |
+
+`Nitro` names no event, so its post fails and the state stays as it was.
+
+The cannon's containers play one child for every state but `Detonator`, whose case lists another, and
+`CannonHitWall`'s `None` case is empty. The port holds the state by `oag_title::WwiseCues::mode_switch`;
+head to head takes single race's (chosen). Pinned by
+`omega_countdown_ground_truth::the_cannon_plays_by_the_races_game_mode_state`.
 
 ## The cues with no post
 
@@ -283,11 +302,8 @@ The names were found by hashing every printable run of the patch eboot with `nam
 
 ## Limits this table meets, not fixed here
 
-* **Switch containers** on a group other than `GAME_VR` and `VoiceReg__TeamName` (5 one-shot cues, the
-  lock-on): refused at play ("The groups still refused" above).
-* **ATRAC9 frames** (`QUAKELAUNCH` and, past `GAME_VR`, `PlasmaHitWall`, `RocketHitWall`, `RocketHitShip`,
-  `QuakeHit` and the death): `oag_music::wem::decode` rejects frame 0 ("invalid gradient boundary",
-  "invalid scale factor mode", "scale factor out of bounds", "invalid reuse band params").
+* **Switch containers** on a group other than `GAME_VR`, `Game_MODE` and `VoiceReg__TeamName` (3 one-shot
+  cues, the lock-on): refused at play ("The groups still refused" above).
 * **Per-post draws:** a random container's child is drawn once at load, seeded by the event name, so every
   post of a cue plays the same pick.
 * **Positioning:** every loaded cue plays through the existing craft placement (pan and distance from the
@@ -296,7 +312,7 @@ The names were found by hashing every printable run of the patch eboot with `nam
 * **"Starts no sound this loader reads"** (`NGP_LEACH`, `NGP_LEACHENERGY_PC`): the event's actions reach
   no sound `wwise_start` plays: a relay into another bank, a dangling target or state and stop actions
   alone; which, is unread.
-* **`QUAKELAUNCH`'s media** fails in `oag_music`'s ATRAC9 decoder at frame 0.
+* ATRAC9 no longer limits any cue: every Omega `.wem` decodes ([atrac9.md](../../../formats/atrac9.md)).
 
 ## Cross-title
 
