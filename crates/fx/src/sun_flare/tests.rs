@@ -27,13 +27,6 @@ fn setup(rays: Rays, scale: f32) -> Setup {
 
 const ASPECT: f32 = 16.0 / 9.0;
 
-fn centre(q: &Quad) -> [f32; 2] {
-    [
-        (q.corners[0][0] + q.corners[3][0]) * 0.5,
-        (q.corners[0][1] + q.corners[3][1]) * 0.5,
-    ]
-}
-
 #[test]
 fn visibility_is_one_minus_the_angle_to_the_fourth() {
     assert!(intensity(-0.1).is_none(), "behind the camera");
@@ -72,18 +65,31 @@ fn glow_rings_and_their_spacing_follow_the_law() {
     assert!((half_y - ((kp - 0.5) * 0.18 + 0.02)).abs() < 1e-6);
     assert!((half_x * ASPECT - half_y).abs() < 1e-6);
     assert!((glow.rgb[0] - 0.6 * a * a * 2.0).abs() < 1e-6);
-    // Ring 0's first quad sits at `0.8 S` with half-size `0.2 |S| / kp * Scale * cycle[0]`.
-    let ring0 = &q[1];
-    assert_eq!(ring0.kind, Kind::Ring);
-    let c = centre(ring0);
-    assert!((c[0] - 0.24).abs() < 1e-6 && (c[1] - 0.32).abs() < 1e-6);
-    let half = (ring0.corners[3][1] - ring0.corners[0][1]) * 0.5;
-    assert!((half - 0.2 * 0.5 / kp * 14.0 * SIZE_CYCLE[0]).abs() < 1e-6);
-    // Ring 0 is table entry 1, cell 1.
-    assert_eq!(ring0.uv[2], [0.5, 0.0]);
-    // Three quads a ring, so ring 1 starts at index 4, at `(1 - 0.3) S`.
-    let c = centre(&q[4]);
-    assert!((c[0] - 0.21).abs() < 1e-6, "{c:?}");
+    // Ring 0 is one sprite of three quads at `0.8 S`, half-size `0.2 |S| / kp * Scale * cycle[0]`,
+    // turned to the sun's direction: its near edge at `+1` along, its far edge at `-1`.
+    let (near, far) = (&q[1], &q[3]);
+    assert!(q[1..4].iter().all(|q| q.kind == Kind::Ring));
+    let mid = [
+        (near.corners[0][0] + far.corners[3][0]) * 0.5,
+        (near.corners[0][1] + far.corners[3][1]) * 0.5,
+    ];
+    assert!(
+        (mid[0] - 0.24).abs() < 1e-6 && (mid[1] - 0.32).abs() < 1e-6,
+        "{mid:?}"
+    );
+    let half = 0.2 * 0.5 / kp * 14.0 * SIZE_CYCLE[0];
+    // `across` is square to `S = (0.6, 0.8) |S|`: its y is `0.6 half`.
+    let across_y = (near.corners[0][1] - near.corners[1][1]) * 0.5;
+    assert!((across_y - 0.6 * half).abs() < 1e-6);
+    // Entry 1 skips fade A: the strip runs 1, 0.9, -0.9, -1 along, over `v` 0, 0.025, 0.475, 0.5.
+    assert_eq!(near.uv[0], [0.5, 0.0]);
+    assert!((near.uv[2][1] - 0.025).abs() < 1e-6 && (far.uv[3][1] - 0.5).abs() < 1e-6);
+    // Ring 1 starts at index 4, centred at `(1 - 0.3) S`.
+    let ring1 = [
+        (q[4].corners[0][0] + q[6].corners[3][0]) * 0.5,
+        (q[4].corners[0][1] + q[6].corners[3][1]) * 0.5,
+    ];
+    assert!((ring1[0] - 0.21).abs() < 1e-6, "{ring1:?}");
     // Omega draws neither the H ray nor the fan.
     assert!(
         q.iter()

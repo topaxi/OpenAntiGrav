@@ -53,6 +53,8 @@ mod seams;
 #[cfg(feature = "view")]
 mod second_handle;
 pub(crate) mod sim;
+#[cfg(feature = "view")]
+mod sun_flare;
 pub use sim::{ModsDiffer, SimLoad, load_sim};
 #[cfg(feature = "view")]
 mod skin;

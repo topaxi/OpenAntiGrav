@@ -313,6 +313,8 @@ pub struct Scene {
     portal_engine: std::cell::Cell<Option<(usize, Mat4)>>,
     /// Pure's sun lens flare, once [`Scene::attach_lens_flare`] built it.
     lens_flare: std::cell::RefCell<Option<oag_fx::lens_flare::pipeline::Pipeline>>,
+    /// The 2048-lineage sun flare, once [`Scene::attach_lens_flare`] built it.
+    sun_flare: std::cell::RefCell<Option<oag_fx::sun_flare::pipeline::Pipeline>>,
     /// The LeachBeam's own ribbon, `None` on an undecoded texture - see `beam`.
     beam: Option<std::cell::RefCell<oag_fx::beam::Pipeline>>,
     /// The magstrip arc wake and the Rocket smoke, each `None` where it is not built.
@@ -1357,6 +1359,7 @@ impl Scene {
             portal: std::cell::RefCell::new(None),
             portal_engine: std::cell::Cell::new(None),
             lens_flare: std::cell::RefCell::new(None),
+            sun_flare: std::cell::RefCell::new(None),
             beam,
             ribbons,
             sparks,
