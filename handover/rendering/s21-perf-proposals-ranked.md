@@ -2,7 +2,7 @@
 status: measure
 titles: [hd, pulse]
 updated: 2026-12-04
-summary: "S21 HD perf plan: cards culled, row kinds folded, wgpu trunk pinned for #10319 (-2.4 to -12 ms; back to crates.io at wgpu 31); ASTC now the default"
+summary: "S21 HD perf plan: ribbons upload 52-byte vertices (scene -0.24 ms); next psys is_running, indexed HD tube; wgpu 31 unpin"
 categories: [rendering, tooling]
 size: L (40)
 difficulty: medium (40)
@@ -119,6 +119,55 @@ glass target when no glass shows, a third swapchain image, a portrait or pre-rot
   saving read as pixels). Run the doc's "Reproducing" command without `--render-scale`, so the
   profile's target (60 fps, floor 25) governs, `original`, `off`, `off`, `original`, cooling
   between, and compare the median `render=` size as well as `frame_ms`.
+
+### From the 2026-12-04 frame-thread profile
+
+Same phone and command as [frame-thread-cpu.md](../../docs/rendering/frame-thread-cpu.md), "The
+ribbon's vertex on the S21", APK of main `ff9bca6b8`. Times are from one 20 s record from about racing
+second 25 (`simpleperf record --app org.openantigrav.game -e cpu-clock -f 1500 -g --trace-offcpu
+--duration 20`, then `binary_cache_builder.py -lib <dir with the unstripped liboag_android.so>` and
+`scripts/android-simpleperf-phases.py perf.data binary_cache android_main`). `android_main` was on the
+CPU 59 % of the record: `finish` 20.1 % of wall time, draw-list building 15.2 %, `Queue::submit`
+8.5 %, `Race::tick` 8.2 %, present wait 42.7 %.
+
+The frame is **26 render passes and one compute pass** with one advert card shown, not the "about 34"
+of finding 2: advert card, behind-the-glass, probe blend (compute), race, two downsamples, eight ladder
+levels, zoom history, adapt, gate, two blurs, encode, FXAA, blit to the presentation target, two HUD
+layers, composite to the surface, the dev perf overlay. The Mali backend thread reads 3.5 to 4.0 ms of
+CPU a frame by `/proc` ticks.
+
+Ranked, none started:
+
+1. **`oag_fx::psys::System::is_running`: 443 ms self of the 20 s**, the largest single item (about
+   3.7 % of the thread's CPU). It scans every particle of every pool; callers
+   `RaceView::capture_poses` 47 %, `psys::Stage::advance` 30 %, `RaceView::advance_stage` 22 %. Tick
+   side, so outside the 2026-12-04 lane's change kinds. Next: keep a live-particle count in `System`
+   (or test the emitters first and remember the last live index), prove the same answer with a test
+   that runs an effect to its end, re-record and compare the symbol's self time. 2 to 3 h.
+2. **Index HD's trail tube**: 2 vertices a ring instead of 6 a segment (330 against 972 a craft), over
+   what the 52-byte vertex already saved. `exhaust.wesl` reads no `vertex_index`. Pad a strip to the
+   between-ticks ring count with a repeated pair (zero-area quads) so one static index buffer serves
+   every frame; the PSP ribbon stays a list. `Tube::extend_vertices` read 220 ms of the 20 s before
+   this lane. Pixel check: the `cmp` set of "The ribbon's vertex". 3 h.
+3. **Particle vertices are 104 bytes too**: 255 to 377 KB a frame uploaded from
+   `psys/pipeline.rs` (desktop census), and `psys::System::extend_layer` is 290 ms self. The pipeline
+   reads `position`, `colour`, `texcoord`, `lightmap_texcoord` and `sun_mask`, not a prefix, so it
+   needs its own vertex type and offsets. 4 h; gain unmeasured.
+4. **Take the after-build `simpleperf`** to attribute the ribbon saving (same command, APK of
+   `a1846e0d8` or later), and two more cooled runs a side if the whole-thread figure matters. 30 min.
+5. **Bind-array tracking in wgpu**: `register_init_action` 337 ms and `TextureUsageScope::merge_single`
+   297 ms self, per texture of each array group set (about 50 sets and 1,150 elements a desktop
+   frame). wgpu trunk already drops a redundant `set_bind_group`, so only fewer distinct groups a pass
+   would cut it. Not sized.
+
+Measured and not worth it:
+
+- **Merging the tail passes** (blit with the two HUD layers, composite with the dev overlay; -2 to -3
+  passes, exact): leaving the whole HUD out (`OAG_SKIP_PASSES=hud`, 10 s toggles, nine windows) reads
+  -0.53 +- 0.48 ms of `android_main` and -0.33 +- 0.24 ms of the Mali thread, so one or two passes
+  cannot be read, and the merge needs the HUD's renderers to record into the blit's pass.
+- **Skipping unchanged `write_buffer`s**: about a quarter of the writes repeat their last bytes (11 %
+  of the bytes) in a live desktop race; the gain is under what this phone resolves.
 
 ## Next Steps
 

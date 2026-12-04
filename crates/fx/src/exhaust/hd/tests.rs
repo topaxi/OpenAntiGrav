@@ -138,7 +138,7 @@ fn u_stretches_with_speed_and_falls_off_at_four_over_fiftyfour() {
     let at_rest = tube.vertices(1.0, 0.0, 0.0);
     let at_speed = tube.vertices(1.0, 1.0, 0.0);
     let per_fin = VERTICES_PER_CRAFT / FINS;
-    let u_at = |v: &[GpuVertex], k: usize| v[per_fin + k * 6].texcoord[0];
+    let u_at = |v: &[TrailVertex], k: usize| v[per_fin + k * 6].texcoord[0];
     assert!((u_at(&at_rest, 0) - (1.0 + phase)).abs() < 1e-5);
     assert!((u_at(&at_speed, 0) - (0.4 + phase)).abs() < 1e-5);
     // The measured law is `u(k) = u_head * (1 - 4k/54)` with no phase in it -

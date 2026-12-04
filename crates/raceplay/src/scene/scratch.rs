@@ -16,7 +16,7 @@ pub(crate) struct Scratch {
     /// order of the view's flare keys.
     pub(crate) flares: Vec<oag_mesh::mesh::GpuVertex>,
     /// The engine ribbons, the same pipeline's second buffer.
-    pub(crate) trail: Vec<oag_mesh::mesh::GpuVertex>,
+    pub(crate) trail: Vec<oag_fx::exhaust::TrailVertex>,
     /// The particle pipeline's two blend classes.
     pub(crate) additive: Vec<oag_mesh::mesh::GpuVertex>,
     pub(crate) alpha: Vec<oag_mesh::mesh::GpuVertex>,
