@@ -170,9 +170,10 @@ constant `(0.5, 0.5)`), multiplies RGB only and never alpha (confidence 84).
 no occlusion sampler (confidence 88, its parameter table). `scripts/vita-usse.py disasm <eboot.elf> 18` gives
 `o10 = pa8 - pa12` and `o12 = pa8 + pa12` (`texCoord -/+ splitOffset`), the same split (confidence 80); `#48` fetches
 `tex` at three interpolants and assembles green and alpha from the first, blue from the third, red from the second
-(`pck` at instructions 1 and 2, confidence 70), then `mul.f16 pa4.xyz, pa4.xyz, pa4.xyz` and multiplies by the vertex
-colour. **That `mul` squares the texel's RGB on 2048; Omega's program has no such step** (confidence 50: it rests on
-`vita-usse.py`'s operand decode, not checked against a run).
+(`pck` at instructions 1 and 2), then `mul.f16 pa4.xyz, pa4.xyz, pa4.xyz` and multiplies by the vertex colour.
+**That `mul` squares the texel's RGB on 2048; Omega's program has no such step** (confidence 84, packing included:
+[`vita-2048-eu-v104/lens-flare.md`](../vita-2048-eu-v104/lens-flare.md), "The fragment program squares the texel RGB").
+Omega's three flare textures are BC7 sRGB, so its sampler does that decode.
 
 ## Occlusion on Omega (`occlusion` sampler)
 
@@ -344,8 +345,6 @@ never reads them (above).
   separate "covered" from "off-screen" on subway.
 - **2048's query primitive** (mesh kind) and the GXM depth-function values: decompile `FUN_81297020`'s kind branch;
   check `0x1c00000`/`0xc00000` against vitasdk's `SceGxmDepthFunc`.
-- **2048's fragment `mul`** squaring RGB (confidence 50): check `vita-usse.py`'s `nmad` source decode against a second
-  program with a known result, or a Vita3K shader log of a flare frame (`scripts/vita-gxp.py`).
 - The sun view's half-angle (0.75 degrees, confidence 60): trace the projection terms in `FUN_015c63a0` before
   `0x015cd863`.
 
@@ -357,7 +356,7 @@ never reads them (above).
   vertex program. **Occlusion differs in mechanism and in law:** Omega renders the scene's depth in a 1.5 degree cone
   round the sun and multiplies every flare fragment's RGB by one reduced texel; 2048 counts a GPU visibility query's
   samples, smooths the fraction on the CPU and folds it into `A` (squared in the glow) and into the H ray and fan gates.
-  2048's fragment program also squares the texel colour (confidence 50); Omega's does not. Omega adds five
+  2048's fragment program also squares the texel colour (confidence 84); Omega's does not, and samples sRGB textures instead. Omega adds five
   authored keys (scale, sun scale, brightness, sun brightness, flicker) and has no H ray (confidence 80) and no six-ray fan
   in the code read (confidence 70: only `FUN_0161d3f0`'s three blocks were read); 2048 has both and hardcodes the rest.
   Wiring must take 2048's constants from its own code, never Omega's file values.
