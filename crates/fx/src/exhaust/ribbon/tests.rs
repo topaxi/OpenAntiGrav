@@ -2,10 +2,9 @@
 //! ring at alpha 1.
 
 use oag_core::math::Vec3;
-use oag_mesh::mesh::GpuVertex;
 
 use super::super::hd::{FINS, SAMPLES, Tube};
-use super::super::{Exhaust, LAYERS, SUBSTEP_DT, TRAIL_FINS, TRAIL_SAMPLES, TrailLaw};
+use super::super::{Exhaust, LAYERS, SUBSTEP_DT, TRAIL_FINS, TRAIL_SAMPLES, TrailLaw, TrailVertex};
 use super::TrailHead;
 
 /// A craft flying `+z` at two units a tick, its nozzle at `z = 2 * tick`.
@@ -24,7 +23,7 @@ fn head(tick: usize, alpha: f32) -> TrailHead {
 /// The largest difference between two vertex lists of one length, over the
 /// position, the colour and the texture coordinate (the latter mod 1, a
 /// wrapped scroll draws the same texels).
-fn largest_gap(a: &[GpuVertex], b: &[GpuVertex]) -> f32 {
+fn largest_gap(a: &[TrailVertex], b: &[TrailVertex]) -> f32 {
     assert_eq!(
         a.len(),
         b.len(),
@@ -67,12 +66,12 @@ fn psp(ticks: usize) -> Exhaust {
 /// it the head's opens from zero, so the same curve sits one segment apart in
 /// the two lists.
 fn segments(
-    vertices: &[GpuVertex],
+    vertices: &[TrailVertex],
     layers: usize,
     per_segment: usize,
     skip: usize,
     trim: usize,
-) -> Vec<GpuVertex> {
+) -> Vec<TrailVertex> {
     let per_layer = vertices.len() / layers;
     vertices
         .chunks(per_layer)
@@ -80,7 +79,7 @@ fn segments(
         .collect()
 }
 
-fn psp_vertices(exhaust: &Exhaust, head: Option<TrailHead>) -> Vec<GpuVertex> {
+fn psp_vertices(exhaust: &Exhaust, head: Option<TrailHead>) -> Vec<TrailVertex> {
     let mut out = Vec::new();
     exhaust.extend_trail_vertices(&mut out, head, Vec3::X, Vec3::Y, TrailLaw::Ramped);
     out
@@ -138,7 +137,7 @@ fn hd(ticks: usize) -> Tube {
     tube
 }
 
-fn hd_vertices(tube: &Tube, head: Option<TrailHead>) -> Vec<GpuVertex> {
+fn hd_vertices(tube: &Tube, head: Option<TrailHead>) -> Vec<TrailVertex> {
     let mut out = Vec::new();
     tube.extend_vertices(&mut out, head, 1.0, 0.5, 0.0);
     out

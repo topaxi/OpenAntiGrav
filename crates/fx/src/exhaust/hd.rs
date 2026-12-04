@@ -21,6 +21,7 @@
 
 use oag_core::math::Vec3;
 
+use super::TrailVertex;
 use oag_mesh::mesh::GpuVertex;
 
 /// Samples in the history ring.
@@ -350,7 +351,7 @@ impl Tube {
     /// shader, which lerps the blue texture's colour toward the red one's
     /// with it.
     #[must_use]
-    pub fn vertices(&self, brightness: f32, speed01: f32, red_mix: f32) -> Vec<GpuVertex> {
+    pub fn vertices(&self, brightness: f32, speed01: f32, red_mix: f32) -> Vec<TrailVertex> {
         let mut out = Vec::with_capacity(VERTICES_PER_CRAFT);
         self.extend_vertices(&mut out, None, brightness, speed01, red_mix);
         out
@@ -364,7 +365,7 @@ impl Tube {
     /// step back ([`super::ribbon`]).
     pub fn extend_vertices(
         &self,
-        out: &mut Vec<GpuVertex>,
+        out: &mut Vec<TrailVertex>,
         head: Option<super::TrailHead>,
         brightness: f32,
         speed01: f32,
@@ -454,13 +455,12 @@ impl Tube {
                 // `cross(back, fin) = cross(fin, forward)`, the dumped
                 // orientation - see the fin comment above.
                 let normal = fin_dir.cross(ring.tangent).to_array();
-                let edge = |edge: f32| GpuVertex {
+                let edge = |edge: f32| TrailVertex {
                     position: (ring.position + fin_dir * (edge * FIN_HALF_WIDTH)).to_array(),
                     normal,
                     colour: ring.colour,
                     texcoord: [ring.u, (edge + 1.0) * 0.5],
                     lit: red_mix,
-                    ..bytemuck::Zeroable::zeroed()
                 };
                 (edge(-1.0), edge(1.0))
             };
