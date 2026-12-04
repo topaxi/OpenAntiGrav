@@ -466,3 +466,10 @@
 # 2026-12-03 hd-particle-pool: the particle block pool
 0x812a6a84	function	ParticleManager_AllocParticle	90	../ps3-hdfury-eu/particle-pool.md
 0x812a60a0	function	ParticleManager_Construct	82	../ps3-hdfury-eu/particle-pool.md
+# 2026-12-04 empire-climb: the 2048-lineage sun lens flare
+0x8127db28	function	LensFlare_Construct	90	../ps4-omega-eu/lens-flare.md
+0x8127ebde	function	LensFlare_Draw	85	../ps4-omega-eu/lens-flare.md
+0x8127e658	function	LensFlare_DrawSunQuad	60	../ps4-omega-eu/lens-flare.md
+0x815247e0	data	g_LensFlare	90	../ps4-omega-eu/lens-flare.md
+0x815247e4	data	LensFlare_RingTable	90	../ps4-omega-eu/lens-flare.md
+0x814d018c	data	LensFlare_RingSizeCycle	85	../ps4-omega-eu/lens-flare.md
