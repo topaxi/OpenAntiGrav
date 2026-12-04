@@ -130,6 +130,8 @@ pub use xfade::{
 /// generator must not be advanced by anything audio does
 /// (`docs/architecture/determinism.md`).
 const SFX_SEED: u64 = 0x0aa9_5f10_0000_5f58;
+/// The seed of the gearboxes' own generator.
+const GEARBOX_SEED: u64 = SFX_SEED ^ 0x6ea5_b0c5;
 
 /// The race's held voices and the generator that chooses a cue's alternate.
 ///
@@ -147,6 +149,9 @@ pub(super) struct SfxVoices {
     xfade: [Option<XfadeCraft>; oag_gameplay::MAX_SHIPS],
     /// Each craft's 2048 gearbox, beside its crossfade. See [`gearbox`].
     gearbox: [Option<GearboxCraft>; oag_gameplay::MAX_SHIPS],
+    /// The gearboxes' alternate draws, apart from [`Self::rng`] so that how many
+    /// pairs a box has started changes no other cue's pick.
+    gearbox_rng: Rng,
     /// Where the ear was last tick (`mgr+0x70`): the doppler term is held off
     /// when the listener jumped more than `oag_audio::LISTENER_JUMP`, a camera
     /// cut and not a velocity.
@@ -293,6 +298,7 @@ impl Audio {
                         .and_then(gearbox_ship_number)
                         .and_then(|n| GearboxCraft::new(banks.gearbox(), n))
                 }),
+                gearbox_rng: Rng::new(GEARBOX_SEED),
                 last_listener: None,
                 sight: oag_race::sight::State::Absent,
                 repeating: repeating::Held::default(),
@@ -724,7 +730,7 @@ impl Audio {
                 let player = slot == player_slot;
                 gearbox.tick(
                     mixer,
-                    &mut voices.rng,
+                    &mut voices.gearbox_rng,
                     GearboxInputs {
                         speed_field: speed
                             * oag_core::math::SPEED_TO_KMH
