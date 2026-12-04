@@ -57,6 +57,22 @@ impl HullSh {
         matches!(self.source, ProbeSource::Psp2 { .. })
     }
 
+    fn taps(&self, position: [f32; 3]) -> Taps {
+        match &self.source {
+            ProbeSource::Omega { probes, .. } => probes.locate(position),
+            ProbeSource::Psp2 { probes, .. } => Taps {
+                from: probes.nearest(position),
+                to: 0,
+                weight: 0.0,
+            },
+        }
+    }
+
+    /// Evaluates the probe row for a craft at `position`.
+    pub fn row(&self, position: [f32; 3]) -> [f32; TEXELS * 4] {
+        self.row_of(self.taps(position))
+    }
+
     fn row_of(&self, taps: Taps) -> [f32; TEXELS * 4] {
         match &self.source {
             ProbeSource::Omega { probes, k, ks } => {
@@ -172,14 +188,7 @@ impl ShAmbient {
         if craft >= CRAFTS {
             return;
         }
-        let taps = match &self.hull.source {
-            ProbeSource::Omega { probes, .. } => probes.locate(position),
-            ProbeSource::Psp2 { probes, .. } => Taps {
-                from: probes.nearest(position),
-                to: 0,
-                weight: 0.0,
-            },
-        };
+        let taps = self.hull.taps(position);
         if self.written.borrow()[craft] == Some(taps) {
             return;
         }

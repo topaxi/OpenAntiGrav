@@ -1281,9 +1281,12 @@ impl MenuStage {
         // through is a still picture of where the player will land back.
         // A prompt that covers the screen replaces the list, and no clip of it survives.
         let (list, clip, extra_clips, ticker_clip) = match &self.prompt {
-            Some(prompt) if prompt.covers_screen() => {
-                (self.over_reach(prompt.draw(&self.skin)), None, Vec::new(), None)
-            }
+            Some(prompt) if prompt.covers_screen() => (
+                self.over_reach(prompt.draw(&self.skin)),
+                None,
+                Vec::new(),
+                None,
+            ),
             Some(prompt) => (
                 list.into_iter()
                     .chain(self.over_reach(prompt.draw(&self.skin)))

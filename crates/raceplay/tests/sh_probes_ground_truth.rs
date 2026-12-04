@@ -53,9 +53,11 @@ fn an_omega_circuit_loads_its_probes_and_a_craft_blends_its_lane() {
         return;
     };
     let sh = loaded.probes.sh.as_ref().expect("Modesto ships shprobes");
-    let probes = &sh.probes;
+    let oag_raceplay::sh_probes::ProbeSource::Omega { probes, k, ks } = &sh.source else {
+        panic!("expected Omega probes");
+    };
     assert_eq!(probes.len(), 9_216);
-    assert_eq!((sh.k, sh.ks), (0.25, 0.25));
+    assert_eq!((*k, *ks), (0.25, 0.25));
     assert!(
         loaded
             .report
