@@ -762,7 +762,14 @@ impl Scene {
             occlusion: Some(sun_occlusion.view()),
             self_shadow: Some(sun_occlusion.self_shadow().view()),
             behind_glass: None,
-            env_probes: env_probes.as_ref().map(crate::env_probes::EnvProbes::view),
+            env_probes: env_probes
+                .as_ref()
+                .map(crate::env_probes::EnvProbes::view)
+                .or_else(|| {
+                    sh_ambient
+                        .as_ref()
+                        .and_then(crate::sh_probes::ShAmbient::env_view)
+                }),
             sh_probes: sh_ambient.as_ref().map(crate::sh_probes::ShAmbient::buffer),
             sky_probe: sky_probe.as_ref(),
         };

@@ -496,6 +496,8 @@ fn build_scanned(
     // Weapon pads' bars take an entry per class, so each can be recoloured on its own.
     let pad_bars =
         circuit_pads::PadBars::plan(&decoded, &emissive_add, &mut glow.emissive, &mut report);
+    let vita_phong_spec_pow = vita_phong_spec_pow_slots(&decoded, ps4, &mut glow.emissive);
+    let vita_ship_paint = vita_ship_paint_slots(&decoded, ps4, &mut glow.emissive);
     model.emissive = glow.emissive.clone();
     model.anim_tracks = glow.tracks.clone();
     let uv_keys = billboard_vex.map_or_else(uv_keys::Plan::default, |vex_blob| {
@@ -656,6 +658,18 @@ fn build_scanned(
         // A reflective window gates its reflection by the diffuse alpha (`emissive_add`).
         let role = if emissive_add.alpha_gated(submesh.material) {
             role | crate::mesh::slots::DEFAULT
+        } else {
+            role
+        };
+        // Vita `fc01_emissive_simple`, `fc01_video_emissive` and `videoscreen_*` output
+        // their squared texels under fog with no ambient or sun term (`EMISSIVE`).
+        let role = if !ps4
+            && submesh
+                .material
+                .and_then(|m| decoded.materials.get(m))
+                .is_some_and(is_vita_unlit_emissive)
+        {
+            role | crate::mesh::slots::NO_AMBIENT | crate::mesh::slots::NO_SUN
         } else {
             role
         };
@@ -875,7 +889,15 @@ fn build_scanned(
                     | window.role(submesh.material)
                     | sea.role(submesh.material)
                     | blend.role(submesh.material)
-                    | snow.role(submesh.material),
+                    | snow.role(submesh.material)
+                    | vita_phong_spec_pow
+                        .get(submesh.material.unwrap_or(usize::MAX))
+                        .copied()
+                        .unwrap_or(0)
+                    | vita_ship_paint
+                        .get(submesh.material.unwrap_or(usize::MAX))
+                        .copied()
+                        .unwrap_or(0),
                 xform: place.xform,
                 sun_mask,
                 specular_exponent: crate::mesh::DEFAULT_SPECULAR_EXPONENT,
@@ -1395,6 +1417,120 @@ fn constant_colour(material: &psp2::material::Material, colour: u32) -> Option<M
             None,
         ),
     ))
+}
+
+/// Assigns `PROGRAM_VITA_PHONG_SPEC_POW` glow-table slots to 2048's
+/// `fc16_phong_Alpha_normal_SpecPow` materials, deduplicated by `SpecPower`.
+fn vita_phong_spec_pow_slots(
+    decoded: &psp2::Model,
+    ps4: bool,
+    emissive: &mut Vec<crate::mesh::Emissive>,
+) -> Vec<u32> {
+    if ps4 {
+        return Vec::new();
+    }
+    const SPEC_POWER_HASH: u32 = 0x05fe_c07d;
+    decoded
+        .materials
+        .iter()
+        .map(|material| {
+            let Some(file) = material.name.rsplit(['/', '\\']).next() else {
+                return 0;
+            };
+            if !file.eq_ignore_ascii_case("fc16_phong_alpha_normal_specpow.rcsmaterial") {
+                return 0;
+            }
+            let spec_power = material
+                .param(SPEC_POWER_HASH)
+                .and_then(|v| v.first().copied())
+                .unwrap_or(70.0);
+            let slot = if let Some(idx) = emissive.iter().position(|e| {
+                (e.program[0] - crate::mesh::emissive::PROGRAM_VITA_PHONG_SPEC_POW).abs() < 0.1
+                    && (e.tint[0] - spec_power).abs() < 1e-3
+            }) {
+                idx + 1
+            } else if emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT {
+                emissive.push(crate::mesh::Emissive {
+                    tint: [spec_power, 0.0, 0.0],
+                    offset: 0.0,
+                    scale: 0.0,
+                    rate: 0.0,
+                    program: [crate::mesh::emissive::PROGRAM_VITA_PHONG_SPEC_POW, 0.0],
+                });
+                emissive.len()
+            } else {
+                return 0;
+            };
+            u32::try_from(slot).unwrap_or(0) << crate::mesh::slots::MATERIAL_SHIFT
+        })
+        .collect()
+}
+
+/// Assigns `PROGRAM_VITA_SHIP_PAINT` glow-table slots to 2048's ship materials:
+/// `2048_Ship_Paint_Shiny_FINAL` (`tint.x = 1.0`, with reflection + specular) and
+/// `2048_Ship_TECH` / `2048_Ship_Plastic` (`tint.x = 0.0`, IBL + unsquared diffuse).
+fn vita_ship_paint_slots(
+    decoded: &psp2::Model,
+    ps4: bool,
+    emissive: &mut Vec<crate::mesh::Emissive>,
+) -> Vec<u32> {
+    if ps4 {
+        return Vec::new();
+    }
+    let mut shiny_slot: Option<u32> = None;
+    let mut matte_slot: Option<u32> = None;
+    decoded
+        .materials
+        .iter()
+        .map(|material| {
+            let Some(file) = material.name.rsplit(['/', '\\']).next() else {
+                return 0;
+            };
+            let shiny = if file.eq_ignore_ascii_case("2048_ship_paint_shiny_final.rcsmaterial") {
+                true
+            } else if file.eq_ignore_ascii_case("2048_ship_tech.rcsmaterial")
+                || file.eq_ignore_ascii_case("2048_ship_plastic.rcsmaterial")
+            {
+                false
+            } else {
+                return 0;
+            };
+            let cache = if shiny {
+                &mut shiny_slot
+            } else {
+                &mut matte_slot
+            };
+            if let Some(slot) = *cache {
+                return slot;
+            }
+            if emissive.len() + 1 >= crate::mesh::rcs::EMISSIVE_LIMIT {
+                return 0;
+            }
+            emissive.push(crate::mesh::Emissive {
+                tint: [if shiny { 1.0 } else { 0.0 }, 0.0, 0.0],
+                offset: 0.0,
+                scale: 0.0,
+                rate: 0.0,
+                program: [crate::mesh::emissive::PROGRAM_VITA_SHIP_PAINT, 0.0],
+            });
+            let packed =
+                u32::try_from(emissive.len()).unwrap_or(0) << crate::mesh::slots::MATERIAL_SHIFT;
+            *cache = Some(packed);
+            packed
+        })
+        .collect()
+}
+
+/// Whether a Vita material is an unlit emissive surface (`fc01_emissive_simple`,
+/// `fc01_video_emissive`, or `videoscreen_*`) whose fragment program skips ambient and sun.
+fn is_vita_unlit_emissive(material: &psp2::material::Material) -> bool {
+    let Some(file) = material.name.rsplit(['/', '\\']).next() else {
+        return false;
+    };
+    let lower = file.to_ascii_lowercase();
+    lower == "fc01_emissive_simple.rcsmaterial"
+        || lower == "fc01_video_emissive.rcsmaterial"
+        || (lower.starts_with("videoscreen_") && lower.ends_with(".rcsmaterial"))
 }
 
 /// The model's own centre and radius, from every vertex it ended up with.

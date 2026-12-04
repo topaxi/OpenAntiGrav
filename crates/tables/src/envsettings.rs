@@ -136,6 +136,19 @@ pub const OMEGA_SHADOW_LIGHT_DIRECTION: &str = "Lighting.ShadowLight direction";
 /// factor's lobe, `(10, 1)` on every circuit read.
 pub const OMEGA_SHADOW_LIGHT_SPECULAR: &str = "Lighting.ShadowLight specular power scale";
 
+/// 2048's `"Lighting.ShadowLight diffuse nova scale"`: `shadowLightSpecularDiffuse.w` in
+/// `fc16_phong_Alpha_normal_SpecPow`, scaling `liveLighting0diffuse` by `1 - s.w` and
+/// weighting `max(0, R.L) * lightmap`.
+pub const PSP2_SHADOW_LIGHT_DIFFUSE_NOVA_SCALE: &str = "Lighting.ShadowLight diffuse nova scale";
+
+/// 2048's `"Lighting.Ship reflect brightness"`: scalar multiplying `paraboloidReflectionTex`
+/// on `2048_Ship_Paint_Shiny_FINAL`.
+pub const PSP2_SHIP_REFLECT_BRIGHTNESS: &str = "Lighting.Ship reflect brightness";
+
+/// 2048's `"Lighting.Ship specular brightness"` and `"Lighting.Ship specular power"`.
+pub const PSP2_SHIP_SPECULAR_BRIGHTNESS: &str = "Lighting.Ship specular brightness";
+pub const PSP2_SHIP_SPECULAR_POWER: &str = "Lighting.Ship specular power";
+
 /// `"Lighting.Prelit ambient colour scale"`. Three numbers: the scale in
 /// `prelit = scale * lightmap.rgb ^ power`, from the circuit's fragment
 /// microcode (`docs/ghidra/functions/ps3-hdfury-eu/renderer.md`).
