@@ -28,6 +28,7 @@ const ROWS: &[(&str, &str)] = &[
     ("shadow occlusion", "OCCLUSION"),
     ("probe blend", "PROBE BLEND"),
     ("lens flare", "LENS FLARE"),
+    ("sun flare", "SUN FLARE"),
     ("ps2 bloom", "PS2 BLOOM"),
     ("bloom", "PSP BLOOM"),
     ("smaa", "SMAA"),
