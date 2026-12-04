@@ -605,6 +605,12 @@ const EFFECTS: oag_title::Effects = {
     effects.templates = &[engine_effects::CRAFT_BLAST_EFFECT];
     // The Rocket's craft-hit spawn, `0x81206928` (`docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`).
     effects.craft_blast_carry = Some(Origin::Measured);
+    // 2048's `Ship_PlayDestroyExplosion` (`0x811bc2bc`), the same write as HD's (`docs/formats/pob.md`,
+    // "The blast carries the wreck's velocity").
+    effects.wreck_blast_carry = Some(oag_title::WreckBlastCarry {
+        factor: 2.0,
+        origin: Origin::Measured,
+    });
     // `ParticleManager_Construct` (`0x812a60a0`): 256 blocks of 32, shared by every effect, and
     // a particle with no block is not emitted
     // (`docs/ghidra/functions/ps3-hdfury-eu/particle-pool.md`, "The other titles").

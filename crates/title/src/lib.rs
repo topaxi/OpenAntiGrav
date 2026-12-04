@@ -89,7 +89,7 @@ pub use campaign::{Campaign, CampaignDialect, CardPose, FlowFiles, MainRow, Word
 pub use effects::{
     Burst, ColourWalk, EffectSpec, Effects, Looks, MATERIAL_LOD_BIAS, MenuHullDepth, NearLaw,
     Origin, ParticlePool, Platforms, QuakeLook, QuakeUp, Rule, ShieldPalette, ShieldPalettes,
-    Trigger,
+    Trigger, WreckBlastCarry,
 };
 pub use endrace::{EndRaceDialect, EndRaceStyle};
 pub use hud::{

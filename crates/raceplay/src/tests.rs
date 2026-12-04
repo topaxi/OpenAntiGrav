@@ -487,6 +487,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         ship_debris: None,
         ship_debris_spec: None,
         wreck_shockwave: true,
+        wreck_blast_carry: None,
         magstrip_wake: None,
         magstrip_pob: false,
         leach_strip: None,
