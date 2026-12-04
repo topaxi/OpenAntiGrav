@@ -25,15 +25,16 @@ fn own_table(
 
 /// Whether `id`, bare or combined, in any case, is one of `guest`'s teams.
 fn on_guest_side(guest: &oag_title::GuestRoster, id: &str) -> bool {
-    let bare = guest.variants.teams.iter().any(|team| team.eq_ignore_ascii_case(id));
+    let bare = guest
+        .variants
+        .teams
+        .iter()
+        .any(|team| team.eq_ignore_ascii_case(id));
     bare || guest.variants.split_ignore_case(id).is_some()
 }
 
 /// The pick's own roster table when it declares the variant rule, else `None`.
-fn table(
-    race: &oag_title::RaceDefaults,
-    player: &str,
-) -> Option<&'static oag_title::TeamVariants> {
+fn table(race: &oag_title::RaceDefaults, player: &str) -> Option<&'static oag_title::TeamVariants> {
     own_table(race, player).filter(|variants| variants.opponents_match_player_variant)
 }
 
@@ -45,7 +46,10 @@ fn split(
     variants: &oag_title::TeamVariants,
     id: &str,
 ) -> Option<(&'static str, &'static str)> {
-    if race.guest_roster.is_some_and(|guest| guest.grid_split.is_some()) {
+    if race
+        .guest_roster
+        .is_some_and(|guest| guest.grid_split.is_some())
+    {
         variants.split_ignore_case(id)
     } else {
         variants.split(id)
