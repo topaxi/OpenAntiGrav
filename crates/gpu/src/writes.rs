@@ -152,6 +152,21 @@ enum Target {
 pub struct Log {
     writes: Vec<(Target, std::ops::Range<usize>)>,
     bytes: Vec<u8>,
+    unrestricted_bytes_per_row: bool,
+}
+
+impl Log {
+    /// A log configured for `device`: skips the 256-byte per-row padding in
+    /// [`Log::push_texture`] when [`wgpu::Features::UNRESTRICTED_BYTES_PER_ROW`] is enabled.
+    #[must_use]
+    pub fn for_device(device: &wgpu::Device) -> Self {
+        Self {
+            unrestricted_bytes_per_row: device
+                .features()
+                .contains(wgpu::Features::UNRESTRICTED_BYTES_PER_ROW),
+            ..Default::default()
+        }
+    }
 }
 
 impl std::fmt::Debug for Log {
@@ -228,7 +243,8 @@ impl Log {
 
     /// Keeps a texture write with its rows at the spacing a copy out of a buffer asks for,
     /// which a queue write does not: every row aligned to
-    /// [`wgpu::COPY_BYTES_PER_ROW_ALIGNMENT`], and the first to a whole block.
+    /// [`wgpu::COPY_BYTES_PER_ROW_ALIGNMENT`] (or the texel block size when
+    /// [`wgpu::Features::UNRESTRICTED_BYTES_PER_ROW`] is enabled), and the first to a whole block.
     fn push_texture(
         &mut self,
         texture: wgpu::TexelCopyTextureInfo<'_>,
@@ -243,7 +259,12 @@ impl Log {
             .expect("a written aspect has one block size");
         let row = size.width.div_ceil(block_width) * block;
         let rows = size.height.div_ceil(block_height);
-        let padded = row.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let align = if self.unrestricted_bytes_per_row {
+            block
+        } else {
+            wgpu::COPY_BYTES_PER_ROW_ALIGNMENT
+        };
+        let padded = row.next_multiple_of(align);
         let stride = layout.bytes_per_row.unwrap_or(row) as usize;
         let rows_per_image = layout.rows_per_image.unwrap_or(rows) as usize;
         let aligned = self.bytes.len().next_multiple_of(UPLOAD_ALIGNMENT as usize);

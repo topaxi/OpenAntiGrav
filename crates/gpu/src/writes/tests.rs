@@ -301,3 +301,57 @@ fn an_encoded_texture_write_lands_as_a_queue_write_does() {
         );
     }
 }
+
+/// When `UNRESTRICTED_BYTES_PER_ROW` is supported, `Log::for_device` skips the 256-byte per-row
+/// padding and still lands the exact same texels.
+#[test]
+fn an_encoded_texture_write_with_unrestricted_bytes_per_row_matches() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = crate::test_adapter::request(&instance) else {
+        eprintln!("no adapter: skipped");
+        return;
+    };
+    let features = adapter.features() & wgpu::Features::UNRESTRICTED_BYTES_PER_ROW;
+    let Ok((device, queue)) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+        required_features: features,
+        ..Default::default()
+    })) else {
+        eprintln!("no device: skipped");
+        return;
+    };
+    for (format, texel) in [
+        (wgpu::TextureFormat::R8Unorm, 1u32),
+        (wgpu::TextureFormat::Rgba8Unorm, 4),
+    ] {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("unrestricted logged texture"),
+            size: wgpu::Extent3d {
+                width: 5,
+                height: 3,
+                depth_or_array_layers: 2,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let data: Vec<u8> = (0..5 * 3 * 2 * texel)
+            .map(|at| (at * 11 % 251) as u8 + 1)
+            .collect();
+        let layout = wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(5 * texel),
+            rows_per_image: Some(3),
+        };
+        let mut upload = UploadBuffer::default();
+        let log = RefCell::new(Log::for_device(&device));
+        let writes: &dyn Writes = &log;
+        writes.write_texture(texture.as_image_copy(), &data, layout, texture.size());
+        let encoded = log.borrow_mut().encode(&device, &queue, &mut upload);
+        queue.submit(encoded.map(wgpu::CommandEncoder::finish));
+        assert_eq!(texels(&device, &queue, &texture, texel), data, "{format:?}");
+    }
+}

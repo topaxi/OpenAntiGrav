@@ -57,10 +57,18 @@ pub fn capture(asset: &Asset, path: &Path) -> Result<()> {
         size,
     );
 
-    // Copies out of a texture must have rows aligned to 256 bytes, so the
-    // readback buffer is usually wider than the image and needs unpadding.
+    // Copies out of a texture must have rows aligned to 256 bytes unless
+    // `UNRESTRICTED_BYTES_PER_ROW` is enabled, so the readback buffer may be
+    // wider than the image and need unpadding.
     let unpadded = asset.width as usize * 4;
-    let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as usize;
+    let align = if device
+        .features()
+        .contains(wgpu::Features::UNRESTRICTED_BYTES_PER_ROW)
+    {
+        4
+    } else {
+        wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as usize
+    };
     let padded = unpadded.div_ceil(align) * align;
 
     let readback = device.create_buffer(&wgpu::BufferDescriptor {

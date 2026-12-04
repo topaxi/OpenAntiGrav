@@ -150,3 +150,19 @@ pub fn clamp_linear_sampler(device: &wgpu::Device, label: &str) -> wgpu::Sampler
         ..Default::default()
     })
 }
+
+/// Row pitch in bytes for `copy_buffer_to_texture` / `copy_texture_to_buffer` on `device`:
+/// `unpadded` rounded up to `block_copy_size` when [`wgpu::Features::UNRESTRICTED_BYTES_PER_ROW`]
+/// is enabled, or to [`wgpu::COPY_BYTES_PER_ROW_ALIGNMENT`] otherwise.
+#[must_use]
+pub fn padded_bytes_per_row(device: &wgpu::Device, unpadded: u32, block_copy_size: u32) -> u32 {
+    let align = if device
+        .features()
+        .contains(wgpu::Features::UNRESTRICTED_BYTES_PER_ROW)
+    {
+        block_copy_size
+    } else {
+        wgpu::COPY_BYTES_PER_ROW_ALIGNMENT
+    };
+    unpadded.next_multiple_of(align)
+}
