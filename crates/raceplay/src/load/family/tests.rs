@@ -146,17 +146,18 @@ fn an_hd_pick_on_2048_meets_only_hd_craft_in_its_own_variant() {
     }
 }
 
-/// Omega's HD-era pick, spelled in capitals: no 2048-era id and not its own team.
+/// Omega's HD-era pick, spelled in capitals: no 2048-era id, not its own team,
+/// and every rival on the player's variant.
 #[test]
 fn an_hd_era_pick_on_omega_meets_no_2048_era_craft() {
     for seed in 0..32 {
         let slots = grid(oag_omega::TITLE, "FEISAR_C1", &two_rosters(), seed);
         for team in &slots[1..] {
-            assert!(
-                oag_2048::race::GUEST_TEAMS.contains(&team.as_str()),
-                "{slots:?}"
-            );
-            assert_ne!(team, "Feisar", "{slots:?}");
+            let (base, worn) = oag_omega::race::TEAM_VARIANTS
+                .split_ignore_case(team)
+                .unwrap_or_else(|| panic!("{team} is not HD-era: {slots:?}"));
+            assert_eq!(worn, "_c1", "{slots:?}");
+            assert_ne!(base, "Feisar", "{slots:?}");
         }
     }
 }

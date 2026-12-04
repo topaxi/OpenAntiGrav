@@ -304,10 +304,11 @@ pub const HD_ERA_TEAMS: [&str; 12] = [
 /// those models' own `name` attributes. The same shape as HD's table, and the
 /// same three directories, checked for every team.
 ///
-/// **What is not measured on Omega**: whether its AI flies the player's variant
-/// (`opponents_match_player_variant` is `false`, so every opponent flies the
-/// id the roster drew, which is a choice and not a finding - Omega's own
-/// `Ship_Construct` was not read), and which model a fresh profile opens on
+/// **The AI flies the player's variant**, read off the picture only: a
+/// `FEISAR_C1` race on the original fields `_c1` hulls
+/// (`docs/gameplay/2048-grid-field.md`); Omega's `Ship_Construct` was not read.
+///
+/// **What is not measured on Omega**: which model a fresh profile opens on
 /// ([`oag_title::RaceDefaults::fresh_variant`] is `None`: the classic hull).
 pub const TEAM_VARIANTS: oag_title::TeamVariants = oag_title::TeamVariants {
     teams: &HD_ERA_TEAMS,
@@ -326,7 +327,7 @@ pub const TEAM_VARIANTS: oag_title::TeamVariants = oag_title::TeamVariants {
         },
     ],
     join: oag_title::VariantJoin::Suffix,
-    opponents_match_player_variant: false,
+    opponents_match_player_variant: true,
 };
 
 /// Where Omega keeps the models of its **2048-era** craft: 2048's own tree,
