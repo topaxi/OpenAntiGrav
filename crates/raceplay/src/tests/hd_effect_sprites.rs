@@ -393,6 +393,7 @@ fn hd_2048_and_omega_list_their_streak_effects_for_the_bar_draws() {
             n::EXPLOSION_EFFECT,
             n::DEATH_PLUME_EFFECT,
             n::DEBRIS_FIRE_EFFECT,
+            n::CANNON_SPARKS_EFFECT,
         ]
     );
     // The floor spark's and the contact spark's class-7 `bits`, the Plasma wind-up's and the

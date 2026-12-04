@@ -2099,7 +2099,7 @@ stationary burst seen head on, so it is not a posed pair; the picture is judged 
 `--race --mode time_trial --give cannon --hold cross,left --press square --ticks 70`: the white
 block on the wall becomes yellow sparks and short streaks, as the original's wall hits are.
 
-**Wired** (confidence 80): `WO_CANNON_SPARKS` in `far_bars` and `sprites`
+**Wired** (confidence 80): `WO_CANNON_SPARKS` in `far_bars` (its sprites were already listed)
 (`the_cannon_wall_spark_streaks_load_as_sprite_bars_where_the_title_lists_them`). The census moves
 from 42 to 41 white HD effects.
 

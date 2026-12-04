@@ -331,7 +331,6 @@ const TEMPLATES: &[&str] = &[
 /// **Every other entry is unpaired**: it draws the sprite
 /// its own emitter names, and no capture of the original has judged the result.
 const SPRITES: &[&str] = &[
-    engine_effects::CANNON_SPARKS_EFFECT,
     engine_effects::DETONATOR_CANNON_SPARKS_EFFECT,
     engine_effects::TRACK_BLAST_EFFECT,
     engine_effects::CRAFT_BLAST_EFFECT,
