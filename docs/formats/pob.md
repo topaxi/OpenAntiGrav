@@ -2014,6 +2014,57 @@ differs too; the debris fire differs in schedule only, but no trigger plays it t
 directories carry the same streak emitters with different schedules and sizes: applies, not wired
 (its `WreckExplosion` and `WreckPlume` triggers are wired).
 
+#### The blast carries the wreck's velocity - 2026-12-04
+
+**The write.** `Ship_PlayDestroyExplosion` spawns `WO_SHIP_EXPLOSION`, looks the instance up by its
+handle (`0x0027c288`) and hands `Psys_SetInheritedVelocity` (`0x00283b40`, instance `+0x160`) the
+body's velocity (`*(ship + 0x6944) + 0x190`) times `1/60` and then times `2.0` on x, y and z, the w
+lane left at `1/60` (HD `0x000d9960`-`0x000d99a8`; the `vsel` mask at `0x00769cd0`, `1/60` at
+`0x008a8e90`, `2.0` at `0x008a8c80`). `Psys_InitParticle` adds instance `+0x160` times the
+emitter's `+0x4d0` to each newborn ([engine-trail.md](../ghidra/functions/ps3-hdfury-eu/engine-trail.md)),
+so each particle leaves with twice the wreck's velocity times that share, and `FIRESPIKES` and
+`SPARKS` author `+0x4d0 = 1`. The smoke and the craft blast carry the velocity once; this is the one
+spawn found that doubles it. Confidence 88 (a static read of three executables, below, that the two
+films agree with).
+
+**Against the films.** Ours is `streak_quads` with a camera moving at the wreck's velocity 33 units
+behind it (`OAG_STREAK_VELOCITY=-19,32,-298`, `OAG_STREAK_CAMERA=-9.6,16.1,-149.2,4,33`; the
+velocity in the camera's axes from `wreck1`'s `shots.json`, the 33 units from the first frame's
+spark depth; the model is not a posed pair). Written before reading the depths: no carry would let
+the camera drive through the cloud, once would hold it at one depth, twice would push it away.
+
+| Median view depth at ticks 4, 6, 8, 10 | `FIRESPIKES` | `SPARKS` |
+| --- | --- | --- |
+| original, `wreck1` / `wreck2` | 31, 30, 37, 43 / 33, 37, 43, 60 | 33, 28, 28, 27 / 29, 28, 27, 26 |
+| ours, no carry | 23, 19, 15, 12 | 23, 18, 13, 8 |
+| ours, once | 28, 29, 29, 29 | 27, 25, 22, 18 |
+| ours, twice | 35, 39, 44, 48 | 33, 33, 32, 31 |
+
+| `FIRESPIKES` long side at ticks 4, 6, 8, 10 | quads |
+| --- | --- |
+| original, `wreck1` / `wreck2` | 12.0, 17.6, 30.2, 99.9 / 11.4, 18.3, 37.3, 112 |
+| ours, no carry, same camera | 11.5, 16.5, 23.3, 27.5 |
+| ours, once | 13.0, 19.0, 26.6, 39.0 |
+| ours, twice | 15.0, 23.1, 35.2, 55.5 |
+
+Length alone does not separate once from twice before tick 10; the depth does. With twice every frame is within 0.5x to 2x; the tick-10 miss below (0.19x) came from a
+camera at rest as well as the missing carry. `FIRE_TRAILS_ONEQUAD` is within 0.5x to 2x with the
+carry too (18.0, 26.4, 35.3, 48.7 against 17.8, 17.3, 26.0, 59.0).
+
+**Wired** on HD, Omega and 2048 (`oag_title::Effects::wreck_blast_carry`, factor `2.0`;
+`race::wreck_fx`). Pulse and Pure write no velocity and keep none. The velocity is the craft's own
+at the tick our blast is thrown.
+
+**2048 and Omega: ported.** Omega's `Ship_PlayDestroyExplosion` (`0x012f7a60`) multiplies the body's
+velocity (`+0xa0`) by `0.033333335` (`2/60`) on x, y and z and `0.016666668` on w before
+`FUN_016e0350`; 2048's (`0x811bc2bc`) multiplies body `+0x90` by `1/60` and then `2.0` before
+`FUN_812aa644`. Static only: no Vita3K or shadPS4 frame of a wreck was taken.
+
+**What stays open.** The death plume's `sparks` (original long side 0.9 to 4.5, ours 0.42 median):
+a moving anchor leaves ours unchanged, and a carried velocity once or twice reads 0.52 and 0.60, so
+velocity does not account for it; the plume's spawn (`0x002a18ec`, attached) writes no velocity.
+The explosion `SPARKS` 2.2x quad count at tick 4 is unchanged (the carry moves no count).
+
 #### Against the original, 2026-12-03 (`damage-fire`)
 
 **Capture.** RPCS3 0.0.44-20683, Racebox Single Race on Talon's Junction (cold walk with WEAPONS On,
