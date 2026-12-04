@@ -59,4 +59,4 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
 2. Then read the 2048 craft's pixel program from Vita3K's SPIR-V by the container's SHA-256 (`scripts/vita-gxp.py`,
    `2048-composite-leftovers.md` has the recipe) and name the term that lights the paint past `ambient + sun * N.L`
    (Queens Mall, 17 % dark).
-3. The sun lens flare on 2048: whether any 2048 `.EnvSettings` key gates it is unchecked.
+3. The sun lens flare on 2048: gated by `Lighting.Use Lens Flare` and `Use Lens Flare H Ray` (read 2026-12-04, thread `2048-omega-lens-flare-read-the-shaders-then-wire.md`).

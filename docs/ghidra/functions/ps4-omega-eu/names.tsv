@@ -286,3 +286,7 @@
 0x016ddf70	function	Psys_UpdateParticles	85	particle-channels.md
 # 2026-12-03 hd-particle-pool: the particle block pool
 0x016d6a40	function	ParticleManager_AllocParticle	80	../ps3-hdfury-eu/particle-pool.md
+# 2026-12-04 empire-climb: the 2048-lineage sun lens flare
+0x020e2b98	data	g_LensFlare	90	lens-flare.md
+0x0183ec00	data	LensFlare_RingTable	90	lens-flare.md
+0x01800a90	data	LensFlare_RingSizeCycle	85	lens-flare.md
