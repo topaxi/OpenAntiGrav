@@ -221,6 +221,10 @@ pub struct ViewSetup {
     /// directionals leave them - Pulse's hull lights only, empty everywhere else.
     /// See [`mesh_render::HullPointLights`] and [`Race::ship_hull_points`].
     pub hull_points: mesh_render::HullPointLights,
+    /// Whether the hull's ambient is fixed at the PS2's `0.5` floor (`127/255`) rather
+    /// than scaled by the spline's ambient byte (`FUN_001dd260`,
+    /// `docs/ghidra/functions/ps2-pulse-eu/hull-lights.md`).
+    pub hull_ambient_fixed: bool,
     /// Each slot's `Ship Collision Fx` locators, in that hull's model space.
     ///
     /// The disc's own hull spark anchors - the set the original picks the
@@ -449,6 +453,7 @@ impl ViewSetup {
             engine_lights: Vec::new(),
             spu_vertex_lights: true,
             hull_points: oag_mesh::mesh_render::HullPointLights::none(),
+            hull_ambient_fixed: false,
             spark_anchors: Vec::new(),
             collision_fx: Vec::new(),
             scenery_fx: Default::default(),

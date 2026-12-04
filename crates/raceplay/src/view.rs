@@ -320,6 +320,8 @@ pub struct RaceView {
     pub(super) spu_vertex_lights: bool,
     /// Pulse's point and spot lights for a hull, see [`ViewSetup::hull_points`].
     pub(super) hull_points: oag_mesh::mesh_render::HullPointLights,
+    /// Whether the hull's ambient is fixed at the PS2's `0.5` floor (`127/255`).
+    pub(super) hull_ambient_fixed: bool,
     /// Whether the weapons add their point lights; see `race::weapon_light`.
     pub(super) hd_weapon_lights: bool,
     /// Each craft's engine-light jitter this tick, and the stream it is

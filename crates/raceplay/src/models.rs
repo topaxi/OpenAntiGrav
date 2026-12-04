@@ -124,6 +124,14 @@ impl Race {
     pub fn ship_hull_scale(&self, slot: usize) -> f32 {
         self.hull_light_scale(slot)
             .map_or(0.0, |[ambient, directional, ..]| {
+                // On Pulse PS2, `FUN_001dd260` overwrites `Gu_Ambient` with
+                // `0x7f7f7f7f` (`127/255`) after `SceneLight_BuildLightingList`,
+                // so the spline's ambient byte does not scale it.
+                let ambient = if self.view.hull_ambient_fixed {
+                    255
+                } else {
+                    ambient
+                };
                 oag_mesh::mesh_render::pack_hull_scale(ambient, directional)
             })
     }

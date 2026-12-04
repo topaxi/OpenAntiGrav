@@ -10,7 +10,8 @@ pub(super) fn is_pulse_ps2(title: &oag_title::Title, archives: &oag_assets::Arch
 }
 
 /// Marks every `.vex` model the race draws as stamping the mask by the PS2's
-/// rule. A no-op when `pulse_ps2` is false.
+/// rule, and wires the PS2's VU1 hull lighting onto ship hulls. A no-op when
+/// `pulse_ps2` is false.
 pub(super) fn finish(loaded: &mut Loaded, pulse_ps2: bool) {
     if !pulse_ps2 {
         return;
@@ -22,4 +23,28 @@ pub(super) fn finish(loaded: &mut Loaded, pulse_ps2: bool) {
          own chain"
             .into(),
     );
+    if loaded.light.hull.enabled() {
+        // `FUN_001dd260` overwrites `Gu_Ambient` (`0x002db960`) with
+        // `((0xffffffff & 0xfefefefe) >> 1)` (`0x7f7f7f7f`) after
+        // `SceneLight_BuildLightingList` (`FUN_0013f250`), so the hull's
+        // ambient is fixed at `127/255` (`floor(128 * 255 / 256) / 255`) rather
+        // than the circuit's `AmbientLight * ambient_scale`.
+        loaded.light.hull.ambient = [128.0 / 255.0, 128.0 / 255.0, 128.0 / 255.0, 1.0];
+        loaded.view.hull_ambient_fixed = true;
+        for livery in &mut loaded.liveries {
+            for v in &mut livery.hull.vertices {
+                v.lit = 1.0;
+            }
+            if let Some(wreck) = &mut livery.wreck {
+                for v in &mut wreck.model.vertices {
+                    v.lit = 1.0;
+                }
+            }
+        }
+        loaded.report.push(
+            "hull lights: PS2 VU1 rig enabled on ship hulls (127/255 ambient floor, circuit \
+             directionals and wopoint/wospot scaled by spline)"
+                .into(),
+        );
+    }
 }

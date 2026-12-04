@@ -251,10 +251,9 @@ pub const LOOKS: &Looks = &Looks {
         origin: Origin::Measured,
     },
     // `SceneLight_BuildLightingList` and `Craft_ApplyHullLightScale`, read and
-    // matched live on the PSP (`scene-light.md`). The PS2 circuits author the
-    // same light nodes and the PS2 builds the same `wopoint` vector, but its hull
-    // vertices carry a colour, so the rig is inert there today
-    // (`ps2-pulse-eu/hull-lights.md`).
+    // matched live on the PSP (`scene-light.md`) and recovered on the PS2
+    // (`FUN_0013f250` + `FUN_001dd260` + VU1 `0x34f0..0x3718`,
+    // `ps2-pulse-eu/hull-lights.md`).
     hull_lights: Rule {
         on: Platforms::Only(&[Platform::Psp, Platform::Ps2]),
         origin: Origin::Measured,

@@ -189,3 +189,48 @@ fn modestos_grid_hull_takes_the_second_light_the_ge_list_carries() {
         "the twin is out of range, slot 1 is empty"
     );
 }
+
+/// Pulse PS2 hulls carry vertex colours (`253`) in the `.vex` file, which `mesh.rs` marks `lit = 0.0`,
+/// so `pulse_ps2::finish` restores `lit = 1.0` on hull vertices, sets `hull.ambient` to the PS2's
+/// `0.5` floor (`FUN_001dd260` -> `0x7f7f7f7f`), and keeps `ship_hull_scale`'s ambient byte at `255`
+/// while still scaling directionals in tunnels.
+#[test]
+#[ignore = "needs the Pulse PS2 disc in data/images/"]
+fn pulse_ps2_hulls_are_lit_with_the_half_ambient_floor_and_tunnel_directional_scale() {
+    let Some(image) = oag_testdata::image("data/images/pulse-ps2-eu.chd") else {
+        return;
+    };
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: image.display().to_string(),
+        track: Some(r"Data\Environments\16_Track\track.vex".to_string()),
+        class: "VENOM".to_string(),
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading Talon's Junction PS2");
+    assert!(loaded.view.hull_ambient_fixed);
+    assert!(loaded.light.hull.enabled());
+    assert!(
+        (loaded.light.hull.ambient[0] - 128.0 / 255.0).abs() < 1e-6,
+        "ambient {:?}",
+        loaded.light.hull.ambient
+    );
+    assert!(
+        !loaded.liveries.is_empty()
+            && loaded
+                .liveries
+                .iter()
+                .all(|l| l.hull.vertices.iter().all(|v| v.lit == 1.0)),
+        "every PS2 hull vertex must have lit = 1.0"
+    );
+    let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+    race.core.sim.world.ships[0].physics.body.position = TUNNEL;
+    let packed = race.ship_hull_scale(0) as u32;
+    assert_ne!(packed, 0);
+    let ambient = (packed & 0xff) as u8;
+    let directional = (packed >> 8) as u8;
+    assert_eq!(ambient, 255, "PS2 ambient is not scaled by the spline");
+    assert!(
+        (118..=130).contains(&directional),
+        "PS2 directional scale in tunnel should be ~123, got {directional}"
+    );
+}
