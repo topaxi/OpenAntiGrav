@@ -96,9 +96,9 @@ fn bleed(device: &wgpu::Device, queue: &wgpu::Queue, chain: &Chain) -> [i32; 4] 
 
 /// `Drawn` bleeds the bright half past the seam. `Suppressed` leaves black black, with nothing
 /// left over from the frames before the change; `Reduced` bleeds about as far and as much; and
-/// back to `Drawn` is the first picture again. The adaptation is carried across each change.
+/// back to `Drawn` is the first picture again.
 #[test]
-fn each_glow_value_draws_its_own_bleed_and_keeps_the_exposure() {
+fn each_glow_value_draws_its_own_bleed() {
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
         eprintln!("no GPU adapter: skipping");
@@ -133,9 +133,56 @@ fn each_glow_value_draws_its_own_bleed_and_keeps_the_exposure() {
         "{reduced:?} against {drawn:?}"
     );
     assert_eq!(reduced[3], 0, "{reduced:?}");
-    let kept = chain.adapted(&device, &queue);
-    assert!((kept - 0.2).abs() < 1e-3, "{kept}");
 
     chain.set_glow(&device, Glow::Drawn);
     assert_eq!(bleed(&device, &queue, &chain), drawn);
+}
+
+/// A change of glow rebuilds the targets and keeps the adapted luma: a chain adapted to a bright
+/// scene still holds nearly that after one black frame under the new value, where a lost state
+/// would jump to the black frame's own.
+#[test]
+fn a_change_of_glow_keeps_the_adaptation() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) = pollster::block_on(adapter.request_device(&Default::default()))
+        .expect("a device with no extra features");
+    for glow in [Glow::Reduced, Glow::Suppressed] {
+        let mut chain = Chain::new(
+            &device,
+            wgpu::TextureFormat::Rgba8Unorm,
+            SIZE,
+            Params {
+                adaption_rate: 0.05,
+                ..params()
+            },
+            Glow::Drawn,
+        )
+        .expect("the pipelines build");
+        let output = Target::with_format(
+            &device,
+            "hd glow adaptation output",
+            SIZE,
+            wgpu::TextureFormat::Rgba8Unorm,
+            &[],
+        );
+        let frame = |chain: &Chain, level: f32| {
+            paint(&queue, chain, level);
+            let mut encoder = device.create_command_encoder(&Default::default());
+            chain.run(&queue, &mut encoder, &output.view, (0.0, 0.0), SIZE, None);
+            queue.submit([encoder.finish()]);
+            chain.adapted(&device, &queue)
+        };
+        let bright = frame(&chain, 0.8);
+        assert!(bright > 0.2, "{bright}");
+        chain.set_glow(&device, glow);
+        let after = frame(&chain, 0.0);
+        assert!(
+            after > bright * 0.9,
+            "{glow:?}: {after} after a black frame, {bright} before"
+        );
+    }
 }
