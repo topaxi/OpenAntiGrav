@@ -26,6 +26,10 @@ within 2 to 12 grey). Inside 300 px it is about 29 % of Omega's low-frequency er
 9.4 %). The original draws a large warm glow on Omega and a blue horizontal ray (the H ray, below) on 2048; ours draws neither.
 `Sky rotation` is already applied on both titles, so a misplaced sun in the sky cube is not the cause.
 
+**Attribution, confidence 70:** the deficit is the flare draw. Not ruled out: a sun disc in the sky cube plus bloom that
+ours renders too dark (ours shows no sun disc at all at the pose). The falsifier is a census pair whose circuit has
+`Use Lens Flare=0` with the sun in view; none was looked for.
+
 Both circuits author the flare (`track.EnvSettings`, `tower`): `Lighting.Use Lens Flare=1`, `Use Lens Flare H Ray=1`,
 `H Ray Min Width 0.2`, `Max Width 1.2`, `Height 0.06`, `Max Brightness 2`. Omega adds `Lens Flare Scale 14`, `Sun Scale 0`,
 `Brightness 1`, `Sun Brightness 1.085`, `Flicker 0`. 2048's executable has no string for those five.
@@ -55,9 +59,10 @@ Settings offsets (`+` from the object):
 | `H Ray Min Width`, `Max Width`, `Height`, `Max Brightness` | `+0x1a4`..`+0x1b0` | `+0x484`..`+0x490` | 0.5, 1.6, 0.14, 0.275 |
 | `Lens Flare Sun Scale`, `Scale`, `Sun Brightness`, `Brightness`, `Flicker` | `+0x1b4`, `+0x1b8`, `+0x1bc`, `+0x1c0`, `+0x1c4` | absent | |
 
-**Omega never reads the H Ray keys.** An instruction search for `0x1e3c27`/`0x1e3c28` operands finds only the
-constructor's `Use Lens Flare` test; the `+0x1a4`..`+0x1b0` words have no reader (confidence 80: a register-relative read
-off the object's base would not show). **2048's `Sun color` consumer** (open on [`lighting-schema.md`](../vita-2048-eu-v104/lighting-schema.md))
+**Omega never reads the H Ray keys** (confidence 80). An instruction search for operands containing `1e3c2` returns 53
+hits: readers of `+0x140` (`Sun color`), `+0x190`, `+0x1a0` (the constructor's `Use Lens Flare` test, `0x0138e7bb`) and
+`+0x1b4`..`+0x1c4`, and nothing that reads `+0x1a1` or `+0x1a4`..`+0x1b0` (a register-relative read off the object's base
+would not show). The frames agree: Omega's original Empire Climb frame shows no horizontal ray, 2048's shows the blue one. **2048's `Sun color` consumer** (open on [`lighting-schema.md`](../vita-2048-eu-v104/lighting-schema.md))
 is this flare: `LensFlare_Draw` and `LensFlare_DrawSunQuad` read `+0x428` (confidence 85).
 
 ## The law, as far as read
@@ -71,10 +76,15 @@ not traced).
    **Pure's law is `1 - acos(c)`, linear; this lineage raises the angle to the fourth power.** 2048's slots are `+0x40` and
    `+0x44`; its writer was not found in this read (`LensFlare_Draw` reads them, `+0x44 < 0.01` skips the draw).
 2. **Alpha base:** `A = on * intensity * 0.85` (Omega, the `+0x7c * 0.85 * +0x78` product before `0x0161ecbc`; 2048 `local_138`, identical, confidence 85).
-3. **Sun quad** (both, confidence 80): half-height `s = (sqrt(1 + k) - |S|) * 0.18 + 0.02` in NDC y (`k` is a per-run
+3. **Glow quad**, the first quad of `LensFlare_Draw` and of Omega's ring block (both, confidence 80): half-height `s = (sqrt(1 + k) - |S|) * 0.18 + 0.02` in NDC y (`k` is a per-run
    constant both compiles cache once; `|S|` the sun's NDC distance from the centre), half-width `s / a`, atlas cell 0
    (`u, v` in `0..0.5`), colour `Sun color * 0.6 * A^2 * Sun Brightness` on Omega (`0x0161ecbc`); on 2048 `0.6` times a power of `A`
    (the decompile shows `A^2 * 0.6 * A`), and whether `Sun color` tints it there is not settled (confidence 60 for 2048). So the glow grows as the sun nears the screen centre.
+   **A second, different quad:** `LensFlare_DrawSunQuad` (2048, drawn from the scene pass `FUN_8101bc7a`) and Omega's block
+   from `0x0161e213` write one quad at the sun, depth 0.9, atlas `u` 0.5..1, `v` 0..0.5, half-height 0.2 on 2048 and
+   `Sun Scale * 0.2` on Omega (0 on Empire Climb, so zero area there), coloured `Sun color` (2048) or `Sun color * Sun
+   Brightness` (Omega). Whether this depth-tested quad is what feeds the `occlusion` sampler is open; Omega's zero-area
+   quad against the original's visible glow is the falsifier to test that against (confidence 50 either way).
 4. **H ray, 2048 only** (`LensFlare_Draw`, `+0x481` set, confidence 70): drawn when the alpha factor exceeds 0.2;
    `w = min((A' - 0.2) * 2.857, 1) * Max Brightness`; a quad of half-height `Height` and half-width
    `Min Width + (sqrt(1 + k) - |S|) * (Max Width - Min Width)` centred on the sun, texture `Rays`, colour `w` times the
@@ -85,8 +95,10 @@ not traced).
    `0.2 * |S|/k' * cycle[i mod 4]` (Omega times `Lens Flare Scale` and the flicker factor) and grows `* 1.45` per ring;
    the loop stops early once the ring's distance from the centre passes 2.5. Each ring is three stacked quads (a streak:
    offsets `0`, `-0.1 - 0.6 (1 - fadeA)` and `-0.9` of its size along the sun's direction), atlas cell `table.cell`
-   (`u0 = cell * 0.5` style, 2x2), alpha `A * colour(table) / 255 * clamp((d - fadeB0) / (fadeB1 - fadeB0)) * 0.5 + 1`
-   capped by the near-centre fade `(|S|/k' - 0.3) * 3.33 + 1` under 0.3, times 0.7 (flicker off) and Omega's `Brightness`;
+   (`u0 = cell * 0.5` style, 2x2), colour `0.7 * min(1, (0.5 * clampB + 1) * nearFade) * (A / 255) * tableRGB * Sun color * Brightness` with
+   `clampB = clamp((dist - fadeB0) / (fadeB1 - fadeB0), 0, 1)`, `nearFade = (|S|/k' - 0.3) * 3.33 + 1` when `|S|/k' < 0.3`
+   else 1, 0.7 with flicker off; Omega reads `Sun color` at `0x0161f202` and `Brightness` at `0x0161f437` in the loop
+   (2048 has no `Brightness`);
    `splitOffset.y = clamp((d - fadeB0)/(fadeB1 - fadeB0)) * table.split`.
 
 The ring table (both executables):
@@ -125,8 +137,9 @@ the pair's pose.
 ## Lineage
 
 - **2048 against Omega: checked, differs in part.** Same file (`LensFlare.cpp`), same textures, byte-identical ring
-  tables and size cycle, same visibility and ring loop. Omega adds five authored keys (scale, sun scale, brightness, sun
-  brightness, flicker) and drops the H ray and the six-ray fan; 2048 has the H ray and the fan and hardcodes the rest.
+  tables and size cycle, same ring loop and glow quad; the `acos^4` visibility is read on Omega only (2048's writer is unread). Omega adds five
+  authored keys (scale, sun scale, brightness, sun brightness, flicker) and has no H ray (confidence 80) and no six-ray fan
+  in the code read (confidence 70: only `FUN_0161d3f0`'s three blocks were read); 2048 has both and hardcodes the rest.
   Wiring must take 2048's constants from its own code, never Omega's file values.
 - **HD: not checked here.** HD ships `LensFlare.cpp` too (`0x002aee58`, [`renderer.md`](../ps3-hdfury-eu/renderer.md));
   its law is not assumed from this page.
