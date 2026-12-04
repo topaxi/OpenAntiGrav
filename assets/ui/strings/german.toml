@@ -434,6 +434,8 @@ OAG_LAUNCHER_ENCRYPTED = { text = "VERSCHLÜSSELT - DISC-SCHLÜSSEL EINGEBEN", h
 
 [untranslated]
 ids = [
+    # TEXTURE COMPRESSION's `auto` label; no translation pass yet.
+    "OAG_GRAPHICS_TEXTURE_COMPRESSION_AUTO",
     # The REPLAYS page's EXPORT row on a phone; no translation pass yet.
     "OAG_REPLAYS_EXPORT",
     "OAG_REPLAYS_EXPORTED",

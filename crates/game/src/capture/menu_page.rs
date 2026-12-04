@@ -204,6 +204,13 @@ pub(super) fn menu_page(
         strings,
         "OAG_GRAPHICS_REFLECTION_AUTO",
     );
+    // The row is only shown where `auto` means ASTC, so the label can say so.
+    definition.relabel_choice_from(
+        "graphics.texture_compression",
+        "auto",
+        strings,
+        "OAG_GRAPHICS_TEXTURE_COMPRESSION_AUTO",
+    );
     // A mod campaign's picker, as `crate::prepare` adds it; a cross-disc one
     // is kept here, since a still never races it.
     let installed = loaded.installed_for(title, &|_| true);
