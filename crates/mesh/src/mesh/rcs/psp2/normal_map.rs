@@ -138,8 +138,7 @@ pub(super) fn plan(
             let Some(file) = material.name.rsplit(['/', '\\']).next() else {
                 continue;
             };
-            let hash = if file.eq_ignore_ascii_case("fc16_phong_alpha_normal_specpow.rcsmaterial")
-            {
+            let hash = if file.eq_ignore_ascii_case("fc16_phong_alpha_normal_specpow.rcsmaterial") {
                 NORMAL_MAP_HASH
             } else if file.eq_ignore_ascii_case("2048_ship_paint_shiny_final.rcsmaterial")
                 || file.eq_ignore_ascii_case("2048_ship_tech.rcsmaterial")

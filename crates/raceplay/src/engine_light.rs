@@ -261,10 +261,14 @@ impl Race {
         if !self.view.hd_trail_active {
             return Vec::new();
         }
+        let player = self.core.player_slot();
         (0..MAX_SHIPS)
             .filter(|&slot| self.core.sim.ship_active(slot))
             .filter_map(|slot| {
                 let light = self.view.engine_lights.get(slot).copied().flatten()?;
+                if light.law.player_only && slot != player {
+                    return None;
+                }
                 let nozzle = self.view.nozzle_local_of(slot)?;
                 record(
                     self.view.ship_model_matrix_of(&self.core, slot),

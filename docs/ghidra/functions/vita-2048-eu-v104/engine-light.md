@@ -43,6 +43,8 @@ VertexLight_AddCandidate(Radius + off.w * calm,      ; ship+0x100
                          anchor + off.xyz * calm, colour, -1)
 ```
 
+`0x811c69e8` (`0x812726d6` `EngineFlare_SubmitVertexLight`): gated at `0x811c69ca` by `FUN_81174cb0(game, ship+0x58d4)`, which reads `*(game + 0xfb88)` (`player_ship`) and returns `1` iff `player_ship != NULL && *(s8 *)(player_ship + 0x58d4) == slot` (plus `*(ship + 0x5638) < 5` and `*(ship + 0x60a4) & 0x800`). So on 2048 only the player's own craft submits an engine vertex light (`oag_title::flare::EngineLightLaw::player_only = true`, wired 2026-12-04).
+
 `FUN_81000930(0x8153fc40, -1)` is `GameMode_IsHdLineage` (mode id `< 0x17`, [ships-effects.md](ships-effects.md),
 [particle-paths.md](particle-paths.md), confidence 85) with the same argument, so `== 0` is Omega's
 `mode >= 0x17` test: a 2048-lineage mode, which is every event this port plays. The strip gate is

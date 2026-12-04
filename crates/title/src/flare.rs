@@ -220,4 +220,7 @@ pub struct EngineLightLaw {
     pub mag_strip: Option<MagStrip>,
     /// How the light wanders.
     pub wander: Wander,
+    /// Whether only the player's own craft submits an engine light (`0x811c69ca` -> `0x81174cb0`
+    /// on 2048).
+    pub player_only: bool,
 }

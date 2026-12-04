@@ -197,7 +197,11 @@ fn rgb565(v: u16) -> [u8; 3] {
     let r = ((v >> 11) & 0x1f) as u8;
     let g = ((v >> 5) & 0x3f) as u8;
     let b = (v & 0x1f) as u8;
-    [(r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2)]
+    [
+        (r << 3) | (r >> 2),
+        (g << 2) | (g >> 4),
+        (b << 3) | (b >> 2),
+    ]
 }
 
 fn upscale_2x(src: &[u8], w: usize, h: usize) -> Vec<u8> {

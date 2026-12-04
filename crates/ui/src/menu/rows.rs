@@ -571,11 +571,7 @@ fn shift_rule_y(draw: &Draw, dy: f32) -> Draw {
 
 /// Emits the screen's authored rules and extends them at `layout.pitch` when
 /// `shown` rows reach past the last authored rule.
-fn push_settings_rules(
-    layout: &super::frame::settings::Layout,
-    shown: usize,
-    out: &mut Vec<Draw>,
-) {
+fn push_settings_rules(layout: &super::frame::settings::Layout, shown: usize, out: &mut Vec<Draw>) {
     out.extend(layout.rules.iter().cloned());
     let Some(first_y) = layout.rules.iter().filter_map(rule_y).reduce(f32::min) else {
         return;

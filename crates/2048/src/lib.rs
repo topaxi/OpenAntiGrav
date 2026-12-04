@@ -180,6 +180,8 @@ pub const TITLE: &Title = &Title {
                 range: 1.0,
                 calmed_by_boost: true,
             },
+            // `0x811c69ca` -> `0x81174cb0` checks `player_ship->slot == ship->slot`.
+            player_only: true,
         }),
         // **Off, unmeasured**: HD's single-sided flare shapes (`Authored::front_faces_only`)
         // are checked against this title's file, not assumed - no Vita capture reads it.
