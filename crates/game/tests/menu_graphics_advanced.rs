@@ -312,7 +312,7 @@ fn the_reflection_resolution_row_is_on_the_titles_with_a_glass_target() {
 }
 
 /// BLOOM is on every title (every one runs a glow of its own), and offers `reduced` only where
-/// the chain has a form at half size: HD and Omega.
+/// the chain has a form at half size: HD.
 #[test]
 fn the_bloom_row_offers_reduced_only_where_the_chain_has_a_reduced_form() {
     for (title, values) in [
@@ -320,7 +320,7 @@ fn the_bloom_row_offers_reduced_only_where_the_chain_has_a_reduced_form() {
         (oag_pure::TITLE, &["original", "off"]),
         (oag_2048::TITLE, &["original", "off"]),
         (oag_hd::TITLE, &["original", "reduced", "off"]),
-        (oag_omega::TITLE, &["original", "reduced", "off"]),
+        (oag_omega::TITLE, &["original", "off"]),
     ] {
         let mut definition = built_in();
         definition.drop_unavailable_reduced_bloom(title);

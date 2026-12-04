@@ -111,10 +111,6 @@ glass target when no glass shows, a third swapchain image, a portrait or pre-rot
   it may apply under `reduced` and `off`, where the picture is already not the original's, is the
   maintainer's call. Measure with the doc's "Reproducing" command, `--bloom off`, against the
   branch's APK.
-- **BLOOM `reduced` on Omega has no cost figure**: it halves the four levels and their fill, with
-  no pass removed, and widens the near spill of a hard edge (the chain's own test). Time its
-  `omega bloom` passes on a desktop or Deck with `OAG_RENDER_GPU_BENCH`
-  (`docs/rendering/frame-audit.md`), original against reduced, before promising a gain.
 
 ## Next Steps
 

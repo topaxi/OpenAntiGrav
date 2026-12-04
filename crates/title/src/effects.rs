@@ -1185,8 +1185,8 @@ pub struct Looks {
     /// (`docs/formats/omega-status.md`, "The sky dome's pixel program").
     pub sky_brightness: Rule,
     /// This title's own bloom has a form drawn at half size
-    /// (`oag_display::display::BloomLevel::Reduced`): Wipeout HD's `FunkLayerBloom` chain and
-    /// the Omega Collection's levels. Elsewhere the `graphics.bloom` row offers `original` and
+    /// (`oag_display::display::BloomLevel::Reduced`): Wipeout HD's `FunkLayerBloom` chain.
+    /// Elsewhere the `graphics.bloom` row offers `original` and
     /// `off` only (`docs/rendering/bloom-setting.md`, "Which titles have a reduced form").
     pub reduced_bloom: bool,
 }

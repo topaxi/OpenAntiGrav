@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 /// - `Reduced`: the glow drawn at half the original's size on each axis, with the same radius
 ///   on screen. Offered by a title whose chain has such a form
 ///   (`oag_title::Looks::reduced_bloom`): Wipeout HD, whose gate then reads the scene
-///   straight into an eighth-size buffer and skips the half and quarter copies, and the Omega
-///   Collection, whose four levels are all halved. Elsewhere it draws as `Original`.
+///   straight into an eighth-size buffer and skips the half and quarter copies. Elsewhere it
+///   draws as `Original`.
 /// - `Off`: no glow. A chain that also drives the exposure keeps doing so (HD's luminance
 ///   ladder, 2048's gate, Omega's tone map); the passes that only make the glow are skipped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

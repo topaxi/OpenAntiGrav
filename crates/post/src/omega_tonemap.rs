@@ -516,7 +516,7 @@ impl Chain {
             .composite
             .bloom
             .as_ref()
-            .map(|authored| bloom::Levels::new(device, &layout, &sampler, authored, size, 1));
+            .map(|authored| bloom::Levels::new(device, &layout, &sampler, authored, size));
         let bloom_view = levels.as_ref().map_or(&no_bloom.view, |l| l.level_zero());
         let bloom_group = Self::distortion_group(device, &distortion_layout, bloom_view);
         let bloom_pipelines = bloom::Pipelines::new(device, &layout);
@@ -637,9 +637,14 @@ impl Chain {
         }
     }
 
-    /// Draws the glow as `glow` from the next run on. `Suppressed` drops the bright pass and
-    /// the levels; the composite then reads a zero texture, and the exposure is untouched.
+    /// Draws the glow as `glow` from the next run on. This chain has no reduced form, so
+    /// [`Glow::Reduced`] draws as [`Glow::Drawn`]. `Suppressed` drops the bright pass and the
+    /// levels; the composite then reads a zero texture, and the exposure is untouched.
     pub fn set_glow(&mut self, device: &wgpu::Device, glow: Glow) {
+        let glow = match glow {
+            Glow::Suppressed => Glow::Suppressed,
+            Glow::Drawn | Glow::Reduced => Glow::Drawn,
+        };
         if self.glow != glow {
             self.glow = glow;
             self.build_levels(device, self.sized.size);
@@ -649,19 +654,14 @@ impl Chain {
 
     /// Makes the levels and the composite's binding of them for a frame of `size`.
     fn build_levels(&mut self, device: &wgpu::Device, size: (u32, u32)) {
-        let shrink = match self.glow {
-            Glow::Drawn => Some(1),
-            Glow::Reduced => Some(2),
-            Glow::Suppressed => None,
-        };
         self.levels = self
             .params
             .composite
             .bloom
             .as_ref()
-            .zip(shrink)
-            .map(|(authored, shrink)| {
-                bloom::Levels::new(device, &self.layout, &self.sampler, authored, size, shrink)
+            .filter(|_| self.glow == Glow::Drawn)
+            .map(|authored| {
+                bloom::Levels::new(device, &self.layout, &self.sampler, authored, size)
             });
         // A fresh target nothing writes reads zero.
         let none;

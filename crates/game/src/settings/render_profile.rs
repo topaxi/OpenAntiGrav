@@ -463,12 +463,13 @@ impl RenderProfile {
     /// upscaler, so the picture does not depend on how the player trades quality for speed while
     /// playing. The anti-aliasing the profile asks for stays: MSAA, and FXAA or SMAA where they
     /// are the reconstruction. The glass and sea target is the original's size, whatever
-    /// `reflection_resolution` the player plays with. A profile that already draws that way
-    /// draws the same picture.
+    /// `reflection_resolution` the player plays with, and the glow is the title's own, whatever
+    /// `bloom` says. A profile that already draws that way draws the same picture.
     #[must_use]
     pub fn for_a_photo(&self) -> Self {
         let mut photo = self.clone();
         photo.reflection_resolution = oag_display::display::ReflectionResolution::Original;
+        photo.bloom = oag_display::display::BloomLevel::Original;
         let percent = u32::from(self.render_scale).max(100);
         photo.render_scale = oag_display::display::Scale::try_from(percent).unwrap_or_default();
         photo.render_scale_chosen = true;
@@ -491,6 +492,7 @@ impl RenderProfile {
     ) -> bool {
         u32::from(self.scale_for(rect_pixels, gamescope)) < 100
             || self.reconstruction.is_upscaler()
+            || self.bloom != oag_display::display::BloomLevel::Original
             || glass_step
                 .is_some_and(|step| step != oag_display::display::ReflectionResolution::Original)
     }

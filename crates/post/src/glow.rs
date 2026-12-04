@@ -12,7 +12,7 @@ pub enum Glow {
     #[default]
     Drawn,
     /// The glow at half the size on each axis with the same radius on screen, on a chain that
-    /// has such a form (HD, Omega). **Chosen, not measured**: the originals have one size. A
+    /// has such a form (HD). **Chosen, not measured**: the originals have one size. A
     /// chain without one draws [`Self::Drawn`].
     Reduced,
     /// No glow: the passes that only make it are not encoded.
