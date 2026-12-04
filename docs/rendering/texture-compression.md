@@ -169,9 +169,15 @@ compiled its 100 pipelines with no persisted pipeline cache. One run each:
 | 3, `original` set by hand | 32.0 | 12.5 | no line |
 | 4, `auto`, cached | 31.9 | 13.1 | 499 from the cache (125.5 MiB), 0 queued |
 
-- **The encoder wrote all 417 distinct textures in 227.0 s** on its one thread, while run 1's race
-  played (battery 39 C after it). One race was enough: run 2 missed nothing, so the 128 MiB queue
-  cap dropped nothing here. 417 entries take 108 MiB of storage.
+- **The encoder wrote all 417 distinct textures in 227.0 s** on its one thread (battery 39 C after
+  it). That is longer than run 1's race: its three 32 s laps ended about 100 s after the first
+  frame, so about half the encode ran behind the finished race, with the app left open. Run 2
+  missed nothing, so the 128 MiB queue cap dropped nothing here. 417 entries take 108 MiB of
+  storage.
+- **Frame while it encodes**: median `frame_ms` of racing seconds 6 to 19 was 78.4 in run 1
+  against 71.8 and 69.3 cached and 73.4 `original`. Weak evidence (one run each, run 1 started
+  4 C cooler, these default render settings are far from the phone's frame budget); it agrees in
+  direction with the slower cold run under "Measured on the Galaxy S21".
 - **A cached load is no slower than `original`** within the 0.8 s the two cached runs differ by.
 - **Open:** run 1 took 2.2 to 3.0 s longer. It differs in two ways (the encoder running beside
   the load, and the first launch after an install), so the cause is not isolated. A run with an
