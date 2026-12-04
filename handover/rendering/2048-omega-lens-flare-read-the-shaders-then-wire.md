@@ -30,7 +30,7 @@ difficulty: medium (60)
   round the sun. Ours also draws a dark dome upper left that the original does not. See the 2048 page, "What is left of
   the Empire Climb gap".
 - **The posed Empire Climb pairs draw no rivals** (a pose override spawns no grid). Both re-pose once ours' grid
-  heading matches the original's (2.05 degrees off, `docs/tools/compare-page.md`, "Empire Climb is posed on the page").
+  heading matches the original's (2.05 degrees off, `docs/tools/compare-page.md`, "Empire Climb posed for the flare measurement, not on the page").
 - **2048's query primitive** shape and the GXM depth-function enum values, both unread.
 
 ## Next Steps
