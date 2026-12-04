@@ -276,6 +276,7 @@ impl Drawable {
             stamp_pipeline,
             foliage,
             foliage_later,
+            stepped: _,
             bind_group: _placeholder,
             geometry,
             index_buffer: indices,

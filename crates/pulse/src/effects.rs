@@ -8,8 +8,8 @@
 //! carried over, which the [`LOOKS`] platform lists make explicit.
 
 use oag_title::{
-    Burst, EffectSpec, Effects, Looks, Origin, ParticlePool, Platform, Platforms, Rule,
-    ShieldPalette, ShieldPalettes, Trigger, engine_effects,
+    Burst, EffectSpec, Effects, Looks, MenuHullDepth, Origin, ParticlePool, Platform, Platforms,
+    Rule, ShieldPalette, ShieldPalettes, Trigger, engine_effects,
 };
 
 /// `Ship_PlayAbsorbFeedback` (`0x08840640`): the effect once per `Ship
@@ -139,6 +139,17 @@ pub const LOOKS: &Looks = &Looks {
     menu_hull_shine: Rule {
         on: Platforms::Only(&[Platform::Psp]),
         origin: Origin::Measured,
+    },
+    // The same GE list draws the craft with `ZSCALE` -240 and `ZCENTER` 65241, 480 of the 65,536
+    // depth steps, in an order that adds a batch's ordinary pass onto another's at an equal step;
+    // `docs/ui/selection-screens.md`, "Where the glints come from".
+    menu_hull_depth: MenuHullDepth {
+        rule: Rule {
+            on: Platforms::Only(&[Platform::Psp]),
+            origin: Origin::Measured,
+        },
+        scale: -240,
+        centre: 65241,
     },
     // `Mine_PoseNode` and `Bomb_Init`; `docs/ghidra/functions/psp-pulse-usa/mine.md`.
     laid_pose: Rule {

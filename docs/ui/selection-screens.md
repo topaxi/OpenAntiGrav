@@ -524,21 +524,59 @@ and the craft's viewport depth is `zscale -240`, `zcenter 65241`, `minz 65001`, 
 at the same quantised depth, one batch's ordinary pass passes `EQUAL` on a pixel another's
 extra pass wrote, and adds its texture on top: the pixel saturates.
 
-An offline replay of PRIMs 63..80 from the dump (vertices re-posed to the pair's sway, 0.082 s,
-by `placed * sway(0.082) * (placed * sway(1.365))^-1`; strips rasterised at pixel centres; the
-depth `zscale * z/w + zcenter` truncated to an integer and tested with each PRIM's function)
-marks a double add on 6 of the pair's 8 saturated pixels in the craft box and within one pixel
-of all 8 (rounding the depth instead: 5 exact, 8 within one pixel). The control, the same
-replay with the depth range 100 times finer, marks one pixel in the box and none of the 8.
-Confidence in the mechanism 80. The exact pixel set depends on how the depth is interpolated
-(truncation and rounding already differ), and the replay over-predicts away from the line: on
-the 49 other pixels it marks, the pair is not brighter than ours (mean difference -11, median 0,
-against -1.5 on unmarked hull pixels), so the replay is not yet a model to paint from.
+**Measured inside the reference renderer (2026-12-04, `glint-wire`; confidence 92).** The dump
+replayed in PPSSPP v1.20.4's software renderer, read at the framebuffer's own pixels (nearest
+buffer filtering), is the original's frame at the dump's own sway, 1.365 s: 10 pixels of the
+craft box `y 70..200, x 60..220` are saturated, one diagonal at `y 104..110, x 94..105`. The same
+replay with only the craft's depth range made 100 times finer (`ZSCALE` -24000, `ZCENTER` 41000,
+`MINZ`/`MAXZ` 0..65535 on PRIMs 63..81, every PRIM after 81 removed from both) has **none**: the
+coarse depth alone makes the line. It changes 150 pixels in all, 27 brighter (the line and a
+patch beside the cockpit) and 123 darker: the canopy's two additive passes (PRIMs 80, 81, function
+6, no write) tie the hull at the coarse depth and fail, so the original's canopy is dimmer than a
+fine depth buffer would draw it.
 
-Not wired. Reproducing it means drawing the Pulse PSP craft in the original's order with its
-depth quantised to the 480 steps (the extra pass replacing and writing depth, the other batches
-strictly greater, the five batches' ordinary pass added at equal depth), which this build's
-hull pass does in one opaque draw.
+An offline replay of PRIMs 63..81 under PPSSPP's own rules (`GPU/Software/TransformUnit.cpp`,
+`Rasterizer.cpp`, `BinManager.cpp` at `v1.20.4`: matrices in f32, x and y snapped to 1/16 pixel,
+the **vertex** depth truncated to an integer, edge functions sampled at `16 * pixel + 7` with the
+top-left bias, depth interpolated linearly in screen space from the integer vertex depths and
+truncated, the dump's init block seeding the registers) marks a double add on 8 pixels of the
+box: **7 of the 10 saturated pixels, all 10 within one pixel, one false** (at `y 71, x 90`). The
+control (the finer range) marks none. Vertex depth rounded instead of truncated: 6 hits, 2 false.
+The earlier replay's 49 false pixels came from comparing against the pair, whose sway (0.082 s)
+is not the dump's; re-posing the vertices could not stand in for the frame itself. Texture alpha
+is not modelled (PRIM 63 is alpha-tested). Commands: `scripts/psp-ge-depth-ties.py frames` and
+`predict` (`--prims 63:81 --box 70:200,60:220`) on a `Team Selection` dump.
+
+**Wired (2026-12-04, `glint-wire`).** On Pulse PSP the craft is drawn in the original's order
+into the original's steps (`oag_game::preview::stepped_hull`, over
+`oag_mesh::mesh_render::stepped`; `Looks::menu_hull_depth` carries `ZSCALE` -240 and `ZCENTER`
+65241 as Title data, PSP only): the alpha-tested batches; the extra pass of the opaque `0x2000`
+batches, replacing and writing; every other opaque batch; the `0x2000` batches' ordinary pass,
+added where it ties; the canopy's extra pass; the glass. Every pipeline of it runs a vertex entry
+that moves the vertex's depth onto its integer step, as PPSSPP truncates the vertex depth, and a
+fragment entry that truncates the interpolated depth again and writes it back as
+`(65535 - step) / 65536`, so batches on one step compare equal. The ordinary pass's `EQUAL` is
+drawn `LessEqual`: once a batch's own extra pass has written its steps nothing at its pixels is
+farther, so the two pass the same fragments, and `LessEqual` asks no `@invariant` position.
+Truncating only per fragment instead puts a dark band across the canopy (canopy box RMSE 11.5
+against 9.0, below).
+
+Measured against the original (craft box `y 70..200, x 60..220`, a pixel saturated when every
+channel is at least 250):
+
+| Frame | Original | Ours before | Ours after |
+| --- | --- | --- | --- |
+| the dump's own pose (sway 1.365 s), against the dump's PPSSPP frame | 10 | 0 | 7, all 7 on the original's pixels |
+| the compare pair (Assegai, sway 0.082 s) | 8 | 0 | 9: 6 on the original's, 3 within one pixel |
+
+On the pair, RMSE against the original after a 1.5 px Gaussian blur: whole craft 2.25 before,
+2.19 after; canopy (`y 89..107, x 92..110`) 9.15 and 9.04; the line (`y 115..125, x 93..107`)
+9.54 and 6.08. HD, Omega, Pulse PS2 and Pure's Ship Select, 2048's and Pulse PSP's and HD's grid,
+and Pulse PSP's Ship Select with `--no-hull-shine` are byte-identical before and after.
+Frontend frame time on a windowed run (debug build, a loaded machine): the UI pass's median
+2.61 and 2.95 ms before, 2.93 and 2.61 ms after, no difference past the noise.
+`shine_ground_truth::the_psps_ship_select_draws_the_glints_on_the_inner_wing` holds the
+picture: without the steps the craft has no saturated pixel.
 
 ### The player's turn of the craft on Pulse (2026-12-02, `ship-select`)
 
