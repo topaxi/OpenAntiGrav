@@ -507,7 +507,11 @@ impl Scene {
             }
             return;
         };
-        let spare = self.split_logs.borrow_mut().pop().unwrap_or_default();
+        let spare = self
+            .split_logs
+            .borrow_mut()
+            .pop()
+            .unwrap_or_else(|| oag_gpu::writes::Log::for_device(device));
         let log = std::cell::RefCell::new(spare);
         let recorded = encode(&log, &mut encoder);
         let mut log = log.into_inner();

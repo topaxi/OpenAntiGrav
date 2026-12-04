@@ -45,8 +45,7 @@ pub fn read_back(
     height: u32,
 ) -> Result<Vec<u8>> {
     let unpadded = width as usize * 4;
-    let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as usize;
-    let padded = unpadded.div_ceil(align) * align;
+    let padded = oag_gpu::texture::padded_bytes_per_row(device, unpadded as u32, 4) as usize;
 
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("readback"),

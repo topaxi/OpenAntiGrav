@@ -1832,7 +1832,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "naga"
-version = "30.0.0"
+version = "31.0.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -1841,7 +1841,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "naga-types"
-version = "30.0.0"
+version = "31.0.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3677,7 +3677,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "wgpu"
-version = "30.0.0"
+version = "31.0.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3686,7 +3686,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "wgpu-core"
-version = "30.0.0"
+version = "31.0.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3695,7 +3695,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "wgpu-core-deps-apple"
-version = "30.0.0"
+version = "31.0.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3704,7 +3704,7 @@ targets = ["macos", "ios"]
 
 [[component]]
 name = "wgpu-core-deps-linux-android-bsd"
-version = "30.0.0"
+version = "31.0.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3713,7 +3713,7 @@ targets = ["linux", "android"]
 
 [[component]]
 name = "wgpu-core-deps-windows"
-version = "30.0.0"
+version = "31.0.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3722,7 +3722,7 @@ targets = ["windows"]
 
 [[component]]
 name = "wgpu-hal"
-version = "30.0.0"
+version = "31.0.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3731,7 +3731,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "wgpu-naga-bridge"
-version = "30.0.0"
+version = "31.0.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3740,7 +3740,7 @@ targets = ["linux", "windows", "macos", "android", "ios"]
 
 [[component]]
 name = "wgpu-sync"
-version = "30.0.0"
+version = "31.0.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3749,7 +3749,7 @@ targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
 name = "wgpu-types"
-version = "30.0.0"
+version = "31.0.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) 2026 The gfx-rs developers"]
 source = "https://github.com/gfx-rs/wgpu"
@@ -3849,15 +3849,6 @@ targets = ["windows"]
 [[component]]
 name = "windows-sys"
 version = "0.52.0"
-license = "MIT OR Apache-2.0"
-copyright = ["Copyright (c) Microsoft Corporation."]
-source = "https://github.com/microsoft/windows-rs"
-texts = ["Apache-2.0", "license-mit#c4db1b358f"]
-targets = ["windows"]
-
-[[component]]
-name = "windows-sys"
-version = "0.59.0"
 license = "MIT OR Apache-2.0"
 copyright = ["Copyright (c) Microsoft Corporation."]
 source = "https://github.com/microsoft/windows-rs"

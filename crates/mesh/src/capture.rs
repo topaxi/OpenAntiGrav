@@ -329,8 +329,7 @@ fn capture_pixels(
     let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
 
     let unpadded = width as usize * 4;
-    let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as usize;
-    let padded = unpadded.div_ceil(align) * align;
+    let padded = oag_gpu::texture::padded_bytes_per_row(&device, unpadded as u32, 4) as usize;
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("readback"),
         size: (padded * height as usize) as u64,

@@ -43,9 +43,6 @@ impl Sum {
     }
 }
 
-/// Rows of a buffer to texture copy start on this many bytes.
-const ROW_ALIGN: u32 = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-
 /// Records the copy of `pixels` (RGBA, `size`) into `texture`, which must be that size: the
 /// average of a finished shot put back where the HUD is drawn over it.
 pub(crate) fn encode(
@@ -60,7 +57,7 @@ pub(crate) fn encode(
         wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
     );
     let row = width * 4;
-    let padded = row.div_ceil(ROW_ALIGN) * ROW_ALIGN;
+    let padded = oag_gpu::texture::padded_bytes_per_row(device, row, 4);
     let mut padded_pixels = vec![0u8; padded as usize * height as usize];
     for (line, out) in pixels
         .chunks_exact(row as usize)

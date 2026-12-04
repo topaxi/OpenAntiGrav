@@ -300,8 +300,9 @@ impl Scene {
             .size()
             .mip_level_size(mip, wgpu::TextureDimension::D2);
         let unpadded = size.width as usize * bytes;
-        let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as usize;
-        let padded = unpadded.div_ceil(align) * align;
+        let padded =
+            oag_gpu::texture::padded_bytes_per_row(&self.device, unpadded as u32, bytes as u32)
+                as usize;
         let readback = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("fsr3 readback"),
             size: (padded * size.height as usize) as u64,

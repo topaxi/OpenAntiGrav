@@ -37,6 +37,10 @@
 /// `PIPELINE_CACHE` (Vulkan alone) lets [`oag_gpu::driver_cache`] keep the driver's compiled
 /// pipelines between launches. Asking for it changes nothing on a device no cache is installed on.
 ///
+/// `UNRESTRICTED_BYTES_PER_ROW` lets buffer-texture copies align rows to the texel block size
+/// instead of 256 bytes where the adapter supports it (Vulkan, Metal, GL, and DX12 with
+/// `UnrestrictedBufferTextureCopyPitchSupported`; dropped by intersection on WebGPU).
+///
 /// This reaches **every** `request_device` in the workspace, the captures and
 /// the viewer included, which is why it is one line here rather than a
 /// per-site decision: a device descriptor that differs between the window and
@@ -60,6 +64,7 @@ pub fn optional_features(adapter: &wgpu::Adapter) -> wgpu::Features {
             | wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES
             | wgpu::Features::SHADER_F16
             | wgpu::Features::PIPELINE_CACHE
+            | wgpu::Features::UNRESTRICTED_BYTES_PER_ROW
             | probe)
         | arrays
 }

@@ -826,11 +826,11 @@ pub fn capture(
         None => surface.clone(),
     };
 
-    // Texture copies want rows aligned to 256 bytes, so the readback buffer is
-    // usually wider than the image and needs unpadding.
+    // Texture copies want rows aligned to 256 bytes unless
+    // `UNRESTRICTED_BYTES_PER_ROW` is enabled, so the readback buffer may be
+    // wider than the image and need unpadding.
     let unpadded = width as usize * 4;
-    let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as usize;
-    let padded = unpadded.div_ceil(align) * align;
+    let padded = oag_gpu::texture::padded_bytes_per_row(&device, unpadded as u32, 4) as usize;
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("readback"),
         size: (padded * height as usize) as u64,
