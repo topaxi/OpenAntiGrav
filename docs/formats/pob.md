@@ -2102,7 +2102,8 @@ each round, which is exactly ours' count per burst. Confidence 85 that the quads
 Everything is within 0.5x to 2x (the tolerance the Cannon's craft hit was held to). Our sweep is a
 stationary burst seen head on, so it is not a posed pair; the picture is judged by eye. Ours,
 `--race --mode time_trial --give cannon --hold cross,left --press square --ticks 70`: the white
-block on the wall becomes yellow sparks and short streaks, as the original's wall hits are.
+needles and white knot at the wall become yellow sparks and short streaks, as the original's wall
+hits are.
 
 **Wired** (confidence 80): `WO_CANNON_SPARKS` in `far_bars` (its sprites were already listed)
 (`the_cannon_wall_spark_streaks_load_as_sprite_bars_where_the_title_lists_them`). The census moves
