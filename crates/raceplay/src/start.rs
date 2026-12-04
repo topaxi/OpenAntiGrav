@@ -191,6 +191,7 @@ impl Race {
             ship_debris,
             ship_debris_spec,
             wreck_shockwave,
+            wreck_blast_carry,
             magstrip_wake,
             magstrip_pob,
             leach_strip,
@@ -1074,7 +1075,8 @@ impl Race {
                 zone_end: super::zone_end::ZoneEndFx::new(zone_end),
                 ship_debris: super::ship_debris::ShipDebrisFx::new(ship_debris, ship_debris_spec),
                 wreck_fx: super::wreck_fx::WreckFx::new(wreck_anchors)
-                    .with_shockwave(wreck_shockwave),
+                    .with_shockwave(wreck_shockwave)
+                    .with_blast_carry(wreck_blast_carry),
                 destroy_camera: super::destroy_camera::DestroyCamera::new(
                     destroy_stations,
                     destroy_focus_rate,

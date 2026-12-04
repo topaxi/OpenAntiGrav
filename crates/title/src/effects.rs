@@ -463,6 +463,11 @@ pub struct Effects {
     /// `Rocket_SpawnCraftExplosion_q` writes no velocity) or is unread. See
     /// `docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`.
     pub craft_blast_carry: Option<Origin>,
+    /// Whether the craft's own blast as it is destroyed ([`Trigger::WreckExplosion`]) is handed
+    /// the wreck's velocity, and how many times over. `None` on a title whose spawn hands it none
+    /// (Pulse copies the matrix with no velocity write) or is unread. See
+    /// `docs/formats/pob.md`, "The blast carries the wreck's velocity".
+    pub wreck_blast_carry: Option<WreckBlastCarry>,
     /// Whether the original's particle update walks its flipbooks: Pulse's frame advance,
     /// plus the emitter record's own spawn range and hold frame
     /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-render.md`, "The atlas frame"). `None`
@@ -489,6 +494,17 @@ pub struct Effects {
     /// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "The blast's colour"). `None`
     /// on a title whose explode is unread: the tables as authored.
     pub mine_blast_recolour: Option<Origin>,
+}
+
+/// The velocity a destroyed craft's blast is handed as it spawns: each particle it emits adds
+/// this many times the wreck's velocity times its own emitter's `+0x4d0`. The blast is not
+/// parented, so its emitters stay where it was spawned.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WreckBlastCarry {
+    /// Times the wreck's own velocity.
+    pub factor: f32,
+    /// Where this came from.
+    pub origin: Origin,
 }
 
 /// One free list of particles every effect draws from: a new particle takes a slot or is not
@@ -602,6 +618,7 @@ impl Effects {
         trail_hits_native: false,
         near_law: None,
         craft_blast_carry: None,
+        wreck_blast_carry: None,
         flipbooks: None,
         mine_blast_recolour: None,
         size_ramps: None,

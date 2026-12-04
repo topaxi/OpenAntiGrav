@@ -835,8 +835,16 @@ format `0x148`, the same as the frame's 550 other draws; additive blend, no dept
 - **The streaks fly off the wall to one side.** World direction, tail to head, at 0.5 s:
   `FIRESPIKES` (0.23, 0.63, 0.20), not one quad heading down; `SPARKS` (0.48, 0.38, 0.57) and the
   upside-down streaks (0.50, 0.33, 0.61), along the Rocket's heading and back off the wall.
-  Ours plays the blast with no orientation and fans out symmetrically about up. What matrix HD's
-  spawn is handed is unread.
+  Ours plays the blast with no orientation and fans out symmetrically about up. The spawn's matrix
+  is the identity at the hit point (`0x001244ac`-`0x00124508`), so it carries no orientation; the
+  direction comes from the instance's inherited velocity: `Rocket_Update` hands
+  `Psys_SetInheritedVelocity` the rocket's velocity (`+0xe0`) reflected about the hit normal,
+  `v - 2 (v . n) n` (`0x001246e0`-`0x00124738`, and the same at `0x00124c8c`-`0x00124cec`), times a
+  factor read as `1.0`, with no `1/60`. The reflection points back off the wall and along the
+  heading, as the films show. Its magnitude is not understood: instance `+0x160` is per tick
+  elsewhere (`1/60` at the craft blast, `2/60` at the wreck's), so an unscaled rocket speed would
+  throw `FIRE_TRAILS_ONEQUAD` (`+0x4d0 = 1`) hundreds of units a tick, which the films do not
+  show. Not wired. Confidence 75 for the reflection, none for the scale. 2048 and Omega not read.
 **The track blast's sprite template** (confidence 95). The file's one template on the root,
 `FLASHBANG`, draws `DC_Flare_D`: the original's rings hold 19 quads of it across the two films,
 one a blast, white, and each is as wide as the file's size curve says at the age its alpha says
@@ -1635,12 +1643,12 @@ ticks); colour is the vertex colour.
 | `WO_MINE_EXPLO_DETONATOR` | paired, **the picture is worse** | quads agree (`streaks_fat` 20 to 24 long against 18, purple; `sparks` 2.2 to 2.5 x 0.75 against 1.7 x 0.6), and the EMP film shows the dashed `Trail_Ribbon` trails ours draws. But on `hd-detonator-talons-cannon-volley`, whose original frame has no trail, the listing raises the eight-seed RMSE from 0.1500 to 0.1540 (paired standard error 0.0013) |
 | `WO_BOMB_EXPLO_DETONATOR` | unpaired: no screenshot pair, and the same trail emitter | `streaks_fat` white, 88 to 97 long in the EMP film |
 | `WO_MINE_EXPLO_DETONATOR_DEAD` | unpaired | no quad of any film can be told from the live mine's |
-| `WO_CANNON_SPARKS` | unpaired | the two films that drew no particle quad used pickup state 8, which is not the Cannon (state 3 is: [ship-collision-fx.md](../ghidra/functions/ps3-hdfury-eu/ship-collision-fx.md#the-cannons-craft-hit-against-the-original)); the armed miss film `data/reference/hd-capture/cannon-hit/miss1` has track and wall quads, unattributed |
 | `WO_LEACHBEAM_CHARGING` | unpaired | three films holding a LeachBeam without firing drew no particle quad near the craft |
 | `WO_LEACHBEAM_ENERGY` | unpaired; no HD trigger found | `plasma_glare_ADD` binds in neither drain film, and the name is no string of HD's executable ([particle-triggers.md](../ghidra/functions/ps3-hdfury-eu/particle-triggers.md#the-scan-reproducible-validated)) |
 | `WO_SHURIKEN_BOUNCE`, `_EXPIRE`, `WO_REPULSER` | not exposed | HD builds no Shuriken manager and its draw grants neither ([pickup-draw.md](../ghidra/functions/ps3-hdfury-eu/pickup-draw.md)); `oag_hd`'s roster lists neither |
 
-`WO_ROCKET_EXPLO` and the Bomb smoke ring stay as decided above.
+`WO_ROCKET_EXPLO` and the Bomb smoke ring stay as decided above. `WO_CANNON_SPARKS` is wired
+since 2026-12-04 ([pob.md](../formats/pob.md#the-cannons-wall-spark-against-the-original---2026-12-04)).
 
 **Two gaps in our particle pool, found while measuring** (closed 2026-12-03): an instance held
 `oag_fx::psys::MAX_PARTICLES` (256) and evicted the particle nearest death. In the Detonator bomb
