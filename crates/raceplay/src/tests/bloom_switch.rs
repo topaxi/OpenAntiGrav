@@ -21,7 +21,7 @@ fn build(device: &wgpu::Device, queue: &wgpu::Queue, race: &Race, chain: Chain) 
         frame_exponent: 1.0,
         horizontal_size: 1.0,
         vertical_size: 1.0,
-        adaption_rate: 0.5,
+        adaption_rate: 0.02,
         adaption_boost: 1.0,
         tone_adaption_boost: 1.0,
         tone_darkening_clamp: 1.0,
@@ -60,7 +60,7 @@ fn build(device: &wgpu::Device, queue: &wgpu::Queue, race: &Race, chain: Chain) 
     let wo = oag_post::wo_composite::Params {
         exposure_scale: 0.4,
         exposure_max: 12.0,
-        exposure_speed: 0.1,
+        exposure_speed: 0.02,
         bloom_factor: 1.0,
         bloom_gate: 0.05,
         exposure: oag_post::wo_composite::Exposure::Adapting,

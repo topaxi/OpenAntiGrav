@@ -1583,9 +1583,8 @@ values = ["off", "original", "enhanced", "hd", "2048", "omega"]
 
 
 # The title's own glow. `original` is the default on every device; `off` draws none;
-# `reduced` draws it at half size on each axis with the same radius, on the titles whose
-# chain has such a form (Wipeout HD and the Omega Collection), and is narrowed out of the row
-# elsewhere (`Definition::drop_unavailable_reduced_bloom`). A chain that also drives the
+# `reduced` draws it at half size on each axis with the same radius, on the title whose
+# chain has such a form (Wipeout HD), and is narrowed out of the row elsewhere (`Definition::drop_unavailable_reduced_bloom`). A chain that also drives the
 # exposure keeps doing so. Applied to the race on screen from the next frame. See
 # `docs/rendering/bloom-setting.md`.
 [[page.entry]]
