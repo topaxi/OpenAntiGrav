@@ -423,7 +423,10 @@ pub const GUEST_TEAM_VARIANTS: oag_title::TeamVariants = oag_title::TeamVariants
         },
     ],
     join: oag_title::VariantJoin::Suffix,
-    opponents_match_player_variant: false,
+    // An HD or Fury Campaign grid wears the player's variant: a Feisar Concept
+    // pick fielded seven `_c1` rivals, a plain Feisar pick seven plain ones
+    // (`docs/gameplay/2048-grid-field.md`).
+    opponents_match_player_variant: true,
 };
 
 /// [`oag_title::RaceDefaults::guest_roster`] for this title: the twelve
@@ -442,6 +445,17 @@ pub const GUEST_ROSTER: oag_title::GuestRoster = oag_title::GuestRoster {
     // The twelve author four classes (`oag-tables`' `speed_ladder_ground_truth`,
     // 2048's `hdships` tree, both regions): no `SUPERPHANTOM`.
     speed_classes: Some(oag_title::SpeedClasses::PULSE_LADDER),
+    // Read live out of the original's racer records: an HD or Fury Campaign pick
+    // fields HD-derived rivals only, and every campaign event that races a
+    // native pick authors native craft (`docs/gameplay/2048-grid-field.md`).
+    grid_split: Some(GRID_SPLIT),
+    origin: oag_title::Origin::Measured,
+};
+
+/// 2048's [`oag_title::GridSplit`]. No authored grid fields a prototype, so a
+/// drawn native opponent never takes `4`.
+pub const GRID_SPLIT: oag_title::GridSplit = oag_title::GridSplit {
+    numbered_craft: &["1", "2", "3"],
     origin: oag_title::Origin::Measured,
 };
 

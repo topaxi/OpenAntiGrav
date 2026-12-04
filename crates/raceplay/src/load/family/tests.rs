@@ -1,0 +1,171 @@
+use crate::Options;
+use crate::load::roster::teams;
+
+fn ids(names: &[&str]) -> Vec<String> {
+    names.iter().map(|name| (*name).to_string()).collect()
+}
+
+fn grid(
+    title: &'static oag_title::Title,
+    player: &str,
+    available: &[&str],
+    seed: u64,
+) -> Vec<String> {
+    let options = Options {
+        seed: Some(seed),
+        ..Options::default()
+    };
+    teams(title, &options, player, &ids(available), &mut Vec::new())
+}
+
+const PSP_TEAMS: [&str; 8] = [
+    "AG_Systems",
+    "Assegai",
+    "EGX",
+    "Feisar",
+    "Goteki",
+    "Piranha",
+    "Qirex",
+    "Triakis",
+];
+
+/// 2048's and Omega's teams definition as the loader reads it: the five bare
+/// 2048-era ids beside the HD-derived twelve.
+fn two_rosters() -> Vec<&'static str> {
+    let mut all = oag_2048::race::NATIVE_TEAMS.to_vec();
+    all.extend(oag_2048::race::GUEST_TEAMS);
+    all
+}
+
+/// The draw of the titles without a second roster is pinned slot for slot.
+#[test]
+fn a_title_with_one_roster_draws_the_grid_it_always_drew() {
+    let hd = oag_2048::race::GUEST_TEAMS;
+    for (title, player, list, seed, expected) in [
+        (
+            oag_pulse::TITLE,
+            "Assegai",
+            &PSP_TEAMS[..],
+            1,
+            "Assegai Qirex Goteki EGX Triakis Feisar Piranha AG_Systems",
+        ),
+        (
+            oag_pulse::TITLE,
+            "Assegai",
+            &PSP_TEAMS[..],
+            9,
+            "Assegai Qirex Feisar EGX Goteki Piranha AG_Systems Triakis",
+        ),
+        (
+            oag_pure::TITLE,
+            "Feisar",
+            &PSP_TEAMS[..],
+            1,
+            "Feisar Qirex Goteki Assegai Triakis EGX Piranha AG_Systems",
+        ),
+        (
+            oag_hd::TITLE,
+            "Feisar",
+            &hd[..],
+            1,
+            "Feisar Harimau Triakis Piranha EGX Icaras Mirage Auricom",
+        ),
+        (
+            oag_hd::TITLE,
+            "Feisar_c1",
+            &hd[..],
+            9,
+            "Feisar_c1 Harimau_c1 Assegai_c1 Goteki_c1 EGX_c1 Qirex_c1 Mirage_c1 Icaras_c1",
+        ),
+    ] {
+        assert_eq!(
+            grid(title, player, list, seed).join(" "),
+            expected,
+            "{} seed {seed}",
+            title.name
+        );
+    }
+}
+
+fn assert_numbered_field(slots: &[String], what: &str) {
+    for team in &slots[1..] {
+        let (base, craft) = team
+            .split_once('\\')
+            .unwrap_or_else(|| panic!("{what}: {team} names no craft: {slots:?}"));
+        assert!(
+            oag_2048::race::NATIVE_TEAMS.contains(&base),
+            "{what}: {team} is not a 2048-era team: {slots:?}"
+        );
+        assert!(
+            ["1", "2", "3"].contains(&craft),
+            "{what}: {team}: no authored grid fields a prototype"
+        );
+    }
+    let mut unique = slots[1..].to_vec();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), 7, "{what}: {slots:?}");
+}
+
+/// A 2048-era pick meets 2048-era craft, from either list a caller hands in:
+/// the loader's own read of the definition, and the front end's, which leaves
+/// the bare 2048-era ids out.
+#[test]
+fn a_2048_era_pick_meets_only_2048_era_craft() {
+    let front_end = oag_2048::race::GUEST_TEAMS;
+    let definition = two_rosters();
+    let omega = two_rosters();
+    let mut team_mates = 0;
+    for seed in 0..32 {
+        for (what, title, list) in [
+            ("2048 definition", oag_2048::TITLE, &definition[..]),
+            ("2048 front end", oag_2048::TITLE, &front_end[..]),
+            ("omega definition", oag_omega::TITLE, &omega[..]),
+        ] {
+            let slots = grid(title, r"feisar2048\3", list, seed);
+            assert_numbered_field(&slots, what);
+            team_mates += slots[1..]
+                .iter()
+                .filter(|team| team.starts_with("Feisar2048"))
+                .count();
+        }
+    }
+    assert!(
+        team_mates > 0,
+        "the player's own team races a 2048-era grid"
+    );
+}
+
+/// 2048's HD and Fury Campaigns: HD-derived rivals only, on the player's
+/// variant.
+#[test]
+fn an_hd_pick_on_2048_meets_only_hd_craft_in_its_own_variant() {
+    for seed in 0..32 {
+        for (player, suffix) in [("Feisar", ""), ("Feisar_c1", "_c1")] {
+            let slots = grid(oag_2048::TITLE, player, &two_rosters(), seed);
+            for team in &slots[1..] {
+                let (base, worn) = oag_2048::race::GUEST_TEAM_VARIANTS
+                    .split(team)
+                    .unwrap_or_else(|| panic!("{team} is not HD-derived: {slots:?}"));
+                assert_eq!(worn, suffix, "{slots:?}");
+                assert_ne!(base, "Feisar", "{slots:?}");
+            }
+        }
+    }
+}
+
+/// Omega's HD-era pick, spelled in capitals: no 2048-era id, not its own team,
+/// and every rival on the player's variant.
+#[test]
+fn an_hd_era_pick_on_omega_meets_no_2048_era_craft() {
+    for seed in 0..32 {
+        let slots = grid(oag_omega::TITLE, "FEISAR_C1", &two_rosters(), seed);
+        for team in &slots[1..] {
+            let (base, worn) = oag_omega::race::TEAM_VARIANTS
+                .split_ignore_case(team)
+                .unwrap_or_else(|| panic!("{team} is not HD-era: {slots:?}"));
+            assert_eq!(worn, "_c1", "{slots:?}");
+            assert_ne!(base, "Feisar", "{slots:?}");
+        }
+    }
+}

@@ -304,10 +304,11 @@ pub const HD_ERA_TEAMS: [&str; 12] = [
 /// those models' own `name` attributes. The same shape as HD's table, and the
 /// same three directories, checked for every team.
 ///
-/// **What is not measured on Omega**: whether its AI flies the player's variant
-/// (`opponents_match_player_variant` is `false`, so every opponent flies the
-/// id the roster drew, which is a choice and not a finding - Omega's own
-/// `Ship_Construct` was not read), and which model a fresh profile opens on
+/// **The AI flies the player's variant**, read off the picture only: a
+/// `FEISAR_C1` race on the original fields `_c1` hulls
+/// (`docs/gameplay/2048-grid-field.md`); Omega's `Ship_Construct` was not read.
+///
+/// **What is not measured on Omega**: which model a fresh profile opens on
 /// ([`oag_title::RaceDefaults::fresh_variant`] is `None`: the classic hull).
 pub const TEAM_VARIANTS: oag_title::TeamVariants = oag_title::TeamVariants {
     teams: &HD_ERA_TEAMS,
@@ -326,7 +327,7 @@ pub const TEAM_VARIANTS: oag_title::TeamVariants = oag_title::TeamVariants {
         },
     ],
     join: oag_title::VariantJoin::Suffix,
-    opponents_match_player_variant: false,
+    opponents_match_player_variant: true,
 };
 
 /// Where Omega keeps the models of its **2048-era** craft: 2048's own tree,
@@ -401,6 +402,13 @@ pub const ERA_2048_ROSTER: oag_title::GuestRoster = oag_title::GuestRoster {
     // Unread: these are Omega's own re-textured copies of 2048's five craft, and
     // their `handlingstats.xml` ladder has not been listed.
     speed_classes: None,
+    // 2048's split, which Omega's own Race Box frames agree with: a 2048-era
+    // pick fields 2048-era hulls, an HD-era pick HD-era ones. Read off the
+    // picture only, no memory read (`docs/gameplay/2048-grid-field.md`).
+    grid_split: Some(oag_title::GridSplit {
+        numbered_craft: &["1", "2", "3"],
+        origin: oag_title::Origin::InheritedFrom("Wipeout 2048"),
+    }),
     origin: oag_title::Origin::Measured,
 };
 

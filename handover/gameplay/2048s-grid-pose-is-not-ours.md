@@ -42,6 +42,10 @@ on 2048 and Omega: [vita-2048-eu-v104/hull-shake.md](../../docs/ghidra/functions
   2048's read lines the Omega original up to 2 px (compare-page.md, "Empire Climb posed for the flare measurement, not on the page"). Both Empire Climb pairs carry that
   pose as `trace.csv`; drop it once ours places the craft there itself.
 
+- **Which craft stands in which slot cannot be matched on an event pair**: the original shuffles
+  the authored grid per boot (`M_BSHUFFLEGAMEMODEGRID`,
+  [2048-grid-field.md](../../docs/gameplay/2048-grid-field.md)).
+
 ## Next Steps
 
 1. Read 2048's grid placement, about 2 hours: from `"start position %d"` (`0x814d8954`) and `StartSequenceCamera.cpp`'s `"start position 1"`

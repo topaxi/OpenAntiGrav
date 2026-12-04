@@ -88,10 +88,8 @@ data proves it.
    `WO_BOMB_RAYS` in `FUN_013594d0` (a 107 KB decompile). Read what raises each,
    then each is one `.with(...)` in `crates/omega/src/lib.rs` `EFFECTS`. The `.pob`
    files are in `data00` and the patch's `data05`.
-7. **Opponents fly the player's variant on HD, not on Omega.**
-   `crates/omega/src/race.rs` `opponents_match_player_variant: false` is a
-   choice, because Omega's `Ship_Construct` was not read. Read it, then flip if
-   it matches.
+7. ~~Opponents fly the player's variant on HD, not on Omega.~~ Closed 2026-12-04 off the
+   original's frames (`docs/gameplay/2048-grid-field.md`); `Ship_Construct` still unread.
 8. **Render laws HD measured on RPCS3 are off on Omega.** `crates/omega/src/lib.rs`
    `looks: Looks::unread(...)`; HD's `crates/hd/src/effects.rs` sets
    `absorb_shell` (measured), `material_render_state`, `blends_encoded`,

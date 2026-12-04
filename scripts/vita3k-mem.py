@@ -12,6 +12,7 @@ address - `0x400000000`, a pause is `SIGSTOP`/`SIGCONT`.
     python3 scripts/vita3k-mem.py read 0x8153fd24 4      # hex bytes
     python3 scripts/vita3k-mem.py u32 0x8153fd24
     python3 scripts/vita3k-mem.py ai-sample --out s.json  # 2048 opponents, paused
+    python3 scripts/vita3k-mem.py grid-craft              # each racer's craft directory
     python3 scripts/vita3k-mem.py skill 3.0               # write the event's m_skillScale
     python3 scripts/vita3k-mem.py quit                    # stops Vita3K too
     uv run --python 3.12 --with numpy python3 scripts/vita3k-mem.py predict s.json --skill 1.0
@@ -238,6 +239,24 @@ RACER_STRIDE = 0x990
 RACER_COUNT = 0x818A2558  # DAT_818a2558, the racer count the thrust scan walks
 RACE_MANAGER = 0x8189BF3C  # the race manager; race time at +0x10e3c
 GAME_MODE_OBJECT = 0x81965B58  # the current event (GameModeBase); m_skillScale at +0x1a8
+CRAFT_MODEL_RECORD = 0x58E8  # craft + this: the craft's PI_TeamModel record (zone-craft.md, engine-light.md)
+MODEL_LOCATION = 0x1B0  # record + this: a pointer to its modellocation string (team-grid.md)
+
+
+def grid_craft():
+    """One row per racer: whether it is the player's, and its craft's model
+    directory (`docs/gameplay/2048-grid-field.md`)."""
+    player = u32(PLAYER_RACER)
+    rows = []
+    for i in range(8):
+        racer = RACERS + i * RACER_STRIDE
+        craft = u32(racer)
+        if not craft:
+            continue
+        location = u32(u32(craft + CRAFT_MODEL_RECORD) + MODEL_LOCATION)
+        text = read(location, 96).split(b"\0")[0].decode("latin1")
+        rows.append((i, racer == player, text))
+    return rows
 
 
 def racer_fields(base):
@@ -441,6 +460,7 @@ def main():
     p.add_argument("--out")
     p.add_argument("--count", type=int, default=1)
     p.add_argument("--gap", type=float, default=1.0)
+    sub.add_parser("grid-craft", help="2048: each racer's craft model directory, read mid-race")
     p = sub.add_parser("predict", help="2048: check ai-sample logs against the thrust law (needs numpy)")
     p.add_argument("log")
     p.add_argument("--skill", type=float, required=True)
@@ -483,6 +503,9 @@ def main():
             Path(args.out).write_text(text)
         else:
             print(text)
+    elif args.command == "grid-craft":
+        for index, is_player, location in grid_craft():
+            print(index, "player" if is_player else "ai", location)
     else:
         print(call(args.command.upper()))
 
