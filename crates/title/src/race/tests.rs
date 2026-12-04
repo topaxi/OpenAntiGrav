@@ -334,6 +334,7 @@ const GUEST_ROSTER: GuestRoster = GuestRoster {
     alongside_label: None,
     offered: false,
     speed_classes: Some(SpeedClasses::PULSE_LADDER),
+    grid_split: None,
     origin: crate::effects::Origin::Chosen,
 };
 

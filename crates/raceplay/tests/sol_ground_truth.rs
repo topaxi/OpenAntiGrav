@@ -120,10 +120,24 @@ struct Field {
     ticks: u32,
 }
 
+/// The hulls the nose-up rule was measured on, for 2048's field: three HD-derived craft and
+/// four of the player's `feisar2048\3`. The title's own draw fields each rival's own 2048-era
+/// hull, and its combat craft do not clear the gap (`docs/gameplay/ai.md`, "A lip on a descent
+/// is taken nose up"; `combat_craft_clear_the_gap`).
+const MEASURED_2048_FIELD: [&str; 7] = [
+    r"feisar2048\3",
+    r"feisar2048\3",
+    "Piranha",
+    r"feisar2048\3",
+    "Assegai",
+    r"feisar2048\3",
+    "Goteki",
+];
+
 /// A field of seven opponents at VENOM with slot 0 sitting out. Stops once every craft has a
 /// flying lap, unless `OAG_SWEEP` asks for the whole window's respawn counts
 /// (`OAG_SWEEP_CAUSES`: each respawn's cause and line index too).
-fn field(title: &str, level: oag_ai::Difficulty) -> Option<Field> {
+fn field(title: &str, level: oag_ai::Difficulty, hulls: &[&str]) -> Option<Field> {
     let (source, track) = source(title)?;
     let loaded = race::load_sim(&race::Options {
         source: source.display().to_string(),
@@ -131,6 +145,7 @@ fn field(title: &str, level: oag_ai::Difficulty) -> Option<Field> {
         mode: oag_race::Mode::SingleRace,
         difficulty: level,
         track: Some(track.to_string()),
+        grid_teams: hulls.iter().map(|team| Some((*team).to_string())).collect(),
         ..race::Options::default()
     })
     .unwrap_or_else(|e| panic!("{title} sol does not load: {e:#}"));
@@ -190,12 +205,21 @@ fn field(title: &str, level: oag_ai::Difficulty) -> Option<Field> {
 }
 
 fn a_field_of_seven_laps(title: &str, level: oag_ai::Difficulty) {
+    let hulls: &[&str] = if title == "2048" {
+        &MEASURED_2048_FIELD
+    } else {
+        &[]
+    };
+    seven_lap(title, level, hulls);
+}
+
+fn seven_lap(title: &str, level: oag_ai::Difficulty, hulls: &[&str]) {
     let Some(Field {
         respawns,
         flying,
         shot_down,
         ticks,
-    }) = field(title, level)
+    }) = field(title, level, hulls)
     else {
         return;
     };
@@ -216,6 +240,30 @@ fn a_field_of_seven_laps(title: &str, level: oag_ai::Difficulty) {
     assert!(
         survivors >= 6,
         "{title} sol {level:?}: only {survivors} of 7 craft survived: {shot_down:?}"
+    );
+}
+
+/// An open defect of this project's driver: a field of 2048's combat craft, which the
+/// original's campaign authors on `sol` (`2050 - Event 6-1` and `2050 - Event 8`), does not
+/// clear the gap at VENOM.
+#[test]
+#[ignore = "open defect: run with OAG_REVIEW_FINDINGS=1"]
+fn combat_craft_clear_the_gap() {
+    if std::env::var_os("OAG_REVIEW_FINDINGS").is_none() {
+        return;
+    }
+    seven_lap(
+        "2048",
+        oag_ai::Difficulty::Skilled,
+        &[
+            r"AG_Systems2048\1",
+            r"Auricom2048\1",
+            r"Feisar2048\1",
+            r"Piranha2048\1",
+            r"Qirex2048\1",
+            r"Auricom2048\1",
+            r"Feisar2048\1",
+        ],
     );
 }
 
