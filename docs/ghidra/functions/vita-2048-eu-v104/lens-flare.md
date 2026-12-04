@@ -124,6 +124,10 @@ high-passed gradient over five boxes round the sun: **(-18, -1) px before (one b
 | the pair's (2026-10-26 boot, hull shake patched out) | -15.7 | -21.7 | -29.7 | -6.8 | -4.6 | -7.7 |
 | an earlier boot (2026-10-22, hull shake on) | -15.7 | -21.4 | -29.7 | -9.0 | -6.1 | -7.6 |
 
+- Frames: `data/reference/compare-page/2048-vita/empire-climb/theirs.png` (the pair's) and
+  `data/reference/backup-2026-10-26-curated/2048-vita/empire-climb/theirs.png` (the earlier boot; that directory is
+  outside the private repository's allowlist, so it is on the capturing workstation only). Ours is the pair's posed
+  `ours.png` against both.
 - The two boots agree to 0.3 grey inside 200 px and 2.2 outside, and both read (0, -1) px at the sun. They also
   confirm the earlier hand-shifted row (-15.1 / -21.4 / -29.4 / -6.8).
 - **What is left is -16 to -30 grey inside 200 px, open.** Left of the sun the bias is -13 / -18 / -20 and right of it
