@@ -2,7 +2,7 @@
 status: measure
 titles: [hd, pulse]
 updated: 2026-12-04
-summary: "S21 HD perf plan: cards culled, row kinds folded, wgpu trunk pinned for #10319 (-2.4 to -12 ms; back to crates.io at wgpu 31); ASTC opt-in landed"
+summary: "S21 HD perf plan: cards culled, row kinds folded, wgpu trunk pinned for #10319 (-2.4 to -12 ms; back to crates.io at wgpu 31); ASTC now the default"
 categories: [rendering, tooling]
 size: L (40)
 difficulty: medium (40)
@@ -51,6 +51,9 @@ REFLECTION RESOLUTION `auto` at quarter: 26.3 ms from a cool start, 34.8 ms warm
 
 ## Open
 
+- ASTC is the default on a device without BC (`docs/rendering/texture-compression.md`), so its
+  known limits now reach a first-time player: Wipeout Zone's two-stage mismatch while the cache
+  fills, the cache with no size cap, and Omega's BC7 encode time (unmeasured on a phone).
 - The wgpu trunk pin (`docs/architecture/dependency-upgrades.md`, "Git pins"; `docs/tools/android.md`, "wgpu trunk
   (the git pin) against 30.0.2"), each measured by the S21 protocol there:
   - Go back to crates.io when wgpu 31 ships (`wgpu` and `naga` = "31", drop the rev, re-run the six-frame picture

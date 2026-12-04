@@ -64,7 +64,7 @@ pub fn optional_features(adapter: &wgpu::Adapter) -> wgpu::Features {
         | arrays
 }
 
-/// `TEXTURE_COMPRESSION_ASTC`, **only on an adapter without BC**, for the opt-in
+/// `TEXTURE_COMPRESSION_ASTC`, **only on an adapter without BC**, for the
 /// ASTC re-encode (`super::astc`): an adapter with BC keeps the disc's blocks and
 /// asks for exactly what it always did. The web build has no cache, so it never asks.
 fn astc_where_no_bc(features: wgpu::Features) -> wgpu::Features {

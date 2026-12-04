@@ -695,8 +695,8 @@ build.
   the watch** since WATCH REPLAY loads nothing ("After: the watch built from the
   race"): the watch costs 83 MiB over the end menu on the S21 (HD, full field),
   not about 650. The loading fallback (a network race, the web) still loads them
-  twice; `graphics.texture_compression=astc` is the lever left for the GPU half,
-  not measured.
+  twice; ASTC (`graphics.texture_compression`, the default on the S21 since
+  2026-12-04) is the lever for the GPU half, not measured on this path.
 - **The S21's GPU figure stays about 350 MiB above (b) on the end menu after the
   pop of a Time Trial** (2221 against 1869) until the menus (303); after a Single
   Race it is back at (b) (2202), and the desktop's settles 31 above (b) once the

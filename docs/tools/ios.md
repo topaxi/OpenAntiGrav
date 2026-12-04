@@ -108,10 +108,11 @@ not touched here.
 
 The disc textures are BC (DXT) blocks and Apple's iOS GPUs sample ASTC, not BC. wgpu on
 Metal reports no `TEXTURE_COMPRESSION_BC` on an iPhone, so `texture::upload` decodes the
-blocks on the CPU to `Rgba8Unorm` by default. The opt-in TEXTURE COMPRESSION row (`astc`)
-re-encodes that picture as ASTC 4x4 into a disc cache, a quarter of the memory, on any
-device without BC that samples ASTC ([texture-compression.md](../rendering/texture-compression.md)).
-The rule is the device's features, so it applies to an iPhone as written; it has not run on one.
+blocks on the CPU. On a device without BC that samples ASTC, TEXTURE COMPRESSION's default
+`auto` re-encodes that picture as ASTC 4x4 into a disc cache, a quarter of the memory
+([texture-compression.md](../rendering/texture-compression.md)); `original` uploads
+`Rgba8Unorm`. The rule is the device's features, so it applies to an iPhone as written; it
+has not run on one.
 
 ## Not done
 

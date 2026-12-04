@@ -6,17 +6,21 @@ use serde::{Deserialize, Serialize};
 /// What a disc's BC texture becomes on a device without `TEXTURE_COMPRESSION_BC`
 /// (a phone's GPU), where it cannot go up as the disc's own blocks.
 ///
-/// `Original` is the default: the texture is decoded to RGBA8, every texel the
-/// disc's. `Astc` re-encodes that same picture as ASTC 4x4 blocks, about a
-/// quarter of the memory and measurably faster to sample, at a small loss: a
-/// lossy re-encode of this project's own output, not a format any disc authors
-/// (`docs/rendering/texture-compression.md`). Offered only on a device that
-/// lacks BC and samples ASTC; inert everywhere else.
+/// `Auto` is the default: ASTC where the device takes it, `Original` elsewhere.
+/// `Original` decodes the texture to RGBA8, every texel the disc's. `Astc`
+/// re-encodes that same picture as ASTC 4x4 blocks, about a quarter of the memory
+/// and measurably faster to sample, at a small loss: a lossy re-encode of this
+/// project's own output, not a format any disc authors
+/// (`docs/rendering/texture-compression.md`). A device takes it when it lacks BC
+/// and samples ASTC; every value is inert everywhere else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub enum TextureCompression {
-    /// Decoded to RGBA8, as the disc's blocks decode.
+    /// Follows the hardware: `Astc` where the device takes it, else nothing to do.
+    /// What a player who never chose has.
     #[default]
+    Auto,
+    /// Decoded to RGBA8, as the disc's blocks decode.
     Original,
     /// Re-encoded as ASTC 4x4, cached on disk.
     Astc,
@@ -27,13 +31,14 @@ impl TextureCompression {
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
+            Self::Auto => "auto",
             Self::Original => "original",
             Self::Astc => "astc",
         }
     }
 
     /// Every value, in menu order.
-    pub const ALL: [Self; 2] = [Self::Original, Self::Astc];
+    pub const ALL: [Self; 3] = [Self::Auto, Self::Original, Self::Astc];
 }
 
 impl std::str::FromStr for TextureCompression {
@@ -43,7 +48,9 @@ impl std::str::FromStr for TextureCompression {
         Self::ALL
             .into_iter()
             .find(|value| value.name().eq_ignore_ascii_case(text))
-            .ok_or_else(|| format!("{text:?} is not a texture compression; try original or astc"))
+            .ok_or_else(|| {
+                format!("{text:?} is not a texture compression; try auto, original or astc")
+            })
     }
 }
 
