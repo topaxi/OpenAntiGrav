@@ -154,7 +154,7 @@ impl Race {
     /// with HD's own constants (rise 0.25/s, fall 0.5/s; floor 100 km/h,
     /// span 500).
     #[must_use]
-    pub fn hd_trail_vertices(&self, slot: usize) -> Vec<oag_mesh::mesh::GpuVertex> {
+    pub fn hd_trail_vertices(&self, slot: usize) -> Vec<oag_fx::exhaust::TrailVertex> {
         let mut out = Vec::new();
         self.extend_hd_trail_vertices(&mut out, slot);
         out
@@ -163,7 +163,11 @@ impl Race {
     /// [`Self::hd_trail_vertices`], appended to a list the caller owns - the
     /// form the renderer uses, for the reason
     /// [`oag_fx::exhaust::Exhaust::extend_trail_vertices`] gives.
-    pub fn extend_hd_trail_vertices(&self, out: &mut Vec<oag_mesh::mesh::GpuVertex>, slot: usize) {
+    pub fn extend_hd_trail_vertices(
+        &self,
+        out: &mut Vec<oag_fx::exhaust::TrailVertex>,
+        slot: usize,
+    ) {
         if !self.view.hd_trail_active {
             return;
         }

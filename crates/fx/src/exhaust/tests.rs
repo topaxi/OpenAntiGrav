@@ -634,7 +634,7 @@ fn full_ring_at_rest() -> Exhaust {
 fn the_ps2_law_draws_the_baked_ribbon_at_rest_without_the_widest_layer() {
     let e = full_ring_at_rest();
     assert_eq!(e.intensity, 0.0);
-    let lit = |v: &[GpuVertex]| v.iter().filter(|v| v.colour[..3] != [0.0; 3]).count();
+    let lit = |v: &[TrailVertex]| v.iter().filter(|v| v.colour[..3] != [0.0; 3]).count();
 
     let psp = e.trail_vertices(Vec3::X, Vec3::Y, TrailLaw::Ramped);
     assert_eq!(lit(&psp), 0, "the PSP ribbon is black at rest");

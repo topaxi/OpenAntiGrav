@@ -9,7 +9,7 @@
 //!
 //! The maths is covered by unit tests in `oag_fx::exhaust`, which need no
 //! GPU. What is **only** checkable here is the part those cannot reach: that
-//! `exhaust.wesl` compiles, that the vertex layout matches `GpuVertex`, and that
+//! `exhaust.wesl` compiles, that the vertex layouts are accepted, and that
 //! the pipeline's depth and blend state are accepted alongside the mesh
 //! pipeline's depth format. Every one of those is a validation error at device
 //! level rather than a compile error, so without this they are only caught by
@@ -40,7 +40,7 @@ fn the_exhaust_pipeline_builds_and_draws_on_a_real_device() {
     .expect("requesting the device");
 
     // Any validation failure below - a shader that will not compile, a vertex
-    // layout that disagrees with `GpuVertex`, a blend state the format rejects -
+    // layout the shader cannot take, a blend state the format rejects -
     // surfaces through this.
     device.on_uncaptured_error(std::sync::Arc::new(|e| panic!("wgpu validation: {e}")));
 

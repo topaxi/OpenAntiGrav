@@ -19,13 +19,13 @@
 //! holds.
 
 use oag_core::math::Vec3;
-use oag_mesh::mesh::GpuVertex;
 
 use super::{
     Exhaust, LAYER_COLOUR, LAYER_SCROLL_U, LAYER_SCROLL_V, LAYER_TEX_SCALE_U, LAYER_WIDTH, LAYERS,
     PS2_FIRST_LAYER, PS2_GS_COLOUR_SCALE, SCROLL_U_GAIN, SUBSTEP_DT, TEXCOORD_U16_GAIN,
     TRAIL_CAPACITY, TRAIL_FADE_STEP, TRAIL_FINS, TRAIL_SAMPLES, TRAIL_WIDTH_BASE, TRAIL_WIDTH_GAIN,
-    TrailLaw, rib_vertex, trail_fade_at, trail_stencil, trail_stretch_at, trail_taper_at,
+    TrailLaw, TrailVertex, rib_vertex, trail_fade_at, trail_stencil, trail_stretch_at,
+    trail_taper_at,
 };
 
 /// Where a frame drawn between two ticks puts a trail's nozzle, and how far
@@ -99,7 +99,7 @@ impl Exhaust {
     /// samples as recorded.
     pub fn extend_trail_vertices(
         &self,
-        out: &mut Vec<GpuVertex>,
+        out: &mut Vec<TrailVertex>,
         head: Option<TrailHead>,
         right: Vec3,
         up: Vec3,

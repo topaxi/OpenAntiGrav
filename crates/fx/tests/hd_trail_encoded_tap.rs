@@ -15,7 +15,6 @@
 use oag_core::math::Vec3;
 use oag_fx::exhaust::{self, FlareTexture};
 use oag_gpu::formats::{SCENE_FORMAT, SceneStore};
-use oag_mesh::mesh::{GpuVertex, slots};
 use oag_mesh::mesh_render::{DEPTH_FORMAT, Velocity};
 
 /// 32 half-float texels are one 256-byte row, the copy's alignment.
@@ -40,26 +39,15 @@ fn uniform(grey: u8, alpha: u8) -> FlareTexture {
     }
 }
 
-fn vertex(position: [f32; 3]) -> GpuVertex {
-    GpuVertex {
-        quake: 0.0,
+fn vertex(position: [f32; 3]) -> exhaust::TrailVertex {
+    exhaust::TrailVertex {
         position,
         // Facing the camera, so the fin's edge-on fade is 1.
         normal: [0.0, 0.0, 1.0],
         colour: [1.0, 1.0, 1.0, 1.0],
         texcoord: [0.0, 0.0],
-        lightmap_texcoord: [0.0, 0.0],
         // The blue-to-red mix: none, so the colour is the blue texture's.
         lit: 0.0,
-        anim: 0,
-        xform: 0,
-        sun_mask: 1.0,
-        slots: slots::DEFAULT,
-        specular_exponent: oag_mesh::mesh::DEFAULT_SPECULAR_EXPONENT,
-        glow: 0.0,
-        texcoord2: [0.0, 0.0],
-        tangent: 0,
-        depth_bias: 0.0,
     }
 }
 
