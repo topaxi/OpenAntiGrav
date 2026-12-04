@@ -353,6 +353,16 @@ impl Session {
             self.screen_back();
             return;
         }
+        // 2048's touch front end (its campaign map, Team, Options...) answers Back with the
+        // pad's back button, which steps to the screen behind: so Escape and the system Back
+        // are that press, tapped onto the controls for the frontend's next tick.
+        if let Stage::Frontend(stage) = self.stack.top()
+            && stage.frontend.steps_back()
+        {
+            let back = self.roles().back;
+            self.controls.tap(back);
+            return;
+        }
         // Collected before anything else touches `self`: `handle_menu` takes
         // `&mut self` and the events borrow the stage.
         if let Some(stage) = self.stack.menus_mut() {

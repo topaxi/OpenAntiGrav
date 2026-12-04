@@ -115,7 +115,7 @@ mod team;
 mod team_info;
 mod touch;
 mod wipeout2048;
-pub use campaign_map::{CampaignMap, EarnedTier, EventIcon, HEX_SELECT, MapEvent, ProgressState};
+pub use campaign_map::{CampaignMap, EarnedTier, EventIcon, HEX_SELECT, HOME_ICON, MapEvent, ProgressState};
 pub use campaign_reveal::Reveal;
 pub use campaign_tiers::Tier;
 pub use event_card::{

@@ -75,6 +75,27 @@ impl Frontend {
             .is_some_and(|current| STATES.contains(&current))
     }
 
+    /// Whether the screen on show has a level behind it that Escape or the system Back should
+    /// step to: every touch screen past the boot chain and the root grid. Those three
+    /// (the boot screens, `TitleScreen`, `GameModeChoice`) have nothing behind them.
+    #[must_use]
+    pub fn steps_back(&self) -> bool {
+        self.machine.current().is_some_and(|current| {
+            STATES.contains(&current)
+                && !matches!(
+                    current,
+                    w2048::BOOT_CONNECT
+                        | w2048::BOOT_STUDIO_LOGO
+                        | w2048::BOOT_INTRO_MOVIE
+                        | w2048::LOAD_SAVE_BOOTUP
+                        | w2048::TITLE_SCREEN
+                        | w2048::GAME_MODE_CHOICE
+                        | w2048::LAUNCH_2048
+                        | w2048::SAVE_2048_OPTIONS
+                )
+        })
+    }
+
     /// The tick handler for every screen in [`STATES`].
     pub(super) fn update_wipeout2048(&mut self, dt: f64, input: &mut Input, playhead: Option<f64>) {
         let Some(current) = self.machine.current().map(str::to_string) else {

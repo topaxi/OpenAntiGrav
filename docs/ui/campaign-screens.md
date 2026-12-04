@@ -5629,7 +5629,7 @@ front-end screens". Format-level evidence:
 | `menu-card-0` | 7.83 | 7.01 | 7.01 |
 | `menu-card-1` | 7.00 | 5.83 | 5.83 |
 | `menu-title` | 3.80 | | 3.80 |
-| `menu-map` | 18.04 | | 18.05 |
+| `menu-map` | 18.04 | | 18.05 (17.49 with the home square, 2026-12-05) |
 | `menu-team` | 27.31 | | 27.27 |
 
 The `race-load-late`, `-mode` and `-tip` pairs share the card painter: 19.95 to 20.11, 19.01
@@ -5649,11 +5649,22 @@ Share of the whole-frame mean (`x0,y0,x1,y1`, grey), before to after:
 
 | Region | Box | `card-0` | `card-1` | Cause |
 | --- | --- | --- | --- | --- |
-| Badges | `750,0,960,80` | 1.76, unchanged | 1.76, unchanged | `TouchHomeButton`, unwired |
+| Badges | `750,0,960,80` | 1.76, unchanged | 1.76, unchanged | `TouchHomeButton`'s badge cluster, unwired |
 | Body | `425,185,950,430` | 2.76 to 2.08 | 1.68 to 0.91 | pass group centred (page 0); tabs and bar (page 1); ground left |
 | Title panel | `425,90,950,185` | 1.18 to 1.16 | 1.18 to 1.16 | description reads right; face weight left |
-| Home square | `0,0,80,80` | 0.65, unchanged | 0.65, unchanged | `TouchHomeButton`, unwired |
+| Home square | `0,0,80,80` | 0.65 | see "The home square is drawn" | `TouchHomeButton`, drawn on the map (2026-12-05), still unwired on the card |
 | Ground below the photo | `0,430,560,544` | 0.64, unchanged | 0.64, unchanged | the original's blurred map |
+
+### The home square is drawn (2026-12-05)
+
+`newFEshell`'s `<TouchHomeButton>` (`x=16 y=16`) is a `Blue2048` square 44 units wide with a
+white house over it, measured off `menu-map`'s original frame. The house is
+`data/FE/NewImages/Icon_Home_Header.gxt` (64x64, one channel, a mask tinted white; Omega ships
+the same name as `.gnf`), found by name in the base `data.psarc` list. It is drawn by
+`CampaignMap`'s `draw_home_button` and loaded with the map's other textures
+(`oag_ui::frontend::HOME_ICON`). A tap on the square fires `Home`, or leaves a hosted map.
+Escape and the system Back now step back on the 2048 touch screens too
+(`Frontend::steps_back`). The square's size is the frame's, not authored.
 
 ### The 2048 stills were taken on the entry tick
 
@@ -5668,7 +5679,9 @@ the game, and its share is the difference between the last two columns above.
 
 Each needs the executable (v1.04, `/2048/eboot-vita-2048-eu-v104.elf`) and is not read:
 
-- **`TouchHomeButton` composite**: the card's home square (`x 16..60`) and three badges
+- **`TouchHomeButton` composite** (the home square is drawn and tappable on the map since
+  2026-12-05, see "The home square is drawn"; the card's square and the badges are not): the
+  card's home square (`x 16..60`) and three badges
   (`x 760..946`). The widget name string `0x81459cc4` is referenced at `0x810fc422` (no
   function is defined there), and the class's source-path string
   `Frontend/Items/TouchHomeButton_Item.cpp` (`0x814595a0`) from `FUN_813cf8cc`. The widget is
