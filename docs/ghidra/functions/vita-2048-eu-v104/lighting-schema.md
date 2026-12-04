@@ -113,3 +113,7 @@ both say so at the point a caller would otherwise reach for `"Sun color"`.
 - `"Lighting.Sun specular colour"`'s consumer is unlocated too, though its
   liveness (not its reader) is already settled by the same absolute-address
   xref evidence that settled `"Sun diffuse colour"`.
+
+**2026-12-04 (`empire-climb`): `Sun color`'s consumer is the sun lens flare.** `LensFlare_Draw` (`0x8127ebde`) and
+`LensFlare_DrawSunQuad` (`0x8127e658`) read `+0x428`; the flare's other keys are `+0x470` (`Physical Sun direction`) and
+`+0x480`..`+0x490` ([`../ps4-omega-eu/lens-flare.md`](../ps4-omega-eu/lens-flare.md)). Confidence 85.
