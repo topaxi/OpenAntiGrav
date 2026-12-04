@@ -539,6 +539,9 @@ pub struct System {
     /// [`System::alive_count`], kept by every write that starts or ends a particle so a shared
     /// pool's room costs no walk over the slots.
     live: usize,
+    /// [`System::is_emitting`], kept by every write that starts or stops an emitter so
+    /// [`System::is_running`] costs no walk over [`Self::emitters`].
+    active_emitters: usize,
     emitters: [EmitterState; MAX_EMITTER_STATES],
     /// The original's severity: multiplies ejection speed and drawn size,
     /// never particle counts.
@@ -593,6 +596,7 @@ impl System {
             room: usize::MAX,
             cursor: 0,
             live: 0,
+            active_emitters: 0,
             emitters: [EmitterState::IDLE; MAX_EMITTER_STATES],
             scale: 1.0,
             count_scale: 1.0,
@@ -682,6 +686,7 @@ impl System {
         for state in &mut self.emitters {
             state.active = false;
         }
+        self.active_emitters = 0;
     }
 
     /// Emits due particles, then ages, moves and expires live ones, by `dt`
@@ -801,6 +806,7 @@ impl System {
             state.ticks_left -= dt_ticks;
             if state.ticks_left <= 0.0 {
                 state.active = false;
+                self.active_emitters -= 1;
             }
         }
 
@@ -1013,6 +1019,9 @@ impl System {
                 slot = index;
             }
         }
+        if !self.emitters[slot].active {
+            self.active_emitters += 1;
+        }
         self.emitters[slot] = EmitterState {
             spec: spec as u16,
             ticks_left: ticks,
@@ -1052,13 +1061,13 @@ impl System {
     /// reads its anchor. Particles already out live on without it.
     #[must_use]
     pub fn is_emitting(&self) -> bool {
-        self.emitters.iter().any(|state| state.active)
+        self.active_emitters > 0
     }
 
-    /// Whether anything is still emitting or alive; the first live particle settles it.
+    /// Whether anything is still emitting or alive.
     #[must_use]
     pub fn is_running(&self) -> bool {
-        self.particles.iter().any(|p| p.alive()) || self.emitters.iter().any(|state| state.active)
+        self.live > 0 || self.active_emitters > 0
     }
 
     /// How many times [`System::ignite`] has fired, ever - for trigger-discipline
@@ -1469,5 +1478,7 @@ pub mod turbulence;
 
 #[cfg(test)]
 mod frame_tests;
+#[cfg(test)]
+mod running_tests;
 #[cfg(test)]
 mod tests;

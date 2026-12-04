@@ -84,6 +84,9 @@ impl System {
     ///
     /// Live particles only: a spawn sets its own `before`.
     pub fn hold_still(&mut self) {
+        if self.live == 0 {
+            return;
+        }
         for particle in self.particles.iter_mut().filter(|p| p.alive()) {
             particle.before = particle.position;
         }
