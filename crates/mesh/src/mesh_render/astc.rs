@@ -1,5 +1,5 @@
-//! The opt-in ASTC re-encode of block-compressed textures, for a device that
-//! cannot sample BC.
+//! The ASTC re-encode of block-compressed textures, for a device that cannot
+//! sample BC.
 //!
 //! **What it replaces.** On a device without `TEXTURE_COMPRESSION_BC` (a phone's
 //! Mali or Adreno) [`super::texture::upload`] decodes every BC texture the disc
@@ -8,9 +8,9 @@
 //! samples ASTC LDR, the same decoded picture and box-filtered mip chain go up as
 //! ASTC 4x4 blocks instead (`docs/rendering/texture-compression.md`).
 //!
-//! **Lossy, so opt-in.** ASTC is a re-encode of this project's own RGBA output,
-//! not a format any disc authors; the default (`original`) never reaches this
-//! module and the upload is the RGBA8 it always was.
+//! **Lossy, so it can be turned off.** ASTC is a re-encode of this project's own
+//! RGBA output, not a format any disc authors. The default (`auto`) uses it on a
+//! device that takes it; `original` never reaches this module and uploads RGBA8.
 //!
 //! **Encoded once, off the render thread, into an on-disk cache.** A load that
 //! finds a texture's entry uploads it; one that does not uploads RGBA8 as before
@@ -120,7 +120,13 @@ pub fn configure(on: Option<(PathBuf, Encoder)>) {
 /// The cache to upload through on `device`, when the setting is on and the
 /// device takes the re-encode.
 pub(super) fn active(device: &wgpu::Device) -> Option<Arc<Cache>> {
-    if !takes_astc(device.features()) {
+    active_for(device.features())
+}
+
+/// [`active`] for a device with `features`.
+#[must_use]
+pub fn active_for(features: wgpu::Features) -> Option<Arc<Cache>> {
+    if !takes_astc(features) {
         return None;
     }
     ACTIVE

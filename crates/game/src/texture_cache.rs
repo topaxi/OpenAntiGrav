@@ -14,13 +14,16 @@ pub mod astcenc;
 /// The menu key of the row.
 pub const SETTING: &str = "graphics.texture_compression";
 
-/// Puts `compression` into effect for the next race load: `astc` opens the cache
+/// Puts `compression` into effect for the next race load: `auto` and `astc` open the cache
 /// under the user's cache directory, `original` closes it.
+///
+/// Runs before any device exists, so `auto` is not resolved here: an open cache is only used
+/// on a device that takes ASTC (`oag_mesh::mesh_render::astc::active_for`).
 pub fn apply(compression: TextureCompression) {
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     oag_mesh::mesh_render::astc::configure(match compression {
         TextureCompression::Original => None,
-        TextureCompression::Astc => Some((
+        TextureCompression::Auto | TextureCompression::Astc => Some((
             oag_source::cache::default_texture_cache_dir(),
             astcenc::encoder(),
         )),
@@ -31,7 +34,7 @@ pub fn apply(compression: TextureCompression) {
 
 /// One loader-report line for the race just built: how many of its textures came up as ASTC
 /// from the cache and how many went up as RGBA8 and were queued. Silent when neither happened
-/// (the setting is `original`, or the device keeps the disc's blocks).
+/// (the setting is `original`, or the device does not take the re-encode).
 pub fn report_load() {
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     {
@@ -77,6 +80,30 @@ pub fn trim_row(definition: &mut oag_ui::menu::Definition, offered: Option<bool>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What each setting does with each kind of device, through the two gates a texture upload
+    /// passes: the cache [`apply`] opens, and the device's features.
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[test]
+    fn auto_and_astc_re_encode_only_without_bc_and_original_never_does() {
+        use oag_mesh::mesh_render::astc::active_for;
+        let bc = wgpu::Features::TEXTURE_COMPRESSION_BC;
+        let astc = wgpu::Features::TEXTURE_COMPRESSION_ASTC;
+        let devices = [wgpu::Features::empty(), bc, astc, bc | astc];
+        let never = [false; 4];
+        let only_without_bc = [false, false, true, false];
+        for (setting, expected) in [
+            (TextureCompression::default(), only_without_bc),
+            (TextureCompression::Auto, only_without_bc),
+            (TextureCompression::Original, never),
+            (TextureCompression::Astc, only_without_bc),
+        ] {
+            apply(setting);
+            let taken = devices.map(|features| active_for(features).is_some());
+            assert_eq!(taken, expected, "{setting} over {devices:?}");
+        }
+        apply(TextureCompression::Original);
+    }
 
     #[test]
     fn the_row_is_dropped_only_once_the_device_said_no() {

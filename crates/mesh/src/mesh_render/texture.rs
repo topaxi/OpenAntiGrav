@@ -392,7 +392,7 @@ fn upload_with(
         let skip =
             first_fitting_level(texture.width, texture.height, levels.len().max(1), limit, 1)?;
         let (width, height) = level_dims(skip);
-        // The opt-in re-encode: the same picture and chain as below, as ASTC
+        // The ASTC re-encode: the same picture and chain as below, as ASTC
         // blocks from the cache, when the setting is on and the device takes it
         // (`super::astc`). A miss queues the encode and falls through.
         #[cfg(not(target_arch = "wasm32"))]
