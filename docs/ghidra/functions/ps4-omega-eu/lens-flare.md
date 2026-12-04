@@ -268,7 +268,8 @@ The pair sat **(-36, -2) px** (original minus ours, 1920x1080, NCC peak over fou
 fifth below it): the same 18 px at 960 as 2048's pair. Ours' Omega grid slot is 2048's to 0.003 units with an identical
 basis, so ours was posed on the **2048 original's** grid pose (its Vita3K memory read, applied to ours' slot). That
 brings the offset to **(0, -2) px**. The Omega port has no pose readout, so this pose is checked against the picture,
-not read from Omega.
+not read from Omega (confidence 70 that Omega's original grid heading is 2048's). The original frame is
+`data/reference/compare-page/omega/empire-climb-2048/theirs.png`.
 
 | Radius (px) | Term `1..2` (stale `SunMask`) | Term `0..1` (empty slot, shipped) |
 | --- | ---: | ---: |
