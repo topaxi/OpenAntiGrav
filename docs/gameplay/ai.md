@@ -6237,6 +6237,26 @@ All of it is **chosen, not measured**.
 
 ### A lip on a descent is taken nose up (2026-11-17)
 
+**2026-12-04: the rule does not carry 2048's combat craft.** A 2048-era grid now
+flies each rival's own hull ([2048-grid-field.md](2048-grid-field.md)), where the
+field this section measured had bare ids on the player's `feisar2048\3`. Seven of
+one craft each at VENOM, Skilled, 12,000 ticks on 2048's `sol`, craft with a
+flying lap (of 7) and respawns:
+
+| Team | `1` combat | `2` agility | `3` speed |
+| --- | --- | --- | --- |
+| AG_Systems2048 | 2 (37/8/39/6/8/1/4) | 7 | 7 |
+| Auricom2048 | 0 (33/34/15/34/34/5/22) | 7 | 6 |
+| Feisar2048 | 0 (34/34/30/7/34/18/10) | 7 | 7 |
+| Piranha2048 | 0 (5/14/4/2/1/0/5) | 7 | 7 |
+| Qirex2048 | 0 (35/38/7/4/13/0/14) | 7 | 6 |
+
+The original's campaign authors combat craft on `sol` (`2050 - Event 6-1` and
+`2050 - Event 8`, seven each, at a higher class that was not run here). The
+disc-backed field test pins the hulls this section measured;
+`sol_ground_truth::combat_craft_clear_the_gap` (`OAG_REVIEW_FINDINGS=1`) is the
+open defect.
+
 Lane `sol-gap`. 2048's and Omega's `sol` cross a gap in the road (ring
 samples 3556-3622, 101 units) after a speed pad at about 3530, at the foot of
 a descent the line runs down at a slope of -0.7. On main a field of seven at
