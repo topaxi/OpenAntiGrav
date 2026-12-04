@@ -4,6 +4,7 @@
 //! Its steps run in the order a whole load runs them, and each group's report lines go
 //! where the sim phase marked its [`Seam`], so the report reads as one pass.
 
+use super::bloom_note::bloom_note;
 use super::seams::{Seam, Seams};
 use super::*;
 use environment::cloud_layer;
@@ -325,6 +326,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             ));
         }
     }
+    report.extend(bloom_note(&track, options.bloom, title.looks.reduced_bloom));
     stages::checkpoint()?;
     let ribbon = options.ribbon
         || drawn.is_some()

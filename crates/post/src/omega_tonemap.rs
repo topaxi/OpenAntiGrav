@@ -62,6 +62,7 @@ pub mod law;
 
 pub use law::{Bloom, Composite, Curve, Params};
 
+use crate::Glow;
 use anyhow::Result;
 
 use oag_gpu::formats::{DISTORTION_FORMAT, SCENE_FORMAT};
@@ -303,7 +304,9 @@ pub struct Chain {
     /// The bright pass, into the levels' format.
     bright: wgpu::RenderPipeline,
     bloom_pipelines: bloom::Pipelines,
-    /// The levels, when the circuit authors a `Bloom` block.
+    /// How the levels are drawn ([`Chain::set_glow`]).
+    glow: Glow,
+    /// The levels, when the circuit authors a `Bloom` block and the glow is drawn.
     levels: Option<bloom::Levels>,
     /// The composite's `BloomTexture` slot, a zero texture with no levels.
     bloom_group: wgpu::BindGroup,
@@ -513,7 +516,7 @@ impl Chain {
             .composite
             .bloom
             .as_ref()
-            .map(|authored| bloom::Levels::new(device, &layout, &sampler, authored, size));
+            .map(|authored| bloom::Levels::new(device, &layout, &sampler, authored, size, 1));
         let bloom_view = levels.as_ref().map_or(&no_bloom.view, |l| l.level_zero());
         let bloom_group = Self::distortion_group(device, &distortion_layout, bloom_view);
         let bloom_pipelines = bloom::Pipelines::new(device, &layout);
@@ -540,6 +543,7 @@ impl Chain {
             written: std::cell::Cell::new(None),
             bright,
             bloom_pipelines,
+            glow: Glow::Drawn,
             levels,
             bloom_group,
         })
@@ -628,14 +632,47 @@ impl Chain {
     pub fn resize(&mut self, device: &wgpu::Device, size: (u32, u32)) {
         self.sized = Self::sized(device, &self.layout, &self.sampler, &self.uniform, size);
         self.written.set(None);
-        if let Some(authored) = self.params.composite.bloom
-            && self.levels.as_ref().is_some_and(|l| !l.fits(size))
-        {
-            let levels = bloom::Levels::new(device, &self.layout, &self.sampler, &authored, size);
-            self.bloom_group =
-                Self::distortion_group(device, &self.distortion_layout, levels.level_zero());
-            self.levels = Some(levels);
+        if self.levels.as_ref().is_some_and(|l| !l.fits(size)) {
+            self.build_levels(device, size);
         }
+    }
+
+    /// Draws the glow as `glow` from the next run on. `Suppressed` drops the bright pass and
+    /// the levels; the composite then reads a zero texture, and the exposure is untouched.
+    pub fn set_glow(&mut self, device: &wgpu::Device, glow: Glow) {
+        if self.glow != glow {
+            self.glow = glow;
+            self.build_levels(device, self.sized.size);
+            self.written.set(None);
+        }
+    }
+
+    /// Makes the levels and the composite's binding of them for a frame of `size`.
+    fn build_levels(&mut self, device: &wgpu::Device, size: (u32, u32)) {
+        let shrink = match self.glow {
+            Glow::Drawn => Some(1),
+            Glow::Reduced => Some(2),
+            Glow::Suppressed => None,
+        };
+        self.levels = self
+            .params
+            .composite
+            .bloom
+            .as_ref()
+            .zip(shrink)
+            .map(|(authored, shrink)| {
+                bloom::Levels::new(device, &self.layout, &self.sampler, authored, size, shrink)
+            });
+        // A fresh target nothing writes reads zero.
+        let none;
+        let view = match &self.levels {
+            Some(levels) => levels.level_zero(),
+            None => {
+                none = Target::new(device, "omega no bloom", bloom::LEVEL_FORMAT, (1, 1));
+                &none.view
+            }
+        };
+        self.bloom_group = Self::distortion_group(device, &self.distortion_layout, view);
     }
 
     /// Measures the frame, steps the adaptation and writes the curved,

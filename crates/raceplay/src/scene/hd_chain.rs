@@ -14,11 +14,8 @@ use super::*;
 /// the PSP bloom's is: a race without it is the pre-HDR picture, not a
 /// broken one.
 ///
-/// **The glow always draws.** There is no bloom setting: the original offers
-/// none in any title, so the only faithful strength is the title's own. The one
-/// way to `Glow::Suppressed` is the debug variable [`GLOW_OFF_VARIABLE`], which
-/// isolates the glow when a picture is measured against the original's (the
-/// downsample ladder and the exposure still run).
+/// It is built drawing its glow; [`Scene::set_bloom`] is what the player's `graphics.bloom`
+/// does to it.
 ///
 /// Returns the chain itself (or `None`), the caller's own surface format -
 /// **the format is the statement about colour space**: with the chain in
@@ -37,9 +34,10 @@ pub(super) fn build(
     wgpu::TextureFormat,
     wgpu::TextureFormat,
 ) {
-    let glow = glow(std::env::var_os(GLOW_OFF_VARIABLE).is_some());
     let hd = match hd_bloom
-        .map(|params| oag_post::hd_bloom::Chain::new(device, format, size, params, glow))
+        .map(|params| {
+            oag_post::hd_bloom::Chain::new(device, format, size, params, oag_post::Glow::Drawn)
+        })
         .transpose()
     {
         Ok(hd) => hd,
@@ -53,19 +51,6 @@ pub(super) fn build(
         .as_ref()
         .map_or(format, oag_post::hd_bloom::Chain::scene_format);
     (hd, format, caller_format)
-}
-
-/// Set (to anything) to draw HD's chain with its glow suppressed, for measuring a picture
-/// against the original's with the glow isolated.
-pub const GLOW_OFF_VARIABLE: &str = "OAG_DEBUG_HD_GLOW_OFF";
-
-/// The glow [`build`] asks for: drawn unless the debug variable is set.
-fn glow(off: bool) -> oag_post::hd_bloom::Glow {
-    if off {
-        oag_post::hd_bloom::Glow::Suppressed
-    } else {
-        oag_post::hd_bloom::Glow::Drawn
-    }
 }
 
 /// Omega's tone map (`oag_post::omega_tonemap`), built when the
@@ -272,16 +257,5 @@ impl Scene {
             (viewport.2 as u32, viewport.3 as u32),
             &frame,
         );
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_glow_draws_unless_the_debug_variable_turns_it_off() {
-        assert_eq!(glow(false), oag_post::hd_bloom::Glow::Drawn);
-        assert_eq!(glow(true), oag_post::hd_bloom::Glow::Suppressed);
     }
 }

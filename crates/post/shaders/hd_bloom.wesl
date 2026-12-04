@@ -116,17 +116,48 @@ fn luminance_term(luminance: f32) -> f32 {
     return select(pow(luminance, constants.frame_exponent), 1.0, constants.frame_exponent == 0.0);
 }
 
-@fragment
-fn fs_gate(in: VertexOutput) -> @location(0) vec4<f32> {
-    let frame = surface(textureSample(source_tex, source_sampler, drawn(in.uv)));
+fn gate_fade() -> f32 {
     let adapted = textureSample(state_tex, source_sampler, vec2<f32>(0.5, 0.5)).x;
-    let fade = 1.0 - min(adapted * constants.adaption_boost * 0.25, 1.0);
+    return 1.0 - min(adapted * constants.adaption_boost * 0.25, 1.0);
+}
+
+fn gated(frame: vec4<f32>, fade: f32) -> vec3<f32> {
     let luminance = max(dot(frame.rgb, vec3<f32>(0.9, 1.77, 0.33)), 0.0);
-    let gated = frame.rgb * frame.a * constants.alpha_contribution
+    return frame.rgb * frame.a * constants.alpha_contribution
         + frame.rgb
             * luminance_term(luminance)
             * (constants.frame_contribution * fade);
-    return vec4<f32>(gated, 1.0);
+}
+
+@fragment
+fn fs_gate(in: VertexOutput) -> @location(0) vec4<f32> {
+    let frame = surface(textureSample(source_tex, source_sampler, drawn(in.uv)));
+    return vec4<f32>(gated(frame, gate_fade()), 1.0);
+}
+
+// The gate of a reduced glow, `Glow::Reduced`: an eighth-size target over the scene
+// itself. One texel covers four quarter-size texels, each of which the original reads as
+// the mean of four half-size ones, each a bilinear tap of the scene. So the sixteen taps
+// below are taken and averaged four to a quarter texel, each quarter value is gated as
+// `fs_gate` gates it, and the four results are averaged: the original's gate, boxed down.
+// The offsets are in scene texels from the eighth texel's centre.
+@fragment
+fn fs_gate_reduced(in: VertexOutput) -> @location(0) vec4<f32> {
+    let texel = 1.0 / vec2<f32>(textureDimensions(source_tex));
+    let centre = in.uv * constants.uv_scale + constants.uv_offset;
+    let fade = gate_fade();
+    var sum = vec3<f32>(0.0);
+    for (var quarter = 0; quarter < 4; quarter = quarter + 1) {
+        let middle = vec2<f32>(f32(quarter % 2), f32(quarter / 2)) * 4.0 - 2.0;
+        var frame = vec4<f32>(0.0);
+        for (var tap = 0; tap < 4; tap = tap + 1) {
+            let offset = middle + vec2<f32>(f32(tap % 2), f32(tap / 2)) * 2.0 - 1.0;
+            let at = min(centre + offset * texel, constants.scene_max);
+            frame = frame + scene_tap(textureSampleLevel(source_tex, source_sampler, at, 0.0));
+        }
+        sum = sum + gated(frame * 0.25, fade);
+    }
+    return vec4<f32>(sum * 0.25, 1.0);
 }
 
 // FunkLayerBloomDownsample_fp (0x92d780): a single tap - the filtering is the

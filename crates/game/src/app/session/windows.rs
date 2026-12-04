@@ -808,6 +808,7 @@ impl Session {
         // window's frames, as for window 1.
         if let Some(scene) = stage.scene.as_mut() {
             scene.set_blur_resolution(blur_resolution);
+            scene.set_bloom(&self.gpu.device, profile.bloom);
             scene.set_squeeze(squeeze);
             scene.set_band_levels(self.audio.output().spectrum().levels());
             scene.set_music_level(self.audio.output().spectrum().total());

@@ -358,6 +358,12 @@ pub struct RenderProfile {
     /// [`oag_display::display::ReflectionResolution`].
     #[serde(default)]
     pub reflection_resolution: oag_display::display::ReflectionResolution,
+    /// The title's glow: `original` (the default on every device), `reduced` (where the
+    /// title's chain has a form at half size, `oag_title::Looks::reduced_bloom`) or `off`.
+    /// Applied to the race on screen from the next frame. See
+    /// [`oag_display::display::BloomLevel`] and `docs/rendering/bloom-setting.md`.
+    #[serde(default)]
+    pub bloom: oag_display::display::BloomLevel,
 }
 
 impl RenderProfile {
@@ -555,6 +561,7 @@ impl Default for RenderProfile {
             scene_precision: oag_display::display::ScenePrecision::default(),
             circuit_lighting: oag_display::display::CircuitLighting::default(),
             reflection_resolution: oag_display::display::ReflectionResolution::default(),
+            bloom: oag_display::display::BloomLevel::default(),
         }
     }
 }
@@ -587,7 +594,7 @@ pub(super) fn ensure_known_titles(settings: &mut Settings) {
 /// hold", because the struct answers that. What needs it is the sweep that
 /// checks every menu seed lands in a table the settings file actually writes.
 #[cfg(test)]
-pub(super) const PROFILE_KEYS: [&str; 23] = [
+pub(super) const PROFILE_KEYS: [&str; 24] = [
     "render_scale",
     "render_scale_chosen",
     "target_fps",
@@ -611,6 +618,7 @@ pub(super) const PROFILE_KEYS: [&str; 23] = [
     "scene_precision",
     "circuit_lighting",
     "reflection_resolution",
+    "bloom",
 ];
 
 /// The keys that used to live flat in `[graphics]` and now live in one

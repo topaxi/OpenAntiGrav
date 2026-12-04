@@ -82,7 +82,9 @@ impl Scene {
         rect: (f32, f32, f32, f32),
         stamps: &[oag_post::bloom::Stamp],
     ) {
-        if let Some(bloom) = &self.bloom {
+        if let Some(bloom) = &self.bloom
+            && !self.bloom_off.get()
+        {
             bloom.stamp_glow(
                 device,
                 queue,
@@ -93,6 +95,29 @@ impl Scene {
                 stamps,
             );
         }
+    }
+
+    /// Draws the title's glow as `level` from the next frame on: HD's, Omega's and 2048's
+    /// chains rebuild their scratch targets when it changes, and Pulse's, Pure's and the PS2's
+    /// are not run for `Off`. `Reduced` draws as `Original` on a chain with no such form.
+    /// Cheap to call every frame with the same value (`docs/rendering/bloom-setting.md`).
+    pub fn set_bloom(&mut self, device: &wgpu::Device, level: oag_display::display::BloomLevel) {
+        use oag_display::display::BloomLevel;
+        let glow = match level {
+            BloomLevel::Original => oag_post::Glow::Drawn,
+            BloomLevel::Reduced => oag_post::Glow::Reduced,
+            BloomLevel::Off => oag_post::Glow::Suppressed,
+        };
+        if let Some(hd) = &mut self.hd {
+            hd.set_glow(device, glow);
+        }
+        if let Some(omega) = &mut self.omega {
+            omega.set_glow(device, glow);
+        }
+        if let Some(wo) = &mut self.wo {
+            wo.set_glow(device, glow);
+        }
+        self.bloom_off.set(level == BloomLevel::Off);
     }
 
     /// Adds the glow [`Scene::render`] prepared onto `target`, over the rectangle
@@ -198,7 +223,7 @@ impl Scene {
     ) -> bool {
         let mut pending = self.bloom_views.borrow_mut();
         pending.clear();
-        if self.bloom.is_none() && self.ps2_bloom.is_none() {
+        if (self.bloom.is_none() && self.ps2_bloom.is_none()) || self.bloom_off.get() {
             return false;
         }
         let size = self.depth.size();
