@@ -54,8 +54,8 @@ fn split(
 
 /// The ids the roster draw picks opponents from.
 ///
-/// A title whose grid splits narrows `available` to the player's side of it,
-/// without the player's team in any variant. Otherwise `available` without the
+/// A title whose grid splits narrows `available` to the player's side of it.
+/// Otherwise `available` without the
 /// player's own team in any of its variants, so a player on `Feisar_c1` never
 /// faces `Feisar`, and unchanged for a title with no families (its own
 /// exact-id filter in `oag_race::roster::teams_for_slots` stands).
@@ -88,8 +88,10 @@ pub(super) fn pool(
 /// A numbered roster (every variant suffixed) is drawn from its table, not
 /// from `available`: a bare id names no craft, and the front end leaves those
 /// out of the list it passes. Each drawn id is a team and one of
-/// [`oag_title::GridSplit::numbered_craft`]. A team `available` names that
-/// belongs to neither roster (a mod's) stays in the draw.
+/// [`oag_title::GridSplit::numbered_craft`], **the player's team included**:
+/// the original's 2048-era grids field it. A team `available` names that
+/// belongs to neither roster (a mod's) stays in the draw. A suffixed roster
+/// is drawn without the player's team in any variant.
 fn split_pool(
     race: &oag_title::RaceDefaults,
     guest: &oag_title::GuestRoster,
@@ -117,7 +119,7 @@ fn split_pool(
     });
     let mut out: Vec<String> = Vec::new();
     if let Some(variants) = numbered {
-        for team in variants.teams.iter().filter(|team| !is_players(team)) {
+        for team in variants.teams {
             for suffix in grid.numbered_craft {
                 out.push(variants.join.combine(team, suffix));
             }

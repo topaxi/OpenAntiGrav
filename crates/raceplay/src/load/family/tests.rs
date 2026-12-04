@@ -100,7 +100,6 @@ fn assert_numbered_field(slots: &[String], what: &str) {
             ["1", "2", "3"].contains(&craft),
             "{what}: {team}: no authored grid fields a prototype"
         );
-        assert_ne!(base, "Feisar2048", "{what}: the player's team: {slots:?}");
     }
     let mut unique = slots[1..].to_vec();
     unique.sort();
@@ -116,6 +115,7 @@ fn a_2048_era_pick_meets_only_2048_era_craft() {
     let front_end = oag_2048::race::GUEST_TEAMS;
     let definition = two_rosters();
     let omega = two_rosters();
+    let mut team_mates = 0;
     for seed in 0..32 {
         for (what, title, list) in [
             ("2048 definition", oag_2048::TITLE, &definition[..]),
@@ -124,8 +124,13 @@ fn a_2048_era_pick_meets_only_2048_era_craft() {
         ] {
             let slots = grid(title, r"feisar2048\3", list, seed);
             assert_numbered_field(&slots, what);
+            team_mates += slots[1..]
+                .iter()
+                .filter(|team| team.starts_with("Feisar2048"))
+                .count();
         }
     }
+    assert!(team_mates > 0, "the player's own team races a 2048-era grid");
 }
 
 /// 2048's HD and Fury Campaigns: HD-derived rivals only, on the player's
