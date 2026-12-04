@@ -46,4 +46,4 @@ fifteen `2048-vita` pairs re-render pixel-identical.
 1. Omega: read the GCN programs of `fc10_lambert_2uv_emissive` and wire it (about 30 minutes of reading, an hour to wire and
    re-render two pairs).
 2. `amphiseum` road: skip-scan again (the flip is in, so what is left is the white lines and the original's blue pit panels).
-3. `empire-climb` top middle: scan for the sky and the flare; then Moa's road once the light lane lands `s.w` and the specular colour.
+3. `empire-climb` top middle: the flare (CPU law read 2026-12-04, shaders open: thread `2048-omega-lens-flare-read-the-shaders-then-wire.md`); then Moa's road once the light lane lands `s.w` and the specular colour.

@@ -84,7 +84,7 @@ a correct detail fix can raise it).
 5. **Capital Reach's pose** differs from the original's (about 480 px at 1920 on the Auricom banner): match the grid
    slot or heading before judging any render change on it.
 6. **Unread keys seen on the way:** `Lighting.Ship diffuse brightness` (+0x164), `Sun specular colour`/`intensity`
-   (RGB), the lens-flare keys (Empire Climb's sun glare), `Reflection.Spread *`.
+   (RGB), the lens-flare keys (Empire Climb's sun glare: CPU law read 2026-12-04, thread `2048-omega-lens-flare-read-the-shaders-then-wire.md`), `Reflection.Spread *`.
 
 ## Next Steps
 
