@@ -91,9 +91,10 @@ after filtering), then the vertex colour, on every quad. **No code changed.**
 
 ### What is left of the Empire Climb gap
 
-The original of `2048-vita/empire-climb` is a Vita3K frame, so it was drawn by the translation above. The ring bias
-with the squaring turned off (-2 / +5 / -25) is therefore not evidence against it: that picture is closer for some
-other reason. Measured 2026-12-04, `--rings 466,57`, radii at 1920 scale:
+The original of `2048-vita/empire-climb` is a Vita3K frame, so an emulator's translation of this program drew it, not
+a Vita. Its record names build 4095-84184a36 (its environment line says 4285-885f9168) and the translation read above
+is 4285; a plain `f16` self-multiply differing between them is very unlikely and was not checked. So the pair cannot
+overrule the reading. Measured 2026-12-04, `--rings 466,57`, radii at 1920 scale:
 
 | Ours | 0-50 | 50-100 | 100-200 | 200-300 |
 | --- | ---: | ---: | ---: | ---: |
@@ -101,11 +102,15 @@ other reason. Measured 2026-12-04, `--rings 466,57`, radii at 1920 scale:
 | occlusion forced to 1.0 | -38.6 | -21.5 | -37.6 | -2.6 |
 | as shipped, frame shifted onto the original | -15.1 | -21.4 | -29.4 | -6.8 |
 | forced and shifted | -12.9 | -19.5 | -28.6 | -6.5 |
+| squaring off (temporary edit of `sun_flare.wesl`) | -1.8 | +5.2 | -25.1 | +5.7 |
+| squaring off, shifted | +18.1 | +7.7 | -17.0 | +2.6 |
 
 - **The pair does not line up.** Our scene round the sun sits 18 px right and 1 px down of the original's at 960x544
   (the peak of the horizontal-gradient correlation over x 420..600, y 0..120; 0.81 to 0.83 on three boxes). The pair
   records a -2.05 degree heading difference. The first ring is 25 px wide there, so most of the -42 at 0-50 px is the
   shift. The shifted rows move our PNG by (-18, -1) before ringing it.
+- **Squaring off is not a fit either.** Its near-zero unshifted figure is the shift hiding an excess: shifted, it reads
+  +18 at 0-50 px. It does read closer than the square at 50-200 px, as it would if it covered for a missing broad term.
 - **Occlusion is not the cause:** forcing the term to 1.0 (a temporary edit of `sun_occlusion.wesl`) moves 0-50 px by
   3.4 grey.
 - **What remains, about -15 to -29 grey inside 200 px after the shift, is open.** Right of the sun the shifted bias

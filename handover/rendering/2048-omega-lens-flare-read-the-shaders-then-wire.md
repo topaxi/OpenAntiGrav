@@ -20,7 +20,9 @@ difficulty: medium (60)
   chosen, confidence 50. `subway-2048` (sun just off the frame, original draws nothing) contradicts the
   stale-`SunMask` reading (`1..2`) only if the sun ray is blocked there, which is assumed, not checked.
   Empire Climb (sun clear) still sits at -60 / -57 / -53 / -16 grey by radius (0-50 / 50-100 / 100-200 / 200-300 px);
-  the stale reading would close it to -17 / -11 / -23 / +2. One of the two is missing a factor.
+  the stale reading would close it to -17 / -11 / -23 / +2. One of the two is missing a factor. **Check that pair's
+  alignment before using its bias:** it was never checked, and 2048's Empire Climb pair sits 18 px off, which alone was
+  most of its 0-50 px figure.
 - **Our probe is the frame's own depth**, not the original's depth-only pass toward the sun, so off-screen means
   covered. That is why subway cannot tell covered from off-screen.
 - **`Lens Flare Flicker`** is not wired: Modesto Heights (1), Amphiseum (0.04), `environments2048/bridge` (0.04).
