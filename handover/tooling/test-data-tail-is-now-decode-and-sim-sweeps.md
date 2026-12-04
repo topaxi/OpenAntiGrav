@@ -14,6 +14,13 @@ The 2026-10-07 gate-speed lane did two things. It removed the HD render tests' p
 
 ## Open
 
+- **A flake under load: `replay_viewer_ground_truth::race_again::a_restart_on_a_fresh_seed_keeps_the_field_and_records_it_on_pulse`.**
+  The lead's slice 4 at `d4da19337` (load high, four members gating) found one auto replay where it expects two
+  (`race_again.rs:385`, left 1, right 2); alone it passed 3 of 3 (21 to 54 s). Likely the second recording is
+  still being written when the test counts the directory (replay writes run off the render thread). Next: make the
+  test wait for the writer (join or poll with a bound) rather than count at once; confirm by running it under
+  `stress -c 24`. Kind: test fix. 30 minutes.
+
 - **The suite is over its ceiling again (2026-10-21, deferred by the maintainer for that day's session).** The lead's full `test-data` at `9c1d28524` ran 9,302 tests, all passing, in **470 s**, and `check-test-budget` failed on the 450 s suite ceiling. The three gates before it, under similar load (load average 20-46), read 445 s, 421 s and 441 s. The tail was `oag-net`'s `extract_ground_truth::omega_extraction_reproduces_its_races` at **245 s** (now one test per title and race, `extract_ground_truth::<title>::<race>_reproduces`, Omega's three at 45-51 s and 2048's at 17-24 s when run alone); after it came `autopilot_original_ground_truth::an_opponent_flies_its_autopilot_by_class_and_difficulty` (148 s), `wipeout_2048_extraction_reproduces_its_races` (134 s) and `hd_extraction_reproduces_its_races` (79 s). The Autopilot test is still one loop over class and difficulty and should split the same way, with no `BASELINE` row.
 
 - **The raycaster is no longer brute force (2026-10-13).** One BVH over every triangle of the world, same answers in the same order; see [`workspace-layout.md`](../../docs/architecture/workspace-layout.md), "The collision world's broadphase". After it, `just test-data` measured 8.4k CPU-s and 610 s against 10.4k and 738 s, and a gdb sample of a 2048 field race still puts most of its time in raycasts under **speed plan learning** (`ensure_speed_plans`: the field's plan, adapted hull plans, route plans), which every race that flies this project's driver pays again.
