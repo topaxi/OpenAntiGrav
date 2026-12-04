@@ -25,6 +25,7 @@ mod psys_ground_truth;
 mod psys_layer_order;
 mod psys_omega_ground_truth;
 mod psys_template_ground_truth;
+mod sun_flare_draw;
 mod trail_length;
 
 /// A `tests/*.rs` file missing from every `tests/it*.rs` listing compiles into

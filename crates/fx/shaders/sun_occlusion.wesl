@@ -45,9 +45,9 @@ fn cone() -> f32 {
         for (var i = 0; i < GRID; i++) {
             let cell = (vec2<f32>(f32(i), f32(j)) + 0.5) / f32(GRID);
             let at = params.probe.xy + (cell * 2.0 - 1.0) * params.probe.z;
-            var open = 1.0;
-            if (inside(at) && depth_at(at) < FAR) {
-                open = 0.0;
+            var open = 0.0;
+            if (inside(at) && depth_at(at) >= FAR) {
+                open = 1.0;
             }
             sum += open * textureLoad(mask, vec2<i32>(i, j), 0).r;
         }
@@ -65,11 +65,8 @@ fn query() -> f32 {
                 continue;
             }
             let at = params.probe.xy + cell * params.probe.z;
-            if (!inside(at)) {
-                continue;
-            }
             total += 1.0;
-            if (params.probe.w <= depth_at(at)) {
+            if (inside(at) && params.probe.w <= depth_at(at)) {
                 passed += 1.0;
             }
         }

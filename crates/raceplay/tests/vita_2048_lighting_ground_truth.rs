@@ -79,6 +79,20 @@ fn altimas_own_sun_and_ambient_are_drawn_not_the_stand_in_rig() {
         light_line.contains("ambient [0.15, 0.25, 0.38]"),
         "expected Altima's own Constant ambient colour (0.15, 0.25, 0.38); was {light_line}"
     );
+    // The 2048-lineage sun flare reads Altima's own `.EnvSettings` and the title's textures
+    // (`docs/ghidra/functions/vita-2048-eu-v104/lens-flare.md`).
+    let flare_line = loaded
+        .report
+        .iter()
+        .find(|line| line.starts_with("sun flare: "))
+        .unwrap_or_else(|| panic!("no sun flare line; was {:#?}", loaded.report));
+    assert!(
+        flare_line.contains("direction (-0.185, 0.340, 0.922)")
+            && flare_line.contains("Sun color (3.000, 2.729, 1.000)")
+            && flare_line.contains("the H ray")
+            && flare_line.contains("120-unit disc 2000 units out"),
+        "Altima's flare is its own sun, the H ray and 2048's query: {flare_line}"
+    );
     // 2048's lightmapped and vertex-lit programs take the Nova triple too (`novaScaleBiasPower`,
     // read off the USSE programs): the rig is flagged, with the power held at 1 because those
     // programs never read it.
