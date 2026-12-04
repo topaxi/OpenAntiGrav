@@ -89,6 +89,6 @@ object's field `+400` (0 to 4) and, with no selection, by the mode id
 
 ## What is not recovered
 
-`ship[+0x6098]` (channel 4's source); the gear state machine in
-`ShipTeam_UpdateEngineCrossfade` (`ship[+0x76b0..]`, `+0x1d92`, `+0x1dac`), which
-plays the `~Ship<N>_*` cues; the class word `DAT_8153fd18`'s writer.
+`ship[+0x6098]` (channel 4's source) and the class word `DAT_8153fd18`'s
+writer. The gear state machine that plays the `~Ship<N>_*` cues is on
+[gearbox.md](gearbox.md).
