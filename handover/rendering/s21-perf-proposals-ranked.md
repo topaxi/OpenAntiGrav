@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [hd, pulse]
-updated: 2026-11-26
+updated: 2026-12-04
 summary: "S21 HD perf plan: cards culled, row kinds folded, wgpu trunk pinned for #10319 (-2.4 to -12 ms; back to crates.io at wgpu 31); ASTC opt-in landed"
 categories: [rendering, tooling]
 size: L (40)
@@ -104,6 +104,17 @@ scene is 1.5 ms. Every "fidelity none" item passes the byte-identity or pair che
 
 Not proposed, each already measured: dropping the depth prepass on a tiler (it pays), skipping the
 glass target when no glass shows, a third swapchain image, a portrait or pre-rotated surface.
+
+- **What is left of HD's chain under BLOOM `off`** (`docs/rendering/bloom-setting.md`): 1.9 ms of
+  `bloom_ms`, the luminance ladder, the adaptation and the encode. The parked fold
+  (`bloom-ladder-fold-parked`, about 1.1 ms) moves 1-2/255 and was parked for fidelity; whether
+  it may apply under `reduced` and `off`, where the picture is already not the original's, is the
+  maintainer's call. Measure with the doc's "Reproducing" command, `--bloom off`, against the
+  branch's APK.
+- **BLOOM `reduced` on Omega has no cost figure**: it halves the four levels and their fill, with
+  no pass removed, and widens the near spill of a hard edge (the chain's own test). Time its
+  `omega bloom` passes on a desktop or Deck with `OAG_RENDER_GPU_BENCH`
+  (`docs/rendering/frame-audit.md`), original against reduced, before promising a gain.
 
 ## Next Steps
 

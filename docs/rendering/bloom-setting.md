@@ -48,4 +48,50 @@ carrying the frames before it, so its first frame differs slightly from `origina
 
 ## Cost on the Galaxy S21
 
+Measured 2026-12-04 on the Galaxy S21 (SM-G991B, Mali-G78), a `dist` APK with `dev-cli`
+(commit `bfc0a0f`), HD/Fury Vineta K forward, Single Race, `--seed 1`, the autopilot in the
+player's seat, `--render-scale 25` (476x270, pinned: the profile's dynamic-resolution floor is
+25), REFLECTION RESOLUTION `quarter`, `--no-audio`. Each run started at a battery temperature
+of 29.2 C or less (the first at 26.3 C), in the order original, reduced, off, off, reduced,
+original. Figures are medians of the per-second `--frame-log` lines over racing seconds 20 to
+80, then the mean of the two runs of each value.
+
+| BLOOM | Bloom chain, `bloom_ms` (the two runs) | Frame, `frame_ms` (the two runs) | Mean frame ms | `present_ms` | scene `gpu_ms` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `original` | **3.15** (3.21, 3.08) | **19.9** (20.74, 19.07) | 21.4 | 7.0 | 5.7 |
+| `reduced` | **2.58** (2.59, 2.57) | **17.8** (17.84, 17.83) | 18.6 | 6.5 | 5.2 |
+| `off` | **1.90** (1.92, 1.89) | **16.65** (16.63, 16.67) | 17.3 | 5.9 | 5.2 |
+
+Over racing seconds 20 to 110 the frame reads 22.2 / 17.8 / 16.65 ms and the chain 3.26 / 2.60 /
+1.95 ms.
+
+How to read it:
+
+- `bloom_ms` is one timestamp pair around the whole chain, so what is left under `off` is the
+  metering and the resolve: the luminance ladder, the adaptation and the encode, which every
+  value runs.
+- The frame falls by more than the chain's timestamps do (3.3 ms against 1.25 ms for `off`). A
+  pass on this GPU costs more than its own timestamp pair reads
+  (`docs/tools/android.md`, "What a render pass costs"). Which part of the difference is which
+  pass was not measured.
+- An earlier run on the build before the row (`8598a3b`), leaving the **whole** chain out every
+  other 10 s (`OAG_SKIP_PASSES=bloom`, a wrong picture), read 20.8 ms drawn against 16.7 ms
+  left out. That is the ceiling for any bloom setting here.
+- The `original` runs differ by 1.7 ms between themselves at the same settings. `reduced` and
+  `off` repeat within 0.04 ms, and both are below the lower `original` run.
+
 ## Reproducing
+
+An APK built with `OAG_APK_DEV_CLI=1 just deploy android` (`--seed` needs it), then one race per
+value through the launch file (`docs/tools/android.md`, "A run without touch"), cooling between
+runs:
+
+```sh
+F=/sdcard/Android/data/org.openantigrav.game/files
+printf '%s\n' $F/data/oag/images/hdfury-ps3-eu-dec.iso --race --autopilot --frame-log --seed 1 \
+    --track 'Data\Environments\01_Vineta_K\track.vex' --mode single_race --script 120:quit \
+    --no-audio --no-intro --render-scale 25 --reflection-resolution quarter --bloom off > args
+adb push args $F/oag-args.txt && adb logcat -c
+adb shell am start -n org.openantigrav.game/android.app.NativeActivity
+sleep 150; adb logcat -d -v threadtime -s oag > off.log
+```

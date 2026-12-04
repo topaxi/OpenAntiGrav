@@ -761,12 +761,6 @@ impl Chain {
         }
     }
 
-    /// What the chain draws its glow as.
-    #[must_use]
-    pub fn glow(&self) -> Glow {
-        self.glow
-    }
-
     fn rebuild(&mut self, device: &wgpu::Device, size: (u32, u32)) {
         // The window's adaptation is the picture's, not the targets': it is kept, so a
         // reallocation does not seed it again from one frame.
