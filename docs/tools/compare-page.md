@@ -1139,11 +1139,33 @@ were the cause; if it stayed, the cause was placement or heading.
 - **Omega**: **checked, applies, not wired.** Its base `eboot.bin` has the same `HullShake_Update` at `0x012f7200`
   ([ps4-omega-eu/hull-shake.md](../ghidra/functions/ps4-omega-eu/hull-shake.md)); the patch v1.07 executable the pair races on is not in Ghidra and
   shadPS4's patch mechanism was not tried, so no patched Omega pair and no Omega pose read. Whether the grid pose differs on Omega the same way is **not
-  checked**: its pair has no pose channel; the memory-scan method is Vita3K-specific.
+  checked**: its pair has no pose channel; the memory-scan method is Vita3K-specific. (Since checked against the picture on Empire Climb, **applies, not wired**: next section.)
 - **Adopting it** (manifests under `data/reference/compare-page/` are the lead's): copy the three pair directories made by `--read-pose`
   (`theirs.png`, `ours.png`, `ours-original-pose.png`, `side.png`, `pair.json`, no `frames/`; the `meta` of each stays the existing pair's `id`, `title` and notes, pass them with `--meta`, and `craft_offset_px` is set from the eye reads above, not the centroid) over `2048-vita/{mall,empire-climb,dlc-vineta-k}`,
   then `python3 scripts/compare_env.py manifest data/reference/compare-page/2048.toml data/reference/compare-page/2048-vita/{empire-climb,mall,dlc-vineta-k}` and
   `just compare-page`.
+
+#### Empire Climb is posed on the page (2026-12-04, `empire-align`)
+
+The page's `2048-vita/empire-climb` and `omega/empire-climb-2048` pairs now draw ours **on the original's grid pose** as
+`ours.png`; the originals' frames are unchanged. Unposed, both sat 18 px off at the sun (at 960 wide), which moved the
+sun-flare ring figures by tens of grey levels.
+
+| Pair | Sun region, original minus ours, before | After | Mean grey difference before / after |
+| --- | --- | --- | --- |
+| `2048-vita/empire-climb` | (-18, -1) px at 960x544 | (0, -1) px | 25.8 / 17.8 |
+| `omega/empire-climb-2048` | (-36, -2) px at 1920x1080 | (0, -2) px | 36.9 / 26.2 |
+
+- **Method.** Offset: the NCC peak of the high-passed gradient magnitude (`scripts/frame-shift.py`'s feature) over boxes
+  round the sun. The pose: ours' `--trace-out` row at the pair's tick with its position and basis replaced by
+  `original.pose_read` (`write_pose_csv` in `scripts/vita-2048-pair.py`), stored in the pair as `trace.csv` and named by
+  `--pose-from ... --pose-hold` in `ours.flags`.
+- **Omega's grid pose: checked, applies, not wired.** Ours' Omega grid slot is 2048's to 0.003 units with an identical
+  basis, and the 2048 original's pose lines the Omega original up to 2 px, so Omega's original grid heading differs from
+  ours by the same -2.05 degrees as 2048's (confidence 70: a picture match on one boot, the port has no pose readout).
+- **What a posed pair loses**: the capture draws no rival craft and no POS widget, because a pose override spawns no grid
+  (`--field-from` would need the rivals' poses, which nothing writes out). The pair's `caveats` say so.
+- **Re-pose it when ours' grid heading is fixed**: the pose input exists only because ours' grid differs.
 
 ### Exposure: every Vita3K frame is drawn at E = 1.15 (2026-10-26, `2048-exposure`)
 
