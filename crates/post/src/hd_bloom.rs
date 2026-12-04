@@ -791,6 +791,7 @@ impl Chain {
         self.seats.clear();
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn sized(
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,

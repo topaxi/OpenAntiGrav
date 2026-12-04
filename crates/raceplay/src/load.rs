@@ -4,6 +4,7 @@
 use super::*;
 #[cfg(feature = "view")]
 mod audio;
+#[cfg(feature = "view")]
 mod bloom_note;
 #[cfg(feature = "view")]
 mod cameras;
