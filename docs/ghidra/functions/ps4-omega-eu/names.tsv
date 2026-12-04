@@ -290,3 +290,6 @@
 0x020e2b98	data	g_LensFlare	90	lens-flare.md
 0x0183ec00	data	LensFlare_RingTable	90	lens-flare.md
 0x01800a90	data	LensFlare_RingSizeCycle	85	lens-flare.md
+0x02033a40	data	g_SunOcclusion	80	lens-flare.md
+0x016345d0	function	SunOcclusion_BeginPass	80	lens-flare.md
+0x01634710	function	SunOcclusion_Reduce	80	lens-flare.md
