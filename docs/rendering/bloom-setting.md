@@ -75,10 +75,14 @@ How to read it:
 - `bloom_ms` is one timestamp pair around the whole chain, so what is left under `off` is the
   metering and the resolve: the luminance ladder, the adaptation and the encode, which every
   value runs.
-- The frame falls by more than the chain's timestamps do (3.3 ms against 1.25 ms for `off`). A
-  pass on this GPU costs more than its own timestamp pair reads
-  (`docs/tools/android.md`, "What a render pass costs"). Which part of the difference is which
-  pass was not measured.
+- The frame falls by more than the chain's own figure does (3.3 ms against 1.25 ms for `off`).
+  One of the passes `reduced` and `off` leave out is the zoom ring's history, whose own timestamp
+  (`pass_ms=hd_zoom`) reads 2.0 to 2.2 ms under `original` and is absent under the other two. It
+  runs inside the chain's timestamp pair, so it **cannot be added to** `bloom_ms`, and
+  `docs/tools/android.md` ("Performance on the Galaxy S21") already records that figure as
+  reading wrong on this driver. A pass's pair also reads under what leaving the pass out costs
+  here (same page, "What a render pass costs"). Which pass accounts for how much of the 3.3 ms was
+  not measured.
 - An earlier run on the build before the row (`8598a3b`), leaving the **whole** chain out every
   other 10 s (`OAG_SKIP_PASSES=bloom`, a wrong picture), read 20.8 ms drawn against 16.7 ms
   left out. That is the ceiling for any bloom setting here.
