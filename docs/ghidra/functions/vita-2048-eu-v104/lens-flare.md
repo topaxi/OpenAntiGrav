@@ -51,17 +51,78 @@ when `+0x48` is set and otherwise depth-tested at 0.9.
   front and back depth functions, `SceGxm_7767EC49` the visibility buffer) were inferred from their arguments, not
   looked up.
 
+## The fragment program squares the texel RGB (second reading, 2026-12-04)
+
+`LensFlare_fp` (`0x8152a540`, program `#48` of `patch-v104/eboot.elf`, 284 bytes, SHA-256
+`ab9449599d9a29fc52a8a1afe2b8162fcfebad210c6e85192e1cec3a5bfb6fa5`) outputs
+`(R^2 c.r, G^2 c.g, B^2 c.b, A c.a)`: `c` the vertex colour, `G` and `A` from the first texel interpolant, `R` from
+the second (`uv - split`), `B` from the third (`uv + split`). **Confidence 84** (was 50 for the squaring, 70 for the
+channel packing). In our listing (`python3 scripts/vita-usse.py disasm <eboot.elf> 48`):
+
+```text
+1  pck.f16.f16 pa4.-y-w, pa2.-y-w                G and A from interpolant 0
+2  pck.f16.f16 pa4.--z, pa6.--z                  B from interpolant 2; R stays from interpolant 1
+3  mul.f16 pa4.xyz, pa4.xyz, pa4.xyz             the square; alpha is not in the mask
+4  mul.f16 pa0.xyzw, pa4.xyzw, pa0.xyzw          times the vertex colour
+```
+
+The evidence:
+
+- **Vita3K's own translation of the same bytes** multiplies the three assembled RGB values by themselves and then all
+  four by the vertex colour. Reproduce from the 284 bytes: `vita3k -s <program.gxp>` (v0.2.1 4285-885f9168, prints
+  GLSL and exits). The shader cache of an EU 2048 session holds the same program under that SHA-256, as compiled for
+  the run.
+- **All three operands of instruction 3 are the one register**, read from the word's own register fields.
+- **Not independent of the first reading in full:** `vita-usse.py`'s operand rules came from reading Vita3K's
+  translator ([`gxp.md`](../../../formats/gxp.md)). What the second reading adds is the emulator's own translator
+  producing the program it runs. No hardware run, so below 85.
+- **Omega: checked, differs.** The same effect there reaches the decode by another route: its three flare textures are BC7 sRGB
+  (descriptor word 1 `0x26900008`, number format 9, read from the `.gnf` files), so the sampler decodes them, and its
+  program has no square. On 2048, whose programs work in gamma-2 space ([`exposure.md`](exposure.md)), the program
+  squares.
+
+**The sun disc runs the same program (confidence 82).** `FUN_8128022a` registers `0x8152a540` into the program object
+`0x819474e8`; `LensFlare_Construct` patches all four fragment programs from that object (calls at `0x8127dfd6`,
+`0x8127dfee`, `0x8127e008`, `0x8127e020`; handles at `+0x78`, `+0x80`, `+0x88`, `+0x90`). `LensFlare_Draw` binds
+`+0x78` or `+0x80` and `LensFlare_DrawSunQuad` binds `+0x80`, both with the vertex program at `+0x70`.
+
+`oag_fx`'s `sun_flare.wesl` does exactly this on 2048: three fetches, then the square (the `Squared` store's decode,
+after filtering), then the vertex colour, on every quad. **No code changed.**
+
+### What is left of the Empire Climb gap
+
+The original of `2048-vita/empire-climb` is a Vita3K frame, so it was drawn by the translation above. The ring bias
+with the squaring turned off (-2 / +5 / -25) is therefore not evidence against it: that picture is closer for some
+other reason. Measured 2026-12-04, `--rings 466,57`, radii at 1920 scale:
+
+| Ours | 0-50 | 50-100 | 100-200 | 200-300 |
+| --- | ---: | ---: | ---: | ---: |
+| as shipped | -42.0 | -23.2 | -38.3 | -2.8 |
+| occlusion forced to 1.0 | -38.6 | -21.5 | -37.6 | -2.6 |
+| as shipped, frame shifted onto the original | -15.1 | -21.4 | -29.4 | -6.8 |
+| forced and shifted | -12.9 | -19.5 | -28.6 | -6.5 |
+
+- **The pair does not line up.** Our scene round the sun sits 18 px right and 1 px down of the original's at 960x544
+  (the peak of the horizontal-gradient correlation over x 420..600, y 0..120; 0.81 to 0.83 on three boxes). The pair
+  records a -2.05 degree heading difference. The first ring is 25 px wide there, so most of the -42 at 0-50 px is the
+  shift. The shifted rows move our PNG by (-18, -1) before ringing it.
+- **Occlusion is not the cause:** forcing the term to 1.0 (a temporary edit of `sun_occlusion.wesl`) moves 0-50 px by
+  3.4 grey.
+- **What remains, about -15 to -29 grey inside 200 px after the shift, is open.** Right of the sun the shifted bias
+  is -19 / -27 / -41 and left of it -12 / -16 / -18. The original is softer and hazier round the sun, so its bloom
+  over the flare is the next thing to compare (not read here). Ours also draws a dark dome upper left that the
+  original frame does not show, which weighs on the left half.
+
 ## What our code has
 
 `Title::sun_flare` for 2048 (`crates/2048/src/race.rs`) is the `Query` occlusion with this page's 2000 and 120, the H
 ray read from `.EnvSettings`, and none of Omega's scale keys. Ours probes the visible fraction in the frame's own depth
 over a disc of the primitive's projected size (a disc stands in for the unread mesh kind; an off-screen sample counts
 in the total and never passes, as a frustum-clipped query would), and smooths it per drawn frame with the law above.
-The fragment texel is decoded through our `Squared` store path, which is the program's squaring (confidence 50 above).
+The fragment texel is decoded through our `Squared` store path, which is the program's squaring (above).
 On the `2048-vita/empire-climb` pair the bias inside r < 200 px went from -116 / -48 / -44 to -42 / -23 / -38 grey
 (0-50 / 50-100 / 100-200 px, `scripts/compare-decompose.py --rings 466,57`), and the H ray now shows where the
-original's does. Without the squaring the same radii read -2 / +5 / -25: the squaring read is the next suspect for
-what is left.
+original's does. What is left is split up in "What is left of the Empire Climb gap".
 
 ## Lineage
 
