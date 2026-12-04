@@ -230,6 +230,9 @@ const TURBULENCE: &[&str] = &[engine_effects::DETONATOR_EMP_EFFECT];
 /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`, "The pairs"). And the wreck's
 /// three: the blast's streaks, the death plume's and the debris fire's, which the original draws as
 /// sprite quads on a destroyed rival (`docs/formats/pob.md`, "The wreck against the original").
+/// And the Cannon's wall spark, whose `thin_streaks` and `plasma_goo` the original draws as
+/// stretched sprite quads where its rounds miss (`docs/formats/pob.md`, "The Cannon's wall spark
+/// against the original").
 const FAR_BARS: &[&str] = &[
     engine_effects::COLLISION_SPARK_EFFECT,
     engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
@@ -258,6 +261,7 @@ const FAR_BARS: &[&str] = &[
     engine_effects::EXPLOSION_EFFECT,
     engine_effects::DEATH_PLUME_EFFECT,
     engine_effects::DEBRIS_FIRE_EFFECT,
+    engine_effects::CANNON_SPARKS_EFFECT,
 ];
 
 /// The effects whose class-7 particles draw as the capped bar: the collision spark's `bits`, which
@@ -322,9 +326,12 @@ const TEMPLATES: &[&str] = &[
 /// debris fire, on a destroyed rival (`docs/formats/pob.md`, "The wreck against the original").
 /// And the Cannon's craft-hit spark (`ship-collision-fx.md`, "The Cannon's craft hit against the
 /// original").
+/// And the Cannon's wall spark (`docs/formats/pob.md`, "The Cannon's wall spark against the
+/// original").
 /// **Every other entry is unpaired**: it draws the sprite
 /// its own emitter names, and no capture of the original has judged the result.
 const SPRITES: &[&str] = &[
+    engine_effects::CANNON_SPARKS_EFFECT,
     engine_effects::DETONATOR_CANNON_SPARKS_EFFECT,
     engine_effects::TRACK_BLAST_EFFECT,
     engine_effects::CRAFT_BLAST_EFFECT,

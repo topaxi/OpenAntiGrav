@@ -1024,6 +1024,57 @@ fn the_cannon_craft_hit_spark_streaks_load_as_sprite_bars_where_the_title_lists_
     );
 }
 
+/// `WO_CANNON_SPARKS`'s `thin_streaks` and `plasma_goo` are class 6, the round that misses: HD lists
+/// the effect for the bar and its sprites, so they are sprite quads and not the white strip
+/// (`docs/formats/pob.md`, "The Cannon's wall spark against the original").
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn the_cannon_wall_spark_streaks_load_as_sprite_bars_where_the_title_lists_them() {
+    use oag_fx::psys::streak::StreakDraw;
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let mut archives = oag_hd::open(&image.display().to_string()).expect("HD opens");
+    let title: &Title = oag_hd::TITLE;
+    let dir = title.race.effect_dir_for("track");
+    let mut load = |effects: &oag_title::Effects| {
+        crate::assets::listed_particle_effect(
+            &mut archives,
+            dir,
+            effects,
+            oag_title::engine_effects::CANNON_SPARKS_EFFECT,
+            false,
+            title.effects.colour_walk,
+            title.effects,
+        )
+        .expect("the effect loads")
+        .0
+    };
+    let streaks = |effect: &oag_fx::psys::Effect| -> Vec<(bool, bool)> {
+        effect
+            .emitters
+            .iter()
+            .filter(|e| e.render != oag_fx::psys::Render::Billboard)
+            .map(|e| {
+                (
+                    matches!(e.streak, StreakDraw::FarBar { .. }),
+                    e.sprite.is_some(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(streaks(&load(title.effects)), [(true, true), (true, true)]);
+    let mut bare = *title.effects;
+    bare.far_bars = &[];
+    bare.sprites = &[];
+    assert!(
+        streaks(&load(&bare))
+            .iter()
+            .all(|(bar, sprite)| !*bar && !*sprite),
+        "without the lists the streaks are the procedural profile"
+    );
+}
+
 /// `WO_DAMAGE_MODERATE`'s `sparks` and `WO_DAMAGE_CRITICAL`'s one emitter are class 6. HD lists both
 /// for the bar draw and the critical effect for its sprite, so the white block of the procedural
 /// profile at the nozzle is a sprite quad; without the lists every streak is the procedural strip
