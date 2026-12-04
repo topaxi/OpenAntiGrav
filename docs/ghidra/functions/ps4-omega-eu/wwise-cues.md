@@ -291,6 +291,10 @@ The cannon's containers play one child for every state but `Detonator`, whose ca
 head to head takes single race's (chosen). Pinned by
 `omega_countdown_ground_truth::the_cannon_plays_by_the_races_game_mode_state`.
 
+**2048: checked, differs.** 2048 plays `SBlk` banks and has no state group; its executable
+(`/2048/eboot-vita-2048-eu-v104.elf`) holds no `Set_State` string, and its one `GAME_MODE` string
+(`0x814be000`) is a field of the leaderboard post (`0x8124fb34`, `postScoreURL`).
+
 ## The cues with no post
 
 | `Cue` | Why not played |
