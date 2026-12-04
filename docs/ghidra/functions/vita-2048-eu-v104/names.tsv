@@ -473,3 +473,10 @@
 0x815247e0	data	g_LensFlare	90	../ps4-omega-eu/lens-flare.md
 0x815247e4	data	LensFlare_RingTable	90	../ps4-omega-eu/lens-flare.md
 0x814d018c	data	LensFlare_RingSizeCycle	85	../ps4-omega-eu/lens-flare.md
+0x8127e30a	function	LensFlare_UpdateVisibility	85	lens-flare.md
+0x815249a8	data	g_VisQuery	80	lens-flare.md
+0x8129e394	function	VisQuery_Register	80	lens-flare.md
+0x8129e3f0	function	VisQuery_Set	75	lens-flare.md
+0x8129e460	function	VisQuery_GetRatio	85	lens-flare.md
+0x8129e104	function	VisQuery_Resolve	80	lens-flare.md
+0x8129e1e4	function	VisQuery_DrawAll	75	lens-flare.md
