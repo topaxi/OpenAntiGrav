@@ -36,6 +36,7 @@ pub mod mesh_coverage;
 pub mod pads;
 pub mod placed_psys;
 pub mod probes;
+pub mod psp2_probes;
 pub mod pvs;
 pub mod quake;
 pub mod sea;

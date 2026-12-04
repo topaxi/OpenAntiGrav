@@ -394,6 +394,10 @@ impl Texture {
     }
 }
 
+pub fn decode_pvrtii_4bpp(texels: &[u8], width: u32, height: u32) -> Option<Vec<[u8; 4]>> {
+    pvrtc::decode_ii_4bpp(texels, width, height)
+}
+
 /// Walks the block grid in **twiddled (Morton/Z-order) order**, not raster
 /// order, and expands each block.
 ///

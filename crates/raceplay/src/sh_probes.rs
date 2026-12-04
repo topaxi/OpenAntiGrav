@@ -14,42 +14,82 @@
 use std::cell::RefCell;
 
 use oag_gpu::writes::Writes;
-use oag_mesh::mesh_render::{SH_PROBE_BYTES, SH_PROBE_ROW, SH_PROBE_ROWS};
+use oag_mesh::mesh_render::{
+    ENV_PROBE_FORMAT, ENV_PROBE_LAYERS, ENV_PROBE_SIZE, SH_PROBE_BYTES, SH_PROBE_ROW, SH_PROBE_ROWS,
+};
+use oag_vex::psp2_probes::Psp2Probes;
 use oag_vex::shprobes::{ShProbes, Taps};
 
-/// A circuit's probes and the two weights its `.envsettings` authors.
+/// Which title's probe source backs [`HullSh`].
+#[derive(Debug, Clone)]
+pub enum ProbeSource {
+    Omega {
+        probes: ShProbes,
+        /// `Lighting.Ship diffuse brightness`.
+        k: f32,
+        /// Its `(shadow)` twin, `k` where the file authors none.
+        ks: f32,
+    },
+    Psp2 {
+        probes: Psp2Probes,
+        /// `Lighting.Ship diffuse brightness`.
+        diffuse_k: f32,
+        /// `Lighting.Ship reflect brightness`.
+        reflect_k: f32,
+        /// `Lighting.Ship specular brightness`.
+        specular_k: f32,
+        /// `Lighting.Ship specular power`.
+        specular_power: f32,
+    },
+}
+
+/// A circuit's probes and the weights its `.envsettings` authors.
 #[derive(Debug, Clone)]
 pub struct HullSh {
-    pub probes: ShProbes,
-    /// `Lighting.Ship diffuse brightness`.
-    pub k: f32,
-    /// Its `(shadow)` twin, `k` where the file authors none.
-    pub ks: f32,
+    pub source: ProbeSource,
 }
 
 const CRAFTS: usize = SH_PROBE_ROWS;
 const TEXELS: usize = SH_PROBE_ROW;
 
 impl HullSh {
-    /// The table row of the craft at `position`: [`TEXELS`] rgba texels.
-    #[must_use]
-    pub fn row(&self, position: [f32; 3]) -> [f32; TEXELS * 4] {
-        self.row_of(self.probes.locate(position))
+    fn is_psp2(&self) -> bool {
+        matches!(self.source, ProbeSource::Psp2 { .. })
     }
 
     fn row_of(&self, taps: Taps) -> [f32; TEXELS * 4] {
-        let coefficients = self.probes.blend(taps);
-        let mut row = [0.0; TEXELS * 4];
-        for (texel, rgb) in row
-            .as_chunks_mut::<4>()
-            .0
-            .iter_mut()
-            .zip(coefficients.as_chunks::<3>().0)
-        {
-            texel[..3].copy_from_slice(rgb);
+        match &self.source {
+            ProbeSource::Omega { probes, k, ks } => {
+                let coefficients = probes.blend(taps);
+                let mut row = [0.0; TEXELS * 4];
+                for (texel, rgb) in row
+                    .as_chunks_mut::<4>()
+                    .0
+                    .iter_mut()
+                    .zip(coefficients.as_chunks::<3>().0)
+                {
+                    texel[..3].copy_from_slice(rgb);
+                }
+                row[(TEXELS - 1) * 4..].copy_from_slice(&[*k, *ks, 1.0, 0.0]);
+                row
+            }
+            ProbeSource::Psp2 {
+                probes,
+                diffuse_k,
+                reflect_k,
+                specular_k,
+                specular_power,
+            } => {
+                let ibl = probes.ibl(taps.from);
+                let mut row = [0.0; TEXELS * 4];
+                for (i, face) in ibl.iter().enumerate() {
+                    row[i * 4..i * 4 + 3].copy_from_slice(face);
+                }
+                row[6 * 4..6 * 4 + 4].copy_from_slice(&[*specular_k, *specular_power, 0.0, 0.0]);
+                row[(TEXELS - 1) * 4..].copy_from_slice(&[*diffuse_k, *reflect_k, 2.0, 0.0]);
+                row
+            }
         }
-        row[(TEXELS - 1) * 4..].copy_from_slice(&[self.k, self.ks, 1.0, 0.0]);
-        row
     }
 }
 
@@ -58,6 +98,8 @@ impl HullSh {
 pub struct ShAmbient {
     hull: HullSh,
     buffer: wgpu::Buffer,
+    env_texture: Option<wgpu::Texture>,
+    env_view: Option<wgpu::TextureView>,
     /// The taps each row holds, so a craft that has not moved between probes writes nothing.
     written: RefCell<[Option<Taps>; CRAFTS]>,
 }
@@ -72,9 +114,36 @@ impl ShAmbient {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let (env_texture, env_view) = if hull.is_psp2() {
+            let (w, h) = ENV_PROBE_SIZE;
+            let tex = device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("2048 hull reflection probes"),
+                size: wgpu::Extent3d {
+                    width: w,
+                    height: h,
+                    depth_or_array_layers: ENV_PROBE_LAYERS,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: ENV_PROBE_FORMAT,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            });
+            let view = tex.create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(wgpu::TextureViewDimension::D2Array),
+                ..Default::default()
+            });
+            (Some(tex), Some(view))
+        } else {
+            (None, None)
+        };
         Self {
             hull,
             buffer,
+            env_texture,
+            env_view,
             written: RefCell::new(Default::default()),
         }
     }
@@ -85,12 +154,32 @@ impl ShAmbient {
         &self.buffer
     }
 
-    /// Writes the row of grid slot `craft` for a craft at `position`.
+    /// The reflection probe array for 2048's `track.probes`, or `None` on Omega.
+    #[must_use]
+    pub fn env_view(&self) -> Option<&wgpu::TextureView> {
+        self.env_view.as_ref()
+    }
+
+    /// Whether this table is backed by 2048's `track.probes` (reflection in `env_probe_tex`).
+    #[must_use]
+    pub fn is_psp2(&self) -> bool {
+        self.hull.is_psp2()
+    }
+
+    /// Writes the row of grid slot `craft` for a craft at `position`, and for 2048 also uploads
+    /// the nearest probe's reflection map into `env_texture` layer `2 * craft + 1`.
     pub fn write(&self, queue: &dyn Writes, craft: usize, position: [f32; 3]) {
         if craft >= CRAFTS {
             return;
         }
-        let taps = self.hull.probes.locate(position);
+        let taps = match &self.hull.source {
+            ProbeSource::Omega { probes, .. } => probes.locate(position),
+            ProbeSource::Psp2 { probes, .. } => Taps {
+                from: probes.nearest(position),
+                to: 0,
+                weight: 0.0,
+            },
+        };
         if self.written.borrow()[craft] == Some(taps) {
             return;
         }
@@ -100,6 +189,69 @@ impl ShAmbient {
             (craft * TEXELS * 16) as u64,
             bytemuck::cast_slice(&row),
         );
+        if let (ProbeSource::Psp2 { probes, .. }, Some(tex)) =
+            (&self.hull.source, self.env_texture.as_ref())
+        {
+            let rgba = probes
+                .reflection_raw(taps.from)
+                .and_then(|raw| oag_texture::gxt::decode_pvrtii_4bpp(raw, 64, 32))
+                .map(|px| upscale_2x_rgba(&px, 64, 32))
+                .unwrap_or_else(|| vec![0u8; 128 * 64 * 4]);
+            let (w, h) = ENV_PROBE_SIZE;
+            let _ = ENV_PROBE_FORMAT;
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: tex,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d {
+                        x: 0,
+                        y: 0,
+                        z: (2 * craft + 1) as u32,
+                    },
+                    aspect: wgpu::TextureAspect::All,
+                },
+                &rgba,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(w * 4),
+                    rows_per_image: Some(h),
+                },
+                wgpu::Extent3d {
+                    width: w,
+                    height: h,
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
         self.written.borrow_mut()[craft] = Some(taps);
     }
+}
+
+fn upscale_2x_rgba(src: &[[u8; 4]], w: usize, h: usize) -> Vec<u8> {
+    let dw = w * 2;
+    let dh = h * 2;
+    let mut dst = vec![255u8; dw * dh * 4];
+    for y in 0..dh {
+        let sy = (y as f32 + 0.5) * 0.5 - 0.5;
+        let y0 = sy.floor().clamp(0.0, (h - 1) as f32) as usize;
+        let y1 = (y0 + 1).min(h - 1);
+        let fy = (sy - y0 as f32).clamp(0.0, 1.0);
+        for x in 0..dw {
+            let sx = (x as f32 + 0.5) * 0.5 - 0.5;
+            let x0 = sx.floor().clamp(0.0, (w - 1) as f32) as usize;
+            let x1 = (x0 + 1).min(w - 1);
+            let fx = (sx - x0 as f32).clamp(0.0, 1.0);
+            let p00 = src[y0 * w + x0];
+            let p10 = src[y0 * w + x1];
+            let p01 = src[y1 * w + x0];
+            let p11 = src[y1 * w + x1];
+            let out = (y * dw + x) * 4;
+            for c in 0..3 {
+                let top = f32::from(p00[c]) * (1.0 - fx) + f32::from(p10[c]) * fx;
+                let bot = f32::from(p01[c]) * (1.0 - fx) + f32::from(p11[c]) * fx;
+                dst[out + c] = (top * (1.0 - fy) + bot * fy + 0.5) as u8;
+            }
+        }
+    }
+    dst
 }

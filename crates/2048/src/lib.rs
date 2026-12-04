@@ -387,6 +387,12 @@ pub const TITLE: &Title = &Title {
             on: oag_title::Platforms::Any,
             origin: oag_title::Origin::Measured,
         },
+        // The dome's fragment program multiplies `albedo^2` by `SkyBrightness`
+        // (`SkyCube.rcsmaterial` #1: `mul.f16 pa0.xyz, pa0.xyz, sa0.xxx`).
+        sky_brightness: oag_title::Rule {
+            on: oag_title::Platforms::Any,
+            origin: oag_title::Origin::Measured,
+        },
         // `Ship_SelectWreckModel` twin, called in `Ship_SetState` case 4
         // (`ship-destroy.md`, row 1); every ship directory ships its own `shipwreck.vex`.
         hull_wreck: oag_title::Rule {

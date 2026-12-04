@@ -386,6 +386,7 @@ impl Material {
         DIFFUSE_SAMPLER_NAMES
             .iter()
             .chain(&DIFFUSE_SPECULAR_SAMPLER_NAMES)
+            .chain(&VIDEO_SCREEN_SAMPLER_NAMES)
             .find_map(|name| self.sampler(crate::rcsmaterial::name_hash(name)))
             .filter(allowed)
             .or_else(|| self.textures.iter().map(String::as_str).find(allowed))
@@ -407,6 +408,11 @@ pub const DIFFUSE_SAMPLER_NAMES: [&str; 3] = ["DiffuseTexture", "DiffuseAlphaMap
 /// the hash the sampler table carries. Kept out of [`DIFFUSE_SAMPLER_NAMES`] because the
 /// glow-layer reader shares that list and this lane measured no glow law for these.
 pub const DIFFUSE_SPECULAR_SAMPLER_NAMES: [&str; 1] = ["Diffuse_Specular"];
+
+/// The advert picture sampler on `videoscreen_*` materials (`~crc32("VideoScreenTexture") == 0x2f4b2e98`),
+/// tried after [`DIFFUSE_SPECULAR_SAMPLER_NAMES`] so `ScreenCellTexture` (scanlines/frame overlay) is not
+/// picked by texture order alone.
+pub const VIDEO_SCREEN_SAMPLER_NAMES: [&str; 1] = ["VideoScreenTexture"];
 
 /// The sampler entries (`kind == 0x12`) of the material header at
 /// `header_at`: name hash and the `.gxt` path at `+0x10`.

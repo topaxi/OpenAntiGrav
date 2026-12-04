@@ -113,6 +113,19 @@ fn sh_hull_ambient(n: vec3<f32>, shadow: f32) -> vec4<f32> {
     if weights.z < 0.5 {
         return vec4<f32>(0.0);
     }
+    if weights.z > 1.5 {
+        let p = max(vec3<f32>(0.0), n);
+        let p2 = p * p;
+        let m = max(vec3<f32>(0.0), -n);
+        let m2 = m * m;
+        let ibl = p2.x * sh_probe_table[at].rgb
+            + m2.x * sh_probe_table[at + 1u].rgb
+            + p2.y * sh_probe_table[at + 2u].rgb
+            + m2.y * sh_probe_table[at + 3u].rgb
+            + p2.z * sh_probe_table[at + 4u].rgb
+            + m2.z * sh_probe_table[at + 5u].rgb;
+        return vec4<f32>(weights.x * ibl, 1.0);
+    }
     let c0 = sh_probe_table[at].rgb;
     let c1 = sh_probe_table[at + 1u].rgb;
     let c2 = sh_probe_table[at + 2u].rgb;
@@ -687,6 +700,19 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         if zone_plain && !emissive {
             authored = scene.light.ambient + scene.light.sun * ndl + spu;
             sun_light = scene.light.sun * ndl;
+        }
+        // 2048's `fc16_phong_Alpha_normal_SpecPow` (program 40):
+        // `liveLighting0diffuse` is scaled by `1 - s.w` (`ShadowLight diffuse nova scale`),
+        // and `s.w * max(0, R.L) * lightmap` joins the prelit sum.
+        if program_in(row_scale.z, 40u, 40u) && !emissive {
+            let sw = scene.light.shadow_light_specular.w;
+            let seen = normalize(scene.fog.camera - in.world);
+            let r = reflect(-seen, n_lit);
+            let rdl = clamp(dot(r, scene.light.direction), 0.0, 1.0);
+            let sun_road = scene.light.sun * (1.0 - sw) * (ndl * mask);
+            let prelit_road = prelit + sw * rdl * baked.rgb;
+            authored = prelit_road + sun_road;
+            sun_light = sun_road;
         }
         // **A chunk on its Zone program** is the same `Ambient` permutation where the title's
         // Zone frame is read to be one (`shape.w`): `light * surface` with the stage's ambient
@@ -1465,6 +1491,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         // raw alpha. `docs/rendering/hd-track-tone.md`, "The blue cast".
         let lit_alpha = (in.slots & 2147483648u) != 0u;
         var albedo_linear = decode(texel.rgb);
+        if program_in(row_scale.z, 41u, 41u) {
+            albedo_linear = texel.rgb;
+        }
         var specular_mask = select(texel.a, 1.0, lit_alpha);
         var specular_tint = select(vec3<f32>(1.0), albedo_linear, lit_alpha);
         // **Sebenco's snow-capped rock**: the snow shaded toward `pale` by `N.V` (the bumped
@@ -1575,6 +1604,22 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
             ).rgb;
             probe_reflection = probe_tint(probe)
                 * (texel.a * row_tint.x);
+        }
+        if uniforms.env_layer > 0.5 && program_in(row_scale.z, 41u, 41u) && row_tint.x > 0.5 && !emissive {
+            let row = u32(i32(uniforms.env_layer + 0.5) - 1);
+            let at = row * 10u;
+            let weights = sh_probe_table[at + 9u];
+            if weights.z > 1.5 {
+                let spec_params = sh_probe_table[at + 6u];
+                let r = reflect(-to_eye, n_hull);
+                let probe = textureSampleLevel(
+                    env_probe_tex, shadow_sampler, env_probe_uv(r), env_probe_layer(1), 0.0,
+                ).rgb;
+                probe_reflection = probe * (texel.a * weights.y);
+                let rdl = clamp(dot(r, scene.light.direction), 0.0, 1.0);
+                specular = scene.light.sun_specular.rgb
+                    * (texel.a * mask * pow(rdl, 60.0) * rig_on);
+            }
         }
 
         // **The rim term** of a hull material whose `IBL` program declares `fresnelBase`
@@ -1731,6 +1776,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
             let fresnel = reflectivity.y + reflectivity.z * pow(facing, reflectivity.w);
             let sky = sky_at_level(env_probe_uv(r), row_scale.x);
             sky_reflection = sky * (reflectivity.x * gloss * fresnel) * weight;
+        }
+        if program_in(row_scale.z, 40u, 40u) && !emissive {
+            let r = reflect(-to_eye, n_lit);
+            let rdl = clamp(dot(r, scene.light.direction), 0.0, 1.0);
+            specular = scene.light.sun_specular.rgb * (first.a * mask * pow(rdl, max(row_tint.x, 1.0)) * rig_on);
         }
 
         // The authored path shades in linear light, as the RSX does: the samples

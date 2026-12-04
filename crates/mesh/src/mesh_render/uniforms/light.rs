@@ -268,7 +268,21 @@ impl Light {
                 direction[2] / length,
                 1.0,
             ],
-            shadow_light_specular: [power, scale, 0.0, 0.0],
+            shadow_light_specular: [power, scale, 0.0, self.shadow_light_specular[3]],
+            ..self
+        }
+    }
+
+    /// Sets `shadow_light_specular.w` to 2048's `Lighting.ShadowLight diffuse nova scale`.
+    #[must_use]
+    pub fn with_shadow_light_diffuse_scale(self, scale: f32) -> Self {
+        Self {
+            shadow_light_specular: [
+                self.shadow_light_specular[0],
+                self.shadow_light_specular[1],
+                self.shadow_light_specular[2],
+                scale,
+            ],
             ..self
         }
     }

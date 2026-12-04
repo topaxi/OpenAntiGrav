@@ -265,6 +265,17 @@ pub const PROGRAM_OMEGA_GLASS_FRESNEL: f32 = 37.0;
 /// `super::rcs::cap_scroll`.
 pub const PROGRAM_CAP_SCROLL: f32 = 39.0;
 
+/// [`Emissive::program`]'s mode for 2048's `fc16_phong_Alpha_normal_SpecPow`:
+/// scales `liveLighting0diffuse` by `1 - s.w` (`ShadowLight diffuse nova scale`),
+/// adds `s.w * max(0, R.L) * lightmap` to the prelit sum, and adds the
+/// `liveLighting0specular * albedo.a * mask * max(0, R.L)^SpecPower` lobe (`tint.x`).
+pub const PROGRAM_VITA_PHONG_SPEC_POW: f32 = 40.0;
+
+/// [`Emissive::program`]'s mode for 2048's `2048_Ship_Paint_Shiny_FINAL`:
+/// samples `env_probe_tex` (`paraboloidReflectionTex`) weighted by `Ship reflect brightness * albedo.a`,
+/// and adds `sun_specular * albedo.a * max(0, R.L)^ShipSpecularPower`.
+pub const PROGRAM_VITA_SHIP_PAINT: f32 = 41.0;
+
 /// The second entry of an [`PROGRAM_ELECTRICITY`] material: tint `(PitchVolume, BassHit,
 /// TrebleHit)`, offset `PitchOffset`.
 pub const PROGRAM_ELECTRICITY_AUDIO: f32 = 26.0;

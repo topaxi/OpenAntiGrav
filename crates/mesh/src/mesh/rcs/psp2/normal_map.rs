@@ -130,6 +130,34 @@ pub(super) fn plan(
         maps: vec![None; decoded.materials.len()],
     };
     if !ps4 {
+        const NORMAL_MAP_HASH: u32 = 0x48f3_7f5a;
+        const SHIP_NORMAL_MAP_HASH: u32 = 0x436d_3929;
+        let mut pictures: std::collections::HashMap<&str, Option<Arc<ModelTexture>>> =
+            std::collections::HashMap::new();
+        for (index, material) in decoded.materials.iter().enumerate() {
+            let Some(file) = material.name.rsplit(['/', '\\']).next() else {
+                continue;
+            };
+            let hash = if file.eq_ignore_ascii_case("fc16_phong_alpha_normal_specpow.rcsmaterial")
+            {
+                NORMAL_MAP_HASH
+            } else if file.eq_ignore_ascii_case("2048_ship_paint_shiny_final.rcsmaterial")
+                || file.eq_ignore_ascii_case("2048_ship_tech.rcsmaterial")
+            {
+                SHIP_NORMAL_MAP_HASH
+            } else {
+                continue;
+            };
+            if twin.of(Some(index)).is_some() {
+                continue;
+            }
+            if let Some(path) = material.sampler(hash) {
+                plan.maps[index] = pictures
+                    .entry(path)
+                    .or_insert_with(|| super::picture_memo::picture(path, textures, report))
+                    .clone();
+            }
+        }
         return plan;
     }
     let mut outcomes: Vec<Option<Outcome>> = vec![None; decoded.materials.len()];

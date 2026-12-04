@@ -144,12 +144,19 @@ pub fn authored_light(
     };
     // **Omega's sun lobe colour** is the authored specular colour times its intensity
     // (default 1.0), the product the executable builds beside the diffuse pair. A file that
-    // authors no colour leaves the lobe off (zero).
+    // authors no colour leaves the lobe off (zero). 2048 authors the same colour key without
+    // an intensity scalar.
     let light = match env.vec3(OMEGA_SUN_SPECULAR_COLOUR) {
         Some(colour) if ps4 => {
             let intensity = env.scalar(OMEGA_SUN_SPECULAR_INTENSITY).unwrap_or(1.0);
             light.with_sun_specular(colour.map(|c| c * intensity))
         }
+        Some(colour) if psp2 => light.with_sun_specular(colour),
+        _ => light,
+    };
+    // 2048's `Lighting.ShadowLight diffuse nova scale` (`shadowLightSpecularDiffuse.w`).
+    let light = match env.scalar(oag_tables::envsettings::PSP2_SHADOW_LIGHT_DIFFUSE_NOVA_SCALE) {
+        Some(scale) if psp2 => light.with_shadow_light_diffuse_scale(scale),
         _ => light,
     };
     // **Omega's shadow light**, the factor on the lightmapped programs' prelit term. A file that
