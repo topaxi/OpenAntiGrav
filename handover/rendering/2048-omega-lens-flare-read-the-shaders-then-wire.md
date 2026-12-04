@@ -16,8 +16,9 @@ difficulty: medium (60)
 
 ## Open
 
-- **Omega's occlusion scale.** We ship the empty-slot term (`0..1`, `stale: 0.0` in `crates/omega/src/race.rs`).
-  `subway-2048` (sun just off the frame, original draws nothing) contradicts the stale-`SunMask` reading (`1..2`).
+- **Omega's occlusion scale.** We ship the empty-slot term (`0..1`, `stale: 0.0` in `crates/omega/src/race.rs`),
+  chosen, confidence 50. `subway-2048` (sun just off the frame, original draws nothing) contradicts the
+  stale-`SunMask` reading (`1..2`) only if the sun ray is blocked there, which is assumed, not checked.
   Empire Climb (sun clear) still sits at -60 / -57 / -53 / -16 grey by radius (0-50 / 50-100 / 100-200 / 200-300 px);
   the stale reading would close it to -17 / -11 / -23 / +2. One of the two is missing a factor.
 - **Our probe is the frame's own depth**, not the original's depth-only pass toward the sun, so off-screen means
@@ -38,5 +39,6 @@ difficulty: medium (60)
    (`--rings 466,57`).
 3. **Flicker (about an hour of RE, an hour of wire).** Dump `DAT_02051e7c` and `0x01804e98`, read the
    `DAT_01f998e8` flag, then wire the jitter on the ring size render-side (never through the simulation's `Rng`).
-4. **A sun-view depth pass (half a day)**, only if step 1 leaves subway unexplained: render scene depth in the 0.75
-   degree cone toward the sun, as the original does, in place of the frame-depth probe.
+4. **A sun-view depth pass (half a day, its own lane).** Render scene depth in the 0.75 degree cone toward the sun, as
+   the original does (`FUN_015c63a0`, 64x64), in place of the frame-depth probe, for both titles' occlusion. It also
+   answers whether subway's sun ray is blocked, which the scale choice assumes.

@@ -233,7 +233,7 @@ the flare stays at half its clear-sky brightness; with a null slot it vanishes. 
 
 Measured 2026-12-04 (lane `flare-wire`) with our wired flare, the ring yardstick
 `scripts/compare-decompose.py --rings CX,CY` (grey bias ours minus theirs, 12 px blur at 1920, per radius round the
-sun). **Neither reading closes every pair, so the scale stays unsettled** (stale 1.0 confidence 45, empty slot 45).
+sun). **Neither reading closes every pair, so the scale stays unsettled.**
 
 `empire-climb-2048` (sun clear, `--rings 931,168`):
 
@@ -255,7 +255,14 @@ Climb (the sun quad is zero there; the bloom and tonemap of the original's chain
 cone probes the frame's own depth, not the original's sun-view pass, so the subway sun counts as covered because it
 is off-screen, not because scenery covers it.
 
-**Ours ships the empty slot**: it makes no Omega race pair worse and moves Empire Climb by about half the gap.
+**Assumed, not checked: subway's sun ray is blocked at that pose.** The falsifier only holds if scenery covers the
+sun there; no ray or depth test toward the sun was run. The frame's top edge at that pose is billboards and the
+canyon's building faces, so a blocked ray is plausible, not shown. If the ray is clear, subway says nothing about the
+scale (an open sun would draw on either reading) and only the missing off-screen gate remains.
+
+**Ours ships the empty slot, chosen on that evidence (confidence 50 that the empty slot is the original's)**: it
+makes no Omega race pair worse and moves Empire Climb about half the gap. **The Empire Climb residual is open, cause
+unread**: -59.5 / -56.8 / -52.9 / -16.1 grey at 0-50 / 50-100 / 100-200 / 200-300 px (table above).
 
 ## Occlusion on 2048 (GPU visibility queries)
 
