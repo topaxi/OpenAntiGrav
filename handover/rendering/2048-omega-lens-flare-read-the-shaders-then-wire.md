@@ -1,62 +1,42 @@
 ---
-status: ready-to-wire
+status: measure
 titles: [2048, omega]
 updated: 2026-12-04
-summary: "2048/Omega sun flare: law, programs, both occlusion paths and the H ray gates read; settle Omega's 1..2 occlusion scale, then wire"
-size: M (45)
-difficulty: medium (55)
+summary: "2048/Omega sun flare wired; Omega's occlusion scale unsettled (Empire Climb -60 grey left at r<50), flicker and 2048 squaring open"
+size: M (40)
+difficulty: medium (60)
 ---
 
-# The 2048-lineage sun lens flare: wire it on 2048 and Omega
+# The 2048-lineage sun lens flare: what is left after the wire
 
-2026-12-04, lanes `empire-climb` then `flare-read`. The law, addresses, programs, both occlusion paths and the census:
-[`ps4-omega-eu/lens-flare.md`](../../docs/ghidra/functions/ps4-omega-eu/lens-flare.md) (shared law, Omega) and
-[`vita-2048-eu-v104/lens-flare.md`](../../docs/ghidra/functions/vita-2048-eu-v104/lens-flare.md) (2048's visibility).
-
-**Why it matters.** It is the largest error shared by Omega's `empire-climb-2048` pair and 2048's `2048-vita/empire-climb`
-pair: inside 300 px of the sun the original is 92 to 127 grey brighter on Omega (r < 200) and 44 to 116 on 2048 (r < 200),
-about 29 % and 23 % of each pair's low-frequency error. `Use Lens Flare=1` on every race circuit of both titles (census
-on the doc page), so the wire moves every 2048 and Omega race pair with the sun in view.
+2026-12-04, lanes `empire-climb`, `flare-read`, `flare-wire`. The flare draws on every 2048 and Omega race
+(`Title::sun_flare`, `oag_fx::sun_flare`). The law, the measurements and what ours does differently:
+[`ps4-omega-eu/lens-flare.md`](../../docs/ghidra/functions/ps4-omega-eu/lens-flare.md) ("Omega's scale on the pairs",
+"What our code has") and [`vita-2048-eu-v104/lens-flare.md`](../../docs/ghidra/functions/vita-2048-eu-v104/lens-flare.md).
 
 ## Open
 
-- **Omega's occlusion scale.** The `Scale` reduce pass computes `Texture1 + 1.3077 * mean(visible * SunMask)` into an
-  R32 float texel. Slot 1 is not bound by that pass and statically still holds `SunMask` (centre 1.0). That gives a term
-  of 1..2 (about 2.0 with the sun clear), confidence 55. An empty slot gives 0..1, confidence 40. Either way the sun-clear
-  value differs by 2x. Falsifier: an Omega original frame with the sun inside the view but fully behind scenery. The
-  flare at half brightness means 1..2; no flare means 0..1.
-- **2048's query primitive** shape (`FUN_81297020`'s mesh kind) and the GXM depth-function enum values, both unread.
-  They change the edge fraction, not the clear or covered value.
-- **2048's fragment program squaring the texel RGB** (confidence 50, `vita-usse.py` decode); Omega's does not.
+- **Omega's occlusion scale.** We ship the empty-slot term (`0..1`, `stale: 0.0` in `crates/omega/src/race.rs`).
+  `subway-2048` (sun just off the frame, original draws nothing) contradicts the stale-`SunMask` reading (`1..2`).
+  Empire Climb (sun clear) still sits at -60 / -57 / -53 / -16 grey by radius (0-50 / 50-100 / 100-200 / 200-300 px);
+  the stale reading would close it to -17 / -11 / -23 / +2. One of the two is missing a factor.
+- **Our probe is the frame's own depth**, not the original's depth-only pass toward the sun, so off-screen means
+  covered. That is why subway cannot tell covered from off-screen.
+- **`Lens Flare Flicker`** is not wired: Modesto Heights (1), Amphiseum (0.04), `environments2048/bridge` (0.04).
+- **2048's texel squaring** (confidence 50): with it off, 2048's Empire Climb goes from -42 / -23 / -38 to
+  -2 / +5 / -25 grey (0-50 / 50-100 / 100-200 px).
+- **2048's query primitive** shape and the GXM depth-function enum values, both unread.
 
 ## Next Steps
 
-1. **Settle Omega's scale on the Empire Climb pair (about an hour inside the wire).** The sun is clear there, so the
-   two readings differ by 2x. Render the pair at both scales (term 2.0 and 1.0 with the sun clear) and compare each
-   with the ring-bias table on the Omega page (-127 / -119 / -92 / -38 grey by radius). The scale that closes the bias
-   wins; record it on the page as measured against the pair, capped at about 70 because bloom and tonemap confound it.
-   If neither closes it, report that as a finding; do not pick a scale. No compare-page Omega original shows the sun
-   behind scenery (24 checked), so a covered-sun frame needs a new shadPS4 capture.
-2. **Wire as `Title` data (about a day with re-renders).** Add a second law beside Pure's `Looks::lens_flare` and do
-   not reuse Pure's ring table. Pure must re-render byte-identical; that is the regression gate.
-   - **Shared:** the ring table and size cycle (byte-identical in both executables), the glow quad, the ten rings, the
-     `acos(c)^4` intensity, and the chromatic split. Each quad samples red at `uv - (0, split)`, green and alpha at `uv`,
-     blue at `uv + (0, split)`.
-   - **Omega:**
-     - Read the five keys from `.EnvSettings`. Omega has no H ray and no fan.
-     - Occlusion is a per-frame scalar from a depth-only render of the scene in a 0.75 degree half-angle cone round the
-       sun (far 10000). It is masked by `Data/tex/SunMask.gnf` (BC7 sRGB, play it from the disc) and averaged.
-     - Multiply the flare's RGB by it, never alpha. The sun quad is attenuated too.
-     - Ours can take the fraction from a small depth render or a depth-buffer probe in the same cone; say which in the
-       loader report.
-   - **2048:**
-     - Occlusion is a visible fraction of a primitive of size 120 at `camera + 2000 d`, smoothed per frame: an instant
-       drop, then `0.3 r + 0.7 old` on the way back.
-     - It enters `A = vis * intensity * 0.85` and gates the H ray (`vis > 0.15`, width weight
-       `min((vis - 0.15) / 0.35, 1) * Max Brightness`) and the fan (`vis > 0.6`).
-     - The H ray flag comes from `.EnvSettings`: 1 on the ten base circuits, 0 on DLC (HD) circuits.
-     - Take 2048's constants from its code, never Omega's file values.
-     - The sun quad is depth-tested at 0.9, not occluded.
-   - The smoothing is per rendered frame in the original; ours runs it per draw frame, outside the simulation.
-3. **Measure.** Re-render both Empire Climb pairs (the ring table above is the yardstick), then every other 2048 and
-   Omega race pair with the sun in view. Each needs a "no worse" number.
+1. **Settle Omega's `Texture1` (a capture, about two hours).** Read the 1x1 `Scale` target in a shadPS4 GPU capture at
+   the Empire Climb pose, or run `wipeout_pc` there and read it. About 2.0 means stale (then find why subway shows
+   nothing); about 1.0 means empty (then find Empire Climb's missing factor, starting with the original's bloom on
+   the flare). Re-measure with `scripts/compare-decompose.py --rings 931,168`.
+2. **2048's squaring (about an hour).** Check `vita-usse.py`'s `nmad` decode against a program with a known result. If
+   the squaring is a misread, decode the flare textures through the plain path on 2048 and re-measure
+   (`--rings 466,57`).
+3. **Flicker (about an hour of RE, an hour of wire).** Dump `DAT_02051e7c` and `0x01804e98`, read the
+   `DAT_01f998e8` flag, then wire the jitter on the ring size render-side (never through the simulation's `Rng`).
+4. **A sun-view depth pass (half a day)**, only if step 1 leaves subway unexplained: render scene depth in the 0.75
+   degree cone toward the sun, as the original does, in place of the frame-depth probe.

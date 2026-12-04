@@ -216,7 +216,7 @@ fn only_2048_and_omega_draw_the_2048_lineage_sun_flare() {
             Some(flare) if title.name == oag_omega::TITLE.name => {
                 assert!(matches!(
                     flare.occlusion,
-                    Occlusion::Cone { stale, .. } if stale == 1.0
+                    Occlusion::Cone { stale, .. } if stale == 0.0
                 ));
                 assert!(!flare.reads_h_ray && flare.authored_scale);
             }

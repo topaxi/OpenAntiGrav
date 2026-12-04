@@ -234,9 +234,13 @@ render the same wash. Modesto Heights' sun is behind the grid camera and draws n
   (`handover` census). So they have a ray texture and a flag, Pure has neither, and HD's track
   files carry no `lensflare` node by name. Pure's law is not assumed for HD; HD's `LensFlare.cpp`
   (`0x002aee58`) is unread.
-- **2048 and Omega: read 2026-12-04** (`empire-climb`): one `LensFlare.cpp` law in both, byte-identical ring tables,
-  visibility `1 - acos(c)^4` (not Pure's linear fade), a sun quad, ten three-quad rings, 2048's H ray; occlusion is a
-  fragment-program sampler, unread, so nothing is wired. [`ps4-omega-eu/lens-flare.md`](../ghidra/functions/ps4-omega-eu/lens-flare.md).
+- **2048 and Omega: a second law, wired** (read 2026-12-04, lanes `empire-climb` and `flare-read`; wired the same day,
+  lane `flare-wire`): one `LensFlare.cpp` law in both, byte-identical ring tables, visibility `1 - acos(c)^4` (not
+  Pure's linear fade), a glow, ten rings each one sprite turned to the sun, 2048's H ray or six-ray fan. It is the
+  `Title::sun_flare` data (`oag_title::sun_flare`), drawn by `oag_fx::sun_flare`; Pure's `Looks::lens_flare` and this
+  law never switch each other on (`crates/game/tests/title_behaviour_data.rs`). The law, the occlusion paths and what
+  ours does differently: [`ps4-omega-eu/lens-flare.md`](../ghidra/functions/ps4-omega-eu/lens-flare.md), "What our code
+  has". Pure's fifteen race pairs re-render pixel-identical with it wired.
 - **Pulse: absent** (`0x3de` is in the name table, zero nodes, zero strings).
 - **Pure's DLC packs and the EU disc:** the same Vineta K node is on the EU disc; the packs are not searched.
 

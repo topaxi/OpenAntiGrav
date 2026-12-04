@@ -82,8 +82,10 @@ not traced).
    occlusion is a CPU factor inside `A` and Omega's is a per-fragment multiply (below).
 3. **Glow quad**, the first quad of `LensFlare_Draw` and of Omega's ring block (both, confidence 80): half-height `s = (sqrt(1 + k) - |S|) * 0.18 + 0.02` in NDC y (`k` is a per-run
    constant both compiles cache once; `|S|` the sun's NDC distance from the centre), half-width `s / a`, atlas cell 0
-   (`u, v` in `0..0.5`), colour `Sun color * 0.6 * A^2 * Sun Brightness` on Omega (`0x0161ecbc`); on 2048 `0.6` times a power of `A`
-   (the decompile shows `A^2 * 0.6 * A`), and whether `Sun color` tints it there is not settled (confidence 60 for 2048). So the glow grows as the sun nears the screen centre.
+   (`u, v` in `0..0.5`), colour `Sun color * 0.6 * A^2 * Sun Brightness` on Omega (`0x0161ecbc`); on 2048 `Sun color * 0.6 * A^2`
+   with vertex alpha 1.0 (confidence 80: the disassembly at `0x8127f264` and `0x8127f5b4`..`0x8127f5c8` multiplies the
+   three `Sun color` lanes by `0.6 * A^2` and stores 1.0 in the fourth; the decompile's `A^2 * 0.6 * A` was the alpha
+   lane misread). So the glow grows as the sun nears the screen centre.
    **A second, different quad:** `LensFlare_DrawSunQuad` (2048, drawn from the scene pass `FUN_8101bc7a`) and Omega's block
    from `0x0161e213` write one quad at the sun, depth 0.9, atlas `u` 0.5..1, `v` 0..0.5, half-height 0.2 on 2048 and
    `Sun Scale * 0.2` on Omega (0 on Empire Climb, so zero area there), coloured `Sun color` (2048) or `Sun color * Sun
@@ -104,10 +106,17 @@ not traced).
    `(vis - 0.6) * 2.5 * s * 4.5` (confidence 80). Both gates read the occlusion alone, not the intensity.
 5. **Ten rings** (both, confidence 85 on the structure, 75 on the per-entry fields): ring `i` (0..9) uses table entry
    `e = (i + 1) mod 6`; its centre is `lerp(S, 0, f)` with `f` starting at 0.2 and `* 1.5` per ring; its size starts at
-   `0.2 * |S|/k' * cycle[i mod 4]` (Omega times `Lens Flare Scale` and the flicker factor) and grows `* 1.45` per ring;
-   the loop stops early once the ring's distance from the centre passes 2.5. Each ring is three stacked quads (a streak:
-   offsets `0`, `-0.1 - 0.6 (1 - fadeA)` and `-0.9` of its size along the sun's direction), atlas cell `table.cell`
-   (`u0 = cell * 0.5` style, 2x2), colour `0.7 * min(1, (0.5 * clampB + 1) * nearFade) * (A / 255) * tableRGB * Sun color * Brightness` with
+   `0.2 * |S|/k' * cycle[i mod 4]` (Omega times `Lens Flare Scale` and the flicker factor; 2048 has no scale factor,
+   `0x8127f6a4` and `0x8127f908`) and grows `* 1.45` per ring (`0x01804ee8`; `f` grows `* 1.5`, `0x01804ee4`); the loop
+   stops early once the ring's distance from the centre passes 2.5 (`0x01804eb4`).
+   **Each ring is one sprite turned to the sun's direction, drawn as a strip of three quads** (confidence 80, Omega's
+   vertex writes `pfVar31[0..0x6e]` after `0x01804ed0`..`0x01804ee0` were dumped): with `along = size * S/|S|` and
+   `across` square to it, the strip's edges sit at `1 - cut`, `0.9 - 0.7 cut`, `-0.9` and `-1` times `along` from the
+   ring's centre, spanning `+-across`, over the cell's `v` at `0.25 cut`, `+ 0.15 cut + 0.025`, `0.475` and `0.5`
+   (`cut` is fade A's ramp, 0 for entries 1 and 3, whose `(entry | 2) != 3` test skips it; `0.9`/`-0.9` at
+   `0x01804ed8`/`0x01804edc`, `-0.6`/`-0.1` at `0x01804ed0`/`0x01804ed4`, `0.15`/`0.025` at `0x01804ec8`/`0x01804ecc`,
+   `0.475` at `0x01804ee0`). So fade A cuts the sprite back from its sun side; the size is not three offsets along a
+   streak, as this page read before. Atlas cell `table.cell` (`u0 = cell * 0.5` style, 2x2), colour `0.7 * min(1, (0.5 * clampB + 1) * nearFade) * (A / 255) * tableRGB * Sun color * Brightness` with
    `clampB = clamp((dist - fadeB0) / (fadeB1 - fadeB0), 0, 1)`, `nearFade = (|S|/k' - 0.3) * 3.33 + 1` when `|S|/k' < 0.3`
    else 1, 0.7 with flicker off; Omega reads `Sun color` at `0x0161f202` and `Brightness` at `0x0161f437` in the loop
    (2048 has no `Brightness`);
@@ -120,11 +129,16 @@ The ring table (both executables):
 | 0 | 0 | 1 | 0.5 .. 1.2 | 0.6 .. 0.95 | 0.075 | 128, 255, 255 |
 | 1 | 1 | 0 | 0 .. 0 | 0 .. 0.5 | 0.04 | 255, 176, 255 |
 | 2 | 2 | 1 | 0.5 .. 1.5 | 0.75 .. 1.0 | 0.009 | 255, 255, 176 |
-| 3 | 3 | 0 | 0 .. 0 | 0.1 .. 0.03 | 0.03 | 255, 255, 255 |
+| 3 | 3 | 0 | 0 .. 0 | 0 .. 0.1 | 0.03 | 255, 255, 255 |
 | 4 | 3 | 1 | 0.5 .. 1.5 | 0 .. 0.6 | 0.02 | 224, 224, 255 |
 | 5 | 1 | 1 | 0.7 .. 1.1 | 0.75 .. 1.0 | 0.08 | 224, 176, 255 |
 
-Size cycle: `0.2660, 0.5985, 0.1332, 0.4655`.
+Size cycle: `0.2660, 0.5985, 0.1332, 0.4655`. Entry 3's fade B is `0 .. 0.1` (bytes `00000000 cdcccc3d`); an earlier
+read of this table gave `0.1 .. 0.03`, its split misplaced into the range.
+
+**Blend** (2048, confidence 70): the flare's `SceGxmBlendInfo` at `0x8127df26` is colour function ADD with destination
+factor ONE; the source factor comes from a stack value not resolved. Every flare texture's alpha is 255, so the draw is
+additive either way. Omega's is not read; ours draws both additively.
 
 ## The flare programs and `IN.splitOffset`
 
@@ -215,6 +229,34 @@ frame, and it is clear). With the stale binding
 the flare stays at half its clear-sky brightness; with a null slot it vanishes. Read instead of seen: the 1x1 texel on
 `wipeout_pc` (the native port) at the Empire Climb pose, or a GPU capture of the 1x1 target in shadPS4.
 
+## Omega's scale on the pairs
+
+Measured 2026-12-04 (lane `flare-wire`) with our wired flare, the ring yardstick
+`scripts/compare-decompose.py --rings CX,CY` (grey bias ours minus theirs, 12 px blur at 1920, per radius round the
+sun). **Neither reading closes every pair, so the scale stays unsettled** (stale 1.0 confidence 45, empty slot 45).
+
+`empire-climb-2048` (sun clear, `--rings 931,168`):
+
+| Radius (px) | No flare | Term `1..2` (stale `SunMask`) | Term `0..1` (empty slot) |
+| --- | ---: | ---: | ---: |
+| 0-50 | -127.4 | -17.0 | -59.5 |
+| 50-100 | -117.9 | -11.3 | -56.8 |
+| 100-200 | -89.6 | -22.8 | -52.9 |
+| 200-300 | -36.4 | +1.6 | -16.1 |
+| 300-450 | -11.3 | +10.5 | -0.3 |
+| 450-600 | -3.0 | +9.1 | +2.8 |
+
+`subway-2048` is a matched pose with the sun just above the frame (NDC `(0.04, 1.50)`, intensity 0.74) and **the
+original draws no flare at all**; no off-screen gate exists in `FUN_0161d3f0`'s draw before the ring loop, so the
+occlusion term alone takes it out. With the stale reading ours draws a half flare there (frame bias -6.3 to +15.2;
+`omega-pickup-turbo`, Vineta K, -6.8 to +35.4), with the empty slot nothing. So the falsifier this page asked for
+points to `0..1`, while Empire Climb's sun-clear brightness points to `1..2`. Something else is missing on Empire
+Climb (the sun quad is zero there; the bloom and tonemap of the original's chain are the next suspects). Caveat: our
+cone probes the frame's own depth, not the original's sun-view pass, so the subway sun counts as covered because it
+is off-screen, not because scenery covers it.
+
+**Ours ships the empty slot**: it makes no Omega race pair worse and moves Empire Climb by about half the gap.
+
 ## Occlusion on 2048 (GPU visibility queries)
 
 2048 has no occlusion texture. Its flare registers a slot with a small **visibility-query manager**, `g_VisQuery`
@@ -268,10 +310,31 @@ done
 So on 2048 the H ray is the base circuits' look and the six-ray fan the HD circuits'; Omega authors the same flags but
 never reads them (above).
 
+## What our code has
+
+`Title::sun_flare` (`oag_title::sun_flare::SunFlare`) on 2048 and Omega, `None` on Pulse, Pure and HD; the law in
+`oag_fx::sun_flare` (quads, the ring table, the size cycle) with its occlusion pass `sun_occlusion.wesl` and draw
+`sun_flare.wesl`; the load in `oag_raceplay`'s `load/sun_flare.rs`, which writes one `sun flare:` loader line per race
+(the circuit's keys, the textures, the occlusion law) or the reason none draws.
+
+- **Ours, not the original's:** the occlusion is probed in the frame's own depth, a 32x32 grid over the cone's
+  projected square (Omega) or the primitive's projected disc (2048), into a 1x1 float per view, not a depth-only
+  render toward the sun. A sample off the frame counts as covered (Omega) or as counted and not passed (2048). The
+  `Flicker` key is not wired: its jitter (`(rand * DAT_02051e7c + 0x01804e98) * Flicker + 1` on the ring size, behind
+  the flag `DAT_01f998e8`) has two constants not dumped. Every Omega race `.EnvSettings` authors 0 except Modesto
+  Heights (1, both directions), Amphiseum (0.04, both) and `environments2048/bridge` (0.04); those draw unflickered.
+  The draw is additive (2048's blend, above).
+- **Tests:** `crates/fx/src/sun_flare/tests.rs` (the law and the table bytes), `crates/fx/tests/sun_flare_draw.rs` (both
+  occlusion paths on a GPU), `crates/game/tests/title_behaviour_data.rs` (the title data) and
+  `crates/raceplay/tests/vita_2048_lighting_ground_truth.rs` (Altima's own keys reach the loader line).
+- **No pair worse** (whole-frame low-frequency error, before and after): every Omega and 2048 race pair re-renders
+  byte-identical except the two Empire Climb pairs, 27.6 to 21.1 (Omega) and 20.2 to 19.4 (2048).
+
 ## What is still open
 
-- **Omega's `Texture1`** in the `Scale` pass (stale `SunMask`, giving `1..2`, or empty, giving `0..1`): the falsifier
-  and the read are in "Occlusion on Omega".
+- **Omega's `Texture1`** in the `Scale` pass: "Omega's scale on the pairs" above. A shadPS4 GPU capture of the 1x1
+  target, or a `wipeout_pc` read of it at the Empire Climb pose, settles it; a sun-view depth pass of ours would
+  separate "covered" from "off-screen" on subway.
 - **2048's query primitive** (mesh kind) and the GXM depth-function values: decompile `FUN_81297020`'s kind branch;
   check `0x1c00000`/`0xc00000` against vitasdk's `SceGxmDepthFunc`.
 - **2048's fragment `mul`** squaring RGB (confidence 50): check `vita-usse.py`'s `nmad` source decode against a second
@@ -281,7 +344,8 @@ never reads them (above).
 
 ## Lineage
 
-- **2048 against Omega: checked, differs in part.** Same file (`LensFlare.cpp`), same textures, byte-identical ring
+- **2048 against Omega: ported, differs in part.** Both wired from one law (`oag_fx::sun_flare`), each with its own
+  occlusion path and constants. Same file (`LensFlare.cpp`), same textures, byte-identical ring
   tables and size cycle, same ring loop and glow quad, the same `acos^4` visibility and the same chromatic split in the
   vertex program. **Occlusion differs in mechanism and in law:** Omega renders the scene's depth in a 1.5 degree cone
   round the sun and multiplies every flare fragment's RGB by one reduced texel; 2048 counts a GPU visibility query's

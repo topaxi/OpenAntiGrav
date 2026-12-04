@@ -908,8 +908,9 @@ pub const SUN_FLARE: oag_title::sun_flare::SunFlare = oag_title::sun_flare::SunF
         half_angle: 0.013_09,
         // The `Scale` program's `0x3fa7642a`.
         scale: 1.307_744_3,
-        // The unbound `Texture1` still holding `SunMask`'s centre texel.
-        stale: 1.0,
+        // An empty `Texture1`: the stale `SunMask` reading (1.0) keeps a half flare over a
+        // covered sun, which `subway-2048`'s original does not draw ("Omega's scale on the pairs").
+        stale: 0.0,
     },
     authored_scale: true,
     reads_h_ray: false,
