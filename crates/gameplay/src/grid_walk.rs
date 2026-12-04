@@ -126,6 +126,9 @@ fn fit(path: &Path, segment: isize, position: Vec3) -> f32 {
             break;
         }
         t -= (point - position).dot(derivative) / speed;
+        if !(0.0..=1.0).contains(&t) {
+            break;
+        }
     }
     t
 }

@@ -574,7 +574,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         course,
         start_position,
         laid_from_rear: craft_title.looks.laid_from_rear.applies_everywhere(),
-        grid_frame_from_sample: extents,
+        grid_frame_from_sample: extents || title.slug() == "wipeout-2048",
         slot_teams: slot_teams.clone(),
         row_teams: slot_teams
             .iter()
