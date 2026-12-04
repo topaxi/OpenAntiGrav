@@ -16,7 +16,7 @@ summary: "HD exhaust: flame /2, eye and clock wired; 13 cold-boot flame pairs re
   (`SPEED_FIELD_GAIN` 1.0, not 1.5), checked against every consumer; Pulse/Pure `TRAIL LENGTH hd` becomes 18 samples.
   Parked because together they leave HD's trail core further from the original on the straight pair than `main`
   (core: original 4.5 %, `main` 5.2 %, branch 7.9 %; warm 4.8 / 2.9 / 3.8 %): the red fringe is wider than every
-  original frame, cause unread (first check: render `straight-416-full` with `OAG_DEBUG_HD_GLOW_OFF`, under
+  original frame, cause unread (first check: render `straight-416-full` with `--bloom off`, under
   30 minutes). The branch also makes HD/2048/Omega hulls shake harder (fading by 288 km/h, not about 192) and
   carries a maintainer question: a saved photo redrawn from its PNG does not reproduce the hull shake; make the
   shake tick-based, or draw none in photo mode? Decide merge-as-is, or find the fringe first.

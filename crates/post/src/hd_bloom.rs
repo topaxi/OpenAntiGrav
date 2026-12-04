@@ -89,6 +89,7 @@ use oag_gpu::formats::{SCENE_FORMAT, SceneStore};
 
 use super::{sampler_entry, texture_entry, uniform_entry};
 
+use crate::Glow;
 use lanes::{Lane, LaneInputs};
 pub use lanes::{MAX_SEATS, View};
 
@@ -134,12 +135,12 @@ pub const BLUR_DIVISOR: f32 = 4.2;
 /// [`oag_gpu::timing::PassTimer::half_writes`].
 ///
 /// **Unlike motion blur's, this chain never encodes nothing.** [`Chain::run`]
-/// has no early return - the downsample ladder always has at least two
-/// entries and the encode always runs - so a caller that claims a slot only
+/// has no early return - the luminance ladder always has at least two
+/// levels and the encode always runs - so a caller that claims a slot only
 /// when it is about to call `run` never needs to give it back unwritten.
 #[derive(Debug)]
 pub struct ChainTimestamps<'a> {
-    /// Opening timestamp only, for the first downsample pass.
+    /// Opening timestamp only, for the chain's first pass.
     pub begin: wgpu::RenderPassTimestampWrites<'a>,
     /// Closing timestamp only, for the encode pass.
     pub end: wgpu::RenderPassTimestampWrites<'a>,
@@ -211,30 +212,6 @@ impl Params {
     pub fn with_eight_bit(self, eight_bit: bool) -> Self {
         Self { eight_bit, ..self }
     }
-}
-
-/// Whether this chain's glow reaches the resolve.
-///
-/// The player's `[graphics] bloom` switch, which until now reached only
-/// `crate::bloom` - the PSP chain - and so did nothing at all on
-/// Wipeout HD, the one title whose bloom this module draws. Measured on the
-/// Talon's Junction grid: the switch moved a Pulse frame's clipped-white
-/// share from 2.07 % to 0.41 % and left an HD frame **byte-identical**.
-///
-/// [`Suppressed`](Self::Suppressed) skips the gate and the two blurs and
-/// leaves the resolve's bloom input cleared. **It does not skip the chain**:
-/// the downsample ladder feeds the luminance adaptation, and the exposure
-/// resolve is what encodes HD's linear scene target for the surface at all -
-/// switching that off would hand back an unencoded frame rather than an
-/// unbloomed one. So nothing here is a magnitude: every constant the enabled
-/// path reads off the disc is still read, and the disabled path reads none of
-/// them differently, it just adds zero.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Glow {
-    /// The gate, the blurs and the additive resolve all run.
-    Drawn,
-    /// The exposure resolve runs and the bloom summand is zero.
-    Suppressed,
 }
 
 /// The scene target's format and how the two passes that read it decode it.
@@ -533,6 +510,8 @@ pub struct Chain {
     /// show the never-adapted picture. See the module header.
     adapt_jump: wgpu::RenderPipeline,
     gate: wgpu::RenderPipeline,
+    /// The gate of [`Glow::Reduced`], over the scene target itself.
+    gate_reduced: wgpu::RenderPipeline,
     blur: wgpu::RenderPipeline,
     encode: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
@@ -665,6 +644,13 @@ impl Chain {
             &[("rate_override", 1.0)],
         );
         let gate = pipeline("hd bloom gate", "fs_gate", SCENE_FORMAT, None, &[]);
+        let gate_reduced = pipeline(
+            "hd bloom gate reduced",
+            "fs_gate_reduced",
+            SCENE_FORMAT,
+            None,
+            read.downsample_constants(),
+        );
         let blur = pipeline("hd bloom blur", "fs_blur", SCENE_FORMAT, None, &[]);
         // No separate composite pass: the read resolve
         // (`downsamplescaleaddfeedback_fp`) adds the bloom itself, after
@@ -676,7 +662,7 @@ impl Chain {
             None,
             read.resolve_constants(),
         );
-        let sized = Self::sized(device, &layout, &sampler, size, params, read, None);
+        let sized = Self::sized(device, &layout, &sampler, size, params, read, glow, None);
         let zoom = Self::zoom_for(device, &params, &sized, read.format())?;
         Ok(Self {
             params,
@@ -689,6 +675,7 @@ impl Chain {
             adapt,
             adapt_jump,
             gate,
+            gate_reduced,
             blur,
             encode,
             layout,
@@ -762,6 +749,19 @@ impl Chain {
     /// Rebuilds the targets for a new viewport size. The adaptation state
     /// is kept (`Lane::adaptation`).
     pub fn resize(&mut self, device: &wgpu::Device, size: (u32, u32)) {
+        self.rebuild(device, size);
+    }
+
+    /// Draws the glow as `glow` from the next run on, keeping the adapted luma. Nothing is
+    /// rebuilt when it already does.
+    pub fn set_glow(&mut self, device: &wgpu::Device, glow: Glow) {
+        if self.glow != glow {
+            self.glow = glow;
+            self.rebuild(device, self.sized.scene_size);
+        }
+    }
+
+    fn rebuild(&mut self, device: &wgpu::Device, size: (u32, u32)) {
         // The window's adaptation is the picture's, not the targets': it is kept, so a
         // reallocation does not seed it again from one frame.
         let adaptation = self.sized.window.adaptation();
@@ -772,6 +772,7 @@ impl Chain {
             size,
             self.params,
             self.read,
+            self.glow,
             Some(adaptation),
         );
         self.zoom = Self::zoom_for(device, &self.params, &self.sized, self.read.format())
@@ -784,6 +785,7 @@ impl Chain {
         self.seats.clear();
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn sized(
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
@@ -791,11 +793,13 @@ impl Chain {
         (width, height): (u32, u32),
         params: Params,
         read: SceneRead,
+        glow: Glow,
         kept: Option<lanes::Adaptation>,
     ) -> Sized {
         let (width, height) = (width.max(1), height.max(1));
         let half = ((width / 2).max(1), (height / 2).max(1));
         let quarter = ((width / 4).max(1), (height / 4).max(1));
+        let eighth = ((width / 8).max(1), (height / 8).max(1));
         let srgb = [oag_gpu::formats::SCENE_READ_8BIT];
         let scene = Target::with_format(
             device,
@@ -825,6 +829,13 @@ impl Chain {
         // The vertical blur's own target, so `quarter_a` still holds the quarter-res
         // scene when the resolve reads it as its feedback buffer.
         let quarter_c = Target::new(device, "hd bloom quarter c", quarter);
+        // The reduced glow's own pair: the gate's target and the vertical blur's.
+        let reduced = (glow == Glow::Reduced).then(|| {
+            [
+                Target::new(device, "hd bloom eighth a", eighth),
+                Target::new(device, "hd bloom eighth b", eighth),
+            ]
+        });
         let levels: Vec<(Target, (u32, u32))> = ladder::sizes((width, height))
             .into_iter()
             .map(|level| {
@@ -896,32 +907,41 @@ impl Chain {
             (previous, buffer) = (&target.view, &still);
         }
         let mean = previous;
+        // What the gate reads and writes, what the blurs ping-pong between, and what the
+        // resolve then reads as the bloom: the first is left holding the finished glow.
+        let (gate_source, gate_buffer, glow_target, glow_scratch, glow_level) = match &reduced {
+            Some([a, b]) => (&scene.view, &scene_read, a, b, eighth),
+            None => (&quarter_a.view, &still, &quarter_b, &quarter_c, quarter),
+        };
         let inputs = LaneInputs {
             scene: scene_sampled,
             quarter_a: quarter_a.view.clone(),
-            quarter_b: quarter_b.view.clone(),
+            gate_source: gate_source.clone(),
+            gate_buffer: gate_buffer.clone(),
+            glow: glow_target.view.clone(),
+            glow_level,
             mean: mean.clone(),
             still: still.clone(),
             scene_read: scene_read.clone(),
             extent: (width, height),
-            quarter,
         };
         let window = Lane::new(device, layout, sampler, &inputs, kept);
         let blur_vertical = pass(
             "hd bloom blur-v",
-            &quarter_b.view,
+            &glow_target.view,
             &vertical,
-            &quarter_c.view,
-            quarter,
+            &glow_scratch.view,
+            glow_level,
         );
         let blur_horizontal = pass(
             "hd bloom blur-h",
-            &quarter_c.view,
+            &glow_scratch.view,
             &horizontal,
-            &quarter_b.view,
-            quarter,
+            &glow_target.view,
+            glow_level,
         );
         let mut scratch = vec![half_target, quarter_a, quarter_b, quarter_c];
+        scratch.extend(reduced.into_iter().flatten());
         scratch.extend(levels.into_iter().map(|(target, _)| target));
         Sized {
             scene,
@@ -1091,13 +1111,10 @@ impl Chain {
             None => (None, None),
         };
 
-        // `pipeline` is an `Option` for one caller: the suppressed glow below
-        // needs the resolve's bloom input *cleared*, which is this same pass
-        // with its draw left off rather than a second copy of the descriptor.
         let pass =
             |encoder: &mut wgpu::CommandEncoder,
              label: &'static str,
-             pipeline: Option<&wgpu::RenderPipeline>,
+             pipeline: &wgpu::RenderPipeline,
              stage: &Pass,
              target: Option<&wgpu::TextureView>,
              load: wgpu::LoadOp<wgpu::Color>,
@@ -1126,18 +1143,15 @@ impl Chain {
                     multiview_mask: None,
                 });
                 oag_gpu::perfprobe::marks::mark(&mut pass, label);
-                if let Some(pipeline) = pipeline {
-                    pass.set_pipeline(pipeline);
-                    pass.set_viewport(origin.0, origin.1, rect.0 as f32, rect.1 as f32, 0.0, 1.0);
-                    pass.set_bind_group(0, &stage.group, &[]);
-                    pass.draw(0..3, 0..1);
-                }
+                pass.set_pipeline(pipeline);
+                pass.set_viewport(origin.0, origin.1, rect.0 as f32, rect.1 as f32, 0.0, 1.0);
+                pass.set_bind_group(0, &stage.group, &[]);
+                pass.draw(0..3, 0..1);
                 oag_gpu::perfprobe::marks::close(&mut pass);
             };
         let clear = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
-        // `self.sized.downsamples` always has two entries - see its own
-        // construction - so the opening write always lands on a real pass and
-        // `opening` never survives these loops unconsumed.
+        // The ladder always has levels, so the opening write lands on a real pass whether
+        // or not the copies run, and `opening` never survives this loop unconsumed.
         let copies = self
             .sized
             .downsamples
@@ -1152,11 +1166,16 @@ impl Chain {
             };
             ("hd bloom ladder", pipeline, stage)
         });
+        let ring_draws = placement.zoom
+            && self.zoom.is_some()
+            && self.zoom_frame.get().is_some_and(|frame| frame.active());
+        let copying = glow::needs_quarter(self.glow, self.params.feedback, ring_draws);
+        let copies = copies.filter(|_| copying);
         for (label, pipeline, stage) in copies.chain(levels) {
             pass(
                 encoder,
                 label,
-                Some(pipeline),
+                pipeline,
                 stage,
                 None,
                 clear,
@@ -1165,7 +1184,11 @@ impl Chain {
             );
         }
         if placement.zoom {
-            self.zoom_history(queue, encoder, viewport);
+            if glow::steps_history(self.glow, ring_draws) {
+                self.zoom_history(queue, encoder, viewport);
+            } else if let Some(zoom) = &self.zoom {
+                zoom.forget();
+            }
         }
         let current = lane.current.get();
         let jumped = lane.fresh.replace(false);
@@ -1178,61 +1201,50 @@ impl Chain {
         pass(
             encoder,
             "hd bloom adapt",
-            Some(adapt_pipeline),
+            adapt_pipeline,
             &lane.adapt[current],
             None,
             clear,
             (0.0, 0.0),
             None,
         );
-        match self.glow {
-            Glow::Drawn => {
-                pass(
-                    encoder,
-                    "hd bloom gate",
-                    Some(&self.gate),
-                    &lane.gate[current],
-                    None,
-                    clear,
-                    (0.0, 0.0),
-                    None,
-                );
-                pass(
-                    encoder,
-                    "hd bloom blur-v",
-                    Some(&self.blur),
-                    &self.sized.blur_vertical,
-                    None,
-                    clear,
-                    (0.0, 0.0),
-                    None,
-                );
-                pass(
-                    encoder,
-                    "hd bloom blur-h",
-                    Some(&self.blur),
-                    &self.sized.blur_horizontal,
-                    None,
-                    clear,
-                    (0.0, 0.0),
-                    None,
-                );
-            }
-            // The resolve reads `blur_horizontal`'s target as its bloom
-            // input, so clearing it is what makes the summand zero. A pass
-            // that loads-clear and draws nothing, rather than a skipped one:
-            // the texture holds the previous frame's glow otherwise, and the
-            // first frame after a resize holds whatever the allocation did.
-            Glow::Suppressed => pass(
+        let gate = match self.glow {
+            Glow::Drawn => Some(&self.gate),
+            Glow::Reduced => Some(&self.gate_reduced),
+            // No pass at all: the resolve's bloom input is a target nothing writes.
+            Glow::Suppressed => None,
+        };
+        if let Some(gate) = gate {
+            pass(
                 encoder,
-                "hd bloom suppressed",
+                "hd bloom gate",
+                gate,
+                &lane.gate[current],
                 None,
+                clear,
+                (0.0, 0.0),
+                None,
+            );
+            pass(
+                encoder,
+                "hd bloom blur-v",
+                &self.blur,
+                &self.sized.blur_vertical,
+                None,
+                clear,
+                (0.0, 0.0),
+                None,
+            );
+            pass(
+                encoder,
+                "hd bloom blur-h",
+                &self.blur,
                 &self.sized.blur_horizontal,
                 None,
                 clear,
                 (0.0, 0.0),
                 None,
-            ),
+            );
         }
         if placement.zoom {
             self.zoom_ring(queue, encoder, viewport);
@@ -1244,7 +1256,7 @@ impl Chain {
         pass(
             encoder,
             "hd encode",
-            Some(&self.encode),
+            &self.encode,
             &lane.encode[current],
             Some(view),
             placement.load,
@@ -1335,10 +1347,13 @@ fn level_viewport(level: (u32, u32), viewport: (u32, u32), scene: (u32, u32)) ->
     )
 }
 
+mod glow;
 mod ladder;
 mod lanes;
 mod zoom;
 
+#[cfg(test)]
+mod glow_tests;
 #[cfg(test)]
 mod half_texel_tests;
 #[cfg(test)]

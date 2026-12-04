@@ -130,6 +130,9 @@ pub struct Options {
     /// sea target gets, read when the circuit loads. See
     /// [`oag_display::display::ReflectionResolution`].
     pub reflection_resolution: oag_display::display::ReflectionResolution,
+    /// The player's `graphics.bloom`: the glow the race draws, applied to the scene as it is
+    /// built. See [`oag_display::display::BloomLevel`].
+    pub bloom: oag_display::display::BloomLevel,
     /// Whether the frame loop times the glass and sea target's pass, which is what steps
     /// `auto` (`oag_present::drs::reflection`), or `None` where the race loads before the device
     /// exists (the `--race` routes); read only for the loader report's line.

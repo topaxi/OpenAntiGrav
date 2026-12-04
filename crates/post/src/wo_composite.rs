@@ -47,6 +47,7 @@ pub mod law;
 
 pub use law::{Exposure, Params, RESET_EXPOSURE};
 
+use crate::Glow;
 use anyhow::Result;
 
 use oag_gpu::formats::SCENE_FORMAT;
@@ -238,6 +239,8 @@ pub struct Chain {
     seats: SeatLanes<Seat>,
     state_rw: wgpu::BindGroupLayout,
     state_ro: wgpu::BindGroupLayout,
+    /// Whether the two blurs run ([`Chain::set_glow`]).
+    glow: Glow,
     sized: Sized,
     written: std::cell::Cell<Option<Placement>>,
 }
@@ -407,6 +410,7 @@ impl Chain {
             seats: SeatLanes::default(),
             state_rw,
             state_ro,
+            glow: Glow::Drawn,
             sized,
             written: std::cell::Cell::new(None),
         })
@@ -503,6 +507,22 @@ impl Chain {
         self.written.set(None);
     }
 
+    /// Draws the glow as `glow` from the next run on. This chain has no reduced form, so
+    /// [`Glow::Reduced`] draws as [`Glow::Drawn`]. `Suppressed` skips the two blurs and leaves
+    /// the composite's bloom a target nothing has written; the gate still runs, because the
+    /// exposure reads it.
+    pub fn set_glow(&mut self, device: &wgpu::Device, glow: Glow) {
+        let glow = match glow {
+            Glow::Suppressed => Glow::Suppressed,
+            Glow::Drawn | Glow::Reduced => Glow::Drawn,
+        };
+        if self.glow != glow {
+            self.glow = glow;
+            // Fresh targets, so the composite never reads a glow an earlier frame left.
+            self.resize(device, self.sized.size);
+        }
+    }
+
     /// Gates, blurs and composites the frame into `view` at `origin`, over
     /// `viewport` - the rectangle the race pass drew - and steps the exposure.
     pub fn run(
@@ -573,24 +593,26 @@ impl Chain {
             seat.primed.set(true);
         }
         gate(encoder);
-        draw(
-            encoder,
-            "wo composite blur",
-            &self.blur_first,
-            &[&self.sized.gated_group],
-            &self.sized.quarter[1].view,
-            (0.0, 0.0),
-            quarter,
-        );
-        draw(
-            encoder,
-            "wo composite blur",
-            &self.blur_second,
-            &[&self.sized.blurred_group],
-            &self.sized.quarter[2].view,
-            (0.0, 0.0),
-            quarter,
-        );
+        if self.glow == Glow::Drawn {
+            draw(
+                encoder,
+                "wo composite blur",
+                &self.blur_first,
+                &[&self.sized.gated_group],
+                &self.sized.quarter[1].view,
+                (0.0, 0.0),
+                quarter,
+            );
+            draw(
+                encoder,
+                "wo composite blur",
+                &self.blur_second,
+                &[&self.sized.blurred_group],
+                &self.sized.quarter[2].view,
+                (0.0, 0.0),
+                quarter,
+            );
+        }
         draw_mesh(
             encoder,
             "wo composite",

@@ -237,7 +237,7 @@ impl FuryBackdrop {
         (bloom, model_bloom): (hd_bloom::Params, Option<hd_bloom::Params>),
     ) -> Result<Self> {
         let chain =
-            hd_bloom::Chain::new(device, STORED_FORMAT, (1, 1), bloom, hd_bloom::Glow::Drawn)?;
+            hd_bloom::Chain::new(device, STORED_FORMAT, (1, 1), bloom, oag_post::Glow::Drawn)?;
         let clouds = clouds
             .iter()
             .map(|cloud| {

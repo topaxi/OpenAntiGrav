@@ -737,6 +737,12 @@ impl Zoom {
         })
     }
 
+    /// Drops what the history holds, so the next draw is a first one (the plain scene
+    /// copy): for a chain that stopped stepping it while no pulse drew.
+    pub fn forget(&self) {
+        self.last_tick.set(None);
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn history_pass(
         &self,

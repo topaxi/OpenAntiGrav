@@ -35,6 +35,7 @@ impl Default for Options {
             scene_precision: oag_display::display::ScenePrecision::default(),
             circuit_lighting: oag_display::display::CircuitLighting::default(),
             reflection_resolution: oag_display::display::ReflectionResolution::default(),
+            bloom: oag_display::display::BloomLevel::default(),
             reflection_timed: None,
             team: None,
             hull_variant: None,

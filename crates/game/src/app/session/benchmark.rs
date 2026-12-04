@@ -718,6 +718,7 @@ impl Session {
                     profile.reflection_resolution.to_string()
                 },
             ),
+            ("bloom".to_string(), profile.bloom.to_string()),
             (
                 "anisotropy".to_string(),
                 format!("{:?}", self.settings.graphics.anisotropy),

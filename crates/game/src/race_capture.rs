@@ -128,10 +128,9 @@ pub struct CaptureOptions {
     /// `--connect`: the race is a server's, stepped through
     /// [`crate::net_play::NetPlay`] on the wall clock. See [`crate::net_play`].
     pub net: Option<std::rc::Rc<crate::net_play::NetPlay>>,
-    /// Draw the network block of the `Dev` performance overlay into a `--connect`
-    /// capture, and the simulation mods block into a modded one (`--overlay`, or
-    /// `[graphics] perf_overlay = "dev"`). A capture has no frame loop, so no other
-    /// part of that overlay exists here.
+    /// Draw the network block of the `Dev` performance overlay into a `--connect` capture, and the
+    /// simulation mods block into a modded one (`--overlay`, or `[graphics] perf_overlay = "dev"`).
+    /// A capture has no frame loop, so no other part of that overlay exists here.
     pub net_overlay: bool,
     /// `--no-weapon-lights`.
     pub no_weapon_lights: bool,
@@ -151,10 +150,9 @@ pub struct CaptureOptions {
     /// Buttons pressed and released on alternating ticks, for gestures that read
     /// an edge rather than a level.
     ///
-    /// The same convention the front-end capture uses, so `--press` means one
-    /// thing across the whole tool. A tap every other tick is well inside the
-    /// veteran sideshift's `0.25 s` window, which makes `--press l` a double-tap
-    /// generator.
+    /// The same convention the front-end capture uses, so `--press` means one thing across the
+    /// whole tool. A tap every other tick is well inside the veteran sideshift's `0.25 s` window,
+    /// which makes `--press l` a double-tap generator.
     pub pressed: u32,
     /// Image size.
     pub size: (u32, u32),
@@ -163,13 +161,11 @@ pub struct CaptureOptions {
     /// Keep the player's pickup slot topped up with this weapon.
     ///
     /// **A debug affordance for captures, and the reason it exists is worth
-    /// keeping.** A weapon is only visible once something fires it, and a
-    /// capture holds the throttle without steering, so it never crosses a
-    /// `Weapon Pad` and never receives a pickup. Every visual change to a
-    /// projectile was therefore unverifiable from a screenshot - two rocket
-    /// changes shipped blind before this existed, and one was wrong: three
-    /// pieces of track scenery were read as a fanned volley. See
-    /// [`Race::rocket_model_matrices`].
+    /// keeping.** A weapon is only visible once something fires it, and a capture holds the
+    /// throttle without steering, so it never crosses a `Weapon Pad` and never receives a pickup.
+    /// Every visual change to a projectile was therefore unverifiable from a screenshot - two
+    /// rocket changes shipped blind before this existed, and one was wrong: three pieces of track
+    /// scenery were read as a fanned volley. See [`Race::rocket_model_matrices`].
     ///
     /// Written **outside** [`Race::tick`], only when the slot is already empty,
     /// so firing still spends it and nothing here reaches a determinism hash.
@@ -342,6 +338,8 @@ pub struct CaptureOptions {
     /// The blur's gather resolution - `--motion-blur-resolution`, or the
     /// profile's. See `Scene::set_blur_resolution`.
     pub motion_blur_resolution: oag_display::display::BlurResolution,
+    /// The glow to draw (`graphics.bloom`). See `Scene::set_bloom`.
+    pub bloom: oag_display::display::BloomLevel,
     /// `--touch-overlay`: the on-screen racing controls, drawn in this pose.
     pub touch_demo: Option<crate::touch_controls::Demo>,
     /// `[graphics] hud_scale`, which only a raster HUD obeys.
@@ -771,6 +769,7 @@ pub fn capture(
         title.looks.every_texture_lod_levels(),
     )?;
     scene.set_blur_resolution(options.motion_blur_resolution);
+    scene.set_bloom(&device, options.bloom);
     scene.attach_ripples(ripples);
     let fx = race.scenery_fx();
     scene.attach_mist(&device, &queue, format, fx.weather().mist_texture());
