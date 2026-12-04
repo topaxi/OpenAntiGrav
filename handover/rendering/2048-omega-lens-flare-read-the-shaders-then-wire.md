@@ -2,7 +2,7 @@
 status: measure
 titles: [2048, omega]
 updated: 2026-12-04
-summary: "2048/Omega sun flare wired; Omega's occlusion scale unsettled (Empire Climb -60 grey left at r<50), flicker and 2048 squaring open"
+summary: "2048/Omega sun flare wired; Omega's occlusion scale (-60 grey at r<50), flicker and 2048's leftover haze deficit open"
 size: M (40)
 difficulty: medium (60)
 ---
@@ -24,8 +24,9 @@ difficulty: medium (60)
 - **Our probe is the frame's own depth**, not the original's depth-only pass toward the sun, so off-screen means
   covered. That is why subway cannot tell covered from off-screen.
 - **`Lens Flare Flicker`** is not wired: Modesto Heights (1), Amphiseum (0.04), `environments2048/bridge` (0.04).
-- **2048's texel squaring** (confidence 50): with it off, 2048's Empire Climb goes from -42 / -23 / -38 to
-  -2 / +5 / -25 grey (0-50 / 50-100 / 100-200 px).
+- **2048's Empire Climb deficit after the squaring was confirmed** (confidence 84, no code change): -42 at 0-50 px is
+  mostly the pair's 18 px misalignment; shifted onto the original it reads -15 / -21 / -29 grey. Cause unread; the
+  original's frame is hazier round the sun. See the 2048 page, "What is left of the Empire Climb gap".
 - **2048's query primitive** shape and the GXM depth-function enum values, both unread.
 
 ## Next Steps
@@ -34,9 +35,8 @@ difficulty: medium (60)
    the Empire Climb pose, or run `wipeout_pc` there and read it. About 2.0 means stale (then find why subway shows
    nothing); about 1.0 means empty (then find Empire Climb's missing factor, starting with the original's bloom on
    the flare). Re-measure with `scripts/compare-decompose.py --rings 931,168`.
-2. **2048's squaring (about an hour).** Check `vita-usse.py`'s `nmad` decode against a program with a known result. If
-   the squaring is a misread, decode the flare textures through the plain path on 2048 and re-measure
-   (`--rings 466,57`).
+2. **2048's haze round the sun (about two hours).** Retake the `2048-vita/empire-climb` pair with the heading
+   matched, then compare the original's bloom over the flare with ours (draw order and what bloom reads).
 3. **Flicker (about an hour of RE, an hour of wire).** Dump `DAT_02051e7c` and `0x01804e98`, read the
    `DAT_01f998e8` flag, then wire the jitter on the ring size render-side (never through the simulation's `Rng`).
 4. **A sun-view depth pass (half a day, its own lane).** Render scene depth in the 0.75 degree cone toward the sun, as
