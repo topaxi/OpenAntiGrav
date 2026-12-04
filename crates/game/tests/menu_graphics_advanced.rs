@@ -68,6 +68,7 @@ fn advanced(
     }
     rows.extend([
         "graphics.water",
+        "graphics.bloom",
         "graphics.model_detail",
         "graphics.texture_detail",
         // Kept while no device has said whether it takes ASTC (`oag_game::texture_cache`).
@@ -307,5 +308,35 @@ fn the_reflection_resolution_row_is_on_the_titles_with_a_glass_target() {
             "{}",
             title.name
         );
+    }
+}
+
+/// BLOOM is on every title (every one runs a glow of its own), and offers `reduced` only where
+/// the chain has a form at half size: HD and Omega.
+#[test]
+fn the_bloom_row_offers_reduced_only_where_the_chain_has_a_reduced_form() {
+    for (title, values) in [
+        (oag_pulse::TITLE, &["original", "off"][..]),
+        (oag_pure::TITLE, &["original", "off"]),
+        (oag_2048::TITLE, &["original", "off"]),
+        (oag_hd::TITLE, &["original", "reduced", "off"]),
+        (oag_omega::TITLE, &["original", "reduced", "off"]),
+    ] {
+        let mut definition = built_in();
+        definition.drop_unavailable_reduced_bloom(title);
+        let offered: Vec<&str> = definition
+            .pages
+            .iter()
+            .flat_map(|page| &page.entries)
+            .find_map(|entry| match entry {
+                Entry::Choice {
+                    setting, values, ..
+                } if setting == "graphics.bloom" => {
+                    Some(values.iter().map(|v| v.value.as_str()).collect())
+                }
+                _ => None,
+            })
+            .expect("the BLOOM row");
+        assert_eq!(offered, values, "{}", title.name);
     }
 }

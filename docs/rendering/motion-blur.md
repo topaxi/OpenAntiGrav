@@ -681,8 +681,9 @@ warning against the upscaler is exact precedent.
 
 **Does bloom render correctly today?** This design inherits bloom's placement
 and its colour-space handling, and "bloom works, copy it" is weaker evidence
-than it sounds: `[graphics] bloom` defaults off and has no menu row, so it is
-not exercised by anyone playing normally. Its pipelines are built with the sRGB
+than it sounds: the flat `[graphics] bloom` key of that time defaulted off and had no
+menu row, so it was not exercised by anyone playing normally (today's row is the per-title
+`graphics.bloom`, [bloom-setting.md](bloom-setting.md)). Its pipelines are built with the sRGB
 suffix removed while the view it writes is the framebuffer's sRGB view. Set it
 on, take one screenshot, confirm it before the blit-back inherits the same
 arrangement.

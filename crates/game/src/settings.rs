@@ -1441,6 +1441,8 @@ pub fn save(settings: &Settings) -> Result<()> {
 mod tests;
 
 #[cfg(test)]
+mod bloom_tests;
+#[cfg(test)]
 mod reflection_resolution_tests;
 #[cfg(test)]
 mod shadow_resolution_tests;

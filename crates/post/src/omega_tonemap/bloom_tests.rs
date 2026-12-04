@@ -297,3 +297,85 @@ fn a_split_view_blooms_alone() {
     );
     assert!(read(half / 2) > 0, "the bright view draws");
 }
+
+/// The red of the middle row of a 640 x 360 frame, bright left of the middle and black right
+/// of it, drawn by `chain`, at [`PAST`] columns past the seam.
+fn bleed_row(device: &wgpu::Device, queue: &wgpu::Queue, chain: &Chain) -> [i32; 6] {
+    const PAST: [u32; 6] = [2, 10, 30, 60, 130, 200];
+    let size = (640, 360);
+    let out = output(device, size);
+    let view = out.create_view(&Default::default());
+    paint(queue, chain, size.0 / 2, 1.5, 0.0);
+    let readback = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("omega glow row"),
+        size: u64::from(size.0 * 4),
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut encoder = device.create_command_encoder(&Default::default());
+    chain.run(device, queue, &mut encoder, &view, (0.0, 0.0), size, None);
+    encoder.copy_texture_to_buffer(
+        wgpu::TexelCopyTextureInfo {
+            origin: wgpu::Origin3d {
+                x: 0,
+                y: size.1 / 2,
+                z: 0,
+            },
+            ..out.as_image_copy()
+        },
+        wgpu::TexelCopyBufferInfo {
+            buffer: &readback,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(size.0 * 4),
+                rows_per_image: None,
+            },
+        },
+        wgpu::Extent3d {
+            width: size.0,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+    );
+    queue.submit([encoder.finish()]);
+    readback
+        .slice(..)
+        .map_async(wgpu::MapMode::Read, |r| r.expect("the readback maps"));
+    device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("the GPU");
+    let data = readback.slice(..).get_mapped_range().expect("mapped");
+    PAST.map(|past| i32::from(data[((size.0 / 2 + past) * 4) as usize]))
+}
+
+/// `Suppressed` draws the edge as a chain with no `Bloom` block does; `Reduced` bleeds past it
+/// as far, somewhat stronger close to the edge (the coarser levels blur once more on the way
+/// up: `docs/rendering/bloom-setting.md`); and back to `Drawn` is what it drew first.
+#[test]
+fn the_glow_setting_narrows_removes_and_restores_the_bleed() {
+    let Some((device, queue)) = device() else {
+        return;
+    };
+    let mut chain = chain(&device, (640, 360), Some(GENEROUS));
+    let drawn = bleed_row(&device, &queue, &chain);
+    assert!(
+        drawn[0] > 30 && drawn[0] > drawn[5],
+        "the edge glows: {drawn:?}"
+    );
+    chain.set_glow(&device, Glow::Suppressed);
+    assert_eq!(
+        bleed_row(&device, &queue, &chain),
+        [0; 6],
+        "no glow, none left over"
+    );
+    chain.set_glow(&device, Glow::Reduced);
+    let reduced = bleed_row(&device, &queue, &chain);
+    chain.set_glow(&device, Glow::Drawn);
+    assert_eq!(bleed_row(&device, &queue, &chain), drawn);
+    for (got, want) in reduced.iter().zip(drawn) {
+        assert!(
+            *got >= want - 12 && *got <= want + 60,
+            "{reduced:?} against {drawn:?}"
+        );
+    }
+}
