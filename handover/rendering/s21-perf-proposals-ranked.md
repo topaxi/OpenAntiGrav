@@ -111,6 +111,11 @@ glass target when no glass shows, a third swapchain image, a portrait or pre-rot
   it may apply under `reduced` and `off`, where the picture is already not the original's, is the
   maintainer's call. Measure with the doc's "Reproducing" command, `--bloom off`, against the
   branch's APK.
+- **What BLOOM buys under the phone's own dynamic resolution is not sized**
+  (`docs/rendering/bloom-setting.md`, "With dynamic resolution running": one run of each value, the
+  saving read as pixels). Run the doc's "Reproducing" command without `--render-scale`, so the
+  profile's target (60 fps, floor 25) governs, `original`, `off`, `off`, `original`, cooling
+  between, and compare the median `render=` size as well as `frame_ms`.
 
 ## Next Steps
 
