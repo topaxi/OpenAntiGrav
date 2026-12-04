@@ -154,7 +154,7 @@ impl Definition {
     }
 
     /// Narrows the BLOOM row to `original` and `off` on a title whose bloom has no form at
-    /// half size (`oag_title::Looks::reduced_bloom`): Pulse, Pure and 2048. Same
+    /// half size (`oag_title::Looks::reduced_bloom`): Pulse, Pure, 2048 and Omega. Same
     /// once-before-read timing as [`Self::drop_unavailable_boost_zoom`].
     pub fn drop_unavailable_reduced_bloom(&mut self, title: &oag_title::Title) {
         if title.looks.reduced_bloom {

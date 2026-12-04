@@ -22,6 +22,7 @@ mod autopilot;
 mod between_ticks;
 mod bindless;
 mod blast_push;
+mod bloom_switch;
 mod camera;
 mod campaign_event;
 mod cannon_draw;

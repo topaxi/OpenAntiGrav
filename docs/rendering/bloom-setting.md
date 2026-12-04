@@ -5,7 +5,7 @@ GRAPHICS > ADVANCED > BLOOM (`graphics.bloom`, per title, `--bloom` on the comma
 bloom option, so `original` is the only faithful value, and the others are a player's choice
 about their hardware. It is read live: the race on screen draws the new value from its next
 frame. A saved value with no form on a title draws the original's and says so in the load
-report. Front-end screens (HD's Fury backdrop) always draw the original's.
+report. A photo draws the original's whatever the row says. Front-end screens (HD's Fury backdrop) always draw the original's.
 
 **No value touches an exposure.** A chain that also meters the scene does so in all three; only
 the passes that make the glow change (`oag_post::Glow`).
@@ -15,7 +15,7 @@ the passes that make the glow change (`oag_post::Glow`).
 | Title | Chain | `reduced` | `off` |
 | --- | --- | --- | --- |
 | Wipeout HD / Fury | `post::hd_bloom` | gate and blurs at an eighth of the frame, straight from the scene | no copies, gate or blurs |
-| Omega Collection | `post::omega_tonemap::bloom` | all four levels at half size, tap spacing halved in texels | no bright pass or levels; the composite reads zero |
+| Omega Collection | `post::omega_tonemap::bloom` | not offered | no bright pass or levels; the composite reads zero |
 | Wipeout 2048 | `post::wo_composite` | not offered | no blurs; the gate still runs, the exposure reads it |
 | Pulse PSP, Pure | `post::bloom` | not offered | nothing prepared, composited or stamped (the HUD's boost glow too) |
 | Pulse PS2 | `post::ps2_bloom` | not offered | nothing prepared or composited |
@@ -24,6 +24,11 @@ Why not on the others. Pulse, Pure and the PS2 run **fixed** buffers (240x136 an
 whose taps are literal texels of that size, already small; halving them changes what the blur
 is, and what is left to pay is the composite at full size. 2048's gate is also what the exposure
 reads, so only its two blurs could shrink, which saves pixels and no pass.
+
+Omega: a form was built and dropped. All four levels at half size, with the taps half a texel
+apart so the blur reaches as far, drew a stronger spill near a hard edge (red 139 against 98 ten
+pixels past a white half of a 640x360 frame, both reaching zero by the thirtieth), removed no
+pass, and had no cost figure. The cause of the excess was not established.
 
 `reduced` and the `off`-only choices are **chosen, not measured**: the originals have one size.
 

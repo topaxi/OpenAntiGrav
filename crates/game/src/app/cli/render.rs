@@ -196,7 +196,7 @@ pub(crate) struct RenderArgs {
     #[arg(long)]
     pub(crate) reflection_resolution: Option<oag_display::display::ReflectionResolution>,
 
-    /// The title's glow: original, reduced (HD and Omega only; elsewhere it draws as
+    /// The title's glow: original, reduced (HD only; elsewhere it draws as
     /// original) or off.
     ///
     /// Overrides `[render_profiles.<title>] bloom` for every title, for this run only. See
