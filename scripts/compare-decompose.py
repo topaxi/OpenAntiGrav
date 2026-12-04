@@ -50,8 +50,9 @@ def rerender_module():
 def render(module, pair_dir, work, tag, binary, env):
     dst = work / tag / pair_dir.name
     dst.mkdir(parents=True, exist_ok=True)
-    for name in ("pair.json", "theirs.png"):
-        shutil.copy(pair_dir / name, dst / name)
+    # The pose and field CSVs a posed pair's flags name are read from the copy's own directory.
+    for source in (pair_dir / "pair.json", pair_dir / "theirs.png", *pair_dir.glob("*.csv")):
+        shutil.copy(source, dst / source.name)
     saved = {k: os.environ.get(k) for k in env}
     os.environ.update(env)
     try:
