@@ -86,23 +86,32 @@ impl System {
         up: Vec3,
         cull: Cull<'_>,
     ) {
+        let mut remaining = self.live;
+        if remaining == 0 {
+            return;
+        }
         for particle in &self.particles {
             if !particle.alive() {
                 continue;
             }
+            remaining -= 1;
             let spec = &effect.emitters[usize::from(particle.spec)];
-            let Some(shader) = spec.shader else { continue };
-            let (age, half, alpha, colour) = self.look(spec, particle);
-            let Some((half, alpha)) = near::apply(effect, spec, particle, cull.near, half, alpha)
-            else {
-                continue;
-            };
-            let rgb = [colour[0], colour[1], colour[2]];
-            let corners = billboard(spec, particle, age, half, right, up, rgb, alpha);
-            let place = usize::from(shader);
-            match out.iter_mut().find(|(at, _)| *at == place) {
-                Some((_, list)) => list.extend_from_slice(&corners),
-                None => out.push((place, corners.to_vec())),
+            if let Some(shader) = spec.shader {
+                let (age, half, alpha, colour) = self.look(spec, particle);
+                if let Some((half, alpha)) =
+                    near::apply(effect, spec, particle, cull.near, half, alpha)
+                {
+                    let rgb = [colour[0], colour[1], colour[2]];
+                    let corners = billboard(spec, particle, age, half, right, up, rgb, alpha);
+                    let place = usize::from(shader);
+                    match out.iter_mut().find(|(at, _)| *at == place) {
+                        Some((_, list)) => list.extend_from_slice(&corners),
+                        None => out.push((place, corners.to_vec())),
+                    }
+                }
+            }
+            if remaining == 0 {
+                break;
             }
         }
     }
@@ -118,50 +127,53 @@ impl System {
         up: Vec3,
         cull: Cull<'_>,
     ) {
+        let mut remaining = self.live;
+        if remaining == 0 {
+            return;
+        }
         for particle in &self.particles {
             if !particle.alive() {
                 continue;
             }
+            remaining -= 1;
             let spec = &effect.emitters[usize::from(particle.spec)];
-            if spec.shader.is_some() {
-                continue;
+            if spec.shader.is_none()
+                && spec.under_alpha == underlay
+                && !matches!(spec.blend, Blend::Distort)
+            {
+                let (age, half, alpha, colour) = self.look(spec, particle);
+                if let Some(alpha) = guard::depth_law(effect, spec, particle, cull.near, alpha) {
+                    let out: &mut Vec<GpuVertex> = match spec.blend {
+                        Blend::Additive => additive,
+                        Blend::AlphaOver => alpha_over,
+                        Blend::Distort => unreachable!(),
+                    };
+                    let start = out.len();
+                    let gain = spec.streak.colour_gain(spec.colour_scale);
+                    let rgb = [colour[0] * gain, colour[1] * gain, colour[2] * gain];
+                    if let Render::Streak { .. } = spec.render {
+                        streak::extend(
+                            out,
+                            spec,
+                            particle,
+                            half,
+                            [rgb[0], rgb[1], rgb[2], alpha],
+                            (right, up),
+                            cull.guard,
+                        );
+                        guard::drop_triangles(effect, spec, cull.near, (right, up), out, start);
+                    } else if let Some((half, alpha)) =
+                        near::apply(effect, spec, particle, cull.near, half, alpha)
+                    {
+                        let corners = billboard(spec, particle, age, half, right, up, rgb, alpha);
+                        out.extend_from_slice(&corners);
+                        guard::drop_triangles(effect, spec, cull.near, (right, up), out, start);
+                    }
+                }
             }
-            let look = self.look(spec, particle);
-            let (age, half, alpha, colour) = look;
-            if spec.under_alpha != underlay {
-                continue;
+            if remaining == 0 {
+                break;
             }
-            let Some(alpha) = guard::depth_law(effect, spec, particle, cull.near, alpha) else {
-                continue;
-            };
-            let out: &mut Vec<GpuVertex> = match spec.blend {
-                Blend::Additive => additive,
-                Blend::AlphaOver => alpha_over,
-                Blend::Distort => continue,
-            };
-            let start = out.len();
-            let gain = spec.streak.colour_gain(spec.colour_scale);
-            let rgb = [colour[0] * gain, colour[1] * gain, colour[2] * gain];
-            if let Render::Streak { .. } = spec.render {
-                streak::extend(
-                    out,
-                    spec,
-                    particle,
-                    half,
-                    [rgb[0], rgb[1], rgb[2], alpha],
-                    (right, up),
-                    cull.guard,
-                );
-            } else {
-                let Some((half, alpha)) =
-                    near::apply(effect, spec, particle, cull.near, half, alpha)
-                else {
-                    continue;
-                };
-                let corners = billboard(spec, particle, age, half, right, up, rgb, alpha);
-                out.extend_from_slice(&corners);
-            }
-            guard::drop_triangles(effect, spec, cull.near, (right, up), out, start);
         }
     }
 }
