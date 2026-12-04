@@ -89,6 +89,16 @@ How to read it:
 - The `original` runs differ by 1.7 ms between themselves at the same settings. `reduced` and
   `off` repeat within 0.04 ms, and both are below the lower `original` run.
 
+### With dynamic resolution running
+
+One run of each value at `--render-scale 50` on the same build, which does **not** pin the
+picture: the phone's profile targets 60 fps with a floor of 25, so the render size moved from
+477x270 up to 810x459 within each run, and the frame time stayed at the target's level (20.2,
+20.6 and 20.3 ms median for `original`, `reduced`, `off`). The chain read 3.29, 2.88 and
+2.17 ms, and the median render size was 619x351, 619x351 and 667x378. So with dynamic
+resolution on, what `off` saves comes back as pixels rather than frame time; one run each is
+not enough to size that.
+
 ## Reproducing
 
 An APK built with `OAG_APK_DEV_CLI=1 just deploy android` (`--seed` needs it), then one race per
