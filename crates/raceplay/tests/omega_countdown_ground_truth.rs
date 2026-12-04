@@ -230,7 +230,7 @@ const POSTED: [oag_gameplay::cue::Cue; 26] = {
 /// container on a group whose value is unread, media the ATRAC9 decoder rejects (`QUAKELAUNCH`
 /// and the hits behind `GAME_VR`), or no sound in the shipped banks (`NGP_LEACH`, whose player
 /// event does load).
-const WIRED: [oag_gameplay::cue::Cue; 20] = {
+const WIRED: [oag_gameplay::cue::Cue; 22] = {
     use oag_gameplay::cue::Cue;
     [
         Cue::Message,
@@ -247,6 +247,8 @@ const WIRED: [oag_gameplay::cue::Cue; 20] = {
         Cue::RocketHitShip,
         Cue::Missile,
         Cue::MissileHitWall,
+        Cue::Cannon,
+        Cue::CannonHitWall,
         Cue::CannonHitShip,
         Cue::QuakeLaunch,
         Cue::QuakeHit,
@@ -255,6 +257,12 @@ const WIRED: [oag_gameplay::cue::Cue; 20] = {
         Cue::Repulsor,
     ]
 };
+
+/// The wired cues whose player event is authored and starts no sound this loader reads.
+const PLAYER_SILENT: [oag_gameplay::cue::Cue; 2] = [
+    oag_gameplay::cue::Cue::LeachEnergy,
+    oag_gameplay::cue::Cue::Cannon,
+];
 
 /// The cues that play only because a switch container on `GAME_VR` plays its `No` case, the
 /// state Omega sets on a flat screen (`docs/ghidra/functions/ps4-omega-eu/wwise-cues.md`, "The
@@ -337,7 +345,7 @@ fn a_race_plays_its_posted_cues_from_their_wwise_events() {
     let silent: Vec<Cue> = WIRED
         .iter()
         .copied()
-        .filter(|&cue| !plays(cue, false) || (cue != Cue::LeachEnergy && !plays(cue, true)))
+        .filter(|&cue| !plays(cue, false) || (!PLAYER_SILENT.contains(&cue) && !plays(cue, true)))
         .collect();
     assert!(
         silent.is_empty(),
@@ -351,10 +359,12 @@ fn a_race_plays_its_posted_cues_from_their_wwise_events() {
     );
     // `NGP_LEACHENERGY_PC__Weapons_NGP` is authored and loads nothing: the player hears nothing,
     // not the non-player event in its place.
-    assert!(
-        !plays(Cue::LeachEnergy, true),
-        "the player's LeachEnergy is silent: {report:#?}"
-    );
+    for cue in PLAYER_SILENT {
+        assert!(
+            !plays(cue, true),
+            "the player's {cue:?} is silent: {report:#?}"
+        );
+    }
     assert!(
         report.iter().any(
             |l| l.starts_with("sfx: NGP_LEACHENERGY_PC__Weapons_NGP not loaded: ")
@@ -435,7 +445,7 @@ fn a_race_plays_its_posted_cues_from_their_wwise_events() {
     assert!(
         report
             .iter()
-            .any(|l| l.starts_with("sfx: 30 of 43 race cues play their Wwise event")),
+            .any(|l| l.starts_with("sfx: 32 of 43 race cues play their Wwise event")),
         "{report:#?}"
     );
     assert!(
@@ -483,4 +493,42 @@ fn line_is_for(l: &str, cue: oag_gameplay::cue::Cue) -> bool {
         }
         _ => false,
     }
+}
+
+/// `Game_MODE` picks the cannon's sounds: Detonator's case lists a child no other mode's does
+/// (`docs/ghidra/functions/ps4-omega-eu/wwise-cues.md`, "The `Game_MODE` state"), so a
+/// Detonator race loads a different cannon from a single race.
+#[test]
+#[ignore = "needs the decrypted Omega packages in data/extracted/ps4/"]
+fn the_cannon_plays_by_the_races_game_mode_state() {
+    use oag_gameplay::cue::Cue;
+    let Some(source) = oag_testdata::exact("data/extracted/ps4") else {
+        return;
+    };
+    let lengths = |mode| {
+        let loaded = oag_raceplay::load(&oag_raceplay::Options {
+            source: source.display().to_string(),
+            mode,
+            seed: Some(1),
+            ..oag_raceplay::Options::default()
+        })
+        .expect("an Omega race loads");
+        [Cue::Cannon, Cue::CannonHitWall].map(|cue| {
+            loaded
+                .view
+                .sounds
+                .voices_for(cue, false, &mut oag_core::Rng::new(1))
+                .unwrap_or_else(|| panic!("{mode:?}: {cue:?} does not load"))
+                .iter()
+                .map(|v| (v.sound.seconds() * 1000.0) as u32)
+                .collect::<Vec<_>>()
+        })
+    };
+    let race = lengths(oag_race::Mode::SingleRace);
+    let detonator = lengths(oag_race::Mode::Detonator);
+    let [cannon, wall] = race.clone();
+    let [other_cannon, other_wall] = detonator;
+    println!("single race {cannon:?} {wall:?}; detonator {other_cannon:?} {other_wall:?}");
+    assert_ne!(cannon, other_cannon, "Detonator's cannon is the race's");
+    assert_ne!(wall, other_wall, "Detonator's wall hit is the race's");
 }

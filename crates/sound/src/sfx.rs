@@ -83,6 +83,7 @@ mod banks;
 mod compose;
 mod cue;
 mod engine;
+mod gearbox;
 mod hd;
 mod layers;
 mod leach;
@@ -103,6 +104,11 @@ use banks::load_named_cue;
 pub use banks::{Banks, Loaded};
 pub use cue::CueTables;
 pub use engine::Engine;
+pub use gearbox::{
+    Action as GearboxAction, Band as GearboxBand, Craft as GearboxCraft, Inputs as GearboxInputs,
+    Machine as GearboxMachine, Place as GearboxPlace, Set as GearboxSet, Shot as GearboxShot,
+    ship_number as gearbox_ship_number,
+};
 pub use layers::{CueVoice, Where as VoicePlace, start as start_voices};
 use leach::LeachVoices;
 pub use menu::MenuSfx;
@@ -124,6 +130,8 @@ pub use xfade::{
 /// generator must not be advanced by anything audio does
 /// (`docs/architecture/determinism.md`).
 const SFX_SEED: u64 = 0x0aa9_5f10_0000_5f58;
+/// The seed of the gearboxes' own generator.
+const GEARBOX_SEED: u64 = SFX_SEED ^ 0x6ea5_b0c5;
 
 /// The race's held voices and the generator that chooses a cue's alternate.
 ///
@@ -139,6 +147,11 @@ pub(super) struct SfxVoices {
     /// on the first tick from [`Banks::xfade_team`]; empty on a title that plays
     /// `~ENGINE`. See [`xfade`].
     xfade: [Option<XfadeCraft>; oag_gameplay::MAX_SHIPS],
+    /// Each craft's 2048 gearbox, beside its crossfade. See [`gearbox`].
+    gearbox: [Option<GearboxCraft>; oag_gameplay::MAX_SHIPS],
+    /// The gearboxes' alternate draws, apart from [`Self::rng`] so that how many
+    /// pairs a box has started changes no other cue's pick.
+    gearbox_rng: Rng,
     /// Where the ear was last tick (`mgr+0x70`): the doppler term is held off
     /// when the listener jumped more than `oag_audio::LISTENER_JUMP`, a camera
     /// cut and not a velocity.
@@ -242,6 +255,8 @@ impl Audio {
             slot_teams,
             player_slot,
             throttle,
+            thrusts,
+            internal_view,
             projectiles,
             running,
             shielded,
@@ -278,6 +293,12 @@ impl Audio {
                         .and_then(|team| banks.xfade_team(team))
                         .map(|t| XfadeCraft::new(t).on_bus(banks.group_bus(7)))
                 }),
+                gearbox: std::array::from_fn(|slot| {
+                    slot_teams[slot]
+                        .and_then(gearbox_ship_number)
+                        .and_then(|n| GearboxCraft::new(banks.gearbox(), n))
+                }),
+                gearbox_rng: Rng::new(GEARBOX_SEED),
                 last_listener: None,
                 sight: oag_race::sight::State::Absent,
                 repeating: repeating::Held::default(),
@@ -696,6 +717,40 @@ impl Audio {
                 );
             }
 
+            // 2048's gearbox cues beside the crossfade, every craft off its own
+            // pedal ([`gearbox`]).
+            for (slot, craft_gearbox) in voices.gearbox.iter_mut().enumerate() {
+                let Some(gearbox) = craft_gearbox else {
+                    continue;
+                };
+                let Some(&(position, speed)) = craft.get(slot).and_then(Option::as_ref) else {
+                    gearbox.stop(mixer);
+                    continue;
+                };
+                let player = slot == player_slot;
+                gearbox.tick(
+                    mixer,
+                    &mut voices.gearbox_rng,
+                    GearboxInputs {
+                        speed_field: speed
+                            * oag_core::math::SPEED_TO_KMH
+                            * oag_core::math::SPEED_FIELD_GAIN,
+                        pedal: thrusts[slot],
+                        player,
+                        racing: running && !thrust_gated,
+                        internal: player && internal_view,
+                        accel_over: false,
+                        decel_over: false,
+                    },
+                    running,
+                    GearboxPlace {
+                        position: position.to_array(),
+                        bus: banks.group_bus(7).unwrap_or_else(|| Cue::Engine.bus()),
+                    },
+                    &listener,
+                );
+            }
+
             // After the engines, so a starved pool serves them first.
             voices.slot_held.shields(
                 shielded,
@@ -875,6 +930,9 @@ impl Audio {
                 }
                 for xfade in voices.xfade.iter_mut().flatten() {
                     xfade.stop(mixer);
+                }
+                for gearbox in voices.gearbox.iter_mut().flatten() {
+                    gearbox.stop(mixer);
                 }
                 for id in voices.shield.drain(..) {
                     mixer.stop(id);

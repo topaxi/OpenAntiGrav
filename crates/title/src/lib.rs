@@ -116,7 +116,7 @@ pub use race::{
     DetonatorCraft, DetonatorHullCharge, DetonatorLayouts, DetonatorObjects, DetonatorPads,
     DetonatorVoices, GuestRoster, LeachAttachEmitter, RaceDefaults, SequenceTick, SoundBanks,
     SpeedClasses, StartCue, TeamVariant, TeamVariants, TrackBanks, VariantJoin, VrBanks, WwiseBank,
-    WwiseCue, WwiseCues, WwiseState, WwiseTeamSwitch, ZoneAnnouncer, ZoneCircuit,
+    WwiseCue, WwiseCues, WwiseKeyedSwitch, WwiseState, ZoneAnnouncer, ZoneCircuit,
     ZoneClassAnnouncer, ZoneClassTone, ZoneCraft, ZoneFallback, ZoneFrame, ZonePalette,
     ZoneStageTextures, ZoneStages, ZoneTeamStep, ZoneTransition,
 };

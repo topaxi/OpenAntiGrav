@@ -298,6 +298,15 @@ fn frame_of<'a>(
             .ships
             .get(race.core.player_slot())
             .map_or(0.0, |ship| ship.physics.thrust),
+        thrusts: std::array::from_fn(|slot| {
+            race.core
+                .sim
+                .world
+                .ships
+                .get(slot)
+                .map_or(0.0, |ship| ship.physics.thrust)
+        }),
+        internal_view: race.camera_view() == oag_display::display::CameraView::Internal,
         // An owned snapshot - `Projectile` is `Copy` and the array is small.
         // Read after `Race::tick` has already run, so a bolt that ended this
         // tick is already back to `Projectile::default()` here.
