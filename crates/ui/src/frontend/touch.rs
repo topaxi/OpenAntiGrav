@@ -509,7 +509,7 @@ impl Frontend {
 
     /// Back to the first tile: a screen was left or entered. Which device is
     /// in use does not change with the screen.
-    fn reset_touch_cursor(&mut self) {
+    pub(super) fn reset_touch_cursor(&mut self) {
         self.touch.selected = 0;
     }
 

@@ -229,9 +229,10 @@ shape, not by screen, and would have mis-fired on `Team`'s own
   nothing plays rather than a guess.
 - **The `BootFlowCanvas`'s triangle-grid ground has no located asset**;
   the card and the title screen draw on plain white, labelled chosen.
-- **The `TouchHomeButton` and `TouchNews` widgets are not drawn** (no
-  authored size on either); the home button's two targets are on circle
-  and triangle instead, chosen.
+- **`TouchNews` is not drawn** (no authored size). `TouchHomeButton` is drawn
+  on the campaign map since 2026-12-05 (`Icon_Home_Header` on a `Blue2048`
+  square at 16,16, 44 wide, measured) and a tap fires `Home`; its two pad
+  targets stay on circle and triangle, chosen, and Escape/Back also go back.
 - **Font roles other than `Default` draw in the `Default` face**, scaled by
   their own `.fnt` line heights - right for 2048, whose `NEOSANS_BOLD` and
   `NEOSANS_BOLD_LARGE` are one typeface at two sizes. Only set on a title

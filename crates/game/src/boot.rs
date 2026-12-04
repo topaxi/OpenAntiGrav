@@ -700,6 +700,7 @@ pub fn load_shell(
     if front_end.touch.is_some() {
         block_textures.extend([
             oag_ui::frontend::HEX_SELECT,
+            oag_ui::frontend::HOME_ICON,
             oag_ui::frontend::EventIcon::Race.texture_name(),
             oag_ui::frontend::EventIcon::SpeedLap.texture_name(),
             oag_ui::frontend::EventIcon::Zone.texture_name(),

@@ -89,6 +89,13 @@ const ICON_SHARE: f32 = 0.6;
 /// when it decoded.
 pub const HEX_SELECT: &str = r"Data\FE\Images\hex_select.gtf";
 
+/// The home button's glyph, a 64x64 single-channel mask the shell tints white.
+pub const HOME_ICON: &str = r"Data\FE\NewImages\Icon_Home_Header.gtf";
+
+/// The home button's square, in viewport units: `(16, 16)` as the shell authors it, 44 wide
+/// as the original's frame measures.
+const HOME_RECT: [f32; 4] = [16.0, 16.0, 44.0, 44.0];
+
 /// Which of the disc's four campaign-event icons an event's kind draws,
 /// `Data\FE\NewImages\callout\*_mode.gtf`: a chequered flag, a stopwatch, a
 /// radar glyph and a crosshair. This crate's copy of
@@ -708,6 +715,19 @@ impl Frontend {
         if pointer.is_idle() {
             return true;
         }
+        if pointer.clicked
+            && let Some(at) = pointer.at
+            && contains(
+                HOME_RECT,
+                (
+                    at.0 * canvas_camera::VIEWPORT.0 / self.space.size.0,
+                    at.1 * canvas_camera::VIEWPORT.1 / self.space.size.1,
+                ),
+            )
+        {
+            self.press_home_button();
+            return true;
+        }
         let pointer = &self.campaign.pan(pointer, self.space.size);
         let Some(at) = pointer.at else {
             return true;
@@ -743,6 +763,47 @@ impl Frontend {
             }
         }
         true
+    }
+
+    /// The shell's `<TouchHomeButton>`: `Blue2048` square at `(16, 16)` with the disc's white
+    /// `Icon_Home_Header` house over it (measured off the original's map frame; the widget
+    /// authors no size, so the 44-unit square is the frame's).
+    fn draw_home_button(&self, out: &mut Vec<Draw>) {
+        let (width, height) = self.space.size;
+        let scale = (
+            width / canvas_camera::VIEWPORT.0,
+            height / canvas_camera::VIEWPORT.1,
+        );
+        let rect = [
+            HOME_RECT[0] * scale.0,
+            HOME_RECT[1] * scale.1,
+            HOME_RECT[2] * scale.0,
+            HOME_RECT[3] * scale.1,
+        ];
+        out.push(Draw::Fill {
+            rect,
+            color: self.global_colour("Blue2048"),
+        });
+        if let Some(icon) = self.placed(HOME_ICON) {
+            out.push(Self::sprite_at(rect, icon, [1.0, 1.0, 1.0, 1.0]));
+        }
+    }
+
+    /// A tap on the home square: `Home` on the 2048 front end, out of the map on a hosted one -
+    /// what the pad's help and back buttons do there.
+    fn press_home_button(&mut self) {
+        if let Some(host) = self.map_host.as_mut() {
+            host.left = true;
+            return;
+        }
+        self.notes.push(format!(
+            "{}: home button tapped, firing {}",
+            w2048::NEW_FE_SHELL,
+            w2048::HOME
+        ));
+        self.reset_touch_cursor();
+        self.on_screen_for = 0.0;
+        self.machine.fire(w2048::HOME);
     }
 
     /// Where `src` sits in the sheet, or `None` when it never decoded (or
@@ -1103,6 +1164,7 @@ impl Frontend {
                 }
             }
         }
+        self.draw_home_button(out);
         if self.campaign.events.is_empty() {
             out.push(Draw::Text {
                 x: width * 0.5,
