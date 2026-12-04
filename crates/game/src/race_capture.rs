@@ -772,20 +772,11 @@ pub fn capture(
     )?;
     scene.set_blur_resolution(options.motion_blur_resolution);
     scene.attach_ripples(ripples);
-    scene.attach_mist(
-        &device,
-        &queue,
-        format,
-        race.scenery_fx().weather().mist_texture(),
-    );
-    scene.attach_bloom_order(race.scenery_fx().bloom_under_hud());
-    scene.attach_lens_flare(
-        &device,
-        &queue,
-        format,
-        race.scenery_fx().lens_flare(),
-        race.scenery_fx().sun_flare(),
-    );
+    let fx = race.scenery_fx();
+    scene.attach_mist(&device, &queue, format, fx.weather().mist_texture());
+    scene.attach_bloom_order(fx.bloom_under_hud());
+    let (lens_flare, sun_flare) = (fx.lens_flare(), fx.sun_flare());
+    scene.attach_lens_flare(&device, &queue, format, lens_flare, sun_flare);
     scene.attach_mod_shaders(&device, &queue, race.mod_shaders());
     scene.prepare_ghost(
         &device,
