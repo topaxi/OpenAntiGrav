@@ -13,6 +13,8 @@ fn main() {
             "exhaust",
             "flash",
             "lens_flare",
+            "sun_flare",
+            "sun_occlusion",
             "mist",
             "mod_shader",
             "psys",

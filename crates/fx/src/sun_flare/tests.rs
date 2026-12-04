@@ -1,0 +1,146 @@
+use super::*;
+
+fn blank() -> Atlas {
+    Atlas {
+        width: 1,
+        height: 1,
+        levels: vec![vec![255; 4]],
+    }
+}
+
+fn setup(rays: Rays, scale: f32) -> Setup {
+    Setup {
+        direction: [0.0, 0.0, -1.0],
+        sun_colour: [2.0, 1.5, 1.0],
+        scale,
+        sun_scale: 0.0,
+        brightness: 1.0,
+        sun_brightness: 1.0,
+        rays,
+        occlusion: Occlusion::Query {
+            distance: 2000.0,
+            size: 120.0,
+        },
+        textures: [blank(), blank(), blank()],
+    }
+}
+
+const ASPECT: f32 = 16.0 / 9.0;
+
+fn centre(q: &Quad) -> [f32; 2] {
+    [
+        (q.corners[0][0] + q.corners[3][0]) * 0.5,
+        (q.corners[0][1] + q.corners[3][1]) * 0.5,
+    ]
+}
+
+#[test]
+fn visibility_is_one_minus_the_angle_to_the_fourth() {
+    assert!(intensity(-0.1).is_none(), "behind the camera");
+    let c = 0.8_f32;
+    let expected = 1.0 - c.acos().powi(4);
+    assert!((intensity(c).unwrap() - expected).abs() < 1e-6);
+    // Past one radian `acos^4` exceeds 1: nothing draws (Pure's linear law would still draw).
+    assert!(intensity(0.5_f32.cos() * 0.999).is_some());
+    assert!(intensity(1.05_f32.cos()).is_none());
+}
+
+#[test]
+fn the_ring_table_matches_the_executables_bytes() {
+    // Entry 3's fade B is `0 .. 0.1` (`cdcccc3d` at byte 20), split `0.03`.
+    assert_eq!(RING_TABLE[3].fade_b, [0.0, 0.1]);
+    assert_eq!(RING_TABLE[3].split, 0.03);
+    assert_eq!(RING_TABLE[5].cell, 1);
+    assert_eq!(SIZE_CYCLE, [0.266, 0.5985, 0.133, 0.4655]);
+}
+
+#[test]
+fn glow_rings_and_their_spacing_follow_the_law() {
+    let s = [0.3, 0.4];
+    let a = 0.85;
+    let q = quads(&setup(Rays::None, 14.0), s, ASPECT, a);
+    let kp = (1.0 + ASPECT).sqrt();
+    assert!(
+        (kp - 5.0 / 3.0).abs() < 1e-6,
+        "the half-diagonal at 16:9 is 5/3"
+    );
+    // The glow first: half-height `(kp - |S|) * 0.18 + 0.02`, square on screen.
+    let glow = &q[0];
+    assert_eq!(glow.kind, Kind::Glow);
+    let half_y = (glow.corners[3][1] - glow.corners[0][1]) * 0.5;
+    let half_x = (glow.corners[3][0] - glow.corners[0][0]) * 0.5;
+    assert!((half_y - ((kp - 0.5) * 0.18 + 0.02)).abs() < 1e-6);
+    assert!((half_x * ASPECT - half_y).abs() < 1e-6);
+    assert!((glow.rgb[0] - 0.6 * a * a * 2.0).abs() < 1e-6);
+    // Ring 0's first quad sits at `0.8 S` with half-size `0.2 |S| / kp * Scale * cycle[0]`.
+    let ring0 = &q[1];
+    assert_eq!(ring0.kind, Kind::Ring);
+    let c = centre(ring0);
+    assert!((c[0] - 0.24).abs() < 1e-6 && (c[1] - 0.32).abs() < 1e-6);
+    let half = (ring0.corners[3][1] - ring0.corners[0][1]) * 0.5;
+    assert!((half - 0.2 * 0.5 / kp * 14.0 * SIZE_CYCLE[0]).abs() < 1e-6);
+    // Ring 0 is table entry 1, cell 1.
+    assert_eq!(ring0.uv[2], [0.5, 0.0]);
+    // Three quads a ring, so ring 1 starts at index 4, at `(1 - 0.3) S`.
+    let c = centre(&q[4]);
+    assert!((c[0] - 0.21).abs() < 1e-6, "{c:?}");
+    // Omega draws neither the H ray nor the fan.
+    assert!(
+        q.iter()
+            .all(|q| q.kind != Kind::HRay && q.kind != Kind::Fan)
+    );
+}
+
+#[test]
+fn the_h_ray_and_the_fan_are_2048s() {
+    let s = [0.0, 0.5];
+    let ray = HRay {
+        min_width: 0.2,
+        max_width: 1.2,
+        height: 0.06,
+        max_brightness: 2.0,
+    };
+    let q = quads(&setup(Rays::HRay(ray), 1.0), s, ASPECT, 0.5);
+    let h = q.iter().find(|q| q.kind == Kind::HRay).expect("an H ray");
+    let half_x = (h.corners[3][0] - h.corners[0][0]) * 0.5 * ASPECT;
+    let kp = 5.0 / 3.0;
+    assert!((half_x - (0.2 + (kp - 0.5) * 1.0)).abs() < 1e-5);
+    assert_eq!(h.texture, Texture::HRay);
+    let fan = quads(&setup(Rays::Fan, 1.0), s, ASPECT, 0.5);
+    assert_eq!(fan.iter().filter(|q| q.kind == Kind::Fan).count(), 6);
+    assert!(fan.iter().all(|q| q.kind != Kind::HRay));
+}
+
+#[test]
+fn rings_stop_past_two_and_a_half_from_the_centre() {
+    // `f` runs 0.2, 0.3, 0.45, ...: with `|S| = 1` the ring distance `|1 - f|` passes 2.5 at
+    // `f = 5.0625` (ring 8), so eight rings draw.
+    let q = quads(&setup(Rays::None, 1.0), [1.0, 0.0], ASPECT, 1.0);
+    assert_eq!(q.iter().filter(|q| q.kind == Kind::Ring).count(), 8 * 3);
+}
+
+#[test]
+fn a_sun_behind_the_camera_places_nothing() {
+    let mut behind = setup(Rays::None, 1.0);
+    behind.direction = [0.0, 0.0, 1.0];
+    let projection = oag_core::math::camera::perspective(1.0, ASPECT, 0.1, 10000.0);
+    assert!(
+        Placement::new(
+            &behind,
+            Mat4::IDENTITY,
+            projection,
+            [0.0, 0.0, 1920.0, 1080.0]
+        )
+        .is_none()
+    );
+    let ahead = setup(Rays::None, 1.0);
+    let p = Placement::new(
+        &ahead,
+        Mat4::IDENTITY,
+        projection,
+        [0.0, 0.0, 1920.0, 1080.0],
+    )
+    .unwrap();
+    assert!((p.probe.centre[0] - 960.0).abs() < 1e-3 && (p.probe.centre[1] - 540.0).abs() < 1e-3);
+    assert!(p.probe.depth > 0.0 && p.probe.depth < 1.0);
+}
