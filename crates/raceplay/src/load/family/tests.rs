@@ -130,7 +130,10 @@ fn a_2048_era_pick_meets_only_2048_era_craft() {
                 .count();
         }
     }
-    assert!(team_mates > 0, "the player's own team races a 2048-era grid");
+    assert!(
+        team_mates > 0,
+        "the player's own team races a 2048-era grid"
+    );
 }
 
 /// 2048's HD and Fury Campaigns: HD-derived rivals only, on the player's
