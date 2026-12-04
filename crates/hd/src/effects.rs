@@ -8,7 +8,7 @@
 
 use oag_title::{
     Burst, EffectSpec, Effects, Looks, NearLaw, Origin, ParticlePool, Platforms, Rule,
-    ShieldPalette, ShieldPalettes, Trigger, engine_effects,
+    ShieldPalette, ShieldPalettes, Trigger, WreckBlastCarry, engine_effects,
 };
 
 /// `FUN_000d9398`: six `absorb` locators, three mirrored pairs at `0.0`, `0.2`
@@ -157,6 +157,13 @@ pub const EFFECTS: &Effects = &{
     // `Rocket_SpawnCraftBlast` (`0x0014a7d8`), `0x0014a970`-`0x0014a98c`;
     // `docs/ghidra/functions/ps3-hdfury-eu/rocket-craft-blast.md`.
     effects.craft_blast_carry = Some(Origin::Measured);
+    // `Ship_PlayDestroyExplosion` (`0x000d96c8`), `0x000d9960`-`0x000d99a8`: the body's velocity
+    // times `1/60` times `2.0` into the instance; `docs/formats/pob.md`, "The blast carries the
+    // wreck's velocity".
+    effects.wreck_blast_carry = Some(WreckBlastCarry {
+        factor: 2.0,
+        origin: Origin::Measured,
+    });
     // `Psys_UpdateParticles` (`0x0028cc10`), `0x0028d0f0`-`0x0028d1bc`;
     // `docs/ghidra/functions/ps3-hdfury-eu/particle-render.md`, "The atlas frame".
     effects.flipbooks = Some(Origin::Measured);

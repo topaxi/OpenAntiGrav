@@ -155,3 +155,50 @@ fn an_hd_wreck_in_state_6_stops_being_integrated() {
     assert_eq!(moved(DestroyedCraft::HD), 0.0);
     assert!(moved(DestroyedCraft::PULSE) > 0.0);
 }
+
+/// The mean x of the blast's drawn particles a tenth of a second after a wreck moving at 60 units
+/// a second along x is thrown with `carry`.
+fn blast_drift(carry: Option<f32>) -> f32 {
+    let mut race = grid(DestroyedCraft::HD, &[Trigger::WreckExplosion]);
+    race.view.wreck_fx = WreckFx::new(vec![Vec::new(); 4]).with_blast_carry(carry);
+    let mut blast = effect(Trigger::WreckExplosion);
+    blast.emitters[0].velocity_inherit = 1.0;
+    race.view.handles.insert(Trigger::WreckExplosion, blast);
+    race.core.sim.world.ships[3].physics.body.linear_velocity = Vec3::new(60.0, 0.0, 0.0);
+    at(&mut race, CraftState::Racing);
+    at(&mut race, CraftState::Destroyed);
+    let mut rng = oag_core::rng::Rng::new(1);
+    for _ in 0..6 {
+        race.view.stage.advance(1.0 / 60.0, &mut rng);
+    }
+    let (additive, _) = race.view.stage.vertices(Vec3::X, Vec3::Y);
+    assert!(!additive.is_empty(), "the blast drew nothing");
+    additive.iter().map(|v| v.position[0]).sum::<f32>() / additive.len() as f32
+}
+
+/// HD's `Ship_PlayDestroyExplosion` writes twice the wreck's velocity into the blast, each
+/// particle taking its emitter's `+0x4d0` share; a title with no such write leaves it where it was
+/// spawned.
+#[test]
+fn the_blast_particles_carry_the_titles_share_of_the_wrecks_velocity() {
+    let still = blast_drift(None);
+    let (once, twice) = (
+        blast_drift(Some(1.0)) - still,
+        blast_drift(Some(2.0)) - still,
+    );
+    assert!(once > 1.0, "{once}");
+    assert!((twice - 2.0 * once).abs() < 1e-3, "{once} then {twice}");
+}
+
+/// HD, Omega and 2048 each write twice the wreck's velocity into the blast (the same code in all
+/// three executables); Pulse and Pure write none.
+#[test]
+fn the_hd_family_alone_hands_its_blast_twice_the_wrecks_velocity() {
+    let factor = |title: &oag_title::Title| title.effects.wreck_blast_carry.map(|c| c.factor);
+    for title in [oag_hd::TITLE, oag_omega::TITLE, oag_2048::TITLE] {
+        assert_eq!(factor(title), Some(2.0));
+    }
+    for title in [oag_pulse::TITLE, oag_pure::TITLE] {
+        assert_eq!(factor(title), None);
+    }
+}
