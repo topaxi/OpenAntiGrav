@@ -1145,13 +1145,14 @@ were the cause; if it stayed, the cause was placement or heading.
   then `python3 scripts/compare_env.py manifest data/reference/compare-page/2048.toml data/reference/compare-page/2048-vita/{empire-climb,mall,dlc-vineta-k}` and
   `just compare-page`.
 
-#### Empire Climb is posed on the page (2026-12-04, `empire-align`)
+#### Empire Climb posed for the flare measurement, not on the page (2026-12-04, `empire-align`)
 
-The page's `2048-vita/empire-climb` and `omega/empire-climb-2048` pairs now draw ours **on the original's grid pose** as
-`ours.png`; the originals' frames are unchanged. Unposed, both sat 18 px off at the sun (at 960 wide), which moved the
-sun-flare ring figures by tens of grey levels.
+Both Empire Climb pairs were rendered with ours **on the original's grid pose** to measure the sun flare; the page keeps
+the unposed `ours.png` (with the rivals and POS), because a posed capture draws neither. Unposed, both sit 18 px off at
+the sun (at 960 wide), which moves the sun-flare ring figures by tens of grey levels, so the flare pages quote the posed
+figures.
 
-| Pair | Sun region, original minus ours, before | After | Mean grey difference before / after |
+| Pair | Sun region, original minus ours, unposed | Posed | Mean grey difference unposed / posed |
 | --- | --- | --- | --- |
 | `2048-vita/empire-climb` | (-18, -1) px at 960x544 | (0, -1) px | 25.8 / 17.8 |
 | `omega/empire-climb-2048` | (-36, -2) px at 1920x1080 | (0, -2) px | 36.9 / 26.2 |
@@ -1164,8 +1165,8 @@ sun-flare ring figures by tens of grey levels.
   basis, and the 2048 original's pose lines the Omega original up to 2 px, so Omega's original grid heading differs from
   ours by the same -2.05 degrees as 2048's (confidence 70: a picture match on one boot, the port has no pose readout).
 - **What a posed pair loses**: the capture draws no rival craft and no POS widget, because a pose override spawns no grid
-  (`--field-from` would need the rivals' poses, which nothing writes out). The pair's `caveats` say so.
-- **Re-pose it when ours' grid heading is fixed**: the pose input exists only because ours' grid differs.
+  (`--field-from` would need the rivals' poses, which nothing writes out).
+- **Fixing ours' grid heading removes the need for the pose**: it exists only because ours' grid differs.
 
 ### Exposure: every Vita3K frame is drawn at E = 1.15 (2026-10-26, `2048-exposure`)
 
