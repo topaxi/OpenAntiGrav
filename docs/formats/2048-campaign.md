@@ -537,6 +537,11 @@ names but no prior pass had read at runtime:
   The race itself plays exactly as it did before this pass either way, on
   `teams_for_slots`' own fallback.
 
+  **2026-12-04: the events with no grid are the ones with no opponents.** Every
+  single-player race and elimination authors its seven; the unauthored ones are
+  speed laps, Time Trials, Zone and multiplayer
+  ([2048-grid-field.md](../gameplay/2048-grid-field.md)).
+
 This falsifies neither half of the user's own observation: the disc really
 does both force a specific craft on some events and restrict the category on
 others, measured directly off `SP.xml` rather than assumed from
