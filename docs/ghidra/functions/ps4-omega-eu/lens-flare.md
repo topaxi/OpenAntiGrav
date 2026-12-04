@@ -236,7 +236,8 @@ Measured 2026-12-04 (lane `flare-wire`) with our wired flare, the ring yardstick
 `scripts/compare-decompose.py --rings CX,CY` (grey bias ours minus theirs, 12 px blur at 1920, per radius round the
 sun). **Neither reading closes every pair, so the scale stays unsettled.**
 
-`empire-climb-2048` (sun clear, `--rings 931,168`):
+`empire-climb-2048` as first measured (sun clear, `--rings 931,168`; **the pair was 36 px off at the sun, so use "The
+aligned Omega pair" below**):
 
 | Radius (px) | No flare | Term `1..2` (stale `SunMask`) | Term `0..1` (empty slot) |
 | --- | ---: | ---: | ---: |
@@ -261,9 +262,39 @@ sun there; no ray or depth test toward the sun was run. The frame's top edge at 
 canyon's building faces, so a blocked ray is plausible, not shown. If the ray is clear, subway says nothing about the
 scale (an open sun would draw on either reading) and only the missing off-screen gate remains.
 
-**Ours ships the empty slot, chosen on that evidence (confidence 50 that the empty slot is the original's)**: it
-makes no Omega race pair worse and moves Empire Climb about half the gap. **The Empire Climb residual is open, cause
-unread**: -59.5 / -56.8 / -52.9 / -16.1 grey at 0-50 / 50-100 / 100-200 / 200-300 px (table above).
+### The aligned Omega pair (2026-12-04)
+
+The pair sat **(-36, -2) px** (original minus ours, 1920x1080, NCC peak over four boxes round the sun; (-35, -3) on a
+fifth below it): the same 18 px at 960 as 2048's pair. Ours' Omega grid slot is 2048's to 0.003 units with an identical
+basis, so ours was posed on the **2048 original's** grid pose (its Vita3K memory read, applied to ours' slot). That
+brings the offset to **(0, -2) px**. The Omega port has no pose readout, so this pose is checked against the picture,
+not read from Omega (confidence 70 that Omega's original grid heading is 2048's). The original frame is
+`data/reference/compare-page/omega/empire-climb-2048/theirs.png`.
+
+| Radius (px) | Term `1..2` (stale `SunMask`) | Term `0..1` (empty slot, shipped) |
+| --- | ---: | ---: |
+| 0-50 | -2.2 | -29.9 |
+| 50-100 | -13.6 | -66.0 |
+| 100-200 | -13.0 | -40.8 |
+| 200-300 | -2.2 | -20.3 |
+| 300-450 | +12.9 | +2.4 |
+| 450-600 | +12.9 | +7.1 |
+
+The stale rows are a temporary edit of `SUN_FLARE`'s `stale` to 1.0 in `crates/omega/src/race.rs`; on the unaligned
+pair the same binary gave the first table's figures exactly. One original frame, so **seen once**.
+
+- **The verdict does not flip.** The stale reading is closer in every ring inside 300 px (-2 / -14 / -13 / -2 against
+  -30 / -66 / -41 / -20). It overshoots outside 300 px (+13 against +2 to +7). The empty slot still reads -30 to -66
+  inside 200 px, so alignment did not close Empire Climb for it.
+- Subway's argument for the empty slot (above) is unchanged and still rests on an assumed blocked sun ray.
+- Masking the rivals' boxes (the posed render draws none) moves no ring by more than 1.4 grey; masking the original's
+  lit sign board below the sun moves 100-200 px by 3.9 grey (empty slot).
+- The reference pair carries the pose as `trace.csv`. Reproduce: `scripts/compare-decompose.py --pair
+  data/reference/compare-page/omega/empire-climb-2048 --work <dir> --binary target/debug/oag-game --rings 931,168`.
+
+**Ours ships the empty slot, chosen on the subway evidence (confidence 50 that the empty slot is the original's)**: it
+makes no Omega race pair worse and moves Empire Climb part of the gap. **The Empire Climb residual is open, cause
+unread**: -29.9 / -66.0 / -40.8 / -20.3 grey at 0-50 / 50-100 / 100-200 / 200-300 px on the aligned pair.
 
 ## Occlusion on 2048 (GPU visibility queries)
 

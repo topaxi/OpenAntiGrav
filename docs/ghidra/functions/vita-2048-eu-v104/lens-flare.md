@@ -105,18 +105,38 @@ overrule the reading. Measured 2026-12-04, `--rings 466,57`, radii at 1920 scale
 | squaring off (temporary edit of `sun_flare.wesl`) | -1.8 | +5.2 | -25.1 | +5.7 |
 | squaring off, shifted | +18.1 | +7.7 | -17.0 | +2.6 |
 
-- **The pair does not line up.** Our scene round the sun sits 18 px right and 1 px down of the original's at 960x544
-  (the peak of the horizontal-gradient correlation over x 420..600, y 0..120; 0.81 to 0.83 on three boxes). The pair
-  records a -2.05 degree heading difference. The first ring is 25 px wide there, so most of the -42 at 0-50 px is the
-  shift. The shifted rows move our PNG by (-18, -1) before ringing it.
+- **The pair did not line up** (the table above): our scene round the sun sat 18 px right and 1 px down of the
+  original's at 960x544, because our grid heading is 2.05 degrees off the original's (the pair's `pose_delta`).
 - **Squaring off is not a fit either.** Its near-zero unshifted figure is the shift hiding an excess: shifted, it reads
   +18 at 0-50 px. It does read closer than the square at 50-200 px, as it would if it covered for a missing broad term.
 - **Occlusion is not the cause:** forcing the term to 1.0 (a temporary edit of `sun_occlusion.wesl`) moves 0-50 px by
   3.4 grey.
-- **What remains, about -15 to -29 grey inside 200 px after the shift, is open.** Right of the sun the shifted bias
-  is -19 / -27 / -41 and left of it -12 / -16 / -18. The original is softer and hazier round the sun, so its bloom
-  over the flare is the next thing to compare (not read here). Ours also draws a dark dome upper left that the
-  original frame does not show, which weighs on the left half.
+
+#### The aligned pair (2026-12-04)
+
+The pair's `ours.png` is now posed on the original's grid pose (`original.pose_read`; `--pose-from` its `trace.csv`,
+`--pose-hold`). The original frame is unchanged. Sun-region offset, original minus ours, from the NCC peak of the
+high-passed gradient over five boxes round the sun: **(-18, -1) px before (one box -17, -2), (0, -1) px after**
+(960x544). `--rings 466,57`, build `1c6a0ba`:
+
+| Original frame | 0-50 | 50-100 | 100-200 | 200-300 | 300-450 | 450-600 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| the pair's (2026-10-26 boot, hull shake patched out) | -15.7 | -21.7 | -29.7 | -6.8 | -4.6 | -7.7 |
+| an earlier boot (2026-10-22, hull shake on) | -15.7 | -21.4 | -29.7 | -9.0 | -6.1 | -7.6 |
+
+- Frames: `data/reference/compare-page/2048-vita/empire-climb/theirs.png` (the pair's) and
+  `data/reference/backup-2026-10-26-curated/2048-vita/empire-climb/theirs.png` (the earlier boot; that directory is
+  outside the private repository's allowlist, so it is on the capturing workstation only). Ours is the pair's posed
+  `ours.png` against both.
+- The two boots agree to 0.3 grey inside 200 px and 2.2 outside, and both read (0, -1) px at the sun. They also
+  confirm the earlier hand-shifted row (-15.1 / -21.4 / -29.4 / -6.8).
+- **What is left is -16 to -30 grey inside 200 px, open.** Left of the sun the bias is -13 / -18 / -20 and right of it
+  -18 / -26 / -40 (0-50 / 50-100 / 100-200 px). The original is softer and hazier round the sun, so its bloom over the
+  flare is the next thing to compare (not read here). Ours still draws a dark dome upper left that the original frame
+  does not show.
+- **The posed render draws no rival craft and no POS widget** (a pose override spawns no grid). Masking the rivals'
+  boxes in both frames moves no ring by more than 1.4 grey. The original's lit sign board below the sun is dark in
+  ours; masking it moves the 100-200 px ring by 1.9 grey.
 
 ## What our code has
 
@@ -127,7 +147,8 @@ in the total and never passes, as a frustum-clipped query would), and smooths it
 The fragment texel is decoded through our `Squared` store path, which is the program's squaring (above).
 On the `2048-vita/empire-climb` pair the bias inside r < 200 px went from -116 / -48 / -44 to -42 / -23 / -38 grey
 (0-50 / 50-100 / 100-200 px, `scripts/compare-decompose.py --rings 466,57`), and the H ray now shows where the
-original's does. What is left is split up in "What is left of the Empire Climb gap".
+original's does (those figures are the unaligned pair's; the aligned pair reads -16 / -22 / -30). What is left is
+split up in "What is left of the Empire Climb gap".
 
 ## Lineage
 
