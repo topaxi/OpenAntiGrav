@@ -42,6 +42,8 @@ fn step(audio: &mut Audio, gated: bool) {
         slot_teams: [None; oag_gameplay::MAX_SHIPS],
         player_slot: 0,
         throttle: 0.0,
+        thrusts: Default::default(),
+        internal_view: false,
         projectiles: oag_weapons::projectile::Projectiles::new().slots,
         running: true,
         shielded: Default::default(),

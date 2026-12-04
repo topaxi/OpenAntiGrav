@@ -3,8 +3,8 @@ status: re-first
 titles: [omega]
 size: M (55)
 difficulty: medium (50)
-updated: 2026-11-19
-summary: "Omega: 24 of 43 race cues play Wwise events (9 held; GAME_VR, TeamName read); 6 wait on switch groups, 6 on ATRAC9 decode, the engine"
+updated: 2026-12-04
+summary: "Omega: 32 of 43 race cues play; 3 unnamed switch groups, the lock-on HUD state and the engine bands are left"
 ---
 
 # Omega race sound effects through Wwise
@@ -62,21 +62,19 @@ cue still goes through the `SBlk` loader and is silent. The start is audible: `c
 
 ## Open after the table
 
-- **Switch containers still block 6 posted cues**, by group (wwise-cues.md, "The groups still refused"):
-  `GAME_MODE` (Cannon, CannonHitWall: no `Set_State__`/`Set_Switch__` post names it; find who sets it,
-  or show nothing does and play its `None` case), `VoiceReg__HUDTargetingState` (the held LockOn,
-  `SetSwitch` index 5: read its callers), and three groups whose names are not among the executable's
-  strings (SpeedupPad `3202674372`, Turbo `3167274579`, ShurikenLaunch `814711502`).
+- **Switch containers still block 4 posted cues**, by group (wwise-cues.md, "The groups still refused"):
+  `VoiceReg__HUDTargetingState` (the held LockOn; its values are `NoTarget`, `Tracking`, `Locked`,
+  `LostLock`, posted by `Set_Switch__VoiceReg__HUDTargetingState__<value>`, `SetSwitch` index 5: its
+  callers are unread, so which HUD state posts `LostLock` is open; playing it also needs a held voice that
+  follows the value, since `Banks::program(Cue::LockOn)` is `None` here), and three the bank
+  listings name but whose setter is unread: SpeedupPad `WPN__BoostPad_Interval`, Turbo
+  `WPN__Turbo_Velocity_Start`, ShurikenLaunch `SHURIKEN_Register_01` (the names suggest a time since the
+  last pad, a speed at the start and a register: not read).
 - **Chosen in the team switch**: every emitter plays the player's team's case (one timeline per cue);
   a split-screen second person hears the first's team voice.
-- **ATRAC9 decode now blocks 6 cues past `GAME_VR`** (PlasmaHitWall, RocketHitWall, RocketHitShip,
-  QuakeHit, the death, and QuakeLaunch from before): `oag_music::wem::decode` rejects frame 0 of media
-  `144136475`, `483130367`, `573010160`, `845662642`, `504708181`, `405228712`. One decoder fix may unlock
-  five cues at once; a lane of its own (oag-music).
-- ~~**Six held cues stop at switch group `2068003018`**~~ four travel cues play through `GAME_VR`; the death
-  stops at the ATRAC9 decoder, the lock-on at `VoiceReg__HUDTargetingState`. Rocket's flat branch authors no
-  loop, and Plasma's and Missile's loops are cut by a `Stop` in their own event (laid out as media): check
-  against the original by ear-free means (a WAV of a held travel cue) before calling them right.
+- **The player's cannon is silent**: `NGP_Cannonfire_PC__Weapons_NGP` starts no sound this loader reads.
+  The `Game_MODE` containers also sit in `Ship_NGP` and `generaltrack` events no race cue posts yet.
+- **Head to head takes `SingleRace`'s state** (chosen): the executable's mode switch has no case of its own.
 - **The engine** is `~Ship<n>_<band>` (`FUN_0130b8c0`: team to `Ship1`..`Ship5`, bands `LowAcc_%d`,
   `HighDec_G_%d`, ..., `CONTROLLERID_*` game parameters), not `xpress`/`xrelease`. Unread: how the band
   and `%d` are chosen, and the RTPC curves. A lane of its own.
@@ -84,7 +82,6 @@ cue still goes through the `SBlk` loader and is silent. The start is audible: `c
   the magstrip plays the non-player event from every craft, a continuous random container repeats its
   first draw, `smpl` loop points are not read (the whole media loops), the `0x0103` stop-on-repost and the
   `0x1303`/`0x1402`/`0x0803` game-parameter and pitch actions in the held events are reported, not played.
-- **`QUAKELAUNCH`'s media `405228712`** fails `oag_music`'s ATRAC9 decode at frame 0 ("invalid reuse band params").
 - **`NGP_LEACH__Weapons_NGP` and `NGP_LEACHENERGY_PC__Weapons_NGP` start no sound this loader reads**
   (a relay into another bank, a dangling target or state actions alone: unread). The player's LeachEnergy
   is silent rather than the non-player event.
@@ -95,11 +92,9 @@ cue still goes through the `SBlk` loader and is silent. The start is audible: `c
 
 ## Next Steps
 
-2. ~~Container rules~~ done; the missile launch loads (`omega_countdown_ground_truth::the_missile_launch_plays_one_child_of_each_random_layer`):
-   a layer container of five layers, four random containers and a sound, so five media per post, not one.
-   ~~Next: the per-cue table~~ done (above). ~~Held loops' loop flags~~ done (5 of 12). ~~Switch-container
-   play, `GAME_VR` first~~ done (9 of 12 held), ~~`TeamName`~~ done (24 of 43). Next: the ATRAC9 frames
-   (6 cues), `GAME_MODE`, `HUDTargetingState`, then the engine's band cues.
-   Per-post draws (above) before a cue is audible as random.
+2. `VoiceReg__HUDTargetingState` (the setter's callers, then a held lock-on that follows the value), the
+   setters of the three named switch groups, then the engine's band cues
+   (`FUN_0130b8c0`; 2048's gearbox, [gearbox.md](../../docs/ghidra/functions/vita-2048-eu-v104/gearbox.md),
+   uses the same `~Ship<n>_<band>` grammar). Per-post draws (above) before a cue is audible as random.
 3. Live check of the countdown post (an hour): run the wipeout_pc port past GO and look for no
    `Failed Posting Audio Event` line (patch `0x017caf30` prints one on an unknown event).

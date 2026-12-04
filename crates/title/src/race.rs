@@ -191,7 +191,7 @@ pub use fresh::{FreshTeam, FreshVariant};
 pub use lineage::CircuitLineage;
 pub use sound::{
     CircuitBanks, Crossfade, LeachAttachEmitter, SoundBanks, TrackBanks, VrBanks, WwiseBank,
-    WwiseCue, WwiseCues, WwiseState, WwiseTeamSwitch,
+    WwiseCue, WwiseCues, WwiseKeyedSwitch, WwiseState,
 };
 pub use transition::ZoneTransition;
 pub use variants::{

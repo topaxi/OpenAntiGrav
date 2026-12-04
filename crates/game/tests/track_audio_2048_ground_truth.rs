@@ -315,3 +315,57 @@ fn the_downloadable_circuits_read_sound_first_then_dlc1_never_beside_the_track()
         );
     }
 }
+
+/// A 2048 craft at cruise is heard because of its engine gearbox
+/// (`docs/formats/2048-xfx.md`, "The gearbox"): the crossfade's layers fade to
+/// nothing by about 150 on the speed field, and with no music and no ambience
+/// the seconds after that hold next to nothing else.
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn a_2048_craft_at_cruise_is_heard_through_the_gearbox() {
+    let Some(image) = oag_testdata::exact(IMAGE) else {
+        return;
+    };
+    let mut loaded = race::load(&race::Options {
+        source: image.display().to_string(),
+        track: Some(track(r"environments\altima")),
+        mode: oag_race::Mode::TimeTrial,
+        ..race::Options::default()
+    })
+    .expect("loading the race");
+    loaded.view.track_emitters = TrackEmitters::default();
+    let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    race.core.sim.set_autopilot(true);
+    let scratch = oag_testdata::scratch::dir("gearbox-2048");
+    let wav = scratch.path().join("cruise.wav");
+    let mut audio = oag_sound::Audio::open(
+        &oag_sound::settings::Settings {
+            music_volume: oag_sound::Volume::OFFERED[0],
+            ..Default::default()
+        },
+        Some(wav.clone()),
+        None,
+        oag_audio::MIN_BUFFER,
+        false,
+    );
+    // Eighteen seconds of racing: the countdown, then the climb to cruise.
+    const TICKS: usize = 18 * 60;
+    for _ in 0..TICKS {
+        race.tick(&PlayerInputs::none());
+        oag_game::sound::race_tick(&mut audio, &mut race);
+        audio.tick();
+    }
+    audio.finish().expect("writing the dump");
+    let file = std::fs::read(&wav).expect("the dump");
+    let pcm: Vec<f32> = file[44..]
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| f32::from(i16::from_le_bytes(*c)) / 32768.0)
+        .collect();
+    // 48 kHz stereo: 96,000 samples a second.
+    let window = &pcm[10 * 96_000..17 * 96_000];
+    let rms = (window.iter().map(|s| s * s).sum::<f32>() / window.len() as f32).sqrt();
+    println!("seconds 10 to 17: rms {rms:.4}");
+    assert!(rms > 0.04, "the craft at cruise is silent: rms {rms}");
+}

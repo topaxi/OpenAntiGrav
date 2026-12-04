@@ -12,14 +12,20 @@
 //! through the title's own [`oag_title::Crossfade`] axis and binds its looping
 //! cues in the bank the axis names; a craft at rest sounds through a real
 //! mixer; and the kind-2 layer's modulation reaches the idle layer. What it
-//! does not prove: that the result matches the original by ear, and **it is
-//! half the engine** - the gearbox cues (`~ShipN_*Acc_*`) the executable plays
-//! beside these tables are not wired.
+//! does not prove: that the result matches the original by ear.
+//!
+//! The other half of the engine is the gearbox (`~ShipN_*Acc_*`) the executable
+//! plays beside these tables: it loads from the same bank and sounds a craft at
+//! cruise, where the crossfade alone is silent.
 
 use std::sync::Arc;
 
 use oag_audio::{Listener, Mixer};
-use oag_sound::sfx::{Banks, XfadeCraft, XfadeInputs, XfadeSource};
+use oag_core::rng::Rng;
+use oag_sound::sfx::{
+    Banks, GearboxAction, GearboxCraft, GearboxInputs, GearboxPlace, GearboxShot, XfadeCraft,
+    XfadeInputs, XfadeSource, gearbox_ship_number,
+};
 
 const SAMPLE_RATE: u32 = 48_000;
 const TICK_HZ: u32 = 60;
@@ -152,4 +158,136 @@ fn a_craft_at_rest_sounds_and_the_pedal_bends_the_idle_layer_through_the_modulat
         pressed.bend > idle.bend,
         "the pedal did not bend the idle layer"
     );
+}
+
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn every_team_has_its_48_band_cues_and_the_one_shots_bar_ship_gear() {
+    let Some((banks, report)) = load(false) else {
+        return;
+    };
+    let gearbox = banks.gearbox();
+    for team in TEAMS {
+        let n = gearbox_ship_number(team).expect("a 2048 team");
+        assert_eq!(gearbox.band_cues(n), 48, "~Ship{n}_ ({team})");
+    }
+    for shot in [
+        GearboxShot::GearUp,
+        GearboxShot::GearChange,
+        GearboxShot::Press,
+        GearboxShot::PressLow,
+        GearboxShot::Release,
+    ] {
+        assert!(gearbox.has_shot(shot), "{shot:?} did not load: {report:#?}");
+    }
+    // `Ship_Gear` binds no waveform in the bank, and the report says so.
+    assert!(!gearbox.has_shot(GearboxShot::Gear));
+    assert!(
+        report
+            .iter()
+            .any(|l| l.starts_with("gearbox: Ship_Gear not loaded")),
+        "{report:#?}"
+    );
+
+    // The Zone bank authors no band cue, so a Zone race has no gearbox.
+    let Some((zone, report)) = load(true) else {
+        return;
+    };
+    assert!(zone.gearbox().is_empty(), "{report:#?}");
+}
+
+/// A craft held on the pedal past cruise, crossfade alone or with its gearbox,
+/// as the RMS of the last second.
+fn cruise(banks: &Banks, with_gearbox: bool) -> (f32, Vec<GearboxAction>) {
+    let team = r"Feisar2048\3";
+    let table = banks.xfade_team(team).expect("the feisar table");
+    let mut mixer = Mixer::new(SAMPLE_RATE);
+    mixer.grow_pool(oag_audio::mixer::HD_VOICES);
+    let mut xfade = XfadeCraft::new(table);
+    let mut gearbox = with_gearbox.then(|| {
+        GearboxCraft::new(banks.gearbox(), gearbox_ship_number(team).expect("feisar"))
+            .expect("the feisar gearbox")
+    });
+    let mut rng = Rng::new(1);
+    let mut posted = Vec::new();
+    let mut out = Vec::new();
+    // Two seconds at rest, then pedal down and up to 600 km/h over three more.
+    const REST: usize = 2 * TICK_HZ as usize;
+    const TOTAL: usize = 60 * TICK_HZ as usize;
+    for n in 0..TOTAL {
+        let held = n >= REST;
+        let kmh = if held {
+            (600.0 * (n - REST) as f32 / (3.0 * TICK_HZ as f32)).min(600.0)
+        } else {
+            0.0
+        };
+        let speed_field = kmh * oag_core::math::SPEED_FIELD_GAIN;
+        let pedal = if held { 100.0 } else { 0.0 };
+        xfade.tick(
+            &mut mixer,
+            XfadeInputs {
+                speed_field,
+                throttle: Some(pedal),
+            },
+            true,
+            [0.0; 3],
+            &ears(),
+            false,
+            1.0 / TICK_HZ as f32,
+        );
+        if let Some(gearbox) = &mut gearbox {
+            posted.extend(gearbox.tick(
+                &mut mixer,
+                &mut rng,
+                GearboxInputs {
+                    speed_field,
+                    pedal,
+                    player: true,
+                    racing: true,
+                    internal: false,
+                    accel_over: false,
+                    decel_over: false,
+                },
+                true,
+                GearboxPlace {
+                    position: [0.0; 3],
+                    bus: oag_audio::Bus::Sfx,
+                },
+                &ears(),
+            ));
+        }
+        let mut frame = Vec::new();
+        mixer.render_tick(TICK_HZ, &mut frame);
+        if n >= TOTAL - 20 * TICK_HZ as usize {
+            out.extend(frame);
+        }
+    }
+    let rms = (out.iter().map(|s| s * s).sum::<f32>() / out.len() as f32).sqrt();
+    (rms, posted)
+}
+
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn at_cruise_the_gearbox_sounds_where_the_crossfade_alone_does_not() {
+    let Some((banks, _)) = load(false) else {
+        return;
+    };
+    let (without, _) = cruise(&banks, false);
+    let (with, posted) = cruise(&banks, true);
+    println!("cruise RMS: crossfade {without:.5}, with gearbox {with:.5}");
+    assert!(with > 0.005, "the gearbox is silent at cruise: {with}");
+    assert!(
+        with > 5.0 * without,
+        "no louder than the crossfade: {with} vs {without}"
+    );
+    let gears: Vec<u8> = posted
+        .iter()
+        .filter_map(|a| match a {
+            GearboxAction::Start(band) if band.accel => Some(band.gear),
+            _ => None,
+        })
+        .collect();
+    println!("acc gears posted: {gears:?}");
+    // Low, Mid, High, High, vHigh, then High and vHigh alternate.
+    assert!(gears.starts_with(&[1, 2, 3, 4, 5, 4, 5]), "{gears:?}");
 }

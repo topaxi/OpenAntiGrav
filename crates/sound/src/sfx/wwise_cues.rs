@@ -64,6 +64,10 @@ impl Banks {
     /// name, so a race is repeatable and every post of a cue plays the same
     /// pick (`docs/formats/wwise.md`, "Sound containers").
     ///
+    /// `mode` is the race's mode (`oag_race::Mode::name`), which the title's
+    /// [`oag_title::WwiseCues::mode_switch`] turns into the state the mode's
+    /// switch containers play by.
+    ///
     /// `player_team` is the player's team id: where the title switches on a
     /// ship's team ([`oag_title::WwiseCues::team_switch`]), every cue plays
     /// that team's case, for every emitter (chosen: the cues behind it are the
@@ -73,6 +77,7 @@ impl Banks {
         archives: &mut Archives,
         cues: &oag_title::WwiseCues,
         player_team: Option<&str>,
+        mode: &str,
     ) {
         let slots: Vec<SlotBlobs> = cues
             .banks
@@ -107,6 +112,15 @@ impl Banks {
                 Some(value) => states.push((name_hash(switch.group), name_hash(value))),
                 None => self.report.push(format!(
                     "sfx: {}: no value for the player's team {player_team:?}",
+                    switch.group
+                )),
+            }
+        }
+        if let Some(switch) = cues.mode_switch {
+            match switch.value(mode) {
+                Some(value) => states.push((name_hash(switch.group), name_hash(value))),
+                None => self.report.push(format!(
+                    "sfx: {}: no value for the mode {mode:?}",
                     switch.group
                 )),
             }

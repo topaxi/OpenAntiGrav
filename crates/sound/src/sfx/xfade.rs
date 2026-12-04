@@ -405,26 +405,28 @@ pub(super) fn load(
     source: Source<'_>,
     slot_teams: &[String],
     report: &mut Vec<String>,
-) -> BTreeMap<String, Arc<Team>> {
+) -> (BTreeMap<String, Arc<Team>>, super::gearbox::Set) {
     let Source {
         bank: ship_bank,
         infix,
     } = source;
     let mut teams = BTreeMap::new();
+    let mut gearbox = super::gearbox::Set::default();
     let blob = match archives.read_name(ship_bank) {
         Ok(blob) => blob,
         Err(e) => {
             report.push(format!("xfade: {ship_bank} not read: {e}"));
-            return teams;
+            return (teams, gearbox);
         }
     };
     let bank = match sblk::Bank::parse(&blob) {
         Ok(bank) => bank,
         Err(e) => {
             report.push(format!("xfade: {ship_bank} not parsed: {e}"));
-            return teams;
+            return (teams, gearbox);
         }
     };
+    gearbox = super::gearbox::load(&bank, ship_bank, slot_teams, report);
     let dir = dir_of(ship_bank);
     let read = |archives: &mut Archives, entry: &str| {
         archives
@@ -461,7 +463,7 @@ pub(super) fn load(
             Err(e) => report.push(format!("xfade: {entry} not loaded: {e}")),
         }
     }
-    teams
+    (teams, gearbox)
 }
 
 /// Binds each layer to the bank's cue: by name where it has one, by cue index

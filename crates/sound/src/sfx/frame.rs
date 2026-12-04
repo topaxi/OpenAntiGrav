@@ -46,6 +46,10 @@ pub struct RaceFrame<'a> {
     pub player_slot: usize,
     /// The local player's throttle, `0..=100`.
     pub throttle: f32,
+    /// Every grid slot's throttle, `0..=100`: 2048's gearbox runs for each craft.
+    pub thrusts: [f32; oag_gameplay::MAX_SHIPS],
+    /// Whether the player's view is the internal one.
+    pub internal_view: bool,
     /// Every projectile slot, read after the tick has run.
     pub projectiles: [Projectile; MAX_PROJECTILES],
     /// Whether the race is still being run, which is false once it finishes.
