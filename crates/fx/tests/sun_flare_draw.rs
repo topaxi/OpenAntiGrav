@@ -1,10 +1,11 @@
 //! The 2048-lineage sun flare's occlusion pass and draw over a black scene: Omega's cone term
-//! (`stale + scale * mean(open * mask)`) halves the flare when scenery covers the sun and keeps
-//! it, 2048's visibility query removes it.
+//! (`stale + scale * mean(open * mask)`), 2048's visibility query, and a sun just off the frame,
+//! which neither probe may read as open sky (`docs/ghidra/functions/ps4-omega-eu/lens-flare.md`,
+//! "What our code has").
 //!
-//! Dropping the occlusion pass, the term's stale part, the query's depth test or the draw turns
-//! this red. The textures are flat opaque white, so the test reads geometry and occlusion, not
-//! the authored texels.
+//! Dropping the occlusion pass, the term's stale part, the query's depth test, the off-frame rule
+//! or the draw turns this red. The textures are flat opaque white, so the test reads geometry and
+//! occlusion, not the authored texels.
 //!
 //! **Skips when there is no adapter.**
 
@@ -24,9 +25,16 @@ fn white(size: u32) -> Atlas {
     }
 }
 
+/// On screen: 20 degrees off axis under a 60 degree vertical field of view.
+const ON_SCREEN: Vec3 = Vec3::new(-0.2, 0.15, -1.0);
+
 fn setup(occlusion: Occlusion) -> Setup {
+    setup_towards(occlusion, ON_SCREEN)
+}
+
+fn setup_towards(occlusion: Occlusion, direction: Vec3) -> Setup {
     Setup {
-        direction: Vec3::new(-0.2, 0.15, -1.0).normalize().into(),
+        direction: direction.normalize().into(),
         sun_colour: [0.04; 3],
         scale: 1.0,
         sun_scale: 0.0,
@@ -155,45 +163,64 @@ fn red_sum(setup: &Setup, depth: f32, frames: usize) -> Option<u64> {
     Some(bytes.chunks(4).map(|texel| u64::from(texel[0])).sum())
 }
 
-fn cone() -> Occlusion {
+fn cone(stale: f32) -> Occlusion {
     Occlusion::Cone {
         half_angle: 0.013_09,
         scale: 1.0,
-        stale: 1.0,
+        stale,
         mask: white(32),
     }
 }
 
+fn query() -> Occlusion {
+    Occlusion::Query {
+        distance: 2000.0,
+        size: 120.0,
+    }
+}
+
 #[test]
-fn omegas_cone_keeps_half_the_flare_over_a_covered_sun() {
-    let Some(open) = red_sum(&setup(cone()), 1.0, 1) else {
+fn the_cone_term_is_the_stale_part_plus_the_open_fraction() {
+    let Some(open) = red_sum(&setup(cone(1.0)), 1.0, 1) else {
         eprintln!("no adapter: skipped");
         return;
     };
-    let covered = red_sum(&setup(cone()), 0.0, 1).expect("the adapter was there a moment ago");
-    assert!(
-        covered > 0,
-        "the stale term keeps the flare over a covered sun"
-    );
+    let covered = red_sum(&setup(cone(1.0)), 0.0, 1).expect("the adapter was there a moment ago");
+    assert!(covered > 0, "a stale part keeps light over a covered sun");
     // Term 2.0 open, 1.0 covered: twice the light, within the 8-bit rounding.
     let ratio = open as f64 / covered as f64;
     assert!(
         (1.8..2.2).contains(&ratio),
         "open {open}, covered {covered}"
     );
+    // Omega's shipped term has no stale part: a covered sun adds nothing.
+    let none = red_sum(&setup(cone(0.0)), 0.0, 1).expect("the adapter was there a moment ago");
+    assert_eq!(none, 0, "light added over a covered sun");
 }
 
 #[test]
 fn the_2048_query_draws_over_an_open_sun_and_nothing_over_a_covered_one() {
-    let query = Occlusion::Query {
-        distance: 2000.0,
-        size: 120.0,
-    };
-    let Some(open) = red_sum(&setup(query.clone()), 1.0, 3) else {
+    let Some(open) = red_sum(&setup(query()), 1.0, 3) else {
         eprintln!("no adapter: skipped");
         return;
     };
     assert!(open > 0, "an open sun adds light");
-    let covered = red_sum(&setup(query), 0.0, 3).expect("the adapter was there a moment ago");
+    let covered = red_sum(&setup(query()), 0.0, 3).expect("the adapter was there a moment ago");
     assert_eq!(covered, 0, "light added over a covered sun");
+}
+
+/// A sun just above the frame over open sky everywhere: the frame's depth cannot see what
+/// stands between it and the camera, so neither probe counts it open and nothing draws.
+#[test]
+fn a_sun_off_the_frame_adds_no_light() {
+    // `tan 35 deg` up: past the 30 degree half field, inside the flare's visibility.
+    let above = Vec3::new(0.0, 0.7, -1.0);
+    let Some(cone_light) = red_sum(&setup_towards(cone(0.0), above), 1.0, 1) else {
+        eprintln!("no adapter: skipped");
+        return;
+    };
+    assert_eq!(cone_light, 0, "the cone read off-frame samples as open");
+    let query_light = red_sum(&setup_towards(query(), above), 1.0, 3)
+        .expect("the adapter was there a moment ago");
+    assert_eq!(query_light, 0, "the query passed off-frame samples");
 }

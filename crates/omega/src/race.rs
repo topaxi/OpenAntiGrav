@@ -908,8 +908,9 @@ pub const SUN_FLARE: oag_title::sun_flare::SunFlare = oag_title::sun_flare::SunF
         half_angle: 0.013_09,
         // The `Scale` program's `0x3fa7642a`.
         scale: 1.307_744_3,
-        // An empty `Texture1`: the stale `SunMask` reading (1.0) keeps a half flare over a
-        // covered sun, which `subway-2048`'s original does not draw ("Omega's scale on the pairs").
+        // Chosen, not measured: the empty-`Texture1` reading. The stale-`SunMask` one (1.0)
+        // draws a flare on `subway-2048` where the original draws none; neither closes every
+        // pair (`docs/ghidra/functions/ps4-omega-eu/lens-flare.md`, "Omega's scale on the pairs").
         stale: 0.0,
     },
     authored_scale: true,
