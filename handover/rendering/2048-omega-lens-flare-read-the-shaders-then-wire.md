@@ -31,9 +31,12 @@ on the doc page), so the wire moves every 2048 and Omega race pair with the sun 
 
 ## Next Steps
 
-1. **Settle Omega's scale (about 30 minutes).** Find an Omega reference frame with the sun behind scenery, or take one
-   in shadPS4 (a frame, not a memory read). Then record the answer and its confidence on the Omega page. With no frame,
-   wire 1..2: it is the static reading, and the Empire Climb pair (sun clear) is the yardstick that will show a 2x error.
+1. **Settle Omega's scale on the Empire Climb pair (about an hour inside the wire).** The sun is clear there, so the
+   two readings differ by 2x. Render the pair at both scales (term 2.0 and 1.0 with the sun clear) and compare each
+   with the ring-bias table on the Omega page (-127 / -119 / -92 / -38 grey by radius). The scale that closes the bias
+   wins; record it on the page as measured against the pair, capped at about 70 because bloom and tonemap confound it.
+   If neither closes it, report that as a finding; do not pick a scale. No compare-page Omega original shows the sun
+   behind scenery (24 checked), so a covered-sun frame needs a new shadPS4 capture.
 2. **Wire as `Title` data (about a day with re-renders).** Add a second law beside Pure's `Looks::lens_flare` and do
    not reuse Pure's ring table. Pure must re-render byte-identical; that is the regression gate.
    - **Shared:** the ring table and size cycle (byte-identical in both executables), the glow quad, the ten rings, the

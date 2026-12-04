@@ -209,7 +209,9 @@ last set to `SunMask` by the `Threshold` draw. The state commit `FUN_01792dc0` u
 `1 + Scale * mean(visible * mask)`: about 2.0 with the sun clear and 1.0 fully covered, never 0**, and the float target
 does not clamp it (confidence 55). The alternative, a null slot that samples 0, gives the normalised `0..1` fraction
 (confidence 40). The two differ by a factor of 2 on every flare fragment with the sun clear, Empire Climb included.
-**Falsifier:** an Omega reference frame with the sun fully behind scenery but inside the view. With the stale binding
+**Falsifier:** an Omega reference frame with the sun fully behind scenery but inside the view. None of the 24 Omega
+race originals on the compare page qualifies (2026-12-04: all are start-grid poses; only Empire Climb has the sun in
+frame, and it is clear). With the stale binding
 the flare stays at half its clear-sky brightness; with a null slot it vanishes. Read instead of seen: the 1x1 texel on
 `wipeout_pc` (the native port) at the Empire Climb pose, or a GPU capture of the 1x1 target in shadPS4.
 
@@ -224,7 +226,7 @@ the flare stays at half its clear-sky brightness; with a null slot it vanishes. 
   (`0x8129e3f0`, `0x42f00000` at `0x8127e620`).
 - In the pass runner's case 6, after the flare is drawn, `VisQuery_DrawAll` (`0x8129e1e4`) draws each live slot's
   primitive (a debug-draw shape scaled by the slot's `120.0`, `FUN_81297558`) twice into the GXM visibility buffer:
-  query `2i` with depth function `0x1c00000`, query `2i + 1` with `0xc00000`, colour writes off. Those are GXM's
+  query `2i` with depth function `0x1c00000`, query `2i + 1` with `0xc00000`. Those are GXM's
   `ALWAYS` and `LESS_EQUAL` values by vitasdk's enum (not checked against a header in this read).
 - `VisQuery_Resolve` (`0x8129e104`, from `FUN_811466a6` each frame) rotates the triple-buffered counters and writes
   `ratio = passed / total` per slot; `VisQuery_GetRatio` (`0x8129e460`) returns it.
@@ -242,7 +244,15 @@ here; at 30 fps the recovery's time constant would be about 0.1 s).
 ## The H Ray flag per circuit
 
 Every `*.EnvSettings` in Omega's `data00`..`data04.psarc` and 2048's `data.psarc`, `dlc1.psarc`, `dlc2.psarc` (the
-patch's `data1`/`data2` carry none), read with `scripts/psarc.py cat`:
+patch's `data1`/`data2` carry none). Reproduce with, per archive `A`:
+
+```sh
+python3 scripts/psarc.py list "$A" | awk '{print $3}' | grep -i 'envsettings$' | while read -r e; do
+  printf '%s\t' "$e"
+  python3 scripts/psarc.py cat "$A" "$e" | grep -E '"Lighting\.(Use Lens Flare|Lens Flare)' | tr '\n' ';'
+  echo
+done
+```
 
 | Set | `Use Lens Flare` | `H Ray` | `H Ray Min / Max Width, Height, Max Brightness` |
 | --- | :---: | :---: | --- |
