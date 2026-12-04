@@ -152,28 +152,32 @@ pub struct WwiseCues {
     /// The switch group a ship's sound groups carry its team on, and the value
     /// for each team id, or [`None`] where the title has none. The race's
     /// player team picks the value.
-    pub team_switch: Option<WwiseTeamSwitch>,
+    pub team_switch: Option<WwiseKeyedSwitch>,
+    /// The state group the title holds the race's mode on, and the value for
+    /// each mode (`oag_race::Mode::name`), or [`None`] where it has none.
+    pub mode_switch: Option<WwiseKeyedSwitch>,
     /// The archive directories (with their trailing separator) a media id the
     /// banks do not embed is read from as a loose `<id>.wem`, first match.
     pub media_dirs: &'static [&'static str],
 }
 
-/// A Wwise switch group whose value is the posting ship's team.
+/// A Wwise switch or state group whose value a key picks: the posting ship's
+/// team, or the race's mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct WwiseTeamSwitch {
+pub struct WwiseKeyedSwitch {
     pub group: &'static str,
-    /// Team id to the group's value; ids compare without case, so a roster's
+    /// Key to the group's value; keys compare without case, so a roster's
     /// `ag_systems` finds `AG_Systems`.
     pub values: &'static [(&'static str, &'static str)],
 }
 
-impl WwiseTeamSwitch {
-    /// The value for `team`, or [`None`] for a team the table does not list.
+impl WwiseKeyedSwitch {
+    /// The value for `key`, or [`None`] for a key the table does not list.
     #[must_use]
-    pub fn value(&self, team: &str) -> Option<&'static str> {
+    pub fn value(&self, key: &str) -> Option<&'static str> {
         self.values
             .iter()
-            .find(|(t, _)| t.eq_ignore_ascii_case(team.trim()))
+            .find(|(k, _)| k.eq_ignore_ascii_case(key.trim()))
             .map(|&(_, v)| v)
     }
 }
