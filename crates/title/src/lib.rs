@@ -71,6 +71,7 @@ pub mod recovery;
 pub mod rumble;
 pub mod shadow;
 pub mod speed;
+pub mod sun_flare;
 pub mod takeover;
 pub mod team;
 pub mod touch;
@@ -184,6 +185,9 @@ pub struct Title {
     /// Where this title keeps the **engine flare**, the light at the nozzle (not
     /// the ribbon [`Self::exhaust`]). See [`flare::Flare`].
     pub flare: &'static flare::Flare,
+    /// The 2048-lineage sun lens flare, or `None` for a title whose own is unread or is
+    /// Pure's older law ([`effects::Looks::lens_flare`]). See [`sun_flare::SunFlare`].
+    pub sun_flare: Option<&'static sun_flare::SunFlare>,
     /// The wingtip contrails this title's craft lay after a speed pad, or `None` for a title that
     /// has none of its own. See [`wingtip::Wingtip`].
     pub wingtip: Option<&'static wingtip::Wingtip>,

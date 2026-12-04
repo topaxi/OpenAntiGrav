@@ -100,6 +100,8 @@ pub const TITLE: &Title = &Title {
     wingtip: None,
     pickup_roster: None,
     weapon_pad_glow: &oag_title::weapon_pad::WeaponPadGlow::Authored,
+    // Pulse authors no sun flare (`docs/rendering/lens-flare.md`, "Cross-title").
+    sun_flare: None,
     flare: &oag_title::flare::Flare::Sprite(r"Data\Tex\EngineFlare\grabbedEngineFlare128x64x8.mip"),
     // Measured: the six stand-in codepoints and the glyph each draws, read off
     // `pulse_text.fnt`, `Pulse_14.fnt` and `Pulse_20.fnt` - see `prompts`.

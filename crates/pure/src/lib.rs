@@ -78,6 +78,8 @@ pub const TITLE: &Title = &Title {
     wingtip: None,
     pickup_roster: None,
     weapon_pad_glow: &oag_title::weapon_pad::WeaponPadGlow::Authored,
+    // Pure's flare is the older law, `effects::LOOKS.lens_flare`.
+    sun_flare: None,
     flare: &oag_title::flare::Flare::Sprite(r"Data\Tex\EngineFlare\grabbedEngineFlare128x64x8.mip"),
     // Measured: the six glyphs of `FX300ANG.fnt` - see `prompts`.
     prompts: prompts::PROMPTS,

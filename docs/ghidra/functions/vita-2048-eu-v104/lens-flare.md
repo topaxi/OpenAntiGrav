@@ -51,9 +51,21 @@ when `+0x48` is set and otherwise depth-tested at 0.9.
   front and back depth functions, `SceGxm_7767EC49` the visibility buffer) were inferred from their arguments, not
   looked up.
 
+## What our code has
+
+`Title::sun_flare` for 2048 (`crates/2048/src/race.rs`) is the `Query` occlusion with this page's 2000 and 120, the H
+ray read from `.EnvSettings`, and none of Omega's scale keys. Ours probes the visible fraction in the frame's own depth
+over a disc of the primitive's projected size (a disc stands in for the unread mesh kind; an off-screen sample counts
+in the total and never passes, as a frustum-clipped query would), and smooths it per drawn frame with the law above.
+The fragment texel is decoded through our `Squared` store path, which is the program's squaring (confidence 50 above).
+On the `2048-vita/empire-climb` pair the bias inside r < 200 px went from -116 / -48 / -44 to -42 / -23 / -38 grey
+(0-50 / 50-100 / 100-200 px, `scripts/compare-decompose.py --rings 466,57`), and the H ray now shows where the
+original's does. Without the squaring the same radii read -2 / +5 / -25: the squaring read is the next suspect for
+what is left.
+
 ## Lineage
 
-- **Omega: checked, differs.** Omega has no `VisQuery` manager on the flare's path. Its `occlusion` is a depth-only
+- **Omega: ported, differs in occlusion.** Both are wired from the one law (`oag_fx::sun_flare`). Omega has no `VisQuery` manager on the flare's path. Its `occlusion` is a depth-only
   render of the scene in a cone round the sun, reduced to one texel and multiplied per fragment
   ([`ps4-omega-eu/lens-flare.md`](../ps4-omega-eu/lens-flare.md), "Occlusion on Omega"). Its visibility law (`acos^4`)
   is the same.

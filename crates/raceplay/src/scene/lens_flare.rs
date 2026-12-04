@@ -1,23 +1,37 @@
-//! Pure's sun lens flare on the GPU side of [`super::Scene`]: the pipeline is built once
-//! from the circuit's own atlas, each view places its rings in `prepare_view` and draws
-//! them over its resolved scene in `finish_view`, before the post chain and the HUD. See
-//! `oag_fx::lens_flare` for the law and what is chosen.
+//! The sun lens flares on the GPU side of [`super::Scene`]: Pure's and the 2048 lineage's. The
+//! pipeline is built once from the circuit's own textures, each view places its quads in
+//! `prepare_view` and draws them over its resolved scene in `finish_view`, before the post
+//! chain and the HUD. See `oag_fx::lens_flare` and `oag_fx::sun_flare` for the laws and what
+//! is chosen.
 
 use super::*;
 
 impl Scene {
-    /// Builds the flare pipeline when the circuit has one (`setup`, from
-    /// [`crate::scenery_fx::SceneryFx::lens_flare`]); a no-op on `None`.
+    /// Builds the flare pipelines the circuit has (`setup`, from
+    /// [`crate::scenery_fx::SceneryFx::lens_flare`], and `sun`, from
+    /// [`crate::scenery_fx::SceneryFx::sun_flare`]); a no-op on `None`.
     ///
-    /// Not built on a linear scene target (HD's chain): the law is Pure's, and the pass
-    /// writes a display target.
+    /// Pure's is not built on a linear scene target (HD's chain): the law is Pure's, and the
+    /// pass writes a display target. The 2048 lineage's draws into the scene target the
+    /// circuit's chain reads, linear or not, in its format.
     pub fn attach_lens_flare(
         &self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
         setup: Option<&oag_fx::lens_flare::Setup>,
+        sun: Option<&oag_fx::sun_flare::Setup>,
     ) {
+        *self.sun_flare.borrow_mut() = sun.and_then(|sun| {
+            oag_fx::sun_flare::pipeline::Pipeline::new(
+                device,
+                queue,
+                self.scene_format(format),
+                self.store(),
+                self.sample_count() > 1,
+                sun,
+            )
+        });
         *self.lens_flare.borrow_mut() = setup.filter(|_| !self.draws_linear()).and_then(|setup| {
             oag_fx::lens_flare::pipeline::Pipeline::new(
                 device,
@@ -66,6 +80,49 @@ impl Scene {
                 placement
             });
         self.history().lens_flare.set(placement);
+        let sun = self
+            .sun_flare
+            .borrow()
+            .as_ref()
+            .and(race.scenery_fx().sun_flare())
+            .and_then(|setup| {
+                oag_fx::sun_flare::Placement::new(
+                    setup,
+                    race.view.view(&race.core),
+                    projection,
+                    [viewport.0, viewport.1, viewport.2, viewport.3],
+                )
+            });
+        *self.history().sun_flare.borrow_mut() = sun;
+    }
+
+    /// Whether [`Self::encode_sun_flare`] has a flare to draw for this view.
+    pub(super) fn sun_flare_placed(&self) -> bool {
+        self.history().sun_flare.borrow().is_some() && self.sun_flare.borrow().is_some()
+    }
+
+    /// Draws the 2048-lineage flare [`Self::place_lens_flare`] left for this view into the scene
+    /// target (the chain's linear one where there is a chain), reading the scene's depth.
+    pub(super) fn encode_sun_flare(
+        &self,
+        device: &wgpu::Device,
+        queue: &dyn oag_gpu::writes::Writes,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+    ) {
+        let Some(placement) = self.history().sun_flare.borrow_mut().take() else {
+            return;
+        };
+        if let Some(pipeline) = self.sun_flare.borrow().as_ref() {
+            pipeline.encode(
+                device,
+                queue,
+                encoder,
+                self.linear_scene_view().unwrap_or(view),
+                &self.attachment_views.depth,
+                &placement,
+            );
+        }
     }
 
     /// Whether [`Self::encode_lens_flare`] has a flare to draw for this view.

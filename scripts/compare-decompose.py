@@ -4,6 +4,7 @@
     uv run --with numpy --with pillow --with scipy python3 scripts/compare-decompose.py \
         --pair data/reference/compare-page/omega/sol-2048 --work <scratch dir> \
         --binary target/debug/oag-game --road road_alphaspec [--needle crowd ...] [--tag NAME --env K=V ...]
+    ... --pair <pair> --work <dir> --binary <oag-game> --rings CX,CY [--tag NAME --env K=V ...]
 
 The pair is copied into `<work>/<tag>/<pair>/` and re-rendered there with `compare-rerender-ours.rerender` (the
 shared pair is never written). Each `--needle` (and `--road`, `sky`, the own hull `feisar2048`, `crowd`, `flag`) is a
@@ -16,7 +17,12 @@ Per region it prints the area, `LF` (mean |blur12(ours) - blur12(theirs)| in gre
 tone or emissive cause would close), `bias` (mean ours - theirs) and `G` (Sobel gradient energy ours / theirs,
 the detail axis: filtering, MIP choice, a missing detail layer). The raw mean grey is printed beside it, because
 on these pairs it is dominated by pixel decorrelation (edge correlation about 0): correct detail a few pixels
-out of phase scores worse there. `docs/formats/omega-status.md`, "Where the WipEout 2048 mode pairs' error is".
+out of phase scores worse there.
+
+`--rings CX,CY` prints only the luma bias in rings round a point instead (no needle renders, `--road` not needed): both
+frames blurred by 12 px at 1920 scale, ours minus theirs, radii 0-50, 50-100, 100-200, 200-300, 300-450, 450-600 px at
+1920 scale; `CX,CY` is in the frame's own pixels. The yardstick of a sun-centred draw such as the lens flare
+(`docs/ghidra/functions/ps4-omega-eu/lens-flare.md`, "Why this was read"). `docs/formats/omega-status.md`, "Where the WipEout 2048 mode pairs' error is".
 """
 import argparse
 import importlib.util
@@ -73,6 +79,30 @@ def owned(base, skipped):
     return np.abs(k - gain * base) > 25
 
 
+RINGS = ((0, 50), (50, 100), (100, 200), (200, 300), (300, 450), (450, 600))
+
+
+def ring_table(ours, theirs, centre):
+    """Rows of (r0, r1, bias, ours mean, theirs mean) round `centre`, radii and blur at 1920 scale."""
+    h, w = theirs.shape
+    k = w / 1920.0
+    o, t = gaussian_filter(ours, 12 * k), gaussian_filter(theirs, 12 * k)
+    yy, xx = np.mgrid[0:h, 0:w]
+    r = np.hypot(xx - centre[0], yy - centre[1]) / k
+    rows = []
+    for r0, r1 in RINGS:
+        m = (r >= r0) & (r < r1)
+        if m.any():
+            rows.append((r0, r1, (o - t)[m].mean(), o[m].mean(), t[m].mean()))
+    return rows
+
+
+def print_rings(tag, ours_png, theirs, centre):
+    print(f"{tag}: rings round {centre}, r at 1920 scale: bias, ours / theirs")
+    for r0, r1, bias, o, t in ring_table(grey(ours_png), theirs, centre):
+        print(f"  {r0:3d}-{r1:3d}  {bias:+7.1f}  {o:6.1f} / {t:6.1f}")
+
+
 def hud_boxes(h, w):
     m = np.zeros((h, w), bool)
     m[0:int(h * 0.22), 0:int(w * 0.26)] = True
@@ -87,7 +117,8 @@ def main():
     ap.add_argument("--pair", required=True, type=Path)
     ap.add_argument("--work", required=True, type=Path)
     ap.add_argument("--binary", required=True, type=Path)
-    ap.add_argument("--road", required=True, help="OAG_SKIP_MATERIAL needle of the road family")
+    ap.add_argument("--road", help="OAG_SKIP_MATERIAL needle of the road family (required without --rings)")
+    ap.add_argument("--rings", default=None, help="CX,CY: print the ring bias table round this pixel instead")
     ap.add_argument("--hull", default="feisar2048")
     ap.add_argument("--needle", action="append", default=[])
     ap.add_argument("--crowd-mask", type=Path, default=None,
@@ -103,6 +134,18 @@ def main():
         sys.exit("base render failed: " + result)
     base = grey(base_png)
     theirs = grey(pair / "theirs.png")
+    if args.rings:
+        centre = tuple(float(v) for v in args.rings.split(","))
+        print_rings(f"{pair.name} base", base_png, theirs, centre)
+        if args.tag:
+            env = dict(kv.split("=", 1) for kv in args.env)
+            png, result = render(module, pair, work, args.tag, binary, env)
+            if png is None:
+                sys.exit(f"{args.tag} render failed: {result}")
+            print_rings(f"{pair.name} {args.tag}", png, theirs, centre)
+        return
+    if not args.road:
+        sys.exit("--road is required without --rings")
     h, w = base.shape
     masks = {}
     for needle in {args.road, "sky", args.hull, "crowd", "flag", *args.needle}:

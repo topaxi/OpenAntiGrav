@@ -661,6 +661,7 @@ impl Stage {
             gpu.queue(),
             gpu.format(),
             view.scenery_fx.lens_flare.as_deref(),
+            view.scenery_fx.sun_flare.as_deref(),
         );
         scene.attach_mod_shaders(gpu.device(), gpu.queue(), view.handles.shaders().list());
         // Time Trial and Speed Lap race a ghost - see `crate::ghosts`.

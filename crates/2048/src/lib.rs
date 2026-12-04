@@ -148,6 +148,7 @@ pub const TITLE: &Title = &Title {
     weapon_pad_glow: &oag_title::weapon_pad::WeaponPadGlow::ByClass(
         oag_title::weapon_pad::ClassCycles::LINEAGE,
     ),
+    sun_flare: Some(&race::SUN_FLARE),
     flare: &oag_title::flare::Flare::PerTeam(oag_title::flare::Authored {
         stem: "engineflare",
         always: "EF_Main",

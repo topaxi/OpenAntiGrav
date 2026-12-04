@@ -1031,3 +1031,20 @@ mod launch_hover_tests {
         );
     }
 }
+
+/// The sun lens flare (`LensFlare_Construct` `0x8127db28`, `LensFlare_Draw` `0x8127ebde`):
+/// the visible fraction of a primitive of size 120 at `camera + 2000 d`, smoothed per frame
+/// (`docs/ghidra/functions/vita-2048-eu-v104/lens-flare.md`). The H ray flag is read; the five
+/// keys Omega adds are not this executable's.
+pub const SUN_FLARE: oag_title::sun_flare::SunFlare = oag_title::sun_flare::SunFlare {
+    atlas: "/data/tex/lensflare/lensflarecomponents_256x256.gxt",
+    rays: "/data/tex/lensflare/lensflarecomponents_rays.gxt",
+    h_ray: "/data/tex/lensflare/lensflarecomponent_ray2.gxt",
+    occlusion: oag_title::sun_flare::Occlusion::Query {
+        distance: 2000.0,
+        size: 120.0,
+    },
+    authored_scale: false,
+    reads_h_ray: true,
+    origin: oag_title::Origin::Measured,
+};
