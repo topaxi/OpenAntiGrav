@@ -1358,6 +1358,8 @@ mod lanes;
 mod zoom;
 
 #[cfg(test)]
+mod glow_tests;
+#[cfg(test)]
 mod half_texel_tests;
 #[cfg(test)]
 mod ladder_tests;

@@ -680,9 +680,9 @@ ribbon (boxes: original `c006` `(1150, 440, 770 x 640)`: warm 11.7 %, core 13.3 
 ribbon itself is right at speed, so a difference in the scrape would come from the path (the slide's throw) or the
 camera, and needs the original's own scrape film with the ribbon buffer dumped to place it.
 
-**The post chain does not desaturate the spark** (confidence 80). `OAG_DEBUG_HD_GLOW_OFF`
-(`oag_raceplay`'s `scene::hd_chain`) draws HD's chain with `Glow::Suppressed` (the exposure still
-runs). Ours at the previous lane's scrape (`--force-wall-slide 60:0`), bright pixels
+**The post chain does not desaturate the spark** (confidence 80). `--bloom off`
+(`docs/rendering/bloom-setting.md`; measured with the debug variable it replaced) draws HD's
+chain with `Glow::Suppressed` (the exposure still runs). Ours at the previous lane's scrape (`--force-wall-slide 60:0`), bright pixels
 (V >= 0.75) in the box `(730, 430, 120, 80)` of the 1440 x 816 frame:
 
 | Tick | Glow drawn: n, hue, saturation | Glow off: n, hue, saturation |

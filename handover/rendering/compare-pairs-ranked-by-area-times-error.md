@@ -115,7 +115,7 @@ top-right band), `2048s-sky-turns-and-fog-draws-on-hds-curve.md` (2048 fog),
 `2048-and-omega-run-no-bloom-chain.md` (2048 bloom), `2048-composite-leftovers.md`
 (2048 composite), `the-race-cameras-fov-is-fitted-to-the-psps.md` (PS2 aspect and
 camera), `hds-engine-light-washes-the-hull-on-boost.md` (HD hull),
-`bloom-has-no-setting-and-pulse-reads-a-little-strong.md` (Pulse plume),
+`pulse-bloom-reads-a-little-strong.md` (Pulse plume),
 `hd-glow-mask.md` in `docs/rendering/` (gantry phase).
 
 Measure a region by re-running the same blur-and-block measure on the pair

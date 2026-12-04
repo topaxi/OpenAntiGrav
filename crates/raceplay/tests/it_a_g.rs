@@ -46,6 +46,7 @@ mod autopilot_original_ground_truth;
 mod batch_cull_ground_truth;
 mod between_ticks_ground_truth;
 mod billboard_adverts_ground_truth;
+mod bloom_setting_ground_truth;
 mod boost_plume_ground_truth;
 mod branch_progress_ground_truth;
 mod cage_effect_sweep;
