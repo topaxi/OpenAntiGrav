@@ -583,7 +583,8 @@ pub struct Graphics {
     #[serde(default)]
     pub hud_safe_area: Option<u8>,
     /// What a disc's BC texture becomes on a device that cannot sample BC: `original`
-    /// (decoded to RGBA8) or `astc` (re-encoded as ASTC 4x4 into the texture cache).
+    /// (decoded to RGBA8), `astc` (re-encoded as ASTC 4x4 into the texture cache) or
+    /// `auto` (the default: `astc` where the device takes it).
     ///
     /// **Inert on a device with BC**, and its row is shown only on one that lacks BC and
     /// samples ASTC (`oag_mesh::mesh_render::astc::offered`). Read by the next race load.
@@ -1443,6 +1444,8 @@ mod tests;
 mod reflection_resolution_tests;
 #[cfg(test)]
 mod shadow_resolution_tests;
+#[cfg(test)]
+mod texture_compression_tests;
 #[cfg(test)]
 mod water_tests;
 

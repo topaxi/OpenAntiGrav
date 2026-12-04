@@ -166,6 +166,13 @@ pub fn finish_definition(
         strings,
         "OAG_GRAPHICS_REFLECTION_AUTO",
     );
+    // The row is only shown where `auto` means ASTC, so the label can say so.
+    definition.relabel_choice_from(
+        "graphics.texture_compression",
+        "auto",
+        strings,
+        "OAG_GRAPHICS_TEXTURE_COMPRESSION_AUTO",
+    );
     // A phone app is left, not quit - see `menu::Definition::drop_quit`.
     if oag_mobile::MOBILE {
         definition.drop_quit();
