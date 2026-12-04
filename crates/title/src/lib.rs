@@ -115,7 +115,7 @@ pub use race::sound::{
 pub use race::{
     CircuitBanks, CountdownEvent, CountdownVoice, Crossfade, Detonator, DetonatorAmmoGauge,
     DetonatorCraft, DetonatorHullCharge, DetonatorLayouts, DetonatorObjects, DetonatorPads,
-    DetonatorVoices, GuestRoster, LeachAttachEmitter, RaceDefaults, SequenceTick, SoundBanks,
+    DetonatorVoices, GridSplit, GuestRoster, LeachAttachEmitter, RaceDefaults, SequenceTick, SoundBanks,
     SpeedClasses, StartCue, TeamVariant, TeamVariants, TrackBanks, VariantJoin, VrBanks, WwiseBank,
     WwiseCue, WwiseCues, WwiseKeyedSwitch, WwiseState, ZoneAnnouncer, ZoneCircuit,
     ZoneClassAnnouncer, ZoneClassTone, ZoneCraft, ZoneFallback, ZoneFrame, ZonePalette,

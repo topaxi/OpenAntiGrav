@@ -65,7 +65,25 @@ pub struct GuestRoster {
     /// have not been read. 2048's HD-derived twelve author four where its own
     /// five author five.
     pub speed_classes: Option<&'static [&'static str]>,
+    /// Whether a race's grid stays on the player's side of this roster: a pick
+    /// from this roster races only its teams, any other pick every team
+    /// outside it. `None` draws from every declared team.
+    pub grid_split: Option<GridSplit>,
     /// Where the claim came from.
+    pub origin: crate::effects::Origin,
+}
+
+/// [`GuestRoster::grid_split`]'s data
+/// (`docs/gameplay/2048-grid-field.md`). An event that authors its own grid
+/// overrides the draw either way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GridSplit {
+    /// The craft suffixes a drawn opponent takes where its roster is numbered
+    /// (every variant has a suffix, so a bare team names no craft). Which of
+    /// them each opponent takes is the roster draw's, over team and craft:
+    /// chosen, not measured.
+    pub numbered_craft: &'static [&'static str],
+    /// Where the claim that the grid splits came from.
     pub origin: crate::effects::Origin,
 }
 

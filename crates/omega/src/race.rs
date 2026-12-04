@@ -401,6 +401,13 @@ pub const ERA_2048_ROSTER: oag_title::GuestRoster = oag_title::GuestRoster {
     // Unread: these are Omega's own re-textured copies of 2048's five craft, and
     // their `handlingstats.xml` ladder has not been listed.
     speed_classes: None,
+    // 2048's split, which Omega's own Race Box frames agree with: a 2048-era
+    // pick fields 2048-era hulls, an HD-era pick HD-era ones. Read off the
+    // picture only, no memory read (`docs/gameplay/2048-grid-field.md`).
+    grid_split: Some(oag_title::GridSplit {
+        numbered_craft: &["1", "2", "3"],
+        origin: oag_title::Origin::InheritedFrom("Wipeout 2048"),
+    }),
     origin: oag_title::Origin::Measured,
 };
 

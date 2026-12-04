@@ -195,7 +195,7 @@ pub use sound::{
 };
 pub use transition::ZoneTransition;
 pub use variants::{
-    GuestRoster, HullVariant, LIVERY_SEPARATOR, TeamVariant, TeamVariants, VariantJoin,
+    GridSplit, GuestRoster, HullVariant, LIVERY_SEPARATOR, TeamVariant, TeamVariants, VariantJoin,
     livery_variant, split_livery,
 };
 pub use zone_circuit::ZoneCircuit;
