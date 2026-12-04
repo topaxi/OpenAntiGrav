@@ -87,7 +87,8 @@ the same field splits it the other way round. **Read off the picture only**
 - the HD-circuit originals with a `FEISAR_C1` pick show HD-era hulls with
   Fury's red engine light, and `metropia`'s nearest rival is `EGX_c1` (the
   cyan, yellow-dotted pods and recessed centre channel; the plain EGX hull has a
-  round turbine), so Omega's HD-era grid wears the player's variant too
+  round turbine; a field forced to `EGX_c1` on ours renders the same hull, one forced
+  to `EGX` does not), so Omega's HD-era grid wears the player's variant too
   (`oag_omega::race::TEAM_VARIANTS`). Omega's `Ship_Construct` was not read.
 
 Omega keeps `Tigron` in its HD-era draw, as before; whether the original does
