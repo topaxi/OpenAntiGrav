@@ -1,4 +1,4 @@
-# Texture compression: BC pass-through and the opt-in ASTC re-encode
+# Texture compression: BC pass-through and the ASTC re-encode
 
 Every block-compressed texture a disc ships is BC: HD's and Fury's `.gtf` are DXT1/3/5
 (`docs/formats/gtf.md`), 2048's `.gxt` carry UBC1-3, Omega's `.gnf` BC7. **No disc authors ASTC**:
@@ -12,28 +12,42 @@ block texture it does one of three things, chosen by the device's features:
 | Device | Setting | Upload | Memory against RGBA8 |
 | --- | --- | --- | ---: |
 | `TEXTURE_COMPRESSION_BC` (every desktop GPU, Apple Silicon Macs) | any | the disc's own blocks, unchanged | 1/8 (BC1) or 1/4 |
-| no BC (phones: Mali, Adreno, Apple's iOS GPUs; the GL backend) | `original` (default) | decoded to `Rgba8Unorm` with the box-filtered mip chain | 1 |
-| no BC, samples ASTC LDR | `astc` | that same decoded picture and chain, re-encoded as ASTC 4x4 | 1/4 |
+| no BC, samples ASTC LDR (phones: Mali, Adreno, Apple's iOS GPUs) | `auto` (default) or `astc` | the picture and box-filtered mip chain below, re-encoded as ASTC 4x4 | 1/4 |
+| no BC, no ASTC; or `original` on any device without BC | any | decoded to `Rgba8Unorm` with the box-filtered mip chain | 1 |
 
 The device descriptor asks for `TEXTURE_COMPRESSION_ASTC` **only on an adapter without BC**
 (`mesh_render::device`), so a desktop device is requested exactly as before. The re-encode is
 **hardware's, not a platform's**: the rule is the two features, on any operating system.
 
-The `astc` row is this project's own transform of its own already-decoded output, not new
+The ASTC row is this project's own transform of its own already-decoded output, not new
 content: the texels going in are the ones `original` uploads, and what changes is the GPU memory
 format and a small loss. It is closer to `mip_chain`'s box filter than to a stand-in asset.
 
 ## The setting
 
-`[graphics] texture_compression = "original" | "astc"`, the TEXTURE COMPRESSION row on the
-graphics page (`OAG_GRAPHICS_TEXTURE_COMPRESSION`). Default `original`. Global rather than per
-title, because the device is. Read by the next race load.
+`[graphics] texture_compression = "auto" | "original" | "astc"`, the TEXTURE COMPRESSION row on
+the graphics page (`OAG_GRAPHICS_TEXTURE_COMPRESSION`). Default `auto` (2026-12-04, the
+maintainer's decision). Global rather than per title, because the device is. Read by the next
+race load.
+
+**`auto` follows the hardware**: ASTC on a device that lacks BC and samples ASTC, nothing to do
+elsewhere. It is decided by the two device features, never by a platform or device name. `auto`
+and `astc` therefore do the same on every device today; `auto` records that the player has not
+chosen, so a later change to the rule reaches them. The row shows it as `AUTO (ASTC)`
+(`OAG_GRAPHICS_TEXTURE_COMPRESSION_AUTO`), true wherever the row is shown. `auto` is not
+resolved when the setting is applied (`texture_cache::apply` runs before any device exists):
+both open the cache, and `astc::active_for` lets only a device that takes ASTC use it.
+
+**A settings file written before `auto` keeps `original`.** Every load writes the file back
+complete, so a file from 2026-11-26 to 2026-12-04 says `original` whether or not the player
+chose it, and it cannot be told from a choice. There is no migration (nothing is released);
+such a player picks `auto` in the row, or removes the key.
 
 **The row is shown only on a device that takes the re-encode** (`oag_game::texture_cache`). A
 boot builds its menu before the window and device exist, so the row is kept while no device was
 asked for and trimmed in `App::open_with` the moment one is; a live rebuild (language, mods) and
 the `--menu-page` capture trim it in `menu_tree::finish_definition` and `capture::menu_page`. On a
-device with BC the setting is inert even when the file says `astc`: `astc::active` checks the
+device with BC the setting is inert whatever the file says: `astc::active` checks the
 device, not the setting alone.
 
 ## The encoder
@@ -140,6 +154,10 @@ the APK now carries the NDK's `libc++_shared.so` (1.8 MB, about 0.6 MB compresse
 
 ## Known limits
 
+- **The first race on a circuit is not slowed at load, and is now the default path.** A miss
+  uploads RGBA8 and queues the encode, so the load never waits for the encoder; the cost is one
+  busy core and RGBA8 memory until the next load. Omega's BC7 encode took 12 times as long as
+  HD's on the host (table above) and is not measured on a phone.
 - **Wipeout Zone's two-stage arrays** (`mesh_render::zone::layered`) copy the inner and outer
   stage into one array and need matching formats. While the cache is still filling, one stage can
   be ASTC and the other RGBA8; the copy then draws the inner stage on both sides of the transition
