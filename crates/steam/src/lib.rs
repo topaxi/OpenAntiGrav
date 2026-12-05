@@ -1,0 +1,313 @@
+//! Non-Steam shortcuts for a player's Steam library.
+//!
+//! [`Steam`] is one account's `config` folder on one install. [`Steam::add`]
+//! registers a title there, [`Steam::remove`] takes it out, and both refuse
+//! while Steam runs. The pieces are public so each can be tested alone:
+//! [`install`] finds installs and accounts, [`running`] tells if Steam is up,
+//! [`vdf`] is the binary format and [`shortcuts`] the list inside it.
+
+pub mod install;
+pub mod layout;
+pub mod running;
+pub mod shortcuts;
+pub mod vdf;
+
+#[cfg(test)]
+mod fixtures;
+
+use std::fmt;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+pub use install::{Account, Choice, Install};
+pub use running::Probe;
+pub use shortcuts::{Change, LAUNCH_FLAG, Shortcuts, Spec};
+
+/// The suffix of the one-time copy of the shortcut list taken before our first change.
+const BACKUP: &str = "oag-backup";
+
+/// Artwork for one shortcut, as PNG files' bytes. Every part is optional.
+#[derive(Debug, Clone, Default)]
+pub struct Artwork {
+    /// 1920x620 library background (`<appid>_hero.png`).
+    pub hero: Option<Vec<u8>>,
+    /// 460x215 wide capsule (`<appid>.png`).
+    pub wide: Option<Vec<u8>>,
+    /// 600x900 portrait capsule (`<appid>p.png`).
+    pub portrait: Option<Vec<u8>>,
+    /// The shortcut's icon (`<appid>_icon.png`).
+    pub icon: Option<Vec<u8>>,
+}
+
+/// Why an operation did not happen.
+#[derive(Debug)]
+pub enum Error {
+    /// Steam is running and would overwrite the change.
+    SteamRunning,
+    /// The title id is empty.
+    BadTitleId,
+    /// The shortcut list is not a file this crate will rewrite.
+    Vdf(vdf::Error),
+    /// A file could not be read or written.
+    Io {
+        /// What was being done.
+        what: &'static str,
+        /// To which file.
+        path: PathBuf,
+        /// The system's reason.
+        source: std::io::Error,
+    },
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::SteamRunning => write!(
+                f,
+                "Steam is running; close it completely (Steam menu, Exit), then try again"
+            ),
+            Self::BadTitleId => write!(f, "the title has no id"),
+            Self::Vdf(why) => write!(
+                f,
+                "shortcuts.vdf is not in a form that is safe to rewrite ({why}); it was left alone"
+            ),
+            Self::Io { what, path, source } => {
+                write!(f, "{what} {}: {source}", path.display())
+            }
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// What an [`Steam::add`] did.
+#[derive(Debug)]
+pub struct Added {
+    /// New, updated or already right.
+    pub change: Change,
+    /// The id Steam files the shortcut and its artwork under.
+    pub appid: u32,
+    /// The name the library shows the shortcut under, which is the player's if they renamed it.
+    pub name: String,
+    /// Artwork that could not be placed. The shortcut was still written.
+    pub warnings: Vec<String>,
+}
+
+/// One account on one install.
+#[derive(Debug, Clone)]
+pub struct Steam {
+    /// The install.
+    pub install: Install,
+    /// The account.
+    pub account: Account,
+    /// How to tell Steam is running.
+    pub probe: Probe,
+    /// Write even while Steam runs. Steam may overwrite the change when it
+    /// exits; only an explicit request from the user sets this.
+    pub allow_running: bool,
+}
+
+impl Steam {
+    /// `config/shortcuts.vdf`.
+    #[must_use]
+    pub fn shortcuts_path(&self) -> PathBuf {
+        self.account.dir.join("config/shortcuts.vdf")
+    }
+
+    /// `config/grid`, where artwork goes.
+    #[must_use]
+    pub fn grid_dir(&self) -> PathBuf {
+        self.account.dir.join("config/grid")
+    }
+
+    fn load(&self) -> Result<Shortcuts, Error> {
+        match fs::read(self.shortcuts_path()) {
+            Ok(bytes) => Shortcuts::parse(&bytes).map_err(Error::Vdf),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Shortcuts::empty()),
+            Err(source) => Err(Error::Io {
+                what: "reading",
+                path: self.shortcuts_path(),
+                source,
+            }),
+        }
+    }
+
+    /// Whether `title_id` has a shortcut here. Reads only, so it works while
+    /// Steam runs.
+    ///
+    /// # Errors
+    /// The list cannot be read.
+    pub fn registered(&self, title_id: &str) -> Result<bool, Error> {
+        Ok(self.load()?.entry_of(title_id).is_some())
+    }
+
+    /// Registers `spec`, or updates its existing shortcut, and places `art`.
+    ///
+    /// # Errors
+    /// Steam is running, the list is unreadable or cannot be written. Nothing
+    /// is changed then. Artwork trouble is a warning in the result instead.
+    pub fn add(&self, spec: &Spec, art: &Artwork) -> Result<Added, Error> {
+        if spec.title_id.is_empty() {
+            return Err(Error::BadTitleId);
+        }
+        if !self.allow_running && self.probe.steam_running() {
+            return Err(Error::SteamRunning);
+        }
+        let mut list = self.load()?;
+        let appid = list
+            .appid_of(&spec.title_id)
+            .unwrap_or_else(|| shortcuts::new_appid(&spec.exe, &spec.name));
+        let mut spec = spec.clone();
+        let mut warnings = Vec::new();
+        let icon = place_art(&self.grid_dir(), appid, art, &mut warnings);
+        if let Some(path) = icon {
+            spec.icon = path.display().to_string();
+        }
+        let change = list.upsert(&spec);
+        if change != Change::Unchanged {
+            self.save(&list)?;
+        }
+        let name = list
+            .entry_of(&spec.title_id)
+            .and_then(|e| e.str("AppName"))
+            .unwrap_or(&spec.name)
+            .to_string();
+        Ok(Added {
+            change,
+            appid,
+            name,
+            warnings,
+        })
+    }
+
+    /// Removes `title_id`'s shortcut and the artwork we placed for it. Nothing
+    /// else is touched; the title's own files are not ours to delete.
+    ///
+    /// Returns whether there was a shortcut.
+    ///
+    /// # Errors
+    /// Steam is running, or the list is unreadable or cannot be written.
+    pub fn remove(&self, title_id: &str) -> Result<bool, Error> {
+        if !self.allow_running && self.probe.steam_running() {
+            return Err(Error::SteamRunning);
+        }
+        let mut list = self.load()?;
+        let Some(appid) = list.appid_of(title_id) else {
+            return Ok(false);
+        };
+        let name = list
+            .entry_of(title_id)
+            .and_then(|e| e.str("AppName"))
+            .map(str::to_string);
+        if !list.remove(title_id) {
+            return Ok(false);
+        }
+        self.save(&list)?;
+        remove_art(&self.grid_dir(), appid);
+        if let Some(name) = name {
+            layout::remove(&self.install.root, self.account.id, &name);
+        }
+        Ok(true)
+    }
+
+    fn save(&self, list: &Shortcuts) -> Result<(), Error> {
+        let path = self.shortcuts_path();
+        let bytes = list.to_bytes().map_err(Error::Vdf)?;
+        let io = |what, source| Error::Io {
+            what,
+            path: path.clone(),
+            source,
+        };
+        if let Some(dir) = path.parent() {
+            fs::create_dir_all(dir).map_err(|e| io("creating the folder of", e))?;
+        }
+        let existing = fs::metadata(&path).ok();
+        if existing.is_some() {
+            let backup = path.with_extension(format!("vdf.{BACKUP}"));
+            if !backup.exists() {
+                fs::copy(&path, &backup).map_err(|e| io("backing up", e))?;
+            }
+        }
+        oag_io::write_bytes(&path, bytes).map_err(|e| io("writing", e))?;
+        if let Some(meta) = existing {
+            let _ = fs::set_permissions(&path, meta.permissions());
+        }
+        Ok(())
+    }
+}
+
+fn manifest(grid: &Path, appid: u32) -> PathBuf {
+    grid.join(format!("{appid}.oag-art"))
+}
+
+/// Writes each part of `art` under `grid` unless a file of that name exists
+/// that we did not place (the player's own artwork wins). Returns the icon's
+/// path when the icon is in place.
+fn place_art(
+    grid: &Path,
+    appid: u32,
+    art: &Artwork,
+    warnings: &mut Vec<String>,
+) -> Option<PathBuf> {
+    let parts: [(&Option<Vec<u8>>, String); 4] = [
+        (&art.hero, format!("{appid}_hero.png")),
+        (&art.wide, format!("{appid}.png")),
+        (&art.portrait, format!("{appid}p.png")),
+        (&art.icon, format!("{appid}_icon.png")),
+    ];
+    if parts.iter().all(|(bytes, _)| bytes.is_none()) {
+        return None;
+    }
+    let ours = fs::read_to_string(manifest(grid, appid)).unwrap_or_default();
+    let mut placed: Vec<String> = ours.lines().map(str::to_string).collect();
+    let mut icon = None;
+    if let Err(e) = fs::create_dir_all(grid) {
+        warnings.push(format!(
+            "artwork skipped, cannot create {}: {e}",
+            grid.display()
+        ));
+        return None;
+    }
+    for (bytes, name) in parts {
+        let Some(bytes) = bytes else { continue };
+        let path = grid.join(&name);
+        let is_ours = placed.contains(&name);
+        if path.exists() && !is_ours {
+            if name.ends_with("_icon.png") {
+                icon = Some(path);
+            }
+            continue;
+        }
+        match oag_io::write_bytes(&path, bytes) {
+            Ok(()) => {
+                if !is_ours {
+                    placed.push(name.clone());
+                }
+                if name.ends_with("_icon.png") {
+                    icon = Some(path);
+                }
+            }
+            Err(e) => warnings.push(format!("artwork {name} not written: {e}")),
+        }
+    }
+    if let Err(e) = oag_io::write(manifest(grid, appid), placed.join("\n")) {
+        warnings.push(format!("artwork list not written: {e}"));
+    }
+    icon
+}
+
+fn remove_art(grid: &Path, appid: u32) {
+    let list = manifest(grid, appid);
+    if let Ok(text) = fs::read_to_string(&list) {
+        for name in text.lines() {
+            if name.contains('/') || name.contains("..") {
+                continue;
+            }
+            let _ = fs::remove_file(grid.join(name));
+        }
+        let _ = fs::remove_file(list);
+    }
+}
+
+#[cfg(test)]
+mod tests;

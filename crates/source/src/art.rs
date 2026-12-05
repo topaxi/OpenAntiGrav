@@ -2,9 +2,11 @@
 //!
 //! Read at run time from the player's own files and never copied into the
 //! project (`docs/ui/launcher.md`, "Where the art comes from", lists each
-//! location and the page that documents it); the one copy there is, a
+//! location and the page that documents it); the only copies there are, a
 //! player-run command placing an Omega package's pictures beside the unpacked
-//! files ([`write_ps4_folder_art`]), stays in the player's own folder. What is
+//! files ([`write_ps4_folder_art`]), and the player's Add to Steam, which crops
+//! a picture into their own Steam folder (`docs/tools/steam.md`), stay in the
+//! player's own folders. What is
 //! read depends on what the source *is*, not on which title it turns out to be:
 //!
 //! | source | picture | logo drawn over it |

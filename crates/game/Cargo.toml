@@ -66,6 +66,8 @@ oag-physics.workspace = true
 oag-race.workspace = true
 oag-raceplay = { workspace = true, features = ["view"] }
 oag-source.workspace = true
+# Non-Steam shortcuts: `crate::steam` (`docs/tools/steam.md`).
+oag-steam.workspace = true
 oag-trackfile.workspace = true
 # An author's PNG for a track's own loading screen (`oag_game::loading::track`).
 png.workspace = true

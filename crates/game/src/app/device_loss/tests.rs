@@ -123,6 +123,8 @@ fn a_game_started_the_way_a_player_starts_it_may_restart() {
         &["--source=pulse.chd", "--dlc", "pack", "--no-intro"],
         &["pulse.chd", "--launcher", "--pick-language"],
         &["--launcher", "--launcher-list"],
+        &["--launch-title", "wipeout-pulse-psp"],
+        &["--launch-title=wipeout-pulse-psp"],
         &["pulse.chd", "--script", "45:lose-device"],
     ] {
         assert!(restartable_args(&args(list)), "{list:?}");

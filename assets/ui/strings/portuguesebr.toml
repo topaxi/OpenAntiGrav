@@ -600,3 +600,16 @@ OAG_LAUNCHER_START = { text = "ENTER OU X INICIAR", human = false }
 OAG_LAUNCHER_PICTURE = { text = "C OU QUADRADO PRÓXIMA IMAGEM", human = false }
 OAG_LAUNCHER_QUIT = { text = "ESC SAIR", human = false }
 OAG_LAUNCHER_ENCRYPTED = { text = "CRIPTOGRAFADO - DIGITE A CHAVE DO DISCO", human = false }
+
+# The title chooser's Steam action (`crates/game/src/launcher/steam.rs`).
+OAG_STEAM_ADD = { text = "V OU TRIÂNGULO ADICIONAR À STEAM", human = false }
+OAG_STEAM_REMOVE = { text = "V OU TRIÂNGULO REMOVER DA STEAM", human = false }
+OAG_STEAM_BADGE = { text = "NA STEAM", human = false }
+OAG_STEAM_WORKING = { text = "AGUARDE...", human = false }
+OAG_STEAM_ADDED = { text = "ADICIONADO À STEAM - REINICIE A STEAM", human = false }
+OAG_STEAM_UPDATED = { text = "ATALHO DA STEAM ATUALIZADO - REINICIE A STEAM", human = false }
+OAG_STEAM_ALREADY = { text = "JÁ ESTÁ NA STEAM", human = false }
+OAG_STEAM_REMOVED = { text = "REMOVIDO DA STEAM - REINICIE A STEAM", human = false }
+OAG_STEAM_NOT_ADDED = { text = "NÃO ESTÁ NA STEAM", human = false }
+OAG_STEAM_RUNNING = { text = "A STEAM ESTÁ ABERTA - FECHE A STEAM ANTES", human = false }
+OAG_STEAM_FAILED = { text = "FALHA NO ATALHO DA STEAM - VEJA O LOG", human = false }

@@ -11,6 +11,7 @@
 
 use crate::launcher::{self, Launcher, art};
 use crate::render::Renderer;
+use crate::steam::{self, Report};
 use oag_gameplay::input::Input;
 use oag_hud::sprite::Sheet;
 use oag_thread::Task;
@@ -37,6 +38,8 @@ pub(crate) struct LauncherStage {
     requested: Vec<String>,
     /// [`Self::sheet`] has changed and the renderer has not been told.
     upload: bool,
+    /// The Steam change in flight, and the id it is for.
+    steam: Option<(String, Task<Report>)>,
 }
 
 /// The chooser's reach on a `viewport` taller than its PSP grid (`oag_ui::bands`).
@@ -54,12 +57,44 @@ impl LauncherStage {
             art: None,
             requested: Vec::new(),
             upload: false,
+            steam: None,
         }
     }
 
     /// Whether a card's art is still being read.
     pub(crate) fn reading_art(&self) -> bool {
-        self.art.is_some() || self.wants_art()
+        self.art.is_some() || self.wants_art() || self.steam.is_some()
+    }
+
+    /// Takes a finished Steam change, and starts the one the player asked for.
+    ///
+    /// On a worker: it reads the disc's picture, writes four PNGs and the
+    /// shortcut list.
+    fn poll_steam(&mut self) {
+        if let Some((id, task)) = &mut self.steam
+            && task.is_finished()
+        {
+            let report = match task.join() {
+                Some(Ok(report)) => report,
+                _ => Report::Failed("the Steam task stopped".into()),
+            };
+            self.launcher.set_steam_report(id, &report);
+            self.steam = None;
+        }
+        if self.steam.is_none()
+            && let Some(request) = self.launcher.take_steam_request()
+        {
+            let row = self.launcher.steam_candidate(&request).cloned();
+            let (id, add) = (request.id.clone(), request.add);
+            let task = Task::spawn("steam-shortcut", move || {
+                let report = steam_change(&id, add, row.as_ref());
+                if let Report::Failed(why) = &report {
+                    log::warn!("steam: {why}");
+                }
+                report
+            });
+            self.steam = Some((request.id, task));
+        }
     }
 
     /// Cards, with a disc no read has covered: the first frame, a dropped disc,
@@ -74,6 +109,7 @@ impl LauncherStage {
 
     /// Takes a finished read, and starts one for whatever has none.
     pub(crate) fn poll_art(&mut self) {
+        self.poll_steam();
         if let Some(task) = &mut self.art
             && task.is_finished()
         {
@@ -144,5 +180,18 @@ impl LauncherStage {
             viewport,
             None,
         );
+    }
+}
+
+/// One Add or Remove, from a fresh look at the Steam install.
+fn steam_change(id: &str, add: bool, row: Option<&launcher::Candidate>) -> Report {
+    let steam = match steam::connect_here(None) {
+        Ok(steam) => steam,
+        Err(why) => return Report::Failed(why.to_string()),
+    };
+    match (add, row) {
+        (true, Some(row)) => steam::add(&steam, row),
+        (true, None) => Report::Failed("that title is not installed".into()),
+        (false, _) => steam::remove(&steam, id),
     }
 }

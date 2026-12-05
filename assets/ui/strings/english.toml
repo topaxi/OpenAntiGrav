@@ -789,3 +789,16 @@ OAG_LAUNCHER_START = { text = "ENTER OR X START", human = false }
 OAG_LAUNCHER_PICTURE = { text = "C OR SQUARE NEXT IMAGE", human = false }
 OAG_LAUNCHER_QUIT = { text = "ESCAPE QUIT", human = false }
 OAG_LAUNCHER_ENCRYPTED = { text = "ENCRYPTED - ENTER ITS DISC KEY", human = false }
+
+# The title chooser's Steam action (`crates/game/src/launcher/steam.rs`).
+OAG_STEAM_ADD = { text = "V OR TRIANGLE ADD TO STEAM", human = false }
+OAG_STEAM_REMOVE = { text = "V OR TRIANGLE REMOVE FROM STEAM", human = false }
+OAG_STEAM_BADGE = { text = "IN STEAM", human = false }
+OAG_STEAM_WORKING = { text = "WORKING...", human = false }
+OAG_STEAM_ADDED = { text = "ADDED TO STEAM - RESTART STEAM TO SEE IT", human = false }
+OAG_STEAM_UPDATED = { text = "STEAM SHORTCUT UPDATED - RESTART STEAM", human = false }
+OAG_STEAM_ALREADY = { text = "ALREADY IN STEAM", human = false }
+OAG_STEAM_REMOVED = { text = "REMOVED FROM STEAM - RESTART STEAM", human = false }
+OAG_STEAM_NOT_ADDED = { text = "NOT IN STEAM", human = false }
+OAG_STEAM_RUNNING = { text = "STEAM IS RUNNING - EXIT STEAM FIRST", human = false }
+OAG_STEAM_FAILED = { text = "STEAM SHORTCUT FAILED - SEE THE LOG", human = false }

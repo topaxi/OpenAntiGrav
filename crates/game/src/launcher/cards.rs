@@ -320,6 +320,10 @@ impl Launcher {
         if input.take(Button::Square) {
             self.cycle(self.focused_card());
         }
+        if input.take(Button::Triangle) {
+            self.steam_toggle();
+        }
+        self.steam_tick();
         let confirmed = input.take(Button::Cross) | input.take(Button::Start);
         if confirmed { self.confirm_card() } else { None }
     }
@@ -391,6 +395,7 @@ impl Launcher {
             text: super::build_label(),
             wrap_width: None,
         });
+        self.draw_steam_message(&mut out);
         for (index, (card, rect)) in list.iter().zip(&rects).enumerate() {
             let badge = shares_title(&list, card);
             self.draw_card(&mut out, sheet, card, *rect, index == cards.focus, badge);
@@ -496,6 +501,7 @@ impl Launcher {
         if card.variants.len() > 1 {
             self.draw_disc(out, sheet, rect, focused);
         }
+        self.draw_steam_badge(out, rect, row);
         if badge {
             let label = row.platform.to_string();
             let width = label.len() as f32 * BADGE_CHAR + 6.0;
@@ -867,7 +873,7 @@ const LOGO_WIDTH: f32 = 0.5;
 
 const CARD_BACK: [f32; 4] = [0.08, 0.10, 0.16, 1.0];
 const FRAME: [f32; 4] = [0.36, 0.66, 1.0, 1.0];
-const DISC_BACK: [f32; 4] = [0.0, 0.0, 0.0, 0.6];
+pub(super) const DISC_BACK: [f32; 4] = [0.0, 0.0, 0.0, 0.6];
 
 #[cfg(test)]
 mod tests;
