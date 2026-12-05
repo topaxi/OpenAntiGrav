@@ -34,6 +34,7 @@ mod race_run;
 mod race_setup;
 mod render;
 mod render_overrides;
+pub(crate) mod steam;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -45,6 +46,10 @@ mod render_overrides;
 pub(crate) struct Cli {
     #[command(flatten)]
     pub(crate) boot: boot::BootArgs,
+
+    /// `--launch-title` and the `--steam-*` commands - see [`steam::SteamArgs`].
+    #[command(flatten)]
+    pub(crate) steam: steam::SteamArgs,
 
     /// Render one frame to a PNG and exit, without opening a window.
     #[arg(long)]

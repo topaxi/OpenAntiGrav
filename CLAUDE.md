@@ -184,6 +184,7 @@ ADRs are `docs/architecture/adr/NNNN-*.md`.
 | `oag-thread` | A closure on another thread on every target. Depends on nothing of ours. |
 | `oag-avcodec` | FFmpeg's `libavcodec` built from source and linked (ADR-0101, ADR-0105, ADR-0106: ATRAC3+, Bink audio, movie pictures, the PS2 launcher card's backdrop). `oag-music` and `oag-game` link it on every native target; no build needs the `ffmpeg` executable; the web loads it as a separate module (ADR-0107). Needs `make`, NASM, and on a native Windows MSVC build a POSIX shell (releases cross-build with `cargo-xwin`). Leaf. |
 | `oag-io` | File I/O helpers: the atomic write (ADR-0095). Std only; leaf. |
+| `oag-steam` | Non-Steam shortcuts: Steam installs and accounts, the binary `shortcuts.vdf`, artwork placement (`docs/tools/steam.md`). Depends on `oag-io` only; knows no title. |
 | `oag-log` | Binaries' log sink: terminal plus a pruned timestamped file. |
 | `oag-mobile` | Android/iOS app glue under `oag-game` (ADR-0065). |
 | `oag-mod` | Mods (folder, `.zip`, `.oagmod`), `oag-mod.toml`, search path, built-in `oag-extras` (ADR-0066). |

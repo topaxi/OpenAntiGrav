@@ -13,7 +13,8 @@
 #
 # Usage:
 #   scripts/deploy-to-deck.sh [host] [--skip-build] [--appimage FILE]
-#                             [--dry-run] [--scp] [--fast]
+#                             [--dry-run] [--scp] [--fast] [--no-steam]
+#                             [--steam-force]
 #
 #   host          user@host to deploy to. Default: $OAG_DECK_HOST or
 #                 deck@steamdeck.
@@ -24,6 +25,11 @@
 #                 Touches nothing, locally or on the remote, beyond the ssh
 #                 probes needed to resolve paths.
 #   --scp         Force scp instead of probing the remote for rsync.
+#   --no-steam    Do not add the installed titles to the Deck's Steam library.
+#   --steam-force Add them even while Steam is running there (Steam may
+#                 overwrite the change when it exits; docs/tools/steam.md).
+#                 Without it a running Steam is left alone and the step says
+#                 how to finish by hand.
 #   --fast        Build with `build-appimage.sh --fast` (thin LTO, mold): a quick
 #                 edit-deploy loop, slower at run time, never for measuring.
 
@@ -38,6 +44,8 @@ dry_run=0
 force_scp=0
 host_given=0
 fast=0
+steam=1
+steam_force=0
 
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die()  { echo "error: $*" >&2; exit 1; }
@@ -50,6 +58,8 @@ while [[ $# -gt 0 ]]; do
         --dry-run)    dry_run=1; shift ;;
         --scp)        force_scp=1; shift ;;
         --fast)       fast=1; shift ;;
+        --no-steam)   steam=0; shift ;;
+        --steam-force) steam_force=1; shift ;;
         -h|--help) awk 'NR>2 && /^#/ {sub(/^# ?/,""); print; next} NR>2 {exit}' \
                        "${BASH_SOURCE[0]}"; exit 0 ;;
         -*) die "unknown argument: $1" ;;
@@ -109,6 +119,20 @@ fi
 if ! (( dry_run )); then
     # Run on the Deck itself, so this is the build that is there now.
     echo "installed: $(ssh "$host" "'$desktop_dir/$(basename "$appimage")' --version" 2>&1 | tail -n1)"
+fi
+
+if (( steam )) && ! (( dry_run )); then
+    # Every title the AppImage finds on the Deck, as its own non-Steam game.
+    # A failure (Steam running, no data pushed yet) does not fail the deploy.
+    step "Adding the installed titles to Steam on $host"
+    force=()
+    (( steam_force )) && force=(--steam-force)
+    if ssh "$host" "'$desktop_dir/$(basename "$appimage")' --steam-add all ${force[*]:-}"; then
+        echo "Restart Steam on the Deck to see them."
+    else
+        echo "note: not added. Exit Steam on the Deck (Steam menu, Exit) and re-run, or pass --steam-force;" >&2
+        echo "      titles need their game data first: just push-data deck $host" >&2
+    fi
 fi
 
 step "Done"

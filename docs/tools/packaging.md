@@ -285,6 +285,8 @@ shortcut's launch options (Properties, Launch Options):
 APPIMAGE_EXTRACT_AND_RUN=1 %command%
 ```
 
+The chooser can write this shortcut for you, per title, with the option included: [steam.md](steam.md).
+
 ## <a id="glibc"></a>The glibc floor
 
 **The one real portability constraint.** A dynamically linked binary records the

@@ -203,6 +203,10 @@ fn new_event_loop() -> Result<EventLoop<()>> {
 
 /// The command line, run: to the end when nothing needs a window, otherwise as far as the window.
 fn run(mut cli: Cli) -> Result<()> {
+    if cli::steam::run_command(&cli.steam)? {
+        return Ok(());
+    }
+    cli::steam::resolve_launch(&cli.steam, &mut cli.boot.source)?;
     cli::benchmark::resolve_title(&cli.benchmark, &mut cli.boot.source)?;
     match launch(cli)? {
         Launch::Done => Ok(()),
@@ -839,10 +843,11 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             return chooser;
         }
         let table = oag_ui::strings::project_table(settings.language.as_deref());
-        chooser.with_cards(
+        let chooser = chooser.with_cards(
             launcher::cards::Words::from_table(&table),
             settings.launcher.pictures.clone(),
-        )
+        );
+        with_steam_action(chooser, &table)
     });
 
     // With no chooser there is exactly one source and it is loaded before the
@@ -1053,3 +1058,38 @@ use oag_ui::{language, menu};
 
 #[cfg(test)]
 mod tests;
+
+/// Offers the chooser's Steam action when this machine has a Steam install and
+/// a Steam account to write to (`docs/tools/steam.md`). Elsewhere the chooser
+/// is as it was.
+fn with_steam_action(
+    chooser: launcher::Launcher,
+    table: &oag_ui::language::StringTable,
+) -> launcher::Launcher {
+    #[cfg(target_os = "linux")]
+    {
+        use crate::steam;
+        match steam::connect_here(None) {
+            Ok(steam_lib) => {
+                let registered = steam::ids(chooser.rows())
+                    .into_iter()
+                    .filter(|id| steam::registered(&steam_lib, id))
+                    .collect();
+                return chooser.with_steam(launcher::steam::Words::from_table(table), registered);
+            }
+            Err(why @ steam::Unavailable::NoSteam) => log::debug!("steam: {why}"),
+            // An install that cannot say which account: the action is offered and
+            // its result says why nothing was written.
+            Err(why) => {
+                log::debug!("steam: {why}");
+                return chooser.with_steam(
+                    launcher::steam::Words::from_table(table),
+                    std::collections::BTreeSet::new(),
+                );
+            }
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = table;
+    chooser
+}

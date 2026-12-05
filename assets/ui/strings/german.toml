@@ -432,6 +432,19 @@ OAG_LAUNCHER_PICTURE = { text = "C ODER QUADRAT NÄCHSTES IMAGE", human = false 
 OAG_LAUNCHER_QUIT = { text = "ESC BEENDEN", human = false }
 OAG_LAUNCHER_ENCRYPTED = { text = "VERSCHLÜSSELT - DISC-SCHLÜSSEL EINGEBEN", human = false }
 
+# The title chooser's Steam action (`crates/game/src/launcher/steam.rs`).
+OAG_STEAM_ADD = { text = "V ODER DREIECK ZU STEAM HINZUFÜGEN", human = false }
+OAG_STEAM_REMOVE = { text = "V ODER DREIECK AUS STEAM ENTFERNEN", human = false }
+OAG_STEAM_BADGE = { text = "IN STEAM", human = false }
+OAG_STEAM_WORKING = { text = "BITTE WARTEN...", human = false }
+OAG_STEAM_ADDED = { text = "ZU STEAM HINZUGEFÜGT - STEAM NEU STARTEN", human = false }
+OAG_STEAM_UPDATED = { text = "STEAM-VERKNÜPFUNG AKTUALISIERT - STEAM NEU STARTEN", human = false }
+OAG_STEAM_ALREADY = { text = "SCHON IN STEAM", human = false }
+OAG_STEAM_REMOVED = { text = "AUS STEAM ENTFERNT - STEAM NEU STARTEN", human = false }
+OAG_STEAM_NOT_ADDED = { text = "NICHT IN STEAM", human = false }
+OAG_STEAM_RUNNING = { text = "STEAM LÄUFT - STEAM ZUERST BEENDEN", human = false }
+OAG_STEAM_FAILED = { text = "STEAM-VERKNÜPFUNG FEHLGESCHLAGEN - SIEHE LOG", human = false }
+
 [untranslated]
 ids = [
     # TEXTURE COMPRESSION's `auto` label; no translation pass yet.

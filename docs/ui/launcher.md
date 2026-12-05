@@ -14,7 +14,7 @@ edge, with their click rects; the cards or list stay put and the on-screen keybo
 
 One card per title, drawn from the title's own system art: the picture the
 console shows for the game, read at run time from the player's own files.
-Nothing is copied out of an image, cached to disk or shipped.
+Nothing is copied out of an image, cached to disk or shipped, except by the one action a player asks for: **Add to Steam** ([steam.md](../tools/steam.md)) writes the picture, cropped, into the player's own Steam folder.
 
 - **One card per title and platform**, however many images of it there are: Pulse
   on PSP and on PS2 are two cards, and a copy whose platform is unknown (an
@@ -51,6 +51,8 @@ Nothing is copied out of an image, cached to disk or shipped.
 | keyboard | arrows | Enter, X | C | Escape |
 | mouse | hover; wheel steps | click the card | click the disc | click ESCAPE QUIT |
 | touch | | tap the card | tap the disc | tap ESCAPE QUIT |
+
+On Linux, where a Steam install with an account is found, **V** or **Triangle** (or a click on the hint at the top right) adds the focused title to the Steam library, or removes it when it is already there; a card in the library wears an `IN STEAM` badge. Steam must be closed ([steam.md](../tools/steam.md)).
 
 The disc's hit area (24x24 of the 480x272 grid) is larger than the glyph.
 

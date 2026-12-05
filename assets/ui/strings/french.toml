@@ -342,6 +342,19 @@ OAG_LAUNCHER_START = { text = "ENTRÉE OU X LANCER", human = false }
 OAG_LAUNCHER_PICTURE = { text = "C OU CARRÉ IMAGE SUIVANTE", human = false }
 OAG_LAUNCHER_QUIT = { text = "ÉCHAP QUITTER", human = false }
 OAG_LAUNCHER_ENCRYPTED = { text = "CHIFFRÉ - SAISISSEZ SA CLÉ DE DISQUE", human = false }
+
+# The title chooser's Steam action (`crates/game/src/launcher/steam.rs`).
+OAG_STEAM_ADD = { text = "V OU TRIANGLE AJOUTER À STEAM", human = false }
+OAG_STEAM_REMOVE = { text = "V OU TRIANGLE RETIRER DE STEAM", human = false }
+OAG_STEAM_BADGE = { text = "DANS STEAM", human = false }
+OAG_STEAM_WORKING = { text = "PATIENTEZ...", human = false }
+OAG_STEAM_ADDED = { text = "AJOUTÉ À STEAM - REDÉMARREZ STEAM", human = false }
+OAG_STEAM_UPDATED = { text = "RACCOURCI STEAM MIS À JOUR - REDÉMARREZ STEAM", human = false }
+OAG_STEAM_ALREADY = { text = "DÉJÀ DANS STEAM", human = false }
+OAG_STEAM_REMOVED = { text = "RETIRÉ DE STEAM - REDÉMARREZ STEAM", human = false }
+OAG_STEAM_NOT_ADDED = { text = "PAS DANS STEAM", human = false }
+OAG_STEAM_RUNNING = { text = "STEAM EST OUVERT - QUITTEZ STEAM D'ABORD", human = false }
+OAG_STEAM_FAILED = { text = "ÉCHEC DU RACCOURCI STEAM - VOIR LE JOURNAL", human = false }
 OAG_MENU_LICENCES = { text = "LICENCES", human = false }
 OAG_MENU_LICENCES_SUBTITLE = { text = "Les logiciels et les ressources de cette version, et leurs conditions", human = false }
 OAG_LICENCES_PAGE_TITLE = { text = "LICENCES", human = false }

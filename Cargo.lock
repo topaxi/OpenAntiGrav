@@ -3234,6 +3234,7 @@ dependencies = [
  "oag-shader-check",
  "oag-sound",
  "oag-source",
+ "oag-steam",
  "oag-tables",
  "oag-testdata",
  "oag-texture",
@@ -3813,6 +3814,14 @@ dependencies = [
  "oag-title",
  "oag-weapons",
  "zip",
+]
+
+[[package]]
+name = "oag-steam"
+version = "0.1.0"
+dependencies = [
+ "oag-io",
+ "oag-testdata",
 ]
 
 [[package]]

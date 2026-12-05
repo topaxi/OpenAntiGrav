@@ -46,6 +46,7 @@ members = [
   "crates/shader-check",
   "crates/sound",
   "crates/source",
+  "crates/steam",
   "crates/tables",
   "crates/testdata",
   "crates/thread",
@@ -96,6 +97,7 @@ oag-modhost = { path = "crates/modhost" }
 oag-ext-abi = { path = "crates/ext-abi" }
 oag-input = { path = "crates/input" }
 oag-io = { path = "crates/io" }
+oag-steam = { path = "crates/steam" }
 oag-livery = { path = "crates/livery" }
 oag-mesh = { path = "crates/mesh" }
 oag-music = { path = "crates/music" }

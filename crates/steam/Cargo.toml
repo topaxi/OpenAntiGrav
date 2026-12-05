@@ -1,0 +1,18 @@
+[package]
+name = "oag-steam"
+description = "Non-Steam shortcuts: finding a Steam install, reading and writing shortcuts.vdf, and the shortcut's artwork"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+oag-io.workspace = true
+
+[dev-dependencies]
+oag-testdata.workspace = true
+
+[lints]
+workspace = true

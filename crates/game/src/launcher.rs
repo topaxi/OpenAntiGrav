@@ -52,9 +52,10 @@ use oag_ui::hints::{Entry, Hint, Line, Press};
 use oag_display::space::SCREEN;
 
 pub mod art;
-mod backdrop;
+pub(crate) mod backdrop;
 pub mod cards;
 pub mod key_entry;
+pub mod steam;
 use key_entry::KeyEntry;
 
 /// One disc image the chooser offers.
@@ -321,6 +322,8 @@ pub struct Launcher {
     hovering: bool,
     /// The card view's state, `None` for the list.
     cards: Option<cards::Cards>,
+    /// The Steam action, `None` where there is no Steam.
+    steam: Option<steam::SteamUi>,
 }
 
 impl Launcher {
@@ -342,6 +345,7 @@ impl Launcher {
             paste_requested: false,
             hovering: false,
             cards: None,
+            steam: None,
         }
     }
 
@@ -369,6 +373,7 @@ impl Launcher {
             paste_requested: false,
             hovering: false,
             cards: None,
+            steam: None,
         }
     }
 
@@ -1013,14 +1018,26 @@ pub fn hints(launcher: &Launcher) -> Vec<Hint> {
         return Vec::new();
     }
     let entries = launcher.card_hint_entries().unwrap_or_else(hint_entries);
-    let line = Line {
+    let steam = launcher
+        .steam_hint()
+        .filter(|_| !launcher.steam_message_shown());
+    let mut lines = vec![Line {
         entries: &entries,
         x: MARGIN,
         y: SCREEN.1 - 20.0,
         align: Align::Left,
         height: HINT_HEIGHT,
-    };
-    oag_ui::hints::legend(oag_ui::font::builtin(), 1.0, &[line])
+    }];
+    if let Some(steam) = &steam {
+        lines.push(Line {
+            entries: steam,
+            x: SCREEN.0 - MARGIN,
+            y: 24.0,
+            align: Align::Right,
+            height: HINT_HEIGHT,
+        });
+    }
+    oag_ui::hints::legend(oag_ui::font::builtin(), 1.0, &lines)
 }
 
 #[cfg(test)]
