@@ -126,25 +126,25 @@ The pad's own layout, the Deck's own, is what the game expects
 
 ## Artwork
 
-When you add a title, the picture the console shows for the game, the same one
-its chooser card draws, is read from your own copy and written, cropped to each
-size, into `userdata/<account>/config/grid/`:
+When you add a title, the picture the console shows for the game, the same one its chooser card
+draws, is read from your own copy and written, cropped to each size, into
+`userdata/<account>/config/grid/`:
 
 | File | Size | Steam draws it as |
 | --- | --- | --- |
-| `<appid>_hero.png` | 1920x620 | the library background |
-| `<appid>.png` | 460x215 | the wide capsule |
-| `<appid>p.png` | 600x900 | the portrait capsule |
+| `<appid>_hero.png` | 1920x620 | the library background (cropped) |
+| `<appid>.png` | 460x215 | the wide capsule (cropped) |
+| `<appid>p.png` | 600x900 | the portrait capsule, which Big Picture and the Deck's library show: the whole picture across the middle on a darkened, blurred enlargement of itself |
 | `<appid>_icon.png` | 256x256 | the shortcut's icon (also set in the entry) |
 
-A console logo that is drawn over a picture (PS3, installed HD) is drawn over
-the crop. The artwork is made on your machine from your files at the moment you
-ask, and goes only into your own Steam folder: nothing is shipped, downloaded
-from anywhere or kept elsewhere. A title with no picture, or any trouble
-writing it, adds the entry without artwork. A file of the same name that you
-put there yourself is never overwritten or deleted; remove deletes only the
-files this feature wrote (it lists them in `grid/<appid>.oag-art`). Artwork is
-named by the `appid` stored in the entry, never by one recomputed.
+A console logo that is drawn over a picture (PS3, installed HD) is drawn over the picture. The
+artwork is made on your machine from your files at the moment you ask, and goes only into your own
+Steam folder. A title with no picture, or any trouble writing it, adds the entry without
+artwork. A file of the same name that you put there yourself is never overwritten or deleted;
+remove deletes only the files this feature wrote (it lists them in `grid/<appid>.oag-art`), and a
+re-run replaces what it wrote earlier. To use a cover of your choice, put it in `grid/` as
+`<appid>p.png` (or `.jpg`): the `appid` is in the entry's `shortcuts.vdf` record, and your file is
+kept. Artwork is named by the `appid` stored in the entry, never by one recomputed.
 
 A new entry's `appid` is the CRC-32 of the quoted executable path and the name
 with the top bit set, the value Steam ROM Manager and BoilR give a new
