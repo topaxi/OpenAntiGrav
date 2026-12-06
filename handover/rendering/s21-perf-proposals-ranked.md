@@ -109,7 +109,7 @@ Not proposed, each already measured: dropping the depth prepass on a tiler (it p
 glass target when no glass shows, a third swapchain image, a portrait or pre-rotated surface.
 
 - **What is left of HD's chain under BLOOM `off`** (`docs/rendering/bloom-setting.md`): 1.9 ms of
-  `bloom_ms`, the luminance ladder, the adaptation and the encode. The parked fold
+  `post_chain_ms`, the luminance ladder, the adaptation and the encode. The parked fold
   (`bloom-ladder-fold-parked`, about 1.1 ms) moves 1-2/255 and was parked for fidelity; whether
   it may apply under `reduced` and `off`, where the picture is already not the original's, is the
   maintainer's call. Measure with the doc's "Reproducing" command, `--bloom off`, against the

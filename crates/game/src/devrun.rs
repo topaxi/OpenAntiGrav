@@ -177,7 +177,7 @@ pub struct Reading<'a> {
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Chains {
     /// HD/Fury's bloom chain.
-    pub bloom_ms: Option<f32>,
+    pub post_chain_ms: Option<f32>,
     /// The motion blur chain.
     pub blur_ms: Option<f32>,
     /// The FSR 3 chain's render-resolution half.
@@ -194,7 +194,7 @@ pub fn format_line(r: &Reading<'_>) -> String {
         .render
         .map_or_else(|| "-".to_string(), |(w, h)| format!("{w}x{h}"));
     format!(
-        "frame-log stage={} fps={:.1} frame_ms={:.2} p99_ms={:.2} cpu_ms={} gpu_ms={} present_ms={} target_hz={} window={}x{} surface={}x{} render={} governor={} pass_ms={} reflection={} bloom_ms={} blur_ms={} upscale_ms={} upscale_presented_ms={}",
+        "frame-log stage={} fps={:.1} frame_ms={:.2} p99_ms={:.2} cpu_ms={} gpu_ms={} present_ms={} target_hz={} window={}x{} surface={}x{} render={} governor={} pass_ms={} reflection={} post_chain_ms={} blur_ms={} upscale_ms={} upscale_presented_ms={}",
         r.stage,
         r.fps,
         r.frame_ms,
@@ -211,7 +211,7 @@ pub fn format_line(r: &Reading<'_>) -> String {
         r.governor,
         pass_field(r.passes),
         r.reflection.unwrap_or("-"),
-        ms(r.chains.bloom_ms),
+        ms(r.chains.post_chain_ms),
         ms(r.chains.blur_ms),
         ms(r.chains.upscale_ms),
         ms(r.chains.upscale_presented_ms),
