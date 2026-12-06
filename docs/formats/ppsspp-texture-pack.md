@@ -8,7 +8,8 @@ Reader: [`oag_texture::replacement`](../../crates/texture/src/replacement.rs)
 (hash and key), [`oag_texture::replacement_pack`](../../crates/texture/src/replacement_pack.rs)
 (`textures.ini`). Test:
 [`crates/texture/tests/ppsspp_pack_ground_truth.rs`](../../crates/texture/tests/ppsspp_pack_ground_truth.rs).
-Fetching them: [texture-packs.md](../tools/texture-packs.md).
+Fetching them: [texture-packs.md](../tools/texture-packs.md). The PS2 counterpart, named
+by file, is [pcsx2-texture-pack.md](pcsx2-texture-pack.md).
 
 Three packs were measured, all unofficial and unlicensed fan work, none committed
 (`data/texture-packs/`, gitignored). The **2026 pack is the primary target**; the

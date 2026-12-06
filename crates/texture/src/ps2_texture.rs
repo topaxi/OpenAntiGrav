@@ -432,6 +432,33 @@ pub fn parse(data: &[u8]) -> Result<Ps2Texture> {
     })
 }
 
+/// The raw parts of a blob, for a reader that works on the upload packet
+/// itself rather than the decoded picture.
+#[derive(Debug, Clone, Copy)]
+pub struct Parts<'a> {
+    /// The classified header.
+    pub header: Header,
+    /// The texel packet's payload as stored (the source of the GS transfer).
+    pub texels: &'a [u8],
+    /// The palette packet's payload as stored, CSM1 order.
+    pub palette: &'a [u8],
+}
+
+/// Splits a blob into its header, texel payload and palette payload.
+///
+/// # Errors
+///
+/// Whatever [`header`] refuses.
+pub fn parts(data: &[u8]) -> Result<Parts<'_>> {
+    let header = header(data)?;
+    let clut_at = TEXEL_OFFSET + header.texel_bytes + CLUT_SETUP_QWORDS * 16;
+    Ok(Parts {
+        header,
+        texels: &data[TEXEL_OFFSET..TEXEL_OFFSET + header.texel_bytes],
+        palette: &data[clut_at..clut_at + header.palette_bytes],
+    })
+}
+
 /// Byte offset of texel `(x, y)` inside a `PSMT8`-swizzled block.
 ///
 /// The GS lays 8-bit textures out in 16x16 blocks of 16x4 columns with a
@@ -565,4 +592,4 @@ impl Ps2Texture {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

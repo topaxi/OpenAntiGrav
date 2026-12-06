@@ -1415,7 +1415,7 @@ fn a_pulse_detonator_replay_names_the_mod_it_is_missing() {
         id: "oag.detonator-pulse".to_string(),
         version: "1.0.0".to_string(),
         titles: vec!["wipeout-pulse".to_string()],
-        psp_only: false,
+        only_platform: None,
         network: false,
         weapon_stats: Vec::new(),
         effects: Vec::new(),

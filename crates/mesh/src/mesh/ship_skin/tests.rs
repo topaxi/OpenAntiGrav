@@ -178,3 +178,22 @@ fn the_atlas_slot_alone_is_replaced_and_only_at_its_own_size() {
     assert_eq!(atlas.label, "ALL_Textures.tga");
     assert_eq!(rgba(atlas), painted);
 }
+
+/// A pack's picture lands in a slot of the disc's size or a whole multiple of it, and nowhere else.
+#[test]
+fn a_replaced_sibling_lands_in_slots_of_the_disc_size_or_a_multiple() {
+    let image = oag_texture::replacer::Image {
+        width: 4,
+        height: 4,
+        rgba: vec![7u8; 64],
+    };
+    let mut hull = Model::none("test hull");
+    hull.textures = vec![texture("ALL_Textures.tga"), texture("Lights_GLOW.tga")];
+    assert_eq!(apply_ps2_atlas_replaced(&mut hull, (3, 3), &image), 0);
+    assert_eq!(apply_ps2_atlas_replaced(&mut hull, (2, 2), &image), 1);
+    let atlas = hull.textures[0].as_ref().unwrap();
+    assert_eq!((atlas.width, atlas.height), (4, 4));
+    assert_eq!(rgba(atlas), vec![7u8; 64]);
+    assert_eq!(rgba(hull.textures[1].as_ref().unwrap())[0], 9);
+    assert_eq!(apply_ps2_atlas_replaced(&mut hull, (2, 2), &image), 1);
+}

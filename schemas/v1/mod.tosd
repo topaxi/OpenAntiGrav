@@ -448,16 +448,24 @@ type = "string"
 type = "types.tournament"
 optional = true
 
-# `[texture-pack]`: the mod is a PPSSPP texture pack (docs/tools/mods.md, "Texture packs").
-# A folder or zip with a `textures.ini` and no manifest is recognised without one.
+# `[texture-pack]`: the mod is a PPSSPP or PCSX2 texture pack (docs/tools/mods.md, "Texture
+# packs"). A folder or zip with a `textures.ini` (PPSSPP) or a `textures/<serial>/replacements`
+# folder (PCSX2) and no manifest is recognised without one.
 [types.texture-pack]
 type = "table"
 
 [types.texture-pack.format]
 type = "string"
-allowedvalues = ["ppsspp"]
+allowedvalues = ["ppsspp", "pcsx2"]
 
+# PPSSPP only: the ini, default `textures.ini`.
 [types.texture-pack.ini]
+type = "string"
+optional = true
+
+# PCSX2 only, required there: the `replacements` folder, e.g.
+# `textures/SCES-54748/replacements`.
+[types.texture-pack.folder]
 type = "string"
 optional = true
 

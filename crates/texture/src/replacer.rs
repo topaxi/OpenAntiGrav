@@ -76,6 +76,8 @@ pub struct Replacements {
     /// `(dim ^ clut, data)` to the PNG's path; an empty path is a blank line, which
     /// leaves the texture alone. A key with no data hash is stored with `data` 0.
     table: HashMap<(u32, u32), String>,
+    /// A PCSX2 pack's files by key ([`crate::replacement_pcsx2`]); empty for a PPSSPP pack.
+    pcsx2: HashMap<crate::replacement_pcsx2::Key, String>,
     cache: Mutex<Cache>,
     replaced: AtomicUsize,
 }
@@ -126,9 +128,45 @@ impl Replacements {
             files,
             serials: pack.games.into_iter().map(|(serial, _)| serial).collect(),
             table,
+            pcsx2: HashMap::new(),
             cache: Mutex::new(Cache::default()),
             replaced: AtomicUsize::new(0),
         })
+    }
+
+    /// A PCSX2 pack for the disc `serial`: `paths` are the pack's picture files as `files`
+    /// spells them, each named by the key in its file name. A file whose name is not a
+    /// key ([`crate::replacement_pcsx2::parse_stem`]) or not a PNG replaces nothing; the
+    /// first of two naming one key wins, as PCSX2's map keeps it.
+    #[must_use]
+    pub fn pcsx2(
+        name: &str,
+        serial: &str,
+        paths: impl IntoIterator<Item = String>,
+        files: Box<dyn Files>,
+    ) -> Self {
+        let mut keyed = HashMap::new();
+        for path in paths {
+            let leaf = path.rsplit('/').next().unwrap_or(&path);
+            let Some(stem) = leaf
+                .strip_suffix(".png")
+                .or_else(|| leaf.strip_suffix(".PNG"))
+            else {
+                continue;
+            };
+            if let Some(key) = crate::replacement_pcsx2::parse_stem(stem) {
+                keyed.entry(key).or_insert(path);
+            }
+        }
+        Self {
+            name: name.to_string(),
+            files,
+            serials: vec![serial.to_string()],
+            table: HashMap::new(),
+            pcsx2: keyed,
+            cache: Mutex::new(Cache::default()),
+            replaced: AtomicUsize::new(0),
+        }
     }
 
     /// The pack's name, for the load report.
@@ -140,7 +178,7 @@ impl Replacements {
     /// Keys the ini names.
     #[must_use]
     pub fn keys(&self) -> usize {
-        self.table.len()
+        self.table.len() + self.pcsx2.len()
     }
 
     /// How many textures [`Self::find`] has handed out since this pack was made.
@@ -168,6 +206,29 @@ impl Replacements {
         let image = self.lookup(&texture.replacement()?)?;
         self.replaced.fetch_add(1, Ordering::Relaxed);
         Some(image)
+    }
+
+    /// The picture a PCSX2 pack has for a Pulse PS2 texture blob, `None` when the pack is
+    /// not a PCSX2 pack, has none for it, or ships a PNG that does not decode.
+    #[must_use]
+    pub fn find_ps2(&self, blob: &[u8]) -> Option<Arc<Image>> {
+        if self.pcsx2.is_empty() {
+            return None;
+        }
+        let name = crate::replacement_pcsx2::name(blob).ok()?;
+        let image = self.image(self.pcsx2.get(&name.key())?)?;
+        self.replaced.fetch_add(1, Ordering::Relaxed);
+        // PCSX2 dumps the GS's own alpha, 128 fully opaque; the engine reads 0-255
+        // (`Ps2Texture::to_rgba` doubles and saturates it the same way).
+        let mut rgba = image.rgba.clone();
+        for pixel in rgba.as_chunks_mut::<4>().0 {
+            pixel[3] = pixel[3].saturating_mul(2);
+        }
+        Some(Arc::new(Image {
+            width: image.width,
+            height: image.height,
+            rgba,
+        }))
     }
 
     fn lookup(&self, wanted: &Replacement) -> Option<Arc<Image>> {
@@ -287,6 +348,13 @@ pub fn mip(blob: &[u8]) -> Option<Arc<Image>> {
 pub fn font(blob: &[u8]) -> Option<Arc<Image>> {
     let pack = active()?;
     pack.find(&Stored::from_font_atlas(blob).ok()?)
+}
+
+/// The active pack's picture for a Pulse PS2 texture blob ([`Replacements::find_ps2`]),
+/// `None` when no pack is on or it has nothing for the blob.
+#[must_use]
+pub fn ps2(blob: &[u8]) -> Option<Arc<Image>> {
+    active()?.find_ps2(blob)
 }
 
 /// [`Replacements::find`] on the active pack.

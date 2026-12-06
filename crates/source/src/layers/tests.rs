@@ -169,7 +169,7 @@ fn an_enabled_mod_is_listed_for_its_titles_platform_and_network() {
         id: "a.any".to_string(),
         version: "1.0.0".to_string(),
         titles: Vec::new(),
-        psp_only: false,
+        only_platform: None,
         network: true,
         weapon_stats: Vec::new(),
         effects: Vec::new(),
@@ -177,7 +177,7 @@ fn an_enabled_mod_is_listed_for_its_titles_platform_and_network() {
     let pack = EnabledMod {
         id: "b.pack".to_string(),
         titles: vec![slug(TITLE)],
-        psp_only: true,
+        only_platform: Some(oag_assets::Platform::Psp),
         network: false,
         ..any.clone()
     };
@@ -208,7 +208,7 @@ fn weapon_patches_follow_the_title_the_table_and_the_network() {
         id: "a.one".to_string(),
         version: "1.0.0".to_string(),
         titles: vec![slug(TITLE)],
-        psp_only: false,
+        only_platform: None,
         network: false,
         weapon_stats: vec![patch(Table::Elimination, 1.0)],
         effects: Vec::new(),

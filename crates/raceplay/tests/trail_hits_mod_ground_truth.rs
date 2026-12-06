@@ -42,7 +42,7 @@ fn trail_hits_mod() -> Option<EnabledMod> {
         id: m.id,
         version: m.version.to_string(),
         titles: m.titles,
-        psp_only: false,
+        only_platform: None,
         network: m.network_races,
         weapon_stats: m.weapon_stats,
         effects: m
@@ -277,7 +277,7 @@ theirs = { file = "fx/theirs.toml", as = [
         id: manifest.id,
         version: manifest.version.to_string(),
         titles: manifest.titles,
-        psp_only: false,
+        only_platform: None,
         network: true,
         weapon_stats: Vec::new(),
         effects: manifest

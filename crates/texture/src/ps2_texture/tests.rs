@@ -7,7 +7,7 @@
 use super::*;
 
 /// Builds a blob in the shape the disc uses, so the tests need no game data.
-fn blob(width: u16, height: u16, bits_per_pixel: u8, rrw: u32, rrh: u32) -> Vec<u8> {
+pub(crate) fn blob(width: u16, height: u16, bits_per_pixel: u8, rrw: u32, rrh: u32) -> Vec<u8> {
     let pixels = usize::from(width) * usize::from(height);
     let texel_bytes = pixels * usize::from(bits_per_pixel) / 8;
     let palette_bytes = (1usize << bits_per_pixel) * 4;

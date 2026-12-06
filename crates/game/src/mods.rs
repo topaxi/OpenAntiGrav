@@ -25,12 +25,25 @@ fn pack_title(serial: &str) -> Option<String> {
     oag_source::title::by_serial(serial).map(|title| title.slug())
 }
 
-/// Whether `module` is for a source of `platform`. A mod is, except a PPSSPP texture pack
-/// (`[texture-pack]` is `ppsspp`, the only format), which is keyed by the PSP's guest memory
-/// and so is the PSP's alone: Pulse PS2 is the same title, and still not a PSP.
+/// The platform a texture pack of `format` is made for: PPSSPP's keys are the PSP's guest
+/// memory and PCSX2's the PS2's GS memory, and Pulse PS2 and Pulse PSP are one title.
+#[must_use]
+pub fn pack_platform(format: oag_mod::PackFormat) -> oag_assets::Platform {
+    match format {
+        oag_mod::PackFormat::Ppsspp => oag_assets::Platform::Psp,
+        oag_mod::PackFormat::Pcsx2 => oag_assets::Platform::Ps2,
+    }
+}
+
+/// Whether `module` is for a source of `platform`. A mod is, except a texture pack, which is
+/// the platform of its emulator's alone ([`pack_platform`]).
 #[must_use]
 pub fn is_for_platform(module: &oag_mod::Mod, platform: oag_assets::Platform) -> bool {
-    module.manifest.texture_pack.is_none() || platform == oag_assets::Platform::Psp
+    module
+        .manifest
+        .texture_pack
+        .as_ref()
+        .is_none_or(|pack| pack_platform(pack.format) == platform)
 }
 
 #[derive(Debug)]
@@ -738,7 +751,11 @@ fn enabled_of(m: &oag_mod::Mod) -> oag_source::layers::EnabledMod {
         id: m.manifest.id.clone(),
         version: m.manifest.version.to_string(),
         titles: m.manifest.titles.clone(),
-        psp_only: m.manifest.texture_pack.is_some(),
+        only_platform: m
+            .manifest
+            .texture_pack
+            .as_ref()
+            .map(|pack| pack_platform(pack.format)),
         network: m.manifest.network_races,
         weapon_stats: m.manifest.weapon_stats.clone(),
         effects: crate::mod_extensions::taken_effects(m),

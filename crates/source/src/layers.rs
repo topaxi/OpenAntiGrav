@@ -116,8 +116,9 @@ pub struct EnabledMod {
     pub version: String,
     /// The titles it is for, as [`slug`] spells them; empty is every title.
     pub titles: Vec<String>,
-    /// Whether it is for a PSP source alone (a PPSSPP texture pack).
-    pub psp_only: bool,
+    /// The one platform a source must be of for the mod to apply: a texture pack is keyed by
+    /// its emulator's memory (PPSSPP's PSP, PCSX2's PS2). `None` is every platform.
+    pub only_platform: Option<Platform>,
     /// Whether a LAN or online race mounts it: the mod's `[mod] network-races`.
     pub network: bool,
     /// The mod's `[weapon-stats]`.
@@ -130,7 +131,7 @@ impl EnabledMod {
     /// Whether the mod is on for a race on any of `titles` from a source of `platform`.
     #[must_use]
     pub fn is_for(&self, titles: &[&Title], platform: Platform) -> bool {
-        (!self.psp_only || platform == Platform::Psp)
+        self.only_platform.is_none_or(|only| only == platform)
             && (self.titles.is_empty()
                 || titles.iter().any(|title| {
                     let slug = slug(title);

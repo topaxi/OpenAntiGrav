@@ -165,14 +165,49 @@ pub struct CampaignMedals {
     pub tiers: Vec<String>,
 }
 
-/// `[texture-pack]` (`docs/tools/mods.md`, "Texture packs"): a PPSSPP pack read in place,
-/// its `textures.ini` naming the PNGs it replaces textures with.
+/// What a texture pack is keyed by, which is what decides the source it is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PackFormat {
+    /// PPSSPP's: a `textures.ini` over the PSP's guest memory, so a PSP source's.
+    Ppsspp,
+    /// PCSX2's: `textures/<serial>/replacements/<hashes>.png` over the GS's memory, so a
+    /// PS2 source's.
+    Pcsx2,
+}
+
+impl PackFormat {
+    /// The `format` a manifest spells it as.
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Ppsspp => "ppsspp",
+            Self::Pcsx2 => "pcsx2",
+        }
+    }
+
+    /// The emulator a pack of this format is made for, for a message.
+    #[must_use]
+    pub fn emulator(self) -> &'static str {
+        match self {
+            Self::Ppsspp => "PPSSPP",
+            Self::Pcsx2 => "PCSX2",
+        }
+    }
+}
+
+/// `[texture-pack]` (`docs/tools/mods.md`, "Texture packs"): a PPSSPP or PCSX2 pack read in
+/// place.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TexturePack {
-    /// The pack's `textures.ini`, as a path in the mod.
-    pub ini: String,
-    /// The disc serials the pack's `[games]` table names, as written there. Empty when the
-    /// manifest names none and the ini could not be read.
+    /// What the pack is keyed by.
+    pub format: PackFormat,
+    /// Where the pack's index is in the mod: a PPSSPP pack's `textures.ini`, naming the PNGs
+    /// it replaces textures with, or a PCSX2 pack's `replacements` folder, whose PNGs name
+    /// themselves.
+    pub root: String,
+    /// The disc serials the pack names: a PPSSPP ini's `[games]` table, as written there, or
+    /// the PCSX2 folder's own name. Empty when the manifest names none and the pack could not
+    /// be read.
     pub serials: Vec<String>,
 }
 
@@ -346,6 +381,7 @@ fn campaign_medals(
 struct TexturePackTable {
     format: String,
     ini: Option<String>,
+    folder: Option<String>,
     #[serde(default)]
     serials: Vec<String>,
 }
@@ -817,24 +853,36 @@ impl Manifest {
 }
 
 fn texture_pack(table: TexturePackTable, has: &dyn Fn(&str) -> bool) -> Result<TexturePack, Error> {
-    if table.format != "ppsspp" {
-        return Err(bad(
-            "texture-pack.format",
-            format!(
-                "{:?} is not a pack format this build reads: \"ppsspp\"",
-                table.format
-            ),
-        ));
-    }
-    let ini = table.ini.unwrap_or_else(|| "textures.ini".to_string());
-    if !has(&ini) {
-        return Err(bad(
-            "texture-pack.ini",
-            format!("{ini:?} is not in the mod"),
-        ));
-    }
+    let (format, root) = match table.format.as_str() {
+        "ppsspp" => {
+            let ini = table.ini.unwrap_or_else(|| "textures.ini".to_string());
+            if !has(&ini) {
+                return Err(bad(
+                    "texture-pack.ini",
+                    format!("{ini:?} is not in the mod"),
+                ));
+            }
+            (PackFormat::Ppsspp, ini)
+        }
+        "pcsx2" => {
+            let folder = table.folder.ok_or_else(|| {
+                bad(
+                    "texture-pack.folder",
+                    "a pcsx2 pack names its `replacements` folder".to_string(),
+                )
+            })?;
+            (PackFormat::Pcsx2, folder.trim_end_matches('/').to_string())
+        }
+        other => {
+            return Err(bad(
+                "texture-pack.format",
+                format!("{other:?} is not a pack format this build reads: \"ppsspp\", \"pcsx2\""),
+            ));
+        }
+    };
     Ok(TexturePack {
-        ini,
+        format,
+        root,
         serials: table.serials,
     })
 }

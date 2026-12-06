@@ -52,7 +52,8 @@ fn a_folder_with_a_textures_ini_is_a_mod_that_starts_off() {
     );
     assert_eq!(m.license, crate::License::None);
     let pack = m.texture_pack.as_ref().unwrap();
-    assert_eq!(pack.ini, "textures.ini");
+    assert_eq!(pack.root, "textures.ini");
+    assert_eq!(pack.format, crate::PackFormat::Ppsspp);
     assert_eq!(pack.serials, ["UCES00465", "UCUS98712"]);
 }
 
@@ -319,4 +320,173 @@ fn a_pack_no_serial_of_which_resolves_writes_no_titles() {
     write_manifest(&pack, None, &resolve).unwrap();
     let text = std::fs::read_to_string(pack.join("oag-mod.toml")).unwrap();
     assert!(!text.contains("titles"), "{text}");
+}
+
+const PCSX2_PNG: &str =
+    "textures/SCES-54748/replacements/ships/feisar/9a618efa725a93aa-a75ba8ab9a1375c6-00005553.png";
+
+fn stored_zip_of(path: &Path, entries: &[(&str, &[u8])]) {
+    let mut writer = ZipWriter::new(std::fs::File::create(path).unwrap());
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    for (name, bytes) in entries {
+        writer.start_file(*name, options).unwrap();
+        writer.write_all(bytes).unwrap();
+    }
+    writer.finish().unwrap();
+}
+
+#[test]
+fn a_pcsx2_pack_is_recognised_by_its_replacements_folder() {
+    let base = scratch("pcsx2");
+    let zip = base.join("Pulse PS2 Pack.zip");
+    zip_of(&zip, &[("Infos.txt", b"x"), (PCSX2_PNG, b"png")]);
+
+    let module = Mod::open(&zip).unwrap();
+    let m = &module.manifest;
+    assert_eq!(m.id, "pcsx2.pulse-ps2-pack");
+    assert!(!m.default_enabled);
+    let pack = m.texture_pack.as_ref().unwrap();
+    assert_eq!(pack.format, crate::PackFormat::Pcsx2);
+    assert_eq!(pack.root, "textures/SCES-54748/replacements");
+    assert_eq!(pack.serials, ["SCES-54748"]);
+
+    let replacements = crate::texture_pack::replacements(module).unwrap();
+    assert_eq!(replacements.keys(), 1);
+    assert!(replacements.serves("SCES-54748"));
+}
+
+#[test]
+fn a_pcsx2_pack_wrapped_in_one_folder_is_read_through_it() {
+    let base = scratch("pcsx2-wrapped");
+    let zip = base.join("wrapped.zip");
+    zip_of(&zip, &[(&format!("Pack/{PCSX2_PNG}"), b"png")]);
+    let module = Mod::open(&zip).unwrap();
+    assert!(module.read(PCSX2_PNG).unwrap().is_some());
+}
+
+/// The layout of the "WipEout Mods" download, in miniature.
+fn collection_entries() -> Vec<(String, Vec<u8>)> {
+    let ppsspp = {
+        let dir = scratch("inner-ppsspp");
+        let path = dir.join("textures.zip");
+        stored_zip_of(&path, &[("textures.ini", INI_TEXT.as_bytes())]);
+        std::fs::read(path).unwrap()
+    };
+    let pcsx2 = {
+        let dir = scratch("inner-pcsx2");
+        let path = dir.join("pack.zip");
+        stored_zip_of(&path, &[("Infos.txt", b"x"), (PCSX2_PNG, b"png")]);
+        std::fs::read(path).unwrap()
+    };
+    let other = {
+        let dir = scratch("inner-other");
+        let path = dir.join("duck.zip");
+        stored_zip_of(&path, &[("replacements/a.png", b"png")]);
+        std::fs::read(path).unwrap()
+    };
+    vec![
+        (
+            "Mods/Texture Packs/Pure-Pulse PPSSPP Pack/textures.zip".to_string(),
+            ppsspp,
+        ),
+        ("Mods/Texture Packs/Pulse PCSX2 Pack.zip".to_string(), pcsx2),
+        ("Mods/Texture Packs/Duck Pack.zip".to_string(), other),
+        ("Mods/Content/art.png".to_string(), b"png".to_vec()),
+    ]
+}
+
+#[test]
+fn a_zip_collection_offers_each_pack_inside_it_read_in_place() {
+    let base = scratch("collection-zip");
+    let outer = base.join("GitHub - Mods.zip");
+    let entries = collection_entries();
+    let refs: Vec<(&str, &[u8])> = entries
+        .iter()
+        .map(|(n, b)| (n.as_str(), b.as_slice()))
+        .collect();
+    stored_zip_of(&outer, &refs);
+
+    let found = search(&[base.to_path_buf()]);
+    let names: Vec<String> = found
+        .iter()
+        .map(|f| {
+            let text = f.path.display().to_string();
+            text.rsplit_once(crate::container::NESTED)
+                .unwrap()
+                .1
+                .to_string()
+        })
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "Mods/Texture Packs/Pulse PCSX2 Pack.zip",
+            "Mods/Texture Packs/Pure-Pulse PPSSPP Pack/textures.zip",
+        ],
+        "the pack no build reads is left out"
+    );
+
+    let pcsx2 = Mod::open(&found[0].path).unwrap();
+    assert_eq!(
+        pcsx2.manifest.texture_pack.as_ref().unwrap().format,
+        crate::PackFormat::Pcsx2
+    );
+    assert_eq!(pcsx2.read(PCSX2_PNG).unwrap().unwrap(), b"png");
+    let ppsspp = Mod::open(&found[1].path).unwrap();
+    assert_eq!(
+        ppsspp.manifest.texture_pack.as_ref().unwrap().serials,
+        ["UCES00465", "UCUS98712"]
+    );
+}
+
+#[test]
+fn an_extracted_collection_folder_offers_each_pack_in_it() {
+    let base = scratch("collection-folder");
+    let root = base.join("GitHub - Mods").join("Texture Packs");
+    let ppsspp = root.join("Pure-Pulse PPSSPP Pack");
+    std::fs::create_dir_all(&ppsspp).unwrap();
+    stored_zip_of(
+        &ppsspp.join("textures.zip"),
+        &[("textures.ini", INI_TEXT.as_bytes())],
+    );
+    let loose = root.join("Pulse PCSX2 Pack").join(PCSX2_PNG);
+    std::fs::create_dir_all(loose.parent().unwrap()).unwrap();
+    std::fs::write(&loose, b"png").unwrap();
+    zip_of(&root.join("Pulse PCSX2 Pack.zip"), &[(PCSX2_PNG, b"png")]);
+    zip_of(&root.join("Duck Pack.zip"), &[("a/b.png", b"png")]);
+    std::fs::create_dir_all(base.join("GitHub - Mods").join("Content")).unwrap();
+
+    let found = search(&[base.to_path_buf()]);
+    let ids: Vec<String> = found
+        .iter()
+        .map(|f| Mod::open(&f.path).unwrap().manifest.id)
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            "pcsx2.pulse-pcsx2-pack",
+            "pcsx2.pulse-pcsx2-pack",
+            "ppsspp.pure-pulse-ppsspp-pack"
+        ]
+    );
+}
+
+#[test]
+fn a_nested_pack_names_its_files_as_the_pack_does() {
+    let base = scratch("nested-read");
+    let outer = base.join("Mods.zip");
+    let entries = collection_entries();
+    let refs: Vec<(&str, &[u8])> = entries
+        .iter()
+        .map(|(n, b)| (n.as_str(), b.as_slice()))
+        .collect();
+    stored_zip_of(&outer, &refs);
+    let label = format!(
+        "{}{}Mods/Texture Packs/Pulse PCSX2 Pack.zip",
+        outer.display(),
+        crate::container::NESTED
+    );
+    let container = crate::Container::open(Path::new(&label)).unwrap();
+    assert!(container.contains(PCSX2_PNG));
+    assert_eq!(container.read(PCSX2_PNG).unwrap().unwrap(), b"png");
 }

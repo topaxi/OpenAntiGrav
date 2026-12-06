@@ -10,13 +10,20 @@ device. What a pack is and how its keys are computed:
 | --- | --- | --- |
 | Pulse | `reTokyo/WipEout-Pulse-Upscale-Version` (about 910 MB) | Pulse EU or USA |
 | Pure | `reTokyo/WipEout-Pure-HD-Texture-Pack` (about 9 MB, user interface only) | Pure EU, USA, Japan or a demo |
-| Pure + Pulse 2026 | one `textures.zip` (553 MB) in NR74W's `WipEout Mods` download; **not fetched by the script** | either game |
+| Pure + Pulse 2026 | one `textures.zip` (553 MB) in NR74W's `WipEout Mods` download; **not fetched by the script** | either game, PSP |
+| Pulse PCSX2 2026 | one 668 MB zip in the same download; **not fetched by the script** | Pulse EU, PS2 ([pcsx2-texture-pack.md](../formats/pcsx2-texture-pack.md)) |
+
+**The whole `WipEout Mods` download is a pack folder too.** Put the zip (or the folder it
+extracts to) in `data/texture-packs/` as it is: each pack it holds for a title this engine
+plays is offered on the MODS page, read where it lies inside the zip with nothing extracted
+([mods.md](mods.md), "Pack collections"). Its DuckStation, N64 and RetroArch packs are left out.
 
 The two repositories are early 2020 snapshots; the 2026 `textures.zip` is the maintained
 pack and reuses their keys. Put it in
 `data/texture-packs/WipEout-Pure-Pulse-PPSSPP-Pack-2026-07-25/textures.zip` by hand
 (or point `OAG_TEXTURE_PACK_ZIP` at it); `just push-data` carries any folder there that holds a
-`textures.ini` or a `textures.zip`.
+`textures.ini`, a `textures.zip` or a `pack.zip` (a PCSX2 pack), and any loose `.zip` there (the whole
+"WipEout Mods" download).
 
 **Both repositories are unlicensed fan derivatives of the games' textures.** They
 are never committed here: they live under the gitignored `data/` and `just

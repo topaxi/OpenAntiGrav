@@ -58,7 +58,7 @@ titles = ["wipeout-pulse", "wipeout-pure"]
         id: manifest.id,
         version: manifest.version.to_string(),
         titles: manifest.titles,
-        psp_only: false,
+        only_platform: None,
         network: true,
         weapon_stats: Vec::new(),
         effects: manifest

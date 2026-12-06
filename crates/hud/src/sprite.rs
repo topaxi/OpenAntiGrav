@@ -108,10 +108,12 @@ impl Image {
     /// The active texture pack's picture of this `.mip` in its place, with the disc's own
     /// size, or the image as it is and `None`.
     ///
-    /// Only a PSP `.mip` has a key (`oag_texture::replacer::mip`); with no pack on this is
-    /// one lock read. A picture too large for a sheet (`MAX_ATLAS_SIDE`) is left to the disc's.
+    /// Only a PSP `.mip` (`oag_texture::replacer::mip`) or a PS2 texture blob
+    /// (`oag_texture::replacer::ps2`) has a key; with no pack on this is a lock read. A picture too large for a sheet (`MAX_ATLAS_SIDE`) is left to the disc's.
     fn replaced_by_pack(self, blob: &[u8]) -> (Self, Option<[u32; 2]>) {
-        let Some(picture) = oag_texture::replacer::mip(blob) else {
+        let Some(picture) =
+            oag_texture::replacer::mip(blob).or_else(|| oag_texture::replacer::ps2(blob))
+        else {
             return (self, None);
         };
         let (Ok(width), Ok(height)) = (u16::try_from(picture.width), u16::try_from(picture.height))

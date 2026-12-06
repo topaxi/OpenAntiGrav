@@ -78,16 +78,27 @@ impl Ps2TextureSet {
             };
             // The file's own level count: a race samples the base at every distance
             // (`docs/rendering/texture-level-per-title.md`, "Pulse PS2 in a race").
-            by_hash.insert(
-                entry.name_hash,
-                Arc::new(ModelTexture::rgba8(
-                    format!("{:08x}", entry.name_hash),
-                    u32::from(texture.width),
-                    u32::from(texture.height),
+            let label = format!("{:08x}", entry.name_hash);
+            let (width, height) = (u32::from(texture.width), u32::from(texture.height));
+            // The active PCSX2 pack's picture, found by the name PCSX2 gives the blob's
+            // GS contents (`oag_texture::replacement_pcsx2`); the disc's own otherwise.
+            let model_texture = match oag_texture::replacer::ps2(&decompressed) {
+                Some(image) => ModelTexture::replaced(
+                    label,
+                    &image,
+                    (width, height),
+                    u8::try_from(texture.level_count()).unwrap_or(1),
+                    false,
+                ),
+                None => ModelTexture::rgba8(
+                    label,
+                    width,
+                    height,
                     texture.to_rgba(),
                     Some(texture.level_count()),
-                )),
-            );
+                ),
+            };
+            by_hash.insert(entry.name_hash, Arc::new(model_texture));
         }
         Ok(Self {
             by_hash,

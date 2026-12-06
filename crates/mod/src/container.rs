@@ -2,7 +2,7 @@
 //! the binary.
 
 use std::fs::File;
-use std::io::{BufReader, Cursor, Read, Seek};
+use std::io::{BufReader, Cursor, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -60,11 +60,69 @@ enum Kind {
 
 #[derive(Debug, Clone)]
 enum ZipSource {
-    File(Arc<Mutex<ZipArchive<BufReader<File>>>>),
+    File(Arc<Mutex<ZipArchive<BufReader<Window>>>>),
     /// A zip held in memory, opened afresh for each read so no lock is held:
     /// the web build reads from the page's thread and a worker, and the page's
     /// thread may not wait.
     Bytes(Arc<[u8]>),
+}
+
+/// What joins a zip's path to a place inside it in a [`Container::open`] path.
+pub const NESTED: &str = "!/";
+
+/// A file's bytes `start..start + len`, read and sought as if they were a file of their own:
+/// a zip stored inside another zip.
+#[derive(Debug)]
+struct Window {
+    file: File,
+    start: u64,
+    len: u64,
+    pos: u64,
+}
+
+impl Window {
+    fn new(file: File, start: u64, len: u64) -> Self {
+        Self {
+            file,
+            start,
+            len,
+            pos: 0,
+        }
+    }
+
+    fn whole(file: File) -> std::io::Result<Self> {
+        let len = file.metadata()?.len();
+        Ok(Self::new(file, 0, len))
+    }
+}
+
+impl Read for Window {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let left = self.len.saturating_sub(self.pos);
+        let want = usize::try_from(left).unwrap_or(usize::MAX).min(buf.len());
+        if want == 0 {
+            return Ok(0);
+        }
+        self.file.seek(SeekFrom::Start(self.start + self.pos))?;
+        let got = self.file.read(&mut buf[..want])?;
+        self.pos += got as u64;
+        Ok(got)
+    }
+}
+
+impl Seek for Window {
+    fn seek(&mut self, to: SeekFrom) -> std::io::Result<u64> {
+        let target = match to {
+            SeekFrom::Start(n) => i128::from(n),
+            SeekFrom::End(d) => i128::from(self.len) + i128::from(d),
+            SeekFrom::Current(d) => i128::from(self.pos) + i128::from(d),
+        };
+        let target = u64::try_from(target).map_err(|_| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "seek before the start")
+        })?;
+        self.pos = target;
+        Ok(target)
+    }
 }
 
 fn clean(origin: &str, name: &str) -> Result<String, Error> {
@@ -91,6 +149,11 @@ impl Container {
     /// The path will not open, or a zip's directory will not read.
     pub fn open(path: &Path) -> Result<Self, Error> {
         let label = path.display().to_string();
+        if !path.exists()
+            && let Some((outer, inside)) = label.split_once(NESTED)
+        {
+            return Self::open_inside(&label, Path::new(outer), inside);
+        }
         if path.is_dir() {
             return Ok(Self {
                 label,
@@ -110,12 +173,72 @@ impl Container {
         } else {
             Origin::Zip
         };
-        let mut archive = open_zip(&label, BufReader::new(file))?;
+        let window = Window::whole(file).map_err(|source| Error::Io {
+            origin: label.clone(),
+            source,
+        })?;
+        let mut archive = open_zip(&label, BufReader::new(window))?;
         let entries = entry_names(&label, &mut archive)?;
         Ok(Self::zip(
             label,
             origin,
             ZipSource::File(Arc::new(Mutex::new(archive))),
+            entries,
+        ))
+    }
+
+    /// Something inside a `.zip`, named `<zip>!/<inside>`: a folder of it when `inside` ends
+    /// in `/`, else a zip stored in it, read where it lies with nothing extracted (a zip that
+    /// was compressed into the outer one is read into memory instead). This is how a download
+    /// that holds several packs offers each as its own container.
+    ///
+    /// # Errors
+    ///
+    /// The outer zip will not open, holds nothing by that name, or the inner one will not read.
+    pub fn open_inside(label: &str, outer: &Path, inside: &str) -> Result<Self, Error> {
+        let io = |source| Error::Io {
+            origin: label.to_string(),
+            source,
+        };
+        let file = File::open(outer).map_err(io)?;
+        let window = Window::whole(file).map_err(io)?;
+        let mut archive = open_zip(label, BufReader::new(window))?;
+        if inside.ends_with('/') {
+            let entries = entry_names(label, &mut archive)?;
+            return Ok(Self {
+                label: label.to_string(),
+                origin: Origin::Zip,
+                kind: Kind::Zip {
+                    source: ZipSource::File(Arc::new(Mutex::new(archive))),
+                    entries,
+                    prefix: inside.to_string(),
+                },
+            });
+        }
+        let missing = |source| Error::Zip {
+            origin: label.to_string(),
+            source,
+        };
+        let (start, len, stored) = {
+            let entry = archive.by_name(inside).map_err(missing)?;
+            (
+                entry.data_start(),
+                entry.compressed_size(),
+                entry.compression() == zip::CompressionMethod::Stored,
+            )
+        };
+        let Some(start) = start.filter(|_| stored) else {
+            let bytes = read_entry(label, &mut archive, inside)?
+                .ok_or_else(|| missing(zip::result::ZipError::FileNotFound))?;
+            return Self::zip_bytes(label, bytes.into());
+        };
+        let window = Window::new(File::open(outer).map_err(io)?, start, len);
+        let mut inner = open_zip(label, BufReader::new(window))?;
+        let entries = entry_names(label, &mut inner)?;
+        Ok(Self::zip(
+            label.to_string(),
+            Origin::Zip,
+            ZipSource::File(Arc::new(Mutex::new(inner))),
             entries,
         ))
     }
@@ -299,11 +422,15 @@ fn read_entry<R: Read + Seek>(
     Ok(Some(bytes))
 }
 
-/// The one directory every entry sits under, when the manifest is under it and
+/// Whether `name` (under any wrapper) shows a container's root: a manifest, or a texture pack.
+fn is_root(name: &str) -> bool {
+    name == crate::MANIFEST || crate::texture_pack::is_pack_entry(name)
+}
+
+/// The one directory every entry sits under, when the manifest or a pack is under it and
 /// not at the root: what zipping a mod's folder (rather than its contents) makes.
 fn wrapper(entries: &[String]) -> String {
-    let roots = [crate::MANIFEST, crate::texture_pack::INI];
-    if entries.iter().any(|name| roots.contains(&name.as_str())) {
+    if entries.iter().any(|name| is_root(name)) {
         return String::new();
     }
     let Some(first) = entries.first().and_then(|name| name.split_once('/')) else {
@@ -313,7 +440,8 @@ fn wrapper(entries: &[String]) -> String {
     if entries.iter().all(|name| name.starts_with(&prefix))
         && entries
             .iter()
-            .any(|name| roots.iter().any(|root| name == &format!("{prefix}{root}")))
+            .filter_map(|name| name.strip_prefix(&prefix))
+            .any(is_root)
     {
         prefix
     } else {

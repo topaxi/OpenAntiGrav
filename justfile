@@ -876,7 +876,7 @@ logcat-android *ARGS:
     ./scripts/logcat-android.sh "$@"
 
 # Pick game data (disc images, DLC, unpacked 2048/Omega packages, Pure's DLC
-# keys, the PPSSPP texture packs `just fetch-texture-packs` fetched) in an fzf multiselect, each row marked as already on the device or not,
+# keys, the PPSSPP texture packs `just fetch-texture-packs` fetched, a PCSX2 pack or collection zip in texture-packs/) in an fzf multiselect, each row marked as already on the device or not,
 # and copy it: `just push-data deck [user@host]` or `just push-data android`.
 # Globs instead of the picker: `just push-data android 'images/pulse-psp-*'`.
 # See scripts/push-game-data.sh

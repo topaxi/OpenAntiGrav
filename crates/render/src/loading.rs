@@ -405,6 +405,13 @@ impl GlowStrip {
             Err(e) => e,
         };
         if let Ok(texture) = oag_texture::ps2_texture::parse(blob) {
+            if let Some(image) = oag_texture::replacer::ps2(blob) {
+                return Ok(Self {
+                    width: image.width,
+                    height: image.height,
+                    rgba: image.rgba.clone(),
+                });
+            }
             return Ok(Self {
                 width: u32::from(texture.width),
                 height: u32::from(texture.height),

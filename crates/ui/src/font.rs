@@ -859,7 +859,7 @@ impl Atlas {
     /// Deck's textures hold.
     ///
     /// A face whose atlas the pack does not replace, whose picture is not a whole multiple of
-    /// it, which no fraction fits, or whose `.fnt` keeps its atlas elsewhere (PS2) is the
+    /// it, or which no fraction fits is the
     /// disc's; a refusal is a line in `report`, `what` labelling it ("HUD font", "menu font").
     /// The race HUD and the front end both build their faces through this.
     pub fn from_pack(
@@ -871,7 +871,12 @@ impl Atlas {
         prompts: Option<&Prompts>,
         report: &mut Vec<String>,
     ) -> Option<(Self, u32)> {
-        let picture = oag_texture::replacer::font(&archives.read_name(name).ok()?)?;
+        let blob = archives.read_name(name).ok()?;
+        // A PS2 face keeps its atlas in the next entry, a texture the pack names by its GS contents.
+        let picture = oag_texture::replacer::font(&blob).or_else(|| {
+            let atlas = archives.read_following(name).ok()?;
+            oag_texture::replacer::ps2(&atlas)
+        })?;
         let full = match Self::from_replaced_font(font, &picture) {
             Ok(atlas) => atlas,
             Err(why) => {
