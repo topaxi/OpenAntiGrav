@@ -18,7 +18,8 @@ pub enum AdvertCards {
     HalfRate,
     /// Every board redrawn every frame into a target half the title's width and height.
     HalfRes,
-    /// Each board drawn once, the first frame it can be seen, and left as it was.
+    /// Each board drawn once, the first frame it can be seen, at a reading well into its loop
+    /// (3 s on the scenery clock) rather than the plain board, and left as it was.
     Off,
 }
 

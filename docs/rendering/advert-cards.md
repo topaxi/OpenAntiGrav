@@ -10,7 +10,7 @@ dev fps overlay as `advert card` (`oag_gpu::skip`, `advert-draws`; `docs/tools/a
 | `on` (default) | Every board, at the title's size, every frame: what the original does. |
 | `half-rate` | Every board at the title's size, redrawn every other frame. The boards alternate, so half of them draw on any one frame. |
 | `half-res` | Every board every frame, into a target half as wide and as tall (the track samples it with the same UVs). |
-| `off` | Each board drawn once, on the first frame a view can see it, and left as it was. |
+| `off` | Each board drawn once, on the first frame a view can see it, at 3.0 s on the scenery clock (HD's FX-350 logo is whole there, 3.0 s of its 4.5 s loop) and left as it was. The loops differ per advert and their lengths are not read generically, so 3.0 s is chosen, not measured. |
 
 Rules:
 
