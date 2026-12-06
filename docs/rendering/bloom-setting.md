@@ -61,7 +61,7 @@ of 29.2 C or less (the first at 26.3 C), in the order original, reduced, off, of
 original. Figures are medians of the per-second `--frame-log` lines over racing seconds 20 to
 80, then the mean of the two runs of each value.
 
-| BLOOM | Bloom chain, `bloom_ms` (the two runs) | Frame, `frame_ms` (the two runs) | Mean frame ms | `present_ms` | scene `gpu_ms` |
+| BLOOM | Post chain, `post_chain_ms` (the two runs) | Frame, `frame_ms` (the two runs) | Mean frame ms | `present_ms` | scene `gpu_ms` |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `original` | **3.15** (3.21, 3.08) | **19.9** (20.74, 19.07) | 21.4 | 7.0 | 5.7 |
 | `reduced` | **2.58** (2.59, 2.57) | **17.8** (17.84, 17.83) | 18.6 | 6.5 | 5.2 |
@@ -72,13 +72,13 @@ Over racing seconds 20 to 110 the frame reads 22.2 / 17.8 / 16.65 ms and the cha
 
 How to read it:
 
-- `bloom_ms` is one timestamp pair around the whole chain, so what is left under `off` is the
+- `post_chain_ms` is one timestamp pair around the whole chain, so what is left under `off` is the
   metering and the resolve: the luminance ladder, the adaptation and the encode, which every
   value runs.
 - The frame falls by more than the chain's own figure does (3.3 ms against 1.25 ms for `off`).
   One of the passes `reduced` and `off` leave out is the zoom ring's history, whose own timestamp
   (`pass_ms=hd_zoom`) reads 2.0 to 2.2 ms under `original` and is absent under the other two. It
-  runs inside the chain's timestamp pair, so it **cannot be added to** `bloom_ms`, and
+  runs inside the chain's timestamp pair, so it **cannot be added to** `post_chain_ms`, and
   `docs/tools/android.md` ("Performance on the Galaxy S21") already records that figure as
   reading wrong on this driver. A pass's pair also reads under what leaving the pass out costs
   here (same page, "What a render pass costs"). Which pass accounts for how much of the 3.3 ms was

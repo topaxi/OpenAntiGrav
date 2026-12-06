@@ -64,7 +64,7 @@ fn the_line_carries_every_field_and_dashes_what_was_not_read() {
     assert!(line.contains("gpu_ms=- "));
     assert!(line.contains(
         "window=3840x2160 surface=3840x2160 render=- governor=0 pass_ms=- reflection=- \
-             bloom_ms=- blur_ms=- upscale_ms=- upscale_presented_ms=-"
+             post_chain_ms=- blur_ms=- upscale_ms=- upscale_presented_ms=-"
     ));
 }
 
@@ -118,7 +118,7 @@ fn the_chains_come_last_and_leave_the_old_fields_in_place() {
         passes: &[("GLASS", 1.5)],
         reflection: Some("quarter"),
         chains: Chains {
-            bloom_ms: Some(2.345),
+            post_chain_ms: Some(2.345),
             blur_ms: None,
             upscale_ms: Some(0.5),
             upscale_presented_ms: Some(0.25),
@@ -126,7 +126,7 @@ fn the_chains_come_last_and_leave_the_old_fields_in_place() {
     });
     assert!(
         line.ends_with(
-            " pass_ms=glass:1.50 reflection=quarter bloom_ms=2.35 blur_ms=- upscale_ms=0.50 \
+            " pass_ms=glass:1.50 reflection=quarter post_chain_ms=2.35 blur_ms=- upscale_ms=0.50 \
              upscale_presented_ms=0.25"
         ),
         "{line}"

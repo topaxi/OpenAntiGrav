@@ -1012,7 +1012,7 @@ from AP 33 C it was capped at 403 MHz within a minute and the frame read 34.1 to
 
 **The frame thread's phases** (`frame-phases`, the AP 27 C run, ms): ticks 0.62, scene recording 2.34, compose 0.22, overlay 0.09, `submit` 8.11 (wgpu's command encoding at
 `finish` plus `Queue::submit`), readback 0.08, **present 13.98**, total 25.4. The CPU's share of a frame (`cpu_ms - present_ms`) is 11.5 to 12.9 ms across the runs; HD's bloom chain is
-2.8 to 3.1 ms of GPU time a frame (`bloom_ms`, which the frame log now carries; [logging.md](../architecture/logging.md), "The frame-log line").
+2.8 to 3.1 ms of GPU time a frame (`post_chain_ms`, which the frame log now carries; [logging.md](../architecture/logging.md), "The frame-log line").
 
 **`simpleperf` with off-CPU time.** `--trace-offcpu` works on this phone and gives every sample its wall time, so a blocked thread shows where it blocks:
 

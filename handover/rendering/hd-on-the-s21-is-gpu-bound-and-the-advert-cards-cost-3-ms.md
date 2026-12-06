@@ -27,7 +27,7 @@ the leads for whoever picks them.
   (`OAG_SKIP_PASSES=adverts` removes eight passes). `scripts/android-fence-timeline.py` pairs the
   frames; the backend's `thread_state` over the gap is one more query on the same trace.
 - **Where the other half of the GPU frame goes.** The fence period (35 ms in the traced run) is
-  about twice the timed passes plus `bloom_ms` (about 15 to 18 ms). Candidates not separated:
+  about twice the timed passes plus `post_chain_ms` (about 15 to 18 ms). Candidates not separated:
   untimed passes (the composite, the resolve), Mali's vertex and tiling work, which its timestamps
   miss (`android.md`, "Where an HD frame goes on the S21"), and SurfaceFlinger composing this
   landscape surface on the same GPU (`composition=CLIENT`). Measure with the skip toggle per pass
