@@ -7,7 +7,7 @@
 //! artwork, and the shortcut is added anyway.
 
 use oag_source::art::{Art, Picture};
-use oag_steam::Artwork;
+use oag_steam::{ArtFile, Artwork};
 
 const HERO: (u32, u32) = (1920, 620);
 const WIDE: (u32, u32) = (460, 215);
@@ -25,16 +25,51 @@ pub fn build(source: &str) -> Artwork {
 /// [`build`] over an already-read picture.
 #[must_use]
 pub fn from_art(art: &Art) -> Artwork {
-    let png = |size: (u32, u32)| {
-        let pixels = cover(&art.picture, art.logo.as_ref(), size);
-        Some(oag_texture::png::encode_rgba(size.0, size.1, &pixels))
+    let png = |size: (u32, u32), pixels: Vec<u8>| {
+        Some(ArtFile::png(oag_texture::png::encode_rgba(
+            size.0, size.1, &pixels,
+        )))
     };
+    let crop = |size| png(size, cover(&art.picture, art.logo.as_ref(), size));
     Artwork {
-        hero: png(HERO),
-        wide: png(WIDE),
-        portrait: png(PORTRAIT),
-        icon: png(ICON),
+        hero: crop(HERO),
+        wide: crop(WIDE),
+        portrait: png(
+            PORTRAIT,
+            portrait(&art.picture, art.logo.as_ref(), PORTRAIT),
+        ),
+        icon: crop(ICON),
     }
+}
+
+/// A portrait capsule from a landscape picture: the whole picture across the middle, on a
+/// darkened, blurred enlargement of itself that fills the rest. A centre crop of 16:9 into 2:3
+/// would throw away most of the picture.
+#[must_use]
+pub fn portrait(picture: &Picture, logo: Option<&Picture>, size: (u32, u32)) -> Vec<u8> {
+    let small = (size.0 / 25, size.1 / 25);
+    let blurred = Picture {
+        width: small.0.max(1),
+        height: small.1.max(1),
+        rgba: resample(picture, (small.0.max(1), small.1.max(1)), Fit::Cover),
+    };
+    let mut out = resample(&blurred, size, Fit::Stretch);
+    for px in out.as_chunks_mut::<4>().0 {
+        for channel in &mut px[..3] {
+            *channel = (u16::from(*channel) * 11 / 25) as u8;
+        }
+    }
+    let height = (u64::from(size.0) * u64::from(picture.height) / u64::from(picture.width.max(1)))
+        .clamp(1, u64::from(size.1)) as u32;
+    let front = cover(picture, logo, (size.0, height));
+    blend(
+        &mut out,
+        size.0,
+        &front,
+        (size.0, height),
+        (0, (size.1 - height) / 2),
+    );
+    out
 }
 
 /// `picture` scaled to fill `size` (the overflow cropped evenly), with `logo`
@@ -210,6 +245,19 @@ mod tests {
         let px = cover(&picture, None, (100, 100));
         assert_eq!(&px[(50 * 100 + 50) * 4..][..4], &[255, 0, 0, 255]);
         assert_eq!(&px[..4], &[255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn a_portrait_shows_the_whole_picture_over_a_darkened_backdrop() {
+        let picture = solid(160, 90, [200, 100, 50, 255]);
+        let px = portrait(&picture, None, (100, 150));
+        assert_eq!(px.len(), 100 * 150 * 4);
+        let middle = (75 * 100 + 50) * 4;
+        assert_eq!(&px[middle..middle + 4], &[200, 100, 50, 255]);
+        let top = &px[..4];
+        assert!(top[0] < 100 && top[3] == 255, "{top:?}");
+        let top_of_picture = (((150 - 56) / 2 + 3) * 100 + 50) * 4;
+        assert_eq!(&px[top_of_picture..top_of_picture + 3], &[200, 100, 50]);
     }
 
     #[test]

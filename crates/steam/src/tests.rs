@@ -178,10 +178,10 @@ fn artwork_is_named_by_the_stored_appid_and_removed_with_the_shortcut() {
     let existing = entry(0, 0x8123_0001, "Old", "\"/x\"", "--launch-title a", true);
     let rig = rig(Some(file(&[existing])));
     let art = Artwork {
-        hero: Some(b"hero".to_vec()),
-        wide: Some(b"wide".to_vec()),
-        portrait: Some(b"port".to_vec()),
-        icon: Some(b"icon".to_vec()),
+        hero: Some(ArtFile::png(b"hero".to_vec())),
+        wide: Some(ArtFile::png(b"wide".to_vec())),
+        portrait: Some(ArtFile::png(b"port".to_vec())),
+        icon: Some(ArtFile::png(b"icon".to_vec())),
     };
     let added = rig.steam.add(&spec("a"), &art).unwrap();
     assert_eq!(added.appid, 0x8123_0001);
@@ -216,7 +216,7 @@ fn the_players_own_artwork_is_not_overwritten_or_deleted() {
     let mine = grid.join(format!("{appid}_hero.png"));
     fs::write(&mine, b"mine").unwrap();
     let art = Artwork {
-        hero: Some(b"ours".to_vec()),
+        hero: Some(ArtFile::png(b"ours".to_vec())),
         ..Artwork::default()
     };
     rig.steam.add(&spec("a"), &art).unwrap();
@@ -230,7 +230,7 @@ fn artwork_that_cannot_be_placed_does_not_stop_the_shortcut() {
     let rig = rig(None);
     fs::write(rig.steam.grid_dir(), b"a file where the folder should be").unwrap();
     let art = Artwork {
-        hero: Some(vec![1]),
+        hero: Some(ArtFile::png(vec![1])),
         ..Artwork::default()
     };
     let added = rig.steam.add(&spec("a"), &art).unwrap();
@@ -248,4 +248,35 @@ fn a_forced_write_goes_through_while_steam_runs() {
     rig.steam.add(&spec("a"), &Artwork::default()).unwrap();
     assert!(rig.steam.registered("a").unwrap());
     assert!(rig.steam.remove("a").unwrap());
+}
+
+fn jpg(bytes: &[u8]) -> ArtFile {
+    ArtFile {
+        bytes: bytes.to_vec(),
+        ext: "jpg".into(),
+    }
+}
+
+#[test]
+fn art_in_another_format_replaces_what_we_placed_before() {
+    let rig = rig(None);
+    let first = Artwork {
+        portrait: Some(ArtFile::png(b"generated".to_vec())),
+        ..Artwork::default()
+    };
+    let added = rig.steam.add(&spec("a"), &first).unwrap();
+    let grid = rig.steam.grid_dir();
+    assert!(grid.join(format!("{}p.png", added.appid)).exists());
+    let second = Artwork {
+        portrait: Some(jpg(b"cover")),
+        ..Artwork::default()
+    };
+    rig.steam.add(&spec("a"), &second).unwrap();
+    assert!(!grid.join(format!("{}p.png", added.appid)).exists());
+    assert_eq!(
+        fs::read(grid.join(format!("{}p.jpg", added.appid))).unwrap(),
+        b"cover"
+    );
+    rig.steam.remove("a").unwrap();
+    assert_eq!(fs::read_dir(&grid).unwrap().count(), 0);
 }

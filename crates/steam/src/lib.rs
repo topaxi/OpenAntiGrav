@@ -26,17 +26,48 @@ pub use shortcuts::{Change, LAUNCH_FLAG, Shortcuts, Spec};
 /// The suffix of the one-time copy of the shortcut list taken before our first change.
 const BACKUP: &str = "oag-backup";
 
-/// Artwork for one shortcut, as PNG files' bytes. Every part is optional.
+/// One artwork file: its bytes and the extension Steam finds it by (`png`, `jpg`, `ico`...).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArtFile {
+    /// The file's content.
+    pub bytes: Vec<u8>,
+    /// The extension, without the dot.
+    pub ext: String,
+}
+
+impl ArtFile {
+    /// A PNG.
+    #[must_use]
+    pub fn png(bytes: Vec<u8>) -> Self {
+        Self {
+            bytes,
+            ext: "png".into(),
+        }
+    }
+}
+
+/// Artwork for one shortcut. Every part is optional.
 #[derive(Debug, Clone, Default)]
 pub struct Artwork {
-    /// 1920x620 library background (`<appid>_hero.png`).
-    pub hero: Option<Vec<u8>>,
-    /// 460x215 wide capsule (`<appid>.png`).
-    pub wide: Option<Vec<u8>>,
-    /// 600x900 portrait capsule (`<appid>p.png`).
-    pub portrait: Option<Vec<u8>>,
-    /// The shortcut's icon (`<appid>_icon.png`).
-    pub icon: Option<Vec<u8>>,
+    /// 1920x620 library background (`<appid>_hero`).
+    pub hero: Option<ArtFile>,
+    /// 460x215 wide capsule (`<appid>`).
+    pub wide: Option<ArtFile>,
+    /// 600x900 portrait capsule (`<appid>p`), what Big Picture and the Deck's library draw.
+    pub portrait: Option<ArtFile>,
+    /// The shortcut's icon (`<appid>_icon`).
+    pub icon: Option<ArtFile>,
+}
+
+impl Artwork {
+    fn parts(&self) -> [(&Option<ArtFile>, &'static str); 4] {
+        [
+            (&self.hero, "_hero"),
+            (&self.wide, ""),
+            (&self.portrait, "p"),
+            (&self.icon, "_icon"),
+        ]
+    }
 }
 
 /// Why an operation did not happen.
@@ -240,22 +271,16 @@ fn manifest(grid: &Path, appid: u32) -> PathBuf {
     grid.join(format!("{appid}.oag-art"))
 }
 
-/// Writes each part of `art` under `grid` unless a file of that name exists
-/// that we did not place (the player's own artwork wins). Returns the icon's
-/// path when the icon is in place.
+/// Writes each part of `art` under `grid` unless a file for that part exists that we did not
+/// place (the player's own artwork wins). A part we placed before is replaced, and so is its
+/// file of another extension. Returns the icon's path when the icon is in place.
 fn place_art(
     grid: &Path,
     appid: u32,
     art: &Artwork,
     warnings: &mut Vec<String>,
 ) -> Option<PathBuf> {
-    let parts: [(&Option<Vec<u8>>, String); 4] = [
-        (&art.hero, format!("{appid}_hero.png")),
-        (&art.wide, format!("{appid}.png")),
-        (&art.portrait, format!("{appid}p.png")),
-        (&art.icon, format!("{appid}_icon.png")),
-    ];
-    if parts.iter().all(|(bytes, _)| bytes.is_none()) {
+    if art.parts().iter().all(|(file, _)| file.is_none()) {
         return None;
     }
     let ours = fs::read_to_string(manifest(grid, appid)).unwrap_or_default();
@@ -268,26 +293,37 @@ fn place_art(
         ));
         return None;
     }
-    for (bytes, name) in parts {
-        let Some(bytes) = bytes else { continue };
+    for (file, suffix) in art.parts() {
+        let Some(file) = file else { continue };
+        let stem = format!("{appid}{suffix}");
+        let name = format!("{stem}.{}", file.ext);
         let path = grid.join(&name);
         let is_ours = placed.contains(&name);
-        if path.exists() && !is_ours {
-            if name.ends_with("_icon.png") {
-                icon = Some(path);
+        let theirs = path.exists() && !is_ours;
+        if !theirs {
+            // An earlier file of ours for this part under another extension would shadow this one.
+            let same_part = |n: &String| {
+                n.strip_prefix(&stem)
+                    .is_some_and(|rest| rest.starts_with('.') && !rest[1..].contains('.'))
+            };
+            for old in placed.iter().filter(|n| same_part(n) && **n != name) {
+                let _ = fs::remove_file(grid.join(old));
             }
-            continue;
+            placed.retain(|n| !same_part(n) || *n == name);
+            match oag_io::write_bytes(&path, &file.bytes) {
+                Ok(()) => {
+                    if !is_ours {
+                        placed.push(name.clone());
+                    }
+                }
+                Err(e) => {
+                    warnings.push(format!("artwork {name} not written: {e}"));
+                    continue;
+                }
+            }
         }
-        match oag_io::write_bytes(&path, bytes) {
-            Ok(()) => {
-                if !is_ours {
-                    placed.push(name.clone());
-                }
-                if name.ends_with("_icon.png") {
-                    icon = Some(path);
-                }
-            }
-            Err(e) => warnings.push(format!("artwork {name} not written: {e}")),
+        if suffix == "_icon" {
+            icon = Some(path);
         }
     }
     if let Err(e) = oag_io::write(manifest(grid, appid), placed.join("\n")) {
