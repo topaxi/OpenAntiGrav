@@ -1642,6 +1642,21 @@ setting = "graphics.texture_compression"
 values = ["auto", "original", "astc"]
 
 
+# How the circuit's advert boards are redrawn. Each is a model drawn into its own texture
+# ahead of the scene pass, a render pass a frame that a phone's GPU feels. `on` is the
+# original's: every board, at the title's size, every frame. `half-rate` redraws each board
+# every other frame; `half-res` draws each into a target half as wide and as tall; `off`
+# draws each once, the first frame it is seen, and keeps it. The start gantry's countdown is
+# never reduced. Read when a race loads. See `docs/rendering/advert-cards.md`.
+[[page.entry]]
+kind = "choice"
+label = "ADVERT BOARDS"
+string_id = "OAG_GRAPHICS_ADVERT_CARDS"
+setting = "graphics.advert_cards"
+values = ["on", "half-rate", "half-res", "off"]
+restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
+
+
 # Where a craft's engine ribbon draws against the circuit's translucent floors.
 # `original` is the measured order and the default: the original queues every
 # `Trail` at the constant key 0x4d000000, ahead of the circuit's blended list,

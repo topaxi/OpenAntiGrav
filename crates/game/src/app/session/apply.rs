@@ -884,6 +884,14 @@ impl Session {
                     return;
                 }
             },
+            // Read when a race loads (`race::Options::advert_cards`), so the next race.
+            "graphics.advert_cards" => match text.parse() {
+                Ok(cards) => self.settings.graphics.advert_cards = cards,
+                Err(error) => {
+                    warn!("ignoring {setting} = {text:?}: {error}");
+                    return;
+                }
+            },
             "graphics.cpu_governor" => match text.as_str() {
                 "on" => self.settings.graphics.cpu_governor = true,
                 "off" => {

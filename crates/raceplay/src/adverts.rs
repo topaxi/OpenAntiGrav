@@ -43,6 +43,8 @@ pub struct Billboards {
     pub zone_equaliser: Vec<u32>,
     /// Whether that target draws the equaliser's bars, see `oag_title::Adverts::zone_equaliser_bars`.
     pub zone_equaliser_bars: bool,
+    /// How often and how large the adverts are redrawn, the player's `graphics.advert_cards`.
+    pub quality: oag_display::display::AdvertCards,
 }
 
 /// The slot a card fills, drawn through the camera its own file authors.
@@ -226,12 +228,20 @@ struct CardGpu {
     uniforms_written: std::cell::Cell<bool>,
     colour: wgpu::TextureView,
     wrap: bool,
+    /// Whether the target has been drawn into yet.
+    drawn: std::cell::Cell<bool>,
     /// The track's draws that show this card ([`Cards::bind_into`]).
     shown_by: Vec<ListDraw>,
     #[cfg(test)]
     target: wgpu::Texture,
     #[cfg(test)]
     size: (u32, u32),
+}
+
+/// The depth and velocity attachments cards of one size share.
+struct Scratch {
+    depth: wgpu::TextureView,
+    velocity: wgpu::TextureView,
 }
 
 /// The cards on the GPU: one target each, drawn once a frame ahead of the
@@ -250,8 +260,13 @@ pub(super) struct Cards {
     /// How many card passes [`Cards::render`] has encoded, all frames together.
     #[cfg(test)]
     encoded: std::cell::Cell<usize>,
-    depth: wgpu::TextureView,
-    velocity: wgpu::TextureView,
+    /// The attachments a card's pass shares at the title's own size.
+    scratch: Scratch,
+    /// The same at [`oag_display::display::AdvertCards::target`]'s size, when that differs.
+    reduced_scratch: Option<Scratch>,
+    quality: oag_display::display::AdvertCards,
+    /// How many times [`Cards::render`] has run, which [`oag_display::display::AdvertCards::redraws`] alternates on.
+    frame: std::cell::Cell<u32>,
     /// The one-pixel target of `OAG_SKIP_PASSES=extra-passes`, built only when it is named.
     pass_probe: Option<wgpu::TextureView>,
 }
@@ -334,42 +349,43 @@ impl Cards {
         queue: &wgpu::Queue,
         cards: Vec<Card>,
         anisotropy: Anisotropy,
+        quality: oag_display::display::AdvertCards,
     ) -> Result<Self> {
         // One title draws every card at one size, which is what lets the depth
-        // and velocity attachments below be shared.
-        let (width, height) = cards.first().map_or((1, 1), |card| card.size);
-        debug_assert!(cards.iter().all(|card| card.size == (width, height)));
-        let size = wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
+        // and velocity attachments below be shared. The start gantry keeps that size
+        // whatever the player chose: its countdown is race information.
+        let full = cards.first().map_or((1, 1), |card| card.size);
+        debug_assert!(cards.iter().all(|card| card.size == full));
+        let reduced = quality.target(full);
+        let scratch_at = |(width, height): (u32, u32)| {
+            let size = wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            };
+            let target = |label: &str, format| {
+                device
+                    .create_texture(&wgpu::TextureDescriptor {
+                        label: Some(label),
+                        size,
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: wgpu::TextureDimension::D2,
+                        format,
+                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                        view_formats: &[],
+                        texture_binding_view_dimension: None,
+                    })
+                    .create_view(&wgpu::TextureViewDescriptor::default())
+            };
+            Scratch {
+                depth: target("advert depth", mesh_render::DEPTH_FORMAT),
+                velocity: target("advert velocity", oag_gpu::formats::VELOCITY_FORMAT),
+            }
         };
-        let texture = |label: &str, format, usage| {
-            device.create_texture(&wgpu::TextureDescriptor {
-                label: Some(label),
-                size,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format,
-                usage,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
-            })
-        };
-        let target = |label: &str, format, usage| {
-            texture(label, format, usage).create_view(&wgpu::TextureViewDescriptor::default())
-        };
-        let depth = target(
-            "advert depth",
-            mesh_render::DEPTH_FORMAT,
-            wgpu::TextureUsages::RENDER_ATTACHMENT,
-        );
-        let velocity = target(
-            "advert velocity",
-            oag_gpu::formats::VELOCITY_FORMAT,
-            wgpu::TextureUsages::RENDER_ATTACHMENT,
-        );
+        let scratch = scratch_at(full);
+        let reduced_scratch = (reduced != full && cards.iter().any(|card| card.timeline.is_none()))
+            .then(|| scratch_at(reduced));
         let pass_probe = oag_gpu::skip::named("extra-passes").then(|| {
             device
                 .create_texture(&wgpu::TextureDescriptor {
@@ -415,13 +431,28 @@ impl Cards {
                 mesh_render::ShadowReceiver::Never,
                 mesh_render::Velocity::Write,
             )?;
-            let target = texture(
-                "advert",
-                FORMAT,
-                wgpu::TextureUsages::RENDER_ATTACHMENT
+            let size = if card.timeline.is_some() {
+                full
+            } else {
+                reduced
+            };
+            let target = device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("advert"),
+                size: wgpu::Extent3d {
+                    width: size.0,
+                    height: size.1,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: FORMAT,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                     | wgpu::TextureUsages::TEXTURE_BINDING
                     | wgpu::TextureUsages::COPY_SRC,
-            );
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            });
             gpu.push(CardGpu {
                 slot: card.slot,
                 timeline: card.timeline,
@@ -430,11 +461,12 @@ impl Cards {
                 uniforms_written: std::cell::Cell::new(false),
                 colour: target.create_view(&wgpu::TextureViewDescriptor::default()),
                 wrap: card.wrap,
+                drawn: std::cell::Cell::new(false),
                 shown_by: Vec::new(),
                 #[cfg(test)]
                 target,
                 #[cfg(test)]
-                size: card.size,
+                size,
             });
         }
         Ok(Self {
@@ -447,8 +479,10 @@ impl Cards {
             uniform_writes: std::cell::Cell::new(0),
             #[cfg(test)]
             encoded: std::cell::Cell::new(0),
-            depth,
-            velocity,
+            scratch,
+            reduced_scratch,
+            quality,
+            frame: std::cell::Cell::new(0),
             pass_probe,
         })
     }
@@ -514,10 +548,21 @@ impl Cards {
         let queue = &Uploads::immediate(queue);
         oag_gpu::skip::extra_passes(encoder, self.pass_probe.as_ref());
         let draws = !oag_gpu::skip::skipped("advert-draws");
-        for card in &self.cards {
+        let frame = self.frame.replace(self.frame.get().wrapping_add(1));
+        for (index, card) in self.cards.iter().enumerate() {
             if seen.is_some_and(|seen| !seen.shows(&card.shown_by)) {
                 continue;
             }
+            // A gantry runs the race's countdown, so it is drawn whatever the setting says.
+            let reducible = card.timeline.is_none();
+            if reducible && card.drawn.get() && !self.quality.redraws(frame, index) {
+                continue;
+            }
+            card.drawn.set(true);
+            let scratch = match (&self.reduced_scratch, reducible) {
+                (Some(reduced), true) => reduced,
+                _ => &self.scratch,
+            };
             #[cfg(test)]
             self.encoded.set(self.encoded.get() + 1);
             let seconds = card.timeline.as_ref().map_or(seconds, |timeline| {
@@ -554,7 +599,7 @@ impl Cards {
                         },
                     }),
                     Some(wgpu::RenderPassColorAttachment {
-                        view: &self.velocity,
+                        view: &scratch.velocity,
                         depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
@@ -564,7 +609,7 @@ impl Cards {
                     }),
                 ],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &self.depth,
+                    view: &scratch.depth,
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Clear(1.0),
                         store: wgpu::StoreOp::Discard,

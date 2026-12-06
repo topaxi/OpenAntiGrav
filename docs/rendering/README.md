@@ -16,6 +16,8 @@
 - Track geometry: the driveable ribbon **and** the textured art meshes both
   render. The art meshes are behind `--art` rather than being the default, for a
   reason that is [about verification, not rendering](../overview/roadmap.md#m5---full-race)
+- Advert boards' cost setting (`graphics.advert_cards`: `off`, `half-res`, `half-rate`, `on`): **done**, see
+  [`advert-cards.md`](advert-cards.md)
 - Pure's **weather** (Sinucit's rain, Sebenco Climb's snow, and the screen mist both author): **done**, Pulse's law
   on Pure's data, see [`pure-weather.md`](pure-weather.md)
 - Pure's **sun lens flare**: law measured, not drawn; ten additive quads on a 2x2 atlas, see

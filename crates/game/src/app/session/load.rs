@@ -591,6 +591,7 @@ impl Session {
         );
         options.own_shield = self.settings.graphics.own_shield;
         options.quake_fx = self.settings.graphics.quake_fx;
+        options.advert_cards = self.settings.graphics.advert_cards;
         // The join screen's seats, or the seats a restart kept: the load reads a
         // title's authored two-player split HUD, so it needs the view count
         // before `split_screen::seat_for_launch` cuts the screen. See `race::Options::views`.

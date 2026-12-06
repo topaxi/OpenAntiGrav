@@ -169,6 +169,7 @@ impl Pending {
             ),
             own_shield: self.settings.graphics.own_shield,
             quake_fx: self.settings.graphics.quake_fx,
+            advert_cards: self.settings.graphics.advert_cards,
             water: oag_display::display::Water::default(),
             shadow_resolution: oag_display::display::ShadowResolution::default(),
             scene_precision: oag_display::display::ScenePrecision::default(),

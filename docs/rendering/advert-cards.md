@@ -1,0 +1,25 @@
+# Advert boards: `graphics.advert_cards`
+
+Each advert board on a circuit is a model drawn through its own camera into its own texture
+(HD/Fury 512 x 256, Pulse 128 x 128), one render pass per board per frame, ahead of the scene
+pass that samples it (`crates/raceplay/src/adverts.rs`). On a Galaxy S21 the passes show in the
+dev fps overlay as `advert card` (`oag_gpu::skip`, `advert-draws`; `docs/tools/android.md`).
+
+| Value | What is drawn |
+| --- | --- |
+| `on` (default) | Every board, at the title's size, every frame: what the original does. |
+| `half-rate` | Every board at the title's size, redrawn every other frame. The boards alternate, so half of them draw on any one frame. |
+| `half-res` | Every board every frame, into a target half as wide and as tall (the track samples it with the same UVs). |
+| `off` | Each board drawn once, on the first frame a view can see it, and left as it was. |
+
+Rules:
+
+- **The start gantry (slot 8 where a title draws it as a card) is never reduced**: its 3-2-1 is
+  race information. It is drawn at full size every frame under every value.
+- A board is always drawn on the first frame a view shows it, so a board never shows an empty
+  target, whatever the value.
+- Read when a race loads (the targets are sized then); the menu row says so.
+- Chosen, not measured: the values are this project's, the original has no such choice.
+
+Test: `adverts::tests::the_advert_setting_reduces_the_adverts_and_never_the_gantry`
+(`#[ignore]`d, needs the HD image and a GPU).

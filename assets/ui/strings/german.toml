@@ -447,6 +447,8 @@ OAG_STEAM_FAILED = { text = "STEAM-VERKNÜPFUNG FEHLGESCHLAGEN - SIEHE LOG", hum
 
 [untranslated]
 ids = [
+    # ADVERT BOARDS; no translation pass yet.
+    "OAG_GRAPHICS_ADVERT_CARDS",
     # TEXTURE COMPRESSION's `auto` label; no translation pass yet.
     "OAG_GRAPHICS_TEXTURE_COMPRESSION_AUTO",
     # The REPLAYS page's EXPORT row on a phone; no translation pass yet.

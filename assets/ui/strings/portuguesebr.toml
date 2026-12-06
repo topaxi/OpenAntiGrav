@@ -217,6 +217,7 @@ OAG_GRAPHICS_TEXTURE_DETAIL = { text = "DETALHE DAS TEXTURAS", human = false }
 OAG_GRAPHICS_TEXTURE_COMPRESSION = { text = "COMPRESSÃO DE TEXTURAS", human = false }
 OAG_GRAPHICS_TEXTURE_COMPRESSION_AUTO = { text = "AUTOMÁTICA (ASTC)", human = false }
 OAG_GRAPHICS_TRAIL_ORDER = { text = "ORDEM DO RASTRO", human = false }
+OAG_GRAPHICS_ADVERT_CARDS = { text = "PAINÉIS DE PUBLICIDADE", human = false }
 OAG_GRAPHICS_SCENERY_SORT = { text = "ORDEM DO CENÁRIO", human = false }
 OAG_GRAPHICS_TRAIL_LENGTH = { text = "COMPRIMENTO DO RASTRO", human = false }
 OAG_GRAPHICS_WEATHER = { text = "CLIMA", human = false }
