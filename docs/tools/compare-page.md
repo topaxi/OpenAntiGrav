@@ -1167,6 +1167,10 @@ figures.
 - **What a posed pair loses**: the capture draws no rival craft and no POS widget, because a pose override spawns no grid
   (`--field-from` would need the rivals' poses, which nothing writes out).
 - **Fixing ours' grid heading removes the need for the pose**: it exists only because ours' grid differs.
+- **Fixed (2026-12-06, `grid_walk::locate` picks the path by road cross-section,
+  [ai-locate.md](../ghidra/functions/vita-2048-eu-v104/ai-locate.md))**: unposed, ours' slot 8 is at heading `177.47` against the original's `177.508` (was
+  `178.93`) and 0.3 units from its position (was 1.7). Re-rendered unposed (`just compare-rerender-ours --only empire-climb`), mean grey
+  difference `2048-vita/empire-climb` `23.01` to `19.20`, `omega/empire-climb-2048` `36.88` to `35.99`. The pose override is no longer needed to line the sun up.
 
 ### Exposure: every Vita3K frame is drawn at E = 1.15 (2026-10-26, `2048-exposure`)
 

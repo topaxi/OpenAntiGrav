@@ -146,6 +146,54 @@ fn basis_derivative(t: f32) -> [f32; 4] {
     ]
 }
 
+/// How many paths the original's candidate scan keeps (`FUN_81214150` on 2048 keeps the
+/// three nearest per cell).
+const CANDIDATE_PATHS: usize = 3;
+
+/// The squared distance from `position` to the road's cross-section at control point
+/// `index`: the segment through the lifted control point along its lateral axis, from the
+/// left half-width to the right (`FUN_81213e76` on 2048).
+fn cross_section_distance_squared(point: &SplinePoint, position: Vec3) -> f32 {
+    let lateral = Vec3::from_array(point.lateral);
+    let offset = position - lifted(point);
+    let along = offset
+        .dot(lateral)
+        .clamp(-point.half_width_left, point.half_width_right);
+    (offset - lateral * along).length_squared()
+}
+
+/// The `(path, control point)` a query belongs to: each path's nearest control point, the
+/// three nearest paths kept, and of those the one whose road cross-section the query is
+/// nearest to. Where two roads overlap the nearest centreline is not the answer
+/// (`docs/ghidra/functions/vita-2048-eu-v104/ai-locate.md`, "What the choice measures").
+fn choose_candidate(ai: &AiTrack, position: Vec3) -> Option<(usize, usize)> {
+    let mut nearest: Vec<(f32, usize, usize)> = Vec::new();
+    for (path_index, path) in ai.paths.iter().enumerate() {
+        let mut best: Option<(f32, usize)> = None;
+        for (index, point) in path.points.iter().enumerate() {
+            let distance = (lifted(point) - position).length_squared();
+            // Strictly nearer, so a tie keeps the earlier point.
+            if best.is_none_or(|(d, _)| distance < d) {
+                best = Some((distance, index));
+            }
+        }
+        if let Some((distance, index)) = best {
+            nearest.push((distance, path_index, index));
+        }
+    }
+    nearest.sort_by(|a, b| a.0.total_cmp(&b.0));
+    nearest.truncate(CANDIDATE_PATHS);
+    let mut chosen: Option<(f32, usize, usize)> = None;
+    for &(_, path_index, index) in &nearest {
+        let distance =
+            cross_section_distance_squared(&ai.paths[path_index].points[index], position);
+        if chosen.is_none_or(|(best, _, _)| distance < best) {
+            chosen = Some((distance, path_index, index));
+        }
+    }
+    chosen.map(|(_, path, index)| (path, index))
+}
+
 /// `AiTrack_LocatePosition(100.0, track, &record, position, 0, -1, 0)` on a fresh cursor:
 /// the record of the curve's nearest point to `position`.
 ///
@@ -162,17 +210,7 @@ fn basis_derivative(t: f32) -> [f32; 4] {
 /// without that choice.
 #[must_use]
 pub fn locate(ai: &AiTrack, position: Vec3) -> Option<Located> {
-    let mut nearest: Option<(f32, usize, usize)> = None;
-    for (path_index, path) in ai.paths.iter().enumerate() {
-        for (index, point) in path.points.iter().enumerate() {
-            let distance = (lifted(point) - position).length_squared();
-            // Strictly nearer, so a tie keeps the earlier point.
-            if nearest.is_none_or(|(best, _, _)| distance < best) {
-                nearest = Some((distance, path_index, index));
-            }
-        }
-    }
-    let (_, path_index, index) = nearest?;
+    let (path_index, index) = choose_candidate(ai, position)?;
     let path = &ai.paths[path_index];
     let at = index as isize;
 

@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [2048, omega]
-updated: 2026-12-04
+updated: 2026-12-06
 summary: "What gives 2048's resting grid pose is unrecovered; read the placement from the start position strings"
 ---
 
@@ -42,6 +42,12 @@ on 2048 and Omega: [vita-2048-eu-v104/hull-shake.md](../../docs/ghidra/functions
   2048's read lines the Omega original up to 2 px (compare-page.md, "Empire Climb posed for the flare measurement, not on the page"). Both Empire Climb pairs carry that
   pose as `trace.csv`; drop it once ours places the craft there itself.
 
+- **Empire Climb's grid pose: closed** (2026-12-06, confidence 80). The original's `locate` picks the path whose road cross-section the query is nearest to, not the
+  nearest centreline, and keeps three candidate paths per 64-unit cell ([ai-locate.md](../../docs/ghidra/functions/vita-2048-eu-v104/ai-locate.md)).
+  `grid_walk::locate` now does the same. Empire Climb slot 8 against the original: heading `178.93` to `177.47` (original `177.508`), position error 1.7 to 0.3 units;
+  Mall and Vineta K did not move. Still open there: the bucket cache is not ported (a hit returns the paths the cell's first query stored), the pitch (`-0.94`
+  against `-1.062`, Mall `-0.86` against `+0.29`) and the 0.3 units along the track on Empire and Mall. The two `trace.csv` pose overrides on the Empire Climb pairs
+  can go once the pairs are re-rendered (`just compare-rerender-ours`).
 - **Which craft stands in which slot cannot be matched on an event pair**: the original shuffles
   the authored grid per boot (`M_BSHUFFLEGAMEMODEGRID`,
   [2048-grid-field.md](../../docs/gameplay/2048-grid-field.md)).
