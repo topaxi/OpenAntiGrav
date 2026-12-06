@@ -348,6 +348,9 @@ fn the_renderer_row_says_a_restart_is_needed() {
     //
     // `graphics.quake_fx` is the ninth: the road spans are marked when the race loads
     // (`race::Options::quake_fx`).
+    //
+    // `graphics.advert_cards` is the tenth: the boards' redraw mode is read when the race
+    // loads (`race::Options::advert_cards`).
     let deferred: Vec<&str> = definition
         .pages
         .iter()
@@ -361,6 +364,7 @@ fn the_renderer_row_says_a_restart_is_needed() {
             "display.hud_style",
             "graphics.renderer",
             "graphics.msaa",
+            "graphics.advert_cards",
             "graphics.boost_fov_kick",
             "graphics.boost_zoom",
             "graphics.wingtip_contrails",
