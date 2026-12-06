@@ -652,6 +652,7 @@ impl Scene {
             adverts,
             zone_equaliser,
             zone_equaliser_bars,
+            quality: advert_quality,
         } = billboards;
         oag_assets::load_trace::phase("scene: targets and shadow maps");
         let cache_scope = mesh_render::BuildCacheScope::open();
@@ -897,7 +898,8 @@ impl Scene {
         let adverts = if adverts.is_empty() {
             None
         } else {
-            let mut cards = crate::adverts::Cards::new(device, queue, adverts, anisotropy)?;
+            let mut cards =
+                crate::adverts::Cards::new(device, queue, adverts, anisotropy, advert_quality)?;
             cards.bind_into(device, queue, &mut track, &placeholders);
             Some(cards)
         };

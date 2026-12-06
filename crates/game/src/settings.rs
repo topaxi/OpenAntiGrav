@@ -704,6 +704,13 @@ pub struct Graphics {
     #[serde(default)]
     pub quake_fx: bool,
 
+    /// How the circuit's advert boards are redrawn: `off` (drawn once and kept), `half-res`,
+    /// `half-rate` or `on` (the default). Each board is a render pass a frame, which a phone's
+    /// GPU feels (`docs/rendering/advert-cards.md`). The start gantry is never reduced. Read
+    /// when a race loads.
+    #[serde(default)]
+    pub advert_cards: oag_display::display::AdvertCards,
+
     /// Let the CPU governor turn this project's own CPU-heavy extras down at runtime while the
     /// frame thread is over its frame budget and the GPU is not (`oag_present::governor`).
     /// It overrides in memory only: this value and every render-profile value are never
@@ -758,6 +765,7 @@ impl Default for Graphics {
             wingtip_contrails: false,
             own_shield: false,
             quake_fx: false,
+            advert_cards: oag_display::display::AdvertCards::default(),
             cpu_governor: default_cpu_governor(),
             camera_view: default_camera_view(),
         }
@@ -1229,6 +1237,10 @@ pub fn menu_seeds(
         (
             "graphics.texture_compression",
             text(&settings.graphics.texture_compression.to_string()),
+        ),
+        (
+            "graphics.advert_cards",
+            text(&settings.graphics.advert_cards.to_string()),
         ),
         (
             "graphics.perf_overlay",

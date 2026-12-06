@@ -73,6 +73,7 @@ fn advanced(
         "graphics.texture_detail",
         // Kept while no device has said whether it takes ASTC (`oag_game::texture_cache`).
         "graphics.texture_compression",
+        "graphics.advert_cards",
     ]);
     if pulse_like {
         rows.push("graphics.trail_order");

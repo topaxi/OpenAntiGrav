@@ -1126,6 +1126,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             adverts,
             zone_equaliser,
             zone_equaliser_bars: title.adverts.is_some_and(|spec| spec.zone_equaliser_bars),
+            quality: options.advert_cards,
         },
         collision_model,
         sky_model,

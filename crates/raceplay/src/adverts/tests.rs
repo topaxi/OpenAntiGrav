@@ -208,8 +208,14 @@ fn drawn_cards(
         ..crate::Options::default()
     })
     .expect("loading the race");
-    let cards = Cards::new(&device, &queue, loaded.billboards.adverts, Anisotropy::Off)
-        .expect("building the cards");
+    let cards = Cards::new(
+        &device,
+        &queue,
+        loaded.billboards.adverts,
+        Anisotropy::Off,
+        Default::default(),
+    )
+    .expect("building the cards");
     check(&device, &queue, &cards);
     let mut counts = Vec::new();
     let times: Vec<f32> = std::env::var("OAG_ADVERT_TIMES")
@@ -444,6 +450,78 @@ fn hd_builds_a_512_by_256_card_for_each_slot_with_a_quad() {
     );
 }
 
+/// What `graphics.advert_cards` changes on HD's five cards (four adverts and the gantry), over
+/// ten frames: how many passes are encoded and how large the adverts' targets are. The gantry
+/// is slot 8 and is never reduced.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU"]
+fn the_advert_setting_reduces_the_adverts_and_never_the_gantry() {
+    use oag_display::display::AdvertCards;
+    let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        return;
+    };
+    let Ok((device, queue)) = pollster::block_on(adapter.request_device(
+        &mesh_render::device_descriptor("advert quality test", &adapter),
+    )) else {
+        return;
+    };
+    let passes = |quality| {
+        let loaded = crate::load(&crate::Options {
+            source: image.display().to_string(),
+            class: "VENOM".to_string(),
+            ..crate::Options::default()
+        })
+        .expect("loading the race");
+        let cards = Cards::new(
+            &device,
+            &queue,
+            loaded.billboards.adverts,
+            Anisotropy::Off,
+            quality,
+        )
+        .expect("building the cards");
+        for frame in 0..10 {
+            let mut encoder =
+                device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            cards.render(&queue, &mut encoder, frame as f32 / 60.0, &|_| 0.0, None);
+            queue.submit([encoder.finish()]);
+        }
+        let sizes: Vec<(u32, (u32, u32))> = cards
+            .cards
+            .iter()
+            .map(|card| (card.slot, card.size))
+            .collect();
+        (cards.encoded(), sizes)
+    };
+    let (on, on_sizes) = passes(AdvertCards::On);
+    assert_eq!(on, 50, "five cards, ten frames");
+    let (half_rate, rate_sizes) = passes(AdvertCards::HalfRate);
+    assert_eq!(rate_sizes, on_sizes);
+    // Each advert draws on its first frame, then on its own parity: the odd-indexed ones draw
+    // frames 0, 1, 3, 5, 7 and 9.
+    assert_eq!(
+        half_rate,
+        10 + 5 + 6 + 5 + 6,
+        "the gantry every frame, each advert every other"
+    );
+    let (half_res, res_sizes) = passes(AdvertCards::HalfRes);
+    assert_eq!(half_res, 50);
+    for (slot, size) in res_sizes {
+        assert_eq!(
+            size,
+            if slot == 8 { (512, 256) } else { (256, 128) },
+            "slot {slot}"
+        );
+    }
+    let (off, off_sizes) = passes(AdvertCards::Off);
+    assert_eq!(off_sizes, on_sizes);
+    assert_eq!(off, 10 + 4, "the gantry every frame, each advert once");
+}
+
 /// Every HD card pass the original draws is unlit `TEX * 1` (RPCS3, 2026-10-18): slots 2, 3, 5,
 /// 7 and 8 take no vertex through the stand-in rig.
 #[test]
@@ -613,8 +691,14 @@ fn hd_gantry_card_holds_565_levels_of_linear_light() {
         ..crate::Options::default()
     })
     .expect("loading the race");
-    let cards = Cards::new(&device, &queue, loaded.billboards.adverts, Anisotropy::Off)
-        .expect("building the cards");
+    let cards = Cards::new(
+        &device,
+        &queue,
+        loaded.billboards.adverts,
+        Anisotropy::Off,
+        Default::default(),
+    )
+    .expect("building the cards");
     let (_, _, pixels) = cards
         .read_back(&device, &queue, 4.5)
         .into_iter()
@@ -704,7 +788,8 @@ fn gantry_card_at(source: &str, seconds: &[f32]) -> Option<Vec<Vec<u8>>> {
         .into_iter()
         .filter(|card| card.slot == 8)
         .collect();
-    let cards = Cards::new(&device, &queue, cards, Anisotropy::Off).expect("building the card");
+    let cards = Cards::new(&device, &queue, cards, Anisotropy::Off, Default::default())
+        .expect("building the card");
     Some(
         seconds
             .iter()
@@ -977,7 +1062,8 @@ fn the_zone_board_card_is_assembling_mid_clock() {
         .into_iter()
         .filter(|card| card.slot == 8)
         .collect();
-    let cards = Cards::new(&device, &queue, cards, Anisotropy::Off).expect("building the card");
+    let cards = Cards::new(&device, &queue, cards, Anisotropy::Off, Default::default())
+        .expect("building the card");
     let at = |seconds: f32| {
         let (_, _, pixels) = cards
             .read_back(&device, &queue, seconds)

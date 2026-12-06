@@ -35,6 +35,7 @@
 
 use serde::{Deserialize, Serialize};
 
+mod advert_cards;
 mod aspect;
 mod bloom_level;
 mod circuit_lighting;
@@ -57,9 +58,9 @@ mod water;
 mod weather;
 
 pub use {
-    aspect::Aspect, bloom_level::BloomLevel, circuit_lighting::CircuitLighting,
-    dynamic_hud::DynamicHud, hud_scale::*, motion_blur::*, msaa::Msaa,
-    reconstruction::Reconstruction, reflection_resolution::ReflectionResolution,
+    advert_cards::AdvertCards, aspect::Aspect, bloom_level::BloomLevel,
+    circuit_lighting::CircuitLighting, dynamic_hud::DynamicHud, hud_scale::*, motion_blur::*,
+    msaa::Msaa, reconstruction::Reconstruction, reflection_resolution::ReflectionResolution,
     scene_precision::ScenePrecision, scenery_sort::ScenerySort, screen_filter::FilterStrength,
     shadow_resolution::ShadowResolution, shadows::Shadows, texture_compression::TextureCompression,
     trail_length::TrailLength, trail_order::TrailOrder, water::Water, weather::Weather,

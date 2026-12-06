@@ -30,6 +30,7 @@ impl Default for Options {
             wingtip_contrails: WingtipContrails::Off,
             own_shield: false,
             quake_fx: false,
+            advert_cards: oag_display::display::AdvertCards::default(),
             water: oag_display::display::Water::default(),
             shadow_resolution: oag_display::display::ShadowResolution::default(),
             scene_precision: oag_display::display::ScenePrecision::default(),
