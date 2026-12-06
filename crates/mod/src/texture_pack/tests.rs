@@ -490,3 +490,23 @@ fn a_nested_pack_names_its_files_as_the_pack_does() {
     assert!(container.contains(PCSX2_PNG));
     assert_eq!(container.read(PCSX2_PNG).unwrap().unwrap(), b"png");
 }
+
+#[test]
+fn a_pack_name_carries_its_release_date() {
+    use crate::texture_pack::release_date;
+    assert_eq!(
+        release_date("WipEout Pure-Pulse - PPSSPP Pack (2026-07-25)"),
+        Some((2026, 7, 25))
+    );
+    assert_eq!(
+        release_date("WipEout-Pulse-PCSX2-Pack-2026-01-07"),
+        Some((2026, 1, 7))
+    );
+    assert_eq!(
+        release_date("a 2025-01-01 and 2026-02-03"),
+        Some((2026, 2, 3))
+    );
+    assert_eq!(release_date("WipEout-Pulse-Upscale-Version"), None);
+    assert_eq!(release_date("v12026-07-251"), None);
+    assert_eq!(release_date("2026-13-01"), None);
+}

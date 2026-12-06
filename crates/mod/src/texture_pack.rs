@@ -60,6 +60,30 @@ pub fn titles(serials: &[String], resolve: &dyn Fn(&str) -> Option<String>) -> V
     out
 }
 
+/// The `YYYY-MM-DD` date a pack's name carries (`WipEout Pure-Pulse - PPSSPP Pack (2026-07-25)`),
+/// the newest such date when it has several, as `(year, month, day)`; `None` for a name with no
+/// date. Packs are dated by their name because a recognised pack has no version of its own.
+#[must_use]
+pub fn release_date(name: &str) -> Option<(u32, u32, u32)> {
+    let bytes = name.as_bytes();
+    let digits = |from: usize, len: usize| -> Option<u32> {
+        let part = bytes.get(from..from + len)?;
+        part.iter()
+            .all(u8::is_ascii_digit)
+            .then(|| part.iter().fold(0, |n, d| n * 10 + u32::from(d - b'0')))
+    };
+    (0..bytes.len())
+        .filter_map(|i| {
+            let boundary = i == 0 || !bytes[i - 1].is_ascii_digit();
+            let (year, month, day) = (digits(i, 4)?, digits(i + 5, 2)?, digits(i + 8, 2)?);
+            let dashes = bytes.get(i + 4) == Some(&b'-') && bytes.get(i + 7) == Some(&b'-');
+            let after = bytes.get(i + 10).is_none_or(|b| !b.is_ascii_digit());
+            (boundary && dashes && after && (1..=12).contains(&month) && (1..=31).contains(&day))
+                .then_some((year, month, day))
+        })
+        .max()
+}
+
 /// Names the titles of a texture pack whose manifest names none, from its `[games]` serials
 /// ([`titles`]); anything else is left as it is, so an author's own `titles` always wins.
 pub fn assign_titles(manifest: &mut Manifest, resolve: &dyn Fn(&str) -> Option<String>) {

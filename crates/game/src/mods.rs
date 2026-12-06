@@ -25,6 +25,19 @@ fn pack_title(serial: &str) -> Option<String> {
     oag_source::title::by_serial(serial).map(|title| title.slug())
 }
 
+/// Whether `manifest` is a PCSX2 pack for a disc serial none of our titles ships (another
+/// game's pack, such as Fusion's): its files are keyed to GS memory of that disc, so it can
+/// draw nothing here. A PPSSPP pack with serials we do not list stays offered for every title
+/// (`docs/tools/mods.md`, "Texture packs"); an author's own `titles` always counts.
+fn is_pack_for_no_title(manifest: &oag_mod::Manifest) -> bool {
+    manifest.titles.is_empty()
+        && manifest.texture_pack.as_ref().is_some_and(|pack| {
+            pack.format == oag_mod::PackFormat::Pcsx2
+                && !pack.serials.is_empty()
+                && pack.serials.iter().all(|s| pack_title(s).is_none())
+        })
+}
+
 /// The platform a texture pack of `format` is made for: PPSSPP's keys are the PSP's guest
 /// memory and PCSX2's the PS2's GS memory, and Pulse PS2 and Pulse PSP are one title.
 #[must_use]
@@ -824,6 +837,16 @@ impl Mods {
         for module in &mut found.mods {
             oag_mod::texture_pack::assign_titles(&mut module.manifest, &pack_title);
         }
+        found.mods.retain(|module| {
+            let unsupported = is_pack_for_no_title(&module.manifest);
+            if unsupported {
+                log::debug!(
+                    "{}: a PCSX2 pack for a disc none of our titles ships, not offered",
+                    module.label()
+                );
+            }
+            !unsupported
+        });
         let mut disabled = switches.disabled.clone();
         disabled.remove(oag_mod::extras::ID);
         // A mod that starts off is off until the player has turned it on.

@@ -125,7 +125,8 @@ The pack and the law are Pulse PS2's. **Checked, differs** for the PSP: PPSSPP h
 (close to the disc's bytes) with XXH64 and names a texture in an ini; PCSX2 hashes GS memory
 after upload and names it by file. **Not checkable** for Pure, HD/Fury, 2048 and Omega: Pure
 has no PS2 release, and the others are not PS2 titles (Fusion's PCSX2 pack exists in the same
-download, a different game, and is not read as one of ours).
+download, a different game: a PCSX2 pack whose serial none of our titles ships is not offered at
+all, `oag_game::mods`).
 
 ## Wired
 
@@ -146,4 +147,13 @@ the pack on reports the sheet and a face from the pack (same test).
 at 128), so `Replacements::find_ps2` doubles it as `Ps2Texture::to_rgba` does. Without that the
 HUD's bars drew at half strength (checked by screenshot, pack on against off).
 
-Not wired: the front end's own PS2 screens have not been looked at with the pack on.
+The front end's main menu on a Pulse PS2 source, pack on against off (`--menu-page main
+--screenshot`): the title bar, button strip and faces draw from the pack and read as the disc's at
+higher resolution.
+
+## Open
+
+- **Mipmaps**: PCSX2 hashes the mip chain into the texture hash when mipmapping is on. The pack
+  asks for it off and no Pulse PS2 texture authors a level; unchecked beyond that.
+- **Pages other than `main`** and the garage were not looked at; they ask the pack by the same
+  calls.

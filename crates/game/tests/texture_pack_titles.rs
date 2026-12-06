@@ -187,3 +187,61 @@ fn a_ppsspp_pack_is_the_psps_alone_and_is_not_offered_on_a_ps2_source() {
         "the same filter the page uses"
     );
 }
+
+/// A PCSX2 pack folder, as a player extracts one.
+fn pcsx2_pack(base: &Path, name: &str, serial: &str) {
+    let dir = base
+        .join(name)
+        .join("textures")
+        .join(serial)
+        .join("replacements");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("0-0-0.png"), b"").unwrap();
+}
+
+#[test]
+fn a_pcsx2_pack_for_another_game_is_not_offered() {
+    let base = base("pcsx2-other-game");
+    pcsx2_pack(&base, "Pulse PCSX2", "SCES-54748");
+    pcsx2_pack(&base, "Fusion PCSX2", "SLES-52994");
+    let on: BTreeSet<String> = ["pcsx2.pulse-pcsx2", "pcsx2.fusion-pcsx2"]
+        .map(String::from)
+        .into();
+    let switches = oag_game::settings::Mods {
+        enabled: on,
+        ..Default::default()
+    };
+    let mods = Mods::load_from(&[base.to_path_buf()], &switches).unwrap();
+    let ids: Vec<_> = mods.player().map(|m| m.manifest.id.clone()).collect();
+    assert_eq!(ids, ["pcsx2.pulse-pcsx2"], "only Pulse's pack is offered");
+}
+
+#[test]
+fn the_newest_dated_pack_is_tried_first() {
+    let base = base("newest");
+    pack(&base, "Pulse Upscale", "UCES00465 = textures.ini");
+    pack(&base, "Pulse Pack (2026-01-07)", "UCES00465 = textures.ini");
+    pack(&base, "Pulse Pack (2026-07-25)", "UCES00465 = textures.ini");
+    let on: BTreeSet<String> = [
+        "ppsspp.pulse-upscale",
+        "ppsspp.pulse-pack-2026-01-07",
+        "ppsspp.pulse-pack-2026-07-25",
+    ]
+    .map(String::from)
+    .into();
+    let switches = oag_game::settings::Mods {
+        enabled: on,
+        ..Default::default()
+    };
+    let mods = Mods::load_from(&[base.to_path_buf()], &switches).unwrap();
+    let found =
+        oag_game::texture_pack::packs_for(&mods, oag_pulse::TITLE, oag_assets::Platform::Psp);
+    assert_eq!(
+        names(&found),
+        [
+            "Pulse Pack (2026-07-25)",
+            "Pulse Pack (2026-01-07)",
+            "Pulse Upscale"
+        ]
+    );
+}
