@@ -32,7 +32,8 @@ pub use discover::{
 };
 pub use manifest::{
     CampaignMedals, Channels, Error as ManifestError, Extension, License, MANIFEST, MAX_CHANNELS,
-    Manifest, MedalSource, ModEffect, Rules, SCHEMA_KIND, SCHEMA_MAJOR, TexturePack, Track,
+    Manifest, MedalSource, ModEffect, PackFormat, Rules, SCHEMA_KIND, SCHEMA_MAJOR, TexturePack,
+    Track,
 };
 pub use revision::checkout_head;
 
@@ -127,7 +128,7 @@ impl Mod {
             .as_mut()
             .filter(|p| p.serials.is_empty())
         {
-            pack.serials = texture_pack::serials(&container, &pack.ini);
+            pack.serials = texture_pack::pack_serials(&container, pack);
         }
         Ok(Self {
             manifest,

@@ -14,7 +14,7 @@ pub fn attach(options: &mut oag_raceplay::Options, switches: &crate::settings::M
 /// The [`oag_raceplay::texture_pack::Finder`] for the packs `switches` leave on and whose
 /// `titles` admit the title being loaded: a race's load and the front end's boot
 /// (`crate::boot::Options::find_texture_packs`) open them the same way. A pack for another
-/// title, or any pack on a source that is not a PSP's, never reaches the load, so it is not
+/// title, or any pack made for another platform than the source's, never reaches the load, so it is not
 /// reported as unusable.
 #[must_use]
 pub fn finder(switches: &crate::settings::Mods) -> oag_raceplay::texture_pack::Finder {
@@ -41,8 +41,13 @@ pub fn packs_for(
         .filter(|m| m.manifest.texture_pack.is_some() && !crate::mods::is_for_platform(m, platform))
     {
         log::debug!(
-            "texture pack {}: a PPSSPP pack is the PSP's, not used on {platform:?}",
-            module.label()
+            "texture pack {}: a {} pack is for another source than {platform:?}, not used",
+            module.label(),
+            module
+                .manifest
+                .texture_pack
+                .as_ref()
+                .map_or("", |pack| pack.format.emulator())
         );
     }
     mods.player_on(title, platform)

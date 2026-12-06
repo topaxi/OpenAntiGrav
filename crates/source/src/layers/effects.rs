@@ -124,7 +124,7 @@ mod tests {
             id: id.into(),
             version: "1.0.0".into(),
             titles: Vec::new(),
-            psp_only: false,
+            only_platform: None,
             network: true,
             weapon_stats: Vec::new(),
             effects,

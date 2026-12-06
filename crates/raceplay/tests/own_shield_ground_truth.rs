@@ -54,7 +54,7 @@ fn own_rockets() -> Option<EnabledMod> {
         id: m.id,
         version: m.version.to_string(),
         titles: m.titles,
-        psp_only: false,
+        only_platform: None,
         network: m.network_races,
         weapon_stats: m.weapon_stats,
         effects: m

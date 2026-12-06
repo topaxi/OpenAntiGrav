@@ -1,8 +1,9 @@
-//! A PPSSPP texture pack as a mod.
+//! A PPSSPP or PCSX2 texture pack as a mod.
 //!
-//! A pack is a folder or a `.zip` with `textures.ini` at its root, and it is not
-//! edited to be a mod: **a container with that file and no `oag-mod.toml` is
-//! recognised and given a manifest here**. The pack stays as its author made it, so
+//! A PPSSPP pack is a folder or a `.zip` with `textures.ini` at its root; a PCSX2 pack has
+//! `textures/<serial>/replacements/` there instead (its PNGs name themselves by hash,
+//! `docs/formats/pcsx2-texture-pack.md`). Neither is edited to be a mod: **a container with
+//! one of those and no `oag-mod.toml` is recognised and given a manifest here**. The pack stays as its author made it, so
 //! a PPSSPP memstick folder shared with the emulator gains nothing, and a 553 MB
 //! `textures.zip` is read in place. An `oag-mod.toml` with a `[texture-pack]` table
 //! wins over recognition: a pack's author writes one for a name, a release and a
@@ -20,7 +21,8 @@ use oag_texture::replacer::{Files, Replacements};
 use serde::Serialize;
 
 use crate::{
-    Container, Error, License, MANIFEST, Manifest, Mod, SCHEMA_KIND, SCHEMA_MAJOR, TexturePack,
+    Container, Error, License, MANIFEST, Manifest, Mod, PackFormat, SCHEMA_KIND, SCHEMA_MAJOR,
+    TexturePack,
 };
 
 /// A pack's ini, at the pack's root.
@@ -69,21 +71,79 @@ pub fn assign_titles(manifest: &mut Manifest, resolve: &dyn Fn(&str) -> Option<S
     }
 }
 
-/// The manifest of a container that holds a PPSSPP pack and no `oag-mod.toml`; `None`
-/// when it holds no `textures.ini`.
+/// Where a PCSX2 pack's PNGs are in `names` (a container's files): the first
+/// `textures/<serial>/replacements` folder, and the `<serial>` it is named for.
+#[must_use]
+pub fn pcsx2_root(names: &[String]) -> Option<(String, String)> {
+    names.iter().find_map(|name| pcsx2_folder(name))
+}
+
+/// `textures/<serial>/replacements` when `name` lies under it.
+fn pcsx2_folder(name: &str) -> Option<(String, String)> {
+    let rest = name.strip_prefix("textures/")?;
+    let (serial, below) = rest.split_once('/')?;
+    below.starts_with("replacements/").then(|| {
+        (
+            format!("textures/{serial}/replacements"),
+            serial.to_string(),
+        )
+    })
+}
+
+/// Whether `name`, a file of a container, shows the container to be a pack's root.
+#[must_use]
+pub fn is_pack_entry(name: &str) -> bool {
+    name == INI || pcsx2_folder(name).is_some()
+}
+
+/// The serials of the pack `pack` is, read from the container when the manifest names none.
+#[must_use]
+pub fn pack_serials(container: &Container, pack: &TexturePack) -> Vec<String> {
+    match pack.format {
+        PackFormat::Ppsspp => serials(container, &pack.root),
+        PackFormat::Pcsx2 => pack
+            .root
+            .split('/')
+            .nth(1)
+            .map(str::to_string)
+            .into_iter()
+            .collect(),
+    }
+}
+
+/// The manifest of a container that holds a texture pack and no `oag-mod.toml`; `None`
+/// when it holds neither a `textures.ini` nor a `textures/<serial>/replacements` folder.
 #[must_use]
 pub fn recognise(container: &Container) -> Option<Manifest> {
-    if !container.contains(INI) {
-        return None;
-    }
+    let pack = if container.contains(INI) {
+        TexturePack {
+            format: PackFormat::Ppsspp,
+            root: INI.to_string(),
+            serials: serials(container, INI),
+        }
+    } else {
+        let (root, serial) = pcsx2_root(&container.names())?;
+        TexturePack {
+            format: PackFormat::Pcsx2,
+            root,
+            serials: vec![serial],
+        }
+    };
     let name = display_name(Path::new(&container.label()));
+    let prefix = match pack.format {
+        PackFormat::Ppsspp => "ppsspp",
+        PackFormat::Pcsx2 => "pcsx2",
+    };
     Some(Manifest {
-        id: format!("ppsspp.{}", slug(&name)),
+        id: format!("{prefix}.{}", slug(&name)),
         name,
         version: semver::Version::new(0, 0, 0),
         authors: Vec::new(),
         license: License::None,
-        description: "A PPSSPP texture pack, drawn in place of the disc's textures.".to_string(),
+        description: format!(
+            "A {} texture pack, drawn in place of the disc's textures.",
+            pack.format.emulator()
+        ),
         repository: None,
         homepage: None,
         keywords: vec!["texture-pack".to_string()],
@@ -101,10 +161,7 @@ pub fn recognise(container: &Container) -> Option<Manifest> {
         pickup_titles: Vec::new(),
         pickup_odds: Vec::new(),
         channels: crate::Channels::default(),
-        texture_pack: Some(TexturePack {
-            ini: INI.to_string(),
-            serials: serials(container, INI),
-        }),
+        texture_pack: Some(pack),
         default_enabled: false,
         network_races: true,
         weapon_stats: Vec::new(),
@@ -154,6 +211,8 @@ struct ModTable<'a> {
 #[derive(Serialize)]
 struct PackTable {
     format: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    folder: Option<String>,
 }
 
 /// `<owner>` of `https://host/<owner>/<repo>[.git]`; [`UNKNOWN_AUTHOR`] for anything else.
@@ -175,9 +234,9 @@ fn owner(repository: Option<&str>) -> String {
 ///
 /// The manifest is not one [`recognise`] makes: it has no `[texture-pack]`.
 pub fn manifest_text(manifest: &Manifest, repository: Option<&str>) -> Result<String, String> {
-    if manifest.texture_pack.is_none() {
+    let Some(pack) = &manifest.texture_pack else {
         return Err(format!("{}: not a texture pack", manifest.id));
-    }
+    };
     let file = File {
         header: oag_schema::Header {
             location: oag_schema::location(SCHEMA_KIND, SCHEMA_MAJOR),
@@ -194,7 +253,10 @@ pub fn manifest_text(manifest: &Manifest, repository: Option<&str>) -> Result<St
             titles: &manifest.titles,
             default_enabled: manifest.default_enabled,
         },
-        texture_pack: PackTable { format: "ppsspp" },
+        texture_pack: PackTable {
+            format: pack.format.word(),
+            folder: (pack.format == PackFormat::Pcsx2).then(|| pack.root.clone()),
+        },
     };
     toml::to_string(&file).map_err(|e| e.to_string())
 }
@@ -239,8 +301,9 @@ impl Files for Mod {
     }
 }
 
-/// The pack `module` is, indexed over the mod's own files: its `textures.ini` read once, its
-/// PNGs read as a texture asks for them.
+/// The pack `module` is, indexed over the mod's own files: a PPSSPP pack's `textures.ini`
+/// read once, a PCSX2 pack's file names read once, and the PNGs read as a texture asks for
+/// them.
 ///
 /// # Errors
 ///
@@ -248,18 +311,40 @@ impl Files for Mod {
 /// build does not compute (`oag_texture::replacer::Refused`).
 pub fn replacements(module: Mod) -> Result<Replacements, String> {
     let label = module.label();
-    let ini = module
+    let pack = module
         .manifest
         .texture_pack
-        .as_ref()
-        .map(|pack| pack.ini.clone())
+        .clone()
         .ok_or_else(|| format!("{label}: not a texture pack"))?;
-    let text = module
-        .read_text(&ini)
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| format!("{label}: no {ini}"))?;
     let name = module.manifest.name.clone();
-    Replacements::new(&name, &text, Box::new(module)).map_err(|why| format!("{label}: {why}"))
+    match pack.format {
+        PackFormat::Ppsspp => {
+            let text = module
+                .read_text(&pack.root)
+                .map_err(|e| e.to_string())?
+                .ok_or_else(|| format!("{label}: no {}", pack.root))?;
+            Replacements::new(&name, &text, Box::new(module))
+                .map_err(|why| format!("{label}: {why}"))
+        }
+        PackFormat::Pcsx2 => {
+            let serial = pack
+                .serials
+                .first()
+                .cloned()
+                .ok_or_else(|| format!("{label}: the pack names no disc serial"))?;
+            let below = format!("{}/", pack.root);
+            let paths: Vec<String> = module
+                .container
+                .names()
+                .into_iter()
+                .filter(|path| path.starts_with(&below))
+                .collect();
+            if paths.is_empty() {
+                return Err(format!("{label}: no files under {}", pack.root));
+            }
+            Ok(Replacements::pcsx2(&name, &serial, paths, Box::new(module)))
+        }
+    }
 }
 
 /// What a pack is called: its folder, or its zip's stem; a bare `textures.zip` takes the

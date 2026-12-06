@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
-use crate::{Error, MANIFEST, Mod, texture_pack};
+use crate::{Error, Mod};
 
 /// A colon-separated (semicolon on Windows) list of directories that replaces
 /// the default search path, as `OAG_OVERRIDES` does for overrides.
@@ -101,9 +101,13 @@ pub struct Found {
 
 /// Every candidate directly inside `bases`: a folder holding an `oag-mod.toml`, a `.zip`, or a
 /// `.oagmod`, and a texture pack: a folder holding a `textures.ini` (read as it lies) or a
-/// `textures.zip` (the zip is the candidate, as PPSSPP prefers it). Sorted by name within a
-/// base, the bases in the order given; a path already found under another name (a memstick
-/// folder linked once per game serial) is found once.
+/// `textures.zip` (the zip is the candidate, as PPSSPP prefers it), or a PCSX2 pack's
+/// `textures/<serial>/replacements` folder. A download that **holds several packs** is
+/// offered as each of them: a folder (or a `.zip`, read where it lies) with a `Texture Packs`
+/// folder in it, such as the "WipEout Mods" collection, yields every pack under that folder
+/// ([`collection`]). Sorted by name within a base, the bases in the order given; a path
+/// already found under another name (a memstick folder linked once per game serial) is found
+/// once.
 #[must_use]
 pub fn search(bases: &[PathBuf]) -> Vec<Found> {
     let mut out = Vec::new();
@@ -115,7 +119,7 @@ pub fn search(bases: &[PathBuf]) -> Vec<Found> {
         let mut here: Vec<PathBuf> = read
             .flatten()
             .map(|entry| entry.path())
-            .filter_map(|path| candidate(&path))
+            .flat_map(|path| candidates(&path))
             .collect();
         here.sort();
         for path in here {
@@ -128,24 +132,154 @@ pub fn search(bases: &[PathBuf]) -> Vec<Found> {
     out
 }
 
-/// What a directory entry offers as a mod, if anything.
-fn candidate(path: &Path) -> Option<PathBuf> {
+/// What a directory entry offers as mods.
+fn candidates(path: &Path) -> Vec<PathBuf> {
     if path.is_dir() {
-        if path.join(MANIFEST).is_file() {
-            return Some(path.to_path_buf());
-        }
-        let zip = path.join(texture_pack::ZIP);
-        if zip.is_file() {
-            return Some(zip);
-        }
-        return path
-            .join(texture_pack::INI)
-            .is_file()
-            .then(|| path.to_path_buf());
+        return collection::in_folder(path, false);
     }
-    path.extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("zip") || ext.eq_ignore_ascii_case("oagmod"))
-        .then(|| path.to_path_buf())
+    let Some(ext) = path.extension() else {
+        return Vec::new();
+    };
+    if ext.eq_ignore_ascii_case("oagmod") {
+        vec![path.to_path_buf()]
+    } else if ext.eq_ignore_ascii_case("zip") {
+        collection::in_zip(path)
+    } else {
+        Vec::new()
+    }
+}
+
+/// Texture-pack collections: one download that holds several packs under a `Texture Packs`
+/// folder (`docs/tools/mods.md`, "Pack collections"). Only a pack this build recognises is
+/// offered, so a collection's DuckStation or N64 packs are left out quietly.
+mod collection {
+    use std::collections::BTreeSet;
+    use std::path::{Path, PathBuf};
+
+    use crate::container::NESTED;
+    use crate::{Container, MANIFEST, texture_pack};
+
+    /// The folder a collection keeps its packs in, any case.
+    const FOLDER: &str = "Texture Packs";
+
+    /// How far below a collection's `Texture Packs` folder a pack is looked for.
+    const DEPTH: usize = 3;
+
+    fn is_folder(name: &str) -> bool {
+        name.eq_ignore_ascii_case(FOLDER)
+    }
+
+    /// What a folder offers: itself or its `textures.zip` when it is a mod or a pack, else,
+    /// when it is (or, `inside`, lies in) a collection, every pack under it.
+    pub(super) fn in_folder(dir: &Path, inside: bool) -> Vec<PathBuf> {
+        in_folder_at(dir, inside, DEPTH)
+    }
+
+    fn in_folder_at(dir: &Path, inside: bool, depth: usize) -> Vec<PathBuf> {
+        if dir.join(MANIFEST).is_file() {
+            return vec![dir.to_path_buf()];
+        }
+        let zip = dir.join(texture_pack::ZIP);
+        if zip.is_file() {
+            return vec![zip];
+        }
+        if dir.join(texture_pack::INI).is_file() || holds_pcsx2(dir) {
+            return vec![dir.to_path_buf()];
+        }
+        let Ok(read) = std::fs::read_dir(dir) else {
+            return Vec::new();
+        };
+        let children: Vec<PathBuf> = read.flatten().map(|e| e.path()).collect();
+        let collects = inside
+            || dir
+                .file_name()
+                .is_some_and(|name| is_folder(&name.to_string_lossy()))
+            || children.iter().any(|child| {
+                child.is_dir()
+                    && child
+                        .file_name()
+                        .is_some_and(|name| is_folder(&name.to_string_lossy()))
+            });
+        if !collects || depth == 0 {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for child in children {
+            if child.is_dir() {
+                out.extend(in_folder_at(&child, true, depth - 1));
+            } else if child
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
+                && is_pack(&child)
+            {
+                out.push(child);
+            }
+        }
+        out.sort();
+        out
+    }
+
+    /// Whether `dir` has a `textures/<serial>/replacements` folder.
+    fn holds_pcsx2(dir: &Path) -> bool {
+        std::fs::read_dir(dir.join("textures")).is_ok_and(|read| {
+            read.flatten()
+                .any(|serial| serial.path().join("replacements").is_dir())
+        })
+    }
+
+    /// Whether the zip at `path` (or inside one) is a pack this build reads.
+    fn is_pack(path: &Path) -> bool {
+        Container::open(path).is_ok_and(|c| {
+            c.names()
+                .iter()
+                .any(|name| texture_pack::is_pack_entry(name))
+        })
+    }
+
+    /// What a `.zip` offers: itself when it is a mod or a pack (or nothing here is), else
+    /// every pack inside it, as `<zip>!/<inside>`.
+    pub(super) fn in_zip(path: &Path) -> Vec<PathBuf> {
+        let Ok(container) = Container::open(path) else {
+            return vec![path.to_path_buf()];
+        };
+        let names = container.names();
+        if container.contains(MANIFEST) || names.iter().any(|n| texture_pack::is_pack_entry(n)) {
+            return vec![path.to_path_buf()];
+        }
+        let found = inside(path, &names);
+        if found.is_empty() {
+            vec![path.to_path_buf()]
+        } else {
+            found
+        }
+    }
+
+    fn inside(outer: &Path, names: &[String]) -> Vec<PathBuf> {
+        let mut places = BTreeSet::new();
+        for name in names {
+            let lower = name.to_ascii_lowercase();
+            let leaf = lower.rsplit('/').next().unwrap_or(&lower);
+            let in_collection = name.split('/').any(is_folder);
+            if lower.ends_with(".zip") && (leaf == texture_pack::ZIP || in_collection) {
+                places.insert(name.clone());
+            } else if let Some(dir) = name.strip_suffix(texture_pack::INI)
+                && (dir.is_empty() || dir.ends_with('/'))
+            {
+                places.insert(dir.to_string());
+            } else if let Some(at) = name.find("textures/")
+                && (at == 0 || name.as_bytes()[at - 1] == b'/')
+                && texture_pack::is_pack_entry(&name[at..])
+            {
+                places.insert(name[..at].to_string());
+            }
+        }
+        places
+            .into_iter()
+            .filter(|place| !place.is_empty())
+            .map(|place| PathBuf::from(format!("{}{NESTED}{place}", outer.display())))
+            .filter(|candidate| is_pack(candidate))
+            .collect()
+    }
 }
 
 /// A candidate the search left out.

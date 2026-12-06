@@ -34,6 +34,7 @@ mod split_screen_ground_truth;
 mod taller_window_ground_truth;
 mod texture_detail_ground_truth;
 mod texture_pack_frontend_ground_truth;
+mod texture_pack_pcsx2_ground_truth;
 mod texture_pack_titles;
 mod title_behaviour_data;
 mod track_audio_2048_ground_truth;

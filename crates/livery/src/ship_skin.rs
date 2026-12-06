@@ -174,9 +174,9 @@ fn apply_ps2_atlas(
         return;
     };
     let name = oag_pulse::ps2_texture_name(&sibling).unwrap_or(sibling);
-    let decoded = archives
-        .read_name(&name)
-        .map_err(|error| error.to_string())
+    let sibling_blob = archives.read_name(&name).map_err(|error| error.to_string());
+    let decoded = sibling_blob
+        .clone()
         .and_then(|blob| oag_texture::ps2_texture::parse(&blob).map_err(|e| e.to_string()));
     let texture = match decoded {
         Ok(texture) => texture,
@@ -189,9 +189,21 @@ fn apply_ps2_atlas(
         }
     };
     let (width, height) = (u32::from(texture.width), u32::from(texture.height));
-    let applied = mesh::ship_skin::apply_ps2_atlas(hull, width, height, &texture.to_rgba());
+    let replacement = sibling_blob
+        .as_deref()
+        .ok()
+        .and_then(oag_texture::replacer::ps2);
+    let applied = match &replacement {
+        Some(image) => mesh::ship_skin::apply_ps2_atlas_replaced(hull, (width, height), image),
+        None => mesh::ship_skin::apply_ps2_atlas(hull, width, height, &texture.to_rgba()),
+    };
+    let from = if replacement.is_some() {
+        " (texture pack)"
+    } else {
+        ""
+    };
     report.push(format!(
-        "{entry}: PS2 skin swaps in {name} ({width}x{height}) whole, as \
+        "{entry}: PS2 skin swaps in {name}{from} ({width}x{height}) whole, as \
          Skin_SwapAtlasSibling does ({applied} atlas slot(s) repainted)"
     ));
     if applied == 0 {

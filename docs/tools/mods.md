@@ -119,11 +119,13 @@ The schema stays `v1` (ADR-0064: a compatible addition goes into the same major;
 
 ## Texture packs
 
-A PPSSPP texture pack is a mod that starts **off**
-([`docs/formats/ppsspp-texture-pack.md`](../formats/ppsspp-texture-pack.md) has the key and
-the evidence). It needs no `oag-mod.toml`: a folder or a zip with a `textures.ini` at its root,
-or a folder holding a `textures.zip`, is **recognised** and given a manifest: `id`
-`ppsspp.<name, lower-cased and slugged>` (a bare `textures.zip` takes its folder's name), `name`
+A PPSSPP or PCSX2 texture pack is a mod that starts **off**
+([`ppsspp-texture-pack.md`](../formats/ppsspp-texture-pack.md) and
+[`pcsx2-texture-pack.md`](../formats/pcsx2-texture-pack.md) have the keys and the evidence). It
+needs no `oag-mod.toml`: a folder or a zip with a `textures.ini` at its root (PPSSPP), or a
+`textures/<serial>/replacements/` folder (PCSX2), or a folder holding a `textures.zip`, is
+**recognised** and given a manifest: `id`
+`ppsspp.<name, lower-cased and slugged>` (`pcsx2.<name>` for PCSX2) (a bare `textures.zip` takes its folder's name), `name`
 that name, version `0.0.0`, no authors, no licence (`no license stated` on the MODS page),
 the pack's `[games]` serials, and `titles` from them (below). A pack's author who wants a name, release
 and licence writes an `oag-mod.toml`, which wins, and so does the one `just fetch-texture-packs` writes
@@ -136,9 +138,10 @@ id = "someone.pulse-hd"
 default-enabled = false      # optional; absent means false for a mod with [texture-pack], true otherwise
 
 [texture-pack]
-format = "ppsspp"            # the one format; anything else refuses the mod by name
-# ini = "textures.ini"       # where the ini is in the mod (default)
-# serials = ["UCES00465"]    # absent: read from the ini's [games]
+format = "ppsspp"            # or "pcsx2"; anything else refuses the mod by name
+# ini = "textures.ini"       # PPSSPP: where the ini is in the mod (default)
+# folder = "textures/SCES-54748/replacements"   # PCSX2: required, where the PNGs are
+# serials = ["UCES00465"]    # absent: read from the ini's [games], or the PCSX2 folder's name
 ```
 
 - **Titles.** A pack's `[games]` serials name the title it is for: the game resolves each serial
@@ -151,17 +154,28 @@ format = "ppsspp"            # the one format; anything else refuses the mod by 
   of whose serials resolve is for every title. An author's own `titles` win. A pack for the
   right title but another pressing (an EU pack on a US disc) still reaches the load and still
   warns, since the serial check there is the PSP's.
-- **PSP only.** A PPSSPP pack's keys are the PSP's guest memory, so a pack is offered and opened on
-  a PSP source alone, whatever its `titles` say (`oag_game::mods::is_for_platform`). Pulse PS2 is
+- **One platform each.** A PPSSPP pack's keys are the PSP's guest memory and a PCSX2 pack's the
+  PS2's GS memory, so a pack is offered and opened on a source of its emulator's platform alone,
+  whatever its `titles` say (`oag_game::mods::is_for_platform`, `pack_platform`). Pulse PS2 is
   the same title as Pulse PSP, so `titles` cannot tell them apart; the source's platform
-  (`oag_ui::menu::For::platform`, `Finder`'s second argument) does. On a PS2, PS3, PS4 or Vita
-  source the pack is not on the MODS page, not in the menu tree or the strings, and not opened by
-  the race load or the front end's boot; a `debug` line names the skip, not a `warn`. The
-  platform rule covers every pack, including one with no resolvable `[games]` serial.
-
+  (`oag_ui::menu::For::platform`, `Finder`'s second argument) does. On any other source the pack
+  is not on the MODS page, not in the menu tree or the strings, and not opened by the race load
+  or the front end's boot; a `debug` line names the skip, not a `warn`. The platform rule covers
+  every pack, including one with no resolvable serial.
+- **Pack collections.** A download that holds several packs is offered as each of them: a folder
+  with a `Texture Packs` folder in it (or that is one), or a `.zip` that holds packs and is not
+  one itself, such as NR74W's `WipEout Mods` download. Inside it a pack is a `textures.zip`, a
+  `.zip` under a `Texture Packs` folder, or a folder with a `textures.ini` or a
+  `textures/<serial>/replacements/`; only one this build reads is offered (DuckStation, N64 and
+  RetroArch packs are left out, and a pack for a game of ours that is not Pulse or Pure is listed
+  but never opened, as its serial names no disc we read). A pack inside a zip is read **where it lies**: a zip stored
+  uncompressed in the outer one is read through a window over the outer file, so the 4 GB
+  download is not extracted (`<zip>!/<path inside>` is the mod's label and what the load reopens;
+  a nested zip that was compressed is read into memory). Leave the zip in `data/texture-packs/`
+  as downloaded, or extract it there; both are found.
 - **Generated manifest.** `just fetch-texture-packs` runs `oag-mod init-pack` on each checkout,
   which writes the manifest `oag_mod::texture_pack::recognise` would have made (same id, name,
-  version `0.0.0`, no licence, `default-enabled = false`, `format = "ppsspp"`) from the same
+  version `0.0.0`, no licence, `default-enabled = false`, its `format`) from the same
   function, so the two cannot drift, plus the `titles` the serials resolve to (the caller hands
   `oag-mod` the serial-to-title answer, as it knows no title); the pin's URL becomes `repository` and its owner the author
   (the schema wants one; `unknown` when the URL names none). It names **no `serials`**, so they
@@ -179,9 +193,10 @@ format = "ppsspp"            # the one format; anything else refuses the mod by 
   that starts on; an id is in at most one. The MODS list and a mod's ENABLED row write the right one.
   The page's ADDS line for a pack that is on reads **TEXTURES**.
 - **What it does.** A race load opens the packs that are on and made for the running title, takes the first whose `[games]`
-  names the disc's serial (a PSP disc only: the keys are the PSP's), and the decoders ask it as
+  names the disc's serial (a PSP disc for a PPSSPP pack, a PS2 disc for a PCSX2 one), and the decoders ask it as
   they build a picture (the pack is switched off again when the load ends, so a menu preview draws
-  the disc's own): a `.vex` texture (hulls, tracks) by its key, and the whole-image `.mip`
+  the disc's own): a PCSX2 pack on a Pulse PS2 race replaces the model textures (ships, tracks)
+  by the name PCSX2 gives them; a PPSSPP pack: a `.vex` texture (hulls, tracks) by its key, and the whole-image `.mip`
   textures the load reads for flares, clouds and mist, the race HUD's sprite sheet and the HUD
   the fonts it draws with, each at the picture's own size (a pack picture is a PNG or a PPSSPP `.zim`);
   the PNG is read the first time its
@@ -193,7 +208,7 @@ format = "ppsspp"            # the one format; anything else refuses the mod by 
 - **The load** says `texture pack <name>: N key(s)` in the load report and, when it ends, `N texture(s)
   replaced` in the log, both at `debug`, and `texture pack not used: <name>: <why>` at `warn` (the pack's
   `[games]` does not name this PSP disc, its `textures.ini` hashes another
-  way, or it will not open). A source that is not a PSP's never reaches that line ("PSP only", above).
+  way, or it will not open). A source of another platform never reaches that line ("One platform each", above).
 - `.zip` and folder alike are read in place; PPSSPP prefers `textures.zip` to a loose tree, so
   does the search. ZIM images (a later pack's format) are read, raw, zlib or zstd, RGBA8888,
   RGBA4444 and RGB565 (`docs/formats/ppsspp-texture-pack.md`, "ZIM images").

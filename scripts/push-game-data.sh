@@ -4,7 +4,7 @@
 # phone, and copy it there. One row per thing the player owns: a disc image,
 # a DLC zip, an unpacked 2048 package, an unpacked Omega package (its .psarc
 # archives, and the card pictures `just omega-art` placed), Pure's DLC key table and a PPSSPP texture pack
-# (`just fetch-texture-packs`). Each row says whether it is
+# (`just fetch-texture-packs`), a PCSX2 pack (a folder holding pack.zip) or a loose collection zip. Each row says whether it is
 # already on the device ("on device"), partly there or changed ("partial"), or
 # not there at all; TAB selects in the fzf picker, Enter copies.
 #
@@ -189,9 +189,15 @@ done
 # A texture pack is a git checkout; its .git is not game data.
 for d in "$data"/texture-packs/*/; do
     d="${d%/}"
-    [[ -f $d/textures.ini || -f $d/textures.zip ]] || continue
+    [[ -f $d/textures.ini || -f $d/textures.zip || -f $d/pack.zip ]] || continue
     mapfile -t files < <(cd "$data" && find "texture-packs/$(basename "$d")" -type f -not -path '*/.git/*' | sort)
     add_row "texture-packs/$(basename "$d")" "${files[@]}"
+done
+# A whole pack collection zip (the "WipEout Mods" download) sits loose in texture-packs/; the
+# game offers each pack inside it (docs/tools/mods.md, "Pack collections").
+for f in "$data"/texture-packs/*.zip; do
+    [[ -f $f ]] || continue
+    add_row "texture-packs/$(basename "$f")" "texture-packs/$(basename "$f")"
 done
 [[ -f $data/keys/pure-dlc-keys.txt ]] && add_row "keys/pure-dlc-keys.txt" "keys/pure-dlc-keys.txt"
 shopt -u nullglob

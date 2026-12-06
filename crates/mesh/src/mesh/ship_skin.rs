@@ -186,5 +186,44 @@ pub fn apply_ps2_atlas(hull: &mut Model, width: u32, height: u32, rgba: &[u8]) -
     applied
 }
 
+/// [`apply_ps2_atlas`] for a sibling the texture pack replaces: `image` is
+/// the pack's picture for a sibling the disc keeps at `disc` size. A slot takes
+/// it when the slot is that size or a whole multiple of it in both axes (the
+/// hull's own atlas may itself have been replaced, at any scale), so a pack
+/// that paints both lands whole. The slot keeps its level cap, plus the levels
+/// the scale adds.
+pub fn apply_ps2_atlas_replaced(
+    hull: &mut Model,
+    disc: (u32, u32),
+    image: &oag_texture::replacer::Image,
+) -> usize {
+    let mut applied = 0;
+    for slot in &mut hull.textures {
+        let Some(existing) = slot else { continue };
+        if !is_ps2_atlas(&existing.label) || disc.0 == 0 || existing.width % disc.0 != 0 {
+            continue;
+        }
+        let factor = existing.width / disc.0;
+        if existing.height != disc.1 * factor {
+            continue;
+        }
+        let base = existing
+            .mip_count
+            .unwrap_or(1)
+            .saturating_sub(factor.ilog2())
+            .max(1);
+        let levels = u8::try_from(base).unwrap_or(u8::MAX);
+        *slot = Some(Arc::new(ModelTexture::replaced(
+            existing.label.clone(),
+            image,
+            disc,
+            levels,
+            false,
+        )));
+        applied += 1;
+    }
+    applied
+}
+
 #[cfg(test)]
 mod tests;

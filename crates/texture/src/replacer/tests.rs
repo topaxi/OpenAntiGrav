@@ -253,3 +253,18 @@ fn every_png_colour_type_expands_to_the_same_rgba_it_names() {
         assert_eq!(image.rgba, want, "{colour:?}");
     }
 }
+
+/// A PCSX2 picture's alpha is the GS's (128 opaque); the engine reads 0-255.
+#[test]
+fn a_pcsx2_picture_alpha_is_doubled() {
+    let blob = crate::ps2_texture::tests::blob(64, 64, 8, 32, 32);
+    let name = format!("{}.png", crate::replacement_pcsx2::name(&blob).unwrap());
+    let rgba: Vec<u8> = (0..4).flat_map(|_| [10, 20, 30, 128]).collect();
+    let files = Box::new(Memory(HashMap::from([(
+        name.clone(),
+        encode_rgba(2, 2, &rgba),
+    )])));
+    let pack = Replacements::pcsx2("t", "SCES-54748", [name], files);
+    let image = pack.find_ps2(&blob).expect("the pack names the blob");
+    assert_eq!(&image.rgba[..4], &[10, 20, 30, 255]);
+}
