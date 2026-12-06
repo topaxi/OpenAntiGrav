@@ -193,7 +193,8 @@ format = "ppsspp"            # or "pcsx2"; anything else refuses the mod by name
   that starts on; an id is in at most one. The MODS list and a mod's ENABLED row write the right one.
   The page's ADDS line for a pack that is on reads **TEXTURES**.
 - **What it does.** A race load opens the packs that are on and made for the running title, takes the first whose `[games]`
-  names the disc's serial (a PSP disc for a PPSSPP pack, a PS2 disc for a PCSX2 one), and the decoders ask it as
+  names the disc's serial (packs are tried newest first: the `YYYY-MM-DD` in a pack's name, the
+  undated last, equal dates in the order found; `oag_mod::texture_pack::release_date`) (a PSP disc for a PPSSPP pack, a PS2 disc for a PCSX2 one), and the decoders ask it as
   they build a picture (the pack is switched off again when the load ends, so a menu preview draws
   the disc's own): a PCSX2 pack on a Pulse PS2 race replaces the model textures (ships, tracks)
   by the name PCSX2 gives them; a PPSSPP pack: a `.vex` texture (hulls, tracks) by its key, and the whole-image `.mip`
