@@ -60,7 +60,7 @@ pub fn titles(serials: &[String], resolve: &dyn Fn(&str) -> Option<String>) -> V
     out
 }
 
-/// The `YYYY-MM-DD` date a pack's name carries (`WipEout Pure-Pulse - PPSSPP Pack (2026-07-25)`),
+/// The `YYYY-MM-DD` date a pack's name carries (`WipEout Pure-Pulse - PPSSPP Pack (YYYY-MM-DD)`),
 /// the newest such date when it has several, as `(year, month, day)`; `None` for a name with no
 /// date. Packs are dated by their name because a recognised pack has no version of its own.
 #[must_use]
