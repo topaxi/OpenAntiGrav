@@ -480,3 +480,8 @@
 0x8129e460	function	VisQuery_GetRatio	85	lens-flare.md
 0x8129e104	function	VisQuery_Resolve	80	lens-flare.md
 0x8129e1e4	function	VisQuery_DrawAll	75	lens-flare.md
+0x8121476a	function	AiTrack_LocatePosition	80	ai-locate.md
+0x81214150	function	AiTrack_LocateCandidates	75	ai-locate.md
+0x81214074	function	AiTrack_NearestPointOnPath	80	ai-locate.md
+0x81213e76	function	AiTrack_CrossSectionDistance	80	ai-locate.md
+0x81177230	function	Grid_ComputeHeading	75	ai-locate.md

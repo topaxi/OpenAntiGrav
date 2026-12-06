@@ -194,3 +194,28 @@ fn a_query_at_or_past_a_paths_end_still_reaches_the_last_control_point() {
         );
     }
 }
+
+#[test]
+fn locate_picks_the_road_the_query_is_nearest_to_not_the_nearest_centreline() {
+    // Two roads over the same ground, like Empire Climb's paths 5 and 1: `near` has its
+    // centreline 0.7 units from the query and `far` 14.8, but `far`'s cross-section passes
+    // 0.5 units from the query's height and `near`'s 1.0, and the original's choice
+    // (`FUN_81213e76`) is the nearer cross-section.
+    let mut track = level(60);
+    let mut far = straight(60, |_| (20.0, 30.0)).paths.remove(0);
+    for point in &mut far.points {
+        point.pos = [point.pos[0], 0.5, 14.8];
+    }
+    track.paths.push(far);
+    let query = Vec3::new(150.0, 4.0, 0.7);
+    let at = locate(&track, query).expect("a track");
+    assert!(
+        (at.position.z - 14.8 * RECORD_SCALE).abs() < 1e-3,
+        "located on the road with the nearer cross-section, not the nearer centreline: z {}",
+        at.position.z
+    );
+    // Alone, the nearer-centreline road is what is left.
+    track.paths.pop();
+    let at = locate(&track, query).expect("a track");
+    assert!(at.position.z.abs() < 1e-3);
+}
