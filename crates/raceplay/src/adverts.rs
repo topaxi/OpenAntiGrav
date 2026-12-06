@@ -282,6 +282,12 @@ impl std::fmt::Debug for Cards {
     }
 }
 
+/// The scenery-clock reading a board is drawn at under [`oag_display::display::AdvertCards::Off`],
+/// which draws it once: a reading well into the loop, where the picture is complete (HD's FX-350
+/// logo is whole at 3.0 s of its 4.5 s loop), not the plain board the clock's zero gives. Chosen,
+/// not measured: the loops differ per advert and their lengths are not read generically.
+const HELD_SECONDS: f32 = 3.0;
+
 /// A card's colour format: raw, as the capture path draws, because the mesh
 /// shader writes gamma-space values to a target that is not linear and the
 /// track samples this as an ordinary albedo.
@@ -559,6 +565,11 @@ impl Cards {
                 continue;
             }
             card.drawn.set(true);
+            let seconds = if reducible && self.quality == oag_display::display::AdvertCards::Off {
+                HELD_SECONDS
+            } else {
+                seconds
+            };
             let scratch = match (&self.reduced_scratch, reducible) {
                 (Some(reduced), true) => reduced,
                 _ => &self.scratch,
