@@ -46,8 +46,7 @@ fn read_hd_probes(
         // failure of this reader, a file of a layout it does not know.
         Err(oag_vex::probes::Error::Stride(word)) => {
             report.push(format!(
-                "{name}: a different layout (second header word {word}, not HD's 16), not read; \
-                 hulls keep the constant ambient"
+                "{name}: a different layout (second header word {word}, not HD's 16), not read as HD's"
             ));
             None
         }

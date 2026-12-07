@@ -143,11 +143,12 @@ mod every_circuit {
 }
 
 /// Wipeout 2048 ships a `.probes` beside every circuit in a **different layout**
-/// (little-endian, a second header word of 1 or 2). Its load says so by name rather than
-/// reporting HD's reader failing, and binds no probes.
+/// (little-endian, a second header word of 1 or 2). HD's reader names it as another layout
+/// and binds nothing; 2048's own reader binds it as hull probes with the circuit's
+/// `.envsettings` weights (`docs/rendering/hd-ship-materials.md`).
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
-fn a_2048_circuit_names_its_probes_as_another_layout() {
+fn a_2048_circuit_binds_its_probes_through_its_own_reader() {
     let package = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../data/extracted/vita/PCSF00007");
     if !package.exists() {
@@ -161,11 +162,32 @@ fn a_2048_circuit_names_its_probes_as_another_layout() {
         ..race::Options::default()
     })
     .expect("loading the race");
-    assert!(loaded.probes.hd.is_none());
-    assert!(loaded.probes.sh.is_none(), "2048 ships no .shprobes");
-    let line = loaded.report.iter().find(|l| l.contains(".probes"));
     assert!(
-        line.is_some_and(|l| l.contains("a different layout")),
-        "{line:?}"
+        loaded.probes.hd.is_none(),
+        "HD's reader must not take 2048's file"
+    );
+    let lines: Vec<_> = loaded
+        .report
+        .iter()
+        .filter(|l| l.contains(".probes"))
+        .collect();
+    assert!(
+        lines.iter().any(|l| l.contains("a different layout")),
+        "{lines:?}"
+    );
+    let sh = loaded
+        .probes
+        .sh
+        .as_ref()
+        .unwrap_or_else(|| panic!("{lines:?}"));
+    let race::sh_probes::ProbeSource::Psp2 { probes, .. } = &sh.source else {
+        panic!("2048 binds its own probe kind: {lines:?}");
+    };
+    assert!(!probes.is_empty(), "{lines:?}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("2048 probes") && l.contains("hulls lit from them")),
+        "{lines:?}"
     );
 }
