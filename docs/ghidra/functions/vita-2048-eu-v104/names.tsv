@@ -487,3 +487,5 @@
 0x81177230	function	Grid_ComputeHeading	75	ai-locate.md
 0x8101d068	function	Render_RegisterEngineParams	80	lighting-schema.md
 0x81018792	function	Environment_UploadLightingParams	75	lighting-schema.md
+0x812f3f8c	function	EngineParams_RegisterSlot	80	hull-colour.md
+0x812ee0c0	function	EngineParams_SetSlot	80	hull-colour.md
