@@ -69,6 +69,48 @@ impl crate::app::activity_stack::Activity for Stage {
     }
 }
 
+/// What [`Stage::build_race_stage`] builds a race from beyond the GPU and the loaded race.
+pub(crate) struct RaceStageArgs<'a> {
+    pub(crate) size: (u32, u32),
+    pub(crate) anisotropy: Anisotropy,
+    /// The whole settings block rather than the three values a race reads out
+    /// of it. Three separate parameters is what this used to be, and each new
+    /// display preference added a fourth: the values travel together, they all
+    /// come from one place, and none of them is ever overridden per race. The
+    /// exception is `anisotropy`, which stays its own parameter precisely
+    /// because `--anisotropy` *can* override it.
+    pub(crate) settings: &'a settings::Settings,
+    /// The one relocated `[render_profiles.<title>]` field this scene build
+    /// reads (`anti_aliasing`). Its own parameter rather than folded into
+    /// `settings` above: which title's entry applies is not this
+    /// function's question to answer - a caller with a `Session` resolves
+    /// it from `self.shell`'s title, one with none (the `--race` direct
+    /// launch, which never opens a `Shell`) falls back to
+    /// [`settings::RenderProfile::default`].
+    pub(crate) render_profile: &'a settings::RenderProfile,
+    pub(crate) scheme: ControlScheme,
+    /// `--autopilot`, its own parameter for the same reason `anisotropy` is:
+    /// it is a run flag rather than a stored preference, and nothing in the
+    /// settings file has any business turning it on.
+    pub(crate) autopilot: bool,
+    /// `--autopilot-pilot`, already resolved to a `Pilot` by
+    /// `crate::app::args::autopilot_pilot` - roster lookup needs a filesystem
+    /// read this function has no business making, and an unknown name is
+    /// an error `main` reports before a window ever opens.
+    pub(crate) autopilot_pilot: Option<oag_ai::Pilot>,
+    /// `--autopilot-skill`. `clap` has already validated the token against
+    /// `oag_ai::Difficulty`'s `FromStr`, so this is never a string to
+    /// reject, only a choice to apply or not.
+    pub(crate) autopilot_skill: Option<oag_ai::Difficulty>,
+    /// The circuit `loaded` was actually requested with - `None` on the
+    /// one path `race::Options::track` itself can be `None` on. Read here
+    /// rather than re-derived from `loaded`: `race::Loaded` carries no
+    /// `.vex` entry name of its own, only the geometry it resolved to, and
+    /// `crate::records::Key` wants the disc's own path. See
+    /// `crate::records::Key::track`'s own doc.
+    pub(crate) track_entry: Option<&'a str>,
+}
+
 impl Stage {
     /// The disc chooser, which is the one stage with no source behind it.
     ///
@@ -439,15 +481,17 @@ impl Stage {
             Self::build_race_stage(
                 &handles,
                 *loaded,
-                size,
-                anisotropy,
-                settings,
-                render_profile,
-                scheme,
-                autopilot,
-                autopilot_pilot,
-                autopilot_skill,
-                track_entry,
+                RaceStageArgs {
+                    size,
+                    anisotropy,
+                    settings,
+                    render_profile,
+                    scheme,
+                    autopilot,
+                    autopilot_pilot,
+                    autopilot_skill,
+                    track_entry,
+                },
             )
         };
         #[cfg(not(target_arch = "wasm32"))]
@@ -472,49 +516,23 @@ impl Stage {
     /// Returns the boxed [`RaceStage`] rather than a whole [`Stage`]: what is
     /// built ahead of time is the scene, not "being on screen", and
     /// [`LoadingStage::built_race`] holds exactly that distinction.
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn build_race_stage(
         gpu: &impl GpuContext,
         loaded: race::Loaded,
-        size: (u32, u32),
-        anisotropy: Anisotropy,
-        // The whole settings block rather than the three values a race reads out
-        // of it. Three separate parameters is what this used to be, and each new
-        // display preference added a fourth: the values travel together, they all
-        // come from one place, and none of them is ever overridden per race. The
-        // exception is `anisotropy`, which stays its own parameter precisely
-        // because `--anisotropy` *can* override it.
-        settings: &settings::Settings,
-        // The one relocated `[render_profiles.<title>]` field this scene build
-        // reads (`anti_aliasing`). Its own parameter rather than folded into
-        // `settings` above: which title's entry applies is not this
-        // function's question to answer - a caller with a `Session` resolves
-        // it from `self.shell`'s title, one with none (the `--race` direct
-        // launch, which never opens a `Shell`) falls back to
-        // [`settings::RenderProfile::default`].
-        render_profile: &settings::RenderProfile,
-        scheme: ControlScheme,
-        // `--autopilot`, its own parameter for the same reason `anisotropy` is:
-        // it is a run flag rather than a stored preference, and nothing in the
-        // settings file has any business turning it on.
-        autopilot: bool,
-        // `--autopilot-pilot`, already resolved to a `Pilot` by
-        // `crate::app::args::autopilot_pilot` - roster lookup needs a filesystem
-        // read this function has no business making, and an unknown name is
-        // an error `main` reports before a window ever opens.
-        autopilot_pilot: Option<oag_ai::Pilot>,
-        // `--autopilot-skill`. `clap` has already validated the token against
-        // `oag_ai::Difficulty`'s `FromStr`, so this is never a string to
-        // reject, only a choice to apply or not.
-        autopilot_skill: Option<oag_ai::Difficulty>,
-        // The circuit `loaded` was actually requested with - `None` on the
-        // one path `race::Options::track` itself can be `None` on. Read here
-        // rather than re-derived from `loaded`: `race::Loaded` carries no
-        // `.vex` entry name of its own, only the geometry it resolved to, and
-        // `crate::records::Key` wants the disc's own path. See
-        // `crate::records::Key::track`'s own doc.
-        track_entry: Option<&str>,
+        args: RaceStageArgs<'_>,
     ) -> Result<Box<RaceStage>> {
+        let RaceStageArgs {
+            size,
+            anisotropy,
+            settings,
+            render_profile,
+            scheme,
+            autopilot,
+            autopilot_pilot,
+            autopilot_skill,
+            track_entry,
+        } = args;
+
         let race::Loaded {
             setup,
             view,
