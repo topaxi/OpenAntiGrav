@@ -268,7 +268,8 @@ pub const PROGRAM_CAP_SCROLL: f32 = 39.0;
 /// [`Emissive::program`]'s mode for 2048's `fc16_phong_Alpha_normal_SpecPow`:
 /// scales `liveLighting0diffuse` by `1 - s.w` (`ShadowLight diffuse nova scale`),
 /// adds `s.w * max(0, R.L) * lightmap` to the prelit sum, and adds the
-/// `liveLighting0specular * albedo.a * mask * max(0, R.L)^SpecPower` lobe (`tint.x`).
+/// `liveLighting0specular * albedo.a * mask * max(0, R.L)^SpecPower` lobe (`tint.x`), and the
+/// interpolated vertex light joins the light sum before the albedo.
 pub const PROGRAM_VITA_PHONG_SPEC_POW: f32 = 40.0;
 
 /// [`Emissive::program`]'s mode for 2048's `2048_Ship_Paint_Shiny_FINAL`:
