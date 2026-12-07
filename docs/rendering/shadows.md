@@ -850,7 +850,7 @@ three exponential cascades out to 254.9.
 (`S` scales the sun diffuse and lobe only), and so is the strength: the casters draw black (`ShadowColour`) into a target
 cleared to white, so in shadow `S = 0` and the sun term is gone, with no residual (75). Ours already draws that on the 2048
 road through `shadowed`'s sun subtraction, not `MAP_STRENGTH` (measured 2026-12-07: the multiply's constant does not reach the
-Empire Climb frame): [ship-shadows.md](../ghidra/functions/vita-2048-eu-v104/ship-shadows.md), "What the caster pass writes".
+Empire Climb frame, and the shadow ahead of the player is within 2 per cent of the original's in its core): [ship-shadows.md](../ghidra/functions/vita-2048-eu-v104/ship-shadows.md), "What the caster pass writes".
 Omega's files author no such key.
 
 ## Pushing it further, and what it is actually blocked on
