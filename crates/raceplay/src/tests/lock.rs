@@ -58,6 +58,27 @@ fn the_sim_lock_takes_on_the_ticks_the_reticle_always_did() {
     }
 }
 
+/// The lock's craft is public: one craft ahead in the window, the same through seeking and
+/// locked, and none once the Missile is gone.
+#[test]
+fn the_lock_names_the_craft_it_is_over() {
+    let (mut race, at) = parked_race(Weapon::Missile, true, 60.0, 0.0);
+    tick_parked(&mut race, at);
+    let target = race.core.sim.lock_target_of(0);
+    assert!(target.is_some_and(|t| t != 0), "{target:?}");
+    let mut seeking = false;
+    for _ in 0..60 {
+        tick_parked(&mut race, at);
+        assert_eq!(race.core.sim.lock_target_of(0), target);
+        seeking |= race.core.sim.lock_of(0).visible() && !race.core.sim.lock_of(0).locked();
+    }
+    assert!(seeking, "never seen seeking");
+    assert!(race.core.sim.lock_of(0).locked(), "not locked after 60 ticks");
+    race.core.sim.world.ships[0].pickup.weapon = None;
+    tick_parked(&mut race, at);
+    assert_eq!(race.core.sim.lock_target_of(0), None);
+}
+
 /// The picture's reticle follows the simulation's lock on the very tick, in
 /// every state it passes through.
 #[test]
