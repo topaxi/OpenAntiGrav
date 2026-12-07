@@ -479,8 +479,7 @@ impl RaceView {
         } else {
             self.chase_far.fov
         };
-        let degrees =
-            (authored + SPEED_FOV_GAIN_DEG * speed).clamp(FOV_GUARD_DEG.0, FOV_GUARD_DEG.1);
+        let degrees = crate::speed_widened_fov_deg(authored, speed);
         let authored = setting.apply(degrees.to_radians());
         // The player's order and its zero case (`finish_vertical_fov`).
         let kick = self.viewpoints.cams[slot].map_or(0.0, |cam| cam.boost_kick);
@@ -560,7 +559,7 @@ impl RaceView {
                 cam.chase.advance(target, &params, step);
             }
             if kicks {
-                cam.boost_kick = crate::stage::hooks::step_boost_kick(cam.boost_kick, boosting, dt);
+                cam.boost_kick = crate::step_boost_kick(cam.boost_kick, boosting, dt);
             }
             cam.previous = cam.current;
             cam.current = crate::weapons::ridden_view(cam.chase.view(target, &params), ride);

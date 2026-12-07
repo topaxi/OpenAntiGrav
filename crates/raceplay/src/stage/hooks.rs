@@ -9,9 +9,7 @@ use oag_render::camera::chase::Chase;
 use oag_weapons::projectile::MAX_PROJECTILES;
 
 use crate::player_step::PlayerStep;
-use crate::{
-    BOOST_FOV_CLOSE_RATE, BOOST_FOV_OPEN_RATE, FlapPhase, GRID_FLAP_LEVEL, RaceView, SimRace,
-};
+use crate::{FlapPhase, GRID_FLAP_LEVEL, RaceView, SimRace};
 use oag_physics::Evaluated;
 
 /// The circuit's scene light at `at` as the unit RGB a lit particle instance and a Rocket ribbon
@@ -140,7 +138,7 @@ impl RaceView {
         if self.boost_fov_kick != oag_display::display::BoostFovKick::OFF {
             let boosting = core.sim.world.ships[core.player_slot()].physics.pad_timer > 0.0
                 && self.on_a_craft_camera();
-            self.boost_kick = step_boost_kick(self.boost_kick, boosting, core.sim.dt);
+            self.boost_kick = crate::step_boost_kick(self.boost_kick, boosting, core.sim.dt);
         }
 
         // The flaps, on the fixed tick beside the camera and the exhaust, and
@@ -292,27 +290,6 @@ impl RaceView {
     /// shown late.
     pub(crate) fn forget_incoming_raises(&mut self) {
         self.incoming_raises.clear();
-    }
-}
-
-/// One tick of the boost's field-of-view kick: open while the boost's own timer runs, close once
-/// it has expired, both as an exponential approach so neither edge is a step. The player's
-/// ([`RaceView::boost_kick`](crate::view::RaceView::boost_kick)) and every other local seat's
-/// (`Cam::boost_kick`) are this one rule.
-pub(crate) fn step_boost_kick(kick: f32, boosting: bool, dt: f32) -> f32 {
-    let (target, rate) = if boosting {
-        (1.0, BOOST_FOV_OPEN_RATE)
-    } else {
-        (0.0, BOOST_FOV_CLOSE_RATE)
-    };
-    let kick = kick + (target - kick) * rate * dt;
-    // Snapped, so a closed kick is *exactly* zero and `projection` takes
-    // its bit-identical path rather than an `atan(tan(x))` round trip
-    // that never quite settles.
-    if !boosting && kick < 1.0e-3 {
-        0.0
-    } else {
-        kick
     }
 }
 
