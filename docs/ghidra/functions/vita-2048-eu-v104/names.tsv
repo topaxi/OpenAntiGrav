@@ -490,9 +490,5 @@
 0x810e3d2c	function	TextItem_Render	70	hud-text-quads.md
 0x81291438	function	Pen_Print	75	hud-text-quads.md
 0x812908a2	function	Pen_BuildGlyphQuads	75	hud-text-quads.md
-
-||||||| 99c556ed8
-
 0x812f3f8c	function	EngineParams_RegisterSlot	80	hull-colour.md
 0x812ee0c0	function	EngineParams_SetSlot	80	hull-colour.md
-
