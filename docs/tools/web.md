@@ -932,9 +932,14 @@ it wants browsers and a disc image.
 
 ## Hosting
 
-Cloudflare Pages, project `oag-play`, at https://play.oag.topaxi.com/, is the
-only host; `.github/workflows/pages.yml` ("Pages (Cloudflare)") builds the
-folder and deploys it. GitHub Pages was dropped on 2026-10-09 (maintainer's
+Cloudflare Pages, project `oag-play` (`oag-play.pages.dev`), at
+https://play.oag.topaxi.com/, is the only host of the play build;
+`.github/workflows/pages.yml` ("Pages (Cloudflare)") builds the folder and
+deploys it. The project `openantigrav` (`openantigrav.pages.dev`) is the official
+website's, from its own repository, and serves the TOML schemas
+(`https://openantigrav.pages.dev/mods/schemas/v1/<kind>.tosd`, `oag_schema::BASE`).
+Browser storage is per origin, so a profile kept at an old host does not follow
+to a new one. GitHub Pages was dropped on 2026-10-09 (maintainer's
 decision): it cannot send response headers, and the threaded module needs two.
 
 Cloudflare reads `_headers` from the deployed folder: `Cross-Origin-Opener-Policy:
