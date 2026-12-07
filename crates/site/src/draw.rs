@@ -35,6 +35,8 @@ pub struct Frame {
     pub fade: f32,
     /// Draw the track's fine grid rather than its collision mesh.
     pub fine: bool,
+    /// Draw the track at all.
+    pub track: bool,
 }
 
 /// The pipeline and the two segment buffers.
@@ -48,11 +50,12 @@ pub struct Wire {
     fine: wgpu::Buffer,
     fine_count: u32,
     use_fine: bool,
+    use_track: bool,
     craft: wgpu::Buffer,
     craft_count: u32,
 }
 
-const CRAFT_CAPACITY: u64 = 256;
+const CRAFT_CAPACITY: u64 = 4096;
 
 impl Wire {
     /// Builds the pass for a `format` target, with the track's two grids, `track` and
@@ -163,6 +166,7 @@ impl Wire {
             fine: fine_buffer,
             fine_count: fine.len() as u32,
             use_fine: false,
+            use_track: true,
             craft,
             craft_count: 0,
         }
@@ -186,6 +190,7 @@ impl Wire {
         queue.write_buffer(&self.craft, 0, bytemuck::cast_slice(craft));
         self.craft_count = craft.len() as u32;
         self.use_fine = frame.fine;
+        self.use_track = frame.track;
     }
 
     /// Clears `view` and draws the track and the craft into it.
@@ -213,8 +218,10 @@ impl Wire {
         } else {
             (&self.track, self.track_count)
         };
-        pass.set_vertex_buffer(0, track.slice(..));
-        pass.draw(0..6, 0..count);
+        if self.use_track {
+            pass.set_vertex_buffer(0, track.slice(..));
+            pass.draw(0..6, 0..count);
+        }
         if self.craft_count > 0 {
             // Twice: additive, so the craft read brighter than the road in the one colour.
             pass.set_vertex_buffer(0, self.craft.slice(..));

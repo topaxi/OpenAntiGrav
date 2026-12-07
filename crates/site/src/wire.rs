@@ -1,5 +1,5 @@
-//! The lines the site draws: every edge of the track's collision triangles once, and a
-//! wedge per craft.
+//! The lines the site draws: every edge of the track's collision triangles once, and each
+//! craft's wire mesh ([`crate::craft`]).
 
 use std::collections::HashSet;
 
@@ -15,12 +15,12 @@ pub struct Segment {
     pub b: [f32; 3],
 }
 
-/// Every edge of every collision triangle on `track`, each drawn once, with each triangle
-/// cut `divisions` times along each side first: 1 draws the collision mesh as it is, more
-/// draws a finer grid on the same surface for a camera close to it.
+/// Every edge of every collision triangle on `track`, each drawn once. With a `cell` size,
+/// each triangle also gets lines parallel to its two shorter sides, about `cell` apart: a
+/// finer grid on the same surface for a camera close to it, as quads with the collision
+/// mesh's own diagonals, the same on a wide straight and a tightly sampled loop.
 #[must_use]
-pub fn track(track: &oag_trackfile::Track, divisions: u16) -> Vec<Segment> {
-    let n = f32::from(divisions.max(1));
+pub fn track(track: &oag_trackfile::Track, cell: Option<f32>) -> Vec<Segment> {
     let key = |p: Vec3| p.to_array().map(|c| (c * 8.0).round() as i32);
     let mut seen = HashSet::new();
     let mut out = Vec::new();
@@ -36,17 +36,26 @@ pub fn track(track: &oag_trackfile::Track, divisions: u16) -> Vec<Segment> {
     for node in &track.nodes {
         for mesh in &node.geometry.meshes {
             for t in &mesh.triangles {
-                let [a, b, c] = t.map(|i| Vec3::from(mesh.vertices[usize::from(i)]));
-                let at = |i: u16, j: u16| {
-                    a + (b - a) * (f32::from(i) / n) + (c - a) * (f32::from(j) / n)
-                };
-                let d = divisions.max(1);
-                for i in 0..d {
-                    for j in 0..d - i {
-                        let (p, q, r) = (at(i, j), at(i + 1, j), at(i, j + 1));
-                        edge(p, q);
-                        edge(q, r);
-                        edge(r, p);
+                let v = t.map(|i| Vec3::from(mesh.vertices[usize::from(i)]));
+                for k in 0..3 {
+                    edge(v[k], v[(k + 1) % 3]);
+                }
+                let Some(cell) = cell else { continue };
+                // The longest side is the quad's diagonal: no lines parallel to it.
+                let longest = (0..3)
+                    .max_by(|&i, &j| {
+                        let l = |k: usize| (v[(k + 1) % 3] - v[k]).length();
+                        l(i).total_cmp(&l(j))
+                    })
+                    .unwrap_or(0);
+                let area2 = (v[1] - v[0]).cross(v[2] - v[0]).length();
+                for k in (0..3).filter(|&k| k != longest) {
+                    let (p, q, o) = (v[k], v[(k + 1) % 3], v[(k + 2) % 3]);
+                    let height = area2 / (q - p).length().max(1e-6);
+                    let n = (height / cell).round().max(1.0) as u32;
+                    for step in 1..n {
+                        let f = step as f32 / n as f32;
+                        edge(p + (o - p) * f, q + (o - q) * f);
                     }
                 }
             }
@@ -55,27 +64,18 @@ pub fn track(track: &oag_trackfile::Track, divisions: u16) -> Vec<Segment> {
     out
 }
 
-/// A craft as a wedge: nose, two rear corners, a fin top and a tail, in units of `scale`.
-pub fn craft(pose: &Pose, scale: f32, out: &mut Vec<Segment>) {
-    let at = |f: f32, r: f32, u: f32| -> [f32; 3] {
-        (pose.position + (pose.forward * f + pose.right * r + pose.up * u) * scale).to_array()
+/// A craft's wire mesh at `pose`, in units of `scale`.
+pub fn craft(pose: &Pose, design: crate::craft::Design, scale: f32, out: &mut Vec<Segment>) {
+    let mesh = design.mesh();
+    let at = |p: [f32; 3]| -> [f32; 3] {
+        (pose.position + (pose.forward * p[0] + pose.right * p[1] + pose.up * p[2]) * scale)
+            .to_array()
     };
-    let nose = at(4.0, 0.0, 0.0);
-    let left = at(-2.5, -2.2, 0.0);
-    let right = at(-2.5, 2.2, 0.0);
-    let fin = at(-1.5, 0.0, 1.3);
-    let tail = at(-3.0, 0.0, 0.0);
-    for (a, b) in [
-        (nose, left),
-        (nose, right),
-        (left, tail),
-        (right, tail),
-        (nose, fin),
-        (left, fin),
-        (right, fin),
-        (tail, fin),
-    ] {
-        out.push(Segment { a, b });
+    for &(a, b) in &mesh.edges {
+        out.push(Segment {
+            a: at(mesh.points[usize::from(a)]),
+            b: at(mesh.points[usize::from(b)]),
+        });
     }
 }
 

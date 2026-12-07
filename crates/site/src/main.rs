@@ -4,6 +4,11 @@
 //! oag-site --out DIR [--size 1920x1080] [--at 900,960] [--take 600]
 //! ```
 //!
+//! `oag-site --out DIR --gallery` writes the three craft side by side instead, from three
+//! angles (`DIR/gallery_<view>.png`).
+//!
+//! `--look ex,ey,ez,tx,ty,tz` puts the camera at a fixed eye looking at a target instead.
+//!
 //! `--at` lists the ticks to write a frame at (`DIR/site_<tick>.png`); `--take` hands slot
 //! 0 to a scripted person at that tick (Cross held, the autopilot's own steering read
 //! back as the stick), so the chase camera and the takeover show.
@@ -29,6 +34,8 @@ mod native {
         at: Vec<u64>,
         take: Option<u64>,
         release: Option<u64>,
+        gallery: bool,
+        look: Option<([f32; 3], [f32; 3])>,
     }
 
     fn args() -> Result<Args> {
@@ -37,6 +44,8 @@ mod native {
         let mut at = vec![900];
         let mut take = None;
         let mut release = None;
+        let mut gallery = false;
+        let mut look = None;
         let mut it = std::env::args().skip(1);
         while let Some(a) = it.next() {
             let mut value = || it.next().context("missing value");
@@ -55,6 +64,17 @@ mod native {
                 }
                 "--take" => take = Some(value()?.parse()?),
                 "--release" => release = Some(value()?.parse()?),
+                "--gallery" => gallery = true,
+                "--look" => {
+                    let v: Vec<f32> = value()?
+                        .split(',')
+                        .map(|c| c.trim().parse())
+                        .collect::<Result<_, _>>()?;
+                    let [ex, ey, ez, tx, ty, tz] = v[..] else {
+                        bail!("--look ex,ey,ez,tx,ty,tz");
+                    };
+                    look = Some(([ex, ey, ez], [tx, ty, tz]));
+                }
                 other => bail!("unknown argument {other}"),
             }
         }
@@ -65,6 +85,8 @@ mod native {
             at,
             take,
             release,
+            gallery,
+            look,
         })
     }
 
@@ -73,8 +95,8 @@ mod native {
         let args = args()?;
         std::fs::create_dir_all(&args.out)?;
         let mut site = Site::new(7);
-        let track = wire::track(&site.track, 1);
-        let fine = wire::track(&site.track, oag_site::FINE_DIVISIONS);
+        let track = wire::track(&site.track, None);
+        let fine = wire::track(&site.track, Some(oag_site::FINE_CELL));
         let instance = wgpu::Instance::default();
         let adapter =
             pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
@@ -107,32 +129,12 @@ mod native {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let mut camera = Camera::default();
-        let last = args.at.iter().copied().max().unwrap_or(0);
-        let mut held = oag_gameplay::input::Input::new();
-        for tick in 0..=last {
-            if Some(tick) == args.take {
-                site.take_over();
-                camera.cut();
-            }
-            if Some(tick) == args.release {
-                site.release();
-                camera.cut();
-            }
-            // The scripted person: Cross held, the stick the autopilot's own driver would use.
-            let mut pad = InputSnapshot::default();
-            if site.mode != oag_site::Mode::Attract {
-                held.begin_frame(oag_gameplay::input::Button::Cross.bit());
-                pad.buttons = held;
-                pad.stick_x = scripted_stick(&site);
-            }
-            site.tick(pad);
-            // The camera eases every tick, as it would at 60 frames a second.
-            let (frame, craft) = site.frame(&mut camera, args.width, args.height, 0.08);
-            if !args.at.contains(&tick) {
-                continue;
-            }
-            pass.prepare(&queue, &frame, &craft);
+        let capture = |frame: &oag_site::draw::Frame,
+                       segments: &[wire::Segment],
+                       path: &std::path::Path,
+                       pass: &mut Wire|
+         -> Result<()> {
+            pass.prepare(&queue, frame, segments);
             let mut encoder =
                 device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
             pass.draw(&mut encoder, &view);
@@ -168,11 +170,54 @@ mod native {
                 }
             }
             readback.unmap();
-            let path = args.out.join(format!("site_{tick:05}.png"));
             std::fs::write(
-                &path,
+                path,
                 oag_texture::png::encode_rgba(args.width, args.height, &pixels),
             )?;
+            Ok(())
+        };
+        if args.gallery {
+            let floor = gallery_floor();
+            let mut pass = Wire::new(&device, format, &floor, &floor);
+            return gallery(&args, &mut pass, capture);
+        }
+        let mut camera = Camera::default();
+        let last = args.at.iter().copied().max().unwrap_or(0);
+        let mut held = oag_gameplay::input::Input::new();
+        for tick in 0..=last {
+            if Some(tick) == args.take {
+                site.take_over();
+                camera.cut();
+            }
+            if Some(tick) == args.release {
+                site.release();
+                camera.cut();
+            }
+            // The scripted person: Cross held, the stick the autopilot's own driver would use.
+            let mut pad = InputSnapshot::default();
+            if site.mode != oag_site::Mode::Attract {
+                held.begin_frame(oag_gameplay::input::Button::Cross.bit());
+                pad.buttons = held;
+                pad.stick_x = scripted_stick(&site);
+            }
+            site.tick(pad);
+            // The camera eases every tick, as it would at 60 frames a second.
+            let (mut frame, craft) = site.frame(&mut camera, args.width, args.height, 0.08);
+            if let Some((eye, target)) = args.look {
+                use oag_core::math::Vec3;
+                use oag_core::math::camera::{look_at, perspective};
+                let (eye, target) = (Vec3::from(eye), Vec3::from(target));
+                let aspect = args.width as f32 / args.height as f32;
+                frame.view_projection =
+                    perspective(0.8, aspect, 1.0, 9000.0) * look_at(eye, target, Vec3::Y);
+                frame.eye = eye;
+                frame.fade = 0.0;
+            }
+            if !args.at.contains(&tick) {
+                continue;
+            }
+            let path = args.out.join(format!("site_{tick:05}.png"));
+            capture(&frame, &craft, &path, &mut pass)?;
             let s = &site.race.core.sim.world.ships[oag_site::PLAYER_SLOT].physics;
             println!(
                 "wrote {} ({:?}) slot 0 at {:?} {:.0} u/s blend {:.1}",
@@ -184,6 +229,89 @@ mod native {
             );
         }
         Ok(())
+    }
+
+    /// The three craft side by side on a ground grid, from the front quarter, the side and
+    /// above.
+    fn gallery(
+        args: &Args,
+        pass: &mut Wire,
+        capture: impl Fn(
+            &oag_site::draw::Frame,
+            &[wire::Segment],
+            &std::path::Path,
+            &mut Wire,
+        ) -> Result<()>,
+    ) -> Result<()> {
+        use oag_core::math::Vec3;
+        use oag_core::math::camera::{look_at, perspective};
+        use oag_site::craft::Design;
+        // Abreast for the front and top views, nose to tail for the side view.
+        let row = |step: Vec3| {
+            let mut segments = Vec::new();
+            for (i, design) in Design::ALL.iter().enumerate() {
+                let pose = oag_site::Pose {
+                    position: step * (i as f32 - 1.0),
+                    right: Vec3::new(1.0, 0.0, 0.0),
+                    up: Vec3::Y,
+                    forward: Vec3::new(0.0, 0.0, -1.0),
+                };
+                wire::craft(&pose, *design, 1.0, &mut segments);
+            }
+            segments
+        };
+        let abreast = row(Vec3::new(9.0, 0.0, 0.0));
+        let in_line = row(Vec3::new(0.0, 0.0, 12.0));
+        let aspect = args.width as f32 / args.height as f32;
+        for (name, eye, segments) in [
+            ("front_quarter", Vec3::new(-12.0, 6.5, -16.0), &abreast),
+            ("side", Vec3::new(-40.0, 1.5, 0.0), &in_line),
+            ("above", Vec3::new(0.0, 34.0, 6.0), &abreast),
+        ] {
+            let target = if name == "front_quarter" {
+                Vec3::new(-2.0, 0.6, 0.0)
+            } else {
+                Vec3::new(0.0, 0.6, 0.0)
+            };
+            let up = if name == "above" {
+                Vec3::new(0.0, 0.0, -1.0)
+            } else {
+                Vec3::Y
+            };
+            let frame = oag_site::draw::Frame {
+                view_projection: perspective(0.7, aspect, 0.5, 500.0) * look_at(eye, target, up),
+                eye,
+                width: args.width,
+                height: args.height,
+                line: (1.6 * args.height as f32 / 1080.0).max(1.0),
+                fade: 0.0,
+                fine: false,
+                track: true,
+            };
+            let path = args.out.join(format!("gallery_{name}.png"));
+            capture(&frame, segments, &path, pass)?;
+            println!("wrote {}", path.display());
+        }
+        Ok(())
+    }
+
+    /// A floor a hover's height under the gallery's craft, in cells half a craft's width across.
+    fn gallery_floor() -> Vec<wire::Segment> {
+        let (half, cell, floor) = (24.0f32, 2.5f32, -1.2f32);
+        let mut segments = Vec::new();
+        let mut k = -half;
+        while k <= half + 0.01 {
+            segments.push(wire::Segment {
+                a: [k, floor, -half],
+                b: [k, floor, half],
+            });
+            segments.push(wire::Segment {
+                a: [-half, floor, k],
+                b: [half, floor, k],
+            });
+            k += cell;
+        }
+        segments
     }
 
     /// Steers toward the track's centre line a little way ahead: enough to keep a scripted
