@@ -23,7 +23,7 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
   on Empire Climb), the level did not on Empire Climb: the race hull draws `#13+` (`ibl` six-colour ambient cube,
   `probeOffsetAndDiffuse`, `paraboloidReflectionTex * Refbrightness`), not the constant-ambient `#3`/`#5` ours imitates. Open: the
   writer of engine-param slot `0x24` (`ibl`, registered `0x8101dc76`; `.probes` is PVS data, not it) and the reflection's
-  wiring from `skyParaboloid.gxt`. Method: live read of the six `vec3` at the Empire Climb grid, or find the slot-`0x24` writer
+  wiring from `skyParaboloid.gxt`. Tool: `scripts/vita-2048-param-probe.py` (the walk ran; the scan stage is unrun, the guest hung on every boot of the lane, hull-colour.md "The engine-parameter slots"). Method: live read of the six `vec3` at the Empire Climb grid, or find the slot-`0x24` writer
   (28 `movs r1, #0x24` sites, none read). The camera shift is not a term: the original's hull centroid wanders 5.6 px in x
   over its own 10 settled frames (`pair.json`), and a 4 px shift buys 0.44 of the frame's 19.18.
 - **Region worth on the posed pair (ec-scout, 2026-12-07).** Mean grey 19.20 on `2048-vita/empire-climb`, reproduced by
