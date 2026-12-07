@@ -485,3 +485,5 @@
 0x81214074	function	AiTrack_NearestPointOnPath	80	ai-locate.md
 0x81213e76	function	AiTrack_CrossSectionDistance	80	ai-locate.md
 0x81177230	function	Grid_ComputeHeading	75	ai-locate.md
+0x8101d068	function	Render_RegisterEngineParams	80	lighting-schema.md
+0x81018792	function	Environment_UploadLightingParams	75	lighting-schema.md
