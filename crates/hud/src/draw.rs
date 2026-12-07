@@ -15,6 +15,7 @@ use super::{
     is_screen_positioned,
     lap_splits::{lap_split_row_text, lap_split_sprites},
     pickup::{pickup_model_draws, pickup_sprites},
+    text_rules::TextRules,
 };
 
 /// The colour a glyph's baked outline takes when a widget names none.
@@ -134,40 +135,6 @@ pub(super) fn crop_vertically(sprite: &Sprite, fraction: f32) -> Sprite {
     out.uv[1] = sprite.uv[1] + cropped_uv_height;
     out.uv[3] = sprite.uv[3] - cropped_uv_height;
     out
-}
-
-/// What [`text_for`] cannot read off a label or the readout.
-#[derive(Clone, Copy, Debug)]
-pub(super) struct TextRules<'a> {
-    /// Whether the clock is shown: false when the place owns its anchor
-    /// ([`place_owns_the_anchor`]) or the title's own mode rule hides it
-    /// ([`super::time_trial_pace::mode_hides_total_time`]).
-    pub place_shown: bool,
-    /// [`SPEED_UNIT_WIDGET`] is why this exists.
-    pub speed_unit: bool,
-    /// What this title calls each rung of its Zone ladder
-    /// ([`oag_title::HudArt::zone_speed_classes`], `None` unread).
-    pub classes: Option<&'a oag_title::ZoneSpeedClasses>,
-    /// [`oag_title::HudArt::shield_percent`].
-    pub shield_percent: bool,
-    /// `speed_unit`'s own pattern applied to `Position`: `true` when the layout authors no
-    /// `Position Outof` companion - 2048's shape, one widget carrying the whole `8/8`.
-    pub position_combined: bool,
-    /// The digits `TotalTime` carries ([`oag_title::HudArt::total_time_hundredths`]).
-    pub total_precision: Precision,
-}
-
-impl Default for TextRules<'_> {
-    fn default() -> Self {
-        Self {
-            place_shown: false,
-            speed_unit: false,
-            classes: None,
-            shield_percent: false,
-            position_combined: false,
-            total_precision: Precision::Tenths,
-        }
-    }
 }
 
 /// The text a widget shows, or `None` when it shows nothing this frame.

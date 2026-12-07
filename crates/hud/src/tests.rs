@@ -14,6 +14,7 @@ use super::*;
 // parent's own imports.
 use super::draw::*;
 use super::pickup::*;
+use super::text_rules::TextRules;
 
 /// The shape of the real `TimeTrial_HUD.xml`, cut to what this module reads.
 /// Every attribute spelling, the `FEConst->` indirection, the `<Item>`
