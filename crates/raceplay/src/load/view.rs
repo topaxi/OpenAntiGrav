@@ -400,6 +400,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         omega_tonemap,
         wo_composite,
         zone_grade,
+        ship_shadow_axis,
     } = environment::staging(
         &mut archives,
         &track,
@@ -1162,7 +1163,10 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         trail_shape,
         cannon_quad_textures,
         ghost_static,
-        shadows,
+        shadows: crate::shadow::Assets {
+            ship_axis: ship_shadow_axis,
+            ..shadows
+        },
         // Overwritten by `load_event` on the one path that has an event
         // name to carry - see `Loaded::campaign_2048_event`'s own doc.
         campaign_2048_event: None,
