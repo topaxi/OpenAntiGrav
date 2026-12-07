@@ -4,7 +4,10 @@
 use crate::driver::planned::RUN_UP_REACH;
 use oag_core::math::Vec3;
 
+mod flight;
 pub mod shift;
+
+pub use flight::Gravity;
 
 /// How much road before a gap counts as the run-up to a takeoff, in units.
 ///
