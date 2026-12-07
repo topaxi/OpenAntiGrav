@@ -120,3 +120,55 @@ fn the_first_lap_draws_each_glyph_where_the_original_does() {
         );
     }
 }
+
+/// `Overlay::set_text_rows_down`: `0` is the rule (the default), `1` draws every quad one pixel
+/// lower (the original's other text row, `docs/formats/2048-hud.md`, "The original's text row
+/// alternates 13 and 14"), and `0` again puts it back.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007 and a GPU adapter"]
+fn the_phase_switch_lowers_the_text_one_row_and_is_off_by_default() {
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join("data/extracted/vita/PCSF00007");
+    if !source.join("base/PSP2/data.psarc").exists() {
+        assert!(
+            std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
+            "OAG_REQUIRE_GAME_DATA is set but {} is missing",
+            source.display()
+        );
+        println!("skipping: {} not present", source.display());
+        return;
+    }
+    let Some((device, queue)) = device() else {
+        println!("skipping: no GPU adapter");
+        return;
+    };
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: source.display().to_string(),
+        seed: Some(1),
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading a 2048 race");
+    let mut overlay = Overlay::new(
+        &device,
+        &queue,
+        wgpu::TextureFormat::Rgba8Unorm,
+        &loaded.hud,
+        oag_display::display::HudScale::Linear,
+    )
+    .expect("the overlay")
+    .expect("a layout");
+    let default = quads(&device, &queue, &mut overlay);
+    assert!(!default.is_empty(), "the overlay drew no text");
+    overlay.set_text_rows_down(0);
+    assert_eq!(quads(&device, &queue, &mut overlay), default, "0 is the rule");
+    overlay.set_text_rows_down(1);
+    let lowered = quads(&device, &queue, &mut overlay);
+    assert_eq!(lowered.len(), default.len());
+    for (low, rule) in lowered.iter().zip(&default) {
+        assert_eq!(low[0], rule[0], "x does not move");
+        assert!((low[1] - rule[1] - 1.0).abs() < 0.01, "{low:?} against {rule:?}");
+    }
+    overlay.set_text_rows_down(0);
+    assert_eq!(quads(&device, &queue, &mut overlay), default);
+}

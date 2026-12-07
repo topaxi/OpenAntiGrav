@@ -1487,6 +1487,7 @@ def main():
         pair.rec["original"]["world_clock_s"] = world_clock
         pair.rec["original"]["world_clock_offset_s"] = world_clock
         pair.rec["ours"]["world_clock_offset_s"] = ours_offset
+    base = ce.hud_text_phase_flags(pair.rec, out, base)
     pair.rec["ours"]["flags"] = [str(c) for c in base[2:]]
     run(base + ["--screenshot", out / "ours.png"], stdout=subprocess.DEVNULL, env=env)
     if original_pose:
