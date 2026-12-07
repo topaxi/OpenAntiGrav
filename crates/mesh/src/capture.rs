@@ -254,6 +254,7 @@ fn capture_pixels(
             // No Zone stage: the offscreen helper draws one model, not a race.
             zone: &crate::mesh_render::zone::StageArt::NONE,
             receives_shadow: crate::mesh_render::ShadowReceiver::Never,
+            // The offscreen helper has no bloom behind it, so the glow mask is moot.
             ..BuildOptions::new(format)
         },
     )?;

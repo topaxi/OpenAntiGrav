@@ -188,6 +188,7 @@ fn render_and_resolve(
             anisotropy: Anisotropy::Off,
             sample_count,
             receives_shadow: mesh_render::ShadowReceiver::Never,
+            // No Zone stage, shadow map or shadow receiver: this draws one model against nothing.
             ..mesh_render::BuildOptions::new(FORMAT)
         },
     )

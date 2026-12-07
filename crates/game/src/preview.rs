@@ -861,6 +861,7 @@ impl Preview {
                 zone: &oag_mesh::mesh_render::zone::StageArt::NONE,
                 shadow_maps: oag_mesh::mesh_render::ShadowMaps::NONE,
                 receives_shadow: ShadowReceiver::Never,
+                // No bloom behind a menu and one target, so no glow mask and no velocity; no Zone stage, shadow map or receiver.
                 ..BuildOptions::new(format)
             },
         )?;
