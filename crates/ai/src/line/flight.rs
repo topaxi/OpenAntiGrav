@@ -45,8 +45,8 @@ const FLIGHT_WINDOW: usize = 48;
 
 impl Line {
     /// Whether a craft holding `speed` from `index` for `distance` leaves the
-    /// road over a crest and is outside the corridor at any tick before it is
-    /// back down on the line's height.
+    /// road over a crest and is further from the line than the corridor is
+    /// wide at any tick before it is back down on the road.
     ///
     /// From every crest that launches it, it flies along the chord it climbed at
     /// `speed`, falling at `gravity.flight`, with the line followed under it; a
@@ -140,7 +140,8 @@ impl Line {
     }
 
     /// Whether a craft flying from `start` at `velocity`, falling at `flight`,
-    /// is outside the corridor before it is back down on the road under it.
+    /// is further from the line than its corridor is wide before it is back
+    /// down on the road under it.
     fn comes_down_off(&self, from: usize, start: Vec3, velocity: Vec3, flight: f32) -> bool {
         let mut position = start;
         let mut velocity = velocity;
@@ -153,8 +154,10 @@ impl Line {
             let Some(frame) = self.corridor_at(on) else {
                 return false;
             };
+            // The line may run along either edge of its corridor, so the room the field is
+            // known to have either side of it is the corridor's whole width.
             let across = (position - road).dot(frame.lateral);
-            if across < frame.left || across > frame.right {
+            if across.abs() > frame.right - frame.left {
                 return true;
             }
             if position.y <= road.y {
