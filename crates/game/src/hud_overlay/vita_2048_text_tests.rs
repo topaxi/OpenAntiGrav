@@ -161,13 +161,20 @@ fn the_phase_switch_lowers_the_text_one_row_and_is_off_by_default() {
     let default = quads(&device, &queue, &mut overlay);
     assert!(!default.is_empty(), "the overlay drew no text");
     overlay.set_text_rows_down(0);
-    assert_eq!(quads(&device, &queue, &mut overlay), default, "0 is the rule");
+    assert_eq!(
+        quads(&device, &queue, &mut overlay),
+        default,
+        "0 is the rule"
+    );
     overlay.set_text_rows_down(1);
     let lowered = quads(&device, &queue, &mut overlay);
     assert_eq!(lowered.len(), default.len());
     for (low, rule) in lowered.iter().zip(&default) {
         assert_eq!(low[0], rule[0], "x does not move");
-        assert!((low[1] - rule[1] - 1.0).abs() < 0.01, "{low:?} against {rule:?}");
+        assert!(
+            (low[1] - rule[1] - 1.0).abs() < 0.01,
+            "{low:?} against {rule:?}"
+        );
     }
     overlay.set_text_rows_down(0);
     assert_eq!(quads(&device, &queue, &mut overlay), default);
