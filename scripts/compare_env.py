@@ -237,6 +237,40 @@ def ours_flags(plat):
     return flags
 
 
+#: The LAP label's search box on a 2048 race frame (x0, x1, y0, y1) and the row ours draws it at (`docs/formats/2048-hud.md`,
+#: "The original's text row alternates 13 and 14").
+HUD_TEXT_PROBE = (10, 100, 5, 32)
+HUD_TEXT_OURS_ROW = 13
+
+
+def hud_text_row(png):
+    """The top ink row (grey >= 225) of the LAP label in a 2048 race frame, or None when the box holds no ink."""
+    import numpy as np
+    from PIL import Image
+    x0, x1, y0, y1 = HUD_TEXT_PROBE
+    grey = np.asarray(Image.open(png).convert("L"))[y0:y1, x0:x1]
+    rows = np.nonzero((grey >= 225).sum(axis=1))[0]
+    return int(y0 + rows[0]) if len(rows) else None
+
+
+def hud_text_phase_flags(rec, pair_dir, flags):
+    """`--hud-text-rows-down N` for a 2048 pair whose reference caught the text a row below ours' (the original's text row
+    alternates between two adjacent rows, `docs/formats/2048-hud.md`): the row is the record's `original.hud_text_row`, else read
+    off `theirs.png`, and recorded. Comparison only; a row other than ours' or the one below, or a frame with no LAP label (a Zone
+    layout), adds nothing."""
+    if rec.get("profile") != "2048" or rec.get("kind") in ("menu", "loading") or "--hud-text-rows-down" in flags:
+        return flags
+    orig = rec.setdefault("original", {})
+    row = orig.get("hud_text_row")
+    theirs = Path(pair_dir) / "theirs.png"
+    if row is None and theirs.exists():
+        row = hud_text_row(theirs)
+        if row is not None:
+            orig["hud_text_row"] = row
+    down = None if row is None else row - HUD_TEXT_OURS_ROW
+    return flags + ["--hud-text-rows-down", str(down)] if down == 1 else flags
+
+
 def exposure_hold_flags(ours):
     """`--hold-exposure E` when the profile holds the exposure (2048: the original under Vita3K never adapts)."""
     return ["--hold-exposure", str(ours["exposure_hold"])] if "exposure_hold" in ours else []
