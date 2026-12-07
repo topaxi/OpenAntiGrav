@@ -829,9 +829,15 @@ record before #16 reads `SpecPower src 0x3 reg 0xa`, entry 3 of materials 996/99
 container's SHA-256); Vita3K's `.dsm` of #16 matches the listing word for word, and its SPIR-V (`spirv-cross`) loads all
 14 uniform words, runs the secondary program, takes `log2` of `pa6.y` (`R.L`) and the exponent from `sa10.x`.
 
-**Ours against it.** Ours computes the same sum with two departures: `N` is the vertex normal, not the normal map
-(`road_a_n`: median tilt 4.2 degrees, p90 9.9; averaging `cos(2 tilt)^50` over it halves the lobe's peak, it does not
-remove it), and the `s.w` lobe multiplies `lm.rgb` where #16 squares it.
+**Ours against it.** Ours computes the same sum; the `s.w` lobe multiplies `lm.rgb` where #16 squares it. `N` is the normal
+map's already: `psp2::normal_map::plan` binds `NormalMap` of this material file third on a Vita model, the submesh's decoded
+tangent rides `GpuVertex::tangent`, and `shade.wesl`'s generic `hull_frame` branch feeds `n_lit` before program 40's term
+reads it (`road_a_n`: median tilt 4.2 degrees, p90 9.9). Measured at the grid (`2048-vita/empire-climb`, 2026-12-07,
+`ec-normal`): replacing `n_lit` by the vertex normal moves the pair 14.00 -> 13.87 grey and a road crop's mean by under 0.2
+level, and flipping the map's green moves it to 14.07, so the map is live and the road's picture does not turn on it
+(confidence 80; the bitangent's sign is not discriminated by this pair). Omega: its PS4 branch of the same `plan` binds
+normal maps per tangent-carrying submesh into the same `hull_frame`, so a re-shipped road takes the same path (checked, not
+rendered).
 
 **What the pair's error is** (`2048-vita/empire-climb`, ours re-rendered at `8e331fb98` with the pair's recorded flags;
 each row is one shader edit made for the measurement and reverted; region boxes `x0,y0,x1,y1` on the 960x544 frame:
