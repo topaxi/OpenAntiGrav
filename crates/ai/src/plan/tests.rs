@@ -863,3 +863,155 @@ fn a_long_landing_lowers_the_lip_one_step_and_a_short_one_raises_it_back() {
     assert_eq!(plan.hold_run_up(&run_up), 1);
     assert_eq!(plan.ceiling(50), 50.0 * 0.96 / 0.96);
 }
+
+/// The stadium's floor as collision, and a wall standing one unit right of the
+/// line on the first straight between `from` and `to` along it, inside the
+/// hull's half-width, so a craft on its line touches it.
+fn pinched(line: &Line, from: f32, to: f32) -> oag_physics::collide::CollisionWorld {
+    use oag_physics::collide::{CollisionWorld, TriangleSoup};
+    let x = line.point(0).x + 1.0;
+    let z0 = line.point(0).z;
+    let mut world = CollisionWorld::new();
+    world.push(TriangleSoup::new(
+        vec![
+            [-1_000.0, 0.0, -2_000.0],
+            [1_000.0, 0.0, -2_000.0],
+            [1_000.0, 0.0, 2_000.0],
+            [-1_000.0, 0.0, 2_000.0],
+        ],
+        vec![[0, 2, 1], [0, 3, 2]],
+        Vec::new(),
+        Surface::Floor,
+        0,
+    ));
+    world.push(TriangleSoup::new(
+        vec![
+            [x, -1.0, z0 + from],
+            [x, 20.0, z0 + from],
+            [x, 20.0, z0 + to],
+            [x, -1.0, z0 + to],
+        ],
+        vec![[0, 2, 1], [0, 3, 2]],
+        Vec::new(),
+        Surface::Wall,
+        1,
+    ));
+    world
+}
+
+/// A wall met on the climb from the grid, past its first place on the line,
+/// brings each sample of the lookback down one step from the slowest the craft
+/// did there, however many ticks the craft spent on it: one touch is one
+/// lowering per sample, not one per tick (`docs/gameplay/ai.md`, "The climb
+/// from the grid"). The pinch is met 28 samples out at about 197 u/s, four to
+/// five ticks to a sample, so per tick each sample came down four times.
+#[test]
+fn a_wall_on_the_climb_lowers_each_sample_once() {
+    // Every sixth sample of the tight stadium: 15 units apart, as coarse as
+    // the fixture oval's line, so a tick covers a fraction of a sample.
+    let tight = tight();
+    let line = Line::new(
+        (0..tight.len())
+            .step_by(6)
+            .map(|i| tight.point(i))
+            .collect(),
+    );
+    let world = pinched(&line, 420.0, 450.0);
+    let respawn = |index: usize| placed(&line, index);
+    let course = Course {
+        line: &line,
+        samples: &[],
+        raycaster: &world,
+        env: Environment::default(),
+        dt: 1.0 / 60.0,
+        off_line: OFF_LINE,
+        respawn: &respawn,
+        reset: &|_, _, _| false,
+        max_airborne: f32::INFINITY,
+        beneath: f32::INFINITY,
+        beneath_ticks: 0,
+        pad: &|_, _| None,
+        drive_again: true,
+    };
+    let craft = craft(&line);
+    let yaw = crate::hull_yaw_ceiling(&craft.handling, &craft.start.body);
+    // One learning pass from an unlimited plan, cut off at `budget` steps.
+    let learned = |budget: u64| {
+        let mut plan = SpeedPlan::unlimited(&line);
+        plan.yaw = Some(yaw);
+        plan.derive_targets();
+        let mut report = Report::default();
+        plan.learn(
+            &course,
+            &craft,
+            &tuning(),
+            yaw,
+            &mut report,
+            Pass {
+                budget,
+                stuck: NEVER_STUCK,
+                lowering: Lowering::Window,
+                margin: 1.0,
+            },
+            &mut driven::Driven::default(),
+        );
+        (plan, report)
+    };
+    // The step of the first failure: the least budget that lowers anything.
+    let (mut lo, mut hi) = (1u64, 4_000u64);
+    assert!(learned(hi).1.lowerings > 0, "the pinch is never met");
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        if learned(mid).1.lowerings > 0 {
+            hi = mid;
+        } else {
+            lo = mid + 1;
+        }
+    }
+    let (plan, report) = learned(hi);
+
+    // The same run, full throttle from the grid with nothing learned, up to that tick.
+    let rows = probe::drive(
+        &course,
+        &craft,
+        &tuning(),
+        f32::INFINITY,
+        hi as u32,
+        RESPAWN_SKIP,
+    );
+    let hit = rows.last().expect("a row");
+    assert!(
+        hit.contact,
+        "the run this mirrors fails on its last tick: {hit:?}"
+    );
+    assert!(
+        hit.index >= SITE,
+        "the pinch is met past the grid's own place: {hit:?}"
+    );
+    let mut slowest: BTreeMap<u32, (f32, u32)> = BTreeMap::new();
+    for row in &rows {
+        let entry = slowest.entry(row.index).or_insert((row.speed, 0));
+        entry.0 = entry.0.min(row.speed);
+        entry.1 += 1;
+    }
+    let lowered: Vec<u32> = (0..line.len() as u32)
+        .filter(|&i| plan.ceiling(i as usize).is_finite())
+        .collect();
+    assert!(!lowered.is_empty());
+    assert!(
+        lowered
+            .iter()
+            .any(|i| slowest.get(i).is_some_and(|s| s.1 > 1)),
+        "the lookback holds a sample several ticks long: {slowest:?}"
+    );
+    for &i in &lowered {
+        let (speed, _) = slowest[&i];
+        let once = (speed * 0.96).max(STALL_SPEED * 4.0);
+        assert!(
+            plan.ceiling(i as usize) >= once * 0.9999,
+            "sample {i}: ceiling {} under one step of {speed} ({once})",
+            plan.ceiling(i as usize)
+        );
+    }
+    assert_eq!(report.lowerings as usize, lowered.len(), "{report:?}");
+}
