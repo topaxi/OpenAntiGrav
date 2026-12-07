@@ -1,22 +1,16 @@
-//! The website's race: three craft on a track this project generates, with a ship
-//! this project authors, and nothing read from any disc.
-//!
-//! The track is `oag_trackfile::infinity`'s figure-eight, mapped into a [`SimSetup`]
-//! exactly as a track file is (`load::track_inputs`, the foreign path). Everything a
-//! disc would author for the ship is [`handling`], ours.
+//! A race on an [`oag_trackfile::Track`] with nothing read from any disc: the track is
+//! mapped into a [`SimSetup`] exactly as a track file is (`load::track_inputs`, the foreign
+//! path), and everything a disc would author for the ship is the caller's ([`ship`] is one).
 
 use oag_core::math::Vec3;
 use oag_race::{Course, Mode};
 
 use crate::{Race, SimSetup, Spline, ViewSetup};
 
-/// How many craft race on the site.
-pub const CRAFT: u8 = 3;
-
-/// The ship the site's craft fly. **Chosen, not measured**: no title's numbers, tuned
-/// so a craft laps the generated figure-eight, loop included.
+/// A ship for a race with no disc. **Chosen, not measured**: no title's numbers, tuned so
+/// the AI laps at about 150 units a second and a mag floor holds it through a vertical loop.
 #[must_use]
-pub fn handling() -> oag_physics::Handling {
+pub fn ship() -> oag_physics::Handling {
     use oag_physics::params::{
         Airbrake, Antigrav, Brakes, CameraLean, Dimensions, Engine, Physical, Pitch, SpeedupPads,
         SteerLean, Turning,
@@ -90,8 +84,7 @@ pub fn handling() -> oag_physics::Handling {
     }
 }
 
-/// The site's race on `track`, before the first tick: every craft the AI's, slot 0
-/// on the autopilot, as an attract demo has it (`Race::fly_as_demo`).
+/// The race's setup on `track`: endless laps, no weapons, `handling` for every craft.
 #[must_use]
 pub fn setup(track: oag_trackfile::Track, handling: oag_physics::Handling, seed: u64) -> SimSetup {
     let spline = Spline::from_track(&track.ai);
@@ -110,11 +103,12 @@ pub fn setup(track: oag_trackfile::Track, handling: oag_physics::Handling, seed:
     }
 }
 
-/// Starts the site's race: [`CRAFT`] craft, all flown by the AI.
+/// Starts the race with at most `craft` craft, every one flown by the AI and slot 0 on the
+/// autopilot, as an attract demo has it (`Race::fly_as_demo`).
 #[must_use]
-pub fn start(setup: SimSetup, view: ViewSetup) -> Race {
+pub fn start(setup: SimSetup, view: ViewSetup, craft: u8) -> Race {
     let mut race = Race::start(setup, view, crate::extensions::Prepared::default());
-    race.core.sim.world.ship_count = CRAFT.min(race.core.sim.world.ship_count);
+    race.core.sim.world.ship_count = craft.min(race.core.sim.world.ship_count);
     race.core.sim.world.controllers = [oag_gameplay::Controller::Ai; oag_gameplay::MAX_PLAYERS];
     race.core.sim.set_autopilot(true);
     race

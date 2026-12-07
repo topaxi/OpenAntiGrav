@@ -3763,30 +3763,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "oag-site"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "bytemuck",
- "env_logger",
- "js-sys",
- "log",
- "oag-core",
- "oag-gameplay",
- "oag-input",
- "oag-physics",
- "oag-raceplay",
- "oag-texture",
- "oag-trackfile",
- "oag-vex",
- "pollster",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "wgpu",
-]
-
-[[package]]
 name = "oag-sound"
 version = "0.1.0"
 dependencies = [
