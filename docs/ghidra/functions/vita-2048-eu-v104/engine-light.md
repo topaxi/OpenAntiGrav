@@ -58,6 +58,16 @@ lights: the `fc16` file's vertex programs come in `DiffuseVertexLight0..5` varia
 A first experiment that cut ours' list to six removed the opponents' contribution entirely (empire-climb 16.36 again), so the insertion order of the original,
 which depends on the order the ships and the other producers submit, decides whose light reaches the road and is the open question.
 
+**Which ships' lights reach the road, measured in ours (2026-12-07, `ec-road-terms`).** With the engine light of every ship on (`player_only` false) and one ship's light dropped
+at a time, `empire-climb` (mean grey 14.70 with all) and `mall` (21.12 with all, 20.34 with the player's only) move only for three of the eight slots: slot 0 (the
+player's: dropping it gives 15.78 and `road_left`/`road_bottom_l` -9.3/-24.5 red, `road_right` +1.3, `mall` 19.71), slot 7 (15.27, `road_right` -29.0, `mall` 20.44) and slot 6
+(14.93, `mall` 20.95); slots 1-5 move the pair by under 0.1 (their lights are beyond the road in view). Dropping slots 6 and 7 gives the player-only picture (15.97, `mall` 20.30);
+dropping 0 and 1, 15.79 and 19.71. So the candidates the original keeps decide the left (slot 0) and the right (slots 6, 7) of the road, and the first-six cut
+(8 ships and the pads' and weapons' lights contend for 6 places in a draw whose bound overlaps them all) is what the original's order picks from; the order is
+the unread part: `FUN_811c67a6` is reached through a vtable (`0x812d2dbc` is a stub with no reference), and 25 call sites of `VertexLight_AddCandidate` (ship flare, the
+ship's `FUN_811c6486` red light `(100, 50, 50)` when `ship+0x60bc > 0`, and weapon, pad and effect producers) submit in the frame's update order. Not wired: no order reads at
+70 and the all-ships picture regresses `mall` (21.12 against 20.34).
+
 `FUN_81000930(0x8153fc40, -1)` is `GameMode_IsHdLineage` (mode id `< 0x17`, [ships-effects.md](ships-effects.md),
 [particle-paths.md](particle-paths.md), confidence 85) with the same argument, so `== 0` is Omega's
 `mode >= 0x17` test: a 2048-lineage mode, which is every event this port plays. The strip gate is
