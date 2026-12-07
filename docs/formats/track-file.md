@@ -253,6 +253,24 @@ tenth of the road's width; airborne gravity is `flight_gravity` units/s² times 
 class scale (`docs/physics/airborne-ground-truth.md`), so a jump's airtime at a
 given take-off speed and angle comes out as Pulse's.
 
+A completed barrel roll's payout adds `Engine::turbo` to the thrust for
+`roll_turbotime` (`oag_physics::ShipState::roll_payout_timer`). `ship()` takes
+Pulse's own figure, `turbo="200"`, the same in all four of Assegai's
+`<Engine>` classes on Pulse PSP EU: against our engine `amount` of `0.6`, about
+Pulse's `0.564` class once scaled (`oag_gameplay::handling::ENGINE_AMOUNT_SCALE`),
+the payout is about three times full thrust, as it is there. An earlier `0.3`
+left a roll's payout with no visible boost.
+`tests::track_race::the_no_disc_ship_is_boosted_by_a_rolls_payout` holds it.
+
+What such a caller draws without the view comes from the same code the game uses:
+the barrel roll's drawing law is `oag_race::roll`, beside `oag_race::chase_rig`;
+the chase view's field of view is `oag_raceplay::speed_widened_fov_deg` (the
+original's speed widen), `boost_kicked_fov` and `step_boost_kick` (the boost
+kick), which the game's own views call (`tests::chase_fov`); a craft's latest
+wall or craft contact is `RaceSim::last_contact_of`, a per-tick output kept out
+of `state_hash`
+(`tests::track_race::a_wall_contact_is_reported_and_kept_out_of_the_state_hash`).
+
 ### Measuring a track's loops
 
 ```sh
