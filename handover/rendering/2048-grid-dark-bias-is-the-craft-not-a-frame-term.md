@@ -91,7 +91,11 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
      translates it faithfully (80). Removing the specular makes the pair worse (19.20 -> 20.66); `s.w = 0` gives 16.68 and still
      leaves the sunlit road 25 short in red (`road_right` -25.1, -5.9, -4.8). The live probe ran (2026-12-07). The original's RAM holds the file's sun and `s.w` 0.30. Poking the sun specular to 0 changes
      nothing on the road. Poking `s.w` to 0 brightens the sunlit road about as much as it does in ours (+19/+15/+10 against
-     +16.5/+11.6/+7.5). So neither term is the error. Open: the remaining 41 red levels sit in `scale*lm + bias`, the sun term's
-     `sat(N.L)`/`lm.a` (the normal map) or `D`. Next: dump ours' program-40 terms at one `road_right` pixel and compare them
-     with the original's 165.6/120.7/100.0. Follow-up, not this lane: ours shades
+     +16.5/+11.6/+7.5). So neither term is the error. **2026-12-07 (`ec-road-terms`), pokes of the sun diffuse and of `novaScaleBiasPower.x` against the same edits in ours
+     (numbers in the material page, "Which term, measured"): the sun term (1.13 times ours, scalar), `scale*lm` and `bias` agree with the original, the fog
+     region colour is dark and neutral, `D^2` cannot supply it. What is left is a red-heavy light of about (1.0, 0.2, 0.07) that survives the sun at 0 and is
+     modulated by the road's picture, absent from ours.** Next (capture plus read, 30 min if the emulator boots; it stalled on three boots in a row at the end of the lane): the excess is not in
+     program 40's arithmetic (the lobe is ruled out too: `s.w = 0` raised the original more than ours), so find what draws the road pixels in the original
+     (`scripts/vita3k-rdc-passes.py`: the bound fragment program, a second draw), and test the composite (`screenTint`, bloom) against it; the non-program-40
+     pavement pixels carry a similar red bias, so a cause shared by the track's materials is likely. Follow-up, not this lane: ours shades
      program 40 with the vertex normal where #16 builds `N` from `road_a_n` (halves the lobe's peak).
