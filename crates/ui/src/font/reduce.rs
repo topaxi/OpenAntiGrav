@@ -97,6 +97,11 @@ impl Atlas {
             luma,
             solid,
             glyphs,
+            kerning: self
+                .kerning
+                .iter()
+                .map(|(pair, amount)| (*pair, amount / d as f32))
+                .collect(),
             texel_scale: self.texel_scale * d as f32,
             border_extend: self.border_extend.div_ceil(d),
             line_height: self.line_height,

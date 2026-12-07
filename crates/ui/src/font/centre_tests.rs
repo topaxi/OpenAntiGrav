@@ -18,6 +18,7 @@ fn atlas() -> Atlas {
         bearing: 0,
     };
     Atlas::from_font(&Font {
+        kerning: Vec::new(),
         line_height: 8,
         unknown: 0,
         width: 16,
@@ -69,6 +70,7 @@ fn a_scaled_measure_steps_each_glyph_up_before_it_ends_on_the_ink() {
 #[test]
 fn the_start_pen_is_one_bearing_left_of_the_ink() {
     let mut font = Font {
+        kerning: Vec::new(),
         line_height: 8,
         unknown: 0,
         width: 16,
