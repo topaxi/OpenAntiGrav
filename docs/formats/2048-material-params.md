@@ -758,3 +758,70 @@ additive terms are why the sunlit road and walls read dark (-17.8), but **both r
 colour is `liveLighting0specular`, whose writer (`FUN_8101d068`'s per-draw upload) is the 2048 violet-band lane's
 (the 2048 live-light specular thread). Wiring the normal map alone cannot move a -17.8 mean bias. Left as a
 finding with the program, the two uniform names and the law above.
+
+## Empire Climb's road, `fc16_phong_Alpha_normal_SpecPow` (2026-12-07, `ec-road`)
+
+The grid road of Empire Climb (`tower/track.rcsmodel` materials 996 and 997: `road_a_pavement_ds`/`road_a_ds` with
+`road_a_n`, lightmap `nova_mesh_combine_tracksurface_6-lmap`, `SpecPower` 50) is
+`shared/objectlibrary/materials/fc16_phong_Alpha_normal_SpecPow.rcsmaterial` (`patch-v104 data2.psarc`, its programs
+byte-identical to base `data.psarc`). Ours draws it as glow-table program 40 (`oag_mesh::mesh::rcs::psp2`).
+
+**The law, confidence 90** (`python3 scripts/vita-usse.py disasm <data2.psarc>:<that path> 16`, 35 primary and 3 secondary
+words; `sa0 novaScaleBiasPower`, `sa2 liveLighting0diffuse`, `sa4 liveLighting0specular`, `sa6 shadowLightSpecularDiffuse`,
+`sa8 liveLighting0direction`, `sa10 SpecPower`, `pa2` lightmap, `pa6` normal map, `pa10` `DiffuseMap`):
+
+```text
+secondary  sa6.xyz = 1 - s.w;  sa2 = diffuse * (1 - s.w)               literals sa16 = (1, 0, 2, 0), sa18 = (0.05, 0.05, 2, 2)
+1-8        N = normalize(T n.x + B n.y + Nv n.z),  n = 2 * NormalMap - 1
+9-14       E = normalize(0.05 * (eye - pos)),  R = 2 (N.E) N - E      (vertex program #15 writes eye - pos, lines 40-41)
+15-17      x = sat(N.L),  y = sat(R.L)
+18-23      light = scale * lm.rgb + bias + diffuse (1 - s.w) lm.a x + s.w y lm.rgb^2
+24-25      light * D^2
+26-31      + liveLighting0specular * D.a * lm.a * y^SpecPower
+32-34      fog
+```
+
+The permutations with `occlusionMap` and `shadowMap` (#14, #20) are the same with `lm.a` times the shadow test (the
+occlusion texel where the depth test fails) and `s.w y lm.rgb` unsquared. `SpecPower` is the instance's own entry (the
+record before #16 reads `SpecPower src 0x3 reg 0xa`, entry 3 of materials 996/997 is `~crc32("SpecPower") = 0x05fec07d` =
+50); the other uniforms are engine-supplied (`source 0xffff`) and come from the `.EnvSettings` sun through
+`Environment_UploadLightingParams_q`
+([lighting-schema.md](../ghidra/functions/vita-2048-eu-v104/lighting-schema.md), "Where the sun reaches a shader").
+
+**The original runs it, and Vita3K translates it faithfully** (confidence 80): the SHA-256 of programs #12 to #22 (#16 is
+`5a382cad...`) are file names in Vita3K's shader cache after base-circuit races (a `.dsm`/`.spv` is named by the
+container's SHA-256); Vita3K's `.dsm` of #16 matches the listing word for word, and its SPIR-V (`spirv-cross`) loads all
+14 uniform words, runs the secondary program, takes `log2` of `pa6.y` (`R.L`) and the exponent from `sa10.x`.
+
+**Ours against it.** Ours computes the same sum with two departures: `N` is the vertex normal, not the normal map
+(`road_a_n`: median tilt 4.2 degrees, p90 9.9; averaging `cos(2 tilt)^50` over it halves the lobe's peak, it does not
+remove it), and the `s.w` lobe multiplies `lm.rgb` where #16 squares it.
+
+**What the pair's error is** (`2048-vita/empire-climb`, ours re-rendered at `8e331fb98` with the pair's recorded flags;
+each row is one shader edit made for the measurement and reverted; region boxes `x0,y0,x1,y1` on the 960x544 frame:
+`road_right` 620,300,960,440, `road_bottom_r` 640,430,900,500, `road_left` 0,300,330,440; bias ours minus theirs, RGB):
+
+| Variant | Mean grey | `road_right` | `road_bottom_r` | `road_left` |
+| --- | ---: | --- | --- | --- |
+| as drawn | 19.20 | -41.6, -17.4, -12.3 | -37.5, -16.1, -10.7 | -13.4, -5.5, -3.6 |
+| no specular | 20.66 | -42.3, -18.1, -12.7 | -38.5, -16.8, -11.1 | -14.7, -6.5, -4.2 |
+| `s.w = 0` (no sun cut, no `s.w` lobe) | 16.68 | -25.1, -5.9, -4.8 | -14.1, +0.1, -0.6 | -10.5, -4.4, -3.8 |
+| both | 17.63 | -25.9, -6.5, -5.2 | -15.1, -0.7, -1.1 | -11.8, -5.4, -4.5 |
+| `lm.a = 1` in the sun term (probe) | 21.79 | -41.5, -17.4, -12.3 | -37.5, -16.1, -10.7 | +19.3, +19.4, +13.6 |
+
+So the specular pool is not what costs (removing it makes the pair worse), the lightmap's alpha is right (the left road is
+shadowed in both, the right sunlit in ours already), and ours' sunlit road is short of a red-heavy light everywhere: the
+original's `road_right` mean is 165.6/120.7/100.0, ours 124.1/103.2/87.7, ours with `s.w = 0` 140.6/114.8/95.2. Zeroing
+`s.w` is a probe, not a law: the binary reads 0.30 from the file. **Open, unexplained** (law and file inputs agree with
+ours, the emulator's translation is faithful): which runtime input differs.
+
+**Next, a live probe** (not run: two attempts failed on 2026-12-07, a Vita3K boot hang and then the profile's first-visit
+campaign panel, `SPTutorial`, which the walk does not dismiss): `vita-2048-pair.py --walk --event "2048 - Event 1" --node 190
+25 --read-pose` with `--ram-read sw=0x815195f4:f32 --ram-read spec=0x815d1390:hex12 --ram-read diff=0x815d13f0:hex12`, and
+`--ram-poke 0x815d1390=0:f32@26` (with `0x815d1394`, `0x815d1398`) then `--ram-poke 0x815195f4=0:f32@36`; comparing the burst's
+frames before and after each poke says which term lights the original's road. Dismiss the panel first (tap `(882, 480)` on the
+map) or use a profile past it.
+
+**Omega: checked, applies, not wired.** Omega ships the same file (`data00.psarc`,
+`Data/environments2048/shared/objectlibrary/materials/fc16_phong_Alpha_normal_SpecPow.rcsmaterial`) naming the same engine
+uniforms; ours gives it no program-40 slot on PS4 (`vita_phong_spec_pow_slots` returns none), and its GCN programs are not read.

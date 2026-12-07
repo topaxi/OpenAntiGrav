@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [2048, omega]
-updated: 2026-11-16
+updated: 2026-12-07
 summary: "2048 grid pairs: no frame term (fog, bloom, exposure, light) owns the dark bias; the bottom third is the craft box (pose, light; ring is the radar)"
 difficulty: medium (50)
 ---
@@ -64,3 +64,13 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
    - `grid_walk` on 2048 (`64d6bb911`) moved `2048-vita/empire-climb` `25.76 -> 23.01` (`2048-vita` summed `430.2 -> 409.0`).
    - `eboot.elf` `0x811c69ca` -> `0x81174cb0` gates `EngineFlare_SubmitVertexLight` to `player_ship->slot == ship->slot` (`player_only: true` on 2048): `2048-vita/mall` `22.98 -> 22.10`, `empire-climb` `23.01 -> 23.38` (removed 7 opponent engine lights on the grid).
    - Posed on `original.pose_read` (`--pose 295.8662,8.2813,1223.1191,1.42 --pose-hold --pose-hold-ticks`), `empire-climb` is `19.23` (`road_right` `-39.0, -16.7, -11.7` and a bright `pow(rdl, 50)` hotspot on `road_bottom` absent in `theirs.png`); A/B disabling `program 40` (`fc16_phong_Alpha_normal_SpecPow`) drops posed `empire-climb` to `16.04` (`road_right` bias `-1.9, +5.2, +2.5`, `road_left` `+2.5, +1.5, +0.1`). Open: `fc16.rcsmaterial` `#16` USSE and `eboot.elf` `0x8101892c` (`0x815195f4 = 0.30`) both match `program 40`'s `(1 - sw)` and `pow(rdl, 50)`, yet `theirs.png` (`2026-10-26`) shows neither the 30% sun cut nor the `road_bottom` specular pool; remaining posed `16.04` gaps are `sky_ul`/`sky_ur` (`-8.5..-6.7`), `mid_right` (`-18.3, -6.3, -4.2`), and `craft_box` (`23.44`, `dx = +4` px from `camera_tripod_shake: "on"`).
+   - **2026-12-07 (`ec-road`): the program-40 pool is not the road's error.** Law, inputs and the A/B table:
+     [2048-material-params.md](../../docs/formats/2048-material-params.md), "Empire Climb's road, `fc16_phong_Alpha_normal_SpecPow`";
+     the upload that feeds it: [lighting-schema.md](../../docs/ghidra/functions/vita-2048-eu-v104/lighting-schema.md), "Where the sun
+     reaches a shader". Program 40 is read (confidence 90), its inputs are the file's sun (85), the original runs it and Vita3K
+     translates it faithfully (80). Removing the specular makes the pair worse (19.20 -> 20.66); `s.w = 0` gives 16.68 and still
+     leaves the sunlit road 25 short in red (`road_right` -25.1, -5.9, -4.8). Open: which runtime input makes the original's
+     sunlit road brighter and redder with no pool. Next: the live probe recipe on that page (`--ram-read` the sun and `s.w`,
+     `--ram-poke` the specular to 0 from grab 26 and `s.w` from grab 36); two attempts failed on 2026-12-07 (a boot hang, then the
+     profile's first-visit campaign panel `SPTutorial`; dismiss it at `(882, 480)` first). Follow-up, not this lane: ours shades
+     program 40 with the vertex normal where #16 builds `N` from `road_a_n` (halves the lobe's peak).
