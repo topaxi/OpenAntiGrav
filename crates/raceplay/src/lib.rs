@@ -332,7 +332,6 @@ mod shadow;
 mod ship_debris;
 mod sim;
 mod sim_race;
-pub mod site;
 #[cfg(feature = "view")]
 mod slot_hud;
 mod spawn;
@@ -357,6 +356,7 @@ pub mod timeline;
 pub mod tournament;
 #[cfg(feature = "view")]
 pub mod track_panel;
+pub mod track_race;
 pub mod transit;
 #[cfg(feature = "view")]
 mod transit_camera;
