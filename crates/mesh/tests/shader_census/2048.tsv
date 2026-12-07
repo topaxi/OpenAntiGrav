@@ -107,7 +107,7 @@
 46eb125a3230116a	generic
 47b8ed1ea5c7339c	matcher:emissive_add
 4845662a2c941b3c	generic
-48968d03c3e73235	generic
+48968d03c3e73235	matcher:decal_lerp
 493fbcbde350c738	matcher:emissive_add
 4b3e0367e830183a	generic
 4b3e0367e830183a	matcher:alpha_emissive
@@ -261,7 +261,7 @@ a24580a7b0181485	generic
 a3b672f10c4ed1b7	generic
 a4d1c914fd09b6f7	generic
 a51515522f88c74d	generic
-a59dd0bb1a0bd3ce	generic
+a59dd0bb1a0bd3ce	matcher:decal_lerp
 a66b54c3ac34a45a	generic
 a999f4e2667d5560	matcher:glow_layer
 aafc4b301105caad	generic
@@ -349,7 +349,7 @@ d2acb66cdfeacaea	generic
 d3888e5f9b125348	generic
 d4033eace34364f9	generic
 d4bbb14e0a8d2c8b	generic
-d61d8d637ac68796	generic
+d61d8d637ac68796	matcher:decal_lerp
 d6853194b61c9ab4	generic
 d720f7caa22a1370	generic
 d7dfb8cf6c92cf21	generic
@@ -391,7 +391,7 @@ e71a49e7ae7a417c	generic
 e772b3fba8502eaa	generic
 e8ebc977a5a9e831	generic
 ea01c924d00b3930	generic
-ea2d14620cab9c52	generic
+ea2d14620cab9c52	matcher:decal_lerp
 ea398bd452029d73	generic
 ea3d5c39eee7312b	matcher:shield_lightning
 ebe8c40794719fca	generic
