@@ -87,6 +87,10 @@ pub const UVSET1_HASH: u32 = 0x49f7_6806;
 /// declaration also lists `Uv1` and `Uv2` entries, both at the offset of the second pair;
 /// nothing explains them.
 pub const UV1_UV2_HASH: u32 = 0x1aef_e524;
+/// `~crc32("uv1_uv2")`: the same four halves under the lowercase name the track-surface decal
+/// materials' vertex programs take (`fc17_Blend_TrackSurface_Decal_Lerp[_Alpha]`: `.xy` is the
+/// `DiffuseAlphaMap`'s pair, `.zw` the `DecalMap`'s).
+pub const LOWERCASE_UV1_UV2_HASH: u32 = 0xed1f_9a58;
 /// `~crc32("Uv3")`: a half pair, the Detonator mine's visualiser ring's bass and treble pair (the
 /// pair HD's `electricity` chunk carries at `+0x0e`). 2048's ring declares `Uv1` too, at the
 /// offset of `Uv1_Uv2`'s second pair, so the diffuse pick is not this.
@@ -199,7 +203,9 @@ impl VertexDecl {
     /// The packed pair attribute, four halves (see [`UV1_UV2_HASH`]).
     #[must_use]
     pub fn packed_uv_pair(&self) -> Option<&Attribute> {
-        self.attribute(UV1_UV2_HASH).filter(|a| a.components == 4)
+        self.attribute(UV1_UV2_HASH)
+            .or_else(|| self.attribute(LOWERCASE_UV1_UV2_HASH))
+            .filter(|a| a.components == 4)
     }
 
     /// The lightmap texture coordinate, on the same terms.
