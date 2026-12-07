@@ -437,6 +437,26 @@ already in `localStorage`. A worker still running when the page goes is
 terminated with it. Reloading during the boot's reads did not reproduce the
 panic either way (0.3 s and 0.6 s after the pick, Firefox).
 
+## Gamepads
+
+A pad reaches the game through the browser's Gamepad API by way of gilrs's web
+backend. Two things differ from a desktop:
+
+- gilrs holds no state for a button or an axis until it first moves, so a pad's
+  capabilities (face buttons, stick axes, d-pad), which a desktop reads to tell a
+  pad from a keyboard's joystick interface (`oag_input::prompt::is_gamepad`), all
+  read zero on a pad nobody has touched yet.
+- The Gamepad API lists game controllers only, so that check has nothing to
+  filter there.
+
+A pad that comes through the browser therefore counts as mapped from the start
+(`mapped` in `crates/input/src/pad.rs`, tested by
+`a_browser_pad_counts_before_it_is_touched`). Without that, a pad pressed for the
+first time was dropped, and the press with it.
+
+Checked in headless Chromium with a scripted Gamepad API pad (the press switches
+the controlling slot; 2026-12-07); not tried with a real pad in a browser.
+
 ## Packages
 
 A Vita `.vpk` and the PS4 base and patch `.pkg` open in the page. The player

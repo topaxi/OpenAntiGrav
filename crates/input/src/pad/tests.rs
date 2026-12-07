@@ -519,3 +519,23 @@ fn l1_is_both_the_airbrake_and_the_flip_where_the_race_has_no_flip() {
     assert!(state.held & Button::L.bit() != 0);
     assert_eq!(state.airbrake_left, 1.0);
 }
+
+#[test]
+fn a_browser_pad_counts_before_it_is_touched() {
+    use crate::prompt::{PadCaps, PadInfo, is_gamepad};
+    let info = PadInfo {
+        name: "Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)".to_string(),
+        vendor_id: None,
+        product_id: None,
+        uuid: None,
+    };
+    // What gilrs's web backend reports for a pad nothing has moved yet.
+    let untouched = |browser| PadCaps {
+        sdl_mapped: mapped(gilrs::MappingSource::None, browser),
+        face_buttons: 0,
+        stick_axes: 0,
+        dpad: false,
+    };
+    assert!(is_gamepad(&info, untouched(true)));
+    assert!(!is_gamepad(&info, untouched(false)));
+}

@@ -1,6 +1,7 @@
 //! A race on an [`oag_trackfile::Track`] with nothing read from any disc: the track is
 //! mapped into a [`SimSetup`] exactly as a track file is (`load::track_inputs`, the foreign
-//! path), and everything a disc would author for the ship is the caller's ([`ship`] is one).
+//! path), and everything a disc would author for the ship is the caller's ([`ship`] is one)
+//! (`docs/formats/track-file.md`, "A race with no disc, in code").
 
 use oag_core::math::Vec3;
 use oag_race::{Course, Mode};
