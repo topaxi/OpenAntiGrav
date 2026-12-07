@@ -110,6 +110,28 @@ pub fn setup(track: oag_trackfile::Track, handling: oag_physics::Handling, seed:
     }
 }
 
+/// The original opponent's tables for a race with no disc, read out of documents the caller
+/// authors in the shape a disc's `AIRaceStats_<class>.xml` and `AIControlStats.xml` take,
+/// through the same readers (`oag_tables::ai_race_stats`, `oag_tables::ai_control_stats`).
+/// `element` is the class element both carry (`VenomStats`). Pulse's laws. Put the result in
+/// [`SimSetup::original_tables`] and call [`crate::RaceSim::use_original_ai`] after the start
+/// (`docs/formats/track-file.md`, "A race with no disc, in code").
+pub fn original_tables(
+    race_stats: &str,
+    control_stats: &str,
+    element: &str,
+) -> Result<crate::OriginalTables, String> {
+    let race = oag_tables::ai_race_stats::parse_class_race(race_stats, element)
+        .map_err(|e| format!("race stats: {e}"))?;
+    let row = oag_tables::ai_control_stats::parse_element(control_stats, element)
+        .map_err(|e| format!("control stats: {e}"))?;
+    Ok(crate::OriginalTables {
+        throttle: crate::Throttle::Formation(race),
+        controller: oag_ai::original::Controller::from_disc(&row),
+        laws: oag_ai::original::Laws::PULSE,
+    })
+}
+
 /// Starts the race with at most `craft` craft, every one flown by the AI and slot 0 on the
 /// autopilot, as an attract demo has it (`Race::fly_as_demo`).
 #[must_use]
