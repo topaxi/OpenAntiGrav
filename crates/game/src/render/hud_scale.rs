@@ -36,6 +36,9 @@ pub(super) struct HudStretch {
     pub(super) half_unit_glyphs: bool,
     /// Whether the pens round up as Pure's HUD text does, see [`Renderer::set_ceiled_pens`].
     pub(super) ceiled_pens: bool,
+    /// The texels the line's top rises before a string's origin is cut to whole pixels, see
+    /// [`Renderer::set_whole_pixel_text`]; `None` lays text out on fractional pens.
+    pub(super) whole_pixel_text: Option<u8>,
 }
 
 impl Default for HudStretch {
@@ -49,6 +52,7 @@ impl Default for HudStretch {
             ink_aligned: false,
             half_unit_glyphs: false,
             ceiled_pens: false,
+            whole_pixel_text: None,
         }
     }
 }
@@ -150,6 +154,7 @@ impl Renderer {
         self.set_whole_pixel_advances(art.raster && !art.ceiled_pens);
         self.set_ink_aligned_text(art.ink_aligned_text);
         self.set_half_unit_glyph_quads(art.half_unit_glyph_quads);
+        self.set_whole_pixel_text(art.whole_pixel_text.map(|text| text.value.top_texels));
     }
 
     /// The `(rect, uv)` of the glyph quads the last draw built: grid units and atlas texels.
@@ -212,6 +217,13 @@ impl Renderer {
     /// Draws each glyph as its cell grown half a grid unit on every side, with the uv grown half a
     /// texel (`HudArt::half_unit_glyph_quads`), in place of the face's `borderExtendPixels` scaled
     /// with the text.
+    /// Lays text out as 2048's text builder does (`HudArt::whole_pixel_text`): the ink-aligned,
+    /// kerned origin cut to whole pixels, the line's top `top_texels` texels higher before its cut.
+    /// Ignored while snapped, bearing or whole-pixel pens are on.
+    pub fn set_whole_pixel_text(&mut self, top_texels: Option<u8>) {
+        self.hud.whole_pixel_text = top_texels;
+    }
+
     pub fn set_half_unit_glyph_quads(&mut self, on: bool) {
         self.hud.half_unit_glyphs = on;
     }

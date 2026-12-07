@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [2048]
-updated: 2026-11-18
+updated: 2026-12-07
 summary: "2048 HUD: layouts, class name, grant, pop-in, release collapse, Zone score centred, XP wired; zone 0 and Omega class table open"
 difficulty: easy (30)
 ---
@@ -58,7 +58,15 @@ PSP's grid, twice the size, right-hand column off screen.
   is and whether it persists; then flip it. The Rust side is ready: `Readout::sub_weapon` is
   filled for every title.
 
-- **`EnergyBar`'s own runtime colour is still unresolved.** `EnergyBg` (not
+- **2026-12-07 (`hud-2048`): the HUD text is at the original's pixels on 11 of 15 race pairs, the shield fill is white.** See
+  [2048-hud.md](../../docs/formats/2048-hud.md#the-text-builder-2026-12-07-hud-2048). **Open from it:** (1) four pairs
+  (`moa-therma`, `modesto-heights`, `sebenco-climb`, `talons-junction`) have every string one pixel lower in the original
+  than the other eleven; capture one of them twice, and read what writes `font[+0xd4]` or the text item's `+0x48`/`+0x4c`
+  (`hud-text-quads.md`); (2) the shield sprites sit 0.6 px low of ours on every pair (the other sprites at 0.0); (3) the two
+  Zone pairs need `--add-on-campaign HD` in their recorded flags (48.24 to 46.58, 63.61 to 62.57); (4) the dark pass behind
+  every string (a `-1, -1` copy in the item's shadow colour) is read and not drawn, the pairs show no trace of it.
+- ~~**`EnergyBar`'s own runtime colour is still unresolved.**~~ Drawn opaque white since 2026-12-07 (read off the Zone
+  pair; the write is still unlocated). The text that follows is the state before: `EnergyBg` (not
   `EnergyBar`) tints red at or under 20% shield or during the shared
   post-hit flash, wired 2026-09-25 in `oag_hud::dialect_2048::
   energy_bg_tint` off the full decompile of `Hud_UpdateEnergyBar`

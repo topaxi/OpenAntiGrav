@@ -212,6 +212,7 @@ fn a_small_prompt_is_measured_in_the_small_face_on_the_drawn_pen() {
     use oag_texture::fnt::{Font, Glyph};
     let atlas = |advance: u8, bearing: i8| {
         oag_ui::font::Atlas::from_font(&Font {
+            kerning: Vec::new(),
             line_height: 8,
             unknown: 0,
             width: 8,
