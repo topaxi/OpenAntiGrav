@@ -33,6 +33,7 @@ pub mod chase_rig;
 pub mod course;
 pub mod mode;
 pub mod recovery;
+pub mod roll;
 pub mod roster;
 pub mod score;
 pub mod sight;
