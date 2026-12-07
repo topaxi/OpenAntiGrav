@@ -846,6 +846,10 @@ pairs, the hull first) and reading the second caster list; until then the defaul
 **2048: checked, differs.** 2048 casts along `Ship shadow direction` into one map out to 60 units; Omega along the sun into
 three exponential cascades out to 254.9.
 
+**2048's craft maps are cast along `Ship shadow direction` since 2026-12-07** (`Assets::ship_axis`), the receiver law is read
+(`S` scales the sun diffuse and lobe only; in shadow `S` is the target's colour texel, unread) and the strength is not:
+[ship-shadows.md](../ghidra/functions/vita-2048-eu-v104/ship-shadows.md), "The road receiver". Omega's files author no such key.
+
 ## Pushing it further, and what it is actually blocked on
 
 The `mapped` tier - a two-layer cascaded shadow map, everything casts, everything
