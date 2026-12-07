@@ -2257,6 +2257,14 @@ one about twice as long. The 220 is measured on Pulse physics only; the other
 titles run the same gate (`weapon-lineage.md`). Alone, without absorb: 484
 Turbos, 29 followed by a wall, destroyed 112, and all 48 lone cells unchanged.
 
+**No takeoff in the boosted stretch** (ours, added after the table above). The gate
+also refuses while a takeoff run-up (`Line::takeoff_within`) lies inside the stretch the
+peak covers in the boost's time, and the Turbo is held until the craft is past it. A
+jump is cleared at the speed its run-up gives; on the website's no-disc circuit, with
+`track_race::ship()`'s `turbo` at Pulse's `200`, an opponent fired its Turbo about 80
+ticks before the jump's lip at 154 units a second, took off at 338 and flew far past the
+landing. Test: `boost_tests::a_takeoff_inside_the_boosted_stretch_refuses_it`.
+
 ### Still open, with the next address
 
 - **Why our field closes into formation slower** than the original's, above:

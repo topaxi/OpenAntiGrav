@@ -502,8 +502,17 @@ impl Driver {
     ///   verified. Alone, the plan passed three Turbos on `03`, `04` and
     ///   `16_Track` that met a wall 25 to 40 ticks later; alone, the corner
     ///   model passed five of eight that did the same elsewhere.
+    ///
+    /// And a third: **no takeoff** ([`Line::takeoff_within`]) in that stretch. A jump is
+    /// cleared at the speed its run-up gives; a boost carried onto the lip flies the craft
+    /// past the landing (`docs/gameplay/ai.md`, "The Turbo gate reads the plan"). The Turbo
+    /// is held until the craft is past the takeoff.
     #[must_use]
     pub fn affords_boost(&self, ctx: &Context<'_>, peak: f32, ticks: f32) -> bool {
+        let stretch = peak * ticks * planned::PLAN_DT;
+        if ctx.line.takeoff_within(self.index as usize, stretch) {
+            return false;
+        }
         let plan_allows = ctx
             .plan
             .filter(|plan| plan.len() == ctx.line.len())
@@ -511,7 +520,7 @@ impl Driver {
                 let lowest = plan.target_ahead(self.index as usize, peak, ticks, planned::PLAN_DT);
                 lowest * plan.share_for(ctx.yaw_ceiling) >= peak
             });
-        plan_allows && self.allows_speed(ctx, peak, peak * ticks * planned::PLAN_DT)
+        plan_allows && self.allows_speed(ctx, peak, stretch)
     }
 
     /// The steering command, as a turn-rate error.
