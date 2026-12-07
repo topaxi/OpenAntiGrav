@@ -702,7 +702,6 @@ pub fn capture(
     } = options.open_gpu()?;
     // Asked here because this path builds its own adapter; see `upscale::Temporal`.
     let temporal_supported = oag_post::fsr3::supported(&adapter);
-
     // **`Rgba8Unorm` on both paths now**, because every shader in this pipeline
     // writes gamma-space values and nothing may encode them again - see
     // [ADR-0020](../../../docs/architecture/adr/0020-gamma-authoritative-colour-space.md).

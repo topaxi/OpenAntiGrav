@@ -3,6 +3,7 @@
 
 use super::bar_models::bar_model_draws;
 use super::draw::*;
+use super::text_rules::TextRules;
 use super::*;
 
 const PURE_GAUGE: &str = r#"

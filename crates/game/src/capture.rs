@@ -27,12 +27,10 @@ mod pure_chain_page;
 mod seat_assign_page;
 mod video;
 mod window_layout_page;
-use campaign_page::{CampaignPageArgs, campaign_kind, campaign_page};
+use campaign_page::{campaign_kind, campaign_page};
 use endrace_page::endrace_kind;
 pub use loading::{LoadingOptions, draw_wave, loading};
-use menu_page::{
-    MenuPageArgs, PickerPageArgs, is_split_ship, menu_page, picker_kind, picker_page, picker_stills,
-};
+use menu_page::{is_split_ship, menu_page, picker_kind, picker_page, picker_stills};
 use offscreen::{offscreen, touch_preview};
 pub use offscreen::{read_back, write_png, write_png_with};
 use preview_pass::{PreviewRequest, SceneCraft, draw_preview, open_for_previews};
@@ -795,78 +793,39 @@ pub fn run(
                     menu_font.as_ref().unwrap_or(&font),
                     crate::boot::fonts::pens_of(menu_skin),
                 );
-                let (mut list, request) = picker_page(PickerPageArgs {
-                    kind,
-                    circuit_names: &circuit_names,
-                    layout,
-                    settings: &settings,
-                    title,
-                    tracks: &tracks,
-                    teams: &teams,
-                    model_gate: &model_gate,
-                    strings: &strings,
-                    backdrop: frame,
-                    skin: &skin,
-                    frame: &menu_frame,
-                    sprites: &sprites,
-                    measure: &measure,
-                    distance,
-                    seconds: options.menu_picker_seconds,
-                    step_seconds: options.menu_picker_step_seconds,
-                    entry_seconds: options.menu_entry_seconds,
-                    text_seconds: options.menu_title_seconds,
-                    ring_seconds: options.menu_ring_seconds,
-                    over: false,
-                });
+                let picker = |layout: &oag_ui_screens::picker::Layout,
+                              backdrop: Option<oag_ui::menu::Picture>,
+                              over: bool| {
+                    picker_page(menu_page::PickerPageArgs {
+                        kind,
+                        circuit_names: &circuit_names,
+                        layout,
+                        settings: &settings,
+                        title,
+                        tracks: &tracks,
+                        teams: &teams,
+                        model_gate: &model_gate,
+                        strings: &strings,
+                        backdrop,
+                        skin: &skin,
+                        frame: &menu_frame,
+                        sprites: &sprites,
+                        measure: &measure,
+                        distance,
+                        seconds: options.menu_picker_seconds,
+                        step_seconds: options.menu_picker_step_seconds,
+                        entry_seconds: options.menu_entry_seconds,
+                        text_seconds: options.menu_title_seconds,
+                        ring_seconds: options.menu_ring_seconds,
+                        over,
+                    })
+                };
+                let (mut list, request) = picker(layout, frame, false);
                 // The shared two-person page, the first half's craft the one 3D pass this
                 // still carries.
                 if let Some(halves) = split {
-                    let (first_list, _) = picker_page(PickerPageArgs {
-                        kind,
-                        circuit_names: &circuit_names,
-                        layout: &halves[0],
-                        settings: &settings,
-                        title,
-                        tracks: &tracks,
-                        teams: &teams,
-                        model_gate: &model_gate,
-                        strings: &strings,
-                        backdrop: None,
-                        skin: &skin,
-                        frame: &menu_frame,
-                        sprites: &sprites,
-                        measure: &measure,
-                        distance,
-                        seconds: options.menu_picker_seconds,
-                        step_seconds: options.menu_picker_step_seconds,
-                        entry_seconds: options.menu_entry_seconds,
-                        text_seconds: options.menu_title_seconds,
-                        ring_seconds: options.menu_ring_seconds,
-                        over: true,
-                    });
-                    let (mut second_list, _) = picker_page(PickerPageArgs {
-                        kind,
-                        circuit_names: &circuit_names,
-                        layout: &halves[1],
-                        settings: &settings,
-                        title,
-                        tracks: &tracks,
-                        teams: &teams,
-                        model_gate: &model_gate,
-                        strings: &strings,
-                        backdrop: None,
-                        skin: &skin,
-                        frame: &menu_frame,
-                        sprites: &sprites,
-                        measure: &measure,
-                        distance,
-                        seconds: options.menu_picker_seconds,
-                        step_seconds: options.menu_picker_step_seconds,
-                        entry_seconds: options.menu_entry_seconds,
-                        text_seconds: options.menu_title_seconds,
-                        ring_seconds: options.menu_ring_seconds,
-                        over: false,
-                    });
+                    let (first_list, _) = picker(&halves[0], None, true);
+                    let (mut second_list, _) = picker(&halves[1], None, false);
                     // The second half is the base (it brings the screen's own backdrop and
                     // bar), the first goes over it so that its title is the one on the bar.
                     second_list.extend(first_list);
@@ -999,7 +958,7 @@ pub fn run(
                 let (list, shot, clip) = campaign_page(
                     kind,
                     &mut archives,
-                    CampaignPageArgs {
+                    campaign_page::CampaignPageArgs {
                         strings: &strings,
                         circuit_names: &circuit_names,
                         entries_path: entries_path.as_deref(),
@@ -1168,7 +1127,7 @@ pub fn run(
                     &records,
                     crate::records::TICKER_CAPTURE_SEED,
                 );
-                let (list, clip) = menu_page(MenuPageArgs {
+                let (list, clip) = menu_page(menu_page::MenuPageArgs {
                     settings: &options.settings,
                     anisotropy: options.anisotropy,
                     title,

@@ -10,6 +10,7 @@
 
 use super::draw::*;
 use super::tests::{SAMPLE, context, strings};
+use super::text_rules::TextRules;
 use super::*;
 
 /// Every reading of this format taken off the running original.

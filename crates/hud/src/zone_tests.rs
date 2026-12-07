@@ -8,6 +8,7 @@
 //! HD's real layout and the reference frame.
 
 use super::draw::*;
+use super::text_rules::TextRules;
 use super::*;
 
 /// A `RotationTheta` is read off the widget and reaches the draw as a rotated
