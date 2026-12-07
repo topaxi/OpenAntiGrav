@@ -34,8 +34,8 @@ pub const FULL_TURN: f32 = 6.28;
 /// right stick, a left roll (left wing down) for a left-first gesture, whose phase
 /// ramps negative.
 ///
-/// **Measured, confidence 92, and read the other way round until 2026-10-21.** The
-/// 2026-09-08 capture pinned `entity+0x880` at `0.0`, `+/-0.2`, `+/-0.35` and read the
+/// **Measured, confidence 92** (the module page above). A capture pinned
+/// `entity+0x880` at `0.0`, `+/-0.2`, `+/-0.35` and read the
 /// drawn matrix back: `row0 = scale*cos(angle)*body_row0 + scale*sin(angle)*body_row1`,
 /// scale `0.75`. Row 0 of the original's basis is the hull's **left**, not its right
 /// (`oag_trace::replay::Basis::LeftUpForward`, measured; `right x up = forward` in the
