@@ -93,6 +93,27 @@ hull is then **darker than the original by 21 / 15 / 11**: the original lights i
 and sun give, which is the unread cube and sky term, not the occlusion. Empire Climb's own sunset sky (warm, high
 `Sky brightness`) is the likely reason the sign differs between the two circuits.
 
+### The engine-parameter slots and the live read that did not run (2026-12-07, `ec-craft`)
+
+Ghidra, `/2048/eboot-vita-2048-eu-v104.elf`, decompiled:
+
+- `EngineParams_RegisterSlot` (`0x812f3f8c`, confidence 80): `(table, slot, name, type, count, elements)` writes the 0x18-byte entry
+  `table->entries[slot]`: `~hash(name)` at +0, the name pointer at +8, the value pointer at +0xc (0), the element count at +0x10,
+  the size in words at +0x12 and the type at +0x14. `Render_RegisterEngineParams` (`0x8101d068`) calls it once per slot.
+- `EngineParams_SetSlot` (`0x812ee0c0`, confidence 80): `(params, slot, src)` copies `size * 4` bytes into the frame arena and stores
+  the pointer at `entries[slot] + 0xc` (bumping the byte at +6). It is the only setter; `Environment_UploadLightingParams`
+  (`0x81018792`) calls it 29 times and never with slot `0x24`.
+- Slot names (read off the registrar's string order, `0x81508ea0` onward): `0x1f novaScaleBiasPower`, `0x20 quakeOffset`,
+  `0x21 quakePointA`, `0x22 quakePointB`, `0x23 quakeTrackUpNormal`, **`0x24 ibl`**, `0x25 paraboloidReflectionTex`, then an
+  `iblS...` name (read as `iblScalePower`, slot `0x26`, set to `(1, 1, 1)` with the `DAT_815cbd00` pair by the upload).
+  No `mov`/`movs` of `#0x24` sits in front of a call of `0x812ee0c0` anywhere in the image, so the `ibl` writer passes the slot
+  another way (a computed index or a table walk). Not found.
+- The live read: `scripts/vita-2048-param-probe.py` (walks to the Empire Climb grid, scans guest memory for the `ibl` name
+  pointer, reads the entry's value pointer and the 6 halves/floats behind it). The walk part ran; **every one of about fourteen
+  boots on this machine froze on the title or on the Game Mode grid** (frames identical, taps ignored; load average 5 to 60), the
+  documented guest hang (`docs/reverse-engineering/vita3k-capture.md`), at a rate far above that page's one in two. So the six
+  colours and `probeOffsetAndDiffuse` are **not read**, and nothing of the cube is wired.
+
 ## The engine light on the grid
 
 With the colour wired, the rear plate is still red in ours (`+13 / +29 / +27`: theirs greener and bluer) and is dark grey
