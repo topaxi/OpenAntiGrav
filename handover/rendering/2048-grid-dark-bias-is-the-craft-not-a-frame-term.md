@@ -83,7 +83,8 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
      +16.5/+11.6/+7.5). So neither term is the error. **2026-12-07 (`ec-road-terms`), pokes of the sun diffuse and of `novaScaleBiasPower.x` against the same edits in ours
      (numbers in the material page, "Which term, measured"): the sun term (1.13 times ours, scalar), `scale*lm` and `bias` agree with the original, the fog
      region colour is dark and neutral, `D^2` cannot supply it. What is left is a red-heavy light of about (1.0, 0.2, 0.07) that survives the sun at 0 and is
-     modulated by the road's picture, absent from ours.** Next (capture, 15 min if the emulator boots, it stalled on three boots in a row at the end of the lane): poke
-     the diffuse and `s.w` to 0 together, then the specular, to split the lobe from the specular; and look for a second road layer or a craft or opponent
-     engine light. Follow-up, not this lane: ours shades
+     modulated by the road's picture, absent from ours.** Next (capture plus read, 30 min if the emulator boots; it stalled on three boots in a row at the end of the lane): the excess is not in
+     program 40's arithmetic (the lobe is ruled out too: `s.w = 0` raised the original more than ours), so find what draws the road pixels in the original
+     (`scripts/vita3k-rdc-passes.py`: the bound fragment program, a second draw), and test the composite (`screenTint`, bloom) against it; the non-program-40
+     pavement pixels carry a similar red bias, so a cause shared by the track's materials is likely. Follow-up, not this lane: ours shades
      program 40 with the vertex normal where #16 builds `N` from `road_a_n` (halves the lobe's peak).
