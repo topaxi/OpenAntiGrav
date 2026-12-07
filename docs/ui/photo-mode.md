@@ -149,9 +149,13 @@ to be faithful.
 
 ## What ours does
 
-**HD's exposure follows the still scene at once** (chosen, not measured): while the mode is open
-each drawn frame takes its own mean luminance as the adapted one instead of easing to it, so a
-shot does not depend on the frames drawn before it and a flown free lens re-exposes instantly.
+**HD's and 2048's exposure follow the still scene at once** (chosen, not measured): while the mode
+is open each drawn frame takes its own mean luminance as the adapted one instead of easing to it,
+so a shot does not depend on the frames drawn before it and a flown free lens re-exposes instantly.
+2048's `wo_composite` chain eases its exposure the same way (`oag_post::wo_composite::Chain::settle_again`);
+left to ease, the first speed blur shot of a visit came out about 2 % brighter than the one after it
+over the whole frame, which the ring's own settle cannot remove. **Omega's tone map adapts too**
+(`oag_post::omega_tonemap`) and is not settled here: checked, applies, not wired.
 Evidence and counts: [shot-png](../formats/shot-png.md#reading-it-back).
 
 One photo mode for every title, on by default (Pure included, which has none in the original).

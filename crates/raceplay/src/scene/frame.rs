@@ -244,6 +244,9 @@ impl Scene {
             // 2048's gate, blurs and composite over the linear scene, at the
             // exposure it steps once a frame. See `Self::wo`.
             if whole {
+                if race.picture_is_still() {
+                    wo.settle_again();
+                }
                 wo.run(
                     queue,
                     encoder,
