@@ -125,8 +125,8 @@
 use oag_core::math::{Mat4, Vec3, camera};
 use oag_mesh::mesh::Model;
 use oag_mesh::mesh_render::{
-    Anisotropy, Built, DEPTH_FORMAT, Depth, GlowMask, NodeAnims, ShadowReceiver, TRANSPARENT_BLEND,
-    TexAnims, UNIFORMS_SIZE, Velocity, build, draw_cutout_then_transparent, write_uniforms_raw,
+    Anisotropy, BuildOptions, Built, DEPTH_FORMAT, NodeAnims, ShadowReceiver, TexAnims,
+    UNIFORMS_SIZE, build, draw_cutout_then_transparent, write_uniforms_raw,
 };
 
 use oag_display::space::SCREEN;
@@ -190,16 +190,13 @@ impl Countdown {
             device,
             queue,
             &model,
-            format,
-            Anisotropy::default(),
-            1,
-            Depth::Scene,
-            TRANSPARENT_BLEND,
-            GlowMask::Protected,
-            Velocity::None,
-            &oag_mesh::mesh_render::zone::StageArt::NONE,
-            oag_mesh::mesh_render::ShadowMaps::NONE,
-            ShadowReceiver::Never,
+            BuildOptions {
+                anisotropy: Anisotropy::default(),
+                zone: &oag_mesh::mesh_render::zone::StageArt::NONE,
+                shadow_maps: oag_mesh::mesh_render::ShadowMaps::NONE,
+                receives_shadow: ShadowReceiver::Never,
+                ..BuildOptions::new(format)
+            },
         )?;
 
         let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {

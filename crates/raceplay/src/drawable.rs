@@ -292,32 +292,34 @@ impl Drawable {
             emissive_buffer,
             uniform_layout,
             anim_layout,
-        } = mesh_render::build_with(
+        } = mesh_render::build(
             device,
             queue,
             &model,
-            format,
-            store,
-            anisotropy,
-            sample_count,
-            depth,
-            blend,
-            glow,
-            // Everything a race draws writes the velocity buffer (or, for
-            // its blended pipelines, carries the masked second target) -
-            // the buffer is always on in the game path, whatever the
-            // motion blur setting says. `Attached` models write their own
-            // blended motion too. See `mesh_render::Velocity` and
-            // `race::Scene::velocity`.
-            velocity,
-            zone,
-            shadow_maps,
-            receives_shadow,
-            texcoords,
-            prepass,
-            cull_back,
-            true,
-            bindless && mesh_render::bindless::wanted(device),
+            mesh_render::BuildOptions {
+                store,
+                anisotropy,
+                sample_count,
+                depth,
+                blend,
+                glow,
+                // Everything a race draws writes the velocity buffer (or, for
+                // its blended pipelines, carries the masked second target) -
+                // the buffer is always on in the game path, whatever the
+                // motion blur setting says. `Attached` models write their own
+                // blended motion too. See `mesh_render::Velocity` and
+                // `race::Scene::velocity`.
+                velocity,
+                zone,
+                shadow_maps,
+                receives_shadow,
+                texcoords,
+                prepass,
+                cull_back,
+                defer_uploads: true,
+                bindless: bindless && mesh_render::bindless::wanted(device),
+                ..mesh_render::BuildOptions::new(format)
+            },
         )?;
         let reversed_indices = prepass.is_some().then(|| {
             let reversed: Vec<u32> = model

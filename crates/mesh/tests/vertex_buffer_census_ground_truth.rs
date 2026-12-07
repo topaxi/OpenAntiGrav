@@ -281,7 +281,7 @@ fn the_pure_circuits_found_by_name_are_one_buffer() {
     assert!(rows.iter().all(|r| r.chunks == 1));
 }
 
-/// **The panic itself.** Rockway Stadium and Unity Square built through `build_with` on a
+/// **The panic itself.** Rockway Stadium and Unity Square built through `build` on a
 /// device holding wgpu's default 256 MiB buffer ceiling, which is what the race load does.
 /// Before the vertex buffers were cut, `create_buffer` panicked here with "Buffer size
 /// 308016200 is greater than the maximum buffer size (268435456)" and "310295700".
@@ -337,26 +337,16 @@ fn omega_arena_and_square_build_on_a_device_with_a_256_mib_buffer_ceiling() {
                     > DEFAULT_MAX_BUFFER as usize,
                 "{path} fits one buffer"
             );
-            let built = mesh_render::build_with(
+            let built = mesh_render::build(
                 &device,
                 &queue,
                 &model,
-                wgpu::TextureFormat::Rgba8Unorm,
-                oag_gpu::formats::SceneStore::Computed,
-                Anisotropy::Off,
-                1,
-                mesh_render::Depth::Scene,
-                mesh_render::TRANSPARENT_BLEND,
-                mesh_render::GlowMask::Protected,
-                mesh_render::Velocity::Write,
-                &mesh_render::zone::StageArt::NONE,
-                mesh_render::ShadowMaps::NONE,
-                mesh_render::ShadowReceiver::Never,
-                mesh_render::Texcoords::Interleaved,
-                false,
-                false,
-                false,
-                false,
+                mesh_render::BuildOptions {
+                    anisotropy: Anisotropy::Off,
+                    velocity: mesh_render::Velocity::Write,
+                    receives_shadow: mesh_render::ShadowReceiver::Never,
+                    ..mesh_render::BuildOptions::new(wgpu::TextureFormat::Rgba8Unorm)
+                },
             )
             .unwrap_or_else(|e| panic!("{path}: {e:#}"));
             assert_eq!(built.geometry.buffer_count(), 2, "{path}");

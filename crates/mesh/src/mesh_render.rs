@@ -9,6 +9,7 @@ use anyhow::Result;
 use crate::mesh::Model;
 
 mod blend;
+mod build_options;
 mod foliage;
 mod glow_mask;
 mod hull_lights;
@@ -21,6 +22,7 @@ mod uniforms;
 
 pub mod texlod;
 pub use blend::{ADDITIVE_BLEND, PlainBlend, TRANSPARENT_BLEND, TransparentPipelines};
+pub use build_options::BuildOptions;
 pub use foliage::{Foliage, Recipe as FoliageRecipe};
 pub use glow_mask::GlowMask;
 pub use hull_lights::{
@@ -261,42 +263,17 @@ pub struct Built {
 /// placeholder bound to an empty buffer; a real uniform buffer and bind group
 /// must be created against `pipeline.get_bind_group_layout(0)` by the caller.
 ///
-/// `sample_count` must match the render pass's colour and depth attachments -
-/// 1 outside a race, or `[graphics] anti_aliasing`'s MSAA count inside one.
-/// See `race::Scene::new`.
-///
-/// `blend` is the state [`Built::blend_pipeline`] draws
-/// [`Model::transparent_draws`] with. Almost every caller wants
-/// [`TRANSPARENT_BLEND`]; the one exception is the boost plume, which reuses
-/// this same opaque/cutout/blend machinery but needs `crate::exhaust::BLEND`
-/// instead, because its `_ADD` texture is additive rather than a lerp - see
-/// `race::Scene`'s `boost` field.
-// One knob per pipeline decision, and they are genuinely independent: format,
-// filtering, sample count, depth role, blend and glow mask do not group into a
-// meaningful struct without inventing a name for the grouping. The same call
-// `Drawable::new` already makes.
-#[allow(clippy::too_many_arguments)]
+/// What differs between callers is [`BuildOptions`]; [`BuildOptions::new`] holds the
+/// common case.
 pub fn build(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     model: &Model,
-    format: wgpu::TextureFormat,
-    anisotropy: Anisotropy,
-    sample_count: u32,
-    depth: Depth,
-    blend: wgpu::BlendState,
-    glow: GlowMask,
-    velocity: Velocity,
-    zone: &zone::StageArt,
-    shadow_maps: ShadowMaps<'_>,
-    receives_shadow: ShadowReceiver,
+    options: BuildOptions<'_>,
 ) -> Result<Built> {
-    build_with(
-        device,
-        queue,
-        model,
+    let BuildOptions {
         format,
-        oag_gpu::formats::SceneStore::Computed,
+        store,
         anisotropy,
         sample_count,
         depth,
@@ -306,58 +283,12 @@ pub fn build(
         zone,
         shadow_maps,
         receives_shadow,
-        Texcoords::Interleaved,
-        false,
-        false,
-        false,
-        false,
-    )
-}
-
-/// [`build`], with the coordinates' source chosen - see [`Texcoords`].
-#[allow(clippy::too_many_arguments)]
-pub fn build_with(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    model: &Model,
-    format: wgpu::TextureFormat,
-    // What a scene-format target stores - see `oag_gpu::formats::SceneStore`.
-    store: oag_gpu::formats::SceneStore,
-    anisotropy: Anisotropy,
-    sample_count: u32,
-    depth: Depth,
-    blend: wgpu::BlendState,
-    glow: GlowMask,
-    velocity: Velocity,
-    // The Zone stage's two textures, or [`zone::StageArt::NONE`] outside an
-    // HD Zone race - see that type for why there are two.
-    zone: &zone::StageArt,
-    // The frame's shadow maps, or [`ShadowMaps::NONE`] for the placeholders -
-    // see `shadow_map::resources`. A `Built` binds whichever it was given for
-    // its whole life, so a caller that gains a map mid-race rebuilds rather
-    // than rebinding, the same way a Zone stage texture does.
-    shadow_maps: ShadowMaps<'_>,
-    // Which maps this model's surfaces may read - see `ShadowReceiver`, which
-    // carries why there are three states. A pipeline constant rather than a
-    // uniform field keeps it a property of the model, like `flame_*` and
-    // `colour_is_light` beside it.
-    receives_shadow: ShadowReceiver,
-    texcoords: Texcoords,
-    // Whether to build [`Built::prepass`] - see [`Prepass`].
-    prepass: bool,
-    // Whether the opaque and cutout pipelines cull back faces, which no model
-    // asks for but Wipeout HD's behind-the-glass target (`oag_raceplay`'s
-    // `scene::behind_glass`), whose every chunk draw the original culls.
-    cull_back: bool,
-    // Whether this caller hands the geometry to [`deferred::defer_geometry`]
-    // and takes parked texture writes, while a deferral scope is open. Every
-    // caller but `race::Drawable` keeps immediate writes.
-    defer_uploads: bool,
-    // Whether to bind group 1 as arrays, one group for the whole model, where the
-    // device has the features - see [`bindless`]. [`Built::bindless`] says whether
-    // it did; every caller draws [`Built::texture_binds`] otherwise.
-    bindless: bool,
-) -> Result<Built> {
+        texcoords,
+        prepass,
+        cull_back,
+        defer_uploads,
+        bindless,
+    } = options;
     let bindless = bindless && bindless::supported(device) && bindless::fits(model);
     // The blended pipeline never writes depth whichever role this is; the rest
     // is what [`Depth`] chooses between.
