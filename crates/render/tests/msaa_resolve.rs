@@ -184,19 +184,12 @@ fn render_and_resolve(
         device,
         queue,
         model,
-        FORMAT,
-        Anisotropy::Off,
-        sample_count,
-        mesh_render::Depth::Scene,
-        mesh_render::TRANSPARENT_BLEND,
-        mesh_render::GlowMask::Protected,
-        mesh_render::Velocity::None,
-        // No Zone stage: this test draws a model, not a race.
-        &mesh_render::zone::StageArt::NONE,
-        // No shadow map, no depth map and no receiver: this test draws one
-        // model against nothing.
-        mesh_render::ShadowMaps::NONE,
-        mesh_render::ShadowReceiver::Never,
+        mesh_render::BuildOptions {
+            anisotropy: Anisotropy::Off,
+            sample_count,
+            receives_shadow: mesh_render::ShadowReceiver::Never,
+            ..mesh_render::BuildOptions::new(FORMAT)
+        },
     )
     .expect("building the mesh pipeline");
 

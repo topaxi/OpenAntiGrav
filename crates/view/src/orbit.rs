@@ -489,21 +489,11 @@ impl Scene {
             device,
             queue,
             &model,
-            target_format,
-            anisotropy,
-            1,
-            mesh_render::Depth::Scene,
-            mesh_render::TRANSPARENT_BLEND,
-            // The asset viewer runs no bloom, so the mask is moot here, and
-            // it draws into one target, so there is no velocity buffer.
-            mesh_render::GlowMask::Protected,
-            mesh_render::Velocity::None,
-            // The asset viewer draws a model, not a race, so no Zone stage.
-            &mesh_render::zone::StageArt::NONE,
-            // And no shadow map, and nothing receiving one: a viewer shows a
-            // model against nothing, which is what makes it a reference.
-            mesh_render::ShadowMaps::NONE,
-            mesh_render::ShadowReceiver::Never,
+            mesh_render::BuildOptions {
+                anisotropy,
+                receives_shadow: mesh_render::ShadowReceiver::Never,
+                ..mesh_render::BuildOptions::new(target_format)
+            },
         )?;
         let _ = placeholder_bind_group;
 

@@ -213,20 +213,14 @@ fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model) -> [u8; 4] {
         device,
         queue,
         model,
-        FORMAT,
-        Anisotropy::Off,
-        1,
-        mesh_render::Depth::Scene,
-        mesh_render::TRANSPARENT_BLEND,
-        // `Written`, so a kept fragment's alpha of 1.0 reaches the frame and
-        // "drawn" and "discarded" differ in every channel rather than in three.
-        mesh_render::GlowMask::Written,
-        mesh_render::Velocity::None,
-        &mesh_render::zone::StageArt::NONE,
-        // No shadow map, no depth map and no receiver: this test draws one
-        // model against nothing.
-        mesh_render::ShadowMaps::NONE,
-        mesh_render::ShadowReceiver::Never,
+        mesh_render::BuildOptions {
+            anisotropy: Anisotropy::Off,
+            // `Written`, so a kept fragment's alpha of 1.0 reaches the frame and
+            // "drawn" and "discarded" differ in every channel rather than in three.
+            glow: mesh_render::GlowMask::Written,
+            receives_shadow: mesh_render::ShadowReceiver::Never,
+            ..mesh_render::BuildOptions::new(FORMAT)
+        },
     )
     .expect("building the mesh pipeline");
     queue.write_buffer(&built.fog_buffer, 0, bytemuck::bytes_of(&Scene::off()));
