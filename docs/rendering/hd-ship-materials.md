@@ -522,8 +522,8 @@ score for why ours is black. Left open.
 
 - 2048: checked, differs. It ships both an authored `skyParaboloid.gxt` per circuit (14 of them, 699,072
   bytes each, `2048-sky.md`, `rcsmaterial.md`) **and** 28 `.probes`, in a different (little-endian, 1,112-byte
-  record) layout than HD's: [hd-probes.md](../formats/hd-probes.md), "Cross-title". Whether 2048's hull materials sample
-  either is unread.
+  record) layout than HD's: [hd-probes.md](../formats/hd-probes.md), "Cross-title". Ours binds the probes to 2048's hulls
+  through their own reader (`oag_vex::psp2_probes`).
 - Omega: checked, applies, not wired. It carries HD's engine, its fragment programs are a different, unread
   container, and the PS4 has no emulator here, so whether its hull draws an IBL variant is not checkable; its two
   2048-lineage circuits ship `.shprobes` instead.
@@ -908,8 +908,8 @@ of `hd-hull-normals` is WCB-off too. `emu-env.sh` copies the stock `~/.config/rp
 set it before any brightness capture.
 
 **Cross-title.** Omega: checked, differs (it ships no `.probes`, and its hulls build through the PS4 path, so the decode
-has nothing to touch). 2048: checked, differs (a different `.probes` layout the reader names and refuses, so no hull reads
-a probe array). Pulse and Pure: no probes, nothing to check.
+has nothing to touch). 2048: checked, differs (a different `.probes` layout this reader names and refuses; 2048's own reader binds it to
+its hulls, `hd_env_probes_ground_truth`). Pulse and Pure: no probes, nothing to check.
 
 ## The hull's sun gate (2026-10-20, `hd-hull-pearl`): the occlusion map is sRGB-encoded
 
