@@ -172,10 +172,17 @@
 0x810134ce	function	Profile_AwardXP	80	xp-award.md
 0x8101340a	function	Profile_BankRaceXP	78	xp-award.md
 0x810133da	function	Profile_GetXPRank	84	xp-award.md
-0x8101b70c	function	ShipShadow_BuildLightMap	65	ship-shadows.md
-0x8102d9e8	function	ShipShadow_DrawCasters	60	ship-shadows.md
+0x8101b70c	function	ShipShadow_BuildLightMap	75	ship-shadows.md
+0x8102d9e8	function	ShipShadow_DrawCasters	75	ship-shadows.md
 0x8102d92a	function	ShipEnvShadow_DrawAll	62	ship-shadows.md
 0x8102d748	function	ShipEnvShadow_RenderForShip	62	ship-shadows.md
+# 2026-12-07 ec-shadow-depth: the ship-shadow caster pass
+0x813bfe54	function	Craft_DrawWithTechnique	65	ship-shadows.md
+0x8103ee1c	function	RenderPass_Begin	65	ship-shadows.md
+0x8103efb0	function	RenderPass_SelectTarget	75	ship-shadows.md
+0x81042afa	function	ShipShadow_OcclusionTexture	85	ship-shadows.md
+0x81042b04	function	ShipShadow_DepthTexture	80	ship-shadows.md
+0x816a1974	data	g_ship_shadow_caster_technique	90	ship-shadows.md
 0x8134ee78	function	Scream_OpLfo	85	countdown-voice.md
 0x8134fc16	function	Scream_OpMarker	85	countdown-voice.md
 0x8134fc58	function	Scream_OpGoto	88	countdown-voice.md
