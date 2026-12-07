@@ -238,6 +238,9 @@ impl Scene {
             // Omega's tone map: the executable's exposure and curve over the
             // linear scene, encoded into `view`. See `Self::omega`.
             if whole {
+                if race.picture_is_still() {
+                    omega.settle_again(queue);
+                }
                 self.run_omega(omega, device, queue, encoder, view, viewport, true);
             }
         } else if let Some(wo) = &self.wo {
