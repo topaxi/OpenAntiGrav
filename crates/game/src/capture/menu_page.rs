@@ -77,72 +77,104 @@ const SETTLED_SECONDS: f32 = 1.0;
     reason = "every one of these is a separate thing the page needs, and a struct \
               for one call site would name the grouping without clarifying it"
 )]
+/// What [`menu_page`] draws a still from.
+pub(super) struct MenuPageArgs<'a> {
+    pub(super) settings: &'a crate::settings::Settings,
+    pub(super) anisotropy: Anisotropy,
+    /// Which title's own `[render_profiles.<key>]` the RENDER SCALE / UPSCALER
+    /// / SHARPNESS / ANTI-ALIASING / MOTION BLUR rows read - see
+    /// `crate::settings::menu_seeds` - and whose front end decides which RACE
+    /// page rows exist at all. There is exactly one title open in a capture,
+    /// the same as in a live session, so this is never a choice.
+    pub(super) title: &'static oag_title::Title,
+    /// The other half of that same row's key - see `crate::settings::profile_key`.
+    pub(super) platform: oag_disc::Platform,
+    pub(super) page: &'a str,
+    pub(super) tracks: &'a [oag_raceplay::catalogue::Track],
+    pub(super) teams: &'a [oag_raceplay::catalogue::Team],
+    pub(super) race_setup: &'a crate::boot::RaceSetup,
+    pub(super) languages: &'a [oag_ui::language::Language],
+    pub(super) strings: &'a oag_ui::language::StringTable,
+    pub(super) music_discs: &'a oag_sound::MusicDiscs,
+    /// The RECORDS page's own store, read the same read-only way
+    /// `crate::race_capture::CaptureOptions::previous_best` is - see the call site in
+    /// `capture.rs`. Taken rather than loaded in here so this function stays
+    /// testable on a hand-built `Store` with no real `<config dir>` involved.
+    pub(super) records: &'a crate::records::Store,
+    pub(super) backdrop: Option<oag_ui::menu::Picture>,
+    pub(super) skin: &'a oag_ui::menu::Skin,
+    /// The width of a string in the face the entries are drawn in, which a
+    /// horizontal strip needs and a column does not. The same face `skin`'s line
+    /// height came off, for the same reason: a strip laid out with the wrong
+    /// widths overlaps its own entries.
+    pub(super) measure: &'a dyn Fn(&str) -> f32,
+    /// The disc's own frame around the page - its clear colour and its rules.
+    /// Read here rather than left out, because a captured page that is missing
+    /// the frame the window draws is exactly the divergence this module exists
+    /// to prevent.
+    pub(super) frame: &'a oag_ui::menu::Frame,
+    pub(super) phase: Option<f32>,
+    /// Which modal prompt to draw over the page, if any - `--menu-prompt`. See
+    /// [`prompt_draws`], and the block that calls it for why a prompt cannot
+    /// otherwise appear on this path at all.
+    pub(super) prompt: Option<&'a str>,
+    /// The disc image path, `capture::Options::race`'s own `source` - `None`
+    /// on the `--menu-page` leg with no race hand-off behind it at all.
+    /// `prompt_draws`' only use is `tag-entry`/`tag-entry-typed`, which reads
+    /// Pulse's own `TagInput` screens live off it - every other prompt kind
+    /// ignores this.
+    pub(super) source: Option<&'a str>,
+    /// The front-end root's own `Confirm`/`Back` legend - `None` on a source
+    /// whose root authors no `NavigationController` this build reads. See
+    /// `crate::app::menu_stage::MenuStage::render`'s own call site for the
+    /// identical draw this mirrors.
+    pub(super) nav_legend: Option<&'a oag_ui_screens::campaign::footer::NavigationLegend>,
+    /// The `Default`-role face `nav_legend`'s own word half draws through.
+    pub(super) default_measure: &'a dyn Fn(&str) -> f32,
+    /// The widths the reset prompt's rectangle is laid out from, by widget face and scale.
+    pub(super) prompt_ink: &'a dyn Fn(&str, &str, f32) -> f32,
+    /// The footer's own scrolling tip ticker layout - `None` on a source
+    /// whose front-end root authors no `TextInfoIsAlwaysLast` viewport
+    /// (every title but Pulse today). See
+    /// `crate::app::menu_stage::MenuStage::render`'s own call site for the
+    /// identical draw this mirrors, at a frozen `elapsed` of `0.0` since a
+    /// still has no clock of its own to animate the scroll with.
+    pub(super) ticker: Option<&'a oag_ui_screens::campaign::footer::TickerLayout>,
+    /// This source's own honest tip rotation, off `records` - see
+    /// `crate::records::ticker_tips`'s own doc.
+    pub(super) ticker_tips: &'a [String],
+}
+
 pub(super) fn menu_page(
-    settings: &crate::settings::Settings,
-    anisotropy: Anisotropy,
-    // Which title's own `[render_profiles.<key>]` the RENDER SCALE / UPSCALER
-    // / SHARPNESS / ANTI-ALIASING / MOTION BLUR rows read - see
-    // `crate::settings::menu_seeds` - and whose front end decides which RACE
-    // page rows exist at all. There is exactly one title open in a capture,
-    // the same as in a live session, so this is never a choice.
-    title: &'static oag_title::Title,
-    // The other half of that same row's key - see `crate::settings::profile_key`.
-    platform: oag_disc::Platform,
-    page: &str,
-    tracks: &[oag_raceplay::catalogue::Track],
-    teams: &[oag_raceplay::catalogue::Team],
-    race_setup: &crate::boot::RaceSetup,
-    languages: &[oag_ui::language::Language],
-    strings: &oag_ui::language::StringTable,
-    music_discs: &oag_sound::MusicDiscs,
-    // The RECORDS page's own store, read the same read-only way
-    // `crate::race_capture::CaptureOptions::previous_best` is - see the call site in
-    // `capture.rs`. Taken rather than loaded in here so this function stays
-    // testable on a hand-built `Store` with no real `<config dir>` involved.
-    records: &crate::records::Store,
-    backdrop: Option<oag_ui::menu::Picture>,
-    skin: &oag_ui::menu::Skin,
-    // The width of a string in the face the entries are drawn in, which a
-    // horizontal strip needs and a column does not. The same face `skin`'s line
-    // height came off, for the same reason: a strip laid out with the wrong
-    // widths overlaps its own entries.
-    measure: &dyn Fn(&str) -> f32,
-    // The disc's own frame around the page - its clear colour and its rules.
-    // Read here rather than left out, because a captured page that is missing
-    // the frame the window draws is exactly the divergence this module exists
-    // to prevent.
-    frame: &oag_ui::menu::Frame,
-    phase: Option<f32>,
-    // Which modal prompt to draw over the page, if any - `--menu-prompt`. See
-    // [`prompt_draws`], and the block that calls it for why a prompt cannot
-    // otherwise appear on this path at all.
-    prompt: Option<&str>,
-    // The disc image path, `capture::Options::race`'s own `source` - `None`
-    // on the `--menu-page` leg with no race hand-off behind it at all.
-    // `prompt_draws`' only use is `tag-entry`/`tag-entry-typed`, which reads
-    // Pulse's own `TagInput` screens live off it - every other prompt kind
-    // ignores this.
-    source: Option<&str>,
-    // The front-end root's own `Confirm`/`Back` legend - `None` on a source
-    // whose root authors no `NavigationController` this build reads. See
-    // `crate::app::menu_stage::MenuStage::render`'s own call site for the
-    // identical draw this mirrors.
-    nav_legend: Option<&oag_ui_screens::campaign::footer::NavigationLegend>,
-    // The `Default`-role face `nav_legend`'s own word half draws through.
-    default_measure: &dyn Fn(&str) -> f32,
-    // The widths the reset prompt's rectangle is laid out from, by widget face and scale.
-    prompt_ink: &dyn Fn(&str, &str, f32) -> f32,
-    // The footer's own scrolling tip ticker layout - `None` on a source
-    // whose front-end root authors no `TextInfoIsAlwaysLast` viewport
-    // (every title but Pulse today). See
-    // `crate::app::menu_stage::MenuStage::render`'s own call site for the
-    // identical draw this mirrors, at a frozen `elapsed` of `0.0` since a
-    // still has no clock of its own to animate the scroll with.
-    ticker: Option<&oag_ui_screens::campaign::footer::TickerLayout>,
-    // This source's own honest tip rotation, off `records` - see
-    // `crate::records::ticker_tips`'s own doc.
-    ticker_tips: &[String],
+    args: MenuPageArgs<'_>,
 ) -> Result<(Vec<oag_ui::frontend::Draw>, TickerClip)> {
+    let MenuPageArgs {
+        settings,
+        anisotropy,
+        title,
+        platform,
+        page,
+        tracks,
+        teams,
+        race_setup,
+        languages,
+        strings,
+        music_discs,
+        records,
+        backdrop,
+        skin,
+        measure,
+        frame,
+        phase,
+        prompt,
+        source,
+        nav_legend,
+        default_measure,
+        prompt_ink,
+        ticker,
+        ticker_tips,
+    } = args;
+
     // `page:ROW` puts the cursor on the row with that id once the page is open
     // (`--menu-page main:records`), which is how a revealing strip is looked at with
     // each of its rows in focus.
@@ -925,41 +957,70 @@ pub(super) fn picker_kind(page: &str) -> Option<oag_ui_screens::picker::Kind> {
     clippy::too_many_arguments,
     reason = "the same argument menu_page makes: each is a separate thing the page needs"
 )]
+/// What [`picker_page`] draws a still from.
+pub(super) struct PickerPageArgs<'a> {
+    pub(super) kind: oag_ui_screens::picker::Kind,
+    pub(super) circuit_names: &'a oag_ui::language::CircuitNames,
+    pub(super) layout: &'a oag_ui_screens::picker::Layout,
+    pub(super) settings: &'a crate::settings::Settings,
+    pub(super) title: &'static oag_title::Title,
+    pub(super) tracks: &'a [oag_raceplay::catalogue::Track],
+    pub(super) teams: &'a [oag_raceplay::catalogue::Team],
+    pub(super) model_gate: &'a crate::unlock::ModelGate,
+    pub(super) strings: &'a oag_ui::language::StringTable,
+    pub(super) backdrop: Option<oag_ui::menu::Picture>,
+    pub(super) skin: &'a oag_ui::menu::Skin,
+    pub(super) frame: &'a oag_ui::menu::Frame,
+    pub(super) sprites: &'a oag_hud::sprite::Sheet,
+    pub(super) measure: &'a dyn Fn(&str) -> f32,
+    /// The selected circuit's lap length, measured by the caller off the
+    /// disc - `None` draws the dash an unmeasured one draws live.
+    pub(super) distance: Option<f32>,
+    /// `--menu-picker-seconds` - `None` draws the screen settled, past every
+    /// `LeftLayer transition` it authors. See [`SETTLED_SECONDS`].
+    pub(super) seconds: Option<f32>,
+    /// `--menu-picker-step-seconds` - seconds since a selection step, for the
+    /// craft's swap on a title that draws the race hull.
+    pub(super) step_seconds: Option<f32>,
+    /// `--menu-entry-seconds` - seconds since the page became current, for its `vwipe` images;
+    /// `None` draws them finished.
+    pub(super) entry_seconds: Option<f32>,
+    /// `--menu-title-seconds` - where the panel's glow ladder stands; `None` follows `seconds`.
+    pub(super) text_seconds: Option<f32>,
+    /// `--menu-ring-seconds` - where the hex ring's pulse stands; `None` follows `seconds`.
+    pub(super) ring_seconds: Option<f32>,
+    /// Draw over what is already on screen rather than over the screen's own backdrop: the
+    /// second half of the shared two-person page.
+    pub(super) over: bool,
+}
+
 pub(super) fn picker_page(
-    kind: oag_ui_screens::picker::Kind,
-    circuit_names: &oag_ui::language::CircuitNames,
-    layout: &oag_ui_screens::picker::Layout,
-    settings: &crate::settings::Settings,
-    title: &'static oag_title::Title,
-    tracks: &[oag_raceplay::catalogue::Track],
-    teams: &[oag_raceplay::catalogue::Team],
-    model_gate: &crate::unlock::ModelGate,
-    strings: &oag_ui::language::StringTable,
-    backdrop: Option<oag_ui::menu::Picture>,
-    skin: &oag_ui::menu::Skin,
-    frame: &oag_ui::menu::Frame,
-    sprites: &oag_hud::sprite::Sheet,
-    measure: &dyn Fn(&str) -> f32,
-    // The selected circuit's lap length, measured by the caller off the
-    // disc - `None` draws the dash an unmeasured one draws live.
-    distance: Option<f32>,
-    // `--menu-picker-seconds` - `None` draws the screen settled, past every
-    // `LeftLayer transition` it authors. See [`SETTLED_SECONDS`].
-    seconds: Option<f32>,
-    // `--menu-picker-step-seconds` - seconds since a selection step, for the
-    // craft's swap on a title that draws the race hull.
-    step_seconds: Option<f32>,
-    // `--menu-entry-seconds` - seconds since the page became current, for its `vwipe` images;
-    // `None` draws them finished.
-    entry_seconds: Option<f32>,
-    // `--menu-title-seconds` - where the panel's glow ladder stands; `None` follows `seconds`.
-    text_seconds: Option<f32>,
-    // `--menu-ring-seconds` - where the hex ring's pulse stands; `None` follows `seconds`.
-    ring_seconds: Option<f32>,
-    // Draw over what is already on screen rather than over the screen's own backdrop: the
-    // second half of the shared two-person page.
-    over: bool,
+    args: PickerPageArgs<'_>,
 ) -> (Vec<oag_ui::frontend::Draw>, Option<PreviewRequest>) {
+    let PickerPageArgs {
+        kind,
+        circuit_names,
+        layout,
+        settings,
+        title,
+        tracks,
+        teams,
+        model_gate,
+        strings,
+        backdrop,
+        skin,
+        frame,
+        sprites,
+        measure,
+        distance,
+        seconds,
+        step_seconds,
+        entry_seconds,
+        text_seconds,
+        ring_seconds,
+        over,
+    } = args;
+
     use oag_ui_screens::picker::{Details, Entry, Kind, Picker};
     let mut grid_columns = 0;
     let mode = oag_race::Mode::from_name(&settings.race.mode).unwrap_or_default();

@@ -130,25 +130,15 @@ fn a_draw_wider_than_the_ceiling_is_a_load_error() {
     let mut model = spread(0, vertices_per_buffer());
     model.draws[0].range = 0..model.indices.len() as u32;
     let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        Drawable::new_with(
+        Drawable::new(
             &device,
             &queue,
             model,
-            wgpu::TextureFormat::Rgba8Unorm,
-            oag_gpu::formats::SceneStore::Computed,
-            Anisotropy::Off,
-            1,
-            mesh_render::Depth::Scene,
-            mesh_render::TRANSPARENT_BLEND,
-            mesh_render::GlowMask::Protected,
-            &mesh_render::zone::StageArt::NONE,
-            mesh_render::ShadowMaps::NONE,
-            mesh_render::ShadowReceiver::Never,
-            mesh_render::Texcoords::Interleaved,
-            false,
-            false,
-            mesh_render::Velocity::None,
-            false,
+            mesh_render::BuildOptions {
+                anisotropy: Anisotropy::Off,
+                receives_shadow: mesh_render::ShadowReceiver::Never,
+                ..mesh_render::BuildOptions::new(wgpu::TextureFormat::Rgba8Unorm)
+            },
         )
     }));
     let error = built.expect("an error, not a panic").expect_err("refused");
