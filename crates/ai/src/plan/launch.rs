@@ -1,20 +1,17 @@
-//! The climb from the grid, and a wall met on it before the craft is up to speed.
+//! A wall met on the launch from the grid, before the craft is up to speed.
 //!
 //! [`super::SpeedPlan::lower`] writes each sample of a failure's lookback down to what
-//! the craft did there. On the standing lap at full throttle from the grid
-//! those speeds are the climb from rest, nothing the craft chose and slower
-//! than any flying lap drives them. Two answers follow (`docs/gameplay/ai.md`,
-//! "The climb from the grid"); both are **chosen, not measured**:
-//!
-//! - **A wall met before the craft is one place ([`SITE`]) from the grid**
-//!   lowers nothing and does not fail a verification. A grid that stands its
-//!   front rows aimed at a wall is the grid's geometry, which a player meets
-//!   too, not a corner taken too fast; the website's figure-eight, gridded at a
-//!   lobe's tip, met the wall 45 ticks in at 68.7 u/s, and every flying lap
-//!   then braked to 12-24 u/s there. The flying lap, arriving at racing speed,
-//!   says whether the spot needs a ceiling.
-//! - **Any other wall on the climb** steps each sample once
-//!   ([`super::lower::Step::PerSample`]), not once per tick.
+//! the craft did there. Right after the grid those speeds are the climb from
+//! rest, nothing the craft chose and slower than any flying lap drives them.
+//! So a wall met on the climb (the standing lap, full throttle since the grid)
+//! before the craft is one place ([`SITE`]) from the grid lowers nothing and
+//! does not fail a verification: a grid that stands its front rows aimed at a
+//! wall is the grid's geometry, which a player meets too, not a corner taken
+//! too fast. The website's figure-eight, gridded at a lobe's tip, met the wall
+//! 45 ticks in at 68.7 u/s, and every flying lap then braked to 12-24 u/s
+//! there. The flying lap, arriving at racing speed, says whether the spot
+//! needs a ceiling (`docs/gameplay/ai.md`, "The climb from the grid").
+//! **Chosen, not measured.**
 
 use super::{SITE, Trace};
 

@@ -42,7 +42,7 @@ mod launch;
 mod lower;
 
 use driven::{Driven, Reader};
-use lower::{Lowering, Step};
+use lower::Lowering;
 
 /// How much faster, as a ratio `(numerator, denominator)` of verification-lap
 /// ticks, the trough plan must be to replace the whole-window one: 49/50, a 2 %
@@ -1100,18 +1100,8 @@ impl SpeedPlan {
                     &recent[..takeoff],
                     tries.get(&site).copied().unwrap_or(1),
                     lowering,
-                    Step::PerTick,
                 ),
-                _ => self.lower(
-                    &recent,
-                    tries.get(&site).copied().unwrap_or(1),
-                    lowering,
-                    if failure == Failure::Wall && climbing {
-                        Step::PerSample
-                    } else {
-                        Step::PerTick
-                    },
-                ),
+                _ => self.lower(&recent, tries.get(&site).copied().unwrap_or(1), lowering),
             };
             self.derive_targets();
 
