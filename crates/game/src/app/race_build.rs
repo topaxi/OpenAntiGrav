@@ -25,7 +25,7 @@ use oag_raceplay as race;
 use crate::app::gpu::Handles;
 use crate::app::loading_stage::RaceBuildError;
 use crate::app::race_stage::RaceStage;
-use crate::app::stage::Stage;
+use crate::app::stage::{RaceStageArgs, Stage};
 
 /// Everything [`Stage::build_race_stage`] and [`RaceStage::warm_up`] read,
 /// copied off the session on the frame the circuit's load lands.
@@ -243,15 +243,17 @@ fn build_stage(request: Request, loaded: race::Loaded) -> Staged {
         Stage::build_race_stage(
             &gpu,
             loaded,
-            allocation,
-            anisotropy,
-            &settings,
-            &render_profile,
-            scheme,
-            autopilot,
-            autopilot_pilot,
-            autopilot_skill,
-            track_entry.as_deref(),
+            RaceStageArgs {
+                size: allocation,
+                anisotropy,
+                settings: &settings,
+                render_profile: &render_profile,
+                scheme,
+                autopilot,
+                autopilot_pilot,
+                autopilot_skill,
+                track_entry: track_entry.as_deref(),
+            },
         )
     });
     let build = start.elapsed();

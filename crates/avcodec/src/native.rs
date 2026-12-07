@@ -30,7 +30,6 @@ unsafe extern "C" {
     ) -> *mut RawDecoder;
     fn oag_av_send(decoder: *mut RawDecoder, data: *const u8, len: c_int) -> c_int;
     fn oag_av_receive_audio(decoder: *mut RawDecoder, out: *mut f32, cap: usize) -> c_int;
-    #[allow(clippy::too_many_arguments)]
     fn oag_av_open_video(
         name: *const c_char,
         width: c_int,

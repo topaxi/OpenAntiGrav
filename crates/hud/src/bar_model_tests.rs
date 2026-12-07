@@ -3,6 +3,7 @@
 
 use super::bar_models::bar_model_draws;
 use super::draw::*;
+use super::text_rules::TextRules;
 use super::*;
 
 const PURE_GAUGE: &str = r#"
@@ -134,12 +135,11 @@ fn the_speed_digits_split_after_the_hundreds() {
             &label(name),
             &readout,
             &oag_ui::language::StringTable::default(),
-            true,
-            false,
-            None,
-            true,
-            false,
-            crate::Precision::Tenths,
+            TextRules {
+                place_shown: true,
+                shield_percent: true,
+                ..TextRules::default()
+            },
         )
     };
     assert_eq!(text("SpeedL", 0.0).as_deref(), Some(""));

@@ -44,17 +44,17 @@ pub(super) fn build(
             device,
             queue,
             model,
-            format,
-            store,
-            anisotropy,
-            sample_count,
-            scene_depth,
-            mesh_render::TRANSPARENT_BLEND,
-            mesh_render::GlowMask::Protected,
-            zone_art,
-            shadow_maps,
-            mesh_render::ShadowReceiver::Mapped,
-            mesh_render::Velocity::Write,
+            mesh_render::BuildOptions {
+                store,
+                anisotropy,
+                sample_count,
+                depth: scene_depth,
+                zone: zone_art,
+                shadow_maps,
+                velocity: mesh_render::Velocity::Write,
+                bindless: true,
+                ..mesh_render::BuildOptions::new(format)
+            },
         )?;
         // Every slot but the first is another name for the first's GPU resources - see
         // `Drawable::instances` for what it shares.

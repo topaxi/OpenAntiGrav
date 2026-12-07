@@ -184,26 +184,16 @@ fn uniforms() -> Vec<u8> {
 
 /// Draws the model once into a `SIZE`x`SIZE` target and reads the centre back.
 fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene) -> [u8; 4] {
-    let built = mesh_render::build_with(
+    let built = mesh_render::build(
         device,
         queue,
         model,
-        FORMAT,
-        oag_gpu::formats::SceneStore::Computed,
-        Anisotropy::Off,
-        1,
-        mesh_render::Depth::Scene,
-        mesh_render::TRANSPARENT_BLEND,
-        mesh_render::GlowMask::Protected,
-        mesh_render::Velocity::None,
-        &mesh_render::zone::StageArt::NONE,
-        mesh_render::ShadowMaps::NONE,
-        mesh_render::ShadowReceiver::Never,
-        mesh_render::Texcoords::Interleaved,
-        true,
-        false,
-        false,
-        false,
+        mesh_render::BuildOptions {
+            anisotropy: Anisotropy::Off,
+            receives_shadow: mesh_render::ShadowReceiver::Never,
+            prepass: true,
+            ..mesh_render::BuildOptions::new(FORMAT)
+        },
     )
     .expect("building the mesh pipeline");
     queue.write_buffer(&built.fog_buffer, 0, bytemuck::bytes_of(&scene));

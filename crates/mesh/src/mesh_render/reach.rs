@@ -211,26 +211,23 @@ mod tests {
     ) -> crate::mesh_render::Built {
         use crate::mesh_render as mr;
         let scope = mr::BuildCacheScope::open();
-        let built = mr::build_with(
+        let built = mr::build(
             device,
             queue,
             model,
-            wgpu::TextureFormat::Rgba8Unorm,
-            oag_gpu::formats::SceneStore::Computed,
-            mr::Anisotropy::Off,
-            1,
-            mr::Depth::Scene,
-            mr::TRANSPARENT_BLEND,
-            mr::GlowMask::Stamped,
-            mr::Velocity::Write,
-            &mr::zone::StageArt::NONE,
-            mr::ShadowMaps::NONE,
-            mr::ShadowReceiver::Never,
-            mr::Texcoords::Interleaved,
-            true,
-            false,
-            false,
-            false,
+            mr::BuildOptions {
+                anisotropy: mr::Anisotropy::Off,
+                depth: mr::Depth::Scene,
+                blend: mr::TRANSPARENT_BLEND,
+                glow: mr::GlowMask::Stamped,
+                velocity: mr::Velocity::Write,
+                zone: &mr::zone::StageArt::NONE,
+                shadow_maps: mr::ShadowMaps::NONE,
+                receives_shadow: mr::ShadowReceiver::Never,
+                texcoords: mr::Texcoords::Interleaved,
+                prepass: true,
+                ..mr::BuildOptions::new(wgpu::TextureFormat::Rgba8Unorm)
+            },
         )
         .expect("building the mesh pipeline");
         drop(scope);

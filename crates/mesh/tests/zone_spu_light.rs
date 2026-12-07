@@ -651,29 +651,22 @@ fn draw_built(
         );
         texture.create_view(&Default::default())
     });
-    let built = mesh_render::build_with(
+    let built = mesh_render::build(
         device,
         queue,
         model,
-        FORMAT,
-        SceneStore::Encoded,
-        Anisotropy::Off,
-        1,
-        mesh_render::Depth::Scene,
-        mesh_render::TRANSPARENT_BLEND,
-        mesh_render::GlowMask::Protected,
-        mesh_render::Velocity::None,
-        stage,
-        ShadowMaps {
-            coverage: coverage_view.as_ref(),
-            ..ShadowMaps::NONE
+        mesh_render::BuildOptions {
+            store: SceneStore::Encoded,
+            anisotropy: Anisotropy::Off,
+            zone: stage,
+            shadow_maps: ShadowMaps {
+                coverage: coverage_view.as_ref(),
+                ..ShadowMaps::NONE
+            },
+            receives_shadow: ShadowReceiver::Both,
+            prepass,
+            ..mesh_render::BuildOptions::new(FORMAT)
         },
-        ShadowReceiver::Both,
-        mesh_render::Texcoords::Interleaved,
-        prepass,
-        false,
-        false,
-        false,
     )
     .expect("building the mesh pipeline");
     queue.write_buffer(&built.fog_buffer, 0, bytemuck::bytes_of(&scene));

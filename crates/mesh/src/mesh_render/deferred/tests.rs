@@ -19,26 +19,17 @@ fn build_deferring(
     model: &crate::mesh::Model,
 ) -> crate::mesh_render::Built {
     use crate::mesh_render::{self, Anisotropy};
-    mesh_render::build_with(
+    mesh_render::build(
         device,
         queue,
         model,
-        wgpu::TextureFormat::Rgba8Unorm,
-        oag_gpu::formats::SceneStore::Computed,
-        Anisotropy::Off,
-        1,
-        mesh_render::Depth::Scene,
-        mesh_render::TRANSPARENT_BLEND,
-        mesh_render::GlowMask::Protected,
-        mesh_render::Velocity::Write,
-        &mesh_render::zone::StageArt::NONE,
-        mesh_render::ShadowMaps::NONE,
-        mesh_render::ShadowReceiver::Never,
-        mesh_render::Texcoords::Interleaved,
-        false,
-        false,
-        true,
-        false,
+        mesh_render::BuildOptions {
+            anisotropy: Anisotropy::Off,
+            velocity: mesh_render::Velocity::Write,
+            receives_shadow: mesh_render::ShadowReceiver::Never,
+            defer_uploads: true,
+            ..mesh_render::BuildOptions::new(wgpu::TextureFormat::Rgba8Unorm)
+        },
     )
     .expect("building the mesh pipeline")
 }

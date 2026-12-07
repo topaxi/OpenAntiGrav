@@ -410,7 +410,6 @@ pub(super) fn looks(
 /// Propagates [`oag_livery::load`]: only the player's own hull failing to
 /// read or build, which is not a race.
 #[cfg(feature = "view")]
-#[allow(clippy::too_many_arguments)]
 pub(super) fn grid(
     archives: &mut oag_assets::Archives,
     craft_title: &'static oag_title::Title,
