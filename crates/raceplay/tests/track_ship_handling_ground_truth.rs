@@ -108,12 +108,6 @@ impl Driver {
         }
     }
 
-    fn set_speed(&mut self, speed: f32) {
-        let body = &mut self.race.core.sim.world.ships[0].physics.body;
-        let f = body.forward();
-        body.linear_velocity = Vec3::new(f.x, 0.0, f.z).normalize() * speed;
-    }
-
     fn tick(&mut self, pad: Pad) -> Sample {
         self.held
             .begin_frame(if pad.thrust { Button::Cross.bit() } else { 0 });
