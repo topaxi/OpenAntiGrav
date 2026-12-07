@@ -437,6 +437,7 @@ fn build_scanned(
     // 2048's track-surface decals lerp an atlas over the road picture (`psp2::decal_lerp`).
     decal_lerp::plan(
         &decoded,
+        ps4,
         &mut tarmac,
         &mut glow.emissive,
         &mut *textures,
