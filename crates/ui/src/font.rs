@@ -611,6 +611,9 @@ pub struct Atlas {
     /// nothing here feeds the simulation, but determinism by default is cheaper
     /// than remembering where the exception was.
     pub(crate) glyphs: BTreeMap<char, Cell>,
+    /// Kerning pairs by `(previous, glyph)`, in atlas pixels, from the face's own records
+    /// (`fnt::Kern`). Empty for the built-in set and for a face that authors none.
+    kerning: BTreeMap<(char, char), f32>,
     /// Grid units per atlas texel: what a [`Cell`]'s pixel size means in the
     /// grid the layout is authored in. `1.0` everywhere except a source whose
     /// faces are drawn at a higher resolution than its grid - see
@@ -628,6 +631,22 @@ pub struct Atlas {
     outlined: bool,
 }
 
+/// A face's kerning pairs keyed by `(previous, glyph)`, as characters.
+fn kerning_pairs(font: &fnt::Font) -> BTreeMap<(char, char), f32> {
+    font.kerning
+        .iter()
+        .filter_map(|kern| {
+            Some((
+                (
+                    char::from_u32(u32::from(kern.previous))?,
+                    char::from_u32(u32::from(kern.codepoint))?,
+                ),
+                f32::from(kern.amount),
+            ))
+        })
+        .collect()
+}
+
 /// The built-in set, built once: what the engine's own screens (photo mode, the viewer, the disc
 /// chooser) draw in, and so what their hints are laid out in.
 #[must_use]
@@ -637,6 +656,13 @@ pub fn builtin() -> &'static Atlas {
 }
 
 impl Atlas {
+    /// How far the pen moves when `ch` follows `previous`, in the units of [`Cell::advance`]
+    /// (`0.0` for a pair the face does not kern).
+    #[must_use]
+    pub fn kern(&self, previous: char, ch: char) -> f32 {
+        self.kerning.get(&(previous, ch)).copied().unwrap_or(0.0)
+    }
+
     /// Builds the atlas.
     #[must_use]
     pub fn build() -> Self {
@@ -675,6 +701,7 @@ impl Atlas {
             solid,
             line_height: CELL as f32,
             glyphs: BTreeMap::new(),
+            kerning: BTreeMap::new(),
             texel_scale: 1.0,
             border_extend: 0,
             real: false,
@@ -745,6 +772,7 @@ impl Atlas {
             )]
             line_height: font.line_height as f32,
             glyphs,
+            kerning: kerning_pairs(font),
             texel_scale: 1.0,
             border_extend: 0,
             real: true,
@@ -1047,6 +1075,29 @@ pub fn ink_width(atlas: &Atlas, text: &str, scale: f32, snap: bool) -> f32 {
     cells_ink_width(&cells, scale * atlas.texel_scale, snap)
 }
 
+/// [`ink_width`] with the face's kerning pairs and no snapping: the extent the 2048 HUD's text
+/// builder lays a string out by (`docs/ghidra/functions/vita-2048-eu-v104/hud-text-quads.md`).
+#[must_use]
+pub fn kerned_ink_width(atlas: &Atlas, text: &str, scale: f32) -> f32 {
+    let unit = scale * atlas.texel_scale;
+    let mut previous: Option<char> = None;
+    let mut pen = 0.0;
+    let mut end = 0.0;
+    for ch in text.chars() {
+        let Some(cell) = atlas.cell(ch) else {
+            continue;
+        };
+        pen = match previous {
+            None => -cell.bearing * unit,
+            Some(before) => pen + atlas.kern(before, ch) * unit,
+        };
+        end = (cell.bearing + cell.ink) * unit + pen;
+        pen += cell.advance * unit;
+        previous = Some(ch);
+    }
+    end
+}
+
 /// [`ink_width`] over glyphs already looked up, `scale` in screen units per texel.
 #[must_use]
 pub fn cells_ink_width(cells: &[Cell], scale: f32, snap: bool) -> f32 {
@@ -1279,6 +1330,7 @@ mod tests {
 
     fn face() -> oag_texture::fnt::Font {
         oag_texture::fnt::Font {
+            kerning: Vec::new(),
             line_height: 12,
             unknown: 0,
             width: 16,

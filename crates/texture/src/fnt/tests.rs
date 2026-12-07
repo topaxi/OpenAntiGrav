@@ -269,3 +269,53 @@ fn coverage_on_a_metrics_only_blob_claims_no_atlas() {
         "everything but the reserved header tail"
     );
 }
+
+/// A one-glyph font whose record carries `pairs` kerning pairs ahead of the `0xffff` end.
+fn kerned(pairs: &[(u16, i16)]) -> Vec<u8> {
+    let mut data = font(64, 16, &[(65, 4, 8, 0, 4, 0, 8)]);
+    let record = HEADER_LEN + 2 + 4;
+    let list: Vec<u8> = pairs
+        .iter()
+        .flat_map(|&(previous, amount)| {
+            let mut pair = previous.to_le_bytes().to_vec();
+            pair.extend_from_slice(&amount.to_le_bytes());
+            pair
+        })
+        .collect();
+    let atlas_at = u32::from_le_bytes(data[24..28].try_into().unwrap()) as usize + list.len();
+    data.splice(record + KERN_AT..record + KERN_AT, list);
+    data[24..28].copy_from_slice(&(atlas_at as u32).to_le_bytes());
+    data
+}
+
+#[test]
+fn a_records_kerning_list_runs_to_the_ffff_end() {
+    let data = kerned(&[(0x38, -1), (0x2f, 2)]);
+    let parsed = Font::parse(&data).expect("a font with a kerning list parses");
+    assert_eq!(
+        parsed.kerning,
+        [
+            Kern {
+                codepoint: 65,
+                previous: 0x38,
+                amount: -1
+            },
+            Kern {
+                codepoint: 65,
+                previous: 0x2f,
+                amount: 2
+            },
+        ]
+    );
+    assert!(
+        Font::parse(&kerned(&[]))
+            .expect("parses")
+            .kerning
+            .is_empty()
+    );
+    assert_eq!(
+        coverage(&data).gaps(1).len(),
+        1,
+        "the pairs are claimed with the record"
+    );
+}
