@@ -144,7 +144,7 @@ pub const PSP2_SHADOW_LIGHT_DIFFUSE_NOVA_SCALE: &str = "Lighting.ShadowLight dif
 /// 2048's `"Lighting.Ship shadow direction"`: the vector the ship-shadow map is built along
 /// (`ShipShadow_BuildLightMap_q` reads `0x815d13b0`, confidence 80,
 /// `docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`). Not unit length on some circuits;
-/// the pass normalises it. Omega's files may carry it but its executable has no such key.
+/// the pass normalises it. Omega's re-shipped copies of these files carry no such line.
 pub const PSP2_SHIP_SHADOW_DIRECTION: &str = "Lighting.Ship shadow direction";
 
 /// 2048's `"Lighting.Ship reflect brightness"`: scalar multiplying `paraboloidReflectionTex`
