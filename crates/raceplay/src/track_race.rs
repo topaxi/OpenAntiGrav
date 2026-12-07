@@ -8,8 +8,12 @@ use oag_race::{Course, Mode};
 
 use crate::{Race, SimSetup, Spline, ViewSetup};
 
-/// A ship for a race with no disc. **Chosen, not measured**: no title's numbers, tuned so
-/// the AI laps at about 150 units a second and a mag floor holds it through a vertical loop.
+/// A ship for a race with no disc. **Chosen, not measured**: no title's numbers, sized and
+/// weighted in the proportions of a Pulse craft on a Pulse road (a hull about a quarter of a
+/// 40-wide road long, hovering about 4.5 above it, falling at about 90 units/s² in the air:
+/// `docs/formats/track-file.md`, "A race with no disc, in code"), tuned so the AI laps at
+/// about 150 units a second and a mag floor holds it through a vertical loop. Speed pads
+/// and a barrel roll's payout boost it.
 #[must_use]
 pub fn ship() -> oag_physics::Handling {
     use oag_physics::params::{
@@ -23,7 +27,7 @@ pub fn ship() -> oag_physics::Handling {
             amount: 0.6,
             falloff: 1.0,
             gain: 1.0,
-            turbo: 0.0,
+            turbo: 0.3,
         },
         brakes: Brakes {
             amount: -0.5,
@@ -50,10 +54,10 @@ pub fn ship() -> oag_physics::Handling {
             landing_rebound: 2.0,
             rebound: 1.0,
             rebound_jump_time: 0.0,
-            ride_height: 12.0,
+            ride_height: 6.0,
         },
         physical: Physical {
-            flight_gravity: 30.0,
+            flight_gravity: 90.0,
             mass: 1.0,
             normal_gravity: 30.0,
             track_gravity: 30.0,
@@ -65,15 +69,15 @@ pub fn ship() -> oag_physics::Handling {
             antigrav_height_adjust: 0.0,
         },
         dimensions: Dimensions {
-            height: 2.0,
-            length: 8.0,
-            width: 4.0,
+            height: 3.0,
+            length: 12.0,
+            width: 5.0,
             shield: 100.0,
             weight_distribution: 0.5,
         },
         speedup_pads: SpeedupPads {
-            amount: 0.0,
-            time: 0.0,
+            amount: 120.0,
+            time: 0.25,
         },
         speedpad_jump: 0.0,
         turbo_jump: 0.0,
@@ -85,7 +89,8 @@ pub fn ship() -> oag_physics::Handling {
     }
 }
 
-/// The race's setup on `track`: endless laps, no weapons, `handling` for every craft.
+/// The race's setup on `track`: endless laps, no weapons, `handling` for every craft, the
+/// track's speed pads armed.
 #[must_use]
 pub fn setup(track: oag_trackfile::Track, handling: oag_physics::Handling, seed: u64) -> SimSetup {
     let spline = Spline::from_track(&track.ai);
@@ -97,6 +102,7 @@ pub fn setup(track: oag_trackfile::Track, handling: oag_physics::Handling, seed:
         spline,
         course,
         start_position: Some(track.start),
+        speedup_pads: track.speedup_pads,
         collision,
         handling,
         ai: track.ai,
