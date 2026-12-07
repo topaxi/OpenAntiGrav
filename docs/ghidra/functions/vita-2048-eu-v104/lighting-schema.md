@@ -117,3 +117,54 @@ both say so at the point a caller would otherwise reach for `"Sun color"`.
 **2026-12-04 (`empire-climb`): `Sun color`'s consumer is the sun lens flare.** `LensFlare_Draw` (`0x8127ebde`) and
 `LensFlare_DrawSunQuad` (`0x8127e658`) read `+0x428`; the flare's other keys are `+0x470` (`Physical Sun direction`) and
 `+0x480`..`+0x490` ([`../ps4-omega-eu/lens-flare.md`](../ps4-omega-eu/lens-flare.md)). Confidence 85.
+
+## Where the sun reaches a shader: the engine-parameter upload (2026-12-07, `ec-road`)
+
+Read for the Empire Climb road (`fc16_phong_Alpha_normal_SpecPow`, the law and the pair's numbers are in
+[2048-material-params.md](../../../formats/2048-material-params.md), "Empire Climb's road, `fc16_phong_Alpha_normal_SpecPow`").
+This settles the "Sun specular colour's consumer" item above.
+
+### `Render_RegisterEngineParams` - `0x8101d068`
+
+**Confidence: 80**
+
+Hashes the technique names (`"Ambient"`, `"Directional"`, `"DirectionalNovaTexture"`, `"ZoneTrack2048"`, ...) into
+`DAT_815d15d0`.., then registers the engine's parameter table on `DAT_815cd380` with `FUN_812f3f8c(table, index, name,
+...)`, one call per uniform a program may name: `0x9 constantAmbientColour`, `0xe liveLighting0direction`, `0xf
+liveLighting0specular`, `0x10 liveLighting0diffuse`, `0x11 shadowLightDirection`, `0x12 shadowLightSpecularDiffuse`,
+`0x1f novaScaleBiasPower`, ... up to `0x70 renderableIdx`. It ends by writing the lighting globals' defaults
+(`DAT_815d1390` = `(0.504, 0.845, 0.890)`, ...), which the circuit's `.EnvSettings` overwrites. Evidence: the names are
+literal strings at each call, and every name a 2048 GXP program declares as an engine-supplied uniform (`source 0xffff` in
+the record before the program, [gxp.md](../../../formats/gxp.md), "Which instance entry a program's uniform takes") is one
+of them.
+
+### `Environment_UploadLightingParams` - `0x81018792`
+
+**Confidence: 65** (name carries `_q`)
+
+Fills the table's lighting slots from the `EnvInfo` globals: `FUN_812ee0c0(params, slot, value)` with
+
+| Slot | Uniform | Source | Key |
+| --- | --- | --- | --- |
+| `0xe` | `liveLighting0direction` | `DAT_815d13a0`, normalised (`vrsqrte`/`vrsqrts`) | `Lighting.Sun direction` |
+| `0xf` | `liveLighting0specular` | `DAT_815d1390` | `Lighting.Sun specular colour` |
+| `0x10` | `liveLighting0diffuse` | `DAT_815d13f0` | `Lighting.Sun diffuse colour` |
+| `0x11` | `shadowLightDirection` | `DAT_815d13c0`, normalised | `Lighting.ShadowLight direction` |
+| `0x12` | `shadowLightSpecularDiffuse` | `DAT_815d13d0`.xyz, `.w` = `DAT_815195f4` (`0x8101892c`), converted to four halves | `ShadowLight specular colour`, `ShadowLight diffuse nova scale` |
+| `0x1f` | `novaScaleBiasPower` | `DAT_815d1400` | `Lighting.Nova prelit scale bias power` |
+| `0x6c`..`0x6e` | `SkyBrightness`, `Refbrightness`, `ShipSpecularScale2048` | `EnvInfo` `+0x448`..`+0x450` | `Sky brightness`, `Ship reflect brightness`, `Ship specular power` |
+
+Evidence: the six global addresses are the ones `Environment_RegisterLightingSchema` binds to those keys, and the slot
+indices are `Render_RegisterEngineParams`'s names, so two independent tables agree on all nine slots. Not shown: that it
+runs every frame, and that no later write replaces a slot before the track draws (`FUN_8101ef64`, the other reader of
+`DAT_815d1390`/`DAT_815d13a0`, is a screen-space path taking a 960x540 point, not a track draw). A live readout of the
+uniform buffer at the Empire Climb grid was attempted and did not run (two Vita3K walks failed: a boot hang, then the
+profile's first-visit campaign panel); the recipe is in the material page above.
+
+Values on Empire Climb (`tower/track.EnvSettings`): sun direction `(0, 0.574, 0.819)`, diffuse `(3.0, 1.729, 0.976)`,
+specular `(2.0, 1.271, 0.322)`, nova `(1, 0, 1)`, `ShadowLight diffuse nova scale` 0.30. Ours feeds the same values
+(`crates/raceplay/src/load/environment/light.rs`).
+
+**Omega: checked, applies, not wired.** Omega's `fc16_phong_Alpha_normal_SpecPow.rcsmaterial` (`data00.psarc`) names the
+same engine uniforms (`liveLighting0*`, `shadowLightSpecularDiffuse`, `novaScaleBiasPower`, `SpecPower`, plus
+`shadowLightDirection`); Omega's own upload is not read.
