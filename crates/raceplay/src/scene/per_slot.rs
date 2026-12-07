@@ -82,17 +82,20 @@ impl Build<'_> {
                     self.device,
                     self.queue,
                     model,
-                    self.format,
-                    self.store,
-                    self.anisotropy,
-                    self.sample_count,
-                    depth,
-                    blend,
-                    glow,
-                    self.zone_art,
-                    self.shadow_maps,
-                    receiver,
-                    mesh_render::Velocity::Attached,
+                    mesh_render::BuildOptions {
+                        store: self.store,
+                        anisotropy: self.anisotropy,
+                        sample_count: self.sample_count,
+                        depth,
+                        blend,
+                        glow,
+                        zone: self.zone_art,
+                        shadow_maps: self.shadow_maps,
+                        receives_shadow: receiver,
+                        velocity: mesh_render::Velocity::Attached,
+                        bindless: true,
+                        ..mesh_render::BuildOptions::new(self.format)
+                    },
                 )
                 .map(Some)
             })

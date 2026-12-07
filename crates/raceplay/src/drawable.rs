@@ -186,80 +186,21 @@ impl std::fmt::Debug for Drawable {
 }
 
 impl Drawable {
-    #[allow(clippy::too_many_arguments)]
+    /// Builds the pipelines and geometry for `model`. Every drawable defers its uploads;
+    /// `options.bindless` is a request that the device's features and `OAG_BINDLESS` may
+    /// still decline, and `options.velocity` is `Attached` for a model that rides a craft
+    /// and `Write` otherwise.
     pub(super) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         model: Model,
-        format: wgpu::TextureFormat,
-        store: oag_gpu::formats::SceneStore,
-        anisotropy: Anisotropy,
-        sample_count: u32,
-        depth: mesh_render::Depth,
-        blend: wgpu::BlendState,
-        glow: mesh_render::GlowMask,
-        zone: &mesh_render::zone::StageArt,
-        shadow_maps: mesh_render::ShadowMaps<'_>,
-        receives_shadow: mesh_render::ShadowReceiver,
-        // `Attached` for a model that rides a craft, `Write` otherwise - see
-        // [`mesh_render::Velocity`].
-        velocity: mesh_render::Velocity,
+        options: mesh_render::BuildOptions<'_>,
     ) -> Result<Self> {
-        Self::new_with(
-            device,
-            queue,
-            model,
-            format,
-            store,
-            anisotropy,
-            sample_count,
-            depth,
-            blend,
-            glow,
-            zone,
-            shadow_maps,
-            receives_shadow,
-            mesh_render::Texcoords::Interleaved,
-            false,
-            false,
-            velocity,
-            true,
-        )
-    }
-
-    /// [`Self::new`], with the coordinates' source chosen - see
-    /// [`mesh_render::Texcoords`].
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn new_with(
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        model: Model,
-        format: wgpu::TextureFormat,
-        store: oag_gpu::formats::SceneStore,
-        anisotropy: Anisotropy,
-        sample_count: u32,
-        depth: mesh_render::Depth,
-        blend: wgpu::BlendState,
-        glow: mesh_render::GlowMask,
-        zone: &mesh_render::zone::StageArt,
-        // The frame's shadow maps and whether this model's surfaces read them -
-        // the track's do and a craft's do not, which is Wipeout HD's own split.
-        // See `mesh_render::build`.
-        shadow_maps: mesh_render::ShadowMaps<'_>,
-        receives_shadow: mesh_render::ShadowReceiver,
-        texcoords: mesh_render::Texcoords,
-        // Whether the opaque list draws through a depth prepass - see
-        // `mesh_render::Prepass` and `draw_lists`.
-        prepass: bool,
-        // Whether the opaque and cutout lists cull back faces - see
-        // `mesh_render::build_with`.
-        cull_back: bool,
-        velocity: mesh_render::Velocity,
-        // Whether group 1 is the binding arrays, where the device has them and
-        // `OAG_BINDLESS` does not say `0` - see [`Self::bindless`]. Every race drawable
-        // asks; the test of the per-slot path is the one caller that does not.
-        bindless: bool,
-    ) -> Result<Self> {
+        let mesh_render::BuildOptions {
+            texcoords,
+            bindless,
+            ..
+        } = options;
         let mesh_render::Built {
             pipeline,
             prepass,
@@ -297,28 +238,9 @@ impl Drawable {
             queue,
             &model,
             mesh_render::BuildOptions {
-                store,
-                anisotropy,
-                sample_count,
-                depth,
-                blend,
-                glow,
-                // Everything a race draws writes the velocity buffer (or, for
-                // its blended pipelines, carries the masked second target) -
-                // the buffer is always on in the game path, whatever the
-                // motion blur setting says. `Attached` models write their own
-                // blended motion too. See `mesh_render::Velocity` and
-                // `race::Scene::velocity`.
-                velocity,
-                zone,
-                shadow_maps,
-                receives_shadow,
-                texcoords,
-                prepass,
-                cull_back,
                 defer_uploads: true,
                 bindless: bindless && mesh_render::bindless::wanted(device),
-                ..mesh_render::BuildOptions::new(format)
+                ..options
             },
         )?;
         let reversed_indices = prepass.is_some().then(|| {
