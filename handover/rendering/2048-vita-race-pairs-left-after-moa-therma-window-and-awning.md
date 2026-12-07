@@ -34,6 +34,10 @@ fifteen `2048-vita` pairs re-render pixel-identical.
 - **Omega: the `1 - v` flip is ported (`oag_rcs::gcn::flips_v`) and dormant.** Nine Omega material files flip (`Track_Wall` of Modesto Heights and
   Talons Junction, Ubermall's `D_S_N_R_uvflip`, each with `_1` and `_2`); no Omega model names one, so no pair moves. Omega's
   Amphiseum and Tech De Ra `track_surface` do not flip (`docs/formats/omega-status.md`, "The diffuse coordinate that writes `1 - v`").
+- **Omega's track-surface decals (`fc17`/`fc18`/`fc20_Blend_TrackSurface_Decal*`) are checked, applies, not wired.** The four files ship re-cooked
+  and Omega's Cathedral (17 submeshes) and Bridge (6) `track.final.rcsmodel` read the packed `uv1_uv2` on all of them; read the files' GCN programs
+  (`cargo run -p oag-rcs --example gcn_dump -- <data00.psarc> <entry>`) for `.xy` to the diffuse and `.zw` to the decal, then drop the `ps4` return in
+  `mesh::rcs::psp2::decal_lerp::plan` and re-render `omega/downtown-2048` (Cathedral).
 - **Arena (a base circuit) now takes the window term too**, with no kept pair to score it: a Vita3K Arena grid pair would
   measure it.
 - **The base copies of `fc10_Lambert_2UV_Emissive`** (54 `ReflectMap` programs in `data.psarc`) were not walked for the
