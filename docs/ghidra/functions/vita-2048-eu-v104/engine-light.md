@@ -89,6 +89,16 @@ reduces to ours' every-light sum (empire-climb 14.70, mall 21.12). The overshoot
 submesh's box; if it is a node's (the combined mesh `nova_mesh_combine_tracksurface_6` spans hundreds of units) the last two lights are dropped on its draws (17.55, 19.18).
 Neither fits both pairs, so the bound's source (`FUN_810373d4`'s `param_1`: caller and what it holds) is the next read, one Ghidra pass, no emulator.
 
+**`param_1` read (2026-12-07, `ec-road-terms`), confidence 70 for what it is, 40 for where it comes from.** `FUN_810373d4` has four callers (`FUN_813b3fb0` at `0x813b516a`, `FUN_813b53f8`
+at `0x813b6820`, `FUN_813b6b74` at `0x813b7d36`, `FUN_813b7fc4` at `0x813b90d4`) and the sphere variant `FUN_81037524` three (`FUN_813be044`, `FUN_813bb284`, `FUN_813bc964`): the
+render list's draw loops. In `FUN_813b3fb0` the argument is `entry = *(model + 0x3c) + u16(submesh_runtime + 0x12) * 0x20`: a table of **`0x20`-byte bound records, one per draw group
+indexed by a `u16` of the submesh's runtime struct**, laid out centre `xyz` at `+0x00`, a sphere radius at `+0x0c`, half extents `xyz` at `+0x10` (the offsets `FUN_810373d4` and
+`FUN_81037524` read), after a frustum test (`FUN_81019790`) and, when a flag is set, a distance cull of the sphere. So the bound is an authored table entry, not a box the engine
+computes from vertices. **It is not the file record's `u16` at `+0x12`**: over `tower/track.rcsmodel` (4,957 submeshes) that field takes 301 values whose submeshes span the whole circuit
+(the group of #996/#997 under the player, value 171, covers x -828..1274, z 462..1687, 18 submeshes), which no bound would; the runtime struct is built by the loader from other fields. Not
+read: the loader that fills `model+0x3c` and the runtime submesh's `+0x12`; that is the open step (the table's size would be the count of draw groups, and the entry's box compared with
+the submeshes' own boxes would say whether a draw's bound is the submesh's or a mesh's). Until then the per-draw first-six selection is not wired: its inputs are unknown.
+
 `FUN_81000930(0x8153fc40, -1)` is `GameMode_IsHdLineage` (mode id `< 0x17`, [ships-effects.md](ships-effects.md),
 [particle-paths.md](particle-paths.md), confidence 85) with the same argument, so `== 0` is Omega's
 `mode >= 0x17` test: a 2048-lineage mode, which is every event this port plays. The strip gate is
