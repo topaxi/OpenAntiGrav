@@ -1,7 +1,9 @@
 //! What happens to a destroyed craft: Eliminator's respawn and the kill/death
 //! bookkeeping that makes it a mode about kills rather than position, and the
 //! absence of any respawn everywhere else - a craft destroyed in a single race
-//! stays a wreck for good, the player and every opponent alike.
+//! stays a wreck for good, the player and every opponent alike - unless the caller
+//! asks for the Eliminator's respawn in another mode
+//! ([`RaceSim::set_respawn_destroyed`]), as an endless attract race does.
 //!
 //! Split out of `tick.rs` under the 1,000-line rule in
 //! `scripts/check-file-size.py`, the same reason every other `race/*.rs`
@@ -114,6 +116,22 @@ impl RaceSim {
     pub fn eliminator_target(&self) -> u32 {
         self.eliminator_kill_target
     }
+
+    /// Brings a destroyed craft back in any mode, on the Eliminator's terms: the same delay,
+    /// a full shield, the racing line's pose, solid to other craft until it returns, and the
+    /// person's race not ended by the wreck. The Eliminator's kill credit and score stay its
+    /// own. Not the original's in any mode but the Eliminator: a caller's choice, for a race
+    /// with no end that a lost craft must not leave short.
+    pub fn set_respawn_destroyed(&mut self, on: bool) {
+        self.respawn_destroyed = on;
+    }
+
+    /// Whether a destroyed craft takes the Eliminator's route back (states 4, 5, 8) rather
+    /// than staying a wreck (state 6): the Eliminator, or [`Self::set_respawn_destroyed`].
+    #[must_use]
+    pub fn eliminator_route(&self) -> bool {
+        self.world.mode() == Mode::Eliminator || self.respawn_destroyed
+    }
 }
 
 impl Race {
@@ -152,7 +170,7 @@ impl Race {
                 self.core.sim.respawn_delay[slot] = 0.0;
                 continue;
             }
-            let delay = if mode == Mode::Eliminator {
+            let delay = if self.core.sim.eliminator_route() {
                 eliminator_respawn_delay(self.core.sim.world.person_flown(slot))
             } else {
                 // The player's own ending is `RaceState::eliminate`; an

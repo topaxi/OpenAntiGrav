@@ -1000,7 +1000,7 @@ impl Race {
                     self.view.hit_sparks.dispatch_anchors(slot),
                 );
             }
-            let eliminator_route = self.core.sim.world.mode() == Mode::Eliminator;
+            let eliminator_route = self.core.sim.eliminator_route();
             let cage = oag_gameplay::cage::pass(
                 self.core.sim.spline.cage(),
                 &mut self.core.sim.world.ships[slot].physics,
@@ -1343,7 +1343,7 @@ impl Race {
         if !self.core.sim.world.mode().craft_collide(people) {
             return;
         }
-        let eliminator_route = self.core.sim.world.mode() == Mode::Eliminator;
+        let eliminator_route = self.core.sim.eliminator_route();
         let rules = self.core.sim.damage_rules();
         let mut touched = [false; oag_gameplay::MAX_SHIPS];
         for a in 0..self.core.sim.world.ship_count as usize {

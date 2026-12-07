@@ -2265,6 +2265,42 @@ jump is cleared at the speed its run-up gives; on the website's no-disc circuit,
 ticks before the jump's lip at 154 units a second, took off at 338 and flew far past the
 landing. Test: `boost_tests::a_takeoff_inside_the_boosted_stretch_refuses_it`.
 
+**No crest the boost flies off a turning road** (ours, chosen, not measured; 2026-12-07).
+The corner model reads a crest as a bend to turn through, never one the craft leaves the
+ground over. Out of the website circuit's vertical loop, it passed a Turbo fired at the
+loop's foot (sample 1232, speed 164, peak 383, stretch 574): the gate's curvature was
+0.00126 against a corner limit of 385.5. The lead-out climbs back to grade over a long
+crest (climb angle easing at 0.0005-0.00075 radians per unit), and its road drifts 44
+units sideways while it climbs. The craft left the road at sample 1301 at 322 units a
+second. It flew straight on for 1.5 s while the road bent away under it, and it came
+down beyond the wall: on 2 of 8 seeds (4 and 6). It did not happen at the field's
+cruising 165, because 165² x 0.00075 = 20 is under the site ship's grounded gravity, 30.
+
+`Line::flight_strays` walks the stretch every 5 units and reads each crest over 10-unit
+chords. Where `speed² x crest` exceeds the hull's grounded gravity
+(`normal_gravity`, scaled as `oag_physics::passive::gravity` scales it), the craft
+launches along the chord it climbed. It falls at the hull's flight gravity and is
+followed over the road segment under it. The gate refuses if, at any tick before it is
+back down, the flight is further from the line than the line's corridor is wide. That is
+the whole width, not one side's reach: Pulse's line runs along an edge of its corridor in
+places (a reach of zero on one side). A per-side bound refused 38 of the 149 verdicts the
+old gate passed on de Konstruct Black's field fixtures, all at samples 2437-2443, on
+flights 0.1 to 15 units past the reach. With them, those fixtures lost two more craft and
+05_Track PHANTOM's field took 8 respawns against 4. With the whole width, every board in
+`opponent_weapons_ground_truth`, `ai_dekonstruct_black_ground_truth` and
+`ai_dekonstruct_symptoms_ground_truth` (21 tests) prints byte-identical to the gate
+without this rule. The site's flight comes down 74.5 units past its 12.8 reach.
+
+A hop that lands on the road is no stray. Road that is not upright (a loop, held by its
+magstrip) and a line with no corridor are not read. The hover spring's pull is left out,
+so the launch test errs toward calling a crest left.
+
+On the website circuit, 8 seeds x 3 craft x 2 minutes: falls go from 2/8 seeds to 0, and
+ticks above 230 units a second from 466 to 219. Tests:
+`boost_tests::a_boost_that_flies_a_crest_off_a_turning_road_is_refused` and
+`a_crest_the_road_holds_or_lands_on_affords_the_boost`. Pulse's lone-craft ground truth
+runs no weapons, so it cannot see this rule; the field fixtures above are the check.
+
 ### Still open, with the next address
 
 - **Why our field closes into formation slower** than the original's, above:
