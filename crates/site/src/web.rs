@@ -28,7 +28,26 @@ struct App {
     escape: Rc<RefCell<bool>>,
     last: f64,
     owed: f64,
+    pads: usize,
     shown: Mode,
+}
+
+/// `log` lines to the browser console, `warn` and above.
+struct Console;
+
+impl log::Log for Console {
+    fn enabled(&self, m: &log::Metadata<'_>) -> bool {
+        m.level() <= log::Level::Warn
+    }
+
+    fn log(&self, r: &log::Record<'_>) {
+        if self.enabled(r.metadata()) {
+            let line = format!("{} {}: {}", r.level(), r.target(), r.args()).into();
+            web_sys::console::warn_1(&line);
+        }
+    }
+
+    fn flush(&self) {}
 }
 
 fn js(e: impl std::fmt::Debug) -> JsValue {
@@ -41,6 +60,9 @@ pub async fn start(
     canvas: web_sys::HtmlCanvasElement,
     on_mode: Option<js_sys::Function>,
 ) -> Result<(), JsValue> {
+    if log::set_logger(&Console).is_ok() {
+        log::set_max_level(log::LevelFilter::Warn);
+    }
     let instance = wgpu::Instance::default();
     let surface = instance
         .create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone()))
@@ -94,6 +116,7 @@ pub async fn start(
         escape,
         last: now(),
         owed: 0.0,
+        pads: 0,
         shown: Mode::Attract,
     }));
 
@@ -154,6 +177,11 @@ impl App {
     fn tick(&mut self) {
         let inputs = self.controls.player_snapshots();
         let pressed = !self.controls.device_presses().is_empty();
+        let pads = self.controls.connected_pads().len();
+        if pads != self.pads {
+            self.pads = pads;
+            web_sys::console::log_1(&format!("oag-site: {pads} pad(s)").into());
+        }
         if std::mem::take(&mut *self.escape.borrow_mut()) {
             self.site.release();
         } else if pressed && self.site.mode == Mode::Attract {

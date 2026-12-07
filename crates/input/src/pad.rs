@@ -1109,7 +1109,10 @@ fn pad_caps(pad: &gilrs::Gamepad<'_>) -> crate::prompt::PadCaps {
     let count =
         |flags: &[bool]| u8::try_from(flags.iter().filter(|set| **set).count()).unwrap_or(0);
     crate::prompt::PadCaps {
-        sdl_mapped: pad.mapping_source() == gilrs::MappingSource::SdlMappings,
+        // The browser's Gamepad API lists game controllers only, and gilrs's web backend
+        // holds no state for a button until it moves, so the counts below read zero there.
+        sdl_mapped: pad.mapping_source() == gilrs::MappingSource::SdlMappings
+            || cfg!(target_arch = "wasm32"),
         face_buttons: count(&[
             has_button(gilrs::Button::South),
             has_button(gilrs::Button::East),
