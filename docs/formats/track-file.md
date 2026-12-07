@@ -231,6 +231,32 @@ REMIX's CUSTOM always takes the track side from the host's disc and lists a file
 machine has no disc of dimmed. `track.titles`, when present, limits the titles whose craft may race
 it.
 
+### A race with no disc, in code
+
+`oag_raceplay::track_race` builds a race on a `Track` with nothing read from any
+disc, for a caller that has no title at all (a demo, a web page's background):
+`setup(track, ship(), seed)` maps the track into the simulation as
+`--track-file` does, `start(setup, view, craft)` keeps that many craft, all
+flown by the AI with slot 0 on the autopilot, as an attract demo has it. The
+ship, `ship()`, is ours, tuned so the AI laps at about 150 units a second and a
+mag floor holds it through a vertical loop. The test
+`tests::track_race::every_craft_laps_a_track_file_with_no_disc` races three
+craft on the fixture oval.
+
+### Measuring a track's loops
+
+```sh
+cargo run -p oag-trackfile --example track_loops -- <manifest.track.toml> [side-view.csv]
+```
+
+For every spline path that turns over (its up vector points below the horizon),
+prints the loop's height and extent in its own plane, where it exits against
+where it entered, its lateral drift, the road's width through it, and the radius
+of curvature against the turn; the csv is the side view, point by point. It reads
+any track file, so a disc circuit exported to one
+(`cargo run -p oag-raceplay --example export_track -- <image> <track or -> <out.track.toml>`,
+written under `data/` and never committed) is measured the same way as one of ours.
+
 ## Zone mode on a track file
 
 `--mode zone` on a track file, RACE REMIX's MODE Zone on CUSTOM and a campaign `zone` event with

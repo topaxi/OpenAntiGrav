@@ -6,7 +6,7 @@
 //! `cargo run -p oag-trackfile --example track_loops -- <manifest.track.toml> [csv-out]`
 //!
 //! The csv holds every loop point in the loop's plane (along, up, lateral), its radius and the
-//! road's width: a side view.
+//! road's width: a side view (`docs/formats/track-file.md`, "Measuring a track's loops").
 
 use std::error::Error;
 

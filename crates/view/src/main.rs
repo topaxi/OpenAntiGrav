@@ -53,7 +53,9 @@ struct Cli {
     log: oag_log::tool::LogArgs,
 
     /// `<image>:<path-on-disc>`, for example
-    /// `data/images/pulse-psp-usa.chd:PSP_GAME/USRDIR/FE.wad`.
+    /// `data/images/pulse-psp-usa.chd:PSP_GAME/USRDIR/FE.wad`. Not given with
+    /// `--collision-file`, which reads no disc.
+    #[arg(required_unless_present = "collision_file", default_value = "")]
     archive: String,
 
     /// A file of candidate names, one per line, used to label assets.
