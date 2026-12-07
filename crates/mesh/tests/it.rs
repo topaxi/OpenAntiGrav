@@ -117,6 +117,7 @@ mod tangent_guarded_fetches;
 mod threaded_pipelines;
 mod velocity_target;
 mod vertex_buffer_census_ground_truth;
+mod vita_emistint_lit_path;
 mod vita_fc17_edge_lit_path;
 mod weapon_pad_order_ground_truth;
 mod zone_recolour;
