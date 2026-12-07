@@ -1174,6 +1174,7 @@ fn draw_frame_scaled(
             anisotropy: Anisotropy::Off,
             zone: stage,
             receives_shadow: mesh_render::ShadowReceiver::Never,
+            // No Zone stage, shadow map or shadow receiver: this draws one model against nothing.
             ..mesh_render::BuildOptions::new(FORMAT)
         },
     )

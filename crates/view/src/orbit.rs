@@ -492,6 +492,7 @@ impl Scene {
             mesh_render::BuildOptions {
                 anisotropy,
                 receives_shadow: mesh_render::ShadowReceiver::Never,
+                // The asset viewer runs no bloom, so the glow mask is moot; no Zone stage, shadow map or receiver: it shows one model against nothing.
                 ..mesh_render::BuildOptions::new(target_format)
             },
         )?;

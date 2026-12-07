@@ -219,6 +219,7 @@ fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model) -> [u8; 4] {
             // "drawn" and "discarded" differ in every channel rather than in three.
             glow: mesh_render::GlowMask::Written,
             receives_shadow: mesh_render::ShadowReceiver::Never,
+            // No Zone stage, shadow map or shadow receiver: this draws one model against nothing.
             ..mesh_render::BuildOptions::new(FORMAT)
         },
     )
