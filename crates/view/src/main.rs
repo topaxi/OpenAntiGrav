@@ -1237,7 +1237,7 @@ fn single_colour(
         .map(|spec| {
             spec.split(',')
                 .filter_map(|part| match part {
-                    "cross" => points.iter().filter(|p| p.pos[1].abs() < 1.0).min_by(|a, b| {
+                    "cross" => points.iter().filter(|p| p.pos[1].abs() < 1.0 && p.tangent[1].abs() < 0.01).min_by(|a, b| {
                         let d = |p: &oag_vex::track::SplinePoint| p.pos[0].hypot(p.pos[2]);
                         d(a).total_cmp(&d(b))
                     }),
