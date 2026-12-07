@@ -19,6 +19,9 @@ pub const TICK_SECONDS: f64 = 1.0 / 60.0;
 /// and the camera returns to the attract view.
 pub const IDLE_SECONDS: f64 = 20.0;
 
+/// How many times the chase view's grid cuts each side of a collision triangle.
+pub const FINE_DIVISIONS: u16 = 4;
+
 /// The slot a player is handed.
 pub const PLAYER_SLOT: usize = 0;
 
@@ -138,6 +141,7 @@ impl Site {
                 height,
                 line: (line * scale).max(1.0),
                 fade,
+                fine: matches!(self.mode, Mode::Playing { .. }),
             },
             craft,
         )

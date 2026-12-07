@@ -33,6 +33,8 @@ pub struct Frame {
     pub line: f32,
     /// Distance at which a line has faded to its floor; 0 for none.
     pub fade: f32,
+    /// Draw the track's fine grid rather than its collision mesh.
+    pub fine: bool,
 }
 
 /// The pipeline and the two segment buffers.
@@ -43,6 +45,9 @@ pub struct Wire {
     bind_group: wgpu::BindGroup,
     track: wgpu::Buffer,
     track_count: u32,
+    fine: wgpu::Buffer,
+    fine_count: u32,
+    use_fine: bool,
     craft: wgpu::Buffer,
     craft_count: u32,
 }
@@ -50,9 +55,15 @@ pub struct Wire {
 const CRAFT_CAPACITY: u64 = 256;
 
 impl Wire {
-    /// Builds the pass for a `format` target, with `track` uploaded once.
+    /// Builds the pass for a `format` target, with the track's two grids, `track` and
+    /// `fine`, uploaded once.
     #[must_use]
-    pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat, track: &[Segment]) -> Self {
+    pub fn new(
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+        track: &[Segment],
+        fine: &[Segment],
+    ) -> Self {
         use wgpu::util::DeviceExt;
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("site wire"),
@@ -132,6 +143,11 @@ impl Wire {
             contents: bytemuck::cast_slice(track),
             usage: wgpu::BufferUsages::VERTEX,
         });
+        let fine_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("site track fine"),
+            contents: bytemuck::cast_slice(fine),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
         let craft = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("site craft"),
             size: CRAFT_CAPACITY * std::mem::size_of::<Segment>() as u64,
@@ -144,6 +160,9 @@ impl Wire {
             bind_group,
             track: track_buffer,
             track_count: track.len() as u32,
+            fine: fine_buffer,
+            fine_count: fine.len() as u32,
+            use_fine: false,
             craft,
             craft_count: 0,
         }
@@ -166,6 +185,7 @@ impl Wire {
         let craft = &craft[..craft.len().min(CRAFT_CAPACITY as usize)];
         queue.write_buffer(&self.craft, 0, bytemuck::cast_slice(craft));
         self.craft_count = craft.len() as u32;
+        self.use_fine = frame.fine;
     }
 
     /// Clears `view` and draws the track and the craft into it.
@@ -188,8 +208,13 @@ impl Wire {
         });
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &self.bind_group, &[]);
-        pass.set_vertex_buffer(0, self.track.slice(..));
-        pass.draw(0..6, 0..self.track_count);
+        let (track, count) = if self.use_fine {
+            (&self.fine, self.fine_count)
+        } else {
+            (&self.track, self.track_count)
+        };
+        pass.set_vertex_buffer(0, track.slice(..));
+        pass.draw(0..6, 0..count);
         if self.craft_count > 0 {
             // Twice: additive, so the craft read brighter than the road in the one colour.
             pass.set_vertex_buffer(0, self.craft.slice(..));

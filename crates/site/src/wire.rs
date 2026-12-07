@@ -15,22 +15,38 @@ pub struct Segment {
     pub b: [f32; 3],
 }
 
-/// Every edge of every collision triangle on `track`, each drawn once.
+/// Every edge of every collision triangle on `track`, each drawn once, with each triangle
+/// cut `divisions` times along each side first: 1 draws the collision mesh as it is, more
+/// draws a finer grid on the same surface for a camera close to it.
 #[must_use]
-pub fn track(track: &oag_trackfile::Track) -> Vec<Segment> {
-    let key = |p: [f32; 3]| p.map(|c| (c * 8.0).round() as i32);
+pub fn track(track: &oag_trackfile::Track, divisions: u16) -> Vec<Segment> {
+    let n = f32::from(divisions.max(1));
+    let key = |p: Vec3| p.to_array().map(|c| (c * 8.0).round() as i32);
     let mut seen = HashSet::new();
     let mut out = Vec::new();
+    let mut edge = |a: Vec3, b: Vec3| {
+        let (ka, kb) = (key(a), key(b));
+        if seen.insert(if ka <= kb { (ka, kb) } else { (kb, ka) }) {
+            out.push(Segment {
+                a: a.to_array(),
+                b: b.to_array(),
+            });
+        }
+    };
     for node in &track.nodes {
         for mesh in &node.geometry.meshes {
             for t in &mesh.triangles {
-                for (i, j) in [(0, 1), (1, 2), (2, 0)] {
-                    let a = mesh.vertices[usize::from(t[i])];
-                    let b = mesh.vertices[usize::from(t[j])];
-                    let (ka, kb) = (key(a), key(b));
-                    let edge = if ka <= kb { (ka, kb) } else { (kb, ka) };
-                    if seen.insert(edge) {
-                        out.push(Segment { a, b });
+                let [a, b, c] = t.map(|i| Vec3::from(mesh.vertices[usize::from(i)]));
+                let at = |i: u16, j: u16| {
+                    a + (b - a) * (f32::from(i) / n) + (c - a) * (f32::from(j) / n)
+                };
+                let d = divisions.max(1);
+                for i in 0..d {
+                    for j in 0..d - i {
+                        let (p, q, r) = (at(i, j), at(i + 1, j), at(i, j + 1));
+                        edge(p, q);
+                        edge(q, r);
+                        edge(r, p);
                     }
                 }
             }
