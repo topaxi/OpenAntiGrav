@@ -27,6 +27,12 @@ struct Ladder {
 fn every_site_craft_is_held_through_the_loop_and_laps() {
     let track = oag_trackfile::infinity::track();
     let spline = Spline::from_track(&track.ai);
+    // The loop's top: the highest point on the track's centre line.
+    let top = track.ai.paths[0]
+        .points
+        .iter()
+        .map(|p| p.pos[1])
+        .fold(f32::MIN, f32::max);
     let mut race = site::start(
         site::setup(track, site::handling(), 7),
         ViewSetup::headless(),
@@ -70,8 +76,8 @@ fn every_site_craft_is_held_through_the_loop_and_laps() {
         }
     }
     for (slot, ladder) in ladders.iter().enumerate() {
-        // The loop's top is 170 above grade; the craft holds about 8 under it.
-        assert!(ladder.top_locked > 150.0, "slot {slot}: {ladder:?}");
+        // Held through the top: the craft rides about a ride height under the centre line.
+        assert!(ladder.top_locked > top - 20.0, "slot {slot}: top {top}, {ladder:?}");
         assert!(ladder.slowest_locked > 100.0, "slot {slot}: {ladder:?}");
         assert!(ladder.released >= 2, "slot {slot}: {ladder:?}");
         assert!(ladder.wraps >= 2, "slot {slot}: {ladder:?}");
