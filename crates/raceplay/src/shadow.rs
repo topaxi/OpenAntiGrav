@@ -374,21 +374,22 @@ const CLASS_OCCLUDER: u32 = 0x3c3;
 pub fn assets(
     archives: &mut oag_assets::Archives,
     teams: &[String],
-    race: &oag_title::RaceDefaults,
+    title: &oag_title::Title,
     mode: oag_race::Mode,
     resolution: oag_display::display::ShadowResolution,
     report: &mut Vec<String>,
 ) -> Assets {
     Assets {
-        silhouettes: silhouettes(archives, teams, race, mode, report),
-        hulls: hulls(archives, teams, race, mode, report),
+        silhouettes: silhouettes(archives, teams, title.race, mode, report),
+        hulls: hulls(archives, teams, title.race, mode, report),
         ship_axis: None,
         resolution,
+        hull_shade: title.hull_shade,
     }
 }
 
-/// What a race's shadows are built from: what [`assets`] read off the craft, and how many
-/// texels the maps get.
+/// What a race's shadows are built from: what [`assets`] read off the craft, how many
+/// texels the maps get, and how the craft's title shades a hull.
 #[derive(Debug, Default)]
 pub struct Assets {
     /// One `blob` shadow silhouette per grid slot, slot 0 the player's: the disc's own where
@@ -405,4 +406,7 @@ pub struct Assets {
     pub ship_axis: Option<[f32; 3]>,
     /// The player's `graphics.shadow_resolution` ([`crate::Options::shadow_resolution`]).
     pub resolution: oag_display::display::ShadowResolution,
+    /// How the hull takes the sun's shade under the `original` tier: the craft's title's
+    /// [`oag_title::Title::hull_shade`].
+    pub hull_shade: oag_title::shadow::HullShade,
 }
