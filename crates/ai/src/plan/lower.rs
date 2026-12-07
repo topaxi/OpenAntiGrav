@@ -34,16 +34,18 @@ pub(super) enum Lowering {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Step {
     /// Once per tick: a sample held by `k` ticks of the lookback comes down
-    /// by [`LOWER`] to the `k`th power in one failure. What an excursion off
-    /// the line still gets; the AI determinism reference pins it.
+    /// by [`LOWER`] to the `k`th power in one failure. Every failure but a
+    /// wall on the climb from the grid: per sample for every wall made the
+    /// Pulse field slower and less clean, and an excursion off the line is
+    /// what the AI determinism reference pins.
     PerTick,
-    /// Once per sample, from the slowest the craft did there: a wall. At low
-    /// speed, or where the line's samples are further apart than a tick's
-    /// travel, the lookback sits several ticks on each sample, and per tick a
-    /// single wall took them down by many steps at once (the website's
-    /// figure-eight: one touch at 165.6 u/s left ceilings of 127-138 behind
-    /// it and a dip to 105-115 mid-corner; `docs/gameplay/ai.md`, "A wall
-    /// steps each sample once"). The same rule [`SpeedPlan::slow_held_run_up`]
+    /// Once per sample, from the slowest the craft did there: a wall on the
+    /// climb from the grid ([`super::launch`]). Where the line's samples are
+    /// further apart than a tick's travel the lookback sits several ticks on
+    /// each, and per tick one touch took them down by many steps at once (the
+    /// website's figure-eight: one touch at 165.6 u/s, ceilings of 127-138
+    /// behind it, a dip to 105-115 mid-corner; `docs/gameplay/ai.md`, "The
+    /// climb from the grid"). The same rule [`SpeedPlan::slow_held_run_up`]
     /// keeps for a held run-up.
     PerSample,
 }
