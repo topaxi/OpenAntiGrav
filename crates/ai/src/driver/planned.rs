@@ -57,6 +57,21 @@ pub(super) fn plan_slack(ctx: &Context<'_>, personality: &Personality, index: us
     level.max(traffic(ctx))
 }
 
+/// How much of a lane ([`super::Lanes`]) a driver keeps at line sample `index`: all of it,
+/// but near a tight wall or into a diving gap only what traffic gives back, as
+/// [`plan_slack`] does for the rest of its character. Unlike that, not scaled by level:
+/// a lane is where the field races, not a handicap.
+pub(super) fn lane_share(ctx: &Context<'_>, index: usize) -> f32 {
+    match ctx.plan.filter(|plan| plan.len() == ctx.line.len()) {
+        Some(plan)
+            if plan.tight_within(index, TIGHT_REACH) || ctx.line.is_diving_approach(index) =>
+        {
+            traffic(ctx)
+        }
+        _ => 1.0,
+    }
+}
+
 /// How far ahead of a sample the plan passed a wall closely (`SpeedPlan::tight_within`)
 /// a driver holds the plan's own line, in world units: on a tight corner the plan is
 /// clean only on its line, at its speed. HD's Talon's Junction, line sample 3188: an

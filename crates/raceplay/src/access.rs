@@ -498,6 +498,12 @@ impl RaceSim {
         self.wall_contact_ticks.get(slot).copied().unwrap_or(0)
     }
 
+    /// The tuning the field's AI drives with; [`Self::set_ai_tuning`] replaces it.
+    #[must_use]
+    pub fn ai_tuning(&self) -> oag_ai::Tuning {
+        self.ai_tuning
+    }
+
     /// `slot`'s latest wall or craft contact, with the tick it happened on: compare it with
     /// [`oag_gameplay::World::tick`] for "this tick".
     #[must_use]
