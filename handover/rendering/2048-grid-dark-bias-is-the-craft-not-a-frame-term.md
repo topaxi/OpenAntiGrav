@@ -15,6 +15,17 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
 
 ## Open
 
+- **2026-12-07 (`ec-craft`): the craft's occlusion colour is wired; the paint's race-variant light is not.** The Vita hull programs
+  multiply `VertexColour1.rgb` (a grey baked occlusion) into albedo and specular, and ours drew white
+  ([hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), wired for the three read families). Posed pair
+  numbers, whole frame / hull box error / box bias: `empire-climb` 19.20 / 27.08 / +8.7,+4.6,+2.3 to 19.18 / 26.89 /
+  +21.3,+15.4,+10.8; `mall` 22.11 / 27.45 / -19.6,-11.2,-6.1 to 21.17 / 22.50 / -6.8,+0.9,+3.3. The structure error went (plate 48.5 to 35.3
+  on Empire Climb), the level did not on Empire Climb: the race hull draws `#13+` (`ibl` six-colour ambient cube,
+  `probeOffsetAndDiffuse`, `paraboloidReflectionTex * Refbrightness`), not the constant-ambient `#3`/`#5` ours imitates. Open: the
+  writer of engine-param slot `0x24` (`ibl`, registered `0x8101dc76`; `.probes` is PVS data, not it) and the reflection's
+  wiring from `skyParaboloid.gxt`. Method: live read of the six `vec3` at the Empire Climb grid, or find the slot-`0x24` writer
+  (28 `movs r1, #0x24` sites, none read). The camera shift is not a term: the original's hull centroid wanders 5.6 px in x
+  over its own 10 settled frames (`pair.json`), and a 4 px shift buys 0.44 of the frame's 19.18.
 - **Region worth on the posed pair (ec-scout, 2026-12-07).** Mean grey 19.20 on `2048-vita/empire-climb`, reproduced by
   `magick ... -colorspace Gray -compose difference -composite`. Each region's theirs pixels pasted into ours; the drop is an upper bound
   (grey worth, bias theirs minus ours R/G/B): craft minus plate 4.78 (+10/+5/+2); right stands and barriers 2.32 (+19/+11/+7, partly an
