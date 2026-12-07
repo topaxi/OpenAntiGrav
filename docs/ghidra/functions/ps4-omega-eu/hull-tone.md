@@ -529,11 +529,9 @@ plan is an advert billboard (`Data/billboards/HD_Adverts/Feisar/feisaratg_landsc
   the weight exists there. It has no `shCoeffs` name and no `(shadow)` key, and its probe file is `track.probes` (`0x81422ba8`,
   1,112-byte records), not `.shprobes`: what `K` scales on the Vita is unread. Next address: the references to `0x815094e0`
   and the GXP hull program's use of the constant.
-- **2048, the vertex colour: checked, applies as far as the declaration, not wired.** The Vita's `Diffuse_Vcol` and
-  `Diffuse_With_Specular_From_Alpha_N_Vcol` vertex programs declare `VertexColour1` with four components
-  (`scripts/vita-gxp.py grep <data.psarc>:materials/ships/diffuse VertexColour1`: the base archive and both patch archives,
-  e.g. `Diffuse_Vcol.rcsmaterial` program 2 at `0xda0`), so the stream is there. What the fragment programs do with it is not
-  read (the GXP reader stops at the container). Ours reads no hull colour on the Vita: `vertex_colour1()` accepts the PS4
-  type only. HD multiplies it and is wired (`skin::light_inputs`).
+- **2048, the vertex colour: ported (2026-12-07, `ec-craft`).** The Vita's `2048_ship_paint_shiny_final`, `2048_ship_tech` and
+  `2048_ship_plastic` pixel programs multiply `VertexColour1.rgb` (interpolant 0) into the texel pair and the specular; wired for
+  those three families (`psp2::hull_colour::VITA_FAMILIES`), own test `psp2_hull_vertex_colour_ground_truth`. Evidence and the
+  still-unread race-variant light (`ibl` cube, sky reflection): [hull-colour.md](../vita-2048-eu-v104/hull-colour.md).
 - **HD**: its hull ambient is `4 * irradiance` from `track.probes` and is wired (`docs/rendering/hd-ship-materials.md`,
   "Finding 5"); it has no `K`.
