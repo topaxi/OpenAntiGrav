@@ -18,8 +18,8 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
 - **Region worth on the posed pair (ec-scout, 2026-12-07).** Mean grey 19.20 on `2048-vita/empire-climb`, reproduced by
   `magick ... -colorspace Gray -compose difference -composite`. Each region's theirs pixels pasted into ours; the drop is an upper bound
   (grey worth, bias theirs minus ours R/G/B): craft minus plate 4.78 (+10/+5/+2); right stands and barriers 2.32 (+19/+11/+7, partly an
-  opponent's pose); HUD all boxes 2.97 (mixed with road, measure text alone); sky top-left 1.03 and top-right 0.98 (+4/+5/+5, flare haze
-  unwired on 2048); opponent shadows 0.88 and 0.16 (ours hard-edged, original faint); road tint offset alone 0.38; bridge billboard 0.38
+  opponent's pose); HUD all boxes 2.97 (mixed with road, measure text alone); sky top-left 1.03 and top-right 0.98 (+4/+5/+5, haze round
+  the wired flare); opponent shadows 0.88 and 0.16 (ours hard-edged, original faint); road tint offset alone 0.38; bridge billboard 0.38
   (original blue-white, ours dark); rear plate 0.42 (-26 red bias). Next lane: the stands (read which pass draws them, estimate 20 min,
   confidence 50); the sky residual is checked against the wired flare (`docs/ghidra/functions/vita-2048-eu-v104/lens-flare.md`). The ship shadows are the
   original's `ShipShadow_DrawCasters_q` (`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`); which of our passes draws the sharp
