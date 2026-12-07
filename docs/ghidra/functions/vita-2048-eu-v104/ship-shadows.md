@@ -356,6 +356,32 @@ Checked, differs (confidence 75), from `/omega/eboot-ps4-omega-eu.bin`; the re-s
   key to read it from, so it is either `Lighting.Sun direction`, the shadow-light
   vector, or hard-wired. `FUN_015c63a0` is a 55 KB function; not read further.
 
+## Does 2048 shade its hull from a per-craft depth map, as Omega does? (2026-12-07, `pr-hull-shadow`)
+
+**Checked, applies in part, not wired (confidence 55).** Omega's hull takes its shade from one depth map per craft that
+holds the circuit's pieces in the craft's light column and the craft itself
+([track-shadow.md](../ps4-omega-eu/track-shadow.md), "Wired"). 2048 has the producing half: the environment-over-craft pass
+(`ShipEnvShadow_DrawAll_q` `0x8102d92a`, `ShipEnvShadow_RenderForShip_q` `0x8102d748`, confidence 62) draws track chunks
+whose bounding sphere reaches the craft's sun line, from the sun, through a per-ship matrix at `ship + 0x88`, and its gate
+`Draw Ship Env Shadows` is on in every race. The caster pass this page's "What the caster pass writes" reads
+(`occlusionMap`, white clear, black casters) is the other direction: the craft's shadow on the road, so it is no evidence
+for the hull. **Unread, so not wired:** the target the per-ship pass draws into, and whether any hull fragment program
+(`2048_Ship_Paint_*`) samples it. No `Title::hull_shade` variant is added: 2048 stays `RoadMaskTimesSelf`, and
+`original_shadows` is `Unbuilt` there.
+
+**Read recipe for an opus follow-up (about 2 hours, needs Ghidra on `eboot.elf`, not a capture):**
+
+1. `ShipEnvShadow_RenderForShip_q` (`0x8102d748`): which render target and texture the per-ship matrix draws into, and
+   what global slot it is bound to afterwards (the per-ship counterpart of `0x66` / `0x69`).
+2. `ShipEnvShadow_DrawAll_q` (`0x8102d92a`) and its caller `FUN_8101bc7a`: when it runs and what it leaves bound before
+   the craft is drawn.
+3. The hull's receiver: `scripts/vita-gxp.py grep` for the samplers a `2048_Ship_Paint_Shiny_FINAL.rcsmaterial`
+   `Directional*` fragment program binds (program #5 at `0x1a00`, "How a Vita `.rcsmaterial` names its technique programs"),
+   then `scripts/vita-usse.py disasm` for a depth compare against the per-ship map, and which term it scales
+   (Omega's is the sun term, `hull-tone.md`).
+4. If a hull program binds it: the nine taps and bias, then wire a `HullShade` variant on `oag_title::Title::hull_shade` and
+   build `original_shadows` for 2048.
+
 ## Open
 
 - The depth pass: what `FUN_810431a0` draws into the 256 x 256 depth map, and the depth orientation
