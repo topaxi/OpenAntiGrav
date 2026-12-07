@@ -576,8 +576,7 @@ pub fn run(
                 weather: render_profile.weather,
                 hull_shake: true,
                 hud_text_rows_down: 0,
-                // The front-end capture path never poses a ship, so there is
-                // nothing for a forced boost state to be aged relative to.
+                // The front-end capture path never poses a ship: nothing to age a forced boost state against.
                 pose_boost: None,
                 pose_intensity: None,
                 pose_speed: None,
