@@ -19,15 +19,15 @@ use crate::Track;
 const HALF_WIDTH: f32 = 20.0;
 const WALL_HEIGHT: f32 = 12.0;
 /// Lemniscate scale: the half-width of the whole figure.
-const SCALE: f32 = 1100.0;
+const SCALE: f32 = 1500.0;
 const SPACING: f32 = 36.0;
-const LOOP_RADIUS: f32 = 100.0;
+const LOOP_RADIUS: f32 = 170.0;
 /// Forward drift per radian of loop, so the track overhangs itself.
-const LOOP_DRIFT: f32 = 60.0;
+const LOOP_DRIFT: f32 = 80.0;
 /// Sideways drift of the entry and exit strips from the loop's axis.
-const LOOP_SIDE: f32 = 48.0;
+const LOOP_SIDE: f32 = 60.0;
 /// Arc length on either side of the crossing that the loop and its lead-in replace.
-const WINDOW: f32 = 560.0;
+const WINDOW: f32 = 760.0;
 
 type V3 = [f32; 3];
 
