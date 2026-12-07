@@ -442,7 +442,7 @@ compare.
 - **Implementation.** `psp2::vita_slots::vita_emistint_slots` gives each instance a glow-table row of
   `PROGRAM_VITA_TINTED_EMISSIVE` (42) carrying its tint, and `is_vita_unlit_emissive` takes it off the ambient and
   sun terms; `shade.wesl` multiplies `surface_linear` by the row's tint. The tint stays linear and unsquared, like
-  every other 2048 emissive tint here. The law comes from one shared `objectlibrary` file, so it applies to every
+  every other 2048 emissive tint here. Program codes above 31 share bit 31 of the circuit's `program_codes` mask, so the shader tests mode 42 with `program_high` (the first wiring tested it with `program_in` and the multiplier never fired in a circuit). Measured on `2048-vita/empire-climb`'s far ramp (x385-470, y143-165, mean R/G/B): original 52.4/60.8/60.0, ours before 87.7/76.0/68.9, after 49.4/58.4/56.8; the blend stays alpha-over (additive 64.4/72.9/70.8 and opaque 55.9/71.9/70.4 are further off). The law comes from one shared `objectlibrary` file, so it applies to every
   circuit that uses the family (Park, Sol, Bridge, Arena, Mall, Tower, Square, Cathedral, Subway, Altima).
 - **Omega: checked, applies in name, not wired.** Omega re-ships the file (tower 38 draws) with the same
   `emisiveTint` uniform, but its pixel program also declares `constantAmbientColour`, `liveLighting0diffuse` and
