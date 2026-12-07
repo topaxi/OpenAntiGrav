@@ -177,7 +177,7 @@ fn one_lap_campaign(title: &str, track: &str) -> oag_testdata::scratch::TempDir 
     write(
         &dir.join("oag-mod.toml"),
         &format!(
-            r#"toml-schema = {{ location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }}
+            r#"toml-schema = {{ location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }}
 
 [mod]
 id = "test.one-lap"
@@ -193,7 +193,7 @@ titles = ["{title}"]
     write(
         &dir.join("campaigns/one.toml"),
         &format!(
-            r#"toml-schema = {{ location = "https://oag.topaxi.com/mods/schemas/v1/campaign.tosd", version = "1.0.0" }}
+            r#"toml-schema = {{ location = "https://openantigrav.pages.dev/mods/schemas/v1/campaign.tosd", version = "1.0.0" }}
 
 [campaign]
 id = "one"

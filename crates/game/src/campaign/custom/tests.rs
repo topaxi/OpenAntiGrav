@@ -551,7 +551,7 @@ fn a_campaign_racing_a_mod_turned_off_is_left_out_saying_so() {
 /// given `[campaign]` lines and with `extra` appended to the third event.
 fn ladder_campaign(setting: &str, n: usize, extra: &str) -> Result<Custom, String> {
     let mut text = format!(
-        "toml-schema = {{ location = \"https://oag.topaxi.com/mods/schemas/v1/campaign.tosd\", version = \"1.0.0\" }}\n\
+        "toml-schema = {{ location = \"https://openantigrav.pages.dev/mods/schemas/v1/campaign.tosd\", version = \"1.0.0\" }}\n\
          [campaign]\nid = \"ladder\"\nname = \"Ladder\"\n{setting}\n[[grid]]\nid = \"g0\"\n"
     );
     for i in 0..n {
@@ -647,7 +647,7 @@ fn a_ramp_with_no_base_starts_at_the_bottom() {
 
 #[test]
 fn a_ramp_steps_up_with_the_cell_order_across_tiers() {
-    let text = "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/campaign.tosd\", version = \"1.0.0\" }\n\
+    let text = "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/campaign.tosd\", version = \"1.0.0\" }\n\
         [campaign]\nid = \"t\"\nname = \"T\"\ndifficulty = \"easy\"\nprogression = \"ramp\"\n\
         [[grid]]\nid = \"a\"\n[[grid.event]]\nslot = [0, 0]\nmode = \"race\"\ntrack = \"01_Track\"\nclass = \"venom\"\n\
         [[grid.event]]\nslot = [1, 0]\nmode = \"race\"\ntrack = \"01_Track\"\nclass = \"venom\"\n\
@@ -711,7 +711,7 @@ fn the_example_starts_its_opponents_at_medium_and_a_cells_own_rung_wins() {
 }
 
 fn medals_mod() -> oag_mod::Mod {
-    let manifest = r#"toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+    let manifest = r#"toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 
 [mod]
 id = "test.hd-medals"
@@ -808,7 +808,7 @@ colour = "#df942f"
 /// with a harder rung; `b` needs platinum on `a`.
 fn platinum_campaign(tiers: &str) -> Result<Custom, String> {
     let text = format!(
-        "toml-schema = {{ location = \"https://oag.topaxi.com/mods/schemas/v1/campaign.tosd\", version = \"1.0.0\" }}\n\
+        "toml-schema = {{ location = \"https://openantigrav.pages.dev/mods/schemas/v1/campaign.tosd\", version = \"1.0.0\" }}\n\
          {tiers}\n[campaign]\nid = \"plat\"\nname = \"Plat\"\n\n[[grid]]\nid = \"g0\"\n\n\
          [[grid.event]]\nid = \"a\"\nslot = [1, 1]\nmode = \"time_trial\"\ntrack = \"01_Track\"\nclass = \"venom\"\n\
          unlock = {{ open = true }}\n\
@@ -1000,7 +1000,7 @@ fn a_launch_keeps_a_tier_by_name_and_names_the_tiers_the_title_has_no_phrase_for
 /// A mod with campaigns of its own and a 8x96 PNG atlas: four rows (platinum, gold, silver,
 /// bronze) in each of three difficulty blocks, `[campaign-medals] source = { mod = "atlas" }`.
 fn atlas_mod() -> oag_mod::Mod {
-    let manifest = r#"toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+    let manifest = r#"toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 
 [mod]
 id = "test.medal-atlas"
@@ -1182,7 +1182,7 @@ fn a_mod_folders_strings_files_are_read_by_language() {
     std::fs::create_dir_all(dir.join("strings")).unwrap();
     std::fs::write(
         dir.join("oag-mod.toml"),
-        "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/mod.tosd\", version = \"1.0.0\" }\n[mod]\nid = \"oag.words\"\nname = \"Words\"\nversion = \"1.0.0\"\nauthors = [\"t\"]\nlicense = \"MIT\"\ndescription = \"d\"\ntitles = [\"wipeout-pulse\"]\n",
+        "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd\", version = \"1.0.0\" }\n[mod]\nid = \"oag.words\"\nname = \"Words\"\nversion = \"1.0.0\"\nauthors = [\"t\"]\nlicense = \"MIT\"\ndescription = \"d\"\ntitles = [\"wipeout-pulse\"]\n",
     )
     .unwrap();
     std::fs::write(dir.join("strings/english.toml"), WORDS_ENGLISH).unwrap();
@@ -1197,7 +1197,7 @@ fn a_mod_folders_strings_files_are_read_by_language() {
 /// A one-event campaign of `mode` with `rules` on it.
 fn with_rules(mode: &str, rules: &str) -> Result<Custom, String> {
     let text = format!(
-        r#"toml-schema = {{ location = "https://oag.topaxi.com/mods/schemas/v1/campaign.tosd", version = "1.0.0" }}
+        r#"toml-schema = {{ location = "https://openantigrav.pages.dev/mods/schemas/v1/campaign.tosd", version = "1.0.0" }}
 [campaign]
 id = "r"
 name = "R"

@@ -67,7 +67,7 @@ fn a_missing_foreign_or_broken_file_is_no_seat() {
     assert_eq!(load_from(&path, "Wipeout Pulse", 1), None);
     std::fs::write(
         &path,
-        "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/pilot.tosd\", version = \"1.0.0\" }\n",
+        "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/pilot.tosd\", version = \"1.0.0\" }\n",
     )
     .unwrap();
     assert_eq!(load_from(&path, "Wipeout Pulse", 1), None);

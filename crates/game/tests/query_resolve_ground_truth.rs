@@ -7,7 +7,7 @@ use oag_game::{boot, title_lists};
 use oag_ui::language::StringTable;
 use oag_ui::menu::{Choice, Definition, Menu, Query, Value};
 
-const HEADER: &str = r#"toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/menu.tosd", version = "1.0.0" }
+const HEADER: &str = r#"toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd", version = "1.0.0" }
 root = "main"
 [[page]]
 id = "main"
@@ -78,7 +78,7 @@ fn a_title_that_cannot_be_opened_keeps_the_row_on_its_list() {
 
 /// TITLE, then TEAM listing that title's teams for CLASS, then VARIANT listing TEAM's
 /// variants: the chain a two-title page has.
-const CHAIN: &str = r#"toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/menu.tosd", version = "1.0.0" }
+const CHAIN: &str = r#"toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd", version = "1.0.0" }
 root = "main"
 [[page]]
 id = "main"

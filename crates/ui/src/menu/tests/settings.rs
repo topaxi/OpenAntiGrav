@@ -53,7 +53,7 @@ fn race_menu() -> Menu {
     Menu::new(
         Definition::parse(
             r#"
-            toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/menu.tosd", version = "1.0.0" }
+            toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd", version = "1.0.0" }
             root = "race"
             [[page]]
             id = "race"
@@ -155,7 +155,7 @@ fn a_page_in_the_list_draws_rules_columns_and_arrows() {
 fn only_a_usable_focused_value_blooms() {
     let definition = Definition::parse(
         r#"
-        toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/menu.tosd", version = "1.0.0" }
+        toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd", version = "1.0.0" }
         root = "race"
         [[page]]
         id = "race"

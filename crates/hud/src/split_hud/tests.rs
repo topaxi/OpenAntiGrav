@@ -2,7 +2,7 @@ use super::*;
 use crate::{Context, Readout, draw_list};
 use oag_race::Mode;
 
-const HEADER: &str = "screen = \"split-hud\"\n[toml-schema]\nlocation = \"https://oag.topaxi.com/mods/schemas/v1/screen-layout.tosd\"\nversion = \"1.0.0\"\n";
+const HEADER: &str = "screen = \"split-hud\"\n[toml-schema]\nlocation = \"https://openantigrav.pages.dev/mods/schemas/v1/screen-layout.tosd\"\nversion = \"1.0.0\"\n";
 
 const HEIGHTS: LineHeights = LineHeights {
     hud: 25.0,

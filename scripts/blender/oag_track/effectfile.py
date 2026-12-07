@@ -13,7 +13,7 @@ import tomllib
 import bpy
 
 SCHEMA = (
-    "https://oag.topaxi.com/mods/schemas/v1/effect.tosd",
+    "https://openantigrav.pages.dev/mods/schemas/v1/effect.tosd",
     "1.0.0",
 )
 TEXT_PREFIX = "oag/effect/"

@@ -1,7 +1,7 @@
 # Written by scripts/gen-licences.py (just gen-licences); do not edit.
 # What the shipped oag-game links or carries, read by the LICENCES screen.
 
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/licences.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/licences.tosd", version = "1.0.0" }
 
 targets = ["linux", "windows", "macos", "android", "ios", "web"]
 

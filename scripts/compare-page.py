@@ -48,7 +48,8 @@ CURATED = ROOT / "data" / "reference" / "curated"
 # the lock refuses by name if the file is missing or not Accepted.
 POLICY_ADR = "0074"
 PUBLISH_PROJECT = "openantigrav-compare"
-MAIN_SITE_PROJECT = "openantigrav"
+# The website and the play build: the compare page must never deploy over either.
+SITE_PROJECTS = ("openantigrav", "oag-play")
 
 SLOTS = ("original", "before", "ours")
 LABELS = {"original": "Original", "before": "Ours (before)", "ours": "Ours"}
@@ -371,8 +372,8 @@ def serve(out: Path, port: int):
 
 def publish_lock() -> str | None:
     """None when publishing is allowed, else the refusal, in the words the user sees."""
-    if PUBLISH_PROJECT == MAIN_SITE_PROJECT:
-        return f"the compare Pages project is named {MAIN_SITE_PROJECT!r}, the main site's: refusing"
+    if PUBLISH_PROJECT in SITE_PROJECTS:
+        return f"the compare Pages project is named {PUBLISH_PROJECT!r}, a site project: refusing"
     if POLICY_ADR is None:
         return "screenshot-policy ADR not found: POLICY_ADR in scripts/compare-page.py is unset (the ADR is not written yet)"
     matches = sorted((ROOT / "docs/architecture/adr").glob(f"{POLICY_ADR}-*.md"))

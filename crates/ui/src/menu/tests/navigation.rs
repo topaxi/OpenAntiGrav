@@ -23,7 +23,7 @@ fn the_cursor_wraps_both_ways() {
 /// after someone adds or removes a graphics setting.
 fn long_page(rows: usize) -> Definition {
     let mut text = String::from(
-        "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/menu.tosd\", version = \"1.0.0\" }\nroot = \"main\"\n[[page]]\nid = \"main\"\n",
+        "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd\", version = \"1.0.0\" }\nroot = \"main\"\n[[page]]\nid = \"main\"\n",
     );
     for row in 0..rows {
         text.push_str(&format!(

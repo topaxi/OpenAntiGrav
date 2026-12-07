@@ -18,7 +18,7 @@ instead, named in the footer's Square prompt (NEW CAMPAIGN) while the row is sel
 ## A file
 
 ```toml
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/campaign.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/campaign.tosd", version = "1.0.0" }
 
 [[medal-tier]]            # optional, best first: the medals this campaign awards
 name = "platinum"         # lowercase letters, digits, '-', '_': what targets, requirements and records name it by

@@ -176,7 +176,7 @@ mod tests {
     use super::*;
 
     const GOOD: &str = r#"
-        toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/benchmark-presets.tosd", version = "1.0.0" }
+        toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/benchmark-presets.tosd", version = "1.0.0" }
         [[preset]]
         name = "low"
         summary = "cheap"

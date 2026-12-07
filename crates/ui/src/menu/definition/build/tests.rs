@@ -1,7 +1,7 @@
 use super::*;
 use crate::menu::Entry;
 
-const HEADER: &str = "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/mod-menu.tosd\", version = \"1.0.0\" }\n";
+const HEADER: &str = "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/mod-menu.tosd\", version = \"1.0.0\" }\n";
 
 fn extras() -> String {
     oag_mod::extras::builtin().unwrap().menu().unwrap().unwrap()

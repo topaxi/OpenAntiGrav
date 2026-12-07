@@ -93,7 +93,7 @@ fn an_authors_own_titles_win_over_the_serials() {
     pack(&base, "Pure Pack", "UCES00001 = textures.ini");
     std::fs::write(
         base.join("Pure Pack").join("oag-mod.toml"),
-        "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/mod.tosd\", version = \"1.0.0\" }\n\n[mod]\nid = \"ppsspp.pure-pack\"\nname = \"Pure Pack\"\nversion = \"1.0.0\"\nauthors = [\"a\"]\ndescription = \"d\"\ntitles = [\"wipeout-hd\"]\n\n[texture-pack]\nformat = \"ppsspp\"\n",
+        "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd\", version = \"1.0.0\" }\n\n[mod]\nid = \"ppsspp.pure-pack\"\nname = \"Pure Pack\"\nversion = \"1.0.0\"\nauthors = [\"a\"]\ndescription = \"d\"\ntitles = [\"wipeout-hd\"]\n\n[texture-pack]\nformat = \"ppsspp\"\n",
     )
     .unwrap();
     let mods = load(&base);
@@ -107,12 +107,12 @@ fn a_mod_for_another_title_is_not_in_the_menu_the_strings_or_the_mods_page() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
         dir.join("oag-mod.toml"),
-        "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/mod.tosd\", version = \"1.0.0\" }\n\n[mod]\nid = \"test.pure-only\"\nname = \"Pure Only\"\nversion = \"0.1.0\"\nauthors = [\"a\"]\nlicense = \"CC0-1.0\"\ndescription = \"d\"\ntitles = [\"wipeout-pure\"]\n",
+        "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd\", version = \"1.0.0\" }\n\n[mod]\nid = \"test.pure-only\"\nname = \"Pure Only\"\nversion = \"0.1.0\"\nauthors = [\"a\"]\nlicense = \"CC0-1.0\"\ndescription = \"d\"\ntitles = [\"wipeout-pure\"]\n",
     )
     .unwrap();
     std::fs::write(
         dir.join("menu.toml"),
-        "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/mod-menu.tosd\", version = \"1.0.0\" }\n\n[[entry]]\nid = \"purity\"\nparent = \"options\"\nkind = \"submenu\"\nlabel = \"PURITY\"\ntarget = \"records\"\n",
+        "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/mod-menu.tosd\", version = \"1.0.0\" }\n\n[[entry]]\nid = \"purity\"\nparent = \"options\"\nkind = \"submenu\"\nlabel = \"PURITY\"\ntarget = \"records\"\n",
     )
     .unwrap();
     let mods =

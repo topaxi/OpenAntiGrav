@@ -815,7 +815,7 @@ pub(super) mod on {
         assert!(sheet.get("mod:test.names/badge").is_some(), "{notes:?}");
     }
 
-    const GOOD_EFFECT: &str = r##"toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/effect.tosd", version = "1.0.0" }
+    const GOOD_EFFECT: &str = r##"toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/effect.tosd", version = "1.0.0" }
 [[emitter]]
 duration = 4
 lifetime = [10, 2]

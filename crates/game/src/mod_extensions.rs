@@ -313,7 +313,7 @@ mod tests {
         std::fs::write(
             dir.join("oag-mod.toml"),
             r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 
 [mod]
 id = "test.hudmod"
@@ -398,7 +398,7 @@ values = ["a", "b"]
         std::fs::write(
             dir.join("oag-mod.toml"),
             r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 [mod]
 id = "test.opt"
 name = "Opt"

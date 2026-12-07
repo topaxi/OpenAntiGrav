@@ -7,7 +7,7 @@ use crate::menu::pointer::{self, Part};
 use crate::pointer::Pointer;
 
 const TREE: &str = r#"
-    toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/menu.tosd", version = "1.0.0" }
+    toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd", version = "1.0.0" }
     root = "main"
     [[page]]
     id = "main"

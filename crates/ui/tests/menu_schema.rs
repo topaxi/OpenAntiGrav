@@ -6,7 +6,7 @@
 use oag_ui::language::StringTable;
 use oag_ui::menu::Definition;
 
-const HEADER: &str = "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/menu.tosd\", version = \"1.0.0\" }\n";
+const HEADER: &str = "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd\", version = \"1.0.0\" }\n";
 const PAGE: &str =
     "root = \"main\"\n[[page]]\nid = \"main\"\n[[page.entry]]\nkind = \"back\"\nlabel = \"X\"\n";
 
@@ -123,7 +123,7 @@ fn the_shipped_menu_is_valid_and_loads() {
     Definition::parse_vanilla(text, &StringTable::default()).expect("loader");
 }
 
-const MOD_HEADER: &str = "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/mod-menu.tosd\", version = \"1.0.0\" }\n";
+const MOD_HEADER: &str = "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/mod-menu.tosd\", version = \"1.0.0\" }\n";
 const ROW: &str = "[[entry]]\nid = \"extra\"\nparent = \"top\"\nkind = \"action\"\nlabel = \"X\"\naction = \"quit\"\n";
 
 /// A page of the mod's own with the row `of` names, a row asking `values_from`, and the row

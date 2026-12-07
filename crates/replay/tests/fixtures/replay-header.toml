@@ -1,4 +1,4 @@
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/replay-header.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/replay-header.tosd", version = "1.0.0" }
 title = "Wipeout Pulse"
 track = 'Data\Track\track.vex'
 mode = "time_trial"

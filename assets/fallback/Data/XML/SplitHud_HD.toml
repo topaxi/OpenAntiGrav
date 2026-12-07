@@ -21,7 +21,7 @@
 screen = "split-hud"
 
 [toml-schema]
-location = "https://oag.topaxi.com/mods/schemas/v1/screen-layout.tosd"
+location = "https://openantigrav.pages.dev/mods/schemas/v1/screen-layout.tosd"
 version = "1.0.0"
 
 # A strip wider than 2.4:1: the top view of three, and two views in a mode the disc authors no split layout for.

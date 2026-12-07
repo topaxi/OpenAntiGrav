@@ -16,7 +16,7 @@ fn manifest(id: &str) -> String {
 fn manifest_with(id: &str, extra: &str) -> String {
     format!(
         r#"
-toml-schema = {{ location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }}
+toml-schema = {{ location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }}
 
 [mod]
 id = "{id}"

@@ -35,7 +35,7 @@ A path found twice (a memstick folder linked once per game serial) is one candid
 `oag-mod.toml`, checked against [`schemas/v1/mod.tosd`](../../schemas/v1/mod.tosd):
 
 ```toml
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 
 [mod]
 id = "topaxi.example"        # unique, stable: lowercase letters, digits, '.', '-', '_'
@@ -249,7 +249,7 @@ mod to a repository of its own.
 Checked against [`schemas/v1/mod-menu.tosd`](../../schemas/v1/mod-menu.tosd):
 
 ```toml
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod-menu.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod-menu.tosd", version = "1.0.0" }
 
 [[entry]]
 id = "garage"                 # unique across the whole menu

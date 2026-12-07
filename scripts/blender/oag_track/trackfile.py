@@ -32,7 +32,7 @@ from .model import (
     Trigger,
 )
 
-SCHEMA_LOCATION = "https://oag.topaxi.com/mods/schemas/v1/track.tosd"
+SCHEMA_LOCATION = "https://openantigrav.pages.dev/mods/schemas/v1/track.tosd"
 SCHEMA_VERSION = "1.0.0"
 
 FLOAT, UBYTE, USHORT = 5126, 5121, 5123

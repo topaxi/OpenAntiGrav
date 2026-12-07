@@ -7,7 +7,7 @@
 
 use oag_raceplay::pilots;
 
-const HEADER: &str = "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/pilot.tosd\", version = \"1.0.0\" }\n";
+const HEADER: &str = "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/pilot.tosd\", version = \"1.0.0\" }\n";
 
 fn cases() -> Vec<(&'static str, String, bool)> {
     let with = |body: &str| format!("{HEADER}{body}");
@@ -18,11 +18,11 @@ fn cases() -> Vec<(&'static str, String, bool)> {
         ("axis and lean", with("commitment = [0.5, 0.6]\nlean = \"left\"\n"), true),
         (
             "table form, last",
-            "ram = [0.1, 0.2]\n[toml-schema]\nlocation = \"https://oag.topaxi.com/mods/schemas/v1/pilot.tosd\"\nversion = \"1.0.0\"\n"
+            "ram = [0.1, 0.2]\n[toml-schema]\nlocation = \"https://openantigrav.pages.dev/mods/schemas/v1/pilot.tosd\"\nversion = \"1.0.0\"\n"
                 .to_owned(),
             true,
         ),
-        ("local schema path", with("").replace("https://oag.topaxi.com/mods/schemas", "file:///x/schemas"), true),
+        ("local schema path", with("").replace("https://openantigrav.pages.dev/mods/schemas", "file:///x/schemas"), true),
         ("unknown key", with("commitmnt = [0.5, 0.6]\n"), false),
         ("three numbers", with("ram = [0.1, 0.2, 0.3]\n"), false),
         ("one number", with("ram = [0.1]\n"), false),
@@ -32,7 +32,7 @@ fn cases() -> Vec<(&'static str, String, bool)> {
         ("lean not a side", with("lean = \"up\"\n"), false),
         ("another major", with("").replace("/v1/", "/v2/"), false),
         ("another kind", with("").replace("pilot.tosd", "menu.tosd"), false),
-        ("no version", "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/pilot.tosd\" }\n".to_owned(), false),
+        ("no version", "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/pilot.tosd\" }\n".to_owned(), false),
         ("extra header key", with("").replace("version = \"1.0.0\" }", "version = \"1.0.0\", mood = \"x\" }"), false),
     ]
 }

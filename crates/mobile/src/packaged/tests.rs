@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use super::*;
 
 const MANIFEST: &str = r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 
 [mod]
 id = "test.packaged"

@@ -687,7 +687,7 @@ A mod is a folder, `.zip` or `.oagmod` with `oag-mod.toml` at its root
 migration): every key below is optional, so an existing manifest stays valid.
 
 ```toml
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 
 [mod]
 id = "topaxi.prototypes"

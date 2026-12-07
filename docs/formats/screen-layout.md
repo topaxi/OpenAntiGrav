@@ -14,7 +14,7 @@ Code: [`oag_hud::screen_layout`](../../crates/hud/src/screen_layout.rs) (what ev
 screen = "loading"                 # first key, above [toml-schema]: "split-hud" or "loading"
 
 [toml-schema]
-location = "https://oag.topaxi.com/mods/schemas/v1/screen-layout.tosd"
+location = "https://openantigrav.pages.dev/mods/schemas/v1/screen-layout.tosd"
 version = "1.0.0"
 
 [[layout]]                         # the first layout that answers wins

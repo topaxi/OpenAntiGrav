@@ -7,7 +7,7 @@ use zip::{CompressionMethod, ZipWriter};
 use super::*;
 
 const MANIFEST_TEXT: &str = r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 
 [mod]
 id = "test.example"
@@ -479,7 +479,7 @@ fn the_mod_schema_lists_exactly_the_engines_triggers() {
 fn the_mod_schema_accepts_each_form_of_an_effects_entry() {
     let with = |effects: &str| {
         let text = format!(
-            "toml-schema = {{ location = \"https://oag.topaxi.com/mods/schemas/v1/mod.tosd\", version = \"1.0.0\" }}\n\
+            "toml-schema = {{ location = \"https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd\", version = \"1.0.0\" }}\n\
              [mod]\nid = \"test.x\"\nname = \"X\"\nversion = \"1.0.0\"\nauthors = [\"x\"]\ndescription = \"d\"\n\
              [effects]\n{effects}\n"
         );

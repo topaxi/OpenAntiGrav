@@ -119,7 +119,7 @@ fn a_written_manifest_wins_and_a_pack_still_starts_off_unless_it_says_otherwise(
     let base = scratch("written");
     let manifest = |extra: &str| {
         format!(
-            "toml-schema = {{ location = \"https://oag.topaxi.com/mods/schemas/v1/mod.tosd\", version = \"1.0.0\" }}\n\
+            "toml-schema = {{ location = \"https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd\", version = \"1.0.0\" }}\n\
              [mod]\nid = \"someone.pack\"\nname = \"Someone's pack\"\nversion = \"1.0.0\"\nauthors = [\"S\"]\n\
              description = \"d\"\n{extra}\n[texture-pack]\nformat = \"ppsspp\"\n"
         )
@@ -141,7 +141,7 @@ fn a_pack_format_this_build_does_not_read_is_refused_by_name() {
     let dir = scratch("format");
     std::fs::write(
         dir.join("oag-mod.toml"),
-        "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/mod.tosd\", version = \"1.0.0\" }\n\
+        "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd\", version = \"1.0.0\" }\n\
          [mod]\nid = \"a.b\"\nname = \"n\"\nversion = \"1.0.0\"\nauthors = [\"S\"]\ndescription = \"d\"\n\
          [texture-pack]\nformat = \"dolphin\"\n",
     )
@@ -156,7 +156,7 @@ fn an_ordinary_mod_is_on_by_default() {
     let dir = scratch("ordinary");
     std::fs::write(
         dir.join("oag-mod.toml"),
-        "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/mod.tosd\", version = \"1.0.0\" }\n\
+        "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd\", version = \"1.0.0\" }\n\
          [mod]\nid = \"a.b\"\nname = \"n\"\nversion = \"1.0.0\"\nauthors = [\"S\"]\ndescription = \"d\"\n",
     )
     .unwrap();

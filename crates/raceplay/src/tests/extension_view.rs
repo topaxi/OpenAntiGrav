@@ -431,7 +431,7 @@ fn a_fired_mod_effect_leaves_its_craft_along_its_files_axis() {
 
     let file = |axis: &str| {
         format!(
-            "toml-schema = {{ location = \"https://oag.topaxi.com/mods/schemas/v1/effect.tosd\", version = \"1.0.0\" }}\naxis = \"{axis}\"\n[[emitter]]\nduration = 1\nlifetime = [60, 0]\nspeed = [0.5, 0.0]\nspread = 0\nlive-cap = 2\nsize = 0.1\nalpha = 1.0\ncolour = \"#ffffff\"\n"
+            "toml-schema = {{ location = \"https://openantigrav.pages.dev/mods/schemas/v1/effect.tosd\", version = \"1.0.0\" }}\naxis = \"{axis}\"\n[[emitter]]\nduration = 1\nlifetime = [60, 0]\nspeed = [0.5, 0.0]\nspread = 0\nlive-cap = 2\nsize = 0.1\nalpha = 1.0\ncolour = \"#ffffff\"\n"
         )
     };
     for axis in ["rear", "up"] {
