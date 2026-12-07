@@ -50,7 +50,7 @@ impl RaceSim {
         if matches!(mode, Mode::Zone | Mode::Detonator) {
             return;
         }
-        let eliminator = mode == Mode::Eliminator;
+        let eliminator = self.eliminator_route();
         for slot in 0..self.world.ship_count as usize {
             let ship = &self.world.ships[slot];
             let down = ship.active && ship.physics.craft_state != oag_physics::CraftState::Racing;
