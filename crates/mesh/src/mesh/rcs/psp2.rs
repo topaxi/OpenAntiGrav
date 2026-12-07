@@ -693,10 +693,16 @@ fn build_scanned(
             role
         };
         report.nova_vertex_submeshes += usize::from(nova_vertex && !place.hidden);
+        // `VertexColour1` on either platform: the PS4 loader carries it as the submesh's colours.
+        let vertex_colour1 = if ps4 {
+            &submesh.colours
+        } else {
+            &submesh.vita_vertex_colour1
+        };
         let hull_factor = hull_colour.of(submesh.material)
             && lit > 0.5
             && twin_here.is_none()
-            && !submesh.colours.is_empty()
+            && !vertex_colour1.is_empty()
             && submesh.lightmap_texcoords.is_empty()
             && tarmac.of(submesh.material).is_none()
             && !glass.is_ice(submesh.material);
@@ -807,14 +813,8 @@ fn build_scanned(
             // The blended water edge's alpha chain reads `VertexColour1.x` and `.y`
             // (`psp2::water`); they ride the second coordinate pair, which that material's
             // vertices use for nothing else.
-            // Omega's edge reads the same attribute's `y` (`VertexColour1.y * Opacity`), which
-            // the PS4 loader carries as the submesh's colours.
-            let edge_colours = if ps4 {
-                &submesh.colours
-            } else {
-                &submesh.vita_vertex_colour1
-            };
-            let texcoord2 = match edge_colours.get(i) {
+            // Omega's edge reads the same attribute's `y` (`VertexColour1.y * Opacity`).
+            let texcoord2 = match vertex_colour1.get(i) {
                 Some(&[x, y, ..]) if sea.edge(submesh.material) => {
                     [f32::from(x) / 255.0, f32::from(y) / 255.0]
                 }
@@ -825,7 +825,9 @@ fn build_scanned(
                 .texcoord2(submesh.material, submesh.vita_vertex_colour1.get(i))
                 .unwrap_or(texcoord2);
             let (colour, sun_mask) = match submesh.colours.get(i) {
-                Some(&bytes) if hull_factor => hull_colour::vertex(bytes),
+                _ if hull_factor && vertex_colour1.get(i).is_some() => {
+                    hull_colour::vertex(vertex_colour1[i])
+                }
                 Some(&[r, g, b, a]) if nova_vertex => (
                     [
                         f32::from(r) / 255.0,
