@@ -2,6 +2,7 @@
 //! on a surface or a texture as wire; [`camera`] frames it.
 
 pub mod camera;
+pub mod craft;
 pub mod draw;
 pub mod wire;
 
@@ -19,8 +20,8 @@ pub const TICK_SECONDS: f64 = 1.0 / 60.0;
 /// and the camera returns to the attract view.
 pub const IDLE_SECONDS: f64 = 20.0;
 
-/// How many times the chase view's grid cuts each side of a collision triangle.
-pub const FINE_DIVISIONS: u16 = 4;
+/// The chase view's grid cell, in world units ([`wire::track`]).
+pub const FINE_CELL: f32 = 10.0;
 
 /// The slot a player is handed.
 pub const PLAYER_SLOT: usize = 0;
@@ -122,16 +123,16 @@ impl Site {
         let scale = height as f32 / 1080.0;
         let mut craft = Vec::new();
         let (view_projection, line, fade, craft_scale) = match self.mode {
-            Mode::Attract => (camera.attract(&poses, aspect, ease), 1.6, 0.0, 9.0),
+            Mode::Attract => (camera.attract(&poses, aspect, ease), 1.6, 0.0, 8.0),
             Mode::Playing { .. } => (
                 camera.chase(&poses[PLAYER_SLOT], aspect, ease),
                 1.8,
                 1800.0,
-                2.5,
+                2.0,
             ),
         };
-        for pose in &poses {
-            wire::craft(pose, craft_scale, &mut craft);
+        for (slot, pose) in poses.iter().enumerate() {
+            wire::craft(pose, craft::Design::for_slot(slot), craft_scale, &mut craft);
         }
         (
             draw::Frame {
@@ -142,6 +143,7 @@ impl Site {
                 line: (line * scale).max(1.0),
                 fade,
                 fine: matches!(self.mode, Mode::Playing { .. }),
+                track: true,
             },
             craft,
         )
