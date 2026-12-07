@@ -249,8 +249,8 @@ vertex program's offset, `+0x14` the fragment program's offset, `+0x18` `0x7e0`.
 per file is a GXP container's start. On `2048_Ship_Paint_Shiny_FINAL.rcsmaterial` the base is `0x5a0`:
 `Directional{VL1,VL2,VL4,VL6}` share fragment `0x1460` (program #5 at `0x1a00`, exact), and their
 vertex offsets land 0x10 before #4, #6, #7 and #8. Every one of the 27 `Ships/materials` files in
-the base `data.psarc` carries exactly one `ShadowColour` and one `DepthOnly` record. `psp2_material_dump`
-prints a material's technique field, which is a different word.
+the base `data.psarc` carries exactly one `ShadowColour` and one `DepthOnly` record. No reader in
+`oag_rcs` parses this table; the census resolved it by hand.
 
 **What `ShadowColour` writes: black (confidence 85).** On the ship paint the record (`0x6b0`) gives vertex
 #9 and fragment #10 (`0xd0` bytes, no parameters); `scripts/vita-usse.py disasm` reads:
@@ -301,28 +301,40 @@ coverage map feeds `shadow::shadowed`, and on a fragment whose combine is the ge
 (`SunTerms::known`) that subtracts `coverage * sun.delta`, the sun term, rather than multiplying by
 `MAP_STRENGTH`. Probe: with `MAP_STRENGTH` set to `1e-6` (still on, so the coverage is computed), the
 Empire Climb grid pair re-renders byte-for-byte the same (0 of 522,240 pixels differ) and scores
-the same (14.02). The probe also gives each shadow's ratio of its mean to a 6-pixel ring around it, divided by
-the same ratio in ours with `shadows = off`:
+the same (14.02). This is Empire Climb's grid road, `fc16_phong_Alpha_normal_SpecPow` drawn as glow-table program
+40 ([2048-material-params.md](../../../formats/2048-material-params.md), "Empire Climb's road"). Its
+`sun_road` already carries the original's `(1 - shadowLightSpecularDiffuse.w)` and `lightmap.a`, and
+its lobe carries `lightmap.a`. So `sun.delta` is the same diffuse-plus-lobe sum that the original's `S`
+scales.
 
-| Shadow | Ours | The original's frame |
-| --- | ---: | ---: |
-| ahead of the player | 0.81 | 0.84 |
-| right lane | 0.70 | 0.84 |
-| far, under the opponents | 0.81 | 0.90 |
+**How dark, measured on the pair (confidence 70).** Each value is a shadow's mean over the mean of a ring
+6 pixels wide around it, in the same frame. "Core" is the shadow eroded by 3 pixels, so a soft edge
+does not dilute it. The original's column uses the same mask, moved up to 16 pixels to sit on its own
+shadow:
 
-The original's frame differs from ours outside the shadows, so its column is a bracket, not a
-measurement. `MAP_STRENGTH` still reaches a 2048 surface whose combine is not the generic one (a glass
-floor, a light cone). What is left on the road is *where* and *how soft* the shadow is, not how dark
-inside it. Candidates: the 1024 x 1024 one-map fit against our per-craft maps, the depth gate above,
-and the receiver's `lightmap.a` and `1 - shadowLightSpecularDiffuse.w` factors on the sun term (whether
-our road's `sun.delta` carries both is not checked here).
+| Shadow | Ours | Ours, `shadows = off` | The original | Mask moved by |
+| --- | ---: | ---: | ---: | --- |
+| ahead of the player, full / core | 0.854 / 0.818 | 1.054 / 1.046 | 0.881 / 0.836 | none |
+| right lane | 0.829 / 0.808 | 1.178 / 1.190 | 0.911 / 0.888 | (-16, -16), at the search's edge |
+| far, under the opponents | 0.914 / 0.896 | 1.123 / 1.101 | 0.895 / 0.922 | (16, -14) |
+
+Only the shadow ahead of the player falls in the same place in both frames: the original's right-lane
+opponent stands elsewhere, and its offset sits at the edge of the search. There, ours and the original agree to 2 per cent in the
+core and 3 per cent over the whole shadow, and the difference is the original's softer edge (a crop
+read at 3x shows it). **So the craft shadow on the 2048 road is as dark as the original's, by the
+original's own law.** The earlier "0.58 / 0.43 of the `off` render" bracket divided pixels of one
+frame by pixels of another, so it measured the frames' difference as well as the shadow. `MAP_STRENGTH` still reaches a 2048 surface whose combine is not
+the generic one (a glass floor, a light cone). What is left is where the shadow falls and how soft
+it is: the original fits one 1024 x 1024 map to the camera frustum, ours fits one map per craft, and
+the depth gate above is unread.
 
 **Omega: checked, differs in mechanism, agrees in law.** Omega's receiver also multiplies only the sun
 diffuse and sun lobe by `S`, and live `S` reaches 0 inside a craft's shadow
 ([track-shadow.md](../ps4-omega-eu/track-shadow.md)). Its `S` comes from cascaded exponential depth maps,
 not a cleared colour target. Omega's PS4 materials carry the `ShadowColour` hash at `+0x724`
-([rcsmaterial.md](../../../formats/rcsmaterial.md)), but its programs are not read. Ours draws Omega
-through the same `shadowed` path, so neither title needs a strength constant.
+([rcsmaterial.md](../../../formats/rcsmaterial.md)), but its programs are not read. Omega's
+`original` tier is `Unbuilt` (`Title::original_shadows`), and whether its road fragments set
+`SunTerms::known` was not checked here.
 
 ## Omega
 
