@@ -703,7 +703,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         }
         // 2048's `fc16_phong_Alpha_normal_SpecPow` (program 40):
         // `liveLighting0diffuse` is scaled by `1 - s.w` (`ShadowLight diffuse nova scale`),
-        // and `s.w * max(0, R.L) * lightmap` joins the prelit sum.
+        // and `s.w * max(0, R.L) * lightmap` joins the prelit sum. The vertex-light permutation
+        // (#22) adds the interpolated vertex light, the engine light of the craft, to the same
+        // sum before the albedo (`docs/formats/2048-material-params.md`, "The vertex light").
         if program_in(row_scale.z, 40u, 40u) && !emissive {
             let sw = scene.light.shadow_light_specular.w;
             let seen = normalize(scene.fog.camera - in.world);
@@ -711,7 +713,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
             let rdl = clamp(dot(r, scene.light.direction), 0.0, 1.0);
             let sun_road = scene.light.sun * (1.0 - sw) * (ndl * mask);
             let prelit_road = prelit + sw * rdl * baked.rgb;
-            authored = prelit_road + sun_road;
+            authored = prelit_road + sun_road + spu;
             sun_light = sun_road;
         }
         // **A chunk on its Zone program** is the same `Ambient` permutation where the title's

@@ -864,20 +864,39 @@ one frame after it is written. Region means over frames 13-23 (before) and 26-31
   ratio is a flat 1.13), where a red `D^2` 2.6 times ours' (0.409 over 0.160 / 0.25 gives a red `D^2` near 0.64) would have made the sun's red drop 2.6 times ours'.
   It is not the `s.w` lobe either: removing the lobe by `s.w = 0` raised the original's road more than ours' (+19.0 against +16.5 in red), where a lobe carrying 0.25
   of red would have lowered it, and ours' lobe is about 0.012 in scene units. With the sun, `scale * lm`, the bias, the specular and the lobe each probed live
-  and agreeing within error, **the excess is not in program 40's arithmetic**: it is a different permutation or program drawing these pixels, a second pass over
-  the road, or the composite. The pavement and marking pixels outside program 40 in the same boxes (15,322 of them, a mixed bin of materials) carry a
-  similar red bias in the middle bin (theirs minus ours +34/+12/+11 over 7,883 pixels against +24/+11/+7 on program 40), one frame, not scored: a cause shared by the
-  track's materials is likely.
+  and agreeing within error, **the excess is not in #16's arithmetic**: it is a sibling permutation's term, found below.
 - **Not the fog** (confidence 60: one boot's reads and one poke of the unused default). The upload reads `fogColour` from a region table (`DAT_815202e4`, index `DAT_815192b4` read `-1`, so entry 0 at `+0xa8`),
   not from the default `DAT_815cbba8`; on the grid entry 0 is `(0.165, 0.149, 0.137, 0.0006)` and entry 1 `(.., 0.001)`, dark and neutral, and poking the default colour to 0 left the road
   unchanged (`road_right` 166/121.6/100.5 against 167/122/101). A dark fog colour cannot add a red of this size.
 - **Not the sun specular** (poke of 2026-12-07 above: 165.5/120.5/99.7 -> 165.1/120.1/99.9).
-- **Next** (capture plus read, the emulator stalled on three boots in a row at the end of the lane after four good ones): find what draws the `road_right`
-  pixels in the original: `scripts/vita3k-rdc-passes.py` over a grid frame to list the fragment program bound for the road draw and any second draw over
-  those pixels, and a poke test of the composite's `screenTint`/bloom (`E`, `BloomFactor`) against the road's excess.
+- **The term: the vertex light of permutation #22 (confidence 75).** #22 of the file (36 primary words, `vita-usse.py disasm`) is #16
+  with one more input and two more words: word 20 `add pa0.xyz, pa0.xyz, sa0.yyy` takes an interpolant `pa0` (a colour, the vertex program's output) plus the bias,
+  and word 21 `mad pa4 = (s.w sat(R.L)) * lm^2 + pa0`, so the interpolated vertex light joins the light sum **before** `* D^2`, beside `scale * lm` and the sun.
+  10 of the file's vertex programs (#4, #6-#8, #17, #19, #21, #23-#25: 48 over
+  the package's copies) declare `DiffuseVertexLight0position`, the engine light of
+  [engine-light.md](../ghidra/functions/vita-2048-eu-v104/engine-light.md) (`EngineFlare_SubmitVertexLight`: base `(40, 10, 4)` times `1 + gain * blend`,
+  a red-orange of hue 1 : 0.25 : 0.1, the hue of the excess above). Ours already computes that light per vertex (`in.spu_light`, mean `(0.387, 0.066, 0.014)` over
+  the 109,423 road pixels, hue 1 : 0.17 : 0.04) and adds it on the general path, but the program-40 branch of `shade.wesl` built `authored = prelit_road + sun_road` and
+  dropped it. **Wired:** `authored = prelit_road + sun_road + spu` (`crates/mesh/shaders/shade.wesl`).
+  Not shown: which permutation the engine selects per draw (the road takes #22 when a light is bound is the reading that fits, and the draw's program was not captured:
+  RenderDoc is not installed on this machine, `scripts/vita3k-rdc-passes.py` could not run).
 
-Nothing was wired: no term was found to be fed wrongly (the brief's acceptance), the mean grey stays 19.20. Every term of program 40 that can be probed (the sun through `N.L` and `lm.a`, `scale * lm`, `bias`, the specular, `s.w`) agrees with the original within the pose
-error; the missing light is not in them.
+  | `2048-vita/empire-climb` (ours re-rendered at the pair's flags) | mean grey | `road_left` | `road_bottom_l` | `road_bottom_r` | `road_right` |
+  | --- | ---: | --- | --- | --- | --- |
+  | before | 19.20 | -13.4, -5.5, -3.6 | -27.6, -11.3, -7.0 | -37.5, -16.1, -10.7 | -41.6, -17.4, -12.3 |
+  | `+ spu` | **16.36** | -1.6, -0.3, +0.0 | +2.1, +2.4, +2.3 | -11.7, -4.7, -2.9 | -31.6, -13.0, -9.2 |
+
+  `2048-vita/mall`, a second circuit on the same material family: 21.25 -> 20.34. The left half of the road and the near-left road are within the +-8 band;
+  `road_bottom_r` is -11.7 in red and `road_right` stays -31.6/-13/-9: the right half of the road still lacks about half of the light. Ours' light is a pool round the
+  player's craft; the original's reaches farther right, where an opponent flies. Open: whether the engine lights of the opponents reach the road in the original
+  (`EngineFlare_SubmitVertexLight` is gated to the player's ship, but the gate's removal of the opponents' lights worsened this pair, 23.01 -> 23.38), and the light's
+  `Distance`/`Radius` for 2048's `Ships\` roster.
+- **Not done:** the composite pokes (`BloomFactor` at `0x815cb93c` of `EnvInfo` at `0x815cb528`, `ExposureScale` at `+0x41c`) never ran: three boots in a row stalled on the way
+  to the Game Mode grid, after four good ones the session before; the recipe (`--ram-poke 0x815cb93c=0:f32@22 --ram-poke 0x815cb93c=0.3:f32@30`) is the one the other pokes
+  used.
+
+Every term of #16 that can be probed (the sun through `N.L` and `lm.a`, `scale * lm`, `bias`, the specular, `s.w`) agrees with the original within the pose
+error; the missing light was the vertex light of #22.
 
 **Omega: checked, applies, not wired.** The sun, `scale * lm` and fog results above are 2048 live probes; no Omega road frame is trusted (shadPS4 race shots are not used), so the excess is **not checkable** on Omega until its GCN program for this file is read. Omega ships the same file (`data00.psarc`,
 `Data/environments2048/shared/objectlibrary/materials/fc16_phong_Alpha_normal_SpecPow.rcsmaterial`) naming the same engine
