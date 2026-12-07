@@ -17,7 +17,8 @@ use std::path::{Path, PathBuf};
 use oag_mesh::mesh::rcs::psp2::{self, Animation};
 use oag_mesh::mesh::{
     Model, PROGRAM_EMISSIVE_ADD, PROGRAM_EMISSIVE_ALPHA_MASK, PROGRAM_PAD_BARS,
-    PROGRAM_PICTURE_ADD, PROGRAM_REFLECT_MAP, PROGRAM_TARMAC, PROGRAM_VERTEX_BLEND, slots,
+    PROGRAM_PICTURE_ADD, PROGRAM_REFLECT_MAP, PROGRAM_TARMAC, PROGRAM_VERTEX_BLEND,
+    PROGRAM_VITA_TINTED_EMISSIVE, slots,
 };
 use oag_mesh::mesh_render::TexAnims;
 
@@ -113,6 +114,7 @@ fn arenas_glow_layers_carry_their_authored_rates_and_a_bound_emissive_texture() 
                 PROGRAM_REFLECT_MAP,
                 PROGRAM_PICTURE_ADD,
                 PROGRAM_TARMAC,
+                PROGRAM_VITA_TINTED_EMISSIVE,
             ]
             .contains(&e.program[0])
                 && !is_pad_bar(e.program[0])
@@ -156,13 +158,15 @@ fn altima_scrolls_its_plain_materials_and_draws_the_rest_still() {
     assert_eq!(report.glow_layers, 0, "{}", report.describe());
     assert_eq!(report.scrolling_materials, 12, "{}", report.describe());
     // The vertex-red blend's entry, the track surface's unit-tint emissive add and the weapon
-    // pads' bars (`psp2::emissive_add`) are the entries Altima carries: none is a glow layer.
+    // pads' bars (`psp2::emissive_add`) and the etched glass floor's tinted unlit picture are the
+    // entries Altima carries: none is a glow layer.
     assert!(
         model
             .emissive
             .iter()
             .all(|e| e.program[0] == PROGRAM_VERTEX_BLEND
                 || e.program[0] == PROGRAM_EMISSIVE_ADD && e.tint == [1.0; 3]
+                || e.program[0] == PROGRAM_VITA_TINTED_EMISSIVE
                 || is_pad_bar(e.program[0])),
         "{:?}",
         model.emissive
