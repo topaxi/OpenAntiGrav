@@ -69,8 +69,9 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
      the upload that feeds it: [lighting-schema.md](../../docs/ghidra/functions/vita-2048-eu-v104/lighting-schema.md), "Where the sun
      reaches a shader". Program 40 is read (confidence 90), its inputs are the file's sun (85), the original runs it and Vita3K
      translates it faithfully (80). Removing the specular makes the pair worse (19.20 -> 20.66); `s.w = 0` gives 16.68 and still
-     leaves the sunlit road 25 short in red (`road_right` -25.1, -5.9, -4.8). Open: which runtime input makes the original's
-     sunlit road brighter and redder with no pool. Next: the live probe recipe on that page (`--ram-read` the sun and `s.w`,
-     `--ram-poke` the specular to 0 from grab 26 and `s.w` from grab 36); two attempts failed on 2026-12-07 (a boot hang, then the
-     profile's first-visit campaign panel `SPTutorial`; dismiss it at `(882, 480)` first). Follow-up, not this lane: ours shades
+     leaves the sunlit road 25 short in red (`road_right` -25.1, -5.9, -4.8). The live probe ran (2026-12-07). The original's RAM holds the file's sun and `s.w` 0.30. Poking the sun specular to 0 changes
+     nothing on the road. Poking `s.w` to 0 brightens the sunlit road about as much as it does in ours (+19/+15/+10 against
+     +16.5/+11.6/+7.5). So neither term is the error. Open: the remaining 41 red levels sit in `scale*lm + bias`, the sun term's
+     `sat(N.L)`/`lm.a` (the normal map) or `D`. Next: dump ours' program-40 terms at one `road_right` pixel and compare them
+     with the original's 165.6/120.7/100.0. Follow-up, not this lane: ours shades
      program 40 with the vertex normal where #16 builds `N` from `road_a_n` (halves the lobe's peak).

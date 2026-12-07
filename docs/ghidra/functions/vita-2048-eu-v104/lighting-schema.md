@@ -140,7 +140,7 @@ of them.
 
 ### `Environment_UploadLightingParams` - `0x81018792`
 
-**Confidence: 65** (name carries `_q`)
+**Confidence: 75**
 
 Fills the table's lighting slots from the `EnvInfo` globals: `FUN_812ee0c0(params, slot, value)` with
 
@@ -155,11 +155,13 @@ Fills the table's lighting slots from the `EnvInfo` globals: `FUN_812ee0c0(param
 | `0x6c`..`0x6e` | `SkyBrightness`, `Refbrightness`, `ShipSpecularScale2048` | `EnvInfo` `+0x448`..`+0x450` | `Sky brightness`, `Ship reflect brightness`, `Ship specular power` |
 
 Evidence: the six global addresses are the ones `Environment_RegisterLightingSchema` binds to those keys, and the slot
-indices are `Render_RegisterEngineParams`'s names, so two independent tables agree on all nine slots. Not shown: that it
-runs every frame, and that no later write replaces a slot before the track draws (`FUN_8101ef64`, the other reader of
-`DAT_815d1390`/`DAT_815d13a0`, is a screen-space path taking a 960x540 point, not a track draw). A live readout of the
-uniform buffer at the Empire Climb grid was attempted and did not run (two Vita3K walks failed: a boot hang, then the
-profile's first-visit campaign panel); the recipe is in the material page above.
+indices are `Render_RegisterEngineParams`'s names, so two independent tables agree on all nine slots. **Live, 2026-12-07**
+(Vita3K at the Empire Climb grid, `/proc/<pid>/mem` reads and writes): the globals hold the file's values. Writing 0 to
+`DAT_815195f4` brightens the sunlit road in the next frame (+19, +15, +10 levels). Writing 0 to `DAT_815d1390` does not change
+it. So these globals feed the shader per frame through this upload, and nothing rewrites `DAT_815195f4` afterwards. Not shown:
+that this function, rather than a second copier of the same globals, is the one doing it. The numbers are on the material page
+above. `FUN_8101ef64`, the other reader of `DAT_815d1390`/`DAT_815d13a0`, is a screen-space path taking a 960x540 point, not a
+track draw.
 
 Values on Empire Climb (`tower/track.EnvSettings`): sun direction `(0, 0.574, 0.819)`, diffuse `(3.0, 1.729, 0.976)`,
 specular `(2.0, 1.271, 0.322)`, nova `(1, 0, 1)`, `ShadowLight diffuse nova scale` 0.30. Ours feeds the same values
