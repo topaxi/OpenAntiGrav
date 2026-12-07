@@ -51,6 +51,9 @@ pub(super) struct Layers {
     /// `EmissiveTexture`, added after the light at the diffuse coordinate; `None` on the
     /// family without one.
     pub emissive: Option<Arc<ModelTexture>>,
+    /// The diffuse pair is the first half of the packed `uv1_uv2` and the markings pair its
+    /// second (`psp2::decal_lerp`), where the roads above carry their own attributes.
+    pub packed_pair: bool,
 }
 
 /// Per material, the layers it binds.
@@ -174,6 +177,7 @@ pub(super) fn plan(
             fifth: Some(markings),
             sixth: Some(dirt),
             emissive: emissive_picture.flatten(),
+            packed_pair: false,
         });
         crate::mesh::rcs::census::claim(index, "tarmac", crate::mesh::rcs::census::Outcome::Drawn);
         report.tarmac_materials += 1;
