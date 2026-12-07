@@ -20,7 +20,9 @@ use oag_vex::track::{AiTrack, Junction, Path, SHORT_POINT_VERSION, SplinePoint, 
 
 use crate::Track;
 
-const HALF_WIDTH: f32 = 20.0;
+/// The two grid columns sit 20 apart (`oag_gameplay::spawn::GRID_COLUMN_OFFSET`) either side of
+/// the start slot's centre; wider would put the flat pass's walls in the loop's path at grade.
+const HALF_WIDTH: f32 = 24.0;
 const WALL_HEIGHT: f32 = 12.0;
 /// Lemniscate scale: the half-width of the whole figure.
 const SCALE: f32 = 1500.0;
@@ -200,7 +202,14 @@ pub fn track() -> Track {
             } else {
                 cross(f, [0.0, 1.0, 0.0])
             };
-            let r = sub(axis, [f[0] * dot(axis, f), f[1] * dot(axis, f), f[2] * dot(axis, f)]);
+            let r = sub(
+                axis,
+                [
+                    f[0] * dot(axis, f),
+                    f[1] * dot(axis, f),
+                    f[2] * dot(axis, f),
+                ],
+            );
             unit(r)
         })
         .collect();
@@ -328,7 +337,8 @@ pub fn track() -> Track {
             }],
         },
         start: StartPosition {
-            position: pos[start_at],
+            // Half a grid column right of the centre line, so the two columns straddle it.
+            position: add_scaled(pos[start_at], cross(f, [0.0, 1.0, 0.0]), 10.0),
             left: cross([0.0, 1.0, 0.0], f),
             up: [0.0, 1.0, 0.0],
             forward: f,

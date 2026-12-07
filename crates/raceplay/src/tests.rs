@@ -150,6 +150,7 @@ mod shield_hits;
 mod shield_shell_lit;
 mod shine_writes;
 mod ship_debris;
+mod site_loop;
 mod slot_hud;
 mod spawn;
 mod spectator_press;
