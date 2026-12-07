@@ -21,7 +21,7 @@
 //!   `pitch` along the ship's up: the cockpit rig's construction turned round.
 //! - **The up vector is the drawn hull's**, so the view rolls with the barrel roll
 //!   and the steering lean the hull is drawn with
-//!   ([`crate::roll::display_rotation`]).
+//!   ([`oag_race::roll::display_rotation`]).
 //! - **The field is `<BackwardCamera fov>`** plus the same speed widen the other
 //!   rigs take; the caller adds that.
 //!
@@ -81,7 +81,7 @@ pub fn view(
     steer_lean: f32,
     lift: f32,
 ) -> Mat4 {
-    let up = crate::roll::display_rotation(target.forward, roll_phase, steer_lean) * target.up;
+    let up = oag_race::roll::display_rotation(target.forward, roll_phase, steer_lean) * target.up;
     camera::look_at(
         eye(target, params, lift),
         look_at_point(target, params, lift),

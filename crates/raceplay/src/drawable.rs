@@ -1102,14 +1102,14 @@ pub(crate) struct Uniforms {
 /// A craft's model matrix, which is the only correct way to place its mesh.
 ///
 /// The barrel roll and the steering lean turn this about the craft's own nose,
-/// one angle between them (`oag_render::roll::display_angle`): `FUN_08841f88`
+/// one angle between them (`oag_race::roll::display_angle`): `FUN_08841f88`
 /// composes its rotation with the rigid body's own matrix, about the
 /// forward axis that matrix's own third row carries, so it is folded into
 /// `body.orientation` here rather than applied as a separate factor -
 /// `orientation * roll` is a local-space rotation about `-Z`
 /// ([`oag_physics::ship::Body::forward`]'s own axis), and composing it there
 /// keeps it independent of whatever `vmmul.q`'s unresolved operand order
-/// would otherwise carry through a following scale. See `oag_render::roll`.
+/// would otherwise carry through a following scale. See `oag_race::roll`.
 pub(super) fn model_matrix_of(ship: &Ship) -> Mat4 {
     shaken_model_matrix_of(ship, Mat4::IDENTITY)
 }
@@ -1147,7 +1147,7 @@ pub(super) fn posed_model_matrix(target: &oag_race::chase_rig::Target) -> Mat4 {
 /// steering lean turned about its nose ([`model_matrix_of`] without the model-space
 /// yaw and scale). Its local `+X` is the hull's right wingtip, `-Z` its nose.
 pub(super) fn display_orientation(ship: &Ship) -> Quat {
-    let roll = oag_render::roll::display_rotation(
+    let roll = oag_race::roll::display_rotation(
         Vec3::NEG_Z,
         ship.physics.roll_phase,
         ship.physics.steer_lean,
@@ -1264,7 +1264,7 @@ mod tests {
         assert!(right_wing < -0.1, "{right_wing}");
     }
 
-    /// [`oag_render::roll::ROLL_DIRECTION`] against the original's own
+    /// [`oag_race::roll::ROLL_DIRECTION`] against the original's own
     /// display matrix, captured live 2026-09-08 - see
     /// `docs/ghidra/functions/psp-pulse-usa/input-bindings.md`'s roll
     /// section for the full method and numbers. `entity+0x880` (the eased phase the original's display
@@ -1294,9 +1294,9 @@ mod tests {
         // directly (`angle = entity[0x880] * 6.28`, no second `ease()`
         // pass) - not `roll_phase` itself, so the angle is built straight
         // from the same `0.2 * FULL_TURN` the capture used rather than
-        // routed back through `oag_render::roll::ease`.
-        let angle = 0.2 * oag_render::roll::FULL_TURN;
-        let roll = Quat::from_axis_angle(Vec3::NEG_Z, angle * oag_render::roll::ROLL_DIRECTION);
+        // routed back through `oag_race::roll::ease`.
+        let angle = 0.2 * oag_race::roll::FULL_TURN;
+        let roll = Quat::from_axis_angle(Vec3::NEG_Z, angle * oag_race::roll::ROLL_DIRECTION);
         let ours_row0 = original_row0_of(orientation * roll);
 
         assert_eq!(
@@ -1322,7 +1322,7 @@ mod tests {
         let original_row0 = Vec3::new(0.1337, 0.5472, -0.4949);
 
         let orientation = original_body(right, up, forward);
-        let roll = oag_render::roll::display_rotation(Vec3::NEG_Z, 0.0, 1.3981);
+        let roll = oag_race::roll::display_rotation(Vec3::NEG_Z, 0.0, 1.3981);
         let ours_row0 = original_row0_of(orientation * roll);
 
         assert_eq!(

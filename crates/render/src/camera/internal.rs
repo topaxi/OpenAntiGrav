@@ -116,9 +116,9 @@ pub fn look_at_point(target: Target, params: &InternalParams, lift: f32) -> Vec3
 /// `headtilt` itself still is not applied. Only the eye's own basis is
 /// rolled; [`eye`] and [`look_at_point`] read `target.up` unrolled, matching
 /// the original, whose `row1` offsets both before this rotation is taken.
-/// See `oag_render::roll`.
+/// See `oag_race::roll`.
 ///
-/// This call site inherits [`crate::roll::ROLL_DIRECTION`]'s sign (a left roll tips
+/// This call site inherits [`oag_race::roll::ROLL_DIRECTION`]'s sign (a left roll tips
 /// the up vector left, as the hull rolls) on the argument that the VFPU register-naming ambiguity it settles is one
 /// binary-wide fact rather than a per-call-site choice - `FUN_088455ec`'s own
 /// `up = Rot(...) * up` was not itself captured, only the ship's display
@@ -135,7 +135,7 @@ pub fn view(
     let eye = eye(target, params, lift);
     let aim = look_at_point(target, params, lift);
     let up = tilted_up(target, params, aim - eye, camera_lean);
-    let up = crate::roll::rotation(target.forward, roll_phase) * up;
+    let up = oag_race::roll::rotation(target.forward, roll_phase) * up;
     camera::look_at(eye, aim, up)
 }
 
@@ -370,7 +370,7 @@ mod tests {
 
     /// Rolling by a full turn's worth of phase in each direction produces
     /// opposite views - sign-agnostic on purpose, the same reasoning
-    /// `oag_render::roll::ROLL_DIRECTION`'s own test gives.
+    /// `oag_race::roll::ROLL_DIRECTION`'s own test gives.
     #[test]
     fn opposite_roll_phases_produce_different_and_symmetric_views() {
         let target = target();

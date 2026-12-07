@@ -877,7 +877,7 @@ fn frame_of(state: &ShipState, tick: u64, dt: f32, speed_cached: f32, options: &
         ss_shift_r: None,
         ss_lockout: None,
         // `ShipState::roll_phase` is simulated and compared directly.
-        // `roll_eased` is `oag_render::roll::ease` of it, and this crate must
+        // `roll_eased` is `oag_race::roll::ease` of it, and this crate must
         // not depend on `oag-render` (`just check-deps`), so it is reported
         // absent rather than reimplemented a second place. `steer_lean` is
         // `FUN_0883fab4`'s second filter, simulated in `oag_physics::controls`.

@@ -394,6 +394,7 @@ pub use blast_models::PlasmaBlastModels;
 #[cfg(feature = "view")]
 pub use camera::LapArt;
 pub use camera::chase_params;
+pub use cues::ContactReport;
 #[cfg(feature = "view")]
 pub use detonator_look::MinePin;
 pub use field::{FireLaw, PadSeeking};
@@ -590,6 +591,47 @@ const SPEED_FOV_GAIN_DEG: f32 = 0.075;
 /// projection matrix `NaN`, and a renderer should not produce a broken frame
 /// for a craft that has been teleported or handed an absurd velocity by a test.
 const FOV_GUARD_DEG: (f32, f32) = (1.0, 179.0);
+
+/// A chase camera's vertical field of view, `authored_deg` widened by the craft's forward
+/// speed (`dot(fwd, vel)`) as the original widens it ([`SPEED_FOV_GAIN_DEG`]), within
+/// [`FOV_GUARD_DEG`]. Degrees.
+#[must_use]
+pub fn speed_widened_fov_deg(authored_deg: f32, forward_speed: f32) -> f32 {
+    (authored_deg + SPEED_FOV_GAIN_DEG * forward_speed).clamp(FOV_GUARD_DEG.0, FOV_GUARD_DEG.1)
+}
+
+/// `fov` (radians) widened by the boost kick: its half-angle tangent times `1 + kick * gain`,
+/// `kick` the [`step_boost_kick`] level and `gain` the setting's
+/// ([`oag_display::display::BoostFovKick::gain`]). A kick of exactly zero returns `fov`
+/// bit-identical.
+#[must_use]
+pub fn boost_kicked_fov(fov: f32, kick: f32, gain: f32) -> f32 {
+    if kick == 0.0 {
+        fov
+    } else {
+        2.0 * ((fov * 0.5).tan() * (1.0 + kick * gain)).atan()
+    }
+}
+
+/// One tick of the boost's field-of-view kick: open while the boost's own timer runs, close once
+/// it has expired, both as an exponential approach so neither edge is a step. The player's
+/// (`RaceView::boost_kick`) and every other local seat's (`Cam::boost_kick`) are this one rule.
+#[must_use]
+pub fn step_boost_kick(kick: f32, boosting: bool, dt: f32) -> f32 {
+    let (target, rate) = if boosting {
+        (1.0, BOOST_FOV_OPEN_RATE)
+    } else {
+        (0.0, BOOST_FOV_CLOSE_RATE)
+    };
+    let kick = kick + (target - kick) * rate * dt;
+    // Snapped, so a closed kick is *exactly* zero and `boost_kicked_fov` takes its
+    // bit-identical path rather than an `atan(tan(x))` round trip that never quite settles.
+    if !boosting && kick < 1.0e-3 {
+        0.0
+    } else {
+        kick
+    }
+}
 
 /// The world's generator seed when nothing names one: `--race`, headless runs
 /// and tests. The front end draws a fresh seed per race (`oag_game::race_seed`).

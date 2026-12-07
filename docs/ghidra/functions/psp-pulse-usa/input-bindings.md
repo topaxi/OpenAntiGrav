@@ -999,7 +999,7 @@ right airbrake * 0.005` through a rate-limited follower and a `3/s` smooth,
 measured to `8e-7` on 2026-10-21 and confirmed on this matrix live (residual
 `0.00000` at `angle = +/-0.49`, the same sign as the roll), confidence 95. See
 [camera.md](camera.md#the-drawn-lean-entity0x854-read-and-measured-2026-10-21).
-Ours composes it into the same angle (`oag_render::roll::display_angle`).
+Ours composes it into the same angle (`oag_race::roll::display_angle`).
 
 #### Stage 2b: the internal camera's up vector
 

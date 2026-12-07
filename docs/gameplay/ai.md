@@ -7566,6 +7566,44 @@ Single Race (`psp-drive.py menu --single-race --weapons-on --unlock [--track-dow
 --no-capture -E 'test(ai_contact_duration_board)'` (`OAG_AI=ours`, `OAG_DIFFICULTY=ace`, `OAG_LEVEL` as its
 docs say).
 
+## Preferred lanes and lane changes (`Tuning::lanes`)
+
+Our own design, opt-in: `oag_ai::Tuning::lanes` is `None` by default, and every
+committed determinism reference (`crates/ai/tests/determinism.rs`, the gameplay
+and physics gates) is the driver without it. A caller that wants a field spread
+over the road rather than queued on one line sets an `oag_ai::Lanes`:
+
+- **A home lane per driver**, drawn off its seed and pushed toward the edges
+  (a signed square root of a uniform draw), so a small field still uses the
+  corridor's width.
+- **Holds and changes.** Each driver holds a lane for `hold` ticks (its own
+  draw from the span), then for `change` ticks eases (smoothstep) to the next:
+  with chance `away` a new lane drawn the same way, otherwise home.
+- **No state.** A lane is a pure function of the driver's seed and its phase
+  through `noise::roll` (streams 20 to 23), so a driver carries no lane field,
+  the trajectory hash is untouched while lanes are off, and a replay needs
+  nothing new.
+- **Spent on top of the personality.** The lane, in `-1..1`, is scaled by
+  `reach` and by the room on its side of the corridor frame (`frame.room`) and
+  added to the drift offset the personality already steers by.
+- **Safety first.** Near a tight wall or into a diving approach it yields to the
+  plan's traffic share (`planned::lane_share`, the safety half of the plan's
+  slack; the level half is not applied, a lane is not a handicap).
+
+Tests: `lanes::tests` (a lane stays in `-1..1` and moves at most `0.05` a tick;
+eight drivers' homes spread wider than `1.0` and each changes lane within 8,000
+ticks) and `determinism::lanes_are_off_by_default_and_deterministic_when_on`
+(the `Field` scenario repeats bit for bit with lanes on, and moves off the
+lanes-off trajectory; with `lane_offset` forced to `None` it fails). With lanes
+off, `race_ground_truth::a_lone_craft_gets_round_the_circuits_it_is_known_to_get_round`
+and `craft_sticking_ground_truth` print the same before and after the change.
+
+Measured on a three-craft figure-eight with `reach 0.55`, `hold 360..720`,
+`change 90`, `away 0.6` (ticks 600 to 7,200, seed 4): the spread of the craft
+off their shared line went from a standard deviation of 1.2 units to 4.7, with
+wall-contact ticks per craft 9, 3 and 13 (`reach 0.85` spread further but put
+craft on the wall 21, 14 and 38 ticks).
+
 ## Tuning sweep tables
 
 The evidence behind `oag_ai::Tuning`'s swept constants, moved here from the

@@ -379,7 +379,7 @@ pub struct Frame {
     /// up vector both read this directly - `angle = roll_eased * 6.28`, no
     /// second `ease()` pass - which is the quantity the roll-sign capture
     /// (`docs/ghidra/functions/psp-pulse-usa/input-bindings.md`) pinned
-    /// `oag_render::roll::ROLL_DIRECTION` against.
+    /// `oag_race::roll::ROLL_DIRECTION` against.
     pub roll_eased: Option<f32>,
     /// The steering lean, `entity+0x854`, or `None`. `FUN_0883fab4`'s output,
     /// the roll angle's *other* term (`angle = steer_lean * 0.5 + roll_eased *
