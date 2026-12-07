@@ -937,6 +937,7 @@ pub(crate) fn race_launch(
                 trail_length: render_profile.trail_length,
                 weather: render_profile.weather,
                 hull_shake: !cli.render.no_hull_shake,
+                hud_text_rows_down: cli.render.hud_text_rows_down,
                 camera_jitter: cli.render.camera_jitter,
                 draw_alpha: cli.render.draw_alpha,
                 pose_boost: cli.pose_draw.pose_boost,
