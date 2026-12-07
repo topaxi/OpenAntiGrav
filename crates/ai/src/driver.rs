@@ -774,9 +774,22 @@ impl Driver {
             (personality.line_bias + wobbled + inside + social + avoidance).clamp(-1.0, 1.0);
         // Fractions of the room are clamped once here; the pad pull is in units,
         // and the corridor clamp backstops both.
-        let offset = wanted * frame.room(wanted) * ctx.tuning.corridor_use * personality.width;
+        let mut offset = wanted * frame.room(wanted) * ctx.tuning.corridor_use * personality.width;
+        if let Some(lane) = self.lane_offset(ctx, &frame) {
+            offset += lane;
+        }
         let offset = Self::toward_pad(offset, ctx.field.pad, avoidance != 0.0);
         frame.lateral * frame.clamp(offset)
+    }
+
+    /// This driver's lane ([`Tuning::lanes`]) as an offset across `frame`, in units. Whatever
+    /// the driver's level, except where only the plan's line is known to fit
+    /// (`planned::lane_share`).
+    fn lane_offset(&self, ctx: &Context<'_>, frame: &crate::Frame) -> Option<f32> {
+        let lanes = ctx.tuning.lanes?;
+        let share = planned::lane_share(ctx, self.index as usize);
+        let lane = lanes.lane(self.seed, self.phase) * share;
+        Some(lane * frame.room(lane) * lanes.reach)
     }
 }
 
@@ -871,7 +884,9 @@ impl Steer {
 }
 
 mod avoidance;
+mod lanes;
 mod pace;
+pub use lanes::Lanes;
 mod pads;
 pub use pace::hull_yaw_ceiling;
 mod personality;
