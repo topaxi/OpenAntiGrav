@@ -82,8 +82,8 @@ impl RaceSim {
         let look = oag_race::chase_rig::look_at_point(craft, rig);
         let view = oag_core::math::camera::look_at(eye, look, craft.up);
         let screen = self.locks[slot].screen();
-        let widened = (rig.fov + SPEED_FOV_GAIN_DEG * craft.forward.dot(body.linear_velocity))
-            .clamp(FOV_GUARD_DEG.0, FOV_GUARD_DEG.1);
+        let widened =
+            crate::speed_widened_fov_deg(rig.fov, craft.forward.dot(body.linear_velocity));
         let projection = lock_perspective(widened.to_radians(), screen[0] / screen[1]);
         let world = self.world.ships[target].physics.body.position;
         sight::project(view, projection * view, world, screen)
