@@ -395,7 +395,6 @@ pub use blast_models::PlasmaBlastModels;
 pub use camera::LapArt;
 pub use camera::chase_params;
 pub use cues::ContactReport;
-pub use original_tables::{OriginalTables, Throttle};
 #[cfg(feature = "view")]
 pub use detonator_look::MinePin;
 pub use field::{FireLaw, PadSeeking};
