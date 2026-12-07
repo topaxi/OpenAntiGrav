@@ -8,6 +8,8 @@ struct Uniforms {
     // x, y: viewport in pixels; z: line width in pixels; w: distance at which a line has
     // faded to its floor (0: no fade).
     viewport: vec4<f32>,
+    // x: the alpha a faded line keeps.
+    fade: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
@@ -54,7 +56,7 @@ fn vs_main(@builtin(vertex_index) vi: u32, @location(0) a: vec3<f32>, @location(
     let world = select(a, b, end > 0.5);
     var alpha = 1.0;
     if (u.viewport.w > 0.0) {
-        alpha = clamp(1.0 - distance(world, u.eye.xyz) / u.viewport.w, 0.12, 1.0);
+        alpha = clamp(1.0 - distance(world, u.eye.xyz) / u.viewport.w, u.fade.x, 1.0);
     }
     out.alpha = alpha;
     return out;

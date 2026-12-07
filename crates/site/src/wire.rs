@@ -15,12 +15,22 @@ pub struct Segment {
     pub b: [f32; 3],
 }
 
-/// Every edge of every collision triangle on `track`, each drawn once. With a `cell` size,
-/// each triangle also gets lines parallel to its two shorter sides, about `cell` apart: a
-/// finer grid on the same surface for a camera close to it, as quads with the collision
-/// mesh's own diagonals, the same on a wide straight and a tightly sampled loop.
+/// Every edge of every collision triangle on `track`, each drawn once.
 #[must_use]
-pub fn track(track: &oag_trackfile::Track, cell: Option<f32>) -> Vec<Segment> {
+pub fn track(track: &oag_trackfile::Track) -> Vec<Segment> {
+    lines(track, None)
+}
+
+/// The lines that make [`track`] a finer grid for a camera close to it: in each triangle,
+/// lines parallel to its two shorter sides about `cell` apart, so the surface reads as quads
+/// with the collision mesh's own diagonals, the same on a wide straight and a tightly
+/// sampled loop. The triangles' own edges are not among them.
+#[must_use]
+pub fn grid(track: &oag_trackfile::Track, cell: f32) -> Vec<Segment> {
+    lines(track, Some(cell))
+}
+
+fn lines(track: &oag_trackfile::Track, cell: Option<f32>) -> Vec<Segment> {
     let key = |p: Vec3| p.to_array().map(|c| (c * 8.0).round() as i32);
     let mut seen = HashSet::new();
     let mut out = Vec::new();
@@ -37,22 +47,21 @@ pub fn track(track: &oag_trackfile::Track, cell: Option<f32>) -> Vec<Segment> {
         for mesh in &node.geometry.meshes {
             for t in &mesh.triangles {
                 let v = t.map(|i| Vec3::from(mesh.vertices[usize::from(i)]));
-                for k in 0..3 {
-                    edge(v[k], v[(k + 1) % 3]);
-                }
-                let Some(cell) = cell else { continue };
+                let Some(cell) = cell else {
+                    for k in 0..3 {
+                        edge(v[k], v[(k + 1) % 3]);
+                    }
+                    continue;
+                };
                 // The longest side is the quad's diagonal: no lines parallel to it.
+                let length = |k: usize| (v[(k + 1) % 3] - v[k]).length();
                 let longest = (0..3)
-                    .max_by(|&i, &j| {
-                        let l = |k: usize| (v[(k + 1) % 3] - v[k]).length();
-                        l(i).total_cmp(&l(j))
-                    })
+                    .max_by(|&i, &j| length(i).total_cmp(&length(j)))
                     .unwrap_or(0);
                 let area2 = (v[1] - v[0]).cross(v[2] - v[0]).length();
                 for k in (0..3).filter(|&k| k != longest) {
                     let (p, q, o) = (v[k], v[(k + 1) % 3], v[(k + 2) % 3]);
-                    let height = area2 / (q - p).length().max(1e-6);
-                    let n = (height / cell).round().max(1.0) as u32;
+                    let n = (area2 / length(k).max(1e-6) / cell).round().max(1.0) as u32;
                     for step in 1..n {
                         let f = step as f32 / n as f32;
                         edge(p + (o - p) * f, q + (o - q) * f);

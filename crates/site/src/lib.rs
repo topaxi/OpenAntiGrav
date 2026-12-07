@@ -20,8 +20,11 @@ pub const TICK_SECONDS: f64 = 1.0 / 60.0;
 /// and the camera returns to the attract view.
 pub const IDLE_SECONDS: f64 = 20.0;
 
-/// The chase view's grid cell, in world units ([`wire::track`]).
+/// The chase view's grid cell, in world units ([`wire::grid`]).
 pub const FINE_CELL: f32 = 10.0;
+
+/// How far from the chase camera the fine grid has faded out.
+pub const FINE_FADE: f32 = 420.0;
 
 /// The slot a player is handed.
 pub const PLAYER_SLOT: usize = 0;
@@ -142,7 +145,11 @@ impl Site {
                 height,
                 line: (line * scale).max(1.0),
                 fade,
-                fine: matches!(self.mode, Mode::Playing { .. }),
+                fine: if matches!(self.mode, Mode::Playing { .. }) {
+                    FINE_FADE
+                } else {
+                    0.0
+                },
                 track: true,
             },
             craft,

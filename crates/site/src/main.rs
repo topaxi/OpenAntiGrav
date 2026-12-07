@@ -95,8 +95,8 @@ mod native {
         let args = args()?;
         std::fs::create_dir_all(&args.out)?;
         let mut site = Site::new(7);
-        let track = wire::track(&site.track, None);
-        let fine = wire::track(&site.track, Some(oag_site::FINE_CELL));
+        let track = wire::track(&site.track);
+        let fine = wire::grid(&site.track, oag_site::FINE_CELL);
         let instance = wgpu::Instance::default();
         let adapter =
             pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
@@ -285,7 +285,7 @@ mod native {
                 height: args.height,
                 line: (1.6 * args.height as f32 / 1080.0).max(1.0),
                 fade: 0.0,
-                fine: false,
+                fine: 0.0,
                 track: true,
             };
             let path = args.out.join(format!("gallery_{name}.png"));
