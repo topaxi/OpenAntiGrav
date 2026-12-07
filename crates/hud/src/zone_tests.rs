@@ -101,12 +101,11 @@ fn the_zone_ladder_counts_up_from_the_current_zone() {
                         ..Readout::blank()
                     },
                     &strings,
-                    false,
-                    true,
-                    None,
-                    true,
-                    false,
-                    crate::Precision::Tenths,
+                    TextRules {
+                        speed_unit: true,
+                        shield_percent: true,
+                        ..TextRules::default()
+                    },
                 )
             })
             .collect()
@@ -162,12 +161,12 @@ fn pulse_names_the_speed_class_off_the_zone_and_blanks_the_caption_from_zen() {
                 ..Readout::blank()
             },
             &strings,
-            false,
-            true,
-            art.zone_speed_classes,
-            true,
-            false,
-            crate::Precision::Tenths,
+            TextRules {
+                speed_unit: true,
+                classes: art.zone_speed_classes,
+                shield_percent: true,
+                ..TextRules::default()
+            },
         )
     };
     let class = |zone| text(zone, 1);
@@ -211,12 +210,12 @@ fn the_2048_zone_hud_names_the_class_off_the_zone_on_hds_thresholds() {
                 ..Readout::blank()
             },
             &strings,
-            false,
-            true,
-            art.zone_speed_classes,
-            true,
-            false,
-            crate::Precision::Tenths,
+            TextRules {
+                speed_unit: true,
+                classes: art.zone_speed_classes,
+                shield_percent: true,
+                ..TextRules::default()
+            },
         )
     };
     let class = |zone| text(zone, 1);
@@ -304,12 +303,12 @@ fn the_next_class_row_names_the_rung_above_the_one_the_hud_names() {
                 ..Readout::blank()
             },
             &strings,
-            false,
-            true,
-            art.zone_speed_classes,
-            true,
-            false,
-            crate::Precision::Tenths,
+            TextRules {
+                speed_unit: true,
+                classes: art.zone_speed_classes,
+                shield_percent: true,
+                ..TextRules::default()
+            },
         )
     };
     assert_eq!(

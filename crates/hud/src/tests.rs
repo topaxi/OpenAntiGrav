@@ -216,12 +216,13 @@ fn the_total_time_yields_its_anchor_to_the_place() {
                     label,
                     readout,
                     &strings,
-                    place_owns_the_anchor(&layout, readout),
-                    true,
-                    None,
-                    true,
-                    layout.label("Position Outof").is_none(),
-                    crate::Precision::Tenths,
+                    TextRules {
+                        place_shown: place_owns_the_anchor(&layout, readout),
+                        speed_unit: true,
+                        shield_percent: true,
+                        position_combined: layout.label("Position Outof").is_none(),
+                        ..TextRules::default()
+                    },
                 )
                 .is_some()
             })
@@ -716,12 +717,11 @@ fn the_2048_grant_announcement_is_the_icon_at_its_authored_rect_with_a_caption()
             &caption,
             readout,
             &strings,
-            true,
-            false,
-            None,
-            true,
-            false,
-            crate::Precision::Tenths,
+            TextRules {
+                place_shown: true,
+                shield_percent: true,
+                ..TextRules::default()
+            },
         )
     };
     let mut readout = Readout::blank();
@@ -1148,7 +1148,13 @@ fn the_total_time_precision_follows_the_title() {
     let text = |name: &str, precision| {
         let label = layout.labels.iter().find(|l| l.name == name).expect(name);
         text_for(
-            label, &readout, &strings, false, false, None, false, false, precision,
+            label,
+            &readout,
+            &strings,
+            TextRules {
+                total_precision: precision,
+                ..TextRules::default()
+            },
         )
     };
     assert_eq!(
