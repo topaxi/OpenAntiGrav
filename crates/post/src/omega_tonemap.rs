@@ -870,7 +870,7 @@ impl Chain {
     /// Forgets every adaptation, the window's included: its state goes back to zero, so the
     /// next dispatch seeds the history as a chain's first does. For a scene that starts another
     /// race over.
-    pub fn settle_again(&self, queue: &wgpu::Queue) {
+    pub fn settle_again(&self, queue: &dyn oag_gpu::writes::Writes) {
         #[allow(clippy::cast_possible_truncation)]
         queue.write_buffer(&self.window.state, 0, &[0; STATE_SIZE as usize]);
         self.retire_seats();
