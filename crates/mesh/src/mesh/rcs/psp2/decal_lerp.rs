@@ -1,0 +1,108 @@
+//! 2048's track-surface decal family (`fc17_Blend_TrackSurface_Decal_Lerp[_Alpha]`,
+//! `fc18_Blend_TrackSurface_Decal_Lerp`, `fc20_Blend_TrackSurface_Decal`): a road picture with a
+//! decal atlas laid over it by the atlas's own alpha.
+//!
+//! Read off the vertex and pixel programs (`docs/formats/2048-material-params.md`, "The track
+//! surface's decal pair"): the vertex program takes one four-half attribute, `uv1_uv2`, and
+//! passes its `.xy` to the `DiffuseAlphaMap` and its `.zw` to the `DecalMap`; the pixel program
+//! lerps `DiffuseAlphaMap` to `DecalMap` by `DecalMap.a`.
+//!
+//! That is the tarmac roads' combine with no dirt layer (`psp2::tarmac`, mode
+//! [`PROGRAM_TARMAC`], dirt weight 0), so the family rides that plan's bindings: the decal atlas
+//! on the fifth, its pair on `texcoord2`. The diffuse pair is the packed attribute's first half,
+//! not the `uv1` entry the declaration lists at the second half's offset, which is what the
+//! generic reading takes. Admitted per material by its `DecalMap` sampler, and only where every
+//! submesh carries the packed attribute.
+
+use std::sync::Arc;
+
+use oag_rcs::rcsmodel::psp2;
+
+use super::{Report, picture_memo, tarmac};
+use crate::mesh::rcs::Textures;
+use crate::mesh::{Emissive, ModelTexture, PROGRAM_TARMAC};
+
+/// `~crc32("DecalMap")`.
+const DECAL_MAP: u32 = 0xe1e7_d138;
+
+/// Admits each decal-family material not already claimed, writing its glow-table entry into
+/// `emissive` and its atlas into `layers`.
+pub(super) fn plan(
+    decoded: &psp2::Model,
+    layers: &mut tarmac::Plan,
+    emissive: &mut Vec<Emissive>,
+    textures: Textures<'_>,
+    report: &mut Report,
+) {
+    let mut cache: std::collections::HashMap<String, Option<Arc<ModelTexture>>> =
+        std::collections::HashMap::new();
+    for (index, material) in decoded.materials.iter().enumerate() {
+        let Some(path) = material.sampler(DECAL_MAP).filter(|p| !p.is_empty()) else {
+            continue;
+        };
+        if layers.of(Some(index)).is_some() {
+            continue;
+        }
+        let packed = decoded
+            .submeshes
+            .iter()
+            .filter(|s| s.material == Some(index))
+            .all(|s| !s.positions.is_empty() && s.packed_texcoords.len() == s.positions.len());
+        let atlas = packed.then(|| {
+            cache
+                .entry(path.to_string())
+                .or_insert_with(|| picture_memo::picture(path, textures, report))
+                .clone()
+        });
+        let entry = Emissive {
+            tint: [0.0; 3],
+            offset: 0.0,
+            scale: 0.0,
+            rate: 0.0,
+            program: [PROGRAM_TARMAC, 0.0],
+        };
+        let slot = emissive
+            .iter()
+            .position(|e| *e == entry)
+            .or_else(|| {
+                (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
+                    emissive.push(entry);
+                    emissive.len() - 1
+                })
+            })
+            .and_then(|at| u32::try_from(at + 1).ok());
+        let (Some(Some(atlas)), Some(slot)) = (atlas, slot) else {
+            crate::mesh::rcs::census::claim(
+                index,
+                "decal_lerp",
+                crate::mesh::rcs::census::Outcome::NotDrawn,
+            );
+            report.decal_lerp_unread += 1;
+            continue;
+        };
+        layers.layers[index] = Some(tarmac::Layers {
+            slot,
+            fifth: Some(atlas),
+            sixth: None,
+            emissive: None,
+            packed_pair: true,
+        });
+        crate::mesh::rcs::census::claim(
+            index,
+            "decal_lerp",
+            crate::mesh::rcs::census::Outcome::Drawn,
+        );
+        report.decal_lerp_materials += 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oag_rcs::rcsmaterial::name_hash;
+
+    #[test]
+    fn the_sampler_constant_is_the_hash_of_its_name() {
+        assert_eq!(DECAL_MAP, name_hash("DecalMap"));
+    }
+}

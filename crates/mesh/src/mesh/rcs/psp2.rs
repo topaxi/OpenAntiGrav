@@ -50,6 +50,7 @@ mod chevron;
 pub mod circuit_pads;
 mod crowd;
 mod crowd_rigs;
+mod decal_lerp;
 mod electricity;
 mod emissive_add;
 mod flat_constant;
@@ -433,6 +434,14 @@ fn build_scanned(
         textures,
         &mut report,
     );
+    // 2048's track-surface decals lerp an atlas over the road picture (`psp2::decal_lerp`).
+    decal_lerp::plan(
+        &decoded,
+        &mut tarmac,
+        &mut glow.emissive,
+        &mut *textures,
+        &mut report,
+    );
     // Omega's crowd sprites carry `Shadowed` and `Ambient` in the lit sum (`psp2::crowd`).
     let crowd = crowd::plan(
         &decoded,
@@ -794,9 +803,13 @@ fn build_scanned(
             let lightmap_texcoord = pair.map_or(lightmap_texcoord, |p| [p[2], p[3]]);
             let texcoord2 = pair.map_or([0.0, 0.0], |p| [p[0], p[1]]);
             // `2048_shipshield_old` reads both pairs of its packed `Uv1_Uv2`: the first is the
-            // diffuse's, the second the Lightning layer's.
+            // diffuse's, the second the Lightning layer's; the track-surface decals' second is the
+            // atlas's (`psp2::decal_lerp`).
             let (texcoord, texcoord2) = match submesh.packed_texcoords.get(i) {
-                Some(&[a, b, c, d]) if emissive_add.mask(submesh.material).is_some() => {
+                Some(&[a, b, c, d])
+                    if emissive_add.mask(submesh.material).is_some()
+                        || tarmac.of(submesh.material).is_some_and(|l| l.packed_pair) =>
+                {
                     ([a, b], [c, d])
                 }
                 _ => (texcoord, texcoord2),
