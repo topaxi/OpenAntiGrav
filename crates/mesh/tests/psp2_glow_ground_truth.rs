@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use oag_mesh::mesh::rcs::psp2::{self, Animation};
 use oag_mesh::mesh::{
     Model, PROGRAM_EMISSIVE_ADD, PROGRAM_EMISSIVE_ALPHA_MASK, PROGRAM_PAD_BARS,
-    PROGRAM_PICTURE_ADD, PROGRAM_REFLECT_MAP, PROGRAM_VERTEX_BLEND, slots,
+    PROGRAM_PICTURE_ADD, PROGRAM_REFLECT_MAP, PROGRAM_TARMAC, PROGRAM_VERTEX_BLEND, slots,
 };
 use oag_mesh::mesh_render::TexAnims;
 
@@ -102,7 +102,7 @@ fn arenas_glow_layers_carry_their_authored_rates_and_a_bound_emissive_texture() 
     // `TimeScaler` as authored on the three: 0.05, 1.0 and 3.0. The entries that are not glow
     // layers (the vertex blend, the emissive add, the weapon pads' bars, and the window and
     // awning programs of `psp2::emissive_add`, which Arena's `fc10_Lambert_2UV_Emissive`
-    // windows take) carry no rate.
+    // windows take, and the track-surface decals' mode of `psp2::decal_lerp`) carry no rate.
     let mut rates: Vec<f32> = model
         .emissive
         .iter()
@@ -112,6 +112,7 @@ fn arenas_glow_layers_carry_their_authored_rates_and_a_bound_emissive_texture() 
                 PROGRAM_EMISSIVE_ADD,
                 PROGRAM_REFLECT_MAP,
                 PROGRAM_PICTURE_ADD,
+                PROGRAM_TARMAC,
             ]
             .contains(&e.program[0])
                 && !is_pad_bar(e.program[0])
