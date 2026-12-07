@@ -317,9 +317,20 @@ screenshots from the state's `from` time to two seconds before its `to` time. Th
 The pole slot's left wing reads `0.31, 0.17, 0.11` on the original, from a grey A of
 `(.088, .090, .093)`. One of its four A frames carries a bright patch there. It is not in the table.
 
-**Not checked.** 2048: not checkable: no 2048 package on the machine. HD and 2048 stay pixel-identical under `original`
-by construction, because their `hull_shade` keeps the earlier path. That was not measured: no HD image and no 2048
-package were on the machine.
+**Pixel identity, measured (2026-12-07, merge of this lane).** Under `--shadows original`, HD (36 race pairs, incl. `hd-race`)
+and 2048 (17 `2048-vita` race pairs) render pixel-identical before and after the merge (`magick compare -metric AE` 0 on
+all 53), because their `hull_shade` keeps the earlier path. Omega's 25 race pairs move: the page's mean-grey sum falls
+901.22 to 899.06 over the 25; Tech de Ra 27.31 to 23.66 and Moa Therma 35.16 to 34.32 improve, Metro Park 43.19 to 46.01
+is worse (the hull there is the one pair that moves by more than 0.2 the wrong way).
+
+**2048: checked, applies in part, not wired (confidence 55).** What 2048's own evidence holds is the first half of the
+mechanism: `ShipEnvShadow_DrawAll_q` / `ShipEnvShadow_RenderForShip_q` build a per-ship matrix from the sun and draw nearby
+track chunks into a map of the craft's own, gated by `Lighting.Debug.Draw Ship Env Shadows`
+([ship-shadows.md](../vita-2048-eu-v104/ship-shadows.md), "Which light"). That is Omega's circuit-onto-craft map in shape.
+The craft's `occlusionMap` (cleared to 1, casters write 0) is the other direction, the craft's shadow on the road. What is
+unread is whether a 2048 hull's fragment program samples the per-ship map at all and how: no hull program was read.
+`Title::hull_shade` for 2048 stays `RoadMaskTimesSelf`, and 2048's `original_shadows` is `Unbuilt`, so the choice would not
+run today either way.
 
 ### The leftover term is the hull's sun and a neutral term (2026-11-27)
 
