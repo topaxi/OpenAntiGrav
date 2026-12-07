@@ -104,6 +104,14 @@ impl RaceSim {
     pub fn lock_of(&self, slot: usize) -> &sight::Sight {
         &self.locks[slot]
     }
+
+    /// The craft `slot`'s lock is over, or `None`: what [`Self::lock_of`] is seeking or has
+    /// locked, for a caller that draws its own reticle over that craft. `None` while `slot`
+    /// holds nothing that locks or no craft is in the window.
+    #[must_use]
+    pub fn lock_target_of(&self, slot: usize) -> Option<u8> {
+        self.sight_target(slot)
+    }
 }
 
 /// A right-handed perspective projection built without a platform `tan`.
