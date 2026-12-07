@@ -241,7 +241,7 @@ impl RaceView {
     /// ([`anchor`]). Not in the Eliminator, whose state 5 takes the other timer branch
     /// (`docs/ghidra/functions/ps3-hdfury-eu/ship-destroy.md`, row 10).
     pub(super) fn throw_death_plume(&mut self, core: &SimRace, slot: usize) {
-        if core.sim.world.mode() == oag_race::Mode::Eliminator {
+        if core.sim.eliminator_route() {
             return;
         }
         let Some(effect) = self.handles.get(Trigger::WreckPlume).cloned() else {
