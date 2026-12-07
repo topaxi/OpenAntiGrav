@@ -247,6 +247,9 @@ pub struct RaceSim {
     /// The kill count that ends an Eliminator event - see
     /// [`SimSetup::eliminator_kill_target`].
     pub(super) eliminator_kill_target: u32,
+    /// Whether a destroyed craft comes back as the Eliminator brings it back, whatever the
+    /// mode: [`Self::set_respawn_destroyed`]. A constant of the load, not hashed.
+    pub(super) respawn_destroyed: bool,
     /// The slot whose weapon last got through to each craft, `None` while
     /// nobody's has. Eliminator-only bookkeeping - see `crate::eliminator`.
     pub(super) last_damager: [Option<u8>; oag_gameplay::MAX_SHIPS],
@@ -728,7 +731,7 @@ impl RaceSim {
     /// state 8 instead of 6.
     pub(super) fn wreck_left_world(&self, slot: usize) -> bool {
         self.destroyed.leaves_world
-            && self.world.mode() != oag_race::Mode::Eliminator
+            && !self.eliminator_route()
             && oag_physics::damage::in_state_6(&self.world.ships[slot].physics, false)
     }
 

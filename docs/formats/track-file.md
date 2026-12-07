@@ -306,6 +306,16 @@ wall or craft contact is `RaceSim::last_contact_of`, a per-tick output kept out
 of `state_hash`
 (`tests::track_race::a_wall_contact_is_reported_and_kept_out_of_the_state_hash`).
 
+A race with no end that a destroyed craft must not leave short (an attract race)
+can ask for the Eliminator's respawn in its own mode: `RaceSim::set_respawn_destroyed`
+brings every destroyed craft back after the Eliminator's delay (2.3 s, 2.5 s for a
+person's), with a full shield on the racing line, solid to other craft until then,
+and the person's race not ended by the wreck; the kill credit and score stay the
+Eliminator's alone. No title does this outside the Eliminator
+([race modes](../gameplay/race-modes.md), "A destroyed craft is out of a single
+race, not respawned"), so it is a caller's choice
+(`tests::track_race::a_destroyed_craft_respawns_and_laps_on_when_asked`).
+
 ### Measuring a track's loops
 
 ```sh

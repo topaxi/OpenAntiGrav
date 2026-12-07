@@ -334,7 +334,7 @@ impl Race {
                 self.view.hit_sparks.dispatch_anchors(slot),
             );
         }
-        let eliminator_route = self.core.sim.world.mode() == oag_race::Mode::Eliminator;
+        let eliminator_route = self.core.sim.eliminator_route();
         let ship = &mut self.core.sim.world.ships[slot];
         let cage = oag_gameplay::cage::pass(
             self.core.sim.spline.cage(),
@@ -466,7 +466,7 @@ impl RaceSim {
     pub(super) fn eliminate_if_wrecked(&mut self, slot: usize) -> bool {
         // A Zone or Detonator end plays out first.
         let played_out = self.end_played_out(slot);
-        self.world.mode() != Mode::Eliminator
+        !self.eliminator_route()
             && self.world.ships[slot].physics.craft_state == oag_physics::CraftState::Eliminated
             && played_out
             && self.world.race[slot].eliminate()

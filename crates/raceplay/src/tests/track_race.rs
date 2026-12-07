@@ -209,3 +209,55 @@ fn a_craft_gridded_into_the_wall_learns_no_ceiling_from_its_launch() {
         "flying lap {aimed_lap} ticks aimed at the wall, {straight_lap} gridded straight"
     );
 }
+
+/// Destroys slot 1 on the oval a few seconds in, then runs on: whether it came back, its
+/// deaths, and how many times it then crossed the line.
+fn destroyed_mid_race(respawn: bool) -> (oag_physics::CraftState, u32, u32) {
+    let track = oag_trackfile::fixture::oval();
+    let spline = Spline::from_track(&track.ai);
+    let mut race = track_race::start(
+        track_race::setup(track, track_race::ship(), 7),
+        ViewSetup::headless(),
+        3,
+    );
+    race.core.sim.set_respawn_destroyed(respawn);
+    let mut last_index = None;
+    let mut wraps_after = 0;
+    for tick in 0..4800 {
+        if tick == 600 {
+            let ship = &mut race.core.sim.world.ships[1].physics;
+            ship.shield = 0.0;
+            ship.craft_state = oag_physics::CraftState::Destroyed;
+            ship.state_timer = oag_physics::damage::DESTROYED_DURATION;
+        }
+        race.tick(&PlayerInputs::none());
+        race.core.sim.drain_cues();
+        race.core.sim.drain_mod_sounds();
+        let position = race.core.sim.world.ships[1].physics.body.position;
+        let index = spline.nearest(position).map(|(i, _, _)| i);
+        if tick > 600
+            && let (Some(before), Some(now)) = (last_index, index)
+            && now + spline.len() / 2 < before
+        {
+            wraps_after += 1;
+        }
+        last_index = index;
+    }
+    let ship = &race.core.sim.world.ships[1];
+    (ship.physics.craft_state, ship.standing.deaths, wraps_after)
+}
+
+/// `RaceSim::set_respawn_destroyed` brings a craft destroyed in a single race back as the
+/// Eliminator does, and it laps on; without it the wreck stays down.
+#[test]
+fn a_destroyed_craft_respawns_and_laps_on_when_asked() {
+    let (state, deaths, wraps) = destroyed_mid_race(true);
+    assert_eq!(state, oag_physics::CraftState::Racing);
+    assert_eq!(deaths, 1);
+    assert!(wraps >= 2, "{wraps} laps after the respawn");
+
+    let (state, deaths, wraps) = destroyed_mid_race(false);
+    assert_eq!(state, oag_physics::CraftState::Eliminated);
+    assert_eq!(deaths, 0);
+    assert_eq!(wraps, 0);
+}

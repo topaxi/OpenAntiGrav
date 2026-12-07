@@ -442,7 +442,24 @@ impl Race {
                 ),
             };
             let ticks = simple.time * 60.0;
-            if !ship.driver.affords_boost(&context, boosted, ticks) {
+            // What holds this hull to the road over a crest and what pulls it down off one,
+            // as `oag_physics::passive::gravity` scales them.
+            let (ground_scale, air_scale) = match self.core.sim.class_gravity_term {
+                oag_physics::passive::ClassGravityTerm::Grounded => {
+                    (self.core.sim.class_gravity_scale, 1.0)
+                }
+                oag_physics::passive::ClassGravityTerm::Airborne => {
+                    (1.0, self.core.sim.class_gravity_scale)
+                }
+            };
+            let gravity = oag_ai::Gravity {
+                grounded: ship.handling.physical.normal_gravity * ground_scale,
+                flight: ship.handling.physical.flight_gravity * air_scale,
+            };
+            if !ship
+                .driver
+                .affords_boost(&context, boosted, ticks, Some(gravity))
+            {
                 return;
             }
             if let Some(kind) = extension {
