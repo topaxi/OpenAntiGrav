@@ -8,12 +8,13 @@ use oag_race::{Course, Mode};
 
 use crate::{Race, SimSetup, Spline, ViewSetup};
 
-/// A ship for a race with no disc. **Chosen, not measured**: no title's numbers, sized and
-/// weighted in the proportions of a Pulse craft on a Pulse road (a hull about a quarter of a
-/// 40-wide road long, hovering about 4.5 above it, falling at about 90 units/s² in the air:
-/// `docs/formats/track-file.md`, "A race with no disc, in code"), tuned so the AI laps at
-/// about 150 units a second and a mag floor holds it through a vertical loop. Speed pads
-/// and a barrel roll's payout boost it.
+/// A ship for a race with no disc: no title's table, sized and weighted in the proportions
+/// of a Pulse craft on a Pulse road (a hull about a quarter of a 40-wide road long, hovering
+/// about 4.5 above it, falling at about 90 units/s² in the air). Its grip, steering ramp,
+/// airbrake and engine response are fitted so four step inputs (full lock, lock released,
+/// one airbrake, thrust from rest) land within 10 % of a mid-weight Pulse craft's through
+/// the same race (`docs/formats/track-file.md`, "A race with no disc, in code"); speed pads
+/// and a barrel roll's payout boost it, and a mag floor holds it through a vertical loop.
 #[must_use]
 pub fn ship() -> oag_physics::Handling {
     use oag_physics::params::{
@@ -23,7 +24,7 @@ pub fn ship() -> oag_physics::Handling {
     oag_physics::Handling {
         eliminator_flip_time: None,
         engine: Engine {
-            accelcap: 40.0,
+            accelcap: 19.0,
             amount: 0.6,
             falloff: 1.0,
             gain: 1.0,
@@ -36,21 +37,21 @@ pub fn ship() -> oag_physics::Handling {
         },
         turning: Turning {
             amount: 1.6,
-            falloff: 200.0,
-            gain: 400.0,
+            falloff: 700.0,
+            gain: 500.0,
         },
         airbrake: Airbrake {
             amount: 0.002,
-            drag: 5.0,
+            drag: 2.0,
             falloff: 400.0,
             gain: 800.0,
-            turn: 3.0,
-            slidegrip: 0.005,
+            turn: 10.0,
+            slidegrip: 0.008,
             sideshift: 6.0,
         },
         antigrav: Antigrav {
             grip_air: 1.0,
-            grip_ground: 2.0,
+            grip_ground: 11.0,
             landing_rebound: 2.0,
             rebound: 1.0,
             rebound_jump_time: 0.0,
