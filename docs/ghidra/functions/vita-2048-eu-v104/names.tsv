@@ -487,3 +487,6 @@
 0x81177230	function	Grid_ComputeHeading	75	ai-locate.md
 0x8101d068	function	Render_RegisterEngineParams	80	lighting-schema.md
 0x81018792	function	Environment_UploadLightingParams	75	lighting-schema.md
+0x810e3d2c	function	TextItem_Render	70	hud-text-quads.md
+0x81291438	function	Pen_Print	75	hud-text-quads.md
+0x812908a2	function	Pen_BuildGlyphQuads	75	hud-text-quads.md

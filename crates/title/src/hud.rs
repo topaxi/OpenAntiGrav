@@ -379,7 +379,7 @@ pub struct HudArt {
     /// HD **measured**, `docs/ui/hud.md`, "HD HUD text: ink-aligned ends and
     /// half-unit glyph quads". Omega inherits HD's HUD engine and font,
     /// unmeasured. Pulse and Pure keep a narrower rule (right-aligned only, on
-    /// `Self::raster`); 2048 is unmeasured and `false`.
+    /// `Self::raster`); 2048 aligns on the ink in its own text builder (`Self::whole_pixel_text`) and this stays `false`.
     pub ink_aligned_text: bool,
     /// Whether a glyph's quad is **its cell grown by half a grid unit on each
     /// side, with the uv grown by half a texel**, whatever the text scale,
@@ -387,7 +387,8 @@ pub struct HudArt {
     ///
     /// HD **measured**, same section: the glyph is magnified 1.5 % past its
     /// scale. Omega inherits HD's HUD engine, unmeasured. Pulse's PSP path does
-    /// the same on its own flag (`Self::raster`); 2048 is unmeasured.
+    /// the same on its own flag (`Self::raster`); 2048 reads it off its text builder
+    /// (`docs/formats/2048-hud.md`, "The text builder").
     pub half_unit_glyph_quads: bool,
     /// Whether HUD text is laid out as Pure's `Text_BuildGlyphQuads` does it: each glyph's ink
     /// edge is the pen plus the bearing **rounded up**, from a pen a first-bearing left of the
@@ -396,7 +397,7 @@ pub struct HudArt {
     /// with the uv grown half a texel further. Overrides the whole-pixel advances of `Self::raster`.
     ///
     /// Pure **measured**, `docs/ui/hud.md`, "Pure's HUD text pens". Pulse's HUD keeps its own
-    /// whole-pixel advance (measured there); HD, Omega and 2048 draw fractional pens.
+    /// whole-pixel advance (measured there); HD and Omega draw fractional pens, 2048 whole-pixel ones (`Self::whole_pixel_text`).
     pub ceiled_pens: bool,
     /// How this title authors its lock-on reticle. See [`Sights`].
     ///
@@ -676,6 +677,10 @@ pub struct HudArt {
     /// The alpha, over 255, the original's HUD text outline pass draws at where it ignores the
     /// layout's `BorderColor` alpha: `None` draws the layout's own. See [`TextOutlineAlpha`].
     pub text_outline_alpha: Option<crate::pre_race::Sourced<TextOutlineAlpha>>,
+    /// How the original's text builder lays a string out where it cuts the origin to whole pixels
+    /// and kerns: `None` draws the fractional pens of [`Self::ink_aligned_text`] and the rest. See
+    /// [`WholePixelText`].
+    pub whole_pixel_text: Option<crate::pre_race::Sourced<WholePixelText>>,
     /// How the speed and shield bars' fill, marker and label follow the bar's
     /// tip: `None` where unmeasured, which leaves the plain left-anchored crop.
     pub bar_tip: Option<BarTip>,
@@ -780,6 +785,18 @@ impl LitAlpha {
         let authored = (alpha.clamp(0.0, 1.0) * 255.0).round() as u32;
         (authored * u32::from(self.byte) / 255) as f32 / 255.0
     }
+}
+
+/// 2048's text builder (`docs/ghidra/functions/vita-2048-eu-v104/hud-text-quads.md`): a string
+/// is aligned on its **ink** extent (kerned), its pen starts the first glyph's bearing left of
+/// that, and **both coordinates of the pen are cut to whole pixels** before the first glyph; each
+/// glyph's ink then sits its kerning and bearing right of the pen, and the pen steps its kerning
+/// and advance. The line's top is its authored top less `top_texels` texels at the text's scale,
+/// then cut to a whole pixel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WholePixelText {
+    /// Texels (at the text's scale) the line's top rises before it is cut to a whole pixel.
+    pub top_texels: u8,
 }
 
 /// The alpha of an outlined HUD font's border pass, replacing the layout's `BorderColor` alpha.

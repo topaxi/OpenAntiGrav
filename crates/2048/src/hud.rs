@@ -120,11 +120,16 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     always_on: ALWAYS_ON,
     raster: false,
     ink_aligned_text: false,
-    half_unit_glyph_quads: false,
+    half_unit_glyph_quads: true,
     ceiled_pens: false,
     lit_alpha: None,
     text_shadow: None,
     text_outline_alpha: None,
+    // Read off the executable's glyph-quad builder and fitted on the 17 `2048-vita` race pairs
+    // (`docs/formats/2048-hud.md`, "The text builder").
+    whole_pixel_text: Some(oag_title::pre_race::Sourced::measured(
+        oag_title::hud::WholePixelText { top_texels: 1 },
+    )),
     // **Concentric sprites, read off this title's own composed layouts, not
     // copied from HD.** Every one of the 26 layouts that authors a reticle at
     // all authors it as `<Image>` widgets named `MissileSightBG/Outer/Inner/

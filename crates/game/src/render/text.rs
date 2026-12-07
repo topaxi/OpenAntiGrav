@@ -137,6 +137,8 @@ impl Renderer {
             .then(|| font::snapped_run(atlas, text, scale))
         {
             run.end
+        } else if self.hud.whole_pixel_text.is_some() && !self.hud.whole_advances {
+            font::kerned_ink_width(atlas, text, scale)
         } else if self.hud.pens() == font::Pens::Bearing {
             font::ink_width(atlas, text, scale, true)
         } else if self.hud.whole_advances {
@@ -283,6 +285,28 @@ impl Renderer {
             }
         }
 
+        let whole_pixel = self
+            .hud
+            .whole_pixel_text
+            .filter(|_| !self.hud.snapped_pens && !bearing_pens && !self.hud.whole_advances);
+        let truncated = whole_pixel.is_some();
+        let mut y = y;
+        if let Some(top_texels) = whole_pixel {
+            let first = text
+                .chars()
+                .find_map(|c| self.atlas_for(slot).and_then(|atlas| atlas.cell(c)));
+            let unit = scale * texel;
+            let extent = font::kerned_ink_width(atlas, text, scale);
+            let origin = match align {
+                Align::Left => x,
+                Align::Centre => x - extent / 2.0,
+                Align::Right => x - extent,
+            };
+            pen = (origin - first.map_or(0.0, |cell| cell.bearing) * unit).trunc();
+            y = (y - f32::from(top_texels) * unit).trunc();
+        }
+
+        let mut previous: Option<char> = None;
         for ch in text.chars() {
             // Re-derived rather than reusing `atlas` above: `self.quads.push`
             // below needs `&mut self` in this same loop, so the borrow has to
@@ -301,7 +325,15 @@ impl Renderer {
             let bare = oag_ui::font::Cell { extend: 0, ..cell };
             // The original's pen steps up to a whole unit before each glyph is drawn
             // ([`oag_ui::font::pen_step`]): the quad sits at the snapped ink edge, not the pen.
-            let (ink_left, next) = if self.hud.snapped_pens {
+            let (ink_left, next) = if truncated {
+                let unit = scale * texel;
+                let kern = previous.map_or(0.0, |before| atlas.kern(before, ch)) * unit;
+                previous = Some(ch);
+                (
+                    pen + kern + cell.bearing * unit,
+                    pen + kern + cell.advance * unit,
+                )
+            } else if self.hud.snapped_pens {
                 font::pen_step(&cell, scale * texel, pen, true)
             } else if bearing_pens {
                 let (ink_left, next) = font::pen_step(&cell, scale * texel, pen, true);

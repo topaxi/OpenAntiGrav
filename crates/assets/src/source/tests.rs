@@ -248,6 +248,7 @@ const TITLE: &Title = &Title {
         lit_alpha: None,
         text_shadow: None,
         text_outline_alpha: None,
+        whole_pixel_text: None,
         sights: &oag_title::hud::Sights::Unread,
         pickup_backdrop_colour: None,
         pickup_colours: None,

@@ -323,6 +323,7 @@ with the same count.
   counts of 2048 mode are not measured. The class mapping C, B, A, A+ to the ladder's venom, flash, rapier,
   phantom is the ladder's order, assumed.
 - **Sway.** `ART_2048` inherits Omega's `sway` (`x_per_lean: -15`, itself HD's literal), which now acts on the 960-wide grid, so the slide on screen is twice HD's; 2048's own art records the same caveat. Unread.
+- **2048's text builder (2026-12-07, `hud-2048`): checked, applies, not wired.** On the Vita the HUD's strings are kerned, aligned on their ink and drawn from whole-pixel pens (`oag_title::HudArt::whole_pixel_text`, [2048-hud.md](2048-hud.md#the-text-builder-2026-12-07-hud-2048)). Omega's `2048_hud\font\2048_hud.fnt` is the same face at twice the size with the same kerning (395 pairs, 170 glyphs, line height 68), but its text builder is HD's engine and was not read for the cut or the pairs, and no trusted Omega frame shows the HUD, so `ART_2048` keeps `whole_pixel_text: None`.
 - **Sight.** The lock-on grid is simulation state: a 2048-era circuit locks in the Vita's 960x544 (the HUD's authored grid), in the view build and in `Sighting::without_view` (the `oag-server` build) alike, asserted in the ground-truth test.
 - **Held-pickup icon (2026-12-01).** Omega's executable carries 2048's icon table in Vita pixels and doubles it
   onto its own repainted `HUD_2048.gnf`; the quad takes `PickupIcon`'s authored `63.75 x 64.50`

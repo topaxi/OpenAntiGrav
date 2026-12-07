@@ -754,6 +754,9 @@ impl Overlay {
 mod pure_text_tests;
 
 #[cfg(test)]
+mod vita_2048_text_tests;
+
+#[cfg(test)]
 mod retarget_tests;
 
 #[cfg(test)]
