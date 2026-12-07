@@ -100,7 +100,6 @@ pub fn capture_from(
 /// [`capture_from`], stopped short of the PNG encode: raw `[r, g, b, a]`
 /// rows, row-major, top to bottom - what a test asserts on without a decoder
 /// this crate does not otherwise need.
-#[allow(clippy::too_many_arguments)]
 pub fn capture_pixels_from(
     model: &Model,
     width: u32,

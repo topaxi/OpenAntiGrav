@@ -311,11 +311,6 @@ impl CampaignStage {
         self.cell_help_button
     }
 
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "one call site (`session::campaign::open_campaign`), each a separate fact the \
-                  stage needs to hold open"
-    )]
     pub(crate) fn new(args: CampaignStageArgs) -> Self {
         let CampaignStageArgs {
             grids,

@@ -170,11 +170,6 @@ pub(super) struct Footer<'a> {
 /// [`super::menu_page::picker_page`] draws the race box's two screens in,
 /// minus a preview mesh: neither campaign screen authors one. See
 /// `oag_game::campaign` for the read this is a still of.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "the same argument menu_page and picker_page both make: each is a separate fact \
-              the page needs"
-)]
 /// What [`campaign_page`] draws a still from beyond the page and the archives.
 pub(super) struct CampaignPageArgs<'a> {
     pub(super) strings: &'a oag_ui::language::StringTable,

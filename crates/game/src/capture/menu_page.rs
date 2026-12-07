@@ -72,11 +72,6 @@ const SETTLED_SECONDS: f32 = 1.0;
 /// this page draws no ticker at all: no layout, no honest tip to show, or a
 /// mid-transition capture, which skips the whole footer the way
 /// `MenuStage::render`'s own gate does.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "every one of these is a separate thing the page needs, and a struct \
-              for one call site would name the grouping without clarifying it"
-)]
 /// What [`menu_page`] draws a still from.
 pub(super) struct MenuPageArgs<'a> {
     pub(super) settings: &'a crate::settings::Settings,
@@ -953,10 +948,6 @@ pub(super) fn picker_kind(page: &str) -> Option<oag_ui_screens::picker::Kind> {
 /// the labels off its string table, the ratings off each team's own `<FE>`
 /// element. The livery axis is the title's own variant table, which is
 /// empty on Pulse and draws no row there.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "the same argument menu_page makes: each is a separate thing the page needs"
-)]
 /// What [`picker_page`] draws a still from.
 pub(super) struct PickerPageArgs<'a> {
     pub(super) kind: oag_ui_screens::picker::Kind,

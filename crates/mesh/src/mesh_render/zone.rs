@@ -527,7 +527,6 @@ fn bind_group(
 /// stage change touches, and this crate's own convention for a file at that
 /// ceiling is to move the seam rather than exempt it - a move, not a
 /// behaviour change. See `docs/rendering/hd-zone-recolour.md`.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn scene_bind_group(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
