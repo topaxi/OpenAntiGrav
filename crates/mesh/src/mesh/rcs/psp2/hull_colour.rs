@@ -11,17 +11,32 @@
 //! multiplicand, and one of those pixel programs takes the scene's light. The marker rides `sun_mask` ([`crate::mesh::factor_sun_mask`]) and `shade.wesl`'s
 //! `colour_factor` arm is the product, the one HD's hull already takes.
 //!
-//! **PS4 only.** 2048's programs are GXP, whose operands nothing reads (`docs/formats/gxp.md`).
+//! **The Vita's hulls** do the same with the same stream (`VertexColour1`, four unsigned
+//! normalised bytes, `psp2::SubMesh::vita_vertex_colour1`): the vertex program passes it on as the
+//! first interpolant and the lit pixel programs of [`VITA_FAMILIES`] multiply its `rgb` into
+//! `Diffuse_Texture^2` and into the specular
+//! (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`). Those programs were read one family
+//! at a time, so the Vita's admission is a list of file stems and not a reading of every file, as
+//! `psp2::vertex_blend` keys its family.
 
 use std::collections::BTreeMap;
 
 use oag_rcs::gcn::input_is_factor;
-use oag_rcs::rcsmodel::psp2;
+use oag_rcs::rcsmodel::psp2::{self, lighting_only};
 
 use super::Textures;
 
 /// `VertexColour1` by the name the reflection gives it.
 const INPUT: &str = "VertexColour1";
+
+/// The Vita ship material files whose lit pixel programs multiply `VertexColour1.rgb` into the
+/// albedo and the specular: every one of their programs that declares `liveLighting0diffuse` was
+/// disassembled (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The families read").
+pub const VITA_FAMILIES: [&str; 3] = [
+    "2048_ship_paint_shiny_final",
+    "2048_ship_tech",
+    "2048_ship_plastic",
+];
 
 /// What [`plan`] and the vertex loop counted.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -73,6 +88,27 @@ pub(super) fn plan(
         factor: vec![false; decoded.materials.len()],
     };
     if !ps4 {
+        for submesh in decoded
+            .submeshes
+            .iter()
+            .filter(|s| !s.vita_vertex_colour1.is_empty())
+        {
+            let Some(index) = submesh.material else {
+                continue;
+            };
+            let family = decoded.materials.get(index).map(lighting_only::family);
+            if family.is_some_and(|f| VITA_FAMILIES.contains(&f.as_str())) {
+                plan.factor[index] = true;
+            }
+        }
+        for index in (0..plan.factor.len()).filter(|&i| plan.factor[i]) {
+            census.materials += 1;
+            crate::mesh::rcs::census::claim(
+                index,
+                "hull_colour",
+                crate::mesh::rcs::census::Outcome::Drawn,
+            );
+        }
         return plan;
     }
     let mut carrying = vec![false; decoded.materials.len()];
