@@ -1,6 +1,6 @@
 # An invented pattern, for the tests and the schema gate: nothing from a disc.
 [toml-schema]
-location = "https://oag.topaxi.com/mods/schemas/v1/rumble.tosd"
+location = "https://openantigrav.pages.dev/mods/schemas/v1/rumble.tosd"
 version = "1.0.0"
 
 [pattern]

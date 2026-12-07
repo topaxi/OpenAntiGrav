@@ -987,7 +987,7 @@ fn inline_pilot(cell: &str, table: &toml::Table) -> Result<oag_raceplay::pilots:
     table.insert(
         "toml-schema".to_string(),
         toml::Value::Table(toml::toml! {
-            location = "https://oag.topaxi.com/mods/schemas/v1/pilot.tosd"
+            location = "https://openantigrav.pages.dev/mods/schemas/v1/pilot.tosd"
             version = "1.0.0"
         }),
     );

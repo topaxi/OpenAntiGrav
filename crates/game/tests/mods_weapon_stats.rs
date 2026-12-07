@@ -181,7 +181,7 @@ fn a_replay_does_not_demand_a_track_mod_the_race_did_not_run() {
     std::fs::write(
         dir.join("hill/oag-mod.toml"),
         r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 
 [mod]
 id = "test.hill"
@@ -264,7 +264,7 @@ fn a_replay_mounts_its_mods_in_the_order_the_recording_lists_them() {
             dir.join(folder).join("oag-mod.toml"),
             format!(
                 r#"
-toml-schema = {{ location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }}
+toml-schema = {{ location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }}
 
 [mod]
 id = "{id}"

@@ -1,6 +1,6 @@
 # OpenAntiGrav player key: who this profile is to an online lobby when it hosts a race.
 # A TEST FIXTURE: this key identifies nobody and is public.
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/identity.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/identity.tosd", version = "1.0.0" }
 
 [key]
 algorithm = "ed25519"

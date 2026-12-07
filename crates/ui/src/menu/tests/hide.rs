@@ -198,7 +198,7 @@ fn only_the_choiceless_rows_are_hidden_and_a_disabled_row_stays() {
 
 fn photo_page() -> Menu {
     let text = r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/menu.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd", version = "1.0.0" }
 root = "main"
 [[page]]
 id = "main"

@@ -7,7 +7,7 @@
 //!
 //! ```toml
 //! [toml-schema]
-//! location = "https://oag.topaxi.com/mods/schemas/v1/rumble.tosd"
+//! location = "https://openantigrav.pages.dev/mods/schemas/v1/rumble.tosd"
 //! version = "1.0.0"
 //!
 //! [pattern]

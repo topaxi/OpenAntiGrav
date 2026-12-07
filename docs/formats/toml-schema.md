@@ -11,7 +11,7 @@ Every TOML file this project owns carries
 
 ```toml
 [toml-schema]
-location = "https://oag.topaxi.com/mods/schemas/v1/pilot.tosd"
+location = "https://openantigrav.pages.dev/mods/schemas/v1/pilot.tosd"
 version = "1.0.0"
 ```
 
@@ -21,7 +21,7 @@ plain top-level keys writes it as one line, which parses to the same table and d
 swallow the keys after it:
 
 ```toml
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/pilot.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/pilot.tosd", version = "1.0.0" }
 ```
 
 ## What a loader does
@@ -91,7 +91,7 @@ accepted and rejected examples get the same verdict from the schema and from the
 (`pilot_schema`, `menu_schema`, `schema` test binaries), and `scripts/stage-schemas.sh`
 puts the schemas at `dist/mods/schemas/v1/` where `scripts/build-web.sh` deploys them to
 Cloudflare Pages, and `scripts/gen-schema-index.py` (run by it) writes the index page and
-`index.json` at `https://oag.topaxi.com/mods/schemas/` from `schemas/` alone: kind and version
+`index.json` at `https://openantigrav.pages.dev/mods/schemas/` from `schemas/` alone: kind and version
 from the path, the description from the schema's own leading comment. The gate fails if a
 `schemas/v*/*.tosd` is missing from the generated index or the index names one that does not
 exist. The player-facing guide to these files is [modding](../tools/modding.md).

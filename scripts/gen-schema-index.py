@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BASE = "https://oag.topaxi.com/mods/schemas"
+BASE = "https://openantigrav.pages.dev/mods/schemas"
 GUIDE = "https://github.com/topaxi/OpenAntiGrav/blob/main/docs/tools/modding.md"
 CONVENTION = "https://github.com/topaxi/OpenAntiGrav/blob/main/docs/formats/toml-schema.md"
 

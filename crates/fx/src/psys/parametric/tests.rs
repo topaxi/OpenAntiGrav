@@ -3,7 +3,7 @@ use oag_core::Rng;
 use super::*;
 use crate::psys::System;
 
-const HEADER: &str = "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/effect.tosd\", version = \"1.0.0\" }\n";
+const HEADER: &str = "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/effect.tosd\", version = \"1.0.0\" }\n";
 
 const GOOD: &str = r##"
 axis = "rear"

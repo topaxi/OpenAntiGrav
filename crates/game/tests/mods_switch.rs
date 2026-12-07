@@ -9,7 +9,7 @@ use oag_ui::language::StringTable;
 use oag_ui::menu::{BUILT_IN, Menu, Value, ValueSource};
 
 const MANIFEST: &str = r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 
 [mod]
 id = "test.garage"
@@ -21,7 +21,7 @@ description = "One extra row."
 "#;
 
 const MENU: &str = r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod-menu.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod-menu.tosd", version = "1.0.0" }
 
 [[entry]]
 id = "garage"
@@ -381,7 +381,7 @@ fn a_texture_pack_starts_off_and_its_switch_is_the_enabled_list() {
 }
 
 const TUNER_MENU: &str = r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod-menu.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod-menu.tosd", version = "1.0.0" }
 
 settings = "tuning"
 

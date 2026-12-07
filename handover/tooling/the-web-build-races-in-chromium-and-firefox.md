@@ -10,7 +10,7 @@ summary: "open: Chromium white canvas and silent Firefox intro causes unproven; 
 2026-10-09, lanes `web-pages`, `web-next`, `web-load`, `web-audio` then `web-video`. `just web` builds
 `oag-game` for `wasm32-unknown-unknown` + WebGPU into `target/web/dist`,
 threaded (pinned nightly, `-Z build-std`, `+atomics`, shared memory);
-`pages.yml` builds it and deploys it to Cloudflare Pages (`oag.topaxi.com`,
+`pages.yml` builds it and deploys it to Cloudflare Pages (`play.oag.topaxi.com`,
 COOP/COEP from `web/_headers`), the only host since GitHub Pages was dropped.
 Pulse PSP EU and HD EU race in headless Chromium 153 and Firefox 155; the race
 load runs on a Web Worker reading the disc through `FileReaderSync`, so the
@@ -151,7 +151,7 @@ Architecture, measurements, hosting and limits:
 
 ## Next Steps
 
-1. Run `Pages (Cloudflare)` by hand; open https://oag.topaxi.com/ in desktop
+1. Run `Pages (Cloudflare)` by hand; open https://play.oag.topaxi.com/ in desktop
    Chrome, check `crossOriginIsolated` is true in the console, pick
    `hdfury-ps3-eu-dec.iso` and start a race: the loading screen's bar should
    fill while it loads.

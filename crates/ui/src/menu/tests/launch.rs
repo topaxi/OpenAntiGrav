@@ -5,7 +5,7 @@ use super::*;
 fn parse(rows: &str) -> Result<Definition, Error> {
     Definition::parse(
         &format!(
-            "toml-schema = {{ location = \"https://oag.topaxi.com/mods/schemas/v1/menu.tosd\", version = \"1.0.0\" }}\n\
+            "toml-schema = {{ location = \"https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd\", version = \"1.0.0\" }}\n\
              root = \"main\"\n[[page]]\nid = \"main\"\ntitle = \"MAIN\"\n{rows}"
         ),
         &crate::language::StringTable::default(),

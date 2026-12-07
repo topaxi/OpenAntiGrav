@@ -240,7 +240,7 @@ fn pure_plays_the_mods_sparks_in_its_ribbons_hue() {
 /// A mod of another author, taking HD's classic burst and 2048's and Omega's Fury one over,
 /// tinted by the trail. Held in memory: nothing of it ships.
 fn third_party() -> EnabledMod {
-    const FILE: &str = r##"toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/effect.tosd", version = "1.0.0" }
+    const FILE: &str = r##"toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/effect.tosd", version = "1.0.0" }
 
 [[emitter]]
 name = "theirs"
@@ -253,7 +253,7 @@ tint = "trail"
 "##;
     let manifest = oag_mod::Manifest::parse(
         r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 [mod]
 id = "test.theirs"
 name = "Theirs"

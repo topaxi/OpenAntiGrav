@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::{drive_in, drive_with, pulse, text};
 
 const MOD: &str = r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 
 [mod]
 id = "test.broken-leg"
@@ -21,7 +21,7 @@ titles = ["wipeout-pulse"]
 "#;
 
 const CAMPAIGN: &str = r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/campaign.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/campaign.tosd", version = "1.0.0" }
 
 [campaign]
 id = "broken"
@@ -115,7 +115,7 @@ fn a_tournament_leg_that_will_not_load_ends_the_tournament() {
 }
 
 const WATCH_MOD: &str = r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 
 [mod]
 id = "test.watched-leg"
@@ -128,7 +128,7 @@ titles = ["wipeout-pulse"]
 "#;
 
 const WATCH_CAMPAIGN: &str = r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/campaign.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/campaign.tosd", version = "1.0.0" }
 
 [campaign]
 id = "watched"
@@ -414,7 +414,7 @@ fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
 }
 
 const TWO_CIRCUIT_CAMPAIGN: &str = r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/campaign.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/campaign.tosd", version = "1.0.0" }
 
 [campaign]
 id = "twice"

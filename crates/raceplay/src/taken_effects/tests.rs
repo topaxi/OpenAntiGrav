@@ -9,7 +9,7 @@ use super::*;
 fn effect_file(texture: Option<&str>) -> String {
     let texture = texture.map_or_else(String::new, |t| format!("texture = \"{t}\"\n"));
     format!(
-        r##"toml-schema = {{ location = "https://oag.topaxi.com/mods/schemas/v1/effect.tosd", version = "1.0.0" }}
+        r##"toml-schema = {{ location = "https://openantigrav.pages.dev/mods/schemas/v1/effect.tosd", version = "1.0.0" }}
 
 [[emitter]]
 name = "puff"
@@ -29,7 +29,7 @@ colour = "#ffffff"
 fn enabled(effects: &str, files: &[(&str, Vec<u8>)]) -> EnabledMod {
     let manifest = format!(
         r#"
-toml-schema = {{ location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }}
+toml-schema = {{ location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }}
 [mod]
 id = "test.takes"
 name = "Takes"

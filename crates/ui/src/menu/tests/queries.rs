@@ -3,7 +3,7 @@
 use super::*;
 use crate::menu::{Query, QueryRef};
 
-const HEADER: &str = r#"toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/menu.tosd", version = "1.0.0" }
+const HEADER: &str = r#"toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd", version = "1.0.0" }
 root = "main"
 [[page]]
 id = "main"

@@ -10,7 +10,7 @@ name: Pages (Cloudflare)
 # the page and it is read in their browser tab, never uploaded. The build ends
 # with scripts/check-leakage.py over the folder that is published.
 #
-# Cloudflare Pages (project `openantigrav`, served at oag.topaxi.com) is the
+# Cloudflare Pages (project `oag-play`, served at play.oag.topaxi.com) is the
 # only host: it reads the folder's `_headers` and sends COOP/COEP, which the
 # module's shared memory needs, and long cache lifetimes. GitHub Pages cannot
 # send headers and is not deployed to. No coi-serviceworker is shipped.
@@ -94,7 +94,7 @@ jobs:
     if: ${{ vars.CLOUDFLARE_ACCOUNT_ID != '' }}
     environment:
       name: cloudflare-pages
-      url: https://oag.topaxi.com/
+      url: https://play.oag.topaxi.com/
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -104,4 +104,4 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name openantigrav --branch main
+          command: pages deploy dist --project-name oag-play --branch main

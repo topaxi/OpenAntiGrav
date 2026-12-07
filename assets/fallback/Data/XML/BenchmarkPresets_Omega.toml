@@ -3,7 +3,7 @@
 # replaces this one. A preset sets the graphics settings it names and nothing else; the run
 # applies them in memory and never writes them to settings.toml. Shape: schemas/v1/benchmark-presets.tosd.
 
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/benchmark-presets.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/benchmark-presets.tosd", version = "1.0.0" }
 
 [[preset]]
 name = "low"

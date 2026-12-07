@@ -2,7 +2,7 @@
 # and read through the same reader a player's mod goes through; this is the worked
 # example of the format, see docs/tools/mods.md.
 
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 
 [mod]
 id = "oag.extras"

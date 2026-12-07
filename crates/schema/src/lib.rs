@@ -5,7 +5,7 @@
 //!
 //! ```toml
 //! [toml-schema]
-//! location = "https://oag.topaxi.com/mods/schemas/v1/pilot.tosd"
+//! location = "https://openantigrav.pages.dev/mods/schemas/v1/pilot.tosd"
 //! version = "1.0.0"
 //! ```
 //!
@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 pub mod validate;
 
 /// Where the schemas are deployed, up to and excluding `v<major>/`.
-pub const BASE: &str = "https://oag.topaxi.com/mods/schemas";
+pub const BASE: &str = "https://openantigrav.pages.dev/mods/schemas";
 /// The TOML Schema language version the schemas are written in.
 pub const LANGUAGE_VERSION: &str = "1.0.0";
 /// The table's name in a document.

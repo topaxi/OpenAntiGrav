@@ -66,7 +66,7 @@ far, and its files carry the date and commit instead of a version:
 `-android-arm64.apk` and `-macos-arm64.zip`. Arch: `openantigrav-bin` or
 `openantigrav-git` on the AUR, once published. From source:
 `cargo build --release -p oag-game`. A browser build runs at
-<https://oag.topaxi.com/>.
+<https://play.oag.topaxi.com/>.
 
 Put your files in an `images` folder (`data/images/` in a source checkout). File
 names do not matter; the game reads the ID out of the file.
@@ -103,7 +103,7 @@ real hardware; Android's state is in [installing](docs/overview/installing.md).
 A mod is a folder, `.zip` or `.oagmod`. The [modding guide](docs/tools/modding.md)
 has one short task each: a track from Blender or the Workshop, an AI pilot, a menu
 row, packaging. The TOML schemas are published at
-<https://oag.topaxi.com/mods/schemas/>.
+<https://openantigrav.pages.dev/mods/schemas/>.
 
 ## How this is built
 

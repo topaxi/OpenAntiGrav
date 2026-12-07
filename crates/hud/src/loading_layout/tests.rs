@@ -1,6 +1,6 @@
 use super::*;
 
-const HEADER: &str = "screen = \"loading\"\n[toml-schema]\nlocation = \"https://oag.topaxi.com/mods/schemas/v1/screen-layout.tosd\"\nversion = \"1.0.0\"\n";
+const HEADER: &str = "screen = \"loading\"\n[toml-schema]\nlocation = \"https://openantigrav.pages.dev/mods/schemas/v1/screen-layout.tosd\"\nversion = \"1.0.0\"\n";
 
 fn file(body: &str) -> String {
     format!("{HEADER}{body}")

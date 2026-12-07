@@ -13,7 +13,7 @@
 # parent. On HD and Omega, whose strip has no room for more tabs, it is shown below
 # the parent while the parent or one of its attached rows has focus.
 
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod-menu.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod-menu.tosd", version = "1.0.0" }
 
 # RACEBOX is the first row the extras add. On Pure it lands right after the campaign row (so
 # before MULTIPLAYER, as Pulse's list has them); on 2048, which has no campaign row to follow,

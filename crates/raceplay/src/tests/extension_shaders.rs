@@ -230,7 +230,7 @@ fn shader_draws_never_reach_the_hash() {
 /// One mod effect, a single particle through the shader "a-good" for 60 ticks, as the loader
 /// builds it from `fx/*.toml`.
 fn own_effect() -> crate::extension_effects::OwnEffect {
-    let file = "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/effect.tosd\", version = \"1.0.0\" }\n[[emitter]]\nduration = 1\nlifetime = [60, 0]\nlive-cap = 2\nsize = 4.0\nalpha = 1.0\ncolour = \"#ffffff\"\nshader = \"a-good\"\n";
+    let file = "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/effect.tosd\", version = \"1.0.0\" }\n[[emitter]]\nduration = 1\nlifetime = [60, 0]\nlive-cap = 2\nsize = 4.0\nalpha = 1.0\ncolour = \"#ffffff\"\nshader = \"a-good\"\n";
     let parsed = oag_fx::psys::parametric::parse(
         file,
         &mut |_| Err("no textures".to_string()),

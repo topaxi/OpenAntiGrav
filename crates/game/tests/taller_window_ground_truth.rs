@@ -147,7 +147,7 @@ fn hds_race_load_holds_its_rules_to_the_edges_of_a_four_by_three_window() {
 }
 
 const MOD: &str = r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 
 [mod]
 id = "test.quick"
@@ -160,7 +160,7 @@ titles = ["wipeout-pulse"]
 "#;
 
 const CAMPAIGN: &str = r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/campaign.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/campaign.tosd", version = "1.0.0" }
 
 [campaign]
 id = "quick"

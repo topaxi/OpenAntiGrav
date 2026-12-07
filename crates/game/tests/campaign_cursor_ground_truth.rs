@@ -1248,7 +1248,7 @@ fn a_mod_events_rules_pick_the_eliminator_rule_set() {
     std::fs::create_dir_all(folder.join("campaigns")).expect("a mod folder");
     std::fs::write(
         folder.join("oag-mod.toml"),
-        r#"toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+        r#"toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 
 [mod]
 id = "player.fury-rules"
@@ -1268,7 +1268,7 @@ titles = ["wipeout-pulse"]
         std::fs::write(
             folder.join(format!("campaigns/{id}.toml")),
             format!(
-                r#"toml-schema = {{ location = "https://oag.topaxi.com/mods/schemas/v1/campaign.tosd", version = "1.0.0" }}
+                r#"toml-schema = {{ location = "https://openantigrav.pages.dev/mods/schemas/v1/campaign.tosd", version = "1.0.0" }}
 
 [campaign]
 id = "{id}"

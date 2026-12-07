@@ -8,7 +8,7 @@ use oag_ui::language::StringTable;
 use oag_ui::menu::{BUILT_IN, Menu, Value, ValueSource};
 
 const MANIFEST: &str = r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 
 [mod]
 id = "test.garage"
@@ -20,7 +20,7 @@ description = "One extra row."
 "#;
 
 const MENU: &str = r#"
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod-menu.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod-menu.tosd", version = "1.0.0" }
 
 [[entry]]
 id = "garage"

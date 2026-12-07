@@ -32,7 +32,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "assets/ui/licences.toml"
 TEXTS = ROOT / "licences"
 SCHEMA_HEADER = (
-    'toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/licences.tosd", '
+    'toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/licences.tosd", '
     'version = "1.0.0" }'
 )
 PROJECT_LICENSE = "MIT OR Apache-2.0"

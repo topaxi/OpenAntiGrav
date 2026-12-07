@@ -79,7 +79,7 @@ A mod is a folder with `oag-mod.toml` in it. Make a folder `garage/` in
 `oag-mod.toml`:
 
 ```toml
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
 
 [mod]
 id = "example.garage"
@@ -93,7 +93,7 @@ description = "Adds a GARAGE row after OPTIONS that opens the records page."
 `menu.toml`:
 
 ```toml
-toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod-menu.tosd", version = "1.0.0" }
+toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod-menu.tosd", version = "1.0.0" }
 
 [[entry]]
 id = "garage"
@@ -158,6 +158,6 @@ Give the mod a licence. A mod with none loads, and the list prints `no license s
 ## Schemas
 
 Every file above names a schema in its `toml-schema` header. The schemas are published, with
-an index, at <https://oag.topaxi.com/mods/schemas/> (`index.json` beside it), generated
+an index, at <https://openantigrav.pages.dev/mods/schemas/> (`index.json` beside it), generated
 from `schemas/` at build time. Check a file by hand with
 `tosd validate schemas/v1/pilot.tosd <file>` ([TOML Schema](../formats/toml-schema.md)).

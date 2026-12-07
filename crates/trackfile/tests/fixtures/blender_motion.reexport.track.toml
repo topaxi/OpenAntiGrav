@@ -1,5 +1,5 @@
 [toml-schema]
-location = "https://oag.topaxi.com/mods/schemas/v1/track.tosd"
+location = "https://openantigrav.pages.dev/mods/schemas/v1/track.tosd"
 version = "1.0.0"
 
 [track]

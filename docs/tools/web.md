@@ -206,7 +206,7 @@ makes no request after loading itself.
   browser. Ghosts (binary files in a directory) and pilot files still hit
   `std::fs`, which returns `Unsupported` here, and each degrades as before:
   nothing kept between reloads. The storage is per origin, so a local serve and
-  `oag.topaxi.com` keep separate profiles.
+  `play.oag.topaxi.com` keep separate profiles.
 - **A disc key.** An encrypted PS3 `.iso` needs its key, which the page cannot
   find beside the picked file (see "Disc keys"). It takes the key as a `.dkey`
   or `.key` file (dropped with the image, dropped alone, or picked in the key
@@ -932,7 +932,7 @@ it wants browsers and a disc image.
 
 ## Hosting
 
-Cloudflare Pages, project `openantigrav`, at https://oag.topaxi.com/, is the
+Cloudflare Pages, project `oag-play`, at https://play.oag.topaxi.com/, is the
 only host; `.github/workflows/pages.yml` ("Pages (Cloudflare)") builds the
 folder and deploys it. GitHub Pages was dropped on 2026-10-09 (maintainer's
 decision): it cannot send response headers, and the threaded module needs two.
@@ -965,9 +965,9 @@ deploy it loaded (`worker.js`, `oag_av.wasm` on first use). After a publish,
 this prints `max-age=31536000, immutable` for the script `index.html` names:
 
 ```sh
-page=$(curl -s https://oag.topaxi.com/)
+page=$(curl -s https://play.oag.topaxi.com/)
 script=$(echo "$page" | grep -o 'pkg/[0-9a-f]*/main.js')
-curl -sI "https://oag.topaxi.com/$script" | grep -i '^cache-control'
+curl -sI "https://play.oag.topaxi.com/$script" | grep -i '^cache-control'
 ```
 
 The workflow: `build` checks out with the submodules (the official mods) and
@@ -976,7 +976,7 @@ pinned nightly (`nightly-2026-10-08`, `rust-src`, the wasm32 target),
 `wasm-bindgen` at the `Cargo.lock` version and binaryen 130 from their release
 tarballs, then uploads `target/web/dist` as the `web-dist` artifact;
 `deploy-cloudflare` downloads it and runs `cloudflare/wrangler-action@v3` with
-`pages deploy dist --project-name openantigrav --branch main`, the token from
+`pages deploy dist --project-name oag-play --branch main`, the token from
 the repository secret `CLOUDFLARE_API_TOKEN` and the account from the
 repository variable `CLOUDFLARE_ACCOUNT_ID`. That job is skipped when the
 variable is unset (a fork). It runs on a `v*` tag or by hand.

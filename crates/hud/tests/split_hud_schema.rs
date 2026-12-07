@@ -9,7 +9,7 @@ use oag_hud::screen_layout::Anchor;
 use oag_hud::split_hud::SplitHud;
 use oag_race::Mode;
 
-const HEADER: &str = "screen = \"split-hud\"\ntoml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/screen-layout.tosd\", version = \"1.0.0\" }\n";
+const HEADER: &str = "screen = \"split-hud\"\ntoml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/screen-layout.tosd\", version = \"1.0.0\" }\n";
 
 const GROUP: &str = "[[layout]]\n[[layout.group]]\nwidgets = [\"Lap*\"]\nanchor = \"top-left\"\n";
 
@@ -29,7 +29,7 @@ fn cases() -> Vec<(&'static str, String, bool)> {
         ),
         ("integers in a pair", group_with("offset = [0, 0]\nscale = 1\n"), true),
         ("aspect in integers", with("[[layout]]\naspect = [1, 3]\n"), true),
-        ("local schema path", with(GROUP).replace("https://oag.topaxi.com/mods/schemas", "file:///x/schemas"), true),
+        ("local schema path", with(GROUP).replace("https://openantigrav.pages.dev/mods/schemas", "file:///x/schemas"), true),
         ("unknown top key", with("groups = 1\n"), false),
         ("unknown group key", group_with("colour = 1\n"), false),
         ("unknown layout key", with("[[layout]]\nzoom = 2\n"), false),
@@ -42,7 +42,7 @@ fn cases() -> Vec<(&'static str, String, bool)> {
         ("views as strings", with("[[layout]]\nviews = [\"2\"]\n"), false),
         ("another major", with(GROUP).replace("/v1/", "/v2/"), false),
         ("another kind", with(GROUP).replace("screen-layout.tosd", "pilot.tosd"), false),
-        ("no version", "screen = \"split-hud\"\ntoml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/screen-layout.tosd\" }\n".to_owned(), false),
+        ("no version", "screen = \"split-hud\"\ntoml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/screen-layout.tosd\" }\n".to_owned(), false),
     ]
 }
 
@@ -258,7 +258,7 @@ fn pulses_kill_column_stops_above_the_bars_in_a_row() {
     }
 }
 
-const LOADING_HEADER: &str = "screen = \"loading\"\ntoml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/screen-layout.tosd\", version = \"1.0.0\" }\n";
+const LOADING_HEADER: &str = "screen = \"loading\"\ntoml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/screen-layout.tosd\", version = \"1.0.0\" }\n";
 
 /// The loading half of the same schema: the schema and `LoadingLayouts::parse` agree on shape.
 /// What only the loader says (a `draw`'s required keys, unique ids, a positive `grid`) is not in

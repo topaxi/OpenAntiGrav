@@ -102,7 +102,7 @@ fn a_pin_takes_exactly_one_of_shows_and_label() {
     let tree = |pin: &str| {
         let text = format!(
             r#"
-            toml-schema = {{ location = "https://oag.topaxi.com/mods/schemas/v1/menu.tosd", version = "1.0.0" }}
+            toml-schema = {{ location = "https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd", version = "1.0.0" }}
             root = "main"
             [[page]]
             id = "main"

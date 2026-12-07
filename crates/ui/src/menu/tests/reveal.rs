@@ -148,7 +148,7 @@ fn up_and_down_still_step_a_row_with_nothing_attached() {
 
 #[test]
 fn a_strip_page_with_no_attached_row_behaves_as_it_always_did_with_reveal_on() {
-    let text = "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/menu.tosd\", version = \"1.0.0\" }\n\
+    let text = "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd\", version = \"1.0.0\" }\n\
         root = \"main\"\n[[page]]\nid = \"main\"\n\
         [[page.entry]]\nkind = \"action\"\nlabel = \"A\"\naction = \"quit\"\n\
         [[page.entry]]\nkind = \"action\"\nlabel = \"B\"\naction = \"quit\"\n\

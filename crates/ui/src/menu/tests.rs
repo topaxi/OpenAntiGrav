@@ -95,7 +95,7 @@ fn built_in() -> Definition {
 
 /// A mod's row under RACEBOX opening a page of its own, the shape an official mod such as
 /// `oag.remix` adds; the strip and reveal tests read it as the row attached to RACEBOX.
-const ATTACHED_MOD: &str = r#"toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/mod-menu.tosd", version = "1.0.0" }
+const ATTACHED_MOD: &str = r#"toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod-menu.tosd", version = "1.0.0" }
 [[entry]]
 id = "remix"
 parent = "racebox"
@@ -155,7 +155,7 @@ fn press(menu: &mut Menu, buttons: &[Button]) -> Vec<MenuEvent> {
 fn fixture() -> Definition {
     Definition::parse(
         r#"
-        toml-schema = { location = "https://oag.topaxi.com/mods/schemas/v1/menu.tosd", version = "1.0.0" }
+        toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd", version = "1.0.0" }
         root = "main"
         [[page]]
         id = "main"

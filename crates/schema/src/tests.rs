@@ -57,7 +57,7 @@ fn the_refusals_name_what_they_found() {
     let missing = check(None, "pilot", 1).unwrap_err().to_string();
     assert!(
         missing.contains(
-            "toml-schema = { location = \"https://oag.topaxi.com/mods/schemas/v1/pilot.tosd\""
+            "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/pilot.tosd\""
         ),
         "{missing}"
     );
