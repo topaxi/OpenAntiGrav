@@ -174,6 +174,12 @@ fn program_in(v: f32, lo: u32, hi: u32) -> bool {
     return (program_codes & code_bits(lo, hi)) != 0u && v > f32(lo) - 0.5 && v < f32(hi) + 0.5;
 }
 
+// Whether a row's program `v` is the code `k` of 31 or above: those share bit 31 of `program_codes`
+// (`specialise::code_bit`), so the value itself says which.
+fn program_high(v: f32, k: u32) -> bool {
+    return (program_codes & 0x80000000u) != 0u && v > f32(k) - 0.5 && v < f32(k) + 0.5;
+}
+
 // Whether a row's rate `v` is a code from `lo` to `hi`: `v > lo - 0.5 && v < hi + 0.5`.
 fn rate_in(v: f32, lo: u32, hi: u32) -> bool {
     return (rate_codes & code_bits(lo, hi)) != 0u && v > f32(lo) - 0.5 && v < f32(hi) + 0.5;
