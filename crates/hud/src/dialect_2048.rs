@@ -53,6 +53,18 @@ pub(super) fn vertical_bar_fraction(name: &str, readout: &Readout) -> Option<f32
     }
 }
 
+/// What `EnergyBar` is drawn in: opaque white, where the layout authors green at half alpha.
+///
+/// Read off the original's frames (`docs/formats/2048-hud.md`, "The shield fill is white"): the
+/// Zone Altima pair's 31 % fill is white to the pixel and no widget above it is lit; the write
+/// that does it is not located (`Hud_UpdateEnergyBar` has none), so only the colour is known.
+pub(super) const ENERGY_BAR_RUNTIME_COLOUR: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
+
+/// [`ENERGY_BAR_RUNTIME_COLOUR`] for `EnergyBar` itself.
+pub(super) fn energy_bar_colour(name: &str) -> Option<[f32; 4]> {
+    (name == "EnergyBar").then_some(ENERGY_BAR_RUNTIME_COLOUR)
+}
+
 /// Opaque, unblended light grey - `Hud_UpdateEnergyBar`'s own
 /// `0xffa7a5a7`, the colour it writes onto `EnergyBg` every tick the pool is
 /// not critical.

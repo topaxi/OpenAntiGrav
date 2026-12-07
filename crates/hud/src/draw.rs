@@ -982,14 +982,18 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
                 sprite_draw_from(&sprite.src, &cropped, cx.sheet)
             }
             // `EnergyBar`/`EnergyBarDelay`, 2048 only - see
-            // `dialect_2048::vertical_bar_fraction`. Both crop without
-            // tinting: the frames show `EnergyBar` live as white rather than
-            // its authored green-at-half-alpha, and nothing decompiled here
-            // writes a colour onto either widget, so that gap stays open -
-            // see `oag_2048::hud::ALWAYS_ON`'s doc comment.
+            // `dialect_2048::vertical_bar_fraction`. The frames show `EnergyBar` live as
+            // opaque white rather than its authored green at half alpha
+            // (`dialect_2048::ENERGY_BAR_RUNTIME_COLOUR`); `EnergyBarDelay` is authored white.
             None => match super::dialect_2048::vertical_bar_fraction(&sprite.name, readout) {
                 Some(fraction) if fraction <= 0.0 => None,
-                Some(fraction) => sprite_draw(&crop_vertically(sprite, fraction), cx.sheet),
+                Some(fraction) => {
+                    let mut cropped = crop_vertically(sprite, fraction);
+                    if let Some(colour) = super::dialect_2048::energy_bar_colour(&sprite.name) {
+                        cropped.color = colour;
+                    }
+                    sprite_draw(&cropped, cx.sheet)
+                }
                 None => sprite_draw(sprite, cx.sheet),
             },
         };
