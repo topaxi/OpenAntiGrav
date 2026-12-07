@@ -1,15 +1,12 @@
 //! A figure-eight circuit whose crossing is a vertical loop, built from
 //! arithmetic alone so the same track comes out on every platform.
 //!
-//! The loop is sunk: its circle is centred on grade, its lowest point a radius below it,
-//! and the entry and exit ramp down into it, so the flat pass crosses at ground level through
-//! the middle of the circle.
-//!
 //! The base curve is a lemniscate in the ground plane. Its two passes through
 //! the crossing meet at a right angle. One pass stays flat; the other is cut
-//! at the crossing and replaced by a full vertical loop that drifts sideways
-//! while it turns (a helix), so its entry and exit strips stand either side
-//! of the loop and the flat pass runs underneath its highest part.
+//! at the crossing and ramps down into a full vertical loop: a tightening entry,
+//! a round body, an exit a little above the entry. The loop drifts sideways while
+//! it turns, so its entry and exit strips stand two road widths apart, and it is
+//! sunk so the flat pass crosses at grade through it where it is widest.
 //! The loop's floor is `mag_floor` collision, so the host's magstrip hold
 //! applies there (`oag_physics::maglock`).
 
@@ -20,18 +17,31 @@ use oag_vex::track::{AiTrack, Junction, Path, SHORT_POINT_VERSION, SplinePoint, 
 
 use crate::Track;
 
-/// The two grid columns sit 20 apart (`oag_gameplay::spawn::GRID_COLUMN_OFFSET`) either side of
-/// the start slot's centre; wider would put the flat pass's walls in the loop's path at grade.
-const HALF_WIDTH: f32 = 24.0;
+/// Wider than the grid's two columns (20 apart, `oag_gameplay::spawn::GRID_COLUMN_OFFSET`) need,
+/// so the craft have room to pass.
+const HALF_WIDTH: f32 = 32.0;
 const WALL_HEIGHT: f32 = 12.0;
 /// Lemniscate scale: the half-width of the whole figure.
 const SCALE: f32 = 1500.0;
 const SPACING: f32 = 36.0;
-const LOOP_RADIUS: f32 = 170.0;
-/// Forward drift per radian of loop, so the track overhangs itself.
-const LOOP_DRIFT: f32 = 80.0;
-/// Sideways drift of the entry and exit strips from the loop's axis.
-const LOOP_SIDE: f32 = 60.0;
+/// The loop is sampled closer than the rest: it turns a full circle in under a thousand units.
+const LOOP_SPACING: f32 = 12.0;
+// The loop's proportions follow a measured loop in a shipped circuit, scaled by this road's
+// width against that one's 40; only the ratios are carried, no geometry
+// (`crates/trackfile/examples/track_loops.rs` reads them off any track file).
+/// Radius of the loop's round body.
+const LOOP_RADIUS: f32 = 136.0;
+/// The turn, in radians, over which the entry tightens from its widest radius into the body's.
+/// The exit does not ease: it leaves the body's radius at the foot, a little above the entry.
+const LOOP_EASE_TURN: f32 = 0.8;
+/// How much wider than the body's the radius is where the loop starts to turn, as a multiple of
+/// it: the entry is a tightening curve, not a circle's arc.
+const LOOP_EASE_WIDEN: f32 = 2.0;
+/// Sideways drift of the entry and exit strips from the loop's middle: entry and exit stand two
+/// road widths apart.
+const LOOP_SIDE: f32 = 70.0;
+/// How much wider the road is at the top of the loop than at its foot.
+const LOOP_TOP_WIDEN: f32 = 0.25;
 /// Arc length on either side of the crossing that the loop and its lead-in replace.
 const WINDOW: f32 = 920.0;
 
@@ -82,10 +92,38 @@ fn ramp(t: f32) -> f32 {
     }
 }
 
-/// One centre-line sample: where, and whether it lies on the loop.
+/// One centre-line sample: where, whether it lies on the loop, and the road's half-width there.
 struct Sample {
     pos: V3,
     on_loop: bool,
+    half_width: f32,
+}
+
+/// The loop's radius after turning `theta` (0 to 2 pi): wide at the entry, tightening linearly
+/// into the body's.
+fn loop_radius(theta: f32) -> f32 {
+    LOOP_RADIUS * (1.0 + LOOP_EASE_WIDEN * (1.0 - theta / LOOP_EASE_TURN).max(0.0))
+}
+
+/// The loop in its own plane, from its foot heading forward: (along, up, turn) every
+/// `LOOP_SPACING` of arc, ending level after one full turn.
+fn loop_profile() -> Vec<(f32, f32, f32)> {
+    let step = 0.25;
+    let (mut u, mut v, mut theta, mut run) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+    let mut out = vec![(0.0, 0.0, 0.0)];
+    while theta < std::f32::consts::TAU {
+        // Midpoint step: the heading half-way through the step.
+        let mid = theta + 0.5 * step / loop_radius(theta);
+        u += mid.cos() * step;
+        v += mid.sin() * step;
+        theta += step / loop_radius(mid);
+        run += step;
+        if run >= LOOP_SPACING {
+            run -= LOOP_SPACING;
+            out.push((u, v, theta.min(std::f32::consts::TAU)));
+        }
+    }
+    out
 }
 
 /// The lemniscate sampled densely, with the arc length at each sample.
@@ -131,8 +169,24 @@ fn centre_line() -> Vec<Sample> {
     let d = unit(sub(ahead, behind));
     let side = unit(cross(d, [0.0, 1.0, 0.0]));
 
-    let loop_len = std::f32::consts::TAU;
-    let half_run = LOOP_DRIFT * std::f32::consts::PI;
+    let profile = loop_profile();
+    let (min_u, max_u) = profile
+        .iter()
+        .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), p| {
+            (lo.min(p.0), hi.max(p.0))
+        });
+    // The flat pass crosses through the loop at the height where the loop is widest, so its
+    // walls stand furthest from either strand; the loop's middle sits on the crossing.
+    let at_u = |target: f32| {
+        profile
+            .iter()
+            .min_by(|a, b| (a.0 - target).abs().total_cmp(&(b.0 - target).abs()))
+            .map_or(0.0, |p| p.1)
+    };
+    let grade = 0.5 * (at_u(min_u) + at_u(max_u));
+    let middle = 0.5 * (min_u + max_u);
+    let foot_in = -middle;
+    let (foot_out, rise_out) = profile.last().map_or((0.0, 0.0), |p| (p.0 - middle, p.1));
     let mut samples = Vec::new();
 
     // Outside the window: the lemniscate itself.
@@ -145,48 +199,53 @@ fn centre_line() -> Vec<Sample> {
         samples.push(Sample {
             pos: at(s),
             on_loop: false,
+            half_width: HALF_WIDTH,
         });
     }
-    // Lead-in, the loop, lead-out, laid along the crossing's own heading.
-    let lead = WINDOW - half_run;
-    let lead_steps = (lead / SPACING).ceil() as usize;
     let from_centre = |x: f32, y: f32, off: f32| -> V3 {
         let mut p = add_scaled(centre, d, x);
         p[1] += y;
         add_scaled(p, side, off)
     };
     // The lead-in leaves the lemniscate's own sample so there is no step.
-    for k in 0..lead_steps {
-        let f = k as f32 / lead_steps as f32;
-        let base = at(s0 - WINDOW + lead * f);
-        let off = -LOOP_SIDE * smooth(f);
-        let mut pos = add_scaled(base, side, off);
-        pos[1] -= LOOP_RADIUS * ramp(f);
+    let lead_in = WINDOW + foot_in;
+    let steps = (lead_in / SPACING).ceil() as usize;
+    for k in 0..steps {
+        let f = k as f32 / steps as f32;
+        let base = at(s0 - WINDOW + lead_in * f);
+        let mut pos = add_scaled(base, side, -LOOP_SIDE * smooth(f));
+        pos[1] -= grade * ramp(f);
         samples.push(Sample {
             pos,
             on_loop: false,
+            half_width: HALF_WIDTH,
         });
     }
-    let loop_steps = ((loop_len * LOOP_RADIUS + half_run * 2.0) / SPACING).ceil() as usize;
-    for k in 0..loop_steps {
-        let phi = loop_len * k as f32 / loop_steps as f32;
-        let x = LOOP_RADIUS * phi.sin() + LOOP_DRIFT * phi - half_run;
-        let y = -LOOP_RADIUS * phi.cos();
-        let off = -LOOP_SIDE + 2.0 * LOOP_SIDE * smooth(phi / loop_len);
+    let last = profile.len() - 1;
+    for (k, &(u, v, theta)) in profile.iter().enumerate().take(last) {
+        let f = k as f32 / last as f32;
+        let widen = (0.5 * theta).sin();
         samples.push(Sample {
-            pos: from_centre(x, y, off),
+            pos: from_centre(
+                u - middle,
+                v - grade,
+                -LOOP_SIDE + 2.0 * LOOP_SIDE * smooth(f),
+            ),
             on_loop: true,
+            half_width: HALF_WIDTH * (1.0 + LOOP_TOP_WIDEN * widen * widen),
         });
     }
-    for k in 0..lead_steps {
-        let f = k as f32 / lead_steps as f32;
-        let base = at(s0 + half_run + lead * f);
-        let off = LOOP_SIDE * (1.0 - smooth(f));
-        let mut pos = add_scaled(base, side, off);
-        pos[1] -= LOOP_RADIUS * ramp(1.0 - f);
+    let lead_out = WINDOW - foot_out;
+    let steps = (lead_out / SPACING).ceil() as usize;
+    for k in 0..steps {
+        let f = k as f32 / steps as f32;
+        let base = at(s0 + foot_out + lead_out * f);
+        let mut pos = add_scaled(base, side, LOOP_SIDE * (1.0 - smooth(f)));
+        pos[1] -= (grade - rise_out) * ramp(1.0 - f);
         samples.push(Sample {
             pos,
             on_loop: false,
+            half_width: HALF_WIDTH,
         });
     }
     samples
@@ -248,10 +307,10 @@ pub fn track() -> Track {
                 down: [-up[i][0], -up[i][1], -up[i][2]],
                 lateral: right[i],
                 progress,
-                half_width_left: HALF_WIDTH,
-                half_width_right: HALF_WIDTH,
-                ai_bound_left: -HALF_WIDTH * 0.6,
-                ai_bound_right: HALF_WIDTH * 0.6,
+                half_width_left: ring[i].half_width,
+                half_width_right: ring[i].half_width,
+                ai_bound_left: -ring[i].half_width * 0.6,
+                ai_bound_right: ring[i].half_width * 0.6,
                 racing_line: 0.0,
                 section_id: 0xff,
                 flags: 0,
@@ -266,7 +325,11 @@ pub fn track() -> Track {
     let max_spacing = gaps.iter().copied().fold(0.0f32, f32::max);
 
     let edge = |i: usize, side: f32, lift: f32| {
-        add_scaled(add_scaled(pos[i], right[i], side * HALF_WIDTH), up[i], lift)
+        add_scaled(
+            add_scaled(pos[i], right[i], side * ring[i].half_width),
+            up[i],
+            lift,
+        )
     };
     let (mut floor, mut mag, mut walls) = (Vec::new(), Vec::new(), Vec::new());
     for i in 0..n {
