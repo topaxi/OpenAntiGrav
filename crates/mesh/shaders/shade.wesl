@@ -1847,7 +1847,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         );
         let program_specular = select(select(specular, vec3<f32>(0.0), glow_is_billboard) * pane_clear, vec3<f32>(0.0), simplified_lighting != 0.0);
         let program_multiplier = select(
-            select(vec3<f32>(1.0), glow_decoded, glow_is_bw_glass),
+            select(
+                select(vec3<f32>(1.0), glow_decoded, glow_is_bw_glass),
+                row_tint.rgb,
+                program_in(row_scale.z, 42u, 42u),
+            ),
             vec3<f32>(row_scale.w),
             crowd_lit,
         );

@@ -104,8 +104,69 @@ pub(super) fn vita_ship_paint_slots(
         .collect()
 }
 
+/// `~crc32("emisiveTint")`, the uniform name as the file spells it.
+const EMISIVE_TINT_HASH: u32 = 0x7e05_dea4;
+
+fn is_emistint(material: &psp2::material::Material) -> bool {
+    material
+        .name
+        .rsplit(['/', '\\'])
+        .next()
+        .is_some_and(|f| f.eq_ignore_ascii_case("fc01_emissive_alpha_emistint.rcsmaterial"))
+}
+
+/// Assigns `PROGRAM_VITA_TINTED_EMISSIVE` glow-table slots to 2048's `fc01_emissive_Alpha_EmisTint`
+/// materials, deduplicated by `emisiveTint`. A material that authors no tint gets no slot.
+pub(super) fn vita_emistint_slots(
+    decoded: &psp2::Model,
+    ps4: bool,
+    emissive: &mut Vec<crate::mesh::Emissive>,
+) -> Vec<u32> {
+    if ps4 {
+        return Vec::new();
+    }
+    decoded
+        .materials
+        .iter()
+        .enumerate()
+        .map(|(index, material)| {
+            if !is_emistint(material) {
+                return 0;
+            }
+            let Some(tint) = material.param(EMISIVE_TINT_HASH).filter(|v| v.len() >= 3) else {
+                return 0;
+            };
+            let tint = [tint[0], tint[1], tint[2]];
+            let slot = if let Some(idx) = emissive.iter().position(|e| {
+                (e.program[0] - crate::mesh::emissive::PROGRAM_VITA_TINTED_EMISSIVE).abs() < 0.1
+                    && e.tint.map(f32::to_bits) == tint.map(f32::to_bits)
+            }) {
+                idx + 1
+            } else if emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT {
+                emissive.push(crate::mesh::Emissive {
+                    tint,
+                    offset: 0.0,
+                    scale: 0.0,
+                    rate: 0.0,
+                    program: [crate::mesh::emissive::PROGRAM_VITA_TINTED_EMISSIVE, 0.0],
+                });
+                emissive.len()
+            } else {
+                return 0;
+            };
+            crate::mesh::rcs::census::claim(
+                index,
+                "emistint",
+                crate::mesh::rcs::census::Outcome::Drawn,
+            );
+            u32::try_from(slot).unwrap_or(0) << crate::mesh::slots::MATERIAL_SHIFT
+        })
+        .collect()
+}
+
 /// Whether a Vita material is an unlit emissive surface (`fc01_emissive_simple`,
-/// `fc01_video_emissive`, or `videoscreen_*`) whose fragment program skips ambient and sun.
+/// `fc01_video_emissive`, `fc01_emissive_Alpha_EmisTint` or `videoscreen_*`) whose fragment
+/// program skips ambient and sun.
 pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> bool {
     let Some(file) = material.name.rsplit(['/', '\\']).next() else {
         return false;
@@ -113,5 +174,6 @@ pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> boo
     let lower = file.to_ascii_lowercase();
     lower == "fc01_emissive_simple.rcsmaterial"
         || lower == "fc01_video_emissive.rcsmaterial"
+        || lower == "fc01_emissive_alpha_emistint.rcsmaterial"
         || (lower.starts_with("videoscreen_") && lower.ends_with(".rcsmaterial"))
 }
