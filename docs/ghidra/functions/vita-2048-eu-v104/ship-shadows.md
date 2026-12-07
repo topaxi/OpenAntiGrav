@@ -160,9 +160,77 @@ quoted so the next reader can check them.
   craft shadow in any frame there is no in-shadow against out-of-shadow
   luminance to take.
 
+## The road receiver, read from the bytes (2026-12-07, `ec-shadows`)
+
+`fc16_phong_AlphaSpec_Normal_Emissive.rcsmaterial` is the circuits' road
+(`gxp.md`, "`fc16_phong_alphaspec_normal_emissive` adds its emissive map"); its
+program #14 is the variant that binds `shadowMap`. `scripts/vita-gxp.py dump` gives
+its inputs (`pa14` = the **`occlusionMap` texel** at interpolant 0, `pa18` = the
+**`shadowMap` texel** at the same interpolant, `pa0.w` = the fragment's depth in the
+light) and `scripts/vita-usse.py disasm ... 14` the code (primary words 5-8):
+
+```text
+ 5  pck.f16.f32 pa0.x, pa18.x               ; stored depth (shadowMap texel)
+ 6  add.f16     pa0.x, -pa0.w, pa0.x        ; stored - fragment depth
+ 7  movc.f16    pa0.xy, pa0.xy, <0, pa14.xx, sa16.xx   ; < 0 ? occlusionMap.x : 1.0
+ 8  mul.f16     pa12.xyz, pa2.www, pa0.xxx  ; lightmap.a * S
+```
+
+`sa16.x` is the literal 1.0 (secondary word 0 forms `1 - shadowLightSpecularDiffuse.w`
+from it). `pa12 = lightmap.a * S` is then what words 22 and 34 multiply into the
+**sun diffuse** (`liveLighting0diffuse * (1 - w) * pa12 * N.L`) and the **sun lobe**
+(`liveLighting0specular * D.a * pa12 * y^SpecPower`); the prelit/ambient terms (words
+24, 26) do not take it. Confidence 75 that `S` scales the sun's diffuse and specular
+and nothing else (the same shape as Omega's receiver, `track-shadow.md`).
+
+- **The earlier "pa6.x interpolant" reading is superseded for the road**: the
+  non-1.0 branch is a *texture* texel (`occlusionMap`), not a vertex output (that
+  reading came from `fc06_lambert_simple` #14, whose layout was not dumped).
+- **Which branch is shadow: `stored - fragment < 0` takes `occlusionMap.x`**, so it is the
+  shadowed branch if the depth grows away from the light (confidence 65; the depth
+  orientation is the one unread assumption).
+- **How dark is therefore `occlusionMap.x` inside a craft's shadow, and that is unread.**
+  `ShipShadow_BuildLightMap_q` (`FUN_8101b70c`) binds `FUN_81042b04()` to slot `0x66`
+  (`shadowMap`) and `FUN_81042afa()` to `0x69` (`occlusionMap`): by the names the
+  depth and the colour of one render target, drawn by `ShipShadow_DrawCasters_q` through
+  `FUN_813bfe54(ship, DAT_816a1974, ...)` after `FUN_8103ee1c`/`FUN_8103efb0(1, 0)`. What
+  the draw writes to the colour attachment (a depth-only technique would leave the clear
+  value) and the clear value are the missing facts. `ShadowColour` is not it: only
+  `Debris.rcsmaterial` binds that uniform.
+  **Read recipe:** decompile `DAT_816a1974`'s writer and `FUN_8103ee1c`'s caller chain for
+  the target's clear colour; list the ship materials' techniques for the one named by
+  `DAT_816a1974` and `vita-usse.py disasm` its fragment program for the colour it writes.
+- **No `Lighting.*` key authors the strength** (`tower`'s file lists `Ship diffuse
+  brightness`, `Ship specular ...`, `ShadowLight ...` only), so it is code or target
+  content, not circuit data.
+
+**Which circuits author a ship-shadow direction other than their sun**, read from the ten
+base `track.EnvSettings` and the four DLC1 ones: altima `(0.45, 0.6, 1.2)`, bridge
+`(-0.25, 0.6, 0.954)`, mall `(0.45, 0.6, 1.2)` (2 degrees from the sun), sol, square and
+Vineta K differ from `Sun direction`; arena, cathedral, park, subway, tower, Anulpha Pass,
+Chenghou Project and Moa Therma author the same vector twice. **Wired
+2026-12-07:** `oag_raceplay::load::environment::envsettings_ship_shadow_axis` reads the key
+and the craft maps are cast along it (`Scene::ship_shadow_axis`); the sun-occlusion pass
+keeps the sun, which is what `FUN_8102d92a` reads. Test:
+`shadow_ground_truth::ship_shadow_axis_is_2048s_own_vector_and_omegas_is_none`.
+On the compare pairs it moves almost nothing (Empire Climb is `tower`, which authors the same
+vector twice: 16.36 unchanged; Queens Mall 20.34 to 20.32; Vineta K 14.38 to 14.36), because
+the error there is the strength, not the direction.
+
+**The original does draw them on Vita3K** (revising the "draws no craft shadow" bullet above,
+which was a Metro Park grid test): the Empire Climb grid pair
+(`data/reference/compare-page/2048-vita/empire-climb`, Vita3K v0.2.1 4285) shows a soft,
+faint shadow under the player's craft and under the opponent ahead, in the same places as
+ours; ours darkens those pixels to 0.58 and 0.43 of the `off` render (player-ahead and
+right-lane shadows), the original's frame is within a few per cent of the `off` render
+there (1.03 and 1.13; the frame differs from ours elsewhere, so this is a bracket, not a
+measurement).
+
 ## Omega
 
-Checked, differs (confidence 75), from `/omega/eboot-ps4-omega-eu.bin`:
+Checked, differs (confidence 75), from `/omega/eboot-ps4-omega-eu.bin`; the re-shipped
+2048 circuits' `track.EnvSettings` author no `Ship shadow direction` line either (`mall`,
+`tower` read 2026-12-07), so the wiring above reads nothing there and the Omega pairs do not move:
 
 - **Absent:** `Lighting.Ship shadow direction`, `Lighting.Debug.Draw Ship
   Shadows`, `Lighting.Debug.Draw Ship Env Shadows` and `Lighting.ShadowLight
@@ -180,12 +248,12 @@ Checked, differs (confidence 75), from `/omega/eboot-ps4-omega-eu.bin`:
 
 ## Open
 
-- The vertex program that fills the shadowed branch's interpolant (`pa6.x` in
-  `fc06_lambert_simple` #14), and which branch of the select is the lit one.
+- What the ship-shadow target's colour holds (the shadowed `S`, above), and the depth
+  orientation that makes `stored - fragment < 0` the shadowed branch.
 - Whether Vita3K can render this pass at all: read its handling of a
   depth-format render target sampled as a texture, or capture the original on
   a real Vita (none available). Until then no still can confirm the mechanism.
 - `FUN_8101bc7a` (the per-frame scene setup) holds the dispatch for both passes
   and is unnamed.
 - Omega's cast axis, from `FUN_015c63a0` or the `CastShipShadows` use at
-  `0x016025e1`.
+  `0x016025e1` (settled since: the sun, `track-shadow.md`).
