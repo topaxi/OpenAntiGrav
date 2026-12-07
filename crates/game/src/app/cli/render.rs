@@ -127,6 +127,15 @@ pub(crate) struct RenderArgs {
     #[arg(long)]
     pub(crate) no_hull_shake: bool,
 
+    /// Draw a whole-pixel HUD text (Wipeout 2048's) this many pixels lower than the title's rule.
+    ///
+    /// **For the compare pairs only, never play.** The original's text row alternates between two
+    /// adjacent rows from frame to frame (`docs/formats/2048-hud.md`, "The original's text row
+    /// alternates 13 and 14"); a pair whose reference caught the lower one is rendered with `1`.
+    /// `0`, the default, is the rule. No effect on a title without whole-pixel text.
+    #[arg(long, value_name = "ROWS", default_value_t = 0)]
+    pub(crate) hud_text_rows_down: u8,
+
     /// With `--race --screenshot`, draw the captured frame this far between
     /// the last two ticks, `0.0..=1.0`, as a window does between frames.
     /// `1.0`, the default, is the tick itself. A verification aid: a few
@@ -215,4 +224,26 @@ pub(crate) struct RenderArgs {
     /// `docs/rendering/screen-filters.md`.
     #[arg(long, value_name = "ID")]
     pub(crate) screen_filter: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::Parser;
+
+    use crate::app::cli::Cli;
+
+    fn parse(args: &[&str]) -> Cli {
+        Cli::try_parse_from(std::iter::once("oag-game").chain(args.iter().copied())).unwrap()
+    }
+
+    #[test]
+    fn the_hud_text_phase_switch_is_off_unless_named() {
+        assert_eq!(parse(&["--race"]).render.hud_text_rows_down, 0);
+        assert_eq!(
+            parse(&["--race", "--hud-text-rows-down", "1"])
+                .render
+                .hud_text_rows_down,
+            1
+        );
+    }
 }
