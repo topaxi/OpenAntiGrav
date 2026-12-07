@@ -83,6 +83,6 @@ pub use driver::{
     Reflex, Tuning, air_trim, hull_yaw_ceiling,
 };
 pub use field::{Field, Hazard, Pad, Rival};
-pub use line::{Aim, Frame, Line, shift as line_shift};
+pub use line::{Aim, Frame, Gravity, Line, shift as line_shift};
 pub use pilot::{Lean, Pilot, Span, pilot_for_slot};
 pub use plan::SpeedPlan;
