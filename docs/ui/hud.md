@@ -1375,8 +1375,9 @@ is unmeasured.
 `HudArt::half_unit_glyph_quads` (HD **measured**, 2026-10-22): the RPCS3 draw capture's lap `1` (scale 1.0) is a 15x81
 quad over the 14x80 cell, and the lap count `3` (scale 0.6) a 26.8x49.0 quad over the 43x80 cell, both with the uv grown
 0.5 texel (44x81): `43 * 0.6 + 1.0` and `80 * 0.6 + 1.0`, so the glyph is magnified 1.5 % past its scale. Omega
-inherits HD's HUD engine, unmeasured. Pulse's PSP path does the same on its own flag (`HudArt::raster`); 2048 is
-unmeasured.
+inherits HD's HUD engine, unmeasured. Pulse's PSP path does the same on its own flag (`HudArt::raster`); 2048 reads it
+off its own text builder ([2048-hud.md](../formats/2048-hud.md#the-text-builder-2026-12-07-hud-2048)), together with kerned ink
+alignment and whole-pixel pens.
 
 
 ## The Eliminator field strip (2026-12-02)

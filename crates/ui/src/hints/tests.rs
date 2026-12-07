@@ -266,6 +266,7 @@ fn snapped_atlas() -> Atlas {
         bearing: 1,
     };
     let font = Font {
+        kerning: Vec::new(),
         line_height: 8,
         unknown: 0,
         width: 8,
@@ -294,6 +295,7 @@ fn a_bearing_hint_ends_on_the_stepped_pen() {
         bearing: -1,
     };
     let font = Font {
+        kerning: Vec::new(),
         line_height: 8,
         unknown: 0,
         width: 16,
@@ -401,6 +403,7 @@ fn a_bearing_legend_rect_covers_its_drawn_ink() {
         bearing: -1,
     };
     let font = Font {
+        kerning: Vec::new(),
         line_height: 8,
         unknown: 0,
         width: 16,
@@ -489,6 +492,7 @@ fn a_snapped_centred_line_starts_at_half_its_measure() {
         bearing: 0,
     };
     let atlas = Atlas::from_font(&Font {
+        kerning: Vec::new(),
         line_height: 8,
         unknown: 0,
         width: 8,
@@ -528,6 +532,7 @@ fn a_centred_snapped_line_with_a_leading_bearing_follows_the_draw() {
         bearing,
     };
     let atlas = Atlas::from_font(&Font {
+        kerning: Vec::new(),
         line_height: 8,
         unknown: 0,
         width: 16,

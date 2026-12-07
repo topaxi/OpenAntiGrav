@@ -93,6 +93,12 @@ pub const VERSION: u8 = 1;
 /// Bytes per glyph record.
 pub const GLYPH_LEN: usize = 18;
 
+/// Where a glyph record's kerning list starts.
+const KERN_AT: usize = 14;
+
+/// A kerning list ends at the first pair whose previous codepoint is this.
+const KERN_END: u16 = 0xffff;
+
 /// Bytes of atlas header before the palette.
 pub const ATLAS_HEADER_LEN: usize = 0x40;
 
@@ -206,6 +212,19 @@ pub struct Glyph {
     pub bearing: i8,
 }
 
+/// One kerning pair, from the list at `+0x0e` of the glyph record of `codepoint`
+/// (`docs/formats/fnt.md`, "Kerning"): the pen moves `amount` pixels (scaled) when
+/// `codepoint` follows `previous`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Kern {
+    /// The glyph whose record carries the pair: the second of the two.
+    pub codepoint: u16,
+    /// The glyph before it.
+    pub previous: u16,
+    /// Pixels the pen moves, signed.
+    pub amount: i16,
+}
+
 /// A decoded font.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Font {
@@ -223,6 +242,8 @@ pub struct Font {
     pub indices: Vec<u8>,
     /// Glyphs, in codepoint order.
     pub glyphs: Vec<Glyph>,
+    /// Every glyph's kerning pairs, in file order.
+    pub kerning: Vec<Kern>,
 }
 
 /// Which way round this `.fnt` is written, or `None` if it is not one.
@@ -267,6 +288,8 @@ pub struct Metrics {
     pub atlas_at: usize,
     /// Glyphs, in codepoint order.
     pub glyphs: Vec<Glyph>,
+    /// Every glyph's kerning pairs, in file order.
+    pub kerning: Vec<Kern>,
 }
 
 impl Metrics {
@@ -299,6 +322,7 @@ impl Metrics {
         let offsets = range("offset table", offsets_at, count * 4)?;
 
         let mut glyphs = Vec::with_capacity(count);
+        let mut kerning = Vec::new();
         for index in 0..count {
             // A terminating 0x0000 (three of five fonts) has no record behind it.
             if order.u16(codepoints, index * 2) == 0 {
@@ -325,6 +349,20 @@ impl Metrics {
                     codepoint: glyph.codepoint,
                 });
             }
+            // The list runs on from `+0x0e` in 4-byte pairs to one whose first word is `0xffff`.
+            let mut pair = at + KERN_AT;
+            while let Some(entry) = data.get(pair..pair + 4) {
+                let previous = order.u16(entry, 0);
+                if previous == KERN_END {
+                    break;
+                }
+                kerning.push(Kern {
+                    codepoint: glyph.codepoint,
+                    previous,
+                    amount: order.u16(entry, 2) as i16,
+                });
+                pair += 4;
+            }
             glyphs.push(glyph);
         }
 
@@ -334,6 +372,7 @@ impl Metrics {
             unknown,
             atlas_at,
             glyphs,
+            kerning,
         })
     }
 
@@ -363,6 +402,7 @@ impl Font {
             unknown,
             atlas_at,
             glyphs,
+            kerning,
         } = metrics;
 
         let atlas = data.get(atlas_at..).ok_or(Error::OutOfRange {
@@ -429,6 +469,7 @@ impl Font {
             palette,
             indices,
             glyphs,
+            kerning,
         })
     }
 
@@ -472,6 +513,7 @@ impl Font {
             palette,
             indices,
             glyphs: metrics.glyphs,
+            kerning: metrics.kerning,
         })
     }
 
@@ -585,7 +627,12 @@ pub fn coverage(data: &[u8]) -> oag_formats::coverage::Coverage {
             break;
         };
         let at = order.u32(bytes, 0) as usize;
-        seen.claim(at, GLYPH_LEN, "a glyph record");
+        let pairs = metrics
+            .kerning
+            .iter()
+            .filter(|kern| kern.codepoint == metrics.glyphs[i].codepoint)
+            .count();
+        seen.claim(at, GLYPH_LEN + pairs * 4, "a glyph record");
     }
 
     if metrics.has_embedded_atlas(data)

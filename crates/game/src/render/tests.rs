@@ -333,6 +333,7 @@ fn an_outlined_font_draws_its_body_alpha_over_its_outline_alpha() {
     palette[1] = [100, 100, 100, 200];
     palette[2] = [255, 255, 255, 255];
     let font = Font {
+        kerning: Vec::new(),
         line_height: 8,
         unknown: 0,
         width: 8,
@@ -465,6 +466,7 @@ fn a_translucent_fill_under_an_outlined_font_is_drawn_once() {
     palette[1] = [100, 100, 100, 200];
     palette[2] = [255, 255, 255, 255];
     let font = Font {
+        kerning: Vec::new(),
         line_height: 8,
         unknown: 0,
         width: 8,
@@ -617,6 +619,7 @@ fn a_right_aligned_hud_string_ends_on_its_last_glyphs_ink() {
         bearing: 0,
     };
     let font = Font {
+        kerning: Vec::new(),
         line_height: 8,
         unknown: 0,
         width: 8,
@@ -689,6 +692,7 @@ fn a_snapped_pen_draws_each_glyph_at_a_whole_unit() {
         return;
     };
     let font = Font {
+        kerning: Vec::new(),
         line_height: 8,
         unknown: 0,
         width: 8,
@@ -874,6 +878,7 @@ fn a_bearing_pen_starts_the_first_ink_at_x_and_steps_by_bearing() {
         bearing,
     };
     let font = Font {
+        kerning: Vec::new(),
         line_height: 8,
         unknown: 0,
         width: 8,
@@ -945,6 +950,7 @@ fn a_half_unit_glyph_quad_grows_by_half_a_unit_at_any_scale() {
         return;
     };
     let font = Font {
+        kerning: Vec::new(),
         line_height: 40,
         unknown: 0,
         width: 80,
@@ -998,6 +1004,94 @@ fn a_half_unit_glyph_quad_grows_by_half_a_unit_at_any_scale() {
     assert_eq!((half_unit.uv[2], half_unit.uv[3]), (21.0, 21.0));
     assert_eq!(half_unit.rect[0], 100.0 - 0.5);
     assert_eq!(half_unit.uv[0], 29.5);
+}
+
+/// `HudArt::whole_pixel_text` (2048's text builder, `docs/formats/2048-hud.md`, "The text builder"):
+/// a right-aligned string ends its last glyph's ink on `x`, the pen starts the first bearing left
+/// of that and is cut to a whole pixel, each glyph steps by its kerning and advance, and the line's
+/// top rises `top_texels` texels before it is cut. `8/8` in the disc's face kerns `8/` and `/8` by
+/// one pixel each, which is what makes the original's string two pixels shorter than the advance sum.
+///
+/// **Skips with no adapter.**
+#[test]
+fn whole_pixel_text_kerns_cuts_the_origin_and_ends_on_the_ink() {
+    use oag_texture::fnt::{Font, Glyph, Kern};
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let Ok((device, queue)) = pollster::block_on(adapter.request_device(&Default::default()))
+    else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let glyph = |ch: u8, width: u16, advance: u8, bearing: i8, u0: u16| Glyph {
+        codepoint: u16::from(ch),
+        width: width as u8,
+        height: 20,
+        u0,
+        u1: u0 + width,
+        v0: 0,
+        v1: 20,
+        advance,
+        bearing,
+    };
+    let font = Font {
+        kerning: vec![
+            Kern {
+                codepoint: u16::from(b'/'),
+                previous: u16::from(b'8'),
+                amount: -1,
+            },
+            Kern {
+                codepoint: u16::from(b'8'),
+                previous: u16::from(b'/'),
+                amount: -1,
+            },
+        ],
+        line_height: 34,
+        unknown: 0,
+        width: 80,
+        height: 80,
+        palette: vec![[255, 255, 255, 255]; 16],
+        indices: vec![1; 6400],
+        glyphs: vec![glyph(b'/', 21, 19, -1, 0), glyph(b'8', 24, 25, 1, 30)],
+    };
+    let mut renderer = Renderer::new(
+        &device,
+        &queue,
+        wgpu::TextureFormat::Rgba8Unorm,
+        None,
+        Atlas::from_font(&font),
+        &oag_hud::sprite::Sheet::default(),
+    )
+    .expect("the ui pipeline");
+    renderer.set_half_unit_glyph_quads(true);
+    let run = |renderer: &mut Renderer| {
+        renderer.quads.clear();
+        renderer.push_text(
+            GlyphSlot::Primary,
+            100.0,
+            50.4,
+            1.0,
+            [1.0; 4],
+            [0.0; 4],
+            Align::Right,
+            "8/8",
+            None,
+        );
+        renderer
+            .quads
+            .iter()
+            .map(|quad| (quad.rect[0], quad.rect[1]))
+            .collect::<Vec<_>>()
+    };
+    let fractional = run(&mut renderer);
+    renderer.set_whole_pixel_text(Some(1));
+    let whole = run(&mut renderer);
+    assert_eq!(whole, [(33.5, 48.5), (55.5, 48.5), (75.5, 48.5)]);
+    assert_ne!(whole, fractional, "the law changes where the glyphs sit");
 }
 
 /// A renderer keeps its quad list between frames: the second frame of the same list lays out

@@ -379,6 +379,19 @@ dead entries, and `small.fnt`'s brightest visible entry is alpha 26 of 255. No
 font can be drawn with that, and it is the tell that should have been followed
 sooner: the failure was never only in the pixel layout.
 
+### Kerning (2026-12-07, `hud-2048`)
+
+A glyph record is not always 18 bytes. From `+0x0e` it carries a **kerning list** of 4-byte pairs, `(previous
+codepoint u16, amount i16)`, ending at the first pair whose first word is `0xffff` (the 18-byte records are the ones whose list
+is the terminator alone: `ff ff ff ff` at `+0x0e`). The record's offset table entry is the only thing that says where
+the next one starts. `oag_texture::fnt::Metrics::parse` reads the lists into `Font::kerning` (`Kern { codepoint, previous,
+amount }`), `coverage` claims them with their record, and `oag_ui::font::Atlas::kern` answers a pair. Read off
+`2048_hud.fnt` (little-endian, line height 34, 160 glyphs): `8` after `/` and `/` after `8` kern -1, `3` after `/` -1, `/` after
+`1` not at all; Omega's copy of the face has 395 pairs at twice the size. 2048's text builder adds the amount (times the text
+scale) to the pen before each glyph (`docs/ghidra/functions/vita-2048-eu-v104/hud-text-quads.md`); HD's `Font_MeasureString`
+reads the same list, and its `helv.fnt` has none. Confidence 90 for the layout (the 17 `2048-vita` pairs agree to the pixel); every Pulse PSP face's list is empty
+(`crates/texture/tests/fnt_ground_truth.rs`).
+
 ### The glyph boxes bound real ink
 
 `u1 - u0` is the glyph's declared width, so the box is **tight horizontally** and
