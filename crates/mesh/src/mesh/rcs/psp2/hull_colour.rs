@@ -30,8 +30,8 @@ use super::Textures;
 const INPUT: &str = "VertexColour1";
 
 /// The Vita ship material files whose lit pixel programs multiply `VertexColour1.rgb` into the
-/// albedo and the specular: every one of their programs that declares `liveLighting0diffuse` was
-/// disassembled (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The families read").
+/// albedo and the specular (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The families
+/// read").
 pub const VITA_FAMILIES: [&str; 3] = [
     "2048_ship_paint_shiny_final",
     "2048_ship_tech",

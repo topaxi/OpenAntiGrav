@@ -80,6 +80,7 @@ pub mod water;
 
 pub use chevron::PLASMA_COMBINE;
 pub use hull_colour::Census as HullColourCensus;
+pub use hull_colour::VITA_FAMILIES as HULL_COLOUR_VITA_FAMILIES;
 pub use normal_map::Census as NormalMapCensus;
 pub use twin_blend::INHERITED_RATE as TWIN_BLEND_RATE;
 

@@ -93,6 +93,7 @@ mod omega_tarmac_markings_ground_truth;
 mod omega_transparency_ground_truth;
 mod own_shield_lit_path;
 mod psp2_airbrake_flaps_ground_truth;
+mod psp2_hull_vertex_colour_ground_truth;
 mod psp2_alpha_emissive_ground_truth;
 mod psp2_backface_cull_ground_truth;
 mod psp2_cannon_bolt_ground_truth;
