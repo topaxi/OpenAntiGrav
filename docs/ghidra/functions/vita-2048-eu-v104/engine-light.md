@@ -43,7 +43,20 @@ VertexLight_AddCandidate(Radius + off.w * calm,      ; ship+0x100
                          anchor + off.xyz * calm, colour, -1)
 ```
 
-`0x811c69e8` (`0x812726d6` `EngineFlare_SubmitVertexLight`): gated at `0x811c69ca` by `FUN_81174cb0(game, ship+0x58d4)`, which reads `*(game + 0xfb88)` (`player_ship`) and returns `1` iff `player_ship != NULL && *(s8 *)(player_ship + 0x58d4) == slot` (plus `*(ship + 0x5638) < 5` and `*(ship + 0x60a4) & 0x800`). So on 2048 only the player's own craft submits an engine vertex light (`oag_title::flare::EngineLightLaw::player_only = true`, wired 2026-12-04).
+`0x811c69e8` (`0x812726d6` `EngineFlare_SubmitVertexLight`), in the per-ship update `FUN_811c67a6` (re-read 2026-12-07, `ec-road-terms`): the call is
+`if (ship+0x5614 != 0) { s = (ship+0x60a4 & 0x800) == 0 ? ship+0x5638 : (FUN_81174cb0(game, ship+0x58d4) ? ship+0x5638 : (ship+0x58dc is 0 or 2 ? ship+0x5638 : FUN_8122903c(ship+0x58d8))); if (s < 5) submit }`.
+`FUN_81174cb0(game, slot)` is only `player_ship != NULL && player_ship->slot == slot` and **picks which state value is compared with 5**; it does not gate the
+submit on being the player. With bit `0x800` of `ship+0x60a4` clear (not shown what it means) every ship with a flare and a state under 5 submits, opponents
+included. The earlier reading here ("only the player's own craft submits", `player_only: true`) took the picker for a gate; **confidence in the corrected reading 70**,
+and what `0x800` and `FUN_8122903c` mean is unread. Pair evidence, one frame each, with `player_only` false: `empire-climb` 16.36 -> 14.70 (`road_right`
+-31.6/-13.0/-9.2 -> +11.6/+7.9/+4.9) and `mall` 20.34 -> 21.12, so it is not wired (it overshoots: the original sums at most six lights per draw, below).
+
+**The per-draw selection** (`FUN_810373d4`, `FUN_81037524`, confidence 85, decompiled): a draw's bound (a box centre and half extents, or a sphere) is tested against
+the candidate records of `VertexLight_AddCandidate` (`0x816aea60`, `0x24` bytes, in insertion order) whose owner is the draw's or `-1`; a record whose sphere
+(its range, `+0x1c`) overlaps the bound is kept, **the first six in insertion order**, and a count of 3 or 5 gets a zero light appended (so a draw takes 1, 2, 4 or 6
+lights: the `fc16` file's vertex programs come in `DiffuseVertexLight0..5` variants). Ours sums every light within range at each vertex, in list order, with no cap.
+A first experiment that cut ours' list to six removed the opponents' contribution entirely (empire-climb 16.36 again), so the insertion order of the original,
+which depends on the order the ships and the other producers submit, decides whose light reaches the road and is the open question.
 
 `FUN_81000930(0x8153fc40, -1)` is `GameMode_IsHdLineage` (mode id `< 0x17`, [ships-effects.md](ships-effects.md),
 [particle-paths.md](particle-paths.md), confidence 85) with the same argument, so `== 0` is Omega's

@@ -891,6 +891,12 @@ one frame after it is written. Region means over frames 13-23 (before) and 26-31
   player's craft; the original's reaches farther right, where an opponent flies. Open: whether the engine lights of the opponents reach the road in the original
   (`EngineFlare_SubmitVertexLight` is gated to the player's ship, but the gate's removal of the opponents' lights worsened this pair, 23.01 -> 23.38), and the light's
   `Distance`/`Radius` for 2048's `Ships\` roster.
+- **The right-hand residual and the other road materials (2026-12-07, round 3).** The pavement and marking pixels outside program 40 (7,930 pixels, grey 0.4-0.6) keep their
+  bias (theirs minus ours +33/+12/+11 after the program-40 fix, +34/+12/+11 before) while program 40's own is now +13.6/+5.9/+4.0, and ours' general path already adds the vertex
+  light to them (removing it moves them by -4/-2/-1 only), so they lack nothing a permutation supplies: they are short of the same light, far from the craft. What reaches
+  them is the selection of lights per draw, read in [engine-light.md](../ghidra/functions/vita-2048-eu-v104/engine-light.md) ("The per-draw selection"):
+  the original takes the first six lights of its insertion order that overlap the draw's bound, and the gate that was read as "player only" is not one. Switching
+  `player_only` off gives `empire-climb` 14.70 (`road_right` +11.6/+7.9/+4.9) and `mall` 21.12 (from 20.34), so it is not wired; the order of the original's candidates is the open term.
 - **Not done:** the composite pokes (`BloomFactor` at `0x815cb93c` of `EnvInfo` at `0x815cb528`, `ExposureScale` at `+0x41c`) never ran: three boots in a row stalled on the way
   to the Game Mode grid, after four good ones the session before; the recipe (`--ram-poke 0x815cb93c=0:f32@22 --ram-poke 0x815cb93c=0.3:f32@30`) is the one the other pokes
   used.
