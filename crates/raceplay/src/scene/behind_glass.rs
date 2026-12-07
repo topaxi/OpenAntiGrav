@@ -313,25 +313,22 @@ impl Target {
         // shells authored to be seen from outside. The sky is two-sided, as
         // the original's six sky draws there are.
         let drawable = |model: Model, depth, receiver, cull_back| {
-            Drawable::new_with(
+            Drawable::new(
                 device,
                 queue,
                 model,
-                format,
-                store,
-                anisotropy,
-                1,
-                depth,
-                mesh_render::TRANSPARENT_BLEND,
-                mesh_render::GlowMask::Protected,
-                zone_art,
-                shadow_maps,
-                receiver,
-                mesh_render::Texcoords::Interleaved,
-                false,
-                cull_back,
-                mesh_render::Velocity::Write,
-                true,
+                mesh_render::BuildOptions {
+                    store,
+                    anisotropy,
+                    depth,
+                    zone: zone_art,
+                    shadow_maps,
+                    receives_shadow: receiver,
+                    cull_back,
+                    velocity: mesh_render::Velocity::Write,
+                    bindless: true,
+                    ..mesh_render::BuildOptions::new(format)
+                },
             )
         };
         // The reflection's chunks keep each draw's own cull, the main view's: the mirror and

@@ -38,13 +38,23 @@ fn rows(definition: &Definition, id: &str) -> Vec<String> {
         .collect()
 }
 
-fn advanced(
+/// What a title's ADVANCED page depends on.
+struct Looks {
     pulse_like: bool,
     weather: bool,
     encoded: bool,
     materials: bool,
     glass_target: bool,
-) -> Vec<&'static str> {
+}
+
+fn advanced(looks: Looks) -> Vec<&'static str> {
+    let Looks {
+        pulse_like,
+        weather,
+        encoded,
+        materials,
+        glass_target,
+    } = looks;
     // WINGTIP CONTRAILS is on the titles with no `wingtip` class of their own: the PSP pair, as
     // TRAIL ORDER and BOOST ZOOM are.
     let wingtip = pulse_like;
@@ -145,13 +155,13 @@ fn advanced_holds_the_look_extras_and_the_mixed_rows_in_order() {
         definition.drop_unavailable_weather(title);
         assert_eq!(
             rows(&definition, "graphics_advanced"),
-            advanced(
+            advanced(Looks {
                 pulse_like,
-                title.weather.is_played(),
-                title.looks.blends_encoded.applies_everywhere(),
-                title.looks.material_render_state.applies_everywhere(),
-                title.looks.screen_space_target.applies_everywhere(),
-            ),
+                weather: title.weather.is_played(),
+                encoded: title.looks.blends_encoded.applies_everywhere(),
+                materials: title.looks.material_render_state.applies_everywhere(),
+                glass_target: title.looks.screen_space_target.applies_everywhere(),
+            }),
             "{}",
             title.name
         );

@@ -83,7 +83,7 @@ with a message naming the model, which no shipped circuit reaches.
 
 - **The panic, reproduced then gone.** `oag_mesh` test
   `omega_arena_and_square_build_on_a_device_with_a_256_mib_buffer_ceiling` builds both circuits
-  through `mesh_render::build_with` on a device holding exactly 256 MiB: with the planner
+  through `mesh_render::build` on a device holding exactly 256 MiB: with the planner
   replaced by one whole buffer it fails with `Buffer size 310295700 is greater than the maximum
   buffer size (268435456)`.
 - **Cut and uncut draw the same pixels.** Headless `--race --screenshot --ticks 120` of both

@@ -22,7 +22,7 @@
 //! [`psys::Stage::play_riding`], which is not held back by the slots reserved for bursts.
 
 use super::*;
-use crate::contact_fx::{Attach, PairContact, attach_rule, nearest_locator};
+use crate::contact_fx::{Attach, AttachContact, PairContact, attach_rule, nearest_locator};
 
 /// How close a view's eye must be, squared (`10000`, `0x000ec378`..`0x000ec4a4`).
 pub(super) const REACH_SQUARED: f32 = 10_000.0;
@@ -114,13 +114,14 @@ impl RaceView {
             let wall = wall.filter(|_| asked);
             let pair = pair.filter(|_| asked);
             let held = self.field_sparks.held[slot];
-            let rule = attach_rule(
-                held.is_some(),
-                false,
-                wall.is_some_and(|wall| wall.impact),
-                wall.is_some_and(|wall| wall.resolved.is_some() || wall.floor_contacts > 0),
-                pair.is_some(),
-            );
+            let rule = attach_rule(AttachContact {
+                attached: held.is_some(),
+                shielded: false,
+                wall_impact: wall.is_some_and(|wall| wall.impact),
+                wall_touching: wall
+                    .is_some_and(|wall| wall.resolved.is_some() || wall.floor_contacts > 0),
+                pair: pair.is_some(),
+            });
             let model = self.ship_model_matrix_of(core, slot);
             match (rule, held) {
                 (Attach::Release, Some(held)) => {

@@ -15,6 +15,7 @@ use super::{
     is_screen_positioned,
     lap_splits::{lap_split_row_text, lap_split_sprites},
     pickup::{pickup_model_draws, pickup_sprites},
+    text_rules::TextRules,
 };
 
 /// The colour a glyph's baked outline takes when a widget names none.
@@ -145,30 +146,22 @@ pub(super) fn crop_vertically(sprite: &Sprite, fraction: f32) -> Sprite {
 /// empty ones be invisible, hides the difference between "no value" and "not
 /// wired up".
 ///
-/// `place_shown` is the one decision this function cannot make from its own
-/// arguments: whether the clock is hidden - the place owning its anchor
-/// ([`place_owns_the_anchor`]) or the title's own mode rule
-/// ([`super::time_trial_pace::mode_hides_total_time`]). `speed_unit` is the second, and
-/// [`SPEED_UNIT_WIDGET`] is why. `classes` is the third: what this title
-/// calls each rung of its Zone ladder
-/// ([`oag_title::HudArt::zone_speed_classes`], `None` unread). `shield_percent`
-/// is the fourth ([`oag_title::HudArt::shield_percent`]). `position_combined`
-/// is the fifth, `speed_unit`'s own pattern applied to `Position`: `true`
-/// when the layout authors no `Position Outof` companion - 2048's shape, one
-/// widget carrying the whole `8/8`. `total_precision` is the sixth: the digits
-/// `TotalTime` carries ([`oag_title::HudArt::total_time_hundredths`]).
-#[allow(clippy::too_many_arguments)]
+/// What the layout and the title decide, which this function cannot read off a label
+/// ([`TextRules`]).
 pub(super) fn text_for(
     label: &Label,
     readout: &Readout,
     strings: &oag_ui::language::StringTable,
-    place_shown: bool,
-    speed_unit: bool,
-    classes: Option<&oag_title::ZoneSpeedClasses>,
-    shield_percent: bool,
-    position_combined: bool,
-    total_precision: Precision,
+    rules: TextRules<'_>,
 ) -> Option<String> {
+    let TextRules {
+        place_shown,
+        speed_unit,
+        classes,
+        shield_percent,
+        position_combined,
+        total_precision,
+    } = rules;
     // A literal in the XML wins for the widgets that have one: `LapOf`'s "/" is
     // the separator between lap and total, and it is authored rather than
     // computed.
@@ -1211,15 +1204,17 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
                     label,
                     readout,
                     cx.strings,
-                    place_shown,
-                    speed_unit,
-                    cx.art.zone_speed_classes,
-                    cx.art.shield_percent,
-                    position_combined,
-                    if cx.art.total_time_hundredths {
-                        Precision::Hundredths
-                    } else {
-                        Precision::Tenths
+                    TextRules {
+                        place_shown,
+                        speed_unit,
+                        classes: cx.art.zone_speed_classes,
+                        shield_percent: cx.art.shield_percent,
+                        position_combined,
+                        total_precision: if cx.art.total_time_hundredths {
+                            Precision::Hundredths
+                        } else {
+                            Precision::Tenths
+                        },
                     },
                 )
             })

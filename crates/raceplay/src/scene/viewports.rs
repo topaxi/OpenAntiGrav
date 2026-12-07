@@ -227,12 +227,16 @@ impl Scene {
             &slots,
             &rects,
             area,
-            fov,
-            cull,
-            pvs_cull,
-            anim_seconds,
-            shadows,
-            zone_spectrum,
+            super::frame::ViewSettings {
+                fov,
+                cull,
+                pvs_cull,
+                anim_seconds,
+                shadows,
+                camera_jitter: effects.camera_jitter,
+                zone_spectrum,
+                portal: None,
+            },
             false,
             0,
             true,
@@ -372,12 +376,16 @@ impl Scene {
             &slots,
             &rects,
             area,
-            fov,
-            cull,
-            pvs_cull,
-            anim_seconds,
-            shadows,
-            zone_spectrum,
+            super::frame::ViewSettings {
+                fov,
+                cull,
+                pvs_cull,
+                anim_seconds,
+                shadows,
+                camera_jitter: effects.camera_jitter,
+                zone_spectrum,
+                portal: None,
+            },
             shared,
             window,
             false,
@@ -399,12 +407,7 @@ impl Scene {
         slots: &[usize],
         rects: &[(f32, f32, f32, f32)],
         area: (f32, f32, f32, f32),
-        fov: oag_display::display::Fov,
-        cull: bool,
-        pvs_cull: bool,
-        anim_seconds: Option<f32>,
-        shadows: oag_display::display::Shadows,
-        zone_spectrum: &[f32],
+        settings: super::frame::ViewSettings<'_>,
         shared: bool,
         window: usize,
         with_frame: bool,
@@ -413,16 +416,15 @@ impl Scene {
     ) -> SceneStats {
         let mut stats = SceneStats::default();
         self.reuse_frame_work.set(shared);
-        let settings = super::frame::ViewSettings {
+        let super::frame::ViewSettings {
             fov,
             cull,
             pvs_cull,
             anim_seconds,
             shadows,
-            camera_jitter: effects.camera_jitter,
             zone_spectrum,
-            portal: None,
-        };
+            ..
+        } = settings;
         if !shared {
             let views: Vec<_> = slots.iter().copied().zip(rects.iter().copied()).collect();
             self.draw_portal_view(device, queue, race, &views, &settings);

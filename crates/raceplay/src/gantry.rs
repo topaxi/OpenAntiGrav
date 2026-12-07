@@ -971,19 +971,18 @@ impl Gantry {
             device,
             queue,
             placed.model,
-            format,
-            store,
-            anisotropy,
-            sample_count,
-            mesh_render::Depth::Scene,
-            mesh_render::TRANSPARENT_BLEND,
-            mesh_render::GlowMask::Protected,
-            &mesh_render::zone::StageArt::NONE,
-            shadow_maps,
-            // Scenery, like the track: it stands on the road and the road's
-            // own shadow tiers reach it.
-            mesh_render::ShadowReceiver::Both,
-            mesh_render::Velocity::Write,
+            mesh_render::BuildOptions {
+                store,
+                anisotropy,
+                sample_count,
+                shadow_maps,
+                // Scenery, like the track: it stands on the road and the road's
+                // own shadow tiers reach it.
+                receives_shadow: mesh_render::ShadowReceiver::Both,
+                velocity: mesh_render::Velocity::Write,
+                bindless: true,
+                ..mesh_render::BuildOptions::new(format)
+            },
         )?;
         Ok(Self {
             drawable,

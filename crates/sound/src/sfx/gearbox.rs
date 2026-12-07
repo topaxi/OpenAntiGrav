@@ -514,7 +514,6 @@ impl Craft {
 
     /// One tick: runs the machine, starts what it asks, levels what is playing.
     /// `on` false releases everything, keeping the machine.
-    #[allow(clippy::too_many_arguments)]
     pub fn tick(
         &mut self,
         mixer: &mut Mixer,

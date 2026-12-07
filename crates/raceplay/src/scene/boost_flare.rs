@@ -206,17 +206,18 @@ pub(super) fn build(
                     device,
                     queue,
                     model.clone(),
-                    format,
-                    store,
-                    anisotropy,
-                    sample_count,
-                    scene_depth,
-                    mesh_render::ADDITIVE_BLEND,
-                    mesh_render::GlowMask::Protected,
-                    zone_art,
-                    shadow_maps,
-                    mesh_render::ShadowReceiver::Mapped,
-                    mesh_render::Velocity::Attached,
+                    mesh_render::BuildOptions {
+                        store,
+                        anisotropy,
+                        sample_count,
+                        depth: scene_depth,
+                        blend: mesh_render::ADDITIVE_BLEND,
+                        zone: zone_art,
+                        shadow_maps,
+                        velocity: mesh_render::Velocity::Attached,
+                        bindless: true,
+                        ..mesh_render::BuildOptions::new(format)
+                    },
                 )?),
                 None => None,
             },
@@ -232,17 +233,18 @@ pub(super) fn build(
                             device,
                             queue,
                             spike.model.clone(),
-                            format,
-                            store,
-                            anisotropy,
-                            sample_count,
-                            scene_depth,
-                            mesh_render::ADDITIVE_BLEND,
-                            mesh_render::GlowMask::Protected,
-                            zone_art,
-                            shadow_maps,
-                            mesh_render::ShadowReceiver::Mapped,
-                            mesh_render::Velocity::Attached,
+                            mesh_render::BuildOptions {
+                                store,
+                                anisotropy,
+                                sample_count,
+                                depth: scene_depth,
+                                blend: mesh_render::ADDITIVE_BLEND,
+                                zone: zone_art,
+                                shadow_maps,
+                                velocity: mesh_render::Velocity::Attached,
+                                bindless: true,
+                                ..mesh_render::BuildOptions::new(format)
+                            },
                         )?,
                         boost: spike.boost,
                         index: spike.index,
@@ -265,22 +267,24 @@ pub(super) fn build(
                 device,
                 queue,
                 model.clone(),
-                format,
-                store,
-                anisotropy,
-                sample_count,
-                scene_depth,
-                exhaust::BLEND,
-                // **`Written` reaches the PS2 plume alone**, whose `0xc0`
-                // batches stamp the stencil. A Pulse PSP plume stamps as
-                // measured instead (`Model::stamps_glow` overrides this):
-                // transparent and without `0xc0`, it writes no mask at all.
-                // See `mesh_render::GlowMask` and docs/rendering/glow-mask.md.
-                mesh_render::GlowMask::Written,
-                zone_art,
-                shadow_maps,
-                mesh_render::ShadowReceiver::Mapped,
-                mesh_render::Velocity::Attached,
+                mesh_render::BuildOptions {
+                    store,
+                    anisotropy,
+                    sample_count,
+                    depth: scene_depth,
+                    blend: exhaust::BLEND,
+                    // **`Written` reaches the PS2 plume alone**, whose `0xc0`
+                    // batches stamp the stencil. A Pulse PSP plume stamps as
+                    // measured instead (`Model::stamps_glow` overrides this):
+                    // transparent and without `0xc0`, it writes no mask at all.
+                    // See `mesh_render::GlowMask` and docs/rendering/glow-mask.md.
+                    glow: mesh_render::GlowMask::Written,
+                    zone: zone_art,
+                    shadow_maps,
+                    velocity: mesh_render::Velocity::Attached,
+                    bindless: true,
+                    ..mesh_render::BuildOptions::new(format)
+                },
             )?));
         }
     }

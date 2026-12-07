@@ -62,25 +62,25 @@ impl TrackShine {
             return Ok(None);
         };
         let vertices = oag_render::shine::draw_vertices(&pass.model);
-        let drawable = Drawable::new_with(
+        let drawable = Drawable::new(
             device,
             queue,
             pass.model,
-            format,
-            store,
-            anisotropy,
-            sample_count,
-            mesh_render::Depth::Overlay,
-            oag_render::shine::BLEND,
-            mesh_render::GlowMask::Written,
-            zone_art,
-            shadow_maps,
-            mesh_render::ShadowReceiver::Never,
-            mesh_render::Texcoords::Streamed,
-            false,
-            false,
-            mesh_render::Velocity::Write,
-            true,
+            mesh_render::BuildOptions {
+                store,
+                anisotropy,
+                sample_count,
+                depth: mesh_render::Depth::Overlay,
+                blend: oag_render::shine::BLEND,
+                glow: mesh_render::GlowMask::Written,
+                zone: zone_art,
+                shadow_maps,
+                receives_shadow: mesh_render::ShadowReceiver::Never,
+                texcoords: mesh_render::Texcoords::Streamed,
+                velocity: mesh_render::Velocity::Write,
+                bindless: true,
+                ..mesh_render::BuildOptions::new(format)
+            },
         )?;
         Ok(Some(Self {
             drawable,
