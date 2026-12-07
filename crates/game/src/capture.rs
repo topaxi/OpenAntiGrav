@@ -793,78 +793,39 @@ pub fn run(
                     menu_font.as_ref().unwrap_or(&font),
                     crate::boot::fonts::pens_of(menu_skin),
                 );
-                let (mut list, request) = picker_page(
-                    kind,
-                    &circuit_names,
-                    layout,
-                    &settings,
-                    title,
-                    &tracks,
-                    &teams,
-                    &model_gate,
-                    &strings,
-                    frame,
-                    &skin,
-                    &menu_frame,
-                    &sprites,
-                    &measure,
-                    distance,
-                    options.menu_picker_seconds,
-                    options.menu_picker_step_seconds,
-                    options.menu_entry_seconds,
-                    options.menu_title_seconds,
-                    options.menu_ring_seconds,
-                    false,
-                );
+                let picker = |layout: &oag_ui_screens::picker::Layout,
+                              backdrop: Option<oag_ui::menu::Picture>,
+                              over: bool| {
+                    picker_page(menu_page::PickerPageArgs {
+                        kind,
+                        circuit_names: &circuit_names,
+                        layout,
+                        settings: &settings,
+                        title,
+                        tracks: &tracks,
+                        teams: &teams,
+                        model_gate: &model_gate,
+                        strings: &strings,
+                        backdrop,
+                        skin: &skin,
+                        frame: &menu_frame,
+                        sprites: &sprites,
+                        measure: &measure,
+                        distance,
+                        seconds: options.menu_picker_seconds,
+                        step_seconds: options.menu_picker_step_seconds,
+                        entry_seconds: options.menu_entry_seconds,
+                        text_seconds: options.menu_title_seconds,
+                        ring_seconds: options.menu_ring_seconds,
+                        over,
+                    })
+                };
+                let (mut list, request) = picker(layout, frame, false);
                 // The shared two-person page, the first half's craft the one 3D pass this
                 // still carries.
                 if let Some(halves) = split {
-                    let (first_list, _) = picker_page(
-                        kind,
-                        &circuit_names,
-                        &halves[0],
-                        &settings,
-                        title,
-                        &tracks,
-                        &teams,
-                        &model_gate,
-                        &strings,
-                        None,
-                        &skin,
-                        &menu_frame,
-                        &sprites,
-                        &measure,
-                        distance,
-                        options.menu_picker_seconds,
-                        options.menu_picker_step_seconds,
-                        options.menu_entry_seconds,
-                        options.menu_title_seconds,
-                        options.menu_ring_seconds,
-                        true,
-                    );
-                    let (mut second_list, _) = picker_page(
-                        kind,
-                        &circuit_names,
-                        &halves[1],
-                        &settings,
-                        title,
-                        &tracks,
-                        &teams,
-                        &model_gate,
-                        &strings,
-                        None,
-                        &skin,
-                        &menu_frame,
-                        &sprites,
-                        &measure,
-                        distance,
-                        options.menu_picker_seconds,
-                        options.menu_picker_step_seconds,
-                        options.menu_entry_seconds,
-                        options.menu_title_seconds,
-                        options.menu_ring_seconds,
-                        false,
-                    );
+                    let (first_list, _) = picker(&halves[0], None, true);
+                    let (mut second_list, _) = picker(&halves[1], None, false);
                     // The second half is the base (it brings the screen's own backdrop and
                     // bar), the first goes over it so that its title is the one on the bar.
                     second_list.extend(first_list);
@@ -997,26 +958,28 @@ pub fn run(
                 let (list, shot, clip) = campaign_page(
                     kind,
                     &mut archives,
-                    &strings,
-                    &circuit_names,
-                    entries_path.as_deref(),
-                    faces,
-                    [space.size.0, space.size.1],
-                    frame,
-                    &skin,
-                    &menu_frame,
-                    &mut sprites,
-                    &globals,
-                    title,
-                    platform,
-                    &tracks,
-                    &records,
-                    options.menu_picker_seconds,
-                    options.menu_model_seconds,
-                    (options.menu_entry_seconds, options.menu_picker_step_seconds),
-                    options.menu_title_seconds,
-                    &crate::boot::fonts::legend_ink(&font, buttons_font.as_ref()),
-                    footer,
+                    campaign_page::CampaignPageArgs {
+                        strings: &strings,
+                        circuit_names: &circuit_names,
+                        entries_path: entries_path.as_deref(),
+                        faces,
+                        grid: [space.size.0, space.size.1],
+                        backdrop: frame,
+                        skin: &skin,
+                        frame: &menu_frame,
+                        sprites: &mut sprites,
+                        fallback_globals: &globals,
+                        title,
+                        platform,
+                        tracks: &tracks,
+                        records: &records,
+                        pulse_seconds: options.menu_picker_seconds,
+                        card_seconds: options.menu_model_seconds,
+                        entry_step: (options.menu_entry_seconds, options.menu_picker_step_seconds),
+                        title_seconds: options.menu_title_seconds,
+                        legend_ink: &crate::boot::fonts::legend_ink(&font, buttons_font.as_ref()),
+                        footer,
+                    },
                 )?;
                 flyer_shot = shot;
                 ticker_clip = clip;
@@ -1164,35 +1127,38 @@ pub fn run(
                     &records,
                     crate::records::TICKER_CAPTURE_SEED,
                 );
-                let (list, clip) = menu_page(
-                    &options.settings,
-                    options.anisotropy,
+                let (list, clip) = menu_page(menu_page::MenuPageArgs {
+                    settings: &options.settings,
+                    anisotropy: options.anisotropy,
                     title,
                     platform,
                     page,
-                    &tracks,
-                    &teams,
-                    &race_setup,
-                    &languages,
-                    &strings,
-                    &options.music_discs,
-                    &records,
-                    frame,
+                    tracks: &tracks,
+                    teams: &teams,
+                    race_setup: &race_setup,
+                    languages: &languages,
+                    strings: &strings,
+                    music_discs: &options.music_discs,
+                    records: &records,
+                    backdrop: frame,
                     // The face the rows are drawn in, not the front end's
                     // default: the pitch comes off its line height, so reading
                     // the wrong one spaces the rows for a font nothing draws.
-                    &skin,
-                    &crate::boot::fonts::text_ink(
+                    skin: &skin,
+                    measure: &crate::boot::fonts::text_ink(
                         menu_font.as_ref().unwrap_or(&font),
                         crate::boot::fonts::pens_of(menu_skin),
                     ),
-                    &menu_frame,
-                    options.menu_anim_phase,
-                    options.menu_prompt.as_deref(),
-                    options.race.as_ref().map(|r| r.source.as_str()),
-                    nav_legend.as_ref(),
-                    &crate::boot::fonts::text_ink(&font, crate::boot::fonts::pens_of(menu_skin)),
-                    &crate::boot::fonts::prompt_ink(
+                    frame: &menu_frame,
+                    phase: options.menu_anim_phase,
+                    prompt: options.menu_prompt.as_deref(),
+                    source: options.race.as_ref().map(|r| r.source.as_str()),
+                    nav_legend: nav_legend.as_ref(),
+                    default_measure: &crate::boot::fonts::text_ink(
+                        &font,
+                        crate::boot::fonts::pens_of(menu_skin),
+                    ),
+                    prompt_ink: &crate::boot::fonts::prompt_ink(
                         &font,
                         buttons_font
                             .as_ref()
@@ -1202,9 +1168,9 @@ pub fn run(
                             .filter(|_| menu_skin.small_font.is_some()),
                         crate::boot::fonts::pens_of(menu_skin),
                     ),
-                    ticker.as_ref(),
-                    &ticker_tips,
-                )?;
+                    ticker: ticker.as_ref(),
+                    ticker_tips: &ticker_tips,
+                })?;
                 ticker_clip = clip;
                 (backdrop, format, list, space)
             }

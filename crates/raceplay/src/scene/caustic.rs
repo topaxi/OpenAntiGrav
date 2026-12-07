@@ -51,25 +51,24 @@ impl TrackCaustic {
         let Some(pass) = oag_mesh::mesh::caustic_pass::build(track) else {
             return Ok(None);
         };
-        let drawable = Drawable::new_with(
+        let drawable = Drawable::new(
             device,
             queue,
             pass.model,
-            format,
-            store,
-            anisotropy,
-            sample_count,
-            mesh_render::Depth::Overlay,
-            BLEND,
-            mesh_render::GlowMask::Written,
-            zone_art,
-            shadow_maps,
-            mesh_render::ShadowReceiver::Never,
-            mesh_render::Texcoords::Interleaved,
-            false,
-            false,
-            mesh_render::Velocity::Write,
-            true,
+            mesh_render::BuildOptions {
+                store,
+                anisotropy,
+                sample_count,
+                depth: mesh_render::Depth::Overlay,
+                blend: BLEND,
+                glow: mesh_render::GlowMask::Written,
+                zone: zone_art,
+                shadow_maps,
+                receives_shadow: mesh_render::ShadowReceiver::Never,
+                velocity: mesh_render::Velocity::Write,
+                bindless: true,
+                ..mesh_render::BuildOptions::new(format)
+            },
         )?;
         Ok(Some(Self {
             drawable,

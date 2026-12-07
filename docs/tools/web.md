@@ -1066,7 +1066,7 @@ checks below, a close waited out the rest of the load: 0.5 s (Pulse), 3.7 s (204
 a launch's first frame in a debug build.
 
 **The load and the scene build stop at their next checkpoint** (`oag_raceplay::stages::checkpoint`
-and `reach`, `oag_raceplay::stages::reader`, `mesh_render::build_with`, `rcs::build_with_options`,
+and `reach`, `oag_raceplay::stages::reader`, `mesh_render::build`, `rcs::build_with_options`,
 `Scene::new`, the warm-up draw in `race_build.rs`). `gpu_workers::finish` sets the stop, so a load
 nobody leaves never takes the new path, and the web build, which never calls it, reads a plain
 `false`. A stopped load returns an `Err` through the path a failed load already takes; the
@@ -1092,7 +1092,7 @@ the process ending) for a close at a random point of load and build, debug build
 
 0.2 to 0.3 s of every figure is the process tearing down after the wait. The HD worst, 1.13 s, was
 one run of 24, at load average 3.4, that stopped inside the track's `Drawable` build
-(`mesh_render::build_with`: six pipeline sets of 0.15 to 0.45 s each, the check between them);
+(`mesh_render::build`: six pipeline sets of 0.15 to 0.45 s each, the check between them);
 ten repeats at the same position on a quieter machine read 0.26 to 0.44 s. Before the check in
 `rcs::build_with_options` an HD close read up to 1.66 s: that loop is 0.45 s of the track model.
 What is not cut: one pipeline set (up to 0.45 s on HD) and the grid's `oag_livery::load`
@@ -1102,7 +1102,7 @@ What is not cut: one pipeline set (up to 0.45 s on HD) and the grid's `oag_liver
 
 With the checks in, the same test ran 30 of 30 clean on the NVIDIA GPU (no `VK_ICD_FILENAMES`),
 about 12.5 s a run, no new core. Measured on Pulse, 2048 and HD; Pure and Omega are not measured
-(they share the same `load`, `Scene::new` and `build_with`, so the checks apply, but no close was
+(they share the same `load`, `Scene::new` and `build`, so the checks apply, but no close was
 timed). Not covered by a test that fails when it is dropped: `stages::reader`, the per-node check
 in `rcs::build_with_options`, the warm-up skip, and every `Scene::new` checkpoint after the first.
 

@@ -284,36 +284,54 @@ fn authored_cell_help(cell_layout: &oag_ui_screens::campaign::Layout) -> Button 
         .unwrap_or(Button::Triangle)
 }
 
+/// What [`CampaignStage::new`] holds open.
+pub(crate) struct CampaignStageArgs {
+    pub(crate) grids: Vec<race_campaign::Grid>,
+    pub(crate) grid_layout: oag_ui_screens::campaign::Layout,
+    pub(crate) cell_layout: oag_ui_screens::campaign::Layout,
+    pub(crate) selection_layout: Option<oag_ui_screens::campaign::Layout>,
+    pub(crate) chooser: Option<oag_ui_screens::campaign::selection::Chooser>,
+    pub(crate) cell_help: Option<oag_ui_screens::campaign::Layout>,
+    pub(crate) nav_legend: Option<oag_ui_screens::campaign::footer::NavigationLegend>,
+    pub(crate) ticker: Option<oag_ui_screens::campaign::footer::TickerLayout>,
+    pub(crate) strings: oag_ui::language::StringTable,
+    pub(crate) sprites: oag_hud::sprite::Sheet,
+    pub(crate) title_ref: &'static oag_title::Title,
+    pub(crate) platform: oag_disc::Platform,
+    pub(crate) circuit_names: oag_ui::language::CircuitNames,
+    pub(crate) records: crate::records::Store,
+    pub(crate) flyers: Option<crate::flyer::Flyers>,
+    pub(crate) circuit_emblems: std::collections::HashMap<String, String>,
+    pub(crate) custom: Option<crate::campaign::custom::Custom>,
+}
+
 impl CampaignStage {
     /// The button the disc opens `Cell Help` on, for `Session::roles_with_help`.
     pub(crate) fn cell_help_button(&self) -> Button {
         self.cell_help_button
     }
 
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "one call site (`session::campaign::open_campaign`), each a separate fact the \
-                  stage needs to hold open"
-    )]
-    pub(crate) fn new(
-        grids: Vec<race_campaign::Grid>,
-        grid_layout: oag_ui_screens::campaign::Layout,
-        cell_layout: oag_ui_screens::campaign::Layout,
-        selection_layout: Option<oag_ui_screens::campaign::Layout>,
-        chooser: Option<oag_ui_screens::campaign::selection::Chooser>,
-        cell_help: Option<oag_ui_screens::campaign::Layout>,
-        nav_legend: Option<oag_ui_screens::campaign::footer::NavigationLegend>,
-        ticker: Option<oag_ui_screens::campaign::footer::TickerLayout>,
-        strings: oag_ui::language::StringTable,
-        sprites: oag_hud::sprite::Sheet,
-        title_ref: &'static oag_title::Title,
-        platform: oag_disc::Platform,
-        circuit_names: oag_ui::language::CircuitNames,
-        records: crate::records::Store,
-        flyers: Option<crate::flyer::Flyers>,
-        circuit_emblems: std::collections::HashMap<String, String>,
-        custom: Option<crate::campaign::custom::Custom>,
-    ) -> Self {
+    pub(crate) fn new(args: CampaignStageArgs) -> Self {
+        let CampaignStageArgs {
+            grids,
+            grid_layout,
+            cell_layout,
+            selection_layout,
+            chooser,
+            cell_help,
+            nav_legend,
+            ticker,
+            strings,
+            sprites,
+            title_ref,
+            platform,
+            circuit_names,
+            records,
+            flyers,
+            circuit_emblems,
+            custom,
+        } = args;
+
         let title = title_ref.name.to_string();
         let cell_help_button = authored_cell_help(&cell_layout);
         let ticker_tips = crate::records::ticker_tips(
@@ -1358,25 +1376,25 @@ mod tests {
             faces: oag_ui_screens::picker::FaceScales::default(),
             labels: Vec::new(),
         };
-        super::CampaignStage::new(
-            vec![grid("grid0"), grid("grid1")],
-            layout(),
-            layout(),
-            None,
-            None,
-            None,
-            None,
-            None,
-            oag_ui::language::StringTable::default(),
-            oag_hud::sprite::Sheet::build(&[], &mut Vec::new()),
-            oag_hd::TITLE,
-            oag_disc::Platform::Ps3,
-            oag_ui::language::CircuitNames::default(),
-            crate::records::Store::default(),
-            None,
-            std::collections::HashMap::new(),
-            None,
-        )
+        super::CampaignStage::new(super::CampaignStageArgs {
+            grids: vec![grid("grid0"), grid("grid1")],
+            grid_layout: layout(),
+            cell_layout: layout(),
+            selection_layout: None,
+            chooser: None,
+            cell_help: None,
+            nav_legend: None,
+            ticker: None,
+            strings: oag_ui::language::StringTable::default(),
+            sprites: oag_hud::sprite::Sheet::build(&[], &mut Vec::new()),
+            title_ref: oag_hd::TITLE,
+            platform: oag_disc::Platform::Ps3,
+            circuit_names: oag_ui::language::CircuitNames::default(),
+            records: crate::records::Store::default(),
+            flyers: None,
+            circuit_emblems: std::collections::HashMap::new(),
+            custom: None,
+        })
     }
 
     /// The page-entry clock the `vwipe` images count their `delay` on runs off the stage's tick,

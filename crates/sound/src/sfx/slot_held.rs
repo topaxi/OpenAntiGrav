@@ -104,7 +104,6 @@ impl Voices {
     /// Follows a level per slot, as against the start and stop cues: opens each
     /// slot's list when it goes up and releases it when it drops. Does nothing
     /// where the title has no list for it.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn level(
         &mut self,
         up: [bool; oag_gameplay::MAX_SHIPS],

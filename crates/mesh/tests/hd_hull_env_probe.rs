@@ -447,16 +447,12 @@ fn draw_tinted(
         device,
         queue,
         model,
-        FORMAT,
-        Anisotropy::Off,
-        1,
-        mesh_render::Depth::Scene,
-        mesh_render::TRANSPARENT_BLEND,
-        mesh_render::GlowMask::Protected,
-        mesh_render::Velocity::None,
-        &mesh_render::zone::StageArt::NONE,
-        maps,
-        mesh_render::ShadowReceiver::Never,
+        mesh_render::BuildOptions {
+            anisotropy: Anisotropy::Off,
+            shadow_maps: maps,
+            receives_shadow: mesh_render::ShadowReceiver::Never,
+            ..mesh_render::BuildOptions::new(FORMAT)
+        },
     )
     .expect("building the mesh pipeline");
     queue.write_buffer(&built.fog_buffer, 0, bytemuck::bytes_of(&scene));

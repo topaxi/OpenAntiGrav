@@ -170,74 +170,98 @@ pub(super) struct Footer<'a> {
 /// [`super::menu_page::picker_page`] draws the race box's two screens in,
 /// minus a preview mesh: neither campaign screen authors one. See
 /// `oag_game::campaign` for the read this is a still of.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "the same argument menu_page and picker_page both make: each is a separate fact \
-              the page needs"
-)]
+/// What [`campaign_page`] draws a still from beyond the page and the archives.
+pub(super) struct CampaignPageArgs<'a> {
+    pub(super) strings: &'a oag_ui::language::StringTable,
+    /// The boot's own circuit-name column - the one `crate::app::session::campaign::open_campaign`
+    /// hands the live session - so `Track` on HD's `Cell Selection` names
+    /// the circuit rather than falling back to its raw id.
+    pub(super) circuit_names: &'a oag_ui::language::CircuitNames,
+    /// **HD/Fury only, `None` on every other title.** The chosen language's
+    /// own `entries.xml` path - resolves `Campaign Selection`'s own four
+    /// idstrings off `DATA06`'s copy, the same overlay
+    /// `crate::app::session::campaign::open_campaign` applies for a live
+    /// session; see `oag_game::campaign::hd_selection_string_overlay`'s own
+    /// doc for why this is not already in `strings`.
+    pub(super) entries_path: Option<&'a str>,
+    pub(super) faces: oag_ui_screens::picker::FaceScales,
+    pub(super) grid: [f32; 2],
+    pub(super) backdrop: Option<oag_ui::menu::Picture>,
+    pub(super) skin: &'a oag_ui::menu::Skin,
+    pub(super) frame: &'a oag_ui::menu::Frame,
+    /// `&mut`, extended in place with the hex textures neither screen's XML
+    /// shares with `Skin.xml` - the same `*sprites = sprites.extended(...)`
+    /// idiom `picker_stills` already uses, so the sheet `Renderer::new` builds
+    /// from further down `run` is the one these two textures actually landed
+    /// on.
+    pub(super) sprites: &'a mut oag_hud::sprite::Sheet,
+    /// The front-end root's own `FEGlobals` - see `crate::campaign::load`'s
+    /// own doc for why a still needs this too, not only the live session.
+    pub(super) fallback_globals: &'a [(&'a str, &'a str)],
+    pub(super) title: &'static oag_title::Title,
+    pub(super) platform: oag_disc::Platform,
+    pub(super) tracks: &'a [oag_raceplay::catalogue::Track],
+    /// Read-only, off whatever `<config dir>/oag/records.toml` already holds -
+    /// the same "read, never write" rule the `records` `--menu-page` and
+    /// `crate::race_capture::CaptureOptions::previous_best` both already follow, applied
+    /// here so a locked/unlocked grid or cell in this still matches what a
+    /// live session (`crate::app::campaign_stage::CampaignStage`) would show
+    /// for the same file, rather than always drawing the fresh-profile
+    /// reading `GridSummary::from_grid`/`CellSelection::new` give on their
+    /// own. A capture with no file, or a title/cell this machine has never
+    /// raced under, draws exactly the fresh-profile numbers either way.
+    pub(super) records: &'a crate::records::Store,
+    /// `--menu-picker-seconds`: how long after the screen opened `Selector`'s
+    /// pulse is drawn at (`SelectorPulse`); `None` draws it at clock 0.
+    pub(super) pulse_seconds: Option<f32>,
+    /// `--menu-model-seconds`: the moment of its own animation the flyer card is drawn
+    /// at ([`crate::flyer::Flyers::card_seconds`]); `None` draws it at
+    /// [`crate::flyer::SETTLED_SECONDS`].
+    pub(super) card_seconds: Option<f32>,
+    /// `--menu-entry-seconds`: how long the page's `vwipe` images have run; `None` draws them
+    /// finished. `--menu-picker-step-seconds`: seconds since the cell or the rung changed on
+    /// `Cell Selection`, `None` for no change.
+    pub(super) entry_step: (Option<f32>, Option<f32>),
+    /// `--menu-title-seconds`: where the card title's glow ladder stands; `None` follows `pulse_seconds`.
+    pub(super) title_seconds: Option<f32>,
+    /// Measures the footer legend's words for a title that flows it, as the live session does.
+    pub(super) legend_ink: oag_ui_screens::campaign::footer::flow::Ink<'a>,
+    pub(super) footer: Footer<'a>,
+}
+
 pub(super) fn campaign_page(
     page: CampaignPage,
     archives: &mut oag_assets::Archives,
-    strings: &oag_ui::language::StringTable,
-    // The boot's own circuit-name column - the one `crate::app::session::campaign::open_campaign`
-    // hands the live session - so `Track` on HD's `Cell Selection` names
-    // the circuit rather than falling back to its raw id.
-    circuit_names: &oag_ui::language::CircuitNames,
-    // **HD/Fury only, `None` on every other title.** The chosen language's
-    // own `entries.xml` path - resolves `Campaign Selection`'s own four
-    // idstrings off `DATA06`'s copy, the same overlay
-    // `crate::app::session::campaign::open_campaign` applies for a live
-    // session; see `oag_game::campaign::hd_selection_string_overlay`'s own
-    // doc for why this is not already in `strings`.
-    entries_path: Option<&str>,
-    faces: oag_ui_screens::picker::FaceScales,
-    grid: [f32; 2],
-    backdrop: Option<oag_ui::menu::Picture>,
-    skin: &oag_ui::menu::Skin,
-    frame: &oag_ui::menu::Frame,
-    // `&mut`, extended in place with the hex textures neither screen's XML
-    // shares with `Skin.xml` - the same `*sprites = sprites.extended(...)`
-    // idiom `picker_stills` already uses, so the sheet `Renderer::new` builds
-    // from further down `run` is the one these two textures actually landed
-    // on.
-    sprites: &mut oag_hud::sprite::Sheet,
-    // The front-end root's own `FEGlobals` - see `crate::campaign::load`'s
-    // own doc for why a still needs this too, not only the live session.
-    fallback_globals: &[(&str, &str)],
-    title: &'static oag_title::Title,
-    platform: oag_disc::Platform,
-    tracks: &[oag_raceplay::catalogue::Track],
-    // Read-only, off whatever `<config dir>/oag/records.toml` already holds -
-    // the same "read, never write" rule the `records` `--menu-page` and
-    // `crate::race_capture::CaptureOptions::previous_best` both already follow, applied
-    // here so a locked/unlocked grid or cell in this still matches what a
-    // live session (`crate::app::campaign_stage::CampaignStage`) would show
-    // for the same file, rather than always drawing the fresh-profile
-    // reading `GridSummary::from_grid`/`CellSelection::new` give on their
-    // own. A capture with no file, or a title/cell this machine has never
-    // raced under, draws exactly the fresh-profile numbers either way.
-    records: &crate::records::Store,
-    // `--menu-picker-seconds`: how long after the screen opened `Selector`'s
-    // pulse is drawn at (`SelectorPulse`); `None` draws it at clock 0.
-    pulse_seconds: Option<f32>,
-    // `--menu-model-seconds`: the moment of its own animation the flyer card is drawn
-    // at ([`crate::flyer::Flyers::card_seconds`]); `None` draws it at
-    // [`crate::flyer::SETTLED_SECONDS`].
-    card_seconds: Option<f32>,
-    // `--menu-entry-seconds`: how long the page's `vwipe` images have run; `None` draws them
-    // finished. `--menu-picker-step-seconds`: seconds since the cell or the rung changed on
-    // `Cell Selection`, `None` for no change.
-    (entry_seconds, step_seconds): (Option<f32>, Option<f32>),
-    // `--menu-title-seconds`: where the card title's glow ladder stands; `None` follows `pulse_seconds`.
-    title_seconds: Option<f32>,
-    // Measures the footer legend's words for a title that flows it, as the live session does.
-    legend_ink: oag_ui_screens::campaign::footer::flow::Ink,
-    footer: Footer<'_>,
+    args: CampaignPageArgs<'_>,
 ) -> Result<(
     Vec<oag_ui::frontend::Draw>,
     Option<FlyerShot>,
     super::menu_page::TickerClip,
 )> {
+    let CampaignPageArgs {
+        strings,
+        circuit_names,
+        entries_path,
+        faces,
+        grid,
+        backdrop,
+        skin,
+        frame,
+        sprites,
+        fallback_globals,
+        title,
+        platform,
+        tracks,
+        records,
+        pulse_seconds,
+        card_seconds,
+        entry_step,
+        title_seconds,
+        legend_ink,
+        footer,
+    } = args;
+    let (entry_seconds, step_seconds) = entry_step;
+
     let mut campaign = crate::campaign::load(
         archives,
         strings,

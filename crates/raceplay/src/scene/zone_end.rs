@@ -50,17 +50,18 @@ impl ZoneEndDraws {
                 slots.device,
                 slots.queue,
                 model.clone(),
-                slots.format,
-                slots.store,
-                slots.anisotropy,
-                slots.sample_count,
-                depth,
-                blend,
-                mesh_render::GlowMask::Protected,
-                zone_art,
-                slots.shadow_maps,
-                mesh_render::ShadowReceiver::Mapped,
-                mesh_render::Velocity::Write,
+                mesh_render::BuildOptions {
+                    store: slots.store,
+                    anisotropy: slots.anisotropy,
+                    sample_count: slots.sample_count,
+                    depth,
+                    blend,
+                    zone: zone_art,
+                    shadow_maps: slots.shadow_maps,
+                    velocity: mesh_render::Velocity::Write,
+                    bindless: true,
+                    ..mesh_render::BuildOptions::new(slots.format)
+                },
             )
             .map(Some)
         };

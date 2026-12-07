@@ -372,19 +372,15 @@ fn draw(
         device,
         queue,
         model,
-        FORMAT,
-        Anisotropy::Off,
-        1,
-        mesh_render::Depth::Scene,
-        mesh_render::TRANSPARENT_BLEND,
-        mesh_render::GlowMask::Protected,
-        mesh_render::Velocity::None,
-        &mesh_render::zone::StageArt::NONE,
-        mesh_render::ShadowMaps {
-            sky_probe: Some(sky),
-            ..mesh_render::ShadowMaps::NONE
+        mesh_render::BuildOptions {
+            anisotropy: Anisotropy::Off,
+            shadow_maps: mesh_render::ShadowMaps {
+                sky_probe: Some(sky),
+                ..mesh_render::ShadowMaps::NONE
+            },
+            receives_shadow: mesh_render::ShadowReceiver::Never,
+            ..mesh_render::BuildOptions::new(FORMAT)
         },
-        mesh_render::ShadowReceiver::Never,
     )
     .expect("building the mesh pipeline");
     queue.write_buffer(&built.fog_buffer, 0, bytemuck::bytes_of(&scene));

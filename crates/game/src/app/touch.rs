@@ -201,12 +201,12 @@ impl Session {
     /// Whether the race is running and the overlay should read fingers: photo mode and the
     /// replay viewer own the screen, and their taps are theirs.
     fn racing(&self) -> bool {
-        overlay_reads_fingers(
-            matches!(self.stack.top(), Stage::Race(stage) if !stage.race.core.sim.finished()),
-            self.photo.is_some(),
-            self.viewer.is_some(),
-            self.on_benchmark(),
-        )
+        overlay_reads_fingers(RaceScreen {
+            racing: matches!(self.stack.top(), Stage::Race(stage) if !stage.race.core.sim.finished()),
+            photo_open: self.photo.is_some(),
+            viewer_open: self.viewer.is_some(),
+            benchmark: self.on_benchmark(),
+        })
     }
 
     pub(crate) fn window_size(&self) -> (f32, f32) {
@@ -218,13 +218,17 @@ impl Session {
 /// Whether the racing overlay is on duty: a race that has not finished, with neither photo
 /// mode nor the replay viewer over it, and not a benchmark (its race flies on the autopilot, so
 /// the overlay's buttons would be inert).
-pub(crate) const fn overlay_reads_fingers(
-    racing: bool,
-    photo_open: bool,
-    viewer_open: bool,
-    benchmark: bool,
-) -> bool {
-    racing && !photo_open && !viewer_open && !benchmark
+pub(crate) const fn overlay_reads_fingers(screen: RaceScreen) -> bool {
+    screen.racing && !screen.photo_open && !screen.viewer_open && !screen.benchmark
+}
+
+/// What decides [`overlay_reads_fingers`].
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct RaceScreen {
+    pub racing: bool,
+    pub photo_open: bool,
+    pub viewer_open: bool,
+    pub benchmark: bool,
 }
 
 #[cfg(test)]
@@ -278,11 +282,41 @@ mod tests {
 
     #[test]
     fn the_overlay_reads_fingers_only_over_a_bare_race() {
-        assert!(super::overlay_reads_fingers(true, false, false, false));
-        assert!(!super::overlay_reads_fingers(false, false, false, false));
-        assert!(!super::overlay_reads_fingers(true, true, false, false));
-        assert!(!super::overlay_reads_fingers(true, false, true, false));
-        assert!(!super::overlay_reads_fingers(true, true, true, false));
-        assert!(!super::overlay_reads_fingers(true, false, false, true));
+        assert!(super::overlay_reads_fingers(super::RaceScreen {
+            racing: true,
+            photo_open: false,
+            viewer_open: false,
+            benchmark: false
+        }));
+        assert!(!super::overlay_reads_fingers(super::RaceScreen {
+            racing: false,
+            photo_open: false,
+            viewer_open: false,
+            benchmark: false
+        }));
+        assert!(!super::overlay_reads_fingers(super::RaceScreen {
+            racing: true,
+            photo_open: true,
+            viewer_open: false,
+            benchmark: false
+        }));
+        assert!(!super::overlay_reads_fingers(super::RaceScreen {
+            racing: true,
+            photo_open: false,
+            viewer_open: true,
+            benchmark: false
+        }));
+        assert!(!super::overlay_reads_fingers(super::RaceScreen {
+            racing: true,
+            photo_open: true,
+            viewer_open: true,
+            benchmark: false
+        }));
+        assert!(!super::overlay_reads_fingers(super::RaceScreen {
+            racing: true,
+            photo_open: false,
+            viewer_open: false,
+            benchmark: true
+        }));
     }
 }

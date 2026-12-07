@@ -23,9 +23,9 @@ use oag_core::math::{Mat4, Vec3, camera};
 use oag_display::space::Space;
 use oag_mesh::mesh::Model;
 use oag_mesh::mesh_render::{
-    Anisotropy, Built, DEPTH_FORMAT, Depth, GlowMask, Light, NodeAnims, Scene, ShadowReceiver,
-    TRANSPARENT_BLEND, TexAnims, UNIFORMS_SIZE, Velocity, build, draw_cutout_then_transparent,
-    write_uniforms, write_uniforms_raw,
+    Anisotropy, BuildOptions, Built, DEPTH_FORMAT, Light, NodeAnims, Scene, ShadowReceiver,
+    TexAnims, UNIFORMS_SIZE, build, draw_cutout_then_transparent, write_uniforms,
+    write_uniforms_raw,
 };
 use oag_mesh::orbit::Orbit;
 use oag_ui_screens::picker::slideshow::Slideshow;
@@ -856,18 +856,14 @@ impl Preview {
             device,
             queue,
             &model,
-            format,
-            anisotropy,
-            1,
-            Depth::Scene,
-            TRANSPARENT_BLEND,
-            // No bloom behind a menu, and one target: no glow mask, no
-            // velocity. No Zone stage, no shadow map, nothing receiving one.
-            GlowMask::Protected,
-            Velocity::None,
-            &oag_mesh::mesh_render::zone::StageArt::NONE,
-            oag_mesh::mesh_render::ShadowMaps::NONE,
-            ShadowReceiver::Never,
+            BuildOptions {
+                anisotropy,
+                zone: &oag_mesh::mesh_render::zone::StageArt::NONE,
+                shadow_maps: oag_mesh::mesh_render::ShadowMaps::NONE,
+                receives_shadow: ShadowReceiver::Never,
+                // No bloom behind a menu and one target, so no glow mask and no velocity; no Zone stage, shadow map or receiver.
+                ..BuildOptions::new(format)
+            },
         )?;
         let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("preview uniforms"),

@@ -7,7 +7,7 @@ use crate::campaign::launch::Refusal;
 use log::warn;
 use oag_ui_screens::campaign::Event;
 
-use crate::app::campaign_stage::{CampaignStage, Screen};
+use crate::app::campaign_stage::{CampaignStage, CampaignStageArgs, Screen};
 use crate::app::run_context::CampaignHome;
 use crate::app::stage::Stage;
 
@@ -184,29 +184,29 @@ impl Session {
                 self.renderer_set_sprites(&campaign.sprites);
                 let phases = self.selector_phases;
                 if self.stack.menus().is_some() {
-                    let mut stage = CampaignStage::new(
-                        campaign.grids,
-                        campaign.grid_layout,
-                        campaign.cell_layout,
-                        campaign.selection_layout,
-                        campaign.chooser,
-                        campaign.cell_help,
-                        super::player_name::tagged(
+                    let mut stage = CampaignStage::new(CampaignStageArgs {
+                        grids: campaign.grids,
+                        grid_layout: campaign.grid_layout,
+                        cell_layout: campaign.cell_layout,
+                        selection_layout: campaign.selection_layout,
+                        chooser: campaign.chooser,
+                        cell_help: campaign.cell_help,
+                        nav_legend: super::player_name::tagged(
                             campaign.nav_legend,
                             &self.settings.player,
                             title_ref,
                         ),
-                        campaign.ticker,
+                        ticker: campaign.ticker,
                         strings,
-                        campaign.sprites,
+                        sprites: campaign.sprites,
                         title_ref,
                         platform,
                         circuit_names,
                         records,
-                        campaign.flyers,
-                        campaign.circuit_emblems,
+                        flyers: campaign.flyers,
+                        circuit_emblems: campaign.circuit_emblems,
                         custom,
-                    );
+                    });
                     stage.resume_selector(phases);
                     stage.set_medal_art(medal_art);
                     stage.editor = editor;

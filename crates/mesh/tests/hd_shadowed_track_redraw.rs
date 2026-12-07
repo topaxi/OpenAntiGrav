@@ -396,20 +396,16 @@ fn draw_with_sky(
         device,
         queue,
         model,
-        FORMAT,
-        Anisotropy::Off,
-        1,
-        mesh_render::Depth::Scene,
-        mesh_render::TRANSPARENT_BLEND,
-        mesh_render::GlowMask::Protected,
-        mesh_render::Velocity::None,
-        &mesh_render::zone::StageArt::NONE,
-        ShadowMaps {
-            coverage: coverage_view.as_ref(),
-            sky_probe,
-            ..ShadowMaps::NONE
+        mesh_render::BuildOptions {
+            anisotropy: Anisotropy::Off,
+            shadow_maps: ShadowMaps {
+                coverage: coverage_view.as_ref(),
+                sky_probe,
+                ..ShadowMaps::NONE
+            },
+            receives_shadow: ShadowReceiver::Both,
+            ..mesh_render::BuildOptions::new(FORMAT)
         },
-        ShadowReceiver::Both,
     )
     .expect("building the mesh pipeline");
     queue.write_buffer(&built.fog_buffer, 0, bytemuck::bytes_of(&scene));

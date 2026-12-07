@@ -584,65 +584,108 @@ pub struct Scene {
 /// One scene build's pipeline cache: `(asked for, reused, distinct built)`.
 type BuildCacheCounts = (u32, u32, usize);
 
+/// What [`Scene::new`] builds a race scene from: the models, textures and settings, named.
+#[derive(Debug)]
+pub struct SceneBuild<'a> {
+    pub track_model: Model,
+    pub liveries: &'a [Livery],
+    pub collision_model: Option<Model>,
+    pub sky_model: Option<Model>,
+    pub pad_model: Option<Model>,
+    pub weapon_pad_model: Option<Model>,
+    pub billboards: crate::adverts::Billboards,
+    pub weapons_on: bool,
+    pub rocket_model: Option<Model>,
+    pub mine_model: Option<Model>,
+    pub bomb_model: Option<Model>,
+    pub cannon_model: Option<Model>,
+    pub plasma_blast_models: blast_models::PlasmaBlastModels,
+    pub bomb_blast_models: bomb_blast::BombBlastModels,
+    pub leach_ball_model: Option<Model>,
+    pub shield_cockpit: Option<Model>,
+    pub flare: Option<FlareTexture>,
+    pub leach_beam_texture: Option<FlareTexture>,
+    pub ribbon_textures: crate::rocket_smoke::RibbonTextures,
+    pub noise: Option<FlareTexture>,
+    pub trail_blend: Option<wgpu::BlendState>,
+    pub trail_shape: Option<FlareTexture>,
+    pub cannon: crate::CannonAssets,
+    pub cloud_layer: Option<(oag_fx::cloud::Layer, FlareTexture)>,
+    pub format: wgpu::TextureFormat,
+    pub size: (u32, u32),
+    pub anisotropy: Anisotropy,
+    pub visibility: Option<TrackVisibility>,
+    pub msaa: oag_display::display::Msaa,
+    /// The sort the race starts under: anything but `Depth` leaves the foliage pairs as
+    /// recipes, built from [`Scene::pending_foliage`] if the player switches.
+    pub scenery_sort: oag_display::display::ScenerySort,
+    pub fog_volumes: Vec<oag_vex::fog::FogVolume>,
+    pub light: mesh_render::Light,
+    pub circuit_lighting: oag_display::display::CircuitLighting,
+    pub probes: crate::env_probes::Baked,
+    pub authored_fog: Option<mesh_render::Fog>,
+    pub hd_bloom: Option<oag_post::hd_bloom::Params>,
+    pub omega_tonemap: Option<oag_post::omega_tonemap::Params>,
+    pub wo_composite: Option<oag_post::wo_composite::Params>,
+    pub zone_grade: Option<crate::zone_grade::ZoneGrade>,
+    pub shadows: crate::shadow::Assets,
+    pub behind_glass: behind_glass::BehindGlassModels,
+    /// `oag_title::Looks::every_texture_lod_levels`: 0 leaves each model's own bias.
+    pub disc_lod_bias: f32,
+}
+
 impl Scene {
     /// Builds both pipelines and a depth buffer for a viewport of `size`.
     ///
     /// # Errors
     ///
     /// Propagates a pipeline or geometry upload failure from `oag-render`.
-    // Three models plus how to draw them (surface format, viewport, texture
-    // filtering); a wrapper struct for one call site would name the grouping
-    // without clarifying it.
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        mut track_model: Model,
-        liveries: &[Livery],
-        collision_model: Option<Model>,
-        sky_model: Option<Model>,
-        pad_model: Option<Model>,
-        weapon_pad_model: Option<Model>,
-        billboards: crate::adverts::Billboards,
-        weapons_on: bool,
-        rocket_model: Option<Model>,
-        mine_model: Option<Model>,
-        bomb_model: Option<Model>,
-        cannon_model: Option<Model>,
-        plasma_blast_models: blast_models::PlasmaBlastModels,
-        bomb_blast_models: bomb_blast::BombBlastModels,
-        leach_ball_model: Option<Model>,
-        shield_cockpit: Option<Model>,
-        flare: Option<FlareTexture>,
-        leach_beam_texture: Option<FlareTexture>,
-        ribbon_textures: crate::rocket_smoke::RibbonTextures,
-        noise: Option<FlareTexture>,
-        trail_blend: Option<wgpu::BlendState>,
-        trail_shape: Option<FlareTexture>,
-        cannon: crate::CannonAssets,
-        cloud_layer: Option<(oag_fx::cloud::Layer, FlareTexture)>,
-        format: wgpu::TextureFormat,
-        size: (u32, u32),
-        anisotropy: Anisotropy,
-        visibility: Option<TrackVisibility>,
-        msaa: oag_display::display::Msaa,
-        // The sort the race starts under: anything but `Depth` leaves the foliage pairs as
-        // recipes, built from [`Self::pending_foliage`] if the player switches.
-        scenery_sort: oag_display::display::ScenerySort,
-        fog_volumes: Vec<oag_vex::fog::FogVolume>,
-        light: mesh_render::Light,
-        circuit_lighting: oag_display::display::CircuitLighting,
-        probes: crate::env_probes::Baked,
-        authored_fog: Option<mesh_render::Fog>,
-        hd_bloom: Option<oag_post::hd_bloom::Params>,
-        omega_tonemap: Option<oag_post::omega_tonemap::Params>,
-        wo_composite: Option<oag_post::wo_composite::Params>,
-        zone_grade: Option<crate::zone_grade::ZoneGrade>,
-        shadows: crate::shadow::Assets,
-        behind_glass: behind_glass::BehindGlassModels,
-        // `oag_title::Looks::every_texture_lod_levels`: 0 leaves each model's own bias.
-        disc_lod_bias: f32,
-    ) -> Result<Self> {
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, args: SceneBuild<'_>) -> Result<Self> {
+        let SceneBuild {
+            mut track_model,
+            liveries,
+            collision_model,
+            sky_model,
+            pad_model,
+            weapon_pad_model,
+            billboards,
+            weapons_on,
+            rocket_model,
+            mine_model,
+            bomb_model,
+            cannon_model,
+            plasma_blast_models,
+            bomb_blast_models,
+            leach_ball_model,
+            shield_cockpit,
+            flare,
+            leach_beam_texture,
+            ribbon_textures,
+            noise,
+            trail_blend,
+            trail_shape,
+            cannon,
+            cloud_layer,
+            format,
+            size,
+            anisotropy,
+            visibility,
+            msaa,
+            scenery_sort,
+            fog_volumes,
+            light,
+            circuit_lighting,
+            probes,
+            authored_fog,
+            hd_bloom,
+            omega_tonemap,
+            wo_composite,
+            zone_grade,
+            shadows,
+            behind_glass,
+            disc_lod_bias,
+        } = args;
+
         // **Opened here, not by the caller.** Every drawable below shares this
         // `device`, so `mesh_render::build` parses `mesh.wgsl` once and reuses
         // a pipeline whenever two drawables ask for the descriptor-identical
@@ -806,20 +849,21 @@ impl Scene {
                     device,
                     queue,
                     model,
-                    format,
-                    store,
-                    anisotropy,
-                    sample_count,
-                    mesh_render::Depth::Sky,
-                    mesh_render::TRANSPARENT_BLEND,
-                    mesh_render::GlowMask::Protected,
-                    zone_art,
-                    shadow_maps,
-                    // The sky reads no map at all: it is drawn at infinity with the
-                    // depth test disabled, so a shadow on it is a dark patch hanging
-                    // in the air.
-                    mesh_render::ShadowReceiver::Never,
-                    mesh_render::Velocity::Write,
+                    mesh_render::BuildOptions {
+                        store,
+                        anisotropy,
+                        sample_count,
+                        depth: mesh_render::Depth::Sky,
+                        zone: zone_art,
+                        shadow_maps,
+                        // The sky reads no map at all: it is drawn at infinity with the
+                        // depth test disabled, so a shadow on it is a dark patch hanging
+                        // in the air.
+                        receives_shadow: mesh_render::ShadowReceiver::Never,
+                        velocity: mesh_render::Velocity::Write,
+                        bindless: true,
+                        ..mesh_render::BuildOptions::new(format)
+                    },
                 )
             })
             .transpose()?;
@@ -861,33 +905,31 @@ impl Scene {
             .underwater_fog
             .unwrap_or(mesh_render::TrackFog::NONE);
         oag_assets::load_trace::phase("scene: track drawable");
-        let mut track = Drawable::new_with(
+        let mut track = Drawable::new(
             device,
             queue,
             track_model,
-            format,
-            store,
-            anisotropy,
-            sample_count,
-            scene_depth,
-            mesh_render::TRANSPARENT_BLEND,
-            mesh_render::GlowMask::Protected,
-            zone_art,
-            // The circuit's glass reads the behind-the-glass target.
-            mesh_render::ShadowMaps {
-                behind_glass: behind_glass.as_ref().map(behind_glass::Target::colour),
-                ..shadow_maps
+            mesh_render::BuildOptions {
+                store,
+                anisotropy,
+                sample_count,
+                depth: scene_depth,
+                zone: zone_art,
+                // The circuit's glass reads the behind-the-glass target.
+                shadow_maps: mesh_render::ShadowMaps {
+                    behind_glass: behind_glass.as_ref().map(behind_glass::Target::colour),
+                    ..shadow_maps
+                },
+                // **The one receiver of the coverage map**, which is what Wipeout
+                // HD's own materials say: the track surface declares
+                // `shadowMapTex` and a craft's does not. It reads the `mapped`
+                // tier's depth map too, hence `Both`.
+                receives_shadow: mesh_render::ShadowReceiver::Both,
+                prepass: true,
+                velocity: mesh_render::Velocity::Gated,
+                bindless: true,
+                ..mesh_render::BuildOptions::new(format)
             },
-            // **The one receiver of the coverage map**, which is what Wipeout
-            // HD's own materials say: the track surface declares
-            // `shadowMapTex` and a craft's does not. It reads the `mapped`
-            // tier's depth map too, hence `Both`.
-            mesh_render::ShadowReceiver::Both,
-            mesh_render::Texcoords::Interleaved,
-            true,
-            false,
-            mesh_render::Velocity::Gated,
-            true,
         )?;
         crate::stages::checkpoint()?;
         let zone_equaliser = crate::zone_equaliser::bind_into(
@@ -924,17 +966,17 @@ impl Scene {
                 device,
                 queue,
                 livery.hull.clone(),
-                format,
-                store,
-                anisotropy,
-                sample_count,
-                scene_depth,
-                mesh_render::TRANSPARENT_BLEND,
-                mesh_render::GlowMask::Protected,
-                zone_art,
-                shadow_maps,
-                mesh_render::ShadowReceiver::Mapped,
-                mesh_render::Velocity::Gated,
+                mesh_render::BuildOptions {
+                    store,
+                    anisotropy,
+                    sample_count,
+                    depth: scene_depth,
+                    zone: zone_art,
+                    shadow_maps,
+                    velocity: mesh_render::Velocity::Gated,
+                    bindless: true,
+                    ..mesh_render::BuildOptions::new(format)
+                },
             )?);
         }
         cache_scope.craft(false);
@@ -946,17 +988,17 @@ impl Scene {
                     device,
                     queue,
                     model,
-                    format,
-                    store,
-                    anisotropy,
-                    sample_count,
-                    scene_depth,
-                    mesh_render::TRANSPARENT_BLEND,
-                    mesh_render::GlowMask::Protected,
-                    zone_art,
-                    shadow_maps,
-                    mesh_render::ShadowReceiver::Mapped,
-                    mesh_render::Velocity::Write,
+                    mesh_render::BuildOptions {
+                        store,
+                        anisotropy,
+                        sample_count,
+                        depth: scene_depth,
+                        zone: zone_art,
+                        shadow_maps,
+                        velocity: mesh_render::Velocity::Write,
+                        bindless: true,
+                        ..mesh_render::BuildOptions::new(format)
+                    },
                 )
             })
             .transpose()?;
@@ -968,17 +1010,17 @@ impl Scene {
                         device,
                         queue,
                         model,
-                        format,
-                        store,
-                        anisotropy,
-                        sample_count,
-                        scene_depth,
-                        mesh_render::TRANSPARENT_BLEND,
-                        mesh_render::GlowMask::Protected,
-                        zone_art,
-                        shadow_maps,
-                        mesh_render::ShadowReceiver::Mapped,
-                        mesh_render::Velocity::Write,
+                        mesh_render::BuildOptions {
+                            store,
+                            anisotropy,
+                            sample_count,
+                            depth: scene_depth,
+                            zone: zone_art,
+                            shadow_maps,
+                            velocity: mesh_render::Velocity::Write,
+                            bindless: true,
+                            ..mesh_render::BuildOptions::new(format)
+                        },
                     )
                 })
                 .transpose()
@@ -1089,17 +1131,19 @@ impl Scene {
                 device,
                 queue,
                 model,
-                format,
-                store,
-                anisotropy,
-                sample_count,
-                scene_depth,
-                exhaust::BLEND,
-                mesh_render::GlowMask::Written,
-                zone_art,
-                shadow_maps,
-                mesh_render::ShadowReceiver::Mapped,
-                mesh_render::Velocity::Write,
+                mesh_render::BuildOptions {
+                    store,
+                    anisotropy,
+                    sample_count,
+                    depth: scene_depth,
+                    blend: exhaust::BLEND,
+                    glow: mesh_render::GlowMask::Written,
+                    zone: zone_art,
+                    shadow_maps,
+                    velocity: mesh_render::Velocity::Write,
+                    bindless: true,
+                    ..mesh_render::BuildOptions::new(format)
+                },
             )?),
             None => None,
         };
@@ -1148,17 +1192,17 @@ impl Scene {
                     device,
                     queue,
                     model.clone(),
-                    format,
-                    store,
-                    anisotropy,
-                    sample_count,
-                    scene_depth,
-                    mesh_render::TRANSPARENT_BLEND,
-                    mesh_render::GlowMask::Protected,
-                    zone_art,
-                    shadow_maps,
-                    mesh_render::ShadowReceiver::Mapped,
-                    mesh_render::Velocity::Write,
+                    mesh_render::BuildOptions {
+                        store,
+                        anisotropy,
+                        sample_count,
+                        depth: scene_depth,
+                        zone: zone_art,
+                        shadow_maps,
+                        velocity: mesh_render::Velocity::Write,
+                        bindless: true,
+                        ..mesh_render::BuildOptions::new(format)
+                    },
                 )?);
             }
         }
