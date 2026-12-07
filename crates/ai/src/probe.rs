@@ -366,9 +366,25 @@ fn field_for(slot: usize, drivers: &[Driver], states: &[ShipState], line: &Line)
 /// once per craft per tick.
 #[must_use]
 pub fn run(scenario: Scenario, ticks: u32) -> RunResult {
+    run_tuned(scenario, ticks, tuning())
+}
+
+/// [`run`] with [`Tuning::lanes`](crate::Tuning::lanes) set to `lanes`.
+#[must_use]
+pub fn run_with_lanes(scenario: Scenario, ticks: u32, lanes: crate::Lanes) -> RunResult {
+    run_tuned(
+        scenario,
+        ticks,
+        Tuning {
+            lanes: Some(lanes),
+            ..tuning()
+        },
+    )
+}
+
+fn run_tuned(scenario: Scenario, ticks: u32, tuning: Tuning) -> RunResult {
     let line = circuit();
     let handling = handling();
-    let tuning = tuning();
     let environment = Environment::default();
 
     let craft = match scenario {
