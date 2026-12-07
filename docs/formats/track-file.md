@@ -278,8 +278,9 @@ the next path's head, so a path joined by junctions is not closed on itself):
 every stretch with no `Floor` or `MagFloor` under it (a ray along the point's
 own down from 20 above, 40 long) with its length, the drop and the pitch at
 both lips, then a point-by-point profile; and every speed pad's distance along
-the path, its offset across and its box. Measured on Pulse PSP EU's
-`13_Track` (Platinum Rush): one gap, 54 units long on a 30-wide stretch, taken
+the path, its offset across and its box. On Pulse PSP EU's `13_Track` (Platinum
+Rush) the tool finds one gap (no floor under nine consecutive points, the spline
+running straight across; not yet confirmed against a picture), 54 units long on a 30-wide stretch, taken
 off a ramp climbing at about 6.5 degrees, landing at the lip's height on a 6
 degree downslope, with a speed pad on the take-off lip; pads are about a quarter
 of the road wide and as long as wide, often in twos and threes side by side.
