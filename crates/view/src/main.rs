@@ -156,6 +156,10 @@ struct Cli {
     #[arg(long)]
     craft_at: Option<String>,
 
+    /// With `--collision-file`: wire craft size over the 16-unit wedge.
+    #[arg(long, default_value_t = 4.0)]
+    craft_scale: f32,
+
     /// With `--collision-file`: draw only track within this distance of the origin.
     #[arg(long)]
     crop: Option<f32>,
@@ -463,7 +467,7 @@ fn main() -> Result<()> {
         };
         let model = collision::build_model(
             "track file",
-            &single_colour(&loaded.track, cli.craft_at.as_deref(), cli.crop),
+            &single_colour(&loaded.track, cli.craft_at.as_deref(), cli.crop, cli.craft_scale),
             style,
             false,
         );
@@ -1210,6 +1214,7 @@ fn single_colour(
     track: &oag_trackfile::Track,
     craft_at: Option<&str>,
     crop: Option<f32>,
+    craft_scale: f32,
 ) -> Vec<oag_vex::collision::CollisionNode> {
     use oag_vex::collision::{CollisionGeometry, CollisionMesh, CollisionNode, SurfaceKind};
     let near = |p: [f32; 3]| crop.is_none_or(|r| p[0] * p[0] + p[2] * p[2] <= r * r);
@@ -1228,26 +1233,28 @@ fn single_colour(
         })
         .collect();
     let points = &track.ai.paths[0].points;
-    let pick = match craft_at {
-        None => None,
-        Some("cross") => points
-            .iter()
-            .filter(|p| p.pos[1].abs() < 1.0)
-            .min_by(|a, b| {
-                let d = |p: &oag_vex::track::SplinePoint| p.pos[0].hypot(p.pos[2]);
-                d(a).total_cmp(&d(b))
-            }),
-        Some(f) => {
-            let f: f32 = f.parse().unwrap_or(0.0);
-            points.get(((f.rem_euclid(1.0)) * points.len() as f32) as usize)
-        }
-    };
-    if let Some(p) = pick {
+    let picks: Vec<&oag_vex::track::SplinePoint> = craft_at
+        .map(|spec| {
+            spec.split(',')
+                .filter_map(|part| match part {
+                    "cross" => points.iter().filter(|p| p.pos[1].abs() < 1.0).min_by(|a, b| {
+                        let d = |p: &oag_vex::track::SplinePoint| p.pos[0].hypot(p.pos[2]);
+                        d(a).total_cmp(&d(b))
+                    }),
+                    f => {
+                        let f: f32 = f.parse().unwrap_or(0.0);
+                        points.get((f.rem_euclid(1.0) * points.len() as f32) as usize)
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    for p in picks {
         let f = p.tangent;
         let r = p.lateral;
         let u = [-p.down[0], -p.down[1], -p.down[2]];
         let at = |a: f32, b: f32, c: f32| {
-            let (a, b, c) = (a * 2.5, b * 2.5, c * 2.5);
+            let (a, b, c) = (a * craft_scale, b * craft_scale, c * craft_scale);
             let lift = 10.0 + c;
             [
                 p.pos[0] + f[0] * a + r[0] * b + u[0] * lift,
