@@ -871,7 +871,7 @@ pub(super) fn staging(
         omega_tonemap,
         wo_composite,
         zone_grade: zone_grade(archives, title.race, mode, zone_stage, track, report),
-        ship_shadow_axis: (geometry == GeometryKind::Psp2)
+        ship_shadow_axis: ps3_geometry
             .then(|| envsettings_ship_shadow_axis(archives, track))
             .flatten(),
     }

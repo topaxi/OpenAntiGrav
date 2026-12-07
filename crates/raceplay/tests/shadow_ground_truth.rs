@@ -523,11 +523,10 @@ fn zone_craft_blob_shadow_is_the_discs_own_on_2048_and_omega() {
 }
 
 /// 2048's craft maps are cast along `Lighting.Ship shadow direction`, which is not the circuit's
-/// sun on six of its ten base circuits, and Omega's copies of those files do not use it
+/// sun on six of its ten base circuits, and Omega's re-shipped copies of those files author none
 /// (`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`).
 ///
-/// Drop the wiring and every 2048 row reads `None`; make the reader title-blind and Omega's
-/// reads `Some`.
+/// Drop the wiring and every 2048 row reads `None`.
 #[test]
 #[ignore = "needs the decrypted Vita and PS4 packages"]
 fn ship_shadow_axis_is_2048s_own_vector_and_omegas_is_none() {
@@ -545,9 +544,13 @@ fn ship_shadow_axis_is_2048s_own_vector_and_omegas_is_none() {
         let n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
         [v[0] / n, v[1] / n, v[2] / n]
     };
-    let near = |got: [f32; 3], want: [f32; 3]| got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-5);
+    let near =
+        |got: [f32; 3], want: [f32; 3]| got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-5);
     let vita = "data/extracted/vita/PCSF00007";
-    if let Some(got) = axis(vita, "Data\\art\\published\\environments\\altima\\track.vex") {
+    if let Some(got) = axis(
+        vita,
+        "Data\\art\\published\\environments\\altima\\track.vex",
+    ) {
         let got = got.expect("altima authors a ship shadow direction");
         assert!(near(got, unit([0.45, 0.6, 1.2])), "{got:?}");
     }
@@ -559,6 +562,6 @@ fn ship_shadow_axis_is_2048s_own_vector_and_omegas_is_none() {
         "data/extracted/ps4",
         "Data\\Environments2048\\altima\\track.vex",
     ) {
-        assert_eq!(got, None, "Omega has no such key in its executable");
+        assert_eq!(got, None, "Omega's files author no ship shadow direction");
     }
 }

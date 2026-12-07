@@ -307,8 +307,8 @@ fn omega_composite(
 /// (`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`).
 ///
 /// `None` for a file that does not author it or does not parse; the caller keeps the circuit's
-/// sun then. Read only for 2048's own container: Omega's executable has no such key, so its
-/// copies of these files are not read for it.
+/// sun then. Only 2048's files author the key: HD's and Omega's circuits (the latter's
+/// re-shipped 2048 files included) carry none.
 pub(in crate::load) fn envsettings_ship_shadow_axis(
     archives: &mut oag_assets::Archives,
     track: &str,
