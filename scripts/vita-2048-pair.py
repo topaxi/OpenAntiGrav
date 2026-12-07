@@ -651,9 +651,9 @@ def scan_scenery_clock(pid, exclude=()):
     if n < CLOCK_MIN_NODES:
         return None
     import struct
-    return {"time_s": struct.unpack("<f", struct.pack("<I", value))[0], "nodes": n, "total": sum(counts.values()), "addresses": where[value],
+    return {"time_s": struct.unpack("<f", struct.pack("<I", value))[0], "nodes": n, "total": sum(counts.values()), "addresses": where.get(value, []),
             "groups": sorted(v for v, c in counts.items() if c >= CLOCK_MIN_NODES),
-            "group_addresses": {v: where[v] for v, c in counts.items() if c >= CLOCK_MIN_NODES}}
+            "group_addresses": {v: where.get(v, []) for v, c in counts.items() if c >= CLOCK_MIN_NODES}}
 
 
 def pick_advancing_clock(pid, found, wait=0.6):
