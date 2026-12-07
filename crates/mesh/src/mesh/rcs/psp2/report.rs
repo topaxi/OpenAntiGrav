@@ -211,6 +211,12 @@ pub struct Report {
     /// Of that family, materials left to the generic reading: a submesh without both pairs, or a
     /// picture that would not decode.
     pub tarmac_unread: usize,
+    /// 2048's track-surface decal materials that lay their atlas over the road picture
+    /// (`psp2::decal_lerp`), Vita only.
+    pub decal_lerp_materials: usize,
+    /// Of that family, materials left to the generic reading: a submesh without the packed pair,
+    /// or an atlas that would not decode.
+    pub decal_lerp_unread: usize,
     /// Materials of `fc07_blend_vertred_lambert_2diff` whose albedo mixes `DiffuseMap01` in by
     /// the vertex colour's red (`psp2::vertex_blend`), Vita only.
     pub vertex_blend_materials: usize,
@@ -474,6 +480,14 @@ impl Report {
                 self.tarmac_materials, self.tarmac_unread
             )
         };
+        let decal_lerp = if self.decal_lerp_materials + self.decal_lerp_unread == 0 {
+            String::new()
+        } else {
+            format!(
+                "; {} track-surface decal material(s) lerp their atlas over the road ({} left to the generic reading)",
+                self.decal_lerp_materials, self.decal_lerp_unread
+            )
+        };
         let vertex_blend = if self.vertex_blend_materials + self.vertex_blend_unread == 0 {
             String::new()
         } else {
@@ -574,7 +588,7 @@ impl Report {
         let hull_colour = self.hull_colour.describe();
         format!(
             "{} triangle(s) over {} submesh(es), {texture}, {} authored \
-             normal(s) (rest off face normals); {} unaccounted GPU pointer(s){poisoned}{placeholders}{zone_colours}{track_shapes}{scrolls}{twins}{holograms}{electricity}{bolts}{tangents}{flipped}{quake}{lightmaps}{see_through}{nodes}{gnf}{lighting_only}{alpha_product}{flat_constants}{emissive_add}{pad_bars}{tarmac}{crowd}{snow}{rock}{vertex_blend}{alpha_emissive}{lightning}{refraction}{uv_keys}{panel}{panes}{hull_colour}",
+             normal(s) (rest off face normals); {} unaccounted GPU pointer(s){poisoned}{placeholders}{zone_colours}{track_shapes}{scrolls}{twins}{holograms}{electricity}{bolts}{tangents}{flipped}{quake}{lightmaps}{see_through}{nodes}{gnf}{lighting_only}{alpha_product}{flat_constants}{emissive_add}{pad_bars}{tarmac}{decal_lerp}{crowd}{snow}{rock}{vertex_blend}{alpha_emissive}{lightning}{refraction}{uv_keys}{panel}{panes}{hull_colour}",
             self.triangles, self.submeshes, self.authored_normals, self.unpaired
         )
     }

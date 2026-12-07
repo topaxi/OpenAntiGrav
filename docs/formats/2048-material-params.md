@@ -907,3 +907,57 @@ error; the missing light was the vertex light of #22.
 **Omega: checked, applies, not wired.** The sun, `scale * lm` and fog results above are 2048 live probes; no Omega road frame is trusted (shadPS4 race shots are not used), so the excess is **not checkable** on Omega until its GCN program for this file is read. Omega ships the same file (`data00.psarc`,
 `Data/environments2048/shared/objectlibrary/materials/fc16_phong_Alpha_normal_SpecPow.rcsmaterial`) naming the same engine
 uniforms; ours gives it no program-40 slot on PS4 (`vita_phong_spec_pow_slots` returns none), and its GCN programs are not read.
+
+## The track surface's decal pair, `uv1_uv2` (2026-12-07, `ec-markings`)
+
+**Claim.** Empire Climb's road markings render across the road in the original (thin white bars at right angles to the lane), and as wide blocks
+along it in ours. **True**, and the cause is not a rotation: ours read the wrong half of one vertex attribute.
+
+**Where it lives.** `OAG_SKIP_MATERIAL=road_a_decals` removes the road under the bars on `2048-vita/empire-climb`; `OAG_ONLY_MATERIAL=decal_lerp.rcs` draws
+the strips across the right lane (14.8 units along x, 4.2 along z) that sit exactly where the original's bars are. The family is four shared material files
+(`fc17_Blend_TrackSurface_Decal_Lerp`, `..._Lerp_Alpha`, `fc18_Blend_TrackSurface_Decal_Lerp`, `fc20_Blend_TrackSurface_Decal`; `objectlibrary/materials`,
+identical in `data.psarc` and both `patch-v104` packages, none in the DLC packages), used by six circuits' `track.rcsmodel`: Arena, Bridge,
+Cathedral, Mall, Square and Tower (Empire Climb: 33 submeshes, 208 triangles).
+
+**The law (confidence 90).** `scripts/vita-gxp.py dump` on the four files' programs: every vertex program takes `position` and one four-component
+attribute `uv1_uv2`; every fragment program has `DiffuseAlphaMap` (sampler 0, interpolant 0) and `DecalMap` (sampler 1, interpolant 1). The unlit vertex
+program (`scripts/vita-usse.py disasm ... 0`) is `mov o4.xy, pa4.xy` and `mov o6.xy, pa6.xy`, so interpolant 0 is `uv1_uv2.xy` and interpolant 1
+`uv1_uv2.zw`; the fragment program is, in all four files,
+
+```text
+c = lerp(A^2, B^2, B.a)         A = DiffuseAlphaMap(uv1_uv2.xy), B = DecalMap(uv1_uv2.zw);  then the fog mix on interpolant 2
+```
+
+(`fc17_..._Alpha` writes `B.a` as the output alpha, the others multiply by `c15.y`, unread). The sampler hashes are `~crc32` of the names (`DiffuseAlphaMap`
+`0x7bdc2a45`, `DecalMap` `0xe1e7d138`); the material's `DecalMap` is `road_a_decals_d_a` (the 1024 by 1024 atlas: arrows, KEEP CLEAR, a stop line and a
+zebra crossing), its `DiffuseAlphaMap` `road_a_simple_ds` or `road_a_ds`.
+
+**The cause.** The declaration lists `uv1_uv2` (`0xed1f9a58`, `~crc32("uv1_uv2")`, four halves at byte 24) and two entries named `uv1` and `uv2`, both at byte 28
+(the second half's offset; the same shape as `2048_shipshield_old`'s `Uv1_Uv2`, "nothing explains them"). The generic diffuse pick takes `uv1`, so ours sampled the
+**road picture** with the **atlas's** pair: the non-alpha members carry two different pairs (`.xy` the road's tiling, e.g. u -3.7 to -0.2, `.zw` the atlas
+cell, e.g. u 0.18 to 0.24), so a few texels of `road_a_ds`'s white markings were stretched over a whole strip: the wide slanted blocks, which read as the markings
+rotated a quarter turn. Ours also never laid the atlas over the road picture (the lerp by `B.a` was unread), so the stop lines and zebra bars did not
+appear. The alpha member carries the same pair twice (`xy == zw`), so the pair choice alone does not change it.
+
+**Wired.** `mesh::rcs::psp2::decal_lerp` admits a material by its `DecalMap` sampler, reads the packed pair as `oag_rcs::rcsmodel::psp2::SubMesh::packed_texcoords`
+(`vertex_decl::LOWERCASE_UV1_UV2_HASH` joins `UV1_UV2_HASH` in `packed_uv_pair`), puts `.xy` on the diffuse coordinate and `.zw` on `texcoord2`, and rides the
+tarmac roads' mode 14 with its dirt weight 0 (`c = lerp(c, atlas.rgb, atlas.a)`, the same combine; the taps are linear on both sides). Pinned by
+`psp2_decal_lerp_ground_truth::empire_climbs_decals_read_both_halves_of_the_packed_pair` (every decal vertex carries the file's `(xy, zw)`, some with two
+different pairs, the fifth binding is the atlas): dropping the plan call or the packed pick turns it red.
+
+**Measured** (`scripts/compare-rerender-ours.py`'s `rerender` on copies of `2048-vita`, 960x544, mean grey of the pair; before is main `b647f97d8`):
+
+| Pair | Before | After |
+| --- | ---: | ---: |
+| `empire-climb` | 16.36 | **15.77** |
+| `mall` (ships decals, none in the grid frame) | 20.34 | 20.34 |
+| `moa-therma` (none in the model) | 25.39 | 25.39 |
+
+The other thirteen `2048-vita` pairs re-render at the same score to two decimals. The right-lane box `(600,190)-(960,340)` shows the original's two long thin bars and
+the wide pale bar at the lane's edge in the same places and orientation after, where before it drew one wide slanted block; the remaining colour gap there is the
+light (`ec-road-terms`).
+
+**Omega: checked, applies, not wired.** Omega re-ships all four files (`data00.psarc`, `data05.psarc` of the patch) and draws them on `cathedral` (17 submeshes,
+`fc18`) and `bridge` (6, `fc17_..._Lerp`) `track.final.rcsmodel`, with the same `uv1_uv2` attribute read on every one of the 23 submeshes. Its GCN
+vertex and pixel programs for the four files were not read, so `decal_lerp::plan` returns on a PS4 model and Omega keeps the generic reading.
+

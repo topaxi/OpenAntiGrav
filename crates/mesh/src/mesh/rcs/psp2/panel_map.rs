@@ -225,6 +225,7 @@ pub(super) fn plan(
             fifth: Some(panel),
             sixth: reflection_mask,
             emissive: glow,
+            packed_pair: false,
         });
         crate::mesh::rcs::census::claim(
             index,
