@@ -165,19 +165,14 @@ override program_codes: u32 = 4294967295u;
 override rate_codes: u32 = 4294967295u;
 
 // The bits `lo` to `hi` of a code mask.
+// Codes from 31 up share bit 31 (`specialise::code_bit`), so `lo` and `hi` clamp to it.
 fn code_bits(lo: u32, hi: u32) -> u32 {
-    return (0xffffffffu >> (31u - hi)) & (0xffffffffu << lo);
+    return (0xffffffffu >> (31u - min(hi, 31u))) & (0xffffffffu << min(lo, 31u));
 }
 
 // Whether a row's program `v` is a code from `lo` to `hi`: `v > lo - 0.5 && v < hi + 0.5`.
 fn program_in(v: f32, lo: u32, hi: u32) -> bool {
     return (program_codes & code_bits(lo, hi)) != 0u && v > f32(lo) - 0.5 && v < f32(hi) + 0.5;
-}
-
-// Whether a row's program `v` is the code `k` of 31 or above: those share bit 31 of `program_codes`
-// (`specialise::code_bit`), so the value itself says which.
-fn program_high(v: f32, k: u32) -> bool {
-    return (program_codes & 0x80000000u) != 0u && v > f32(k) - 0.5 && v < f32(k) + 0.5;
 }
 
 // Whether a row's rate `v` is a code from `lo` to `hi`: `v > lo - 0.5 && v < hi + 0.5`.
