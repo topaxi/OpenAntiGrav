@@ -509,7 +509,7 @@ impl Driver {
     /// is held until the craft is past the takeoff.
     ///
     /// And a fourth, given the hull's `gravity`: **no crest in that stretch the peak
-    /// leaves the road over and comes down outside the corridor**
+    /// leaves the road over and comes down further off the line than the corridor is wide**
     /// ([`Line::flight_strays`]). The corner model reads a crest as a bend to turn
     /// through, not one to fly off; a boosted craft over a long convex climb flies
     /// straight on while the road turns under it (`docs/gameplay/ai.md`, "The Turbo

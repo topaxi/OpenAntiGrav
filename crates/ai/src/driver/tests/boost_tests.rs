@@ -122,7 +122,8 @@ fn crest_line(bend: f32) -> Line {
 }
 
 /// A boost that leaves the road over a crest is refused where the road turns under the
-/// flight: the craft flies straight and comes down outside the corridor. The corner model
+/// flight: the craft flies straight and comes down further off the line than the corridor
+/// is wide. The corner model
 /// alone affords it (both the crest and the bend are gentle), which is how a Turbo fired out
 /// of the website circuit's loop put a craft over the wall beyond the lead-out.
 #[test]
