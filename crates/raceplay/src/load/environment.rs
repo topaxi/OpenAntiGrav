@@ -677,7 +677,7 @@ pub use bloom::hd_bloom_params;
 pub(super) use bloom::{envsettings_bloom, scene_store};
 use exposure::envsettings_exposure;
 pub use light::authored_light;
-pub(super) use light::{envsettings_light, envsettings_tonemap};
+pub(super) use light::{envsettings_light, envsettings_ship_shadow_axis, envsettings_tonemap};
 pub(super) use probes::read_probes;
 pub(super) use sh_probes::read_sh_probes;
 
@@ -731,6 +731,8 @@ pub(super) struct Staging {
     /// The Zone stage grade this title lays over the two above, in a Zone
     /// race on a title that ships a table. See [`zone_grade`].
     pub(super) zone_grade: Option<crate::zone_grade::ZoneGrade>,
+    /// 2048's ship-shadow axis, where the circuit authors one ([`envsettings_ship_shadow_axis`]).
+    pub(super) ship_shadow_axis: Option<[f32; 3]>,
 }
 
 /// Which title's `.rcsmodel` container [`staging`] is reading a light rig
@@ -869,6 +871,9 @@ pub(super) fn staging(
         omega_tonemap,
         wo_composite,
         zone_grade: zone_grade(archives, title.race, mode, zone_stage, track, report),
+        ship_shadow_axis: ps3_geometry
+            .then(|| envsettings_ship_shadow_axis(archives, track))
+            .flatten(),
     }
 }
 

@@ -301,3 +301,20 @@ fn omega_composite(
         ..oag_post::omega_tonemap::Composite::at_rest(inner, outer)
     }
 }
+
+/// 2048's `Lighting.Ship shadow direction`, normalised: the axis its ship-shadow map is cast
+/// along, which on six of the ten base circuits is not the sun
+/// (`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`).
+///
+/// `None` for a file that does not author it or does not parse; the caller keeps the circuit's
+/// sun then. Only 2048's files author the key: HD's and Omega's circuits (the latter's
+/// re-shipped 2048 files included) carry none.
+pub(in crate::load) fn envsettings_ship_shadow_axis(
+    archives: &mut oag_assets::Archives,
+    track: &str,
+) -> Option<[f32; 3]> {
+    let name = envsettings_name(track)?;
+    let (_, blob) = read_circuit_envsettings(archives, &name)?;
+    let env = EnvSettings::parse(&String::from_utf8(blob).ok()?).ok()?;
+    env.direction(oag_tables::envsettings::PSP2_SHIP_SHADOW_DIRECTION)
+}
