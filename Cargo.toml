@@ -289,6 +289,10 @@ float_arithmetic = "allow"
 suboptimal_flops = "allow"     # would suggest mul_add, which is contraction
 imprecise_flops = "allow"      # would suggest ln_1p, exp_m1 and hypot, which are libm
 
+# A call that passes four bare `true`/`false` reads as nothing at the call site and swaps
+# silently; a parameter struct or an enum names each one.
+fn_params_excessive_bools = "deny"
+
 # `atrac9dec` 0.9.1 as published refuses every multi-channel ATRAC9 stream
 # (its LFE block reader is a placeholder) and departs from LibAtrac9 elsewhere;
 # see `vendor/README.md` and `docs/formats/atrac9.md`. Drop this patch once a

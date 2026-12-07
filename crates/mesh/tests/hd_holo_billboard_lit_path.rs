@@ -481,26 +481,16 @@ pub(crate) fn draw_into(
     store: SceneStore,
 ) -> [f32; 4] {
     let texel_bytes = format.block_copy_size(None).expect("a colour format");
-    let built = mesh_render::build_with(
+    let built = mesh_render::build(
         device,
         queue,
         model,
-        format,
-        store,
-        Anisotropy::Off,
-        1,
-        mesh_render::Depth::Scene,
-        mesh_render::TRANSPARENT_BLEND,
-        mesh_render::GlowMask::Protected,
-        mesh_render::Velocity::None,
-        &mesh_render::zone::StageArt::NONE,
-        mesh_render::ShadowMaps::NONE,
-        mesh_render::ShadowReceiver::Never,
-        mesh_render::Texcoords::Interleaved,
-        false,
-        false,
-        false,
-        false,
+        mesh_render::BuildOptions {
+            store,
+            anisotropy: Anisotropy::Off,
+            receives_shadow: mesh_render::ShadowReceiver::Never,
+            ..mesh_render::BuildOptions::new(format)
+        },
     )
     .expect("building the mesh pipeline");
     queue.write_buffer(&built.fog_buffer, 0, bytemuck::bytes_of(&scene));

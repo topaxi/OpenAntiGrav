@@ -43,16 +43,31 @@ pub(super) enum Attach {
     Hold,
 }
 
+/// What [`attach_rule`] reads.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct AttachContact {
+    /// An attached spark is running.
+    pub attached: bool,
+    pub shielded: bool,
+    /// The wall record is an impact.
+    pub wall_impact: bool,
+    /// The wall record has a resolved contact or a floor contact.
+    pub wall_touching: bool,
+    /// A craft-to-craft record exists.
+    pub pair: bool,
+}
+
 /// The rule: a wall record (`wall_impact`, with a resolved contact) or, failing that, a pair
 /// record starts an attached spark that is not running and is not under a Shield; the first tick
 /// with neither stops a running one. A Shield does not stop a running spark here, only its start.
-pub(super) fn attach_rule(
-    attached: bool,
-    shielded: bool,
-    wall_impact: bool,
-    wall_touching: bool,
-    pair: bool,
-) -> Attach {
+pub(super) fn attach_rule(contact: AttachContact) -> Attach {
+    let AttachContact {
+        attached,
+        shielded,
+        wall_impact,
+        wall_touching,
+        pair,
+    } = contact;
     if !attached && !shielded && wall_impact && wall_touching {
         Attach::StartWall
     } else if !attached && !shielded && pair {
@@ -208,13 +223,14 @@ impl ContactFx {
         // being hurt. See `docs/.../shield-pickup.md`.
         let shielded = ship.physics.shield_pickup_timer > 0.0;
         let rule = attached_effect.then(|| {
-            attach_rule(
-                self.attached,
+            attach_rule(AttachContact {
+                attached: self.attached,
                 shielded,
-                evaluated.wall.impact,
-                evaluated.wall.resolved.is_some() || evaluated.wall.floor_contacts > 0,
-                pair.is_some(),
-            )
+                wall_impact: evaluated.wall.impact,
+                wall_touching: evaluated.wall.resolved.is_some()
+                    || evaluated.wall.floor_contacts > 0,
+                pair: pair.is_some(),
+            })
         });
         // A craft-to-craft contact restarts the attached spark exactly as a wall record does
         // (`docs/ghidra/functions/ps3-hdfury-eu/ship-collision-fx.md`, "who owns the looping

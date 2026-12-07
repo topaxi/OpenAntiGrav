@@ -417,25 +417,24 @@ impl Cards {
                 device,
                 queue,
                 card.model,
-                FORMAT,
-                match card.card_store {
-                    oag_title::adverts::CardStore::Rgba8 => oag_gpu::formats::SceneStore::Computed,
-                    oag_title::adverts::CardStore::R5G6B5Linear => {
-                        oag_gpu::formats::SceneStore::Packed565
-                    }
-                    oag_title::adverts::CardStore::R5G6B5Gamma => {
-                        oag_gpu::formats::SceneStore::Packed565Gamma
-                    }
+                mesh_render::BuildOptions {
+                    store: match card.card_store {
+                        oag_title::adverts::CardStore::Rgba8 => {
+                            oag_gpu::formats::SceneStore::Computed
+                        }
+                        oag_title::adverts::CardStore::R5G6B5Linear => {
+                            oag_gpu::formats::SceneStore::Packed565
+                        }
+                        oag_title::adverts::CardStore::R5G6B5Gamma => {
+                            oag_gpu::formats::SceneStore::Packed565Gamma
+                        }
+                    },
+                    anisotropy,
+                    receives_shadow: mesh_render::ShadowReceiver::Never,
+                    velocity: mesh_render::Velocity::Write,
+                    bindless: true,
+                    ..mesh_render::BuildOptions::new(FORMAT)
                 },
-                anisotropy,
-                1,
-                mesh_render::Depth::Scene,
-                mesh_render::TRANSPARENT_BLEND,
-                mesh_render::GlowMask::Protected,
-                &mesh_render::zone::StageArt::NONE,
-                mesh_render::ShadowMaps::NONE,
-                mesh_render::ShadowReceiver::Never,
-                mesh_render::Velocity::Write,
             )?;
             let size = if card.timeline.is_some() {
                 full

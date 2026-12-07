@@ -13,8 +13,8 @@ use oag_core::math::Mat4;
 
 use crate::mesh::Model;
 use crate::mesh_render::{
-    Anisotropy, Built, DEPTH_FORMAT, Depth, GlowMask, NodeAnims, ShadowMaps, TRANSPARENT_BLEND,
-    TexAnims, UNIFORMS_SIZE, Velocity, build, write_uniforms, write_uniforms_raw,
+    Anisotropy, BuildOptions, Built, DEPTH_FORMAT, NodeAnims, TexAnims, UNIFORMS_SIZE, build,
+    write_uniforms, write_uniforms_raw,
 };
 use crate::orbit::Orbit;
 
@@ -100,7 +100,6 @@ pub fn capture_from(
 /// [`capture_from`], stopped short of the PNG encode: raw `[r, g, b, a]`
 /// rows, row-major, top to bottom - what a test asserts on without a decoder
 /// this crate does not otherwise need.
-#[allow(clippy::too_many_arguments)]
 pub fn capture_pixels_from(
     model: &Model,
     width: u32,
@@ -250,21 +249,14 @@ fn capture_pixels(
         &device,
         &queue,
         model,
-        format,
-        anisotropy,
-        1,
-        Depth::Scene,
-        TRANSPARENT_BLEND,
-        // The offscreen helper has no bloom behind it, so the mask is moot,
-        // and it draws alone into one target, so there is no velocity buffer.
-        GlowMask::Protected,
-        Velocity::None,
-        // No Zone stage: the offscreen helper draws one model, not a race.
-        &crate::mesh_render::zone::StageArt::NONE,
-        // And no shadow map, and nothing receiving one: this helper draws a
-        // single model against nothing, which is what makes it a comparison.
-        ShadowMaps::NONE,
-        crate::mesh_render::ShadowReceiver::Never,
+        BuildOptions {
+            anisotropy,
+            // No Zone stage: the offscreen helper draws one model, not a race.
+            zone: &crate::mesh_render::zone::StageArt::NONE,
+            receives_shadow: crate::mesh_render::ShadowReceiver::Never,
+            // The offscreen helper has no bloom behind it, so the glow mask is moot.
+            ..BuildOptions::new(format)
+        },
     )?;
 
     let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {

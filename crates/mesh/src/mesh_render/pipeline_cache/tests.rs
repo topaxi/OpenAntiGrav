@@ -138,16 +138,12 @@ pub(in crate::mesh_render) fn build_once(
         device,
         queue,
         model,
-        FORMAT,
-        Anisotropy::Off,
-        1,
-        mesh_render::Depth::Scene,
-        mesh_render::TRANSPARENT_BLEND,
-        mesh_render::GlowMask::Protected,
-        mesh_render::Velocity::Write,
-        &mesh_render::zone::StageArt::NONE,
-        mesh_render::ShadowMaps::NONE,
-        mesh_render::ShadowReceiver::Never,
+        mesh_render::BuildOptions {
+            anisotropy: Anisotropy::Off,
+            velocity: mesh_render::Velocity::Write,
+            receives_shadow: mesh_render::ShadowReceiver::Never,
+            ..mesh_render::BuildOptions::new(FORMAT)
+        },
     )
     .expect("building the mesh pipeline")
 }
@@ -488,16 +484,12 @@ fn a_build_ends_between_pipeline_sets_once_the_process_is_exiting() {
         &device,
         &queue,
         &model,
-        FORMAT,
-        Anisotropy::Off,
-        1,
-        mesh_render::Depth::Scene,
-        mesh_render::TRANSPARENT_BLEND,
-        mesh_render::GlowMask::Protected,
-        mesh_render::Velocity::Write,
-        &mesh_render::zone::StageArt::NONE,
-        mesh_render::ShadowMaps::NONE,
-        mesh_render::ShadowReceiver::Never,
+        mesh_render::BuildOptions {
+            anisotropy: Anisotropy::Off,
+            velocity: mesh_render::Velocity::Write,
+            receives_shadow: mesh_render::ShadowReceiver::Never,
+            ..mesh_render::BuildOptions::new(FORMAT)
+        },
     )
     .expect_err("a build in a process that is exiting ends early");
     assert!(error.to_string().contains("exiting"), "{error:#}");
@@ -522,16 +514,12 @@ fn queued_compiles_are_skipped_once_the_process_is_exiting() {
         &device,
         &queue,
         &model,
-        FORMAT,
-        Anisotropy::Off,
-        1,
-        mesh_render::Depth::Scene,
-        mesh_render::TRANSPARENT_BLEND,
-        mesh_render::GlowMask::Protected,
-        mesh_render::Velocity::Write,
-        &mesh_render::zone::StageArt::NONE,
-        mesh_render::ShadowMaps::NONE,
-        mesh_render::ShadowReceiver::Never,
+        mesh_render::BuildOptions {
+            anisotropy: Anisotropy::Off,
+            velocity: mesh_render::Velocity::Write,
+            receives_shadow: mesh_render::ShadowReceiver::Never,
+            ..mesh_render::BuildOptions::new(FORMAT)
+        },
     );
     let (on_workers, _) = scope.finish_compiles();
     let held = scope.described_pipelines();

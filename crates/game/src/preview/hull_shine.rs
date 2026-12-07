@@ -13,7 +13,7 @@ use anyhow::Result;
 use oag_core::math::Mat4;
 use oag_mesh::mesh::{GpuVertex, Model, shine_pass};
 use oag_mesh::mesh_render::{
-    Anisotropy, Built, Depth, GlowMask, NodeAnims, ShadowReceiver, Velocity, build,
+    Anisotropy, BuildOptions, Built, Depth, NodeAnims, ShadowReceiver, build,
 };
 
 use oag_core::math::{Mat3, Vec3};
@@ -53,16 +53,15 @@ impl HullShine {
             device,
             queue,
             &model,
-            format,
-            anisotropy,
-            1,
-            Depth::Overlay,
-            oag_render::shine::BLEND,
-            GlowMask::Protected,
-            Velocity::None,
-            &oag_mesh::mesh_render::zone::StageArt::NONE,
-            oag_mesh::mesh_render::ShadowMaps::NONE,
-            ShadowReceiver::Never,
+            BuildOptions {
+                anisotropy,
+                depth: Depth::Overlay,
+                blend: oag_render::shine::BLEND,
+                zone: &oag_mesh::mesh_render::zone::StageArt::NONE,
+                shadow_maps: oag_mesh::mesh_render::ShadowMaps::NONE,
+                receives_shadow: ShadowReceiver::Never,
+                ..BuildOptions::new(format)
+            },
         )?;
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("preview shine uniforms"),

@@ -101,25 +101,16 @@ pub(super) fn drawable_of(
     model: Model,
     bindless: bool,
 ) -> Drawable {
-    Drawable::new_with(
+    Drawable::new(
         device,
         queue,
         model,
-        FORMAT,
-        oag_gpu::formats::SceneStore::Computed,
-        Anisotropy::Off,
-        1,
-        mesh_render::Depth::Scene,
-        mesh_render::TRANSPARENT_BLEND,
-        mesh_render::GlowMask::Protected,
-        &mesh_render::zone::StageArt::NONE,
-        mesh_render::ShadowMaps::NONE,
-        mesh_render::ShadowReceiver::Never,
-        mesh_render::Texcoords::Interleaved,
-        false,
-        false,
-        mesh_render::Velocity::None,
-        bindless,
+        mesh_render::BuildOptions {
+            anisotropy: Anisotropy::Off,
+            receives_shadow: mesh_render::ShadowReceiver::Never,
+            bindless,
+            ..mesh_render::BuildOptions::new(FORMAT)
+        },
     )
     .expect("the strips build")
 }

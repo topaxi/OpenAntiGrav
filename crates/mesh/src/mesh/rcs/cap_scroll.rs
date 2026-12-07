@@ -96,7 +96,6 @@ fn law(blob: &[u8], variant: rcsmaterial::Variant) -> Option<f32> {
 /// Binds the glow on every admitted slot's third binding and points the slot at its entry.
 /// `thirds` is what earlier families bound there: a slot holding one is left alone and counted
 /// unread.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn cap_scroll(
     model: &rcsmodel::Model,
     variants: &[Option<rcsmaterial::Variant>],
