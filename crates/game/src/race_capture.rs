@@ -372,6 +372,8 @@ pub struct CaptureOptions {
     pub weather: oag_display::display::Weather,
     /// Whether the drawn hulls shake, `Race::set_hull_shake`; `--no-hull-shake` turns it off.
     pub hull_shake: bool,
+    /// `--hud-text-rows-down`: a comparison switch, `0` in play ([`crate::hud_overlay::Overlay::set_text_rows_down`]).
+    pub hud_text_rows_down: u8,
     /// Where the band levels the frame is drawn with come from: the live spectrum, a
     /// fixed ramp (`--zone-spectrum-test`) or levels read off the original
     /// (`--zone-bands`); see [`spectrum::ZoneFeed`].
@@ -1357,6 +1359,7 @@ pub fn capture(
             None => match crate::hud_overlay::Overlay::new(&device, &queue, format, &hud, scale)
                 .map(|built| {
                     built.map(|mut o| {
+                        o.set_text_rows_down(options.hud_text_rows_down);
                         o.set_dynamic_hud(
                             options.dynamic_hud,
                             race.camera_view() == oag_display::display::CameraView::Internal,
