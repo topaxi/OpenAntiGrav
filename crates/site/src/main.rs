@@ -73,7 +73,8 @@ mod native {
         let args = args()?;
         std::fs::create_dir_all(&args.out)?;
         let mut site = Site::new(7);
-        let track = wire::track(&site.track);
+        let track = wire::track(&site.track, 1);
+        let fine = wire::track(&site.track, oag_site::FINE_DIVISIONS);
         let instance = wgpu::Instance::default();
         let adapter =
             pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
@@ -82,7 +83,7 @@ mod native {
             pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
                 .context("requesting the device")?;
         let format = wgpu::TextureFormat::Rgba8Unorm;
-        let mut pass = Wire::new(&device, format, &track);
+        let mut pass = Wire::new(&device, format, &track, &fine);
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("site frame"),
             size: wgpu::Extent3d {

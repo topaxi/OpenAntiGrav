@@ -67,6 +67,21 @@ fn smooth(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// The share of a ramp that curves over its crest; the rest curves into the loop.
+const CREST: f32 = 0.8;
+
+/// A ramp's drop, 0 to 1 over `t` in 0..1, level at both ends: a long gentle crest, so a
+/// craft at speed stays on the ground over it, then a short steep bottom, where the
+/// curve presses a craft into the floor instead of lifting it off.
+fn ramp(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    if t <= CREST {
+        t * t / CREST
+    } else {
+        1.0 - (1.0 - t) * (1.0 - t) / (1.0 - CREST)
+    }
+}
+
 /// One centre-line sample: where, and whether it lies on the loop.
 struct Sample {
     pos: V3,
@@ -146,7 +161,7 @@ fn centre_line() -> Vec<Sample> {
         let base = at(s0 - WINDOW + lead * f);
         let off = -LOOP_SIDE * smooth(f);
         let mut pos = add_scaled(base, side, off);
-        pos[1] -= LOOP_RADIUS * smooth(f);
+        pos[1] -= LOOP_RADIUS * ramp(f);
         samples.push(Sample {
             pos,
             on_loop: false,
@@ -168,7 +183,7 @@ fn centre_line() -> Vec<Sample> {
         let base = at(s0 + half_run + lead * f);
         let off = LOOP_SIDE * (1.0 - smooth(f));
         let mut pos = add_scaled(base, side, off);
-        pos[1] -= LOOP_RADIUS * (1.0 - smooth(f));
+        pos[1] -= LOOP_RADIUS * ramp(1.0 - f);
         samples.push(Sample {
             pos,
             on_loop: false,

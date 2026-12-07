@@ -87,7 +87,12 @@ pub async fn start(
     surface.configure(&device, &config);
 
     let site = Site::new(7);
-    let wire = Wire::new(&device, config.format, &wire::track(&site.track));
+    let wire = Wire::new(
+        &device,
+        config.format,
+        &wire::track(&site.track, 1),
+        &wire::track(&site.track, crate::FINE_DIVISIONS),
+    );
     let escape = Rc::new(RefCell::new(false));
     {
         let escape = escape.clone();
