@@ -125,7 +125,7 @@ pub async fn start(
         shown: Mode::Attract,
     }));
 
-    let frame: Rc<RefCell<Option<Closure<dyn FnMut()>>>> = Rc::new(RefCell::new(None));
+    let frame: FrameLoop = Rc::new(RefCell::new(None));
     let again = frame.clone();
     *frame.borrow_mut() = Some(Closure::new(move || {
         app.borrow_mut().frame();
@@ -134,6 +134,9 @@ pub async fn start(
     request_frame(frame.borrow().as_ref().expect("just set"));
     Ok(())
 }
+
+/// The animation-frame callback, which re-arms itself.
+type FrameLoop = Rc<RefCell<Option<Closure<dyn FnMut()>>>>;
 
 fn now() -> f64 {
     web_sys::window()
