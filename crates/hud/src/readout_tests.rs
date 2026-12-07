@@ -354,12 +354,10 @@ fn the_shield_readout_drops_the_percent_on_a_title_that_measures_none() {
             label,
             &readout,
             &strings,
-            false,
-            true,
-            None,
-            false,
-            false,
-            crate::Precision::Tenths
+            TextRules {
+                speed_unit: true,
+                ..TextRules::default()
+            },
         ),
         Some("98".to_string())
     );
@@ -368,12 +366,11 @@ fn the_shield_readout_drops_the_percent_on_a_title_that_measures_none() {
             label,
             &readout,
             &strings,
-            false,
-            true,
-            None,
-            true,
-            false,
-            crate::Precision::Tenths
+            TextRules {
+                speed_unit: true,
+                shield_percent: true,
+                ..TextRules::default()
+            },
         ),
         Some("98%".to_string())
     );
@@ -403,12 +400,10 @@ fn pickup_damage_and_absorb_draw_nothing_with_nothing_held() {
                 label,
                 &Readout::blank(),
                 &strings,
-                false,
-                true,
-                None,
-                false,
-                false,
-                crate::Precision::Tenths
+                TextRules {
+                    speed_unit: true,
+                    ..TextRules::default()
+                },
             ),
             None,
             "{name} should draw nothing with nothing held"
@@ -485,12 +480,11 @@ fn position_txt2_never_draws_a_second_pos_caption() {
             label,
             &readout,
             &strings,
-            true,
-            true,
-            None,
-            false,
-            false,
-            crate::Precision::Tenths
+            TextRules {
+                place_shown: true,
+                speed_unit: true,
+                ..TextRules::default()
+            },
         ),
         None
     );
@@ -582,12 +576,10 @@ fn the_lap_hexagon_draws_the_lap_number_from_the_authored_literal() {
             &layout.labels[0],
             &readout,
             &strings,
-            false,
-            true,
-            None,
-            false,
-            false,
-            crate::Precision::Tenths,
+            TextRules {
+                speed_unit: true,
+                ..TextRules::default()
+            },
         )
     };
     assert_eq!(text(1), Some("1".to_string()));

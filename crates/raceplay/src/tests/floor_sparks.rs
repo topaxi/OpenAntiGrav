@@ -233,17 +233,29 @@ fn a_craft_in_a_floor_sparks_and_in_a_wall_does_not() {
 /// effect is authored looping: the byte that holds it is set after every kind.
 #[test]
 fn a_floor_only_frame_keeps_the_attached_spark_alive() {
-    use crate::contact_fx::{Attach, attach_rule};
+    use crate::contact_fx::{Attach, AttachContact, attach_rule};
     // The call sites pass `resolved.is_some() || floor_contacts > 0`; a frame with only floor
     // records is `touching` and holds, where it used to release.
     let wall = floor_records(&[Vec3::ZERO]);
     let touching = wall.resolved.is_some() || wall.floor_contacts > 0;
     assert_eq!(
-        attach_rule(true, false, false, touching, false),
+        attach_rule(AttachContact {
+            attached: true,
+            shielded: false,
+            wall_impact: false,
+            wall_touching: touching,
+            pair: false
+        }),
         Attach::Hold
     );
     assert_eq!(
-        attach_rule(true, false, false, false, false),
+        attach_rule(AttachContact {
+            attached: true,
+            shielded: false,
+            wall_impact: false,
+            wall_touching: false,
+            pair: false
+        }),
         Attach::Release
     );
 
