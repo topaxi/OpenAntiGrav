@@ -4,18 +4,15 @@
 //!
 //! Recovered at confidence 88 - see
 //! `docs/ghidra/functions/psp-pulse-usa/input-bindings.md#the-roll-is-drawn-0x87c-eases-into-0x880-which-rolls-the-ship-about-its-nose`.
-//! Two call sites use it: the ship's own transform
-//! (about its forward axis) and the internal camera's up vector (about the
-//! view axis) - both documented at their own call site, not here, since this
-//! module owns only the shared angle.
+//! It turns the drawn hull (about its forward axis) and the internal and backward cameras'
+//! up vectors (about the view axis), each documented at its own call site; this module owns
+//! only the shared angle. It sits beside [`crate::chase_rig`], not in a renderer, so a caller
+//! that draws without `oag-render` rolls a hull the same way.
 //!
-//! `roll_phase` is taken as a plain `f32` everywhere in this module rather
-//! than `oag_physics::ShipState`, the same way [`super::camera::Target`] is
-//! three vectors rather than a `Ship`: `oag-render` does not depend on
-//! `oag-physics` and this crate's own convention is a plain value at the
-//! boundary, not a gameplay type.
+//! `roll_phase` is taken as a plain `f32` rather than `oag_physics::ShipState`, the same way
+//! [`crate::chase_rig::Target`] is three vectors rather than a ship.
 
-use oag_core::math::{Quat, Vec3};
+use oag_core::math::{Quat, Vec3, quat_from_axis_angle};
 
 /// The angle a completed roll (`roll_phase` at `+/-1.0`, fully eased) turns
 /// through, in radians.
@@ -112,14 +109,14 @@ pub fn display_angle(roll_phase: f32, steer_lean: f32) -> f32 {
 /// for the up vector. The hull's own rotation is [`display_rotation`].
 #[must_use]
 pub fn rotation(axis: Vec3, roll_phase: f32) -> Quat {
-    Quat::from_axis_angle(axis, angle(roll_phase))
+    quat_from_axis_angle(axis, angle(roll_phase))
 }
 
 /// The rotation [`display_angle`] describes, about `axis`, the ship's local
 /// nose for the model matrix and everything placed on the drawn hull.
 #[must_use]
 pub fn display_rotation(axis: Vec3, roll_phase: f32, steer_lean: f32) -> Quat {
-    Quat::from_axis_angle(axis, display_angle(roll_phase, steer_lean))
+    quat_from_axis_angle(axis, display_angle(roll_phase, steer_lean))
 }
 
 #[cfg(test)]
