@@ -14,10 +14,10 @@ const LEFT_EDGE: (f32, f32, f32, f32) = (0.0, 0.25, 0.08, 0.70);
 const RIGHT_EDGE: (f32, f32, f32, f32) = (0.92, 0.25, 1.0, 0.70);
 
 /// Two speed blur shots of one frozen scene, in one visit, differ by no more than this along the
-/// sides, on average. Measured with the ring settled: 0.02 on HD, 0.00 on Pulse, and on 2048 0.23
-/// and 0.33, which is also how far its second shot is from its third (a state of 2048's own post
-/// chain that moves between shots, not the ring's history). Without the settle: 3.6 and 6.8 on
-/// HD, 4.6 and 5.3 on Pulse, 3.8 and 7.6 on 2048.
+/// sides, on average. Measured with the ring settled: 0.02 on HD, 0.00 on Pulse, and 0.00 on 2048
+/// once its chain's exposure follows the still scene at once (`docs/ui/photo-mode.md`, "What ours
+/// does"; left to ease it moved the shot by about 2 % of its light, 1.9 on the sides). Without the
+/// ring's settle: 3.6 and 6.8 on HD, 4.6 and 5.3 on Pulse, 3.8 and 7.6 on 2048.
 const TOLERANCE: f32 = 0.5;
 
 /// The menus to a Time Trial on a disc image.
