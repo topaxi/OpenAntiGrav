@@ -355,7 +355,7 @@ impl super::super::Scene {
                 let model = models.iter().find(|(held, _)| held == slot)?.1;
                 // The box the sun-occlusion map uses, which the original
                 // shares between a ship's maps, around the craft alone.
-                let fit = craft_fit(model, &self.light);
+                let fit = craft_fit(model, &self.light, self.ship_shadow_axis);
                 Some(oag_render::shadow::map::CraftCaster {
                     slot: *slot,
                     rank,
@@ -430,13 +430,20 @@ fn craft_shadow_seen(frustum: Option<&Frustum>, centre: Vec3) -> bool {
 }
 
 /// The box a craft's shadow maps are fitted to: [`oag_render::shadow::map::Fit::craft`]
-/// around the craft, along the circuit's own sun - which HD authors in its
-/// `.envsettings` and this renderer already lights through, not a direction of
-/// this module's own.
-fn craft_fit(model: Mat4, light: &oag_mesh::mesh_render::Light) -> oag_render::shadow::map::Fit {
+/// around the craft, along `ship_axis` where the circuit authors a ship-shadow
+/// direction of its own (2048's `Lighting.Ship shadow direction`), else along the
+/// circuit's own sun - which HD authors in its `.envsettings` and this renderer
+/// already lights through, not a direction of this module's own. The sun-occlusion
+/// pass passes `None`: 2048 casts its environment-over-craft map along the sun
+/// (`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`).
+fn craft_fit(
+    model: Mat4,
+    light: &oag_mesh::mesh_render::Light,
+    ship_axis: Option<[f32; 3]>,
+) -> oag_render::shadow::map::Fit {
     oag_render::shadow::map::Fit::craft(
         model.transform_point3(Vec3::ZERO),
-        Vec3::from_array(light.direction),
+        Vec3::from_array(ship_axis.unwrap_or(light.direction)),
     )
 }
 
@@ -514,7 +521,7 @@ impl super::super::Scene {
             // across by that, its authored geometry reaching far past the
             // hull, and a box that size is a map of the neighbourhood rather
             // than of the craft.
-            let fit = craft_fit(model, &self.light);
+            let fit = craft_fit(model, &self.light, None);
             maps.render(encoder, slot, &fit, &track);
             // The craft's own depth map from the same box: its opaque ranges
             // and nothing else, so a wing shadows the fuselage and no other

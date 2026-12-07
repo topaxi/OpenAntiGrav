@@ -389,6 +389,9 @@ pub struct Scene {
     /// frame against the surface under the craft, so there is nothing to
     /// upload until then. See [`crate::shadow::hulls`].
     shadow_hulls: Vec<Option<oag_vex::shadow_occluder::Occluder>>,
+    /// The axis each craft's coverage map is cast along where the circuit authors one apart from
+    /// its sun ([`crate::shadow::Assets::ship_axis`]); `None` casts along [`Self::light`].
+    ship_shadow_axis: Option<[f32; 3]>,
     /// The four vertex lists [`Scene::render`] gathers each frame, kept so
     /// their capacity is.
     ///
@@ -728,6 +731,7 @@ impl Scene {
         let crate::shadow::Assets {
             silhouettes: shadows,
             hulls: shadow_hulls,
+            ship_axis: ship_shadow_axis,
             resolution,
         } = shadows;
         let shadow_resolution = oag_render::shadow::map::Resolution::scaled(resolution.scale());
@@ -1393,6 +1397,7 @@ impl Scene {
             reuse_frame_work: std::cell::Cell::new(false),
             sun_occlusion: std::cell::RefCell::new(sun_occlusion),
             shadow_hulls,
+            ship_shadow_axis,
             scratch: std::cell::RefCell::default(),
             depth,
             msaa_color,
