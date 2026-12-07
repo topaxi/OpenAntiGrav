@@ -770,6 +770,7 @@ impl Race {
                     rolls_spent: [0.0; oag_gameplay::MAX_SHIPS],
                     wall_contact_ticks: [0; oag_gameplay::MAX_SHIPS],
                     wall_inbound_ticks: [0; oag_gameplay::MAX_SHIPS],
+                    last_contact: [None; oag_gameplay::MAX_SHIPS],
                     wall_damage: [0.0; oag_gameplay::MAX_SHIPS],
                     pair_damage: [0.0; oag_gameplay::MAX_SHIPS],
                     pair_contact_ticks: [0; oag_gameplay::MAX_SHIPS],

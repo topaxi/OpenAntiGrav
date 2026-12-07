@@ -498,6 +498,13 @@ impl RaceSim {
         self.wall_contact_ticks.get(slot).copied().unwrap_or(0)
     }
 
+    /// `slot`'s latest wall or craft contact, with the tick it happened on: compare it with
+    /// [`oag_gameplay::World::tick`] for "this tick".
+    #[must_use]
+    pub fn last_contact_of(&self, slot: usize) -> Option<crate::ContactReport> {
+        self.last_contact.get(slot).copied().flatten()
+    }
+
     /// The inbound subset of [`Self::wall_contact_ticks_of`] - ticks the craft
     /// arrived at a wall rather than ticks it was scraping one.
     #[must_use]

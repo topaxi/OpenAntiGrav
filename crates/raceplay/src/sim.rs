@@ -311,6 +311,8 @@ pub struct RaceSim {
     /// The inbound subset of [`Self::wall_contact_ticks`]: ticks on which
     /// `WallResponse::impact` was set - a crash rather than a scrape.
     pub(super) wall_inbound_ticks: [u32; oag_gameplay::MAX_SHIPS],
+    /// Each craft's latest contact, wall or craft: see [`crate::ContactReport`].
+    pub(super) last_contact: [Option<crate::ContactReport>; oag_gameplay::MAX_SHIPS],
     /// What those contacts **charged** each opponent, in shield-pool units.
     ///
     /// **Derived from the quantity physics charges, not differenced off the

@@ -15,6 +15,26 @@ use super::*;
 use oag_gameplay::cue::{ContactCue, ContactSurface, Cue, CueEvent};
 use oag_title::contact_cue::{ContactCues, ImpulseLaw};
 
+/// A craft's latest contact with a wall or another craft: where, which way the surface
+/// pushed it, how hard, and on which tick.
+///
+/// A per-tick output of the simulation for a caller that draws without the view (contact
+/// sparks), kept beside the wall counters and like them outside `state_hash`. A wall contact
+/// is the response's deepest one (`oag_physics::wall::WallResponse::resolved`); a pair
+/// contact carries the pair's midpoint and its normal turned to push this craft away.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ContactReport {
+    /// [`oag_gameplay::World::tick`] when it happened.
+    pub tick: u64,
+    pub point: Vec3,
+    /// Unit normal pointing back towards the craft.
+    pub normal: Vec3,
+    /// The impulse the contact applied (`WallResponse::impulse_sum`, or the pair's).
+    pub impulse: f32,
+    /// Whether the other side was a craft.
+    pub craft: bool,
+}
+
 /// One craft's contact bookkeeping under [`ContactCues::Impulse`].
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub(crate) struct ContactImpulse {
@@ -173,6 +193,9 @@ impl RaceSim {
         wall: &oag_physics::wall::WallResponse,
         shielded: bool,
     ) {
+        if let Some(contact) = wall.resolved {
+            self.report_contact(slot, contact.point, contact.normal, wall.impulse_sum, false);
+        }
         if matches!(self.contact_cues, ContactCues::Rearmed) {
             self.raise_contact_cue(slot, wall.impact, shielded);
         } else if wall.impulse_largest > 0.0 {
@@ -183,6 +206,38 @@ impl RaceSim {
                 false,
                 forward.dot(wall.impulse_largest_normal),
             );
+        }
+    }
+
+    /// Notes a craft-to-craft contact as both craft's [`ContactReport`], each pushed away from
+    /// the other (`oag_physics::pair::PairContact::normal` points from B toward A).
+    pub(crate) fn report_pair_contact(
+        &mut self,
+        [a, b]: [usize; 2],
+        contact: &oag_physics::pair::PairContact,
+    ) {
+        let (point, impulse) = (contact.point, contact.impulse);
+        self.report_contact(a, point, contact.normal, impulse, true);
+        self.report_contact(b, point, -contact.normal, impulse, true);
+    }
+
+    /// Notes `slot`'s contact this tick as its [`ContactReport`].
+    pub(crate) fn report_contact(
+        &mut self,
+        slot: usize,
+        point: Vec3,
+        normal: Vec3,
+        impulse: f32,
+        craft: bool,
+    ) {
+        if let Some(report) = self.last_contact.get_mut(slot) {
+            *report = Some(ContactReport {
+                tick: self.world.tick,
+                point,
+                normal,
+                impulse,
+                craft,
+            });
         }
     }
 
