@@ -170,6 +170,7 @@ mod thrust_chase;
 mod timeline;
 mod title_effects;
 mod tournament_grid;
+mod track_race;
 mod track_stages;
 mod trail_hits;
 mod trail_length;

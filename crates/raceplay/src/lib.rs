@@ -356,6 +356,7 @@ pub mod timeline;
 pub mod tournament;
 #[cfg(feature = "view")]
 pub mod track_panel;
+pub mod track_race;
 pub mod transit;
 #[cfg(feature = "view")]
 mod transit_camera;

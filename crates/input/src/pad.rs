@@ -1109,7 +1109,7 @@ fn pad_caps(pad: &gilrs::Gamepad<'_>) -> crate::prompt::PadCaps {
     let count =
         |flags: &[bool]| u8::try_from(flags.iter().filter(|set| **set).count()).unwrap_or(0);
     crate::prompt::PadCaps {
-        sdl_mapped: pad.mapping_source() == gilrs::MappingSource::SdlMappings,
+        sdl_mapped: mapped(pad.mapping_source(), cfg!(target_arch = "wasm32")),
         face_buttons: count(&[
             has_button(gilrs::Button::South),
             has_button(gilrs::Button::East),
@@ -1135,6 +1135,14 @@ fn pad_caps(pad: &gilrs::Gamepad<'_>) -> crate::prompt::PadCaps {
 /// Whether the OS's joystick is a gamepad at all, for the controls and the
 /// prompts alike. A keyboard's system-control interface is listed as a
 /// joystick and is neither.
+/// Whether a pad counts as mapped: it has an SDL mapping, or it came through a
+/// browser's Gamepad API, which lists game controllers only. gilrs's web backend holds
+/// no state for a button until it moves, so a browser pad's button and axis counts read
+/// zero until it is used (`docs/tools/web.md`, "Gamepads").
+fn mapped(source: gilrs::MappingSource, browser: bool) -> bool {
+    source == gilrs::MappingSource::SdlMappings || browser
+}
+
 pub(crate) fn is_real_pad(pad: &gilrs::Gamepad<'_>) -> bool {
     crate::prompt::is_gamepad(&pad_info(pad), pad_caps(pad))
 }

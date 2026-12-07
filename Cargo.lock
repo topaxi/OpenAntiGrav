@@ -4027,6 +4027,7 @@ dependencies = [
  "oag-render",
  "oag-shader-check",
  "oag-texture",
+ "oag-trackfile",
  "oag-vex",
  "pollster",
  "wgpu",
