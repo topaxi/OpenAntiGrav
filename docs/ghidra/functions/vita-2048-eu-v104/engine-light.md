@@ -82,6 +82,12 @@ bound, which is the render node's (the box `FUN_810373d4` reads as `param_1`, no
 one frame list; `spu_light.wesl` records the missing per-chunk cull). Needed to wire it: the bound of each road draw (the rcsmodel's per-submesh box or the node's), a
 per-draw light mask (a chunk id per vertex and a storage buffer of masks computed each frame from the boxes and the list `[1..7, 0]`). Not done, because without the bounds the
 rule is not testable; the cheapest next test is the road submeshes' boxes against the eight spheres (a census over the rcsmodel, no emulator).
+That census, partly run (`cargo run -p oag-rcs --example psp2_material_dump -- data/art/published/environments/tower/track.rcsmodel 296,1215,5 <data2, data, data1 psarcs>`):
+the program-40 submeshes under the player are small, `fc16` #996 sub 3146 box `[256, 4, 1201]..[316, 5, 1252]` and #997 sub 3147 `[266, 4, 1201]..[306, 4, 1252]`, so with those boxes as the
+draw bound only the lights of slots 0, 7, 6 and 5 overlap (their spheres reach `z` 1245 to 1282, slot 4's starts at 1264), four of them, no cap bites, and the first-six rule
+reduces to ours' every-light sum (empire-climb 14.70, mall 21.12). The overshoot that remains (`road_right` +11.6/+7.9/+4.9) is therefore not the selection if the draw bound is the
+submesh's box; if it is a node's (the combined mesh `nova_mesh_combine_tracksurface_6` spans hundreds of units) the last two lights are dropped on its draws (17.55, 19.18).
+Neither fits both pairs, so the bound's source (`FUN_810373d4`'s `param_1`: caller and what it holds) is the next read, one Ghidra pass, no emulator.
 
 `FUN_81000930(0x8153fc40, -1)` is `GameMode_IsHdLineage` (mode id `< 0x17`, [ships-effects.md](ships-effects.md),
 [particle-paths.md](particle-paths.md), confidence 85) with the same argument, so `== 0` is Omega's
