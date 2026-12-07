@@ -15,8 +15,8 @@
 pub mod art;
 mod error;
 pub mod fixture;
-pub mod infinity;
 mod glb;
+pub mod infinity;
 mod manifest;
 mod model;
 pub mod props;
