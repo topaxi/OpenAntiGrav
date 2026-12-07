@@ -29,11 +29,17 @@ const DECAL_MAP: u32 = 0xe1e7_d138;
 /// `emissive` and its atlas into `layers`.
 pub(super) fn plan(
     decoded: &psp2::Model,
+    ps4: bool,
     layers: &mut tarmac::Plan,
     emissive: &mut Vec<Emissive>,
     textures: Textures<'_>,
     report: &mut Report,
 ) {
+    // Omega ships the same four files re-cooked (cathedral and bridge draw them); its GCN
+    // programs are unread, so its decals stay with the generic reading.
+    if ps4 {
+        return;
+    }
     let mut cache: std::collections::HashMap<String, Option<Arc<ModelTexture>>> =
         std::collections::HashMap::new();
     for (index, material) in decoded.materials.iter().enumerate() {

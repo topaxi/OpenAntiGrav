@@ -97,6 +97,7 @@ mod psp2_alpha_emissive_ground_truth;
 mod psp2_backface_cull_ground_truth;
 mod psp2_cannon_bolt_ground_truth;
 mod psp2_circuit_pads_ground_truth;
+mod psp2_decal_lerp_ground_truth;
 mod psp2_electricity_ground_truth;
 mod psp2_glow_ground_truth;
 mod psp2_hull_vertex_colour_ground_truth;
