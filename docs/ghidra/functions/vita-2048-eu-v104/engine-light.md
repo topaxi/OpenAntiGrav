@@ -99,6 +99,15 @@ computes from vertices. **It is not the file record's `u16` at `+0x12`**: over `
 read: the loader that fills `model+0x3c` and the runtime submesh's `+0x12`; that is the open step (the table's size would be the count of draw groups, and the entry's box compared with
 the submeshes' own boxes would say whether a draw's bound is the submesh's or a mesh's). Until then the per-draw first-six selection is not wired: its inputs are unknown.
 
+**The bound table read live (2026-12-07, `ec-road-terms`, one boot; confidence 85).** A scan of Vita3K's guest memory for the road submesh's box found the table at `0x866f0b28`..: `0x20`-byte
+records `centre xyz, 0, half-extents xyz, sphere radius`, e.g. `(286.0, 4.2, 1226.4, 0 | 30.4, 0.6, 25.6 | 39.8)` = submesh 3146 (`fc16` #996, box `[256, 4, 1201]..[316, 5, 1252]`), the next
+`(285.8, 3.9, 1226.4 | 20.2, 0.3, 25.6 | 32.6)` = sub 3147, then `(288.0, 4.7, 1033.2 | 31.6, 0.4, 87.5 | 93.0)`. **A draw's bound is its own submesh's box**, not a mesh's, so the first-six
+selection tests a light against the submesh it lights. Census over `tower/track.rcsmodel` (245 submeshes within 150 units of the grid player, the eight grid lights, range 30, the original's
+overlap test): 244 overlap six lights or fewer, 197 overlap none; the road's `fc16` submeshes overlap 0, 1, 4 or 6 (none loses a light to the cap) and only one `fc06_lambert_simple` building overlaps
+all eight. So on the road the selection **reduces to the per-vertex falloff ours already has**: nothing to wire there, and the overshoot with every ship's light on (`empire-climb` `road_right` +11.6)
+is not the selection. The same live read shows all eight ships' lights in the candidate list, so `player_only` is `false`: set so for 2048 (`empire-climb` 16.36 -> 14.70; `mall` 20.34 -> 21.12, a
+pair whose other errors the correct light now exposes).
+
 `FUN_81000930(0x8153fc40, -1)` is `GameMode_IsHdLineage` (mode id `< 0x17`, [ships-effects.md](ships-effects.md),
 [particle-paths.md](particle-paths.md), confidence 85) with the same argument, so `== 0` is Omega's
 `mode >= 0x17` test: a 2048-lineage mode, which is every event this port plays. The strip gate is
