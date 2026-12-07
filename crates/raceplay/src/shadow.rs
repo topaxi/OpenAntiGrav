@@ -382,6 +382,7 @@ pub fn assets(
     Assets {
         silhouettes: silhouettes(archives, teams, race, mode, report),
         hulls: hulls(archives, teams, race, mode, report),
+        ship_axis: None,
         resolution,
     }
 }
@@ -398,6 +399,10 @@ pub struct Assets {
     /// own model carries one. `None` where it does not, and the load report says which: a
     /// craft with no `Dynamic Shadow Occluder` casts no `original` shadow.
     pub hulls: Vec<Option<Occluder>>,
+    /// The axis the craft maps are cast along where the circuit authors one apart from its
+    /// sun: 2048's `Lighting.Ship shadow direction`, towards the light, unit length. `None`
+    /// casts along the circuit's sun.
+    pub ship_axis: Option<[f32; 3]>,
     /// The player's `graphics.shadow_resolution` ([`crate::Options::shadow_resolution`]).
     pub resolution: oag_display::display::ShadowResolution,
 }
