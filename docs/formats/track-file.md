@@ -262,6 +262,41 @@ the payout is about three times full thrust, as it is there. An earlier `0.3`
 left a roll's payout with no visible boost.
 `tests::track_race::the_no_disc_ship_is_boosted_by_a_rolls_payout` holds it.
 
+The ship's grip, steering ramp, airbrake and engine response are fitted to a
+mid-weight Pulse craft's, measured through the same race:
+`track_ship_handling_ground_truth` (`oag-raceplay`, `just test-data`) flies both
+through `track_race` on one flat floor with every reset trigger off, from held-thrust
+cruise, and asserts each of ours within 10 % of the craft's, read off Pulse PSP EU
+at run time. Every Pulse team's `mass` is 1, so mid-weight is the median full-lock
+yaw rate of the eight teams in the class whose cruise is nearest ours: Qirex, Flash
+class. Across the eight Flash craft the yaw rate runs 1.16 to 1.51 rad/s, the
+settled slip 15.0 to 18.4 units/s, the airbrake-into-lock speed loss 11 to 16 % and
+the thrust rise 1.05 to 1.80 s; the rest agree within 4 %. The fit, ours against
+Qirex:
+
+| Step input | Measure | Before | Fitted | Qirex Flash |
+| --- | --- | --- | --- | --- |
+| Full lock from cruise | s to 90 % yaw rate | 0.57 | 0.55 | 0.53 |
+| | settled yaw rate, rad/s | 1.47 | 1.43 | 1.37 |
+| | settled lateral slip, units/s | 56.2 | 16.9 | 17.1 |
+| Lock released | s for the slip to fall to 1/e | 0.85 | 0.37 | 0.37 |
+| One airbrake, 1 s | largest drift angle, deg | 14.5 | 9.0 | 9.0 |
+| | speed lost against no airbrake | 0.0 % | 6.4 % | 6.2 % |
+| Airbrake into full lock, 1 s | yaw rate, rad/s | 1.79 | 2.61 | 2.52 |
+| | speed lost | -11 % (gained) | 14.5 % | 14.1 % |
+| Thrust from rest | settled speed, units/s | 152.6 | 152.6 | 147.9 |
+| | s to 63 % of it | 1.05 | 1.53 | 1.55 |
+
+It was floaty because the ground grip was a fifth of Pulse's and the steering
+ramp fell off at a quarter of the rate, so a turn built three times the sideways
+slip and kept turning after the stick was released. Fitted by a grid over grip,
+the ramp's fall-off, the airbrake's turn and `accelcap` (best maximum error 4.2 %):
+`grip_ground` 11, steering `falloff` 700, `accelcap` 19 land near but not on
+Qirex's; steering `gain`, the airbrake's `turn`, `slidegrip` and `drag` land on
+Qirex's (the airbrake's `drag` is the term that decides whether an airbrake into a
+turn slows the craft or, at our earlier 5, speeds it up). Turning `amount`, engine
+`amount`, the airbrake's lateral `amount` and its ramp stay ours.
+
 What such a caller draws without the view comes from the same code the game uses:
 the barrel roll's drawing law is `oag_race::roll`, beside `oag_race::chase_rig`;
 the chase view's field of view is `oag_raceplay::speed_widened_fov_deg` (the
