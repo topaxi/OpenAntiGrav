@@ -8,6 +8,7 @@ const PROMPTS: Prompts = Prompts {
 
 fn font() -> fnt::Font {
     fnt::Font {
+        kerning: Vec::new(),
         line_height: 12,
         unknown: 0,
         width: 16,

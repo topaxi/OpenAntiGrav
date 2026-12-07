@@ -611,6 +611,9 @@ pub struct Atlas {
     /// nothing here feeds the simulation, but determinism by default is cheaper
     /// than remembering where the exception was.
     pub(crate) glyphs: BTreeMap<char, Cell>,
+    /// Kerning pairs by `(previous, glyph)`, in atlas pixels, from the face's own records
+    /// (`fnt::Kern`). Empty for the built-in set and for a face that authors none.
+    kerning: BTreeMap<(char, char), f32>,
     /// Grid units per atlas texel: what a [`Cell`]'s pixel size means in the
     /// grid the layout is authored in. `1.0` everywhere except a source whose
     /// faces are drawn at a higher resolution than its grid - see
@@ -637,6 +640,13 @@ pub fn builtin() -> &'static Atlas {
 }
 
 impl Atlas {
+    /// How far the pen moves when `ch` follows `previous`, in the units of [`Cell::advance`]
+    /// (`0.0` for a pair the face does not kern).
+    #[must_use]
+    pub fn kern(&self, previous: char, ch: char) -> f32 {
+        self.kerning.get(&(previous, ch)).copied().unwrap_or(0.0)
+    }
+
     /// Builds the atlas.
     #[must_use]
     pub fn build() -> Self {
@@ -675,6 +685,7 @@ impl Atlas {
             solid,
             line_height: CELL as f32,
             glyphs: BTreeMap::new(),
+            kerning: BTreeMap::new(),
             texel_scale: 1.0,
             border_extend: 0,
             real: false,
@@ -745,6 +756,7 @@ impl Atlas {
             )]
             line_height: font.line_height as f32,
             glyphs,
+            kerning: kerning::pairs(font),
             texel_scale: 1.0,
             border_extend: 0,
             real: true,
@@ -1189,11 +1201,13 @@ fn solid_patch(coverage: &mut [u8], width: u32, x: u32, y: u32) -> Cell {
 
 mod border;
 mod centre;
+mod kerning;
 mod pens;
 mod quad;
 mod reduce;
 
 pub use centre::snapped_centre_pen;
+pub use kerning::kerned_ink_width;
 pub use pens::Pens;
 pub use quad::{SNAPPED_UV_SHIFT, SnappedQuad, snapped_quad};
 
@@ -1279,6 +1293,7 @@ mod tests {
 
     fn face() -> oag_texture::fnt::Font {
         oag_texture::fnt::Font {
+            kerning: Vec::new(),
             line_height: 12,
             unknown: 0,
             width: 16,

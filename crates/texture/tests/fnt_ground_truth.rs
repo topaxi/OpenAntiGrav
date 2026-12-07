@@ -146,6 +146,12 @@ fn every_font_decodes_and_its_glyph_boxes_bound_real_ink() {
         let font = Font::parse(&blob).unwrap_or_else(|e| panic!("entry {index}: {e}"));
         fonts += 1;
         glyphs += font.glyphs.len();
+        // The 18-byte records of the PSP faces end `ff ff ff ff` at `+0x0e`: an empty kerning list
+        // (`docs/formats/fnt.md`, "Kerning"); 2048's face is the one with pairs.
+        assert!(
+            font.kerning.is_empty(),
+            "entry {index}: kerning in a PSP face"
+        );
 
         assert_eq!(
             font.indices.len(),

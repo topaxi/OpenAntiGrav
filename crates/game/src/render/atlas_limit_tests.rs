@@ -9,6 +9,7 @@ use super::*;
 /// `128 * factor` wide, with one glyph.
 fn big_face(factor: u32) -> Atlas {
     let font = oag_texture::fnt::Font {
+        kerning: Vec::new(),
         line_height: 12,
         unknown: 0,
         width: 128,

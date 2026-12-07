@@ -495,3 +495,27 @@ fn the_played_single_race_places_the_radar_dots_by_the_law() {
     assert!((dots[0].rect[1] - base.rect[1] - radar.rect[3]).abs() < 1e-3);
     assert!((dots[0].color[3] - 127.0 / 255.0).abs() < 1e-3);
 }
+
+/// The face's own kerning pairs are what make `8/8` two pixels and `1/3` one pixel shorter than
+/// the advance sum, the widths the original's pairs show (`docs/formats/2048-hud.md`, "The text
+/// builder"): `8` after `/`, `/` after `8` and `3` after `/` kern by one pixel, `/` after `1` by none.
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn the_hud_face_kerns_the_slash_pairs_of_the_lap_and_position_strings() {
+    let Some(source) = source() else {
+        return;
+    };
+    let mut archives = oag_2048::open(&source.display().to_string()).expect("opening 2048");
+    let font = archives
+        .read_font(r"Data\XML\2048_hud\font\2048_hud.fnt")
+        .expect("the HUD face reads");
+    let atlas = oag_ui::font::Atlas::from_font(&font);
+    assert_eq!(atlas.kern('8', '/'), -1.0);
+    assert_eq!(atlas.kern('/', '8'), -1.0);
+    assert_eq!(atlas.kern('/', '3'), -1.0);
+    assert_eq!(atlas.kern('1', '/'), 0.0);
+    let plain = |text| oag_ui::font::ink_width(&atlas, text, 1.0, false);
+    let kerned = |text| oag_ui::font::kerned_ink_width(&atlas, text, 1.0);
+    assert_eq!(plain("8/8") - kerned("8/8"), 2.0);
+    assert_eq!(plain("1/3") - kerned("1/3"), 1.0);
+}

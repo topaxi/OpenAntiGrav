@@ -21,6 +21,7 @@ fn a_zoomed_pages_glyphs_are_the_resting_ones_scaled_as_a_block() {
         return;
     };
     let font = Font {
+        kerning: Vec::new(),
         line_height: 8,
         unknown: 0,
         width: 8,

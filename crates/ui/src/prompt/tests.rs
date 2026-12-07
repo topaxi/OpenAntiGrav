@@ -38,6 +38,7 @@ fn a_substitute_takes_the_disc_glyphs_box_and_advance() {
 #[test]
 fn an_outlined_face_keeps_a_substitutes_empty_pixels_empty() {
     let font = oag_texture::fnt::Font {
+        kerning: Vec::new(),
         line_height: 8,
         unknown: 0,
         width: 8,
