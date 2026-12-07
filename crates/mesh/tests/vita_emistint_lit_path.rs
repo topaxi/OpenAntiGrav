@@ -2,8 +2,10 @@
 //! asserts `shade.wesl` multiplies the picture by the entry's tint (`docs/formats/2048-material-params.md`,
 //! "The etched glass floor"), on a fixture needing no game content.
 //!
-//! The fixture builds without `prepass`, so `program_codes` keeps all its bits here: the shared-bit
-//! reading of codes above 31 (`program_high`) is held by the circuit render, not by this test.
+//! The model is built as a circuit is (`prepass`), so `program_codes` holds only the entry's own
+//! code, 42, which shares bit 31 with every code from 31 up: with the old mask arithmetic the
+//! test for code 42 read bit 10 and the multiplier never fired (so too road program 40 and
+//! specular-power program 41, which read bit 8 and bit 9).
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
@@ -182,11 +184,12 @@ fn uniforms() -> Vec<u8> {
 
 /// Draws the model once into a `SIZE`x`SIZE` target and reads the centre back.
 fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene) -> [u8; 4] {
-    let built = mesh_render::build(
+    let built = mesh_render::build_with(
         device,
         queue,
         model,
         FORMAT,
+        oag_gpu::formats::SceneStore::Computed,
         Anisotropy::Off,
         1,
         mesh_render::Depth::Scene,
@@ -196,6 +199,11 @@ fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene)
         &mesh_render::zone::StageArt::NONE,
         mesh_render::ShadowMaps::NONE,
         mesh_render::ShadowReceiver::Never,
+        mesh_render::Texcoords::Interleaved,
+        true,
+        false,
+        false,
+        false,
     )
     .expect("building the mesh pipeline");
     queue.write_buffer(&built.fog_buffer, 0, bytemuck::bytes_of(&scene));
