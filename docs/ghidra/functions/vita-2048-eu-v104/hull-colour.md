@@ -109,7 +109,7 @@ Ghidra, `/2048/eboot-vita-2048-eu-v104.elf`, decompiled:
   No `mov`/`movs` of `#0x24` sits in front of a call of `0x812ee0c0` anywhere in the image, so the `ibl` writer passes the slot
   another way (a computed index or a table walk). Not found.
 - The live read: `scripts/vita-2048-param-probe.py` (walks to the Empire Climb grid, scans guest memory for the `ibl` name
-  pointer, reads the entry's value pointer and the 6 halves/floats behind it). The walk part ran; **every one of about fourteen
+  pointer, reads the entry's value pointer and the 6 halves/floats behind it). The walk part ran; **every one of about forty
   boots on this machine froze on the title or on the Game Mode grid** (frames identical, taps ignored; load average 5 to 60), the
   documented guest hang (`docs/reverse-engineering/vita3k-capture.md`), at a rate far above that page's one in two. So the six
   colours and `probeOffsetAndDiffuse` are **not read**, and nothing of the cube is wired.

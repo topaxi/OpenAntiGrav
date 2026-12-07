@@ -35,6 +35,26 @@ pair = importlib.util.module_from_spec(spec)
 sys.modules["vita_2048_pair"] = pair
 spec.loader.exec_module(pair)
 
+_hop = pair.hop_to_grid
+
+
+def _hop_checked(s, hop):
+    """A guest that froze on the Game Mode grid ignores the tile taps: stop at once so the caller can relaunch."""
+    if pair.on_game_mode(s.shot("walk-after-tile.png")):
+        sys.exit("HANG: still on the Game Mode grid after the tile taps")
+    return _hop(s, hop)
+
+
+pair.hop_to_grid = _hop_checked
+
+
+def _heartbeat():
+    start = time.monotonic()
+    while True:
+        time.sleep(40)
+        print("heartbeat %.0f s" % (time.monotonic() - start), flush=True)
+
+
 NAMES = {"ibl": 0x81508F48, "probeOffsetAndDiffuse": 0x815094E0, "Refbrightness": 0x81509508}
 
 
@@ -67,10 +87,17 @@ def main():
     args = ap.parse_args()
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
-    ns = SimpleNamespace(display=args.display, socket="wayland-oag%d" % args.display, patch_hull_shake=False, boot_timeout=240.0,
+    ns = SimpleNamespace(display=args.display, socket="wayland-oag%d" % args.display, patch_hull_shake=False, boot_timeout=150.0,
                          load_timeout=240.0, game_mode="single", rename_track=None, hop=[], node=(190, 25), node_recentred=None,
                          node_template=None, node_pick=0, load_wait=25.0, zone_capture=0.0, vita_pid=None)
     s = pair.Session(args.display, out / "frames")
+    for name in ("shot", "tap", "key"):
+        def beat(*a, _f=getattr(s, name), _n=name, **k):
+            print("walk %s %s" % (_n, a[:1]), flush=True)
+            return _f(*a, **k)
+        setattr(s, name, beat)
+    import threading
+    threading.Thread(target=_heartbeat, daemon=True).start()
     try:
         pair.boot_and_walk(s, ns)
     except BaseException:
