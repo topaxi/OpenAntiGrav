@@ -11,12 +11,17 @@
 //! half for the road picture magnifies its markings into wide blocks), and that the draws' fifth
 //! binding is the decal atlas. Remove the builder's `decal_lerp::plan` call and every count here
 //! reads zero.
+//!
+//! The same build holds the etched glass floor (`docs/formats/2048-material-params.md`, "The etched
+//! glass floor"): every vertex of an `fc01_emissive_Alpha_EmisTint` material names a
+//! `PROGRAM_VITA_TINTED_EMISSIVE` entry whose tint is the file's `emisiveTint` and draws unlit.
+//! Drop `vita_slots::vita_emistint_slots` and the count reads zero.
 
 use std::collections::BTreeSet;
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
-use oag_mesh::mesh::{PROGRAM_TARMAC, slots};
+use oag_mesh::mesh::{PROGRAM_TARMAC, PROGRAM_VITA_TINTED_EMISSIVE, slots};
 
 const ARCHIVES: [&str; 3] = [
     "vita/PCSF00007/patch-v104/PSP2/data2.psarc",
@@ -109,4 +114,57 @@ fn empire_climbs_decals_read_both_halves_of_the_packed_pair() {
         .filter(|t| t.label.to_ascii_lowercase().contains("road_a_decals_d_a"))
         .count();
     assert!(atlas > 0, "no draw binds the decal atlas fifth");
+
+    check_glass_floor(&model, &decoded);
+}
+
+/// `~crc32("emisiveTint")`.
+const EMISIVE_TINT: u32 = 0x7e05_dea4;
+
+/// The family's instances author their own `emisiveTint`, the floor's teal `(0.459, 1, 1)` among
+/// them, and the entries the build writes are exactly those tints; its fragment program is
+/// `fog(emisiveTint * D^2)` with no light.
+fn check_glass_floor(model: &oag_mesh::mesh::Model, decoded: &oag_rcs::rcsmodel::psp2::Model) {
+    const TEAL: [u32; 3] = [1_055_588_352, 1_065_353_216, 1_065_353_216];
+    let authored: BTreeSet<[u32; 3]> = decoded
+        .materials
+        .iter()
+        .filter(|m| {
+            m.name
+                .to_ascii_lowercase()
+                .ends_with("fc01_emissive_alpha_emistint.rcsmaterial")
+        })
+        .map(|m| {
+            let tint = m.param(EMISIVE_TINT).expect("authors the tint");
+            [tint[0].to_bits(), tint[1].to_bits(), tint[2].to_bits()]
+        })
+        .collect();
+    assert!(authored.contains(&TEAL), "{authored:?}");
+    let rows: BTreeSet<[u32; 3]> = model
+        .emissive
+        .iter()
+        .filter(|e| e.program[0] == PROGRAM_VITA_TINTED_EMISSIVE)
+        .map(|e| e.tint.map(f32::to_bits))
+        .collect();
+    assert_eq!(rows, authored);
+    let (mut carried, mut teal) = (0usize, 0usize);
+    for vertex in &model.vertices {
+        let index = slots::material_index(vertex.slots) as usize;
+        if index == 0 {
+            continue;
+        }
+        let row = &model.emissive[index - 1];
+        if row.program[0] != PROGRAM_VITA_TINTED_EMISSIVE {
+            continue;
+        }
+        teal += usize::from(row.tint.map(f32::to_bits) == TEAL);
+        assert_eq!(
+            vertex.slots & (slots::NO_AMBIENT | slots::NO_SUN),
+            slots::NO_AMBIENT | slots::NO_SUN,
+            "the program takes no light"
+        );
+        carried += 1;
+    }
+    assert!(carried >= 500, "{carried} glass-floor vertices");
+    assert!(teal >= 500, "{teal} teal glass-floor vertices");
 }
