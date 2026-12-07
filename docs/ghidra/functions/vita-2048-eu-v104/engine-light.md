@@ -68,6 +68,27 @@ the unread part: `FUN_811c67a6` is reached through a vtable (`0x812d2dbc` is a s
 ship's `FUN_811c6486` red light `(100, 50, 50)` when `ship+0x60bc > 0`, and weapon, pad and effect producers) submit in the frame's update order. Not wired: no order reads at
 70 and the all-ships picture regresses `mall` (21.12 against 20.34).
 
+**The candidate list read live (2026-12-07, `ec-road-terms`; Vita3K at the Empire Climb grid, `/proc/<pid>/mem`, one boot, frames 0.18 s apart).** `0x816aeee0` is the count
+(0 between the frame's submissions, 8 or 7 when read mid-frame), `0x816aea60` the `0x24`-byte records. On the grid the eight records are, in insertion order and
+rounded: `(275, 6, 1356)`, `(295, 6, 1336)`, `(276, 6, 1316)`, `(295, 7, 1296)`, `(275, 7, 1276)`, `(296, 8, 1256)`, `(275, 8, 1235)`, `(296, 9, 1215)`; every one colour
+`(3.00, 0.50, 0.10)` (the same as ours' `ERA_2048` base), range 29 to 31 (ours: 29.5 to 30.6), owner `-1`; the last is the player (pose `(295.9, 8.3, 1223.1)`, the
+nozzle 8 behind). There is no second `(100, 50, 50)` light at rest. Ours renders the same eight lights at the same places (slot 0 the player `(296.0, 8.5, 1214.8)`, slot 1 `(275.1, 5.7, 1352.9)`
+... slot 7 `(278.5, 8.3, 1235.4)`): **the original's order is the grid order, pole first, the player last, i.e. ours' slots 1, 2, ... 7, 0**; positions, colour and
+range agree, so the lights are not the error, the selection is. After the start the cars leave and the list spreads out along the track (frames 17 to 38), so only the
+countdown frames compare. With the first six kept per draw, a draw whose bound overlaps all eight spheres loses the last two, ours' slots 7 and 0 (the car 20 ahead and the player),
+a draw overlapping seven loses slot 0, and a draw overlapping six or fewer loses none. Ours with those dropped on every draw (`empire-climb`, `mall`): none 14.70, 21.12;
+slot 0 15.78, 19.71; slots 7 and 0 17.55, 19.18; slot 7 15.27, 20.44; neither the committed player-only 16.36, 20.34. The truth is a mixture by chunk, set by each draw's
+bound, which is the render node's (the box `FUN_810373d4` reads as `param_1`, not decoded by us) and which ours has no per-draw light list to apply (the SPU sum is per vertex over
+one frame list; `spu_light.wesl` records the missing per-chunk cull). Needed to wire it: the bound of each road draw (the rcsmodel's per-submesh box or the node's), a
+per-draw light mask (a chunk id per vertex and a storage buffer of masks computed each frame from the boxes and the list `[1..7, 0]`). Not done, because without the bounds the
+rule is not testable; the cheapest next test is the road submeshes' boxes against the eight spheres (a census over the rcsmodel, no emulator).
+That census, partly run (`cargo run -p oag-rcs --example psp2_material_dump -- data/art/published/environments/tower/track.rcsmodel 296,1215,5 <data2, data, data1 psarcs>`):
+the program-40 submeshes under the player are small, `fc16` #996 sub 3146 box `[256, 4, 1201]..[316, 5, 1252]` and #997 sub 3147 `[266, 4, 1201]..[306, 4, 1252]`, so with those boxes as the
+draw bound only the lights of slots 0, 7, 6 and 5 overlap (their spheres reach `z` 1245 to 1282, slot 4's starts at 1264), four of them, no cap bites, and the first-six rule
+reduces to ours' every-light sum (empire-climb 14.70, mall 21.12). The overshoot that remains (`road_right` +11.6/+7.9/+4.9) is therefore not the selection if the draw bound is the
+submesh's box; if it is a node's (the combined mesh `nova_mesh_combine_tracksurface_6` spans hundreds of units) the last two lights are dropped on its draws (17.55, 19.18).
+Neither fits both pairs, so the bound's source (`FUN_810373d4`'s `param_1`: caller and what it holds) is the next read, one Ghidra pass, no emulator.
+
 `FUN_81000930(0x8153fc40, -1)` is `GameMode_IsHdLineage` (mode id `< 0x17`, [ships-effects.md](ships-effects.md),
 [particle-paths.md](particle-paths.md), confidence 85) with the same argument, so `== 0` is Omega's
 `mode >= 0x17` test: a 2048-lineage mode, which is every event this port plays. The strip gate is
