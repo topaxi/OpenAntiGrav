@@ -177,7 +177,7 @@
 72d7327b9502818f	generic
 7412222977f272ba	generic
 747dfa758f18b97c	generic
-758e4199b9ad11d4	generic
+758e4199b9ad11d4	matcher:hull_colour
 78494abcc39525b8	generic
 785f8001c90c7625	generic
 787afca071135d06	generic
@@ -198,6 +198,7 @@
 7e70831e1e631985	generic
 7ed0d4a03aa782fe	generic
 7f17dd0a9445790e	generic
+7f17dd0a9445790e	matcher:hull_colour
 7f5f6d752b871b12	generic
 7f9b10dc4ece3ff3	generic
 7fc2012f8f5fe78b	generic
@@ -247,7 +248,7 @@
 9bcced5b67ba4a96	generic
 9c107da3f6f1d911	generic
 9c1a7ca67920ae82	matcher:zone_colour
-9d3429108641f44f	generic
+9d3429108641f44f	matcher:hull_colour
 9d35c5c6421f7fd7	generic
 9fa2723880c9cd43	generic
 9fb7f58936ecc6ba	generic

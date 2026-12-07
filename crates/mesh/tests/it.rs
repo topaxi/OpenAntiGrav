@@ -99,6 +99,7 @@ mod psp2_cannon_bolt_ground_truth;
 mod psp2_circuit_pads_ground_truth;
 mod psp2_electricity_ground_truth;
 mod psp2_glow_ground_truth;
+mod psp2_hull_vertex_colour_ground_truth;
 mod psp2_nitro_hull_ground_truth;
 mod psp2_nova_sun_mask_smooth;
 mod psp2_reflective_window_ground_truth;
