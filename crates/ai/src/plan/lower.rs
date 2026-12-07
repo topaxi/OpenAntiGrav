@@ -1,6 +1,8 @@
 //! How a failure in [`SpeedPlan::learn`] lowers the ceilings behind it.
 //! Split out of `plan.rs` under the 1,000-line rule.
 
+use std::collections::BTreeMap;
+
 use super::{LOOKBACK_TICKS, STALL_SPEED, SpeedPlan, Trace};
 
 /// How much a failure lowers the ceilings behind it, as a fraction of the speed
@@ -28,6 +30,24 @@ pub(super) enum Lowering {
     Window,
 }
 
+/// How often one failure steps a sample the craft spent several ticks on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Step {
+    /// Once per tick: a sample held by `k` ticks of the lookback comes down
+    /// by [`LOWER`] to the `k`th power in one failure. What an excursion off
+    /// the line still gets; the AI determinism reference pins it.
+    PerTick,
+    /// Once per sample, from the slowest the craft did there: a wall. At low
+    /// speed, or where the line's samples are further apart than a tick's
+    /// travel, the lookback sits several ticks on each sample, and per tick a
+    /// single wall took them down by many steps at once (the website's
+    /// figure-eight: one touch at 165.6 u/s left ceilings of 127-138 behind
+    /// it and a dip to 105-115 mid-corner; `docs/gameplay/ai.md`, "A wall
+    /// steps each sample once"). The same rule [`SpeedPlan::slow_held_run_up`]
+    /// keeps for a held run-up.
+    PerSample,
+}
+
 /// How many failures at one site [`SpeedPlan::lower`] answers from the trough
 /// on before it lowers its whole window again. **Chosen, not measured.**
 const TROUGH_TRIES: u32 = 3;
@@ -35,7 +55,13 @@ const TROUGH_TRIES: u32 = 3;
 impl SpeedPlan {
     /// Lowers the ceilings over the stretch `recent` covers, to [`LOWER`] of the
     /// speed the craft actually did there. Returns how many moved.
-    pub(super) fn lower(&mut self, recent: &[Trace], tries: u32, lowering: Lowering) -> u32 {
+    pub(super) fn lower(
+        &mut self,
+        recent: &[Trace],
+        tries: u32,
+        lowering: Lowering,
+        step: Step,
+    ) -> u32 {
         // Harder the more often this spot has failed: one [`LOWER`] for the
         // first three tries, two for the next three, and so on, so a corner
         // needing half the top speed fits inside [`super::MAX_TRIES`]. A loop of
@@ -84,19 +110,36 @@ impl SpeedPlan {
         } else {
             window.len()
         };
-        for trace in window.into_iter().take(reach) {
-            let i = trace.index as usize;
-            if self.hold[i] {
-                continue;
+        let reached = window.into_iter().take(reach);
+        if step == Step::PerSample {
+            let mut slowest: BTreeMap<usize, f32> = BTreeMap::new();
+            for trace in reached {
+                let speed = slowest.entry(trace.index as usize).or_insert(trace.speed);
+                *speed = speed.min(trace.speed);
             }
-            // Of the lower of what it did and what it was allowed, so a retry
-            // always moves.
-            let lowered = (trace.speed.min(self.ceiling[i]) * factor).max(STALL_SPEED * 4.0);
-            if lowered < self.ceiling[i] {
-                self.ceiling[i] = lowered;
-                moved += 1;
+            for (i, speed) in slowest {
+                moved += u32::from(self.lower_one(i, speed, factor));
             }
+            return moved;
+        }
+        for trace in reached {
+            moved += u32::from(self.lower_one(trace.index as usize, trace.speed, factor));
         }
         moved
+    }
+
+    /// Lowers sample `i`'s ceiling to `factor` of the lower of `speed` (what
+    /// the craft did there) and the ceiling it was allowed, so a retry always
+    /// moves; never a held sample, never under the floor. Whether it moved.
+    fn lower_one(&mut self, i: usize, speed: f32, factor: f32) -> bool {
+        if self.hold[i] {
+            return false;
+        }
+        let lowered = (speed.min(self.ceiling[i]) * factor).max(STALL_SPEED * 4.0);
+        if lowered < self.ceiling[i] {
+            self.ceiling[i] = lowered;
+            return true;
+        }
+        false
     }
 }
