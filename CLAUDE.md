@@ -30,7 +30,7 @@ just lead-test-data [-n M]   # the lead's full test-data as M (4) slices, each u
 just gate-affected / test-data-affected   # same checks in full, only the tests the branch can reach (scripts/affected.py); a drive member's gate
 scripts/gate-run.sh RECIPE   # a gate recipe under the shared gate lock, prebuilt while it waits (docs/architecture/gate-wall-time.md); never inside `flock`
 just check-docs   # internal links in docs/ (not CLAUDE.md, .claude/ or HANDOVER.md)
-just check-deps | check-unused-deps (cargo shear) | check-determinism | check-size | check-comment-history   # the rules below
+just check-deps | check-unused-deps (cargo shear) | check-determinism | check-size | check-too-many-args | check-comment-history   # the rules below
 just check-licences | gen-licences   # the LICENCES screen's list; regenerate after a dependency or bundled asset changes (docs/tools/licences.md)
 just check-names | check-handover | check-schemas | check-weapon-lineage | check-guests   # `check-guests --strict` (the gate) fails a stale ext/*.wasm; `just rebuild-guests` regenerates
 just check-temp-use # no test, script or recipe writes under /tmp (a tmpfs with a quota)
@@ -218,6 +218,8 @@ Six dependency rules, enforced by `just check-deps`
 4. `oag-unity` depends on no workspace crate but `oag-bytes` (allowlist). A content layer is a separate crate on top, never the reverse.
 5. `oag-ballisticng` reaches `oag-unity`, `oag-texture`, `oag-formats`, `oag-bytes` only; no gameplay crate may depend on it or on `oag-unity`. `oag-bng-import` is the one crate that depends on both.
 6. `oag-server` (`oag-net` built with default features) links no renderer, window, audio or UI crate: `cargo tree -p oag-net -e normal` reaches none of `wgpu`, `winit`, `cpal` or the drawing crates (`oag-render`, `oag-fx`, `oag-audio`, `oag-sound`, `oag-mesh`, `oag-ui`, `oag-hud`, `oag-input`). Checked per package, because the workspace's unified features hide it.
+
+One argument rule, `just check-too-many-args`: `#[allow(clippy::too_many_arguments)]` is frozen per file in `scripts/check-too-many-args.py` and may only shrink; a function past seven parameters takes a parameter struct with named fields. `clippy::fn_params_excessive_bools` is denied workspace-wide.
 
 Two size rules, `just check-size` (`scripts/check-file-size.py`), ratchets over
 a frozen `BASELINE` (files may shrink, not grow; `TEST_BASELINE` is **empty**):
