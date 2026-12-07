@@ -511,6 +511,7 @@ fn build_scanned(
     let vita_phong_spec_pow =
         vita_slots::vita_phong_spec_pow_slots(&decoded, ps4, &mut glow.emissive);
     let vita_ship_paint = vita_slots::vita_ship_paint_slots(&decoded, ps4, &mut glow.emissive);
+    let vita_emistint = vita_slots::vita_emistint_slots(&decoded, ps4, &mut glow.emissive);
     model.emissive = glow.emissive.clone();
     model.anim_tracks = glow.tracks.clone();
     let uv_keys = billboard_vex.map_or_else(uv_keys::Plan::default, |vex_blob| {
@@ -914,6 +915,10 @@ fn build_scanned(
                         .copied()
                         .unwrap_or(0)
                     | vita_ship_paint
+                        .get(submesh.material.unwrap_or(usize::MAX))
+                        .copied()
+                        .unwrap_or(0)
+                    | vita_emistint
                         .get(submesh.material.unwrap_or(usize::MAX))
                         .copied()
                         .unwrap_or(0),

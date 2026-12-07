@@ -277,6 +277,11 @@ pub const PROGRAM_VITA_PHONG_SPEC_POW: f32 = 40.0;
 /// and adds `sun_specular * albedo.a * max(0, R.L)^ShipSpecularPower`.
 pub const PROGRAM_VITA_SHIP_PAINT: f32 = 41.0;
 
+/// [`Emissive::program`]'s mode for 2048's `fc01_emissive_Alpha_EmisTint`: an unlit picture
+/// multiplied by `emisiveTint` (`tint`) outside the square, `fog(tint * D^2)` with the picture's
+/// own alpha (`docs/formats/2048-material-params.md`, "The etched glass floor").
+pub const PROGRAM_VITA_TINTED_EMISSIVE: f32 = 42.0;
+
 /// The second entry of an [`PROGRAM_ELECTRICITY`] material: tint `(PitchVolume, BassHit,
 /// TrebleHit)`, offset `PitchOffset`.
 pub const PROGRAM_ELECTRICITY_AUDIO: f32 = 26.0;
