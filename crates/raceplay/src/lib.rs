@@ -332,6 +332,7 @@ mod shadow;
 mod ship_debris;
 mod sim;
 mod sim_race;
+pub mod site;
 #[cfg(feature = "view")]
 mod slot_hud;
 mod spawn;
