@@ -71,7 +71,7 @@ row only. The HD PSN download edition (`data/extracted/ps3/hd-psn-eu`) is not ce
 
 - **HD/Fury**: hull_normal 5642, crowd_bustle 2246, alpha_emissive 1175, vertex_scroll 1145, window_glass 895, lightmapped_emissive 742, mag_wave 390, holo_billboard 301
 - **Omega**: fc01_placeholder 35498, zone_colour 28337, crowd 3372, hull_colour 2604, emissive_add+pad_bars 1832, alpha_emissive 1333, glow_layer 1057, emissive_add 874
-- **2048**: fc01_placeholder 35498, zone_colour 28337, emissive_add 1964, emissive_add+pad_bars 1852, alpha_emissive 1849, glow_layer 1101, vertex_blend 882, lit_alpha 158
+- **2048**: fc01_placeholder 35498, zone_colour 28337, emissive_add 1964, emissive_add+pad_bars 1852, alpha_emissive 1849, hull_colour 1153 (2026-12-07), glow_layer 1101, vertex_blend 882, lit_alpha 158
 
 Two simple readings make most of the matcher share on the 2048-lineage circuits:
 `fc01_placeholder` (35,498 submeshes drawn as the fog colour) and `zone_colour` (28,337 drawn

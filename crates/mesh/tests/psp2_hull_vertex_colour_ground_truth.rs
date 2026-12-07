@@ -1,0 +1,116 @@
+//! Wipeout 2048's hulls multiply the baked occlusion colour into their light, read off the hull
+//! materials' own programs.
+//!
+//! **`#[ignore]`d and never run in CI.** It needs the extracted 2048 package
+//! (`data/extracted/vita/PCSF00007`); run with `just test-data`.
+//!
+//! The raced craft (`ships/feisar2048/3/ship.rcsmodel`) carries `VertexColour1` as a grey occlusion
+//! bake on its `2048_ship_tech`, `2048_ship_paint_shiny_final` and `2048_ship_plastic` submeshes,
+//! and the lit pixel programs of those files multiply it into `Diffuse_Texture^2` and the
+//! specular (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`). Remove
+//! `hull_colour::VITA_FAMILIES` from `psp2::build` and every colour is white again, no vertex
+//! carries the factor marker and the census names no material.
+
+use oag_mesh::mesh::rcs::psp2;
+
+const PACKAGE: &str = "data/extracted/vita/PCSF00007/base/PSP2/data.psarc";
+
+const TEAMS: [&str; 5] = [
+    "ag_systems2048",
+    "auricom2048",
+    "feisar2048",
+    "piranha2048",
+    "qirex2048",
+];
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_raced_2048_craft_draws_its_hull_through_the_baked_occlusion_colour() {
+    let Some(package) = oag_testdata::exact(PACKAGE) else {
+        return;
+    };
+    let mut archive =
+        oag_assets::psarc::Archive::open(&package.display().to_string()).expect("opens");
+    let blob = archive
+        .read_path("data/art/published/ships/feisar2048/3/ship.rcsmodel")
+        .expect("the raced craft");
+    let (model, report) = psp2::build("feisar2048", &blob, None, &mut |_| None).expect("builds");
+    let census = &report.hull_colour;
+    println!("{}", report.describe());
+    for family in psp2::HULL_COLOUR_VITA_FAMILIES {
+        assert!(
+            census
+                .submeshes
+                .keys()
+                .any(|m| m.to_ascii_lowercase().contains(family)),
+            "{family} is not in {census:?}"
+        );
+    }
+
+    let marked: Vec<_> = model.vertices.iter().filter(|v| v.sun_mask < 0.0).collect();
+    assert!(marked.len() > 10_000, "{} marked vertices", marked.len());
+    assert!(
+        marked
+            .iter()
+            .all(|v| v.sun_mask == oag_mesh::mesh::factor_sun_mask(1.0) && v.colour[3] == 1.0)
+    );
+    // A byte over 255, never an sRGB decode: the bake runs mid-grey on this hull
+    // (submesh means 0.43 to 0.84).
+    let mean = marked.iter().map(|v| v.colour[0]).sum::<f32>() / marked.len() as f32;
+    assert!((0.3..0.8).contains(&mean), "mean {mean}");
+    assert!(
+        marked
+            .iter()
+            .all(|v| v.colour[..3].iter().all(|c| (0.0..=1.0).contains(c)))
+    );
+    let white = marked.iter().filter(|v| v.colour[..3] == [1.0; 3]).count();
+    assert!(
+        white * 10 < marked.len(),
+        "{white} of {} are white",
+        marked.len()
+    );
+}
+
+/// Every craft of the base package that carries the colour on an admitted family draws it, and
+/// the materials that carry it and are not admitted are named (their programs were not read).
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn every_2048_craft_with_the_colour_on_a_read_family_draws_it() {
+    let Some(package) = oag_testdata::exact(PACKAGE) else {
+        return;
+    };
+    let mut archive =
+        oag_assets::psarc::Archive::open(&package.display().to_string()).expect("opens");
+    let mut seen = 0;
+    let mut unread = std::collections::BTreeSet::new();
+    for team in TEAMS {
+        for n in 1..=4 {
+            let path = format!("data/art/published/ships/{team}/{n}/ship.rcsmodel");
+            let Ok(blob) = archive.read_path(&path) else {
+                continue;
+            };
+            seen += 1;
+            let file = oag_rcs::rcsmodel::psp2::parse(&blob).expect("parses");
+            let carrying: std::collections::BTreeSet<String> = file
+                .submeshes
+                .iter()
+                .filter(|s| !s.vita_vertex_colour1.is_empty())
+                .filter_map(|s| s.material.and_then(|m| file.materials.get(m)))
+                .map(oag_rcs::rcsmodel::psp2::lighting_only::family)
+                .collect();
+            let (model, _) = psp2::build("hull", &blob, None, &mut |_| None).expect("builds");
+            let admitted = carrying
+                .iter()
+                .any(|f| psp2::HULL_COLOUR_VITA_FAMILIES.contains(&f.as_str()));
+            let marked = model.vertices.iter().any(|v| v.sun_mask < 0.0);
+            assert_eq!(admitted, marked, "{path}: {carrying:?}");
+            unread.extend(
+                carrying
+                    .into_iter()
+                    .filter(|f| !psp2::HULL_COLOUR_VITA_FAMILIES.contains(&f.as_str())),
+            );
+        }
+    }
+    assert!(seen > 0);
+    println!("carry the colour and are not admitted: {unread:?}");
+}
