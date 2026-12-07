@@ -311,6 +311,17 @@ question about where the packing's origin comes from.
 That output is a finding, not a rendering bug. A reach past ±1024 says the packed
 input cannot be raw world space; nothing about the picture is affected either way.
 
+### A track file's collision: `--collision-file`
+
+```sh
+oag-view --collision-file crates/trackfile/tests/fixtures/oval.track.toml --screenshot oval.png
+```
+
+The same view for [a track file](../formats/track-file.md) (its manifest) instead of a
+disc circuit. It reads no disc, so no archive argument is given. `--solid`,
+`--yaw`, `--pitch` and `--screenshot` work as for `--collision`; the spline overlay
+and the per-class report do not apply.
+
 ### Not collision response
 
 This view reads geometry and surface class only. It does not read restitution and
