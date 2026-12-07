@@ -3,12 +3,19 @@
 Functions in `eboot.elf` (WipEout 2048, Vita, `PCSF00007`, patch v1.04), image
 base `0x81000000`. Read 2026-10-19 (`omega-2048-original-shadows`) from the
 two `Lighting.Debug.Draw Ship ...` keys outward. Names are applied from
-[names.tsv](names.tsv); every one is below 70, so each carries `_q`.
+[names.tsv](names.tsv); a name below 70 carries `_q`. The caster pass's rows were added and the
+first two raised on 2026-12-07 (`ec-shadow-depth`, "What the caster pass writes" below).
 
 | Address | Name | Confidence | Role |
 | --- | --- | ---: | --- |
-| `0x8101b70c` | `ShipShadow_BuildLightMap_q` | 65 | builds the ship-shadow light matrix and binds the two maps |
-| `0x8102d9e8` | `ShipShadow_DrawCasters_q` | 60 | draws the craft into that pass |
+| `0x8101b70c` | `ShipShadow_BuildLightMap` | 75 | builds the ship-shadow light matrix, opens pass target 1 and binds the two maps |
+| `0x8102d9e8` | `ShipShadow_DrawCasters` | 75 | draws the craft into that pass with the `ShadowColour` technique |
+| `0x813bfe54` | `Craft_DrawWithTechnique_q` | 65 | one racer's model, every submesh, through the named technique |
+| `0x8103ee1c` | `RenderPass_Begin_q` | 65 | pushes a pass record and snapshots the scene uniform table into it |
+| `0x8103efb0` | `RenderPass_SelectTarget` | 75 | sets the current pass's target id (1 = the ship-shadow occlusion target) |
+| `0x81042afa` | `ShipShadow_OcclusionTexture` | 85 | returns the `occlusionMap` texture (`0x816c46b0`) |
+| `0x81042b04` | `ShipShadow_DepthTexture` | 80 | returns the `shadowMap` texture (`0x816c46f0`) |
+| `0x816a1974` (data) | `g_ship_shadow_caster_technique` | 90 | `~crc32("ShadowColour")`, the casters' technique key |
 | `0x8102d92a` | `ShipEnvShadow_DrawAll_q` | 62 | per ship, the environment-over-craft pass |
 | `0x8102d748` | `ShipEnvShadow_RenderForShip_q` | 62 | one ship's environment map |
 
@@ -64,7 +71,7 @@ default is `(0.099, 0.990, 0.099)`, nearly straight up (`DAT_815d13b0`,
 Confidence 60-70 each, from the decompile; the instruction-level numbers are
 quoted so the next reader can check them.
 
-- **`FUN_8101b70c` (`ShipShadow_BuildLightMap_q`, 65).** Builds a view from the
+- **`FUN_8101b70c` (`ShipShadow_BuildLightMap`, 75).** Builds a view from the
   ship-shadow vector with up `(0,1,0)` (`local_d8 = (0,1,0)`), takes eight
   frustum corners, scales by `0x42700000` (60.0) and fits a box to them, then
   writes one matrix to `DAT_815cbf40` that it uploads to **both** global slot
@@ -76,7 +83,7 @@ quoted so the next reader can check them.
   (`FUN_812f3f8c(&DAT_815cd380, 0x66, "shadowMap", ...)` and its neighbours). It
   also calls `FUN_8102d9e8` (below). **The fit is one map for the whole view,
   sized by the camera frustum, not one map per craft as HD's is.**
-- **`FUN_8102d9e8` (`ShipShadow_DrawCasters_q`, 60).** Walks the racer table
+- **`FUN_8102d9e8` (`ShipShadow_DrawCasters`, 75).** Walks the racer table
   (`DAT_815d3980`, count `DAT_815d4f50`) and draws every entry whose flag word
   (`DAT_815d7e10 + i*0x250`) has bit `0x2` set, or whose mesh's material flag
   `+0x60` has bit `0x400`, into the pass the previous function opened. The
@@ -189,17 +196,9 @@ and nothing else (the same shape as Omega's receiver, `track-shadow.md`).
 - **Which branch is shadow: `stored - fragment < 0` takes `occlusionMap.x`**, so it is the
   shadowed branch if the depth grows away from the light (confidence 65; the depth
   orientation is the one unread assumption).
-- **How dark is therefore `occlusionMap.x` inside a craft's shadow, and that is unread.**
-  `ShipShadow_BuildLightMap_q` (`FUN_8101b70c`) binds `FUN_81042b04()` to slot `0x66`
-  (`shadowMap`) and `FUN_81042afa()` to `0x69` (`occlusionMap`): by the names the
-  depth and the colour of one render target, drawn by `ShipShadow_DrawCasters_q` through
-  `FUN_813bfe54(ship, DAT_816a1974, ...)` after `FUN_8103ee1c`/`FUN_8103efb0(1, 0)`. What
-  the draw writes to the colour attachment (a depth-only technique would leave the clear
-  value) and the clear value are the missing facts. `ShadowColour` is not it: only
-  `Debris.rcsmaterial` binds that uniform.
-  **Read recipe:** decompile `DAT_816a1974`'s writer and `FUN_8103ee1c`'s caller chain for
-  the target's clear colour; list the ship materials' techniques for the one named by
-  `DAT_816a1974` and `vita-usse.py disasm` its fragment program for the colour it writes.
+- **How dark is therefore `occlusionMap.x` inside a craft's shadow: 0 under an opaque hull, 1 elsewhere**
+  (read 2026-12-07, "What the caster pass writes" below). So a covered road pixel loses its whole sun
+  diffuse and sun lobe and keeps its prelit and ambient terms; there is no residual strength.
 - **No `Lighting.*` key authors the strength** (`tower`'s file lists `Ship diffuse
   brightness`, `Ship specular ...`, `ShadowLight ...` only), so it is code or target
   content, not circuit data.
@@ -226,6 +225,105 @@ right-lane shadows), the original's frame is within a few per cent of the `off` 
 there (1.03 and 1.13; the frame differs from ours elsewhere, so this is a bracket, not a
 measurement).
 
+## What the caster pass writes (2026-12-07, `ec-shadow-depth`)
+
+**The law: the ship-shadow target is cleared to white and every caster is drawn into it in black, so the
+road's shadowed `S = occlusionMap.x` is 0 under an opaque hull and 1 everywhere else.** Combined with the
+receiver above, a covered road pixel keeps its prelit and ambient light and loses the sun diffuse and
+sun lobe entirely. Confidence 75 for the law as a whole: each link below is read, and two are read at
+80-90. The weakest links are the clear's draw state (NIDs not resolved, 75) and the depth gate (open).
+
+**The caster technique is `ShadowColour` (confidence 90).** `ShipShadow_DrawCasters` passes
+`DAT_816a1974` to `Craft_DrawWithTechnique_q` (`0x813bfe54`, call at `0x8102da62`). The only writer
+is `0x8102dc6e`-`0x8102dc84`: `r0 = 0x81421970` (the string `ShadowColour`), `bl 0x812fa860` (the
+name hash), `mvns r0,r0`, `str r0,[0x816a1974]`. So the word is `~crc32("ShadowColour")` =
+`0x76e0e41e`. The same initialiser fills the neighbouring words: `0x816a196c` = `Ambient` and
+`0x816a1978` = `DepthOnly` (`0x8142198c` is `DirectionalNoGamma`). `DepthOnly` is written and never
+read (`get_xrefs_to 0x816a1978` returns only the store). `Craft_DrawWithTechnique_q` resolves the
+draw's program pair by `FUN_812f2dcc(DAT_816a1960, technique, ...)`, a `(vertex-blend, technique)` key.
+
+**How a Vita `.rcsmaterial` names its technique programs (confidence 85).** The header holds a table of
+`0x30`-byte records before the first GXP: `+0x00` the vertex-blend hash (`wo.VBE.LocalTransform`
+`0x68c22377` on the ship paint), `+0x04` the technique hash, `+0x08`/`+0x0c` two unread words, `+0x10` the
+vertex program's offset, `+0x14` the fragment program's offset, `+0x18` `0x7e0`. An offset plus one base
+per file is a GXP container's start. On `2048_Ship_Paint_Shiny_FINAL.rcsmaterial` the base is `0x5a0`:
+`Directional{VL1,VL2,VL4,VL6}` share fragment `0x1460` (program #5 at `0x1a00`, exact), and their
+vertex offsets land 0x10 before #4, #6, #7 and #8. Every one of the 27 `Ships/materials` files in
+the base `data.psarc` carries exactly one `ShadowColour` and one `DepthOnly` record. `psp2_material_dump`
+prints a material's technique field, which is a different word.
+
+**What `ShadowColour` writes: black (confidence 85).** On the ship paint the record (`0x6b0`) gives vertex
+#9 and fragment #10 (`0xd0` bytes, no parameters); `scripts/vita-usse.py disasm` reads:
+
+```text
+secondary  0  mov.f16 sa0.xyzw, c0.xxxx
+primary    0  phase
+           1  mov.f16 pa0.xyzw, sa0.xyzw        ; output = c0.x = 0
+```
+
+`c0.x` is the constant ROM's 0 (`gxp.md`, "Register naming and the constant bank", 85). A census of the
+27 ship materials' `ShadowColour` fragments, resolved through the record table and disassembled, agrees.
+Nine hull materials (`2048_Ship_Paint_*`, `Carbon_Fibre_Shiny`, `Plastic`, `TECH` and others) run the
+identical program above. Every other one zeroes rgb by a different encoding and keeps an alpha:
+`mul.f16 pa0.xyzw, pa0.000w, c15.yyyy` (`BasicAlpha`, `Glass_Texture_Wrecked`), `sa0.000x * 1.0`
+(`Absorb_Effect`, `Ship_Lights`), or `pck.f16.f16 pa0.xyz, sa0.xyz` after `sa0 = c0` (`Shipshield_OLD`,
+`Holographic_Projector2`, `Ship_glass_DG`, `Nitro_Perspex_Debris_EDIT`). Two encodings landing on
+black are the cross-check on `c0.x = 0`. The `DepthOnly` fragments (#11) are the same code with a
+different source guid.
+
+**The target and its clear (confidence 75).** `FUN_81042354` creates both maps:
+
+| Map | Texture | Surface | Size | Format word |
+| --- | --- | --- | --- | --- |
+| `occlusionMap` (slot `0x69`) | `0x816c46b0` | colour `0x816c466c`, render target `0x816c4704` | 1024 x 1024 | `0x80800000`, by the vitasdk enums a one-channel 8-bit colour format (not checked against a header) |
+| `shadowMap` (slot `0x66`) | `0x816c46f0` | depth `0x816c46c4` (`0x02444000`, read as D16), render target `0x816c4738` | 256 x 256 | texture `0x09000000`, read as a 16-bit integer channel |
+
+The two sizes differ, so they are two scenes, not one target's colour and depth.
+`ShipShadow_BuildLightMap` calls `RenderPass_SelectTarget(1, 0)` (`0x8101baa0`) before drawing the casters.
+The pass player `FUN_8103f11e` switches on the record's target id: case 1 calls `FUN_81042b0e`, which
+begins a scene on render target `0x816c4704` with colour surface `0x816c466c` and no depth surface. It
+then calls `FUN_812f60c2(1.0, ctx, 1, {1.0, 1.0, 1.0, 1.0})`. That is `FUN_812f7bc8`, which draws one full-screen
+triangle at depth `2 * 1.0 - 1` with the four floats as its colour. Its mode bit 1 keeps colour writes
+on and bit 2 (clear here) turns depth writes off. So **the occlusion map starts each frame at 1.0 and the
+casters write 0 into it**. The GXM state calls are read by their argument values
+(`0x100000`, `0x200000`), not by resolved NIDs (`F32CBF34`, `575958A8`); that is the 75.
+
+**The depth map is a different pass (open, not blocking).** When pass 1 ends (`FUN_8103f11e`'s second
+switch, case 0) the player calls `FUN_81042b68`, then `FUN_81042b92`. That begins the 256 x 256 depth-only
+scene and clears depth to `1.0` if `DAT_8151c6ec` else `0`. `DAT_8151c6ec` is
+`FUN_81043388(!(*(FUN_811704aa() + 0x11d50) == 0))`, set in `ShipShadow_BuildLightMap`, where the same
+flag decides whether `FUN_810417f2` (the `track_proximity_shadow` draw) runs. Then the player calls
+`FUN_810431a0`, which is unread. It decides when the receiver's `stored - fragment < 0` takes
+`occlusionMap.x`, so it decides *where* the shadow shows, not how dark it is.
+
+**Ours already draws this law on the 2048 road (confidence 90, measured).** The `original` tier's
+coverage map feeds `shadow::shadowed`, and on a fragment whose combine is the generic one
+(`SunTerms::known`) that subtracts `coverage * sun.delta`, the sun term, rather than multiplying by
+`MAP_STRENGTH`. Probe: with `MAP_STRENGTH` set to `1e-6` (still on, so the coverage is computed), the
+Empire Climb grid pair re-renders byte-for-byte the same (0 of 522,240 pixels differ) and scores
+the same (14.02). The probe also gives each shadow's ratio of its mean to a 6-pixel ring around it, divided by
+the same ratio in ours with `shadows = off`:
+
+| Shadow | Ours | The original's frame |
+| --- | ---: | ---: |
+| ahead of the player | 0.81 | 0.84 |
+| right lane | 0.70 | 0.84 |
+| far, under the opponents | 0.81 | 0.90 |
+
+The original's frame differs from ours outside the shadows, so its column is a bracket, not a
+measurement. `MAP_STRENGTH` still reaches a 2048 surface whose combine is not the generic one (a glass
+floor, a light cone). What is left on the road is *where* and *how soft* the shadow is, not how dark
+inside it. Candidates: the 1024 x 1024 one-map fit against our per-craft maps, the depth gate above,
+and the receiver's `lightmap.a` and `1 - shadowLightSpecularDiffuse.w` factors on the sun term (whether
+our road's `sun.delta` carries both is not checked here).
+
+**Omega: checked, differs in mechanism, agrees in law.** Omega's receiver also multiplies only the sun
+diffuse and sun lobe by `S`, and live `S` reaches 0 inside a craft's shadow
+([track-shadow.md](../ps4-omega-eu/track-shadow.md)). Its `S` comes from cascaded exponential depth maps,
+not a cleared colour target. Omega's PS4 materials carry the `ShadowColour` hash at `+0x724`
+([rcsmaterial.md](../../../formats/rcsmaterial.md)), but its programs are not read. Ours draws Omega
+through the same `shadowed` path, so neither title needs a strength constant.
+
 ## Omega
 
 Checked, differs (confidence 75), from `/omega/eboot-ps4-omega-eu.bin`; the re-shipped
@@ -248,8 +346,10 @@ Checked, differs (confidence 75), from `/omega/eboot-ps4-omega-eu.bin`; the re-s
 
 ## Open
 
-- What the ship-shadow target's colour holds (the shadowed `S`, above), and the depth
-  orientation that makes `stored - fragment < 0` the shadowed branch.
+- The depth pass: what `FUN_810431a0` draws into the 256 x 256 depth map, and the depth orientation
+  that makes `stored - fragment < 0` the shadowed branch ("What the caster pass writes").
+- The GXM NIDs in `FUN_812f7bc8`, `FUN_81042b0e` and `FUN_81042b92` (`F32CBF34`, `575958A8`,
+  `C18B706B`, `14BD831F`), which would turn the clear's draw state from argument values into a read.
 - Whether Vita3K can render this pass at all: read its handling of a
   depth-format render target sampled as a texture, or capture the original on
   a real Vita (none available). Until then no still can confirm the mechanism.

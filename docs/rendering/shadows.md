@@ -847,8 +847,11 @@ pairs, the hull first) and reading the second caster list; until then the defaul
 three exponential cascades out to 254.9.
 
 **2048's craft maps are cast along `Ship shadow direction` since 2026-12-07** (`Assets::ship_axis`), the receiver law is read
-(`S` scales the sun diffuse and lobe only; in shadow `S` is the target's colour texel, unread) and the strength is not:
-[ship-shadows.md](../ghidra/functions/vita-2048-eu-v104/ship-shadows.md), "The road receiver". Omega's files author no such key.
+(`S` scales the sun diffuse and lobe only), and so is the strength: the casters draw black (`ShadowColour`) into a target
+cleared to white, so in shadow `S = 0` and the sun term is gone, with no residual (75). Ours already draws that on the 2048
+road through `shadowed`'s sun subtraction, not `MAP_STRENGTH` (measured 2026-12-07: the multiply's constant does not reach the
+Empire Climb frame): [ship-shadows.md](../ghidra/functions/vita-2048-eu-v104/ship-shadows.md), "What the caster pass writes".
+Omega's files author no such key.
 
 ## Pushing it further, and what it is actually blocked on
 
