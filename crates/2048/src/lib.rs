@@ -180,8 +180,10 @@ pub const TITLE: &Title = &Title {
                 range: 1.0,
                 calmed_by_boost: true,
             },
-            // `0x811c69ca` -> `0x81174cb0` checks `player_ship->slot == ship->slot`.
-            player_only: true,
+            // Every ship submits: the original's candidate list at the Empire Climb grid holds
+            // all eight ships' lights (`docs/ghidra/functions/vita-2048-eu-v104/engine-light.md`,
+            // "The candidate list read live"); `0x81174cb0` only picks which state is compared.
+            player_only: false,
         }),
         // **Off, unmeasured**: HD's single-sided flare shapes (`Authored::front_faces_only`)
         // are checked against this title's file, not assumed - no Vita capture reads it.
