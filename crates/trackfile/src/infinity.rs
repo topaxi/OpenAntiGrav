@@ -1,6 +1,10 @@
 //! A figure-eight circuit whose crossing is a vertical loop, built from
 //! arithmetic alone so the same track comes out on every platform.
 //!
+//! The loop is sunk: its circle is centred on grade, its lowest point a radius below it,
+//! and the entry and exit ramp down into it, so the flat pass crosses at ground level through
+//! the middle of the circle.
+//!
 //! The base curve is a lemniscate in the ground plane. Its two passes through
 //! the crossing meet at a right angle. One pass stays flat; the other is cut
 //! at the crossing and replaced by a full vertical loop that drifts sideways
@@ -27,7 +31,7 @@ const LOOP_DRIFT: f32 = 80.0;
 /// Sideways drift of the entry and exit strips from the loop's axis.
 const LOOP_SIDE: f32 = 60.0;
 /// Arc length on either side of the crossing that the loop and its lead-in replace.
-const WINDOW: f32 = 760.0;
+const WINDOW: f32 = 920.0;
 
 type V3 = [f32; 3];
 
@@ -139,8 +143,10 @@ fn centre_line() -> Vec<Sample> {
         let f = k as f32 / lead_steps as f32;
         let base = at(s0 - WINDOW + lead * f);
         let off = -LOOP_SIDE * smooth(f);
+        let mut pos = add_scaled(base, side, off);
+        pos[1] -= LOOP_RADIUS * smooth(f);
         samples.push(Sample {
-            pos: add_scaled(base, side, off),
+            pos,
             on_loop: false,
         });
     }
@@ -148,7 +154,7 @@ fn centre_line() -> Vec<Sample> {
     for k in 0..loop_steps {
         let phi = loop_len * k as f32 / loop_steps as f32;
         let x = LOOP_RADIUS * phi.sin() + LOOP_DRIFT * phi - half_run;
-        let y = LOOP_RADIUS * (1.0 - phi.cos());
+        let y = -LOOP_RADIUS * phi.cos();
         let off = -LOOP_SIDE + 2.0 * LOOP_SIDE * smooth(phi / loop_len);
         samples.push(Sample {
             pos: from_centre(x, y, off),
@@ -159,8 +165,10 @@ fn centre_line() -> Vec<Sample> {
         let f = k as f32 / lead_steps as f32;
         let base = at(s0 + half_run + lead * f);
         let off = LOOP_SIDE * (1.0 - smooth(f));
+        let mut pos = add_scaled(base, side, off);
+        pos[1] -= LOOP_RADIUS * (1.0 - smooth(f));
         samples.push(Sample {
-            pos: add_scaled(base, side, off),
+            pos,
             on_loop: false,
         });
     }
