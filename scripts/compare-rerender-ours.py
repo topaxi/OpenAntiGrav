@@ -154,6 +154,7 @@ def rerender(pj, binary):
     flags = hd_flame_clock_flags(rec, flags)
     flags = settled_2048_menu_flags(rec, flags)
     flags = ce.recorded_mine_volume_flags(rec, flags)
+    flags = ce.hud_text_phase_flags(rec, pair_dir, flags)
     flags = ce.countdown_flags(rec, flags, ce.go_tick())
     flags = ce.detonator_picture_flags(rec, flags, ce.go_tick())
     flags = ce.pure_lag_flags(rec, flags, ce.go_tick())

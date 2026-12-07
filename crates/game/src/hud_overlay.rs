@@ -350,6 +350,26 @@ impl Overlay {
         }))
     }
 
+    /// Draws the text of a title with whole-pixel text (`HudArt::whole_pixel_text`) `rows` pixels lower
+    /// than its rule says, `0` being the rule. **For the compare pairs only, never play**: the original's
+    /// text row alternates between two adjacent rows (`docs/formats/2048-hud.md`, "The original's text row
+    /// alternates 13 and 14"), and a pair whose reference caught the lower one is compared against that
+    /// phase. Idempotent; no effect on a title without whole-pixel text.
+    pub fn set_text_rows_down(&mut self, rows: u8) {
+        let top = self
+            .art
+            .whole_pixel_text
+            .map(|text| text.value.top_texels.saturating_sub(rows));
+        for renderer in [
+            &mut self.values,
+            &mut self.captions,
+            &mut self.rows,
+            &mut self.skin,
+        ] {
+            renderer.set_whole_pixel_text(top);
+        }
+    }
+
     /// Leaves the song-name marquee out (`true`) or draws it again.
     pub fn hold_song_line(&mut self, held: bool) {
         self.song_line_held = held;
