@@ -285,7 +285,7 @@ impl RaceSim {
     #[must_use]
     pub fn craft_pose(&self, slot: usize) -> Pose {
         let ship = &self.world.ships[slot];
-        let roll = oag_render::roll::display_rotation(
+        let roll = oag_race::roll::display_rotation(
             Vec3::NEG_Z,
             ship.physics.roll_phase,
             ship.physics.steer_lean,

@@ -659,12 +659,7 @@ pub(super) fn finish_vertical_fov(
         (authored + offset_deg.to_radians())
             .clamp(FOV_GUARD_DEG.0.to_radians(), FOV_GUARD_DEG.1.to_radians())
     };
-    let kicked = if kick == 0.0 {
-        authored
-    } else {
-        let widen = 1.0 + kick * gain;
-        2.0 * ((authored * 0.5).tan() * widen).atan()
-    };
+    let kicked = crate::boost_kicked_fov(authored, kick, gain);
     oag_render::camera::fit_vertical_fov(kicked, AUTHORED_ASPECT, aspect)
 }
 
@@ -938,10 +933,11 @@ impl RaceView {
         // The destroy camera zooms to frame the wreck, with no speed widen:
         // `FUN_08880c04` writes `g_camera_fov_degrees` from its own field.
         let widened_deg = match self.destroy_camera_now() {
-            Some(destroyed) if self.camera_override.is_none() => destroyed.fov,
-            _ => authored_fov + SPEED_FOV_GAIN_DEG * forward_speed,
-        }
-        .clamp(FOV_GUARD_DEG.0, FOV_GUARD_DEG.1);
+            Some(destroyed) if self.camera_override.is_none() => {
+                destroyed.fov.clamp(FOV_GUARD_DEG.0, FOV_GUARD_DEG.1)
+            }
+            _ => crate::speed_widened_fov_deg(authored_fov, forward_speed),
+        };
         let authored = setting.apply(widened_deg.to_radians());
         // At the draw alpha with the speed terms, so a module's ramp does not step at the tick.
         let offset = self.camera_scalar_between(

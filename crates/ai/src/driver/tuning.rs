@@ -106,6 +106,9 @@ pub struct Tuning {
     /// point being aimed at, not where the craft ends up, so it is a backstop
     /// and this decides how wide the field runs.
     pub corridor_use: f32,
+    /// Preferred lanes across the corridor and changes between them
+    /// ([`super::lanes`]). `None`, the default, is the driver without them.
+    pub lanes: Option<super::lanes::Lanes>,
     /// The lowest both-sides airbrake command that counts as braking.
     ///
     /// **`oag_physics::controls::update` gates the brake on both inputs being
@@ -226,6 +229,7 @@ impl Default for Tuning {
             curvature_chord: None,
             brake_margin: 0.05,
             corridor_use: 0.6,
+            lanes: None,
             brake_floor: 0.35,
             brake_gain: 2.0,
             trail_deadband: 0.05,

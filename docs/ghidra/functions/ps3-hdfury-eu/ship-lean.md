@@ -107,7 +107,7 @@ The handedness on HD is read from the triple, not from a second steering capture
 
 **Ported**: `oag_physics::SteerLean` per craft, filled from `<Tilt>` by
 `oag_raceplay::load::code_laws` under `CraftLaws::tilt_steer_lean` (`oag_hd::race::CRAFT_LAWS`,
-measured), drawn through `oag_render::roll::display_angle`.
+measured), drawn through `oag_race::roll::display_angle`.
 
 **Withdrawn**: the "about 15 degrees of visual banking" in
 [rpcs3-capture.md](../../../reverse-engineering/rpcs3-capture.md) was a teleport with no input,

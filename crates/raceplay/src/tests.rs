@@ -27,6 +27,7 @@ mod camera;
 mod campaign_event;
 mod cannon_draw;
 mod catch_up;
+mod chase_fov;
 mod cockpit_hit;
 mod contact_cues;
 mod correction;

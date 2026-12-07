@@ -1418,6 +1418,7 @@ impl Race {
                     for slot in [a, b] {
                         self.core.sim.original_ai_pair_contact(slot, contact.point);
                     }
+                    self.core.sim.report_pair_contact([a, b], &contact);
                     for slot in [a, b] {
                         let ship = &mut self.core.sim.world.ships[slot];
                         let racing = ship.physics.craft_state == oag_physics::CraftState::Racing;

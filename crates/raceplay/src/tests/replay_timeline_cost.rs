@@ -211,7 +211,7 @@ fn changed(a: &[(&'static str, u64)], b: &[(&'static str, u64)]) -> Vec<&'static
 /// One craft's drawn pose: where `SimRace::player_pose` puts the player's, for any slot.
 fn pose(race: &Race, slot: usize) -> (Vec3, Quat) {
     let ship = &race.core.sim.world.ships[slot];
-    let roll = oag_render::roll::display_rotation(
+    let roll = oag_race::roll::display_rotation(
         Vec3::NEG_Z,
         ship.physics.roll_phase,
         ship.physics.steer_lean,

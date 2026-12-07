@@ -4,18 +4,15 @@
 //!
 //! Recovered at confidence 88 - see
 //! `docs/ghidra/functions/psp-pulse-usa/input-bindings.md#the-roll-is-drawn-0x87c-eases-into-0x880-which-rolls-the-ship-about-its-nose`.
-//! Two call sites use it: the ship's own transform
-//! (about its forward axis) and the internal camera's up vector (about the
-//! view axis) - both documented at their own call site, not here, since this
-//! module owns only the shared angle.
+//! It turns the drawn hull (about its forward axis) and the internal and backward cameras'
+//! up vectors (about the view axis), each documented at its own call site; this module owns
+//! only the shared angle. It sits beside [`crate::chase_rig`], not in a renderer, so a caller
+//! that draws without `oag-render` rolls a hull the same way.
 //!
-//! `roll_phase` is taken as a plain `f32` everywhere in this module rather
-//! than `oag_physics::ShipState`, the same way [`super::camera::Target`] is
-//! three vectors rather than a `Ship`: `oag-render` does not depend on
-//! `oag-physics` and this crate's own convention is a plain value at the
-//! boundary, not a gameplay type.
+//! `roll_phase` is taken as a plain `f32` rather than `oag_physics::ShipState`, the same way
+//! [`crate::chase_rig::Target`] is three vectors rather than a ship.
 
-use oag_core::math::{Quat, Vec3};
+use oag_core::math::{Quat, Vec3, quat_from_axis_angle};
 
 /// The angle a completed roll (`roll_phase` at `+/-1.0`, fully eased) turns
 /// through, in radians.
@@ -37,8 +34,8 @@ pub const FULL_TURN: f32 = 6.28;
 /// right stick, a left roll (left wing down) for a left-first gesture, whose phase
 /// ramps negative.
 ///
-/// **Measured, confidence 92, and read the other way round until 2026-10-21.** The
-/// 2026-09-08 capture pinned `entity+0x880` at `0.0`, `+/-0.2`, `+/-0.35` and read the
+/// **Measured, confidence 92** (the module page above). A capture pinned
+/// `entity+0x880` at `0.0`, `+/-0.2`, `+/-0.35` and read the
 /// drawn matrix back: `row0 = scale*cos(angle)*body_row0 + scale*sin(angle)*body_row1`,
 /// scale `0.75`. Row 0 of the original's basis is the hull's **left**, not its right
 /// (`oag_trace::replay::Basis::LeftUpForward`, measured; `right x up = forward` in the
@@ -112,14 +109,14 @@ pub fn display_angle(roll_phase: f32, steer_lean: f32) -> f32 {
 /// for the up vector. The hull's own rotation is [`display_rotation`].
 #[must_use]
 pub fn rotation(axis: Vec3, roll_phase: f32) -> Quat {
-    Quat::from_axis_angle(axis, angle(roll_phase))
+    quat_from_axis_angle(axis, angle(roll_phase))
 }
 
 /// The rotation [`display_angle`] describes, about `axis`, the ship's local
 /// nose for the model matrix and everything placed on the drawn hull.
 #[must_use]
 pub fn display_rotation(axis: Vec3, roll_phase: f32, steer_lean: f32) -> Quat {
-    Quat::from_axis_angle(axis, display_angle(roll_phase, steer_lean))
+    quat_from_axis_angle(axis, display_angle(roll_phase, steer_lean))
 }
 
 #[cfg(test)]
@@ -132,6 +129,31 @@ mod tests {
         assert_eq!(display_angle(0.0, 1.0), LEAN_SCALE * ROLL_DIRECTION);
         assert_eq!(display_angle(0.3, 0.0), angle(0.3));
         assert!((display_angle(0.3, 0.8) - (angle(0.3) + 0.4 * ROLL_DIRECTION)).abs() < 1e-6);
+    }
+
+    /// The rotations turn about the axis they are given by the angle the law draws: the
+    /// hull's nose stays put, and a vector across it turns through [`display_angle`].
+    #[test]
+    fn the_rotations_turn_about_their_axis_by_the_drawn_angle() {
+        let axis = Vec3::NEG_Z;
+        for (phase, lean) in [(0.0, 0.0), (0.3, 0.0), (-0.7, 0.5), (1.0, -1.0)] {
+            let turn = display_rotation(axis, phase, lean);
+            assert!((turn * axis - axis).length() < 1e-6);
+            let across = turn * Vec3::X;
+            let turned = oag_core::math::atan2(across.y, across.x);
+            let expected = display_angle(phase, lean);
+            // About -Z a positive angle turns X toward -Y, so the drawn angle is the negated one.
+            let off = |a: f32, b: f32| {
+                let (s, c) = oag_core::math::sin_cos(a - b);
+                s.abs() + (1.0 - c)
+            };
+            assert!(
+                off(turned, -expected) < 1e-5,
+                "phase {phase} lean {lean}: turned {turned}, law {expected}"
+            );
+            let plain = rotation(axis, phase) * Vec3::X;
+            assert!(off(oag_core::math::atan2(plain.y, plain.x), -angle(phase)) < 1e-5);
+        }
     }
 
     #[test]

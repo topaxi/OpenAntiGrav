@@ -239,9 +239,37 @@ disc, for a caller that has no title at all (a demo, a web page's background):
 `--track-file` does, `start(setup, view, craft)` keeps that many craft, all
 flown by the AI with slot 0 on the autopilot, as an attract demo has it. The
 ship, `ship()`, is ours, tuned so the AI laps at about 150 units a second and a
-mag floor holds it through a vertical loop. The test
-`tests::track_race::every_craft_laps_a_track_file_with_no_disc` races three
-craft on the fixture oval.
+mag floor holds it through a vertical loop. The track's speed pads are armed.
+The test `tests::track_race::every_craft_laps_a_track_file_with_no_disc` races
+three craft on the fixture oval and sees each take its speed pad.
+
+The ship is sized in a Pulse craft's proportions, measured on Pulse PSP EU
+(`Data\Ships\<Team>\handlingstats.xml` and `Data\XML\HandlingStats.xml`, read
+with `oag-wad cat ... --expand`; ratios only, no values carried): the hull's
+`<Misc length>` is about a third of a 40-wide road (a quarter once the craft's
+global `0.75` scale applies, `oag_physics::hover::TARGET_GLOBAL_SCALE`), its width
+about a third of its length; the hover target is `0.75 * ride_height`, about a
+tenth of the road's width; airborne gravity is `flight_gravity` units/s² times the
+class scale (`docs/physics/airborne-ground-truth.md`), so a jump's airtime at a
+given take-off speed and angle comes out as Pulse's.
+
+A completed barrel roll's payout adds `Engine::turbo` to the thrust for
+`roll_turbotime` (`oag_physics::ShipState::roll_payout_timer`). `ship()` takes
+Pulse's own figure, `turbo="200"`, the same in all four of Assegai's
+`<Engine>` classes on Pulse PSP EU: against our engine `amount` of `0.6`, about
+Pulse's `0.564` class once scaled (`oag_gameplay::handling::ENGINE_AMOUNT_SCALE`),
+the payout is about three times full thrust, as it is there. An earlier `0.3`
+left a roll's payout with no visible boost.
+`tests::track_race::the_no_disc_ship_is_boosted_by_a_rolls_payout` holds it.
+
+What such a caller draws without the view comes from the same code the game uses:
+the barrel roll's drawing law is `oag_race::roll`, beside `oag_race::chase_rig`;
+the chase view's field of view is `oag_raceplay::speed_widened_fov_deg` (the
+original's speed widen), `boost_kicked_fov` and `step_boost_kick` (the boost
+kick), which the game's own views call (`tests::chase_fov`); a craft's latest
+wall or craft contact is `RaceSim::last_contact_of`, a per-tick output kept out
+of `state_hash`
+(`tests::track_race::a_wall_contact_is_reported_and_kept_out_of_the_state_hash`).
 
 ### Measuring a track's loops
 
@@ -256,6 +284,24 @@ of curvature against the turn; the csv is the side view, point by point. It read
 any track file, so a disc circuit exported to one
 (`cargo run -p oag-raceplay --example export_track -- <image> <track or -> <out.track.toml>`,
 written under `data/` and never committed) is measured the same way as one of ours.
+
+### Measuring a track's gaps and pads
+
+```sh
+cargo run -p oag-trackfile --example track_gaps -- <manifest.track.toml>
+```
+
+For every spline path, the road a craft flies (the feeding path's tail, the path,
+the next path's head, so a path joined by junctions is not closed on itself):
+every stretch with no `Floor` or `MagFloor` under it (a ray along the point's
+own down from 20 above, 40 long) with its length, the drop and the pitch at
+both lips, then a point-by-point profile; and every speed pad's distance along
+the path, its offset across and its box. On Pulse PSP EU's `13_Track` (Platinum
+Rush) the tool finds one gap (no floor under nine consecutive points, the spline
+running straight across; not yet confirmed against a picture), 54 units long on a 30-wide stretch, taken
+off a ramp climbing at about 6.5 degrees, landing at the lip's height on a 6
+degree downslope, with a speed pad on the take-off lip; pads are about a quarter
+of the road wide and as long as wide, often in twos and threes side by side.
 
 ## Zone mode on a track file
 

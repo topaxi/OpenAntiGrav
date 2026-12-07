@@ -1287,7 +1287,7 @@ changed. Left on the table: the PPSSPP photograph of the hull under a held stick
 Confidence **95** for the law (instruction-level read, an exact fit over every
 input it has, and a second live leg on its consumer). Ported as
 `oag_physics::controls::update_steer_lean` (unhashed `ShipState::steer_lean`),
-drawn through `oag_render::roll::display_angle` and pinned by
+drawn through `oag_race::roll::display_angle` and pinned by
 `crates/trace/tests/steer_lean_ground_truth.rs`.
 
 **Other titles.** Pure's `0x08925054` is this function literal for literal
