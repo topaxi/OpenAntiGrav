@@ -73,7 +73,10 @@ fn the_lock_names_the_craft_it_is_over() {
         seeking |= race.core.sim.lock_of(0).visible() && !race.core.sim.lock_of(0).locked();
     }
     assert!(seeking, "never seen seeking");
-    assert!(race.core.sim.lock_of(0).locked(), "not locked after 60 ticks");
+    assert!(
+        race.core.sim.lock_of(0).locked(),
+        "not locked after 60 ticks"
+    );
     race.core.sim.world.ships[0].pickup.weapon = None;
     tick_parked(&mut race, at);
     assert_eq!(race.core.sim.lock_target_of(0), None);
