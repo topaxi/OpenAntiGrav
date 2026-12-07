@@ -137,6 +137,7 @@
 5dc58dfb67fca3c2	generic
 5f6021f5405ad30d	generic
 5fcab49d10eb632f	generic
+5fcab49d10eb632f	matcher:emistint
 602369d04c366413	generic
 613ce0d12dcf483f	generic
 61b123ce3d49fd5c	generic
@@ -267,7 +268,7 @@ a999f4e2667d5560	matcher:glow_layer
 aafc4b301105caad	generic
 aafc4b301105caad	matcher:alpha_emissive
 ab0b13e13b31d57e	generic
-abeabf2c8d8e36c1	generic
+abeabf2c8d8e36c1	matcher:emistint
 abfd4bec42826faa	generic
 ac087ce164030901	generic
 acbc8f568c0b9137	generic
