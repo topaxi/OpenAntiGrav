@@ -140,16 +140,19 @@ mod tests {
             let turn = display_rotation(axis, phase, lean);
             assert!((turn * axis - axis).length() < 1e-6);
             let across = turn * Vec3::X;
-            let turned = across.y.atan2(across.x);
+            let turned = oag_core::math::atan2(across.y, across.x);
             let expected = display_angle(phase, lean);
             // About -Z a positive angle turns X toward -Y, so the drawn angle is the negated one.
-            let off = |a: f32, b: f32| (a - b).sin().abs() + (1.0 - (a - b).cos());
+            let off = |a: f32, b: f32| {
+                let (s, c) = oag_core::math::sin_cos(a - b);
+                s.abs() + (1.0 - c)
+            };
             assert!(
                 off(turned, -expected) < 1e-5,
                 "phase {phase} lean {lean}: turned {turned}, law {expected}"
             );
             let plain = rotation(axis, phase) * Vec3::X;
-            assert!(off(plain.y.atan2(plain.x), -angle(phase)) < 1e-5);
+            assert!(off(oag_core::math::atan2(plain.y, plain.x), -angle(phase)) < 1e-5);
         }
     }
 
