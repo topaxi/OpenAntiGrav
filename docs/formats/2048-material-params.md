@@ -414,6 +414,42 @@ compare.
   No term was scaled on a guess, so Tower is unchanged.
 - **Fragment-program blend in the executable:** [fragment-programs.md](../ghidra/functions/vita-2048-eu-v104/fragment-programs.md).
 
+## The etched glass floor: `fc01_emissive_Alpha_EmisTint` is an unlit tint of its own picture (2026-12-07, `ec-glass`)
+
+**Claim (from play):** Empire Climb's transparent glass floors draw white where the original draws blue/teal.
+
+- **Which draws.** Tower's `track.rcsmodel` draws its glass floor with `fc01_emissive_Alpha_EmisTint` (texture
+  `objectlibrary/textures/track_a_glass_etched.gxt`, state mode 1 blended): 7 material instances, about 900
+  triangles, e.g. the ramp at x 274..1021, y 6..134, z 1505..1855 and the spire at y 1300..1380. Pose
+  `--pose 330,28,1640,0` looks down it.
+- **The authored tint.** Each instance authors `emisiveTint` (`0x7e05dea4`, `~crc32("emisiveTint")`, the name as the
+  file spells it): `(0.459, 1, 1)` on the floor instances, `(1, 1, 1)` on one (material 1290). Confidence 95
+  (read off the decoded headers by the ground-truth test).
+- **The program.** The family's fragment programs (`vita-usse.py disasm`, `data.psarc` entries #1, #3, #5, ...,
+  five instructions, parameters `emisiveTint`, `fogColour`, sampler `DiffuseAlphaMap`) read:
+
+  ```text
+  mul.f16 pa0.xyz, emisiveTint.xyz, texel.xyz      ; tint * D
+  mad.f16 r0, pa0, texel, -fogColour               ; tint * D * D - fog
+  mad.f16 pa0, pa0.wwww, r0, fogColour             ; fog + f * (tint * D^2 - fog)
+  pck     pa0.w, texel.w                           ; alpha = D.a
+  ```
+
+  **`rgb = fog(emisiveTint * D^2)`, `a = D.a`: no ambient, no sun, no lightmap, no vertex light**, and the tint
+  multiplies **outside** the square. Confidence 85 (the listing is five instructions, the fog interpolant's
+  position is read by analogy with `fc01_emissive_simple`). Before this the family took the generic lit reading
+  (the tint ignored, the road's warm light on a white etched picture, which is the white floor the player saw).
+- **Implementation.** `psp2::vita_slots::vita_emistint_slots` gives each instance a glow-table row of
+  `PROGRAM_VITA_TINTED_EMISSIVE` (42) carrying its tint, and `is_vita_unlit_emissive` takes it off the ambient and
+  sun terms; `shade.wesl` multiplies `surface_linear` by the row's tint. The tint stays linear and unsquared, like
+  every other 2048 emissive tint here. The law comes from one shared `objectlibrary` file, so it applies to every
+  circuit that uses the family (Park, Sol, Bridge, Arena, Mall, Tower, Square, Cathedral, Subway, Altima).
+- **Omega: checked, applies in name, not wired.** Omega re-ships the file (tower 38 draws) with the same
+  `emisiveTint` uniform, but its pixel program also declares `constantAmbientColour`, `liveLighting0diffuse` and
+  a lightmap sampler (shader census `450e98e866afa3b8`), so its combine is a lit one and the GCN body is unread.
+  `vita_emistint_slots` returns nothing on PS4. Ground truth:
+  `crates/mesh/tests/psp2_decal_lerp_ground_truth.rs`.
+
 ## `fc07_blend_vertred_lambert_2diff`: the second picture is read (2026-11-18, `w2048-fc07`)
 
 The family binds `DiffuseMap` and `DiffuseMap01` (the "picture is the sampler named `DiffuseMap`"
