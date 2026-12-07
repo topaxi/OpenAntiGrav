@@ -97,9 +97,11 @@ Confidence 55: nothing here reads the bake.
   this one: little-endian, a header of `u32` count and a `u32` that reads `2` or `1`, then
   records of 1,112 bytes (Anulpha Pass: 1,146 probes, 1,274,368 bytes = 16 + 1,146 x 1,112) or of
   88 bytes (its reversed file: 858 probes, 75,520 bytes = 16 + 858 x 88). No `64x32`/`128x64`
-  image set fits that. Not decoded: a 2048 race load names the file as a different layout
-  (`probes::Error::Stride`, `hd_env_probes_ground_truth`) and binds no probes. Whether 2048's hull
-  programs sample a probe or the authored sky paraboloid is unread: open.
+  image set fits that. HD's reader refuses it and a 2048 race load names it as a different layout
+  (`probes::Error::Stride`); 2048's own reader (`oag_vex::psp2_probes`) binds it to the hulls,
+  the nearest probe's six irradiance faces and its reflection map, weighted by the circuit's
+  `Lighting.Ship ... brightness` keys (`hd_env_probes_ground_truth`,
+  `a_2048_circuit_binds_its_probes_through_its_own_reader`).
 - **Omega** (PS4): **checked, differs.** No `.probes` in any archive of the base package (`data00`-`data04`)
   or the patch (`data05`, `data07`-`data09`), so an Omega load binds none of this page's maps. Its circuits ship a
   `track.shprobes` instead (HD circuits too: Modesto Heights 1.1 MB, The Amphiseum 1.4 MB; Tower 3.7 MB, Mall 4.7 MB, Sol
