@@ -785,7 +785,7 @@ The permutations with `occlusionMap` and `shadowMap` (#14, #20) are the same wit
 occlusion texel where the depth test fails) and `s.w y lm.rgb` unsquared. `SpecPower` is the instance's own entry (the
 record before #16 reads `SpecPower src 0x3 reg 0xa`, entry 3 of materials 996/997 is `~crc32("SpecPower") = 0x05fec07d` =
 50); the other uniforms are engine-supplied (`source 0xffff`) and come from the `.EnvSettings` sun through
-`Environment_UploadLightingParams_q`
+`Environment_UploadLightingParams`
 ([lighting-schema.md](../ghidra/functions/vita-2048-eu-v104/lighting-schema.md), "Where the sun reaches a shader").
 
 **The original runs it, and Vita3K translates it faithfully** (confidence 80): the SHA-256 of programs #12 to #22 (#16 is
@@ -815,12 +815,32 @@ original's `road_right` mean is 165.6/120.7/100.0, ours 124.1/103.2/87.7, ours w
 `s.w` is a probe, not a law: the binary reads 0.30 from the file. **Open, unexplained** (law and file inputs agree with
 ours, the emulator's translation is faithful): which runtime input differs.
 
-**Next, a live probe** (not run: two attempts failed on 2026-12-07, a Vita3K boot hang and then the profile's first-visit
-campaign panel, `SPTutorial`, which the walk does not dismiss): `vita-2048-pair.py --walk --event "2048 - Event 1" --node 190
-25 --read-pose` with `--ram-read sw=0x815195f4:f32 --ram-read spec=0x815d1390:hex12 --ram-read diff=0x815d13f0:hex12`, and
-`--ram-poke 0x815d1390=0:f32@26` (with `0x815d1394`, `0x815d1398`) then `--ram-poke 0x815195f4=0:f32@36`; comparing the burst's
-frames before and after each poke says which term lights the original's road. Dismiss the panel first (tap `(882, 480)` on the
-map) or use a profile past it.
+**The live probe (2026-12-07): the original's sun is the file's, `s.w` acts as in ours, the specular is invisible.**
+`vita-2048-pair.py --walk --event "2048 - Event 1" --node 190 25 --read-pose` with `--ram-read sw=0x815195f4:f32 --ram-read
+spec=0x815d1390:hex12 --ram-read diff=0x815d13f0:hex12 --ram-read dir=0x815d13a0:hex12 --ram-read amb=0x815d13e0:hex12
+--ram-read nova=0x815d1400:hex12`, `--ram-poke 0x815d1390=0:f32@26` (and `0x815d1394`, `0x815d1398`) and `--ram-poke
+0x815195f4=0:f32@36` (a probe, refused as a reference; the profile must be past the first-visit campaign panel). The grid pose
+matched ours within 0.32 units and 0.12 degrees.
+
+- **RAM at the grid holds the file's values** (confidence 90): `s.w` 0.30, sun specular `(2.0, 1.271, 0.322)`, diffuse
+  `(3.0, 1.729, 0.976)`, direction `(0, 0.574, 0.819)`, ambient `(0.306, 0.471, 0.698)`, nova `(1, 0, 1)`. Ours feeds the same.
+- **The upload reads them every frame** (confidence 85): each poke shows in the next grab's frame and holds.
+- **Sun specular 0 changes nothing** (frames 14-25 against 27-35, region means in levels): `road_right` 165.5/120.5/99.7 before,
+  165.1/120.1/99.9 after; `road_bottom_r` 157.6/116.8/97.3 before, 157.8/116.8/97.7 after. In the original at this pose the
+  specular `liveLighting0specular * D.a * lm.a * sat(R.L)^50` is under one level on the road, so it has no pool. Ours' is about
+  one level too (the "no specular" row above), so this is not the error either.
+- **`s.w` 0 brightens the sunlit road as much in the original as in ours** (frames 37-39 against 33-36): `road_right` +19.0,
+  +15.2, +9.8 in the original, +16.5, +11.6, +7.5 in ours; `road_bottom_r` +18.1, +15.0, +8.1; `road_left` (no sun, `lm.a`
+  near 0) +0.6, -0.3, -1.6. So the 30 % cut is live in the original and ours applies it right; zeroing it in ours only hides
+  the error. Frames 40-43 drift, for a reason not read, so they are not used.
+
+**Where the error is, then** (confidence 75 that it is one of these two, not which): neither specular nor `s.w`. What is left
+is `scale * lm.rgb + bias`, `diffuse (1 - s.w) lm.a sat(N.L)` and `D^2`. The `s.w` response is 1.15 to 1.3 times ours,
+which points at the sun term's `sat(N.L)` or `lm.a`. Ours uses the vertex normal where #16 uses `road_a_n`. Two candidates:
+the normal map tilting `N` toward the sun (direction `(0, 0.574, 0.819)`), or the lightmap/`D` texel ours samples. The
+deficit is 41 levels in red, which is more than the whole `s.w` response, so the normal map alone can only explain it if the
+road's vertex normals face away from the sun. Next: dump ours' program-40 terms at one `road_right` pixel (`N.L` from the
+vertex normal and from `road_a_n`, `lm`, `D`), and compare `light * D^2` with the original's 165.6/120.7/100.0.
 
 **Omega: checked, applies, not wired.** Omega ships the same file (`data00.psarc`,
 `Data/environments2048/shared/objectlibrary/materials/fc16_phong_Alpha_normal_SpecPow.rcsmaterial`) naming the same engine
