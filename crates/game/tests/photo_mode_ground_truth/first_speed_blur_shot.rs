@@ -15,9 +15,9 @@ const RIGHT_EDGE: (f32, f32, f32, f32) = (0.92, 0.25, 1.0, 0.70);
 
 /// Two speed blur shots of one frozen scene, in one visit, differ by no more than this along the
 /// sides, on average. Measured with the ring settled: 0.02 on HD, 0.00 on Pulse, and 0.00 on 2048
-/// once its chain's exposure follows the still scene at once (`docs/ui/photo-mode.md`, "What ours
-/// does"; left to ease it moved the shot by about 2 % of its light, 1.9 on the sides). Without the
-/// ring's settle: 3.6 and 6.8 on HD, 4.6 and 5.3 on Pulse, 3.8 and 7.6 on 2048.
+/// and Omega once their chains' exposure follows the still scene at once (`docs/ui/photo-mode.md`,
+/// "What ours does"; left to ease it moved the 2048 shot by about 2 % of its light, 1.9 on the
+/// sides). Without the ring's settle: 3.6 and 6.8 on HD, 4.6 and 5.3 on Pulse, 3.8 and 7.6 on 2048.
 const TOLERANCE: f32 = 0.5;
 
 /// The menus to a Time Trial on a disc image.
@@ -101,6 +101,19 @@ fn the_first_speed_blur_shot_of_a_visit_matches_the_one_after_it_on_2048() {
     };
     // 2048's front end goes on into its first event by itself.
     let (left, right, _) = two_shots_of_a_visit(&image, "2048", "boot;", &[]);
+    assert!(left < TOLERANCE, "the left edge is {left} apart");
+    assert!(right < TOLERANCE, "the right edge is {right} apart");
+}
+
+/// The same on Omega, whose tone map adapts its exposure as 2048's composite does: while the mode
+/// is open it follows the still scene at once, so a shot does not depend on the frames before it.
+#[test]
+#[ignore = "needs data/images/omega-ps4-eu.pkg"]
+fn the_first_speed_blur_shot_of_a_visit_matches_the_one_after_it_on_omega() {
+    let Some(image) = oag_testdata::exact("data/images/omega-ps4-eu.pkg") else {
+        return;
+    };
+    let (left, right, _) = two_shots_of_a_visit(&image, "omega", FROM_THE_MENUS, &[]);
     assert!(left < TOLERANCE, "the left edge is {left} apart");
     assert!(right < TOLERANCE, "the right edge is {right} apart");
 }

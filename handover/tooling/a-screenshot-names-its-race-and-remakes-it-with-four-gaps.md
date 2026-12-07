@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [pulse, pure, hd, 2048, omega]
-updated: 2026-12-01
-summary: "Race PNGs remake their race; open: DLC packs, finish and replay shots, modded tune bytes, Omega/2048 exposure"
+updated: 2026-12-07
+summary: "Race PNGs remake their race; open: DLC packs, finish and replay shots, modded tune bytes, 2048/Omega redraw unmeasured"
 size: S (70)
 difficulty: easy (80)
 categories: [tooling, rendering]
@@ -51,11 +51,9 @@ the false load-order warning is gone; HD's redraw is the saved photo's brightnes
 - **A shot taken while watching a replay has no stream of its own**: its race is the replay's.
   The viewer holds the replay; cut it at the playhead the way a rewind does.
 
-- **Omega and 2048 adapt their exposure in chains of their own** (`omega_tonemap`,
-  `wo_composite`) which are not settled on a still scene as HD's now is
+- **Omega's and 2048's exposure are settled on a still scene as HD's is**
   ([shot-png](../../docs/formats/shot-png.md#reading-it-back)); whether their `--from-png`
-  redraws differ from the photo is unmeasured. 2048's two-shot residual (0.23 and 0.33 mean) may be
-  this.
+  redraws differ from the photo is unmeasured.
 
 ## Next Steps
 
