@@ -146,6 +146,11 @@ struct Cli {
     #[arg(long)]
     collision: Option<String>,
 
+    /// Render the collision soup of an own-format track file (its manifest), as `--collision`
+    /// does for a disc circuit.
+    #[arg(long)]
+    collision_file: Option<PathBuf>,
+
     /// Draw `--collision` filled instead of as outlines.
     ///
     /// Reads better for a single surface, and hides everything inside a closed
@@ -438,6 +443,33 @@ fn main() -> Result<()> {
         };
         let data = mesh::read_blob(&cli.archive, name)?;
         return report_nodes(&data, name, only, cli.payload.then_some(cli.payload_bytes));
+    }
+
+    if let Some(manifest) = &cli.collision_file {
+        let loaded = oag_trackfile::read(manifest)?;
+        let style = if cli.solid {
+            collision::Style::Solid
+        } else {
+            collision::Style::Wireframe
+        };
+        let model = collision::build_model("track file", &loaded.track.nodes, style, false);
+        let pitch = cli.pitch.unwrap_or(1.15);
+        if let Some(path) = &cli.screenshot {
+            mesh_render::capture_from(
+                &model,
+                path,
+                1280,
+                960,
+                cli.yaw,
+                pitch,
+                cli.anisotropy,
+                cli.anim_seconds,
+            )?;
+            println!("wrote {}", path.display());
+            return Ok(());
+        }
+        orbit::run(model, cli.yaw, pitch, cli.anisotropy)?;
+        return Ok(());
     }
 
     if let Some(name) = &cli.collision {
