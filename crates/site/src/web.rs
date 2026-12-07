@@ -90,8 +90,8 @@ pub async fn start(
     let wire = Wire::new(
         &device,
         config.format,
-        &wire::track(&site.track, None),
-        &wire::track(&site.track, Some(crate::FINE_CELL)),
+        &wire::track(&site.track),
+        &wire::grid(&site.track, crate::FINE_CELL),
     );
     let escape = Rc::new(RefCell::new(false));
     {

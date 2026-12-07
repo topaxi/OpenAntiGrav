@@ -20,6 +20,7 @@ struct Uniforms {
     colour: [f32; 4],
     eye: [f32; 4],
     viewport: [f32; 4],
+    fade: [f32; 4],
 }
 
 /// What one frame draws with.
@@ -33,8 +34,8 @@ pub struct Frame {
     pub line: f32,
     /// Distance at which a line has faded to its floor; 0 for none.
     pub fade: f32,
-    /// Draw the track's fine grid rather than its collision mesh.
-    pub fine: bool,
+    /// Also draw the track's fine grid, faded out by this distance; 0 for none.
+    pub fine: f32,
     /// Draw the track at all.
     pub track: bool,
 }
@@ -49,17 +50,22 @@ pub struct Wire {
     track_count: u32,
     fine: wgpu::Buffer,
     fine_count: u32,
+    fine_uniforms: wgpu::Buffer,
+    fine_bind_group: wgpu::BindGroup,
     use_fine: bool,
     use_track: bool,
     craft: wgpu::Buffer,
     craft_count: u32,
 }
 
+/// The alpha a line keeps once faded with distance (`Frame::fade`).
+const FADE_FLOOR: f32 = 0.12;
+
 const CRAFT_CAPACITY: u64 = 4096;
 
 impl Wire {
-    /// Builds the pass for a `format` target, with the track's two grids, `track` and
-    /// `fine`, uploaded once.
+    /// Builds the pass for a `format` target, with the track's lines and its fine grid's
+    /// extra lines uploaded once.
     #[must_use]
     pub fn new(
         device: &wgpu::Device,
@@ -127,20 +133,25 @@ impl Wire {
             multiview_mask: None,
             cache: None,
         });
-        let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("site wire uniforms"),
-            size: std::mem::size_of::<Uniforms>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("site wire"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniforms.as_entire_binding(),
-            }],
-        });
+        let uniforms_and_group = |label| {
+            let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size: std::mem::size_of::<Uniforms>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some(label),
+                layout: &layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: buffer.as_entire_binding(),
+                }],
+            });
+            (buffer, group)
+        };
+        let (uniforms, bind_group) = uniforms_and_group("site wire uniforms");
+        let (fine_uniforms, fine_bind_group) = uniforms_and_group("site wire fine uniforms");
         let track_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("site track"),
             contents: bytemuck::cast_slice(track),
@@ -165,6 +176,8 @@ impl Wire {
             track_count: track.len() as u32,
             fine: fine_buffer,
             fine_count: fine.len() as u32,
+            fine_uniforms,
+            fine_bind_group,
             use_fine: false,
             use_track: true,
             craft,
@@ -184,12 +197,20 @@ impl Wire {
                 frame.line,
                 frame.fade,
             ],
+            fade: [FADE_FLOOR, 0.0, 0.0, 0.0],
         };
         queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&u));
+        // The fine grid fades out entirely, so far off only the collision mesh's lines stay.
+        let fine = Uniforms {
+            viewport: [u.viewport[0], u.viewport[1], u.viewport[2], frame.fine],
+            fade: [0.0; 4],
+            ..u
+        };
+        queue.write_buffer(&self.fine_uniforms, 0, bytemuck::bytes_of(&fine));
         let craft = &craft[..craft.len().min(CRAFT_CAPACITY as usize)];
         queue.write_buffer(&self.craft, 0, bytemuck::cast_slice(craft));
         self.craft_count = craft.len() as u32;
-        self.use_fine = frame.fine;
+        self.use_fine = frame.fine > 0.0;
         self.use_track = frame.track;
     }
 
@@ -213,14 +234,15 @@ impl Wire {
         });
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &self.bind_group, &[]);
-        let (track, count) = if self.use_fine {
-            (&self.fine, self.fine_count)
-        } else {
-            (&self.track, self.track_count)
-        };
         if self.use_track {
-            pass.set_vertex_buffer(0, track.slice(..));
-            pass.draw(0..6, 0..count);
+            pass.set_vertex_buffer(0, self.track.slice(..));
+            pass.draw(0..6, 0..self.track_count);
+            if self.use_fine {
+                pass.set_bind_group(0, &self.fine_bind_group, &[]);
+                pass.set_vertex_buffer(0, self.fine.slice(..));
+                pass.draw(0..6, 0..self.fine_count);
+                pass.set_bind_group(0, &self.bind_group, &[]);
+            }
         }
         if self.craft_count > 0 {
             // Twice: additive, so the craft read brighter than the road in the one colour.
