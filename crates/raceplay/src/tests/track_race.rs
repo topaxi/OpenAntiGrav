@@ -54,3 +54,101 @@ fn every_craft_laps_a_track_file_with_no_disc() {
         );
     }
 }
+
+/// A craft steered hard into the oval's wall reports the contact (`RaceSim::last_contact_of`):
+/// on the tick it happened, a unit normal pointing back at the craft, a positive impulse. The
+/// report is a per-tick output beside the wall counters: rewriting it leaves
+/// `RaceSim::state_hash` as it was.
+#[test]
+fn a_wall_contact_is_reported_and_kept_out_of_the_state_hash() {
+    use oag_gameplay::input::{Button, Input};
+    use oag_gameplay::{Controller, InputSnapshot};
+
+    let track = oag_trackfile::fixture::oval();
+    let mut race = track_race::start(
+        track_race::setup(track, track_race::ship(), 7),
+        ViewSetup::headless(),
+        1,
+    );
+    race.core.sim.set_autopilot(false);
+    race.core.sim.world.controllers[0] = Controller::Local;
+    let mut held = Input::new();
+    let mut seen = None;
+    for _ in 0..1200 {
+        held.begin_frame(Button::Cross.bit());
+        let mut inputs = PlayerInputs::none();
+        inputs.set(
+            0,
+            InputSnapshot {
+                buttons: held,
+                stick_x: 1.0,
+                ..InputSnapshot::default()
+            },
+        );
+        race.tick(&inputs);
+        race.core.sim.drain_cues();
+        race.core.sim.drain_mod_sounds();
+        let tick = race.core.sim.world.tick;
+        if let Some(report) = race.core.sim.last_contact_of(0)
+            && report.tick == tick
+            && !report.craft
+        {
+            seen = Some(report);
+            break;
+        }
+    }
+    let report = seen.expect("a craft steered into the wall reports a wall contact");
+    let body = race.core.sim.world.ships[0].physics.body.position;
+    assert!((report.normal.length() - 1.0).abs() < 1e-3, "{report:?}");
+    assert!(report.normal.dot(body - report.point) > 0.0, "{report:?}");
+    assert!(report.impulse > 0.0, "{report:?}");
+
+    let hash = race.core.sim.state_hash();
+    race.core.sim.last_contact = [None; oag_gameplay::MAX_SHIPS];
+    assert_eq!(race.core.sim.state_hash(), hash);
+}
+
+/// A barrel roll's payout (`ShipState::roll_payout_timer`) adds the no-disc ship's
+/// `Engine::turbo` to its thrust: a craft held at full throttle down the start straight runs
+/// faster half a second later with the payout running than without.
+#[test]
+fn the_no_disc_ship_is_boosted_by_a_rolls_payout() {
+    use oag_gameplay::input::{Button, Input};
+    use oag_gameplay::{Controller, InputSnapshot};
+
+    let speed_after = |payout: f32| {
+        let mut race = track_race::start(
+            track_race::setup(oag_trackfile::fixture::oval(), track_race::ship(), 7),
+            ViewSetup::headless(),
+            1,
+        );
+        race.core.sim.set_autopilot(false);
+        race.core.sim.world.controllers[0] = Controller::Local;
+        let mut held = Input::new();
+        let start = oag_race::COUNTDOWN_TICKS as u32;
+        for tick in 0..start + 60 {
+            if tick == start + 30 {
+                race.core.sim.world.ships[0].physics.roll_payout_timer = payout;
+            }
+            held.begin_frame(Button::Cross.bit());
+            let mut inputs = PlayerInputs::none();
+            inputs.set(
+                0,
+                InputSnapshot {
+                    buttons: held,
+                    ..InputSnapshot::default()
+                },
+            );
+            race.tick(&inputs);
+            race.core.sim.drain_cues();
+            race.core.sim.drain_mod_sounds();
+        }
+        let body = &race.core.sim.world.ships[0].physics.body;
+        body.forward().dot(body.linear_velocity)
+    };
+    let (plain, boosted) = (speed_after(0.0), speed_after(1.0));
+    assert!(
+        boosted > plain + 2.0,
+        "plain {plain}, with the payout {boosted}"
+    );
+}

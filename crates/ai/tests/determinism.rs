@@ -238,3 +238,24 @@ fn the_speed_plan_matches_the_committed_reference() {
         "the speed plan on the probe's circuit is not the committed one: {hash:#018x}"
     );
 }
+
+/// Preferred lanes ([`oag_ai::Lanes`]) are opt-in: the default tuning carries none, so every
+/// row of [`REFERENCE`] above is the driver without them. Switched on, they move the field and
+/// still repeat bit for bit, because a lane is a pure function of a driver's seed and phase.
+#[test]
+fn lanes_are_off_by_default_and_deterministic_when_on() {
+    assert_eq!(oag_ai::Tuning::default().lanes, None);
+    let lanes = oag_ai::Lanes {
+        reach: 0.55,
+        hold: oag_ai::Span::new(360.0, 720.0),
+        change: 90.0,
+        away: 0.6,
+    };
+    let off = probe::run(Scenario::Field, 1_800);
+    let on = probe::run_with_lanes(Scenario::Field, 1_800, lanes);
+    assert_eq!(on, probe::run_with_lanes(Scenario::Field, 1_800, lanes));
+    assert_ne!(
+        on.trajectory_hash, off.trajectory_hash,
+        "lanes switched on did not move the field"
+    );
+}

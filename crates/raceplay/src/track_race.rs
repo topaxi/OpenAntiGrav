@@ -27,7 +27,7 @@ pub fn ship() -> oag_physics::Handling {
             amount: 0.6,
             falloff: 1.0,
             gain: 1.0,
-            turbo: 0.3,
+            turbo: 200.0,
         },
         brakes: Brakes {
             amount: -0.5,

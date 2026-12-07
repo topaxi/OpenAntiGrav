@@ -131,6 +131,28 @@ mod tests {
         assert!((display_angle(0.3, 0.8) - (angle(0.3) + 0.4 * ROLL_DIRECTION)).abs() < 1e-6);
     }
 
+    /// The rotations turn about the axis they are given by the angle the law draws: the
+    /// hull's nose stays put, and a vector across it turns through [`display_angle`].
+    #[test]
+    fn the_rotations_turn_about_their_axis_by_the_drawn_angle() {
+        let axis = Vec3::NEG_Z;
+        for (phase, lean) in [(0.0, 0.0), (0.3, 0.0), (-0.7, 0.5), (1.0, -1.0)] {
+            let turn = display_rotation(axis, phase, lean);
+            assert!((turn * axis - axis).length() < 1e-6);
+            let across = turn * Vec3::X;
+            let turned = across.y.atan2(across.x);
+            let expected = display_angle(phase, lean);
+            // About -Z a positive angle turns X toward -Y, so the drawn angle is the negated one.
+            let off = |a: f32, b: f32| (a - b).sin().abs() + (1.0 - (a - b).cos());
+            assert!(
+                off(turned, -expected) < 1e-5,
+                "phase {phase} lean {lean}: turned {turned}, law {expected}"
+            );
+            let plain = rotation(axis, phase) * Vec3::X;
+            assert!(off(plain.y.atan2(plain.x), -angle(phase)) < 1e-5);
+        }
+    }
+
     #[test]
     fn ease_of_zero_is_zero() {
         assert_eq!(ease(0.0), 0.0);
