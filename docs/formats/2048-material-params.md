@@ -834,14 +834,51 @@ matched ours within 0.32 units and 0.12 degrees.
   near 0) +0.6, -0.3, -1.6. So the 30 % cut is live in the original and ours applies it right; zeroing it in ours only hides
   the error. Frames 40-43 drift, for a reason not read, so they are not used.
 
-**Where the error is, then** (confidence 75 that it is one of these two, not which): neither specular nor `s.w`. What is left
-is `scale * lm.rgb + bias`, `diffuse (1 - s.w) lm.a sat(N.L)` and `D^2`. The `s.w` response is 1.15 to 1.3 times ours,
-which points at the sun term's `sat(N.L)` or `lm.a`. Ours uses the vertex normal where #16 uses `road_a_n`. Two candidates:
-the normal map tilting `N` toward the sun (direction `(0, 0.574, 0.819)`), or the lightmap/`D` texel ours samples. The
-deficit is 41 levels in red, which is more than the whole `s.w` response, so the normal map alone can only explain it if the
-road's vertex normals face away from the sun. Next: dump ours' program-40 terms at one `road_right` pixel (`N.L` from the
-vertex normal and from `road_a_n`, `lm`, `D`), and compare `light * D^2` with the original's 165.6/120.7/100.0.
+**Which term, measured (2026-12-07, `ec-road-terms`): none of the three; the original's road carries a red-heavy light that stays with the sun at 0.** Same
+walk and recipe as above (`vita-2048-pair.py --walk --event "2048 - Event 1" --node 190 25 --read-pose`, burst of 44 frames 0.18 s apart, a private copy
+of the progressed Vita3K profile), one live poke per boot, ours rendered with the pair's recorded flags and the same term zeroed in the shader. A poke shows
+one frame after it is written. Region means over frames 13-23 (before) and 26-31 (after), RGB levels, regions as in the table above:
 
-**Omega: checked, applies, not wired.** Omega ships the same file (`data00.psarc`,
+| Poke (original) / edit (ours) | `road_left` before -> after | `road_right` | `road_bottom_r` |
+| --- | --- | --- | --- |
+| original: sun diffuse `0x815d13f0..f8` to 0 | 70.6,57.3,50.1 -> 52.4,43.2,39.5 | 168.4,122.9,102.0 -> 96.0,64.7,57.0 | 163.7,122.8,103.1 -> 86.3,61.0,54.8 |
+| ours: `scene.light.sun` to 0 | 57.7,52.1,46.6 -> 38.6,37.5,35.5 | 124.1,103.2,87.7 -> 41.1,39.0,38.3 | 120.3,101.0,87.1 -> 43.5,41.8,41.4 |
+| original: `novaScaleBiasPower.x` `0x815d1400` to 0 | 71.6,58.0,50.6 -> 46.5,34.1,27.7 | 173.9,129.1,108.5 -> 131.6,85.9,62.4 | 161.9,120.9,101.5 -> 125.1,85.4,63.1 |
+| ours: `scale` to 0 in program 40 | 57.7,52.1,46.6 -> 34.6,29.9,25.4 | 124.1,103.2,87.7 -> 99.1,79.1,63.0 | 120.3,101.0,87.1 -> 84.3,65.6,50.7 |
+
+- **The sun term is not the error** (confidence 60: one boot, the poke on and off within it, ours a second render). Zeroing the sun drops the original by -18/-14/-11 (left), -72/-58/-45 (right), -77/-62/-48 (bottom),
+  ours by -19/-15/-11, -83/-64/-49, -77/-59/-46: the same size. Inverting the composite per pixel (`sqrt(E c L / (1 + L))`, `L = dot(E c, (0.3, 0.59, 0.11))`,
+  `E = 1.15`, no bloom or vignette, so absolute values carry about a 20 % bias that ours' own dump shows and cancels in a ratio) over the 109,423 road
+  pixels of the pair (program-40 pixels, found from ours' constant-colour renders), the sun's contribution in the original is 1.13 times ours' in every
+  channel (0.448, 0.270, 0.166 against 0.395, 0.242, 0.145 on the right half): a scalar well inside the pose and tone-curve error, and not the +50 % that
+  red alone would need.
+- **`scale * lm` is not the error** (confidence 60: one boot). Zeroing the scale drops left and bottom by the same amount in the original and in ours
+  (-25/-24/-23 against -23/-22/-21; -37/-36/-38 against -36/-35/-36), grey in both, so the lightmap's colour is neutral in the original too and its weight is
+  ours'. The right box drops -42 in the original against -25 in ours, which the tone curve's lift on the brighter box does not explain; read as open, not as a
+  finding. The bias is 0 in RAM (`nova (1, 0, 1)`), so `+ bias` adds nothing.
+- **The shortfall is a term that survives the sun at 0.** With the sun at 0 the original's road is 96/65/57 where ours is 41/39/38 (right), 52/43/40 against
+  39/38/36 (left); in the composite's linear scene units (right half) 0.409/0.201/0.162 against 0.160/0.148/0.144, an excess of (0.249, 0.053, 0.018), and
+  (0.127, 0.029, 0.011) on the left half: the same hue (1 : 0.2 : 0.07, redder than the sun's 1 : 0.58 : 0.33), so no combination of ours' grey `scale * lm` and
+  the sun's colour makes it. Its map follows the lane markings and the asphalt grain, but two frames 0.32 units out of pose produce those edges on their own, so
+  that is not evidence of what carries it. It is not `D`: the sun's drop and the `scale * lm` drop are both multiplied by `D^2` and both match ours (the sun's
+  ratio is a flat 1.13), where a red `D^2` 2.6 times ours' (0.409 over 0.160 / 0.25 gives a red `D^2` near 0.64) would have made the sun's red drop 2.6 times ours'.
+  It is not the `s.w` lobe either: removing the lobe by `s.w = 0` raised the original's road more than ours' (+19.0 against +16.5 in red), where a lobe carrying 0.25
+  of red would have lowered it, and ours' lobe is about 0.012 in scene units. With the sun, `scale * lm`, the bias, the specular and the lobe each probed live
+  and agreeing within error, **the excess is not in program 40's arithmetic**: it is a different permutation or program drawing these pixels, a second pass over
+  the road, or the composite. The pavement and marking pixels outside program 40 in the same boxes (15,322 of them, a mixed bin of materials) carry a
+  similar red bias in the middle bin (theirs minus ours +34/+12/+11 over 7,883 pixels against +24/+11/+7 on program 40), one frame, not scored: a cause shared by the
+  track's materials is likely.
+- **Not the fog** (confidence 60: one boot's reads and one poke of the unused default). The upload reads `fogColour` from a region table (`DAT_815202e4`, index `DAT_815192b4` read `-1`, so entry 0 at `+0xa8`),
+  not from the default `DAT_815cbba8`; on the grid entry 0 is `(0.165, 0.149, 0.137, 0.0006)` and entry 1 `(.., 0.001)`, dark and neutral, and poking the default colour to 0 left the road
+  unchanged (`road_right` 166/121.6/100.5 against 167/122/101). A dark fog colour cannot add a red of this size.
+- **Not the sun specular** (poke of 2026-12-07 above: 165.5/120.5/99.7 -> 165.1/120.1/99.9).
+- **Next** (capture plus read, the emulator stalled on three boots in a row at the end of the lane after four good ones): find what draws the `road_right`
+  pixels in the original: `scripts/vita3k-rdc-passes.py` over a grid frame to list the fragment program bound for the road draw and any second draw over
+  those pixels, and a poke test of the composite's `screenTint`/bloom (`E`, `BloomFactor`) against the road's excess.
+
+Nothing was wired: no term was found to be fed wrongly (the brief's acceptance), the mean grey stays 19.20. Every term of program 40 that can be probed (the sun through `N.L` and `lm.a`, `scale * lm`, `bias`, the specular, `s.w`) agrees with the original within the pose
+error; the missing light is not in them.
+
+**Omega: checked, applies, not wired.** The sun, `scale * lm` and fog results above are 2048 live probes; no Omega road frame is trusted (shadPS4 race shots are not used), so the excess is **not checkable** on Omega until its GCN program for this file is read. Omega ships the same file (`data00.psarc`,
 `Data/environments2048/shared/objectlibrary/materials/fc16_phong_Alpha_normal_SpecPow.rcsmaterial`) naming the same engine
 uniforms; ours gives it no program-40 slot on PS4 (`vita_phong_spec_pow_slots` returns none), and its GCN programs are not read.
