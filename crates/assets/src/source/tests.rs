@@ -317,6 +317,7 @@ const TITLE: &Title = &Title {
     original_shadows: oag_title::shadow::OriginalShadows::Unbuilt,
     hull_shade: oag_title::shadow::HullShade::RoadMaskTimesSelf,
     occlusion_clear: oag_title::shadow::OcclusionClear::BLACK,
+    occlusion_box: oag_title::shadow::OcclusionBox::Square,
     weather: oag_title::weather::Weather::Unplayed,
     water: oag_title::water::Water::NONE,
     rumble: oag_title::rumble::Rumble::Absent,

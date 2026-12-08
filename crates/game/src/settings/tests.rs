@@ -884,6 +884,15 @@ fn a_fresh_install_defaults_shadows_per_title() {
         tier(oag_pure::TITLE, oag_disc::Platform::Psp),
         oag_display::display::Shadows::Off
     );
+    // The road's sun-occlusion atlas on the hull (`docs/rendering/shadows.md`, "2048's and Omega's `original`").
+    assert_eq!(
+        tier(oag_2048::TITLE, oag_disc::Platform::Vita),
+        oag_display::display::Shadows::Original
+    );
+    assert_eq!(
+        tier(oag_omega::TITLE, oag_disc::Platform::Ps4),
+        oag_display::display::Shadows::Off
+    );
 }
 
 /// A profile table written before the key existed takes the title's default,

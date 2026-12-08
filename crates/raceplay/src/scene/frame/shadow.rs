@@ -542,7 +542,7 @@ impl super::super::Scene {
                 // "The circuit's pieces cast onto craft").
                 maps.render_circuit_shade(encoder, slot, &fit, reach, &track, &ship.caster(model));
             } else {
-                maps.render(encoder, slot, &fit, &track);
+                maps.render(encoder, slot, &fit, model, &track);
                 // The craft's own depth map from the same box: its opaque ranges
                 // and nothing else, so a wing shadows the fuselage and no other
                 // craft shadows either. See `oag_render::shadow::self_shadow`.
@@ -569,10 +569,14 @@ impl super::super::Scene {
                     );
                 } else {
                     log::info!(
-                        "sun occlusion layer 0: craft at {:?}, radius {:.1}, sun {:?}",
+                        "sun occlusion layer 0: craft at {:?}, radius {:.1}, sun {:?}, \
+                         craft axes {:.3} {:.3} {:.3} long",
                         fit.centre,
                         fit.radius,
-                        fit.towards_light
+                        fit.towards_light,
+                        model.x_axis.truncate().length(),
+                        model.y_axis.truncate().length(),
+                        model.z_axis.truncate().length()
                     );
                 }
                 for line in self

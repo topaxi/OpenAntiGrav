@@ -232,8 +232,9 @@ pub const TITLE: &Title = &Title {
     // not a pointer, and whether PS TV mode draws one at all is unread.
     launcher_card: None,
     cursor: include_str!("../../../assets/cursors/2048.svg"),
-    // The proximity and environment shadows are not built (`docs/rendering/shadows.md`).
-    original_shadows: oag_title::shadow::OriginalShadows::Unbuilt,
+    // The road's sun-occlusion atlas under each craft, read by the hull (`hull_shade` below;
+    // `docs/rendering/shadows.md`, "2048's and Omega's `original`").
+    original_shadows: oag_title::shadow::OriginalShadows::Built,
     // The hull takes the road's sun-occlusion map alone, no self shadow (`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`).
     hull_shade: oag_title::shadow::HullShade::RoadMask,
     occlusion_clear: oag_title::shadow::OcclusionClear {
@@ -242,6 +243,7 @@ pub const TITLE: &Title = &Title {
         ],
         white_in_zone: true,
     },
+    occlusion_box: oag_title::shadow::OcclusionBox::CraftCube,
     weather: oag_title::weather::Weather::Unplayed,
     water: oag_title::water::Water {
         // `fc15_effects_vscroll_water` draws its scrolled normal map and sun highlight under
