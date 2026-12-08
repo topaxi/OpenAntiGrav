@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, hd]
 updated: 2026-12-08
-summary: "2048's hull reads HD's road sun-occlusion map only (linear, bilinear), no self-shadow; wire a HullShade variant, the clear table and lightmapped-only casters"
+summary: "2048's hull reads HD's road sun-occlusion map only (linear, bilinear), no self-shadow; wire a HullShade variant, clear table, lit-only casters"
 size: S (60)
 difficulty: medium (55)
 ---
