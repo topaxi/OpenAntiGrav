@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [omega]
-updated: 2026-11-27
+updated: 2026-12-08
 summary: "Omega's hull shade is wired under original. Open: sunlit-panel term, fit rule, bias, default tier"
 categories: [rendering]
 ---
@@ -16,6 +16,10 @@ subtracted. The housing bay agrees too, now that the craft casts into the map wi
 
 ## Open
 
+- A play report (2026-12-08): crossing a track shadow, the hull goes dark and light late or in the wrong place.
+  Ours' timing is ruled out ([track-shadow.md](../../docs/ghidra/functions/ps4-omega-eu/track-shadow.md), "Crossing a
+  shadow edge"). Where the edge falls against the original's is not measured: it needs the original crossing the same
+  edge (Modesto, held throttle from the grid, ticks 336 to 352 on ours).
 - The original's hull has a neutral term that needs no sun. With the hull's live sun triple at 0 the slot 8 nose
   still reads `(.138, .160, .187)` and a yellow panel `(.351, .360, .373)`. Ours has no such term. The cube
   reflection is the candidate. What the cube holds is unread. Read it, then build it.
