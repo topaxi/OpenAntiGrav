@@ -78,3 +78,52 @@ fn a_shield_goes_up_against_a_near_threat_and_not_otherwise() {
     assert!(!decide(&tuning, |d, c| d.raises_shield(c, None)));
     assert!(!decide(&tuning, |d, c| d.raises_shield(c, Some(range))));
 }
+
+/// Whether a driver round a tight bend, with a rival sixty units on inside its cone,
+/// fires a weapon flying as `flight` within three hundred ticks.
+fn fires_round_a_bend(flight: Flight) -> bool {
+    let line = right_hand_corner(100.0);
+    let tuning = Tuning::default();
+    let pilot = Pilot::BALANCED;
+    let field = Field {
+        ahead: Some(Rival {
+            slot: 4,
+            gap: 60.0,
+            offset: 0.0,
+            closing: 0.0,
+            range: 60.0,
+            cos_bearing: 0.98,
+        }),
+        ..Field::EMPTY
+    };
+    let context = Context {
+        air_trim: 0.0,
+        line: &line,
+        tuning: &tuning,
+        pilot: &pilot,
+        field: &field,
+        yaw_ceiling: None,
+        plan: None,
+    };
+    let state = craft(Vec3::ZERO, 100.0);
+    let mut driver = Driver::seeded(11);
+    let mut fired = false;
+    for _ in 0..300 {
+        driver.drive(&state, &context);
+        fired |= driver.wants_to_fire_as(&context, flight).is_some();
+    }
+    fired
+}
+
+/// **A shot that does not fly straight is not held to a straight road.** The curvature
+/// gate keeps a Rocket out of the wall on the inside of a bend; a Missile homes and a
+/// Quake rolls along the road, so on a twisty circuit that gate held them to the flag.
+#[test]
+fn a_guided_or_road_following_weapon_fires_round_a_bend_a_straight_shot_does_not() {
+    assert!(
+        !fires_round_a_bend(Flight::Straight),
+        "the fixture's bend does not shut the straight-road gate, so it proves nothing"
+    );
+    assert!(fires_round_a_bend(Flight::Guided));
+    assert!(fires_round_a_bend(Flight::Road));
+}
