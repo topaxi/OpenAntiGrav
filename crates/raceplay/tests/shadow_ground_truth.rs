@@ -617,14 +617,14 @@ fn the_sun_occlusion_map_clears_white_on_three_circuits_and_in_zone_on_hd_and_20
     ); 2] = [
         (
             hd,
-            &oag_hd::TITLE,
+            oag_hd::TITLE,
             [
                 "17_Track", "18_Track", "23_Track", "24_Track", "07_Track", "15_Track",
             ],
         ),
         (
             vita,
-            &oag_2048::TITLE,
+            oag_2048::TITLE,
             [
                 "Talons_Junction",
                 "Talons_Junction_R",
