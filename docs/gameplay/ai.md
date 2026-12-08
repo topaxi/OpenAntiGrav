@@ -4746,7 +4746,10 @@ count instead: **159 rockets from six of the seven opponents over two minutes of
 a real race.** The seventh is whoever is leading, which has nobody ahead to shoot
 at.
 
-#### Our fire law uses what it holds (2026-12-08)
+#### Our fire law uses what it holds
+
+Measured 2026-12-08.
+
 
 The maintainer's bar: under `FireLaw::Ours` an opponent uses every weapon it can hold
 at least as well as under `FireLaw::Original`, and never sits on one it will not use.
