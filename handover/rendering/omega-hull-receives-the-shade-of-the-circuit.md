@@ -25,6 +25,10 @@ subtracted. The housing bay agrees too, now that the craft casts into the map wi
   most 0.004 ("With the maintainer's own Omega settings"). Untested: a real window at 60/100 Hz. Next read: the engine
   glow ring switches on for a frame or two inside full shade (luma 0.091 to 0.123 to 0.134); whether the original's glow
   follows the shade is unmeasured.
+  Stripe narrower than the craft: ours shades a band sweeping nose to tail (per pixel, 0.027-unit texels); the original
+  has one intermediate frame that is uneven too (nose and left wing half dark, right wing lit, confidence 45). Same
+  stripe on both sides is open: fly ours along the original's recorded positions. Details in the same section of the
+  doc, "The original's first shade, partial or whole".
 - The original's hull has a neutral term that needs no sun. With the hull's live sun triple at 0 the slot 8 nose
   still reads `(.138, .160, .187)` and a yellow panel `(.351, .360, .373)`. Ours has no such term. The cube
   reflection is the candidate. What the cube holds is unread. Read it, then build it.

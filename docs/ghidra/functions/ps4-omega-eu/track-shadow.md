@@ -580,6 +580,34 @@ frames). Mean luma of three fixed patches on the half-scale frame (nose plate, m
 - Open: frames at a speed low enough to land two or three inside an edge (hold cross only from 0.5 s after GO, or a
   stick input) and a stripe that both sides cross.
 
+#### The original's first shade, partial or whole: one intermediate frame says partial (2026-12-08, confidence 45)
+
+A last attempt to slow the crossing so frames land inside the edge. Throttle cut, airbrake inputs through the port's
+pad file (`GOW3_PAD_FILE`: `l1 r1 l2 r2`) and a throttle duty cycle on the measured speed did **not** slow the craft: it
+coasts at about 100 units/s once launched, so the frame spacing stays 8 to 9 units. Stepping the process with
+`SIGSTOP` and `SIGCONT` between `grim` frames does not help either: the engine's step is the wall time between
+frames, so each resume advances the craft by the stopped time (about 8 units a frame again). What did work is volume:
+six more boots, whose first pass reaches the same place (z -547 at x -290 in every boot), and one of them (boot 8,
+frames 65 to 71) has a frame inside the edge. Luma of patches on the half-scale frame:
+
+| Frame (z) | nose plate | left yellow wing stripe | right yellow wing stripe | rear |
+| --- | --- | --- | --- | --- |
+| 67 (-547) | 0.273 | 0.315 | 0.205 | 0.122 |
+| 68 (-554) | **0.144** | **0.194** | **0.184** | 0.126 |
+| 69 (-562) | 0.098 | 0.061 | 0.123 | 0.111 |
+
+In frame 68 the nose is 53 % of the way down (0.273 to 0.098) and the left wing 48 % (0.315 to 0.061) while the
+right wing is 8 % (0.205 to 0.123: 0.184) and the rear has not moved: the hull is **darkened unevenly, nose and left
+side first, right side still lit** (read by eye on `burst8-edge.png`: the yellow on the left is dimmed, the right
+wing's is not yet). That is a band crossing the hull, so the original darkens partially, the way ours does
+(ours' thirds at tick 373 and 374 sweep the same way). **One frame in one boot: confidence 45.** The other boots'
+frames either side of the edge are fully lit or fully dark, which fits an edge crossed within one frame step.
+
+The question the maintainer asked, "does the hull partially darken", therefore comes out: **partial in both, as far as
+this rig can see**; ours' stripe case and the original's stripe case are not the same stripe (the original drifts 25
+units to the side of ours by z -556). Nothing here supports a fix. Left open: the same stripe on both sides, which
+needs ours flown on the original's path (its recorded positions as a pose per tick) or a lower-speed original.
+
 ## Open
 
 - The pass for each model instance at `0x015fb15e`: the fit of its box and its first two axes to the craft, the query
