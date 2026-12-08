@@ -4703,9 +4703,14 @@ puts a rival in a driver's field only inside `Tuning::awareness_range`
 200 only matters where a circuit crosses itself, and a `weapon_range` past the
 awareness range does nothing. Widen both together. Every other reader of the field
 has a nearer cutoff of its own (caution's `CAUTION_RANGE`, traffic's 40, yielding's
-`AWARENESS_RANGE` constant, `MINE_RANGE` 120, the Turbo's clearance), so a wider
-awareness range reaches the aim gates alone; the reflex clock notices a far rival
-earlier, which only the aim gates read. Pinned by
+`AWARENESS_RANGE` constant, `MINE_RANGE` 120, the Turbo's clearance), so none acts
+on the far rival. The reflex clock does: it notices the rival from the wider range, so
+when the rival comes inside those cutoffs it is already noticed and the driver reacts
+with no reaction delay. That matters only below the top difficulty, where the delay is
+nonzero. On the site's attract race, 10 minutes at seed 7 with `awareness_range` and
+`weapon_range` at 400 and `weapon_cone` at 0.7 left each craft's share of ticks with a
+rival in range and cone unchanged (5.5, 15.9 and 10.4 %), so the craft held the same
+lines. The Cannon put 44 rounds in the air against 24. Pinned by
 `a_widened_awareness_range_puts_a_rival_at_three_hundred_in_the_field`.
 
 `RaceSim::set_held_weapon_fires_after(Some(ticks))` fires a forward weapon held for
