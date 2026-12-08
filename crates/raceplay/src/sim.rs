@@ -581,8 +581,9 @@ pub struct RaceSim {
     pub(super) weapon_pad_line: Arc<[Option<(u32, f32)>]>,
     /// Which opponents steer for a weapon pad - see [`super::PadSeeking`].
     pub(super) pad_seeking: super::PadSeeking,
-    /// Which rule fires an opponent's forward weapon - see [`super::FireLaw`].
-    pub(super) fire_law: super::FireLaw,
+    /// The fire law [`Self::set_fire_law`] forced, `None` while it follows the driver
+    /// ([`Self::fire_law`]).
+    pub(super) fire_law: Option<super::FireLaw>,
     /// The odds the original's fire law reads - see [`SimSetup::weapon_ai`].
     pub(super) weapon_ai: Option<Arc<oag_tables::weapons::ai::WeaponAiStats>>,
     /// Detonator's layout files and the lap's survey, `None` off Detonator - see

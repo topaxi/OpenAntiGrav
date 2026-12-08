@@ -856,11 +856,7 @@ impl Race {
                     } else {
                         super::PadSeeking::for_mode(mode)
                     },
-                    fire_law: if weapon_ai.is_some() {
-                        super::FireLaw::Original
-                    } else {
-                        super::FireLaw::Ours
-                    },
+                    fire_law: None,
                     weapon_ai: weapon_ai.map(Arc::new),
                     detonator,
                     detonator_events: Vec::new(),
