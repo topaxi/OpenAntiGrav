@@ -16,8 +16,18 @@ first two raised on 2026-12-07 (`ec-shadow-depth`, "What the caster pass writes"
 | `0x81042afa` | `ShipShadow_OcclusionTexture` | 85 | returns the `occlusionMap` texture (`0x816c46b0`) |
 | `0x81042b04` | `ShipShadow_DepthTexture` | 80 | returns the `shadowMap` texture (`0x816c46f0`) |
 | `0x816a1974` (data) | `g_ship_shadow_caster_technique` | 90 | `~crc32("ShadowColour")`, the casters' technique key |
-| `0x8102d92a` | `ShipEnvShadow_DrawAll_q` | 62 | per ship, the environment-over-craft pass |
-| `0x8102d748` | `ShipEnvShadow_RenderForShip_q` | 62 | one ship's environment map |
+| `0x8102d92a` | `ShipSunOcclusion_DrawAll` | 75 | per craft, the sun-occlusion pass (renamed from `ShipEnvShadow_DrawAll_q` on 2026-12-08) |
+| `0x8102d748` | `ShipSunOcclusion_RenderForShip` | 75 | one craft's tile of the sun-occlusion atlas (renamed from `ShipEnvShadow_RenderForShip_q`) |
+| `0x8102d5b6` | `ShipSunOcclusion_AssignSlots` | 75 | gives the eight instances nearest a point an atlas slot at `+0xec` |
+| `0x81040136` | `ShipSunOcclusion_BuildMatrices_q` | 60 | one craft's light `viewProj` (`+0x88`) and its `occlusionMatrix` (`+0x48`) |
+| `0x8103fe72` | `ShipSunOcclusion_CreateTarget` | 80 | the 128 x 128 one-channel target and its texture |
+| `0x81040050` | `ShipSunOcclusion_BeginTarget` | 75 | pass target 2: begins the scene and clears it to `g_ship_sun_occlusion_clear` |
+| `0x81040046` | `ShipSunOcclusion_Texture` | 85 | returns the atlas texture (`0x816c40c8`) |
+| `0x813be044` | `ModelInstance_Draw_q` | 65 | one model instance (the race craft among them), every submesh |
+| `0x8102c4b4` | `ModelInstance_Setup_q` | 60 | binds an instance's model, probe and per-light-count technique sets |
+| `0x81425858` (data) | `g_ship_sun_occlusion_viewports` | 85 | eight `(x, y, w, h)` atlas tiles |
+| `0x816a1b90` (data) | `g_ship_sun_occlusion_clear` | 80 | the atlas clear value, 1.0 or 0.0 per circuit |
+| `0x815d169c` (data) | `g_nova_ship_occlusion_technique` | 90 | `~crc32("NovaShipOcclusion")`, the atlas's technique key |
 
 ## The two gates are live, on, and authored by no circuit
 
@@ -88,14 +98,15 @@ quoted so the next reader can check them.
   (`DAT_815d7e10 + i*0x250`) has bit `0x2` set, or whose mesh's material flag
   `+0x60` has bit `0x400`, into the pass the previous function opened. The
   casters are the craft (confidence 65).
-- **`FUN_8102d92a` (`ShipEnvShadow_DrawAll_q`, 62) and `FUN_8102d748`
-  (`ShipEnvShadow_RenderForShip_q`, 62).** For each racer with flag bit `0x2`,
+- **`FUN_8102d92a` (`ShipSunOcclusion_DrawAll`, 75) and `FUN_8102d748`
+  (`ShipSunOcclusion_RenderForShip`, 75).** For each racer with flag bit `0x2`,
   build a per-ship matrix at `ship + 0x88` from the *sun* vector and, for every
   track chunk whose bounding sphere satisfies `|(centre - ship) x dir|^2 <=
   r^2 + 100`, draw its sub-meshes whose flag word has bit `0x2`. Those are
   environment pieces over or beside the craft, drawn from the light into a map of
   their own, so this is the **environment-casts-onto-craft** half, not the craft's
-  shadow on the road. Not traced further.
+  shadow on the road. Read through to the hull on 2026-12-08: it is HD's sun-occlusion
+  map ("The hull reads the track's baked sun visibility" below).
 
 ## What receives, and what the receiver does with it
 
@@ -356,31 +367,184 @@ Checked, differs (confidence 75), from `/omega/eboot-ps4-omega-eu.bin`; the re-s
   key to read it from, so it is either `Lighting.Sun direction`, the shadow-light
   vector, or hard-wired. `FUN_015c63a0` is a 55 KB function; not read further.
 
-## Does 2048 shade its hull from a per-craft depth map, as Omega does? (2026-12-07, `pr-hull-shadow`)
+## Does 2048 shade its hull from a per-craft map? Yes, from the track's baked sun visibility (2026-12-08, `hull-shade-2048`)
 
-**Checked, applies in part, not wired (confidence 55).** Omega's hull takes its shade from one depth map per craft that
-holds the circuit's pieces in the craft's light column and the craft itself
-([track-shadow.md](../ps4-omega-eu/track-shadow.md), "Wired"). 2048 has the producing half: the environment-over-craft pass
-(`ShipEnvShadow_DrawAll_q` `0x8102d92a`, `ShipEnvShadow_RenderForShip_q` `0x8102d748`, confidence 62) draws track chunks
-whose bounding sphere reaches the craft's sun line, from the sun, through a per-ship matrix at `ship + 0x88`, and its gate
-`Draw Ship Env Shadows` is on in every race. The caster pass this page's "What the caster pass writes" reads
-(`occlusionMap`, white clear, black casters) is the other direction: the craft's shadow on the road, so it is no evidence
-for the hull. **Unread, so not wired:** the target the per-ship pass draws into, and whether any hull fragment program
-(`2048_Ship_Paint_*`) samples it. No `Title::hull_shade` variant is added: 2048 stays `RoadMaskTimesSelf`, and
-`original_shadows` is `Unbuilt` there.
+**The law: each of the eight craft nearest the camera gets a tile of one 128 x 128 one-channel atlas, into which the
+lightmapped track sub-meshes in the craft's sun column are drawn from the sun as their own `lightmap.a`. The hull's
+`DirectionalIBLOcclusion*` fragment programs take one plain sample of that atlas at the fragment's projected position and
+multiply it into the sun's diffuse `N.L` and the sun's specular lobe, and into nothing else. There is no depth compare, no
+bias, no filter kernel and no self-shadow term.** It is HD's ship sun-occlusion map
+([ship-sun-occlusion.md](../ps3-hdfury-eu/ship-sun-occlusion.md)) with HD's second half, the craft's own depth map, gone.
+Confidence 75 for the law as a whole. It is static only: a decompile and disassembly of the executable plus a census of
+the shipped programs. No capture was made. Every link below has two sites that agree, or is read off data directly.
+This replaces the `pr-hull-shadow` section's "checked, applies in part, not wired (55)". That section's description of
+the producer (per-ship pass, sun, track chunks in the craft's light column) stands. Its "depth map" framing does not.
 
-**Read recipe for an opus follow-up (about 2 hours, needs Ghidra on `eboot.elf`, not a capture):**
+**The target (confidence 80).** `ShipSunOcclusion_RenderForShip` (`0x8102d748`) selects pass target 2
+(`RenderPass_SelectTarget(2, 0)` after `RenderPass_Begin`). The pass player `FUN_8103f11e`'s case 2 calls
+`ShipSunOcclusion_BeginTarget` (`0x81040050`, call at `0x8103f518`). That function begins a scene on render target
+`0x816c40dc` with colour surface `0x816c4084` and a 4th argument of 0. The fill routine `FUN_812f6052` gets the same
+shape from target 1's `FUN_81042b0e` (`movs r3,#0x0` at `0x81042b28`), which this page reads as "no depth surface". It
+then sets a full-target viewport and draws `FUN_812f60c2`'s full-screen clear with all four channels at
+`g_ship_sun_occlusion_clear` (`0x816a1b90`). `ShipSunOcclusion_CreateTarget` (`0x8103fe72`, called from
+`FUN_81035b10`) builds it:
 
-1. `ShipEnvShadow_RenderForShip_q` (`0x8102d748`): which render target and texture the per-ship matrix draws into, and
-   what global slot it is bound to afterwards (the per-ship counterpart of `0x66` / `0x69`).
-2. `ShipEnvShadow_DrawAll_q` (`0x8102d92a`) and its caller `FUN_8101bc7a`: when it runs and what it leaves bound before
-   the craft is drawn.
-3. The hull's receiver: `scripts/vita-gxp.py grep` for the samplers a `2048_Ship_Paint_Shiny_FINAL.rcsmaterial`
-   `Directional*` fragment program binds (program #5 at `0x1a00`, "How a Vita `.rcsmaterial` names its technique programs"),
-   then `scripts/vita-usse.py disasm` for a depth compare against the per-ship map, and which term it scales
-   (Omega's is the sun term, `hull-tone.md`).
-4. If a hull program binds it: the nine taps and bias, then wire a `HullShade` variant on `oag_title::Title::hull_shade` and
-   build `original_shadows` for 2048.
+| What | Address | Value |
+| --- | --- | --- |
+| colour surface | `0x816c4084` | format word `0x80800000`, the same one-channel 8-bit format as `occlusionMap`'s; `0x80 x 0x80` |
+| texture | `0x816c40c8` | made from the surface by `FUN_812f7592`; `ShipSunOcclusion_Texture` (`0x81040046`) returns it |
+| render target | `0x816c40dc` | `FUN_812f6720(&0x816c40dc, 0, 0x80, 0x80, 0, 1)` |
+
+The texture calls `SceGxm_8699ECF4(tex, 2)`, `SceGxm_FA22F6CC(tex, 2)` and, when `SceGxm_F65D4917` does not return
+`0xc0000000`, `SceGxm_416764E3(tex, 1)` and `SceGxm_1CA9FE0B(tex, 0)`. Those NIDs are not in VitaLoaderRedux's
+`BuiltinNIDDatabase.yaml`, so **the filter mode is unread**.
+
+**The atlas (confidence 85, read off the table).** `ShipSunOcclusion_RenderForShip` sets its viewport from
+`g_ship_sun_occlusion_viewports` (`0x81425858`; `FUN_81040102` reads four eight-word columns, x at `+0x00`, y at `+0x20`,
+w at `+0x40`, h at `+0x60`), indexed by the craft's slot at `+0xec`:
+
+| Slot | x, y | w x h |
+| ---: | --- | --- |
+| 0 | 0, 0 | 128 x 64 |
+| 1 | 0, 64 | 64 x 32 |
+| 2, 3 | 64 / 96, 64 | 32 x 32 |
+| 4 to 7 | 0 / 32 / 64 / 96, 96 | 32 x 32 |
+
+`ShipSunOcclusion_AssignSlots` (`0x8102d5b6`) takes every instance whose flag word (`+0xf0`) has bit `0x1` or `0x2`,
+measures its squared distance to the point it is given, and sorts ascending with the comparator at `0x813c06e0`. It
+writes slot `0..7` to the nearest eight and `-1` to the rest. The point is presumably the camera; its caller
+`FUN_8102d6d2` is unread. `ShipSunOcclusion_BuildMatrices_q` (`0x81040136`) also reads the table (`0x81040744`). It
+writes two matrices from the sun vector `ShipSunOcclusion_DrawAll` normalises: the light `viewProj` at `craft + 0x88`
+(uploaded to scene slot 4, `viewProj`, by `FUN_812ee0c0(ctx, 4, ship + 0x88)`) and the `occlusionMatrix` at
+`craft + 0x48`. The box it fits is **unread**: two guarded statics, `0x816c420c` and `0x816c4210`, likely hold its
+extents.
+
+**What is drawn into it: `lightmap.a` of lightmapped track sub-meshes (confidence 80, two sites).** The loop keeps a
+track chunk when `|(centre - craft) x dir|^2 <= r^2 + 100` and draws its sub-meshes whose word `+0x14` has bit `0x2`.
+The packets come from the draw set `Environment_Load` builds at `0x816a3eb0` (call `0x81030a58`). That build passes the
+target's surface context and a technique picker whose vtable is `0x81509564`. The picker (`0x813b98cc`) resolves every
+packet to `g_nova_ship_occlusion_technique` (`0x815d169c`, `~crc32("NovaShipOcclusion")`, written at `0x8101d40e`). On
+the road material `fc16_phong_AlphaSpec_Normal_Emissive.rcsmaterial`, `NovaShipOcclusion` is fragment #10 (`0x4ba0`):
+
+```text
+pa0 = texel of sampler 0 (lightmap) at interpolant 0
+1  mov.f16 pa0.xyzw, pa0.wwww          ; write lightmap.a
+```
+
+Its vertex program #9 binds only `position`, `lightmapUV`, `world` and `viewProj`. `lightmap.a` is the road's baked sun
+visibility: the road receiver above multiplies its sun terms by `lightmap.a * S`. The second site is the general
+technique picker at `0x813c0638` (vtable `0x81509cf0`, slot 2, beside the string `Psp2.MaterialTable.inl`). It sends a
+sub-mesh with the same bit `0x2` to the `DirectionalNovaTexture` ladder at `0x816a19f0` (string `0x81421b5c`): bit
+`0x2` is "lightmapped". HD also draws vertex-coloured chunks into its map (`SunOcclusionVertex`). Whether 2048 does is
+not settled. The env picker's guard on the material's `+0x60` word (`& 0x30` rejects, bit `0x1` required, `0x2`/`0x4`
+rejected) is read, but its meaning is not.
+
+**The clear value (confidence 80, two sites).** `Environment_Load` writes `g_ship_sun_occlusion_clear`:
+
+- `1.0` in Zone (`DAT_816a4d80` set, `0x81030902`), where the pass does not run anyway (`ShipSunOcclusion_DrawAll`
+  returns when `DAT_816a4d80` is set).
+- `1.0` when the circuit's key (`[[0x8153fc40 + 0x1c0] + 0x74]`, read as the track key, confidence 65) equals one of
+  `17_Track`, `18_Track`, `24_Track`, `23_Track`, `07_Track`, `15_Track` (strings `0x814227a8`-`0x814227e4`; compares at
+  `0x81030bc4`-`0x81030c2e`).
+- `0.0` otherwise, including when no key object exists (`0x81030c4a`).
+
+Those six keys are Talon's Junction, Tech De Ra and Sol 2, forward and reversed (`crates/2048/src/frontend.rs`'s alias
+table). They are the six names HD's `Shadow_RenderShipSunOcclusionMaps` clears to white
+([ship-sun-occlusion.md](../ps3-hdfury-eu/ship-sun-occlusion.md), "The six names are three circuits"). So on every 2048
+circuit a hull outside any lightmapped chunk's reach reads 0, which means no sun. On the three re-shipped HD circuits it
+reads full sun.
+
+**The hull samples it (confidence 80).** The craft is created by `Ship_LoadModelSet` (`0x811b6dae`, [zone-craft.md](zone-craft.md)) (it loads `ship_lod.vex` / `Ship.vex`
+from `Data\art\published\hdships\...`) through `FUN_812888b0` with the flag word `0x988b | 0x40` (`0x9c8b | 0x40` when
+its `local_88 == 0xe`). Both carry `0x8000` and `0x40`:
+
+- `ModelInstance_Setup_q` (`0x8102c4b4`) keeps `0x40` only if the instance gets a probe. With no probe given it asks
+  `FUN_8102064c` for the nearest; on `-1` it clears `0x40` and stores `-1` at `+0x224`. **A circuit with no IBL probe near
+  the craft therefore drops this whole path.**
+- With `0x8000` set, `ModelInstance_Setup_q` resolves five technique sets (light counts 0, 1, 2, 4, 6) through the picker at
+  `0x813c0638`. For a sub-mesh with neither bit `0x1` nor `0x2`, that picker returns
+  `DirectionalIBLOcclusion{,VL1,VL2,VL4,VL6}` from `0x816a19b8` when the instance has `0x40`. It returns `Directional*`
+  (`0x816a1980`) otherwise.
+- `ModelInstance_Draw_q` (`0x813be044`, called from `FUN_8102d2d8`) takes the `0x8000` branch at `0x813be326`. Per
+  sub-mesh it binds `ibl` (`0x24`) and `paraboloidReflectionTex` (`0x25`) when `+0x224 != -1` (`0x813bea18` to
+  `0x813bf6f8`, back to `0x813bea1c`). Then, when `+0xec != -1` (`0x813bea1e` to `0x813bf6d6`), it overrides two scene
+  slots for that draw: `occlusionMap` (`0x69`) with `ShipSunOcclusion_Texture()` and `occlusionMatrix` (`0x6a`) with a
+  copy of `craft + 0x48`. The non-`0x8000` branch
+  (`0x813be52e`), `Craft_DrawWithTechnique_q` (`0x813c033e`) and the two garage draws `FUN_813bb284` /
+  `FUN_813bc964` (`DirectionalNoGamma`, target 7) bind it the same way.
+- This is a per-draw override of the global slots `ShipShadow_BuildLightMap` fills (`0x69` = the road's
+  craft-shadow map, `0x6a` = its matrix), not a slot of its own. A craft beyond the nearest eight
+  (`+0xec == -1`) gets no override and would sample the road map through the road matrix. That edge is open.
+
+**How the hull's technique names its programs.** On `2048_Ship_Paint_Shiny_FINAL.rcsmaterial` the `0x30`-byte record
+table ("How a Vita `.rcsmaterial` names its technique programs" above) gives `DirectionalIBLOcclusion` vertex
+`0x4320` / fragment `0x4750`, and the four `...VL*` records fragment `0x5bf0`. With the base `0x5a0` the vertex lands on
+#16 (`0x48c0`) exactly. The fragments land `0x10` short of #17 (`0x4d00`) and #21 (`0x61a0`). The `Directional` record's
+fragment lands `0x10` short of #3 too, while `DirectionalVL*`'s lands on #5 exactly. The mapping is still unambiguous:
+#17 and #21 are the only programs in the file that bind `occlusionMap`, and #16 is the one that binds
+`occlusionMatrix`. `Directional*` (#3, #5) and `DirectionalIBL*` (#15, #19) bind neither.
+
+**The receiver (confidence 80, two programs agree).** `scripts/vita-gxp.py dump` on #17 gives
+`pa10 = texel of sampler 2 (occlusionMap) at interpolant 2`, and `sa20` is `liveLighting0direction` (resource 20).
+`scripts/vita-usse.py disasm` reads:
+
+```text
+18  dot.f16 pa0.x,  pa14.xyz0, sa20.xyz1   ; N . L(sun)
+19  dot.f16 pa0.-y, sa20.xyz0, pa12.xyz1   ; R . L(sun)
+20  max.f16 pa4.xy, c0.xx, pa0.xy          ; clamp both at 0
+29  log2 / 30 mul by sa22 / 31 exp2         ; pa4.y = (R.L)^power
+32  mul.f16 pa0.xy, pa10.xx, pa4.xy        ; S * N.L, S * lobe
+39-44 mad ... sa0..sa10                    ; the six-direction IBL ambient (pa8, pa14), no S
+45  mul.f16 pa2.xyz, sa14.yyy, pa2.xyz     ; ambient * probeOffsetAndDiffuse.y
+46  mad.f16 pa2, pa0.xxxx, sa18, pa2       ; + S * N.L * liveLighting0diffuse
+48  mul.f16 pa2.xyz, r0.xyz, sa16.xyz      ; specular colour * liveLighting0specular
+49  mad.f16 pa2, pa2, pa0.yyyy, pa4        ; * S * lobe, + diffuse
+51  mad.f16 pa2, pa6, r4.xxxx, pa2         ; + paraboloid reflection * Refbrightness, no S
+```
+
+#21 (the `VL` variant) has the same word 32, `mul.f16 pa0.xy, pa10.xx, pa6.xy`. So `S = occlusionMap.x` scales the sun's
+diffuse and the sun's lobe. The IBL ambient and the reflection do not take it. One tap, no compare and no bias, so
+**recipe step 4 ("the nine taps and bias") does not apply**.
+
+**No self-shadow (confidence 80, census).** `scripts/vita-gxp.py grep <psarc>:Ships/materials shadowMap` finds no
+program in `data.psarc` (0), `data1.psarc` (0) or `data2.psarc` (0). `occlusionMap` is in 32, 61 and 64 respectively,
+two programs per hull material (`Paint_*`, `Carbon_Fibre_Shiny`, `Plastic`, `TECH`, `glass_DG`, `ZoneFacing`,
+`Shipshield_OLD`, ...). So unlike HD's hull (`ship-sun-occlusion.md`, "`+0`: the ship's own depth map") and Omega's
+(below), **2048's hull is never shadowed by itself or by another craft.**
+
+**What this means for ours.** Ours runs `HullShade::RoadMaskTimesSelf` on 2048, which is HD's two halves. The original
+has the road half only. The road half is what `oag_render::shadow::occlusion` already draws for HD: the track in the
+craft's sun column, from the sun, as `lightmap.a`, over a clear. So the wire is a `HullShade` variant without the self
+term, plus 2048's clear table, its tile sizes, and its lightmapped-only caster rule. HD's own page already lists the
+last two as unwired divergences for HD.
+
+### Omega: checked, differs in mechanism, agrees in law and in lineage
+
+- **Same technique ladder.** Omega's `eboot.bin` (base and patch) holds no technique strings. It does store
+  `~crc32("NovaShipOcclusion")` (`0x32952c72`), `~crc32("DirectionalIBLOcclusion")` (`0x535e6e5c`), `DirectionalIBL`,
+  `Directional`, `ShadowColour`, `DepthOnly` and `Ambient`, 528 times each (529 for `Ambient`), as x86
+  `mov dword [rip+d], imm32` (`c7 05 .. .. .. .. 72 2c 95 32` at file offset `0x253c78`). That is a per-unit static
+  initialiser like 2048's `0x8102dc6e`. A made-up name's hash occurs 0 times.
+- **The track still draws `NovaShipOcclusion`.** In Omega's `data00`, `data01`, `data02` and `data04` (`.rcsmaterial`
+  entries, hash census of the raw bytes), every material that carries the `NovaShipOcclusion` hash (1,100, 1,586, 2,513
+  and 720) also carries `occlusionMatrix` and `lightmap`, as 2048's track does.
+- **The hull samples a depth map instead.** Omega's ship materials (`Data/art/published/ships/materials/...`,
+  `Data/materials/Ships/...`) carry the `DirectionalIBLOcclusion` hash, the hull ones (`2048_Ship_TECH_2`,
+  `BasicMaterial`, ...) beside the `shadowMap` hash. No `.rcsmaterial` in the base package's `data00` to `data04` carries
+  the `occlusionMap` hash (0 of 7,911; the patch archives were not walked). That is the per-craft depth map with nine compared taps that
+  [track-shadow.md](../ps4-omega-eu/track-shadow.md) ("Wired") reads and ours draws as `CircuitAndSelf`.
+- **The law agrees**: in both titles the per-craft map scales the sun's diffuse and the sun's lobe only.
+- Not read: what Omega's `NovaShipOcclusion` fragments write and where that target is bound. The census is a hash
+  presence count over the PS4 container, whose layout is unread (`rcsmaterial.md`), not a decoded program.
+
+### The open values
+
+- The box `ShipSunOcclusion_BuildMatrices_q` fits: its extents and depth range (`0x81040136`, statics `0x816c420c` and
+  `0x816c4210`). Read it to size ours; until then HD's 12-unit box stands in.
+- The atlas texture's filter (`0x8103fe72`, the four `SceGxm` calls above): resolve the NIDs.
+- What point `ShipSunOcclusion_AssignSlots` sorts by (its caller `FUN_8102d6d2`).
+- A live check would lift the claim past 84: on Vita3K, read `craft + 0xec`, `+0xf0` and `+0x224` for the player in a
+  race (expected `0`, `0x98cb` or `0x9ccb`, and a probe index), and dump the 128 x 128 target.
 
 ## Open
 
@@ -393,5 +557,7 @@ for the hull. **Unread, so not wired:** the target the per-ship pass draws into,
   a real Vita (none available). Until then no still can confirm the mechanism.
 - `FUN_8101bc7a` (the per-frame scene setup) holds the dispatch for both passes
   and is unnamed.
+- The hull's sun-occlusion atlas: its box, its filter, the slot sort's point, and a craft past the nearest eight
+  ("Does 2048 shade its hull from a per-craft map?", "The open values").
 - Omega's cast axis, from `FUN_015c63a0` or the `CastShipShadows` use at
   `0x016025e1` (settled since: the sun, `track-shadow.md`).

@@ -383,5 +383,6 @@ start (`talons_junction` chunks with `lightmap=-`, variant `0x56c94426`), where 
 footprint on that frame.
 
 **Cross-title.** Omega: checked, applies, not checkable (it carries HD's engine, but its original shadow tier is `Unbuilt`, its
-hulls build through the PS4 path, and no PS4 capture exists). 2048: checked, differs (its shadows are a different mechanism,
-`Unbuilt`). Pulse, Pure: no sun-occlusion map.
+hulls build through the PS4 path, and no PS4 capture exists). 2048: checked, applies in part, not wired (2026-12-08): 2048 keeps this map (the same `lightmap.a`
+carrier and the same six white-clear names) and drops the self-shadow depth half
+([ship-shadows.md](../vita-2048-eu-v104/ship-shadows.md), "Does 2048 shade its hull from a per-craft map?"). Pulse, Pure: no sun-occlusion map.
