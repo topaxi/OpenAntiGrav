@@ -791,6 +791,7 @@ impl Scene {
         let sun_occlusion = oag_render::shadow::occlusion::Maps::new(
             device,
             &mesh_render::material_bind_group_layout(device),
+            crate::shadow::mask_law(hull_shade),
         );
         // The circuit's baked environment probes, blended per craft each frame: only a
         // circuit that ships them (Wipeout HD's) has an array to bind.

@@ -15,6 +15,11 @@
 
 import oag_shaders::colour::srgb_encode;
 
+// 1.0 for 2048's law: the map stores the mask linear and only a lightmapped surface draws
+// into it (`MaskLaw::LinearLightmapOnly`); 0.0 for HD's, which encodes the mask and draws
+// both carriers. Set from `Maps::new`.
+override linear_lightmap_only: f32 = 0.0;
+
 struct Caster {
     // The craft's sun-view view-projection times the track's model matrix.
     mvp: mat4x4<f32>,
@@ -57,6 +62,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // in.sun_mask`: the atlas alpha where the second texture is the lightmap
     // (`slots::SECOND_IS_LIGHTMAP`), the placeholder's `1.0` otherwise, times
     // the colour set's fourth byte.
+    if linear_lightmap_only > 0.5 && (in.slots & 1u) == 0u {
+        discard;
+    }
     let atlas = textureSample(lightmap, albedo_sampler, in.lightmap_texcoord);
     let baked_alpha = select(1.0, atlas.a, (in.slots & 1u) != 0u);
     let mask = baked_alpha * in.sun_mask;
@@ -68,6 +76,6 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // alpha 12 passes a quarter of the sun, not a twentieth. The encode is the pass's own
     // (the target is written through it); only the lightmap carrier is measured, and the vertex
     // carrier goes through the same write. See `docs/rendering/shadows.md`.
-    let encoded = srgb_encode(vec3<f32>(mask)).x;
-    return vec4<f32>(encoded, 0.0, 0.0, 1.0);
+    let stored = select(srgb_encode(vec3<f32>(mask)).x, mask, linear_lightmap_only > 0.5);
+    return vec4<f32>(stored, 0.0, 0.0, 1.0);
 }

@@ -410,3 +410,41 @@ pub struct Assets {
     /// [`oag_title::Title::hull_shade`].
     pub hull_shade: oag_title::shadow::HullShade,
 }
+
+/// How a title's sun-occlusion map is stored and drawn, from how its hull takes the map.
+pub(crate) fn mask_law(
+    shade: oag_title::shadow::HullShade,
+) -> oag_render::shadow::occlusion::MaskLaw {
+    use oag_render::shadow::occlusion::MaskLaw;
+    match shade {
+        oag_title::shadow::HullShade::RoadMask => MaskLaw::LinearLightmapOnly,
+        oag_title::shadow::HullShade::RoadMaskTimesSelf
+        | oag_title::shadow::HullShade::CircuitAndSelf { .. } => MaskLaw::SrgbEncoded,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oag_render::shadow::occlusion::MaskLaw;
+    use oag_title::shadow::HullShade;
+
+    /// 2048's hull takes the road's mask alone, stored linear; HD and Omega keep theirs.
+    #[test]
+    fn only_2048_takes_the_road_mask_alone_and_linear() {
+        assert_eq!(oag_2048::TITLE.hull_shade, HullShade::RoadMask);
+        assert_eq!(
+            mask_law(oag_2048::TITLE.hull_shade),
+            MaskLaw::LinearLightmapOnly
+        );
+        for title in [oag_hd::TITLE, oag_omega::TITLE, oag_pulse::TITLE] {
+            assert_ne!(title.hull_shade, HullShade::RoadMask, "{}", title.name);
+            assert_eq!(
+                mask_law(title.hull_shade),
+                MaskLaw::SrgbEncoded,
+                "{}",
+                title.name
+            );
+        }
+    }
+}
