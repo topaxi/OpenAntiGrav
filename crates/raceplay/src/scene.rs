@@ -803,8 +803,7 @@ impl Scene {
         let sh_ambient = probes
             .sh
             .map(|hull| crate::sh_probes::ShAmbient::new(device, hull));
-        let light_select =
-            crate::light_select::LightSelect::new(device, &track_model.light_bounds);
+        let light_select = crate::light_select::LightSelect::new(device, &track_model.light_bounds);
         // The circuit's sky as the engine's `paraboloidReflectionTex`, for the materials that read it.
         // A mesh sky (Pulse's, Pure's) has no map of its own: one is cast out of it only where
         // the track's water reads the sky (`mesh::vex_water`).
