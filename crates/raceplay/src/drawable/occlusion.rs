@@ -24,6 +24,7 @@ impl Drawable {
             transparent: &self.model.transparent_draws,
             materials: &self.textures,
             model: Mat4::IDENTITY,
+            chunks: &self.model.sun_occlusion_chunks,
         }
     }
 
@@ -31,13 +32,28 @@ impl Drawable {
     /// would draw for a craft at `centre` under `sun`: what a sun-occlusion
     /// map is made of, for the `OAG_DUMP_SUN_OCCLUSION` knob.
     pub(crate) fn describe_occlusion_draws(&self, centre: Vec3, sun: Vec3) -> Vec<String> {
-        self.model
-            .draws
-            .iter()
-            .map(|draw| (draw, "opaque"))
-            .chain(self.model.alpha_tested_draws.iter().map(|draw| (draw, "cutout")))
-            .chain(self.model.transparent_draws.iter().map(|draw| (draw, "blend")))
-            .filter(|(draw, _)| oag_render::shadow::occlusion::within(draw, centre, sun))
+        let kind = |draw: &oag_mesh::mesh::DrawCall| {
+            if self
+                .model
+                .alpha_tested_draws
+                .iter()
+                .any(|d| std::ptr::eq(d, draw))
+            {
+                "cutout"
+            } else if self
+                .model
+                .transparent_draws
+                .iter()
+                .any(|d| std::ptr::eq(d, draw))
+            {
+                "blend"
+            } else {
+                "opaque"
+            }
+        };
+        oag_render::shadow::occlusion::select(&self.occlusion_track(), centre, sun)
+            .into_iter()
+            .map(|draw| (draw, kind(draw)))
             .map(|(draw, kind)| {
                 let label = draw
                     .texture

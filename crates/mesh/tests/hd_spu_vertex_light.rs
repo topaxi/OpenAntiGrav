@@ -72,6 +72,7 @@ fn model() -> Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         lod_groups: Default::default(),
+        sun_occlusion_chunks: Vec::new(),
         label: "hd spu vertex light quad".into(),
         indices: vec![0, 1, 2],
         draws: vec![DrawCall {

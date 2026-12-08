@@ -167,6 +167,7 @@ mod merge_tests {
             airbrakes: [None, None],
             node_vertex_ranges: Vec::new(),
             lod_groups: Default::default(),
+            sun_occlusion_chunks: Vec::new(),
             label: label.to_string(),
             vertices: (0..vertices)
                 .map(|k| GpuVertex {

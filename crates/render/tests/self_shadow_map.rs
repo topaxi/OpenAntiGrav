@@ -170,6 +170,7 @@ fn a_wing_shadows_the_fuselage_under_it_and_the_rest_of_the_hull_is_lit() {
         transparent: &[],
         materials: &[],
         model: Mat4::IDENTITY,
+        chunks: &[],
     };
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
     assert_eq!(maps.render(&mut encoder, 2, &fit, &track), 0);
@@ -391,6 +392,7 @@ fn circuit_shade_holds_a_deck_above_the_craft() {
         transparent: &transparent,
         materials: &[],
         model: Mat4::from_translation(circuit_offset),
+        chunks: &[],
     };
 
     let fit = Fit::craft(Vec3::new(0.0, 2.0, 0.0), Vec3::Y);
