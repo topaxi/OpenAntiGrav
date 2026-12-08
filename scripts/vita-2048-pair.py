@@ -910,6 +910,7 @@ CRAFT_ARRAY = 0x818A6BF8
 SHIP_BODY = 0x5F84
 SHIP_ROLE = 0x7060
 SHIP_AI_FLAG = 0x5578
+PLACE_PULL_PERIOD_S = 8.0
 BODY_BASIS = 0x08
 BODY_POS = 0x38
 BODY_VEL = 0x90
@@ -1050,6 +1051,9 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
     import rpcs3_place
     if not (args.walk and args.track):
         sys.exit("--place needs --walk (the guest's memory is only open to a Vita3K this script launched) and --track (ours' circuit)")
+    if args.place_settle + 1.5 >= PLACE_PULL_PERIOD_S and not args.allow_long_settle:
+        sys.exit("--place-settle %g would put the grabs past the guest's periodic pull of the held body (every ~%g s from the hold's start, observed on "
+                 "Empire Climb; `docs/reverse-engineering/vita3k-capture.md`, 'The teleport that works'): pass --allow-long-settle to try anyway" % (args.place_settle, PLACE_PULL_PERIOD_S))
     x, y, z, yaw = (float(v) for v in args.place.split(","))
     scratch = out / "ours-profile"
     for sub in ("cfg", "data", "state"):
@@ -1359,6 +1363,7 @@ def main():
                     help="with --walk and --track: write the original's player craft to ours' `--pose` X,Y,Z,YAW, hold it there and photograph both "
                          "(`place_main`; the 2048 craft teleport)")
     ap.add_argument("--census-seconds", type=float, default=0.0, help="with --place: print the craft array's role words and bodies every 0.5 s for this long before looking for the player")
+    ap.add_argument("--allow-long-settle", action="store_true", help="with --place: allow a --place-settle that reaches the guest's ~8 s pull of the held body")
     ap.add_argument("--place-settle", type=float, default=3.0, help="with --place: seconds the pose is held before the first grab (the chase camera's spring settles)")
     ap.add_argument("--walk", action="store_true", help="boot and walk from the title to the HUD (else Vita3K is on a race already)")
     ap.add_argument("--display", type=int, default=int(os.environ.get("OAG_VITA3K_DISPLAY", 0)) or None)
