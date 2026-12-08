@@ -21,8 +21,9 @@
 //! **The original's**: the mechanism - the road's own mask re-sampled along
 //! the sun through the craft - the 10-unit cull radius ([`RADIUS`]), the
 //! black clear, the two carriers, that the sun term alone is gated, and that
-//! **the mask is written sRGB-encoded** (a lightmap alpha of 12 is stored as
-//! 61, read off RPCS3 on Talon's Junction) and read raw by the hull.
+//! **HD writes the mask sRGB-encoded** (a lightmap alpha of 12 is stored as
+//! 61, read off RPCS3 on Talon's Junction) and reads it raw in the hull; 2048 stores and reads
+//! it linear ([`MaskLaw`]).
 //!
 //! **Ours**: the map's size (the original's slot-0 map is 256 texels and the
 //! rest smaller, by a slot assignment not read - every layer here is
@@ -55,6 +56,31 @@ use super::self_shadow;
 use oag_mesh::mesh::{DrawCall, GpuVertex};
 use oag_mesh::mesh_render::{OCCLUSION_FORMAT, OCCLUSION_LAYERS};
 use std::f32::consts::SQRT_2;
+
+/// How a title's occlusion map is stored and what draws into it.
+///
+/// Wipeout HD writes the road's mask sRGB-encoded from both its carriers (read off RPCS3,
+/// `docs/rendering/shadows.md`). 2048 stores it linear (colour surface and texture gamma 0, read
+/// live on Vita3K, confidence 80) and its caster draws only lightmapped surfaces
+/// (`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`, "What the caster pass writes").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MaskLaw {
+    /// HD's: the mask encoded, both carriers drawn.
+    #[default]
+    SrgbEncoded,
+    /// 2048's: the mask as is, lightmapped surfaces only.
+    LinearLightmapOnly,
+}
+
+impl MaskLaw {
+    /// The pipeline constant `occlusion.wesl` reads.
+    const fn constant(self) -> f64 {
+        match self {
+            Self::SrgbEncoded => 0.0,
+            Self::LinearLightmapOnly => 1.0,
+        }
+    }
+}
 
 /// Each layer's resolution, square.
 ///
@@ -144,7 +170,11 @@ impl Maps {
     /// so the track drawable's material bind groups can be set on this
     /// pipeline directly - see [`oag_mesh::mesh_render::material_bind_group_layout`].
     #[must_use]
-    pub fn new(device: &wgpu::Device, material_layout: &wgpu::BindGroupLayout) -> Self {
+    pub fn new(
+        device: &wgpu::Device,
+        material_layout: &wgpu::BindGroupLayout,
+        law: MaskLaw,
+    ) -> Self {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("sun occlusion maps"),
             size: wgpu::Extent3d {
@@ -234,7 +264,10 @@ impl Maps {
                     blend: None,
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants: &[("linear_lightmap_only", law.constant())],
+                    ..Default::default()
+                },
             }),
             primitive: wgpu::PrimitiveState {
                 // The original's own pass sets `SET_CULL_FACE` to back while

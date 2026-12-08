@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, hd]
 updated: 2026-12-08
-summary: "2048's hull reads HD's road sun-occlusion map only (linear, bilinear), no self-shadow; wire a HullShade variant, clear table, lit-only casters"
+summary: "2048 hull road-mask-only is wired; left: clear table (2048 and HD), default tier, slot sort"
 size: S (60)
 difficulty: medium (55)
 ---
@@ -23,7 +23,13 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
 - **Ours today.** 2048 runs `HullShade::RoadMaskTimesSelf` (`crates/2048/src/lib.rs`), which is HD's road mask times the
   craft's own depth map. The road half (`oag_render::shadow::occlusion`) is the original's mechanism already. The self
   half is not in 2048.
-- **Wire, in order:**
+- **Wired (`hull-occl-wire`): steps 1, 3 and the encode.** `HullShade::RoadMask` on 2048, `MaskLaw::LinearLightmapOnly`
+  (linear store, lightmapped casters only), tests `only_2048_takes_the_road_mask_alone_and_linear` and
+  `a_linear_map_stores_the_lightmap_alpha_as_is_and_draws_only_lightmapped_roads`. Pairs run `--shadows original`
+  already, so no tier change was needed to see it. Step 4 not modelled (every craft read had a probe; ours has none for
+  2048). **Open: step 2 (the clear table), the default tier (2048 is `Unbuilt`, so a player's default is `off`), the
+  slot-sort and tile layout.**
+- **Wire, in order (struck where done):**
   1. Add a `HullShade` variant whose hull reads the road mask alone (for example `RoadMask`) and set it on 2048. Check
      `oag_raceplay::scene::frame::shadow::render_sun_occlusion` and the hull's layer word (`layer + 1` / `-word`), which
      keys on the variant today. A test must fail if 2048 falls back to the self term.

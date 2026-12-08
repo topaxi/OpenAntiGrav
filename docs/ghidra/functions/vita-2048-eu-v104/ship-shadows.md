@@ -592,6 +592,18 @@ not read as a world-to-tile matrix). Slot values repeat across groups (`1, 0, 2,
 each, `1, 1, 2, 1, 2, 1, 1, 4` on the fifth), so the records are not one sorted list of eight. **The slot-sort point and the
 box (`craft + 0x48`) stay open**; what the read adds is that the flags and the probe are as predicted on every record.
 
+### Wired (2026-12-08, `hull-occl-wire`)
+
+2048's `Title::hull_shade` is `HullShade::RoadMask` and its occlusion pass runs `MaskLaw::LinearLightmapOnly`
+(`oag_render::shadow::occlusion`): the mask written as is (alpha 12 reads back 12, HD's encode 61), a surface without a
+lightmap draws nothing into it, the layer's self-shadow depth map is cleared to far so the hull reads the road mask
+alone, and the sun's diffuse and specular lobe take it (`mask` in `shade.wesl`) while the ambient and reflection do not.
+Chosen, not measured: the tile size (every layer is 256 square), the box (HD's), the slot point, the lightmap-only
+filter is ours' `SECOND_IS_LIGHTMAP` slot bit standing for the sub-mesh bit `0x2`. The probe gate (`0x40`) is not
+modelled: the live read found a probe on every craft of the circuit it read, and ours has no 2048 probe to test.
+Lineage: Omega **checked, differs** (its hull samples `shadowMap`, `HullShade::CircuitAndSelf`; Omega and HD frames
+byte-identical before and after).
+
 ### The open values
 
 - The box `ShipSunOcclusion_BuildMatrices_q` fits reads as HD's 12 x 140 (confidence 60, above). A live read of
