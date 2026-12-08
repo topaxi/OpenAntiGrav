@@ -20,6 +20,11 @@ subtracted. The housing bay agrees too, now that the craft casts into the map wi
   Ours' timing is ruled out ([track-shadow.md](../../docs/ghidra/functions/ps4-omega-eu/track-shadow.md), "Crossing a
   shadow edge"). Where the edge falls against the original's is not measured: it needs the original crossing the same
   edge (Modesto, held throttle from the grid, ticks 336 to 352 on ours).
+  Re-measured with the maintainer's own settings (fsr1, scale 200, blur high, shadows and shadow_resolution original,
+  60 Hz ticks and a 100 Hz alpha schedule): hull luma follows the shade share on the same frame, blur moves it by at
+  most 0.004 ("With the maintainer's own Omega settings"). Untested: a real window at 60/100 Hz. Next read: the engine
+  glow ring switches on single ticks inside full shade (luma 0.091 to 0.123 to 0.134); whether the original's glow
+  follows the shade is unmeasured.
 - The original's hull has a neutral term that needs no sun. With the hull's live sun triple at 0 the slot 8 nose
   still reads `(.138, .160, .187)` and a yellow panel `(.351, .360, .373)`. Ours has no such term. The cube
   reflection is the candidate. What the cube holds is unread. Read it, then build it.

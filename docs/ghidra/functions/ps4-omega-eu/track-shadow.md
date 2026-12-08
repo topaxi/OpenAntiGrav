@@ -441,6 +441,51 @@ whether the lightmap was baked with the live sun is not measured. Comparing ours
 shadow did not settle it: the road is in the caster set and shades itself, and a sample lifted up the sun passes
 through thin pieces. That needs the original crossing the same edge.
 
+#### With the maintainer's own Omega settings (2026-12-08, lane `omega-shade-replay`)
+
+The play report came from a window with reconstruction `fsr1`, render scale 200, motion blur `high` at full
+resolution, `shadows = original`, `shadow_resolution = original`, vsync `smooth`. The series above was made with
+motion blur and reconstruction off, so this repeats it with those on. **Result: the lag is not there (confidence 80,
+headless capture; the window itself not run).**
+
+**Method.** Debug build of the branch (the main checkout's older binary draws the hull lit at tick 340 and is not
+usable). The maintainer's `settings.toml` copied into a scratch config dir; `oag-game data/extracted/ps4 --race
+--track 'Data\environments\modesto_heights\track.vex' --team FEISAR --hold cross --no-audio --screenshot F --ticks N
+--draw-alpha A --size 1920x1080 --presented` with the CLI overrides below as the one-at-a-time toggles. `--presented`
+runs the frame through the render scale, the upscaler and the grade. The previous lane's tint patch (hull pixels
+painted by their own `sun_occlusion`) gives each frame's exact hull mask and shade share (a mask from the earlier
+960x540 frames does not fit: the maintainer's fov and aspect differ). Hull luminance is Rec. 709 luma over that mask
+in the untinted frame of the same tick and alpha.
+
+**Each setting is live in the capture path** (mean absolute grey difference at tick 340 against the maintainer's
+frame): `--motion-blur off` 6.0, `--render-scale 100` 1.6, `--reconstruction off` 0.02 (a 200 % scale resolved to
+1080p is a downsample, so fsr1 has little to do), `--shadow-resolution ultra` changes pixels with the same series.
+Two runs of one configuration differ by 0.03 to 0.04 mean grey (about 500 pixels over 8, exhaust particles), so frames
+are not bit-identical run to run.
+
+| Tick | 334 | 336 | 337 | 338 | 339 | 340 | 350 | 351 | 352 | 354 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Hull shaded share | 0.54 | 0.58 | 0.69 | 0.94 | 1.00 | 1.00 | 0.98 | 0.83 | 0.53 | 0.53 |
+| Hull luma, blur `high` | 0.236 | 0.188 | 0.167 | 0.154 | 0.090 | 0.092 | 0.092 | 0.136 | 0.246 | 0.185 |
+| Hull luma, blur `off` | 0.237 | 0.186 | 0.166 | 0.156 | 0.091 | 0.093 | 0.092 | 0.135 | 0.243 | 0.183 |
+
+- **Blur changes the hull's luma by at most 0.004.** It gathers along the velocity buffer, has no history, and its
+  length is a per-tick shutter fraction (`oag_post::motion_blur`), so frame rate does not change it either.
+- **A 100 Hz display** (frame k at tick time 335.4 + 0.6 k, drawn with `--draw-alpha`; the window sets the same
+  alpha through `Race::set_draw_alpha`): shaded share 0.56, 0.58, 0.62, 0.74, 0.90, 1.00 from 335.4 to 338.4 and 1.00,
+  0.99, 0.94, 0.83, 0.52 from 349.2 to 351.6; luma falls 0.196 to 0.090 and rises 0.088 to 0.246 over the same
+  frames. Monotonic, no frame late.
+- **`shadow_resolution ultra`** gives the same shaded shares and luma at ticks 336 to 338 and 350 to 352 to three
+  digits. (The earlier lane's profile was `original` too, so "the previous lane's value" is the baseline.)
+- **One thing is not the shade.** Inside the full shade (tick 340 to 349) the hull's luma steps from 0.091 to 0.123 to
+  0.134 on single ticks (343, 346, 349) with the shade share at 1.00. The frames show the engine's blue glow ring
+  switching on and off; it is the exhaust light and not the receiver term. If the player's "off" was a bright
+  flicker inside the shadow, that is the place to read next (not measured whether the original's glow follows the
+  shade).
+- **Not tested:** a real window at 60 and 100 Hz (Xvfb has no RADV present, and a software Vulkan frame takes
+  seconds, so pacing cannot be forced); FSR3 (the maintainer uses fsr1); dynamic resolution (it scales the target,
+  `render_scale_for`; no pass is skipped under it that this read could find).
+
 ## Open
 
 - The pass for each model instance at `0x015fb15e`: the fit of its box and its first two axes to the craft, the query
