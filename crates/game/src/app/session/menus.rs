@@ -707,6 +707,10 @@ impl Session {
                     // leaves the race frozen (`docs/ui/pause-menu.md`, "Pulse").
                     self.take_pause_music_pick();
                     self.resume_race();
+                } else if self.grid_is_parked() {
+                    // 2048's menus are entered from its mode grid, which Back at their root
+                    // returns to; nothing else leaves the game from here.
+                    self.show_campaign_map();
                 } else {
                     self.quit = true;
                 }
