@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [pure]
-updated: 2026-11-25
+updated: 2026-12-08
 summary: "Classic hull, sound banks and the disc's song text are wired; the hull box grey was ours' invented song bar; vr_ weapons unwired"
 categories: [rendering, audio]
 size: M (50)
