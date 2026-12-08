@@ -31,7 +31,7 @@ fn walk(plan: &Plan) -> Vec<Page> {
 fn a_single_race_ends_on_the_proceed_menu_with_three_rows() {
     assert_eq!(
         walk(&SINGLE),
-        [Page::Results, Page::AllPlayers, Page::Save, Page::Proceed]
+        [Page::Results, Page::AllPlayers, Page::Proceed]
     );
     assert_eq!(
         SINGLE.choices(),
@@ -52,7 +52,6 @@ fn a_leg_with_a_leg_to_go_offers_next_race_and_quit_on_the_proceed_menu() {
             Page::AllPlayers,
             Page::RaceStanding,
             Page::TournamentStanding,
-            Page::Save,
             Page::Proceed
         ]
     );
@@ -75,7 +74,6 @@ fn the_last_leg_goes_on_to_the_medal_and_the_save() {
             Page::RaceStanding,
             Page::TournamentStanding,
             Page::EndTournament,
-            Page::Save,
             Page::Proceed
         ]
     );
@@ -89,7 +87,7 @@ fn a_zone_run_opens_on_its_own_table() {
         field: false,
         tournament: None,
     };
-    assert_eq!(walk(&zone), [Page::ZoneResults, Page::Save, Page::Proceed]);
+    assert_eq!(walk(&zone), [Page::ZoneResults, Page::Proceed]);
 }
 
 #[test]
