@@ -2,7 +2,7 @@
 //!
 //! [`crate::FrontEnd::endrace_entry`] says *where* the file is; this says *what
 //! reader it needs*, which is the question `oag_game::endrace::load` used to
-//! answer by comparing a title's name against Wipeout HD's. The three dialects
+//! answer by comparing a title's name against Wipeout HD's. The dialects
 //! share no widget vocabulary, so a reader for one cannot be pointed at another
 //! file by changing the path alone:
 //!
@@ -10,6 +10,9 @@
 //!   Rewards`/`EndRace Menu`, a per-lap table and a populated option list.
 //! - [`EndRaceDialect::Field`]: Wipeout HD/Fury's screens of the same names at
 //!   1920x1080, a whole-field standings grid and one `<Block>` per option.
+//! - [`EndRaceDialect::Pure`]: Wipeout Pure's `Race End *` screens, a chain of nine
+//!   pages nested in `InGame_Definition.xml`'s `EndRace BoxArea` on the PSP's 480x272 grid,
+//!   whose rows (laps, field, standings, the proceed menu) the engine fills.
 //! - [`EndRaceDialect::Touch`]: Wipeout 2048's `EndRace` screen tree
 //!   (`RaceSummary`, `ObjectiveSummary`, `Results`, `Podium`, `Badges`) on a 960x544
 //!   touch grid, with an icon-button strip along the bottom.
@@ -28,6 +31,8 @@ pub enum EndRaceDialect {
     Field,
     /// Wipeout 2048's touch-grid `EndRace` tree.
     Touch,
+    /// Wipeout Pure's `Race End *` chain inside `InGame_Definition.xml`.
+    Pure,
 }
 
 /// A title's end-of-race dialect with its provenance.

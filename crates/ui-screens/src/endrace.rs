@@ -66,6 +66,7 @@ mod modes;
 mod people;
 pub mod photo;
 pub mod pointer;
+pub mod pure;
 mod split;
 mod table;
 pub mod touch;
