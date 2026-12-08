@@ -213,6 +213,18 @@ pub struct Tuning {
     ///
     /// [`Difficulty::pace_share`]: crate::Difficulty::pace_share
     pub pace_share: f32,
+    /// How far a forward weapon is worth firing at a rival ahead, in units: the
+    /// range gate of [`crate::Driver::wants_to_fire`] and
+    /// [`crate::Driver::holds_fire`].
+    pub weapon_range: f32,
+    /// How far off the nose a rival may sit and still be shot at, as a cosine
+    /// (`0.94` is about twenty degrees): the cone gate of the same two.
+    /// `Rival::cos_bearing` is a dot product, so no transcendental is needed
+    /// (`docs/architecture/determinism.md`).
+    pub weapon_cone: f32,
+    /// How bent the road between a driver and its target may be before a shot
+    /// is not worth taking: a rocket round a corner is a rocket in a wall.
+    pub weapon_curvature: f32,
 }
 
 impl Default for Tuning {
@@ -247,6 +259,9 @@ impl Default for Tuning {
             // changes every closed-loop assertion. See `super::reflex`.
             reaction_ticks: 0,
             pace_share: 1.0,
+            weapon_range: 200.0,
+            weapon_cone: 0.94,
+            weapon_curvature: 1.0 / 400.0,
         }
     }
 }

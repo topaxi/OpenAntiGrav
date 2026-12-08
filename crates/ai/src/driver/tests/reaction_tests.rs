@@ -243,3 +243,58 @@ fn a_driver_does_not_fire_forward_at_a_craft_behind() {
         );
     }
 }
+
+/// The aim gates are [`Tuning`] fields: a rival three hundred units down a straight is out
+/// of the default range and inside a widened one.
+#[test]
+fn a_widened_weapon_range_lets_a_driver_shoot_a_rival_at_three_hundred() {
+    let line = straight_with_corridor();
+    let pilot = Pilot {
+        trigger: Span::fixed(1.0),
+        ..Pilot::BALANCED
+    };
+    let field = Field {
+        ahead: Some(Rival {
+            slot: 4,
+            gap: 300.0,
+            offset: 0.0,
+            closing: 0.0,
+            range: 300.0,
+            cos_bearing: 1.0,
+        }),
+        ..Field::EMPTY
+    };
+    let state = craft(Vec3::ZERO, 100.0);
+    let fires = |tuning: &Tuning| {
+        let context = Context {
+            air_trim: 0.0,
+            line: &line,
+            tuning,
+            pilot: &pilot,
+            field: &field,
+            yaw_ceiling: None,
+            plan: None,
+        };
+        let mut driver = Driver::seeded(11);
+        let mut fired = false;
+        for _ in 0..300 {
+            driver.drive(&state, &context);
+            fired |= driver.wants_to_fire(&context).is_some();
+        }
+        (fired, driver.holds_fire(&context))
+    };
+    assert_eq!(
+        fires(&Tuning::default()),
+        (false, false),
+        "a rival at 300 is inside the default range of 200"
+    );
+    let widened = Tuning {
+        weapon_range: 400.0,
+        ..Tuning::default()
+    };
+    assert_eq!(
+        fires(&widened),
+        (true, true),
+        "a range widened to 400 still does not reach a rival at 300"
+    );
+}

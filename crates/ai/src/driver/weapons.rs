@@ -23,27 +23,17 @@
 //! also lays mines readily.
 
 use super::{Context, Driver, TRIGGER_RATE, WEAPON_STREAM};
+#[cfg(doc)]
+use crate::Tuning;
 use crate::noise::roll;
 
-/// How far a forward weapon is worth firing, in units.
-const WEAPON_RANGE: f32 = 200.0;
-
-/// And how close is too close: `oag_weapons::projectile::blast` damages
+/// How close is too close: `oag_weapons::projectile::blast` damages
 /// **every** craft in radius, the firer included.
 const WEAPON_MIN_RANGE: f32 = 20.0;
 
-/// How far off the nose a target may sit, as a cosine (about twenty degrees):
-/// `docs/architecture/determinism.md` forbids the transcendental, and
-/// `Rival::cos_bearing` is a dot product the caller already had.
-const WEAPON_CONE: f32 = 0.94;
-
-/// How bent the road between here and the target may be before a shot is not
-/// worth taking.
-const WEAPON_CURVATURE: f32 = 1.0 / 400.0;
-
 /// How close a rival behind has to be before laying mines is worth it.
 ///
-/// **Ours, the mirror of [`WEAPON_RANGE`]**: a mine is not aimed, so the cone,
+/// **Ours, the mirror of [`Tuning::weapon_range`]**: a mine is not aimed, so the cone,
 /// curvature and minimum-range gates do not transfer, and a mine laid with
 /// somebody on your tail works. Shorter than the forward range because a
 /// cluster covers about sixty units and stays put: a rival two hundred back
@@ -58,10 +48,11 @@ impl Driver {
     /// Five gates:
     ///
     /// 1. There is a craft ahead.
-    /// 2. It is inside [`WEAPON_RANGE`] and outside [`WEAPON_MIN_RANGE`].
-    /// 3. It is inside the cone, by [`Rival::cos_bearing`].
-    /// 4. **The road between is straight enough**, by the `max_curvature` the
-    ///    Turbo gate uses: a rocket round a corner is a rocket in a wall.
+    /// 2. It is inside [`Tuning::weapon_range`] and outside [`WEAPON_MIN_RANGE`].
+    /// 3. It is inside [`Tuning::weapon_cone`], by [`Rival::cos_bearing`].
+    /// 4. **The road between is straight enough**: under
+    ///    [`Tuning::weapon_curvature`], by the `max_curvature` the Turbo gate
+    ///    uses.
     /// 5. The trigger roll ([`TRIGGER_RATE`], a rate not a probability).
     ///
     /// **The roll does not touch the world's generator**: it is
@@ -119,10 +110,10 @@ impl Driver {
     /// seen yet ([`Reflex`]; the clock advances in [`Self::drive`]).
     fn aimable(&self, ctx: &Context<'_>, min_range: f32) -> Option<crate::Rival> {
         let target = self.reflex.filter(ctx.field).ahead?;
-        if target.range <= min_range || target.range > WEAPON_RANGE {
+        if target.range <= min_range || target.range > ctx.tuning.weapon_range {
             return None;
         }
-        if target.cos_bearing < WEAPON_CONE {
+        if target.cos_bearing < ctx.tuning.weapon_cone {
             return None;
         }
         let look = ctx.tuning.look_min + ctx.tuning.look_speed * target.range;
@@ -132,7 +123,7 @@ impl Driver {
             target.range,
             super::pace::curvature_chord(ctx.tuning, span),
             span,
-        ) > WEAPON_CURVATURE
+        ) > ctx.tuning.weapon_curvature
         {
             return None;
         }
