@@ -1150,9 +1150,10 @@ person's name** where the race knows one (`SimRace::set_person_names`, set from 
 what `endrace/people.rs` already records for Pulse's network-play branch; HD's `PI001` fills its name cell the same way, so the
 name is the authored behaviour, the seat fallback is ours. Opponents are not named by the HD grid (its authored column).
 The built-in results table (no `EndRace_Definition.xml`) prints the name upper-cased in the craft column. **Which route each title takes** (read from the code, `oag_game::endrace::dialect` and `endrace_entry`): Pulse (its own
-`EndRace_Definition.xml`, the `PeopleResults` table) and HD (the field grid) were walked; **Pure and Omega name no
+`EndRace_Definition.xml`, the `PeopleResults` table) and HD (the field grid) were walked; **Omega names no
 `EndRace_Definition.xml` (`endrace_entry: None`)**, so a network race there draws the built-in results table, which now
-names each person (`scoreboard::craft_label`, tested); **2048 is the touch dialect**, whose pages summarise one racer, so a
+names each person (`scoreboard::craft_label`, tested); **Pure's own pages** (`EndRaceDialect::Pure`) summarise one person, so a network race several
+people flew keeps the built-in table there too; **2048 is the touch dialect**, whose pages summarise one racer, so a
 network race of several people keeps the built-in table over them, as a split screen already did (`build_endrace_touch`,
 **checked, differs**: 2048 and Omega do not use HD's grid). None of Pure, Omega or 2048 was walked live. The mode/team fix
 below is in `build_endrace` only: the touch route reads neither. Walked live on Pulse
@@ -1266,7 +1267,7 @@ JOIN GAME and the room list, START RACE, the race, the end screens, the room aga
   and could not be chosen.
 - **Not walked:** a pad-only kick (the confirm path is the same `Event::Leave` as the click and is read by the pad's
   `confirm()`, covered by the room form's own tests), and Pure, Omega, 2048 and the PS2 pressing: their routes are above
-  (**checked, differs** from HD's grid: Pure and Omega the built-in table, 2048 the built-in table over its touch pages);
+  (**checked, differs** from HD's grid: Omega the built-in table, Pure the built-in table for several people over its own pages, 2048 the built-in table over its touch pages);
   the board, the names and all the lobby code are title-blind.
 
 ## 12. Player-hosted races (2026-11-17)

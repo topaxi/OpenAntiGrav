@@ -56,7 +56,7 @@ count) is in the executable and was **not read**.
    when one is set, `docs/ui/player-name.md`, "Where the name goes in a race"), each person's row
    highlighted, a craft still racing reading `RACING`. On HD the field grid with the same
    names in the column the original fills with a name, and each person's row highlighted; no
-   single place is the headline. Pure and a source with no `EndRace_Definition.xml` keep the
+   single place is the headline. Pure (its own pages summarise one person) and a source with no `EndRace_Definition.xml` keep the
    built-in table, which names `P1`, `P2`.
 3a. **`EndRace Rewards Split`** follows `Results Split` (Pulse, two people): a panel each, `NO
    MEDAL AWARDED`, the person's team and what the race earned it, its running total and the
@@ -110,8 +110,8 @@ second window were not walked live (the built-in table was).
   the same function); no Omega race could be looked at on this machine's extraction.
 - **2048**: checked, differs (touch pages, above). Its `EndRace` entry is not
   Omega's.
-- **Pure**: no `EndRace` screen is read (`endrace_entry` is `None`), so the built-in
-  table, with `P1`/`P2`.
+- **Pure**: its own `Race End *` pages (`docs/formats/pure-campaign.md`, "After a race")
+  summarise one person, so a race several people flew keeps the built-in table, with `P1`/`P2`.
 - **Pulse PS2**: the same path as the PSP; the PS2's own split screens are open.
 
 ## The two-person screens: the PS2 plays its file, the PSP borrows its design (2026-10-13)

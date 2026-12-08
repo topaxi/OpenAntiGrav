@@ -246,8 +246,8 @@ It is **not offered**:
   (read in `finish_loading`, not run). The recording is on the REPLAYS page once the room is left;
 - under `--original-menu`, so a compare shot lists what the original lists. The `--menu-page
   endrace-menu` still never draws it;
-- on 2048, whose `EndRace` pages end in a strip of two icon tiles, not wired; Pure and Omega draw no
-  end-of-race menu. There the REPLAYS page is the way in.
+- on 2048, whose `EndRace` pages end in a strip of two icon tiles, not wired; Omega draws no
+  end-of-race menu, and Pure's `Proceed Menu` (`docs/formats/pure-campaign.md`, "After a race") has no replay row. There the REPLAYS page is the way in.
 
 **Leaving the viewer is back on the end menu it came from**, with the cursor on the replay row: the
 watch is pushed over the finished race on the activity stack and popped when it ends, a load that
