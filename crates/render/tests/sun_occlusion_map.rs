@@ -393,7 +393,7 @@ fn a_white_clear_reads_full_sun_where_no_road_covers_the_box_and_the_road_still_
         "the road's own mask is written over the clear, got {halves:?}"
     );
     assert!(
-        texels.iter().any(|texel| *texel == 0),
+        texels.contains(&0),
         "a shadowed road texel stays dark over a white clear"
     );
 

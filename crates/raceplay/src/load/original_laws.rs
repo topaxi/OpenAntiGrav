@@ -33,6 +33,7 @@ fn track_id(tracks: &[crate::catalogue::Track], track: &str) -> Option<String> {
 /// definition the title's catalogue reads (its team and circuit definitions, and a mounted
 /// pack's manifest: 2048's re-shipped circuits are declared there). `None` when no entry has
 /// the race's environment directory and direction.
+#[cfg(feature = "view")]
 pub(crate) fn circuit_id(
     archives: &mut oag_assets::source::Archives,
     title: &'static oag_title::Title,
