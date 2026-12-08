@@ -34,16 +34,22 @@ fn loaded(mode: oag_race::Mode, seed: u64) -> Option<race::Race> {
     Some(race::Race::start(loaded.setup, loaded.view, loaded.modules))
 }
 
-/// Pulse names its `WeaponAIstats.xml`, the loader reads it, and a race runs
-/// on the original's law without being asked to - in both modes that arm the
-/// pads.
+/// Pulse names its `WeaponAIstats.xml`, the loader reads it, and a race the
+/// original driver flies runs on the original's law without being asked to, in
+/// both modes that arm the pads; flown by this project's driver it runs on ours
+/// (the law follows the driver, ADR-0110).
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn a_pulse_race_fires_on_the_original_law() {
     for mode in [oag_race::Mode::Eliminator, oag_race::Mode::SingleRace] {
-        let Some(race) = loaded(mode, 1) else {
+        let Some(mut race) = loaded(mode, 1) else {
             return;
         };
+        assert_eq!(race.core.sim.fire_law(), FireLaw::Ours, "{mode:?}");
+        assert!(
+            race.core.sim.use_original_ai(None, 1),
+            "the original driver flies"
+        );
         assert_eq!(race.core.sim.fire_law(), FireLaw::Original, "{mode:?}");
     }
 }
