@@ -4719,7 +4719,12 @@ decision, whatever the gates say, under `FireLaw::Ours` only: the Rocket, Missil
 Plasma, Shuriken, Repulser, LeachBeam and Quake on `opponent_decides`' `Ours` arm,
 the Disruptor, and the Cannon, whose trigger is then held until the magazine is
 empty. The weapon's own gates stay: a LeachBeam still needs a lock, a Quake waits
-for the wave in flight, and a forced Rocket skips the minimum range. Off by default
+for the wave in flight, and a forced Rocket skips the minimum range. A Turbo held past the time is
+**absorbed, not forced**: its gates (`TURBO_CLEARANCE`, `Driver::affords_boost`) are
+what keep a boost out of a wall, so the timer frees the slot instead, paying the
+table's `absorb` into the pool. Measured on the site's six-craft figure-eight (10 min,
+seed 7) before this: the throttle gate never refused; slot 2's Turbo was refused 28,394
+ticks by `affords_boost` and 4,961 by the clearance, slot 3's 14,637 and 18,433. Off by default
 and unhashed, a constant of the load like `set_respawn_destroyed`.
 
 Why: an attract race of three craft on a disc-less figure-eight (about 5478 units a

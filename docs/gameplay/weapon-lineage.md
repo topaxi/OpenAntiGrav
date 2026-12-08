@@ -306,7 +306,7 @@ whose table fails to read, runs `FireLaw::Ours`, which is chosen, not measured
 Under `FireLaw::Ours` a caller may also widen the aim gates (`oag_ai::Tuning`'s
 `weapon_range`, `weapon_cone`, `weapon_curvature`, defaults 200, 0.94, 1/400, and `awareness_range`, default 120, which caps the range in a race) and set
 `RaceSim::set_held_weapon_fires_after`, which fires a forward weapon held that many
-ticks whatever the gates say and holds a Cannon's trigger until it is empty (C, every
+ticks whatever the gates say and holds a Cannon's trigger until it is empty, and absorbs a Turbo held that long rather than forcing it (C, every
 title alike, off by default; no game race sets either; [ai.md](ai.md#the-aim-gates-are-tuning-and-a-held-weapon-may-be-forced)).
 
 | Weapon | Pulse | Pure | HD / Fury | 2048 | Omega |
