@@ -1,5 +1,5 @@
 ---
-status: open
+status: measure
 titles: [2048]
 updated: 2026-12-08
 summary: "Per-draw light selection is wired (2048 mall 21.10 to 19.65); open: the in-race list order, authored bounds, Empire Climb road_right +7.4"
