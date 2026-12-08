@@ -516,3 +516,23 @@
 0x816aea48	data	g_vertex_light_picked	85	engine-light.md
 0x816aea60	data	g_vertex_light_candidates	88	engine-light.md
 0x816aeee0	data	g_vertex_light_count	88	engine-light.md
+
+# 2026-12-08 2048-hull-ibl: the ibl writer, track.probes blended per craft (hull-colour.md, "The `ibl` writer")
+0x812f3766	function	DrawParams_OverrideSlot	80	hull-colour.md
+0x81020258	function	LightProbes_Construct	75	hull-colour.md
+0x8102061c	function	LightProbes_LoadFile	85	hull-colour.md
+0x8102040c	function	LightProbes_Parse	85	hull-colour.md
+0x81020322	function	LightProbes_ResetSlots	75	hull-colour.md
+0x8102064c	function	LightProbes_AllocSlot	85	hull-colour.md
+0x81020676	function	LightProbes_FreeSlot	85	hull-colour.md
+0x81020680	function	LightProbes_SetSlotPosition	80	hull-colour.md
+0x8102068c	function	LightProbes_UpdateSlots	80	hull-colour.md
+0x81020dbe	function	LightProbes_SlotCube	90	hull-colour.md
+0x8102d404	function	ModelInstance_UpdateBounds	65	hull-colour.md
+0x8102d6d2	function	ModelInstance_UpdateAll	70	hull-colour.md
+0x8102ed36	function	Model_ComputeBoundingSphere	60	hull-colour.md
+0x8103455c	function	ProbeReflection_CreateAtlas	75	hull-colour.md
+0x81034bd6	function	ProbeReflection_AtlasTexture	85	hull-colour.md
+0x8151c580	data	g_light_probes	90	hull-colour.md
+0x8151961c	data	g_light_probe_scale	85	hull-colour.md
+0x816adf6c	data	g_probe_reflection_atlas	80	hull-colour.md
