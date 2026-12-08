@@ -13,7 +13,7 @@ Read 2026-12-07, lane `ec-craft`, statically: `scripts/vita-gxp.py dump` and `sc
 | What is the stream? | A grey baked-occlusion byte per vertex, alpha 255 on most: `feisar2048\3` submeshes mean 0.43 (tech) to 0.84 (paint, some plastic), 0 to 255 range | 90 (the data, `psp2_hull_vertex_colour_ground_truth`) |
 | Is the texel decoded before the multiply? | Squared: `albedo = VC1.rgb * T.rgb * T.rgb`. Ours takes the sampler's own decode, which is the same law for the diffuse; not changed here | 80 |
 | Is `.probes` the hull's light? | **Yes (overturned 2026-12-08).** `track.probes` is three planar arrays, not 1,112-byte records: a 16-byte header, `n` `vec4` positions, `n` six-face RGB colour sets (`0x48` bytes), `n` `64x32` PVRTC-II images (`0x400`), `16 + 2606 * (16 + 72 + 1024) = 2,897,888` bytes on Empire Climb. Its colours are the `ibl` cube, its images the reflection. The loader `FUN_81030dde` puts `.pvs` and `.probes` in two separate objects. Evidence: "The `ibl` writer" below | 85 |
-| What lights the paint past `constantAmbientColour + sun * N.L`? | **The craft's own blend of the circuit's probes**: `ibl` = `2 * lerp` of the six colours of the two nearest probe segments at the hull's bounding-sphere centre, times `Ship diffuse brightness`; plus a reflection from the same probes' images. Writer, law and Empire Climb grid values: "The `ibl` writer" below | 85 the writer and the law, 70 the grid values (static, not read live) |
+| What lights the paint past `constantAmbientColour + sun * N.L`? | **The craft's own blend of the circuit's probes**: `ibl` = `2 * lerp` of the six colours of the two nearest probe segments at the hull's bounding-sphere centre, times `Ship diffuse brightness`; plus a reflection from the same probes' images. Writer, law and Empire Climb grid values: "The `ibl` writer" below | 90 the writer and the law (16 live slot cubes agree within 0.013), 90 the grid values (read live) |
 
 ## The law, read off the programs
 
@@ -117,8 +117,8 @@ Ghidra, `/2048/eboot-vita-2048-eu-v104.elf`, decompiled:
 
 Read statically: Ghidra headless (`analyzeHeadless ... -readOnly -noanalysis` with a decompile/xref/grep script) on
 `/2048/eboot-vita-2048-eu-v104.elf`, `scripts/vita-usse.py disasm` on the three hull families, and the file itself
-(`scripts/psarc.py cat <data.psarc> data/art/published/environments/tower/track.probes`). No emulator was booted, so
-the values below are computed from the file by the recovered law, not read from RAM.
+(`scripts/psarc.py cat <data.psarc> data/art/published/environments/tower/track.probes`), then **confirmed live** on Vita3K
+(below, "Read live").
 
 **Why `EngineParams_SetSlot` never sees slot `0x24`.** The `ibl` cube is not a scene parameter. It is a **per-draw
 override**: `DrawParams_OverrideSlot` (`0x812f3766`, confidence 80) appends `{slot, pointer, flag}` to the draw's override
@@ -156,7 +156,7 @@ word has `0x40` and stores it at `+0x224` (with `-1` it clears `0x40`, which tur
 [ship-shadows.md](ship-shadows.md), "The hull samples it"). The craft are created with `0x40`; the live read on that page
 found `+0x224` running `0..7` over the eight craft groups, so on a full grid every craft has a slot.
 
-**The per-frame law** (`LightProbes_UpdateSlots`, `0x8102068c`, confidence 80; run by `ModelInstance_UpdateAll`
+**The per-frame law** (`LightProbes_UpdateSlots`, `0x8102068c`, confidence 85, live below; run by `ModelInstance_UpdateAll`
 `0x8102d6d2` after every instance's `ModelInstance_UpdateBounds` `0x8102d404` has stored its point with
 `LightProbes_SetSlotPosition` `0x81020680`):
 
@@ -205,8 +205,8 @@ by the `+0x228` weights into the slot's row. So `paraboloidReflectionTex * Refbr
 `skyParaboloid.gxt`. The blend pass's draw is not read.
 
 **Empire Climb at the grid** (pose `295.8662, 8.2813, 1223.1191`, the posed pair's player; computed from the file by the
-law above, query point at the pose because the bounding-sphere offset is unread; moving the point 2 m in x or z, or 1 m
-in y, changes no face by more than 0.01):
+law above at the pose; moving the point 2 m in x or z, or 1 m in y, changes no face by more than 0.01; the live slot at
+the grid, below, agrees within 0.008 per channel):
 
 | Face (shader) | Original: `2 * blend` | Ours today (nearest node `464`, raw) |
 | --- | --- | --- |
@@ -220,13 +220,22 @@ in y, changes no face by more than 0.01):
 Segments 232 and 822, midpoints 10.4 and 10.9 from the pose, `tA 0.087`, `tB 0.060`, `w 0.413`. Both sides then take
 `* 1.2`. Ours' `sh_hull_ambient` 2048 arm (`shade.wesl`, `weights.z == 2`) evaluates the same six-face cube but from one
 node, without the `2.0` and without `ibl3` on +Y: half the original on five faces and under a quarter on the upward face.
-That is the size and sign of Empire Climb's `+21 / +15 / +11` hull bias. Confidence 70 for the values (law 80, file 90,
-query point inferred).
+That is the size and sign of Empire Climb's `+21 / +15 / +11` hull bias. Confidence 90 for the values (read live).
 
-**The live read that would settle the values** (not run, 0 boots): at the Empire Climb grid, read the word at `0x8151c580`
-(`g_light_probes`), then for the player's instance (`0x815d7d20 + i * 0x250`, field `+0x224` the slot `s`) read 48 bytes at
-`probes + 0xa8 + s * 0x30` (six `half4`) and 16 at `probes + 0x28 + s * 0x10` (the query point). `scripts/vita3k-mem.py`
-maps guest addresses for a `/proc/<pid>/mem` read; no scan is needed, every address is static.
+**Read live (2026-12-08, Vita3K, one boot).** A scratch reader reusing `scripts/vita-2048-param-probe.py`'s walk (Empire
+Climb, Single Race, no input after the start) stopped the guest twice, a second apart, and read `g_light_probes` directly
+(guest `0x8151c580` = `0x87529020`; `+0x1c` = 2606, the file's node count), its eight slots (in-use byte, point, six
+`half4`, four weights) and every `ModelInstance` record with `0 <= +0x224 < 8` (`+0xf0 = 0x98cb` on all; `+0xe8` =
+`probeOffsetAndDiffuse` = `(slot * 0.125, 1.2002)`, the half of `Ship diffuse brightness` 1.2). The AI craft had left the
+grid; the craft that had not (slot 7, point `295.78, 9.54, 1223.26` then `295.85, 10.37, 1223.35`) is at the player's grid
+pose. For all 16 slot reads the law above, evaluated at the slot's own stored point, matches the live cube within
+**0.013** (mean ratio 0.993, mean difference -0.003); with one segment (`w = 0`) the worst is 0.057. Slot 7 live
+against the table: `+X 0.308,0.294,0.271`, `-X 0.347,0.369,0.348`, `ibl2 0.400,0.396,0.377`, `-Y 0.497,0.544,0.523`,
+`+Z 0.427,0.427,0.389`, `-Z 0.385,0.398,0.375` (each within 0.008). The small low bias (about 0.7 %) is not explained;
+the half rounding and the projection's reciprocal estimate (`vrecpe` plus two Newton steps) are the candidates.
+Recipe, for another circuit: read the word at `0x8151c580`, then `probes + 0x20 + s` (in use), `probes + 0x28 + s * 0x10`
+(point), `probes + 0xa8 + s * 0x30` (six `half4`), `probes + 0x228 + s * 0x60` (four weights); `scripts/vita3k-mem.py`
+documents the guest-to-host mapping (`host = guest + 0x400000000`).
 
 **Omega: checked, differs.** Omega's `eboot.bin` (1.07 patch) names only `%s\%strack%s.shprobes` (and keeps the
 `wo_blendprobe` and `probeOffsetAndDiffuse` strings); no archive of the base package or the patch ships a `.probes`
@@ -243,7 +252,7 @@ maps guest addresses for a `/proc/<pid>/mem` read; no scan is needed, every addr
 | `0x8102064c` | `LightProbes_AllocSlot` | 85 |
 | `0x81020676` | `LightProbes_FreeSlot` | 85 |
 | `0x81020680` | `LightProbes_SetSlotPosition` | 80 |
-| `0x8102068c` | `LightProbes_UpdateSlots` | 80 |
+| `0x8102068c` | `LightProbes_UpdateSlots` | 85 |
 | `0x81020dbe` | `LightProbes_SlotCube` | 90 |
 | `0x8102d404` | `ModelInstance_UpdateBounds` | 65 |
 | `0x8102d6d2` | `ModelInstance_UpdateAll` | 70 |

@@ -21,13 +21,13 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
     `n` six-face `f32` RGB sets, `n` `64x32` PVRTC-II images; node pairs are segments). Ours already reads it
     (`oag_vex::psp2_probes`) and binds a six-face cube (`oag_raceplay::sh_probes`, `shade.wesl` `sh_hull_ambient`, the
     `weights.z == 2` arm).
-  - **Law to wire** (confidence 80): per craft, at the hull's bounding-sphere centre (the craft's position is within 0.01 per
+  - **Law to wire** (confidence 85; 16 live slot cubes on Empire Climb match it within 0.013): per craft, at the hull's bounding-sphere centre (the craft's position is within 0.01 per
     face at the grid), take the **two** segments with the nearest midpoints, project onto each (`tA`, `tB`, clamped), lerp
     each segment's two end colours, blend the two results by the projection `w` between the projected points, multiply by
     **2.0**. In the shader: `+Y` face is **`ibl2 + ibl3`**, `-Y` is `ibl3`; the cube is then multiplied by
     `Ship diffuse brightness` (already in ours as `diffuse_k`); the sun is **not** multiplied by `probeOffsetAndDiffuse.x`
     (that is the reflection atlas row, `slot / 8`).
-  - **Values at the Empire Climb grid** (static, 70): original `+X 0.315,0.297,0.277`, `-X 0.351,0.373,0.355`,
+  - **Values at the Empire Climb grid** (read live, 90; the static evaluation agrees within 0.008): original `+X 0.315,0.297,0.277`, `-X 0.351,0.373,0.355`,
     `+Y 0.897,0.945,0.901`, `-Y 0.497,0.544,0.524`, `+Z 0.434,0.435,0.396`, `-Z 0.385,0.402,0.378`, against ours'
     nearest-node raw faces at about half (and `+Y 0.200`): the size and sign of the `+21 / +15 / +11` hull bias.
   - **What to change in ours:** `Psp2Probes` gains a segment query (`nearest` over node pairs' midpoints, k = 2) and the
@@ -39,9 +39,8 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
     not `skyParaboloid.gxt`. The images are `SCE_GXM_TEXTURE_FORMAT_PVRTII4BPP_1BGR` (`sceGxmTextureInitSwizzled` at
     `FUN_81020322`), while `psp2_probes.rs` decodes them as BC1: **checked, differs**; check a decoded image before wiring
     the reflection. The four weights' exact pairing is not read.
-  - **Still open, with recipe:** the live read of the six `half4` (0 boots run; recipe on the page: `*0x8151c580 + 0xa8 +
-    slot * 0x30`, slot at instance `+0x224`), which would move the values from 70 to 85. The `#13` albedo is `VC1 * T`
-    (one multiply) where `#3` squares the texel; not chased.
+  - **Still open:** the law reads about 0.7 % above the live cube (unexplained, below any visible level). The `#13` albedo is
+    `VC1 * T` (one multiply) where `#3` squares the texel; not chased.
   - **Omega: checked, differs** (`track.shprobes` SH9, no `.probes` on disc, eboot names only the `.shprobes` path).
 
 - **2026-12-07 (`ec-craft`): the craft's occlusion colour is wired; the paint's race-variant light is not.** The Vita hull programs

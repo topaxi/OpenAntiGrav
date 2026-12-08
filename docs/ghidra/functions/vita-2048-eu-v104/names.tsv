@@ -526,7 +526,7 @@
 0x8102064c	function	LightProbes_AllocSlot	85	hull-colour.md
 0x81020676	function	LightProbes_FreeSlot	85	hull-colour.md
 0x81020680	function	LightProbes_SetSlotPosition	80	hull-colour.md
-0x8102068c	function	LightProbes_UpdateSlots	80	hull-colour.md
+0x8102068c	function	LightProbes_UpdateSlots	85	hull-colour.md
 0x81020dbe	function	LightProbes_SlotCube	90	hull-colour.md
 0x8102d404	function	ModelInstance_UpdateBounds	65	hull-colour.md
 0x8102d6d2	function	ModelInstance_UpdateAll	70	hull-colour.md
