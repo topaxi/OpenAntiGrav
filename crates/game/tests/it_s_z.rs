@@ -51,6 +51,7 @@ mod vita_2048_event_card_ground_truth;
 mod vita_2048_focus_ground_truth;
 mod vita_2048_music_ground_truth;
 mod vita_2048_season_cards_ground_truth;
+mod vita_2048_sun_occlusion_box_ground_truth;
 mod weapon_stamp_ground_truth;
 mod web_official_mods;
 mod window_layout_ground_truth;

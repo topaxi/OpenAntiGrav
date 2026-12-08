@@ -253,7 +253,7 @@ fn draw_roads_cleared(law: MaskLaw, clear: f32) -> Option<Drawn> {
         towards_light: Vec3::Y,
     };
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-    let drawn = maps.render(&mut encoder, 3, &fit, &track);
+    let drawn = maps.render(&mut encoder, 3, &fit, Mat4::IDENTITY, &track);
     maps.write_uniforms(&queue);
     queue.submit([encoder.finish()]);
     Some(Drawn {

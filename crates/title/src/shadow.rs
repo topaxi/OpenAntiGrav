@@ -49,6 +49,20 @@ pub enum HullShade {
     CircuitAndSelf { reach: f32 },
 }
 
+/// How a craft's sun-occlusion box is fitted around it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum OcclusionBox {
+    /// A square fixed to the sun's line, half-extent 12 across it, 70 units either side
+    /// along it: the cube of HD's fallback with a margin of this project's.
+    #[default]
+    Square,
+    /// The light-space extent of a cube of half-side 6 in the craft's own frame, the box's
+    /// axes turning with the craft about the sun's line, 1 to 140 units from an eye 70 up
+    /// the sun (2048's `ShipSunOcclusion_BuildMatrices`,
+    /// `docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`, "The box the atlas is fitted to").
+    CraftCube,
+}
+
 /// What a title clears a craft's sun-occlusion map to before the road is drawn into it, so
 /// what a hull reads where no road chunk covers its box: `1.0` (full sun) on the circuits
 /// [`Self::white_tracks`] names and in Zone when [`Self::white_in_zone`], `0.0` elsewhere

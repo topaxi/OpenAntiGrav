@@ -233,6 +233,7 @@ pub const TITLE: &Title = &Title {
     // circuit's pieces cast onto craft").
     hull_shade: oag_title::shadow::HullShade::CircuitAndSelf { reach: 377.0 },
     occlusion_clear: oag_title::shadow::OcclusionClear::BLACK,
+    occlusion_box: oag_title::shadow::OcclusionBox::Square,
     weather: oag_title::weather::Weather::Unplayed,
     water: oag_title::water::Water {
         // The reflective seas of its 2048 circuits (`reflectplane_mid` and its siblings) draw

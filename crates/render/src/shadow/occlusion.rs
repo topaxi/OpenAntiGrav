@@ -27,9 +27,9 @@
 //!
 //! **Ours**: the map's size (the original's slot-0 map is 256 texels and the
 //! rest smaller, by a slot assignment not read - every layer here is
-//! [`SIZE`]), the fit (the original's box is fitted to the ship's bbox
+//! [`SIZE`]), HD's fit (the original's box is fitted to the ship's bbox
 //! from 70 units up the sun; this one is [`super::map::Fit`], centred on the
-//! craft), and that the clear value is data per circuit
+//! craft; 2048's is the original's, [`BoxFit::CraftCube`]), and that the clear value is data per circuit
 //! ([`Maps::set_clear`]): white on the six track names and in Zone, black elsewhere. The six
 //! names are three circuits both ways - `17_Track`/`18_Track` Talon's Junction,
 //! `23_Track`/`24_Track` Tech De Ra, `07_Track`/`15_Track` Sol 2 (`DATA00`'s
@@ -50,7 +50,7 @@
 //! bind group (group 2) with a per-drawable layer index - a fifth bind group
 //! is not available on the downlevel limit `mesh_render` already sits at.
 
-use oag_core::math::{Mat4, Vec3};
+use oag_core::math::{Mat4, Vec2, Vec3, camera};
 
 use super::layer_uniforms::LayerUniforms;
 use super::map::{CIRCUIT_SHADE_HALF_EXTENT, Caster, Fit};
@@ -83,6 +83,80 @@ impl MaskLaw {
             Self::LinearLightmapOnly => 1.0,
         }
     }
+}
+
+/// How a craft's box is fitted around it: the title's `oag_title::shadow::OcclusionBox`,
+/// mapped by the caller.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BoxFit {
+    /// [`Fit::craft_matrix`]: a square fixed to the sun's line.
+    #[default]
+    Square,
+    /// [`craft_cube_matrix`]: 2048's own fit.
+    CraftCube,
+}
+
+/// Half the side of the cube 2048 fits each craft's box to, in the craft's own frame: the
+/// two guarded statics `ShipSunOcclusion_BuildMatrices` (`0x81040136`) fills with `-6.0` and
+/// `6.0` (`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`, "The box the atlas is
+/// fitted to").
+pub const CRAFT_CUBE_HALF_SIDE: f32 = 6.0;
+
+/// How far up the sun 2048's eye sits from the craft, and the box's near and far planes from
+/// that eye, in world units (same function: `70.0`, `1.0`, `140.0`).
+const CRAFT_CUBE_EYE: f32 = 70.0;
+const CRAFT_CUBE_NEAR: f32 = 1.0;
+const CRAFT_CUBE_FAR: f32 = 140.0;
+
+/// World to a craft's occlusion clip space, fitted the way 2048 fits it: the eye
+/// [`CRAFT_CUBE_EYE`] up the sun from the craft, the view's up hint the craft's own Z axis
+/// (so the box turns with the craft about the sun's line), and the box across the sun the
+/// light-space x and y extent of the eight corners of a cube of half-side
+/// [`CRAFT_CUBE_HALF_SIDE`] in the craft's frame, put through `model`. Near 1, far 140.
+///
+/// `model` is the craft's model-to-world matrix and `towards_light` points at the sun.
+#[must_use]
+pub fn craft_cube_matrix(model: Mat4, towards_light: Vec3) -> Mat4 {
+    let sun = towards_light.normalize_or_zero();
+    let sun = if sun.length_squared() < 0.5 {
+        Vec3::Y
+    } else {
+        sun
+    };
+    let centre = model.w_axis.truncate();
+    let eye = centre + sun * CRAFT_CUBE_EYE;
+    let forward = model.z_axis.truncate();
+    let up = if forward.cross(sun).length_squared() > 1e-6 {
+        forward
+    } else if sun.y.abs() > 0.99 {
+        Vec3::Z
+    } else {
+        Vec3::Y
+    };
+    let view = camera::look_at(eye, centre, up);
+    let to_view = view * model;
+    let mut low = Vec2::splat(f32::INFINITY);
+    let mut high = Vec2::splat(f32::NEG_INFINITY);
+    for corner in 0..8_u8 {
+        let side = |bit: u8| {
+            if corner & bit == 0 {
+                -CRAFT_CUBE_HALF_SIDE
+            } else {
+                CRAFT_CUBE_HALF_SIDE
+            }
+        };
+        let point = to_view.transform_point3(Vec3::new(side(1), side(2), side(4)));
+        low = low.min(point.truncate());
+        high = high.max(point.truncate());
+    }
+    camera::orthographic(
+        low.x,
+        high.x,
+        low.y,
+        high.y,
+        CRAFT_CUBE_NEAR,
+        CRAFT_CUBE_FAR,
+    ) * view
 }
 
 /// The colour a pass clears a layer to: `value` in every channel.
@@ -179,6 +253,8 @@ pub struct Maps {
     /// What a pass clears its layer to before the road is drawn: `0.0` (no sun) or `1.0`
     /// (full sun), by circuit ([`Self::set_clear`]).
     clear: f32,
+    /// How each layer's box is fitted ([`Self::set_box_fit`]).
+    box_fit: BoxFit,
     /// The craft's own depth map per layer, rendered through the same
     /// matrix as its occlusion layer - see [`Self::render_self_shadow`].
     self_shadow: self_shadow::Maps,
@@ -339,13 +415,15 @@ impl Maps {
             matrices: [Mat4::IDENTITY; OCCLUSION_LAYERS as usize],
             drawn: [0; OCCLUSION_LAYERS as usize],
             clear: 0.0,
+            box_fit: BoxFit::Square,
             self_shadow: self_shadow::Maps::new(device),
         }
     }
 
     /// Clears `layer` to black and draws into it every draw call of `track`
-    /// whose bounds come within [`RADIUS`] of `fit.centre`, projected by
-    /// `fit`.
+    /// whose bounds come within [`RADIUS`] of `fit.centre`, projected through the box
+    /// [`Self::set_box_fit`] names: `fit`'s square, or the cube around `model`, the craft's
+    /// model-to-world matrix ([`craft_cube_matrix`]).
     ///
     /// Returns how many draw calls it drew. Zero is a real answer - a craft
     /// off the track over nothing - and it leaves the layer black, which the
@@ -361,12 +439,16 @@ impl Maps {
         encoder: &mut wgpu::CommandEncoder,
         layer: usize,
         fit: &Fit,
+        model: Mat4,
         track: &Track<'_>,
     ) -> usize {
         let Some(view) = self.layer_views.get(layer) else {
             return 0;
         };
-        let matrix = fit.craft_matrix();
+        let matrix = match self.box_fit {
+            BoxFit::Square => fit.craft_matrix(),
+            BoxFit::CraftCube => craft_cube_matrix(model, fit.towards_light),
+        };
         self.matrices[layer] = matrix;
         self.staged.stage(layer, matrix * track.model);
         let sun = fit.towards_light.normalize_or_zero();
@@ -534,6 +616,11 @@ impl Maps {
     /// `0.0` otherwise. A layer already cleared keeps its old value until it is next drawn.
     pub fn set_clear(&mut self, value: f32) {
         self.clear = value.clamp(0.0, 1.0);
+    }
+
+    /// Sets how every later pass fits a craft's box: the title's own fit.
+    pub fn set_box_fit(&mut self, fit: BoxFit) {
+        self.box_fit = fit;
     }
 
     /// What a pass clears a layer to ([`Self::set_clear`]).
@@ -826,5 +913,55 @@ mod tests {
         // Object 2's transparent submesh comes before its opaque one (index order), and both
         // before object 5; object 7 is out of reach and object 9 is not listed.
         assert_eq!(order, [(Some(2), 0), (Some(2), 20), (Some(5), 10)]);
+    }
+
+    /// Where `world` lands in a box's clip space, x and y.
+    fn clip(matrix: Mat4, world: Vec3) -> (f32, f32) {
+        let p = matrix.project_point3(world);
+        (p.x, p.y)
+    }
+
+    /// 2048's box is the cube of half-side 6 in the craft's frame, so a craft level under an
+    /// overhead sun fills it edge to edge: a point 6 units out sits on the box's edge, one 7 out
+    /// is past it. HD's square (12 each way) puts the same points well inside.
+    #[test]
+    fn the_2048_box_is_the_craft_cube_and_not_the_square() {
+        let craft = Mat4::from_translation(Vec3::new(10.0, 2.0, -5.0));
+        let sun = Vec3::Y;
+        let cube = craft_cube_matrix(craft, sun);
+        for offset in [Vec3::X, Vec3::Z] {
+            let (x, y) = clip(cube, Vec3::new(10.0, 2.0, -5.0) + offset * 6.0);
+            assert!(
+                (x.abs().max(y.abs()) - 1.0).abs() < 1e-4,
+                "{offset}: {x} {y}"
+            );
+            let (x, y) = clip(cube, Vec3::new(10.0, 2.0, -5.0) + offset * 7.0);
+            assert!(x.abs().max(y.abs()) > 1.1, "{offset}: {x} {y}");
+        }
+        let square = Fit::craft(Vec3::new(10.0, 2.0, -5.0), sun).craft_matrix();
+        let (x, y) = clip(square, Vec3::new(16.0, 2.0, -5.0));
+        assert!(x.abs().max(y.abs()) < 0.6, "{x} {y}");
+    }
+
+    /// The box turns with the craft about the sun's line: yawed 45 degrees under an overhead
+    /// sun, the craft's nose 6 units out is still on an edge of the box, and a point 6 units out
+    /// along the world X axis, between the craft's axes, is inside it. Its depth runs 1 to 140
+    /// from an eye 70 up the sun.
+    #[test]
+    fn the_2048_box_turns_with_the_craft_about_the_sun() {
+        let yaw = Mat4::from_rotation_y(std::f32::consts::FRAC_PI_4);
+        let craft = Mat4::from_translation(Vec3::new(0.0, 3.0, 0.0)) * yaw;
+        let cube = craft_cube_matrix(craft, Vec3::Y);
+        let nose = craft.transform_point3(Vec3::new(0.0, 0.0, 6.0));
+        let (x, y) = clip(cube, nose);
+        assert!((x.abs().max(y.abs()) - 1.0).abs() < 1e-4, "nose: {x} {y}");
+        let (x, y) = clip(cube, Vec3::new(6.0, 3.0, 0.0));
+        assert!(x.abs().max(y.abs()) < 0.99, "world x: {x} {y}");
+        let near = cube.project_point3(Vec3::new(0.0, 3.0 + 69.0, 0.0)).z;
+        let far = cube.project_point3(Vec3::new(0.0, 3.0 - 70.0, 0.0)).z;
+        assert!(
+            near.abs() < 1e-4 && (far - 1.0).abs() < 1e-4,
+            "{near} {far}"
+        );
     }
 }
