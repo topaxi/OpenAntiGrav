@@ -329,7 +329,7 @@ pub mod scoreboard;
 #[cfg(feature = "view")]
 pub mod sh_probes;
 #[cfg(feature = "view")]
-mod shadow;
+pub mod shadow;
 #[cfg(feature = "view")]
 mod ship_debris;
 mod sim;

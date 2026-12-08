@@ -121,6 +121,7 @@ pub const TITLE: &Title = &Title {
     original_shadows: oag_title::shadow::OriginalShadows::Absent,
     // Nothing draws it: `original_shadows` is `Absent`.
     hull_shade: oag_title::shadow::HullShade::RoadMaskTimesSelf,
+    occlusion_clear: oag_title::shadow::OcclusionClear::BLACK,
     // Sinucit's rain and Sebenco Climb's snow play through `circuit_weather`
     // (`docs/rendering/pure-weather.md`). The WEATHER setting row and a track module's
     // `set-weather` stay off until the enhanced weather has been looked at on Pure.
