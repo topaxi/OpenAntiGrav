@@ -136,7 +136,9 @@ impl Session {
     /// Whether the front end the menus were opened from is kept to come back to the mode
     /// grid: this build's menu root is a page of it, not the top.
     pub(crate) fn grid_is_parked(&self) -> bool {
-        self.parked_map.as_ref().is_some_and(|parked| parked.to_grid)
+        self.parked_map
+            .as_ref()
+            .is_some_and(|parked| parked.to_grid)
     }
 
     /// Pushes the parked map over the menus just opened, on the event last raced and with the

@@ -496,7 +496,13 @@ impl Frontend {
             self.touch.pad_cursor = true;
             let rects: Vec<[f32; 4]> = tiles
                 .iter()
-                .map(|tile| if tile.disabled { [f32::NAN; 4] } else { tile.rect })
+                .map(|tile| {
+                    if tile.disabled {
+                        [f32::NAN; 4]
+                    } else {
+                        tile.rect
+                    }
+                })
                 .collect();
             if let Some(next) = vertical_neighbour(&rects, self.touch.selected, down) {
                 self.touch.selected = next;

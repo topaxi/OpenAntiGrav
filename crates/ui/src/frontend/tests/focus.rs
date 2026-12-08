@@ -161,7 +161,10 @@ fn down_does_not_jump_sideways_to_a_tile_a_few_units_lower() {
     ]);
     let mut input = Input::new();
     reach_the_grid(&mut frontend, &mut input);
-    assert!(focused(&frontend, SINGLE.0, SINGLE.1), "the first mode tile");
+    assert!(
+        focused(&frontend, SINGLE.0, SINGLE.1),
+        "the first mode tile"
+    );
     press(&mut frontend, &mut input, Button::Down);
     assert!(
         focused(&frontend, SINGLE.0, SINGLE.1),
