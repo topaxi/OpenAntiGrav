@@ -268,6 +268,8 @@ pub mod lap_messages;
 pub mod launch_hover;
 #[cfg(feature = "view")]
 pub mod leach_strip;
+#[cfg(feature = "view")]
+pub mod light_select;
 mod load;
 pub mod loader_log;
 mod lock;
@@ -317,8 +319,6 @@ mod roll_payout;
 mod routes;
 #[cfg(feature = "view")]
 pub mod rumble_library;
-#[cfg(feature = "view")]
-pub mod light_select;
 #[cfg(feature = "view")]
 mod scene;
 #[cfg(feature = "view")]

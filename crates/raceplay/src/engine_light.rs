@@ -313,17 +313,21 @@ impl Race {
         if !self.view.spu_vertex_lights {
             return Vec::new();
         }
-        let player = self.core.player_slot();
         let slots: Vec<usize> = self
             .craft_engine_lights_by_slot()
             .into_iter()
             .map(|(slot, _)| slot)
             .collect();
-        let others = (0..slots.len()).filter(|&i| slots[i] != player);
-        others
-            .chain((0..slots.len()).filter(|&i| slots[i] == player))
-            .collect()
+        grid_order(&slots, self.core.player_slot())
     }
+}
+
+/// Indices into `slots` with the player's craft last and the others in slot order.
+fn grid_order(slots: &[usize], player: usize) -> Vec<usize> {
+    let others = (0..slots.len()).filter(|&i| slots[i] != player);
+    others
+        .chain((0..slots.len()).filter(|&i| slots[i] == player))
+        .collect()
 }
 
 #[cfg(feature = "view")]
@@ -361,6 +365,15 @@ fn parse_forced_range_wander(value: Option<String>) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_grid_order_puts_the_player_last() {
+        assert_eq!(
+            grid_order(&[0, 1, 2, 3, 4, 5, 6, 7], 0),
+            [1, 2, 3, 4, 5, 6, 7, 0]
+        );
+        assert_eq!(grid_order(&[0, 2, 5], 2), [0, 2, 1]);
+    }
     use oag_core::math::Mat4;
     use oag_title::flare::{EngineLightLaw, Flare};
 

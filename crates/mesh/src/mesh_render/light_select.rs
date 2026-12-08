@@ -105,7 +105,10 @@ pub fn table(
             let range = light.colour[3];
             if i < MASK_BITS
                 && range > 0.0
-                && bound.reached_by([light.position[0], light.position[1], light.position[2]], range)
+                && bound.reached_by(
+                    [light.position[0], light.position[1], light.position[2]],
+                    range,
+                )
             {
                 mask |= 1 << i;
                 kept += 1;

@@ -50,7 +50,12 @@ fn a_light_the_cap_does_not_cover_always_passes() {
 
 #[test]
 fn the_quake_lane_round_trips_the_lift_and_the_bound() {
-    for (lifted, bound) in [(false, None), (true, None), (false, Some(0)), (true, Some(7000))] {
+    for (lifted, bound) in [
+        (false, None),
+        (true, None),
+        (false, Some(0)),
+        (true, Some(7000)),
+    ] {
         assert_eq!(unpack_quake(pack_quake(lifted, bound)), (lifted, bound));
     }
     assert_eq!(pack_quake(true, None), 1.0);
