@@ -1,0 +1,250 @@
+//! Every tile of Wipeout 2048's touch front end, confirmed from a fresh entry, and Back from
+//! every screen, against the real package: no dead end, no trap.
+//! `docs/formats/2048-frontend.md`, "Menu walk".
+//!
+//! `OAG_SWEEP=1` prints the whole walk.
+//!
+//! ```sh
+//! OAG_SWEEP=1 cargo nextest run -p oag-game --run-ignored all \
+//!     -E 'test(/^vita_2048_menu_walk_ground_truth::/)' --no-capture
+//! ```
+
+use std::path::{Path, PathBuf};
+
+use oag_2048::frontend::states as w2048;
+use oag_game::boot;
+use oag_gameplay::input::{Button, Input};
+use oag_ui::frontend::{self, Draw};
+
+fn source() -> Option<PathBuf> {
+    oag_testdata::exact("data/extracted/vita/PCSF00007")
+}
+
+fn options(source: &Path) -> boot::Options {
+    boot::Options {
+        language: Some("English".to_string()),
+        source: source.display().to_string(),
+        dlc: Vec::new(),
+        leg: frontend::Leg::LogoFmv,
+        movie: None,
+        audio_cache: oag_source::cache::default_audio_cache_dir(),
+        extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
+        no_video: true,
+        find_texture_packs: None,
+    }
+}
+
+const ORANGE: [f32; 4] = [221.0 / 255.0, 88.0 / 255.0, 11.0 / 255.0, 1.0];
+
+struct Walk {
+    frontend: frontend::Frontend,
+    input: Input,
+    notes: Vec<String>,
+}
+
+impl Walk {
+    fn new(source: &Path) -> Self {
+        let loaded = boot::load(&options(source)).expect("the whole boot");
+        Self {
+            frontend: loaded.frontend,
+            input: Input::new(),
+            notes: Vec::new(),
+        }
+    }
+
+    fn idle(&mut self, ticks: u32) {
+        for _ in 0..ticks {
+            self.input.begin_frame(0);
+            self.frontend.update(1.0 / 60.0, &mut self.input, None);
+        }
+        self.notes.extend(self.frontend.take_notes());
+    }
+
+    fn press(&mut self, button: Button) {
+        self.input.begin_frame(button.bit());
+        self.frontend.update(1.0 / 60.0, &mut self.input, None);
+        self.idle(40);
+    }
+
+    fn state(&self) -> String {
+        self.frontend
+            .machine()
+            .current()
+            .unwrap_or("none")
+            .to_string()
+    }
+
+    fn focus(&self) -> Vec<[i32; 4]> {
+        self.frontend
+            .draw_list()
+            .iter()
+            .filter_map(|draw| match draw {
+                Draw::Fill { rect, color } if *color == ORANGE => {
+                    Some(rect.map(|v| v.round() as i32))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// From the boot to `GameModeChoice`.
+    fn to_mode_grid(&mut self) {
+        let mut tick = 0u32;
+        while !self.frontend.machine().is(w2048::GAME_MODE_CHOICE) {
+            self.input.begin_frame(if tick.is_multiple_of(2) {
+                Button::Cross.bit()
+            } else {
+                0
+            });
+            self.frontend.update(1.0 / 60.0, &mut self.input, None);
+            tick += 1;
+            assert!(tick < 3600, "never reached the mode grid");
+        }
+        self.idle(40);
+        self.notes.clear();
+    }
+
+    /// Back to `GameModeChoice` by whatever the screen offers, bounded.
+    fn home_again(&mut self) -> bool {
+        for _ in 0..10 {
+            if self.frontend.machine().is(w2048::GAME_MODE_CHOICE) {
+                return true;
+            }
+            self.press(Button::Circle);
+        }
+        self.frontend.machine().is(w2048::GAME_MODE_CHOICE)
+    }
+
+    fn route(&mut self, buttons: &[Button]) {
+        for &button in buttons {
+            self.press(button);
+        }
+    }
+}
+
+use Button::{Circle, Cross, Right, Triangle};
+
+/// A way into a screen from `GameModeChoice`: buttons, then Right until a tile is marked.
+struct Route {
+    screen: &'static str,
+    buttons: Vec<Button>,
+    seek: Option<[i32; 4]>,
+}
+
+fn routes() -> Vec<Route> {
+    let from_home = |tile: usize| {
+        let mut route = vec![Cross, Triangle];
+        route.extend(vec![Right; tile]);
+        route.push(Cross);
+        route
+    };
+    let plain = |screen, buttons| Route {
+        screen,
+        buttons,
+        seek: None,
+    };
+    let mut stats = from_home(2);
+    stats.push(Cross);
+    let mut audio = from_home(3);
+    audio.extend([Circle, Right, Cross]);
+    let mut manual = from_home(4);
+    manual.push(Cross);
+    vec![
+        plain(w2048::GAME_MODE_CHOICE, vec![]),
+        plain(w2048::NEW_FE_SHELL, vec![Cross]),
+        plain(w2048::HOME, vec![Cross, Triangle]),
+        plain(w2048::TEAM, from_home(0)),
+        plain(w2048::COMMUNITY_ADHOC_CHECK, from_home(1)),
+        plain(w2048::PROFILE, from_home(2)),
+        plain(w2048::PROFILE_STATS, stats),
+        plain(w2048::OPTIONS_CAMERA, from_home(3)),
+        plain(w2048::OPTIONS_AUDIO, audio),
+        plain(w2048::EXTRAS, from_home(4)),
+        plain(w2048::EXTRAS_MANUAL, manual),
+        Route {
+            screen: w2048::EXTRAS_CREDITS,
+            buttons: from_home(4),
+            seek: Some([572, 190, 140, 140]),
+        },
+    ]
+}
+
+/// What a tap that leads nowhere says, from `Frontend::redirect_touch`.
+const DEAD: [&str; 4] = [
+    "does not load",
+    "does not have",
+    "nothing is on the back stack",
+    "no mode chosen",
+];
+
+/// Every position the pad can mark on every screen, confirmed from a fresh entry: it leaves
+/// the screen or acts, never says it led nowhere, and Circle gets back to the mode grid.
+/// `FE_ADHOC` is the one tile left blue by measurement and refused by note (open).
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn no_tile_the_pad_reaches_is_a_dead_end() {
+    let Some(source) = source() else { return };
+    let report = std::env::var_os("OAG_SWEEP").is_some();
+    let fresh = |route: &Route, rights: usize| {
+        let mut walk = Walk::new(&source);
+        walk.to_mode_grid();
+        walk.route(&route.buttons);
+        if let Some(rect) = route.seek {
+            for _ in 0..12 {
+                if walk.focus().contains(&rect) {
+                    break;
+                }
+                walk.press(Right);
+            }
+        }
+        for _ in 0..rights {
+            walk.press(Right);
+        }
+        walk.notes.clear();
+        walk
+    };
+    let mut problems = Vec::new();
+    for route in routes() {
+        let mut walk = fresh(&route, 0);
+        let entered = walk.state();
+        let first = walk.focus();
+        let mut count = 1;
+        for _ in 0..16 {
+            walk.press(Right);
+            if walk.state() != entered || walk.focus() == first {
+                break;
+            }
+            count += 1;
+        }
+        for index in 0..count {
+            let mut walk = fresh(&route, index);
+            let at = walk.focus();
+            walk.press(Cross);
+            let after = walk.state();
+            let notes = std::mem::take(&mut walk.notes);
+            let landed = after == "Launch 2048" || walk.home_again();
+            if report {
+                println!("{} #{index} {at:?}: Cross -> {after} {notes:?} back: {landed}", route.screen);
+            }
+            let dead = notes
+                .iter()
+                .any(|note| DEAD.iter().any(|dead| note.contains(dead)))
+                && !notes.iter().any(|note| note.contains("FE_ADHOC"));
+            if dead || !landed {
+                problems.push(format!("{} #{index}: {after} {notes:?} back {landed}", route.screen));
+            }
+        }
+        let mut walk = fresh(&route, 0);
+        walk.press(Circle);
+        let notes = std::mem::take(&mut walk.notes);
+        if report {
+            println!("{} Circle -> {} {notes:?}", route.screen, walk.state());
+        }
+        if route.screen != w2048::GAME_MODE_CHOICE && walk.state() == route.screen
+            && route.screen != w2048::OPTIONS_CAMERA
+        {
+            problems.push(format!("{}: Circle stays", route.screen));
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}

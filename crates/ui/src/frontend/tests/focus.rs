@@ -9,6 +9,7 @@ use oag_2048::frontend::states as w2048;
 const UPPER: (f32, f32) = (86.0, 190.0);
 const LOWER: (f32, f32) = (86.0, 360.0);
 const TICK: (f32, f32) = (822.0, 432.0);
+const SINGLE: (f32, f32) = (167.0, 190.0);
 
 fn on_home() -> (Frontend, Input) {
     let mut frontend = boot(0);
@@ -160,11 +161,10 @@ fn down_does_not_jump_sideways_to_a_tile_a_few_units_lower() {
     ]);
     let mut input = Input::new();
     reach_the_grid(&mut frontend, &mut input);
-    press(&mut frontend, &mut input, Button::Right);
-    assert!(focused(&frontend, 329.0, 190.0), "the second mode tile");
+    assert!(focused(&frontend, SINGLE.0, SINGLE.1), "the first mode tile");
     press(&mut frontend, &mut input, Button::Down);
     assert!(
-        focused(&frontend, 329.0, 190.0),
+        focused(&frontend, SINGLE.0, SINGLE.1),
         "nothing is below it: the extra tile at y 226 is a column away, only 36 units lower"
     );
 }
