@@ -10,7 +10,8 @@ use std::cell::RefCell;
 
 use oag_gpu::writes::Writes;
 use oag_mesh::mesh_render::SpuLight;
-use oag_mesh::mesh_render::light_select::{LightBound, TABLE_BYTES, table};
+use oag_mesh::mesh_render::light_select::{LightBound, Overlap, TABLE_BYTES, table};
+use oag_title::flare::{DrawCap, LightOverlap};
 
 /// A circuit's boxes and the buffer the vertex stage reads their masks from.
 #[derive(Debug)]
@@ -49,10 +50,19 @@ impl LightSelect {
         queue: &dyn Writes,
         lights: &[SpuLight],
         eligible: &[usize],
-        cap: Option<usize>,
+        cap: Option<DrawCap>,
     ) {
         let Some(cap) = cap else { return };
-        let words = table(&self.bounds, lights, eligible, cap);
+        let overlap = match cap.overlap {
+            LightOverlap::SphereAgainstBox => Overlap::SphereAgainstBox,
+            LightOverlap::BoxAgainstSphere => Overlap::BoxAgainstSphere,
+        };
+        let words = table(
+            &self.bounds,
+            lights,
+            eligible,
+            (usize::from(cap.count), overlap),
+        );
         let mut written = self.written.borrow_mut();
         if *written != words {
             queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&words));

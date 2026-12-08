@@ -19,8 +19,17 @@
 
 use super::spu_light::SpuLight;
 
-/// How many candidates the original keeps per draw.
+/// How many candidates the original keeps per draw, on 2048 and on Omega.
 pub const ORIGINAL_CAP: usize = 6;
+
+/// How a light is tested against a draw's bound.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Overlap {
+    /// The light's sphere against the draw's box (2048).
+    SphereAgainstBox,
+    /// The light's axis-aligned box against the draw's bounding sphere (Omega).
+    BoxAgainstSphere,
+}
 
 /// How many leading lights of the frame's list a mask can name.
 pub const MASK_BITS: usize = 8;
@@ -45,16 +54,32 @@ pub struct LightBound {
 }
 
 impl LightBound {
-    /// Whether the sphere at `centre` of radius `range` reaches the box: the squared distance of
-    /// the box's closest point to the centre is within the squared range.
+    /// Whether the light at `centre` of range `range` reaches the box, under `overlap`.
     #[must_use]
-    pub fn reached_by(&self, centre: [f32; 3], range: f32) -> bool {
-        let mut d2 = 0.0f32;
-        for a in 0..3 {
-            let c = centre[a].clamp(self.lo[a], self.hi[a]);
-            d2 += (centre[a] - c) * (centre[a] - c);
+    pub fn reached_by(&self, centre: [f32; 3], range: f32, overlap: Overlap) -> bool {
+        match overlap {
+            Overlap::SphereAgainstBox => {
+                let mut d2 = 0.0f32;
+                for a in 0..3 {
+                    let c = centre[a].clamp(self.lo[a], self.hi[a]);
+                    d2 += (centre[a] - c) * (centre[a] - c);
+                }
+                d2 <= range * range
+            }
+            Overlap::BoxAgainstSphere => {
+                // The bounding sphere of the box, as `DrawCall::bounds` takes it.
+                let mid: [f32; 3] = std::array::from_fn(|a| (self.lo[a] + self.hi[a]) * 0.5);
+                let radius2: f32 = (0..3)
+                    .map(|a| ((self.hi[a] - self.lo[a]) * 0.5).powi(2))
+                    .sum();
+                let mut d2 = 0.0f32;
+                for a in 0..3 {
+                    let c = mid[a].clamp(centre[a] - range, centre[a] + range);
+                    d2 += (mid[a] - c) * (mid[a] - c);
+                }
+                d2 <= radius2
+            }
         }
-        d2 <= range * range
     }
 }
 
@@ -88,7 +113,7 @@ pub fn table(
     bounds: &[LightBound],
     lights: &[SpuLight],
     eligible: &[usize],
-    cap: usize,
+    (cap, overlap): (usize, Overlap),
 ) -> Vec<u32> {
     let mut out = vec![0u32; TABLE_WORDS];
     let always: u32 = (0..lights.len().min(MASK_BITS))
@@ -108,6 +133,7 @@ pub fn table(
                 && bound.reached_by(
                     [light.position[0], light.position[1], light.position[2]],
                     range,
+                    overlap,
                 )
             {
                 mask |= 1 << i;

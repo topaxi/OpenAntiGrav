@@ -252,7 +252,7 @@ fn the_spu_light_sum_is_edgegeoms_formula() {
 #[test]
 fn a_draw_keeps_the_first_six_of_eight_lights_that_reach_its_bound() {
     use oag_mesh::mesh_render::light_select::{
-        LightBound, ORIGINAL_CAP, TABLE_BYTES, pack_quake, table,
+        LightBound, ORIGINAL_CAP, Overlap, TABLE_BYTES, pack_quake, table,
     };
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
@@ -287,7 +287,12 @@ fn a_draw_keeps_the_first_six_of_eight_lights_that_reach_its_bound() {
         scene
     };
     let order: Vec<usize> = (0..8).collect();
-    let words = table(&bounded.light_bounds, &eight, &order, ORIGINAL_CAP);
+    let words = table(
+        &bounded.light_bounds,
+        &eight,
+        &order,
+        (ORIGINAL_CAP, Overlap::SphereAgainstBox),
+    );
     let select = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("light select"),
         size: TABLE_BYTES,

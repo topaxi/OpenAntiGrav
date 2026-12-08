@@ -186,7 +186,10 @@ pub const TITLE: &Title = &Title {
             player_only: false,
             // `FUN_810373d4` keeps the first six candidates whose sphere overlaps a draw's bound
             // (engine-light.md, "The per-draw selection measured in a scratch build", 85).
-            draw_cap: Some(6),
+            draw_cap: Some(oag_title::flare::DrawCap {
+                count: 6,
+                overlap: oag_title::flare::LightOverlap::SphereAgainstBox,
+            }),
         }),
         // **Off, unmeasured**: HD's single-sided flare shapes (`Authored::front_faces_only`)
         // are checked against this title's file, not assumed - no Vita capture reads it.

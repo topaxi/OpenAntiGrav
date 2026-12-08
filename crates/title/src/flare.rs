@@ -223,9 +223,30 @@ pub struct EngineLightLaw {
     /// Whether only the player's own craft submits an engine light (`0x811c69ca` -> `0x81174cb0`
     /// on 2048).
     pub player_only: bool,
-    /// How many of the frame's engine lights one road draw keeps, the first that overlap its
-    /// bound in the order the producers append them (`FUN_810373d4` on 2048,
-    /// `docs/ghidra/functions/vita-2048-eu-v104/engine-light.md`), or `None` for a title whose
-    /// draws take every light in range.
-    pub draw_cap: Option<u8>,
+    /// How many of the frame's engine lights one circuit draw keeps, the first that overlap its
+    /// bound in the order the producers append them, and the overlap test, or `None` for a title
+    /// whose draws take every light in range.
+    pub draw_cap: Option<DrawCap>,
+}
+
+/// A draw's engine-light selection: `FUN_810373d4` on 2048
+/// (`docs/ghidra/functions/vita-2048-eu-v104/engine-light.md`, "The per-draw selection measured
+/// in a scratch build", confidence 85), `FUN_0165b890` on Omega
+/// (`docs/ghidra/functions/ps4-omega-eu/engine-light.md`, "The pick", 85).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DrawCap {
+    /// How many lights a draw keeps: both read as six.
+    pub count: u8,
+    /// What counts as overlapping the draw's bound.
+    pub overlap: LightOverlap,
+}
+
+/// How a light is tested against a draw's bound.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LightOverlap {
+    /// The light's sphere (its range) against the draw's box: 2048.
+    SphereAgainstBox,
+    /// The light's axis-aligned box (`position +- range`) against the draw's bounding sphere:
+    /// Omega.
+    BoxAgainstSphere,
 }
