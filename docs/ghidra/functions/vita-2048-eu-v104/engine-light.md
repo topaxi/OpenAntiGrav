@@ -403,3 +403,35 @@ travelling a second time in Omega's second vector. A scale there would show on O
 | `0x816aea60` | `g_vertex_light_candidates` | 88 | `0x24`-byte records, 32 of them; read live on the grid (eight records, layout as `VertexLight_AddCandidate` writes it). |
 | `0x816aeee0` | `g_vertex_light_count` | 88 | The count `VertexLight_AddCandidate` increments (limit 32); 0 outside the frame's submissions, 8 mid-frame on the grid. |
 
+
+## The road's normal length measured: candidate (1) ruled out (2026-12-08, lane `2048-road-normals`)
+
+Asked: are 2048's road vertex normals short (|N| 0.8 to 0.9), so that the original's un-normalised `dot pa6, L` in program #21 lights the road `|N|` times as strongly as ours' `normalize(normal)`?
+**No: the stored road normals are 0.9945 long on average, 0.5 % short, and no road material has a normal under 0.987 (confidence 90).** The 15 to 20 % excess is not this (the effect is 0.5 points of it).
+
+**Format.** The normal is three signed bytes `byte / 127.0` at `+0x0c` (`oag_rcs::rcsmodel::psp2::unpack_normal`, `rcsmodel/psp2.rs`). A byte-quantised unit vector is at most 1.0 long and a few tenths of a percent short
+after rounding each axis, so the mean sits at 0.994 to 0.995 and the minimum at 0.987 on any model. Ours decodes the same bytes the vertex program sees; the original's attribute is the same three bytes.
+
+**Census** (example `crates/rcs/examples/psp2_normal_census.rs`, over `data/art/published/environments/tower/track.rcsmodel` of the PCSF00007 base package, every submesh by material, raw |N|):
+
+| Material (Empire Climb `track.rcsmodel`) | Vertices | Mean | Min | Max | below 0.97 |
+| --- | --- | --- | --- | --- | --- |
+| `fc16_phong_alpha_normal_specpow` (the road's) | 18,927 | 0.9945 | 0.989 | 1.000 | 0 |
+| `fc16_phong_alphaspec_normal_emissive` (the road's) | 1,490 | 0.9941 | 0.989 | 0.999 | 0 |
+| `fc18_phong_alpha_tintspec_normal_specpow` | 5,095 | 0.9947 | 0.988 | 1.000 | 0 |
+| `fc12_phong_simple` | 40,099 | 0.9947 | 0.987 | 1.000 | 0 |
+| `fc06_lambert_simple` | 416,945 | 0.9953 | 0.987 | 1.000 | 0 |
+
+Every material of the file lies in mean 0.993 to 1.000, min 0.987; no vertex of the file is under 0.97 raw. Other circuits are the same: Altima, Arena, Bridge, Cathedral, Mall, Park (native) and the DLC1 circuits in the base package (Anulpha Pass,
+Chenghou Project, Moa Therma, Vineta K) all mean 0.994 to 0.996, min 0.987. The DLC `dlc1.psarc` itself ships no `track.rcsmodel` (the DLC1 circuits are in the base package under `DLC1/environments/`).
+
+**Through the node's matrix** (the program's `pa6` is the attribute times three rows of the draw's matrix, so a scaled node shortens or lengthens it): the same census with each submesh's node bind matrix applied leaves every
+`fc16`, `fc18` and `fc12` road material of Empire Climb at 0.994 to 0.995 (rotation only); the matrices that scale (0.66 to 1.44 on the world `|N|`) sit on `fc06_lambert_simple` (380 of 416,945 vertices), `fc05_simplecolouremissive` (70) and
+`fc06_effects_vscroll_emissive_alpha` (60): props and scrolling effects, not the road. A bind matrix is the file's own number, not necessarily the matrix the draw uses (`docs/formats/2048-animation.md`, "The bind matrices leave the pivot out"), so this is a bound on the static road, which is baked in world space (`SubMesh::node` is `None` for a static submesh).
+
+**Ours** normalises twice and the original never does: `mesh/rcs/psp2.rs` renormalises after the bake's inverse transpose (`normalize_or_zero`), and `spu_light_sum` (`spu_light.wesl`) normalises again. Against 0.9945 that is a 0.55 % difference in the diffuse term, an order of magnitude under the 7 to 24 % gap; nothing was changed in ours
+(dropping both would move the road 0.5 % and is not worth the title branch). Fragment #22 normalises nothing of the light, as the earlier read says.
+
+**Against Omega: checked, applies (same reader), nothing to change.** Omega's re-cooked `data00.psarc` `Data/environments2048/{tower,mall}/track.final.rcsmodel` decode through the same `psp2` reader to the same 0.994 mean and 0.987 minimum on `fc12`, `fc16`, `fc18` and `crowd_diffuse_normal`. The Omega road program's own normalisation was not read here (not checked; it would move the term by 0.6 % at most).
+
+**What is left of the 15 to 20 %**: candidate (2), the program's f16 arithmetic (world position and light position packed to f16 at |z| about 1,300 before the subtraction), is the next unmeasured term.
