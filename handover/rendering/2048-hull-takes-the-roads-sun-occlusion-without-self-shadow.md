@@ -1,5 +1,5 @@
 ---
-status: ready-to-wire
+status: re-first
 titles: [2048, hd]
 updated: 2026-12-08
 summary: "Draw set, order, box fit wired; 2048 defaults to original. Open: Moa Therma hull 11 grey dark, not in the occlusion map"
