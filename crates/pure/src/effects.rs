@@ -10,7 +10,7 @@
 
 use oag_title::{
     Burst, EffectSpec, Effects, Looks, Origin, ParticlePool, Platform, Platforms, QuakeLook,
-    QuakeUp, Rule, ShieldPalette, ShieldPalettes, Trigger, engine_effects,
+    QuakeUp, QuakeVr, Rule, ShieldPalette, ShieldPalettes, Trigger, engine_effects,
 };
 
 /// Pure's `FUN_08925e20`: the same loop over the same `Ship Collision Fx` class
@@ -113,6 +113,12 @@ pub const EFFECTS: &Effects = &{
             Trigger::DisruptorLaunch,
             EffectSpec::new(engine_effects::DISRUPTOR_LAUNCH_EFFECT, Origin::Measured),
         )
+        // The Rocket's track hit: `Rocket_Update` spawns `WO_TRACK_ROCK_DEBRIS` at the hit point
+        // (`docs/ghidra/functions/psp-pure-usa/particle-spawn-census.md`).
+        .with(
+            Trigger::TrackBlast,
+            EffectSpec::new(engine_effects::TRACK_ROCK_DEBRIS_EFFECT, Origin::Measured),
+        )
         // Pure ships no LeachBeam: its `weaponstats.xml` authors none, neither
         // pressing's executable names one and none of Pulse's six LeachBeam
         // entries is in its `Data.wad`
@@ -132,7 +138,6 @@ pub const EFFECTS: &Effects = &{
         .without(Trigger::ShurikenTrail)
         .without(Trigger::ShurikenBounce)
         .without(Trigger::ShurikenExpire)
-        .without(Trigger::TrackBlast)
         .without(Trigger::CannonSparks)
         .without(Trigger::EngineFlare)
         .without(Trigger::TrailHitship)
@@ -145,6 +150,15 @@ pub const EFFECTS: &Effects = &{
     effects.pool_bars = POOL_BARS;
     effects.capped_bars = CAPPED_BARS;
     effects.quake_look = QUAKE_LOOK;
+    // `Quake_Update` (`0x0887a330`) on a `<VrFx>` circuit: `WO_QUAKE_VR`, and no lift
+    // (`docs/ghidra/functions/psp-pure-usa/quake.md`, "Where it differs from Pulse").
+    effects.quake_vr = Some(QuakeVr {
+        effect: EffectSpec::new(engine_effects::QUAKE_VR_EFFECT, Origin::Measured),
+        look: QuakeLook {
+            lift: 0.0,
+            ..QUAKE_LOOK
+        },
+    });
     // `ParticleSystem_UpdateParticles` (`0x0893e2f4`) takes the one-segment step, read live
     // on PPSSPP (`docs/ghidra/functions/psp-pure-usa/particle-channels.md`).
     effects.stepped_size = Some(Origin::Measured);
@@ -185,7 +199,10 @@ const CAPPED_BARS: &[&str] = &[engine_effects::COLLISION_SPARK_EFFECT];
 /// `0x088f44d8` do, and Pure's own `WO_QUAKE.POB` authors three shape-1 line
 /// emitters of extent `50`
 /// (`docs/ghidra/functions/psp-pure-usa/quake.md`).
-const EXTENTS: &[&str] = &[engine_effects::QUAKE_EFFECT];
+const EXTENTS: &[&str] = &[
+    engine_effects::QUAKE_EFFECT,
+    engine_effects::QUAKE_VR_EFFECT,
+];
 
 /// Pure's Quake: world up, the anchor `10` units above the road, and a wash.
 /// `Quake_Update` loads `(0, 1, 0)` for the frame's `Y` instead of looking up
@@ -359,7 +376,6 @@ mod tests {
             Trigger::ShurikenTrail,
             Trigger::ShurikenBounce,
             Trigger::ShurikenExpire,
-            Trigger::TrackBlast,
             Trigger::CannonSparks,
             Trigger::EngineFlare,
             Trigger::TrailHitship,
@@ -373,6 +389,26 @@ mod tests {
         }
     }
 
+    /// Pure's Rocket hitting the track spawns `WO_TRACK_ROCK_DEBRIS`.
+    #[test]
+    fn pures_rocket_track_hit_is_the_rock_debris() {
+        let spec = EFFECTS.on(Trigger::TrackBlast).expect("a track hit effect");
+        assert_eq!(spec.effect, "WO_TRACK_ROCK_DEBRIS");
+    }
+
+    /// A `<VrFx>` circuit's Quake is `WO_QUAKE_VR` with the lift dropped and the wash and world
+    /// up kept; the title's own stays `WO_QUAKE` and is loaded alongside.
+    #[test]
+    fn pures_vr_quake_is_its_own_effect_without_the_lift() {
+        let vr = EFFECTS.quake_vr.expect("a VR quake");
+        assert_eq!(vr.effect.effect, "WO_QUAKE_VR");
+        assert_eq!(EFFECTS.on(Trigger::Quake).unwrap().effect, "WO_QUAKE");
+        assert_eq!(vr.look.lift, 0.0);
+        assert_eq!(vr.look.up, QuakeUp::World);
+        assert!(vr.look.flash);
+        assert!(EFFECTS.names_on(Platform::Psp).contains(&"WO_QUAKE_VR"));
+    }
+
     /// Pure's Quake: the extent law is on for `WO_QUAKE` and for nothing else,
     /// the frame takes world up with the anchor lifted `10` units, and the
     /// wave washes the screen. Each is read off `Quake_Update` (`0x08879d54`);
@@ -380,7 +416,13 @@ mod tests {
     /// track-up frame, no tint).
     #[test]
     fn pures_quake_spreads_by_the_extent_law_world_up_and_washes() {
-        assert_eq!(EFFECTS.extents, &[engine_effects::QUAKE_EFFECT]);
+        assert_eq!(
+            EFFECTS.extents,
+            &[
+                engine_effects::QUAKE_EFFECT,
+                engine_effects::QUAKE_VR_EFFECT
+            ]
+        );
         let look = EFFECTS.quake_look;
         assert_eq!(look.up, QuakeUp::World);
         assert_eq!(look.lift, 10.0);

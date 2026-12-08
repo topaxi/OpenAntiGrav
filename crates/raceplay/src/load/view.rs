@@ -753,13 +753,21 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     let mods = mod_assets::ModAssets::new(&extension_sources, title, options);
     let (mod_shaders, mod_effects) =
         mods.shaders_and_effects(&mut archives, &mut effects, &mut report);
+    let vr_fx = audio::circuit_vr_fx(&mut archives, &track, options.mode);
     let ps2_trail = title.looks.ps2_trail.applies(archives.layout.platform);
     let handles = trail_hits::gate(
         craft_title,
         super::EffectHandles::resolve(craft_title, &effects)
+            .with_vr_fx(vr_fx)
             .with_own(mod_effects)
             .with_shaders(mod_shaders),
     );
+    if handles.vr_quake() {
+        report.push(format!(
+            "effects: the circuit's <VrFx> is on: the Quake plays {} with no lift",
+            oag_title::engine_effects::QUAKE_VR_EFFECT
+        ));
+    }
     // The enabled mods' effects on the disc's triggers, after everything else so no sprite
     // on the sheet moves, and over a gated trail hit.
     let trail_colours = crate::taken_effects::TrailColours::read(

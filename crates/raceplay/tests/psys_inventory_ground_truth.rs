@@ -142,10 +142,6 @@ const PS2_EXTRA_NO_TRIGGER: &[(&str, &str)] = &[
         "WO_UNDERWATER_DEBRIS",
         "environment; the PS2 port's, no trigger read.",
     ),
-    (
-        "WO_TRACK_ROCK_DEBRIS",
-        "scenery struck by something; no trigger read.",
-    ),
 ];
 
 /// And on the PS2 disc's main archive.
@@ -625,7 +621,7 @@ mod hd {
 mod v2048 {
     use oag_raceplay::RACE_EFFECTS;
 
-    const ABSENT: [&str; 15] = [
+    const ABSENT: [&str; 17] = [
         "WO_PLASMA_FLASH",
         "WO_LEACHBEAM_ENERGY",
         "WO_SHIP_FXNODE_EXPLO",
@@ -634,6 +630,7 @@ mod v2048 {
         "WO_RAIN",
         "WO_RAIN_LENS",
         "WO_SNOW",
+        "WO_TRACK_ROCK_DEBRIS",
         "WO_BOMB_GLOW",
         "WO_DISRUPTOR_HEAD",
         "WO_DISRUPTOR_EXPLO",
@@ -641,6 +638,7 @@ mod v2048 {
         "WO_SHIP_FXNODE_BIGEXPLO",
         "WO_SHIP_EXPLOSION_DEBRIS",
         "WO_SHIP_EXPLO_SMOKE",
+        "WO_QUAKE_VR",
     ];
 
     #[test]

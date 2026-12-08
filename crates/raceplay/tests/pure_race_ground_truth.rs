@@ -813,6 +813,21 @@ fn a_circuit_that_authors_vrfx_loads_the_classic_sound_banks_and_no_other_does()
             "{label}: no cue loaded out of the Classic banks: {:#?}",
             classic.report
         );
+        let vr_quake = |loaded: &race::Loaded| {
+            loaded
+                .report
+                .iter()
+                .any(|line| line.contains("<VrFx> is on: the Quake plays WO_QUAKE_VR"))
+        };
+        assert!(
+            vr_quake(&classic),
+            "{label}: a Classic circuit's Quake is not WO_QUAKE_VR: {:#?}",
+            classic.report
+        );
+        assert!(
+            !vr_quake(&alpha) && !vr_quake(&zone),
+            "{label}: a circuit without the flag, or a Zone race, plays WO_QUAKE_VR"
+        );
         assert_eq!(
             (
                 from(&classic, r"Data\Sound\ship.bnk"),
