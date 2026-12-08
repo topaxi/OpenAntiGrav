@@ -237,7 +237,9 @@ pub const TITLE: &Title = &Title {
     original_shadows: oag_title::shadow::OriginalShadows::Built,
     hull_shade: oag_title::shadow::HullShade::RoadMaskTimesSelf,
     occlusion_clear: oag_title::shadow::OcclusionClear {
-        white_tracks: &["17_Track", "18_Track", "23_Track", "24_Track", "07_Track", "15_Track"],
+        white_tracks: &[
+            "17_Track", "18_Track", "23_Track", "24_Track", "07_Track", "15_Track",
+        ],
         white_in_zone: true,
     },
     weather: oag_title::weather::Weather::Unplayed,

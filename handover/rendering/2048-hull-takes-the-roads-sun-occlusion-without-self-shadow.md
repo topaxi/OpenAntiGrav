@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, hd]
 updated: 2026-12-08
-summary: "2048 hull road-mask-only is wired; left: clear table (2048 and HD), default tier, slot sort"
+summary: "2048 hull road-mask-only and the clear table (2048 and HD) are wired; left: default tier, slot sort"
 size: S (60)
 difficulty: medium (55)
 ---
@@ -27,15 +27,12 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
   (linear store, lightmapped casters only), tests `only_2048_takes_the_road_mask_alone_and_linear` and
   `a_linear_map_stores_the_lightmap_alpha_as_is_and_draws_only_lightmapped_roads`. Pairs run `--shadows original`
   already, so no tier change was needed to see it. Step 4 not modelled (every craft read had a probe; ours has none for
-  2048). **Open: step 2 (the clear table), the default tier (2048 is `Unbuilt`, so a player's default is `off`), the
+  2048). **The clear table landed (`occl-clear-wire`, `Title::occlusion_clear`; map-edge only, frames identical). Open: the default tier (2048 is `Unbuilt`, so a player's default is `off`), the
   slot-sort and tile layout.**
 - **Wire, in order (struck where done):**
   1. Add a `HullShade` variant whose hull reads the road mask alone (for example `RoadMask`) and set it on 2048. Check
      `oag_raceplay::scene::frame::shadow::render_sun_occlusion` and the hull's layer word (`layer + 1` / `-word`), which
      keys on the variant today. A test must fail if 2048 falls back to the self term.
-  2. 2048's clear value: 0.0 (no sun outside any chunk's reach), and 1.0 on `17/18_Track` (Talon's Junction),
-     `23/24_Track` (Tech De Ra) and `07/15_Track` (Sol 2). That is the same rule as HD's, and HD's is unwired too
-     (`ship-sun-occlusion.md`, "The six names are three circuits"). One rule wired for both titles closes both.
   3. Casters: lightmapped sub-meshes only (sub-mesh bit `0x2`, technique `NovaShipOcclusion`). Ours draws every chunk
      in reach (HD's "second divergence" on `ship-sun-occlusion.md`).
   4. Gate: the hull takes this path only when the craft has an IBL probe (`ModelInstance_Setup_q` clears the craft's
@@ -45,6 +42,9 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
   under `original` (which means building 2048's `original` tier, including the road craft shadow that
   `ship-shadows.md` "What the caster pass writes" says ours already draws) or under `mapped` for 2048 only. Ask the
   lead.
+- **Empty layers stay unnamed.** The clear value only reaches the hull through a partly covered map; a layer no chunk drew
+  into is left unnamed (full sun), so a craft over nothing reads lit on a `0.0` circuit where the original reads black.
+  Naming it would darken craft off authored geometry on every `0.0` circuit: a decision for the lead, not wired.
 - **The box is HD's** (confidence 60): a 12-unit cube around the craft, 70 deep either side along the sun, which is
   what `oag_render::shadow::occlusion` already uses. **Chosen until read** (the page's "The open values"): the atlas filter (four unresolved `SceGxm` NIDs in `0x8103fe72`), and the point the
   slot sort uses (`FUN_8102d6d2`). A craft past the nearest eight samples the road's craft-shadow map instead (open
@@ -62,6 +62,5 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
 
 1. Read `crates/raceplay/src/scene/frame/shadow.rs` around `render_sun_occlusion` and the hull's occlusion-layer word,
    then add the variant (step 1 above). About 2 hours with a test.
-2. Wire the clear table for 2048 and HD together (step 2), with a ground-truth test on the six keys.
-3. Compare the Empire Climb and Queens Mall pairs' hull boxes before and after. The `2048-grid-dark-bias` thread's
+2. Compare the Empire Climb and Queens Mall pairs' hull boxes before and after. The `2048-grid-dark-bias` thread's
    hull-box numbers are the baseline.

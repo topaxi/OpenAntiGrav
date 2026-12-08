@@ -373,8 +373,16 @@ and whether the extra light is where the original is shadowed by the wing.
 environment: `17_Track` and `18_Track` load `Data\Environments\Talons_Junction`, `23_Track` and `24_Track` `Tech_De_Ra`, `07_Track`
 and `15_Track` `12_Sol_2` (the forward and the reversed entry each). So the white clear
 (`0xffffffff`) of `Shadow_RenderShipSunOcclusionMaps` is Talon's Junction, Tech De Ra and Sol 2 in both directions, and Zone.
-**Read, not wired**: it only shows where no chunk covers a craft's 12-unit box, which the Talon's grid frame never does (the
-original's map above holds no texel over 68). The earlier page's "what those names map to was not resolved" is closed.
+**Wired** (2026-12-08, `occl-clear-wire`): `Title::occlusion_clear` (`oag_title::shadow::OcclusionClear`) lists the six keys and
+Zone; `oag_raceplay::shadow::occlusion_clear` resolves the race's circuit to its `PI_Track` id through the disc's own
+definition and `oag_render::shadow::occlusion::Maps::set_clear` clears every layer to `1.0` or `0.0` by it. It only shows where
+no chunk covers a craft's 12-unit box, which the Talon's grid frame never does (the original's map above holds no texel over 68):
+a headless frame on `17_Track` is pixel-identical before and after, and `12_Sol_2`'s layer 0 differs in a 451-texel strip at the
+map's edge with the frame still identical. A layer that drew nothing is still left unnamed (the hull reads full sun, "lit as
+before"), so a craft over no chunk at all is the same on a black circuit; changing that would darken every craft on a `0.0` circuit
+and is not part of this. The ground truth is
+`shadow_ground_truth::the_sun_occlusion_map_clears_white_on_three_circuits_and_in_zone_on_hd_and_2048` (all 28 HD circuits).
+Lineage: 2048 **ported** (same keys, same rule, via its card alias table). The earlier page's "what those names map to was not resolved" is closed.
 
 **A second divergence, not changed.** The original draws only chunks whose lighting family has a carrier (`SunOcclusionLightmap`
 for the lightmap flag, `SunOcclusionVertex` for the vertex flag, nothing for the flat-`Ambient` family). Ours draws every chunk in

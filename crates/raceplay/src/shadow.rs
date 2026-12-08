@@ -472,7 +472,12 @@ mod tests {
     #[test]
     fn only_hd_and_2048_clear_white_and_on_the_same_six_keys() {
         for title in [oag_pulse::TITLE, oag_pure::TITLE, oag_omega::TITLE] {
-            assert_eq!(title.occlusion_clear, OcclusionClear::BLACK, "{}", title.name);
+            assert_eq!(
+                title.occlusion_clear,
+                OcclusionClear::BLACK,
+                "{}",
+                title.name
+            );
             assert_eq!(title.occlusion_clear.value(Some("17_Track"), true), 0.0);
         }
         for title in [oag_hd::TITLE, oag_2048::TITLE] {
