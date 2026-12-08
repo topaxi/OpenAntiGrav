@@ -108,16 +108,15 @@ impl RaceSim {
     /// dwell it never spent.
     pub(super) fn beneath_too_long(&mut self, slot: usize) -> bool {
         let under = self.beneath_the_line(slot);
-        if !under {
-            let ship = &self.world.ships[slot];
-            let outside = self
-                .line_of(slot)
-                .outside_the_corridor(ship.driver.index as usize, ship.physics.body.position);
-            // On the road a craft is wide or it is not; in the air it stays
-            // wide if it took off wide, wherever the flight carries it.
-            self.beneath_wide[slot] =
-                outside || (self.beneath_wide[slot] && ship.physics.time_airborne > 0.0);
-        }
+        let ship = &self.world.ships[slot];
+        let outside = self
+            .line_of(slot)
+            .outside_the_corridor(ship.driver.index as usize, ship.physics.body.position);
+        self.beneath_wide[slot] = oag_ai::plan::latch_wide(
+            self.beneath_wide[slot],
+            outside,
+            under || ship.physics.time_airborne > 0.0,
+        );
         let beneath = under && self.beneath_wide[slot];
         self.beneath_ticks[slot] = if beneath {
             self.beneath_ticks[slot].saturating_add(1)
@@ -125,8 +124,11 @@ impl RaceSim {
             0
         };
         // The same two guards `reset_zone_touched` applies, applied *after* the
-        // counter so the dwell is still measured while they hold.
+        // counter so the dwell is still measured while they hold. The original's
+        // driver gets the original's four triggers only: `Beneath` is this
+        // project's (ADR-0111).
         !self.racing_line.is_empty()
+            && self.original_ai.is_none()
             && self.armed(slot, self.reset_triggers.beneath)
             && self.beneath_ticks[slot] >= self.reset_triggers.beneath_ticks
     }
