@@ -37,8 +37,8 @@ impl RaceSim {
     /// Makes an opponent that has held a forward weapon for `ticks` fire it on its next
     /// decision whatever its aim gates say, under [`FireLaw::Ours`] only; `None`, the
     /// default, leaves the gates alone. Not the original's: a caller's choice, for a race
-    /// where the field runs too spread out for the gates ever to open, and a declined
-    /// weapon is never absorbed, so the slot never takes another pad. The Cannon holds
+    /// where the field runs too spread out for the gates ever to open. It wins over
+    /// [`Self::absorbs_stale`] for every weapon it fires. The Cannon holds
     /// its trigger once the time is up, so it empties its magazine. The weapon's own
     /// gates stay: a LeachBeam still needs a lock, and a forced Rocket skips the
     /// minimum range that keeps its blast off the firer.

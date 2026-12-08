@@ -284,7 +284,8 @@ impl Race {
     ///   holds the weapon until the last one is laid. This is the one arm that
     ///   returns rather than falling to the bottom of the function.
     /// - **A declined shot keeps the pickup**, on every armed weapon; only the
-    ///   original's own absorb roll above turns it into energy. Each arm
+    ///   original's own absorb roll above, or under this project's own law the stale
+    ///   absorb below, turns it into energy. Each arm
     ///   was `weapon == X && self.fire_x(..)`, so a helper returning `false` -
     ///   the ordinary "not this tick" answer, nineteen ticks in twenty - made the
     ///   *condition* false and fell into the absorb branch. An opponent cashed

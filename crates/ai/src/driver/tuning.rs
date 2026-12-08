@@ -241,8 +241,7 @@ pub struct Tuning {
     /// How long a weapon waiting for a shot ([`crate::Patience::Shot`]) may be held
     /// unused, in ticks, before [`crate::Driver::absorbs_stale`] trades it for energy at
     /// the next armed pad: twenty seconds, about half a Pulse lap. Picked by the sweep in
-    /// `docs/gameplay/ai.md`, "Our fire law uses what it holds": four seconds threw away
-    /// weapons the gates would have fired a little later.
+    /// `docs/gameplay/ai.md`, "Our fire law uses what it holds".
     pub stale_absorb_ticks: u32,
     /// The same for a weapon waiting for a straight it can afford
     /// ([`crate::Patience::Straight`], the Turbo): forty seconds, about a lap, since the
@@ -255,8 +254,7 @@ pub struct Tuning {
     pub stale_absorb_reach: f32,
     /// How near, in units, a threat has to be for [`crate::Driver::raises_shield`] to put a
     /// held Shield up: a shot closing on the craft, a charge on its line, a Quake wave
-    /// rolling toward it or a beam fastened to it. Same sweep: at 80 the field raised
-    /// fewer Shields than the original's.
+    /// rolling toward it or a beam fastened to it. Picked by the same sweep.
     pub shield_threat_range: f32,
 }
 
