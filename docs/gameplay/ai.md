@@ -4697,6 +4697,17 @@ The range, cone and curvature gates are `oag_ai::Tuning` fields (`weapon_range`
 `RaceSim::ai_tuning()` and change only these three, or the difficulty ladder is
 lost. The minimum range stays a constant: it keeps a Rocket's blast off the firer.
 
+**Today's effective forward range is 120 along the track, not 200.** `field_for`
+puts a rival in a driver's field only inside `Tuning::awareness_range`
+(`AWARENESS_RANGE`, 120, by default) along the track either way, so the Euclidean
+200 only matters where a circuit crosses itself, and a `weapon_range` past the
+awareness range does nothing. Widen both together. Every other reader of the field
+has a nearer cutoff of its own (caution's `CAUTION_RANGE`, traffic's 40, yielding's
+`AWARENESS_RANGE` constant, `MINE_RANGE` 120, the Turbo's clearance), so a wider
+awareness range reaches the aim gates alone; the reflex clock notices a far rival
+earlier, which only the aim gates read. Pinned by
+`a_widened_awareness_range_puts_a_rival_at_three_hundred_in_the_field`.
+
 `RaceSim::set_held_weapon_fires_after(Some(ticks))` fires a forward weapon held for
 `ticks` (`WeaponAi::held_ticks`, already in the state hash) on the opponent's next
 decision, whatever the gates say, under `FireLaw::Ours` only: the Rocket, Missile,
