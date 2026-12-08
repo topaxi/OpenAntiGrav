@@ -856,6 +856,8 @@ impl Race {
                             .get(slot)
                             .buttons
                             .is_held(oag_gameplay::input::Button::Square)
+                } else if self.core.sim.held_too_long(slot) {
+                    true
                 } else {
                     let field = self.core.sim.field_for(slot, &places);
                     self.core.sim.world.ships[slot]
