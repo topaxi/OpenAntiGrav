@@ -20,6 +20,7 @@ use crate::app::stage::Stage;
 use super::Session;
 
 pub(crate) mod prefetch;
+mod pure;
 mod touch;
 
 impl Session {
@@ -61,9 +62,16 @@ impl Session {
         // Past the guards that make this run once per finished race, so the
         // line is the race ending, not a per-frame retry.
         log::info!("race finished");
-        if crate::endrace::dialect(shell.title) == Some(oag_title::EndRaceDialect::Touch) {
-            self.build_endrace_touch();
-            return;
+        match crate::endrace::dialect(shell.title) {
+            Some(oag_title::EndRaceDialect::Touch) => {
+                self.build_endrace_touch();
+                return;
+            }
+            Some(oag_title::EndRaceDialect::Pure) => {
+                self.build_endrace_pure();
+                return;
+            }
+            _ => {}
         }
         // The screens, the renderer and the trophy previews do not depend on how the race went,
         // so a worker built them while it ran. Only a race that began before there was a
@@ -498,11 +506,18 @@ impl Session {
             let Some(endrace) = stage.endrace.as_mut() else {
                 return;
             };
-            let EndRace::Disc(endrace) = endrace else {
-                // 2048's pages answer a pointer and pad of their own - see
-                // `Session::tick_endrace_touch`.
-                self.tick_endrace_touch(pointer);
-                return;
+            let endrace = match endrace {
+                EndRace::Disc(endrace) => endrace,
+                // Each other title's pages answer a pointer and pad of their own - see
+                // `Session::tick_endrace_touch` and `Session::tick_endrace_pure`.
+                EndRace::Touch(_) => {
+                    self.tick_endrace_touch(pointer);
+                    return;
+                }
+                EndRace::Pure(_) => {
+                    self.tick_endrace_pure(pointer);
+                    return;
+                }
             };
             endrace.tick_flow();
             endrace.tick_tournament_table();

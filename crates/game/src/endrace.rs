@@ -17,6 +17,7 @@ use oag_ui_screens::picker::FaceScales;
 
 use oag_hud::sprite::Sheet;
 
+pub mod pure;
 pub mod touch;
 
 /// `Data\Plugins\PI001\GUI\EndRace_Definition.xml` - the file all three of
@@ -124,9 +125,9 @@ impl std::fmt::Debug for Trophy {
 fn trophy_medal(name: &str) -> Option<oag_tables::race_campaign::Medal> {
     use oag_tables::race_campaign::Medal;
     match name {
-        "g_trophy" => Some(Medal::Gold),
-        "s_trophy" => Some(Medal::Silver),
-        "b_trophy" => Some(Medal::Bronze),
+        "g_trophy" | "gold_trophy" => Some(Medal::Gold),
+        "s_trophy" | "silver_trophy" => Some(Medal::Silver),
+        "b_trophy" | "bronze_trophy" => Some(Medal::Bronze),
         _ => None,
     }
 }
@@ -135,7 +136,7 @@ fn trophy_medal(name: &str) -> Option<oag_tables::race_campaign::Medal> {
 /// [`crate::preview::model`] a picker's ship preview loads with. A model
 /// that will not read or decode is logged and left out: the medal it stands
 /// for then draws no trophy, rather than another one in its place.
-fn load_trophies(archives: &mut oag_assets::Archives, rewards: &Layout) -> Vec<Trophy> {
+pub(crate) fn load_trophies(archives: &mut oag_assets::Archives, rewards: &Layout) -> Vec<Trophy> {
     let mut out = Vec::new();
     for placement in &rewards.screen.models {
         let Some(medal) = placement.name.as_deref().and_then(trophy_medal) else {
@@ -198,6 +199,9 @@ pub fn load(
         }
         Some(oag_title::EndRaceDialect::Touch) => {
             anyhow::bail!("this title's EndRace screens are the touch dialect: use touch::load")
+        }
+        Some(oag_title::EndRaceDialect::Pure) => {
+            anyhow::bail!("this title's EndRace screens are Pure's chain: use pure::load")
         }
         // `None` keeps the Pulse reader it always had: a title whose file is
         // unread fails on the missing entry below, which is the answer.

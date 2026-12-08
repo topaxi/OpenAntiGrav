@@ -214,11 +214,43 @@ the secondary button, Escape and a phone's system Back do the same.
 **The original lands on `Main Menu` (confidence 85)**, whatever ended the race (above). A
 finished Single Race first autosaves and offers `Return To Main Menu` (selected), `Race
 Again` and `Next Race`; a finished Tournament leg shows the leg's table and the standings,
-autosaves, and offers `Next Race` (selected) and `Quit Tournament`. This build reads no
-Pure EndRace screens, so a finished race shows the built-in results table, and its Cross,
-Start or a click leaves it for `Main Menu`; a tournament with a leg to go starts that leg
-instead (the medal is judged after the last), and Escape abandons it. `Race Again`,
-`Next Race` and the two tables are not built.
+autosaves, and offers `Next Race` (selected) and `Quit Tournament`. This build draws Pure's own screens
+(`oag_title::EndRaceDialect::Pure`, `oag_ui_screens::endrace::pure`, `oag_game::endrace::pure`).
+
+**The disc ships no `EndRace_Definition.xml` for Pure.** The screens are the `Race End *` chain
+nested under `EndRace BoxArea` in `Data\Plugins\PI001\GUI\InGame_Definition.xml` (read on the EU pressing; the USA
+pressing's copy was not compared: this checkout holds no USA `Data.wad`, only `SYSDIR`), on the PSP's 480x272 grid: `Race End Results` (a lap table, `Line N Root`/
+`Line N`/`Line N Ext` for five laps and a `Total` row, a trophy panel with its corner brackets, an
+`Enter Tag` entry), `Race End Zone Results`, `Race End All Player Results` (the field's `Total Time`
+and `Fastest Lap`), `Race End Race Standing`, `Race End Tournament Standing`, `Race End End
+Tournament` (`Congratulations`, the medal, the trophy), `Race End Save Ghost`, `Race End Save`
+(`Profile autosaved`) and `Race End Proceed`. The `SkipTarget`/`Redirect` gotos give the order; the
+two `Proceed Menu`s (on `Tournament Standing` and `Proceed`, `allocate="4"`) author no entries, so
+their rows are filled by code. The words are the string table's: `Return to Main Menu`, `Race
+again`, `Next Race`, `Quit Tournament`, `Race Complete`, `Ship Destroyed`, `DNF`, `Lap 1` to `Lap 5`,
+`Total Time`, `Gold Medal Awarded` and the rest.
+
+| What the build does | Source |
+| --- | --- |
+| Draws the box (tinted panel `y` 10 to 262, rules at 10 and 240), each page's rules, headings, rows and the trophy (`gold.vex`/`silver.vex`/`bronze.vex` through the 3D pass the Pulse trophy uses) off the disc's file | read |
+| Lap rows `Lap N` / lap time, `Total Time` / race time; the field's team, time (`DNF` while racing, replaced as craft finish) and fastest lap; the leg's order with the points it paid; the running totals | chosen: which value fills which cell was not read from the code |
+| A Single Race: `Results`, `All Player Results`, `Proceed` (`Return to Main Menu` selected, `Race again`, `Next Race`); a Zone run opens on `Zone Results` and lists no field | order read, per-mode skips **chosen** |
+| A Tournament leg with a leg to go: `Results`, `All Player Results`, `Race Standing`, `Tournament Standing`, then `Proceed` with `Next Race` (selected) and `Quit Tournament`; the last leg adds `End Tournament` before `Proceed` and offers `Return to Main Menu` | measured: the leg's tables, the standings, the autosave, then `Next Race`/`Quit Tournament` (the sentence above); `Race End Proceed` is the only screen whose redirects reach `Load Next Race`, so the menu is on `Proceed`; `Tournament Standing`'s own `Proceed Menu` (redirects to `End Tournament` and `Kill Game`) is left undriven; **chosen**: the last leg's single row |
+| `Race Again` relaunches the race (`Session::race_again`); `Next Race` in a Tournament is the existing leg advance, in a Single Race the next circuit of the CIRCUIT list without the event's cell (nothing is judged or recorded); `Return to Main Menu` and `Quit Tournament` leave the finished race for `Main Menu` | chosen for the single race's `Next Race`; the rest is the redirect table |
+| The outcome word (`Race Complete`, or `Ship Destroyed` when the craft has no finish) draws beside `Results`' title | chosen: no widget is authored for it |
+
+**Not drawn**: `Race End Save` (this port has no save UI: progress persists on its own, maintainer decision), `Enter Tag` and the tag entry (this build keeps no hi-score tag), `Race End Save
+Ghost` (no ghost to save on Pure here), `Save`'s failure and ghost lines, the multiplayer
+`SyncMessage`, `DebugInfo`. `Stats` and `InGame` text is the menu face scaled, as the help line is
+(`LTe50325.fnt` is not loaded). A split screen or a network race several people flew keeps the
+built-in table. The screens answer Cross, Start, Up, Down and the pointer (a hover selects a menu
+row, a second click confirms it, a click on a page without a menu turns the page).
+
+**Pinned by** `crates/game/tests/pure_chain_walk_ground_truth.rs` (`mod endrace`): on a real
+time trial and on all four legs of Alpha's tournament flown by the autopilot, the pages are read
+off the disc and filled from the race, the pages walked and the menu's rows asserted in the disc's
+own words (a leg with a leg to go offers `Next Race` and `Quit Tournament`, the last leg
+`Return to Main Menu`). Reverting `endrace_style` on Pure turns it red.
 
 **Walked windowed, 2026-10-12** (Xvfb, software Vulkan, `--autopilot --autopilot-skill ace`,
 mouse only, Back by the secondary button): SINGLE PLAYER, Time Trial, Venom, Alpha, Vineta K,
