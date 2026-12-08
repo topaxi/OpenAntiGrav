@@ -243,6 +243,7 @@ pub const TITLE: &Title = &Title {
         ],
         white_in_zone: true,
     },
+    occlusion_box: oag_title::shadow::OcclusionBox::CraftCube,
     weather: oag_title::weather::Weather::Unplayed,
     water: oag_title::water::Water {
         // `fc15_effects_vscroll_water` draws its scrolled normal map and sun highlight under
