@@ -11,11 +11,10 @@
 //! `[[campaign]]` table (`Store::record_campaign`), keyed on its
 //! [`Event::name`].
 //!
-//! **Chosen, not measured:** the medal total `MedalCount` reads counts each
-//! event's best medal once. The executable keeps gold, silver and bronze
-//! counters it raises on every award (`Medal_Evaluate`, `0x088081d8`), and
-//! whether a repeat award of one event raises them again was not traced; this
-//! build does not let a replay count twice.
+//! The medal total `MedalCount` reads counts stored golds, one per event and
+//! class (`Profile_CountGolds`, `0x088b25e0`, `docs/formats/pure-campaign.md`,
+//! "`MedalCount` counts golds"); silver and bronze do not count, and a replay
+//! cannot raise it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -127,7 +126,7 @@ impl PureCampaign {
             .find(|event| event.name == name)
     }
 
-    /// How many medals the profile holds: each event's best, once, over every
+    /// How many golds the profile holds: each event's best, once, over every
     /// class and Zone.
     #[must_use]
     pub fn medal_count(&self, medal_of: &dyn Fn(&str) -> Option<Medal>) -> u32 {
@@ -136,7 +135,7 @@ impl PureCampaign {
             .flat_map(|class| self.events(class))
             .map(|event| event.name)
             .collect();
-        u32::try_from(names.iter().filter(|name| medal_of(name).is_some()).count())
+        u32::try_from(names.iter().filter(|name| medal_of(name) == Some(Medal::Gold)).count())
             .unwrap_or(u32::MAX)
     }
 }

@@ -335,7 +335,7 @@ pub const TITLE: &Title = &Title {
             selection: names::RACE_BOX_DEFINITION,
             row_pitch: campaign::CHAIN_ROW_PITCH,
         }),
-        classes_at_start: Some(campaign::CLASSES_AT_START),
+        classes_at_start: Some(campaign::CLASS_GATE),
         main_row: Some(campaign::MAIN_ROW),
         circuit_unlocks: false,
         loyalty_unlocks: false,
