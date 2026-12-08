@@ -55,7 +55,7 @@ names does:
 
 | Row | Gates | Passes when |
 | --- | --- | --- |
-| `MedalCount="10"`, `25`, `40`, `60` | the four Classic circuits; the Classic league (10) and tournament (60) | the profile holds at least that many medals |
+| `MedalCount="10"`, `25`, `40`, `60` | the four Classic circuits; the Classic league (10) and tournament (60) | the profile holds at least that many **golds** ([below](#medalcount-counts-golds); this build counts any medal) |
 | `MedalCount="70"` | the `Medievil` team | the same |
 | `Track="Zone 1" medal="bronze"`, and `Zone 2` silver, `Zone 3` gold | Zone 2, 3, 4 | the Zone event on that circuit holds that medal or better |
 | `Track="Zone N" medal="Gold"`, N = 1..4 | the `Zone` team | all four |
@@ -170,18 +170,46 @@ same face is the `Confirm`/`Back` legend's. Its `Back` glyph resolves since 2026
 
 ## The class gate
 
-A fresh profile's `Class Selection` lists **Vector and Venom** only (PPSSPP capture,
-2026-09-10); the menu authors all five and code hides the rest. This build reads that as
-data (`oag_title::Campaign::classes_at_start`, Pure: `["Vector", "Venom"]`) and hides the
-other three. **What opens Flash, Rapier and Phantom is not read.** The original's reward
-reveal names `Unlock Flash Class`, `Unlock Rapier Class` and `Unlock Phantom Class`
-(`0x08a7c820`.., the strings after `Unlock Track` and `Unlock Liveries` in a table at
-`0x08ab4a0c` the `Show Unlocks` reveal indexes at `0x08951538`), so the classes are unlocked
-as rewards, but the code that decides a reward was not found (`DisableEntriesBitField`,
-the menu attribute that hides entries, is parsed at `0x088c76a0`; who sets it for the class
-menu was not traced). **Chosen, not measured:** a later class opens once the class before it
-holds any tournament medal, the shape of the disc's own
-`Tournament="Alpha" class="asSelected" medal="Any"` rows. `--unlock-all` offers all five.
+A fresh profile's `Class Selection` lists **Vector and Venom** only; the menu authors all five and code
+hides the rest. **Flash opens on any medal (gold, silver or bronze) in the `Championship` tournament (the
+language table's Ascension) at Venom, Rapier on one at Flash, Phantom on one at Rapier** (confidence 95):
+`ClassSelection_Build` (`0x0894b0f0`) adds class `i` when `i < 2` or the profile's `Championship` record
+holds a medal at class `i - 1`, and nothing else is read. Confirmed live on PPSSPP, 2026-12-08: bronze
+written at Venom into the Alpha and Beta records left the list at Vector and Venom; the same written into
+the Championship record added Flash, and so on up to Phantom
+([campaign.md](../ghidra/functions/psp-pure-usa/campaign.md), "The class gate"). Since the disc's rows
+gate Beta on an Alpha medal and the Championship on a Beta medal at the class being played, a class
+opens after Alpha, Beta and the Championship at the class before it.
+
+This build still offers Vector and Venom from `oag_title::Campaign::classes_at_start` and opens a later
+class on any tournament medal in the class before (`Chain::classes_offered`, **chosen, not measured**),
+which the live check above refutes; the wire replaces it with the Championship rule. `--unlock-all`
+offers all five.
+
+### What the original reveals after a race
+
+`Show Unlocks` (the screen `Kill Game` redirects to) is built by `ShowUnlocks_Build` (`0x089516b8`) from
+what changed since the race was set up, one `CONGRATULATIONS!` / `YOU HAVE UNLOCKED:` page per entry, each
+left by Confirm, then `Main Menu`. A pause-menu Quit passes through it too. The entries, in order:
+
+| Entry (`0x08ab4a0c`) | When |
+| --- | --- |
+| `Unlock Billboard`, `League`, `Music`, `Skin`, `Team`, `Tournament`, `Track` | a definition of that kind whose `<Unlock>` gate now passes and did not before the race, and which has a `PID`; the page names it |
+| `Unlock Liveries` | `Championship` now holds a medal at Flash, and did not before |
+| `Unlock Flash Class`, `Rapier`, `Phantom` | `Championship` now holds a medal at the class just raced (Venom, Flash, Rapier), and did not before |
+
+Confidence 90 for the class and livery entries (decompiled; the Flash page seen live), 80 for the seven
+definition kinds (decompiled, not run live). A second reader agrees on liveries: a front-end build
+(`0x08952504`) hides an entry unless `Championship` holds a medal at Flash (confidence 60, which entry was
+not read).
+
+### `MedalCount` counts golds
+
+The `MedalCount` rows (the Classic circuits, league and tournament, the `Medievil` team) compare against
+the number of **golds** the profile holds over every tournament and circuit record, one per `(event,
+class)` (`Profile_CountGolds`, `0x088b25e0`, confidence 85, static). Silver and bronze do not count, and
+a replay cannot raise it. This build counts every event's best medal of any colour (`Unlock::met`), which
+opens those gates early.
 
 ## The cursor
 
