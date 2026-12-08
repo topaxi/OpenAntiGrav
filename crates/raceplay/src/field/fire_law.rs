@@ -166,16 +166,9 @@ impl RaceSim {
         ship.weapon_ai.decide_for(&driver, &situation)
     }
 
-    /// [`FireLaw::Ours`]: `oag_ai::Driver::wants_to_fire_as`, for `weapon`'s flight. The
-    /// Missile homes and the LeachBeam fastens on with a lock, so neither needs a straight
-    /// road; the Quake rolls along the road to whoever is on it, so it needs no cone
-    /// either (`docs/gameplay/ai.md`, "Our fire law uses what it holds").
+    /// [`FireLaw::Ours`]: `oag_ai::Driver::wants_to_fire_as`, for [`flight_of`] `weapon`.
     fn wants_to_fire(&self, slot: usize, weapon: Weapon, field: &oag_ai::Field) -> bool {
-        let flight = match weapon {
-            Weapon::Missile | Weapon::LeachBeam => oag_ai::Flight::Guided,
-            Weapon::Quake => oag_ai::Flight::Road,
-            _ => oag_ai::Flight::Straight,
-        };
+        let flight = flight_of(weapon);
         let context = oag_ai::Context {
             air_trim: 0.0,
             line: self.line_of(slot),
@@ -276,6 +269,18 @@ impl RaceSim {
             Weapon::Plasma => weapons.plasma()?.speed_for_named(class),
             _ => weapons.rocket()?.speed_for_named(class),
         }
+    }
+}
+
+/// How `weapon` reaches its target, for [`FireLaw::Ours`]' aim gates. The Missile homes
+/// and the LeachBeam fastens on with a lock, so neither needs a straight road; the Quake
+/// rolls along the road to whoever is on it, so it needs no cone either
+/// (`docs/gameplay/ai.md`, "Our fire law uses what it holds").
+fn flight_of(weapon: Weapon) -> oag_ai::Flight {
+    match weapon {
+        Weapon::Missile | Weapon::LeachBeam => oag_ai::Flight::Guided,
+        Weapon::Quake => oag_ai::Flight::Road,
+        _ => oag_ai::Flight::Straight,
     }
 }
 
@@ -402,6 +407,22 @@ mod tests {
                 absorb_scale: 1.0
             }
         );
+    }
+
+    #[test]
+    fn only_a_straight_shot_is_held_to_a_straight_road() {
+        use oag_ai::Flight;
+        assert_eq!(flight_of(Weapon::Missile), Flight::Guided);
+        assert_eq!(flight_of(Weapon::LeachBeam), Flight::Guided);
+        assert_eq!(flight_of(Weapon::Quake), Flight::Road);
+        for straight in [
+            Weapon::Rocket,
+            Weapon::Plasma,
+            Weapon::Shuriken,
+            Weapon::Repulser,
+        ] {
+            assert_eq!(flight_of(straight), Flight::Straight, "{straight:?}");
+        }
     }
 
     #[test]
