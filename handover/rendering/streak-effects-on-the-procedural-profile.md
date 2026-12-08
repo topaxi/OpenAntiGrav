@@ -88,11 +88,10 @@ is in `pob.md`, "Ranked by exposure"):
    `Psys` instance state read, then compare. Kind: capture, then wire. Half a day with item 11.
 11. `--pose-spark` panics on 2048: the hit-spark anchor table is empty there, so posing a spark indexes nothing. Make
    the flag skip or refuse a title with no anchors, then fill 2048's anchors from its ship files. Kind: wire. 1 hour.
-12. The triggers (row 9): HD 29 (opus, half day+), 2048 32 and Omega 66 read together (opus, a day), Pure 4 **read**
-   (2026-12-08): wire `TrackBlast` = `WO_TRACK_ROCK_DEBRIS` on Pure (one table line, then the bar decided on a tunnel-state rocket pair:
-   `psp-pure-weapon-fire.py 1 ... --skip 150` on `time-trial-vineta-vector-feisar-tunnel.ppst`) and `WO_QUAKE_VR` on `<VrFx>` circuits
-   (substitute for `WO_QUAKE`, add it to `extents` and `quake_look`; pair a Quake on a Classic circuit with `psp-pure-weapon-fire.py 3`).
-   Kind: wire, then capture. 2 hours. The other two stay unwired (nothing spawns them). Then one wire lane per title. Omega's 28 and 2048's 11 triggered but white effects are rows 8's
+12. The triggers (row 9): HD 29 (opus, half day+), 2048 32 and Omega 66 read together (opus, a day), Pure 4 **read and
+   two wired** (2026-12-08): `TrackBlast` = `WO_TRACK_ROCK_DEBRIS` and `WO_QUAKE_VR` (`Effects::quake_vr`) on `<VrFx>` circuits are in. Open, the bar decided on a tunnel-state rocket pair (
+   `psp-pure-weapon-fire.py 1 ... --skip 150` on `time-trial-vineta-vector-feisar-tunnel.ppst`) and a Quake on a Classic circuit with `psp-pure-weapon-fire.py 3`.
+   Kind: capture. 1 hour. The other two stay unwired (nothing spawns them). Then one wire lane per title. Omega's 28 and 2048's 11 triggered but white effects are rows 8's
    continuation: a file comparison plus each executable, half a day each.
 
 The stretch law (particles elongating with age and speed) is a separate lane (`spark-trail`); this thread

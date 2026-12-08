@@ -115,7 +115,10 @@ fn the_extent_law_is_lifted_only_for_the_effects_each_title_lists() {
             title.name
         );
     }
-    assert_eq!(oag_pure::TITLE.effects.extents, [n::QUAKE_EFFECT]);
+    assert_eq!(
+        oag_pure::TITLE.effects.extents,
+        [n::QUAKE_EFFECT, n::QUAKE_VR_EFFECT]
+    );
     assert_eq!(
         oag_hd::TITLE.effects.extents,
         [
