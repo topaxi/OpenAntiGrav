@@ -201,6 +201,7 @@ pub(crate) fn model(slots: usize, decoded: usize) -> Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         lod_groups: Default::default(),
+        sun_occlusion_chunks: Vec::new(),
         label: "Ship.vex".to_string(),
         vertices: Vec::new(),
         indices: vec![0; 6],

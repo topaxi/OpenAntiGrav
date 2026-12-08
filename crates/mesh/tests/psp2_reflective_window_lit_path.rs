@@ -73,6 +73,7 @@ fn model(mode: f32, picture: [u8; 4], third: &[[u8; 4]], normal: [f32; 3]) -> Mo
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         lod_groups: Default::default(),
+        sun_occlusion_chunks: Vec::new(),
         label: "2048 reflective window".into(),
         indices: vec![0, 1, 2],
         draws: vec![DrawCall {

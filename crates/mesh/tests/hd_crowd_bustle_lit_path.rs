@@ -60,6 +60,7 @@ fn model(mode: f32, third_alpha: u8) -> Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         lod_groups: Default::default(),
+        sun_occlusion_chunks: Vec::new(),
         label: "crowd quad".into(),
         indices: vec![0, 1, 2],
         draws: vec![DrawCall {

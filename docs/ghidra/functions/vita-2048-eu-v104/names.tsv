@@ -536,3 +536,11 @@
 0x8151c580	data	g_light_probes	90	hull-colour.md
 0x8151961c	data	g_light_probe_scale	85	hull-colour.md
 0x816adf6c	data	g_probe_reflection_atlas	80	hull-colour.md
+
+# 2026-12-08 2048-occl-draw-set: the sun-occlusion caster list (ship-shadows.md, "Which sub-meshes the pass draws")
+0x8103ff9a	function	ShipSunOcclusion_BuildChunkList	85	ship-shadows.md
+0x8103ff58	function	ShipSunOcclusion_ChunkCount	85	ship-shadows.md
+0x8103ff64	function	ShipSunOcclusion_ChunkList	85	ship-shadows.md
+0x8103ff70	function	ShipSunOcclusion_FreeChunkList	70	ship-shadows.md
+0x8151c6dc	data	g_ship_sun_occlusion_chunk_count	85	ship-shadows.md
+0x8151c6e0	data	g_ship_sun_occlusion_chunks	85	ship-shadows.md
