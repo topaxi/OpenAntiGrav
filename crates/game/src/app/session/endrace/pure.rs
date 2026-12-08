@@ -4,7 +4,7 @@
 
 use log::warn;
 
-use crate::app::race_stage::endrace_pure::{PureRuntime, Rebuild};
+use crate::app::race_stage::endrace_pure::{Build, PureRuntime, Rebuild};
 use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::stage::Stage;
 use crate::endrace::pure::{Facts, load, model};
@@ -128,19 +128,19 @@ impl Session {
             crate::app::race_cache::between_races();
             self.start_next_leg_read_ahead();
         }
-        match PureRuntime::new(
-            &self.gpu.device,
-            &self.gpu.queue,
-            self.gpu.output.config.format,
-            self.anisotropy,
+        match PureRuntime::new(Build {
+            device: &self.gpu.device,
+            queue: &self.gpu.queue,
+            format: self.gpu.output.config.format,
+            anisotropy: self.anisotropy,
             screens,
-            words,
+            model: words,
             rebuild,
             strings,
             space,
             atlas,
-            &sprites,
-        ) {
+            sprites: &sprites,
+        }) {
             Ok(runtime) => {
                 if let Stage::Race(stage) = self.stack.top_mut() {
                     stage.endrace = Some(EndRace::Pure(Box::new(runtime)));
