@@ -71,6 +71,12 @@ pub enum Controller {
     /// fires nothing, and it flies below racing pace (`Race::set_away`). The person's return
     /// is `Race::hand_back`.
     Away,
+    /// The seat a view follows in a race with nobody in it: [`World::primary_slot`] names it
+    /// when no person flies and no seat is away, and the opponent driver flies it as it flies
+    /// any other opponent (collecting pads, firing under the race's fire law). Unlike
+    /// [`Self::Ai`] on that slot, which the player step flies for the camera's sake
+    /// ([`World::person_flown`]).
+    Watched,
 }
 
 impl Controller {
@@ -566,7 +572,14 @@ impl World {
     pub fn primary_slot(&self) -> usize {
         self.human_slots()
             .next()
-            .or_else(|| (0..MAX_PLAYERS).find(|&slot| self.controllers[slot] == Controller::Away))
+            .or_else(|| {
+                (0..MAX_PLAYERS).find(|&slot| {
+                    matches!(
+                        self.controllers[slot],
+                        Controller::Away | Controller::Watched
+                    )
+                })
+            })
             .unwrap_or(0)
     }
 
@@ -593,7 +606,10 @@ impl World {
     #[must_use]
     pub fn person_flown(&self, slot: usize) -> bool {
         if slot == self.primary_slot() {
-            return self.controllers.get(slot) != Some(&Controller::Away);
+            return !matches!(
+                self.controllers.get(slot),
+                Some(Controller::Away | Controller::Watched)
+            );
         }
         slot < MAX_PLAYERS
             && self.controllers[slot].is_human()

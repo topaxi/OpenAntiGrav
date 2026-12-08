@@ -208,7 +208,10 @@ impl Race {
         let primary = self.core.sim.world.primary_slot();
         assert!(
             steps[primary].is_some()
-                || self.core.sim.world.controllers[primary] == oag_gameplay::Controller::Away,
+                || matches!(
+                    self.core.sim.world.controllers[primary],
+                    oag_gameplay::Controller::Away | oag_gameplay::Controller::Watched
+                ),
             "the primary slot is stepped as a player unless its person is away"
         );
         // **After the craft moved and before the race rules.** A rocket fired

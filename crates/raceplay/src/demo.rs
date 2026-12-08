@@ -11,6 +11,21 @@ use oag_gameplay::{Controller, MAX_PLAYERS};
 use crate::Race;
 
 impl Race {
+    /// Every slot's controller is the AI, and slot 0 (what [`oag_gameplay::World::primary_slot`]
+    /// falls back to) is flown as `craft` says: on the autopilot, or as a plain opponent
+    /// ([`Controller::Watched`]) that the opponent step drives. Before the first tick: the
+    /// controllers are in the state hash.
+    pub fn fly_camera_craft_as(&mut self, craft: oag_title::demo::CameraCraft) {
+        self.core.sim.world.controllers = [Controller::Ai; MAX_PLAYERS];
+        match craft {
+            oag_title::demo::CameraCraft::Autopilot => self.core.sim.set_autopilot(true),
+            oag_title::demo::CameraCraft::Opponent => {
+                self.core.sim.set_autopilot(false);
+                self.core.sim.world.controllers[0] = Controller::Watched;
+            }
+        }
+    }
+
     /// Takes the race from the person who would have flown it: every slot's controller is the AI
     /// and the camera slot is autopiloted. Call it after [`Race::start`] and before the first tick;
     /// the controllers are in the state hash, so a race handed over later than that would not
@@ -27,8 +42,7 @@ impl Race {
     /// Not a recorded controller change ([`Race::set_controller`] writes one): a demo records
     /// nothing.
     pub fn fly_as_demo(&mut self, demo: &oag_title::demo::Demo) {
-        self.core.sim.world.controllers = [Controller::Ai; MAX_PLAYERS];
-        self.core.sim.set_autopilot(true);
+        self.fly_camera_craft_as(demo.rules.camera_craft.value);
         self.core.sim.fire_terms.use_scale = demo.rules.ai_weapon_use.value;
         #[cfg(feature = "view")]
         {
@@ -77,6 +91,38 @@ mod tests {
                 "slot {slot} is flown by a person"
             );
         }
+    }
+
+    #[test]
+    fn a_demo_rule_switches_the_camera_craft_from_the_autopilot_to_an_opponent() {
+        let start = || {
+            Race::start(
+                SimSetup::headless(Mode::SingleRace, 1),
+                crate::ViewSetup::headless(),
+                crate::extensions::Prepared::default(),
+            )
+        };
+        let mut as_opponent = oag_title::demo::Demo::PULSE;
+        as_opponent.rules.camera_craft =
+            oag_title::pre_race::Sourced::chosen(oag_title::demo::CameraCraft::Opponent);
+        let mut race = start();
+        race.fly_as_demo(&as_opponent);
+        let world = &race.core.sim.world;
+        assert_eq!(
+            world.primary_slot(),
+            0,
+            "the camera and HUD still follow slot 0"
+        );
+        assert!(!world.person_flown(0), "the opponent step flies it");
+        assert!(!race.core.sim.flown_for_the_player(0), "no autopilot");
+        let mut plain = start();
+        plain.fly_as_demo(&oag_title::demo::Demo::PULSE);
+        assert!(
+            plain.core.sim.world.person_flown(0),
+            "the default is unchanged"
+        );
+        assert!(plain.core.sim.flown_for_the_player(0));
+        race.tick(&oag_gameplay::PlayerInputs::none());
     }
 
     #[cfg(feature = "view")]
