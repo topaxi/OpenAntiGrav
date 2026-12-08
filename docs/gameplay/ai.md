@@ -3126,6 +3126,51 @@ single craft (`elite`, one opponent) is destroyed outright (`0.0`, lap 3 of
 - it never armed one. No craft anywhere in the full-grid runs rolled itself
 below the 10-shield floor `no_tier_rolls_itself_down_to_nothing` guards.
 
+#### The website race's roll payouts: 13 against 7 was dice (2026-12-08, confidence 80)
+
+Claim from the site-handling lane: on the website's background race (six craft, generated
+figure-eight, no disc, `track_race` with `Controller::Watched` slot 0), paid rolls in slots 1 and 2
+over seeds 1-10 were 13 on the base handling and 7 on the fitted one. Settled by counting, per
+flight, `wants_to_roll` arms (`roll_armed` rising edge in the air) against payouts
+(`roll_payout_timer` rising edge), on engine `fccf61e71` (the website's pin `b47eb9035`), 7200
+ticks a seed. The base handling is the pre-fit `track_race::ship()` (grip_ground 2, steering
+falloff 200 and gain 400, airbrake turn 3, slidegrip 0.005, drag 5, accelcap 40). The sweep is a
+scratch test in the website's `game/tests` (the track generator is not in this repository): per
+seed it ticks `race::start` with the ship swapped and records every flight's take-off speed,
+longest airtime, arms and payouts.
+
+| Seeds 1-10 | Flights | Arms | Paid | Landed unfinished | Slots 1+2: flights / arms / paid | Seeds with no paid roll in slots 1+2 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Base | 185 | 29 | 28 | 1 | 62 / 10 / 9 | 4 |
+| Fitted | 180 | 31 | 31 | 0 | 60 / 6 / 6 | 5 |
+
+| Seeds 1-180 | Flights | Arms | Paid | Unfinished | Arm rate per flight | Slots 1+2 arms |
+| --- | --- | --- | --- | --- | --- | --- |
+| Base | 3264 | 750 | 745 | 5 | 23.0 % | 195 |
+| Fitted | 3269 | 664 | 660 | 4 | 20.3 % | 175 |
+| Control (fitted, `grip_ground` 10.9) | 3297 | 692 | 688 | 4 | 21.0 % | 183 |
+
+- **The 13 to 7 gap is not there on today's main**: 9 to 6 paid in slots 1 and 2 (10 to 6 armed),
+  and over the whole field the fitted handling arms *more* (31 against 29) on these seeds.
+- **Every flight reaches the decision.** Seeds 1-60: all but 6 of 1089 base flights and 1 of 1083
+  fitted flights outlast `roll_airtime` (0.40-0.70 s); the median flight is 1.60 s on both
+  handlings and the longest 1.70 s (fitted) and 2.02 s (base). Flights per seed match (18 against
+  18). So the airtime term is not the cause: both handlings put every flight past the gate.
+- **What differs is the coin.** `wants_to_roll` draws `roll(seed, phase, ROLL_STREAM)` once per
+  flight, `phase` being the driver's tick count, so a handling that moves a take-off by one tick
+  draws a different number. The arm rate is the pilots' mean `roll_chance` (about 0.21). The control
+  nudges grip by 1 % and moves the total by 28 arms (fitted 664, control 692); base against fitted
+  is 86 arms in 3264 flights, 2.6 sigma of a binomial and 1.7 sigma off the control. Read as
+  dice, with a possible small residual (about 2 points of rate) that 180 seeds cannot separate; no
+  term in `wants_to_roll` reads the handling.
+- **Unfinished rolls are rare and invisible to `loop_hold`**: 5 of 750 base arms and 4 of 664
+  fitted, about 0.15 % of flights. Each was a late arm (0.53-1.52 s into the air) on a flight that
+  landed within 0.1-0.7 s of it (a roll needs 0.33 s past `COMPLETION_SPLIT`), at take-off speeds
+  of 2-252 u/s, so not a fast-jump effect. Nothing to tune.
+
+No `oag-ai` term moved. A website test that needs "the field rolls at least once" should pick its
+seed by that count, not by the handling.
+
 ### The `13_Track` Novice pathology, chased
 
 **Stale since at least 2026-10-13.** Re-run on that date, unchanged
