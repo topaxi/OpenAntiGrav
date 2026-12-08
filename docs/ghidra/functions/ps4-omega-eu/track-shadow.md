@@ -448,8 +448,7 @@ resolution, `shadows = original`, `shadow_resolution = original`, vsync `smooth`
 motion blur and reconstruction off, so this repeats it with those on. **Result: the lag is not there (confidence 80,
 headless capture; the window itself not run).**
 
-**Method.** Debug build of the branch (the main checkout's older binary draws the hull lit at tick 340 and is not
-usable). The maintainer's `settings.toml` copied into a scratch config dir; `oag-game data/extracted/ps4 --race
+**Method.** Debug build of the branch (the main checkout's older binary gives the same frame on the same config). The maintainer's `settings.toml` copied into a scratch config dir; `oag-game data/extracted/ps4 --race
 --track 'Data\environments\modesto_heights\track.vex' --team FEISAR --hold cross --no-audio --screenshot F --ticks N
 --draw-alpha A --size 1920x1080 --presented` with the CLI overrides below as the one-at-a-time toggles. `--presented`
 runs the frame through the render scale, the upscaler and the grade. The previous lane's tint patch (hull pixels
@@ -474,11 +473,15 @@ are not bit-identical run to run.
 - **A 100 Hz display** (frame k at tick time 335.4 + 0.6 k, drawn with `--draw-alpha`; the window sets the same
   alpha through `Race::set_draw_alpha`): shaded share 0.56, 0.58, 0.62, 0.74, 0.90, 1.00 from 335.4 to 338.4 and 1.00,
   0.99, 0.94, 0.83, 0.52 from 349.2 to 351.6; luma falls 0.196 to 0.090 and rises 0.088 to 0.246 over the same
-  frames. Monotonic, no frame late.
+  frames. Monotonic, no frame late. The 100 Hz frames that land on a whole tick (336, 339, 342, 348, 351)
+  reproduce the 60 Hz values (0.188, 0.090, 0.091, 0.092, 0.136), a second render of the same ticks.
 - **`shadow_resolution ultra`** gives the same shaded shares and luma at ticks 336 to 338 and 350 to 352 to three
-  digits. (The earlier lane's profile was `original` too, so "the previous lane's value" is the baseline.)
-- **One thing is not the shade.** Inside the full shade (tick 340 to 349) the hull's luma steps from 0.091 to 0.123 to
-  0.134 on single ticks (343, 346, 349) with the shade share at 1.00. The frames show the engine's blue glow ring
+  digits. The setting scales the scene's shadow map (`Resolution::scaled`, `raceplay/src/scene.rs`) and not the hull's
+  map, which is a fixed 512 texels (`self_shadow::SIZE`), so it cannot be the cause (confidence 80, read of the code
+  plus the series). The earlier lane's profile was `original` too, so its value is the baseline.
+- **One thing is not the shade.** Inside the full shade the hull's luma steps from 0.091 to 0.123 to 0.134 for one or
+  two frames with the shade share at 1.00: at ticks 344 and 349 on the 60 Hz series, and at 343.2 to 343.8, 346.2 to
+  346.8 and 348.6 on the 100 Hz schedule. The frames show the engine's blue glow ring
   switching on and off; it is the exhaust light and not the receiver term. If the player's "off" was a bright
   flicker inside the shadow, that is the place to read next (not measured whether the original's glow follows the
   shade).
