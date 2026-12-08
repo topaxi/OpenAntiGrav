@@ -105,7 +105,7 @@ pub struct Profile<'a> {
     /// `--unlock-all`: every gate open, every class offered.
     pub unlock_all: bool,
     /// The classes a fresh profile offers (`Campaign::classes_at_start`).
-    pub classes_at_start: Option<&'a [&'a str]>,
+    pub classes_at_start: Option<oag_title::ClassGate>,
 }
 
 /// The chain, between `Single Player` and `Team Selection`.
@@ -172,29 +172,23 @@ impl Chain {
 
     /// The classes the profile may choose: every class under `--unlock-all` or a
     /// title that gates none; else those a fresh profile offers, and each later
-    /// class once the one before it holds a medal in any tournament.
-    ///
-    /// **The opening rule for the later three is chosen, not measured.** The
-    /// original hides them in code (`Unlock Flash Class`, `Unlock Rapier
-    /// Class`, `Unlock Phantom Class` are its reward names, `0x08a7c820`..);
-    /// the trigger was not found. It follows the shape of the disc's own
-    /// `Tournament="Alpha" class="asSelected" medal="Any"` rows.
+    /// class once the one before it holds a medal (any tier) in the gate's
+    /// tournament (`ClassSelection_Build`, `docs/formats/pure-campaign.md`,
+    /// "The class gate").
     #[must_use]
     pub fn classes_offered(&self, profile: &Profile<'_>) -> Vec<PureClass> {
-        let Some(open) = profile.classes_at_start.filter(|_| !profile.unlock_all) else {
+        let Some(gate) = profile.classes_at_start.filter(|_| !profile.unlock_all) else {
             return PureClass::ALL.to_vec();
         };
         let mut offered: Vec<PureClass> = Vec::new();
         for class in PureClass::ALL {
-            let starts = open.contains(&class.title());
+            let starts = gate.at_start.contains(&class.title());
             let earned = offered.last().is_some_and(|before| {
-                self.campaign.definition.tournaments.iter().any(|t| {
-                    (profile.medal_of)(&pure_campaign::tournament_event_name(
-                        &t.name,
-                        before.title(),
-                    ))
-                    .is_some()
-                })
+                (profile.medal_of)(&pure_campaign::tournament_event_name(
+                    gate.opened_by,
+                    before.title(),
+                ))
+                .is_some()
             });
             if starts || earned {
                 offered.push(class);

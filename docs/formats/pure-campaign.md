@@ -181,10 +181,15 @@ the Championship record added Flash, and so on up to Phantom
 gate Beta on an Alpha medal and the Championship on a Beta medal at the class being played, a class
 opens after Alpha, Beta and the Championship at the class before it.
 
-This build still offers Vector and Venom from `oag_title::Campaign::classes_at_start` and opens a later
-class on any tournament medal in the class before (`Chain::classes_offered`, **chosen, not measured**),
-which the live check above refutes; the wire replaces it with the Championship rule. `--unlock-all`
-offers all five. The EU pressing's `Class Selection` build carries the same test (static).
+This build wires the rule: `oag_title::Campaign::classes_at_start` is a `ClassGate` (Vector and Venom at
+the start, `opened_by: "Championship"`), and `Chain::classes_offered` opens each later class on any medal
+at the class before in that tournament (**measured**). `--unlock-all` offers all five. The EU pressing's
+`Class Selection` build carries the same test (static).
+
+**An existing profile.** Medals are stored per event and class, so nothing is migrated. A profile that
+opened Flash, Rapier or Phantom through an Alpha or Beta medal sees them hidden again until its
+Championship record holds a medal at the class before; the stored medals stay and still show in their
+lists. A profile that cleared the Championship at each class sees no change.
 
 ### What the original reveals after a race
 
@@ -210,8 +215,9 @@ The `MedalCount` rows (the Classic circuits, league and tournament, the `Medievi
 the number of **golds** the profile holds over every tournament and circuit record, one per `(event,
 class)` (`Profile_CountGolds`, `0x088b25e0`, confidence 92). Silver and bronze do not count, and
 a replay cannot raise it. Confirmed live 2026-12-08: twelve silvers and then nine golds left Classic
-hidden; the tenth gold, written mid-race, revealed the Classic league and Karbonis. This build counts every event's best medal of any colour (`Unlock::met`), which
-opens those gates early.
+hidden; the tenth gold, written mid-race, revealed the Classic league and Karbonis. This build counts golds only, one per event and class
+(`PureCampaign::medal_count`, measured): a profile whose Classic or Medievil opened on silvers or
+bronzes sees them hidden again until its tenth (or the row's) gold; stored medals are untouched.
 
 ## The cursor
 

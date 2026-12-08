@@ -28,7 +28,7 @@
 //!
 //! | Row | Passes when |
 //! | --- | --- |
-//! | `MedalCount="n"` | the profile holds at least `n` medals ([`Progress::medal_count`]) |
+//! | `MedalCount="n"` | the profile holds at least `n` golds ([`Progress::medal_count`]) |
 //! | `Track="Zone 1" medal="bronze"` | the Zone event on that circuit holds a medal at least that good |
 //! | `Tournament="Alpha" class="asSelected" medal="Any"` | the tournament, at the class being played, holds any medal |
 //!
@@ -137,7 +137,7 @@ pub struct Unlock {
 pub struct Progress<'a> {
     /// The class being played, for `class="asSelected"`.
     pub class: &'a str,
-    /// The profile's total medal count.
+    /// The profile's gold count.
     pub medal_count: u32,
     /// The best medal a named event holds ([`Event::name`]).
     pub medal_of: &'a dyn Fn(&str) -> Option<Medal>,
