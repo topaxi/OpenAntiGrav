@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, hd]
 updated: 2026-12-08
-summary: "Draw set and order wired (the original's wohdtrack list, Moa Therma and Ubermall draw for draw): the lead decides the Built flip"
+summary: "Draw set and order wired, 2048 defaults to original (Built); open: the per-craft box fit (Moa Therma lit share 43 % against 56 %)"
 size: M (55)
 difficulty: medium (55)
 ---
@@ -21,7 +21,7 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
   Ubermall's grid frames draw the original's captured index lists exactly, and layer 0's centre reads 254.5 and 255.0
   (original 254.7 and 255.0). Hull window over the 15 pairs, `off` / `original` before / after: per-pixel mean absolute
   grey 24.8 / 23.9 / 21.9, difference of window means 8.2 / 9.2 / 6.5. **`original_shadows: Built` for 2048 can go ahead
-  on these numbers**: both metrics put the fixed `original` closer than `off` on average; on the window means it is
+  on these numbers** (done 2026-12-08, `2048-occl-box-fit`: `Built`, so a fresh profile starts on `original`): both metrics put the fixed `original` closer than `off` on average; on the window means it is
   further on four pairs (moa-therma by 8 grey, chenghou-project 6, dlc-vineta-k 3, modesto-heights 1), on the per-pixel
   metric moa-therma and ubermall are closer than `off`. The lead decides the flip (step 2 below). Open: the whole-tile
   lit share (Moa Therma 43 % against 56 %, Ubermall 60 % against 87 %), which needs the box fit read.
@@ -41,7 +41,7 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
   (linear store, lightmapped casters only), tests `only_2048_takes_the_road_mask_alone_and_linear` and
   `a_linear_map_stores_the_lightmap_alpha_as_is_and_draws_only_lightmapped_roads`. Pairs run `--shadows original`
   already, so no tier change was needed to see it. Step 4 not modelled (every craft read had a probe; ours has none for
-  2048). **The clear table landed (`occl-clear-wire`, `Title::occlusion_clear`; map-edge only, frames identical). Open: the default tier (2048 is `Unbuilt`, so a player's default is `off`), the
+  2048). **The clear table landed (`occl-clear-wire`, `Title::occlusion_clear`; map-edge only, frames identical). Open: ~~the default tier~~ (`Built` since 2026-12-08), the
   slot-sort and tile layout.**
 - **Wire, in order (struck where done):**
   1. Add a `HullShade` variant whose hull reads the road mask alone (for example `RoadMask`) and set it on 2048. Check
@@ -69,13 +69,13 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
      decode fix, then the road's own light on those circuits may move too.). Gate: ours' layer-0 centre 9 x 9 mean at or above 250 on both
      pairs (the original reads 254.7 and 255.0) and the hull window within about 10 grey of the original (92.6, 123.9).
      Talons Junction (original near black, ours barely moves, the opposite sign) was not captured: capture it next.
-  2. **Then `original_shadows: Built` in `crates/2048/src/lib.rs`** (~~not yet: with the DLC masks black it makes moa-therma and
+  2. ~~**Then `original_shadows: Built` in `crates/2048/src/lib.rs`** (~~not yet: with the DLC masks black it makes moa-therma and
      ubermall hulls worse by 2-9 grey by default~~; the masks are fixed, see the top of Open: ready for the lead's call) (a one-line title-data change, ADR-0058). What it does:
      a new profile and a profile with no `shadows` key start on `original`; a saved `off` survives; the governor's
      authored tier becomes `original`. Update the `Shadows::Original` and `OriginalShadows::Unbuilt` doc comments (2048
      leaves the Unbuilt list) and `docs/rendering/shadows.md`'s built-on list; `settings::tests` already derives the
      expected default from the title. Passes and their order: unchanged (`render_shadow_map` coverage map, then
-     `render_sun_occlusion`).
+     `render_sun_occlusion`).~~ Done 2026-12-08 (`2048-occl-box-fit`); `a_fresh_install_defaults_shadows_per_title` pins 2048 by name.
   3. **Keep `mapped` as it is for 2048:** road mask alone on the hull (already the case) plus the project's own depth-map
      self shadow, which the original lacks. It is the beyond-original tier, offered on every title.
   4. ~~Flip even before step 1 only if a maintainer accepts moa-therma and ubermall hulls reading too dark by default
@@ -100,8 +100,8 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
 
 ## Next Steps
 
-0. ~~Step 1 above: the original's draw selection and order into slot 0~~ done (`2048-occl-draw-set`). Next: the lead's call on
-   the `Built` flip (one line in `crates/2048/src/lib.rs`, plus the doc comments step 2 names). Then Moa Therma's residual
+0. ~~Step 1 above: the original's draw selection and order into slot 0~~ done (`2048-occl-draw-set`). ~~Next: the lead's call on
+   the `Built` flip~~ done (`2048-occl-box-fit`). Next: Moa Therma's residual
    (hull 11 grey dark with the mask matching): the box fit (`ShipSunOcclusion_BuildMatrices_q`, `craft + 0x48` live) is the
    next read, about 2 hours with a Vita3K boot.
 1. Read `crates/raceplay/src/scene/frame/shadow.rs` around `render_sun_occlusion` and the hull's occlusion-layer word,
