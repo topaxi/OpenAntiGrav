@@ -309,6 +309,33 @@ second Altima pose (`-250,25,1385` yaw -15) held and matched on its first clean 
 pose in the three scans are the evidence, not the chain), so nothing here is a rename (next: trace the camera rig from `0x811bd89a` to the body, then name the craft array `0x818a6bf8` as data); `camera.md` already has `bodyPos = *(*(ship+0x5f84)+0x38)`.
 A steering-only discriminator was not needed.
 
+**2026-12-08 (`vita-place-fix`): the role word is not the player's mark on the campaign events; `ship+0x5578` is.** `--place` on Empire Climb
+(Event 1, `--node 190 25`, pose `330,28,1640,0`) died at `find_player_body` with "8 craft with role word 0 and a unit basis" on every boot
+(the ec-glass lane's three and this lane's two census boots), and so did Queens Mall (Event 2, the default node; one boot). A census of the craft array every
+0.5 s from the HUD's first frame for 14 s (`--census-seconds`, `craft_census`) shows **`ship+0x7060` is 0 on all eight craft for the whole window** (not
+read too early: no change at 0 to 14 s), every body a unit basis, no craft is off the array. A diff of the eight ships' first 0x8000 bytes (the same
+method as the table above, three times of one boot) finds the player as the one ship that differs from the other seven in 140 words:
+slot 7, the grid's last place (8/8 on the HUD; at `(295.9, 8.3, 1223.1)` against the field's `z` 1243 to 1364), with **`ship+0x5578` 0 against 1 on the
+seven others at 0 s, 3 s and 8 s**, and the AI-state words from `+0x1ac` (pointers `0x873b99b8...` on the AI craft, 0 on the player) empty. Queens Mall reads
+the same split (slot 7, `ai_flag` 0 against 1, position `(661.5, 262.2, 1400.3)` the back of the grid; role words all 0). The earlier "index 7 on this
+boot, 0xffffffff on the other seven" read (Vineta K, then Altima) did not carry to these two events: the role word reads as a fixed 0/0xffffffff split
+only on the boots that table was made from, so it is **a cross-check, not the discriminator** (confidence 40 that it is a local-slot word at all; what
+sets the others to 0xffffffff on those boots is unread, a Retry in the walk being one candidate, not tested). `find_player_body` now selects the
+craft with `ship+0x5578 == 0` and a unit basis (exactly one required), and refuses when the role word does single out one craft and it is another.
+Confidence 80 that `+0x5578` is the player's mark on campaign races: two events, three Empire Climb boots and one Queens Mall boot read after the fix's field was known (ship diffs of one boot), and it is the craft the camera and hull follow (below);
+the field's meaning ("is AI driven") is unnamed, unread in Ghidra, so nothing is renamed.
+
+**The place then ran end to end, twice** (Empire Climb, pose `330,28,1640,0`, `--place-settle 4`; boots at 74 s each, `pair.json` `original.placed`): body written
+and read back at the pose, `window_drift` 0.057 and 0.020 (limit 2.0) over the three grabs, 27 and 13 drawn-hull matrices at the pose, the picture
+the pose's own (the glass ramp, the statue and the red marker, in the chase camera's spring offset; player 7/8 and the clock at 0:04.4 in the original's HUD,
+ours' HUD shows none). The grid hold pulled the body back to the grid slot `(295.9, 8.3, 1223.1)` until 1.38 s and 1.40 s after the hold's start (the 3.8 s
+of Altima is counted from the HUD's first frame; the census had spent about 2 s of it here). **One boot at `--place-settle 15` was refused**
+(419.79 units, pulls at 8.04 s and 16.06 s of the hold, the second inside the grabs): something pulls this pose's body back every 8 s on this circuit; where
+to was not recorded on that boot (`pulled_off_pose_to` is kept from now on), the pose is unchecked against the track's corridor (the Altima "no transform" check is
+Altima only), so the cause is open. A settle that ends before 8 s (4 s here) avoids it. Seen once.
+A second latent fault surfaced on this route and is fixed: `pick_advancing_clock` indexed an empty node group (`IndexError`, a group whose addresses
+were not kept); an empty group now reports no step.
+
 **Omega** (CLAUDE.md, 2048 and Omega): shadPS4 is **not checkable** (no guest memory readout, `compare-page.md`, clock census). The native
 `wipeout_pc` port's memory is readable through `/proc/<pid>/mem` of the launching process, so the same write is **open**, not tried:
 Omega's body layout (8-byte pointers) is unread.

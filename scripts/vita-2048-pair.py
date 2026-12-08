@@ -656,6 +656,12 @@ def scan_scenery_clock(pid, exclude=()):
             "group_addresses": {v: where.get(v, []) for v, c in counts.items() if c >= CLOCK_MIN_NODES}}
 
 
+def median_step(second, first):
+    """The median of the per-node moves between two reads, None when a group has no node to read (a group whose addresses were not kept)."""
+    steps = sorted(b - c for b, c in zip(second, first))
+    return steps[len(steps) // 2] if steps else None
+
+
 def pick_advancing_clock(pid, found, wait=0.6):
     """The group of `found["group_addresses"]` whose value advances with the wall clock, as `found` shape (`time_s`, `addresses`, `nodes`), or None.
     The most common value is not always the clock: a group the race load leaves behind (a freed scene's nodes, a constant 2.0039 s on every
@@ -682,8 +688,8 @@ def pick_advancing_clock(pid, found, wait=0.6):
         move = steps[len(steps) // 2] if steps else 0.0
         if 0.5 * dt <= move <= 1.5 * dt and (best is None or len(a) > len(best[1])):
             best = (v, a, move, second[v][len(second[v]) // 2])
-    found["advancing"] = [{"bits": v, "median_step_s": sorted(b - c for b, c in zip(second[v], first[v]))[len(first[v]) // 2],
-                           "value_s": second[v][len(second[v]) // 2]} for v in groups]
+    found["advancing"] = [{"bits": v, "median_step_s": median_step(second[v], first[v]), "value_s": second[v][len(second[v]) // 2] if second[v] else None}
+                          for v in groups]
     found["advancing_wall_s"] = dt
     if best is None:
         return None
@@ -903,6 +909,7 @@ def run(cmd, **kw):
 CRAFT_ARRAY = 0x818A6BF8
 SHIP_BODY = 0x5F84
 SHIP_ROLE = 0x7060
+SHIP_AI_FLAG = 0x5578
 BODY_BASIS = 0x08
 BODY_POS = 0x38
 BODY_VEL = 0x90
@@ -913,24 +920,51 @@ def read_guest_at(mem, addr, n):
     return mem.read(n)
 
 
-def find_player_body(pid):
-    """`(ship, body)` of the craft whose role word is 0, read out of the guest (`/proc/<pid>/mem`, Vita3K this process's child); the body's basis
-    must be three unit rows, so a stale array does not pass for the race's. Raises RuntimeError when there is not exactly one."""
+def craft_census(pid):
+    """One row per craft-array slot: the ship pointer, its role word, the body pointer, the body's basis row norms and position."""
     import struct
+    rows = []
     with open("/proc/%d/mem" % pid, "rb", 0) as mem:
-        found = []
+        for slot, ship in enumerate(struct.unpack("<8I", read_guest_at(mem, CRAFT_ARRAY, 32))):
+            row = {"slot": slot, "ship": ship}
+            if ship:
+                row["role"] = struct.unpack("<I", read_guest_at(mem, ship + SHIP_ROLE, 4))[0]
+                row["ai_flag"] = struct.unpack("<I", read_guest_at(mem, ship + SHIP_AI_FLAG, 4))[0]
+                body = struct.unpack("<I", read_guest_at(mem, ship + SHIP_BODY, 4))[0]
+                row["body"] = body
+                if body:
+                    f = struct.unpack("<12f", read_guest_at(mem, body + BODY_BASIS, 48))
+                    row["norms"] = [round(sum(v * v for v in f[i * 4:i * 4 + 3]), 3) for i in range(3)]
+                    row["pos"] = [round(v, 1) for v in struct.unpack("<3f", read_guest_at(mem, body + BODY_POS, 12))]
+            rows.append(row)
+    return rows
+
+
+def dump_ships(pid, path, size=0x8000):
+    """The first `size` bytes of every craft in the array and 0x400 of each body, back to back, to `path` (one record: ship pointer, body pointer, then the bytes)."""
+    import struct
+    with open("/proc/%d/mem" % pid, "rb", 0) as mem, open(path, "wb") as out:
         for ship in struct.unpack("<8I", read_guest_at(mem, CRAFT_ARRAY, 32)):
-            if not ship or struct.unpack("<I", read_guest_at(mem, ship + SHIP_ROLE, 4))[0] != 0:
-                continue
-            body = struct.unpack("<I", read_guest_at(mem, ship + SHIP_BODY, 4))[0]
-            if not body:
-                continue
-            rows = struct.unpack("<12f", read_guest_at(mem, body + BODY_BASIS, 48))
-            if all(abs(sum(v * v for v in rows[i * 4:i * 4 + 3]) - 1.0) < 0.01 for i in range(3)):
-                found.append((ship, body))
+            body = struct.unpack("<I", read_guest_at(mem, ship + SHIP_BODY, 4))[0] if ship else 0
+            out.write(struct.pack("<II", ship, body))
+            out.write(read_guest_at(mem, ship, size) if ship else bytes(size))
+            out.write(read_guest_at(mem, body, 0x400) if body else bytes(0x400))
+
+
+def find_player_body(pid):
+    """`(ship, body, census)` of the player's craft, read out of the guest (`/proc/<pid>/mem`, Vita3K this process's child). The player is the one craft
+    whose `ship+0x5578` word is 0 (1 on the seven AI craft) and whose body's basis is three unit rows (so a stale array does not pass for the race's).
+    The role word `ship+0x7060` is 0 on the player and 0xffffffff on the others on some boots and 0 on all eight on others (Empire Climb and Queens
+    Mall, campaign, no Retry), so it is a cross-check only: when it does single out one craft, that craft must be the same one
+    (`docs/reverse-engineering/vita3k-capture.md`, "The teleport that works"). Raises RuntimeError when there is not exactly one."""
+    census = craft_census(pid)
+    found = [r for r in census if r.get("body") and r.get("ai_flag") == 0 and all(abs(n - 1.0) < 0.01 for n in r.get("norms", ()))]
     if len(found) != 1:
-        raise RuntimeError("%d craft with role word 0 and a unit basis in the array at %#x" % (len(found), CRAFT_ARRAY))
-    return found[0]
+        raise RuntimeError("%d craft with ai flag 0 and a unit basis in the array at %#x: %s" % (len(found), CRAFT_ARRAY, json.dumps(census)))
+    roles = [r for r in census if r.get("role") == 0]
+    if len(roles) == 1 and roles[0]["slot"] != found[0]["slot"]:
+        raise RuntimeError("the role word singles out slot %d, the AI flag slot %d: %s" % (roles[0]["slot"], found[0]["slot"], json.dumps(census)))
+    return found[0]["ship"], found[0]["body"], census
 
 
 def body_pose_blob(pos, rows):
@@ -967,6 +1001,7 @@ class PoseHold:
         self.max_drift = 0.0
         self.window_drift = 0.0
         self.pulled = []
+        self.pulled_to = []
         self.t0 = time.monotonic()
         self.thread = threading.Thread(target=self.run, daemon=True)
 
@@ -987,6 +1022,7 @@ class PoseHold:
                     self.window_drift = max(self.window_drift, d)
                     if d > 2.0:
                         self.pulled.append(round(time.monotonic() - self.t0, 2))
+                        self.pulled_to.append([round(v, 1) for v in now])
                 mem.seek(GUEST_BASE + self.body + BODY_BASIS)
                 mem.write(self.blob)
                 mem.seek(GUEST_BASE + self.body + BODY_VEL)
@@ -1024,7 +1060,18 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
     s = Session(args.display, out / "frames")
     boot_and_walk(s, args)
     pid = args.vita_pid
-    ship, body = find_player_body(pid)
+    if args.census_seconds:
+        t0 = time.monotonic()
+        dumped = set()
+        while time.monotonic() - t0 < args.census_seconds:
+            now = time.monotonic() - t0
+            print("census %.1f s: %s" % (now, json.dumps(craft_census(pid))), file=sys.stderr, flush=True)
+            for mark in (0.0, 3.0, 8.0):
+                if now >= mark and mark not in dumped:
+                    dumped.add(mark)
+                    dump_ships(pid, out / ("ships-%gs.bin" % mark))
+            time.sleep(0.5)
+    ship, body, census = find_player_body(pid)
     before = read_body_pose(pid, body)
     print("player ship %#x body %#x at %s before the write" % (ship, body, ["%.1f" % v for v in before[0]]), file=sys.stderr, flush=True)
     hold = PoseHold(pid, body, pos, rows).start()
@@ -1069,11 +1116,12 @@ def place_main(args, out, pair, plat, profile_dir, which, env):
                                                 "record (Locked byte at -1, NUL padded, `FUN_810bbfce` +0xea) before the first node was tapped"}
     pair.rec["original"]["placed"] = {
         "pose": {"position": list(pos), "yaw_deg": yaw, "rows_right_up_forward": [list(r) for r in rows]},
-        "player": {"ship": ship, "body": body, "before": {"position": list(before[0]), "velocity": list(before[2])},
+        "player": {"ship": ship, "body": body, "slot": next(r["slot"] for r in census if r["ship"] == ship),
+                   "census_at_read": census, "role_words_at_read": [r.get("role") for r in census], "ai_flags_at_read": [r.get("ai_flag") for r in census], "before": {"position": list(before[0]), "velocity": list(before[2])},
                    "held": {"position": list(held[0]), "velocity": list(held[2])}},
-        "method": "the player's body (*(ship+0x5f84), ship with role word +0x7060 == 0) written every %g ms from a thread through /proc/<pid>/mem: basis, position, "
+        "method": "the player's body (*(ship+0x5f84), the ship whose +0x5578 word is 0 while the seven others' is 1) written every %g ms from a thread through /proc/<pid>/mem: basis, position, "
                   "transpose, velocity zeroed; %g s before the first of three grabs 0.3 s apart" % (hold.interval * 1000, args.place_settle),
-        "writes": hold.writes, "max_drift": hold.max_drift, "window_drift": hold.window_drift, "pulled_off_pose_at_s": hold.pulled[-20:], "hull_matrices_at_pose": len(near), "attitude": "ours' --pose rule (spline plus yaw)"}
+        "writes": hold.writes, "max_drift": hold.max_drift, "window_drift": hold.window_drift, "pulled_off_pose_at_s": hold.pulled[-20:], "pulled_off_pose_to": hold.pulled_to[-20:], "hull_matrices_at_pose": len(near), "attitude": "ours' --pose rule (spline plus yaw)"}
     pair.rec["original"]["world_clock_s"] = world_clock
     pair.check("the scenery clock was read at the grab", world_clock is not None, "world clock %s" % world_clock)
     cp.build(pair, args, "scenery", "cold_boot", None,
@@ -1310,6 +1358,7 @@ def main():
     ap.add_argument("--place", metavar="X,Y,Z,YAW", default=None,
                     help="with --walk and --track: write the original's player craft to ours' `--pose` X,Y,Z,YAW, hold it there and photograph both "
                          "(`place_main`; the 2048 craft teleport)")
+    ap.add_argument("--census-seconds", type=float, default=0.0, help="with --place: print the craft array's role words and bodies every 0.5 s for this long before looking for the player")
     ap.add_argument("--place-settle", type=float, default=3.0, help="with --place: seconds the pose is held before the first grab (the chase camera's spring settles)")
     ap.add_argument("--walk", action="store_true", help="boot and walk from the title to the HUD (else Vita3K is on a race already)")
     ap.add_argument("--display", type=int, default=int(os.environ.get("OAG_VITA3K_DISPLAY", 0)) or None)
