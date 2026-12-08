@@ -52,6 +52,13 @@ pub struct Frame {
     pub right: f32,
 }
 
+/// How far past the corridor's edge a craft must be before the rescue for a road
+/// under the line counts it as having left the corridor. The rises measured on
+/// `arena` are all under 1.2 units, craft hugging the lower wall where the
+/// corridor narrows (`docs/gameplay/arena-beneath-census.md`); this is **ours,
+/// chosen**.
+pub const WIDE_MARGIN: f32 = 2.0;
+
 impl Frame {
     /// How much room there is on the side `offset` points to, as a positive
     /// distance. Zero when there is no corridor that way.
@@ -469,11 +476,14 @@ impl Line {
     /// rescue for a road under the line asks before it counts a craft as on
     /// another road (`docs/gameplay/ai.md`, "A road under the line is a
     /// failure").
+    ///
+    /// Further than [`WIDE_MARGIN`] past the edge: a craft hugging a wall where
+    /// the corridor narrows reads as inside it.
     #[must_use]
     pub fn outside_the_corridor(&self, index: usize, position: Vec3) -> bool {
         self.aim(index, 0.0).corridor.is_some_and(|frame| {
             let offset = (position - self.point(index)).dot(frame.lateral);
-            offset < frame.left || offset > frame.right
+            offset < frame.left - WIDE_MARGIN || offset > frame.right + WIDE_MARGIN
         })
     }
 

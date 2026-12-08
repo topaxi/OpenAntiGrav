@@ -68,6 +68,17 @@ mod tests;
 
 pub use brake::Decel;
 
+/// The corridor latch of the rescue for a road under the line, one tick on:
+/// whether a craft has left its corridor. It is read off the road only: a
+/// grounded tick not under the line sets it to `outside` (which already carries
+/// the margin, [`crate::line::WIDE_MARGIN`]); a tick in the air or under the line
+/// (`held`) holds it. The race's rescue (`oag_raceplay`'s `beneath_too_long`) calls this
+/// too, so the two cannot differ.
+#[must_use]
+pub fn latch_wide(wide: bool, outside: bool, held: bool) -> bool {
+    if held { wide } else { outside }
+}
+
 /// Where the plan is driven: the line, what is under it, and how the world
 /// reads to the physics.
 #[allow(missing_debug_implementations)]
@@ -630,13 +641,11 @@ impl<R: Raycaster + ?Sized> Course<'_, R> {
         }
         let contact = evaluated.wall.contacts > evaluated.wall.floor_contacts;
         let under = self.beneath_the_line(&run.state, index);
-        if !under && self.beneath.is_finite() {
-            // On the road the craft is wide or it is not; in the air it stays
-            // wide if it took off wide, wherever the flight carries it.
+        if self.beneath.is_finite() {
             let outside = self
                 .line
                 .outside_the_corridor(index, run.state.body.position);
-            run.wide = outside || (run.wide && run.state.time_airborne > 0.0);
+            run.wide = latch_wide(run.wide, outside, under || run.state.time_airborne > 0.0);
         }
         let beneath = under && run.wide;
         run.beneath = if beneath { run.beneath + 1 } else { 0 };
