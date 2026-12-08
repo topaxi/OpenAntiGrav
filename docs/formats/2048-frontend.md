@@ -1073,6 +1073,35 @@ in Omega's `eboot.bin`, but its front end is HD's `<HorizMenu>`, so no 2048 grid
 the draw law was not re-read on PS4 code. **HD: checked, differs**: HD's menu is its own
 row/strip focus, not these items.
 
+## Menu walk: no tile leads nowhere, Back never traps (2026-12-08, member `2048-menu-nav`)
+
+Every position the pad can mark on every touch screen is confirmed from a fresh entry
+(`crates/game/tests/vita_2048_menu_walk_ground_truth.rs`, `OAG_SWEEP=1` prints the walk), and
+Circle on each screen is read. Three dead ends were found and closed:
+
+- **Tiles whose confirm only logged a note** (`FE_MP_CAMPAIGN`, `FE_CROSSPLAY`; `profile`'s HD
+  arrow and `profile_stats`' back arrow, which redirect to `profile_hdCampaign`; `2048extras`'
+  `ONL_CON_EULA`, `FE_MANUAL_DLC1`, `EXT_TUTORIALS`). They are now drawn `Grey2048`, skipped by
+  the pad's Left/Right/Up/Down, never focused and answer no tap. The original greys exactly
+  `multiplayer` and `crossplay` (measured, above); greying the others is **chosen, not
+  measured**, because the screens they name are not loaded here. `FE_ADHOC` stays the enabled
+  blue the capture shows (measured) and is still refused by note: open.
+- **Back at the menus' root quit the game** (Escape) or did nothing (Circle) when the root
+  was reached through one of this build's own tiles (RACEBOX, REPLAYS, MULTIPLAYER). The root
+  is a page of the 2048 front end, not its top: Back there now returns to the mode grid, on
+  the tile that was opened. Chosen, not measured (the original has none of these pages).
+- Walked and fine: `Home`, `team`, `profile`, `options` and its four panels, `2048extras`,
+  `manual3D`, `extrasCredits`, the map (Circle to the grid, Triangle to `Home`, also with
+  `controls.menu_back=triangle`), the pause menu (resume by Start, Circle and Escape; restart's
+  dialog cancels; options and photo mode return).
+
+**Open:** a pointer-only player has no on-screen route from the map to the mode grid (the home
+square leads to `Home`, whose tick leads back to the map; Escape and the system Back reach the
+grid). The shell's `moderedirect="GameModeChoice"` is unread. A screen entered by Back starts
+on its first tile, not the one left from (unmeasured; the original answers touch only).
+**Omega: checked, differs** (its front end is HD's `<HorizMenu>`; the hosted 2048 map's Back
+already returns to the chooser).
+
 ## `GameModeChoice`'s positions are code, not the file (2026-10-27)
 
 **Confidence 85.** `docs/ghidra/functions/vita-2048-eu-v104/game-mode-choice-layout.md`:
