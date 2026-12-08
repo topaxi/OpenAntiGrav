@@ -356,6 +356,17 @@ fn recordings(profile: &Profile) -> Vec<oag_replay::Replay> {
         .collect()
 }
 
+/// [`recordings`] once `profile` holds `count` files, waiting up to ten seconds for the
+/// recording writer (a stage dropped off the frame thread writes there) to have put the last
+/// one down.
+fn recordings_after_writes(profile: &Profile, count: usize) -> Vec<oag_replay::Replay> {
+    let give_up = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while profile.replays().len() < count && std::time::Instant::now() < give_up {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    recordings(profile)
+}
+
 /// The team of every grid slot of the race `replay`'s header rebuilds, with the packs
 /// [`verify`] mounts.
 fn field_of(image: &Path, replay: &oag_replay::Replay) -> Vec<String> {
@@ -381,7 +392,7 @@ fn a_fresh_seed_keeps_the_field(tag: &str, image: &Path) {
         let tag = format!("{tag}-fresh-{loads}");
         let (profile, _) = run(&tag, image, &script, &["--autopilot"], None, loads);
         assert_eq!(profile.log().contains(REUSED), !loads, "{}", profile.log());
-        let recorded = recordings(&profile);
+        let recorded = recordings_after_writes(&profile, 2);
         assert_eq!(recorded.len(), 2, "{tag}: {:?}", profile.replays());
         let rosters: Vec<u64> = recorded
             .iter()
