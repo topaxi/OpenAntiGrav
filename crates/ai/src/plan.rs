@@ -38,6 +38,7 @@ mod clearance;
 mod driven;
 mod harden;
 mod landing;
+mod launch;
 mod lower;
 
 use driven::{Driven, Reader};
@@ -871,6 +872,7 @@ impl SpeedPlan {
             pace: vec![f32::INFINITY; self.len()],
             tight: vec![false; self.len()],
             respawned_on_flying_lap: false,
+            climb: launch::Climb::default(),
         };
         let limit = (4 * n as u64).max(4_000) as u32 * 2;
         let kept = known.keep_for(
@@ -1005,10 +1007,13 @@ impl SpeedPlan {
             budget.saturating_sub(report.steps),
             Reader::Learn,
         );
+        let mut climb = launch::Climb::default();
         let mut run = if let Some(run) = kept {
             for (k, lived) in known.ticks.iter().enumerate() {
                 report.steps += 1;
-                push_trace(&mut recent, Trace::of(lived, k as u32 + 1));
+                let trace = Trace::of(lived, k as u32 + 1);
+                climb.see(&trace);
+                push_trace(&mut recent, trace);
             }
             run
         } else {
@@ -1029,12 +1034,17 @@ impl SpeedPlan {
                 self.follow(run, course.dt, margin)
             });
             report.steps += 1;
-            push_trace(&mut recent, Trace::of(&lived, run.tick));
+            let trace = Trace::of(&lived, run.tick);
+            climb.see(&trace);
+            push_trace(&mut recent, trace);
             known.push(lived, &run);
             let Some(failure) = tick.failure else {
                 continue;
             };
-            if run.progress <= forgive_until && failure == Failure::Wall {
+            let climbing = climb.on(run.progress < n as i64);
+            if failure == Failure::Wall
+                && (run.progress <= forgive_until || launch::on_the_launch(run.progress, climbing))
+            {
                 continue;
             }
             let site = run.driver.index / SITE;
@@ -1077,6 +1087,7 @@ impl SpeedPlan {
                     wide: false,
                 };
                 recent.clear();
+                climb.rescued();
                 known.respawn(run);
                 continue;
             }
@@ -1103,6 +1114,7 @@ impl SpeedPlan {
             // that led to it, not only the ticks spent already too fast since
             // the checkpoint.
             recent.retain(|trace| trace.tick <= run.tick);
+            climb.rewind(run.tick);
         }
     }
 
@@ -1189,6 +1201,9 @@ struct Verified {
     pace: Vec<f32>,
     tight: Vec<bool>,
     respawned_on_flying_lap: bool,
+    /// The run's climb from the grid, as a learning pass keeps it, so a wall
+    /// on the launch is told apart the same way ([`launch::on_the_launch`]).
+    climb: launch::Climb,
 }
 
 impl Verified {
@@ -1223,13 +1238,17 @@ impl Verified {
         if self.lap_mark.is_none() && lived.progress >= n {
             self.lap_mark = Some(tick);
         }
+        self.climb.see(&Trace::of(lived, tick));
         let Some(failure) = lived.failure else {
             return false;
         };
         if failure == Failure::Wall {
-            self.failures += 1;
+            if !launch::on_the_launch(lived.progress, self.climb.on(lived.progress < n)) {
+                self.failures += 1;
+            }
             return false;
         }
+        self.climb.rescued();
         report.verify_respawns += 1;
         if lived.progress >= n {
             self.failures += 1;

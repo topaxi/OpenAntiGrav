@@ -6008,6 +6008,93 @@ Still open: the field never takes the line's jump onto the deck at 4520-4560.
 It follows the road's dive instead (a driver or plan matter, not the
 rescue's).
 
+### The climb from the grid (2026-12-08)
+
+Lane `ai-learner`. One rule, in `crates/ai/src/plan/launch.rs`, **chosen, not measured** (the
+plan is this project's own), for `Failure::Wall` only. A second, for a graze, was built,
+measured and not adopted (below).
+
+**What was wrong.** A learning pass answers a wall by lowering the ceilings over the last 45
+grounded ticks to 0.96 of the speed the craft did at each (`SpeedPlan::lower`). On the
+website's disc-less figure-eight the grid stood at a lobe's tip, so the front rows stood aimed
+off the curve and met the outer wall 45 ticks in, at 68.7 u/s (line sample 144). The lookback
+held the climb from rest, and each sample's ceiling came down to 0.96 of its launch speed: to
+the floor (16 u/s) near the grid. Every flying lap braked to 12-24 u/s there. That wall is the
+grid's geometry, which a player meets too, not a corner taken too fast.
+
+**The rule.** A run is **on its climb** while it is on the standing lap, the plan has asked
+for full throttle on every tick since the grid, and no rescue has put it back
+(`launch::Climb`). The learning pass and the verification both keep it tick by tick.
+
+- **What it does.** A wall met on the climb inside one `SITE` (24 samples) of the grid lowers
+  nothing, and a verification does not count it as a failure. The learning pass drives through
+  it, as it does a site it has given up on. The flying lap, arriving at racing speed, decides
+  whether the spot needs a ceiling.
+- **Why `SITE`.** It is the learner's own unit for one place on the line, so the rule adds no
+  number of its own. It is in samples, so it reaches further on a coarse line: about 400 units
+  on the fixture oval, 55 on a Pulse circuit.
+- **Route plans.** Contacts are still counted (`verify_contacts`), so a route plan, which needs
+  none, stays as strict as before.
+- **Rejected first:** "the craft is still at rest inside the 45-tick lookback". It is a time
+  window, so it depends on how fast the hull accelerates. The disc-less ship as now fitted met
+  the oval's wall 67 ticks in, and that predicate missed it.
+
+**Census.** 16,222 learning failures over the 96 Pulse layout-class plans
+(`speed_plan_ground_truth`, all eight slices). 849 come on the climb, the earliest at tick
+150, 154 samples from the grid, at 174 u/s. None comes within 24 samples of a grid, so the rule
+never fires on Pulse. "On the climb" alone would have caught those 849.
+
+**Before and after.**
+
+- **Fixture oval**
+  (`track_race::a_craft_gridded_into_the_wall_learns_no_ceiling_from_its_launch`). Slot 1
+  stands on the line at sample 40, turned 75 degrees towards the outer wall, and meets it a
+  sample on at about 43 u/s.
+  - Before: samples 40-41 got the floor ceiling, and the flying lap took 2,176-2,178 ticks,
+    against 1,804 for the straight grid.
+  - After: no ceiling is learned, the plan verifies and the race follows it, and the lap is
+    1,803-1,804 ticks.
+- **Pulse.** Before and after are byte-identical on the following, with every determinism
+  reference passing:
+  - `race_ground_truth`'s lone-craft gate: all twelve clean, the same lap times;
+  - `speed_plan_ground_truth`, every row, plus 2048's and Omega's `square`;
+  - `ai_clean_lap_gate`'s `06_Track` rows;
+  - `ai_dekonstruct_*`;
+  - `opponent_weapons_ground_truth`;
+  - every TSV of the Ace `ai_speed_plan_sweep` (release, lone, field of 7 and player).
+
+**2048 and Omega.** The plan reads no title data, so the rule runs on every title's plans:
+checked, applies. The `square` pins print identically.
+
+#### One wall steps a sample once per tick: measured, not adopted
+
+The site also showed one touch at 165.6 u/s on the standing lap (sample 101) moving 45
+ceilings to 127-138, and the flying laps dipping to 105-115 mid-corner. `Report::lowerings`
+counts samples moved, so those 45 come from one failure, not 45.
+
+The mechanism is `lower` stepping once per tick of the lookback. A sample the craft spends `k`
+ticks on comes down by 0.96 to the `k`th power in one failure. Pulse's line is about 2.3 units
+between samples, about a tick's travel at racing speed. The site's and the fixture oval's
+(16.8 units) are coarser, so `k` is several there.
+`plan::tests::a_wall_on_the_climb_lowers_each_sample_once` proves it: the test stadium thinned
+to 15 units, with a wall pinch met 28 samples out at 197 u/s, four to five ticks to a sample.
+There, sample 19 came down from 192.1 to 157.2 in one failure, where one step is 184.4. The
+test is `#[ignore]`d; run it with `OAG_REVIEW_FINDINGS=1`.
+
+Stepping each sample once, from the slowest the craft did there (what `slow_held_run_up`
+already does for a held run-up), made Pulse worse in both scopes tried:
+
+- **For every wall** (Ace sweep, release): lone rows clean 76 -> 73 and field rows 132 -> 113.
+  Best laps got 0.1-0.3 s slower in every class but lone PHANTOM, and
+  `race_ground_truth`'s `07_Track` lone lap went 49.0 -> 54.5 s. The per-tick compounding is
+  what brings a slow hairpin down inside `MAX_TRIES`.
+- **On the climb only**:
+  - the sweep moved 53 of 936 rows on four layout-classes, slightly better on balance;
+  - `ai_clean_lap_gate`'s `06_Track` FLASH went from a zero-contact row to a median of 16
+    contact ticks over its five runs (202, 0, 0, 192, 16 against a tolerance of 10).
+
+Not adopted, so the defect is open.
+
 ### What it costs
 
 One `oag_physics::step` for one craft against real collision is 21-25 us in
