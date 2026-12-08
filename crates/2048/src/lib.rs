@@ -184,6 +184,9 @@ pub const TITLE: &Title = &Title {
             // all eight ships' lights (`docs/ghidra/functions/vita-2048-eu-v104/engine-light.md`,
             // "The candidate list read live"); `0x81174cb0` only picks which state is compared.
             player_only: false,
+            // `FUN_810373d4` keeps the first six candidates whose sphere overlaps a draw's bound
+            // (engine-light.md, "The per-draw selection measured in a scratch build", 85).
+            draw_cap: Some(6),
         }),
         // **Off, unmeasured**: HD's single-sided flare shapes (`Authored::front_faces_only`)
         // are checked against this title's file, not assumed - no Vita capture reads it.

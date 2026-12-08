@@ -120,6 +120,10 @@ pub struct Model {
     /// program, which is what makes its vertices carry
     /// [`GpuVertex::quake`]. Empty for every title but Wipeout HD.
     pub material_quake: Vec<bool>,
+    /// Per static submesh of a circuit: the box its vertices fill, which the vertex stage
+    /// selects engine lights by (`mesh_render::light_select`). A vertex names its box through
+    /// [`GpuVertex::quake`]. Empty for every model a loader does not stamp.
+    pub light_bounds: Vec<crate::mesh_render::light_select::LightBound>,
     /// Per material slot: whether its chunks carry the authored `tangent`
     /// ([`GpuVertex::tangent`]), because the material's program reads a normal
     /// map bound third - see `rcs::hull_normal` - and how its vertex program scales
@@ -362,6 +366,7 @@ impl Model {
             material_colour_factor: Vec::new(),
             material_flip_v: Vec::new(),
             material_quake: Vec::new(),
+            light_bounds: Vec::new(),
             material_tangent: Vec::new(),
             material_variants: Vec::new(),
             material_anim: Vec::new(),
@@ -1108,6 +1113,7 @@ fn build_class(
         material_colour_factor: Vec::new(),
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
+        light_bounds: Vec::new(),
         material_tangent: Vec::new(),
         material_variants: Vec::new(),
         material_anim: Vec::new(),

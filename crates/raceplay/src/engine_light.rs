@@ -258,6 +258,14 @@ impl Race {
     /// light buffer there (see this module's "The circuit's switch").
     #[must_use]
     pub fn hd_craft_engine_lights(&self) -> Vec<SpuLight> {
+        self.craft_engine_lights_by_slot()
+            .into_iter()
+            .map(|(_, light)| light)
+            .collect()
+    }
+
+    /// [`Self::hd_craft_engine_lights`] with each light's grid slot, in slot order.
+    pub(crate) fn craft_engine_lights_by_slot(&self) -> Vec<(usize, SpuLight)> {
         if !self.view.hd_trail_active {
             return Vec::new();
         }
@@ -270,7 +278,7 @@ impl Race {
                     return None;
                 }
                 let nozzle = self.view.nozzle_local_of(slot)?;
-                record(
+                let record = record(
                     self.view.ship_model_matrix_of(&self.core, slot),
                     nozzle,
                     light,
@@ -280,8 +288,40 @@ impl Race {
                         boost_blend: self.view.hd_flame[slot].boost_blend(),
                         jitter: self.view.engine_light_jitter[slot],
                     },
-                )
+                )?;
+                Some((slot, record))
             })
+            .collect()
+    }
+
+    /// How many engine lights one circuit draw keeps (`EngineLightLaw::draw_cap`), or `None` where
+    /// the title's draws take every light in range.
+    #[must_use]
+    pub fn engine_light_draw_cap(&self) -> Option<usize> {
+        let light = self.view.engine_lights.iter().flatten().next()?;
+        light.law.draw_cap.map(usize::from)
+    }
+
+    /// The order the original's candidate list holds this frame's engine lights, as indices into
+    /// [`Self::hd_engine_lights`]: the grid's order, the pole first and the player's craft last
+    /// (read live on 2048's Empire Climb grid, `[1..7, 0]`,
+    /// `docs/ghidra/functions/vita-2048-eu-v104/engine-light.md`, "The candidate list read live").
+    /// **Chosen, not measured, once the race is under way**: how the list orders after the start is
+    /// unread, so this keeps the grid's.
+    #[must_use]
+    pub fn engine_light_cap_order(&self) -> Vec<usize> {
+        if !self.view.spu_vertex_lights {
+            return Vec::new();
+        }
+        let player = self.core.player_slot();
+        let slots: Vec<usize> = self
+            .craft_engine_lights_by_slot()
+            .into_iter()
+            .map(|(slot, _)| slot)
+            .collect();
+        let others = (0..slots.len()).filter(|&i| slots[i] != player);
+        others
+            .chain((0..slots.len()).filter(|&i| slots[i] == player))
             .collect()
     }
 }

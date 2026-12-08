@@ -223,4 +223,9 @@ pub struct EngineLightLaw {
     /// Whether only the player's own craft submits an engine light (`0x811c69ca` -> `0x81174cb0`
     /// on 2048).
     pub player_only: bool,
+    /// How many of the frame's engine lights one road draw keeps, the first that overlap its
+    /// bound in the order the producers append them (`FUN_810373d4` on 2048,
+    /// `docs/ghidra/functions/vita-2048-eu-v104/engine-light.md`), or `None` for a title whose
+    /// draws take every light in range.
+    pub draw_cap: Option<u8>,
 }

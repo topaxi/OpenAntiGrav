@@ -318,6 +318,8 @@ mod routes;
 #[cfg(feature = "view")]
 pub mod rumble_library;
 #[cfg(feature = "view")]
+pub mod light_select;
+#[cfg(feature = "view")]
 mod scene;
 #[cfg(feature = "view")]
 pub mod scenery_fx;
