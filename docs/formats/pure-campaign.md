@@ -219,7 +219,7 @@ autosaves, and offers `Next Race` (selected) and `Quit Tournament`. This build d
 
 **The disc ships no `EndRace_Definition.xml` for Pure.** The screens are the `Race End *` chain
 nested under `EndRace BoxArea` in `Data\Plugins\PI001\GUI\InGame_Definition.xml` (read on the EU pressing; the USA
-pressing's copy was not compared: this checkout holds no USA `Data.wad`, only `SYSDIR`), on the PSP's 480x272 grid: `Race End Results` (a lap table, `Line N Root`/
+pressing's copy is byte-identical, 44,212 bytes both, compared with `just wad cat` on 2026-12-08), on the PSP's 480x272 grid: `Race End Results` (a lap table, `Line N Root`/
 `Line N`/`Line N Ext` for five laps and a `Total` row, a trophy panel with its corner brackets, an
 `Enter Tag` entry), `Race End Zone Results`, `Race End All Player Results` (the field's `Total Time`
 and `Fastest Lap`), `Race End Race Standing`, `Race End Tournament Standing`, `Race End End
