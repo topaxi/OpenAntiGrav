@@ -79,8 +79,8 @@ pub mod weapon_ai;
 
 pub use difficulty::Difficulty;
 pub use driver::{
-    AVOIDANCE_LOOKAHEAD, AWARENESS_RANGE, Context, Driver, Lanes, PAD_LOOKAHEAD, Personality,
-    Reflex, Tuning, air_trim, hull_yaw_ceiling,
+    AVOIDANCE_LOOKAHEAD, AWARENESS_RANGE, Context, Driver, Flight, Lanes, PAD_LOOKAHEAD, Patience,
+    Personality, Reflex, Tuning, air_trim, hull_yaw_ceiling,
 };
 pub use field::{Field, Hazard, Pad, Rival};
 pub use line::{Aim, Frame, Gravity, Line, shift as line_shift};

@@ -40,6 +40,30 @@ const WEAPON_MIN_RANGE: f32 = 20.0;
 /// has time to go round it.
 const MINE_RANGE: f32 = 120.0;
 
+/// How a forward weapon reaches its target, which decides which of
+/// [`Driver::wants_to_fire_as`]'s aim gates it needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Flight {
+    /// Leaves the nose in a straight line (a Rocket, a Plasma bolt): range, cone and a
+    /// straight road between.
+    Straight,
+    /// Steers itself onto the target (a homing Missile, a LeachBeam's lock): range and
+    /// cone, round a bend too.
+    Guided,
+    /// Rolls along the road to whoever is on it (the Quake): range alone.
+    Road,
+}
+
+/// What a held weapon waits for before it is used, which sets how long
+/// [`Driver::absorbs_stale`] lets it wait.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Patience {
+    /// A rival in its sights, behind it, or a threat: everything but a boost.
+    Shot,
+    /// A straight it can afford to boost down (the Turbo).
+    Straight,
+}
+
 impl Driver {
     /// Whether this driver would put a forward weapon in the air this tick, and
     /// at whom. The target slot comes back although a Rocket is unguided,
@@ -61,11 +85,18 @@ impl Driver {
     /// craft shoots* would depend on how many pickups had been handed out.
     #[must_use]
     pub fn wants_to_fire(&self, ctx: &Context<'_>) -> Option<u8> {
+        self.wants_to_fire_as(ctx, Flight::Straight)
+    }
+
+    /// [`Self::wants_to_fire`] for a weapon flying as `flight`: a guided shot skips the
+    /// straight-road gate, a road-following one the cone too.
+    #[must_use]
+    pub fn wants_to_fire_as(&self, ctx: &Context<'_>, flight: Flight) -> Option<u8> {
         let personality = self.personality(ctx.pilot);
         if personality.trigger <= 0.0 {
             return None;
         }
-        let target = self.aimable(ctx, WEAPON_MIN_RANGE)?;
+        let target = self.aimable(ctx, WEAPON_MIN_RANGE, flight)?;
         let appetite = personality.trigger * (1.0 + self.provoked());
         if roll(self.seed, self.phase, WEAPON_STREAM) >= appetite * TRIGGER_RATE {
             return None;
@@ -100,21 +131,28 @@ impl Driver {
         if self.personality(ctx.pilot).trigger <= 0.0 {
             return false;
         }
-        self.aimable(ctx, 0.0).is_some()
+        self.aimable(ctx, 0.0, Flight::Straight).is_some()
     }
 
-    /// The rival ahead this driver could aim a forward weapon at: noticed, in
-    /// range, inside the cone, with straight enough road between.
+    /// The rival ahead this driver could aim a forward weapon flying as `flight` at:
+    /// noticed and in range; inside the cone unless it rolls along the road; with
+    /// straight enough road between only if it flies straight.
     ///
     /// **Noticed, not measured**: a driver cannot shoot at a craft it has not
     /// seen yet ([`Reflex`]; the clock advances in [`Self::drive`]).
-    fn aimable(&self, ctx: &Context<'_>, min_range: f32) -> Option<crate::Rival> {
+    fn aimable(&self, ctx: &Context<'_>, min_range: f32, flight: Flight) -> Option<crate::Rival> {
         let target = self.reflex.filter(ctx.field).ahead?;
         if target.range <= min_range || target.range > ctx.tuning.weapon_range {
             return None;
         }
+        if flight == Flight::Road {
+            return Some(target);
+        }
         if target.cos_bearing < ctx.tuning.weapon_cone {
             return None;
+        }
+        if flight == Flight::Guided {
+            return Some(target);
         }
         let look = ctx.tuning.look_min + ctx.tuning.look_speed * target.range;
         let span = super::curvature_span(ctx.tuning, look);
@@ -162,5 +200,45 @@ impl Driver {
             return None;
         }
         Some(rival.slot)
+    }
+
+    /// Whether to absorb a weapon this driver has held `held_ticks` without using it,
+    /// waiting for what `patience` names, with the next armed weapon pad `pad_ahead`
+    /// units ahead along the line (`None` past [`Tuning::stale_absorb_reach`] or with
+    /// none armed).
+    ///
+    /// **Ours**, for [`crate::Tuning`]'s own fire rule: a craft holding a weapon its gates
+    /// keep declining crosses every pad with a full slot and takes nothing. Absorbing just
+    /// before a pad turns the weapon into energy and the pad into the next pickup. Both
+    /// gates: held past [`Tuning::stale_absorb_ticks`] (a boost:
+    /// [`Tuning::stale_absorb_straight_ticks`]), and a pad to take next, so a weapon is
+    /// never thrown away on a stretch with nothing to replace it.
+    #[must_use]
+    pub fn absorbs_stale(
+        &self,
+        ctx: &Context<'_>,
+        held_ticks: u32,
+        patience: Patience,
+        pad_ahead: Option<f32>,
+    ) -> bool {
+        let stale = match patience {
+            Patience::Shot => ctx.tuning.stale_absorb_ticks,
+            Patience::Straight => ctx.tuning.stale_absorb_straight_ticks,
+        };
+        held_ticks >= stale
+            && pad_ahead.is_some_and(|distance| distance < ctx.tuning.stale_absorb_reach)
+    }
+
+    /// Whether to put a held Shield up now, with the nearest threat `threat` units
+    /// away: a shot closing on the craft, a charge it is about to trip, a beam
+    /// fastened to it. The caller measures it; this crate does not know what a weapon
+    /// is.
+    ///
+    /// **Ours.** A Shield raised with nothing coming is wasted; one held until
+    /// something is is what a player does. A Shield held with no threat at all is
+    /// still spent: [`Self::absorbs_stale`] trades it at the next pad.
+    #[must_use]
+    pub fn raises_shield(&self, ctx: &Context<'_>, threat: Option<f32>) -> bool {
+        threat.is_some_and(|distance| distance < ctx.tuning.shield_threat_range)
     }
 }

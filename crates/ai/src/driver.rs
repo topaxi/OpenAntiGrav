@@ -29,6 +29,7 @@ pub use personality::Personality;
 use planned::plan_slack;
 pub use reflex::Reflex;
 pub use tuning::Tuning;
+pub use weapons::{Flight, Patience};
 
 /// Everything a driver reads that is not its own craft.
 ///
