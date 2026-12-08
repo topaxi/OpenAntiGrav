@@ -126,18 +126,28 @@ impl RaceSim {
         if self.world.person_flown(slot) {
             return None;
         }
-        let ship = &self.world.ships[slot];
         let wants = match self.pad_seeking {
             PadSeeking::Off => false,
-            PadSeeking::EmptySlot => ship.pickup.is_empty(),
+            PadSeeking::EmptySlot => self.world.ships[slot].pickup.is_empty(),
             PadSeeking::Every => true,
         };
+        if !wants {
+            return None;
+        }
+        self.armed_pad_ahead(slot, oag_ai::PAD_LOOKAHEAD)
+    }
+
+    /// The next armed weapon pad ahead of `slot` on the line, closer than `reach` units
+    /// along it, whoever flies the craft and whatever it holds: [`Self::pad_for`]'s
+    /// search, and what the stale-weapon absorb asks (`RaceSim::absorbs_stale`).
+    pub(crate) fn armed_pad_ahead(&self, slot: usize, reach: f32) -> Option<oag_ai::Pad> {
+        let ship = &self.world.ships[slot];
         let line = &self.racing_line;
         let len = line.len() as u32;
         // The pads are placed on the ring's indices, so a craft on a route
         // (`crate::routes`) does not seek one until it is back. Ours.
         let on_route = ship.driver.branching.route != 0;
-        if !wants || on_route || len == 0 || self.weapon_pad_line.is_empty() {
+        if on_route || len == 0 || self.weapon_pad_line.is_empty() {
             return None;
         }
         let here = ship.driver.index % len;
@@ -177,7 +187,7 @@ impl RaceSim {
             distance += line
                 .point((here + step) as usize)
                 .distance(line.point((here + step + 1) as usize));
-            if distance >= oag_ai::PAD_LOOKAHEAD {
+            if distance >= reach {
                 return None;
             }
         }
