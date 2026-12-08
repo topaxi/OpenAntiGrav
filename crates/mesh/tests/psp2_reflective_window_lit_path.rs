@@ -107,6 +107,7 @@ fn model(mode: f32, picture: [u8; 4], third: &[[u8; 4]], normal: [f32; 3]) -> Mo
         material_colour_factor: Vec::new(),
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
+        light_bounds: Vec::new(),
         material_tangent: Vec::new(),
         material_variants: Vec::new(),
         material_anim: Vec::new(),
