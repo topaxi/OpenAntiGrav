@@ -166,10 +166,9 @@ pub fn model(
                 .iter()
                 .map(|row| Row {
                     root: team(row.slot),
-                    value: row.finish_tick.map_or_else(
-                        || strings.get_or_id("DNF").to_string(),
-                        time,
-                    ),
+                    value: row
+                        .finish_tick
+                        .map_or_else(|| strings.get_or_id("DNF").to_string(), time),
                     extra: row
                         .best_lap_ticks
                         .map(|ticks| time(u64::from(ticks)))

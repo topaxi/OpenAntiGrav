@@ -272,15 +272,21 @@ fn a_time_trial_flown_to_the_line_is_judged_recorded_and_shown() {
     let kinds: Vec<_> = pages.iter().map(|(page, _)| *page).collect();
     assert_eq!(
         kinds,
-        [
-            Page::Results,
-            Page::Save,
-            Page::Proceed
-        ],
+        [Page::Results, Page::Save, Page::Proceed],
         "a time trial is one table, the save notice and the proceed menu"
     );
-    assert!(pages[0].1.iter().any(|text| text == "LAP 1" || text == "Lap 1"));
-    assert!(pages[0].1.iter().any(|text| text.eq_ignore_ascii_case("Total Time")));
+    assert!(
+        pages[0]
+            .1
+            .iter()
+            .any(|text| text == "LAP 1" || text == "Lap 1")
+    );
+    assert!(
+        pages[0]
+            .1
+            .iter()
+            .any(|text| text.eq_ignore_ascii_case("Total Time"))
+    );
     assert_eq!(
         choices,
         [
@@ -291,7 +297,10 @@ fn a_time_trial_flown_to_the_line_is_judged_recorded_and_shown() {
     );
     for words in ["Return to Main Menu", "Race again", "Next Race"] {
         assert!(
-            pages[2].1.iter().any(|text| text.eq_ignore_ascii_case(words)),
+            pages[2]
+                .1
+                .iter()
+                .any(|text| text.eq_ignore_ascii_case(words)),
             "{words}: {:?}",
             pages[2].1
         );
@@ -374,14 +383,18 @@ fn a_tournament_flown_by_the_autopilot_earns_a_rank_and_opens_the_next() {
             })
         };
         assert!(said(Page::TournamentStanding, "Tournament Standing"));
-        let standing = &page_of(Page::RaceStanding).expect("a leg lists its order").1;
+        let standing = &page_of(Page::RaceStanding)
+            .expect("a leg lists its order")
+            .1;
         assert!(
             standing.iter().filter(|text| text.len() <= 2).count() >= 16,
             "eight places and eight point counts: {standing:?}"
         );
         if on_last {
             assert!(said(Page::EndTournament, "Congratulations"));
-            let end = &page_of(Page::EndTournament).expect("the last leg ends the series").1;
+            let end = &page_of(Page::EndTournament)
+                .expect("the last leg ends the series")
+                .1;
             assert_eq!(
                 end.iter()
                     .filter(|text| text.eq_ignore_ascii_case("End Tournament"))

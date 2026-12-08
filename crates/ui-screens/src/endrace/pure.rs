@@ -379,7 +379,12 @@ pub fn draw_list(
     let mut out = Vec::new();
     let scale = layout.scale;
     let fill = |x: f32, y: f32, width: f32, height: f32, color: u32| Draw::Fill {
-        rect: [x * scale[0], y * scale[1], width * scale[0], height * scale[1]],
+        rect: [
+            x * scale[0],
+            y * scale[1],
+            width * scale[0],
+            height * scale[1],
+        ],
         color: argb_to_rgba(color),
     };
     for (index, panel) in box_area.screen.fills.iter().enumerate() {
