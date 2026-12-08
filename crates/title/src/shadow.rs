@@ -77,8 +77,8 @@ impl OcclusionClear {
     /// definition names no such circuit), in Zone or not.
     #[must_use]
     pub fn value(&self, key: Option<&str>, zone: bool) -> f32 {
-        let white = (zone && self.white_in_zone)
-            || key.is_some_and(|key| self.white_tracks.contains(&key));
+        let white =
+            (zone && self.white_in_zone) || key.is_some_and(|key| self.white_tracks.contains(&key));
         if white { 1.0 } else { 0.0 }
     }
 }

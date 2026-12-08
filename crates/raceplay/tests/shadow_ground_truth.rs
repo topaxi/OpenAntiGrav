@@ -610,7 +610,11 @@ fn the_sun_occlusion_map_clears_white_on_three_circuits_and_in_zone_on_hd_and_20
         return;
     }
     let mut checked = 0;
-    let cases: [(Option<std::path::PathBuf>, &'static oag_title::Title, [&str; 6]); 2] = [
+    let cases: [(
+        Option<std::path::PathBuf>,
+        &'static oag_title::Title,
+        [&str; 6],
+    ); 2] = [
         (
             hd,
             &oag_hd::TITLE,
@@ -644,7 +648,11 @@ fn the_sun_occlusion_map_clears_white_on_three_circuits_and_in_zone_on_hd_and_20
             .iter()
             .filter(|(id, _)| !white.contains(&id.as_str()))
             .collect();
-        assert!(!others.is_empty(), "{}: a circuit that clears black", title.name);
+        assert!(
+            !others.is_empty(),
+            "{}: a circuit that clears black",
+            title.name
+        );
         assert!(
             others.iter().all(|(_, value)| *value == 0.0),
             "{}: every other circuit clears black, got {others:?}",
