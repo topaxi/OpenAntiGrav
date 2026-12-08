@@ -555,7 +555,7 @@ def boot_and_walk(s, args):
             sys.exit("no grid cell record races %r in the guest's memory: nothing renamed" % old)
     time.sleep(3.0)
     hop_to_grid(s, args.hop)
-    if args.game_mode in ("hd", "fury"):
+    if args.game_mode in ("hd", "fury") or args.dismiss_popup:
         time.sleep(3.0)
         dismiss_popup(s)
     s.tap(find_node(s, args))
@@ -815,6 +815,30 @@ def poke_guest(pid, pokes, grab):
                 mem.write(span)
             done["%#x" % addr] = payload
     return done
+
+
+class ZeroHold:
+    """`--ram-hold-zero ADDR:LEN`: a thread that keeps LEN bytes at a guest address zero for as long as it runs, polling as fast as Python
+    reads `/proc/<pid>/mem`. A list the game rebuilds every frame is written back non-zero by its producers each time; `rewrites` counts
+    the polls that found it non-zero (a hold that never saw one proves nothing), `polls` all of them."""
+
+    def __init__(self, pid, addr, length):
+        import threading
+        self.pid, self.addr, self.length = pid, addr, length
+        self.rewrites = self.polls = 0
+        self.stop = threading.Event()
+        self.thread = threading.Thread(target=self.run, daemon=True)
+
+    def run(self):
+        zero = bytes(self.length)
+        with open("/proc/%d/mem" % self.pid, "r+b", 0) as mem:
+            while not self.stop.is_set():
+                mem.seek(HOST_WINDOW[0] + self.addr)
+                if mem.read(self.length) != zero:
+                    mem.seek(HOST_WINDOW[0] + self.addr)
+                    mem.write(zero)
+                    self.rewrites += 1
+                self.polls += 1
 
 
 def restart_and_burst(s, count, tag, sample=None, state=None):
@@ -1385,6 +1409,9 @@ def main():
     ap.add_argument("--ram-fill", action="append", default=[], metavar="ADDR=BYTE:STEP:COUNT[@FROM]",
                     help="with --walk: write BYTE at every STEP-th byte of COUNT, from ADDR (hex, or [PTR]+OFF), before every burst grab from "
                          "grab FROM on; a probe, like --ram-poke")
+    ap.add_argument("--dismiss-popup", action="store_true", help="with --walk on a Single Player save that shows a popup (a new ship) over the map: close it before the node tap")
+    ap.add_argument("--ram-hold-zero", default=None, metavar="ADDR:LEN",
+                    help="with --walk: from the Retry on, a thread keeps LEN bytes at guest ADDR (hex) zero until the burst ends; a probe, like --ram-poke")
     ap.add_argument("--meta", default="", help="JSON object for the manifest: id, title, track, craft, state, note")
     cp.add_arguments(ap)
     args = ap.parse_args()
@@ -1466,7 +1493,19 @@ def main():
             print("scenery clock grab %d: %s (hud %s, scans %s, nodes %s)" % (i, got["_world_clock_s"], burst_state.get("hud_seen"),
                                                                          clock_cache.get("scans"), clock_cache.get("nodes")), file=sys.stderr, flush=True)
         return got
+    hold = None
+    if args.ram_hold_zero:
+        if not (args.walk and args.vita_pid):
+            sys.exit("--ram-hold-zero needs --walk: the memory is only open to a Vita3K this script launched")
+        h_addr, _, h_len = args.ram_hold_zero.partition(":")
+        hold = ZeroHold(args.vita_pid, int(h_addr, 16), int(h_len, 0))
+        hold.thread.start()
     burst = restart_and_burst(s, args.burst, "burst", sample if reads or pokes or (args.walk and args.vita_pid) else None, burst_state)
+    if hold:
+        hold.stop.set()
+        hold.thread.join()
+        pair.rec["original"]["ram_hold_zero"] = {"addr": "%#x" % hold.addr, "len": hold.length, "polls": hold.polls, "rewrites_seen": hold.rewrites}
+        print("MEASURED ram hold: %d polls, %d found non-zero at %#x" % (hold.polls, hold.rewrites, hold.addr), file=sys.stderr)
     picked = pick_grid_frame(burst, args.grid_seconds)
     pair.check("the countdown's HUD came up after Retry", picked is not None,
                "first HUD frame at %s" % (("%.2f s" % picked[2]) if picked else "none of %d frames" % len(burst)))
@@ -1481,8 +1520,8 @@ def main():
             "at_grid_frame": burst[pick_i][2],
             "series": [{"t": round(b[0] - t_hud, 3), "frame": Path(b[1]).name, **b[2]} for b in burst[hud_i:]]}
         print("MEASURED ram at the grid frame: %s" % json.dumps(burst[pick_i][2]), file=sys.stderr)
-    pair.check("the original's memory was only read, never written by --ram-poke or --ram-fill (a probe is not a reference)", not pokes,
-               "%d write(s) per grab" % len(pokes))
+    pair.check("the original's memory was only read, never written by --ram-poke, --ram-fill or --ram-hold-zero (a probe is not a reference)",
+               not pokes and not hold, "%d write(s) per grab" % len(pokes))
     (out / "theirs.png").write_bytes(Path(frame).read_bytes())
     world_clock = burst[pick_i][2].get("_world_clock_s") if len(burst[pick_i]) > 2 else None
     if args.walk and args.vita_pid:
