@@ -91,7 +91,7 @@ pub fn ship() -> oag_physics::Handling {
 }
 
 /// The race's setup on `track`: endless laps, no weapons, `handling` for every craft, the
-/// track's speed pads armed.
+/// track's speed pads armed and its weapon pads too, which stay dropped while `weapons_override` is off.
 #[must_use]
 pub fn setup(track: oag_trackfile::Track, handling: oag_physics::Handling, seed: u64) -> SimSetup {
     let spline = Spline::from_track(&track.ai);
@@ -104,6 +104,7 @@ pub fn setup(track: oag_trackfile::Track, handling: oag_physics::Handling, seed:
         course,
         start_position: Some(track.start),
         speedup_pads: track.speedup_pads,
+        weapon_pads: track.weapon_pads,
         collision,
         handling,
         ai: track.ai,
@@ -115,9 +116,19 @@ pub fn setup(track: oag_trackfile::Track, handling: oag_physics::Handling, seed:
 /// autopilot, as an attract demo has it (`Race::fly_as_demo`).
 #[must_use]
 pub fn start(setup: SimSetup, view: ViewSetup, craft: u8) -> Race {
+    start_with(setup, view, craft, oag_title::demo::CameraCraft::Autopilot)
+}
+
+/// [`start`] with slot 0 flown as `slot0` says: the autopilot, or a plain opponent.
+#[must_use]
+pub fn start_with(
+    setup: SimSetup,
+    view: ViewSetup,
+    craft: u8,
+    slot0: oag_title::demo::CameraCraft,
+) -> Race {
     let mut race = Race::start(setup, view, crate::extensions::Prepared::default());
     race.core.sim.world.ship_count = craft.min(race.core.sim.world.ship_count);
-    race.core.sim.world.controllers = [oag_gameplay::Controller::Ai; oag_gameplay::MAX_PLAYERS];
-    race.core.sim.set_autopilot(true);
+    race.fly_camera_craft_as(slot0);
     race
 }

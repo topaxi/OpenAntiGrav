@@ -669,6 +669,7 @@ fn write_controller(hasher: &mut StateHasher, controller: Controller) {
         Controller::Local => 1,
         Controller::Remote => 2,
         Controller::Away => 3,
+        Controller::Watched => 4,
     });
 }
 

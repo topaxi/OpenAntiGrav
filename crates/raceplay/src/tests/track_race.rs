@@ -261,3 +261,49 @@ fn a_destroyed_craft_respawns_and_laps_on_when_asked() {
     assert_eq!(deaths, 0);
     assert_eq!(wraps, 0);
 }
+
+/// Slot 0 flown as a plain opponent (`track_race::start_with`) laps the oval, takes the weapon pad
+/// and fires what it is handed, as every other craft does; under the autopilot it holds what it took.
+#[test]
+fn slot_zero_as_an_opponent_laps_takes_a_pad_and_fires() {
+    use oag_title::demo::CameraCraft;
+    let run = |slot0: CameraCraft| {
+        let track = oag_trackfile::fixture::oval();
+        let spline = Spline::from_track(&track.ai);
+        let mut setup = track_race::setup(track, track_race::ship(), 7);
+        setup.weapons = Some(super::wall_fixture_weapons_table());
+        setup.weapons_override = Some(true);
+        let mut race = track_race::start_with(setup, ViewSetup::headless(), 3, slot0);
+        assert_eq!(
+            race.core.sim.world.primary_slot(),
+            0,
+            "the camera stays on slot 0"
+        );
+        let (mut wraps, mut walls, mut granted, mut fired) = (0u32, 0u32, false, false);
+        let mut last = None;
+        for _ in 0..5400 {
+            race.tick(&PlayerInputs::none());
+            let ship = &race.core.sim.world.ships[0];
+            granted |= ship.pickup.last.is_some();
+            fired |= granted && ship.pickup.weapon.is_none();
+            walls += u32::from(ship.physics.wall_contact_prev);
+            let index = spline
+                .nearest(ship.physics.body.position)
+                .map(|(i, _, _)| i);
+            if let (Some(before), Some(now)) = (last, index)
+                && now + spline.len() / 2 < before
+            {
+                wraps += 1;
+            }
+            last = index;
+        }
+        (wraps, walls, granted, fired)
+    };
+    let (wraps, walls, granted, fired) = run(CameraCraft::Opponent);
+    assert!(wraps >= 2, "{wraps} laps");
+    assert!(walls < 30, "{walls} wall ticks");
+    assert!(granted, "slot 0 took a weapon pad");
+    assert!(fired, "slot 0 fired what it took");
+    let (_, _, _, fired) = run(CameraCraft::Autopilot);
+    assert!(!fired, "the autopilot fires nothing");
+}
