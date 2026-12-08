@@ -101,6 +101,12 @@ fn start(image: &str, track: &str) -> Option<race::Race> {
 /// judging each tick it is in the air.
 fn ride(title: (&str, &str), weapon: Weapon, ticks: u32) -> Option<Ride> {
     let mut race = start(title.0, title.1)?;
+    // The field these rides were measured beside: this project's driver firing on
+    // the original's law. The law now follows the driver
+    // (`docs/architecture/adr/0110-the-fire-law-follows-the-driver.md`), and another
+    // field's shots move the target a Missile homes on; pinned, as the claim is the
+    // ride, not the field.
+    race.core.sim.set_fire_law(race::FireLaw::Original);
     let craft_box =
         race.core.sim.own_craft_probe() == oag_weapons::projectile::OwnCraftProbe::CraftBox;
     let mut input: Option<Input> = None;
