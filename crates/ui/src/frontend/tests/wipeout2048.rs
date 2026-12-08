@@ -214,20 +214,16 @@ fn the_pad_chooses_and_confirms_a_mode_with_one_press() {
 }
 
 #[test]
-fn the_pad_walks_right_to_a_network_mode_which_is_refused_by_note() {
+fn the_pad_steps_over_a_greyed_network_mode() {
     let mut frontend = boot(0);
     let mut input = Input::new();
     reach_the_grid(&mut frontend, &mut input);
     press(&mut frontend, &mut input, Button::Right);
     press(&mut frontend, &mut input, Button::Cross);
-    assert_eq!(frontend.chosen_mode(), Some("FE_MP_CAMPAIGN"));
-    assert!(frontend.machine().is(w2048::GAME_MODE_CHOICE));
-    let notes = frontend.take_notes();
-    assert!(
-        notes
-            .iter()
-            .any(|note| note.contains("network session this build does not have")),
-        "{notes:#?}"
+    assert_eq!(
+        frontend.chosen_mode(),
+        Some("FE_SP_CAMPAIGN"),
+        "the multiplayer tile is greyed: Right lands back on the only live tile"
     );
 }
 
@@ -437,14 +433,14 @@ fn a_click_on_a_tile_is_the_tap_and_a_click_elsewhere_is_nothing() {
         clicked: true,
         ..Pointer::default()
     };
-    // Inside the second tile.
+    // Inside the second tile, which is greyed: a tap there chooses nothing.
     assert!(frontend.pointer(&click((400.0, 250.0))));
     tick(&mut frontend, &mut input, 0);
-    assert_eq!(frontend.chosen_mode(), Some("FE_MP_CAMPAIGN"));
+    assert_eq!(frontend.chosen_mode(), None);
     // Between tiles: taken by the grid, choosing nothing.
     assert!(frontend.pointer(&click((320.0, 250.0))));
     tick(&mut frontend, &mut input, 0);
-    assert_eq!(frontend.chosen_mode(), Some("FE_MP_CAMPAIGN"));
+    assert_eq!(frontend.chosen_mode(), None);
     // The first tile, once: chosen and confirmed at the same tap (measured
     // on Vita3K, see `touch.rs`).
     assert!(frontend.pointer(&click((200.0, 250.0))));
@@ -644,8 +640,8 @@ fn the_extra_tiles_come_after_the_authored_ones_and_launch_this_builds_pages() {
     let mut input = Input::new();
     reach_the_grid(&mut frontend, &mut input);
     // The two authored buttons (the tick is hidden), then the two extras:
-    // right three times lands on REMIX.
-    for _ in 0..3 {
+    // the second greyed and stepped over: right twice lands on REMIX.
+    for _ in 0..2 {
         press(&mut frontend, &mut input, Button::Right);
     }
     let list = frontend.draw_list();
@@ -680,7 +676,7 @@ fn the_multiplayer_tile_is_the_third_extra_and_launches_its_page() {
     );
     let mut input = Input::new();
     reach_the_grid(&mut frontend, &mut input);
-    for _ in 0..4 {
+    for _ in 0..3 {
         press(&mut frontend, &mut input, Button::Right);
     }
     let list = frontend.draw_list();
