@@ -416,8 +416,14 @@ writes slot `0..7` to the nearest eight and `-1` to the rest. The point is presu
 `FUN_8102d6d2` is unread. `ShipSunOcclusion_BuildMatrices_q` (`0x81040136`) also reads the table (`0x81040744`). It
 writes two matrices from the sun vector `ShipSunOcclusion_DrawAll` normalises: the light `viewProj` at `craft + 0x88`
 (uploaded to scene slot 4, `viewProj`, by `FUN_812ee0c0(ctx, 4, ship + 0x88)`) and the `occlusionMatrix` at
-`craft + 0x48`. The box it fits is **unread**: two guarded statics, `0x816c420c` and `0x816c4210`, likely hold its
-extents.
+`craft + 0x48`. **The box is HD's (confidence 60, decompile only).** Two guarded statics hold a cube of half-extent 6
+around the craft: `0x816c4214..0x816c421c` = `-6.0` (`0xc0c00000`) behind guard `0x816c420c`, and
+`0x816c4220..0x816c4228` = `6.0` (`0x40c00000`) behind guard `0x816c4210`. Its eight corners are projected (a loop of 8)
+to fit the light-space x and y. The eye is built with `70.0` (`0x428c0000`) times the sun vector added to the craft's
+translation (`param_3[3]`), and the depth span defaults to `140.0` (`0x430c0000`). So the box is 12 units wide and 70
+deep either side of the craft, which is exactly HD's box (`ship-sun-occlusion.md`, "What this project does with it").
+The tile's scale and bias come from the viewport table times `1/128` (`0.0078125`), with a `-0.5` (`0xbf000000`) for
+the NDC-to-texel half. Which of the two fitted extents wins when the corners and the static cube disagree is not read.
 
 **What is drawn into it: `lightmap.a` of lightmapped track sub-meshes (confidence 80, two sites).** The loop keeps a
 track chunk when `|(centre - craft) x dir|^2 <= r^2 + 100` and draws its sub-meshes whose word `+0x14` has bit `0x2`.
@@ -539,8 +545,8 @@ last two as unwired divergences for HD.
 
 ### The open values
 
-- The box `ShipSunOcclusion_BuildMatrices_q` fits: its extents and depth range (`0x81040136`, statics `0x816c420c` and
-  `0x816c4210`). Read it to size ours; until then HD's 12-unit box stands in.
+- The box `ShipSunOcclusion_BuildMatrices_q` fits reads as HD's 12 x 140 (confidence 60, above). A live read of
+  `craft + 0x48` against the craft's position would settle it.
 - The atlas texture's filter (`0x8103fe72`, the four `SceGxm` calls above): resolve the NIDs.
 - What point `ShipSunOcclusion_AssignSlots` sorts by (its caller `FUN_8102d6d2`).
 - A live check would lift the claim past 84: on Vita3K, read `craft + 0xec`, `+0xf0` and `+0x224` for the player in a
@@ -557,7 +563,7 @@ last two as unwired divergences for HD.
   a real Vita (none available). Until then no still can confirm the mechanism.
 - `FUN_8101bc7a` (the per-frame scene setup) holds the dispatch for both passes
   and is unnamed.
-- The hull's sun-occlusion atlas: its box, its filter, the slot sort's point, and a craft past the nearest eight
+- The hull's sun-occlusion atlas: its filter, the slot sort's point, a craft past the nearest eight, and a live check of the box
   ("Does 2048 shade its hull from a per-craft map?", "The open values").
 - Omega's cast axis, from `FUN_015c63a0` or the `CastShipShadows` use at
   `0x016025e1` (settled since: the sun, `track-shadow.md`).

@@ -39,8 +39,8 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
   under `original` (which means building 2048's `original` tier, including the road craft shadow that
   `ship-shadows.md` "What the caster pass writes" says ours already draws) or under `mapped` for 2048 only. Ask the
   lead.
-- **Chosen until read** (the page's "The open values"): the box `ShipSunOcclusion_BuildMatrices_q` fits (`0x81040136`;
-  HD's 12-unit box stands in), the atlas filter (four unresolved `SceGxm` NIDs in `0x8103fe72`), and the point the
+- **The box is HD's** (confidence 60): a 12-unit cube around the craft, 70 deep either side along the sun, which is
+  what `oag_render::shadow::occlusion` already uses. **Chosen until read** (the page's "The open values"): the atlas filter (four unresolved `SceGxm` NIDs in `0x8103fe72`), and the point the
   slot sort uses (`FUN_8102d6d2`). A craft past the nearest eight samples the road's craft-shadow map instead (open
   edge; ours can draw full sun there).
 - **Omega is not affected.** Its hull samples `shadowMap`, the depth map `CircuitAndSelf` draws
