@@ -174,8 +174,8 @@
 0x810133da	function	Profile_GetXPRank	84	xp-award.md
 0x8101b70c	function	ShipShadow_BuildLightMap	75	ship-shadows.md
 0x8102d9e8	function	ShipShadow_DrawCasters	75	ship-shadows.md
-0x8102d92a	function	ShipEnvShadow_DrawAll	62	ship-shadows.md
-0x8102d748	function	ShipEnvShadow_RenderForShip	62	ship-shadows.md
+0x8102d92a	function	ShipSunOcclusion_DrawAll	75	ship-shadows.md
+0x8102d748	function	ShipSunOcclusion_RenderForShip	75	ship-shadows.md
 # 2026-12-07 ec-shadow-depth: the ship-shadow caster pass
 0x813bfe54	function	Craft_DrawWithTechnique	65	ship-shadows.md
 0x8103ee1c	function	RenderPass_Begin	65	ship-shadows.md
@@ -499,3 +499,15 @@
 0x812908a2	function	Pen_BuildGlyphQuads	75	hud-text-quads.md
 0x812f3f8c	function	EngineParams_RegisterSlot	80	hull-colour.md
 0x812ee0c0	function	EngineParams_SetSlot	80	hull-colour.md
+
+# 2026-12-08 hull-shade-2048: the hull sun-occlusion atlas (ship-shadows.md, "Does 2048 shade its hull from a per-craft map?")
+0x8102d5b6	function	ShipSunOcclusion_AssignSlots	75	ship-shadows.md
+0x81040136	function	ShipSunOcclusion_BuildMatrices	60	ship-shadows.md
+0x8103fe72	function	ShipSunOcclusion_CreateTarget	80	ship-shadows.md
+0x81040050	function	ShipSunOcclusion_BeginTarget	75	ship-shadows.md
+0x81040046	function	ShipSunOcclusion_Texture	85	ship-shadows.md
+0x813be044	function	ModelInstance_Draw	65	ship-shadows.md
+0x8102c4b4	function	ModelInstance_Setup	60	ship-shadows.md
+0x81425858	data	g_ship_sun_occlusion_viewports	85	ship-shadows.md
+0x816a1b90	data	g_ship_sun_occlusion_clear	80	ship-shadows.md
+0x815d169c	data	g_nova_ship_occlusion_technique	90	ship-shadows.md
