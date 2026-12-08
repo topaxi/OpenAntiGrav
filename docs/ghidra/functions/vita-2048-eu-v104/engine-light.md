@@ -187,3 +187,54 @@ flicker is Omega's `0.2` and `1.0` by inheritance.
 HD's SPU law at exponent `1.0` is the same expression (`crates/mesh/shaders/spu_light.wesl`), so the
 record and the falloff need no new term; what differs from HD is the colour, the range and the
 receivers.
+
+## The per-draw selection measured in a scratch build (2026-12-08, lane `road-light-2048`)
+
+Claim tested: with `FUN_810373d4`'s selection applied (candidates in the original's insertion order, the first six whose sphere overlaps the draw's bound kept, a count of 3 or 5 padded
+with a zero light, which adds nothing to a sum), `empire-climb`'s `road_right` moves toward the original and `mall` stays at or under 21.12. **Result: `road_right` on Empire Climb does not move
+(the selection is the identity there, as the census above said, confidence 85); `mall` improves strongly (pair mean grey 21.10 to 19.65, whole-frame bias +2.92 to +0.24). So the selection is real
+and closes most of `mall`'s light error, and it is not what is wrong with `empire-climb`'s road.**
+
+**What was built** (scratch, not in production, discarded; the recipe is reproducible from this section). In the circuit's `psp2` build, per static submesh (`place.xform == 0`, circuit model only,
+as a hull is in node space), the box of its vertices against each of the eight engine lights' spheres (closest point of the box, range `D`, the original's overlap test), in the order
+`[1..7, 0]`, the first six kept, written as a bit mask per vertex; `spu_light_sum` skips a light whose bit is clear. The lights are the frame's own (`hd_craft_engine_lights` at the pair's tick,
+all eight active, `player_only` false). The mask is a scratch encoding in `GpuVertex::quake` (a negative value; the shader's lift only reads `> 0.5`).
+
+**Pairs** (copies of `2048-vita/empire-climb` and `2048-vita/mall` re-rendered with the pair's recorded flags at `15d0dce46`; mean grey per region of the 960x544 frame, BT.601 luma, ours / original, bias
+ours minus original; regions `road_left` 0,300,330,440, `road_bottom_l` 60,430,320,500 (a mirror of the page's `road_bottom_r` 640,430,900,500, chosen here), `road_right` 620,300,960,440; the compare tool's
+own pair metric in the last row):
+
+| Pair | Region | Ours today | Ours with the selection | Original |
+| --- | --- | --- | --- | --- |
+| `empire-climb` | `road_left` | 62.43 (+1.69) | 62.43 (+1.69) | 60.74 |
+| | `road_bottom_l` | 105.10 (+3.39) | 105.10 (+3.39) | 101.71 |
+| | `road_right` | 139.16 (+7.40) | 139.16 (+7.40) | 131.76 |
+| | whole | 82.48 (-1.73) | 82.48 (-1.73) | 84.20 |
+| | pair mean grey | 14.00 | 14.00 | |
+| `mall` | `road_left` | 64.51 (+9.47) | 59.82 (+4.77) | 55.05 |
+| | `road_bottom_l` | 90.51 (+19.11) | 81.84 (+10.44) | 71.40 |
+| | `road_right` | 51.09 (+5.54) | 46.15 (+0.60) | 45.55 |
+| | whole | 63.81 (+2.92) | 61.14 (+0.24) | 60.90 |
+| | pair mean grey | 21.10 | 19.65 | |
+
+(Today's pair values are 14.00 and 21.10 where this page's earlier rows say 14.70 and 21.12: the tree moved between the two readings; this lane's before and after are the same binary and flags.)
+
+**Why Empire Climb does not move, and why `mall` does.** A census of the tower circuit's submeshes within 250 units of the grid (372): 337 overlap no light, the road's overlap 0, 1, 2, 3, 4 or 6, and one
+`fc06_lambert_simple` building overlaps all eight; no road draw loses a light to the cap (the scratch build changes no pixel of the frame). On `mall` (243 submeshes within 200 units of the grid
+`(671, 1330)`, the eight lights from ours at the pair's tick: `(661/681, 260-262, 1266-1408)`, two columns 20 apart) 21 overlap all eight, among them the road's own `fc16_phong_alpha_normal_specpow`
+and `fc16_phong_alphaspec_normal_emissive` submeshes `7021`-`7023`, `7107`, `7108` (boxes `x 646-697`, `y 257-265`, `z` 1121 to 1435): the long road pieces sit within range of the whole grid, so the cap drops the
+car 20 ahead and the player's own light (slots 7 and 0) there. That is `road_left`'s and `road_bottom_l`'s +9.5 and +19 halving.
+
+**The order matters on `mall`** (same build, other insertion orders for the cap; whole-frame bias / `road_right` bias / pair metric): grid order `[1..7, 0]` +0.24 / +0.60 / 19.65; slots ascending
+`[0..7]` +1.42 / +0.76 / 20.51 (`road_bottom_l` stays +18.7); descending `[7..0]` +1.22 / +5.26 / 20.06. Grid order is the one measured live on Empire Climb (above); **`mall`'s own order is inherited, not
+read** (confidence 60: the same eight-car grid order, pole first and the player last, and the best fit of the three tried, which is evidence for it but not a read). The order after the start is still unread and does not
+matter for the countdown frames the pairs hold (`2048.toml` titles both "grid before GO").
+
+**What remains on Empire Climb's `road_right`** (+7.40 grey, +10.5/+6.4/+4.3 RGB): not the selection, not the sun, `scale * lm`, the bias, the specular or the `s.w` lobe (earlier sections). The light's
+colour or gain, its range, or a term of the receiver's combine are the next candidates; the selection cannot be one.
+
+**Against Omega: checked, not read.** Omega inlines the candidate append into each producer; whether it carries the same first-six selector (and Omega's `.rcsmodel` bounds table, the `0x20`-byte records) is
+one static pass on `eboot.bin` and was not made here (this lane's set was the 2048 selector). Omega's circuits re-ship 2048's, so the same mall/tower census would apply by running `psp2_material_dump`
+on Omega's `track.rcsmodel` with Omega's own lights: open, named in the thread `2048-per-draw-light-selection-wire`.
+
+Confidence: the selection law 85 (unchanged); that it explains `mall`'s road overshoot 75 (one frame, one pair, a scratch encoding; the order is inherited); that it is not the cause on Empire Climb 85 (the census and the identical render agree).
