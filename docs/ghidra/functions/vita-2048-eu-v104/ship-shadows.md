@@ -375,7 +375,7 @@ lightmapped track sub-meshes in the craft's sun column are drawn from the sun as
 multiply it into the sun's diffuse `N.L` and the sun's specular lobe, and into nothing else. There is no depth compare, no
 bias, no filter kernel and no self-shadow term.** It is HD's ship sun-occlusion map
 ([ship-sun-occlusion.md](../ps3-hdfury-eu/ship-sun-occlusion.md)) with HD's second half, the craft's own depth map, gone.
-Confidence 75 for the law as a whole. It is static only: a decompile and disassembly of the executable plus a census of
+Confidence 75 for the law as a whole (80 for the encode and filter after the live read, "Read live on Vita3K" below; not 85, the texels were not read). The rest is static only: a decompile and disassembly of the executable plus a census of
 the shipped programs. No capture was made. Every link below has two sites that agree, or is read off data directly.
 This replaces the `pr-hull-shadow` section's "checked, applies in part, not wired (55)". That section's description of
 the producer (per-ship pass, sun, track chunks in the craft's light column) stands. Its "depth map" framing does not.
@@ -546,20 +546,66 @@ last two as unwired divergences for HD.
 - Not read: what Omega's `NovaShipOcclusion` fragments write and where that target is bound. The census is a hash
   presence count over the PS4 container, whose layout is unread (`rcsmaterial.md`), not a decoded program.
 
+### Read live on Vita3K: the atlas is stored and read linear (2026-12-08, `hull-occl-encode`)
+
+One boot, HD Campaign Vineta K race (`(505, 345)`, held accelerate from 6 s), three whole-guest dumps under `SIGSTOP`
+(8 s, 10 s and 25 s after the HUD; `vita3k-mem.py`-style parent, `/proc/<pid>/mem`, guest address = host - `0x400000000`).
+Layouts from Vita3K's own `renderer/gxm_types.h` (`SceGxmColorSurface` is its own record, not the hardware PBE words:
+word 0 is `disabled:1, downscale:1, gamma:2`, then width, height, stride, data, format, type) and vita-headers `gxm.h`
+(`SceGxmTexture` word 0: mip filter bit 9, min 10-11, mag 12-13, mip count 17-20, lod bias 21-26, gamma 27-28).
+
+| Struct | Words read (identical in all three dumps) | Decoded |
+| --- | --- | --- |
+| colour surface `0x816c4084` | `0, 0x80, 0x80, 0x80, 0x61534aa0, 0x80800000, 0x4000000` | not disabled, no downscale, **gamma 0 (none)**, 128 x 128, stride 128, format `0x80800000`, type `0x4000000` |
+| texture `0x816c40c8` | `0x03e01490, 0x8007f07f, 0x61534aa0, 0x80000000` | **gamma 0 (none)**, min and mag filter **1** (`SCE_GXM_TEXTURE_FILTER_LINEAR`), mip filter off, one level, u/v address mode 2, the surface's own data address |
+
+**So 2048 does not encode the atlas, and the hull does not decode it: the byte the pass writes (`lightmap.a`, `mov.f16
+pa0.xyzw, pa0.wwww`) is the byte the hull's one tap reads, linear to linear.** HD differs: its map is written through the
+sRGB encode and read raw (`ship-sun-occlusion.md`, "Read live on RPCS3", `encode(12/255) * 255 = 61`). On 2048 a road
+texel with alpha 12/255 gates the sun at 0.047, not 0.24, so a covered 2048 hull is darker than an HD one for the same
+lightmap. `occlusion.wesl`'s encode must not apply to 2048. **Checked, differs** (HD). Confidence 80: the state is read
+off the guest structs the game filled by calling the API, two links agree (surface write side and texture read side), it
+was identical on three dumps of one boot; what is not read is a written texel (below), and the lightmap's own alpha on
+a 2048 circuit.
+
+**The filter (settled, confidence 85):** linear min and mag, no mips, clamp-style addressing (mode 2). The four `SceGxm`
+NIDs need no resolving: the descriptor holds their result. So a tile's edges are bilinear-blurred by up to one atlas texel
+(1/128 of the atlas), and a 32 x 32 tile samples at that blur too. Ours should sample the atlas bilinear.
+
+**Clear and tile layout: not read (blocked).** The surface's data (`0x61534aa0`) sits at the end of a `0x21000` byte
+mapping whose first `0x560` bytes of the atlas read as zero in all three dumps, in a boot where the craft moved at 80 to
+100 units a second. Zero on a native circuit (clear 0.0) cannot be told from "Vita3K never writes the render target back to
+guest memory": Vita3K samples its own host image, so the guest bytes are stale. The bounded fallback is a RenderDoc capture
+(`vita3k-capture.md`, "RenderDoc"); `renderdoccmd` and `qrenderdoc` are not installed on this machine, so it was not
+tried. The clear value, the tile sizes and the overlap rule stay the static read (80 and 85).
+
+**The instances (read, the player link unproven).** Forty `ModelInstance`-shaped records of stride `0x250` sit in the
+executable's data, `0x815dc030` to `0x81601280`, in eight groups of five (`0x815dc030`, `0x815e15c0`, `0x815e6900`,
+`0x815ebc40`, `0x815f0f80`, `0x815f62c0`, `0x815fb600`, `0x81600940`). **All forty carry `+0xf0 = 0x98cb`**, exactly
+`0x988b | 0x40`: the probe was found, bit `0x40` kept, and bits `0x1` and `0x2` set (the slot sort takes them). `+0x224`
+is the same in the five of a group and runs `0..7` over the groups (every craft has a probe). `+0xec` is `-1` or `0..4`.
+The group at `0x81600940` is the eighth; the craft array's player (role word `0`) is its eighth entry, `0x876b0da0`, and
+the first record of that group holds slot **0**. That fits "the craft nearest the camera takes tile 0 (128 x 64)", but no
+pointer to any of these records was found in the ship object or anywhere in the dump (a whole-guest search for the
+group addresses), and a world position or the `+0x48` matrix could not be matched to a ship (the `+0x48` block does
+not read as a world-to-tile matrix). Slot values repeat across groups (`1, 0, 2, 3, 3, 2, 1, 0` on the first record of
+each, `1, 1, 2, 1, 2, 1, 1, 4` on the fifth), so the records are not one sorted list of eight. **The slot-sort point and the
+box (`craft + 0x48`) stay open**; what the read adds is that the flags and the probe are as predicted on every record.
+
 ### The open values
 
 - The box `ShipSunOcclusion_BuildMatrices_q` fits reads as HD's 12 x 140 (confidence 60, above). A live read of
-  `craft + 0x48` against the craft's position would settle it.
-- The atlas texture's filter (`0x8103fe72`, the four `SceGxm` calls above): resolve the NIDs.
+  `craft + 0x48` against the craft's position would settle it; the live read above did not find the matrix
+  (instance link unproven).
+- ~~The atlas texture's filter~~ settled: linear (live read above).
 - What point `ShipSunOcclusion_AssignSlots` sorts by (its caller `FUN_8102d6d2`).
-- **The encode.** HD's map was measured sRGB-encoded (`ship-sun-occlusion.md`, "Read live on RPCS3"), and
-  `occlusion.wesl` encodes. Whether 2048's target (`0x80800000`, `FUN_812f7016`'s `0x4000000` argument) stores
-  `lightmap.a` linear or encoded is unread. It moves a dark texel from about 0.05 to 0.24, so it is the hull darkness.
+- ~~The encode.~~ Settled live (above): linear write, linear read, unlike HD. A 12/255 texel gates the sun at 0.047.
 - **Overlap.** Target 2 has no depth surface, so where two chunks overlap in a tile the later draw wins (or the unread
   blend state decides), not the one nearer the sun. Ours also draws with no depth test (`oag_render::shadow::occlusion`,
   `depth_stencil: None`).
-- A live check would lift the claim past 84: on Vita3K, read `craft + 0xec`, `+0xf0` and `+0x224` for the player in a
-  race (expected `0`, `0x98cb` or `0x9ccb`, and a probe index), and dump the 128 x 128 target.
+- The live check (2026-12-08, above) read the flags (`0x98cb`, as expected) and the probe index and settled the encode
+  and the filter. Still open: a written texel of the 128 x 128 target (needs a RenderDoc capture; Vita3K does not
+  write the target back to guest memory), and which instance record is the player's.
 
 ## Open
 
@@ -572,7 +618,7 @@ last two as unwired divergences for HD.
   a real Vita (none available). Until then no still can confirm the mechanism.
 - `FUN_8101bc7a` (the per-frame scene setup) holds the dispatch for both passes
   and is unnamed.
-- The hull's sun-occlusion atlas: its filter, the slot sort's point, a craft past the nearest eight, and a live check of the box
+- The hull's sun-occlusion atlas: the slot sort's point, a craft past the nearest eight, a written texel and the box
   ("Does 2048 shade its hull from a per-craft map?", "The open values").
 - Omega's cast axis, from `FUN_015c63a0` or the `CastShipShadows` use at
   `0x016025e1` (settled since: the sun, `track-shadow.md`).
