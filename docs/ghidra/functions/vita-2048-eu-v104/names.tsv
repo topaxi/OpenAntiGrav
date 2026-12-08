@@ -511,3 +511,8 @@
 0x81425858	data	g_ship_sun_occlusion_viewports	85	ship-shadows.md
 0x816a1b90	data	g_ship_sun_occlusion_clear	80	ship-shadows.md
 0x815d169c	data	g_nova_ship_occlusion_technique	90	ship-shadows.md
+0x810373d4	function	VertexLight_SelectForBox	88	engine-light.md
+0x81037524	function	VertexLight_SelectForSphere	88	engine-light.md
+0x816aea48	data	g_vertex_light_picked	85	engine-light.md
+0x816aea60	data	g_vertex_light_candidates	88	engine-light.md
+0x816aeee0	data	g_vertex_light_count	88	engine-light.md
