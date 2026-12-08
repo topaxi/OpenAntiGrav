@@ -94,9 +94,16 @@ impl BanksInputs {
     }
 }
 
+/// Whether the circuit's own `<VrFx>` is on. A Zone race takes `FUN_08847a54`'s own branch and
+/// never reads the flag, though `Data\Zone\01_Zone` authors it.
+pub(super) fn circuit_vr_fx(archives: &mut oag_assets::Archives, track: &str, mode: Mode) -> bool {
+    mode != Mode::Zone
+        && oag_sound::sfx::circuit_manifest(archives, track)
+            .is_some_and(|manifest| manifest.vr_fx_on())
+}
+
 fn read_banks(archives: &mut oag_assets::Archives, inputs: &BanksInputs) -> BanksLoaded {
-    let vr_fx = oag_sound::sfx::circuit_manifest(archives, &inputs.track)
-        .is_some_and(|manifest| manifest.vr_fx_on());
+    let vr_fx = circuit_vr_fx(archives, &inputs.track, inputs.mode);
     let mut report = Vec::new();
     // A waveform many cues bind decodes once (`oag_sound::sfx::pcm_memo`).
     let (sounds, announcer, class_announcer) = oag_sound::sfx::pcm_memo::scoped(|| {
@@ -146,9 +153,6 @@ pub(super) fn banks_and_announcers(
     let tick = race
         .zone_announcer
         .map_or(oag_title::SequenceTick::Unknown, |z| z.tick);
-    // A Zone race takes `FUN_08847a54`'s own branch (`ship_zone.bnk`, no weapons bank) and never
-    // reads the flag, though `Data\Zone\01_Zone` authors it.
-    let vr_fx = vr_fx && mode != Mode::Zone;
     let banks = race.sounds.for_circuit(vr_fx);
     match (vr_fx, race.sounds.vr) {
         (true, Some(vr)) => report.push(format!(

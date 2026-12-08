@@ -419,8 +419,8 @@ fn a_race_loads_each_name_of_its_own_table_once_and_the_superset_covers_every_ti
     // `WO_SHIP_COLL_SPARK_NODAMAGE`, the collision cage's contact spark; 47 with Pure's three
     // big-blast names; 50 with Pure's Bomb glow and Disruptor head and explosion; 51 with its
     // Disruptor launch; 53 with HD's Plasma wind-up and release; 54 with HD's death plume; 58 with
-    // HD's four Detonator names; 59 with HD's thrown-piece fire; 60 with HD's EMP wave.
-    assert_eq!(crate::RACE_EFFECTS.len(), 60);
+    // HD's four Detonator names; 59 with HD's thrown-piece fire; 60 with HD's EMP wave; 62 with Pure's track-hit debris and VR Quake.
+    assert_eq!(crate::RACE_EFFECTS.len(), 62);
 }
 
 #[test]
