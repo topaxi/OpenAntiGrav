@@ -115,8 +115,7 @@ impl RaceSim {
         self.beneath_wide[slot] = oag_ai::plan::latch_wide(
             self.beneath_wide[slot],
             outside,
-            under,
-            ship.physics.time_airborne > 0.0,
+            under || ship.physics.time_airborne > 0.0,
         );
         let beneath = under && self.beneath_wide[slot];
         self.beneath_ticks[slot] = if beneath {
