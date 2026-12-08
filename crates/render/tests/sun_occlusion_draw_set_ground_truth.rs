@@ -11,7 +11,9 @@
 //! (`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`, "Which sub-meshes the pass draws").
 //! The craft and sun below are ours' player on the same pairs' grid frame, as
 //! `OAG_DUMP_SUN_OCCLUSION` logs them. Testing each draw's own bounds instead, in list order,
-//! picks 29 to 36 draws there, and a late roof or floor patch overwrites the lit road.
+//! picks 42 draws on Moa Therma and over 50 on Ubermall, and a late roof or floor patch overwrites
+//! the lit road. These two lists arrive in order either way; the order rule is
+//! `occlusion::tests::listed_objects_draw_in_list_order_then_index_order_whatever_their_blend`.
 
 use std::path::Path;
 

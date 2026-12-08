@@ -796,4 +796,35 @@ mod tests {
         let craft = Vec3::ZERO;
         assert!(!within(&draw([0.0, 0.0, 0.0], 5.0, true), craft, Vec3::Y));
     }
+
+    /// A submesh of mesh object `chunk` whose indices start at `start`, with bounds that
+    /// would fail the per-draw test: only the object's own sphere may decide.
+    fn piece(chunk: u32, start: u32) -> DrawCall {
+        DrawCall {
+            range: start..start + 3,
+            chunk: Some(chunk),
+            ..draw([500.0, 0.0, 0.0], 1.0, false)
+        }
+    }
+
+    #[test]
+    fn listed_objects_draw_in_list_order_then_index_order_whatever_their_blend() {
+        let object = |chunk, x| SunOcclusionChunk {
+            chunk,
+            centre: [x, 0.0, 0.0],
+            radius: 5.0,
+        };
+        // Objects 2 and 5 are in reach of a craft at the origin under an overhead sun; 7 is not.
+        let chunks = [object(2, 0.0), object(5, 3.0), object(7, 100.0)];
+        let opaque = [piece(5, 10), piece(2, 20), piece(7, 30), piece(9, 40)];
+        let transparent = [piece(2, 0)];
+        let order: Vec<(Option<u32>, u32)> =
+            select_draws([&opaque, &[], &transparent], &chunks, Vec3::ZERO, Vec3::Y)
+                .into_iter()
+                .map(|d| (d.chunk, d.range.start))
+                .collect();
+        // Object 2's transparent submesh comes before its opaque one (index order), and both
+        // before object 5; object 7 is out of reach and object 9 is not listed.
+        assert_eq!(order, [(Some(2), 0), (Some(2), 20), (Some(5), 10)]);
+    }
 }
