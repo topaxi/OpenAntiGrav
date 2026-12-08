@@ -13,6 +13,10 @@ use super::{Profile, Value};
 const OPEN: &str = "boot; until stage=menu within 3000; select campaign; press cross; \
                     until screen=pure-chain";
 
+/// The autopilot race is over and its end-of-race pages are up. Waits on the race finishing, not
+/// on a tick count, so a longer race (the field firing more) cannot leave it still running.
+const FINISHED: &str = "ticks 7500; until endrace=other within 4000; ticks 700";
+
 /// The flags that fly the player's craft to the end of a race.
 const AUTOPILOT: [&str; 3] = ["--autopilot", "--autopilot-skill", "ace"];
 
@@ -134,7 +138,7 @@ fn quitting_a_tournament_race_lands_on_the_main_menu() {
 fn leaving_a_finished_tournament_race_lands_on_the_main_menu() {
     let profile = Profile::fresh("pure-finished-tournament");
     let script = format!(
-        "{OPEN}; {}; press cross; until stage=race within 3000; ticks 9000; escape; {}",
+        "{OPEN}; {}; press cross; until stage=race within 3000; {FINISHED}; escape; {}",
         to_tournament_team(),
         reopens_on_the_first_row(),
     );
@@ -150,7 +154,7 @@ fn leaving_a_finished_single_race_lands_on_the_main_menu() {
     let script = format!(
         "{OPEN}; press cross; until screen.id=class; press cross; until screen.id=league; \
          press cross; until screen.id=track; press cross; until screen=picker; press cross; \
-         until stage=race within 3000; ticks 9000; press cross; ticks 5; press cross; ticks 5; \
+         until stage=race within 3000; {FINISHED}; press cross; ticks 5; press cross; ticks 5; \
          press cross; {}",
         reopens_on_the_first_row(),
     );
@@ -169,7 +173,7 @@ fn pages(count: usize) -> String {
 fn next_race_after_a_tournament_leg_starts_the_next_leg() {
     let profile = Profile::fresh("pure-next-leg");
     let script = format!(
-        "{OPEN}; {}; press cross; until stage=race within 3000; ticks 9000; expect tournament=1/4; \
+        "{OPEN}; {}; press cross; until stage=race within 3000; {FINISHED}; expect tournament=1/4; \
          {}press cross; until tournament=2/4 within 3000; until stage=race within 3000; ticks 30",
         to_tournament_team(),
         pages(4),
@@ -183,7 +187,7 @@ fn next_race_after_a_tournament_leg_starts_the_next_leg() {
 fn quit_tournament_after_a_leg_lands_on_the_main_menu() {
     let profile = Profile::fresh("pure-quit-tournament");
     let script = format!(
-        "{OPEN}; {}; press cross; until stage=race within 3000; ticks 9000; {}press down; \
+        "{OPEN}; {}; press cross; until stage=race within 3000; {FINISHED}; {}press down; \
          press cross; {}",
         to_tournament_team(),
         pages(4),
@@ -200,7 +204,7 @@ fn race_again_after_a_single_race_runs_it_again() {
     let script = format!(
         "{OPEN}; press cross; until screen.id=class; press cross; until screen.id=league; \
          press cross; until screen.id=track; press cross; until screen=picker; press cross; \
-         until stage=race within 3000; ticks 9000; {}press down; press cross; ticks 120",
+         until stage=race within 3000; {FINISHED}; {}press down; press cross; ticks 120",
         pages(2),
     );
     let states = run(&profile, &script, "a.jsonl", &AUTOPILOT).expect("the image is here");
