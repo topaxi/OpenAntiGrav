@@ -156,6 +156,10 @@ jobs:
       # cl.exe does not need and clang-cl does. cargo-xwin sets
       # CXXFLAGS_x86_64_pc_windows_msvc itself and appends this one.
       CXXFLAGS: -msse4.1 -mpopcnt
+      # The zip ships no .pdb, so debug info reaches no player; with it the fat-LTO
+      # link peaks at 17 GB, past the runner's 16 GB (docs/tools/releases.md,
+      # "The Windows build").
+      CARGO_PROFILE_DIST_DEBUG: "0"
     steps:
       - uses: actions/checkout@v7
         with:

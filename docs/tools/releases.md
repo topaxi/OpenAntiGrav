@@ -156,7 +156,7 @@ The `windows` job runs on `ubuntu-24.04` and cross-builds the MSVC target with
 SDK; its README says using it accepts
 [Microsoft's license](https://go.microsoft.com/fwlink/?LinkId=2086102). There is no flag
 to set: the pinned 0.24.2 calls the `xwin` library (`src/compiler/clang_cl.rs`), not the
-`xwin` command that has `--accept-license`. Two things the job sets:
+`xwin` command that has `--accept-license`. Three things the job sets:
 
 - `clang-19`, `clang-tools-19` (`clang-cl`), `lld-19` and `llvm-19`, with
   `/usr/lib/llvm-19/bin` on `PATH`:
@@ -167,6 +167,13 @@ to set: the pinned 0.24.2 calls the `xwin` library (`src/compiler/clang_cl.rs`),
   for an MSVC target (`cl.exe` needs none). It applies to every C++ file, so that
   crate's SSE2 variant may also use SSE4.1. It is only reached by the opt-in ASTC
   re-encode, offered on GPUs that sample no BC.
+- `CARGO_PROFILE_DIST_DEBUG=0`: the zip ships `oag-game.exe` alone, no `.pdb`,
+  so the `dist` profile's `debug = 1` reaches no player. With it, the fat-LTO,
+  one-codegen-unit link peaked at 17.1 GB resident (measured 2026-12-08 with
+  `/usr/bin/time -v` on the `cargo xwin` build, at `8e331fb98` and `51afc415c`
+  alike), over the hosted runner's 16 GB: the 2026-12-08 nightly sat 57 minutes
+  in the build and died with "The hosted runner lost communication with the
+  server". Without debug info the same build peaked at 4.4 GB.
 
 Checked locally 2026-11-29: the job's commands in a bare `ubuntu:24.04`
 container with the `dist` profile, and the resulting exe under Wine. Never run
