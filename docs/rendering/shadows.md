@@ -758,7 +758,9 @@ what `Debug.Draw Ship Env Shadows` gates in the executable is the measured route
 road's sun-occlusion atlas read by the hull alone (`HullShade::RoadMask`, the original's mechanism,
 [ship-shadows.md](../ghidra/functions/vita-2048-eu-v104/ship-shadows.md), "Does 2048 shade its hull from a per-craft
 map?"), with the original's draw set and order, plus the per-craft coverage map on the road that every title's
-`original` runs. Over the 15 non-Zone pairs the hull window's mean error is 6.5 grey under `original` against 8.2 under
+`original` runs. **That road map is HD's mechanism, not 2048's own** (chosen, not measured: 2048's own craft map is cast
+along `Ship shadow direction` and not built, below; ours reads stronger than the original on the road, `ship-shadows.md`,
+"What `--shadows original` already draws on 2048"), so the default carries it too. Over the 15 non-Zone pairs the hull window's mean error is 6.5 grey under `original` against 8.2 under
 `off` (same page, "Which sub-meshes the pass draws"). A fresh profile, or one with no `shadows` key, starts on
 `original`; an existing profile keeps the `shadows` value it saved (the game writes every key on load, so an install
 that ran before keeps `off` until the player picks `original`). Omega stays `Unbuilt` (below). The rest of this
