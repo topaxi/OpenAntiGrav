@@ -448,8 +448,11 @@ fn beneath_rescue_table_original_driver() {
                 ..race::Options::default()
             })
             .unwrap();
-            let mut race =
-                race::Race::start(loaded.setup, oag_raceplay::ViewSetup::headless(), loaded.modules);
+            let mut race = race::Race::start(
+                loaded.setup,
+                oag_raceplay::ViewSetup::headless(),
+                loaded.modules,
+            );
             if let Field::OriginalDriver = field {
                 assert!(race.core.sim.use_original_ai(None, 1));
             }
@@ -477,35 +480,43 @@ fn beneath_rescue_table_original_driver() {
                     let index = ship.driver.index as usize;
                     let pos = ship.physics.body.position;
                     let sample = race.core.sim.ai_sample_for(slot, index);
-                    let (height, lateral, left, right) = match (sample, line.aim(index, 0.0).corridor)
-                    {
-                        (Some(sample), frame) => {
-                            let up = -Vec3::from_array(sample.down).normalize_or_zero();
-                            let h = (line.point(index) - pos).dot(up);
-                            let (lat, l, r) = frame.map_or((f32::NAN, f32::NAN, f32::NAN), |f| {
-                                ((pos - line.point(index)).dot(f.lateral), f.left, f.right)
-                            });
-                            (h, lat, l, r)
-                        }
-                        _ => (f32::NAN, f32::NAN, f32::NAN, f32::NAN),
-                    };
+                    let (height, lateral, left, right) =
+                        match (sample, line.aim(index, 0.0).corridor) {
+                            (Some(sample), frame) => {
+                                let up = -Vec3::from_array(sample.down).normalize_or_zero();
+                                let h = (line.point(index) - pos).dot(up);
+                                let (lat, l, r) = frame
+                                    .map_or((f32::NAN, f32::NAN, f32::NAN), |f| {
+                                        ((pos - line.point(index)).dot(f.lateral), f.left, f.right)
+                                    });
+                                (h, lat, l, r)
+                            }
+                            _ => (f32::NAN, f32::NAN, f32::NAN, f32::NAN),
+                        };
                     let air = ship.physics.time_airborne;
                     let outside = lateral < left || lateral > right;
-                    let under = air <= 0.0 && !line.is_unsupported(index) && height > oag_race::recovery::BENEATH_LINE;
+                    let under = air <= 0.0
+                        && !line.is_unsupported(index)
+                        && height > oag_race::recovery::BENEATH_LINE;
                     if !under {
                         let was = wide[slot];
                         wide[slot] = outside || (wide[slot] && air > 0.0);
                         if wide[slot] && !was {
                             rise[slot] = format!(
                                 "tick {tick} ring {index} y {:.1} line_y {:.1} lat {lateral:.1} corridor [{left:.1},{right:.1}] air {air:.1} outside {outside} unsup {}",
-                                pos.y, line.point(index).y, line.is_unsupported(index)
+                                pos.y,
+                                line.point(index).y,
+                                line.is_unsupported(index)
                             );
                         }
                     }
                     if under && !was_under[slot] {
                         println!(
                             "ONSET\t{title}\t{class}\tslot {slot}\ttick {tick} ring {index} y {:.1} line_y {:.1} lat {lateral:.1} corridor [{left:.1},{right:.1}] wide {} rise [{}]",
-                            pos.y, line.point(index).y, wide[slot], rise[slot]
+                            pos.y,
+                            line.point(index).y,
+                            wide[slot],
+                            rise[slot]
                         );
                     }
                     was_under[slot] = under;
@@ -532,7 +543,9 @@ fn beneath_rescue_table_original_driver() {
                                 }
                             }
                         } else {
-                            println!("OTHER\t{title}\t{class}\ttick {tick}\tslot {slot}\t{cause:?}@{index}");
+                            println!(
+                                "OTHER\t{title}\t{class}\ttick {tick}\tslot {slot}\t{cause:?}@{index}"
+                            );
                         }
                         wide[slot] = false;
                         hist[slot].clear();
