@@ -465,8 +465,9 @@ from `Data\art\published\hdships\...`) through `FUN_812888b0` with the flag word
 its `local_88 == 0xe`). Both carry `0x8000` and `0x40`:
 
 - `ModelInstance_Setup_q` (`0x8102c4b4`) keeps `0x40` only if the instance gets a probe. With no probe given it asks
-  `FUN_8102064c` for the nearest; on `-1` it clears `0x40` and stores `-1` at `+0x224`. **A circuit with no IBL probe near
-  the craft therefore drops this whole path.**
+  `FUN_8102064c` for a probe slot, which returns the first free of the eight craft slots in `g_light_probes`, not the
+  nearest probe (`hull-colour.md`, 2026-12-08 `2048-hull-ibl`); on `-1` it clears `0x40` and stores `-1` at `+0x224`. **A
+  craft that gets no slot (all eight taken) therefore drops this whole path.**
 - With `0x8000` set, `ModelInstance_Setup_q` resolves five technique sets (light counts 0, 1, 2, 4, 6) through the picker at
   `0x813c0638`. For a sub-mesh with neither bit `0x1` nor `0x2`, that picker returns
   `DirectionalIBLOcclusion{,VL1,VL2,VL4,VL6}` from `0x816a19b8` when the instance has `0x40`. It returns `Directional*`
