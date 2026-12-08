@@ -100,6 +100,7 @@ fn model(mode: f32, markings: &[[u8; 4]], dirt: &[[u8; 4]], markings_u: f32, dir
         material_colour_factor: Vec::new(),
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
+        light_bounds: Vec::new(),
         material_tangent: Vec::new(),
         material_variants: Vec::new(),
         material_anim: Vec::new(),

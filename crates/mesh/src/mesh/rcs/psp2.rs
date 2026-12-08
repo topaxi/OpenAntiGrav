@@ -39,6 +39,7 @@ use oag_rcs::rcsmodel::psp2;
 
 use super::Textures;
 use crate::mesh::{Bounds, DrawCall, Flap, GnfForm, GpuVertex, Model, ModelTexture};
+use crate::mesh_render::light_select::{LightBound, pack_quake};
 use oag_rcs::gxp::sampler_use;
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::lighting_only;
@@ -222,7 +223,7 @@ pub fn build_circuit(
         &|scene| placement::plan(scene, animation),
         None,
         textures,
-        (water, hide_pads),
+        (water, hide_pads, true),
     )
 }
 
@@ -245,7 +246,7 @@ pub fn build_with_vex(
         &|scene| placement::plan_from_vex(scene, vex_blob),
         None,
         textures,
-        (Water::Off, HidePads::None),
+        (Water::Off, HidePads::None, false),
     )
 }
 
@@ -271,7 +272,7 @@ pub fn build_billboard(
         &|scene| placement::plan_from_vex(scene, vex_blob),
         Some(vex_blob),
         textures,
-        (Water::Off, HidePads::None),
+        (Water::Off, HidePads::None, false),
     )
 }
 
@@ -296,7 +297,7 @@ fn build_planned(
     planner: &dyn Fn(&psp2::nodes::Scene) -> placement::Plan,
     billboard_vex: Option<&[u8]>,
     textures: Textures<'_>,
-    (water, hide_pads): (Water, HidePads),
+    (water, hide_pads, circuit): (Water, HidePads, bool),
 ) -> Result<(Model, Report)> {
     // The planners below each read a PS4 material file's programs; decode each file once.
     // And they share their pictures: a texture two planners bind is read and decoded once.
@@ -308,7 +309,7 @@ fn build_planned(
                 planner,
                 billboard_vex,
                 textures,
-                (water, hide_pads),
+                (water, hide_pads, circuit),
             )
         })
     })
@@ -320,7 +321,7 @@ fn build_scanned(
     planner: &dyn Fn(&psp2::nodes::Scene) -> placement::Plan,
     billboard_vex: Option<&[u8]>,
     textures: Textures<'_>,
-    (water, hide_pads): (Water, HidePads),
+    (water, hide_pads, circuit): (Water, HidePads, bool),
 ) -> Result<(Model, Report)> {
     let mut decoded = psp2::parse(model_blob)
         .map_err(|e| anyhow::anyhow!("{label}: the .rcsmodel beside it: {e}"))?;
@@ -930,6 +931,13 @@ fn build_scanned(
                 tangent: normals.tangent(submesh.material, submesh.tangents.get(i), &to_world),
                 depth_bias: 0.0,
             });
+        }
+        if circuit && place.xform == 0 && !place.hidden && lo[0] <= hi[0] {
+            let bound = Some(model.light_bounds.len());
+            model.light_bounds.push(LightBound { lo, hi });
+            for v in &mut model.vertices[base as usize..] {
+                v.quake = pack_quake(v.quake > 0.5, bound);
+            }
         }
         if !place.hidden {
             for &index in &submesh.indices {

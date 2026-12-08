@@ -498,6 +498,11 @@ impl Scene {
         // first frame - which is the only frame a `--screenshot` capture
         // draws - reading an empty map at zero strength.
         self.render_shadow_passes(queue, encoder, race, shadows, frustum.as_ref());
+        let spu_lights = self.with_detonator_lights(race.hd_spu_lights(), race);
+        if let Some(select) = &self.light_select {
+            let order = race.engine_light_cap_order();
+            select.write(queue, &spu_lights, &order, race.engine_light_draw_cap());
+        }
         let scene = mesh_render::Scene {
             fog: fog
                 .with_texture_detail(race.texture_detail())
@@ -523,9 +528,7 @@ impl Scene {
             // The shadow map's own projection and strength, or `off` where
             // nothing casts - see `Scene::shadow_uniform`.
             shadow: self.shadow_uniform(shadows),
-            spu_lights: mesh_render::SpuLights::from_slice(
-                &self.with_detonator_lights(race.hd_spu_lights(), race),
-            ),
+            spu_lights: mesh_render::SpuLights::from_slice(&spu_lights),
             sun_occlusion: self.sun_occlusion_matrices(),
             craft_shadow: self.shadow_map.borrow().receiver_shadows(),
             refraction: self.target_projection(section_view).to_cols_array_2d(),

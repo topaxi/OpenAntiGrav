@@ -511,6 +511,10 @@ fn bind_group(
                 binding: 18,
                 resource: kept.shadow.sh_probe_buffer.as_entire_binding(),
             },
+            wgpu::BindGroupEntry {
+                binding: 19,
+                resource: kept.shadow.light_select_buffer.as_entire_binding(),
+            },
         ],
     })
 }
@@ -607,6 +611,8 @@ pub(super) fn scene_bind_group(
             shadow_entries[8],
             // The per-craft spherical-harmonic ambient, binding 18: Omega's `shCoeffs`.
             shadow_entries[9],
+            // The per-draw engine-light masks, binding 19, read by the vertex stage.
+            shadow_entries[10],
         ],
     });
 

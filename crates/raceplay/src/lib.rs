@@ -268,6 +268,8 @@ pub mod lap_messages;
 pub mod launch_hover;
 #[cfg(feature = "view")]
 pub mod leach_strip;
+#[cfg(feature = "view")]
+pub mod light_select;
 mod load;
 pub mod loader_log;
 mod lock;

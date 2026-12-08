@@ -78,6 +78,11 @@ pub fn merge(label: &str, models: Vec<Model>) -> Model {
             // the roles and dropping the index draws the surface as it drew
             // before this bit existed, which is the honest degradation.
             v.slots &= crate::mesh::slots::ROLE_MASK;
+            // The boxes are not merged either: a vertex keeps its lift and loses its bound.
+            v.quake = crate::mesh_render::light_select::pack_quake(
+                crate::mesh_render::light_select::unpack_quake(v.quake).0,
+                None,
+            );
             v
         }));
         out.indices
@@ -216,6 +221,7 @@ mod merge_tests {
             material_colour_factor: Vec::new(),
             material_flip_v: Vec::new(),
             material_quake: Vec::new(),
+            light_bounds: Vec::new(),
             material_tangent: Vec::new(),
             material_variants: Vec::new(),
             material_anim: Vec::new(),

@@ -108,6 +108,7 @@ fn model(mode: f32, second: &[[u8; 4]], u: f32, pairs: [[f32; 2]; 3]) -> Model {
         material_colour_factor: Vec::new(),
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
+        light_bounds: Vec::new(),
         material_tangent: Vec::new(),
         material_variants: Vec::new(),
         material_anim: Vec::new(),

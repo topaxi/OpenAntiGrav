@@ -198,6 +198,7 @@ pub const TITLE: &Title = &Title {
                 calmed_by_boost: false,
             },
             player_only: false,
+            draw_cap: None,
         }),
         front_faces_only: true,
     }),
