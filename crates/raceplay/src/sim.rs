@@ -250,6 +250,11 @@ pub struct RaceSim {
     /// Whether a destroyed craft comes back as the Eliminator brings it back, whatever the
     /// mode: [`Self::set_respawn_destroyed`]. A constant of the load, not hashed.
     pub(super) respawn_destroyed: bool,
+    /// Ticks after which an opponent holding a forward weapon fires it whatever its aim
+    /// gates say, under [`crate::FireLaw::Ours`]: [`Self::set_held_weapon_fires_after`].
+    /// A constant of the load, not hashed: the clock it reads is the hashed
+    /// `WeaponAi::held_ticks`.
+    pub(super) held_weapon_fires_after: Option<u32>,
     /// The slot whose weapon last got through to each craft, `None` while
     /// nobody's has. Eliminator-only bookkeeping - see `crate::eliminator`.
     pub(super) last_damager: [Option<u8>; oag_gameplay::MAX_SHIPS],

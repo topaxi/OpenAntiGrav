@@ -103,10 +103,11 @@ impl Race {
             air_trim: 0.0,
             plan: None,
         };
-        if self.core.sim.world.ships[slot]
-            .driver
-            .wants_to_fire(&context)
-            .is_none()
+        if !self.core.sim.held_too_long(slot)
+            && self.core.sim.world.ships[slot]
+                .driver
+                .wants_to_fire(&context)
+                .is_none()
         {
             return false;
         }
