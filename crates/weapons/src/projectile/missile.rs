@@ -108,7 +108,7 @@ pub const LAUNCH_SPEED_FLOOR_KMH: f32 = 14.4;
 ///
 /// **Recovered, confidence 88**: `Ship_AcquireLock` tests
 /// `0.9 < dot(normalize(to target), forward)`, about 26 degrees. A cosine, as in
-/// `oag_ai`'s `WEAPON_CONE`, to avoid `acos`.
+/// `oag_ai::Tuning::weapon_cone`, to avoid `acos`.
 pub const LOCK_CONE_COS: f32 = 0.9;
 
 /// How far round the houses a target may be, as along-track gap over range.
