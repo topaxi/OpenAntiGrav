@@ -735,64 +735,84 @@ fn cold_locate_sweep() {
 /// The Autopilot's opponent switch is the title's class and difficulty rule
 /// (`oag_title::opponent_autopilot::BY_CLASS_AND_DIFFICULTY`): VENOM flies the
 /// pickup and PHANTOM absorbs it, and RAPIER flies at Elite but absorbs at
-/// Ace, on all five titles, weapons on. Fails if a race starts with the
-/// switch the other way, or if the load stops reading the race's difficulty
-/// (RAPIER would then read the same at both levels).
+/// Ace, weapons on. Fails if a race starts with the switch the other way, or
+/// if the load stops reading the race's difficulty (RAPIER would then read the
+/// same at both levels).
+fn the_opponent_switch_reads_class_and_difficulty(image: &str, track: Option<&str>) {
+    let path = if image.starts_with("data/") {
+        oag_testdata::exact(image)
+    } else {
+        oag_testdata::image(image)
+    };
+    let Some(path) = path else {
+        return;
+    };
+    use oag_ai::Difficulty::{Ace, Elite};
+    for (class, difficulty, flies) in [
+        ("VENOM", Elite, true),
+        ("RAPIER", Ace, false),
+        ("RAPIER", Elite, true),
+        ("PHANTOM", Elite, false),
+    ] {
+        let loaded = oag_raceplay::load_sim(&oag_raceplay::Options {
+            source: path.display().to_string(),
+            class: class.to_string(),
+            mode: oag_race::Mode::SingleRace,
+            track: track.map(str::to_string),
+            seed: Some(1),
+            difficulty,
+            // The switch is read off the class, the difficulty and the
+            // title, never the track's art: the derived ribbon skips the
+            // `.rcsmodel` decode that is most of an Omega load.
+            ribbon: true,
+            ..oag_raceplay::Options::default()
+        })
+        .expect("loading the track");
+        let mut race = oag_raceplay::Race::start(
+            loaded.setup,
+            oag_raceplay::ViewSetup::headless(),
+            loaded.modules,
+        );
+        assert_eq!(
+            race.core.sim.engage_opponent_autopilot(1),
+            flies,
+            "{image} {class} {difficulty}"
+        );
+    }
+}
+
 #[test]
 #[ignore = "needs a disc image in data/images/"]
-fn an_opponent_flies_its_autopilot_by_class_and_difficulty() {
-    for (image, track) in [
-        (
-            "pulse-psp-usa.chd",
-            Some(r"Data\Environments\01_Track\track.vex"),
-        ),
-        (
-            "hdfury-ps3-eu-dec.iso",
-            Some("/data/environments/talons_junction/track.vex"),
-        ),
-        ("pure-psp-usa.chd", None),
-        ("omega-ps4-eu.pkg", None),
-        ("data/test-vpk/2048-PCSF00007-dlc1.vpk", None),
-    ] {
-        let path = if image.starts_with("data/") {
-            oag_testdata::exact(image)
-        } else {
-            oag_testdata::image(image)
-        };
-        let Some(path) = path else {
-            return;
-        };
-        use oag_ai::Difficulty::{Ace, Elite};
-        for (class, difficulty, flies) in [
-            ("VENOM", Elite, true),
-            ("RAPIER", Ace, false),
-            ("RAPIER", Elite, true),
-            ("PHANTOM", Elite, false),
-        ] {
-            let loaded = oag_raceplay::load_sim(&oag_raceplay::Options {
-                source: path.display().to_string(),
-                class: class.to_string(),
-                mode: oag_race::Mode::SingleRace,
-                track: track.map(str::to_string),
-                seed: Some(1),
-                difficulty,
-                // The switch is read off the class, the difficulty and the
-                // title, never the track's art: the derived ribbon skips the
-                // `.rcsmodel` decode that is most of an Omega load.
-                ribbon: true,
-                ..oag_raceplay::Options::default()
-            })
-            .expect("loading the track");
-            let mut race = oag_raceplay::Race::start(
-                loaded.setup,
-                oag_raceplay::ViewSetup::headless(),
-                loaded.modules,
-            );
-            assert_eq!(
-                race.core.sim.engage_opponent_autopilot(1),
-                flies,
-                "{image} {class} {difficulty}"
-            );
-        }
-    }
+fn an_opponent_flies_its_autopilot_by_class_and_difficulty_on_pulse() {
+    the_opponent_switch_reads_class_and_difficulty(
+        "pulse-psp-usa.chd",
+        Some(r"Data\Environments\01_Track\track.vex"),
+    );
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn an_opponent_flies_its_autopilot_by_class_and_difficulty_on_hd() {
+    the_opponent_switch_reads_class_and_difficulty(
+        "hdfury-ps3-eu-dec.iso",
+        Some("/data/environments/talons_junction/track.vex"),
+    );
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn an_opponent_flies_its_autopilot_by_class_and_difficulty_on_pure() {
+    the_opponent_switch_reads_class_and_difficulty("pure-psp-usa.chd", None);
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn an_opponent_flies_its_autopilot_by_class_and_difficulty_on_omega() {
+    the_opponent_switch_reads_class_and_difficulty("omega-ps4-eu.pkg", None);
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn an_opponent_flies_its_autopilot_by_class_and_difficulty_on_2048() {
+    the_opponent_switch_reads_class_and_difficulty("data/test-vpk/2048-PCSF00007-dlc1.vpk", None);
 }
