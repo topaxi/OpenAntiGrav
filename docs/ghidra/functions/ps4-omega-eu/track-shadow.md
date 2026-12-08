@@ -519,6 +519,38 @@ two are not at the same pose at the same time; match by track position). What it
 - To settle placement: the racer table's position (`RACER_TABLE` in the driver) read from `/proc/<pid>/mem` per
   frame, and a livery the hull shows light on (the Feisar teal), over several boots; about 3 h.
 
+#### A stripe narrower than the craft: ours shades a band, not the whole hull (2026-12-08)
+
+Play report: "we hit a thin stripe of shadow and the whole craft is darkened". Ours, same method as above (tint patch,
+`--motion-blur off`, 1920x1080), Modesto Heights, Feisar, held throttle, every tick 371 to 376 and 400 to 407 (the two
+short pulses after the start gantry; the long one is ticks 338 to 350). Shaded share of the hull's pixels, then the
+share in the hull's front, middle and rear thirds by screen row (the share never falls under about 0.5 outside a
+shadow: the craft's own faces turned from the sun):
+
+| Tick | 371 | 372 | 373 | 374 | 375 | 376 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Whole hull | 0.52 | 0.62 | 0.84 | 0.88 | 0.66 | 0.50 |
+| Front, middle, rear | .21 .73 .45 | .54 .74 .54 | .96 .94 .69 | .57 .98 .91 | .16 .77 .74 | .17 .72 .43 |
+
+Ticks 402 to 406 give 0.79, 0.92, 0.95, 0.87, 0.69, the second pulse, with the nose lit at 406 (.18). So the shade
+of a pulse as short as 3 ticks (about 4 units of travel) is **a band that moves from the nose to the tail**: the share
+peaks at 0.88 and the front third is lit again while the rear is still shaded (tick 374: .57 against .91). The hull
+is never shaded all at once there.
+
+**Why it is per pixel, with no coarseness to blame (confidence 85, code read plus the series).** The hull reads the
+circuit's depth map per fragment (`circuit_shade`, `mesh/shaders/shadow.wesl`): the box is 14 units across the sun
+(`CIRCUIT_SHADE_HALF_EXTENT` 7) over `self_shadow::SIZE` 512 texels, so a texel is 0.027 units; the nine-tap mean spans
+plus or minus one texel (0.08 units) and the push toward the sun is about 0.08 units. A stripe of a few tenths of a unit
+or more is resolved; none of the box, the texel, the kernel or the bias widens a stripe to the hull. It is not one
+sample per craft.
+
+**What can still read as "the whole craft":** the craft's own faces turned from the sun are dark at all times (the 0.5
+floor), so a band across the sun-facing half darkens what is left of the lit part, and the nose, which is lit last and
+first, is the small share a player looks at; a 3-tick pulse is 50 ms at 60 Hz. The original at the same stripe was
+not measured (the black livery of the one boot and 10 frames a second, above), so "ours is whole and the original
+partial" is not shown: ours is partial. No fix is warranted on this evidence. To settle it on the original: its
+racer position per frame and a lighter livery, as listed above.
+
 ## Open
 
 - The pass for each model instance at `0x015fb15e`: the fit of its box and its first two axes to the craft, the query
