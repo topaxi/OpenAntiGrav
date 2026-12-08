@@ -764,6 +764,10 @@ fn state_of(session: &mut Session) -> State {
             state.endrace_options = Some(menu.options().iter().copied().map(id).collect());
             state.endrace_option = menu.selected().map(id);
         }
+        if let Some((options, selected)) = stage.endrace.as_ref().and_then(|e| e.pure_menu()) {
+            state.endrace_options = Some(options.into_iter().map(str::to_string).collect());
+            state.endrace_option = selected.map(str::to_string);
+        }
         state.hash = Some(format!("{:016x}", stage.race.core.sim.state_hash()));
         state.sim_tick = Some(stage.race.core.sim.world.tick);
         state.pilot_assist = Some(stage.race.core.sim.pilot_assist_level().name().to_string());

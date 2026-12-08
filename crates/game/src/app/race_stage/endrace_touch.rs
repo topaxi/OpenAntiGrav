@@ -250,6 +250,8 @@ pub(crate) enum EndRace {
     Disc(Box<EndRaceRuntime>),
     /// 2048's `RaceSummary` pages.
     Touch(Box<TouchRuntime>),
+    /// Pure's `Race End *` chain.
+    Pure(Box<super::endrace_pure::PureRuntime>),
 }
 
 impl std::fmt::Debug for EndRace {
@@ -257,6 +259,7 @@ impl std::fmt::Debug for EndRace {
         match self {
             Self::Disc(runtime) => runtime.fmt(f),
             Self::Touch(_) => f.write_str("EndRace::Touch"),
+            Self::Pure(_) => f.write_str("EndRace::Pure"),
         }
     }
 }
@@ -267,6 +270,7 @@ impl EndRace {
         match self {
             Self::Disc(runtime) => runtime.space(),
             Self::Touch(runtime) => runtime.space(),
+            Self::Pure(runtime) => runtime.space(),
         }
     }
 
@@ -276,6 +280,20 @@ impl EndRace {
             Self::Disc(runtime) if runtime.on_menu() => Some(runtime.menu()),
             _ => None,
         }
+    }
+
+    /// Pure's `Proceed Menu` rows (their string ids) and the selected one, while it is up.
+    pub(crate) fn pure_menu(&self) -> Option<(Vec<&'static str>, Option<&'static str>)> {
+        let Self::Pure(runtime) = self else {
+            return None;
+        };
+        let flow = runtime.flow();
+        flow.on_menu().then(|| {
+            (
+                flow.choices().iter().map(|c| c.idstring()).collect(),
+                flow.choices().get(flow.cursor()).map(|c| c.idstring()),
+            )
+        })
     }
 
     /// Whether `Race End Photo` is up - never, on the touch pages.
@@ -302,6 +320,9 @@ impl EndRace {
                 runtime.draw(device, queue, encoder, view, viewport, target_size);
             }
             Self::Touch(runtime) => runtime.draw(device, queue, encoder, view, viewport),
+            Self::Pure(runtime) => {
+                runtime.draw(device, queue, encoder, view, viewport, target_size);
+            }
         }
     }
 }

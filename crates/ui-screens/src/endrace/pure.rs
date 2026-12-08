@@ -15,7 +15,7 @@ use oag_ui::pointer::{Pointer, contains};
 use oag_ui::screen::argb_to_rgba;
 
 use super::Layout;
-use super::draw::{face_scale, font_line_height};
+use super::draw::font_line_height;
 
 /// The screen that frames every page: a tinted panel with a rule above and below.
 pub const BOX_AREA: &str = "EndRace BoxArea";
@@ -176,12 +176,13 @@ impl Plan {
     }
 }
 
-/// One row of a page's table: the three cells the screen places at `Line N Root`, `Line N`
-/// and `Line N Ext` (or `Line N Time`/`Line N Pos`, `Line N Right`).
+/// One row of a page's table: the cells the screen places at `Line N Root`, `Line N`,
+/// `Line N Time` and `Line N Ext` (`Right` or `Pos`, whichever the page authors last).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Row {
     pub root: String,
     pub value: String,
+    pub time: String,
     pub extra: String,
 }
 
@@ -285,17 +286,9 @@ impl Flow {
     }
 }
 
-/// What the page's rows are called on the disc, per page: the `Line N` widget names.
-fn row_names(page: Page) -> [&'static str; 3] {
-    match page {
-        Page::Results | Page::ZoneResults => ["Root", "", "Ext"],
-        Page::AllPlayers => ["Root", "", "Right"],
-        _ => ["Root", "", "Pos"],
-    }
-}
-
 /// The text a row's widget shows, off `model`, by widget name; `None` where the engine has
-/// nothing to say (the widget stays blank).
+/// nothing to say (the widget stays blank). A page's columns are `Line N Root` (the place or
+/// label), `Line N` (the value), `Line N Time` and then the last of `Ext`, `Right` or `Pos`.
 fn cell(model: &Model, page: Page, name: &str) -> Option<String> {
     let rows: &[Row] = match page {
         Page::Results => &model.laps,
@@ -306,23 +299,19 @@ fn cell(model: &Model, page: Page, name: &str) -> Option<String> {
         _ => return None,
     };
     let (row, kind) = if let Some(rest) = name.strip_prefix("Total") {
-        let row = model.total.as_ref()?;
-        (row, rest.trim())
+        (model.total.as_ref()?, rest.trim())
     } else {
         let rest = name.strip_prefix("Line ")?;
         let (digits, kind) = rest.split_once(' ').unwrap_or((rest, ""));
         let index: usize = digits.parse().ok()?;
         (rows.get(index.checked_sub(1)?)?, kind)
     };
-    let names = row_names(page);
-    let text = if kind == names[0] {
-        &row.root
-    } else if kind.is_empty() {
-        &row.value
-    } else if kind == names[2] || kind == "Time" {
-        &row.extra
-    } else {
-        return None;
+    let text = match kind {
+        "Root" => &row.root,
+        "" => &row.value,
+        "Time" => &row.time,
+        "Ext" | "Right" | "Pos" => &row.extra,
+        _ => return None,
     };
     (!text.is_empty()).then(|| text.clone())
 }
@@ -333,6 +322,34 @@ fn skipped(page: Page, name: Option<&str>) -> bool {
     let Some(name) = name else { return false };
     matches!(name, "Enter Tag" | "DebugInfo" | "SyncMessage")
         || (page == Page::Save && name != "Profile" && name != "ProceedMessage")
+}
+
+/// The face a widget's `font` is drawn at: `InGame` and `Stats` are the `small` face on Pure
+/// (`LTe50325.fnt` is not loaded, so the menu face scaled stands in, as the chain's help line
+/// does), `Default` the `default` one.
+fn face(layout: &Layout, font: &str) -> f32 {
+    match font.to_ascii_lowercase().as_str() {
+        "default" => layout.faces.default,
+        "small" | "ingame" | "stats" => layout.faces.small,
+        _ => 1.0,
+    }
+}
+
+fn text_draw(text: &oag_ui::screen::Text, content: &str, layout: &Layout) -> Draw {
+    Draw::Text {
+        x: text.x * layout.scale[0],
+        y: text.y * layout.scale[1],
+        scale: text.scale * face(layout, &text.font),
+        color: argb_to_rgba(text.color),
+        border: None,
+        align: match text.align.to_ascii_lowercase().as_str() {
+            "right" => Align::Right,
+            "centre" | "center" => Align::Centre,
+            _ => Align::Left,
+        },
+        text: content.to_string(),
+        wrap_width: text.wrap_width,
+    }
 }
 
 /// The page's draw list in 480x272 layout space scaled by [`Layout::scale`]: the box, the page's
@@ -383,7 +400,7 @@ pub fn draw_list(
             .and_then(|name| cell(model, page, name))
             .or_else(|| text.string.clone());
         if let Some(words) = words {
-            out.push(super::draw::text_draw(text, &words, layout));
+            out.push(text_draw(text, &words, layout));
         }
     }
     if page == Page::EndTournament {
@@ -394,7 +411,7 @@ pub fn draw_list(
             out.push(Draw::Text {
                 x: 160.0 * scale[0],
                 y: 55.0 * scale[1],
-                scale: layout.faces.default,
+                scale: face(layout, "InGame"),
                 color: [1.0; 4],
                 border: None,
                 align: Align::Centre,
@@ -426,7 +443,7 @@ fn end_tournament_words(model: &Model, layout: &Layout, strings: &StringTable) -
                 .texts
                 .iter()
                 .find(|text| text.name.as_deref() == Some(name))?;
-            Some(super::draw::text_draw(text, strings.get_or_id(id), layout))
+            Some(text_draw(text, strings.get_or_id(id), layout))
         })
         .collect()
 }
@@ -451,7 +468,7 @@ fn menu_draw(flow: &Flow, layout: &Layout, strings: &StringTable) -> Vec<Draw> {
             Draw::Text {
                 x: menu.x * layout.scale[0],
                 y: (menu.y + index as f32 * font_line_height(&menu.font)) * layout.scale[1],
-                scale: menu.scale * face_scale(layout, &menu.font),
+                scale: menu.scale * face(layout, &menu.font),
                 color,
                 border: None,
                 align: match menu.align.to_ascii_lowercase().as_str() {
