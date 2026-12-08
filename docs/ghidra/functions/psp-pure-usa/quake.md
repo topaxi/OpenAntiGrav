@@ -179,8 +179,9 @@ bytes (leading floats, links, path and `t` range) are not decoded.
 4. **The second instance.** The loop runs twice and `_DAT_0028b668 = 2` on a fork (a span
    with two forward neighbours); Vineta K was not checked for a fork, and ours is a single
    instance.
-5. **The VR build:** `WO_QUAKE_VR` and the dropped lift (`0x08a8f604`) are not wired; the
-   flag's meaning is not read here.
+5. **The VR build:** `WO_QUAKE_VR` and the dropped lift (`0x08a8f604`) **wired 2026-12-08**
+   (`oag_title::Effects::quake_vr`, `oag_raceplay::EffectHandles::with_vr_fx`; the circuit's
+   own `<VrFx>`, off in a Zone race as for the sound banks). Not yet paired against PPSSPP.
 6. **`WO_QUAKE_NEW_ROCKS`**: no spawn found; if one exists it is behind a name this page did not find.
 
 ## Cross-title

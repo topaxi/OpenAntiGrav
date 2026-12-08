@@ -378,6 +378,17 @@ pub enum ColourWalk {
     LightBlend,
 }
 
+/// A title's Quake on a circuit that asks for its VR presentation set
+/// (`TrackStartup.xml`'s `<VrFx>`): the effect that replaces [`Trigger::Quake`]'s and the look
+/// it is placed with.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct QuakeVr {
+    /// The effect the wave plays in place of the title's own.
+    pub effect: EffectSpec,
+    /// How the wave is placed and washes the screen with it.
+    pub look: QuakeLook,
+}
+
 /// A title builds its own from [`Self::engine`] or [`Self::NONE`] with
 /// [`Self::with`], which stands in for the struct-update syntax ADR-0058 item 4
 /// names: an array cannot be updated field by field.
@@ -446,6 +457,9 @@ pub struct Effects {
     /// How the Quake wave is placed and washes the screen: its frame is read
     /// only for a title whose [`Self::extents`] list `WO_QUAKE`.
     pub quake_look: QuakeLook,
+    /// The Quake a circuit with `<VrFx>` plays instead of [`Trigger::Quake`]'s; `None` on a title
+    /// with no such set. Its effect is loaded with the title's others (`Self::names_on`).
+    pub quake_vr: Option<QuakeVr>,
     /// Whether the original fires [`Trigger::TrailHitship`] by itself. `false` on a title that
     /// authors the burst but whose executable never spawns it (2048 and Omega: their CPU ports of
     /// HD's `Trails` SPU job never set the hit bit,
@@ -615,6 +629,7 @@ impl Effects {
         colour_walk: ColourWalk::Forward,
         colour_walk_in: &[],
         quake_look: QuakeLook::track(Origin::InheritedFrom("Wipeout Pulse")),
+        quake_vr: None,
         trail_hits_native: false,
         near_law: None,
         craft_blast_carry: None,
@@ -710,7 +725,10 @@ impl Effects {
 
     fn names_where(&self, keep: impl Fn(&EffectSpec) -> bool) -> Vec<&'static str> {
         let mut names: Vec<&'static str> = Vec::new();
-        let triggered = Trigger::ALL.iter().filter_map(|&t| self.on(t));
+        let triggered = Trigger::ALL
+            .iter()
+            .filter_map(|&t| self.on(t))
+            .chain(self.quake_vr.as_ref().map(|vr| &vr.effect));
         for name in triggered
             .filter(|spec| keep(spec))
             .map(|spec| spec.effect)

@@ -130,7 +130,7 @@ four Zone circuits; `TrackStartup.xml` already parsed by `oag_tables::trackstart
 banks) the Quake's `extents` and `quake_look` lists need `WO_QUAKE_VR` beside `WO_QUAKE` or the wave draws as
 the blob again, and the white-streak census row for it is the `bits` emitter (class 6, still white, wants the
 same capture as `WO_QUAKE`'s). Capture that decides it: Quake fired on `Karbonis`/`Sagarmartha`
-(Classic) with `psp-pure-weapon-fire.py 3`, paired with ours. Ready to wire except that capture.
+(Classic) with `psp-pure-weapon-fire.py 3`, paired with ours. **Wired 2026-12-08** (`Effects::quake_vr`; the swap, the dropped lift and `extents` are unit-tested, and `pure_race_ground_truth::a_circuit_that_authors_vrfx_loads_the_classic_sound_banks_and_no_other_does` pins which circuits swap); the PPSSPP pair stays open.
 
 ## `WO_QUAKE_NEW_ROCKS` - loaded, never spawned
 

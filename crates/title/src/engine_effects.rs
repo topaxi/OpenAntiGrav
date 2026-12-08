@@ -172,6 +172,21 @@ pub const SHURIKEN_EXPIRE_EFFECT: &str = "WO_SHURIKEN_EXPIRE";
 /// root glow, `fat_streaks`, a `SMOKERING` and `Fire_Emitter`.
 pub const TRACK_BLAST_EFFECT: &str = "WO_ROCKET_EXPLO_TRACK";
 
+/// What Pure's Rocket spawns where it hits **track geometry**: a rock-debris burst at the hit
+/// point in an identity frame, no attach.
+///
+/// **Recovered, confidence 92 (live on PPSSPP).** `Rocket_Update` (`0x0885f464` and `0x0885f678`)
+/// (`docs/ghidra/functions/psp-pure-usa/particle-spawn-census.md`).
+pub const TRACK_ROCK_DEBRIS_EFFECT: &str = "WO_TRACK_ROCK_DEBRIS";
+
+/// Pure's Quake wave on a circuit that authors `<VrFx Type="1"/>`, in place of
+/// [`QUAKE_EFFECT`].
+///
+/// **Recovered, confidence 92 (live on PPSSPP).** `Quake_Update` (`0x0887a330`, fourcc `QUVR`),
+/// chosen when the byte `0x08a8f604` is non-zero
+/// (`docs/ghidra/functions/psp-pure-usa/particle-spawn-census.md`).
+pub const QUAKE_VR_EFFECT: &str = "WO_QUAKE_VR";
+
 /// The explosion a rocket that hits a **craft** plays.
 ///
 /// **Recovered, confidence 72.** `Rocket_SpawnCraftExplosion_q` (`0x0886ed34`),
