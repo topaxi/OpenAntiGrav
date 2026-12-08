@@ -150,6 +150,9 @@ that reaches only the housing.
   draw's bounding sphere, stopping at six; `FUN_0165b760` is the same over a box and takes only owner
   `-1`. A count of 3 or 5 is padded to 4 or 6 with the zero record. Callers: `FUN_0127a130`,
   `Scene_PrepareFrame`'s 1.07 twin `FUN_015f2d30`, `FUN_01606410`, `FUN_01610fa0`, `FUN_01618bb0`.
+- **Wired (2026-12-08, lane `light-select-wire`; ported from 2048).** `Title`'s `draw_cap` for Omega is six with `BoxAgainstSphere`; the
+  selection runs on the loader's vertex box of each static circuit submesh, and the lights are ours' engines in grid order. See
+  `vita-2048-eu-v104/engine-light.md`, "The per-draw selection, wired", for the numbers.
 - **The bind (80).** The caller copies the first `0x20` bytes of each picked record into the draw's
   constant block as two vectors, `(position, 1 / range)` and `(colour, range)`
   (`FUN_0127a130`, after `0x0127b6b6`). The executable names twelve constants,

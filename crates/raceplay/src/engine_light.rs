@@ -294,12 +294,12 @@ impl Race {
             .collect()
     }
 
-    /// How many engine lights one circuit draw keeps (`EngineLightLaw::draw_cap`), or `None` where
+    /// How a circuit draw selects engine lights (`EngineLightLaw::draw_cap`), or `None` where
     /// the title's draws take every light in range.
     #[must_use]
-    pub fn engine_light_draw_cap(&self) -> Option<usize> {
+    pub fn engine_light_draw_cap(&self) -> Option<oag_title::flare::DrawCap> {
         let light = self.view.engine_lights.iter().flatten().next()?;
-        light.law.draw_cap.map(usize::from)
+        light.law.draw_cap
     }
 
     /// The order the original's candidate list holds this frame's engine lights, as indices into
