@@ -752,6 +752,9 @@ def read_guest(pid, reads):
         def raw(addr, n):
             mem.seek(HOST_WINDOW[0] + addr)
             return mem.read(n)
+        if os.environ.get("OAG_SCAN_LIGHT_UPLOAD") and not LIGHT_SCAN["done"] and struct.unpack("<I", raw(0x816AEEE0, 4))[0] >= 7:
+            LIGHT_SCAN["done"] = True
+            got["light_scan"] = scan_light_upload(pid)
         for name, addr, kind in reads:
             if isinstance(addr, tuple):
                 addr = struct.unpack("<I", raw(addr[0], 4))[0] + addr[1]
@@ -761,6 +764,45 @@ def read_guest(pid, reads):
             b = raw(addr, 1 if kind == "u8" else 4)
             got[name] = {"f32": lambda b: struct.unpack("<f", b)[0], "u32": lambda b: struct.unpack("<I", b)[0], "u8": lambda b: b[0]}[kind](b)
     return got
+
+
+#: `--scan-light-upload`: once, on the first sample that finds the candidate list holding seven or more records (count at guest
+#: 0x816aeee0), every place in the guest window holding the grid engine light's uploaded colour (three f16, `3.0, 0.5, 0.1`, then a zero
+#: half) or its record's colour (three f32); a hit's 32 bytes either side come back as hex, with its guest address.
+LIGHT_SCAN = {"done": False}
+
+
+def scan_light_upload(pid):
+    import struct
+    pats = {"f16_colour": bytes.fromhex("00420038662e0000"), "f32_colour": struct.pack("<3f", 3.0, 0.5, 0.1)}
+    found = {}
+    with open("/proc/%d/maps" % pid) as maps, open("/proc/%d/mem" % pid, "rb", 0) as mem:
+        regions = []
+        for line in maps:
+            f = line.split()
+            a, b = [int(x, 16) for x in f[0].split("-")]
+            if f[1].startswith("rw") and HOST_WINDOW[0] <= a < HOST_WINDOW[1]:
+                regions.append((a, min(b, HOST_WINDOW[1])))
+        for name, pat in pats.items():
+            hits = []
+            for a, b in regions:
+                pos = a
+                while pos < b:
+                    n = min(b - pos, 32 << 20)
+                    try:
+                        mem.seek(pos)
+                        buf = mem.read(n)
+                    except OSError:
+                        break
+                    i = buf.find(pat)
+                    while i >= 0:
+                        lo = max(0, i - 32)
+                        hits.append({"guest": "%#x" % (pos + i - HOST_WINDOW[0]), "context_from": "%#x" % (pos + lo - HOST_WINDOW[0]), "hex": buf[lo:i + len(pat) + 32].hex()})
+                        i = buf.find(pat, i + 1)
+                    pos += n
+            found[name] = hits[:60]
+            found[name + "_count"] = len(hits)
+    return found
 
 
 def parse_guest_address(text):
