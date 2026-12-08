@@ -139,11 +139,11 @@ The first (22 entries at `0x08a8e394`, count at `0x08a8e3ec`) is the preload lis
 (`FUN_0893b3a4` on each path, flag `0x08a8a390`): the file is loaded into the manager's table. The second
 (`0x08aac614`, a boot-time load list walked by `FUN_08899698`) is the same kind. A spawn needs the bare name's
 hash: no bare string `WO_QUAKE_NEW_ROCKS` exists (`strings`), no `lui`/`addiu` pair builds a pointer into the
-path at `+10` (`0x08a47bf6`, `0x08a50152`: no xrefs), and the 27 spawn sites above name 22 other effects. Where it
+path at `+10` (`0x08a47bf6`, `0x08a50152`: no xrefs), and the 27 spawn sites above name 24 distinct effects, none of them this one. Where it
 is not: not in `Quake_Update`, not in any other spawn function, not by an alternate name. A name can still be
 assembled from data (`Data\Psys\%s.POB` at `0x08a4594c`/`0x08a498cc`, read by `FUN_08871eb8`, no direct callers,
 virtual); no `.xml`/`.bin` blob of `Data.wad` holds the text `QUAKE_NEW_ROCKS` (`grep -a` over all 841 blobs)
-nor the hash `635738c0` of its path. It is a cut variant of the Quake (same names, `bobs` blend 1, one
+nor the WAD path hash `635738c0` of its file. It is a cut variant of the Quake (same names, `bobs` blend 1, one
 emission, rock debris texture). Next if ever needed: a live watch on `FUN_0893b6f8` for a matching hash during
 a Quake (not done: the hash of `WO_QUAKE_NEW_ROCKS` is not known to be reachable).
 
@@ -151,21 +151,36 @@ a Quake (not done: the hash of `WO_QUAKE_NEW_ROCKS` is not known to be reachable
 
 Negative, confidence 78. The effect is in `Data.wad` (`00605`, path hash `0xefafab1e` of
 `Data\Psys\WO_VR_ENV_SPARK.POB`; one class-6 emitter `WO_VR_ENV_SPARK`, shape 7, 5 ticks, 2 per emission) but:
-no string `VR_ENV_SPARK` in `BOOT.BIN` (USA and EU), no spawn site (census above), not in either path table
+no string `VR_ENV_SPARK` in `BOOT.BIN` (USA and EU, `strings -a | rg -i`, both empty), no spawn site (census above), not in either path table
 (neither preload list carries it), no `.xml`, `.bin` (circuit placed-effect lists, where `WO_MODESTO_STEAM_A` and
 `WO_BLUE_WELDER` are named) or `.vex` blob holds its name (`grep -ai` over all 841 blobs), and neither the path
-hash `efafab1e` nor the bare-name hash `49f3f050` occurs in any blob or the executable. The one writer of the
-placed-effect names is data; it is not named there. Not found because it is not used (a leftover of the VR
+hash `efafab1e` nor the bare-name hash `49f3f050` (`oag-wad hash`, a file-table form; the executable hashes names at run time) occurs in any blob or the executable. Not found because it is not used (a leftover of the VR
 (Classic) set's authoring tool), unless a name is built at run time from a format string the strings do not show.
 Not wired; nothing to wire.
+
+## Where data-named effects do spawn (the next address to try)
+
+Not all spawns go through `Psys_Spawn`. `FUN_08871d90` (the same constructor on an already resolved resource) has two
+callers, both read: `FUN_08937cb8` (`0x08937cb8`), called once from `FUN_08848bf8` (`0x08849150`, the `TrackStartup.xml`
+parser), is the **weather**: it spawns the resource its caller resolved from the XML's `EnvPsys` path (tags `FXW1`,
+`FXW2`); and `FUN_0893c450` (`0x0893c450`), called from `ParticleSystem_UpdateParticles` and `FUN_0893c7cc`, is the
+**child-emitter spawn** (tag `DEAT`: a particle's trail child). A data-named effect therefore comes from a circuit's
+`TrackStartup.xml` (`EnvPsys`, `ScreenPsys`) or a parent effect's children; `WO_VR_ENV_SPARK` is named in neither (the
+weather lists are `WO_RAIN` and `WO_SNOW`, and its own file has one emitter and no children). The consumer of the `.bin`
+placed-effect lists (`WO_MODESTO_STEAM_A`, `WO_BLUE_WELDER`) is not among the `jal` callers of either constructor and
+was not found; next address to try: what `FUN_08848bf8` does with that blob. `FUN_08848bf8` walks the `LevelFx`
+element only when `*(char *)(_DAT_0028a960 + 0x5ded) == 0` ([`ship-models.md`](ship-models.md), "A second, separate
+consumer of VR"), so the `<VrFx>` byte stays 0 in a mode where that test fails and the Quake then plays `WO_QUAKE`.
+The wreck's `local_3c` and `local_40` in `Ship_SpawnExplosionSmall` are `0x2763e8` and `0x276400`, the strings
+`WO_SHIP_FXNODE_EXPLO` and `WO_SHIP_DEATH_SPARKS` (file offsets `0x276468`, `0x276480` less `0x80`).
 
 ## Names
 
 `names.tsv`: `Psys_Spawn` (78), `ParticleManager_FindResource` (72), `Track_VrFxFlag` (85, data).
 Confidence rubric: `docs/reverse-engineering/confidence-rubric.md`.
 
-## Cross-title check (2048 and Omega)
+## Cross-title check
 
-Not applicable: Pure's own executable and its own `Data\Psys` files. `WO_TRACK_ROCK_DEBRIS` is a Pulse-PS2
+The 2048/Omega check does not apply: Pure's own executable and its own `Data\Psys` files. `WO_TRACK_ROCK_DEBRIS` is a Pulse-PS2
 name that Pure also ships (`rocket-and-collision-fx.md`); the Pulse PSP rocket's track trigger
-(`Trigger::TrackBlast`) is a different file. Checked, differs.
+(`Trigger::TrackBlast`) is a different file. 
