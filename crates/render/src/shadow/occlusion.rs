@@ -35,8 +35,9 @@
 //! `23_Track`/`24_Track` Tech De Ra, `07_Track`/`15_Track` Sol 2 (`DATA00`'s
 //! `definition.xml`) - and the clear only shows where a chunk covers part of a craft's box and
 //! not the rest: a layer nothing drew into is left unnamed, so the hull reads full sun there.
-//! It also draws every chunk in reach, where the original draws only the two
-//! carrier families and skips the flat-ambient one.
+//! On HD it also draws every chunk in reach, where the original draws only the two
+//! carrier families and skips the flat-ambient one. On 2048 it draws the original's own
+//! set in its order ([`select`]).
 //!
 //! The other factor of the original's gate - the craft's own depth map, its
 //! self-shadow - is [`super::self_shadow`], owned by [`Maps`] so the two are
@@ -116,8 +117,8 @@ pub const SIZE: u32 = 256;
 /// ([`super::map::CRAFT_REACH`], 70 units either side) is the only bound that
 /// way. Deep enough that an overhead deck is in the box - and, with no depth
 /// test, whichever of the deck and the road under it draws later is what the
-/// hull reads. The original's chunk order there is unread; this pass draws in
-/// the model's own draw order.
+/// hull reads. 2048's order is read ([`select`]); HD's is not, and there this pass
+/// draws in the model's own draw order.
 pub const RADIUS: f32 = 10.0;
 
 /// Bytes per layer uniform: one `mat4x4`, padded to the dynamic-offset

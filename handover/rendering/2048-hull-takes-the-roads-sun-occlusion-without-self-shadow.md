@@ -1,8 +1,8 @@
 ---
-status: measure
+status: ready-to-wire
 titles: [2048, hd]
 updated: 2026-12-08
-summary: "Layer 0 is black from the pass's draw set and order, not the lightmap decode: read the original's 7 sub-meshes, then flip Built"
+summary: "Draw set and order wired (the original's wohdtrack list, Moa Therma and Ubermall draw for draw): the lead decides the Built flip"
 size: M (55)
 difficulty: medium (55)
 ---
@@ -14,6 +14,15 @@ difficulty: medium (55)
 per-craft map? Yes, from the track's baked sun visibility" (confidence 75, static read, two sites per link).
 
 ## Open
+
+- **The draw set is wired (2026-12-08, `2048-occl-draw-set`; `ship-shadows.md`, "Which sub-meshes the pass draws", 85).**
+  The original walks a load-time list of the mesh objects named `wohdtrack` (no pad, reflect or refract name), tests
+  each object's authored sphere, and draws its lightmapped submeshes in order. Ours now does the same; Moa Therma's and
+  Ubermall's grid frames draw the original's captured index lists exactly, and layer 0's centre reads 254.5 and 255.0
+  (original 254.7 and 255.0). Hull window error over the 15 pairs: `off` 8.2, `original` 6.5 (9.2 before the fix).
+  **`original_shadows: Built` for 2048 can go ahead on these numbers**: it is now closer than `off` on average and on
+  eight pairs, further on four (moa-therma by 8 grey, chenghou-project 6, dlc-vineta-k 3, modesto-heights 1). The lead
+  decides the flip (step 2 below).
 
 - **The law to wire.** The eight craft nearest the camera each get a tile of one 128 x 128 one-channel atlas. Tile 0 is
   128 x 64, tile 1 is 64 x 32 and the rest are 32 x 32. Into each tile the lightmapped track sub-meshes in the craft's
@@ -87,7 +96,10 @@ per-craft map? Yes, from the track's baked sun visibility" (confidence 75, stati
 
 ## Next Steps
 
-0. Step 1 above: the original's draw selection and order into slot 0 (a RenderDoc read of the captured draws against ours' chunk list; about 3 hours, may need a re-capture for the vertex ranges).
+0. ~~Step 1 above: the original's draw selection and order into slot 0~~ done (`2048-occl-draw-set`). Next: the lead's call on
+   the `Built` flip (one line in `crates/2048/src/lib.rs`, plus the doc comments step 2 names). Then Moa Therma's residual
+   (hull 11 grey dark with the mask matching): the box fit (`ShipSunOcclusion_BuildMatrices_q`, `craft + 0x48` live) is the
+   next read, about 2 hours with a Vita3K boot.
 1. Read `crates/raceplay/src/scene/frame/shadow.rs` around `render_sun_occlusion` and the hull's occlusion-layer word,
    then add the variant (step 1 above). About 2 hours with a test.
 2. Compare the Empire Climb and Queens Mall pairs' hull boxes before and after. The `2048-grid-dark-bias` thread's
