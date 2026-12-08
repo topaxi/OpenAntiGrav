@@ -27,6 +27,7 @@ mod personality_tests;
 mod provocation_tests;
 mod ramming_tests;
 mod reaction_tests;
+mod weapon_use_tests;
 mod yielding_tests;
 
 fn placed(place: u8) -> Field {

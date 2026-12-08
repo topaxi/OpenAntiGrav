@@ -40,6 +40,16 @@ const WEAPON_MIN_RANGE: f32 = 20.0;
 /// has time to go round it.
 const MINE_RANGE: f32 = 120.0;
 
+/// What a held weapon waits for before it is used, which sets how long
+/// [`Driver::absorbs_stale`] lets it wait.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Patience {
+    /// A rival in its sights, behind it, or a threat: everything but a boost.
+    Shot,
+    /// A straight it can afford to boost down (the Turbo).
+    Straight,
+}
+
 impl Driver {
     /// Whether this driver would put a forward weapon in the air this tick, and
     /// at whom. The target slot comes back although a Rocket is unguided,
@@ -162,5 +172,45 @@ impl Driver {
             return None;
         }
         Some(rival.slot)
+    }
+
+    /// Whether to absorb a weapon this driver has held `held_ticks` without using it,
+    /// waiting for what `patience` names, with the next armed weapon pad `pad_ahead`
+    /// units ahead along the line (`None` past [`Tuning::stale_absorb_reach`] or with
+    /// none armed).
+    ///
+    /// **Ours**, for [`crate::Tuning`]'s own fire rule: a craft holding a weapon its gates
+    /// keep declining crosses every pad with a full slot and takes nothing. Absorbing just
+    /// before a pad turns the weapon into energy and the pad into the next pickup. Both
+    /// gates: held past [`Tuning::stale_absorb_ticks`] (a boost:
+    /// [`Tuning::stale_absorb_straight_ticks`]), and a pad to take next, so a weapon is
+    /// never thrown away on a stretch with nothing to replace it.
+    #[must_use]
+    pub fn absorbs_stale(
+        &self,
+        ctx: &Context<'_>,
+        held_ticks: u32,
+        patience: Patience,
+        pad_ahead: Option<f32>,
+    ) -> bool {
+        let stale = match patience {
+            Patience::Shot => ctx.tuning.stale_absorb_ticks,
+            Patience::Straight => ctx.tuning.stale_absorb_straight_ticks,
+        };
+        held_ticks >= stale
+            && pad_ahead.is_some_and(|distance| distance < ctx.tuning.stale_absorb_reach)
+    }
+
+    /// Whether to put a held Shield up now, with the nearest threat `threat` units
+    /// away: a shot closing on the craft, a charge it is about to trip, a beam
+    /// fastened to it. The caller measures it; this crate does not know what a weapon
+    /// is.
+    ///
+    /// **Ours.** A Shield raised with nothing coming is wasted; one held until
+    /// something is is what a player does. A Shield held with no threat at all is
+    /// still spent: [`Self::absorbs_stale`] trades it at the next pad.
+    #[must_use]
+    pub fn raises_shield(&self, ctx: &Context<'_>, threat: Option<f32>) -> bool {
+        threat.is_some_and(|distance| distance < ctx.tuning.shield_threat_range)
     }
 }

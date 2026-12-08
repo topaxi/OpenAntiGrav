@@ -12,8 +12,10 @@
 //! ```
 //!
 //! Each circuit writes `<OAG_SWEEP_OUT>/<circuit>.tsv`, one row per law, seed and
-//! kind. `OAG_SWEEP_SEEDS` (`1-4` by default) picks the seeds. The player's slot
-//! is parked, so every count is the opponents' own.
+//! kind. `OAG_SWEEP_SEEDS` (`1-4` by default) picks the seeds;
+//! `OAG_SWEEP_STALE_TICKS` and `OAG_SWEEP_SHIELD_RANGE` override `oag_ai::Tuning`'s
+//! `stale_absorb_ticks` and `shield_threat_range`. The player's slot is parked, so every
+//! count is the opponents' own.
 //!
 //! How a spend is told apart: a weapon leaving a slot is **fired** if anything it
 //! makes was seen while it was held (its launch cue, a projectile of its kind
@@ -100,6 +102,14 @@ fn run(track: &str, seed: u64, law: FireLaw) -> Option<BTreeMap<String, Count>> 
     let mut race = load(track, seed)?;
     race.core.sim.set_fire_law(law);
     assert_eq!(race.core.sim.fire_law(), law, "{track}: law not taken");
+    let mut tuning = race.core.sim.ai_tuning();
+    if let Some(ticks) = env_parse("OAG_SWEEP_STALE_TICKS") {
+        tuning.stale_absorb_ticks = ticks;
+    }
+    if let Some(range) = env_parse("OAG_SWEEP_SHIELD_RANGE") {
+        tuning.shield_threat_range = range;
+    }
+    race.core.sim.set_ai_tuning(tuning);
     let count = race.core.sim.world.ship_count as usize;
     let mut out: BTreeMap<String, Count> = BTreeMap::new();
     let mut held: Vec<Option<Weapon>> = vec![None; count];
@@ -146,7 +156,10 @@ fn run(track: &str, seed: u64, law: FireLaw) -> Option<BTreeMap<String, Count>> 
             if !matches!(w, Weapon::Mine | Weapon::Bomb | Weapon::Shuriken) || *owner == 0 {
                 continue;
             }
-            if now_shots.get(index).is_some_and(|c| c.0 == *owner && c.1 == *w) {
+            if now_shots
+                .get(index)
+                .is_some_and(|c| c.0 == *owner && c.1 == *w)
+            {
                 continue;
             }
             if fell.iter().any(|&s| {
@@ -258,6 +271,12 @@ fn run(track: &str, seed: u64, law: FireLaw) -> Option<BTreeMap<String, Count>> 
     Some(out)
 }
 
+fn env_parse<T: std::str::FromStr>(name: &str) -> Option<T> {
+    std::env::var(name)
+        .ok()
+        .and_then(|value| value.parse().ok())
+}
+
 fn seeds() -> Vec<u64> {
     let spec = std::env::var("OAG_SWEEP_SEEDS").unwrap_or_else(|_| "1-4".to_string());
     match spec.split_once('-') {
@@ -270,7 +289,8 @@ fn sweep(track: &str) {
     if std::env::var_os("OAG_SWEEP").is_none() {
         return;
     }
-    let mut rows = String::from("track\tlaw\tseed\tkind\tpicked\tfired\tabsorbed\theld_end\tlost\thits\n");
+    let mut rows =
+        String::from("track\tlaw\tseed\tkind\tpicked\tfired\tabsorbed\theld_end\tlost\thits\n");
     for seed in seeds() {
         for law in [FireLaw::Original, FireLaw::Ours] {
             let Some(counts) = run(track, seed, law) else {
