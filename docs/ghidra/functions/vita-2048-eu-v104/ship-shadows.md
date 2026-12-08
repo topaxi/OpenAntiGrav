@@ -840,19 +840,29 @@ modesto-heights 5.6 to 6.6) and within 1 grey on three. Moa Therma's hull still 
 layer centre matching (254.5 against 254.7), so its residual is not the mask under the craft: the box and tile fit, the
 road light reading strong, or the camera offset of an unaligned pair are what is left.
 
+**The same renders by per-pixel mean absolute grey over the window** (the metric of the "What `--shadows original` already
+draws" table above, there 24.4 `off` against 23.6 `original`): `off` 24.8, `original` before 23.9, **after 21.9**; Moa Therma
+30.3 / 40.8 / 24.9 and Ubermall 26.3 / 35.8 / 21.5 (`off` / before / after), so on this metric both DLC hulls are closer
+than `off` after the fix. Metropia 29.3 / 14.9 / 14.9, Tech De Ra 23.3 / 14.7 / 14.7, Sol 2 29.7 / 22.6 / 22.6 and Empire Climb
+22.4 / 22.3 / 22.3 do not move with the fix. Both metrics agree the fixed `original` tier is closer than `off` over the 15 pairs.
+
 **Wired** (`oag_rcs::rcsmodel::psp2::nodes::MeshObject::sphere`, `oag_mesh::mesh::sun_occlusion`,
 `Model::sun_occlusion_chunks`, `oag_render::shadow::occlusion::select`): a 2048 model lists its kept objects with their
 spheres, and the pass walks them in order; a model with no list (HD, Pulse, Omega, whose PS4 sphere offset is not read)
 keeps the per-draw test. Test: `sun_occlusion_draw_set_ground_truth` (both grid lists exact; dropping the list turns both
 red with 42 and 50+ draws).
 
-**HD: checked, differs.** HD's `Shadow_CompileSunOcclusionTrackRedraw` (`0x00401ba8`) walks a runtime `u16` chunk list
+**HD: checked, differs in mechanism; the set it selects is unread.** HD's `Shadow_CompileSunOcclusionTrackRedraw` (`0x00401ba8`) walks a runtime `u16` chunk list
 (renderer state `+0xa11c`, count `+0x2110`), skips a chunk whose bit in a bitmask at `+0xc180` is clear, and is PVS-gated
 (`Pvs_IsUsable`); none of `wohdtrack`, `weapon_pad`, `speedup_pad`, `wohdmeshreflect`, `wohdmeshrefract` is a string in
-HD's executable (`EBOOT-ps3-hdfury-eu-0251.elf`, 0 hits; 2048's has all five). So HD does not select by name; who fills
-`+0xa11c` and `+0xc180` is unread (next: the writers of those two offsets). Ours on HD keeps the per-draw test, unchanged.
-**Omega: not applicable** (its hull reads a depth map, `CircuitAndSelf`); its PS4 header's sphere offset is not read, so
-an Omega model carries no list.
+HD's executable (`EBOOT-ps3-hdfury-eu-0251.elf`, 0 hits; 2048's has all five). So HD does not select by name; whether its
+runtime list holds the same pieces (the track-flagged chunks, say) is unread: the next read is the writers of `+0xa11c` and
+`+0xc180`. Ours on HD keeps the per-draw test unchanged, so it keeps the same exposure 2048 had: every chunk in reach, in
+model order, the last over a texel winning.
+**Omega: checked, differs.** Its hull reads a depth map (`CircuitAndSelf`), so this colour pass does not feed it, and its
+`eboot.bin` (base and patch) holds `wohdmeshreflect` and `wohdmeshrefract` but not `wohdtrack`, `weapon_pad` or
+`speedup_pad`, so it has no such name list. The PS4 header's sphere offset is not read (`Layout::PS4` has none), so an
+Omega model carries no list.
 
 ### What `--shadows original` already draws on 2048, against the pairs (2026-12-08, `2048-original-shadow-tier`)
 
