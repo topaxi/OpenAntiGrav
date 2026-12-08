@@ -228,10 +228,10 @@ fn the_sub_screens_mark_their_focus_and_back_out_one_step() {
     presses(&mut frontend, &mut input, &[Button::Right]);
     assert_eq!(
         focus(&frontend),
-        vec![[892, 225, 64, 64]],
-        "Right moves to the other arrow"
+        vec![[4, 225, 64, 64]],
+        "the other arrow leads to a screen this build does not load: greyed, the pad stays"
     );
-    presses(&mut frontend, &mut input, &[Button::Left, Button::Cross]);
+    presses(&mut frontend, &mut input, &[Button::Cross]);
     on(&frontend, w2048::PROFILE_STATS);
     presses(&mut frontend, &mut input, &[Button::Circle]);
     on(&frontend, w2048::PROFILE);
